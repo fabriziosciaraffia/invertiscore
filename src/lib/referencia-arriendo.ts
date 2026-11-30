@@ -183,6 +183,22 @@ export function resolverReferenciaArriendo(ins: InsumosReferenciaArriendo): Refe
   };
 }
 
+/**
+ * LA REFERENCIA COMUNAL DE UN DEPTO, LLEVADA A SU TAMAÑO (30-nov-2026, decisión de Fabrizio). Solo para el informe y la
+ * evaluación —la página de comuna publica la mediana de la tipología tal cual—: con `porTipologia`, la mediana mensual
+ * de la tipología × (m² del depto / m² mediano de esos arriendos)^e, con la elasticidad del radio
+ * (`elasticidadArriendo`). Sin escala, a un 2D de 332 m² le tocaba la mediana de los 2D de su comuna. Backtest contra
+ * 8.276 arriendos publicados, cada uno predicho por su comuna sin él: 140 m² o más 22,7 % → 16,8 % de error mediano
+ * (sesgo −18 % → −11 %); bajo 50 m², 10,0 % → 8,6 %. Las otras variantes no cambian: `comunalPorM2` ya escala con los m²
+ * del depto (y se marca sospechoso), e `insuficiente` no da número. Sin m² del depto o de la muestra, sin escala.
+ */
+export function arriendoComunalDelDepto(ref: ReferenciaArriendo, superficie: number, m2sTipologia: number[], elasticidad: number): number | null {
+  if (ref.fuente !== "porTipologia") return arriendoDeReferencia(ref);
+  const m2s = m2sTipologia.filter((m) => Number.isFinite(m) && m > 0);
+  if (!(superficie > 0) || m2s.length === 0) return ref.medianaCLP;
+  return aMiles(ref.medianaCLP * Math.pow(superficie / median(m2s), elasticidad));
+}
+
 /** Arriendo mensual con que CALCULAR (mediana o punto central), o null si no hay. */
 export function arriendoDeReferencia(ref: ReferenciaArriendo): number | null {
   switch (ref.fuente) {

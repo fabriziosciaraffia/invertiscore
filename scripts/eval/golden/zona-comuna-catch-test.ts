@@ -77,7 +77,9 @@ export async function runZonaComunaTier(): Promise<{ hard: number }> {
   }
 
   // ── 4 · la versión ──
-  if (SUGERENCIAS_VERSION !== "s4" || !VERSION_EVALUACION.endsWith("+s4")) F(`4 · la versión de las sugerencias no sube a s4 (${SUGERENCIAS_VERSION}, ${VERSION_EVALUACION})`);
+  // ⚠ ACTA (30-nov-2026, decisión de Fabrizio) · la versión pasó a s5 por la banda estricta y la marca en cascada (tier
+  // ARRIENDO-BANDA, que fija el «s5» exacto). Este tier fija lo suyo: que la zona con comuna llegó con s4 y que la versión no baja.
+  if (!["s4", "s5"].includes(SUGERENCIAS_VERSION) || !VERSION_EVALUACION.endsWith(`+${SUGERENCIAS_VERSION}`)) F(`4 · la versión de las sugerencias bajó de s4 (${SUGERENCIAS_VERSION}, ${VERSION_EVALUACION})`);
 
   if (fallas.length) {
     console.log(`  ✗ ZONA-COMUNA · ${fallas.length} falla(s):`);

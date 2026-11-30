@@ -210,6 +210,7 @@ import { runReanalisisTier } from "./reanalisis-catch-test";
 import { runInformeTipografiaTier } from "./informe-tipografia-catch-test";
 import { runArriendoTamanoTier } from "./arriendo-tamano-catch-test";
 import { runZonaComunaTier } from "./zona-comuna-catch-test";
+import { runArriendoBandaTier } from "./arriendo-banda-catch-test";
 import { runUnidadesTier } from "./unidades-catch-test";
 import { runRadioMonedaTier } from "./radio-moneda-catch-test";
 import { runArriendoAmobladoTier } from "./arriendo-amoblado-catch-test";
@@ -868,6 +869,10 @@ function printSeed(r: SeedReport) {
   // Tier ZONA-COMUNA (05-oct-2026, 0 tokens): la zona de la marca de sospechoso usa la misma comuna que
   // el radio de la sugerencia (con la zona sin filtro de respaldo); sugerencias s4. ──
   totalHard += (await runZonaComunaTier()).hard;
+  // Tier ARRIENDO-BANDA (30-nov-2026, 0 tokens): el arriendo nunca usa todos los tamaños; la referencia comunal sigue
+  // al tamaño del depto; la marca de sospechoso en cascada (sin referencia marca, sin lectura no); la cola de otra
+  // versión de mayor a menor m²; sugerencias s5. El backtest es la sonda manual arriendo-banda-sonda.ts. ──
+  totalHard += (await runArriendoBandaTier()).hard;
   // Tier UNIDADES (02-oct-2026, 0 tokens, sin red ni base): el pase de unidades cruza los disponibles de la
   // ficha nueva; vista la que sigue, vendida la que falta (fuera de la guía, medida en bajas_avisos); sin precios. ──
   totalHard += (await runUnidadesTier()).hard;

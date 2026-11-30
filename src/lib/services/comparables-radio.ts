@@ -122,15 +122,24 @@ export function percentile(sorted: number[], p: number): number {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
 }
 
-/** Filtra por superficie ±30%; si quedan menos de 4, devuelve el conjunto sin filtrar. */
-export function filterBySurface<T extends { superficie_m2: number | null }>(props: T[], targetSup: number): T[] {
+/**
+ * Filtra por superficie ±30%; si quedan menos de 4, devuelve el conjunto sin filtrar — salvo `estricta`.
+ *
+ * LA BANDA ESTRICTA DEL ARRIENDO (30-nov-2026, decisión de Fabrizio): con `estricta`, la banda es la banda aunque junte
+ * menos de 4, y el resumen que la usa decide si le alcanza (MIN_COMPARABLES_RADIO). Sin ella, a un 4D de 143 m² del
+ * centro le daba el arriendo por m² de los estudios de su radio × 143: en los Comprar de 140 m² o más, 245 de 382
+ * salían de esa caída a todos los tamaños. Backtest contra 8.276 arriendos publicados (cada uno con sus vecinos, sin
+ * él): los de 140 m² o más pasan de 18,9 % a 15,1 % de error mediano y de 19 % a 12 % sobreestimados en más de 30 %,
+ * sin sesgo, y los chicos quedan igual. La venta sigue con la caída: el backtest midió el arriendo.
+ */
+export function filterBySurface<T extends { superficie_m2: number | null }>(props: T[], targetSup: number, estricta = false): T[] {
   if (!targetSup || targetSup <= 0) return props;
   const minSup = targetSup * 0.7;
   const maxSup = targetSup * 1.3;
   const filtered = props.filter(
     (p) => p.superficie_m2 && p.superficie_m2 >= minSup && p.superficie_m2 <= maxSup
   );
-  return filtered.length >= 4 ? filtered : props;
+  return filtered.length >= 4 || estricta ? filtered : props;
 }
 
 /** Descarta superficies absurdas y outliers de precio/m² por IQR. */
@@ -230,9 +239,11 @@ export function referenciaZonaPorTamano<T extends { precio: number; superficie_m
 export function resumirComparablesRadio(
   filas: FilaRadio[],
   superficie: number,
-  opts: { modo: "conDorms" | "sinDorms"; factorCierre: number; dormitorios?: number | null },
+  opts: { modo: "conDorms" | "sinDorms"; factorCierre: number; dormitorios?: number | null; bandaEstricta?: boolean },
 ): ResumenRadio | null {
-  const clean = filterBySurface(filterOutliers(filas), superficie);
+  // El arriendo usa la banda estricta (30-nov-2026, ver filterBySurface): sin comparables de su tamaño no hay mediana
+  // por radio, y el depto sigue al radio siguiente o a la referencia comunal.
+  const clean = filterBySurface(filterOutliers(filas), superficie, opts.bandaEstricta === true);
   if (clean.length < MIN_COMPARABLES_RADIO) return null;
 
   const preciosM2 = clean

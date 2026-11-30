@@ -12,7 +12,8 @@ import {
   elasticidadArriendo,
 } from "./comparables-radio";
 import { getFactorCierre, getComunaMedianaVentaUF, PAGINA_POSTGREST, median as medianaDe, normalizeComuna } from "@/lib/comuna-stats";
-import { medianaArriendoUFm2Mes, resolverReferenciaArriendo } from "@/lib/referencia-arriendo";
+import { arriendoComunalDelDepto, medianaArriendoUFm2Mes, resolverReferenciaArriendo } from "@/lib/referencia-arriendo";
+import type { LectoresZona } from "@/lib/avisos/zona-marca";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { reintentarConsulta } from "@/lib/reintento-transitorio";
 import { entraComoComparable } from "@/lib/arriendo-tipo";
@@ -229,8 +230,10 @@ async function sugerenciasConRegistro(
  * arriendos amoblados, de temporada, corporativos y piezas; s3: el arriendo llevado al tamaño; s4: la zona
  * de la marca con el filtro de comuna del radio—, aunque el motor no cambie. La fila evaluada
  * guarda motor + sugerencias (VERSION_EVALUACION) y el cron reevalúa de a poco las de otra versión.
+ * s5 (30-nov-2026, decisión de Fabrizio): el arriendo con la banda de tamaño estricta, la referencia comunal llevada al
+ * tamaño del depto y la marca de sospechoso en cascada (avisos/zona-marca.ts). La cola los reevalúa de mayor a menor m².
  */
-export const SUGERENCIAS_VERSION = "s4";
+export const SUGERENCIAS_VERSION = "s5";
 
 /** Radio de la ZONA del depto: el tope del loop adaptativo. */
 export const RADIO_ZONA_M = 2000;
@@ -269,6 +272,29 @@ async function medianaZonaUnaVez(lat: number, lng: number, dormitorios: number |
   if (superficie && superficie > 0) return referenciaZonaPorTamano(limpios, superficie, MIN_ZONA, elasticidadArriendo(dormitorios));
   if (limpios.length < MIN_ZONA) return null;
   return Math.round(medianaDe(limpios.map((f) => Number(f.precio) / Number(f.superficie_m2))));
+}
+
+/**
+ * Las lecturas de la cascada de la marca (30-nov-2026, avisos/zona-marca.ts): la zona de 2 km con todas las tipologías y
+ * la comuna del radio, los arriendos de la comuna y su referencia comunal llevada al tamaño del depto. Sin amoblar, como
+ * los avisos de venta. Un error de lectura se lanza: la cascada lo toma como `sin-lectura` y no marca.
+ */
+export function lectoresZonaMarca(lat: number, lng: number, dormitorios: number | null, comuna: string, superficie: number): LectoresZona {
+  return {
+    zonaTodas: async () => {
+      const { data, error } = await leerRadio(getSupabase(), { fallas: 0 }, argsRadioZona(lat, lng, null, comuna), false);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as FilaRadio[];
+    },
+    comuna: async () => {
+      const { filas, fallo } = await arriendosDeLaComuna(comuna, false);
+      return { filas: filas as FilaRadio[], fallo };
+    },
+    comunal: async () => {
+      const s = await getReferenciaComunalArriendo(comuna, superficie, dormitorios && dormitorios > 0 ? dormitorios : null, false);
+      return s && typeof s.arriendo === "number" ? { monto: s.arriendo, fuente: s.source } : null;
+    },
+  };
 }
 
 /** La consulta de la zona: 2 km, la tipología del depto y la comuna del radio de la sugerencia. */
@@ -447,10 +473,13 @@ async function getSugerenciasPorRadio(
   // Limpieza + resumen en comparables-radio.ts (puro, con test de fixture). Las
   // filas traen `gastos_comunes` desde la migración 20260904 de la RPC; antes
   // la función viva no lo devolvía y el gasto común por radio nunca se estimó.
+  // El arriendo, con la banda de tamaño estricta (30-nov-2026, comparables-radio › filterBySurface); la venta, como antes.
+  const bandaEstricta = propType === "arriendo";
   const conDorms = resumirComparablesRadio((arriendos || []) as FilaRadio[], superficie, {
     modo: "conDorms",
     dormitorios,
     factorCierre,
+    bandaEstricta,
   });
   if (!conDorms) {
     // Intentar sin filtro de dormitorios (si ya estaba sin filtro, skip)
@@ -474,6 +503,7 @@ async function getSugerenciasPorRadio(
     const sinDorms = resumirComparablesRadio((arriendosGeneral || []) as FilaRadio[], superficie, {
       modo: "sinDorms",
       factorCierre,
+      bandaEstricta,
     });
     if (!sinDorms) return null;
     return { ...sinDorms, source: "radio", radiusMeters };
@@ -550,37 +580,7 @@ async function getReferenciaComunalArriendo(
   dormitorios: number | null,
   amoblado = false,
 ): Promise<Sugerencias | null> {
-  const supabase = getSupabase();
-  const variantes = variantesComuna(comuna);
-  const rows: Array<{ precio: number; superficie_m2: number | null; dormitorios: number | null; url: string | null; titulo: string | null }> = [];
-  for (let off = 0; ; off += PAGINA_POSTGREST) {
-    const { data, error } = await supabase
-      .from("scraped_properties")
-      .select("precio, superficie_m2, dormitorios, url, titulo")
-      .in("comuna", variantes)
-      .eq("type", "arriendo")
-      .eq("is_active", true)
-      .gt("precio", 0)
-      .order("id", { ascending: true })
-      .range(off, off + PAGINA_POSTGREST - 1);
-    reportarFalloQuery(error, {
-      ruta: RUTA,
-      operacion: "arriendos-comuna-referencia",
-      tags: { tabla: "scraped_properties", decide: "referencia-arriendo" },
-      extra: { comuna, dormitorios, superficie, offset: off },
-    });
-    if (!Array.isArray(data) || data.length === 0) break;
-    rows.push(...data);
-    if (data.length < PAGINA_POSTGREST) break;
-  }
-  // Mismos cortes que superficieUtil/dormsEnRango de comunas-seo: la muestra
-  // comunal del informe tiene que ser la que la página de comuna declara.
-  // Mismo filtro de clase que el radio (arriendo-tipo.ts, 30-sep-2026).
-  const entran = rows.filter((r) => entraComoComparable(r, amoblado)).filter((r) => {
-    const sup = Number(r.superficie_m2);
-    const d = Number(r.dormitorios);
-    return sup > 0 && sup <= 300 && d >= 1 && d <= 4;
-  });
+  const { filas: entran } = await arriendosDeLaComuna(comuna, amoblado);
   if (!entran.length) return null;
 
   const ufCLP = await getUFValue();
@@ -593,8 +593,10 @@ async function getReferenciaComunalArriendo(
     ufCLP,
   });
   if (ref.fuente === "porTipologia") {
+    // Llevada a los m² del depto (30-nov-2026, referencia-arriendo › arriendoComunalDelDepto).
+    const arriendo = arriendoComunalDelDepto(ref, superficie, propias.map((r) => Number(r.superficie_m2)), elasticidadArriendo(dormitorios));
     return {
-      arriendo: Math.round(ref.medianaCLP / 1000) * 1000,
+      arriendo: Math.round((arriendo ?? ref.medianaCLP) / 1000) * 1000,
       ggcc: null,
       contribTrim: null,
       source: "comuna",
@@ -613,6 +615,65 @@ async function getReferenciaComunalArriendo(
     };
   }
   return null;
+}
+
+type FilaArriendoComuna = { precio: number; superficie_m2: number | null; dormitorios: number | null; url: string | null; titulo: string | null };
+
+/** Diez minutos: la evaluación de la noche pide la misma comuna cientos de veces seguidas. */
+const MEMO_COMUNA_MS = 10 * 60_000;
+type LecturaComuna = { filas: FilaArriendoComuna[]; fallo: boolean };
+const memoComuna = new Map<string, { t: number; lectura: Promise<LecturaComuna> }>();
+
+/**
+ * Los arriendos activos de la comuna que entran como comparables, con los cortes de comunas-seo (superficie útil 0-300 m²,
+ * 1 a 4 dormitorios), paginados. Los lee la referencia comunal y, desde el 30-nov-2026, la cascada de la marca de
+ * sospechoso (zona-marca.ts). Memoria de diez minutos por comuna; una lectura que falla no se recuerda.
+ */
+async function arriendosDeLaComuna(comuna: string, amoblado: boolean): Promise<LecturaComuna> {
+  const clave = `${normalizeComuna(comuna)}|${amoblado ? 1 : 0}`;
+  const m = memoComuna.get(clave);
+  if (m && Date.now() - m.t < MEMO_COMUNA_MS) return m.lectura;
+  const lectura = leerArriendosDeLaComuna(comuna, amoblado);
+  memoComuna.set(clave, { t: Date.now(), lectura });
+  lectura.then((l) => { if (l.fallo) memoComuna.delete(clave); }, () => memoComuna.delete(clave));
+  return lectura;
+}
+
+async function leerArriendosDeLaComuna(comuna: string, amoblado: boolean): Promise<LecturaComuna> {
+  const supabase = getSupabase();
+  const variantes = variantesComuna(comuna);
+  const rows: FilaArriendoComuna[] = [];
+  let fallo = false;
+  for (let off = 0; ; off += PAGINA_POSTGREST) {
+    const { data, error } = await supabase
+      .from("scraped_properties")
+      .select("precio, superficie_m2, dormitorios, url, titulo")
+      .in("comuna", variantes)
+      .eq("type", "arriendo")
+      .eq("is_active", true)
+      .gt("precio", 0)
+      .order("id", { ascending: true })
+      .range(off, off + PAGINA_POSTGREST - 1);
+    reportarFalloQuery(error, {
+      ruta: RUTA,
+      operacion: "arriendos-comuna-referencia",
+      tags: { tabla: "scraped_properties", decide: "referencia-arriendo" },
+      extra: { comuna, amoblado, offset: off },
+    });
+    if (error) fallo = true;
+    if (!Array.isArray(data) || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGINA_POSTGREST) break;
+  }
+  // Mismos cortes que superficieUtil/dormsEnRango de comunas-seo: la muestra
+  // comunal del informe tiene que ser la que la página de comuna declara.
+  // Mismo filtro de clase que el radio (arriendo-tipo.ts, 30-sep-2026).
+  const entran = rows.filter((r) => entraComoComparable(r, amoblado)).filter((r) => {
+    const sup = Number(r.superficie_m2);
+    const d = Number(r.dormitorios);
+    return sup > 0 && sup <= 300 && d >= 1 && d <= 4;
+  });
+  return { filas: entran, fallo };
 }
 
 /**

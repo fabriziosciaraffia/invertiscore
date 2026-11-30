@@ -110,7 +110,8 @@ export function avisosPendientes<T extends AvisoParaEvaluar & { scrapedAt: strin
  * Los evaluados con OTRA versión del motor (30-sep-2026, decisión de Fabrizio): el cron los reevalúa
  * de a poco, DESPUÉS de los pendientes y con el presupuesto que le sobre, sin que haga falta correr la
  * carga a mano. Solo los vistos en la ventana y con el mismo precio (los de precio cambiado ya van en
- * `avisosPendientes`). Primero los evaluados hace más tiempo.
+ * `avisosPendientes`). Primero los más grandes —de mayor a menor m² (30-nov-2026, decisión de Fabrizio: con s5 el arriendo
+ * cambia sobre todo en los grandes, y así la primera noche los cubre)— y, a igual m², los evaluados hace más tiempo.
  */
 export function avisosDeOtraVersion<T extends AvisoParaEvaluar & { scrapedAt: string }>(
   evaluables: T[],
@@ -128,5 +129,5 @@ export function avisosDeOtraVersion<T extends AvisoParaEvaluar & { scrapedAt: st
     if (Math.abs(Number(g.precio_uf) - a.precioUF) > 0.5 || edadDistinta(a, g)) continue;
     out.push({ a, t: new Date(g.evaluado_at).getTime() });
   }
-  return out.sort((x, y) => x.t - y.t).map((x) => x.a);
+  return out.sort((x, y) => y.a.m2 - x.a.m2 || x.t - y.t).map((x) => x.a);
 }

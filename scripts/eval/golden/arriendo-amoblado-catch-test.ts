@@ -85,11 +85,15 @@ export function runArriendoAmobladoTier(): { hard: number } {
   if (!arriendoSospechoso(800000, 60, null, "comuna-m2")) F("3 · el estimado comunal por m² no se marca");
   if (arriendoSospechoso(800000, 60, null, "radio")) F("3 · sin zona se marca igual (no hay contra qué comparar)");
   const ev = leer("src/lib/avisos/evaluar-aviso.ts");
-  if (!/arriendo_sospechoso: arriendoSospechoso\(arriendo\?\.monto \?\? null, a\.m2, zonaM2, arriendo\?\.fuente \?\? null\),/.test(ev) || !/const zonaM2 = await medianaArriendoZonaM2\(a\.lat, a\.lng, a\.dormitorios \|\| null(, false, a\.m2(, a\.comuna)?)?\)/.test(ev)) F("3 · la fila evaluada no guarda la marca contra la zona");
+  // ⚠ ACTA (30-nov-2026, decisión de Fabrizio: la marca en cascada, tier ARRIENDO-BANDA) · la fila guarda la marca contra la
+  // referencia de la cascada (`zona.m2`, con su `zona.paso`), que parte de la misma zona (`zonaM2`). La regla de este tier
+  // —la marca mira la zona y sin referencia no inventa una— sigue; qué hace la cascada cuando la zona falta lo fija ARRIENDO-BANDA.
+  if (!/arriendo_sospechoso: arriendoSospechoso\(arriendo\?\.monto \?\? null, a\.m2, zona\.m2, arriendo\?\.fuente \?\? null, zona\.paso\),/.test(ev) || !/zonaDeLaMarca\(zonaM2, a\.m2,/.test(ev) || !/const zonaM2 = await medianaArriendoZonaM2\(a\.lat, a\.lng, a\.dormitorios \|\| null(, false, a\.m2(, a\.comuna)?)?\)/.test(ev)) F("3 · la fila evaluada no guarda la marca contra la zona");
 
   // ── la versión ──
   // s2 (30-sep, amoblados) → s3 (03-oct, el arriendo sigue al tamaño: ARRIENDO-TAMAÑO). Sube, no baja.
-  if (!["s2", "s3", "s4"].includes(SUGERENCIAS_VERSION) || SUGERENCIAS_VERSION < "s2" || !VERSION_EVALUACION.endsWith(`+${SUGERENCIAS_VERSION}`) || !/motor_version: VERSION_EVALUACION,/.test(ev)) F("la versión de las sugerencias no sube o no va en la fila evaluada");
+  // ⚠ ACTA (30-nov-2026) · s5: la banda estricta, la referencia comunal al tamaño y la marca en cascada (ARRIENDO-BANDA).
+  if (!["s2", "s3", "s4", "s5"].includes(SUGERENCIAS_VERSION) || SUGERENCIAS_VERSION < "s2" || !VERSION_EVALUACION.endsWith(`+${SUGERENCIAS_VERSION}`) || !/motor_version: VERSION_EVALUACION,/.test(ev)) F("la versión de las sugerencias no sube o no va en la fila evaluada");
 
   if (fallas.length) {
     console.log(`  ✗ ARRIENDO-AMOBLADO · ${fallas.length} falla(s):`);

@@ -19,7 +19,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { runAnalysis } from "@/lib/analysis";
 import { arriendoSugeridoObraNueva } from "@/lib/obra-nueva";
-import { getSugerencias, medianaArriendoZonaM2, SUGERENCIAS_VERSION, type Sugerencias } from "@/lib/services/market-suggestions";
+import { getSugerencias, lectoresZonaMarca, medianaArriendoZonaM2, SUGERENCIAS_VERSION, type Sugerencias } from "@/lib/services/market-suggestions";
+import { PASOS_QUE_MARCAN, zonaDeLaMarca, type PasoZona, type ZonaMarca } from "./zona-marca";
 import { prefetchMedianaComunaVenta } from "@/lib/api-helpers/analisis-pipeline";
 import { buildLtrPayload, type SubmitContext } from "@/components/formulario-v4/wizardV4Payload";
 import type { Antiguedad, WizardV4Answers } from "@/components/formulario-v4/wizardV4Nodes";
@@ -56,12 +57,16 @@ export const UMBRAL_SOSPECHOSO_ZONA = 1.25;
 /**
  * ¿Arriendo sospechoso? (30-sep-2026) Contra la ZONA del depto, no contra la comuna: el arriendo sugerido
  * por m² sobre UMBRAL_SOSPECHOSO_ZONA × la mediana de la zona (arriendos sin amoblar de la misma tipología
- * en 2 km), o un arriendo que no sale de comparables sino del estimado comunal por m². Sin mediana de
- * zona no hay contra qué comparar: no se marca.
+ * en 2 km), o un arriendo que no sale de comparables sino del estimado comunal por m².
+ * Desde el 30-nov-2026 la referencia sale de una cascada (zona-marca.ts) y trae su `paso`: «sin-referencia» marca —no hay
+ * cómo verificar el arriendo—, un paso fuera de PASOS_QUE_MARCAN guarda la referencia sin marcar, y «sin-lectura» (o sin
+ * paso, como antes de la cascada) sin referencia no marca.
  */
-export function arriendoSospechoso(arriendoMensual: number | null, m2: number, zonaM2: number | null, fuente: string | null): boolean {
+export function arriendoSospechoso(arriendoMensual: number | null, m2: number, zonaM2: number | null, fuente: string | null, paso?: PasoZona): boolean {
   if (!arriendoMensual || !(m2 > 0)) return false;
   if (fuente === "comuna-m2") return true;
+  if (paso === "sin-referencia") return true;
+  if (paso && !PASOS_QUE_MARCAN.has(paso)) return false;
   if (!zonaM2 || !(zonaM2 > 0)) return false;
   return arriendoMensual / m2 > UMBRAL_SOSPECHOSO_ZONA * zonaM2;
 }
@@ -113,6 +118,8 @@ export interface FilaEvaluacion {
     radioMonto: number;
     radioFuente: string;
     segmento: { monto: number; n: number; percentil: number } | null;
+    /** De qué paso de la cascada salió la referencia de la marca (30-nov-2026, zona-marca.ts). */
+    zonaPaso?: PasoZona;
   } | null;
   venta: { precioM2UF: number | null; fuente: string; n: number; universo: string | null; radio: number | null };
   gastos_comunes: number | null;
@@ -218,6 +225,10 @@ export async function evaluarAviso(
   // Contra deptos de tamaño parecido (03-oct-2026): referenciaZonaPorTamano.
   // Con la comuna del radio de la sugerencia (05-oct-2026): la marca compara las dos con la misma vara.
   const zonaM2 = await medianaArriendoZonaM2(a.lat, a.lng, a.dormitorios || null, false, a.m2, a.comuna).catch(() => null);
+  // Sin zona, la cascada (30-nov-2026, zona-marca.ts): ningún arriendo queda sin algo contra qué compararse.
+  const zona: ZonaMarca = arriendo
+    ? await zonaDeLaMarca(zonaM2, a.m2, a.dormitorios || null, lectoresZonaMarca(a.lat, a.lng, a.dormitorios || null, a.comuna, a.m2))
+    : { m2: zonaM2, paso: zonaM2 != null ? "zona" : "sin-lectura" };
   const base = {
     aviso_id: a.id,
     evaluado_at: new Date().toISOString(),
@@ -227,7 +238,7 @@ export async function evaluarAviso(
     antiguedad_anios: a.condicion === "nuevo" ? 0 : a.antiguedadAnios ?? ANIOS_ANTIGUEDAD_SUPUESTA,
     antiguedad_origen: (a.condicion === "nuevo" ? "nuevo" : a.antiguedadAnios != null ? "ficha" : "supuesta") as FilaEvaluacion["antiguedad_origen"],
     entrega: a.condicion === "nuevo" ? parsearFechaEntrega(a.fechaEntrega) : null,
-    arriendo,
+    arriendo: arriendo ? { ...arriendo, zonaPaso: zona.paso } : null,
     venta: {
       precioM2UF: typeof vta.precioM2 === "number" ? Math.round((vta.precioM2 / cfg.uf) * 100) / 100 : null,
       fuente: vta.source,
@@ -236,8 +247,8 @@ export async function evaluarAviso(
       radio: typeof vta.radiusUsed === "number" ? vta.radiusUsed : null,
     },
     motor_version: VERSION_EVALUACION,
-    arriendo_zona_m2: zonaM2,
-    arriendo_sospechoso: arriendoSospechoso(arriendo?.monto ?? null, a.m2, zonaM2, arriendo?.fuente ?? null),
+    arriendo_zona_m2: zona.m2,
+    arriendo_sospechoso: arriendoSospechoso(arriendo?.monto ?? null, a.m2, zona.m2, arriendo?.fuente ?? null, zona.paso),
     lecturas_radio_fallidas: (arr.lecturasRadioFallidas ?? 0) + (vta.lecturasRadioFallidas ?? 0),
     radio_degradado: !!arr.degradada || !!vta.degradada,
     sug,
