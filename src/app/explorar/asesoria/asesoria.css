@@ -218,3 +218,18 @@ a.as-principal { text-decoration: none; }
 }
 /* La buena noticia en una frase (sin «Puedo poner algo al mes»). */
 .as-buena-cab .as-buena-l { flex: 1; min-width: 0; margin: 0; padding: 0; background: transparent; font-size: 15px; font-weight: 600; line-height: 1.4; color: inherit; }
+
+/* LA HOJA MIDE LO QUE MIDE SU CONTENIDO (arreglos antes del merge, 30-nov-2026, §29.6): en un paso corto (la buena noticia) no deja media
+   hoja vacía —ese espacio es del mapa—; con un alto mínimo para que no salte entre pasos, y el de siempre como máximo (lo largo se
+   desplaza adentro). En «Dónde», la de siempre (55 %). */
+.as-raiz { --as-hoja-min: 280px; }
+@media (max-width: 767px) {
+  .as-hoja { height: auto; min-height: var(--as-hoja-min); max-height: calc(100% - 220px - var(--as-abajo, 0px)); }
+  .as-hoja[data-paso="donde"] { height: calc(55% - var(--as-abajo, 0px)); }
+}
+@media (min-width: 768px) {
+  .as-hoja { bottom: auto; height: auto; min-height: var(--as-hoja-min); max-height: calc(100% - 32px - var(--as-abajo, 0px)); }
+}
+/* El aporte dentro de «Tus números» al ajustar (§29.3): el valor con la letra de las filas, en una línea. */
+.as-num[data-asesoria="num-aporte"] .as-slider-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.as-num[data-asesoria="num-aporte"] .as-slider-cab b { font-size: 14px; font-weight: 700; white-space: nowrap; }

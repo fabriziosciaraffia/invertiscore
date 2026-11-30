@@ -50,7 +50,7 @@ import { pedidoPerfil, ESTADO_INICIAL, estadoParaCuenta, huellaCuenta, CLAVE_EST
 import { purgarBorradoresYPestana } from "../../../src/lib/draft-keys";
 import { comunaEn, comunasQueMasRinden } from "../../../src/lib/asesoria/lugar";
 import { conveniencia, palanca, palancaFormula } from "../../../src/lib/asesoria/palanca";
-import { etapaDe, textoEtapa, fraseSolos, textoBuenaNoticia, textoPocosSolos, topeOtraRenta, documentosBanco, elegidosAjustados, chipsDePerfil, MI_PERFIL_COPY, URL_CMF_DEUDAS } from "../../../src/lib/asesoria/mi-perfil";
+import { etapaDe, textoEtapa, fraseSolos, textoBuenaNoticia, textoPocosSolos, topeOtraRenta, documentosBanco, elegidosAjustados, chipsDePerfil, MI_PERFIL_COPY, URL_CMF_DEUDAS, pasosLupa, lugarPalanca, trasLaLupa, urlVerEnMapa } from "../../../src/lib/asesoria/mi-perfil";
 
 /** «Seguir con estos deptos» (D14): la misma cuenta de la URL que el componente (asesoria.tsx › urlSeguirDeptos; el componente es
  *  "use client" y no se importa acá: el tier comprueba que su código diga exactamente esto). */
@@ -180,7 +180,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const ids = t.map((e) => `${e.porQue}:${e.c.id}`).join();
       if (!mismoEdificio(A, D)) F("4 · dos pines a 22 m en la misma comuna no son el mismo edificio");
       if (t.some((e) => e.c.id === "A") && t.some((e) => e.c.id === "D")) F("4 · salieron dos del mismo edificio");
-      if (ids !== "rinde:D,pide_menos:B,distinto:C") F(`4 · la elección dio ${ids}, no rinde:D,pide_menos:B,distinto:C`);
+      // ⚠ ACTA (30-nov-2026, arreglos antes del merge, 10a): con la variedad, B (Ñuñoa 2D, como D) cede el segundo lugar a C, el de más
+      // flujo que no repite comuna y dormitorios; B entra tercero porque no queda otro (sin alternativas, los que hay).
+      if (ids !== "rinde:D,pide_menos:C,otro:B") F(`4 · la elección dio ${ids}, no rinde:D,pide_menos:C,otro:B`);
       // Si el que más rinde también es el que pide menos, el segundo lugar pasa al siguiente.
       const t2 = elegirTres([cand("X", { arriendo: 900_000, f: { 30: 50_000 } }), cand("Y", { arriendo: 400_000, f: { 30: 0 }, lat: -33.3 })], P);
       if (t2.length !== 2 || t2[0].c.id !== "X" || t2[1].c.id !== "Y") F("4 · un depto ocupó dos lugares");
@@ -192,7 +194,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (t3.length !== 3 || t3[2].porQue !== "otro" || t3[2].c.id !== "r") F(`4 · sin uno distinto, el tercero no es el de mejor puntaje (${t3.map((e) => e.porQue + ":" + e.c.id).join()})`);
       // Con uno distinto disponible, gana el distinto aunque otro tenga más puntaje.
       const t4 = elegirTres([cand("p", { arriendo: 900_000 }), cand("q", { f: { 30: 40_000 }, lat: -33.3 }), cand("r", { lat: -33.2, score: 99 }), cand("o", { comuna: "Santiago", lat: -33.1, score: 10 })], P);
-      if (t4[2]?.porQue !== "distinto" || t4[2].c.id !== "o") F("4 · con uno distinto disponible, el tercero no es el distinto");
+      // ⚠ ACTA (30-nov-2026, 10a): el distinto entra antes —en el segundo lugar, porque q repite a p— y el tercero es el de mejor puntaje.
+      if (!t4.some((e) => e.c.id === "o") || t4.length !== 3) F("4 · con uno distinto disponible, no entra el distinto");
       // Dos que existen pero son del mismo edificio que los elegidos: no hay tercero, y eso sí es «encontré 2».
       const t5 = elegirTres([cand("p", { arriendo: 900_000 }), cand("q", { f: { 30: 40_000 }, lat: -33.3 }), cand("p2", { lat: -33.45 + 0.0001 })], P);
       if (t5.length !== 2) F("4 · el tercero salió del mismo edificio que uno elegido");
@@ -326,16 +329,20 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/const laPalanca = tres\.length < 3 && calc\.cap\.topeUF > 0 \? palanca\(/.test(ruta) || !/const conv = plazo < 30 \? conveniencia\(universo, plazo\) : null;/.test(ruta)) F("11 · /perfil no calcula la palanca con menos de 3 o la conveniencia con plazo corto");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       if (!/\{!cero && plazoCorto && <p className="as-bf" data-asesoria="plazo-corto">/.test(comp) || !/if \(plazo >= 30 \|\| !d \|\| a\?\.total == null\) return null;/.test(comp)) F("11 · la fórmula no dice el plazo corto (o lo dice a 30 años)");
-      if (!/\{r\.conveniencia && <p className="as-bf" data-asesoria="perfil-plazo-corto">/.test(comp)) F("11 · el perfil no dice el plazo corto");
-      if (!/\{r\.tres\.length < 3 && <p className="as-bf" data-asesoria="perfil-palanca">\{!r\.palanca \? P\.sinPalanca : r\.palanca\.tipo === "aporte" \? P\.palancaAporte\(r\.palanca\.aporte, r\.palanca\.n\) : P\.palancaPie\(r\.palanca\.pieUF, r\.palanca\.n\)\}<\/p>\}/.test(comp)) F("11 · con menos de 3, el perfil no ofrece la palanca con su cifra");
-      if (/aporte|zonas/.test(ASESORIA_COPY.perfil.menos(2) + ASESORIA_COPY.perfil.ninguno)) F("11 · «encontré N» repite la palanca (redundancia)");
+      // ⚠ ACTA (30-nov-2026, un solo perfil, §29.1): el perfil vive en Mi perfil de inversión; el plazo corto lo dice la página, y la palanca
+      // va en «Lo que mejora tu resultado» con de cuánto a cuánto (§29.2), siempre que mueva (no solo con menos de 3).
+      const vistaP = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
+      if (!/\{m\.conveniencia && <p className="mp-nota" data-mi-perfil="plazo-corto">\{ASESORIA_COPY\.formula\.plazoCorto\(m\.plazo, m\.conveniencia\.x, m\.conveniencia\.y\)\}/.test(vistaP) || !/conveniencia: plazo < 30 \? conveniencia\(universo, plazo\) : null/.test(codigo("src/lib/asesoria/mi-perfil-servidor.ts"))) F("11 · el perfil no dice el plazo corto");
+      if (!/M\.masPie\.c\(m\.mejora\.pie\.desde, m\.mejora\.pie\.n, m\.mejora\.lugar\)/.test(vistaP) || !/M\.masAporte\.c\(m\.mejora\.aporte\.desde, m\.mejora\.aporte\.n, m\.mejora\.lugar\)/.test(vistaP)) F("11 · el perfil no ofrece la palanca con su cifra");
+      if (/aporte|zonas/.test(ASESORIA_COPY.perfil.menos(2))) F("11 · «encontré N» repite la palanca (redundancia)");
     }
 
     // ── 12 · LO QUE ENCONTRÓ EL PASEO (27-nov-2026) ──
     {
       const t = ASESORIA_COPY.cierre;
       if (/3/.test(t.titulo(2)) || /3/.test(t.titulo(0)) || !/3 deptos/.test(t.titulo(3))) F("12 · el cierre promete 3 deptos cuando calzan menos");
-      if (/3/.test(ASESORIA_COPY.perfil.tresTitulo(2)) || ASESORIA_COPY.perfil.tresTitulo(3) !== "Tus 3 deptos") F("12 · el perfil titula «Tus 3 deptos» con menos de 3");
+      // ⚠ ACTA (30-nov-2026, un solo perfil): «Tus 3 deptos» salió con el perfil de la hoja; la página dice «Tus deptos» (M.tusDeptos).
+      if (/3/.test(MI_PERFIL_COPY.tusDeptos)) F("12 · el perfil titula «Tus 3 deptos» aunque haya menos");
       if (/bajo el 35/.test(ASESORIA_COPY.formula.deudas(35, 35)) || !/bajo el 40/.test(ASESORIA_COPY.formula.deudas(19, 40))) F("12 · la fórmula dice «bajo» el máximo cuando está justo en él");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       const css = leer("src/app/explorar/asesoria/asesoria.css");
@@ -348,8 +355,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (27-nov-2026, E15): la regla de «la conversación baja sola» se reemplazó: cada pantalla abre con su primer mensaje nuevo arriba.
       if (!/const t = window\.setTimeout\(\(\) => \{ conv\.scrollTop = scrollAlInicio\(conv\); \}, 60\);/.test(comp) || /conv\.scrollHeight/.test(comp)) F("12 · la hoja no abre cada pantalla con su primer mensaje nuevo arriba (E15)");
       if (!/const marcas = conv\.querySelectorAll<HTMLElement>\("\[data-inicio\]"\);\s*const el = marcas\.length \? marcas\[marcas\.length - 1\] : conv\.querySelector<HTMLElement>\("\.as-bf, \.as-tarjeta"\);/.test(comp)) F("12 · el scroll no va al último mensaje nuevo marcado");
-      for (const paso of ["paso-objetivo", "paso-numeros-antes", "paso-numeros", "paso-formula", "paso-aporte-solos", "paso-aporte", "paso-donde", "paso-lupa", "paso-cierre", "perfil"]) {
+      for (const paso of ["paso-objetivo", "paso-numeros-antes", "paso-numeros", "paso-formula", "paso-aporte-solos", "paso-aporte", "paso-donde", "paso-lupa", "paso-cierre", "perfil-listo"]) {
         const bloque = (comp.split(`data-asesoria="${paso}"`)[1] ?? "").split("</div>\n")[0];
+        // ⚠ ACTA (30-nov-2026, un solo perfil): la pantalla «perfil» de la hoja pasó a «perfil-listo» (el perfil vive en la página).
         if (!/data-inicio="1"/.test(bloque.slice(0, 900))) F(`12 · la pantalla ${paso} no marca su primer mensaje nuevo`);
       }
       const mapa = codigo("src/app/explorar/mapa-explorar.tsx");
@@ -385,7 +393,7 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!pfPlazo || pfPlazo.pieUF !== 900 || pfPlazo.n !== 1) F("13 · la palanca de la fórmula no respeta los Comprar a su plazo");
       if (palancaFormula([{ avisoId: "x", precioUF: 99_999 }], n0, CFG, null) !== null) F("13 · se ofrece una palanca de pie que no hace aparecer ninguno");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/\{!cero && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">\{F\.ceroDeptos\}<\/p>\}/.test(comp) || !/\{!cero && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">\{C\.perfil\.palancaPie\(palanca\.pieUF, palanca\.n\)\}<\/p>\}/.test(comp)) F("13 · con 0, la fórmula no dice el texto y la palanca con su cifra");
+      if (!/\{!cero && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">\{F\.ceroDeptos\}<\/p>\}/.test(comp) || !/\{!cero && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">\{C\.perfil\.palancaPie\(palanca\.pieUF, 0, palanca\.n, lugarPalanca\(null, 0\)\)\}<\/p>\}/.test(comp)) F("13 · con 0, la fórmula no dice el texto y la palanca con su cifra"); // ⚠ ACTA (30-nov-2026, §29.2): «pasas de 0 a N deptos en Santiago».
       if (!/\{cero \|\| alcanzan === 0 \? \(\s*<div className="as-pie as-pie-dos">\s*<button type="button" className="as-principal" onClick=\{alAjustar\} data-asesoria="formula-ajustar">\{F\.ajustar\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alSeguir\} data-asesoria="formula-seguir-igual">\{F\.seguirIgual\}<\/button>/.test(comp)) F("13 · con 0, las dos salidas no son «Ajustar mis números» (principal) y «Seguir igual» (secundaria)");
       if (!/\{!cero && alcanzan != null && alcanzan > 0 && <p className="as-bf" data-asesoria="formula-alcanzan">\{F\.filtre\(alcanzan\)\}<\/p>\}/.test(comp)) F("13 · con 1 o más, la fórmula no sigue como antes");
       if (!/alAjustar=\{\(\) => \{ responder\("formula", "ajustar"\); setNumerosAbiertos\(true\); cambiar\(\(s\) => \(\{ \.\.\.s, paso: "numeros" \}\)\); \}\}/.test(comp)) F("13 · «Ajustar mis números» no vuelve a la tarjeta con lo ya contestado");
@@ -416,7 +424,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (N.oferta !== "En deptos nuevos el pie se paga en cuotas. Pronto los sumo: ¿te aviso?" || N.boton !== "Avísame") F("14 · los textos de la salida de nuevos no son los aprobados");
       // ⚠ ACTA (27-nov-2026, C11): «Avísame» solo cuando calzan menos de 3 (ya no «cuando limita el pie»).
       if (!/\{!cero && alcanzan != null && alcanzan < 3 && <OfertaNuevos dicho=\{interesNuevos\} alAvisar=\{alAvisar\} \/>\}/.test(comp) || /cap\.limita === "pie" \|\|/.test(comp)) F("14 · la fórmula ofrece «Avísame» con 3 o más (C11)");
-      if (!/data-asesoria="perfil-palanca">[^\n]*\n\s*\{r\.tres\.length < 3 && <OfertaNuevos dicho=\{interesNuevos\} alAvisar=\{alAvisar\} \/>\}/.test(comp)) F("14 · el perfil no ofrece «Avísame» con menos de 3, después de la palanca");
+      // ⚠ ACTA (30-nov-2026, un solo perfil): «Avísame» con menos de 3 va en la página, al pie de «Tus deptos»; se guarda con la misma ruta.
+      const vistaN = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
+      if (!/\{m\.deptos\.length < 3 && <Nuevos dicho=\{m\.interesNuevos\} \/>\}/.test(vistaN) || !/fetch\("\/api\/asesoria\/interes-nuevos", \{ method: "POST" \}\)/.test(vistaN)) F("14 · el perfil no ofrece «Avísame» con menos de 3");
       if (!/className="as-depto-ver" onClick=\{alAvisar\} data-asesoria="nuevos-avisame"/.test(comp)) F("14 · «Avísame» no es un botón secundario");
       // Se guarda: en el estado sin cuenta, en el perfil al crearlo, y al momento si el perfil ya existe. Nunca un correo.
       if (pedidoPerfil({ ...ESTADO_INICIAL, interesNuevos: true }).interesNuevos !== true || pedidoPerfil(ESTADO_INICIAL).interesNuevos !== false) F("14 · «Avísame» no viaja al crear el perfil");
@@ -513,8 +523,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (P.masBarato !== "El más barato" || P.metro("Santa Isabel", 437) !== "A 440 m del metro Santa Isabel" || P.aguanta !== "Aguanta si la tasa sube 1 punto" || P.conPunto(8000) !== "Con un punto más de tasa, pones $8.000 al mes") F("17 · los textos de las tarjetas no son los aprobados");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       if (/porQue/.test(comp) || "porQue" in P) F("17 · quedan las etiquetas viejas («El que mejor rinde», «El que pide menos»)");
-      if (!/\{t\.masBarato && <span data-asesoria="etq-barato">\{P\.masBarato\}<\/span>\}/.test(comp) || !/\{t\.metro && <span data-asesoria="etq-metro">\{P\.metro\(t\.metro\.nombre, t\.metro\.m\)\}<\/span>\}/.test(comp)) F("17 · las etiquetas no salen solo cuando son verdad");
-      if (!/\{t\.tasa && <span className="as-depto-tasa" data-asesoria="depto-tasa">\{t\.tasa\.aguanta \? P\.aguanta : P\.conPunto\(t\.tasa\.poneCLP\)\}<\/span>\}/.test(comp)) F("17 · la tarjeta no lleva su prueba de tasa");
+      // ⚠ ACTA (30-nov-2026, un solo perfil, §29.1): las tarjetas de los deptos viven en la página.
+      const vistaT = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
+      if (!/\{d\.masBarato && <span data-mi-perfil="etq-barato">\{P\.masBarato\}<\/span>\}/.test(vistaT) || !/\{d\.metro && <span data-mi-perfil="etq-metro">\{P\.metro\(d\.metro\.nombre, d\.metro\.m\)\}<\/span>\}/.test(vistaT)) F("17 · las etiquetas no salen solo cuando son verdad");
+      if (!/\{d\.tasa && <span className="mp-depto-tasa" data-mi-perfil="tasa">\{d\.tasa\.aguanta \? P\.aguanta : P\.conPunto\(d\.tasa\.poneCLP\)\}<\/span>\}/.test(vistaT)) F("17 · la tarjeta no lleva su prueba de tasa");
       if (!/tres: tarjetasDelPerfil\(tres\.map\(/.test(codigo("src/app/api/asesoria/perfil/route.ts"))) F("17 · /perfil no arma las tarjetas con tarjetasDelPerfil");
       if (/estres|estresTitulo|subeTasa|mesVacio/.test(comp + JSON.stringify(Object.keys(P)))) F("17 · queda «Si algo se mueve» (C8)");
     }
@@ -546,8 +558,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const def = comp.match(/export const urlSeguirDeptos = \(ids: readonly string\[\]\): string =>\s*`([^`]+)`;/);
       if (!def || def[1] !== '/invierte/${ids[0]}?${new URLSearchParams({ desde: "explorar", ...(ids.length > 1 ? { mas: ids.slice(1).join(",") } : {}) })}') F("19 · el botón no lleva al primer depto con los otros en la dirección");
       if (urlEsperada(["a", "b", "c"]) !== "/invierte/a?desde=explorar&mas=b%2Cc") F("19 · la dirección del botón no es la esperada");
-      if (!/<a className="as-principal" data-rojo="1" href=\{urlSeguirDeptos\(r\.tres\.map\(\(t\) => t\.id\)\)\} onClick=\{alSeguir\} data-asesoria="seguir-deptos">\{P\.seguirDeptos\(r\.tres\.length\)\}<\/a>/.test(comp) || ASESORIA_COPY.perfil.seguirDeptos(3) !== "Seguir con estos deptos" || ASESORIA_COPY.perfil.seguirDeptos(1) !== "Seguir con este depto") F("19 · el perfil no lleva el botón rojo «Seguir con estos deptos»");
-      if ((comp.match(/data-rojo="1"/g) ?? []).length !== 2) F("19 · el rojo aparece en otro botón que «Partir» y «Seguir con estos deptos»");
+      // ⚠ ACTA (30-nov-2026, un solo perfil): «Seguir con estos deptos» va en la página (el rojo de la hoja queda solo en «Partir»).
+      const vistaS = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
+      if (!/<a className="as-principal" data-rojo="1" href=\{urlSeguirDeptos\(ids\)\} data-mi-perfil="seguir">\{M\.seguir\(m\.deptos\.length\)\}<\/a>/.test(vistaS) || MI_PERFIL_COPY.seguir(3) !== "Seguir con estos deptos" || MI_PERFIL_COPY.seguir(1) !== "Seguir con este depto") F("19 · el perfil no lleva el botón rojo «Seguir con estos deptos»");
+      if ((comp.match(/data-rojo="1"/g) ?? []).length !== 1 || (vistaS.match(/data-rojo="1"/g) ?? []).length !== 1) F("19 · el rojo aparece en otro botón que «Partir» y «Seguir con estos deptos»");
       const ad = codigo("src/lib/invierte-v2/asesoria-servidor.ts");
       if (!/if \(!orden \|\| !perfil \|\| perfil\.origen !== "asesoria" \|\| perfil\.topeSupuestos\?\.adoptadoInvierte\) return \{ adoptado: false \};/.test(ad)) F("19 · la adopción del perfil no exige orden, perfil de la asesoría y una sola vez");
       if (!/for \(const avisoId of perfil\.elegidos\) \{\s*const s = await sumarDepto\(admin, user, avisoId, null, "mapa", null\)/.test(ad)) F("19 · al firmar no se suman los deptos elegidos");
@@ -570,13 +584,15 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (validarPedidoPerfil({ experiencia: "uno", objetivo: "arriendo", numeros: base, aporte: 0, donde: { modo: "pega", comunas: [] }, lupa: "no" }).ok) F("20 · el perfil todavía acepta «pega»");
       // C10: la lupa.
       const L = ASESORIA_COPY.lupa;
-      // ⚠ ACTA (30-nov-2026, asesoría e2): los textos exactos los fija §28; acá, que sigan siendo dos y el segundo el de la CMF.
-      if (L.pasos.length !== 2 || !/CMF/.test(L.pasos[1])) F("20 · los pasos de la lupa no son los aprobados");
+      // ⚠ ACTA (30-nov-2026, arreglos antes del merge): los pasos dependen del tipo de renta (mi-perfil.ts › pasosLupa, §29.4); el último,
+      // siempre el de la CMF.
+      if (!/CMF/.test(pasosLupa("contrato").at(-1) ?? "") || !/CMF/.test(pasosLupa("boletas").at(-1) ?? "")) F("20 · los pasos de la lupa no terminan con el de la CMF");
       if (!L.pregunta.endsWith("Queda en tu perfil, para orientarte mejor.") || /nadie más/.test(L.pregunta)) F("20 · la lupa todavía dice «Esto no lo ve nadie más»");
       // C12: la preaprobación.
-      const Pr = ASESORIA_COPY.perfil.preaprobacion;
-      if (Pr.tengo !== "Con preaprobación ya puedes ofertar." || Pr.no !== "Sin preaprobación, es lo primero que te pediría el banco." || Pr.tramite !== "Con la preaprobación en trámite, apenas salga puedes ofertar.") F("20 · las líneas de la preaprobación no son las aprobadas");
-      if (!/\{numeros && <p className="as-aviso" data-asesoria="perfil-preaprobacion">\{P\.preaprobacion\[numeros\.preaprobado\]\}<\/p>\}/.test(comp)) F("20 · el perfil no dice la línea de la preaprobación");
+      // ⚠ ACTA (30-nov-2026, un solo perfil): la preaprobación la dice la página —la línea de la tarjeta del tope y, sin ella, la fila de
+      // «Lo que mejora tu resultado»—; las tres líneas de la hoja salieron con ella.
+      const vistaPr = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
+      if (!/M\.linea\(m\.plazo, m\.preaprobado\)/.test(vistaPr) || !/m\.mejora\.preaprobacion \? \{ k: "preaprobacion"/.test(vistaPr)) F("20 · el perfil no dice la línea de la preaprobación");
       // F19 y F20.
       // ⚠ ACTA (30-nov-2026, asesoría e2, lámina MovilLimpio): «1.622 de los 4.507 te calzan».
       if (ASESORIA_COPY.calzanDe(3624, 4512) !== "3.624 de los 4.512 te calzan") F("20 · la cuenta del mapa no dice «X de los Y te calzan»");
@@ -608,7 +624,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if ((comp.match(/className="as-banda"/g) ?? []).length !== 2 || (css.match(/var\(--as-degradado\)/g) ?? []).length !== 1 || !/\.as-banda \{[^}]*background: var\(--as-degradado\)/.test(css)) F("20 · el degradado aparece fuera de la burbuja y la tarjeta del tope");
       if (!/\.as-principal\[data-rojo="1"\] \{ background: var\(--signal-red, #C8323C\)/.test(css) || /chip-v-b[^;]*\)[^;]*;/.test(css.replace(/--as-degradado:[^;]*;/, "").replace(/\.as-prop[^\n]*\n/g, ""))) F("20 · el rojo se usa fuera de «Partir» y «Seguir con estos deptos» (o de los datos)");
       // La foto de la calle: la de siempre, solo con la tarjeta en pantalla.
-      if (!/const io = new IntersectionObserver\(\(es\) => \{ if \(es\.some\(\(x\) => x\.isIntersecting\)\) \{ setEnPantalla\(true\); io\.disconnect\(\); \} \}/.test(comp) || !/const tipos = useCalle\(enPantalla \? \[id\] : \[\]\);/.test(comp) || !/\{enPantalla && <ImagenDepto avisoId=\{id\} tipo=\{tipos\[id\]\} clase="as-foto-img" carga="lazy" \/>\}/.test(comp)) F("20 · la foto del depto no es la vista de la calle cargada solo en pantalla");
+      // ⚠ ACTA (30-nov-2026, un solo perfil): la foto va en la página; los 3 están en la primera pantalla, así que la calle se pide para los
+      // tres al cargar, con la imagen diferida (la de siempre: ImagenDepto).
+      const vistaF = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
+      if (!/const tipos = useCalle\(ids\);/.test(vistaF) || !/<ImagenDepto avisoId=\{d\.id\} tipo=\{tipos\[d\.id\]\} clase="mp-foto-img" carga="lazy" \/>/.test(vistaF)) F("20 · la foto del depto no es la vista de la calle");
     }
 
     // ── 21 · LOS DATOS MALOS FUERA DEL PERFIL (tercera vuelta, 27-nov-2026) ──
@@ -732,7 +751,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/alter table public\.inv_personas alter column urgencia drop not null;/.test(sql)) F("25 · falta la migración que permite la urgencia vacía");
       // 3 · «Ver lo que encontré» abre la hoja de crear cuenta, sin el paso intermedio.
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/alSeguir=\{\(\) => \{ if \(p\.sinCuenta\) \{ cambiar\(\(s\) => \(\{ \.\.\.s, registroPedido: true \}\)\); registrar\(\); return; \} cambiar\(\(s\) => \(\{ \.\.\.s, paso: "cierre" \}\)\); \}\}/.test(comp)) F("25 · «Ver lo que encontré» no abre directo la hoja de crear cuenta");
+      // ⚠ ACTA (30-nov-2026, §29.7): la decisión la toma trasLaLupa (sin cuenta, la hoja; con cuenta, el cierre).
+      if (!/if \(destino === "registro"\) \{ cambiar\(\(s\) => \(\{ \.\.\.s, registroPedido: true \}\)\); registrar\(\); return; \}\s*cambiar\(\(s\) => \(\{ \.\.\.s, paso: "cierre" \}\)\);/.test(comp)) F("25 · «Ver lo que encontré» no abre directo la hoja de crear cuenta");
       if (/C\.cierre\.chat|data-asesoria="crear-cuenta"/.test(comp) || "chat" in ASESORIA_COPY.cierre) F("25 · queda el paso intermedio con su mensaje y el segundo «Crear mi cuenta»");
       if (!/if \(!p\.sinCuenta && e\?\.paso === "lupa" && e\.registroPedido && listoParaPerfil\(e\)\) cambiar\(\(s\) => \(\{ \.\.\.s, paso: "cierre" \}\)\);/.test(comp)) F("25 · al volver con la cuenta, el recorrido no sigue al perfil");
       // 4 · la x de la burbuja se ve y mide 44 px.
@@ -787,11 +807,12 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (CLAVE_ESTADO in guardado) F("27 · al cerrar sesión queda el estado de la asesoría (renta, edad, pie, comunas)");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // ⚠ ACTA (30-nov-2026, asesoría e2): entre el descarte y el setE va la lectura de `?asesoria=ajustar|abrir`; el setE sigue usando `x`.
-      if (!/const x = estadoParaCuenta\(leerEstado\(almacen\(\)\), p\.correo \? huellaCuenta\(p\.correo\) : null\);\s*if \(!x\) almacen\(\)\?\.removeItem\(CLAVE_ESTADO\);/.test(comp) || !/setE\(abrir \? \(x \? \{ \.\.\.x, cerrada: false, sinFiltro: false \} : \{ \.\.\.ESTADO_INICIAL \}\) : x\);/.test(comp)) F("27 · la asesoría no descarta el estado de otra cuenta al cargar");
+      if (!/const x = estadoParaCuenta\(leerEstado\(almacen\(\)\), p\.correo \? huellaCuenta\(p\.correo\) : null\);\s*if \(!x\) almacen\(\)\?\.removeItem\(CLAVE_ESTADO\);/.test(comp) || !/setE\(abrir \? \(x \? \{ \.\.\.x, cerrada: false, sinFiltro: false \} : \{ \.\.\.ESTADO_INICIAL \}\) : x && conDepto \? \{ \.\.\.x, cerrada: true \} : x\);/.test(comp)) F("27 · la asesoría no descarta el estado de otra cuenta al cargar"); // ⚠ ACTA (30-nov-2026): con ?a= parte cerrada (§29.1).
       if (!/correo=\{correo\}/.test((codigo("src/app/explorar/explorar-cliente.tsx").split("<Asesoria")[1] ?? "").split("/>")[0])) F("27 · el mapa no le pasa la cuenta a la asesoría");
       // b · sin cuenta en el perfil (o el cierre): la hoja de crear cuenta, nunca «Armando tu perfil…» sin fin.
       if (!/if \(p\.sinCuenta && \(e\.paso === "perfil" \|\| e\.paso === "cierre"\)\) \{ cambiar\(\(s\) => \(\{ \.\.\.s, paso: "lupa", registroPedido: true \}\)\); registrar\(\); \}/.test(comp)) F("27 · sin cuenta en el perfil queda «Armando tu perfil…» sin salida");
-      if (!/\{e\.paso === "perfil" && !p\.sinCuenta && \(/.test(comp)) F("27 · el perfil se muestra sin cuenta");
+      // ⚠ ACTA (30-nov-2026, un solo perfil): en el paso del perfil, la hoja muestra solo «Ver mi perfil», y solo con cuenta.
+      if (!/\{e\.paso === "perfil" && !p\.sinCuenta && <PerfilListo \/>\}/.test(comp)) F("27 · el perfil se muestra sin cuenta");
     }
 
     // ── 28 · ASESORÍA E2: MI PERFIL DE INVERSIÓN Y LAS PIEZAS DEL RECORRIDO (lámina MovilLimpio, 30-nov-2026) ──
@@ -812,9 +833,11 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (MI_PERFIL_COPY.otraRenta.t !== "Comprar con una segunda renta igual a la tuya") F("28 · la fila de la segunda renta no dice «con una segunda renta igual a la tuya»");
       // d · lo que suele pedir el banco (sin la CMF: va aparte).
       const banco = { c: documentosBanco("contrato").join("|"), b: documentosBanco("boletas").join("|"), a: documentosBanco("ambas").join("|") };
-      if (banco.c !== "Últimas 3 liquidaciones de sueldo|Certificado de cotizaciones de AFP de 12 meses" || banco.b !== "2 últimas declaraciones de renta|Boletas de los últimos 12 meses" || banco.a !== `${banco.c}|${banco.b}`) F("28 · la lista del banco no es la corregida por Fabrizio");
+      // ⚠ ACTA (30-nov-2026, arreglos antes del merge, 5): las boletas son de 6 meses (§29.5).
+      if (banco.c !== "Últimas 3 liquidaciones de sueldo|Certificado de cotizaciones de AFP de 12 meses" || banco.b !== "2 últimas declaraciones de renta|Boletas de los últimos 6 meses" || banco.a !== `${banco.c}|${banco.b}`) F("28 · la lista del banco no es la corregida por Fabrizio");
       if (/CMF/i.test(banco.a) || MI_PERFIL_COPY.banco !== "Lo que suele pedir el banco") F("28 · la lista del banco dice que pide el informe de la CMF, o su encabezado no es el aprobado");
-      if (MI_PERFIL_COPY.afinarTexto !== "El banco revisa tus deudas por su cuenta. Saca antes tu informe de la CMF para saber qué va a ver." || URL_CMF_DEUDAS !== "https://conocetudeuda.cmfchile.cl/") F("28 · «Para afinar tu perfil» no tiene el texto o el enlace verificado de la CMF");
+      // ⚠ ACTA (30-nov-2026, arreglos antes del merge, 9): el texto lo fija §29.9; acá, el enlace verificado.
+      if (URL_CMF_DEUDAS !== "https://conocetudeuda.cmfchile.cl/") F("28 · «Para afinar tu perfil» no tiene el enlace verificado de la CMF");
       // e · ajustar: se quedan los que siguen calzando y se completa.
       if (elegidosAjustados(["a", "b", "c"], new Set(["a", "c", "x", "y"]), ["x", "a", "y"]).join() !== "a,c,x") F("28 · ajustar no conserva los elegidos que siguen calzando o no completa");
       if (elegidosAjustados(["a"], new Set(), ["x", "y", "z", "w"]).join() !== "x,y,z") F("28 · ajustar sin ninguno que siga calzando no elige los nuevos");
@@ -832,8 +855,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (/aporte-poner|A\.puedoPoner/.test(comp) || !/textoBuenaNoticia\(/.test(comp)) F("28 · la buena noticia sigue con «Puedo poner algo al mes» o sin su texto nuevo");
       if (!/textoPocosSolos\(/.test((comp.split("function AlMes")[1] ?? "").split("\nfunction ")[0])) F("28 · el slider no dice «Solo X de los Y se pagan solos…»");
       const L = ASESORIA_COPY.lupa;
-      if (L.pregunta !== "¿Hay algo que al banco le podría hacer ruido? Por ejemplo, una deuda atrasada, o menos de un año trabajando con boletas. Queda en tu perfil, para orientarte mejor.") F("28 · la pregunta de la lupa no es la aprobada");
-      if (L.pasos[0] !== "Si trabajas con boletas hace menos de un año, junta 12 meses antes de pedir el crédito." || L.pasos[1] !== "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.") F("28 · los pasos de la lupa no son los aprobados");
+      // ⚠ ACTA (30-nov-2026, arreglos antes del merge): la pregunta («menos de dos años») y los pasos los fija §29.4.
+      if (!L.pregunta.startsWith("¿Hay algo que al banco le podría hacer ruido?")) F("28 · la pregunta de la lupa no es la aprobada");
       if (/cmfchile|URL_CMF/.test(comp)) F("28 · el chat enlaza a la CMF (va en Mi perfil de inversión)");
       // h · el contador no se mueve con la buena noticia: mientras decide, se pide el alto de los que le alcanzan, no el aporte 0.
       if (!/const altoPedido: Aporte \| null = e\?\.paso === "aporte" && !sliderAbierto \? altoAlcanzan/.test(comp)) F("28 · con la buena noticia el mapa filtra por aporte 0 (el contador baja de 1.622 a 1.581)");
@@ -868,7 +891,85 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/MI_PERFIL_COPY\.enMenu/.test(codigo("src/components/chrome/HeaderFranco.tsx")) || MI_PERFIL_COPY.enMenu !== "Mi perfil de inversión") F("28 · el menú de la cuenta no tiene «Mi perfil de inversión»");
       // l · ajustar en el servidor: los elegidos que siguen calzando, y los chips guardados.
       const ruta = codigo("src/app/api/asesoria/perfil/route.ts");
-      if (!/if \(p\.ajuste && Array\.isArray\(previo\?\.elegidos\)[^\n]*\n[^]*?elegidosAjustados\(previo\.elegidos as string\[\], new Set\(porId\.keys\(\)\), tres\.map/.test(ruta) || !/export async function GET/.test(ruta)) F("28 · la ruta del perfil no ajusta los elegidos o no devuelve las respuestas para ajustar");
+      // ⚠ ACTA (30-nov-2026, arreglos antes del merge, punto 10a): al ajustar, los que siguen calzando entran FIJOS a elegirTres (que
+      // completa con variedad), en vez de completarse con los tres nuevos sin mirar comuna ni dormitorios.
+      if (!/if \(p\.ajuste && Array\.isArray\(previo\?\.elegidos\)[^\n]*\n[^]*?elegidosAjustados\(previo\.elegidos as string\[\], new Set\(porId\.keys\(\)\), \[\]\)[^]*?elegirTres\(universo, perfilTres, fijos\)/.test(ruta) || !/export async function GET/.test(ruta)) F("28 · la ruta del perfil no ajusta los elegidos o no devuelve las respuestas para ajustar");
+    }
+
+    // ── 29 · ARREGLOS ANTES DEL MERGE (30-nov-2026, paseo del preview a 375 por Claude) ──
+    {
+      const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
+      // 1 · UN SOLO PERFIL: la hoja ya no lo dibuja; al guardarlo (al crear la cuenta o al terminar con sesión) va a /explorar/perfil.
+      if (/<Perfil /.test(comp) || /function Perfil\(/.test(comp)) F("29.1 · la hoja sigue dibujando el perfil (hay dos perfiles)");
+      const pedir = (comp.split("const pedirPerfil = useCallback")[1] ?? "").split("}, [cambiar")[0];
+      if (!/window\.location\.assign\(URL_MI_PERFIL\)/.test(pedir) || /if \(est\.ajuste\)[^\n]*location\.assign/.test(pedir)) F("29.1 · al guardar el perfil no va siempre a /explorar/perfil");
+      // La hoja no vuelve a pedir el perfil al reabrirse en el paso del perfil (solo en el cierre).
+      if (!/if \(e\.paso === "cierre" && listoParaPerfil\(e\)\) void pedirPerfil\(e\)/.test(comp)) F("29.1 · la hoja vuelve a guardar el perfil al reabrirse en el paso del perfil");
+      if (!/data-asesoria="perfil-listo"/.test(comp) || !/href=\{URL_MI_PERFIL\}/.test(comp)) F("29.1 · reabierta en el perfil, la hoja no lleva a Mi perfil de inversión");
+      // Lo que solo estaba en la hoja y sirve pasa a la página: la prueba de tasa, las etiquetas, «Ver en el mapa», los pasos de la lupa.
+      if (existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx"))) {
+        const vista = codigo("src/app/explorar/perfil/vista.tsx");
+        if (!/d\.tasa\.aguanta \? P\.aguanta : P\.conPunto\(d\.tasa\.poneCLP\)/.test(vista)) F("29.1 · la página no tiene la prueba de tasa de cada depto");
+        if (!/d\.masBarato &&/.test(vista) || !/P\.metro\(d\.metro\.nombre, d\.metro\.m\)/.test(vista)) F("29.1 · la página no tiene las etiquetas verdaderas («El más barato», el metro)");
+        if (!/href=\{urlVerEnMapa\(d\.id\)\}/.test(vista) || !/>\{P\.ver\}</.test(vista)) F("29.1 · la página no tiene «Ver en el mapa»");
+        if (!/m\.lupa === true &&/.test(vista) || !/pasosLupa\(m\.tipoRenta\)/.test(vista)) F("29.1 · la página no tiene los pasos de la lupa (si respondió que sí)");
+        if (!/avisosDelPerfil\(/.test(codigo("src/lib/asesoria/mi-perfil-servidor.ts")) || !/m\.avisos\.map/.test(vista)) F("29.1 · la página no dice lo de boletas ni lo de la segunda vivienda");
+      }
+      if (urlVerEnMapa("abc") !== "/explorar?a=abc") F("29.1 · «Ver en el mapa» no abre el depto en el mapa");
+      // Con un depto en la dirección (?a=), la hoja parte cerrada: si no, tapa la tarjeta (paseo del 30-nov-2026).
+      if (!/const conDepto = q\.searchParams\.has\("a"\);/.test(comp) || !/x && conDepto \? \{ \.\.\.x, cerrada: true \} : x/.test(comp)) F("29.1 · «Ver en el mapa» llega con la hoja abierta tapando la tarjeta");
+      // 7 · con sesión y sin perfil: el botón de Franco parte la asesoría y al final guarda el perfil (sin pedir cuenta).
+      if (trasLaLupa(false) !== "cierre" || trasLaLupa(true) !== "registro") F("29.7 · al terminar la lupa con sesión pide crear cuenta, o sin sesión no la pide");
+      if (!/const destino = trasLaLupa\(p\.sinCuenta\)/.test(comp) || !/onClick=\{e \? retomar : partir\}/.test(comp)) F("29.7 · la lupa no decide con trasLaLupa o el botón de Franco no parte la asesoría");
+      // 2 · la palanca del pie dice de cuánto a cuánto y dónde.
+      if (MI_PERFIL_COPY.masPie.c(27, 39, lugarPalanca("comunas", 2)) !== "pasas de 27 a 39 deptos en tus comunas") F("29.2 · la palanca del pie no dice «pasas de 27 a 39 deptos en tus comunas»");
+      if (lugarPalanca("comunas", 0) !== "en Santiago" || lugarPalanca(null, 0) !== "en Santiago" || lugarPalanca("metro", 0) !== "cerca del metro") F("29.2 · la palanca no dice «en Santiago» sin comunas (o «cerca del metro»)");
+      if (ASESORIA_COPY.perfil.palancaPie(600, 0, 12, "en Santiago") !== "Con un pie de UF 600, pasas de 0 a 12 deptos en Santiago.") F("29.2 · la palanca de la fórmula no dice de cuánto a cuánto");
+      const pal = palanca([cand("a", { precioUF: 2000 }), cand("b", { precioUF: 2350 })], { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 2100, comunas: [], uf: CFG.uf }, { ...base, renta: "r4", pie: "p2" }, CFG);
+      if (!pal || pal.desde !== 1) F(`29.2 · la palanca no dice desde cuántos parte (${JSON.stringify(pal)})`);
+      // 3 · ajustar: el aporte va dentro de la tarjeta de los números y «Listo» guarda y vuelve a la página (sin la fórmula ni el slider).
+      const tus = (comp.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
+      if (!/\{ajuste && \(\n\s*<div className="as-num" data-asesoria="num-aporte">/.test(tus)) F("29.3 · al ajustar, el aporte no va en la tarjeta de los números");
+      if (!/e\.ajuste \? \{ \.\.\.s, paso: "cierre", aporteLibre: s\.aporte === ALTO_MAXIMO \}/.test(comp)) F("29.3 · «Listo» al ajustar no va directo a guardar (pasa por la fórmula o el slider)");
+      if (/e\.ajuste\) \{ setSliderAbierto\(true\)/.test(comp)) F("29.3 · al ajustar sigue el slider como paso aparte");
+      // 4 · la lupa: «menos de dos años»; los pasos, con el de boletas solo con boletas o las dos.
+      if (ASESORIA_COPY.lupa.pregunta !== "¿Hay algo que al banco le podría hacer ruido? Por ejemplo, una deuda atrasada, o menos de dos años trabajando con boletas. Queda en tu perfil, para orientarte mejor.") F("29.4 · la pregunta de la lupa no dice «menos de dos años»");
+      const P1 = "Si tienes una deuda atrasada, ponte al día o repacta: el banco mira cómo vas pagando.";
+      const P2 = "Con boletas, los bancos suelen pedir 2 años de actividad. Si llevas menos, sigue boleteando y declarando antes de pedir el crédito.";
+      const P3 = "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.";
+      if (pasosLupa("contrato").join("|") !== `${P1}|${P3}` || pasosLupa("boletas").join("|") !== `${P1}|${P2}|${P3}` || pasosLupa("ambas").join("|") !== `${P1}|${P2}|${P3}`) F("29.4 · los pasos de la lupa no son los aprobados (o el de boletas sale con contrato)");
+      if (!/pasosLupa\(tipoRenta \?\? "contrato"\)/.test((comp.split("function LupaPaso(")[1] ?? "").split("\nfunction ")[0]) || !/<LupaPaso lupa=\{e\.lupa\} tipoRenta=\{e\.numeros\.tipoRenta \?\? null\}/.test(comp)) F("29.4 · la hoja no usa los pasos según el tipo de renta");
+      // 5 · boletas, un solo dato: 2 años (desde 1 año si es titulado); el banco, boletas de 6 meses. Sin «12 meses» ni «un año» de boletas.
+      if (ASESORIA_COPY.perfil.avisos.boletas !== "Con boletas, los bancos suelen pedir 2 años de actividad y tus 2 últimas declaraciones de renta. Si eres profesional titulado, algunos aceptan desde 1 año.") F("29.5 · el texto de boletas del perfil no es el aprobado");
+      if (documentosBanco("boletas").join("|") !== "2 últimas declaraciones de renta|Boletas de los últimos 6 meses") F("29.5 · el banco pide boletas de 12 meses (son 6)");
+      const textos = JSON.stringify([ASESORIA_COPY, MI_PERFIL_COPY, documentosBanco("ambas"), pasosLupa("ambas")]);
+      if (/boletas[^"]*(12 meses|un año|1 año\b(?!\.))|(12 meses|un año)[^"]*boletas/i.test(textos.replace("algunos aceptan desde 1 año.", ""))) F("29.5 · queda un «12 meses» o «un año» de boletas en un texto");
+      // 6 · la hoja mide lo que mide su contenido, con un alto mínimo (en el teléfono y en el PC).
+      const acss = leer("src/app/explorar/asesoria/asesoria.css");
+      const alto = acss.split("LA HOJA MIDE LO QUE MIDE SU CONTENIDO")[1] ?? "";
+      if (!/\.as-hoja \{[^}]*height: auto;[^}]*min-height: var\(--as-hoja-min\);[^}]*max-height: calc\(100% - 220px - var\(--as-abajo, 0px\)\)/.test(alto)) F("29.6 · en el teléfono la hoja no mide su contenido (o sin alto mínimo / máximo)");
+      if (!/@media \(min-width: 768px\) \{[^]*?\.as-hoja \{[^}]*bottom: auto;[^}]*max-height:/.test(alto)) F("29.6 · en el PC la hoja sigue de alto entero");
+      // 8 · una sola cifra: la bienvenida dice el número del contador del mapa.
+      const cli = codigo("src/app/explorar/explorar-cliente.tsx");
+      if (!/<Bienvenida n=\{esVistaGlobal\(filtros\) && conteo \? conteo\.comprar : /.test(cli)) F("29.8 · la bienvenida no dice el número del contador del mapa");
+      // 9 · «Para afinar tu perfil».
+      if (MI_PERFIL_COPY.afinarTexto !== "El banco va a revisar tus deudas. Saca antes tu informe de la CMF para saber qué va a ver.") F("29.9 · «Para afinar tu perfil» no tiene el texto aprobado");
+      // 10a · variedad: con alternativas, los 3 no repiten a la vez comuna y dormitorios; sin alternativas, los que hay.
+      const uV = [
+        cand("v1", { comuna: "Maipú", dormitorios: 1, arriendo: 700_000, score: 90 }),
+        cand("v2", { comuna: "Maipú", dormitorios: 1, f: { 30: 90_000 }, score: 89, lat: -33.5 }),
+        cand("v3", { comuna: "Maipú", dormitorios: 1, score: 95, lat: -33.52 }),
+        cand("v4", { comuna: "Maipú", dormitorios: 2, score: 60, lat: -33.54, arriendo: 500_000 }),
+        cand("v5", { comuna: "Santiago", dormitorios: 1, score: 50, lat: -33.44, arriendo: 500_000 }),
+      ];
+      const tV = elegirTres(uV, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf });
+      const claves = tV.map((x) => `${x.c.comuna}|${x.c.dormitorios}`);
+      if (tV.length !== 3 || new Set(claves).size !== 3) F(`29.10a · con alternativas, dos de los 3 repiten comuna y dormitorios (${claves.join(", ")})`);
+      const tSolo = elegirTres(uV.slice(0, 3), { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf });
+      if (tSolo.length !== 3) F("29.10a · sin alternativas no muestra los que hay");
+      // Con fijos (ajustar): se quedan y se completa con variedad.
+      const tF = elegirTres(uV, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf }, [uV[2]]);
+      if (tF[0]?.c.id !== "v3" || new Set(tF.map((x) => `${x.c.comuna}|${x.c.dormitorios}`)).size !== tF.length || tF.length !== 3) F("29.10a · al ajustar, el que sigue calzando no queda o se completa sin variedad");
     }
   } catch (e) {
     F(`excepción: ${(e as Error).stack ?? e}`);
@@ -944,3 +1045,16 @@ if (require.main === module) void runAsesoria().then((r) => { process.exitCode =
 // mapa con el encabezado en el teléfono; la barra que no se esconde con la hoja; el contador abierto de entrada en el teléfono; la ruta que
 // ajusta sin mirar `ajuste`; Mi perfil sin la CMF; el menú sin la entrada; la lupa vieja; la CMF en el chat; la buena noticia con «Puedo
 // poner algo al mes»; la barra del mapa con el ícono negro; la marca con otro tamaño.
+// Arreglos antes del merge (30-nov-2026, paseo del preview a 375), §29 y las actas sobre 4, 11, 12, 13, 14, 17, 19, 20, 25, 27 y 28:
+// escritos EN ROJO antes del código (10 fallas y una excepción; con lo puro ya escrito, 18 de cableado) y 29 mutaciones sobre §29, las
+// 29 en ROJO (runner aparte que restaura cada archivo byte a byte): sin ir a la página al guardar; la hoja que vuelve a guardar en el
+// perfil; «Ver mi perfil» sin cuenta; «Listo» al ajustar que pasa por la fórmula; el aporte fuera de la tarjeta; la lupa siempre con
+// contrato; la lupa sin el tipo de renta; «Ver en el mapa» con la hoja abierta; trasLaLupa que siempre pide cuenta; el paso de boletas con
+// contrato; boletas de 12 meses; sin «cerca del metro»; «en tus comunas» sin comunas; «aparecen N» sin el desde; la palanca con desde 0;
+// sin la variedad; sin los fijos al ajustar; «menos de un año»; sin «desde 1 año» del titulado; la hoja de alto fijo en el teléfono y en
+// el PC; la bienvenida con su propio número; la página sin la prueba de tasa, sin «Ver en el mapa» o con la lupa al revés; la ruta sin
+// los fijos; el texto viejo de «Para afinar». Dos salieron VERDES en la primera pasada —el aporte detrás de un `false &&` y la lupa sin
+// el tipo de renta: las guardas pedían solo la presencia— y se reescribieron hasta quedar rojas. Más 10 sobre las guardas reescritas (la
+// página sin el plazo corto, la palanca sin el desde, sin «Avísame», la etiqueta siempre, sin el rojo, la preaprobación fija, la calle
+// vacía, la hoja de registro sin marcar el pedido, y en CONVIENEN-UNO y EXPLORAR-PASADA la bienvenida con su número o sin negociados):
+// las 10 en ROJO.

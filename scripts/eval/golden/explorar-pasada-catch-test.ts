@@ -298,7 +298,8 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
       const cifra = h.match(/data-explorar="bienvenida-n">([^<]*)</)?.[1];
       if (cifra !== "6.802" || !/data-explorar="bienvenida-negociados"[^>]*>y 3\.238 más si negocias el precio</.test(h) || /10\.040/.test(h)) F(`3 · la bienvenida no dice los que convienen y, aparte, «y 3.238 más si negocias el precio» (${cifra})`);
     }
-    if (!/<Bienvenida n=\{inicial\.convienen \?\? inicial\.n \?\? total\} negociados=\{inicial\.negociadosGlobal\}/.test(cliente)) F("3 · la bienvenida no recibe los negociados de la vista global");
+    // ⚠ ACTA (30-nov-2026, asesoría e2, 8): el número es el del contador en la vista global; los negociados, los de siempre.
+    if (!/<Bienvenida n=\{esVistaGlobal\(filtros\) && conteo \? conteo\.comprar : inicial\.convienen \?\? inicial\.n \?\? total\} negociados=\{inicial\.negociadosGlobal\}/.test(cliente)) F("3 · la bienvenida no recibe los negociados de la vista global");
     // El número de «convienen» de la bienvenida lo cuenta la página sobre el universo de los ✓ Comprar, sin sumar la capa.
     // ⚠ ACTA (03-nov-2026, «una sola caché, con una sola edad») · la página ya no cuenta en línea: cifrasDeLaNoche (cifras-noche.ts)
     // cuenta todo de la misma noche, y la página la usa. Se exige que «convienen» salga del universo solo, y que la página lo tome de ahí.

@@ -15,18 +15,19 @@ export function conveniencia(cs: readonly Candidato[], plazo: PlazoMascara): { x
   return { x: cs.filter((c) => c.comprar[plazo] && c.flujo[plazo] != null).length, y: cs.length };
 }
 
-export type Palanca = { tipo: "aporte"; aporte: number; n: number } | { tipo: "pie"; pieUF: number; n: number };
+/** `desde`: cuántos hay hoy (la palanca dice «pasas de 27 a 39 deptos en tus comunas», §29.2). */
+export type Palanca = ({ tipo: "aporte"; aporte: number; n: number } | { tipo: "pie"; pieUF: number; n: number }) & { desde: number };
 
 export function palanca(cs: readonly Candidato[], p: PerfilTres, numeros: Numeros, cfg: { tasaPct: number; uf: number }): Palanca | null {
   const hoy = universoDe(cs, p).length;
   const opciones: Palanca[] = [];
   const siguiente = APORTES.find((a) => a > p.aporte);
-  if (siguiente != null) opciones.push({ tipo: "aporte", aporte: siguiente, n: universoDe(cs, { ...p, aporte: siguiente }).length });
+  if (siguiente != null) opciones.push({ tipo: "aporte", aporte: siguiente, n: universoDe(cs, { ...p, aporte: siguiente }).length, desde: hoy });
   const i = CHIPS_PIE.findIndex((c) => c.id === numeros.pie);
   const chip = i >= 0 ? CHIPS_PIE[i + 1] : undefined;
   if (chip && chip.valor != null) {
     const otra = capacidad({ ...numeros, pie: chip.id }, cfg);
-    opciones.push({ tipo: "pie", pieUF: chip.valor, n: universoDe(cs, { ...p, topeUF: otra.topeUF }).length });
+    opciones.push({ tipo: "pie", pieUF: chip.valor, n: universoDe(cs, { ...p, topeUF: otra.topeUF }).length, desde: hoy });
   }
   const mejor = opciones.filter((o) => o.n > hoy).sort((a, b) => b.n - a.n)[0];
   return mejor ?? null;

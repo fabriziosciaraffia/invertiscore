@@ -8,6 +8,9 @@
 //       Nunca se dice «encontré 2» si hay más.
 // Nunca dos del mismo edificio (misma comuna y a menos de 40 m: cada corredor pone el pin un poco distinto). Si un depto gana dos
 // lugares se queda con el primero y el otro pasa al siguiente. Si hay menos de 3, los que hay (y la pantalla lo dice).
+// LA VARIEDAD (arreglos antes del merge, 30-nov-2026, decisión de Fabrizio en vez de excluir los «block»): cuando hay alternativas, los
+// 3 no repiten A LA VEZ comuna y número de dormitorios; si no las hay, los que hay. Al ajustar, los que siguen calzando entran fijos
+// (`fijos`) y el resto se completa con las mismas reglas.
 // Lo fija el tier ASESORIA.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Candidato, PlazoMascara } from "./aporte";
@@ -51,7 +54,7 @@ export const mismoEdificio = (a: Candidato, b: Candidato): boolean => a.comuna =
 export const capRate = (c: Pick<Candidato, "arriendo" | "precioUF">, uf: number): number | null =>
   c.arriendo != null && c.precioUF > 0 && uf > 0 ? (c.arriendo * 12) / (c.precioUF * uf) : null;
 
-export type PorQue = "rinde" | "pide_menos" | "distinto" | "otro";
+export type PorQue = "rinde" | "pide_menos" | "distinto" | "otro" | "previo";
 export interface Elegido { c: Candidato; porQue: PorQue }
 
 export interface PerfilTres {
@@ -104,24 +107,31 @@ export function universoDe(cs: readonly Candidato[], p: PerfilTres): Candidato[]
 
 const porScore = (a: Candidato, b: Candidato) => (b.score ?? -1) - (a.score ?? -1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-export function elegirTres(cs: readonly Candidato[], p: PerfilTres): Elegido[] {
+export function elegirTres(cs: readonly Candidato[], p: PerfilTres, fijos: readonly Candidato[] = []): Elegido[] {
   const u = universoDe(cs, p);
-  const out: Elegido[] = [];
+  const out: Elegido[] = fijos.slice(0, 3).map((c) => ({ c, porQue: "previo" as const }));
   const libre = (c: Candidato) => !out.some((e) => e.c.id === c.id || mismoEdificio(e.c, c));
+  // La variedad: ninguno repite a la vez la comuna y los dormitorios de otro ya elegido (si hay alternativa).
+  const variado = (c: Candidato) => !out.some((e) => e.c.comuna === c.comuna && e.c.dormitorios === c.dormitorios);
+  const tomar = (xs: readonly Candidato[], porQue: PorQue) => {
+    if (out.length >= 3) return;
+    const x = xs.find((c) => libre(c) && variado(c)) ?? xs.find(libre);
+    if (x) out.push({ c: x, porQue });
+  };
   // 1 · el que mejor rinde
-  const rinde = [...u].filter((c) => capRate(c, p.uf) != null).sort((a, b) => (capRate(b, p.uf)! - capRate(a, p.uf)!) || porScore(a, b));
-  const a = rinde.find(libre);
-  if (a) out.push({ c: a, porQue: "rinde" });
+  tomar([...u].filter((c) => capRate(c, p.uf) != null).sort((a, b) => (capRate(b, p.uf)! - capRate(a, p.uf)!) || porScore(a, b)), "rinde");
   // 2 · el que pide menos al mes (mayor flujo a su plazo)
-  const menos = [...u].sort((x, y) => ((y.flujo[p.plazo] ?? -Infinity) - (x.flujo[p.plazo] ?? -Infinity)) || porScore(x, y));
-  const b = menos.find(libre);
-  if (b) out.push({ c: b, porQue: "pide_menos" });
-  // 3 · el distinto: otra comuna u otra tipología que los dos de arriba
-  const comunas = new Set(out.map((e) => e.c.comuna)), tipos = new Set(out.map((e) => e.c.dormitorios));
+  tomar([...u].sort((x, y) => ((y.flujo[p.plazo] ?? -Infinity) - (x.flujo[p.plazo] ?? -Infinity)) || porScore(x, y)), "pide_menos");
+  // 3 · el distinto: otra comuna u otra tipología que todos los de arriba; si no hay, el de mejor puntaje.
   const porPuntaje = [...u].sort(porScore);
-  const c = porPuntaje.find((x) => libre(x) && (!comunas.has(x.comuna) || !tipos.has(x.dormitorios)));
-  if (c) out.push({ c, porQue: "distinto" });
-  else { const otro = porPuntaje.find(libre); if (otro) out.push({ c: otro, porQue: "otro" }); }
+  while (out.length < 3) {
+    const comunas = new Set(out.map((e) => e.c.comuna)), tipos = new Set(out.map((e) => e.c.dormitorios));
+    const c = porPuntaje.find((x) => libre(x) && (!comunas.has(x.comuna) || !tipos.has(x.dormitorios)));
+    if (c) { out.push({ c, porQue: "distinto" }); continue; }
+    const antes = out.length;
+    tomar(porPuntaje, "otro");
+    if (out.length === antes) break;
+  }
   return out;
 }
 

@@ -9,7 +9,10 @@
 //   · «Ajustar mis números»: se conservan los elegidos que siguen calzando y se completa el resto (solo los del perfil: los deptos de
 //     Invierte con Franco viven en inv_deptos y no se tocan);
 //   · las respuestas guardadas vuelven como chips (tope_supuestos.chips; los perfiles de antes, desde los valores).
-// Lo fija el tier ASESORIA (§28).
+// ARREGLOS ANTES DEL MERGE (30-nov-2026, paseo del preview): UN SOLO PERFIL —la hoja ya no lo dibuja; al guardarlo se va a esta
+// página—; la palanca dice de cuánto a cuánto y dónde; los pasos de la lupa según el tipo de renta; boletas, un solo dato (2 años;
+// boletas de 6 meses para el banco).
+// Lo fija el tier ASESORIA (§28 y §29).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Paso } from "./estado";
 import {
@@ -46,6 +49,31 @@ export const textoBuenaNoticia = (solos: number, alcanzan: number): string =>
 export const textoPocosSolos = (solos: number, alcanzan: number): string =>
   `Solo ${miles(solos)} de los ${miles(alcanzan)} se pagan solos. ¿Cuánto podrías poner al mes para ver más?`;
 
+// ── EL CIERRE (§29.7) ───────────────────────────────────────────────────────
+/** Al terminar la lupa: sin cuenta, la hoja de crear cuenta; con cuenta, el cierre (guarda el perfil y va a esta página). */
+export const trasLaLupa = (sinCuenta: boolean): "registro" | "cierre" => (sinCuenta ? "registro" : "cierre");
+/** «Ver en el mapa»: el mapa con la tarjeta de ese depto abierta (?a=, el mismo de un depto compartido). */
+export const urlVerEnMapa = (avisoId: string): string => `/explorar?${new URLSearchParams({ a: avisoId })}`;
+
+// ── LA PALANCA: DE CUÁNTO A CUÁNTO Y DÓNDE (§29.2) ──────────────────────────
+/** Dónde se cuentan los deptos de la palanca: «en tus comunas» si eligió comunas, «cerca del metro» si eligió el metro, si no «en
+ *  Santiago». */
+export function lugarPalanca(modo: "comunas" | "rinde" | "metro" | null, nComunas: number): string {
+  if (modo === "metro") return "cerca del metro";
+  return (modo === "comunas" || modo === "rinde") && nComunas > 0 ? "en tus comunas" : "en Santiago";
+}
+export const deDeptos = (desde: number, hasta: number, lugar: string): string =>
+  `pasas de ${miles(desde)} a ${miles(hasta)} ${hasta === 1 ? "depto" : "deptos"} ${lugar}`;
+
+// ── LA LUPA (§29.4) ─────────────────────────────────────────────────────────
+const PASO_DEUDA = "Si tienes una deuda atrasada, ponte al día o repacta: el banco mira cómo vas pagando.";
+const PASO_BOLETAS = "Con boletas, los bancos suelen pedir 2 años de actividad. Si llevas menos, sigue boleteando y declarando antes de pedir el crédito.";
+const PASO_CMF = "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.";
+/** Los pasos antes de pedir el crédito, con «Sí, algo»: el de boletas solo si su renta es por boletas o las dos. */
+export function pasosLupa(t: TipoRenta): string[] {
+  return t === "contrato" ? [PASO_DEUDA, PASO_CMF] : [PASO_DEUDA, PASO_BOLETAS, PASO_CMF];
+}
+
 // ── LA SEGUNDA RENTA ────────────────────────────────────────────────────────
 /** El tope con una segunda renta igual a la suya (mismo pie y mismas deudas); null si no lo sube (lo frena el pie, o no hay cuota). */
 export function topeOtraRenta(n: Numeros, cfg: { tasaPct: number; uf: number }): number | null {
@@ -56,7 +84,8 @@ export function topeOtraRenta(n: Numeros, cfg: { tasaPct: number; uf: number }):
 
 // ── LO QUE SUELE PEDIR EL BANCO ─────────────────────────────────────────────
 const DOCS_CONTRATO = ["Últimas 3 liquidaciones de sueldo", "Certificado de cotizaciones de AFP de 12 meses"] as const;
-const DOCS_BOLETAS = ["2 últimas declaraciones de renta", "Boletas de los últimos 12 meses"] as const;
+// Boletas, un solo dato en toda la app (§29.5): 2 años de actividad; para la carpeta, las boletas de los últimos 6 meses.
+const DOCS_BOLETAS = ["2 últimas declaraciones de renta", "Boletas de los últimos 6 meses"] as const;
 export function documentosBanco(t: TipoRenta): string[] {
   if (t === "contrato") return [...DOCS_CONTRATO];
   if (t === "boletas") return [...DOCS_BOLETAS];
@@ -95,14 +124,18 @@ export const MI_PERFIL_COPY = {
   sinDeptos: "Hoy no hay deptos que calcen con tu perfil. Ajusta tus números o abre las zonas.",
   mejora: "Lo que mejora tu resultado",
   otraRenta: { t: "Comprar con una segunda renta igual a la tuya", c: (tope: number) => `hasta ${uf(tope)}` },
-  masPie: { t: (pie: number) => `Con un pie de ${uf(pie)}`, c: (n: number) => (n === 1 ? "aparece 1 depto" : `aparecen ${miles(n)} deptos`) },
+  masPie: { t: (pie: number) => `Con un pie de ${uf(pie)}`, c: (desde: number, hasta: number, lugar: string) => deDeptos(desde, hasta, lugar) },
+  masAporte: { t: (a: number) => `Si pones hasta $${miles(a)} al mes`, c: (desde: number, hasta: number, lugar: string) => deDeptos(desde, hasta, lugar) },
   masPieTope: { t: (mas: number) => `Con ${uf(mas)} más de pie`, c: (tope: number) => `hasta ${uf(tope)}` },
   preaprobacion: { t: "Una preaprobación", c: "puedes ofertar" },
   banco: "Lo que suele pedir el banco",
   afinar: "Para afinar tu perfil",
-  afinarTexto: "El banco revisa tus deudas por su cuenta. Saca antes tu informe de la CMF para saber qué va a ver.",
+  afinarTexto: "El banco va a revisar tus deudas. Saca antes tu informe de la CMF para saber qué va a ver.",
   afinarEnlace: "Sacar mi informe de la CMF",
   seguir: (n: number) => (n === 1 ? "Seguir con este depto" : "Seguir con estos deptos"),
   abrirChat: "Hablar con Franco",
   enMenu: "Mi perfil de inversión",
+  // La hoja reabierta en el paso del perfil (§29.1): el perfil vive en la página, no en la hoja.
+  listo: "Tu perfil de inversión está listo.",
+  verPerfil: "Ver mi perfil",
 } as const;

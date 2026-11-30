@@ -55,7 +55,7 @@ import { botonAnalizar, type Recalculo } from "@/lib/explorar/explorar";
 import { textoAnalizarIgual } from "@/lib/guia/semanal-str";
 import {
   cercanos, claveUniverso, COMO_SE_CALCULA, comunasACalcular, descompactar, desgloseBarra, EVENTOS_PORTAL, etiquetaFiltros, filtrar, filtrosCambiados, lineaPlan, propsDeTasa,
-  lineaBusqueda, ordenar, perfilDeFiltros, PORTAL_COPY, propsDeFiltros, textoRecalculo, universoDeLaNoche, urlDePortal, validarPortal,
+  esVistaGlobal, lineaBusqueda, ordenar, perfilDeFiltros, PORTAL_COPY, propsDeFiltros, textoRecalculo, universoDeLaNoche, urlDePortal, validarPortal,
   type FiltrosPortal, type OrdenPortal, type PinMapa, type TasaDelMotor,
 } from "@/lib/explorar/portal";
 // Solo el tipo (se borra al compilar): la forma de GET /api/explorar, la misma que arma la ruta.
@@ -1306,7 +1306,6 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
                 void import("./hoja-registro");
                 setRegistro({ pedido: { motivo: "asesoria", pin: null, deptosAsesoria: deptos, filtrosPerfil: { ...filtrosAbiertos(filtros), comunas, ufMax: topeUF > 0 ? topeUF : null } }, filtros, orden });
               }}
-              alVerDepto={(id) => { setCarrusel(cercanos(visibles, id).map((p) => p.avisoId)); setSel(id); }}
             />
           )}
           {fallo && (
@@ -1457,7 +1456,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           alCerrar={() => { setProgreso(null); setFallo(true); }}
           alReintentar={() => { setProgreso(null); void asegurar(filtros); }} />
       )}
-      {bienvenida && total != null && <Bienvenida n={inicial.convienen ?? inicial.n ?? total} negociados={inicial.negociadosGlobal} alCerrar={() => setBienvenida(false)} />}
+      {/* UNA SOLA CIFRA (arreglos antes del merge, 30-nov-2026): en la vista global, la bienvenida dice el número del contador del mapa (el
+          universo que se dibuja); con filtros en la dirección, el de todo el sitio que contó el servidor. */}
+      {bienvenida && total != null && <Bienvenida n={esVistaGlobal(filtros) && conteo ? conteo.comprar : inicial.convienen ?? inicial.n ?? total} negociados={inicial.negociadosGlobal} alCerrar={() => setBienvenida(false)} />}
       {calculo && <HojaCalculo tasa={inicial.tasa} elegida={filtros.tasa} sinCuenta={sinCuenta} alCerrar={() => setCalculo(false)} />}
 
       {confirmar && (

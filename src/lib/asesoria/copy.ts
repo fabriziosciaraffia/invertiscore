@@ -152,16 +152,13 @@ export const ASESORIA_COPY = {
   // P7 · la lupa
   lupa: {
     // Asesoría e2 (30-nov-2026, Fabrizio): la pregunta y los pasos nuevos; el enlace a la CMF no va en el chat (va en Mi perfil de inversión).
-    pregunta: "¿Hay algo que al banco le podría hacer ruido? Por ejemplo, una deuda atrasada, o menos de un año trabajando con boletas. Queda en tu perfil, para orientarte mejor.",
+    // Arreglos antes del merge (30-nov-2026): «menos de dos años» (la regla general de los bancos, §29.5); los pasos, en mi-perfil.ts › pasosLupa.
+    pregunta: "¿Hay algo que al banco le podría hacer ruido? Por ejemplo, una deuda atrasada, o menos de dos años trabajando con boletas. Queda en tu perfil, para orientarte mejor.",
     no: "No, nada",
     si: "Sí, algo",
     prefiero: "Prefiero no decir",
     reaccionSi: "Le pasa a más gente de la que crees, y tiene arreglo.",
     pasosTitulo: "Antes de pedir el crédito",
-    pasos: [
-      "Si trabajas con boletas hace menos de un año, junta 12 meses antes de pedir el crédito.",
-      "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.",
-    ],
     ver: "Ver lo que encontré",
   },
   // El cierre: la cuenta. El título y la bajada van en la hoja de registro (F21: explorar/abierto.ts); el chat de atrás no los repite.
@@ -170,51 +167,26 @@ export const ASESORIA_COPY = {
     titulo: (n: number) => (n >= 3 ? "Tu perfil y tus 3 deptos están listos." : n === 0 ? "Tu perfil está listo." : `Tu perfil y ${n === 1 ? "tu depto están listos." : `tus ${n} deptos están listos.`}`),
     cuerpo: (n: number) => (n === 0 ? "Crea tu cuenta gratis y te lo muestro. Trae un crédito de regalo." : `Crea tu cuenta gratis y te ${n === 1 ? "lo" : "los"} muestro. Trae un crédito de regalo.`),
   },
-  // El perfil
+  // El perfil (desde el 30-nov-2026 vive solo en Mi perfil de inversión: /explorar/perfil, §29.1).
   perfil: {
-    titulo: "Tu perfil",
     tipo: { primer_paso: "Primer paso", rentista: "Rentista", patrimonial: "Patrimonial", equilibrado: "Equilibrado" } satisfies Record<TipoPerfil, string>,
-    lineaTipo: {
-      primer_paso: "Partes, y lo primero es no quedar apretado.",
-      rentista: "Ya tienes y quieres que este se pague solo.",
-      patrimonial: "Ya tienes y buscas que gane valor.",
-      equilibrado: "Buscas las dos cosas.",
-    } satisfies Record<TipoPerfil, string>,
-    capacidad: "Puedes comprar hasta aprox.",
     aporte: (a: number) => (a === 0 ? "Sin poner plata al mes" : `Hasta ${pesos(a)} al mes`),
-    plazo: (p: number) => `Crédito a ${p} años`,
-    // LA PREAPROBACIÓN (C12, 27-nov-2026): una línea según lo que contestó.
-    preaprobacion: {
-      tengo: "Con preaprobación ya puedes ofertar.",
-      tramite: "Con la preaprobación en trámite, apenas salga puedes ofertar.",
-      no: "Sin preaprobación, es lo primero que te pediría el banco.",
-    },
-    encabezadoDeptos: (tope: number, n: number) => `Hasta ${uf(tope)} · ${n === 0 ? "sin deptos todavía" : n === 1 ? "1 depto para ti" : `${n} deptos para ti`}`,
     avisos: {
-      boletas: "Con boletas, los bancos piden 2 años de actividad y tus 2 últimas declaraciones de renta.",
+      boletas: "Con boletas, los bancos suelen pedir 2 años de actividad y tus 2 últimas declaraciones de renta. Si eres profesional titulado, algunos aceptan desde 1 año.",
       segunda: "Algunos bancos piden 30 % de pie en la segunda vivienda.",
     },
-    // Con menos de 3, no dice «3» (paseo del 27-nov-2026).
-    tresTitulo: (n: number) => (n >= 3 ? "Tus 3 deptos" : "Tus deptos"),
     // LAS DOS ETIQUETAS (decisión de Fabrizio, 27-nov-2026), solo cuando son verdad (tarjetas.ts).
     masBarato: "El más barato",
     metro: (nombre: string, m: number) => `A ${miles(Math.round(m / 10) * 10)} m del metro ${nombre}`,
-    comprar: "Comprar",
     // La prueba de tasa de cada depto (C8): reemplaza a «Si algo se mueve».
     aguanta: "Aguanta si la tasa sube 1 punto",
     conPunto: (x: number) => `Con un punto más de tasa, pones ${pesos(x)} al mes`,
-    // Con un solo depto, en singular (paseo del 27-nov-2026).
-    seguirDeptos: (n: number) => (n === 1 ? "Seguir con este depto" : "Seguir con estos deptos"),
     menos: (n: number) => `Con todo lo que me dijiste, encontré ${n}.`,
-    ninguno: "Con todo lo que me dijiste, hoy no encontré ninguno.",
-    sinPalanca: "Si abres las zonas, aparecen más.",
     // Menos de 3 (punto 5): no se rellena; la palanca que más mueve, con la cifra.
-    palancaAporte: (a: number, n: number) => `Si pones hasta ${pesos(a)} al mes, aparecen ${miles(n)}.`,
-    palancaPie: (p: number, n: number) => `Con un pie de ${uf(p)}, aparecen ${miles(n)}.`,
-    flujo: (f: number) => (f >= 0 ? { fuerte: `Te deja ${pesos(f)}`, resto: " al mes" } : { fuerte: `Pones ${pesos(-f)}`, resto: " al mes" }),
+    // De cuánto a cuánto y dónde (arreglos antes del merge, 30-nov-2026, §29.2).
+    palancaPie: (p: number, desde: number, n: number, lugar: string) => `Con un pie de ${uf(p)}, pasas de ${miles(desde)} a ${miles(n)} ${n === 1 ? "depto" : "deptos"} ${lugar}.`,
     cap: (c: number) => `Cap rate ${pct1(c * 100)} %`,
     ver: "Ver en el mapa",
-    lupa: "Los pasos antes de pedir el crédito",
     cargando: "Armando tu perfil…",
     error: "No pudimos armar tu perfil. Intenta de nuevo.",
     reintentar: "Intentar de nuevo",

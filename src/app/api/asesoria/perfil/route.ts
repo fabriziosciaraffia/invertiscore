@@ -59,13 +59,14 @@ export async function POST(request: Request) {
     const laPalanca = tres.length < 3 && calc.cap.topeUF > 0 ? palanca(universo, perfilTres, p.numeros, { tasaPct: cfg.tasa, uf: cfg.uf }) : null;
     const conv = plazo < 30 ? conveniencia(universo, plazo) : null;
     const { data: previo } = await admin.from("inv_perfiles").select("user_id, elegidos").eq("user_id", user.id).maybeSingle();
-    // AJUSTAR MIS NÚMEROS (asesoría e2, decisión de Fabrizio): se quedan los elegidos de antes que siguen calzando y se completa con los
-    // nuevos. Solo los del perfil: los deptos de Invierte con Franco (inv_deptos) no se tocan.
+    // AJUSTAR MIS NÚMEROS (asesoría e2, decisión de Fabrizio): se quedan los elegidos de antes que siguen calzando, y el resto se completa
+    // con las reglas de siempre y la variedad (arreglos antes del merge, 10a: entran fijos a elegirTres). Solo los del perfil: los deptos
+    // de Invierte con Franco (inv_deptos) no se tocan.
     if (p.ajuste && Array.isArray(previo?.elegidos) && previo.elegidos.length && calc.cap.topeUF > 0) {
       const calzanAhora = universoDe(universo, perfilTres);
       const porId = new Map(calzanAhora.map((c) => [c.id, c]));
-      const ids = elegidosAjustados(previo.elegidos as string[], new Set(porId.keys()), tres.map((e) => e.c.id));
-      tres = ids.map((id) => tres.find((e) => e.c.id === id) ?? { c: porId.get(id)!, porQue: "distinto" as const });
+      const fijos = elegidosAjustados(previo.elegidos as string[], new Set(porId.keys()), []).map((id) => porId.get(id)!);
+      tres = elegirTres(universo, perfilTres, fijos);
     }
     const fila = filaPerfil(user.id, p, calc, { esPrueba: acceso.prueba, existe: !!previo, elegidos: tres.map((e) => e.c.id) });
     const { error } = await admin.from("inv_perfiles").upsert(fila, { onConflict: "user_id" });

@@ -5,23 +5,45 @@
 // «Mapa»); la tarjeta del tope con su tipo de perfil y «Ajustar mis números»; sus deptos; «Lo que mejora tu resultado» con cifras del
 // motor; «Lo que suele pedir el banco»; «Para afinar tu perfil» con el informe de la CMF (se abre aparte; subirlo no se construye). Abajo,
 // fijo, el rojo «Seguir con estos deptos» y el botón de Franco. Sin «Descargar». Todo con `ph-no-capture`.
+// UN SOLO PERFIL (arreglos antes del merge, 30-nov-2026, §29.1): la hoja ya no dibuja el perfil; lo que solo estaba ahí y sirve vive
+// acá, sin repetir nada: las etiquetas verdaderas y la prueba de tasa de cada depto, «Ver en el mapa», el plazo corto, «encontré N» con
+// «Avísame» de los nuevos, lo de boletas y la segunda vivienda, y los pasos de la lupa si respondió que sí.
 // ─────────────────────────────────────────────────────────────────────────────
 import "../asesoria/asesoria.css";
 import "./perfil.css";
+import { useState } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { ASESORIA_COPY, miles, pesos, uf } from "@/lib/asesoria/copy";
-import { MI_PERFIL_COPY as M, URL_ABRIR_CHAT, URL_AJUSTAR, URL_CMF_DEUDAS } from "@/lib/asesoria/mi-perfil";
+import { MI_PERFIL_COPY as M, URL_ABRIR_CHAT, URL_AJUSTAR, URL_CMF_DEUDAS, pasosLupa, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
 import type { MiPerfil } from "@/lib/asesoria/mi-perfil-servidor";
 import { urlSeguirDeptos } from "../asesoria/asesoria";
 import { MarcaF } from "@/components/chrome/MarcaF";
 
 const tipologia = (d: number) => (d === 0 ? "Estudio" : `${d}D`);
+const P = ASESORIA_COPY.perfil;
+
+/** «Avísame» de los nuevos, con menos de 3 deptos: se guarda en el perfil (sin correos). */
+function Nuevos({ dicho }: { dicho: boolean }) {
+  const [ya, setYa] = useState(dicho);
+  const [enviando, setEnviando] = useState(false);
+  if (ya) return <p className="mp-vacio" data-mi-perfil="nuevos-listo">{ASESORIA_COPY.nuevos.listo}</p>;
+  return (
+    <div className="mp-nuevos" data-mi-perfil="nuevos">
+      <span>{ASESORIA_COPY.nuevos.oferta}</span>
+      <button type="button" className="mp-boton" disabled={enviando} data-mi-perfil="nuevos-avisame"
+        onClick={() => { setEnviando(true); void fetch("/api/asesoria/interes-nuevos", { method: "POST" }).then((r) => { if (r.ok) setYa(true); }).catch(() => {}).finally(() => setEnviando(false)); }}>
+        {ASESORIA_COPY.nuevos.boton}
+      </button>
+    </div>
+  );
+}
 
 export function VistaMiPerfil({ m }: { m: MiPerfil }) {
   const ids = m.deptos.map((d) => d.id);
   const tipos = useCalle(ids);
   const mejoras = [
-    m.mejora.pie?.tipo === "deptos" ? { k: "pie", t: M.masPie.t(m.mejora.pie.pieUF), c: M.masPie.c(m.mejora.pie.n) } : null,
+    m.mejora.pie?.tipo === "deptos" ? { k: "pie", t: M.masPie.t(m.mejora.pie.pieUF), c: M.masPie.c(m.mejora.pie.desde, m.mejora.pie.n, m.mejora.lugar) } : null,
+    m.mejora.aporte ? { k: "aporte", t: M.masAporte.t(m.mejora.aporte.aporte), c: M.masAporte.c(m.mejora.aporte.desde, m.mejora.aporte.n, m.mejora.lugar) } : null,
     m.mejora.pie?.tipo === "tope" ? { k: "pie", t: M.masPieTope.t(m.mejora.pie.masUF), c: M.masPieTope.c(m.mejora.pie.topeUF) } : null,
     m.mejora.otraRenta != null ? { k: "renta", t: M.otraRenta.t, c: M.otraRenta.c(m.mejora.otraRenta) } : null,
     m.mejora.preaprobacion ? { k: "preaprobacion", t: M.preaprobacion.t, c: M.preaprobacion.c } : null,
@@ -37,28 +59,43 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
       <main className="mp-cuerpo">
         <section className="as-tope mp-tope" data-mi-perfil="tope">
           <div className="as-banda">
-            <span className="as-banda-k">{M.puedes(ASESORIA_COPY.perfil.tipo[m.tipo])}</span>
+            <span className="as-banda-k">{M.puedes(P.tipo[m.tipo])}</span>
             <span className="as-banda-grande" data-mi-perfil="tope-cifra">{uf(m.topeUF)}</span>
             <span className="as-banda-k">{M.linea(m.plazo, m.preaprobado)}</span>
             <a className="mp-ajustar" href={URL_AJUSTAR} data-mi-perfil="ajustar">{M.ajustar}</a>
           </div>
         </section>
+        {m.conveniencia && <p className="mp-nota" data-mi-perfil="plazo-corto">{ASESORIA_COPY.formula.plazoCorto(m.plazo, m.conveniencia.x, m.conveniencia.y)} {ASESORIA_COPY.formula.plazoPorQue}</p>}
 
         <h2 className="mp-k">{M.tusDeptos}</h2>
         <section className="mp-tarjeta" data-mi-perfil="deptos">
           {m.deptos.length === 0 && <p className="mp-vacio">{M.sinDeptos}</p>}
+          {m.deptos.length > 0 && m.deptos.length < 3 && <p className="mp-vacio" data-mi-perfil="menos">{P.menos(m.deptos.length)}</p>}
           {m.deptos.map((d) => (
-            <div key={d.id} className="mp-depto" data-mi-perfil="depto">
+            <div key={d.id} className="mp-depto" data-mi-perfil="depto" data-aviso={d.id}>
               <span className="mp-foto"><ImagenDepto avisoId={d.id} tipo={tipos[d.id]} clase="mp-foto-img" carga="lazy" /></span>
               <span className="mp-depto-d">
+                {(d.masBarato || d.metro) && (
+                  <span className="mp-etq" data-mi-perfil="etiquetas">
+                    {d.masBarato && <span data-mi-perfil="etq-barato">{P.masBarato}</span>}
+                    {d.metro && <span data-mi-perfil="etq-metro">{P.metro(d.metro.nombre, d.metro.m)}</span>}
+                  </span>
+                )}
                 <span className="mp-depto-l">{d.comuna} · {tipologia(d.dormitorios)}{d.m2 ? ` · ${miles(d.m2)} m²` : ""}</span>
                 <b className="mp-depto-precio">{uf(d.precioUF)}</b>
-                {d.flujo != null && (
-                  <span className="mp-depto-flujo" data-neg={d.flujo < 0 ? "1" : undefined}>{d.flujo >= 0 ? `Te deja ${pesos(d.flujo)} al mes` : `Pones ${pesos(-d.flujo)} al mes`}</span>
+                {(d.flujo != null || d.cap != null) && (
+                  <span className="mp-depto-c">
+                    {d.flujo != null && <span className="mp-depto-flujo" data-neg={d.flujo < 0 ? "1" : undefined}>{d.flujo >= 0 ? `Te deja ${pesos(d.flujo)} al mes` : `Pones ${pesos(-d.flujo)} al mes`}</span>}
+                    {d.flujo != null && d.cap != null && " · "}
+                    {d.cap != null && <span className="mp-sin-corte">{P.cap(d.cap)}</span>}
+                  </span>
                 )}
+                {d.tasa && <span className="mp-depto-tasa" data-mi-perfil="tasa">{d.tasa.aguanta ? P.aguanta : P.conPunto(d.tasa.poneCLP)}</span>}
+                <a className="mp-ver" href={urlVerEnMapa(d.id)} data-mi-perfil="ver">{P.ver}</a>
               </span>
             </div>
           ))}
+          {m.deptos.length < 3 && <Nuevos dicho={m.interesNuevos} />}
         </section>
 
         {mejoras.length > 0 && (
@@ -72,8 +109,18 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
           </>
         )}
 
+        {m.lupa === true && (
+          <>
+            <h2 className="mp-k">{ASESORIA_COPY.lupa.pasosTitulo}</h2>
+            <section className="mp-tarjeta" data-mi-perfil="lupa">
+              {pasosLupa(m.tipoRenta).map((x, i) => <div key={x} className="mp-fila mp-paso"><i aria-hidden="true">{i + 1}</i><span>{x}</span></div>)}
+            </section>
+          </>
+        )}
+
         <h2 className="mp-k">{M.banco}</h2>
         <section className="mp-tarjeta" data-mi-perfil="banco">
+          {m.avisos.map((a) => <p key={a} className="mp-vacio mp-aviso" data-mi-perfil={`aviso-${a}`}>{P.avisos[a]}</p>)}
           {m.banco.map((x) => <div key={x} className="mp-fila mp-check"><i aria-hidden="true" /><span>{x}</span></div>)}
         </section>
 

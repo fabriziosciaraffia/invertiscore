@@ -232,7 +232,9 @@ export async function runConvienenUnoTier(): Promise<{ hard: number }> {
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 3): antes fijaba la desestructuración sin `nNo`; ahora la página
     // toma también los No conviene de la noche (el chip del contador). `convienen` sigue siendo cuantosConvienen del universo.
     || !/const \{ n, convienen, negociadosGlobal, nAjustar, nNo \} = cifrasDeLaNoche\(noche, filtros\);/.test(abierta)
-    || !/<Bienvenida n=\{inicial\.convienen \?\? inicial\.n \?\? total\}/.test(cli)) F("3 · la bienvenida de /explorar no dice el número de todo el sitio");
+    // ⚠ ACTA (30-nov-2026, asesoría e2, arreglos antes del merge, 8): en la vista global la bienvenida dice el número del contador del
+    // mapa (decía 4.510 y el contador 4.513); con filtros en la dirección, el de todo el sitio que contó el servidor.
+    || !/<Bienvenida n=\{esVistaGlobal\(filtros\) && conteo \? conteo\.comprar : inicial\.convienen \?\? inicial\.n \?\? total\}/.test(cli)) F("3 · la bienvenida de /explorar no dice el número de todo el sitio");
   if ((abierta.match(/nocheExplorar\(|universoDeLaNoche\w+\(|negociabl\w*\(/g) ?? []).length !== 1) F("3 · /explorar sin cuenta lee el universo más de una vez");
   // Nadie más lee el «convienen» del resumen de la noche ni arma un total propio (los correos tampoco).
   const resumenConvienen = archivos("src").filter((f) => f !== "src/lib/deptos/servidor.ts").filter((f) => {

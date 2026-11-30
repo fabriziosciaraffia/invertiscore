@@ -13,9 +13,10 @@ import { universoAsesoria } from "./servidor";
 import { capRate } from "./tres";
 import { cercaDelMetro } from "./lugar";
 import { tarjetasDelPerfil, type TarjetaDepto } from "./tarjetas";
-import { palanca } from "./palanca";
-import { capacidad, topeConMasPie, MAS_PIE_UF, type Numeros, type TipoPerfil, type TipoRenta } from "./capacidad";
-import { chipsDePerfil, documentosBanco, topeOtraRenta } from "./mi-perfil";
+import { conveniencia, palanca } from "./palanca";
+import { avisosDelPerfil, capacidad, topeConMasPie, MAS_PIE_UF, type Experiencia, type Numeros, type TipoPerfil, type TipoRenta } from "./capacidad";
+import { chipsDePerfil, documentosBanco, lugarPalanca, topeOtraRenta } from "./mi-perfil";
+import { modoDePerfil } from "./perfil";
 import type { PlazoMascara } from "./aporte";
 
 export interface MiPerfil {
@@ -25,14 +26,26 @@ export interface MiPerfil {
   preaprobado: Numeros["preaprobado"];
   deptos: Array<TarjetaDepto & { m2: number | null }>;
   mejora: {
-    pie: { tipo: "deptos"; pieUF: number; n: number } | { tipo: "tope"; masUF: number; topeUF: number } | null;
+    pie: { tipo: "deptos"; pieUF: number; desde: number; n: number } | { tipo: "tope"; masUF: number; topeUF: number } | null;
+    /** La palanca del aporte, cuando es la que más mueve. */
+    aporte: { aporte: number; desde: number; n: number } | null;
+    /** «en tus comunas», «cerca del metro» o «en Santiago». */
+    lugar: string;
     otraRenta: number | null;
     preaprobacion: boolean;
   };
   banco: string[];
+  // Lo que solo estaba en la hoja y sirve (arreglos antes del merge, §29.1).
+  tipoRenta: TipoRenta;
+  /** La lupa: true si respondió «Sí, algo» (los pasos antes de pedir el crédito). */
+  lupa: boolean | null;
+  avisos: Array<"boletas" | "segunda">;
+  /** Con plazo corto: «Con tu plazo de 20 años, convienen X de los Y». */
+  conveniencia: { x: number; y: number } | null;
+  interesNuevos: boolean;
 }
 
-const COLUMNAS = "tipo_perfil, tope_uf, plazo_anios, preaprobado, tipo_renta, renta_liquida_clp, rango_edad, pie_uf, otras_cuotas_clp, tope_supuestos, elegidos, comunas, donde, aporte_mensual_clp";
+const COLUMNAS = "tipo_perfil, tope_uf, plazo_anios, preaprobado, tipo_renta, renta_liquida_clp, rango_edad, pie_uf, otras_cuotas_clp, tope_supuestos, elegidos, comunas, donde, aporte_mensual_clp, experiencia, lupa, interes_nuevos";
 
 /** ¿Tiene Mi perfil de inversión? (el de la asesoría: con tipo de perfil y tope). */
 export async function tienePerfilInversion(admin: SupabaseClient, userId: string): Promise<boolean> {
@@ -58,23 +71,31 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const deptos = tarjetasDelPerfil(cs.map((c) => ({ id: c.id, comuna: c.comuna, dormitorios: c.dormitorios, precioUF: c.precioUF, flujo: c.flujo[plazo], cap: capRate(c, cfg.uf), lat: c.lat, lng: c.lng })), { plazo, tasaPct: cfg.tasa, uf: cfg.uf })
     .map((t) => ({ ...t, m2: m2De.get(t.id) ?? null }));
   let pie: MiPerfil["mejora"]["pie"] = null;
+  let aporte: MiPerfil["mejora"]["aporte"] = null;
   let otraRenta: number | null = null;
+  const comunas = (f.donde === "comuna" || f.donde === "convenga") && Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
   if (chips) {
     const cfgM = { tasaPct: cfg.tasa, uf: cfg.uf };
-    const comunas = (f.donde === "comuna" || f.donde === "convenga") && Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
     const perfilTres = { plazo, aporte: f.aporte_mensual_clp == null ? Number.MAX_SAFE_INTEGER : Number(f.aporte_mensual_clp), topeUF, comunas, enLugar: f.donde === "cerca" ? cercaDelMetro : undefined, uf: cfg.uf };
     const pal = palanca(universo, perfilTres, chips, cfgM);
-    if (pal?.tipo === "pie") pie = { tipo: "deptos", pieUF: pal.pieUF, n: pal.n };
+    if (pal?.tipo === "pie") pie = { tipo: "deptos", pieUF: pal.pieUF, desde: pal.desde, n: pal.n };
     else {
+      if (pal?.tipo === "aporte") aporte = { aporte: pal.aporte, desde: pal.desde, n: pal.n };
       const mas = topeConMasPie(capacidad(chips, cfgM));
       if (mas != null && mas > topeUF) pie = { tipo: "tope", masUF: MAS_PIE_UF, topeUF: mas };
     }
     otraRenta = topeOtraRenta(chips, cfgM);
   }
   const preaprobado = (chips?.preaprobado ?? f.preaprobado ?? "no") as Numeros["preaprobado"];
+  const experiencia = (["primera", "uno", "varios"].includes(f.experiencia as string) ? f.experiencia : "primera") as Experiencia;
   return {
     tipo: f.tipo_perfil as TipoPerfil, topeUF, plazo, preaprobado, deptos,
-    mejora: { pie, otraRenta, preaprobacion: preaprobado !== "tengo" },
+    mejora: { pie, aporte, lugar: lugarPalanca(modoDePerfil(f.donde), comunas.length), otraRenta, preaprobacion: preaprobado !== "tengo" },
     banco: documentosBanco(tipoRenta),
+    tipoRenta,
+    lupa: typeof f.lupa === "boolean" ? f.lupa : null,
+    avisos: avisosDelPerfil({ tipoRenta, experiencia }),
+    conveniencia: plazo < 30 ? conveniencia(universo, plazo) : null,
+    interesNuevos: f.interes_nuevos === true,
   };
 }
