@@ -32,7 +32,7 @@ import {
   RENTA_COMPUTABLE_PCT, CARGA_MAX_PCT, DEUDA_SIN_TECHO, RENTA_SIN_PISO, type Numeros,
 } from "../../../src/lib/asesoria/capacidad";
 import { APORTES, mascara, respuestaAporte, idsDelPlazo, distribucion, esAporte, sePaganSolos, UMBRAL_SOLOS, candidatoDeFila, type Candidato, type FilaCandidato } from "../../../src/lib/asesoria/aporte";
-import { elegirTres, mismoEdificio, CAP_RATE_MAX_PERFIL, CAP_RATE_MAX_MEDIANAS, M2_MIN_TRES_DORMITORIOS, MIN_COMPARABLES_ARRIENDO, PERCENTIL_ARRIENDO_M2, MIN_GRUPO_PERCENTIL, universoDe, rindePorComuna, MIN_DEPTOS_COMUNA_RINDE } from "../../../src/lib/asesoria/tres";
+import { elegirTres, mismoEdificio, CAP_RATE_MAX_PERFIL, CAP_RATE_MAX_MEDIANAS, MIN_COMPARABLES_ARRIENDO, PERCENTIL_ARRIENDO_M2, MIN_GRUPO_PERCENTIL, universoDe, rindePorComuna, MIN_DEPTOS_COMUNA_RINDE } from "../../../src/lib/asesoria/tres";
 import { tarjetasDelPerfil } from "../../../src/lib/asesoria/tarjetas";
 import { topesDeCompra, pieMasGastosPct } from "../../../src/lib/tope/regla";
 import { hastaCuanto } from "../../../src/lib/invierte-v2/perfil";
@@ -633,7 +633,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
 
     // ── 21 · LOS DATOS MALOS FUERA DEL PERFIL (tercera vuelta, 27-nov-2026) ──
     {
-      if (M2_MIN_TRES_DORMITORIOS !== 50) F("21 · el mínimo de m² para 3 dormitorios no es 50");
+      // ⚠ ACTA (30-nov-2026, decisión de Fabrizio): sale la regla de los 3D chicos —el diagnóstico del motor mostró que la tipología es real
+      // y su arriendo está bien estimado—; se mantienen los comparables, el p90 del arriendo por m² y el cap rate sobre 12 %.
       const P = { plazo: 30 as const, aporte: 100_000, topeUF: 5000, comunas: [] as string[], uf: CFG.uf };
       const arr = (cap: number) => Math.round((cap * 3000 * CFG.uf) / 12);
       const u = universoDe([
@@ -642,12 +643,12 @@ export async function runAsesoria(): Promise<{ hard: number }> {
         cand("3dnull", { dormitorios: 3, m2: null, lat: -33.0 }), cand("3d50", { dormitorios: 3, m2: 50, lat: -33.5 }), cand("4d48", { dormitorios: 4, m2: 48, lat: -33.6 }),
       ], P).map((c) => c.id).sort().join();
       // ⚠ ACTA (27-nov-2026, cuarta vuelta): el corte volvió a 12 % (cap125 sale, el de 11-12 % ya no).
-      if (u !== "2d44,3d50,3dnull,cap95") F(`21 · el universo del perfil no saca el cap rate sobre 12 % y los 3D o más de menos de 50 m² (${u})`);
-      // La palanca usa el mismo universo (palanca.ts › universoDe): un 3D de 44 m² no hace aparecer deptos.
+      if (u !== "2d44,3d44,3d50,3dnull,4d48,cap95") F(`21 · el universo del perfil no saca el cap rate sobre 12 % o sigue sacando los 3D o más de menos de 50 m² (${u})`);
+      // La palanca usa el mismo universo (palanca.ts › universoDe): un 3D de 44 m² también hace aparecer deptos.
       const conPie600 = palanca([cand("grande", { dormitorios: 3, m2: 70, precioUF: 2400, f: { 30: -40_000 } })], { ...P, topeUF: 1220 }, { ...base, pie: "p2" }, CFG);
       if (!conPie600 || conPie600.n !== 1) F("21 · el fixture de la palanca no la ejercita (un 3D de 70 m² con pie UF 600 debía aparecer)");
       const pP = palanca([cand("chico", { dormitorios: 3, m2: 44, precioUF: 2400, f: { 30: -40_000 } })], { ...P, topeUF: 1220 }, { ...base, pie: "p2" }, CFG);
-      if (pP !== null) F("21 · la palanca cuenta un 3D de menos de 50 m²");
+      if (!pP || pP.n !== 1) F("21 · la palanca no cuenta un 3D de menos de 50 m²");
       // Las medianas siguen con el corte de 12 % (lo aprobado para «Todo Santiago»).
       const once = Array.from({ length: 15 }, (_, k) => cand(`m${k}`, { comuna: "M", arriendo: arr(0.11) }));
       if (rindePorComuna(once, CFG.uf).rinde.length !== 1) F("21 · las medianas por comuna sacan los de 11 % (su corte es 12 %)");
@@ -1090,3 +1091,5 @@ if (require.main === module) void runAsesoria().then((r) => { process.exitCode =
 // mutaciones, las 10 en ROJO: la página con los tres pasos del chat; el paso de la CMF en vez del de la deuda; el punto medio de vuelta;
 // el cap rate sin su línea; los chips sin bajar de línea o con «…»; los pisos sin «solo si lo dice la publicación»; sin «block»; la
 // versión 14; «Listo» dentro del scroll.
+// Sin la regla de los 3D chicos (30-nov-2026, decisión de Fabrizio): el §21 reescrito al revés, EN ROJO antes del código (2 fallas), y 4
+// mutaciones, las 4 en ROJO: la exclusión de vuelta; sin ninguna regla; sin la de comparables; el p90 sin efecto.

@@ -30,7 +30,7 @@ export interface Candidato {
   lng: number;
   dormitorios: number;
   precioUF: number;
-  /** La superficie (las reglas de los 3D chicos y del arriendo por m², tres.ts); null si no se sabe. */
+  /** La superficie (la regla del arriendo por m², tres.ts); null si no se sabe. */
   m2: number | null;
   /** Cuántos comparables tiene la estimación del arriendo (arriendo->'n'); null si no se sabe. */
   n: number | null;

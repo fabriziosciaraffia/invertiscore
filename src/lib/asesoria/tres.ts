@@ -21,7 +21,7 @@ export const RADIO_EDIFICIO_M = 40;
 // ── LAS REGLAS DE CONFIANZA DEL ARRIENDO (cuarta vuelta, decisión de Fabrizio del 27-nov-2026) ─────────────────────────────────────
 // Mientras los deptos del perfil se ordenen por lo que dejan, suben primero los arriendos sobreestimados (con 10 % salía un Maipú 3D de
 // 59 m² con arriendo de $729.000 sacado de 5 comparables, en el p90 del arriendo por m² de Maipú). Para elegir «tus deptos» y para la
-// palanca —NO para el mapa ni el contador— un depto entra solo si pasa las cuatro. Medido con este módulo sobre el universo del
+// palanca —NO para el mapa ni el contador— un depto entra solo si pasa las tres (eran cuatro hasta el 30-nov-2026). Medido con este módulo sobre el universo del
 // 27-nov-2026 (4.510 Comprar a 30 años, 7 días): con las cuatro salen 736 y quedan 3.774; en una grilla de 256 perfiles comunes
 // (renta × pie × edad × dónde × aporte) ninguno queda con menos de 3.
 /** a · Al menos 8 comparables en la estimación del arriendo (arriendo->'n'). Hoy tienen menos 157. Sin el dato, fuera (hoy, ninguno). */
@@ -36,11 +36,8 @@ export const MIN_GRUPO_PERCENTIL = 10;
 export const CAP_RATE_MAX_PERFIL = 0.12;
 /** El corte de las MEDIANAS por comuna («Todo Santiago · 5,9 %», aprobado el 27-nov-2026): sigue en 12 %. */
 export const CAP_RATE_MAX_MEDIANAS = 0.12;
-/** d · LOS 3 DORMITORIOS CHICOS (tercera vuelta, 27-nov-2026): fuera del perfil y de la palanca los de 3 dormitorios o más con menos
- *  de 50 m² —178 de los 4.510 del universo de hoy—: el motor les estima arriendo de 3D; pendiente el diagnóstico de arriendo por tamaño. Sin
- *  superficie conocida, entran. */
-export const M2_MIN_TRES_DORMITORIOS = 50;
-const tresChico = (c: Pick<Candidato, "dormitorios" | "m2">): boolean => c.dormitorios >= 3 && c.m2 != null && c.m2 < M2_MIN_TRES_DORMITORIOS;
+// (d · los 3 dormitorios o más con menos de 50 m² estuvieron fuera del perfil desde la tercera vuelta, 27-nov-2026. Salió el 30-nov-2026,
+// decisión de Fabrizio: el diagnóstico del motor mostró que la tipología es real y su arriendo está bien estimado.)
 
 export function distanciaM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6_371_000, rad = Math.PI / 180;
@@ -88,13 +85,12 @@ export function p90ArriendoM2(cs: readonly Candidato[]): Map<string, number> {
   return out;
 }
 
-/** ¿El arriendo de este depto es de fiar para el perfil? Las cuatro reglas de confianza. */
+/** ¿El arriendo de este depto es de fiar para el perfil? Las tres reglas de confianza (comparables, p90 del arriendo por m², cap rate). */
 export function arriendoConfiable(c: Candidato, p90: ReadonlyMap<string, number>, uf: number): boolean {
   if (c.n == null || c.n < MIN_COMPARABLES_ARRIENDO) return false;
   const tope = p90.get(claveGrupo(c));
   if (tope != null && c.m2 && c.m2 > 0 && c.arriendo != null && c.arriendo / c.m2 > tope) return false;
-  if ((capRate(c, uf) ?? 0) > CAP_RATE_MAX_PERFIL) return false;
-  return !tresChico(c);
+  return (capRate(c, uf) ?? 0) <= CAP_RATE_MAX_PERFIL;
 }
 
 /** El universo de la persona: Comprar a su plazo, le alcanza, pide como mucho su aporte, está en sus zonas y su arriendo es de fiar. */
