@@ -28,11 +28,12 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
   ].filter((x): x is { k: string; t: string; c: string } => !!x);
   return (
     <div className="mp as-raiz ph-no-capture" data-mi-perfil="pagina">
-      <header className="mp-barra">
+      {/* Una barra, no un <header>: el único encabezado del sitio es HeaderFranco (tier HEADER-ÚNICO). */}
+      <div className="mp-barra" role="banner">
         <a className="mp-logo" href="/explorar" aria-label="Franco"><MarcaF tamano={30} /></a>
         <h1 className="mp-titulo">{M.titulo}</h1>
         <a className="mp-mapa" href="/explorar" data-mi-perfil="mapa">{M.mapa}</a>
-      </header>
+      </div>
       <main className="mp-cuerpo">
         <section className="as-tope mp-tope" data-mi-perfil="tope">
           <div className="as-banda">
@@ -82,14 +83,15 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
           <a className="mp-enlace" href={URL_CMF_DEUDAS} target="_blank" rel="noopener noreferrer" data-mi-perfil="cmf">{M.afinarEnlace} <span aria-hidden="true">↗</span><span className="mp-oculto"> (se abre en otra pestaña)</span></a>
         </section>
       </main>
-      <footer className="mp-pie">
+      {/* La barra fija de la acción principal (no es el pie del sitio). */}
+      <div className="mp-pie">
         {m.deptos.length > 0
           ? <a className="as-principal" data-rojo="1" href={urlSeguirDeptos(ids)} data-mi-perfil="seguir">{M.seguir(m.deptos.length)}</a>
           : <a className="as-principal" href={URL_AJUSTAR} data-mi-perfil="seguir-ajustar">{M.ajustar}</a>}
         <a className="mp-franco" href={URL_ABRIR_CHAT} aria-label={M.abrirChat} data-mi-perfil="franco">
           <MarcaF tamano={30} />
         </a>
-      </footer>
+      </div>
     </div>
   );
 }

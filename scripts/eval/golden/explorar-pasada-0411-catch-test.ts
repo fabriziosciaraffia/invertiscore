@@ -271,7 +271,8 @@ export async function runExplorarPasada0411Tier(): Promise<{ hard: number }> {
       if (!/role="radiogroup"/.test(h) || !/aria-checked="false"[^>]*data-capa="mapa">Mapa</.test(h) || !/aria-checked="true"[^>]*data-capa="satelite">Satélite</.test(h)) F(`6 · el botón de dos posiciones no marca la elegida: ${h}`);
     }
     const mapa = codigo("src/app/explorar/mapa-explorar.tsx");
-    if (!/map\.controls\[g\.maps\.ControlPosition\.RIGHT_CENTER\]\.push\(ctl\);/.test(mapa) || !/zoomControlOptions: \{ position: g\.maps\.ControlPosition\.RIGHT_CENTER \}/.test(mapa)) F("6 · «Mapa | Satélite» no va junto al zoom");
+    // ⚠ ACTA (30-nov-2026, asesoría e2, lámina MovilLimpio): en el PC sigue junto al zoom; en el teléfono —sin zoom— va abajo a la derecha.
+    if (!/map\.controls\[telefono\.matches \? g\.maps\.ControlPosition\.RIGHT_BOTTOM : g\.maps\.ControlPosition\.RIGHT_CENTER\]\.push\(ctl\);/.test(mapa) || !/zoomControlOptions: \{ position: g\.maps\.ControlPosition\.RIGHT_CENTER \}/.test(mapa)) F("6 · «Mapa | Satélite» no va junto al zoom");
     if (!/useEffect\(\(\) => \{ const map = mapRef\.current; if \(map\) \{ map\.setOptions\(opcionesDe\(capa\)\); dibujarRef\.current\(\); \} \}, \[capa\]\);/.test(mapa) || !/map\.setOptions\(opcionesDe\(capaRef\.current\)\);/.test(mapa) || /opcionesDeTema/.test(mapa)) F("6 · cambiar la vista o el tema no respeta la vista elegida (o vuelve a cargar el mapa)");
     if (!/useEffect\(\(\) => \{ const c = leerCapaMapa\(almacenLocal\(\)\); if \(c !== "mapa"\) setCapa\(c\); \}, \[\]\);/.test(mapa) || !/guardarCapaMapa\(almacenLocal\(\), c\)/.test(mapa)) F("6 · la vista no se lee ni se guarda en el navegador");
     const css = leer("src/app/explorar/explorar.css");

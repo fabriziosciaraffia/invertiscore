@@ -107,7 +107,9 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
     // piezas en orden, dentro del mismo botón.
     for (const [c, nom, n] of [["comprar", "Comprar", "4.513"], ["ajustar", "Ajustar", "3.016"], ["no", "No conviene", "11.527"]]) if (!new RegExp(`<button[^>]*data-clase="${c}"[^>]*>(?:(?!</button>)[^])*<span class="ex-vc-t">${nom}<span class="ex-vc-sep"> · </span><span class="ex-vc-n">${n}</span></span></button>`).test(html)) F(`5 · falta la casilla «${nom} · ${n}»`);
     // A 390 las tres caben: tres columnas, el separador fuera y la cifra bajo el nombre (no una fila que corre de lado).
-    { const cssC = leer("src/app/explorar/explorar.css"); const iM = cssC.lastIndexOf("@media (max-width: 767px) {"); const blq = iM < 0 ? "" : cssC.slice(iM, cssC.indexOf("\n}", iM));
+    // ⚠ ACTA (30-nov-2026, asesoría e2): el bloque del teléfono de las casillas ya no es el último (después va el del mapa en el teléfono):
+    // se busca el bloque `@media (max-width: 767px)` que trae las casillas.
+    { const cssC = leer("src/app/explorar/explorar.css"); const iC = cssC.indexOf(".ex-contador-chips { display: grid;"); const iM = iC < 0 ? -1 : cssC.lastIndexOf("@media (max-width: 767px) {", iC); const blq = iM < 0 ? "" : cssC.slice(iM, cssC.indexOf("\n}", iM));
       if (!/\.ex-contador-chips \{ display: grid; grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);[^}]*overflow: visible;/.test(blq) || !/\.ex-vc-sep \{ display: none; \}/.test(blq) || !/\.ex-vc-t \{ display: flex; flex-direction: column;/.test(blq)) F("5 · a 390 las tres casillas no caben (la fila vuelve a correr de lado o la cifra no baja bajo el nombre)"); }
     if (!/data-clase="no"[^>]*data-off="1"[^>]*aria-pressed="false"[^>]*><span class="ex-ck" aria-hidden="true"><\/span>/.test(html)) F("5 · la casilla apagada no queda apagada y vacía (data-off, aria-pressed=false, sin check)");
     if (!/data-clase="comprar"[^>]*aria-pressed="true"[^>]*><span class="ex-ck" aria-hidden="true"><svg/.test(html)) F("5 · la casilla prendida no lleva su check");
@@ -135,7 +137,8 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
     // §12 · PLEGABLE: la flecha con nombre («Plegar»/«Desplegar»), botón (teclado), y el navegador lo recuerda.
     if (!/<button type="button" class="ex-contador-pliegue" aria-expanded="true" aria-label="Plegar"/.test(html)) F("12 · falta la flecha «Plegar» como botón con nombre accesible");
     const cont = codigo("src/app/explorar/contador.tsx");
-    if (!/localStorage\.getItem\(CLAVE_CONTADOR_PLEGADO\) === "1"\) setPlegada\(true\)/.test(cont) || !/localStorage\.setItem\(CLAVE_CONTADOR_PLEGADO, x \? "0" : "1"\)/.test(cont)) F("12 · el navegador no recuerda si la tarjeta quedó plegada");
+    // ⚠ ACTA (30-nov-2026, asesoría e2, lámina MovilLimpio): en el teléfono parte plegada salvo que la persona la haya dejado abierta («0»).
+    if (!/if \(v === "1" \|\| \(v == null && typeof window\.matchMedia === "function" && window\.matchMedia\(MEDIA_TELEFONO\)\.matches\)\) setPlegada\(true\);/.test(cont) || !/const v = window\.localStorage\.getItem\(CLAVE_CONTADOR_PLEGADO\);/.test(cont) || !/localStorage\.setItem\(CLAVE_CONTADOR_PLEGADO, x \? "0" : "1"\)/.test(cont)) F("12 · el navegador no recuerda si la tarjeta quedó plegada");
     if (!/\{!plegada && \(/.test(cont) || !/aria-label=\{plegada \? CONTADOR_COPY\.desplegar : CONTADOR_COPY\.plegar\}/.test(cont)) F("12 · plegada no deja solo la línea del número, o la flecha no cambia a «Desplegar»");
   }
   // §9 y §10 · la (i) vuelve a la barra de arriba (texto en el PC, ícono en el teléfono) y «Ver lista» flota abajo al centro.

@@ -1357,7 +1357,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
             // lector de pantalla al mapa (un canvas). Con la tarjeta de un depto abierta, no va: la tarjeta ocupa ese lugar.
             <button type="button" className="ex-ver-lista" data-explorar="ver-lista" onClick={() => setVista("lista")}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
-              <span className="ex-ver-lista-t">{PORTAL_COPY.verLista}</span>
+              {PORTAL_COPY.verLista}
             </button>
           )}
         </div>

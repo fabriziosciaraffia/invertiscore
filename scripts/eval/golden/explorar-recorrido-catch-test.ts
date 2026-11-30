@@ -191,7 +191,7 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
       // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 3): `inicial` lleva además `nNo` (los No conviene del contador).
       const html = dibujar(createElement(modCli.ExplorarCliente, { inicial: { filtros: G, orden: "puntaje", n: 4807, cuenta, tasa: { tasa: 4.07 }, convienen: cuenta ? null : 4807, negociadosGlobal: null, nAjustar: 0, nNo: 0 } }));
       const barra = html.slice(html.indexOf('class="ex-barra"'), html.indexOf('class="ex-cuerpo"'));
-      const botones = barra.match(/data-explorar="[a-z-]+"/g) ?? [];
+      const botones: string[] = barra.match(/data-explorar="[a-z-]+"/g) ?? [];
       // ⚠ ACTA (03-nov-2026, goal «la pasada real de /explorar») · la barra es «Filtros», el chip «Ver solo ✓ Comprar» y «¿Cómo se
       // calcula?», UN botón que abre la hoja directo en el teléfono y en el PC (la ⓘ con tooltip del teléfono se retiró).
       // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 4): antes fijaba la barra «Filtros», «Ver solo ✓ Comprar» y «¿Cómo se
@@ -200,7 +200,9 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
       // ⚠ ACTA 26-nov-2026 (revisión del preview, cambio 7): antes fijaba la barra con solo «Usados» y «Filtros»; ahora «¿Cómo se
       // calcula?» volvió a la barra, junto a Filtros (un botón ex-como2 con su ícono y el texto visible desde 768 px). «Ver solo
       // ✓ Comprar» sigue fuera.
-      if (botones.join() !== 'data-explorar="selector",data-explorar="usados",data-explorar="filtros",data-explorar="como-se-calcula"') F(`5 · ${que}, la fila de arriba no es «Usados», «Filtros» y «¿Cómo se calcula?»: ${botones.join(" ")}`);
+      // ⚠ ACTA (30-nov-2026, asesoría e2, lámina MovilLimpio): en el teléfono la barra lleva además «Entrar» (sin cuenta), porque el
+      // encabezado del sitio no se dibuja ahí; en el PC no se ve (ex-solo-movil). Sigue sin «Ver solo ✓ Comprar».
+      if (botones.filter((b) => b !== 'data-explorar="entrar"').join() !== 'data-explorar="selector",data-explorar="usados",data-explorar="filtros",data-explorar="como-se-calcula"' || (que.includes("sin") && !botones.includes('data-explorar="entrar"'))) F(`5 · ${que}, la fila de arriba no es «Usados», «Filtros» y «¿Cómo se calcula?»: ${botones.join(" ")}`);
       if (/solo-comprar/.test(barra) || !/<button type="button" class="ex-como2" data-explorar="como-se-calcula"/.test(barra)) F(`5 · ${que}, la barra de arriba sigue con «Ver solo ✓ Comprar» (o «¿Cómo se calcula?» no es el botón ex-como2)`);
       if (/data-explorar="ordenar"/.test(html)) F(`5 · ${que}, «Ordenar» aparece en la vista de mapa`);
       if (/ex-numero|data-explorar="numero"/.test(html)) F(`5 · ${que}, la tarjeta del número sigue sobre el mapa`);

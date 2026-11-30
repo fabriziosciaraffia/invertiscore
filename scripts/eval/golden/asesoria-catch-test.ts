@@ -849,6 +849,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/\.ex-barra \{[^}]*background: var\(--ex-degradado\)/.test(movil)) F("28 · la barra del mapa en el teléfono no lleva el degradado");
       if (!/\.ex\[data-hoja="1"\] \.ex-barra \{ display: none; \}/.test(movil)) F("28 · con Franco abierto la barra no se esconde en el teléfono");
       if (!/\.ex-ver-lista \{[^}]*width: 48px/.test(movil)) F("28 · «Ver lista» no es un botón redondo en el teléfono");
+      // Sin el encabezado, el mapa va explícito en la segunda fila (si no, alto cero) y el mapa quieto empieza bajo la barra (el LCP).
+      if (!/\.ex-pagina > \.ex \{ grid-row: 2; \}/.test(movil) || !/\.ex-pagina > \.ex-mapa-quieto \{ top: 52px; \}/.test(movil)) F("28 · en el teléfono el mapa queda con alto cero o el mapa quieto cubre la pantalla entera");
       const cont = codigo("src/app/explorar/contador.tsx");
       if (!/matchMedia\(MEDIA_TELEFONO\)\.matches/.test(cont)) F("28 · el contador no parte plegado en el teléfono");
       const cli = codigo("src/app/explorar/explorar-cliente.tsx");

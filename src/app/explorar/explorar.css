@@ -700,12 +700,12 @@
 .ex-barra-cuenta { flex: none; align-items: center; }
 .ex-entrar { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.16); color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .ex-entrar:focus-visible, .ex-barra-logo:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; border-radius: 999px; }
-.ex-ver-lista-t { display: inline; }
 @media (max-width: 767px) {
   .ex-pagina > header.hf { display: none; }
-  /* Sin el encabezado, el mapa ocupa la única fila (con dos, quedaba en la de «auto» con alto cero). */
-  .ex-pagina { grid-template-rows: minmax(0, 1fr); }
-  .ex-pagina > .ex-mapa-quieto { grid-row: 1; }
+  /* Sin el encabezado, lo de abajo va explícito en la segunda fila (si no, caía en la de «auto» con alto cero), y el mapa quieto empieza
+     bajo la barra: nunca a pantalla completa, o Chrome no lo cuenta como LCP (tier EXPLORAR-PORTAL §12). */
+  .ex-pagina > .ex { grid-row: 2; }
+  .ex-pagina > .ex-mapa-quieto { top: 52px; }
   .ex-solo-movil { display: inline-flex; }
   .ex-solo-pc { display: none; }
   .ex-barra { background: var(--ex-degradado); border-bottom: 0; gap: 8px; padding: 0 10px 0 10px; }
@@ -716,7 +716,8 @@
   .ex[data-hoja="1"] .ex-barra { display: none; }
   .ex-ver-lista { left: auto; right: 12px; transform: none; width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; bottom: calc(76px + env(safe-area-inset-bottom)); }
   .ex[data-fab="1"] .ex-ver-lista { bottom: calc(140px + env(safe-area-inset-bottom)); }
-  .ex-ver-lista-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Solo el ícono: el texto queda para el lector de pantalla (letra 0, sin una pieza más que el esqueleto no tenga). */
+  .ex-ver-lista { font-size: 0; gap: 0; }
   /* Google suma ~14 px bajo el control: con estos márgenes las capas quedan a ~20 px del borde (o a ~84 sobre el botón de Franco). */
   .ex-capa-ctl { transform: none; margin: 0 12px calc(6px + env(safe-area-inset-bottom)) 0; }
   .ex[data-fab="1"] .ex-capa-ctl { margin-bottom: calc(70px + env(safe-area-inset-bottom)); }
