@@ -20,7 +20,8 @@ export const ASESORIA_COPY = {
   segmentos: ["Qué buscas", "Hasta dónde llegas", "Dónde"] as const,
   convienen: "convienen",
   // LA CUENTA SOBRE EL MAPA (F19, 27-nov-2026): «3.624 de los 4.512 que convienen te calzan».
-  calzanDe: (n: number, convienen: number) => `${miles(n)} de los ${miles(convienen)} que convienen te calzan`,
+  // Asesoría e2 (lámina MovilLimpio, 30-nov-2026): «1.622 de los 4.507 te calzan».
+  calzanDe: (n: number, convienen: number) => `${miles(n)} de los ${miles(convienen)} te calzan`,
   burbuja: {
     // La lámina «Con punch, sin abusar» (G24, 27-nov-2026): parte con el número.
     numero: (comprar: number, total: number) => ({ n: miles(comprar), de: `de ${miles(total)} convienen` }),
@@ -44,7 +45,6 @@ export const ASESORIA_COPY = {
     uno: "Ya sabes cómo es. Ahora el foco es que este sume sin apretarte.",
     varios: "Ya sabes cómo es. Ahora el foco es que este sume sin apretarte.",
   } satisfies Record<Experiencia, string>,
-  primerDepto: { titulo: "Lo que pide un primer depto", pie: "20 %", pieK: "de pie", gastos: "Gastos", gastosK: "de compra", colchon: "Colchón", colchonK: "si no se arrienda" },
   preguntaObjetivo: "¿Qué quieres que haga este depto por ti?",
   objetivo: [
     { id: "arriendo", texto: "Que se pague solo" },
@@ -93,7 +93,8 @@ export const ASESORIA_COPY = {
     sinCuota: (max: number) => `Tus deudas ya ocupan el ${max} % de tu renta que mira el banco`,
     noPasa: "No queda espacio para un dividendo",
     rangos: "Uso lo más bajo de cada rango, y lo más alto en deudas.",
-    verCuenta: "Ver la cuenta",
+    // «¿Cómo lo calculé?» (asesoría e2, lámina MovilLimpio, 30-nov-2026; antes «Ver la cuenta»).
+    verCuenta: "¿Cómo lo calculé?",
     ocultarCuenta: "Ocultar la cuenta",
     // LA TARJETA DEL TOPE (G24): la cifra grande y, debajo, los dos límites dibujados como barras.
     puedes: "Puedes comprar hasta aprox.",
@@ -126,8 +127,6 @@ export const ASESORIA_COPY = {
     // LA BUENA NOTICIA (C7 y lámina 4, 27-nov-2026): si con 0 al mes calzan al menos 8 de cada 10 de los que le alcanzan.
     solos: (k: number) => ({ grande: `${k} de cada 10`, chico: "se pagan solos con el arriendo" }),
     solosLinea: (n: number, m: number) => `${miles(n)} de los ${miles(m)} que te alcanzan te dejan plata cada mes, después del dividendo y los gastos.`,
-    noPones: "No tienes que poner plata cada mes.",
-    puedoPoner: "Puedo poner algo al mes",
     // Sin la buena noticia, el slider con un texto que no promete de más.
     pregunta: "¿Hasta cuánto pondrías al mes sin que te apriete? Mira cómo cambia el mapa.",
     titulo: "Hasta cuánto pongo al mes",
@@ -152,15 +151,16 @@ export const ASESORIA_COPY = {
   },
   // P7 · la lupa
   lupa: {
-    pregunta: "Última: ¿hay algo que el banco miraría con lupa? Una deuda atrasada, boletas hace poco… Queda en tu perfil, para orientarte mejor.",
+    // Asesoría e2 (30-nov-2026, Fabrizio): la pregunta y los pasos nuevos; el enlace a la CMF no va en el chat (va en Mi perfil de inversión).
+    pregunta: "¿Hay algo que al banco le podría hacer ruido? Por ejemplo, una deuda atrasada, o menos de un año trabajando con boletas. Queda en tu perfil, para orientarte mejor.",
     no: "No, nada",
     si: "Sí, algo",
     prefiero: "Prefiero no decir",
     reaccionSi: "Le pasa a más gente de la que crees, y tiene arreglo.",
     pasosTitulo: "Antes de pedir el crédito",
     pasos: [
-      "Si tienes una deuda atrasada, ponte al día o repacta. Si emites boletas hace poco, junta al menos 12 meses antes de pedir el crédito.",
-      "Saca tu informe de deudas de la CMF. Es gratis con ClaveÚnica.",
+      "Si trabajas con boletas hace menos de un año, junta 12 meses antes de pedir el crédito.",
+      "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.",
     ],
     ver: "Ver lo que encontré",
   },

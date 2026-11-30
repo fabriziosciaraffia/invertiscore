@@ -1,0 +1,80 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// MI PERFIL DE INVERSIÓN, EN EL SERVIDOR (asesoría e2, 30-nov-2026). Lee el perfil declarado (inv_perfiles) de quien tiene la asesoría
+// habilitada y arma la página /explorar/perfil: el tope con su tipo de perfil, sus deptos (los elegidos que siguen en el universo, con lo
+// que dejan a SU plazo), «Lo que mejora tu resultado» con cifras del motor (la palanca del pie, la segunda renta si sube el tope y la
+// preaprobación) y «Lo que suele pedir el banco». Un perfil sin tipo (el de Invierte con Franco, sin la asesoría) no cuenta. Tier
+// ASESORIA §28.
+// ─────────────────────────────────────────────────────────────────────────────
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createServiceClient } from "@/lib/supabase/service";
+import { leerConfigGuia } from "@/lib/guia/guia-servidor";
+import { accesoAsesoriaDe } from "./acceso-servidor";
+import { universoAsesoria } from "./servidor";
+import { capRate } from "./tres";
+import { cercaDelMetro } from "./lugar";
+import { tarjetasDelPerfil, type TarjetaDepto } from "./tarjetas";
+import { palanca } from "./palanca";
+import { capacidad, topeConMasPie, MAS_PIE_UF, type Numeros, type TipoPerfil, type TipoRenta } from "./capacidad";
+import { chipsDePerfil, documentosBanco, topeOtraRenta } from "./mi-perfil";
+import type { PlazoMascara } from "./aporte";
+
+export interface MiPerfil {
+  tipo: TipoPerfil;
+  topeUF: number;
+  plazo: number;
+  preaprobado: Numeros["preaprobado"];
+  deptos: Array<TarjetaDepto & { m2: number | null }>;
+  mejora: {
+    pie: { tipo: "deptos"; pieUF: number; n: number } | { tipo: "tope"; masUF: number; topeUF: number } | null;
+    otraRenta: number | null;
+    preaprobacion: boolean;
+  };
+  banco: string[];
+}
+
+const COLUMNAS = "tipo_perfil, tope_uf, plazo_anios, preaprobado, tipo_renta, renta_liquida_clp, rango_edad, pie_uf, otras_cuotas_clp, tope_supuestos, elegidos, comunas, donde, aporte_mensual_clp";
+
+/** ¿Tiene Mi perfil de inversión? (el de la asesoría: con tipo de perfil y tope). */
+export async function tienePerfilInversion(admin: SupabaseClient, userId: string): Promise<boolean> {
+  const { data } = await admin.from("inv_perfiles").select("tipo_perfil, tope_uf").eq("user_id", userId).maybeSingle();
+  return !!data?.tipo_perfil && data.tope_uf != null;
+}
+
+export async function miPerfilDe(p: { userId: string; dispositivoHash: string | null }): Promise<MiPerfil | null> {
+  const acceso = await accesoAsesoriaDe({ dispositivoHash: p.dispositivoHash, userId: p.userId });
+  if (!acceso.habilitada) return null;
+  const admin = createServiceClient();
+  const { data: f } = await admin.from("inv_perfiles").select(COLUMNAS).eq("user_id", p.userId).maybeSingle();
+  if (!f?.tipo_perfil || f.tope_uf == null) return null;
+  const [cfg, universo] = await Promise.all([leerConfigGuia(admin), universoAsesoria()]);
+  const plazo = (Number(f.plazo_anios) || 30) as PlazoMascara;
+  const topeUF = Number(f.tope_uf);
+  const chips = chipsDePerfil(f);
+  const tipoRenta = (f.tipo_renta ?? "contrato") as TipoRenta;
+  const elegidos = Array.isArray(f.elegidos) ? (f.elegidos as string[]) : [];
+  const porId = new Map(universo.map((c) => [c.id, c]));
+  const cs = elegidos.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
+  const m2De = new Map(cs.map((c) => [c.id, c.m2 ?? null]));
+  const deptos = tarjetasDelPerfil(cs.map((c) => ({ id: c.id, comuna: c.comuna, dormitorios: c.dormitorios, precioUF: c.precioUF, flujo: c.flujo[plazo], cap: capRate(c, cfg.uf), lat: c.lat, lng: c.lng })), { plazo, tasaPct: cfg.tasa, uf: cfg.uf })
+    .map((t) => ({ ...t, m2: m2De.get(t.id) ?? null }));
+  let pie: MiPerfil["mejora"]["pie"] = null;
+  let otraRenta: number | null = null;
+  if (chips) {
+    const cfgM = { tasaPct: cfg.tasa, uf: cfg.uf };
+    const comunas = (f.donde === "comuna" || f.donde === "convenga") && Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
+    const perfilTres = { plazo, aporte: f.aporte_mensual_clp == null ? Number.MAX_SAFE_INTEGER : Number(f.aporte_mensual_clp), topeUF, comunas, enLugar: f.donde === "cerca" ? cercaDelMetro : undefined, uf: cfg.uf };
+    const pal = palanca(universo, perfilTres, chips, cfgM);
+    if (pal?.tipo === "pie") pie = { tipo: "deptos", pieUF: pal.pieUF, n: pal.n };
+    else {
+      const mas = topeConMasPie(capacidad(chips, cfgM));
+      if (mas != null && mas > topeUF) pie = { tipo: "tope", masUF: MAS_PIE_UF, topeUF: mas };
+    }
+    otraRenta = topeOtraRenta(chips, cfgM);
+  }
+  const preaprobado = (chips?.preaprobado ?? f.preaprobado ?? "no") as Numeros["preaprobado"];
+  return {
+    tipo: f.tipo_perfil as TipoPerfil, topeUF, plazo, preaprobado, deptos,
+    mejora: { pie, otraRenta, preaprobacion: preaprobado !== "tengo" },
+    banco: documentosBanco(tipoRenta),
+  };
+}

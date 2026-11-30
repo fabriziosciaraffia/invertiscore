@@ -12,6 +12,25 @@ import { universoAsesoria } from "@/lib/asesoria/servidor";
 import { conveniencia, palanca } from "@/lib/asesoria/palanca";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import type { PlazoMascara } from "@/lib/asesoria/aporte";
+import { estadoDePerfil } from "@/lib/asesoria/perfil";
+import { chipsDePerfil, elegidosAjustados } from "@/lib/asesoria/mi-perfil";
+import { universoDe } from "@/lib/asesoria/tres";
+
+// GET /api/asesoria/perfil (asesoría e2, 30-nov-2026): las respuestas guardadas, para «Ajustar mis números» (también desde otro
+// navegador: el estado del recorrido vive en sessionStorage). Con cuenta y la asesoría habilitada; sin perfil de la asesoría, 404.
+export async function GET(request: Request) {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "sin-sesion" }, { status: 401 });
+  const acceso = await accesoAsesoriaDe({ dispositivoHash: huellaDeRequest(request).dispositivo, userId: user.id });
+  if (!acceso.habilitada) return NextResponse.json({ error: "no-existe" }, { status: 404 });
+  const { data: f } = await createServiceClient().from("inv_perfiles")
+    .select("tipo_perfil, experiencia, objetivo, donde, comunas, aporte_mensual_clp, lupa, interes_nuevos, tope_supuestos, renta_liquida_clp, tipo_renta, rango_edad, pie_uf, otras_cuotas_clp, preaprobado")
+    .eq("user_id", user.id).maybeSingle();
+  const estado = estadoDePerfil(f, f ? chipsDePerfil(f) : null);
+  if (!estado) return NextResponse.json({ error: "sin-perfil" }, { status: 404 });
+  return NextResponse.json(estado, { headers: { "Cache-Control": "no-store" } });
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/perfil (27-nov-2026, el cierre de la asesoría): CON CUENTA. Recibe las respuestas que vivían en el navegador,
@@ -35,11 +54,19 @@ export async function POST(request: Request) {
     const enLugar = p.donde.modo === "metro" ? cercaDelMetro : undefined;
     const universo = await universoAsesoria();
     const perfilTres = { plazo, aporte: p.aporteLibre ? Number.MAX_SAFE_INTEGER : p.aporte, topeUF: calc.cap.topeUF, comunas: p.donde.modo === "comunas" || p.donde.modo === "rinde" ? p.donde.comunas : [], enLugar, uf: cfg.uf };
-    const tres = calc.cap.topeUF > 0 ? elegirTres(universo, perfilTres) : [];
+    let tres = calc.cap.topeUF > 0 ? elegirTres(universo, perfilTres) : [];
     // Menos de 3: no se rellena; la palanca que más mueve (palanca.ts). Plazo corto: cuántos convienen con su plazo.
     const laPalanca = tres.length < 3 && calc.cap.topeUF > 0 ? palanca(universo, perfilTres, p.numeros, { tasaPct: cfg.tasa, uf: cfg.uf }) : null;
     const conv = plazo < 30 ? conveniencia(universo, plazo) : null;
-    const { data: previo } = await admin.from("inv_perfiles").select("user_id").eq("user_id", user.id).maybeSingle();
+    const { data: previo } = await admin.from("inv_perfiles").select("user_id, elegidos").eq("user_id", user.id).maybeSingle();
+    // AJUSTAR MIS NÚMEROS (asesoría e2, decisión de Fabrizio): se quedan los elegidos de antes que siguen calzando y se completa con los
+    // nuevos. Solo los del perfil: los deptos de Invierte con Franco (inv_deptos) no se tocan.
+    if (p.ajuste && Array.isArray(previo?.elegidos) && previo.elegidos.length && calc.cap.topeUF > 0) {
+      const calzanAhora = universoDe(universo, perfilTres);
+      const porId = new Map(calzanAhora.map((c) => [c.id, c]));
+      const ids = elegidosAjustados(previo.elegidos as string[], new Set(porId.keys()), tres.map((e) => e.c.id));
+      tres = ids.map((id) => tres.find((e) => e.c.id === id) ?? { c: porId.get(id)!, porQue: "distinto" as const });
+    }
     const fila = filaPerfil(user.id, p, calc, { esPrueba: acceso.prueba, existe: !!previo, elegidos: tres.map((e) => e.c.id) });
     const { error } = await admin.from("inv_perfiles").upsert(fila, { onConflict: "user_id" });
     if (error) throw new Error(`inv_perfiles: ${error.message}`);

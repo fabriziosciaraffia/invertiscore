@@ -30,12 +30,15 @@ import {
 } from "@/lib/asesoria/capacidad";
 import { ASESORIA_COPY as C, miles, pesos, uf as fUF } from "@/lib/asesoria/copy";
 import {
-  CLAVE_ESTADO, ESTADO_INICIAL, PROYECTOS_VISIBLE, avanceBarra, estadoParaCuenta, guardarEstado, huellaCuenta, leerEstado, listoParaPerfil, pedidoPerfil,
+  CLAVE_ESTADO, ESTADO_INICIAL, PROYECTOS_VISIBLE, estadoParaCuenta, guardarEstado, huellaCuenta, leerEstado, listoParaPerfil, pedidoPerfil,
   type EstadoAsesoria, type Lupa, type ModoDonde, type Paso,
 } from "@/lib/asesoria/estado";
 import { EVENTOS_ASESORIA, propsBase, propsPaso } from "@/lib/asesoria/eventos";
 import { cercaDelMetro, comunaEn, comunasQueMasRinden } from "@/lib/asesoria/lugar";
 import { palancaFormula } from "@/lib/asesoria/palanca";
+import { PARAM_ABRIR, PARAM_AJUSTE, URL_MI_PERFIL, MI_PERFIL_COPY, textoBuenaNoticia, textoEtapa, textoPocosSolos } from "@/lib/asesoria/mi-perfil";
+import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
+import { MarcaF } from "@/components/chrome/MarcaF";
 import type { TarjetaDepto } from "@/lib/asesoria/tarjetas";
 import type { MarcasMapa } from "../mapa-explorar";
 
@@ -54,6 +57,7 @@ interface Resultado {
 }
 
 const almacen = () => (typeof window === "undefined" ? null : window.sessionStorage);
+const contarEn = (xs: readonly PinMapa[], ids: ReadonlySet<string>): number => xs.reduce((n, x) => n + (ids.has(x.avisoId) ? 1 : 0), 0);
 const tipologia = (d: number) => (d === 0 ? "Estudio" : `${d}D`);
 const pct1 = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 
@@ -87,6 +91,12 @@ export function Asesoria(p: {
   alVerDepto: (avisoId: string) => void;
   /** Lo que tapa la hoja sobre el mapa (para que el encuadre deje los pines a la vista); null sin hoja. */
   alTapar?: (a: { abajo: number; derecha: number } | null) => void;
+  /** La hoja está abierta (asesoría e2): en el teléfono el mapa esconde su barra mientras tanto. */
+  alHoja?: (abierta: boolean) => void;
+  /** Ya tiene Mi perfil de inversión: el encabezado de la hoja lo enlaza. */
+  tienePerfil?: boolean;
+  /** El perfil quedó guardado (el mapa muestra la entrada a Mi perfil de inversión). */
+  alPerfilListo?: () => void;
 }) {
   const posthog = usePostHog();
   const hojaRef = useRef<HTMLElement>(null);
@@ -98,8 +108,10 @@ export function Asesoria(p: {
   const [respuestas, setRespuestas] = useState<Record<number, RespuestaAporte>>({});
   const [topado, setTopado] = useState(false);
   const [numerosAbiertos, setNumerosAbiertos] = useState(false);
-  // «Puedo poner algo al mes» (C7): abre el slider aunque la buena noticia diga que no hace falta.
+  // El slider del aporte: abierto solo cuando se pagan solos menos de 8 de cada 10, y siempre al ajustar (asesoría e2, 30-nov-2026).
   const [sliderAbierto, setSliderAbierto] = useState(false);
+  // «Solo X de los Y se pagan solos» (asesoría e2): las dos cifras del momento en que se decidió abrir el slider.
+  const [pocosSolos, setPocosSolos] = useState<{ x: number; y: number } | null>(null);
   const [comunas, setComunas] = useState<DatosComunas | null>(null);
   const [burbujaVista, setBurbujaVista] = useState(false);
   const pedidas = useRef(new Set<number>());
@@ -133,12 +145,33 @@ export function Asesoria(p: {
     return () => { mo.disconnect(); ro?.disconnect(); if (cuadro) window.cancelAnimationFrame(cuadro); };
   }, []);
 
+  const desdeRef = useRef<string | null | undefined>(undefined);
   // El estado guardado de esta pestaña (después del primer pintado: el servidor no lo sabe).
   // De otra cuenta (o de una cuenta, ya sin sesión): se descarta y se borra (antes del merge, 27-nov-2026).
   useEffect(() => {
     const x = estadoParaCuenta(leerEstado(almacen()), p.correo ? huellaCuenta(p.correo) : null);
     if (!x) almacen()?.removeItem(CLAVE_ESTADO);
-    setE(x);
+    // Desde Mi perfil de inversión: `?asesoria=ajustar` («Ajustar mis números») o `?asesoria=abrir` (el botón de Franco). Se lee una vez
+    // y se saca de la dirección (al recargar no se repite).
+    const q = new URL(window.location.href);
+    // En una referencia: el efecto puede correr dos veces (modo estricto) y la primera ya sacó el parámetro de la dirección.
+    if (desdeRef.current === undefined) desdeRef.current = q.searchParams.get("asesoria");
+    const desde = desdeRef.current;
+    const ajustar = desde === PARAM_AJUSTE, abrir = desde === PARAM_ABRIR;
+    if (ajustar || abrir) { q.searchParams.delete("asesoria"); window.history.replaceState(window.history.state, "", q.pathname + q.search + q.hash); }
+    // «AJUSTAR MIS NÚMEROS» (asesoría e2): las respuestas guardadas en el perfil (también en otro navegador), en la tarjeta de números.
+    if (ajustar && !p.sinCuenta) {
+      // Sin cargar el estado guardado mientras llegan las respuestas: en el paso del perfil pediría el perfil, y su respuesta pisaba la
+      // tarjeta de números (paseo del 30-nov-2026). Si no llegan, queda el de siempre.
+      void fetch("/api/asesoria/perfil", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: Partial<EstadoAsesoria> | null) => {
+        if (!d) { setE(x); return; }
+        setNumerosAbiertos(true);
+        cambiar(() => ({ ...ESTADO_INICIAL, ...d, paso: "numeros", cerrada: false, ajuste: true, sinFiltro: false }));
+      }).catch(() => setE(x));
+      return;
+    }
+    // El botón de Franco de Mi perfil de inversión: la hoja abre donde quedó (o parte).
+    setE(abrir ? (x ? { ...x, cerrada: false, sinFiltro: false } : { ...ESTADO_INICIAL }) : x);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const cambiar = useCallback((f: (x: EstadoAsesoria) => EstadoAsesoria) => {
@@ -157,6 +190,8 @@ export function Asesoria(p: {
   // Con la burbuja abierta, el contador del mapa se esconde: no muestra el mismo número dos veces (tercera vuelta, 27-nov-2026).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { p.alBurbuja?.(visible === "burbuja"); }, [visible]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { p.alHoja?.(visible === "abierta"); }, [visible]);
 
   // Los agregados (cap rate por comuna, la distribución del slider, la tasa y la UF): al abrir.
   useEffect(() => {
@@ -185,15 +220,17 @@ export function Asesoria(p: {
   // alto del slider: así «te alcanzan» ya cuenta solo los que son Comprar a SU plazo. Sigue viajando uno de los altos fijos.
   // «SEGUIR» EN LA BUENA NOTICIA NO FILTRA POR APORTE (tercera vuelta, 27-nov-2026): con el aporte libre quedan todos los que le
   // alcanzan, los mismos de la fórmula; solo se filtra si abre «Puedo poner algo al mes» y elige.
-  const altoPedido: Aporte | null = e?.aporteLibre && pasoN >= PASO_N.aporte ? (plazo < 30 ? ALTO_MAXIMO : null) : pasoN >= PASO_N.aporte ? aporte : pasoN >= PASO_N.formula && plazo < 30 ? ALTO_MAXIMO : null;
-  // En el aporte hace falta además el alto máximo (los que «te alcanzan», para la buena noticia).
-  const altoAlcanzan: Aporte | null = e?.paso === "aporte" && plazo < 30 ? ALTO_MAXIMO : null;
-  // El aporte 0 se pide ya en la fórmula, para que la buena noticia no espere (tercera vuelta, punto 10).
-  const altoPrevio: Aporte | null = e?.paso === "formula" ? 0 : null;
+  // EL CONTADOR NO SE MUEVE CON LA BUENA NOTICIA (asesoría e2, 30-nov-2026: bajaba de 1.622 a 1.581): mientras el slider está cerrado,
+  // el mapa sigue con los que le alcanzan; el aporte 0 se pide aparte, solo para contar cuántos se pagan solos.
+  const altoAlcanzan: Aporte | null = plazo < 30 ? ALTO_MAXIMO : null;
+  const altoPedido: Aporte | null = e?.paso === "aporte" && !sliderAbierto ? altoAlcanzan
+    : e?.aporteLibre && pasoN >= PASO_N.aporte ? (plazo < 30 ? ALTO_MAXIMO : null) : pasoN >= PASO_N.aporte ? aporte : pasoN >= PASO_N.formula && plazo < 30 ? ALTO_MAXIMO : null;
+  // El aporte 0 se pide ya en la fórmula, para que la buena noticia no espere (tercera vuelta, punto 10), y en el aporte.
+  const altoPrevio: Aporte | null = e?.paso === "formula" || e?.paso === "aporte" ? 0 : null;
 
   // El aporte: un alto del slider por pedido, con su respuesta recordada.
   useEffect(() => {
-    const faltan = [altoPedido, altoAlcanzan, altoPrevio].filter((a): a is Aporte => a != null && !respuestas[a] && !pedidas.current.has(a));
+    const faltan = [altoPedido, altoPrevio].filter((a): a is Aporte => a != null && !respuestas[a] && !pedidas.current.has(a));
     if (!faltan.length) return;
     const t = window.setTimeout(() => {
       for (const alto of faltan) {
@@ -209,7 +246,7 @@ export function Asesoria(p: {
       }
     }, 250);
     return () => window.clearTimeout(t);
-  }, [altoPedido, altoAlcanzan, altoPrevio, respuestas]);
+  }, [altoPedido, altoPrevio, respuestas]);
 
   // ── LO QUE CALZA, en el navegador ──
   const idsAporte = altoPedido != null && respuestas[altoPedido] ? idsDelPlazo(respuestas[altoPedido], plazo) : null;
@@ -226,13 +263,6 @@ export function Asesoria(p: {
     if (pasoN >= PASO_N.donde && enLugar) xs = xs.filter(enLugar);
     return xs;
   }, [cap, pasoN, p.comprar, idsAporte, enLugar]);
-  // LOS QUE TE ALCANZAN en el aporte (los mismos de la fórmula: tope y, con plazo corto, Comprar a su plazo): la base de «X de cada 10».
-  const idsAlcanzan = altoAlcanzan != null && respuestas[altoAlcanzan] ? idsDelPlazo(respuestas[altoAlcanzan], plazo) : null;
-  const alcanzanAporte = useMemo((): number | null => {
-    if (e?.paso !== "aporte" || !cap) return null;
-    if (altoAlcanzan != null && !idsAlcanzan) return null;
-    return p.comprar.filter((x) => x.precioUF <= cap.topeUF && (!idsAlcanzan || idsAlcanzan.has(x.avisoId))).length;
-  }, [e?.paso, cap, altoAlcanzan, idsAlcanzan, p.comprar]);
   // Mientras no llega la respuesta del alto elegido, «Calzan» dice «…»: la cifra anterior no es la de este alto (paseo del 27-nov-2026).
   const aportePendiente = altoPedido != null && !respuestas[altoPedido];
   const convienen = p.conteo?.comprar ?? p.comprar.length;
@@ -242,12 +272,16 @@ export function Asesoria(p: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [e?.paso, cap, numeros, agregados, aportePendiente, calzan, p.comprar]);
   const total = p.conteo ? p.conteo.comprar + p.conteo.ajustar + p.conteo.no : null;
-  // LA BUENA NOTICIA DEL APORTE (C7): con 0 al mes (antes de abrir el slider), ¿cuántos de los que le alcanzan se pagan solos?
-  const solos = e?.paso === "aporte" && !sliderAbierto && aporte === 0 && !aportePendiente && calzan && alcanzanAporte != null
-    ? { ...sePaganSolos(alcanzanAporte, calzan.length), n: calzan.length, m: alcanzanAporte } : null;
-  // Sin la buena noticia, el slider queda abierto: moverlo ya no vuelve a decidir (la decisión se toma una vez, con 0 al mes).
+  // LA BUENA NOTICIA DEL APORTE (C7): con el slider cerrado, `calzan` son los que le alcanzan; de ellos, ¿cuántos se pagan solos (0 al mes)?
+  const solos0 = e?.paso === "aporte" && calzan && respuestas[0] ? contarEn(calzan, idsDelPlazo(respuestas[0], plazo)) : null;
+  const solos = e?.paso === "aporte" && !sliderAbierto && !aportePendiente && calzan && solos0 != null
+    ? { ...sePaganSolos(calzan.length, solos0), n: solos0, m: calzan.length } : null;
+  // Sin la buena noticia, el slider queda abierto con «Solo X de los Y…»: moverlo ya no vuelve a decidir (se decide una vez, con 0 al mes).
   const sinBuenaNoticia = solos != null && !solos.mostrar;
-  useEffect(() => { if (sinBuenaNoticia && !sliderAbierto) setSliderAbierto(true); }, [sinBuenaNoticia, sliderAbierto]);
+  useEffect(() => {
+    if (sinBuenaNoticia && !sliderAbierto && solos) { setPocosSolos({ x: solos.n, y: solos.m }); setSliderAbierto(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sinBuenaNoticia, sliderAbierto]);
 
   // El filtro del mapa: los que calzan y, en «Dónde», las marcas. En el perfil, sus deptos. Sin filtro si la persona lo quitó (F22).
   const filtroQuitado = e?.sinFiltro === true && visible === "chica";
@@ -286,6 +320,10 @@ export function Asesoria(p: {
       const r = await fetch("/api/asesoria/perfil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pedidoPerfil(est)) });
       if (!r.ok) throw new Error(String(r.status));
       const d = (await r.json()) as Resultado;
+      olvidarPerfilInversion();
+      p.alPerfilListo?.();
+      // Al ajustar, de vuelta a Mi perfil de inversión con los números nuevos.
+      if (est.ajuste) { cambiar((x) => ({ ...x, paso: "perfil", cerrada: true, ajuste: false })); window.location.assign(URL_MI_PERFIL); return; }
       setResultado(d);
       p.alPlazoPerfil?.(d.plazo);
       // Copiar primero, borrar después: el estado pasa a «perfil» recién con el perfil guardado.
@@ -368,7 +406,14 @@ export function Asesoria(p: {
   const cerrarBurbuja = () => { cambiar(() => ({ ...ESTADO_INICIAL, cerrada: true })); capture(EVENTOS_ASESORIA.cerrada, propsBase(prueba, { paso: "burbuja" })); };
   const retomar = () => { cambiar((x) => ({ ...x, cerrada: false, sinFiltro: false })); capture(EVENTOS_ASESORIA.retomada, propsBase(prueba, { paso: e?.paso ?? "gancho" })); };
 
-  if (visible === "nada") return null;
+  // EL BOTÓN DE FRANCO (asesoría e2, A2): redondo, abajo a la derecha, siempre la entrada al chat; reemplaza a «Retomar». Se esconde con la
+  // burbuja, con la hoja abierta y con la tarjeta de un depto (tapaba sus botones, F23).
+  const fab = !p.tapado && (
+    <button type="button" className="as-raiz as-fab ph-no-capture" onClick={e ? retomar : partir} aria-label={MI_PERFIL_COPY.abrirChat} data-asesoria="fab" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+      <Icono claro />
+    </button>
+  );
+  if (visible === "nada") return fab || null;
 
   if (visible === "burbuja") {
     const n = p.conteo && total ? C.burbuja.numero(p.conteo.comprar, total) : null;
@@ -411,25 +456,23 @@ export function Asesoria(p: {
     return (
       <>
         {conCuenta && cuenta}
-        {!p.tapado && <button type="button" className="as-raiz as-chica ph-no-capture" onClick={retomar} data-asesoria="retomar" style={{ ["--as-abajo" as string]: `${abajo}px` }}><Icono chico />{C.retomar}</button>}
+        {fab}
       </>
     );
   }
 
-  const av = avanceBarra(e.paso);
   return (
     <>
       {e.paso !== "perfil" && cuenta}
       <section ref={hojaRef} className="as-raiz as-hoja ph-no-capture" data-asesoria="hoja" data-paso={e.paso} aria-label={C.franco} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
         <div className="as-cab">
-          <div className="as-quien"><Icono chico /><p className="as-quien-n" data-asesoria="encabezado"><b>{C.franco}</b> · {C.encabezado}</p></div>
+          <div className="as-quien"><Icono chico /><p className="as-quien-n" data-asesoria="encabezado"><b>{C.franco}</b></p></div>
+          {/* «2 de 5» en vez de las tres etiquetas (asesoría e2, A3); en el perfil, la entrada a Mi perfil de inversión. */}
+          {e.paso === "perfil" || (p.tienePerfil && !e.ajuste && e.paso === "gancho")
+            ? <a className="as-mi-perfil" href={URL_MI_PERFIL} data-asesoria="mi-perfil">{MI_PERFIL_COPY.enMenu}</a>
+            : <span className="as-etapa" data-asesoria="etapa" aria-label={`Paso ${textoEtapa(e.paso)}`}>{textoEtapa(e.paso)}</span>}
           <button type="button" className="as-x" style={{ margin: 0 }} aria-label={C.cerrar} onClick={cerrar} data-asesoria="cerrar"><X size={18} /></button>
         </div>
-        {e.paso !== "perfil" && (
-          <ol className="as-barra" aria-label="Avance" data-asesoria="barra">
-            {C.segmentos.map((s, i) => <li key={s} className="as-seg" data-av={String(av[i])}><i />{s}</li>)}
-          </ol>
-        )}
         {e.paso === "gancho" && <Gancho alResponder={(x) => { responder("gancho", x); cambiar((s) => ({ ...s, experiencia: x, paso: "objetivo" })); }} />}
         {e.paso === "objetivo" && e.experiencia && <Objetivo experiencia={e.experiencia} alResponder={(x) => { responder("objetivo", x); cambiar((s) => ({ ...s, objetivo: x, paso: "numeros" })); setNumerosAbiertos(false); }} />}
         {e.paso === "numeros" && e.objetivo && !numerosAbiertos && <AntesDeNumeros objetivo={e.objetivo} agregados={agregados} alSeguir={() => setNumerosAbiertos(true)} />}
@@ -440,15 +483,23 @@ export function Asesoria(p: {
         {e.paso === "formula" && <Formula cap={cap} alcanzan={aportePendiente ? null : calzan?.length ?? null} plazoCorto={plazoCortoDe(agregados, plazo)} palanca={palancaCero}
             frena={cap ? topeConMasPie(cap) : null} interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos}
             alAjustar={() => { responder("formula", "ajustar"); setNumerosAbiertos(true); cambiar((s) => ({ ...s, paso: "numeros" })); }}
-            alSeguir={() => { responder("formula", null); setSliderAbierto(false); cambiar((s) => ({ ...s, paso: PROYECTOS_VISIBLE ? "proyecto" : "aporte", aporte: 0, aporteLibre: false })); }} />}
+            alSeguir={() => {
+              responder("formula", null);
+              // Al ajustar, el slider abierto con el aporte que tenía (el aporte libre, en el tope del slider: asesoría e2).
+              if (e.ajuste) { setSliderAbierto(true); setPocosSolos(null); cambiar((s) => ({ ...s, paso: "aporte", aporte: s.aporteLibre ? ALTO_MAXIMO : s.aporte ?? 0, aporteLibre: false })); return; }
+              setSliderAbierto(false); setPocosSolos(null); cambiar((s) => ({ ...s, paso: PROYECTOS_VISIBLE ? "proyecto" : "aporte", aporte: 0, aporteLibre: false }));
+            }} />}
         {e.paso === "aporte" && (
           solos?.mostrar && !sliderAbierto ? (
             <BuenaNoticia k={solos.k} n={solos.n} m={solos.m}
-              alPoner={() => { setSliderAbierto(true); cambiar((s) => ({ ...s, aporte: 100_000, aporteLibre: false })); }}
               alSeguir={() => { responder("aporte", "solos"); cambiar((s) => ({ ...s, aporte: ALTO_MAXIMO, aporteLibre: true, paso: "donde" })); }} />
           ) : solos || sliderAbierto ? (
-            <AlMes aporte={e.aporte ?? 0} dist={agregados?.dist?.[String(plazo)] ?? null} calzan={aportePendiente ? null : calzan?.length ?? null} topado={topado}
-              alCambiar={(a) => cambiar((s) => ({ ...s, aporte: a, aporteLibre: false }))} alSeguir={() => { responder("aporte", null); cambiar((s) => ({ ...s, paso: "donde" })); }} />
+            <AlMes aporte={e.aporte ?? 0} dist={agregados?.dist?.[String(plazo)] ?? null} calzan={aportePendiente ? null : calzan?.length ?? null} topado={topado} pocos={e.ajuste ? null : pocosSolos}
+              alCambiar={(a) => cambiar((s) => ({ ...s, aporte: a, aporteLibre: false }))}
+              alSeguir={() => { responder("aporte", null); cambiar((s) => (s.ajuste
+                // Al ajustar, el tope del slider («$300.000+») es el aporte libre: así no cambia un perfil que no movió el slider.
+                ? { ...s, paso: "cierre", aporteLibre: s.aporte === ALTO_MAXIMO }
+                : { ...s, paso: "donde" })); }} />
           ) : <div className="as-conv" data-asesoria="paso-aporte-cargando"><p className="as-bf" data-inicio="1">…</p></div>
         )}
         {e.paso === "donde" && (
@@ -507,10 +558,9 @@ function X({ size = 16 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>;
 }
 
-/** El ícono de Franco (G24: reemplaza a la F negra). */
-function Icono({ chico = false }: { chico?: boolean }) {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className="as-avatar" data-chico={chico ? "1" : undefined} src="/icon.png" alt="" width={chico ? 32 : 36} height={chico ? 32 : 36} aria-hidden="true" />;
+/** La marca de Franco: «f.» sin fondo (asesoría e2, 30-nov-2026, pedido de Fabrizio; reemplaza al ícono cuadrado negro). */
+function Icono({ chico = false, claro = false }: { chico?: boolean; claro?: boolean }) {
+  return <span className="as-avatar" data-chico={chico ? "1" : undefined}><MarcaF tamano={chico ? 24 : 28} color={claro ? "#FFFFFF" : "var(--franco-text)"} /></span>;
 }
 
 // ── P0 · el gancho ──────────────────────────────────────────────────────────
@@ -531,22 +581,11 @@ function Gancho({ alResponder }: { alResponder: (x: "primera" | "uno" | "varios"
 // ── P1 · la experiencia ─────────────────────────────────────────────────────
 function Objetivo({ experiencia, alResponder }: { experiencia: "primera" | "uno" | "varios"; alResponder: (x: "arriendo" | "plusvalia" | "ambas" | "no_se") => void }) {
   const texto = C.experiencia.find((o) => o.id === experiencia)!.texto;
-  const P = C.primerDepto;
   return (
     <>
       <div className="as-conv" data-asesoria="paso-objetivo">
         <p className="as-bu">{texto}</p>
         <p className="as-bf" data-inicio="1">{C.reaccionExperiencia[experiencia]}</p>
-        {experiencia === "primera" && (
-          <div className="as-tarjeta">
-            <p className="as-tarjeta-t">{P.titulo}</p>
-            <div className="as-tres">
-              <div><b>{P.pie}</b><span className="as-k">{P.pieK}</span></div>
-              <div><b>{P.gastos}</b><span className="as-k">{P.gastosK}</span></div>
-              <div><b>{P.colchon}</b><span className="as-k">{P.colchonK}</span></div>
-            </div>
-          </div>
-        )}
         <p className="as-bf">{C.preguntaObjetivo}</p>
       </div>
       <div className="as-chips">
@@ -720,10 +759,10 @@ const ALTO_MAXIMO: Aporte = TOPE_SLIDER;
 const altoMasCercano = (v: number): Aporte => APORTES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a), APORTES[0]);
 const BARRAS_VISIBLES = TOPE_SLIDER / BARRAS_PASO + 1; // 0 (nada) y una cada 25 mil hasta 300 mil; la última junta lo de más
 
-/** LA BUENA NOTICIA (C7, lámina 4): la tarjeta azul suave con el anillo; «Seguir» principal y «Puedo poner algo al mes» aparte. */
-function BuenaNoticia({ k, n, m, alPoner, alSeguir }: { k: number; n: number; m: number; alPoner: () => void; alSeguir: () => void }) {
+/** LA BUENA NOTICIA (C7; asesoría e2, 30-nov-2026): la tarjeta azul suave con el anillo y una frase con las cifras de la persona —«De los
+ *  1.622 deptos que te alcanzan, 9 de cada 10 se pagan solos con el arriendo.»—, y solo «Seguir» (sin «Puedo poner algo al mes»). */
+function BuenaNoticia({ k, n, m, alSeguir }: { k: number; n: number; m: number; alSeguir: () => void }) {
   const A = C.alMes;
-  const s = A.solos(k);
   const R = 26, L = 2 * Math.PI * R;
   return (
     <>
@@ -734,21 +773,16 @@ function BuenaNoticia({ k, n, m, alPoner, alSeguir }: { k: number; n: number; m:
               <circle cx="32" cy="32" r={R} fill="none" strokeWidth="9" data-fondo="1" />
               <circle cx="32" cy="32" r={R} fill="none" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${((L * k) / 10).toFixed(1)} ${L.toFixed(1)}`} transform="rotate(-90 32 32)" />
             </svg>
-            <div><b className="as-buena-n" data-asesoria="solos-k">{s.grande}</b><span>{s.chico}</span></div>
+            <p className="as-buena-l" data-asesoria="solos-linea">{textoBuenaNoticia(n, m)}</p>
           </div>
-          <p className="as-buena-l" data-asesoria="solos-linea">{A.solosLinea(n, m)}</p>
         </div>
-        <p className="as-bf">{A.noPones}</p>
       </div>
-      <div className="as-pie as-pie-dos">
-        <button type="button" className="as-secundario" data-azul="1" onClick={alPoner} data-asesoria="aporte-poner">{A.puedoPoner}</button>
-        <button type="button" className="as-principal" onClick={alSeguir} data-asesoria="aporte-seguir">{A.seguir}</button>
-      </div>
+      <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="aporte-seguir">{A.seguir}</button></div>
     </>
   );
 }
 
-function AlMes({ aporte, dist, calzan, topado, alCambiar, alSeguir }: { aporte: Aporte; dist: number[] | null; calzan: number | null; topado: boolean; alCambiar: (a: Aporte) => void; alSeguir: () => void }) {
+function AlMes({ aporte, dist, calzan, topado, pocos, alCambiar, alSeguir }: { aporte: Aporte; dist: number[] | null; calzan: number | null; topado: boolean; pocos: { x: number; y: number } | null; alCambiar: (a: Aporte) => void; alSeguir: () => void }) {
   const A = C.alMes;
   const barras = useMemo(() => {
     if (!dist) return null;
@@ -760,7 +794,7 @@ function AlMes({ aporte, dist, calzan, topado, alCambiar, alSeguir }: { aporte: 
   return (
     <>
       <div className="as-conv" data-asesoria="paso-aporte">
-        <p className="as-bf" data-inicio="1">{A.pregunta}</p>
+        <p className="as-bf" data-inicio="1" data-asesoria="aporte-pregunta">{pocos ? textoPocosSolos(pocos.x, pocos.y) : A.pregunta}</p>
         <div className="as-tarjeta" data-fuerte="1" style={{ gap: 10 }}>
           <div className="as-slider-cab"><span className="as-tarjeta-t">{A.titulo}</span>{aporte > 0 && <b data-asesoria="aporte-valor">{pesos(aporte)}</b>}</div>
           <div>

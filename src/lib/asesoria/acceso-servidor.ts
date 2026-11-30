@@ -33,6 +33,8 @@ export async function accesoAsesoriaDe(p: { dispositivoHash: string | null; user
   // SOLO EN DESARROLLO LOCAL (`next dev`): ASESORIA_LOCAL=todos la muestra como prueba sin tocar la base, para recorrerla en local.
   // En un build (preview o producción) NODE_ENV es «production» y esta línea no existe para nadie.
   if (process.env.NODE_ENV === "development" && process.env.ASESORIA_LOCAL === "todos") return { habilitada: true, prueba: true };
+  // Y ASESORIA_LOCAL=nadie la apaga, para recorrer el mapa sin la asesoría con una cuenta de prueba (asesoría e2, 30-nov-2026).
+  if (process.env.NODE_ENV === "development" && process.env.ASESORIA_LOCAL === "nadie") return SIN_ASESORIA;
   const { modo, lista } = await estadoAsesoria();
   if (modo === "apagada") return SIN_ASESORIA;
   let cuentaDePrueba = false;

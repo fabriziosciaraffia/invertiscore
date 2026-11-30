@@ -19,6 +19,7 @@ import { PORTAL_COPY } from "@/lib/explorar/portal";
 
 /** La llave en el navegador de «la dejó plegada». */
 export const CLAVE_CONTADOR_PLEGADO = "franco_contador_plegado";
+const MEDIA_TELEFONO = "(max-width: 767px)";
 
 export function Contador({ conteo, ocultar, calculando = null, alAlternar, plegarPorTarjeta = false }: {
   /** null mientras llega el universo. */
@@ -38,7 +39,13 @@ export function Contador({ conteo, ocultar, calculando = null, alAlternar, plega
   // QUE SE NOTE QUE SE TOCAN (26-nov-2026): la casilla reacciona al pasar el mouse y al presionar (explorar.css) y dice lo que hace
   // (title). Sin línea de ayuda: la tarjeta se está achicando y la casilla prendida/apagada ya se lee sola (decisión de Fabrizio).
   // Lo que dejó la persona la última vez (después del primer pintado: el servidor no sabe).
-  useEffect(() => { try { if (window.localStorage.getItem(CLAVE_CONTADOR_PLEGADO) === "1") setPlegada(true); } catch { /* sin almacenamiento */ } }, []);
+  // EN EL TELÉFONO PARTE PLEGADA (asesoría e2, lámina MovilLimpio): una línea, y se abre al tocarla, salvo que la persona la haya dejado abierta.
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem(CLAVE_CONTADOR_PLEGADO);
+      if (v === "1" || (v == null && typeof window.matchMedia === "function" && window.matchMedia(MEDIA_TELEFONO).matches)) setPlegada(true);
+    } catch { /* sin almacenamiento */ }
+  }, []);
   const alternarPliegue = () => plegarPorTarjeta ? setAbiertaConTarjeta((x) => !x) : setPlegada((x) => {
     try { window.localStorage.setItem(CLAVE_CONTADOR_PLEGADO, x ? "0" : "1"); } catch { /* sin almacenamiento */ }
     return !x;
@@ -49,7 +56,7 @@ export function Contador({ conteo, ocultar, calculando = null, alAlternar, plega
     <section className="ex-contador" aria-label={CONTADOR_COPY.region} data-explorar="contador" data-plegada={plegada ? "1" : undefined}>
       <div className="ex-contador-cab">
         <p className="ex-contador-n" aria-live="polite" data-explorar="contador-n">
-          {t ? (<><b className="ex-contador-big" data-explorar="contador-numero">{t.numero}</b> <span>{t.resto}</span></>) : <span>{calculando ?? PORTAL_COPY.calculando}</span>}
+          {t ? (<><b className="ex-contador-big" data-explorar="contador-numero">{t.numero}</b> <span>{plegada ? t.restoCorto : t.resto}</span></>) : <span>{calculando ?? PORTAL_COPY.calculando}</span>}
         </p>
         <button type="button" className="ex-contador-pliegue" aria-expanded={!plegada} aria-label={plegada ? CONTADOR_COPY.desplegar : CONTADOR_COPY.plegar} title={plegada ? CONTADOR_COPY.desplegar : CONTADOR_COPY.plegar} data-explorar="contador-pliegue" onClick={alternarPliegue}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={plegada ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6"} /></svg>

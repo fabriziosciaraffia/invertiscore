@@ -327,7 +327,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       mapRef.current = map;
       const ctl = document.createElement("div");
       ctl.className = "ex-capa-ctl";
-      map.controls[g.maps.ControlPosition.RIGHT_CENTER].push(ctl);
+      // En el teléfono, las capas son un botón redondo abajo a la derecha, sobre el de Franco (asesoría e2, lámina MovilLimpio).
+      map.controls[telefono.matches ? g.maps.ControlPosition.RIGHT_BOTTOM : g.maps.ControlPosition.RIGHT_CENTER].push(ctl);
       setControl(ctl);
       // EL CANVAS VIVE EN UNA CAPA DEL MAPA (overlayLayer), debajo de los controles de Google: un pin nunca tapa el zoom ni «Mapa |
       // Satélite». Cada dibujo lo pone sobre lo que se ve; al arrastrar se mueve con el mapa sin redibujar.

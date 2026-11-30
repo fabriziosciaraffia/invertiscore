@@ -3,7 +3,8 @@
    el mapa arriba (150 px; 45 % en «Dónde», para tocar las comunas); en el PC es un panel a la derecha, encima del mapa. La tríada
    (azul Comprar, ciruela Ajustar, rojo No conviene) solo en datos; el resto en tinta y grises. Una sola fuente (Inter).
    ───────────────────────────────────────────────────────────────────────────── */
-.as-raiz { font-family: var(--font-body); color: var(--franco-text); }
+/* Una sola letra, Inter (contrato del 18-nov-2026; la hoja venía en IBM Plex, visto en el paseo de e2 del 30-nov-2026). */
+.as-raiz { font-family: var(--font-ui), "Inter", system-ui, sans-serif; color: var(--franco-text); }
 /* LA LÁMINA «CON PUNCH, SIN ABUSAR» (G24, 27-nov-2026): el degradado de la tríada SOLO en la burbuja y en la tarjeta del tope; el rojo
    SOLO en «Partir» y «Seguir con estos deptos». */
 .as-raiz { --as-degradado: linear-gradient(135deg, var(--chip-v-c, #2B558F) 0%, var(--chip-v-a, #6E4560) 60%, var(--chip-v-b, #C8323C) 100%); --as-azul: var(--chip-v-c, #2B558F); }
@@ -201,3 +202,19 @@ a.as-principal { text-decoration: none; }
    translúcido y borde blanco, con los 44 px de área de .as-x. Va al final para ganarle al fondo transparente de .as-x. */
 .as-x-claro { background: rgba(15, 15, 15, 0.42); border: 1.5px solid rgba(255, 255, 255, 0.85); color: #FFFFFF; }
 .as-x-claro:hover { background: rgba(15, 15, 15, 0.58); }
+
+/* ── ASESORÍA E2 (lámina MovilLimpio, 30-nov-2026) ── */
+/* EL BOTÓN DE FRANCO (A2): redondo, negro, abajo a la derecha; reemplaza a «Retomar». */
+.as-fab { position: absolute; z-index: 30; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--as-abajo, 0px)); width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: #141414; box-shadow: 0 8px 20px rgba(20, 20, 20, 0.3); cursor: pointer; }
+.as-avatar { display: inline-flex; align-items: center; justify-content: center; }
+.as-fab:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 3px; }
+@media (min-width: 768px) { .as-fab { right: 16px; bottom: calc(16px + var(--as-abajo, 0px)); } }
+/* «2 de 5» (A3) y, en el perfil, la entrada a Mi perfil de inversión. */
+.as-etapa { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--franco-text-muted); white-space: nowrap; }
+.as-mi-perfil { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--franco-text); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+/* En el teléfono la barra del mapa se esconde con la hoja abierta: la hoja crece y la pastilla de la cuenta sube. */
+@media (max-width: 767px) {
+  .as-hoja { height: calc(100% - 220px - var(--as-abajo, 0px)); }
+}
+/* La buena noticia en una frase (sin «Puedo poner algo al mes»). */
+.as-buena-cab .as-buena-l { flex: 1; min-width: 0; margin: 0; padding: 0; background: transparent; font-size: 15px; font-weight: 600; line-height: 1.4; color: inherit; }

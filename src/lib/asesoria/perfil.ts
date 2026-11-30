@@ -21,6 +21,8 @@ export interface PedidoPerfilAsesoria {
   lupa: Lupa;
   /** «Avísame» de los nuevos (27-nov-2026). */
   interesNuevos: boolean;
+  /** «Ajustar mis números» desde Mi perfil de inversión (asesoría e2): se conservan los elegidos que siguen calzando. */
+  ajuste: boolean;
 }
 
 const EXPERIENCIAS: readonly Experiencia[] = ["primera", "uno", "varios"];
@@ -45,8 +47,24 @@ export function validarPedidoPerfil(b: Record<string, unknown> | null | undefine
     pedido: {
       experiencia: b.experiencia as Experiencia, objetivo: b.objetivo as ObjetivoAsesoria,
       numeros: { renta: n.renta, tipoRenta: n.tipoRenta, edad: n.edad, pie: n.pie, deudas: n.deudas, preaprobado: n.preaprobado },
-      aporte: b.aporte, aporteLibre: b.aporteLibre === true, donde: { modo: d.modo as ModoDonde, comunas }, lupa: b.lupa as Lupa, interesNuevos: b.interesNuevos === true,
+      aporte: b.aporte, aporteLibre: b.aporteLibre === true, donde: { modo: d.modo as ModoDonde, comunas }, lupa: b.lupa as Lupa, interesNuevos: b.interesNuevos === true, ajuste: b.ajuste === true,
     },
+  };
+}
+
+/** Al revés, para «Ajustar mis números» (asesoría e2): el modo del recorrido desde el `donde` guardado. */
+export const modoDePerfil = (d: unknown): ModoDonde => (d === "comuna" ? "comunas" : d === "convenga" ? "rinde" : "metro");
+
+/** Las respuestas guardadas, como vuelven al recorrido para ajustar (asesoría e2). null sin un perfil de la asesoría. */
+export function estadoDePerfil(f: Record<string, unknown> | null, numeros: Numeros | null): Record<string, unknown> | null {
+  if (!f || !f.tipo_perfil || !numeros || !EXPERIENCIAS.includes(f.experiencia as Experiencia)) return null;
+  const modo = modoDePerfil(f.donde);
+  const comunas = Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
+  return {
+    experiencia: f.experiencia, objetivo: OBJETIVOS.includes(f.objetivo as ObjetivoAsesoria) ? f.objetivo : "ambas", numeros,
+    aporte: f.aporte_mensual_clp == null ? 0 : Number(f.aporte_mensual_clp), aporteLibre: f.aporte_mensual_clp == null,
+    donde: modo === "metro" || comunas.length ? { modo, comunas: modo === "metro" ? [] : comunas } : { modo: "metro", comunas: [] },
+    lupa: f.lupa === true ? "si" : f.lupa === false ? "no" : "prefiero", interesNuevos: f.interes_nuevos === true,
   };
 }
 
@@ -92,6 +110,9 @@ export function filaPerfil(userId: string, p: PedidoPerfilAsesoria, c: PerfilCal
     tope_supuestos: {
       fuente: "asesoria", version: 1, plazoAnios: c.cap.plazo, tasaPct: c.cap.tasaPct, rentaComputablePct: c.cap.rentaComputablePct,
       cargaMaxPct: c.cap.cargaMaxPct, piePct: 20, dividendoMaxPct: 25, limita: c.cap.limita, pieNoSabe: c.cap.pieUF == null,
+      // Los chips tal cual (asesoría e2, 30-nov-2026): «Ajustar mis números» los vuelve a mostrar (el rango de edad «< 30» y «30–39» se
+      // guarda igual en rango_edad).
+      chips: p.numeros,
     },
     elegidos: o.elegidos,
     es_prueba: o.esPrueba,

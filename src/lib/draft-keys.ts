@@ -1,4 +1,5 @@
 import { CLAVE_ESTADO as CLAVE_ESTADO_ASESORIA } from "@/lib/asesoria/estado";
+import { CLAVE_MENU_PERFIL } from "@/lib/asesoria/menu-perfil";
 // ─────────────────────────────────────────────────────────────────────────────
 // Keys de borrador en localStorage — dueño único de los patrones
 //
@@ -82,6 +83,8 @@ export function purgarBorradoresYPestana(): number {
     sessionStorage.removeItem(V4_TAB_KEY);
     // LA ASESORÍA DEL MAPA (27-nov-2026): su estado guarda renta, edad, pie y comunas; al cerrar sesión se borra también.
     sessionStorage.removeItem(CLAVE_ESTADO_ASESORIA);
+    // Y si tiene Mi perfil de inversión (la entrada del menú, asesoría e2).
+    sessionStorage.removeItem(CLAVE_MENU_PERFIL);
   } catch {
     /* ignore */
   }

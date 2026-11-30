@@ -131,8 +131,9 @@ export interface ConteoClases { comprar: number; ajustar: number; no: number }
 export const totalConteo = (c: ConteoClases) => c.comprar + c.ajustar + c.no;
 /** «4.513» (grande y en azul) y «de 19.056 deptos convienen» (lámina 5d, 26-nov-2026). El número de convienen es el de los Comprar: el
  *  mismo de todo el sitio. */
-export function textoContador(c: ConteoClases): { numero: string; resto: string } {
-  return { numero: miles(c.comprar), resto: `de ${miles(totalConteo(c))} deptos convienen` };
+export function textoContador(c: ConteoClases): { numero: string; resto: string; restoCorto: string } {
+  // Plegada, la línea de la lámina MovilLimpio (asesoría e2): «4.507 de 19.036 convienen».
+  return { numero: miles(c.comprar), resto: `de ${miles(totalConteo(c))} deptos convienen`, restoCorto: `de ${miles(totalConteo(c))} convienen` };
 }
 /** La proporción de cada veredicto, en % (la barra fina del contador); los tres suman 100 (0 sin deptos). */
 export function proporcionClases(c: ConteoClases): Record<ClaseMapa, number> {

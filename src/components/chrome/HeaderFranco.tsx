@@ -48,6 +48,8 @@ import type { Veredicto } from "@/lib/types";
 import { marcarPuertaCandidata } from "@/lib/atribucion-puerta";
 import { cuandoLaPaginaEsteQuieta } from "@/lib/pagina-quieta";
 import { consultarMenu, entradaMenu, esEstadoMenu, guardarMenu, leerMenuGuardado, olvidarMenu, type EstadoMenu } from "@/lib/invierte-v2/menu-cliente";
+import { EVENTO_MENU_PERFIL, consultarPerfilInversion, guardarPerfil, leerPerfilGuardado, olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
+import { MI_PERFIL_COPY, URL_MI_PERFIL } from "@/lib/asesoria/mi-perfil";
 import "./header-franco.css";
 
 export type ContextoHeader = "sitio" | "wizard" | "auth";
@@ -156,6 +158,28 @@ function useEntradaInvierte(sesion: SesionHeader | null | undefined, dePagina: b
 }
 
 /** La ruta actual para el `next` de «Entrar»: el path (también en el server) y, ya montado, su query. */
+/** «MI PERFIL DE INVERSIÓN» EN EL MENÚ (asesoría e2, 30-nov-2026): con la asesoría habilitada y un perfil guardado. Una consulta por sesión
+ *  del navegador y por cuenta (menu-perfil.ts). */
+function usePerfilInversion(email: string | null): boolean {
+  const [tiene, setTiene] = useState(false);
+  // Al guardarse el perfil en esta página (la asesoría avisa con un evento), se vuelve a preguntar.
+  const [vuelta, setVuelta] = useState(0);
+  useEffect(() => {
+    const f = () => setVuelta((n) => n + 1);
+    window.addEventListener(EVENTO_MENU_PERFIL, f);
+    return () => window.removeEventListener(EVENTO_MENU_PERFIL, f);
+  }, []);
+  useEffect(() => {
+    if (!email) { setTiene(false); return; }
+    const guardado = leerPerfilGuardado(email);
+    if (guardado != null) { setTiene(guardado); return; }
+    let vivo = true;
+    void consultarPerfilInversion().then((t) => { if (vivo && t != null) { setTiene(t); guardarPerfil(email, t); } });
+    return () => { vivo = false; };
+  }, [email, vuelta]);
+  return tiene;
+}
+
 function useRutaActual(): string {
   const pathname = usePathname();
   const [ruta, setRuta] = useState<string | null>(null);
@@ -184,7 +208,7 @@ function BotonTema({ className = "" }: { className?: string }) {
   );
 }
 
-function MenuCuenta({ email, entrada = null }: { email: string; entrada?: { texto: string; href: string } | null }) {
+function MenuCuenta({ email, entrada = null, perfil = false }: { email: string; entrada?: { texto: string; href: string } | null; perfil?: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [tema, setTemaActual] = useState<Theme>("light");
   const ref = useRef<HTMLDivElement>(null);
@@ -203,6 +227,7 @@ function MenuCuenta({ email, entrada = null }: { email: string; entrada?: { text
     // ANTES del signOut: el borrador se purga aunque Supabase falle (logout-button.tsx).
     purgarBorradoresYPestana();
     olvidarMenu();
+    olvidarPerfilInversion();
     try { const { createClient } = await import("@/lib/supabase/client"); await createClient().auth.signOut(); } catch { /* sin sesión: igual a login */ }
     try { posthog.reset(); } catch { /* PostHog sin inicializar */ }
     window.location.assign("/entrar");
@@ -218,6 +243,7 @@ function MenuCuenta({ email, entrada = null }: { email: string; entrada?: { text
           <div className="hf-menu-mail">{email}</div>
           {/* En celular, la entrada de Invierte va primera en el menú (lámina menu-mi-inversion del 19-nov-2026). */}
           {entrada && <EnlaceCarga href={entrada.href} role="menuitem" onClick={() => setAbierto(false)} data-hf="mi-inversion-menu">{entrada.texto}</EnlaceCarga>}
+          {perfil && <EnlaceCarga href={URL_MI_PERFIL} role="menuitem" onClick={() => setAbierto(false)} data-hf="mi-perfil-inversion">{MI_PERFIL_COPY.enMenu}</EnlaceCarga>}
           <EnlaceCarga href="/dashboard" role="menuitem" onClick={() => setAbierto(false)}>Dashboard</EnlaceCarga>
           {/* A 390 «Nuevo análisis» no va en la barra: va acá. Desde 768 está en la barra como enlace. */}
           <span className="hf-solo-angosto"><CtaAnalizar origen="nav">Nuevo análisis</CtaAnalizar></span>
@@ -238,9 +264,17 @@ function MenuCuenta({ email, entrada = null }: { email: string; entrada?: { text
   );
 }
 
+/** El menú de la cuenta con sus entradas (Invierte y Mi perfil de inversión), para la barra del mapa en el teléfono (asesoría e2). */
+export function MenuCuentaFranco({ email }: { email: string }) {
+  const entrada = useEntradaInvierte({ email }, undefined);
+  const perfil = usePerfilInversion(email);
+  return <MenuCuenta email={email} entrada={entrada} perfil={perfil} />;
+}
+
 export function HeaderFranco({ contexto = "sitio", activo, sobreMaterial = false, sesion: sesionServer, informe, invierte }: HeaderFrancoProps) {
   const sesion = useSesion(sesionServer);
   const entradaInvierte = useEntradaInvierte(sesion, invierte);
+  const perfilInversion = usePerfilInversion(sesion?.email ?? null);
   const resuelta = sesion !== undefined;
   const logueado = !!sesion;
   const modo = informe?.modo;
@@ -291,7 +325,7 @@ export function HeaderFranco({ contexto = "sitio", activo, sobreMaterial = false
     // el campo. Con sesión (01-oct-2026), el avatar con su menú, como en el resto del sitio: Mis
     // análisis, Planes, Mi cuenta, Perfil, tema y Cerrar sesión (el tema va al menú, no a la barra).
     derecha = !resuelta ? null : logueado ? (
-      <MenuCuenta email={sesion?.email ?? ""} entrada={entradaInvierte} />
+      <MenuCuenta email={sesion?.email ?? ""} entrada={entradaInvierte} perfil={perfilInversion} />
     ) : (
       <>
         <BotonTema />
@@ -336,7 +370,7 @@ export function HeaderFranco({ contexto = "sitio", activo, sobreMaterial = false
         <CtaAnalizar origen="nav" className="hf-lnk hf-solo-ancho">Nuevo análisis</CtaAnalizar>
         {modo === "propio" && informe?.compartir ? <span className="hf-oculta-fija" style={{ display: "contents" }}>{informe.compartir}</span> : null}
         <EnlaceCarga href="/explorar" className="hf-btn hf-oculta-fija" data-hf="explorar">Mapa</EnlaceCarga>
-        <MenuCuenta email={sesion?.email ?? ""} entrada={entradaInvierte} />
+        <MenuCuenta email={sesion?.email ?? ""} entrada={entradaInvierte} perfil={perfilInversion} />
       </>
     );
   }

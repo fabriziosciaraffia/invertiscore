@@ -144,8 +144,10 @@ export interface Capacidad {
 
 const abajo10 = (x: number) => Math.max(0, Math.floor(x / 10) * 10);
 
-export function capacidad(n: Numeros, cfg: { tasaPct: number; uf: number }, camino: Camino = CAMINO_DE_HOY): Capacidad {
-  const renta = de(CHIPS_RENTA, n.renta)!.valor;
+/** `rentas`: cuántas rentas iguales a la suya (2 = «con una segunda renta igual a la tuya», asesoría e2, 30-nov-2026). Las deudas y el
+ *  pie no cambian. */
+export function capacidad(n: Numeros, cfg: { tasaPct: number; uf: number }, camino: Camino = CAMINO_DE_HOY, rentas: 1 | 2 = 1): Capacidad {
+  const renta = de(CHIPS_RENTA, n.renta)!.valor * rentas;
   const deudas = de(CHIPS_DEUDAS, n.deudas)!.valor;
   const { rango, plazo } = edadDeChip(n.edad);
   const cr = creditoPorRentaRegla({ rentaCLP: renta, tipoRenta: n.tipoRenta, otrasCuotasCLP: deudas, plazoAnios: plazo, tasaPct: cfg.tasaPct, uf: cfg.uf });

@@ -688,3 +688,45 @@
 .ex-calculo-clases li[data-clase="no"] i { background: var(--chip-v-b, #C8323C); }
 .ex-calculo-chico { font-size: 13px; color: var(--franco-text-secondary); }
 .ex-barra-cerrada { min-height: 44px; padding: 0 14px; border: 1px dashed var(--franco-border); border-radius: 12px; background: transparent; color: var(--franco-text); font-family: var(--font-body); font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+
+/* ── ASESORÍA E2 · EL MAPA EN EL TELÉFONO (lámina MovilLimpio, 30-nov-2026, para todo el público) ──
+   Una sola barra con degradado: el ícono de Franco, Filtros, la (i) y «Entrar» o la cuenta. Sin el encabezado del sitio ni el wordmark
+   (el resto del sitio no cambia). «Ver lista» y las capas, botones redondos a la derecha; el de Franco, abajo (asesoria.css). Con la
+   hoja de Franco abierta, la barra se esconde. El PC no cambia. */
+.ex-solo-movil { display: none; }
+.ex { --ex-degradado: linear-gradient(135deg, var(--chip-v-c, #2B558F) 0%, var(--chip-v-a, #6E4560) 60%, var(--chip-v-b, #C8323C) 100%); }
+.ex-barra-logo { flex: none; align-items: center; }
+.ex-barra-logo { min-width: 36px; min-height: 44px; justify-content: center; text-decoration: none; }
+.ex-barra-cuenta { flex: none; align-items: center; }
+.ex-entrar { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.16); color: #FFFFFF; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.ex-entrar:focus-visible, .ex-barra-logo:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; border-radius: 999px; }
+.ex-ver-lista-t { display: inline; }
+@media (max-width: 767px) {
+  .ex-pagina > header.hf { display: none; }
+  /* Sin el encabezado, el mapa ocupa la única fila (con dos, quedaba en la de «auto» con alto cero). */
+  .ex-pagina { grid-template-rows: minmax(0, 1fr); }
+  .ex-pagina > .ex-mapa-quieto { grid-row: 1; }
+  .ex-solo-movil { display: inline-flex; }
+  .ex-solo-pc { display: none; }
+  .ex-barra { background: var(--ex-degradado); border-bottom: 0; gap: 8px; padding: 0 10px 0 10px; }
+  .ex-barra .ex-boton { background: #FFFFFF; border-color: #FFFFFF; color: #0F0F0F; }
+  .ex-barra .ex-boton[data-activo="1"] { background: #0F0F0F; border-color: #0F0F0F; color: #FFFFFF; }
+  .ex-barra .ex-como2 { color: #FFFFFF; min-width: 44px; min-height: 44px; }
+  .ex-barra .hf-av { background: #FFFFFF; color: #0F0F0F; }
+  .ex[data-hoja="1"] .ex-barra { display: none; }
+  .ex-ver-lista { left: auto; right: 12px; transform: none; width: 48px; height: 48px; min-height: 48px; padding: 0; justify-content: center; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .ex[data-fab="1"] .ex-ver-lista { bottom: calc(140px + env(safe-area-inset-bottom)); }
+  .ex-ver-lista-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* Google suma ~14 px bajo el control: con estos márgenes las capas quedan a ~20 px del borde (o a ~84 sobre el botón de Franco). */
+  .ex-capa-ctl { transform: none; margin: 0 12px calc(6px + env(safe-area-inset-bottom)) 0; }
+  .ex[data-fab="1"] .ex-capa-ctl { margin-bottom: calc(70px + env(safe-area-inset-bottom)); }
+  .ex-capa-ctl .ex-capa-boton { width: 48px; height: 48px; }
+  .ex[data-tarjeta="1"] .ex-capa-ctl { display: none; }
+}
+/* A 360 con el filtro «Tu perfil» puesto la barra se pasaba 15 px y cortaba «Entrar» (paseo del 30-nov-2026): bajo 400 px, menos aire. */
+@media (max-width: 400px) {
+  .ex-barra { gap: 6px; padding: 0 8px; }
+  .ex-barra .ex-boton { padding: 0 10px; }
+  .ex-barra-logo { min-width: 32px; }
+  .ex-entrar { padding: 0 12px; }
+}

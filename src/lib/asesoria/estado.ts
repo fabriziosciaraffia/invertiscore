@@ -56,6 +56,8 @@ export interface EstadoAsesoria {
   aporteLibre?: boolean | null;
   /** Cerrada la hoja, la persona quitó el filtro de su perfil desde el botón Filtros (F22): el mapa vuelve entero hasta «Retomar». */
   sinFiltro?: boolean | null;
+  /** «Ajustar mis números» desde Mi perfil de inversión (asesoría e2): números, fórmula y aporte, y se guarda conservando dónde y la lupa. */
+  ajuste?: boolean | null;
 }
 
 export const ESTADO_INICIAL: EstadoAsesoria = {
@@ -103,7 +105,7 @@ export function estadoParaCuenta(e: EstadoAsesoria | null, cuenta: string | null
 
 /** Lo que viaja al crear el perfil (con cuenta): las respuestas, nunca el estado de la pantalla. */
 export function pedidoPerfil(e: EstadoAsesoria): Record<string, unknown> {
-  return { experiencia: e.experiencia, objetivo: e.objetivo, numeros: e.numeros, aporte: e.aporte, aporteLibre: e.aporteLibre === true, donde: e.donde, lupa: e.lupa, interesNuevos: e.interesNuevos === true };
+  return { experiencia: e.experiencia, objetivo: e.objetivo, numeros: e.numeros, aporte: e.aporte, aporteLibre: e.aporteLibre === true, donde: e.donde, lupa: e.lupa, interesNuevos: e.interesNuevos === true, ajuste: e.ajuste === true };
 }
 
 /** ¿Está todo para crear el perfil? */

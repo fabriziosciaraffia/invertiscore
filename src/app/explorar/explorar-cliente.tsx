@@ -99,6 +99,10 @@ import "./explorar.css";
 import { PARAM_ASESORIA, SIN_ASESORIA, type AccesoAsesoria } from "@/lib/asesoria/acceso";
 import { MIRO_MOVIMIENTOS, MIRO_MS, MIRO_TARJETAS } from "@/lib/asesoria/estado";
 import type { FiltroAsesoria } from "./asesoria/asesoria";
+import { MenuCuentaFranco } from "@/components/chrome/HeaderFranco";
+import { MarcaF } from "@/components/chrome/MarcaF";
+import { hrefEntrar } from "@/lib/entrar/entrada";
+import { MI_PERFIL_COPY, URL_MI_PERFIL } from "@/lib/asesoria/mi-perfil";
 
 /** El filtro de la asesoría como filtro activo de la barra (F22). */
 const FILTRO_PERFIL_COPY = { etiqueta: "Tu perfil", quitar: "Quitar el filtro de tu perfil" } as const;
@@ -234,7 +238,7 @@ const agregarCapa = (cs: Record<string, CapaCalculada>, clave: string, comuna: s
 
 // El mapa quieto del primer pintado (el LCP) NO va acá: es una capa de la página (page.tsx), una sola imagen y antes del header
 // en el HTML. El cliente avisa cuándo el mapa real dibujó sus teselas (`data-mapa`) y la capa se desvanece (explorar.css).
-export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null }: {
+export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false }: {
   inicial: InicialPortal;
   abrir?: string | null;
   autoAnalizar?: string | null;
@@ -255,6 +259,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   asesoria?: AccesoAsesoria;
   /** El plazo del perfil de la cuenta (tercera vuelta de la asesoría): la tarjeta muestra el flujo a ese plazo. */
   plazoPerfil?: number | null;
+  /** Tiene Mi perfil de inversión (asesoría e2): la barra del mapa lo enlaza. */
+  perfilInversion?: boolean;
 }) {
   const router = useRouter();
   const posthog = usePostHog();
@@ -327,6 +333,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [burbujaAsesoria, setBurbujaAsesoria] = useState(false);
   // El plazo del perfil: el que leyó la página o, si el perfil se creó recién en la asesoría, el que ella avisa.
   const [plazoVivo, setPlazoVivo] = useState<number | null>(plazoPerfil);
+  // ASESORÍA E2 (30-nov-2026): la hoja abierta (en el teléfono la barra se esconde) y si ya tiene Mi perfil de inversión.
+  const [hojaAsesoria, setHojaAsesoria] = useState(false);
+  const [tienePerfil, setTienePerfil] = useState(perfilInversion);
   const [miro, setMiro] = useState({ tarjetas: 0, movimientos: 0, veinte: false });
   useEffect(() => {
     if (!asesoria.habilitada) return;
@@ -1184,7 +1193,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   };
 
   return (
-    <div className="ex" data-explorar="cliente" data-vista={vista} data-calculando={calculando ? "1" : undefined}>
+    <div className="ex" data-explorar="cliente" data-vista={vista} data-calculando={calculando ? "1" : undefined}
+      data-hoja={hojaAsesoria ? "1" : undefined} data-fab={asesoria.habilitada && vista === "mapa" ? "1" : undefined} data-tarjeta={tarjeta ? "1" : undefined}>
       {/* ── la fila de arriba: «Filtros» y, a la derecha y en texto, «¿Cómo se calcula?» (30-oct-2026) ── */}
       <ChipVeredictoTokens />
       {/* La barra de arriba (03-nov-2026, la pasada real de Fabrizio): «Filtros», el chip «Ver solo [✓ Comprar]» con su interruptor
@@ -1192,6 +1202,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           en el PC, sin tooltip: en el PC «ⓘ ¿Cómo se calcula?» en texto; en el teléfono un botón redondo en tinta con la ⓘ en blanco,
           más grande que un chip, con «Cómo se calcula» al lado si cabe (`comoCabe`, medido). Un solo botón para los dos. */}
       <div className="ex-barra" role="toolbar" aria-label="Filtros" ref={barra} data-como-cabe={comoCabe ? "1" : undefined}>
+        {/* EL MAPA EN EL TELÉFONO (asesoría e2, lámina MovilLimpio): una sola barra con degradado —el ícono de Franco, Filtros, la (i) y
+            «Entrar» o la cuenta—, sin el encabezado del sitio (explorar.css). En el PC no se ven el ícono ni la cuenta: siguen arriba. */}
+        <a className="ex-barra-logo ex-solo-movil" href={sinCuenta ? "/" : "/dashboard"} aria-label="Franco"><MarcaF tamano={30} /></a>
         {/* LA BARRA (25-nov-2026, lámina 5, opción B): solo Usados o Proyectos, y Filtros. PROYECTOS QUEDA ESCONDIDO hasta que haya
             nuevos evaluados (hoy no hay precio por unidad): el selector lleva solo «Usados». La (i) de «¿Cómo se calcula?» pasó a la
             tarjeta del contador. */}
@@ -1215,6 +1228,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
           <span className="ex-como2-t">{COMO_SE_CALCULA.enlace}</span>
         </button>
+        {tienePerfil && asesoria.habilitada && <a className="ex-boton ex-boton-suave ex-solo-pc" href={URL_MI_PERFIL} data-explorar="mi-perfil">{MI_PERFIL_COPY.enMenu}</a>}
+        <span className="ex-barra-cuenta ex-solo-movil">
+          {sinCuenta ? <a className="ex-entrar" href={hrefEntrar("/explorar", "generico")} data-explorar="entrar">Entrar</a> : correo ? <MenuCuentaFranco email={correo} /> : null}
+        </span>
 
       </div>
       {toast && <p className="ex-toast" role="status" data-explorar="toast">{toast}</p>}
@@ -1279,6 +1296,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               tapado={!!tarjeta}
               quitarFiltro={quitarAsesoria}
               alBurbuja={setBurbujaAsesoria}
+              alHoja={setHojaAsesoria}
+              tienePerfil={tienePerfil}
+              alPerfilListo={() => setTienePerfil(true)}
               alPlazoPerfil={setPlazoVivo}
               alFiltrar={setFiltroAsesoria}
               alTapar={setAireAsesoria}
@@ -1337,7 +1357,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
             // lector de pantalla al mapa (un canvas). Con la tarjeta de un depto abierta, no va: la tarjeta ocupa ese lugar.
             <button type="button" className="ex-ver-lista" data-explorar="ver-lista" onClick={() => setVista("lista")}>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" /></svg>
-              {PORTAL_COPY.verLista}
+              <span className="ex-ver-lista-t">{PORTAL_COPY.verLista}</span>
             </button>
           )}
         </div>

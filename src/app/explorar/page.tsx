@@ -1,5 +1,6 @@
 /// <reference types="react-dom/canary" />
 import { plazoDelPerfil } from "@/lib/explorar/flujo-plazo-servidor";
+import { tienePerfilInversion } from "@/lib/asesoria/mi-perfil-servidor";
 import { Suspense } from "react";
 import { preload } from "react-dom";
 import type { Metadata } from "next";
@@ -219,6 +220,7 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
     : [];
   // EL PLAZO DEL PERFIL (tercera vuelta de la asesoría, 27-nov-2026): la tarjeta del mapa muestra el flujo a su plazo y lo dice.
   const plazoPerfil = user ? await plazoDelPerfil(admin, user.id) : null;
+  const perfilInversion = asesoria.habilitada ? await tienePerfilInversion(admin, user.id).catch(() => false) : false;
   return (
     <ExplorarCliente
       inicial={{ filtros, orden, n, cuenta, tasa, convienen: null, negociadosGlobal: null, nAjustar, nNo, sello: noche?.sello ?? null }}
@@ -231,6 +233,7 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
       misDeptos={misDeptos}
       asesoria={asesoria}
       plazoPerfil={plazoPerfil}
+      perfilInversion={perfilInversion}
     />
   );
 }
