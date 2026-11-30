@@ -42,16 +42,13 @@
 .mp-nota { margin: 0; padding: 0 4px; font-size: 13px; line-height: 1.45; color: var(--franco-text-muted); }
 .mp-etq { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 2px; }
 .mp-etq > span { padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--chip-v-c, #2B558F) 12%, var(--franco-card)); color: var(--chip-v-c, #2B558F); font-size: 11px; font-weight: 600; }
-.mp-depto-c { font-size: 13px; color: var(--franco-text-muted); }
+.mp-depto-cap { font-size: 13px; color: var(--franco-text-muted); }
 .mp-depto-tasa { font-size: 12px; color: var(--franco-text-muted); }
 .mp-ver, .mp-boton { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; padding: 0 14px; border: 1px solid var(--franco-text); border-radius: 999px; background: transparent; color: var(--franco-text); font-family: inherit; font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .mp-boton:disabled { opacity: 0.55; cursor: default; }
 .mp-nuevos { display: flex; flex-direction: column; gap: 4px; padding: 12px 16px; font-size: 14px; line-height: 1.45; }
-.mp-paso { justify-content: flex-start; align-items: flex-start; }
-.mp-paso i { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: var(--franco-text); color: var(--franco-bg); font-size: 12px; font-style: normal; font-weight: 700; }
 .mp-aviso { font-size: 13px; color: var(--franco-text-muted); }
 /* Las filas de «Lo que mejora»: el rótulo nunca queda en una palabra por línea (la cifra larga, «pasas de 25 a 34 deptos en tus
-   comunas», se parte ella); el cap rate no se corta antes del «%». */
+   comunas», se parte ella). */
 .mp-fila > span { flex: 1 1 45%; min-width: 45%; }
 .mp-fila b { flex: 0 1 auto; }
-.mp-sin-corte { white-space: nowrap; }

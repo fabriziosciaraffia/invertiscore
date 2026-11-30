@@ -233,3 +233,7 @@ a.as-principal { text-decoration: none; }
 /* El aporte dentro de «Tus números» al ajustar (§29.3): el valor con la letra de las filas, en una línea. */
 .as-num[data-asesoria="num-aporte"] .as-slider-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .as-num[data-asesoria="num-aporte"] .as-slider-cab b { font-size: 14px; font-weight: 700; white-space: nowrap; }
+/* LOS CHIPS NO SE CORTAN (últimos ajustes, 30-nov-2026, §30.3): en «Tus números», a 360 y 375 con la barra de desplazamiento, «Ninguna» o
+   «UF 300–600» salían con «…». Ahora bajan de línea, enteros. */
+.as-ops { flex-wrap: wrap; }
+.as-op { flex: 1 1 auto; white-space: nowrap; overflow: visible; text-overflow: clip; }

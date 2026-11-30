@@ -1618,7 +1618,8 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!/motor=\{esMotorFijo\(p\.ubicacion\?\.analisis\?\.motor\) \? p\.ubicacion\.analisis\.motor : null\}/.test(codigo("src/app/invierte/depto/[avisoId]/oferta/page.tsx"))) F("27f · la pantalla de la oferta no recibe los datos fijos del depto");
       // 27g · LO QUE VE FRANCO v14: no recibe ni repite las cifras de la ficha; cita solo números de la publicación o de nuestros datos.
       const n27 = numerosLectura('{"descripcion":"Gastos comunes $95.000, piso 7, construido en 2012"} {"superficie_m2":58.4,"dormitorios":2,"metro":{"minutos_a_pie":5}}');
-      if (VERSION_LECTURA15 !== 14) F("27g · la versión de la lectura no subió a 14");
+      // ⚠ ACTA (30-nov-2026, asesoría e2): la línea «Edificio» nueva subió la versión a 15 (tier ASESORIA §30.4); acá, que no baje de 14.
+      if (VERSION_LECTURA15 < 14) F("27g · la versión de la lectura no subió a 14");
       if (reglaDescarte17("Listo para arrendar y te sobran $113.241 al mes.", n27) !== "cifra_ficha" || reglaDescarte17("La cocina pide inversión antes de capturar el 6,4 % bruto.", n27) !== "cifra_ficha" || reglaDescarte17("Cap rate de 5,7 %, con cocina original.", n27) !== "cifra_ficha") F("27g · la red deja pasar una cifra de la ficha");
       if (reglaDescarte17("Según la publicación, los gastos comunes son $95.000.", n27) !== null || reglaDescarte17("Es un piso 7 de 58,4 m², con el metro a 5 minutos a pie.", n27) !== null || reglaDescarte17("Edificio de 2012, según la publicación.", n27) !== null) F("27g · la red bota un número que viene en la publicación o en nuestros datos");
       if (reglaDescarte17("Los gastos comunes son $120.000.", n27) !== "pesos" || reglaDescarte17("Tiene 64 m² útiles.", n27) !== "inventado" || reglaDescarte17("El metro queda a 12 minutos.", n27) !== "inventado") F("27g · la red deja pasar un número inventado");

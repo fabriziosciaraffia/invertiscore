@@ -50,7 +50,8 @@ import { pedidoPerfil, ESTADO_INICIAL, estadoParaCuenta, huellaCuenta, CLAVE_EST
 import { purgarBorradoresYPestana } from "../../../src/lib/draft-keys";
 import { comunaEn, comunasQueMasRinden } from "../../../src/lib/asesoria/lugar";
 import { conveniencia, palanca, palancaFormula } from "../../../src/lib/asesoria/palanca";
-import { etapaDe, textoEtapa, fraseSolos, textoBuenaNoticia, textoPocosSolos, topeOtraRenta, documentosBanco, elegidosAjustados, chipsDePerfil, MI_PERFIL_COPY, URL_CMF_DEUDAS, pasosLupa, lugarPalanca, trasLaLupa, urlVerEnMapa } from "../../../src/lib/asesoria/mi-perfil";
+import { INSTRUCCION_LECTURA_FRANCO, VERSION_LECTURA, reglaDescarte } from "../../../src/lib/invierte-v2/lectura-franco";
+import { etapaDe, textoEtapa, fraseSolos, textoBuenaNoticia, textoPocosSolos, topeOtraRenta, documentosBanco, elegidosAjustados, chipsDePerfil, MI_PERFIL_COPY, URL_CMF_DEUDAS, pasosLupa, lugarPalanca, trasLaLupa, urlVerEnMapa, PASO_LUPA_PAGINA } from "../../../src/lib/asesoria/mi-perfil";
 
 /** «Seguir con estos deptos» (D14): la misma cuenta de la URL que el componente (asesoria.tsx › urlSeguirDeptos; el componente es
  *  "use client" y no se importa acá: el tier comprueba que su código diga exactamente esto). */
@@ -912,7 +913,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
         if (!/d\.tasa\.aguanta \? P\.aguanta : P\.conPunto\(d\.tasa\.poneCLP\)/.test(vista)) F("29.1 · la página no tiene la prueba de tasa de cada depto");
         if (!/d\.masBarato &&/.test(vista) || !/P\.metro\(d\.metro\.nombre, d\.metro\.m\)/.test(vista)) F("29.1 · la página no tiene las etiquetas verdaderas («El más barato», el metro)");
         if (!/href=\{urlVerEnMapa\(d\.id\)\}/.test(vista) || !/>\{P\.ver\}</.test(vista)) F("29.1 · la página no tiene «Ver en el mapa»");
-        if (!/m\.lupa === true &&/.test(vista) || !/pasosLupa\(m\.tipoRenta\)/.test(vista)) F("29.1 · la página no tiene los pasos de la lupa (si respondió que sí)");
+        // ⚠ ACTA (30-nov-2026, últimos ajustes): en la página, solo el paso de la deuda (§30.1); boletas y la CMF van en sus bloques.
+        if (!/m\.lupa === true &&/.test(vista) || !/\{PASO_LUPA_PAGINA\}/.test(vista)) F("29.1 · la página no tiene los pasos de la lupa (si respondió que sí)");
         if (!/avisosDelPerfil\(/.test(codigo("src/lib/asesoria/mi-perfil-servidor.ts")) || !/m\.avisos\.map/.test(vista)) F("29.1 · la página no dice lo de boletas ni lo de la segunda vivienda");
       }
       if (urlVerEnMapa("abc") !== "/explorar?a=abc") F("29.1 · «Ver en el mapa» no abre el depto en el mapa");
@@ -970,6 +972,32 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // Con fijos (ajustar): se quedan y se completa con variedad.
       const tF = elegirTres(uV, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf }, [uV[2]]);
       if (tF[0]?.c.id !== "v3" || new Set(tF.map((x) => `${x.c.comuna}|${x.c.dormitorios}`)).size !== tF.length || tF.length !== 3) F("29.10a · al ajustar, el que sigue calzando no queda o se completa sin variedad");
+    }
+    // ── 30 · ÚLTIMOS AJUSTES (30-nov-2026, revisión de Claude de la página en el preview) ──
+    {
+      const vista = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
+      // 1 · cada cosa una sola vez: «Antes de pedir el crédito» solo con el paso de la deuda (una línea, sin número); boletas en el banco;
+      // la CMF en «Para afinar».
+      if (PASO_LUPA_PAGINA !== "Si tienes una deuda atrasada, ponte al día o repacta: el banco mira cómo vas pagando.") F("30.1 · el paso de la página no es el de la deuda atrasada");
+      if (/pasosLupa\(/.test(vista)) F("30.1 · la página repite los pasos del chat (boletas y CMF van en sus bloques)");
+      if (!/\{m\.lupa === true && \([^]*?<p className="mp-vacio" data-mi-perfil="lupa-paso">\{PASO_LUPA_PAGINA\}<\/p>/.test(vista)) F("30.1 · «Antes de pedir el crédito» no es una línea sin número con el paso de la deuda");
+      if ((vista.match(/URL_CMF_DEUDAS/g) ?? []).length !== 2 || (vista.match(/P\.avisos\[a\]/g) ?? []).length !== 1) F("30.1 · la CMF o el texto de boletas aparecen en más de un bloque");
+      // 2 · el cap rate en su línea, sin el punto medio colgando.
+      if (/" · "/.test((vista.split('className="mp-depto-d"')[1] ?? "").split("mp-depto-tasa")[0]) || !/<span className="mp-depto-cap">\{P\.cap\(d\.cap\)\}<\/span>/.test(vista)) F("30.2 · el cap rate no va en su propia línea (o queda el punto medio)");
+      // 3 · los chips de «Tus números» bajan de línea en vez de cortarse.
+      const acss = leer("src/app/explorar/asesoria/asesoria.css");
+      const chips = acss.split("LOS CHIPS NO SE CORTAN")[1] ?? "";
+      if (!/\.as-ops \{ flex-wrap: wrap; \}/.test(chips) || !/\.as-op \{[^}]*white-space: nowrap;[^}]*overflow: visible;[^}]*text-overflow: clip;/.test(chips)) F("30.3 · los chips de «Tus números» se cortan con «…»");
+      // 5 · «Listo» de «Tus números» va en el pie fijo de la hoja (a 1210 × 615 quedaba dentro del scroll).
+      const tusN = (codigo("src/app/explorar/asesoria/asesoria.tsx").split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
+      if (!/<div className="as-pie"><button type="button" className="as-principal" disabled=\{n < 6\} onClick=\{alListo\} data-asesoria="numeros-listo">/.test(tusN)) F("30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja");
+      // 4 · «Lo que ve Franco»: el tipo de edificio como hecho, los pisos solo si los dice la publicación, sin «block» ni «social»; la
+      // versión sube (las lecturas viejas se rehacen); el saneador sigue borrando un número que no viene en la publicación.
+      const I = INSTRUCCION_LECTURA_FRANCO;
+      if (!I.includes("Edificio: lo que afecta costos o riesgos del edificio. Si las fotos lo muestran, di qué tipo de edificio es como un hecho —si tiene ascensor, si es de escalera, cuántos pisos tiene solo si lo dice la publicación— y qué revisar por eso antes de ofertar; por ejemplo: «Edificio sin ascensor. Antes de ofertar, revisa el estado de los espacios comunes y si hay gastos comunes.»")) F("30.4 · la línea «Edificio» del prompt no es la aprobada");
+      if (!I.includes("Al describir el edificio, solo hechos que se ven o que dice la publicación. Nunca escribas «block», «social», «vivienda social» ni palabras que califiquen el edificio o el barrio.")) F("30.4 · el prompt no prohíbe «block», «social» y calificar el edificio");
+      if (VERSION_LECTURA < 15) F("30.4 · la versión de la lectura no subió con el prompt");
+      if (reglaDescarte("Edificio de 4 pisos sin ascensor.", ["58"]) !== "inventado") F("30.4 · el saneador deja pasar los pisos que no dice la publicación");
     }
   } catch (e) {
     F(`excepción: ${(e as Error).stack ?? e}`);
@@ -1058,3 +1086,7 @@ if (require.main === module) void runAsesoria().then((r) => { process.exitCode =
 // página sin el plazo corto, la palanca sin el desde, sin «Avísame», la etiqueta siempre, sin el rojo, la preaprobación fija, la calle
 // vacía, la hoja de registro sin marcar el pedido, y en CONVIENEN-UNO y EXPLORAR-PASADA la bienvenida con su número o sin negociados):
 // las 10 en ROJO.
+// Últimos ajustes (30-nov-2026), §30 y las actas sobre 29.1 y INVIERTE-V2-E2 27g: escritos EN ROJO antes del código (8 fallas) y 10
+// mutaciones, las 10 en ROJO: la página con los tres pasos del chat; el paso de la CMF en vez del de la deuda; el punto medio de vuelta;
+// el cap rate sin su línea; los chips sin bajar de línea o con «…»; los pisos sin «solo si lo dice la publicación»; sin «block»; la
+// versión 14; «Listo» dentro del scroll.

@@ -69,7 +69,10 @@ export const deDeptos = (desde: number, hasta: number, lugar: string): string =>
 const PASO_DEUDA = "Si tienes una deuda atrasada, ponte al día o repacta: el banco mira cómo vas pagando.";
 const PASO_BOLETAS = "Con boletas, los bancos suelen pedir 2 años de actividad. Si llevas menos, sigue boleteando y declarando antes de pedir el crédito.";
 const PASO_CMF = "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.";
-/** Los pasos antes de pedir el crédito, con «Sí, algo»: el de boletas solo si su renta es por boletas o las dos. */
+/** En Mi perfil de inversión, «Antes de pedir el crédito» lleva solo el de la deuda (últimos ajustes, 30-nov-2026, §30.1): lo de
+ *  boletas va en «Lo que suele pedir el banco» y la CMF en «Para afinar tu perfil»; cada cosa una sola vez. */
+export const PASO_LUPA_PAGINA = PASO_DEUDA;
+/** Los pasos antes de pedir el crédito, en el chat, con «Sí, algo»: el de boletas solo si su renta es por boletas o las dos. */
 export function pasosLupa(t: TipoRenta): string[] {
   return t === "contrato" ? [PASO_DEUDA, PASO_CMF] : [PASO_DEUDA, PASO_BOLETAS, PASO_CMF];
 }

@@ -22,8 +22,9 @@ import { limpiarCalle, limpiarNumero } from "./titulo-depto";
 
 /** Sube con cada cambio de la instrucción: una lectura de otra versión se vuelve a generar. 11 (etapa 3, 20-nov-2026): la calle y el
  *  número, internos, para el título del depto. 12 (etapa 3, B2, 22-nov-2026): las preguntas para quien vende (internas). 13 (B3, 22-nov-2026): los arreglos concretos
- *  (internos), para la regla del rango de oferta. */
-export const VERSION_LECTURA = 14;
+ *  (internos), para la regla del rango de oferta. 15 (asesoría e2, 30-nov-2026, aprobado por Fabrizio): el tipo de edificio
+ *  como hecho (ascensor, escalera; los pisos solo si los dice la publicación) y sin «block», «social» ni calificativos. */
+export const VERSION_LECTURA = 15;
 /** Todas las fotos de la publicación, hasta este tope (20-nov-2026; antes 8, y la lectura decía que faltaban fotos que sí estaban). */
 export const MAX_FOTOS_LECTURA = 24;
 /** Lecturas nuevas por hora, entre todas las personas (resguardo de costo). */
@@ -117,7 +118,7 @@ Entregas tres cosas:
 2. La versión larga: cinco líneas como máximo, con estas etiquetas, en este orden, sin repetir: Estado, Para arrendar, Edificio, Ubicación, Ojo.
    - Estado: cómo está el depto por dentro (terminaciones, cocina, baños, pisos) y si pide inversión antes de arrendar.
    - Para arrendar: qué tan fácil se arrienda. Tamaño de los dormitorios, baños para los dormitorios que tiene, distribución, si conviene arrendarlo amoblado. Nunca hables de precio ni de arriendo.
-   - Edificio: lo que afecta costos o riesgos del edificio: ascensor, estacionamiento, bodega, estado de las áreas comunes; la antigüedad solo si viene informada.
+   - Edificio: lo que afecta costos o riesgos del edificio. Si las fotos lo muestran, di qué tipo de edificio es como un hecho —si tiene ascensor, si es de escalera, cuántos pisos tiene solo si lo dice la publicación— y qué revisar por eso antes de ofertar; por ejemplo: «Edificio sin ascensor. Antes de ofertar, revisa el estado de los espacios comunes y si hay gastos comunes.» Además: estacionamiento, bodega, estado de las áreas comunes; la antigüedad solo si viene informada.
    - Ubicación: hechos concretos que afecten el arriendo (que tiene metro cerca, que está sobre una avenida de alto tráfico). Si das la distancia al metro, que sean los minutos a pie de nuestros datos.
    - Ojo: lo que falta saber antes de ofertar, como pregunta o acción («Pregunta si…», «Confirma…»). Si la antigüedad no viene informada, va aquí como pregunta. Si recibiste todas las fotos y falta alguna parte clave (el baño, la cocina, los dormitorios), va como pedido: «Pide fotos del baño antes de ofertar.» Si la publicación no da ninguna razón para su precio, puedes escribir «La publicación no explica su precio: pregúntalo», sin números.
 
@@ -149,6 +150,7 @@ Reglas:
 - Lo que afirma quien publica va marcado con «según la publicación». Lo que ves en las fotos lo dices como lo que se ve («En las fotos se ve…»), sin asegurar lo que una foto no permite.
 - Si no hay evidencia para una etiqueta, omite esa línea. No inventes datos, años ni servicios.
 - Nunca califiques el barrio, la comuna ni a sus vecinos como buenos o malos, seguros o peligrosos.
+- Al describir el edificio, solo hechos que se ven o que dice la publicación. Nunca escribas «block», «social», «vivienda social» ni palabras que califiquen el edificio o el barrio.
 - Cada línea, una o dos frases cortas, de 30 palabras como máximo.
 - Español de Chile neutro, tuteando (tú), sin voseo, sin chilenismos ni garabatos. No menciones portales ni sitios de avisos ni a quien publica por su nombre.`;
 

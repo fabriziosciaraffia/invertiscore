@@ -14,7 +14,7 @@ import "./perfil.css";
 import { useState } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { ASESORIA_COPY, miles, pesos, uf } from "@/lib/asesoria/copy";
-import { MI_PERFIL_COPY as M, URL_ABRIR_CHAT, URL_AJUSTAR, URL_CMF_DEUDAS, pasosLupa, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
+import { MI_PERFIL_COPY as M, PASO_LUPA_PAGINA, URL_ABRIR_CHAT, URL_AJUSTAR, URL_CMF_DEUDAS, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
 import type { MiPerfil } from "@/lib/asesoria/mi-perfil-servidor";
 import { urlSeguirDeptos } from "../asesoria/asesoria";
 import { MarcaF } from "@/components/chrome/MarcaF";
@@ -83,13 +83,9 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
                 )}
                 <span className="mp-depto-l">{d.comuna} · {tipologia(d.dormitorios)}{d.m2 ? ` · ${miles(d.m2)} m²` : ""}</span>
                 <b className="mp-depto-precio">{uf(d.precioUF)}</b>
-                {(d.flujo != null || d.cap != null) && (
-                  <span className="mp-depto-c">
-                    {d.flujo != null && <span className="mp-depto-flujo" data-neg={d.flujo < 0 ? "1" : undefined}>{d.flujo >= 0 ? `Te deja ${pesos(d.flujo)} al mes` : `Pones ${pesos(-d.flujo)} al mes`}</span>}
-                    {d.flujo != null && d.cap != null && " · "}
-                    {d.cap != null && <span className="mp-sin-corte">{P.cap(d.cap)}</span>}
-                  </span>
-                )}
+                {/* Lo que deja en una línea y el cap rate en la siguiente (§30.2). */}
+                {d.flujo != null && <span className="mp-depto-flujo" data-neg={d.flujo < 0 ? "1" : undefined}>{d.flujo >= 0 ? `Te deja ${pesos(d.flujo)} al mes` : `Pones ${pesos(-d.flujo)} al mes`}</span>}
+                {d.cap != null && <span className="mp-depto-cap">{P.cap(d.cap)}</span>}
                 {d.tasa && <span className="mp-depto-tasa" data-mi-perfil="tasa">{d.tasa.aguanta ? P.aguanta : P.conPunto(d.tasa.poneCLP)}</span>}
                 <a className="mp-ver" href={urlVerEnMapa(d.id)} data-mi-perfil="ver">{P.ver}</a>
               </span>
@@ -112,8 +108,9 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
         {m.lupa === true && (
           <>
             <h2 className="mp-k">{ASESORIA_COPY.lupa.pasosTitulo}</h2>
+            {/* Cada cosa una sola vez (§30.1): solo el paso de la deuda, como una línea; boletas en el banco y la CMF en «Para afinar». */}
             <section className="mp-tarjeta" data-mi-perfil="lupa">
-              {pasosLupa(m.tipoRenta).map((x, i) => <div key={x} className="mp-fila mp-paso"><i aria-hidden="true">{i + 1}</i><span>{x}</span></div>)}
+              <p className="mp-vacio" data-mi-perfil="lupa-paso">{PASO_LUPA_PAGINA}</p>
             </section>
           </>
         )}

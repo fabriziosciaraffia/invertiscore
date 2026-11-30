@@ -633,6 +633,7 @@ function TusNumeros({ valores, ajuste, alCambiar, alListo }: {
     </div>
   );
   return (
+    <>
     <div className="as-conv" data-asesoria="paso-numeros">
       <div className="as-tarjeta" data-fuerte="1" data-inicio="1" style={{ gap: 11 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>{N.titulo}</b><span className="as-k">{n} de 6</span></div>
@@ -651,9 +652,11 @@ function TusNumeros({ valores, ajuste, alCambiar, alListo }: {
             <div className="as-rango-lados as-k"><span>{A.izq}</span><span>{A.der}</span></div>
           </div>
         )}
-        <button type="button" className="as-principal" disabled={n < 6} onClick={alListo} data-asesoria="numeros-listo">{N.listo}</button>
       </div>
     </div>
+    {/* «Listo» en el pie fijo de la hoja (últimos ajustes, 30-nov-2026): a 1210 × 615 quedaba dentro del scroll, fuera de la vista. */}
+    <div className="as-pie"><button type="button" className="as-principal" disabled={n < 6} onClick={alListo} data-asesoria="numeros-listo">{N.listo}</button></div>
+    </>
   );
 }
 
