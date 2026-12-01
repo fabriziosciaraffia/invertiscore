@@ -3,9 +3,11 @@
 // ============================================================================
 //   Con las funciones de PRODUCCIÓN de la rama (banda estricta, referencia comunal al tamaño, cascada de la marca)
 //   recalcula en memoria cada aviso evaluado y activo y cuenta los Comprar visibles (pie 20 %, 30 años) antes y después,
-//   en dos escenarios de la marca:
+//   en tres escenarios de la marca:
 //     · «siempre»  — el arriendo que sale del estimado comunal por m² (fuente comuna-m2) se marca siempre;
-//     · «cascada»  — ese arriendo pasa por la cascada como cualquier otro (zona-marca.ts).
+//     · «cascada»  — ese arriendo pasa por la cascada como cualquier otro (zona-marca.ts);
+//     · «corte140» — la regla VIGENTE desde el 01-dic-2026 (arriendoSospechoso con su fuente): bajo 140 m² por la
+//                    cascada, desde 140 m² marcado siempre.
 //   Para cada escenario: los que salen por la marca, por paso de la cascada; de los que salen solo por la fuente
 //   comuna-m2, cuántos seguirían marcados por la cascada; una muestra al azar de 15 con semilla fija (la misma del
 //   reporte del 30-nov-2026); y los Comprar con UF/m² bajo la mitad de la mediana de su comuna y tipología.
@@ -20,7 +22,7 @@ import { elasticidadArriendo, filterOutliers, median, referenciaZonaPorTamano, r
 import { entraComoComparable } from "@/lib/arriendo-tipo";
 import { arriendoComunalDelDepto, medianaArriendoUFm2Mes, resolverReferenciaArriendo } from "@/lib/referencia-arriendo";
 import { zonaDeLaMarca, MIN_ZONA_MARCA } from "@/lib/avisos/zona-marca";
-import { arriendoSospechoso, type AvisoParaEvaluar } from "@/lib/avisos/evaluar-aviso";
+import { arriendoSospechoso, SUPERFICIE_MARCA_COMUNAL_M2, type AvisoParaEvaluar } from "@/lib/avisos/evaluar-aviso";
 import { candidatoDeEvaluacion, sondaDeCandidato } from "@/lib/avisos/estandar-deptos";
 
 type Fila = FilaRadio & { id: string; comuna: string; lat: number; lng: number; dormitorios: number | null };
@@ -31,8 +33,8 @@ async function paginar<T>(f: (a: number, b: number) => PromiseLike<{ data: T[] |
 }
 const RADIOS = [500, 750, 1000, 1500, 2000], G = 0.02;
 const dist = (a: number, b: number, c: number, d: number) => { const r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r; const h = Math.sin(x / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) ** 2; return 2 * 6371008.8 * Math.asin(Math.sqrt(h)); };
-type Escenario = "siempre" | "cascada";
-const ESCENARIOS: Escenario[] = ["siempre", "cascada"];
+type Escenario = "siempre" | "cascada" | "corte140";
+const ESCENARIOS: Escenario[] = ["siempre", "cascada", "corte140"];
 
 (async () => {
   const { data: cfgRows } = await sb.from("config").select("key, value").in("key", ["uf_value", "tasa_hipotecaria"]);
@@ -82,10 +84,11 @@ const ESCENARIOS: Escenario[] = ["siempre", "cascada"];
   const medUfm2 = new Map([...ufm2].map(([k, xs]) => [k, xs.length >= 5 ? median(xs) : NaN]));
 
   type R = { salen: Array<Record<string, unknown>>; porPaso: Record<string, number>; despues: number; porVeredicto: number; porMarca: number; entran: number; baratos: Array<Record<string, unknown>> };
-  const res: Record<Escenario, R> = { siempre: { salen: [], porPaso: {}, despues: 0, porVeredicto: 0, porMarca: 0, entran: 0, baratos: [] }, cascada: { salen: [], porPaso: {}, despues: 0, porVeredicto: 0, porMarca: 0, entran: 0, baratos: [] } };
+  const res: Record<Escenario, R> = { siempre: { salen: [], porPaso: {}, despues: 0, porVeredicto: 0, porMarca: 0, entran: 0, baratos: [] }, cascada: { salen: [], porPaso: {}, despues: 0, porVeredicto: 0, porMarca: 0, entran: 0, baratos: [] }, corte140: { salen: [], porPaso: {}, despues: 0, porVeredicto: 0, porMarca: 0, entran: 0, baratos: [] } };
   const pasosTodos: Record<string, number> = {};
   let antes = 0, baratosAntes = 0, soloFuente = 0, soloFuenteSiguen = 0;
   const marcadosPorFuente: Array<Record<string, unknown>> = [];
+  const fuenteSiguenVigente = { chicos: 0, grandes: 0 }, fuenteVuelven = { chicos: 0, grandes: 0 };
   for (const e of evs) {
     const p = props.get(e.aviso_id);
     if (!p || !p.is_active || !e.arriendo || !(p.superficie_m2 > 0)) continue;
@@ -110,7 +113,9 @@ const ESCENARIOS: Escenario[] = ["siempre", "cascada"];
     pasosTodos[z.paso] = (pasosTodos[z.paso] ?? 0) + 1;
     // La cascada sola (sin la fuente) y la fuente comuna-m2 que marca siempre.
     const cascada = arriendoSospechoso(monto, sup, z.m2, null, z.paso);
-    const marca: Record<Escenario, boolean> = { siempre: fuente === "comuna-m2" || cascada, cascada };
+    // «corte140» es la regla vigente desde el 01-dic-2026: la misma función que la evaluación de la noche.
+    const vigente = arriendoSospechoso(monto, sup, z.m2, fuente, z.paso);
+    const marca: Record<Escenario, boolean> = { siempre: fuente === "comuna-m2" || cascada, cascada, corte140: vigente };
     const a: AvisoParaEvaluar = { id: e.aviso_id, comuna: p.comuna, lat: p.lat, lng: p.lng, precioUF: Number(e.precio_uf), m2: sup, dormitorios: p.dormitorios as number, banos: p.banos as number, condicion: e.condicion === "nuevo" ? "nuevo" : "usado", direccion: p.direccion, fechaEntrega: null, antiguedadAnios: e.antiguedad_origen === "ficha" ? e.antiguedad_anios : null };
     const s = monto === e.arriendo.monto ? null : sondaDeCandidato(candidatoDeEvaluacion(a, { ...e, arriendo: { ...e.arriendo, monto } } as never), { piePct: 20, plazoAnios: 30 }, cfg);
     const v = s ? s.veredicto : e.veredicto_20;
@@ -119,8 +124,8 @@ const ESCENARIOS: Escenario[] = ["siempre", "cascada"];
     const med = medUfm2.get(`${p.comuna}|${p.dormitorios}|${e.condicion}`);
     const barato = med && Number(e.precio_uf) / sup < 0.5 * med;
     if (visAntes && barato) baratosAntes++;
-    const datos = { id: e.aviso_id, comuna: p.comuna, tipologia: `${p.dormitorios}D${p.banos ?? "?"}B`, m2: Math.round(sup), precioUF: Math.round(Number(e.precio_uf)), ufm2: Math.round(Number(e.precio_uf) / sup * 10) / 10, arriendoHoy: e.arriendo.monto, arriendo: monto, fuente, arriendoM2: Math.round(monto / sup), ref: z.m2, paso: z.paso, ratio: z.m2 ? Math.round(monto / sup / z.m2 * 100) / 100 : null, zonaHoy: e.arriendo_zona_m2, marcaCascada: cascada };
-    if (visAntes && v === "COMPRAR" && fuente === "comuna-m2") { soloFuente += cascada ? 0 : 1; marcadosPorFuente.push(datos); if (cascada) soloFuenteSiguen++; }
+    const datos = { id: e.aviso_id, comuna: p.comuna, tipologia: `${p.dormitorios}D${p.banos ?? "?"}B`, m2: Math.round(sup), precioUF: Math.round(Number(e.precio_uf)), ufm2: Math.round(Number(e.precio_uf) / sup * 10) / 10, arriendoHoy: e.arriendo.monto, arriendo: monto, fuente, arriendoM2: Math.round(monto / sup), ref: z.m2, paso: z.paso, ratio: z.m2 ? Math.round(monto / sup / z.m2 * 100) / 100 : null, zonaHoy: e.arriendo_zona_m2, marcaCascada: cascada, marcaVigente: vigente };
+    if (visAntes && v === "COMPRAR" && fuente === "comuna-m2") { soloFuente += cascada ? 0 : 1; marcadosPorFuente.push(datos); if (cascada) soloFuenteSiguen++; if (vigente) fuenteSiguenVigente[sup >= SUPERFICIE_MARCA_COMUNAL_M2 ? "grandes" : "chicos"]++; else fuenteVuelven[sup >= SUPERFICIE_MARCA_COMUNAL_M2 ? "grandes" : "chicos"]++; }
     for (const esc of ESCENARIOS) {
       const o = res[esc];
       const visDespues = v === "COMPRAR" && !marca[esc];
@@ -141,8 +146,9 @@ const ESCENARIOS: Escenario[] = ["siempre", "cascada"];
     console.log(`[${esc}] Comprar con UF/m² bajo la mitad de la mediana de su comuna y tipología: ${o.baratos.length} (antes ${baratosAntes})`);
   }
   console.log(`Comprar (por veredicto) con arriendo de fuente comuna-m2: ${marcadosPorFuente.length} · la cascada marcaría ${soloFuenteSiguen} · solo los marca la fuente ${soloFuente}`);
+  console.log(`Con la regla vigente (corte en ${SUPERFICIE_MARCA_COMUNAL_M2} m²): siguen marcados ${fuenteSiguenVigente.chicos + fuenteSiguenVigente.grandes} (bajo el corte ${fuenteSiguenVigente.chicos}, desde el corte ${fuenteSiguenVigente.grandes}) · vuelven ${fuenteVuelven.chicos + fuenteVuelven.grandes} (bajo ${fuenteVuelven.chicos}, desde ${fuenteVuelven.grandes})`);
   console.log(`pasos de la cascada en todos los evaluados: ${JSON.stringify(pasosTodos)}`);
-  console.log("\nMUESTRA (marcaCascada = la marca si la fuente comuna-m2 pasara por la cascada)\n" + muestra.map((x) => JSON.stringify(x)).join("\n"));
+  console.log("\nMUESTRA (marcaCascada = la fuente comuna-m2 por la cascada · marcaVigente = la regla del 01-dic-2026)\n" + muestra.map((x) => JSON.stringify(x)).join("\n"));
   writeFileSync(process.argv[2] ?? "arriendo-banda-mapa.json", JSON.stringify({ antes, baratosAntes, res, pasosTodos, marcadosPorFuente, muestra }, null, 1));
   process.exit(0);
 })();
