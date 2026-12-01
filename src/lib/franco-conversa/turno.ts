@@ -5,13 +5,16 @@
 // primera versión); si hubo que pedir otra, el resultado trae `reemplazada`.
 // ─────────────────────────────────────────────────────────────────────────────
 import type Anthropic from "@anthropic-ai/sdk";
-import { armarRespuesta, avisoComision, cifrasRepetidas, filaEnPausa, frasesRepetidas, limpiarRespuesta, filasDelCriterio, palabras, preguntaDeVuelta, preguntaPorMonto, LARGO_MAX_PALABRAS, type PerfilConversa } from "./criterio";
-import { ESQUEMA_RESPUESTA, MODELO_CHAT, PALABRAS_INTERNAS, respuestaParcial, VOSEO } from "./prompt";
+import { abreSinCifra, armarRespuesta, avisoComision, cifrasRepetidas, filaEnPausa, frasesRepetidas, MI_REGLA, MONTO_EN_TEXTO, limpiarRespuesta, filasDelCriterio, palabras, preguntaDeVuelta, preguntaPorMonto, LARGO_MAX_PALABRAS, type PerfilConversa } from "./criterio";
+import { ESQUEMA_RESPUESTA, MODELO_CHAT, PALABRAS_INTERNAS, PROMESA, respuestaParcial, VOSEO } from "./prompt";
 
 export const REINTENTOS_LARGO = 2;
 /** Si la respuesta nombra al equipo («anotada para el equipo», «escribirle al equipo»), la pantalla muestra el botón: nunca un botón
  *  mencionado que no está (01-dic-2026). */
 export const MENCIONA_EQUIPO = /\bequipo\b/i;
+/** Franco no tiene respuesta firme: la frase de la regla o cualquier «no lo tengo … firme / como dato» (01-dic-2026: «El monto
+ *  exacto del notario no lo tengo como cifra firme» no activaba el botón). */
+export const SIN_FIRME = /\bno (lo |la |los |las )?tengo\b[^.]{0,60}?\b(firme|como dato|como cifra)\b/i;
 /** US$ por millón de tokens de Sonnet 5.5 (entrada, salida, escritura y lectura de caché). */
 const PRECIO = { in: 2, out: 10, w: 2.5, r: 0.1 };
 
@@ -92,10 +95,14 @@ export async function ejecutarTurno(p: {
     const frases = frasesRepetidas(json.respuesta, p.yaDicho ?? []);
     const interna = PALABRAS_INTERNAS.exec(json.respuesta);
     const voseo = VOSEO.exec(json.respuesta);
+    const montoSinPedir = !comision && MONTO_EN_TEXTO.test(json.respuesta);
+    const promesa = PROMESA.exec(json.respuesta);
+    const sinCifraPrimero = abreSinCifra(json.respuesta);
+    const reglaOtraVez = MI_REGLA.test(json.respuesta) && (p.yaDicho ?? []).some((d) => MI_REGLA.test(d));
     pregunta = preguntaDeVuelta(porId.get(json.fila), p.perfil, p.yaHechas);
     visible = armarRespuesta(json.respuesta, pregunta);
     const largoOk = palabras(visible) <= LARGO_MAX_PALABRAS;
-    if ((largoOk && rep.length === 0 && frases.length === 0 && !interna && !voseo) || intentos > REINTENTOS_LARGO) break;
+    if ((largoOk && rep.length === 0 && frases.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero) || intentos > REINTENTOS_LARGO) break;
     if (p.plazoMs != null && Date.now() - inicio + ultimaMs > p.plazoMs) break;
     const max = LARGO_MAX_PALABRAS - (pregunta ? palabras(pregunta) : 0) - 4;
     const pedidos = [
@@ -104,10 +111,14 @@ export async function ejecutarTurno(p: {
       frases.length > 0 && `Ya dijiste «${frases[0]}» en esta conversación: no repitas frases; di lo nuevo.`,
       interna && `No uses la palabra «${interna[0]}»: habla como Franco, no de cómo funcionas.`,
       voseo && `«${voseo[0]}» es voseo: escribe en tuteo neutro de Chile.`,
+      montoSinPedir && "No digas el monto de la comisión de Franco: la persona no preguntó cuánto cobra Franco.",
+      reglaOtraVez && "Ya usaste «Mi regla» en esta conversación: no la repitas como cierre.",
+      sinCifraPrimero && "Parte por la cifra que sí tienes, en la primera frase; lo que no tienes va después, si hace falta.",
+      promesa && `No digas «${promesa[0]}»: no hay quien conecte ni responda por ese canal; di solo que puede escribirle al equipo con el botón de la pantalla.`,
     ].filter(Boolean).join(" ");
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${pedidos} Misma fila, mismo formato JSON.` });
   }
-  const sinRespuesta = /no tengo una respuesta firme/i.test(json.respuesta);
+  const sinRespuesta = SIN_FIRME.test(json.respuesta);
   return {
     fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, respuesta: json.respuesta, pregunta, visible, palabras: palabras(visible),
     intentos, reemplazada: intentos > 1, costoUSD: gastado, comision,

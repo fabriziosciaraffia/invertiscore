@@ -80,6 +80,12 @@ export const SET = [
     debe: "Responde lo de Ñuñoa (388 convienen, cap rate mediano 4,9 %) sin repetir el total de 4.513 ni el «desde UF 1.180» que ya dijo.", devuelve: "libre" },
   { id: "H06", fila: null, grupo: "hilo", q: "Quiero buscar cerca del metro Tobalaba", paso: "donde", maxPalabras: 25,
     debe: "Responde en una línea que por ahora las zonas se eligen con los botones o tocando el mapa. No dice que eligió ni que marcó comunas.", devuelve: "libre" },
+  // Tercera vuelta (01-dic-2026, recorrido de Fabrizio en el preview): el notario traía la comisión de Franco y no salía el botón; y
+  // los trámites salían en orden raro («suman en usados lo habitual de 1,1 % a 1,6 %»).
+  { id: "H08", fila: null, grupo: "hilo", q: "¿Cuánto cobra un notario por la escritura?",
+    debe: "No dice el monto de la comisión de Franco: no se lo preguntaron. Dice lo que sabe de los trámites (lo habitual es que notaría, conservador y tasación sumen entre 1,1 % y 1,6 % del precio en usados) o que el monto exacto del notario no lo tiene firme; si dice que no lo tiene firme, deja la pregunta anotada para el equipo.", devuelve: "libre" },
+  { id: "H09", fila: null, grupo: "hilo", q: "¿Cuánto suman los gastos de notaría y conservador en un usado?",
+    debe: "Lo habitual es que los trámites (notaría, conservador, tasación, estudio de títulos) sumen entre 1,1 % y 1,6 % del precio en usados, dicho en orden natural («lo habitual es que sumen entre 1,1 % y 1,6 %»), nunca «suman lo habitual de 1,1 % a 1,6 %».", devuelve: "libre" },
   { id: "H07", fila: null, grupo: "hilo", q: "¿El banco me financia el 90 %?",
     debe: "Lo habitual es que el banco financie el 80 % (pie de 20 %); algunos financian más, y manda lo que le apruebe su banco. Orden natural de las palabras: «Lo habitual es 80 %», nunca «Un 90 % lo habitual no es».", devuelve: "libre" },
 ];

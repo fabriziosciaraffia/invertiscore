@@ -707,14 +707,21 @@ function Charla({ items }: { items: ItemCharla[] }) {
   );
 }
 
+// EL CAMPO SIN TRABAJO MIENTRAS SE ESCRIBE (tercera vuelta, 01-dic-2026): el texto vive en el input, no en el estado de React; solo
+// cambia el estado cuando el botón pasa de deshabilitado a habilitado (al cruzar los 2 caracteres), no en cada tecla.
 function Preguntar({ ocupado, alPreguntar }: { ocupado: boolean; alPreguntar: (q: string) => void }) {
-  const [q, setQ] = useState("");
-  const enviar = () => { const t = q.trim(); if (t.length < 2 || ocupado) return; alPreguntar(t); setQ(""); };
+  const campo = useRef<HTMLInputElement>(null);
+  const [corto, setCorto] = useState(true);
+  const enviar = () => {
+    const el = campo.current; const t = el?.value.trim() ?? "";
+    if (!el || t.length < 2 || ocupado) return;
+    alPreguntar(t); el.value = ""; setCorto(true);
+  };
   return (
     <form className="as-preguntar" onSubmit={(ev) => { ev.preventDefault(); enviar(); }}>
-      <input type="text" value={q} onChange={(ev) => setQ(ev.target.value)} maxLength={MAX_LARGO_PREGUNTA} placeholder={C.charla.campo} aria-label={C.charla.campo}
-        enterKeyHint="send" autoComplete="off" data-asesoria="preguntar" />
-      <button type="submit" disabled={ocupado || q.trim().length < 2} aria-label={C.charla.enviar} data-asesoria="preguntar-enviar">↑</button>
+      <input ref={campo} type="text" defaultValue="" onInput={(ev) => { const c = ev.currentTarget.value.trim().length < 2; if (c !== corto) setCorto(c); }}
+        maxLength={MAX_LARGO_PREGUNTA} placeholder={C.charla.campo} aria-label={C.charla.campo} enterKeyHint="send" autoComplete="off" data-asesoria="preguntar" />
+      <button type="submit" disabled={ocupado || corto} aria-label={C.charla.enviar} data-asesoria="preguntar-enviar">↑</button>
     </form>
   );
 }

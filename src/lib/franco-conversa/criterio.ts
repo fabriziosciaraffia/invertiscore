@@ -54,9 +54,19 @@ export function filasDelCriterio(md: string): Fila[] {
 const RE_MONTO = /\s*Si preguntan cuánto: «([^»]+)»/;
 /** El monto de la comisión, tal como lo escribe el criterio (null si la fila cambió y no se encuentra). */
 export const montoComision = (md: string): string | null => RE_MONTO.exec(md)?.[1] ?? null;
-/** ¿La persona pregunta CUÁNTO cobra Franco (no solo cómo gana plata)? */
-export const preguntaPorMonto = (q: string): boolean =>
-  /cu[aá]nto\b[^?]{0,40}\b(cobr|comisi|porcentaje|%)|\b(comisi[oó]n|cobras?)\b[^?]{0,30}\bcu[aá]nto|qu[eé] porcentaje|de cu[aá]nto es (tu|la) comisi/i.test(q);
+/** ¿La persona pregunta CUÁNTO cobra FRANCO (no solo cómo gana plata, ni lo que cobra un notario, un corredor o el banco)? El
+ *  recorrido del 01-dic-2026 vio «¿Cuánto cobra un notario por la escritura?» responder «en usados, 2 % + IVA». */
+const OTRO_QUE_COBRA = /\b(notari|conservador|corredor|corredora|banco|abogad|inmobiliaria|tasador|tasaci[oó]n|contador|arquitect|administrador|el sii|municipalidad)/i;
+export const preguntaPorMonto = (q: string): boolean => {
+  const aFranco = /\b(cobras|cobran ustedes|me cobras|me cobran|te cobro|cobra franco|franco cobra|qu[eé] cobra(s|n)? franco|tu comisi[oó]n|su comisi[oó]n|comisi[oó]n de franco|tu servicio|su servicio|servicio de franco|te llevas)\b/i.test(q);
+  if (aFranco) return true;
+  if (OTRO_QUE_COBRA.test(q)) return false;
+  return /cu[aá]nto\b[^?]{0,40}\b(cobr|comisi|porcentaje|%)|\b(comisi[oó]n|cobras?)\b[^?]{0,30}\bcu[aá]nto|qu[eé] porcentaje|de cu[aá]nto es (tu|la) comisi/i.test(q);
+};
+/** El monto de la comisión dicho en un texto («2 % + IVA»): si sale sin que lo pregunten, el turno pide otra versión. */
+export const MONTO_EN_TEXTO = /\d+(?:,\d+)?\s?%\s?\+\s?IVA/i;
+/** «Mi regla» como cierre fijo: si ya salió en el hilo, no vuelve (tercera vuelta, 01-dic-2026). */
+export const MI_REGLA = /\bmi regla\b/i;
 
 /** EL BLOQUE FIJO: el criterio con el id de cada fila delante de su pregunta y SIN el monto de la comisión. */
 export function bloqueCriterio(md: string): string {
@@ -142,6 +152,14 @@ export function frasesRepetidas(respuesta: string, dichas: readonly string[]): s
   const out: string[] = [];
   for (const x of tramos(respuesta)) if (antes.has(x) && !out.some((o) => o.includes(x.split(" ").slice(0, 3).join(" ")))) out.push(x);
   return out;
+}
+
+/** ABRE CON «NO TENGO» Y LA CIFRA VIENE DESPUÉS (H09, tres corridas del 01-dic-2026): la primera frase dice que no lo tiene (no la
+ *  frase de no tener respuesta firme) y el resto trae una cifra. El turno pide que parta por la cifra que sí tiene. */
+export function abreSinCifra(t: string): boolean {
+  const i = t.search(/[.:;](\s|$)/);
+  const primera = i < 0 ? t : t.slice(0, i), resto = i < 0 ? "" : t.slice(i + 1);
+  return /\bno (lo |la |los |las )?tengo\b/i.test(primera) && !/respuesta firme/i.test(primera) && /\d/.test(resto);
 }
 
 /** Lo que se ve no lleva restos del JSON («…esperar.}», recorrido del 01-dic-2026). */

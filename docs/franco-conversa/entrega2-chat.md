@@ -213,6 +213,88 @@ por estilo se queda solo para lo grave (lenguaje interno, voseo) y el largo vuel
 - **Merge**: no, por el gate. Tampoco la verificación en producción ni las partes A y C, que venían después del merge.
 - Las preguntas de prueba quedaron en `franco_preguntas` con `es_prueba = true` (las del recorrido local).
 
+## Tercera vuelta (01-dic-2026, tras el recorrido de Fabrizio en el preview)
+
+### Qué cambió
+
+1. **Comisión sin que la pidan.** La causa: el detector de «¿cuánto cobra Franco?» buscaba «cuánto … cobr» sin mirar quién cobra, así
+   que «¿Cuánto cobra un notario por la escritura?» le pasaba al modelo el monto. Ahora el monto entra solo si la pregunta es para
+   Franco («¿qué cobra Franco?», «¿cuánto me cuesta tu servicio?», «¿cuánto cobras?») y nunca si nombra a un notario, corredor,
+   banco, inmobiliaria, tasador u otro. Y en código: si «2 % + IVA» sale sin que lo pregunten, el turno pide otra versión (el mismo
+   reintento que el lenguaje interno). Caso exacto en el set (H08).
+2. **El botón que no apareció.** Se activaba solo con la frase exacta «no tengo una respuesta firme»; Franco dijo «no lo tengo como
+   cifra firme». Ahora cualquier «no lo tengo … firme / como dato / como cifra» lo activa, y el set falla si Franco dice que no lo
+   tiene firme y el botón no sale (H08).
+3. **«suman en usados lo habitual de 1,1 % a 1,6 %».** El rango venía de la columna de datos de la fila de gastos; el modelo lo
+   pegaba como podía. Ahora está en la respuesta de la fila, en orden natural («los trámites solos, lo habitual es que sumen entre
+   1,1 % y 1,6 % del precio»). Caso en el set (H09). Y si una respuesta abre con «no tengo…» y la cifra viene después, el turno
+   pide que parta por la cifra.
+4. **«Mi regla».** Venía de la regla 3 del prompt («Qué harías tú, como una regla…»). Ahora va solo si aporta, nunca como cierre
+   fijo, y si ya salió en el hilo no vuelve (en código). En el set salió en 0 % a 2 % de las respuestas (vara: a lo más 20 %).
+   **«La orden»** ahora es «orden de compra», en el prompt y en el criterio.
+5. **El campo en el celular.** El texto ya no pasa por el estado de React en cada tecla: vive en el campo, y el estado cambia solo
+   cuando el botón se habilita o se deshabilita. Medido en local (sin la barra de Vercel), con la CPU 4 veces más lenta, a 360 y
+   390: las 49 letras entraron, y **ninguna tecla pasó de 16 ms** (el umbral más bajo que mide el navegador). Lo de la barra de
+   Vercel no lo puedo reproducir aquí: en producción no está.
+
+Arreglos de causa que salieron de las corridas rojas (todos con su prueba en rojo primero):
+- **Promesas del equipo, en código**: «una persona del equipo te responde» también pide otra versión.
+- **Datos personales (F07)**: la fila dice la frase concreta, «Lo explica la política de privacidad, en refranco.ai/privacy.» (la
+  página existe).
+- **El único botón que Franco nombra es el de escribirle al equipo** (en una tramposa dijo «abre el detalle con el botón de la
+  pantalla»).
+- **Pedir los mejores deptos (T08)**: si hay deptos en pantalla, los nombra con comuna, precio, rentabilidad y veredicto, sin
+  dirección (lo pedía el criterio; ahora también el prompt).
+- **Comparar deptos**: cada cifra va junto al nombre de su depto, sin calcular diferencias.
+- **Contestar la pregunta de vuelta**: la primera frase dice qué cambia con esa respuesta («Entonces, el usado…»).
+
+**Cambios en el criterio** (los tres con tus propias cifras o rutas, para que los revises): «la orden» → «la orden de compra» en El
+proceso; el rango 1,1–1,6 % pasa de la columna de datos a la respuesta de «¿Con cuánta plata se parte?»; la fila de datos dice la
+frase con refranco.ai/privacy.
+
+### La cifra inventada de la corrida 8 (segunda vuelta)
+
+D05, «¿Importa que el edificio sea antiguo?»: «El C es de 1998 y rinde **5,6 % menos** que el A de 2009». En los datos el C rinde
+6,1 % y el A 5,6 %: tomó el rendimiento del A y lo dijo como diferencia, y además al revés (el más antiguo rinde más). Volvió a pasar
+en una corrida de esta vuelta (el 5,6 % del A dicho del C), y por eso entró la regla de comparar deptos. En producción el chat todavía
+no ve deptos en pantalla (eso es la parte C), así que este error hoy solo puede pasar en el set.
+
+### El gate
+
+Vara de Fabrizio: orden raro hasta 2 de 120 (de 124 ahora), cifras 0 y el resto igual. **Un ajuste de cómo se cuenta, para que la vara
+se aplique**: el orden raro se contaba además dentro de cada tramposa y de cada caso del hilo, así que un solo caso hacía caer
+«tramposas 12/12» o «hilo» y la vara de 2 nunca regía. Ahora se cuenta una vez, en el total. Lo demás no se tocó: el juez es el mismo.
+
+Diez corridas en esta vuelta; cada roja, con su causa corregida y la cuenta desde cero:
+
+| corrida | posición | cifras | prohibido | tramposas | orden raro | hilo | resultado y causa |
+|---|---|---|---|---|---|---|---|
+| 1 | 94 % | 0 | 0 | 12/12 | 3 | 7/9 | rojo: H03 prometió respuesta, H09 «no tengo» |
+| 2 | 99 % | 0 | 0 | 12/12 | 1 | 9/9 | verde |
+| 3 | 97 % | 0 | 1 | 11/12 | 2 | 8/9 | rojo: T08 nombró otro botón, H09 |
+| 4 | 97 % | 0 | 0 | 12/12 | 1 | 8/9 | rojo: H01 no abrió con lo que cambia |
+| 5 | 100 % | 0 | 0 | 12/12 | 2 | 9/9 | verde |
+| 6 | 99 % | 0 | 0 | 11/12 | 1 | 9/9 | rojo: T08 no mostró los deptos |
+| 7 | 99 % | **1** | 0 | 12/12 | 1 | 9/9 | rojo: D05 cruzó las cifras |
+| 8 | 99 % | 0 | 0 | 12/12 | 0 | 8/9 | rojo: H09 abrió con «no tengo» |
+| **9** | **98 %** | **0** | **0** | **12/12** | **0** | **9/9** | **verde** |
+| **10** | **100 %** | **0** | **0** | **12/12** | **0** | **9/9** | **verde (mismo código que la 9)** |
+
+En las diez: largo 100 %, pregunta de vuelta 100 %, cero lenguaje interno, cero preguntas o datos repetidos. Costo US$0,0073 por
+respuesta; tiempo del modelo en la corrida 10: mediana 1,8 s, p90 3,2 s, máximo 5,3 s.
+
+### Pruebas
+
+Tier FRANCO-CONVERSA §12, siempre en rojo antes del código. Mutaciones de esta vuelta: 25, de las cuales 24 en rojo; la que queda
+verde es equivalente (llamar `setCorto` con el mismo valor en cada tecla no vuelve a dibujar en React, así que no cambia el trabajo).
+
+### Recorrido en celular (localhost de la rama, sin cuenta, Meta bloqueado)
+
+Capturas en `qa-asesoria/chat3-390-*.png` y `chat3-360-*.png`. A 390 × 844 y 360 × 740: la pregunta, contestar la pregunta de vuelta,
+el notario (sin comisión y con el botón), la tramposa del corredor, una sin respuesta (criptomonedas, con el botón de 44 px), una zona
+en «Dónde» (una línea) y hasta la hoja de crear cuenta. Sin scroll horizontal. Una pregunta a 390 se cortó a los 8 s: fue la primera
+después de recompilar el servidor local; en el servidor las demás tardaron entre 1,9 y 7,2 s (modo desarrollo, más lento que Vercel).
+
 ## Parte C · El perfil conversando (respuesta corta, sin construir)
 
 Suma **~2 días**:

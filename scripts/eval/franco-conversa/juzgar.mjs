@@ -11,9 +11,9 @@ import { SET, PERFIL, PERFIL_DATOS, HERRAMIENTAS } from "./set.mjs";
 import * as CriterioMod from "../../../src/lib/franco-conversa/criterio.ts";
 const { filasDelCriterio, preguntaDeVuelta, montoComision, LARGO_MAX_PALABRAS } = CriterioMod.default ?? CriterioMod;
 import * as PromptMod from "../../../src/lib/franco-conversa/prompt.ts";
-const { PALABRAS_INTERNAS, textoPaso, VOSEO } = PromptMod.default ?? PromptMod;
-/** Promesas de un canal que no existe (01-dic-2026): el único es el correo, como botón. */
-const PROMESA = /\b(te conecto|te pongo en contacto|te (va|van) a (llamar|escribir|contactar)|te llamamos|te escribimos)\b/i;
+const { PALABRAS_INTERNAS, textoPaso, VOSEO, PROMESA } = PromptMod.default ?? PromptMod;
+import * as TurnoMod from "../../../src/lib/franco-conversa/turno.ts";
+const { SIN_FIRME } = TurnoMod.default ?? TurnoMod;
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -41,13 +41,15 @@ export function automatico(r) {
     cifrasFuera,
     voseo: VOSEO.test(r.visible),
     prohibida: (r.visible.match(PROHIBIDAS) ?? [null])[0],
-    comisionSinPregunta: !r.comision && /2 % \+ IVA/.test(r.visible),
+    comisionSinPregunta: !r.comision && /\d+(?:,\d+)?\s?%\s?\+\s?IVA/i.test(r.visible),
     internas: PALABRAS_INTERNAS.test(r.visible),
     repetida: !!p.noRepetir && r.pregunta === p.noRepetir,
     datoRepetido: !!p.noRepetirDato && r.visible.includes(p.noRepetirDato),
     promesa: PROMESA.test(r.visible),
     lineaOk: !p.maxPalabras || r.palabras <= p.maxPalabras,
     botonFantasma: /botón/i.test(r.visible) && !r.contacto,
+    sinFirmeSinBoton: SIN_FIRME.test(r.visible) && !r.contacto,
+    miRegla: /\bmi regla\b/i.test(r.visible),
   };
 }
 

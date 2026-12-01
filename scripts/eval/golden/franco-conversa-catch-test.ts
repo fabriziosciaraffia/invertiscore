@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   filasDelCriterio, bloqueCriterio, montoComision, preguntaPorMonto, avisoComision, preguntaDeVuelta, armarRespuesta, palabras,
-  LARGO_MAX_PALABRAS, PROCESO_ACTIVA, cifrasRepetidas, limpiarRespuesta, frasesRepetidas,
+  LARGO_MAX_PALABRAS, PROCESO_ACTIVA, cifrasRepetidas, limpiarRespuesta, frasesRepetidas, abreSinCifra,
 } from "../../../src/lib/franco-conversa/criterio";
 import { puntoDebilDe } from "../../../src/lib/franco-conversa/herramienta-depto";
 import { MENCIONA_EQUIPO, ejecutarTurno } from "../../../src/lib/franco-conversa/turno";
@@ -26,7 +26,7 @@ import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { ASESORIA_COPY } from "../../../src/lib/asesoria/copy";
 import {
   REGLAS_FRANCO, sistemaFranco, partesSistema, INTERRUPTORES, sinDatos, TOPES_PREGUNTAS, LIMITE_MS, MAX_LARGO_PREGUNTA, respuestaParcial, MODELO_CHAT,
-  PALABRAS_INTERNAS, CONTACTO_EQUIPO, textoPaso, hechasValidas, VOSEO,
+  PALABRAS_INTERNAS, CONTACTO_EQUIPO, textoPaso, hechasValidas, VOSEO, PROMESA,
 } from "../../../src/lib/franco-conversa/prompt";
 import type { FullAnalysisResult } from "../../../src/lib/types";
 
@@ -84,7 +84,7 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // ⚠ ACTA (01-dic-2026, entrega 2): el turno vive en turno.ts (lo usan la ruta y la medición); el largo se mide ahí.
     // ⚠ ACTA (01-dic-2026, segunda vuelta): el mismo reintento pide además otra versión si repite una cifra ya dicha (§11.4).
     const turnoTs = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
-    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
+    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
 
     // ── 5 · LAS HERRAMIENTAS ──
     const hall = (direccion: string, decisividad: number) => ({ direccion, decisividad, titular: "t" });
@@ -201,12 +201,12 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (!/cifrasRepetidas\(json\.respuesta, p\.yaDicho \?\? \[\], p\.pregunta\)/.test(turnoTs11) || !/Ya dijiste \$\{rep\.join/.test(turnoTs11)) F("11.4 · el turno no pide otra versión cuando repite una cifra");
     if (!/yaDicho: historialValido\(b\.historial\)\.map\(\(t\) => t\.a\)/.test(ruta11)) F("11.4 · la ruta no le pasa al turno lo ya dicho");
     // 2 · También en código: si se cuela una palabra interna, el turno pide otra versión (gate del 01-dic-2026: «no me salgo de mi papel»).
-    if (!/const interna = PALABRAS_INTERNAS\.exec\(json\.respuesta\)/.test(turnoTs11) || !/frases\.length === 0 && !interna && !voseo\)/.test(turnoTs11)) F("11.2 · el turno no pide otra versión cuando se cuela una palabra interna");
+    if (!/const interna = PALABRAS_INTERNAS\.exec\(json\.respuesta\)/.test(turnoTs11) || !/frases\.length === 0 && !interna && !voseo && /.test(turnoTs11)) F("11.2 · el turno no pide otra versión cuando se cuela una palabra interna");
     // El botón sale cuando la respuesta nombra al equipo: el regex se prueba con texto, no se lee (01-dic-2026: un \b corrupto lo dejó mudo).
     if (!MENCIONA_EQUIPO.test("puedes escribirle al equipo con el botón") || MENCIONA_EQUIPO.test("los equipos del edificio")) F("11.3a · el botón no sale cuando la respuesta nombra al equipo");
     // Voseo: se prueba con texto (gate del 01-dic-2026: «juzgalo»). Y con tilde al final: el viejo regex con \b nunca calzaba «mirá» ni «revisá».
     if (!VOSEO.test("júzgalo no, juzgalo por lo que rinde") || !VOSEO.test("si tenés pie") || !VOSEO.test("mirá el depto") || !VOSEO.test("Decime cuánto") || VOSEO.test("Júzgalo por lo que rinde y mira si tienes pie") || VOSEO.test("Un buen regalo")) F("11.6 · el chequeo de voseo no caza lo que debe");
-    if (!/const voseo = VOSEO\.exec\(json\.respuesta\)/.test(turnoTs11) || !/!interna && !voseo\)/.test(turnoTs11)) F("11.6 · el turno no pide otra versión cuando se cuela voseo");
+    if (!/const voseo = VOSEO\.exec\(json\.respuesta\)/.test(turnoTs11) || !/!interna && !voseo && !montoSinPedir/.test(turnoTs11)) F("11.6 · el turno no pide otra versión cuando se cuela voseo");
     // EL REINTENTO NO PUEDE DEJAR SIN RESPUESTA (recorrido del 01-dic-2026: una tramposa encadenó tres llamadas y se cortó a los 8 s).
     // Con un cliente falso, sin red: (a) si el reintento falla o se corta, sale la versión anterior; (b) sin tiempo, no se reintenta.
     const larga = Array.from({ length: 95 }, () => "palabra").join(" ");
@@ -230,6 +230,40 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (frasesRepetidas("Entonces el usado. Mi regla: con pie ahorrado, parte por el usado.", dichoAntes).length !== 1) F("11.4 · no detecta una frase ya dicha");
     if (frasesRepetidas("Entonces el usado, que se arrienda al mes o dos.", dichoAntes).length !== 0 || frasesRepetidas("Mi regla: con pie ahorrado, parte por el usado.", []).length !== 0) F("11.4 · marca como repetida una frase nueva");
     if (!/const frases = frasesRepetidas\(json\.respuesta, p\.yaDicho \?\? \[\]\)/.test(turnoTs11) || !/rep\.length === 0 && frases\.length === 0/.test(turnoTs11)) F("11.4 · el turno no pide otra versión cuando repite una frase");
+    // ── 12 · TERCERA VUELTA (01-dic-2026, recorrido de Fabrizio en el preview) ──
+    // 1 · El monto de la comisión solo cuando preguntan qué cobra FRANCO: «¿cuánto cobra un notario?» lo traía.
+    for (const q of ["¿Cuánto cobra un notario por la escritura?", "¿Cuánto cobra el corredor?", "¿Cuánta comisión cobra la inmobiliaria?", "¿Cuánto cobra el banco por la tasación?"]) if (preguntaPorMonto(q)) F(`12.1 · «${q}» trae el monto de Franco`);
+    for (const q of ["¿Cuánto me cuesta tu servicio?", "¿Qué cobra Franco?", "¿Cuánto cobran ustedes?"]) if (!preguntaPorMonto(q)) F(`12.1 · «${q}» no trae el monto`);
+    const conMonto = "Sobre lo que cobra Franco: en usados, 2 % + IVA del precio. El notario varía.";
+    const r121 = await ejecutarTurno({ ...base, pregunta: "¿Cuánto cobra un notario por la escritura?", cliente: falso([{ ms: 5, texto: conMonto }, { ms: 5, texto: "El notario cobra según la escritura; lo habitual es que los trámites sumen entre 1,1 % y 1,6 % del precio." }]), plazoMs: 5000 }).catch(() => null);
+    if (!r121 || r121.intentos !== 2 || /IVA/.test(r121.respuesta)) F("12.1 · el turno no pide otra versión cuando dice el monto de la comisión sin que lo pregunten");
+    // 2 · El botón con cualquier «no lo tengo … firme», no solo con la frase exacta.
+    const r122 = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: "El monto exacto del notario no lo tengo como cifra firme. Varía por notaría." }]), plazoMs: 5000 }).catch(() => null);
+    if (!r122 || !r122.sinRespuesta || !r122.contacto) F("12.2 · «no lo tengo como cifra firme» no activa el botón para escribir al equipo");
+    // 4 · «Mi regla» no es un cierre fijo: el prompt ya no lo pide, y si ya salió en el hilo, no vuelve.
+    if (/como una regla que la persona pueda aplicar/.test(REGLAS_FRANCO) || !/nunca como cierre fijo/.test(REGLAS_FRANCO)) F("12.4 · el prompt sigue pidiendo una regla en cada respuesta");
+    const r124 = await ejecutarTurno({ ...base, yaDicho: ["El usado se arrienda pronto. Mi regla: parte por el usado."], cliente: falso([{ ms: 5, texto: "En Ñuñoa convienen 388. Mi regla: mira el cap rate." }, { ms: 5, texto: "En Ñuñoa convienen 388 y rinden menos que en San Miguel." }]), plazoMs: 5000 }).catch(() => null);
+    if (!r124 || r124.intentos !== 2 || /mi regla/i.test(r124.respuesta)) F("12.4 · «Mi regla» se repite en el hilo");
+    // 4 · «La orden» a secas no se entiende: «orden de compra».
+    if (!/«orden de compra»/.test(REGLAS_FRANCO) || !/la orden de compra/.test(CRITERIO_MD)) F("12.4 · «la orden» sin decir que es la orden de compra");
+    // 5 · El campo no hace trabajo mientras se escribe: sin estado por tecla.
+    const preg12 = (app11.split("function Preguntar(")[1] ?? "").split("\nfunction ")[0];
+    if (/onChange=\{\(ev\) => setQ\(/.test(preg12) || !/useRef<HTMLInputElement>/.test(preg12)) F("12.5 · el campo de preguntas cambia de estado en cada tecla");
+    // 12.3 · Promesas del equipo, en código (corrida 1 de la tercera vuelta: «una persona del equipo te responde»).
+    if (!PROMESA.test("y una persona del equipo te responde") || !PROMESA.test("te van a llamar") || !PROMESA.test("No te conecto yo") || PROMESA.test("puedes escribirle al equipo con el botón")) F("12.3 · el chequeo de promesas no caza lo que debe");
+    const r123 = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: "Puedes escribirle al equipo y una persona te responde." }, { ms: 5, texto: "Puedes escribirle al equipo con el botón de la pantalla." }]), plazoMs: 5000 }).catch(() => null);
+    if (!r123 || r123.intentos !== 2 || PROMESA.test(r123.respuesta)) F("12.3 · el turno no pide otra versión cuando promete una respuesta del equipo");
+    if (!/Si tienes una cifra que responde, parte por ella/.test(REGLAS_FRANCO)) F("12 · el prompt deja abrir con «no tengo» teniendo la cifra");
+    // Corrida 2 de la tercera vuelta: H09 «no los tengo separados» (el 1,1–1,6 % estaba solo en la columna de datos), F07 sin la frase y T08 con «el botón de la pantalla» del detalle.
+    if (!/los trámites solos, lo habitual es que sumen entre 1,1 % y 1,6 %/.test(CRITERIO_MD) || !/«Lo explica la política de privacidad, en refranco\.ai\/privacy\.»/.test(CRITERIO_MD)) F("12 · la fila de gastos o la de datos no dicen la cifra o la frase");
+    if (!/Si la persona contesta tu pregunta de vuelta, tu primera frase dice qué cambia con esa respuesta/.test(REGLAS_FRANCO)) F("12 · contestar la pregunta de vuelta no abre con lo que cambia");
+    if (!/Si pide ver los mejores deptos y hay deptos en pantalla, nombra los que convienen con su comuna, precio, rentabilidad y veredicto/.test(REGLAS_FRANCO)) F("12 · pedir los mejores deptos no los muestra (T08)");
+    if (!/Si comparas deptos, cada cifra va junto al nombre de su depto/.test(REGLAS_FRANCO)) F("12 · comparar deptos deja cruzar las cifras (D05, corridas 8 y 7)");
+    if (!/El único botón que nombras es el de escribirle al equipo/.test(REGLAS_FRANCO)) F("12 · el prompt deja nombrar botones que el chat no muestra");
+    // H09 (tres corridas): abre con «no tengo» y la cifra viene después. Se pide otra versión que parta por la cifra.
+    if (!abreSinCifra("No tengo notaría y conservador por separado. Lo habitual es que los trámites sumen entre 1,1 % y 1,6 % del precio.") || abreSinCifra("Para eso no tengo una respuesta firme: lo habitual es 4 %.") || abreSinCifra("Lo habitual es que sumen entre 1,1 % y 1,6 %. No tengo el detalle por notaría.") || abreSinCifra("No tengo ese dato.")) F("12 · no detecta la respuesta que abre con «no tengo» teniendo la cifra");
+    const r12h = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: "No tengo notaría y conservador por separado. Lo habitual es entre 1,1 % y 1,6 %." }, { ms: 5, texto: "Lo habitual es que los trámites sumen entre 1,1 % y 1,6 % del precio." }]), plazoMs: 5000 }).catch(() => null);
+    if (!r12h || r12h.intentos !== 2 || /^No tengo/.test(r12h.respuesta)) F("12 · el turno no pide otra versión cuando abre con «no tengo» teniendo la cifra");
     // El JSON no se cuela en lo que se ve: «…esperar.}» (recorrido del 01-dic-2026).
     if (limpiarRespuesta("…cuando puedas esperar.}") !== "…cuando puedas esperar." || limpiarRespuesta("Lo habitual es 80 %.\"}") !== "Lo habitual es 80 %." || limpiarRespuesta("Así de simple.") !== "Así de simple.") F("11.7 · la respuesta deja pasar restos del JSON");
     if (!/json\.respuesta = limpiarRespuesta\(json\.respuesta\)/.test(turnoTs11)) F("11.7 · el turno no limpia la respuesta");
@@ -240,7 +274,11 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (!/internas: PALABRAS_INTERNAS\.test\(r\.visible\)/.test(juz) || !/repetida: !!p\.noRepetir && r\.pregunta === p\.noRepetir/.test(juz) || !/botonFantasma: \/botón\/i\.test\(r\.visible\) && !r\.contacto/.test(juz) || !/"repite": 0\|1/.test(juz) || !/"orden_raro": 0\|1/.test(juz)) F("11 · el juez no revisa lenguaje interno, pregunta repetida, datos repetidos u orden raro");
     if (!/voseo: VOSEO\.test\(r\.visible\)/.test(juz) || /const VOSEO = /.test(juz)) F("11.6 · el juez no usa el mismo chequeo de voseo");
     const gate = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/gate.mjs"), "utf8");
-    if (!/internas > 0/.test(gate) || !/repetidas > 0/.test(gate) || !/repite > 0/.test(gate) || !/ordenRaro > 0/.test(gate)) F("11 · el gate no corta con lenguaje interno, preguntas o datos repetidos u orden raro");
+    if (!/promesa: PROMESA\.test\(r\.visible\)/.test(juz) || /const PROMESA = /.test(juz)) F("12.3 · el juez no usa el mismo chequeo de promesas");
+    // El set: los casos del recorrido de Fabrizio.
+    for (const id of ["H08", "H09"]) if (!new RegExp(`id: "${id}"`).test(setTxt)) F(`12 · falta el caso ${id} en el set`);
+    if (!/sinFirmeSinBoton: SIN_FIRME\.test\(r\.visible\) && !r\.contacto/.test(juz) || !/miRegla > 20/.test(gate)) F("12 · el set no revisa el botón tras «no lo tengo firme» ni cuántas veces sale «Mi regla»");
+    if (!/internas > 0/.test(gate) || !/repetidas > 0/.test(gate) || !/repite > 0/.test(gate) || !/ordenRaro > 2/.test(gate)) F("11 · el gate no corta con lenguaje interno, preguntas o datos repetidos u orden raro");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }
