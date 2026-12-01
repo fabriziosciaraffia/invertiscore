@@ -152,7 +152,8 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
 
     // ── 9 · LA PANTALLA: solo en modo lista, campo fijo, respuesta en vivo, nunca pegada ──
     const app = readFileSync(join(RAIZ, "src/app/explorar/asesoria/asesoria.tsx"), "utf8");
-    if (!/\{prueba && charlaVisible && <Preguntar/.test(app)) F("9 · el campo aparece fuera de los dispositivos habilitados");
+    // ⚠ ACTA (01-dic-2026, Franco en celular): el campo va al pie de la hoja con la bandeja; la condición es la misma (conChat = prueba && charlaVisible).
+    if (!/\{conChat && <Preguntar /.test(app) || !/const conChat = prueba && charlaVisible;/.test(app)) F("9 · el campo aparece fuera de los dispositivos habilitados");
     const preg = (app.split("function Preguntar(")[1] ?? "").split("\nfunction ")[0];
     if (!/maxLength=\{MAX_LARGO_PREGUNTA\}/.test(preg) || !/data-asesoria="preguntar"/.test(preg) || !/placeholder=\{C\.charla\.campo\}/.test(preg)) F("9 · el campo «Pregúntale a Franco» no está como se pidió");
     if (ASESORIA_COPY.charla.campo !== "Pregúntale a Franco" || !ASESORIA_COPY.charla.noPude.startsWith("No pude responder ahora")) F("9 · los textos del chat no son los aprobados");

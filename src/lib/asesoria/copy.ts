@@ -165,6 +165,8 @@ export const ASESORIA_COPY = {
     seguir: "Seguir",
     tope: "Esperemos un momento: probaste muchos valores seguidos. Intenta de nuevo en unos minutos.",
   },
+  // Tus deptos (Franco en celular, 01-dic-2026): el aporte como un filtro que la persona maneja.
+  tusDeptos: { intro: "Ahora el filtro: con cada monto te digo cuántos deptos quedan. Si el arriendo cubre todo, no pones nada." },
   // P6 · dónde
   donde: {
     pregunta: "¿Dónde te gustaría? Toca las comunas en el mapa, o elige qué te importa y las elijo yo.",
