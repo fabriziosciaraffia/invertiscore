@@ -3356,3 +3356,309 @@ siguen con fila pero hoy no están publicados.
   quedan valorados al precio (ni premio ni castigo), y con su TIR pesimista de 5 % a 8 % entran por el camino B los
   que no tienen señal grave (9 de 17; los otros 7 la tienen). Los que tienen
   los dos testigos bajo el precio (edd62bc3, dd3234f1, de5a61ff, bc7559b6) siguen fuera.
+
+## Anexo 7: el activo separado del financiamiento (01-dic-2026)
+
+**Resumen (6 líneas)**
+1. **La regla del 23-nov premia el poco pie.** Con la misma regla (TIR de la plata propia ≥ 5 % en el pesimista, sin señal grave), pie 10 % da 230 nuevos y 5.756 usados Comprar; pie 30 %, 148 y 5.452. El mismo depto sale «más Comprar» para quien pone menos.
+2. **Rehecha con el arriendo de master y los gastos correctos, la línea base casi no cambia:** hoy 49 nuevos (17 proyectos) y 4.366 usados con la tasa del mapa (104 y 4.366 con el subsidio, contra 118 y 4.496 del 23-nov); la regla del 23-nov, 365 (110) y 5.597 (contra 357 y 5.996). En usados, la baja es rotación (886 ya no están) y arriendo (390); los gastos corregidos sacan 119.
+3. **C2 (el depto sin deuda contra el costo del crédito) es la regla del activo.** Con margen 0,5 punto (TIR sin deuda ≥ 4,6 % en el pesimista) da 114 nuevos en 43 proyectos y 4.958 usados; 4.211 coinciden con los Comprar de hoy y el 76 % se paga solo con pie 20 %, más que con cualquier otra regla salvo la de hoy.
+4. **Ninguna regla de umbral es estable:** con el arriendo 10 % más bajo se caen entre el 38 % y el 58 % de los Comprar de cualquiera de las cuatro (según el tamaño), y con la venta 10 % más baja, entre el 41 % y el 54 % de las que miran la venta. No es un error: 7.581 avisos tienen su TIR sin deuda entre 3,6 % y 5,6 %, y 10 % menos de arriendo le resta 0,8 punto en mediana.
+5. **El IVA mueve más que cualquier regla:** con precio 6 % más bajo, los nuevos inmediatos Comprar con C2 +0,5 pasan de 91 (31 proyectos) a 205 (69); con 10 %, a 397 (105).
+6. **Las dos caídas tienen causa con evidencia:** la de los usados es el relleno de publicadores, que encontró despublicados 1.969 de los Comprar del 07-nov; la de los nuevos no existe (4.690 y 1.552 cuentan cosas distintas), pero sí existe otra: **la noche no evalúa ningún nuevo desde octubre** y la reevaluación a s5 no los va a alcanzar.
+
+**FASE 0 (respuestas).**
+1. El documento está en master hasta el anexo 5; **el anexo 6 y sus scripts (27, 28, 29) estaban solo en la rama `claude/nuevos-deptos-medicion-6ec06b`** (347c78b6). Este anexo va sobre esos commits, en la rama `claude/medicion-activo-financiamiento`.
+2. El veredicto del mapa es la noche: **pie 20 %, 30 años y la tasa del motor sin subsidio** (`config.tasa_hipotecaria`, **4,10 % en UF**; UF $41.447). El anexo 6 usaba el subsidio por defecto en los nuevos elegibles (3,50 %).
+3. **La venta al año 10 no descontaba bien:** `calcExitScenario` resta 2 % de corretaje sin IVA y ningún gasto de vender. Desde acá: **2,38 % (2 % + IVA) y 0,5 % de gastos de vender** (alzamiento y notaría; el 0,5 % es un supuesto). La compra va con la regla del tope (`tope/regla.ts`: usado 1,5 % + 2,38 %, nuevo 1 %; el motor usaba 2 % + 2 % y 2 %). **Lo que mueve:** en la regla del 23-nov, los gastos corregidos sacan 223 usados (5.820 → 5.597) y suman 6 nuevos (359 → 365: los nuevos pagan menos al comprar que lo que suponía el motor).
+4. Plan cumplido: reproducción del anexo 6 desde su JSON (camino B 357 / 5.996, camino A 118 / 4.496 y las TIR medianas, idénticos), control del arriendo en memoria y la corrida completa en 8 procesos (95 minutos).
+
+**El método.**
+- **Scripts reutilizados:** `comun.ts` (la cadena de la noche: `cuerpoDeFila` → `runAnalysis`, la superficie de dos decimales, «hoy» congelado), `27-anexo6-valor-medio.ts` (`valorBase`: la mediana entre el precio, el valor por ingreso y el valor del radio) y `18-salida-ingreso.ts` (`proyeccionConG`, `exitValorMercado` y los caps de celda). **Nuevos:** `arriendo-memoria.ts` (el arriendo de la noche en memoria), `30a-validar-arriendo.ts`, `30-anexo7-activo.ts` (la corrida), `31-anexo7-tablas.ts`, `32-anexo7-caidas.ts` y `33-anexo7-golden.ts`.
+- **El arriendo, en memoria con las funciones de master** (banda estricta, referencia comunal al tamaño, +3 % de obra nueva, marca en cascada), no el guardado. **Control** (`30a`): en 200 avisos al azar (semilla 20261201), contra `getSugerencias` en vivo, 195 coinciden a menos de 1 % y los 197 comparables a menos de 5 %, todos con la misma fuente. Sobre el universo, el arriendo cambia más de 10 % contra el guardado en 1.788 avisos.
+- **Universo:** el del anexo 6 (activos con evaluación más los nuevos reactivados que siguen publicados): 24.817; quedan **23.653 limpios**, 4.709 nuevos en 497 proyectos y 18.944 usados (fuera: 873 con la marca de sospechoso de master, 290 sin arriendo, 1 con radio degradado). Superficie de dos decimales corregida en 3.745.
+- **Por aviso, el motor real** con pie 10, 15, 20, 30 y 100 % (100 % = sin deuda), 30 años y la tasa del mapa; con el arriendo ±10 % (pie 20 y 100); con el subsidio (nuevos elegibles, pie 20); y los nuevos de entrega inmediata con precio −6 % y −10 %. TIR a 10 años con el valor del medio × (1 + g)^10, g = 1 % (pesimista) y 3 % (normal), con los gastos de arriba; la venta ±10 % sobre la de g = 1 %.
+- **Las reglas.** *Hoy:* el veredicto del motor (pie 20 %, tasa del mapa). *23-nov:* TIR g 1 % ≥ 5 % sin señal grave (CoC severo o sobreprecio comunal con flujo negativo), con el subsidio por defecto, como el anexo 6. *C1:* la misma, con el crédito estándar para todos (pie 20 %, 30 años, tasa del mapa, sin subsidio). *C2:* TIR **sin deuda** g 1 % ≥ 4,10 % + margen.
+
+### Las cuatro reglas lado a lado
+
+| regla | nuevos (proyectos) | usados | se pagan solos con pie 20 % | arriendo −10 %: salen | venta −10 %: salen |
+| --- | --- | --- | --- | --- | --- |
+| hoy (mapa) | 49 (17) | 4.366 | 3.824 (86,6 %) | 1.789 (40,5 %) | 0 (no mira la venta) |
+| 23-nov (con subsidio) | 365 (110) | 5.597 | 3.896 (65,3 %) | 2.611 (43,8 %)* | 2.817 (47,2 %) |
+| C1 · crédito estándar | 171 (64) | 5.597 | 3.895 (67,5 %) | 2.417 (41,9 %) | 2.598 (45,0 %) |
+| **C2 · margen 0,5 (recomendada)** | **114 (43)** | **4.958** | **3.846 (75,8 %)** | 2.244 (44,2 %) | 2.342 (46,2 %) |
+| C2 · margen 0,5 y sin señal grave | 114 (43) | 4.914 | 3.846 (76,5 %) | 2.202 (43,8 %) | 2.298 (45,7 %) |
+
+\* En los nuevos elegibles, el arriendo −10 % se corrió sin subsidio (aproximación).
+
+### Recomendación: C2 con margen 0,5, sin la señal grave del sobreprecio
+
+**Por qué C2 y no C1.**
+- **C2 evalúa el depto y nada más.** La TIR sin deuda no depende del pie, del plazo ni de la tasa de nadie: compara lo que rinde el depto con lo que cuesta pedir prestado. Es exactamente la primera capa que pidió Fabrizio. C1 congela un crédito (20 %, 30 años) y sigue midiendo la plata propia apalancada: el mismo depto con otro crédito estándar daría otro veredicto, y la regla hereda la sensibilidad del apalancamiento.
+- **El margen tiene sentido económico:** si el depto rinde más que la tasa del crédito, la deuda suma (apalancamiento positivo) para cualquiera que se financie a esa tasa. Medio punto es el colchón mínimo que deja fuera a los que empatan con el crédito (4.999 avisos están a menos de medio punto).
+- **Con margen 0,5 queda cerca de lo que hoy se muestra en usados** (4.958 contra 4.366; 4.211 en común) **y es más exigente con los nuevos** (114 contra 365 de la regla del 23-nov), que son los que tienen los dos testigos de valor bajo el precio.
+- **Se paga sola más seguido:** 75,8 % con pie 20 %, contra 67,5 % (C1) y 65,3 % (23-nov). Con margen 0 entran 7.422 y el 52,7 % se paga solo; con 1 punto bajan a 3.471 y se paga solo el 88,3 %.
+- **La señal grave que vale para el activo es el sobreprecio comunal con flujo negativo** (44 Comprar de C2 +0,5). El CoC severo depende del pie: es de la persona, no del depto (va a la capa del financiamiento, con el límite del perfil).
+
+**Lo que no se pudo medir.**
+- La estabilidad no distingue a ninguna regla (todas pierden entre 38 % y 58 % con un 10 % de error de arriendo). Si importa la estabilidad, el camino no es elegir otra regla sino **una zona de borde**: por ejemplo, Comprar solo si sigue siéndolo con el arriendo −10 % (C2 +0,5 → ~2.800), o mostrar «en el borde» a los que no lo cumplen. No lo medí como regla.
+- Los nuevos se evalúan con precios de lista de septiembre (ver G e I): sus conteos son un piso.
+- El valor del radio de los nuevos sale del anexo 1 (venta usada del 06-nov) y los caps de celda del anexo 2 (07-nov): no los recalculé con los datos de hoy.
+- El 0,5 % de gastos de vender es un supuesto; no hay medición de alzamiento y notaría en el repo.
+
+### A · La línea base rehecha
+| regla | nuevos (proyectos) | usados | anexo 6 (23-nov) |
+| --- | --- | --- | --- |
+| hoy (mapa: pie 20 %, 30 años, tasa sin subsidio) | 49 (17) | 4.366 | — |
+| hoy con subsidio por defecto (como el anexo 6) | 104 (38) | 4.366 | 118 (43) · 4.496 |
+| 23-nov (TIR g 1 % ≥ 5 % y sin señal grave, subsidio por defecto) | 365 (110) | 5.597 | 357 (117) · 5.996 |
+| 23-nov con los gastos del motor (para medir la corrección) | 359 (109) | 5.820 | — |
+descomposición nuevos, regla del 23-nov: el 23-nov 357 · ya no están en el universo limpio 19 · siguen y caen por el arriendo y los datos de hoy 42 · caen solo por los gastos corregidos 0 · siguen pasando 296 · entran avisos que no estaban 17 · entran de los que estaban 51
+descomposición usados, regla del 23-nov: el 23-nov 5.996 · ya no están en el universo limpio 886 · siguen y caen por el arriendo y los datos de hoy 390 · caen solo por los gastos corregidos 119 · siguen pasando 4.601 · entran avisos que no estaban 739 · entran de los que estaban 257
+noche contra hoy (nuevos con fila, mismo pie y tasa, distinto arriendo): la noche 19 Comprar · hoy 13 · salen 8 · entran 2
+noche contra hoy (usados con fila, mismo pie y tasa, distinto arriendo): la noche 4.533 Comprar · hoy 4.366 · salen 356 · entran 189
+
+### B · El sesgo del pie
+
+La regla del 23-nov con cada pie, la tasa del mapa y sin subsidio (por eso el pie 20 % da 171 nuevos y no 365).
+| pie | nuevos (proyectos) | usados | TIR g 1 % mediana de los nuevos | de los usados |
+| --- | --- | --- | --- | --- |
+| 10 % | 230 (77) | 5.756 | -10,1 % | 2,1 % |
+| 15 % | 206 (72) | 5.651 | -8,5 % | 2,3 % |
+| 20 % | 171 (64) | 5.597 | -7,1 % | 2,5 % |
+| 30 % | 148 (59) | 5.452 | -4,7 % | 2,8 % |
+
+### C · Solo el activo: C1 y C2
+| regla | nuevos (proyectos) | usados | coinciden con hoy | coinciden con 23-nov | se pagan solos con pie 20 % | piden al mes los que no: mediana · p75 · p90 |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 · crédito estándar (pie 20 %, 30 años, tasa del mapa) | 171 (64) | 5.597 | 4.369 | 5.768 | 3.895 | $37.000 · $97.000 · $171.000 |
+| C2 · sin crédito, TIR g 1 % ≥ 4,1 % (margen 0,0) | 310 (105) | 7.112 | 4.397 | 5.880 | 3.915 | $41.000 · $111.000 · $190.000 |
+| C2 · sin crédito, TIR g 1 % ≥ 4,6 % (margen 0,5) | 114 (43) | 4.958 | 4.211 | 5.028 | 3.846 | $42.000 · $95.000 · $164.000 |
+| C2 · sin crédito, TIR g 1 % ≥ 5,1 % (margen 1,0) | 42 (19) | 3.429 | 3.220 | 3.470 | 3.064 | $52.000 · $91.000 · $142.000 |
+| C2 · sin crédito, TIR g 1 % ≥ 5,6 % (margen 1,5) | 14 (11) | 2.476 | 2.421 | 2.490 | 2.354 | $43.000 · $78.000 · $117.000 |
+
+**C por comuna** (nuevos (proyectos) / usados)
+| comuna | avisos | hoy | 23-nov | C1 · crédito estándar | C2 +0,0 | C2 +0,5 | C2 +1,0 | C2 +1,5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Santiago | 6.066 | 0 (0) / 1.692 | 2 (2) / 1.800 | 0 (0) / 1.800 | 2 (2) / 2.233 | 0 (0) / 1.612 | 0 (0) / 1.102 | 0 (0) / 789 |
+| Ñuñoa | 2.714 | 3 (2) / 112 | 173 (37) / 335 | 47 (15) / 335 | 124 (33) / 453 | 26 (10) / 284 | 11 (5) / 184 | 3 (3) / 123 |
+| Las Condes | 2.462 | 0 (0) / 221 | 6 (2) / 388 | 5 (1) / 388 | 5 (1) / 572 | 5 (1) / 330 | 3 (1) / 187 | 0 (0) / 120 |
+| Providencia | 1.514 | 0 (0) / 113 | 7 (5) / 247 | 6 (4) / 247 | 9 (5) / 323 | 1 (1) / 216 | 0 (0) / 141 | 0 (0) / 96 |
+| Estación Central | 1.514 | 1 (1) / 560 | 4 (3) / 655 | 2 (2) / 655 | 4 (3) / 749 | 1 (1) / 592 | 1 (1) / 429 | 1 (1) / 339 |
+| La Florida | 1.348 | 4 (1) / 173 | 50 (18) / 239 | 32 (11) / 239 | 43 (15) / 312 | 23 (6) / 207 | 6 (2) / 146 | 4 (1) / 106 |
+| Vitacura | 1.193 | 1 (1) / 131 | 5 (3) / 253 | 5 (3) / 253 | 11 (7) / 320 | 2 (1) / 216 | 1 (1) / 150 | 0 (0) / 108 |
+| San Miguel | 1.162 | 0 (0) / 215 | 4 (2) / 280 | 1 (1) / 280 | 4 (2) / 415 | 1 (1) / 233 | 0 (0) / 138 | 0 (0) / 92 |
+| Independencia | 1.073 | 0 (0) / 315 | 4 (4) / 355 | 3 (3) / 355 | 3 (3) / 412 | 2 (2) / 332 | 0 (0) / 241 | 0 (0) / 179 |
+| Macul | 949 | 3 (2) / 98 | 14 (4) / 138 | 14 (4) / 138 | 14 (4) / 213 | 13 (4) / 105 | 7 (2) / 65 | 1 (1) / 51 |
+| La Cisterna | 657 | 3 (2) / 107 | 27 (9) / 161 | 17 (7) / 161 | 23 (9) / 209 | 11 (6) / 140 | 3 (2) / 94 | 2 (2) / 68 |
+| Lo Barnechea | 492 | 0 (0) / 47 | 13 (4) / 108 | 13 (4) / 108 | 22 (6) / 151 | 8 (3) / 95 | 2 (1) / 67 | 1 (1) / 49 |
+| Quinta Normal | 409 | 0 (0) / 163 | 0 (0) / 171 | 0 (0) / 171 | 0 (0) / 196 | 0 (0) / 163 | 0 (0) / 110 | 0 (0) / 70 |
+| Recoleta | 382 | 0 (0) / 81 | 0 (0) / 90 | 0 (0) / 90 | 0 (0) / 105 | 0 (0) / 83 | 0 (0) / 64 | 0 (0) / 40 |
+| Maipú | 241 | 2 (1) / 78 | 2 (1) / 79 | 0 (0) / 79 | 2 (1) / 92 | 0 (0) / 79 | 0 (0) / 73 | 0 (0) / 68 |
+| Peñalolén | 222 | 0 (0) / 24 | 0 (0) / 27 | 0 (0) / 27 | 2 (1) / 33 | 0 (0) / 26 | 0 (0) / 25 | 0 (0) / 18 |
+| Huechuraba | 212 | 1 (1) / 5 | 11 (3) / 19 | 2 (2) / 19 | 8 (2) / 32 | 1 (1) / 14 | 1 (1) / 11 | 1 (1) / 6 |
+| San Joaquín | 209 | 0 (0) / 54 | 0 (0) / 68 | 0 (0) / 68 | 0 (0) / 86 | 0 (0) / 62 | 0 (0) / 46 | 0 (0) / 25 |
+| Puente Alto | 165 | 23 (2) / 36 | 24 (2) / 36 | 15 (1) / 36 | 19 (2) / 40 | 14 (1) / 35 | 5 (1) / 31 | 0 (0) / 26 |
+| La Reina | 135 | 0 (0) / 7 | 1 (1) / 19 | 0 (0) / 19 | 0 (0) / 26 | 0 (0) / 11 | 0 (0) / 8 | 0 (0) / 6 |
+| Conchalí | 111 | 0 (0) / 35 | 1 (1) / 29 | 1 (1) / 29 | 1 (1) / 30 | 1 (1) / 28 | 0 (0) / 27 | 0 (0) / 24 |
+| Quilicura | 107 | 3 (2) / 31 | 1 (1) / 27 | 1 (1) / 27 | 1 (1) / 28 | 1 (1) / 26 | 1 (1) / 25 | 1 (1) / 22 |
+| San Bernardo | 98 | 0 (0) / 39 | 0 (0) / 40 | 0 (0) / 40 | 0 (0) / 45 | 0 (0) / 38 | 0 (0) / 35 | 0 (0) / 30 |
+| Pudahuel | 91 | 0 (0) / 4 | 0 (0) / 4 | 0 (0) / 4 | 0 (0) / 5 | 0 (0) / 3 | 0 (0) / 3 | 0 (0) / 3 |
+| Cerrillos | 82 | 0 (0) / 7 | 11 (5) / 11 | 6 (3) / 11 | 10 (5) / 13 | 3 (2) / 11 | 0 (0) / 10 | 0 (0) / 6 |
+| Renca | 45 | 5 (2) / 18 | 5 (3) / 18 | 1 (1) / 18 | 3 (2) / 19 | 1 (1) / 17 | 1 (1) / 17 | 0 (0) / 12 |
+
+**C por tramo de precio** (nuevos (proyectos) / usados)
+| tramo de precio | avisos | hoy | 23-nov | C1 · crédito estándar | C2 +0,0 | C2 +0,5 | C2 +1,0 | C2 +1,5 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 · bajo UF 3.000 | 9.661 | 33 (12) / 3.675 | 125 (55) / 4.162 | 81 (34) / 4.162 | 116 (53) / 5.037 | 62 (25) / 3.757 | 24 (11) / 2.681 | 9 (6) / 1.986 |
+| 2 · UF 3.000 a 4.999 | 6.586 | 15 (6) / 230 | 198 (57) / 467 | 65 (25) / 467 | 138 (45) / 729 | 37 (16) / 378 | 14 (7) / 233 | 3 (3) / 153 |
+| 3 · UF 5.000 a 7.999 | 2.751 | 0 (0) / 192 | 27 (14) / 404 | 10 (6) / 404 | 24 (11) / 556 | 8 (6) / 345 | 1 (1) / 219 | 1 (1) / 151 |
+| 4 · UF 8.000 o más | 4.655 | 1 (1) / 269 | 15 (6) / 564 | 15 (6) / 564 | 32 (14) / 790 | 7 (2) / 478 | 3 (2) / 296 | 1 (1) / 186 |
+
+### D · Estabilidad: los Comprar que se dan vuelta
+| regla | tamaño | Comprar | arriendo −10 %: salen | arriendo +10 %: entran | venta −10 %: salen | venta +10 %: entran |
+| --- | --- | --- | --- | --- | --- | --- |
+| hoy | bajo 75 m² | 3.844 | 1.474 (38,3 %) | 1.989 | 0 (0,0 %) | 0 |
+| hoy | 75 a 139 m² | 392 | 212 (54,1 %) | 412 | 0 (0,0 %) | 0 |
+| hoy | 140 m² o más | 179 | 103 (57,5 %) | 186 | 0 (0,0 %) | 0 |
+| 23-nov / C1 | bajo 75 m² | 4.716 | 1.882 (39,9 %) | 2.390 | 2.088 (44,3 %) | 2.245 |
+| 23-nov / C1 | 75 a 139 m² | 717 | 362 (50,5 %) | 567 | 353 (49,2 %) | 731 |
+| 23-nov / C1 | 140 m² o más | 335 | 173 (51,6 %) | 201 | 157 (46,9 %) | 283 |
+| C2 margen 0,0 | bajo 75 m² | 6.003 | 2.438 (40,6 %) | 2.971 | 2.809 (46,8 %) | 2.905 |
+| C2 margen 0,0 | 75 a 139 m² | 999 | 536 (53,7 %) | 689 | 535 (53,6 %) | 876 |
+| C2 margen 0,0 | 140 m² o más | 420 | 213 (50,7 %) | 262 | 195 (46,4 %) | 353 |
+| C2 margen 0,5 | bajo 75 m² | 4.163 | 1.779 (42,7 %) | 2.309 | 1.895 (45,5 %) | 3.031 |
+| C2 margen 0,5 | 75 a 139 m² | 606 | 309 (51,0 %) | 467 | 302 (49,8 %) | 742 |
+| C2 margen 0,5 | 140 m² o más | 303 | 156 (51,5 %) | 164 | 145 (47,9 %) | 258 |
+| C2 margen 1,0 | bajo 75 m² | 2.852 | 1.168 (41,0 %) | 1.381 | 1.179 (41,3 %) | 2.314 |
+| C2 margen 1,0 | 75 a 139 m² | 418 | 209 (50,0 %) | 272 | 195 (46,7 %) | 387 |
+| C2 margen 1,0 | 140 m² o más | 201 | 95 (47,3 %) | 152 | 82 (40,8 %) | 162 |
+| C2 margen 1,5 | bajo 75 m² | 2.068 | 862 (41,7 %) | 862 | 866 (41,9 %) | 1.478 |
+| C2 margen 1,5 | 75 a 139 m² | 276 | 130 (47,1 %) | 197 | 117 (42,4 %) | 254 |
+| C2 margen 1,5 | 140 m² o más | 146 | 71 (48,6 %) | 104 | 61 (41,8 %) | 116 |
+(«hoy» no mira el valor de venta del medio: con la venta ±10 % no se da vuelta ninguno por construcción. «23-nov / C1» con pie 20 % y tasa del mapa.)
+
+### E · Lo que piden al mes contra su arriendo (pie 20 %)
+| regla | Comprar | piden > 20 % del arriendo | > 30 % | > 50 % | con señal grave de hoy (CoC severo o sobreprecio con flujo) | propuesta: > 30 % o sobreprecio con flujo |
+| --- | --- | --- | --- | --- | --- | --- |
+| C1 · crédito estándar | 5.768 | 50 | 0 | 0 | 0 | 0 |
+| C2 +0,0 | 7.422 | 226 | 0 | 0 | 398 | 398 |
+| C2 +0,5 | 5.072 | 15 | 0 | 0 | 44 | 44 |
+| C2 +1,0 | 3.471 | 0 | 0 | 0 | 1 | 1 |
+| C2 +1,5 | 2.490 | 0 | 0 | 0 | 0 | 0 |
+
+### F · La capa del financiamiento
+
+Medianas de los Comprar de cada regla, tasa del mapa. «Pone al mes» negativo es lo que le sobra.
+
+**C1 · crédito estándar** (5.768 Comprar)
+| pie | pone al mes (mediana) | se pagan solos | TIR de su plata, pesimista (g 1 %) | normal (g 3 %) |
+| --- | --- | --- | --- | --- |
+| 10 % | $22.000 | 35,3 % | 9,4 % | 16,0 % |
+| 15 % | $1.000 | 49,4 % | 8,6 % | 14,3 % |
+| 20 % | $-21.000 | 67,5 % | 8,0 % | 13,1 % |
+| 30 % | $-67.000 | 94,2 % | 7,1 % | 11,4 % |
+
+**C2 +0,0** (7.422 Comprar)
+| pie | pone al mes (mediana) | se pagan solos | TIR de su plata, pesimista (g 1 %) | normal (g 3 %) |
+| --- | --- | --- | --- | --- |
+| 10 % | $41.000 | 27,4 % | 8,0 % | 14,8 % |
+| 15 % | $19.000 | 38,4 % | 7,4 % | 13,3 % |
+| 20 % | $-4.000 | 52,7 % | 6,9 % | 12,2 % |
+| 30 % | $-52.000 | 89,0 % | 6,3 % | 10,6 % |
+
+**C2 +0,5** (5.072 Comprar)
+| pie | pone al mes (mediana) | se pagan solos | TIR de su plata, pesimista (g 1 %) | normal (g 3 %) |
+| --- | --- | --- | --- | --- |
+| 10 % | $14.000 | 40,1 % | 10,2 % | 16,6 % |
+| 15 % | $-6.000 | 56,0 % | 9,3 % | 14,9 % |
+| 20 % | $-28.000 | 75,8 % | 8,6 % | 13,6 % |
+| 30 % | $-73.000 | 96,3 % | 7,6 % | 11,8 % |
+
+**C2 +1,0** (3.471 Comprar)
+| pie | pone al mes (mediana) | se pagan solos | TIR de su plata, pesimista (g 1 %) | normal (g 3 %) |
+| --- | --- | --- | --- | --- |
+| 10 % | $-9.000 | 58,3 % | 12,6 % | 18,5 % |
+| 15 % | $-28.000 | 76,2 % | 11,2 % | 16,6 % |
+| 20 % | $-48.000 | 88,3 % | 10,3 % | 15,1 % |
+| 30 % | $-89.000 | 98,9 % | 9,0 % | 13,1 % |
+
+**C2 +1,5** (2.490 Comprar)
+| pie | pone al mes (mediana) | se pagan solos | TIR de su plata, pesimista (g 1 %) | normal (g 3 %) |
+| --- | --- | --- | --- | --- |
+| 10 % | $-25.000 | 72,4 % | 14,3 % | 20,1 % |
+| 15 % | $-44.000 | 87,3 % | 12,8 % | 17,9 % |
+| 20 % | $-63.000 | 94,5 % | 11,6 % | 16,3 % |
+| 30 % | $-102.000 | 99,9 % | 10,1 % | 14,0 % |
+
+### G · El IVA (Ley 21.850): nuevos de entrega inmediata con precio más bajo
+| precio | nuevos inmediatos | C1 sin subsidio | C1 con subsidio | C2 +0,0 | C2 +0,5 | C2 +1,0 | C2 +1,5 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| precio de lista | 3.342 | 136 (47) | 307 (82) | 268 (81) | 91 (31) | 27 (10) | 9 (6) |
+| precio −6 % | 3.342 | 361 (100) | 603 (128) | 561 (128) | 205 (69) | 94 (32) | 52 (14) |
+| precio −10 % | 3.342 | 573 (134) | 870 (167) | 809 (164) | 397 (105) | 161 (54) | 95 (31) |
+
+### Lectura de A a G
+
+- **A.** La línea base del 23-nov se sostiene con los datos corregidos. Los usados de la regla del 23-nov bajan de 5.996 a 5.597: 886 ya no están en el universo limpio, 390 caen por el arriendo y los datos de hoy, 119 solo por los gastos corregidos, y entran 996 (739 avisos nuevos en el listado). Contra la noche, con el mismo pie y la misma tasa, el arriendo de master saca 356 usados Comprar y suma 189.
+- **B.** Menos pie, más Comprar: es el sesgo que motivó este anexo, medido. La TIR mediana de los nuevos va de −10,1 % (pie 10) a −4,7 % (pie 30) porque en ellos el apalancamiento es negativo, pero los que pasan el umbral pasan más fácil con poco pie.
+- **C.** C1 deja los usados igual que la regla del 23-nov (no tienen subsidio) y corta los nuevos a la mitad (171 contra 365: el subsidio sumaba 194). C2 crece o se achica con el margen; con 0,5 queda cerca de hoy en usados y bajo en nuevos. Por comuna, el cambio grande es Ñuñoa nuevos (173 en la regla del 23-nov, 26 con C2 +0,5) y Santiago usados (1.800 con C1, 1.612 con C2 +0,5).
+- **D.** Todas las reglas pierden cerca de la mitad de sus Comprar con un 10 % de error en el arriendo o en la venta. Los grandes (75 m² o más) son algo más frágiles que los chicos en todas.
+- **E.** Con pie 20 %, ningún Comprar de C1 ni de C2 pide más de 30 % de su arriendo; más de 20 %, 226 con C2 +0 y 15 con C2 +0,5. **Propuesta de señal grave del depto: el sobreprecio comunal con flujo negativo** (44 Comprar de C2 +0,5). Lo que pide al mes depende del pie y es de la persona: va al límite del perfil, no al veredicto.
+- **F.** Con C2 +0,5 la persona ve, con pie 20 %, una mediana de $28.000 que le sobran al mes (76 % se paga solo) y una TIR de su plata de 8,6 % en el pesimista y 13,6 % en el normal; con pie 10 %, pone $14.000 y su TIR sube a 10,2 % y 16,6 %; con pie 30 %, le sobran $73.000 y su TIR baja a 7,6 % y 11,8 %.
+- **G.** El precio de lista de septiembre pesa más que la regla: con 6 % menos (la mitad del IVA de una venta exenta), los nuevos inmediatos C2 +0,5 se duplican (91 → 205); con 10 %, se cuadruplican (397). Con el subsidio, C1 pasa de 136 a 307 a precio de lista.
+
+### Los casos del Golden con las reglas del activo
+
+Con su input y su mediana congelada, la UF del golden (38.800) y la tasa del mapa (`33-anexo7-golden.ts`). El valor del radio sale en vivo de sus coordenadas.
+
+| caso | veredicto de hoy (su input) | valor base | C1: TIR g 1 % | C1 | C2: TIR sin deuda g 1 % | C2 +0,5 | flujo con pie 20 % |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| GS-1 | COMPRAR | UF 4.395 (radio) | 25,7 % | Comprar | 12,0 % | Comprar | $272.681 |
+| GS-2 | COMPRAR | UF 2.867 (radio) | 7,2 % | Comprar | 5,1 % | Comprar | −$46.255 |
+| GS-3 | AJUSTA SUPUESTOS | UF 2.600 (precio) | 9,9 % | Comprar | 5,8 % | **Comprar** | $80.956 |
+| GS-4 | BUSCAR OTRA | UF 2.993 (ingreso) | −12,8 % | no | 0,4 % | no | −$254.345 |
+| GS-5 | AJUSTA SUPUESTOS | UF 3.000 (precio) | 5,4 % | Comprar | 4,5 % | no | −$23.221 |
+| GS-6 | BUSCAR OTRA | UF 4.735 (ingreso) | −5,3 % | no | 1,6 % | no | −$351.232 |
+| GS-7 | BUSCAR OTRA | UF 2.156 (ingreso) | −32,6 % | no | −0,9 % | no | −$208.590 |
+| GS-PC1 | BUSCAR OTRA | UF 4.000 (menor: precio) | 4,0 % | no | 4,1 % | no | −$111.414 |
+| GS-PC2 | COMPRAR | UF 4.000 (menor: precio) | 16,8 % | Comprar | 7,7 % | Comprar | $369.837 |
+| GS-PJ | AJUSTA SUPUESTOS | UF 2.080 (menor: precio) | 7,5 % | Comprar | 5,1 % | **Comprar** | $27.946 |
+| BE-caprate | COMPRAR | UF 2.600 (menor: precio) | 20,7 % | Comprar | 8,8 % | Comprar | $344.670 |
+| BE-patrimonio | BUSCAR OTRA | UF 2.860 (menor: ingreso) | −28,9 % | no | −1,0 % | no | −$322.070 |
+| BE-sensibilidad | COMPRAR | UF 2.700 (menor: precio) | 10,5 % | Comprar | 6,0 % | Comprar | $99.639 |
+
+**Con C2 +0,5 cambian dos casos: GS-3 y GS-PJ, de Ajustar a Comprar.** Los cinco Comprar siguen Comprar y los cinco Buscar otro siguen sin serlo. Con C1 cambiarían tres (GS-3, GS-5 y GS-PJ). Ninguno es nuevo: el Golden no tiene un caso de obra nueva que ejercite la regla donde más mueve.
+
+### Lo verificado y lo supuesto
+
+**Verificado (con la base, el código de master o una corrida):**
+- La reproducción del anexo 6 desde su JSON: camino B 357 (117) y 5.996, camino A 118 (43) y 4.496, TIR medianas idénticas.
+- El arriendo en memoria contra la función de producción: 195 de 197 a menos de 1 %, misma fuente en todos.
+- Los gastos de compra de la regla del tope (`tope/regla.ts`) y que el motor descontaba 2 % al vender sin IVA ni gastos (`analysis.ts`: `COMISION_VENTA`, `GASTOS_CIERRE_PCT`).
+- La tasa y la UF del mapa (`config`, 01-dic-2026) y que la noche no aplica el subsidio.
+- Las dos caídas: los 6.540 seguidos uno por uno; los despublicados del relleno por semana; las 167 bajas de nuevos; las fechas de evaluación de los nuevos; que la noche lee solo `scraped_at` de 7 días y que el pase de unidades no lo escribe.
+- La densidad cerca del umbral (7.581 avisos con TIR sin deuda entre 3,6 % y 5,6 %) y la caída mediana de 0,8 punto con el arriendo −10 %.
+
+**Supuesto (o heredado sin recalcular):**
+- 0,5 % de gastos de vender.
+- El valor del radio de los nuevos (anexo 1, 06-nov) y los caps de celda (anexo 2, 07-nov).
+- El precio de los nuevos: lista de septiembre; la rebaja por IVA de G es una sensibilidad (6 % y 10 %), no el precio real.
+- La estabilidad de la regla del 23-nov en los nuevos elegibles se corrió sin subsidio.
+- El universo de nuevos incluye las 3.263 unidades «reactivadas» que la noche no evalúa (como el anexo 6); con solo las evaluadas, los nuevos de cualquier regla serían menos de la mitad.
+
+### H · Las dos caídas, con evidencia
+
+**Usados Comprar: 6.540 el 07-nov → 4.496 el 23-nov.** Seguidos uno por uno los 6.540 de la corrida del 07-nov (`32-anexo7-caidas.ts`):
+
+| qué fue de los 6.540 usados Comprar del 07-nov, al 23-nov | avisos |
+| --- | --- |
+| siguen Comprar el 23-nov | 3.646 |
+| siguen en el universo, pero ya no Comprar (Ajustar 205, Buscar otro 11) | 216 |
+| la ficha dijo «despublicado» (`publicacion_avisos`) | 1.969 |
+| dados de baja por el listado entre el 07 y el 23-nov (`bajas_avisos`) | 674 |
+| publicados, pero fuera del universo limpio por arriendo sospechoso | 21 |
+| sin fila de evaluación (gemelo) u otro | 14 |
+
+Y entraron 850 Comprar que el 07-nov no lo eran (avisos nuevos en el listado o que cambiaron).
+
+**La causa principal es el relleno de publicadores, no el motor.** Desde el 12-nov el relleno lee las fichas por Decodo, primero los
+deptos que convienen (Comprar con pie 20 % y 30 años). La semana del 09-nov chequeó 6.671 fichas y encontró **2.165 despublicadas**,
+2.075 de ellas leídas por el relleno; un despublicado sale de `avisos_evaluados` (CLAUDE.md, segunda excepción de la ficha). O sea:
+cerca de un tercio de los Comprar del 07-nov eran avisos que el listado seguía arrastrando aunque ya no estaban publicados (memoria
+«listado arrastra bajas»). Las bajas propias del listado, 674 en 17 días, son el ritmo normal (unas 70 Comprar por día, como en
+toda la serie de `bajas_avisos`). Los 216 que siguen y dejaron de ser Comprar bajaron su arriendo unos $34.000 al mes en mediana
+(anexo 6). La marca de sospechoso y los gemelos explican 35. Las versiones del motor no cambiaron entre las dos corridas (v3.r3+s4).
+
+**Nuevos evaluados: 4.690 el 23-nov → 1.552 hoy.** No son la misma cuenta:
+- Los **4.690** del anexo 6 eran los nuevos **limpios de la medición**: 1.663 con fila en `avisos_evaluados` más 3.208 unidades que la
+  medición evaluó por su cuenta («reactivadas»: activas sin fila). Los **1.552** son solo los que tienen fila.
+- Lo comparable es **1.663 → 1.552**: 167 bajas de nuevos entre el 23-nov y hoy (`bajas_avisos`, las unidades que el pase marcó
+  vendidas), menos las que entraron.
+- La noche no evalúa unidades nuevas desde la primera semana de octubre: 1.489 de las 1.552 filas son de la semana del 05-oct y
+  solo 14 nuevos tienen `scraped_at` de los últimos 7 días (ver I).
+
+### I · El estado de los nuevos
+
+**Lo verificado (01-dic-2026):** 7.624 nuevos activos; 7.610 con `scraped_at` anterior al 03-oct; 6.892 con m² con decimales (5.830 con
+más de un decimal); 1.552 con evaluación; 47 marcados «fuera de la ficha»; 859 claves con gemelos (5.860 claves distintas).
+
+**Por qué están congelados.** Desde el 02-oct la fuente ya no entrega precio por unidad (`toctoc-unidades.ts`: el GraphQL se retiró y
+la ficha nueva solo da los disponibles, sin precio). El pase de unidades corre todos los días y **sí ve** las unidades —6.782 tienen
+`seen_pass_id` del 30-nov o del 01-dic— pero solo marca disponible o vendida: no escribe precio ni `scraped_at`. La noche elige sus
+candidatos por `scraped_at` de los últimos 7 días (`evaluar-avisos/route.ts`, `VENTANA_VISTOS_DIAS`), así que **nunca vuelve a
+evaluar un nuevo**: sus precios son los de lista de septiembre y sus filas, de la semana del 05-oct. Consecuencia que importa ahora:
+**la reevaluación a s5 no va a llegar a los nuevos**; se quedan en s4 aunque terminen las 7 noches.
+
+**Para arreglar la superficie** (no construido): `respuestasDeAviso` escribe el m² con dos decimales y el wizard lee uno
+(`DEC.superficie = 1`), así que `leerNum` lo deja en 0 y el motor evalúa sin superficie. Dos caminos: (a) redondear a un decimal en
+`respuestasDeAviso` (cambio de una línea, la misma cadena para la noche, la guía y «Analizar este»); (b) subir `DEC.superficie` a 2,
+que toca el wizard de las personas. Recomiendo (a), con una prueba en rojo en el tier AVISOS y la versión de evaluación subida para
+que la noche reevalúe.
+
+**Para decidir si los nuevos congelados se siguen mostrando** hace falta decidir de dónde sale su precio: (1) seguir con el de lista de
+septiembre, marcado como tal («precio de lista de septiembre»), y que la noche los lea por `seen_pass_id` además de `scraped_at`;
+(2) evaluarlos con el precio estimado que ya existe (`precio_estimado_uf`, interpolado entre el «desde» y el «hasta» del proyecto,
+error mediano 4,4 % contra precios reales; hoy lo tienen 6.960 de los 7.624 y se actualizó el 01-dic); o (3) dejar de mostrarlos hasta tener precio. Con la Ley 21.850 (venta sin IVA desde el
+01-dic-2026) el precio de lista de septiembre queda además más alto que el real en los terminados (ver G).
