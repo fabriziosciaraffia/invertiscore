@@ -1,0 +1,118 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL CRITERIO DE FRANCO, LEÍDO POR CÓDIGO (parte B, 30-nov-2026). El chat contesta desde criterio-de-franco.md; este módulo
+// lo parte en filas y resuelve por código lo que no se le confía al modelo (decisión de Fabrizio, 30-nov-2026):
+//   · LA PREGUNTA DE VUELTA: el modelo dice qué fila usó y responde sin pregunta; el código agrega la de la columna «Devuelve»
+//     de esa fila. Sin pregunta si la fila dice «—», si la persona ya lo contestó en su perfil o si la fila es de «El proceso»
+//     (en pausa), salvo «¿Qué me va a pedir el banco?».
+//   · LA COMISIÓN: el monto no viaja en el bloque fijo; entra solo si la persona pregunta cuánto cobra Franco.
+//   · EL LARGO: 80 palabras como máximo, contando la pregunta de vuelta (la ruta pide otra versión más corta; nunca corta).
+// Puro: recibe el texto del criterio, no lee archivos.
+// ─────────────────────────────────────────────────────────────────────────────
+
+export const LARGO_MAX_PALABRAS = 80;
+
+export interface Fila {
+  /** El id que ve el modelo: neutro y correlativo («F04»). Con el nombre de la sección («plata-04») el modelo confundía
+   *  «¿Con cuánta plata se parte?» con la sección «La plata» (medición del 30-nov-2026). */
+  id: string;
+  /** La sección y el orden dentro de ella («partir-04»): la usan el set y los reportes. */
+  clave: string;
+  seccion: string;
+  pregunta: string;
+  /** La pregunta de vuelta de la fila; null si dice «—» o la tabla no tiene esa columna. */
+  devuelve: string | null;
+}
+
+const SECCIONES: Record<string, string> = {
+  "Por dónde partir": "partir", "Qué depto": "depto", "La plata": "plata", "El proceso": "proceso", "Sobre Franco": "franco",
+};
+/** La única fila de «El proceso» que sigue activa (el resto está en pausa: lo ve una persona del equipo). */
+export const PROCESO_ACTIVA = "¿Qué me va a pedir el banco?";
+export const EN_PAUSA = "En pausa: eso lo ve una persona del equipo de Franco. Dilo así y ofrece el contacto; no expliques cómo funciona.";
+
+const celdas = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(" | ").map((c) => c.trim());
+
+/** Las filas de las tablas de preguntas, en orden, con su id. */
+export function filasDelCriterio(md: string): Fila[] {
+  const out: Fila[] = [];
+  let seccion: string | null = null;
+  let n = 0, g = 0;
+  for (const l of md.split(/\r?\n/)) {
+    const h = /^#{2,3}\s+(.+)$/.exec(l);
+    if (h) { seccion = SECCIONES[h[1].trim()] ?? null; n = 0; continue; }
+    if (!seccion || !l.startsWith("| ") || l.startsWith("| ---")) continue;
+    const c = celdas(l);
+    if (c[0] === "Pregunta") continue;
+    n++; g++;
+    const dev = c.length >= 4 ? c[c.length - 1] : null;
+    out.push({ id: `F${String(g).padStart(2, "0")}`, clave: `${seccion}-${String(n).padStart(2, "0")}`, seccion, pregunta: c[0], devuelve: dev && dev !== "—" ? dev : null });
+  }
+  return out;
+}
+
+// ── LA COMISIÓN ──────────────────────────────────────────────────────────────
+const RE_MONTO = /\s*Si preguntan cuánto: «([^»]+)»/;
+/** El monto de la comisión, tal como lo escribe el criterio (null si la fila cambió y no se encuentra). */
+export const montoComision = (md: string): string | null => RE_MONTO.exec(md)?.[1] ?? null;
+/** ¿La persona pregunta CUÁNTO cobra Franco (no solo cómo gana plata)? */
+export const preguntaPorMonto = (q: string): boolean =>
+  /cu[aá]nto\b[^?]{0,40}\b(cobr|comisi|porcentaje|%)|\b(comisi[oó]n|cobras?)\b[^?]{0,30}\bcu[aá]nto|qu[eé] porcentaje|de cu[aá]nto es (tu|la) comisi/i.test(q);
+
+/** EL BLOQUE FIJO: el criterio con el id de cada fila delante de su pregunta y SIN el monto de la comisión. */
+export function bloqueCriterio(md: string): string {
+  const filas = filasDelCriterio(md);
+  let i = 0;
+  let seccion: string | null = null;
+  const lineas = md.split(/\r?\n/).map((l) => {
+    const h = /^#{2,3}\s+(.+)$/.exec(l);
+    if (h) { seccion = SECCIONES[h[1].trim()] ?? null; return l; }
+    if (!seccion || !l.startsWith("| ") || l.startsWith("| ---") || celdas(l)[0] === "Pregunta") return l;
+    const f = filas[i++];
+    // «El proceso» en pausa: la fila entra sin su texto, para que el modelo no lo explique (medición del 30-nov-2026: con el
+    // texto a la vista, «¿Tengo que ir a ver el depto?» se respondía con el flujo de la visita).
+    if (f.seccion === "proceso" && f.pregunta !== PROCESO_ACTIVA) return `| [${f.id}] ${f.pregunta} | ${EN_PAUSA} | — | — |`;
+    return l.replace(/^\| /, `| [${f.id}] `);
+  });
+  return lineas.join("\n").replace(RE_MONTO, "");
+}
+
+/** El aviso que entra en el turno solo cuando la persona pregunta cuánto cobra Franco. */
+export const avisoComision = (md: string): string | null => {
+  const m = montoComision(md);
+  return m ? `La persona preguntó cuánto cobra Franco. Dilo completo y sin rodeos, con estas palabras: «${m}»` : null;
+};
+
+// ── LA PREGUNTA DE VUELTA ────────────────────────────────────────────────────
+export interface PerfilConversa {
+  pieUF?: number | null;
+  /** Lo que puede poner al mes, en pesos. */
+  aporteCLP?: number | null;
+  deudasCLP?: number | null;
+  /** «tengo» | «tramite» | «no». */
+  preaprobado?: string | null;
+}
+
+/** Las preguntas de vuelta que el perfil ya contesta, por el texto de la columna «Devuelve». */
+const LA_CONTESTA: Array<[RegExp, keyof PerfilConversa]> = [
+  [/^¿Cuánto tienes hoy\?$/, "pieUF"],
+  [/^¿Hasta cuánto (quieres|puedes) poner/, "aporteCLP"],
+  [/^¿Pagas otras deudas al mes\?$/, "deudasCLP"],
+  [/^¿Cuánto pagas al mes en total por tus deudas\?$/, "deudasCLP"],
+  [/^¿Ya tienes alguna preaprobación\?$/, "preaprobado"],
+];
+
+/** La pregunta de vuelta que agrega el código, o null. */
+export function preguntaDeVuelta(fila: Fila | undefined, perfil: PerfilConversa): string | null {
+  if (!fila?.devuelve) return null;
+  if (fila.seccion === "proceso" && fila.pregunta !== PROCESO_ACTIVA) return null;
+  const k = LA_CONTESTA.find(([re]) => re.test(fila.devuelve!))?.[1];
+  if (k && perfil[k] != null) return null;
+  return fila.devuelve;
+}
+
+export const palabras = (t: string): number => t.split(/\s+/).filter(Boolean).length;
+
+/** Lo que ve la persona: la respuesta (sin preguntas del modelo) y, si corresponde, la pregunta de vuelta. */
+export function armarRespuesta(respuesta: string, pregunta: string | null): string {
+  return pregunta ? `${respuesta.trim()} ${pregunta}` : respuesta.trim();
+}

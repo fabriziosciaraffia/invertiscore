@@ -190,6 +190,7 @@ import { runCompartirDeptoTier } from "./compartir-depto-catch-test";
 import { runInviertePronto } from "./invierte-pronto-catch-test";
 import { runInvierteV2 } from "./invierte-v2-catch-test";
 import { runAsesoria } from "./asesoria-catch-test";
+import { runFrancoConversa } from "./franco-conversa-catch-test";
 import { runInvierteV2E2 } from "./invierte-v2-e2-catch-test";
 import { runCampanaFase0Tier } from "./campana-fase0-catch-test";
 import { runExplorarPasadaTier } from "./explorar-pasada-catch-test";
@@ -840,6 +841,7 @@ process.on("uncaughtException", corteDelQuick);
   // edad, lo más bajo de cada chip y lo más alto en deudas), el aporte por altos fijos con la máscara de los cuatro plazos, los 3 deptos
   // (40 m), el interruptor, las rutas, la privacidad (eventos sin montos, ph-no-capture, Sentry limpio) y /deptos. ──
   totalHard += (await runAsesoria()).hard;
+  totalHard += (await runFrancoConversa()).hard;
   // Tier CAMPANA-FASE0 (12-nov-2026, 0 tokens): el origen de cada registro desde la cookie de la primera visita, Meta con fbc y sin
   // esperar el aviso de cookies, las cuentas de prueba fuera, el panel solo con cuentas reales, /privacy y el FAQ al día. ──
   totalHard += cuenta(await runCampanaFase0Tier()).hard;
