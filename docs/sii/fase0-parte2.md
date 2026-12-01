@@ -181,7 +181,7 @@ Verificado, sobre las 1.155.061 ventas de deptos que cruzan. «Asignado» es el 
 
 Sin contar `sin_monto` (que no es fuera de mercado, sino falta de dato), **las reglas de precio descartan el 11 % de las ventas con monto**.
 
-**Por comuna** (cuántas descarta cada regla y cuántas quedan limpias):
+**Por comuna** (cuántas descarta cada regla y cuántas quedan limpias). Aquí «Santiago» es el código 13101; Santiago Oeste y Santiago Sur van en sus propias filas. En la tabla de cierre del punto 5, en cambio, Santiago junta las tres, porque los avisos no las separan.
 
 | Comuna | Ventas | Sin monto | cero | duplicado | cuota | simbolico | superficie | alto_absoluto | pares_bajo | pares_alto | bajo_avaluo | reventa_rapida | Fecha | Limpias | % limpias |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
