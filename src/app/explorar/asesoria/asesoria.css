@@ -262,3 +262,68 @@ a.as-principal { text-decoration: none; }
 .as-conv > .as-charla { order: 99; }
 /* El botón para escribirle al equipo (el correo publicado): 44 px en el teléfono, como todo lo que se toca. */
 .as-charla-equipo { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--franco-text); border-radius: 99px; color: var(--franco-text); font-size: 14px; font-weight: 600; text-decoration: none; }
+
+/* ── FRANCO EN CELULAR (01-dic-2026, lámina lamina-chat-celular-01dic): el hilo solo con mensajes y el paso en una bandeja ── */
+.as-raiz { --as-azul: #2B558F; --as-azul-claro: color-mix(in srgb, var(--as-azul) 10%, var(--franco-card)); }
+/* Conversando, el chat sube a casi toda la pantalla (72 px arriba) y el mapa queda como franja desenfocada; en Dónde, la mitad y sin desenfoque. */
+@media (max-width: 767px) {
+  .as-hoja[data-modo="conversa"] { height: calc(100% - 72px - var(--as-abajo, 0px)); border-radius: 22px 22px 0 0; }
+  .as-mapa-velo { position: absolute; z-index: 29; inset: 0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: rgba(255, 255, 255, 0.45); pointer-events: none; }
+}
+@media (min-width: 768px) { .as-mapa-velo { display: none; } }
+.as-etapas { display: flex; gap: 6px; margin: 0; padding: 0 16px 12px; list-style: none; border-bottom: 1px solid var(--franco-border); }
+.as-etapas li { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.as-etapas i { display: block; height: 4px; border-radius: 2px; background: var(--franco-border); }
+.as-etapas li[data-hecha] i { background: var(--as-azul); }
+.as-etapas span { font-size: 11px; line-height: 1.2; color: var(--franco-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-etapas li[data-actual] span { font-weight: 700; color: var(--as-azul); }
+.as-hilo { gap: 12px; padding: 16px; }
+.as-etiquetas { display: flex; flex-direction: column; gap: 2px; }
+.as-etiquetas-fila { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.as-etiqueta { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
+.as-etiqueta span { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--as-azul-claro); color: var(--as-azul); font-size: 13px; font-weight: 600; }
+.as-puente { align-self: flex-start; max-width: 310px; margin: 0; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: var(--as-azul-claro); font-size: 15px; line-height: 22px; }
+.as-bandeja { position: relative; z-index: 3; display: flex; align-items: center; gap: 12px; margin: 0 12px 10px; padding: 8px 8px 8px 14px; border: 1.5px solid var(--as-azul); border-radius: 16px; background: var(--franco-card); }
+.as-bandeja-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: transparent; color: var(--franco-text); font-family: inherit; text-align: left; cursor: pointer; }
+.as-bandeja-t b { font-size: 14px; font-weight: 700; }
+.as-bandeja-t span { font-size: 13px; color: var(--franco-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-bandeja-continuar { width: auto; min-height: 44px; padding: 0 18px; }
+.as-bandeja-velo { position: absolute; z-index: 4; inset: 0; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); background: rgba(20, 24, 31, 0.28); }
+.as-bandeja[data-abierta="1"] { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: calc(100% - 24px); margin: 0; flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 16px 16px; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(20, 24, 31, 0.22); }
+.as-bandeja[data-en-linea="1"] { position: relative; z-index: 1; max-height: none; flex: none; padding: 14px 16px 12px; border-top: 1px solid var(--franco-border); border-radius: 0; box-shadow: none; }
+.as-bandeja-asa { align-self: center; width: 64px; min-height: 22px; padding: 9px 12px; border: 0; background: transparent; cursor: pointer; }
+.as-bandeja-asa::before { content: ""; display: block; height: 4px; border-radius: 2px; background: #C9CED6; }
+.as-bandeja-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.as-bandeja-paso { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; color: var(--as-azul); }
+.as-bandeja-cuerpo { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+.as-bandeja-principal { min-height: 52px; font-size: 16px; flex: none; }
+.as-bandeja-preguntar { min-height: 44px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; flex: none; }
+.as-pregunta { display: flex; flex-direction: column; gap: 10px; }
+.as-pregunta-t { margin: 0; font-size: 19px; font-weight: 700; line-height: 25px; }
+.as-pregunta-c { margin: -4px 0 0; font-size: 14px; line-height: 20px; color: var(--franco-text-muted); }
+.as-fila-chips { display: flex; gap: 8px; margin-right: -16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.as-fila-chips::-webkit-scrollbar { display: none; }
+.as-chip-op { flex-shrink: 0; min-height: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 22px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.as-chip-op[aria-pressed="true"] { border-color: var(--franco-text); background: var(--franco-text); color: var(--franco-bg); font-weight: 600; }
+.as-campo-monto { display: flex; align-items: center; gap: 10px; }
+.as-campo-monto-c { flex: 1; min-width: 0; display: flex; align-items: center; height: 52px; overflow: hidden; border: 1.5px solid var(--franco-text); border-radius: 14px; }
+.as-campo-monto-u { align-self: stretch; min-width: 52px; padding: 0 8px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--franco-text) 5%, var(--franco-card)); font-size: 14px; font-weight: 600; color: var(--franco-text-muted); }
+.as-campo-monto-c input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0 14px; background: transparent; color: var(--franco-text); font-family: inherit; font-size: 19px; font-weight: 600; }
+.as-campo-monto-eq { white-space: nowrap; font-size: 13px; }
+.as-premio { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--as-azul-claro); font-size: 14px; line-height: 20px; }
+.as-premio span { flex: 1; }
+.as-premio b { font-size: 20px; font-weight: 700; color: var(--as-azul); white-space: nowrap; }
+.as-plata { display: flex; flex-direction: column; gap: 10px; }
+.as-plata-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.as-plata-op { min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 12px; border: 1px solid #C9CED6; border-radius: 14px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; text-align: left; cursor: pointer; }
+.as-plata-op b { font-size: 14px; }
+.as-plata-op span { font-size: 12px; color: var(--franco-text-muted); }
+.as-plata-op[aria-pressed="true"] { border-color: var(--franco-text); background: var(--franco-text); color: var(--franco-bg); }
+.as-plata-op[aria-pressed="true"] span { color: inherit; opacity: 0.85; }
+.as-hoja[data-modo] .as-preguntar { border-top: 1px solid var(--franco-border); }
+
+.as-bandeja-fila { display: flex; gap: 10px; flex: none; }
+.as-bandeja-saltar { flex: 1; min-height: 50px; border: 1.5px solid var(--franco-text); border-radius: 25px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.as-bandeja-fila .as-bandeja-principal { flex: 2; min-height: 50px; font-size: 15px; }
+/* Los pasos dentro del hilo: sus mensajes, sin un segundo scroll. */
+.as-hilo > .as-conv { flex: none; overflow: visible; padding: 0; }

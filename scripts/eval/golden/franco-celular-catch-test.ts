@@ -131,6 +131,38 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!pal || !/90 %/.test(pal) || !/70 deptos más/.test(pal) || !/dividendo sube/.test(pal)) F("4.5 · la palanca no dice hasta dónde llega, cuántos suma y que el dividendo sube");
     // 4.6 · Una sola pregunta de plata al mes: la cuota del pie y el aporte son la misma.
     if (L.PREGUNTA_PLATA_MES !== "¿Cuánto puedes poner de tu bolsillo al mes?" || L.LINEA_YA_DICHA !== "Uso lo mismo que me dijiste para el pie: es tu tope si el arriendo no cubre todo.") F("4.6 · la pregunta de plata al mes no es una sola, con la línea de lo ya dicho");
+
+    // ── 5 · LA PANTALLA (lámina 1–4). Escrita DESPUÉS del código: verificada por mutación ──
+    const app = leer("src/app/explorar/asesoria/asesoria.tsx");
+    const band = leer("src/app/explorar/asesoria/bandeja.tsx");
+    const css = leer("src/app/explorar/asesoria/asesoria.css");
+    // 5.1 · El hilo lleva solo mensajes: la charla va DENTRO del hilo (sin portal) y los chips y botones de los pasos van en la bandeja.
+    if (!/<div className="as-conv as-hilo" data-asesoria="hilo">/.test(app) || !/\{charla\.length > 0 && <Charla items=\{charla\} \/>\}/.test(app) || /createPortal/.test(app)) F("5.1 · el hilo no es su propio contenedor con la charla adentro");
+    const hiloBloque = (app.split('data-asesoria="hilo">')[1] ?? "").split("\n  );")[0];
+    if (/parte="acciones"/.test(hiloBloque) || !/<Gancho parte="hilo"/.test(hiloBloque) || !/<Formula parte="hilo"/.test(hiloBloque)) F("5.1 · el hilo dibuja chips o botones de un paso");
+    // 5.2 · El botón principal del paso va dentro de la bandeja, nunca flotando sobre el texto.
+    if ((band.match(/className="as-principal as-bandeja-principal"/g) ?? []).length !== 2 || !/<Formula parte="acciones"/.test(app) || !/<LupaPaso parte="acciones"/.test(app)) F("5.2 · el botón principal no va dentro de la bandeja");
+    // 5.3 · Encogida: el nombre del paso, lo que falta y «Continuar»; se encoge al enfocar el campo y se abre al tocarla.
+    if (!/data-abierta="0"/.test(band) || !/>Continuar<\/button>/.test(band) || !/alEnfocar=\{\(\) => setBandejaAbierta\(false\)\}/.test(app) || !/onFocus=\{alEnfocar\}/.test(app)) F("5.3 · la bandeja no se encoge al escribir o no tiene «Continuar»");
+    if (!/alAbrir: \(\) => setBandejaAbierta\(true\)/.test(app) || !/useEffect\(\(\) => \{ setCharla\(\[\]\); setBandejaAbierta\(true\);/.test(app)) F("5.3 · la bandeja no se abre al tocarla o al llegar a un paso");
+    // 5.4 · Abierta: el hilo desenfocado detrás; en Dónde, en línea, a la mitad y sin desenfoque.
+    if (!/\.as-bandeja-velo \{[^}]*backdrop-filter: blur\(5px\)/.test(css) || !/<Bandeja \{\.\.\.base\} abierta enLinea/.test(app) || !/\{!enLinea && <div className="as-bandeja-velo"/.test(band)) F("5.4 · la bandeja abierta no desenfoca el hilo, o Dónde no va en línea");
+    if (!/\.as-hoja\[data-modo="conversa"\] \{ height: calc\(100% - 72px/.test(css) || !/data-modo=\{modo\}/.test(app) || !/const modo = e\.paso === "donde" \? "donde" : "conversa";/.test(app) || !/\{modo === "conversa" && <div className="as-raiz as-mapa-velo"/.test(app)) F("5.4 · al conversar el chat no sube a casi toda la pantalla con el mapa desenfocado (o en Dónde sí)");
+    // 5.5 · Las etapas con nombre en vez de «2 de 5».
+    if (!/<Etapas paso=\{e\.paso\} \/>/.test(app) || /textoEtapa\(/.test(app)) F("5.5 · la hoja no muestra las cinco etapas con nombre");
+    // 5.6 · Lo ya respondido como etiquetas que reabren su pregunta.
+    if (!/<Etiquetas items=\{etiquetasDe\(n\)\} alTocar=\{reabrir\} \/>/.test(app) || !/reabrirRef\.current = k; setPreguntaK\(k\); setBandejaAbierta\(true\);/.test(app)) F("5.6 · las etiquetas no reabren su pregunta");
+    // 5.7 · Tus números de a una, con «Pregunta N de 8», saltar en las saltables y el premio en vivo.
+    if (!/meta=\{`Pregunta \$\{nPregunta \+ 1\} de \$\{PREGUNTAS_UNA\.length\}`\}/.test(app) || !/secundario=\{saltable \?/.test(app) || !/premio=\{cfgVivo \? premioEnVivo\(n, cfgVivo\) : null\}/.test(app)) F("5.7 · Tus números no va de a una con su contador, el saltar y el premio");
+    // 5.8 · El campo del monto con teclado numérico y los chips en una fila deslizable de 44 px.
+    if (!/inputMode="numeric"/.test(band) || !/\.as-chip-op \{[^}]*min-height: 44px/.test(css) || !/\.as-fila-chips \{[^}]*overflow-x: auto/.test(css)) F("5.8 · sin teclado numérico o los chips no son una fila deslizable de 44 px");
+    // 5.9 · El puente lo agrega el código tras la respuesta.
+    if (!/puente: puenteTrasRespuesta\(m\.visible, m\.pregunta \?\? null, e\.paso, e\.numeros\)/.test(app) || !/\{x\.puente && <p className="as-puente" data-asesoria="charla-puente">/.test(app)) F("5.9 · el puente no lo agrega el código tras la respuesta");
+    // 5.10 · Dónde: primero «Cerca del metro» y «Donde más rinde», después las comunas; el aporte, en Tus deptos y como filtro con conteo.
+    if (!/ops=\{\[\{ id: "metro", texto: C\.donde\.metro \}, \{ id: "rinde", texto: C\.donde\.rinde \}, \.\.\.comunasDonde/.test(app)) F("5.10 · Dónde no ofrece primero los dos criterios y después las comunas");
+    if (!/<PlataMes valor=/.test(app) || !/conteos=\{conteosMes\}/.test(app) || !/yaDicha=\{yaDichaPlata\}/.test(app)) F("5.10 · el aporte no es la pregunta de plata al mes con cuántos deptos quedan");
+    // 5.11 · El conteo usa la regla por depto.
+    if (!/alcanzaDepto\(x\.precioUF, cap, marcaDe\(x\.avisoId\)\)/.test(app) || !/fetch\("\/api\/asesoria\/tramos"/.test(app)) F("5.11 · el conteo del mapa no usa la regla por depto con las marcas");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

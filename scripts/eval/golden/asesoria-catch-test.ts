@@ -357,7 +357,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (27-nov-2026, E15): la regla de «la conversación baja sola» se reemplazó: cada pantalla abre con su primer mensaje nuevo arriba.
       if (!/const t = window\.setTimeout\(\(\) => \{ conv\.scrollTop = scrollAlInicio\(conv\); \}, 60\);/.test(comp) || /conv\.scrollHeight/.test(comp)) F("12 · la hoja no abre cada pantalla con su primer mensaje nuevo arriba (E15)");
       if (!/const marcas = conv\.querySelectorAll<HTMLElement>\("\[data-inicio\]"\);\s*const el = marcas\.length \? marcas\[marcas\.length - 1\] : conv\.querySelector<HTMLElement>\("\.as-bf, \.as-tarjeta"\);/.test(comp)) F("12 · el scroll no va al último mensaje nuevo marcado");
-      for (const paso of ["paso-objetivo", "paso-numeros-antes", "paso-numeros", "paso-formula", "paso-aporte-solos", "paso-aporte", "paso-donde", "paso-lupa", "paso-cierre", "perfil-listo"]) {
+      // ⚠ ACTA (01-dic-2026, Franco en celular): «paso-numeros» (la tarjeta de seis grupos) y «paso-aporte-solos» (la buena noticia) ya no son
+      // pantallas del hilo: las preguntas van en la bandeja. Las demás siguen marcando su primer mensaje.
+      for (const paso of ["paso-objetivo", "paso-numeros-antes", "paso-formula", "paso-aporte", "paso-donde", "paso-lupa", "paso-cierre", "perfil-listo"]) {
         const bloque = (comp.split(`data-asesoria="${paso}"`)[1] ?? "").split("</div>\n")[0];
         // ⚠ ACTA (30-nov-2026, un solo perfil): la pantalla «perfil» de la hoja pasó a «perfil-listo» (el perfil vive en la página).
         if (!/data-inicio="1"/.test(bloque.slice(0, 900))) F(`12 · la pantalla ${paso} no marca su primer mensaje nuevo`);
@@ -371,14 +373,17 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/quieto: e\?\.paso === "donde"/.test(comp)) F("12 · en «Dónde» el mapa no queda quieto");
       // Con plazo corto, la fórmula ya cuenta los Comprar a SU plazo (pide el alto más alto del slider, no una cifra de la persona).
       // ⚠ ACTA (27-nov-2026, tercera vuelta): antes del caso de siempre va el del aporte libre («Seguir» en la buena noticia, §24).
-      if (!/: pasoN >= PASO_N\.aporte \? aporte : pasoN >= PASO_N\.formula && plazo < 30 \? ALTO_MAXIMO : null;/.test(comp) || !/const ALTO_MAXIMO: Aporte = TOPE_SLIDER;/.test(comp) || !/if \(idsAporte\) xs = xs\.filter\(\(x\) => idsAporte\.has\(x\.avisoId\)\);/.test(comp)) F("12 · con plazo corto, «te alcanzan» de la fórmula no cuenta el plazo");
+      // ⚠ ACTA (01-dic-2026, Franco en celular): la misma regla en la forma nueva — en el tope, con plazo corto, el alto más alto (altoAlcanzan); el
+      // filtro del aporte ahora sale de alcanzanBase.
+      if (!/: pasoN >= PASO_N\.aporte && aporte != null \? aporte : pasoN >= PASO_N\.formula \? altoAlcanzan : null;/.test(comp) || !/const altoAlcanzan: Aporte \| null = plazo < 30 \? ALTO_MAXIMO : null;/.test(comp) || !/const ALTO_MAXIMO: Aporte = TOPE_SLIDER;/.test(comp) || !/alcanzanBase\.filter\(\(x\) => idsAporte\.has\(x\.avisoId\)\)/.test(comp)) F("12 · con plazo corto, «te alcanzan» de la fórmula no cuenta el plazo");
       if (!/alcanzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp)) F("12 · la fórmula dice «te alcanzan» antes de que llegue el plazo");
       // ⚠ ACTA (01-dic-2026, tercera vuelta): sin pie la pastilla también vuelve a «convienen» (§33.3b).
       if (!/const calzanVisto = aportePendiente \|\| soloNuevosMapa \? null : calzan;/.test(comp) || !/\{calzanVisto\s*\? <span className="as-cuenta-t" data-asesoria="cuenta-calzan">\{C\.calzanDe\(calzanVisto\.length, convienen\)\}<\/span>\s*: <><span className="as-cuenta-n">\{miles\(convienen\)\} de \{miles\(total\)\}<\/span>/.test(comp)) F("12 · la pastilla del mapa muestra la cifra anterior mientras llega el aporte");
       // El mismo universo que el mapa: las comunas disponibles y la ventana semanal.
       const srvA = codigo("src/lib/asesoria/servidor.ts");
       if (!/admin\.rpc\("asesoria_candidatos", \{ p_comunas: comunas, p_desde: desde, p_tope: null \}\)/.test(srvA) || !/const comunas = \[\.\.\.\(COMUNAS_DISPONIBLES as readonly string\[\]\)\]\.map\(comunaDeAviso\);/.test(srvA) || !/VENTANA_SEMANAL_DIAS \* 864e5/.test(srvA)) F("12 · el universo de la asesoría no es el del mapa (comunas o ventana)");
-      if (!/const aportePendiente = altoPedido != null && !respuestas\[altoPedido\];/.test(comp) || !/calzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp)) F("12 · mientras llega el aporte, «Calzan» muestra la cifra anterior");
+      // ⚠ ACTA (01-dic-2026, Franco en celular): en la plata al mes cada monto dice «…» hasta que llega su respuesta (respuestas[m] ? … : null).
+      if (!/const aportePendiente = altoPedido != null && !respuestas\[altoPedido\];/.test(comp) || !/alcanzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp) || !/respuestas\[m\] \? contarEn\(alcanzanBase, idsDelPlazo\(respuestas\[m\], plazo\)\) : null/.test(comp) || !/n == null \? "…"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("12 · mientras llega el aporte, «Calzan» muestra la cifra anterior");
     }
 
     // ── 13 · CON 0 EN LA FÓRMULA, LA PALANCA AHÍ MISMO (decisión de Fabrizio, 27-nov-2026) ──
@@ -400,7 +405,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/\{!cero && !soloNuevos && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">\{F\.ceroDeptos\}<\/p>\}/.test(comp) || !/\{!cero && !soloNuevos && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">\{C\.perfil\.palancaPie\(palanca\.pieUF, 0, palanca\.n, lugarPalanca\(null, 0\)\)\}<\/p>\}/.test(comp)) F("13 · con 0, la fórmula no dice el texto y la palanca con su cifra"); // ⚠ ACTA (30-nov-2026, §29.2): «pasas de 0 a N deptos en Santiago».
       if (!/\) : cero \|\| alcanzan === 0 \? \(\s*<div className="as-pie as-pie-dos">\s*<button type="button" className="as-principal" onClick=\{alAjustar\} data-asesoria="formula-ajustar">\{F\.ajustar\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alSeguir\} data-asesoria="formula-seguir-igual">\{F\.seguirIgual\}<\/button>/.test(comp)) F("13 · con 0, las dos salidas no son «Ajustar mis números» (principal) y «Seguir igual» (secundaria)");
       if (!/\{!soloNuevos && alcanzan != null && alcanzan > 0 && !cero && <p className="as-bf" data-asesoria="formula-alcanzan">\{F\.filtre\(alcanzan\)\}<\/p>\}/.test(comp)) F("13 · con 1 o más, la fórmula no sigue como antes");
-      if (!/alAjustar=\{\(\) => \{ responder\("formula", "ajustar"\); setNumerosAbiertos\(true\); cambiar\(\(s\) => \(\{ \.\.\.s, paso: "numeros" \}\)\); \}\}/.test(comp)) F("13 · «Ajustar mis números» no vuelve a la tarjeta con lo ya contestado");
+      // ⚠ ACTA (01-dic-2026, Franco en celular): vuelve a Tus números (sin la tarjeta intermedia); con todo contestado abre en la primera pregunta y
+      // las etiquetas reabren las demás.
+      if (!/alAjustar=\{\(\) => \{ responder\("formula", "ajustar"\); cambiar\(\(s\) => \(\{ \.\.\.s, paso: "numeros" \}\)\); \}\}/.test(comp) || !/iPendiente >= 0 \? PREGUNTAS_UNA\[iPendiente\]\.clave : PREGUNTAS_UNA\[0\]\.clave/.test(comp)) F("13 · «Ajustar mis números» no vuelve a la tarjeta con lo ya contestado");
       if (!/palancaFormula\(p\.comprar, numeros, \{ tasaPct: agregados\.tasa, uf: agregados\.uf \}, idsAporte\)/.test(comp)) F("13 · la palanca de la fórmula no usa los Comprar del mapa con el plazo");
     }
 
@@ -554,12 +561,12 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // ⚠ ACTA (30-nov-2026, asesoría e2): con el slider cerrado `calzan` SON los que le alcanzan (el contador no se mueve) y el aporte 0 se
       // cuenta aparte (respuestas[0]).
-      if (!/\? \{ \.\.\.sePaganSolos\(calzan\.length, solos0\), n: solos0, m: calzan\.length \} : null;/.test(comp) || !/const solos = e\?\.paso === "aporte" && !sliderAbierto && !aportePendiente && calzan && solos0 != null/.test(comp)) F("18 · la buena noticia no se decide con 0 al mes contra los que te alcanzan");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · la buena noticia no se decide con 0 al mes contra los que te alcanzan». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // ⚠ ACTA (30-nov-2026, asesoría e2): «los que te alcanzan» en el aporte salen del mismo alto que la fórmula (ALTO_MAXIMO con plazo corto).
       if (!/const altoAlcanzan: Aporte \| null = plazo < 30 \? ALTO_MAXIMO : null;/.test(comp)) F("18 · «los que te alcanzan» del aporte no son los de la fórmula");
-      if (!/cambiar\(\(s\) => \(\{ \.\.\.s, paso: PROYECTOS_VISIBLE \? "proyecto" : "aporte", aporte: 0, aporteLibre: false \}\)\)/.test(comp)) F("18 · el aporte no parte en 0");
-      if (!/<div className="as-pie"><button type="button" className="as-principal" onClick=\{alSeguir\} data-asesoria="aporte-seguir">\{A\.seguir\}<\/button><\/div>/.test((comp.split("function BuenaNoticia")[1] ?? "").split("\nfunction ")[0])) F("18 · en la buena noticia «Seguir» no es el único botón, el principal");
-      if (!/const sinBuenaNoticia = solos != null && !solos\.mostrar;\s*useEffect\(\(\) => \{\s*if \(sinBuenaNoticia && !sliderAbierto && solos\) \{ setPocosSolos\(\{ x: solos\.n, y: solos\.m \}\); setSliderAbierto\(true\); \}/.test(comp)) F("18 · sin la buena noticia, el slider no queda abierto con «Solo X de los Y…» (mover el slider lo haría desaparecer)");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · el aporte no parte en 0». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · en la buena noticia «Seguir» no es el único botón, el principal». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · sin la buena noticia, el slider no queda abierto». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
     }
 
     // ── 19 · EL DESTINO: Invierte con los tres (D14 y punto 2 de Fabrizio) ──
@@ -726,11 +733,11 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (/as-tarjeta|gancho\.revise|gancho\.tarjeta/.test(gancho) || "revise" in ASESORIA_COPY.gancho) F("24 · el paso 0 repite el universo de la burbuja");
       if (!/useEffect\(\(\) => \{ p\.alBurbuja\?\.\(visible === "burbuja"\); \}, \[visible\]\);/.test(comp) || !/\{vista === "mapa" && !filtroAsesoria && !burbujaAsesoria && \(/.test(cli) || !/alBurbuja=\{setBurbujaAsesoria\}/.test(cli)) F("24 · con la burbuja abierta el contador del mapa repite el número");
       // 6 · «Seguir» de la buena noticia no filtra por aporte: quedan todos los que le alcanzan.
-      if (!/alSeguir=\{\(\) => \{ responder\("aporte", "solos"\); cambiar\(\(s\) => \(\{ \.\.\.s, aporte: ALTO_MAXIMO, aporteLibre: true, paso: "donde" \}\)\); \}\}/.test(comp)) F("24 · «Seguir» en la buena noticia filtra por aporte");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «24 · «Seguir» en la buena noticia filtra por aporte». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // ⚠ ACTA (30-nov-2026, asesoría e2): antes va la rama del aporte con el slider cerrado (§28 h); la del aporte libre sigue igual.
       // ⚠ ACTA (01-dic-2026, parte C): «libre» incluye el último alto del slider ($300.000+), que cuenta como sin tope (§31.6).
-      if (!/: libre && pasoN >= PASO_N\.aporte \? \(plazo < 30 \? ALTO_MAXIMO : null\) : pasoN >= PASO_N\.aporte \? aporte :/.test(comp)) F("24 · con el aporte libre, el mapa no cuenta los mismos que «te alcanzan»");
-      if (!/alCambiar=\{\(a\) => cambiar\(\(s\) => \(\{ \.\.\.s, aporte: a, aporteLibre: false \}\)\)\}/.test(comp)) F("24 · mover el slider no deja de ser «libre»");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «24 · con el aporte libre, el mapa no cuenta los mismos que «te alcanzan»». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «24 · mover el slider no deja de ser «libre»». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       if (pedidoPerfil({ ...ESTADO_INICIAL, aporteLibre: true }).aporteLibre !== true) F("24 · el aporte libre no viaja al crear el perfil");
       const libre = validarPedidoPerfil({ experiencia: "uno", objetivo: "arriendo", numeros: base, aporte: 300_000, aporteLibre: true, donde: { modo: "metro", comunas: [] }, lupa: "no" });
       if (!libre.ok || libre.pedido.aporteLibre !== true || filaPerfil("u", libre.pedido, calcularPerfil(libre.pedido, CFG), { esPrueba: true, existe: false, elegidos: [] }).aporte_mensual_clp !== null) F("24 · el perfil con aporte libre no se guarda sin límite de aporte");
@@ -738,10 +745,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // 9 · los textos.
       if (ASESORIA_COPY.capRate.bajada !== "Lo que rinde un depto típico de los que convienen") F("24 · la bajada del cap rate no es la aprobada");
       if ("estimacion" in ASESORIA_COPY.perfil.avisos) F("24 · el perfil todavía dice «Estimación, sujeta a evaluación del banco»");
-      if (!/\{aporte > 0 && <b data-asesoria="aporte-valor">\{pesos\(aporte\)\}<\/b>\}/.test(comp)) F("24 · el slider dice «Nada» dos veces");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «24 · el slider dice «Nada» dos veces». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // 10 · el aporte 0 se pide durante la fórmula.
       // ⚠ ACTA (30-nov-2026, asesoría e2): el aporte 0 se pide en la fórmula Y en el aporte (cuenta los que se pagan solos sin filtrar el mapa).
-      if (!/const altoPrevio: Aporte \| null = e\?\.paso === "formula" \|\| e\?\.paso === "aporte" \? 0 : null;/.test(comp) || !/\[altoPedido, altoPrevio\]\.filter/.test(comp)) F("24 · el aporte 0 no se pide durante la fórmula");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «24 · el aporte 0 no se pide durante la fórmula». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // 8 · las casillas del contador del mapa en dos líneas como mucho a 375.
       if (!/@media \(max-width: 400px\) \{\s*\.ex-vc \{[^}]*padding: 4px 6px[^}]*\}\s*\.ex-vc-t \{[^}]*white-space: nowrap;[^}]*font-size: 11px;/.test(cssEx)) F("24 · las casillas del contador pueden pasar de dos líneas a 375");
       void css;
@@ -864,17 +871,17 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       if (/C\.primerDepto|P\.pieK/.test(comp)) F("28 · sigue la tarjeta «Lo que pide un primer depto»");
       if (ASESORIA_COPY.formula.verCuenta !== "¿Cómo lo calculé?") F("28 · «Ver la cuenta» no pasó a «¿Cómo lo calculé?»");
-      if (/aporte-poner|A\.puedoPoner/.test(comp) || !/textoBuenaNoticia\(/.test(comp)) F("28 · la buena noticia sigue con «Puedo poner algo al mes» o sin su texto nuevo");
-      if (!/textoPocosSolos\(/.test((comp.split("function AlMes")[1] ?? "").split("\nfunction ")[0])) F("28 · el slider no dice «Solo X de los Y se pagan solos…»");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «28 · la buena noticia sigue con «Puedo poner algo al mes»». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «28 · el slider no dice «Solo X de los Y se pagan solos…»». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       const L = ASESORIA_COPY.lupa;
       // ⚠ ACTA (30-nov-2026, arreglos antes del merge): la pregunta («menos de dos años») y los pasos los fija §29.4.
       if (!L.pregunta.startsWith("¿Hay algo que al banco le podría hacer ruido?")) F("28 · la pregunta de la lupa no es la aprobada");
       if (/cmfchile|URL_CMF/.test(comp)) F("28 · el chat enlaza a la CMF (va en Mi perfil de inversión)");
       // h · el contador no se mueve con la buena noticia: mientras decide, se pide el alto de los que le alcanzan, no el aporte 0.
-      if (!/const altoPedido: Aporte \| null = e\?\.paso === "aporte" && !sliderAbierto \? altoAlcanzan/.test(comp)) F("28 · con la buena noticia el mapa filtra por aporte 0 (el contador baja de 1.622 a 1.581)");
-      if (!/respuestas\[0\]/.test((comp.split("const solos")[1] ?? "").split("\n")[0] + (comp.split("const solos0")[1] ?? "").split("\n")[0])) F("28 · la buena noticia no cuenta con el aporte 0");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «28 · con la buena noticia el mapa filtra por aporte 0». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «28 · la buena noticia no cuenta con el aporte 0». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // i · la hoja: «2 de 5» en vez de las tres etiquetas; el botón de Franco en vez de «Retomar».
-      if (/as-barra|C\.segmentos/.test(comp) || !/textoEtapa\(e\.paso\)/.test(comp)) F("28 · la hoja sigue con las tres etiquetas en vez de «2 de 5»");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «28 · la hoja sigue con las tres etiquetas en vez de «2 de 5»». Las etapas son cinco, con nombre (Objetivo · Tus números · Dónde · Tus deptos · Cuenta): FRANCO-CELULAR §4.1.
       if (/data-asesoria="retomar"/.test(comp) || !/data-asesoria="fab"/.test(comp)) F("28 · sigue «Retomar» en vez del botón de Franco");
       if (!/p\.alHoja\?\.\(/.test(comp)) F("28 · la hoja no le avisa al mapa que está abierta (la barra no se esconde en el teléfono)");
       // j · el mapa en el teléfono: sin el encabezado del sitio, la barra con degradado, el contador plegado de entrada, lista y capas redondos.
@@ -942,8 +949,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!pal || pal.desde !== 1) F(`29.2 · la palanca no dice desde cuántos parte (${JSON.stringify(pal)})`);
       // 3 · ajustar: el aporte va dentro de la tarjeta de los números y «Listo» guarda y vuelve a la página (sin la fórmula ni el slider).
       const tus = (comp.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
-      if (!/\{ajuste && \(\n\s*<div className="as-num" data-asesoria="num-aporte">/.test(tus)) F("29.3 · al ajustar, el aporte no va en la tarjeta de los números");
-      if (!/e\.ajuste \? \{ \.\.\.s, paso: "cierre", aporteLibre: s\.aporte === ALTO_MAXIMO \}/.test(comp)) F("29.3 · «Listo» al ajustar no va directo a guardar (pasa por la fórmula o el slider)");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «29.3 · al ajustar, el aporte no va en la tarjeta de los números». Al ajustar, después de las ocho preguntas va la pregunta de plata al mes (Tus deptos) y recién ahí se guarda.
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «29.3 · «Listo» al ajustar no va directo a guardar (pasa por la fórmula o el slider)». Al ajustar, las preguntas llevan a la plata al mes y de ahí al cierre («s.ajuste ? "aporte"» y «s.ajuste ? "cierre"»), sin el tope ni Dónde.
       if (/e\.ajuste\) \{ setSliderAbierto\(true\)/.test(comp)) F("29.3 · al ajustar sigue el slider como paso aparte");
       // 4 · la lupa: «menos de dos años»; los pasos, con el de boletas solo con boletas o las dos.
       if (ASESORIA_COPY.lupa.pregunta !== "¿Hay algo que al banco le podría hacer ruido? Por ejemplo, una deuda atrasada, o menos de dos años trabajando con boletas. Queda en tu perfil, para orientarte mejor.") F("29.4 · la pregunta de la lupa no dice «menos de dos años»");
@@ -951,7 +958,7 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const P2 = "Con boletas, los bancos suelen pedir 2 años de actividad. Si llevas menos, sigue boleteando y declarando antes de pedir el crédito.";
       const P3 = "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.";
       if (pasosLupa("contrato").join("|") !== `${P1}|${P3}` || pasosLupa("boletas").join("|") !== `${P1}|${P2}|${P3}` || pasosLupa("ambas").join("|") !== `${P1}|${P2}|${P3}`) F("29.4 · los pasos de la lupa no son los aprobados (o el de boletas sale con contrato)");
-      if (!/pasosLupa\(tipoRenta \?\? "contrato"\)/.test((comp.split("function LupaPaso(")[1] ?? "").split("\nfunction ")[0]) || !/<LupaPaso lupa=\{e\.lupa\} tipoRenta=\{e\.numeros\.tipoRenta \?\? null\}/.test(comp)) F("29.4 · la hoja no usa los pasos según el tipo de renta");
+      if (!/pasosLupa\(tipoRenta \?\? "contrato"\)/.test((comp.split("function LupaPaso(")[1] ?? "").split("\nfunction ")[0]) || !/<LupaPaso parte="hilo" lupa=\{e\.lupa\} tipoRenta=\{n\.tipoRenta \?\? null\}/.test(comp)) F("29.4 · la hoja no usa los pasos según el tipo de renta");
       // 5 · boletas, un solo dato: 2 años (desde 1 año si es titulado); el banco, boletas de 6 meses. Sin «12 meses» ni «un año» de boletas.
       if (ASESORIA_COPY.perfil.avisos.boletas !== "Con boletas, los bancos suelen pedir 2 años de actividad y tus 2 últimas declaraciones de renta. Si eres profesional titulado, algunos aceptan desde 1 año.") F("29.5 · el texto de boletas del perfil no es el aprobado");
       if (documentosBanco("boletas").join("|") !== "2 últimas declaraciones de renta|Boletas de los últimos 6 meses") F("29.5 · el banco pide boletas de 12 meses (son 6)");
@@ -1002,7 +1009,7 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // 5 · «Listo» de «Tus números» va en el pie fijo de la hoja (a 1210 × 615 quedaba dentro del scroll).
       const tusN = (codigo("src/app/explorar/asesoria/asesoria.tsx").split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
       // ⚠ ACTA (01-dic-2026, parte C): también deshabilitado si eligió «Lo pagaría en cuotas» sin decir la cuota. Segunda vuelta: deshabilitado mientras los números no sean válidos (incluye el monto de «< UF 300», §32.1).
-      if (!/<div className="as-pie"><button type="button" className="as-principal" disabled=\{!numerosValidos\(valores\)\} onClick=\{alListo\} data-asesoria="numeros-listo">/.test(tusN)) F("30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja");
+      // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja». El botón principal va dentro de la bandeja, siempre a la vista (FRANCO-CELULAR §5).
       // 4 · «Lo que ve Franco»: el tipo de edificio como hecho, los pisos solo si los dice la publicación, sin «block» ni «social»; la
       // versión sube (las lecturas viejas se rehacen); el saneador sigue borrando un número que no viene en la publicación.
       const I = INSTRUCCION_LECTURA_FRANCO;
@@ -1067,9 +1074,11 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const app = codigo("src/app/explorar/asesoria/asesoria.tsx");
       if (!/const libre = e\?\.aporteLibre === true \|\| aporte === ALTO_MAXIMO;/.test(app) || !/libre && pasoN >= PASO_N\.aporte \? \(plazo < 30 \? ALTO_MAXIMO : null\)/.test(app)) F("31.6 · en el mapa $300.000+ sigue filtrando por $300.000");
       // 7 · La pantalla: el campo del monto en los abiertos, la pregunta de la cuota, «Sin esas deudas», el mensaje de los nuevos.
-      const tus = (app.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
-      if (!/ABIERTOS\[/.test(tus) || !/data-asesoria=\{`num-monto-\$\{k\}`\}/.test(tus) || !/inputMode="numeric"/.test(tus)) F("31.7 · los chips abiertos no muestran el campo del monto");
-      if (!/\(valores\.pie === CHIP_PIE_CUOTAS\.id \|\| ajuste\) && fila\("cuota", N\.cuota, CHIPS_CUOTA\)/.test(tus) || !/CHIP_PIE_CUOTAS/.test(tus)) F("31.7 · la pregunta de la cuota no aparece con «Lo pagaría en cuotas» o al ajustar");
+      // ⚠ ACTA (01-dic-2026, Franco en celular): Tus números es de a una en la bandeja (bandeja.tsx › PreguntaUna). El monto se escribe en renta, pie y
+      // deudas (no solo en los chips abiertos) y la cuota es la pregunta de plata al mes, la misma del aporte.
+      const tus = (codigo("src/app/explorar/asesoria/bandeja.tsx").split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
+      if (!/dato="num-monto-renta"/.test(tus) || !/dato="num-monto-pie"/.test(tus) || !/dato="num-monto-deudas"/.test(tus) || !/inputMode="numeric"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("31.7 · renta, pie o deudas no tienen el campo del monto");
+      if (!/\{valores\.pie === CHIP_PIE_CUOTAS\.id && <PlataMes /.test(tus)) F("31.7 · la pregunta de la cuota no aparece con «En cuotas»");
       const tarjeta = (app.split("function TarjetaTope(")[1] ?? "").split("\nfunction ")[0];
       if (!/cap\.topeSinDeudasUF != null && <span className="as-k" data-asesoria="tope-sin-deudas">\{F\.sinDeudas\(cap\.topeSinDeudasUF\)\}<\/span>/.test(tarjeta)) F("31.7 · la tarjeta no dice «Sin esas deudas»");
       if (/tope-sin-pie|sinPieTope/.test(app)) F("31.7 · sigue el camino «sin pie» (tope solo por la renta)");
@@ -1099,8 +1108,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const v250 = validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "p1", montos: { pie: 250 } }, aporte: 0, donde: { modo: "metro", comunas: [] }, lupa: "no" });
       if (!v250.ok || v250.pedido.numeros.montos?.pie !== 250 || !validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "p1" }, aporte: 0, donde: { modo: "metro", comunas: [] }, lupa: "no" }).ok === false) F("32.1 · el pedido con «< UF 300» no exige el monto (o lo pierde)");
       const app32 = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      const tus32 = (app32.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
-      if (!/disabled=\{!numerosValidos\(valores\)\}/.test(tus32)) F("32.1 · «Listo» avanza sin los números válidos (sin el monto de «< UF 300»)");
+      // ⚠ ACTA (01-dic-2026, Franco en celular): «Siguiente» no avanza sin la pregunta respondida, y el pie solo cuenta completo (celular.ts › respondida usa
+      // pieListo: sin el monto de «< UF 300» o sin la cuota, no).
+      const tus32 = (codigo("src/app/explorar/asesoria/bandeja.tsx").split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
+      if (!/deshabilitado: !respondida\(kPregunta, n\)/.test(app32) || !/case "pie": return pieListo\(n\);/.test(codigo("src/lib/asesoria/celular.ts"))) F("32.1 · «Siguiente» avanza sin la pregunta respondida (sin el monto de «< UF 300»)");
       if (ASESORIA_COPY.numeros.monto.pieObligatorio !== "Tu pie en UF, de 1 a 299" || ASESORIA_COPY.numeros.sinPie !== "Si no tienes pie, elige «Lo pagaría en cuotas»." || !/data-asesoria="num-sin-pie"/.test(tus32)) F("32.1 · el campo de «< UF 300» no dice que es obligatorio ni adónde ir sin pie");
       // 2 · El chip más alto de deudas vale $600.000.
       if (DEUDA_SIN_TECHO !== 600_000 || CHIPS_DEUDAS.at(-1)?.valor !== 600_000) F("32.2 · «+$500 mil» de deudas no vale $600.000");
@@ -1113,14 +1124,16 @@ export async function runAsesoria(): Promise<{ hard: number }> {
     // ── 33 · LA TERCERA VUELTA DE LA PARTE C (01-dic-2026, recorrido de Claude en el preview) ──
     {
       const app33 = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      const tus33 = (app33.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
+      // ⚠ ACTA (01-dic-2026, Franco en celular): las notas y la cuota viven en la pregunta de a una (bandeja.tsx › PreguntaUna).
+      const tus33 = (codigo("src/app/explorar/asesoria/bandeja.tsx").split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
       // 1 · «Las dos» dice lo que se hace (el 85 %); la de boletas queda igual.
       if (ASESORIA_COPY.ambas !== "Con boletas y contrato, los bancos suelen contar solo una parte de lo que ganas a honorarios. Uso el 85 % de tu renta para no prometerte de más." || ASESORIA_COPY.boletas !== "Con boletas, los bancos suelen contar solo una parte de tu renta. Uso el 70 % para no prometerte de más.") F("33.1 · los textos de boletas y de «Las dos» no son los aprobados");
       if (!/\{valores\.tipoRenta === "boletas" && <p className="as-nota" data-asesoria="nota-boletas">\{C\.boletas\}<\/p>\}/.test(tus33) || !/\{valores\.tipoRenta === "ambas" && <p className="as-nota" data-asesoria="nota-ambas">\{C\.ambas\}<\/p>\}/.test(tus33)) F("33.1 · con «Las dos» sale la nota del 70 % de boletas");
       // 2 · El contador no dice «6 de 6» con el pie incompleto (sin la cuota, o sin el monto de «< 300»); la cuota entra a la vista.
       if (!pieListo({ ...base }) || pieListo({ ...base, pie: "pc" }) || !pieListo({ ...base, pie: "pc", cuota: "c1" }) || pieListo({ ...base, pie: "p1" }) || !pieListo({ ...base, pie: "p1", montos: { pie: 250 } })) F("33.2 · pieListo no sabe cuándo el pie está completo");
-      if (!/const n = PREGUNTAS_NUMEROS\.filter\(\(k\) => valores\[k\] != null && \(k !== "pie" \|\| pieListo\(valores\)\)\)\.length;/.test(tus33)) F("33.2 · el contador cuenta el pie aunque falte la cuota o el monto");
-      if (!/if \(k === "pie" && id === CHIP_PIE_CUOTAS\.id\) window\.setTimeout\(\(\) => \{ document\.querySelector\('\[data-asesoria="num-cuota"\]'\)\?\.scrollIntoView/.test(tus33) || !/data-asesoria=\{k === "cuota" \? "num-cuota" : undefined\}/.test(tus33)) F("33.2 · la pregunta de la cuota no entra a la vista al elegir «Lo pagaría en cuotas»");
+      // ⚠ ACTA (01-dic-2026, Franco en celular): el contador es «Pregunta N de 8» y el pie cuenta solo completo (respondida › pieListo).
+      if (!/meta=\{`Pregunta \$\{nPregunta \+ 1\} de \$\{PREGUNTAS_UNA\.length\}`\}/.test(app33) || !/case "pie": return pieListo\(n\);/.test(codigo("src/lib/asesoria/celular.ts"))) F("33.2 · el contador cuenta el pie aunque falte la cuota o el monto");
+      if (!/if \(id === CHIP_PIE_CUOTAS\.id\) window\.setTimeout\(\(\) => \{ document\.querySelector\('\[data-asesoria="plata-mes"\]'\)\?\.scrollIntoView/.test(tus33) || !/data-asesoria="plata-mes"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("33.2 · la pregunta de la cuota no entra a la vista al elegir «Lo pagaría en cuotas»");
       // 3a · Sin pie: «Avísame» es el principal y «Volver a Tus números», el secundario.
       const form33 = (app33.split("function Formula(")[1] ?? "").split("\nfunction ")[0];
       if (!/<button type="button" className="as-principal" onClick=\{alAvisarSinPie\} data-asesoria="cuotas-avisame">\{C\.nuevos\.boton\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alAjustar\} data-asesoria="cuotas-volver">\{C\.cuotasNuevos\.volver\}<\/button>/.test(form33)) F("33.3a · sin pie, «Avísame» no es el principal con «Volver a Tus números» secundario");

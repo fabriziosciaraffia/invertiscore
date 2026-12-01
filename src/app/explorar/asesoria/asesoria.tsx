@@ -16,32 +16,37 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import "./asesoria.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { CONTACTO_EQUIPO, LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
 import type { PinMapa } from "@/lib/explorar/portal";
 import type { ConteoClases } from "@/lib/explorar/mapa-todos";
 import { cargarReferencias, type DatosComunas } from "@/lib/explorar/capas-referencia";
 import {
-  APORTES, BARRAS_N, BARRAS_PASO, idsDelPlazo, sePaganSolos, type Aporte, type PlazoMascara, type RespuestaAporte,
+  APORTES, idsDelPlazo, type Aporte, type PlazoMascara, type RespuestaAporte,
 } from "@/lib/asesoria/aporte";
 import {
-  ABIERTOS, pieListo, CHIP_PIE_CUOTAS, CHIPS_CUOTA, CHIPS_DEUDAS, CHIPS_EDAD, CHIPS_PIE, CHIPS_PREAPROBACION, CHIPS_RENTA, CHIPS_TIPO_RENTA, PREGUNTAS_NUMEROS,
-  capacidad, edadDeChip, numerosValidos, topeConMasPie, type Capacidad, type ClaveMonto, type Numeros, type TipoRenta,
+  CHIP_PIE_CUOTAS, CHIPS_DEUDAS, CHIPS_PIE, CHIPS_RENTA,
+  capacidad, edadDeChip, numerosValidos, topeConMasPie, type Capacidad, type Numeros, type TipoRenta,
 } from "@/lib/asesoria/capacidad";
 import { ASESORIA_COPY as C, miles, pesos, uf as fUF } from "@/lib/asesoria/copy";
 import {
   CLAVE_ESTADO, ESTADO_INICIAL, PROYECTOS_VISIBLE, estadoParaCuenta, guardarEstado, huellaCuenta, leerEstado, listoParaPerfil, pedidoPerfil,
-  type EstadoAsesoria, type Lupa, type ModoDonde, type Paso,
+  type EstadoAsesoria, type Lupa, type Paso,
 } from "@/lib/asesoria/estado";
 import { EVENTOS_ASESORIA, propsBase, propsPaso } from "@/lib/asesoria/eventos";
 import { cercaDelMetro, comunaEn, comunasQueMasRinden } from "@/lib/asesoria/lugar";
 import { palancaFormula } from "@/lib/asesoria/palanca";
 import {
-  PARAM_ABRIR, PARAM_AJUSTE, URL_MI_PERFIL, MI_PERFIL_COPY, lugarPalanca, pasosLupa, textoBuenaNoticia, textoEtapa, textoPocosSolos, trasLaLupa,
+  PARAM_ABRIR, PARAM_AJUSTE, URL_MI_PERFIL, MI_PERFIL_COPY, lugarPalanca, pasosLupa, trasLaLupa,
 } from "@/lib/asesoria/mi-perfil";
 import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
 import { MarcaF } from "@/components/chrome/MarcaF";
+import { Bandeja, Etapas, Etiquetas, FilaChips, MONTOS_MES, PlataMes, PreguntaUna, type Etiqueta } from "./bandeja";
+import {
+  ORDEN, PREGUNTAS_NUMEROS as PREGUNTAS_UNA, faltaDe, lineaTope, palancaFinanciamiento, pendiente, premioEnVivo, puenteTrasRespuesta, respondida, type ClavePregunta,
+} from "@/lib/asesoria/celular";
+import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
+import { chipDeMonto, type Financiamiento } from "@/lib/asesoria/capacidad";
 import type { MarcasMapa } from "../mapa-explorar";
 
 /** `quieto`: en «Dónde» el mapa no se reencuadra mientras se tocan comunas (saltaría bajo el dedo). `cerrada`: la hoja está cerrada y
@@ -100,12 +105,15 @@ export function Asesoria(p: {
   const [agregados, setAgregados] = useState<Agregados | null>(null);
   const [respuestas, setRespuestas] = useState<Record<number, RespuestaAporte>>({});
   const [topado, setTopado] = useState(false);
-  const [numerosAbiertos, setNumerosAbiertos] = useState(false);
-  // El slider del aporte: abierto solo cuando se pagan solos menos de 8 de cada 10, y siempre al ajustar (asesoría e2, 30-nov-2026).
-  const [sliderAbierto, setSliderAbierto] = useState(false);
-  // «Solo X de los Y se pagan solos» (asesoría e2): las dos cifras del momento en que se decidió abrir el slider.
-  const [pocosSolos, setPocosSolos] = useState<{ x: number; y: number } | null>(null);
   const [comunas, setComunas] = useState<DatosComunas | null>(null);
+  // LA BANDEJA (01-dic-2026): abierta al llegar a un paso; se encoge al escribir una pregunta y se abre al tocarla o con «Continuar».
+  const [bandejaAbierta, setBandejaAbierta] = useState(true);
+  // La pregunta de Tus números reabierta desde una etiqueta (null = la primera sin responder).
+  const [preguntaK, setPreguntaK] = useState<ClavePregunta | null>(null);
+  // Las marcas de Comprar al 15 % y al 10 % (Parte A): se piden una vez, cuando hace falta (85 % o 90 %, o para la palanca).
+  const [marcasTramos, setMarcasTramos] = useState<Map<string, number> | null>(null);
+  const pidioMarcas = useRef(false);
+  const reabrirRef = useRef<ClavePregunta | null>(null);
   const [burbujaVista, setBurbujaVista] = useState(false);
   const pedidas = useRef(new Set<number>());
   // EL AVISO DE COOKIES (paseo del 27-nov-2026): es fijo abajo y tapaba el botón principal. Mientras se vea, la asesoría sube lo que mide.
@@ -158,7 +166,6 @@ export function Asesoria(p: {
       // tarjeta de números (paseo del 30-nov-2026). Si no llegan, queda el de siempre.
       void fetch("/api/asesoria/perfil", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: Partial<EstadoAsesoria> | null) => {
         if (!d) { setE(x); return; }
-        setNumerosAbiertos(true);
         // El aporte libre va en el tope del slider de la tarjeta («$300.000+»); «Listo» lo vuelve a leer así (§29.3).
         cambiar(() => ({ ...ESTADO_INICIAL, ...d, aporte: d.aporteLibre ? ALTO_MAXIMO : d.aporte ?? 0, paso: "numeros", cerrada: false, ajuste: true, sinFiltro: false }));
       }).catch(() => setE(x));
@@ -221,14 +228,16 @@ export function Asesoria(p: {
   const altoAlcanzan: Aporte | null = plazo < 30 ? ALTO_MAXIMO : null;
   // «$300.000+» CUENTA COMO SIN TOPE (parte C, 01-dic-2026, decisión de Fabrizio): el último alto del slider no filtra en $300.000.
   const libre = e?.aporteLibre === true || aporte === ALTO_MAXIMO;
-  const altoPedido: Aporte | null = e?.paso === "aporte" && !sliderAbierto ? altoAlcanzan
-    : libre && pasoN >= PASO_N.aporte ? (plazo < 30 ? ALTO_MAXIMO : null) : pasoN >= PASO_N.aporte ? aporte : pasoN >= PASO_N.formula && plazo < 30 ? ALTO_MAXIMO : null;
-  // El aporte 0 se pide ya en la fórmula, para que la buena noticia no espere (tercera vuelta, punto 10), y en el aporte.
-  const altoPrevio: Aporte | null = e?.paso === "formula" || e?.paso === "aporte" ? 0 : null;
+  // EL APORTE ES UN FILTRO QUE LA PERSONA MANEJA (Franco en celular, 01-dic-2026): en Tus deptos, con cada monto, cuántos quedan. En
+  // Dónde el contador muestra todos los que le alcanzan, sin ese filtro (el aporte va después). Sin monto elegido, sin filtro.
+  const altoPedido: Aporte | null = libre && pasoN >= PASO_N.aporte ? (plazo < 30 ? ALTO_MAXIMO : null)
+    : pasoN >= PASO_N.aporte && aporte != null ? aporte : pasoN >= PASO_N.formula ? altoAlcanzan : null;
+  // En Tus deptos se piden los montos de la pregunta (para decir cuántos quedan con cada uno).
+  const altosDeLaPregunta: Aporte[] = e?.paso === "aporte" ? (MONTOS_MES.filter((m) => m < ALTO_MAXIMO) as Aporte[]) : [];
 
   // El aporte: un alto del slider por pedido, con su respuesta recordada.
   useEffect(() => {
-    const faltan = [altoPedido, altoPrevio].filter((a): a is Aporte => a != null && !respuestas[a] && !pedidas.current.has(a));
+    const faltan = [altoPedido, ...altosDeLaPregunta].filter((a): a is Aporte => a != null && !respuestas[a] && !pedidas.current.has(a));
     if (!faltan.length) return;
     const t = window.setTimeout(() => {
       for (const alto of faltan) {
@@ -244,7 +253,8 @@ export function Asesoria(p: {
       }
     }, 250);
     return () => window.clearTimeout(t);
-  }, [altoPedido, altoPrevio, respuestas]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [altoPedido, e?.paso, respuestas]);
 
   // ── LO QUE CALZA, en el navegador ──
   const idsAporte = altoPedido != null && respuestas[altoPedido] ? idsDelPlazo(respuestas[altoPedido], plazo) : null;
@@ -254,13 +264,26 @@ export function Asesoria(p: {
     if (d.modo === "metro") return (x: PinMapa) => cercaDelMetro(x);
     return d.comunas.length ? (x: PinMapa) => d.comunas.includes(x.comuna) : null;
   }, [e?.donde]);
-  const calzan = useMemo((): PinMapa[] | null => {
+  // LA REGLA POR DEPTO (Parte A, 01-dic-2026): con 80 % es la de siempre; con 85 % o 90 %, cada depto con el tramo que el pie cubre y,
+  // al 15 % o al 10 %, solo si sigue siendo Comprar con ese pie. Las marcas son a 30 años: con un plazo menor, solo el 20 %.
+  const marcaDe = useCallback((id: string) => (plazo === 30 ? marcasTramos?.get(id) : undefined), [plazo, marcasTramos]);
+  const alcanzanBase = useMemo((): PinMapa[] | null => {
     if (!cap || pasoN < PASO_N.formula) return null;
-    let xs = p.comprar.filter((x) => x.precioUF <= cap.topeUF);
-    if (idsAporte) xs = xs.filter((x) => idsAporte.has(x.avisoId));
+    let xs = p.comprar.filter((x) => alcanzaDepto(x.precioUF, cap, marcaDe(x.avisoId)));
     if (pasoN >= PASO_N.donde && enLugar) xs = xs.filter(enLugar);
     return xs;
-  }, [cap, pasoN, p.comprar, idsAporte, enLugar]);
+  }, [cap, pasoN, p.comprar, enLugar, marcaDe]);
+  const calzan = useMemo((): PinMapa[] | null => (alcanzanBase && idsAporte ? alcanzanBase.filter((x) => idsAporte.has(x.avisoId)) : alcanzanBase), [alcanzanBase, idsAporte]);
+  const comunasDonde = useMemo(() => comunasTop(calzan), [calzan]);
+  // Las marcas se piden cuando el financiamiento es mayor que 80 % o para ver si la palanca suma (en el tope, a 30 años).
+  useEffect(() => {
+    if (pidioMarcas.current || !cap || plazo !== 30 || !(cap.financiamiento > 80 || e?.paso === "formula")) return;
+    pidioMarcas.current = true;
+    void fetch("/api/asesoria/tramos", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: { i: string[]; m: number[] } | null) => {
+      if (d) setMarcasTramos(new Map(d.i.map((id, k) => [id, d.m[k]])));
+      else pidioMarcas.current = false;
+    }).catch(() => { pidioMarcas.current = false; });
+  }, [cap, plazo, e?.paso]);
   // Mientras no llega la respuesta del alto elegido, «Calzan» dice «…»: la cifra anterior no es la de este alto (paseo del 27-nov-2026).
   const aportePendiente = altoPedido != null && !respuestas[altoPedido];
   const convienen = p.conteo?.comprar ?? p.comprar.length;
@@ -270,16 +293,23 @@ export function Asesoria(p: {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [e?.paso, cap, numeros, agregados, aportePendiente, calzan, p.comprar]);
   const total = p.conteo ? p.conteo.comprar + p.conteo.ajustar + p.conteo.no : null;
-  // LA BUENA NOTICIA DEL APORTE (C7): con el slider cerrado, `calzan` son los que le alcanzan; de ellos, ¿cuántos se pagan solos (0 al mes)?
-  const solos0 = e?.paso === "aporte" && calzan && respuestas[0] ? contarEn(calzan, idsDelPlazo(respuestas[0], plazo)) : null;
-  const solos = e?.paso === "aporte" && !sliderAbierto && !aportePendiente && calzan && solos0 != null
-    ? { ...sePaganSolos(calzan.length, solos0), n: solos0, m: calzan.length } : null;
-  // Sin la buena noticia, el slider queda abierto con «Solo X de los Y…»: moverlo ya no vuelve a decidir (se decide una vez, con 0 al mes).
-  const sinBuenaNoticia = solos != null && !solos.mostrar;
-  useEffect(() => {
-    if (sinBuenaNoticia && !sliderAbierto && solos) { setPocosSolos({ x: solos.n, y: solos.m }); setSliderAbierto(true); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sinBuenaNoticia, sliderAbierto]);
+  // LA PALANCA DEL FINANCIAMIENTO (Parte A): cuántos alcanzan con 80, 85 y 90 %; solo se dice si un financiamiento mayor suma deptos.
+  const palancaFin = useMemo(() => {
+    if (e?.paso !== "formula" || !numeros || !agregados || !marcasTramos || plazo !== 30) return null;
+    const conteos: Partial<Record<Financiamiento, number>> = {};
+    for (const fin of [80, 85, 90] as const) {
+      const c = capacidad({ ...numeros, financiamiento: fin }, { tasaPct: agregados.tasa, uf: agregados.uf });
+      conteos[fin] = p.comprar.filter((x) => alcanzaDepto(x.precioUF, c, marcasTramos.get(x.avisoId))).length;
+    }
+    return palancaFinanciamiento({ actual: numeros.financiamiento ?? 80, conteos });
+  }, [e?.paso, numeros, agregados, marcasTramos, plazo, p.comprar]);
+  // Con cada monto de la pregunta de plata al mes, cuántos quedan (los que le alcanzan en sus zonas, filtrados por ese monto).
+  const conteosMes = useMemo(() => {
+    if (e?.paso !== "aporte" || !alcanzanBase) return null;
+    const out: Partial<Record<number, number | null>> = {};
+    for (const m of MONTOS_MES) out[m] = m >= ALTO_MAXIMO ? alcanzanBase.length : respuestas[m] ? contarEn(alcanzanBase, idsDelPlazo(respuestas[m], plazo)) : null;
+    return out;
+  }, [e?.paso, alcanzanBase, respuestas, plazo]);
 
   // El filtro del mapa: los que calzan y, en «Dónde», las marcas. En el perfil, sus deptos. Sin filtro si la persona lo quitó (F22).
   const filtroQuitado = e?.sinFiltro === true && visible === "chica";
@@ -360,7 +390,7 @@ export function Asesoria(p: {
   // CADA PANTALLA ABRE CON SU PRIMER MENSAJE NUEVO ARRIBA (E15, decisión de Fabrizio del 27-nov-2026; reemplaza a «la conversación baja
   // sola»): el primer mensaje de Franco de lo nuevo —el marcado `data-inicio`, el último de los marcados si hay varios— queda arriba de
   // la hoja. Si todo cabe, no se mueve nada.
-  const pasoVisto = `${e?.paso ?? ""}|${numerosAbiertos}|${e?.lupa ?? ""}|${e?.cerrada ? 1 : 0}|${sliderAbierto ? 1 : 0}|${solos ? 1 : 0}`;
+  const pasoVisto = `${e?.paso ?? ""}|${e?.lupa ?? ""}|${e?.cerrada ? 1 : 0}`;
   useEffect(() => {
     const conv = hojaRef.current?.querySelector<HTMLElement>(".as-conv");
     if (!conv) return;
@@ -401,22 +431,14 @@ export function Asesoria(p: {
   // es un mensaje más del chat, escrito mientras llega; al terminar, el paso sigue ahí con su pregunta y sus botones. A los 8 s (más
   // uno de margen) se corta: Franco dice que no pudo y el recorrido sigue. Los botones del paso no pasan por la IA.
   const [charla, setCharla] = useState<ItemCharla[]>([]);
-  const [host, setHost] = useState<HTMLElement | null>(null);
   const charlaVisible = !!e && visible === "abierta" && e.paso !== "perfil" && e.paso !== "cierre";
-  useEffect(() => { setCharla([]); }, [e?.paso]);
-  // El hilo va DENTRO del chat del paso (al final de su .as-conv), no en otra caja: así se lee como una conversación.
-  useEffect(() => {
-    const conv = hojaRef.current?.querySelector<HTMLElement>(".as-conv");
-    if (!conv) { setHost(null); return; }
-    let div = conv.querySelector<HTMLElement>(":scope > .as-charla");
-    if (!div) { div = document.createElement("div"); div.className = "as-charla"; conv.appendChild(div); }
-    setHost(div);
-  }, [e?.paso, numerosAbiertos, visible, charla.length]);
+  useEffect(() => { setCharla([]); setBandejaAbierta(true); setPreguntaK(reabrirRef.current); reabrirRef.current = null; }, [e?.paso]);
+  // El hilo es su propio contenedor (Franco en celular, 01-dic-2026): la charla se dibuja dentro, sin portal.
   const preguntar = async (q: string) => {
     if (!e) return;
     const id = Date.now();
     setCharla((xs) => [...xs, { id, q, a: "", estado: "escribiendo" }]);
-    const poner = (a: string, estado: ItemCharla["estado"], fin?: { vuelta: string | null; contacto: boolean }) =>
+    const poner = (a: string, estado: ItemCharla["estado"], fin?: { vuelta: string | null; contacto: boolean; puente?: string | null }) =>
       setCharla((xs) => xs.map((x) => (x.id === id ? { ...x, a, estado, ...(fin ?? {}) } : x)));
     // El hilo del paso viaja con la pregunta: Franco no repite lo que ya dijo ni la pregunta de vuelta que ya hizo.
     const hilo = { hechas: charla.map((x) => x.vuelta).filter(Boolean), historial: charla.filter((x) => x.estado === "listo").slice(-4).map((x) => ({ q: x.q, a: x.a })) };
@@ -438,7 +460,11 @@ export function Asesoria(p: {
           if (!linea.trim()) continue;
           const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean };
           if (m.t === "delta" && m.texto) poner(m.texto, "escribiendo");
-          else if (m.t === "fin" && m.visible) { poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto }); listo = true; }
+          else if (m.t === "fin" && m.visible) {
+            // EL PUENTE AL PASO (Franco en celular): lo agrega el código, no el modelo; no va si la respuesta ya termina en su pregunta de vuelta.
+            poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, puente: puenteTrasRespuesta(m.visible, m.pregunta ?? null, e.paso, e.numeros) });
+            listo = true;
+          }
           else if (m.t === "error") throw new Error("turno");
         }
       }
@@ -521,80 +547,189 @@ export function Asesoria(p: {
     );
   }
 
-  return (
-    <>
-      {e.paso !== "perfil" && cuenta}
-      <section ref={hojaRef} className="as-raiz as-hoja ph-no-capture" data-asesoria="hoja" data-paso={e.paso} aria-label={C.franco} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-        <div className="as-cab">
-          <div className="as-quien"><Icono chico /><p className="as-quien-n" data-asesoria="encabezado"><b>{C.franco}</b></p></div>
-          {/* «2 de 5» en vez de las tres etiquetas (asesoría e2, A3); en el perfil, la entrada a Mi perfil de inversión. */}
-          {e.paso === "perfil" || (p.tienePerfil && !e.ajuste && e.paso === "gancho")
-            ? <a className="as-mi-perfil" href={URL_MI_PERFIL} data-asesoria="mi-perfil">{MI_PERFIL_COPY.enMenu}</a>
-            : <span className="as-etapa" data-asesoria="etapa" aria-label={`Paso ${textoEtapa(e.paso)}`}>{textoEtapa(e.paso)}</span>}
-          <button type="button" className="as-x" style={{ margin: 0 }} aria-label={C.cerrar} onClick={cerrar} data-asesoria="cerrar"><X size={18} /></button>
+  // ── FRANCO EN CELULAR (01-dic-2026, lámina lamina-chat-celular-01dic): el hilo lleva solo mensajes; el paso, en la bandeja ──
+  const n = e.numeros;
+  const cfgVivo = agregados ? { tasaPct: agregados.tasa, uf: agregados.uf } : null;
+  const iPendiente = pendiente(n);
+  // Con todo contestado (volvió con «Ajustar mis números»), la bandeja abre en la primera pregunta: las etiquetas reabren las demás.
+  const kPregunta: ClavePregunta | null = e.paso === "numeros" ? (preguntaK ?? (iPendiente >= 0 ? PREGUNTAS_UNA[iPendiente].clave : PREGUNTAS_UNA[0].clave)) : null;
+  const nPregunta = kPregunta ? PREGUNTAS_UNA.findIndex((x) => x.clave === kPregunta) : -1;
+  const conChat = prueba && charlaVisible;
+  const cambiarNumero = <K extends keyof Numeros>(k: K, v: Numeros[K] | undefined) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, [k]: v } }));
+  const cambiarMonto = (k: string, v: number | undefined) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, montos: { ...s.numeros.montos, [k]: v } } }));
+  // UNA SOLA PREGUNTA DE PLATA AL MES (decisión de Fabrizio): la cuota del pie y el aporte son el mismo dato. Con el pie en cuotas, también
+  // queda como la cuota (para el tope de los nuevos), con su chip y su monto exacto.
+  const elegirPlata = (m: number) => cambiar((s) => ({
+    ...s, aporte: (m >= ALTO_MAXIMO ? ALTO_MAXIMO : m) as Aporte, aporteLibre: m >= ALTO_MAXIMO,
+    numeros: s.numeros.pie === CHIP_PIE_CUOTAS.id ? { ...s.numeros, cuota: (chipDeMonto("cuota", m) ?? "c1") as Numeros["cuota"], montos: { ...s.numeros.montos, cuota: m } } : s.numeros,
+  }));
+  const terminarNumeros = () => { responder("numeros", null); cambiar((s) => ({ ...s, paso: s.ajuste ? "aporte" : "formula" })); };
+  const siguientePregunta = () => { setPreguntaK(null); if (pendiente(e.numeros) < 0) terminarNumeros(); };
+  const saltarPregunta = (k: ClavePregunta) => {
+    // Saltar deja lo prudente: 80 % de financiamiento y «sin preaprobación».
+    const v = k === "financiamiento" ? { financiamiento: 80 as Financiamiento } : { preaprobado: "no" as Numeros["preaprobado"] };
+    const nuevos = { ...e.numeros, ...v };
+    cambiar((s) => ({ ...s, numeros: { ...s.numeros, ...v } }));
+    setPreguntaK(null);
+    if (pendiente(nuevos) < 0) terminarNumeros();
+  };
+  const reabrir = (k: ClavePregunta) => { reabrirRef.current = k; setPreguntaK(k); setBandejaAbierta(true); if (e.paso !== "numeros") cambiar((s) => ({ ...s, paso: "numeros" })); };
+  // Dónde: «Cerca del metro», «Donde más rinde» y después las comunas con más deptos que le alcanzan (decisión de Fabrizio, 01-dic-2026).
+  const alDondeModo = (m: "metro" | "rinde") => {
+    if (m === "metro") { cambiar((s) => ({ ...s, donde: { modo: "metro", comunas: [] } })); return; }
+    const porComuna = new Map<string, number>();
+    for (const x of calzan ?? []) porComuna.set(x.comuna, (porComuna.get(x.comuna) ?? 0) + 1);
+    const cs = comunasQueMasRinden(agregados?.rinde ?? [], porComuna);
+    cambiar((s) => ({ ...s, donde: cs.length ? { modo: "rinde", comunas: cs } : null }));
+  };
+  const alternarComuna = (c: string) => cambiar((s) => {
+    const ya = s.donde?.modo === "comunas" ? s.donde.comunas : [];
+    const nuevas = ya.includes(c) ? ya.filter((y) => y !== c) : [...ya, c];
+    return { ...s, donde: nuevas.length ? { modo: "comunas", comunas: nuevas } : null };
+  });
+  // Al pasar a Tus deptos: la plata al mes ya dicha para el pie se usa (marcada); si no, se pregunta.
+  const aTusDeptos = (donde: EstadoAsesoria["donde"]) => cambiar((s) => {
+    const yaDicha = s.numeros.pie === CHIP_PIE_CUOTAS.id && s.aporte != null;
+    return { ...s, donde: donde ?? s.donde, paso: "aporte", ...(yaDicha ? {} : { aporte: null, aporteLibre: false }) };
+  });
+  const yaDichaPlata = n.pie === CHIP_PIE_CUOTAS.id && e.aporte != null;
+  const tope = cap && cap.topeUF > 0 ? lineaTope({ pieUF: cap.pieUF, financiamiento: cap.financiamiento, topeUF: cap.topeUF }) : null;
+  const lupaPaso = e.paso === "lupa" || (e.paso === "cierre" && p.sinCuenta);
+  const conBandeja = e.paso !== "perfil" && !(e.paso === "cierre" && !p.sinCuenta);
+
+  const hilo = (
+    <div className="as-conv as-hilo" data-asesoria="hilo">
+      {PASO_N[e.paso] >= PASO_N.numeros && <Etiquetas items={etiquetasDe(n)} alTocar={reabrir} />}
+      {e.paso === "gancho" && <Gancho parte="hilo" alResponder={() => {}} />}
+      {e.paso === "objetivo" && e.experiencia && <Objetivo parte="hilo" experiencia={e.experiencia} alResponder={() => {}} />}
+      {e.paso === "numeros" && e.objetivo && <AntesDeNumeros parte="hilo" objetivo={e.objetivo} agregados={agregados} alSeguir={() => setBandejaAbierta(true)} />}
+      {e.paso === "formula" && <Formula parte="hilo" cap={cap} alcanzan={aportePendiente ? null : calzan?.length ?? null} plazoCorto={plazoCortoDe(agregados, plazo)} palanca={palancaCero}
+        frena={cap ? topeConMasPie(cap) : null} interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos} alAvisarSinPie={avisarSinPie} sinCuenta={p.sinCuenta}
+        alAjustar={() => {}} alSeguir={() => {}} lineaFin={tope} palancaFin={palancaFin} />}
+      {e.paso === "donde" && (
+        <div className="as-conv" data-asesoria="paso-donde">
+          {tope && <p className="as-puente" data-inicio="1" data-asesoria="linea-tope">{tope}</p>}
+          {e.donde?.modo === "rinde" && <p className="as-bf">{C.donde.rindeElegidas(e.donde.comunas)}</p>}
         </div>
-        {e.paso === "gancho" && <Gancho alResponder={(x) => { responder("gancho", x); cambiar((s) => ({ ...s, experiencia: x, paso: "objetivo" })); }} />}
-        {e.paso === "objetivo" && e.experiencia && <Objetivo experiencia={e.experiencia} alResponder={(x) => { responder("objetivo", x); cambiar((s) => ({ ...s, objetivo: x, paso: "numeros" })); setNumerosAbiertos(false); }} />}
-        {e.paso === "numeros" && e.objetivo && !numerosAbiertos && <AntesDeNumeros objetivo={e.objetivo} agregados={agregados} alSeguir={() => setNumerosAbiertos(true)} />}
-        {e.paso === "numeros" && numerosAbiertos && (
-          <TusNumeros valores={e.numeros} alCambiar={(k, v) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, [k]: v } }))}
-            alMonto={(k, v) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, montos: { ...s.numeros.montos, [k]: v } } }))}
-            ajuste={e.ajuste ? { aporte: (e.aporte ?? 0) as Aporte, alAporte: (a) => cambiar((s) => ({ ...s, aporte: a, aporteLibre: false })) } : null}
-            // Al ajustar (§29.3), «Listo» guarda y vuelve a Mi perfil de inversión: sin la tarjeta del tope ni el slider como pasos aparte.
-            alListo={() => { responder("numeros", null); cambiar((s) => (e.ajuste ? { ...s, paso: "cierre", aporteLibre: s.aporte === ALTO_MAXIMO } : { ...s, paso: "formula" })); }} />
-        )}
-        {e.paso === "formula" && <Formula cap={cap} alcanzan={aportePendiente ? null : calzan?.length ?? null} plazoCorto={plazoCortoDe(agregados, plazo)} palanca={palancaCero}
-            frena={cap ? topeConMasPie(cap) : null} interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos} alAvisarSinPie={avisarSinPie} sinCuenta={p.sinCuenta}
-            alAjustar={() => { responder("formula", "ajustar"); setNumerosAbiertos(true); cambiar((s) => ({ ...s, paso: "numeros" })); }}
-            alSeguir={() => {
-              responder("formula", null);
-              setSliderAbierto(false); setPocosSolos(null); cambiar((s) => ({ ...s, paso: PROYECTOS_VISIBLE ? "proyecto" : "aporte", aporte: 0, aporteLibre: false }));
-            }} />}
-        {e.paso === "aporte" && (
-          solos?.mostrar && !sliderAbierto ? (
-            <BuenaNoticia k={solos.k} n={solos.n} m={solos.m}
-              alSeguir={() => { responder("aporte", "solos"); cambiar((s) => ({ ...s, aporte: ALTO_MAXIMO, aporteLibre: true, paso: "donde" })); }} />
-          ) : solos || sliderAbierto ? (
-            <AlMes aporte={e.aporte ?? 0} dist={agregados?.dist?.[String(plazo)] ?? null} calzan={aportePendiente ? null : calzan?.length ?? null} topado={topado} pocos={pocosSolos}
-              alCambiar={(a) => cambiar((s) => ({ ...s, aporte: a, aporteLibre: false }))}
-              alSeguir={() => { responder("aporte", null); cambiar((s) => ({ ...s, paso: "donde" })); }} />
-          ) : <div className="as-conv" data-asesoria="paso-aporte-cargando"><p className="as-bf" data-inicio="1">…</p></div>
-        )}
-        {e.paso === "donde" && (
-          <Donde aporte={libre ? null : e.aporte ?? 0} donde={e.donde}
-            alModo={(m) => {
-              if (m === "metro") { cambiar((s) => ({ ...s, donde: { modo: "metro", comunas: [] } })); return; }
-              // Donde más rinde: las comunas con mayor cap rate (la mediana) entre las que tienen deptos que calzan.
-              const porComuna = new Map<string, number>();
-              for (const x of calzan ?? []) porComuna.set(x.comuna, (porComuna.get(x.comuna) ?? 0) + 1);
-              const cs = comunasQueMasRinden(agregados?.rinde ?? [], porComuna);
-              cambiar((s) => ({ ...s, donde: cs.length ? { modo: "rinde", comunas: cs } : null }));
-            }}
-            alQuitar={(c) => cambiar((s) => {
-              const r = (s.donde?.comunas ?? []).filter((y) => y !== c);
-              return { ...s, donde: r.length && s.donde ? { ...s.donde, comunas: r } : null };
-            })}
-            alListo={() => { responder("donde", e.donde?.modo ?? null); cambiar((s) => ({ ...s, paso: "lupa" })); }} />
-        )}
-        {/* «VER LO QUE ENCONTRÉ» ABRE DIRECTO LA HOJA DE CREAR CUENTA (cuarta vuelta, 27-nov-2026): sin el paso intermedio. Sin cuenta, el
-            recorrido se queda en la lupa (y un cierre guardado de antes vuelve a ella); al volver con la cuenta, sigue solo al perfil. */}
-        {(e.paso === "lupa" || (e.paso === "cierre" && p.sinCuenta)) && <LupaPaso lupa={e.lupa} tipoRenta={e.numeros.tipoRenta ?? null} alResponder={(x) => { responder("lupa", x); cambiar((s) => ({ ...s, lupa: x })); }}
+      )}
+      {e.paso === "aporte" && (
+        <div className="as-conv" data-asesoria="paso-aporte">
+          <p className="as-bf" data-inicio="1">{C.tusDeptos.intro}</p>
+        </div>
+      )}
+      {lupaPaso && <LupaPaso parte="hilo" lupa={e.lupa} tipoRenta={n.tipoRenta ?? null} alResponder={() => {}} alSeguir={() => {}} />}
+      {e.paso === "cierre" && !p.sinCuenta && <Cierre cargando={cargandoPerfil} error={errorPerfil} alReintentar={() => { setErrorPerfil(false); }} />}
+      {e.paso === "perfil" && !p.sinCuenta && <PerfilListo />}
+      {charla.length > 0 && <Charla items={charla} />}
+    </div>
+  );
+
+  const bandeja = !conBandeja ? null : (() => {
+    const base = { paso: e.paso, titulo: ETAPAS_NOMBRE[e.paso], falta: faltaDe(e.paso, n), abierta: bandejaAbierta, conChat, alAbrir: () => setBandejaAbierta(true), alEncoger: () => setBandejaAbierta(false) };
+    if (e.paso === "gancho") return <Bandeja {...base}><p className="as-pregunta-t">{C.gancho.pregunta}</p><Gancho parte="acciones" alResponder={(x) => { responder("gancho", x); cambiar((s) => ({ ...s, experiencia: x, paso: "objetivo" })); }} /></Bandeja>;
+    if (e.paso === "objetivo" && e.experiencia) return <Bandeja {...base}><p className="as-pregunta-t">{C.preguntaObjetivo}</p><Objetivo parte="acciones" experiencia={e.experiencia} alResponder={(x) => { responder("objetivo", x); cambiar((s) => ({ ...s, objetivo: x, paso: "numeros" })); }} /></Bandeja>;
+    if (e.paso === "numeros" && kPregunta) {
+      const saltable = PREGUNTAS_UNA[nPregunta].saltable;
+      return (
+        <Bandeja {...base} meta={`Pregunta ${nPregunta + 1} de ${PREGUNTAS_UNA.length}`}
+          principal={{ texto: "Siguiente", alTocar: siguientePregunta, deshabilitado: !respondida(kPregunta, n), dato: "numeros-siguiente" }}
+          secundario={saltable ? { texto: "Saltar", alTocar: () => saltarPregunta(kPregunta), dato: "numeros-saltar" } : null}>
+          <PreguntaUna key={kPregunta} k={kPregunta} valores={n} uf={agregados?.uf ?? null} premio={cfgVivo ? premioEnVivo(n, cfgVivo) : null}
+            alCambiar={cambiarNumero} alMonto={cambiarMonto} alCuota={elegirPlata} cuota={n.pie === CHIP_PIE_CUOTAS.id ? e.aporte : null} />
+        </Bandeja>
+      );
+    }
+    if (e.paso === "formula") return (
+      <Bandeja {...base}>
+        <Formula parte="acciones" cap={cap} alcanzan={aportePendiente ? null : calzan?.length ?? null} plazoCorto={null} palanca={null} frena={null}
+          interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos} alAvisarSinPie={avisarSinPie} sinCuenta={p.sinCuenta}
+          alAjustar={() => { responder("formula", "ajustar"); cambiar((s) => ({ ...s, paso: "numeros" })); }}
+          alSeguir={() => { responder("formula", null); cambiar((s) => ({ ...s, paso: PROYECTOS_VISIBLE ? "proyecto" : "donde" })); }} />
+      </Bandeja>
+    );
+    if (e.paso === "donde") return (
+      <Bandeja {...base} abierta enLinea
+        principal={{ texto: "Ver mis deptos", alTocar: () => { responder("donde", e.donde?.modo ?? null); aTusDeptos(null); }, dato: "donde-listo" }}
+        secundario={{ texto: "Saltar", alTocar: () => { responder("donde", "saltar"); aTusDeptos({ modo: "comunas", comunas: [] }); }, dato: "donde-saltar" }}>
+        <div className="as-pregunta">
+          <p className="as-pregunta-t">¿Dónde buscamos?</p>
+          <p className="as-pregunta-c">Marca comunas aquí o tócalas en el mapa. Puedes saltarlo.</p>
+          <FilaChips dato="donde-op" elegido={null} alElegir={(id: string) => (id === "metro" || id === "rinde" ? alDondeModo(id) : alternarComuna(id))}
+            ops={[{ id: "metro", texto: C.donde.metro }, { id: "rinde", texto: C.donde.rinde }, ...comunasDonde.map((c) => ({ id: c, texto: c }))]}
+            presionado={(id: string) => (id === "metro" ? e.donde?.modo === "metro" : id === "rinde" ? e.donde?.modo === "rinde" : !!e.donde?.comunas.includes(id))} />
+        </div>
+      </Bandeja>
+    );
+    if (e.paso === "aporte") return (
+      <Bandeja {...base} principal={{ texto: "Seguir", alTocar: () => { responder("aporte", libre ? "libre" : String(e.aporte)); cambiar((s) => ({ ...s, paso: s.ajuste ? "cierre" : "lupa" })); }, deshabilitado: e.aporte == null, dato: "aporte-seguir" }}>
+        <PlataMes valor={e.aporte == null ? null : libre ? ALTO_MAXIMO : e.aporte} alElegir={elegirPlata} yaDicha={yaDichaPlata} conteos={conteosMes} />
+        {topado && <p className="as-error" role="status">{C.alMes.tope}</p>}
+      </Bandeja>
+    );
+    if (lupaPaso) return (
+      <Bandeja {...base}>
+        {e.lupa == null && <p className="as-pregunta-t">{C.lupa.pregunta}</p>}
+        <LupaPaso parte="acciones" lupa={e.lupa} tipoRenta={n.tipoRenta ?? null} alResponder={(x) => { responder("lupa", x); cambiar((s) => ({ ...s, lupa: x })); }}
           alSeguir={() => {
             // Sin cuenta, la hoja de crear cuenta; con cuenta (también sin perfil, desde el botón de Franco), el cierre: guarda y va a la página.
             const destino = trasLaLupa(p.sinCuenta);
             if (destino === "registro") { cambiar((s) => ({ ...s, registroPedido: true })); registrar(); return; }
             cambiar((s) => ({ ...s, paso: "cierre" }));
-          }} />}
-        {e.paso === "cierre" && !p.sinCuenta && <Cierre cargando={cargandoPerfil} error={errorPerfil} alReintentar={() => { setErrorPerfil(false); }} />}
-        {e.paso === "perfil" && !p.sinCuenta && <PerfilListo />}
-        {prueba && charlaVisible && <Preguntar ocupado={charla.some((x) => x.estado === "escribiendo")} alPreguntar={(q) => void preguntar(q)} />}
-        {prueba && host && charla.length > 0 && createPortal(<Charla items={charla} />, host)}
+          }} />
+      </Bandeja>
+    );
+    return null;
+  })();
+
+  const modo = e.paso === "donde" ? "donde" : "conversa";
+  return (
+    <>
+      {e.paso !== "perfil" && cuenta}
+      {modo === "conversa" && <div className="as-raiz as-mapa-velo" aria-hidden="true" data-asesoria="mapa-velo" />}
+      <section ref={hojaRef} className="as-raiz as-hoja ph-no-capture" data-asesoria="hoja" data-paso={e.paso} data-modo={modo} aria-label={C.franco} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+        <div className="as-cab">
+          <div className="as-quien"><Icono chico /><p className="as-quien-n" data-asesoria="encabezado"><b>{C.franco}</b></p></div>
+          {/* En el perfil, la entrada a Mi perfil de inversión; las etapas con nombre van debajo (Franco en celular). */}
+          {(e.paso === "perfil" || (p.tienePerfil && !e.ajuste && e.paso === "gancho")) && <a className="as-mi-perfil" href={URL_MI_PERFIL} data-asesoria="mi-perfil">{MI_PERFIL_COPY.enMenu}</a>}
+          <button type="button" className="as-x" style={{ margin: 0 }} aria-label={C.cerrar} onClick={cerrar} data-asesoria="cerrar"><X size={18} /></button>
+        </div>
+        {e.paso !== "perfil" && <Etapas paso={e.paso} />}
+        {hilo}
+        {bandeja}
+        {conChat && <Preguntar ocupado={charla.some((x) => x.estado === "escribiendo")} alPreguntar={(q) => void preguntar(q)} alEnfocar={() => setBandejaAbierta(false)} />}
       </section>
     </>
   );
 }
 
-const PASO_N: Record<Paso, number> = { gancho: 0, objetivo: 1, numeros: 2, formula: 3, proyecto: 4, aporte: 5, donde: 6, lupa: 7, cierre: 8, perfil: 9 };
+/** Los nombres de la bandeja encogida: la etapa del paso. */
+const ETAPAS_NOMBRE: Record<Paso, string> = { gancho: "Objetivo", objetivo: "Objetivo", numeros: "Tus números", formula: "Tus números", proyecto: "Tus números", donde: "Dónde", aporte: "Tus deptos", lupa: "Tus deptos", cierre: "Cuenta", perfil: "Cuenta" };
+
+/** Las comunas de Dónde: las que tienen más deptos que le alcanzan (las ocho primeras). */
+function comunasTop(calzan: readonly PinMapa[] | null): string[] {
+  const m = new Map<string, number>();
+  for (const x of calzan ?? []) m.set(x.comuna, (m.get(x.comuna) ?? 0) + 1);
+  return Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([c]) => c);
+}
+
+/** «Lo que ya me contaste» (lámina 1): una etiqueta por respuesta, en palabras. */
+function etiquetasDe(n: Partial<Numeros>): Etiqueta[] {
+  const out: Etiqueta[] = [];
+  const renta = n.montos?.renta ?? CHIPS_RENTA.find((x) => x.id === n.renta)?.valor;
+  if (n.tipoRenta) out.push({ clave: "tipoRenta", texto: n.tipoRenta === "contrato" ? "Con contrato" : n.tipoRenta === "boletas" ? "Con boletas" : "Contrato y boletas" });
+  if (renta != null && n.renta) out.push({ clave: "renta", texto: `${(Math.round(renta / 100_000) / 10).toLocaleString("es-CL")} millones al mes`.replace(/^/, "$") });
+  if (n.compra) out.push({ clave: "compra", texto: n.compra === "solo" ? "Compro solo" : "Sumo una renta" });
+  if (typeof n.montos?.edad === "number") out.push({ clave: "edad", texto: `${n.montos.edad} años` });
+  if (n.pie === CHIP_PIE_CUOTAS.id) out.push({ clave: "pie", texto: "Pie en cuotas" });
+  else if (n.pie) out.push({ clave: "pie", texto: `Pie UF ${miles(n.montos?.pie ?? CHIPS_PIE.find((x) => x.id === n.pie)?.valor ?? 0)}` });
+  if (n.financiamiento) out.push({ clave: "financiamiento", texto: `${n.financiamiento} % de financiamiento` });
+  if (n.deudas) out.push({ clave: "deudas", texto: n.deudas === "d0" ? "Sin deudas" : `${pesos(n.montos?.deudas ?? CHIPS_DEUDAS.find((x) => x.id === n.deudas)?.valor ?? 0)} en deudas` });
+  if (n.preaprobado) out.push({ clave: "preaprobado", texto: n.preaprobado === "tengo" ? "Con preaprobación" : n.preaprobado === "tramite" ? "Preaprobación en trámite" : "Sin preaprobación" });
+  return out;
+}
+
+// EL ORDEN DEL RECORRIDO (Franco en celular, 01-dic-2026): Dónde antes que el aporte, que pasa a Tus deptos (celular.ts › ORDEN).
+const PASO_N: Record<Paso, number> = ORDEN;
 
 /** Dónde queda el scroll al abrir una pantalla (E15): el último `data-inicio` arriba, con 8 px de aire; sin marca, el primer mensaje
  *  de Franco. Exportada para el tier ASESORIA. */
@@ -623,39 +758,45 @@ function Icono({ chico = false, claro = false }: { chico?: boolean; claro?: bool
 }
 
 // ── P0 · el gancho ──────────────────────────────────────────────────────────
-function Gancho({ alResponder }: { alResponder: (x: "primera" | "uno" | "varios") => void }) {
+// LA PARTE (Franco en celular, 01-dic-2026): cada paso dibuja sus mensajes en el hilo («hilo») y sus chips y botones en la bandeja
+// («acciones»); el contenido y sus marcas son los de siempre, solo cambia dónde se dibujan.
+type Parte = "hilo" | "acciones" | "todo";
+
+function Gancho({ alResponder, parte = "todo" }: { alResponder: (x: "primera" | "uno" | "varios") => void; parte?: Parte }) {
   // El paso 0 parte con la pregunta (tercera vuelta, 27-nov-2026): el universo ya lo mostró la burbuja.
-  return (
-    <>
+  const hilo = (
       <div className="as-conv" data-asesoria="paso-gancho">
         <p className="as-bf" data-inicio="1">{C.gancho.pregunta}</p>
       </div>
+  );
+  const acciones = (
       <div className="as-chips">
         {C.experiencia.map((o) => <button key={o.id} type="button" className="as-chip" onClick={() => alResponder(o.id)} data-asesoria={`exp-${o.id}`}>{o.texto}</button>)}
       </div>
-    </>
   );
+  return parte === "hilo" ? hilo : parte === "acciones" ? acciones : <>{hilo}{acciones}</>;
 }
 
 // ── P1 · la experiencia ─────────────────────────────────────────────────────
-function Objetivo({ experiencia, alResponder }: { experiencia: "primera" | "uno" | "varios"; alResponder: (x: "arriendo" | "plusvalia" | "ambas" | "no_se") => void }) {
+function Objetivo({ experiencia, alResponder, parte = "todo" }: { experiencia: "primera" | "uno" | "varios"; alResponder: (x: "arriendo" | "plusvalia" | "ambas" | "no_se") => void; parte?: Parte }) {
   const texto = C.experiencia.find((o) => o.id === experiencia)!.texto;
-  return (
-    <>
+  const hilo = (
       <div className="as-conv" data-asesoria="paso-objetivo">
         <p className="as-bu">{texto}</p>
         <p className="as-bf" data-inicio="1">{C.reaccionExperiencia[experiencia]}</p>
         <p className="as-bf">{C.preguntaObjetivo}</p>
       </div>
+  );
+  const acciones = (
       <div className="as-chips">
         {C.objetivo.map((o) => <button key={o.id} type="button" className="as-chip" onClick={() => alResponder(o.id)} data-asesoria={`obj-${o.id}`}>{o.texto}</button>)}
       </div>
-    </>
   );
+  return parte === "hilo" ? hilo : parte === "acciones" ? acciones : <>{hilo}{acciones}</>;
 }
 
 // ── P2 · el objetivo ────────────────────────────────────────────────────────
-function AntesDeNumeros({ objetivo, agregados, alSeguir }: { objetivo: "arriendo" | "plusvalia" | "ambas" | "no_se"; agregados: Agregados | null; alSeguir: () => void }) {
+function AntesDeNumeros({ objetivo, agregados, alSeguir, parte = "todo" }: { objetivo: "arriendo" | "plusvalia" | "ambas" | "no_se"; agregados: Agregados | null; alSeguir: () => void; parte?: Parte }) {
   const texto = C.objetivo.find((o) => o.id === objetivo)!.texto;
   // Las tres comunas que más rinden (la mediana, sin los cap rate sobre 12 % y con al menos 15 deptos) y, en gris, todo Santiago.
   const filas = useMemo(() => {
@@ -665,8 +806,7 @@ function AntesDeNumeros({ objetivo, agregados, alSeguir }: { objetivo: "arriendo
     const max = Math.max(...xs.map((x) => x.cap));
     return xs.map((x) => ({ ...x, ancho: Math.round((x.cap / max) * 92) }));
   }, [agregados]);
-  return (
-    <>
+  const hilo = (
       <div className="as-conv" data-asesoria="paso-numeros-antes">
         <p className="as-bu">{texto}</p>
         <p className="as-bf" data-inicio="1">{C.reaccionObjetivo[objetivo]}</p>
@@ -681,14 +821,14 @@ function AntesDeNumeros({ objetivo, agregados, alSeguir }: { objetivo: "arriendo
         )}
         <p className="as-bf">{C.antesDeNumeros}</p>
       </div>
-      <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="llenar-numeros">{C.llenarNumeros}</button></div>
-    </>
   );
+  const acciones = <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="llenar-numeros">{C.llenarNumeros}</button></div>;
+  return parte === "hilo" ? hilo : parte === "acciones" ? acciones : <>{hilo}{acciones}</>;
 }
 
 // ── FRANCO CONVERSA: el hilo y el campo ─────────────────────────────────────
 /** Un turno del hilo: la pregunta, lo que se ve, la pregunta de vuelta que agregó el código y si va el botón para escribir al equipo. */
-interface ItemCharla { id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean }
+interface ItemCharla { id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean; puente?: string | null }
 function Charla({ items }: { items: ItemCharla[] }) {
   const fin = useRef<HTMLDivElement>(null);
   const ultimo = items[items.length - 1];
@@ -700,6 +840,7 @@ function Charla({ items }: { items: ItemCharla[] }) {
           <p className="as-yo">{x.q}</p>
           <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : "charla-escribiendo"}>{x.a || C.charla.escribiendo}</p>
           {x.contacto && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
+          {x.puente && <p className="as-puente" data-asesoria="charla-puente">{x.puente}</p>}
         </div>
       ))}
       <div ref={fin} />
@@ -709,7 +850,7 @@ function Charla({ items }: { items: ItemCharla[] }) {
 
 // EL CAMPO SIN TRABAJO MIENTRAS SE ESCRIBE (tercera vuelta, 01-dic-2026): el texto vive en el input, no en el estado de React; solo
 // cambia el estado cuando el botón pasa de deshabilitado a habilitado (al cruzar los 2 caracteres), no en cada tecla.
-function Preguntar({ ocupado, alPreguntar }: { ocupado: boolean; alPreguntar: (q: string) => void }) {
+function Preguntar({ ocupado, alPreguntar, alEnfocar }: { ocupado: boolean; alPreguntar: (q: string) => void; alEnfocar?: () => void }) {
   const campo = useRef<HTMLInputElement>(null);
   const [corto, setCorto] = useState(true);
   const enviar = () => {
@@ -720,90 +861,13 @@ function Preguntar({ ocupado, alPreguntar }: { ocupado: boolean; alPreguntar: (q
   return (
     <form className="as-preguntar" onSubmit={(ev) => { ev.preventDefault(); enviar(); }}>
       <input ref={campo} type="text" defaultValue="" onInput={(ev) => { const c = ev.currentTarget.value.trim().length < 2; if (c !== corto) setCorto(c); }}
-        maxLength={MAX_LARGO_PREGUNTA} placeholder={C.charla.campo} aria-label={C.charla.campo} enterKeyHint="send" autoComplete="off" data-asesoria="preguntar" />
+        onFocus={alEnfocar} maxLength={MAX_LARGO_PREGUNTA} placeholder={C.charla.campo} aria-label={C.charla.campo} enterKeyHint="send" autoComplete="off" data-asesoria="preguntar" />
       <button type="submit" disabled={ocupado || corto} aria-label={C.charla.enviar} data-asesoria="preguntar-enviar">↑</button>
     </form>
   );
 }
 
 // ── P3 · tus números ────────────────────────────────────────────────────────
-function TusNumeros({ valores, ajuste, alCambiar, alMonto, alListo }: {
-  valores: Partial<Numeros>;
-  /** Al ajustar (§29.3): el aporte al mes va en la misma tarjeta (el tope del slider, «$300.000+», es sin límite). */
-  ajuste: { aporte: Aporte; alAporte: (a: Aporte) => void } | null;
-  alCambiar: (k: keyof Numeros, v: string | undefined) => void;
-  /** El monto exacto de un chip abierto (parte C, 01-dic-2026): opcional; sin escribir, se usa el valor del chip. */
-  alMonto: (k: ClaveMonto, v: number | undefined) => void;
-  alListo: () => void;
-}) {
-  const A = C.alMes;
-  const N = C.numeros;
-  // El pie cuenta solo completo (01-dic-2026): con «Lo pagaría en cuotas» sin la cuota decía «6 de 6» y «Listo» seguía gris.
-  const n = PREGUNTAS_NUMEROS.filter((k) => valores[k] != null && (k !== "pie" || pieListo(valores))).length;
-  const elegir = (k: keyof Numeros, id: string) => {
-    alCambiar(k, id);
-    // Sin ajustar, la cuota se pregunta solo con «Lo pagaría en cuotas»: si cambia a un tramo, no queda una cuota que no dijo.
-    if (k === "pie" && id !== CHIP_PIE_CUOTAS.id && !ajuste) alCambiar("cuota", undefined);
-    // «< 300» pide el monto (01-dic-2026): el campo queda bajo la fila, a veces fuera de la vista; se trae y toma el foco.
-    if (k === "pie" && id === CHIP_PIE_CUOTAS.id) window.setTimeout(() => { document.querySelector('[data-asesoria="num-cuota"]')?.scrollIntoView({ block: "center", behavior: "smooth" }); }, 60);
-    if (k === "pie" && id === "p1") window.setTimeout(() => { const el = document.querySelector<HTMLInputElement>('[data-asesoria="num-monto-pie"]'); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60);
-  };
-  const monto = (k: ClaveMonto) => {
-    const id = valores[k as keyof Numeros] as string | undefined;
-    if (!id || !(ABIERTOS[k] as readonly string[]).includes(id)) return null;
-    const v = valores.montos?.[k];
-    const enUF = k === "pie";
-    const obligatorio = k === "pie" && id === "p1";
-    return (
-      <>
-      <label className="as-monto">
-        <input type="text" inputMode="numeric" autoComplete="off" placeholder={obligatorio ? N.monto.pieObligatorio : N.monto[k]} aria-label={obligatorio ? N.monto.pieObligatorio : N.monto[k]} aria-required={obligatorio || undefined}
-          value={v == null ? "" : enUF ? miles(v) : pesos(v)} data-asesoria={`num-monto-${k}`}
-          onChange={(ev) => { const d = ev.target.value.replace(/\D/g, ""); alMonto(k, d ? Number(d) : undefined); }} />
-        <span>{enUF ? "UF" : "al mes"}</span>
-      </label>
-      {obligatorio && <span className="as-k" data-asesoria="num-sin-pie">{N.sinPie}</span>}
-      </>
-    );
-  };
-  const fila = (k: keyof Numeros, titulo: string, ops: ReadonlyArray<{ id: string; texto: string }>) => (
-    <div className="as-num" role="group" aria-label={titulo} data-asesoria={k === "cuota" ? "num-cuota" : undefined}>
-      <span className="as-num-l">{titulo}</span>
-      <div className="as-ops">
-        {ops.map((o) => <button key={o.id} type="button" className="as-op" aria-pressed={valores[k] === o.id} onClick={() => elegir(k, o.id)} data-asesoria={`num-${k}-${o.id}`}>{o.texto}</button>)}
-      </div>
-      {(k === "renta" || k === "pie" || k === "deudas" || k === "cuota") && monto(k)}
-    </div>
-  );
-  return (
-    <>
-    <div className="as-conv" data-asesoria="paso-numeros">
-      <div className="as-tarjeta" data-fuerte="1" data-inicio="1" style={{ gap: 11 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>{N.titulo}</b><span className="as-k">{n} de 6</span></div>
-        {fila("renta", N.renta, CHIPS_RENTA)}
-        {fila("tipoRenta", N.tipoRenta, CHIPS_TIPO_RENTA)}
-        {valores.tipoRenta === "boletas" && <p className="as-nota" data-asesoria="nota-boletas">{C.boletas}</p>}
-        {valores.tipoRenta === "ambas" && <p className="as-nota" data-asesoria="nota-ambas">{C.ambas}</p>}
-        {fila("edad", N.edad, CHIPS_EDAD)}
-        {fila("pie", N.pie, [...CHIPS_PIE, CHIP_PIE_CUOTAS])}
-        {(valores.pie === CHIP_PIE_CUOTAS.id || ajuste) && fila("cuota", N.cuota, CHIPS_CUOTA)}
-        {fila("deudas", N.deudas, CHIPS_DEUDAS)}
-        {fila("preaprobado", N.preaprobacion, CHIPS_PREAPROBACION)}
-        {ajuste && (
-          <div className="as-num" data-asesoria="num-aporte">
-            <div className="as-slider-cab"><span className="as-num-l">{A.titulo}</span><b data-asesoria="num-aporte-valor">{ajuste.aporte >= TOPE_SLIDER ? A.der : A.hasta(ajuste.aporte)}</b></div>
-            <input type="range" className="as-rango" min={0} max={TOPE_SLIDER} step={BARRAS_PASO} value={ajuste.aporte} aria-label={A.titulo} aria-valuetext={ajuste.aporte >= TOPE_SLIDER ? A.der : A.hasta(ajuste.aporte)}
-              onChange={(ev) => ajuste.alAporte(altoMasCercano(Number(ev.target.value)))} data-asesoria="num-aporte-slider" />
-            <div className="as-rango-lados as-k"><span>{A.izq}</span><span>{A.der}</span></div>
-          </div>
-        )}
-      </div>
-    </div>
-    {/* «Listo» en el pie fijo de la hoja (últimos ajustes, 30-nov-2026): a 1210 × 615 quedaba dentro del scroll, fuera de la vista. */}
-    <div className="as-pie"><button type="button" className="as-principal" disabled={!numerosValidos(valores)} onClick={alListo} data-asesoria="numeros-listo">{N.listo}</button></div>
-    </>
-  );
-}
 
 // ── P3 · la fórmula ─────────────────────────────────────────────────────────
 /** «Con tu plazo de 20 años, convienen X de los Y»: de los agregados (cuántos, nunca cuáles). null con 30 años o sin datos. */
@@ -853,18 +917,20 @@ function TarjetaTope({ cap, inicio = false }: { cap: Capacidad; inicio?: boolean
   );
 }
 
-function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alAvisar, alAvisarSinPie, sinCuenta, alAjustar, alSeguir }: { cap: Capacidad | null; alcanzan: number | null; plazoCorto: { plazo: number; x: number; y: number } | null; palanca: { pieUF: number; n: number } | null; frena: number | null; interesNuevos: boolean; alAvisar: () => void; alAvisarSinPie: () => void; sinCuenta: boolean; alAjustar: () => void; alSeguir: () => void }) {
+function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alAvisar, alAvisarSinPie, sinCuenta, alAjustar, alSeguir, parte = "todo", lineaFin = null, palancaFin = null }: { cap: Capacidad | null; alcanzan: number | null; plazoCorto: { plazo: number; x: number; y: number } | null; palanca: { pieUF: number; n: number } | null; frena: number | null; interesNuevos: boolean; alAvisar: () => void; alAvisarSinPie: () => void; sinCuenta: boolean; alAjustar: () => void; alSeguir: () => void; parte?: Parte;
+  /** Parte A (01-dic-2026): «Con tu pie de UF X y 80 % de financiamiento…» y la palanca del financiamiento (solo si suma deptos). */
+  lineaFin?: string | null; palancaFin?: string | null }) {
   const F = C.formula;
   const [verCuenta, setVerCuenta] = useState(false);
-  if (!cap) return <div className="as-conv"><p className="as-bf">…</p></div>;
+  if (!cap) return parte === "acciones" ? null : <div className="as-conv"><p className="as-bf">…</p></div>;
   const tasa = cap.tasaPct.toLocaleString("es-CL", { maximumFractionDigits: 2 });
   const cero = cap.topeUF <= 0 && cap.creditoUF <= 0;
   // SIN PIE, O SIN USADOS QUE LE ALCANCEN POR EL PIE (parte C, 01-dic-2026): ningún depto que no puede comprar; el mensaje de los nuevos
   // (sin tope de nuevos: cada proyecto tiene sus condiciones), «Avísame» y la vuelta a Tus números.
   const soloNuevos = !cero && (cap.pieUF === 0 || (cap.limita === "pie" && alcanzan === 0));
-  return (
-    <>
+  const hilo = (
       <div className="as-conv" data-asesoria="paso-formula">
+        {!cero && !soloNuevos && lineaFin && <p className="as-puente" data-asesoria="linea-tope">{lineaFin}</p>}
         {cero ? <p className="as-bf" data-inicio="1">{F.cero}</p> : soloNuevos && cap.pieUF === 0 ? null : <TarjetaTope cap={cap} inicio />}
         {soloNuevos && (
           <div className="as-oferta" data-asesoria="cuotas-nuevos">
@@ -900,9 +966,12 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
         {!cero && !soloNuevos && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">{F.ceroDeptos}</p>}
         {!cero && !soloNuevos && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">{C.perfil.palancaPie(palanca.pieUF, 0, palanca.n, lugarPalanca(null, 0))}</p>}
         {!cero && !soloNuevos && alcanzan != null && alcanzan < 3 && <OfertaNuevos dicho={interesNuevos} alAvisar={alAvisar} />}
+        {!cero && !soloNuevos && palancaFin && <p className="as-bf" data-asesoria="palanca-financiamiento">{palancaFin}</p>}
       </div>
-      {/* Con 0 que le alcanzan (o sin cuota por las deudas): dos salidas, «Ajustar mis números» (principal) y «Seguir igual». */}
-      {soloNuevos ? (
+  );
+  // Con 0 que le alcanzan (o sin cuota por las deudas): dos salidas, «Ajustar mis números» (principal) y «Seguir igual».
+  const acciones = (
+      soloNuevos ? (
         // «Avísame» es el principal y «Volver a Tus números» el secundario (01-dic-2026, decisión de Fabrizio).
         <div className="as-pie as-pie-dos">
           <button type="button" className="as-principal" onClick={alAvisarSinPie} data-asesoria="cuotas-avisame">{C.nuevos.boton}</button>
@@ -915,103 +984,24 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
         </div>
       ) : (
         <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="formula-seguir">{F.seguir}</button></div>
-      )}
-    </>
+      )
   );
+  return parte === "hilo" ? hilo : parte === "acciones" ? acciones : <>{hilo}{acciones}</>;
 }
 
 // ── P5 · al mes ─────────────────────────────────────────────────────────────
 const TOPE_SLIDER = APORTES[APORTES.length - 1];
 const ALTO_MAXIMO: Aporte = TOPE_SLIDER;
-const altoMasCercano = (v: number): Aporte => APORTES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a), APORTES[0]);
-const BARRAS_VISIBLES = TOPE_SLIDER / BARRAS_PASO + 1; // 0 (nada) y una cada 25 mil hasta 300 mil; la última junta lo de más
 
-/** LA BUENA NOTICIA (C7; asesoría e2, 30-nov-2026): la tarjeta azul suave con el anillo y una frase con las cifras de la persona —«De los
- *  1.622 deptos que te alcanzan, 9 de cada 10 se pagan solos con el arriendo.»—, y solo «Seguir» (sin «Puedo poner algo al mes»). */
-function BuenaNoticia({ k, n, m, alSeguir }: { k: number; n: number; m: number; alSeguir: () => void }) {
-  const A = C.alMes;
-  const R = 26, L = 2 * Math.PI * R;
-  return (
-    <>
-      <div className="as-conv" data-asesoria="paso-aporte-solos">
-        <div className="as-buena" data-inicio="1">
-          <div className="as-buena-cab">
-            <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" className="as-anillo">
-              <circle cx="32" cy="32" r={R} fill="none" strokeWidth="9" data-fondo="1" />
-              <circle cx="32" cy="32" r={R} fill="none" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${((L * k) / 10).toFixed(1)} ${L.toFixed(1)}`} transform="rotate(-90 32 32)" />
-            </svg>
-            <p className="as-buena-l" data-asesoria="solos-linea">{textoBuenaNoticia(n, m)}</p>
-          </div>
-        </div>
-      </div>
-      <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="aporte-seguir">{A.seguir}</button></div>
-    </>
-  );
-}
 
-function AlMes({ aporte, dist, calzan, topado, pocos, alCambiar, alSeguir }: { aporte: Aporte; dist: number[] | null; calzan: number | null; topado: boolean; pocos: { x: number; y: number } | null; alCambiar: (a: Aporte) => void; alSeguir: () => void }) {
-  const A = C.alMes;
-  const barras = useMemo(() => {
-    if (!dist) return null;
-    const b = dist.slice(0, BARRAS_VISIBLES);
-    b[BARRAS_VISIBLES - 1] = dist.slice(BARRAS_VISIBLES - 1, BARRAS_N).reduce((s, x) => s + x, 0);
-    const max = Math.max(1, ...b);
-    return b.map((x) => Math.max(2, Math.round((x / max) * 44)));
-  }, [dist]);
-  return (
-    <>
-      <div className="as-conv" data-asesoria="paso-aporte">
-        <p className="as-bf" data-inicio="1" data-asesoria="aporte-pregunta">{pocos ? textoPocosSolos(pocos.x, pocos.y) : A.pregunta}</p>
-        <div className="as-tarjeta" data-fuerte="1" style={{ gap: 10 }}>
-          <div className="as-slider-cab"><span className="as-tarjeta-t">{A.titulo}</span>{aporte > 0 && <b data-asesoria="aporte-valor">{pesos(aporte)}</b>}</div>
-          <div>
-            {barras && <div className="as-histo" aria-hidden="true">{barras.map((h, k) => <span key={k} style={{ height: h }} data-dentro={k * BARRAS_PASO <= aporte ? "1" : undefined} />)}</div>}
-            <input type="range" className="as-rango" min={0} max={TOPE_SLIDER} step={BARRAS_PASO} value={aporte} aria-label={A.titulo} aria-valuetext={A.hasta(aporte)}
-              onChange={(ev) => alCambiar(altoMasCercano(Number(ev.target.value)))} data-asesoria="slider" />
-          </div>
-          <div className="as-rango-lados as-k"><span data-asesoria="slider-izq">{A.izq}</span><span>{A.der}</span></div>
-          <div className="as-calzan"><span>{A.calzan}</span><b data-asesoria="aporte-calzan">{calzan == null ? "…" : A.usados(calzan)}</b></div>
-          {topado && <p className="as-error" role="status">{A.tope}</p>}
-        </div>
-      </div>
-      <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="aporte-seguir">{A.seguir}</button></div>
-    </>
-  );
-}
 
 // ── P6 · dónde ──────────────────────────────────────────────────────────────
-function Donde({ aporte, donde, alModo, alQuitar, alListo }: {
-  aporte: number | null; donde: EstadoAsesoria["donde"];
-  alModo: (m: Exclude<ModoDonde, "comunas">) => void; alQuitar: (c: string) => void; alListo: () => void;
-}) {
-  const D = C.donde;
-  return (
-    <>
-      <div className="as-conv" data-asesoria="paso-donde">
-        {aporte != null && <p className="as-bu">{aporte === 0 ? C.perfil.aporte(0) : C.alMes.hasta(aporte)}</p>}
-        <p className="as-bf" data-inicio="1">{D.pregunta}</p>
-        {donde?.modo === "rinde" && <p className="as-bf">{D.rindeElegidas(donde.comunas)}</p>}
-      </div>
-      {donde && (donde.modo === "comunas" || donde.modo === "rinde") && donde.comunas.length > 0 && (
-        <div className="as-elegidas" data-asesoria="comunas-elegidas">
-          {donde.comunas.map((c) => <button key={c} type="button" className="as-elegida" onClick={() => alQuitar(c)} aria-label={`Quitar ${c}`}>{c} <X size={12} /></button>)}
-        </div>
-      )}
-      <div className="as-chips" style={{ paddingBottom: 8 }}>
-        <button type="button" className="as-chip" aria-pressed={donde?.modo === "metro"} onClick={() => alModo("metro")} data-asesoria="donde-metro">{D.metro}</button>
-        <button type="button" className="as-chip" aria-pressed={donde?.modo === "rinde"} onClick={() => alModo("rinde")} data-asesoria="donde-rinde">{D.rinde}</button>
-      </div>
-      <div className="as-pie"><button type="button" className="as-principal" disabled={!donde} onClick={alListo} data-asesoria="donde-listo">{D.listo}</button></div>
-    </>
-  );
-}
 
 // ── P7 · la lupa ────────────────────────────────────────────────────────────
-function LupaPaso({ lupa, tipoRenta, alResponder, alSeguir }: { lupa: Lupa | null; tipoRenta: TipoRenta | null; alResponder: (x: Lupa) => void; alSeguir: () => void }) {
+function LupaPaso({ lupa, tipoRenta, alResponder, alSeguir, parte = "todo" }: { lupa: Lupa | null; tipoRenta: TipoRenta | null; alResponder: (x: Lupa) => void; alSeguir: () => void; parte?: Parte }) {
   const L = C.lupa;
   const texto = lupa === "si" ? L.si : lupa === "no" ? L.no : lupa === "prefiero" ? L.prefiero : null;
-  return (
-    <>
+  const hilo = (
       <div className="as-conv" data-asesoria="paso-lupa">
         <p className="as-bf" data-inicio="1">{L.pregunta}</p>
         {texto && <p className="as-bu">{texto}</p>}
@@ -1025,7 +1015,9 @@ function LupaPaso({ lupa, tipoRenta, alResponder, alSeguir }: { lupa: Lupa | nul
           </>
         )}
       </div>
-      {lupa == null ? (
+  );
+  const acciones = (
+      lupa == null ? (
         <div className="as-chips">
           <button type="button" className="as-chip" onClick={() => alResponder("no")} data-asesoria="lupa-no">{L.no}</button>
           <button type="button" className="as-chip" onClick={() => alResponder("si")} data-asesoria="lupa-si">{L.si}</button>
@@ -1033,9 +1025,9 @@ function LupaPaso({ lupa, tipoRenta, alResponder, alSeguir }: { lupa: Lupa | nul
         </div>
       ) : (
         <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="lupa-ver">{L.ver}</button></div>
-      )}
-    </>
+      )
   );
+  return parte === "hilo" ? hilo : parte === "acciones" ? acciones : <>{hilo}{acciones}</>;
 }
 
 // ── el cierre ───────────────────────────────────────────────────────────────
