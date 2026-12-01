@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 sys.path.insert(0, os.path.dirname(__file__))
 from comun import RM, NOMBRE_A_COD, UF_ANUAL, cod_de_aviso
+from limpieza import marcar, reporte
 
 src, out = sys.argv[1], sys.argv[2]
 CORTE = pd.Timestamp("2026-10-30")
@@ -79,36 +80,29 @@ mc["carga_zl"] = mc.con_zl & mc.zl_cero.fillna(False).astype(bool)
 d = mc[mc.tipo == "depto"].copy()
 d["uf"] = np.where(d.mu > 0, d.mu, d.mp / d.a.map(UF_ANUAL))
 d["uf_m2"] = d.uf / d.sup_h.astype(float)
-n0 = len(d)
-pasos = []
-def aplicar(nombre, mascara_descarte):
-    global d
-    k = int(mascara_descarte.sum())
-    pasos.append((nombre, k))
-    d = d[~mascara_descarte].copy()
+# Primera venta y reventa se clasifican ANTES de limpiar, sobre todas las ventas con fecha válida:
+# si la primera venta de un rol se descarta, la siguiente no pasa a ser «la primera».
+d = d.sort_values("fi")
+d["n_rol"] = d.groupby(["cod", "manzana_i", "predio_i"]).cumcount()
+# Primera venta: la primera transferencia observada del rol, inscrita a más tardar 3 años después
+# del año de construcción, en edificios construidos desde 2000 (el archivo parte en 1998).
+anio_c = d.anio.astype(float)
+a_v = d.a.astype(float)
+d["primera"] = ((d.n_rol == 0) & (anio_c >= 2000) & (a_v <= anio_c + 3)).fillna(False).astype(bool)
+es_rev = ((d.n_rol > 0) | (anio_c < 1997) | (a_v > anio_c + 3)).fillna(False).astype(bool)
+d["clase"] = np.where(d.primera, "primera venta", np.where(es_rev, "reventa", "sin clasificar"))
 
-aplicar("fecha de inscripción inválida o fuera de 1998-2026", d.fi.isna() | (d.a < 1998) | (d.a > 2026))
-aplicar("sin monto", d.mp.isna() & d.mu.isna())
-aplicar("monto en cero", ~(d.uf > 0))
-dup = d.duplicated(["cod", "manzana_i", "predio_i", "FECHA_INSCRIPCION"], keep=False)
-aplicar("mismo rol con varias filas el mismo día (cuotas o derechos)", dup)
-aplicar("sin superficie habitacional en el catastro", ~(d.sup_h.fillna(0) > 0))
-aplicar("superficie fuera de 15-400 m²", (d.sup_h < 15) | (d.sup_h > 400))
-aplicar("monto fuera de rango (< UF 300 o > UF 60.000)", (d.uf < 300) | (d.uf > 60000))
-aplicar("UF/m² fuera de 10-300", (d.uf_m2 < 10) | (d.uf_m2 > 300))
-# Avalúo fiscal vigente (2026-2) en UF: solo se compara con ventas recientes (2024+), porque el
-# avalúo es de hoy y una venta de 2012 no se puede medir contra él.
-UF_HOY = 40000
-d["av_uf"] = d.avaluo_total / UF_HOY
-d["ratio_av"] = d.uf / d.av_uf
-rec = d.a >= 2024
-print("\nventa / avalúo vigente, deptos 2024+ (percentiles):\n",
-      d[rec].ratio_av.describe(percentiles=[.01, .02, .05, .1, .25, .5, .75, .9]).round(2).to_string())
-aplicar("venta 2024+ bajo 0,7 × el avalúo fiscal vigente", rec & (d.ratio_av < 0.7))
-print(f"\n4. limpieza de ventas de deptos: {n0} al entrar")
-for nombre, k in pasos:
-    print(f"   - {nombre}: {k}")
-print(f"   quedan {len(d)} ({len(d)/n0:.1%})")
+# Cada venta queda con su motivo de descarte (limpieza.py); nada se borra en silencio.
+d = marcar(d)
+rep = reporte(d, CORTE, lambda c: RM.get(int(c), str(c)).replace("SANTIAGO CENTRO", "SANTIAGO CENTRO"))
+cols_guardar = ["COMUNA", "cod", "manzana_i", "predio_i", "FECHA_INSCRIPCION", "FECHA_ESCRITURA", "fi", "a",
+                "mp", "mu", "uf", "sup_h", "uf_m2", "anio", "clase", "edif", "pares_nivel", "pares_n",
+                "pares_mediana", "ratio_pares", "ratio_avaluo", "con_zl", "carga_zl", "motivo", "direccion"] + \
+               [c for c in d.columns if c.startswith("toca_")]
+d[cols_guardar].to_pickle(os.path.join(out, "ventas_deptos_con_motivo.pkl"))
+rep["por_comuna"].to_csv(os.path.join(out, "limpieza_por_comuna.csv"))
+rep["tramo_24m"].to_csv(os.path.join(out, "limpias_24m_comuna_tramo.csv"))
+d = d[d.motivo.isna()].copy()
 
 # Escrituras agrupadas: depto + estacionamiento/bodega en la misma escritura con el estacionamiento
 # o la bodega en cero (el monto entero cargado al depto).
@@ -123,13 +117,8 @@ con_zl = grp[(grp.n_dep == 1) & (grp.n_zl >= 1)]
 print(f"\nescrituras 2015+ con 1 depto y su estacionamiento/bodega: {len(con_zl)}; "
       f"con el estacionamiento/bodega en cero (monto cargado al depto): {int(con_zl.zl_todo_cero.sum())}")
 
-# ---------- Primera venta y reventa ----------
+# ---------- Primera venta y reventa (clasificadas antes de limpiar) ----------
 d = d.sort_values("fi")
-d["n_rol"] = d.groupby(["cod", "manzana_i", "predio_i"]).cumcount()
-# Primera venta: la primera transferencia observada del rol, inscrita a más tardar 3 años después
-# del año de construcción, en edificios construidos desde 2000 (el archivo parte en 1998).
-d["primera"] = (d.n_rol == 0) & (d.anio >= 2000) & (d.a <= d.anio + 3)
-d["clase"] = np.where(d.primera, "primera venta", np.where((d.n_rol > 0) | (d.anio < 1997) | (d.a > d.anio + 3), "reventa", "sin clasificar"))
 print("\n6. ventas limpias de deptos por clase:\n", d.clase.value_counts().to_string())
 roles_cnt = d.groupby(["cod", "manzana_i", "predio_i"]).agg(n=("uf", "size"), tiene_primera=("primera", "any"))
 print("deptos (roles) con 1 venta:", (roles_cnt.n == 1).sum(), "| con 2+:", (roles_cnt.n >= 2).sum(),

@@ -100,7 +100,8 @@ n = n.merge(princ, on=["comuna", "manzana", "predio"], how="left").merge(sup, on
 # Las casas en condominio (CASA, CS, 1-2 pisos) quedan fuera.
 en_condominio = n.bc1_predio.fillna(0) > 0
 marca_depto = n.direccion.str.contains(r"\b(?:DP[A-Z]?|DPTO|DEPTO|DEP|DTO)\b|\bD\s?\d", regex=True, na=False)
-marca_casa = n.direccion.str.contains(r"\b(?:CASA|CS|CSA|CA)\b", regex=True, na=False)
+# Casas, y también box, bodega y estacionamiento que vienen con destino habitacional («DIEGO DE ALMAGRO 4610 BX 2»).
+marca_casa = n.direccion.str.contains(r"\b(?:CASA|CS|CSA|CA|BX|BD|EST)\b", regex=True, na=False)
 n["es_depto"] = (n.destino == "H") & ~marca_casa & (marca_depto | (en_condominio & (n.pisos.fillna(0) >= 3)))
 print("\nroles habitacionales:", (n.destino == "H").sum(), "| deptos:", n.es_depto.sum(),
       "| con marca de depto:", (n.es_depto & marca_depto).sum(),

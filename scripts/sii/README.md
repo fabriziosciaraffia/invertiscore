@@ -14,7 +14,9 @@ python -I -X utf8 scripts/sii/catastro.py C:\Users\fabri\Downloads\sii-catastro 
 node --env-file=.env.local scripts/sii/exportar-avisos.mjs <salida>/avisos
 
 # 3. Ventas F2890 contra el catastro: cruce, limpieza, cierre contra aviso, reventa y plusvalía
-#    (acepta el .txt del F2890 o un pickle de la RM ya filtrado)
+#    (acepta el .txt del F2890 o un pickle de la RM ya filtrado). La limpieza vive en limpieza.py:
+#    cada venta queda con su motivo en <salida>/ventas_deptos_con_motivo.pkl, y los umbrales están
+#    juntos al inicio de ese archivo para cambiarlos y volver a correr.
 python -I -X utf8 scripts/sii/ventas.py C:\ruta\F2890_30-10-2026.txt <salida>
 
 # 4. Edificios y avisos para la unión (solo cuenta; no geocodifica)
