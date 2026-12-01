@@ -50,6 +50,9 @@ export function validarPedidoPerfil(b: Record<string, unknown> | null | undefine
       numeros: {
         renta: n.renta, tipoRenta: n.tipoRenta, edad: n.edad, pie: n.pie, deudas: n.deudas, preaprobado: n.preaprobado,
         ...(n.cuota ? { cuota: n.cuota } : {}), ...(montosLimpios(n.montos, n) ? { montos: montosLimpios(n.montos, n) } : {}),
+        // Franco en celular (01-dic-2026): el financiamiento (Parte A) y la renta de quien suma, con su tipo (numerosValidos ya los revisó).
+        ...(n.financiamiento ? { financiamiento: n.financiamiento } : {}),
+        ...(n.compra ? { compra: n.compra } : {}), ...(n.compra === "dos" && n.tipoRenta2 ? { tipoRenta2: n.tipoRenta2 } : {}),
       },
       // El último alto del slider («$300.000+») cuenta como sin tope (01-dic-2026, decisión de Fabrizio).
       aporte: b.aporte, aporteLibre: b.aporteLibre === true || b.aporte === APORTES[APORTES.length - 1], donde: { modo: d.modo as ModoDonde, comunas }, lupa: b.lupa as Lupa, interesNuevos: b.interesNuevos === true, ajuste: b.ajuste === true,
@@ -114,7 +117,8 @@ export function filaPerfil(userId: string, p: PedidoPerfilAsesoria, c: PerfilCal
     tope_fuente: "renta",
     tope_supuestos: {
       fuente: "asesoria", version: VERSION_REGLA, gastosPct: CAMINOS[c.cap.camino].gastosPct, plazoAnios: c.cap.plazo, tasaPct: c.cap.tasaPct, rentaComputablePct: c.cap.rentaComputablePct,
-      cargaMaxPct: c.cap.cargaMaxPct, piePct: 20, dividendoMaxPct: 25, limita: c.cap.limita, pieNoSabe: false,
+      // El pie del tramo según el financiamiento (Parte A): 20 % con 80, 15 % con 85, 10 % con 90.
+      cargaMaxPct: c.cap.cargaMaxPct, piePct: 100 - c.cap.financiamiento, financiamiento: c.cap.financiamiento, dividendoMaxPct: 25, limita: c.cap.limita, pieNoSabe: false,
       // Lo que podría poner al mes para el pie (01-dic-2026): se guarda para el cruce con los proyectos nuevos; no calcula ningún tope.
       cuotaPieCLP: c.cap.cuotaPieCLP,
       // Los chips tal cual (asesoría e2, 30-nov-2026): «Ajustar mis números» los vuelve a mostrar (el rango de edad «< 30» y «30–39» se
