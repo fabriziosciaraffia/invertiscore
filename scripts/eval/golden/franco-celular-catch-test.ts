@@ -9,6 +9,8 @@ import * as Regla from "../../../src/lib/tope/regla";
 import * as Cap from "../../../src/lib/asesoria/capacidad";
 import * as Fin from "../../../src/lib/asesoria/financiamiento";
 import * as Cel from "../../../src/lib/asesoria/celular";
+import * as Prompt from "../../../src/lib/franco-conversa/prompt";
+import * as Turno from "../../../src/lib/franco-conversa/turno";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
@@ -137,7 +139,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     const band = leer("src/app/explorar/asesoria/bandeja.tsx");
     const css = leer("src/app/explorar/asesoria/asesoria.css");
     // 5.1 · El hilo lleva solo mensajes: la charla va DENTRO del hilo (sin portal) y los chips y botones de los pasos van en la bandeja.
-    if (!/<div className="as-conv as-hilo" data-asesoria="hilo">/.test(app) || !/\{charla\.length > 0 && <Charla items=\{charla\} \/>\}/.test(app) || /createPortal/.test(app)) F("5.1 · el hilo no es su propio contenedor con la charla adentro");
+    if (!/<div className="as-conv as-hilo" data-asesoria="hilo">/.test(app) || !/\{charla\.length > 0 && <Charla items=\{charla\} alOpcion=\{\(q\) => void preguntar\(q\)\} \/>\}/.test(app) || /createPortal/.test(app)) F("5.1 · el hilo no es su propio contenedor con la charla adentro");
     const hiloBloque = (app.split('data-asesoria="hilo">')[1] ?? "").split("\n  );")[0];
     if (/parte="acciones"/.test(hiloBloque) || !/<Gancho parte="hilo"/.test(hiloBloque) || !/<Formula parte="hilo"/.test(hiloBloque)) F("5.1 · el hilo dibuja chips o botones de un paso");
     // 5.2 · El botón principal del paso va dentro de la bandeja, nunca flotando sobre el texto.
@@ -157,12 +159,42 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // 5.8 · El campo del monto con teclado numérico y los chips en una fila deslizable de 44 px.
     if (!/inputMode="numeric"/.test(band) || !/\.as-chip-op \{[^}]*min-height: 44px/.test(css) || !/\.as-fila-chips \{[^}]*overflow-x: auto/.test(css)) F("5.8 · sin teclado numérico o los chips no son una fila deslizable de 44 px");
     // 5.9 · El puente lo agrega el código tras la respuesta.
-    if (!/puente: puenteTrasRespuesta\(m\.visible, m\.pregunta \?\? null, e\.paso, e\.numeros\)/.test(app) || !/\{x\.puente && <p className="as-puente" data-asesoria="charla-puente">/.test(app)) F("5.9 · el puente no lo agrega el código tras la respuesta");
+    if (!/puente: m\.opciones\?\.length \? null : puenteTrasRespuesta\(m\.visible, m\.pregunta \?\? null, e\.paso, e\.numeros\)/.test(app) || !/\{x\.puente && <p className="as-puente" data-asesoria="charla-puente">/.test(app)) F("5.9 · el puente no lo agrega el código tras la respuesta");
     // 5.10 · Dónde: primero «Cerca del metro» y «Donde más rinde», después las comunas; el aporte, en Tus deptos y como filtro con conteo.
     if (!/ops=\{\[\{ id: "metro", texto: C\.donde\.metro \}, \{ id: "rinde", texto: C\.donde\.rinde \}, \.\.\.comunasDonde/.test(app)) F("5.10 · Dónde no ofrece primero los dos criterios y después las comunas");
     if (!/<PlataMes valor=/.test(app) || !/conteos=\{conteosMes\}/.test(app) || !/yaDicha=\{yaDichaPlata\}/.test(app)) F("5.10 · el aporte no es la pregunta de plata al mes con cuántos deptos quedan");
+    // 5.12 · La pregunta queda fija hasta «Siguiente» (recorrido del 01-dic-2026: saltaba sola al completar la respuesta y se llevaba el campo).
+    const sigBloque = (app.split("const siguientePregunta = () => {")[1] ?? "").split("\n  };")[0];
+    if (!/const fijarPregunta = \(\) => \{ if \(e\.paso === "numeros" && preguntaK == null && kPregunta\) setPreguntaK\(kPregunta\); \};/.test(app) || (app.match(/=> \{ fijarPregunta\(\); cambiar\(/g) ?? []).length !== 2 || !/setPreguntaK\(PREGUNTAS_UNA\[i\]\.clave\);/.test(sigBloque)) F("5.12 · la pregunta de Tus números salta sola al completar la respuesta");
     // 5.11 · El conteo usa la regla por depto.
     if (!/alcanzaDepto\(x\.precioUF, cap, marcaDe\(x\.avisoId\)\)/.test(app) || !/fetch\("\/api\/asesoria\/tramos"/.test(app)) F("5.11 · el conteo del mapa no usa la regla por depto con las marcas");
+
+    // ── 6 · LA PREGUNTA AMBIGUA (encargo, punto 9): «¿Qué quieres saber?» con chips; sin «no tengo respuesta firme» ni «dejé tu pregunta anotada» ──
+    const PR = Prompt as unknown as Record<string, any>;
+    const TU = Turno as unknown as Record<string, any>;
+    if (!PR.ESQUEMA_RESPUESTA?.properties?.opciones || PR.ESQUEMA_RESPUESTA?.required?.includes("opciones")) F("6 · el esquema no tiene «opciones» (opcional)");
+    if (!/«¿Cuánto cuesta\?»/.test(PR.REGLAS_FRANCO ?? "") || !/"ambigua"/.test(PR.REGLAS_FRANCO ?? "")) F("6 · el prompt no dice qué hacer con una pregunta que puede ser de varias cosas");
+    if (PR.PREGUNTA_AMBIGUA !== "¿Qué quieres saber?") F("6 · la pregunta de vuelta de la ambigua no es «¿Qué quieres saber?»");
+    if (typeof TU.ejecutarTurno === "function") {
+      const falso6 = (json: unknown) => ({ messages: { stream: () => ({ on: () => undefined, finalMessage: () => Promise.resolve({ usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify(json) }] }) }) } });
+      const md = leer("src/lib/franco-conversa/criterio-de-franco.md");
+      const r6 = await TU.ejecutarTurno({ md, partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
+        cliente: falso6({ fila: "ambigua", respuesta: "Para eso no tengo una respuesta firme. Dejé tu pregunta anotada para el equipo.", opciones: ["Cuánto cuesta un depto", "Cuánto cobra Franco", "Cuánto cuesta ver el detalle de un depto", "Otra cosa más"] }) }).catch((e: Error) => ({ error: e.message }));
+      if (r6.error) F(`6 · el turno se cae con una ambigua (${r6.error})`);
+      else {
+        if (r6.visible !== "¿Qué quieres saber?" || r6.sinRespuesta || r6.contacto || r6.pregunta) F("6 · la ambigua no responde solo «¿Qué quieres saber?» (o lleva «no tengo respuesta firme», el botón o una pregunta de vuelta)");
+        if (!Array.isArray(r6.opciones) || r6.opciones.length !== 3) F("6 · la ambigua no lleva dos o tres opciones");
+      }
+      const r6b = await TU.ejecutarTurno({ md, partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
+        cliente: falso6({ fila: "ambigua", respuesta: "¿Qué quieres saber?", opciones: ["Una sola"] }) }).catch(() => null);
+      if (!r6b || r6b.opciones?.length) F("6 · con menos de dos opciones igual salen chips de ambigua");
+    }
+    const ruta6 = leer("src/app/api/asesoria/preguntar/route.ts");
+    if (!/opciones: r\.opciones/.test(ruta6)) F("6 · la ruta no manda las opciones");
+    if (!/x\.opciones\?\.map/.test(app) || !/data-asesoria="charla-opcion"/.test(app) || !/onClick=\{\(\) => alOpcion\(o\)\}/.test(app)) F("6 · la pantalla no muestra las opciones como chips que preguntan esa");
+    if (!/opciones\?\.length \? null : puenteTrasRespuesta/.test(app)) F("6 · tras una ambigua se agrega el puente al paso");
+    const set6 = leer("scripts/eval/franco-conversa/set.mjs");
+    if (!/id: "A01"/.test(set6) || !/ambiguaOk: p\.ambigua \? r\.fila === "ambigua" && Array\.isArray\(r\.opciones\) && r\.opciones\.length >= 2/.test(leer("scripts/eval/franco-conversa/juzgar.mjs")) || !/ambiguaOk === false/.test(leer("scripts/eval/franco-conversa/gate.mjs"))) F("6 · el caso ambiguo no está en el set con su chequeo");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

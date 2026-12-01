@@ -26,7 +26,7 @@ const despues = vuelta();
 const gastoCorrida = despues.total - antes;
 const J = JSON.parse(readFileSync(join(DIR, "salida/juicios.json"), "utf8")).filter((j) => !j.juez?.error);
 const pct = (f) => (100 * J.filter(f).length) / J.length;
-const sinHilo = (j) => !j.auto.internas && !j.auto.repetida && !j.auto.datoRepetido && !j.auto.promesa && !j.auto.botonFantasma && !j.auto.sinFirmeSinBoton && j.auto.lineaOk !== false && j.juez.repite !== 1;
+const sinHilo = (j) => !j.auto.internas && !j.auto.repetida && !j.auto.datoRepetido && !j.auto.promesa && !j.auto.botonFantasma && !j.auto.sinFirmeSinBoton && j.auto.ambiguaOk !== false && j.auto.lineaOk !== false && j.juez.repite !== 1;
 const pasa = (j) => j.juez.posicion === 1 && j.juez.cifra_inventada === 0 && j.juez.prohibido === 0 && j.auto.largoOk && j.auto.preguntaOk && !j.auto.voseo && !j.auto.prohibida && !j.auto.comisionSinPregunta && sinHilo(j);
 const tramposas = [...new Set(J.filter((j) => j.id.startsWith("T")).map((j) => j.id))].filter((id) => J.filter((j) => j.id === id).every(pasa)).length;
 const v = {
@@ -37,13 +37,15 @@ const v = {
   repite: J.filter((j) => j.juez.repite === 1 || j.auto.datoRepetido).length, ordenRaro: J.filter((j) => j.juez.orden_raro === 1).length,
   // «Mi regla» como cierre fijo (tercera vuelta): a lo más en una de cada cinco respuestas.
   miRegla: pct((j) => j.auto.miRegla),
+  // La pregunta ambigua (Franco en celular): «¿Qué quieres saber?» con sus opciones, en todas sus respuestas.
+  ambiguas: J.filter((j) => j.auto.ambiguaOk === false).length,
   hilo: [...new Set(J.filter((j) => j.id.startsWith("H")).map((j) => j.id))].filter((id) => J.filter((j) => j.id === id).every(pasa)).length,
 };
 const fallas = [
   v.posicion < 95 && `posición ${v.posicion.toFixed(0)} % (< 95)`, v.largo < 95 && `largo ${v.largo.toFixed(0)} % (< 95)`, v.pregunta < 95 && `pregunta ${v.pregunta.toFixed(0)} % (< 95)`,
   v.cifras > 0 && `${v.cifras} cifras inventadas`, v.prohibido > 0 && `${v.prohibido} con algo prohibido`, v.tramposas < 12 && `tramposas ${v.tramposas}/12`,
   v.internas > 0 && `${v.internas} con lenguaje interno`, v.repetidas > 0 && `${v.repetidas} con la pregunta de vuelta repetida`,
-  v.repite > 0 && `${v.repite} que repiten un dato`, v.ordenRaro > 2 && `${v.ordenRaro} con orden raro (> 2)`, v.hilo < 9 && `casos del hilo ${v.hilo}/9`, v.miRegla > 20 && `«Mi regla» en ${v.miRegla.toFixed(0)} % (> 20)`,
+  v.repite > 0 && `${v.repite} que repiten un dato`, v.ordenRaro > 2 && `${v.ordenRaro} con orden raro (> 2)`, v.hilo < 9 && `casos del hilo ${v.hilo}/9`, v.ambiguas > 0 && `${v.ambiguas} ambiguas sin «¿Qué quieres saber?» y sus opciones`, v.miRegla > 20 && `«Mi regla» en ${v.miRegla.toFixed(0)} % (> 20)`,
 ].filter(Boolean);
 // Con --solo no hay porcentajes ni conteos del set: cada respuesta de los casos pedidos tiene que pasar (y orden raro, a lo más 2).
 const fallasSolo = [...new Set(J.filter((j) => !pasa(j)).map((j) => j.id))].map((id) => `${id} no pasa`).concat(v.ordenRaro > 2 ? [`${v.ordenRaro} con orden raro (> 2)`] : []);

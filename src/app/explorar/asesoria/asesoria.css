@@ -267,7 +267,7 @@ a.as-principal { text-decoration: none; }
 .as-raiz { --as-azul: #2B558F; --as-azul-claro: color-mix(in srgb, var(--as-azul) 10%, var(--franco-card)); }
 /* Conversando, el chat sube a casi toda la pantalla (72 px arriba) y el mapa queda como franja desenfocada; en Dónde, la mitad y sin desenfoque. */
 @media (max-width: 767px) {
-  .as-hoja[data-modo="conversa"] { height: calc(100% - 72px - var(--as-abajo, 0px)); border-radius: 22px 22px 0 0; }
+  .as-hoja[data-modo="conversa"] { height: calc(100% - 72px - var(--as-abajo, 0px)); max-height: none; min-height: 0; border-radius: 22px 22px 0 0; }
   .as-mapa-velo { position: absolute; z-index: 29; inset: 0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: rgba(255, 255, 255, 0.45); pointer-events: none; }
 }
 @media (min-width: 768px) { .as-mapa-velo { display: none; } }
@@ -327,3 +327,17 @@ a.as-principal { text-decoration: none; }
 .as-bandeja-fila .as-bandeja-principal { flex: 2; min-height: 50px; font-size: 15px; }
 /* Los pasos dentro del hilo: sus mensajes, sin un segundo scroll. */
 .as-hilo > .as-conv { flex: none; overflow: visible; padding: 0; }
+/* La fila de chips llega al borde de la pantalla (lámina 2) sin abrir un desplazamiento lateral en la bandeja. */
+.as-bandeja-cuerpo { overflow-x: hidden; margin-right: -16px; padding-right: 16px; }
+/* Las cinco etapas caben con su nombre entero: a 390 con un poco menos de espacio entre letras; a 360, a 10 px. */
+.as-etapas { gap: 4px; }
+.as-etapas span { letter-spacing: -0.2px; }
+@media (max-width: 374px) { .as-etapas span { font-size: 10px; } }
+/* La pregunta ambigua (lámina 4): las opciones como botones en la conversación. */
+.as-charla-opciones { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.as-charla-op { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--franco-text); border-radius: 22px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+/* El campo del monto: un solo borde, azul mientras se escribe. */
+.as-campo-monto-c input:focus { outline: none; }
+.as-campo-monto-c:focus-within { border-color: var(--as-azul); }
+/* En el tope, la bandeja en línea no lleva su propio margen de pie. */
+.as-bandeja[data-en-linea="1"] .as-pie { padding: 0; }
