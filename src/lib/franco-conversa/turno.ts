@@ -12,6 +12,9 @@ export const REINTENTOS_LARGO = 2;
 /** Si la respuesta nombra al equipo («anotada para el equipo», «escribirle al equipo»), la pantalla muestra el botón: nunca un botón
  *  mencionado que no está (01-dic-2026). */
 export const MENCIONA_EQUIPO = /\bequipo\b/i;
+/** Texto mal decodificado («ÂżCuĂĄnto…»): el paseo a 360 del 01-dic-2026 vio una vez las opciones de la ambigua así en pantalla. Esas
+ *  letras no existen en español: una opción que las trae se descarta (y sin dos opciones, la pregunta no se trata como ambigua). */
+export const MOJIBAKE = /[ÂÃĂĹÄ]/;
 /** Franco no tiene respuesta firme: la frase de la regla o cualquier «no lo tengo … firme / como dato» (01-dic-2026: «El monto
  *  exacto del notario no lo tengo como cifra firme» no activaba el botón). */
 export const SIN_FIRME = /\bno (lo |la |los |las )?tengo\b[^.]{0,60}?\b(firme|como dato|como cifra)\b/i;
@@ -96,7 +99,7 @@ export async function ejecutarTurno(p: {
     json.respuesta = limpiarRespuesta(json.respuesta);
     // LA AMBIGUA: con dos o tres opciones válidas, la respuesta es solo «¿Qué quieres saber?» y no pasa por los demás chequeos.
     opciones = json.fila === "ambigua" && Array.isArray(nuevo.opciones)
-      ? nuevo.opciones.filter((o): o is string => typeof o === "string" && o.trim().length >= 3 && o.trim().length <= 60).map((o) => o.trim()).slice(0, 3) : [];
+      ? nuevo.opciones.filter((o): o is string => typeof o === "string" && o.trim().length >= 3 && o.trim().length <= 60 && !MOJIBAKE.test(o)).map((o) => o.trim()).slice(0, 3) : [];
     if (opciones.length >= 2) { json.respuesta = PREGUNTA_AMBIGUA; pregunta = null; visible = PREGUNTA_AMBIGUA; break; }
     opciones = [];
     const rep = cifrasRepetidas(json.respuesta, p.yaDicho ?? [], p.pregunta);
