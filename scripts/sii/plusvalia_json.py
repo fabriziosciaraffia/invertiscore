@@ -30,19 +30,26 @@ p = p[p.horizonte != ""]
 NOMBRE = {c: n.title() for c, n in RM.items()}
 NOMBRE.update({13101: "Santiago Centro", 13134: "Santiago Oeste", 13135: "Santiago Sur"})
 
+# Época de la primera venta del par. La plusvalía cambia mucho según cuándo empieza el par (a 5 años,
+# RM, reventas: ~10 % anual si empieza en 2010-12, ~3 % en 2016-18 y ~0 % desde 2019), así que además del
+# total va el desglose: el motor no debería tomar el total como la plusvalía de hoy.
+EPOCAS = {"5": [(2010, 2012), (2013, 2015), (2016, 2018), (2019, 2021)],
+          "10": [(2005, 2009), (2010, 2012), (2013, 2016)]}
+
+def cifras(v):
+    if len(v) == 0:
+        return {"pares": 0, "mediana_pct": None, "p25_pct": None, "p75_pct": None}
+    return {"pares": int(len(v)), "mediana_pct": round(float(v.median() * 100), 2),
+            "p25_pct": round(float(v.quantile(.25) * 100), 2), "p75_pct": round(float(v.quantile(.75) * 100), 2)}
+
 def resumen(x):
     out = {}
     for tipo in ("reventa_a_reventa", "primera_a_reventa"):
         for h in ("5", "10"):
-            v = x[(x.tipo == tipo) & (x.horizonte == h)].anual
+            sel = x[(x.tipo == tipo) & (x.horizonte == h)]
             k = f"{tipo}_{h}"
-            if len(v) == 0:
-                out[k] = {"pares": 0, "mediana_pct": None, "p25_pct": None, "p75_pct": None}
-            else:
-                out[k] = {"pares": int(len(v)),
-                          "mediana_pct": round(float(v.median() * 100), 2),
-                          "p25_pct": round(float(v.quantile(.25) * 100), 2),
-                          "p75_pct": round(float(v.quantile(.75) * 100), 2)}
+            out[k] = cifras(sel.anual)
+            out[k]["por_inicio"] = {f"{a}-{b}": cifras(sel[sel.a.between(a, b)].anual) for a, b in EPOCAS[h]}
     return out
 
 filas = []
@@ -69,6 +76,10 @@ doc = {
         "reventa_a_reventa": "la primera venta del par ya es una reventa",
         "pct": "variación anual compuesta, en UF (real), en porcentaje",
         "muestra": "con menos de 30 pares la cifra no es confiable",
+        "por_inicio": "la misma cifra según el año de la primera venta del par; la plusvalía depende mucho de "
+                      "la época, y el total mezcla el alza de 2010-2018 con el estancamiento posterior",
+        "sin_monto": "antes de 2010 más de la mitad de las ventas no trae monto, así que casi no hay pares "
+                     "que empiecen antes de 2010",
     },
     "comunas": filas,
 }
@@ -77,4 +88,5 @@ with open(destino, "w", encoding="utf-8", newline="\n") as f:
     f.write("\n")
 print(f"{len(filas)} filas → {destino}")
 for f_ in filas[-2:]:
-    print(f_["comuna"], {k: v for k, v in f_.items() if k.endswith(("_5", "_10"))})
+    print(f_["comuna"], {k: {kk: vv for kk, vv in v.items() if kk != "por_inicio"} for k, v in f_.items() if k.endswith(("_5", "_10"))})
+    print("  por inicio, reventa a 5:", {e: c["mediana_pct"] for e, c in f_["reventa_a_reventa_5"]["por_inicio"].items()})
