@@ -7,8 +7,8 @@ Fecha: 01-dic-2026. Nada se cargó en la base. Sigue de [fase0-parte2.md](fase0-
 | 1. Plusvalía por comuna para el motor | **En la rama**: `docs/sii/plusvalia-por-comuna.json`, regenerado con las reglas finales y con desglose por época |
 | 2. Limpieza fuera de Ñuñoa | **Hecho**: revisión en Estación Central y Puente Alto, edificios con vivienda subsidiada y cuatro reglas corregidas |
 | 3. Ventas sin monto | **Hecho**: es un tema de época, no de comuna. No afecta el precio de cierre; sí cambia cómo leer la plusvalía |
-| 4. Superficie del catastro contra la del aviso | **Esperando el punto 5**: no se puede comparar sin avisos unidos a su edificio |
-| 5. Prueba de unión en Ñuñoa | **Detenido antes de llamar**: el cupo gratis de Google es el mismo que usa la app y la llave local no sirve (abajo) |
+| 4. Superficie del catastro contra la del aviso | **Cerrado el 02-dic-2026** (abajo): en la mediana miden lo mismo |
+| 5. Prueba de unión en Ñuñoa | **Hecha el 02-dic-2026** con una llave propia (abajo): 74,5 % de los edificios con punto, 44,5 % de los avisos unidos, año a ±2 en 92 % |
 
 ---
 
@@ -205,3 +205,66 @@ Con eso, la prueba sigue el plan del punto 8 de la parte 2:
 - Que el catastro mide superficie construida.
 
 **No se pudo responder:** la superficie (punto 4), la tasa de unión, el año coincidente y el descuento en edificios unidos (punto 5).
+
+
+---
+
+## Puntos 4 y 5, cerrados (02-dic-2026)
+
+Fabrizio dejó una llave propia de Google para esto (`GOOGLE_GEOCODING_KEY_SII`, en el `.env.local` del worktree), con un tope de 4.000 llamadas. Scripts: `scripts/sii/union_nunoa.py` (preparar y unir) y `scripts/sii/geocodificar.py` (las llamadas, con el tope en un registro local). A Google fue **solo la dirección del edificio** (calle, número, comuna), nunca la del depto. Las respuestas y la unión quedan fuera del repo. No se escribió nada en `scraped_properties` ni en la base.
+
+### 5 · La unión (verificado)
+
+**Llamadas:** 3.287, todas con respuesta OK (las 3.318 direcciones de edificio de Ñuñoa menos las repetidas tras limpiar abreviaturas). Bajo el tope de 4.000.
+
+**Resguardos por dirección:**
+
+| Resultado | Direcciones |
+|---|---:|
+| Aceptada (a la puerta, número y comuna correctos, punto no compartido) | 2.218 |
+| Coincidencia parcial | 804 |
+| Punto compartido por más de 3 direcciones (firma de centroide) | 147 |
+| Otra comuna (Peñalolén, Renca, Providencia, Santiago, otras) | 64 |
+| No es a la puerta (centro geométrico) | 50 |
+| El número no calza | 4 |
+
+- **Edificios con punto: 1.601 de 2.150 (74,5 %)**; con al menos una dirección a la puerta exacta (ROOFTOP), 1.556 (72,4 %). Concentran 91.744 de los 105.928 deptos (87 %).
+- **Sensibilidad, no aplicada:** de las 804 parciales, 190 pasan los otros tres resguardos (a la puerta, número y comuna), y en los ejemplos son correctas (abreviaturas como «LS LEONES» → «Av. Los Leones»). Aceptarlas subiría la cobertura; queda para decidir antes de la RM.
+
+**Puntos con 20 o más avisos:** son 14 en Ñuñoa, todos de obra nueva (20 a 123 unidades en el mismo punto). En 10 de los 14 el edificio del catastro más cercano está a más de 35 m, y en 4 está a 3-30 m con año 2023-2024. Lectura: son proyectos en venta que todavía no están (o recién están) en el catastro. No unen mal; simplemente no unen.
+
+**Avisos:**
+
+| | Avisos con coordenada | Unidos | % |
+|---|---:|---:|---:|
+| Todos | 3.468 | 1.542 | **44,5 %** |
+| Usados | 2.364 | 1.233 | 52,2 % |
+| Nuevos | 1.104 | 309 | 28,0 % |
+
+- Fuera de la unión: 1.527 sin edificio a 35 m (edificios sin punto o proyectos nuevos) y 399 ambiguos (otro edificio de año distinto a 35 m). Distancia mediana de los unidos: 13 m.
+- **Año, validación:**
+  - Contra los 35 avisos de Ñuñoa con año exacto de la ficha (`anios_edificio`): 12 quedan unidos y 9 calzan a ±2 (75 %).
+  - Contra la antigüedad leída de la ficha en la evaluación (año ≈ 2026 − antigüedad): de 67 avisos, 37 quedan unidos y **34 calzan a ±2 (91,9 %)**, todos exactos.
+  - Los tres que no calzan aparecen en las dos muestras. Uno queda a 34 m, en el borde del radio (edificio de 2023 contra 1981 de la ficha); uno es un edificio de 6 deptos (1968 contra 1994); y uno difiere en 3 años (2013 contra 2016).
+  - **Pasa el 90 % que fijé, pero con 37 casos.** No alcanza para dar la unión por validada en la RM: haría falta una muestra mayor, por ejemplo leyendo el año de la ficha de unos 200 avisos unidos (dentro del cupo de lecturas de Invierte o del relleno, no del mapa).
+- **Avisos con 25 años supuestos en Ñuñoa: 1.948; quedan unidos 1.035 (53,1 %).** Esos tendrían el año real del catastro. Aplicado a la RM, el rango estimado de la parte 2 (9 a 13 mil de 16.650, 55 % a 80 %) queda en su piso: en Ñuñoa es 53 %.
+
+### 4 · Superficie (verificado)
+
+- **En edificios de una sola tipología** (rango intercuartil de la superficie de sus deptos ≤ 10 % de la mediana; 130 usados unidos), la superficie útil del aviso dividida por la del catastro tiene **mediana 1,000** (p25 0,879 · p75 1,093). El 33 % cae a ±5 %; el 28,5 % del aviso dice menos y el 38,5 % dice más.
+- En todos los usados unidos (1.181), contra la mediana de su edificio: 1,046.
+- **Lectura:** en la mediana el catastro y el aviso miden lo mismo; la dispersión es grande, por errores de los dos lados (avisos que publican la total, catastros con la terraza en otra línea). **El descuento de 21 % de la parte 2 no es un artefacto de la superficie.**
+
+### Descuento real en el mismo edificio (verificado)
+
+Precio por m² de las ventas limpias del mismo edificio en los últimos 24 meses (edificios con 3 ventas o más), contra el precio por m² del aviso unido:
+
+| | Avisos | Edificios | Diferencia mediana | p25 | p75 |
+|---|---:|---:|---:|---:|---:|
+| Todos | 1.142 | 314 | **−13,0 %** | −22,2 % | −5,1 % |
+| Usados | 886 | 305 | **−15,0 %** | −23,7 % | −5,7 % |
+| Nuevos | 256 | 27 | **−9,3 %** | −15,2 % | −4,3 % |
+
+- **En el mismo edificio el cierre va 15 % bajo el aviso en usados y 9 % en nuevos**, menos que el 21 % y 16 % de la comparación por comuna y tramo de la parte 2. La diferencia es la mezcla: por comuna, los avisos y las ventas no son los mismos edificios.
+- Pasar el cierre a m² útiles no lo cambia (factor 1,000).
+- Sigue valiendo la advertencia de la parte 2: el aviso es lo que **sigue** en oferta, así que la diferencia es contra el stock y no solo la negociación.
