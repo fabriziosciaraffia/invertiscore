@@ -7,7 +7,7 @@
 // src/lib/asesoria/celular.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useRef, useState, type ReactNode } from "react";
-import { ETAPAS, etapaDe, tituloPregunta, PREGUNTAS_NUMEROS, PREGUNTA_PLATA_MES, LINEA_YA_DICHA, montoEnMillones, type ClavePregunta } from "@/lib/asesoria/celular";
+import { ETAPAS, etapaDe, tituloPregunta, PREGUNTAS_NUMEROS, PREGUNTA_PLATA_MES, LINEA_YA_DICHA, FIN_SIN_EFECTO, formatearMiles, montoEnMillones, type ClavePregunta } from "@/lib/asesoria/celular";
 import {
   CHIPS_DEUDAS, CHIPS_PIE, CHIPS_PREAPROBACION, CHIPS_RENTA, CHIPS_TIPO_RENTA, CHIP_PIE_CUOTAS, FINANCIAMIENTOS, chipDeEdad, chipDeMonto,
   type ClaveMonto, type Financiamiento, type Numeros,
@@ -98,8 +98,13 @@ export function FilaChips<T extends string | number>({ ops, elegido, alElegir, d
 
 // ── El campo del monto (lámina 2): teclado numérico, la unidad a la izquierda y el equivalente al lado ──
 // Sin estado por tecla (la regla del campo del chat): el texto vive en el input y se informa al soltarlo o a los 250 ms sin escribir.
-function CampoMonto({ unidad, valor, equivalente, placeholder, dato, alCambiar }: { unidad: string; valor: number | undefined; equivalente: string | null; placeholder: string; dato: string; alCambiar: (v: number | undefined) => void }) {
+// MILES MIENTRAS SE ESCRIBE Y EL EQUIVALENTE SIEMPRE A LA VISTA (cuarta vuelta, decisión de Fabrizio, 01-dic-2026): «2.500.000» a medida que
+// se teclea (el cursor queda donde estaba, contando dígitos) y «≈ UF 64» al lado, al momento, escrito directo en el DOM: sigue sin haber
+// estado de React por tecla. El equivalente no se corta: no se encoge y el campo cede el ancho.
+function CampoMonto({ unidad, valor, equivalente, placeholder, dato, alCambiar }: { unidad: string; valor: number | undefined; equivalente?: ((v: number | undefined) => string) | null; placeholder: string; dato: string; alCambiar: (v: number | undefined) => void }) {
   const t = useRef<number>(0);
+  const eq = useRef<HTMLSpanElement>(null);
+  const numero = (s: string) => { const d = s.replace(/\D/g, ""); return d ? Number(d) : undefined; };
   return (
     <div className="as-campo-monto">
       <label className="as-campo-monto-c">
@@ -107,12 +112,15 @@ function CampoMonto({ unidad, valor, equivalente, placeholder, dato, alCambiar }
         <input type="text" inputMode="numeric" autoComplete="off" defaultValue={valor == null ? "" : miles(valor)} placeholder={placeholder} aria-label={placeholder} data-asesoria={dato}
           onInput={(ev) => {
             const el = ev.currentTarget;
+            const f = formatearMiles(el.value, el.selectionStart ?? el.value.length);
+            if (f.valor !== el.value) { el.value = f.valor; el.setSelectionRange(f.caret, f.caret); }
+            if (eq.current && equivalente) eq.current.textContent = equivalente(numero(f.valor));
             window.clearTimeout(t.current);
-            t.current = window.setTimeout(() => { const d = el.value.replace(/\D/g, ""); alCambiar(d ? Number(d) : undefined); }, 250);
+            t.current = window.setTimeout(() => alCambiar(numero(el.value)), 250);
           }}
-          onBlur={(ev) => { window.clearTimeout(t.current); const d = ev.currentTarget.value.replace(/\D/g, ""); if (d) ev.currentTarget.value = miles(Number(d)); alCambiar(d ? Number(d) : undefined); }} />
+          onBlur={(ev) => { window.clearTimeout(t.current); alCambiar(numero(ev.currentTarget.value)); }} />
       </label>
-      {equivalente && <span className="as-k as-campo-monto-eq" data-asesoria={`${dato}-eq`}>{equivalente}</span>}
+      {equivalente && <span ref={eq} className="as-k as-campo-monto-eq" data-asesoria={`${dato}-eq`}>{equivalente(valor)}</span>}
     </div>
   );
 }
@@ -121,16 +129,21 @@ const chipsMillones = (xs: ReadonlyArray<{ id: string; texto: string }>) => xs.m
 const millones = montoEnMillones;
 
 // ── Una pregunta de Tus números (lámina 2): título, para qué sirve con lo habitual, el campo o los chips, el premio y «Siguiente» ──
-export function PreguntaUna({ k, valores, uf, premio, alCambiar, alMonto, alCuota, cuota }: {
+export function PreguntaUna({ k, valores, uf, premio, alCambiar, alMonto, alCuota, cuota, alAvanzar, finSinEfecto }: {
   k: ClavePregunta; valores: Partial<Numeros>; uf: number | null; premio: number | null;
+  /** CON CHIPS SE AVANZA AL TOCAR (cuarta vuelta, decisión de Fabrizio): «Siguiente» queda para los campos escritos y «Saltar». */
+  alAvanzar: () => void;
+  /** Con este financiamiento el tope no cambia (lo limita la renta): se dice en una línea y no se avanza solo. */
+  finSinEfecto: (f: Financiamiento) => boolean;
   alCambiar: <K extends keyof Numeros>(k: K, v: Numeros[K] | undefined) => void;
   alMonto: (k: ClaveMonto | "edad" | "renta2", v: number | undefined) => void;
   /** La plata al mes (la misma del aporte): con «En cuotas», la pregunta aparece aquí. */
   alCuota: (v: number) => void; cuota: number | null;
 }) {
   const p = PREGUNTAS_NUMEROS.find((x) => x.clave === k)!;
-  const enUF = (pesosCLP: number) => (uf ? `≈ UF ${miles(pesosCLP / uf)}` : null);
-  const enPesos = (ufs: number) => (uf ? `≈ ${millones(ufs * uf)}` : null);
+  // El equivalente siempre se ve: sin monto todavía, la unidad a la que se pasa («≈ UF —»).
+  const enUF = (pesosCLP: number | undefined) => (pesosCLP && uf ? `≈ UF ${miles(pesosCLP / uf)}` : "≈ UF —");
+  const enPesos = (ufs: number | undefined) => (ufs && uf ? `≈ ${millones(ufs * uf)}` : "≈ $ —");
   const monto = (clave: ClaveMonto, v: number | undefined) => {
     alMonto(clave, v);
     if (v != null) { const c = chipDeMonto(clave, v); if (c) alCambiar(clave as keyof Numeros, c as never); }
@@ -141,24 +154,24 @@ export function PreguntaUna({ k, valores, uf, premio, alCambiar, alMonto, alCuot
       <p className="as-pregunta-c">{p.paraQue}</p>
       {k === "tipoRenta" && (
         <>
-          <FilaChips ops={CHIPS_TIPO_RENTA.map((x) => ({ id: x.id, texto: x.id === "ambas" ? "Contrato y boletas" : x.texto === "Contrato" ? "Con contrato" : "Con boletas" }))} elegido={valores.tipoRenta} alElegir={(id) => alCambiar("tipoRenta", id as Numeros["tipoRenta"])} dato="num-tipoRenta" />
+          <FilaChips ops={CHIPS_TIPO_RENTA.map((x) => ({ id: x.id, texto: x.id === "ambas" ? "Contrato y boletas" : x.texto === "Contrato" ? "Con contrato" : "Con boletas" }))} elegido={valores.tipoRenta} alElegir={(id) => { alCambiar("tipoRenta", id as Numeros["tipoRenta"]); alAvanzar(); }} dato="num-tipoRenta" />
           {valores.tipoRenta === "boletas" && <p className="as-nota" data-asesoria="nota-boletas">{C.boletas}</p>}
           {valores.tipoRenta === "ambas" && <p className="as-nota" data-asesoria="nota-ambas">{C.ambas}</p>}
         </>
       )}
       {k === "renta" && (
         <>
-          <CampoMonto unidad="$" valor={valores.montos?.renta} equivalente={valores.montos?.renta ? enUF(valores.montos.renta) : null} placeholder="Tu renta líquida al mes" dato="num-monto-renta" alCambiar={(v) => monto("renta", v)} />
-          <FilaChips ops={chipsMillones(CHIPS_RENTA)} elegido={valores.renta} alElegir={(id) => { alCambiar("renta", id as Numeros["renta"]); alMonto("renta", undefined); }} dato="num-renta" />
+          <CampoMonto unidad="$" valor={valores.montos?.renta} equivalente={enUF} placeholder="Tu renta líquida al mes" dato="num-monto-renta" alCambiar={(v) => monto("renta", v)} />
+          <FilaChips ops={chipsMillones(CHIPS_RENTA)} elegido={valores.renta} alElegir={(id) => { alCambiar("renta", id as Numeros["renta"]); alMonto("renta", undefined); alAvanzar(); }} dato="num-renta" />
         </>
       )}
       {k === "compra" && (
         <>
-          <FilaChips ops={[{ id: "solo", texto: "Compro solo" }, { id: "dos", texto: "Sumo la renta de alguien" }]} elegido={valores.compra} alElegir={(id) => alCambiar("compra", id as Numeros["compra"])} dato="num-compra" />
+          <FilaChips ops={[{ id: "solo", texto: "Compro solo" }, { id: "dos", texto: "Sumo la renta de alguien" }]} elegido={valores.compra} alElegir={(id) => { alCambiar("compra", id as Numeros["compra"]); if (id === "solo") alAvanzar(); }} dato="num-compra" />
           {valores.compra === "dos" && (
             <>
-              <CampoMonto unidad="$" valor={valores.montos?.renta2} equivalente={null} placeholder="Lo que recibe al mes, líquido" dato="num-monto-renta2" alCambiar={(v) => alMonto("renta2", v)} />
-              <FilaChips ops={CHIPS_TIPO_RENTA.map((x) => ({ id: x.id, texto: x.id === "ambas" ? "Contrato y boletas" : x.texto === "Contrato" ? "Con contrato" : "Con boletas" }))} elegido={valores.tipoRenta2} alElegir={(id) => alCambiar("tipoRenta2", id as Numeros["tipoRenta2"])} dato="num-tipoRenta2" />
+              <CampoMonto unidad="$" valor={valores.montos?.renta2} equivalente={enUF} placeholder="Lo que recibe al mes, líquido" dato="num-monto-renta2" alCambiar={(v) => alMonto("renta2", v)} />
+              <FilaChips ops={CHIPS_TIPO_RENTA.map((x) => ({ id: x.id, texto: x.id === "ambas" ? "Contrato y boletas" : x.texto === "Contrato" ? "Con contrato" : "Con boletas" }))} elegido={valores.tipoRenta2} alElegir={(id) => { alCambiar("tipoRenta2", id as Numeros["tipoRenta2"]); if (valores.montos?.renta2) alAvanzar(); }} dato="num-tipoRenta2" />
               <p className="as-nota" data-asesoria="nota-suma">Suman renta el cónyuge o conviviente civil, padres o hijos, o una pareja con hijos en común. Algunas entidades aceptan a una pareja sin hijos en común.</p>
             </>
           )}
@@ -171,28 +184,33 @@ export function PreguntaUna({ k, valores, uf, premio, alCambiar, alMonto, alCuot
       {k === "pie" && (
         <>
           {/* «< UF 300» pide el monto (01-dic-2026): de 1 a 299; sin pie, «En cuotas». */}
-          <CampoMonto unidad="UF" valor={valores.montos?.pie} equivalente={valores.montos?.pie ? enPesos(valores.montos.pie) : null} placeholder={valores.pie === "p1" ? C.numeros.monto.pieObligatorio : "Tu pie en UF"} dato="num-monto-pie" alCambiar={(v) => monto("pie", v)} />
+          <CampoMonto unidad="UF" valor={valores.montos?.pie} equivalente={enPesos} placeholder={valores.pie === "p1" ? C.numeros.monto.pieObligatorio : "Tu pie en UF"} dato="num-monto-pie" alCambiar={(v) => monto("pie", v)} />
           {valores.pie === "p1" && !valores.montos?.pie && <span className="as-k" data-asesoria="num-sin-pie">{C.numeros.sinPie}</span>}
           <FilaChips ops={[...CHIPS_PIE.map((x) => ({ id: x.id as string, texto: x.texto.replace("< 300", "Menos de 300").replace("–", " a ").replace("+2.000", "Más de 2.000") })), { id: CHIP_PIE_CUOTAS.id, texto: "En cuotas" }]}
             elegido={valores.pie} alElegir={(id) => {
               alCambiar("pie", id as Numeros["pie"]); if (id !== "p1") alMonto("pie", undefined);
+              // «Menos de 300» pide el monto y «En cuotas», la plata al mes: esos esperan; los demás avanzan.
+              if (id !== "p1" && id !== CHIP_PIE_CUOTAS.id) alAvanzar();
               // «En cuotas»: la pregunta de la plata al mes aparece debajo y se trae a la vista.
               if (id === CHIP_PIE_CUOTAS.id) window.setTimeout(() => { document.querySelector('[data-asesoria="plata-mes"]')?.scrollIntoView({ block: "center", behavior: "smooth" }); }, 60);
             }} dato="num-pie" />
-          {valores.pie === CHIP_PIE_CUOTAS.id && <PlataMes valor={cuota} alElegir={alCuota} yaDicha={false} conteos={null} />}
+          {valores.pie === CHIP_PIE_CUOTAS.id && <PlataMes valor={cuota} alElegir={(v) => { alCuota(v); alAvanzar(); }} yaDicha={false} conteos={null} />}
         </>
       )}
       {k === "financiamiento" && (
-        <FilaChips ops={FINANCIAMIENTOS.map((f) => ({ id: f, texto: `${f} %` }))} elegido={valores.financiamiento ?? 80} alElegir={(f) => alCambiar("financiamiento", f as Financiamiento)} dato="num-financiamiento" />
+        <>
+          <FilaChips ops={FINANCIAMIENTOS.map((f) => ({ id: f, texto: `${f} %` }))} elegido={valores.financiamiento ?? 80} alElegir={(f) => { alCambiar("financiamiento", f as Financiamiento); if (!finSinEfecto(f as Financiamiento)) alAvanzar(); }} dato="num-financiamiento" />
+          {valores.financiamiento != null && finSinEfecto(valores.financiamiento) && <p className="as-nota" data-asesoria="nota-fin-sin-efecto">{FIN_SIN_EFECTO}</p>}
+        </>
       )}
       {k === "deudas" && (
         <>
           <CampoMonto unidad="$" valor={valores.montos?.deudas} equivalente={null} placeholder="Lo que pagas al mes en deudas" dato="num-monto-deudas" alCambiar={(v) => monto("deudas", v)} />
-          <FilaChips ops={CHIPS_DEUDAS.map((x) => ({ id: x.id, texto: x.texto }))} elegido={valores.deudas} alElegir={(id) => { alCambiar("deudas", id as Numeros["deudas"]); alMonto("deudas", undefined); }} dato="num-deudas" />
+          <FilaChips ops={CHIPS_DEUDAS.map((x) => ({ id: x.id, texto: x.texto }))} elegido={valores.deudas} alElegir={(id) => { alCambiar("deudas", id as Numeros["deudas"]); alMonto("deudas", undefined); alAvanzar(); }} dato="num-deudas" />
         </>
       )}
       {k === "preaprobado" && (
-        <FilaChips ops={CHIPS_PREAPROBACION.map((x) => ({ id: x.id, texto: x.texto }))} elegido={valores.preaprobado} alElegir={(id) => alCambiar("preaprobado", id as Numeros["preaprobado"])} dato="num-preaprobado" />
+        <FilaChips ops={CHIPS_PREAPROBACION.map((x) => ({ id: x.id, texto: x.texto }))} elegido={valores.preaprobado} alElegir={(id) => { alCambiar("preaprobado", id as Numeros["preaprobado"]); alAvanzar(); }} dato="num-preaprobado" />
       )}
       {premio != null && premio > 0 && (
         <div className="as-premio" data-asesoria="premio"><span>Con lo que llevas, te alcanza para deptos de hasta</span><b>UF {miles(premio)}</b></div>

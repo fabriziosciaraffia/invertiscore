@@ -60,7 +60,8 @@ export const pendiente = (n: Partial<Numeros>, saltadas: readonly ClavePregunta[
 const FALTA_PASO: Partial<Record<Paso, { nombre: string; falta: string }>> = {
   gancho: { nombre: "tu objetivo", falta: "saber si es tu primera inversión" },
   objetivo: { nombre: "tu objetivo", falta: "saber qué buscas con tu inversión" },
-  formula: { nombre: "tus números", falta: "que mires hasta cuánto te alcanza" },
+  // El tope ya está en pantalla: lo que sigue es Dónde (cuarta vuelta).
+  formula: { nombre: "la zona", falta: "saber dónde buscamos" },
   donde: { nombre: "la zona", falta: "saber dónde buscamos" },
   aporte: { nombre: "tus deptos", falta: "saber cuánto puedes poner de tu bolsillo al mes" },
   lupa: { nombre: "tus deptos", falta: "una pregunta antes de mostrártelos" },
@@ -85,8 +86,14 @@ export function puente(paso: Paso, n: Partial<Numeros>, saltadas: readonly Clave
   return f ? `Sigamos con ${f.nombre}: me falta ${f.falta}.` : null;
 }
 /** El puente tras una respuesta: nada si la respuesta ya termina en la pregunta de vuelta de su fila. */
+/** Una frase que ya devuelve al paso: le pide a la persona hacer algo en la pantalla. */
+export const MANDA_AL_PASO = /\b(marca|marcas|elige|eliges|toca|tocas|completa|llena|responde|contesta|sigue con|sigamos|vuelve a)\b/i;
 export function puenteTrasRespuesta(visible: string, vuelta: string | null, paso: Paso, n: Partial<Numeros>, saltadas: readonly ClavePregunta[] = []): string | null {
-  if (vuelta && visible.trim().endsWith(vuelta.trim())) return null;
+  // UN SOLO PUENTE (decisión de Fabrizio, 01-dic-2026): si la respuesta ya termina con una pregunta (la de vuelta u otra) o mandando al
+  // paso («marca», «elige», «toca»…), no se agrega el segundo.
+  if (vuelta || /\?\s*$/.test(visible.trim())) return null;
+  const ultima = visible.trim().split(/(?<=[.!?])\s+/).pop() ?? "";
+  if (MANDA_AL_PASO.test(ultima)) return null;
   return puente(paso, n, saltadas);
 }
 
@@ -116,6 +123,32 @@ export function premioEnVivo(n: Partial<Numeros>, cfg: { tasaPct: number; uf: nu
 }
 
 // ── LA LÍNEA DEL TOPE Y LA PALANCA DEL FINANCIAMIENTO (Parte A) ──
+/** Los miles mientras se escribe (cuarta vuelta): el texto del campo con puntos y dónde queda el cursor, contando dígitos. */
+export function formatearMiles(texto: string, caret: number): { valor: string; caret: number } {
+  const digitosAntes = texto.slice(0, caret).replace(/\D/g, "").length;
+  const d = texto.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  const valor = d ? miles(Number(d)) : "";
+  let i = 0, vistos = 0;
+  while (i < valor.length && vistos < digitosAntes) { if (/\d/.test(valor[i])) vistos++; i++; }
+  return { valor, caret: i };
+}
+/** UN MOMENTO DE LECTURA (cuarta vuelta): lo que espera la bandeja encogida antes de abrirse sola tras un mensaje nuevo de Franco.
+ *  Unos 230 ms por palabra, entre 1,2 y 4 segundos. */
+export function lecturaMs(texto: string): number {
+  const p = texto.split(/\s+/).filter(Boolean).length;
+  return Math.min(4000, Math.max(1200, 600 + p * 230));
+}
+/** EL FINANCIAMIENTO QUE NO MUEVE EL TOPE (cuarta vuelta, decisión de Fabrizio): con 85 % o 90 % el tope sigue igual si lo limita la renta. */
+export const FIN_SIN_EFECTO = "Con tu renta el tope no cambia; con más renta o sumando la de alguien, sí.";
+/** ¿Elegir este financiamiento deja el tope igual que con 80 %? (lo limita la renta o las deudas, no el pie). */
+export function financiamientoSinEfecto(n: Partial<Numeros>, f: Financiamiento, cfg: { tasaPct: number; uf: number }): boolean {
+  if (f <= 80) return false;
+  const con = premioEnVivo({ ...n, financiamiento: f }, cfg), sin = premioEnVivo({ ...n, financiamiento: 80 }, cfg);
+  return con != null && sin != null && con === sin;
+}
+/** La bajada de la tarjeta del tope, sin la cifra (la cifra va una sola vez, en la banda): «Con tu pie de UF 850 y 80 % de financiamiento». */
+export const lineaTopeCon = (c: { pieUF: number; financiamiento: Financiamiento }): string =>
+  `Con tu pie de UF ${miles(c.pieUF)} y ${c.financiamiento} % de financiamiento`;
 export const lineaTope = (c: { pieUF: number; financiamiento: Financiamiento; topeUF: number }): string =>
   `Con tu pie de UF ${miles(c.pieUF)} y ${c.financiamiento} % de financiamiento, te alcanza para deptos de hasta UF ${miles(c.topeUF)}.`;
 /** Solo cuando un financiamiento mayor suma deptos: hasta dónde llega, cuántos suma y que el dividendo sube. null si no suma. */

@@ -147,8 +147,10 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // 5.2 · El botón principal del paso va dentro de la bandeja, nunca flotando sobre el texto.
     if ((band.match(/className="as-principal as-bandeja-principal"/g) ?? []).length !== 2 || !/<Formula parte="acciones"/.test(app) || !/<LupaPaso parte="acciones"/.test(app)) F("5.2 · el botón principal no va dentro de la bandeja");
     // 5.3 · Encogida: el nombre del paso, lo que falta y «Continuar»; se encoge al enfocar el campo y se abre al tocarla.
-    if (!/data-abierta="0"/.test(band) || !/>Continuar<\/button>/.test(band) || !/alEnfocar=\{\(\) => setBandejaAbierta\(false\)\}/.test(app) || !/onFocus=\{alEnfocar\}/.test(app)) F("5.3 · la bandeja no se encoge al escribir o no tiene «Continuar»");
-    if (!/alAbrir: \(\) => setBandejaAbierta\(true\)/.test(app) || !/useEffect\(\(\) => \{ setCharla\(\[\]\); setBandejaAbierta\(true\);/.test(app)) F("5.3 · la bandeja no se abre al tocarla o al llegar a un paso");
+    if (!/data-abierta="0"/.test(band) || !/>Continuar<\/button>/.test(band) || !/alEnfocar=\{\(\) => \{ preguntandoRef\.current = true; setBandejaAbierta\(false\); \}\}/.test(app) || !/onFocus=\{alEnfocar\}/.test(app)) F("5.3 · la bandeja no se encoge al escribir o no tiene «Continuar»");
+    // ⚠ ACTA (01-dic-2026, cuarta vuelta): al llegar a un paso con un mensaje nuevo de Franco la bandeja espera encogida (§9.1); en los
+    // demás se abre al llegar, como antes.
+    if (!/alAbrir: \(\) => setBandejaAbierta\(true\)/.test(app) || !/if \(!paso \|\| reabre \|\| !PASOS_CON_MENSAJE\.includes\(paso\)\) \{ setBandejaAbierta\(true\); return; \}/.test(app)) F("5.3 · la bandeja no se abre al tocarla o al llegar a un paso");
     // 5.4 · Abierta: el hilo desenfocado detrás; en Dónde, en línea, a la mitad y sin desenfoque.
     if (!/\.as-bandeja-velo \{[^}]*backdrop-filter: blur\(5px\)/.test(css) || !/<Bandeja \{\.\.\.base\} abierta enLinea/.test(app) || !/\{!enLinea && <div className="as-bandeja-velo"/.test(band)) F("5.4 · la bandeja abierta no desenfoca el hilo, o Dónde no va en línea");
     if (!/\.as-hoja\[data-modo="conversa"\] \{ height: calc\(100% - 72px/.test(css) || !/data-modo=\{modo\}/.test(app) || !/const modo = e\.paso === "donde" && bandejaAbierta \? "donde" : "conversa";/.test(app) || !/if \(e\.paso === "donde"\) return \(\s*<Bandeja \{\.\.\.base\} abierta=\{bandejaAbierta\} enLinea=\{bandejaAbierta\}/.test(app) || !/\{modo === "conversa" && <div className="as-raiz as-mapa-velo"/.test(app)) F("5.4 · al conversar el chat no sube a casi toda la pantalla con el mapa desenfocado (o en Dónde sí)");
@@ -234,6 +236,79 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     //       Sudamérica); en el escritorio, al lado, tapa siempre. Y en Dónde el encuadre quieto se rehace al cambiar lo que tapa.
     if (!/const hojaConversa = !\(e\?\.paso === "donde" && bandejaAbierta\);/.test(app) || !/if \(!deLado && hojaConversa\) \{ alTaparRef\.current\?\.\(null\); return; \}/.test(app) || !/\}, \[hayHoja, hojaConversa, e\?\.paso\]\);/.test(app)) F("8.6 · la hoja alta de la conversación le dice al mapa que lo tapa");
     if (!/filtroAsesoria\.quieto \? `\|as:quieto:\$\{aireAsesoria\?\.abajo \?\? 0\}/.test(leer("src/app/explorar/explorar-cliente.tsx"))) F("8.6 · en Dónde el mapa no se encuadra con la media altura al llegar");
+    // ── 9 · LA CUARTA VUELTA (01-dic-2026, el recorrido de Fabrizio en el preview) ──
+    const CR = await import("../../../src/lib/franco-conversa/criterio");
+    const CRx = CR as unknown as Record<string, any>;
+    const PRx = Prompt as unknown as Record<string, any>;
+    const TUx = Turno as unknown as Record<string, any>;
+    const datos9 = leer("src/lib/franco-conversa/datos-servidor.ts");
+    // 9.1 · Plusvalía por comuna apagada: el interruptor, la línea que lo dice, sin las cifras en los datos, y el control duro del turno.
+    if (PRx.INTERRUPTORES?.plusvaliaComuna !== false) F("9.1 · la plusvalía por comuna no está apagada");
+    if (!/plusvalia_por_comuna: APAGADA/.test(PRx.lineasInterruptores?.() ?? "")) F("9.1 · el prompt no dice que la plusvalía por comuna está apagada");
+    if (CRx.PLUSVALIA_COMUNA_APAGADA !== !PRx.INTERRUPTORES?.plusvaliaComuna) F("9.1 · el espejo del interruptor en criterio.ts no coincide con el del prompt");
+    if (!/if \(subio && INTERRUPTORES\.plusvaliaComuna\) h\.push\(/.test(datos9) || !/!INTERRUPTORES\.plusvaliaComuna \? null : pl \?/.test(datos9)) F("9.1 · los datos del chat todavía llevan la plusvalía de las comunas");
+    if (/plusval[ií]a_comuna:|Donde más ha subido/.test(leer("scripts/eval/franco-conversa/set.mjs"))) F("9.1 · los datos de la medición todavía llevan la plusvalía por comuna");
+    const conchali = "No hay una comuna que gane en las dos cosas. Donde más ha subido el precio es Conchalí, 9,4 % al año sobre la UF. En todas hay deptos que convienen.";
+    if (!TUx.PLUSVALIA_COMUNA?.test(conchali) || TUx.PLUSVALIA_COMUNA?.test("Si sube 3 % al año sobre la UF, conviene igual.")) F("9.1 · el detector de plusvalía por comuna no caza «Conchalí 9,4 %» o caza un escenario");
+    const limpia = TUx.sinPlusvaliaComuna?.(conchali) ?? "";
+    if (/Conchalí|9,4/.test(limpia) || !limpia.endsWith(PRx.PLUSVALIA_SIN_COMUNA)) F("9.1 · si el modelo insiste, la plusvalía de la comuna igual llega a la pantalla");
+    if (typeof TU.ejecutarTurno === "function") {
+      const falso9 = (json: unknown) => ({ messages: { stream: () => ({ on: () => undefined, finalMessage: () => Promise.resolve({ usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify(json) }] }) }) } });
+      const r9 = await TU.ejecutarTurno({ md: leer("src/lib/franco-conversa/criterio-de-franco.md"), partes: { fija: "F", variable: "V" }, pregunta: "¿Qué comuna me recomiendas?", perfil: {}, plazoMs: 60000,
+        cliente: falso9({ fila: "F11", respuesta: conchali }) }).catch((e: Error) => ({ error: e.message }));
+      if (r9.error || /Conchalí|9,4/.test(r9.visible ?? "")) F(`9.1 · la plusvalía de una comuna llega a la pantalla aunque el modelo insista (${r9.error ?? r9.visible})`);
+      // 9.2 · «créditos», nunca «análisis»; la ambigua de «¿Cuánto cuesta?» siempre con «¿Cuánto cobra Franco?» y opciones cortas.
+      const r9b = await TU.ejecutarTurno({ md: leer("src/lib/franco-conversa/criterio-de-franco.md"), partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
+        cliente: falso9({ fila: "ambigua", respuesta: "¿Qué quieres saber?", opciones: ["¿Cuánto cuesta un depto que conviene?", "¿Cuánto cuesta ver un depto?", "¿Con cuánta plata se parte para comprar un depto usado en Santiago?"] }) }).catch(() => null);
+      if (!r9b || !r9b.opciones?.includes("¿Cuánto cobra Franco?") || r9b.opciones.some((o: string) => o.length > 40)) F("9.2 · la ambigua de «¿Cuánto cuesta?» no lleva «¿Cuánto cobra Franco?» o trae opciones largas");
+    }
+    if (/an[aá]lisis/i.test(leer("src/lib/franco-conversa/precios.ts").split("return `")[1] ?? "x análisis") || !TUx.ANALISIS?.test("usa 1 análisis")) F("9.2 · lo que el chat toma de los precios dice «análisis», o el turno no lo caza");
+    // 9.3 · Lo que ya se sabe no se pregunta: lo que la persona escribió, el perfil y la pregunta que la bandeja del paso ya hace.
+    const filas9 = CRx.filasDelCriterio?.(leer("src/lib/franco-conversa/criterio-de-franco.md")) ?? [];
+    const filaDe9 = (d: RegExp) => filas9.find((x: { devuelve?: string }) => x.devuelve && d.test(x.devuelve));
+    const boletas = filaDe9(/^¿Hace cuánto trabajas con boletas/), comparar = filaDe9(/^¿Quieres comparar con otra comuna/), conQuien = filaDe9(/^¿Comprarías con alguien/), plata = filaDe9(/^¿Hasta cuánto puedes poner/);
+    if (!boletas || CRx.preguntaDeVuelta(boletas, {}, [], ["Trabajo con boletas hace un año, ¿me dan crédito?"]) !== null || CRx.preguntaDeVuelta(boletas, {}, [], ["Trabajo con boletas, ¿me dan crédito?"]) === null) F("9.3 · Franco pregunta hace cuánto trabaja con boletas a quien ya lo dijo (o ya no lo pregunta nunca)");
+    if (!comparar || CRx.preguntaDeVuelta(comparar, {}, []) !== null) F("9.3 · con la plusvalía por comuna apagada, Franco invita a comparar comunas");
+    if (!conQuien || CRx.preguntaDeVuelta(conQuien, { compra: "solo" }, []) !== null) F("9.3 · Franco pregunta si compraría con alguien a quien ya lo dijo en Tus números");
+    if (!plata || CRx.preguntaDeVuelta(plata, {}, [], ["¿Está mal poner plata?"], "aporte") !== null) F("9.3 · en Tus deptos, Franco repite la pregunta de la plata al mes que hace la bandeja");
+    if (!/dichoPorLaPersona: historialValido\(b\.historial\)\.map\(\(t\) => t\.q\), paso,/.test(leer("src/app/api/asesoria/preguntar/route.ts"))) F("9.3 · la ruta no le pasa al turno lo que la persona ya escribió ni el paso");
+    // 9.4 · Un solo puente.
+    if (L.puenteTrasRespuesta?.("Sí, se puede.", "¿Hace cuánto?", "objetivo", {}) !== null || L.puenteTrasRespuesta?.("Marca tus comunas en el mapa.", null, "donde", {}) !== null || L.puenteTrasRespuesta?.("Se mira depto por depto.", null, "objetivo", {}) == null) F("9.4 · el puente se suma a una respuesta que ya devuelve al paso (o ya no sale nunca)");
+    // 9.5 · Sin la tarjeta del cap rate ni «Ahora tus números, con rangos».
+    if (/data-asesoria="cap-rate"/.test(app) || /con rangos/.test(leer("src/lib/asesoria/copy.ts"))) F("9.5 · vuelve la tarjeta del cap rate por comuna o «Ahora tus números, con rangos»");
+    // 9.6 · La bandeja no tapa un mensaje nuevo: espera encogida un momento de lectura, y no se abre sola si la persona está escribiendo.
+    if (L.lecturaMs?.("") !== 1200 || L.lecturaMs?.(Array(40).fill("x").join(" ")) !== 4000) F("9.6 · el momento de lectura no va de 1,2 a 4 segundos");
+    if (!/const PASOS_CON_MENSAJE: readonly Paso\[\] = \["objetivo", "numeros", "aporte", "lupa"\];/.test(app) || !/setBandejaAbierta\(false\);\s*const texto = hojaRef\.current/.test(app) || !/if \(!preguntandoRef\.current\) setBandejaAbierta\(true\); \}, lecturaMs\(texto\)\)/.test(app)) F("9.6 · la bandeja tapa el mensaje nuevo de Franco (no espera encogida)");
+    // 9.7 · Con chips se avanza al tocar; «Siguiente», para los campos escritos y lo que espera algo más.
+    const tus9 = (band.split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
+    for (const d of ["num-tipoRenta", "num-renta", "num-deudas", "num-preaprobado"]) if (!new RegExp(`alAvanzar\\(\\); \\}\\} dato="${d}"`).test(tus9)) F(`9.7 · el chip «${d}» no avanza al tocar`);
+    if (!/const CON_CAMPO: readonly ClavePregunta\[\] = \["renta", "edad", "pie", "deudas"\];/.test(app) || !/principal=\{conSiguiente\(kPregunta\) \? \{ texto: "Siguiente"/.test(app)) F("9.7 · «Siguiente» sale también en las preguntas de solo chips");
+    // 9.8 · Miles al escribir y el equivalente siempre a la vista.
+    const fm = L.formatearMiles;
+    if (fm?.("2500000", 7)?.valor !== "2.500.000" || fm?.("2.5000", 5)?.valor !== "25.000" || fm?.("2.5000", 5)?.caret !== 5) F("9.8 · el monto no lleva los miles mientras se escribe (o el cursor salta)");
+    if (!/equivalente=\{enUF\} placeholder="Tu renta líquida al mes"/.test(tus9) || !/\.as-campo-monto-eq \{ flex-shrink: 0;/.test(css)) F("9.8 · el equivalente no se ve siempre o se puede cortar");
+    // 9.9 · El tope una sola vez: la tarjeta sin las barras; el detalle, en «¿Cómo lo calculé?».
+    const tarjeta9 = (app.split("function TarjetaTope(")[1] ?? "").split("\nfunction ")[0];
+    if (/tope-\$\{f\.clave\}|fUF\(f\.valor\)/.test(tarjeta9) || !/\{!cero && <TopeDetalle cap=\{cap\} \/>\}/.test(app) || /data-asesoria="linea-tope">\{lineaFin\}/.test(app)) F("9.9 · el cierre de Tus números dice el tope más de una vez");
+    // 9.10 · El aporte: «$300.000 o más» también con el plazo de la persona, y el plazo del mapa el mismo de la capacidad.
+    if (!/out\[m\] = m >= ALTO_MAXIMO && plazo === 30 \? alcanzanBase\.length : r \? contarEn/.test(app) || !/const plazo = \(cap \? plazoDeMascara\(cap\.plazo\)/.test(app)) F("9.10 · «$300.000 o más» cuenta sin el plazo de la persona (el salto de 51 a 166)");
+    // 9.11 · El financiamiento que no mueve el tope lo dice en una línea.
+    if (L.FIN_SIN_EFECTO !== "Con tu renta el tope no cambia; con más renta o sumando la de alguien, sí." || typeof L.financiamientoSinEfecto !== "function" || !/data-asesoria="nota-fin-sin-efecto"/.test(band)) F("9.11 · el financiamiento que no cambia el tope no lo dice");
+    else {
+      const nR = { tipoRenta: "contrato", renta: "r1", montos: { renta: 1_000_000, edad: 35 }, compra: "solo", edad: "e2", pie: "p3", financiamiento: 80, deudas: "d0", preaprobado: "no" };
+      if (!L.financiamientoSinEfecto(nR, 90, { tasaPct: 4.1, uf: 39_700 }) || L.financiamientoSinEfecto({ ...nR, montos: { renta: 6_000_000, edad: 35 }, renta: "r5" }, 90, { tasaPct: 4.1, uf: 39_700 })) F("9.11 · «sin efecto» no distingue cuando la renta limita");
+    }
+    // 9.12 · La plata al mes, una sola: el aporte manda en el chat y en Mi perfil; la cuota, para lo guardado antes.
+    if (!/const plataMes = typeof p\.aporte === "number" && p\.aporteLibre !== true \? \(p\.aporte as number\) : cap\.cuotaPieCLP;/.test(datos9) || !/f\.aporte_mensual_clp != null \? Number\(f\.aporte_mensual_clp\) : chips/.test(leer("src/lib/asesoria/mi-perfil-servidor.ts"))) F("9.12 · la plata al mes no sale del aporte");
+    // 9.13 · El desenfoque bien puesto: en la zona bajo la barra de pasos, solo con un mensaje completo a la vista, y sin desenfoque en el computador.
+    if (!/<div ref=\{zonaRef\} className="as-zona"/.test(app) || app.indexOf('className="as-zona"') < app.indexOf("<Etapas paso={e.paso} />")) F("9.13 · la bandeja y su velo no viven bajo la barra de pasos (desenfocan el encabezado)");
+    if (!/\.as-zona \{ position: relative;/.test(css) || !/\.as-zona\[data-llena="1"\] \.as-bandeja-velo \{ display: none; \}/.test(css) || !/@media \(min-width: 768px\) \{ \.as-bandeja-velo \{ backdrop-filter: none;/.test(css) || /max-height: calc\(100% - 24px\); margin: 0;/.test(css)) F("9.13 · el desenfoque deja una franja gris arriba o se aplica en el computador");
+    if (!/const lleno = !ultimo \|\| zona\.clientHeight - natural < ultimo\.offsetHeight \+ MARGEN_MENSAJE;/.test(app)) F("9.13 · la bandeja no ocupa toda la zona cuando no cabe un mensaje entero");
+    // 9.14 · En el computador la bandeja va en el flujo del panel (sin velo), el hilo cede primero y no se asoma cortado, y el campo de
+    //        preguntar se esconde mientras la bandeja está abierta: a 1280 × 610 la pregunta quedaba en 62 px con el campo escondido.
+    const escritorio = (css.split("/* En el computador la bandeja abierta va en el flujo del panel")[1] ?? "").split("\n}\n")[0];
+    if (!/\.as-bandeja\[data-abierta="1"\]:not\(\[data-en-linea\]\) \{ position: relative;/.test(escritorio) || !/\.as-zona \.as-hilo \{ flex: 1 1000 auto; min-height: 0; \}/.test(escritorio)
+      || !/\.as-zona\[data-llena="1"\] > \.as-hilo \{ display: none; \}/.test(escritorio) || !/> \.as-preguntar \{ display: none; \}/.test(escritorio)) F("9.14 · en el computador la bandeja abierta queda apretada o el hilo se asoma cortado");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }
