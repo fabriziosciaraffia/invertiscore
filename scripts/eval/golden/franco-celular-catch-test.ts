@@ -12,6 +12,7 @@ import * as Cel from "../../../src/lib/asesoria/celular";
 import * as Prompt from "../../../src/lib/franco-conversa/prompt";
 import * as Turno from "../../../src/lib/franco-conversa/turno";
 import * as Perfil from "../../../src/lib/asesoria/perfil";
+import * as Precios from "../../../src/lib/franco-conversa/precios";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
@@ -150,7 +151,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/alAbrir: \(\) => setBandejaAbierta\(true\)/.test(app) || !/useEffect\(\(\) => \{ setCharla\(\[\]\); setBandejaAbierta\(true\);/.test(app)) F("5.3 · la bandeja no se abre al tocarla o al llegar a un paso");
     // 5.4 · Abierta: el hilo desenfocado detrás; en Dónde, en línea, a la mitad y sin desenfoque.
     if (!/\.as-bandeja-velo \{[^}]*backdrop-filter: blur\(5px\)/.test(css) || !/<Bandeja \{\.\.\.base\} abierta enLinea/.test(app) || !/\{!enLinea && <div className="as-bandeja-velo"/.test(band)) F("5.4 · la bandeja abierta no desenfoca el hilo, o Dónde no va en línea");
-    if (!/\.as-hoja\[data-modo="conversa"\] \{ height: calc\(100% - 72px/.test(css) || !/data-modo=\{modo\}/.test(app) || !/const modo = e\.paso === "donde" \? "donde" : "conversa";/.test(app) || !/\{modo === "conversa" && <div className="as-raiz as-mapa-velo"/.test(app)) F("5.4 · al conversar el chat no sube a casi toda la pantalla con el mapa desenfocado (o en Dónde sí)");
+    if (!/\.as-hoja\[data-modo="conversa"\] \{ height: calc\(100% - 72px/.test(css) || !/data-modo=\{modo\}/.test(app) || !/const modo = e\.paso === "donde" && bandejaAbierta \? "donde" : "conversa";/.test(app) || !/if \(e\.paso === "donde"\) return \(\s*<Bandeja \{\.\.\.base\} abierta=\{bandejaAbierta\} enLinea=\{bandejaAbierta\}/.test(app) || !/\{modo === "conversa" && <div className="as-raiz as-mapa-velo"/.test(app)) F("5.4 · al conversar el chat no sube a casi toda la pantalla con el mapa desenfocado (o en Dónde sí)");
     // 5.5 · Las etapas con nombre en vez de «2 de 5».
     if (!/<Etapas paso=\{e\.paso\} \/>/.test(app) || /textoEtapa\(/.test(app)) F("5.5 · la hoja no muestra las cinco etapas con nombre");
     // 5.6 · Lo ya respondido como etiquetas que reabren su pregunta.
@@ -189,6 +190,10 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       const r6b = await TU.ejecutarTurno({ md, partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
         cliente: falso6({ fila: "ambigua", respuesta: "¿Qué quieres saber?", opciones: ["Una sola"] }) }).catch(() => null);
       if (!r6b || r6b.opciones?.length) F("6 · con menos de dos opciones igual salen chips de ambigua");
+      // 6.b · Opciones mal decodificadas no llegan a la pantalla (paseo a 360, 01-dic-2026).
+      const r6c = await TU.ejecutarTurno({ md, partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
+        cliente: falso6({ fila: "ambigua", respuesta: "¿Qué quieres saber?", opciones: ["ÂżCuĂĄnto cuesta ver el detalle?", "ÂżCon cuĂĄnta plata se parte?", "¿Cuánto cobra Franco?"] }) }).catch(() => null);
+      if (!r6c || r6c.opciones?.some((o: string) => /[ÂÃĂĹÄ]/.test(o))) F("6 · opciones mal decodificadas («ÂżCuĂĄnto») llegan a la pantalla");
     }
     const ruta6 = leer("src/app/api/asesoria/preguntar/route.ts");
     if (!/opciones: r\.opciones/.test(ruta6)) F("6 · la ruta no manda las opciones");
@@ -208,6 +213,27 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       const fila7 = PF.filaPerfil("u", v7.pedido, calc7, { esPrueba: true, existe: false, elegidos: [] });
       if (fila7.tope_supuestos?.piePct !== 10 || fila7.tope_supuestos?.financiamiento !== 90) F("7 · los supuestos guardados dicen pie 20 % con financiamiento 90 %");
     }
+
+    // ── 8 · LO QUE ENCONTRÓ EL PASEO A 390 (01-dic-2026) ──
+    // 8.1 · El chat de verdad tiene los precios que la medición le da: la línea de producción es IGUAL a la del set del gate.
+    const PV = Precios as unknown as Record<string, any>;
+    const lineaSet = (leer("scripts/eval/franco-conversa/set.mjs").match(/^- precios_vigentes:.*$/m) ?? [""])[0].trim();
+    if (!lineaSet || typeof PV.lineaPreciosVigentes !== "function" || PV.lineaPreciosVigentes() !== lineaSet) F("8.1 · los precios del chat de verdad no son los que mide el gate");
+    if (!/h\.push\(lineaPreciosVigentes\(\)\);/.test(leer("src/lib/franco-conversa/datos-servidor.ts"))) F("8.1 · el chat de verdad no le pasa los precios vigentes a Franco");
+    // 8.2 · El puente se lee como se habla: «Sigamos con tu objetivo», nunca «Sigamos con objetivo».
+    if (L.puente?.("objetivo", {}) !== "Sigamos con tu objetivo: me falta saber qué buscas con tu inversión." || L.puente?.("donde", {}) !== "Sigamos con la zona: me falta saber dónde buscamos.") F("8.2 · el puente dice el nombre del paso sin artículo («Sigamos con objetivo»)");
+    // 8.3 · Las respuestas de Objetivo y de la lupa también van en la fila de chips deslizable de 44 px (lámina 2), no en chips que saltan de línea.
+    for (const d of ["exp", "obj", "lupa"]) if (!new RegExp(`<FilaChips dato="${d}" `).test(app)) F(`8.3 · los chips «${d}» no van en la fila deslizable`);
+    if (/className="as-chip"/.test(app)) F("8.3 · quedan chips que saltan de línea en la conversación");
+    // 8.4 · Los montos se dicen como se habla: «$1 millón», no «$1 millones»; la etiqueta y el equivalente del pie usan la misma función.
+    if (L.montoEnMillones?.(1_000_000) !== "$1 millón" || L.montoEnMillones?.(2_500_000) !== "$2,5 millones" || L.montoEnMillones?.(800_000) !== "$800.000") F("8.4 · el monto en millones no se dice como se habla («$1 millones»)");
+    if (!/texto: `\$\{montoEnMillones\(renta\)\} al mes`/.test(app) || !/const millones = montoEnMillones;/.test(band)) F("8.4 · la etiqueta de la renta o el equivalente del pie no usan montoEnMillones");
+    // 8.5 · Sin los deptos del mapa todavía, lo que alcanza es «no sé», no «cero» (paseo a 360: cero mostraba «solo nuevos» y sin «Seguir»).
+    if (!/if \(!cap \|\| pasoN < PASO_N\.formula \|\| p\.comprar\.length === 0\) return null;/.test(app)) F("8.5 · sin los deptos del mapa cargados, la fórmula cuenta cero y muestra «solo nuevos»");
+    // 8.6 · Conversando en el teléfono la hoja no tapa el mapa (se encuadraba en la franja de 72 px y Dónde llegaba mostrando media
+    //       Sudamérica); en el escritorio, al lado, tapa siempre. Y en Dónde el encuadre quieto se rehace al cambiar lo que tapa.
+    if (!/const hojaConversa = !\(e\?\.paso === "donde" && bandejaAbierta\);/.test(app) || !/if \(!deLado && hojaConversa\) \{ alTaparRef\.current\?\.\(null\); return; \}/.test(app) || !/\}, \[hayHoja, hojaConversa, e\?\.paso\]\);/.test(app)) F("8.6 · la hoja alta de la conversación le dice al mapa que lo tapa");
+    if (!/filtroAsesoria\.quieto \? `\|as:quieto:\$\{aireAsesoria\?\.abajo \?\? 0\}/.test(leer("src/app/explorar/explorar-cliente.tsx"))) F("8.6 · en Dónde el mapa no se encuadra con la media altura al llegar");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

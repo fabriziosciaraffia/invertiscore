@@ -43,7 +43,7 @@ import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { Bandeja, Etapas, Etiquetas, FilaChips, MONTOS_MES, PlataMes, PreguntaUna, type Etiqueta } from "./bandeja";
 import {
-  ORDEN, PREGUNTAS_NUMEROS as PREGUNTAS_UNA, faltaDe, lineaTope, palancaFinanciamiento, pendiente, premioEnVivo, puenteTrasRespuesta, respondida, type ClavePregunta,
+  ORDEN, PREGUNTAS_NUMEROS as PREGUNTAS_UNA, faltaDe, lineaTope, montoEnMillones, palancaFinanciamiento, pendiente, premioEnVivo, puenteTrasRespuesta, respondida, type ClavePregunta,
 } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
 import { chipDeMonto, type Financiamiento } from "@/lib/asesoria/capacidad";
@@ -268,7 +268,8 @@ export function Asesoria(p: {
   // al 15 % o al 10 %, solo si sigue siendo Comprar con ese pie. Las marcas son a 30 años: con un plazo menor, solo el 20 %.
   const marcaDe = useCallback((id: string) => (plazo === 30 ? marcasTramos?.get(id) : undefined), [plazo, marcasTramos]);
   const alcanzanBase = useMemo((): PinMapa[] | null => {
-    if (!cap || pasoN < PASO_N.formula) return null;
+    // Sin los deptos del mapa todavía (cargando o con un error), lo que alcanza es «no sé», no «cero»: un cero mostraría «solo nuevos».
+    if (!cap || pasoN < PASO_N.formula || p.comprar.length === 0) return null;
     let xs = p.comprar.filter((x) => alcanzaDepto(x.precioUF, cap, marcaDe(x.avisoId)));
     if (pasoN >= PASO_N.donde && enLugar) xs = xs.filter(enLugar);
     return xs;
@@ -402,13 +403,18 @@ export function Asesoria(p: {
   // LO QUE TAPA LA HOJA (paseo del 27-nov-2026: las comunas elegidas quedaban fuera de la franja del mapa que se ve).
   const alTaparRef = useRef(p.alTapar);
   alTaparRef.current = p.alTapar;
+  // CONVERSANDO, LA HOJA NO TAPA (Franco en celular, 01-dic-2026): sube a casi toda la pantalla y el mapa queda desenfocado detrás; si
+  // dijera lo que tapa, el mapa se encuadraría en la franja de 72 px que queda arriba y llegaría a Dónde mostrando media Sudamérica.
+  // En el escritorio la hoja va al lado y tapa a la derecha en todos los pasos; en el teléfono, solo la de Dónde (media altura) tapa.
   const hayHoja = visible === "abierta";
+  const hojaConversa = !(e?.paso === "donde" && bandejaAbierta);
   useEffect(() => {
     const hoja = hojaRef.current, envoltura = hoja?.offsetParent as HTMLElement | null;
     if (!hayHoja || !hoja || !envoltura) { alTaparRef.current?.(null); return; }
     const medir = () => {
       const h = hoja.getBoundingClientRect(), w = envoltura.getBoundingClientRect();
       const deLado = h.width < w.width * 0.8;
+      if (!deLado && hojaConversa) { alTaparRef.current?.(null); return; }
       const a = deLado ? { abajo: 0, derecha: Math.round(w.right - h.left) } : { abajo: Math.round(w.bottom - h.top), derecha: 0 };
       alTaparRef.current?.(a);
     };
@@ -416,7 +422,7 @@ export function Asesoria(p: {
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
     ro?.observe(hoja);
     return () => { ro?.disconnect(); alTaparRef.current?.(null); };
-  }, [hayHoja, e?.paso]);
+  }, [hayHoja, hojaConversa, e?.paso]);
 
   // «Avísame» de los nuevos: queda en el estado (viaja al crear el perfil) y, con perfil ya creado, se guarda al momento. Sin correos.
   // «AVÍSAME» SIN PIE (01-dic-2026): no promete nada que no se guarda. Con cuenta, guarda el perfil con el aviso y lleva a Mi perfil de
@@ -656,8 +662,10 @@ export function Asesoria(p: {
           alSeguir={() => { responder("formula", null); cambiar((s) => ({ ...s, paso: PROYECTOS_VISIBLE ? "proyecto" : "donde" })); }} />
       </Bandeja>
     );
+    // Dónde va en línea sobre el mapa a media altura; al preguntarle algo a Franco se encoge como en los demás pasos y la conversación
+    // sube a casi toda la pantalla, para leer la respuesta entera (paseo a 390, 01-dic-2026: a media altura quedaban ~80 px de hilo).
     if (e.paso === "donde") return (
-      <Bandeja {...base} abierta enLinea
+      <Bandeja {...base} abierta={bandejaAbierta} enLinea={bandejaAbierta}
         principal={{ texto: "Ver mis deptos", alTocar: () => { responder("donde", e.donde?.modo ?? null); aTusDeptos(null); }, dato: "donde-listo" }}
         secundario={{ texto: "Saltar", alTocar: () => { responder("donde", "saltar"); aTusDeptos({ modo: "comunas", comunas: [] }); }, dato: "donde-saltar" }}>
         <div className="as-pregunta">
@@ -690,7 +698,7 @@ export function Asesoria(p: {
     return null;
   })();
 
-  const modo = e.paso === "donde" ? "donde" : "conversa";
+  const modo = e.paso === "donde" && bandejaAbierta ? "donde" : "conversa";
   return (
     <>
       {e.paso !== "perfil" && cuenta}
@@ -726,7 +734,7 @@ function etiquetasDe(n: Partial<Numeros>): Etiqueta[] {
   const out: Etiqueta[] = [];
   const renta = n.montos?.renta ?? CHIPS_RENTA.find((x) => x.id === n.renta)?.valor;
   if (n.tipoRenta) out.push({ clave: "tipoRenta", texto: n.tipoRenta === "contrato" ? "Con contrato" : n.tipoRenta === "boletas" ? "Con boletas" : "Contrato y boletas" });
-  if (renta != null && n.renta) out.push({ clave: "renta", texto: `${(Math.round(renta / 100_000) / 10).toLocaleString("es-CL")} millones al mes`.replace(/^/, "$") });
+  if (renta != null && n.renta) out.push({ clave: "renta", texto: `${montoEnMillones(renta)} al mes` });
   if (n.compra) out.push({ clave: "compra", texto: n.compra === "solo" ? "Compro solo" : "Sumo una renta" });
   if (typeof n.montos?.edad === "number") out.push({ clave: "edad", texto: `${n.montos.edad} años` });
   if (n.pie === CHIP_PIE_CUOTAS.id) out.push({ clave: "pie", texto: "Pie en cuotas" });
@@ -779,9 +787,7 @@ function Gancho({ alResponder, parte = "todo" }: { alResponder: (x: "primera" | 
       </div>
   );
   const acciones = (
-      <div className="as-chips">
-        {C.experiencia.map((o) => <button key={o.id} type="button" className="as-chip" onClick={() => alResponder(o.id)} data-asesoria={`exp-${o.id}`}>{o.texto}</button>)}
-      </div>
+      <FilaChips dato="exp" ops={C.experiencia} elegido={null} alElegir={alResponder} />
   );
   return parte === "hilo" ? hilo : parte === "acciones" ? acciones : <>{hilo}{acciones}</>;
 }
@@ -797,9 +803,7 @@ function Objetivo({ experiencia, alResponder, parte = "todo" }: { experiencia: "
       </div>
   );
   const acciones = (
-      <div className="as-chips">
-        {C.objetivo.map((o) => <button key={o.id} type="button" className="as-chip" onClick={() => alResponder(o.id)} data-asesoria={`obj-${o.id}`}>{o.texto}</button>)}
-      </div>
+      <FilaChips dato="obj" ops={C.objetivo} elegido={null} alElegir={alResponder} />
   );
   return parte === "hilo" ? hilo : parte === "acciones" ? acciones : <>{hilo}{acciones}</>;
 }
@@ -1029,11 +1033,7 @@ function LupaPaso({ lupa, tipoRenta, alResponder, alSeguir, parte = "todo" }: { 
   );
   const acciones = (
       lupa == null ? (
-        <div className="as-chips">
-          <button type="button" className="as-chip" onClick={() => alResponder("no")} data-asesoria="lupa-no">{L.no}</button>
-          <button type="button" className="as-chip" onClick={() => alResponder("si")} data-asesoria="lupa-si">{L.si}</button>
-          <button type="button" className="as-chip" onClick={() => alResponder("prefiero")} data-asesoria="lupa-prefiero">{L.prefiero}</button>
-        </div>
+        <FilaChips dato="lupa" ops={[{ id: "no" as const, texto: L.no }, { id: "si" as const, texto: L.si }, { id: "prefiero" as const, texto: L.prefiero }]} elegido={null} alElegir={alResponder} />
       ) : (
         <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="lupa-ver">{L.ver}</button></div>
       )

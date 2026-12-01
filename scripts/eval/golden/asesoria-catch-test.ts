@@ -369,7 +369,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // del teléfono dejaba ~60 px para los pines.
       if (!/a \? \{ top: 52, left: 12, right: 12 \+ a\.derecha, bottom: 8 \+ a\.abajo \} : 24;/.test(mapa) || !/margenDeEncuadre\(aireRef\.current\)\);/.test(mapa)) F("12 · el encuadre no deja los pines en lo que se ve de la hoja");
       const cli = codigo("src/app/explorar/explorar-cliente.tsx");
-      if (!/const claveEncuadreAsesoria = !filtroAsesoria \? "" : filtroAsesoria\.quieto \? "\|as:quieto" : "\|as:" \+ \(filtroAsesoria\.ids\?\.size \?\? "todos"\)/.test(cli) || !/\$\{claveEncuadreAsesoria\}`\}/.test(cli)) F("12 · el mapa no se reencuadra con los que calzan (o se mueve mientras se tocan comunas)");
+      // ⚠ ACTA (01-dic-2026, Franco en celular): en «Dónde» la clave quieta lleva lo que tapa la hoja —al llegar desde la hoja alta se
+      // encuadra una vez con la media altura—; tocar comunas no la cambia (la hoja no cambia de alto), así que el mapa sigue quieto.
+      if (!/const claveEncuadreAsesoria = !filtroAsesoria \? "" : filtroAsesoria\.quieto \? `\|as:quieto:\$\{aireAsesoria\?\.abajo \?\? 0\}:\$\{aireAsesoria\?\.derecha \?\? 0\}` : "\|as:" \+ \(filtroAsesoria\.ids\?\.size \?\? "todos"\)/.test(cli) || !/\$\{claveEncuadreAsesoria\}`\}/.test(cli)) F("12 · el mapa no se reencuadra con los que calzan (o se mueve mientras se tocan comunas)");
       if (!/quieto: e\?\.paso === "donde"/.test(comp)) F("12 · en «Dónde» el mapa no queda quieto");
       // Con plazo corto, la fórmula ya cuenta los Comprar a SU plazo (pide el alto más alto del slider, no una cifra de la persona).
       // ⚠ ACTA (27-nov-2026, tercera vuelta): antes del caso de siempre va el del aporte libre («Seguir» en la buena noticia, §24).

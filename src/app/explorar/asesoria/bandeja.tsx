@@ -7,7 +7,7 @@
 // src/lib/asesoria/celular.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useRef, useState, type ReactNode } from "react";
-import { ETAPAS, etapaDe, tituloPregunta, PREGUNTAS_NUMEROS, PREGUNTA_PLATA_MES, LINEA_YA_DICHA, type ClavePregunta } from "@/lib/asesoria/celular";
+import { ETAPAS, etapaDe, tituloPregunta, PREGUNTAS_NUMEROS, PREGUNTA_PLATA_MES, LINEA_YA_DICHA, montoEnMillones, type ClavePregunta } from "@/lib/asesoria/celular";
 import {
   CHIPS_DEUDAS, CHIPS_PIE, CHIPS_PREAPROBACION, CHIPS_RENTA, CHIPS_TIPO_RENTA, CHIP_PIE_CUOTAS, FINANCIAMIENTOS, chipDeEdad, chipDeMonto,
   type ClaveMonto, type Financiamiento, type Numeros,
@@ -118,7 +118,7 @@ function CampoMonto({ unidad, valor, equivalente, placeholder, dato, alCambiar }
 }
 
 const chipsMillones = (xs: ReadonlyArray<{ id: string; texto: string }>) => xs.map((x) => ({ id: x.id, texto: `$${x.texto} M`.replace("$< ", "Menos de $").replace("$+", "Más de $") }));
-const millones = (n: number) => `$${(Math.round(n / 100_000) / 10).toLocaleString("es-CL")} millones`;
+const millones = montoEnMillones;
 
 // ── Una pregunta de Tus números (lámina 2): título, para qué sirve con lo habitual, el campo o los chips, el premio y «Siguiente» ──
 export function PreguntaUna({ k, valores, uf, premio, alCambiar, alMonto, alCuota, cuota }: {
