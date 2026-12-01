@@ -3928,3 +3928,241 @@ nuevos Comprar por comuna, (b) · (b) con primera venta · (d) · (d) con primer
 - **La mezcla con cero bajo 100 pares y el tope de ±2** son los del encargo. La mezcla con la RM en (c) es mía.
 - **La plusvalía de las comunas sale de reventas del mismo depto;** el g del motor es el del valor del medio, no el del precio de lista. Para los nuevos, eso supone que el precio de lista crece igual que la reventa de su comuna.
 - **Los nuevos siguen con el precio de lista de septiembre** (anexo 7): sus conteos son un piso.
+
+
+## Anexo 9: la regla con el g de empate y el freno de la comuna (02-dic-2026)
+
+**Resumen (5 líneas)**
+1. **Con la regla quedan 4.093 usados y 106 nuevos (40 proyectos) en Comprar, 8.266 y 1.100 (224) en Ajustar y 6.585 y 3.503 (413) en No conviene.** Frente al mapa de hoy (Comprar 4.366 y 49) cambian de nivel 5.641 de 23.653 avisos (24 %).
+2. **El freno solo toca a Santiago** (1.031 pares, diferencial −1,57 → se suma −0,79): pesimista 0,21 %, normal 2,22 %. Independencia, Estación Central, Santiago Sur, Santiago Oeste, Recoleta y Macul tienen diferenciales de −1,1 a −2,4, pero con 96 a 191 pares.
+3. **Pierden Comprar 942 (822 de Santiago) y todos quedan en Ajustar:** 624 (66 %) se pagan solos con pie 20 %. Volverían a Comprar con una rebaja mediana de 4,8 % (p75 7,8 %); el 88 % lo logra con 10 % o menos.
+4. **Ganan Comprar 726** (722 de Ajusta supuestos y 4 de Buscar otra), sobre todo en Ñuñoa, Las Condes, Providencia y Vitacura. **2.868 Buscar otra suben a Ajustar** y **1.105 Ajusta supuestos bajan a No conviene** (829 son nuevos). Un Ajustar necesita en mediana 11,1 % de rebaja: 18,8 % llega con 5 % o menos y 44,3 % con 10 % o menos.
+5. **Sensibilidad:** con el freno completo, Comprar baja a 3.992 usados (−101); sin freno sube a 4.773 (+680, todos de Santiago). Los nuevos Comprar son 106 en las tres.
+
+**El método.**
+- **Niveles:** el g de empate de cada depto sale del anexo 8 (C2 margen 0,5: la TIR sin deuda a 10 años llega a 4,6 %). **Comprar** si el g de empate es menor o igual al g pesimista; **Ajustar** si está entre el pesimista y el normal; **No conviene** si pasa el normal.
+- **g pesimista** = 1 % y **g normal** = 3 %, más el **freno**: si el diferencial de la comuna contra la RM desde 2016 (reventa a reventa a 5 años, `docs/sii/plusvalia-por-comuna.json`) es negativo y tiene 300 pares o más, se suma la mitad del diferencial, con tope de 1 punto. Nunca se suma un diferencial positivo.
+- **Rebaja para Comprar** (solo los Ajustar): el motor sin deuda con el precio rebajado y la TIR con el g pesimista de su comuna, por bisección en [0, 40 %] con 8 pasos (precisión 0,2 punto).
+  - El valor del medio se recalcula con el precio rebajado, porque el precio es uno de sus testigos. **Cuando el precio es el valor del medio, rebajarlo baja también la venta al año 10, y la rebaja necesaria es más alta.** El arriendo y los otros dos testigos no cambian.
+- **Scripts:** `37-anexo9-regla.ts` (la rebaja de los 9.366 Ajustar, 8 procesos, **29 minutos**: no los 10 del encargo, porque cada depto pide unas 10 corridas del motor), `38-anexo9-tablas.ts` y `39-anexo9-golden.ts`. En memoria, sin la API de Anthropic y sin escribir en la base.
+- **El mapa de hoy** es el veredicto del motor con pie 20 % y la tasa del mapa, del anexo 7: Comprar, Ajusta supuestos y Buscar otra.
+
+### 2 · El freno
+| fila del JSON | pares desde 2016 | diferencial contra la RM | freno a la mitad | g pesimista | g normal | freno completo |
+| --- | --- | --- | --- | --- | --- | --- |
+| SANTIAGO CENTRO | 704 | -1,59 pt | -0,80 pt | 0,20 % | 2,21 % | -1,00 pt |
+| SANTIAGO | 1.031 | -1,57 pt | -0,79 pt | 0,21 % | 2,22 % | -1,00 pt |
+diferencial negativo con menos de 300 pares (sin freno): INDEPENDENCIA -2,44 (99) · ESTACION CENTRAL -1,98 (115) · SANTIAGO SUR -1,64 (191) · SANTIAGO OESTE -1,40 (136) · RECOLETA -1,35 (96) · MACUL -1,09 (111) · LO BARNECHEA -0,29 (152)
+
+«Santiago Centro» (13101 solo) también cumple, pero los avisos no separan las tres Santiago y se usa la fila que las junta.
+
+### 1 · Niveles, frente al mapa de hoy
+|  | Comprar: usados · nuevos (proyectos) | Ajustar: usados · nuevos (proyectos) | No conviene: usados · nuevos (proyectos) |
+| --- | --- | --- | --- |
+| regla | 4.093 · 106 (40) | 8.266 · 1.100 (224) | 6.585 · 3.503 (413) |
+| mapa de hoy | usados · nuevos (proyectos) |
+| --- | --- |
+| Comprar | 4.366 · 49 (17) |
+| Ajusta supuestos | 5.560 · 1.823 (320) |
+| Buscar otra | 9.018 · 2.837 (363) |
+| sin veredicto | 0 · 0 (0) |
+
+De dónde a dónde (filas: el mapa de hoy; columnas: la regla). Usados · nuevos:
+| mapa de hoy | Comprar | Ajustar | No conviene | total |
+| --- | --- | --- | --- | --- |
+| Comprar | 3.442 · 31 | 924 · 18 | 0 · 0 | 4.366 · 49 |
+| Ajusta supuestos | 647 · 75 | 4.637 · 919 | 276 · 829 | 5.560 · 1.823 |
+| Buscar otra | 4 · 0 | 2.705 · 163 | 6.309 · 2.674 | 9.018 · 2.837 |
+| sin veredicto | 0 · 0 | 0 · 0 | 0 · 0 | 0 · 0 |
+mantienen su nivel: 18.012 de 23.653 (76,2 %); cambian: 5.641
+
+**Por comuna** (usados · nuevos):
+| comuna | avisos | g pesimista · normal | hoy Comprar | regla Comprar | regla Ajustar | regla No conviene | pierden Comprar | ganan Comprar |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Santiago | 6.066 | 0,21 · 2,22 % | 1.692 · 0 | 870 · 0 | 1.950 · 8 | 2.186 · 1.052 | 822 · 0 | 0 · 0 |
+| Ñuñoa | 2.714 | 1,00 · 3,00 % | 112 · 3 | 274 · 25 | 1.098 · 475 | 577 · 265 | 0 · 0 | 162 · 22 |
+| Las Condes | 2.462 | 1,00 · 3,00 % | 221 · 0 | 318 · 5 | 1.090 · 20 | 862 · 167 | 7 · 0 | 104 · 5 |
+| Estación Central | 1.514 | 1,00 · 3,00 % | 560 · 1 | 572 · 1 | 514 · 13 | 361 · 53 | 11 · 0 | 23 · 0 |
+| Providencia | 1.514 | 1,00 · 3,00 % | 113 · 0 | 204 · 1 | 523 · 71 | 402 · 313 | 7 · 0 | 98 · 1 |
+| La Florida | 1.348 | 1,00 · 3,00 % | 173 · 4 | 200 · 21 | 366 · 171 | 294 · 296 | 6 · 0 | 33 · 17 |
+| Vitacura | 1.193 | 1,00 · 3,00 % | 131 · 1 | 209 · 2 | 446 · 39 | 396 · 101 | 2 · 0 | 80 · 1 |
+| San Miguel | 1.162 | 1,00 · 3,00 % | 215 · 0 | 218 · 1 | 599 · 3 | 311 · 30 | 17 · 0 | 20 · 1 |
+| Independencia | 1.073 | 1,00 · 3,00 % | 315 · 0 | 320 · 1 | 272 · 5 | 234 · 241 | 10 · 0 | 15 · 1 |
+| Macul | 949 | 1,00 · 3,00 % | 98 · 3 | 96 · 11 | 296 · 32 | 172 · 342 | 14 · 0 | 12 · 8 |
+| La Cisterna | 657 | 1,00 · 3,00 % | 107 · 3 | 135 · 10 | 251 · 61 | 123 · 77 | 1 · 0 | 29 · 7 |
+| Lo Barnechea | 492 | 1,00 · 3,00 % | 47 · 0 | 93 · 8 | 223 · 33 | 111 · 24 | 0 · 0 | 46 · 8 |
+| Quinta Normal | 409 | 1,00 · 3,00 % | 163 · 0 | 161 · 0 | 133 · 2 | 94 · 19 | 5 · 0 | 3 · 0 |
+| Recoleta | 382 | 1,00 · 3,00 % | 81 · 0 | 82 · 0 | 99 · 4 | 85 · 112 | 0 · 0 | 1 · 0 |
+| Maipú | 241 | 1,00 · 3,00 % | 78 · 2 | 76 · 0 | 46 · 3 | 56 · 60 | 2 · 2 | 0 · 0 |
+| Peñalolén | 222 | 1,00 · 3,00 % | 24 · 0 | 26 · 0 | 38 · 22 | 37 · 99 | 0 · 0 | 2 · 0 |
+| Huechuraba | 212 | 1,00 · 3,00 % | 5 · 1 | 14 · 1 | 92 · 34 | 55 · 16 | 0 · 0 | 9 · 0 |
+| San Joaquín | 209 | 1,00 · 3,00 % | 54 · 0 | 60 · 0 | 72 · 1 | 62 · 14 | 1 · 0 | 7 · 0 |
+| Puente Alto | 165 | 1,00 · 3,00 % | 36 · 23 | 35 · 14 | 21 · 66 | 16 · 13 | 2 · 9 | 1 · 0 |
+| La Reina | 135 | 1,00 · 3,00 % | 7 · 0 | 8 · 0 | 54 · 1 | 64 · 8 | 0 · 0 | 1 · 0 |
+| Conchalí | 111 | 1,00 · 3,00 % | 35 · 0 | 27 · 1 | 15 · 2 | 20 · 46 | 8 · 0 | 0 · 1 |
+| Quilicura | 107 | 1,00 · 3,00 % | 31 · 3 | 26 · 1 | 7 · 2 | 11 · 60 | 5 · 2 | 0 · 0 |
+| San Bernardo | 98 | 1,00 · 3,00 % | 39 · 0 | 38 · 0 | 27 · 0 | 33 · 0 | 2 · 0 | 1 · 0 |
+| Pudahuel | 91 | 1,00 · 3,00 % | 4 · 0 | 3 · 0 | 7 · 0 | 7 · 74 | 1 · 0 | 0 · 0 |
+| Cerrillos | 82 | 1,00 · 3,00 % | 7 · 0 | 11 · 2 | 17 · 24 | 13 · 15 | 0 · 0 | 4 · 2 |
+| Renca | 45 | 1,00 · 3,00 % | 18 · 5 | 17 · 1 | 10 · 8 | 3 · 6 | 1 · 5 | 0 · 1 |
+
+### 3 · Los que pierden Comprar
+Los que pierden Comprar frente al mapa de hoy: 942 (usados 924, nuevos 18); van a Ajustar 942 y a No conviene 0
+se pagan solos con pie 20 %: 624 (66,2 %)
+|  | avisos | rebaja para Comprar p10 · p25 · mediana · p75 · p90 (%) | con 5 % o menos | con 10 % o menos | ni con 40 % |
+| --- | --- | --- | --- | --- | --- |
+| todos | 942 | 0,8 · 2,2 · 4,8 · 7,8 · 10,5 | 490 (52,0 %) | 827 (87,8 %) | 0 |
+| Santiago | 822 | 1,1 · 2,8 · 5,5 · 8,1 · 10,8 | 380 (46,2 %) | 710 (86,4 %) | 0 |
+| otras comunas | 120 | 0,3 · 0,8 · 1,7 · 3,4 · 4,7 | 110 (91,7 %) | 117 (97,5 %) | 0 |
+por comuna: {"Santiago":822,"San Miguel":17,"Macul":14,"Puente Alto":11,"Estación Central":11,"Independencia":10,"Conchalí":8,"Las Condes":7,"Providencia":7,"Quilicura":7,"La Florida":6,"Renca":6,"Quinta Normal":5,"Maipú":4,"Vitacura":2,"San Bernardo":2,"Pudahuel":1,"San Joaquín":1,"La Cisterna":1}
+
+- Ninguno baja a No conviene: con el freno, el g normal de Santiago es 2,22 %, y todos los que eran Comprar tienen un g de empate menor.
+- Fuera de Santiago, los 120 que pierden Comprar están en el borde: rebaja mediana de 1,7 %.
+
+### 4 · Ajustar: la rebaja que los lleva a Comprar
+|  | avisos | rebaja para Comprar p10 · p25 · mediana · p75 · p90 (%) | con 5 % o menos | con 10 % o menos | ni con 40 % |
+| --- | --- | --- | --- | --- | --- |
+| todos | 9.366 | 3,0 · 6,4 · 11,1 · 15,2 · 18,9 | 1.763 (18,8 %) | 4.151 (44,3 %) | 0 |
+| usados | 8.266 | 2,8 · 6,1 · 10,8 · 15,0 · 18,8 | 1.668 (20,2 %) | 3.823 (46,2 %) | 0 |
+| nuevos | 1.100 | 5,6 · 9,2 · 13,1 · 17,0 · 20,0 | 95 (8,6 %) | 328 (29,8 %) | 0 |
+
+por comuna (10 o más Ajustar):
+| comuna | avisos | rebaja para Comprar p10 · p25 · mediana · p75 · p90 (%) | con 5 % o menos | con 10 % o menos | ni con 40 % |
+| --- | --- | --- | --- | --- | --- |
+| Santiago | 1.958 | 2,7 · 6,4 · 11,4 · 15,3 · 18,4 | 384 (19,6 %) | 837 (42,7 %) | 0 |
+| Ñuñoa | 1.573 | 4,4 · 8,3 · 13,0 · 17,2 · 20,2 | 194 (12,3 %) | 521 (33,1 %) | 0 |
+| Las Condes | 1.110 | 3,4 · 6,7 · 11,3 · 16,3 · 21,4 | 197 (17,7 %) | 481 (43,3 %) | 0 |
+| Estación Central | 527 | 1,9 · 4,8 · 8,9 · 13,1 · 15,3 | 135 (25,6 %) | 298 (56,5 %) | 0 |
+| Providencia | 594 | 2,8 · 5,8 · 11,5 · 15,5 · 19,6 | 127 (21,4 %) | 244 (41,1 %) | 0 |
+| La Florida | 537 | 3,1 · 7,0 · 10,5 · 14,2 · 16,9 | 87 (16,2 %) | 258 (48,0 %) | 0 |
+| Vitacura | 485 | 3,1 · 6,7 · 11,3 · 16,9 · 21,7 | 92 (19,0 %) | 213 (43,9 %) | 0 |
+| San Miguel | 602 | 3,0 · 5,9 · 10,5 · 15,0 · 18,6 | 118 (19,6 %) | 281 (46,7 %) | 0 |
+| Independencia | 277 | 1,8 · 4,1 · 8,4 · 13,3 · 16,7 | 85 (30,7 %) | 162 (58,5 %) | 0 |
+| Macul | 328 | 2,8 · 5,2 · 9,1 · 13,4 · 16,3 | 81 (24,7 %) | 183 (55,8 %) | 0 |
+| La Cisterna | 312 | 3,3 · 6,3 · 10,5 · 14,8 · 18,3 | 59 (18,9 %) | 148 (47,4 %) | 0 |
+| Lo Barnechea | 256 | 3,9 · 6,4 · 10,1 · 14,0 · 18,1 | 45 (17,6 %) | 128 (50,0 %) | 0 |
+| Quinta Normal | 135 | 3,0 · 5,2 · 8,4 · 11,9 · 14,2 | 33 (24,4 %) | 85 (63,0 %) | 0 |
+| Recoleta | 103 | 4,1 · 7,1 · 10,5 · 14,7 · 22,4 | 18 (17,5 %) | 48 (46,6 %) | 0 |
+| Maipú | 49 | 2,0 · 4,2 · 9,8 · 13,3 · 18,1 | 16 (32,7 %) | 25 (51,0 %) | 0 |
+| Peñalolén | 60 | 6,0 · 11,0 · 14,9 · 18,0 · 19,7 | 5 (8,3 %) | 14 (23,3 %) | 0 |
+| Huechuraba | 126 | 5,5 · 7,4 · 11,1 · 14,4 · 15,9 | 11 (8,7 %) | 57 (45,2 %) | 0 |
+| San Joaquín | 73 | 2,0 · 4,7 · 9,5 · 13,8 · 15,6 | 20 (27,4 %) | 38 (52,1 %) | 0 |
+| Puente Alto | 87 | 4,2 · 7,0 · 10,2 · 12,7 · 13,6 | 13 (14,9 %) | 43 (49,4 %) | 0 |
+| La Reina | 55 | 1,6 · 4,0 · 9,8 · 15,4 · 19,1 | 15 (27,3 %) | 28 (50,9 %) | 0 |
+| Conchalí | 17 | 2,4 · 5,2 · 9,7 · 16,1 · 19,6 | 4 (23,5 %) | 9 (52,9 %) | 0 |
+| San Bernardo | 27 | 2,2 · 4,5 · 10,9 · 13,9 · 17,5 | 8 (29,6 %) | 12 (44,4 %) | 0 |
+| Cerrillos | 41 | 4,7 · 7,5 · 11,4 · 14,7 · 18,9 | 6 (14,6 %) | 15 (36,6 %) | 0 |
+| Renca | 18 | 2,9 · 4,7 · 6,9 · 10,2 · 23,1 | 5 (27,8 %) | 13 (72,2 %) | 0 |
+el testigo del valor del medio, antes → con la rebaja: {"ingreso → radio":2123,"precio → radio":1769,"radio → ingreso":1224,"precio → ingreso":980,"ingreso → precio":877,"ingreso → ingreso":857,"radio → radio":786,"precio → precio":629}
+
+### 5 · Golden
+| caso | comuna | condición | veredicto de hoy | valor base | TIR sin deuda con 1 % | g de empate | g pesimista · normal | regla (freno a la mitad) | freno completo | sin freno | rebaja para Comprar | flujo pie 20 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| GS-1 | Ñuñoa | usado | COMPRAR | UF 4.395 (radio) | 12,04 % | -6,14 % | 1,00 · 3,00 % | Comprar | Comprar | Comprar | — | 272.681 |
+| GS-2 | Las Condes | usado | COMPRAR | UF 2.867 (radio) | 5,06 % | 0,54 % | 1,00 · 3,00 % | Comprar | Comprar | Comprar | — | -46.255 |
+| GS-3 | Recoleta | usado | AJUSTA SUPUESTOS | UF 2.600 (precio) | 5,78 % | -0,20 % | 1,00 · 3,00 % | Comprar | Comprar | Comprar | — | 80.956 |
+| GS-4 | Macul | usado | BUSCAR OTRA | UF 2.993 (ingreso) | 0,35 % | 5,36 % | 1,00 · 3,00 % | No conviene | No conviene | No conviene | — | -254.345 |
+| GS-5 | Peñalolén | usado | AJUSTA SUPUESTOS | UF 3.000 (precio) | 4,48 % | 1,12 % | 1,00 · 3,00 % | Ajustar | Ajustar | Ajustar | 2,5 % | -23.221 |
+| GS-6 | Ñuñoa | usado | BUSCAR OTRA | UF 4.735 (ingreso) | 1,56 % | 4,07 % | 1,00 · 3,00 % | No conviene | No conviene | No conviene | — | -351.232 |
+| GS-7 | Santiago | usado | BUSCAR OTRA | UF 2.156 (ingreso) | -0,93 % | 6,70 % | 0,21 · 2,22 % | No conviene | No conviene | No conviene | — | -208.590 |
+| GS-PC1 | Santiago | usado | BUSCAR OTRA | UF 4.000 (menor: precio) | 4,05 % | 1,54 % | 0,21 · 2,22 % | Ajustar | Ajustar | Ajustar | 26,6 % | -111.414 |
+| GS-PC2 | Santiago | usado | COMPRAR | UF 4.000 (menor: precio) | 7,72 % | -2,11 % | 0,21 · 2,22 % | Comprar | Comprar | Comprar | — | 369.837 |
+| GS-PJ | Santiago | usado | AJUSTA SUPUESTOS | UF 2.080 (menor: precio) | 5,10 % | 0,49 % | 0,21 · 2,22 % | Ajustar | Ajustar | Comprar | 5,5 % | 27.946 |
+| BE-caprate | San Miguel | usado | COMPRAR | UF 2.600 (menor: precio) | 8,83 % | -3,29 % | 1,00 · 3,00 % | Comprar | Comprar | Comprar | — | 344.670 |
+| BE-patrimonio | Macul | usado | BUSCAR OTRA | UF 2.860 (menor: ingreso) | -0,98 % | 6,77 % | 1,00 · 3,00 % | No conviene | No conviene | No conviene | — | -322.070 |
+| BE-sensibilidad | Recoleta | usado | COMPRAR | UF 2.700 (menor: precio) | 5,96 % | -0,38 % | 1,00 · 3,00 % | Comprar | Comprar | Comprar | — | 99.639 |
+
+Cambian de nivel frente al veredicto de hoy:
+- **GS-3** (Recoleta, usado): de Ajusta supuestos a **Comprar**. Su g de empate es −0,20 %: con 1 % de plusvalía su TIR sin deuda es 5,78 %, sobre 4,6 %. El veredicto de hoy evalúa el depto con crédito (pie 20 %) y su puntaje; esta regla evalúa el activo sin deuda.
+- **GS-PC1** (Santiago, usado): de Buscar otra a **Ajustar**. Su g de empate es 1,54 %, entre el pesimista de Santiago con freno (0,21 %) y el normal (2,22 %). **Para volver a Comprar le falta 26,6 % de rebaja:** su valor del medio es el precio, así que rebajar el precio baja también la venta al año 10.
+
+No cambian de nivel, pero dependen del freno o del borde:
+- **GS-PJ** (Santiago): sigue en Ajustar por el freno. Su g de empate es 0,49 %; sin freno sería Comprar. Con 5,5 % de rebaja vuelve a Comprar.
+- **GS-5** (Peñalolén): sigue en Ajustar, a 2,5 % de rebaja de Comprar.
+
+El resto conserva su nivel (Comprar → Comprar, Buscar otra → No conviene).
+
+### 6 · Sensibilidad: el freno a la mitad, completo y sin freno
+| variante | Comprar: usados · nuevos (proyectos) | Ajustar: usados · nuevos (proyectos) | No conviene: usados · nuevos (proyectos) | Comprar que se pagan solos |
+| --- | --- | --- | --- | --- |
+| freno a la mitad (la regla) | 4.093 · 106 (40) | 8.266 · 1.100 (224) | 6.585 · 3.503 (413) | 3.249 (77,4 %) |
+| freno completo | 3.992 · 106 (40) | 8.192 · 1.097 (223) | 6.760 · 3.506 (414) | 3.148 (76,8 %) |
+| sin freno | 4.773 · 106 (40) | 8.194 · 1.115 (234) | 5.977 · 3.488 (411) | 3.814 (78,2 %) |
+
+### 7 · Diez ejemplos de cada cambio de nivel
+«Rebaja para Comprar» va solo en los que quedan en Ajustar. «TIR sin deuda con 1 %» es la del anexo 8, sin freno: en Santiago, el pesimista es 0,21 %, por eso hay deptos con TIR sobre 4,6 % con 1 % que no son Comprar.
+**Comprar → Ajustar** (942: usados 924, nuevos 18; por comuna {"Santiago":822,"San Miguel":17,"Macul":14,"Puente Alto":11,"Estación Central":11})
+| comuna | condición | precio | superficie | valor base (medio) | TIR sin deuda con 1 % | g de empate | g pesimista · normal | rebaja para Comprar | flujo pie 20 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Santiago | usado | UF 1.900 | 37,0 m² · 1D | UF 1.893 (radio) | 4,33 % | 1,26 % | 0,21 · 2,22 % | 8,3 % | -12.434 |
+| Santiago | usado | UF 2.286 | 49,0 m² · 3D | UF 2.286 (precio) | 4,63 % | 0,97 % | 0,21 · 2,22 % | 12,5 % | 8.500 |
+| Santiago | usado | UF 2.040 | 41,0 m² · 1D | UF 2.140 (ingreso) | 5,24 % | 0,35 % | 0,21 · 2,22 % | 1,1 % | 3.563 |
+| Santiago | usado | UF 2.550 | 50,0 m² · 2D | UF 2.550 (precio) | 4,38 % | 1,22 % | 0,21 · 2,22 % | 10,2 % | -16.891 |
+| Santiago | usado | UF 1.790 | 36,0 m² · 1D | UF 1.893 (radio) | 5,30 % | 0,29 % | 0,21 · 2,22 % | 0,6 % | 18.123 |
+| Santiago | usado | UF 1.690 | 31,0 m² · 1D | UF 1.690 (precio) | 4,76 % | 0,84 % | 0,21 · 2,22 % | 7,7 % | 10.371 |
+| Maipú | nuevo | UF 3.079 | 56,8 m² · 2D | UF 2.775 (ingreso) | 4,20 % | 1,40 % | 1,00 · 3,00 % | 3,0 % | -20.315 |
+| Santiago | usado | UF 1.593 | 31,0 m² · 1D | UF 1.648 (radio) | 5,28 % | 0,31 % | 0,21 · 2,22 % | 0,8 % | 25.061 |
+| Santiago | usado | UF 1.690 | 30,0 m² · 1D | UF 1.706 (radio) | 4,96 % | 0,63 % | 0,21 · 2,22 % | 3,3 % | 9.632 |
+| Santiago | usado | UF 3.315 | 90,0 m² · 3D | UF 3.354 (ingreso) | 4,31 % | 1,29 % | 0,21 · 2,22 % | 8,1 % | -27.065 |
+
+**Ajusta supuestos → Comprar** (722: usados 647, nuevos 75; por comuna {"Ñuñoa":184,"Las Condes":108,"Providencia":99,"Vitacura":81,"Lo Barnechea":54})
+| comuna | condición | precio | superficie | valor base (medio) | TIR sin deuda con 1 % | g de empate | g pesimista · normal | rebaja para Comprar | flujo pie 20 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| La Florida | usado | UF 2.720 | 53,0 m² · 3D | UF 2.720 (precio) | 4,98 % | 0,61 % | 1,00 · 3,00 % | — | 25.381 |
+| La Cisterna | usado | UF 2.670 | 52,0 m² · 2D | UF 2.863 (radio) | 4,64 % | 0,95 % | 1,00 · 3,00 % | — | -47.091 |
+| Las Condes | usado | UF 14.490 | 180,0 m² · 2D | UF 14.929 (ingreso) | 4,64 % | 0,96 % | 1,00 · 3,00 % | — | -162.676 |
+| Vitacura | usado | UF 12.499 | 155,0 m² · 4D | UF 13.323 (ingreso) | 4,70 % | 0,89 % | 1,00 · 3,00 % | — | -239.288 |
+| Ñuñoa | usado | UF 4.600 | 66,0 m² · 2D | UF 5.008 (radio) | 4,83 % | 0,77 % | 1,00 · 3,00 % | — | -90.582 |
+| Lo Barnechea | usado | UF 11.602 | 163,0 m² · 2D | UF 12.891 (ingreso) | 5,38 % | 0,23 % | 1,00 · 3,00 % | — | -71.170 |
+| San Miguel | usado | UF 2.200 | 38,0 m² · 2D | UF 2.274 (radio) | 4,72 % | 0,87 % | 1,00 · 3,00 % | — | -11.437 |
+| Ñuñoa | usado | UF 3.451 | 45,0 m² · 1D | UF 4.030 (radio) | 5,48 % | 0,13 % | 1,00 · 3,00 % | — | -62.654 |
+| La Florida | usado | UF 2.300 | 47,0 m² · 1D | UF 2.669 (ingreso) | 5,50 % | 0,10 % | 1,00 · 3,00 % | — | -24.597 |
+| San Miguel | usado | UF 3.601 | 82,0 m² · 2D | UF 3.902 (ingreso) | 4,77 % | 0,82 % | 1,00 · 3,00 % | — | -53.299 |
+
+**Ajusta supuestos → No conviene** (1.105: usados 276, nuevos 829; por comuna {"Santiago":497,"Las Condes":87,"La Florida":87,"Macul":77,"Maipú":57})
+| comuna | condición | precio | superficie | valor base (medio) | TIR sin deuda con 1 % | g de empate | g pesimista · normal | rebaja para Comprar | flujo pie 20 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lo Barnechea | nuevo | UF 9.433 | 69,6 m² · 2D | UF 7.343 (ingreso) | 1,69 % | 3,96 % | 1,00 · 3,00 % | — | -472.284 |
+| Santiago | nuevo | UF 2.224 | 32,5 m² · 1D | UF 1.770 (ingreso) | 1,71 % | 3,50 % | 0,21 · 2,22 % | — | -84.811 |
+| Estación Central | nuevo | UF 2.143 | 32,9 m² · 1D | UF 1.618 (ingreso) | 1,30 % | 4,05 % | 1,00 · 3,00 % | — | -98.458 |
+| Macul | nuevo | UF 4.462 | 62,4 m² · 2D | UF 3.521 (ingreso) | 1,53 % | 4,11 % | 1,00 · 3,00 % | — | -258.085 |
+| Providencia | nuevo | UF 5.410 | 39,0 m² · 1D | UF 4.349 (radio) | 1,45 % | 3,70 % | 1,00 · 3,00 % | — | -277.262 |
+| Santiago | nuevo | UF 3.488 | 53,1 m² · 2D | UF 2.631 (ingreso) | 0,70 % | 4,37 % | 0,21 · 2,22 % | — | -190.645 |
+| Las Condes | usado | UF 9.992 | 107,0 m² · 3D | UF 8.493 (ingreso) | 1,99 % | 3,62 % | 1,00 · 3,00 % | — | -480.961 |
+| Las Condes | usado | UF 14.803 | 161,0 m² · 3D | UF 12.735 (radio) | 1,92 % | 3,68 % | 1,00 · 3,00 % | — | -797.831 |
+| La Florida | nuevo | UF 3.027 | 31,8 m² · 1D | UF 2.531 (ingreso) | 2,04 % | 3,59 % | 1,00 · 3,00 % | — | -172.930 |
+| Santiago | nuevo | UF 2.419 | 34,2 m² · 1D | UF 1.938 (radio) | 2,16 % | 3,49 % | 0,21 · 2,22 % | — | -100.883 |
+
+**Buscar otra → Comprar** (4: usados 4, nuevos 0; por comuna {"Estación Central":3,"Las Condes":1})
+| comuna | condición | precio | superficie | valor base (medio) | TIR sin deuda con 1 % | g de empate | g pesimista · normal | rebaja para Comprar | flujo pie 20 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Las Condes | usado | UF 6.300 | 68,0 m² · 3D | UF 6.300 (precio) | 4,62 % | 0,98 % | 1,00 · 3,00 % | — | -25.291 |
+| Estación Central | usado | UF 1.349 | 24,0 m² · 1D | UF 1.349 (precio) | 4,65 % | 0,95 % | 1,00 · 3,00 % | — | -4.252 |
+| Estación Central | usado | UF 1.304 | 22,0 m² · 1D | UF 1.304 (precio) | 4,61 % | 0,99 % | 1,00 · 3,00 % | — | -5.761 |
+| Estación Central | usado | UF 1.300 | 21,0 m² · 0D | UF 1.292 (ingreso) | 4,60 % | 0,99 % | 1,00 · 3,00 % | — | -7.751 |
+
+**Buscar otra → Ajustar** (2.868: usados 2.705, nuevos 163; por comuna {"Ñuñoa":559,"Santiago":399,"Estación Central":285,"Las Condes":279,"San Miguel":229})
+| comuna | condición | precio | superficie | valor base (medio) | TIR sin deuda con 1 % | g de empate | g pesimista · normal | rebaja para Comprar | flujo pie 20 % |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Independencia | usado | UF 2.650 | 50,0 m² · 2D | UF 2.362 (ingreso) | 2,98 % | 2,64 % | 1,00 · 3,00 % | 13,9 % | -60.409 |
+| Quinta Normal | usado | UF 2.500 | 43,0 m² · 1D | UF 2.399 (radio) | 2,96 % | 2,65 % | 1,00 · 3,00 % | 26,7 % | -114.811 |
+| San Miguel | usado | UF 3.150 | 55,0 m² · 3D | UF 3.150 (precio) | 4,01 % | 1,58 % | 1,00 · 3,00 % | 9,1 % | -66.716 |
+| Santiago | usado | UF 2.200 | 36,0 m² · 1D | UF 2.094 (ingreso) | 3,83 % | 1,78 % | 0,21 · 2,22 % | 13,6 % | -30.119 |
+| Santiago | usado | UF 2.890 | 53,0 m² · 2D | UF 2.848 (ingreso) | 3,99 % | 1,61 % | 0,21 · 2,22 % | 12,5 % | -48.274 |
+| Macul | usado | UF 3.138 | 40,0 m² · 2D | UF 2.827 (ingreso) | 2,75 % | 2,87 % | 1,00 · 3,00 % | 20,0 % | -117.694 |
+| Providencia | usado | UF 8.194 | 74,0 m² · 2D | UF 7.707 (ingreso) | 2,77 % | 2,82 % | 1,00 · 3,00 % | 20,5 % | -422.340 |
+| Santiago | usado | UF 1.900 | 30,0 m² · 1D | UF 1.857 (ingreso) | 4,18 % | 1,42 % | 0,21 · 2,22 % | 12,5 % | -16.702 |
+| Huechuraba | usado | UF 6.791 | 102,0 m² · 3D | UF 6.791 (precio) | 3,81 % | 1,78 % | 1,00 · 3,00 % | 15,0 % | -201.917 |
+| Las Condes | usado | UF 18.623 | 252,0 m² · 3D | UF 18.623 (precio) | 2,69 % | 2,88 % | 1,00 · 3,00 % | 31,3 % | -1.314.080 |
+
+- **Comprar → Ajustar** son casi todos de Santiago. El freno les baja el pesimista a 0,21 %; su g de empate va de 0,35 % a 1,17 % (p10-p90; mediana 0,81 %).
+- **Ajusta supuestos → Comprar** son deptos con TIR sin deuda de 4,6 % a 5,7 % con 1 % (p5-p95). **673 de los 722 (93 %) tienen flujo negativo con pie 20 %:** la regla mira el activo, no el crédito.
+- **Ajusta supuestos → No conviene** son sobre todo nuevos (829 de 1.105) cuyo valor del medio queda 19 % a 26 % bajo el precio de lista (p25-p75; mediana 22 %), casi siempre por el testigo de ingreso: necesitan más de 3 % de plusvalía al año.
+- **Buscar otra → Comprar** son 4 deptos en el borde: g de empate de 0,95 % a 0,99 %.
+- **Buscar otra → Ajustar** son 2.868, sobre todo de Ñuñoa, Santiago, Estación Central, Las Condes y San Miguel, a una rebaja mediana de 15,3 % de Comprar (p25 12,2 % · p75 18,8 %).
+
+### Lo que deja dentro y fuera
+- **Dentro de Comprar** quedan 4.199 deptos; el 77 % se paga solo con pie 20 % (contra 87 % del mapa de hoy). Entran los usados de Ñuñoa, Las Condes, Providencia y Vitacura que hoy son Ajusta supuestos y cuyo activo rinde sobre 4,6 % con 1 % de plusvalía.
+- **Fuera de Comprar** quedan 822 usados de Santiago que hoy son Comprar. Con el freno a la mitad necesitan una rebaja mediana de 5,5 % para volver.
+- **Ajustar** es el nivel más grande (9.366): reúne lo que el mapa de hoy llama Ajusta supuestos y un cuarto (24 %) de lo que llama Buscar otra. La mitad necesita más de 11 % de rebaja.
+- **No conviene** reúne casi todos los nuevos (3.503 de 4.709), que siguen evaluados con el precio de lista de septiembre (anexo 7).
