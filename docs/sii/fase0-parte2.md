@@ -1,5 +1,7 @@
 # SII · FASE 0, segunda parte: catastro y ventas
 
+> **Actualizado en [fase0-parte3.md](fase0-parte3.md):** las cifras de esta parte son de las reglas de limpieza `2026-12-01`; la parte 3 agrega vivienda subsidiada, monto de escritura y otros ajustes (reglas `2026-12-01e`), y sus cifras reemplazan a estas.
+
 Fecha: 01-dic-2026. Solo análisis y propuesta: **no se cargó nada en la base**. Los archivos del SII se quedaron en el computador, fuera del repo.
 
 Fuentes medidas:
