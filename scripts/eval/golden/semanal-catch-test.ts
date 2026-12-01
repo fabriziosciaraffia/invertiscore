@@ -222,8 +222,13 @@ export async function runSemanalTier(): Promise<{ hard: number }> {
   if (!/properties: \{ semana: sel\.semana, variante: sel\.variante,/.test(clic)) F("9 · semanal_clic no dice la variante");
   if (!/properties: \{ product: payment\.product, amount: payment\.amount, variante: deCorreo\.variante \?\? null \}/.test(conf) || !/origen: "semanal", \.\.\.\(prePaymentData\.variante \? \{ variante: prePaymentData\.variante \} : \{\}\)/.test(conf)) F("9 · semanal_compra no dice la variante (o el confirm la pierde)");
   if (!/varianteBody === "banda" \|\| varianteBody === "tarjetas"\) \? \{ variante: varianteBody \}/.test(sinComentarios(leer("src/app/api/payments/create/route.ts"))) || !/if \(varianteCorreo\) body\.variante = varianteCorreo;/.test(leer("src/app/checkout/compra-cliente.tsx"))) F("9 · el checkout no lleva la variante al pago");
-  if (textoVence("2026-12-01T15:00:00Z") !== "Vence el 1 de diciembre.") F(`9 · el vencimiento no se lee: «${textoVence("2026-12-01T15:00:00Z")}»`);
-  const conFecha = correoSemanal({ ...base, variante: "tarjetas", saldo: 1, conRegalo: true, regaloVence: "2026-12-01T15:00:00Z" }).html;
+  // ⚠ ACTA (01-dic-2026) · el fixture vencía el 2026-12-01 y el reloj leía «ahora»: ese día el gate salió rojo sobre código
+  // sano («Vence hoy a las 12:00.»). La regla es la misma; `textoVence` se prueba con su `ahora` fijo, también el caso «hoy»,
+  // y el correo (que no recibe `ahora`) con una fecha que no cae hoy.
+  const ahora9 = new Date("2026-11-20T15:00:00Z");
+  if (textoVence("2026-12-01T15:00:00Z", ahora9) !== "Vence el 1 de diciembre.") F(`9 · el vencimiento no se lee: «${textoVence("2026-12-01T15:00:00Z", ahora9)}»`);
+  if (textoVence("2026-11-20T21:04:00Z", ahora9) !== "Vence hoy a las 18:04.") F(`9 · el vencimiento del mismo día no dice la hora: «${textoVence("2026-11-20T21:04:00Z", ahora9)}»`);
+  const conFecha = correoSemanal({ ...base, variante: "tarjetas", saldo: 1, conRegalo: true, regaloVence: "2099-12-01T15:00:00Z" }).html;
   if (!conFecha.includes(`${SEMANAL.regaloBajada} Vence el 1 de diciembre.</td>`)) F("9 · el correo no dice cuándo vence el regalo");
   // ⚠ ACTA (16-oct-2026) · el regalo del envío es el de reactivación (correspondeReactivacion / otorgarReactivacion).
   if (!/const regaloVence = correspondeReactivacion\([\s\S]{0,420}\? await otorgarReactivacion\(admin, fila\.user_id\)/.test(srv) || !/    regaloVence,\n/.test(srv) || !/return vence;/.test(srv)) F("9 · el envío no le pasa al correo el vencimiento del regalo que otorgó");
