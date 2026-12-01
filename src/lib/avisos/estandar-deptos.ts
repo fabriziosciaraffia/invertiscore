@@ -13,7 +13,7 @@
 import { sondaConPatch } from "@/lib/analysis";
 import { avisoDeCandidato, contextoDeFila, type CandidatoGuia } from "@/lib/guia/guia-servidor";
 import { payloadDeAviso, respuestasDeAviso, type AvisoParaEvaluar, type FilaEvaluacion } from "./evaluar-aviso";
-import { PIES_DEPTOS, PLAZO_COLUMNAS_25 } from "@/lib/deptos/estandar";
+import { PIES_DEPTOS, PLAZO_COLUMNAS_25, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 
 export { PIE_DEPTOS, PIES_DEPTOS, PLAZO_DEPTOS } from "@/lib/deptos/estandar";
 
@@ -103,6 +103,40 @@ export function evaluarPlazosCortos(c: CandidatoGuia, cfg: { uf: number; tasa: n
     out[`flujo_20_${plazo}`] = s.flujo;
   }
   return out as unknown as FilaPlazosCortos;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// LOS PIES MENORES (01-dic-2026, Parte A: el financiamiento sobre 80 %): el mismo aviso con pie 15 % y 10 % a 30 años, con la misma
+// sonda. Con financiamiento 85 % o 90 %, la asesoría evalúa cada depto con el tramo más alto que el pie de la persona cubre (20, 15 o
+// 10 %) y lee el veredicto de ese tramo. Migración 20261201190958_avisos_pie_15_10; las escribe el cron (fila-evaluada.ts) y el relleno
+// de una vez (scripts/rellenar-pies-menores.ts). OJO: NO son las _20_15 de arriba (pie 20 % a 15 años).
+// ─────────────────────────────────────────────────────────────────────────────
+export const PIES_MENORES = [15, 10] as const;
+
+export interface FilaPiesMenores {
+  veredicto_15: string | null;
+  score_15: number | null;
+  flujo_15: number | null;
+  veredicto_10: string | null;
+  score_10: number | null;
+  flujo_10: number | null;
+}
+
+export const PIES_MENORES_VACIO: FilaPiesMenores = {
+  veredicto_15: null, score_15: null, flujo_15: null, veredicto_10: null, score_10: null, flujo_10: null,
+};
+
+/** Un aviso con pie 15 % y 10 % a 30 años. Sin arriendo o sin la mediana comunal guardada, vacío. */
+export function evaluarPiesMenores(c: CandidatoGuia, cfg: { uf: number; tasa: number }, asOf: Date = new Date()): FilaPiesMenores {
+  const out: Record<string, string | number | null> = {};
+  for (const pie of PIES_MENORES) {
+    const s = sondaDeCandidato(c, { piePct: pie, plazoAnios: PLAZO_POR_DEFECTO }, cfg, asOf);
+    if (!s) return PIES_MENORES_VACIO;
+    out[`veredicto_${pie}`] = s.veredicto;
+    out[`score_${pie}`] = s.score;
+    out[`flujo_${pie}`] = s.flujo;
+  }
+  return out as unknown as FilaPiesMenores;
 }
 
 /** El aviso recién evaluado por el cron como candidato (lo que la fila resolvió), para evaluarlo a 25 años. */
