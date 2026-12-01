@@ -56,7 +56,11 @@ function dibujar(el: React.ReactElement): string {
   return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, el)).replace(/<!-- -->/g, "");
 }
 
-const AHORA = new Date("2026-11-23T19:00:00Z");
+// ⚠ ACTA (01-dic-2026, bombas de fecha) · AHORA era el 23-nov-2026 fijo. Las funciones puras lo reciben (`ahora: AHORA`), pero
+// §2 y §7 pasan por el código real del cobro, que mira el reloj del sistema con la ventana de 14 días: desde el 07-dic-2026 lo
+// «mostrado» habría quedado viejo y el tier saldría rojo sobre código sano (lo encontró el QUICK con el reloj corrido 30 días).
+// AHORA es el instante de la corrida: lo mostrado se arma relativo a él y las puras lo siguen recibiendo inyectado.
+const AHORA = new Date();
 const M = (veredicto: string, diasAtras = 0, fuente: cm.Mostrado["fuente"] = "correo"): cm.Mostrado => ({ veredicto, score: 80, at: new Date(AHORA.getTime() - diasAtras * 86_400_000).toISOString(), fuente });
 const H = (veredicto: string | null, score: number | null = 63): cm.VeredictoHoy => ({ veredicto, score });
 

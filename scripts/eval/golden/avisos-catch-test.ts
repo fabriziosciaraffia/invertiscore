@@ -93,7 +93,9 @@ export function runAvisosTier(): { hard: number } {
   const u = respuestasDeAviso(aviso, 20, 4.04, 500000);
   if (u.antiguedad !== "20+" || u.tipoPropiedad !== "usado" || u.plazoCredito !== "30" || u.pieMonto !== "20" || u.pieUnidad !== "pct" || u.tasaInteres !== "4,04" || u.arriendo !== "500000") F("4 · un usado sin año no se evalúa con 25 años, pie, 30 años y tasa de mercado");
   if (respuestasDeAviso({ ...aviso, antiguedadAnios: 8 }, 20, 4.04, 1).antiguedad !== "6-10") F("4 · con año de la ficha no usa el real");
-  const n = respuestasDeAviso({ ...aviso, condicion: "nuevo", fechaEntrega: "2do Semestre 2027" }, 30, 4.04, 1);
+  // ⚠ ACTA (01-dic-2026, bombas de fecha) · «2do Semestre 2027» dejaba de ser futura con el reloj de verdad a fines de 2027 (lo
+  // encontró el QUICK con el reloj corrido un año). La fecha va inyectada (`hoy`); la regla es la misma.
+  const n = respuestasDeAviso({ ...aviso, condicion: "nuevo", fechaEntrega: "2do Semestre 2027" }, 30, 4.04, 1, { hoy: new Date("2026-12-01T12:00:00Z") });
   if (n.tipoPropiedad !== "nuevo" || n.estadoVenta !== "futura" || n.fechaEntregaMes !== "12" || n.fechaEntregaAnio !== "2027" || n.antiguedad !== undefined) F("4 · la obra nueva no se evalúa con su entrega real");
   if (respuestasDeAviso({ ...aviso, condicion: "nuevo", fechaEntrega: "Inmediata" }, 20, 4.04, 1).estadoVenta !== "inmediata") F("4 · la entrega inmediata no se lee como inmediata");
   if (!/for \(const pie of PERFILES_ESTANDAR\)/.test(ev) || !/runAnalysis\(body as never, cfg\.uf, mediana as never, new Date\(\)\)/.test(ev) || !/prefetchMedianaComunaVenta\(sb as never, body as never, cfg\.uf\)/.test(ev)) F("4 · la evaluación no corre el motor con la mediana comunal para los dos pies");

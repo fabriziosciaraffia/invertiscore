@@ -185,9 +185,9 @@ export function arriendoParaEvaluar(a: AvisoParaEvaluar, arr: Sugerencias, vta: 
 
 /** La respuesta del wizard para este aviso y este perfil. `plazo` y `tasaMercado` los pone la guía de
  *  búsqueda con los números de la persona; sin ellos, el perfil estándar (30 años, tasa estimada). */
-export function respuestasDeAviso(a: AvisoParaEvaluar, pie: number, tasa: number, arriendo: number, opts: { plazo?: number; tasaMercado?: number } = {}): WizardV4Answers {
+export function respuestasDeAviso(a: AvisoParaEvaluar, pie: number, tasa: number, arriendo: number, opts: { plazo?: number; tasaMercado?: number; hoy?: Date } = {}): WizardV4Answers {
   const nuevo = a.condicion === "nuevo";
-  const entrega = nuevo ? parsearFechaEntrega(a.fechaEntrega) : null;
+  const entrega = nuevo ? parsearFechaEntrega(a.fechaEntrega, opts.hoy) : null;
   const futura = !!entrega && !entrega.inmediata && entrega.anio != null && entrega.mes != null;
   const coma = (n: number) => String(Math.round(n * 100) / 100).replace(".", ",");
   return {
