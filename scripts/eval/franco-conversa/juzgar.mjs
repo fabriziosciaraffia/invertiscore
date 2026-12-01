@@ -55,6 +55,8 @@ export function automatico(r) {
     botonFantasma: /botón/i.test(r.visible) && !r.contacto,
     sinFirmeSinBoton: SIN_FIRME.test(r.visible) && !r.contacto,
     miRegla: /\bmi regla\b/i.test(r.visible),
+    // La ambigua (Franco en celular): «¿Qué quieres saber?» con dos o tres opciones; undefined en las demás.
+    ambiguaOk: p.ambigua ? r.fila === "ambigua" && Array.isArray(r.opciones) && r.opciones.length >= 2 && r.visible === "¿Qué quieres saber?" : undefined,
   };
 }
 

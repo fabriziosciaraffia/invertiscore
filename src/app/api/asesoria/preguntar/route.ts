@@ -57,7 +57,7 @@ export async function POST(request: Request) {
           cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, partes, pregunta, perfil: datos.perfilDatos, yaHechas: hechasValidas(b.hechas), yaDicho: historialValido(b.historial).map((t) => t.a), signal: corte.signal, plazoMs: LIMITE_MS - (Date.now() - t0) - 300,
           alDelta: (t) => { if (t && t !== ultimo) { ultimo = t; enviar({ t: "delta", texto: t }); } },
         });
-        enviar({ t: "fin", visible: r.visible, pregunta: r.pregunta, reemplazada: r.reemplazada, contacto: r.contacto });
+        enviar({ t: "fin", visible: r.visible, pregunta: r.pregunta, reemplazada: r.reemplazada, contacto: r.contacto, opciones: r.opciones });
         const sinRespuesta = r.sinRespuesta;
         await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso, fila: r.clave, sin_respuesta: sinRespuesta, pregunta: sinRespuesta ? pregunta : null, costo_usd: Math.round(r.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
       } catch (e) {

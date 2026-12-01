@@ -438,7 +438,7 @@ export function Asesoria(p: {
     if (!e) return;
     const id = Date.now();
     setCharla((xs) => [...xs, { id, q, a: "", estado: "escribiendo" }]);
-    const poner = (a: string, estado: ItemCharla["estado"], fin?: { vuelta: string | null; contacto: boolean; puente?: string | null }) =>
+    const poner = (a: string, estado: ItemCharla["estado"], fin?: { vuelta: string | null; contacto: boolean; puente?: string | null; opciones?: string[] }) =>
       setCharla((xs) => xs.map((x) => (x.id === id ? { ...x, a, estado, ...(fin ?? {}) } : x)));
     // El hilo del paso viaja con la pregunta: Franco no repite lo que ya dijo ni la pregunta de vuelta que ya hizo.
     const hilo = { hechas: charla.map((x) => x.vuelta).filter(Boolean), historial: charla.filter((x) => x.estado === "listo").slice(-4).map((x) => ({ q: x.q, a: x.a })) };
@@ -458,11 +458,12 @@ export function Asesoria(p: {
         while ((k = buf.indexOf("\n")) >= 0) {
           const linea = buf.slice(0, k); buf = buf.slice(k + 1);
           if (!linea.trim()) continue;
-          const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean };
+          const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean; opciones?: string[] };
           if (m.t === "delta" && m.texto) poner(m.texto, "escribiendo");
           else if (m.t === "fin" && m.visible) {
             // EL PUENTE AL PASO (Franco en celular): lo agrega el código, no el modelo; no va si la respuesta ya termina en su pregunta de vuelta.
-            poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, puente: puenteTrasRespuesta(m.visible, m.pregunta ?? null, e.paso, e.numeros) });
+            // La ambigua (Franco en celular): «¿Qué quieres saber?» con chips, sin puente (todavía no se respondió nada).
+            poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, opciones: m.opciones ?? [], puente: m.opciones?.length ? null : puenteTrasRespuesta(m.visible, m.pregunta ?? null, e.paso, e.numeros) });
             listo = true;
           }
           else if (m.t === "error") throw new Error("turno");
@@ -555,8 +556,11 @@ export function Asesoria(p: {
   const kPregunta: ClavePregunta | null = e.paso === "numeros" ? (preguntaK ?? (iPendiente >= 0 ? PREGUNTAS_UNA[iPendiente].clave : PREGUNTAS_UNA[0].clave)) : null;
   const nPregunta = kPregunta ? PREGUNTAS_UNA.findIndex((x) => x.clave === kPregunta) : -1;
   const conChat = prueba && charlaVisible;
-  const cambiarNumero = <K extends keyof Numeros>(k: K, v: Numeros[K] | undefined) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, [k]: v } }));
-  const cambiarMonto = (k: string, v: number | undefined) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, montos: { ...s.numeros.montos, [k]: v } } }));
+  // LA PREGUNTA QUEDA FIJA HASTA «SIGUIENTE» (recorrido del 01-dic-2026): deducida en cada dibujo, al completar la respuesta la bandeja saltaba
+  // sola a la siguiente y se llevaba el campo que se estaba escribiendo. Al primer cambio se fija la pregunta en curso.
+  const fijarPregunta = () => { if (e.paso === "numeros" && preguntaK == null && kPregunta) setPreguntaK(kPregunta); };
+  const cambiarNumero = <K extends keyof Numeros>(k: K, v: Numeros[K] | undefined) => { fijarPregunta(); cambiar((s) => ({ ...s, numeros: { ...s.numeros, [k]: v } })); };
+  const cambiarMonto = (k: string, v: number | undefined) => { fijarPregunta(); cambiar((s) => ({ ...s, numeros: { ...s.numeros, montos: { ...s.numeros.montos, [k]: v } } })); };
   // UNA SOLA PREGUNTA DE PLATA AL MES (decisión de Fabrizio): la cuota del pie y el aporte son el mismo dato. Con el pie en cuotas, también
   // queda como la cuota (para el tope de los nuevos), con su chip y su monto exacto.
   const elegirPlata = (m: number) => cambiar((s) => ({
@@ -564,14 +568,18 @@ export function Asesoria(p: {
     numeros: s.numeros.pie === CHIP_PIE_CUOTAS.id ? { ...s.numeros, cuota: (chipDeMonto("cuota", m) ?? "c1") as Numeros["cuota"], montos: { ...s.numeros.montos, cuota: m } } : s.numeros,
   }));
   const terminarNumeros = () => { responder("numeros", null); cambiar((s) => ({ ...s, paso: s.ajuste ? "aporte" : "formula" })); };
-  const siguientePregunta = () => { setPreguntaK(null); if (pendiente(e.numeros) < 0) terminarNumeros(); };
+  const siguientePregunta = () => {
+    const i = pendiente(e.numeros);
+    if (i < 0) { setPreguntaK(null); terminarNumeros(); return; }
+    setPreguntaK(PREGUNTAS_UNA[i].clave);
+  };
   const saltarPregunta = (k: ClavePregunta) => {
     // Saltar deja lo prudente: 80 % de financiamiento y «sin preaprobación».
     const v = k === "financiamiento" ? { financiamiento: 80 as Financiamiento } : { preaprobado: "no" as Numeros["preaprobado"] };
     const nuevos = { ...e.numeros, ...v };
     cambiar((s) => ({ ...s, numeros: { ...s.numeros, ...v } }));
-    setPreguntaK(null);
-    if (pendiente(nuevos) < 0) terminarNumeros();
+    const i = pendiente(nuevos);
+    if (i < 0) { setPreguntaK(null); terminarNumeros(); } else setPreguntaK(PREGUNTAS_UNA[i].clave);
   };
   const reabrir = (k: ClavePregunta) => { reabrirRef.current = k; setPreguntaK(k); setBandejaAbierta(true); if (e.paso !== "numeros") cambiar((s) => ({ ...s, paso: "numeros" })); };
   // Dónde: «Cerca del metro», «Donde más rinde» y después las comunas con más deptos que le alcanzan (decisión de Fabrizio, 01-dic-2026).
@@ -620,7 +628,7 @@ export function Asesoria(p: {
       {lupaPaso && <LupaPaso parte="hilo" lupa={e.lupa} tipoRenta={n.tipoRenta ?? null} alResponder={() => {}} alSeguir={() => {}} />}
       {e.paso === "cierre" && !p.sinCuenta && <Cierre cargando={cargandoPerfil} error={errorPerfil} alReintentar={() => { setErrorPerfil(false); }} />}
       {e.paso === "perfil" && !p.sinCuenta && <PerfilListo />}
-      {charla.length > 0 && <Charla items={charla} />}
+      {charla.length > 0 && <Charla items={charla} alOpcion={(q) => void preguntar(q)} />}
     </div>
   );
 
@@ -639,8 +647,9 @@ export function Asesoria(p: {
         </Bandeja>
       );
     }
+    // El tope se lee en el hilo (la cifra, las barras y cuántos alcanzan): la bandeja va en línea con «Seguir», sin tapar el resultado.
     if (e.paso === "formula") return (
-      <Bandeja {...base}>
+      <Bandeja {...base} abierta enLinea>
         <Formula parte="acciones" cap={cap} alcanzan={aportePendiente ? null : calzan?.length ?? null} plazoCorto={null} palanca={null} frena={null}
           interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos} alAvisarSinPie={avisarSinPie} sinCuenta={p.sinCuenta}
           alAjustar={() => { responder("formula", "ajustar"); cambiar((s) => ({ ...s, paso: "numeros" })); }}
@@ -828,8 +837,8 @@ function AntesDeNumeros({ objetivo, agregados, alSeguir, parte = "todo" }: { obj
 
 // ── FRANCO CONVERSA: el hilo y el campo ─────────────────────────────────────
 /** Un turno del hilo: la pregunta, lo que se ve, la pregunta de vuelta que agregó el código y si va el botón para escribir al equipo. */
-interface ItemCharla { id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean; puente?: string | null }
-function Charla({ items }: { items: ItemCharla[] }) {
+interface ItemCharla { id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean; puente?: string | null; opciones?: string[] }
+function Charla({ items, alOpcion }: { items: ItemCharla[]; alOpcion: (q: string) => void }) {
   const fin = useRef<HTMLDivElement>(null);
   const ultimo = items[items.length - 1];
   useEffect(() => { fin.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [items.length, ultimo?.a, ultimo?.estado]);
@@ -840,6 +849,8 @@ function Charla({ items }: { items: ItemCharla[] }) {
           <p className="as-yo">{x.q}</p>
           <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : "charla-escribiendo"}>{x.a || C.charla.escribiendo}</p>
           {x.contacto && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
+          {/* La ambigua: las opciones como chips en la conversación; tocar una pregunta esa. */}
+          {!!x.opciones?.length && <div className="as-charla-opciones">{x.opciones?.map((o) => <button key={o} type="button" className="as-charla-op" onClick={() => alOpcion(o)} data-asesoria="charla-opcion">{o}</button>)}</div>}
           {x.puente && <p className="as-puente" data-asesoria="charla-puente">{x.puente}</p>}
         </div>
       ))}

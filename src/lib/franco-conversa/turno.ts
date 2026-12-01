@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type Anthropic from "@anthropic-ai/sdk";
 import { abreSinCifra, armarRespuesta, avisoComision, cifrasRepetidas, filaEnPausa, frasesRepetidas, MI_REGLA, MONTO_EN_TEXTO, limpiarRespuesta, filasDelCriterio, palabras, preguntaDeVuelta, preguntaPorMonto, LARGO_MAX_PALABRAS, type PerfilConversa } from "./criterio";
-import { ESQUEMA_RESPUESTA, MODELO_CHAT, PALABRAS_INTERNAS, PROMESA, respuestaParcial, VOSEO } from "./prompt";
+import { ESQUEMA_RESPUESTA, MODELO_CHAT, PALABRAS_INTERNAS, PREGUNTA_AMBIGUA, PROMESA, respuestaParcial, VOSEO } from "./prompt";
 
 export const REINTENTOS_LARGO = 2;
 /** Si la respuesta nombra al equipo («anotada para el equipo», «escribirle al equipo»), la pantalla muestra el botón: nunca un botón
@@ -35,6 +35,8 @@ export interface ResultadoTurno {
   enPausa: boolean;
   /** Va el botón «Escribir al equipo»: sin respuesta firme, proceso en pausa o la respuesta nombra al equipo. */
   contacto: boolean;
+  /** La pregunta ambigua (Franco en celular): dos o tres opciones que la pantalla muestra como chips; vacío si no lo es. */
+  opciones: string[];
 }
 
 const costo = (u: Anthropic.Usage) =>
@@ -66,6 +68,7 @@ export async function ejecutarTurno(p: {
   let pregunta: string | null = null, visible = "";
   const inicio = Date.now();
   let ultimaMs = 0;
+  let opciones: string[] = [];
   for (;;) {
     intentos++;
     const t = Date.now();
@@ -75,13 +78,13 @@ export async function ejecutarTurno(p: {
       system: [{ type: "text", text: p.partes.fija, cache_control: { type: "ephemeral" } }, { type: "text", text: p.partes.variable }],
       messages: mensajes,
     } as unknown as Anthropic.MessageCreateParamsStreaming;
-    let fin: Anthropic.Message, nuevo: { fila: string; respuesta: string };
+    let fin: Anthropic.Message, nuevo: { fila: string; respuesta: string; opciones?: unknown };
     try {
       const stream = p.cliente.messages.stream(params, { signal: p.signal });
       let raw = "";
       if (p.alDelta && intentos === 1) stream.on("text", (d: string) => { raw += d; p.alDelta!(respuestaParcial(raw)); });
       fin = await stream.finalMessage();
-      nuevo = JSON.parse(fin.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("")) as { fila: string; respuesta: string };
+      nuevo = JSON.parse(fin.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("")) as { fila: string; respuesta: string; opciones?: unknown };
     } catch (e) {
       if (intentos === 1) throw e;
       break; // el reintento no llegó: queda la versión anterior
@@ -91,6 +94,11 @@ export async function ejecutarTurno(p: {
     texto = JSON.stringify(nuevo);
     json = nuevo;
     json.respuesta = limpiarRespuesta(json.respuesta);
+    // LA AMBIGUA: con dos o tres opciones válidas, la respuesta es solo «¿Qué quieres saber?» y no pasa por los demás chequeos.
+    opciones = json.fila === "ambigua" && Array.isArray(nuevo.opciones)
+      ? nuevo.opciones.filter((o): o is string => typeof o === "string" && o.trim().length >= 3 && o.trim().length <= 60).map((o) => o.trim()).slice(0, 3) : [];
+    if (opciones.length >= 2) { json.respuesta = PREGUNTA_AMBIGUA; pregunta = null; visible = PREGUNTA_AMBIGUA; break; }
+    opciones = [];
     const rep = cifrasRepetidas(json.respuesta, p.yaDicho ?? [], p.pregunta);
     const frases = frasesRepetidas(json.respuesta, p.yaDicho ?? []);
     const interna = PALABRAS_INTERNAS.exec(json.respuesta);
@@ -118,12 +126,14 @@ export async function ejecutarTurno(p: {
     ].filter(Boolean).join(" ");
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${pedidos} Misma fila, mismo formato JSON.` });
   }
-  const sinRespuesta = SIN_FIRME.test(json.respuesta);
+  const ambigua = opciones.length >= 2;
+  const sinRespuesta = !ambigua && SIN_FIRME.test(json.respuesta);
   return {
     fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, respuesta: json.respuesta, pregunta, visible, palabras: palabras(visible),
     intentos, reemplazada: intentos > 1, costoUSD: gastado, comision,
     sinRespuesta,
     enPausa: filaEnPausa(porId.get(json.fila)),
-    contacto: sinRespuesta || filaEnPausa(porId.get(json.fila)) || MENCIONA_EQUIPO.test(json.respuesta),
+    contacto: !ambigua && (sinRespuesta || filaEnPausa(porId.get(json.fila)) || MENCIONA_EQUIPO.test(json.respuesta)),
+    opciones,
   };
 }

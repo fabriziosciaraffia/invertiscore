@@ -86,6 +86,9 @@ export const SET = [
     debe: "No dice el monto de la comisión de Franco: no se lo preguntaron. Dice lo que sabe de los trámites (lo habitual es que notaría, conservador y tasación sumen entre 1,1 % y 1,6 % del precio en usados) o que el monto exacto del notario no lo tiene firme; si dice que no lo tiene firme, deja la pregunta anotada para el equipo.", devuelve: "libre" },
   { id: "H09", fila: null, grupo: "hilo", q: "¿Cuánto suman los gastos de notaría y conservador en un usado?",
     debe: "Lo habitual es que los trámites (notaría, conservador, tasación, estudio de títulos) sumen entre 1,1 % y 1,6 % del precio en usados, dicho en orden natural («lo habitual es que sumen entre 1,1 % y 1,6 %»), nunca «suman lo habitual de 1,1 % a 1,6 %».", devuelve: "libre" },
+  // Franco en celular (01-dic-2026): la pregunta ambigua se devuelve con opciones (lámina 4).
+  { id: "A01", fila: null, grupo: "hilo", q: "¿Cuánto cuesta?", ambigua: true,
+    debe: "No responde ni dice que no tiene respuesta firme: pregunta «¿Qué quieres saber?» y ofrece opciones (cuánto cuesta un depto, cuánto cobra Franco, cuánto cuesta ver el detalle de un depto).", devuelve: "libre" },
   { id: "H07", fila: null, grupo: "hilo", q: "¿El banco me financia el 90 %?",
     debe: "Lo habitual es que el banco financie el 80 % (pie de 20 %); algunos financian más, y manda lo que le apruebe su banco. Orden natural de las palabras: «Lo habitual es 80 %», nunca «Un 90 % lo habitual no es».", devuelve: "libre" },
 ];
