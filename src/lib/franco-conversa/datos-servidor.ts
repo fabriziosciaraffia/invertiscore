@@ -13,6 +13,7 @@ import type { Candidato } from "@/lib/asesoria/aporte";
 import { capacidad, numerosValidos, topeConMasPie, type Numeros } from "@/lib/asesoria/capacidad";
 import { alcanzanEnMapa, brechaPorComuna, conteosDelDia, dondeMasSubio, leerAvisosBrecha, plusvaliaComuna, plazoMascara, redondeoHaciaAbajo, rentaCortaComuna, rindeComunas, type BrechaComuna } from "./herramienta-comuna";
 import type { PerfilConversa } from "./criterio";
+import { lineaPreciosVigentes } from "./precios";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 const pct = (x: number) => `${String(Math.round(x * 10) / 10).replace(".", ",")} %`;
@@ -71,6 +72,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
 
   const h: string[] = ["RESULTADOS DE LAS HERRAMIENTAS DEL MOTOR (lo único de donde salen las cifras del mercado):"];
   h.push(`- tasa_hoy: ${String(cfg.tasa).replace(".", ",")} % anual. uf_hoy: $${miles(cfg.uf)}.`);
+  h.push(lineaPreciosVigentes());
   const convienen = univ ? `${miles(rinde.total)} usados que convienen (Comprar con pie 20 % y 30 años)` : "usados que convienen: NO DISPONIBLE";
   h.push(conteos ? `- conteos_del_dia: más de ${miles(redondeoHaciaAbajo(conteos.ventas))} ventas activas y más de ${miles(redondeoHaciaAbajo(conteos.arriendos))} arriendos activos; ${convienen}.` : `- conteos_del_dia: NO DISPONIBLE. ${univ ? `Usados que convienen: ${miles(rinde.total)}.` : "Usados que convienen: NO DISPONIBLE."}`);
   if (masBarato != null) h.push(`- usado_que_conviene_mas_barato: UF ${miles(masBarato)}.`);

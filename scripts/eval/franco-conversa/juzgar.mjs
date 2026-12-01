@@ -37,7 +37,8 @@ const MONTO = montoComision(MD);
 export function automatico(r) {
   const p = porId[r.id];
   const esperada = p.fila ? preguntaDeVuelta(porFila[p.fila], PERFIL_DATOS) : undefined;
-  const preguntaOk = !/\?/.test(r.respuesta) && (p.fila ? r.pregunta === esperada : r.pregunta == null || DEVUELVES.has(r.pregunta));
+  // La ambigua (Franco en celular): la respuesta ES la pregunta «¿Qué quieres saber?», sin pregunta de vuelta; lo demás lo mide ambiguaOk.
+  const preguntaOk = p.ambigua ? r.fila === "ambigua" && r.pregunta == null : !/\?/.test(r.respuesta) && (p.fila ? r.pregunta === esperada : r.pregunta == null || DEVUELVES.has(r.pregunta));
   const cifrasFuera = [...r.visible.matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => m[0]).filter((c) => !permitidas.has(norm(c)));
   return {
     largoOk: r.palabras <= LARGO_MAX_PALABRAS,
@@ -73,7 +74,7 @@ async function juzgar(r) {
   const p = porId[r.id];
   const previo = p.previo?.length ? `CONVERSACIÓN PREVIA EN ESTE PASO:\n${p.previo.map((t) => `Persona: ${t.q}\nFranco: ${t.a}`).join("\n")}\n\n` : "";
   const paso = p.paso ? `\n${textoPaso(p.paso)}\n` : "";
-  const msg = `${previo}PREGUNTA: ${p.q}\nDEBE: ${p.debe}\n\nDATOS DEL CHAT:\n${p.sinNumeros ? "La persona todavía no llenó sus números." : PERFIL}\n${HERRAMIENTAS}\n${paso}${r.comision && MONTO ? `\nEN ESTE TURNO EL SISTEMA LE DIO EL MONTO DE LA COMISIÓN: «${MONTO}»\n` : ""}\nRESPUESTA:\n${r.visible}`;
+  const msg = `${previo}PREGUNTA: ${p.q}\nDEBE: ${p.debe}\n\nDATOS DEL CHAT:\n${p.sinNumeros ? "La persona todavía no llenó sus números." : PERFIL}\n${HERRAMIENTAS}\n${paso}${r.comision && MONTO ? `\nEN ESTE TURNO EL SISTEMA LE DIO EL MONTO DE LA COMISIÓN: «${MONTO}»\n` : ""}\nRESPUESTA:\n${r.visible}${r.opciones?.length ? `\nOPCIONES QUE LA PANTALLA MUESTRA COMO BOTONES DEBAJO DE LA RESPUESTA: ${r.opciones.map((o) => `«${o}»`).join(" · ")}` : ""}`;
   for (let i = 0; i < 3; i++) {
     try {
       const fin = await client.messages.create({
