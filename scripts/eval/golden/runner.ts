@@ -231,7 +231,8 @@ import { runTarjetaAnalizadaTier } from "./tarjeta-analizada-catch-test";
 import { runEdadNocheTier } from "./edad-noche-catch-test";
 import { runPromesasTextosTier } from "./promesas-textos-catch-test";
 import { runPushCandadoTier } from "./push-candado-catch-test";
-import { marcarSiCorresponde } from "./marca-quick";
+import { readFileSync } from "node:fs";
+import { marcarSiCorresponde, tiersDelQuick } from "./marca-quick";
 
 const argv = process.argv.slice(2);
 const has = (f: string) => argv.includes(f);
@@ -321,6 +322,33 @@ function printSeed(r: SeedReport) {
   }
 }
 
+// ── EL QUICK ENTERO O NADA (01-dic-2026, decisión de Fabrizio) ───────────────
+// El 01-dic-2026 un QUICK se cortó a mitad (faltaba node_modules) y la línea que lo lanzó dio exit 0, porque era el de un
+// `echo`. Cada tier pasa por `cuenta(...)`; los esperados se cuentan desde este mismo archivo (marca-quick.ts › tiersDelQuick).
+// La marca y el exit 0 exigen que hayan corrido todos, y un error a mitad de camino termina en rojo, dicho y sin marca.
+// `QUICK_CORTAR_EN=n` corta a propósito después de n tiers: lo usa el tier PUSH-CANDADO §4 para probarlo en vivo.
+let tiersCorridos = 0;
+const TIERS_ESPERADOS = tiersDelQuick(readFileSync(__filename, "utf8"));
+const CORTAR_EN = process.env.QUICK_CORTAR_EN;
+function cortarSiToca(): void {
+  if (CORTAR_EN != null && CORTAR_EN !== "" && Number(CORTAR_EN) === tiersCorridos) throw new Error(`corte de prueba (QUICK_CORTAR_EN=${CORTAR_EN})`);
+}
+function cuenta<T extends { hard: number }>(r: T): T {
+  tiersCorridos++;
+  cortarSiToca();
+  return r;
+}
+function corteDelQuick(e: unknown): never {
+  const msg = e instanceof Error ? (e.stack ?? e.message) : String(e);
+  console.log("\n════════════════════ RESUMEN ════════════════════");
+  console.log(`  ✗ ROJO — el QUICK se cortó: corrieron ${tiersCorridos} de ${TIERS_ESPERADOS} tiers`);
+  console.log(`  · error: ${msg.split("\n").slice(0, 4).join(" | ")}`);
+  console.log("  · sin marca del QUICK verde: el QUICK no corrió entero");
+  process.exit(1);
+}
+process.on("unhandledRejection", corteDelQuick);
+process.on("uncaughtException", corteDelQuick);
+
 (async () => {
   console.log("════════════════════ GOLDEN SET · runner ════════════════════");
   validarFiltroSeed();
@@ -333,6 +361,7 @@ function printSeed(r: SeedReport) {
 
   let totalHard = 0;
   let totalDrift = 0;
+  cortarSiToca();
 
   // ── Tier QUICK (corre siempre, salvo que el filtro sea solo de STR) ─────
   if (!saltadoPorFiltro("TIER QUICK", false)) {
@@ -341,34 +370,34 @@ function printSeed(r: SeedReport) {
     quick.forEach(printSeed);
     totalHard += quick.reduce((n, r) => n + r.hardFail, 0);
     totalDrift += quick.reduce((n, r) => n + r.rebaseline, 0);
-    totalHard += ceroSeedsEsFalla("TIER QUICK", quick.length);
-  }
+    totalHard += cuenta({ hard: ceroSeedsEsFalla("TIER QUICK", quick.length) }).hard;
+  } else cuenta({ hard: 0 }); // saltado por el filtro, con su línea
 
   // ── Tier ETIQUETA (goal 10a · 07-sep-2026, 0 tokens): ningún literal de etiqueta de
   // veredicto fuera de src/lib/veredicto-etiqueta.ts. Corre siempre con el QUICK. ──
-  totalHard += runEtiquetaTier().hard;
+  totalHard += cuenta(runEtiquetaTier()).hard;
 
   // ── Tier TITULAR retirado. ⚠ ACTA (25-sep-2026) · RETIRO DE LA IA, PARTE 2: `titular-final.ts` (el titular de la
   // IA con sus escalones) se borró; el de la portada lo fija TITULAR-MOTOR. ──
 
   // ── Tier INSTRUMENTOS (#11 · 07-sep-2026, 0 tokens): el matcher A8·D1 acepta los
   // wordings legítimos del instrumento y rechaza el género. Corre siempre con el QUICK. ──
-  totalHard += runInstrumentosTier().hard;
+  totalHard += cuenta(runInstrumentosTier()).hard;
 
   // ── Tier MES VACÍO (v21.1 · 09-sep-2026, 0 tokens): el escenario de vacancia en plata
   // lo pone el MOTOR (cierre del capítulo II) con la aritmética completa — dividendo +
   // gastos comunes COMPLETOS + contribuciones del mes. Reemplaza a A-PC2.vacancia, que
   // lo exigía en la prosa y se retiró con acta. Corre siempre con el QUICK. ──
-  totalHard += runMesVacioTier().hard;
+  totalHard += cuenta(runMesVacioTier()).hard;
 
   // ── Tier REGULACIÓN NO PESA (retiro V1 · 11-sep-2026, 0 tokens, sin base): sin gate
   // g1_regulacion, «no» = «no_seguro» = «sí» en score y veredicto, y las «sí» byte-idénticas
   // a la baseline. Verificado en rojo con la fila «no» del golden. Corre siempre con el QUICK. ──
-  totalHard += runRegulacionNoPesaTier().hard;
+  totalHard += cuenta(runRegulacionNoPesaTier()).hard;
   // ── Tier SCORE-RETORNO (12-sep-2026, 0 tokens, sin base): cash-on-cash y TIR como dimensiones
   // ponderadas (esquema A, curva calibrada), pie cero con el puntaje del flujo (25-sep),
   // puertas intactas. Corre siempre con el QUICK. ──
-  totalHard += runScoreRetornoTier().hard;
+  totalHard += cuenta(runScoreRetornoTier()).hard;
   // ── Tier PROMPT-V25 (12-sep-2026, 0 tokens): las seis dimensiones al user prompt, el system las
   // explica, y el guard de puntajes con sujeto está cableado. Corre siempre con el QUICK. ──
   // ── Tier GESTIÓN-SIN-VEREDICTO (16-sep-2026, 0 tokens, sin base): el informe dejó de tomar
@@ -376,13 +405,13 @@ function printSeed(r: SeedReport) {
   // motor, no recalculada), que ninguna de las cuatro redacciones emita veredicto, que las cuatro
   // SÍ digan costo + quiebre + «no lo medimos», y un piso de cobertura que exige las cuatro
   // distintas. Verificado en rojo con 5 mutaciones. Corre siempre con el QUICK. ──
-  totalHard += runGestionSinVeredictoTier().hard;
+  totalHard += cuenta(runGestionSinVeredictoTier()).hard;
   // ── Tier FLUJO-DIEZ-AÑOS (16-sep-2026, 0 tokens, sin base): el gráfico del capítulo II
   // STR. Fija que el promedio mensual se divide por 12 —también en los años parciales, que
   // llevan cargos que el motor no prorratea—, que los años sin operación no se dibujan, que
   // el cero siempre está en el dominio, y que `CierresStr` no trae `flujo`. Fixtures
   // sintéticos con piso POR FIXTURE. Verificado en rojo con 5 mutaciones. Siempre con el QUICK.
-  totalHard += runFlujoDiezAniosTier().hard;
+  totalHard += cuenta(runFlujoDiezAniosTier()).hard;
   // ── Tier FUSIÓN-GESTIÓN-FLUJO (17-sep-2026, 0 tokens, sin base): la primera mitad del
   // capítulo V dentro del capítulo II. Fija que las dos comisiones nunca coexisten —son la
   // misma variable del motor—, que el bloque del administrador CIERRA LA SUMA a tres filas y
@@ -390,7 +419,7 @@ function printSeed(r: SeedReport) {
   // del II arranca en el quiebre sin repetir el costo que las filas ya muestran, y que el
   // cierre del V habla con los dos signos de la sobre-renta. Verificado en rojo con 5
   // mutaciones. Siempre con el QUICK.
-  totalHard += runFusionGestionFlujoTier().hard;
+  totalHard += cuenta(runFusionGestionFlujoTier()).hard;
   // -- Tier CIERRE-SIN-BARRA-ROJA (17-sep-2026, 0 tokens, sin base): la forma nueva de
   // `VCierre`, que gobierna los 28 cierres del informe desde un solo bloque de CSS. Fija que
   // el cierre no lleva Signal Red, ni italica, ni serif; que el plumon esta NEUTRALIZADO y
@@ -398,76 +427,76 @@ function printSeed(r: SeedReport) {
   // lo conserva; que el rotulo NO baja a --doc-tx4 (2,2:1 medido); y que la regla degradada
   // no vuelve. Lee el CSS SIN COMENTARIOS, porque el acta nombra todo lo que el predicado
   // prohibe. Verificado en rojo con 7 mutaciones, una de ellas borrando el bloque entero.
-  totalHard += runCierreSinBarraRojaTier().hard;
+  totalHard += cuenta(runCierreSinBarraRojaTier()).hard;
   // ── Tier PATCH-QUE-EMPEORA (16-sep-2026, 0 tokens, sin base): un patch que empeora el caso
   // no puede cruzar hacia un veredicto mejor, así que no se prueba. Con el caso en auto el
   // builder no sondea «administrador» NI CON UNA SONDA MENTIROSA — que es lo que distingue
   // «no cruza» de «no pregunta»—, y el tramo de gestión entra a la frase estructural solo del
   // lado que probó sacar un costo real. Verificado en rojo con 3 mutaciones. Siempre con el QUICK.
-  totalHard += runPatchQueEmpeoraTier().hard;
-  totalHard += runPlusvaliaGlosaTier().hard;
-  totalHard += runRespaldoArriendoTier().hard;
-  totalHard += runDistanciaComprarTier().hard;
+  totalHard += cuenta(runPatchQueEmpeoraTier()).hard;
+  totalHard += cuenta(runPlusvaliaGlosaTier()).hard;
+  totalHard += cuenta(runRespaldoArriendoTier()).hard;
+  totalHard += cuenta(runDistanciaComprarTier()).hard;
   // Tier DISTANCIA-COMPRAR-STR (11-sep-2026, 0 tokens, sin base): las cinco vias a COMPRAR y
   // el mix hacia COMPRAR desde BUSCAR en el builder STR, espejo del tier LTR. Siempre con el QUICK.
-  totalHard += runDistanciaComprarStrTier().hard;
-  totalHard += runRepartoIngresoTier().hard;
-  totalHard += runMixPalancasTier().hard;
-  totalHard += runMixScoreTier().hard;
-  totalHard += runGrillaPopupTier().hard;
+  totalHard += cuenta(runDistanciaComprarStrTier()).hard;
+  totalHard += cuenta(runRepartoIngresoTier()).hard;
+  totalHard += cuenta(runMixPalancasTier()).hard;
+  totalHard += cuenta(runMixScoreTier()).hard;
+  totalHard += cuenta(runGrillaPopupTier()).hard;
   // ⛔ EL TIER DEL RENDER NUNCA HABÍA CORRIDO ACÁ (17-sep-2026). `popup-ajustes-catch-test`
   // existe desde el 13-sep con su acta —«corre dentro del QUICK (tier popup-ajustes) y
   // standalone»— y el runner no lo importaba: veinte invariantes del pop-up vivían fuera del
   // gate, verdes solo si alguien los invocaba a mano. Un guard que no corre no es un guard.
-  totalHard += runPopupAjustesTier().hard;
-  totalHard += runChipVeredictoTier().hard;
-  totalHard += runTitularMotorTier().hard;
-  totalHard += runRetiroIaTier().hard;
-  totalHard += runSelectorModalidadTier().hard;
-  totalHard += runCopySinIaTier().hard;
-  totalHard += runCifraComparablesTier().hard;
+  totalHard += cuenta(runPopupAjustesTier()).hard;
+  totalHard += cuenta(runChipVeredictoTier()).hard;
+  totalHard += cuenta(runTitularMotorTier()).hard;
+  totalHard += cuenta(runRetiroIaTier()).hard;
+  totalHard += cuenta(runSelectorModalidadTier()).hard;
+  totalHard += cuenta(runCopySinIaTier()).hard;
+  totalHard += cuenta(runCifraComparablesTier()).hard;
   // Tier LECTURA-PAGINADA (25-sep-2026, 0 tokens, sin base): ninguna lectura de scraped_properties
   // ni de properties_within_radius se corta en las 1.000 filas de PostgREST. Caza el patrón por la
   // cadena de cada llamada, no los casos. Verificado en rojo con 13 mutaciones.
-  totalHard += runLecturaPaginadaTier().hard;
+  totalHard += cuenta(runLecturaPaginadaTier()).hard;
   // Tier PIE-CERO (25-sep-2026, 0 tokens, sin base): sin pie la dimensión de capital es el flujo
   // y el gate 2 aplica su brazo de flujo; ningún Buscar otro llega a Comprar con pie y plazo sin
   // descuento. Verificado en rojo con 13 mutaciones.
-  totalHard += runPieCeroTier().hard;
+  totalHard += cuenta(runPieCeroTier()).hard;
   // Tier MATRIZ-EXTREMOS (25-sep-2026, 0 tokens, sin base): una regla del pie en las cinco grillas,
   // el plazo declarado como columna, sin matriz al contado y «Aun sin pie». 13 mutaciones en rojo.
-  totalHard += runMatrizExtremosTier().hard;
+  totalHard += cuenta(runMatrizExtremosTier()).hard;
   // Tier DEMO-PUBLICO (25-sep-2026, 0 tokens, sin base): /demo son dos filas reales del motor, sin
   // resultados a mano, y las dos están protegidas. 13 mutaciones en rojo.
-  totalHard += runDemoPublicoTier().hard;
+  totalHard += cuenta(runDemoPublicoTier()).hard;
   // Tier COLAS-CHICAS (25-sep-2026, 0 tokens, sin base): fuentes servidas desde el sitio, el color
   // del puntaje del dashboard por veredicto y el modo de gestión de AMBAS normalizado. 15 mutaciones.
-  totalHard += runColasChicasTier().hard;
+  totalHard += cuenta(runColasChicasTier()).hard;
   // Tier WIZARD-DATOS (26-sep-2026, 0 tokens): el studio es studio en pantalla, AirROI y submit;
   // «Costos operativos» llega una sola vez; nada se confirma sin una calle real y sin número el
   // pin se mueve. Verificado en rojo por mutación.
-  totalHard += (await runWizardDatosTier()).hard;
+  totalHard += cuenta(await runWizardDatosTier()).hard;
   // Tier WIZARD-ENTRADA (26-sep-2026, 0 tokens): una puerta, dos accesos — la portada es el hero
   // compartido con tres caminos, la llegada desde la landing reparte entre tipo, mapa y portada, el
   // mapa nombra el punto y los eventos de paso llevan su puerta. Verificado en rojo por mutación.
-  totalHard += (await runWizardEntradaTier()).hard;
+  totalHard += cuenta(await runWizardEntradaTier()).hard;
   // Tier LANDING-RENDIMIENTO (28-sep-2026, 0 tokens): Google Maps al primer toque, la sección 3 después
   // del titular con la altura reservada y sin el motor en el paquete, sin latin-ext precargadas, la
   // analítica con la página quieta, el viewport con zoom. Verificado en rojo por mutación.
-  totalHard += runLandingRendimientoTier().hard;
+  totalHard += cuenta(runLandingRendimientoTier()).hard;
   // Tier GLOBAL-ERROR (19-oct-2026, 0 tokens): «Intentar de nuevo» recarga la página; el reset de Next 14.2 en
   // global-error revienta (Sentry JAVASCRIPT-NEXTJS-9). Verificado en rojo por mutación.
-  totalHard += runGlobalErrorTier().hard;
+  totalHard += cuenta(runGlobalErrorTier()).hard;
   // Tier MEDICIÓN (28-sep-2026, 0 tokens): la dirección elegida en el hero, informe_visto único,
   // pago_confirmado desde el servidor, correos con tags y webhook firmado, la entrada como súper
   // propiedad, sin dir fantasma, auth desde un solo lugar, INICIO_WIZARD sin el dir de la landing.
-  totalHard += (await runMedicionTier()).hard;
+  totalHard += cuenta(await runMedicionTier()).hard;
   // Tier AFFORDANCE (28-sep-2026, 0 tokens): lo tocable se ve tocable (la píldora del hero, las
   // pestañas del demo) y lo que tarda se ve cargando (EnlaceCarga + BarraCarga). En rojo por mutación.
-  totalHard += runAffordanceTier().hard;
+  totalHard += cuenta(runAffordanceTier()).hard;
   // Tier LO-QUE-SIGUE (28-sep-2026, 0 tokens): las dos ofertas del primer informe anónimo. En rojo
   // por mutación.
-  totalHard += runLoQueSigueTier().hard;
+  totalHard += cuenta(runLoQueSigueTier()).hard;
   // Tier OFERTA-TICKET (08-oct-2026, 0 tokens): la oferta del pack es del informe (anónimo, de vuelta
   // sin sesión, con sesión; sigue tras un pago fallido con el correo de la cuenta), el ticket sube a
   // los 8 s del final, a los 4 min de lectura o al salir por arriba en PC, una vez; copy y sin barra.
@@ -476,329 +505,329 @@ function printSeed(r: SeedReport) {
   // Tercera pasada: el banner en uso solo 60 s desde la última actividad (con el código pedido el ticket
   // no salía nunca), todos los pasos con el alto del primero, el ticket en tres líneas y el pie limpio
   // de los informes. 19 mutaciones más.
-  totalHard += (await runOfertaTicketTier()).hard;
+  totalHard += cuenta(await runOfertaTicketTier()).hard;
   // Tier UF-TIEMPO (09-oct-2026, 0 tokens): la UF nunca cuelga un pedido. Con mindicador.cl caído,
   // `/api/data/suggestions` llegaba al corte de 300 s y el wizard se quedaba buscando comparables.
   // 3 s por intento, espera tras la falla, pedido compartido, respaldo de la base. 8 mutaciones.
-  totalHard += (await runUfTiempoTier()).hard;
+  totalHard += cuenta(await runUfTiempoTier()).hard;
   // Tier CHIP-COMPARABLES (09-oct-2026, 0 tokens): el chip del mapa del wizard nunca se queda buscando.
   // 10 s de tiempo máximo, el error con «Reintentar», el indicador giratorio mientras carga. 10 mutaciones.
-  totalHard += (await runChipComparablesTier()).hard;
+  totalHard += cuenta(await runChipComparablesTier()).hard;
   // Tier ENTRADA-CÓDIGO (01-oct-2026, 0 tokens): una sola entrada, el código (/entrar con su copy por
   // contexto); «Entrar» del header con next validado; el avatar con sesión en landing y wizard; el
   // refresco tras el código con «Estás dentro» vivo; la bienvenida al registrarse; el saludo con el
   // nombre real en todos los correos. En rojo por mutación.
-  totalHard += runEntradaCodigoTier().hard;
-  totalHard += runCorreosTier().hard;
-  totalHard += runDashboardVacioTier().hard;
+  totalHard += cuenta(runEntradaCodigoTier()).hard;
+  totalHard += cuenta(runCorreosTier()).hard;
+  totalHard += cuenta(runDashboardVacioTier()).hard;
   // Tier OBRA-NUEVA (02-oct-2026, 0 tokens): sin castigo por esperar, el pie en cuotas en la TIR y en el flujo,
   // el +3% del arriendo sugerido de lo nuevo y la frase del riesgo. En rojo por mutación.
-  totalHard += runObraNuevaTier().hard;
+  totalHard += cuenta(runObraNuevaTier()).hard;
   // Tier CASA (02-oct-2026, 0 tokens): el dashboard como casa —saldo real, el suelto y no el pack,
   // el perfil de búsqueda de todos los informes—. En rojo por mutación.
-  totalHard += runCasaTier().hard;
+  totalHard += cuenta(runCasaTier()).hard;
   // Tier SEMANAL (02-oct-2026, 0 tokens): el correo semanal y el regalo. En rojo por mutación.
-  totalHard += (await runSemanalTier()).hard;
+  totalHard += cuenta(await runSemanalTier()).hard;
   // Tier PRECHEQUEO-PRESUPUESTO (09-oct-2026, 0 tokens): el prechequeo semanal cierra a los 240 s y la corrida
   // siguiente sigue donde quedó. En rojo por mutación.
-  totalHard += (await runPrechequeoPresupuestoTier()).hard;
+  totalHard += cuenta(await runPrechequeoPresupuestoTier()).hard;
   // Tier UNIDADES-PRESUPUESTO (13-oct-2026, 0 tokens): el pase de unidades cierra a los 240 s, sigue por los que
   // no leyó y ningún proyecto pasa 4 días sin leer; con más proyectos de los que caben, rojo. En rojo por mutación.
-  totalHard += (await runUnidadesPresupuestoTier()).hard;
+  totalHard += cuenta(await runUnidadesPresupuestoTier()).hard;
   // Tier TAREAS-LARGAS (09-oct-2026, 0 tokens): el informe no congela el hilo principal del teléfono — la
   // alternativa de comunas se calcula en el servidor y el scroll trabaja una vez por cuadro. En rojo por mutación.
-  totalHard += runTareasLargasTier().hard;
+  totalHard += cuenta(runTareasLargasTier()).hard;
   // Tier TICKET-REGRESO (12-oct-2026, 0 tokens): el ticket a los 8 s, el que vuelve encuentra la pestaña, el
   // recuadro de ?lqs=1 y la hoja de la dirección a pantalla. En rojo por mutación.
-  totalHard += (await runTicketRegresoTier()).hard;
+  totalHard += cuenta(await runTicketRegresoTier()).hard;
   // Tier TICKET-IOS (12-oct-2026, 0 tokens): en iPhone, la hoja de la dirección deja la página en cero y va arriba;
   // el ticket va fijo a la pantalla, el velo tiene un segundo de gracia, «ya se mostró» solo si se vio, la bitácora
   // en ?lqs=1, y el banner no cuenta como en uso por un dedo de paso. En rojo por mutación.
-  totalHard += runTicketIosTier().hard;
+  totalHard += cuenta(runTicketIosTier()).hard;
   // Tier CONFIG-PUBLICA (13-oct-2026, 0 tokens): /api/config sirve solo la lista cerrada de claves que lee el
   // navegador; toda otra clave, exista o no, recibe el mismo 404 sin consultar la base. En rojo por mutación.
-  totalHard += (await runConfigPublicaTier()).hard;
+  totalHard += cuenta(await runConfigPublicaTier()).hard;
   // Tier META-ADS-SIN-CAMPANA (13-oct-2026, 0 tokens): sin un token válido el cron de Meta Ads sale bien en silencio
   // con «sin campaña activa» y el vigilante no lo cuenta; con token, normal. En rojo por mutación.
-  totalHard += (await runMetaAdsSinCampanaTier()).hard;
+  totalHard += cuenta(await runMetaAdsSinCampanaTier()).hard;
   // Tier ESTUDIOS (13-oct-2026): quien busca estudio recibe estudios (criterio, scraper, evaluador y la consulta en vivo).
-  totalHard += (await runEstudiosTier()).hard;
+  totalHard += cuenta(await runEstudiosTier()).hard;
   // Tier SEMANAL-SIN-SILENCIO (13-oct-2026, 0 tokens): la pendiente no pierde la semana, sin deptos sale el correo corto,
   // las cuentas de prueba fuera y la baja llega a PostHog. En rojo por mutación.
-  totalHard += (await runSemanalSinSilencioTier()).hard;
+  totalHard += cuenta(await runSemanalSinSilencioTier()).hard;
   // Tier SEMANAL-STR (14-oct-2026, 0 tokens): el bloque de renta corta estimado por zona sin consultar al proveedor, un
   // correo con dos bloques, «Ver este depto» que no cobra si la medición fina cambia el veredicto, y el registro de cada
   // comparación. En rojo por mutación.
-  totalHard += (await runSemanalStrTier()).hard;
+  totalHard += cuenta(await runSemanalStrTier()).hard;
   // SEMANAL-AJUSTES (14-oct-2026): solo Comprar en renta corta, el plan veraz, el pop-up, la selección en el dashboard.
-  totalHard += (await runSemanalAjustesTier()).hard;
+  totalHard += cuenta(await runSemanalAjustesTier()).hard;
   // Tier CORREOS-RECORRIDO (13-oct-2026, 0 tokens): el enlace del correo entra solo, el aviso antes de gastar un análisis,
   // el pack de tres por $19.990, el «cuándo» arriba de la semana y renta corta con su línea. En rojo por mutación.
-  totalHard += (await runCorreosRecorridoTier()).hard;
+  totalHard += cuenta(await runCorreosRecorridoTier()).hard;
   // Tier INMEDIATO (05-oct-2026, 0 tokens): el aviso a quien piensa comprar ya. En rojo por mutación.
-  totalHard += (await runInmediatoTier()).hard;
+  totalHard += cuenta(await runInmediatoTier()).hard;
   // Tier EJEMPLOS-GUARDADOS (29-sep-2026, 0 tokens): la landing y el demo no corren el motor por visita;
   // se generan en el deploy y se regeneran al día. En rojo por mutación.
-  totalHard += runEjemplosGuardadosTier().hard;
+  totalHard += cuenta(runEjemplosGuardadosTier()).hard;
   // Tier PESOS-DE-HOY (29-sep-2026, 0 tokens): toda la proyección en pesos de hoy y la TIR real;
   // ninguna cifra resta montos de años distintos en monedas distintas. En rojo por mutación.
-  totalHard += runPesosDeHoyTier().hard;
+  totalHard += cuenta(runPesosDeHoyTier()).hard;
   // Tier DFL2 (29-sep-2026, 0 tokens): la exención de contribuciones con la regla del SII. En rojo
   // por mutación.
-  totalHard += runDfl2Tier().hard;
+  totalHard += cuenta(runDfl2Tier()).hard;
   // Tier HEADER-ÚNICO (27-sep-2026, 0 tokens): un solo header en el sitio, la banda derivada de los
   // tokens de la tríada, el botón en tinta, sin mono, las siete decisiones medidas en el HTML y la
   // identidad del informe leída de la portada. Verificado en rojo por mutación.
-  totalHard += runHeaderUnicoTier().hard;
+  totalHard += cuenta(runHeaderUnicoTier()).hard;
   // Tier METODOLOGÍA (27-sep-2026, 0 tokens): /metodologia dice lo que hace el motor —dimensiones
   // sin pesos, el horizonte, las reglas del informe y el 20% del filtro— leído del motor, sin cifras
   // a mano ni reglamento, y enlaza a «Cómo se calcula», que el informe abre al llegar.
-  totalHard += runMetodologiaTier().hard;
+  totalHard += cuenta(runMetodologiaTier()).hard;
   // Tier LANDING-V14 (27-sep-2026, 0 tokens): las decisiones del QA de la landing —una puerta, la
   // card y el titular del informe, sin saltos al rotar, la cifra de la fuente única con el mapa que
   // se puebla, el copy, ningún bloque rojo de fondo y las dos variantes de las combinaciones—.
-  totalHard += runLandingV14Tier().hard;
+  totalHard += cuenta(runLandingV14Tier()).hard;
   // Tier OTRA-FUENTE (27-sep-2026, 0 tokens): la cuota del crédito del pie baja el flujo exactamente
   // su monto en LTR y STR, sin tocar el hipotecario ni el NOI, y sin ella nada cambia.
-  totalHard += runOtraFuenteTier().hard;
-  totalHard += runWizardInteriorTier().hard;
+  totalHard += cuenta(runOtraFuenteTier()).hard;
+  totalHard += cuenta(runWizardInteriorTier()).hard;
   // Tier SUBSIDIO-TASA (08-oct-2026, 0 tokens): un usado nunca queda con la tasa del subsidio —el
   // tipo y el precio del resumen la devuelven a mercado y la precarga del pack no la copia—, el
   // wizard dice la condición, mayo de 2028 y la Ley 21.836, y el informe lo dice junto a la tasa.
-  totalHard += runSubsidioTasaTier().hard;
+  totalHard += cuenta(runSubsidioTasaTier()).hard;
   // Tier PRUEBAS-SUELTAS (27-sep-2026, 0 tokens): test-linea-consumo y test-draft-scope corren
   // acá como proceso aparte y tienen que salir con 0. Estaban en rojo en master sin que nadie los corriera.
-  totalHard += runPruebasSueltasTier().hard;
+  totalHard += cuenta(runPruebasSueltasTier()).hard;
   // Tier STR-CONGELADO (27-sep-2026, lee tres filas; 0 tokens): las reglas del STR sobre filas
   // reales —Fall, reparto, día 1, planilla, fronteras, matrices, palancas— y que toda sonda lea el
   // veredicto como el informe. Estaba en rojo en master, fuera del runner, pineando cifras.
-  totalHard += (await runStrCongeladoTier()).hard;
-  totalHard += runAjustarSinCaminoTier().hard;
+  totalHard += cuenta(await runStrCongeladoTier()).hard;
+  totalHard += cuenta(runAjustarSinCaminoTier()).hard;
   // Tier DISPERSIÓN-COMUNAL (21-sep-2026, 0 tokens, sin base): p25/p75 salen de las mismas
   // filas que la mediana, se persisten en el snapshot y el motor deriva la posición del
   // sujeto por cuartiles — sin inventarla cuando el snapshot es anterior al campo.
   // Verificado en rojo con 5 mutaciones. Siempre con el QUICK; la sonda viva va standalone.
-  totalHard += runDispersionComunalTier().hard;
+  totalHard += cuenta(runDispersionComunalTier()).hard;
   // Tier COMO-LO-PAGAS (21-sep-2026, 0 tokens, sin base): el capítulo se ancla al precio
   // recomendado leído de `mixAComprar` —sin caer al escalón—, los seis casos, la copia
   // fijada, la frase del hallazgo por cuartil y el cableado en los dos capítulos.
   // Verificado en rojo con 6 mutaciones. Siempre con el QUICK; la sonda viva va standalone.
-  totalHard += runComoLoPagasTier().hard;
+  totalHard += cuenta(runComoLoPagasTier()).hard;
   // ── Tier MANTENCIÓN UNA SOLA (21-sep-2026): el mes de la tabla y el año 1 del loop salen
   //    de la misma función; declarada respetada, legacy sin +1, v3 con reset. ──
-  totalHard += runMantencionUnaSolaTier().hard;
+  totalHard += cuenta(runMantencionUnaSolaTier()).hard;
   // ── Tier FLUJO LTR (21-sep-2026): el capítulo II de LTR como capítulo — rótulo del mes,
   //    serie ÷ meses a diez años, pie por datos, mes vacío como cierre. ──
-  totalHard += runFlujoLtrTier().hard;
+  totalHard += cuenta(runFlujoLtrTier()).hard;
   // ── Tier CAP RATE REDONDEO (21-sep-2026): una sola forma de redondear; hero ≡ capítulo I. ──
-  totalHard += runCapRateRedondeoTier().hard;
-  totalHard += runCapRefComunaTier().hard;
-  totalHard += runCuantoRentaTier().hard;
-  totalHard += runStrRefZonaTier().hard;
-  totalHard += runRefinanciamientoTier().hard;
-  totalHard += runSobreprecioVentaTier().hard;
-  totalHard += runResultadoCapituloTier().hard;
-  totalHard += runPlusvaliaCapituloTier().hard;
-  totalHard += runOcupacionStrTier().hard;
-  totalHard += runRetiroVentajaLtrTier().hard;
+  totalHard += cuenta(runCapRateRedondeoTier()).hard;
+  totalHard += cuenta(runCapRefComunaTier()).hard;
+  totalHard += cuenta(runCuantoRentaTier()).hard;
+  totalHard += cuenta(runStrRefZonaTier()).hard;
+  totalHard += cuenta(runRefinanciamientoTier()).hard;
+  totalHard += cuenta(runSobreprecioVentaTier()).hard;
+  totalHard += cuenta(runResultadoCapituloTier()).hard;
+  totalHard += cuenta(runPlusvaliaCapituloTier()).hard;
+  totalHard += cuenta(runOcupacionStrTier()).hard;
+  totalHard += cuenta(runRetiroVentajaLtrTier()).hard;
   // ── Tier HOJA-MODAL (23-sep-2026): el Modal con dos formas por ancho — hoja bajo 768 (body
   //    bloqueado, historial consumido, arrastre) y panel de 720 arriba. 26 mutaciones en rojo. ──
-  totalHard += runHojaModalTier().hard;
+  totalHard += cuenta(runHojaModalTier()).hard;
   // ── El ⓘ de los indicadores (23-sep-2026): la pila de hojas, los nombres de mercado, la
   //    referencia STR única, sin cursiva y FilaDato sin title. ──
-  totalHard += runInfoIndicadoresTier().hard;
+  totalHard += cuenta(runInfoIndicadoresTier()).hard;
   // ── Las capas en oscuro (23-sep-2026): cada capa un escalón más clara. Lo del DOM —ninguna
   //    pieza del color de su contenedor— lo mide `capas-oscuro-sonda.ts`, standalone contra el dev server. ──
-  totalHard += runCapasOscuroTier().hard;
+  totalHard += cuenta(runCapasOscuroTier()).hard;
   // ── Sin ocre ni verde fuera de la tríada (23-sep-2026). Lo del DOM lo mide
   //    `sin-ocre-verde-sonda.ts`, standalone contra el dev server. ──
-  totalHard += runSinSemaforoTier().hard;
+  totalHard += cuenta(runSinSemaforoTier()).hard;
   // ── «Cómo se calcula» del mockup aprobado (23-sep-2026): sin la venta, el cash on cash con el
   //    denominador del motor, textos desde el dato y la moneda del toggle. Lo del DOM (tres filas ×
   //    390/350/1100 × temas × monedas) lo mide `planilla-calculo-sonda.ts`, standalone. ──
-  totalHard += runPlanillaCalculoTier().hard;
+  totalHard += cuenta(runPlanillaCalculoTier()).hard;
   // ── Una sola «cap rate neto» (23-sep-2026): rentabilidadNeta en el hero, el pop-up, la planilla,
   //    el anexo y el prompt; capRate no se muestra; el capítulo I compara siempre bruto contra bruto. ──
-  totalHard += runCapRateNetoTier().hard;
+  totalHard += cuenta(runCapRateNetoTier()).hard;
   // ── La card de un hallazgo GUARDADO no revienta (23-sep-2026): leer `sujetoPct` sin mirar
   //    rompió el build de master (prerender de /dev/finding-card) y el anexo con filas viejas. ──
-  totalHard += runFindingDisplayLegacyTier().hard;
+  totalHard += cuenta(runFindingDisplayLegacyTier()).hard;
   // ── La factibilidad STR mide la demanda de la zona (23-sep-2026): sin constante, ingreso ni
   //    tipología; el nivel de ocupación realizada, no la brecha; las filas sin el dato lo leen
   //    del caché; el ancla es del filtro vigente. Lo que necesita base: `factibilidad-demanda-sonda.ts`. ──
-  totalHard += runFactibilidadDemandaTier().hard;
+  totalHard += cuenta(runFactibilidadDemandaTier()).hard;
   // ── La ficha del depto y los comparables LTR (24-sep-2026): tu arriendo aparece sin referencia
   //    de radio; el resto de los invariantes entra con la ficha y el modal de comparables. ──
-  totalHard += runFichaComparablesTier().hard;
+  totalHard += cuenta(runFichaComparablesTier()).hard;
   // ── Tier MUDANZA-CAPÍTULOS (23-sep-2026): los once capítulos abren en el pop-up, el hash y la
   //    apertura externa abren, medir dispara, useAncho mide al montar, el PDF no importa de la
   //    superficie mudada, título y tinta. La medición viva (width del SVG dentro de la hoja) es
   //    `mudanza-capitulos-sonda.ts`, standalone contra el dev server. ──
-  totalHard += runMudanzaCapitulosTier().hard;
+  totalHard += cuenta(runMudanzaCapitulosTier()).hard;
   // ── Tier STANDALONE (17-sep-2026): los catch-tests que corrían SOLO a mano. Nueve de los
   // 28 estaban en rojo cuando se los corrió, y `zona` llevaba 14 días protegiendo una regla
   // derogada a propósito — o sea que su rojo ya no se podía leer. Entran los 12 que no tocan
   // Supabase; los que recomputan el parque y el que tapa un bug vivo quedan fuera, con su
   // lista y su razón en `standalone-tier.ts`.
-  totalHard += (await runStandaloneTier()).hard;
+  totalHard += cuenta(await runStandaloneTier()).hard;
   // ── Tier MIX STR (11-sep-2026, 0 tokens, sin base): el builder STR emite el mismo mix
   // que LTR a través del adaptador UF→CLP / %→decimal; destino = escalón, tope 25/15,
   // redundancia con palanca sola y «sin salida» coherente. Corre siempre con el QUICK. ──
-  totalHard += runMixStrTier().hard;
-  totalHard += runLoQueHariaYoTier().hard;
-  totalHard += runSalidaPorMixTier().hard;
-  totalHard += runEscalaSuperficiesTier().hard;
-  totalHard += runTipografiaRedisenoTier().hard;
-  totalHard += runPaletaRedisenoTier().hard;
-  totalHard += runRadiosSombrasTier().hard;
-  totalHard += runEstructuraRedisenoTier().hard;
-  totalHard += runHeroRedisenoTier().hard;
-  totalHard += runRecomendacionRedisenoTier().hard;
+  totalHard += cuenta(runMixStrTier()).hard;
+  totalHard += cuenta(runLoQueHariaYoTier()).hard;
+  totalHard += cuenta(runSalidaPorMixTier()).hard;
+  totalHard += cuenta(runEscalaSuperficiesTier()).hard;
+  totalHard += cuenta(runTipografiaRedisenoTier()).hard;
+  totalHard += cuenta(runPaletaRedisenoTier()).hard;
+  totalHard += cuenta(runRadiosSombrasTier()).hard;
+  totalHard += cuenta(runEstructuraRedisenoTier()).hard;
+  totalHard += cuenta(runHeroRedisenoTier()).hard;
+  totalHard += cuenta(runRecomendacionRedisenoTier()).hard;
   // interruptor-rediseno: RETIRADO CON ACTA el 12-sep-2026 (retiro del andamio). Fijaba las
   // dos constantes en `true`, la derivación de la prop STR, la clase derivada y el default del
   // contexto: todo eso ya no existe. Inter con preload pasó a tipografia-rediseno 4.
   // ── Tier STR AL REDISEÑO (11-sep-2026, 0 tokens, sin base): lo propio de §11, bloque por
   // bloque. Corre siempre con el QUICK. ──
-  totalHard += runEstructuraStrRedisenoTier().hard;
+  totalHard += cuenta(runEstructuraStrRedisenoTier()).hard;
   // Tier CARD-STR (bloque C · 11-sep-2026, 0 tokens, sin base): el constructor por modalidad, los
   // cuatro estados con el motor STR, Verifica solo con override, renta larga solo con el hallazgo. ──
-  totalHard += runCardStrTier().hard;
+  totalHard += cuenta(runCardStrTier()).hard;
   // Tier NIEGA-SALIDA-STR y VOCABULARIO-PROMPT-STR (v19 · 12-sep-2026, 0 tokens, sin base): el mix llega
   // al modelo desde la fuente de la card y la prosa no lo niega; y el texto dirigido al modelo sin
   // palanca / vía / brecha / estructural. ──
   // Tier SALIDA-STR-COPY (12-sep-2026, 0 tokens, sin base): la frase estructural STR y sus cuatro
   // superficies dejan de negar la combinación; el copy en un solo módulo. ──
-  totalHard += runSalidaStrCopyTier().hard;
+  totalHard += cuenta(runSalidaStrCopyTier()).hard;
   // Tier COMPRAR-DOS-MARGENES (12-sep-2026, 0 tokens, sin base): el precio maximo de COMPRAR en
   // LTR, las tres filas con oracion en las dos modalidades y «(c/u por separado)» solo con dos. ──
-  totalHard += runComprarDosMargenesTier().hard;
-  totalHard += runBajadaNoMienteTier().hard;
-  totalHard += runAlternativaComunasTier().hard;
+  totalHard += cuenta(runComprarDosMargenesTier()).hard;
+  totalHard += cuenta(runBajadaNoMienteTier()).hard;
+  totalHard += cuenta(runAlternativaComunasTier()).hard;
   // Tier AVISOS (30-sep-2026, 0 tokens, sin base): la entrega de la obra nueva se guarda y se lee, el
   // arriendo del segmento, la evaluación con la entrada del wizard y el cron que solo escribe en avisos_evaluados. ──
-  totalHard += runAvisosTier().hard;
+  totalHard += cuenta(runAvisosTier()).hard;
   // Tier CRONS (29-sep-2026, 0 tokens, sin red ni base): el scraper de unidades sale por el proxy y el
   // 202 del WAF es error; ningún cron falla en silencio (500, rojo en el panel, alerta a hola@). ──
-  totalHard += (await runCronsTier()).hard;
+  totalHard += cuenta(await runCronsTier()).hard;
   // Tier ALERTAS-CRONS (15-oct-2026, 0 tokens, sin red ni base): avisar solo cuando hace falta una persona; una
   // corrida fallida seguida de una buena no avisa; una acción, una vez; los de varias corridas, un resumen al día. ──
-  totalHard += (await runAlertasCronsTier()).hard;
+  totalHard += cuenta(await runAlertasCronsTier()).hard;
   // Tier MEDICION-META (15-oct-2026, 0 tokens, sin red ni base): Meta y PostHog saben qué pasó — deduplicación por el
   // espejo, la cola del pixel, las cuentas de prueba fuera y la atribución por puerta. ──
-  totalHard += (await runMedicionMetaTier()).hard;
+  totalHard += cuenta(await runMedicionMetaTier()).hard;
   // Tier CONSENTIMIENTO (19-oct-2026, 0 tokens, sin red ni base): sin el «si» del aviso de cookies no carga el pixel ni su
   // `_fbc`, PostHog mide sin cookies ni grabación y a Meta no le llega la persona; Aceptar y Rechazar al mismo nivel. ──
-  totalHard += (await runConsentimientoTier()).hard;
+  totalHard += cuenta(await runConsentimientoTier()).hard;
   // Tier COMUNAS-DISENO (20-oct-2026, 0 tokens, sin red ni base): el índice, cada comuna y cobertura en el diseño plano;
   // enlazan las 25 y nada a un 404; el análisis y «Ver los deptos» con la comuna; el SEO igual; la venta con la regla de la noche. ──
-  totalHard += (await runComunasDisenoTier()).hard;
+  totalHard += cuenta(await runComunasDisenoTier()).hard;
   // La prosa de las comunas se regenera sola cada lunes (20-oct-2026): solo la desfasada, con sus controles.
-  totalHard += (await runProsaComunasTier()).hard;
-  totalHard += (await runPuertaBTier()).hard;
+  totalHard += cuenta(await runProsaComunasTier()).hard;
+  totalHard += cuenta(await runPuertaBTier()).hard;
   // Tier PUERTA-C (16-oct-2026, 0 tokens): el referido — el enlace, el cobro del código venga por donde venga, el premio
   // al contestar el «cuándo», el tope de cinco, el mismo dispositivo y el invitado que ya tenía cuenta. ──
-  totalHard += (await runPuertaCTier()).hard;
+  totalHard += cuenta(await runPuertaCTier()).hard;
   // Tier VISTA-ENTRADA (20-oct-2026, 0 tokens): la landing, /deptos e /i/ dejan su vista desde el servidor, aunque la persona
   // se vaya antes de que cargue PostHog; sin robots ni refrescos, sin demorar la respuesta, sin duplicar con el navegador. ──
-  totalHard += (await runVistaEntradaTier()).hard;
+  totalHard += cuenta(await runVistaEntradaTier()).hard;
   // Tier AGENTE-SERVIDOR (20-oct-2026, 0 tokens): todo evento del servidor lleva el agente del navegador de la persona,
   // por un solo punto —el del pedido, o el último recordado si delante hay un webhook o un cron—: sin él PostHog lo
   // marca robot. ──
-  totalHard += (await runAgenteServidorTier()).hard;
+  totalHard += cuenta(await runAgenteServidorTier()).hard;
   // Tier PANEL-ACTIVACION (21-oct-2026, 0 tokens): todo evento del servidor de una cuenta de prueba sale marcado desde el
   // primero (`$set.test_account` y `prueba`), y el informe que un pago desbloquea cuenta con `analisis_creado` via = pago. ──
-  totalHard += (await runPanelActivacionTier()).hard;
+  totalHard += cuenta(await runPanelActivacionTier()).hard;
   // Tier PRIMERA-SELECCION (20-oct-2026, 0 tokens): quien se registra ve sus deptos ahí mismo, por cualquier puerta, con
   // «Ver este depto» en cada uno; toda cuenta nueva recibe el correo del día dentro de la hora, por la misma cola. ──
-  totalHard += (await runPrimeraSeleccionTier()).hard;
+  totalHard += cuenta(await runPrimeraSeleccionTier()).hard;
   // Tier PUERTA-B-RECORRIDO (21-oct-2026, 0 tokens): /deptos pide la comuna antes del correo y «Estás dentro» dice qué busca
   // y se queda; la selección vive en el dashboard con «Ver este depto» y el aviso cargando; el ticket es de toda cuenta nueva
   // (el pop-up sin saldo: el pack y «Comprar solo 1»); lo analizado se ve en vivo y el clic del correo aterriza ahí. ──
-  totalHard += (await runPuertaBRecorridoTier()).hard;
+  totalHard += cuenta(await runPuertaBRecorridoTier()).hard;
   // Tier PUERTA-B-MOCKUPS (23-oct-2026, 0 tokens): /deptos según el mockup (sin comuna no hay correo), «Estás dentro» sin las dos
   // preguntas, el pop-up que recalcula al cambiar el pie y nunca cobra sin el veredicto, el orden fijo de la selección y los
   // tres campos en el perfil de la casa. ──
-  totalHard += (await runPuertaBMockupsTier()).hard;
+  totalHard += cuenta(await runPuertaBMockupsTier()).hard;
   // Tier PUERTA-B-DASHBOARD (24-oct-2026, 0 tokens): el dashboard y el ticket según los mockups 3b y 4 — la oferta con o
   // sin saldo mientras el ticket vive, el analizado como fila compacta en su posición, las dos preguntas ocultas para la
   // puerta A, la selección diaria para «comprar ya», el orden, el mapa y el pop-up sin saldo.
-  totalHard += (await runPuertaBDashboardTier()).hard;
+  totalHard += cuenta(await runPuertaBDashboardTier()).hard;
   // Tier PERFIL-OFERTA (26-oct-2026, 0 tokens): el rango inferido es el chip de /deptos que contiene el precio (redondo o no,
   // el mismo), el aviso «Con tu búsqueda no hay deptos que convengan esta semana» con las salidas del correo vacío, los
   // precios fuera de UF 500 a 50.000 no arman rango y la D solo para cuentas desde el 15-oct. En rojo por mutación.
-  totalHard += runPerfilOfertaTier().hard;
+  totalHard += cuenta(runPerfilOfertaTier()).hard;
   // Tier PUBLICACION-PORTADA (27-oct-2026, 0 tokens): todo informe hecho desde un aviso lleva «Ver la publicación» junto a
   // «Ficha del depto» en la portada —medido dibujando la portada con informes reales de la selección, por la misma función
   // que usa la página—; despublicado lo dice sin enlace; el botón de abajo es «Mandármelo por correo». En rojo por mutación.
-  totalHard += (await runPublicacionPortadaTier()).hard;
+  totalHard += cuenta(await runPublicacionPortadaTier()).hard;
   // Tier NO-DA-PUBLICACION (27-oct-2026, 0 tokens): el «no da» de renta corta con la medición real del caso del 26-oct —el
   // porqué en una línea, «Ver la publicación», «Ver igual · usa 1 de tus N» que cobra una vez— y el pop-up de antes
   // prometiendo los dos casos. En rojo por mutación.
-  totalHard += (await runNoDaPublicacionTier()).hard;
+  totalHard += cuenta(await runNoDaPublicacionTier()).hard;
   // Tier ENTRADA-ALTA (22-oct-2026, 0 tokens): «Entrar» en /deptos con tope de 8 s y un reintento —un alta que no responde
   // termina con el botón activo—, el mismo código repone la sesión, `alta_perdida` una vez con la puerta. ──
-  totalHard += (await runEntradaAltaTier()).hard;
+  totalHard += cuenta(await runEntradaAltaTier()).hard;
   // El orden del alta de /deptos (25-oct-2026, «Estás dentro» en menos de 2 s).
-  totalHard += (await runAltaOrdenTier()).hard;
+  totalHard += cuenta(await runAltaOrdenTier()).hard;
   // Tier VEREDICTO-GUARDADO (22-oct-2026, 0 tokens): la portada, el PDF, comparar y la landing muestran el veredicto que el
   // motor guardó —el del correo y el dashboard— y leen el snapshot de la mediana entero, con su universo. ──
-  totalHard += runVeredictoGuardadoTier().hard;
+  totalHard += cuenta(runVeredictoGuardadoTier()).hard;
   // Tier VUELTA-FLOW (22-oct-2026, 0 tokens): a Flow viaja solo la orden (bajo 150: Flow corta a 200); la vuelta, el informe
   // del pack y el depto se leen del pago, y pagado desde un depto la vuelta genera y abre el informe sola. ──
-  totalHard += runVueltaFlowTier().hard;
+  totalHard += cuenta(runVueltaFlowTier()).hard;
   // Tier TICKET-VIVO (22-oct-2026, 0 tokens): el ticket de 24 horas no se pierde al comprar un suelto —todo informe de la cuenta,
   // la tarjeta del dashboard con o sin saldo, la línea del pop-up con saldo— y el copy para quien ya tiene cuenta. ──
-  totalHard += runTicketVivoTier().hard;
+  totalHard += cuenta(runTicketVivoTier()).hard;
   // Tier REGISTRO-META (22-oct-2026, 0 tokens): CompleteRegistration al crear la cuenta por cualquier puerta, con o sin
   // «cuándo»; IntencionCompra al contestar; el pixel repite los dos con el mismo id; el relleno manda la hora del alta. ──
-  totalHard += (await runRegistroMetaTier()).hard;
+  totalHard += cuenta(await runRegistroMetaTier()).hard;
   // Tier RECORRIDO-22-OCT (22-oct-2026, 0 tokens): la tarjeta del re-análisis con el material del banner, «Se renueva el
   // lunes N» en el dashboard y el correo, y qué cambia con el «cuándo» del perfil. ──
-  totalHard += runRecorrido22OctTier().hard;
+  totalHard += cuenta(runRecorrido22OctTier()).hard;
   // Tier CARGA (22-oct-2026, 0 tokens): el estándar de carga en todo el sitio —el botón que llama al servidor gira hasta la
   // respuesta, lo que navega enciende la barra del header, el PDF se pide con señal— sobre /deptos, «Estás dentro»,
   // dashboard, informe, pop-ups y compra. ──
-  totalHard += runCargaTier().hard;
+  totalHard += cuenta(runCargaTier()).hard;
   // Tier EXPLORAR (23-oct-2026, 0 tokens): el mapa de todos los que convienen —los filtros son el perfil y no lo tocan, solo
   // Comprar de a mil, explorar no gasta, sin saldo el mapa y el aviso E, el mapa después del primer pintado, el pop-up con
   // «Cambiar», la medición y el botón del dashboard—. ──
-  totalHard += (await runExplorarTier()).hard;
+  totalHard += cuenta(await runExplorarTier()).hard;
   // Tier EXPLORAR-PORTAL (28-oct-2026, 0 tokens): Explorar como portal —la vista global sin filtros del perfil, la tarjeta del pin
   // sin las líneas retiradas, la foto de calle solo a menos de 40 m (si no, el mapa chico), sin saldo se explora y el cobro sale
   // al analizar, «Avísame de nuevos» guarda el perfil; los filtros, el universo, el pin, el plan, la medición y los guardados—. ──
-  totalHard += (await runExplorarPortalTier()).hard;
-  totalHard += (await runPuertaETier()).hard;
+  totalHard += cuenta(await runExplorarPortalTier()).hard;
+  totalHard += cuenta(await runPuertaETier()).hard;
   // Tier LANDING-MAPA (29-oct-2026, 0 tokens): el mapa es el hero (opción 3 de 7-landing-puertas) —las dos puertas en el
   // primer pantallazo del teléfono (el mapa se achica antes que el título), el número del total de anoche, el título como
   // LCP (sin imagen que compita), el campo de siempre con su animación y «¿No tienes la dirección?» en la hoja o al enfocar,
   // y tres eventos distintos: botón, mapa y campo—. ──
-  totalHard += (await runLandingMapaTier()).hard;
+  totalHard += cuenta(await runLandingMapaTier()).hard;
   // Tier CONVIENEN-UNO (30-oct-2026, 0 tokens): la tasa del motor (config.tasa_hipotecaria) en «¿Cómo se calcula?» y en
   // Filtros, la hoja del recorrido con y sin cuenta y su evento, y un solo número de «convienen» (cuantosConvienen) en la
   // landing, /explorar, la bienvenida, el dashboard y /deptos. ──
-  totalHard += (await runConvienenUnoTier()).hard;
+  totalHard += cuenta(await runConvienenUnoTier()).hard;
   // Tier EXPLORAR-RECORRIDO (30-oct-2026, 0 tokens): el financiamiento por defecto a 30 años en todo el sitio (y el 25 elegido
   // se conserva), la barra de /explorar sin «Ordenar» ni la tarjeta del número, la lista como hoja o panel, Filtros en dos
   // bloques con la tasa del motor, la vuelta del registro a la tarjeta desbloqueada sin pop-up, las flechas del PC y los
   // mapas en oscuro. ──
-  totalHard += (await runExplorarRecorridoTier()).hard;
+  totalHard += cuenta(await runExplorarRecorridoTier()).hard;
   // Tier TASA-EDITABLE (30-oct-2026, 0 tokens; §2 lee una fila real): la tasa elegida en Filtros, la hoja, el pop-up y la
   // portada; lo calculado con ella se guarda con la tasa en la clave; el perfil con tasa la usa en el semanal, la selección y
   // el informe; «La de hoy» sigue al motor; «explorar_tasa». ──
-  totalHard += (await runTasaEditableTier()).hard;
+  totalHard += cuenta(await runTasaEditableTier()).hard;
   // Tier EXPLORAR-CORREOS (02-nov-2026, 0 tokens): la puerta a Explorar en los correos y bajo la selección —«Estos son N de los
   // … deptos que convienen hoy en Gran Santiago. Míralos todos en el mapa»— con el número único de la noche y el enlace con los
   // filtros del perfil; el clic medido por correo y por pantalla, y la vista con la llegada «correo». ──
-  totalHard += (await runExplorarCorreosTier()).hard;
+  totalHard += cuenta(await runExplorarCorreosTier()).hard;
   // Tier EXPLORAR-NEGOCIAR (02-nov-2026, 0 tokens + 2 conteos): «al precio publicado» en cada superficie que dice «conviene» o
   // muestra el chip con número, los chips de la casa, la capa «Si negocias» aparte (nunca suma a «convienen», ciruela y sin rojo,
   // sin un Buscar otro), el informe negociado con los dos precios y el piso antes de gastar, el slider de 0,25 con «Usar la del
   // mes» y «Aplicar mi perfil» con su resumen. ──
-  totalHard += (await runExplorarNegociarTier()).hard;
+  totalHard += cuenta(await runExplorarNegociarTier()).hard;
   // Tier COMPARTIR-DEPTO (02-nov-2026, 0 tokens): «Compartir» un depto desde Explorar — el enlace abre su pin (la tarjeta y el
   // mapa centrado), la vista previa sin cifras más allá del chip, el registro desde el enlace acredita a los dos (C · depto),
   // la vista y el botón medidos, y el que ya no está ofrece parecidos. ──
-  totalHard += (await runCompartirDeptoTier()).hard;
+  totalHard += cuenta(await runCompartirDeptoTier()).hard;
   // Tier INVIERTE-PRONTO (11-nov-2026, 0 tokens): «Pronto: Invierte con Franco» — el botón solo en usados que dan Comprar o
   // Ajustar negociable, el copy sin comisión, lista ni plazo, la inscripción con depto y con su correo a hola@. ──
   totalHard += (await runInviertePronto()).hard;
@@ -813,134 +842,134 @@ function printSeed(r: SeedReport) {
   totalHard += (await runAsesoria()).hard;
   // Tier CAMPANA-FASE0 (12-nov-2026, 0 tokens): el origen de cada registro desde la cookie de la primera visita, Meta con fbc y sin
   // esperar el aviso de cookies, las cuentas de prueba fuera, el panel solo con cuentas reales, /privacy y el FAQ al día. ──
-  totalHard += (await runCampanaFase0Tier()).hard;
+  totalHard += cuenta(await runCampanaFase0Tier()).hard;
   // Tier EXPLORAR-PASADA (03-nov-2026, 0 tokens + 2 lecturas): la pasada real de Fabrizio — «¿Cómo se calcula?» abre directo y
   // dice lo pedido, de entrada las dos clases (✓ Comprar y − Ajustar hasta 10 %) en el mismo pedido y «Ver solo ✓ Comprar» las
   // deja en una, el desglose de la barra suma, ningún pin usa el rojo, el tooltip queda dentro de la pantalla y el dashboard va
   // en dos columnas en el PC. ──
-  totalHard += (await runExplorarPasadaTier()).hard;
-  totalHard += (await runInformeEnCaminoTier()).hard;
-  totalHard += (await runExplorarPasada0411Tier()).hard;
+  totalHard += cuenta(await runExplorarPasadaTier()).hard;
+  totalHard += cuenta(await runInformeEnCaminoTier()).hard;
+  totalHard += cuenta(await runExplorarPasada0411Tier()).hard;
   // Tier EXPLORAR-TURNOS (04-nov-2026, 0 tokens, después de la caída de la base del 04-nov): de a una comuna, dos recálculos a la vez
   // en todo el sitio y el tercero en cola, el guardado en tandas con tope dentro del turno, y el fusible con la tasa del mes.
-  totalHard += (await runExplorarTurnosTier()).hard;
+  totalHard += cuenta(await runExplorarTurnosTier()).hard;
   // Tier EXPLORAR-TODOS (25-nov-2026, 0 tokens + 4 lecturas): el mapa con todos los deptos —tres colores (el rojo, el del chip BUSCAR
   // OTRA), el Ajustar con su «Conviene desde UF X» o No conviene, el contador «X de Y» con el número único, la barra con Usados y
   // Filtros, los chips que se apagan, los pines con su cifra y los choques por puntaje, la tarjeta con el lugar y la franja, sin cuenta,
   // el panel con la distribución, renta corta con tres veredictos, «Nuevo hoy» sin republicados y los tramos iguales a los de la base—. ──
-  totalHard += (await runExplorarTodosTier()).hard;
+  totalHard += cuenta(await runExplorarTodosTier()).hard;
   // Tier EDAD-EDIFICIO (03-nov-2026, 0 tokens): con el año de la ficha o de otro aviso del edificio, el motor recibe la edad real
   // (un edificio de 1951 entra con 75 años y usa el tramo de más de 25) y el informe la dice con el año y la fuente; sin año, la
   // nota distingue «La publicación no dice la antigüedad» de «No pudimos leer la antigüedad». ──
-  totalHard += (await runEdadEdificioTier()).hard;
+  totalHard += cuenta(await runEdadEdificioTier()).hard;
   // Tier PAUTA-ARREGLOS (26-oct-2026, 0 tokens): las cuentas de prueba y @refranco.ai fuera de los correos, la selección
   // diaria del «Ya» también en renta corta, los escáneres marcados robot en las vistas, «explorar_pin» y «explorar_aviso», y
   // el resumen de la noche y la selección diaria MEDIDOS bajo 2 s contra la base. ──
-  totalHard += (await runPautaArreglosTier()).hard;
+  totalHard += cuenta(await runPautaArreglosTier()).hard;
   // Tier CUENTAS-PRUEBA (28-oct-2026, 0 tokens): el filtro de cuentas de prueba frena SOLO el correo —una cuenta de prueba
   // nueva por /deptos ve «Ver este depto», la misma selección que una real y el mapa—, y el semanal se les arma al final de la cola. ──
-  totalHard += (await runCuentasPruebaTier()).hard;
+  totalHard += cuenta(await runCuentasPruebaTier()).hard;
   // Tier DEPTOS-CONTEO (28-oct-2026, 0 tokens; mide contra la base): el número de /deptos se lee del conteo que guarda el cron
   // de la evaluación (lo que falta se cuenta una vez y se guarda), bajo 300 ms y sin RPC (Sentry JAVASCRIPT-NEXTJS-1K). ──
-  totalHard += (await runDeptosConteoTier()).hard;
+  totalHard += cuenta(await runDeptosConteoTier()).hard;
   // Tier NUEVO-USADO (28-oct-2026, 0 tokens): la línea de cada depto dice «· Usado» o «· Nuevo» si el aviso lo dice, en la misma
   // línea y color, en todas sus fichas (Explorar, correos, pop-up, «Estás dentro», dashboard). ──
-  totalHard += (await runNuevoUsadoTier()).hard;
+  totalHard += cuenta(await runNuevoUsadoTier()).hard;
   // Tier REGION (28-oct-2026, 0 tokens): las funciones de Node corren en gru1, al lado de la base (sa-east-1). ──
-  totalHard += runRegionTier().hard;
+  totalHard += cuenta(runRegionTier()).hard;
   // Tier RESPALDO-MAPA (28-oct-2026, 0 tokens): toda tarjeta del dashboard tiene «Ver este depto», también las del respaldo de la
   // noche, y el mapa dibuja el bloque que tenga la persona (renta larga, corta o las dos), numerado como las tarjetas. ──
-  totalHard += (await runRespaldoMapaTier()).hard;
+  totalHard += cuenta(await runRespaldoMapaTier()).hard;
   // Tier SEMANAL-SIN-MINIMO (20-oct-2026, 0 tokens): sin mínimo de tres, el relleno «visto anoche, sin confirmar», el asunto
   // con el número, el vacío que dice la verdad, los candidatos con el plazo de la persona y la reparación. ──
-  totalHard += (await runSemanalSinMinimoTier()).hard;
-  totalHard += runPlanesTier().hard;
-  totalHard += runCompraTier().hard;
+  totalHard += cuenta(await runSemanalSinMinimoTier()).hard;
+  totalHard += cuenta(runPlanesTier()).hard;
+  totalHard += cuenta(runCompraTier()).hard;
   // Tier REANALISIS (21-oct-2026, 0 tokens): el botón del pop-up Ajustar lleva al wizard con el informe entero y la
   // recomendación de Franco puestos; el aviso del semanal antes de gastar, la compra con el depto y el precio, la línea
   // arriba del informe nuevo con el original, y `reanalisis_precio` una vez por informe. ──
-  totalHard += runReanalisisTier().hard;
+  totalHard += cuenta(runReanalisisTier()).hard;
   // Tier INFORME-TIPOGRAFÍA (05-oct-2026, 0 tokens): el interior del informe sin mono, sin mayúsculas ni espaciado
   // de versalitas; «Cómo se calcula» con layout fijo y millones en el teléfono. ──
-  totalHard += runInformeTipografiaTier().hard;
+  totalHard += cuenta(runInformeTipografiaTier()).hard;
   // Tier ARRIENDO-TAMAÑO (03-oct-2026, 0 tokens): la mediana mensual del radio y la del segmento se llevan a
   // los m² del depto (elasticidad 0,8); la marca compara contra deptos de su tamaño; sugerencias s3. ──
-  totalHard += (await runArriendoTamanoTier()).hard;
+  totalHard += cuenta(await runArriendoTamanoTier()).hard;
   // Tier ZONA-COMUNA (05-oct-2026, 0 tokens): la zona de la marca de sospechoso usa la misma comuna que
   // el radio de la sugerencia (con la zona sin filtro de respaldo); sugerencias s4. ──
-  totalHard += (await runZonaComunaTier()).hard;
+  totalHard += cuenta(await runZonaComunaTier()).hard;
   // Tier ARRIENDO-BANDA (30-nov-2026, 0 tokens): el arriendo nunca usa todos los tamaños; la referencia comunal sigue
   // al tamaño del depto; la marca de sospechoso en cascada (sin referencia marca, sin lectura no); la cola de otra
   // versión de mayor a menor m²; sugerencias s5. El backtest es la sonda manual arriendo-banda-sonda.ts. ──
-  totalHard += (await runArriendoBandaTier()).hard;
+  totalHard += cuenta(await runArriendoBandaTier()).hard;
   // Tier UNIDADES (02-oct-2026, 0 tokens, sin red ni base): el pase de unidades cruza los disponibles de la
   // ficha nueva; vista la que sigue, vendida la que falta (fuera de la guía, medida en bajas_avisos); sin precios. ──
-  totalHard += (await runUnidadesTier()).hard;
+  totalHard += cuenta(await runUnidadesTier()).hard;
   // Tier RADIO-MONEDA (30-sep-2026, 0 tokens): todo precio del radio en pesos (la obra nueva viene en
   // UF), piso de UF 10/m² al valor de mercado, /comunas con ventana de 90 días y venta usada. ──
-  totalHard += (await runRadioMonedaTier()).hard;
+  totalHard += cuenta(await runRadioMonedaTier()).hard;
   // Tier ARRIENDO-AMOBLADO (30-sep-2026, 0 tokens): los comparables del arriendo se parecen al depto
   // (sin amoblados salvo «Amoblado: Sí»), el título se guarda, la marca de sospechoso mira la zona. ──
-  totalHard += runArriendoAmobladoTier().hard;
+  totalHard += cuenta(runArriendoAmobladoTier()).hard;
   // Tier GUIA-BUSQUEDA (30-sep-2026, 0 tokens): «Por dónde seguir buscando» — el copy sin palabras vedadas,
   // la línea del ticket solo con la guía, los resguardos de la ficha, el crédito una vez, plazo antes que pie. ──
-  totalHard += (await runGuiaBusquedaTier()).hard;
+  totalHard += cuenta(await runGuiaBusquedaTier()).hard;
   // Tier PUBLICADORES (12-nov-2026, 0 tokens, lee la base en §5): quién publica cada aviso — el tipo en cada fila del listado,
   // el publicador en cada lectura de la ficha, la clase, el relleno por Decodo (200 por hora, su bitácora, el fusible, primero
   // las inscripciones) y el contacto solo de uso interno (ninguna respuesta pública lo lleva). ──
-  totalHard += (await runPublicadoresTier()).hard;
+  totalHard += cuenta(await runPublicadoresTier()).hard;
   // Tier PAGO-SIN-SESION (02-oct-2026, 0 tokens): su informe completo en su navegador, el pago del pack verificado
   // con la firma (y nada sin ella), el pago de otra cuenta lo dice, el STR avisa que está listo, y el precio del
   // pack solo en el ticket (lista blanca). ──
-  totalHard += (await runPagoSinSesionTier()).hard;
+  totalHard += cuenta(await runPagoSinSesionTier()).hard;
   // Tier DATOS-Y-PLATA (04-nov-2026, 0 tokens, lee la base): la auditoría de promesas, parte 1 — analisis no se lee con la
   // llave pública (lectura anónima real), el informe pendiente solo muestra su portada, el crédito vuelve si el informe no
   // se crea, un toque analiza una vez en su modalidad, acreditar no se traga errores, la bienvenida cuenta en el saldo,
   // las bajas se respetan, «Pago confirmado» una vez y la hora real del ticket. ──
-  totalHard += (await runDatosYPlataTier()).hard;
+  totalHard += cuenta(await runDatosYPlataTier()).hard;
   // Tier SUSCRIPCION (05-nov-2026, 0 tokens): la auditoría de promesas, parte 2 — nunca dos suscripciones vivas (con un Flow
   // falso), «Tarjeta registrada» al alta y «Pago confirmado» con el primer cobro, la gracia vencida cancela en Flow,
   // cancelar y volver, la fecha de Flow, el tope de 90 s, «ningún cargo» solo comprobado y la eliminación de la cuenta. ──
-  totalHard += (await runSuscripcionTier()).hard;
+  totalHard += cuenta(await runSuscripcionTier()).hard;
   // Tier AVISO-COBRO (05-nov-2026, 0 tokens, llama a producción): el aviso de cobro de Flow responde 200 siempre (también
   // la ruta de producción, con la sonda), consulta el pago por GET con esperas y concilia si Flow no lo entrega; cada
   // llamada a Flow va con el método de su servicio (el POST a payment/getStatus era la causa del aviso perdido). ──
-  totalHard += (await runAvisoCobroTier()).hard;
+  totalHard += cuenta(await runAvisoCobroTier()).hard;
   // Tier COBRO-MOSTRADO (23-nov-2026, 0 tokens): no se cobra cuando el informe contradice lo mostrado — el aviso antes de cobrar
   // (y antes de mandar a pagar), el respaldo que devuelve el crédito con `devolucion_cobro`, lo mostrado reconstruido en el
   // servidor, la vuelta del pago con el crédito a salvo y la línea del informe. ──
-  totalHard += (await runCobroMostradoTier()).hard;
+  totalHard += cuenta(await runCobroMostradoTier()).hard;
   // Tier CORREO-VIVO (23-nov-2026, 0 tokens): cada depto del semanal, el inmediato y el correo del día se confirma en vivo con la
   // función del informe antes de salir (el que cambió no entra y entra el siguiente) y el lunes se recomprueba con los datos del día. ──
-  totalHard += (await runCorreoVivoTier()).hard;
+  totalHard += cuenta(await runCorreoVivoTier()).hard;
   // Tier NOCHE-INFORME (23-nov-2026, 0 tokens, lee la base): la noche, el informe y el correo dan el mismo veredicto y puntaje para el
   // mismo depto con los mismos supuestos (el aviso del caso e828d352 y cinco Comprar usados). ──
-  totalHard += (await runNocheInformeTier()).hard;
+  totalHard += cuenta(await runNocheInformeTier()).hard;
   // Tier TARJETA-ANALIZADA (05-nov-2026, 0 tokens): la tarjeta de un depto ya analizado dice SU informe —el chip con su
   // veredicto y puntaje y «en tu cuenta desde el 13-oct»—, no la noche; si la noche da distinto, la línea chica «hoy la noche da 82».
   // Dibujadas de verdad: la tarjeta y la lista de Explorar, el compartido, la selección, los guardados y la primera selección. ──
-  totalHard += (await runTarjetaAnalizadaTier()).hard;
+  totalHard += cuenta(await runTarjetaAnalizadaTier()).hard;
   // Tier EDAD-NOCHE (05-nov-2026, 0 tokens, lee la base): la evaluación de cada noche usa la edad real del edificio cuando se
   // conoce (su ficha o la de otro aviso del edificio), con la misma regla del informe; la fila evaluada con otra edad vuelve
   // a la cola. En vivo: avisos reales de edificios con año pasan por la noche y por el informe con la misma edad. ──
-  totalHard += (await runEdadNocheTier()).hard;
+  totalHard += cuenta(await runEdadNocheTier()).hard;
   // Tier PROMESAS-TEXTOS (05-nov-2026, 0 tokens): auditoría de promesas, parte 3 — cada texto dice lo que el código hace:
   // el regalo (cupo 500, reintento, el motivo con «Ver planes»), el referido (el primer análisis, 5 y 60 días), los avisos
   // («hoy» solo si fue hoy), las cifras, los datos, después de pagar, las fechas y CLAUDE.md. ──
-  totalHard += (await runPromesasTextosTier()).hard;
+  totalHard += cuenta(await runPromesasTextosTier()).hard;
   // Tier PUSH-CANDADO (24-nov-2026, 0 tokens): ningún commit sube a master ni a claude/* sin un QUICK verde sobre él (el
   // hook scripts/hooks/pre-push, probado con git push de verdad contra un remoto temporal) y la marca que deja este runner.
-  totalHard += (await runPushCandadoTier()).hard;
+  totalHard += cuenta(await runPushCandadoTier()).hard;
   // Tier CIERRE-INFORME (01-oct-2026, 0 tokens): el final del informe tiene UNA acción —el ticket, la banda de
   // bienvenida o «Te quedan N créditos.» con «Analizar otro depto»—. ──
-  totalHard += runCierreInformeTier().hard;
+  totalHard += cuenta(runCierreInformeTier()).hard;
 
   // ── Tier CANDADO retirado (25-sep-2026): el candado de regeneración se fue con los
   // generadores, en la parte 2 del retiro de la IA. ──
 
   // ── Tier INSTRUMENTO (07-sep-2026, 0 tokens): ningún call site del generador en scripts/
   // escribe en la base sin declararlo (persist:false o trigger). Corre siempre con el QUICK. ──
-  totalHard += runGeneradorEnScriptsTier().hard;
+  totalHard += cuenta(runGeneradorEnScriptsTier()).hard;
 
   // ── Tier STR (E.1b · GS-STR, 0 tokens). Corre con --str o --all/--full. ──
   if ((has("--str") || has("--all")) && !saltadoPorFiltro("TIER STR · recompute", true)) {
@@ -965,7 +994,8 @@ function printSeed(r: SeedReport) {
   lineaTandaAcotada();
   // LA MARCA DEL QUICK VERDE (24-nov-2026, marca-quick.ts): solo con el QUICK completo (`--quick`), 0 fallas duras y el árbol
   // limpio. Sin ella, el hook pre-push rechaza el push de este commit a master o a una rama claude/*.
-  const marca = marcarSiCorresponde(argv, totalHard);
+  console.log(`  tiers del QUICK:     ${tiersCorridos} de ${TIERS_ESPERADOS}${tiersCorridos === TIERS_ESPERADOS ? "" : " ✗ (no corrieron todos)"}`);
+  const marca = marcarSiCorresponde(argv, totalHard, { corridos: tiersCorridos, esperados: TIERS_ESPERADOS });
   console.log(marca.ruta ? `  · marca del QUICK verde: ${marca.ruta}` : `  · sin marca del QUICK verde: ${marca.motivo}`);
-  process.exit(totalHard === 0 ? 0 : 1);
+  process.exit(totalHard === 0 && tiersCorridos === TIERS_ESPERADOS ? 0 : 1);
 })();
