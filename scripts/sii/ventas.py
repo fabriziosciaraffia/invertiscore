@@ -97,7 +97,7 @@ d = marcar(d)
 rep = reporte(d, CORTE, lambda c: RM.get(int(c), str(c)).replace("SANTIAGO CENTRO", "SANTIAGO CENTRO"))
 cols_guardar = ["COMUNA", "cod", "manzana_i", "predio_i", "FECHA_INSCRIPCION", "FECHA_ESCRITURA", "fi", "a",
                 "mp", "mu", "uf", "sup_h", "uf_m2", "anio", "clase", "edif", "pares_nivel", "pares_n",
-                "pares_mediana", "ratio_pares", "ratio_avaluo", "con_zl", "carga_zl", "motivo", "direccion"] + \
+                "pares_mediana", "ratio_pares", "ratio_avaluo", "edif_mixto", "edif_sub", "con_zl", "carga_zl", "motivo", "direccion"] + \
                [c for c in d.columns if c.startswith("toca_")]
 d[cols_guardar].to_pickle(os.path.join(out, "ventas_deptos_con_motivo.pkl"))
 rep["por_comuna"].to_csv(os.path.join(out, "limpieza_por_comuna.csv"))
