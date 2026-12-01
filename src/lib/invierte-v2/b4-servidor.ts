@@ -102,9 +102,17 @@ export async function cerrarTareas(admin: SupabaseClient, userId: string, avisoI
   await admin.from("inv_tareas").update({ estado: "hecha", hecha_por: quien ?? "sistema", hecha_at: new Date().toISOString() }).eq("user_id", userId).eq("aviso_id", avisoId).eq("estado", "pendiente").in("tipo", tipos);
 }
 
+// UNA LECTURA QUE FALLA NO ES UNA OFERTA QUE NO EXISTE (01-dic-2026): el gate B4 falló una vez en el paso 18 con «oferta» sobre una
+// oferta presentada que la línea siguiente leyó bien. `maybeSingle` devuelve `data: null` también cuando la consulta falla (un «fetch
+// failed» pasajero de la red), y esto lo tomaba como «no existe». Ahora un error se reintenta una vez y se registra.
 async function fila(admin: SupabaseClient, ofertaId: string): Promise<Fila | null> {
-  const { data } = await admin.from(T_OF).select(COLS_FILA).eq("id", ofertaId).maybeSingle();
-  return (data as Fila | null) ?? null;
+  for (let intento = 1; ; intento++) {
+    const { data, error } = await admin.from(T_OF).select(COLS_FILA).eq("id", ofertaId).maybeSingle();
+    if (!error) return (data as Fila | null) ?? null;
+    console.error(`[inv2] leer la oferta ${ofertaId} (intento ${intento}):`, error.message);
+    if (intento >= 2) return null;
+    await new Promise((r) => setTimeout(r, 300));
+  }
 }
 
 /** LA COLA: si la persona ya no tiene una oferta viva que no sea en cola, la más antigua en cola pasa a «por presentar» (firmada) con

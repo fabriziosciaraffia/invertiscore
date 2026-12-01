@@ -2483,6 +2483,26 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       await reiniciarPrueba(real.sb, USER.id, "admin@x");
       if (real.datos.inv_perfiles.length !== 1 || real.datos.inv_deptos.length !== 1) F("7 · «Reiniciar prueba» borra la etapa 2 de una cuenta con orden real");
     }
+
+    // ── 40 · UNA LECTURA QUE FALLA NO ES UNA OFERTA QUE NO EXISTE (01-dic-2026, el gate B4 que falló una vez en el paso 18) ──
+    {
+      // Un cliente que falla las primeras `fallas` lecturas de la oferta y después la devuelve. Con un tipo inválido, registrarRespuesta
+      // responde «estado» si leyó la oferta y «oferta» si no la encontró: así se ve si un error pasajero se tomó como «no existe».
+      const conFallas = (fallas: number) => {
+        let n = 0;
+        const cadena = { select: () => cadena, eq: () => cadena, maybeSingle: async () => (++n <= fallas ? { data: null, error: { message: "fetch failed" } } : { data: { id: "of-1", estado: "presentada", monto_uf: 2000 }, error: null }) };
+        return { sb: { from: () => cadena } as unknown as Parameters<typeof registrarRespuesta>[0], lecturas: () => n };
+      };
+      const errorConsola = console.error; console.error = () => {};
+      try {
+        const una = conFallas(1);
+        const r1 = await registrarRespuesta(una.sb, { id: "a", email: "a@x" }, "of-1", { tipo: "otro" }, null);
+        if (r1.ok || r1.error !== "estado" || una.lecturas() !== 2) F(`40 · una lectura que falla una vez se toma como «la oferta no existe» (${JSON.stringify(r1)}, ${una.lecturas()} lecturas)`);
+        const siempre = conFallas(9);
+        const r2 = await registrarRespuesta(siempre.sb, { id: "a", email: "a@x" }, "of-1", { tipo: "otro" }, null);
+        if (r2.ok || r2.error !== "oferta" || siempre.lecturas() !== 2) F(`40 · con la base caída reintenta sin fin o no se detiene (${siempre.lecturas()} lecturas)`);
+      } finally { console.error = errorConsola; }
+    }
   } catch (e) {
     F(`no corrió: ${e instanceof Error ? e.message : String(e)}`);
   }
