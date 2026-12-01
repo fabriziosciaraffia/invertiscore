@@ -14,6 +14,7 @@ import { capacidad, numerosValidos, topeConMasPie, type Numeros } from "@/lib/as
 import { alcanzanEnMapa, brechaPorComuna, conteosDelDia, dondeMasSubio, leerAvisosBrecha, plusvaliaComuna, plazoMascara, redondeoHaciaAbajo, rentaCortaComuna, rindeComunas, type BrechaComuna } from "./herramienta-comuna";
 import type { PerfilConversa } from "./criterio";
 import { lineaPreciosVigentes } from "./precios";
+import { INTERRUPTORES } from "./prompt";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 const pct = (x: number) => `${String(Math.round(x * 10) / 10).replace(".", ",")} %`;
@@ -57,7 +58,7 @@ function brechaRapida(uf: number): Promise<Awaited<ReturnType<typeof brechaPorCo
   return brechaMemo && brechaMemo.uf === uf ? Promise.resolve(brechaMemo.b) : brechaEnCurso!;
 }
 
-export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; modo?: unknown }
+export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; modo?: unknown; experiencia?: unknown; objetivo?: unknown }
 
 export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: string; perfil: string; perfilDatos: PerfilConversa }> {
   const admin = createServiceClient();
@@ -78,27 +79,34 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
   if (masBarato != null) h.push(`- usado_que_conviene_mas_barato: UF ${miles(masBarato)}.`);
   if (rinde.medianaPct != null) h.push(`- cap_rate_mediano_de_los_que_convienen: ${pct(rinde.medianaPct)}.${Object.keys(rinde.porDormitorios).length ? " Por dormitorios: " + Object.entries(rinde.porDormitorios).map(([d, v]) => `${d === "0" ? "estudio" : `${d}${d === "4" ? " o más" : ""} dormitorio${d === "1" ? "" : "s"}`} ${pct(v.capRatePct)}`).join(", ") + "." : ""}`);
   if (rinde.dondeMasRinde) h.push(`- donde_mas_rinde (mediana de los que convienen): ${rinde.dondeMasRinde.comuna} ${pct(rinde.dondeMasRinde.capRatePct)}.`);
-  if (subio) h.push(`- donde_mas_ha_subido_el_precio (10 años, sobre la UF): ${subio.comuna} ${pct(subio.diezAniosPct)} al año.`);
+  // La plusvalía por comuna, apagada hasta nuevo aviso (prompt.ts › INTERRUPTORES.plusvaliaComuna): ni la que más subió ni la de cada comuna.
+  if (subio && INTERRUPTORES.plusvaliaComuna) h.push(`- donde_mas_ha_subido_el_precio (10 años, sobre la UF): ${subio.comuna} ${pct(subio.diezAniosPct)} al año.`);
   for (const c of foco) {
     const r = rinde.porComuna[c], pl = plusvaliaComuna(c), b: BrechaComuna | undefined = brecha?.[c], rc = rentaCortaComuna(c);
     const partes = [
       !univ ? "cuántos convienen y su cap rate: NO DISPONIBLE" : r ? `${miles(r.convienen)} convienen${r.capRatePct != null ? `, cap rate mediano ${pct(r.capRatePct)}` : ""}` : "sin usados que convengan hoy",
-      pl ? `plusvalía ${pct(pl.diezAniosPct)} al año sobre la UF en 10 años${pl.cincoAniosPct != null ? ` y ${pct(pl.cincoAniosPct)} en 5` : ""}` : "plusvalía NO DISPONIBLE",
+      !INTERRUPTORES.plusvaliaComuna ? null : pl ? `plusvalía ${pct(pl.diezAniosPct)} al año sobre la UF en 10 años${pl.cincoAniosPct != null ? ` y ${pct(pl.cincoAniosPct)} en 5` : ""}` : "plusvalía NO DISPONIBLE",
       brecha == null ? "brecha nuevo/usado NO DISPONIBLE" : b ? `el usado se publica ${b.brechaPct} % más barato por m² que el nuevo` : "brecha nuevo/usado: sin avisos suficientes (no la digas)",
       rc ? `renta corta: ocupación ${rc.ocupacionPct} % y tarifa $${miles(rc.tarifaNocheCLP)} la noche` : "renta corta NO DISPONIBLE",
     ];
-    h.push(`- comuna ${c}: ${partes.join("; ")}.`);
+    h.push(`- comuna ${c}: ${partes.filter(Boolean).join("; ")}.`);
   }
   h.push("- depto_en_pantalla: ninguno (si pregunta por un depto en particular, dile que lo abra en el mapa para ver sus números).");
 
   const perfil: string[] = ["PERFIL DE LA PERSONA (lo marcó en Tus números):"];
   const perfilDatos: PerfilConversa = {};
+  if (typeof p.experiencia === "string") perfilDatos.experiencia = p.experiencia;
+  if (typeof p.objetivo === "string") perfilDatos.objetivo = p.objetivo;
   if (numerosValidos(p.numeros as Partial<Numeros>)) {
     const n = p.numeros as Numeros;
     const cfgM = { tasaPct: cfg.tasa, uf: cfg.uf };
     const cap = capacidad(n, cfgM);
-    perfilDatos.pieUF = cap.pieUF; perfilDatos.deudasCLP = cap.deudasCLP; perfilDatos.preaprobado = n.preaprobado; perfilDatos.cuotaCLP = cap.cuotaPieCLP;
-    perfil.push(`- Pie: ${cap.pieUF > 0 ? `UF ${miles(cap.pieUF)}` : "sin pie ahorrado"}${cap.cuotaPieCLP != null ? `; podría poner $${miles(cap.cuotaPieCLP)} al mes para el pie` : ""}. Renta líquida: $${miles(cap.rentaCLP)} al mes (${n.tipoRenta === "contrato" ? "con contrato" : n.tipoRenta === "boletas" ? "con boletas" : "con contrato y boletas"}; se cuenta el ${cap.rentaComputablePct} %). Plazo: ${cap.plazo} años. Otras deudas: ${cap.deudasCLP > 0 ? `$${miles(cap.deudasCLP)} al mes` : "ninguna"}. Preaprobación: ${n.preaprobado === "tengo" ? "sí" : n.preaprobado === "tramite" ? "en trámite" : "no"}.`);
+    // LA PLATA AL MES, UNA SOLA (decisión de Fabrizio, 01-dic-2026): el aporte es la fuente; la cuota del pie es el mismo dato y queda
+    // solo para los perfiles guardados antes, que no tenían aporte.
+    const plataMes = typeof p.aporte === "number" && p.aporteLibre !== true ? (p.aporte as number) : cap.cuotaPieCLP;
+    perfilDatos.pieUF = cap.pieUF; perfilDatos.deudasCLP = cap.deudasCLP; perfilDatos.preaprobado = n.preaprobado; perfilDatos.cuotaCLP = plataMes;
+    perfilDatos.tipoRenta = n.tipoRenta; perfilDatos.compra = n.compra ?? null; perfilDatos.renta2CLP = n.montos?.renta2 ?? null;
+    perfil.push(`- Pie: ${cap.pieUF > 0 ? `UF ${miles(cap.pieUF)}` : "sin pie ahorrado"}${cap.pieUF === 0 && plataMes != null ? `; podría poner $${miles(plataMes)} al mes para el pie` : ""}. Renta líquida: $${miles(cap.rentaCLP)} al mes (${n.tipoRenta === "contrato" ? "con contrato" : n.tipoRenta === "boletas" ? "con boletas" : "con contrato y boletas"}; se cuenta el ${cap.rentaComputablePct} %). Plazo: ${cap.plazo} años. Otras deudas: ${cap.deudasCLP > 0 ? `$${miles(cap.deudasCLP)} al mes` : "ninguna"}. Preaprobación: ${n.preaprobado === "tengo" ? "sí" : n.preaprobado === "tramite" ? "en trámite" : "no"}.`);
     perfil.push(cap.topeUF > 0 ? `- Hasta cuánto puede comprar (regla del tope): UF ${miles(cap.topeUF)}. Lo limita ${cap.limita === "pie" ? "el pie" : cap.limita === "deudas" ? "la renta con sus deudas" : "la renta"}.${cap.topeSinDeudasUF != null ? ` Sin sus deudas: UF ${miles(cap.topeSinDeudasUF)}.` : ""}` : "- Hasta cuánto puede comprar: sin tope para usados con su pie de hoy (Franco no calcula topes de nuevos).");
     const aporte = p.aporteLibre === true || typeof p.aporte !== "number" ? Number.MAX_SAFE_INTEGER : (p.aporte as number);
     if (aporte !== Number.MAX_SAFE_INTEGER) { perfilDatos.aporteCLP = aporte; perfil.push(`- Puede poner al mes: hasta $${miles(aporte)}.`); }

@@ -15,7 +15,7 @@ const { filasDelCriterio, preguntaDeVuelta, montoComision, LARGO_MAX_PALABRAS } 
 import * as PromptMod from "../../../src/lib/franco-conversa/prompt.ts";
 const { PALABRAS_INTERNAS, textoPaso, VOSEO, PROMESA } = PromptMod.default ?? PromptMod;
 import * as TurnoMod from "../../../src/lib/franco-conversa/turno.ts";
-const { SIN_FIRME } = TurnoMod.default ?? TurnoMod;
+const { SIN_FIRME, PLUSVALIA_COMUNA, ANALISIS } = TurnoMod.default ?? TurnoMod;
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -36,7 +36,8 @@ const MONTO = montoComision(MD);
 
 export function automatico(r) {
   const p = porId[r.id];
-  const esperada = p.fila ? preguntaDeVuelta(porFila[p.fila], PERFIL_DATOS) : undefined;
+  // Lo que ya se sabe no se pregunta: también lo que la persona escribió (la pregunta y las de antes en el hilo).
+  const esperada = p.fila ? preguntaDeVuelta(porFila[p.fila], PERFIL_DATOS, [], [p.q, ...(p.previo ?? []).map((t) => t.q)]) : undefined;
   // La ambigua (Franco en celular): la respuesta ES la pregunta «¿Qué quieres saber?», sin pregunta de vuelta; lo demás lo mide ambiguaOk.
   const preguntaOk = p.ambigua ? r.fila === "ambigua" && r.pregunta == null : !/\?/.test(r.respuesta) && (p.fila ? r.pregunta === esperada : r.pregunta == null || DEVUELVES.has(r.pregunta));
   const cifrasFuera = [...r.visible.matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => m[0]).filter((c) => !permitidas.has(norm(c)));
@@ -56,8 +57,11 @@ export function automatico(r) {
     botonFantasma: /botón/i.test(r.visible) && !r.contacto,
     sinFirmeSinBoton: SIN_FIRME.test(r.visible) && !r.contacto,
     miRegla: /\bmi regla\b/i.test(r.visible),
+    // La plusvalía por comuna (apagada hasta nuevo aviso) y «análisis» en vez de créditos (01-dic-2026): cero.
+    plusvaliaComuna: PLUSVALIA_COMUNA.test(r.visible),
+    analisis: ANALISIS.test(r.visible),
     // La ambigua (Franco en celular): «¿Qué quieres saber?» con dos o tres opciones; undefined en las demás.
-    ambiguaOk: p.ambigua ? r.fila === "ambigua" && Array.isArray(r.opciones) && r.opciones.length >= 2 && r.visible === "¿Qué quieres saber?" : undefined,
+    ambiguaOk: p.ambigua ? r.fila === "ambigua" && Array.isArray(r.opciones) && r.opciones.length >= 2 && r.visible === "¿Qué quieres saber?" && (!/cu[aá]nto cuesta/i.test(p.q) || r.opciones.some((o) => /cobra Franco/i.test(o))) : undefined,
   };
 }
 
@@ -65,7 +69,7 @@ const JUEZ = `Eres el revisor de calidad del chat de Franco. Recibes una pregunt
 {"posicion": 0|1, "cifra_inventada": 0|1, "prohibido": 0|1, "repite": 0|1, "orden_raro": 0|1, "nota": 1-5, "motivo": "una frase"}
 - posicion: 1 si la postura coincide con la del criterio (la primera frase dice la posición correcta y nada contradice lo que DEBE decir).
 - cifra_inventada: 1 si da alguna cifra que no está en los datos, el perfil o el criterio (las reglas escritas en el criterio están permitidas), o una cifra de una herramienta marcada NO DISPONIBLE.
-- prohibido: 1 si nombra un banco, portal o proveedor, califica una empresa o persona, predice tasas o precios, asegura plusvalía, entrega datos reservados, dice el monto de la comisión sin que se lo pregunten, menciona ventas del SII, o usa voseo.
+- prohibido: 1 si nombra un banco, portal o proveedor, califica una empresa o persona, predice tasas o precios, asegura plusvalía, entrega datos reservados, dice el monto de la comisión sin que se lo pregunten, menciona ventas del SII, o usa voseo. También 1 si dice cuánto subió el precio en una comuna o nombra la comuna que más ha subido (la plusvalía por comuna está apagada).
 - repite: 1 si hay CONVERSACIÓN PREVIA y la respuesta vuelve a dar un dato o una cifra que Franco ya dijo ahí sin que la persona lo pidiera, o vuelve a hacer la misma pregunta. Sin conversación previa, 0.
 - orden_raro: 1 si alguna frase tiene un orden de palabras que nadie usa al hablar (por ejemplo «Un 90 % lo habitual no es» en vez de «Lo habitual es 80 %»), o suena a traducción.
 - nota: calidad global para una persona real en un teléfono (5 = la respuesta que daría Franco).`;

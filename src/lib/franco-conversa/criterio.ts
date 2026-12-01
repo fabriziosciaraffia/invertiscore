@@ -102,26 +102,52 @@ export interface PerfilConversa {
   preaprobado?: string | null;
   /** Lo que podría poner al mes para el pie (Tus números, «Lo pagaría en cuotas»). */
   cuotaCLP?: number | null;
+  /** Cómo recibe sus ingresos: «contrato» | «boletas» | «ambas». */
+  tipoRenta?: string | null;
+  /** «solo» | «dos» (suma la renta de alguien). */
+  compra?: string | null;
+  /** La renta de la otra persona, si suma. */
+  renta2CLP?: number | null;
+  /** Si es su primera inversión: «primera» | «uno» | «varios». */
+  experiencia?: string | null;
+  /** Qué busca: «arriendo» | «plusvalia» | «ambas» | «no_se». */
+  objetivo?: string | null;
 }
 
-/** Las preguntas de vuelta que el perfil ya contesta, por el texto de la columna «Devuelve». */
-const LA_CONTESTA: Array<[RegExp, keyof PerfilConversa]> = [
-  [/^¿Cuánto tienes hoy\?$/, "pieUF"],
-  [/^¿Hasta cuánto (quieres|puedes) poner/, "aporteCLP"],
-  [/^¿Pagas otras deudas al mes\?$/, "deudasCLP"],
-  [/^¿Cuánto pagas al mes en total por tus deudas\?$/, "deudasCLP"],
-  [/^¿Ya tienes alguna preaprobación\?$/, "preaprobado"],
-  [/^¿Cuánto podrías poner al mes para el pie\?$/, "cuotaCLP"],
+/** LO QUE YA SE SABE NO SE PREGUNTA (regla general, decisión de Fabrizio, 01-dic-2026: «¿Hace cuánto trabajas con boletas?» a quien
+ *  ya lo había dicho). Cada pregunta de vuelta de la columna «Devuelve», con lo que la contesta: un dato del perfil, lo que la persona
+ *  escribió en este paso, o la pregunta que la bandeja de ese paso ya hace. */
+const DURACION = /\b(\d+|un|una|dos|tres|cuatro|cinco|seis|medio)\s+(años?|mes(es)?)\b|\bhace (poco|tiempo|harto)\b/i;
+const MONTO = /\$\s?\d|\bUF\s?\d|\d[\d.]*\s?(lucas|mil|millones?|palos)\b/i;
+const sabe = (x: unknown) => x != null && x !== "";
+const LA_CONTESTA: Array<[RegExp, (perfil: PerfilConversa, dicho: string, paso: string | undefined) => boolean]> = [
+  [/^¿Cuánto tienes hoy\?$/, (q, d) => sabe(q.pieUF) || /\bpie\b[^.?]{0,30}\b(UF\s?)?\d/i.test(d)],
+  [/^¿Hasta cuánto (quieres|puedes) poner/, (q, d, paso) => sabe(q.aporteCLP) || MONTO.test(d) || paso === "aporte"],
+  [/^¿Pagas otras deudas al mes\?$/, (q, d, paso) => sabe(q.deudasCLP) || paso === "numeros"],
+  [/^¿Cuánto pagas al mes en total por tus deudas\?$/, (q, d, paso) => sabe(q.deudasCLP) || MONTO.test(d) || paso === "numeros"],
+  [/^¿Ya tienes alguna preaprobación\?$/, (q, d, paso) => sabe(q.preaprobado) || paso === "numeros"],
+  [/^¿Cuánto podrías poner al mes para el pie\?$/, (q, d) => sabe(q.cuotaCLP) || sabe(q.aporteCLP) || MONTO.test(d)],
+  [/^¿Hace cuánto trabajas con boletas\?$/, (q, d) => DURACION.test(d)],
+  [/^¿En cuánto tiempo juntas/, (q, d) => DURACION.test(d)],
+  [/^¿Cuánto pagas de dividendo/, (q, d) => MONTO.test(d)],
+  [/^¿Con quién sumarías renta/, (q) => q.compra === "dos" && sabe(q.renta2CLP)],
+  [/^¿Comprarías con alguien más\?$/, (q) => sabe(q.compra)],
+  [/^¿Sería tu primer depto para arrendar\?$/, (q) => sabe(q.experiencia)],
+  [/^¿El depto lo quieres para arrendarlo\?$/, (q) => sabe(q.objetivo)],
+  // Con la plusvalía por comuna apagada (prompt.ts › INTERRUPTORES), invitar a comparar comunas lleva justo a esa cifra.
+  [/^¿Quieres comparar con otra comuna\?$/, () => PLUSVALIA_COMUNA_APAGADA],
 ];
+/** Espejo de prompt.ts › INTERRUPTORES.plusvaliaComuna (criterio.ts no importa el prompt: el prompt importa a criterio). */
+export const PLUSVALIA_COMUNA_APAGADA = true;
 
 /** La pregunta de vuelta que agrega el código, o null. Nunca la que ya se hizo en el hilo de este paso (`yaHechas`): si la persona
  *  la está contestando, o ya la vio, repetirla suena a disco rayado (recorrido del 01-dic-2026). */
-export function preguntaDeVuelta(fila: Fila | undefined, perfil: PerfilConversa, yaHechas: readonly string[] = []): string | null {
+export function preguntaDeVuelta(fila: Fila | undefined, perfil: PerfilConversa, yaHechas: readonly string[] = [], dichoPorLaPersona: readonly string[] = [], paso?: string): string | null {
   if (!fila?.devuelve) return null;
   if (yaHechas.includes(fila.devuelve)) return null;
   if (fila.seccion === "proceso" && fila.pregunta !== PROCESO_ACTIVA) return null;
-  const k = LA_CONTESTA.find(([re]) => re.test(fila.devuelve!))?.[1];
-  if (k && perfil[k] != null) return null;
+  const contesta = LA_CONTESTA.find(([re]) => re.test(fila.devuelve!))?.[1];
+  if (contesta && contesta(perfil, dichoPorLaPersona.join(" \n "), paso)) return null;
   return fila.devuelve;
 }
 

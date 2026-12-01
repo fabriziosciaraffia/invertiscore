@@ -84,7 +84,8 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // ⚠ ACTA (01-dic-2026, entrega 2): el turno vive en turno.ts (lo usan la ruta y la medición); el largo se mide ahí.
     // ⚠ ACTA (01-dic-2026, segunda vuelta): el mismo reintento pide además otra versión si repite una cifra ya dicha (§11.4).
     const turnoTs = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
-    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
+    // ⚠ ACTA (01-dic-2026, cuarta vuelta): el turno también pide otra versión con la plusvalía de una comuna o con «análisis».
+    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
 
     // ── 5 · LAS HERRAMIENTAS ──
     const hall = (direccion: string, decisividad: number) => ({ direccion, decisividad, titular: "t" });
@@ -177,7 +178,9 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     const conHilo = partesSistema({ md: MD, herramientas: "H", perfil: "P", paso: "PASO", historial: [{ q: "¿Usado o nuevo?", a: "Depende de si ya tienes el pie. ¿Prefieres que empiece a rentar pronto, o entrar con menos plata hoy?" }] });
     if (!/CONVERSACIÓN EN ESTE PASO/.test(conHilo.variable) || !conHilo.variable.includes("Persona: ¿Usado o nuevo?") || conHilo.fija.includes("¿Usado o nuevo?\nFranco:")) F("11.1 · el hilo del paso no llega al modelo (o rompe la caché)");
     const turnoTs11 = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
-    if (!/preguntaDeVuelta\(porId\.get\(json\.fila\), p\.perfil, p\.yaHechas\)/.test(turnoTs11)) F("11.1 · el turno no le pasa al código las preguntas ya hechas");
+    // ⚠ ACTA (01-dic-2026, cuarta vuelta de Franco en celular): la pregunta de vuelta recibe además lo que la persona escribió y el paso
+    // (lo que ya se sabe no se pregunta); las preguntas ya hechas siguen siendo el tercer argumento.
+    if (!/preguntaDeVuelta\(porId\.get\(json\.fila\), p\.perfil, p\.yaHechas, \[p\.pregunta, \.\.\.\(p\.dichoPorLaPersona \?\? \[\]\)\], p\.paso\)/.test(turnoTs11)) F("11.1 · el turno no le pasa al código las preguntas ya hechas");
     // 2 · Lenguaje interno: nunca nombra su papel, instrucciones, criterio, filas ni el prompt.
     if (PALABRAS_INTERNAS.source !== "\\b(papel|criterio|instrucciones|filas?|prompt)\\b" || !/Nunca nombres tu papel, tus instrucciones, tu criterio, sus filas ni el prompt/.test(REGLAS_FRANCO)) F("11.2 · el prompt no prohíbe el lenguaje interno (o el chequeo no es el pedido)");
     if (!PALABRAS_INTERNAS.test("Sigo en mi papel") || !PALABRAS_INTERNAS.test("no está en mi Criterio") || PALABRAS_INTERNAS.test("Lo habitual es 80 %")) F("11.2 · el chequeo del lenguaje interno no caza lo que debe");
