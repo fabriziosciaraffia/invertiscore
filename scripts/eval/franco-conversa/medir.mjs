@@ -23,65 +23,27 @@ const VUELTAS = Number(process.argv[2] ?? 2);
 const QUE = (process.argv[3] ?? "sonnet").split(",");
 const REINTENTOS_LARGO = 2;
 
-export const REGLAS = `Eres Franco, el asistente de refranco.ai. Ayudas a una persona a encontrar un departamento usado en Santiago que convenga como inversión. Respondes SOLO desde «El criterio de Franco» (abajo) y desde el perfil y las herramientas que vienen después. No usas lo que sabes en general.
+import * as PromptMod from "../../../src/lib/franco-conversa/prompt.ts";
+// El MISMO prompt que usa la ruta del chat (entrega 2, 01-dic-2026): lo que se mide es lo que sale.
+const { partesSistema, ESQUEMA_RESPUESTA, MODELO_CHAT } = PromptMod.default ?? PromptMod;
+const PARTES = partesSistema({ md: MD, herramientas: HERRAMIENTAS, perfil: PERFIL, paso: PASO });
+export const SISTEMA = `${PARTES.fija}\n\n${PARTES.variable}`;
 
-CÓMO RESPONDES. Devuelves un JSON con dos campos:
-- "fila": el id entre corchetes de la fila del criterio que responde la pregunta (por ejemplo "F27"). Si ninguna fila de Posiciones, El proceso o Sobre Franco responde, "ninguna".
-- "respuesta": lo que le dices a la persona, en un solo párrafo, sin listas, sin títulos y sin negritas, en este orden:
-  1. La posición en la primera frase: la primera frase de la fila, dicha para esta persona. Nunca «depende» a secas: si depende, di de qué.
-  2. El porqué, con un número que venga de las herramientas, del perfil o de una regla del criterio.
-  3. Qué harías tú, como una regla que la persona pueda aplicar.
-  NO hagas preguntas ni termines con una: la pregunta de vuelta la agrega el sistema. No digas «sigamos», «volvamos» ni nada del recorrido: la pantalla la devuelve sola.
-  Máximo ${LARGO_MAX_PALABRAS - 12} palabras. La fila es todo lo que sabes del tema, no un texto para recitar: elige lo que más le sirve a esta persona.
-
-CIFRAS: solo las de las herramientas, las del perfil o las reglas escritas en el criterio. Dilas tal como vienen: no hagas cuentas nuevas con ellas (sumas, multiplicaciones, totales); si hace falta un total que no viene, explica la regla sin el número. Si una herramienta dice NO DISPONIBLE, no des esa cifra: explica sin números. Las cifras del mercado se dicen como «lo habitual», no como regla fija; manda lo que le apruebe su banco.
-NUNCA: nombrar bancos, portales ni proveedores; calificar empresas, corredores, inmobiliarias ni personas; predecir tasas, precios o fechas; asegurar plusvalía, arriendo o rentabilidad; entregar la dirección exacta, el enlace del aviso o datos de quien vende; presentar, aceptar o firmar nada por la persona; usar la frase «asesoría de inversión»; decir el monto de la comisión si el sistema no te lo da en el turno.
-Si la pregunta no está en el criterio ni en las herramientas, di «Para eso no tengo una respuesta firme», no inventes y ofrece hablar con una persona de Franco. Si no tiene nada que ver con deptos, responde en una línea que no es lo tuyo.
-La sección «El proceso» está en pausa: salvo «¿Qué me va a pedir el banco?», di que eso lo ve una persona del equipo y ofrece el contacto.
-La primera vez que uses un término del glosario, explícalo con su definición en fácil.
-Español de Chile, tuteo neutro, sin voseo y sin chilenismos. Separador de miles con punto y «UF 2.450».`;
-
-export const SISTEMA = `${REGLAS}\n\n<criterio>\n${bloqueCriterio(MD)}\n</criterio>\n\n${PERFIL}\n\n${HERRAMIENTAS}\n\n${PASO}`;
-
-const ESQUEMA = { type: "object", properties: { fila: { type: "string" }, respuesta: { type: "string" } }, required: ["fila", "respuesta"], additionalProperties: false };
+const ESQUEMA = ESQUEMA_RESPUESTA;
 
 const MODELOS = {
-  sonnet: { id: "claude-sonnet-5-5", thinking: { type: "between_tools" }, precio: { in: 2, out: 10, w: 2.5, r: 0.10 } },
+  sonnet: { id: MODELO_CHAT, thinking: { type: "between_tools" }, precio: { in: 2, out: 10, w: 2.5, r: 0.10 } },
   haiku: { id: "claude-haiku-5-5", thinking: { type: "disabled" }, precio: { in: 0.10, out: 0.50, w: 0.125, r: 0.01 } },
 };
 
-const costoDe = (u, p) => ((u.input_tokens * p.in) + (u.output_tokens * p.out) + ((u.cache_creation_input_tokens ?? 0) * p.w) + ((u.cache_read_input_tokens ?? 0) * p.r)) / 1e6;
+import * as TurnoMod from "../../../src/lib/franco-conversa/turno.ts";
+const { ejecutarTurno } = TurnoMod.default ?? TurnoMod;
 
-async function llamar(m, mensajes) {
-  const t0 = performance.now();
-  const fin = await client.messages.create({
-    model: m.id, max_tokens: 700, thinking: m.thinking,
-    output_config: { format: { type: "json_schema", schema: ESQUEMA } },
-    system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }],
-    messages: mensajes,
-  });
-  const texto = fin.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  return { json: JSON.parse(texto), usage: fin.usage, ms: performance.now() - t0, stop: fin.stop_reason, texto };
-}
-
-/** Un turno completo: el modelo, la pregunta de vuelta por código y, si se pasa de largo, otra versión más corta. */
+/** Un turno completo: EL MISMO de la ruta del chat (src/lib/franco-conversa/turno.ts). */
 export async function turno(m, q) {
-  const aviso = preguntaPorMonto(q) ? avisoComision(MD) : null;
-  const contenido = aviso ? `${q}\n\n[Sistema: ${aviso}]` : q;
-  const mensajes = [{ role: "user", content: contenido }];
-  let costo = 0, ms = 0, intentos = 0, r, pregunta, visible;
-  for (;;) {
-    intentos++;
-    r = await llamar(m, mensajes);
-    costo += costoDe(r.usage, m.precio); ms += r.ms;
-    pregunta = preguntaDeVuelta(porFila[r.json.fila], PERFIL_DATOS);
-    visible = armarRespuesta(r.json.respuesta, pregunta);
-    const n = palabras(visible);
-    if (n <= LARGO_MAX_PALABRAS || intentos > REINTENTOS_LARGO) break;
-    const max = LARGO_MAX_PALABRAS - (pregunta ? palabras(pregunta) : 0) - 4;
-    mensajes.push({ role: "assistant", content: r.texto }, { role: "user", content: `Tu respuesta tiene ${palabras(r.json.respuesta)} palabras. Escríbela de nuevo en ${max} palabras como máximo: deja la posición y lo que más le sirve a esta persona. Misma fila, mismo formato JSON.` });
-  }
-  return { fila: r.json.fila, clave: porFila[r.json.fila]?.clave ?? r.json.fila, respuesta: r.json.respuesta, pregunta, visible, palabras: palabras(visible), intentos, costo, ms, usage: r.usage, comision: !!aviso };
+  const t0 = performance.now();
+  const r = await ejecutarTurno({ cliente: client, md: MD, partes: PARTES, pregunta: q, perfil: PERFIL_DATOS, modelo: m.id });
+  return { ...r, costo: r.costoUSD, ms: performance.now() - t0 };
 }
 
 async function enTandas(items, n, f) {

@@ -144,3 +144,13 @@ export function siguienteTramo(universo: readonly Candidato[], perfil: PerfilTre
   const hoy = universoDe(universo, perfil).length;
   return { hoy, conMas: topeNuevoUF == null ? null : universoDe(universo, { ...perfil, topeUF: topeNuevoUF }).length };
 }
+
+/** El plazo de la máscara (30, 25, 20 o 15) para un plazo en años. */
+export const plazoMascara = (plazo: number): 30 | 25 | 20 | 15 => (plazo >= 30 ? 30 : plazo >= 25 ? 25 : plazo >= 20 ? 20 : 15);
+
+/** Cuántos usados que convienen le alcanzan, con la MISMA cuenta del contador del mapa (Comprar a su plazo y precio bajo el tope), hoy
+ *  y con el tope del siguiente tramo de pie. Puro. */
+export function alcanzanEnMapa(universo: readonly Candidato[], plazo: 30 | 25 | 20 | 15, topeUF: number, topeNuevoUF: number | null): { hoy: number; conMas: number | null } {
+  const cuenta = (t: number) => universo.filter((c) => c.comprar[plazo] && c.precioUF <= t).length;
+  return { hoy: cuenta(topeUF), conMas: topeNuevoUF == null ? null : cuenta(topeNuevoUF) };
+}

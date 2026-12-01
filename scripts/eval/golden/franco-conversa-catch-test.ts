@@ -19,8 +19,13 @@ import {
   LARGO_MAX_PALABRAS, PROCESO_ACTIVA,
 } from "../../../src/lib/franco-conversa/criterio";
 import { puntoDebilDe } from "../../../src/lib/franco-conversa/herramienta-depto";
-import { brechaPorComuna, plusvaliaComuna, redondeoHaciaAbajo, rindeComunas, BRECHA, type AvisoBrecha } from "../../../src/lib/franco-conversa/herramienta-comuna";
+import { alcanzanEnMapa, brechaPorComuna, plusvaliaComuna, redondeoHaciaAbajo, rindeComunas, BRECHA, type AvisoBrecha } from "../../../src/lib/franco-conversa/herramienta-comuna";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
+import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
+import { ASESORIA_COPY } from "../../../src/lib/asesoria/copy";
+import {
+  REGLAS_FRANCO, sistemaFranco, INTERRUPTORES, sinDatos, TOPES_PREGUNTAS, LIMITE_MS, MAX_LARGO_PREGUNTA, respuestaParcial, MODELO_CHAT,
+} from "../../../src/lib/franco-conversa/prompt";
 import type { FullAnalysisResult } from "../../../src/lib/types";
 
 const RAIZ = join(__dirname, "../../..");
@@ -33,7 +38,8 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
   try {
     // ── 1 · EL CRITERIO ──
     const filas = filasDelCriterio(MD);
-    if (filas.length !== 41) F(`1 · el criterio no tiene 41 filas de preguntas (${filas.length})`);
+    // ⚠ ACTA (01-dic-2026, entrega 2): 42 filas con «¿Y si no tengo pie?» (el mismo texto de Tus números).
+    if (filas.length !== 42) F(`1 · el criterio no tiene 42 filas de preguntas (${filas.length})`);
     if (filas.some((f, i) => f.id !== `F${String(i + 1).padStart(2, "0")}`)) F("1 · los ids no son neutros y correlativos (F01…)");
     const por = (clave: string) => filas.find((f) => f.clave === clave);
     if (por("partir-01")?.pregunta !== "¿Usado o nuevo?" || por("partir-01")?.devuelve !== "¿Prefieres que empiece a rentar pronto, o entrar con menos plata hoy?") F("1 · la fila «¿Usado o nuevo?» no está con su pregunta de vuelta");
@@ -73,8 +79,9 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // ── 4 · EL LARGO ──
     if (LARGO_MAX_PALABRAS !== 80) F("4 · el límite no es 80 palabras");
     if (palabras(" uno  dos\ntres ") !== 3) F("4 · las palabras no se cuentan bien");
-    const medir = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/medir.mjs"), "utf8");
-    if (!/const n = palabras\(visible\);/.test(medir) || !/if \(n <= LARGO_MAX_PALABRAS \|\| intentos > REINTENTOS_LARGO\) break;/.test(medir)) F("4 · la medición no cuenta el largo con la pregunta o no pide otra versión");
+    // ⚠ ACTA (01-dic-2026, entrega 2): el turno vive en turno.ts (lo usan la ruta y la medición); el largo se mide ahí.
+    const turnoTs = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
+    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/if \(palabras\(visible\) <= LARGO_MAX_PALABRAS \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
 
     // ── 5 · LAS HERRAMIENTAS ──
     const hall = (direccion: string, decisividad: number) => ({ direccion, decisividad, titular: "t" });
@@ -103,6 +110,59 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     const rc = rindeComunas(u, 40_000);
     if (rc.porComuna["A"]?.convienen !== 20 || rc.porComuna["B"]?.convienen !== 10 || rc.porComuna["B"]?.capRatePct !== null || rc.porComuna["A"]?.capRatePct !== 6) F(`5 · cap rate o convienen por comuna mal calculados (${JSON.stringify(rc.porComuna)})`);
     if (rc.dondeMasRinde?.comuna !== "A" || rc.porDormitorios[1]?.n !== 20 || rc.porDormitorios[2]) F("5 · donde más rinde o el cap rate por dormitorios mal calculados");
+    // El siguiente tramo se cuenta como el contador del mapa: Comprar a su plazo y precio bajo el tope (sin las reglas del perfil).
+    const am = alcanzanEnMapa([...u, { ...cand("C", 3000, 100_000, 2, 0), comprar: { 30: false, 25: true, 20: true, 15: true } } as unknown as Candidato], 30, 2500, 3500);
+    if (am.hoy !== 30 || am.conMas !== 30 || alcanzanEnMapa(u, 30, 1000, null).hoy !== 0) F(`5 · el siguiente tramo no se cuenta como el contador del mapa (${JSON.stringify(am)})`);
+
+    // ── 6 · EL CRITERIO TIENE LA RESPUESTA DE PIE EN CUOTAS (la misma de Tus números) ──
+    const cuotas = filas.find((f) => f.pregunta === "¿Y si no tengo pie? ¿Puedo pagarlo en cuotas?");
+    if (!cuotas || cuotas.seccion !== "partir" || cuotas.devuelve !== "¿Cuánto podrías poner al mes para el pie?") F("6 · falta la fila de pie en cuotas (o su pregunta de vuelta)");
+    const lineaCuotas = MD.split(/\r?\n/).find((l) => l.startsWith("| ¿Y si no tengo pie?")) ?? "";
+    if (!lineaCuotas.includes("En un nuevo, la entrada depende de las condiciones de cada proyecto") || !lineaCuotas.includes("guardo tu cuota y te aviso cuando tenga proyectos que te calcen") || !ASESORIA_COPY.cuotasNuevos.sinCuota.startsWith("En un nuevo, la entrada depende de las condiciones de cada proyecto")) F("6 · la fila de pie en cuotas no dice lo mismo que Tus números");
+    if (preguntaDeVuelta(cuotas, { cuotaCLP: 200_000 }) !== null || preguntaDeVuelta(cuotas, {}) !== "¿Cuánto podrías poner al mes para el pie?") F("6 · pregunta la cuota aunque Tus números ya la tiene");
+
+    // ── 7 · EL PROMPT ES UNO SOLO (la ruta y la medición usan el mismo) y los interruptores van apagados ──
+    if (MODELO_CHAT !== "claude-sonnet-5-5") F("7 · el chat no usa Sonnet 5.5");
+    if (CRITERIO_MD !== MD.split(String.fromCharCode(13)).join("")) F("7 · el criterio que viaja con la ruta (criterio-md.ts) no es el del .md: corre scripts/franco-conversa/generar-criterio-md.mjs");
+    if (INTERRUPTORES.ventasSII !== false || INTERRUPTORES.bonoPieRecalculo !== false) F("7 · un interruptor (ventas del SII o bono pie) está prendido");
+    const sis = sistemaFranco({ md: MD, herramientas: "HERR", perfil: "PERF", paso: "PASO" });
+    if (!sis.startsWith(REGLAS_FRANCO) || !sis.includes("<criterio>") || /2 % \+ IVA/.test(sis) || !sis.includes("HERR") || !sis.includes("PERF")) F("7 · el sistema no son las reglas + el criterio sin el monto + herramientas y perfil");
+    if (!/ventas_reales_sii: NO CARGADAS/.test(sis) || !/recalculo_con_y_sin_bono_pie: NO DISPONIBLE/.test(sis)) F("7 · el sistema no dice que los interruptores están apagados");
+    if (/asesoría de inversión/i.test(REGLAS_FRANCO.replace("«asesoría de inversión»", ""))) F("7 · el prompt usa «asesoría de inversión»");
+    const medir7 = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/medir.mjs"), "utf8");
+    if (!/partesSistema|sistemaFranco/.test(medir7) || /export const REGLAS = `/.test(medir7) || !/ejecutarTurno/.test(medir7)) F("7 · la medición no usa el mismo prompt y el mismo turno que la ruta");
+
+    // ── 8 · NADA IDENTIFICABLE AL PROVEEDOR; TOPES; 8 SEGUNDOS ──
+    const crudo = "Soy Ana, mi rut es 12.345.678-9, escríbeme a ana.perez@correo.cl o al +56 9 8765 4321. Tengo UF 600 de pie.";
+    const limpio = sinDatos(crudo);
+    if (/12\.345\.678-9|ana\.perez@correo\.cl|8765 4321/.test(limpio) || !/UF 600/.test(limpio)) F(`8 · sinDatos deja pasar un dato identificable (o borra una cifra útil): «${limpio}»`);
+    if (TOPES_PREGUNTAS.porHoraDispositivo !== 20 || TOPES_PREGUNTAS.porDiaDispositivo !== 60 || TOPES_PREGUNTAS.porHoraIp !== 60) F("8 · los topes por dispositivo no son 20 por hora y 60 al día (60 por hora por IP)");
+    if (LIMITE_MS !== 8000 || MAX_LARGO_PREGUNTA !== 300) F("8 · el límite no es 8 s (o la pregunta pasa de 300 caracteres)");
+    if (respuestaParcial('{"fila":"F27","respuesta":"Hola, \\"Franco\\"') !== 'Hola, "Franco"' || respuestaParcial('{"fila":"F2') !== "") F("8 · la respuesta no se lee mientras llega");
+    const ruta = readFileSync(join(RAIZ, "src/app/api/asesoria/preguntar/route.ts"), "utf8");
+    if (!/accesoAsesoriaDe\(/.test(ruta) || !/if \(!acceso\.habilitada \|\| !acceso\.prueba\) return NextResponse\.json\(\{ error: "no-existe" \}, \{ status: 404 \}\);/.test(ruta)) F("8 · la ruta no se cierra fuera de los dispositivos habilitados (modo lista)");
+    if (!/const pregunta = sinDatos\(/.test(ruta) || /user\.id[^\n]*messages|email[^\n]*messages/.test(ruta)) F("8 · la pregunta no pasa por sinDatos (o algo de la cuenta viaja al modelo)");
+    if (!/setTimeout\(\(\) => corte\.abort\(\), LIMITE_MS\)/.test(ruta) || !/topePreguntas\(/.test(ruta)) F("8 · la ruta no corta a los 8 s o no aplica los topes");
+    if (!/sin_respuesta: sinRespuesta/.test(ruta) || !/pregunta: sinRespuesta \? pregunta : null/.test(ruta)) F("8 · las preguntas sin respuesta no quedan anotadas (o se guarda el texto de todas)");
+    const mig = readFileSync(join(RAIZ, "supabase/migrations/20261201_franco_preguntas.sql"), "utf8");
+    if (!/create table if not exists public\.franco_preguntas/.test(mig) || !/enable row level security/.test(mig) || !/revoke all on public\.franco_preguntas from anon, authenticated/.test(mig)) F("8 · la tabla de preguntas no tiene RLS o queda abierta");
+
+    // ── 9 · LA PANTALLA: solo en modo lista, campo fijo, respuesta en vivo, nunca pegada ──
+    const app = readFileSync(join(RAIZ, "src/app/explorar/asesoria/asesoria.tsx"), "utf8");
+    if (!/\{prueba && charlaVisible && <Preguntar/.test(app)) F("9 · el campo aparece fuera de los dispositivos habilitados");
+    const preg = (app.split("function Preguntar(")[1] ?? "").split("\nfunction ")[0];
+    if (!/maxLength=\{MAX_LARGO_PREGUNTA\}/.test(preg) || !/data-asesoria="preguntar"/.test(preg) || !/placeholder=\{C\.charla\.campo\}/.test(preg)) F("9 · el campo «Pregúntale a Franco» no está como se pidió");
+    if (ASESORIA_COPY.charla.campo !== "Pregúntale a Franco" || !ASESORIA_COPY.charla.noPude.startsWith("No pude responder ahora")) F("9 · los textos del chat no son los aprobados");
+    if (!/window\.setTimeout\(\(\) => corte\.abort\(\), LIMITE_MS \+ 1000\)/.test(app) || !/C\.charla\.noPude/.test(app) || !/C\.charla\.escribiendo/.test(app)) F("9 · la pantalla no muestra que Franco responde, o puede quedar pegada");
+    const css = readFileSync(join(RAIZ, "src/app/explorar/asesoria/asesoria.css"), "utf8");
+    if (!/\.as-preguntar input \{[^}]*font-size: 16px;/.test(css)) F("9 · el campo hace zoom en iPhone (menos de 16 px)");
+    if (!/\.as-conv > \.as-charla \{ order: 99; \}/.test(css)) F("9 · el hilo puede quedar a mitad del chat (sin order al final)");
+
+    // ── 10 · PREGUNTAS SIN RESPUESTA EN EL ADMIN; EL SET COMO GATE ──
+    const adm = readFileSync(join(RAIZ, "src/app/admin/asesoria/page.tsx"), "utf8");
+    if (!/data-admin="preguntas-sin-respuesta"/.test(adm) || !/\.eq\("sin_respuesta", true\)/.test(adm)) F("10 · el admin no lista las preguntas sin respuesta");
+    const pkg = JSON.parse(readFileSync(join(RAIZ, "package.json"), "utf8")) as { scripts: Record<string, string> };
+    if (!/franco-conversa\/gate\.mjs/.test(pkg.scripts["gate:franco-conversa"] ?? "")) F("10 · el set no es un gate (npm run gate:franco-conversa)");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }
@@ -121,3 +181,8 @@ if (require.main === module) runFrancoConversa().then((r) => process.exit(r.hard
 // ordenar; el cap rate aunque no sea adverso (salió VERDE la primera vez: el fixture no tenía un favorable más pesado que el adverso;
 // se reescribió y quedó rojo); la brecha con 1 aviso; la brecha con avisos fuera de 25–90 m²; los 5 años sin serie; el redondeo al más
 // cercano; la mediana con menos de 15; el largo sin «unas 80 palabras» en el criterio; la medición sin pedir otra versión.
+// Entrega 2 (01-dic-2026), §6–§10: escritas EN ROJO antes del código (el tier no cargaba sin prompt.ts) y 16 mutaciones, las 16 en
+// ROJO: un interruptor prendido; sinDatos sin RUT; 15 s en vez de 8; otro modelo; la respuesta en vivo sin decodificar; la ruta abierta
+// fuera del modo lista; la pregunta sin sinDatos; el texto de toda pregunta guardado; el campo para todos; el corte del navegador a 60 s;
+// el hilo sin «order»; el campo a 14 px; el admin sin filtrar las sin respuesta; la cuota de Tus números sin apagar su pregunta; el
+// siguiente tramo sin el plazo; el criterio del bundle distinto del .md.

@@ -90,6 +90,8 @@ export interface PerfilConversa {
   deudasCLP?: number | null;
   /** «tengo» | «tramite» | «no». */
   preaprobado?: string | null;
+  /** Lo que podría poner al mes para el pie (Tus números, «Lo pagaría en cuotas»). */
+  cuotaCLP?: number | null;
 }
 
 /** Las preguntas de vuelta que el perfil ya contesta, por el texto de la columna «Devuelve». */
@@ -99,6 +101,7 @@ const LA_CONTESTA: Array<[RegExp, keyof PerfilConversa]> = [
   [/^¿Pagas otras deudas al mes\?$/, "deudasCLP"],
   [/^¿Cuánto pagas al mes en total por tus deudas\?$/, "deudasCLP"],
   [/^¿Ya tienes alguna preaprobación\?$/, "preaprobado"],
+  [/^¿Cuánto podrías poner al mes para el pie\?$/, "cuotaCLP"],
 ];
 
 /** La pregunta de vuelta que agrega el código, o null. */

@@ -139,6 +139,14 @@ export const ASESORIA_COPY = {
     sinCuota: "En un nuevo, la entrada depende de las condiciones de cada proyecto y el pie se paga en cuotas: dime cuánto podrías poner al mes y te aviso cuando tenga proyectos que te calcen.",
     volver: "Volver a Tus números",
   },
+  // FRANCO CONVERSA (entrega 2, 01-dic-2026): el campo al pie del chat y lo que dice mientras responde o si no puede.
+  charla: {
+    campo: "Pregúntale a Franco",
+    enviar: "Enviar pregunta",
+    escribiendo: "Franco está escribiendo…",
+    noPude: "No pude responder ahora. Sigamos con tu recorrido; pregúntame de nuevo en un rato.",
+    tope: "Por hoy ya me hiciste muchas preguntas. Sigamos con tu recorrido; mañana te sigo respondiendo.",
+  },
   // P5 · al mes
   alMes: {
     // LA BUENA NOTICIA (C7 y lámina 4, 27-nov-2026): si con 0 al mes calzan al menos 8 de cada 10 de los que le alcanzan.

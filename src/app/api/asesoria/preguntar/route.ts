@@ -1,0 +1,72 @@
+import { NextResponse } from "next/server";
+import Anthropic from "@anthropic-ai/sdk";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+import { captureApiError } from "@/lib/observabilidad";
+import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
+import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
+import { sesionAsesoria } from "@/lib/asesoria/servidor";
+import { CRITERIO_MD } from "@/lib/franco-conversa/criterio-md";
+import { LIMITE_MS, MAX_LARGO_PREGUNTA, partesSistema, sinDatos } from "@/lib/franco-conversa/prompt";
+import { ejecutarTurno } from "@/lib/franco-conversa/turno";
+import { datosParaFranco, textoPaso } from "@/lib/franco-conversa/datos-servidor";
+import { anotarPregunta, topePreguntas } from "@/lib/franco-conversa/topes-servidor";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/asesoria/preguntar (Franco conversa, entrega 2, 01-dic-2026). «Pregúntale a Franco» en la asesoría: SOLO para los
+// dispositivos habilitados (modo lista: `acceso.prueba`); para los demás, 404. Con tope por dispositivo y por IP. La pregunta pasa por
+// sinDatos (correos, RUT y teléfonos fuera) y al modelo no viaja nada de la cuenta: solo los números de Tus números y las cifras del
+// motor. Responde en líneas JSON: {t:"delta", texto} mientras llega, {t:"fin", visible, pregunta, reemplazada} al final, o {t:"error"}.
+// A los 8 segundos se corta: la pantalla dice que no pudo y el recorrido sigue.
+// ─────────────────────────────────────────────────────────────────────────────
+export const maxDuration = 30;
+
+export async function POST(request: Request) {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const huella = huellaDeRequest(request);
+  const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user?.id ?? null });
+  if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
+  const b = (await request.json().catch(() => ({}))) as { pregunta?: unknown; paso?: unknown; numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown };
+  const pregunta = sinDatos(String(b.pregunta ?? "").slice(0, MAX_LARGO_PREGUNTA));
+  if (pregunta.length < 2) return NextResponse.json({ error: "pregunta" }, { status: 400 });
+  const paso = typeof b.paso === "string" ? b.paso.slice(0, 20) : "asesoria";
+  const admin = createServiceClient();
+  const sesion = sesionAsesoria(user?.id ?? null, huella.dispositivo);
+  try {
+    if (!(await topePreguntas(admin, { sesion, ip: huella.ip }))) return NextResponse.json({ error: "tope" }, { status: 429 });
+  } catch (e) {
+    captureApiError(e, { ruta: "POST /api/asesoria/preguntar", operacion: "tope", userId: null });
+    return NextResponse.json({ error: "interno" }, { status: 500 });
+  }
+
+  const enc = new TextEncoder();
+  const t0 = Date.now();
+  const cuerpo = new ReadableStream<Uint8Array>({
+    async start(ctrl) {
+      const enviar = (x: unknown) => ctrl.enqueue(enc.encode(`${JSON.stringify(x)}\n`));
+      const corte = new AbortController();
+      const reloj = setTimeout(() => corte.abort(), LIMITE_MS);
+      try {
+        const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas });
+        const partes = partesSistema({ md: CRITERIO_MD, herramientas: datos.herramientas, perfil: datos.perfil, paso: textoPaso(paso) });
+        let ultimo = "";
+        const r = await ejecutarTurno({
+          cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, partes, pregunta, perfil: datos.perfilDatos, signal: corte.signal,
+          alDelta: (t) => { if (t && t !== ultimo) { ultimo = t; enviar({ t: "delta", texto: t }); } },
+        });
+        enviar({ t: "fin", visible: r.visible, pregunta: r.pregunta, reemplazada: r.reemplazada });
+        const sinRespuesta = r.sinRespuesta;
+        await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso, fila: r.clave, sin_respuesta: sinRespuesta, pregunta: sinRespuesta ? pregunta : null, costo_usd: Math.round(r.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
+      } catch (e) {
+        enviar({ t: "error", motivo: corte.signal.aborted ? "tiempo" : "fallo" });
+        if (!corte.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/preguntar", operacion: "turno", userId: null });
+        await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso, fila: corte.signal.aborted ? "tiempo" : "error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
+      } finally {
+        clearTimeout(reloj);
+        ctrl.close();
+      }
+    },
+  });
+  return new Response(cuerpo, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
+}

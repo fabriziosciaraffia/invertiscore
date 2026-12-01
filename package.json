@@ -10,6 +10,7 @@
     "audit:attractors": "tsx scripts/audit-attractors.ts",
     "typecheck:scripts": "tsc --noEmit -p tsconfig.scripts.json",
     "gate:invierte-b4": "node --env-file=.env.local --import tsx scripts/eval/invierte-b4-recorrido.ts",
+    "gate:franco-conversa": "node --env-file=.env.local --import tsx scripts/eval/franco-conversa/gate.mjs",
     "gate:invierte-b4-seguros": "node --env-file=.env.local --import tsx scripts/eval/invierte-b4-recorrido-seguros.ts"
   },
   "dependencies": {

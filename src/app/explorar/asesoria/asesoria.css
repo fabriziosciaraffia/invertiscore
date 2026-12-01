@@ -248,3 +248,15 @@ a.as-principal { text-decoration: none; }
 .as-monto input:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 1px; }
 .as-monto span { font-size: 12px; color: var(--franco-text-muted); white-space: nowrap; }
 @media (max-width: 767px) { .as-monto input { min-height: 44px; } }
+/* FRANCO CONVERSA (entrega 2, 01-dic-2026): el campo fijo al pie del chat, bajo los botones del paso, y el hilo dentro del chat. */
+.as-preguntar { display: flex; align-items: center; gap: 6px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--franco-border); background: var(--franco-card); }
+.as-preguntar input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--franco-border); border-radius: 22px; background: var(--franco-bg); color: var(--franco-text); font-family: inherit; font-size: 16px; }
+.as-preguntar input:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 1px; }
+.as-preguntar button { flex: 0 0 44px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--franco-text); color: var(--franco-bg); font-size: 18px; font-weight: 700; cursor: pointer; }
+.as-preguntar button:disabled { opacity: 0.35; cursor: default; }
+.as-charla { display: flex; flex-direction: column; gap: 8px; }
+.as-charla-par { display: flex; flex-direction: column; gap: 8px; }
+.as-yo { align-self: flex-end; max-width: 280px; margin: 0; padding: 10px 12px; border-radius: 14px 14px 4px 14px; background: var(--franco-text); color: var(--franco-bg); font-size: 14px; line-height: 1.4; }
+.as-bf[data-asesoria="charla-escribiendo"] { color: var(--franco-text-muted); }
+/* El hilo SIEMPRE al final del chat del paso: React agrega después lo que llega tarde (la cifra de usados) y quedaba bajo el hilo. */
+.as-conv > .as-charla { order: 99; }

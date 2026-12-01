@@ -16,6 +16,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import "./asesoria.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
 import type { PinMapa } from "@/lib/explorar/portal";
 import type { ConteoClases } from "@/lib/explorar/mapa-todos";
@@ -395,6 +397,55 @@ export function Asesoria(p: {
     cambiar((x) => ({ ...x, interesNuevos: true, aporte: x.aporte ?? 0, aporteLibre: true, donde: x.donde ?? { modo: "metro", comunas: [] }, lupa: x.lupa ?? "prefiero", registroPedido: p.sinCuenta, paso: p.sinCuenta ? x.paso : "cierre" }));
     if (p.sinCuenta) registrar();
   };
+  // ── FRANCO CONVERSA (entrega 2, 01-dic-2026): «Pregúntale a Franco», solo en los dispositivos habilitados (modo lista). La respuesta
+  // es un mensaje más del chat, escrito mientras llega; al terminar, el paso sigue ahí con su pregunta y sus botones. A los 8 s (más
+  // uno de margen) se corta: Franco dice que no pudo y el recorrido sigue. Los botones del paso no pasan por la IA.
+  const [charla, setCharla] = useState<Array<{ id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error" }>>([]);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const charlaVisible = !!e && visible === "abierta" && e.paso !== "perfil" && e.paso !== "cierre";
+  useEffect(() => { setCharla([]); }, [e?.paso]);
+  // El hilo va DENTRO del chat del paso (al final de su .as-conv), no en otra caja: así se lee como una conversación.
+  useEffect(() => {
+    const conv = hojaRef.current?.querySelector<HTMLElement>(".as-conv");
+    if (!conv) { setHost(null); return; }
+    let div = conv.querySelector<HTMLElement>(":scope > .as-charla");
+    if (!div) { div = document.createElement("div"); div.className = "as-charla"; conv.appendChild(div); }
+    setHost(div);
+  }, [e?.paso, numerosAbiertos, visible, charla.length]);
+  const preguntar = async (q: string) => {
+    if (!e) return;
+    const id = Date.now();
+    setCharla((xs) => [...xs, { id, q, a: "", estado: "escribiendo" }]);
+    const poner = (a: string, estado: "escribiendo" | "listo" | "error") => setCharla((xs) => xs.map((x) => (x.id === id ? { ...x, a, estado } : x)));
+    const corte = new AbortController();
+    const reloj = window.setTimeout(() => corte.abort(), LIMITE_MS + 1000);
+    try {
+      const r = await fetch("/api/asesoria/preguntar", { method: "POST", headers: { "Content-Type": "application/json" }, signal: corte.signal,
+        body: JSON.stringify({ pregunta: q, paso: e.paso, numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [] }) });
+      if (r.status === 429) { poner(C.charla.tope, "error"); return; }
+      if (!r.ok || !r.body) throw new Error(String(r.status));
+      const lector = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let listo = false;
+      for (;;) {
+        const { value, done } = await lector.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let k: number;
+        while ((k = buf.indexOf("\n")) >= 0) {
+          const linea = buf.slice(0, k); buf = buf.slice(k + 1);
+          if (!linea.trim()) continue;
+          const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string };
+          if (m.t === "delta" && m.texto) poner(m.texto, "escribiendo");
+          else if (m.t === "fin" && m.visible) { poner(m.visible, "listo"); listo = true; }
+          else if (m.t === "error") throw new Error("turno");
+        }
+      }
+      if (!listo) throw new Error("sin fin");
+    } catch {
+      poner(C.charla.noPude, "error");
+    } finally {
+      window.clearTimeout(reloj);
+    }
+  };
   const avisarNuevos = () => {
     cambiar((x) => ({ ...x, interesNuevos: true }));
     capture(EVENTOS_ASESORIA.nuevos, propsBase(prueba, { paso: e?.paso ?? "formula" }));
@@ -533,6 +584,8 @@ export function Asesoria(p: {
           }} />}
         {e.paso === "cierre" && !p.sinCuenta && <Cierre cargando={cargandoPerfil} error={errorPerfil} alReintentar={() => { setErrorPerfil(false); }} />}
         {e.paso === "perfil" && !p.sinCuenta && <PerfilListo />}
+        {prueba && charlaVisible && <Preguntar ocupado={charla.some((x) => x.estado === "escribiendo")} alPreguntar={(q) => void preguntar(q)} />}
+        {prueba && host && charla.length > 0 && createPortal(<Charla items={charla} />, host)}
       </section>
     </>
   );
@@ -627,6 +680,36 @@ function AntesDeNumeros({ objetivo, agregados, alSeguir }: { objetivo: "arriendo
       </div>
       <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="llenar-numeros">{C.llenarNumeros}</button></div>
     </>
+  );
+}
+
+// ── FRANCO CONVERSA: el hilo y el campo ─────────────────────────────────────
+function Charla({ items }: { items: Array<{ id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error" }> }) {
+  const fin = useRef<HTMLDivElement>(null);
+  const ultimo = items[items.length - 1];
+  useEffect(() => { fin.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [items.length, ultimo?.a, ultimo?.estado]);
+  return (
+    <>
+      {items.map((x) => (
+        <div key={x.id} className="as-charla-par" data-asesoria="charla">
+          <p className="as-yo">{x.q}</p>
+          <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : "charla-escribiendo"}>{x.a || C.charla.escribiendo}</p>
+        </div>
+      ))}
+      <div ref={fin} />
+    </>
+  );
+}
+
+function Preguntar({ ocupado, alPreguntar }: { ocupado: boolean; alPreguntar: (q: string) => void }) {
+  const [q, setQ] = useState("");
+  const enviar = () => { const t = q.trim(); if (t.length < 2 || ocupado) return; alPreguntar(t); setQ(""); };
+  return (
+    <form className="as-preguntar" onSubmit={(ev) => { ev.preventDefault(); enviar(); }}>
+      <input type="text" value={q} onChange={(ev) => setQ(ev.target.value)} maxLength={MAX_LARGO_PREGUNTA} placeholder={C.charla.campo} aria-label={C.charla.campo}
+        enterKeyHint="send" autoComplete="off" data-asesoria="preguntar" />
+      <button type="submit" disabled={ocupado || q.trim().length < 2} aria-label={C.charla.enviar} data-asesoria="preguntar-enviar">↑</button>
+    </form>
   );
 }
 
