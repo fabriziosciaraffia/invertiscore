@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type Anthropic from "@anthropic-ai/sdk";
 import { abreSinCifra, armarRespuesta, avisoComision, cifrasRepetidas, filaEnPausa, frasesRepetidas, MI_REGLA, MONTO_EN_TEXTO, limpiarRespuesta, filasDelCriterio, palabras, preguntaDeVuelta, preguntaPorMonto, LARGO_MAX_PALABRAS, type PerfilConversa } from "./criterio";
-import { ESQUEMA_RESPUESTA, MODELO_CHAT, PALABRAS_INTERNAS, PREGUNTA_AMBIGUA, PROMESA, respuestaParcial, VOSEO } from "./prompt";
+import { ESQUEMA_RESPUESTA, INTERRUPTORES, MODELO_CHAT, PALABRAS_INTERNAS, PLUSVALIA_SIN_COMUNA, PREGUNTA_AMBIGUA, PROMESA, respuestaParcial, VOSEO } from "./prompt";
 
 export const REINTENTOS_LARGO = 2;
 /** Si la respuesta nombra al equipo («anotada para el equipo», «escribirle al equipo»), la pantalla muestra el botón: nunca un botón
@@ -15,6 +15,25 @@ export const MENCIONA_EQUIPO = /\bequipo\b/i;
 /** Texto mal decodificado («ÂżCuĂĄnto…»): el paseo a 360 del 01-dic-2026 vio una vez las opciones de la ambigua así en pantalla. Esas
  *  letras no existen en español: una opción que las trae se descarta (y sin dos opciones, la pregunta no se trata como ambigua). */
 export const MOJIBAKE = /[ÂÃĂĹÄ]/;
+/** LA PLUSVALÍA DE UNA COMUNA (apagada hasta nuevo aviso, prompt.ts › INTERRUPTORES.plusvaliaComuna): cuánto subió, la que más subió.
+ *  Los escenarios a futuro («si sube 3 % al año») no son de una comuna y quedan. */
+export const PLUSVALIA_COMUNA = /m[aá]s ha subido|ha(?:n)? subido[^.]{0,90}?\d+(?:,\d+)?\s?%|subi(?:ó|eron)[^.]{0,90}?\d+(?:,\d+)?\s?%|plusval[ií]a (?:de|en) [A-ZÁÉÍÓÚÑ][^.]{0,60}?\d+(?:,\d+)?\s?%/i;
+/** «Análisis» no: se compran créditos para ver un depto (decisión de Fabrizio, 01-dic-2026). */
+export const ANALISIS = /\ban[aá]lisis\b/i;
+/** Lo que queda si el modelo insiste: las frases con la plusvalía de una comuna salen y entra la frase fija. */
+export function sinPlusvaliaComuna(t: string): string {
+  if (INTERRUPTORES.plusvaliaComuna || !PLUSVALIA_COMUNA.test(t)) return t;
+  const frases = t.split(/(?<=[.!?])\s+/).filter((f) => !PLUSVALIA_COMUNA.test(f));
+  return [...frases, PLUSVALIA_SIN_COMUNA].join(" ").trim();
+}
+/** Las opciones de la ambigua: cortas, sin texto roto, y para «¿Cuánto cuesta?» siempre «¿Cuánto cobra Franco?» (decisión de Fabrizio). */
+export const OPCION_COBRA = "¿Cuánto cobra Franco?";
+export function opcionesAmbigua(xs: unknown, pregunta: string): string[] {
+  if (!Array.isArray(xs)) return [];
+  let os = xs.filter((o): o is string => typeof o === "string" && o.trim().length >= 3 && o.trim().length <= 40 && !MOJIBAKE.test(o)).map((o) => o.trim()).slice(0, 3);
+  if (os.length >= 2 && /cu[aá]nto cuesta/i.test(pregunta) && !os.some((o) => /cobra/i.test(o))) os = [...os.slice(0, 2), OPCION_COBRA];
+  return os;
+}
 /** Franco no tiene respuesta firme: la frase de la regla o cualquier «no lo tengo … firme / como dato» (01-dic-2026: «El monto
  *  exacto del notario no lo tengo como cifra firme» no activaba el botón). */
 export const SIN_FIRME = /\bno (lo |la |los |las )?tengo\b[^.]{0,60}?\b(firme|como dato|como cifra)\b/i;
@@ -55,6 +74,10 @@ export async function ejecutarTurno(p: {
   yaHechas?: readonly string[];
   /** Lo que Franco ya dijo en el hilo de este paso: sus cifras no se repiten si la persona no las pide. */
   yaDicho?: readonly string[];
+  /** Lo que la persona ya preguntó en este paso: lo que contó ahí no se le vuelve a preguntar (la pregunta de vuelta). */
+  dichoPorLaPersona?: readonly string[];
+  /** El paso del recorrido: la pregunta de vuelta no repite la que la bandeja de ese paso ya hace. */
+  paso?: string;
   alDelta?: (parcial: string) => void;
   signal?: AbortSignal;
   modelo?: string;
@@ -98,8 +121,7 @@ export async function ejecutarTurno(p: {
     json = nuevo;
     json.respuesta = limpiarRespuesta(json.respuesta);
     // LA AMBIGUA: con dos o tres opciones válidas, la respuesta es solo «¿Qué quieres saber?» y no pasa por los demás chequeos.
-    opciones = json.fila === "ambigua" && Array.isArray(nuevo.opciones)
-      ? nuevo.opciones.filter((o): o is string => typeof o === "string" && o.trim().length >= 3 && o.trim().length <= 60 && !MOJIBAKE.test(o)).map((o) => o.trim()).slice(0, 3) : [];
+    opciones = json.fila === "ambigua" ? opcionesAmbigua(nuevo.opciones, p.pregunta) : [];
     if (opciones.length >= 2) { json.respuesta = PREGUNTA_AMBIGUA; pregunta = null; visible = PREGUNTA_AMBIGUA; break; }
     opciones = [];
     const rep = cifrasRepetidas(json.respuesta, p.yaDicho ?? [], p.pregunta);
@@ -110,10 +132,12 @@ export async function ejecutarTurno(p: {
     const promesa = PROMESA.exec(json.respuesta);
     const sinCifraPrimero = abreSinCifra(json.respuesta);
     const reglaOtraVez = MI_REGLA.test(json.respuesta) && (p.yaDicho ?? []).some((d) => MI_REGLA.test(d));
-    pregunta = preguntaDeVuelta(porId.get(json.fila), p.perfil, p.yaHechas);
+    const plusvalia = !INTERRUPTORES.plusvaliaComuna && PLUSVALIA_COMUNA.test(json.respuesta);
+    const analisis = ANALISIS.test(json.respuesta);
+    pregunta = preguntaDeVuelta(porId.get(json.fila), p.perfil, p.yaHechas, [p.pregunta, ...(p.dichoPorLaPersona ?? [])], p.paso);
     visible = armarRespuesta(json.respuesta, pregunta);
     const largoOk = palabras(visible) <= LARGO_MAX_PALABRAS;
-    if ((largoOk && rep.length === 0 && frases.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero) || intentos > REINTENTOS_LARGO) break;
+    if ((largoOk && rep.length === 0 && frases.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis) || intentos > REINTENTOS_LARGO) break;
     if (p.plazoMs != null && Date.now() - inicio + ultimaMs > p.plazoMs) break;
     const max = LARGO_MAX_PALABRAS - (pregunta ? palabras(pregunta) : 0) - 4;
     const pedidos = [
@@ -126,8 +150,15 @@ export async function ejecutarTurno(p: {
       reglaOtraVez && "Ya usaste «Mi regla» en esta conversación: no la repitas como cierre.",
       sinCifraPrimero && "Parte por la cifra que sí tienes, en la primera frase; lo que no tienes va después, si hace falta.",
       promesa && `No digas «${promesa[0]}»: no hay quien conecte ni responda por ese canal; di solo que puede escribirle al equipo con el botón de la pantalla.`,
+      plusvalia && `No digas cuánto subió el precio en una comuna ni cuál subió más: di «${PLUSVALIA_SIN_COMUNA}»`,
+      analisis && "No digas «análisis»: para ver un depto se usan créditos; di «créditos» y «ver el depto».",
     ].filter(Boolean).join(" ");
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${pedidos} Misma fila, mismo formato JSON.` });
+  }
+  // EL CONTROL DURO DE LA PLUSVALÍA POR COMUNA: si después de los reintentos sigue, esas frases salen y entra la frase fija.
+  if (!opciones.length) {
+    const limpia = sinPlusvaliaComuna(json.respuesta);
+    if (limpia !== json.respuesta) { json.respuesta = limpia; visible = armarRespuesta(limpia, pregunta); }
   }
   const ambigua = opciones.length >= 2;
   const sinRespuesta = !ambigua && SIN_FIRME.test(json.respuesta);

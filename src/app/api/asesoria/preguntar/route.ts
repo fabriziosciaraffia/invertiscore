@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const huella = huellaDeRequest(request);
   const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user?.id ?? null });
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
-  const b = (await request.json().catch(() => ({}))) as { pregunta?: unknown; paso?: unknown; numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; hechas?: unknown; historial?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { pregunta?: unknown; paso?: unknown; numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; hechas?: unknown; historial?: unknown; experiencia?: unknown; objetivo?: unknown };
   const pregunta = sinDatos(String(b.pregunta ?? "").slice(0, MAX_LARGO_PREGUNTA));
   if (pregunta.length < 2) return NextResponse.json({ error: "pregunta" }, { status: 400 });
   const paso = typeof b.paso === "string" ? b.paso.slice(0, 20) : "asesoria";
@@ -50,11 +50,11 @@ export async function POST(request: Request) {
       const corte = new AbortController();
       const reloj = setTimeout(() => corte.abort(), LIMITE_MS);
       try {
-        const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas });
+        const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas, experiencia: b.experiencia, objetivo: b.objetivo });
         const partes = partesSistema({ md: CRITERIO_MD, herramientas: datos.herramientas, perfil: datos.perfil, paso: textoPaso(paso), historial: historialValido(b.historial) });
         let ultimo = "";
         const r = await ejecutarTurno({
-          cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, partes, pregunta, perfil: datos.perfilDatos, yaHechas: hechasValidas(b.hechas), yaDicho: historialValido(b.historial).map((t) => t.a), signal: corte.signal, plazoMs: LIMITE_MS - (Date.now() - t0) - 300,
+          cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, partes, pregunta, perfil: datos.perfilDatos, yaHechas: hechasValidas(b.hechas), yaDicho: historialValido(b.historial).map((t) => t.a), dichoPorLaPersona: historialValido(b.historial).map((t) => t.q), paso, signal: corte.signal, plazoMs: LIMITE_MS - (Date.now() - t0) - 300,
           alDelta: (t) => { if (t && t !== ultimo) { ultimo = t; enviar({ t: "delta", texto: t }); } },
         });
         enviar({ t: "fin", visible: r.visible, pregunta: r.pregunta, reemplazada: r.reemplazada, contacto: r.contacto, opciones: r.opciones });
