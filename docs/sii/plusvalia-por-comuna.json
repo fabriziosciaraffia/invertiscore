@@ -1,0 +1,1366 @@
+{
+  "descripcion": "Plusvalía real observada de deptos (variación anual compuesta en UF) por comuna, con pares de ventas del mismo depto. Agregados; sin ventas individuales.",
+  "generado": "2026-12-01",
+  "corte_ventas": "2026-10-30",
+  "catastro": "2026-2",
+  "reglas_limpieza": "2026-12-01",
+  "definiciones": {
+    "par": "dos ventas limpias consecutivas del mismo depto",
+    "horizonte_5": "entre 4 y 6 años entre las dos ventas",
+    "horizonte_10": "entre 9 y 11 años entre las dos ventas",
+    "primera_a_reventa": "la primera venta del par es la primera venta del depto (hasta 3 años después de construido, edificios de 2000 en adelante)",
+    "reventa_a_reventa": "la primera venta del par ya es una reventa",
+    "pct": "variación anual compuesta, en UF (real), en porcentaje",
+    "muestra": "con menos de 30 pares la cifra no es confiable"
+  },
+  "comunas": [
+    {
+      "comuna": "Las Condes",
+      "codigo_sii": 15108,
+      "reventa_a_reventa_5": {
+        "pares": 2990,
+        "mediana_pct": 4.15,
+        "p25_pct": 0.41,
+        "p75_pct": 9.26
+      },
+      "reventa_a_reventa_10": {
+        "pares": 1481,
+        "mediana_pct": 4.26,
+        "p25_pct": 1.01,
+        "p75_pct": 7.18
+      },
+      "primera_a_reventa_5": {
+        "pares": 1610,
+        "mediana_pct": 2.96,
+        "p25_pct": 0.14,
+        "p75_pct": 6.59
+      },
+      "primera_a_reventa_10": {
+        "pares": 638,
+        "mediana_pct": 3.31,
+        "p25_pct": 1.08,
+        "p75_pct": 5.18
+      }
+    },
+    {
+      "comuna": "Santiago Centro",
+      "codigo_sii": 13101,
+      "reventa_a_reventa_5": {
+        "pares": 2012,
+        "mediana_pct": 3.58,
+        "p25_pct": -0.52,
+        "p75_pct": 8.23
+      },
+      "reventa_a_reventa_10": {
+        "pares": 1007,
+        "mediana_pct": 2.71,
+        "p25_pct": -0.05,
+        "p75_pct": 6.0
+      },
+      "primera_a_reventa_5": {
+        "pares": 3010,
+        "mediana_pct": 5.46,
+        "p25_pct": 1.97,
+        "p75_pct": 8.5
+      },
+      "primera_a_reventa_10": {
+        "pares": 1849,
+        "mediana_pct": 3.61,
+        "p25_pct": 1.23,
+        "p75_pct": 5.47
+      }
+    },
+    {
+      "comuna": "Providencia",
+      "codigo_sii": 15103,
+      "reventa_a_reventa_5": {
+        "pares": 1916,
+        "mediana_pct": 4.49,
+        "p25_pct": 0.51,
+        "p75_pct": 9.97
+      },
+      "reventa_a_reventa_10": {
+        "pares": 1091,
+        "mediana_pct": 4.78,
+        "p25_pct": 1.64,
+        "p75_pct": 7.96
+      },
+      "primera_a_reventa_5": {
+        "pares": 777,
+        "mediana_pct": 2.86,
+        "p25_pct": -0.5,
+        "p75_pct": 6.59
+      },
+      "primera_a_reventa_10": {
+        "pares": 354,
+        "mediana_pct": 3.69,
+        "p25_pct": 1.26,
+        "p75_pct": 5.62
+      }
+    },
+    {
+      "comuna": "Nunoa",
+      "codigo_sii": 15105,
+      "reventa_a_reventa_5": {
+        "pares": 1476,
+        "mediana_pct": 5.15,
+        "p25_pct": 1.18,
+        "p75_pct": 9.65
+      },
+      "reventa_a_reventa_10": {
+        "pares": 774,
+        "mediana_pct": 5.24,
+        "p25_pct": 1.86,
+        "p75_pct": 8.03
+      },
+      "primera_a_reventa_5": {
+        "pares": 2166,
+        "mediana_pct": 3.91,
+        "p25_pct": 0.06,
+        "p75_pct": 7.55
+      },
+      "primera_a_reventa_10": {
+        "pares": 852,
+        "mediana_pct": 4.47,
+        "p25_pct": 1.95,
+        "p75_pct": 5.85
+      }
+    },
+    {
+      "comuna": "Vitacura",
+      "codigo_sii": 15160,
+      "reventa_a_reventa_5": {
+        "pares": 950,
+        "mediana_pct": 4.07,
+        "p25_pct": 0.81,
+        "p75_pct": 8.65
+      },
+      "reventa_a_reventa_10": {
+        "pares": 458,
+        "mediana_pct": 4.28,
+        "p25_pct": 1.39,
+        "p75_pct": 7.39
+      },
+      "primera_a_reventa_5": {
+        "pares": 549,
+        "mediana_pct": 2.29,
+        "p25_pct": -0.22,
+        "p75_pct": 6.76
+      },
+      "primera_a_reventa_10": {
+        "pares": 209,
+        "mediana_pct": 3.53,
+        "p25_pct": 1.05,
+        "p75_pct": 5.81
+      }
+    },
+    {
+      "comuna": "La Florida",
+      "codigo_sii": 15128,
+      "reventa_a_reventa_5": {
+        "pares": 519,
+        "mediana_pct": 4.05,
+        "p25_pct": -0.06,
+        "p75_pct": 8.81
+      },
+      "reventa_a_reventa_10": {
+        "pares": 242,
+        "mediana_pct": 3.59,
+        "p25_pct": 0.65,
+        "p75_pct": 6.6
+      },
+      "primera_a_reventa_5": {
+        "pares": 634,
+        "mediana_pct": 2.33,
+        "p25_pct": -1.29,
+        "p75_pct": 5.57
+      },
+      "primera_a_reventa_10": {
+        "pares": 341,
+        "mediana_pct": 2.93,
+        "p25_pct": 0.55,
+        "p75_pct": 4.56
+      }
+    },
+    {
+      "comuna": "Santiago Oeste",
+      "codigo_sii": 13134,
+      "reventa_a_reventa_5": {
+        "pares": 484,
+        "mediana_pct": 3.54,
+        "p25_pct": -0.16,
+        "p75_pct": 8.95
+      },
+      "reventa_a_reventa_10": {
+        "pares": 240,
+        "mediana_pct": 3.02,
+        "p25_pct": -0.12,
+        "p75_pct": 5.26
+      },
+      "primera_a_reventa_5": {
+        "pares": 322,
+        "mediana_pct": 2.77,
+        "p25_pct": -2.88,
+        "p75_pct": 6.48
+      },
+      "primera_a_reventa_10": {
+        "pares": 172,
+        "mediana_pct": 2.87,
+        "p25_pct": 0.08,
+        "p75_pct": 4.98
+      }
+    },
+    {
+      "comuna": "San Miguel",
+      "codigo_sii": 16106,
+      "reventa_a_reventa_5": {
+        "pares": 376,
+        "mediana_pct": 3.58,
+        "p25_pct": -0.78,
+        "p75_pct": 7.3
+      },
+      "reventa_a_reventa_10": {
+        "pares": 191,
+        "mediana_pct": 3.61,
+        "p25_pct": 0.57,
+        "p75_pct": 6.01
+      },
+      "primera_a_reventa_5": {
+        "pares": 1145,
+        "mediana_pct": 1.77,
+        "p25_pct": -1.16,
+        "p75_pct": 4.94
+      },
+      "primera_a_reventa_10": {
+        "pares": 458,
+        "mediana_pct": 2.45,
+        "p25_pct": 0.29,
+        "p75_pct": 4.25
+      }
+    },
+    {
+      "comuna": "Santiago Sur",
+      "codigo_sii": 13135,
+      "reventa_a_reventa_5": {
+        "pares": 372,
+        "mediana_pct": 3.54,
+        "p25_pct": -1.08,
+        "p75_pct": 7.55
+      },
+      "reventa_a_reventa_10": {
+        "pares": 146,
+        "mediana_pct": 3.7,
+        "p25_pct": 0.29,
+        "p75_pct": 6.6
+      },
+      "primera_a_reventa_5": {
+        "pares": 1137,
+        "mediana_pct": 3.28,
+        "p25_pct": 1.13,
+        "p75_pct": 6.62
+      },
+      "primera_a_reventa_10": {
+        "pares": 453,
+        "mediana_pct": 2.73,
+        "p25_pct": -0.44,
+        "p75_pct": 5.65
+      }
+    },
+    {
+      "comuna": "Lo Barnechea",
+      "codigo_sii": 15161,
+      "reventa_a_reventa_5": {
+        "pares": 372,
+        "mediana_pct": 3.15,
+        "p25_pct": 0.41,
+        "p75_pct": 6.97
+      },
+      "reventa_a_reventa_10": {
+        "pares": 148,
+        "mediana_pct": 3.33,
+        "p25_pct": 0.79,
+        "p75_pct": 6.14
+      },
+      "primera_a_reventa_5": {
+        "pares": 507,
+        "mediana_pct": 2.46,
+        "p25_pct": -0.33,
+        "p75_pct": 5.41
+      },
+      "primera_a_reventa_10": {
+        "pares": 149,
+        "mediana_pct": 2.37,
+        "p25_pct": 0.35,
+        "p75_pct": 4.42
+      }
+    },
+    {
+      "comuna": "Maipu",
+      "codigo_sii": 14109,
+      "reventa_a_reventa_5": {
+        "pares": 333,
+        "mediana_pct": 5.29,
+        "p25_pct": 0.0,
+        "p75_pct": 9.18
+      },
+      "reventa_a_reventa_10": {
+        "pares": 172,
+        "mediana_pct": 4.45,
+        "p25_pct": 1.5,
+        "p75_pct": 6.75
+      },
+      "primera_a_reventa_5": {
+        "pares": 182,
+        "mediana_pct": 2.68,
+        "p25_pct": -0.24,
+        "p75_pct": 5.28
+      },
+      "primera_a_reventa_10": {
+        "pares": 115,
+        "mediana_pct": 3.07,
+        "p25_pct": 0.99,
+        "p75_pct": 4.97
+      }
+    },
+    {
+      "comuna": "Macul",
+      "codigo_sii": 15151,
+      "reventa_a_reventa_5": {
+        "pares": 333,
+        "mediana_pct": 4.86,
+        "p25_pct": 0.23,
+        "p75_pct": 9.53
+      },
+      "reventa_a_reventa_10": {
+        "pares": 129,
+        "mediana_pct": 3.95,
+        "p25_pct": 0.46,
+        "p75_pct": 6.61
+      },
+      "primera_a_reventa_5": {
+        "pares": 644,
+        "mediana_pct": 3.13,
+        "p25_pct": 0.0,
+        "p75_pct": 5.95
+      },
+      "primera_a_reventa_10": {
+        "pares": 271,
+        "mediana_pct": 3.25,
+        "p25_pct": 1.58,
+        "p75_pct": 5.01
+      }
+    },
+    {
+      "comuna": "Recoleta",
+      "codigo_sii": 13159,
+      "reventa_a_reventa_5": {
+        "pares": 228,
+        "mediana_pct": 3.98,
+        "p25_pct": -0.32,
+        "p75_pct": 8.45
+      },
+      "reventa_a_reventa_10": {
+        "pares": 93,
+        "mediana_pct": 2.79,
+        "p25_pct": -0.05,
+        "p75_pct": 5.25
+      },
+      "primera_a_reventa_5": {
+        "pares": 200,
+        "mediana_pct": 3.77,
+        "p25_pct": -0.02,
+        "p75_pct": 6.81
+      },
+      "primera_a_reventa_10": {
+        "pares": 152,
+        "mediana_pct": 3.84,
+        "p25_pct": 1.46,
+        "p75_pct": 5.37
+      }
+    },
+    {
+      "comuna": "Puente Alto",
+      "codigo_sii": 16301,
+      "reventa_a_reventa_5": {
+        "pares": 207,
+        "mediana_pct": 4.69,
+        "p25_pct": 0.06,
+        "p75_pct": 8.31
+      },
+      "reventa_a_reventa_10": {
+        "pares": 67,
+        "mediana_pct": 5.26,
+        "p25_pct": 2.26,
+        "p75_pct": 6.46
+      },
+      "primera_a_reventa_5": {
+        "pares": 60,
+        "mediana_pct": 2.69,
+        "p25_pct": 0.52,
+        "p75_pct": 5.29
+      },
+      "primera_a_reventa_10": {
+        "pares": 35,
+        "mediana_pct": 4.41,
+        "p25_pct": 1.63,
+        "p75_pct": 5.19
+      }
+    },
+    {
+      "comuna": "Quilicura",
+      "codigo_sii": 14114,
+      "reventa_a_reventa_5": {
+        "pares": 195,
+        "mediana_pct": 6.32,
+        "p25_pct": 0.0,
+        "p75_pct": 9.7
+      },
+      "reventa_a_reventa_10": {
+        "pares": 80,
+        "mediana_pct": 3.35,
+        "p25_pct": 0.24,
+        "p75_pct": 6.63
+      },
+      "primera_a_reventa_5": {
+        "pares": 120,
+        "mediana_pct": 5.31,
+        "p25_pct": 2.9,
+        "p75_pct": 8.04
+      },
+      "primera_a_reventa_10": {
+        "pares": 120,
+        "mediana_pct": 4.87,
+        "p25_pct": 2.63,
+        "p75_pct": 6.11
+      }
+    },
+    {
+      "comuna": "Estacion Central",
+      "codigo_sii": 14157,
+      "reventa_a_reventa_5": {
+        "pares": 195,
+        "mediana_pct": 1.73,
+        "p25_pct": -2.6,
+        "p75_pct": 6.6
+      },
+      "reventa_a_reventa_10": {
+        "pares": 82,
+        "mediana_pct": 1.99,
+        "p25_pct": -0.34,
+        "p75_pct": 5.48
+      },
+      "primera_a_reventa_5": {
+        "pares": 782,
+        "mediana_pct": 2.35,
+        "p25_pct": -1.49,
+        "p75_pct": 5.39
+      },
+      "primera_a_reventa_10": {
+        "pares": 260,
+        "mediana_pct": 0.53,
+        "p25_pct": -1.72,
+        "p75_pct": 3.3
+      }
+    },
+    {
+      "comuna": "San Bernardo",
+      "codigo_sii": 16401,
+      "reventa_a_reventa_5": {
+        "pares": 193,
+        "mediana_pct": 5.67,
+        "p25_pct": 0.7,
+        "p75_pct": 10.14
+      },
+      "reventa_a_reventa_10": {
+        "pares": 63,
+        "mediana_pct": 4.46,
+        "p25_pct": 1.79,
+        "p75_pct": 6.79
+      },
+      "primera_a_reventa_5": {
+        "pares": 52,
+        "mediana_pct": 0.04,
+        "p25_pct": -7.31,
+        "p75_pct": 3.25
+      },
+      "primera_a_reventa_10": {
+        "pares": 22,
+        "mediana_pct": 3.09,
+        "p25_pct": 1.16,
+        "p75_pct": 4.6
+      }
+    },
+    {
+      "comuna": "Independencia",
+      "codigo_sii": 13167,
+      "reventa_a_reventa_5": {
+        "pares": 177,
+        "mediana_pct": 1.02,
+        "p25_pct": -2.78,
+        "p75_pct": 6.88
+      },
+      "reventa_a_reventa_10": {
+        "pares": 81,
+        "mediana_pct": 2.38,
+        "p25_pct": 0.0,
+        "p75_pct": 5.25
+      },
+      "primera_a_reventa_5": {
+        "pares": 957,
+        "mediana_pct": 1.25,
+        "p25_pct": -0.25,
+        "p75_pct": 5.62
+      },
+      "primera_a_reventa_10": {
+        "pares": 310,
+        "mediana_pct": 1.85,
+        "p25_pct": -0.43,
+        "p75_pct": 4.64
+      }
+    },
+    {
+      "comuna": "Huechuraba",
+      "codigo_sii": 14158,
+      "reventa_a_reventa_5": {
+        "pares": 154,
+        "mediana_pct": 3.94,
+        "p25_pct": 0.05,
+        "p75_pct": 7.73
+      },
+      "reventa_a_reventa_10": {
+        "pares": 51,
+        "mediana_pct": 4.17,
+        "p25_pct": 0.27,
+        "p75_pct": 6.08
+      },
+      "primera_a_reventa_5": {
+        "pares": 196,
+        "mediana_pct": 3.63,
+        "p25_pct": 0.48,
+        "p75_pct": 6.19
+      },
+      "primera_a_reventa_10": {
+        "pares": 72,
+        "mediana_pct": 3.86,
+        "p25_pct": 2.02,
+        "p75_pct": 5.38
+      }
+    },
+    {
+      "comuna": "Quinta Normal",
+      "codigo_sii": 14107,
+      "reventa_a_reventa_5": {
+        "pares": 144,
+        "mediana_pct": 2.98,
+        "p25_pct": -0.22,
+        "p75_pct": 8.11
+      },
+      "reventa_a_reventa_10": {
+        "pares": 65,
+        "mediana_pct": 2.26,
+        "p25_pct": 0.25,
+        "p75_pct": 3.93
+      },
+      "primera_a_reventa_5": {
+        "pares": 394,
+        "mediana_pct": 3.66,
+        "p25_pct": -0.38,
+        "p75_pct": 7.37
+      },
+      "primera_a_reventa_10": {
+        "pares": 213,
+        "mediana_pct": 3.14,
+        "p25_pct": 0.57,
+        "p75_pct": 5.39
+      }
+    },
+    {
+      "comuna": "Penalolen",
+      "codigo_sii": 15152,
+      "reventa_a_reventa_5": {
+        "pares": 142,
+        "mediana_pct": 4.21,
+        "p25_pct": 0.22,
+        "p75_pct": 8.67
+      },
+      "reventa_a_reventa_10": {
+        "pares": 73,
+        "mediana_pct": 4.96,
+        "p25_pct": 2.09,
+        "p75_pct": 7.7
+      },
+      "primera_a_reventa_5": {
+        "pares": 78,
+        "mediana_pct": 3.02,
+        "p25_pct": 0.84,
+        "p75_pct": 5.41
+      },
+      "primera_a_reventa_10": {
+        "pares": 44,
+        "mediana_pct": 2.23,
+        "p25_pct": 0.73,
+        "p75_pct": 4.94
+      }
+    },
+    {
+      "comuna": "La Reina",
+      "codigo_sii": 15132,
+      "reventa_a_reventa_5": {
+        "pares": 127,
+        "mediana_pct": 4.53,
+        "p25_pct": -0.64,
+        "p75_pct": 10.54
+      },
+      "reventa_a_reventa_10": {
+        "pares": 66,
+        "mediana_pct": 6.01,
+        "p25_pct": 2.99,
+        "p75_pct": 7.81
+      },
+      "primera_a_reventa_5": {
+        "pares": 90,
+        "mediana_pct": 2.51,
+        "p25_pct": -0.6,
+        "p75_pct": 4.89
+      },
+      "primera_a_reventa_10": {
+        "pares": 24,
+        "mediana_pct": 2.09,
+        "p25_pct": 0.23,
+        "p75_pct": 3.93
+      }
+    },
+    {
+      "comuna": "La Cisterna",
+      "codigo_sii": 16110,
+      "reventa_a_reventa_5": {
+        "pares": 124,
+        "mediana_pct": 4.22,
+        "p25_pct": 0.06,
+        "p75_pct": 8.37
+      },
+      "reventa_a_reventa_10": {
+        "pares": 71,
+        "mediana_pct": 2.58,
+        "p25_pct": 1.22,
+        "p75_pct": 4.22
+      },
+      "primera_a_reventa_5": {
+        "pares": 277,
+        "mediana_pct": 2.76,
+        "p25_pct": -0.94,
+        "p75_pct": 5.62
+      },
+      "primera_a_reventa_10": {
+        "pares": 175,
+        "mediana_pct": 3.43,
+        "p25_pct": 0.38,
+        "p75_pct": 5.04
+      }
+    },
+    {
+      "comuna": "Pudahuel",
+      "codigo_sii": 14111,
+      "reventa_a_reventa_5": {
+        "pares": 114,
+        "mediana_pct": 4.48,
+        "p25_pct": 0.38,
+        "p75_pct": 8.0
+      },
+      "reventa_a_reventa_10": {
+        "pares": 68,
+        "mediana_pct": 4.59,
+        "p25_pct": 1.95,
+        "p75_pct": 7.43
+      },
+      "primera_a_reventa_5": {
+        "pares": 139,
+        "mediana_pct": 5.76,
+        "p25_pct": 1.47,
+        "p75_pct": 8.8
+      },
+      "primera_a_reventa_10": {
+        "pares": 130,
+        "mediana_pct": 5.32,
+        "p25_pct": 2.68,
+        "p75_pct": 7.12
+      }
+    },
+    {
+      "comuna": "Conchali",
+      "codigo_sii": 14127,
+      "reventa_a_reventa_5": {
+        "pares": 104,
+        "mediana_pct": 4.07,
+        "p25_pct": -0.24,
+        "p75_pct": 10.32
+      },
+      "reventa_a_reventa_10": {
+        "pares": 49,
+        "mediana_pct": 3.4,
+        "p25_pct": 0.99,
+        "p75_pct": 5.24
+      },
+      "primera_a_reventa_5": {
+        "pares": 71,
+        "mediana_pct": 2.59,
+        "p25_pct": 0.3,
+        "p75_pct": 4.81
+      },
+      "primera_a_reventa_10": {
+        "pares": 61,
+        "mediana_pct": 3.88,
+        "p25_pct": 0.33,
+        "p75_pct": 5.53
+      }
+    },
+    {
+      "comuna": "Lo Prado",
+      "codigo_sii": 14155,
+      "reventa_a_reventa_5": {
+        "pares": 98,
+        "mediana_pct": 4.35,
+        "p25_pct": 0.6,
+        "p75_pct": 9.46
+      },
+      "reventa_a_reventa_10": {
+        "pares": 63,
+        "mediana_pct": 4.75,
+        "p25_pct": 1.36,
+        "p75_pct": 6.67
+      },
+      "primera_a_reventa_5": {
+        "pares": 3,
+        "mediana_pct": -1.72,
+        "p25_pct": -1.85,
+        "p75_pct": 0.77
+      },
+      "primera_a_reventa_10": {
+        "pares": 5,
+        "mediana_pct": -6.32,
+        "p25_pct": -8.85,
+        "p75_pct": -4.86
+      }
+    },
+    {
+      "comuna": "Cerrillos",
+      "codigo_sii": 14166,
+      "reventa_a_reventa_5": {
+        "pares": 98,
+        "mediana_pct": 4.24,
+        "p25_pct": 0.0,
+        "p75_pct": 9.65
+      },
+      "reventa_a_reventa_10": {
+        "pares": 52,
+        "mediana_pct": 5.14,
+        "p25_pct": 0.21,
+        "p75_pct": 7.57
+      },
+      "primera_a_reventa_5": {
+        "pares": 28,
+        "mediana_pct": -0.24,
+        "p25_pct": -1.89,
+        "p75_pct": 1.73
+      },
+      "primera_a_reventa_10": {
+        "pares": 13,
+        "mediana_pct": 1.55,
+        "p25_pct": -2.87,
+        "p75_pct": 1.77
+      }
+    },
+    {
+      "comuna": "Colina",
+      "codigo_sii": 14201,
+      "reventa_a_reventa_5": {
+        "pares": 83,
+        "mediana_pct": 7.63,
+        "p25_pct": 2.77,
+        "p75_pct": 10.52
+      },
+      "reventa_a_reventa_10": {
+        "pares": 21,
+        "mediana_pct": 5.41,
+        "p25_pct": 2.81,
+        "p75_pct": 6.91
+      },
+      "primera_a_reventa_5": {
+        "pares": 2,
+        "mediana_pct": 0.21,
+        "p25_pct": -0.04,
+        "p75_pct": 0.46
+      },
+      "primera_a_reventa_10": {
+        "pares": 1,
+        "mediana_pct": -5.51,
+        "p25_pct": -5.51,
+        "p75_pct": -5.51
+      }
+    },
+    {
+      "comuna": "El Bosque",
+      "codigo_sii": 16165,
+      "reventa_a_reventa_5": {
+        "pares": 81,
+        "mediana_pct": 5.51,
+        "p25_pct": 0.81,
+        "p75_pct": 9.6
+      },
+      "reventa_a_reventa_10": {
+        "pares": 32,
+        "mediana_pct": 5.32,
+        "p25_pct": 0.87,
+        "p75_pct": 6.43
+      },
+      "primera_a_reventa_5": {
+        "pares": 62,
+        "mediana_pct": 4.23,
+        "p25_pct": 0.09,
+        "p75_pct": 7.86
+      },
+      "primera_a_reventa_10": {
+        "pares": 37,
+        "mediana_pct": 3.85,
+        "p25_pct": 2.36,
+        "p75_pct": 4.71
+      }
+    },
+    {
+      "comuna": "Renca",
+      "codigo_sii": 14113,
+      "reventa_a_reventa_5": {
+        "pares": 79,
+        "mediana_pct": 5.75,
+        "p25_pct": 0.0,
+        "p75_pct": 9.38
+      },
+      "reventa_a_reventa_10": {
+        "pares": 29,
+        "mediana_pct": 4.29,
+        "p25_pct": 1.85,
+        "p75_pct": 5.83
+      },
+      "primera_a_reventa_5": {
+        "pares": 41,
+        "mediana_pct": 2.05,
+        "p25_pct": -1.66,
+        "p75_pct": 4.63
+      },
+      "primera_a_reventa_10": {
+        "pares": 13,
+        "mediana_pct": 4.87,
+        "p25_pct": 1.89,
+        "p75_pct": 6.15
+      }
+    },
+    {
+      "comuna": "Lo Espejo",
+      "codigo_sii": 16164,
+      "reventa_a_reventa_5": {
+        "pares": 68,
+        "mediana_pct": 4.65,
+        "p25_pct": 0.0,
+        "p75_pct": 9.47
+      },
+      "reventa_a_reventa_10": {
+        "pares": 24,
+        "mediana_pct": 5.8,
+        "p25_pct": 3.68,
+        "p75_pct": 6.88
+      },
+      "primera_a_reventa_5": {
+        "pares": 4,
+        "mediana_pct": 1.32,
+        "p25_pct": 0.78,
+        "p75_pct": 1.53
+      },
+      "primera_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      }
+    },
+    {
+      "comuna": "La Pintana",
+      "codigo_sii": 16154,
+      "reventa_a_reventa_5": {
+        "pares": 60,
+        "mediana_pct": 4.45,
+        "p25_pct": -0.2,
+        "p75_pct": 7.7
+      },
+      "reventa_a_reventa_10": {
+        "pares": 21,
+        "mediana_pct": 2.32,
+        "p25_pct": 1.56,
+        "p75_pct": 3.4
+      },
+      "primera_a_reventa_5": {
+        "pares": 10,
+        "mediana_pct": 3.74,
+        "p25_pct": 0.66,
+        "p75_pct": 5.64
+      },
+      "primera_a_reventa_10": {
+        "pares": 4,
+        "mediana_pct": 3.4,
+        "p25_pct": 2.33,
+        "p75_pct": 4.46
+      }
+    },
+    {
+      "comuna": "San Joaquin",
+      "codigo_sii": 16163,
+      "reventa_a_reventa_5": {
+        "pares": 59,
+        "mediana_pct": 3.04,
+        "p25_pct": -0.22,
+        "p75_pct": 7.56
+      },
+      "reventa_a_reventa_10": {
+        "pares": 40,
+        "mediana_pct": 2.69,
+        "p25_pct": 0.0,
+        "p75_pct": 4.92
+      },
+      "primera_a_reventa_5": {
+        "pares": 145,
+        "mediana_pct": 2.66,
+        "p25_pct": -1.58,
+        "p75_pct": 5.94
+      },
+      "primera_a_reventa_10": {
+        "pares": 74,
+        "mediana_pct": 1.95,
+        "p25_pct": 0.13,
+        "p75_pct": 4.31
+      }
+    },
+    {
+      "comuna": "Penaflor",
+      "codigo_sii": 14504,
+      "reventa_a_reventa_5": {
+        "pares": 39,
+        "mediana_pct": 4.96,
+        "p25_pct": 1.88,
+        "p75_pct": 8.48
+      },
+      "reventa_a_reventa_10": {
+        "pares": 11,
+        "mediana_pct": 3.22,
+        "p25_pct": 0.62,
+        "p75_pct": 5.8
+      },
+      "primera_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      }
+    },
+    {
+      "comuna": "Pedro Aguirre Cerda",
+      "codigo_sii": 16162,
+      "reventa_a_reventa_5": {
+        "pares": 32,
+        "mediana_pct": 7.88,
+        "p25_pct": 4.11,
+        "p75_pct": 10.41
+      },
+      "reventa_a_reventa_10": {
+        "pares": 23,
+        "mediana_pct": 4.2,
+        "p25_pct": 1.9,
+        "p75_pct": 6.59
+      },
+      "primera_a_reventa_5": {
+        "pares": 2,
+        "mediana_pct": 8.95,
+        "p25_pct": 8.9,
+        "p75_pct": 9.0
+      },
+      "primera_a_reventa_10": {
+        "pares": 3,
+        "mediana_pct": 5.64,
+        "p25_pct": 3.28,
+        "p75_pct": 5.74
+      }
+    },
+    {
+      "comuna": "La Granja",
+      "codigo_sii": 16131,
+      "reventa_a_reventa_5": {
+        "pares": 25,
+        "mediana_pct": 4.78,
+        "p25_pct": 0.0,
+        "p75_pct": 8.21
+      },
+      "reventa_a_reventa_10": {
+        "pares": 17,
+        "mediana_pct": 4.94,
+        "p25_pct": 0.0,
+        "p75_pct": 6.64
+      },
+      "primera_a_reventa_5": {
+        "pares": 25,
+        "mediana_pct": 3.51,
+        "p25_pct": 1.71,
+        "p75_pct": 5.67
+      },
+      "primera_a_reventa_10": {
+        "pares": 18,
+        "mediana_pct": 4.23,
+        "p25_pct": 2.87,
+        "p75_pct": 5.99
+      }
+    },
+    {
+      "comuna": "Cerro Navia",
+      "codigo_sii": 14156,
+      "reventa_a_reventa_5": {
+        "pares": 24,
+        "mediana_pct": 4.14,
+        "p25_pct": 0.68,
+        "p75_pct": 12.55
+      },
+      "reventa_a_reventa_10": {
+        "pares": 8,
+        "mediana_pct": 8.31,
+        "p25_pct": 0.47,
+        "p75_pct": 9.94
+      },
+      "primera_a_reventa_5": {
+        "pares": 27,
+        "mediana_pct": 7.11,
+        "p25_pct": 4.36,
+        "p75_pct": 10.33
+      },
+      "primera_a_reventa_10": {
+        "pares": 14,
+        "mediana_pct": 5.5,
+        "p25_pct": 3.93,
+        "p75_pct": 7.21
+      }
+    },
+    {
+      "comuna": "San Ramon",
+      "codigo_sii": 16153,
+      "reventa_a_reventa_5": {
+        "pares": 21,
+        "mediana_pct": 3.72,
+        "p25_pct": 2.52,
+        "p75_pct": 8.33
+      },
+      "reventa_a_reventa_10": {
+        "pares": 11,
+        "mediana_pct": 7.04,
+        "p25_pct": 4.8,
+        "p75_pct": 8.67
+      },
+      "primera_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_10": {
+        "pares": 1,
+        "mediana_pct": 9.64,
+        "p25_pct": 9.64,
+        "p75_pct": 9.64
+      }
+    },
+    {
+      "comuna": "Melipilla",
+      "codigo_sii": 14601,
+      "reventa_a_reventa_5": {
+        "pares": 20,
+        "mediana_pct": 3.38,
+        "p25_pct": 1.46,
+        "p75_pct": 6.34
+      },
+      "reventa_a_reventa_10": {
+        "pares": 7,
+        "mediana_pct": 2.43,
+        "p25_pct": 1.65,
+        "p75_pct": 5.92
+      },
+      "primera_a_reventa_5": {
+        "pares": 2,
+        "mediana_pct": 8.7,
+        "p25_pct": 8.67,
+        "p75_pct": 8.74
+      },
+      "primera_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      }
+    },
+    {
+      "comuna": "Talagante",
+      "codigo_sii": 14501,
+      "reventa_a_reventa_5": {
+        "pares": 14,
+        "mediana_pct": 5.67,
+        "p25_pct": 1.91,
+        "p75_pct": 7.72
+      },
+      "reventa_a_reventa_10": {
+        "pares": 4,
+        "mediana_pct": 3.03,
+        "p25_pct": 0.19,
+        "p75_pct": 6.33
+      },
+      "primera_a_reventa_5": {
+        "pares": 6,
+        "mediana_pct": 1.35,
+        "p25_pct": -0.41,
+        "p75_pct": 4.42
+      },
+      "primera_a_reventa_10": {
+        "pares": 3,
+        "mediana_pct": 2.66,
+        "p25_pct": 1.38,
+        "p75_pct": 2.75
+      }
+    },
+    {
+      "comuna": "Paine",
+      "codigo_sii": 16404,
+      "reventa_a_reventa_5": {
+        "pares": 9,
+        "mediana_pct": 8.31,
+        "p25_pct": 2.25,
+        "p75_pct": 8.74
+      },
+      "reventa_a_reventa_10": {
+        "pares": 1,
+        "mediana_pct": 8.15,
+        "p25_pct": 8.15,
+        "p75_pct": 8.15
+      },
+      "primera_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      }
+    },
+    {
+      "comuna": "El Monte",
+      "codigo_sii": 14503,
+      "reventa_a_reventa_5": {
+        "pares": 5,
+        "mediana_pct": 4.9,
+        "p25_pct": 1.89,
+        "p75_pct": 7.22
+      },
+      "reventa_a_reventa_10": {
+        "pares": 1,
+        "mediana_pct": 4.89,
+        "p25_pct": 4.89,
+        "p75_pct": 4.89
+      },
+      "primera_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      }
+    },
+    {
+      "comuna": "Lampa",
+      "codigo_sii": 14202,
+      "reventa_a_reventa_5": {
+        "pares": 4,
+        "mediana_pct": 0.99,
+        "p25_pct": -1.43,
+        "p75_pct": 3.49
+      },
+      "reventa_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_5": {
+        "pares": 23,
+        "mediana_pct": 3.0,
+        "p25_pct": -0.45,
+        "p75_pct": 6.98
+      },
+      "primera_a_reventa_10": {
+        "pares": 6,
+        "mediana_pct": 4.42,
+        "p25_pct": -0.41,
+        "p75_pct": 4.54
+      }
+    },
+    {
+      "comuna": "Pirque",
+      "codigo_sii": 16302,
+      "reventa_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "reventa_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_5": {
+        "pares": 2,
+        "mediana_pct": 8.04,
+        "p25_pct": 2.52,
+        "p75_pct": 13.57
+      },
+      "primera_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      }
+    },
+    {
+      "comuna": "Calera De Tango",
+      "codigo_sii": 16402,
+      "reventa_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "reventa_a_reventa_10": {
+        "pares": 1,
+        "mediana_pct": 3.41,
+        "p25_pct": 3.41,
+        "p75_pct": 3.41
+      },
+      "primera_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      }
+    },
+    {
+      "comuna": "Buin",
+      "codigo_sii": 16403,
+      "reventa_a_reventa_5": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "reventa_a_reventa_10": {
+        "pares": 0,
+        "mediana_pct": null,
+        "p25_pct": null,
+        "p75_pct": null
+      },
+      "primera_a_reventa_5": {
+        "pares": 11,
+        "mediana_pct": -1.61,
+        "p25_pct": -5.78,
+        "p75_pct": 2.64
+      },
+      "primera_a_reventa_10": {
+        "pares": 1,
+        "mediana_pct": 5.77,
+        "p25_pct": 5.77,
+        "p75_pct": 5.77
+      }
+    },
+    {
+      "comuna": "Santiago",
+      "codigo_sii": [
+        13101,
+        13134,
+        13135
+      ],
+      "reventa_a_reventa_5": {
+        "pares": 2868,
+        "mediana_pct": 3.57,
+        "p25_pct": -0.58,
+        "p75_pct": 8.31
+      },
+      "reventa_a_reventa_10": {
+        "pares": 1393,
+        "mediana_pct": 2.93,
+        "p25_pct": -0.04,
+        "p75_pct": 5.94
+      },
+      "primera_a_reventa_5": {
+        "pares": 4469,
+        "mediana_pct": 4.8,
+        "p25_pct": 1.37,
+        "p75_pct": 7.97
+      },
+      "primera_a_reventa_10": {
+        "pares": 2474,
+        "mediana_pct": 3.43,
+        "p25_pct": 0.8,
+        "p75_pct": 5.44
+      }
+    },
+    {
+      "comuna": "RM",
+      "codigo_sii": null,
+      "reventa_a_reventa_5": {
+        "pares": 15056,
+        "mediana_pct": 4.17,
+        "p25_pct": 0.04,
+        "p75_pct": 8.91
+      },
+      "reventa_a_reventa_10": {
+        "pares": 7354,
+        "mediana_pct": 3.99,
+        "p25_pct": 0.96,
+        "p75_pct": 7.04
+      },
+      "primera_a_reventa_5": {
+        "pares": 16492,
+        "mediana_pct": 3.36,
+        "p25_pct": 0.0,
+        "p75_pct": 6.84
+      },
+      "primera_a_reventa_10": {
+        "pares": 7672,
+        "mediana_pct": 3.34,
+        "p25_pct": 0.8,
+        "p75_pct": 5.32
+      }
+    }
+  ]
+}

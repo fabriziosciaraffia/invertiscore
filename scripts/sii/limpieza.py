@@ -25,6 +25,7 @@ además si cada regla, por sí sola, la descartaría):
 import numpy as np
 import pandas as pd
 
+REGLAS_VERSION = "2026-12-01"               # cambiar al tocar cualquier umbral o regla
 SIMB_DURO_UF, SIMB_DURO_UF_M2 = 150, 4      # simbólico siempre
 SIMB_GRIS_UF, SIMB_GRIS_UF_M2 = 300, 10     # zona gris: la deciden los pares
 PARES_BAJO = 0.65        # contra su edificio
