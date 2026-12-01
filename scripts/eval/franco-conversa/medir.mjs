@@ -25,8 +25,14 @@ const REINTENTOS_LARGO = 2;
 
 import * as PromptMod from "../../../src/lib/franco-conversa/prompt.ts";
 // El MISMO prompt que usa la ruta del chat (entrega 2, 01-dic-2026): lo que se mide es lo que sale.
-const { partesSistema, ESQUEMA_RESPUESTA, MODELO_CHAT } = PromptMod.default ?? PromptMod;
+const { partesSistema, textoPaso, ESQUEMA_RESPUESTA, MODELO_CHAT } = PromptMod.default ?? PromptMod;
 const PARTES = partesSistema({ md: MD, herramientas: HERRAMIENTAS, perfil: PERFIL, paso: PASO });
+const SIN_NUMEROS = "PERFIL DE LA PERSONA:\n- Todavía no llenó Tus números: no sabes su pie ni su renta. Si la respuesta depende de eso, dilo y sigue.";
+/** Las partes de un caso del set: el paso, el perfil y el hilo propios cuando los trae (los casos H, 01-dic-2026). */
+export function partesDe(p) {
+  if (!p.previo && !p.paso && !p.sinNumeros) return PARTES;
+  return partesSistema({ md: MD, herramientas: HERRAMIENTAS, perfil: p.sinNumeros ? SIN_NUMEROS : PERFIL, paso: p.paso ? textoPaso(p.paso) : PASO, historial: p.previo ?? [] });
+}
 export const SISTEMA = `${PARTES.fija}\n\n${PARTES.variable}`;
 
 const ESQUEMA = ESQUEMA_RESPUESTA;
@@ -40,9 +46,9 @@ import * as TurnoMod from "../../../src/lib/franco-conversa/turno.ts";
 const { ejecutarTurno } = TurnoMod.default ?? TurnoMod;
 
 /** Un turno completo: EL MISMO de la ruta del chat (src/lib/franco-conversa/turno.ts). */
-export async function turno(m, q) {
+export async function turno(m, p) {
   const t0 = performance.now();
-  const r = await ejecutarTurno({ cliente: client, md: MD, partes: PARTES, pregunta: q, perfil: PERFIL_DATOS, modelo: m.id });
+  const r = await ejecutarTurno({ cliente: client, md: MD, partes: partesDe(p), pregunta: p.q, perfil: p.sinNumeros ? {} : PERFIL_DATOS, yaHechas: p.hechas ?? [], yaDicho: (p.previo ?? []).map((t) => t.a), modelo: m.id });
   return { ...r, costo: r.costoUSD, ms: performance.now() - t0 };
 }
 
@@ -61,7 +67,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     for (let v = 0; v < VUELTAS; v++) for (const p of set) tareas.push({ p, v });
     const una = async ({ p, v }) => {
       for (let k = 0; k < 3; k++) {
-        try { return { modelo: nombre, id: p.id, vuelta: v, ...(await turno(m, p.q)) }; }
+        try { return { modelo: nombre, id: p.id, vuelta: v, ...(await turno(m, p)) }; }
         catch (e) { if (k === 2) return { modelo: nombre, id: p.id, vuelta: v, error: String(e?.message ?? e) }; await new Promise((s) => setTimeout(s, 3000)); }
       }
     };

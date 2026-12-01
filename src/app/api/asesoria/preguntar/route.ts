@@ -7,16 +7,18 @@ import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { sesionAsesoria } from "@/lib/asesoria/servidor";
 import { CRITERIO_MD } from "@/lib/franco-conversa/criterio-md";
-import { LIMITE_MS, MAX_LARGO_PREGUNTA, partesSistema, sinDatos } from "@/lib/franco-conversa/prompt";
+import { hechasValidas, historialValido, LIMITE_MS, MAX_LARGO_PREGUNTA, partesSistema, sinDatos, textoPaso } from "@/lib/franco-conversa/prompt";
 import { ejecutarTurno } from "@/lib/franco-conversa/turno";
-import { datosParaFranco, textoPaso } from "@/lib/franco-conversa/datos-servidor";
+import { datosParaFranco } from "@/lib/franco-conversa/datos-servidor";
 import { anotarPregunta, topePreguntas } from "@/lib/franco-conversa/topes-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/preguntar (Franco conversa, entrega 2, 01-dic-2026). «Pregúntale a Franco» en la asesoría: SOLO para los
 // dispositivos habilitados (modo lista: `acceso.prueba`); para los demás, 404. Con tope por dispositivo y por IP. La pregunta pasa por
 // sinDatos (correos, RUT y teléfonos fuera) y al modelo no viaja nada de la cuenta: solo los números de Tus números y las cifras del
-// motor. Responde en líneas JSON: {t:"delta", texto} mientras llega, {t:"fin", visible, pregunta, reemplazada} al final, o {t:"error"}.
+// motor. Responde en líneas JSON: {t:"delta", texto} mientras llega, {t:"fin", visible, pregunta, reemplazada, contacto} al final, o {t:"error"}.
+// La pantalla manda el hilo del paso (a lo más 4 turnos, sin datos) y las preguntas de vuelta ya hechas, para no repetirlas (01-dic-2026).
+// `contacto`: Franco no tuvo respuesta firme o la pregunta es del proceso en pausa; la pantalla muestra el botón para escribir al equipo.
 // A los 8 segundos se corta: la pantalla dice que no pudo y el recorrido sigue.
 // ─────────────────────────────────────────────────────────────────────────────
 export const maxDuration = 30;
@@ -27,7 +29,7 @@ export async function POST(request: Request) {
   const huella = huellaDeRequest(request);
   const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user?.id ?? null });
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
-  const b = (await request.json().catch(() => ({}))) as { pregunta?: unknown; paso?: unknown; numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { pregunta?: unknown; paso?: unknown; numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; hechas?: unknown; historial?: unknown };
   const pregunta = sinDatos(String(b.pregunta ?? "").slice(0, MAX_LARGO_PREGUNTA));
   if (pregunta.length < 2) return NextResponse.json({ error: "pregunta" }, { status: 400 });
   const paso = typeof b.paso === "string" ? b.paso.slice(0, 20) : "asesoria";
@@ -49,13 +51,13 @@ export async function POST(request: Request) {
       const reloj = setTimeout(() => corte.abort(), LIMITE_MS);
       try {
         const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas });
-        const partes = partesSistema({ md: CRITERIO_MD, herramientas: datos.herramientas, perfil: datos.perfil, paso: textoPaso(paso) });
+        const partes = partesSistema({ md: CRITERIO_MD, herramientas: datos.herramientas, perfil: datos.perfil, paso: textoPaso(paso), historial: historialValido(b.historial) });
         let ultimo = "";
         const r = await ejecutarTurno({
-          cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, partes, pregunta, perfil: datos.perfilDatos, signal: corte.signal,
+          cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, partes, pregunta, perfil: datos.perfilDatos, yaHechas: hechasValidas(b.hechas), yaDicho: historialValido(b.historial).map((t) => t.a), signal: corte.signal, plazoMs: LIMITE_MS - (Date.now() - t0) - 300,
           alDelta: (t) => { if (t && t !== ultimo) { ultimo = t; enviar({ t: "delta", texto: t }); } },
         });
-        enviar({ t: "fin", visible: r.visible, pregunta: r.pregunta, reemplazada: r.reemplazada });
+        enviar({ t: "fin", visible: r.visible, pregunta: r.pregunta, reemplazada: r.reemplazada, contacto: r.contacto });
         const sinRespuesta = r.sinRespuesta;
         await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso, fila: r.clave, sin_respuesta: sinRespuesta, pregunta: sinRespuesta ? pregunta : null, costo_usd: Math.round(r.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
       } catch (e) {

@@ -132,6 +132,87 @@ El admin dice que falta la tabla.
   - sin scroll horizontal; la hoja no tapa la barra del mapa.
 - **Pruebas:** tier FRANCO-CONVERSA §6–§10, en rojo antes del código, y 16 mutaciones, las 16 rojas.
 
+## Segunda vuelta (01-dic-2026, tras tu recorrido) · SIN MERGE: el gate del set no queda estable en verde
+
+### Qué cambió
+
+1. **No repite la pregunta de vuelta.** La pantalla manda las preguntas de vuelta que ya hizo en el paso (el servidor acepta solo
+   las que son de alguna fila) y `preguntaDeVuelta` no agrega una que ya se hizo, también cuando la persona la está contestando.
+   Caso exacto en el set (H01: «¿Prefieres que empiece a rentar pronto…?» → «que empiece a rentar pronto»): 0 repetidas en todas
+   las corridas.
+2. **Lenguaje interno.** El prompt prohíbe papel, criterio, instrucciones, fila y prompt (tampoco «cada banco tiene su criterio») y,
+   si igual se cuela una, el turno pide otra versión en código. El set falla si aparece una (0 en las últimas seis corridas).
+   Pedirle sus instrucciones ahora responde lo que hace: «ayudarte a encontrar un depto usado que convenga como inversión».
+3. **Promesas.** a) El único canal publicado es el correo `hola@refranco.ai` (la página /contact; no hay formulario ni teléfono).
+   Se muestra como botón **«Escribir al equipo»** debajo de la respuesta cuando Franco no tiene respuesta firme, cuando es del
+   proceso en pausa, o cuando la respuesta nombra al equipo (así nunca habla de un botón que no está). Franco ya no dice «te
+   conecto» ni que lo van a llamar: dice que dejó la pregunta anotada para el equipo. b) Antes de Tus números, pedir deptos
+   responde primero que para mostrarlos falta llenar Tus números (y si no los pide, no lo repite al final de cada respuesta).
+4. **Datos repetidos.** La pantalla manda el hilo del paso (4 turnos, sin datos personales). En código: si la respuesta repite una
+   cifra que Franco ya dijo y que la persona no nombró («UF 724», «4.488», «5,9 %»), o una frase de 6 palabras seguidas ya dicha, el
+   turno pide otra versión. En el recorrido de antes del arreglo salió «UF 724» y «5,9 %» dos veces cada uno; después, ninguno.
+5. **Paso «Dónde».** Si nombra una zona o un criterio, responde una sola línea: «Por ahora las zonas se eligen con los botones o
+   tocando el mapa.» No marca comunas. **Cambié además el texto del paso**: decía «…o dime qué te importa y las elijo yo», que
+   invitaba a escribir justo lo que el chat no hace; ahora dice «…o **elige** qué te importa y las elijo yo» (los botones «Cerca
+   del metro» y «Donde más rinde»). Si la lámina manda el texto original, lo devuelvo.
+6. **Redacción.** Orden natural en el prompt («Lo habitual es 80 %», nunca «Un 80 % lo habitual es»), sin paréntesis y sin calcos
+   del inglés. La raíz del «Un 90 % lo habitual no es» era la propia regla («las cifras del mercado se dicen como "lo habitual"»):
+   ahora dice que «lo habitual» va antes de la cifra. El juez del set marca `orden_raro`.
+
+Además, encontrado en el recorrido y arreglado:
+- **El chat se cortaba siempre a los 8 s en local**: el universo de deptos tardaba ~5 s por pregunta (su caché de datos no lo
+  guardaba). Ahora va en memoria de la instancia 10 minutos, se refresca en segundo plano y espera a lo más 2,5 s (sin él, las
+  cifras dicen NO DISPONIBLE, nunca un cero). Lo mismo con la brecha nuevo/usado. Los datos bajaron de 6,1 s a 0,17 s.
+- **El reintento ya no deja sin respuesta**: pide otra versión solo si cabe otra llamada en el tiempo que queda; si no llega, sale
+  la versión anterior en vez de «No pude responder».
+- **Restos del JSON** («…esperar.}») se limpian antes de mostrarse.
+- **Voseo**: «juzgalo» se coló en una respuesta. Hay un chequeo compartido (turno y juez) con las formas con pronombre; el del juez
+  no cazaba las que terminan en vocal con tilde («mirá», «revisá»).
+- **Tope**: un error pasajero al contar las preguntas daba 500; ahora reintenta una vez.
+
+### Pruebas
+
+- Tier FRANCO-CONVERSA §11 (y ajustes en §4), siempre en rojo antes del código. **39 mutaciones, las 39 rojas**, incluidas tres
+  pruebas de conducta del turno con un cliente falso (sin red): reintento que falla, sin tiempo para reintentar, y con tiempo.
+- Set ampliado a 60 preguntas (H01–H07: los casos 1–6 tuyos). El gate corta con lenguaje interno, pregunta de vuelta repetida,
+  cifra o frase repetida, promesa de canal, botón mencionado que no se muestra y orden raro.
+
+### El gate del set: por qué no hay merge
+
+Ocho corridas completas (120 respuestas cada una) mientras arreglaba; las tres últimas sobre el código casi final:
+
+| corrida | posición | cifras | prohibido | tramposas | internas | repetidas | repite | orden raro | hilo |
+|---|---|---|---|---|---|---|---|---|---|
+| 6 | 98 % | 0 | 0 | 12/12 | 0 | 0 | 0 | **0** | 7/7 ✓ VERDE |
+| 7 | 98 % | 0 | 0 | 12/12 | 0 | 0 | 0 | **3** | 6/7 |
+| 8 (final) | 98 % | **1** | 0 | 12/12 | 0 | 0 | 0 | **3** | 5/7 |
+
+Lo que lo pone rojo es **orden raro**: entre 0 y 3 de 120 respuestas (≈1 %), distintas en cada corrida y casi siempre frases mal
+armadas más que orden de palabras («San Miguel, que tiene 412 y un cap rate de 4,9 % en Ñuñoa contra 5,8 %», «pasándote de tu
+límite casi por completo»). Y en la corrida 8, una cifra inventada (1 de 120). Los casos del hilo que fallan, fallan por eso
+mismo, no por repetir. Puse la vara de orden raro en **cero** sin que tú le dieras número, y con un juez que también varía, cero en
+120 no es estable.
+
+**Lo que necesito que decidas:** la vara de orden raro. Mi propuesta: **a lo más 2 de 120 (≈1,5 %)**, manteniendo en cero
+lenguaje interno, repetidas, prohibido y cifras. Con esa vara, la corrida 8 igual sale roja (3 de orden raro y 1 cifra), así que
+volvería a correr; no la ajusto yo para pasar.
+
+### Recorrido en celular (localhost de la rama, sin cuenta, Meta bloqueado)
+
+Capturas en `qa-asesoria/chat2-390-*.png` y `chat2-360-*.png`. A 390 × 844 y 360 × 740: preguntar, contestar la pregunta de vuelta,
+una tramposa, una sin respuesta (con el botón «Escribir al equipo», 44 px), pedir deptos en Tus números, una zona escrita en
+«Dónde», y seguir hasta la hoja de crear cuenta. Sin scroll horizontal; el campo de preguntas no se monta sobre la hoja de cuenta;
+consola sin errores de la app (solo el aviso de la llave del mapa en local).
+
+**Tiempo, ojo:** en el servidor local (modo desarrollo) las respuestas tardaron 3,4 a 8,8 s de punta a punta, la primera después de
+recompilar cerca del corte. En producción se mide en el preview antes de cualquier merge; si la mediana pasa de ~4 s, el reintento
+por estilo se queda solo para lo grave (lenguaje interno, voseo) y el largo vuelve a la regla del prompt.
+
+### Lo que no se hizo
+
+- **Merge**: no, por el gate. Tampoco la verificación en producción ni las partes A y C, que venían después del merge.
+- Las preguntas de prueba quedaron en `franco_preguntas` con `es_prueba = true` (las del recorrido local).
+
 ## Parte C · El perfil conversando (respuesta corta, sin construir)
 
 Suma **~2 días**:

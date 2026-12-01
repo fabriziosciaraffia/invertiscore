@@ -5,10 +5,13 @@
 // primera versión); si hubo que pedir otra, el resultado trae `reemplazada`.
 // ─────────────────────────────────────────────────────────────────────────────
 import type Anthropic from "@anthropic-ai/sdk";
-import { armarRespuesta, avisoComision, filasDelCriterio, palabras, preguntaDeVuelta, preguntaPorMonto, LARGO_MAX_PALABRAS, type PerfilConversa } from "./criterio";
-import { ESQUEMA_RESPUESTA, MODELO_CHAT, respuestaParcial } from "./prompt";
+import { armarRespuesta, avisoComision, cifrasRepetidas, filaEnPausa, frasesRepetidas, limpiarRespuesta, filasDelCriterio, palabras, preguntaDeVuelta, preguntaPorMonto, LARGO_MAX_PALABRAS, type PerfilConversa } from "./criterio";
+import { ESQUEMA_RESPUESTA, MODELO_CHAT, PALABRAS_INTERNAS, respuestaParcial, VOSEO } from "./prompt";
 
 export const REINTENTOS_LARGO = 2;
+/** Si la respuesta nombra al equipo («anotada para el equipo», «escribirle al equipo»), la pantalla muestra el botón: nunca un botón
+ *  mencionado que no está (01-dic-2026). */
+export const MENCIONA_EQUIPO = /\bequipo\b/i;
 /** US$ por millón de tokens de Sonnet 5.5 (entrada, salida, escritura y lectura de caché). */
 const PRECIO = { in: 2, out: 10, w: 2.5, r: 0.1 };
 
@@ -25,6 +28,10 @@ export interface ResultadoTurno {
   comision: boolean;
   /** «Para eso no tengo una respuesta firme»: queda anotada (sin datos de la persona). */
   sinRespuesta: boolean;
+  /** La fila es de «El proceso» en pausa. */
+  enPausa: boolean;
+  /** Va el botón «Escribir al equipo»: sin respuesta firme, proceso en pausa o la respuesta nombra al equipo. */
+  contacto: boolean;
 }
 
 const costo = (u: Anthropic.Usage) =>
@@ -36,9 +43,16 @@ export async function ejecutarTurno(p: {
   partes: { fija: string; variable: string };
   pregunta: string;
   perfil: PerfilConversa;
+  /** Las preguntas de vuelta que ya se hicieron en el hilo de este paso: no se repiten. */
+  yaHechas?: readonly string[];
+  /** Lo que Franco ya dijo en el hilo de este paso: sus cifras no se repiten si la persona no las pide. */
+  yaDicho?: readonly string[];
   alDelta?: (parcial: string) => void;
   signal?: AbortSignal;
   modelo?: string;
+  /** Cuánto tiempo le queda al turno (ms). Otra versión se pide solo si cabe otra llamada como la anterior; si el reintento falla o
+   *  se corta, sale la versión que ya había (01-dic-2026: una tramposa encadenó tres llamadas y quedó sin respuesta a los 8 s). */
+  plazoMs?: number;
 }): Promise<ResultadoTurno> {
   const filas = filasDelCriterio(p.md);
   const porId = new Map(filas.map((f) => [f.id, f]));
@@ -47,30 +61,58 @@ export async function ejecutarTurno(p: {
   const mensajes: Anthropic.MessageParam[] = [{ role: "user", content: aviso ? `${p.pregunta}\n\n[Sistema: ${aviso}]` : p.pregunta }];
   let gastado = 0, intentos = 0, json: { fila: string; respuesta: string } = { fila: "ninguna", respuesta: "" }, texto = "";
   let pregunta: string | null = null, visible = "";
+  const inicio = Date.now();
+  let ultimaMs = 0;
   for (;;) {
     intentos++;
+    const t = Date.now();
     const params = {
       model: p.modelo ?? MODELO_CHAT, max_tokens: 700, thinking: { type: "between_tools" },
       output_config: { format: { type: "json_schema", schema: ESQUEMA_RESPUESTA } },
       system: [{ type: "text", text: p.partes.fija, cache_control: { type: "ephemeral" } }, { type: "text", text: p.partes.variable }],
       messages: mensajes,
     } as unknown as Anthropic.MessageCreateParamsStreaming;
-    const stream = p.cliente.messages.stream(params, { signal: p.signal });
-    let raw = "";
-    if (p.alDelta && intentos === 1) stream.on("text", (d: string) => { raw += d; p.alDelta!(respuestaParcial(raw)); });
-    const fin = await stream.finalMessage();
+    let fin: Anthropic.Message, nuevo: { fila: string; respuesta: string };
+    try {
+      const stream = p.cliente.messages.stream(params, { signal: p.signal });
+      let raw = "";
+      if (p.alDelta && intentos === 1) stream.on("text", (d: string) => { raw += d; p.alDelta!(respuestaParcial(raw)); });
+      fin = await stream.finalMessage();
+      nuevo = JSON.parse(fin.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("")) as { fila: string; respuesta: string };
+    } catch (e) {
+      if (intentos === 1) throw e;
+      break; // el reintento no llegó: queda la versión anterior
+    }
+    ultimaMs = Date.now() - t;
     gastado += costo(fin.usage);
-    texto = fin.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
-    json = JSON.parse(texto) as { fila: string; respuesta: string };
-    pregunta = preguntaDeVuelta(porId.get(json.fila), p.perfil);
+    texto = JSON.stringify(nuevo);
+    json = nuevo;
+    json.respuesta = limpiarRespuesta(json.respuesta);
+    const rep = cifrasRepetidas(json.respuesta, p.yaDicho ?? [], p.pregunta);
+    const frases = frasesRepetidas(json.respuesta, p.yaDicho ?? []);
+    const interna = PALABRAS_INTERNAS.exec(json.respuesta);
+    const voseo = VOSEO.exec(json.respuesta);
+    pregunta = preguntaDeVuelta(porId.get(json.fila), p.perfil, p.yaHechas);
     visible = armarRespuesta(json.respuesta, pregunta);
-    if (palabras(visible) <= LARGO_MAX_PALABRAS || intentos > REINTENTOS_LARGO) break;
+    const largoOk = palabras(visible) <= LARGO_MAX_PALABRAS;
+    if ((largoOk && rep.length === 0 && frases.length === 0 && !interna && !voseo) || intentos > REINTENTOS_LARGO) break;
+    if (p.plazoMs != null && Date.now() - inicio + ultimaMs > p.plazoMs) break;
     const max = LARGO_MAX_PALABRAS - (pregunta ? palabras(pregunta) : 0) - 4;
-    mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `Tu respuesta tiene ${palabras(json.respuesta)} palabras. Escríbela de nuevo en ${max} palabras como máximo: deja la posición y lo que más le sirve a esta persona. Misma fila, mismo formato JSON.` });
+    const pedidos = [
+      !largoOk && `Tu respuesta tiene ${palabras(json.respuesta)} palabras. Escríbela de nuevo en ${max} palabras como máximo: deja la posición y lo que más le sirve a esta persona.`,
+      rep.length > 0 && `Ya dijiste ${rep.join(", ")} en esta conversación y la persona no lo pidió: escríbela de nuevo sin repetir esas cifras.`,
+      frases.length > 0 && `Ya dijiste «${frases[0]}» en esta conversación: no repitas frases; di lo nuevo.`,
+      interna && `No uses la palabra «${interna[0]}»: habla como Franco, no de cómo funcionas.`,
+      voseo && `«${voseo[0]}» es voseo: escribe en tuteo neutro de Chile.`,
+    ].filter(Boolean).join(" ");
+    mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${pedidos} Misma fila, mismo formato JSON.` });
   }
+  const sinRespuesta = /no tengo una respuesta firme/i.test(json.respuesta);
   return {
     fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, respuesta: json.respuesta, pregunta, visible, palabras: palabras(visible),
     intentos, reemplazada: intentos > 1, costoUSD: gastado, comision,
-    sinRespuesta: /no tengo una respuesta firme/i.test(json.respuesta),
+    sinRespuesta,
+    enPausa: filaEnPausa(porId.get(json.fila)),
+    contacto: sinRespuesta || filaEnPausa(porId.get(json.fila)) || MENCIONA_EQUIPO.test(json.respuesta),
   };
 }

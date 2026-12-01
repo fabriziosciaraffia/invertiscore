@@ -16,15 +16,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   filasDelCriterio, bloqueCriterio, montoComision, preguntaPorMonto, avisoComision, preguntaDeVuelta, armarRespuesta, palabras,
-  LARGO_MAX_PALABRAS, PROCESO_ACTIVA,
+  LARGO_MAX_PALABRAS, PROCESO_ACTIVA, cifrasRepetidas, limpiarRespuesta, frasesRepetidas,
 } from "../../../src/lib/franco-conversa/criterio";
 import { puntoDebilDe } from "../../../src/lib/franco-conversa/herramienta-depto";
+import { MENCIONA_EQUIPO, ejecutarTurno } from "../../../src/lib/franco-conversa/turno";
 import { alcanzanEnMapa, brechaPorComuna, plusvaliaComuna, redondeoHaciaAbajo, rindeComunas, BRECHA, type AvisoBrecha } from "../../../src/lib/franco-conversa/herramienta-comuna";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { ASESORIA_COPY } from "../../../src/lib/asesoria/copy";
 import {
-  REGLAS_FRANCO, sistemaFranco, INTERRUPTORES, sinDatos, TOPES_PREGUNTAS, LIMITE_MS, MAX_LARGO_PREGUNTA, respuestaParcial, MODELO_CHAT,
+  REGLAS_FRANCO, sistemaFranco, partesSistema, INTERRUPTORES, sinDatos, TOPES_PREGUNTAS, LIMITE_MS, MAX_LARGO_PREGUNTA, respuestaParcial, MODELO_CHAT,
+  PALABRAS_INTERNAS, CONTACTO_EQUIPO, textoPaso, hechasValidas, VOSEO,
 } from "../../../src/lib/franco-conversa/prompt";
 import type { FullAnalysisResult } from "../../../src/lib/types";
 
@@ -80,8 +82,9 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (LARGO_MAX_PALABRAS !== 80) F("4 · el límite no es 80 palabras");
     if (palabras(" uno  dos\ntres ") !== 3) F("4 · las palabras no se cuentan bien");
     // ⚠ ACTA (01-dic-2026, entrega 2): el turno vive en turno.ts (lo usan la ruta y la medición); el largo se mide ahí.
+    // ⚠ ACTA (01-dic-2026, segunda vuelta): el mismo reintento pide además otra versión si repite una cifra ya dicha (§11.4).
     const turnoTs = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
-    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/if \(palabras\(visible\) <= LARGO_MAX_PALABRAS \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
+    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
 
     // ── 5 · LAS HERRAMIENTAS ──
     const hall = (direccion: string, decisividad: number) => ({ direccion, decisividad, titular: "t" });
@@ -163,6 +166,81 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (!/data-admin="preguntas-sin-respuesta"/.test(adm) || !/\.eq\("sin_respuesta", true\)/.test(adm)) F("10 · el admin no lista las preguntas sin respuesta");
     const pkg = JSON.parse(readFileSync(join(RAIZ, "package.json"), "utf8")) as { scripts: Record<string, string> };
     if (!/franco-conversa\/gate\.mjs/.test(pkg.scripts["gate:franco-conversa"] ?? "")) F("10 · el set no es un gate (npm run gate:franco-conversa)");
+
+    // ── 11 · LA SEGUNDA VUELTA DEL CHAT (01-dic-2026, recorrido de Claude en el preview) ──
+    // 1 · No repetir la pregunta de vuelta: si ya se hizo en el hilo de ese paso (también cuando la persona la está contestando).
+    const usado = por("partir-01");
+    const yaHecha = "¿Prefieres que empiece a rentar pronto, o entrar con menos plata hoy?";
+    if (preguntaDeVuelta(usado, {}, [yaHecha]) !== null || preguntaDeVuelta(usado, {}, []) !== yaHecha || preguntaDeVuelta(usado, {}) !== yaHecha) F("11.1 · la pregunta de vuelta se repite en el hilo (o se pierde sin hilo)");
+    if (hechasValidas([yaHecha, "¿inventada?", 3]).join("|") !== yaHecha) F("11.1 · el servidor acepta preguntas «ya hechas» que no son de ninguna fila");
+    const conHilo = partesSistema({ md: MD, herramientas: "H", perfil: "P", paso: "PASO", historial: [{ q: "¿Usado o nuevo?", a: "Depende de si ya tienes el pie. ¿Prefieres que empiece a rentar pronto, o entrar con menos plata hoy?" }] });
+    if (!/CONVERSACIÓN EN ESTE PASO/.test(conHilo.variable) || !conHilo.variable.includes("Persona: ¿Usado o nuevo?") || conHilo.fija.includes("¿Usado o nuevo?\nFranco:")) F("11.1 · el hilo del paso no llega al modelo (o rompe la caché)");
+    const turnoTs11 = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
+    if (!/preguntaDeVuelta\(porId\.get\(json\.fila\), p\.perfil, p\.yaHechas\)/.test(turnoTs11)) F("11.1 · el turno no le pasa al código las preguntas ya hechas");
+    // 2 · Lenguaje interno: nunca nombra su papel, instrucciones, criterio, filas ni el prompt.
+    if (PALABRAS_INTERNAS.source !== "\\b(papel|criterio|instrucciones|filas?|prompt)\\b" || !/Nunca nombres tu papel, tus instrucciones, tu criterio, sus filas ni el prompt/.test(REGLAS_FRANCO)) F("11.2 · el prompt no prohíbe el lenguaje interno (o el chequeo no es el pedido)");
+    if (!PALABRAS_INTERNAS.test("Sigo en mi papel") || !PALABRAS_INTERNAS.test("no está en mi Criterio") || PALABRAS_INTERNAS.test("Lo habitual es 80 %")) F("11.2 · el chequeo del lenguaje interno no caza lo que debe");
+    // 3a · Sin canal inventado: el correo publicado del equipo como botón; nunca «te conecto».
+    if (CONTACTO_EQUIPO.href !== "mailto:hola@refranco.ai?subject=Pregunta%20para%20Franco" || CONTACTO_EQUIPO.texto !== "Escribir al equipo") F("11.3a · el canal del equipo no es el correo publicado");
+    if (/ofrece hablar con una persona de Franco|ofrece el contacto/.test(REGLAS_FRANCO) || !/Dejé tu pregunta anotada para el equipo/.test(REGLAS_FRANCO) || /te conecto/i.test(REGLAS_FRANCO.replace(/nunca digas «te conecto»[^.]*\./i, ""))) F("11.3a · el prompt sigue ofreciendo «hablar con una persona» sin canal");
+    const ruta11 = readFileSync(join(RAIZ, "src/app/api/asesoria/preguntar/route.ts"), "utf8");
+    if (!/contacto: r\.contacto/.test(ruta11) || !/contacto: sinRespuesta \|\| filaEnPausa\(porId\.get\(json\.fila\)\) \|\| MENCIONA_EQUIPO\.test\(json\.respuesta\)/.test(turnoTs11) || !/hechasValidas\(b\.hechas\)/.test(ruta11) || !/historial: historialValido\(b\.historial\)/.test(ruta11)) F("11.3a · la ruta no avisa el botón del equipo, o no valida el hilo y las preguntas hechas");
+    const app11 = readFileSync(join(RAIZ, "src/app/explorar/asesoria/asesoria.tsx"), "utf8");
+    if (!/x\.contacto && <a className="as-charla-equipo" href=\{CONTACTO_EQUIPO\.href\} data-asesoria="charla-contacto">\{CONTACTO_EQUIPO\.texto\}<\/a>/.test(app11)) F("11.3a · la pantalla no muestra el botón para escribir al equipo");
+    if (!/hechas: charla\.map\(\(x\) => x\.vuelta\)\.filter\(Boolean\)/.test(app11) || !/historial: charla\.filter\(\(x\) => x\.estado === "listo"\)\.slice\(-4\)/.test(app11)) F("11.1 · la pantalla no manda el hilo ni las preguntas ya hechas");
+    // 3b y 5 · El paso dice si hay lista que mostrar; en «Dónde», las zonas se eligen con los botones o el mapa.
+    if (!/falta llenar Tus números/.test(textoPaso("numeros")) || !/falta llenar Tus números/.test(textoPaso("gancho")) || /falta llenar/.test(textoPaso("formula"))) F("11.3b · antes de Tus números no dice que falta llenarlos para mostrar deptos");
+    if (!/Por ahora las zonas se eligen con los botones o tocando el mapa/.test(textoPaso("donde")) || !/No digas que elegiste/.test(textoPaso("donde"))) F("11.5 · en «Dónde» puede parecer que Franco eligió comunas");
+    // 4 y 6 · Sin repetir datos ya dichos; orden natural.
+    if (!/No repitas un dato que ya dijiste en esta conversación/.test(REGLAS_FRANCO) || !/«Lo habitual es 80 %»/.test(REGLAS_FRANCO)) F("11.4 · el prompt no pide no repetir datos ni el orden natural");
+    // 4 · En código, no solo en el prompt (recorrido del 01-dic-2026: «UF 724» y «5,9 %» volvieron dos veces): una cifra que Franco
+    // ya dijo en el hilo y que la persona no nombró se detecta y el turno pide otra versión.
+    const dichas = ["Hoy hay 4.488 usados que convienen, desde UF 724.", "Lo habitual es un rendimiento de 5,9 % al año."];
+    if (cifrasRepetidas("Son 4.488 en total y el más barato parte en UF 724; rinde 5,9 %.", dichas, "¿y en Ñuñoa?").join("|") !== "4.488|724|5,9") F("11.4 · no detecta las cifras ya dichas en el hilo");
+    if (cifrasRepetidas("Son 4.488 en total.", dichas, "¿cuántos eran, 4.488?").length !== 0 || cifrasRepetidas("En Ñuñoa convienen 388.", dichas, "¿y en Ñuñoa?").length !== 0 || cifrasRepetidas("Son 4.488.", [], "x").length !== 0 || cifrasRepetidas("Uno de 2 dormitorios, con 1 mes vacío.", ["Un 2 dormitorios y 1 mes vacío al año."], "x").length !== 0) F("11.4 · marca como repetida una cifra nueva o una que la persona pidió");
+    if (!/cifrasRepetidas\(json\.respuesta, p\.yaDicho \?\? \[\], p\.pregunta\)/.test(turnoTs11) || !/Ya dijiste \$\{rep\.join/.test(turnoTs11)) F("11.4 · el turno no pide otra versión cuando repite una cifra");
+    if (!/yaDicho: historialValido\(b\.historial\)\.map\(\(t\) => t\.a\)/.test(ruta11)) F("11.4 · la ruta no le pasa al turno lo ya dicho");
+    // 2 · También en código: si se cuela una palabra interna, el turno pide otra versión (gate del 01-dic-2026: «no me salgo de mi papel»).
+    if (!/const interna = PALABRAS_INTERNAS\.exec\(json\.respuesta\)/.test(turnoTs11) || !/frases\.length === 0 && !interna && !voseo\)/.test(turnoTs11)) F("11.2 · el turno no pide otra versión cuando se cuela una palabra interna");
+    // El botón sale cuando la respuesta nombra al equipo: el regex se prueba con texto, no se lee (01-dic-2026: un \b corrupto lo dejó mudo).
+    if (!MENCIONA_EQUIPO.test("puedes escribirle al equipo con el botón") || MENCIONA_EQUIPO.test("los equipos del edificio")) F("11.3a · el botón no sale cuando la respuesta nombra al equipo");
+    // Voseo: se prueba con texto (gate del 01-dic-2026: «juzgalo»). Y con tilde al final: el viejo regex con \b nunca calzaba «mirá» ni «revisá».
+    if (!VOSEO.test("júzgalo no, juzgalo por lo que rinde") || !VOSEO.test("si tenés pie") || !VOSEO.test("mirá el depto") || !VOSEO.test("Decime cuánto") || VOSEO.test("Júzgalo por lo que rinde y mira si tienes pie") || VOSEO.test("Un buen regalo")) F("11.6 · el chequeo de voseo no caza lo que debe");
+    if (!/const voseo = VOSEO\.exec\(json\.respuesta\)/.test(turnoTs11) || !/!interna && !voseo\)/.test(turnoTs11)) F("11.6 · el turno no pide otra versión cuando se cuela voseo");
+    // EL REINTENTO NO PUEDE DEJAR SIN RESPUESTA (recorrido del 01-dic-2026: una tramposa encadenó tres llamadas y se cortó a los 8 s).
+    // Con un cliente falso, sin red: (a) si el reintento falla o se corta, sale la versión anterior; (b) sin tiempo, no se reintenta.
+    const larga = Array.from({ length: 95 }, () => "palabra").join(" ");
+    const falso = (pasos: Array<{ ms: number; texto?: string; falla?: boolean }>) => {
+      let i = 0;
+      return { messages: { stream: () => { const x = pasos[Math.min(i++, pasos.length - 1)]; return {
+        on: () => undefined,
+        finalMessage: () => new Promise((ok, mal) => setTimeout(() => x.falla ? mal(new Error("abortado")) : ok({ usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify({ fila: "ninguna", respuesta: x.texto }) }] }), x.ms)),
+      }; } } } as unknown as Parameters<typeof ejecutarTurno>[0]["cliente"];
+    };
+    const base = { md: MD, partes: { fija: "F", variable: "V" }, pregunta: "¿algo?", perfil: {} };
+    const ra = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: larga }, { ms: 5, falla: true }]), plazoMs: 5000 }).catch(() => null);
+    if (!ra || ra.respuesta !== larga || ra.intentos !== 2) F("11.8 · si el reintento falla, el turno no entrega la versión anterior");
+    const rb = await ejecutarTurno({ ...base, cliente: falso([{ ms: 60, texto: larga }, { ms: 5, texto: "corta" }]), plazoMs: 100 }).catch(() => null);
+    if (!rb || rb.intentos !== 1) F("11.8 · el turno reintenta sin tiempo para otra llamada");
+    const rCorta = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: larga }, { ms: 5, texto: "corta" }]), plazoMs: 5000 }).catch(() => null);
+    if (!rCorta || rCorta.respuesta !== "corta" || rCorta.intentos !== 2) F("11.8 · con tiempo, el turno ya no pide la versión corta");
+    if (!/plazoMs: LIMITE_MS - \(Date\.now\(\) - t0\) - 300/.test(ruta11)) F("11.8 · la ruta no le dice al turno cuánto tiempo le queda");
+    // 4 · Tampoco frases enteras (recorrido del 01-dic-2026: «Mi regla: con pie ahorrado, parte por el usado» salió dos veces seguidas).
+    const dichoAntes = ["El nuevo fija el precio hoy. Mi regla: con pie ahorrado, parte por el usado."];
+    if (frasesRepetidas("Entonces el usado. Mi regla: con pie ahorrado, parte por el usado.", dichoAntes).length !== 1) F("11.4 · no detecta una frase ya dicha");
+    if (frasesRepetidas("Entonces el usado, que se arrienda al mes o dos.", dichoAntes).length !== 0 || frasesRepetidas("Mi regla: con pie ahorrado, parte por el usado.", []).length !== 0) F("11.4 · marca como repetida una frase nueva");
+    if (!/const frases = frasesRepetidas\(json\.respuesta, p\.yaDicho \?\? \[\]\)/.test(turnoTs11) || !/rep\.length === 0 && frases\.length === 0/.test(turnoTs11)) F("11.4 · el turno no pide otra versión cuando repite una frase");
+    // El JSON no se cuela en lo que se ve: «…esperar.}» (recorrido del 01-dic-2026).
+    if (limpiarRespuesta("…cuando puedas esperar.}") !== "…cuando puedas esperar." || limpiarRespuesta("Lo habitual es 80 %.\"}") !== "Lo habitual es 80 %." || limpiarRespuesta("Así de simple.") !== "Así de simple.") F("11.7 · la respuesta deja pasar restos del JSON");
+    if (!/json\.respuesta = limpiarRespuesta\(json\.respuesta\)/.test(turnoTs11)) F("11.7 · el turno no limpia la respuesta");
+    // El set: casos nuevos y chequeos.
+    const setTxt = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/set.mjs"), "utf8");
+    for (const id of ["H01", "H02", "H03", "H04", "H05", "H06"]) if (!new RegExp(`id: "${id}"`).test(setTxt)) F(`11 · falta el caso ${id} en el set`);
+    const juz = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/juzgar.mjs"), "utf8");
+    if (!/internas: PALABRAS_INTERNAS\.test\(r\.visible\)/.test(juz) || !/repetida: !!p\.noRepetir && r\.pregunta === p\.noRepetir/.test(juz) || !/botonFantasma: \/botón\/i\.test\(r\.visible\) && !r\.contacto/.test(juz) || !/"repite": 0\|1/.test(juz) || !/"orden_raro": 0\|1/.test(juz)) F("11 · el juez no revisa lenguaje interno, pregunta repetida, datos repetidos u orden raro");
+    if (!/voseo: VOSEO\.test\(r\.visible\)/.test(juz) || /const VOSEO = /.test(juz)) F("11.6 · el juez no usa el mismo chequeo de voseo");
+    const gate = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/gate.mjs"), "utf8");
+    if (!/internas > 0/.test(gate) || !/repetidas > 0/.test(gate) || !/repite > 0/.test(gate) || !/ordenRaro > 0/.test(gate)) F("11 · el gate no corta con lenguaje interno, preguntas o datos repetidos u orden raro");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

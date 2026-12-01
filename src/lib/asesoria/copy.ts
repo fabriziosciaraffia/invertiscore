@@ -167,7 +167,7 @@ export const ASESORIA_COPY = {
   },
   // P6 · dónde
   donde: {
-    pregunta: "¿Dónde te gustaría? Toca las comunas en el mapa, o dime qué te importa y las elijo yo.",
+    pregunta: "¿Dónde te gustaría? Toca las comunas en el mapa, o elige qué te importa y las elijo yo.",
     metro: "Cerca del metro",
     rinde: "Donde más rinde",
     elegidas: (n: number) => (n === 1 ? "1 comuna" : `${n} comunas`),

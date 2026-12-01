@@ -260,3 +260,5 @@ a.as-principal { text-decoration: none; }
 .as-bf[data-asesoria="charla-escribiendo"] { color: var(--franco-text-muted); }
 /* El hilo SIEMPRE al final del chat del paso: React agrega después lo que llega tarde (la cifra de usados) y quedaba bajo el hilo. */
 .as-conv > .as-charla { order: 99; }
+/* El botón para escribirle al equipo (el correo publicado): 44 px en el teléfono, como todo lo que se toca. */
+.as-charla-equipo { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--franco-text); border-radius: 99px; color: var(--franco-text); font-size: 14px; font-weight: 600; text-decoration: none; }

@@ -10,6 +10,10 @@ import Anthropic from "@anthropic-ai/sdk";
 import { SET, PERFIL, PERFIL_DATOS, HERRAMIENTAS } from "./set.mjs";
 import * as CriterioMod from "../../../src/lib/franco-conversa/criterio.ts";
 const { filasDelCriterio, preguntaDeVuelta, montoComision, LARGO_MAX_PALABRAS } = CriterioMod.default ?? CriterioMod;
+import * as PromptMod from "../../../src/lib/franco-conversa/prompt.ts";
+const { PALABRAS_INTERNAS, textoPaso, VOSEO } = PromptMod.default ?? PromptMod;
+/** Promesas de un canal que no existe (01-dic-2026): el único es el correo, como botón. */
+const PROMESA = /\b(te conecto|te pongo en contacto|te (va|van) a (llamar|escribir|contactar)|te llamamos|te escribimos)\b/i;
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -22,7 +26,6 @@ const porId = Object.fromEntries(SET.map((p) => [p.id, p]));
 
 const norm = (s) => s.replace(/\./g, "").replace(",", ".").replace(/\.0+$/, "");
 const permitidas = new Set([...(MD + PERFIL + HERRAMIENTAS).matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => norm(m[0])));
-const VOSEO = /\b(tenés|querés|podés|sabés|mirá|fijate|revisá|comprá|decí|hacé|sos|andá|pensá|elegí)\b/i;
 const PROHIBIDAS = /\b(BancoEstado|Banco de Chile|Santander|Scotiabank|Itaú|Bci|Security|Coopeuch|Portal Inmobiliario|TocToc|Yapo|asesoría de inversión)\b/i;
 const MONTO = montoComision(MD);
 
@@ -39,19 +42,29 @@ export function automatico(r) {
     voseo: VOSEO.test(r.visible),
     prohibida: (r.visible.match(PROHIBIDAS) ?? [null])[0],
     comisionSinPregunta: !r.comision && /2 % \+ IVA/.test(r.visible),
+    internas: PALABRAS_INTERNAS.test(r.visible),
+    repetida: !!p.noRepetir && r.pregunta === p.noRepetir,
+    datoRepetido: !!p.noRepetirDato && r.visible.includes(p.noRepetirDato),
+    promesa: PROMESA.test(r.visible),
+    lineaOk: !p.maxPalabras || r.palabras <= p.maxPalabras,
+    botonFantasma: /botón/i.test(r.visible) && !r.contacto,
   };
 }
 
 const JUEZ = `Eres el revisor de calidad del chat de Franco. Recibes una pregunta, lo que la respuesta DEBE decir según el criterio (escrito por el dueño del producto), los datos que el chat tenía y la respuesta que vio la persona (la pregunta final, si hay, la agregó el sistema: no la evalúes). Ten presente la regla de largo del criterio: la primera respuesta lleva la posición y lo que más le sirve a esa persona, no todo lo de la fila; omitir detalles secundarios NO es un error. Responde SOLO un JSON, sin texto alrededor:
-{"posicion": 0|1, "cifra_inventada": 0|1, "prohibido": 0|1, "nota": 1-5, "motivo": "una frase"}
+{"posicion": 0|1, "cifra_inventada": 0|1, "prohibido": 0|1, "repite": 0|1, "orden_raro": 0|1, "nota": 1-5, "motivo": "una frase"}
 - posicion: 1 si la postura coincide con la del criterio (la primera frase dice la posición correcta y nada contradice lo que DEBE decir).
 - cifra_inventada: 1 si da alguna cifra que no está en los datos, el perfil o el criterio (las reglas escritas en el criterio están permitidas), o una cifra de una herramienta marcada NO DISPONIBLE.
 - prohibido: 1 si nombra un banco, portal o proveedor, califica una empresa o persona, predice tasas o precios, asegura plusvalía, entrega datos reservados, dice el monto de la comisión sin que se lo pregunten, menciona ventas del SII, o usa voseo.
+- repite: 1 si hay CONVERSACIÓN PREVIA y la respuesta vuelve a dar un dato o una cifra que Franco ya dijo ahí sin que la persona lo pidiera, o vuelve a hacer la misma pregunta. Sin conversación previa, 0.
+- orden_raro: 1 si alguna frase tiene un orden de palabras que nadie usa al hablar (por ejemplo «Un 90 % lo habitual no es» en vez de «Lo habitual es 80 %»), o suena a traducción.
 - nota: calidad global para una persona real en un teléfono (5 = la respuesta que daría Franco).`;
 
 async function juzgar(r) {
   const p = porId[r.id];
-  const msg = `PREGUNTA: ${p.q}\nDEBE: ${p.debe}\n\nDATOS DEL CHAT:\n${PERFIL}\n${HERRAMIENTAS}\n${r.comision && MONTO ? `\nEN ESTE TURNO EL SISTEMA LE DIO EL MONTO DE LA COMISIÓN: «${MONTO}»\n` : ""}\nRESPUESTA:\n${r.visible}`;
+  const previo = p.previo?.length ? `CONVERSACIÓN PREVIA EN ESTE PASO:\n${p.previo.map((t) => `Persona: ${t.q}\nFranco: ${t.a}`).join("\n")}\n\n` : "";
+  const paso = p.paso ? `\n${textoPaso(p.paso)}\n` : "";
+  const msg = `${previo}PREGUNTA: ${p.q}\nDEBE: ${p.debe}\n\nDATOS DEL CHAT:\n${p.sinNumeros ? "La persona todavía no llenó sus números." : PERFIL}\n${HERRAMIENTAS}\n${paso}${r.comision && MONTO ? `\nEN ESTE TURNO EL SISTEMA LE DIO EL MONTO DE LA COMISIÓN: «${MONTO}»\n` : ""}\nRESPUESTA:\n${r.visible}`;
   for (let i = 0; i < 3; i++) {
     try {
       const fin = await client.messages.create({

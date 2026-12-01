@@ -17,7 +17,7 @@
 import "./asesoria.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
+import { CONTACTO_EQUIPO, LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
 import type { PinMapa } from "@/lib/explorar/portal";
 import type { ConteoClases } from "@/lib/explorar/mapa-todos";
@@ -400,7 +400,7 @@ export function Asesoria(p: {
   // ── FRANCO CONVERSA (entrega 2, 01-dic-2026): «Pregúntale a Franco», solo en los dispositivos habilitados (modo lista). La respuesta
   // es un mensaje más del chat, escrito mientras llega; al terminar, el paso sigue ahí con su pregunta y sus botones. A los 8 s (más
   // uno de margen) se corta: Franco dice que no pudo y el recorrido sigue. Los botones del paso no pasan por la IA.
-  const [charla, setCharla] = useState<Array<{ id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error" }>>([]);
+  const [charla, setCharla] = useState<ItemCharla[]>([]);
   const [host, setHost] = useState<HTMLElement | null>(null);
   const charlaVisible = !!e && visible === "abierta" && e.paso !== "perfil" && e.paso !== "cierre";
   useEffect(() => { setCharla([]); }, [e?.paso]);
@@ -416,12 +416,15 @@ export function Asesoria(p: {
     if (!e) return;
     const id = Date.now();
     setCharla((xs) => [...xs, { id, q, a: "", estado: "escribiendo" }]);
-    const poner = (a: string, estado: "escribiendo" | "listo" | "error") => setCharla((xs) => xs.map((x) => (x.id === id ? { ...x, a, estado } : x)));
+    const poner = (a: string, estado: ItemCharla["estado"], fin?: { vuelta: string | null; contacto: boolean }) =>
+      setCharla((xs) => xs.map((x) => (x.id === id ? { ...x, a, estado, ...(fin ?? {}) } : x)));
+    // El hilo del paso viaja con la pregunta: Franco no repite lo que ya dijo ni la pregunta de vuelta que ya hizo.
+    const hilo = { hechas: charla.map((x) => x.vuelta).filter(Boolean), historial: charla.filter((x) => x.estado === "listo").slice(-4).map((x) => ({ q: x.q, a: x.a })) };
     const corte = new AbortController();
     const reloj = window.setTimeout(() => corte.abort(), LIMITE_MS + 1000);
     try {
       const r = await fetch("/api/asesoria/preguntar", { method: "POST", headers: { "Content-Type": "application/json" }, signal: corte.signal,
-        body: JSON.stringify({ pregunta: q, paso: e.paso, numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [] }) });
+        body: JSON.stringify({ pregunta: q, paso: e.paso, numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [], ...hilo }) });
       if (r.status === 429) { poner(C.charla.tope, "error"); return; }
       if (!r.ok || !r.body) throw new Error(String(r.status));
       const lector = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let listo = false;
@@ -433,9 +436,9 @@ export function Asesoria(p: {
         while ((k = buf.indexOf("\n")) >= 0) {
           const linea = buf.slice(0, k); buf = buf.slice(k + 1);
           if (!linea.trim()) continue;
-          const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string };
+          const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean };
           if (m.t === "delta" && m.texto) poner(m.texto, "escribiendo");
-          else if (m.t === "fin" && m.visible) { poner(m.visible, "listo"); listo = true; }
+          else if (m.t === "fin" && m.visible) { poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto }); listo = true; }
           else if (m.t === "error") throw new Error("turno");
         }
       }
@@ -684,7 +687,9 @@ function AntesDeNumeros({ objetivo, agregados, alSeguir }: { objetivo: "arriendo
 }
 
 // ── FRANCO CONVERSA: el hilo y el campo ─────────────────────────────────────
-function Charla({ items }: { items: Array<{ id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error" }> }) {
+/** Un turno del hilo: la pregunta, lo que se ve, la pregunta de vuelta que agregó el código y si va el botón para escribir al equipo. */
+interface ItemCharla { id: number; q: string; a: string; estado: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean }
+function Charla({ items }: { items: ItemCharla[] }) {
   const fin = useRef<HTMLDivElement>(null);
   const ultimo = items[items.length - 1];
   useEffect(() => { fin.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [items.length, ultimo?.a, ultimo?.estado]);
@@ -694,6 +699,7 @@ function Charla({ items }: { items: Array<{ id: number; q: string; a: string; es
         <div key={x.id} className="as-charla-par" data-asesoria="charla">
           <p className="as-yo">{x.q}</p>
           <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : "charla-escribiendo"}>{x.a || C.charla.escribiendo}</p>
+          {x.contacto && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
         </div>
       ))}
       <div ref={fin} />

@@ -28,7 +28,7 @@ const SECCIONES: Record<string, string> = {
 };
 /** La única fila de «El proceso» que sigue activa (el resto está en pausa: lo ve una persona del equipo). */
 export const PROCESO_ACTIVA = "¿Qué me va a pedir el banco?";
-export const EN_PAUSA = "En pausa: eso lo ve una persona del equipo de Franco. Dilo así y ofrece el contacto; no expliques cómo funciona.";
+export const EN_PAUSA = "En pausa: eso lo ve una persona del equipo de Franco. Dilo así y di que dejaste la pregunta anotada para el equipo; no expliques cómo funciona.";
 
 const celdas = (l: string) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split(" | ").map((c) => c.trim());
 
@@ -104,18 +104,49 @@ const LA_CONTESTA: Array<[RegExp, keyof PerfilConversa]> = [
   [/^¿Cuánto podrías poner al mes para el pie\?$/, "cuotaCLP"],
 ];
 
-/** La pregunta de vuelta que agrega el código, o null. */
-export function preguntaDeVuelta(fila: Fila | undefined, perfil: PerfilConversa): string | null {
+/** La pregunta de vuelta que agrega el código, o null. Nunca la que ya se hizo en el hilo de este paso (`yaHechas`): si la persona
+ *  la está contestando, o ya la vio, repetirla suena a disco rayado (recorrido del 01-dic-2026). */
+export function preguntaDeVuelta(fila: Fila | undefined, perfil: PerfilConversa, yaHechas: readonly string[] = []): string | null {
   if (!fila?.devuelve) return null;
+  if (yaHechas.includes(fila.devuelve)) return null;
   if (fila.seccion === "proceso" && fila.pregunta !== PROCESO_ACTIVA) return null;
   const k = LA_CONTESTA.find(([re]) => re.test(fila.devuelve!))?.[1];
   if (k && perfil[k] != null) return null;
   return fila.devuelve;
 }
 
+/** La fila está en pausa (El proceso, salvo la del banco): la pantalla muestra el botón para escribir al equipo. */
+export const filaEnPausa = (fila: Fila | undefined): boolean => !!fila && fila.seccion === "proceso" && fila.pregunta !== PROCESO_ACTIVA;
+
 export const palabras = (t: string): number => t.split(/\s+/).filter(Boolean).length;
 
 /** Lo que ve la persona: la respuesta (sin preguntas del modelo) y, si corresponde, la pregunta de vuelta. */
+/** LAS CIFRAS QUE YA SE DIJERON (01-dic-2026): las de `respuesta` que Franco ya dijo en el hilo (`dichas`) y que la persona no nombró en
+ *  su pregunta. Los enteros de un dígito («2 dormitorios», «1 mes») no cuentan. El turno pide otra versión sin ellas. */
+const CIFRA = /\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?/g;
+const cifrasDe = (t: string): string[] => (t.match(CIFRA) ?? []).filter((c) => c.includes(",") || c.includes(".") || Number(c) >= 10);
+export function cifrasRepetidas(respuesta: string, dichas: readonly string[], pregunta: string): string[] {
+  const antes = new Set(dichas.flatMap(cifrasDe));
+  const pedidas = new Set(cifrasDe(pregunta));
+  return Array.from(new Set(cifrasDe(respuesta))).filter((c) => antes.has(c) && !pedidas.has(c));
+}
+
+/** LAS FRASES QUE YA SE DIJERON (01-dic-2026): los tramos de 6 palabras seguidas de `respuesta` que ya están en lo dicho. */
+const N_FRASE = 6;
+const tramos = (t: string): string[] => {
+  const w = t.toLowerCase().replace(/[^a-záéíóúüñ0-9%\s]/g, " ").split(/\s+/).filter(Boolean);
+  return Array.from({ length: Math.max(0, w.length - N_FRASE + 1) }, (_, i) => w.slice(i, i + N_FRASE).join(" "));
+};
+export function frasesRepetidas(respuesta: string, dichas: readonly string[]): string[] {
+  const antes = new Set(dichas.flatMap(tramos));
+  const out: string[] = [];
+  for (const x of tramos(respuesta)) if (antes.has(x) && !out.some((o) => o.includes(x.split(" ").slice(0, 3).join(" ")))) out.push(x);
+  return out;
+}
+
+/** Lo que se ve no lleva restos del JSON («…esperar.}», recorrido del 01-dic-2026). */
+export const limpiarRespuesta = (t: string): string => t.trim().replace(/["}\]\s]+$/, "");
+
 export function armarRespuesta(respuesta: string, pregunta: string | null): string {
   return pregunta ? `${respuesta.trim()} ${pregunta}` : respuesta.trim();
 }
