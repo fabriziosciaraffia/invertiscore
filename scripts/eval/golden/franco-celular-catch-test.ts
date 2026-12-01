@@ -8,6 +8,7 @@ import * as Estandar from "../../../src/lib/avisos/estandar-deptos";
 import * as Regla from "../../../src/lib/tope/regla";
 import * as Cap from "../../../src/lib/asesoria/capacidad";
 import * as Fin from "../../../src/lib/asesoria/financiamiento";
+import * as Cel from "../../../src/lib/asesoria/celular";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
@@ -94,6 +95,42 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (/_20_15/.test(ts)) F("3 · las marcas leen las columnas de los plazos cortos");
     const rt = leer("src/app/api/asesoria/tramos/route.ts");
     if (!/accesoAsesoriaDe/.test(rt) || !/status: 404/.test(rt) || !/universoAsesoria\(\)/.test(rt) || /precio/i.test(rt.replace(/\/\/[^\n]*/g, ""))) F("3 · la ruta de las marcas no se cierra sin acceso, no se limita a los Comprar de hoy o deja viajar precios");
+
+    // ── 4 · LA LÓGICA DE LA PANTALLA (lámina 1–4; definiciones de Fabrizio del 01-dic-2026) ──
+    const L = Cel as unknown as Record<string, any>;
+    // 4.1 · Las etapas con nombre y el orden nuevo: Dónde antes que el aporte (que pasa a Tus deptos).
+    if (JSON.stringify(L.ETAPAS) !== JSON.stringify(["Objetivo", "Tus números", "Dónde", "Tus deptos", "Cuenta"])) F("4.1 · las etapas no son Objetivo · Tus números · Dónde · Tus deptos · Cuenta");
+    const et = (p: string) => L.etapaDe?.(p);
+    if (et("gancho") !== 0 || et("objetivo") !== 0 || et("numeros") !== 1 || et("formula") !== 1 || et("donde") !== 2 || et("aporte") !== 3 || et("lupa") !== 3 || et("cierre") !== 4) F("4.1 · los pasos no caen en su etapa (el aporte y la lupa en Tus deptos)");
+    if (!(L.ORDEN?.donde < L.ORDEN?.aporte) || !(L.ORDEN?.formula < L.ORDEN?.donde) || !(L.ORDEN?.aporte < L.ORDEN?.lupa)) F("4.1 · el orden no es Tus números → Dónde → Tus deptos (aporte, lupa)");
+    // 4.2 · Las ocho preguntas de Tus números, de a una (la edad propia después de la 3; financiamiento y preaprobación se saltan).
+    const P = L.PREGUNTAS_NUMEROS as Array<{ clave: string; titulo: string; paraQue: string; saltable: boolean }> | undefined;
+    if (!P || P.map((x) => x.clave).join(",") !== "tipoRenta,renta,compra,edad,pie,financiamiento,deudas,preaprobado") F("4.2 · las preguntas no son las ocho, en el orden pedido");
+    else {
+      if (P.filter((x) => x.saltable).map((x) => x.clave).join(",") !== "financiamiento,preaprobado") F("4.2 · se pueden saltar otras que no son financiamiento y preaprobación");
+      if (P.find((x) => x.clave === "edad")?.paraQue !== "Mientras más joven, a más años presta el banco.") F("4.2 · la edad no dice para qué sirve como pidió Fabrizio");
+      if (P.some((x) => !x.titulo.startsWith("¿") || !x.paraQue)) F("4.2 · alguna pregunta sin título en pregunta o sin su línea de para qué sirve");
+      if (L.tituloPregunta?.("edad", { compra: "dos" }) !== "¿Qué edad tiene el mayor de los dos?" || L.tituloPregunta?.("edad", {}) !== "¿Qué edad tienes?") F("4.2 · la edad no cambia de título cuando suman renta");
+      if (!/lo habitual/i.test(P.find((x) => x.clave === "deudas")?.paraQue ?? "") || /el banco exige|como máximo/i.test(JSON.stringify(P))) F("4.2 · las cargas no se dicen como lo habitual");
+    }
+    // 4.3 · Lo que falta y la línea de puente (el código, no el modelo; no se repite si la respuesta ya termina en la pregunta de vuelta).
+    if (L.faltaDe?.("numeros", { tipoRenta: "contrato", renta: "r2", compra: "solo", montos: { edad: 35 } }) !== "Pregunta 5 de 8: tu pie") F("4.3 · la bandeja encogida no dice qué pregunta falta");
+    if (L.puente?.("numeros", { tipoRenta: "contrato", renta: "r2", compra: "solo", montos: { edad: 35 } }) !== "Sigamos con tus números: me falta saber cuánto tienes para el pie.") F("4.3 · el puente no dice el paso y lo que falta");
+    if (L.puenteTrasRespuesta?.("Depende de tu pie. ¿Cuánto tienes hoy?", "¿Cuánto tienes hoy?", "numeros", {}) !== null) F("4.3 · el puente se repite cuando la respuesta ya termina en la pregunta de vuelta");
+    if (typeof L.puenteTrasRespuesta?.("Lo habitual es 80 %.", null, "numeros", {}) !== "string") F("4.3 · después de una respuesta libre no se agrega el puente");
+    // 4.4 · El premio en vivo: desde que hay renta o pie, sin llamadas al modelo.
+    const cfg4 = { tasaPct: 4.1, uf: 41_000 };
+    if (L.premioEnVivo?.({}, cfg4) !== null) F("4.4 · el premio aparece sin renta ni pie");
+    const soloPie = L.premioEnVivo?.({ pie: "p3", montos: { pie: 600 } }, cfg4);
+    if (soloPie !== 2510) F(`4.4 · con solo el pie el premio no es el tope por pie (UF 2.510; dio ${soloPie})`);
+    if (!(L.premioEnVivo?.({ tipoRenta: "contrato", renta: "r2", montos: { renta: 2_000_000 } }, cfg4) > 0)) F("4.4 · con solo la renta no hay premio");
+    // 4.5 · La línea del tope con el financiamiento, y la palanca solo cuando suma deptos.
+    if (L.lineaTope?.({ pieUF: 850, financiamiento: 80, topeUF: 3550 }) !== "Con tu pie de UF 850 y 80 % de financiamiento, te alcanza para deptos de hasta UF 3.550.") F("4.5 · la línea del tope no es la de la lámina");
+    if (L.palancaFinanciamiento?.({ actual: 80, conteos: { 80: 120, 85: 120, 90: 120 } }) !== null) F("4.5 · la palanca aparece sin sumar deptos");
+    const pal = L.palancaFinanciamiento?.({ actual: 80, conteos: { 80: 120, 85: 150, 90: 190 } });
+    if (!pal || !/90 %/.test(pal) || !/70 deptos más/.test(pal) || !/dividendo sube/.test(pal)) F("4.5 · la palanca no dice hasta dónde llega, cuántos suma y que el dividendo sube");
+    // 4.6 · Una sola pregunta de plata al mes: la cuota del pie y el aporte son la misma.
+    if (L.PREGUNTA_PLATA_MES !== "¿Cuánto puedes poner de tu bolsillo al mes?" || L.LINEA_YA_DICHA !== "Uso lo mismo que me dijiste para el pie: es tu tope si el arriendo no cubre todo.") F("4.6 · la pregunta de plata al mes no es una sola, con la línea de lo ya dicho");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }
