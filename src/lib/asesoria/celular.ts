@@ -58,10 +58,10 @@ export const pendiente = (n: Partial<Numeros>, saltadas: readonly ClavePregunta[
 
 // ── LO QUE FALTA Y EL PUENTE ──
 const FALTA_PASO: Partial<Record<Paso, { nombre: string; falta: string }>> = {
-  gancho: { nombre: "objetivo", falta: "saber si es tu primera inversión" },
-  objetivo: { nombre: "objetivo", falta: "saber qué buscas con tu inversión" },
+  gancho: { nombre: "tu objetivo", falta: "saber si es tu primera inversión" },
+  objetivo: { nombre: "tu objetivo", falta: "saber qué buscas con tu inversión" },
   formula: { nombre: "tus números", falta: "que mires hasta cuánto te alcanza" },
-  donde: { nombre: "dónde", falta: "saber dónde buscamos" },
+  donde: { nombre: "la zona", falta: "saber dónde buscamos" },
   aporte: { nombre: "tus deptos", falta: "saber cuánto puedes poner de tu bolsillo al mes" },
   lupa: { nombre: "tus deptos", falta: "una pregunta antes de mostrártelos" },
 };
@@ -132,3 +132,11 @@ export function palancaFinanciamiento(p: { actual: Financiamiento; conteos: Part
 // ── UNA SOLA PREGUNTA DE PLATA AL MES (la cuota del pie y el aporte son la misma, decisión de Fabrizio) ──
 export const PREGUNTA_PLATA_MES = "¿Cuánto puedes poner de tu bolsillo al mes?";
 export const LINEA_YA_DICHA = "Uso lo mismo que me dijiste para el pie: es tu tope si el arriendo no cubre todo.";
+
+/** Un monto en pesos dicho como se habla (paseo a 390, 01-dic-2026: la etiqueta decía «$1 millones al mes»): «$1 millón»,
+ *  «$2,5 millones» y, bajo el millón, «$800.000». */
+export function montoEnMillones(n: number): string {
+  if (n < 950_000) return `$${miles(Math.round(n / 10_000) * 10_000)}`;
+  const v = Math.round(n / 100_000) / 10;
+  return `$${v.toLocaleString("es-CL")} ${v === 1 ? "millón" : "millones"}`;
+}
