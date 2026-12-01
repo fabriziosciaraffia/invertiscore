@@ -4,6 +4,7 @@
 // del motor o de la capacidad: nada inventado. Tuteo chileno, sin voseo.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Experiencia, ObjetivoAsesoria, TipoPerfil } from "./capacidad";
+import { CAMINOS, CAMINO_DE_HOY, divisorRentaTexto, pctTexto, pieMasGastosPct } from "@/lib/tope/regla";
 
 export const miles = (n: number): string => Math.round(n).toLocaleString("es-CL");
 export const pesos = (n: number): string => `$${miles(n)}`;
@@ -82,10 +83,11 @@ export const ASESORIA_COPY = {
     porRenta: (p: { renta: number; computable: number; pctComputable: number; plazo: number; tasa: string }) => p.pctComputable === 100
       ? `Por tu renta: el dividendo, hasta 25 % de ${pesos(p.renta)}, paga un crédito a ${p.plazo} años al ${p.tasa} %`
       : `Por tu renta: el dividendo, hasta 25 % de ${pesos(p.computable)} (el ${p.pctComputable} % de ${pesos(p.renta)}), paga un crédito a ${p.plazo} años al ${p.tasa} %`,
-    // CON LOS GASTOS DE LA COMPRA (27-nov-2026): el crédito más el pie paga el precio y el 4,4 % de gastos.
-    porRentaCifra: (credito: number, pie: number | null, total: number) => (pie == null ? `${uf(credito)} ÷ 80 % = ${uf(total)}` : `(${uf(credito)} + tu pie) ÷ 1,044 = ${uf(total)}`),
-    porPie: "Por tu pie: el banco presta hasta 80 %. Tu pie paga el 20 % y los gastos de la compra (4,4 %)",
-    porPieCifra: (pie: number, total: number) => `${uf(pie)} ÷ 24,4 % = ${uf(total)}`,
+    // CON LOS GASTOS DE LA COMPRA (27-nov-2026; 3,88 % desde el 30-nov-2026): el crédito más el pie paga el precio y los gastos. Las
+    // cifras salen de la regla única (src/lib/tope/regla.ts), no se escriben a mano.
+    porRentaCifra: (credito: number, pie: number | null, total: number) => (pie == null ? `${uf(credito)} ÷ 80 % = ${uf(total)}` : `(${uf(credito)} + tu pie) ÷ ${divisorRentaTexto()} = ${uf(total)}`),
+    porPie: `Por tu pie: el banco presta hasta 80 %. Tu pie paga el 20 % y los gastos de la compra (${pctTexto(CAMINOS[CAMINO_DE_HOY].gastosPct)} %)`,
+    porPieCifra: (pie: number, total: number) => `${uf(pie)} ÷ ${pctTexto(pieMasGastosPct())} % = ${uf(total)}`,
     sinPie: "Por tu pie: con menos de UF 300, calculo solo por tu renta",
     // Justo en el máximo no dice «bajo» (paseo del 27-nov-2026: «35 % de tu renta, bajo el 35 %»).
     deudas: (carga: number, max: number) => (carga >= max ? `Tus deudas más el dividendo: ${carga} % de tu renta, justo el ${max} % que mira el banco` : `Tus deudas más el dividendo: ${carga} % de tu renta, bajo el ${max} % que mira el banco`),

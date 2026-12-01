@@ -130,22 +130,23 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       // compra (4,4 % en un usado) entran en los dos topes —por pie, pie ÷ 24,4 %; por renta, (pie + crédito) ÷ 1,044—. Las cifras de
       // abajo se reescribieron con esa regla; la forma de cada chequeo (el menor de los dos, menos preciso sin renta, el pie que cuenta)
       // no cambió.
+      // ⚠ ACTA (30-nov-2026, decisión de Fabrizio): trámites de un usado de 2 % a 1,5 % → gastos 3,88 %: pie ÷ 23,88 % y (pie + crédito) ÷ 1,0388.
       const r = hastaCuanto({ preaprobado: "no", pieUF: 700, rentaCLP: 2500000, otrasCuotasCLP: 100000, ...m });
-      if (r.fuente !== "renta" || !cerca(r.topeUF, Math.min(700 / 0.244, (700 + credito) / 1.044)) || r.menosPreciso) F("1 · el tope con renta no es el menor entre pie ÷ 24,4 % y (pie + crédito) ÷ 1,044");
+      if (r.fuente !== "renta" || !cerca(r.topeUF, Math.min(700 / 0.2388, (700 + credito) / 1.0388)) || r.menosPreciso) F("1 · el tope con renta no es el menor entre pie ÷ 23,88 % y (pie + crédito) ÷ 1,0388");
       const bajo = hastaCuanto({ preaprobado: "no", pieUF: 700, rentaCLP: 900000, otrasCuotasCLP: 0, ...m });
       if (bajo.limita !== "credito") F("1 · con poca renta no dice que limita el crédito");
       const sinRenta = hastaCuanto({ preaprobado: "tramite", pieUF: 500, noDiceRenta: true, rentaCLP: 3000000, ...m });
-      if (sinRenta.fuente !== "solo_pie" || !cerca(sinRenta.topeUF, 500 / 0.244) || !sinRenta.menosPreciso) F("1 · sin renta no es pie ÷ 24,4 % marcado menos preciso");
+      if (sinRenta.fuente !== "solo_pie" || !cerca(sinRenta.topeUF, 500 / 0.2388) || !sinRenta.menosPreciso) F("1 · sin renta no es pie ÷ 23,88 % marcado menos preciso");
       // Con preaprobación: el banco financia el 80 %.
       const si = hastaCuanto({ preaprobado: "tengo", montoPreaprobadoUF: 2400, pieTiene: "si", ...m });
       if (si.fuente !== "preaprobacion" || !cerca(si.topeUF, 3000)) F("1 · con preaprobación y el pie completo no es monto / 0,8");
       const parte = hastaCuanto({ preaprobado: "tengo", montoPreaprobadoUF: 2400, pieTiene: "parte", pieUF: 300, ...m });
-      if (!cerca(parte.topeUF, Math.min((2400 + 300) / 1.044, 300 / 0.244)) || parte.limita !== "pie") F("1 · con una parte del pie no es el menor entre (monto + pie) ÷ 1,044 y pie ÷ 24,4 %");
+      if (!cerca(parte.topeUF, Math.min((2400 + 300) / 1.0388, 300 / 0.2388)) || parte.limita !== "pie") F("1 · con una parte del pie no es el menor entre (monto + pie) ÷ 1,0388 y pie ÷ 23,88 %");
       const todavia = hastaCuanto({ preaprobado: "tengo", montoPreaprobadoUF: 2400, pieTiene: "no", pieUF: 300, ...m });
       if (todavia.topeUF !== 0) F("1 · con preaprobación y sin pie el tope no es 0");
       const aprobada = hastaCuanto({ preaprobado: "no", pieUF: 700, rentaCLP: 900000, aprobadaUF: 2000, pieTiene: "si", ...m });
       if (aprobada.fuente !== "aprobada" || !cerca(aprobada.topeUF, 2500)) F("1 · la preaprobación aprobada no reemplaza la estimación");
-      if (REGLA_TOPE.piePct !== 20 || REGLA_TOPE.gastosPct !== 4.4 || REGLA_TOPE.dividendoMaxPct !== 25 || REGLA_TOPE.cargaMaxPct !== 40 || REGLA_TOPE.plazoAnios !== 30) F("1 · la regla no es 20 % + 4,4 % de gastos / 25 % / 40 % / 30 años");
+      if (REGLA_TOPE.piePct !== 20 || REGLA_TOPE.gastosPct !== 3.88 || REGLA_TOPE.dividendoMaxPct !== 25 || REGLA_TOPE.cargaMaxPct !== 40 || REGLA_TOPE.plazoAnios !== 30) F("1 · la regla no es 20 % + 3,88 % de gastos / 25 % / 40 % / 30 años");
       if (!r.supuestos || r.supuestos.tasaPct !== 4.1 || r.supuestos.uf !== 39000 || r.supuestos.version !== REGLA_TOPE.version) F("1 · los supuestos no van con el resultado");
       // En pantalla: segunda línea, «Sujeto a evaluación del banco»; con preaprobación, «según tu preaprobación».
       if (!/^Con tu pie y tu renta, estimamos que puedes comprar hasta UF 3\.500\. Sujeto a evaluación del banco\.$/.test(lineaTope({ topeUF: 3500, fuente: "renta" }, fmtUF))) F("1 · la línea del tope no es la de la lámina");
@@ -168,7 +169,8 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       // ⚠ ACTA (20-nov-2026, decisión de Fabrizio): el «Sí» del contacto ya no llena el pie: solo muestra la ayuda «Para el depto que elegiste
       // necesitas UF X (20 %)». El campo va vacío y lo escribe la persona (§14b fija que el tope no salga del precio del depto).
       // ⚠ ACTA (27-nov-2026, regla única): la ayuda cuenta los gastos: 24,4 % del depto (793 de 3.250), no 20 % (650).
-      if (ayudaPie("si", 3250) !== 793 || ayudaPie("parte", 3250) !== null || ayudaPie(null, 3250) !== null) F("2 · la ayuda del pie no es el 24,4 % del depto (pie y gastos) solo cuando dijo que tiene el pie");
+      // ⚠ ACTA (30-nov-2026): con gastos de 3,88 %, 23,88 % del depto: 776 de 3.250.
+      if (ayudaPie("si", 3250) !== 776 || ayudaPie("parte", 3250) !== null || ayudaPie(null, 3250) !== null) F("2 · la ayuda del pie no es el 23,88 % del depto (pie y gastos) solo cuando dijo que tiene el pie");
       const srv = codigo("src/lib/invierte-v2/perfil-servidor.ts");
       if (!/const reemplaza = tope\.fuente !== "solo_pie";/.test(srv) || !/if \(reemplaza && tope\.topeUF > 0\) pbFila\.precio_max_uf = /.test(srv)) F("2 · el tope reemplaza el precio máximo también sin renta (o nunca)");
       if (!/precioMaxAnterior: anterior/.test(srv) || !/previo\?\.topeSupuestos\?\.precioMaxAnterior/.test(srv)) F("2 · el precio máximo anterior no se guarda (o se pisa en cada cambio)");
@@ -204,7 +206,8 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       const tRenta = hastaCuanto({ preaprobado: "no", pieUF: 300, rentaCLP: 2500000, otrasCuotasCLP: 0, tasaPct: 4.1, uf: 39000 });
       const p1 = porQueNoAlcanza(3250, tRenta, 300);
       // ⚠ ACTA (27-nov-2026, regla única): el pie que pide un depto de UF 3.250 cuenta los gastos: 793, así que le faltan 493 (no 350).
-      if (!p1 || p1.motivo !== "pie" || p1.faltaPieUF !== 493) F(`3 · falta de pie mal calculada (${JSON.stringify(p1)})`);
+      // ⚠ ACTA (30-nov-2026): con gastos de 3,88 % pide 776 (23,88 %), así que le faltan 477.
+      if (!p1 || p1.motivo !== "pie" || p1.faltaPieUF !== 477) F(`3 · falta de pie mal calculada (${JSON.stringify(p1)})`);
       const tCred = hastaCuanto({ preaprobado: "no", pieUF: 900, rentaCLP: 700000, otrasCuotasCLP: 0, tasaPct: 4.1, uf: 39000 });
       const p2 = porQueNoAlcanza(3250, tCred, 900);
       if (!p2 || p2.motivo !== "credito" || p2.faltaPieUF !== 0) F(`3 · con el pie de sobra no dice que limita la renta (${JSON.stringify(p2)})`);
@@ -597,7 +600,7 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       // Quien entró por la renta (sin la pregunta del pie) y le aprueban la preaprobación: cuenta el pie que declaró.
       // ⚠ ACTA (27-nov-2026, regla única): con el pie declarado (700) y el monto aprobado (2.600), el menor entre 700 ÷ 24,4 % y
       // (700 + 2.600) ÷ 1,044 —2.868,85—, no 700 + 2.600. Con el pie contado como cero daría 0.
-      if (!cerca(hastaCuanto({ preaprobado: "no", pieUF: 700, rentaCLP: 2500000, otrasCuotasCLP: 0, tasaPct: 4.1, uf: 41357, aprobadaUF: 2600 }).topeUF, 700 / 0.244, 0.01)) F("10 · con un monto aprobado, el pie declarado por el camino de la renta cuenta como cero");
+      if (!cerca(hastaCuanto({ preaprobado: "no", pieUF: 700, rentaCLP: 2500000, otrasCuotasCLP: 0, tasaPct: 4.1, uf: 41357, aprobadaUF: 2600 }).topeUF, 700 / 0.2388, 0.01)) F("10 · con un monto aprobado, el pie declarado por el camino de la renta cuenta como cero");
       if (MAX_BYTES_PREAPROBACION !== 15 * 1024 * 1024) F("10 · el tope del archivo no es el del bucket (15 MB)");
       // ⚠ ACTA (20-nov-2026, revisión de Fabrizio, pasos 1 a 5): en revisión también tiene su bloque (sin botón rojo, §19a).
       if (teTocaHoy("en_revision")?.tipo !== "revision" || teTocaHoy("aprobada") || teTocaHoy("sin_credito") || teTocaHoy("explicando") || teTocaHoy("por_corregir")?.tipo !== "corregir") F("10 · «Lo que te toca hoy» aparece cuando no le toca a la persona (o falta cuando hay que corregir)");

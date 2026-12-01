@@ -180,7 +180,7 @@ export function pieDisponible(t: Tope, pieUF: number | null): number {
   return Math.max(0, pieUF ?? 0);
 }
 
-/** Por qué un depto de precio P no le alcanza (regla única, 27-nov-2026: con los gastos de la compra): falta pie (Y = 24,4 % de P
+/** Por qué un depto de precio P no le alcanza (regla única, 27-nov-2026: con los gastos de la compra): falta pie (Y = 23,88 % de P
  *  —pie más gastos— − su pie), el crédito no llega (renta o preaprobación),
  *  o las dos; con las dos, primero la que más pesa (la que por sí sola deja un tope más bajo). */
 export function porQueNoAlcanza(precioUF: number, t: Tope, pieUF: number | null): { motivo: Motivo; faltaPieUF: number; creditoUF: number | null } | null {

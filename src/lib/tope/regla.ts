@@ -3,21 +3,31 @@
 // puede comprar una persona con ESTA cuenta, y ninguna otra. Sin dependencias: la usan capacidad.ts (asesoría) y perfil.ts (Invierte).
 //   · El crédito que cabe en la renta: dividendo ≤ 25 % de la renta computable y dividendo + otras cuotas ≤ la carga máxima (40 %, o
 //     35 % si hay boletas), al plazo que la edad permite (edad + plazo ≤ 75, tope 30), con la tasa del motor y sin seguros.
-//   · LOS GASTOS DE LA COMPRA salen del bolsillo además del pie (camino «usado»: 4,4 % del precio). Por eso:
-//       tope por pie   = pie ÷ (pie % + gastos %)            → UF 600 ÷ 24,4 % = UF 2.459
+//   · LOS GASTOS DE LA COMPRA salen del bolsillo además del pie (camino «usado»: 3,88 % del precio desde el 30-nov-2026; antes 4,4 %).
+//     Por eso:
+//       tope por pie   = pie ÷ (pie % + gastos %)            → UF 600 ÷ 23,88 % = UF 2.512
 //       tope por renta = (pie + crédito) ÷ (1 + gastos %)    → lo que hay (pie + crédito) paga el precio y los gastos
-//       sin pie (menos de UF 300 o «Todavía no sé»): crédito ÷ 80 %, y el pie que hace falta es ese precio × 24,4 %.
+//       sin pie (menos de UF 300 o «Todavía no sé»): crédito ÷ 80 %, y el pie que hace falta es ese precio × 23,88 %.
 //   · Gana el menor. Cada camino tiene su regla de pie y sus gastos; hoy existe uno solo.
 // Lo fijan los tiers ASESORIA e INVIERTE-V2-E2.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** LOS CAMINOS DEL PIE. Usado: 20 % de pie al contado y 4,4 % de gastos —
- *    · ~2 % en trámites del crédito: impuesto de timbres y estampillas (0,8 % del crédito), notaría, conservador de bienes raíces,
- *      tasación y estudio de títulos;
- *    · 2,38 % de comisión de Franco (2 % + IVA). Se incluye aunque solo se pague si compra con Franco: es lo conservador.
- *  Un camino «nuevo» (pie en cuotas, bono pie) tendrá su propia regla de pie y sus propios gastos, sin comisión. */
+/** LOS GASTOS DE LA COMPRA POR CAMINO (decisión de Fabrizio, 30-nov-2026, tras verificar los gastos reales de una compra):
+ *    · usado: 1,5 % en trámites del crédito (impuesto de timbres y estampillas, 0,8 % del crédito; notaría, conservador de bienes
+ *      raíces, tasación y estudio de títulos: medido de 1,1 % a 1,6 % en usados) + 2,38 % de comisión de Franco (2 % + IVA), que se
+ *      incluye aunque solo se pague si compra con Franco: es lo conservador. Total 3,88 % (antes 2 % + 2,38 % = 4,4 %).
+ *    · nuevo: 1 % en trámites (timbres al 0,2 % en DFL-2 recién recibidos) y sin comisión al comprador (la paga la inmobiliaria).
+ *      Todavía no hay flujo de nuevos: el parámetro queda listo para cuando exista. */
+export const GASTOS_COMPRA = {
+  usado: { tramitesPct: 1.5, comisionPct: 2.38 },
+  nuevo: { tramitesPct: 1, comisionPct: 0 },
+} as const;
+const sumaPct = (g: { tramitesPct: number; comisionPct: number }) => Math.round((g.tramitesPct + g.comisionPct) * 100) / 100;
+
+/** LOS CAMINOS DEL PIE. Usado: 20 % de pie al contado y los gastos de arriba (3,88 %).
+ *  Un camino «nuevo» (pie en cuotas, bono pie) tendrá su propia regla de pie; sus gastos ya están en GASTOS_COMPRA.nuevo. */
 export const CAMINOS = {
-  usado: { piePct: 20, gastosPct: 4.4, forma: "contado" },
+  usado: { piePct: 20, gastosPct: sumaPct(GASTOS_COMPRA.usado), forma: "contado" },
 } as const;
 export type Camino = keyof typeof CAMINOS;
 export const CAMINO_DE_HOY: Camino = "usado";
@@ -28,10 +38,15 @@ export const CARGA_MAX_PCT = { contrato: 40, boletas: 35, ambas: 35 } as const;
 export type TipoRenta = keyof typeof RENTA_COMPUTABLE_PCT;
 export const PLAZO_MAX = 30;
 export const EDAD_MAS_PLAZO_MAX = 75;
-export const VERSION_REGLA = 2;
+export const VERSION_REGLA = 3; // 3: gastos de un usado 3,88 % (30-nov-2026); 2: 4,4 % (27-nov-2026)
 
 /** Lo que el pie tiene que cubrir, en % del precio: el pie del camino más sus gastos. */
-export const pieMasGastosPct = (camino: Camino = CAMINO_DE_HOY): number => CAMINOS[camino].piePct + CAMINOS[camino].gastosPct;
+export const pieMasGastosPct = (camino: Camino = CAMINO_DE_HOY): number => Math.round((CAMINOS[camino].piePct + CAMINOS[camino].gastosPct) * 100) / 100;
+
+/** Un porcentaje como se escribe en los textos: coma decimal y sin ceros de más (3,88 · 23,88 · 20). */
+export const pctTexto = (x: number): string => String(Math.round(x * 100) / 100).replace(".", ",");
+/** El divisor del tope por renta como se escribe: 1 + gastos (1,0388). */
+export const divisorRentaTexto = (camino: Camino = CAMINO_DE_HOY): string => String(Math.round((1 + CAMINOS[camino].gastosPct / 100) * 10000) / 10000).replace(".", ",");
 
 /** La cuota de un crédito (sistema francés, sin seguros): la misma fórmula que calcDividendo. */
 export function cuota(creditoCLP: number, tasaPct: number, plazoAnios: number): number {

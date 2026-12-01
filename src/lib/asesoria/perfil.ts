@@ -9,6 +9,7 @@ import {
   type Capacidad, type Experiencia, type Numeros, type ObjetivoAsesoria, type TipoPerfil,
 } from "./capacidad";
 import type { Donde, Lupa, ModoDonde } from "./estado";
+import { CAMINOS, VERSION_REGLA } from "@/lib/tope/regla";
 
 export interface PedidoPerfilAsesoria {
   experiencia: Experiencia;
@@ -108,7 +109,7 @@ export function filaPerfil(userId: string, p: PedidoPerfilAsesoria, c: PerfilCal
     // «renta» como en Invierte: hubo renta (lo que limita queda en los supuestos). «solo_pie» es sin renta, y acá siempre la hay.
     tope_fuente: "renta",
     tope_supuestos: {
-      fuente: "asesoria", version: 1, plazoAnios: c.cap.plazo, tasaPct: c.cap.tasaPct, rentaComputablePct: c.cap.rentaComputablePct,
+      fuente: "asesoria", version: VERSION_REGLA, gastosPct: CAMINOS[c.cap.camino].gastosPct, plazoAnios: c.cap.plazo, tasaPct: c.cap.tasaPct, rentaComputablePct: c.cap.rentaComputablePct,
       cargaMaxPct: c.cap.cargaMaxPct, piePct: 20, dividendoMaxPct: 25, limita: c.cap.limita, pieNoSabe: c.cap.pieUF == null,
       // Los chips tal cual (asesoría e2, 30-nov-2026): «Ajustar mis números» los vuelve a mostrar (el rango de edad «< 30» y «30–39» se
       // guarda igual en rango_edad).

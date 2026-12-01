@@ -63,7 +63,7 @@ export const PERFIL_COPY = {
     pieParte: "¿Cuánto tienes de pie?",
     pie: "Pie disponible",
     /** Debajo del pie, solo si en el contacto dijo que lo tiene (20-nov-2026); nunca llena el campo. */
-    // Con los gastos de la compra (27-nov-2026): el pie del 20 % más el 4,4 % de gastos.
+    // Con los gastos de la compra (27-nov-2026): el pie del 20 % más los gastos (3,88 % desde el 30-nov-2026).
     pieAyuda: (x: string) => `Para el depto que elegiste necesitas UF ${x} (20 % de pie más gastos).`,
     pieNoSe: "Todavía no sé",
     renta: "Renta líquida al mes",
@@ -91,7 +91,8 @@ export const PERFIL_COPY = {
 
 // ── LA REGLA DE HASTA CUÁNTO (versión 2, 27-nov-2026) ──────────────────────────
 // UNA SOLA CUENTA con la asesoría en el mapa (decisión de Fabrizio): la de src/lib/tope/regla.ts. Lo nuevo de la versión 2: los gastos
-// de la compra (4,4 % en un usado) entran en los dos topes —por pie, pie ÷ 24,4 %; por renta, (pie + crédito) ÷ 1,044—, y el plazo y
+// de la compra (en un usado, 3,88 % desde el 30-nov-2026; antes 4,4 %) entran en los dos topes —por pie, pie ÷ 23,88 %; por renta,
+// (pie + crédito) ÷ 1,0388—, y el plazo y
 // la forma de recibir la renta salen del perfil de la asesoría cuando lo hay (plazo por edad; boletas al 70 % y carga 35 %). Sin
 // ellos, 30 años y contrato, como antes.
 export const REGLA_TOPE = {
@@ -132,7 +133,7 @@ export interface Tope {
   topeUF: number;
   fuente: FuenteTope;
   limita: Limita;
-  /** Hasta cuánto alcanza el pie solo, contando los gastos (pie ÷ 24,4 %). */
+  /** Hasta cuánto alcanza el pie solo, contando los gastos (pie ÷ 23,88 %). */
   porPieUF: number;
   /** El crédito: el que alcanza la renta, o el preaprobado. Null sin renta. */
   creditoUF: number | null;
@@ -158,7 +159,7 @@ export function hastaCuanto(e: EntradaTope): Tope {
   if (monto != null && monto > 0) {
     const fuente: FuenteTope = e.aprobadaUF ? "aprobada" : "preaprobacion";
     // El banco financia el 80 %: con el pie completo (pie y gastos cubiertos), monto ÷ 0,8; con una parte, la regla única con el
-    // monto del banco como crédito (el menor entre pie ÷ 24,4 % y (pie + monto) ÷ 1,044).
+    // monto del banco como crédito (el menor entre pie ÷ 23,88 % y (pie + monto) ÷ 1,0388).
     if (e.pieTiene === "si") return { topeUF: r2(monto / (1 - fraccionPie)), fuente, limita: null, porPieUF: r2(monto / (1 - fraccionPie)), creditoUF: r2(monto), menosPreciso: false, supuestos };
     // Sin la pregunta «¿tienes ese pie?» (quien entró por la renta y después le aprobaron la preaprobación, entrega 3) cuenta el
     // pie que declaró; con «Todavía no», cero.

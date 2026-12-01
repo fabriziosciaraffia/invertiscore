@@ -34,7 +34,7 @@ import {
 import { APORTES, mascara, respuestaAporte, idsDelPlazo, distribucion, esAporte, sePaganSolos, UMBRAL_SOLOS, candidatoDeFila, type Candidato, type FilaCandidato } from "../../../src/lib/asesoria/aporte";
 import { elegirTres, mismoEdificio, CAP_RATE_MAX_PERFIL, CAP_RATE_MAX_MEDIANAS, MIN_COMPARABLES_ARRIENDO, PERCENTIL_ARRIENDO_M2, MIN_GRUPO_PERCENTIL, universoDe, rindePorComuna, MIN_DEPTOS_COMUNA_RINDE } from "../../../src/lib/asesoria/tres";
 import { tarjetasDelPerfil } from "../../../src/lib/asesoria/tarjetas";
-import { topesDeCompra, pieMasGastosPct } from "../../../src/lib/tope/regla";
+import { topesDeCompra, pieMasGastosPct, GASTOS_COMPRA } from "../../../src/lib/tope/regla";
 import { hastaCuanto } from "../../../src/lib/invierte-v2/perfil";
 import { textosHoja } from "../../../src/lib/explorar/abierto";
 import { idsDeLaAsesoria, contactoDeAsesoria, lineaDeptoAsesoria } from "../../../src/lib/invierte-v2/asesoria";
@@ -91,11 +91,12 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const c = capacidad(base, CFG);
       const cuotaMax = 2_500_000 * 0.25;
       const credito = creditoDeCuota(cuotaMax, CFG.tasaPct, 30) / CFG.uf;
+      // ⚠ ACTA (30-nov-2026, decisión de Fabrizio): trámites de un usado de 2 % a 1,5 % → gastos 3,88 %: pie ÷ 23,88 % y (pie + crédito) ÷ 1,0388.
       // ⚠ ACTA (27-nov-2026, regla única): con los gastos de la compra, por pie 600 ÷ 24,4 % y por renta (600 + crédito) ÷ 1,044,
       // cada uno redondeado hacia abajo a 10 (las mismas cifras de la fórmula).
-      const esperado = Math.min(Math.floor(600 / 0.244 / 10) * 10, Math.floor((600 + credito) / 1.044 / 10) * 10);
+      const esperado = Math.min(Math.floor(600 / 0.2388 / 10) * 10, Math.floor((600 + credito) / 1.0388 / 10) * 10);
       if (c.topeUF !== esperado) F(`1 · el tope da ${c.topeUF}, la cuenta aparte ${esperado}`);
-      if (c.limita !== (600 / 0.244 <= (600 + credito) / 1.044 ? "pie" : "renta")) F("1 · lo que limita no es el menor");
+      if (c.limita !== (600 / 0.2388 <= (600 + credito) / 1.0388 ? "pie" : "renta")) F("1 · lo que limita no es el menor");
       if (c.topeUF % 10 !== 0) F("1 · el tope no está redondeado a 10");
       // Boletas: 70 % de la renta y carga 35 %.
       const b = capacidad({ ...base, tipoRenta: "boletas", pie: "p4", deudas: "d1" }, CFG);
@@ -114,7 +115,7 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const s = capacidad({ ...base, pie: "p1" }, CFG);
       const porRenta = Math.floor(credito / 0.8 / 10) * 10;
       // ⚠ ACTA (27-nov-2026): el pie que hace falta cuenta los gastos (24,4 % del tope).
-      if (s.pieUF !== null || s.topeUF !== porRenta || s.pieNecesarioUF !== Math.round(porRenta * 0.244)) F(`1 · sin pie no calcula por la renta (${s.topeUF} vs ${porRenta}) o no dice el pie que falta con los gastos`);
+      if (s.pieUF !== null || s.topeUF !== porRenta || s.pieNecesarioUF !== Math.round(porRenta * 0.2388)) F(`1 · sin pie no calcula por la renta (${s.topeUF} vs ${porRenta}) o no dice el pie que falta con los gastos`);
       if (ASESORIA_COPY.formula.sinPieTope(4000, 800) !== "Por tu renta llegas hasta aprox. UF 4.000. Para eso necesitas un pie de UF 800.") F("1 · el texto del pie bajo no es el aprobado");
       // Deudas que se comen la carga: cero.
       const z = capacidad({ ...base, renta: "r1", tipoRenta: "boletas", deudas: "d3" }, CFG);
@@ -408,7 +409,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const c = capacidad(base, CFG);
       const credito = creditoDeCuota(2_500_000 * 0.25, CFG.tasaPct, 30) / CFG.uf;
       // ⚠ ACTA (27-nov-2026, regla única): los dos topes con los gastos de la compra (600 ÷ 24,4 % = 2.450; (600 + crédito) ÷ 1,044).
-      if (c.camino !== "usado" || c.topePieUF !== 2450 || c.topeRentaUF !== Math.floor((600 + credito) / 1.044 / 10) * 10 || c.topeUF !== Math.min(c.topePieUF, c.topeRentaUF)) F(`14 · los dos topes no son los esperados (renta ${c.topeRentaUF}, pie ${c.topePieUF}, tope ${c.topeUF})`);
+      // ⚠ ACTA (30-nov-2026, decisión de Fabrizio): trámites de un usado de 2 % a 1,5 % → gastos 3,88 %: pie ÷ 23,88 % y (pie + crédito) ÷ 1,0388 (2.510).
+      if (c.camino !== "usado" || c.topePieUF !== 2510 || c.topeRentaUF !== Math.floor((600 + credito) / 1.0388 / 10) * 10 || c.topeUF !== Math.min(c.topePieUF, c.topeRentaUF)) F(`14 · los dos topes no son los esperados (renta ${c.topeRentaUF}, pie ${c.topePieUF}, tope ${c.topeUF})`);
       if (capacidad({ ...base, pie: "p1" }, CFG).topePieUF !== null) F("14 · sin pie, el tope por pie no es nulo");
       // b · la cifra de usados lo dice.
       if (ASESORIA_COPY.formula.filtre(1240) !== "De los usados que convienen, hoy te alcanzan 1.240.") F("14 · la cifra no dice que es de usados");
@@ -454,9 +456,11 @@ export async function runAsesoria(): Promise<{ hard: number }> {
 
     // ── 15 · LA REGLA ÚNICA DEL TOPE (tope/regla.ts, decisión de Fabrizio del 27-nov-2026) ──
     {
-      if (pieMasGastosPct("usado") !== 24.4) F("15 · el pie más los gastos de un usado no es 24,4 %");
+      // ⚠ ACTA (30-nov-2026, decisión de Fabrizio): trámites de un usado de 2 % a 1,5 % → gastos 3,88 %: pie ÷ 23,88 % y (pie + crédito) ÷ 1,0388.
+      if (pieMasGastosPct("usado") !== 23.88 || GASTOS_COMPRA.usado.tramitesPct !== 1.5 || GASTOS_COMPRA.usado.comisionPct !== 2.38 || CAMINOS.usado.gastosPct !== 3.88) F("15 · el pie más los gastos de un usado no es 20 % + 1,5 % de trámites + 2,38 % de comisión = 23,88 %");
+      if (GASTOS_COMPRA.nuevo.tramitesPct !== 1 || GASTOS_COMPRA.nuevo.comisionPct !== 0) F("15 · los gastos de un nuevo no son 1 % de trámites sin comisión");
       const t = topesDeCompra({ pieUF: 600, creditoUF: 3000 });
-      if (!cerca(t.topePieUF ?? 0, 600 / 0.244, 0.01) || !cerca(t.topeRentaUF ?? 0, 3600 / 1.044, 0.01) || t.limita !== "pie") F(`15 · los topes no son pie ÷ 24,4 % y (pie + crédito) ÷ 1,044 (${JSON.stringify(t)})`);
+      if (!cerca(t.topePieUF ?? 0, 600 / 0.2388, 0.01) || !cerca(t.topeRentaUF ?? 0, 3600 / 1.0388, 0.01) || t.limita !== "pie") F(`15 · los topes no son pie ÷ 23,88 % y (pie + crédito) ÷ 1,0388 (${JSON.stringify(t)})`);
       const sinPie = topesDeCompra({ pieUF: null, creditoUF: 3000 });
       if (!cerca(sinPie.topeUF, 3000 / 0.8, 0.01) || sinPie.topePieUF !== null) F("15 · sin pie, el tope no es el crédito ÷ 80 % (los gastos los paga el pie que hace falta)");
       // La misma cuenta en Invierte: con el plazo por edad y la forma de la renta, la cifra antes de redondear es la de la asesoría.
@@ -478,10 +482,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       if (!/F\.porRentaCifra\(cap\.creditoUF, cap\.pieUF, cap\.porRentaUF\)/.test(comp) || !/F\.porPieCifra\(cap\.pieUF, cap\.porPieUF\)/.test(comp)) F("15 · la fórmula no muestra las cifras redondeadas de la capacidad");
       const Fo = ASESORIA_COPY.formula;
-      if (Fo.porPieCifra(600, 2450) !== "UF 600 ÷ 24,4 % = UF 2.450" || !/÷ 1,044/.test(Fo.porRentaCifra(3270, 600, 3700)) || !/gastos de la compra/.test(Fo.porPie)) F("15 · la fórmula no cuenta los gastos en su texto");
+      if (Fo.porPieCifra(600, 2510) !== "UF 600 ÷ 23,88 % = UF 2.510" || !/÷ 1,0388 =/.test(Fo.porRentaCifra(3270, 600, 3700)) || !/gastos de la compra \(3,88 %\)/.test(Fo.porPie)) F("15 · la fórmula no cuenta los gastos en su texto");
       // La lámina 3: solo cuando limita el pie, «Con UF 100 más llegas a UF X» con la misma regla.
       const mas = topeConMasPie(c);
-      if (c.limita !== "pie" || mas !== Math.min(c.topeRentaUF, Math.floor(700 / 0.244 / 10) * 10)) F(`15 · «con UF 100 más» no es el tope con 100 de pie más (${mas})`);
+      if (c.limita !== "pie" || mas !== Math.min(c.topeRentaUF, Math.floor(700 / 0.2388 / 10) * 10)) F(`15 · «con UF 100 más» no es el tope con 100 de pie más (${mas})`);
       if (topeConMasPie(capacidad({ ...base, renta: "r1", pie: "p4" }, CFG)) !== null) F("15 · «lo que te frena es el pie» aparece cuando limita la renta");
       if (Fo.frenaPie(2860) !== "Lo que te frena es el pie, no la renta. Con UF 100 más llegas a UF 2.860.") F("15 · el texto de la lámina 3 no es el aprobado");
       if (!/\{!cero && frena != null && frena > cap\.topeUF && <p className="as-bf" data-asesoria="formula-frena">\{F\.frenaPie\(frena\)\}<\/p>\}/.test(comp) || !/frena=\{cap \? topeConMasPie\(cap\) : null\}/.test(comp)) F("15 · la fórmula no dice qué la frena");

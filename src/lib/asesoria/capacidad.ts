@@ -113,7 +113,7 @@ export interface Capacidad {
    *  deudas no dejan cuota. */
   topeUF: number;
   /** LOS DOS TOPES, por separado (se guardan los dos en el perfil), con los gastos de la compra: el de la renta ((pie + crédito) ÷
-   *  1,044, o crédito ÷ 80 % sin pie) y el del pie (pie ÷ 24,4 %; null con menos de UF 300). Redondeados hacia abajo a 10: son las
+   *  (1 + gastos), o crédito ÷ 80 % sin pie) y el del pie (pie ÷ (20 % + gastos); null con menos de UF 300). Redondeados hacia abajo a 10: son las
    *  MISMAS cifras que muestra la fórmula (una sola cifra, un solo redondeo). */
   topeRentaUF: number;
   topePieUF: number | null;
