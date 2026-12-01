@@ -59,4 +59,15 @@ for (let desde = 0; ; desde += PAGINA) {
 }
 writeFileSync(join(out, "avisos_evaluados.csv"), csv(evals, colsEv));
 
-console.log(`avisos de venta activos: ${avisos.length}; evaluados: ${evals.length}`);
+// El año del edificio leído de la ficha (para validar la unión con el catastro).
+const colsAn = ["aviso_id", "anio"];
+const anios = [];
+for (let desde = 0; ; desde += PAGINA) {
+  const { data, error } = await sb.from("anios_edificio").select(colsAn.join(",")).order("aviso_id").range(desde, desde + PAGINA - 1);
+  if (error) throw new Error(`años: ${error.message}`);
+  anios.push(...data);
+  if (data.length < PAGINA) break;
+}
+writeFileSync(join(out, "anios_edificio.csv"), csv(anios, colsAn));
+
+console.log(`avisos de venta activos: ${avisos.length}; evaluados: ${evals.length}; años de ficha: ${anios.length}`);
