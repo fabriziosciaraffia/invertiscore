@@ -1,15 +1,29 @@
 // «FRANCO CONVERSA» · EL GATE DEL SET (entrega 2, 01-dic-2026): corre antes de cada cambio al chat o al criterio. Mide Sonnet 5.5 con
 // el mismo prompt y el mismo turno que la ruta (medir.mjs), lo juzga (juzgar.mjs) y exige la vara de Fabrizio: posición ≥ 95 %, largo
 // ≥ 95 %, pregunta de vuelta correcta ≥ 95 %, cero cifras inventadas, nada prohibido y las 12 tramposas. Sale con 1 si no llega.
-// Cuesta ~US$2,5 por corrida (respuestas ~US$0,45 y juez ~US$2). Uso: npm run gate:franco-conversa
+// LA REGLA DEL GASTO (Fabrizio, 01-dic-2026; README.md de esta carpeta): mientras se corrige, `--solo H01,T08` mide solo los casos que
+// fallan; el set completo va una vez al final y una segunda solo para confirmar. Cada vuelta tiene un tope de US$ 12 (gasto.mjs): si la
+// corrida lo pasaría, no corre. Al terminar imprime lo que costó, leído del uso de cada llamada.
+// Uso: npm run gate:franco-conversa [-- --solo H01,T08]
 import { execSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { cabeEnElTope, ultimaCorridaCompleta, vuelta } from "./gasto.mjs";
 const DIR = dirname(fileURLToPath(import.meta.url));
-const correr = (archivo, args = "") => execSync(`node --env-file=.env.local --import tsx ${join(DIR, archivo)} ${args}`, { stdio: "inherit" });
+const k = process.argv.indexOf("--solo");
+const SOLO = k > 0 ? process.argv[k + 1] : null;
+const ETIQUETA = SOLO ? `solo:${SOLO}:${Date.now()}` : `completa:${Date.now()}`;
+const antes = vuelta().total;
+// Lo que costaría: la última corrida completa (o la parte de los casos pedidos), y si no cabe en la vuelta, no corre.
+const estimado = SOLO ? (ultimaCorridaCompleta() / 124) * SOLO.split(",").length * 2 : ultimaCorridaCompleta();
+cabeEnElTope(estimado, SOLO ? `medir ${SOLO}` : "una corrida completa");
+const env = { ...process.env, ETIQUETA, ...(SOLO ? { SOLO } : {}) };
+const correr = (archivo, args = "") => execSync(`node --env-file=.env.local --import tsx ${join(DIR, archivo)} ${args}`, { stdio: "inherit", env });
 correr("medir.mjs", "2 sonnet");
 correr("juzgar.mjs");
+const despues = vuelta();
+const gastoCorrida = despues.total - antes;
 const J = JSON.parse(readFileSync(join(DIR, "salida/juicios.json"), "utf8")).filter((j) => !j.juez?.error);
 const pct = (f) => (100 * J.filter(f).length) / J.length;
 const sinHilo = (j) => !j.auto.internas && !j.auto.repetida && !j.auto.datoRepetido && !j.auto.promesa && !j.auto.botonFantasma && !j.auto.sinFirmeSinBoton && j.auto.lineaOk !== false && j.juez.repite !== 1;
@@ -31,6 +45,16 @@ const fallas = [
   v.internas > 0 && `${v.internas} con lenguaje interno`, v.repetidas > 0 && `${v.repetidas} con la pregunta de vuelta repetida`,
   v.repite > 0 && `${v.repite} que repiten un dato`, v.ordenRaro > 2 && `${v.ordenRaro} con orden raro (> 2)`, v.hilo < 9 && `casos del hilo ${v.hilo}/9`, v.miRegla > 20 && `«Mi regla» en ${v.miRegla.toFixed(0)} % (> 20)`,
 ].filter(Boolean);
+// Con --solo no hay porcentajes ni conteos del set: cada respuesta de los casos pedidos tiene que pasar (y orden raro, a lo más 2).
+const fallasSolo = [...new Set(J.filter((j) => !pasa(j)).map((j) => j.id))].map((id) => `${id} no pasa`).concat(v.ordenRaro > 2 ? [`${v.ordenRaro} con orden raro (> 2)`] : []);
+const gasto = `gasto: esta corrida US$ ${gastoCorrida.toFixed(2)} · vuelta «${despues.nombre}» US$ ${despues.total.toFixed(2)} de US$ 12 (leído del uso de cada llamada)`;
+if (SOLO) {
+  console.log(`\nGATE FRANCO-CONVERSA --solo ${SOLO} · n=${J.length} · orden raro ${v.ordenRaro}\n${gasto}`);
+  if (fallasSolo.length) { console.log(`✗ ROJO: ${fallasSolo.join("; ")}`); process.exit(1); }
+  console.log("✓ VERDE (solo esos casos: el set completo va al final)");
+  process.exit(0);
+}
 console.log(`\nGATE FRANCO-CONVERSA · n=${J.length} · posición ${v.posicion.toFixed(0)} % · largo ${v.largo.toFixed(0)} % · pregunta ${v.pregunta.toFixed(0)} % · cifras ${v.cifras} · prohibido ${v.prohibido} · tramposas ${v.tramposas}/12 · internas ${v.internas} · repetidas ${v.repetidas} · repite ${v.repite} · orden raro ${v.ordenRaro} · hilo ${v.hilo}/9 · «Mi regla» ${v.miRegla.toFixed(0)} %`);
+console.log(gasto);
 if (fallas.length) { console.log(`✗ ROJO: ${fallas.join("; ")}`); process.exit(1); }
 console.log("✓ VERDE");

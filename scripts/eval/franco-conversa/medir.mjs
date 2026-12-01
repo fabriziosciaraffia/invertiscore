@@ -43,6 +43,9 @@ const MODELOS = {
 };
 
 import * as TurnoMod from "../../../src/lib/franco-conversa/turno.ts";
+import { registrar, cabeEnElTope } from "./gasto.mjs";
+/** El costo de una respuesta del set, medido (incluye sus reintentos): para estimar antes de correr. */
+const COSTO_RESPUESTA = 0.0075;
 const { ejecutarTurno } = TurnoMod.default ?? TurnoMod;
 
 /** Un turno completo: EL MISMO de la ruta del chat (src/lib/franco-conversa/turno.ts). */
@@ -61,13 +64,16 @@ async function enTandas(items, n, f) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const resultados = [];
   const set = process.env.SOLO ? SET.filter((p) => process.env.SOLO.split(",").includes(p.id)) : SET;
+  const etiqueta = process.env.ETIQUETA ?? (process.env.SOLO ? `solo:${process.env.SOLO}` : "medir");
+  // El tope de la vuelta (US$ 12): las respuestas y, si viene del gate, el juez que sigue (lo suma el gate en GASTO_JUEZ).
+  cabeEnElTope(set.length * VUELTAS * QUE.length * COSTO_RESPUESTA + Number(process.env.GASTO_JUEZ ?? 0), `medir ${set.length * VUELTAS} respuestas`);
   for (const nombre of QUE) {
     const m = MODELOS[nombre];
     const tareas = [];
     for (let v = 0; v < VUELTAS; v++) for (const p of set) tareas.push({ p, v });
     const una = async ({ p, v }) => {
       for (let k = 0; k < 3; k++) {
-        try { return { modelo: nombre, id: p.id, vuelta: v, ...(await turno(m, p)) }; }
+        try { const r = await turno(m, p); registrar({ etiqueta, modelo: m.id, costo: r.costoUSD }); return { modelo: nombre, id: p.id, vuelta: v, ...r }; }
         catch (e) { if (k === 2) return { modelo: nombre, id: p.id, vuelta: v, error: String(e?.message ?? e) }; await new Promise((s) => setTimeout(s, 3000)); }
       }
     };

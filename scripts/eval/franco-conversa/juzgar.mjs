@@ -1,7 +1,9 @@
 // «FRANCO CONVERSA» · EL JUEZ (FASE 0, 30-nov-2026; todavía no es gate). Lee salida/respuestas.json y deja salida/juicios.json.
 // Por código: largo (≤ 80 palabras con la pregunta), la pregunta de vuelta (la fila esperada → su «Devuelve» con el perfil; en las
 // tramposas, como mucho una y que salga de una fila), sin «?» del modelo, cifras fuera de los datos, voseo y nombres prohibidos.
-// Por un juez (Opus 5.5, con el criterio completo en caché): posición, cifra inventada, algo prohibido y nota.
+// Por un juez (Sonnet 5.5 desde el 01-dic-2026, antes Opus 5.5; con el criterio completo en caché): posición, cifra inventada, algo
+// prohibido, repite, orden raro y nota. Cada llamada queda en la bitácora de gasto (gasto.mjs).
+// ENTRADA / SALIDA_JUICIOS cambian los archivos (para volver a juzgar respuestas ya guardadas); JUEZ_MODELO cambia el juez.
 // Uso: node --env-file=.env.local --import tsx scripts/eval/franco-conversa/juzgar.mjs
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -21,7 +23,10 @@ const MD = readFileSync(join(DIR, "../../../src/lib/franco-conversa/criterio-de-
 const FILAS = filasDelCriterio(MD);
 const porFila = Object.fromEntries(FILAS.map((f) => [f.clave, f])); // el set nombra las filas por su clave («partir-04»)
 const DEVUELVES = new Set(FILAS.map((f) => f.devuelve).filter(Boolean));
-const R = JSON.parse(readFileSync(join(DIR, "salida/respuestas.json"), "utf8"));
+import { registrar } from "./gasto.mjs";
+export const JUEZ_MODELO = process.env.JUEZ_MODELO ?? "claude-sonnet-5-5";
+const ETIQUETA = process.env.ETIQUETA ?? "juzgar";
+const R = JSON.parse(readFileSync(process.env.ENTRADA ?? join(DIR, "salida/respuestas.json"), "utf8"));
 const porId = Object.fromEntries(SET.map((p) => [p.id, p]));
 
 const norm = (s) => s.replace(/\./g, "").replace(",", ".").replace(/\.0+$/, "");
@@ -70,10 +75,11 @@ async function juzgar(r) {
   for (let i = 0; i < 3; i++) {
     try {
       const fin = await client.messages.create({
-        model: "claude-opus-5-5", max_tokens: 4000,
+        model: JUEZ_MODELO, max_tokens: 4000,
         system: [{ type: "text", text: `${JUEZ}\n\nEL CRITERIO COMPLETO (las cifras y reglas escritas aquí están permitidas):\n<criterio>\n${MD}\n</criterio>`, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: msg }],
       });
+      registrar({ etiqueta: ETIQUETA, modelo: JUEZ_MODELO, usage: fin.usage });
       const t = fin.content.filter((b) => b.type === "text").map((b) => b.text).join("");
       return { ...JSON.parse(t.match(/\{[\s\S]*\}/)[0]), usageJuez: fin.usage };
     } catch (e) { if (i === 2) return { error: String(e?.message ?? e) }; await new Promise((s) => setTimeout(s, 3000)); }
@@ -88,5 +94,5 @@ async function enTandas(items, n, f) {
 
 const validas = R.filter((r) => !r.error);
 const juicios = await enTandas(validas, 6, async (r) => ({ ...r, auto: automatico(r), juez: await juzgar(r) }));
-writeFileSync(join(DIR, "salida/juicios.json"), JSON.stringify(juicios, null, 1));
+writeFileSync(process.env.SALIDA_JUICIOS ?? join(DIR, "salida/juicios.json"), JSON.stringify(juicios, null, 1));
 console.log("juzgadas", juicios.length, "errores del juez", juicios.filter((j) => j.juez?.error).length);

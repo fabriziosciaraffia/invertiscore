@@ -274,6 +274,17 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (!/internas: PALABRAS_INTERNAS\.test\(r\.visible\)/.test(juz) || !/repetida: !!p\.noRepetir && r\.pregunta === p\.noRepetir/.test(juz) || !/botonFantasma: \/botón\/i\.test\(r\.visible\) && !r\.contacto/.test(juz) || !/"repite": 0\|1/.test(juz) || !/"orden_raro": 0\|1/.test(juz)) F("11 · el juez no revisa lenguaje interno, pregunta repetida, datos repetidos u orden raro");
     if (!/voseo: VOSEO\.test\(r\.visible\)/.test(juz) || /const VOSEO = /.test(juz)) F("11.6 · el juez no usa el mismo chequeo de voseo");
     const gate = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/gate.mjs"), "utf8");
+    // ── 13 · LA REGLA DEL GASTO (Fabrizio, 01-dic-2026): juez Sonnet, --solo mientras se corrige, tope de US$ 12 por vuelta y el gasto
+    // real en cada corrida. Escrita en scripts/eval/franco-conversa/README.md.
+    const gasto13 = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/gasto.mjs"), "utf8");
+    const medir13 = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/medir.mjs"), "utf8");
+    const readme13 = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/README.md"), "utf8");
+    if (!/export const JUEZ_MODELO = process\.env\.JUEZ_MODELO \?\? "claude-sonnet-5-5"/.test(juz) || !/model: JUEZ_MODELO/.test(juz) || /model: "claude-opus/.test(juz)) F("13 · el juez no es Sonnet");
+    if (!/registrar\(\{ etiqueta: ETIQUETA, modelo: JUEZ_MODELO, usage: fin\.usage \}\)/.test(juz) || !/registrar\(\{ etiqueta, modelo: m\.id, costo: r\.costoUSD \}\)/.test(medir13)) F("13 · alguna llamada no queda en la bitácora de gasto");
+    if (!/export const TOPE_VUELTA_USD = 12;/.test(gasto13) || !/process\.exit\(2\)/.test(gasto13)) F("13 · el tope de US$ 12 por vuelta no corta");
+    if (!/cabeEnElTope\(estimado,/.test(gate) || !/cabeEnElTope\(set\.length \* VUELTAS/.test(medir13)) F("13 · el gate o la medición corren sin mirar el tope");
+    if (!/process\.argv\.indexOf\("--solo"\)/.test(gate) || !/console\.log\(gasto\);/.test(gate)) F("13 · el gate no tiene --solo o no imprime el gasto");
+    if (!/El juez es Sonnet 5\.5/.test(readme13) || !/tope de US\$ 12/.test(readme13) || !/--solo/.test(readme13) || !/gasto real de la vuelta/.test(readme13)) F("13 · el README del gate no dice la regla del gasto");
     if (!/promesa: PROMESA\.test\(r\.visible\)/.test(juz) || /const PROMESA = /.test(juz)) F("12.3 · el juez no usa el mismo chequeo de promesas");
     // El set: los casos del recorrido de Fabrizio.
     for (const id of ["H08", "H09"]) if (!new RegExp(`id: "${id}"`).test(setTxt)) F(`12 · falta el caso ${id} en el set`);
