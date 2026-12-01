@@ -15,6 +15,18 @@
 //   sobreestimados en más de 30 %. Cada paso se mide forzado sobre todos los arriendos donde da referencia, y además en
 //   su asignación natural (el primer paso que alcanza).
 //
+//   ACTA (01-dic-2026, decisión de Fabrizio): el umbral de 16 % para 100 m² o más SE MANTIENE y no se afloja. Con la
+//   rama de la banda estricta la sonda da 16,2 % y queda ROJA como META PENDIENTE para los grandes: no bloqueó el merge,
+//   porque todas las cifras mejoran o quedan igual contra «hoy» y el sesgo es +0,5 %. Esta sonda no corre en el QUICK.
+//
+//   ACTA (01-dic-2026): LA REFERENCIA COMUNAL COMO ESTIMACIÓN. Se mide (a) forzada sobre todos los arriendos y (b) solo
+//   sobre los que caen de verdad a ella con la banda estricta, por variante. Regla de decisión de Fabrizio: si en (b) la
+//   fuente que hoy se marca sola (comuna-m2, el estimado comunal por m²) tiene error mediano ≤ 20 %, sesgo dentro de ±5 %
+//   y sobreestimados en más de 30 % ≤ 12 %, deja de marcarse siempre y pasa por la cascada. Medido el 01-dic-2026:
+//   (b) comuna-m2 n=91 · error 15,7 % · sesgo −8,5 % · sobre +30 % 3,3 % → NO cumple (sesgo), la regla queda como está
+//   (evaluar-aviso.ts › arriendoSospechoso, `fuente === "comuna-m2"`). Las dos variantes juntas (n=188) darían 14,6 % ·
+//   −3,4 % · 6,4 %; la mediana de la tipología llevada al tamaño (comuna, n=97) 13,6 % · 0,0 % · 9,3 %.
+//
 //   No escribe nada. Corre con:  node --env-file=.env.local --import tsx scripts/eval/golden/arriendo-banda-sonda.ts
 // ============================================================================
 import { createClient } from "@supabase/supabase-js";
@@ -85,6 +97,12 @@ export async function correrSonda(): Promise<{ fallas: string[] }> {
   };
 
   const err: Record<string, Record<string, number[]>> = { hoy: {}, ahora: {} };
+  // La referencia comunal como estimación (01-dic-2026): (a) forzada sobre todos los arriendos y (b) solo sobre los que con
+  // la banda estricta caen de verdad a ella (sin comparables de su tamaño en ningún radio), por variante y por tramo.
+  const errCom: Record<string, Record<string, number[]>> = {};
+  const sumaCom = (grupo: string, fuente: string, t: string, e: number) => {
+    for (const g of [`${grupo}·${fuente}`, `${grupo}·todas`]) { const o = (errCom[g] ??= {}); for (const k of [t, "total"]) (o[k] ??= []).push(e); }
+  };
   const PASOS: PasoZona[] = ["zona", "zona-todas", "comuna-tipologia", "comuna-todas", "comunal", "comunal-m2"];
   const forzado: Record<string, { bien: number; fpBien: number; sobre: number; tpSobre: number; n: number }> = {};
   const natural: Record<string, { bien: number; fpBien: number; sobre: number; tpSobre: number; n: number }> = {};
@@ -106,6 +124,13 @@ export async function correrSonda(): Promise<{ fallas: string[] }> {
     const h = radio(vecinos, sup, dorms, false), a = radio(vecinos, sup, dorms, true);
     if (h) (err.hoy[t] ??= []).push(h.monto / r.precio - 1);
     if (a) (err.ahora[t] ??= []).push(a.monto / r.precio - 1);
+    const entranCom = (porComuna.get(r.comuna) ?? []).filter((f) => !dup(f));
+    const cc = entranCom.length ? comunal(entranCom, sup, dorms ?? 2) : null;
+    if (cc) {
+      const t4 = sup < 75 ? "1 <75" : sup < 100 ? "2 75-99" : sup < 140 ? "3 100-139" : "4 140+";
+      sumaCom("a forzada", cc.fuente, t4, cc.monto / r.precio - 1);
+      if (!a) sumaCom("b cae", cc.fuente, t4, cc.monto / r.precio - 1);
+    }
     if (!a) continue;
     // La marca: cada paso forzado y la cascada natural, contra la estimación de AHORA.
     const e = elasticidadArriendo(dorms);
@@ -150,6 +175,12 @@ export async function correrSonda(): Promise<{ fallas: string[] }> {
   for (const [modo, t] of [["forzado", forzado], ["natural", natural]] as const) for (const p of Object.keys(t)) {
     const o = t[p];
     console.log(`${p}\t${modo}\t${o.n}\t${o.bien}\t${o.fpBien} (${o.bien ? f(o.fpBien / o.bien) : "—"})\t${o.sobre}\t${o.tpSobre} (${o.sobre ? f(o.tpSobre / o.sobre) : "—"})`);
+  }
+  console.log("\n== LA REFERENCIA COMUNAL COMO ESTIMACIÓN (error mediano · sesgo · sobre +30 %) ==");
+  console.log("  comuna = mediana de la tipología llevada al tamaño · comuna-m2 = estimado comunal por m² (la que se marca sola)");
+  for (const g of Object.keys(errCom).sort()) for (const t of Object.keys(errCom[g]).sort()) {
+    const x = fila(t, errCom[g][t]);
+    console.log(`${g}\t${t}\tn=${x.n}\t${f(x.error)}\t${f(x.sesgo)}\t${f(x.sobre30)}`);
   }
   console.log(fallas.length ? `\n✗ ROJA — ${fallas.join(" · ")}` : "\n✓ VERDE — los umbrales del backtest se cumplen");
   return { fallas };
