@@ -72,7 +72,7 @@ const ESCENARIOS: Escenario[] = ["siempre", "cascada"];
   type P = { comuna: string; lat: number; lng: number; superficie_m2: number; dormitorios: number | null; banos: number | null; direccion: string | null; is_active: boolean };
   const props = new Map<string, P>();
   for (let i = 0; i < evs.length; i += 200) {
-    const { data, error } = await sb.from("scraped_properties").select("id, comuna, lat, lng, superficie_m2, dormitorios, banos, direccion, is_active").in("id", evs.slice(i, i + 200).map((e) => e.aviso_id));
+    const { data, error } = await sb.from("scraped_properties").select("id, comuna, lat, lng, superficie_m2, dormitorios, banos, direccion, is_active").in("id", evs.slice(i, i + 200).map((e) => e.aviso_id)).order("id", { ascending: true }).limit(1000);
     if (error) throw new Error(error.message);
     for (const p of (data ?? []) as Array<P & { id: string }>) props.set(p.id, { ...p, lat: Number(p.lat), lng: Number(p.lng), superficie_m2: Number(p.superficie_m2) });
   }
