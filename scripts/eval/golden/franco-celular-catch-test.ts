@@ -11,6 +11,7 @@ import * as Fin from "../../../src/lib/asesoria/financiamiento";
 import * as Cel from "../../../src/lib/asesoria/celular";
 import * as Prompt from "../../../src/lib/franco-conversa/prompt";
 import * as Turno from "../../../src/lib/franco-conversa/turno";
+import * as Perfil from "../../../src/lib/asesoria/perfil";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
@@ -195,6 +196,18 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/opciones\?\.length \? null : puenteTrasRespuesta/.test(app)) F("6 · tras una ambigua se agrega el puente al paso");
     const set6 = leer("scripts/eval/franco-conversa/set.mjs");
     if (!/id: "A01"/.test(set6) || !/ambiguaOk: p\.ambigua \? r\.fila === "ambigua" && Array\.isArray\(r\.opciones\) && r\.opciones\.length >= 2/.test(leer("scripts/eval/franco-conversa/juzgar.mjs")) || !/ambiguaOk === false/.test(leer("scripts/eval/franco-conversa/gate.mjs"))) F("6 · el caso ambiguo no está en el set con su chequeo");
+
+    // ── 7 · EL PERFIL GUARDA LO NUEVO (financiamiento, la segunda renta y su tipo, la edad escrita) y el pie del tramo ──
+    const PF = Perfil as unknown as Record<string, any>;
+    const pedido7 = { experiencia: "primera", objetivo: "ambas", aporte: 100_000, donde: { modo: "metro", comunas: [] }, lupa: "no",
+      numeros: { renta: "r2", tipoRenta: "contrato", edad: "e2", pie: "p3", deudas: "d0", preaprobado: "no", financiamiento: 90, compra: "dos", tipoRenta2: "boletas", montos: { edad: 36, renta2: 900_000 } } };
+    const v7 = PF.validarPedidoPerfil(pedido7);
+    if (!v7.ok || v7.pedido.numeros.financiamiento !== 90 || v7.pedido.numeros.compra !== "dos" || v7.pedido.numeros.tipoRenta2 !== "boletas" || v7.pedido.numeros.montos?.edad !== 36 || v7.pedido.numeros.montos?.renta2 !== 900_000) F("7 · el perfil no guarda el financiamiento, la segunda renta o la edad escrita");
+    else {
+      const calc7 = PF.calcularPerfil(v7.pedido, { tasaPct: 4.1, uf: 41_000 });
+      const fila7 = PF.filaPerfil("u", v7.pedido, calc7, { esPrueba: true, existe: false, elegidos: [] });
+      if (fila7.tope_supuestos?.piePct !== 10 || fila7.tope_supuestos?.financiamiento !== 90) F("7 · los supuestos guardados dicen pie 20 % con financiamiento 90 %");
+    }
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }
