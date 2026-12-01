@@ -27,6 +27,13 @@
 //   (evaluar-aviso.ts › arriendoSospechoso, `fuente === "comuna-m2"`). Las dos variantes juntas (n=188) darían 14,6 % ·
 //   −3,4 % · 6,4 %; la mediana de la tipología llevada al tamaño (comuna, n=97) 13,6 % · 0,0 % · 9,3 %.
 //
+//   ACTA (01-dic-2026, decisión de Fabrizio, REEMPLAZA la conclusión anterior): EL CRITERIO SE CORRIGE. La marca existe
+//   para atajar arriendos INFLADOS, así que lo que se vigila es la SOBREESTIMACIÓN (sobre +30 %), no el sesgo simétrico:
+//   el −8,5 % de comuna-m2 va hacia abajo, que no fabrica Comprar. Por tramo, en (b): bajo 140 m² sobreestima en más de
+//   30 % al 0 % (<75: 0 % de 41 · 75-99: 0 % de 9 · 100-139: 0 % de 19); desde 140 m², al 13,6 % (de 22). Regla nueva
+//   (evaluar-aviso.ts › SUPERFICIE_MARCA_COMUNAL_M2): bajo 140 m² comuna-m2 pasa por la cascada; desde 140 m² se marca
+//   siempre. Lo fija el tier ARRIENDO-BANDA §3 (mutaciones K1-K6 en rojo).
+//
 //   No escribe nada. Corre con:  node --env-file=.env.local --import tsx scripts/eval/golden/arriendo-banda-sonda.ts
 // ============================================================================
 import { createClient } from "@supabase/supabase-js";

@@ -82,7 +82,9 @@ export function runArriendoAmobladoTier(): { hard: number } {
   // Oriente: la zona está a $18.500/m² y la comuna a $12.000. Un arriendo de $19.000/m² es de la zona, no sospechoso.
   if (arriendoSospechoso(19000 * 60, 60, 18500, "radio")) F("3 · un arriendo a precio de su zona se marca sospechoso (confunde ubicación con contaminación)");
   if (!arriendoSospechoso(24000 * 60, 60, 18500, "radio")) F("3 · un arriendo 30% sobre su zona no se marca");
-  if (!arriendoSospechoso(800000, 60, null, "comuna-m2")) F("3 · el estimado comunal por m² no se marca");
+  // ⚠ ACTA (01-dic-2026, decisión de Fabrizio, tier ARRIENDO-BANDA) · el estimado comunal por m² se marca siempre solo desde
+  // SUPERFICIE_MARCA_COMUNAL_M2 (140 m²); bajo ese tamaño pasa por la cascada. Lo vigilado es la sobreestimación, no el sesgo.
+  if (!arriendoSospechoso(800000, 140, null, "comuna-m2")) F("3 · el estimado comunal por m² de un depto de 140 m² no se marca");
   if (arriendoSospechoso(800000, 60, null, "radio")) F("3 · sin zona se marca igual (no hay contra qué comparar)");
   const ev = leer("src/lib/avisos/evaluar-aviso.ts");
   // ⚠ ACTA (30-nov-2026, decisión de Fabrizio: la marca en cascada, tier ARRIENDO-BANDA) · la fila guarda la marca contra la

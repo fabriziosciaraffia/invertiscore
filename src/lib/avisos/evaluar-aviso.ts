@@ -55,16 +55,26 @@ export function payloadDeAviso(respuestas: WizardV4Answers, ctx: SubmitContext):
 export const UMBRAL_SOSPECHOSO_ZONA = 1.25;
 
 /**
+ * Desde qué tamaño el arriendo que sale del estimado comunal por m² (fuente «comuna-m2») se marca siempre (01-dic-2026,
+ * decisión de Fabrizio). Bajo este tamaño pasa por la cascada como cualquier arriendo. Lo que se vigila es la
+ * SOBREESTIMACIÓN, no el sesgo simétrico: en el backtest (arriendo-banda-sonda.ts, lo que con la banda estricta cae de
+ * verdad a esa fuente, n=91) sobreestima en más de 30 % al 0 % de los arriendos bajo 140 m² y al 13,6 % desde 140 m²;
+ * su sesgo (−8,5 %) va hacia abajo, que no fabrica Comprar.
+ */
+export const SUPERFICIE_MARCA_COMUNAL_M2 = 140;
+
+/**
  * ¿Arriendo sospechoso? (30-sep-2026) Contra la ZONA del depto, no contra la comuna: el arriendo sugerido
  * por m² sobre UMBRAL_SOSPECHOSO_ZONA × la mediana de la zona (arriendos sin amoblar de la misma tipología
- * en 2 km), o un arriendo que no sale de comparables sino del estimado comunal por m².
+ * en 2 km), o un arriendo que no sale de comparables sino del estimado comunal por m² (desde el 01-dic-2026, solo desde
+ * SUPERFICIE_MARCA_COMUNAL_M2; bajo ese tamaño ese arriendo pasa por la cascada).
  * Desde el 30-nov-2026 la referencia sale de una cascada (zona-marca.ts) y trae su `paso`: «sin-referencia» marca —no hay
  * cómo verificar el arriendo—, un paso fuera de PASOS_QUE_MARCAN guarda la referencia sin marcar, y «sin-lectura» (o sin
  * paso, como antes de la cascada) sin referencia no marca.
  */
 export function arriendoSospechoso(arriendoMensual: number | null, m2: number, zonaM2: number | null, fuente: string | null, paso?: PasoZona): boolean {
   if (!arriendoMensual || !(m2 > 0)) return false;
-  if (fuente === "comuna-m2") return true;
+  if (fuente === "comuna-m2" && m2 >= SUPERFICIE_MARCA_COMUNAL_M2) return true;
   if (paso === "sin-referencia") return true;
   if (paso && !PASOS_QUE_MARCAN.has(paso)) return false;
   if (!zonaM2 || !(zonaM2 > 0)) return false;

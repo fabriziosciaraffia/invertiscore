@@ -12,7 +12,8 @@
 //   2 · comuna-tipologia  la comuna entera, su tipología, de tamaño parecido
 //   3 · comuna-todas      la comuna entera, todas las tipologías, de tamaño parecido
 //   4 · comunal           la referencia comunal del depto (la mediana de su tipología llevada a su tamaño)
-//       comunal-m2        o el estimado comunal por m² (ese arriendo ya se marca solo, por su fuente)
+//       comunal-m2        o el estimado comunal por m² (un arriendo de esa fuente se marca solo desde 140 m²; bajo ese
+//                         tamaño se compara acá como cualquiera: evaluar-aviso.ts › SUPERFICIE_MARCA_COMUNAL_M2)
 //   5 · sin-referencia    nada de lo anterior: se marca, porque no hay cómo verificar el arriendo
 //
 // Los pasos 0 a 3 exigen MIN_ZONA_MARCA deptos de tamaño parecido, cada uno llevado a los m² del depto con la elasticidad

@@ -23,7 +23,7 @@ import { join } from "node:path";
 import { filterBySurface, resumirComparablesRadio, type FilaRadio } from "../../../src/lib/services/comparables-radio";
 import { arriendoComunalDelDepto, type ReferenciaArriendo } from "../../../src/lib/referencia-arriendo";
 import { PASOS_QUE_MARCAN, MIN_ZONA_MARCA, zonaDeLaMarca, type LectoresZona, type PasoZona } from "../../../src/lib/avisos/zona-marca";
-import { arriendoSospechoso, UMBRAL_SOSPECHOSO_ZONA, VERSION_EVALUACION } from "../../../src/lib/avisos/evaluar-aviso";
+import { arriendoSospechoso, SUPERFICIE_MARCA_COMUNAL_M2, UMBRAL_SOSPECHOSO_ZONA, VERSION_EVALUACION } from "../../../src/lib/avisos/evaluar-aviso";
 import { avisosDeOtraVersion } from "../../../src/lib/avisos/depurar";
 import { SUGERENCIAS_VERSION } from "../../../src/lib/services/market-suggestions";
 
@@ -123,6 +123,17 @@ export async function runArriendoBandaTier(): Promise<{ hard: number }> {
     const conRef: PasoZona[] = ["zona", "zona-todas", "comuna-tipologia", "comuna-todas", "comunal", "comunal-m2"];
     const mal = conRef.filter((p) => arriendoSospechoso(alto, sup, ref, "radio", p) !== PASOS_QUE_MARCAN.has(p) || arriendoSospechoso(ref * 1.1 * sup, sup, ref, "radio", p));
     if (mal.length) F(`3 · la marca no sigue a PASOS_QUE_MARCAN (o marca bajo el umbral ${UMBRAL_SOSPECHOSO_ZONA}) en: ${mal.join(", ")}`);
+    // El estimado comunal por m² (01-dic-2026, decisión de Fabrizio): bajo SUPERFICIE_MARCA_COMUNAL_M2 pasa por la cascada como
+    // cualquier arriendo; desde ese tamaño se marca siempre (ahí sobreestima en más de 30 % al 13,6 % de los arriendos).
+    const T = SUPERFICIE_MARCA_COMUNAL_M2, bajo = T - 1, r0 = 10000;
+    if (T !== 140) F(`3 · el corte de tamaño del estimado comunal por m² cambió (${T}; se esperaba 140)`);
+    if (arriendoSospechoso(r0 * 1.1 * bajo, bajo, r0, "comuna-m2", "comunal-m2") || arriendoSospechoso(r0 * bajo, bajo, null, "comuna-m2", "sin-lectura"))
+      F("3 · bajo 140 m² el estimado comunal por m² se marca aunque la cascada no lo sostenga");
+    if (!arriendoSospechoso(r0 * 1.5 * bajo, bajo, r0, "comuna-m2", "comuna-todas") || !arriendoSospechoso(r0 * bajo, bajo, null, "comuna-m2", "sin-referencia"))
+      F("3 · bajo 140 m² el estimado comunal por m² no pasa por la cascada (no marca sobre el umbral o sin referencia)");
+    if (!arriendoSospechoso(r0 * 1.1 * T, T, r0, "comuna-m2", "comunal-m2") || !arriendoSospechoso(r0 * T, T, null, "comuna-m2"))
+      F("3 · desde 140 m² el estimado comunal por m² dejó de marcarse siempre");
+    if (arriendoSospechoso(r0 * 1.1 * T, T, r0, "radio", "zona")) F("3 · desde 140 m² se marca cualquier fuente, no solo el estimado comunal por m²");
 
     const ev = sinComentarios(leer("src/lib/avisos/evaluar-aviso.ts"));
     const evalua = cuerpo(ev, /export async function evaluarAviso\(/);
@@ -190,6 +201,15 @@ if (require.main === module) {
 //   Q2 la cola de menor a mayor m² ................................. 4
 //   Q3 a igual m², la evaluada hace menos .......................... 4
 //   V1 la versión no sube .......................................... 5
+//   ── 01-dic-2026 · el estimado comunal por m² bajo 140 m² pasa por la cascada (decisión de Fabrizio) ──
+//   La prueba nueva de §3 se escribió primero y salió ROJA (3 fallas) sobre la regla de siempre. Mutaciones:
+//   K1 sin el corte de tamaño (marca siempre) ...................... 3
+//   K2 sin la regla de la fuente ................................... 3
+//   K3 corte estricto (> 140) ...................................... 3
+//   K4 corte en 150 ................................................ 3
+//   K5 «o» en vez de «y» (marca cualquier fuente desde 140) ......... 3
+//   K6 el corte al revés ........................................... 3
+//   ARRIENDO-AMOBLADO §3 reescrito con su acta: el caso del estimado comunal va a 140 m² (rojo en K2, K3, K4 y K6).
 //   Lo que NO prueba una mutación hoy: sacar el chequeo de PASOS_QUE_MARCAN de arriendoSospechoso no cambia nada mientras
 //   todos los pasos con referencia marquen (decisión del 30-nov-2026); el invariante «marca ⇔ el paso está en el conjunto»
 //   lo cazará en cuanto un paso salga del conjunto.
