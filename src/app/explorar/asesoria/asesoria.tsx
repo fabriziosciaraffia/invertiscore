@@ -24,7 +24,7 @@ import {
   APORTES, BARRAS_N, BARRAS_PASO, idsDelPlazo, sePaganSolos, type Aporte, type PlazoMascara, type RespuestaAporte,
 } from "@/lib/asesoria/aporte";
 import {
-  ABIERTOS, CHIP_PIE_CUOTAS, CHIPS_CUOTA, CHIPS_DEUDAS, CHIPS_EDAD, CHIPS_PIE, CHIPS_PREAPROBACION, CHIPS_RENTA, CHIPS_TIPO_RENTA, PREGUNTAS_NUMEROS,
+  ABIERTOS, pieListo, CHIP_PIE_CUOTAS, CHIPS_CUOTA, CHIPS_DEUDAS, CHIPS_EDAD, CHIPS_PIE, CHIPS_PREAPROBACION, CHIPS_RENTA, CHIPS_TIPO_RENTA, PREGUNTAS_NUMEROS,
   capacidad, edadDeChip, numerosValidos, topeConMasPie, type Capacidad, type ClaveMonto, type Numeros, type TipoRenta,
 } from "@/lib/asesoria/capacidad";
 import { ASESORIA_COPY as C, miles, pesos, uf as fUF } from "@/lib/asesoria/copy";
@@ -284,12 +284,14 @@ export function Asesoria(p: {
   const marcas: MarcasMapa | null = e?.paso === "donde" || (e?.donde && pasoN >= PASO_N.donde && pasoN < PASO_N.perfil)
     ? { todas: e?.paso === "donde", comunas: e?.donde?.modo === "comunas" || e?.donde?.modo === "rinde" ? e.donde.comunas : [] }
     : null;
+  // SIN PIE, EL MAPA ENTERO (01-dic-2026): «0 de los 4.488 te calzan» se leía como un portazo; vuelve el contador general.
+  const soloNuevosMapa = e?.paso === "formula" && !!cap && cap.creditoUF > 0 && (cap.pieUF === 0 || (cap.limita === "pie" && calzan?.length === 0));
   const claveFiltro = visible === "nada" || visible === "burbuja" || filtroQuitado || e?.paso === "perfil" ? "nada"
-    : `${visible}|${calzan ? calzan.length : "-"}|${calzan?.[0]?.avisoId ?? ""}|${JSON.stringify(marcas)}`;
+    : `${visible}|${calzan ? calzan.length : "-"}|${calzan?.[0]?.avisoId ?? ""}|${JSON.stringify(marcas)}|${soloNuevosMapa ? "sinpie" : ""}`;
   useEffect(() => {
     // En el perfil, el mapa entero: sus deptos están en Mi perfil de inversión.
     if (visible === "nada" || visible === "burbuja" || filtroQuitado || e?.paso === "perfil") { p.alFiltrar(null); return; }
-    p.alFiltrar({ ids: calzan ? new Set(calzan.map((x) => x.avisoId)) : null, marcas, quieto: e?.paso === "donde", cerrada: visible === "chica" && !!calzan });
+    p.alFiltrar({ ids: calzan && !soloNuevosMapa ? new Set(calzan.map((x) => x.avisoId)) : null, marcas, quieto: e?.paso === "donde", cerrada: visible === "chica" && !!calzan });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveFiltro]);
 
@@ -349,6 +351,8 @@ export function Asesoria(p: {
   // Volvió con la cuenta después de «Ver lo que encontré»: el recorrido sigue al perfil.
   useEffect(() => {
     if (!p.sinCuenta && e?.paso === "lupa" && e.registroPedido && listoParaPerfil(e)) cambiar((s) => ({ ...s, paso: "cierre" }));
+    // Volvió con cuenta después de «Avísame» sin pie: el perfil se guarda con el aviso y lleva a Mi perfil (01-dic-2026).
+    if (!p.sinCuenta && e?.paso === "formula" && e.registroPedido && e.interesNuevos && listoParaPerfil(e)) cambiar((s) => ({ ...s, paso: "cierre" }));
   }, [e, p.sinCuenta, cambiar]);
 
   // CADA PANTALLA ABRE CON SU PRIMER MENSAJE NUEVO ARRIBA (E15, decisión de Fabrizio del 27-nov-2026; reemplaza a «la conversación baja
@@ -383,6 +387,14 @@ export function Asesoria(p: {
   }, [hayHoja, e?.paso]);
 
   // «Avísame» de los nuevos: queda en el estado (viaja al crear el perfil) y, con perfil ya creado, se guarda al momento. Sin correos.
+  // «AVÍSAME» SIN PIE (01-dic-2026): no promete nada que no se guarda. Con cuenta, guarda el perfil con el aviso y lleva a Mi perfil de
+  // inversión; sin cuenta, abre la hoja de crear cuenta y, al crearla, hace lo mismo. Lo que falta del recorrido va con lo más simple
+  // (sin tope de aporte, cerca del metro, sin lupa): sin pie no hay deptos que filtrar, y «Ajustar mis números» lo cambia después.
+  const avisarSinPie = () => {
+    capture(EVENTOS_ASESORIA.nuevos, propsBase(prueba, { paso: "formula" }));
+    cambiar((x) => ({ ...x, interesNuevos: true, aporte: x.aporte ?? 0, aporteLibre: true, donde: x.donde ?? { modo: "metro", comunas: [] }, lupa: x.lupa ?? "prefiero", registroPedido: p.sinCuenta, paso: p.sinCuenta ? x.paso : "cierre" }));
+    if (p.sinCuenta) registrar();
+  };
   const avisarNuevos = () => {
     cambiar((x) => ({ ...x, interesNuevos: true }));
     capture(EVENTOS_ASESORIA.nuevos, propsBase(prueba, { paso: e?.paso ?? "formula" }));
@@ -433,7 +445,8 @@ export function Asesoria(p: {
 
   // La cuenta sobre el mapa: «4.512 de 19.037 convienen» hasta la fórmula; desde ahí, «3.624 de los 4.512 que convienen te calzan» (F19).
   // Mientras llega la respuesta del alto, la pastilla vuelve a «convienen»: la cifra anterior no es la de este alto.
-  const calzanVisto = aportePendiente ? null : calzan;
+  // Sin pie, la pastilla vuelve a «convienen» (01-dic-2026): «0 de los 4.488 te calzan» se leía como un portazo.
+  const calzanVisto = aportePendiente || soloNuevosMapa ? null : calzan;
   const cuenta = total != null && (
     <p className="as-raiz as-cuenta ph-no-capture" data-asesoria="cuenta" data-n={calzanVisto ? calzanVisto.length : convienen}>
       {calzanVisto
@@ -477,7 +490,7 @@ export function Asesoria(p: {
             alListo={() => { responder("numeros", null); cambiar((s) => (e.ajuste ? { ...s, paso: "cierre", aporteLibre: s.aporte === ALTO_MAXIMO } : { ...s, paso: "formula" })); }} />
         )}
         {e.paso === "formula" && <Formula cap={cap} alcanzan={aportePendiente ? null : calzan?.length ?? null} plazoCorto={plazoCortoDe(agregados, plazo)} palanca={palancaCero}
-            frena={cap ? topeConMasPie(cap) : null} interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos}
+            frena={cap ? topeConMasPie(cap) : null} interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos} alAvisarSinPie={avisarSinPie} sinCuenta={p.sinCuenta}
             alAjustar={() => { responder("formula", "ajustar"); setNumerosAbiertos(true); cambiar((s) => ({ ...s, paso: "numeros" })); }}
             alSeguir={() => {
               responder("formula", null);
@@ -629,12 +642,14 @@ function TusNumeros({ valores, ajuste, alCambiar, alMonto, alListo }: {
 }) {
   const A = C.alMes;
   const N = C.numeros;
-  const n = PREGUNTAS_NUMEROS.filter((k) => valores[k] != null).length;
+  // El pie cuenta solo completo (01-dic-2026): con «Lo pagaría en cuotas» sin la cuota decía «6 de 6» y «Listo» seguía gris.
+  const n = PREGUNTAS_NUMEROS.filter((k) => valores[k] != null && (k !== "pie" || pieListo(valores))).length;
   const elegir = (k: keyof Numeros, id: string) => {
     alCambiar(k, id);
     // Sin ajustar, la cuota se pregunta solo con «Lo pagaría en cuotas»: si cambia a un tramo, no queda una cuota que no dijo.
     if (k === "pie" && id !== CHIP_PIE_CUOTAS.id && !ajuste) alCambiar("cuota", undefined);
     // «< 300» pide el monto (01-dic-2026): el campo queda bajo la fila, a veces fuera de la vista; se trae y toma el foco.
+    if (k === "pie" && id === CHIP_PIE_CUOTAS.id) window.setTimeout(() => { document.querySelector('[data-asesoria="num-cuota"]')?.scrollIntoView({ block: "center", behavior: "smooth" }); }, 60);
     if (k === "pie" && id === "p1") window.setTimeout(() => { const el = document.querySelector<HTMLInputElement>('[data-asesoria="num-monto-pie"]'); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60);
   };
   const monto = (k: ClaveMonto) => {
@@ -656,7 +671,7 @@ function TusNumeros({ valores, ajuste, alCambiar, alMonto, alListo }: {
     );
   };
   const fila = (k: keyof Numeros, titulo: string, ops: ReadonlyArray<{ id: string; texto: string }>) => (
-    <div className="as-num" role="group" aria-label={titulo}>
+    <div className="as-num" role="group" aria-label={titulo} data-asesoria={k === "cuota" ? "num-cuota" : undefined}>
       <span className="as-num-l">{titulo}</span>
       <div className="as-ops">
         {ops.map((o) => <button key={o.id} type="button" className="as-op" aria-pressed={valores[k] === o.id} onClick={() => elegir(k, o.id)} data-asesoria={`num-${k}-${o.id}`}>{o.texto}</button>)}
@@ -671,7 +686,8 @@ function TusNumeros({ valores, ajuste, alCambiar, alMonto, alListo }: {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><b style={{ fontSize: 15 }}>{N.titulo}</b><span className="as-k">{n} de 6</span></div>
         {fila("renta", N.renta, CHIPS_RENTA)}
         {fila("tipoRenta", N.tipoRenta, CHIPS_TIPO_RENTA)}
-        {(valores.tipoRenta === "boletas" || valores.tipoRenta === "ambas") && <p className="as-nota" data-asesoria="nota-boletas">{C.boletas}</p>}
+        {valores.tipoRenta === "boletas" && <p className="as-nota" data-asesoria="nota-boletas">{C.boletas}</p>}
+        {valores.tipoRenta === "ambas" && <p className="as-nota" data-asesoria="nota-ambas">{C.ambas}</p>}
         {fila("edad", N.edad, CHIPS_EDAD)}
         {fila("pie", N.pie, [...CHIPS_PIE, CHIP_PIE_CUOTAS])}
         {(valores.pie === CHIP_PIE_CUOTAS.id || ajuste) && fila("cuota", N.cuota, CHIPS_CUOTA)}
@@ -741,7 +757,7 @@ function TarjetaTope({ cap, inicio = false }: { cap: Capacidad; inicio?: boolean
   );
 }
 
-function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alAvisar, alAjustar, alSeguir }: { cap: Capacidad | null; alcanzan: number | null; plazoCorto: { plazo: number; x: number; y: number } | null; palanca: { pieUF: number; n: number } | null; frena: number | null; interesNuevos: boolean; alAvisar: () => void; alAjustar: () => void; alSeguir: () => void }) {
+function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alAvisar, alAvisarSinPie, sinCuenta, alAjustar, alSeguir }: { cap: Capacidad | null; alcanzan: number | null; plazoCorto: { plazo: number; x: number; y: number } | null; palanca: { pieUF: number; n: number } | null; frena: number | null; interesNuevos: boolean; alAvisar: () => void; alAvisarSinPie: () => void; sinCuenta: boolean; alAjustar: () => void; alSeguir: () => void }) {
   const F = C.formula;
   const [verCuenta, setVerCuenta] = useState(false);
   if (!cap) return <div className="as-conv"><p className="as-bf">…</p></div>;
@@ -757,8 +773,8 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
         {soloNuevos && (
           <div className="as-oferta" data-asesoria="cuotas-nuevos">
             <p className="as-bf" data-inicio={cap.pieUF === 0 ? "1" : undefined}>{cap.cuotaPieCLP != null ? C.cuotasNuevos.conCuota(cap.cuotaPieCLP) : C.cuotasNuevos.sinCuota}</p>
-            {interesNuevos ? <span className="as-k" data-asesoria="nuevos-listo">{C.nuevos.listo}</span>
-              : <button type="button" className="as-depto-ver" onClick={alAvisar} data-asesoria="nuevos-avisame">{C.nuevos.boton}</button>}
+            {/* Sin cuenta no dice «Listo»: todavía no se guardó nada (01-dic-2026). */}
+            {interesNuevos && !sinCuenta ? <span className="as-k" data-asesoria="nuevos-listo">{C.nuevos.listo}</span> : null}
           </div>
         )}
         {/* «ASÍ LO CALCULO», PLEGADO (tercera vuelta, 27-nov-2026): la tarjeta del tope es lo principal; la cuenta, si la pide. */}
@@ -791,7 +807,11 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
       </div>
       {/* Con 0 que le alcanzan (o sin cuota por las deudas): dos salidas, «Ajustar mis números» (principal) y «Seguir igual». */}
       {soloNuevos ? (
-        <div className="as-pie"><button type="button" className="as-principal" onClick={alAjustar} data-asesoria="cuotas-volver">{C.cuotasNuevos.volver}</button></div>
+        // «Avísame» es el principal y «Volver a Tus números» el secundario (01-dic-2026, decisión de Fabrizio).
+        <div className="as-pie as-pie-dos">
+          <button type="button" className="as-principal" onClick={alAvisarSinPie} data-asesoria="cuotas-avisame">{C.nuevos.boton}</button>
+          <button type="button" className="as-secundario" onClick={alAjustar} data-asesoria="cuotas-volver">{C.cuotasNuevos.volver}</button>
+        </div>
       ) : cero || alcanzan === 0 ? (
         <div className="as-pie as-pie-dos">
           <button type="button" className="as-principal" onClick={alAjustar} data-asesoria="formula-ajustar">{F.ajustar}</button>

@@ -121,13 +121,19 @@ const de = <T extends { id: string }>(xs: readonly T[], id: string): T | null =>
 /** ¿Están las seis respuestas, y son de la lista? */
 export function numerosValidos(n: Partial<Record<keyof Numeros, unknown>> | null | undefined): n is Numeros {
   if (!n) return false;
-  // «< UF 300» exige el monto (01-dic-2026): sin él, alguien con UF 250 quedaba sin deptos.
-  const montoPie = (n.montos as Montos | undefined)?.pie;
-  const pieOk = (!!de(CHIPS_PIE, String(n.pie)) && (n.pie !== "p1" || (typeof montoPie === "number" && montoPie >= RANGO_MONTO.p1.min && montoPie <= RANGO_MONTO.p1.max)))
-    || n.pie === CHIP_PIE_CUOTAS.id;
-  const cuotaOk = n.cuota == null ? n.pie !== CHIP_PIE_CUOTAS.id : !!de(CHIPS_CUOTA, String(n.cuota));
+  const cuotaOk = n.cuota == null || !!de(CHIPS_CUOTA, String(n.cuota));
   return !!de(CHIPS_RENTA, String(n.renta)) && !!de(CHIPS_TIPO_RENTA, String(n.tipoRenta)) && !!de(CHIPS_EDAD, String(n.edad))
-    && pieOk && cuotaOk && !!de(CHIPS_DEUDAS, String(n.deudas)) && !!de(CHIPS_PREAPROBACION, String(n.preaprobado));
+    && pieListo(n as Partial<Numeros>) && cuotaOk && !!de(CHIPS_DEUDAS, String(n.deudas)) && !!de(CHIPS_PREAPROBACION, String(n.preaprobado));
+}
+
+/** ¿EL PIE ESTÁ COMPLETO? Un tramo; «< UF 300» con su monto de 1 a 299 (01-dic-2026: sin él, alguien con UF 250 quedaba sin deptos);
+ *  «Lo pagaría en cuotas» con su cuota. Lo usan la validación y el contador «N de 6» (que no dice completo si falta algo del pie). */
+export function pieListo(n: Partial<Numeros>): boolean {
+  if (n.pie === CHIP_PIE_CUOTAS.id) return !!n.cuota && !!de(CHIPS_CUOTA, String(n.cuota));
+  if (!de(CHIPS_PIE, String(n.pie))) return false;
+  if (n.pie !== "p1") return true;
+  const m = n.montos?.pie;
+  return typeof m === "number" && m >= RANGO_MONTO.p1.min && m <= RANGO_MONTO.p1.max;
 }
 
 /** Los montos que valen: números no negativos de las cuatro claves, y solo los de un chip ABIERTO elegido (un monto que quedó de

@@ -30,7 +30,7 @@ import { join } from "node:path";
 import {
   capacidad, edadDeChip, pruebaTasa, topeConMasPie, tipoPerfil, avisosDelPerfil, objetivoDePerfil, cuota, creditoDeCuota, plazoDeEdad,
   RENTA_COMPUTABLE_PCT, CARGA_MAX_PCT, DEUDA_SIN_TECHO, RENTA_SIN_PISO, type Numeros,
-  CHIPS_RENTA, CHIPS_PIE, CHIP_PIE_CUOTAS, CHIPS_CUOTA, CHIPS_DEUDAS, ABIERTOS, numerosValidos,
+  CHIPS_RENTA, CHIPS_PIE, CHIP_PIE_CUOTAS, CHIPS_CUOTA, CHIPS_DEUDAS, ABIERTOS, numerosValidos, pieListo,
 } from "../../../src/lib/asesoria/capacidad";
 import { APORTES, mascara, respuestaAporte, idsDelPlazo, distribucion, esAporte, sePaganSolos, UMBRAL_SOLOS, candidatoDeFila, type Candidato, type FilaCandidato } from "../../../src/lib/asesoria/aporte";
 import { elegirTres, mismoEdificio, CAP_RATE_MAX_PERFIL, CAP_RATE_MAX_MEDIANAS, MIN_COMPARABLES_ARRIENDO, PERCENTIL_ARRIENDO_M2, MIN_GRUPO_PERCENTIL, universoDe, rindePorComuna, MIN_DEPTOS_COMUNA_RINDE } from "../../../src/lib/asesoria/tres";
@@ -373,7 +373,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (27-nov-2026, tercera vuelta): antes del caso de siempre va el del aporte libre («Seguir» en la buena noticia, §24).
       if (!/: pasoN >= PASO_N\.aporte \? aporte : pasoN >= PASO_N\.formula && plazo < 30 \? ALTO_MAXIMO : null;/.test(comp) || !/const ALTO_MAXIMO: Aporte = TOPE_SLIDER;/.test(comp) || !/if \(idsAporte\) xs = xs\.filter\(\(x\) => idsAporte\.has\(x\.avisoId\)\);/.test(comp)) F("12 · con plazo corto, «te alcanzan» de la fórmula no cuenta el plazo");
       if (!/alcanzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp)) F("12 · la fórmula dice «te alcanzan» antes de que llegue el plazo");
-      if (!/const calzanVisto = aportePendiente \? null : calzan;/.test(comp) || !/\{calzanVisto\s*\? <span className="as-cuenta-t" data-asesoria="cuenta-calzan">\{C\.calzanDe\(calzanVisto\.length, convienen\)\}<\/span>\s*: <><span className="as-cuenta-n">\{miles\(convienen\)\} de \{miles\(total\)\}<\/span>/.test(comp)) F("12 · la pastilla del mapa muestra la cifra anterior mientras llega el aporte");
+      // ⚠ ACTA (01-dic-2026, tercera vuelta): sin pie la pastilla también vuelve a «convienen» (§33.3b).
+      if (!/const calzanVisto = aportePendiente \|\| soloNuevosMapa \? null : calzan;/.test(comp) || !/\{calzanVisto\s*\? <span className="as-cuenta-t" data-asesoria="cuenta-calzan">\{C\.calzanDe\(calzanVisto\.length, convienen\)\}<\/span>\s*: <><span className="as-cuenta-n">\{miles\(convienen\)\} de \{miles\(total\)\}<\/span>/.test(comp)) F("12 · la pastilla del mapa muestra la cifra anterior mientras llega el aporte");
       // El mismo universo que el mapa: las comunas disponibles y la ventana semanal.
       const srvA = codigo("src/lib/asesoria/servidor.ts");
       if (!/admin\.rpc\("asesoria_candidatos", \{ p_comunas: comunas, p_desde: desde, p_tope: null \}\)/.test(srvA) || !/const comunas = \[\.\.\.\(COMUNAS_DISPONIBLES as readonly string\[\]\)\]\.map\(comunaDeAviso\);/.test(srvA) || !/VENTANA_SEMANAL_DIAS \* 864e5/.test(srvA)) F("12 · el universo de la asesoría no es el del mapa (comunas o ventana)");
@@ -1108,6 +1109,29 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (MI_PERFIL_COPY.sinPieTope !== "Con tu pie de hoy todavía no alcanza para un usado." || !/\{m\.soloNuevos \? <span className="mp-sin-pie" data-mi-perfil="tope-sin-pie">\{M\.sinPieTope\}<\/span> : <span className="as-banda-grande" data-mi-perfil="tope-cifra">\{uf\(m\.topeUF\)\}<\/span>\}/.test(vis32)) F("32.3 · Mi perfil sin pie muestra «UF 0» como tope");
       if (!/\{m\.soloNuevos \? P\.tipo\[m\.tipo\] : M\.puedes\(P\.tipo\[m\.tipo\]\)\}/.test(vis32)) F("32.3 · Mi perfil sin pie sigue diciendo «Puedes comprar hasta aprox.»");
     }
+
+    // ── 33 · LA TERCERA VUELTA DE LA PARTE C (01-dic-2026, recorrido de Claude en el preview) ──
+    {
+      const app33 = codigo("src/app/explorar/asesoria/asesoria.tsx");
+      const tus33 = (app33.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
+      // 1 · «Las dos» dice lo que se hace (el 85 %); la de boletas queda igual.
+      if (ASESORIA_COPY.ambas !== "Con boletas y contrato, los bancos suelen contar solo una parte de lo que ganas a honorarios. Uso el 85 % de tu renta para no prometerte de más." || ASESORIA_COPY.boletas !== "Con boletas, los bancos suelen contar solo una parte de tu renta. Uso el 70 % para no prometerte de más.") F("33.1 · los textos de boletas y de «Las dos» no son los aprobados");
+      if (!/\{valores\.tipoRenta === "boletas" && <p className="as-nota" data-asesoria="nota-boletas">\{C\.boletas\}<\/p>\}/.test(tus33) || !/\{valores\.tipoRenta === "ambas" && <p className="as-nota" data-asesoria="nota-ambas">\{C\.ambas\}<\/p>\}/.test(tus33)) F("33.1 · con «Las dos» sale la nota del 70 % de boletas");
+      // 2 · El contador no dice «6 de 6» con el pie incompleto (sin la cuota, o sin el monto de «< 300»); la cuota entra a la vista.
+      if (!pieListo({ ...base }) || pieListo({ ...base, pie: "pc" }) || !pieListo({ ...base, pie: "pc", cuota: "c1" }) || pieListo({ ...base, pie: "p1" }) || !pieListo({ ...base, pie: "p1", montos: { pie: 250 } })) F("33.2 · pieListo no sabe cuándo el pie está completo");
+      if (!/const n = PREGUNTAS_NUMEROS\.filter\(\(k\) => valores\[k\] != null && \(k !== "pie" \|\| pieListo\(valores\)\)\)\.length;/.test(tus33)) F("33.2 · el contador cuenta el pie aunque falte la cuota o el monto");
+      if (!/if \(k === "pie" && id === CHIP_PIE_CUOTAS\.id\) window\.setTimeout\(\(\) => \{ document\.querySelector\('\[data-asesoria="num-cuota"\]'\)\?\.scrollIntoView/.test(tus33) || !/data-asesoria=\{k === "cuota" \? "num-cuota" : undefined\}/.test(tus33)) F("33.2 · la pregunta de la cuota no entra a la vista al elegir «Lo pagaría en cuotas»");
+      // 3a · Sin pie: «Avísame» es el principal y «Volver a Tus números», el secundario.
+      const form33 = (app33.split("function Formula(")[1] ?? "").split("\nfunction ")[0];
+      if (!/<button type="button" className="as-principal" onClick=\{alAvisarSinPie\} data-asesoria="cuotas-avisame">\{C\.nuevos\.boton\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alAjustar\} data-asesoria="cuotas-volver">\{C\.cuotasNuevos\.volver\}<\/button>/.test(form33)) F("33.3a · sin pie, «Avísame» no es el principal con «Volver a Tus números» secundario");
+      // 3b · Sin pie el mapa vuelve al contador general (sin «0 de los N te calzan»).
+      // Una sola pastilla: el mapa sin filtro de ids y la de la asesoría con el contador general (el recorrido vio dos montadas).
+      if (!/const soloNuevosMapa = e\?\.paso === "formula" && !!cap && cap\.creditoUF > 0 && \(cap\.pieUF === 0 \|\| \(cap\.limita === "pie" && calzan\?\.length === 0\)\);/.test(app33) || !/const calzanVisto = aportePendiente \|\| soloNuevosMapa \? null : calzan;/.test(app33) || !/ids: calzan && !soloNuevosMapa \? new Set\(calzan\.map\(\(x\) => x\.avisoId\)\) : null/.test(app33)) F("33.3b · sin pie el mapa muestra «0 de los N te calzan» (o dos contadores)");
+      // 3c · «Avísame» sin pie guarda el perfil (con cuenta, ya; sin cuenta, al crearla) y lleva a Mi perfil; nunca «Listo» sin guardar.
+      if (!/const avisarSinPie = \(\) => \{/.test(app33) || !/registroPedido: p\.sinCuenta, paso: p\.sinCuenta \? x\.paso : "cierre"/.test(app33) || !/if \(p\.sinCuenta\) registrar\(\);/.test(app33)) F("33.3c · «Avísame» sin pie no lleva a crear la cuenta (sin cuenta) ni a Mi perfil (con cuenta)");
+      if (!/if \(!p\.sinCuenta && e\?\.paso === "formula" && e\.registroPedido && e\.interesNuevos && listoParaPerfil\(e\)\) cambiar\(\(s\) => \(\{ \.\.\.s, paso: "cierre" \}\)\);/.test(app33)) F("33.3c · al crear la cuenta después de «Avísame» el perfil no se guarda");
+      if (!/interesNuevos && !sinCuenta \? <span className="as-k" data-asesoria="nuevos-listo">/.test(form33)) F("33.3c · sin cuenta dice «Listo: te aviso» sin haber guardado nada");
+    }
   } catch (e) {
     F(`excepción: ${(e as Error).stack ?? e}`);
   }
@@ -1214,3 +1238,7 @@ if (require.main === module) void runAsesoria().then((r) => { process.exitCode =
 // Segunda vuelta de la parte C (01-dic-2026), §32 y las actas sobre 31.4 y 30.5: escritos EN ROJO antes del código (8 fallas) y 9
 // mutaciones, las 9 en ROJO: deudas en $750.000; «< 300» que acepta 0; «< 300» sin exigir el monto; «Listo» siempre habilitado; sin
 // «Si no tienes pie…»; Mi perfil con «UF 0» o con «Puedes comprar hasta aprox.»; la frase cambiada; el campo sin «de 1 a 299».
+// Tercera vuelta (01-dic-2026, recorrido de Claude en el preview), §33: escrito EN ROJO antes del código y 10 mutaciones, las 10 en
+// ROJO: «Las dos» con el 70 %; con la nota de boletas; pieListo que da por lista la cuota que falta; el contador sin pieListo; la cuota
+// que no entra a la vista; «Avísame» secundario; el mapa con «0 de los N»; «Avísame» sin cuenta que no lleva a crearla; sin guardar el
+// perfil al volver con cuenta; «Listo: te aviso» sin cuenta.

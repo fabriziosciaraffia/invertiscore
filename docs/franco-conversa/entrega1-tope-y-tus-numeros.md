@@ -93,3 +93,21 @@ y quedó roja. Más la §40 de INVIERTE-V2-E2 (la lectura que falla).
 | Medio sin deudas | UF 2.510 | 3.235 | tres deptos bajo el tope |
 
 Pruebas: §32 en rojo antes del código (8 fallas) y 9 mutaciones, las 9 rojas.
+
+## Tercera vuelta (01-dic-2026, recorrido de Claude en el preview)
+
+1. **«Las dos»** ya no muestra la nota de boletas (70 %): «Con boletas y contrato, los bancos suelen contar solo una parte de lo que ganas
+   a honorarios. Uso el 85 % de tu renta para no prometerte de más.». La de boletas queda igual. Revisado: el texto del 70 % solo estaba
+   en esa nota; «¿Cómo lo calculé?» ya decía «el 85 % de $3.500.000», y Mi perfil y «Ajustar mis números» usan las mismas notas.
+2. **El contador** cuenta el pie solo completo: con «Lo pagaría en cuotas» sin la cuota dice «5 de 6», y al elegir el chip la pregunta de
+   la cuota entra a la vista (igual que el campo de «< UF 300»).
+3. **La pantalla de cuotas**: «Avísame» es el principal y «Volver a Tus números» el secundario. El mapa ya no dice «0 de los 4.488 te
+   calzan»: vuelve el contador general («4.488 de 18.979 convienen»), en una sola pastilla. **«Avísame»**: con cuenta, guarda el perfil
+   con el aviso (y la cuota) y lleva a **Mi perfil de inversión** («Con tu pie de hoy todavía no alcanza para un usado.», el mensaje de
+   los nuevos, «Listo: te aviso cuando sume los deptos nuevos.» y «Con un pie de UF 300 pasas de 0 a 205 deptos cerca del metro»). Sin
+   cuenta, abre la hoja de crear cuenta («Tu perfil está listo. Crea tu cuenta gratis y te lo muestro.»); al crearla, el perfil se guarda
+   y lleva a Mi perfil. Antes, sin cuenta, decía «Listo: te aviso» sin guardar nada. Lo que falta del recorrido para guardar el perfil va
+   con lo más simple (sin tope de aporte, cerca del metro, sin lupa); «Ajustar mis números» lo cambia después.
+
+Pruebas: §33 en rojo antes del código y 12 mutaciones, las 12 rojas. El camino sin cuenta se probó hasta la hoja de crear cuenta; crear
+una cuenta nueva para ver la vuelta no se hizo (sería una cuenta real): la vuelta es la misma que con cuenta y la fija el tier.

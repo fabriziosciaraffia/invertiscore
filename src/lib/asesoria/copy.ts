@@ -83,6 +83,8 @@ export const ASESORIA_COPY = {
     faltan: (n: number) => `${6 - n} de 6`,
   },
   boletas: "Con boletas, los bancos suelen contar solo una parte de tu renta. Uso el 70 % para no prometerte de más.",
+  // «Las dos» (01-dic-2026): decía la nota de boletas (70 %) y el cálculo usa el 85 %.
+  ambas: "Con boletas y contrato, los bancos suelen contar solo una parte de lo que ganas a honorarios. Uso el 85 % de tu renta para no prometerte de más.",
   // P3 · la fórmula
   formula: {
     titulo: "Así lo calculo",
