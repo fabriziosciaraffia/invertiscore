@@ -9,6 +9,7 @@ import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/service";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { universoAsesoria } from "@/lib/asesoria/servidor";
+import type { Candidato } from "@/lib/asesoria/aporte";
 import { capacidad, numerosValidos, topeConMasPie, type Numeros } from "@/lib/asesoria/capacidad";
 import { alcanzanEnMapa, brechaPorComuna, conteosDelDia, dondeMasSubio, leerAvisosBrecha, plusvaliaComuna, plazoMascara, redondeoHaciaAbajo, rentaCortaComuna, rindeComunas, type BrechaComuna } from "./herramienta-comuna";
 import type { PerfilConversa } from "./criterio";
@@ -25,12 +26,43 @@ async function aTiempo<T>(p: Promise<T>, ms = PLAZO_LENTO_MS): Promise<T | null>
   return Promise.race([p.catch(() => null), new Promise<null>((ok) => setTimeout(() => ok(null), ms))]);
 }
 
+/** EL UNIVERSO EN MEMORIA (01-dic-2026): leerlo tardaba ~5 s en cada pregunta (su caché de datos no siempre lo guarda), y con el
+ *  corte de 8 s el chat quedaba sin respuesta. Se guarda 10 minutos en la instancia y se refresca en segundo plano; si todavía no
+ *  llegó, el chat espera a lo más PLAZO_UNIVERSO_MS y responde sin esas cifras (dicen NO DISPONIBLE, no un cero). */
+export const PLAZO_UNIVERSO_MS = 2500;
+const VIDA_UNIVERSO_MS = 600_000;
+let universoMemo: { t: number; u: Candidato[] } | null = null;
+let universoEnCurso: Promise<Candidato[]> | null = null;
+function universoRapido(): Promise<Candidato[]> {
+  const fresco = universoMemo && Date.now() - universoMemo.t < VIDA_UNIVERSO_MS;
+  if (!fresco && !universoEnCurso) {
+    universoEnCurso = universoAsesoria()
+      .then((u) => { universoMemo = { t: Date.now(), u }; return u; })
+      .finally(() => { universoEnCurso = null; });
+    universoEnCurso.catch(() => undefined);
+  }
+  return universoMemo ? Promise.resolve(universoMemo.u) : universoEnCurso!;
+}
+
+/** La brecha nuevo/usado, igual que el universo: en memoria (una hora), porque su caché de datos tampoco siempre la guarda. */
+let brechaMemo: { t: number; uf: number; b: Awaited<ReturnType<typeof brechaPorComuna>> } | null = null;
+let brechaEnCurso: Promise<Awaited<ReturnType<typeof brechaPorComuna>>> | null = null;
+function brechaRapida(uf: number): Promise<Awaited<ReturnType<typeof brechaPorComuna>>> {
+  const fresca = brechaMemo && brechaMemo.uf === uf && Date.now() - brechaMemo.t < 3_600_000;
+  if (!fresca && !brechaEnCurso) {
+    brechaEnCurso = brechaCache(uf).then((b) => { brechaMemo = { t: Date.now(), uf, b }; return b; }).finally(() => { brechaEnCurso = null; });
+    brechaEnCurso.catch(() => undefined);
+  }
+  return brechaMemo && brechaMemo.uf === uf ? Promise.resolve(brechaMemo.b) : brechaEnCurso!;
+}
+
 export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; modo?: unknown }
 
 export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: string; perfil: string; perfilDatos: PerfilConversa }> {
   const admin = createServiceClient();
-  const [cfg, universo, conteos] = await Promise.all([leerConfigGuia(admin), universoAsesoria(), aTiempo(conteosCache())]);
-  const brecha = await aTiempo(brechaCache(cfg.uf));
+  const [cfg, univ, conteos] = await Promise.all([leerConfigGuia(admin), aTiempo(universoRapido(), PLAZO_UNIVERSO_MS), aTiempo(conteosCache())]);
+  const universo = univ ?? [];
+  const brecha = await aTiempo(brechaRapida(cfg.uf));
   const rinde = rindeComunas(universo, cfg.uf);
   const subio = dondeMasSubio();
   const comunasPerfil = Array.isArray(p.comunas) ? (p.comunas as unknown[]).filter((c): c is string => typeof c === "string").slice(0, 6) : [];
@@ -39,7 +71,8 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
 
   const h: string[] = ["RESULTADOS DE LAS HERRAMIENTAS DEL MOTOR (lo único de donde salen las cifras del mercado):"];
   h.push(`- tasa_hoy: ${String(cfg.tasa).replace(".", ",")} % anual. uf_hoy: $${miles(cfg.uf)}.`);
-  h.push(conteos ? `- conteos_del_dia: más de ${miles(redondeoHaciaAbajo(conteos.ventas))} ventas activas y más de ${miles(redondeoHaciaAbajo(conteos.arriendos))} arriendos activos; ${miles(rinde.total)} usados que convienen (Comprar con pie 20 % y 30 años).` : `- conteos_del_dia: NO DISPONIBLE. Usados que convienen: ${miles(rinde.total)}.`);
+  const convienen = univ ? `${miles(rinde.total)} usados que convienen (Comprar con pie 20 % y 30 años)` : "usados que convienen: NO DISPONIBLE";
+  h.push(conteos ? `- conteos_del_dia: más de ${miles(redondeoHaciaAbajo(conteos.ventas))} ventas activas y más de ${miles(redondeoHaciaAbajo(conteos.arriendos))} arriendos activos; ${convienen}.` : `- conteos_del_dia: NO DISPONIBLE. ${univ ? `Usados que convienen: ${miles(rinde.total)}.` : "Usados que convienen: NO DISPONIBLE."}`);
   if (masBarato != null) h.push(`- usado_que_conviene_mas_barato: UF ${miles(masBarato)}.`);
   if (rinde.medianaPct != null) h.push(`- cap_rate_mediano_de_los_que_convienen: ${pct(rinde.medianaPct)}.${Object.keys(rinde.porDormitorios).length ? " Por dormitorios: " + Object.entries(rinde.porDormitorios).map(([d, v]) => `${d === "0" ? "estudio" : `${d}${d === "4" ? " o más" : ""} dormitorio${d === "1" ? "" : "s"}`} ${pct(v.capRatePct)}`).join(", ") + "." : ""}`);
   if (rinde.dondeMasRinde) h.push(`- donde_mas_rinde (mediana de los que convienen): ${rinde.dondeMasRinde.comuna} ${pct(rinde.dondeMasRinde.capRatePct)}.`);
@@ -47,7 +80,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
   for (const c of foco) {
     const r = rinde.porComuna[c], pl = plusvaliaComuna(c), b: BrechaComuna | undefined = brecha?.[c], rc = rentaCortaComuna(c);
     const partes = [
-      r ? `${miles(r.convienen)} convienen${r.capRatePct != null ? `, cap rate mediano ${pct(r.capRatePct)}` : ""}` : "sin usados que convengan hoy",
+      !univ ? "cuántos convienen y su cap rate: NO DISPONIBLE" : r ? `${miles(r.convienen)} convienen${r.capRatePct != null ? `, cap rate mediano ${pct(r.capRatePct)}` : ""}` : "sin usados que convengan hoy",
       pl ? `plusvalía ${pct(pl.diezAniosPct)} al año sobre la UF en 10 años${pl.cincoAniosPct != null ? ` y ${pct(pl.cincoAniosPct)} en 5` : ""}` : "plusvalía NO DISPONIBLE",
       brecha == null ? "brecha nuevo/usado NO DISPONIBLE" : b ? `el usado se publica ${b.brechaPct} % más barato por m² que el nuevo` : "brecha nuevo/usado: sin avisos suficientes (no la digas)",
       rc ? `renta corta: ocupación ${rc.ocupacionPct} % y tarifa $${miles(rc.tarifaNocheCLP)} la noche` : "renta corta NO DISPONIBLE",
@@ -69,7 +102,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
     if (aporte !== Number.MAX_SAFE_INTEGER) { perfilDatos.aporteCLP = aporte; perfil.push(`- Puede poner al mes: hasta $${miles(aporte)}.`); }
     else if (p.aporteLibre === true) { perfilDatos.aporteCLP = Number.MAX_SAFE_INTEGER; perfil.push("- Puede poner al mes: no puso tope."); }
     const mas = topeConMasPie(cap);
-    if (cap.topeUF > 0) {
+    if (cap.topeUF > 0 && univ) {
       // La MISMA cuenta que el contador del mapa («X de los Y te calzan»): los Comprar a su plazo con precio bajo el tope (el paseo del
       // 01-dic-2026 vio a Franco decir 2.793 con el mapa en 3.235, porque usaba el universo del perfil, con sus reglas de confianza).
       const t = alcanzanEnMapa(universo, plazoMascara(cap.plazo), cap.topeUF, mas);
@@ -84,11 +117,5 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
   return { herramientas: h.join("\n"), perfil: perfil.join("\n"), perfilDatos };
 }
 
-/** Cómo se lee el paso del recorrido en el prompt. */
-export function textoPaso(paso: string): string {
-  const nombres: Record<string, string> = {
-    gancho: "el comienzo", objetivo: "qué busca con su inversión", numeros: "Tus números", formula: "la tarjeta de hasta cuánto puede comprar",
-    proyecto: "deptos nuevos", aporte: "cuánto puede poner al mes", donde: "dónde busca", lupa: "las deudas antes del crédito", cierre: "su perfil", perfil: "su perfil",
-  };
-  return `PASO DEL RECORRIDO: está en «${nombres[paso] ?? "la asesoría"}». La vuelta a ese paso la hace la pantalla, no la respuesta.`;
-}
+/** Cómo se lee el paso del recorrido en el prompt: vive en prompt.ts (puro), para que la medición use el mismo. */
+export { textoPaso } from "./prompt";

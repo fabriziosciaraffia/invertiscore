@@ -22,9 +22,12 @@ function enMemoria(clave: string, ventanaMs: number, ahora: number): number {
 export async function topePreguntas(admin: SupabaseClient, p: { sesion: string | null; ip: string | null }, ahora = Date.now()): Promise<boolean> {
   const hora = new Date(ahora - 3_600_000).toISOString(), dia = new Date(ahora - 86_400_000).toISOString();
   const contar = async (campo: "sesion_hash" | "ip_hash", valor: string, desde: string) => {
-    const { count, error } = await admin.from(TABLA_PREGUNTAS).select("id", { count: "exact", head: true }).eq(campo, valor).gte("creada_at", desde);
-    if (error) throw error;
-    return count ?? 0;
+    // Un error pasajero de la base se reintenta una vez (recorrido del 01-dic-2026: un 500 suelto entre preguntas).
+    for (let intento = 0; ; intento++) {
+      const { count, error } = await admin.from(TABLA_PREGUNTAS).select("id", { count: "exact", head: true }).eq(campo, valor).gte("creada_at", desde);
+      if (!error) return count ?? 0;
+      if (intento >= 1 || tablaFalta(error)) throw error;
+    }
   };
   try {
     const [h, d, i] = await Promise.all([
