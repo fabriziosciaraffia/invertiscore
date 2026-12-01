@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { evaluarAviso, type AvisoParaEvaluar } from "./evaluar-aviso";
-import { candidatoDeEvaluacion, ESTANDAR25_VACIO, evaluarEstandar25, evaluarPlazosCortos, PLAZOS_CORTOS_VACIO } from "./estandar-deptos";
+import { candidatoDeEvaluacion, ESTANDAR25_VACIO, evaluarEstandar25, evaluarPiesMenores, evaluarPlazosCortos, PIES_MENORES_VACIO, PLAZOS_CORTOS_VACIO } from "./estandar-deptos";
 import { evaluarNegociar, NEGOCIAR_VACIO } from "./negociar";
 import type { Sugerencias } from "@/lib/services/market-suggestions";
 
@@ -25,7 +25,8 @@ export async function filaEvaluadaCompleta(
   const msNegociar = Date.now() - t;
   const fila = { ...evaluada, ...(candidato ? evaluarEstandar25(candidato, cfg) : ESTANDAR25_VACIO), ...negociar };
   // Los plazos cortos (27-nov-2026): la asesoría filtra con el plazo que la edad permite (estandar-deptos.ts › evaluarPlazosCortos).
-  return { fila: { ...fila, ...(candidato ? evaluarPlazosCortos(candidato, cfg) : PLAZOS_CORTOS_VACIO) }, msNegociar };
+  // Los pies menores (01-dic-2026, Parte A): pie 15 % y 10 % a 30 años, para el financiamiento de 85 % y 90 % (evaluarPiesMenores).
+  return { fila: { ...fila, ...(candidato ? evaluarPlazosCortos(candidato, cfg) : PLAZOS_CORTOS_VACIO), ...(candidato ? evaluarPiesMenores(candidato, cfg) : PIES_MENORES_VACIO) }, msNegociar };
 }
 
 /** Reevalúa el aviso con la función de la noche y guarda la fila (upsert por aviso). Devuelve si quedó guardada. */
