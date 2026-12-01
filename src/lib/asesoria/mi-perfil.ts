@@ -120,6 +120,8 @@ export const MI_PERFIL_COPY = {
   titulo: "Mi perfil de inversión",
   mapa: "Mapa",
   puedes: (tipo: string) => `${tipo} · Puedes comprar hasta aprox.`,
+  // Sin pie (01-dic-2026, decisión de Fabrizio): en vez de «UF 0», una frase sin número.
+  sinPieTope: "Con tu pie de hoy todavía no alcanza para un usado.",
   linea: (plazo: number, preaprobado: Numeros["preaprobado"]) =>
     `Crédito a ${plazo} años · ${preaprobado === "tengo" ? "con preaprobación" : preaprobado === "tramite" ? "preaprobación en trámite" : "sin preaprobación"}`,
   ajustar: "Ajustar mis números",

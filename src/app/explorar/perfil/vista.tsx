@@ -59,8 +59,8 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
       <main className="mp-cuerpo">
         <section className="as-tope mp-tope" data-mi-perfil="tope">
           <div className="as-banda">
-            <span className="as-banda-k">{M.puedes(P.tipo[m.tipo])}</span>
-            <span className="as-banda-grande" data-mi-perfil="tope-cifra">{uf(m.topeUF)}</span>
+            <span className="as-banda-k">{m.soloNuevos ? P.tipo[m.tipo] : M.puedes(P.tipo[m.tipo])}</span>
+            {m.soloNuevos ? <span className="mp-sin-pie" data-mi-perfil="tope-sin-pie">{M.sinPieTope}</span> : <span className="as-banda-grande" data-mi-perfil="tope-cifra">{uf(m.topeUF)}</span>}
             <span className="as-banda-k">{M.linea(m.plazo, m.preaprobado)}</span>
             <a className="mp-ajustar" href={URL_AJUSTAR} data-mi-perfil="ajustar">{M.ajustar}</a>
           </div>

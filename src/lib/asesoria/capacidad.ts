@@ -67,7 +67,8 @@ export const CHIPS_CUOTA = [
   { id: "c4", texto: "+$500 mil", valor: 500_000 },
 ] as const;
 /** Las deudas al mes (con dividendos), con el valor MÁS ALTO de cada rango. El último no tiene techo: DEUDA_SIN_TECHO (o lo que escriba). */
-export const DEUDA_SIN_TECHO = 750_000;
+// $600.000 desde el 01-dic-2026 (decisión de Fabrizio; antes $750.000): el piso más un 20 %. Con el chip abierto, lo que escriba.
+export const DEUDA_SIN_TECHO = 600_000;
 export const CHIPS_DEUDAS = [
   { id: "d0", texto: "Ninguna", valor: 0 },
   { id: "d1", texto: "< $200 mil", valor: 200_000 },
@@ -80,7 +81,8 @@ export type ClaveMonto = keyof typeof ABIERTOS;
 /** El rango que acepta el monto escrito en cada chip abierto; fuera de él, manda el valor del chip. */
 export const RANGO_MONTO: Record<string, { min: number; max: number }> = {
   r5: { min: 6_000_000, max: 100_000_000 },
-  p1: { min: 0, max: 299 },
+  // «< 300» pide el monto (01-dic-2026): de 1 a 299. Sin pie, «Lo pagaría en cuotas».
+  p1: { min: 1, max: 299 },
   p5: { min: 2000, max: 100_000 },
   d3: { min: 500_000, max: 20_000_000 },
   c4: { min: 500_000, max: 20_000_000 },
@@ -119,7 +121,10 @@ const de = <T extends { id: string }>(xs: readonly T[], id: string): T | null =>
 /** ¿Están las seis respuestas, y son de la lista? */
 export function numerosValidos(n: Partial<Record<keyof Numeros, unknown>> | null | undefined): n is Numeros {
   if (!n) return false;
-  const pieOk = !!de(CHIPS_PIE, String(n.pie)) || n.pie === CHIP_PIE_CUOTAS.id;
+  // «< UF 300» exige el monto (01-dic-2026): sin él, alguien con UF 250 quedaba sin deptos.
+  const montoPie = (n.montos as Montos | undefined)?.pie;
+  const pieOk = (!!de(CHIPS_PIE, String(n.pie)) && (n.pie !== "p1" || (typeof montoPie === "number" && montoPie >= RANGO_MONTO.p1.min && montoPie <= RANGO_MONTO.p1.max)))
+    || n.pie === CHIP_PIE_CUOTAS.id;
   const cuotaOk = n.cuota == null ? n.pie !== CHIP_PIE_CUOTAS.id : !!de(CHIPS_CUOTA, String(n.cuota));
   return !!de(CHIPS_RENTA, String(n.renta)) && !!de(CHIPS_TIPO_RENTA, String(n.tipoRenta)) && !!de(CHIPS_EDAD, String(n.edad))
     && pieOk && cuotaOk && !!de(CHIPS_DEUDAS, String(n.deudas)) && !!de(CHIPS_PREAPROBACION, String(n.preaprobado));

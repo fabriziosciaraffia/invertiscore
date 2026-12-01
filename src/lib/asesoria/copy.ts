@@ -74,7 +74,9 @@ export const ASESORIA_COPY = {
     pie: "Pie ahorrado, en UF",
     cuota: "¿Cuánto podrías poner al mes para el pie?",
     // El campo del monto exacto bajo un chip abierto (opcional: sin escribir, se usa el valor del chip).
-    monto: { renta: "Tu renta exacta, si quieres", pie: "Tu pie exacto en UF, si quieres", deudas: "Tus deudas exactas, si quieres", cuota: "Tu cuota exacta, si quieres" },
+    monto: { renta: "Tu renta exacta, si quieres", pie: "Tu pie exacto en UF, si quieres", deudas: "Tus deudas exactas, si quieres", cuota: "Tu cuota exacta, si quieres", pieObligatorio: "Tu pie en UF, de 1 a 299" },
+    // «< UF 300» pide el monto (01-dic-2026): quien no tiene pie va por la cuota.
+    sinPie: "Si no tienes pie, elige «Lo pagaría en cuotas».",
     deudas: "Deudas al mes, con dividendos",
     preaprobacion: "Preaprobación del banco",
     listo: "Listo",

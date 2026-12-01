@@ -630,24 +630,29 @@ function TusNumeros({ valores, ajuste, alCambiar, alMonto, alListo }: {
   const A = C.alMes;
   const N = C.numeros;
   const n = PREGUNTAS_NUMEROS.filter((k) => valores[k] != null).length;
-  const faltaCuota = valores.pie === CHIP_PIE_CUOTAS.id && !valores.cuota;
   const elegir = (k: keyof Numeros, id: string) => {
     alCambiar(k, id);
     // Sin ajustar, la cuota se pregunta solo con «Lo pagaría en cuotas»: si cambia a un tramo, no queda una cuota que no dijo.
     if (k === "pie" && id !== CHIP_PIE_CUOTAS.id && !ajuste) alCambiar("cuota", undefined);
+    // «< 300» pide el monto (01-dic-2026): el campo queda bajo la fila, a veces fuera de la vista; se trae y toma el foco.
+    if (k === "pie" && id === "p1") window.setTimeout(() => { const el = document.querySelector<HTMLInputElement>('[data-asesoria="num-monto-pie"]'); el?.scrollIntoView({ block: "center", behavior: "smooth" }); el?.focus({ preventScroll: true }); }, 60);
   };
   const monto = (k: ClaveMonto) => {
     const id = valores[k as keyof Numeros] as string | undefined;
     if (!id || !(ABIERTOS[k] as readonly string[]).includes(id)) return null;
     const v = valores.montos?.[k];
     const enUF = k === "pie";
+    const obligatorio = k === "pie" && id === "p1";
     return (
+      <>
       <label className="as-monto">
-        <input type="text" inputMode="numeric" autoComplete="off" placeholder={N.monto[k]} aria-label={N.monto[k]}
+        <input type="text" inputMode="numeric" autoComplete="off" placeholder={obligatorio ? N.monto.pieObligatorio : N.monto[k]} aria-label={obligatorio ? N.monto.pieObligatorio : N.monto[k]} aria-required={obligatorio || undefined}
           value={v == null ? "" : enUF ? miles(v) : pesos(v)} data-asesoria={`num-monto-${k}`}
           onChange={(ev) => { const d = ev.target.value.replace(/\D/g, ""); alMonto(k, d ? Number(d) : undefined); }} />
         <span>{enUF ? "UF" : "al mes"}</span>
       </label>
+      {obligatorio && <span className="as-k" data-asesoria="num-sin-pie">{N.sinPie}</span>}
+      </>
     );
   };
   const fila = (k: keyof Numeros, titulo: string, ops: ReadonlyArray<{ id: string; texto: string }>) => (
@@ -683,7 +688,7 @@ function TusNumeros({ valores, ajuste, alCambiar, alMonto, alListo }: {
       </div>
     </div>
     {/* «Listo» en el pie fijo de la hoja (últimos ajustes, 30-nov-2026): a 1210 × 615 quedaba dentro del scroll, fuera de la vista. */}
-    <div className="as-pie"><button type="button" className="as-principal" disabled={n < 6 || faltaCuota} onClick={alListo} data-asesoria="numeros-listo">{N.listo}</button></div>
+    <div className="as-pie"><button type="button" className="as-principal" disabled={!numerosValidos(valores)} onClick={alListo} data-asesoria="numeros-listo">{N.listo}</button></div>
     </>
   );
 }

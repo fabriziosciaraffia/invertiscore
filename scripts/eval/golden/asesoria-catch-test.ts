@@ -30,7 +30,7 @@ import { join } from "node:path";
 import {
   capacidad, edadDeChip, pruebaTasa, topeConMasPie, tipoPerfil, avisosDelPerfil, objetivoDePerfil, cuota, creditoDeCuota, plazoDeEdad,
   RENTA_COMPUTABLE_PCT, CARGA_MAX_PCT, DEUDA_SIN_TECHO, RENTA_SIN_PISO, type Numeros,
-  CHIPS_RENTA, CHIPS_PIE, CHIP_PIE_CUOTAS, CHIPS_CUOTA, ABIERTOS, numerosValidos,
+  CHIPS_RENTA, CHIPS_PIE, CHIP_PIE_CUOTAS, CHIPS_CUOTA, CHIPS_DEUDAS, ABIERTOS, numerosValidos,
 } from "../../../src/lib/asesoria/capacidad";
 import { APORTES, mascara, respuestaAporte, idsDelPlazo, distribucion, esAporte, sePaganSolos, UMBRAL_SOLOS, candidatoDeFila, type Candidato, type FilaCandidato } from "../../../src/lib/asesoria/aporte";
 import { elegirTres, mismoEdificio, CAP_RATE_MAX_PERFIL, CAP_RATE_MAX_MEDIANAS, MIN_COMPARABLES_ARRIENDO, PERCENTIL_ARRIENDO_M2, MIN_GRUPO_PERCENTIL, universoDe, rindePorComuna, MIN_DEPTOS_COMUNA_RINDE } from "../../../src/lib/asesoria/tres";
@@ -1000,8 +1000,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/\.as-ops \{ flex-wrap: wrap; \}/.test(chips) || !/\.as-op \{[^}]*white-space: nowrap;[^}]*overflow: visible;[^}]*text-overflow: clip;/.test(chips)) F("30.3 · los chips de «Tus números» se cortan con «…»");
       // 5 · «Listo» de «Tus números» va en el pie fijo de la hoja (a 1210 × 615 quedaba dentro del scroll).
       const tusN = (codigo("src/app/explorar/asesoria/asesoria.tsx").split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
-      // ⚠ ACTA (01-dic-2026, parte C): también deshabilitado si eligió «Lo pagaría en cuotas» sin decir la cuota.
-      if (!/<div className="as-pie"><button type="button" className="as-principal" disabled=\{n < 6 \|\| faltaCuota\} onClick=\{alListo\} data-asesoria="numeros-listo">/.test(tusN)) F("30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja");
+      // ⚠ ACTA (01-dic-2026, parte C): también deshabilitado si eligió «Lo pagaría en cuotas» sin decir la cuota. Segunda vuelta: deshabilitado mientras los números no sean válidos (incluye el monto de «< UF 300», §32.1).
+      if (!/<div className="as-pie"><button type="button" className="as-principal" disabled=\{!numerosValidos\(valores\)\} onClick=\{alListo\} data-asesoria="numeros-listo">/.test(tusN)) F("30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja");
       // 4 · «Lo que ve Franco»: el tipo de edificio como hecho, los pisos solo si los dice la publicación, sin «block» ni «social»; la
       // versión sube (las lecturas viejas se rehacen); el saneador sigue borrando un número que no viene en la publicación.
       const I = INSTRUCCION_LECTURA_FRANCO;
@@ -1039,7 +1039,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // 4 · El caso de Fabrizio y las deudas a la vista.
       const fab: Numeros = { renta: "r4", tipoRenta: "ambas", edad: "e2", pie: "p4", deudas: "d3", preaprobado: "no" };
       const cf = capacidad(fab, C31);
-      if (cf.topeUF !== topeEsperado(900, credito(3_500_000, 85, 40, 750_000)) || cf.limita !== "deudas") F(`31.4 · el caso de Fabrizio no da su tope con 85 % y carga 40 % (${cf.topeUF}, ${cf.limita})`);
+      // ⚠ ACTA (01-dic-2026, segunda vuelta): el chip más alto de deudas vale $600.000 (antes $750.000), §32.2.
+      if (cf.topeUF !== topeEsperado(900, credito(3_500_000, 85, 40, 600_000)) || cf.limita !== "deudas") F(`31.4 · el caso de Fabrizio no da su tope con 85 % y carga 40 % (${cf.topeUF}, ${cf.limita})`);
       if (cf.topeSinDeudasUF !== capacidad({ ...fab, deudas: "d0" }, C31).topeUF || cf.topeSinDeudasUF === cf.topeUF) F(`31.4 · «Sin esas deudas» no es el tope sin las deudas (${cf.topeSinDeudasUF})`);
       if (capacidad(base, C31).topeSinDeudasUF !== null || capacidad({ ...base, deudas: "d1" }, C31).topeSinDeudasUF !== null) F("31.4 · «Sin esas deudas» aparece cuando las deudas no son lo que limita");
       if (capacidad({ ...fab, montos: { deudas: 550_000 } }, C31).deudasCLP !== 550_000) F("31.4 · las deudas escritas en «+$500 mil» no se usan");
@@ -1088,6 +1089,24 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/soloNuevos: Number\(f\.pie_uf \?\? 0\) === 0 \? \{ cuotaPieCLP: chips \? capacidad\(chips, \{ tasaPct: cfg\.tasa, uf: cfg\.uf \}\)\.cuotaPieCLP : null \} : null,/.test(mps)) F("31.9 · Mi perfil no sabe que no tiene pie");
       if (!/<Nuevos dicho=\{m\.interesNuevos\} sinTexto=\{!!m\.soloNuevos\} \/>/.test(mpv) || !/\{!sinTexto && <span>\{ASESORIA_COPY\.nuevos\.oferta\}<\/span>\}/.test(mpv)) F("31.9 · Mi perfil sin pie repite la oferta de los nuevos");
       if (!/\{m\.soloNuevos \? <p className="mp-vacio" data-mi-perfil="cuotas-nuevos">\{m\.soloNuevos\.cuotaPieCLP != null \? ASESORIA_COPY\.cuotasNuevos\.conCuota\(m\.soloNuevos\.cuotaPieCLP\) : ASESORIA_COPY\.cuotasNuevos\.sinCuota\}<\/p>/.test(mpv)) F("31.9 · Mi perfil sin pie no muestra el mensaje de los nuevos");
+    }
+
+    // ── 32 · LA SEGUNDA VUELTA DE LA PARTE C (01-dic-2026, decisiones de Fabrizio) ──
+    {
+      // 1 · «< UF 300» pide el monto: sin un monto de 1 a 299 los números no están listos (quien no tiene pie usa «Lo pagaría en cuotas»).
+      if (numerosValidos({ ...base, pie: "p1" }) || numerosValidos({ ...base, pie: "p1", montos: { pie: 0 } }) || numerosValidos({ ...base, pie: "p1", montos: { pie: 300 } }) || !numerosValidos({ ...base, pie: "p1", montos: { pie: 250 } }) || !numerosValidos({ ...base, pie: "p1", montos: { pie: 1 } })) F("32.1 · «< UF 300» no exige un monto de 1 a 299");
+      const v250 = validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "p1", montos: { pie: 250 } }, aporte: 0, donde: { modo: "metro", comunas: [] }, lupa: "no" });
+      if (!v250.ok || v250.pedido.numeros.montos?.pie !== 250 || !validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "p1" }, aporte: 0, donde: { modo: "metro", comunas: [] }, lupa: "no" }).ok === false) F("32.1 · el pedido con «< UF 300» no exige el monto (o lo pierde)");
+      const app32 = codigo("src/app/explorar/asesoria/asesoria.tsx");
+      const tus32 = (app32.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
+      if (!/disabled=\{!numerosValidos\(valores\)\}/.test(tus32)) F("32.1 · «Listo» avanza sin los números válidos (sin el monto de «< UF 300»)");
+      if (ASESORIA_COPY.numeros.monto.pieObligatorio !== "Tu pie en UF, de 1 a 299" || ASESORIA_COPY.numeros.sinPie !== "Si no tienes pie, elige «Lo pagaría en cuotas»." || !/data-asesoria="num-sin-pie"/.test(tus32)) F("32.1 · el campo de «< UF 300» no dice que es obligatorio ni adónde ir sin pie");
+      // 2 · El chip más alto de deudas vale $600.000.
+      if (DEUDA_SIN_TECHO !== 600_000 || CHIPS_DEUDAS.at(-1)?.valor !== 600_000) F("32.2 · «+$500 mil» de deudas no vale $600.000");
+      // 3 · Mi perfil sin pie: sin «UF 0»; una frase sin número.
+      const vis32 = codigo("src/app/explorar/perfil/vista.tsx");
+      if (MI_PERFIL_COPY.sinPieTope !== "Con tu pie de hoy todavía no alcanza para un usado." || !/\{m\.soloNuevos \? <span className="mp-sin-pie" data-mi-perfil="tope-sin-pie">\{M\.sinPieTope\}<\/span> : <span className="as-banda-grande" data-mi-perfil="tope-cifra">\{uf\(m\.topeUF\)\}<\/span>\}/.test(vis32)) F("32.3 · Mi perfil sin pie muestra «UF 0» como tope");
+      if (!/\{m\.soloNuevos \? P\.tipo\[m\.tipo\] : M\.puedes\(P\.tipo\[m\.tipo\]\)\}/.test(vis32)) F("32.3 · Mi perfil sin pie sigue diciendo «Puedes comprar hasta aprox.»");
     }
   } catch (e) {
     F(`excepción: ${(e as Error).stack ?? e}`);
@@ -1192,3 +1211,6 @@ if (require.main === module) void runAsesoria().then((r) => { process.exitCode =
 // perfil…»). Dos VERDES: (a) «Sin esas deudas» sin exigir que las deudas limiten es EQUIVALENTE: si no limitan, quitarlas no sube el
 // tope y la línea ya no sale (se deja así, anotado); (b) la palanca con «Lo pagaría en cuotas» sin su índice: la de la fórmula da lo
 // mismo (salta el tramo de 0), la de Mi perfil no; se sumó el caso de palanca() y quedó ROJA.
+// Segunda vuelta de la parte C (01-dic-2026), §32 y las actas sobre 31.4 y 30.5: escritos EN ROJO antes del código (8 fallas) y 9
+// mutaciones, las 9 en ROJO: deudas en $750.000; «< 300» que acepta 0; «< 300» sin exigir el monto; «Listo» siempre habilitado; sin
+// «Si no tienes pie…»; Mi perfil con «UF 0» o con «Puedes comprar hasta aprox.»; la frase cambiada; el campo sin «de 1 a 299».

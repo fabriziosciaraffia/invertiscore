@@ -52,3 +52,5 @@
    comunas», se parte ella). */
 .mp-fila > span { flex: 1 1 45%; min-width: 45%; }
 .mp-fila b { flex: 0 1 auto; }
+/* Sin pie (01-dic-2026): una frase en la banda, en vez de «UF 0». */
+.mp-sin-pie { font-size: 19px; font-weight: 700; line-height: 1.3; color: #fff; }

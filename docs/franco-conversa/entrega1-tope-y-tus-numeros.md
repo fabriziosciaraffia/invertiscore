@@ -68,3 +68,28 @@ simulado (390 × 420), el campo del monto y «Listo» quedan a la vista; el tecl
 §31 del tier ASESORIA, escrita en rojo antes del código, más las actas de §1, 13, 14, 24 y 30.5 (las guardas que fijaban el código de
 antes). 23 mutaciones: 21 rojas a la primera; una equivalente (anotada); una verde que llevó a sumar el caso de la palanca de Mi perfil,
 y quedó roja. Más la §40 de INVIERTE-V2-E2 (la lectura que falla).
+
+## Segunda vuelta (01-dic-2026)
+
+1. **«< UF 300» pide el monto**: al elegirlo aparece el campo «Tu pie en UF, de 1 a 299», que entra a la vista y toma el foco, con la
+   nota «Si no tienes pie, elige «Lo pagaría en cuotas».». «Listo» no avanza sin un monto válido (los números se validan enteros). Con
+   UF 250: tope UF 1.040, 72 usados que convienen en todo Santiago y 63 cerca del metro.
+2. **Deudas «+$500 mil» = $600.000**. No había ningún perfil guardado con ese chip ni con deudas de $500.000 o más (ni de personas ni de
+   prueba): no hubo nada que recalcular. El caso de Fabrizio con los chips de antes pasa de UF 2.980 a **UF 3.700** («Sin esas deudas: UF
+   3.760»).
+3. **Mi perfil sin pie**: en la banda, en vez de «UF 0» y «Puedes comprar hasta aprox.», va su tipo de perfil y la frase **«Con tu pie de
+   hoy todavía no alcanza para un usado.»** (el mismo tono corto de la pantalla; sin número).
+4. **Master**: la rama se rebasó sobre master, que ya traía el arreglo del tier SEMANAL de `claude/arriendo-banda-estricta`; el mío se
+   descartó.
+
+| Caso (390 y 360 px) | Tope | Usados que alcanzan | Mi perfil |
+| --- | --- | --- | --- |
+| Fabrizio: +6, las dos, +UF 2.000, +$500 mil | UF 8.050 | 4.062 | tres deptos bajo el tope |
+| Fabrizio con los chips de antes | UF 3.700, «Sin esas deudas: UF 3.760» | 3.739 | — |
+| 15 millones y UF 5.000 escritos | UF 20.930 | 4.409 | tres deptos bajo el tope |
+| «< UF 300» con UF 250 | UF 1.040 | 72 (63 cerca del metro) | sin deptos en las tres comunas guardadas de la cuenta de QA; la palanca: «Con un pie de UF 300 pasas de 0 a 3» |
+| «< UF 300» sin monto | — («Listo» no avanza) | — | — |
+| Lo pagaría en cuotas, $200.000 | sin tope: el mensaje de los nuevos | 0 | la frase sin número y el mensaje con la cuota |
+| Medio sin deudas | UF 2.510 | 3.235 | tres deptos bajo el tope |
+
+Pruebas: §32 en rojo antes del código (8 fallas) y 9 mutaciones, las 9 rojas.
