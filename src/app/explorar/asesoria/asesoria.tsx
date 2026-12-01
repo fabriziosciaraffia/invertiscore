@@ -15,7 +15,7 @@
 // Todo con `ph-no-capture` (la grabación de PostHog no ve ni los chips) y eventos sin montos (eventos.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import "./asesoria.css";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CONTACTO_EQUIPO, LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
 import type { PinMapa } from "@/lib/explorar/portal";
@@ -43,7 +43,7 @@ import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { Bandeja, Etapas, Etiquetas, FilaChips, MONTOS_MES, PlataMes, PreguntaUna, type Etiqueta } from "./bandeja";
 import {
-  ORDEN, PREGUNTAS_NUMEROS as PREGUNTAS_UNA, faltaDe, lineaTope, montoEnMillones, palancaFinanciamiento, pendiente, premioEnVivo, puenteTrasRespuesta, respondida, type ClavePregunta,
+  ORDEN, PREGUNTAS_NUMEROS as PREGUNTAS_UNA, faltaDe, financiamientoSinEfecto, lecturaMs, lineaTope, lineaTopeCon, montoEnMillones, palancaFinanciamiento, pendiente, premioEnVivo, puenteTrasRespuesta, respondida, type ClavePregunta,
 } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
 import { chipDeMonto, type Financiamiento } from "@/lib/asesoria/capacidad";
@@ -59,7 +59,6 @@ interface Resultado { tipo: string; tres: Array<{ id: string }>; plazo: number }
 
 const almacen = () => (typeof window === "undefined" ? null : window.sessionStorage);
 const contarEn = (xs: readonly PinMapa[], ids: ReadonlySet<string>): number => xs.reduce((n, x) => n + (ids.has(x.avisoId) ? 1 : 0), 0);
-const pct1 = (x: number) => `${(Math.round(x * 1000) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 
 /** «Seguir con estos deptos» (D14): el primero en la dirección y los otros dos en `mas` (se suman solos al firmar la orden). */
 export const urlSeguirDeptos = (ids: readonly string[]): string =>
@@ -114,6 +113,12 @@ export function Asesoria(p: {
   const [marcasTramos, setMarcasTramos] = useState<Map<string, number> | null>(null);
   const pidioMarcas = useRef(false);
   const reabrirRef = useRef<ClavePregunta | null>(null);
+  const zonaRef = useRef<HTMLDivElement>(null);
+  const preguntandoRef = useRef(false);
+  const [llena, setLlena] = useState(false);
+  const [altoBandeja, setAltoBandeja] = useState(0);
+  // El avance solo de Tus números (chips): siempre la versión de siguientePregunta del último render.
+  const avanzarRef = useRef<() => void>(() => {});
   const [burbujaVista, setBurbujaVista] = useState(false);
   const pedidas = useRef(new Set<number>());
   // EL AVISO DE COOKIES (paseo del 27-nov-2026): es fijo abajo y tapaba el botón principal. Mientras se vea, la asesoría sube lo que mide.
@@ -216,7 +221,9 @@ export function Asesoria(p: {
 
   const numeros = e && numerosValidos(e.numeros) ? (e.numeros as Numeros) : null;
   const cap = useMemo(() => (numeros && agregados ? capacidad(numeros, { tasaPct: agregados.tasa, uf: agregados.uf }) : null), [numeros, agregados]);
-  const plazo = (numeros ? edadDeChip(numeros.edad).plazo : 30) as PlazoMascara;
+  // EL PLAZO DE LA TOPE Y EL DEL MAPA, EL MISMO (cuarta vuelta, 01-dic-2026): con la edad escrita, la capacidad usa la exacta (41 → 30 años)
+  // y el mapa usaba el chip (41 → «40–49» → 25): contaba menos deptos de los que el tope dejaba. Ahora sale de la capacidad.
+  const plazo = (cap ? plazoDeMascara(cap.plazo) : numeros ? edadDeChip(numeros.edad).plazo : 30) as PlazoMascara;
   const aporte = e?.aporte ?? null;
   const pasoN = e ? PASO_N[e.paso] : 0;
   // EL ALTO QUE SE PIDE: desde el aporte, el elegido (0 mientras no abra el slider). En la fórmula, con plazo menor a 30 años, el más
@@ -233,7 +240,7 @@ export function Asesoria(p: {
   const altoPedido: Aporte | null = libre && pasoN >= PASO_N.aporte ? (plazo < 30 ? ALTO_MAXIMO : null)
     : pasoN >= PASO_N.aporte && aporte != null ? aporte : pasoN >= PASO_N.formula ? altoAlcanzan : null;
   // En Tus deptos se piden los montos de la pregunta (para decir cuántos quedan con cada uno).
-  const altosDeLaPregunta: Aporte[] = e?.paso === "aporte" ? (MONTOS_MES.filter((m) => m < ALTO_MAXIMO) as Aporte[]) : [];
+  const altosDeLaPregunta: Aporte[] = e?.paso === "aporte" ? (MONTOS_MES.filter((m) => m < ALTO_MAXIMO || plazo < 30) as Aporte[]) : [];
 
   // El aporte: un alto del slider por pedido, con su respuesta recordada.
   useEffect(() => {
@@ -308,7 +315,12 @@ export function Asesoria(p: {
   const conteosMes = useMemo(() => {
     if (e?.paso !== "aporte" || !alcanzanBase) return null;
     const out: Partial<Record<number, number | null>> = {};
-    for (const m of MONTOS_MES) out[m] = m >= ALTO_MAXIMO ? alcanzanBase.length : respuestas[m] ? contarEn(alcanzanBase, idsDelPlazo(respuestas[m], plazo)) : null;
+    // «$300.000 o más» TAMBIÉN CON SU PLAZO (cuarta vuelta: con 25 años mostraba 51 en los demás montos y 166 en este, porque contaba los
+    // Comprar a 30 años sin el filtro del plazo). A 30 años todo lo que alcanza es Comprar a 30: no hace falta pedir nada.
+    for (const m of MONTOS_MES) {
+      const r = m >= ALTO_MAXIMO ? (plazo < 30 ? respuestas[ALTO_MAXIMO] : null) : respuestas[m];
+      out[m] = m >= ALTO_MAXIMO && plazo === 30 ? alcanzanBase.length : r ? contarEn(alcanzanBase, idsDelPlazo(r, plazo)) : null;
+    }
     return out;
   }, [e?.paso, alcanzanBase, respuestas, plazo]);
 
@@ -438,7 +450,50 @@ export function Asesoria(p: {
   // uno de margen) se corta: Franco dice que no pudo y el recorrido sigue. Los botones del paso no pasan por la IA.
   const [charla, setCharla] = useState<ItemCharla[]>([]);
   const charlaVisible = !!e && visible === "abierta" && e.paso !== "perfil" && e.paso !== "cierre";
-  useEffect(() => { setCharla([]); setBandejaAbierta(true); setPreguntaK(reabrirRef.current); reabrirRef.current = null; }, [e?.paso]);
+  // LA BANDEJA NO TAPA UN MENSAJE NUEVO (cuarta vuelta, decisión de Fabrizio, 01-dic-2026): si el paso trae algo que Franco acaba de decir,
+  // la bandeja espera encogida hasta que la persona toque «Continuar» o pase un momento de lectura (según lo largo del mensaje). Si en ese
+  // rato la persona se puso a escribirle a Franco, no se abre sola. Al reabrir una pregunta desde su etiqueta, se abre al tiro.
+  useEffect(() => {
+    setCharla([]);
+    const reabre = reabrirRef.current;
+    setPreguntaK(reabre); reabrirRef.current = null;
+    preguntandoRef.current = false;
+    const paso = e?.paso;
+    if (!paso || reabre || !PASOS_CON_MENSAJE.includes(paso)) { setBandejaAbierta(true); return; }
+    setBandejaAbierta(false);
+    const texto = hojaRef.current?.querySelector<HTMLElement>('[data-asesoria="hilo"] [data-asesoria^="paso-"]')?.innerText ?? "";
+    const t = window.setTimeout(() => { if (!preguntandoRef.current) setBandejaAbierta(true); }, lecturaMs(texto));
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [e?.paso]);
+
+  // EL DESENFOQUE, BIEN PUESTO (cuarta vuelta, decisión de Fabrizio): la bandeja abierta y su velo viven en la zona bajo la barra de pasos
+  // (el encabezado y la barra nunca se desenfocan). El velo va solo si queda al menos un mensaje completo a la vista sobre la bandeja; si no,
+  // la bandeja ocupa toda la zona, sin velo («llena»). El hilo deja abajo el alto de la bandeja, para que el último mensaje quede arriba de ella.
+  useLayoutEffect(() => {
+    const zona = zonaRef.current;
+    if (!zona) return;
+    const medir = () => {
+      const b = zona.querySelector<HTMLElement>('.as-bandeja[data-abierta="1"]:not([data-en-linea])');
+      if (!b) { setLlena(false); setAltoBandeja(0); return; }
+      const cs = getComputedStyle(b);
+      const hijos = Array.from(b.children) as HTMLElement[];
+      const natural = hijos.reduce((s, h) => s + (h.classList.contains("as-bandeja-cuerpo") ? h.scrollHeight : h.offsetHeight), 0)
+        + (parseFloat(cs.rowGap) || 0) * Math.max(0, hijos.length - 1) + (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+      const msgs = zona.querySelectorAll<HTMLElement>('[data-asesoria="hilo"] :is(.as-bf, .as-bu, .as-yo, .as-puente)');
+      const ultimo = msgs[msgs.length - 1];
+      const lleno = !ultimo || zona.clientHeight - natural < ultimo.offsetHeight + MARGEN_MENSAJE;
+      setLlena(lleno);
+      setAltoBandeja(Math.round(natural));
+      if (!lleno) { const h = zona.querySelector<HTMLElement>('[data-asesoria="hilo"]'); if (h) h.scrollTop = h.scrollHeight; }
+    };
+    medir();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => medir()) : null;
+    ro?.observe(zona);
+    const cuerpo = zona.querySelector(".as-bandeja-cuerpo");
+    if (cuerpo?.firstElementChild) ro?.observe(cuerpo.firstElementChild);
+    return () => ro?.disconnect();
+  }, [bandejaAbierta, e?.paso, preguntaK, charla, e?.numeros, visible]);
   // El hilo es su propio contenedor (Franco en celular, 01-dic-2026): la charla se dibuja dentro, sin portal.
   const preguntar = async (q: string) => {
     if (!e) return;
@@ -452,7 +507,7 @@ export function Asesoria(p: {
     const reloj = window.setTimeout(() => corte.abort(), LIMITE_MS + 1000);
     try {
       const r = await fetch("/api/asesoria/preguntar", { method: "POST", headers: { "Content-Type": "application/json" }, signal: corte.signal,
-        body: JSON.stringify({ pregunta: q, paso: e.paso, numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [], ...hilo }) });
+        body: JSON.stringify({ pregunta: q, paso: e.paso, numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [], experiencia: e.experiencia ?? null, objetivo: e.objetivo ?? null, ...hilo }) });
       if (r.status === 429) { poner(C.charla.tope, "error"); return; }
       if (!r.ok || !r.body) throw new Error(String(r.status));
       const lector = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let listo = false;
@@ -579,6 +634,14 @@ export function Asesoria(p: {
     if (i < 0) { setPreguntaK(null); terminarNumeros(); return; }
     setPreguntaK(PREGUNTAS_UNA[i].clave);
   };
+  // CON CHIPS SE AVANZA AL TOCAR (cuarta vuelta, decisión de Fabrizio, 01-dic-2026): el chip deja ver que quedó marcado un instante y pasa
+  // a la siguiente. «Siguiente» queda para los campos escritos (renta, edad, pie, deudas, la renta que se suma) y para lo que espera algo
+  // más (el financiamiento que no mueve el tope).
+  avanzarRef.current = siguientePregunta;
+  const avanzarSolo = () => { window.setTimeout(() => avanzarRef.current(), AVANCE_MS); };
+  const finSinEfecto = (f: Financiamiento) => (cfgVivo ? financiamientoSinEfecto(n, f, cfgVivo) : false);
+  const conSiguiente = (k: ClavePregunta) => CON_CAMPO.includes(k) || (k === "compra" && n.compra === "dos") || (k === "pie" && (n.pie === "p1" || n.pie === CHIP_PIE_CUOTAS.id))
+    || (k === "financiamiento" && n.financiamiento != null && finSinEfecto(n.financiamiento));
   const saltarPregunta = (k: ClavePregunta) => {
     // Saltar deja lo prudente: 80 % de financiamiento y «sin preaprobación».
     const v = k === "financiamiento" ? { financiamiento: 80 as Financiamiento } : { preaprobado: "no" as Numeros["preaprobado"] };
@@ -616,10 +679,10 @@ export function Asesoria(p: {
       {PASO_N[e.paso] >= PASO_N.numeros && <Etiquetas items={etiquetasDe(n)} alTocar={reabrir} />}
       {e.paso === "gancho" && <Gancho parte="hilo" alResponder={() => {}} />}
       {e.paso === "objetivo" && e.experiencia && <Objetivo parte="hilo" experiencia={e.experiencia} alResponder={() => {}} />}
-      {e.paso === "numeros" && e.objetivo && <AntesDeNumeros parte="hilo" objetivo={e.objetivo} agregados={agregados} alSeguir={() => setBandejaAbierta(true)} />}
+      {e.paso === "numeros" && e.objetivo && <AntesDeNumeros parte="hilo" objetivo={e.objetivo} alSeguir={() => setBandejaAbierta(true)} />}
       {e.paso === "formula" && <Formula parte="hilo" cap={cap} alcanzan={aportePendiente ? null : calzan?.length ?? null} plazoCorto={plazoCortoDe(agregados, plazo)} palanca={palancaCero}
         frena={cap ? topeConMasPie(cap) : null} interesNuevos={e.interesNuevos === true} alAvisar={avisarNuevos} alAvisarSinPie={avisarSinPie} sinCuenta={p.sinCuenta}
-        alAjustar={() => {}} alSeguir={() => {}} lineaFin={tope} palancaFin={palancaFin} />}
+        alAjustar={() => {}} alSeguir={() => {}} palancaFin={palancaFin} plataMes={e.aporteLibre ? null : e.aporte ?? null} />}
       {e.paso === "donde" && (
         <div className="as-conv" data-asesoria="paso-donde">
           {tope && <p className="as-puente" data-inicio="1" data-asesoria="linea-tope">{tope}</p>}
@@ -646,10 +709,11 @@ export function Asesoria(p: {
       const saltable = PREGUNTAS_UNA[nPregunta].saltable;
       return (
         <Bandeja {...base} meta={`Pregunta ${nPregunta + 1} de ${PREGUNTAS_UNA.length}`}
-          principal={{ texto: "Siguiente", alTocar: siguientePregunta, deshabilitado: !respondida(kPregunta, n), dato: "numeros-siguiente" }}
+          principal={conSiguiente(kPregunta) ? { texto: "Siguiente", alTocar: siguientePregunta, deshabilitado: !respondida(kPregunta, n), dato: "numeros-siguiente" } : null}
           secundario={saltable ? { texto: "Saltar", alTocar: () => saltarPregunta(kPregunta), dato: "numeros-saltar" } : null}>
           <PreguntaUna key={kPregunta} k={kPregunta} valores={n} uf={agregados?.uf ?? null} premio={cfgVivo ? premioEnVivo(n, cfgVivo) : null}
-            alCambiar={cambiarNumero} alMonto={cambiarMonto} alCuota={elegirPlata} cuota={n.pie === CHIP_PIE_CUOTAS.id ? e.aporte : null} />
+            alCambiar={cambiarNumero} alMonto={cambiarMonto} alCuota={elegirPlata} cuota={n.pie === CHIP_PIE_CUOTAS.id ? e.aporte : null}
+            alAvanzar={avanzarSolo} finSinEfecto={finSinEfecto} />
         </Bandeja>
       );
     }
@@ -711,9 +775,12 @@ export function Asesoria(p: {
           <button type="button" className="as-x" style={{ margin: 0 }} aria-label={C.cerrar} onClick={cerrar} data-asesoria="cerrar"><X size={18} /></button>
         </div>
         {e.paso !== "perfil" && <Etapas paso={e.paso} />}
-        {hilo}
-        {bandeja}
-        {conChat && <Preguntar ocupado={charla.some((x) => x.estado === "escribiendo")} alPreguntar={(q) => void preguntar(q)} alEnfocar={() => setBandejaAbierta(false)} />}
+        <div ref={zonaRef} className="as-zona" data-asesoria="zona" data-llena={llena ? "1" : undefined} data-tapa={!llena && altoBandeja > 0 ? "1" : undefined}
+          style={{ ["--as-alto-bandeja" as string]: `${altoBandeja}px` }}>
+          {hilo}
+          {bandeja}
+          {conChat && <Preguntar ocupado={charla.some((x) => x.estado === "escribiendo")} alPreguntar={(q) => void preguntar(q)} alEnfocar={() => { preguntandoRef.current = true; setBandejaAbierta(false); }} />}
+        </div>
       </section>
     </>
   );
@@ -809,30 +876,14 @@ function Objetivo({ experiencia, alResponder, parte = "todo" }: { experiencia: "
 }
 
 // ── P2 · el objetivo ────────────────────────────────────────────────────────
-function AntesDeNumeros({ objetivo, agregados, alSeguir, parte = "todo" }: { objetivo: "arriendo" | "plusvalia" | "ambas" | "no_se"; agregados: Agregados | null; alSeguir: () => void; parte?: Parte }) {
+function AntesDeNumeros({ objetivo, alSeguir, parte = "todo" }: { objetivo: "arriendo" | "plusvalia" | "ambas" | "no_se"; alSeguir: () => void; parte?: Parte }) {
   const texto = C.objetivo.find((o) => o.id === objetivo)!.texto;
-  // Las tres comunas que más rinden (la mediana, sin los cap rate sobre 12 % y con al menos 15 deptos) y, en gris, todo Santiago.
-  const filas = useMemo(() => {
-    if (!agregados?.rinde.length) return [];
-    const top = agregados.rinde.slice(0, 3).map((r) => ({ comuna: r.comuna, cap: r.cap, gris: false }));
-    const xs = agregados.santiago != null ? [...top, { comuna: C.capRate.santiago, cap: agregados.santiago, gris: true }] : top;
-    const max = Math.max(...xs.map((x) => x.cap));
-    return xs.map((x) => ({ ...x, ancho: Math.round((x.cap / max) * 92) }));
-  }, [agregados]);
+  // SIN LA TARJETA DEL CAP RATE POR COMUNA NI «Ahora tus números, con rangos» (decisión de Fabrizio, 01-dic-2026): la tarjeta recomendaba
+  // solo por arriendo y eso cambia con la regla nueva. Queda la reacción al objetivo; la bandeja pasa a Tus números.
   const hilo = (
       <div className="as-conv" data-asesoria="paso-numeros-antes">
         <p className="as-bu">{texto}</p>
         <p className="as-bf" data-inicio="1">{C.reaccionObjetivo[objetivo]}</p>
-        {objetivo !== "plusvalia" && filas.length > 0 && (
-          <div className="as-tarjeta" data-asesoria="cap-rate">
-            <div className="as-formula"><b>{C.capRate.nombre}</b><span>=</span><em>{C.capRate.arriendo}</em><span>÷</span><em>{C.capRate.precio}</em></div>
-            <span className="as-k">{C.capRate.bajada}</span>
-            {filas.map((f) => (
-              <div key={f.comuna} className="as-fila-cap" data-gris={f.gris ? "1" : undefined} data-asesoria={f.gris ? "cap-santiago" : undefined}><span>{f.comuna}</span><i><span style={{ width: `${f.ancho}%` }} /></i><b>{pct1(f.cap)}</b></div>
-            ))}
-          </div>
-        )}
-        <p className="as-bf">{C.antesDeNumeros}</p>
       </div>
   );
   const acciones = <div className="as-pie"><button type="button" className="as-principal" onClick={alSeguir} data-asesoria="llenar-numeros">{C.llenarNumeros}</button></div>;
@@ -904,7 +955,24 @@ function OfertaNuevos({ dicho, alAvisar }: { dicho: boolean; alAvisar: () => voi
 }
 
 /** LA TARJETA DEL TOPE (G24): la cifra grande en la banda del degradado y, debajo, los dos límites como barras; el que manda, en azul. */
+// EL TOPE UNA SOLA VEZ (cuarta vuelta, decisión de Fabrizio, 01-dic-2026): la cifra en la banda, con el pie y el financiamiento como bajada.
+// El detalle —por renta, por pie y «sin esas deudas»— queda en «¿Cómo lo calculé?» (TopeDetalle).
 function TarjetaTope({ cap, inicio = false }: { cap: Capacidad; inicio?: boolean }) {
+  const F = C.formula;
+  return (
+    <div className="as-tope" data-asesoria="tope" data-inicio={inicio ? "1" : undefined}>
+      <div className="as-banda">
+        <span className="as-banda-k">{F.puedes}</span>
+        <span className="as-banda-grande" data-asesoria="tope-cifra">{fUF(cap.topeUF)}</span>
+        {cap.pieUF > 0 && <span className="as-banda-k" data-asesoria="tope-con">{lineaTopeCon({ pieUF: cap.pieUF, financiamiento: cap.financiamiento })}</span>}
+        <span className="as-banda-k">{F.sujeto}</span>
+      </div>
+    </div>
+  );
+}
+
+/** El detalle del tope, dentro de «¿Cómo lo calculé?»: por renta y por pie con sus barras, y «sin esas deudas» si las deudas limitan. */
+function TopeDetalle({ cap }: { cap: Capacidad }) {
   const F = C.formula;
   const filas = [
     { clave: "renta", etiqueta: cap.limita === "deudas" ? F.barraRenta.deudas : F.barraRenta.renta, valor: cap.topeRentaUF },
@@ -912,29 +980,24 @@ function TarjetaTope({ cap, inicio = false }: { cap: Capacidad; inicio?: boolean
   ];
   const max = Math.max(1, ...filas.map((f) => f.valor));
   return (
-    <div className="as-tope" data-asesoria="tope" data-inicio={inicio ? "1" : undefined}>
-      <div className="as-banda">
-        <span className="as-banda-k">{F.puedes}</span>
-        <span className="as-banda-grande" data-asesoria="tope-cifra">{fUF(cap.topeUF)}</span>
-        <span className="as-banda-k">{F.sujeto}</span>
-      </div>
-      <div className="as-tope-filas">
-        {filas.map((f) => (
-          <div key={f.clave} className="as-tope-fila" data-asesoria={`tope-${f.clave}`} data-manda={f.valor === cap.topeUF ? "1" : undefined}>
-            <div className="as-tope-l"><span>{f.etiqueta}</span><b>{fUF(f.valor)}</b></div>
-            <i className="as-tope-barra"><span style={{ width: `${Math.round((f.valor / max) * 100)}%` }} /></i>
-            {/* Las deudas a la vista (parte C, 01-dic-2026): una línea bajo la barra de la renta, solo si las deudas son lo que limita. */}
-            {f.clave === "renta" && cap.topeSinDeudasUF != null && <span className="as-k" data-asesoria="tope-sin-deudas">{F.sinDeudas(cap.topeSinDeudasUF)}</span>}
-          </div>
-        ))}
-      </div>
+    <div className="as-tope-filas" data-asesoria="tope-detalle">
+      {filas.map((f) => (
+        <div key={f.clave} className="as-tope-fila" data-asesoria={`tope-${f.clave}`} data-manda={f.valor === cap.topeUF ? "1" : undefined}>
+          <div className="as-tope-l"><span>{f.etiqueta}</span><b>{fUF(f.valor)}</b></div>
+          <i className="as-tope-barra"><span style={{ width: `${Math.round((f.valor / max) * 100)}%` }} /></i>
+          {/* Las deudas a la vista (parte C, 01-dic-2026): una línea bajo la barra de la renta, solo si las deudas son lo que limita. */}
+          {f.clave === "renta" && cap.topeSinDeudasUF != null && <span className="as-k" data-asesoria="tope-sin-deudas">{F.sinDeudas(cap.topeSinDeudasUF)}</span>}
+        </div>
+      ))}
     </div>
   );
 }
 
-function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alAvisar, alAvisarSinPie, sinCuenta, alAjustar, alSeguir, parte = "todo", lineaFin = null, palancaFin = null }: { cap: Capacidad | null; alcanzan: number | null; plazoCorto: { plazo: number; x: number; y: number } | null; palanca: { pieUF: number; n: number } | null; frena: number | null; interesNuevos: boolean; alAvisar: () => void; alAvisarSinPie: () => void; sinCuenta: boolean; alAjustar: () => void; alSeguir: () => void; parte?: Parte;
+function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alAvisar, alAvisarSinPie, sinCuenta, alAjustar, alSeguir, parte = "todo", palancaFin = null, plataMes = null }: { cap: Capacidad | null; alcanzan: number | null; plazoCorto: { plazo: number; x: number; y: number } | null; palanca: { pieUF: number; n: number } | null; frena: number | null; interesNuevos: boolean; alAvisar: () => void; alAvisarSinPie: () => void; sinCuenta: boolean; alAjustar: () => void; alSeguir: () => void; parte?: Parte;
   /** Parte A (01-dic-2026): «Con tu pie de UF X y 80 % de financiamiento…» y la palanca del financiamiento (solo si suma deptos). */
-  lineaFin?: string | null; palancaFin?: string | null }) {
+  palancaFin?: string | null;
+  /** La plata al mes (el aporte, la fuente única): la cuota del pie es el mismo dato (decisión de Fabrizio, 01-dic-2026). */
+  plataMes?: number | null }) {
   const F = C.formula;
   const [verCuenta, setVerCuenta] = useState(false);
   if (!cap) return parte === "acciones" ? null : <div className="as-conv"><p className="as-bf">…</p></div>;
@@ -945,11 +1008,10 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
   const soloNuevos = !cero && (cap.pieUF === 0 || (cap.limita === "pie" && alcanzan === 0));
   const hilo = (
       <div className="as-conv" data-asesoria="paso-formula">
-        {!cero && !soloNuevos && lineaFin && <p className="as-puente" data-asesoria="linea-tope">{lineaFin}</p>}
         {cero ? <p className="as-bf" data-inicio="1">{F.cero}</p> : soloNuevos && cap.pieUF === 0 ? null : <TarjetaTope cap={cap} inicio />}
         {soloNuevos && (
           <div className="as-oferta" data-asesoria="cuotas-nuevos">
-            <p className="as-bf" data-inicio={cap.pieUF === 0 ? "1" : undefined}>{cap.cuotaPieCLP != null ? C.cuotasNuevos.conCuota(cap.cuotaPieCLP) : C.cuotasNuevos.sinCuota}</p>
+            <p className="as-bf" data-inicio={cap.pieUF === 0 ? "1" : undefined}>{(plataMes ?? cap.cuotaPieCLP) != null ? C.cuotasNuevos.conCuota((plataMes ?? cap.cuotaPieCLP)!) : C.cuotasNuevos.sinCuota}</p>
             {/* Sin cuenta no dice «Listo»: todavía no se guardó nada (01-dic-2026). */}
             {interesNuevos && !sinCuenta ? <span className="as-k" data-asesoria="nuevos-listo">{C.nuevos.listo}</span> : null}
           </div>
@@ -960,6 +1022,7 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
         {verCuenta && (
           <div className="as-tarjeta" data-asesoria="cuenta-formula">
             <p className="as-tarjeta-t">{F.titulo}</p>
+            {!cero && <TopeDetalle cap={cap} />}
             <div className="as-paso"><span className="as-paso-n">1</span><div className="as-paso-c">
               <span>{F.porRenta({ renta: cap.rentaCLP, computable: cap.rentaComputableCLP, pctComputable: cap.rentaComputablePct, plazo: cap.plazo, tasa })}</span>
               <b data-asesoria="formula-renta">{F.porRentaCifra(cap.creditoUF, cap.pieUF, cap.porRentaUF)}</b>
@@ -1066,3 +1129,14 @@ function PerfilListo() {
     </>
   );
 }
+
+/** El plazo de la capacidad (múltiplo de 5, de 5 a 30) llevado a uno de la máscara del aporte (30, 25, 20, 15): el más largo que no pasa. */
+function plazoDeMascara(p: number): PlazoMascara { return ([30, 25, 20, 15] as const).find((x) => x <= p) ?? 15; }
+/** Las preguntas de Tus números con campo escrito: llevan «Siguiente». Las de solo chips avanzan al tocar. */
+const CON_CAMPO: readonly ClavePregunta[] = ["renta", "edad", "pie", "deudas"];
+/** Lo que se ve marcado el chip antes de pasar a la siguiente pregunta. */
+const AVANCE_MS = 220;
+/** Los pasos que llegan con algo que Franco acaba de decir: la bandeja espera encogida a que se lea (Dónde y el tope van en línea). */
+const PASOS_CON_MENSAJE: readonly Paso[] = ["objetivo", "numeros", "aporte", "lupa"];
+/** Lo que se deja de aire sobre el mensaje que tiene que verse entero para que la bandeja deje el hilo detrás (desenfocado). */
+const MARGEN_MENSAJE = 32;

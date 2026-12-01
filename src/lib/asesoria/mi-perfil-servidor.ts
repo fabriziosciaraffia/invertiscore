@@ -100,6 +100,8 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
     conveniencia: plazo < 30 ? conveniencia(universo, plazo) : null,
     interesNuevos: f.interes_nuevos === true,
     // Sin pie: el pie guardado es 0 (o los chips dicen «< UF 300» sin monto, o «Lo pagaría en cuotas»).
-    soloNuevos: Number(f.pie_uf ?? 0) === 0 ? { cuotaPieCLP: chips ? capacidad(chips, { tasaPct: cfg.tasa, uf: cfg.uf }).cuotaPieCLP : null } : null,
+    // LA PLATA AL MES, UNA SOLA (decisión de Fabrizio, 01-dic-2026): el aporte es la fuente; la cuota de los chips queda para los perfiles
+    // guardados antes, sin aporte. Sin migración: se lee lo que haya.
+    soloNuevos: Number(f.pie_uf ?? 0) === 0 ? { cuotaPieCLP: f.aporte_mensual_clp != null ? Number(f.aporte_mensual_clp) : chips ? capacidad(chips, { tasaPct: cfg.tasa, uf: cfg.uf }).cuotaPieCLP : null } : null,
   };
 }

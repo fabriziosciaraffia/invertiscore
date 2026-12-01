@@ -288,8 +288,31 @@ a.as-principal { text-decoration: none; }
 .as-bandeja-t b { font-size: 14px; font-weight: 700; }
 .as-bandeja-t span { font-size: 13px; color: var(--franco-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-bandeja-continuar { width: auto; min-height: 44px; padding: 0 18px; }
+/* La zona bajo la barra de pasos (cuarta vuelta): el hilo, la bandeja y el campo. La bandeja abierta y su velo viven acá, así que el
+   encabezado de Franco y la barra de pasos nunca se desenfocan. */
+.as-zona { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.as-zona[data-tapa="1"] .as-hilo { padding-bottom: calc(var(--as-alto-bandeja, 0px) + 12px); }
 .as-bandeja-velo { position: absolute; z-index: 4; inset: 0; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); background: rgba(20, 24, 31, 0.28); }
-.as-bandeja[data-abierta="1"] { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: calc(100% - 24px); margin: 0; flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 16px 16px; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(20, 24, 31, 0.22); }
+/* Sin un mensaje completo a la vista sobre la bandeja, la bandeja ocupa toda la zona y no hay velo (no queda una franja borrosa arriba). */
+.as-zona[data-llena="1"] .as-bandeja-velo { display: none; }
+.as-zona[data-llena="1"] .as-bandeja[data-abierta="1"]:not([data-en-linea]) { top: 0; border-radius: 0; box-shadow: none; }
+/* En el computador, sin desenfoque: un velo liso. */
+@media (min-width: 768px) { .as-bandeja-velo { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(20, 24, 31, 0.16); } }
+/* En el computador la bandeja abierta va en el flujo del panel, bajo los mensajes (sin velo ni desenfoque): la hoja crece con ella hasta
+   su alto máximo, y si no cabe todo se achica primero el hilo y después el cuerpo de la bandeja, con su scroll; el botón queda a la vista. */
+@media (min-width: 768px) {
+  .as-bandeja-velo { display: none; }
+  .as-bandeja[data-abierta="1"]:not([data-en-linea]) { position: relative; top: auto; flex: 0 1 auto; min-height: 0; max-height: none; border-top: 1px solid var(--franco-border); border-radius: 0; box-shadow: none; }
+  .as-zona[data-tapa="1"] .as-hilo { padding-bottom: 16px; }
+  .as-zona .as-hilo { flex: 1 1000 auto; min-height: 0; }
+  /* Con la bandeja abierta, el campo de preguntar se esconde (como en el teléfono, donde la bandeja lo tapa): «Antes quiero preguntarle algo
+     a Franco» la encoge y lo trae. El asa no sirve con el mouse. */
+  .as-zona:has(> .as-bandeja[data-abierta="1"]:not([data-en-linea])) > .as-preguntar { display: none; }
+  .as-bandeja-asa { display: none; }
+  /* La misma regla que en el teléfono: si no cabe un mensaje entero sobre la bandeja, el hilo no se asoma cortado; la bandeja toma la zona. */
+  .as-zona[data-llena="1"] > .as-hilo { display: none; }
+}
+.as-bandeja[data-abierta="1"] { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 100%; margin: 0; flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 16px 16px; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(20, 24, 31, 0.22); }
 .as-bandeja[data-en-linea="1"] { position: relative; z-index: 1; max-height: none; flex: none; padding: 14px 16px 12px; border-top: 1px solid var(--franco-border); border-radius: 0; box-shadow: none; }
 .as-bandeja-asa { align-self: center; width: 64px; min-height: 22px; padding: 9px 12px; border: 0; background: transparent; cursor: pointer; }
 .as-bandeja-asa::before { content: ""; display: block; height: 4px; border-radius: 2px; background: #C9CED6; }
@@ -309,7 +332,7 @@ a.as-principal { text-decoration: none; }
 .as-campo-monto-c { flex: 1; min-width: 0; display: flex; align-items: center; height: 52px; overflow: hidden; border: 1.5px solid var(--franco-text); border-radius: 14px; }
 .as-campo-monto-u { align-self: stretch; min-width: 52px; padding: 0 8px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--franco-text) 5%, var(--franco-card)); font-size: 14px; font-weight: 600; color: var(--franco-text-muted); }
 .as-campo-monto-c input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0 14px; background: transparent; color: var(--franco-text); font-family: inherit; font-size: 19px; font-weight: 600; }
-.as-campo-monto-eq { white-space: nowrap; font-size: 13px; }
+.as-campo-monto-eq { flex-shrink: 0; white-space: nowrap; font-size: 13px; }
 .as-premio { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--as-azul-claro); font-size: 14px; line-height: 20px; }
 .as-premio span { flex: 1; }
 .as-premio b { font-size: 20px; font-weight: 700; color: var(--as-azul); white-space: nowrap; }

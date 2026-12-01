@@ -60,9 +60,6 @@ export const ASESORIA_COPY = {
     ambas: "Se pueden buscar las dos cosas. Partimos por lo que se puede medir: cuánto rinde cada UF.",
     no_se: "Partimos por lo que se puede medir: cuánto rinde cada UF que pones. Eso se llama cap rate.",
   } satisfies Record<ObjetivoAsesoria, string>,
-  // La fila gris (27-nov-2026): la mediana de todo Santiago, como referencia.
-  capRate: { nombre: "Cap rate", arriendo: "arriendo del año", precio: "precio", bajada: "Lo que rinde un depto típico de los que convienen", santiago: "Todo Santiago" },
-  antesDeNumeros: "Ahora tus números, con rangos. No guardo nada hasta que crees tu cuenta.",
   llenarNumeros: "Llenar tus números",
   // P3 · tus números
   numeros: {

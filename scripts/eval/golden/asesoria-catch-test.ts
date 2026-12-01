@@ -385,7 +385,7 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const srvA = codigo("src/lib/asesoria/servidor.ts");
       if (!/admin\.rpc\("asesoria_candidatos", \{ p_comunas: comunas, p_desde: desde, p_tope: null \}\)/.test(srvA) || !/const comunas = \[\.\.\.\(COMUNAS_DISPONIBLES as readonly string\[\]\)\]\.map\(comunaDeAviso\);/.test(srvA) || !/VENTANA_SEMANAL_DIAS \* 864e5/.test(srvA)) F("12 · el universo de la asesoría no es el del mapa (comunas o ventana)");
       // ⚠ ACTA (01-dic-2026, Franco en celular): en la plata al mes cada monto dice «…» hasta que llega su respuesta (respuestas[m] ? … : null).
-      if (!/const aportePendiente = altoPedido != null && !respuestas\[altoPedido\];/.test(comp) || !/alcanzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp) || !/respuestas\[m\] \? contarEn\(alcanzanBase, idsDelPlazo\(respuestas\[m\], plazo\)\) : null/.test(comp) || !/n == null \? "…"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("12 · mientras llega el aporte, «Calzan» muestra la cifra anterior");
+      if (!/const aportePendiente = altoPedido != null && !respuestas\[altoPedido\];/.test(comp) || !/alcanzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp) || !/r \? contarEn\(alcanzanBase, idsDelPlazo\(r, plazo\)\) : null/.test(comp) || !/n == null \? "…"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("12 · mientras llega el aporte, «Calzan» muestra la cifra anterior");
     }
 
     // ── 13 · CON 0 EN LA FÓRMULA, LA PALANCA AHÍ MISMO (decisión de Fabrizio, 27-nov-2026) ──
@@ -518,9 +518,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (r.rinde.length !== 1 || r.rinde[0].comuna !== "A" || !cerca(r.rinde[0].cap, capA(7), 0.0002) || r.rinde[0].n !== 15) F(`16 · lo que rinde la comuna no es la mediana sin los de más de 12 % y sin comunas chicas (${JSON.stringify(r.rinde)})`);
       const todos = [...A.map((_, k) => capA(k)), ...B.map(() => 0.09)].sort((x, y) => x - y);
       if (!cerca(r.santiago ?? 0, todos[Math.floor(todos.length / 2)], 0.0002)) F("16 · «Todo Santiago» no es la mediana de todos (sin los de más de 12 %)");
-      if (ASESORIA_COPY.capRate.santiago !== "Todo Santiago") F("16 · la fila gris no dice «Todo Santiago»");
-      const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/const xs = agregados\.santiago != null \? \[\.\.\.top, \{ comuna: C\.capRate\.santiago, cap: agregados\.santiago, gris: true \}\] : top;/.test(comp)) F("16 · la fila gris no es todo Santiago");
+      // ⚠ ACTA (01-dic-2026, cuarta vuelta de Franco en celular): RETIRADAS — «16 · la fila gris no dice «Todo Santiago»» y «16 · la fila gris
+      // no es todo Santiago». La tarjeta del cap rate por comuna salió del recorrido por decisión de Fabrizio (recomendaba solo por arriendo y
+      // eso cambia con la regla nueva). La mediana de Santiago sigue calculándose (rindePorComuna, arriba) y /agregados la sigue devolviendo.
       if (!/santiago: a\?\.santiago \?\? null/.test(codigo("src/app/api/asesoria/agregados/route.ts"))) F("16 · /agregados no devuelve la mediana de Santiago");
     }
 
@@ -745,7 +745,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!libre.ok || libre.pedido.aporteLibre !== true || filaPerfil("u", libre.pedido, calcularPerfil(libre.pedido, CFG), { esPrueba: true, existe: false, elegidos: [] }).aporte_mensual_clp !== null) F("24 · el perfil con aporte libre no se guarda sin límite de aporte");
       if (!/aporte: p\.aporteLibre \? Number\.MAX_SAFE_INTEGER : p\.aporte/.test(codigo("src/app/api/asesoria/perfil/route.ts"))) F("24 · con el aporte libre, los deptos del perfil se filtran por aporte");
       // 9 · los textos.
-      if (ASESORIA_COPY.capRate.bajada !== "Lo que rinde un depto típico de los que convienen") F("24 · la bajada del cap rate no es la aprobada");
+      // ⚠ ACTA (01-dic-2026, cuarta vuelta): RETIRADA — «24 · la bajada del cap rate no es la aprobada»: la tarjeta salió del recorrido.
+      if ("capRate" in ASESORIA_COPY || "antesDeNumeros" in ASESORIA_COPY) F("24 · vuelve el texto de la tarjeta del cap rate o «Ahora tus números, con rangos»");
       if ("estimacion" in ASESORIA_COPY.perfil.avisos) F("24 · el perfil todavía dice «Estimación, sujeta a evaluación del banco»");
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «24 · el slider dice «Nada» dos veces». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // 10 · el aporte 0 se pide durante la fórmula.
@@ -1081,7 +1082,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const tus = (codigo("src/app/explorar/asesoria/bandeja.tsx").split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
       if (!/dato="num-monto-renta"/.test(tus) || !/dato="num-monto-pie"/.test(tus) || !/dato="num-monto-deudas"/.test(tus) || !/inputMode="numeric"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("31.7 · renta, pie o deudas no tienen el campo del monto");
       if (!/\{valores\.pie === CHIP_PIE_CUOTAS\.id && <PlataMes /.test(tus)) F("31.7 · la pregunta de la cuota no aparece con «En cuotas»");
-      const tarjeta = (app.split("function TarjetaTope(")[1] ?? "").split("\nfunction ")[0];
+      // ⚠ ACTA (01-dic-2026, cuarta vuelta): el tope va una sola vez en la tarjeta; «Sin esas deudas» pasó al detalle de «¿Cómo lo calculé?».
+      const tarjeta = (app.split("function TopeDetalle(")[1] ?? "").split("\nfunction ")[0];
       if (!/cap\.topeSinDeudasUF != null && <span className="as-k" data-asesoria="tope-sin-deudas">\{F\.sinDeudas\(cap\.topeSinDeudasUF\)\}<\/span>/.test(tarjeta)) F("31.7 · la tarjeta no dice «Sin esas deudas»");
       if (/tope-sin-pie|sinPieTope/.test(app)) F("31.7 · sigue el camino «sin pie» (tope solo por la renta)");
       const formula = (app.split("function Formula(")[1] ?? "").split("\nfunction ")[0];
@@ -1098,7 +1100,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (pmc?.tipo !== "pie" || pmc.pieUF !== 300) F(`31.8 · en Mi perfil, con «Lo pagaría en cuotas» no se ofrece el primer tramo con pie (${JSON.stringify(pmc)})`);
       // 9 · Mi perfil sin pie: el mensaje de los nuevos en vez de «Ajusta tus números», con la cuota si la dijo.
       const mps = codigo("src/lib/asesoria/mi-perfil-servidor.ts"), mpv = codigo("src/app/explorar/perfil/vista.tsx");
-      if (!/soloNuevos: Number\(f\.pie_uf \?\? 0\) === 0 \? \{ cuotaPieCLP: chips \? capacidad\(chips, \{ tasaPct: cfg\.tasa, uf: cfg\.uf \}\)\.cuotaPieCLP : null \} : null,/.test(mps)) F("31.9 · Mi perfil no sabe que no tiene pie");
+      // ⚠ ACTA (01-dic-2026, cuarta vuelta): la plata al mes es una sola, con el aporte como fuente; la cuota de los chips, para lo guardado antes.
+      if (!/soloNuevos: Number\(f\.pie_uf \?\? 0\) === 0 \? \{ cuotaPieCLP: f\.aporte_mensual_clp != null \? Number\(f\.aporte_mensual_clp\) : chips \? capacidad\(chips, \{ tasaPct: cfg\.tasa, uf: cfg\.uf \}\)\.cuotaPieCLP : null \} : null,/.test(mps)) F("31.9 · Mi perfil no sabe que no tiene pie");
       if (!/<Nuevos dicho=\{m\.interesNuevos\} sinTexto=\{!!m\.soloNuevos\} \/>/.test(mpv) || !/\{!sinTexto && <span>\{ASESORIA_COPY\.nuevos\.oferta\}<\/span>\}/.test(mpv)) F("31.9 · Mi perfil sin pie repite la oferta de los nuevos");
       if (!/\{m\.soloNuevos \? <p className="mp-vacio" data-mi-perfil="cuotas-nuevos">\{m\.soloNuevos\.cuotaPieCLP != null \? ASESORIA_COPY\.cuotasNuevos\.conCuota\(m\.soloNuevos\.cuotaPieCLP\) : ASESORIA_COPY\.cuotasNuevos\.sinCuota\}<\/p>/.test(mpv)) F("31.9 · Mi perfil sin pie no muestra el mensaje de los nuevos");
     }
