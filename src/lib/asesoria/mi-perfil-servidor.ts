@@ -43,6 +43,8 @@ export interface MiPerfil {
   /** Con plazo corto: «Con tu plazo de 20 años, convienen X de los Y». */
   conveniencia: { x: number; y: number } | null;
   interesNuevos: boolean;
+  /** Sin pie (parte C, 01-dic-2026): no se le muestran deptos que no puede comprar; el mensaje de los nuevos, con su cuota si la dijo. */
+  soloNuevos: { cuotaPieCLP: number | null } | null;
 }
 
 const COLUMNAS = "tipo_perfil, tope_uf, plazo_anios, preaprobado, tipo_renta, renta_liquida_clp, rango_edad, pie_uf, otras_cuotas_clp, tope_supuestos, elegidos, comunas, donde, aporte_mensual_clp, experiencia, lupa, interes_nuevos";
@@ -97,5 +99,7 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
     avisos: avisosDelPerfil({ tipoRenta, experiencia }),
     conveniencia: plazo < 30 ? conveniencia(universo, plazo) : null,
     interesNuevos: f.interes_nuevos === true,
+    // Sin pie: el pie guardado es 0 (o los chips dicen «< UF 300» sin monto, o «Lo pagaría en cuotas»).
+    soloNuevos: Number(f.pie_uf ?? 0) === 0 ? { cuotaPieCLP: chips ? capacidad(chips, { tasaPct: cfg.tasa, uf: cfg.uf }).cuotaPieCLP : null } : null,
   };
 }

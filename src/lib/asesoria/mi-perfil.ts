@@ -109,7 +109,7 @@ export function chipsDePerfil(f: { tope_supuestos?: unknown; renta_liquida_clp?:
   if (numerosValidos(guardados as Partial<Numeros>)) return guardados as Numeros;
   const renta = CHIPS_RENTA.find((c) => c.valor === Number(f.renta_liquida_clp));
   const edad = CHIPS_EDAD.find((c) => c.rango === f.rango_edad && c.id !== "e1");
-  const pie = CHIPS_PIE.find((c) => (c.valor == null ? f.pie_uf == null : c.valor === Number(f.pie_uf)));
+  const pie = CHIPS_PIE.find((c) => c.valor === Number(f.pie_uf ?? 0));
   const deudas = CHIPS_DEUDAS.find((c) => c.valor === Number(f.otras_cuotas_clp ?? 0));
   const pre = CHIPS_PREAPROBACION.find((c) => c.id === f.preaprobado);
   const n = { renta: renta?.id, tipoRenta: f.tipo_renta, edad: edad?.id, pie: pie?.id, deudas: deudas?.id, preaprobado: pre?.id };

@@ -7,7 +7,10 @@
 // Gana la que deja más deptos; si ninguna deja más que hoy, no se ofrece ninguna. Puro. Tier ASESORIA.
 // ─────────────────────────────────────────────────────────────────────────────
 import { APORTES, type Candidato, type PlazoMascara } from "./aporte";
-import { CHIPS_PIE, capacidad, type Numeros } from "./capacidad";
+import { CHIP_PIE_CUOTAS, CHIPS_PIE, capacidad, type Numeros } from "./capacidad";
+
+/** Dónde está su pie entre los tramos: «Lo pagaría en cuotas» cuenta como el primero (sin pie), así el siguiente es «300–600». */
+const indicePie = (n: Numeros) => (n.pie === CHIP_PIE_CUOTAS.id ? 0 : CHIPS_PIE.findIndex((c) => c.id === n.pie));
 import { universoDe, type PerfilTres } from "./tres";
 
 /** Cuántos Comprar a 30 años siguen siendo Comprar con su plazo (sin tope, aporte ni zonas): «convienen X de los Y». */
@@ -23,7 +26,7 @@ export function palanca(cs: readonly Candidato[], p: PerfilTres, numeros: Numero
   const opciones: Palanca[] = [];
   const siguiente = APORTES.find((a) => a > p.aporte);
   if (siguiente != null) opciones.push({ tipo: "aporte", aporte: siguiente, n: universoDe(cs, { ...p, aporte: siguiente }).length, desde: hoy });
-  const i = CHIPS_PIE.findIndex((c) => c.id === numeros.pie);
+  const i = indicePie(numeros);
   const chip = i >= 0 ? CHIPS_PIE[i + 1] : undefined;
   if (chip && chip.valor != null) {
     const otra = capacidad({ ...numeros, pie: chip.id }, cfg);
@@ -42,7 +45,7 @@ export function palancaFormula(
   cfg: { tasaPct: number; uf: number },
   idsPlazo: ReadonlySet<string> | null,
 ): { pieUF: number; n: number } | null {
-  const i = CHIPS_PIE.findIndex((c) => c.id === numeros.pie);
+  const i = indicePie(numeros);
   for (let k = i + 1; k < CHIPS_PIE.length; k++) {
     const chip = CHIPS_PIE[k];
     if (chip.valor == null) continue;

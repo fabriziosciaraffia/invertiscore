@@ -30,6 +30,7 @@ import { join } from "node:path";
 import {
   capacidad, edadDeChip, pruebaTasa, topeConMasPie, tipoPerfil, avisosDelPerfil, objetivoDePerfil, cuota, creditoDeCuota, plazoDeEdad,
   RENTA_COMPUTABLE_PCT, CARGA_MAX_PCT, DEUDA_SIN_TECHO, RENTA_SIN_PISO, type Numeros,
+  CHIPS_RENTA, CHIPS_PIE, CHIP_PIE_CUOTAS, CHIPS_CUOTA, ABIERTOS, numerosValidos,
 } from "../../../src/lib/asesoria/capacidad";
 import { APORTES, mascara, respuestaAporte, idsDelPlazo, distribucion, esAporte, sePaganSolos, UMBRAL_SOLOS, candidatoDeFila, type Candidato, type FilaCandidato } from "../../../src/lib/asesoria/aporte";
 import { elegirTres, mismoEdificio, CAP_RATE_MAX_PERFIL, CAP_RATE_MAX_MEDIANAS, MIN_COMPARABLES_ARRIENDO, PERCENTIL_ARRIENDO_M2, MIN_GRUPO_PERCENTIL, universoDe, rindePorComuna, MIN_DEPTOS_COMUNA_RINDE } from "../../../src/lib/asesoria/tres";
@@ -46,7 +47,7 @@ import { limpiarEventoSentry } from "../../../src/lib/asesoria/sentry-limpieza";
 import { ASESORIA_COPY } from "../../../src/lib/asesoria/copy";
 import { validarPedidoPerfil, filaPerfil, calcularPerfil } from "../../../src/lib/asesoria/perfil";
 import { CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/asesoria/capacidad";
-import { pedidoPerfil, ESTADO_INICIAL, estadoParaCuenta, huellaCuenta, CLAVE_ESTADO } from "../../../src/lib/asesoria/estado";
+import { pedidoPerfil, ESTADO_INICIAL, estadoParaCuenta, huellaCuenta, CLAVE_ESTADO, listoParaPerfil } from "../../../src/lib/asesoria/estado";
 import { purgarBorradoresYPestana } from "../../../src/lib/draft-keys";
 import { comunaEn, comunasQueMasRinden } from "../../../src/lib/asesoria/lugar";
 import { conveniencia, palanca, palancaFormula } from "../../../src/lib/asesoria/palanca";
@@ -111,12 +112,11 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const v = capacidad({ ...base, edad: "e4", pie: "p4" }, CFG);
       // ⚠ ACTA (27-nov-2026, B4: una cifra, un redondeo): el crédito que muestra la fórmula va redondeado hacia abajo a 10.
       if (v.plazo !== 20 || v.creditoUF !== Math.floor(creditoDeCuota(cuotaMax, CFG.tasaPct, 20) / CFG.uf / 10) * 10) F("1 · con 50–54 años el crédito no es a 20");
-      // Pie «menos de UF 300»: solo por la renta (crédito / 80 %) y el pie que hace falta.
+      // ⚠ ACTA (01-dic-2026, decisión de Fabrizio, parte C): «< UF 300» ya no calcula solo por la renta (daba un tope mayor que
+      // «+UF 900»): se calcula por pie como los demás, con 0 si no escribe su monto. Lo fija el §31.3; aquí, que sin pie no hay tope.
       const s = capacidad({ ...base, pie: "p1" }, CFG);
-      const porRenta = Math.floor(credito / 0.8 / 10) * 10;
-      // ⚠ ACTA (27-nov-2026): el pie que hace falta cuenta los gastos (24,4 % del tope).
-      if (s.pieUF !== null || s.topeUF !== porRenta || s.pieNecesarioUF !== Math.round(porRenta * 0.2388)) F(`1 · sin pie no calcula por la renta (${s.topeUF} vs ${porRenta}) o no dice el pie que falta con los gastos`);
-      if (ASESORIA_COPY.formula.sinPieTope(4000, 800) !== "Por tu renta llegas hasta aprox. UF 4.000. Para eso necesitas un pie de UF 800.") F("1 · el texto del pie bajo no es el aprobado");
+      if (s.pieUF !== 0 || s.topeUF !== 0) F(`1 · «< UF 300» sin monto todavía calcula un tope por la renta (${s.topeUF})`);
+      if ("sinPieTope" in ASESORIA_COPY.formula) F("1 · sigue el texto «Por tu renta llegas hasta… necesitas un pie de…»");
       // Deudas que se comen la carga: cero.
       const z = capacidad({ ...base, renta: "r1", tipoRenta: "boletas", deudas: "d3" }, CFG);
       if (z.topeUF !== 0) F("1 · con deudas que no dejan cuota el tope no es cero");
@@ -395,9 +395,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!pfPlazo || pfPlazo.pieUF !== 900 || pfPlazo.n !== 1) F("13 · la palanca de la fórmula no respeta los Comprar a su plazo");
       if (palancaFormula([{ avisoId: "x", precioUF: 99_999 }], n0, CFG, null) !== null) F("13 · se ofrece una palanca de pie que no hace aparecer ninguno");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/\{!cero && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">\{F\.ceroDeptos\}<\/p>\}/.test(comp) || !/\{!cero && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">\{C\.perfil\.palancaPie\(palanca\.pieUF, 0, palanca\.n, lugarPalanca\(null, 0\)\)\}<\/p>\}/.test(comp)) F("13 · con 0, la fórmula no dice el texto y la palanca con su cifra"); // ⚠ ACTA (30-nov-2026, §29.2): «pasas de 0 a N deptos en Santiago».
-      if (!/\{cero \|\| alcanzan === 0 \? \(\s*<div className="as-pie as-pie-dos">\s*<button type="button" className="as-principal" onClick=\{alAjustar\} data-asesoria="formula-ajustar">\{F\.ajustar\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alSeguir\} data-asesoria="formula-seguir-igual">\{F\.seguirIgual\}<\/button>/.test(comp)) F("13 · con 0, las dos salidas no son «Ajustar mis números» (principal) y «Seguir igual» (secundaria)");
-      if (!/\{!cero && alcanzan != null && alcanzan > 0 && <p className="as-bf" data-asesoria="formula-alcanzan">\{F\.filtre\(alcanzan\)\}<\/p>\}/.test(comp)) F("13 · con 1 o más, la fórmula no sigue como antes");
+// ⚠ ACTA (01-dic-2026, parte C): sin pie o sin usados por el pie va el mensaje de los nuevos (soloNuevos, §31.7); lo demás sigue igual.
+      if (!/\{!cero && !soloNuevos && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">\{F\.ceroDeptos\}<\/p>\}/.test(comp) || !/\{!cero && !soloNuevos && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">\{C\.perfil\.palancaPie\(palanca\.pieUF, 0, palanca\.n, lugarPalanca\(null, 0\)\)\}<\/p>\}/.test(comp)) F("13 · con 0, la fórmula no dice el texto y la palanca con su cifra"); // ⚠ ACTA (30-nov-2026, §29.2): «pasas de 0 a N deptos en Santiago».
+      if (!/\) : cero \|\| alcanzan === 0 \? \(\s*<div className="as-pie as-pie-dos">\s*<button type="button" className="as-principal" onClick=\{alAjustar\} data-asesoria="formula-ajustar">\{F\.ajustar\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alSeguir\} data-asesoria="formula-seguir-igual">\{F\.seguirIgual\}<\/button>/.test(comp)) F("13 · con 0, las dos salidas no son «Ajustar mis números» (principal) y «Seguir igual» (secundaria)");
+      if (!/\{!soloNuevos && alcanzan != null && alcanzan > 0 && !cero && <p className="as-bf" data-asesoria="formula-alcanzan">\{F\.filtre\(alcanzan\)\}<\/p>\}/.test(comp)) F("13 · con 1 o más, la fórmula no sigue como antes");
       if (!/alAjustar=\{\(\) => \{ responder\("formula", "ajustar"\); setNumerosAbiertos\(true\); cambiar\(\(s\) => \(\{ \.\.\.s, paso: "numeros" \}\)\); \}\}/.test(comp)) F("13 · «Ajustar mis números» no vuelve a la tarjeta con lo ya contestado");
       if (!/palancaFormula\(p\.comprar, numeros, \{ tasaPct: agregados\.tasa, uf: agregados\.uf \}, idsAporte\)/.test(comp)) F("13 · la palanca de la fórmula no usa los Comprar del mapa con el plazo");
     }
@@ -411,25 +412,28 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (27-nov-2026, regla única): los dos topes con los gastos de la compra (600 ÷ 24,4 % = 2.450; (600 + crédito) ÷ 1,044).
       // ⚠ ACTA (30-nov-2026, decisión de Fabrizio): trámites de un usado de 2 % a 1,5 % → gastos 3,88 %: pie ÷ 23,88 % y (pie + crédito) ÷ 1,0388 (2.510).
       if (c.camino !== "usado" || c.topePieUF !== 2510 || c.topeRentaUF !== Math.floor((600 + credito) / 1.0388 / 10) * 10 || c.topeUF !== Math.min(c.topePieUF, c.topeRentaUF)) F(`14 · los dos topes no son los esperados (renta ${c.topeRentaUF}, pie ${c.topePieUF}, tope ${c.topeUF})`);
-      if (capacidad({ ...base, pie: "p1" }, CFG).topePieUF !== null) F("14 · sin pie, el tope por pie no es nulo");
+      // ⚠ ACTA (01-dic-2026, parte C): «< UF 300» se calcula por pie como los demás; sin monto, el tope por pie es 0 (antes, nulo).
+      if (capacidad({ ...base, pie: "p1" }, CFG).topePieUF !== 0) F("14 · sin pie, el tope por pie no es 0");
       // b · la cifra de usados lo dice.
       if (ASESORIA_COPY.formula.filtre(1240) !== "De los usados que convienen, hoy te alcanzan 1.240.") F("14 · la cifra no dice que es de usados");
       // c · los dos límites. ⚠ ACTA (27-nov-2026, G24): el texto «Por tu renta llegas hasta… Con tu pie…» pasó a ser la tarjeta del tope
       // con los dos límites dibujados como barras («Por tu renta UF X» · «Con tu pie de UF 600, contando gastos UF Y»), siempre.
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // ⚠ ACTA (27-nov-2026, tercera vuelta, punto 4): la tarjeta del tope va primero y marca el inicio de la pantalla.
-      if (!/\{cero \? <p className="as-bf" data-inicio="1">\{F\.cero\}<\/p> : <TarjetaTope cap=\{cap\} inicio \/>\}/.test(comp)) F("14 · la fórmula no muestra la tarjeta del tope con los dos límites");
-      if (!/\.\.\.\(cap\.pieUF != null && cap\.topePieUF != null \? \[\{ clave: "pie", etiqueta: F\.barraPie\(cap\.pieUF\), valor: cap\.topePieUF \}\] : \[\]\)/.test(comp) || !/\{ clave: "renta", etiqueta: cap\.limita === "deudas" \? F\.barraRenta\.deudas : F\.barraRenta\.renta, valor: cap\.topeRentaUF \}/.test(comp)) F("14 · la tarjeta del tope no dibuja los dos límites");
+// ⚠ ACTA (01-dic-2026, parte C): sin pie o sin usados por el pie va el mensaje de los nuevos (soloNuevos, §31.7); lo demás sigue igual.
+      if (!/\{cero \? <p className="as-bf" data-inicio="1">\{F\.cero\}<\/p> : soloNuevos && cap\.pieUF === 0 \? null : <TarjetaTope cap=\{cap\} inicio \/>\}/.test(comp)) F("14 · la fórmula no muestra la tarjeta del tope con los dos límites");
+      if (!/\.\.\.\(cap\.topePieUF != null \? \[\{ clave: "pie", etiqueta: F\.barraPie\(cap\.pieUF\), valor: cap\.topePieUF \}\] : \[\]\)/.test(comp) || !/\{ clave: "renta", etiqueta: cap\.limita === "deudas" \? F\.barraRenta\.deudas : F\.barraRenta\.renta, valor: cap\.topeRentaUF \}/.test(comp)) F("14 · la tarjeta del tope no dibuja los dos límites");
       if (!/data-manda=\{f\.valor === cap\.topeUF \? "1" : undefined\}/.test(comp)) F("14 · la tarjeta del tope no marca el límite que manda");
       if (ASESORIA_COPY.formula.barraPie(600) !== "Con tu pie de UF 600, contando gastos" || ASESORIA_COPY.formula.barraRenta.renta !== "Por tu renta" || ASESORIA_COPY.formula.puedes !== "Puedes comprar hasta aprox.") F("14 · los rótulos de la tarjeta del tope no son los de la lámina");
       // d · la salida «Avísame»: cuando limita el pie o con 0, 1 o 2; en el perfil con menos de 3, después de la palanca.
       const N = ASESORIA_COPY.nuevos;
       if (N.oferta !== "En deptos nuevos el pie se paga en cuotas. Pronto los sumo: ¿te aviso?" || N.boton !== "Avísame") F("14 · los textos de la salida de nuevos no son los aprobados");
       // ⚠ ACTA (27-nov-2026, C11): «Avísame» solo cuando calzan menos de 3 (ya no «cuando limita el pie»).
-      if (!/\{!cero && alcanzan != null && alcanzan < 3 && <OfertaNuevos dicho=\{interesNuevos\} alAvisar=\{alAvisar\} \/>\}/.test(comp) || /cap\.limita === "pie" \|\|/.test(comp)) F("14 · la fórmula ofrece «Avísame» con 3 o más (C11)");
+      if (!/\{!cero && !soloNuevos && alcanzan != null && alcanzan < 3 && <OfertaNuevos dicho=\{interesNuevos\} alAvisar=\{alAvisar\} \/>\}/.test(comp) || /cap\.limita === "pie" \|\|/.test(comp)) F("14 · la fórmula ofrece «Avísame» con 3 o más (C11)");
       // ⚠ ACTA (30-nov-2026, un solo perfil): «Avísame» con menos de 3 va en la página, al pie de «Tus deptos»; se guarda con la misma ruta.
       const vistaN = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
-      if (!/\{m\.deptos\.length < 3 && <Nuevos dicho=\{m\.interesNuevos\} \/>\}/.test(vistaN) || !/fetch\("\/api\/asesoria\/interes-nuevos", \{ method: "POST" \}\)/.test(vistaN)) F("14 · el perfil no ofrece «Avísame» con menos de 3");
+      // ⚠ ACTA (01-dic-2026, parte C): sin pie, el botón va sin la oferta de texto (el mensaje de los nuevos ya está arriba, §31.9).
+      if (!/\{m\.deptos\.length < 3 && <Nuevos dicho=\{m\.interesNuevos\} sinTexto=\{!!m\.soloNuevos\} \/>\}/.test(vistaN) || !/fetch\("\/api\/asesoria\/interes-nuevos", \{ method: "POST" \}\)/.test(vistaN)) F("14 · el perfil no ofrece «Avísame» con menos de 3");
       if (!/className="as-depto-ver" onClick=\{alAvisar\} data-asesoria="nuevos-avisame"/.test(comp)) F("14 · «Avísame» no es un botón secundario");
       // Se guarda: en el estado sin cuenta, en el perfil al crearlo, y al momento si el perfil ya existe. Nunca un correo.
       if (pedidoPerfil({ ...ESTADO_INICIAL, interesNuevos: true }).interesNuevos !== true || pedidoPerfil(ESTADO_INICIAL).interesNuevos !== false) F("14 · «Avísame» no viaja al crear el perfil");
@@ -723,7 +727,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // 6 · «Seguir» de la buena noticia no filtra por aporte: quedan todos los que le alcanzan.
       if (!/alSeguir=\{\(\) => \{ responder\("aporte", "solos"\); cambiar\(\(s\) => \(\{ \.\.\.s, aporte: ALTO_MAXIMO, aporteLibre: true, paso: "donde" \}\)\); \}\}/.test(comp)) F("24 · «Seguir» en la buena noticia filtra por aporte");
       // ⚠ ACTA (30-nov-2026, asesoría e2): antes va la rama del aporte con el slider cerrado (§28 h); la del aporte libre sigue igual.
-      if (!/: e\?\.aporteLibre && pasoN >= PASO_N\.aporte \? \(plazo < 30 \? ALTO_MAXIMO : null\) : pasoN >= PASO_N\.aporte \? aporte :/.test(comp)) F("24 · con el aporte libre, el mapa no cuenta los mismos que «te alcanzan»");
+      // ⚠ ACTA (01-dic-2026, parte C): «libre» incluye el último alto del slider ($300.000+), que cuenta como sin tope (§31.6).
+      if (!/: libre && pasoN >= PASO_N\.aporte \? \(plazo < 30 \? ALTO_MAXIMO : null\) : pasoN >= PASO_N\.aporte \? aporte :/.test(comp)) F("24 · con el aporte libre, el mapa no cuenta los mismos que «te alcanzan»");
       if (!/alCambiar=\{\(a\) => cambiar\(\(s\) => \(\{ \.\.\.s, aporte: a, aporteLibre: false \}\)\)\}/.test(comp)) F("24 · mover el slider no deja de ser «libre»");
       if (pedidoPerfil({ ...ESTADO_INICIAL, aporteLibre: true }).aporteLibre !== true) F("24 · el aporte libre no viaja al crear el perfil");
       const libre = validarPedidoPerfil({ experiencia: "uno", objetivo: "arriendo", numeros: base, aporte: 300_000, aporteLibre: true, donde: { modo: "metro", comunas: [] }, lupa: "no" });
@@ -995,7 +1000,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/\.as-ops \{ flex-wrap: wrap; \}/.test(chips) || !/\.as-op \{[^}]*white-space: nowrap;[^}]*overflow: visible;[^}]*text-overflow: clip;/.test(chips)) F("30.3 · los chips de «Tus números» se cortan con «…»");
       // 5 · «Listo» de «Tus números» va en el pie fijo de la hoja (a 1210 × 615 quedaba dentro del scroll).
       const tusN = (codigo("src/app/explorar/asesoria/asesoria.tsx").split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
-      if (!/<div className="as-pie"><button type="button" className="as-principal" disabled=\{n < 6\} onClick=\{alListo\} data-asesoria="numeros-listo">/.test(tusN)) F("30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja");
+      // ⚠ ACTA (01-dic-2026, parte C): también deshabilitado si eligió «Lo pagaría en cuotas» sin decir la cuota.
+      if (!/<div className="as-pie"><button type="button" className="as-principal" disabled=\{n < 6 \|\| faltaCuota\} onClick=\{alListo\} data-asesoria="numeros-listo">/.test(tusN)) F("30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja");
       // 4 · «Lo que ve Franco»: el tipo de edificio como hecho, los pisos solo si los dice la publicación, sin «block» ni «social»; la
       // versión sube (las lecturas viejas se rehacen); el saneador sigue borrando un número que no viene en la publicación.
       const I = INSTRUCCION_LECTURA_FRANCO;
@@ -1003,6 +1009,85 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!I.includes("Al describir el edificio, solo hechos que se ven o que dice la publicación. Nunca escribas «block», «social», «vivienda social» ni palabras que califiquen el edificio o el barrio.")) F("30.4 · el prompt no prohíbe «block», «social» y calificar el edificio");
       if (VERSION_LECTURA < 15) F("30.4 · la versión de la lectura no subió con el prompt");
       if (reglaDescarte("Edificio de 4 pisos sin ascensor.", ["58"]) !== "inventado") F("30.4 · el saneador deja pasar los pisos que no dice la publicación");
+    }
+
+    // ── 31 · LA REGLA DEL TOPE Y TUS NÚMEROS (decisiones de Fabrizio, 01-dic-2026: entrega 1 de la parte C) ──
+    {
+      const C31 = { tasaPct: 4.1, uf: 41_440 };
+      const a10 = (x: number) => Math.max(0, Math.floor(x / 10) * 10);
+      const credito = (renta: number, pct: number, carga: number, deudas: number, plazo = 30) =>
+        creditoDeCuota(Math.max(0, Math.min(renta * pct / 100 * 0.25, renta * pct / 100 * carga / 100 - deudas)), C31.tasaPct, plazo) / C31.uf;
+      const topeEsperado = (pie: number, cred: number) => Math.min(a10((pie + cred) / 1.0388), a10(pie / 0.2388));
+      // 1 · «Las dos»: 85 % y carga 40 %. Solo boletas no cambia (70 % y 35 %).
+      if (RENTA_COMPUTABLE_PCT.ambas !== 85 || CARGA_MAX_PCT.ambas !== 40 || RENTA_COMPUTABLE_PCT.boletas !== 70 || CARGA_MAX_PCT.boletas !== 35 || CARGA_MAX_PCT.contrato !== 40) F("31.1 · «Las dos» no es 85 % y carga 40 % (o boletas dejó de ser 70 % y 35 %)");
+      // 2 · Cinco tramos por pregunta, con su valor; los abiertos; el chip de cuotas y sus montos.
+      if (CHIPS_RENTA.map((c) => c.texto).join("|") !== "< 1,5|1,5–2,5|2,5–3,5|3,5–6|+6" || CHIPS_RENTA.map((c) => c.valor).join("|") !== "1000000|1500000|2500000|3500000|6000000") F("31.2 · los tramos de renta no son los aprobados");
+      if (CHIPS_PIE.map((c) => c.texto).join("|") !== "< 300|300–600|600–900|900–2.000|+2.000" || CHIPS_PIE.map((c) => c.valor).join("|") !== "0|300|600|900|2000") F("31.2 · los tramos de pie no son los aprobados (o «< 300» no vale 0)");
+      if (CHIP_PIE_CUOTAS.texto !== "Lo pagaría en cuotas" || CHIPS_CUOTA.map((c) => c.valor).join("|") !== "100000|200000|300000|500000" || CHIPS_CUOTA.at(-1)?.texto !== "+$500 mil") F("31.2 · el chip «Lo pagaría en cuotas» o sus montos no son los aprobados");
+      if (ABIERTOS.renta.join() !== "r5" || ABIERTOS.pie.join() !== "p1,p5" || ABIERTOS.deudas.join() !== "d3" || ABIERTOS.cuota.join() !== "c4") F("31.2 · los chips abiertos no son el más alto de renta, pie y deudas, «< UF 300» y «+$500 mil» de la cuota");
+      if (ASESORIA_COPY.numeros.renta !== "Renta líquida al mes, en millones" || ASESORIA_COPY.numeros.pie !== "Pie ahorrado, en UF" || ASESORIA_COPY.numeros.cuota !== "¿Cuánto podrías poner al mes para el pie?") F("31.2 · los títulos no llevan la unidad o falta la pregunta de la cuota");
+      // 3 · El monto exacto en un chip abierto manda; fuera de rango o en un chip cerrado, no.
+      const alto = capacidad({ ...base, renta: "r5", pie: "p5", montos: { renta: 15_000_000, pie: 5000 } }, C31);
+      if (alto.topeUF !== topeEsperado(5000, credito(15_000_000, 100, 40, 0)) || alto.topeUF < 20_000) F(`31.3 · 15 millones y UF 5.000 no dan su tope (${alto.topeUF})`);
+      if (capacidad({ ...base, renta: "r5", montos: { renta: 2_000_000 } }, C31).rentaCLP !== 6_000_000) F("31.3 · un monto bajo el piso del chip abierto se usa igual");
+      if (capacidad({ ...base, renta: "r3", montos: { renta: 9_000_000 } }, C31).rentaCLP !== 2_500_000) F("31.3 · un monto en un chip cerrado se usa");
+      const sinPie = capacidad({ ...base, pie: "p1" }, C31);
+      if (sinPie.pieUF !== 0 || sinPie.topeUF !== 0 || sinPie.limita !== "pie") F(`31.3 · «< UF 300» sin monto no se calcula por pie como los demás (pie ${sinPie.pieUF}, tope ${sinPie.topeUF})`);
+      const p250 = capacidad({ ...base, pie: "p1", montos: { pie: 250 } }, C31);
+      if (p250.pieUF !== 250 || p250.topeUF !== a10(250 / 0.2388)) F(`31.3 · «< UF 300» con UF 250 escrito no da 250 ÷ 23,88 % (${p250.topeUF})`);
+      if (capacidad({ ...base, pie: "p1", montos: { pie: 400 } }, C31).pieUF !== 0) F("31.3 · «< UF 300» acepta un monto de 300 o más");
+      // 4 · El caso de Fabrizio y las deudas a la vista.
+      const fab: Numeros = { renta: "r4", tipoRenta: "ambas", edad: "e2", pie: "p4", deudas: "d3", preaprobado: "no" };
+      const cf = capacidad(fab, C31);
+      if (cf.topeUF !== topeEsperado(900, credito(3_500_000, 85, 40, 750_000)) || cf.limita !== "deudas") F(`31.4 · el caso de Fabrizio no da su tope con 85 % y carga 40 % (${cf.topeUF}, ${cf.limita})`);
+      if (cf.topeSinDeudasUF !== capacidad({ ...fab, deudas: "d0" }, C31).topeUF || cf.topeSinDeudasUF === cf.topeUF) F(`31.4 · «Sin esas deudas» no es el tope sin las deudas (${cf.topeSinDeudasUF})`);
+      if (capacidad(base, C31).topeSinDeudasUF !== null || capacidad({ ...base, deudas: "d1" }, C31).topeSinDeudasUF !== null) F("31.4 · «Sin esas deudas» aparece cuando las deudas no son lo que limita");
+      if (capacidad({ ...fab, montos: { deudas: 550_000 } }, C31).deudasCLP !== 550_000) F("31.4 · las deudas escritas en «+$500 mil» no se usan");
+      if (ASESORIA_COPY.formula.barraRenta.deudas !== "Por tu renta y tus deudas" || ASESORIA_COPY.formula.sinDeudas(3760) !== "Sin esas deudas: UF 3.760") F("31.4 · los textos de las deudas no son los aprobados");
+      // 5 · «Lo pagaría en cuotas»: sin pie, sin tope de nuevos, con su cuota guardada.
+      const cuotas = capacidad({ ...base, pie: "pc", cuota: "c2" }, C31);
+      if (cuotas.pieUF !== 0 || cuotas.topeUF !== 0 || cuotas.cuotaPieCLP !== 200_000) F(`31.5 · «Lo pagaría en cuotas» calcula un tope o pierde la cuota (${cuotas.topeUF}, ${cuotas.cuotaPieCLP})`);
+      if (capacidad({ ...base, pie: "pc", cuota: "c4", montos: { cuota: 650_000 } }, C31).cuotaPieCLP !== 650_000) F("31.5 · la cuota escrita en «+$500 mil» no se usa");
+      if (numerosValidos({ ...base, pie: "pc" }) || !numerosValidos({ ...base, pie: "pc", cuota: "c1" }) || !numerosValidos({ ...base, cuota: "c3" })) F("31.5 · «Lo pagaría en cuotas» sin cuota se acepta (o la cuota sumada a un tramo no)");
+      const fc = filaPerfil("u", { experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "pc", cuota: "c2" }, aporte: 0, aporteLibre: false, donde: { modo: "metro", comunas: [] }, lupa: "no", interesNuevos: false, ajuste: false }, calcularPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "pc", cuota: "c2" }, aporte: 0, aporteLibre: false, donde: { modo: "metro", comunas: [] }, lupa: "no", interesNuevos: false, ajuste: false }, C31), { esPrueba: true, existe: false, elegidos: [] });
+      const sup = fc.tope_supuestos as { cuotaPieCLP?: number; chips?: Numeros };
+      if (sup.cuotaPieCLP !== 200_000 || sup.chips?.cuota !== "c2" || fc.pie_uf !== 0 || fc.pie_tiene !== "no") F("31.5 · el perfil no guarda la cuota (o el pie cero como «no»)");
+      if (ASESORIA_COPY.cuotasNuevos.conCuota(200_000) !== "En un nuevo, la entrada depende de las condiciones de cada proyecto: guardo tu cuota de $200.000 al mes y te aviso cuando tenga proyectos que te calcen." || !/^En un nuevo, la entrada depende de las condiciones de cada proyecto/.test(ASESORIA_COPY.cuotasNuevos.sinCuota) || ASESORIA_COPY.cuotasNuevos.volver !== "Volver a Tus números") F("31.5 · el mensaje de los nuevos no es el aprobado");
+      // 6 · El aporte: el último tramo ($300.000+) cuenta como sin tope, en el pedido y en el mapa.
+      const v = validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: base, aporte: 300_000, aporteLibre: false, donde: { modo: "metro", comunas: [] }, lupa: "no" });
+      if (!v.ok || !v.pedido.aporteLibre) F("31.6 · $300.000+ no cuenta como sin tope en el pedido");
+      const vm = validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, renta: "r5", montos: { renta: 15_000_000, pie: 99, otro: 1 } }, aporte: 0, donde: { modo: "metro", comunas: [] }, lupa: "no" });
+      if (!vm.ok || vm.pedido.numeros.montos?.renta !== 15_000_000 || "otro" in (vm.pedido.numeros.montos ?? {}) || "pie" in (vm.pedido.numeros.montos ?? {})) F("31.6 · los montos del pedido no se conservan limpios (o guarda el monto de un chip que no es el abierto)");
+      // Con montos o cuota el estado sigue listo para guardar el perfil (el paseo del 01-dic-2026 lo encontró: contaba «6 claves» y se
+      // quedaba en «Armando tu perfil…» sin fin).
+      const listo = { ...ESTADO_INICIAL, experiencia: "primera" as const, objetivo: "ambas" as const, aporte: 0 as const, donde: { modo: "metro" as const, comunas: [] }, lupa: "no" as const };
+      if (!listoParaPerfil({ ...listo, numeros: { ...base, renta: "r5", montos: { renta: 15_000_000 } } }) || !listoParaPerfil({ ...listo, numeros: { ...base, pie: "pc", cuota: "c2" } }) || listoParaPerfil({ ...listo, numeros: { ...base, pie: "pc" } })) F("31.6 · con montos o cuota el perfil no se guarda (o se guarda sin la cuota)");
+      const app = codigo("src/app/explorar/asesoria/asesoria.tsx");
+      if (!/const libre = e\?\.aporteLibre === true \|\| aporte === ALTO_MAXIMO;/.test(app) || !/libre && pasoN >= PASO_N\.aporte \? \(plazo < 30 \? ALTO_MAXIMO : null\)/.test(app)) F("31.6 · en el mapa $300.000+ sigue filtrando por $300.000");
+      // 7 · La pantalla: el campo del monto en los abiertos, la pregunta de la cuota, «Sin esas deudas», el mensaje de los nuevos.
+      const tus = (app.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
+      if (!/ABIERTOS\[/.test(tus) || !/data-asesoria=\{`num-monto-\$\{k\}`\}/.test(tus) || !/inputMode="numeric"/.test(tus)) F("31.7 · los chips abiertos no muestran el campo del monto");
+      if (!/\(valores\.pie === CHIP_PIE_CUOTAS\.id \|\| ajuste\) && fila\("cuota", N\.cuota, CHIPS_CUOTA\)/.test(tus) || !/CHIP_PIE_CUOTAS/.test(tus)) F("31.7 · la pregunta de la cuota no aparece con «Lo pagaría en cuotas» o al ajustar");
+      const tarjeta = (app.split("function TarjetaTope(")[1] ?? "").split("\nfunction ")[0];
+      if (!/cap\.topeSinDeudasUF != null && <span className="as-k" data-asesoria="tope-sin-deudas">\{F\.sinDeudas\(cap\.topeSinDeudasUF\)\}<\/span>/.test(tarjeta)) F("31.7 · la tarjeta no dice «Sin esas deudas»");
+      if (/tope-sin-pie|sinPieTope/.test(app)) F("31.7 · sigue el camino «sin pie» (tope solo por la renta)");
+      const formula = (app.split("function Formula(")[1] ?? "").split("\nfunction ")[0];
+      if (!/const soloNuevos = !cero && \(cap\.pieUF === 0 \|\| \(cap\.limita === "pie" && alcanzan === 0\)\);/.test(formula) || !/data-asesoria="cuotas-nuevos"/.test(formula) || !/data-asesoria="cuotas-volver"/.test(formula)) F("31.7 · sin pie (o sin usados que le alcancen por el pie) no muestra el mensaje de los nuevos con «Volver a Tus números»");
+      if (!/!soloNuevos && alcanzan != null && alcanzan > 0/.test(formula)) F("31.7 · con el mensaje de los nuevos todavía muestra deptos");
+      const css = leer("src/app/explorar/asesoria/asesoria.css");
+      if (!/@media \(max-width: 767px\) \{[^}]*\.as-op \{[^}]*min-height: 44px;/.test(css.replace(/\n\s*/g, " "))) F("31.7 · los chips no miden 44 px en el teléfono");
+      // 8 · «Lo pagaría en cuotas» no es un tramo: la palanca (que recorre CHIPS_PIE) nunca lo ofrece como un pie mayor.
+      if (CHIPS_PIE.some((c) => (c.id as string) === CHIP_PIE_CUOTAS.id)) F("31.8 · «Lo pagaría en cuotas» está entre los tramos de pie");
+      const pfc = palancaFormula([{ avisoId: "x", precioUF: 1000 }], { ...base, pie: "pc", cuota: "c2" }, C31, null);
+      if (!pfc || pfc.pieUF !== 300) F(`31.8 · con «Lo pagaría en cuotas» la palanca no ofrece el primer tramo con pie (${JSON.stringify(pfc)})`);
+      // La de Mi perfil (palanca(), no la de la fórmula): con «Lo pagaría en cuotas» también ofrece «Con un pie de UF 300».
+      const pmc = palanca([cand("pc1", { precioUF: 1000, arriendo: 300_000, f: { 30: 10_000 } })], { plazo: 30, aporte: 300_000, topeUF: 0, comunas: [], uf: C31.uf }, { ...base, pie: "pc", cuota: "c2" }, C31);
+      if (pmc?.tipo !== "pie" || pmc.pieUF !== 300) F(`31.8 · en Mi perfil, con «Lo pagaría en cuotas» no se ofrece el primer tramo con pie (${JSON.stringify(pmc)})`);
+      // 9 · Mi perfil sin pie: el mensaje de los nuevos en vez de «Ajusta tus números», con la cuota si la dijo.
+      const mps = codigo("src/lib/asesoria/mi-perfil-servidor.ts"), mpv = codigo("src/app/explorar/perfil/vista.tsx");
+      if (!/soloNuevos: Number\(f\.pie_uf \?\? 0\) === 0 \? \{ cuotaPieCLP: chips \? capacidad\(chips, \{ tasaPct: cfg\.tasa, uf: cfg\.uf \}\)\.cuotaPieCLP : null \} : null,/.test(mps)) F("31.9 · Mi perfil no sabe que no tiene pie");
+      if (!/<Nuevos dicho=\{m\.interesNuevos\} sinTexto=\{!!m\.soloNuevos\} \/>/.test(mpv) || !/\{!sinTexto && <span>\{ASESORIA_COPY\.nuevos\.oferta\}<\/span>\}/.test(mpv)) F("31.9 · Mi perfil sin pie repite la oferta de los nuevos");
+      if (!/\{m\.soloNuevos \? <p className="mp-vacio" data-mi-perfil="cuotas-nuevos">\{m\.soloNuevos\.cuotaPieCLP != null \? ASESORIA_COPY\.cuotasNuevos\.conCuota\(m\.soloNuevos\.cuotaPieCLP\) : ASESORIA_COPY\.cuotasNuevos\.sinCuota\}<\/p>/.test(mpv)) F("31.9 · Mi perfil sin pie no muestra el mensaje de los nuevos");
     }
   } catch (e) {
     F(`excepción: ${(e as Error).stack ?? e}`);
@@ -1097,3 +1182,13 @@ if (require.main === module) void runAsesoria().then((r) => { process.exitCode =
 // versión 14; «Listo» dentro del scroll.
 // Sin la regla de los 3D chicos (30-nov-2026, decisión de Fabrizio): el §21 reescrito al revés, EN ROJO antes del código (2 fallas), y 4
 // mutaciones, las 4 en ROJO: la exclusión de vuelta; sin ninguna regla; sin la de comparables; el p90 sin efecto.
+// La parte C (01-dic-2026, decisiones de Fabrizio), §31 y las actas sobre §1, 13, 14, 24 y 30.5: escritos EN ROJO antes del código (la
+// primera corrida se cortó en la excepción de los chips nuevos) y 23 mutaciones, restaurando cada archivo byte a byte. 21 en ROJO a la
+// primera: «Las dos» con carga 35 %; el «+6» con otro valor; «< 300» que vale 300; los montos que no mandan; un monto bajo el piso que se
+// usa; «< 300» sin campo; la cuota que se pierde; «Lo pagaría en cuotas» sin cuota que pasa; $300.000+ que filtra (en el pedido y en el
+// mapa); el perfil sin la cuota; el pie cero como «si»; sin el mensaje de los nuevos; sin «Sin esas deudas»; la cuota que no aparece al
+// ajustar; el campo del monto que nunca aparece; los chips a 36 px; Mi perfil sin saber que no tiene pie; el texto de la cuota sin el
+// monto; y el «listo para el perfil» que cuenta «6 claves» (lo encontró el paseo: con montos el perfil quedaba en «Armando tu
+// perfil…»). Dos VERDES: (a) «Sin esas deudas» sin exigir que las deudas limiten es EQUIVALENTE: si no limitan, quitarlas no sube el
+// tope y la línea ya no sale (se deja así, anotado); (b) la palanca con «Lo pagaría en cuotas» sin su índice: la de la fórmula da lo
+// mismo (salta el tramo de 0), la de Mi perfil no; se sumó el caso de palanca() y quedó ROJA.

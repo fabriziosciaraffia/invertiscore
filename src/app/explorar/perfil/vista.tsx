@@ -23,13 +23,13 @@ const tipologia = (d: number) => (d === 0 ? "Estudio" : `${d}D`);
 const P = ASESORIA_COPY.perfil;
 
 /** «Avísame» de los nuevos, con menos de 3 deptos: se guarda en el perfil (sin correos). */
-function Nuevos({ dicho }: { dicho: boolean }) {
+function Nuevos({ dicho, sinTexto = false }: { dicho: boolean; /** Sin pie ya va el mensaje de los nuevos arriba: solo el botón. */ sinTexto?: boolean }) {
   const [ya, setYa] = useState(dicho);
   const [enviando, setEnviando] = useState(false);
   if (ya) return <p className="mp-vacio" data-mi-perfil="nuevos-listo">{ASESORIA_COPY.nuevos.listo}</p>;
   return (
     <div className="mp-nuevos" data-mi-perfil="nuevos">
-      <span>{ASESORIA_COPY.nuevos.oferta}</span>
+      {!sinTexto && <span>{ASESORIA_COPY.nuevos.oferta}</span>}
       <button type="button" className="mp-boton" disabled={enviando} data-mi-perfil="nuevos-avisame"
         onClick={() => { setEnviando(true); void fetch("/api/asesoria/interes-nuevos", { method: "POST" }).then((r) => { if (r.ok) setYa(true); }).catch(() => {}).finally(() => setEnviando(false)); }}>
         {ASESORIA_COPY.nuevos.boton}
@@ -69,7 +69,9 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
 
         <h2 className="mp-k">{M.tusDeptos}</h2>
         <section className="mp-tarjeta" data-mi-perfil="deptos">
-          {m.deptos.length === 0 && <p className="mp-vacio">{M.sinDeptos}</p>}
+          {/* Sin pie (parte C, 01-dic-2026): el mensaje de los nuevos en vez de «Ajusta tus números»; no se muestran deptos que no puede comprar. */}
+          {m.soloNuevos ? <p className="mp-vacio" data-mi-perfil="cuotas-nuevos">{m.soloNuevos.cuotaPieCLP != null ? ASESORIA_COPY.cuotasNuevos.conCuota(m.soloNuevos.cuotaPieCLP) : ASESORIA_COPY.cuotasNuevos.sinCuota}</p>
+            : m.deptos.length === 0 && <p className="mp-vacio">{M.sinDeptos}</p>}
           {m.deptos.length > 0 && m.deptos.length < 3 && <p className="mp-vacio" data-mi-perfil="menos">{P.menos(m.deptos.length)}</p>}
           {m.deptos.map((d) => (
             <div key={d.id} className="mp-depto" data-mi-perfil="depto" data-aviso={d.id}>
@@ -91,7 +93,7 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
               </span>
             </div>
           ))}
-          {m.deptos.length < 3 && <Nuevos dicho={m.interesNuevos} />}
+          {m.deptos.length < 3 && <Nuevos dicho={m.interesNuevos} sinTexto={!!m.soloNuevos} />}
         </section>
 
         {mejoras.length > 0 && (

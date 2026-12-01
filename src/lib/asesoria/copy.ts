@@ -67,10 +67,14 @@ export const ASESORIA_COPY = {
   // P3 · tus números
   numeros: {
     titulo: "Tus números",
-    renta: "Renta líquida al mes",
+    // La unidad va en el título y los chips llevan solo la cifra (cinco tramos, 01-dic-2026).
+    renta: "Renta líquida al mes, en millones",
     tipoRenta: "Cómo recibes tu renta",
     edad: "Edad",
-    pie: "Pie ahorrado",
+    pie: "Pie ahorrado, en UF",
+    cuota: "¿Cuánto podrías poner al mes para el pie?",
+    // El campo del monto exacto bajo un chip abierto (opcional: sin escribir, se usa el valor del chip).
+    monto: { renta: "Tu renta exacta, si quieres", pie: "Tu pie exacto en UF, si quieres", deudas: "Tus deudas exactas, si quieres", cuota: "Tu cuota exacta, si quieres" },
     deudas: "Deudas al mes, con dividendos",
     preaprobacion: "Preaprobación del banco",
     listo: "Listo",
@@ -88,7 +92,6 @@ export const ASESORIA_COPY = {
     porRentaCifra: (credito: number, pie: number | null, total: number) => (pie == null ? `${uf(credito)} ÷ 80 % = ${uf(total)}` : `(${uf(credito)} + tu pie) ÷ ${divisorRentaTexto()} = ${uf(total)}`),
     porPie: `Por tu pie: el banco presta hasta 80 %. Tu pie paga el 20 % y los gastos de la compra (${pctTexto(CAMINOS[CAMINO_DE_HOY].gastosPct)} %)`,
     porPieCifra: (pie: number, total: number) => `${uf(pie)} ÷ ${pctTexto(pieMasGastosPct())} % = ${uf(total)}`,
-    sinPie: "Por tu pie: con menos de UF 300, calculo solo por tu renta",
     // Justo en el máximo no dice «bajo» (paseo del 27-nov-2026: «35 % de tu renta, bajo el 35 %»).
     deudas: (carga: number, max: number) => (carga >= max ? `Tus deudas más el dividendo: ${carga} % de tu renta, justo el ${max} % que mira el banco` : `Tus deudas más el dividendo: ${carga} % de tu renta, bajo el ${max} % que mira el banco`),
     pasa: "Pasa ✓",
@@ -102,7 +105,8 @@ export const ASESORIA_COPY = {
     puedes: "Puedes comprar hasta aprox.",
     barraRenta: { renta: "Por tu renta", deudas: "Por tu renta y tus deudas" },
     barraPie: (pie: number) => `Con tu pie de ${uf(pie)}, contando gastos`,
-    sinPieTope: (tope: number, pie: number) => `Por tu renta llegas hasta aprox. ${uf(tope)}. Para eso necesitas un pie de ${uf(pie)}.`,
+    // Las deudas a la vista (01-dic-2026): bajo la barra de la renta, solo cuando las deudas son lo que limita.
+    sinDeudas: (tope: number) => `Sin esas deudas: ${uf(tope)}`,
     // Solo cuando limita el pie (lámina 3): cuánto llega con UF 100 más.
     frenaPie: (tope: number) => `Lo que te frena es el pie, no la renta. Con UF 100 más llegas a ${uf(tope)}.`,
     sujeto: "Sujeto a evaluación del banco",
@@ -123,6 +127,13 @@ export const ASESORIA_COPY = {
     oferta: "En deptos nuevos el pie se paga en cuotas. Pronto los sumo: ¿te aviso?",
     boton: "Avísame",
     listo: "Listo: te aviso cuando sume los deptos nuevos.",
+  },
+  // SIN PIE O SIN USADOS QUE LE ALCANCEN POR EL PIE (01-dic-2026, decisión de Fabrizio): no se calcula ningún tope de nuevos (cada
+  // proyecto tiene sus condiciones); una frase, «Avísame» y la vuelta a Tus números.
+  cuotasNuevos: {
+    conCuota: (cuota: number) => `En un nuevo, la entrada depende de las condiciones de cada proyecto: guardo tu cuota de $${miles(cuota)} al mes y te aviso cuando tenga proyectos que te calcen.`,
+    sinCuota: "En un nuevo, la entrada depende de las condiciones de cada proyecto y el pie se paga en cuotas: dime cuánto podrías poner al mes y te aviso cuando tenga proyectos que te calcen.",
+    volver: "Volver a Tus números",
   },
   // P5 · al mes
   alMes: {

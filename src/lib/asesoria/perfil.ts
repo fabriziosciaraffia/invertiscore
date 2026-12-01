@@ -3,9 +3,9 @@
 // único (plan del 27-nov-2026, etapa 1)—. Se crea sin orden (preaprobado y comunas tienen defecto desde la migración
 // 20261127_asesoria_e1). «No sé» en el objetivo va como «ambas» y el tipo queda «equilibrado». Puro. Tier ASESORIA.
 // ─────────────────────────────────────────────────────────────────────────────
-import { esAporte, type Aporte } from "./aporte";
+import { APORTES, esAporte, type Aporte } from "./aporte";
 import {
-  capacidad, numerosValidos, objetivoDePerfil, tipoPerfil,
+  capacidad, montosLimpios, numerosValidos, objetivoDePerfil, tipoPerfil,
   type Capacidad, type Experiencia, type Numeros, type ObjetivoAsesoria, type TipoPerfil,
 } from "./capacidad";
 import type { Donde, Lupa, ModoDonde } from "./estado";
@@ -47,8 +47,12 @@ export function validarPedidoPerfil(b: Record<string, unknown> | null | undefine
     ok: true,
     pedido: {
       experiencia: b.experiencia as Experiencia, objetivo: b.objetivo as ObjetivoAsesoria,
-      numeros: { renta: n.renta, tipoRenta: n.tipoRenta, edad: n.edad, pie: n.pie, deudas: n.deudas, preaprobado: n.preaprobado },
-      aporte: b.aporte, aporteLibre: b.aporteLibre === true, donde: { modo: d.modo as ModoDonde, comunas }, lupa: b.lupa as Lupa, interesNuevos: b.interesNuevos === true, ajuste: b.ajuste === true,
+      numeros: {
+        renta: n.renta, tipoRenta: n.tipoRenta, edad: n.edad, pie: n.pie, deudas: n.deudas, preaprobado: n.preaprobado,
+        ...(n.cuota ? { cuota: n.cuota } : {}), ...(montosLimpios(n.montos, n) ? { montos: montosLimpios(n.montos, n) } : {}),
+      },
+      // El último alto del slider («$300.000+») cuenta como sin tope (01-dic-2026, decisión de Fabrizio).
+      aporte: b.aporte, aporteLibre: b.aporteLibre === true || b.aporte === APORTES[APORTES.length - 1], donde: { modo: d.modo as ModoDonde, comunas }, lupa: b.lupa as Lupa, interesNuevos: b.interesNuevos === true, ajuste: b.ajuste === true,
     },
   };
 }
@@ -89,7 +93,7 @@ export function filaPerfil(userId: string, p: PedidoPerfilAsesoria, c: PerfilCal
     comunas: p.donde.comunas,
     donde: dondeDePerfil(p.donde.modo),
     preaprobado: p.numeros.preaprobado,
-    pie_tiene: c.cap.pieUF == null ? "parte" : "si",
+    pie_tiene: c.cap.pieUF > 0 ? "si" : "no",
     pie_uf: c.cap.pieUF,
     renta_liquida_clp: c.cap.rentaCLP,
     otras_cuotas_clp: c.cap.deudasCLP,
@@ -110,7 +114,9 @@ export function filaPerfil(userId: string, p: PedidoPerfilAsesoria, c: PerfilCal
     tope_fuente: "renta",
     tope_supuestos: {
       fuente: "asesoria", version: VERSION_REGLA, gastosPct: CAMINOS[c.cap.camino].gastosPct, plazoAnios: c.cap.plazo, tasaPct: c.cap.tasaPct, rentaComputablePct: c.cap.rentaComputablePct,
-      cargaMaxPct: c.cap.cargaMaxPct, piePct: 20, dividendoMaxPct: 25, limita: c.cap.limita, pieNoSabe: c.cap.pieUF == null,
+      cargaMaxPct: c.cap.cargaMaxPct, piePct: 20, dividendoMaxPct: 25, limita: c.cap.limita, pieNoSabe: false,
+      // Lo que podría poner al mes para el pie (01-dic-2026): se guarda para el cruce con los proyectos nuevos; no calcula ningún tope.
+      cuotaPieCLP: c.cap.cuotaPieCLP,
       // Los chips tal cual (asesoría e2, 30-nov-2026): «Ajustar mis números» los vuelve a mostrar (el rango de edad «< 30» y «30–39» se
       // guarda igual en rango_edad).
       chips: p.numeros,

@@ -4,7 +4,7 @@
 // hasta que el servidor confirma el perfil, y entonces pasa a «perfil» con lo que devolvió.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Aporte } from "./aporte";
-import type { Experiencia, Numeros, ObjetivoAsesoria } from "./capacidad";
+import { numerosValidos, type Experiencia, type Numeros, type ObjetivoAsesoria } from "./capacidad";
 
 export const CLAVE_ESTADO = "franco_asesoria";
 export const VERSION_ESTADO = 1;
@@ -110,7 +110,8 @@ export function pedidoPerfil(e: EstadoAsesoria): Record<string, unknown> {
 
 /** ¿Está todo para crear el perfil? */
 export const listoParaPerfil = (e: EstadoAsesoria): boolean =>
-  !!e.experiencia && !!e.objetivo && e.aporte != null && !!e.donde && !!e.lupa && Object.keys(e.numeros).length === 6;
+  // Los números válidos, no «6 claves» (parte C, 01-dic-2026): con los montos o la cuota son más, y el perfil nunca se guardaba.
+  !!e.experiencia && !!e.objetivo && e.aporte != null && !!e.donde && !!e.lupa && numerosValidos(e.numeros);
 
 /** CUÁNDO APARECE LA BURBUJA (plan del 27-nov-2026, «cuando ya miró deptos»): después de abrir 2 tarjetas, o a los 20 segundos con al
  *  menos 2 movimientos del mapa, lo que pase primero. Nunca al cargar. */

@@ -237,3 +237,14 @@ a.as-principal { text-decoration: none; }
    «UF 300–600» salían con «…». Ahora bajan de línea, enteros. */
 .as-ops { flex-wrap: wrap; }
 .as-op { flex: 1 1 auto; white-space: nowrap; overflow: visible; text-overflow: clip; }
+/* CINCO TRAMOS Y 44 PX EN EL TELÉFONO (parte C, 01-dic-2026, decisión de Fabrizio): los chips de «Tus números» miden 44 px de alto
+   (antes 36); si a 360 px no caben en una fila, bajan a dos (no se quitan chips). */
+@media (max-width: 767px) {
+  .as-op { min-height: 44px; padding: 0 8px; font-size: 13px; }
+}
+/* El monto exacto bajo un chip abierto: opcional, en la misma tarjeta. */
+.as-monto { display: flex; align-items: center; gap: 6px; }
+.as-monto input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--franco-border); border-radius: 12px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 16px; }
+.as-monto input:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 1px; }
+.as-monto span { font-size: 12px; color: var(--franco-text-muted); white-space: nowrap; }
+@media (max-width: 767px) { .as-monto input { min-height: 44px; } }

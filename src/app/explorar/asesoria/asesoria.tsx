@@ -24,8 +24,8 @@ import {
   APORTES, BARRAS_N, BARRAS_PASO, idsDelPlazo, sePaganSolos, type Aporte, type PlazoMascara, type RespuestaAporte,
 } from "@/lib/asesoria/aporte";
 import {
-  CHIPS_DEUDAS, CHIPS_EDAD, CHIPS_PIE, CHIPS_PREAPROBACION, CHIPS_RENTA, CHIPS_TIPO_RENTA, capacidad, edadDeChip,
-  numerosValidos, topeConMasPie, type Capacidad, type Numeros, type TipoRenta,
+  ABIERTOS, CHIP_PIE_CUOTAS, CHIPS_CUOTA, CHIPS_DEUDAS, CHIPS_EDAD, CHIPS_PIE, CHIPS_PREAPROBACION, CHIPS_RENTA, CHIPS_TIPO_RENTA, PREGUNTAS_NUMEROS,
+  capacidad, edadDeChip, numerosValidos, topeConMasPie, type Capacidad, type ClaveMonto, type Numeros, type TipoRenta,
 } from "@/lib/asesoria/capacidad";
 import { ASESORIA_COPY as C, miles, pesos, uf as fUF } from "@/lib/asesoria/copy";
 import {
@@ -217,8 +217,10 @@ export function Asesoria(p: {
   // EL CONTADOR NO SE MUEVE CON LA BUENA NOTICIA (asesoría e2, 30-nov-2026: bajaba de 1.622 a 1.581): mientras el slider está cerrado,
   // el mapa sigue con los que le alcanzan; el aporte 0 se pide aparte, solo para contar cuántos se pagan solos.
   const altoAlcanzan: Aporte | null = plazo < 30 ? ALTO_MAXIMO : null;
+  // «$300.000+» CUENTA COMO SIN TOPE (parte C, 01-dic-2026, decisión de Fabrizio): el último alto del slider no filtra en $300.000.
+  const libre = e?.aporteLibre === true || aporte === ALTO_MAXIMO;
   const altoPedido: Aporte | null = e?.paso === "aporte" && !sliderAbierto ? altoAlcanzan
-    : e?.aporteLibre && pasoN >= PASO_N.aporte ? (plazo < 30 ? ALTO_MAXIMO : null) : pasoN >= PASO_N.aporte ? aporte : pasoN >= PASO_N.formula && plazo < 30 ? ALTO_MAXIMO : null;
+    : libre && pasoN >= PASO_N.aporte ? (plazo < 30 ? ALTO_MAXIMO : null) : pasoN >= PASO_N.aporte ? aporte : pasoN >= PASO_N.formula && plazo < 30 ? ALTO_MAXIMO : null;
   // El aporte 0 se pide ya en la fórmula, para que la buena noticia no espere (tercera vuelta, punto 10), y en el aporte.
   const altoPrevio: Aporte | null = e?.paso === "formula" || e?.paso === "aporte" ? 0 : null;
 
@@ -469,6 +471,7 @@ export function Asesoria(p: {
         {e.paso === "numeros" && e.objetivo && !numerosAbiertos && <AntesDeNumeros objetivo={e.objetivo} agregados={agregados} alSeguir={() => setNumerosAbiertos(true)} />}
         {e.paso === "numeros" && numerosAbiertos && (
           <TusNumeros valores={e.numeros} alCambiar={(k, v) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, [k]: v } }))}
+            alMonto={(k, v) => cambiar((s) => ({ ...s, numeros: { ...s.numeros, montos: { ...s.numeros.montos, [k]: v } } }))}
             ajuste={e.ajuste ? { aporte: (e.aporte ?? 0) as Aporte, alAporte: (a) => cambiar((s) => ({ ...s, aporte: a, aporteLibre: false })) } : null}
             // Al ajustar (§29.3), «Listo» guarda y vuelve a Mi perfil de inversión: sin la tarjeta del tope ni el slider como pasos aparte.
             alListo={() => { responder("numeros", null); cambiar((s) => (e.ajuste ? { ...s, paso: "cierre", aporteLibre: s.aporte === ALTO_MAXIMO } : { ...s, paso: "formula" })); }} />
@@ -491,7 +494,7 @@ export function Asesoria(p: {
           ) : <div className="as-conv" data-asesoria="paso-aporte-cargando"><p className="as-bf" data-inicio="1">…</p></div>
         )}
         {e.paso === "donde" && (
-          <Donde aporte={e.aporteLibre ? null : e.aporte ?? 0} donde={e.donde}
+          <Donde aporte={libre ? null : e.aporte ?? 0} donde={e.donde}
             alModo={(m) => {
               if (m === "metro") { cambiar((s) => ({ ...s, donde: { modo: "metro", comunas: [] } })); return; }
               // Donde más rinde: las comunas con mayor cap rate (la mediana) entre las que tienen deptos que calzan.
@@ -615,21 +618,45 @@ function AntesDeNumeros({ objetivo, agregados, alSeguir }: { objetivo: "arriendo
 }
 
 // ── P3 · tus números ────────────────────────────────────────────────────────
-function TusNumeros({ valores, ajuste, alCambiar, alListo }: {
+function TusNumeros({ valores, ajuste, alCambiar, alMonto, alListo }: {
   valores: Partial<Numeros>;
   /** Al ajustar (§29.3): el aporte al mes va en la misma tarjeta (el tope del slider, «$300.000+», es sin límite). */
   ajuste: { aporte: Aporte; alAporte: (a: Aporte) => void } | null;
-  alCambiar: (k: keyof Numeros, v: string) => void; alListo: () => void;
+  alCambiar: (k: keyof Numeros, v: string | undefined) => void;
+  /** El monto exacto de un chip abierto (parte C, 01-dic-2026): opcional; sin escribir, se usa el valor del chip. */
+  alMonto: (k: ClaveMonto, v: number | undefined) => void;
+  alListo: () => void;
 }) {
   const A = C.alMes;
   const N = C.numeros;
-  const n = Object.keys(valores).length;
+  const n = PREGUNTAS_NUMEROS.filter((k) => valores[k] != null).length;
+  const faltaCuota = valores.pie === CHIP_PIE_CUOTAS.id && !valores.cuota;
+  const elegir = (k: keyof Numeros, id: string) => {
+    alCambiar(k, id);
+    // Sin ajustar, la cuota se pregunta solo con «Lo pagaría en cuotas»: si cambia a un tramo, no queda una cuota que no dijo.
+    if (k === "pie" && id !== CHIP_PIE_CUOTAS.id && !ajuste) alCambiar("cuota", undefined);
+  };
+  const monto = (k: ClaveMonto) => {
+    const id = valores[k as keyof Numeros] as string | undefined;
+    if (!id || !(ABIERTOS[k] as readonly string[]).includes(id)) return null;
+    const v = valores.montos?.[k];
+    const enUF = k === "pie";
+    return (
+      <label className="as-monto">
+        <input type="text" inputMode="numeric" autoComplete="off" placeholder={N.monto[k]} aria-label={N.monto[k]}
+          value={v == null ? "" : enUF ? miles(v) : pesos(v)} data-asesoria={`num-monto-${k}`}
+          onChange={(ev) => { const d = ev.target.value.replace(/\D/g, ""); alMonto(k, d ? Number(d) : undefined); }} />
+        <span>{enUF ? "UF" : "al mes"}</span>
+      </label>
+    );
+  };
   const fila = (k: keyof Numeros, titulo: string, ops: ReadonlyArray<{ id: string; texto: string }>) => (
     <div className="as-num" role="group" aria-label={titulo}>
       <span className="as-num-l">{titulo}</span>
       <div className="as-ops">
-        {ops.map((o) => <button key={o.id} type="button" className="as-op" aria-pressed={valores[k] === o.id} onClick={() => alCambiar(k, o.id)} data-asesoria={`num-${k}-${o.id}`}>{o.texto}</button>)}
+        {ops.map((o) => <button key={o.id} type="button" className="as-op" aria-pressed={valores[k] === o.id} onClick={() => elegir(k, o.id)} data-asesoria={`num-${k}-${o.id}`}>{o.texto}</button>)}
       </div>
+      {(k === "renta" || k === "pie" || k === "deudas" || k === "cuota") && monto(k)}
     </div>
   );
   return (
@@ -641,7 +668,8 @@ function TusNumeros({ valores, ajuste, alCambiar, alListo }: {
         {fila("tipoRenta", N.tipoRenta, CHIPS_TIPO_RENTA)}
         {(valores.tipoRenta === "boletas" || valores.tipoRenta === "ambas") && <p className="as-nota" data-asesoria="nota-boletas">{C.boletas}</p>}
         {fila("edad", N.edad, CHIPS_EDAD)}
-        {fila("pie", N.pie, CHIPS_PIE)}
+        {fila("pie", N.pie, [...CHIPS_PIE, CHIP_PIE_CUOTAS])}
+        {(valores.pie === CHIP_PIE_CUOTAS.id || ajuste) && fila("cuota", N.cuota, CHIPS_CUOTA)}
         {fila("deudas", N.deudas, CHIPS_DEUDAS)}
         {fila("preaprobado", N.preaprobacion, CHIPS_PREAPROBACION)}
         {ajuste && (
@@ -655,7 +683,7 @@ function TusNumeros({ valores, ajuste, alCambiar, alListo }: {
       </div>
     </div>
     {/* «Listo» en el pie fijo de la hoja (últimos ajustes, 30-nov-2026): a 1210 × 615 quedaba dentro del scroll, fuera de la vista. */}
-    <div className="as-pie"><button type="button" className="as-principal" disabled={n < 6} onClick={alListo} data-asesoria="numeros-listo">{N.listo}</button></div>
+    <div className="as-pie"><button type="button" className="as-principal" disabled={n < 6 || faltaCuota} onClick={alListo} data-asesoria="numeros-listo">{N.listo}</button></div>
     </>
   );
 }
@@ -684,7 +712,7 @@ function TarjetaTope({ cap, inicio = false }: { cap: Capacidad; inicio?: boolean
   const F = C.formula;
   const filas = [
     { clave: "renta", etiqueta: cap.limita === "deudas" ? F.barraRenta.deudas : F.barraRenta.renta, valor: cap.topeRentaUF },
-    ...(cap.pieUF != null && cap.topePieUF != null ? [{ clave: "pie", etiqueta: F.barraPie(cap.pieUF), valor: cap.topePieUF }] : []),
+    ...(cap.topePieUF != null ? [{ clave: "pie", etiqueta: F.barraPie(cap.pieUF), valor: cap.topePieUF }] : []),
   ];
   const max = Math.max(1, ...filas.map((f) => f.valor));
   return (
@@ -699,9 +727,10 @@ function TarjetaTope({ cap, inicio = false }: { cap: Capacidad; inicio?: boolean
           <div key={f.clave} className="as-tope-fila" data-asesoria={`tope-${f.clave}`} data-manda={f.valor === cap.topeUF ? "1" : undefined}>
             <div className="as-tope-l"><span>{f.etiqueta}</span><b>{fUF(f.valor)}</b></div>
             <i className="as-tope-barra"><span style={{ width: `${Math.round((f.valor / max) * 100)}%` }} /></i>
+            {/* Las deudas a la vista (parte C, 01-dic-2026): una línea bajo la barra de la renta, solo si las deudas son lo que limita. */}
+            {f.clave === "renta" && cap.topeSinDeudasUF != null && <span className="as-k" data-asesoria="tope-sin-deudas">{F.sinDeudas(cap.topeSinDeudasUF)}</span>}
           </div>
         ))}
-        {cap.pieUF == null && <span className="as-k" data-asesoria="tope-sin-pie">{F.sinPieTope(cap.topeUF, cap.pieNecesarioUF ?? 0)}</span>}
       </div>
     </div>
   );
@@ -712,13 +741,24 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
   const [verCuenta, setVerCuenta] = useState(false);
   if (!cap) return <div className="as-conv"><p className="as-bf">…</p></div>;
   const tasa = cap.tasaPct.toLocaleString("es-CL", { maximumFractionDigits: 2 });
-  const cero = cap.topeUF <= 0;
+  const cero = cap.topeUF <= 0 && cap.creditoUF <= 0;
+  // SIN PIE, O SIN USADOS QUE LE ALCANCEN POR EL PIE (parte C, 01-dic-2026): ningún depto que no puede comprar; el mensaje de los nuevos
+  // (sin tope de nuevos: cada proyecto tiene sus condiciones), «Avísame» y la vuelta a Tus números.
+  const soloNuevos = !cero && (cap.pieUF === 0 || (cap.limita === "pie" && alcanzan === 0));
   return (
     <>
       <div className="as-conv" data-asesoria="paso-formula">
-        {cero ? <p className="as-bf" data-inicio="1">{F.cero}</p> : <TarjetaTope cap={cap} inicio />}
+        {cero ? <p className="as-bf" data-inicio="1">{F.cero}</p> : soloNuevos && cap.pieUF === 0 ? null : <TarjetaTope cap={cap} inicio />}
+        {soloNuevos && (
+          <div className="as-oferta" data-asesoria="cuotas-nuevos">
+            <p className="as-bf" data-inicio={cap.pieUF === 0 ? "1" : undefined}>{cap.cuotaPieCLP != null ? C.cuotasNuevos.conCuota(cap.cuotaPieCLP) : C.cuotasNuevos.sinCuota}</p>
+            {interesNuevos ? <span className="as-k" data-asesoria="nuevos-listo">{C.nuevos.listo}</span>
+              : <button type="button" className="as-depto-ver" onClick={alAvisar} data-asesoria="nuevos-avisame">{C.nuevos.boton}</button>}
+          </div>
+        )}
         {/* «ASÍ LO CALCULO», PLEGADO (tercera vuelta, 27-nov-2026): la tarjeta del tope es lo principal; la cuenta, si la pide. */}
-        <button type="button" className="as-secundario as-ver-cuenta" aria-expanded={verCuenta} onClick={() => setVerCuenta((v) => !v)} data-asesoria="ver-cuenta">{verCuenta ? F.ocultarCuenta : F.verCuenta}</button>
+        {/* Sin pie no hay tarjeta del tope: tampoco «¿Cómo lo calculé?» (parte C, 01-dic-2026). */}
+        {!(soloNuevos && cap.pieUF === 0) && <button type="button" className="as-secundario as-ver-cuenta" aria-expanded={verCuenta} onClick={() => setVerCuenta((v) => !v)} data-asesoria="ver-cuenta">{verCuenta ? F.ocultarCuenta : F.verCuenta}</button>}
         {verCuenta && (
           <div className="as-tarjeta" data-asesoria="cuenta-formula">
             <p className="as-tarjeta-t">{F.titulo}</p>
@@ -727,8 +767,8 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
               <b data-asesoria="formula-renta">{F.porRentaCifra(cap.creditoUF, cap.pieUF, cap.porRentaUF)}</b>
             </div></div>
             <div className="as-paso"><span className="as-paso-n">2</span><div className="as-paso-c">
-              <span>{cap.pieUF == null ? F.sinPie : F.porPie}</span>
-              {cap.pieUF != null && cap.porPieUF != null && <b data-asesoria="formula-pie">{F.porPieCifra(cap.pieUF, cap.porPieUF)}</b>}
+              <span>{F.porPie}</span>
+              {cap.porPieUF != null && <b data-asesoria="formula-pie">{F.porPieCifra(cap.pieUF, cap.porPieUF)}</b>}
             </div></div>
             <div className="as-paso"><span className="as-paso-n">3</span><div className="as-paso-c">
               <span>{cero ? F.sinCuota(cap.cargaMaxPct) : F.deudas(cap.cargaPct, cap.cargaMaxPct)}</span>
@@ -739,13 +779,15 @@ function Formula({ cap, alcanzan, plazoCorto, palanca, frena, interesNuevos, alA
         )}
         {!cero && frena != null && frena > cap.topeUF && <p className="as-bf" data-asesoria="formula-frena">{F.frenaPie(frena)}</p>}
         {!cero && plazoCorto && <p className="as-bf" data-asesoria="plazo-corto">{F.plazoCorto(plazoCorto.plazo, plazoCorto.x, plazoCorto.y)} {F.plazoPorQue}</p>}
-        {!cero && alcanzan != null && alcanzan > 0 && <p className="as-bf" data-asesoria="formula-alcanzan">{F.filtre(alcanzan)}</p>}
-        {!cero && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">{F.ceroDeptos}</p>}
-        {!cero && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">{C.perfil.palancaPie(palanca.pieUF, 0, palanca.n, lugarPalanca(null, 0))}</p>}
-        {!cero && alcanzan != null && alcanzan < 3 && <OfertaNuevos dicho={interesNuevos} alAvisar={alAvisar} />}
+        {!soloNuevos && alcanzan != null && alcanzan > 0 && !cero && <p className="as-bf" data-asesoria="formula-alcanzan">{F.filtre(alcanzan)}</p>}
+        {!cero && !soloNuevos && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">{F.ceroDeptos}</p>}
+        {!cero && !soloNuevos && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">{C.perfil.palancaPie(palanca.pieUF, 0, palanca.n, lugarPalanca(null, 0))}</p>}
+        {!cero && !soloNuevos && alcanzan != null && alcanzan < 3 && <OfertaNuevos dicho={interesNuevos} alAvisar={alAvisar} />}
       </div>
       {/* Con 0 que le alcanzan (o sin cuota por las deudas): dos salidas, «Ajustar mis números» (principal) y «Seguir igual». */}
-      {cero || alcanzan === 0 ? (
+      {soloNuevos ? (
+        <div className="as-pie"><button type="button" className="as-principal" onClick={alAjustar} data-asesoria="cuotas-volver">{C.cuotasNuevos.volver}</button></div>
+      ) : cero || alcanzan === 0 ? (
         <div className="as-pie as-pie-dos">
           <button type="button" className="as-principal" onClick={alAjustar} data-asesoria="formula-ajustar">{F.ajustar}</button>
           <button type="button" className="as-secundario" onClick={alSeguir} data-asesoria="formula-seguir-igual">{F.seguirIgual}</button>

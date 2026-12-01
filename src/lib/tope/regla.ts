@@ -2,7 +2,7 @@
 // LA REGLA DEL TOPE, UNA SOLA (decisión de Fabrizio, 27-nov-2026): la asesoría en el mapa e Invierte con Franco calculan hasta cuánto
 // puede comprar una persona con ESTA cuenta, y ninguna otra. Sin dependencias: la usan capacidad.ts (asesoría) y perfil.ts (Invierte).
 //   · El crédito que cabe en la renta: dividendo ≤ 25 % de la renta computable y dividendo + otras cuotas ≤ la carga máxima (40 %, o
-//     35 % si hay boletas), al plazo que la edad permite (edad + plazo ≤ 75, tope 30), con la tasa del motor y sin seguros.
+//     35 % solo con boletas), al plazo que la edad permite (edad + plazo ≤ 75, tope 30), con la tasa del motor y sin seguros.
 //   · LOS GASTOS DE LA COMPRA salen del bolsillo además del pie (camino «usado»: 3,88 % del precio desde el 30-nov-2026; antes 4,4 %).
 //     Por eso:
 //       tope por pie   = pie ÷ (pie % + gastos %)            → UF 600 ÷ 23,88 % = UF 2.512
@@ -34,7 +34,9 @@ export const CAMINO_DE_HOY: Camino = "usado";
 
 export const DIVIDENDO_MAX_PCT = 25;
 export const RENTA_COMPUTABLE_PCT = { contrato: 100, boletas: 70, ambas: 85 } as const;
-export const CARGA_MAX_PCT = { contrato: 40, boletas: 35, ambas: 35 } as const;
+// «Las dos» (01-dic-2026, decisión de Fabrizio): se cuenta el 85 % de la renta y la carga máxima es 40 %, como con contrato; antes
+// también bajaba a 35 % (doble castigo). Solo boletas sigue en 70 % y 35 %.
+export const CARGA_MAX_PCT = { contrato: 40, boletas: 35, ambas: 40 } as const;
 export type TipoRenta = keyof typeof RENTA_COMPUTABLE_PCT;
 export const PLAZO_MAX = 30;
 export const EDAD_MAS_PLAZO_MAX = 75;
