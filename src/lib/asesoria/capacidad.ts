@@ -16,9 +16,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // LA REGLA ES UNA SOLA (27-nov-2026): la del módulo compartido con Invierte (src/lib/tope/regla.ts), con los gastos de la compra.
 import {
-  CAMINOS, CAMINO_DE_HOY, CARGA_MAX_PCT, DIVIDENDO_MAX_PCT, EDAD_MAS_PLAZO_MAX, PLAZO_MAX, RENTA_COMPUTABLE_PCT, creditoDeCuota, creditoPorRentaRegla,
-  cuota, pieMasGastosPct, topesDeCompra, type Camino, type TipoRenta,
+  CAMINOS, CAMINO_DE_HOY, CARGA_MAX_PCT, DIVIDENDO_MAX_PCT, EDAD_MAS_PLAZO_MAX, FINANCIAMIENTO_POR_DEFECTO, FINANCIAMIENTOS, PLAZO_MAX, RENTA_COMPUTABLE_PCT, creditoDeCuota, creditoPorRentaRegla,
+  cuota, pieMasGastosPct, piePctDe, topesDeCompra, type Camino, type Financiamiento, type TipoRenta,
 } from "@/lib/tope/regla";
+export { FINANCIAMIENTOS, FINANCIAMIENTO_POR_DEFECTO };
+export type { Financiamiento };
 export { CAMINOS, CAMINO_DE_HOY, CARGA_MAX_PCT, DIVIDENDO_MAX_PCT, EDAD_MAS_PLAZO_MAX, PLAZO_MAX, RENTA_COMPUTABLE_PCT, creditoDeCuota, cuota, pieMasGastosPct };
 export type { Camino, TipoRenta };
 /** El pie del camino de hoy (sin gastos): el banco financia el 80 %. */
@@ -87,7 +89,8 @@ export const RANGO_MONTO: Record<string, { min: number; max: number }> = {
   d3: { min: 500_000, max: 20_000_000 },
   c4: { min: 500_000, max: 20_000_000 },
 };
-export interface Montos { renta?: number; pie?: number; deudas?: number; cuota?: number }
+/** `edad` (años, la pregunta propia desde el 01-dic-2026) y `renta2` (la renta líquida de quien suma, en pesos). */
+export interface Montos { renta?: number; pie?: number; deudas?: number; cuota?: number; edad?: number; renta2?: number }
 export const CHIPS_PREAPROBACION = [
   { id: "tengo", texto: "Sí" },
   { id: "tramite", texto: "En trámite" },
@@ -110,8 +113,13 @@ export interface Numeros {
   preaprobado: Preaprobado;
   /** Cuánto podría poner al mes para el pie (obligatoria con «Lo pagaría en cuotas»; opcional al ajustar). */
   cuota?: IdCuota;
-  /** Los montos escritos en los chips abiertos (opcionales). */
+  /** Los montos escritos (desde el 01-dic-2026, en cualquier tramo: el chip es el atajo y el monto manda). */
   montos?: Montos;
+  /** Cuánto financia el banco (Parte A): 80 % si no lo dice. */
+  financiamiento?: Financiamiento;
+  /** Compra solo o suma la renta de alguien (01-dic-2026). Con «dos», `montos.renta2` y `tipoRenta2` son obligatorios. */
+  compra?: "solo" | "dos";
+  tipoRenta2?: TipoRenta;
 }
 /** Las seis preguntas de siempre (la cuota y los montos no cuentan en «N de 6»). */
 export const PREGUNTAS_NUMEROS = ["renta", "tipoRenta", "edad", "pie", "deudas", "preaprobado"] as const;
@@ -123,7 +131,9 @@ export function numerosValidos(n: Partial<Record<keyof Numeros, unknown>> | null
   if (!n) return false;
   const cuotaOk = n.cuota == null || !!de(CHIPS_CUOTA, String(n.cuota));
   return !!de(CHIPS_RENTA, String(n.renta)) && !!de(CHIPS_TIPO_RENTA, String(n.tipoRenta)) && !!de(CHIPS_EDAD, String(n.edad))
-    && pieListo(n as Partial<Numeros>) && cuotaOk && !!de(CHIPS_DEUDAS, String(n.deudas)) && !!de(CHIPS_PREAPROBACION, String(n.preaprobado));
+    && pieListo(n as Partial<Numeros>) && cuotaOk && !!de(CHIPS_DEUDAS, String(n.deudas)) && !!de(CHIPS_PREAPROBACION, String(n.preaprobado))
+    && (n.financiamiento == null || (FINANCIAMIENTOS as readonly unknown[]).includes(n.financiamiento))
+    && (n.compra !== "dos" || (!!de(CHIPS_TIPO_RENTA, String(n.tipoRenta2)) && typeof (n.montos as Montos | undefined)?.renta2 === "number" && ((n.montos as Montos).renta2 ?? 0) > 0));
 }
 
 /** ¿EL PIE ESTÁ COMPLETO? Un tramo; «< UF 300» con su monto de 1 a 299 (01-dic-2026: sin él, alguien con UF 250 quedaba sin deptos);
@@ -143,17 +153,43 @@ export function montosLimpios(m: unknown, chips?: Partial<Record<ClaveMonto, unk
   const out: Montos = {};
   for (const k of ["renta", "pie", "deudas", "cuota"] as const) {
     const v = (m as Record<string, unknown>)[k];
-    if (chips && !(ABIERTOS[k] as readonly string[]).includes(String(chips[k]))) continue;
+    // Desde el 01-dic-2026 el monto vale en cualquier tramo: se guarda si cae en el del chip elegido (sin chip, como antes).
+    const r = chips ? rangoDeChip(k, String(chips[k])) : null;
+    if (chips && (!r || typeof v !== "number" || v < r.min || v > r.max)) continue;
     if (typeof v === "number" && Number.isFinite(v) && v >= 0) out[k] = Math.round(v);
   }
+  // La edad (la pregunta propia) y la renta de quien suma.
+  const edad = (m as Record<string, unknown>).edad, renta2 = (m as Record<string, unknown>).renta2;
+  if (typeof edad === "number" && Number.isFinite(edad) && edad >= 18 && edad <= 100) out.edad = Math.round(edad);
+  if (typeof renta2 === "number" && Number.isFinite(renta2) && renta2 > 0 && renta2 <= 100_000_000) out.renta2 = Math.round(renta2);
   return Object.keys(out).length ? out : undefined;
 }
 
-/** El valor de una pregunta: el monto escrito si el chip es abierto y el monto cae en su rango; si no, el valor del chip. */
+/** El valor de una pregunta: el monto escrito si cae en el rango de su chip; si no, el valor del chip. Desde el 01-dic-2026 la persona
+ *  escribe el monto directo y el chip se deduce de él (chipDeMonto), así que el monto manda en cualquier tramo, no solo en los abiertos. */
+const LISTAS = { renta: CHIPS_RENTA, pie: CHIPS_PIE, deudas: CHIPS_DEUDAS, cuota: CHIPS_CUOTA } as const;
+export function rangoDeChip(k: ClaveMonto, id: string): { min: number; max: number } | null {
+  if (RANGO_MONTO[id]) return RANGO_MONTO[id];
+  const xs = LISTAS[k] as ReadonlyArray<{ id: string; valor: number }>;
+  const i = xs.findIndex((x) => x.id === id);
+  if (i < 0) return null;
+  const min = i === 0 ? 0 : xs[i].valor;
+  return { min, max: i + 1 < xs.length ? xs[i + 1].valor - 1 : Number.MAX_SAFE_INTEGER };
+}
+/** El chip que corresponde a un monto escrito (el tramo que lo contiene). */
+export function chipDeMonto(k: ClaveMonto, monto: number): string | null {
+  const xs = LISTAS[k] as ReadonlyArray<{ id: string; valor: number }>;
+  for (const x of xs) { const r = rangoDeChip(k, x.id); if (r && monto >= r.min && monto <= r.max) return x.id; }
+  return null;
+}
 function valorDe(k: ClaveMonto, id: string, valorChip: number, montos: Montos | undefined): number {
   const m = montos?.[k];
-  const r = RANGO_MONTO[id];
-  return (ABIERTOS[k] as readonly string[]).includes(id) && r && m != null && m >= r.min && m <= r.max ? m : valorChip;
+  const r = rangoDeChip(k, id);
+  return r && m != null && m >= r.min && m <= r.max ? m : valorChip;
+}
+/** El chip de edad que corresponde a una edad escrita. */
+export function chipDeEdad(edad: number): IdEdad {
+  return (CHIPS_EDAD.find((c, i) => edad <= c.edadMax || i === CHIPS_EDAD.length - 1) ?? CHIPS_EDAD[CHIPS_EDAD.length - 1]).id;
 }
 
 /** El plazo que la edad permite: edad + plazo ≤ 75 con la edad más alta del rango, tope 30, en pasos de 5 años. */
@@ -174,6 +210,8 @@ export type Limita = "pie" | "renta" | "deudas";
 export interface Capacidad {
   /** El camino con que se calculó el pie (hoy, siempre «usado»). */
   camino: Camino;
+  /** Cuánto financia el banco (Parte A): 80, 85 o 90 %. */
+  financiamiento: Financiamiento;
   /** Hasta cuánto puede comprar, en UF, redondeado hacia abajo a 10 (se muestra «hasta aprox.»): el menor de los dos topes. 0 si las
    *  deudas no dejan cuota. */
   topeUF: number;
@@ -214,15 +252,22 @@ const abajo10 = (x: number) => Math.max(0, Math.floor(x / 10) * 10);
 /** `rentas`: cuántas rentas iguales a la suya (2 = «con una segunda renta igual a la tuya», asesoría e2, 30-nov-2026). Las deudas y el
  *  pie no cambian. */
 export function capacidad(n: Numeros, cfg: { tasaPct: number; uf: number }, camino: Camino = CAMINO_DE_HOY, rentas: 1 | 2 = 1): Capacidad {
-  const renta = valorDe("renta", n.renta, de(CHIPS_RENTA, n.renta)!.valor, n.montos) * rentas;
+  const rentaPropia = valorDe("renta", n.renta, de(CHIPS_RENTA, n.renta)!.valor, n.montos);
+  // La segunda renta (01-dic-2026): la de quien suma, con su tipo; `rentas: 2` (la herramienta del chat) sigue suponiendo una igual.
+  const renta2 = n.compra === "dos" && n.montos?.renta2 ? n.montos.renta2 : 0;
+  const renta = rentaPropia * rentas + renta2;
   const deudas = valorDe("deudas", n.deudas, de(CHIPS_DEUDAS, n.deudas)!.valor, n.montos);
-  const { rango, plazo } = edadDeChip(n.edad);
-  const cr = creditoPorRentaRegla({ rentaCLP: renta, tipoRenta: n.tipoRenta, otrasCuotasCLP: deudas, plazoAnios: plazo, tasaPct: cfg.tasaPct, uf: cfg.uf });
+  // La edad escrita da el plazo exacto (edad + plazo ≤ 75); sin ella, el chip (con la edad más alta de su rango).
+  const { rango } = edadDeChip(n.edad);
+  const plazo = typeof n.montos?.edad === "number" && n.montos.edad >= 18 ? plazoDeEdad(n.montos.edad) : edadDeChip(n.edad).plazo;
+  const financiamiento: Financiamiento = n.financiamiento ?? FINANCIAMIENTO_POR_DEFECTO;
+  const listaRentas = [{ rentaCLP: rentaPropia * rentas, tipoRenta: n.tipoRenta }, ...(renta2 ? [{ rentaCLP: renta2, tipoRenta: n.tipoRenta2 ?? "contrato" }] : [])];
+  const cr = creditoPorRentaRegla({ rentas: listaRentas, otrasCuotasCLP: deudas, plazoAnios: plazo, tasaPct: cfg.tasaPct, uf: cfg.uf });
   const chipPie = de(CHIPS_PIE, n.pie);
   const pieUF = chipPie ? valorDe("pie", n.pie, chipPie.valor, n.montos) : 0;
   const chipCuota = n.cuota ? de(CHIPS_CUOTA, n.cuota) : null;
   const cuotaPieCLP = chipCuota ? valorDe("cuota", chipCuota.id, chipCuota.valor, n.montos) : null;
-  const t = topesDeCompra({ pieUF, creditoUF: cr.creditoUF, camino });
+  const t = topesDeCompra({ pieUF, creditoUF: cr.creditoUF, camino, piePct: piePctDe(financiamiento) });
   const sinCuota = cr.creditoUF <= 0;
   const topeRenta = sinCuota ? 0 : abajo10(t.topeRentaUF ?? 0);
   const topePie = abajo10(t.topePieUF ?? 0);
@@ -235,10 +280,11 @@ export function capacidad(n: Numeros, cfg: { tasaPct: number; uf: number }, cami
   const creditoUsadoUF = Math.max(0, Math.min(cr.creditoUF, topeUF + gastosUF - pieUF));
   const dividendo = cuota(creditoUsadoUF * cfg.uf, cfg.tasaPct, plazo);
   return {
-    camino, topeUF, topeRentaUF: topeRenta, topePieUF: topePie,
+    camino, financiamiento, topeUF, topeRentaUF: topeRenta, topePieUF: topePie,
     limita, pieUF, cuotaPieCLP, topeSinDeudasUF: sinDeudas != null && sinDeudas > topeUF ? sinDeudas : null,
     porRentaUF: topeRenta, creditoUF: abajo10(cr.creditoUF), porPieUF: topePie,
-    plazo, rangoEdad: rango, tasaPct: cfg.tasaPct, rentaCLP: renta, rentaComputableCLP: Math.round(cr.rentaComputableCLP), rentaComputablePct: RENTA_COMPUTABLE_PCT[n.tipoRenta],
+    plazo, rangoEdad: rango, tasaPct: cfg.tasaPct, rentaCLP: renta, rentaComputableCLP: Math.round(cr.rentaComputableCLP),
+    rentaComputablePct: renta > 0 ? Math.round((cr.rentaComputableCLP / renta) * 100) : RENTA_COMPUTABLE_PCT[n.tipoRenta],
     cargaMaxPct: cr.cargaMaxPct, deudasCLP: deudas, cuotaMaxCLP: Math.round(cr.cuotaMaxCLP), dividendoCLP: Math.round(dividendo),
     cargaPct: cr.rentaComputableCLP > 0 ? Math.round(((dividendo + deudas) / cr.rentaComputableCLP) * 100) : 0,
   };

@@ -65,11 +65,12 @@ export function creditoDeCuota(cuotaCLP: number, tasaPct: number, plazoAnios: nu
 
 export interface CreditoPorRenta { creditoUF: number; cuotaMaxCLP: number; rentaComputableCLP: number; cargaMaxPct: number; limitanDeudas: boolean }
 
-/** El crédito que cabe en la renta. */
-export function creditoPorRentaRegla(p: { rentaCLP: number; tipoRenta?: TipoRenta; otrasCuotasCLP?: number; plazoAnios?: number; tasaPct: number; uf: number }): CreditoPorRenta {
-  const tipo = p.tipoRenta ?? "contrato";
-  const rentaComp = (p.rentaCLP * RENTA_COMPUTABLE_PCT[tipo]) / 100;
-  const cargaMax = CARGA_MAX_PCT[tipo];
+/** El crédito que cabe en la renta. Con `rentas` (dos personas que suman renta, 01-dic-2026, decisión de Fabrizio): cada renta se cuenta
+ *  con su tipo y se suman; la carga es la de contrato (40 %) si alguna tiene contrato, y 35 % solo si todas son solo boletas. */
+export function creditoPorRentaRegla(p: { rentaCLP?: number; tipoRenta?: TipoRenta; rentas?: ReadonlyArray<{ rentaCLP: number; tipoRenta: TipoRenta }>; otrasCuotasCLP?: number; plazoAnios?: number; tasaPct: number; uf: number }): CreditoPorRenta {
+  const rentas = p.rentas?.length ? p.rentas : [{ rentaCLP: p.rentaCLP ?? 0, tipoRenta: p.tipoRenta ?? "contrato" }];
+  const rentaComp = rentas.reduce((s, r) => s + (Math.max(0, r.rentaCLP) * RENTA_COMPUTABLE_PCT[r.tipoRenta]) / 100, 0);
+  const cargaMax = rentas.some((r) => r.tipoRenta !== "boletas") ? CARGA_MAX_PCT.contrato : CARGA_MAX_PCT.boletas;
   const porDividendo = (rentaComp * DIVIDENDO_MAX_PCT) / 100;
   const cuotaMax = Math.max(0, Math.min(porDividendo, (rentaComp * cargaMax) / 100 - Math.max(0, p.otrasCuotasCLP ?? 0)));
   const creditoUF = p.uf > 0 ? creditoDeCuota(cuotaMax, p.tasaPct, p.plazoAnios ?? PLAZO_MAX) / p.uf : 0;
@@ -87,9 +88,10 @@ export interface TopesDeCompra {
 }
 
 /** LOS DOS TOPES Y EL MENOR. `creditoUF` null = no se conoce la renta (solo pie). */
-export function topesDeCompra(p: { pieUF: number | null; creditoUF: number | null; camino?: Camino }): TopesDeCompra {
+export function topesDeCompra(p: { pieUF: number | null; creditoUF: number | null; camino?: Camino; piePct?: number }): TopesDeCompra {
   const c = CAMINOS[p.camino ?? CAMINO_DE_HOY];
-  const g = c.gastosPct / 100, f = c.piePct / 100;
+  // `piePct` (Parte A, 01-dic-2026): el pie del tramo según el financiamiento (20 % con 80, 15 % con 85, 10 % con 90).
+  const g = c.gastosPct / 100, f = (p.piePct ?? c.piePct) / 100;
   const pie = p.pieUF == null ? null : Math.max(0, p.pieUF);
   const topePie = pie == null ? null : pie / (f + g);
   const topeRenta = p.creditoUF == null ? null : pie == null ? p.creditoUF / (1 - f) : (pie + p.creditoUF) / (1 + g);
@@ -97,6 +99,26 @@ export function topesDeCompra(p: { pieUF: number | null; creditoUF: number | nul
   if (topeRenta == null) return { topeRentaUF: null, topePieUF: topePie, topeUF: topePie!, limita: "pie" };
   if (topePie == null) return { topeRentaUF: topeRenta, topePieUF: null, topeUF: topeRenta, limita: "renta" };
   return { topeRentaUF: topeRenta, topePieUF: topePie, topeUF: Math.min(topePie, topeRenta), limita: topePie <= topeRenta ? "pie" : "renta" };
+}
+
+/** LOS TRAMOS DE PIE (Parte A, 01-dic-2026, decisión de Fabrizio): con financiamiento 80 % el pie es 20 %; con 85 %, 15 %; con 90 %, 10 %. */
+export const FINANCIAMIENTOS = [80, 85, 90] as const;
+export type Financiamiento = (typeof FINANCIAMIENTOS)[number];
+export const FINANCIAMIENTO_POR_DEFECTO: Financiamiento = 80;
+export const piePctDe = (f: Financiamiento): number => 100 - f;
+
+/** EL TRAMO CON QUE SE EVALÚA UN DEPTO (regla por depto de la Parte A): la persona pone el pie más alto que puede; el depto va con el tramo
+ *  más alto que su pie cubre (pie + gastos), 20 %, si no 15 % (con financiamiento 85 o 90), si no 10 % (con 90), y solo si el crédito
+ *  que falta cabe en la renta. Un depto que alcanza al 20 % queda en el 20: con más financiamiento el conteo nunca baja. null si no alcanza. */
+export function tramoDelDepto(p: { precioUF: number; pieUF: number; creditoUF: number | null; financiamiento: Financiamiento; camino?: Camino }): 20 | 15 | 10 | null {
+  const g = CAMINOS[p.camino ?? CAMINO_DE_HOY].gastosPct / 100;
+  const tramos = ([20, 15, 10] as const).filter((t) => t >= piePctDe(p.financiamiento));
+  for (const t of tramos) {
+    const pieOk = p.pieUF >= p.precioUF * (t / 100 + g);
+    const creditoOk = p.creditoUF == null || p.creditoUF >= p.precioUF * (1 - t / 100);
+    if (pieOk && creditoOk) return t;
+  }
+  return null;
 }
 
 /** El pie (con los gastos) que hace falta para comprar a un precio. */

@@ -5,6 +5,8 @@
 import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import * as Estandar from "../../../src/lib/avisos/estandar-deptos";
+import * as Regla from "../../../src/lib/tope/regla";
+import * as Cap from "../../../src/lib/asesoria/capacidad";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
@@ -29,6 +31,47 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     const relleno = leer("scripts/rellenar-pies-menores.ts");
     if (!relleno || !/--seco/.test(relleno) || !/\.eq\("evaluado_at", f\.evaluado_at\)/.test(relleno) || !/HORAS_DEL_CRON/.test(relleno)) F("1 · falta el relleno por tandas (seco, sin pisar lo que el cron reevaluó y fuera de la hora del cron)");
     if (/veredicto_20_15|score_20_15/.test(relleno)) F("1 · el relleno de los pies menores toca las columnas de los plazos cortos");
+
+    // ── 2 · EL MOTOR DEL TOPE (Parte A y las dos rentas; decisiones de Fabrizio del 01-dic-2026) ──
+    const R = Regla as unknown as Record<string, any>;
+    const C = Cap as unknown as Record<string, any>;
+    // 2.1 · El pie por tramo: con financiamiento 90 %, el tope por pie es pie ÷ (10 % + gastos).
+    const t20 = R.topesDeCompra({ pieUF: 600, creditoUF: null });
+    const t10 = R.topesDeCompra({ pieUF: 600, creditoUF: null, piePct: 10 });
+    if (Math.round(t20.topePieUF) !== 2513 || Math.round(t10.topePieUF) !== Math.round(600 / (0.10 + 0.0388))) F("2.1 · el tope por pie no cambia con el tramo de pie");
+    // 2.2 · El tramo de cada depto: el más alto que el pie cubre (20, si no 15 con 85 % o 90 %, si no 10 con 90 %), y el crédito alcanza.
+    const tr = R.tramoDelDepto;
+    if (typeof tr !== "function") F("2.2 · no existe tramoDelDepto");
+    else {
+      const c = { pieUF: 600, creditoUF: 5000 };
+      if (tr({ precioUF: 2400, ...c, financiamiento: 80 }) !== 20) F("2.2 · un depto que alcanza al 20 % no queda en el 20");
+      if (tr({ precioUF: 2400, ...c, financiamiento: 90 }) !== 20) F("2.2 · un depto que alcanza al 20 % cambia de tramo con más financiamiento (el conteo bajaría)");
+      if (tr({ precioUF: 3100, ...c, financiamiento: 80 }) !== null) F("2.2 · con 80 % entra un depto que el pie no cubre");
+      if (tr({ precioUF: 3100, ...c, financiamiento: 85 }) !== 15) F("2.2 · con 85 % no entra al 15 % un depto que el pie cubre al 15");
+      if (tr({ precioUF: 4200, ...c, financiamiento: 85 }) !== null || tr({ precioUF: 4200, ...c, financiamiento: 90 }) !== 10) F("2.2 · el 10 % no es solo con 90 %");
+      if (tr({ precioUF: 4200, pieUF: 600, creditoUF: 3000, financiamiento: 90 }) !== null) F("2.2 · entra un depto cuyo crédito no cabe en la renta");
+    }
+    // 2.3 · Las dos rentas: cada una con su tipo (contrato 100 %, boletas 70 %), sumadas; carga 40 % si alguno tiene contrato, 35 % solo boletas.
+    const dos = R.creditoPorRentaRegla({ rentas: [{ rentaCLP: 2_000_000, tipoRenta: "contrato" }, { rentaCLP: 1_000_000, tipoRenta: "boletas" }], plazoAnios: 30, tasaPct: 4.1, uf: 41_000 });
+    if (Math.round(dos.rentaComputableCLP) !== 2_700_000 || dos.cargaMaxPct !== 40) F("2.3 · las dos rentas no se cuentan cada una con su tipo (o la carga no es 40 % con un contrato)");
+    const soloBoletas = R.creditoPorRentaRegla({ rentas: [{ rentaCLP: 1_000_000, tipoRenta: "boletas" }, { rentaCLP: 1_000_000, tipoRenta: "boletas" }], plazoAnios: 30, tasaPct: 4.1, uf: 41_000 });
+    if (soloBoletas.cargaMaxPct !== 35) F("2.3 · con solo boletas la carga no es 35 %");
+    // 2.4 · La asesoría: el monto escrito manda en cualquier tramo; la edad exacta da el plazo; el financiamiento y la segunda renta entran.
+    const base = { renta: "r2", tipoRenta: "contrato", edad: "e2", pie: "p3", deudas: "d0", preaprobado: "no" };
+    const cfg = { tasaPct: 4.1, uf: 41_000 };
+    const conMonto = C.capacidad({ ...base, montos: { renta: 2_000_000, pie: 750 } }, cfg);
+    if (conMonto.rentaCLP !== 2_000_000 || conMonto.pieUF !== 750) F("2.4 · el monto escrito no manda en un tramo cerrado");
+    const conEdad = C.capacidad({ ...base, edad: "e4", montos: { edad: 50 } }, cfg);
+    if (conEdad.plazo !== 25) F("2.4 · la edad exacta no da el plazo (50 años → 25)");
+    const fin90 = C.capacidad({ ...base, financiamiento: 90 }, cfg);
+    const fin80 = C.capacidad(base, cfg);
+    if (!(fin90.topePieUF > fin80.topePieUF) || fin90.financiamiento !== 90 || fin80.financiamiento !== 80) F("2.4 · el financiamiento no entra al tope (o no queda en 80 % por defecto)");
+    const conDos = C.capacidad({ ...base, compra: "dos", tipoRenta2: "contrato", montos: { renta2: 1_500_000 } }, cfg);
+    if (!(conDos.topeRentaUF > fin80.topeRentaUF) || conDos.rentaCLP !== 1_500_000 + 1_500_000) F("2.4 · la segunda renta no suma");
+    if (C.numerosValidos({ ...base, compra: "dos" })) F("2.4 · «sumo la renta de alguien» pasa sin la renta del otro");
+    // 2.5 · El servidor guarda lo escrito: el monto de un tramo cerrado si cae en él, la edad y la renta del otro (y nada fuera de rango).
+    const ml = C.montosLimpios({ renta: 2_000_000, pie: 5_000, edad: 41, renta2: 900_000 }, { renta: "r2", pie: "p3" });
+    if (ml?.renta !== 2_000_000 || ml?.pie !== undefined || ml?.edad !== 41 || ml?.renta2 !== 900_000) F("2.5 · montosLimpios no guarda lo escrito en un tramo cerrado, la edad o la renta del otro (o guarda un monto fuera de su tramo)");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }
