@@ -50,6 +50,11 @@ def resumen(x):
             k = f"{tipo}_{h}"
             out[k] = cifras(sel.anual)
             out[k]["por_inicio"] = {f"{a}-{b}": cifras(sel[sel.a.between(a, b)].anual) for a, b in EPOCAS[h]}
+            if h == "5":
+                # Ventanas largas para el diferencial de la comuna (anexo 8): todos los pares a 5 años que
+                # empiezan desde 2016, y desde 2019 (la prueba de estrés).
+                out[k]["desde_2016"] = cifras(sel[sel.a >= 2016].anual)
+                out[k]["desde_2019"] = cifras(sel[sel.a >= 2019].anual)
     return out
 
 filas = []
@@ -78,6 +83,8 @@ doc = {
         "muestra": "con menos de 30 pares la cifra no es confiable",
         "por_inicio": "la misma cifra según el año de la primera venta del par; la plusvalía depende mucho de "
                       "la época, y el total mezcla el alza de 2010-2018 con el estancamiento posterior",
+        "desde_2016": "solo a 5 años: todos los pares que empiezan en 2016 o después (2016-2021)",
+        "desde_2019": "solo a 5 años: todos los pares que empiezan en 2019 o después (2019-2021)",
         "sin_monto": "antes de 2010 más de la mitad de las ventas no trae monto, así que casi no hay pares "
                      "que empiecen antes de 2010",
     },
