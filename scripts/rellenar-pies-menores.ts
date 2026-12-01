@@ -63,9 +63,13 @@ async function main() {
     // evaluado_at viaja como el TEXTO que devolvió la base (nunca por un Date: el filtro lo compara exacto).
     for (let i = 0; !SECO && i < calc.length; i += A_LA_VEZ) {
       const r = await Promise.all(calc.slice(i, i + A_LA_VEZ).map(async ({ f, e }) => {
-        const { data: d, error: e2 } = await sb.from("avisos_evaluados").update(e).eq("aviso_id", f.id).eq("evaluado_at", f.evaluado_at).select("aviso_id");
-        if (e2) throw new Error(`update ${f.id}: ${e2.message}`);
-        return (d ?? []).length;
+        // Un fallo de red pasajero se reintenta una vez (01-dic-2026: «fetch failed» a las 17.000 filas).
+        for (let intento = 0; ; intento++) {
+          const { data: d, error: e2 } = await sb.from("avisos_evaluados").update(e).eq("aviso_id", f.id).eq("evaluado_at", f.evaluado_at).select("aviso_id");
+          if (!e2) return (d ?? []).length;
+          if (intento >= 2) throw new Error(`update ${f.id}: ${e2.message}`);
+          await new Promise((ok) => setTimeout(ok, 1500));
+        }
       }));
       for (const n of r) { if (n) escritas++; else cambiaron++; }
     }
