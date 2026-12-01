@@ -7,6 +7,7 @@ import { join } from "node:path";
 import * as Estandar from "../../../src/lib/avisos/estandar-deptos";
 import * as Regla from "../../../src/lib/tope/regla";
 import * as Cap from "../../../src/lib/asesoria/capacidad";
+import * as Fin from "../../../src/lib/asesoria/financiamiento";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
@@ -50,6 +51,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       if (tr({ precioUF: 3100, ...c, financiamiento: 85 }) !== 15) F("2.2 · con 85 % no entra al 15 % un depto que el pie cubre al 15");
       if (tr({ precioUF: 4200, ...c, financiamiento: 85 }) !== null || tr({ precioUF: 4200, ...c, financiamiento: 90 }) !== 10) F("2.2 · el 10 % no es solo con 90 %");
       if (tr({ precioUF: 4200, pieUF: 600, creditoUF: 3000, financiamiento: 90 }) !== null) F("2.2 · entra un depto cuyo crédito no cabe en la renta");
+      // El crédito que falta es precio + gastos menos TODO el pie que pone (como el tope por renta): con UF 820 de pie y UF 3.550 de crédito, UF 4.200 al 15 % entra.
+      if (tr({ precioUF: 4200, pieUF: 820, creditoUF: 3550, financiamiento: 85 }) !== 15) F("2.2 · el crédito se mide con el pie mínimo del tramo y no con todo el pie que pone");
     }
     // 2.3 · Las dos rentas: cada una con su tipo (contrato 100 %, boletas 70 %), sumadas; carga 40 % si alguno tiene contrato, 35 % solo boletas.
     const dos = R.creditoPorRentaRegla({ rentas: [{ rentaCLP: 2_000_000, tipoRenta: "contrato" }, { rentaCLP: 1_000_000, tipoRenta: "boletas" }], plazoAnios: 30, tasaPct: 4.1, uf: 41_000 });
@@ -72,6 +75,25 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // 2.5 · El servidor guarda lo escrito: el monto de un tramo cerrado si cae en él, la edad y la renta del otro (y nada fuera de rango).
     const ml = C.montosLimpios({ renta: 2_000_000, pie: 5_000, edad: 41, renta2: 900_000 }, { renta: "r2", pie: "p3" });
     if (ml?.renta !== 2_000_000 || ml?.pie !== undefined || ml?.edad !== 41 || ml?.renta2 !== 900_000) F("2.5 · montosLimpios no guarda lo escrito en un tramo cerrado, la edad o la renta del otro (o guarda un monto fuera de su tramo)");
+
+    // ── 3 · EL CONTEO CON MÁS FINANCIAMIENTO (regla por depto) ──
+    // Medido el 01-dic-2026 con 17.379 filas: ningún depto es Comprar al 15 % o al 10 % sin serlo al 20 %. Los candidatos son los Comprar de
+    // hoy; cada uno lleva su marca (1 = Comprar al 15 %, 2 = al 10 %) y entra con el tramo que el pie cubre.
+    const FN = Fin as unknown as Record<string, any>;
+    if (typeof FN.alcanzaDepto !== "function") F("3 · no existe alcanzaDepto");
+    else {
+      const cap80 = { pieUF: 600, creditoUF: 5000, financiamiento: 80, topeUF: 2510 };
+      const cap90 = { pieUF: 600, creditoUF: 5000, financiamiento: 90, topeUF: 4320 };
+      if (!FN.alcanzaDepto(2400, cap80, undefined) || FN.alcanzaDepto(2512, cap80, 3)) F("3 · con 80 % no es la regla de siempre (precio bajo el tope)");
+      if (!FN.alcanzaDepto(2400, cap90, undefined) || !FN.alcanzaDepto(2400, cap90, 1)) F("3 · un depto que alcanza al 20 % deja de contar con más financiamiento (el conteo bajaría)");
+      if (FN.alcanzaDepto(3100, cap90, undefined) || FN.alcanzaDepto(3100, cap90, 2) || !FN.alcanzaDepto(3100, cap90, 1)) F("3 · al 15 % entra sin ser Comprar al 15 % (o no entra siéndolo)");
+      if (FN.alcanzaDepto(4200, cap90, 1) || !FN.alcanzaDepto(4200, cap90, 2)) F("3 · al 10 % entra sin ser Comprar al 10 % (o no entra siéndolo)");
+    }
+    const ts = leer("src/lib/asesoria/tramos-servidor.ts");
+    if (!/\.or\("veredicto_15\.eq\.COMPRAR,veredicto_10\.eq\.COMPRAR"\)/.test(ts) || !/\.order\("aviso_id"\)/.test(ts) || !/\.range\(/.test(ts)) F("3 · las marcas no se leen paginadas (PostgREST corta en 1.000) con veredicto_15 / veredicto_10");
+    if (/_20_15/.test(ts)) F("3 · las marcas leen las columnas de los plazos cortos");
+    const rt = leer("src/app/api/asesoria/tramos/route.ts");
+    if (!/accesoAsesoriaDe/.test(rt) || !/status: 404/.test(rt) || !/universoAsesoria\(\)/.test(rt) || /precio/i.test(rt.replace(/\/\/[^\n]*/g, ""))) F("3 · la ruta de las marcas no se cierra sin acceso, no se limita a los Comprar de hoy o deja viajar precios");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

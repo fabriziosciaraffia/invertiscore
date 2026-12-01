@@ -115,7 +115,8 @@ export function tramoDelDepto(p: { precioUF: number; pieUF: number; creditoUF: n
   const tramos = ([20, 15, 10] as const).filter((t) => t >= piePctDe(p.financiamiento));
   for (const t of tramos) {
     const pieOk = p.pieUF >= p.precioUF * (t / 100 + g);
-    const creditoOk = p.creditoUF == null || p.creditoUF >= p.precioUF * (1 - t / 100);
+    // El crédito que falta: el precio y los gastos menos TODO el pie que pone (la misma cuenta del tope por renta).
+    const creditoOk = p.creditoUF == null || p.creditoUF >= p.precioUF * (1 + g) - p.pieUF;
     if (pieOk && creditoOk) return t;
   }
   return null;
