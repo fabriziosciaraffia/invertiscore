@@ -878,7 +878,9 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (cupoUsado([{ origen: "franco", estado: "opcion" }, { origen: "franco", estado: "elegido" }, { origen: "franco", estado: "descartado" }, { origen: "mapa", estado: "elegido" }, { origen: "entrada", estado: "elegido" }]) !== 2) F("12a · el cupo cuenta lo sumado desde el mapa, el de entrada o lo descartado (o no cuenta lo elegido)");
       const ps = codigo("src/lib/invierte-v2/perfil-servidor.ts");
       const calc = ps.slice(ps.indexOf("export async function calcularOpciones"), ps.indexOf("// ── LA ELECCIÓN"));
-      if (!/admin\.rpc\("invierte_alternativas", \{ p_aviso: p\.aviso, p_modo: p\.modo, p_tope: p\.tope, p_comunas: null, p_excluir: p\.excluir, p_max: p\.cuantas \}\)/.test(ps)) F("12a · las alternativas no salen de la función con «¿Dónde buscamos?», el tope, la exclusión y el cupo");
+      // ⚠ ACTA (02-dic-2026, etapa 1 bis «el puente del perfil»): «metro» (el «Cerca del metro» del chat) no lo conoce la función SQL; el modo
+      // pasa por modoAlternativas (puente-perfil.ts), que lo busca como «cerca». Lo fija además el tier PUENTE-PERFIL §4.3.
+      if (!/admin\.rpc\("invierte_alternativas", \{ p_aviso: p\.aviso, p_modo: modoAlternativas\(p\.modo\), p_tope: p\.tope, p_comunas: null, p_excluir: p\.excluir, p_max: p\.cuantas \}\)/.test(ps)) F("12a · las alternativas no salen de la función con «¿Dónde buscamos?», el tope, la exclusión y el cupo");
       // ⚠ ACTA (20-nov-2026, decisión de Fabrizio): las alternativas quedan fijas; se piden todas solo en la primera búsqueda tras guardar el perfil, y
       // después solo para reemplazar las que dejaron de valer (§14c).
       if (!/const cuantas = Math\.min\(cuantasPedir\(elegidasFranco\.length \+ opcionesValidas\.length\), buscarTodas \? MAX_RECOMENDADOS : descartar\.length\);/.test(calc) || !/modo: perfil\.donde, tope, excluir, cuantas/.test(calc)) F("12a · se piden alternativas sin descontar las que ya cuentan (las elegidas y las opciones vigentes)");
@@ -889,10 +891,12 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!/if \(previo\) await admin\.from\(T_DEPTOS\)\.update\(\{ estado: "descartado", updated_at: [^}]*\}\)\.eq\("user_id", user\.id\)\.eq\("origen", "franco"\)\.eq\("estado", "opcion"\);/.test(ps)) F("12a · un perfil nuevo no descarta las opciones de Franco que no eligió");
 
       // 12b · «¿Dónde buscamos?» reemplaza a «Comunas»: Cerca de este (marcado), En toda la comuna, Donde más convenga.
-      if (JSON.stringify(DONDES) !== '["cerca","comuna","convenga"]' || PERFIL_COPY.p1.donde !== "¿Dónde buscamos?" || PERFIL_COPY.p1.dondes.cerca !== "Cerca de este" || PERFIL_COPY.p1.dondes.comuna !== "En toda la comuna" || PERFIL_COPY.p1.dondes.convenga !== "Donde más convenga") F("12b · «¿Dónde buscamos?» no dice lo de la lámina");
+      // ⚠ ACTA (02-dic-2026, etapa 1 bis): DONDES suma «metro» («Cerca del metro», del chat); el formulario sigue mostrando los tres de la lámina
+      // y el cuarto solo a quien lo eligió (abajo, el <Chips> filtrado).
+      if (JSON.stringify(DONDES) !== '["cerca","comuna","convenga","metro"]' || (PERFIL_COPY.p1.dondes as Record<string, string>).metro !== "Cerca del metro" || PERFIL_COPY.p1.donde !== "¿Dónde buscamos?" || PERFIL_COPY.p1.dondes.cerca !== "Cerca de este" || PERFIL_COPY.p1.dondes.comuna !== "En toda la comuna" || PERFIL_COPY.p1.dondes.convenga !== "Donde más convenga") F("12b · «¿Dónde buscamos?» no dice lo de la lámina");
       if (PERFIL_COPY.p1.dondeLinea("cerca", "Ñuñoa") !== "Cerca del depto que elegiste en Ñuñoa, y parecidos en tamaño.") F("12b · la línea de «Cerca de este» no es la de la lámina");
       const pf = codigo("src/components/invierte-v2/PerfilForm.tsx");
-      if (!/<Chips opciones=\{DONDES\} etiquetas=\{P1\.dondes\}/.test(pf) || /data-inv2="comuna"/.test(pf) || !/comunas, donde, objetivo,/.test(pf)) F("12b · el perfil todavía pregunta las comunas, o no manda «¿Dónde buscamos?»");
+      if (!/<Chips opciones=\{inicial\.donde === "metro" \? DONDES : DONDES\.filter\(\(d\) => d !== "metro"\)\} etiquetas=\{P1\.dondes\}/.test(pf) || /data-inv2="comuna"/.test(pf) || !/comunas, donde, objetivo,/.test(pf)) F("12b · el perfil todavía pregunta las comunas, o no manda «¿Dónde buscamos?»");
       if (validarPerfil({ comunas: ["Ñuñoa"], donde: "convenga", objetivo: "arriendo", preocupaciones: [], preaprobado: "no", pieUF: 700, rentaCLP: 2000000 }).ok !== true || (validarPerfil({ comunas: ["Ñuñoa"], donde: "convenga", objetivo: "arriendo", preocupaciones: [], preaprobado: "no", pieUF: 700, rentaCLP: 2000000 }) as { pedido: { donde: string } }).pedido.donde !== "convenga") F("12b · «¿Dónde buscamos?» no llega al perfil guardado");
       if (!/comunas: pedido\.comunas, donde: pedido\.donde,/.test(ps)) F("12b · el perfil no guarda «¿Dónde buscamos?»");
 
@@ -924,7 +928,8 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!/\) : entrada \? \(\s*<p className="iv2-linea-chica iv2-res-solo" data-inv2="solo-elegido">\{A\.soloElegido\}<\/p>/.test(ele)) F("12e · sin alternativas no va solo el elegido con su línea");
       // ⚠ ACTA (19-nov-2026, Fabrizio): cuando ninguna alternativa supera al suyo, el subtítulo es «El tuyo es el mejor…» (§13e).
       // ⚠ ACTA (20-nov-2026, decisión de Fabrizio): con niveles mezclados, el subtítulo dice cuántas hay de cada uno (subtituloAlternativas, §14d).
-      if (!/data-inv2="subtitulo">\{ningunaSupera \? A\.tuyoMejor\(nivelDelBloque\(itemsNivel\.map\(\(x\) => x\.nivel\)\), entrada\?\.comuna \?\? null\) : subtituloAlternativas\(itemsNivel, p\.donde, entrada\?\.comuna \?\? null\)\}/.test(ele)) F("12e · el subtítulo no sale del nivel usado");
+      if (!/data-inv2="subtitulo">\{ningunaSupera \? A\.tuyoMejor\(nivelDelBloque\(itemsNivel\.map\(\(x\) => x\.nivel\)\), entrada\?\.comuna \?\? null\) : subtituloAlternativas\(itemsNivel, modoAlternativas\(p\.donde\), entrada\?\.comuna \?\? null\)\}/.test(ele)) F("12e · el subtítulo no sale del nivel usado");
+      // ⚠ ACTA (02-dic-2026, etapa 1 bis): el modo del subtítulo pasa por modoAlternativas, el mismo con que se pidieron («metro» = «cerca»).
       // ⚠ ACTA (19-nov-2026): Fabrizio aprobó los textos de «Lo que ve Franco»; esta regla pasa a la §13 (que exige que esté y
       // cómo). Lo que queda acá: el resultado no escribe la lectura a mano, la toma de LoQueVeFranco.
       if (/Lo que ve Franco|LO QUE VE FRANCO/.test(res12)) F("12e · el resultado escribe «Lo que ve Franco» a mano en vez de usar LoQueVeFranco");
