@@ -121,17 +121,17 @@ const DURACION = /\b(\d+|un|una|dos|tres|cuatro|cinco|seis|medio)\s+(años?|mes(
 const MONTO = /\$\s?\d|\bUF\s?\d|\d[\d.]*\s?(lucas|mil|millones?|palos)\b/i;
 const sabe = (x: unknown) => x != null && x !== "";
 const LA_CONTESTA: Array<[RegExp, (perfil: PerfilConversa, dicho: string, paso: string | undefined) => boolean]> = [
-  [/^¿Cuánto tienes hoy\?$/, (q, d) => sabe(q.pieUF) || /\bpie\b[^.?]{0,30}\b(UF\s?)?\d/i.test(d)],
+  [/^¿Cuánto tienes hoy\?$/, (q, d, paso) => sabe(q.pieUF) || /\bpie\b[^.?]{0,30}\b(UF\s?)?\d/i.test(d) || paso === "numeros"],
   [/^¿Hasta cuánto (quieres|puedes) poner/, (q, d, paso) => sabe(q.aporteCLP) || MONTO.test(d) || paso === "aporte"],
   [/^¿Pagas otras deudas al mes\?$/, (q, d, paso) => sabe(q.deudasCLP) || paso === "numeros"],
   [/^¿Cuánto pagas al mes en total por tus deudas\?$/, (q, d, paso) => sabe(q.deudasCLP) || MONTO.test(d) || paso === "numeros"],
   [/^¿Ya tienes alguna preaprobación\?$/, (q, d, paso) => sabe(q.preaprobado) || paso === "numeros"],
-  [/^¿Cuánto podrías poner al mes para el pie\?$/, (q, d) => sabe(q.cuotaCLP) || sabe(q.aporteCLP) || MONTO.test(d)],
+  [/^¿Cuánto podrías poner al mes para el pie\?$/, (q, d, paso) => sabe(q.cuotaCLP) || sabe(q.aporteCLP) || MONTO.test(d) || paso === "numeros"],
   [/^¿Hace cuánto trabajas con boletas\?$/, (q, d) => DURACION.test(d)],
   [/^¿En cuánto tiempo juntas/, (q, d) => DURACION.test(d)],
   [/^¿Cuánto pagas de dividendo/, (q, d) => MONTO.test(d)],
-  [/^¿Con quién sumarías renta/, (q) => q.compra === "dos" && sabe(q.renta2CLP)],
-  [/^¿Comprarías con alguien más\?$/, (q) => sabe(q.compra)],
+  [/^¿Con quién sumarías renta/, (q, d, paso) => (q.compra === "dos" && sabe(q.renta2CLP)) || paso === "numeros"],
+  [/^¿Comprarías con alguien más\?$/, (q, d, paso) => sabe(q.compra) || paso === "numeros"],
   [/^¿Sería tu primer depto para arrendar\?$/, (q) => sabe(q.experiencia)],
   [/^¿El depto lo quieres para arrendarlo\?$/, (q) => sabe(q.objetivo)],
   // Con la plusvalía por comuna apagada (prompt.ts › INTERRUPTORES), invitar a comparar comunas lleva justo a esa cifra.

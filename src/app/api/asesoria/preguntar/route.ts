@@ -15,7 +15,7 @@ import { anotarPregunta, topePreguntas } from "@/lib/franco-conversa/topes-servi
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/preguntar (Franco conversa, entrega 2, 01-dic-2026). «Pregúntale a Franco» en la asesoría: SOLO para los
 // dispositivos habilitados (modo lista: `acceso.prueba`); para los demás, 404. Con tope por dispositivo y por IP. La pregunta pasa por
-// sinDatos (correos, RUT y teléfonos fuera) y al modelo no viaja nada de la cuenta: solo los números de Tus números y las cifras del
+// sinDatos (correos, RUT y teléfonos fuera) y al modelo no viaja nada de la cuenta: solo los números que contestó en el chat y las cifras del
 // motor. Responde en líneas JSON: {t:"delta", texto} mientras llega, {t:"fin", visible, pregunta, reemplazada, contacto} al final, o {t:"error"}.
 // La pantalla manda el hilo del paso (a lo más 4 turnos, sin datos) y las preguntas de vuelta ya hechas, para no repetirlas (01-dic-2026).
 // `contacto`: Franco no tuvo respuesta firme o la pregunta es del proceso en pausa; la pantalla muestra el botón para escribir al equipo.
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
   const huella = huellaDeRequest(request);
   const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user?.id ?? null });
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
-  const b = (await request.json().catch(() => ({}))) as { pregunta?: unknown; paso?: unknown; numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; hechas?: unknown; historial?: unknown; experiencia?: unknown; objetivo?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { pregunta?: unknown; paso?: unknown; numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; hechas?: unknown; historial?: unknown; experiencia?: unknown; objetivo?: unknown; tarjeta?: unknown };
   const pregunta = sinDatos(String(b.pregunta ?? "").slice(0, MAX_LARGO_PREGUNTA));
   if (pregunta.length < 2) return NextResponse.json({ error: "pregunta" }, { status: 400 });
   const paso = typeof b.paso === "string" ? b.paso.slice(0, 20) : "asesoria";
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       const corte = new AbortController();
       const reloj = setTimeout(() => corte.abort(), LIMITE_MS);
       try {
-        const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas, experiencia: b.experiencia, objetivo: b.objetivo });
+        const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas, experiencia: b.experiencia, objetivo: b.objetivo, pregunta, tarjeta: b.tarjeta });
         const partes = partesSistema({ md: CRITERIO_MD, herramientas: datos.herramientas, perfil: datos.perfil, paso: textoPaso(paso), historial: historialValido(b.historial) });
         let ultimo = "";
         const r = await ejecutarTurno({

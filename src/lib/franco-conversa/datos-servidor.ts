@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // LO QUE FRANCO SABE DE ESTA PERSONA Y DEL MERCADO, PARA UNA PREGUNTA (entrega 2, 01-dic-2026). Las cifras salen de las herramientas
-// del motor (herramienta-comuna.ts) y de los números que la persona marcó en Tus números (la capacidad, en el servidor). Nada de su
+// del motor (herramienta-comuna.ts) y de los números que la persona contestó en las preguntas del chat (la capacidad, en el servidor). Nada de su
 // cuenta: ni nombre, ni correo, ni id. Lo pesado va en caché (conteos 1 h, brecha 24 h) y con un plazo corto: si no llega a tiempo, la
 // línea dice NO DISPONIBLE y Franco no da esa cifra (la caché se llena para la próxima).
 // Las cifras de UN depto (la corrida única) no entran todavía: tarda ~2 s y el chat no sabe qué depto mira la persona.
@@ -17,6 +17,14 @@ import { lineaPreciosVigentes } from "./precios";
 import { INTERRUPTORES } from "./prompt";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
+import { estacionesNombradas, lineaEstacion } from "./estaciones";
+
+/** La tarjeta que manda la pantalla: solo un número y el lugar en palabras («en Ñuñoa»). */
+function tarjetaValida(t: unknown): { n: number; lugar: string | null } | null {
+  const x = t as { n?: unknown; lugar?: unknown } | null;
+  if (!x || typeof x.n !== "number" || !Number.isFinite(x.n) || x.n < 0) return null;
+  return { n: Math.round(x.n), lugar: typeof x.lugar === "string" && x.lugar.length <= 60 ? x.lugar : null };
+}
 const pct = (x: number) => `${String(Math.round(x * 10) / 10).replace(".", ",")} %`;
 const PLAZO_LENTO_MS = 1500;
 
@@ -58,7 +66,11 @@ function brechaRapida(uf: number): Promise<Awaited<ReturnType<typeof brechaPorCo
   return brechaMemo && brechaMemo.uf === uf ? Promise.resolve(brechaMemo.b) : brechaEnCurso!;
 }
 
-export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; modo?: unknown; experiencia?: unknown; objetivo?: unknown }
+export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?: unknown; comunas?: unknown; modo?: unknown; experiencia?: unknown; objetivo?: unknown;
+  /** La pregunta (sin datos): si nombra una estación, su estado y su comuna (estaciones.ts). */
+  pregunta?: string;
+  /** Lo que dice la tarjeta del cierre (v2.1, punto 12): cuántos convienen y le alcanzan en su lugar. Las cifras del chat son esas. */
+  tarjeta?: unknown }
 
 export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: string; perfil: string; perfilDatos: PerfilConversa }> {
   const admin = createServiceClient();
@@ -84,7 +96,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
   for (const c of foco) {
     const r = rinde.porComuna[c], pl = plusvaliaComuna(c), b: BrechaComuna | undefined = brecha?.[c], rc = rentaCortaComuna(c);
     const partes = [
-      !univ ? "cuántos convienen y su cap rate: NO DISPONIBLE" : r ? `${miles(r.convienen)} convienen${r.capRatePct != null ? `, cap rate mediano ${pct(r.capRatePct)}` : ""}` : "sin usados que convengan hoy",
+      !univ ? "cuántos convienen y lo que rinden: NO DISPONIBLE" : r ? `${miles(r.convienen)} convienen en total, sin mirar su tope${r.capRatePct != null ? `; la mitad rinde más de ${pct(r.capRatePct)} al año por arriendo` : ""}` : "sin usados que convengan hoy",
       !INTERRUPTORES.plusvaliaComuna ? null : pl ? `plusvalía ${pct(pl.diezAniosPct)} al año sobre la UF en 10 años${pl.cincoAniosPct != null ? ` y ${pct(pl.cincoAniosPct)} en 5` : ""}` : "plusvalía NO DISPONIBLE",
       brecha == null ? "brecha nuevo/usado NO DISPONIBLE" : b ? `el usado se publica ${b.brechaPct} % más barato por m² que el nuevo` : "brecha nuevo/usado: sin avisos suficientes (no la digas)",
       rc ? `renta corta: ocupación ${rc.ocupacionPct} % y tarifa $${miles(rc.tarifaNocheCLP)} la noche` : "renta corta NO DISPONIBLE",
@@ -92,8 +104,12 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
     h.push(`- comuna ${c}: ${partes.filter(Boolean).join("; ")}.`);
   }
   h.push("- depto_en_pantalla: ninguno (si pregunta por un depto en particular, dile que lo abra en el mapa para ver sus números).");
+  // LA CIFRA DE LA TARJETA (v2.1, punto 12): la que ve la persona en el cierre. Cuando Franco dice cuántos deptos tiene, es esta.
+  const tarjeta = tarjetaValida(p.tarjeta);
+  if (tarjeta) h.push(`- deptos_de_su_tarjeta: ${miles(tarjeta.n)} usados que convienen y le alcanzan${tarjeta.lugar ? ` ${tarjeta.lugar}` : ""} (la cifra que ve en su tarjeta).`);
+  for (const e of estacionesNombradas(p.pregunta ?? "")) h.push(lineaEstacion(e, comunasPerfil));
 
-  const perfil: string[] = ["PERFIL DE LA PERSONA (lo marcó en Tus números):"];
+  const perfil: string[] = ["PERFIL DE LA PERSONA (lo que contestó en las preguntas del chat):"];
   const perfilDatos: PerfilConversa = {};
   if (typeof p.experiencia === "string") perfilDatos.experiencia = p.experiencia;
   if (typeof p.objetivo === "string") perfilDatos.objetivo = p.objetivo;
@@ -116,13 +132,14 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
       // La MISMA cuenta que el contador del mapa («X de los Y te calzan»): los Comprar a su plazo con precio bajo el tope (el paseo del
       // 01-dic-2026 vio a Franco decir 2.793 con el mapa en 3.235, porque usaba el universo del perfil, con sus reglas de confianza).
       const t = alcanzanEnMapa(universo, plazoMascara(cap.plazo), cap.topeUF, mas);
+      for (const c of comunasPerfil) h.push(`- comuna ${c} para esta persona: le alcanzan ${miles(alcanzanEnMapa(universo.filter((x) => x.comuna === c), plazoMascara(cap.plazo), cap.topeUF, null).hoy)} de los que convienen.`);
       h.push(`- siguiente_tramo_de_pie: ${mas != null && t.conMas != null ? `con UF 100 más de pie, los usados que convienen y le alcanzan pasan de ${miles(t.hoy)} a ${miles(t.conMas)}` : `hoy le alcanzan ${miles(t.hoy)} usados que convienen; el pie no es lo que lo limita`}.`);
     }
     const dos = capacidad(n, cfgM, undefined, 2);
     h.push(`- tope_con_dos_rentas (una segunda renta igual a la suya): UF ${miles(dos.topeUF)}${dos.limita === "pie" ? " (lo sigue limitando el pie)" : ""}.`);
     if (comunasPerfil.length) perfil.push(`- Comunas que eligió: ${comunasPerfil.join(", ")}.`);
   } else {
-    perfil.push("- Todavía no llenó Tus números: no sabes su pie ni su renta. Si la respuesta depende de eso, dilo y sigue.");
+    perfil.push("- Todavía no termina las preguntas: no sabes su pie ni su renta. Hasta cuánto puede comprar lo calculas al terminar las preguntas. Si la respuesta depende de eso, dilo y sigue.");
   }
   return { herramientas: h.join("\n"), perfil: perfil.join("\n"), perfilDatos };
 }
