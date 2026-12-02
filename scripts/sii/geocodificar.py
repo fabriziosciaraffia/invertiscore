@@ -1,11 +1,11 @@
 """Geocodifica una vez las direcciones de edificio de UNA comuna (prueba de Ñuñoa, parte 3 punto 5).
 
 Uso:
-    python -I -X utf8 scripts/sii/geocodificar.py <carpeta-salida> <.env.local> [codigo_comuna=15105] [tope=4000]
+    python -I -X utf8 scripts/sii/geocodificar.py <carpeta-salida> <.env.local> [codigo_comuna=15105] [tope=4000] [nombre=Ñuñoa]
 
 - A Google va SOLO la dirección del edificio (calle + número + comuna), nunca la del depto.
 - La llave se lee de GOOGLE_GEOCODING_KEY_SII en el .env.local al ejecutar; no se imprime ni se guarda.
-- TOPE DURO de llamadas, contado en <carpeta-salida>/geocode/llamadas.txt (sobrevive a una segunda corrida):
+- TOPE DURO de llamadas, TOTAL de todas las corridas y comunas (no por corrida), contado en <carpeta-salida>/geocode/llamadas.txt (sobrevive a una segunda corrida):
   si el registro llega al tope, no sale ninguna llamada más.
 - Cada respuesta se guarda en <carpeta-salida>/geocode/cache.jsonl: una dirección no se pide dos veces.
 - Nada de esto toca Supabase ni scraped_properties. Las respuestas quedan fuera del repo.
@@ -16,7 +16,7 @@ import pandas as pd
 out, env_path = sys.argv[1], sys.argv[2]
 COD = int(sys.argv[3]) if len(sys.argv) > 3 else 15105
 TOPE = int(sys.argv[4]) if len(sys.argv) > 4 else 4000
-NOMBRE_COMUNA = {15105: "Ñuñoa"}
+NOMBRE_COMUNA = {COD: sys.argv[5] if len(sys.argv) > 5 else "Ñuñoa"}
 gdir = os.path.join(out, "geocode"); os.makedirs(gdir, exist_ok=True)
 REG, CACHE = os.path.join(gdir, "llamadas.txt"), os.path.join(gdir, "cache.jsonl")
 

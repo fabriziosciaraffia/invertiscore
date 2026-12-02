@@ -14,3 +14,15 @@ def base(dir_):
                 continue  # el número es parte del nombre de la calle
             return " ".join(t[: i + 1])
     return " ".join(t)
+
+
+def clave_edificio(comuna, bc_comuna, bc_manzana, bc_predio, manzana, dir_edificio):
+    """La llave del edificio en sii_edificios: el rol de bien común del condominio, o (sin él) la manzana y la dirección."""
+    def entero(x):
+        try:
+            return int(x)
+        except (TypeError, ValueError):
+            return 0
+    if entero(bc_predio) > 0:
+        return f"{entero(comuna)}|BC{entero(bc_comuna)}-{entero(bc_manzana)}-{entero(bc_predio)}"
+    return f"{entero(comuna)}|M{entero(manzana)}|{dir_edificio}"
