@@ -6,7 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcularPerfil, filaPerfil, perfilTresDe, type PedidoPerfilAsesoria, type PerfilCalculado } from "./perfil";
 import { elegirTres, universoDe, type Elegido, type PerfilTres } from "./tres";
-import { universoAsesoria } from "./servidor";
+import { leerRindeMaxTres, universoAsesoria } from "./servidor";
 import { conveniencia, palanca } from "./palanca";
 import { elegidosAjustados } from "./mi-perfil";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
@@ -23,7 +23,7 @@ export interface PerfilGuardado {
 export async function guardarPerfilAsesoria(admin: SupabaseClient, userId: string, p: PedidoPerfilAsesoria, o: { esPrueba: boolean }): Promise<PerfilGuardado> {
   const cfg = await leerConfigGuia(admin);
   const calc = calcularPerfil(p, { tasaPct: cfg.tasa, uf: cfg.uf });
-  const perfilTres = perfilTresDe(p, calc.cap, cfg.uf);
+  const perfilTres: PerfilTres = { ...perfilTresDe(p, calc.cap, cfg.uf), rindeMaxTres: await leerRindeMaxTres(admin) };
   const universo = await universoAsesoria();
   let tres = calc.cap.topeUF > 0 ? elegirTres(universo, perfilTres) : [];
   // Menos de 3: no se rellena; la palanca que más mueve (palanca.ts). Plazo corto: cuántos convienen con su plazo.

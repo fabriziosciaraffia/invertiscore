@@ -9,10 +9,17 @@ import { createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceClient } from "@/lib/supabase/service";
 import { candidatoDeFila, distribucion, type Candidato, type FilaCandidato, type PlazoMascara } from "./aporte";
-import { rindePorComuna } from "./tres";
+import { CLAVE_RINDE_MAX_TRES, rindeMaxTresDe, rindePorComuna } from "./tres";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { comunaDeAviso } from "@/lib/guia/semanal-candidatos";
 import { VENTANA_SEMANAL_DIAS } from "@/lib/guia/semanal";
+
+/** El tope de rentabilidad de los 3 mejores, desde config (tres.ts › rindeMaxTresDe; ausente o ilegible, 7 %). Un error de lectura
+ *  no tumba la selección: cae al de por defecto. */
+export async function leerRindeMaxTres(admin: SupabaseClient): Promise<number> {
+  const { data } = await admin.from("config").select("value").eq("key", CLAVE_RINDE_MAX_TRES).maybeSingle();
+  return rindeMaxTresDe((data as { value?: unknown } | null)?.value);
+}
 
 /** Las consultas del aporte que una sesión, o una IP, puede hacer en una hora (el slider tiene 8 altos). */
 export const TOPE_APORTE_SESION = 30;

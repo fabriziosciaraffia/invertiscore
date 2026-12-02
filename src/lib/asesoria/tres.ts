@@ -36,6 +36,17 @@ export const MIN_GRUPO_PERCENTIL = 10;
 export const CAP_RATE_MAX_PERFIL = 0.12;
 /** El corte de las MEDIANAS por comuna («Todo Santiago · 5,9 %», aprobado el 27-nov-2026): sigue en 12 %. */
 export const CAP_RATE_MAX_MEDIANAS = 0.12;
+/** EL TOPE DE RENTABILIDAD DE LOS 3 MEJORES (02-dic-2026, decisión de Fabrizio tras la medición B): ninguno de los 3 rinde más de 7 %
+ *  al año por arriendo (cap rate). Va SOLO en la selección (elegirTres), no en universoDe: el mapa, los conteos, la palanca y las
+ *  tarjetas del perfil no cambian. El valor vive en config (CLAVE_RINDE_MAX_TRES, en %) para poder ajustarlo; ausente o raro, 7 %.
+ *  Medido sobre 20 perfiles: con 7 % ninguna de las 60 elecciones rinde 8 % o más y ningún perfil queda con menos de 3. */
+export const RINDE_MAX_TRES_POR_DEFECTO = 0.07;
+export const CLAVE_RINDE_MAX_TRES = "asesoria_tres_rinde_max_pct";
+/** El valor de config (en %, p. ej. 7 o "7.5") como fracción; fuera de (0, 30] o ilegible, el de por defecto. */
+export function rindeMaxTresDe(valor: unknown): number {
+  const x = typeof valor === "number" ? valor : typeof valor === "string" ? Number(valor.replace(",", ".")) : NaN;
+  return Number.isFinite(x) && x > 0 && x <= 30 ? x / 100 : RINDE_MAX_TRES_POR_DEFECTO;
+}
 // (d · los 3 dormitorios o más con menos de 50 m² estuvieron fuera del perfil desde la tercera vuelta, 27-nov-2026. Salió el 30-nov-2026,
 // decisión de Fabrizio: el diagnóstico del motor mostró que la tipología es real y su arriendo está bien estimado.)
 
@@ -63,6 +74,8 @@ export interface PerfilTres {
   /** «Cerca del metro»: otro filtro de lugar, ya resuelto en una función. */
   enLugar?: (c: Candidato) => boolean;
   uf: number;
+  /** El tope de cap rate de los 3 mejores (fracción, de config); sin él, RINDE_MAX_TRES_POR_DEFECTO. No toca universoDe. */
+  rindeMaxTres?: number;
 }
 
 /** El p90 del arriendo por m² de cada comuna y tipología, sobre el universo dado (solo los grupos con al menos MIN_GRUPO_PERCENTIL).
@@ -104,8 +117,10 @@ export function universoDe(cs: readonly Candidato[], p: PerfilTres): Candidato[]
 const porScore = (a: Candidato, b: Candidato) => (b.score ?? -1) - (a.score ?? -1) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 export function elegirTres(cs: readonly Candidato[], p: PerfilTres, fijos: readonly Candidato[] = []): Elegido[] {
-  const u = universoDe(cs, p);
-  const out: Elegido[] = fijos.slice(0, 3).map((c) => ({ c, porQue: "previo" as const }));
+  const tope = p.rindeMaxTres ?? RINDE_MAX_TRES_POR_DEFECTO;
+  const bajoTope = (c: Candidato) => (capRate(c, p.uf) ?? 0) <= tope;
+  const u = universoDe(cs, p).filter(bajoTope);
+  const out: Elegido[] = fijos.filter(bajoTope).slice(0, 3).map((c) => ({ c, porQue: "previo" as const }));
   const libre = (c: Candidato) => !out.some((e) => e.c.id === c.id || mismoEdificio(e.c, c));
   // La variedad: ninguno repite a la vez la comuna y los dormitorios de otro ya elegido (si hay alternativa).
   const variado = (c: Candidato) => !out.some((e) => e.c.comuna === c.comuna && e.c.dormitorios === c.dormitorios);

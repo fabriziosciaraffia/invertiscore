@@ -6,7 +6,7 @@ import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { calcularPerfil, perfilTresDe, validarPedidoPerfil } from "@/lib/asesoria/perfil";
 import { elegirTres } from "@/lib/asesoria/tres";
-import { sesionAsesoria, topeAporte, universoAsesoria } from "@/lib/asesoria/servidor";
+import { leerRindeMaxTres, sesionAsesoria, topeAporte, universoAsesoria } from "@/lib/asesoria/servidor";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     if (!pasa) return NextResponse.json({ error: "tope" }, { status: 429 });
     const cfg = await leerConfigGuia(admin);
     const calc = calcularPerfil(v.pedido, { tasaPct: cfg.tasa, uf: cfg.uf });
-    const tres = calc.cap.topeUF > 0 ? elegirTres(await universoAsesoria(), perfilTresDe(v.pedido, calc.cap, cfg.uf)) : [];
+    const tres = calc.cap.topeUF > 0 ? elegirTres(await universoAsesoria(), { ...perfilTresDe(v.pedido, calc.cap, cfg.uf), rindeMaxTres: await leerRindeMaxTres(admin) }) : [];
     return NextResponse.json({ ids: tres.map((e) => e.c.id) }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     captureApiError(e, { ruta: "POST /api/asesoria/tres", operacion: "tres", userId: user?.id ?? null });

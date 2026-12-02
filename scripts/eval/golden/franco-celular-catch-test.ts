@@ -591,6 +591,36 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       if (Est.leerHilo(a22, "c-otra") !== null) F("22.1 · el historial de una persona lo hereda otra cuenta");
     }
     if (!/guardarHilo\(almacen\(\), \{ cuenta: e\.cuenta \?\? null, extras, tres \}\)/.test(ap) || !/const h = x && !ajustar \? leerHilo\(almacen\(\), x\.cuenta \?\? null\) : null;/.test(ap)) F("22.2 · la pantalla no guarda o no recupera los 3 mejores y las dudas");
+    // ── 23 · EL TOPE DE RENTABILIDAD DE LOS 3 MEJORES (v2.2 bis, decisión de Fabrizio del 02-dic-2026) ──
+    // Solo la selección de los 3 mejores: el universo (mapa, conteos, palanca, tarjetas) no cambia. El valor viene de config
+    // (asesoria_tres_rinde_max_pct, en %), con 7 % si falta o es raro.
+    {
+      const T23 = await import("../../../src/lib/asesoria/tres") as unknown as Record<string, any>;
+      if (T23.RINDE_MAX_TRES_POR_DEFECTO !== 0.07 || T23.CLAVE_RINDE_MAX_TRES !== "asesoria_tres_rinde_max_pct" || typeof T23.rindeMaxTresDe !== "function") F("23.1 · no existe el tope de 7 % de los 3 mejores ni su clave en config");
+      else {
+        if (T23.rindeMaxTresDe(undefined) !== 0.07 || T23.rindeMaxTresDe("x") !== 0.07 || T23.rindeMaxTresDe(0) !== 0.07 || T23.rindeMaxTresDe(-3) !== 0.07 || T23.rindeMaxTresDe(40) !== 0.07) F("23.1 · un valor ausente o raro en config no cae al 7 %");
+        if (Math.abs(T23.rindeMaxTresDe(8) - 0.08) > 1e-9 || Math.abs(T23.rindeMaxTresDe("7.5") - 0.075) > 1e-9) F("23.1 · el valor de config (en %) no se lee como tope");
+        const UF23 = 40_000;
+        // cap rate = arriendo × 12 ÷ (UF × precio): 3.000 UF = 120 M; 900.000 → 9 %; 680.000 → 6,8 %; 600.000 → 6 %.
+        const c23 = (id: string, arriendo: number, comuna: string, dormitorios: number, score: number) => ({ id, comuna, lat: -33.4 - Number(id.slice(1)) / 100, lng: -70.6, dormitorios, precioUF: 3000, m2: 60, n: 20, score, arriendo,
+          flujo: { 30: -10_000, 25: -10_000, 20: -10_000, 15: -10_000 }, comprar: { 30: true, 25: true, 20: true, 15: true } });
+        const u23 = [c23("x1", 900_000, "Maipú", 2, 50), c23("x2", 680_000, "Ñuñoa", 1, 60), c23("x3", 600_000, "Santiago", 3, 80), c23("x4", 600_000, "La Florida", 2, 70)];
+        const p23 = { plazo: 30, aporte: 100_000, topeUF: 5000, comunas: [], uf: UF23 };
+        const sin = T23.elegirTres(u23, p23).map((e: any) => e.c.id);
+        if (sin.includes("x1")) F("23.2 · un depto que rinde 9 % entra a los 3 mejores con el tope de 7 %");
+        const rinde = T23.elegirTres(u23, p23).find((e: any) => e.porQue === "rinde");
+        if (!rinde || rinde.c.id !== "x2") F("23.2 · «el que mejor rinde» no es el mejor bajo el tope");
+        const con10 = T23.elegirTres(u23, { ...p23, rindeMaxTres: 0.1 }).find((e: any) => e.porQue === "rinde");
+        if (!con10 || con10.c.id !== "x1") F("23.2 · el tope de config no gobierna la selección");
+        if (T23.universoDe(u23, p23).length !== 4) F("23.3 · el tope se aplica al universo (mapa, conteos, palanca) y no solo a los 3 mejores");
+        const fijo = T23.elegirTres(u23, p23, [u23[0]]).map((e: any) => e.c.id);
+        if (fijo.includes("x1")) F("23.2 · al ajustar, un elegido de antes sobre el tope se queda");
+      }
+      const srv23 = sinComentarios(leer("src/lib/asesoria/servidor.ts"));
+      if (!/export async function leerRindeMaxTres\(admin: SupabaseClient\): Promise<number>/.test(srv23) || !/\.eq\("key", CLAVE_RINDE_MAX_TRES\)/.test(srv23) || !/rindeMaxTresDe\(/.test(srv23)) F("23.4 · el servidor no lee el tope desde config");
+      const ruta23 = sinComentarios(leer("src/app/api/asesoria/tres/route.ts")), guar23 = sinComentarios(leer("src/lib/asesoria/guardar-perfil-servidor.ts"));
+      if (!/rindeMaxTres: await leerRindeMaxTres\(admin\)/.test(ruta23) || !/rindeMaxTres: await leerRindeMaxTres\(admin\)/.test(guar23)) F("23.4 · la ruta de los 3 mejores o el perfil guardado no usan el tope de config");
+    }
     // 17.7 · Privacidad de la hoja de la cuenta: a Meta solo el Lead del correo (como la hoja de registro), nunca las respuestas del chat.
     const leads = cuentaTsx.match(/avisarLead\([^)]*\)/g) ?? [];
     if (leads.length !== 1 || leads[0] !== 'avisarLead(c, "explorar", "E")' || /metaTrack|fbq|espejarMeta/.test(cuentaTsx)) F("17.7 · la hoja de la cuenta manda a Meta algo más que el Lead del correo");
