@@ -346,7 +346,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // El encuadre con la asesoría: se reencuadra al abrir la hoja y cuando cambian los que calzan; en «Dónde» queda quieto.
   // En «Dónde», quieto mientras se tocan comunas, pero con lo que tapa la hoja: al llegar (o al volver de conversar) se encuadra una vez
   // con su media altura, no con la de antes (Franco en celular, 01-dic-2026: llegaba mostrando media Sudamérica).
-  const claveEncuadreAsesoria = !filtroAsesoria ? "" : filtroAsesoria.quieto ? `|as:quieto:${aireAsesoria?.abajo ?? 0}:${aireAsesoria?.derecha ?? 0}` : "|as:" + (filtroAsesoria.ids?.size ?? "todos") + ":" + (aireAsesoria?.abajo ?? 0) + ":" + (aireAsesoria?.derecha ?? 0) + (filtroAsesoria.numerados?.length ? ":n" + filtroAsesoria.numerados.map((x) => x.id).join(",") : "");
+  const claveEncuadreAsesoria = !filtroAsesoria ? "" : filtroAsesoria.quieto ? `|as:quieto:${aireAsesoria?.abajo ?? 0}:${aireAsesoria?.derecha ?? 0}` : "|as:" + (filtroAsesoria.ids?.size ?? "todos") + ":" + (aireAsesoria?.abajo ?? 0) + ":" + (aireAsesoria?.derecha ?? 0) + (filtroAsesoria.numerados?.length ? ":n" + filtroAsesoria.numerados.map((x) => x.id).join(",") : "") + (filtroAsesoria.zona ? ":z" + filtroAsesoria.zona.nombre : "");
   // «¿Cómo se calcula?» (30-oct-2026): la hoja corta del enlace de la barra de arriba, con y sin cuenta. Abre directo (03-nov-2026).
   const [calculo, setCalculo] = useState(false);
   // EN EL TELÉFONO, «Cómo se calcula» al lado del botón redondo SI CABE (03-nov-2026): se mide lo que dejan libre «Filtros» y el
@@ -1303,6 +1303,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               marcas={filtroAsesoria?.marcas ?? null}
               aire={filtroAsesoria ? aireAsesoria : null}
               numerados={filtroAsesoria?.numerados ?? null}
+              zona={filtroAsesoria?.zona ?? null}
               encuadrarEn={puntosEncuadre}
               onEstado={setMapa}
               foco={foco}

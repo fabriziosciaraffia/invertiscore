@@ -76,7 +76,10 @@ export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?
   /** La cuenta, si hay sesión (etapa 1 bis, 02-dic-2026): solo para cruzar la preaprobación con inv_documentos. Al modelo no viaja. */
   userId?: string | null }
 
-export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: string; perfil: string; perfilDatos: PerfilConversa }> {
+/** Lo que necesitan las herramientas del operador (etapa 1): el universo, la UF y su tope con su plazo (null sin sus números). */
+export interface BaseOperador { universo: Candidato[]; uf: number; perfil: { topeUF: number; plazo: 30 | 25 | 20 | 15 } | null }
+
+export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: string; perfil: string; perfilDatos: PerfilConversa; operador: BaseOperador }> {
   const admin = createServiceClient();
   const [cfg, univ, conteos] = await Promise.all([leerConfigGuia(admin), aTiempo(universoRapido(), PLAZO_UNIVERSO_MS), aTiempo(conteosCache())]);
   const universo = univ ?? [];
@@ -115,6 +118,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
 
   const perfil: string[] = ["PERFIL DE LA PERSONA (lo que contestó en las preguntas del chat):"];
   const perfilDatos: PerfilConversa = {};
+  let perfilOperador: BaseOperador["perfil"] = null;
   if (typeof p.experiencia === "string") perfilDatos.experiencia = p.experiencia;
   if (typeof p.objetivo === "string") perfilDatos.objetivo = p.objetivo;
   if (numerosValidos(p.numeros as Partial<Numeros>)) {
@@ -136,6 +140,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
     if (aporte !== Number.MAX_SAFE_INTEGER) { perfilDatos.aporteCLP = aporte; perfil.push(`- Puede poner al mes: hasta $${miles(aporte)}.`); }
     else if (p.aporteLibre === true) { perfilDatos.aporteCLP = Number.MAX_SAFE_INTEGER; perfil.push("- Puede poner al mes: no puso tope."); }
     const mas = topeConMasPie(cap);
+    perfilOperador = { topeUF: Math.max(0, cap.topeUF), plazo: plazoMascara(cap.plazo) };
     if (cap.topeUF > 0 && univ) {
       // La MISMA cuenta que el contador del mapa («X de los Y te calzan»): los Comprar a su plazo con precio bajo el tope (el paseo del
       // 01-dic-2026 vio a Franco decir 2.793 con el mapa en 3.235, porque usaba el universo del perfil, con sus reglas de confianza).
@@ -149,7 +154,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
   } else {
     perfil.push("- Todavía no termina las preguntas: no sabes su pie ni su renta. Hasta cuánto puede comprar lo calculas al terminar las preguntas. Si la respuesta depende de eso, dilo y sigue.");
   }
-  return { herramientas: h.join("\n"), perfil: perfil.join("\n"), perfilDatos };
+  return { herramientas: h.join("\n"), perfil: perfil.join("\n"), perfilDatos, operador: { universo, uf: cfg.uf, perfil: perfilOperador } };
 }
 
 /** Cómo se lee el paso del recorrido en el prompt: vive en prompt.ts (puro), para que la medición use el mismo. */

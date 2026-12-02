@@ -31,6 +31,7 @@ import { cercaDelMetro, comunaEn } from "@/lib/asesoria/lugar";
 import { PARAM_ABRIR, PARAM_AJUSTE, MI_PERFIL_COPY } from "@/lib/asesoria/mi-perfil";
 import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
 import { MarcaF } from "@/components/chrome/MarcaF";
+import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, validarComando, type Comando, type FilaComparacion, type LugarVista, type OpcionComando } from "@/lib/franco-conversa/operador-comandos";
 import { useCalle } from "@/components/guia/ImagenDepto";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
@@ -56,13 +57,20 @@ export interface FiltroAsesoria {
   numerados?: Array<{ id: string; n: number; activo: boolean }> | null;
   barra?: boolean;
   encuadreEn?: Set<string> | null;
+  /** Franco operador (etapa 1): el lugar de la vista que armó Franco (el círculo de la estación). */
+  zona?: LugarVista | null;
 }
 
 interface Agregados { tasa: number; uf: number }
 /** Un mensaje suelto del hilo (una duda y su respuesta, la vuelta al guion, «¿Qué cambiamos?»). `cambio`: se va al terminar el cambio.
  *  `charla`: es de una duda (la respuesta de Franco); `cerrada`: esa duda ya se cerró (recorrido.ts › dudaCerrada). `guion`: lo dice el
  *  guion (la vuelta, un error del monto): sale con la pausa de «Franco está escribiendo». */
-interface Extra extends ExtraHilo { quien: "yo" | "franco"; texto: string; estado?: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean; opciones?: string[]; cambio?: boolean; charla?: boolean; cerrada?: boolean; guion?: boolean }
+interface Extra extends ExtraHilo { quien: "yo" | "franco"; texto: string; estado?: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean; opciones?: string[]; cambio?: boolean; charla?: boolean; cerrada?: boolean; guion?: boolean;
+  /** Franco operador: corre una herramienta («Franco está buscando…»), la comparación de dos zonas con su propuesta y sus dos opciones,
+   *  las opciones para afinar lo que mostró y los botones que aprieta la persona (ver un depto, crear la cuenta). */
+  buscando?: boolean; comparacion?: FilaComparacion[] | null; propuesta?: string | null; opcionesComparacion?: OpcionComando[]; afinar?: OpcionComando[]; botones?: Extract<Comando, { tipo: "boton" }>[] }
+/** La vista que armó Franco sobre el mapa (nivel 1: mostrar; no cambia su perfil). */
+type VistaFranco = Extract<Comando, { tipo: "mostrar" }>;
 
 const almacen = () => (typeof window === "undefined" ? null : window.sessionStorage);
 const contarEn = (xs: readonly PinMapa[], ids: ReadonlySet<string>): number => xs.reduce((n, x) => n + (ids.has(x.avisoId) ? 1 : 0), 0);
@@ -122,6 +130,9 @@ export function Asesoria(p: {
   const [tres, setTres] = useState<string[] | null>(null);
   const [pidiendoTres, setPidiendoTres] = useState(false);
   const [activo, setActivo] = useState(0);
+  const [vistaFranco, setVistaFranco] = useState<VistaFranco | null>(null);
+  const [afinarVista, setAfinarVista] = useState<OpcionComando[]>([]);
+  const propuestasRef = useRef<{ pedido: string; alternativa: string }[]>([]);
   const [esPC, setEsPC] = useState(false);
   const [entradaVista, setEntradaVista] = useState(false);
   // EL AVISO DE COOKIES es fijo abajo: mientras se vea, lo de la asesoría sube lo que mide.
@@ -320,10 +331,17 @@ export function Asesoria(p: {
   const numerados = verTres ? pinesTres.map((x, i) => ({ id: x.avisoId, n: i + 1, activo: i === activo })) : null;
   const deMapa = e?.eligiendo ? alcanzan : calzan;
   const barra = visible === "abierta" && (vista === "mapa" || vista === "tres");
-  const claveFiltro = visible !== "abierta" && visible !== "chica" ? "nada" : filtroQuitado || !conResultado || (visible === "chica" && !enCierre) ? "nada"
+  // LA VISTA DE FRANCO manda sobre el filtro mientras exista, aunque el guion esté a medias (mostrar es nivel 1, sin tope).
+  const conVistaFranco = !!vistaFranco && visible === "abierta" && !e?.eligiendo;
+  const claveFiltro = conVistaFranco ? `franco|${vistaFranco.n}|${vistaFranco.ids[0] ?? ""}|${vistaFranco.etiqueta}|${barra ? 1 : 0}`
+    : visible !== "abierta" && visible !== "chica" ? "nada" : filtroQuitado || !conResultado || (visible === "chica" && !enCierre) ? "nada"
     : `${visible}|${deMapa ? deMapa.length : "-"}|${deMapa?.[0]?.avisoId ?? ""}|${JSON.stringify(marcas)}|${enCierre ? comunasDelPerfil(e?.donde).join() : "-"}|${JSON.stringify(numerados)}|${barra ? 1 : 0}`;
   useEffect(() => {
     if (claveFiltro === "nada") { p.alFiltrar(null); return; }
+    if (conVistaFranco && vistaFranco) {
+      p.alFiltrar({ ids: new Set(vistaFranco.ids), marcas: null, perfil: null, numerados: null, barra: barra || !esPC, zona: vistaFranco.lugar });
+      return;
+    }
     p.alFiltrar({
       ids: e?.eligiendo === "comunas" ? new Set<string>() : deMapa ? new Set([...deMapa.map((x) => x.avisoId), ...(verTres ? pinesTres.map((x) => x.avisoId) : [])]) : null, marcas, quieto: e?.eligiendo === "comunas", cerrada: visible === "chica",
       perfil: enCierre ? { comunas: comunasDelPerfil(e?.donde) } : null, numerados, barra,
@@ -641,7 +659,9 @@ export function Asesoria(p: {
       // La cifra de su tarjeta (v2.1, punto 12): con ella el chat dice los mismos deptos que la persona ve en el cierre.
       const tarjeta = enCierre && calzan ? { n: calzan.length, lugar: lugarDelPerfil(e.donde) } : null;
       const r = await fetch("/api/asesoria/preguntar", { method: "POST", headers: { "Content-Type": "application/json" }, signal: corte.signal,
-        body: JSON.stringify({ pregunta: q, paso: pasoDe(e), numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [], experiencia: e.experiencia ?? null, objetivo: e.objetivo ?? null, hechas, historial, vistas: charla.length, tarjeta }) });
+        body: JSON.stringify({ pregunta: q, paso: pasoDe(e), numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [], experiencia: e.experiencia ?? null, objetivo: e.objetivo ?? null, hechas, historial, vistas: charla.length, tarjeta,
+          respondidas: respondidasOperador(e), propuestas: propuestasRef.current, tresVistos: tres != null,
+          vista: vistaFranco ? { lugar: vistaFranco.lugar?.nombre ?? null, filtro: vistaFranco.filtro ?? {} } : null }) });
       if (r.status === 429) { poner(C.charla.tope, "error"); cerrarDuda(); return; }
       if (!r.ok || !r.body) throw new Error(String(r.status));
       const lector = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let listo = false;
@@ -653,14 +673,26 @@ export function Asesoria(p: {
         while ((j = buf.indexOf("\n")) >= 0) {
           const linea = buf.slice(0, j); buf = buf.slice(j + 1);
           if (!linea.trim()) continue;
-          const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean; opciones?: string[] };
+          const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean; opciones?: string[]; comandos?: unknown[]; afinar?: OpcionComando[]; comparacion?: FilaComparacion[] | null; opcionesComparacion?: OpcionComando[]; propuesta?: string | null };
+          // FRANCO ESTÁ BUSCANDO: corre una herramienta (contar una zona, comparar, mover el mapa).
+          if (m.t === "buscando") { setExtras((xs) => xs.map((x) => (x.id === id ? { ...x, buscando: true } : x))); continue; }
           // UNA SOLA RESPUESTA (v2.2, punto 2): lo transmitido no se muestra (puede ser una versión que después se reemplaza); sigue
           // «Franco está escribiendo» hasta el texto final, y ése se escribe de a poco como el guion.
           const final = muestraDelTurno(m);
           if (final != null) {
-            poner(final, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, opciones: m.opciones ?? [] });
+            const comandos = (m.comandos ?? []).filter(validarComando);
+            const botones = comandos.filter((c): c is Extract<Comando, { tipo: "boton" }> => c.tipo === "boton");
+            const comparacion = m.comparacion?.length ? m.comparacion : null;
+            poner(final, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, opciones: m.opciones ?? [], buscando: false, comparacion, propuesta: m.propuesta ?? null,
+              opcionesComparacion: (m.opcionesComparacion ?? []).filter((o) => validarComando(o.comando)).map((o) => ({ ...o, afinar: (o.afinar ?? []).filter((x) => validarComando(x.comando)) })), afinar: (m.afinar ?? []).filter((o) => validarComando(o.comando)), botones });
+            // Una alternativa propuesta no se vuelve a proponer para el mismo pedido (la fila destacada es la propuesta).
+            const dest = comparacion?.find((f) => f.destacada), ped = comparacion?.find((f) => !f.destacada);
+            if (dest && ped) propuestasRef.current = [...propuestasRef.current, { pedido: ped.nombre, alternativa: dest.nombre }].slice(-6);
+            for (const c of comandos) if (c.tipo !== "boton") aplicarComando(c, (m.afinar ?? []).filter((o) => validarComando(o.comando)));
             listo = true;
-            if (dudaCerrada({ texto: final, opciones: m.opciones ?? [] })) cerrarDuda();
+            // Con una propuesta («¿Te los muestro?» y sus botones) la duda sigue abierta: la pregunta del guion no vuelve encima de la propuesta,
+            // y se cierra al tocar una de sus opciones (02-dic-2026, revisión a 390: «Volvamos a la búsqueda» salía bajo «Ver Los Leones»).
+            if (dudaCerrada({ texto: m.propuesta ? `${final} ${m.propuesta}` : final, opciones: [...(m.opciones ?? []), ...(m.propuesta ? (m.opcionesComparacion ?? []) : [])] })) cerrarDuda();
           }
           else if (m.t === "error") throw new Error("turno");
         }
@@ -673,6 +705,31 @@ export function Asesoria(p: {
       window.clearTimeout(reloj);
     }
   };
+  // LO QUE FRANCO LE PIDE AL MAPA (operador, etapa 1). Mostrar es inmediato y no cambia su perfil; en el teléfono el chat se pliega a la
+  // barra (lámina 10). Anotar es una respuesta del guion que todavía no estaba (el acuse lo dijo Franco). Los botones los aprieta la persona.
+  const aplicarComando = (c: Comando, afinar: OpcionComando[] = []) => {
+    if (c.tipo === "mostrar") {
+      setVistaFranco(c);
+      setAfinarVista(afinar);
+      if (!esPC) cambiar((x) => ({ ...x, vista: "mapa" }));
+      return;
+    }
+    if (c.tipo === "tres") { void pedirTres(); return; }
+    if (c.tipo === "anotar") {
+      const ahora = eRef.current;
+      if (!ahora) return;
+      const res = aplicarMonto(ahora, c.clave, c.valor, c.unidad, agregados?.uf ?? null, c.texto);
+      if (res.ok) cambiar(() => res.e);
+      return;
+    }
+    if (c.tipo === "boton") {
+      // Sin salir del mapa: «Ver este depto» abre el elegido; «Crear cuenta» abre la hoja de la cuenta con un depto de lo que se está mirando.
+      const deVista = vistaFranco ? p.comprar.find((x) => vistaFranco.ids.includes(x.avisoId)) : undefined;
+      const pin = pinesTres[(c.cual ?? 1) - 1] ?? pinesTres[0] ?? (c.accion === "crear_cuenta" ? deVista ?? calzan?.[0] : undefined);
+      if (pin) verDepto(pin);
+    }
+  };
+  const volverDeVistaFranco = () => { setVistaFranco(null); setAfinarVista([]); };
   const ocupado = extras.some((x) => x.estado === "escribiendo") || tipeando != null;
   const enCharla = extras.some((x) => x.charla && x.quien === "franco" && !x.cerrada);
 
@@ -737,7 +794,7 @@ export function Asesoria(p: {
         if (it.tipo === "resultado") return <TarjetaResultado key={it.key} cap={cap} n={alcanzan?.length ?? null} alCalculo={() => setCalculo(true)} />;
         if (it.tipo === "cierre") return <Cierre key={it.key} n={nCalzan} lugar={lugar} tope={cap?.topeUF ?? null} solos={solos} alVer={() => cambiar((x) => ({ ...x, vista: tres ? "tres" : "mapa" }))} />;
         const x = extras.find((y) => y.id === it.id);
-        return x ? <MensajeSuelto key={it.key} x={x} cuerpo={escrito(it.key, x.texto)} enCurso={tipeando?.key === it.key} alOpcion={(q) => void preguntar(q)} /> : null;
+        return x ? <MensajeSuelto key={it.key} x={x} cuerpo={escrito(it.key, x.texto)} enCurso={tipeando?.key === it.key} alOpcion={(q) => void preguntar(q)} alComando={(c, af) => { aplicarComando(c, af); if (x.propuesta && !x.cerrada) cerrarDuda(); }} /> : null;
       })}
       {enPausa && <p className="as-bf" data-asesoria="escribiendo-guion">{C.charla.escribiendo}</p>}
       {pidiendoTres && <p className="as-bf" data-asesoria="tres-cargando">{C.charla.escribiendo}</p>}
@@ -753,7 +810,16 @@ export function Asesoria(p: {
   // ── LA VISTA SOBRE EL MAPA (láminas 06, 06b y 07): la pastilla de arriba ──
   const n = nCalzan ?? 0;
   const modo = p.vista.modo ?? "perfil";
-  const pastilla = enCierre && nCalzan != null && (vista === "mapa" || vista === "tres") && (
+  // LA VISTA DE FRANCO (lámina 10): «13 deptos cerca de Manuel Montt» y «← Volver a mis 63 deptos» (o al mapa, sin perfil todavía).
+  const pastillaFranco = vistaFranco && !e.eligiendo && !verTres && (esPC || vista !== "chat") && (
+    <div className="as-raiz as-arriba ph-no-capture" data-asesoria="vista-franco">
+      <div className="as-arriba-col">
+        <p className="as-pastilla"><b>{chipVista(vistaFranco.n, vistaFranco.etiqueta).fuerte}</b> <span>{chipVista(vistaFranco.n, vistaFranco.etiqueta).resto}</span></p>
+        <button type="button" className="as-flotante as-volver-franco" onClick={volverDeVistaFranco} data-asesoria="volver-de-franco">{VISTA_FRANCO_COPY.volver(enCierre ? nCalzan : null)}</button>
+      </div>
+    </div>
+  );
+  const pastilla = pastillaFranco || enCierre && nCalzan != null && (vista === "mapa" || vista === "tres") && (
     <div className="as-raiz as-arriba ph-no-capture" data-asesoria="vista" data-modo={verTres ? "tres" : modo}>
       {verTres ? (
         <>
@@ -787,6 +853,17 @@ export function Asesoria(p: {
         <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="plegado" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
           <CabPlegada alAbrir={abrirChat} />
           <Plegado e={e} alQuitar={alternarComuna} alListo={listoEligiendo} />
+        </div>
+      );
+    } else if (vistaFranco && !verTres) {
+      // LO QUE HIZO FRANCO (lámina 10): la línea, «¿Qué buscas?», hasta dos opciones para afinar y el campo. Afinar aplica su comando sin
+      // volver a preguntarle al modelo.
+      abajoPieza = (
+        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra-operador" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+          <CabPlegada alAbrir={abrirChat} />
+          <div className="as-barra-linea"><p data-asesoria="operador-linea">{lineaMostrar(vistaFranco.n, vistaFranco.etiqueta)} {VISTA_FRANCO_COPY.pregunta}</p></div>
+          {afinarVista.length > 0 && <FilaOpciones ops={afinarVista.map((o, i) => ({ id: String(i), texto: o.texto }))} primeraNegra={false} alElegir={(o) => { const c = afinarVista[Number(o.id)]?.comando; if (c) aplicarComando(c, []); }} />}
+          {conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
         </div>
       );
     } else if (verTres) {
@@ -842,6 +919,13 @@ export function Asesoria(p: {
       </section>
     </>
   );
+}
+
+/** Las preguntas del guion que dicen su tope y ya tienen respuesta (aunque se hayan respondido antes de tiempo): las que Franco no pide. */
+function respondidasOperador(e: EstadoAsesoria): string[] {
+  const n = e.numeros as Partial<Record<string, unknown>>;
+  const antes = respondidas(e) as string[];
+  return Array.from(new Set([...antes, ...["renta", "edad", "pie", "deudas"].filter((k) => n[k] != null)]));
 }
 
 /** Las comunas que guarda el alta con metro o «me da igual»: las que tienen más deptos que calzan (máx. 8). */
@@ -941,11 +1025,32 @@ function CampoMonto({ pregunta, ocupado, alMonto, alDuda }: { pregunta: Pregunta
 /** El «%» nunca queda solo al inicio de una línea (v2.1, 02-dic-2026: «80 / %» en el teléfono): espacio que no se corta. */
 const sinCortePct = (t: string) => t.replace(/(\d) %/g, "$1 %");
 
-function MensajeSuelto({ x, cuerpo, enCurso, alOpcion }: { x: Extra; cuerpo: React.ReactNode; enCurso: boolean; alOpcion: (q: string) => void }) {
+function MensajeSuelto({ x, cuerpo, enCurso, alOpcion, alComando }: { x: Extra; cuerpo: React.ReactNode; enCurso: boolean; alOpcion: (q: string) => void; alComando: (c: Comando, afinar?: OpcionComando[]) => void }) {
   if (x.quien === "yo") return <p className="as-bu">{x.texto}</p>;
   return (
     <div className="as-charla-par" data-asesoria="charla">
-      <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : x.estado === "escribiendo" ? "charla-escribiendo" : "franco-dice"}>{x.texto ? cuerpo : C.charla.escribiendo}</p>
+      <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : x.estado === "escribiendo" ? (x.buscando ? "charla-buscando" : "charla-escribiendo") : "franco-dice"}>{x.texto ? cuerpo : x.buscando ? VISTA_FRANCO_COPY.buscando : C.charla.escribiendo}</p>
+      {/* LA COMPARACIÓN (lámina 09): una fila por zona, la propuesta destacada; el segundo mensaje y sus dos opciones. */}
+      {!enCurso && !!x.comparacion?.length && (
+        <div className="as-comparacion" data-asesoria="comparacion">
+          {x.comparacion.map((f) => (
+            <div key={f.nombre} className="as-comparacion-fila" data-destacada={f.destacada ? "1" : undefined}>
+              <span className="as-comparacion-nombre">{f.nombre}</span>
+              <span className="as-comparacion-n"><b>{f.n.toLocaleString("es-CL")}</b> {f.verbo}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {!enCurso && x.propuesta && <p className="as-bf" data-asesoria="propuesta">{x.propuesta}</p>}
+      {!enCurso && !!x.opcionesComparacion?.length && (
+        <div className="as-charla-opciones">{x.opcionesComparacion.map((o) => <button key={o.texto} type="button" className="as-charla-op" data-negro={o.principal ? "1" : undefined} onClick={() => alComando(o.comando, o.afinar)} data-asesoria="propuesta-opcion">{o.texto}</button>)}</div>
+      )}
+      {!enCurso && !!x.afinar?.length && (
+        <div className="as-charla-opciones">{x.afinar.map((o) => <button key={o.texto} type="button" className="as-charla-op" onClick={() => alComando(o.comando)} data-asesoria="afinar-opcion">{o.texto}</button>)}</div>
+      )}
+      {!enCurso && !!x.botones?.length && (
+        <div className="as-charla-opciones">{x.botones.map((b) => <button key={b.texto} type="button" className="as-charla-op" data-negro="1" onClick={() => alComando(b)} data-asesoria="operador-boton">{b.texto}</button>)}</div>
+      )}
       {/* El enlace y las opciones, recién con la respuesta escrita entera. */}
       {!enCurso && x.contacto && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
       {!enCurso && !!x.opciones?.length && <div className="as-charla-opciones">{x.opciones?.map((o) => <button key={o} type="button" className="as-charla-op" onClick={() => alOpcion(o)} data-asesoria="charla-opcion">{o}</button>)}</div>}

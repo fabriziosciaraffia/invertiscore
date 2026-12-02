@@ -71,6 +71,17 @@
 .as-charla-equipo { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--as-tinta); border-radius: 99px; color: var(--as-tinta); font-size: 15px; font-weight: 600; text-decoration: none; }
 .as-charla-opciones { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .as-charla-op { min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--as-tinta); border-radius: 22px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.as-charla-op[data-negro="1"] { background: var(--as-tinta); color: var(--as-fondo); }
+/* Franco operador (etapa 1, lámina 09): la comparación de dos zonas; la propuesta, con fondo azul claro y su número en azul */
+.as-comparacion { width: 100%; max-width: 320px; border: 1.5px solid var(--as-tinta); border-radius: 16px; overflow: hidden; background: var(--as-fondo); }
+.as-comparacion-fila { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 12px 14px; font-size: 15px; line-height: 20px; }
+.as-comparacion-fila + .as-comparacion-fila { border-top: 1px solid var(--as-borde); }
+.as-comparacion-fila[data-destacada="1"] { background: #EAF0F8; }
+.as-comparacion-nombre { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.as-comparacion-n { flex: none; color: var(--as-tinta); }
+.as-comparacion-n b { font-weight: 700; }
+.as-comparacion-fila[data-destacada="1"] .as-comparacion-n b { color: #2B558F; }
+.as-volver-franco { white-space: normal; text-align: left; }
 
 /* las opciones en una fila (la primera negra, las otras con borde; si no caben, se deslizan) */
 .as-fila { position: relative; margin: 0 -16px; }

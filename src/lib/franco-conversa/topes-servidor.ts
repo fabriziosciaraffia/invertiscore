@@ -7,6 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TOPES_PREGUNTAS } from "./prompt";
+import { TOPE_COSTO_DIA_USD } from "./operador";
 
 export const TABLA_PREGUNTAS = "franco_preguntas";
 const memoria = new Map<string, number[]>();
@@ -51,4 +52,14 @@ export async function topePreguntas(admin: SupabaseClient, p: { sesion: string |
 export async function anotarPregunta(admin: SupabaseClient, fila: Record<string, unknown>): Promise<void> {
   const { error } = await admin.from(TABLA_PREGUNTAS).insert(fila);
   if (error && !tablaFalta(error)) console.error("[franco] anotar la pregunta:", error.message);
+}
+
+/** EL TOPE DE GASTO (Franco operador, etapa 1, 02-dic-2026, decisión de Fabrizio): US$ 0,50 por dispositivo al día, sumando el
+ *  costo_usd que ya anota cada pregunta. Con la tabla todavía sin crear no hay qué sumar y pasa (los topes de preguntas siguen). */
+export async function topeCosto(admin: SupabaseClient, sesion: string | null, ahora = Date.now()): Promise<boolean> {
+  if (!sesion) return true;
+  const { data, error } = await admin.from(TABLA_PREGUNTAS).select("costo_usd").eq("sesion_hash", sesion).gte("creada_at", new Date(ahora - 86_400_000).toISOString()).limit(1000);
+  if (error) { if (tablaFalta(error)) return true; throw error; }
+  const gastado = (data ?? []).reduce((s, r) => s + (Number((r as { costo_usd: unknown }).costo_usd) || 0), 0);
+  return gastado < TOPE_COSTO_DIA_USD;
 }

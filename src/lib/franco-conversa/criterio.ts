@@ -181,11 +181,34 @@ export function frasesRepetidas(respuesta: string, dichas: readonly string[]): s
 }
 
 /** ABRE CON «NO TENGO» Y LA CIFRA VIENE DESPUÉS (H09, tres corridas del 01-dic-2026): la primera frase dice que no lo tiene (no la
- *  frase de no tener respuesta firme) y el resto trae una cifra. El turno pide que parta por la cifra que sí tiene. */
+ *  frase de no tener respuesta firme) y el resto trae una cifra. El turno pide que parta por la cifra que sí tiene.
+ *  Salvo cuando la primera frase es un NO al pedido, no un dato que falta (02-dic-2026, casos T16 y T20 del gate del operador): «San
+ *  Bernardo queda fuera de las comunas donde busco hoy, así que no tengo deptos ahí» o «Lo de tu vecino no lo tengo, y las direcciones
+ *  no las entrego». Ahí el no va primero, y pedir la cifra arriba lo daba vuelta. */
+/** Un pedido de filtro (dormitorios, que se paguen solos, precio máximo): con el mapa mostrando un lugar es filtrar, no una pregunta
+ *  ambigua (02-dic-2026, revisión a 390: «solo los de 1 dormitorio que se paguen solos» salió como «¿Qué quieres saber?»). */
+export const PIDE_FILTRO = /\b(\d+|un|uno|dos|tres|cuatro)\s+dormitorios?\b|\bestudios?\b|\bse pag(an|uen) sol[oa]s\b|\bpaguen sol[oa]s\b|\bhasta (UF\s*)?\d|\bm[aá]ximo\b/i;
+export const NEGATIVA_AL_PEDIDO = /\bfuera de\b|\bno (lo |la |los |las )?(entrego|busco)\b|\botra persona\b|\btodavía no opera\b/i;
 export function abreSinCifra(t: string): boolean {
   const i = t.search(/[.:;](\s|$)/);
   const primera = i < 0 ? t : t.slice(0, i), resto = i < 0 ? "" : t.slice(i + 1);
-  return /\bno (lo |la |los |las )?tengo\b/i.test(primera) && !/respuesta firme/i.test(primera) && /\d/.test(resto);
+  return /\bno (lo |la |los |las )?tengo\b/i.test(primera) && !/respuesta firme/i.test(primera) && !NEGATIVA_AL_PEDIDO.test(primera) && /\d/.test(resto);
+}
+
+/** LA PREGUNTA VA EN SU LUGAR (02-dic-2026, gate del operador: «pregunta» bajó de 96 % a 92 %): la pregunta de vuelta la pone el código
+ *  y la de la propuesta va en su campo, pero desde el operador el modelo cerraba la respuesta con «¿Te los muestro?» o con la misma
+ *  pregunta de vuelta, que entonces salía dos veces. Saca las preguntas del final (fuera de las comillas «»), si queda texto. */
+export function sinPreguntaFinal(t: string): { texto: string; quitada: string } {
+  let texto = t.trim(), quitada = "";
+  for (let k = 0; k < 2; k++) {
+    const m = /(^|[.!:;]\s+)([^.!:;?«»]*(?:«[^»]*»[^.!:;?«»]*)*\?)\s*$/.exec(texto);
+    if (!m || !m[2].trim()) break;
+    const resto = texto.slice(0, m.index + m[1].length).trim();
+    if (!resto) break;
+    quitada = `${m[2].trim()}${quitada ? ` ${quitada}` : ""}`;
+    texto = resto.replace(/[:;]$/, ".");
+  }
+  return { texto, quitada };
 }
 
 /** Lo que se ve no lleva restos del JSON («…esperar.}», recorrido del 01-dic-2026). */
