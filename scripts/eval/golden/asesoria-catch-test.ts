@@ -45,13 +45,14 @@ import { leerModoAsesoria, accesoAsesoria } from "../../../src/lib/asesoria/acce
 import { propsPaso } from "../../../src/lib/asesoria/eventos";
 import { limpiarEventoSentry } from "../../../src/lib/asesoria/sentry-limpieza";
 import { ASESORIA_COPY } from "../../../src/lib/asesoria/copy";
-import { validarPedidoPerfil, filaPerfil, calcularPerfil } from "../../../src/lib/asesoria/perfil";
+import { validarPedidoPerfil, filaPerfil, calcularPerfil, perfilTresDe } from "../../../src/lib/asesoria/perfil";
 import { CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/asesoria/capacidad";
 import { pedidoPerfil, ESTADO_INICIAL, estadoParaCuenta, huellaCuenta, CLAVE_ESTADO, listoParaPerfil } from "../../../src/lib/asesoria/estado";
 import { purgarBorradoresYPestana } from "../../../src/lib/draft-keys";
 import { comunaEn, comunasQueMasRinden } from "../../../src/lib/asesoria/lugar";
 import { conveniencia, palanca, palancaFormula } from "../../../src/lib/asesoria/palanca";
 import { INSTRUCCION_LECTURA_FRANCO, VERSION_LECTURA, reglaDescarte } from "../../../src/lib/invierte-v2/lectura-franco";
+import { CHAT_COPY, ALTO_MAXIMO as ALTO_MAXIMO_CHAT } from "../../../src/lib/asesoria/recorrido";
 import { etapaDe, textoEtapa, fraseSolos, textoBuenaNoticia, textoPocosSolos, topeOtraRenta, documentosBanco, elegidosAjustados, chipsDePerfil, MI_PERFIL_COPY, URL_CMF_DEUDAS, pasosLupa, lugarPalanca, trasLaLupa, urlVerEnMapa, PASO_LUPA_PAGINA } from "../../../src/lib/asesoria/mi-perfil";
 
 /** «Seguir con estos deptos» (D14): la misma cuenta de la URL que el componente (asesoria.tsx › urlSeguirDeptos; el componente es
@@ -252,7 +253,14 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (propsPaso("gancho", "primera", true).respuesta !== "primera" || propsPaso("gancho", "primera", true).es_prueba !== true) F("7 · el evento del paso no lleva la respuesta libre o es_prueba");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // ⚠ ACTA (30-nov-2026, asesoría e2): «Retomar» (as-chica) pasó a ser el botón de Franco (as-fab).
-      for (const clase of ["as-burbuja", "as-hoja", "as-fab", "as-cuenta"]) if (!new RegExp(`className="as-raiz ${clase} ph-no-capture"`).test(comp)) F(`7 · ${clase} sin ph-no-capture`);
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la burbuja y la pastilla «as-cuenta» salieron con la lámina; las raíces visibles de hoy son
+      // la entrada (as-entrada-velo), la hoja, el botón de Franco, las barras plegadas (as-barra), los 3 mejores (as-tres-abajo), la pastilla
+      // de la vista (as-arriba) y la hoja de la cuenta (as-cuenta-velo, hoja-cuenta.tsx). Todas con ph-no-capture, y ninguna raíz sin él.
+      for (const clase of ["as-entrada-velo", "as-hoja", "as-fab", "as-barra", "as-tres-abajo", "as-arriba"]) if (!new RegExp(`className="as-raiz ${clase} ph-no-capture"`).test(comp)) F(`7 · ${clase} sin ph-no-capture`);
+      for (const m of comp.match(/className="as-raiz [^"]*"/g) ?? []) if (!/ ph-no-capture"$/.test(m)) F(`7 · una raíz de la asesoría sin ph-no-capture: ${m}`);
+      const hojaCuenta = codigo("src/app/explorar/asesoria/hoja-cuenta.tsx");
+      if (!/className="as-raiz as-cuenta-velo ph-no-capture"/.test(hojaCuenta)) F("7 · as-cuenta-velo sin ph-no-capture");
+      for (const m of hojaCuenta.match(/className="as-raiz [^"]*"/g) ?? []) if (!/ ph-no-capture"$/.test(m)) F(`7 · una raíz de la hoja de la cuenta sin ph-no-capture: ${m}`);
       const capturas = comp.match(/capture\(EVENTOS_ASESORIA\.[a-zA-Z]+, [^;]+;/g) ?? [];
       if (capturas.length < 8) F("7 · los eventos de la asesoría no pasan por EVENTOS_ASESORIA");
       for (const c of capturas) if (/topeUF|renta|aporte:|cap\.|deudas|pieUF/.test(c)) F(`7 · un evento lleva un monto: ${c.slice(0, 80)}`);
@@ -280,7 +288,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (Object.values(ASESORIA_COPY.reaccionObjetivo).some((t) => /Partimos por lo que se puede medir|cap rate/.test(t) || !t.endsWith("Vamos con tus números."))) F("8 · la reacción al objetivo no pasa directo a Tus números (o vuelve «Partimos por lo que se puede medir»)");
       // ⚠ ACTA (30-nov-2026, asesoría e2, lámina MovilLimpio): el encabezado dice «Franco» y «2 de 5» (§28); «tu perfil de inversión» pasó
       // a ser la entrada «Mi perfil de inversión». Sigue sin «asesoría de inversión» ni «con IA» (lo de abajo).
-      if (!/<p className="as-quien-n" data-asesoria="encabezado"><b>\{C\.franco\}<\/b><\/p>/.test(codigo("src/app/explorar/asesoria/asesoria.tsx"))) F("8 · el encabezado no dice «Franco»");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): el encabezado de la hoja dice CHAT_COPY.franco (recorrido.ts), sin negrita aparte.
+      if (!/<p className="as-quien-n" data-asesoria="encabezado">\{K\.franco\}<\/p>/.test(codigo("src/app/explorar/asesoria/asesoria.tsx")) || !/CHAT_COPY as K\b/.test(codigo("src/app/explorar/asesoria/asesoria.tsx")) || CHAT_COPY.franco !== "Franco") F("8 · el encabezado no dice «Franco»");
     }
 
     // ── 9 · /deptos ──
@@ -298,7 +307,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/\{asesoria\.habilitada && vista === "mapa" && \(\s*<Asesoria/.test(cli)) F("10 · la asesoría se monta sin el interruptor");
       if (!/lista=\{yaMiro && !compartido\}/.test(cli) || !/const yaMiro = miro\.tarjetas >= MIRO_TARJETAS \|\| \(miro\.veinte && miro\.movimientos >= MIRO_MOVIMIENTOS\);/.test(cli)) F("10 · la burbuja no espera a que haya mirado deptos");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/: p\.lista && p\.sinCuenta \? "burbuja" : "nada"/.test(comp)) F("10 · la burbuja aparece sin haber mirado deptos o con cuenta");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la burbuja pasó a ser el pop-up de entrada 01 («Empezar / Ver el mapa»); la regla es la misma.
+      if (!/const visible: "nada" \| "entrada" \| "chica" \| "abierta" = e \? \(e\.cerrada \? "chica" : "abierta"\) : p\.lista && p\.sinCuenta \? "entrada" : "nada";/.test(comp) || !/if \(visible === "entrada"\) \{\s*const E = K\.entrada;/.test(comp)) F("10 · la entrada aparece sin haber mirado deptos o con cuenta");
       // «Dónde»: la comuna que se toca sale de los límites de la capa.
       const datos = { fuente: "", comunas: [{ n: "Cuadrado", e: [0, 0] as [number, number], a: [[0, 0, 0, 1, 1, 1, 1, 0]] }] };
       if (comunaEn(0.5, 0.5, datos) !== "Cuadrado" || comunaEn(2, 2, datos) !== null) F("10 · el toque no encuentra la comuna");
@@ -330,10 +340,15 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!pp || pp.tipo !== "pie" || pp.pieUF !== 600 || pp.n !== 3) F(`11 · con el pie limitando, la palanca no es «pie UF 600 → 3» (${JSON.stringify(pp)})`);
       // Ninguna mueve: null (no se ofrece nada que no suma).
       if (palanca([pide("z1", -400_000)], { ...P0, aporte: 300_000, topeUF: capR.topeUF }, nRenta, CFG) !== null) F("11 · se ofrece una palanca que no deja más deptos");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): el guardado del perfil es uno solo para la ruta y para el alta desde «Ver este depto»
+      // (guardar-perfil-servidor.ts › guardarPerfilAsesoria); la palanca y la conveniencia se calculan ahí, con la misma regla.
       const ruta = codigo("src/app/api/asesoria/perfil/route.ts");
-      if (!/const laPalanca = tres\.length < 3 && calc\.cap\.topeUF > 0 \? palanca\(/.test(ruta) || !/const conv = plazo < 30 \? conveniencia\(universo, plazo\) : null;/.test(ruta)) F("11 · /perfil no calcula la palanca con menos de 3 o la conveniencia con plazo corto");
-      const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/\{!cero && plazoCorto && <p className="as-bf" data-asesoria="plazo-corto">/.test(comp) || !/if \(plazo >= 30 \|\| !d \|\| a\?\.total == null\) return null;/.test(comp)) F("11 · la fórmula no dice el plazo corto (o lo dice a 30 años)");
+      const guardar = codigo("src/lib/asesoria/guardar-perfil-servidor.ts");
+      if (!/const laPalanca = tres\.length < 3 && calc\.cap\.topeUF > 0 \? palanca\(universo, perfilTres, p\.numeros,/.test(guardar) || !/const conv = perfilTres\.plazo < 30 \? conveniencia\(universo, perfilTres\.plazo\) : null;/.test(guardar)
+        || !/const g = await guardarPerfilAsesoria\(admin, user\.id, p, \{ esPrueba: acceso\.prueba \}\);/.test(ruta) || !/const conv = g\.conveniencia, laPalanca = g\.palanca;/.test(ruta)) F("11 · /perfil no calcula la palanca con menos de 3 o la conveniencia con plazo corto");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «11 · la fórmula no dice el plazo corto (o lo dice a 30 años)». La pantalla de la
+      // fórmula salió con la lámina; con plazo corto, la tarjeta del resultado ya cuenta solo los Comprar a SU plazo (lo vigila §12, «con plazo
+      // corto, te alcanzan cuenta el plazo»), y la frase del plazo corto la dice Mi perfil de inversión (abajo).
       // ⚠ ACTA (30-nov-2026, un solo perfil, §29.1): el perfil vive en Mi perfil de inversión; el plazo corto lo dice la página, y la palanca
       // va en «Lo que mejora tu resultado» con de cuánto a cuánto (§29.2), siempre que mueva (no solo con menos de 3).
       const vistaP = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
@@ -351,22 +366,27 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (/bajo el 35/.test(ASESORIA_COPY.formula.deudas(35, 35)) || !/bajo el 40/.test(ASESORIA_COPY.formula.deudas(19, 40))) F("12 · la fórmula dice «bajo» el máximo cuando está justo en él");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       const css = leer("src/app/explorar/asesoria/asesoria.css");
-      for (const clase of ["as-burbuja", "as-hoja", "as-fab"]) if (!(comp.split(`className="as-raiz ${clase} ph-no-capture"`)[1] ?? "").split(">")[0].includes('style={{ ["--as-abajo" as string]: `${abajo}px` }}')) F(`12 · ${clase} no sube sobre el aviso de cookies`);
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): sin burbuja; lo fijo abajo es la hoja, el botón de Franco, las barras plegadas y los 3 mejores.
+      // Cada aparición (as-barra está dos veces) pasa la altura del aviso.
+      for (const clase of ["as-hoja", "as-fab", "as-barra", "as-tres-abajo"]) {
+        const trozos = comp.split(`className="as-raiz ${clase} ph-no-capture"`).slice(1);
+        if (!trozos.length) F(`12 · ${clase} no está`);
+        for (const t of trozos) if (!t.split(">")[0].includes('style={{ ["--as-abajo" as string]: `${abajo}px` }}')) F(`12 · ${clase} no sube sobre el aviso de cookies`);
+      }
       if (!/const el = document\.querySelector<HTMLElement>\('\[data-cookies="aviso"\]'\);\s*setAbajo\(el \? Math\.round\(el\.getBoundingClientRect\(\)\.height\) : 0\);/.test(comp)) F("12 · la altura del aviso de cookies no se mide");
       // E18 (27-nov-2026): medir en cada mutación del body forzaba un layout por nodo del mapa; se mira una vez por frame y se mide solo
       // si el aviso aparece o desaparece.
       if (!/const mo = new MutationObserver\(revisar\);/.test(comp) || !/const ahora = document\.querySelector\('\[data-cookies="aviso"\]'\);\s*if \(ahora === previo\) return;/.test(comp)) F("12 · el aviso de cookies se mide en cada mutación del body (layout forzado con cada nodo del mapa)");
-      if (!/\.as-hoja \{[^}]*bottom: var\(--as-abajo, 0px\); height: calc\(100% - 150px - var\(--as-abajo, 0px\)\);/.test(css) || !/\.as-burbuja \{[^}]*bottom: calc\(12px \+ var\(--as-abajo, 0px\)\);/.test(css)) F("12 · el CSS no usa la altura del aviso");
-      // ⚠ ACTA (27-nov-2026, E15): la regla de «la conversación baja sola» se reemplazó: cada pantalla abre con su primer mensaje nuevo arriba.
-      if (!/const t = window\.setTimeout\(\(\) => \{ conv\.scrollTop = scrollAlInicio\(conv\); \}, 60\);/.test(comp) || /conv\.scrollHeight/.test(comp)) F("12 · la hoja no abre cada pantalla con su primer mensaje nuevo arriba (E15)");
-      if (!/const marcas = conv\.querySelectorAll<HTMLElement>\("\[data-inicio\]"\);\s*const el = marcas\.length \? marcas\[marcas\.length - 1\] : conv\.querySelector<HTMLElement>\("\.as-bf, \.as-tarjeta"\);/.test(comp)) F("12 · el scroll no va al último mensaje nuevo marcado");
-      // ⚠ ACTA (01-dic-2026, Franco en celular): «paso-numeros» (la tarjeta de seis grupos) y «paso-aporte-solos» (la buena noticia) ya no son
-      // pantallas del hilo: las preguntas van en la bandeja. Las demás siguen marcando su primer mensaje.
-      for (const paso of ["paso-objetivo", "paso-numeros-antes", "paso-formula", "paso-aporte", "paso-donde", "paso-lupa", "paso-cierre", "perfil-listo"]) {
-        const bloque = (comp.split(`data-asesoria="${paso}"`)[1] ?? "").split("</div>\n")[0];
-        // ⚠ ACTA (30-nov-2026, un solo perfil): la pantalla «perfil» de la hoja pasó a «perfil-listo» (el perfil vive en la página).
-        if (!/data-inicio="1"/.test(bloque.slice(0, 900))) F(`12 · la pantalla ${paso} no marca su primer mensaje nuevo`);
-      }
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la hoja tiene alto FIJO (top 76 px, bottom 0: FRANCO-CELULAR §10) y no se mueve con el aviso:
+      // deja su lugar abajo, en el relleno de `.as-abajo` (donde va el campo). Las barras, los 3 mejores y el botón de Franco suben con `bottom`.
+      if (!/\.as-abajo \{[^}]*padding: 8px 16px calc\(12px \+ env\(safe-area-inset-bottom\) \+ var\(--as-abajo, 0px\)\);/.test(css) || !/<div className="as-abajo">\{compositor\}<\/div>/.test(comp)
+        || !/\.as-barra \{[^}]*bottom: var\(--as-abajo, 0px\);/.test(css) || !/\.as-tres-abajo \{[^}]*bottom: var\(--as-abajo, 0px\);/.test(css)
+        || !/\.as-fab \{[^}]*bottom: calc\(16px \+ env\(safe-area-inset-bottom\) \+ var\(--as-abajo, 0px\)\);/.test(css) || !/@media \(min-width: 768px\) \{ \.as-fab \{[^}]*bottom: calc\(16px \+ var\(--as-abajo, 0px\)\); \} \}/.test(css)) F("12 · el CSS no usa la altura del aviso");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «12 · la hoja no abre cada pantalla con su primer mensaje nuevo arriba (E15)»,
+      // «12 · el scroll no va al último mensaje nuevo marcado» y «12 · la pantalla <paso> no marca su primer mensaje nuevo» (las ocho pantallas).
+      // Vigilaban el scroll al primer mensaje nuevo de cada pantalla y sus marcas `data-inicio`. Con la lámina el hilo es un chat que parte desde
+      // abajo y baja al último mensaje (decisión de Fabrizio): ya no hay pantallas ni marcas. Lo que lo sostiene (el hilo es lo único que se
+      // achica, `.as-hilo > :first-child { margin-top: auto; }`, y con el teclado baja al final) lo fija FRANCO-CELULAR §10.
       const mapa = codigo("src/app/explorar/mapa-explorar.tsx");
       // ⚠ ACTA (27-nov-2026, E16): el margen con la hoja se achicó (52 arriba, 12 a los lados, 8 sobre la hoja): con 64 y 24 la franja
       // del teléfono dejaba ~60 px para los pines.
@@ -375,20 +395,31 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (01-dic-2026, Franco en celular): en «Dónde» la clave quieta lleva lo que tapa la hoja —al llegar desde la hoja alta se
       // encuadra una vez con la media altura—; tocar comunas no la cambia (la hoja no cambia de alto), así que el mapa sigue quieto.
       if (!/const claveEncuadreAsesoria = !filtroAsesoria \? "" : filtroAsesoria\.quieto \? `\|as:quieto:\$\{aireAsesoria\?\.abajo \?\? 0\}:\$\{aireAsesoria\?\.derecha \?\? 0\}` : "\|as:" \+ \(filtroAsesoria\.ids\?\.size \?\? "todos"\)/.test(cli) || !/\$\{claveEncuadreAsesoria\}`\}/.test(cli)) F("12 · el mapa no se reencuadra con los que calzan (o se mueve mientras se tocan comunas)");
-      if (!/quieto: e\?\.paso === "donde"/.test(comp)) F("12 · en «Dónde» el mapa no queda quieto");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): sin el paso «Dónde» como pantalla; el mapa queda quieto mientras se eligen comunas tocándolo.
+      if (!/marcas, quieto: e\?\.eligiendo === "comunas", cerrada:/.test(comp)) F("12 · eligiendo comunas el mapa no queda quieto");
       // Con plazo corto, la fórmula ya cuenta los Comprar a SU plazo (pide el alto más alto del slider, no una cifra de la persona).
       // ⚠ ACTA (27-nov-2026, tercera vuelta): antes del caso de siempre va el del aporte libre («Seguir» en la buena noticia, §24).
       // ⚠ ACTA (01-dic-2026, Franco en celular): la misma regla en la forma nueva — en el tope, con plazo corto, el alto más alto (altoAlcanzan); el
       // filtro del aporte ahora sale de alcanzanBase.
-      if (!/: pasoN >= PASO_N\.aporte && aporte != null \? aporte : pasoN >= PASO_N\.formula \? altoAlcanzan : null;/.test(comp) || !/const altoAlcanzan: Aporte \| null = plazo < 30 \? ALTO_MAXIMO : null;/.test(comp) || !/const ALTO_MAXIMO: Aporte = TOPE_SLIDER;/.test(comp) || !/alcanzanBase\.filter\(\(x\) => idsAporte\.has\(x\.avisoId\)\)/.test(comp)) F("12 · con plazo corto, «te alcanzan» de la fórmula no cuenta el plazo");
-      if (!/alcanzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp)) F("12 · la fórmula dice «te alcanzan» antes de que llegue el plazo");
-      // ⚠ ACTA (01-dic-2026, tercera vuelta): sin pie la pastilla también vuelve a «convienen» (§33.3b).
-      if (!/const calzanVisto = aportePendiente \|\| soloNuevosMapa \? null : calzan;/.test(comp) || !/\{calzanVisto\s*\? <span className="as-cuenta-t" data-asesoria="cuenta-calzan">\{C\.calzanDe\(calzanVisto\.length, convienen\)\}<\/span>\s*: <><span className="as-cuenta-n">\{miles\(convienen\)\} de \{miles\(total\)\}<\/span>/.test(comp)) F("12 · la pastilla del mapa muestra la cifra anterior mientras llega el aporte");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la misma regla en la forma nueva — con plazo corto, la tarjeta del resultado pide el alto más
+      // alto (ALTO_MAXIMO de recorrido.ts, el último del slider) y cuenta solo los Comprar a SU plazo.
+      if (ALTO_MAXIMO_CHAT !== Math.max(...APORTES) || !/ALTO_MAXIMO, ANCLA_CAMBIO, CHAT_COPY as K,/.test(comp)
+        || !/const altoBase: Aporte \| null = conResultado && plazo < 30 \? ALTO_MAXIMO : null;/.test(comp)
+        || !/const base = altoBase != null \? idsDelPlazo\(respuestas\[altoBase\], plazo\) : null;\s*return p\.comprar\.filter\(\(x\) => alcanzaDepto\(x\.precioUF, cap, marcaDe\(x\.avisoId\)\) && \(!base \|\| base\.has\(x\.avisoId\)\)\);/.test(comp)) F("12 · con plazo corto, «te alcanzan» de la tarjeta del resultado no cuenta el plazo");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): sin la fórmula; la tarjeta del resultado dice «…» hasta que llega el plazo (alcanzan es null).
+      if (!/if \(altoBase != null && !respuestas\[altoBase\]\) return null;/.test(comp) || !/<TarjetaResultado key=\{it\.key\} cap=\{cap\} n=\{alcanzan\?\.length \?\? null\}/.test(comp)
+        || !/<p className="as-resultado-n">\{d \? <><b>\{d\.fuerte\}<\/b>\{d\.resto\}<\/> : "…"\}<\/p>/.test(comp) || !/const d = n != null \? K\.resultado\.deptos\(n\) : null;/.test(comp)) F("12 · la tarjeta del resultado dice «te alcanzan» antes de que llegue el plazo");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la pastilla «as-cuenta» salió; la pastilla de la vista (lámina 06/07) solo aparece con la
+      // cifra de los que calzan ya llegada (nCalzan sale de calzan, que es null mientras falta la respuesta del aporte: lo vigila la de abajo).
+      // El caso «sin pie vuelve a convienen» (§33.3b) salió con la pastilla vieja.
+      if (!/const nCalzan = calzan\?\.length \?\? null;/.test(comp) || !/const pastilla = enCierre && nCalzan != null && \(vista === "mapa" \|\| vista === "tres"\) && \(/.test(comp)) F("12 · la pastilla del mapa muestra la cifra anterior mientras llega el aporte");
       // El mismo universo que el mapa: las comunas disponibles y la ventana semanal.
       const srvA = codigo("src/lib/asesoria/servidor.ts");
       if (!/admin\.rpc\("asesoria_candidatos", \{ p_comunas: comunas, p_desde: desde, p_tope: null \}\)/.test(srvA) || !/const comunas = \[\.\.\.\(COMUNAS_DISPONIBLES as readonly string\[\]\)\]\.map\(comunaDeAviso\);/.test(srvA) || !/VENTANA_SEMANAL_DIAS \* 864e5/.test(srvA)) F("12 · el universo de la asesoría no es el del mapa (comunas o ventana)");
       // ⚠ ACTA (01-dic-2026, Franco en celular): en la plata al mes cada monto dice «…» hasta que llega su respuesta (respuestas[m] ? … : null).
-      if (!/const aportePendiente = altoPedido != null && !respuestas\[altoPedido\];/.test(comp) || !/alcanzan=\{aportePendiente \? null : calzan\?\.length \?\? null\}/.test(comp) || !/r \? contarEn\(alcanzanBase, idsDelPlazo\(r, plazo\)\) : null/.test(comp) || !/n == null \? "…"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("12 · mientras llega el aporte, «Calzan» muestra la cifra anterior");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): sin la bandeja; `calzan` es null hasta que llega la respuesta de SU aporte, y el cierre dice «…».
+      if (!/const r = respuestas\[aporteElegido\];\s*return r \? enSuLugar\.filter\(\(x\) => idsDelPlazo\(r, plazo\)\.has\(x\.avisoId\)\) : null;/.test(comp)
+        || !/<Cierre key=\{it\.key\} n=\{nCalzan\}/.test(comp) || !/<b data-asesoria="cierre-n">\{n == null \? "…" : miles\(n\)\}<\/b>/.test(comp)) F("12 · mientras llega el aporte, «Calzan» muestra la cifra anterior");
     }
 
     // ── 13 · CON 0 EN LA FÓRMULA, LA PALANCA AHÍ MISMO (decisión de Fabrizio, 27-nov-2026) ──
@@ -405,15 +436,12 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const pfPlazo = palancaFormula(precios, n0, CFG, new Set(["d"]));
       if (!pfPlazo || pfPlazo.pieUF !== 900 || pfPlazo.n !== 1) F("13 · la palanca de la fórmula no respeta los Comprar a su plazo");
       if (palancaFormula([{ avisoId: "x", precioUF: 99_999 }], n0, CFG, null) !== null) F("13 · se ofrece una palanca de pie que no hace aparecer ninguno");
-      const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-// ⚠ ACTA (01-dic-2026, parte C): sin pie o sin usados por el pie va el mensaje de los nuevos (soloNuevos, §31.7); lo demás sigue igual.
-      if (!/\{!cero && !soloNuevos && alcanzan === 0 && <p className="as-bf" data-asesoria="formula-cero">\{F\.ceroDeptos\}<\/p>\}/.test(comp) || !/\{!cero && !soloNuevos && alcanzan === 0 && palanca && <p className="as-bf" data-asesoria="formula-palanca">\{C\.perfil\.palancaPie\(palanca\.pieUF, 0, palanca\.n, lugarPalanca\(null, 0\)\)\}<\/p>\}/.test(comp)) F("13 · con 0, la fórmula no dice el texto y la palanca con su cifra"); // ⚠ ACTA (30-nov-2026, §29.2): «pasas de 0 a N deptos en Santiago».
-      if (!/\) : cero \|\| alcanzan === 0 \? \(\s*<div className="as-pie as-pie-dos">\s*<button type="button" className="as-principal" onClick=\{alAjustar\} data-asesoria="formula-ajustar">\{F\.ajustar\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alSeguir\} data-asesoria="formula-seguir-igual">\{F\.seguirIgual\}<\/button>/.test(comp)) F("13 · con 0, las dos salidas no son «Ajustar mis números» (principal) y «Seguir igual» (secundaria)");
-      if (!/\{!soloNuevos && alcanzan != null && alcanzan > 0 && !cero && <p className="as-bf" data-asesoria="formula-alcanzan">\{F\.filtre\(alcanzan\)\}<\/p>\}/.test(comp)) F("13 · con 1 o más, la fórmula no sigue como antes");
-      // ⚠ ACTA (01-dic-2026, Franco en celular): vuelve a Tus números (sin la tarjeta intermedia); con todo contestado abre en la primera pregunta y
-      // las etiquetas reabren las demás.
-      if (!/alAjustar=\{\(\) => \{ responder\("formula", "ajustar"\); cambiar\(\(s\) => \(\{ \.\.\.s, paso: "numeros" \}\)\); \}\}/.test(comp) || !/iPendiente >= 0 \? PREGUNTAS_UNA\[iPendiente\]\.clave : PREGUNTAS_UNA\[0\]\.clave/.test(comp)) F("13 · «Ajustar mis números» no vuelve a la tarjeta con lo ya contestado");
-      if (!/palancaFormula\(p\.comprar, numeros, \{ tasaPct: agregados\.tasa, uf: agregados\.uf \}, idsAporte\)/.test(comp)) F("13 · la palanca de la fórmula no usa los Comprar del mapa con el plazo");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «13 · con 0, la fórmula no dice el texto y la palanca con su cifra», «13 · con 0,
+      // las dos salidas no son «Ajustar mis números» (principal) y «Seguir igual» (secundaria)», «13 · con 1 o más, la fórmula no sigue como
+      // antes», «13 · «Ajustar mis números» no vuelve a la tarjeta con lo ya contestado» y «13 · la palanca de la fórmula no usa los Comprar del
+      // mapa con el plazo». Vigilaban la pantalla de la fórmula con 0 deptos (su texto, la palanca del pie ahí mismo y sus dos botones). Esa
+      // pantalla y la palanca con 0 salieron con la lámina (decisión de Fabrizio): el resultado es la tarjeta 03 del hilo y, para cambiar algo,
+      // «Cambiar algo» del cierre (FRANCO-CELULAR §5.11). palancaFormula sigue en la biblioteca y lo de arriba la sigue midiendo.
     }
 
     // ── 14 · LOS NUEVOS NO QUEDAN AFUERA (ajuste de Fabrizio, 27-nov-2026) ──
@@ -431,23 +459,22 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (ASESORIA_COPY.formula.filtre(1240) !== "De los usados que convienen, hoy te alcanzan 1.240.") F("14 · la cifra no dice que es de usados");
       // c · los dos límites. ⚠ ACTA (27-nov-2026, G24): el texto «Por tu renta llegas hasta… Con tu pie…» pasó a ser la tarjeta del tope
       // con los dos límites dibujados como barras («Por tu renta UF X» · «Con tu pie de UF 600, contando gastos UF Y»), siempre.
-      const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      // ⚠ ACTA (27-nov-2026, tercera vuelta, punto 4): la tarjeta del tope va primero y marca el inicio de la pantalla.
-// ⚠ ACTA (01-dic-2026, parte C): sin pie o sin usados por el pie va el mensaje de los nuevos (soloNuevos, §31.7); lo demás sigue igual.
-      if (!/\{cero \? <p className="as-bf" data-inicio="1">\{F\.cero\}<\/p> : soloNuevos && cap\.pieUF === 0 \? null : <TarjetaTope cap=\{cap\} inicio \/>\}/.test(comp)) F("14 · la fórmula no muestra la tarjeta del tope con los dos límites");
-      if (!/\.\.\.\(cap\.topePieUF != null \? \[\{ clave: "pie", etiqueta: F\.barraPie\(cap\.pieUF\), valor: cap\.topePieUF \}\] : \[\]\)/.test(comp) || !/\{ clave: "renta", etiqueta: cap\.limita === "deudas" \? F\.barraRenta\.deudas : F\.barraRenta\.renta, valor: cap\.topeRentaUF \}/.test(comp)) F("14 · la tarjeta del tope no dibuja los dos límites");
-      if (!/data-manda=\{f\.valor === cap\.topeUF \? "1" : undefined\}/.test(comp)) F("14 · la tarjeta del tope no marca el límite que manda");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «14 · la fórmula no muestra la tarjeta del tope con los dos límites», «14 · la
+      // tarjeta del tope no dibuja los dos límites» y «14 · la tarjeta del tope no marca el límite que manda». La pantalla de la fórmula con la
+      // tarjeta del tope y sus dos barras salió con la lámina (decisión de Fabrizio): el tope es la tarjeta 03 con una cifra y «Cómo lo calculé»
+      // (03b) dice banco + pie = total. Los dos topes se siguen calculando y guardando (capacidad.ts, filaPerfil: lo de abajo).
       if (ASESORIA_COPY.formula.barraPie(600) !== "Con tu pie de UF 600, contando gastos" || ASESORIA_COPY.formula.barraRenta.renta !== "Por tu renta" || ASESORIA_COPY.formula.puedes !== "Puedes comprar hasta aprox.") F("14 · los rótulos de la tarjeta del tope no son los de la lámina");
       // d · la salida «Avísame»: cuando limita el pie o con 0, 1 o 2; en el perfil con menos de 3, después de la palanca.
       const N = ASESORIA_COPY.nuevos;
       if (N.oferta !== "En deptos nuevos el pie se paga en cuotas. Pronto los sumo: ¿te aviso?" || N.boton !== "Avísame") F("14 · los textos de la salida de nuevos no son los aprobados");
       // ⚠ ACTA (27-nov-2026, C11): «Avísame» solo cuando calzan menos de 3 (ya no «cuando limita el pie»).
-      if (!/\{!cero && !soloNuevos && alcanzan != null && alcanzan < 3 && <OfertaNuevos dicho=\{interesNuevos\} alAvisar=\{alAvisar\} \/>\}/.test(comp) || /cap\.limita === "pie" \|\|/.test(comp)) F("14 · la fórmula ofrece «Avísame» con 3 o más (C11)");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «14 · la fórmula ofrece «Avísame» con 3 o más (C11)», «14 · «Avísame» no es un
+      // botón secundario» y «14 · «Avísame» no se mide (o se mide con un monto)». «Avísame» salió del chat con la lámina (decisión de Fabrizio);
+      // sigue en Mi perfil de inversión con menos de 3 (la de abajo) y con la misma ruta, que se sigue vigilando.
       // ⚠ ACTA (30-nov-2026, un solo perfil): «Avísame» con menos de 3 va en la página, al pie de «Tus deptos»; se guarda con la misma ruta.
       const vistaN = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
       // ⚠ ACTA (01-dic-2026, parte C): sin pie, el botón va sin la oferta de texto (el mensaje de los nuevos ya está arriba, §31.9).
       if (!/\{m\.deptos\.length < 3 && <Nuevos dicho=\{m\.interesNuevos\} sinTexto=\{!!m\.soloNuevos\} \/>\}/.test(vistaN) || !/fetch\("\/api\/asesoria\/interes-nuevos", \{ method: "POST" \}\)/.test(vistaN)) F("14 · el perfil no ofrece «Avísame» con menos de 3");
-      if (!/className="as-depto-ver" onClick=\{alAvisar\} data-asesoria="nuevos-avisame"/.test(comp)) F("14 · «Avísame» no es un botón secundario");
       // Se guarda: en el estado sin cuenta, en el perfil al crearlo, y al momento si el perfil ya existe. Nunca un correo.
       if (pedidoPerfil({ ...ESTADO_INICIAL, interesNuevos: true }).interesNuevos !== true || pedidoPerfil(ESTADO_INICIAL).interesNuevos !== false) F("14 · «Avísame» no viaja al crear el perfil");
       const ok = validarPedidoPerfil({ experiencia: "uno", objetivo: "arriendo", numeros: base, aporte: 100_000, donde: { modo: "metro", comunas: [] }, lupa: "no", interesNuevos: true });
@@ -464,7 +491,6 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/if \(!user\) return NextResponse\.json\(\{ error: "sin-sesion" \}, \{ status: 401 \}\);/.test(ruta) || !/if \(!acceso\.habilitada\) return NextResponse\.json\(\{ error: "no-existe" \}, \{ status: 404 \}\);/.test(ruta)) F("14 · la ruta de «Avísame» sin sesión o sin el interruptor");
       if (!/\.update\(\{ interes_nuevos: true, interes_nuevos_at: new Date\(\)\.toISOString\(\), updated_at: new Date\(\)\.toISOString\(\) \}\)\s*\.eq\("user_id", user\.id\)/.test(ruta)) F("14 · la ruta de «Avísame» escribe algo más que su respuesta, o de otra cuenta");
       if (/email|resend|enviarCorreo|sendEmail|capturarServidor/i.test(ruta) || /email|resend|enviarCorreo|sendEmail/i.test(codigo("src/lib/asesoria/perfil.ts"))) F("14 · «Avísame» manda un correo (todavía solo se guarda)");
-      if (!/capture\(EVENTOS_ASESORIA\.nuevos, propsBase\(prueba, \{ paso: e\?\.paso \?\? "formula" \}\)\);/.test(comp)) F("14 · «Avísame» no se mide (o se mide con un monto)");
       // e · ninguna pregunta nueva: los pasos son los mismos.
       if (Object.keys(ESTADO_INICIAL).filter((k) => !["v", "paso", "cerrada"].includes(k)).join() !== "experiencia,objetivo,numeros,aporte,donde,lupa,interesNuevos") F("14 · el recorrido ganó una pregunta");
       const sql = leer("supabase/migrations/20261127_asesoria_dos_topes.sql");
@@ -496,8 +522,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // B4: una cifra, un redondeo. La fórmula y la tarjeta muestran las mismas.
       const c = capacidad(base, CFG);
       if (c.porRentaUF !== c.topeRentaUF || c.porPieUF !== c.topePieUF) F("15 · la fórmula y la tarjeta del tope no usan la misma cifra");
-      const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/F\.porRentaCifra\(cap\.creditoUF, cap\.pieUF, cap\.porRentaUF\)/.test(comp) || !/F\.porPieCifra\(cap\.pieUF, cap\.porPieUF\)/.test(comp)) F("15 · la fórmula no muestra las cifras redondeadas de la capacidad");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «15 · la fórmula no muestra las cifras redondeadas de la capacidad». Vigilaba que
+      // «Así lo calculo» mostrara las dos cuentas (÷ 23,88 % y ÷ 1,0388) con las cifras redondeadas de capacidad.ts. Esa cuenta salió con la
+      // lámina: «Cómo lo calculé» (03b) dice lo que presta el banco, el pie y el total. La regla de la cifra única sigue arriba (porRentaUF/porPieUF).
       const Fo = ASESORIA_COPY.formula;
       if (Fo.porPieCifra(600, 2510) !== "UF 600 ÷ 23,88 % = UF 2.510" || !/÷ 1,0388 =/.test(Fo.porRentaCifra(3270, 600, 3700)) || !/gastos de la compra \(3,88 %\)/.test(Fo.porPie)) F("15 · la fórmula no cuenta los gastos en su texto");
       // La lámina 3: solo cuando limita el pie, «Con UF 100 más llegas a UF X» con la misma regla.
@@ -505,7 +532,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (c.limita !== "pie" || mas !== Math.min(c.topeRentaUF, Math.floor(700 / 0.2388 / 10) * 10)) F(`15 · «con UF 100 más» no es el tope con 100 de pie más (${mas})`);
       if (topeConMasPie(capacidad({ ...base, renta: "r1", pie: "p4" }, CFG)) !== null) F("15 · «lo que te frena es el pie» aparece cuando limita la renta");
       if (Fo.frenaPie(2860) !== "Lo que te frena es el pie, no la renta. Con UF 100 más llegas a UF 2.860.") F("15 · el texto de la lámina 3 no es el aprobado");
-      if (!/\{!cero && frena != null && frena > cap\.topeUF && <p className="as-bf" data-asesoria="formula-frena">\{F\.frenaPie\(frena\)\}<\/p>\}/.test(comp) || !/frena=\{cap \? topeConMasPie\(cap\) : null\}/.test(comp)) F("15 · la fórmula no dice qué la frena");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «15 · la fórmula no dice qué la frena». «Lo que te frena es el pie… Con UF 100 más»
+      // vivía en la pantalla de la fórmula, que salió con la lámina. topeConMasPie y su texto siguen en la biblioteca (lo de arriba).
     }
 
     // ── 16 · LO QUE RINDE CADA COMUNA: la mediana (decisión de Fabrizio, 27-nov-2026) ──
@@ -568,7 +596,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // cuenta aparte (respuestas[0]).
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · la buena noticia no se decide con 0 al mes contra los que te alcanzan». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // ⚠ ACTA (30-nov-2026, asesoría e2): «los que te alcanzan» en el aporte salen del mismo alto que la fórmula (ALTO_MAXIMO con plazo corto).
-      if (!/const altoAlcanzan: Aporte \| null = plazo < 30 \? ALTO_MAXIMO : null;/.test(comp)) F("18 · «los que te alcanzan» del aporte no son los de la fórmula");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): sin fórmula ni slider, la regla es que haya UN solo «te alcanzan»: la tarjeta del resultado y
+      // los que calzan (el cierre y el mapa) salen del mismo `alcanzan`.
+      if ((comp.match(/const alcanzan = useMemo/g) ?? []).length !== 1 || !/const enSuLugar = enLugar \? alcanzan\.filter\(enLugar\) : alcanzan;/.test(comp) || !/n=\{alcanzan\?\.length \?\? null\}/.test(comp)) F("18 · «los que te alcanzan» de los que calzan no son los de la tarjeta del resultado");
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · el aporte no parte en 0». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · en la buena noticia «Seguir» no es el único botón, el principal». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «18 · sin la buena noticia, el slider no queda abierto». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
@@ -583,7 +613,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (30-nov-2026, un solo perfil): «Seguir con estos deptos» va en la página (el rojo de la hoja queda solo en «Partir»).
       const vistaS = existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx")) ? codigo("src/app/explorar/perfil/vista.tsx") : "";
       if (!/<a className="as-principal" data-rojo="1" href=\{urlSeguirDeptos\(ids\)\} data-mi-perfil="seguir">\{M\.seguir\(m\.deptos\.length\)\}<\/a>/.test(vistaS) || MI_PERFIL_COPY.seguir(3) !== "Seguir con estos deptos" || MI_PERFIL_COPY.seguir(1) !== "Seguir con este depto") F("19 · el perfil no lleva el botón rojo «Seguir con estos deptos»");
-      if ((comp.match(/data-rojo="1"/g) ?? []).length !== 1 || (vistaS.match(/data-rojo="1"/g) ?? []).length !== 1) F("19 · el rojo aparece en otro botón que «Partir» y «Seguir con estos deptos»");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): «Partir» (rojo) pasó a «Empezar» en negro, según la lámina: el chat ya no tiene ningún botón
+      // rojo, y Mi perfil sigue con uno solo («Seguir con estos deptos»).
+      if (/data-rojo/.test(comp) || /data-rojo/.test(codigo("src/app/explorar/asesoria/tres.tsx")) || /data-rojo/.test(codigo("src/app/explorar/asesoria/hoja-cuenta.tsx")) || (vistaS.match(/data-rojo="1"/g) ?? []).length !== 1) F("19 · el rojo aparece en otro botón que «Seguir con estos deptos»");
       const ad = codigo("src/lib/invierte-v2/asesoria-servidor.ts");
       if (!/if \(!orden \|\| !perfil \|\| perfil\.origen !== "asesoria" \|\| perfil\.topeSupuestos\?\.adoptadoInvierte\) return \{ adoptado: false \};/.test(ad)) F("19 · la adopción del perfil no exige orden, perfil de la asesoría y una sola vez");
       if (!/for \(const avisoId of perfil\.elegidos\) \{\s*const s = await sumarDepto\(admin, user, avisoId, null, "mapa", null\)/.test(ad)) F("19 · al firmar no se suman los deptos elegidos");
@@ -622,29 +654,50 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // F21: la hoja de registro con el número real, y el chat de atrás no la repite.
       const h3 = textosHoja({ motivo: "asesoria", pin: null, deptosAsesoria: 3 }), h2 = textosHoja({ motivo: "asesoria", pin: null, deptosAsesoria: 2 }), h0 = textosHoja({ motivo: "asesoria", pin: null, deptosAsesoria: 0 });
       if (h3.titulo !== "Tu perfil y tus 3 deptos están listos." || h3.cuerpo !== "Crea tu cuenta gratis y te los muestro. Trae un crédito de regalo." || h2.titulo !== "Tu perfil y tus 2 deptos están listos." || /\d/.test(h0.titulo)) F(`20 · la hoja de registro no dice el número real de deptos (${h3.titulo} / ${h2.titulo} / ${h0.titulo})`);
-      if (/C\.cierre\.titulo|C\.cierre\.cuerpo/.test(comp) || !/deptos: Math\.min\(3, calzan\?\.length \?\? 0\)/.test(comp)) F("20 · el chat repite el texto de la hoja de registro, o la hoja no recibe cuántos deptos");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «20 · el chat repite el texto de la hoja de registro, o la hoja no recibe cuántos
+      // deptos» y «20 · el mapa no pasa cuántos deptos a la hoja de registro». «Ver lo que encontré» → hoja de registro con «tus N deptos» salió
+      // con la lámina: ahora es «Ver este depto» → la hoja de la cuenta 08, con el resumen del perfil (FRANCO-CELULAR §9.4 y §9.6). textosHoja
+      // sigue en la biblioteca y lo de arriba lo sigue midiendo.
       const cli = codigo("src/app/explorar/explorar-cliente.tsx");
-      if (!/deptosAsesoria: deptos,/.test(cli)) F("20 · el mapa no pasa cuántos deptos a la hoja de registro");
       // F22: con la hoja cerrada, el filtro se ve en la barra y se quita.
       if (!/\{filtroAsesoria\?\.cerrada && \(\s*<button type="button" className="ex-boton" data-activo="1" data-explorar="filtro-perfil" aria-label=\{FILTRO_PERFIL_COPY\.quitar\} onClick=\{\(\) => setQuitarAsesoria\(\(n\) => n \+ 1\)\}>/.test(cli) || !/quitarFiltro=\{quitarAsesoria\}/.test(cli)) F("20 · con la hoja cerrada, el filtro del perfil no se ve ni se quita desde la barra (F22)");
-      if (!/cerrada: visible === "chica" && !!calzan/.test(comp) || !/cambiar\(\(x\) => \(\{ \.\.\.x, sinFiltro: true \}\)\);/.test(comp) || !/const filtroQuitado = e\?\.sinFiltro === true && visible === "chica";/.test(comp)) F("20 · quitar el filtro no lo apaga hasta «Retomar»");
-      if (!/cambiar\(\(x\) => \(\{ \.\.\.x, cerrada: false, sinFiltro: false \}\)\)/.test(comp)) F("20 · «Retomar» no vuelve a poner el filtro");
-      // F23: un solo contador y «Retomar» que no tapa la tarjeta.
-      if (!/const conCuenta = !!e && e\.paso !== "perfil" && !filtroQuitado && !!calzan;/.test(comp) || !/\{conCuenta && cuenta\}/.test(comp)) F("20 · desde el perfil se montan dos contadores (F23)");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la misma regla; el filtro quitado deja la clave en «nada» y el mapa recibe null.
+      if (!/cerrada: visible === "chica",/.test(comp) || !/cambiar\(\(x\) => \(\{ \.\.\.x, sinFiltro: true \}\)\);/.test(comp) || !/const filtroQuitado = e\?\.sinFiltro === true && visible === "chica";/.test(comp)
+        || !/: filtroQuitado \|\| !conResultado \|\| \(visible === "chica" && !enCierre\) \? "nada"/.test(comp) || !/if \(claveFiltro === "nada"\) \{ p\.alFiltrar\(null\); return; \}/.test(comp)) F("20 · quitar el filtro no lo apaga hasta «Retomar»");
+      if (!/const retomar = \(\) => \{ cambiar\(\(x\) => \(\{ \.\.\.x, cerrada: false, sinFiltro: false, vista: "chat" \}\)\);/.test(comp)) F("20 · «Retomar» no vuelve a poner el filtro");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «20 · desde el perfil se montan dos contadores (F23)». Vigilaba que la pastilla
+      // «as-cuenta» no se montara junto al perfil de la hoja; las dos salieron con la lámina. La pastilla de la vista (06/07) solo existe con el
+      // chat abierto en el cierre, y el contador del mapa se esconde mientras haya filtro de la asesoría (§24, reescrita).
       // ⚠ ACTA (30-nov-2026, asesoría e2): «Retomar» pasó a ser el botón de Franco; la regla F23 sigue igual.
       if (!/const fab = !p\.tapado && \(\s*<button type="button" className="as-raiz as-fab ph-no-capture"/.test(comp) || !/tapado=\{!!tarjeta\}/.test(cli)) F("20 · el botón de Franco tapa los botones de la tarjeta del depto (F23)");
       // E17: la pastilla en dos líneas como mucho.
-      if (!/\.as-cuenta \{[^}]*max-height: 3\.2em; overflow: hidden; line-height: 1\.3;/.test(css)) F("20 · la pastilla del mapa puede pasar de dos líneas (E17)");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «20 · la pastilla del mapa puede pasar de dos líneas (E17)». Era el tope de líneas
+      // de la pastilla «as-cuenta», que salió con la lámina. La pastilla nueva (as-pastilla, láminas 06/06b/07) no tiene tope de líneas ni
+      // lo vigila ningún tier (la sonda de FRANCO-CELULAR mide la hoja, no la pastilla): queda anotado como hueco, no como cubierto.
       // G24: la burbuja con el número, el ícono de Franco, el degradado solo en la burbuja y el tope.
       const B = ASESORIA_COPY.burbuja;
       if (B.titulo !== "¿Cuáles te alcanzan a ti?" || B.revisados !== "Revisados anoche, uno por uno" || B.numero(4512, 19037).n !== "4.512" || B.numero(4512, 19037).de !== "de 19.037 convienen") F("20 · la burbuja no dice lo de la lámina");
-      if (!/<p className="as-banda-n"><b data-asesoria="burbuja-numero">\{n\.n\}<\/b><span>\{n\.de\}<\/span><\/p>/.test(comp)) F("20 · la burbuja no parte con el número");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «20 · la burbuja no parte con el número». La burbuja con el número salió con la
+      // lámina: la entrada 01 es un pop-up con título y cuerpo, sin cifra (decisión de Fabrizio). Los textos de la burbuja siguen en ASESORIA_COPY.
       // ⚠ ACTA (30-nov-2026, asesoría e2, pedido de Fabrizio: «el wordmark "F." sin fondo negro»): el ícono cuadrado pasó a la marca «f.»
       // sin fondo (MarcaF), también en la barra del mapa en el teléfono y en Mi perfil de inversión.
-      if (!/<MarcaF tamano=\{chico \? 24 : 28\}/.test(comp) || /src="\/icon\.png"/.test(comp) || />F<\/span>/.test(comp)) F("20 · la marca de Franco no es «f.» sin fondo");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la marca va en el botón de Franco (28, blanca sobre negro) y en el encabezado de la hoja (22).
+      if (!/<button type="button" className="as-raiz as-fab ph-no-capture"[^>]*>\s*<MarcaF tamano=\{28\} color="#FFFFFF" \/>/.test(comp) || !/<span className="as-f" aria-hidden="true"><MarcaF tamano=\{22\} color="currentColor" \/><\/span>\s*<p className="as-quien-n"/.test(comp)
+        || /src="\/icon\.png"/.test(comp) || />F<\/span>/.test(comp)) F("20 · la marca de Franco no es «f.» sin fondo");
       if (/icon\.png/.test(codigo("src/app/explorar/explorar-cliente.tsx")) || /icon\.png/.test(codigo("src/app/explorar/perfil/vista.tsx"))) F("20 · la barra del mapa o Mi perfil de inversión siguen con el ícono de fondo negro");
-      if ((comp.match(/className="as-banda"/g) ?? []).length !== 2 || (css.match(/var\(--as-degradado\)/g) ?? []).length !== 1 || !/\.as-banda \{[^}]*background: var\(--as-degradado\)/.test(css)) F("20 · el degradado aparece fuera de la burbuja y la tarjeta del tope");
-      if (!/\.as-principal\[data-rojo="1"\] \{ background: var\(--signal-red, #C8323C\)/.test(css) || /chip-v-b[^;]*\)[^;]*;/.test(css.replace(/--as-degradado:[^;]*;/, "").replace(/\.as-prop[^\n]*\n/g, ""))) F("20 · el rojo se usa fuera de «Partir» y «Seguir con estos deptos» (o de los datos)");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): según la lámina, el degradado azul-ciruela va en la tarjeta del resultado (03) y la del cierre
+      // (05), una sola regla en el CSS (.as-degradado); la entrada (01) y la cuenta (08) llevan su banda con el rojo al final.
+      if ((comp.match(/className="as-degradado /g) ?? []).length !== 2 || !/className="as-degradado as-resultado"/.test(comp) || !/className="as-degradado as-cierre"/.test(comp)
+        || (css.match(/var\(--as-degradado\)/g) ?? []).length !== 1 || !/\.as-degradado \{[^}]*background: var\(--as-degradado\);/.test(css)) F("20 · el degradado aparece fuera del resultado y del cierre");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): el rojo, solo en sus usos según la lámina — la definición del token, las bandas de la entrada
+      // y de la cuenta, y el error de formulario de la cuenta. Ningún rojo en línea en los componentes.
+      {
+        const reglasRojas = Array.from(css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter((m) => /#C8323C|--as-rojo|signal-red/i.test(m[2])).map((m) => m[1].trim());
+        const permitidas = [".as-raiz", ".as-entrada-banda", ".as-cuenta-banda", ".as-cuenta-error"];
+        if (reglasRojas.join("|") !== permitidas.join("|")) F(`20 · el rojo se usa fuera de sus usos (${reglasRojas.join(", ")})`);
+        if (!/\.as-cuenta-error \{[^}]*color: var\(--as-rojo\);/.test(css)) F("20 · el error de la cuenta no va en rojo");
+        for (const f of ["src/app/explorar/asesoria/asesoria.tsx", "src/app/explorar/asesoria/tres.tsx", "src/app/explorar/asesoria/hoja-cuenta.tsx"]) if (/#C8323C|signal-red|as-rojo/i.test(codigo(f))) F(`20 · rojo en línea en ${f}`);
+      }
       // La foto de la calle: la de siempre, solo con la tarjeta en pantalla.
       // ⚠ ACTA (30-nov-2026, un solo perfil): la foto va en la página; los 3 están en la primera pantalla, así que la calle se pide para los
       // tres al cargar, con la imagen diferida (la de siempre: ImagenDepto).
@@ -729,14 +782,17 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const cssEx = leer("src/app/explorar/explorar.css");
       const cli = codigo("src/app/explorar/explorar-cliente.tsx");
       // 4 · el tope primero; «Así lo calculo» plegado bajo «Ver la cuenta».
-      const formula = (comp.split("function Formula(")[1] ?? "").split("\nfunction ")[0];
-      if (!(formula.indexOf("<TarjetaTope cap={cap} inicio />") > 0 && formula.indexOf("<TarjetaTope cap={cap} inicio />") < formula.indexOf('className="as-paso"'))) F("24 · la tarjeta del tope no va antes de «Así lo calculo»");
-      if (!/\{verCuenta && \(\s*<div className="as-tarjeta" data-asesoria="cuenta-formula">/.test(formula) || !/data-asesoria="ver-cuenta"[^>]*>\{verCuenta \? F\.ocultarCuenta : F\.verCuenta\}<\/button>/.test(formula) || ASESORIA_COPY.formula.verCuenta !== "¿Cómo lo calculé?") F("24 · «Así lo calculo» no va plegado con «¿Cómo lo calculé?» (acta 30-nov-2026, asesoría e2)");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «24 · la tarjeta del tope no va antes de «Así lo calculo»» y «24 · «Así lo calculo»
+      // no va plegado con «¿Cómo lo calculé?»». Vigilaban el orden y el plegado de la cuenta dentro de la pantalla de la fórmula, que salió con la
+      // lámina: el tope es la tarjeta 03 del hilo y «Cómo lo calculé» abre la hoja 03b encima («Entendido» deja todo como estaba). El texto
+      // «¿Cómo lo calculé?» de ASESORIA_COPY se sigue midiendo en §28.
       // 5 · el paso 0 parte con la pregunta y, con la burbuja, el contador del mapa se esconde.
       if (ASESORIA_COPY.gancho.pregunta !== "Para partir: ¿es tu primera inversión?") F("24 · el paso 0 no parte con «Para partir: ¿es tu primera inversión?»");
       const gancho = (comp.split("function Gancho(")[1] ?? "").split("\nfunction ")[0];
       if (/as-tarjeta|gancho\.revise|gancho\.tarjeta/.test(gancho) || "revise" in ASESORIA_COPY.gancho) F("24 · el paso 0 repite el universo de la burbuja");
-      if (!/useEffect\(\(\) => \{ p\.alBurbuja\?\.\(visible === "burbuja"\); \}, \[visible\]\);/.test(comp) || !/\{vista === "mapa" && !filtroAsesoria && !burbujaAsesoria && \(/.test(cli) || !/alBurbuja=\{setBurbujaAsesoria\}/.test(cli)) F("24 · con la burbuja abierta el contador del mapa repite el número");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la burbuja pasó a ser la entrada 01; con ella a la vista el contador del mapa se esconde igual
+      // (el mapa además lo esconde con la hoja abierta: !hojaAsesoria).
+      if (!/useEffect\(\(\) => \{ p\.alBurbuja\?\.\(visible === "entrada"\); \}, \[visible\]\);/.test(comp) || !/\{vista === "mapa" && !filtroAsesoria && !burbujaAsesoria && !hojaAsesoria && \(/.test(cli) || !/alBurbuja=\{setBurbujaAsesoria\}/.test(cli)) F("24 · con la entrada abierta el contador del mapa repite el número");
       // 6 · «Seguir» de la buena noticia no filtra por aporte: quedan todos los que le alcanzan.
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «24 · «Seguir» en la buena noticia filtra por aporte». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // ⚠ ACTA (30-nov-2026, asesoría e2): antes va la rama del aporte con el slider cerrado (§28 h); la del aporte libre sigue igual.
@@ -746,7 +802,13 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (pedidoPerfil({ ...ESTADO_INICIAL, aporteLibre: true }).aporteLibre !== true) F("24 · el aporte libre no viaja al crear el perfil");
       const libre = validarPedidoPerfil({ experiencia: "uno", objetivo: "arriendo", numeros: base, aporte: 300_000, aporteLibre: true, donde: { modo: "metro", comunas: [] }, lupa: "no" });
       if (!libre.ok || libre.pedido.aporteLibre !== true || filaPerfil("u", libre.pedido, calcularPerfil(libre.pedido, CFG), { esPrueba: true, existe: false, elegidos: [] }).aporte_mensual_clp !== null) F("24 · el perfil con aporte libre no se guarda sin límite de aporte");
-      if (!/aporte: p\.aporteLibre \? Number\.MAX_SAFE_INTEGER : p\.aporte/.test(codigo("src/app/api/asesoria/perfil/route.ts"))) F("24 · con el aporte libre, los deptos del perfil se filtran por aporte");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): el perfil de los 3 se arma en perfil.ts › perfilTresDe, el mismo para la ruta y el alta.
+      if (!/aporte: p\.aporteLibre \? Number\.MAX_SAFE_INTEGER : p\.aporte/.test((codigo("src/lib/asesoria/perfil.ts").split("export function perfilTresDe(")[1] ?? "").split("\nexport ")[0])
+        || !/const perfilTres = perfilTresDe\(p, calc\.cap, cfg\.uf\);/.test(codigo("src/lib/asesoria/guardar-perfil-servidor.ts"))) F("24 · con el aporte libre, los deptos del perfil se filtran por aporte");
+      {
+        const libreP = validarPedidoPerfil({ experiencia: "uno", objetivo: "arriendo", numeros: base, aporte: 300_000, aporteLibre: true, donde: { modo: "metro", comunas: [] }, lupa: "no" });
+        if (!libreP.ok || perfilTresDe(libreP.pedido, calcularPerfil(libreP.pedido, CFG).cap, CFG.uf).aporte !== Number.MAX_SAFE_INTEGER) F("24 · con el aporte libre, perfilTresDe filtra por aporte");
+      }
       // 9 · los textos.
       // ⚠ ACTA (01-dic-2026, cuarta vuelta): RETIRADA — «24 · la bajada del cap rate no es la aprobada»: la tarjeta salió del recorrido.
       if ("capRate" in ASESORIA_COPY || "antesDeNumeros" in ASESORIA_COPY) F("24 · vuelve el texto de la tarjeta del cap rate o «Ahora tus números, con rangos»");
@@ -777,12 +839,13 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // 3 · «Ver lo que encontré» abre la hoja de crear cuenta, sin el paso intermedio.
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // ⚠ ACTA (30-nov-2026, §29.7): la decisión la toma trasLaLupa (sin cuenta, la hoja; con cuenta, el cierre).
-      if (!/if \(destino === "registro"\) \{ cambiar\(\(s\) => \(\{ \.\.\.s, registroPedido: true \}\)\); registrar\(\); return; \}\s*cambiar\(\(s\) => \(\{ \.\.\.s, paso: "cierre" \}\)\);/.test(comp)) F("25 · «Ver lo que encontré» no abre directo la hoja de crear cuenta");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «25 · «Ver lo que encontré» no abre directo la hoja de crear cuenta» y «25 · al
+      // volver con la cuenta, el recorrido no sigue al perfil». «Ver lo que encontré» → hoja de registro → volver al cierre para guardar salió con
+      // la lámina: «Ver este depto» abre la hoja de la cuenta 08 y el perfil se guarda EN el alta (FRANCO-CELULAR §9.2 y §9.4); con cuenta, al
+      // llegar al cierre (§27 y §29.1, reescritas). La de abajo (sin el paso intermedio) sigue valiendo y sigue en verde.
       if (/C\.cierre\.chat|data-asesoria="crear-cuenta"/.test(comp) || "chat" in ASESORIA_COPY.cierre) F("25 · queda el paso intermedio con su mensaje y el segundo «Crear mi cuenta»");
-      if (!/if \(!p\.sinCuenta && e\?\.paso === "lupa" && e\.registroPedido && listoParaPerfil\(e\)\) cambiar\(\(s\) => \(\{ \.\.\.s, paso: "cierre" \}\)\);/.test(comp)) F("25 · al volver con la cuenta, el recorrido no sigue al perfil");
-      // 4 · la x de la burbuja se ve y mide 44 px.
-      const css = leer("src/app/explorar/asesoria/asesoria.css");
-      if (!/\.as-x-claro \{[^}]*background: rgba\(15, 15, 15, 0\.42\);[^}]*border: 1\.5px solid rgba\(255, 255, 255, 0\.85\);/.test(css) || !/\.as-x \{ width: 44px; height: 44px;/.test(css) || !/className="as-x as-x-claro"/.test(comp)) F("25 · la x de la burbuja no tiene fondo y borde visibles o no mide 44 px");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «25 · la x de la burbuja no tiene fondo y borde visibles o no mide 44 px». La
+      // burbuja y su x salieron con la lámina; la entrada 01 se cierra con «Ver el mapa» (as-texto-azul, 44 px de alto).
     }
 
     // ── 26 · LA CONFIANZA DEL ARRIENDO (cuarta vuelta, 27-nov-2026) ──
@@ -832,12 +895,15 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (CLAVE_ESTADO in guardado) F("27 · al cerrar sesión queda el estado de la asesoría (renta, edad, pie, comunas)");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // ⚠ ACTA (30-nov-2026, asesoría e2): entre el descarte y el setE va la lectura de `?asesoria=ajustar|abrir`; el setE sigue usando `x`.
-      if (!/const x = estadoParaCuenta\(leerEstado\(almacen\(\)\), p\.correo \? huellaCuenta\(p\.correo\) : null\);\s*if \(!x\) almacen\(\)\?\.removeItem\(CLAVE_ESTADO\);/.test(comp) || !/setE\(abrir \? \(x \? \{ \.\.\.x, cerrada: false, sinFiltro: false \} : \{ \.\.\.ESTADO_INICIAL \}\) : x && conDepto \? \{ \.\.\.x, cerrada: true \} : x\);/.test(comp)) F("27 · la asesoría no descarta el estado de otra cuenta al cargar"); // ⚠ ACTA (30-nov-2026): con ?a= parte cerrada (§29.1).
+      if (!/const x = estadoParaCuenta\(leerEstado\(almacen\(\)\), p\.correo \? huellaCuenta\(p\.correo\) : null\);\s*if \(!x\) almacen\(\)\?\.removeItem\(CLAVE_ESTADO\);/.test(comp) || !/setE\(abrir \? \(x \? \{ \.\.\.x, cerrada: false, sinFiltro: false, vista: "chat" \} : \{ \.\.\.ESTADO_INICIAL, vista: "chat" \}\) : x && conDepto \? \{ \.\.\.x, cerrada: true \} : x\);/.test(comp)) F("27 · la asesoría no descarta el estado de otra cuenta al cargar"); // ⚠ ACTA (30-nov-2026): con ?a= parte cerrada (§29.1). ⚠ ACTA (02-dic-2026, Franco en celular v2): abrir abre en la vista del chat.
       if (!/correo=\{correo\}/.test((codigo("src/app/explorar/explorar-cliente.tsx").split("<Asesoria")[1] ?? "").split("/>")[0])) F("27 · el mapa no le pasa la cuenta a la asesoría");
       // b · sin cuenta en el perfil (o el cierre): la hoja de crear cuenta, nunca «Armando tu perfil…» sin fin.
-      if (!/if \(p\.sinCuenta && \(e\.paso === "perfil" \|\| e\.paso === "cierre"\)\) \{ cambiar\(\(s\) => \(\{ \.\.\.s, paso: "lupa", registroPedido: true \}\)\); registrar\(\); \}/.test(comp)) F("27 · sin cuenta en el perfil queda «Armando tu perfil…» sin salida");
-      // ⚠ ACTA (30-nov-2026, un solo perfil): en el paso del perfil, la hoja muestra solo «Ver mi perfil», y solo con cuenta.
-      if (!/\{e\.paso === "perfil" && !p\.sinCuenta && <PerfilListo \/>\}/.test(comp)) F("27 · el perfil se muestra sin cuenta");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «27 · sin cuenta en el perfil queda «Armando tu perfil…» sin salida». Ya no hay
+      // espera del perfil en el chat: sin cuenta, el cierre ofrece «Muéstrame los 3 mejores» y «Ver este depto» abre la hoja de la cuenta 08
+      // (FRANCO-CELULAR §9.4), que guarda el perfil en el alta (§9.2).
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): «Ver mi perfil» salió del chat; la regla de fondo sigue — el perfil SOLO se guarda con cuenta.
+      if (!/if \(!e \|\| p\.sinCuenta \|\| !enCierre \|\| !listoParaPerfil\(e\)\) return;\s*const pedido = JSON\.stringify\(pedidoPerfil\(e\)\);\s*if \(guardado\.current === pedido\) return;\s*guardado\.current = pedido;\s*void fetch\("\/api\/asesoria\/perfil", \{ method: "POST", headers: \{ "Content-Type": "application\/json" \}, body: pedido \}\)/.test(comp)
+        || (comp.match(/fetch\("\/api\/asesoria\/perfil", \{ method: "POST"/g) ?? []).length !== 1) F("27 · el perfil se guarda sin cuenta");
     }
 
     // ── 28 · ASESORÍA E2: MI PERFIL DE INVERSIÓN Y LAS PIEZAS DEL RECORRIDO (lámina MovilLimpio, 30-nov-2026) ──
@@ -918,7 +984,11 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const ruta = codigo("src/app/api/asesoria/perfil/route.ts");
       // ⚠ ACTA (30-nov-2026, arreglos antes del merge, punto 10a): al ajustar, los que siguen calzando entran FIJOS a elegirTres (que
       // completa con variedad), en vez de completarse con los tres nuevos sin mirar comuna ni dormitorios.
-      if (!/if \(p\.ajuste && Array\.isArray\(previo\?\.elegidos\)[^\n]*\n[^]*?elegidosAjustados\(previo\.elegidos as string\[\], new Set\(porId\.keys\(\)\), \[\]\)[^]*?elegirTres\(universo, perfilTres, fijos\)/.test(ruta) || !/export async function GET/.test(ruta)) F("28 · la ruta del perfil no ajusta los elegidos o no devuelve las respuestas para ajustar");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): el ajuste se mudó con el guardado a guardar-perfil-servidor.ts (el mismo para la ruta y el
+      // alta); la ruta lo llama y sigue devolviendo las respuestas en el GET.
+      const guardarA = codigo("src/lib/asesoria/guardar-perfil-servidor.ts");
+      if (!/if \(p\.ajuste && Array\.isArray\(previo\?\.elegidos\) && previo\.elegidos\.length && calc\.cap\.topeUF > 0\) \{\s*const calzanAhora = universoDe\(universo, perfilTres\);\s*const porId = new Map\(calzanAhora\.map\(\(c\) => \[c\.id, c\]\)\);\s*const fijos = elegidosAjustados\(previo\.elegidos as string\[\], new Set\(porId\.keys\(\)\), \[\]\)\.map\(\(id\) => porId\.get\(id\)!\);\s*tres = elegirTres\(universo, perfilTres, fijos\);/.test(guardarA)
+        || !/const g = await guardarPerfilAsesoria\(admin, user\.id, p, \{ esPrueba: acceso\.prueba \}\);/.test(ruta) || !/export async function GET/.test(ruta)) F("28 · la ruta del perfil no ajusta los elegidos o no devuelve las respuestas para ajustar");
     }
 
     // ── 29 · ARREGLOS ANTES DEL MERGE (30-nov-2026, paseo del preview a 375 por Claude) ──
@@ -926,11 +996,13 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // 1 · UN SOLO PERFIL: la hoja ya no lo dibuja; al guardarlo (al crear la cuenta o al terminar con sesión) va a /explorar/perfil.
       if (/<Perfil /.test(comp) || /function Perfil\(/.test(comp)) F("29.1 · la hoja sigue dibujando el perfil (hay dos perfiles)");
-      const pedir = (comp.split("const pedirPerfil = useCallback")[1] ?? "").split("}, [cambiar")[0];
-      if (!/window\.location\.assign\(URL_MI_PERFIL\)/.test(pedir) || /if \(est\.ajuste\)[^\n]*location\.assign/.test(pedir)) F("29.1 · al guardar el perfil no va siempre a /explorar/perfil");
-      // La hoja no vuelve a pedir el perfil al reabrirse en el paso del perfil (solo en el cierre).
-      if (!/if \(e\.paso === "cierre" && listoParaPerfil\(e\)\) void pedirPerfil\(e\)/.test(comp)) F("29.1 · la hoja vuelve a guardar el perfil al reabrirse en el paso del perfil");
-      if (!/data-asesoria="perfil-listo"/.test(comp) || !/href=\{URL_MI_PERFIL\}/.test(comp)) F("29.1 · reabierta en el perfil, la hoja no lleva a Mi perfil de inversión");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «29.1 · al guardar el perfil no va siempre a /explorar/perfil» y «29.1 · reabierta
+      // en el perfil, la hoja no lleva a Mi perfil de inversión». Con la lámina el perfil se guarda SIN salir del mapa (decisión de Fabrizio): el
+      // cierre sigue en el mapa con «Muéstrame los 3 mejores»; Mi perfil de inversión queda en el menú de la cuenta (§28).
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la regla de fondo sigue — se guarda una vez en el cierre y no otra vez al reabrir, salvo que
+      // cambie lo que se guarda (guardado.current compara el pedido).
+      if (!/const guardado = useRef<string \| null>\(null\);/.test(comp) || !/const pedido = JSON\.stringify\(pedidoPerfil\(e\)\);\s*if \(guardado\.current === pedido\) return;\s*guardado\.current = pedido;/.test(comp)
+        || !/if \(!r\.ok\) \{ guardado\.current = null; return; \}/.test(comp) || /pedirPerfil|URL_MI_PERFIL|location\.assign/.test(comp)) F("29.1 · la hoja vuelve a guardar el perfil al reabrirse (o sale del mapa al guardarlo)");
       // Lo que solo estaba en la hoja y sirve pasa a la página: la prueba de tasa, las etiquetas, «Ver en el mapa», los pasos de la lupa.
       if (existsSync(join(RAIZ, "src/app/explorar/perfil/vista.tsx"))) {
         const vista = codigo("src/app/explorar/perfil/vista.tsx");
@@ -946,7 +1018,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/const conDepto = q\.searchParams\.has\("a"\);/.test(comp) || !/x && conDepto \? \{ \.\.\.x, cerrada: true \} : x/.test(comp)) F("29.1 · «Ver en el mapa» llega con la hoja abierta tapando la tarjeta");
       // 7 · con sesión y sin perfil: el botón de Franco parte la asesoría y al final guarda el perfil (sin pedir cuenta).
       if (trasLaLupa(false) !== "cierre" || trasLaLupa(true) !== "registro") F("29.7 · al terminar la lupa con sesión pide crear cuenta, o sin sesión no la pide");
-      if (!/const destino = trasLaLupa\(p\.sinCuenta\)/.test(comp) || !/onClick=\{e \? retomar : partir\}/.test(comp)) F("29.7 · la lupa no decide con trasLaLupa o el botón de Franco no parte la asesoría");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la lupa salió del chat (FRANCO-CELULAR §5.1: no se pregunta), así que la mitad de trasLaLupa
+      // se retira (la función sigue en la biblioteca y la de arriba la mide); el botón de Franco sigue partiendo la asesoría.
+      if (!/onClick=\{e \? retomar : partir\}/.test(comp) || !/const partir = \(\) => \{ cambiar\(\(\) => \(\{ \.\.\.ESTADO_INICIAL, vista: "chat" \}\)\); capture\(EVENTOS_ASESORIA\.abierta, propsBase\(prueba\)\); \};/.test(comp)) F("29.7 · el botón de Franco no parte la asesoría");
       // 2 · la palanca del pie dice de cuánto a cuánto y dónde.
       if (MI_PERFIL_COPY.masPie.c(27, 39, lugarPalanca("comunas", 2)) !== "pasas de 27 a 39 deptos en tus comunas") F("29.2 · la palanca del pie no dice «pasas de 27 a 39 deptos en tus comunas»");
       if (lugarPalanca("comunas", 0) !== "en Santiago" || lugarPalanca(null, 0) !== "en Santiago" || lugarPalanca("metro", 0) !== "cerca del metro") F("29.2 · la palanca no dice «en Santiago» sin comunas (o «cerca del metro»)");
@@ -954,7 +1028,6 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const pal = palanca([cand("a", { precioUF: 2000 }), cand("b", { precioUF: 2350 })], { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 2100, comunas: [], uf: CFG.uf }, { ...base, renta: "r4", pie: "p2" }, CFG);
       if (!pal || pal.desde !== 1) F(`29.2 · la palanca no dice desde cuántos parte (${JSON.stringify(pal)})`);
       // 3 · ajustar: el aporte va dentro de la tarjeta de los números y «Listo» guarda y vuelve a la página (sin la fórmula ni el slider).
-      const tus = (comp.split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «29.3 · al ajustar, el aporte no va en la tarjeta de los números». Al ajustar, después de las ocho preguntas va la pregunta de plata al mes (Tus deptos) y recién ahí se guarda.
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «29.3 · «Listo» al ajustar no va directo a guardar (pasa por la fórmula o el slider)». Al ajustar, las preguntas llevan a la plata al mes y de ahí al cierre («s.ajuste ? "aporte"» y «s.ajuste ? "cierre"»), sin el tope ni Dónde.
       if (/e\.ajuste\) \{ setSliderAbierto\(true\)/.test(comp)) F("29.3 · al ajustar sigue el slider como paso aparte");
@@ -964,17 +1037,17 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const P2 = "Con boletas, los bancos suelen pedir 2 años de actividad. Si llevas menos, sigue boleteando y declarando antes de pedir el crédito.";
       const P3 = "Saca tu informe de deudas de la CMF para saber qué va a ver el banco. Es gratis con ClaveÚnica.";
       if (pasosLupa("contrato").join("|") !== `${P1}|${P3}` || pasosLupa("boletas").join("|") !== `${P1}|${P2}|${P3}` || pasosLupa("ambas").join("|") !== `${P1}|${P2}|${P3}`) F("29.4 · los pasos de la lupa no son los aprobados (o el de boletas sale con contrato)");
-      if (!/pasosLupa\(tipoRenta \?\? "contrato"\)/.test((comp.split("function LupaPaso(")[1] ?? "").split("\nfunction ")[0]) || !/<LupaPaso parte="hilo" lupa=\{e\.lupa\} tipoRenta=\{n\.tipoRenta \?\? null\}/.test(comp)) F("29.4 · la hoja no usa los pasos según el tipo de renta");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «29.4 · la hoja no usa los pasos según el tipo de renta». La lupa salió del chat
+      // con la lámina (FRANCO-CELULAR §5.1); pasosLupa sigue en la biblioteca y lo de arriba la sigue midiendo.
       // 5 · boletas, un solo dato: 2 años (desde 1 año si es titulado); el banco, boletas de 6 meses. Sin «12 meses» ni «un año» de boletas.
       if (ASESORIA_COPY.perfil.avisos.boletas !== "Con boletas, los bancos suelen pedir 2 años de actividad y tus 2 últimas declaraciones de renta. Si eres profesional titulado, algunos aceptan desde 1 año.") F("29.5 · el texto de boletas del perfil no es el aprobado");
       if (documentosBanco("boletas").join("|") !== "2 últimas declaraciones de renta|Boletas de los últimos 6 meses") F("29.5 · el banco pide boletas de 12 meses (son 6)");
       const textos = JSON.stringify([ASESORIA_COPY, MI_PERFIL_COPY, documentosBanco("ambas"), pasosLupa("ambas")]);
       if (/boletas[^"]*(12 meses|un año|1 año\b(?!\.))|(12 meses|un año)[^"]*boletas/i.test(textos.replace("algunos aceptan desde 1 año.", ""))) F("29.5 · queda un «12 meses» o «un año» de boletas en un texto");
       // 6 · la hoja mide lo que mide su contenido, con un alto mínimo (en el teléfono y en el PC).
-      const acss = leer("src/app/explorar/asesoria/asesoria.css");
-      const alto = acss.split("LA HOJA MIDE LO QUE MIDE SU CONTENIDO")[1] ?? "";
-      if (!/\.as-hoja \{[^}]*height: auto;[^}]*min-height: var\(--as-hoja-min\);[^}]*max-height: calc\(100% - 220px - var\(--as-abajo, 0px\)\)/.test(alto)) F("29.6 · en el teléfono la hoja no mide su contenido (o sin alto mínimo / máximo)");
-      if (!/@media \(min-width: 768px\) \{[^]*?\.as-hoja \{[^}]*bottom: auto;[^}]*max-height:/.test(alto)) F("29.6 · en el PC la hoja sigue de alto entero");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «29.6 · en el teléfono la hoja no mide su contenido (o sin alto mínimo / máximo)»
+      // y «29.6 · en el PC la hoja sigue de alto entero». La lámina pide lo contrario (decisión de Fabrizio): una hoja de alto FIJO (top 76 px,
+      // bottom 0) y en el computador un panel fijo de 400 px. Lo fija FRANCO-CELULAR §10 (y su sonda de alto).
       // 8 · una sola cifra: la bienvenida dice el número del contador del mapa.
       const cli = codigo("src/app/explorar/explorar-cliente.tsx");
       if (!/<Bienvenida n=\{esVistaGlobal\(filtros\) && conteo \? conteo\.comprar : /.test(cli)) F("29.8 · la bienvenida no dice el número del contador del mapa");
@@ -1010,10 +1083,12 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (/" · "/.test((vista.split('className="mp-depto-d"')[1] ?? "").split("mp-depto-tasa")[0]) || !/<span className="mp-depto-cap">\{P\.cap\(d\.cap\)\}<\/span>/.test(vista)) F("30.2 · el cap rate no va en su propia línea (o queda el punto medio)");
       // 3 · los chips de «Tus números» bajan de línea en vez de cortarse.
       const acss = leer("src/app/explorar/asesoria/asesoria.css");
-      const chips = acss.split("LOS CHIPS NO SE CORTAN")[1] ?? "";
-      if (!/\.as-ops \{ flex-wrap: wrap; \}/.test(chips) || !/\.as-op \{[^}]*white-space: nowrap;[^}]*overflow: visible;[^}]*text-overflow: clip;/.test(chips)) F("30.3 · los chips de «Tus números» se cortan con «…»");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): con la lámina las opciones van en UNA fila que se desliza (as-fila-in con overflow-x) en vez de
+      // bajar de línea; la regla de fondo sigue — ningún chip se corta con «…»: cada uno en una línea entera y sin ellipsis.
+      const reglaOp = acss.match(/\n\.as-op \{([^}]*)\}/)?.[1] ?? "";
+      if (!/white-space: nowrap;/.test(reglaOp) || !/flex: none;/.test(reglaOp) || /text-overflow|overflow: hidden/.test(reglaOp) || !/\.as-fila-in \{[^}]*overflow-x: auto;/.test(acss)
+        || /\.as-op[^{]*\{[^}]*text-overflow: ellipsis/.test(acss)) F("30.3 · los chips de «Tus números» se cortan con «…»");
       // 5 · «Listo» de «Tus números» va en el pie fijo de la hoja (a 1210 × 615 quedaba dentro del scroll).
-      const tusN = (codigo("src/app/explorar/asesoria/asesoria.tsx").split("function TusNumeros(")[1] ?? "").split("\nfunction ")[0];
       // ⚠ ACTA (01-dic-2026, parte C): también deshabilitado si eligió «Lo pagaría en cuotas» sin decir la cuota. Segunda vuelta: deshabilitado mientras los números no sean válidos (incluye el monto de «< UF 300», §32.1).
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «30.5 · «Listo» de «Tus números» no va en el pie fijo de la hoja». El botón principal va dentro de la bandeja, siempre a la vista (FRANCO-CELULAR §5).
       // 4 · «Lo que ve Franco»: el tipo de edificio como hecho, los pisos solo si los dice la publicación, sin «block» ni «social»; la
@@ -1078,22 +1153,28 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const listo = { ...ESTADO_INICIAL, experiencia: "primera" as const, objetivo: "ambas" as const, aporte: 0 as const, donde: { modo: "metro" as const, comunas: [] }, lupa: "no" as const };
       if (!listoParaPerfil({ ...listo, numeros: { ...base, renta: "r5", montos: { renta: 15_000_000 } } }) || !listoParaPerfil({ ...listo, numeros: { ...base, pie: "pc", cuota: "c2" } }) || listoParaPerfil({ ...listo, numeros: { ...base, pie: "pc" } })) F("31.6 · con montos o cuota el perfil no se guarda (o se guarda sin la cuota)");
       const app = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      if (!/const libre = e\?\.aporteLibre === true \|\| aporte === ALTO_MAXIMO;/.test(app) || !/libre && pasoN >= PASO_N\.aporte \? \(plazo < 30 \? ALTO_MAXIMO : null\)/.test(app)) F("31.6 · en el mapa $300.000+ sigue filtrando por $300.000");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): la misma regla en la forma nueva — con $300.000+ (o el aporte libre) no hay aporte elegido, y
+      // sin aporte elegido los que calzan no se filtran por aporte.
+      if (!/const libre = e\?\.aporteLibre === true \|\| e\?\.aporte === ALTO_MAXIMO;/.test(app) || !/const aporteElegido: Aporte \| null = e && e\.aporte != null && !libre && k !== "plata" \? e\.aporte : null;/.test(app)
+        || !/if \(aporteElegido == null\) return enSuLugar;/.test(app)) F("31.6 · en el mapa $300.000+ sigue filtrando por $300.000");
       // 7 · La pantalla: el campo del monto en los abiertos, la pregunta de la cuota, «Sin esas deudas», el mensaje de los nuevos.
       // ⚠ ACTA (01-dic-2026, Franco en celular): Tus números es de a una en la bandeja (bandeja.tsx › PreguntaUna). El monto se escribe en renta, pie y
       // deudas (no solo en los chips abiertos) y la cuota es la pregunta de plata al mes, la misma del aporte.
-      const tus = (codigo("src/app/explorar/asesoria/bandeja.tsx").split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
-      if (!/dato="num-monto-renta"/.test(tus) || !/dato="num-monto-pie"/.test(tus) || !/dato="num-monto-deudas"/.test(tus) || !/inputMode="numeric"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("31.7 · renta, pie o deudas no tienen el campo del monto");
-      if (!/\{valores\.pie === CHIP_PIE_CUOTAS\.id && <PlataMes /.test(tus)) F("31.7 · la pregunta de la cuota no aparece con «En cuotas»");
-      // ⚠ ACTA (01-dic-2026, cuarta vuelta): el tope va una sola vez en la tarjeta; «Sin esas deudas» pasó al detalle de «¿Cómo lo calculé?».
-      const tarjeta = (app.split("function TopeDetalle(")[1] ?? "").split("\nfunction ")[0];
-      if (!/cap\.topeSinDeudasUF != null && <span className="as-k" data-asesoria="tope-sin-deudas">\{F\.sinDeudas\(cap\.topeSinDeudasUF\)\}<\/span>/.test(tarjeta)) F("31.7 · la tarjeta no dice «Sin esas deudas»");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «31.7 · renta, pie o deudas no tienen el campo del monto» y «31.7 · la pregunta de
+      // la cuota no aparece con «En cuotas»». Leían la bandeja (bandeja.tsx › PreguntaUna), que salió con la lámina. En el chat de a una, renta y pie
+      // son preguntas de forma «monto» con el teclado numérico y sin pie se pregunta la plata al mes: lo fija FRANCO-CELULAR §5.2, §5.3, §5.4 y §5.7.
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «31.7 · la tarjeta no dice «Sin esas deudas»». El detalle del tope (TopeDetalle) salió
+      // con la lámina; «Cómo lo calculé» (03b) dice banco, pie y total, y su nota dice cuando limitan las deudas (Q.nota(…, cap.limita === "deudas")).
+      // capacidad.ts sigue calculando topeSinDeudasUF (§31.4, arriba), pero hoy no lo muestra ninguna pantalla del chat.
       if (/tope-sin-pie|sinPieTope/.test(app)) F("31.7 · sigue el camino «sin pie» (tope solo por la renta)");
-      const formula = (app.split("function Formula(")[1] ?? "").split("\nfunction ")[0];
-      if (!/const soloNuevos = !cero && \(cap\.pieUF === 0 \|\| \(cap\.limita === "pie" && alcanzan === 0\)\);/.test(formula) || !/data-asesoria="cuotas-nuevos"/.test(formula) || !/data-asesoria="cuotas-volver"/.test(formula)) F("31.7 · sin pie (o sin usados que le alcancen por el pie) no muestra el mensaje de los nuevos con «Volver a Tus números»");
-      if (!/!soloNuevos && alcanzan != null && alcanzan > 0/.test(formula)) F("31.7 · con el mensaje de los nuevos todavía muestra deptos");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «31.7 · sin pie (o sin usados que le alcancen por el pie) no muestra el mensaje de
+      // los nuevos con «Volver a Tus números»». La pantalla de la fórmula y su botón salieron con la lámina. Sigue la regla de fondo (abajo): sin pie
+      // la tarjeta del resultado dice el mensaje sin pie y no muestra deptos.
+      const tarjetaRes = (app.split("function TarjetaResultado(")[1] ?? "").split("\nfunction ")[0];
+      if (!/if \(cap\.pieUF === 0\) return <p className="as-bf" data-asesoria="resultado-sin-pie">\{K\.resultado\.sinPie\}<\/p>;\s*const d = n != null \? K\.resultado\.deptos\(n\) : null;/.test(tarjetaRes)) F("31.7 · con el mensaje sin pie todavía muestra deptos");
       const css = leer("src/app/explorar/asesoria/asesoria.css");
-      if (!/@media \(max-width: 767px\) \{[^}]*\.as-op \{[^}]*min-height: 44px;/.test(css.replace(/\n\s*/g, " "))) F("31.7 · los chips no miden 44 px en el teléfono");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): los chips miden 44 px en todas las medidas (la regla ya no está dentro del @media del teléfono).
+      if (!/min-height: 44px;/.test(css.match(/\n\.as-op \{([^}]*)\}/)?.[1] ?? "")) F("31.7 · los chips no miden 44 px en el teléfono");
       // 8 · «Lo pagaría en cuotas» no es un tramo: la palanca (que recorre CHIPS_PIE) nunca lo ofrece como un pie mayor.
       if (CHIPS_PIE.some((c) => (c.id as string) === CHIP_PIE_CUOTAS.id)) F("31.8 · «Lo pagaría en cuotas» está entre los tramos de pie");
       const pfc = palancaFormula([{ avisoId: "x", precioUF: 1000 }], { ...base, pie: "pc", cuota: "c2" }, C31, null);
@@ -1115,12 +1196,11 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (numerosValidos({ ...base, pie: "p1" }) || numerosValidos({ ...base, pie: "p1", montos: { pie: 0 } }) || numerosValidos({ ...base, pie: "p1", montos: { pie: 300 } }) || !numerosValidos({ ...base, pie: "p1", montos: { pie: 250 } }) || !numerosValidos({ ...base, pie: "p1", montos: { pie: 1 } })) F("32.1 · «< UF 300» no exige un monto de 1 a 299");
       const v250 = validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "p1", montos: { pie: 250 } }, aporte: 0, donde: { modo: "metro", comunas: [] }, lupa: "no" });
       if (!v250.ok || v250.pedido.numeros.montos?.pie !== 250 || !validarPedidoPerfil({ experiencia: "primera", objetivo: "ambas", numeros: { ...base, pie: "p1" }, aporte: 0, donde: { modo: "metro", comunas: [] }, lupa: "no" }).ok === false) F("32.1 · el pedido con «< UF 300» no exige el monto (o lo pierde)");
-      const app32 = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      // ⚠ ACTA (01-dic-2026, Franco en celular): «Siguiente» no avanza sin la pregunta respondida, y el pie solo cuenta completo (celular.ts › respondida usa
-      // pieListo: sin el monto de «< UF 300» o sin la cuota, no).
-      const tus32 = (codigo("src/app/explorar/asesoria/bandeja.tsx").split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
-      if (!/deshabilitado: !respondida\(kPregunta, n\)/.test(app32) || !/case "pie": return pieListo\(n\);/.test(codigo("src/lib/asesoria/celular.ts"))) F("32.1 · «Siguiente» avanza sin la pregunta respondida (sin el monto de «< UF 300»)");
-      if (ASESORIA_COPY.numeros.monto.pieObligatorio !== "Tu pie en UF, de 1 a 299" || ASESORIA_COPY.numeros.sinPie !== "Si no tienes pie, elige «Lo pagaría en cuotas»." || !/data-asesoria="num-sin-pie"/.test(tus32)) F("32.1 · el campo de «< UF 300» no dice que es obligatorio ni adónde ir sin pie");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «32.1 · «Siguiente» avanza sin la pregunta respondida (sin el monto de «< UF 300»)»
+      // y la mitad de pantalla de «32.1 · el campo de «< UF 300» no dice que es obligatorio ni adónde ir sin pie» (la nota num-sin-pie). Leían
+      // «Siguiente» y la nota de la bandeja, que salieron con la lámina: en el chat el pie se escribe como monto (sin chips «< 300») y sin pie se
+      // pregunta la plata al mes (FRANCO-CELULAR §5.3). Los textos y la regla de pieListo siguen en la biblioteca (lo de arriba y §33.2).
+      if (ASESORIA_COPY.numeros.monto.pieObligatorio !== "Tu pie en UF, de 1 a 299" || ASESORIA_COPY.numeros.sinPie !== "Si no tienes pie, elige «Lo pagaría en cuotas».") F("32.1 · los textos de «< UF 300» no son los aprobados");
       // 2 · El chip más alto de deudas vale $600.000.
       if (DEUDA_SIN_TECHO !== 600_000 || CHIPS_DEUDAS.at(-1)?.valor !== 600_000) F("32.2 · «+$500 mil» de deudas no vale $600.000");
       // 3 · Mi perfil sin pie: sin «UF 0»; una frase sin número.
@@ -1132,26 +1212,25 @@ export async function runAsesoria(): Promise<{ hard: number }> {
     // ── 33 · LA TERCERA VUELTA DE LA PARTE C (01-dic-2026, recorrido de Claude en el preview) ──
     {
       const app33 = codigo("src/app/explorar/asesoria/asesoria.tsx");
-      // ⚠ ACTA (01-dic-2026, Franco en celular): las notas y la cuota viven en la pregunta de a una (bandeja.tsx › PreguntaUna).
-      const tus33 = (codigo("src/app/explorar/asesoria/bandeja.tsx").split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
       // 1 · «Las dos» dice lo que se hace (el 85 %); la de boletas queda igual.
       if (ASESORIA_COPY.ambas !== "Con boletas y contrato, los bancos suelen contar solo una parte de lo que ganas a honorarios. Uso el 85 % de tu renta para no prometerte de más." || ASESORIA_COPY.boletas !== "Con boletas, los bancos suelen contar solo una parte de tu renta. Uso el 70 % para no prometerte de más.") F("33.1 · los textos de boletas y de «Las dos» no son los aprobados");
-      if (!/\{valores\.tipoRenta === "boletas" && <p className="as-nota" data-asesoria="nota-boletas">\{C\.boletas\}<\/p>\}/.test(tus33) || !/\{valores\.tipoRenta === "ambas" && <p className="as-nota" data-asesoria="nota-ambas">\{C\.ambas\}<\/p>\}/.test(tus33)) F("33.1 · con «Las dos» sale la nota del 70 % de boletas");
-      // 2 · El contador no dice «6 de 6» con el pie incompleto (sin la cuota, o sin el monto de «< 300»); la cuota entra a la vista.
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «33.1 · con «Las dos» sale la nota del 70 % de boletas». Leía las notas de la
+      // pregunta de a una en la bandeja (bandeja.tsx), que salió con la lámina: el chat no muestra notas de boletas ni de «Las dos» (los textos
+      // siguen en ASESORIA_COPY, arriba, y la regla del 70 % / 85 % la mide §31.1).
+      // 2 · El pie solo cuenta completo (sin la cuota, o sin el monto de «< 300»).
       if (!pieListo({ ...base }) || pieListo({ ...base, pie: "pc" }) || !pieListo({ ...base, pie: "pc", cuota: "c1" }) || pieListo({ ...base, pie: "p1" }) || !pieListo({ ...base, pie: "p1", montos: { pie: 250 } })) F("33.2 · pieListo no sabe cuándo el pie está completo");
-      // ⚠ ACTA (01-dic-2026, Franco en celular): el contador es «Pregunta N de 8» y el pie cuenta solo completo (respondida › pieListo).
-      if (!/meta=\{`Pregunta \$\{nPregunta \+ 1\} de \$\{PREGUNTAS_UNA\.length\}`\}/.test(app33) || !/case "pie": return pieListo\(n\);/.test(codigo("src/lib/asesoria/celular.ts"))) F("33.2 · el contador cuenta el pie aunque falte la cuota o el monto");
-      if (!/if \(id === CHIP_PIE_CUOTAS\.id\) window\.setTimeout\(\(\) => \{ document\.querySelector\('\[data-asesoria="plata-mes"\]'\)\?\.scrollIntoView/.test(tus33) || !/data-asesoria="plata-mes"/.test(codigo("src/app/explorar/asesoria/bandeja.tsx"))) F("33.2 · la pregunta de la cuota no entra a la vista al elegir «Lo pagaría en cuotas»");
-      // 3a · Sin pie: «Avísame» es el principal y «Volver a Tus números», el secundario.
-      const form33 = (app33.split("function Formula(")[1] ?? "").split("\nfunction ")[0];
-      if (!/<button type="button" className="as-principal" onClick=\{alAvisarSinPie\} data-asesoria="cuotas-avisame">\{C\.nuevos\.boton\}<\/button>\s*<button type="button" className="as-secundario" onClick=\{alAjustar\} data-asesoria="cuotas-volver">\{C\.cuotasNuevos\.volver\}<\/button>/.test(form33)) F("33.3a · sin pie, «Avísame» no es el principal con «Volver a Tus números» secundario");
-      // 3b · Sin pie el mapa vuelve al contador general (sin «0 de los N te calzan»).
-      // Una sola pastilla: el mapa sin filtro de ids y la de la asesoría con el contador general (el recorrido vio dos montadas).
-      if (!/const soloNuevosMapa = e\?\.paso === "formula" && !!cap && cap\.creditoUF > 0 && \(cap\.pieUF === 0 \|\| \(cap\.limita === "pie" && calzan\?\.length === 0\)\);/.test(app33) || !/const calzanVisto = aportePendiente \|\| soloNuevosMapa \? null : calzan;/.test(app33) || !/ids: calzan && !soloNuevosMapa \? new Set\(calzan\.map\(\(x\) => x\.avisoId\)\) : null/.test(app33)) F("33.3b · sin pie el mapa muestra «0 de los N te calzan» (o dos contadores)");
-      // 3c · «Avísame» sin pie guarda el perfil (con cuenta, ya; sin cuenta, al crearla) y lleva a Mi perfil; nunca «Listo» sin guardar.
-      if (!/const avisarSinPie = \(\) => \{/.test(app33) || !/registroPedido: p\.sinCuenta, paso: p\.sinCuenta \? x\.paso : "cierre"/.test(app33) || !/if \(p\.sinCuenta\) registrar\(\);/.test(app33)) F("33.3c · «Avísame» sin pie no lleva a crear la cuenta (sin cuenta) ni a Mi perfil (con cuenta)");
-      if (!/if \(!p\.sinCuenta && e\?\.paso === "formula" && e\.registroPedido && e\.interesNuevos && listoParaPerfil\(e\)\) cambiar\(\(s\) => \(\{ \.\.\.s, paso: "cierre" \}\)\);/.test(app33)) F("33.3c · al crear la cuenta después de «Avísame» el perfil no se guarda");
-      if (!/interesNuevos && !sinCuenta \? <span className="as-k" data-asesoria="nuevos-listo">/.test(form33)) F("33.3c · sin cuenta dice «Listo: te aviso» sin haber guardado nada");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): el contador «Pregunta N de 8» y el scroll a la cuota (bandeja) salieron con la lámina:
+      // RETIRADA — «33.2 · la pregunta de la cuota no entra a la vista al elegir «Lo pagaría en cuotas»» (el chat baja solo al último mensaje,
+      // FRANCO-CELULAR §10). La regla de «el contador cuenta el pie aunque falte la cuota o el monto» sigue en su forma nueva: la cuenta del
+      // resultado solo corre con los números válidos (numerosValidos exige pieListo).
+      if (!/const numeros = e && numerosValidos\(e\.numeros\) \? \(e\.numeros as Numeros\) : null;/.test(app33) || !/&& pieListo\(n as Partial<Numeros>\) && cuotaOk &&/.test(codigo("src/lib/asesoria/capacidad.ts"))
+        || !/case "pie": return pieListo\(n\);/.test(codigo("src/lib/asesoria/celular.ts"))) F("33.2 · el resultado cuenta el pie aunque falte la cuota o el monto");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADAS — «33.3a · sin pie, «Avísame» no es el principal con «Volver a Tus números»
+      // secundario», «33.3b · sin pie el mapa muestra «0 de los N te calzan» (o dos contadores)», «33.3c · «Avísame» sin pie no lleva a crear la
+      // cuenta (sin cuenta) ni a Mi perfil (con cuenta)», «33.3c · al crear la cuenta después de «Avísame» el perfil no se guarda» y «33.3c · sin
+      // cuenta dice «Listo: te aviso» sin haber guardado nada». Vigilaban «Avísame» y el mensaje de los nuevos en la pantalla de la fórmula y la
+      // pastilla «as-cuenta»: los tres salieron con la lámina (decisión de Fabrizio). Sin pie, el chat pregunta la plata al mes (FRANCO-CELULAR
+      // §5.3) y la tarjeta del resultado dice el mensaje sin pie sin deptos (§31.7, reescrita). «Avísame» sigue en Mi perfil (§14 y §31.9).
     }
   } catch (e) {
     F(`excepción: ${(e as Error).stack ?? e}`);
@@ -1263,3 +1342,17 @@ if (require.main === module) void runAsesoria().then((r) => { process.exitCode =
 // ROJO: «Las dos» con el 70 %; con la nota de boletas; pieListo que da por lista la cuota que falta; el contador sin pieListo; la cuota
 // que no entra a la vista; «Avísame» secundario; el mapa con «0 de los N»; «Avísame» sin cuenta que no lleva a crearla; sin guardar el
 // perfil al volver con cuenta; «Listo: te aviso» sin cuenta.
+// Franco en celular v2 (02-dic-2026, lámina lamina-chat-celular-02dic): la capa visual se rehízo entera (sin burbuja, bandeja, fórmula,
+// tarjeta del tope, «Avísame», lupa, pastilla «as-cuenta», hoja de alto variable ni redirect a /explorar/perfil). Cada chequeo rojo se
+// clasificó: los reemplazados por la lámina quedaron como ACTA en su lugar (qué vigilaban y qué apartado de FRANCO-CELULAR lo cubre, o que
+// no lo cubre nadie); los invariantes que siguen valiendo se reescribieron contra el código nuevo. 41 mutaciones sobre los reescritos (runner
+// aparte, en proceso, que restaura cada archivo byte a byte y verifica que quedó idéntico), las 41 en ROJO con su mensaje: una raíz sin
+// ph-no-capture (as-tres-abajo, as-cuenta-velo, una raíz nueva); el encabezado con otro texto; la entrada sin exigir sin cuenta o siempre; la
+// palanca con 3 o más y la conveniencia a 30 años en guardar-perfil-servidor; la barra sin la altura del aviso; `.as-abajo` y `.as-tres-abajo`
+// sin el aviso; el mapa que se mueve eligiendo comunas; el plazo corto a 25 y sin filtrar por el plazo; la tarjeta sin esperar al plazo; la
+// pastilla sin esperar la cifra; `calzan` con la cifra anterior y el cierre sin «…»; los que calzan desde otro universo; un botón rojo en la
+// entrada; el filtro quitado que no apaga el mapa; «Retomar» sin reponer el filtro; el ícono de fondo negro; el degradado fuera del
+// resultado y del cierre (en la tsx y en el CSS); el rojo en un botón, el error sin rojo y rojo en línea en tres.tsx; el contador con la hoja
+// en vez de la entrada; perfilTresDe que filtra el aporte libre; sin descartar el estado de otra cuenta; con ?a= sin partir cerrada; el
+// perfil guardado sin cuenta; el ajuste sin los fijos; el perfil guardado de nuevo al reabrir; el botón de Franco que solo retoma; los chips
+// con ellipsis; $300.000+ que filtra; el resultado sin pie que muestra deptos; los chips a 36 px; el resultado con números sin pieListo.

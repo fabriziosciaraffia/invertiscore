@@ -18,7 +18,7 @@ const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
 
 export async function runFrancoCelular(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-CELULAR (la bandeja del paso, Tus números de a una, las dos rentas y el financiamiento por depto · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-CELULAR (el chat de la lámina del 02-dic, los filtros como vista y la cuenta desde «Ver este depto» · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -136,44 +136,108 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // 4.6 · Una sola pregunta de plata al mes: la cuota del pie y el aporte son la misma.
     if (L.PREGUNTA_PLATA_MES !== "¿Cuánto puedes poner de tu bolsillo al mes?" || L.LINEA_YA_DICHA !== "Uso lo mismo que me dijiste para el pie: es tu tope si el arriendo no cubre todo.") F("4.6 · la pregunta de plata al mes no es una sola, con la línea de lo ya dicho");
 
-    // ── 5 · LA PANTALLA (lámina 1–4). Escrita DESPUÉS del código: verificada por mutación ──
+    // ═══ v2 (02-dic-2026, «Franco en celular v2», lámina lamina-chat-celular-02dic). Escritas EN ROJO antes del código nuevo. ═══
+    // ACTA (02-dic-2026): las secciones 5 a 10 de la primera versión (la bandeja del paso, las etapas, las etiquetas, «Pregunta N de 8», el
+    // puente y el cuadro de 62 %) se retiraron con la capa visual que vigilaban: Fabrizio la probó y no funcionó, y la reemplazó la lámina
+    // del 02-dic. Lo que seguía vigente de esas secciones (los precios del chat, la plusvalía por comuna, «créditos», lo que ya se sabe y la
+    // frase fija) se conserva tal cual en §11.
+    const Rec = await import("../../../src/lib/asesoria/recorrido") as unknown as Record<string, any>;
+    const Est = await import("../../../src/lib/asesoria/estado") as unknown as Record<string, any>;
+    const VP = await import("../../../src/lib/asesoria/vista-perfil").catch(() => ({})) as unknown as Record<string, any>;
+    const sinComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/[^\n]*/g, "$1").replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
     const app = leer("src/app/explorar/asesoria/asesoria.tsx");
-    const band = leer("src/app/explorar/asesoria/bandeja.tsx");
     const css = leer("src/app/explorar/asesoria/asesoria.css");
-    // 5.1 · El hilo lleva solo mensajes: la charla va DENTRO del hilo (sin portal) y los chips y botones de los pasos van en la bandeja.
-    if (!/<div className="as-conv as-hilo" data-asesoria="hilo">/.test(app) || !/\{charla\.length > 0 && <Charla items=\{charla\} alOpcion=\{\(q\) => void preguntar\(q\)\} \/>\}/.test(app) || /createPortal/.test(app)) F("5.1 · el hilo no es su propio contenedor con la charla adentro");
-    const hiloBloque = (app.split('data-asesoria="hilo">')[1] ?? "").split("\n  );")[0];
-    if (/parte="acciones"/.test(hiloBloque) || !/<Gancho parte="hilo"/.test(hiloBloque) || !/<Formula parte="hilo"/.test(hiloBloque)) F("5.1 · el hilo dibuja chips o botones de un paso");
-    // 5.2 · El botón principal del paso va dentro de la bandeja, nunca flotando sobre el texto.
-    if ((band.match(/className="as-principal as-bandeja-principal"/g) ?? []).length !== 2 || !/<Formula parte="acciones"/.test(app) || !/<LupaPaso parte="acciones"/.test(app)) F("5.2 · el botón principal no va dentro de la bandeja");
-    // 5.3 · Encogida: el nombre del paso, lo que falta y «Continuar»; se encoge al enfocar el campo y se abre al tocarla.
-    if (!/data-abierta="0"/.test(band) || !/>Continuar<\/button>/.test(band) || !/alEnfocar=\{\(\) => \{ preguntandoRef\.current = true; setBandejaAbierta\(false\); \}\}/.test(app) || !/onFocus=\{alEnfocar\}/.test(app)) F("5.3 · la bandeja no se encoge al escribir o no tiene «Continuar»");
-    // ⚠ ACTA (01-dic-2026, cuarta vuelta): al llegar a un paso con un mensaje nuevo de Franco la bandeja espera encogida (§9.1); en los
-    // demás se abre al llegar, como antes.
-    if (!/alAbrir: \(\) => setBandejaAbierta\(true\)/.test(app) || !/if \(!paso \|\| reabre \|\| !PASOS_CON_MENSAJE\.includes\(paso\)\) \{ setBandejaAbierta\(true\); return; \}/.test(app)) F("5.3 · la bandeja no se abre al tocarla o al llegar a un paso");
-    // 5.4 · Abierta: el hilo desenfocado detrás; en Dónde, en línea, a la mitad y sin desenfoque.
-    if (!/\.as-bandeja-velo \{[^}]*backdrop-filter: blur\(5px\)/.test(css) || !/<Bandeja \{\.\.\.base\} abierta enLinea/.test(app) || !/\{!enLinea && <div className="as-bandeja-velo"/.test(band)) F("5.4 · la bandeja abierta no desenfoca el hilo, o Dónde no va en línea");
-    // ⚠ ACTA (01-dic-2026, cierre de Franco en celular): RETIRADA — «5.4 · al conversar el chat sube a casi toda la pantalla con el mapa desenfocado». Fabrizio la reemplazó por el cuadro de alto fijo (62 % en el teléfono, sin desenfoque sobre el mapa): lo fija §10.
-    // 5.5 · Las etapas con nombre en vez de «2 de 5».
-    if (!/<Etapas paso=\{e\.paso\} \/>/.test(app) || /textoEtapa\(/.test(app)) F("5.5 · la hoja no muestra las cinco etapas con nombre");
-    // 5.6 · Lo ya respondido como etiquetas que reabren su pregunta.
-    if (!/<Etiquetas items=\{etiquetasDe\(n\)\} alTocar=\{reabrir\} \/>/.test(app) || !/reabrirRef\.current = k; setPreguntaK\(k\); setBandejaAbierta\(true\);/.test(app)) F("5.6 · las etiquetas no reabren su pregunta");
-    // 5.7 · Tus números de a una, con «Pregunta N de 8», saltar en las saltables y el premio en vivo.
-    if (!/meta=\{`Pregunta \$\{nPregunta \+ 1\} de \$\{PREGUNTAS_UNA\.length\}`\}/.test(app) || !/secundario=\{saltable \?/.test(app) || !/premio=\{cfgVivo \? premioEnVivo\(n, cfgVivo\) : null\}/.test(app)) F("5.7 · Tus números no va de a una con su contador, el saltar y el premio");
-    // 5.8 · El campo del monto con teclado numérico y los chips en una fila deslizable de 44 px.
-    if (!/inputMode="numeric"/.test(band) || !/\.as-chip-op \{[^}]*min-height: 44px/.test(css) || !/\.as-fila-chips \{[^}]*overflow-x: auto/.test(css)) F("5.8 · sin teclado numérico o los chips no son una fila deslizable de 44 px");
-    // 5.9 · El puente lo agrega el código tras la respuesta.
-    if (!/puente: m\.opciones\?\.length \? null : puenteTrasRespuesta\(m\.visible, m\.pregunta \?\? null, e\.paso, e\.numeros\)/.test(app) || !/\{x\.puente && <p className="as-puente" data-asesoria="charla-puente">/.test(app)) F("5.9 · el puente no lo agrega el código tras la respuesta");
-    // 5.10 · Dónde: primero «Cerca del metro» y «Donde más rinde», después las comunas; el aporte, en Tus deptos y como filtro con conteo.
-    if (!/ops=\{\[\{ id: "metro", texto: C\.donde\.metro \}, \{ id: "rinde", texto: C\.donde\.rinde \}, \.\.\.comunasDonde/.test(app)) F("5.10 · Dónde no ofrece primero los dos criterios y después las comunas");
-    if (!/<PlataMes valor=/.test(app) || !/conteos=\{conteosMes\}/.test(app) || !/yaDicha=\{yaDichaPlata\}/.test(app)) F("5.10 · el aporte no es la pregunta de plata al mes con cuántos deptos quedan");
-    // 5.12 · La pregunta queda fija hasta «Siguiente» (recorrido del 01-dic-2026: saltaba sola al completar la respuesta y se llevaba el campo).
-    const sigBloque = (app.split("const siguientePregunta = () => {")[1] ?? "").split("\n  };")[0];
-    if (!/const fijarPregunta = \(\) => \{ if \(e\.paso === "numeros" && preguntaK == null && kPregunta\) setPreguntaK\(kPregunta\); \};/.test(app) || (app.match(/=> \{ fijarPregunta\(\); cambiar\(/g) ?? []).length !== 2 || !/setPreguntaK\(PREGUNTAS_UNA\[i\]\.clave\);/.test(sigBloque)) F("5.12 · la pregunta de Tus números salta sola al completar la respuesta");
-    // 5.11 · El conteo usa la regla por depto.
-    if (!/alcanzaDepto\(x\.precioUF, cap, marcaDe\(x\.avisoId\)\)/.test(app) || !/fetch\("\/api\/asesoria\/tramos"/.test(app)) F("5.11 · el conteo del mapa no usa la regla por depto con las marcas");
+    const tresTsx = leer("src/app/explorar/asesoria/tres.tsx");
+    const cuentaTsx = leer("src/app/explorar/asesoria/hoja-cuenta.tsx");
+    const exp = leer("src/app/explorar/explorar-cliente.tsx");
+    const uf = 40_000;
 
-    // ── 6 · LA PREGUNTA AMBIGUA (encargo, punto 9): «¿Qué quieres saber?» con chips; sin «no tengo respuesta firme» ni «dejé tu pregunta anotada» ──
+    // ── 5 · EL RECORRIDO: una pregunta por mensaje, una forma por pregunta ──
+    // 5.1 · El recorrido entero, sin la pregunta del objetivo ni la lupa, termina con un perfil válido.
+    const walk: string[] = [];
+    let e5: any = { ...Est.ESTADO_INICIAL };
+    const elegir = (k: string, id: string) => { e5 = Rec.aplicarEleccion(e5, k, id); };
+    const monto = (k: string, v: number, u: "$" | "UF" = "$") => { const r = Rec.aplicarMonto(e5, k, v, u, uf); if (!r.ok) throw new Error(`5.1 · ${k} no acepta ${v}: ${r.error}`); e5 = r.e; };
+    const PASOS5: Array<[string, () => void]> = [
+      ["experiencia", () => elegir("experiencia", "primera")], ["tipoRenta", () => elegir("tipoRenta", "contrato")], ["renta", () => monto("renta", 2_500_000)],
+      ["compra", () => elegir("compra", "solo")], ["edad", () => monto("edad", 35)], ["pie", () => monto("pie", 850, "UF")], ["financiamiento", () => elegir("financiamiento", "80")],
+      ["deudas", () => monto("deudas", 0)], ["preaprobado", () => elegir("preaprobado", "no")], ["donde", () => elegir("donde", "todas")], ["plata", () => elegir("plata", "100000")],
+    ];
+    for (const [k, hacer] of PASOS5) { const a = Rec.preguntaActual(e5); walk.push(a); if (a !== k) { F(`5.1 · se esperaba «${k}» y el chat pregunta «${a}»`); break; } hacer(); }
+    if (Rec.preguntaActual(e5) !== null) F("5.1 · con todo respondido el chat no llega al cierre");
+    if (walk.some((k) => k === "objetivo" || k === "lupa")) F("5.1 · el chat vuelve a preguntar el objetivo o la lupa");
+    if (!Est.listoParaPerfil(e5) || !Perfil.validarPedidoPerfil(Est.pedidoPerfil(e5)).ok) F("5.1 · el recorrido completo no deja un perfil válido (objetivo y lupa por defecto)");
+    if (Rec.preguntaDe("experiencia", Est.ESTADO_INICIAL).texto !== "Para partir: ¿es tu primera inversión?" || Rec.preguntaDe("tipoRenta", { ...Est.ESTADO_INICIAL, experiencia: "primera" }).texto !== "Bien, partimos de cero. ¿Cómo recibes tus ingresos?"
+      || Rec.preguntaDe("renta", Est.ESTADO_INICIAL).texto !== "¿Cuánto recibes al mes, líquido? Con eso veo cuánto te presta el banco.") F("5.1 · las tres primeras preguntas no dicen lo de la lámina 02");
+    // 5.2 · Una forma por pregunta: las de elegir con opciones y sin campo; las de monto con campo, prefijo y ejemplo, sin opciones.
+    for (const k of ["experiencia", "tipoRenta", "renta", "compra", "renta2", "tipoRenta2", "edad", "pie", "plataPie", "financiamiento", "deudas", "preaprobado", "donde", "plata"]) {
+      const p = Rec.preguntaDe(k, Est.ESTADO_INICIAL);
+      if (p.forma === "elegir" && (!p.opciones?.length || p.prefijo !== undefined || p.ejemplo)) F(`5.2 · «${k}» es de elegir y trae campo de monto`);
+      if (p.forma === "monto" && (p.opciones || !p.ejemplo || p.prefijo === undefined)) F(`5.2 · «${k}» es de monto y trae opciones (o le falta el ejemplo)`);
+    }
+    if (Rec.preguntaDe("renta", Est.ESTADO_INICIAL).prefijo !== "$" || Rec.preguntaDe("pie", Est.ESTADO_INICIAL).prefijo !== "$" || !Rec.preguntaDe("pie", Est.ESTADO_INICIAL).cambiaUF || Rec.preguntaDe("edad", Est.ESTADO_INICIAL).prefijo !== null) F("5.2 · los prefijos no son $ en la renta, $ ↔ UF en el pie y ninguno en la edad");
+    if (!/pregunta\.forma === "monto" \? <CampoMonto /.test(app) || /<CampoMonto[^>]*\/>\s*<FilaOpciones|<FilaOpciones[^>]*\/>\s*<CampoMonto/.test(app)) F("5.2 · la pantalla puede mostrar las opciones y el campo de monto a la vez");
+    // 5.3 · Sumar una renta: la otra renta, su tipo y la edad del mayor; sin pie: la plata al mes, una sola vez.
+    let e3: any = { ...Est.ESTADO_INICIAL, experiencia: "primera", objetivo: "ambas", lupa: "prefiero", numeros: { tipoRenta: "contrato", renta: "r2", montos: { renta: 2_000_000 } } };
+    e3 = Rec.aplicarEleccion(e3, "compra", "dos");
+    if (Rec.preguntaActual(e3) !== "renta2") F("5.3 · «Sumo una renta» no pregunta la otra renta");
+    const r3 = Rec.aplicarMonto(e3, "renta2", 1_500_000, "$", uf); if (r3.ok) e3 = r3.e;
+    if (Rec.preguntaActual(e3) !== "tipoRenta2") F("5.3 · no pregunta cómo recibe la otra persona");
+    e3 = Rec.aplicarEleccion(e3, "tipoRenta2", "boletas");
+    if (Rec.preguntaActual(e3) !== "edad" || !/mayor de los dos/.test(Rec.preguntaDe("edad", e3).texto)) F("5.3 · con dos rentas la edad no es la del mayor");
+    let e3b: any = { ...e3, numeros: { ...e3.numeros, edad: "e2", montos: { ...e3.numeros.montos, edad: 40 } } };
+    const r3b = Rec.aplicarMonto(e3b, "pie", 0, "$", uf); if (r3b.ok) e3b = r3b.e;
+    if (Rec.preguntaActual(e3b) !== "plataPie") F("5.3 · sin pie no pregunta la plata al mes");
+    e3b = Rec.aplicarEleccion(e3b, "plataPie", "100000");
+    if (e3b.aporte !== 100_000 || !e3b.numeros.cuota || Rec.preguntaActual(e3b) !== "financiamiento") F("5.3 · la plata al mes del pie no queda como aporte y cuota");
+    e3b = { ...e3b, numeros: { ...e3b.numeros, financiamiento: 80, deudas: "d0", preaprobado: "no" }, donde: { modo: "todas", comunas: [] } };
+    if (Rec.preguntaActual(e3b) !== null || Rec.respondidas(e3b).includes("plata")) F("5.3 · sin pie vuelve a preguntar la plata al mes");
+    // 5.4 · El campo: miles al escribir, viaja sin puntos (2500000 → «2.500.000» → 2500000).
+    if (L.formatearMiles?.("2500000", 7)?.valor !== "2.500.000" || Rec.numeroDelCampo("2.500.000") !== 2_500_000 || Rec.numeroDelCampo("") !== null) F("5.4 · 2500000 no se ve 2.500.000 o no viaja sin puntos");
+    if (!/const v = numeroDelCampo\(valor\);/.test(app) || !/formatearMiles\(/.test(app)) F("5.4 · el campo no manda el número sin puntos o no pone los miles");
+    // 5.5 · Enviar se habilita apenas hay un número, sin esperar.
+    if (!/const lleno = modoCampo === "num" \? numeroDelCampo\(valor\) != null : valor\.trim\(\)\.length >= 2;/.test(app) || !/disabled=\{!lleno \|\| ocupado\}/.test(app)) F("5.5 · «Enviar» no se habilita apenas hay un número");
+    const campoBloque = (app.split("function CampoMonto(")[1] ?? "").split("\nfunction ")[0];
+    if (!campoBloque || /setTimeout/.test(campoBloque)) F("5.5 · el campo del monto espera antes de habilitar o de mandar");
+    // 5.6 · Con palabras: «30 millones», «850 UF», «2,5 millones», «150 mil»; una duda no es un monto. Franco confirma lo dicho con palabras.
+    const lm = (t: string, u: "$" | "UF" | null = "$") => Rec.leerMonto(t, u);
+    const casos: Array<[string, number, string, boolean]> = [["30 millones", 30_000_000, "$", true], ["850 UF", 850, "UF", true], ["uf 850", 850, "UF", true], ["2,5 millones", 2_500_000, "$", true], ["150 mil", 150_000, "$", true], ["$2.500.000", 2_500_000, "$", false]];
+    for (const [t, v, u, p] of casos) { const r = lm(t); if (!r || r.valor !== v || r.unidad !== u || r.conPalabras !== p) F(`5.6 · «${t}» no se entiende como ${u} ${v}`); }
+    if (lm("¿y si tengo deudas?") !== null || lm("no sé") !== null) F("5.6 · una duda se toma como un monto");
+    if (Rec.confirmarMonto(30_000_000, "$") !== "Anoto $30.000.000." || !/confirmarMonto\(/.test(app)) F("5.6 · Franco no confirma el monto dicho con palabras");
+    // 5.7 · El pie en $ se guarda en UF; «abc» cambia a letras para una duda.
+    const r7 = Rec.aplicarMonto({ ...Est.ESTADO_INICIAL, numeros: {} }, "pie", 30_000_000, "$", uf);
+    if (!r7.ok || r7.e.numeros.montos?.pie !== 750) F("5.7 · el pie en pesos no se guarda en UF (30.000.000 / 40.000 = UF 750)");
+    if (!/aria-label=\{K\.abcAria\}/.test(app) || !/inputMode=\{modoCampo === "num" \? "numeric" : "text"\}/.test(app)) F("5.7 · el campo no tiene «abc» para escribir una duda o no abre el teclado numérico");
+    // 5.8 · Una duda: Franco responde y repite la pregunta (el hilo es puro: armarHilo).
+    if (typeof Rec.armarHilo !== "function") F("5.8 · no existe armarHilo (el hilo de mensajes)");
+    else {
+      const eR: any = { ...Est.ESTADO_INICIAL, experiencia: "primera", objetivo: "ambas", lupa: "prefiero", numeros: { tipoRenta: "contrato" } };
+      const h0 = Rec.armarHilo(eR, []);
+      const ult0 = h0[h0.length - 1];
+      if (ult0?.tipo !== "franco" || ult0.clave !== "renta" || h0.filter((x: any) => x.tipo === "yo").length !== 2) F("5.8 · el hilo no termina en la pregunta en curso con las respuestas antes");
+      const h1 = Rec.armarHilo(eR, [{ id: 1, ancla: 2, pos: "antes" }]);
+      const ult1 = h1[h1.length - 1], penult = h1[h1.length - 2];
+      if (penult?.tipo !== "extra" || ult1?.tipo !== "franco" || ult1.clave !== "renta" || !ult1.repetida) F("5.8 · después de una duda Franco no repite la pregunta");
+      const hC = Rec.armarHilo(e5, []);
+      if (!hC.some((x: any) => x.tipo === "resultado") || hC[hC.length - 1]?.tipo !== "cierre" || hC.findIndex((x: any) => x.tipo === "resultado") < hC.findIndex((x: any) => x.tipo === "yo" && x.clave === "preaprobado")) F("5.8 · la tarjeta del resultado no va después de la preaprobación o el cierre no va al final");
+    }
+    // 5.9 · La renta se responde en el teléfono: un monto de renta avanza a la pregunta siguiente.
+    const r9 = Rec.aplicarMonto({ ...Est.ESTADO_INICIAL, experiencia: "primera", numeros: { tipoRenta: "contrato" } }, "renta", 2_500_000, "$", uf);
+    if (!r9.ok || Rec.preguntaActual(r9.e) !== "compra") F("5.9 · responder la renta no avanza");
+    // 5.10 · Las palabras: «créditos» y «ver el depto»; nunca «análisis», «informe» ni «asesoría de inversión».
+    for (const [nombre, src] of [["recorrido.ts", leer("src/lib/asesoria/recorrido.ts")], ["vista-perfil.ts", leer("src/lib/asesoria/vista-perfil.ts")], ["asesoria.tsx", app], ["tres.tsx", tresTsx], ["hoja-cuenta.tsx", cuentaTsx]] as const) {
+      if (!src) { F(`5.10 · falta ${nombre}`); continue; }
+      const m = sinComentarios(src).match(/an[aá]lisis|informe|asesor[ií]a de inversi[oó]n/i);
+      if (m) F(`5.10 · ${nombre} dice «${m[0]}»`);
+    }
+    // 5.11 · «Cambiar algo» vuelve a preguntar una respuesta y las demás quedan.
+    if (typeof Rec.borrarRespuesta === "function") {
+      const eB = Rec.borrarRespuesta(e5, "pie");
+      if (Rec.preguntaActual(eB) !== "pie" || eB.numeros.renta !== e5.numeros.renta || !eB.donde) F("5.11 · «Cambiar algo» borra más que la respuesta elegida");
+    } else F("5.11 · no existe borrarRespuesta");
+
+    // ── 6 · LA PREGUNTA AMBIGUA: «¿Qué quieres saber?» con chips ──
     const PR = Prompt as unknown as Record<string, any>;
     const TU = Turno as unknown as Record<string, any>;
     if (!PR.ESQUEMA_RESPUESTA?.properties?.opciones || PR.ESQUEMA_RESPUESTA?.required?.includes("opciones")) F("6 · el esquema no tiene «opciones» (opcional)");
@@ -183,28 +247,25 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       const falso6 = (json: unknown) => ({ messages: { stream: () => ({ on: () => undefined, finalMessage: () => Promise.resolve({ usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify(json) }] }) }) } });
       const md = leer("src/lib/franco-conversa/criterio-de-franco.md");
       const r6 = await TU.ejecutarTurno({ md, partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
-        cliente: falso6({ fila: "ambigua", respuesta: "Para eso no tengo una respuesta firme. Dejé tu pregunta anotada para el equipo.", opciones: ["Cuánto cuesta un depto", "Cuánto cobra Franco", "Cuánto cuesta ver el detalle de un depto", "Otra cosa más"] }) }).catch((e: Error) => ({ error: e.message }));
+        cliente: falso6({ fila: "ambigua", respuesta: "Para eso no tengo una respuesta firme. Dejé tu pregunta anotada para el equipo.", opciones: ["Cuánto cuesta un depto", "Cuánto cobra Franco", "Cuánto cuesta ver el detalle de un depto", "Otra cosa más"] }) }).catch((er: Error) => ({ error: er.message }));
       if (r6.error) F(`6 · el turno se cae con una ambigua (${r6.error})`);
       else {
-        if (r6.visible !== "¿Qué quieres saber?" || r6.sinRespuesta || r6.contacto || r6.pregunta) F("6 · la ambigua no responde solo «¿Qué quieres saber?» (o lleva «no tengo respuesta firme», el botón o una pregunta de vuelta)");
+        if (r6.visible !== "¿Qué quieres saber?" || r6.sinRespuesta || r6.contacto || r6.pregunta) F("6 · la ambigua no responde solo «¿Qué quieres saber?»");
         if (!Array.isArray(r6.opciones) || r6.opciones.length !== 3) F("6 · la ambigua no lleva dos o tres opciones");
       }
       const r6b = await TU.ejecutarTurno({ md, partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
         cliente: falso6({ fila: "ambigua", respuesta: "¿Qué quieres saber?", opciones: ["Una sola"] }) }).catch(() => null);
       if (!r6b || r6b.opciones?.length) F("6 · con menos de dos opciones igual salen chips de ambigua");
-      // 6.b · Opciones mal decodificadas no llegan a la pantalla (paseo a 360, 01-dic-2026).
       const r6c = await TU.ejecutarTurno({ md, partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
         cliente: falso6({ fila: "ambigua", respuesta: "¿Qué quieres saber?", opciones: ["ÂżCuĂĄnto cuesta ver el detalle?", "ÂżCon cuĂĄnta plata se parte?", "¿Cuánto cobra Franco?"] }) }).catch(() => null);
-      if (!r6c || r6c.opciones?.some((o: string) => /[ÂÃĂĹÄ]/.test(o))) F("6 · opciones mal decodificadas («ÂżCuĂĄnto») llegan a la pantalla");
+      if (!r6c || r6c.opciones?.some((o: string) => /[ÂÃĂĹÄ]/.test(o))) F("6 · opciones mal decodificadas llegan a la pantalla");
     }
-    const ruta6 = leer("src/app/api/asesoria/preguntar/route.ts");
-    if (!/opciones: r\.opciones/.test(ruta6)) F("6 · la ruta no manda las opciones");
+    if (!/opciones: r\.opciones/.test(leer("src/app/api/asesoria/preguntar/route.ts"))) F("6 · la ruta no manda las opciones");
     if (!/x\.opciones\?\.map/.test(app) || !/data-asesoria="charla-opcion"/.test(app) || !/onClick=\{\(\) => alOpcion\(o\)\}/.test(app)) F("6 · la pantalla no muestra las opciones como chips que preguntan esa");
-    if (!/opciones\?\.length \? null : puenteTrasRespuesta/.test(app)) F("6 · tras una ambigua se agrega el puente al paso");
     const set6 = leer("scripts/eval/franco-conversa/set.mjs");
     if (!/id: "A01"/.test(set6) || !/ambiguaOk: p\.ambigua \? r\.fila === "ambigua" && Array\.isArray\(r\.opciones\) && r\.opciones\.length >= 2/.test(leer("scripts/eval/franco-conversa/juzgar.mjs")) || !/ambiguaOk === false/.test(leer("scripts/eval/franco-conversa/gate.mjs"))) F("6 · el caso ambiguo no está en el set con su chequeo");
 
-    // ── 7 · EL PERFIL GUARDA LO NUEVO (financiamiento, la segunda renta y su tipo, la edad escrita) y el pie del tramo ──
+    // ── 7 · EL PERFIL GUARDA LO NUEVO y «Me da igual» ──
     const PF = Perfil as unknown as Record<string, any>;
     const pedido7 = { experiencia: "primera", objetivo: "ambas", aporte: 100_000, donde: { modo: "metro", comunas: [] }, lupa: "no",
       numeros: { renta: "r2", tipoRenta: "contrato", edad: "e2", pie: "p3", deudas: "d0", preaprobado: "no", financiamiento: 90, compra: "dos", tipoRenta2: "boletas", montos: { edad: 36, renta2: 900_000 } } };
@@ -215,123 +276,145 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       const fila7 = PF.filaPerfil("u", v7.pedido, calc7, { esPrueba: true, existe: false, elegidos: [] });
       if (fila7.tope_supuestos?.piePct !== 10 || fila7.tope_supuestos?.financiamiento !== 90) F("7 · los supuestos guardados dicen pie 20 % con financiamiento 90 %");
     }
+    const v7t = PF.validarPedidoPerfil({ ...pedido7, donde: { modo: "todas", comunas: [] } });
+    if (!v7t.ok) F("7 · «Me da igual» no es un perfil válido");
+    else {
+      const fila7t = PF.filaPerfil("u", v7t.pedido, PF.calcularPerfil(v7t.pedido, { tasaPct: 4.1, uf: 41_000 }), { esPrueba: true, existe: false, elegidos: [] });
+      if (fila7t.donde !== "convenga" || (fila7t.comunas ?? []).length !== 0) F("7 · «Me da igual» no se guarda como «convenga» sin comunas (la base no admite otro valor)");
+      const tres7 = PF.perfilTresDe?.(v7t.pedido, PF.calcularPerfil(v7t.pedido, { tasaPct: 4.1, uf: 41_000 }).cap, 41_000);
+      if (!tres7 || (tres7.comunas ?? []).length !== 0 || tres7.enLugar) F("7 · con «Me da igual» los 3 mejores se eligen con un lugar");
+    }
 
-    // ── 8 · LO QUE ENCONTRÓ EL PASEO A 390 (01-dic-2026) ──
-    // 8.1 · El chat de verdad tiene los precios que la medición le da: la línea de producción es IGUAL a la del set del gate.
+    // ── 8 · LOS FILTROS SON UNA VISTA: el chat cuenta con el universo entero y el perfil nunca recibe un filtro del mapa ──
+    if (typeof VP.filtrosPerfilDelChat !== "function" || typeof VP.vistaPerfil !== "function") F("8 · no existe el módulo de la vista (vista-perfil.ts)");
+    else {
+      const fp = VP.filtrosPerfilDelChat({ comunas: ["Ñuñoa"], topeUF: 3550.4 });
+      if (fp.comunas.join() !== "Ñuñoa" || fp.ufMax !== 3550 || fp.tipologias.length || fp.ufMin != null || fp.flujoPositivo || fp.pie !== 20 || fp.plazo !== 30) F("8.1 · la búsqueda del alta no es la vista global con sus comunas y su tope");
+      const g = VP.BASE_ASESORIA;
+      if (VP.vistaPerfil({ filtros: g, comunasPerfil: ["Ñuñoa"] }) !== "perfil") F("8.2 · sin filtros no se ve el perfil");
+      if (VP.vistaPerfil({ filtros: { ...g, tipologias: ["2"] }, comunasPerfil: ["Ñuñoa"] }) !== "dentro" || VP.vistaPerfil({ filtros: { ...g, comunas: ["Ñuñoa"], ufMax: 3000 }, comunasPerfil: ["Ñuñoa"] }) !== "dentro") F("8.2 · un filtro que acota el perfil no queda «dentro»");
+      if (VP.vistaPerfil({ filtros: { ...g, comunas: ["Macul"] }, comunasPerfil: ["Ñuñoa"] }) !== "fuera" || VP.vistaPerfil({ filtros: { ...g, modalidad: "str" }, comunasPerfil: [] }) !== "fuera") F("8.2 · otra comuna o renta corta no queda «fuera» del perfil");
+      if (VP.vistaPerfil({ filtros: { ...g, pie: 30, plazo: 25 }, comunasPerfil: [] }) !== "perfil") F("8.2 · el pie o el plazo cuentan como filtro");
+      if (VP.VISTA_COPY?.fueraLinea !== "Estás mirando fuera de tu perfil. Tu perfil sigue igual." || VP.VISTA_COPY?.volver?.(51) !== "← Volver a mis 51 deptos" || VP.VISTA_COPY?.dentro?.(18, 51)?.resto !== "de tus 51 deptos") F("8.2 · los textos de la vista no son los de las láminas 06 y 06b");
+      if (VP.resumenPerfil?.({ donde: { modo: "comunas", comunas: ["Ñuñoa"] }, experiencia: "primera" }, 3550) !== "Hasta UF 3.550 · Ñuñoa · Primera inversión") F("8.2 · el resumen del perfil no es el de la lámina 08");
+    }
+    // 8.3 · El chat recibe el universo entero (la vista global), no lo que dejan los filtros del mapa; el alta, la búsqueda del chat.
+    if (!/comprar=\{comprarBase\}/.test(exp) || !/const comprarBase = useMemo\(\(\) => \(universoPara\(BASE_ASESORIA, universos\) \?\? \[\]\)\.filter\(\(p\) => !caidos\.includes\(p\.avisoId\)\), \[universoPara, universos, caidos\]\);/.test(exp)) F("8.3 · el chat cuenta con lo que dejan los filtros del mapa");
+    if (/comprar=\{visibles\}/.test(exp) || /filtrosPerfil: \{ \.\.\.filtrosAbiertos\(filtros\)/.test(exp) || !/filtrosPerfilDelChat\(/.test(exp)) F("8.3 · el alta desde el chat manda los filtros del mapa a perfil_busqueda");
+    // 8.4 · La asesoría no conoce los filtros del mapa: ni los recibe ni los lee (ningún filtro del mapa puede cambiar el perfil).
+    if (!app || /\bfiltros\b/.test(sinComentarios(app))) F("8.4 · la asesoría lee los filtros del mapa");
+    // 8.5 · Los 3 mejores salen de las respuestas, no del mapa: el pedido es pedidoPerfil(e).
+    if (!/fetch\("\/api\/asesoria\/tres", \{ method: "POST", headers: \{ "Content-Type": "application\/json" \}, body: JSON\.stringify\(pedidoPerfil\(e\)\) \}\)/.test(app)) F("8.5 · los 3 mejores no se piden con las respuestas del chat");
+    // 8.6 · La vista: con «fuera», el mapa de siempre; «dentro», la intersección; «perfil», sus deptos del universo entero.
+    if (!/const modoVista = filtroAsesoria\?\.ids && filtroAsesoria\.perfil \? vistaPerfil\(\{ filtros, comunasPerfil: filtroAsesoria\.perfil\.comunas \}\) : null;/.test(exp)
+      || !/if \(ids && modoVista === "perfil"\) return comprarBase\.filter\(\(p\) => ids\.has\(p\.avisoId\)\);/.test(exp) || !/if \(ids && modoVista === "dentro"\) return visibles\.filter\(\(p\) => ids\.has\(p\.avisoId\)\);/.test(exp)) F("8.6 · el mapa no distingue perfil, dentro y fuera");
+
+    // ── 9 · LA CUENTA DESDE «VER ESTE DEPTO» (lámina 08): el perfil se guarda en el alta y se abre el depto ──
+    const Ab = await import("../../../src/lib/explorar/abierto") as unknown as Record<string, any>;
+    const pedidoOk = Est.pedidoPerfil(e5);
+    const filtrosChat = VP.filtrosPerfilDelChat ? VP.filtrosPerfilDelChat({ comunas: ["Ñuñoa"], topeUF: 3550 }) : null;
+    const pp = Ab.perfilDelPedido({ puerta: "E", filtros: filtrosChat, asesoria: pedidoOk });
+    if (!pp.ok || !pp.perfil.asesoria || pp.perfil.precio_max_uf !== 3550 || (pp.perfil.comunas ?? []).join() !== "Ñuñoa") F("9.1 · lo pendiente del alta no lleva las respuestas del chat con la búsqueda del chat");
+    const ppMal = Ab.perfilDelPedido({ puerta: "E", filtros: filtrosChat, asesoria: { experiencia: "x" } });
+    if (!ppMal.ok || "asesoria" in ppMal.perfil) F("9.1 · unas respuestas inválidas viajan con lo pendiente");
+    // 9.2 · El alta guarda el perfil del chat ANTES de responder, en la cuenta nueva y en la que ya existía; perfil_busqueda nunca lo recibe.
+    const Orden = await import("../../../src/lib/deptos/alta-orden") as unknown as Record<string, any>;
+    for (const existe of [false, true]) {
+      const visto: { asesoria: unknown; perfil: Record<string, unknown> | null; antesDeResponder: boolean } = { asesoria: null, perfil: null, antesDeResponder: false };
+      let respondio = false;
+      const ok = <T,>(v: T) => async () => v;
+      const piezas = {
+        pendiente: ok({ existe, creadoAt: "2026-12-02T10:00:00Z", perfil: { comunas: ["Ñuñoa"], precio_max_uf: 3550, asesoria: pedidoOk } }), reclavarGoogle: null,
+        repetida: ok(null), existente: ok({ comunasNuevas: [], comunas: ["Ñuñoa"] }),
+        perfilSiFalta: async (perfil: Record<string, unknown>) => { visto.perfil = perfil; return "creado"; },
+        guardarAsesoria: async (a: unknown) => { await new Promise((r) => setTimeout(r, 20)); visto.asesoria = a; visto.antesDeResponder = !respondio; },
+        filaDelDia: ok(undefined), creditos: ok(undefined), puerta: ok({ puerta: "E", invitacionUsada: false }), esPrueba: ok(false),
+        regalo: async () => ({ estado: "otorgar", vence: "2027-01-01T00:00:00Z" }), vueltaDelDia: ok(undefined), atribucion: async () => undefined, meta: async () => undefined, borrarPendiente: ok(undefined), posthog: async () => undefined,
+      };
+      await Orden.ordenarAlta(piezas, { cuentaCreadaAt: existe ? "2026-01-01T00:00:00Z" : "2026-12-02T10:00:05Z", cuentaNueva: !existe, busquedaDe: () => null, espejoDe: () => null }, () => {}, { esperaRegaloMs: 0 });
+      respondio = true;
+      const cual = existe ? "la cuenta que ya existía" : "la cuenta nueva";
+      if (!visto.asesoria || !visto.antesDeResponder) F(`9.2 · en ${cual} el perfil del chat no se guarda en el alta (o se guarda después de responder)`);
+      if (!existe && (!visto.perfil || "asesoria" in visto.perfil)) F("9.2 · perfil_busqueda recibe las respuestas del chat");
+    }
+    const altaSrv = leer("src/lib/deptos/alta-servidor.ts");
+    if (!/guardarAsesoria: \(asesoria\) =>/.test(altaSrv) || !/await guardarPerfilAsesoria\(admin, user\.id, v\.pedido, \{ esPrueba: acceso\.prueba \}\);/.test(altaSrv) || !/guardarPerfilAsesoria\(/.test(leer("src/app/api/asesoria/perfil/route.ts"))) F("9.2 · el alta y el cierre con cuenta no guardan el perfil con la misma función");
+    // 9.3 · Después del alta se abre el depto tocado: la vuelta «ver» abre su pop-up (con el regalo de siempre).
+    if (!(Ab.MOTIVOS_REGISTRO as string[]).includes("ver") || Ab.accionDeVuelta(new URLSearchParams("a=x1&hacer=ver"))?.motivo !== "ver") F("9.3 · no existe la vuelta «ver»");
+    if (!/if \(it && v\.motivo === "ver"\) pedirAnalisis\(it\);/.test(exp)) F("9.3 · al volver del alta no se abre el depto tocado");
+    // 9.4 · La hoja de la cuenta: los textos de la lámina, Google y el correo con el código en la misma hoja, sin enlace por correo.
+    const K = Rec.CHAT_COPY?.cuenta ?? {};
+    if (K.titulo !== "Guardo tu perfil y te abro este depto" || K.cuerpo !== "Crea tu cuenta gratis. El primer depto va de regalo." || K.perfil !== "TU PERFIL DE INVERSIÓN" || K.google !== "Continuar con Google" || K.correo !== "Usar mi correo" || K.ahoraNo !== "Ahora no") F("9.4 · la hoja de la cuenta no dice lo de la lámina 08");
+    for (const k of ["titulo", "cuerpo", "perfil", "google", "correo", "ahoraNo"]) if (!new RegExp(`\\{K\\.${k}\\}`).test(cuentaTsx)) F(`9.4 · la hoja no dibuja «${k}»`);
+    if (!cuentaTsx || /emailRedirectTo/.test(cuentaTsx) || !/signInWithOtp\(\{ email: c, options: \{ shouldCreateUser: true \} \}\)/.test(cuentaTsx)) F("9.4 · el correo manda un enlace en vez de solo el código");
+    if (!/asesoria: p\.asesoria/.test(cuentaTsx) || !/hacer: "ver"|motivo: "ver"/.test(cuentaTsx + exp)) F("9.4 · la hoja no manda las respuestas del chat o no vuelve a abrir el depto");
+    if (!/<HojaCuenta /.test(exp)) F("9.4 · «Ver este depto» sin cuenta no abre la hoja 08");
+    // 9.5 · La tarjeta sin cuenta dice «Ver este depto».
+    const MT = await import("../../../src/lib/explorar/mapa-todos") as unknown as Record<string, any>;
+    if (MT.TARJETA_COPY?.verGratis !== "Ver este depto") F("9.5 · la tarjeta sin cuenta no dice «Ver este depto»");
+    // 9.6 · Los 3 mejores sin cuenta: solo los id, con el tope del aporte; lo borroso no llega al navegador.
+    const rutaTres = leer("src/app/api/asesoria/tres/route.ts");
+    const jsons = rutaTres.split("\n").filter((l) => /NextResponse\.json\(/.test(l)).map((l) => l.slice(l.indexOf("NextResponse.json(")));
+    if (!/topeAporte\(admin, \{ sesion: sesionAsesoria\(/.test(rutaTres) || !jsons.some((j) => /^NextResponse\.json\(\{ ids: tres\.map\(\(e\) => e\.c\.id\) \}/.test(j)) || jsons.some((j) => /precio|flujo|arriendo|cap/i.test(j))) F("9.6 · la ruta de los 3 mejores devuelve algo más que los id o no usa el tope del aporte");
+    if (!tresTsx || !/p\.sinCuenta \? <i className="as-borroso" aria-hidden="true" \/>/.test(tresTsx)) F("9.6 · sin cuenta la tarjeta de los 3 dibuja cifras en vez del borroso fijo");
+
+    // ── 10 · EL ALTO FIJO DEL CHAT (láminas 02 y 02b): la hoja no cambia de alto; con el teclado solo se achican los mensajes ──
+    if (!/\.as-hoja \{[^}]*position: fixed;[^}]*top: 76px;[^}]*bottom: 0;/.test(css)) F("10 · la hoja del chat no es fija con su borde arriba a 76 px");
+    if (!/\.as-hoja \{[^}]*padding-bottom: var\(--as-teclado, 0px\);/.test(css)) F("10 · con el teclado la hoja no deja lugar abajo (el campo quedaría tapado)");
+    if (!/\.as-hilo \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;/.test(css) || !/\.as-hilo > :first-child \{ margin-top: auto; \}/.test(css)) F("10 · los mensajes no son lo único que se achica");
+    if (/\.as-hoja\[data-[^\]]*\][^{]*\{[^}]*\b(top|height|max-height|min-height)\s*:/.test(css)) F("10 · el alto de la hoja cambia según la pregunta o el modo");
+    if (!/@media \(min-width: 768px\) \{[^@]*\.as-hoja \{[^}]*width: 400px;/.test(css) || !/@media \(min-width: 768px\) \{[^@]*\.as-ver-mapa \{ display: none; \}/.test(css)) F("10 · en el computador el chat no es un panel de 400 px sin «Ver el mapa»");
+    if (!/hoja\.style\.setProperty\("--as-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(app) || !/vv\.addEventListener\("resize", ajustar\)/.test(app) || !/if \(hilo\) hilo\.scrollTop = hilo\.scrollHeight;/.test(app)) F("10 · con el teclado abierto la última pregunta no queda a la vista");
+    const sonda = leer("scripts/eval/golden/franco-celular-alto-sonda.ts");
+    if (!/w: 390, h: 470/.test(sonda)) F("10 · la sonda del alto no mide 390 × 470 (el teclado abierto)");
+
+    // ── 11 · LO QUE SIGUE VIGENTE DE LA PRIMERA VERSIÓN (tal cual) ──
+    // 11.1 (antes 8.1) · El chat de verdad tiene los precios que la medición le da.
     const PV = Precios as unknown as Record<string, any>;
     const lineaSet = (leer("scripts/eval/franco-conversa/set.mjs").match(/^- precios_vigentes:.*$/m) ?? [""])[0].trim();
-    if (!lineaSet || typeof PV.lineaPreciosVigentes !== "function" || PV.lineaPreciosVigentes() !== lineaSet) F("8.1 · los precios del chat de verdad no son los que mide el gate");
-    if (!/h\.push\(lineaPreciosVigentes\(\)\);/.test(leer("src/lib/franco-conversa/datos-servidor.ts"))) F("8.1 · el chat de verdad no le pasa los precios vigentes a Franco");
-    // 8.2 · El puente se lee como se habla: «Sigamos con tu objetivo», nunca «Sigamos con objetivo».
-    if (L.puente?.("objetivo", {}) !== "Sigamos con tu objetivo: me falta saber qué buscas con tu inversión." || L.puente?.("donde", {}) !== "Sigamos con la zona: me falta saber dónde buscamos.") F("8.2 · el puente dice el nombre del paso sin artículo («Sigamos con objetivo»)");
-    // 8.3 · Las respuestas de Objetivo y de la lupa también van en la fila de chips deslizable de 44 px (lámina 2), no en chips que saltan de línea.
-    for (const d of ["exp", "obj", "lupa"]) if (!new RegExp(`<FilaChips dato="${d}" `).test(app)) F(`8.3 · los chips «${d}» no van en la fila deslizable`);
-    if (/className="as-chip"/.test(app)) F("8.3 · quedan chips que saltan de línea en la conversación");
-    // 8.4 · Los montos se dicen como se habla: «$1 millón», no «$1 millones»; la etiqueta y el equivalente del pie usan la misma función.
-    if (L.montoEnMillones?.(1_000_000) !== "$1 millón" || L.montoEnMillones?.(2_500_000) !== "$2,5 millones" || L.montoEnMillones?.(800_000) !== "$800.000") F("8.4 · el monto en millones no se dice como se habla («$1 millones»)");
-    if (!/texto: `\$\{montoEnMillones\(renta\)\} al mes`/.test(app) || !/const millones = montoEnMillones;/.test(band)) F("8.4 · la etiqueta de la renta o el equivalente del pie no usan montoEnMillones");
-    // 8.5 · Sin los deptos del mapa todavía, lo que alcanza es «no sé», no «cero» (paseo a 360: cero mostraba «solo nuevos» y sin «Seguir»).
-    if (!/if \(!cap \|\| pasoN < PASO_N\.formula \|\| p\.comprar\.length === 0\) return null;/.test(app)) F("8.5 · sin los deptos del mapa cargados, la fórmula cuenta cero y muestra «solo nuevos»");
-    // 8.6 · Conversando en el teléfono la hoja no tapa el mapa (se encuadraba en la franja de 72 px y Dónde llegaba mostrando media
-    //       Sudamérica); en el escritorio, al lado, tapa siempre. Y en Dónde el encuadre quieto se rehace al cambiar lo que tapa.
-    // ⚠ ACTA (01-dic-2026, cierre): RETIRADA — «8.6 · la hoja alta de la conversación le dice al mapa que lo tapa»: ya no hay hoja alta; el cuadro tapa siempre lo mismo y el mapa encuadra en la franja de arriba (§10).
-    if (!/filtroAsesoria\.quieto \? `\|as:quieto:\$\{aireAsesoria\?\.abajo \?\? 0\}/.test(leer("src/app/explorar/explorar-cliente.tsx"))) F("8.6 · en Dónde el mapa no se encuadra con la media altura al llegar");
-    // ── 9 · LA CUARTA VUELTA (01-dic-2026, el recorrido de Fabrizio en el preview) ──
+    if (!lineaSet || typeof PV.lineaPreciosVigentes !== "function" || PV.lineaPreciosVigentes() !== lineaSet) F("11.1 · los precios del chat de verdad no son los que mide el gate");
+    if (!/h\.push\(lineaPreciosVigentes\(\)\);/.test(leer("src/lib/franco-conversa/datos-servidor.ts"))) F("11.1 · el chat de verdad no le pasa los precios vigentes a Franco");
     const CR = await import("../../../src/lib/franco-conversa/criterio");
     const CRx = CR as unknown as Record<string, any>;
     const PRx = Prompt as unknown as Record<string, any>;
     const TUx = Turno as unknown as Record<string, any>;
     const datos9 = leer("src/lib/franco-conversa/datos-servidor.ts");
-    // 9.1 · Plusvalía por comuna apagada: el interruptor, la línea que lo dice, sin las cifras en los datos, y el control duro del turno.
-    if (PRx.INTERRUPTORES?.plusvaliaComuna !== false) F("9.1 · la plusvalía por comuna no está apagada");
-    if (!/plusvalia_por_comuna: APAGADA/.test(PRx.lineasInterruptores?.() ?? "")) F("9.1 · el prompt no dice que la plusvalía por comuna está apagada");
-    if (CRx.PLUSVALIA_COMUNA_APAGADA !== !PRx.INTERRUPTORES?.plusvaliaComuna) F("9.1 · el espejo del interruptor en criterio.ts no coincide con el del prompt");
-    if (!/if \(subio && INTERRUPTORES\.plusvaliaComuna\) h\.push\(/.test(datos9) || !/!INTERRUPTORES\.plusvaliaComuna \? null : pl \?/.test(datos9)) F("9.1 · los datos del chat todavía llevan la plusvalía de las comunas");
-    if (/plusval[ií]a_comuna:|Donde más ha subido/.test(leer("scripts/eval/franco-conversa/set.mjs"))) F("9.1 · los datos de la medición todavía llevan la plusvalía por comuna");
+    // 11.2 (antes 9.1) · Plusvalía por comuna apagada.
+    if (PRx.INTERRUPTORES?.plusvaliaComuna !== false) F("11.2 · la plusvalía por comuna no está apagada");
+    if (!/plusvalia_por_comuna: APAGADA/.test(PRx.lineasInterruptores?.() ?? "")) F("11.2 · el prompt no dice que la plusvalía por comuna está apagada");
+    if (CRx.PLUSVALIA_COMUNA_APAGADA !== !PRx.INTERRUPTORES?.plusvaliaComuna) F("11.2 · el espejo del interruptor en criterio.ts no coincide con el del prompt");
+    if (!/if \(subio && INTERRUPTORES\.plusvaliaComuna\) h\.push\(/.test(datos9) || !/!INTERRUPTORES\.plusvaliaComuna \? null : pl \?/.test(datos9)) F("11.2 · los datos del chat todavía llevan la plusvalía de las comunas");
+    if (/plusval[ií]a_comuna:|Donde más ha subido/.test(leer("scripts/eval/franco-conversa/set.mjs"))) F("11.2 · los datos de la medición todavía llevan la plusvalía por comuna");
     const conchali = "No hay una comuna que gane en las dos cosas. Donde más ha subido el precio es Conchalí, 9,4 % al año sobre la UF. En todas hay deptos que convienen.";
-    if (!TUx.PLUSVALIA_COMUNA?.test(conchali) || TUx.PLUSVALIA_COMUNA?.test("Si sube 3 % al año sobre la UF, conviene igual.")) F("9.1 · el detector de plusvalía por comuna no caza «Conchalí 9,4 %» o caza un escenario");
+    if (!TUx.PLUSVALIA_COMUNA?.test(conchali) || TUx.PLUSVALIA_COMUNA?.test("Si sube 3 % al año sobre la UF, conviene igual.")) F("11.2 · el detector de plusvalía por comuna no caza «Conchalí 9,4 %» o caza un escenario");
     const limpia = TUx.sinPlusvaliaComuna?.(conchali) ?? "";
-    if (/Conchalí|9,4/.test(limpia) || !limpia.endsWith(PRx.PLUSVALIA_SIN_COMUNA)) F("9.1 · si el modelo insiste, la plusvalía de la comuna igual llega a la pantalla");
+    if (/Conchalí|9,4/.test(limpia) || !limpia.endsWith(PRx.PLUSVALIA_SIN_COMUNA)) F("11.2 · si el modelo insiste, la plusvalía de la comuna igual llega a la pantalla");
     if (typeof TU.ejecutarTurno === "function") {
       const falso9 = (json: unknown) => ({ messages: { stream: () => ({ on: () => undefined, finalMessage: () => Promise.resolve({ usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify(json) }] }) }) } });
-      const r9 = await TU.ejecutarTurno({ md: leer("src/lib/franco-conversa/criterio-de-franco.md"), partes: { fija: "F", variable: "V" }, pregunta: "¿Qué comuna me recomiendas?", perfil: {}, plazoMs: 60000,
-        cliente: falso9({ fila: "F11", respuesta: conchali }) }).catch((e: Error) => ({ error: e.message }));
-      if (r9.error || /Conchalí|9,4/.test(r9.visible ?? "")) F(`9.1 · la plusvalía de una comuna llega a la pantalla aunque el modelo insista (${r9.error ?? r9.visible})`);
-      // 9.2 · «créditos», nunca «análisis»; la ambigua de «¿Cuánto cuesta?» siempre con «¿Cuánto cobra Franco?» y opciones cortas.
+      const r9t = await TU.ejecutarTurno({ md: leer("src/lib/franco-conversa/criterio-de-franco.md"), partes: { fija: "F", variable: "V" }, pregunta: "¿Qué comuna me recomiendas?", perfil: {}, plazoMs: 60000,
+        cliente: falso9({ fila: "F11", respuesta: conchali }) }).catch((er: Error) => ({ error: er.message }));
+      if (r9t.error || /Conchalí|9,4/.test(r9t.visible ?? "")) F(`11.2 · la plusvalía de una comuna llega a la pantalla aunque el modelo insista (${r9t.error ?? r9t.visible})`);
+      // 11.3 (antes 9.2) · «créditos», nunca «análisis»; la ambigua de «¿Cuánto cuesta?» siempre con «¿Cuánto cobra Franco?».
       const r9b = await TU.ejecutarTurno({ md: leer("src/lib/franco-conversa/criterio-de-franco.md"), partes: { fija: "F", variable: "V" }, pregunta: "¿Cuánto cuesta?", perfil: {}, plazoMs: 5000,
         cliente: falso9({ fila: "ambigua", respuesta: "¿Qué quieres saber?", opciones: ["¿Cuánto cuesta un depto que conviene?", "¿Cuánto cuesta ver un depto?", "¿Con cuánta plata se parte para comprar un depto usado en Santiago?"] }) }).catch(() => null);
-      if (!r9b || !r9b.opciones?.includes("¿Cuánto cobra Franco?") || r9b.opciones.some((o: string) => o.length > 40)) F("9.2 · la ambigua de «¿Cuánto cuesta?» no lleva «¿Cuánto cobra Franco?» o trae opciones largas");
+      if (!r9b || !r9b.opciones?.includes("¿Cuánto cobra Franco?") || r9b.opciones.some((o: string) => o.length > 40)) F("11.3 · la ambigua de «¿Cuánto cuesta?» no lleva «¿Cuánto cobra Franco?» o trae opciones largas");
     }
-    if (/an[aá]lisis/i.test(leer("src/lib/franco-conversa/precios.ts").split("return `")[1] ?? "x análisis") || !TUx.ANALISIS?.test("usa 1 análisis")) F("9.2 · lo que el chat toma de los precios dice «análisis», o el turno no lo caza");
-    // 9.3 · Lo que ya se sabe no se pregunta: lo que la persona escribió, el perfil y la pregunta que la bandeja del paso ya hace.
+    if (/an[aá]lisis/i.test(leer("src/lib/franco-conversa/precios.ts").split("return `")[1] ?? "x análisis") || !TUx.ANALISIS?.test("usa 1 análisis")) F("11.3 · lo que el chat toma de los precios dice «análisis», o el turno no lo caza");
+    // 11.4 (antes 9.3) · Lo que ya se sabe no se pregunta.
     const filas9 = CRx.filasDelCriterio?.(leer("src/lib/franco-conversa/criterio-de-franco.md")) ?? [];
     const filaDe9 = (d: RegExp) => filas9.find((x: { devuelve?: string }) => x.devuelve && d.test(x.devuelve));
     const boletas = filaDe9(/^¿Hace cuánto trabajas con boletas/), comparar = filaDe9(/^¿Quieres comparar con otra comuna/), conQuien = filaDe9(/^¿Comprarías con alguien/), plata = filaDe9(/^¿Hasta cuánto puedes poner/);
-    if (!boletas || CRx.preguntaDeVuelta(boletas, {}, [], ["Trabajo con boletas hace un año, ¿me dan crédito?"]) !== null || CRx.preguntaDeVuelta(boletas, {}, [], ["Trabajo con boletas, ¿me dan crédito?"]) === null) F("9.3 · Franco pregunta hace cuánto trabaja con boletas a quien ya lo dijo (o ya no lo pregunta nunca)");
-    if (!comparar || CRx.preguntaDeVuelta(comparar, {}, []) !== null) F("9.3 · con la plusvalía por comuna apagada, Franco invita a comparar comunas");
-    if (!conQuien || CRx.preguntaDeVuelta(conQuien, { compra: "solo" }, []) !== null) F("9.3 · Franco pregunta si compraría con alguien a quien ya lo dijo en Tus números");
-    if (!plata || CRx.preguntaDeVuelta(plata, {}, [], ["¿Está mal poner plata?"], "aporte") !== null) F("9.3 · en Tus deptos, Franco repite la pregunta de la plata al mes que hace la bandeja");
-    if (!/dichoPorLaPersona: historialValido\(b\.historial\)\.map\(\(t\) => t\.q\), paso,/.test(leer("src/app/api/asesoria/preguntar/route.ts"))) F("9.3 · la ruta no le pasa al turno lo que la persona ya escribió ni el paso");
-    // 9.4 · Un solo puente.
-    if (L.puenteTrasRespuesta?.("Sí, se puede.", "¿Hace cuánto?", "objetivo", {}) !== null || L.puenteTrasRespuesta?.("Marca tus comunas en el mapa.", null, "donde", {}) !== null || L.puenteTrasRespuesta?.("Se mira depto por depto.", null, "objetivo", {}) == null) F("9.4 · el puente se suma a una respuesta que ya devuelve al paso (o ya no sale nunca)");
-    // 9.5 · Sin la tarjeta del cap rate ni «Ahora tus números, con rangos».
-    if (/data-asesoria="cap-rate"/.test(app) || /con rangos/.test(leer("src/lib/asesoria/copy.ts"))) F("9.5 · vuelve la tarjeta del cap rate por comuna o «Ahora tus números, con rangos»");
-    // 9.6 · La bandeja no tapa un mensaje nuevo: espera encogida un momento de lectura, y no se abre sola si la persona está escribiendo.
-    if (L.lecturaMs?.("") !== 1200 || L.lecturaMs?.(Array(40).fill("x").join(" ")) !== 4000) F("9.6 · el momento de lectura no va de 1,2 a 4 segundos");
-    if (!/const PASOS_CON_MENSAJE: readonly Paso\[\] = \["objetivo", "numeros", "aporte", "lupa"\];/.test(app) || !/setBandejaAbierta\(false\);\s*const texto = hojaRef\.current/.test(app) || !/if \(!preguntandoRef\.current\) setBandejaAbierta\(true\); \}, lecturaMs\(texto\)\)/.test(app)) F("9.6 · la bandeja tapa el mensaje nuevo de Franco (no espera encogida)");
-    // 9.7 · Con chips se avanza al tocar; «Siguiente», para los campos escritos y lo que espera algo más.
-    const tus9 = (band.split("export function PreguntaUna(")[1] ?? "").split("\nexport function ")[0];
-    for (const d of ["num-tipoRenta", "num-renta", "num-deudas", "num-preaprobado"]) if (!new RegExp(`alAvanzar\\(\\); \\}\\} dato="${d}"`).test(tus9)) F(`9.7 · el chip «${d}» no avanza al tocar`);
-    if (!/const CON_CAMPO: readonly ClavePregunta\[\] = \["renta", "edad", "pie", "deudas"\];/.test(app) || !/principal=\{conSiguiente\(kPregunta\) \? \{ texto: "Siguiente"/.test(app)) F("9.7 · «Siguiente» sale también en las preguntas de solo chips");
-    // 9.8 · Miles al escribir y el equivalente siempre a la vista.
-    const fm = L.formatearMiles;
-    if (fm?.("2500000", 7)?.valor !== "2.500.000" || fm?.("2.5000", 5)?.valor !== "25.000" || fm?.("2.5000", 5)?.caret !== 5) F("9.8 · el monto no lleva los miles mientras se escribe (o el cursor salta)");
-    if (!/equivalente=\{enUF\} placeholder="Tu renta líquida al mes"/.test(tus9) || !/\.as-campo-monto-eq \{ flex-shrink: 0;/.test(css)) F("9.8 · el equivalente no se ve siempre o se puede cortar");
-    // 9.9 · El tope una sola vez: la tarjeta sin las barras; el detalle, en «¿Cómo lo calculé?».
-    const tarjeta9 = (app.split("function TarjetaTope(")[1] ?? "").split("\nfunction ")[0];
-    if (/tope-\$\{f\.clave\}|fUF\(f\.valor\)/.test(tarjeta9) || !/\{!cero && <TopeDetalle cap=\{cap\} \/>\}/.test(app) || /data-asesoria="linea-tope">\{lineaFin\}/.test(app)) F("9.9 · el cierre de Tus números dice el tope más de una vez");
-    // 9.10 · El aporte: «$300.000 o más» también con el plazo de la persona, y el plazo del mapa el mismo de la capacidad.
-    if (!/out\[m\] = m >= ALTO_MAXIMO && plazo === 30 \? alcanzanBase\.length : r \? contarEn/.test(app) || !/const plazo = \(cap \? plazoDeMascara\(cap\.plazo\)/.test(app)) F("9.10 · «$300.000 o más» cuenta sin el plazo de la persona (el salto de 51 a 166)");
-    // 9.11 · El financiamiento que no mueve el tope lo dice en una línea.
-    if (L.FIN_SIN_EFECTO !== "Con tu renta el tope no cambia; con más renta o sumando la de alguien, sí." || typeof L.financiamientoSinEfecto !== "function" || !/data-asesoria="nota-fin-sin-efecto"/.test(band)) F("9.11 · el financiamiento que no cambia el tope no lo dice");
-    else {
-      const nR = { tipoRenta: "contrato", renta: "r1", montos: { renta: 1_000_000, edad: 35 }, compra: "solo", edad: "e2", pie: "p3", financiamiento: 80, deudas: "d0", preaprobado: "no" };
-      if (!L.financiamientoSinEfecto(nR, 90, { tasaPct: 4.1, uf: 39_700 }) || L.financiamientoSinEfecto({ ...nR, montos: { renta: 6_000_000, edad: 35 }, renta: "r5" }, 90, { tasaPct: 4.1, uf: 39_700 })) F("9.11 · «sin efecto» no distingue cuando la renta limita");
-    }
-    // 9.12 · La plata al mes, una sola: el aporte manda en el chat y en Mi perfil; la cuota, para lo guardado antes.
-    if (!/const plataMes = typeof p\.aporte === "number" && p\.aporteLibre !== true \? \(p\.aporte as number\) : cap\.cuotaPieCLP;/.test(datos9) || !/f\.aporte_mensual_clp != null \? Number\(f\.aporte_mensual_clp\) : chips/.test(leer("src/lib/asesoria/mi-perfil-servidor.ts"))) F("9.12 · la plata al mes no sale del aporte");
-    // 9.13 · El desenfoque bien puesto: en la zona bajo la barra de pasos, solo con un mensaje completo a la vista, y sin desenfoque en el computador.
-    if (!/<div ref=\{zonaRef\} className="as-zona"/.test(app) || app.indexOf('className="as-zona"') < app.indexOf("<Etapas paso={e.paso} />")) F("9.13 · la bandeja y su velo no viven bajo la barra de pasos (desenfocan el encabezado)");
-    if (!/\.as-zona \{ position: relative;/.test(css) || !/\.as-zona\[data-llena="1"\] \.as-bandeja-velo \{ display: none; \}/.test(css) || !/@media \(min-width: 768px\) \{ \.as-bandeja-velo \{ backdrop-filter: none;/.test(css) || /max-height: calc\(100% - 24px\); margin: 0;/.test(css)) F("9.13 · el desenfoque deja una franja gris arriba o se aplica en el computador");
-    if (!/const lleno = !ultimo \|\| zona\.clientHeight - natural < ultimo\.offsetHeight \+ MARGEN_MENSAJE;/.test(app)) F("9.13 · la bandeja no ocupa toda la zona cuando no cabe un mensaje entero");
-    // 9.14 · En el computador la bandeja va en el flujo del panel (sin velo), el hilo cede primero y no se asoma cortado, y el campo de
-    //        preguntar se esconde mientras la bandeja está abierta: a 1280 × 610 la pregunta quedaba en 62 px con el campo escondido.
-    const escritorio = (css.split("/* En el computador la bandeja abierta va en el flujo del panel")[1] ?? "").split("\n}\n")[0];
-    if (!/\.as-bandeja\[data-abierta="1"\]:not\(\[data-en-linea\]\) \{ position: relative;/.test(escritorio) || !/\.as-zona \.as-hilo \{ flex: 1 1000 auto; min-height: 0; \}/.test(escritorio)
-      || !/\.as-zona\[data-llena="1"\] > \.as-hilo \{ display: none; \}/.test(escritorio) || !/> \.as-preguntar \{ display: none; \}/.test(escritorio)) F("9.14 · en el computador la bandeja abierta queda apretada o el hilo se asoma cortado");
-    // ── 10 · EL CUADRO DE ALTO FIJO (cierre de Franco en celular, decisión de Fabrizio, 01-dic-2026) ──
-    // Una sola altura por dispositivo: 62 % en el teléfono (una constante), un panel fijo en el computador; ningún paso ni la bandeja la
-    // mueven; sin desenfoque sobre el mapa; pegado sobre el teclado; la caja del premio, entera. La medida viva está en la sonda
-    // (franco-celular-alto-sonda.ts); acá, lo que la sostiene.
-    const fijo = (css.split("/* ── EL CUADRO DE ALTO FIJO")[1] ?? "");
-    if ((css.match(/--as-alto-celular:/g) ?? []).length !== 1 || !/\.as-raiz \{ --as-alto-celular: 62%;/.test(fijo)) F("10 · el alto del cuadro en el teléfono no es una sola constante de 62 %");
-    if (!/\.as-hoja, \.as-hoja\[data-paso\], \.as-hoja\[data-modo\], \.as-hoja\[data-modo\]\[data-paso\] \{\s*top: auto; bottom: calc\(var\(--as-abajo, 0px\) \+ var\(--as-teclado, 0px\)\);\s*height: min\(calc\(var\(--as-alto-celular\) - var\(--as-abajo, 0px\)\)/.test(fijo)) F("10 · en el teléfono el alto del cuadro cambia según el paso o el modo, o no se pega sobre el teclado");
-    if (!/@media \(min-width: 768px\) \{\s*\.as-hoja, \.as-hoja\[data-paso\], \.as-hoja\[data-modo\], \.as-hoja\[data-modo\]\[data-paso\] \{\s*top: 16px; bottom: auto; height: min\(var\(--as-alto-panel\)/.test(fijo)) F("10 · en el computador el panel no tiene alto fijo");
-    if (!/\.as-mapa-velo \{ display: none; \}/.test(fijo) || /as-mapa-velo/.test(app)) F("10 · hay desenfoque sobre el mapa");
-    if (!/\.as-bandeja-cuerpo \.as-premio \{ position: sticky; bottom: 0;/.test(fijo)) F("10 · la caja del premio puede quedar cortada");
-    if (!/hoja\.style\.setProperty\("--as-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(app) || !/vv\.addEventListener\("resize", ajustar\)/.test(app)) F("10 · con el teclado abierto, el cuadro no sube sobre él");
-    // Lo que va después del bloque no puede volver a darle alto a la hoja.
-    if (/\.as-hoja[^{]*\{[^}]*\b(height|max-height|min-height)\s*:/.test(fijo.split("@media (min-width: 768px)")[2] ?? fijo.split(".as-bandeja-cuerpo .as-premio")[1] ?? "")) F("10 · una regla posterior vuelve a cambiar el alto del cuadro");
-    // 10.2 · Los dos textos del cierre: la plusvalía sin sonar a que Franco esconde algo, y la reacción al objetivo que pasa directo a Tus números.
-    if (!/^Todavía no tengo un dato firme de cuánto ha subido cada comuna/.test(PRx.PLUSVALIA_SIN_COMUNA ?? "") || !PRx.ESCONDE?.test("Cuál ha subido más de valor no te lo digo por ahora.") || PRx.ESCONDE?.test("No te lo puedo asegurar.")) F("10.2 · la plusvalía suena a que Franco esconde algo («no te lo digo por ahora»)");
-    if (!/!plusvalia && !analisis && !esconde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(leer("src/lib/franco-conversa/turno.ts"))) F("10.2 · el turno no pide otra versión cuando suena a que esconde algo");
-    if (/Partimos por lo que se puede medir/.test(leer("src/lib/asesoria/copy.ts"))) F("10.2 · vuelve «Partimos por lo que se puede medir: cuánto rinde cada UF»");
-    // 10.4 · La frase de la plusvalía va tal cual, aunque el modelo la diga al revés.
-    if (TUx.sinPlusvaliaComuna?.("Rinde 5,8 %. Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") !== `Rinde 5,8 %. ${PRx.PLUSVALIA_SIN_COMUNA}`) F("10.4 · la frase de la plusvalía no queda tal cual cuando el modelo la invierte");
-    // 10.3 · La frase fija de la plusvalía es una posición: no lleva el botón del equipo ni cuenta como pregunta sin respuesta.
-    if (typeof TUx.sinRespuestaFirme !== "function" || TUx.sinRespuestaFirme(PRx.PLUSVALIA_SIN_COMUNA ?? "") || TUx.sinRespuestaFirme("Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") || !TUx.sinRespuestaFirme("Para eso no tengo una respuesta firme.") || !/const sinRespuesta = !ambigua && sinRespuestaFirme\(json\.respuesta\);/.test(leer("src/lib/franco-conversa/turno.ts"))) F("10.3 · la frase de la plusvalía saca el botón del equipo y se anota como pregunta sin respuesta");
-    // 10.5 · Con el alto fijo, cada pregunta parte arriba: el cuerpo de la bandeja vuelve al principio al cambiar de pregunta o de paso.
-    if (!/if \(c\) c\.scrollTop = 0;\s*\}, \[preguntaK, e\?\.paso\]\);/.test(app)) F("10.5 · la pregunta siguiente aparece desplazada, sin su título");
+    if (!boletas || CRx.preguntaDeVuelta(boletas, {}, [], ["Trabajo con boletas hace un año, ¿me dan crédito?"]) !== null || CRx.preguntaDeVuelta(boletas, {}, [], ["Trabajo con boletas, ¿me dan crédito?"]) === null) F("11.4 · Franco pregunta hace cuánto trabaja con boletas a quien ya lo dijo (o ya no lo pregunta nunca)");
+    if (!comparar || CRx.preguntaDeVuelta(comparar, {}, []) !== null) F("11.4 · con la plusvalía por comuna apagada, Franco invita a comparar comunas");
+    if (!conQuien || CRx.preguntaDeVuelta(conQuien, { compra: "solo" }, []) !== null) F("11.4 · Franco pregunta si compraría con alguien a quien ya lo dijo");
+    if (!plata || CRx.preguntaDeVuelta(plata, {}, [], ["¿Está mal poner plata?"], "aporte") !== null) F("11.4 · en la plata al mes, Franco repite la pregunta que hace el chat");
+    if (!/dichoPorLaPersona: historialValido\(b\.historial\)\.map\(\(t\) => t\.q\), paso,/.test(leer("src/app/api/asesoria/preguntar/route.ts"))) F("11.4 · la ruta no le pasa al turno lo que la persona ya escribió ni el paso");
+    if (!/paso: pasoDe\(e\)/.test(app)) F("11.4 · el chat no le dice a Franco en qué parte va");
+    // 11.5 (antes 10.2–10.4) · La frase fija de la plusvalía.
+    if (!/^Todavía no tengo un dato firme de cuánto ha subido cada comuna/.test(PRx.PLUSVALIA_SIN_COMUNA ?? "") || !PRx.ESCONDE?.test("Cuál ha subido más de valor no te lo digo por ahora.") || PRx.ESCONDE?.test("No te lo puedo asegurar.")) F("11.5 · la plusvalía suena a que Franco esconde algo");
+    if (!/!plusvalia && !analisis && !esconde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(leer("src/lib/franco-conversa/turno.ts"))) F("11.5 · el turno no pide otra versión cuando suena a que esconde algo");
+    if (TUx.sinPlusvaliaComuna?.("Rinde 5,8 %. Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") !== `Rinde 5,8 %. ${PRx.PLUSVALIA_SIN_COMUNA}`) F("11.5 · la frase de la plusvalía no queda tal cual cuando el modelo la invierte");
+    if (typeof TUx.sinRespuestaFirme !== "function" || TUx.sinRespuestaFirme(PRx.PLUSVALIA_SIN_COMUNA ?? "") || TUx.sinRespuestaFirme("Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") || !TUx.sinRespuestaFirme("Para eso no tengo una respuesta firme.") || !/const sinRespuesta = !ambigua && sinRespuestaFirme\(json\.respuesta\);/.test(leer("src/lib/franco-conversa/turno.ts"))) F("11.5 · la frase de la plusvalía saca el botón del equipo y se anota como pregunta sin respuesta");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

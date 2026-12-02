@@ -24,6 +24,7 @@ import { alcanzanEnMapa, brechaPorComuna, plusvaliaComuna, redondeoHaciaAbajo, r
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { ASESORIA_COPY } from "../../../src/lib/asesoria/copy";
+import { CHAT_COPY } from "../../../src/lib/asesoria/recorrido";
 import {
   REGLAS_FRANCO, sistemaFranco, partesSistema, INTERRUPTORES, sinDatos, TOPES_PREGUNTAS, LIMITE_MS, MAX_LARGO_PREGUNTA, respuestaParcial, MODELO_CHAT,
   PALABRAS_INTERNAS, CONTACTO_EQUIPO, textoPaso, hechasValidas, VOSEO, PROMESA,
@@ -154,14 +155,29 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // ── 9 · LA PANTALLA: solo en modo lista, campo fijo, respuesta en vivo, nunca pegada ──
     const app = readFileSync(join(RAIZ, "src/app/explorar/asesoria/asesoria.tsx"), "utf8");
     // ⚠ ACTA (01-dic-2026, Franco en celular): el campo va al pie de la hoja con la bandeja; la condición es la misma (conChat = prueba && charlaVisible).
-    if (!/\{conChat && <Preguntar /.test(app) || !/const conChat = prueba && charlaVisible;/.test(app)) F("9 · el campo aparece fuera de los dispositivos habilitados");
-    const preg = (app.split("function Preguntar(")[1] ?? "").split("\nfunction ")[0];
-    if (!/maxLength=\{MAX_LARGO_PREGUNTA\}/.test(preg) || !/data-asesoria="preguntar"/.test(preg) || !/placeholder=\{C\.charla\.campo\}/.test(preg)) F("9 · el campo «Pregúntale a Franco» no está como se pidió");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2): la bandeja salió con la lámina; el campo es «CampoDuda» y se monta en tres lugares (bajo las
+    // opciones de la hoja, en la barra plegada del cierre y bajo los 3 mejores). La regla sigue: el campo solo en los dispositivos habilitados
+    // (la ruta /api/asesoria/preguntar responde 404 si no es `acceso.prueba`). Cada montura va detrás de `prueba` (o de una variable que sale de
+    // él) como conjunción: `{… && prueba && … && <CampoDuda`.
+    {
+      const sinCom = app.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+      const llaves = ["prueba", "p\\.esPrueba", ...Array.from(sinCom.matchAll(/const (\w+) = (?:prueba|p\.esPrueba)(?: && [^;]+)?;/g)).map((m) => m[1])];
+      const monturas = sinCom.split("\n").flatMap((l) => l.split("<CampoDuda ").slice(0, -1));
+      const conLlave = new RegExp(`\\{(?:[\\w.!?]+ && )*(?:${llaves.join("|")}) && (?:[\\w.!?]+ && )*$`);
+      if (monturas.length < 1 || monturas.some((antes) => !conLlave.test(antes))) F("9 · el campo aparece fuera de los dispositivos habilitados");
+    }
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2): el campo es CampoDuda, gris (as-campo-gris), con el texto de CHAT_COPY.campoDuda.
+    const preg = (app.split("function CampoDuda(")[1] ?? "").split("\nfunction ")[0];
+    if (!/maxLength=\{MAX_LARGO_PREGUNTA\}/.test(preg) || !/data-asesoria="preguntar"/.test(preg) || !/placeholder=\{K\.campoDuda\}/.test(preg) || !/className="as-campo-gris"/.test(preg) || CHAT_COPY.campoDuda !== "Pregúntale a Franco") F("9 · el campo «Pregúntale a Franco» no está como se pidió");
     if (ASESORIA_COPY.charla.campo !== "Pregúntale a Franco" || !ASESORIA_COPY.charla.noPude.startsWith("No pude responder ahora")) F("9 · los textos del chat no son los aprobados");
     if (!/window\.setTimeout\(\(\) => corte\.abort\(\), LIMITE_MS \+ 1000\)/.test(app) || !/C\.charla\.noPude/.test(app) || !/C\.charla\.escribiendo/.test(app)) F("9 · la pantalla no muestra que Franco responde, o puede quedar pegada");
     const css = readFileSync(join(RAIZ, "src/app/explorar/asesoria/asesoria.css"), "utf8");
-    if (!/\.as-preguntar input \{[^}]*font-size: 16px;/.test(css)) F("9 · el campo hace zoom en iPhone (menos de 16 px)");
-    if (!/\.as-conv > \.as-charla \{ order: 99; \}/.test(css)) F("9 · el hilo puede quedar a mitad del chat (sin order al final)");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2): el campo de las dudas es .as-campo-gris; con «abc» la duda se escribe en el campo del monto.
+    if (!/\n\.as-campo-gris \{[^}]*font-size: 16px;/.test(css) || !/\n\.as-campo-monto input \{[^}]*font-size: 1[6-9]px;/.test(css)) F("9 · el campo hace zoom en iPhone (menos de 16 px)");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «9 · el hilo puede quedar a mitad del chat (sin order al final)». Con la bandeja, la
+    // charla iba en un bloque aparte que se mandaba al final con `order: 99`. Con la lámina la charla es parte del hilo (recorrido.ts ›
+    // armarHilo): la duda y su respuesta quedan antes de la pregunta en curso y Franco la repite debajo (FRANCO-CELULAR §5.8); que el hilo baje
+    // al último mensaje lo fija §10.
 
     // ── 10 · PREGUNTAS SIN RESPUESTA EN EL ADMIN; EL SET COMO GATE ──
     const adm = readFileSync(join(RAIZ, "src/app/admin/asesoria/page.tsx"), "utf8");
@@ -191,7 +207,11 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (!/contacto: r\.contacto/.test(ruta11) || !/contacto: !ambigua && \(sinRespuesta \|\| filaEnPausa\(porId\.get\(json\.fila\)\) \|\| MENCIONA_EQUIPO\.test\(json\.respuesta\)\)/.test(turnoTs11) || !/hechasValidas\(b\.hechas\)/.test(ruta11) || !/historial: historialValido\(b\.historial\)/.test(ruta11)) F("11.3a · la ruta no avisa el botón del equipo, o no valida el hilo y las preguntas hechas");
     const app11 = readFileSync(join(RAIZ, "src/app/explorar/asesoria/asesoria.tsx"), "utf8");
     if (!/x\.contacto && <a className="as-charla-equipo" href=\{CONTACTO_EQUIPO\.href\} data-asesoria="charla-contacto">\{CONTACTO_EQUIPO\.texto\}<\/a>/.test(app11)) F("11.3a · la pantalla no muestra el botón para escribir al equipo");
-    if (!/hechas: charla\.map\(\(x\) => x\.vuelta\)\.filter\(Boolean\)/.test(app11) || !/historial: charla\.filter\(\(x\) => x\.estado === "listo"\)\.slice\(-4\)/.test(app11)) F("11.1 · la pantalla no manda el hilo ni las preguntas ya hechas");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2): la charla vive en `extras` (los mensajes sueltos del hilo); las preguntas de vuelta ya hechas y
+    // los últimos cuatro pares pregunta-respuesta viajan en el cuerpo de /api/asesoria/preguntar.
+    if (!/const hechas = extras\.filter\(\(x\) => x\.quien === "franco" && x\.vuelta\)\.map\(\(x\) => x\.vuelta\);/.test(app11)
+      || !/const historial = extras\.flatMap\(\(x, i\) => \(x\.quien === "yo" && extras\[i \+ 1\]\?\.quien === "franco" && extras\[i \+ 1\]\?\.estado === "listo" \? \[\{ q: x\.texto, a: extras\[i \+ 1\]\.texto \}\] : \[\]\)\)\.slice\(-4\);/.test(app11)
+      || !/fetch\("\/api\/asesoria\/preguntar", \{[^;]*?body: JSON\.stringify\(\{ pregunta: q,[^}]*? hechas, historial,[^}]*\}\) \}\);/.test(app11)) F("11.1 · la pantalla no manda el hilo ni las preguntas ya hechas");
     // 3b y 5 · El paso dice si hay lista que mostrar; en «Dónde», las zonas se eligen con los botones o el mapa.
     if (!/falta llenar Tus números/.test(textoPaso("numeros")) || !/falta llenar Tus números/.test(textoPaso("gancho")) || /falta llenar/.test(textoPaso("formula"))) F("11.3b · antes de Tus números no dice que falta llenarlos para mostrar deptos");
     if (!/Por ahora las zonas se eligen con los botones o tocando el mapa/.test(textoPaso("donde")) || !/No digas que elegiste/.test(textoPaso("donde"))) F("11.5 · en «Dónde» puede parecer que Franco eligió comunas");
@@ -251,8 +271,11 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // 4 · «La orden» a secas no se entiende: «orden de compra».
     if (!/«orden de compra»/.test(REGLAS_FRANCO) || !/la orden de compra/.test(CRITERIO_MD)) F("12.4 · «la orden» sin decir que es la orden de compra");
     // 5 · El campo no hace trabajo mientras se escribe: sin estado por tecla.
-    const preg12 = (app11.split("function Preguntar(")[1] ?? "").split("\nfunction ")[0];
-    if (/onChange=\{\(ev\) => setQ\(/.test(preg12) || !/useRef<HTMLInputElement>/.test(preg12)) F("12.5 · el campo de preguntas cambia de estado en cada tecla");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2): el campo es CampoDuda: sin `value` controlado ni onChange; el estado solo cambia al cruzar los
+    // 2 caracteres (habilita «Enviar»).
+    const preg12 = (app11.split("function CampoDuda(")[1] ?? "").split("\nfunction ")[0];
+    if (/onChange=|\bvalue=\{/.test(preg12) || !/const campo = useRef<HTMLInputElement>\(null\);/.test(preg12) || !/defaultValue=""/.test(preg12)
+      || !/onInput=\{\(ev\) => \{ const c = ev\.currentTarget\.value\.trim\(\)\.length < 2; if \(c !== corto\) setCorto\(c\); \}\}/.test(preg12)) F("12.5 · el campo de preguntas cambia de estado en cada tecla");
     // 12.3 · Promesas del equipo, en código (corrida 1 de la tercera vuelta: «una persona del equipo te responde»).
     if (!PROMESA.test("y una persona del equipo te responde") || !PROMESA.test("te van a llamar") || !PROMESA.test("No te conecto yo") || PROMESA.test("puedes escribirle al equipo con el botón")) F("12.3 · el chequeo de promesas no caza lo que debe");
     const r123 = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: "Puedes escribirle al equipo y una persona te responde." }, { ms: 5, texto: "Puedes escribirle al equipo con el botón de la pantalla." }]), plazoMs: 5000 }).catch(() => null);
@@ -317,3 +340,9 @@ if (require.main === module) runFrancoConversa().then((r) => process.exit(r.hard
 // fuera del modo lista; la pregunta sin sinDatos; el texto de toda pregunta guardado; el campo para todos; el corte del navegador a 60 s;
 // el hilo sin «order»; el campo a 14 px; el admin sin filtrar las sin respuesta; la cuota de Tus números sin apagar su pregunta; el
 // siguiente tramo sin el plazo; el criterio del bundle distinto del .md.
+// Franco en celular v2 (02-dic-2026): sin la bandeja, §9, §11.1 y §12.5 se reescribieron contra CampoDuda y `extras`; «el hilo sin
+// order» se retiró (lo cubre FRANCO-CELULAR §5.8 y §10). 9 corridas de mutación (runner aparte que restaura cada archivo byte a byte):
+// el placeholder cambiado, el campo gris a 15 px, el del monto a 15 px, el cuerpo sin `hechas`, el historial sin tope de 4 y el campo con
+// estado por tecla, las 6 en ROJO. «9 · el campo aparece fuera de los dispositivos habilitados» QUEDA ROJO a propósito: el código nuevo monta
+// CampoDuda para todos los que tienen la asesoría, y la ruta responde 404 a quien no es `acceso.prueba`. Se probó que el predicado mide eso:
+// con las tres monturas detrás de `const conCharla = prueba;` sale VERDE; con dos de tres, o con una variable que no sale de `prueba`, ROJO.

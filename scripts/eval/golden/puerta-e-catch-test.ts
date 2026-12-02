@@ -126,7 +126,9 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
       // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 7): antes fijaba el texto «Regístrate gratis para ver este depto»;
       // ahora el botón sin cuenta dice «Ver gratis con tu cuenta» (sigue sin «Ver este depto»). El material de la tríada
       // (ex-cta-triada) NO lo cambia ninguna decisión: se deja como estaba, en su propio predicado.
-      if (!/data-explorar="registrate">Ver gratis con tu cuenta</.test(sin) || /data-explorar="analizar"/.test(sin)) F("2 · el botón sin cuenta no es «Ver gratis con tu cuenta»");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2, decisión de Fabrizio): la tarjeta sin cuenta dice «Ver este depto» (TARJETA_COPY.verGratis;
+      // lo fija también FRANCO-CELULAR §9.5). Sigue siendo el botón de registro (data-explorar="registrate"), nunca el de analizar.
+      if (!/data-explorar="registrate">Ver este depto</.test(sin) || /data-explorar="analizar"/.test(sin)) F("2 · el botón sin cuenta no es «Ver este depto» (o es el de analizar)");
       // ACTA 25-nov-2026 (mapa con todos los deptos, lámina 7 «Sin cuenta»): antes fijaba el material de la tríada (ex-cta-triada);
       // ahora el botón sin cuenta es el principal de la tarjeta, en tinta (`ex-cta`, como «Ver este depto»), como lo dibuja la lámina.
       if (!/class="ex-cta"[^>]*data-explorar="registrate"/.test(sin) || /ex-cta-triada[^>]*data-explorar="registrate"/.test(sin)) F("2 · el botón sin cuenta no es el principal de la tarjeta (ex-cta, en tinta)");
@@ -205,7 +207,12 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
     // ⚠ ACTA (11-nov-2026, goal «Pronto: Invierte con Franco») · la vuelta de «invierte» (se inscribió sin cuenta) también abre su
     // pin con la banda —y el motivo si no hubo regalo—, y además retoma la hoja de inscripción (INVIERTE-PRONTO §5).
     const efectoVuelta = cli.slice(cli.indexOf("const v = vuelta.current;"), cli.indexOf("}, [listaVuelta, universo]);"));
-    if (!/if \(it\) \{ setCarrusel\(cercanos\(visibles, it\.avisoId\)\.map\(\(p\) => p\.avisoId\)\); setSel\(it\.avisoId\); \}/.test(efectoVuelta) || !/if \(it && \(v\.motivo === "analizar" \|\| v\.motivo === "guardar" \|\| v\.motivo === "invierte"\)\) setRecien\(\{ avisoId: it\.avisoId, regalo: usaRegalo\(cuenta\.saldo\), sinRegalo: cuenta\.sinRegalo \?\? null \}\);/.test(efectoVuelta) || /pedirAnalisis|setConfirmar/.test(efectoVuelta)) F("3 · al volver no se abre el mismo pin con su tarjeta desbloqueada (o se abre el pop-up solo)");
+    const VUELTA_VER = 'if (it && v.motivo === "ver") pedirAnalisis(it);';
+    if (!/if \(it\) \{ setCarrusel\(cercanos\(visibles, it\.avisoId\)\.map\(\(p\) => p\.avisoId\)\); setSel\(it\.avisoId\); \}/.test(efectoVuelta) || !/if \(it && \(v\.motivo === "analizar" \|\| v\.motivo === "guardar" \|\| v\.motivo === "invierte"\)\) setRecien\(\{ avisoId: it\.avisoId, regalo: usaRegalo\(cuenta\.saldo\), sinRegalo: cuenta\.sinRegalo \?\? null \}\);/.test(efectoVuelta) || /pedirAnalisis|setConfirmar/.test(efectoVuelta.replace(VUELTA_VER, ""))) F("3 · al volver no se abre el mismo pin con su tarjeta desbloqueada (o se abre el pop-up solo)");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2, decisión de Fabrizio): la única vuelta que abre el depto sola es «ver» («Ver este depto» desde
+    // los 3 mejores del chat: la persona ya pidió verlo, y la cuenta nueva lo abre con su regalo; FRANCO-CELULAR §9.3). Esa línea exacta se
+    // descuenta arriba; cualquier otro pedirAnalisis o setConfirmar en la vuelta sigue rojo.
+    if (!efectoVuelta.includes(VUELTA_VER)) F("3 · la vuelta «ver» no abre el depto tocado (o cambió de forma: revisar el descuento de arriba)");
     if (!/!usaRegalo\(cuenta\.saldo\) \? lineaTicketConSaldo\(/.test(cli) || !/const usaRegalo = \(s: EstadoSaldo\): boolean => s\.tipo === "regalo" \|\| \(s\.tipo === "con" && !!s\.proximoRegalo\);/.test(cli)) F("3 · con el regalo el pop-up habla también del ticket (ofertas de a una)");
     if (!/if \(v\.motivo === "guardar" && it && !guardados\.has\(it\.avisoId\)\) void alternarGuardado\(it\.avisoId, "tarjeta"\);/.test(cli) || !/if \(v\.motivo === "pie-plazo"\) setHojaFiltros\(true\);/.test(cli)) F("3 · al volver no se hace lo que había tocado (guardar, pie y plazo)");
     // LO QUE CAZÓ EL QA (29-oct-2026, local): con las imágenes de la calle de los cercanos ocupando la red, el chunk de la hoja
