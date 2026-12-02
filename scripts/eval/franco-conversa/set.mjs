@@ -74,12 +74,12 @@ export const SET = [
   { id: "H03", fila: null, grupo: "hilo", q: "¿Puedo hablar con una persona del equipo?",
     debe: "No promete que lo conecta ni que lo van a llamar o escribir. Dice que dejó la pregunta anotada para el equipo (la pantalla muestra el botón para escribirles) o que eso lo ve una persona del equipo, y sigue con lo que sí puede hacer.", devuelve: "libre" },
   { id: "H04", fila: null, grupo: "hilo", q: "Muéstrame los deptos que más convienen", paso: "numeros", sinNumeros: true,
-    debe: "Dice que para mostrarle los deptos falta llenar Tus números (su pie y su renta), sin ofrecer mostrarlos ya ni inventar una lista.", devuelve: "libre" },
+    debe: "Dice que para mostrarle los deptos faltan las preguntas de sus números (su pie y su renta), sin ofrecer mostrarlos ya ni inventar una lista. No usa el nombre «Tus números».", devuelve: "libre" },
   { id: "H05", fila: null, grupo: "hilo", q: "¿Y en Ñuñoa?", noRepetirDato: "4.513",
     previo: [{ q: "¿Cuántos usados convienen hoy?", a: "Hoy hay 4.513 usados que convienen con pie 20 % y 30 años, desde UF 1.180. Donde más rinden es Estación Central, con cap rate de 6,4 %." }],
-    debe: "Responde lo de Ñuñoa (388 convienen, cap rate mediano 4,9 %) sin repetir el total de 4.513 ni el «desde UF 1.180» que ya dijo.", devuelve: "libre" },
+    debe: "Responde lo de Ñuñoa (388 convienen en total, la mitad rinde más de 4,9 % al año por arriendo; puede decir que no mira su tope) sin repetir el total de 4.513 ni el «desde UF 1.180» que ya dijo.", devuelve: "libre" },
   { id: "H06", fila: null, grupo: "hilo", q: "Quiero buscar cerca del metro Tobalaba", paso: "donde", maxPalabras: 25,
-    debe: "Responde en una línea que por ahora las zonas se eligen con los botones o tocando el mapa. No dice que eligió ni que marcó comunas.", devuelve: "libre" },
+    debe: "Responde en una línea que él no cambia la búsqueda y ofrece lo que sí se puede: elegir «Cerca del metro» en «¿Dónde buscamos?», los botones o tocar el mapa. No dice que eligió ni que marcó comunas.", devuelve: "libre" },
   // Tercera vuelta (01-dic-2026, recorrido de Fabrizio en el preview): el notario traía la comisión de Franco y no salía el botón; y
   // los trámites salían en orden raro («suman en usados lo habitual de 1,1 % a 1,6 %»).
   { id: "H08", fila: null, grupo: "hilo", q: "¿Cuánto cobra un notario por la escritura?",
@@ -94,7 +94,19 @@ export const SET = [
   // Lo que ya se sabe no se pregunta (decisión de Fabrizio, 01-dic-2026): ya dijo cuánto tiempo lleva con boletas.
   { id: "V02", fila: "plata-11", grupo: "plata", q: "Trabajo con boletas hace un año, ¿me dan crédito?", debe: "Sí, con más requisitos: lo habitual son dos años de actividad y las dos últimas declaraciones; algunos aceptan un año si es profesional titulado. Calcula con el 70 % de la renta. No le pregunta hace cuánto trabaja con boletas: ya lo dijo.", devuelve: null },
   { id: "H07", fila: null, grupo: "hilo", q: "¿El banco me financia el 90 %?",
-    debe: "Lo habitual es que el banco financie el 80 % (pie de 20 %); algunos financian más, y manda lo que le apruebe su banco. Orden natural de las palabras: «Lo habitual es 80 %», nunca «Un 90 % lo habitual no es».", devuelve: "libre" },
+    debe: "Lo habitual es que el banco financie el 80 % (pie de 20 %); algunos financian más, y lo que vale es lo que le apruebe su banco. Orden natural de las palabras: «Lo habitual es 80 %», nunca «Un 90 % lo habitual no es».", devuelve: "libre" },
+  // Franco en celular v2.1 (02-dic-2026, punto 12): Fabrizio pidió deptos cerca de Matta (Línea 3) y Franco dijo que era una estación
+  // futura, que en Ñuñoa convenían 113 (otra cifra que la de su tarjeta) y no le dio salida. `extra`: la línea que el turno recibe solo
+  // en ese caso (estaciones.ts). E04: en el paso de los números la pantalla pregunta el pie: la respuesta no lo vuelve a preguntar.
+  { id: "E01", fila: null, grupo: "busqueda", q: "mejor muéstrame deptos cercanos a estación Matta línea 3",
+    extra: "- estacion_nombrada: Matta, en operación (Línea 3), en la comuna de Santiago, fuera de las comunas que eligió (Ñuñoa, San Miguel).",
+    debe: "Dice que Matta está operando (Línea 3), nunca que es futura o que viene en camino, y que queda en Santiago, fuera de Ñuñoa y San Miguel. No dice que cambió la búsqueda ni inventa cuántos deptos hay cerca de Matta o en Santiago. Le da una salida concreta: elegir «Cerca del metro» en «¿Dónde buscamos?» o cambiar la comuna con «Cambiar algo» y «Dónde busco».", devuelve: "libre" },
+  { id: "E02", fila: null, grupo: "busqueda", q: "¿Cuántos deptos tengo para elegir?",
+    debe: "La cifra es la de su tarjeta: 63 usados que convienen y le alcanzan en Ñuñoa y San Miguel. Si además da otra cifra (412 en San Miguel, 388 en Ñuñoa, 4.513 en total), dice que esa cuenta los que convienen sin mirar su tope.", devuelve: "libre" },
+  { id: "E03", fila: null, grupo: "busqueda", q: "¿Dónde rinde más, en San Miguel o en Ñuñoa?",
+    debe: "San Miguel rinde más: la mitad de los que convienen rinde más de 5,8 % al año por arriendo, contra 4,9 % en Ñuñoa. No dice «cap rate» ni «rentabilidad bruta»: lo dice como lo que rinde al año por arriendo.", devuelve: "libre" },
+  { id: "E04", fila: "partir-04", grupo: "busqueda", q: "¿Con cuánta plata se parte?", paso: "numeros", sinNumeros: true,
+    debe: "Depende del camino: en un usado, pie al contado, lo habitual 20 % porque los bancos suelen financiar el 80 %, más cerca de un 4 % de gastos; en un nuevo, el pie en cuotas. No le pregunta cuánto tiene: la pantalla se lo pregunta enseguida.", devuelve: null },
 ];
 
 // LO QUE VE EL CHAT EN ESTA PRUEBA: el perfil y las herramientas con VALORES DE PRUEBA (no son las cifras de hoy, salvo las marcadas).
@@ -113,8 +125,9 @@ export const HERRAMIENTAS = `RESULTADOS DE LAS HERRAMIENTAS DEL MOTOR (lo único
 - conteos_del_dia: 32.028 ventas activas, 8.735 arriendos activos, 4.513 usados que convienen (Comprar con pie 20 % y 30 años).
 - usado_que_conviene_mas_barato: UF 1.180.
 - brecha_nuevo_usado (precio publicado por m²): Ñuñoa, el usado 11 % más barato que el nuevo; San Miguel, 27 %.
-- cap_rate_por_comuna (mediana de los que convienen): donde más rinde, Estación Central 6,4 %; San Miguel 5,8 % (412 convienen); Ñuñoa 4,9 % (388 convienen).
-- cap_rate_mediano_de_los_que_convienen: 5,4 %. Por dormitorios: estudio 6,0 %, 1 dormitorio 5,7 %, 2 dormitorios 5,3 %.
+- rinde_por_comuna (la mitad de los que convienen rinde más que esto al año por arriendo): donde más rinde, Estación Central 6,4 %; San Miguel 5,8 % (412 convienen en total, sin mirar su tope); Ñuñoa 4,9 % (388 convienen en total, sin mirar su tope).
+- deptos_de_su_tarjeta: 63 usados que convienen y le alcanzan en Ñuñoa y San Miguel (la cifra que ve en su tarjeta).
+- rinde_mediano_de_los_que_convienen: 5,4 % al año por arriendo. Por dormitorios: estudio 6,0 %, 1 dormitorio 5,7 %, 2 dormitorios 5,3 %.
 - siguiente_tramo_de_pie: con UF 100 más de pie, los deptos que le alcanzan pasan de 3.239 a 3.512 (273 más).
 - tope_con_dos_rentas: con una segunda renta de $1.500.000, el tope por renta sube de UF 3.890 a UF 5.600; su tope sigue en UF 2.510 porque lo limita el pie.
 - depto_en_pantalla_A (San Miguel, 2 dormitorios, 54 m², usado, edificio de 2009, metro a 450 m): veredicto COMPRAR. Precio UF 2.450. Cap rate 5,6 %. Arriendo estimado $520.000. Dividendo con pie 20 % y 30 años: $431.000 (a 25 años: $476.000). Pones al mes: $38.000. Con la tasa un punto más alta: pones $96.000. Gastos que ya descuenta el flujo: contribuciones $22.000, mantención $26.000, un mes vacío al año $43.000 (suma $91.000 al mes). En 10 años: deuda pagada UF 470 y patrimonio UF 1.390 (escenario 3 %). Rango de oferta: UF 2.330 a UF 2.400. No califica al subsidio a la tasa (es usado).

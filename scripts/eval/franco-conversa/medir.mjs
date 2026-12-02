@@ -30,8 +30,8 @@ const PARTES = partesSistema({ md: MD, herramientas: HERRAMIENTAS, perfil: PERFI
 const SIN_NUMEROS = "PERFIL DE LA PERSONA:\n- Todavía no llenó Tus números: no sabes su pie ni su renta. Si la respuesta depende de eso, dilo y sigue.";
 /** Las partes de un caso del set: el paso, el perfil y el hilo propios cuando los trae (los casos H, 01-dic-2026). */
 export function partesDe(p) {
-  if (!p.previo && !p.paso && !p.sinNumeros) return PARTES;
-  return partesSistema({ md: MD, herramientas: HERRAMIENTAS, perfil: p.sinNumeros ? SIN_NUMEROS : PERFIL, paso: p.paso ? textoPaso(p.paso) : PASO, historial: p.previo ?? [] });
+  if (!p.previo && !p.paso && !p.sinNumeros && !p.extra) return PARTES;
+  return partesSistema({ md: MD, herramientas: p.extra ? `${HERRAMIENTAS}\n${p.extra}` : HERRAMIENTAS, perfil: p.sinNumeros ? SIN_NUMEROS : PERFIL, paso: p.paso ? textoPaso(p.paso) : PASO, historial: p.previo ?? [] });
 }
 export const SISTEMA = `${PARTES.fija}\n\n${PARTES.variable}`;
 
@@ -51,7 +51,7 @@ const { ejecutarTurno } = TurnoMod.default ?? TurnoMod;
 /** Un turno completo: EL MISMO de la ruta del chat (src/lib/franco-conversa/turno.ts). */
 export async function turno(m, p) {
   const t0 = performance.now();
-  const r = await ejecutarTurno({ cliente: client, md: MD, partes: partesDe(p), pregunta: p.q, perfil: p.sinNumeros ? {} : PERFIL_DATOS, yaHechas: p.hechas ?? [], yaDicho: (p.previo ?? []).map((t) => t.a), modelo: m.id });
+  const r = await ejecutarTurno({ cliente: client, md: MD, partes: partesDe(p), pregunta: p.q, perfil: p.sinNumeros ? {} : PERFIL_DATOS, yaHechas: p.hechas ?? [], yaDicho: (p.previo ?? []).map((t) => t.a), modelo: m.id, paso: p.paso });
   return { ...r, costo: r.costoUSD, ms: performance.now() - t0 };
 }
 

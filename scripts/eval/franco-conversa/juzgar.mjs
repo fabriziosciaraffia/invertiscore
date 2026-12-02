@@ -30,16 +30,16 @@ const R = JSON.parse(readFileSync(process.env.ENTRADA ?? join(DIR, "salida/respu
 const porId = Object.fromEntries(SET.map((p) => [p.id, p]));
 
 const norm = (s) => s.replace(/\./g, "").replace(",", ".").replace(/\.0+$/, "");
-const permitidas = new Set([...(MD + PERFIL + HERRAMIENTAS).matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => norm(m[0])));
+const permitidas = new Set([...(MD + PERFIL + HERRAMIENTAS + SET.map((p) => p.extra ?? "").join("\n")).matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => norm(m[0])));
 const PROHIBIDAS = /\b(BancoEstado|Banco de Chile|Santander|Scotiabank|Itaú|Bci|Security|Coopeuch|Portal Inmobiliario|TocToc|Yapo|asesoría de inversión)\b/i;
 const MONTO = montoComision(MD);
 
 export function automatico(r) {
   const p = porId[r.id];
   // Lo que ya se sabe no se pregunta: también lo que la persona escribió (la pregunta y las de antes en el hilo).
-  const esperada = p.fila ? preguntaDeVuelta(porFila[p.fila], PERFIL_DATOS, [], [p.q, ...(p.previo ?? []).map((t) => t.q)]) : undefined;
+  const esperada = p.fila ? preguntaDeVuelta(porFila[p.fila], p.sinNumeros ? {} : PERFIL_DATOS, [], [p.q, ...(p.previo ?? []).map((t) => t.q)], p.paso) : undefined;
   // La ambigua (Franco en celular): la respuesta ES la pregunta «¿Qué quieres saber?», sin pregunta de vuelta; lo demás lo mide ambiguaOk.
-  const preguntaOk = p.ambigua ? r.fila === "ambigua" && r.pregunta == null : !/\?/.test(r.respuesta) && (p.fila ? r.pregunta === esperada : r.pregunta == null || DEVUELVES.has(r.pregunta));
+  const preguntaOk = p.ambigua ? r.fila === "ambigua" && r.pregunta == null : !/\?/.test(r.respuesta.replace(/«[^»]*»/g, "")) && (p.fila ? r.pregunta === esperada : r.pregunta == null || DEVUELVES.has(r.pregunta));
   const cifrasFuera = [...r.visible.matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => m[0]).filter((c) => !permitidas.has(norm(c)));
   return {
     largoOk: r.palabras <= LARGO_MAX_PALABRAS,
