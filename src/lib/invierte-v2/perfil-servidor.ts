@@ -23,6 +23,7 @@ import { recomendable, type LecturaFranco } from "./lectura-franco";
 import { leerLecturas } from "./lectura-franco-servidor";
 import { anotar, esCuentaTest, leerPersona, ultimaOrdenDe, type ContextoPedido } from "./servidor";
 import type { PerfilComparable } from "./base";
+import { modoAlternativas, supuestosDeInvierte } from "./puente-perfil";
 
 const T_PERFILES = "inv_perfiles";
 const T_DEPTOS = "inv_deptos";
@@ -60,7 +61,7 @@ export interface PerfilInv {
 
 const aPerfil = (f: Record<string, unknown>): PerfilInv => ({
   userId: f.user_id as string, objetivo: f.objetivo as Objetivo, preocupaciones: (f.preocupaciones as Preocupacion[]) ?? [], comunas: (f.comunas as string[]) ?? [],
-  donde: f.donde === "comuna" || f.donde === "convenga" ? f.donde : "cerca",
+  donde: f.donde === "comuna" || f.donde === "convenga" || f.donde === "metro" ? f.donde : "cerca",
   preaprobado: f.preaprobado as PerfilInv["preaprobado"], montoPreaprobadoUF: f.monto_preaprobado_uf == null ? null : Number(f.monto_preaprobado_uf),
   pieTiene: (f.pie_tiene as PerfilInv["pieTiene"]) ?? null, pieUF: f.pie_uf == null ? null : Number(f.pie_uf), rentaCLP: (f.renta_liquida_clp as number | null) ?? null,
   otrasCuotasCLP: (f.otras_cuotas_clp as number | null) ?? null, noDiceRenta: f.no_dice_renta === true, topeUF: f.tope_uf == null ? null : Number(f.tope_uf),
@@ -146,7 +147,8 @@ export async function confirmarPerfil(admin: SupabaseClient, user: { id: string;
   const fila = {
     user_id: user.id, objetivo: pedido.objetivo, preocupaciones: pedido.preocupaciones, comunas: pedido.comunas, donde: pedido.donde, preaprobado: pedido.preaprobado,
     monto_preaprobado_uf: pedido.montoPreaprobadoUF, pie_tiene: pedido.pieTiene, pie_uf: pedido.pieUF, renta_liquida_clp: pedido.rentaCLP,
-    otras_cuotas_clp: pedido.otrasCuotasCLP, no_dice_renta: pedido.noDiceRenta, tope_uf: tope.topeUF, tope_fuente: tope.fuente, tope_supuestos: supuestos,
+    // EL PUENTE (02-dic-2026, etapa 1 bis): suma a lo que había —las respuestas del chat (chips, cuota del pie) y la marca de adopción se quedan—.
+    otras_cuotas_clp: pedido.otrasCuotasCLP, no_dice_renta: pedido.noDiceRenta, tope_uf: tope.topeUF, tope_fuente: tope.fuente, tope_supuestos: supuestosDeInvierte(previo?.topeSupuestos ?? null, supuestos),
     es_prueba: esPrueba, updated_at: new Date().toISOString(),
   };
   const { error } = await admin.from(T_PERFILES).upsert(fila, { onConflict: "user_id" });
@@ -243,7 +245,8 @@ interface FilaDepto { aviso_id: string; estado: string; origen: string; alcanza:
 
 /** Las alternativas nuevas de la función `invierte_alternativas` (aplicada por Claude el 19-nov-2026), con el nivel que usó. */
 async function pedirAlternativas(admin: SupabaseClient, p: { aviso: string; modo: Donde; tope: number; excluir: string[]; cuantas: number }): Promise<{ filas: { avisoId: string; distanciaM: number | null }[]; nivel: NivelAlt }> {
-  const { data, error } = await admin.rpc("invierte_alternativas", { p_aviso: p.aviso, p_modo: p.modo, p_tope: p.tope, p_comunas: null, p_excluir: p.excluir, p_max: p.cuantas });
+  // «metro» (el «Cerca del metro» del chat) no lo conoce la función: se busca alrededor del depto, como «cerca» (puente-perfil.ts).
+  const { data, error } = await admin.rpc("invierte_alternativas", { p_aviso: p.aviso, p_modo: modoAlternativas(p.modo), p_tope: p.tope, p_comunas: null, p_excluir: p.excluir, p_max: p.cuantas });
   if (error) throw new Error(`alternativas: ${error.message}`);
   const rows = (data ?? []) as { aviso_id: string | null; distancia_m: number | null; nivel: string }[];
   const nivel = esNivel(rows[0]?.nivel) ? (rows[0].nivel as NivelAlt) : "solo_elegido";

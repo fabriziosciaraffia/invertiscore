@@ -17,8 +17,9 @@ export const PREOCUPACIONES = ["no_arriende", "poner_plata", "elegir_mal", "tram
 export type Preocupacion = (typeof PREOCUPACIONES)[number];
 export const PREAPROBADOS = ["tengo", "tramite", "no"] as const;
 export type Preaprobado = (typeof PREAPROBADOS)[number];
-/** «¿Dónde buscamos?» (láminas del 19-nov-2026; columna inv_perfiles.donde, por defecto «cerca»). */
-export const DONDES = ["cerca", "comuna", "convenga"] as const;
+/** «¿Dónde buscamos?» (láminas del 19-nov-2026; columna inv_perfiles.donde, por defecto «cerca»). «metro» (02-dic-2026, etapa 1 bis): el
+ *  «Cerca del metro» del chat, distinto de «Cerca de este» (el depto con que entró). El formulario lo muestra solo a quien lo eligió. */
+export const DONDES = ["cerca", "comuna", "convenga", "metro"] as const;
 export type Donde = (typeof DONDES)[number];
 export const PIES_TIENE = ["si", "parte", "no"] as const;
 export type PieTiene = (typeof PIES_TIENE)[number];
@@ -36,10 +37,11 @@ export const PERFIL_COPY = {
     comunas: "Comunas",
     /** «¿Dónde buscamos?» reemplaza a «Comunas» (lámina 3.1-perfil-paso1 del 19-nov-2026); viene marcado «Cerca de este». */
     donde: "¿Dónde buscamos?",
-    dondes: { cerca: "Cerca de este", comuna: "En toda la comuna", convenga: "Donde más convenga" } as Record<Donde, string>,
+    dondes: { cerca: "Cerca de este", comuna: "En toda la comuna", convenga: "Donde más convenga", metro: "Cerca del metro" } as Record<Donde, string>,
     dondeLinea: (d: Donde, comuna: string | null) =>
       d === "cerca" ? (comuna ? `Cerca del depto que elegiste en ${comuna}, y parecidos en tamaño.` : "Cerca del depto que elegiste, y parecidos en tamaño.")
       : d === "comuna" ? (comuna ? `En toda ${comuna}, y parecidos en tamaño.` : "En toda la comuna del depto que elegiste, y parecidos en tamaño.")
+      : d === "metro" ? "Cerca de una estación de metro, y parecidos en tamaño."
       : "En todas las comunas, donde más convenga, y parecidos en tamaño.",
     otra: "Otra",
     otraPlaceholder: "Escribe una comuna",

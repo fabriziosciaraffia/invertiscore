@@ -4,6 +4,8 @@ import { esOrigen } from "@/lib/invierte/invierte";
 import { destinoInvierte } from "@/lib/invierte-v2/destino";
 import { leerPersona, ultimaOrdenDe } from "@/lib/invierte-v2/servidor";
 import { leerPerfilInv } from "@/lib/invierte-v2/perfil-servidor";
+import { adoptarPerfilAsesoria } from "@/lib/invierte-v2/asesoria-servidor";
+import { URL_BASE } from "@/lib/invierte-v2/destino";
 import { METADATA_FLUJO, sesionYAcceso } from "@/lib/invierte-v2/paginas";
 
 // /invierte (18-nov-2026, decisión de Fabrizio): la dirección única del flujo. Los correos y mensajes que no piden una acción
@@ -25,6 +27,9 @@ export default async function InviertePage() {
       ultimaOrdenDe(admin, user.id), leerPersona(admin, user.id), leerPerfilInv(admin, user.id),
       admin.from("inv_deptos").select("aviso_id", { count: "exact", head: true }).eq("user_id", user.id).eq("estado", "elegido"),
     ]);
+    // EL PERFIL DEL CHAT SE ADOPTA TAMBIÉN ACÁ (etapa 1 bis, 02-dic-2026): quien firmó y trae el perfil de la asesoría y entra por la
+    // dirección única no cae en las opciones sin adoptarlo (antes solo /invierte/perfil lo hacía). Una sola vez, como allá.
+    if (orden && p && (await adoptarPerfilAsesoria(admin, { id: user.id, email: user.email ?? null })).adoptado) redirect(URL_BASE);
     firmo = !!orden;
     perfil = !!p;
     eligio = (count ?? 0) > 0;

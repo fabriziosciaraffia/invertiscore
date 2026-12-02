@@ -14,11 +14,12 @@ import { MAX_ACTIVOS } from "./opciones";
 import { cuantasPedir } from "./alternativas";
 import { CLAVE_WHATSAPP_FRANCO, numeroWhatsapp, rangoSumar } from "./base";
 import { lineaCambio, type TipoCambio, type Vigente } from "./cambios";
-import { aOpcion, calcularOpciones, filaEntrada, leerPerfilInv, tareasGestionar, type CambioPerfil, type PerfilInv } from "./perfil-servidor";
+import { aOpcion, calcularOpciones, filaEntrada, leerPerfilInv, mercado, tareasGestionar, type CambioPerfil, type PerfilInv } from "./perfil-servidor";
+import { aprobadaVigente, capacidadBase } from "./puente-perfil";
 import { anotar, ultimaOrdenDe, type ContextoPedido, type OrdenInv } from "./servidor";
 import { puedeInvertir } from "@/lib/invierte/invierte";
 import { leerPreaprobacion } from "./preaprobacion-servidor";
-import type { EstadoVisible } from "./preaprobacion";
+import { hoyChile, type EstadoVisible } from "./preaprobacion";
 import { fichasDe, type FichaDepto } from "./ficha-depto-servidor";
 import { etapaDe, ordenBase, type Etapa, type OfertaBase } from "./depto-flujo";
 import { ETAPAS_CON_ACUERDO } from "./b4";
@@ -73,6 +74,9 @@ export interface Base {
   /** Lo que la base dice de la preaprobación (20-nov-2026): el motivo si hay que corregirla, la aprobada (banco y vigencia), el archivo
    *  del documento vigente y la subida posterior, si la hay. */
   preDetalle: { motivo: string | null; banco: string | null; vigenteHasta: string | null; mime: string | null; otra: { estado: string; mime: string | null } | null };
+  /** La línea de capacidad bajo el título (etapa 1 bis, 02-dic-2026): con una preaprobación aprobada y VIGENTE, el tope de su monto y su
+   *  banco; si no, la estimación del perfil y ningún banco (puente-perfil.ts › capacidadBase). */
+  capacidad: { topeUF: number | null; aprobada: { banco: string | null; vigenteHasta: string | null } | null };
 }
 
 export async function leerBase(admin: SupabaseClient, userId: string): Promise<Base | null> {
@@ -142,7 +146,8 @@ export async function leerBase(admin: SupabaseClient, userId: string): Promise<B
   const fichas = await fichasDe(admin, todos.map((d) => d.avisoId), Object.fromEntries(todos.map((d) => [d.avisoId, d.datos.precioUF ?? null])), Object.fromEntries(todos.map((d) => [d.avisoId, d.datos.flujoCLP ?? null])));
   for (const d of todos) d.ficha = fichas[d.avisoId] ?? null;
   const preDetalle = { motivo: pre.doc?.motivo ?? null, banco: pre.doc?.banco ?? null, vigenteHasta: pre.doc?.vigenteHasta ?? null, mime: pre.doc?.mime ?? null, otra: pre.otra ? { estado: pre.otra.estado, mime: pre.otra.mime } : null };
-  return { orden, perfil, elegidos: ordenados, otras, whatsapp, preaprobacion: pre.estado, preDetalle };
+  const capacidad = capacidadBase({ perfil, aprobada: aprobadaVigente(pre.doc, hoyChile()), mercado: await mercado(admin) });
+  return { orden, perfil, elegidos: ordenados, otras, whatsapp, preaprobacion: pre.estado, preDetalle, capacidad };
 }
 
 // ── SUMAR UN DEPTO ───────────────────────────────────────────────────────────

@@ -17,6 +17,8 @@ import { conveniencia, palanca } from "./palanca";
 import { avisosDelPerfil, capacidad, topeConMasPie, MAS_PIE_UF, type Experiencia, type Numeros, type TipoPerfil, type TipoRenta } from "./capacidad";
 import { chipsDePerfil, documentosBanco, lugarPalanca, topeOtraRenta } from "./mi-perfil";
 import { modoDePerfil } from "./perfil";
+import { documentoParaElPerfil } from "@/lib/invierte-v2/preaprobacion-servidor";
+import { preaprobadoSegunDocumentos } from "@/lib/invierte-v2/puente-perfil";
 import type { PlazoMascara } from "./aporte";
 
 export interface MiPerfil {
@@ -75,10 +77,11 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   let pie: MiPerfil["mejora"]["pie"] = null;
   let aporte: MiPerfil["mejora"]["aporte"] = null;
   let otraRenta: number | null = null;
-  const comunas = (f.donde === "comuna" || f.donde === "convenga") && Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
+  // Las comunas también con el «cerca de este depto» de Invierte (02-dic-2026): sus comunas son las del depto con que entró.
+  const comunas = (f.donde === "comuna" || f.donde === "convenga" || f.donde === "cerca") && Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
   if (chips) {
     const cfgM = { tasaPct: cfg.tasa, uf: cfg.uf };
-    const perfilTres = { plazo, aporte: f.aporte_mensual_clp == null ? Number.MAX_SAFE_INTEGER : Number(f.aporte_mensual_clp), topeUF, comunas, enLugar: f.donde === "cerca" ? cercaDelMetro : undefined, uf: cfg.uf };
+    const perfilTres = { plazo, aporte: f.aporte_mensual_clp == null ? Number.MAX_SAFE_INTEGER : Number(f.aporte_mensual_clp), topeUF, comunas, enLugar: f.donde === "metro" ? cercaDelMetro : undefined, uf: cfg.uf };
     const pal = palanca(universo, perfilTres, chips, cfgM);
     if (pal?.tipo === "pie") pie = { tipo: "deptos", pieUF: pal.pieUF, desde: pal.desde, n: pal.n };
     else {
@@ -88,7 +91,8 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
     }
     otraRenta = topeOtraRenta(chips, cfgM);
   }
-  const preaprobado = (chips?.preaprobado ?? f.preaprobado ?? "no") as Numeros["preaprobado"];
+  // inv_documentos manda sobre lo que dijo en el chat (etapa 1 bis, 02-dic-2026).
+  const preaprobado = preaprobadoSegunDocumentos(await documentoParaElPerfil(admin, p.userId), (chips?.preaprobado ?? f.preaprobado ?? "no") as Numeros["preaprobado"]);
   const experiencia = (["primera", "uno", "varios"].includes(f.experiencia as string) ? f.experiencia : "primera") as Experiencia;
   return {
     tipo: f.tipo_perfil as TipoPerfil, topeUF, plazo, preaprobado, deptos,

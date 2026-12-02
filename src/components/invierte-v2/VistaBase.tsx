@@ -39,9 +39,10 @@ export function VistaBase({ base }: { base: Base }) {
   // «Lo que te toca hoy» (entrega 3; 20-nov-2026): por subir, en revisión (cada vez que sube una) o por corregir (con el motivo).
   const pd = base.preDetalle;
   const toca = teTocaHoy(base.preaprobacion, pd.otra, pd.motivo);
-  // Bajo el título, hasta cuánto puede comprar (20-nov-2026): según la preaprobación aprobada, o la estimación.
-  const aprobada = base.preaprobacion === "aprobada";
-  const capacidad = lineaCapacidad({ topeUF: base.perfil?.topeUF ?? null, aprobada: aprobada ? { banco: pd.banco, vigenteHasta: pd.vigenteHasta } : null });
+  // Bajo el título, hasta cuánto puede comprar (20-nov-2026): según la preaprobación aprobada y VIGENTE, con el tope de su monto y su
+  // banco (etapa 1 bis, 02-dic-2026: el servidor la calcula; el tope del chat no la pisa), o la estimación sin nombrar banco.
+  const aprobada = base.capacidad.aprobada != null;
+  const capacidad = lineaCapacidad(base.capacidad);
   return (
     <>
       <PrepararDetalles avisoIds={sinPreparar} />

@@ -18,6 +18,7 @@ import { leerPerfilInv, mercado } from "./perfil-servidor";
 import { anotar, sha256, ultimaOrdenDe, BUCKET_INVIERTE, type ContextoPedido } from "./servidor";
 import { estadoVisible, hoyChile, nombreCoincide, validarArchivo, vigente, type Aprobacion, type EstadoDocumento, type EstadoVisible } from "./preaprobacion";
 import type { ResultadoLectura } from "./preaprobacion-ia";
+import { aprobadaVigente } from "./puente-perfil";
 
 const T_DOCS = "inv_documentos";
 const COLS = "id, user_id, tipo, estado, path, mime, bytes, sha256, motivo, ia, ia_modelo, ia_costo_usd, ia_at, banco, monto_aprobado_uf, vigente_hasta, revisado_por, revisado_at, es_prueba, created_at";
@@ -61,6 +62,13 @@ export async function leerPreaprobacion(admin: SupabaseClient, userId: string): 
     return { doc: aprobada, explicando, estado: "aprobada", otra: ultima };
   }
   return { doc: ultima, explicando, estado: estadoVisible(ultima, explicando), otra: null };
+}
+
+/** Lo que el perfil del chat necesita saber de inv_documentos (etapa 1 bis, 02-dic-2026): si hay una aprobada vigente y si hay una en
+ *  revisión. Con preaprobadoSegunDocumentos (puente-perfil.ts) decide qué preaprobación vale. */
+export async function documentoParaElPerfil(admin: SupabaseClient, userId: string): Promise<{ aprobada: boolean; enRevision: boolean }> {
+  const pre = await leerPreaprobacion(admin, userId);
+  return { aprobada: !!aprobadaVigente(pre.doc, hoyChile()), enRevision: pre.estado === "en_revision" || pre.otra?.estado === "en_revision" };
 }
 
 // ── SUBIR ────────────────────────────────────────────────────────────────────

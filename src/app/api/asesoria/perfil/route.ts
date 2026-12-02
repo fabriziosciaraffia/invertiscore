@@ -9,6 +9,8 @@ import { capRate } from "@/lib/asesoria/tres";
 import { tarjetasDelPerfil } from "@/lib/asesoria/tarjetas";
 import { chipsDePerfil } from "@/lib/asesoria/mi-perfil";
 import { guardarPerfilAsesoria } from "@/lib/asesoria/guardar-perfil-servidor";
+import { documentoParaElPerfil } from "@/lib/invierte-v2/preaprobacion-servidor";
+import { preaprobadoSegunDocumentos } from "@/lib/invierte-v2/puente-perfil";
 
 // GET /api/asesoria/perfil (asesoría e2, 30-nov-2026): las respuestas guardadas, para «Ajustar mis números» (también desde otro
 // navegador: el estado del recorrido vive en sessionStorage). Con cuenta y la asesoría habilitada; sin perfil de la asesoría, 404.
@@ -21,7 +23,10 @@ export async function GET(request: Request) {
   const { data: f } = await createServiceClient().from("inv_perfiles")
     .select("tipo_perfil, experiencia, objetivo, donde, comunas, aporte_mensual_clp, lupa, interes_nuevos, tope_supuestos, renta_liquida_clp, tipo_renta, rango_edad, pie_uf, otras_cuotas_clp, preaprobado")
     .eq("user_id", user.id).maybeSingle();
-  const estado = estadoDePerfil(f, f ? chipsDePerfil(f) : null);
+  const chips = f ? chipsDePerfil(f) : null;
+  // La preaprobación vuelve al recorrido según inv_documentos (etapa 1 bis, 02-dic-2026): con una aprobada vigente, «Sí».
+  const docs = chips ? await documentoParaElPerfil(createServiceClient(), user.id) : null;
+  const estado = estadoDePerfil(f, chips && docs ? { ...chips, preaprobado: preaprobadoSegunDocumentos(docs, chips.preaprobado) } : chips);
   if (!estado) return NextResponse.json({ error: "sin-perfil" }, { status: 404 });
   return NextResponse.json(estado, { headers: { "Cache-Control": "no-store" } });
 }

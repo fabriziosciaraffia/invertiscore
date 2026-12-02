@@ -15,6 +15,8 @@ import { alcanzanEnMapa, brechaPorComuna, conteosDelDia, dondeMasSubio, leerAvis
 import type { PerfilConversa } from "./criterio";
 import { lineaPreciosVigentes } from "./precios";
 import { INTERRUPTORES } from "./prompt";
+import { documentoParaElPerfil } from "@/lib/invierte-v2/preaprobacion-servidor";
+import { preaprobadoSegunDocumentos } from "@/lib/invierte-v2/puente-perfil";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 import { estacionesNombradas, lineaEstacion } from "./estaciones";
@@ -70,7 +72,9 @@ export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?
   /** La pregunta (sin datos): si nombra una estación, su estado y su comuna (estaciones.ts). */
   pregunta?: string;
   /** Lo que dice la tarjeta del cierre (v2.1, punto 12): cuántos convienen y le alcanzan en su lugar. Las cifras del chat son esas. */
-  tarjeta?: unknown }
+  tarjeta?: unknown;
+  /** La cuenta, si hay sesión (etapa 1 bis, 02-dic-2026): solo para cruzar la preaprobación con inv_documentos. Al modelo no viaja. */
+  userId?: string | null }
 
 export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: string; perfil: string; perfilDatos: PerfilConversa }> {
   const admin = createServiceClient();
@@ -114,7 +118,11 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
   if (typeof p.experiencia === "string") perfilDatos.experiencia = p.experiencia;
   if (typeof p.objetivo === "string") perfilDatos.objetivo = p.objetivo;
   if (numerosValidos(p.numeros as Partial<Numeros>)) {
-    const n = p.numeros as Numeros;
+    // LA PREAPROBACIÓN SE CRUZA CON inv_documentos (etapa 1 bis, 02-dic-2026): con una aprobada vigente Franco la da por hecha y no la
+    // vuelve a preguntar, diga lo que diga el chip.
+    const n0 = p.numeros as Numeros;
+    const docs = p.userId ? await documentoParaElPerfil(admin, p.userId).catch(() => null) : null;
+    const n: Numeros = docs ? { ...n0, preaprobado: preaprobadoSegunDocumentos(docs, n0.preaprobado) } : n0;
     const cfgM = { tasaPct: cfg.tasa, uf: cfg.uf };
     const cap = capacidad(n, cfgM);
     // LA PLATA AL MES, UNA SOLA (decisión de Fabrizio, 01-dic-2026): el aporte es la fuente; la cuota del pie es el mismo dato y queda

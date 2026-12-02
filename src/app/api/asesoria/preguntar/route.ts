@@ -50,7 +50,7 @@ export async function POST(request: Request) {
       const corte = new AbortController();
       const reloj = setTimeout(() => corte.abort(), LIMITE_MS);
       try {
-        const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas, experiencia: b.experiencia, objetivo: b.objetivo, pregunta, tarjeta: b.tarjeta });
+        const datos = await datosParaFranco({ numeros: b.numeros, aporte: b.aporte, aporteLibre: b.aporteLibre, comunas: b.comunas, experiencia: b.experiencia, objetivo: b.objetivo, pregunta, tarjeta: b.tarjeta, userId: user?.id ?? null });
         const partes = partesSistema({ md: CRITERIO_MD, herramientas: datos.herramientas, perfil: datos.perfil, paso: textoPaso(paso), historial: historialValido(b.historial) });
         let ultimo = "";
         const r = await ejecutarTurno({

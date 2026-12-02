@@ -24,6 +24,7 @@ import { recomendable, type LecturaFranco } from "@/lib/invierte-v2/lectura-fran
 import { abrirDetalles, prepararEnSegundoPlano, urlDetallesInvierte } from "@/lib/invierte-v2/detalles-cliente";
 import type { Veredicto } from "@/lib/types";
 import { lineaTope, sinCortar, type Donde, type Objetivo, type Preocupacion, type Tope } from "@/lib/invierte-v2/perfil";
+import { modoAlternativas } from "@/lib/invierte-v2/puente-perfil";
 import { ALTERNATIVAS_COPY as A, indicadorAlternativa, lineaPrecioDistancia, nivelDelBloque, nivelDelTitulo, subtituloAlternativas, type NivelAlt } from "@/lib/invierte-v2/alternativas";
 import { olvidarMenu } from "@/lib/invierte-v2/menu-cliente";
 import { pctUno } from "@/lib/explorar/explorar";
@@ -300,7 +301,7 @@ export function ResultadoOpciones(p: PropsResultado) {
           <FotosDepto avisoId={o.avisoId} n={fotos[o.avisoId] ?? 0} chica clase="iv2-res-alt-foto" titulo={nombreDepto(o)} etiqueta={o.capRatePct != null ? `${A.capRate} ${pctUno(o.capRatePct)}` : null} />
           <div className="iv2-res-alt-texto">
             <div className="iv2-res-fila"><span className="iv2-res-nombre-bloque"><span className="iv2-res-alt-nombre" data-inv2="titulo-depto"><TituloCalle avisoId={o.avisoId} metro={o.metro} comuna={o.comuna} inicial={p.lecturas[o.avisoId] ?? null} /></span><span className="iv2-res-programa">{nombreDepto(o)}</span></span><Chip o={o} /></div>
-            <span className="iv2-linea-chica" data-inv2="precio-distancia">{lineaPrecioDistancia(o.precioUF, p.distancias[o.avisoId] ?? null, o.comuna, p.donde, entrada?.comuna ?? null)}{o.capRatePct != null && <span className={(fotos[o.avisoId] ?? 0) ? "iv2-cap-linea iv2-cap-solo-movil" : "iv2-cap-linea"} data-inv2="cap-rate-linea"> · {A.capRate} {pctUno(o.capRatePct)}</span>}</span>
+            <span className="iv2-linea-chica" data-inv2="precio-distancia">{lineaPrecioDistancia(o.precioUF, p.distancias[o.avisoId] ?? null, o.comuna, modoAlternativas(p.donde), entrada?.comuna ?? null)}{o.capRatePct != null && <span className={(fotos[o.avisoId] ?? 0) ? "iv2-cap-linea iv2-cap-solo-movil" : "iv2-cap-linea"} data-inv2="cap-rate-linea"> · {A.capRate} {pctUno(o.capRatePct)}</span>}</span>
             {ind && <span className={ind.supera ? "iv2-res-indicador" : "iv2-linea-chica iv2-res-neutro"} data-inv2="indicador" data-supera={ind.supera ? "1" : undefined}>{ind.texto}</span>}
           </div>
         </div>
@@ -321,7 +322,7 @@ export function ResultadoOpciones(p: PropsResultado) {
   const bloqueAlternativas = alternativas.length ? (
     <section className="iv2-res-alts" aria-labelledby="iv2-alts-t" data-inv2="alternativas" data-nivel={p.nivel}>
       <div className="iv2-res-alts-cab">
-        <h2 className="iv2-res-alts-t" id="iv2-alts-t" data-inv2="subtitulo">{ningunaSupera ? A.tuyoMejor(nivelDelBloque(itemsNivel.map((x) => x.nivel)), entrada?.comuna ?? null) : subtituloAlternativas(itemsNivel, p.donde, entrada?.comuna ?? null)}</h2>
+        <h2 className="iv2-res-alts-t" id="iv2-alts-t" data-inv2="subtitulo">{ningunaSupera ? A.tuyoMejor(nivelDelBloque(itemsNivel.map((x) => x.nivel)), entrada?.comuna ?? null) : subtituloAlternativas(itemsNivel, modoAlternativas(p.donde), entrada?.comuna ?? null)}</h2>
         <p className="iv2-linea-chica iv2-solo-movil-res">{A.marca}</p>
       </div>
       <ul className="iv2-res-alts-lista">{alternativas.map(altCard)}</ul>

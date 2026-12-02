@@ -129,7 +129,8 @@ export function PerfilForm({ inicial }: { inicial: InicialPerfil }) {
         </div>
         <div className="inv-pregunta">
           <span className="inv-legend">{P1.donde}</span>
-          <Chips opciones={DONDES} etiquetas={P1.dondes} activo={(o) => donde === o} alTocar={(o) => { setDonde(o); setError(null); }} nombre="donde" />
+          {/* «Cerca del metro» (02-dic-2026, etapa 1 bis): solo a quien lo eligió en el chat; la lámina tiene los otros tres. */}
+          <Chips opciones={inicial.donde === "metro" ? DONDES : DONDES.filter((d) => d !== "metro")} etiquetas={P1.dondes} activo={(o) => donde === o} alTocar={(o) => { setDonde(o); setError(null); }} nombre="donde" />
           <p className="iv2-linea-chica" data-inv2="donde-linea">{P1.dondeLinea(donde, inicial.deEntrada)}</p>
         </div>
         <div className="inv-pregunta">

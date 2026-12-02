@@ -84,7 +84,7 @@ export default function BaseDemo({ searchParams }: { searchParams: { vista?: str
     );
   }
   const seis = searchParams.vista === "seis";
-  const pre: Base["preaprobacion"] = searchParams.pre === "corregir" ? "por_corregir" : searchParams.pre === "aprobada" || searchParams.pre === "aprobada-revision" ? "aprobada" : searchParams.pre === "revision" ? "en_revision" : "subir";
+  const pre: Base["preaprobacion"] = searchParams.pre === "corregir" ? "por_corregir" : searchParams.pre === "aprobada" || searchParams.pre === "aprobada-revision" || searchParams.pre === "aprobada-vencida" ? "aprobada" : searchParams.pre === "revision" ? "en_revision" : "subir";
   const base: Base = {
     orden: { id: "o", nombre: "María José Fernández Valdivieso", firmadoAt: "2026-11-15T15:00:00Z" } as OrdenInv,
     perfil: { topeUF: 3500, comunas: ["Pedro Aguirre Cerda", "Estación Central", "Independencia"] } as PerfilInv,
@@ -98,6 +98,9 @@ export default function BaseDemo({ searchParams }: { searchParams: { vista?: str
       banco: searchParams.pre?.startsWith("aprobada") ? "Santander" : null, vigenteHasta: searchParams.pre?.startsWith("aprobada") ? "2027-01-15" : null,
       mime: "application/pdf", otra: searchParams.pre === "aprobada-revision" ? { estado: "en_revision", mime: "image/jpeg" } : null,
     },
+    // La línea de capacidad (etapa 1 bis, 02-dic-2026): con la aprobada vigente, el tope de su monto (UF 3.200 en la muestra, no el
+    // UF 3.500 del perfil) y su banco; ?pre=aprobada-vencida, la estimación y ningún banco.
+    capacidad: searchParams.pre === "aprobada" || searchParams.pre === "aprobada-revision" ? { topeUF: 3200, aprobada: { banco: "Santander", vigenteHasta: "2027-01-15" } } : { topeUF: 3500, aprobada: null },
   };
   return (
     <MarcoInvierte volver={null} pantalla="base" layout="contenido" cabecera={BASE_COPY.hola("María José")} pc={{ sesionEmail: "muestra@ejemplo.cl" }}>
