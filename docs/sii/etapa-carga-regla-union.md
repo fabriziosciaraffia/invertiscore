@@ -357,3 +357,239 @@ revoke all on public.sii_freno_comuna from anon, authenticated;
 - la causa de la falla de Santiago.
 
 **Pendiente:** la carga y sus mediciones (A.3), apenas se confirme que el SQL está aplicado.
+
+
+---
+
+# Segunda vuelta (02-dic-2026): la carga hecha, el cron construido y Santiago diagnosticado
+
+## A · La carga (verificado)
+
+Claude aplicó `20261207_sii_tablas.sql`. Antes de cargar lo verifiqué en el catálogo: las cuatro tablas con RLS, sin políticas, sin lectura de `anon`, y `config.sii_activo = 'false'`.
+
+**La corrida:** de 00:50 a 01:08 UTC, dentro de la ventana. Hubo dos tropiezos y los dos se retomaron sin duplicar:
+- **un corte de conexión** a los 366.000 deptos (`ConnectionResetError`, que el cargador no reintentaba). Ahora reintenta cortes y tiempos agotados hasta 5 veces;
+- **un desborde numérico** en las ventas: 8 valores derivados (`uf_m2` y `ratio_avaluo`) de 5 ventas, todas `alto_absoluto`, pasaban el máximo de su columna. El cargador los deja nulos; la venta, su monto y su motivo se cargan igual. No hizo falta cambiar el SQL.
+
+**Conteos en la base contra mis cifras: iguales en todo.**
+
+| Tabla | En la base | Esperado |
+|---|---:|---:|
+| `sii_edificios` | 19.980 (3.634 con punto, 380 con vivienda subsidiada) | igual |
+| `sii_deptos` | 1.013.041 | igual |
+| `sii_ventas_deptos` | 1.155.061 (827.825 limpias) | igual |
+| `aviso_edificio_sii` | 1.596 | igual |
+
+Ventas por motivo en la base: limpia 827.825 · sin_monto 189.329 · simbolico 36.799 · subsidiada 35.828 · pares_bajo 29.189 · cero 12.173 · cuota 10.694 · reventa_rapida 3.634 · fecha 2.269 · pares_alto 2.127 · duplicado 1.655 · alto_absoluto 1.489 · bajo_avaluo 1.061 · superficie 775 · monto_de_escritura 214. Igual a la limpieza, motivo por motivo.
+
+**Tamaño real:** la base pasó de **779 MB a 1.456 MB** (+677 MB): ventas 473 MB, deptos 199 MB, edificios 4,4 MB, unión 0,4 MB. Dentro del rango estimado de 500 a 650 MB, un poco sobre él.
+
+**Consultas típicas** (`EXPLAIN (ANALYZE, BUFFERS)`, en producción):
+
+| Consulta | Filas | Tiempo | Plan |
+|---|---:|---:|---|
+| Ventas limpias de un edificio (el de Ñuñoa con más ventas) | 929 | **3,7 ms** | índice `sii_ventas_edificio_limpias`, 646 páginas |
+| Ventas limpias de una comuna en 24 meses (Ñuñoa) | 10.596 | **13,2 ms** | índice `sii_ventas_comuna_limpias`, 2.671 páginas |
+
+## B · El cron de la regla en paralelo (construido; no escribe hasta que se aplique su SQL)
+
+**Qué se construyó:**
+- `src/lib/activo/regla-activo.ts`: el cálculo (motor sin deuda, valor del medio, TIR con g, g de empate, nivel con freno gradual, rebaja solo hasta 15 %), llevado sin cambios de cálculo desde los scripts de los anexos;
+- `src/lib/activo/caps-celda.ts`: el cap de cada celda comuna × dormitorios, el mismo del anexo 2, con los usados de los últimos 180 días (solo lectura);
+- `src/lib/activo/fila-activo.ts`: la fila de la noche como aviso y candidato, y el radio;
+- `src/app/api/cron/activo-avisos/route.ts`: el cron, cada día a las **05:10 UTC** (en `vercel.json` y en la lista de crons vigilados).
+
+**Qué hace el cron:**
+- toma los avisos de venta activos con evaluación y sin el cálculo de esta versión (o reevaluados después de él), con 4 en paralelo y 10 minutos de presupuesto;
+- escribe **solo sus columnas** de `avisos_evaluados`, por `update`;
+- deja **una fila por día** en `activo_comparacion_diaria`: cuántos avisos tienen un nivel distinto al veredicto del mapa (pie 20 %) y de dónde a dónde, para ver si es estable noche a noche;
+- **sin el esquema** (antes de que Claude aplique el SQL de abajo) cierra sin trabajo y sin escribir;
+- `?dry=1` calcula 5 y no escribe.
+
+**No toca** `fila-evaluada.ts`, `evaluar-aviso.ts` ni `estandar-deptos.ts`, así que convive con `claude/franco-celular` en cualquier orden de merge. Nada cambia en el mapa ni en el informe.
+
+**Verificado:**
+- **Control contra el anexo 8**, con los mismos insumos (`40-control-activo.ts`, 300 avisos al azar): **g de empate igual en 300 de 300** (±0,01) y el mismo nivel en los 300.
+- **Ensayo en seco**: la cadena completa del cron sobre filas reales, sin escribir (`41-ensayo-activo.ts`, 60 avisos al azar, 48 siguen activos).
+  - El g de empate queda a 0,05 punto del anexo 8 en mediana (p90 0,47) y el nivel coincide en 44 de 48. La diferencia es esperable: el cron usa el arriendo guardado por la noche y el cap de hoy; el anexo, el arriendo en memoria y el cap del 07-nov.
+  - **Tiempo por aviso en local: mediana 97 ms, p90 578 ms**, con los Ajustar y los nuevos más lentos. El cap de todas las celdas se arma una vez por corrida, en 6,8 s.
+- **Tier ACTIVO-AVISOS en el QUICK** (`scripts/eval/golden/activo-avisos-catch-test.ts`). Fija:
+  - la fórmula del freno, los niveles, la bisección y la rebaja hasta 15 %;
+  - que el cron escriba solo sus columnas y su comparación, nunca en `scraped_properties`, y que sin esquema cierre sin trabajo.
+
+  **Verificado en rojo con 9 mutaciones**, todas rojas, y verde al restaurar:
+
+  | # | Mutación |
+  |---|---|
+  | 1 | el freno sin la mitad |
+  | 2 | el freno con diferencial positivo |
+  | 3 | Comprar con `<` en vez de `<=` |
+  | 4 | la rebaja hasta 20 % |
+  | 5 | el g de empate sin el nulo cuando no se alcanza |
+  | 6 | una columna ajena en la fila |
+  | 7 | `upsert` en vez de `update` |
+  | 8 | sin esquema contado como falla |
+  | 9 | una escritura en la librería de la fila |
+
+**Lo que no se verificó:** una corrida real en Vercel, que espera el SQL. Cuando se aplique, la primera noche procesa el relleno de golpe: unos 21.500 avisos, más de lo que cabe en 10 minutos. Va avanzando de a varios miles por noche (supuesto con el tiempo medido: ~4 en paralelo × 600 s ÷ ~0,3-1 s por aviso en Vercel). **Alternativa:** correr el relleno una vez en local con un script como el del ensayo, con escritura.
+
+### El SQL de las columnas, la tabla del freno y la comparación diaria (para que lo revise y lo aplique Claude)
+
+Está en `supabase/migrations/20261208_activo_avisos.sql`. Verificado en el catálogo antes de escribirlo: `avisos_evaluados` tiene RLS sin políticas, así que las columnas nuevas no quedan a la vista de los clientes aunque `anon` tenga permiso de lectura. Las filas del freno las genera `scripts/sii/freno.py` desde el JSON de plusvalía; se vuelve a correr con cada corte del SII.
+
+```sql
+-- ─────────────────────────────────────────────────────────────────────────────
+-- LA REGLA DEL ACTIVO EN PARALELO (02-dic-2026; aprobada por Fabrizio). PARA QUE LO APLIQUE CLAUDE antes de que el cron escriba;
+-- no lo aplica el agente. Cálculo sin mostrar: nada cambia en el mapa ni en el informe. No toca scraped_properties ni
+-- scraped_properties_precios.
+--
+-- · Columnas propias en avisos_evaluados: las escribe SOLO el cron /api/cron/activo-avisos (src/lib/activo/regla-activo.ts ›
+--   COLUMNAS_ACTIVO), por update; ningún otro proceso las lee todavía. avisos_evaluados ya tiene RLS sin políticas: las columnas
+--   nuevas no quedan a la vista de los clientes.
+-- · sii_freno_comuna: el freno gradual por comuna (mitad del diferencial negativo desde 2016 × pares / (pares + 300), tope 1 punto;
+--   nunca un diferencial positivo), recalculado con cada corte del SII por scripts/sii/freno.py. Las filas de abajo son las del
+--   corte del 30-10-2026. Sin filas, el freno es 0 (para apagar lo del SII: delete ... where origen = 'sii').
+-- · activo_comparacion_diaria: una fila por día con cuántos avisos tienen un nivel distinto al veredicto del mapa (pie 20 %), para
+--   ver si la regla es estable noche a noche.
+-- Mientras esto no esté aplicado, el cron cierra sin trabajo y sin escribir.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+alter table public.avisos_evaluados
+  add column if not exists g_empate numeric(6,2),            -- % real anual que deja la TIR sin deuda a 10 años en tasa + 0,5
+  add column if not exists tir_sin_deuda_g1 numeric(6,2),    -- la TIR sin deuda con g 1 % (control)
+  add column if not exists valor_medio_uf numeric(12,0),     -- el valor del medio (precio, ingreso, radio)
+  add column if not exists valor_medio_testigo text,         -- 'precio' | 'ingreso' | 'radio' | 'menor: …' | 'sin valor'
+  add column if not exists g_pesimista numeric(5,2),         -- 1 % + freno de la comuna al calcular
+  add column if not exists g_normal numeric(5,2),            -- 3 % + freno
+  add column if not exists nivel_activo text check (nivel_activo in ('Comprar', 'Ajustar', 'No conviene')),
+  add column if not exists rebaja_comprar_pct numeric(5,1),  -- solo Ajustar con rebaja ≤ 15 % (el precio objetivo); null si no
+  add column if not exists rebaja_sobre_15 boolean,          -- Ajustar cuya rebaja pasa de 15 % (sin precio objetivo)
+  add column if not exists activo_version text,              -- versión de la regla ('activo-2026-12-02')
+  add column if not exists activo_at timestamptz;
+
+create table if not exists public.sii_freno_comuna (
+  comuna text primary key,                                   -- como la escriben los avisos; «Santiago» junta 13101, 13134 y 13135
+  origen text not null default 'sii' check (origen in ('sii')),
+  corte date not null,
+  pares_desde_2016 int not null,
+  diferencial_pct numeric(6,2) not null,                     -- mediana de la comuna − la de la RM, reventa a 5 años desde 2016
+  freno_pct numeric(5,2) not null check (freno_pct <= 0 and freno_pct >= -1),
+  calculado_at timestamptz not null default now()
+);
+
+create table if not exists public.activo_comparacion_diaria (
+  fecha date primary key,
+  version text not null,
+  avisos int not null,                                       -- avisos de venta activos con nivel calculado
+  cambian int not null,                                      -- con un nivel distinto al veredicto del mapa (pie 20 %)
+  por_nivel jsonb not null,                                  -- {'usado|Comprar': n, …}
+  transiciones jsonb not null,                               -- {'Comprar → Ajustar': n, …} (mapa → regla)
+  calculado_at timestamptz not null default now()
+);
+
+alter table public.sii_freno_comuna enable row level security;
+alter table public.activo_comparacion_diaria enable row level security;
+revoke all on public.sii_freno_comuna, public.activo_comparacion_diaria from anon, authenticated;
+
+-- El freno del corte del 30-10-2026 (scripts/sii/freno.py).
+insert into public.sii_freno_comuna (comuna, origen, corte, pares_desde_2016, diferencial_pct, freno_pct) values
+  ('Las Condes', 'sii', '2026-10-30', 914, 0.02, 0.00),
+  ('Providencia', 'sii', '2026-10-30', 521, 0.13, 0.00),
+  ('Ñuñoa', 'sii', '2026-10-30', 476, 0.51, 0.00),
+  ('Vitacura', 'sii', '2026-10-30', 296, 0.04, 0.00),
+  ('La Florida', 'sii', '2026-10-30', 223, 0.56, 0.00),
+  ('San Miguel', 'sii', '2026-10-30', 153, 0.17, 0.00),
+  ('Lo Barnechea', 'sii', '2026-10-30', 152, -0.29, -0.05),
+  ('Macul', 'sii', '2026-10-30', 111, -1.09, -0.15),
+  ('Maipú', 'sii', '2026-10-30', 153, 0.96, 0.00),
+  ('Recoleta', 'sii', '2026-10-30', 96, -1.35, -0.16),
+  ('Puente Alto', 'sii', '2026-10-30', 137, 2.98, 0.00),
+  ('Quilicura', 'sii', '2026-10-30', 128, 3.13, 0.00),
+  ('Estación Central', 'sii', '2026-10-30', 115, -1.98, -0.27),
+  ('San Bernardo', 'sii', '2026-10-30', 91, 4.80, 0.00),
+  ('Independencia', 'sii', '2026-10-30', 99, -2.44, -0.30),
+  ('Huechuraba', 'sii', '2026-10-30', 59, 0.27, 0.00),
+  ('Quinta Normal', 'sii', '2026-10-30', 67, 0.94, 0.00),
+  ('Peñalolén', 'sii', '2026-10-30', 41, 1.68, 0.00),
+  ('La Reina', 'sii', '2026-10-30', 22, -0.01, -0.00),
+  ('La Cisterna', 'sii', '2026-10-30', 47, -0.11, -0.01),
+  ('Pudahuel', 'sii', '2026-10-30', 54, 1.25, 0.00),
+  ('Conchalí', 'sii', '2026-10-30', 33, -1.20, -0.06),
+  ('Lo Prado', 'sii', '2026-10-30', 44, 0.81, 0.00),
+  ('Cerrillos', 'sii', '2026-10-30', 49, 0.70, 0.00),
+  ('Renca', 'sii', '2026-10-30', 48, 0.82, 0.00),
+  ('Colina', 'sii', '2026-10-30', 67, 5.87, 0.00),
+  ('El Bosque', 'sii', '2026-10-30', 55, 4.82, 0.00),
+  ('Lo Espejo', 'sii', '2026-10-30', 46, 2.26, 0.00),
+  ('La Pintana', 'sii', '2026-10-30', 34, 3.52, 0.00),
+  ('San Joaquín', 'sii', '2026-10-30', 23, -0.48, -0.02),
+  ('Peñaflor', 'sii', '2026-10-30', 22, 1.41, 0.00),
+  ('Pedro Aguirre Cerda', 'sii', '2026-10-30', 14, 4.92, 0.00),
+  ('La Granja', 'sii', '2026-10-30', 12, -0.43, -0.01),
+  ('Cerro Navia', 'sii', '2026-10-30', 12, 2.06, 0.00),
+  ('Melipilla', 'sii', '2026-10-30', 14, 1.19, 0.00),
+  ('San Ramón', 'sii', '2026-10-30', 9, 1.65, 0.00),
+  ('Talagante', 'sii', '2026-10-30', 6, 4.99, 0.00),
+  ('Paine', 'sii', '2026-10-30', 7, 5.81, 0.00),
+  ('El Monte', 'sii', '2026-10-30', 6, 1.59, 0.00),
+  ('Lampa', 'sii', '2026-10-30', 3, -2.88, -0.01),
+  ('Santiago', 'sii', '2026-10-30', 1031, -1.57, -0.61)
+on conflict (comuna) do update set corte = excluded.corte, pares_desde_2016 = excluded.pares_desde_2016,
+  diferencial_pct = excluded.diferencial_pct, freno_pct = excluded.freno_pct, calculado_at = now();
+```
+
+## C · La unión en Santiago, sin gastar llamadas
+
+### 1 · 30 fallas revisadas a mano (verificado)
+
+Cada aviso al lado de su edificio del catastro: el título del aviso (la calle que nombra), el año de la ficha, la superficie, el edificio donde cae el pin (dirección, año, deptos, rango de superficie), y el edificio más cercano que sí tiene el año de la ficha.
+
+| Causa | Casos | Cómo se ve |
+|---|---:|---|
+| **Año mal publicado** | **21** | El título nombra la calle del edificio del pin (Santa Victoria 387, San Diego 1473, Libertad, Arturo Prat 318, Av. España 397, Mario Kreutzberger 1520), la superficie calza, y la ficha dice otro año. Tres patrones: **la tabla de años comparte el año entre los avisos con el mismo pin**, así que un error se repite en todo el edificio (San Ignacio 633: catastro 2010, ficha 2018 en dos avisos; Av. M. A. Matta 52: 2014 contra 2008); **la ficha publica la remodelación** («depto remodelado», 1999 contra 2009); y **edificios de 2007-2016 publicados con años posteriores** (San Pablo 1457: catastro 2014, tres avisos con 2020) |
+| **Pin mal puesto** | **7** | El título dice «Fray Camilo Henríquez» y el pin cae en Portugal 442, con el edificio de Fray Camilo Henríquez (del año de la ficha) a 88 m. El pin cae en una casona de 1953 con deptos de 87 a 288 m² y el aviso es de 40 m², con el edificio que calza a 78 m. «Eyzaguirre» con el pin en el edificio de enfrente, a 97 m |
+| Sin determinar | 2 | Títulos genéricos y ningún edificio cercano que resuelva |
+
+**Con esto, el acierto real de la unión por pin en Santiago es mucho mejor que el 64,7 % medido.** Si 21 de cada 30 fallas son del año y no del pin, la unión acierta en torno al **89 %** (64,7 % + 35,3 % × 21/30; supuesto que extrapola la muestra). **El año de la ficha no sirve como verdad en Santiago:** en esta muestra está mal en alrededor de una de cada cuatro fichas con año.
+
+### 2 · Una unión que no dependa solo del pin (verificado)
+
+Dentro de 150 m, el edificio cuya superficie (p10-p90 del edificio, ±15 %) y año (±2 si el aviso trae año de ficha; edificio de 2022 o después si es nuevo) calcen con el aviso; se acepta solo si hay un único candidato.
+
+| | Ñuñoa | Santiago |
+|---|---:|---:|
+| Unidos por la alternativa | 518 de 3.468 (14,9 %) | 1.224 de 8.142 (15,0 %) |
+| Sin candidato / con varios | 612 / 2.338 | 1.721 / 5.197 |
+| Avisos con 25 años supuestos unidos | 116 de 1.948 (6,0 %) | 316 de 3.918 (8,1 %) |
+| **Acierto eligiendo solo por superficie** (único candidato a 150 m, contra el año de la ficha) | 4 de 6 | **95 de 144 (66,0 %)** |
+| Unión por pin (35 m), mismo control | 36 de 39 | 354 de 547 (64,7 %) |
+
+**La alternativa no mejora a la del pin:** une un tercio de lo que une el pin y, eligiendo por superficie, acierta lo mismo contra un año que en Santiago está mal en una de cada cuatro fichas. La superficie no distingue edificios del centro, donde casi todos tienen deptos de 25 a 50 m². **Recomendación:** quedarse con la unión por pin y, donde haya año de ficha que no calce, no corregir el edificio sino desconfiar del año de la ficha.
+
+### 3 · Pines lejos de cualquier edificio de deptos (verificado)
+
+| | Ñuñoa | Santiago |
+|---|---:|---:|
+| Pines a más de 50 m de cualquier edificio de deptos con punto | 859 de 3.468 (24,8 %) | **1.675 de 8.142 (20,6 %)** |
+| Usados / nuevos | 460 / 399 | 1.129 / 546 |
+| A más de 100 m | 354 | 584 |
+| Edificios de la comuna sin punto (cota: el edificio podría estar ahí) | 478 de 2.150 | 104 de 2.066 |
+
+- **En Santiago, con el 95 % de los edificios de deptos geocodificados, uno de cada cinco pines cae a más de 50 m de cualquiera de ellos** (17,5 % de los usados). Son pines corridos o proyectos que todavía no están en el catastro (546 son nuevos).
+- **Para los comparables por radio:** el radio más chico es de 500 m, así que un pin corrido 50 a 100 m cambia poco la muestra. Los 584 de Santiago a más de 100 m sí pueden meter o sacar comparables del borde.
+- En Ñuñoa el 24,8 % es una cota alta: 478 edificios no tienen punto, y el pin puede estar sobre uno de ellos.
+
+## Verificado y supuesto (esta vuelta)
+
+**Verificado:**
+- la carga y sus conteos, el tamaño y los tiempos de consulta;
+- el control 300/300 y el ensayo en seco;
+- las 9 mutaciones del tier;
+- las 30 fallas revisadas, la unión alternativa y los pines lejanos.
+
+**Supuesto:**
+- el 89 % de acierto real del pin en Santiago (extrapola la muestra de 30);
+- el tiempo del cron en Vercel;
+- cuántas noches tarda el relleno.
+
+**Pendiente:** que Claude aplique `20261208_activo_avisos.sql`. Hasta entonces el cron cierra sin trabajo.
