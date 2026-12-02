@@ -103,6 +103,10 @@ export interface AvisoParaEvaluar {
   fechaEntrega: string | null;
   /** Años de construcción, si se conocen (ficha). null → ANTIGUEDAD_SUPUESTA. */
   antiguedadAnios: number | null;
+  /** El precio tal como está publicado y su moneda (02-dic-2026): la fila los guarda para que la noche compare en la moneda del
+   *  aviso (depurar.ts › precioCambiado). Sin ellos la fila queda vacía y cuenta como cambiada. */
+  precioPublicado?: number | null;
+  monedaPublicada?: string | null;
 }
 
 export interface ResultadoPerfil {
@@ -115,6 +119,9 @@ export interface FilaEvaluacion {
   aviso_id: string;
   evaluado_at: string;
   precio_uf: number;
+  /** El precio publicado con que se evaluó, en su moneda (02-dic-2026, depurar.ts › precioCambiado). */
+  precio_publicado: number | null;
+  moneda_publicada: string | null;
   comuna: string;
   condicion: string;
   antiguedad_anios: number;
@@ -243,6 +250,8 @@ export async function evaluarAviso(
     aviso_id: a.id,
     evaluado_at: new Date().toISOString(),
     precio_uf: Math.round(a.precioUF * 100) / 100,
+    precio_publicado: a.precioPublicado ?? null,
+    moneda_publicada: a.monedaPublicada ?? null,
     comuna: a.comuna,
     condicion: a.condicion,
     antiguedad_anios: a.condicion === "nuevo" ? 0 : a.antiguedadAnios ?? ANIOS_ANTIGUEDAD_SUPUESTA,

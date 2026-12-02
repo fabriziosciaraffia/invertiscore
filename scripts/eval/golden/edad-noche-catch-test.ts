@@ -110,7 +110,9 @@ export async function runEdadNocheTier(): Promise<{ hard: number }> {
   if (base25.antiguedad !== ANIOS_ANTIGUEDAD_SUPUESTA) F("2 · el usado sin año ya no entra con los 25 supuestos");
 
   // ── 3 · la cola ────────────────────────────────────────────────────────────
-  const g = (id: string, x: Record<string, unknown> = {}) => ({ aviso_id: id, precio_uf: 3000, evaluado_at: "2026-11-03T04:00:00Z", motor_version: "v", antiguedad_anios: 25, antiguedad_origen: "supuesta", ...x });
+  // ⚠ ACTA (02-dic-2026, decisión de Fabrizio: el precio se compara en la moneda del aviso; tier AVISOS §5b) · la fila guardada lleva
+  // el precio publicado con que se evaluó (las filas de acá: UF 3.000); sin él contaría como precio cambiado. La regla de la edad no cambia.
+  const g = (id: string, x: Record<string, unknown> = {}) => ({ aviso_id: id, precio_uf: 3000, evaluado_at: "2026-11-03T04:00:00Z", motor_version: "v", antiguedad_anios: 25, antiguedad_origen: "supuesta", precio_publicado: 3000, moneda_publicada: "UF", ...x });
   const pend = avisosPendientes(ev, [g("u1"), g("p1", { antiguedad_anios: aniosDesde(1990, AHORA), antiguedad_origen: "ficha" }), g("s1"), g("n1", { antiguedad_anios: 0, antiguedad_origen: "nuevo" })], AHORA).map((a) => a.id);
   if (pend.join(",") !== "u1") F(`3 · la fila evaluada a 25 de un edificio con año no vuelve a la cola, o vuelve la que ya tiene su edad (${pend.join(",") || "nada"})`);
   const pend2 = avisosPendientes(ev, [g("u1", { antiguedad_anios: EDAD, antiguedad_origen: "ficha" }), g("p1", { antiguedad_anios: 30, antiguedad_origen: "ficha" }), g("s1", { antiguedad_anios: 12, antiguedad_origen: "ficha" }), g("n1", { antiguedad_anios: 0, antiguedad_origen: "nuevo" })], AHORA).map((a) => a.id);
@@ -136,7 +138,8 @@ export async function runEdadNocheTier(): Promise<{ hard: number }> {
 
   // ── 5 · el cableado ────────────────────────────────────────────────────────
   const cron = sc("src/app/api/cron/evaluar-avisos/route.ts");
-  if (!/select\("aviso_id, precio_uf, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen"\)/.test(cron)) F("5 · el cron no lee con qué edad se evaluó cada fila (la cola no ve la edad desfasada)");
+  // ⚠ ACTA (02-dic-2026) · el select suma el precio publicado y su moneda (tier AVISOS §5b); la edad se sigue leyendo igual.
+  if (!/select\("aviso_id, precio_uf, precio_publicado, moneda_publicada, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen"\)/.test(cron)) F("5 · el cron no lee con qué edad se evaluó cada fila (la cola no ve la edad desfasada)");
   if (!/const conEdad = conEdadConocida\(evaluables, await leerEdadesConocidas\(sb\)\);\s*pendientes = avisosPendientes\(conEdad, guardadas\);/.test(cron)) F("5 · el cron no evalúa los pendientes con la edad conocida");
   if (!/otraVersion = avisosDeOtraVersion\(conEdad, guardadas, VERSION_EVALUACION\);/.test(cron) || /avisosPendientes\(evaluables|avisosDeOtraVersion\(evaluables/.test(cron)) F("5 · alguna cola del cron sale de los evaluables SIN la edad");
   const lec = sc("src/lib/avisos/edad-conocida.ts");

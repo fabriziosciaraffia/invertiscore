@@ -62,6 +62,7 @@ export function avisosEvaluables(filas: FilaAviso[], uf: number): Array<AvisoPar
       dormitorios: Number(a.dormitorios), banos: Number(a.banos),
       condicion: a.condicion === "nuevo" ? "nuevo" : "usado",
       direccion: a.direccion ?? null, fechaEntrega: a.fecha_entrega ?? null, antiguedadAnios: null,
+      precioPublicado: precio, monedaPublicada: a.moneda ?? null,
       scrapedAt: a.scraped_at,
     });
   }
@@ -85,6 +86,22 @@ export interface EvaluacionGuardada {
   /** La edad con que se evaluó (05-nov-2026): si hoy se conoce otra, la fila vuelve a la cola (edad-conocida.ts). */
   antiguedad_anios?: number | string | null;
   antiguedad_origen?: string | null;
+  /** El precio publicado con que se evaluó, en su moneda (02-dic-2026). Vacío = se cuenta como cambiado. */
+  precio_publicado?: number | string | null;
+  moneda_publicada?: string | null;
+}
+
+/**
+ * ¿CAMBIÓ EL PRECIO? (02-dic-2026, decisión de Fabrizio) En la moneda en que está publicado el aviso: pesos contra pesos, UF contra
+ * UF; cambiar de moneda es cambiar, y una fila guardada sin el precio publicado cuenta como cambiada (se reevalúa y queda con el
+ * dato). Antes se comparaba el precio en UF con 0,5 de tolerancia, y un aviso en pesos con el mismo precio volvía a la cola cada vez
+ * que se movía la UF: el 02-dic-2026 eran ~5.000 de las ~5.200 reevaluaciones de la noche. Lo usan la noche (pendientes y otra
+ * versión) y la mañana de Invierte con Franco (reanalisisVencido).
+ */
+export function precioCambiado(hoy: { precioPublicado?: number | null; monedaPublicada?: string | null }, guardada: { precio_publicado?: number | string | null; moneda_publicada?: string | null }): boolean {
+  if (guardada.precio_publicado == null || hoy.precioPublicado == null) return true;
+  if ((hoy.monedaPublicada ?? null) !== (guardada.moneda_publicada ?? null)) return true;
+  return Number(hoy.precioPublicado) !== Number(guardada.precio_publicado);
 }
 
 export function avisosPendientes<T extends AvisoParaEvaluar & { scrapedAt: string }>(
@@ -101,7 +118,7 @@ export function avisosPendientes<T extends AvisoParaEvaluar & { scrapedAt: strin
     const g = porId.get(a.id);
     if (!g) { nunca.push(a); continue; }
     // El precio cambió, o la fila se evaluó con otra edad de la que hoy se conoce (05-nov-2026: un año recién leído).
-    if (Math.abs(Number(g.precio_uf) - a.precioUF) > 0.5 || edadDistinta(a, g)) otra.push(a);
+    if (precioCambiado(a, g) || edadDistinta(a, g)) otra.push(a);
   }
   return [...nunca, ...otra];
 }
@@ -126,7 +143,7 @@ export function avisosDeOtraVersion<T extends AvisoParaEvaluar & { scrapedAt: st
     if (new Date(a.scrapedAt).getTime() < desde) continue;
     const g = porId.get(a.id);
     if (!g || g.motor_version === motorVersion) continue;
-    if (Math.abs(Number(g.precio_uf) - a.precioUF) > 0.5 || edadDistinta(a, g)) continue;
+    if (precioCambiado(a, g) || edadDistinta(a, g)) continue;
     out.push({ a, t: new Date(g.evaluado_at).getTime() });
   }
   return out.sort((x, y) => y.a.m2 - x.a.m2 || x.t - y.t).map((x) => x.a);

@@ -96,7 +96,7 @@ export async function GET(request: Request) {
         .order("id", { ascending: true }).range(a, b),
     );
     const guardadas = await paginar<EvaluacionGuardada>((a, b) =>
-      sb.from("avisos_evaluados").select("aviso_id, precio_uf, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen").order("aviso_id", { ascending: true }).range(a, b),
+      sb.from("avisos_evaluados").select("aviso_id, precio_uf, precio_publicado, moneda_publicada, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen").order("aviso_id", { ascending: true }).range(a, b),
     );
     const despublicados = await paginar<{ aviso_id: string }>((a, b) =>
       sb.from("publicacion_avisos").select("aviso_id").eq("estado", "despublicado").order("aviso_id", { ascending: true }).range(a, b),

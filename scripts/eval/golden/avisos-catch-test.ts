@@ -24,7 +24,7 @@ import { join } from "node:path";
 import { parsearFechaEntrega } from "../../../src/lib/avisos/fecha-entrega";
 import { arriendoSegmentado } from "../../../src/lib/avisos/arriendo-segmentado";
 import { ANIOS_ANTIGUEDAD_SUPUESTA, ANTIGUEDAD_SUPUESTA, PERFILES_ESTANDAR, PLAZO_ESTANDAR, respuestasDeAviso, type AvisoParaEvaluar } from "../../../src/lib/avisos/evaluar-aviso";
-import { avisosDeOtraVersion, avisosEvaluables, avisosPendientes, evaluablesDeLaNoche, VENTANA_VISTOS_DIAS } from "../../../src/lib/avisos/depurar";
+import { avisosDeOtraVersion, avisosEvaluables, avisosPendientes, evaluablesDeLaNoche, precioCambiado, VENTANA_VISTOS_DIAS } from "../../../src/lib/avisos/depurar";
 import { parsearProyecto } from "../../../src/lib/services/scraper/toctoc-unidades";
 import { propertyToRow } from "../../../src/lib/services/scraper/property-row";
 import { antiguedadToNumber } from "../../../src/components/formulario-v4/helpers-wizard";
@@ -111,7 +111,10 @@ export function runAvisosTier(): { hard: number } {
   if (gem !== "b,c") F(`5 · el gemelo publicado de un despublicado queda fuera de la noche (${gem})`);
   const sinDesp = evaluablesDeLaNoche([fila("a"), fila("b", { lat: -33.4501 })], 40000, new Set()).map((x) => x.id).join(",");
   if (sinDesp !== "a") F(`5 · sin despublicados, los repetidos ya no se sacan (${sinDesp})`);
-  const g = (id: string, precio: number, dias: number, v = "v3") => ({ aviso_id: id, precio_uf: precio, evaluado_at: new Date(ahora.getTime() - dias * 864e5).toISOString(), motor_version: v });
+  // ⚠ ACTA (02-dic-2026, decisión de Fabrizio: el precio se compara en la moneda del aviso, §5b) · la fila guardada lleva el precio
+  // publicado con que se evaluó; sin él cuenta como cambiada. Los casos de siempre siguen iguales: «c» cambió de precio (80 millones
+  // contra los 120 de la publicación) y los demás no.
+  const g = (id: string, precio: number, dias: number, v = "v3") => ({ aviso_id: id, precio_uf: precio, evaluado_at: new Date(ahora.getTime() - dias * 864e5).toISOString(), motor_version: v, precio_publicado: precio === 3000 ? 120000000 : precio * 40000, moneda_publicada: "CLP" });
   // 30-sep-2026: la carga inicial la hace un script; el cron solo sigue lo nunca evaluado y lo que cambió de
   // precio, en una ventana de 7 días. h (evaluado hace 8 días) y k (otra versión del motor) ya no vuelven.
   const ev2 = avisosEvaluables([fila("a"), fila("c", { lat: -33.47 }), fila("f", { scraped_at: "2026-09-20T00:00:00Z", lat: -33.49 }), fila("h", { lat: -33.5 }), fila("k", { lat: -33.51 }), fila("m", { lat: -33.52 }), fila("p", { scraped_at: "2026-09-25T00:00:00Z", lat: -33.53 })], 40000);
@@ -122,6 +125,33 @@ export function runAvisosTier(): { hard: number } {
   // el mismo precio y vistos en la ventana, los evaluados hace más tiempo primero.
   const viejos = avisosDeOtraVersion(ev2, [g("a", 3000, 1), g("c", 2000, 1, "v2"), g("h", 3000, 2, "v2"), g("k", 3000, 8, "v2"), g("f", 3000, 1, "v2")], "v3", ahora).map((x) => x.id);
   if (viejos.join(",") !== "k,h") F(`5 · los de otra versión del motor no son los que tocan, en su orden (${viejos.join(",")})`);
+
+  // ── 5b · el precio, en la moneda del aviso (02-dic-2026, decisión de Fabrizio) ──
+  // Antes se comparaba el precio en UF con 0,5 de tolerancia: un aviso en pesos con el mismo precio volvía a la cola cada vez que se
+  // movía la UF (≈ 96 % de lo que la noche reevaluaba el 02-dic-2026) y la cola de otra versión no avanzaba por m². Pesos contra
+  // pesos, UF contra UF; cambiar de moneda es cambiar; una fila sin el precio publicado cuenta como cambiada.
+  // Verificado EN ROJO por mutación (02-dic-2026): la fila vacía no cuenta · sin mirar la moneda · comparar como texto · pendientes u
+  // otra versión con la UF de antes · el evaluable sin su precio · la noche sin guardarlo · el cron sin leerlo (8 de 8 rojas).
+  const gp = (id: string, precio_publicado: number | null, moneda_publicada: string | null, precio_uf = 3000, v = "v3") => ({ aviso_id: id, precio_uf, evaluado_at: new Date(ahora.getTime() - 864e5).toISOString(), motor_version: v, precio_publicado, moneda_publicada });
+  const ev5 = avisosEvaluables([fila("q1"), fila("q2", { lat: -33.461, precio: 125000000 }), fila("q3", { lat: -33.462, moneda: "UF", precio: 3000 }), fila("q4", { lat: -33.463, moneda: "UF", precio: 3100 }), fila("q5", { lat: -33.464 }), fila("q6", { lat: -33.465 })], 40000);
+  const guard5 = [gp("q1", 120000000, "CLP", 2999.4), gp("q2", 120000000, "CLP"), gp("q3", 3000, "UF"), gp("q4", 3000, "UF"), gp("q5", 3000, "UF"), gp("q6", null, null)];
+  const pend5 = avisosPendientes(ev5, guard5, ahora).map((x) => x.id);
+  if (pend5.includes("q1")) F("5b · un aviso en pesos con el mismo precio y la UF de otro día queda pendiente");
+  if (!pend5.includes("q2")) F("5b · un aviso en pesos con otro precio no queda pendiente");
+  if (pend5.includes("q3") || !pend5.includes("q4")) F(`5b · un aviso en UF no se comporta como hoy: mismo precio fuera, otro precio dentro (${pend5.join(",")})`);
+  if (!pend5.includes("q5")) F("5b · un aviso que cambió de moneda no queda pendiente");
+  // El mismo número en otra moneda (verificado en rojo: sin mirar la moneda, q5 caía igual por el número).
+  if (!precioCambiado({ precioPublicado: 3000, monedaPublicada: "UF" }, { precio_publicado: 3000, moneda_publicada: "CLP" })) F("5b · el mismo número en otra moneda no cuenta como cambio de precio");
+  if (!pend5.includes("q6")) F("5b · una fila sin el precio publicado no queda pendiente");
+  const otra5 = avisosDeOtraVersion(ev5, guard5.map((x) => ({ ...x, motor_version: "v2" })), "v3", ahora).map((x) => x.id);
+  if (!otra5.includes("q1") || otra5.some((id) => id !== "q1" && id !== "q3")) F(`5b · la cola de otra versión no toma al que solo movió la UF, o toma a uno con el precio cambiado (${otra5.join(",")})`);
+  if (precioCambiado({ precioPublicado: 120000000, monedaPublicada: "CLP" }, { precio_publicado: "120000000.0", moneda_publicada: "CLP" })) F("5b · el precio leído de la base como texto no se compara como número");
+  const e5 = avisosEvaluables([fila("z")], 40000)[0];
+  if (e5?.precioPublicado !== 120000000 || e5?.monedaPublicada !== "CLP") F("5b · el aviso evaluable no lleva su precio y su moneda publicados");
+  const evC = sinComentarios(leer("src/lib/avisos/evaluar-aviso.ts"));
+  if (!/precio_publicado: a\.precioPublicado \?\? null,/.test(evC) || !/moneda_publicada: a\.monedaPublicada \?\? null,/.test(evC)) F("5b · la noche no guarda el precio y la moneda publicados en la fila");
+  const cronP = sinComentarios(leer("src/app/api/cron/evaluar-avisos/route.ts"));
+  if (!/select\("aviso_id, precio_uf, precio_publicado, moneda_publicada, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen"\)/.test(cronP)) F("5b · el cron no lee el precio publicado guardado");
   const cronV = sinComentarios(leer("src/app/api/cron/evaluar-avisos/route.ts"));
   // ⚠ ACTA (05-nov-2026, decisión de Fabrizio: la noche usa la edad real del edificio; tier EDAD-NOCHE) · la cola sale de los
   // evaluables CON la edad conocida (`conEdad`), no de `evaluables`: la regla es la misma —después de los pendientes, los de

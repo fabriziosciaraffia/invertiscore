@@ -150,8 +150,11 @@ export async function runArriendoBandaTier(): Promise<{ hard: number }> {
   // ── 4 · la cola, de mayor a menor m² ──
   {
     const ahora = new Date("2026-11-30T12:00:00Z");
-    const av = (id: string, m2: number) => ({ id, comuna: "Ñuñoa", lat: -33.45, lng: -70.6, precioUF: 3000, m2, dormitorios: 2, banos: 1, condicion: "usado" as const, direccion: null, fechaEntrega: null, antiguedadAnios: null, scrapedAt: "2026-11-29T12:00:00Z" });
-    const g = (id: string, dias: number) => ({ aviso_id: id, precio_uf: 3000, evaluado_at: new Date(ahora.getTime() - dias * 864e5).toISOString(), motor_version: "viejo" });
+    // ⚠ ACTA (02-dic-2026, decisión de Fabrizio: el precio se compara en la moneda del aviso; tier AVISOS §5b) · el aviso y la fila
+    // guardada llevan el mismo precio publicado (120 millones en pesos): sin él la fila contaría como precio cambiado y saldría de esta
+    // cola. El orden que se prueba no cambia.
+    const av = (id: string, m2: number) => ({ id, comuna: "Ñuñoa", lat: -33.45, lng: -70.6, precioUF: 3000, m2, dormitorios: 2, banos: 1, condicion: "usado" as const, direccion: null, fechaEntrega: null, antiguedadAnios: null, precioPublicado: 120000000, monedaPublicada: "CLP", scrapedAt: "2026-11-29T12:00:00Z" });
+    const g = (id: string, dias: number) => ({ aviso_id: id, precio_uf: 3000, evaluado_at: new Date(ahora.getTime() - dias * 864e5).toISOString(), motor_version: "viejo", precio_publicado: 120000000, moneda_publicada: "CLP" });
     const orden = avisosDeOtraVersion([av("chico-viejo", 40), av("grande", 180), av("medio-nuevo", 90), av("medio-viejo", 90)], [g("chico-viejo", 30), g("grande", 1), g("medio-nuevo", 2), g("medio-viejo", 9)], "nuevo", ahora).map((a) => a.id).join(",");
     if (orden !== "grande,medio-viejo,medio-nuevo,chico-viejo") F(`4 · la cola de otra versión no va de mayor a menor m² (y a igual m², la evaluada hace más tiempo): ${orden}`);
   }
