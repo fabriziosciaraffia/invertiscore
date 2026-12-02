@@ -593,3 +593,133 @@ Dentro de 150 m, el edificio cuya superficie (p10-p90 del edificio, ±15 %) y a�
 - cuántas noches tarda el relleno.
 
 **Pendiente:** que Claude aplique `20261208_activo_avisos.sql`. Hasta entonces el cron cierra sin trabajo.
+
+
+# Tercera vuelta (02-dic-2026): el cron en producción, el relleno y el año de Santiago
+
+## 1 · El merge y el cron en producción (verificado)
+
+- `claude/sii-fase0-parte2` llegó a master en `2e9fff2b` (fast-forward desde `99422d1d`, solo los commits autorizados). Deploy de producción `dpl_GsgSpyRsMp3A72RfbNkY2HM7GxkM` en READY.
+- `vercel crons ls` muestra `/api/cron/activo-avisos` a las `10 5 * * *` (05:10 UTC).
+- Corrida en seco en producción (`?dry=1`): respondió bien, 5 avisos en 7,4 s; el aviso de muestra (`00025e7a`) dio la misma rebaja del anexo 9 (3,8 %).
+- La vigía lo tiene: el cron está en `CRONS_VIGILADOS` (`src/lib/cron-heartbeat.ts`) del código desplegado, desde el 03-dic a las 05:10 UTC. **No miré el panel de /admin**: pide entrar como admin y no uso la cuenta de Fabrizio.
+- Nada se muestra: ni el mapa, ni el informe, ni la conversación leen las columnas nuevas. `sii_activo` sigue en `false`.
+
+## 2 · El relleno inicial (verificado)
+
+Una vez, en local, con la misma cadena del cron (`scripts/analisis/motor-nuevos/42-relleno-activo.ts`), en 8 procesos desde las 12:00 UTC. Escribió solo las 11 columnas del cron en `avisos_evaluados` y la fila del día en `activo_comparacion_diaria`. Dos procesos se cortaron por un `fetch failed` de la red local; les agregué reintentos y los volví a correr enteros (escribir dos veces el mismo aviso deja el mismo valor). Unos 41 minutos los primeros seis y 22 minutos los dos repetidos.
+
+| | Avisos |
+|---|---:|
+| Avisos de venta activos con evaluación | 21.527 |
+| **Con nivel** | **21.290** |
+| Sin nivel: sin arriendo guardado en la evaluación de la noche | 237 |
+| Sin nivel: error al escribir (sueltos, se reintentan solos la próxima noche) | 2 |
+
+**La fila de `activo_comparacion_diaria` (02-dic-2026):**
+
+```json
+{"fecha":"2026-12-02","version":"activo-2026-12-02","avisos":21290,"cambian":5265,
+ "por_nivel":{"usado|Comprar":4404,"usado|Ajustar":8742,"usado|No conviene":6593,"nuevo|Comprar":47,"nuevo|Ajustar":418,"nuevo|No conviene":1086},
+ "transiciones":{"Comprar → Comprar":3746,"Comprar → Ajustar":962,"Comprar → No conviene":1,
+                 "Ajustar → Ajustar":5272,"Ajustar → Comprar":695,"Ajustar → No conviene":671,
+                 "No conviene → No conviene":7007,"No conviene → Ajustar":2926,"No conviene → Comprar":10}}
+```
+
+(«Cambian» compara con el veredicto de hoy a pie 20 %: 5.265 de 21.290, el 24,7 %.)
+
+### Los totales al lado del anexo 9
+
+| Nivel | Relleno · usados | Anexo 9 (freno gradual) · usados | Relleno · nuevos | Anexo 9 (freno gradual) · nuevos |
+|---|---:|---:|---:|---:|
+| Comprar | 4.404 | 4.055 | 47 | 105 |
+| Ajustar | 8.742 | 8.331 | 418 | 1.093 |
+| No conviene | 6.593 | 6.558 | 1.086 | 3.511 |
+| **Total** | **19.739** | **18.944** | **1.551** | **4.709** |
+
+**Los usados se parecen; los nuevos son un tercio. La diferencia es casi toda de universo, no de la regla:**
+
+| Universo | Avisos |
+|---|---:|
+| En los dos | 20.229 |
+| Solo hoy (entraron desde el 01-dic) | 1.061 |
+| Solo en el anexo 9 | 3.424 (3.226 nuevos, 197 usados) |
+
+- **Los 3.226 nuevos que faltan son las unidades de obra nueva «reactivadas»** que el anexo 7 sumó desde `6-universo-completo.json`: unidades activas que la noche nunca evaluó. No están en `avisos_evaluados` ni en el listado de hoy con ese id, y el cron solo escribe en filas que la noche evaluó. **Es una diferencia de alcance del cron, no un error:** si se quieren esas unidades en la regla, primero tiene que evaluarlas la noche.
+- Los 197 usados que faltan se dieron de baja desde el 01-dic, y entraron 1.061.
+
+**En los 20.229 avisos de los dos, la regla da casi lo mismo:**
+
+| | Comprar | Ajustar | No conviene |
+|---|---:|---:|---:|
+| Usados, nivel del anexo 9 | 3.976 | 8.259 | 6.511 |
+| Usados, nivel del relleno | 4.079 | 8.336 | 6.331 |
+| Nuevos, nivel del anexo 9 | 22 | 379 | 1.082 |
+| Nuevos, nivel del relleno | 41 | 402 | 1.040 |
+
+- **Cambian de nivel 1.207 de 20.229 (6,0 %).** El g de empate se movió poco: mediana 0,06 puntos, p75 0,20, p90 0,50; 12.427 quedan a ±0,1.
+- **1.106 de los 1.207 cambian porque el g de empate se movió más de 0,1 punto**, no por el freno ni por los umbrales. Las causas, las mismas del ensayo: el arriendo es el guardado por la noche (el anexo lo calculaba en memoria), los caps de celda y la UF son los de hoy (el anexo usó los del 07-nov) y la noche reevaluó avisos entre el 01 y el 02-dic.
+- Hacia dónde: No conviene → Ajustar 449, Ajustar → No conviene 270, Ajustar → Comprar 254, Comprar → Ajustar 175, No conviene → Comprar 51, Comprar → No conviene 8. Sube algo más de lo que baja: Comprar en usados pasa de 3.976 a 4.079 (+2,6 %).
+
+**Conclusión:** la regla escrita por el cron reproduce el anexo 9 en los avisos que tiene. No hay que corregir nada antes de seguir; lo que queda abierto es si la obra nueva no evaluada debe entrar (decisión aparte).
+
+## 3 · Santiago: el año (medición, sin construir y sin llamadas a Google)
+
+### 3.1 · De 30 a todas las fallas
+
+No hay 200: **las fallas de Santiago son 193** (todos los avisos unidos por pin cuyo año de la ficha no calza ±2 con el del catastro). Las clasifiqué con criterios (`scripts/sii/santiago_anio.py clasificar`): la calle del título contra la del edificio del pin, la superficie contra el rango del edificio, el año repetido entre avisos del mismo pin, un edificio cercano con el año de la ficha. Contra las 30 a mano el clasificador coincide en 22: nunca llama «pin» a lo que a mano fue «año», pero deja como «sin determinar» 5 que a mano fueron «año».
+
+| Causa | Fallas | % |
+|---|---:|---:|
+| Año mal publicado | 99 | 51,3 % |
+| Pin mal puesto | 29 | 15,0 % |
+| Sin determinar | 65 | 33,7 % |
+
+- **El acierto real de la unión por pin queda entre 82,8 % (todo lo sin determinar es pin) y 94,7 % (todo es año).** Repartiendo lo sin determinar como en las 30 a mano, **≈ 89 %: se confirma.**
+- **Los errores del pin crecen con la distancia** (pin mal puesto sobre el total de fallas de cada tramo): ≤ 5 m 2 % de 40, 5-10 m 0 % de 8, 10-15 m 9 % de 34, 15-20 m 12 % de 34, 20-35 m 27 % de 77.
+
+### 3.2 · La regla candidata: usar el año del catastro
+
+Regla: si el pin cae a **U metros o menos** de un edificio del catastro y ese edificio tiene algún depto con la superficie del aviso (±5 %, mínimo ±2 m²), el aviso usa el año del catastro. Solo usados con pin (Santiago 6.237, Ñuñoa 2.259). «Cambia» = el aviso tenía 25 años supuestos o un año de la ficha a más de 2 años del catastro.
+
+| Umbral | Aplica (Santiago / Ñuñoa) | Cambia el año | De supuesto a año del catastro | Ficha distinta corregida |
+|---|---:|---:|---:|---:|
+| 5 m | 1.872 (1.329 / 543) | 1.603 | 1.241 | 44 |
+| **10 m** | **2.396 (1.774 / 622)** | **2.076 (1.474 / 602)** | **1.594** | **61** |
+| 15 m | 2.958 | 2.581 | 1.968 | 101 |
+| 20 m | 3.548 | 3.101 | 2.374 | 135 |
+| 35 m | 4.723 | 4.188 | 3.210 | 183 |
+
+**Cuántos cambian de nivel con la regla (umbral 10 m; `43-anio-catastro.ts`, la regla del activo dos veces por aviso, con la edad de hoy y con la del catastro):**
+
+| | Calculables | Cambian de nivel | % |
+|---|---:|---:|---:|
+| Santiago | 1.095 | 24 | 2,2 % |
+| Ñuñoa | 539 | 19 | 3,5 % |
+| **Total** | **1.634** | **43** | **2,6 %** |
+
+(De los 2.076 a los que cambia el año, 1.634 se pudieron calcular: el resto hoy no está activo o no tiene arriendo guardado.) Hacia dónde: No conviene → Ajustar 27, Ajustar → Comprar 8, Ajustar → No conviene 5, Comprar → Ajustar 3. **Mueve el nivel poco porque la regla del activo depende sobre todo del precio contra el valor del medio y del arriendo, no de la edad**; donde más pesa la edad es en el informe y en la proyección con depreciación.
+
+**Propuesta de umbral: 10 m.** Hasta 10 m el pin mal puesto es 1 de 48 fallas; desde 10 m sube a 9-27 %. A 10 m la regla le pone año a 1.594 avisos que hoy van con 25 años supuestos.
+
+### 3.3 · Los 584 pines de Santiago a más de 100 m de cualquier edificio
+
+483 usados y 101 nuevos; distancia mediana 151 m, p90 889 m, máxima 11,4 km. Caen en 316 puntos distintos: **210 avisos comparten 14 puntos con 5 avisos o más.**
+
+| Grupo | Avisos | Distancia mediana | Qué son |
+|---|---:|---:|---|
+| Pin genérico (punto compartido) | 207 | 142 m | El mismo punto para muchos avisos de calles distintas: el centro de un barrio o de una calle, no el edificio (115 usados) |
+| Pin aproximado (100-200 m) | 141 | 133 m | Corridos una o dos cuadras; el título suele nombrar una calle cercana |
+| Pin lejano sin explicación | 140 | 531 m | Bordes de la comuna (Metro Ñuble, Franklin) o lugares de otra comuna (Clínica Bupa, Recreo) |
+| Edificio sin punto | 58 | 159 m | El título nombra la calle de un edificio del catastro que no tiene punto: el pin puede estar bien |
+| Comuna mal puesta | 38 | 545 m | El aviso dice Santiago y el pin cae en otra comuna |
+
+**Propuesta: marcar como «ubicación aproximada»** el pin genérico, la comuna mal puesta y todo lo que esté a más de 200 m: **400 avisos** (210 en puntos compartidos por 5 o más, 223 a más de 200 m; la comuna mal puesta cae casi entera en el segundo). No el grupo «edificio sin punto» ni el de 100-200 m con calle cercana: ahí el pin sirve para el radio de 500 m. Una marca así no se guarda en `scraped_properties`: iría en una tabla propia. **No la propongo todavía como SQL**: primero hay que decidir qué hace la marca (sacar el aviso de los comparables por radio, o solo no usarle el año del catastro).
+
+## Verificado y supuesto (tercera vuelta)
+
+**Verificado:** el merge y el cron registrado; la corrida en seco en producción; el relleno y su fila del día; la comparación aviso por aviso con el anexo 9; las 193 fallas clasificadas; los conteos de la regla por umbral y los cambios de nivel a 10 m; los grupos de pines lejanos.
+
+**Supuesto:** el ≈ 89 % (reparte lo sin determinar como la muestra de 30); que los 2 «error al escribir» fueron sueltos.
+
+**Pendiente:** la primera noche del cron en Vercel (03-dic, 05:10 UTC): cuánto tarda, cuántos procesa y si cierra bien.
