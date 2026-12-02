@@ -13,7 +13,7 @@ Resguardos:
 - No corre en la franja de los crons pesados: 02:00 a 11:59 UTC todos los días, y los lunes hasta las 13:30 UTC (el semanal).
 - Credenciales (NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY) leídas del .env.local al ejecutar; no se imprimen.
 """
-import hashlib, json, math, os, sys, time, urllib.request, urllib.error
+import hashlib, http.client, json, math, os, sys, time, urllib.request, urllib.error
 from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
@@ -40,9 +40,13 @@ def entero(v):
     v = limpio(v)
     return None if v is None else int(v)
 
-def redondo(v, d):
+def redondo(v, d, maximo=None):
     v = limpio(v)
-    return None if v is None else round(float(v), d)
+    if v is None: return None
+    # Las columnas derivadas tienen un máximo (numeric(10,2) y (10,3)): un valor fuera de rango sale de un monto absurdo del archivo
+    # (5 ventas, todas 'alto_absoluto', 02-dic-2026) y queda nulo; la venta, su monto y su motivo se cargan igual.
+    if maximo is not None and abs(float(v)) >= maximo: return None
+    return round(float(v), d)
 
 def escribir(path, filas):
     with open(path, "w", encoding="utf-8") as f:
@@ -74,10 +78,10 @@ def preparar(out):
             "fecha_inscripcion": None if pd.isna(r.fi) else r.fi.date().isoformat(),
             "fecha_escritura": None if pd.isna(fe) else fe.date().isoformat(),
             "monto_pesos": entero(r.mp), "monto_uf": redondo(r.mu, 2), "uf_equiv": redondo(r.uf, 2), "sup_m2": redondo(r.sup_h, 1),
-            "uf_m2": redondo(r.uf_m2, 2), "clase": {"primera venta": "primera_venta", "reventa": "reventa"}.get(r.clase, "sin_clasificar"),
+            "uf_m2": redondo(r.uf_m2, 2, 1e8), "clase": {"primera venta": "primera_venta", "reventa": "reventa"}.get(r.clase, "sin_clasificar"),
             "con_estac_bodega": bool(limpio(r.con_zl) or False), "monto_incluye_estac_bodega": bool(limpio(r.carga_zl) or False),
-            "pares_nivel": r.pares_nivel, "pares_n": entero(r.pares_n), "pares_mediana_uf_m2": redondo(r.pares_mediana, 2),
-            "ratio_pares": redondo(r.ratio_pares, 3), "ratio_avaluo": redondo(r.ratio_avaluo, 3), "edificio_mixto": bool(limpio(r.edif_mixto) or False),
+            "pares_nivel": r.pares_nivel, "pares_n": entero(r.pares_n), "pares_mediana_uf_m2": redondo(r.pares_mediana, 2, 1e8),
+            "ratio_pares": redondo(r.ratio_pares, 3, 1e7), "ratio_avaluo": redondo(r.ratio_avaluo, 3, 1e7), "edificio_mixto": bool(limpio(r.edif_mixto) or False),
             "motivo": r.motivo if isinstance(r.motivo, str) else None,
             "motivos_todos": [m for m in MOTIVOS if bool(getattr(r, f"toca_{m}", False))], "reglas_version": REGLAS_VERSION,
         })
@@ -176,15 +180,21 @@ def cargar(out, env_path, solo=None, tanda=2000):
         print(f"{t}: {len(filas)} filas, desde la {desde}")
         for i in range(desde, len(filas), tanda):
             lote = filas[i:i + tanda]
-            for intento in range(3):
+            for intento in range(5):
                 try:
                     pedir(url, key, "POST", f"{t}?on_conflict={LLAVE[t]}", json.dumps(lote, ensure_ascii=False),
                           {"Prefer": "resolution=merge-duplicates,return=minimal"})
                     break
                 except urllib.error.HTTPError as e:
                     cuerpo = e.read().decode("utf-8")[:300]
-                    if e.code < 500 or intento == 2:
+                    if e.code < 500 or intento == 4:
                         raise SystemExit(f"{t}, tanda desde {i}: HTTP {e.code} {cuerpo}")
+                    time.sleep(5 * (intento + 1))
+                except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.HTTPException) as e:
+                    # Un corte de conexión (02-dic-2026: ConnectionResetError a los 366.000 deptos). El upsert es idempotente:
+                    # repetir la tanda no duplica.
+                    if intento == 4:
+                        raise SystemExit(f"{t}, tanda desde {i}: {type(e).__name__} tras 5 intentos; retoma con el mismo comando")
                     time.sleep(5 * (intento + 1))
             avance[t] = i + len(lote)
             json.dump(avance, open(avance_p, "w"))
