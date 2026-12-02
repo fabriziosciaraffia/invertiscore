@@ -213,8 +213,12 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
       || !/const historial = extras\.flatMap\(\(x, i\) => \(x\.quien === "yo" && extras\[i \+ 1\]\?\.quien === "franco" && extras\[i \+ 1\]\?\.estado === "listo" \? \[\{ q: x\.texto, a: extras\[i \+ 1\]\.texto \}\] : \[\]\)\)\.slice\(-4\);/.test(app11)
       || !/fetch\("\/api\/asesoria\/preguntar", \{[^;]*?body: JSON\.stringify\(\{ pregunta: q,[^}]*? hechas, historial,[^}]*\}\) \}\);/.test(app11)) F("11.1 · la pantalla no manda el hilo ni las preguntas ya hechas");
     // 3b y 5 · El paso dice si hay lista que mostrar; en «Dónde», las zonas se eligen con los botones o el mapa.
-    if (!/falta llenar Tus números/.test(textoPaso("numeros")) || !/falta llenar Tus números/.test(textoPaso("gancho")) || /falta llenar/.test(textoPaso("formula"))) F("11.3b · antes de Tus números no dice que falta llenarlos para mostrar deptos");
-    if (!/Por ahora las zonas se eligen con los botones o tocando el mapa/.test(textoPaso("donde")) || !/No digas que elegiste/.test(textoPaso("donde"))) F("11.5 · en «Dónde» puede parecer que Franco eligió comunas");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2.1, punto 10): «Tus números» ya no existe en el chat de la v2 (son preguntas del hilo).
+    // La regla sigue: antes de terminar las preguntas, si pide ver deptos, dice que se los muestra al terminarlas.
+    if (!/al terminar las preguntas/.test(textoPaso("numeros")) || !/al terminar las preguntas/.test(textoPaso("gancho")) || /al terminar las preguntas/.test(textoPaso("formula")) || /Tus números/.test(textoPaso("numeros"))) F("11.3b · antes de terminar las preguntas no dice que los deptos se muestran al terminarlas");
+    // ⚠ ACTA v2.1 (02-dic-2026, punto 12): la línea de «Dónde» da la salida —«Cerca del metro» o una comuna en los botones, o el mapa—
+    // en vez de solo decir cómo se eligen las zonas. La regla sigue: Franco no elige ni marca comunas.
+    if (!/Por ahora yo no cambio la búsqueda: elige «Cerca del metro» o una comuna en los botones, o toca el mapa/.test(textoPaso("donde")) || !/No digas que elegiste/.test(textoPaso("donde"))) F("11.5 · en «Dónde» puede parecer que Franco eligió comunas");
     // 4 y 6 · Sin repetir datos ya dichos; orden natural.
     if (!/No repitas un dato que ya dijiste en esta conversación/.test(REGLAS_FRANCO) || !/«Lo habitual es 80 %»/.test(REGLAS_FRANCO)) F("11.4 · el prompt no pide no repetir datos ni el orden natural");
     // 4 · En código, no solo en el prompt (recorrido del 01-dic-2026: «UF 724» y «5,9 %» volvieron dos veces): una cifra que Franco

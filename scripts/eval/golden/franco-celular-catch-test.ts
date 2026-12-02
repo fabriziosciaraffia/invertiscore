@@ -204,12 +204,15 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     const casos: Array<[string, number, string, boolean]> = [["30 millones", 30_000_000, "$", true], ["850 UF", 850, "UF", true], ["uf 850", 850, "UF", true], ["2,5 millones", 2_500_000, "$", true], ["150 mil", 150_000, "$", true], ["$2.500.000", 2_500_000, "$", false]];
     for (const [t, v, u, p] of casos) { const r = lm(t); if (!r || r.valor !== v || r.unidad !== u || r.conPalabras !== p) F(`5.6 · «${t}» no se entiende como ${u} ${v}`); }
     if (lm("¿y si tengo deudas?") !== null || lm("no sé") !== null) F("5.6 · una duda se toma como un monto");
-    if (Rec.confirmarMonto(30_000_000, "$") !== "Anoto $30.000.000." || !/confirmarMonto\(/.test(app)) F("5.6 · Franco no confirma el monto dicho con palabras");
+    // ACTA v2.1 (02-dic-2026, punto 2): la confirmación ya no es un mensaje aparte que agrega la pantalla (confirmarMonto en asesoria.tsx):
+    // es el acuse al comienzo de la pregunta siguiente (recorrido.ts › acuseDe), y lo vigila §13.5. Acá queda el texto y su uso en el acuse.
+    if (Rec.confirmarMonto(30_000_000, "$") !== "Anoto $30.000.000." || !/confirmarMonto\(n\.montos\.pie, "UF"\)/.test(leer("src/lib/asesoria/recorrido.ts"))) F("5.6 · Franco no confirma el monto dicho con palabras");
     // 5.7 · El pie en $ se guarda en UF; «abc» cambia a letras para una duda.
     const r7 = Rec.aplicarMonto({ ...Est.ESTADO_INICIAL, numeros: {} }, "pie", 30_000_000, "$", uf);
     if (!r7.ok || r7.e.numeros.montos?.pie !== 750) F("5.7 · el pie en pesos no se guarda en UF (30.000.000 / 40.000 = UF 750)");
     if (!/aria-label=\{K\.abcAria\}/.test(app) || !/inputMode=\{modoCampo === "num" \? "numeric" : "text"\}/.test(app)) F("5.7 · el campo no tiene «abc» para escribir una duda o no abre el teclado numérico");
-    // 5.8 · Una duda: Franco responde y repite la pregunta (el hilo es puro: armarHilo).
+    // 5.8 · El hilo (puro: armarHilo). ACTA v2.1 (02-dic-2026, punto 1): después de una duda el hilo YA NO repite la pregunta del guion (la
+    // repetía mientras Franco seguía escribiendo); la vuelta es un mensaje propio que la pantalla agrega al cerrarse la duda (§12).
     if (typeof Rec.armarHilo !== "function") F("5.8 · no existe armarHilo (el hilo de mensajes)");
     else {
       const eR: any = { ...Est.ESTADO_INICIAL, experiencia: "primera", objetivo: "ambas", lupa: "prefiero", numeros: { tipoRenta: "contrato" } };
@@ -218,7 +221,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       if (ult0?.tipo !== "franco" || ult0.clave !== "renta" || h0.filter((x: any) => x.tipo === "yo").length !== 2) F("5.8 · el hilo no termina en la pregunta en curso con las respuestas antes");
       const h1 = Rec.armarHilo(eR, [{ id: 1, ancla: 2, pos: "antes" }]);
       const ult1 = h1[h1.length - 1], penult = h1[h1.length - 2];
-      if (penult?.tipo !== "extra" || ult1?.tipo !== "franco" || ult1.clave !== "renta" || !ult1.repetida) F("5.8 · después de una duda Franco no repite la pregunta");
+      if (ult1?.tipo !== "extra" || penult?.tipo !== "franco" || penult.clave !== "renta") F("5.8 · la duda no va después de la pregunta en curso");
       const hC = Rec.armarHilo(e5, []);
       if (!hC.some((x: any) => x.tipo === "resultado") || hC[hC.length - 1]?.tipo !== "cierre" || hC.findIndex((x: any) => x.tipo === "resultado") < hC.findIndex((x: any) => x.tipo === "yo" && x.clave === "preaprobado")) F("5.8 · la tarjeta del resultado no va después de la preaprobación o el cierre no va al final");
     }
@@ -421,6 +424,126 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/!plusvalia && !analisis && !esconde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(leer("src/lib/franco-conversa/turno.ts"))) F("11.5 · el turno no pide otra versión cuando suena a que esconde algo");
     if (TUx.sinPlusvaliaComuna?.("Rinde 5,8 %. Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") !== `Rinde 5,8 %. ${PRx.PLUSVALIA_SIN_COMUNA}`) F("11.5 · la frase de la plusvalía no queda tal cual cuando el modelo la invierte");
     if (typeof TUx.sinRespuestaFirme !== "function" || TUx.sinRespuestaFirme(PRx.PLUSVALIA_SIN_COMUNA ?? "") || TUx.sinRespuestaFirme("Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") || !TUx.sinRespuestaFirme("Para eso no tengo una respuesta firme.") || !/const sinRespuesta = !ambigua && sinRespuestaFirme\(json\.respuesta\);/.test(leer("src/lib/franco-conversa/turno.ts"))) F("11.5 · la frase de la plusvalía saca el botón del equipo y se anota como pregunta sin respuesta");
+    // ═══ v2.1 (02-dic-2026, correcciones tras la prueba de Fabrizio en su teléfono). Cada sección se escribió EN ROJO antes de su código. ═══
+    // ── 12 · UN SOLO HILO, UN TURNO A LA VEZ (punto 1) ──
+    const eT: any = { ...Est.ESTADO_INICIAL, experiencia: "primera", objetivo: "ambas", lupa: "prefiero", numeros: { tipoRenta: "contrato" } };
+    // 12.1 · Una duda no trae la pregunta del guion detrás: el hilo termina en lo que dijo Franco de la duda (la vuelta es un mensaje propio).
+    const h12 = typeof Rec.armarHilo === "function" ? Rec.armarHilo(eT, [{ id: 1, ancla: 2, pos: "antes" }, { id: 2, ancla: 2, pos: "antes" }]) : [];
+    if (h12[h12.length - 1]?.tipo !== "extra" || h12.some((x: any) => x.repetida)) F("12.1 · después de una duda el hilo repite solo la pregunta del guion (aunque Franco siga escribiendo)");
+    // 12.2 · Cuándo se cierra una duda: la respuesta llegó entera y no termina preguntándole algo a la persona ni ofrece opciones.
+    if (typeof Rec.dudaCerrada !== "function") F("12.2 · no existe dudaCerrada (cuándo se cierra una duda)");
+    else {
+      if (!Rec.dudaCerrada({ texto: "Sí: el pie puede ser en UF o en pesos.", opciones: [] })) F("12.2 · una respuesta afirmativa no cierra la duda");
+      if (Rec.dudaCerrada({ texto: "Depende del banco. ¿Tu renta es con contrato?", opciones: [] }) || Rec.dudaCerrada({ texto: "¿Qué quieres saber?", opciones: ["a", "b"] })) F("12.2 · una respuesta que termina en pregunta (o con opciones) cierra la duda y el guion no espera");
+      if (Rec.dudaCerrada({ texto: "Sí. ¿Seguimos?", opciones: [] }) !== false) F("12.2 · «¿Seguimos?» al final no deja la duda abierta");
+    }
+    // 12.3 · La vuelta: una frase corta que repite la pregunta, sin el acuse anterior («Bien, partimos de cero»).
+    if (typeof Rec.reencauce !== "function") F("12.3 · no existe reencauce (la vuelta al guion)");
+    else {
+      if (Rec.reencauce("pie", eT) !== "Volvamos a lo del pie: ¿cuánto tienes hoy?") F("12.3 · la vuelta al pie no es «Volvamos a lo del pie: ¿cuánto tienes hoy?»");
+      if (/partimos de cero/i.test(Rec.reencauce("tipoRenta", eT)) || !/^Volvamos a /.test(Rec.reencauce("tipoRenta", eT))) F("12.3 · la vuelta repite el acuse anterior");
+      for (const k of ["experiencia", "tipoRenta", "renta", "compra", "renta2", "tipoRenta2", "edad", "pie", "plataPie", "financiamiento", "deudas", "preaprobado", "donde", "plata"]) if (!/^Volvamos a .+\?$/.test(Rec.reencauce(k, eT) ?? "")) F(`12.3 · «${k}» no tiene su vuelta`);
+    }
+    // 12.4 · La pantalla: con la duda abierta (o mientras Franco escribe) se va la forma de la pregunta y queda solo el campo neutro; la vuelta
+    // se agrega como mensaje cuando la duda se cierra; al subir en el hilo, las opciones no se ven.
+    const ap = sinComentarios(app);
+    if (!/const enCharla = /.test(ap) || !/enCharla \? <>\{conCharla && <CampoDuda /.test(ap)) F("12.4 · con la duda abierta la pantalla sigue mostrando las opciones o el campo del monto");
+    if (!/dudaCerrada\(\{ texto: m\.visible, opciones: m\.opciones \?\? \[\] \}\)/.test(ap) || !/\? reencauce\(kk, ahora\)/.test(ap)) F("12.4 · al cerrarse la duda Franco no vuelve con la pregunta como mensaje nuevo");
+    if (!/!alFondo/.test(ap) || !/onScroll=\{alMoverHilo\}/.test(ap)) F("12.4 · al subir en el hilo las opciones de la pregunta pendiente siguen a la vista");
+    if (!/key=\{`\$\{pregunta\.clave\}\$\{cambio \? "-c" : ""\}-\$\{vueltas\}`\}/.test(ap)) F("12.4 · al volver a una pregunta de monto el campo no vuelve solo al modo numérico");
+    // 12.5 · Un solo Franco: las respuestas de la charla con la misma burbuja que el guion (sin color propio).
+    const cssA = leer("src/app/explorar/asesoria/asesoria.css");
+    if (/\.as-charla-par[^{]*\.as-bf[^{]*\{[^}]*(background|color|border)/.test(cssA) || /\[data-asesoria="charla-respuesta"\][^{]*\{[^}]*(background|color)/.test(cssA)) F("12.5 · las respuestas de la charla tienen otro color que el guion");
+
+    // ── 13 · EL ACUSE DE RECIBO (punto 2) ──
+    const r13 = Rec.aplicarMonto({ ...eT, numeros: { ...eT.numeros, renta: "r3", compra: "solo", edad: "e2", montos: { renta: 2_500_000, edad: 35 } } }, "pie", 33_000_000, "$", 41_454, "$33.000.000");
+    if (!r13.ok) F("13 · el pie en pesos no se acepta");
+    else {
+      if (r13.e.numeros.montos?.pie !== 796) F("13.1 · el pie en pesos no se guarda en UF (33.000.000 / 41.454 = UF 796)");
+      if (Rec.textoRespuesta("pie", r13.e) !== "$33.000.000") F("13.1 · el mensaje de la persona no muestra el pie en pesos, como lo escribió");
+      if (!/^Perfecto, unas UF 796\. ¿Cuánto te financia el banco\?/.test(Rec.preguntaDe("financiamiento", r13.e).texto)) F("13.2 · Franco no acusa recibo del pie en UF antes de preguntar («Perfecto, unas UF 796.»)");
+      if (/Perfecto/.test(Rec.reencauce?.("financiamiento", r13.e) ?? "Perfecto")) F("13.3 · la vuelta repite el acuse");
+      const r13b = Rec.aplicarMonto({ ...r13.e, numeros: { ...r13.e.numeros, financiamiento: 80 } }, "deudas", 0, "$", 41_454, "$0");
+      if (!r13b.ok || !/^Bien, sin otras deudas\. /.test(Rec.preguntaDe("preaprobado", r13b.e).texto) || Rec.textoRespuesta("deudas", r13b.e) !== "Ninguna") F("13.4 · sin deudas Franco no lo acusa («Bien, sin otras deudas.»)");
+      const r13c = Rec.aplicarMonto(eT, "renta", 2_500_000, "$", 41_454, "2,5 millones");
+      if (!r13c.ok || Rec.textoRespuesta("renta", r13c.e) !== "2,5 millones" || !/^Anoto \$2\.500\.000\. /.test(Rec.preguntaDe("compra", r13c.e).texto)) F("13.5 · dicho con palabras, la burbuja no dice lo que escribió o Franco no confirma el monto");
+      if (/^Perfecto|^Anoto|^Bien/.test(Rec.preguntaDe("compra", Rec.aplicarMonto(eT, "renta", 2_500_000, "$", 41_454, "$2.500.000").e).texto)) F("13.6 · Franco acusa recibo de un monto escrito en cifras, sin que aporte nada");
+    }
+    if (!/aplicarMonto\(e, k, r\.valor, r\.unidad, agregados\?\.uf \?\? null, r\.texto\)/.test(ap)) F("13 · la pantalla no guarda lo que escribió la persona");
+
+    // ── 14 · EL RITMO (punto 3) ──
+    if (typeof Rec.pausaDe !== "function") F("14 · no existe pausaDe (el tiempo de «escribiendo» del guion)");
+    else if (!(Rec.pausaDe("Sí.") >= 500 && Rec.pausaDe("x".repeat(140)) > Rec.pausaDe("Sí.") && Rec.pausaDe("x".repeat(2000)) <= 1800)) F("14 · la pausa no crece con el largo o no tiene tope");
+    if (!/const escribiendoGuion = /.test(ap) || !/escribiendoGuion \? null : /.test(ap)) F("14 · mientras Franco escribe una pregunta del guion se ve la forma de responder");
+
+    // ── 15 · LA BIENVENIDA, ELEGIR COMUNAS Y LO QUE SIGUE DESPUÉS DEL CIERRE (puntos 4, 5 y 6) ──
+    if (!/lista=\{!compartido\}/.test(exp)) F("15.1 · la bienvenida (01) no aparece al entrar al mapa");
+    if (!/\{ todas: true, comunas: comunasElegidas, conteos: porComuna \?\? undefined \}/.test(ap)) F("15.2 · eligiendo comunas el número se ve solo en las ya elegidas");
+    const mp15 = sinComentarios(leer("src/app/explorar/mapa-explorar.tsx"));
+    if (!/cederNombresAlNumero\(dRef, conteosRef\.current/.test(mp15) || !/dRef\.nombres = dRef\.nombres\.filter\(/.test(mp15) || !/lugarNombre\.get\(/.test(mp15)) F("15.2 · el número de la comuna se monta sobre el nombre del mapa en vez de reemplazarlo");
+    if (!/elegidas\.has\(c\.n\) \? ESTILO_NUMERADOS\.etiqueta : ESTILO_NUMERADOS\.etiquetaOtra/.test(mp15)) F("15.2 · la comuna elegida no se distingue de las otras");
+    if (typeof Rec.opcionesCierre !== "function") F("15.3 · no existe opcionesCierre");
+    else {
+      const ids = (o: any) => Rec.opcionesCierre(o).map((x: any) => x.id).join();
+      if (ids({ hayDeptos: true, tresVistos: false }) !== "tres,cambiar" || ids({ hayDeptos: true, tresVistos: true }) !== "cambiar" || ids({ hayDeptos: false, tresVistos: false }) !== "cambiar") F("15.3 · «Muéstrame los 3 mejores» se vuelve a ofrecer después de mostrarlos");
+    }
+    if (!/opcionesCierre\(\{ hayDeptos: !!calzan && calzan\.length > 0, tresVistos: tres != null \}\)/.test(ap)) F("15.3 · la pantalla no usa opcionesCierre con los 3 ya vistos");
+    if (VP.VISTA_COPY?.tresLinea !== "Estos son tus 3 mejores. Toca uno para verlo, o pregúntame por cualquiera.") F("15.4 · en la 07 Franco no dice «Estos son tus 3 mejores…»");
+    const bloqueTres = (ap.split('data-asesoria="tres"')[1] ?? "").split("abajoPieza = (")[0];
+    if (!/data-asesoria="abrir-chat"/.test(bloqueTres) || !/VISTA_COPY\.tresLinea/.test(bloqueTres)) F("15.4 · en la 07 no hay forma de volver al chat (sin asa ni la línea de Franco)");
+    if (!/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: tres \? "tres" : "mapa" \}\)\);/.test(ap)) F("15.4 · desde el chat, «Ver el mapa» no vuelve a los 3 mejores");
+    if (VP.VISTA_COPY?.ofrecerTres == null || !/VISTA_COPY\.ofrecerTres/.test(ap) || !/ofrecer \? <FilaOpciones ops=\{\[\{ id: "tres", texto: K\.cierre\.tres \}\]\}/.test(ap)) F("15.5 · al llegar al mapa con sus deptos Franco no ofrece de inmediato los 3 mejores");
+
+    // ── 16 · EL PANEL DE FILTROS PARTE DEL ESTADO REAL (punto 9) ──
+    if (typeof VP.contarPanel !== "function") F("16.1 · no existe contarPanel");
+    else {
+      const g = VP.BASE_ASESORIA;
+      const c16 = (f: any) => VP.contarPanel(f, { comunasPerfil: ["Ñuñoa"], nPerfil: 63, contarTodos: () => 18_904, contarDentro: () => 18 });
+      if (c16(g) !== 63) F("16.1 · con sus deptos en pantalla el panel cuenta todo el mapa (18.904) en vez de sus 63");
+      if (c16({ ...g, tipologias: ["2"] }) !== 18) F("16.1 · un filtro dentro del perfil no cuenta sobre sus deptos");
+      if (c16({ ...g, comunas: ["Macul"] }) !== 18_904) F("16.1 · fuera del perfil el panel no cuenta el mapa de siempre");
+    }
+    if (!/contarTodos=\{contarPanel\}/.test(exp)) F("16.2 · el panel de filtros no cuenta con el estado del perfil");
+
+    // ── 17 · CÓMO LO CALCULÉ, LOS TEXTOS Y LO QUE SABE EL CHAT (puntos 8, 10 y 11) ──
+    const nota = Rec.CHAT_COPY?.calculo?.nota;
+    if (typeof nota !== "function") F("17.1 · no está la nota de «Cómo lo calculé»");
+    else {
+      const capP: any = { plazo: 30, tasaPct: 4.1, limita: "pie", cargaMaxPct: 40, deudasCLP: 0 };
+      const nP = nota(capP, "4,1"), nR = nota({ ...capP, limita: "renta" }, "4,1"), nD = nota({ ...capP, limita: "deudas", deudasCLP: 200_000 }, "4,1");
+      if (!/manda tu pie/i.test(nP) || !/manda tu renta/i.test(nR) || !/mandan tus deudas/i.test(nD)) F("17.1 · la nota no dice qué límite manda (la renta o el pie)");
+      if ([nP, nR, nD].some((t: string) => !/25 %/.test(t) || !/40 %/.test(t))) F("17.1 · la nota no dice el mismo criterio que el chat (dividendo hasta 25 %, todas las deudas hasta 40 %)");
+      if (/dividendo[^.]*de hasta 40 %/.test(nP + nR + nD)) F("17.1 · la nota sigue diciendo dividendo de hasta 40 %");
+    }
+    if (!/limita === "pie" \? Q\.conPie\(cap\.financiamiento\) : Q\.conRenta\(cap\.rentaCLP\)/.test(ap)) F("17.1 · con el pie mandando, la fila del banco dice «Con tu renta»");
+    const cop = JSON.stringify(Rec.CHAT_COPY ?? {}) + JSON.stringify(Rec.preguntaDe?.("compra", Est.ESTADO_INICIAL) ?? {}) + JSON.stringify(Rec.ETIQUETA_CAMBIO ?? {}) + JSON.stringify(Rec.preguntaDe?.("renta2", Est.ESTADO_INICIAL) ?? {});
+    if (/[Ss]um(o|ar|a) (una |la |su )?renta/.test(cop) || !/[Cc]omplement/.test(cop)) F("17.2 · se sigue diciendo «sumar renta» en vez de «complementar renta»");
+    const datosC = leer("src/lib/franco-conversa/datos-servidor.ts") + Prompt.textoPaso("numeros");
+    if (/Tus números/.test(datosC) || !/al terminar las preguntas/.test(datosC)) F("17.3 · el chat todavía nombra «Tus números» (o no dice que lo calcula al terminar las preguntas)");
+    if (/manda lo que te apruebe tu banco/i.test(leer("src/lib/franco-conversa/criterio-de-franco.md")) || !/lo que vale es lo que te apruebe tu banco/i.test(leer("src/lib/franco-conversa/criterio-de-franco.md"))) F("17.4 · el criterio dice «manda lo que te apruebe tu banco» (se lee como una orden)");
+    if (!/solos != null && solos !== n \? Q\.solos\(solos\) : null/.test(ap)) F("17.5 · «N se pagan solos» se muestra igual al total");
+    if (/<HojaRegistro pedido=\{registro\.pedido\}/.test(exp) && !/if \(motivo === "analizar" && pin && cuentaDeChat\)/.test(exp)) F("17.6 · la tarjeta del mapa abre la hoja de registro de antes y no la hoja 08");
+    // 17.8 · «Arriendo y flujo al mes» no se parte en tres líneas en el panel del PC: el rótulo no se corta y el valor baja entero.
+    const css178 = leer("src/app/explorar/asesoria/asesoria.css");
+    if (!/\.as-tres-flujo span \{ white-space: nowrap; \}/.test(css178) || !/\.as-tres-flujo \{ display: flex; flex-wrap: wrap;/.test(css178)) F("17.8 · el rótulo del flujo se parte en el panel del PC");
+    // 17.9 · La barra de los 3 mejores (07) va en columna: el asa, la línea de Franco y el campo, uno bajo otro. En fila, la línea se
+    // apretaba en una columna de una palabra por renglón (revisión en el navegador, 02-dic-2026).
+    if (/\.as-barra-tres \{[^}]*flex-direction: row/.test(css178) || !/\.as-barra-tres \{ position: static; \}/.test(css178)) F("17.9 · la barra de los 3 mejores va en fila y aprieta la línea de Franco");
+    // 17.10 · El «%» no queda solo al inicio de una línea: en el guion y en las respuestas de Franco, espacio que no se corta.
+    if (!/const sinCortePct = \(t: string\) => t\.replace\(\/\(\\d\) %\/g, "\$1 %"\);/.test(ap) || !/data-asesoria=\{`q-\$\{it\.clave\}`\}>\{sinCortePct\(it\.texto\)\}/.test(ap) || !/\{sinCortePct\(x\.texto\) \|\| C\.charla\.escribiendo\}/.test(ap)) F("17.10 · el «%» se corta de su número en el chat");
+    // ── 18 · PREGUNTAS QUE PIDEN CAMBIAR LA BÚSQUEDA (punto 12) ──
+    const Est18 = await import("../../../src/lib/franco-conversa/estaciones") as unknown as Record<string, any>;
+    const m18 = Est18.estacionesNombradas?.("mejor muéstrame deptos cercanos a estación Matta línea 3") ?? [];
+    if (m18.length !== 1 || m18[0].nombre !== "Matta" || !m18[0].operando || m18[0].comuna !== "Santiago") F("18.1 · el chat no sabe que Matta (Línea 3) está operando y en Santiago");
+    else if (!/en operación \(Línea 3\), en la comuna de Santiago, fuera de las comunas que eligió \(Ñuñoa\)\.$/.test(Est18.lineaEstacion(m18[0], ["Ñuñoa"]))) F("18.1 · el chat no dice que la estación queda fuera de la comuna elegida");
+    if ((Est18.estacionesNombradas?.("¿conviene un depto con buena luz?") ?? [1]).length !== 0) F("18.1 · una pregunta sin estación trae estaciones");
+    const ds18 = leer("src/lib/franco-conversa/datos-servidor.ts");
+    if (!/deptos_de_su_tarjeta: /.test(ds18) || !/const tarjeta = enCierre && calzan \? \{ n: calzan\.length, lugar: lugarDelPerfil\(e\.donde\) \} : null;\s+const r = await fetch\("\/api\/asesoria\/preguntar"[^;]*vistas: charla\.length, tarjeta \}\) \}\);/.test(ap) || !/convienen en total, sin mirar su tope/.test(ds18)) F("18.2 · las cifras del chat no son las de la tarjeta (o la de la comuna no dice qué cuenta)");
+    if (/cap rate mediano/.test(ds18) || !/SIN JERGA: no digas «cap rate»/.test(PRx.REGLAS_FRANCO ?? "")) F("18.3 · el chat dice «cap rate»");
+    if (!/OTRA BÚSQUEDA: .*nunca lo dejes sin salida.*«Cerca del metro».*«Dónde busco»/.test(PRx.REGLAS_FRANCO ?? "")) F("18.4 · si pide otra búsqueda, Franco no ofrece una salida");
+    // 17.7 · Privacidad de la hoja de la cuenta: a Meta solo el Lead del correo (como la hoja de registro), nunca las respuestas del chat.
+    const leads = cuentaTsx.match(/avisarLead\([^)]*\)/g) ?? [];
+    if (leads.length !== 1 || leads[0] !== 'avisarLead(c, "explorar", "E")' || /metaTrack|fbq|espejarMeta/.test(cuentaTsx)) F("17.7 · la hoja de la cuenta manda a Meta algo más que el Lead del correo");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

@@ -96,10 +96,9 @@ import { FLUJO_COPY } from "@/lib/invierte-v2/flujo";
 import { SUMAR_COPY, urlSumar } from "@/lib/invierte-v2/base";
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import "./explorar.css";
-import { PARAM_ASESORIA, SIN_ASESORIA, type AccesoAsesoria } from "@/lib/asesoria/acceso";
-import { MIRO_MOVIMIENTOS, MIRO_MS, MIRO_TARJETAS } from "@/lib/asesoria/estado";
+import { SIN_ASESORIA, type AccesoAsesoria } from "@/lib/asesoria/acceso";
 import type { FiltroAsesoria } from "./asesoria/asesoria";
-import { BASE_ASESORIA, filtrosPerfilDelChat, vistaPerfil } from "@/lib/asesoria/vista-perfil";
+import { BASE_ASESORIA, contarPanel as contarPanelPerfil, filtrosPerfilDelChat, vistaPerfil } from "@/lib/asesoria/vista-perfil";
 import { MenuCuentaFranco } from "@/components/chrome/HeaderFranco";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { hrefEntrar } from "@/lib/entrar/entrada";
@@ -332,6 +331,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [pinTres, setPinTres] = useState<{ id: string; t: number } | null>(null);
   // «Ver este depto» sin cuenta (lámina 08): la hoja de la cuenta, con el perfil del chat.
   const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
+  const [cuentaDeChat, setCuentaDeChat] = useState<{ asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
   const [aireAsesoria, setAireAsesoria] = useState<{ abajo: number; derecha: number } | null>(null);
   // Quitar el filtro del perfil desde el botón Filtros, con la hoja cerrada (F22): la asesoría lo apaga hasta «Retomar».
   const [quitarAsesoria, setQuitarAsesoria] = useState(0);
@@ -342,15 +342,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // ASESORÍA E2 (30-nov-2026): la hoja abierta (en el teléfono la barra se esconde) y si ya tiene Mi perfil de inversión.
   const [hojaAsesoria, setHojaAsesoria] = useState(false);
   const [tienePerfil, setTienePerfil] = useState(perfilInversion);
-  const [miro, setMiro] = useState({ tarjetas: 0, movimientos: 0, veinte: false });
-  useEffect(() => {
-    if (!asesoria.habilitada) return;
-    // Desde /deptos (`?asesoria=1`) la burbuja sale de entrada: esa puerta ya era la de quien busca qué comprar.
-    if (new URLSearchParams(window.location.search).get(PARAM_ASESORIA) === "1") setMiro((m) => ({ ...m, tarjetas: MIRO_TARJETAS }));
-    const t = window.setTimeout(() => setMiro((m) => ({ ...m, veinte: true })), MIRO_MS);
-    return () => window.clearTimeout(t);
-  }, [asesoria.habilitada]);
-  const yaMiro = miro.tarjetas >= MIRO_TARJETAS || (miro.veinte && miro.movimientos >= MIRO_MOVIMIENTOS);
+  // «CUANDO YA MIRÓ» SE RETIRÓ (v2.1, 02-dic-2026): solo decidía cuándo aparecía «Ver en lista», y la lista sale siempre.
   // El encuadre con la asesoría: se reencuadra al abrir la hoja y cuando cambian los que calzan; en «Dónde» queda quieto.
   // En «Dónde», quieto mientras se tocan comunas, pero con lo que tapa la hoja: al llegar (o al volver de conversar) se encuadra una vez
   // con su media altura, no con la de antes (Franco en celular, 01-dic-2026: llegaba mostrando media Sudamérica).
@@ -713,6 +705,17 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     const a = contar(f), b = contarNegociados(f), c = contarNo(f);
     return a == null || b == null || c == null ? null : a + b + c;
   }, [contar, contarNegociados, contarNo]);
+  /** «Ver N deptos» con el perfil del chat puesto (v2.1, punto 9): parte de sus deptos, no del mapa entero (vista-perfil.ts › contarPanel). */
+  const contarPanel = useCallback((f: FiltrosPortal): number | null => {
+    const ids = filtroAsesoria?.ids, perfil = filtroAsesoria?.perfil;
+    if (!ids || !perfil) return contarTodos(f);
+    return contarPanelPerfil(f, {
+      comunasPerfil: perfil.comunas,
+      nPerfil: comprarBase.reduce((n, p) => n + (ids.has(p.avisoId) ? 1 : 0), 0),
+      contarTodos,
+      contarDentro: (g) => { const u = universoPara(g, universosRef.current); return u ? filtrar(u, g).filter((p) => ids.has(p.avisoId) && !caidos.includes(p.avisoId)).length : null; },
+    });
+  }, [filtroAsesoria, comprarBase, contarTodos, universoPara, caidos]);
   /** LA DISTRIBUCIÓN DIBUJADA DE UNA BARRA (25-nov-2026, lámina 6): los deptos de las tres clases que pasan los OTROS filtros, por
    *  tramo de esa barra (sin su propio rango: la barra muestra todo lo que hay a los lados). Null si falta el universo. */
   const distribucion = useCallback((f: FiltrosPortal, barra: BarraPanel): number[] | null => {
@@ -770,6 +773,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // ── LA HOJA DE REGISTRO (sin cuenta) ──
   /** Abre la hoja con lo que se tocó. El perfil nace del pin (o, en «Avísame», de los filtros); al terminar, se hace eso. */
   function pedirRegistro(motivo: MotivoRegistro, pin: PinMapa | null, extra: { orden?: OrdenPortal; filtros?: FiltrosPortal } = {}) {
+    // Con el perfil del chat listo (v2.1, punto 11), abrir un depto desde la tarjeta del mapa usa la hoja 08, la misma de «Ver este depto».
+    if (motivo === "analizar" && pin && cuentaDeChat) { void import("./asesoria/hoja-cuenta"); setCuentaDepto({ pin, ...cuentaDeChat }); return; }
     const f = extra.filtros ?? filtros;
     setRegistro({ pedido: { motivo, pin, ...(extra.orden ? { orden: extra.orden } : {}) }, filtros: f, orden });
     posthog?.capture(EVENTOS_ABIERTO.registroAbierto, { motivo, aviso_id: pin?.avisoId ?? null, modalidad: f.modalidad, llegada_explorar: origen });
@@ -798,7 +803,6 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     // LOS 3 MEJORES (v2, lámina 07): un pin numerado abre su tarjeta de la asesoría, no la tarjeta de siempre.
     if (filtroAsesoria?.numerados?.some((x) => x.id === avisoId)) { setPinTres({ id: avisoId, t: Date.now() }); return; }
     posthog?.capture(EVENTOS_PORTAL.pin, { aviso_id: avisoId, modalidad: filtros.modalidad, ...(sinCuenta ? { sin_cuenta: true, llegada_explorar: origen } : {}) });
-    if (asesoria.habilitada) setMiro((m) => ({ ...m, tarjetas: m.tarjetas + 1 }));
     setCarrusel(cercanos(todos, avisoId).map((p) => p.avisoId));
     setSel(avisoId);
     setError(null);
@@ -1296,7 +1300,6 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               onSeleccionar={tocarPin}
               onTocarMapa={() => setSel(null)}
               onTocarPunto={asesoria.habilitada ? (lat, lng) => setToqueMapa({ lat, lng, t: Date.now() }) : undefined}
-              onMovido={asesoria.habilitada ? () => setMiro((m) => ({ ...m, movimientos: m.movimientos + 1 })) : undefined}
               marcas={filtroAsesoria?.marcas ?? null}
               aire={filtroAsesoria ? aireAsesoria : null}
               numerados={filtroAsesoria?.numerados ?? null}
@@ -1321,13 +1324,14 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               sinCuenta={sinCuenta}
               conteo={conteo}
               comprar={comprarBase}
-              lista={yaMiro && !compartido}
+              lista={!compartido}
               toque={toqueMapa}
               tapado={!!tarjeta}
               quitarFiltro={quitarAsesoria}
               alBurbuja={setBurbujaAsesoria}
               alHoja={setHojaAsesoria}
               alPerfilListo={() => setTienePerfil(true)}
+              alCuentaDeChat={setCuentaDeChat}
               alPlazoPerfil={setPlazoVivo}
               alFiltrar={setFiltroAsesoria}
               alTapar={setAireAsesoria}
@@ -1422,7 +1426,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         <HojaFiltros
           filtros={filtros}
           tasa={inicial.tasa}
-          contarTodos={contarTodos}
+          contarTodos={contarPanel}
           distribucion={distribucion}
           asegurar={(f) => { void asegurar(f); }}
           alMoverTasa={(t) => posthog?.capture(EVENTOS_PORTAL.tasaSlider, propsDeTasa(t, inicial.tasa?.tasa ?? null, "filtros"))}

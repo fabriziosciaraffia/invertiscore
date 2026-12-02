@@ -425,7 +425,9 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // de la renta corta solo al elegirla; ahora el panel cuenta las tres clases a cada toque (`contarTodos(b)`), el botón dice
   // «Ver N deptos» (PANEL_COPY.ver) y bajo el tipo de arriendo va siempre «La renta corta se estima por zona, no por depto.».
   if (!/const n = contarTodos\(b\);/.test(hoja) || !/data-explorar="ver-n" data-n=\{n \?\? undefined\}>\s*\{n == null \? PANEL_COPY\.contando : n === 0 \? PANEL_COPY\.ninguno : PANEL_COPY\.ver\(n\)\}/.test(hoja) || !/data-explorar="renta-corta">\{PANEL_COPY\.rentaCorta\}<\/button>\s*<\/div>\s*<p className="ex-nota" data-explorar="nota-corta">\{PANEL_COPY\.cortaPorZona\}<\/p>/.test(hoja)
-    || !/contarTodos=\{contarTodos\}/.test(cli) || !/const a = contar\(f\), b = contarNegociados\(f\), c = contarNo\(f\);\s*return a == null \|\| b == null \|\| c == null \? null : a \+ b \+ c;/.test(cli)) F("6 · la hoja no cuenta «Ver N deptos» (las tres clases) a cada toque, o la renta corta va sin su línea");
+    // ⚠ ACTA (02-dic-2026, Franco en celular v2.1, punto 9): con el perfil del chat puesto el panel cuenta sobre sus deptos
+    // (contarPanel); sin perfil, contarPanel ES contarTodos (las tres clases), que es lo que esta regla fija.
+    || !/contarTodos=\{contarPanel\}/.test(cli) || !/if \(!ids \|\| !perfil\) return contarTodos\(f\);/.test(cli) ||!/const a = contar\(f\), b = contarNegociados\(f\), c = contarNo\(f\);\s*return a == null \|\| b == null \|\| c == null \? null : a \+ b \+ c;/.test(cli)) F("6 · la hoja no cuenta «Ver N deptos» (las tres clases) a cada toque, o la renta corta va sin su línea");
   if (!/return u \? filtrar\(u, f\)/.test(cli)) F("6 · el número de la hoja no sale del universo cargado (filtrar)");
 
   // ── 7 · el universo ──
@@ -557,8 +559,8 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA (27-nov-2026, la asesoría en el mapa, decisión de Fabrizio «la burbuja aparece cuando ya miró deptos»): el cliente vuelve a
   // escuchar el movimiento del mapa SOLO para contar movimientos con la asesoría habilitada (la burbuja), nunca para una zona. Esa
   // única forma se quita antes de buscar; cualquier otro onMovido sigue en rojo.
-  const cliSinBurbuja = cli.replace('onMovido={asesoria.habilitada ? () => setMiro((m) => ({ ...m, movimientos: m.movimientos + 1 })) : undefined}', "");
-  if (/zonaPendiente|buscar-zona|onMovido=/.test(cliSinBurbuja)) F("8 · vuelve «Buscar en esta zona» (o el cliente vuelve a escuchar el movimiento del mapa)");
+  // ACTA v2.1 (02-dic-2026): el contador de «ya miró» se retiró, así que ya no hay excepción: ningún onMovido en el cliente.
+  if (/zonaPendiente|buscar-zona|onMovido=/.test(cli)) F("8 · vuelve «Buscar en esta zona» (o el cliente vuelve a escuchar el movimiento del mapa)");
   {
     const conZona = po.portalDeUrl(new URLSearchParams(po.urlDePortal({ ...G, zona: [-33.45, -70.62, -33.42, -70.6] }))).filtros;
     const dentroZ = { ...PIN, avisoId: "zd", lat: -33.43, lng: -70.61 }, fueraZ = { ...PIN, avisoId: "zf", lat: -33.5, lng: -70.7 };

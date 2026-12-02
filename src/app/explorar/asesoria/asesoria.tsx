@@ -35,8 +35,9 @@ import { useCalle } from "@/components/guia/ImagenDepto";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
 import {
-  ALTO_MAXIMO, ANCLA_CAMBIO, CHAT_COPY as K, aplicarEleccion, aplicarMonto, armarHilo, borrarRespuesta, confirmarMonto, leerMonto, numeroDelCampo, numerosListos,
-  opcionesCambio, pasoDe, preguntaActual, preguntaDe, respondidas, type ClaveChat, type ExtraHilo, type Opcion, type PreguntaChat, type Unidad,
+  ALTO_MAXIMO, ANCLA_CAMBIO, CHAT_COPY as K, aplicarEleccion, aplicarMonto, armarHilo, borrarRespuesta, dudaCerrada, leerMonto, numeroDelCampo, numerosListos,
+  opcionesCambio, opcionesCierre, pasoDe, pausaDe, preguntaActual, preguntaDe, reencauce, respondidas, type ClaveChat, type ExtraHilo, type ItemHilo, type Opcion,
+  type PreguntaChat, type Unidad,
 } from "@/lib/asesoria/recorrido";
 import { VISTA_COPY, comunasDelPerfil, lugarDelPerfil, resumenPerfil, type ModoVista } from "@/lib/asesoria/vista-perfil";
 import type { MarcasMapa } from "../mapa-explorar";
@@ -58,8 +59,10 @@ export interface FiltroAsesoria {
 }
 
 interface Agregados { tasa: number; uf: number }
-/** Un mensaje suelto del hilo (una duda y su respuesta, una confirmación, «¿Qué cambiamos?»). `cambio`: se va al terminar el cambio. */
-interface Extra extends ExtraHilo { quien: "yo" | "franco"; texto: string; estado?: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean; opciones?: string[]; cambio?: boolean }
+/** Un mensaje suelto del hilo (una duda y su respuesta, la vuelta al guion, «¿Qué cambiamos?»). `cambio`: se va al terminar el cambio.
+ *  `charla`: es de una duda (la respuesta de Franco); `cerrada`: esa duda ya se cerró (recorrido.ts › dudaCerrada). `guion`: lo dice el
+ *  guion (la vuelta, un error del monto): sale con la pausa de «Franco está escribiendo». */
+interface Extra extends ExtraHilo { quien: "yo" | "franco"; texto: string; estado?: "escribiendo" | "listo" | "error"; vuelta?: string | null; contacto?: boolean; opciones?: string[]; cambio?: boolean; charla?: boolean; cerrada?: boolean; guion?: boolean }
 
 const almacen = () => (typeof window === "undefined" ? null : window.sessionStorage);
 const contarEn = (xs: readonly PinMapa[], ids: ReadonlySet<string>): number => xs.reduce((n, x) => n + (ids.has(x.avisoId) ? 1 : 0), 0);
@@ -97,6 +100,8 @@ export function Asesoria(p: {
   alTapar?: (a: { abajo: number; derecha: number } | null) => void;
   alHoja?: (abierta: boolean) => void;
   alPerfilListo?: () => void;
+  /** El perfil del chat, listo en el cierre (o null): la tarjeta del mapa abre con él la hoja 08 en vez de la hoja de registro. */
+  alCuentaDeChat?: (r: { asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null) => void;
 }) {
   const posthog = usePostHog();
   const hojaRef = useRef<HTMLElement | null>(null);
@@ -168,9 +173,12 @@ export function Asesoria(p: {
   // El estado guardado de esta pestaña (después del primer pintado). Desde Mi perfil de inversión: `?asesoria=ajustar` (las respuestas
   // guardadas, con el chat abierto en el cierre) o `?asesoria=abrir` (el chat donde quedó). Se lee una vez y se saca de la dirección.
   const desdeRef = useRef<string | null | undefined>(undefined);
+  // EL RITMO (punto 3): lo que ya estaba al restaurar se dibuja entero, sin «escribiendo»; solo lo nuevo sale con su pausa.
+  const sembrar = useRef(false);
   useEffect(() => {
     const x = estadoParaCuenta(leerEstado(almacen()), p.correo ? huellaCuenta(p.correo) : null);
     if (!x) almacen()?.removeItem(CLAVE_ESTADO);
+    sembrar.current = !!x;
     const q = new URL(window.location.href);
     if (desdeRef.current === undefined) desdeRef.current = q.searchParams.get("asesoria");
     const desde = desdeRef.current;
@@ -179,6 +187,7 @@ export function Asesoria(p: {
     if (ajustar && !p.sinCuenta) {
       void fetch("/api/asesoria/perfil", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: Partial<EstadoAsesoria> | null) => {
         if (!d) { setE(x); return; }
+        sembrar.current = true;
         cambiar(() => ({ ...ESTADO_INICIAL, ...d, aporte: d.aporteLibre ? ALTO_MAXIMO : d.aporte ?? 0, cerrada: false, eligiendo: null, vista: "chat", sinFiltro: false }));
       }).catch(() => setE(x));
       return;
@@ -297,8 +306,8 @@ export function Asesoria(p: {
   // ── EL FILTRO DEL MAPA ──
   const comunasElegidas = e?.donde && (e.donde.modo === "comunas" || e.donde.modo === "rinde") ? e.donde.comunas : [];
   const filtroQuitado = e?.sinFiltro === true && visible === "chica";
-  const conteosElegidas = porComuna ? Object.fromEntries(comunasElegidas.map((c) => [c, porComuna[c] ?? 0])) : undefined;
-  const marcas: MarcasMapa | null = e?.eligiendo === "comunas" ? { todas: true, comunas: comunasElegidas, conteos: conteosElegidas }
+  // El número de cada comuna se ve ANTES de tocarla (punto 5): todas las comunas con deptos llevan su número; la elegida, en azul.
+  const marcas: MarcasMapa | null = e?.eligiendo === "comunas" ? { todas: true, comunas: comunasElegidas, conteos: porComuna ?? undefined }
     : conResultado && comunasElegidas.length ? { todas: false, comunas: comunasElegidas } : null;
   const verTres = vista === "tres" && pinesTres.length > 0;
   const numerados = verTres ? pinesTres.map((x, i) => ({ id: x.avisoId, n: i + 1, activo: i === activo })) : null;
@@ -352,6 +361,15 @@ export function Asesoria(p: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e, p.sinCuenta, enCierre]);
 
+  // El perfil del chat para la tarjeta del mapa (la hoja 08 en vez de la hoja de registro), solo sin cuenta y en el cierre.
+  const clavePerfilChat = e && p.sinCuenta && enCierre && listoParaPerfil(e) ? JSON.stringify([pedidoPerfil(e), cap?.topeUF ?? 0, comunasDelPerfil(e.donde).join()]) : "";
+  useEffect(() => {
+    if (!clavePerfilChat || !e) { p.alCuentaDeChat?.(null); return; }
+    const comunas = comunasDelPerfil(e.donde).length ? comunasDelPerfil(e.donde).slice(0, 8) : comunasTop(calzan);
+    p.alCuentaDeChat?.({ asesoria: pedidoPerfil(e), comunas, topeUF: cap?.topeUF ?? 0, resumen: resumenPerfil(e, cap?.topeUF ?? null) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clavePerfilChat]);
+
   // ── LO QUE TAPA sobre el mapa (para que el encuadre deje los pines a la vista) ──
   const alTaparRef = useRef(p.alTapar);
   alTaparRef.current = p.alTapar;
@@ -393,6 +411,42 @@ export function Asesoria(p: {
 
   // ── EL HILO ──
   const items = useMemo(() => (e ? armarHilo(e, extras, cambio) : []), [e, extras, cambio]);
+  // EL RITMO (punto 3): cada mensaje del guion (las preguntas, la vuelta, un error del monto) sale después de «Franco está escribiendo»,
+  // con una pausa que crece con su largo (recorrido.ts › pausaDe). Mientras, no se dibuja nada después ni la forma de responder.
+  const revelados = useRef(new Set<string>());
+  const [, setTic] = useState(0);
+  if (sembrar.current && items.length) { sembrar.current = false; for (const it of items) revelados.current.add(it.key); }
+  const pausable = (it: ItemHilo): string | null => {
+    if (it.tipo === "franco") return it.texto;
+    if (it.tipo === "resultado") return K.resultado.alcanza;
+    if (it.tipo === "cierre") return K.cierre.listo;
+    if (it.tipo !== "extra") return null;
+    const x = extras.find((y) => y.id === it.id);
+    return x?.guion ? x.texto : null;
+  };
+  const iPendiente = items.findIndex((it) => !revelados.current.has(it.key) && pausable(it) != null);
+  const pendiente = iPendiente >= 0 ? items[iPendiente] : null;
+  const escribiendoGuion = pendiente != null;
+  const itemsVisibles = iPendiente >= 0 ? items.slice(0, iPendiente) : items;
+  useEffect(() => {
+    if (!pendiente) return;
+    const t = window.setTimeout(() => { revelados.current.add(pendiente.key); setTic((n) => n + 1); }, pausaDe(pausable(pendiente) ?? ""));
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendiente?.key]);
+  // Lo que no es del guion (la respuesta de la persona, la tarjeta, el cierre) se da por visto apenas se dibuja.
+  for (const it of itemsVisibles) revelados.current.add(it.key);
+  // AL SUBIR EN EL HILO las opciones de la pregunta pendiente no se ven (punto 1): se esconden pasados 80 px del final y vuelven a
+  // menos de 24 px (con histéresis, para que no parpadeen). Se esconden sin cambiar de alto: así el hilo no salta.
+  const [alFondo, setAlFondo] = useState(true);
+  const alFondoRef = useRef(true);
+  alFondoRef.current = alFondo;
+  const alMoverHilo = () => {
+    const h = hiloRef.current;
+    if (!h) return;
+    const d = h.scrollHeight - h.scrollTop - h.clientHeight;
+    setAlFondo((ya) => (ya ? d < 80 : d < 24));
+  };
   const ultimoTexto = extras.length ? extras[extras.length - 1].texto : "";
   // El último mensaje, siempre abajo a la vista (el hilo parte desde abajo, como un chat).
   useLayoutEffect(() => {
@@ -401,11 +455,11 @@ export function Asesoria(p: {
     // En el computador, al aparecer los 3 mejores, el panel muestra el primero (no el final del hilo).
     const tresPanel = esPC && verTres ? hilo.querySelector<HTMLElement>('[data-asesoria="tres-panel"]') : null;
     hilo.scrollTop = tresPanel ? tresPanel.offsetTop - hilo.offsetTop - 12 : hilo.scrollHeight;
-  }, [items.length, ultimoTexto, chatAbierto, verTres, calzan?.length, alcanzan?.length, esPC]);
+  }, [itemsVisibles.length, escribiendoGuion, ultimoTexto, chatAbierto, verTres, calzan?.length, alcanzan?.length, esPC]);
   useEffect(() => {
     const hilo = hiloRef.current;
     if (!hilo || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => { if (!hilo.querySelector('[data-asesoria="tres-panel"]')) hilo.scrollTop = hilo.scrollHeight; });
+    const ro = new ResizeObserver(() => { if (alFondoRef.current && !hilo.querySelector('[data-asesoria="tres-panel"]')) hilo.scrollTop = hilo.scrollHeight; });
     ro.observe(hilo);
     return () => ro.disconnect();
   }, [chatAbierto]);
@@ -430,7 +484,7 @@ export function Asesoria(p: {
     if (enCierre) {
       if (o.id === "tres") { void pedirTres(); return; }
       if (o.id === "cambiar") {
-        sumar([{ ancla: anclaAhora(e), pos: "antes", quien: "yo", texto: K.cierre.cambiar, cambio: true }, { ancla: anclaAhora(e), pos: "antes", quien: "franco", texto: K.cierre.queCambiamos, cambio: true }]);
+        sumar([{ ancla: anclaAhora(e), pos: "antes", quien: "yo", texto: K.cierre.cambiar, cambio: true }, { ancla: anclaAhora(e), pos: "antes", quien: "franco", texto: K.cierre.queCambiamos, cambio: true, guion: true }]);
         setQueCambiamos(true);
       }
       return;
@@ -438,7 +492,7 @@ export function Asesoria(p: {
     if (!k) return;
     const n = aplicarEleccion(e, k, o.id);
     capture(EVENTOS_ASESORIA.paso, propsPaso(pasoDe(e), k === "donde" ? (o.id === "mapa" ? "comunas" : o.id) : k === "experiencia" ? o.id : null, prueba));
-    if (cambio) sumar([{ ancla: ANCLA_CAMBIO, pos: "tras", quien: "franco", texto: preguntaDe(k, e).texto, cambio: true }, { ancla: ANCLA_CAMBIO, pos: "tras", quien: "yo", texto: o.texto, cambio: true }]);
+    if (cambio) sumar([{ ancla: ANCLA_CAMBIO, pos: "tras", quien: "franco", texto: preguntaDe(k, e, { acuse: false }).texto, cambio: true }, { ancla: ANCLA_CAMBIO, pos: "tras", quien: "yo", texto: o.texto, cambio: true }]);
     // Elegir en el mapa o cerca del metro: en el teléfono el chat se pliega (lámina 04).
     cambiar(() => ({ ...n, vista: n.eligiendo && !esPC ? "mapa" : "chat" }));
     if (!n.eligiendo) seguirCambio(n);
@@ -446,21 +500,23 @@ export function Asesoria(p: {
   const empezarCambio = (clave: ClaveChat) => {
     if (!e) return;
     setQueCambiamos(false);
+    // Con otras respuestas, los 3 mejores de antes ya no valen: se vuelven a ofrecer.
+    setTres(null);
     sumar([{ ancla: ANCLA_CAMBIO, pos: "tras", quien: "yo", texto: opcionesCambio(e).find((o) => o.id === clave)?.texto ?? "", cambio: true }]);
     setCambio({ antes: e, clave });
     cambiar((x) => ({ ...borrarRespuesta(x, clave), vista: "chat" }));
   };
   const responderMonto = (r: { valor: number; unidad: Unidad; texto: string; conPalabras: boolean }) => {
     if (!e || !k) return;
-    const res = aplicarMonto(e, k, r.valor, r.unidad, agregados?.uf ?? null);
+    // Lo que escribió la persona viaja tal cual: su burbuja lo muestra así, en su moneda (punto 2). La confirmación de un monto dicho
+    // con palabras ya no es un mensaje aparte: es el acuse al comienzo de la pregunta siguiente (recorrido.ts › acuseDe).
+    const res = aplicarMonto(e, k, r.valor, r.unidad, agregados?.uf ?? null, r.texto);
     if (!res.ok) {
-      sumar([{ ancla: anclaAhora(e), pos: "antes", quien: "yo", texto: r.texto }, { ancla: anclaAhora(e), pos: "antes", quien: "franco", texto: res.error }]);
+      sumar([{ ancla: anclaAhora(e), pos: "antes", quien: "yo", texto: r.texto, cambio: !!cambio }, { ancla: anclaAhora(e), pos: "antes", quien: "franco", texto: res.error, cambio: !!cambio, guion: true }]);
       return;
     }
     capture(EVENTOS_ASESORIA.paso, propsPaso(pasoDe(e), null, prueba));
-    if (cambio) sumar([{ ancla: ANCLA_CAMBIO, pos: "tras", quien: "franco", texto: preguntaDe(k, e).texto, cambio: true }, { ancla: ANCLA_CAMBIO, pos: "tras", quien: "yo", texto: r.texto, cambio: true }]);
-    // Dicho con palabras («30 millones», «850 UF»): Franco confirma el monto.
-    if (r.conPalabras) sumar([{ ancla: cambio ? ANCLA_CAMBIO : respondidas(res.e).length, pos: "tras", quien: "franco", texto: confirmarMonto(r.valor, r.unidad), cambio: !!cambio }]);
+    if (cambio) sumar([{ ancla: ANCLA_CAMBIO, pos: "tras", quien: "franco", texto: preguntaDe(k, e, { acuse: false }).texto, cambio: true }, { ancla: ANCLA_CAMBIO, pos: "tras", quien: "yo", texto: r.texto, cambio: true }]);
     cambiar(() => res.e);
     seguirCambio(res.e);
   };
@@ -472,7 +528,7 @@ export function Asesoria(p: {
   const listoEligiendo = () => {
     if (!e) return;
     const n: EstadoAsesoria = { ...e, eligiendo: null, vista: "chat" };
-    if (cambio) sumar([{ ancla: ANCLA_CAMBIO, pos: "tras", quien: "franco", texto: preguntaDe("donde", e).texto, cambio: true }, { ancla: ANCLA_CAMBIO, pos: "tras", quien: "yo", texto: comunasElegidas.join(", ") || K.verMapa, cambio: true }]);
+    if (cambio) sumar([{ ancla: ANCLA_CAMBIO, pos: "tras", quien: "franco", texto: preguntaDe("donde", e, { acuse: false }).texto, cambio: true }, { ancla: ANCLA_CAMBIO, pos: "tras", quien: "yo", texto: comunasElegidas.join(", ") || K.verMapa, cambio: true }]);
     cambiar(() => n);
     seguirCambio(n);
   };
@@ -521,11 +577,31 @@ export function Asesoria(p: {
     p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas, topeUF: cap?.topeUF ?? 0, resumen: resumenPerfil(e, cap?.topeUF ?? null) });
   };
 
-  // ── FRANCO CONVERSA: «Pregúntale a Franco». La respuesta es un mensaje más, escrito mientras llega; después Franco repite la pregunta ──
+  // ── FRANCO CONVERSA: «Pregúntale a Franco». UN SOLO HILO, UN TURNO A LA VEZ (punto 1): mientras la duda está abierta el guion espera
+  // (sin opciones ni campo del monto: solo el campo neutro). Se cierra cuando la respuesta llega entera, no termina en una pregunta
+  // a la persona y no trae opciones (recorrido.ts › dudaCerrada), o si falla. Al cerrarse, Franco vuelve a la pregunta pendiente en
+  // un mensaje propio (recorrido.ts › reencauce) y recién entonces vuelve la forma de responder.
+  const eRef = useRef(e);
+  eRef.current = e;
+  const cambioRef = useRef(cambio);
+  cambioRef.current = cambio;
+  const queCambiamosRef = useRef(queCambiamos);
+  queCambiamosRef.current = queCambiamos;
+  const [vueltas, setVueltas] = useState(0);
+  const cerrarDuda = () => {
+    const ahora = eRef.current;
+    if (!ahora) return;
+    const kk = preguntaActual(ahora);
+    const enCambio = !!cambioRef.current;
+    const texto = queCambiamosRef.current ? K.cierre.queCambiamos : kk ? reencauce(kk, ahora) : null;
+    setExtras((xs) => xs.map((x) => (x.charla ? { ...x, cerrada: true } : x)));
+    if (texto) sumar([{ ancla: enCambio ? ANCLA_CAMBIO : respondidas(ahora).length, pos: "antes", quien: "franco", texto, cambio: enCambio, guion: true }]);
+    setVueltas((v) => v + 1);
+  };
   const preguntar = async (q: string) => {
     if (!e) return;
     const ancla = anclaAhora(e);
-    const [, id] = sumar([{ ancla, pos: "antes", quien: "yo", texto: q, cambio: !!cambio }, { ancla, pos: "antes", quien: "franco", texto: "", estado: "escribiendo", cambio: !!cambio }]);
+    const [, id] = sumar([{ ancla, pos: "antes", quien: "yo", texto: q, cambio: !!cambio, charla: true }, { ancla, pos: "antes", quien: "franco", texto: "", estado: "escribiendo", cambio: !!cambio, charla: true }]);
     if (!esPC && vista !== "chat") cambiar((x) => ({ ...x, vista: "chat" }));
     const poner = (texto: string, estado: Extra["estado"], fin?: Partial<Extra>) => setExtras((xs) => xs.map((x) => (x.id === id ? { ...x, texto, estado, ...(fin ?? {}) } : x)));
     const charla = extras.filter((x) => x.quien === "franco" && x.estado === "listo");
@@ -534,9 +610,11 @@ export function Asesoria(p: {
     const corte = new AbortController();
     const reloj = window.setTimeout(() => corte.abort(), LIMITE_MS + 1000);
     try {
+      // La cifra de su tarjeta (v2.1, punto 12): con ella el chat dice los mismos deptos que la persona ve en el cierre.
+      const tarjeta = enCierre && calzan ? { n: calzan.length, lugar: lugarDelPerfil(e.donde) } : null;
       const r = await fetch("/api/asesoria/preguntar", { method: "POST", headers: { "Content-Type": "application/json" }, signal: corte.signal,
-        body: JSON.stringify({ pregunta: q, paso: pasoDe(e), numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [], experiencia: e.experiencia ?? null, objetivo: e.objetivo ?? null, hechas, historial, vistas: charla.length }) });
-      if (r.status === 429) { poner(C.charla.tope, "error"); return; }
+        body: JSON.stringify({ pregunta: q, paso: pasoDe(e), numeros: e.numeros, aporte: e.aporte, aporteLibre: libre, comunas: e.donde?.comunas ?? [], experiencia: e.experiencia ?? null, objetivo: e.objetivo ?? null, hechas, historial, vistas: charla.length, tarjeta }) });
+      if (r.status === 429) { poner(C.charla.tope, "error"); cerrarDuda(); return; }
       if (!r.ok || !r.body) throw new Error(String(r.status));
       const lector = r.body.getReader(); const dec = new TextDecoder(); let buf = ""; let listo = false;
       for (;;) {
@@ -549,23 +627,29 @@ export function Asesoria(p: {
           if (!linea.trim()) continue;
           const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean; opciones?: string[] };
           if (m.t === "delta" && m.texto) poner(m.texto, "escribiendo");
-          else if (m.t === "fin" && m.visible) { poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, opciones: m.opciones ?? [] }); listo = true; }
+          else if (m.t === "fin" && m.visible) {
+            poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, opciones: m.opciones ?? [] });
+            listo = true;
+            if (dudaCerrada({ texto: m.visible, opciones: m.opciones ?? [] })) cerrarDuda();
+          }
           else if (m.t === "error") throw new Error("turno");
         }
       }
       if (!listo) throw new Error("sin fin");
     } catch {
       poner(C.charla.noPude, "error");
+      cerrarDuda();
     } finally {
       window.clearTimeout(reloj);
     }
   };
   const ocupado = extras.some((x) => x.estado === "escribiendo");
+  const enCharla = extras.some((x) => x.charla && x.quien === "franco" && !x.cerrada);
 
   const partir = () => { cambiar(() => ({ ...ESTADO_INICIAL, vista: "chat" })); capture(EVENTOS_ASESORIA.abierta, propsBase(prueba)); };
   const cerrarEntrada = () => { cambiar(() => ({ ...ESTADO_INICIAL, cerrada: true })); capture(EVENTOS_ASESORIA.cerrada, propsBase(prueba, { paso: "burbuja" })); };
   const retomar = () => { cambiar((x) => ({ ...x, cerrada: false, sinFiltro: false, vista: "chat" })); capture(EVENTOS_ASESORIA.retomada, propsBase(prueba, { paso: e?.paso ?? "gancho" })); };
-  const plegar = () => cambiar((x) => ({ ...x, vista: "mapa" }));
+  const plegar = () => cambiar((x) => ({ ...x, vista: tres ? "tres" : "mapa" }));
   const abrirChat = () => cambiar((x) => ({ ...x, vista: "chat" }));
 
   // EL BOTÓN DE FRANCO: redondo, abajo a la derecha, la entrada al chat cuando está cerrado.
@@ -600,25 +684,30 @@ export function Asesoria(p: {
   // ── LO QUE SE RESPONDE ABAJO: una forma por pregunta ──
   const pregunta: PreguntaChat | null = k && !queCambiamos ? preguntaDe(k, e) : null;
   const opcionesFila: { ops: readonly Opcion[]; primeraNegra: boolean } | null = queCambiamos ? { ops: opcionesCambio(e), primeraNegra: false }
-    : enCierre ? { ops: [...(calzan && calzan.length > 0 ? [{ id: "tres", texto: K.cierre.tres }] : []), { id: "cambiar", texto: K.cierre.cambiar }], primeraNegra: false }
+    : enCierre ? { ops: opcionesCierre({ hayDeptos: !!calzan && calzan.length > 0, tresVistos: tres != null }), primeraNegra: false }
     : pregunta?.forma === "elegir" ? { ops: pregunta.opciones ?? [], primeraNegra: true } : null;
   const eligiendoAqui = !!e.eligiendo && esPC;
+  // UN TURNO A LA VEZ: con la duda abierta, solo el campo neutro («Pregúntale a Franco», teclado de letras); mientras Franco escribe una
+  // pregunta del guion, nada. Al volver a una pregunta de monto, el campo nace de nuevo en modo numérico (la llave cambia con cada vuelta).
+  const ocultarOpciones = !alFondo;
   const compositor = eligiendoAqui ? <Plegado e={e} alQuitar={alternarComuna} alListo={listoEligiendo} />
-    : pregunta && pregunta.forma === "monto" ? <CampoMonto key={`${pregunta.clave}${cambio ? "-c" : ""}`} pregunta={pregunta} ocupado={ocupado} alMonto={responderMonto} alDuda={conCharla ? (q) => void preguntar(q) : undefined} />
-    : <>{opcionesFila && <FilaOpciones ops={opcionesFila.ops} primeraNegra={opcionesFila.primeraNegra} alElegir={responderOpcion} />}{conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}</>;
+    : enCharla ? <>{conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}</>
+    : escribiendoGuion ? null : pregunta && pregunta.forma === "monto" ? <CampoMonto key={`${pregunta.clave}${cambio ? "-c" : ""}-${vueltas}`} pregunta={pregunta} ocupado={ocupado} alMonto={responderMonto} alDuda={conCharla ? (q) => void preguntar(q) : undefined} />
+    : <>{opcionesFila && <FilaOpciones ops={opcionesFila.ops} primeraNegra={opcionesFila.primeraNegra} alElegir={responderOpcion} oculta={ocultarOpciones} />}{conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}</>;
 
   const nCalzan = calzan?.length ?? null;
   const lugar = lugarDelPerfil(e.donde);
   const hilo = (
-    <div ref={hiloRef} className="as-hilo" data-asesoria="hilo">
-      {items.map((it) => {
-        if (it.tipo === "franco") return <p key={it.key} className="as-bf" data-asesoria={`q-${it.clave}`}>{it.texto}</p>;
+    <div ref={hiloRef} className="as-hilo" data-asesoria="hilo" onScroll={alMoverHilo}>
+      {itemsVisibles.map((it) => {
+        if (it.tipo === "franco") return <p key={it.key} className="as-bf" data-asesoria={`q-${it.clave}`}>{sinCortePct(it.texto)}</p>;
         if (it.tipo === "yo") return <p key={it.key} className="as-bu">{it.texto}</p>;
         if (it.tipo === "resultado") return <TarjetaResultado key={it.key} cap={cap} n={alcanzan?.length ?? null} alCalculo={() => setCalculo(true)} />;
-        if (it.tipo === "cierre") return <Cierre key={it.key} n={nCalzan} lugar={lugar} tope={cap?.topeUF ?? null} solos={solos} alVer={() => cambiar((x) => ({ ...x, vista: "mapa" }))} />;
+        if (it.tipo === "cierre") return <Cierre key={it.key} n={nCalzan} lugar={lugar} tope={cap?.topeUF ?? null} solos={solos} alVer={() => cambiar((x) => ({ ...x, vista: tres ? "tres" : "mapa" }))} />;
         const x = extras.find((y) => y.id === it.id);
         return x ? <MensajeSuelto key={it.key} x={x} alOpcion={(q) => void preguntar(q)} /> : null;
       })}
+      {escribiendoGuion && <p className="as-bf" data-asesoria="escribiendo-guion">{C.charla.escribiendo}</p>}
       {pidiendoTres && <p className="as-bf" data-asesoria="tres-cargando">{C.charla.escribiendo}</p>}
       {/* En el computador, los 3 mejores van dentro del panel. */}
       {esPC && verTres && (
@@ -674,22 +763,26 @@ export function Asesoria(p: {
           <div ref={filaTresRef} className="as-tres-fila" onScroll={alDeslizarTres}>
             {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} />)}
           </div>
-          {conCharla && (
-            <div className="as-barra as-barra-tres">
-              <span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
-              {/* la llave va también en la línea de la montura: así la lee FRANCO-CONVERSA §9 */}
-              {conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} sinBoton />}
-            </div>
-          )}
+          {/* 07: Franco habla en la barra y el asa abre el chat, como en la 06 (punto 6). */}
+          <div className="as-barra as-barra-tres">
+            <button type="button" className="as-asa" aria-label={K.abrirChat} onClick={abrirChat} data-asesoria="abrir-chat"><span aria-hidden="true" /></button>
+            <div className="as-barra-linea"><span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span><p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p></div>
+            {/* la llave va también en la línea de la montura: así la lee FRANCO-CONVERSA §9 */}
+            {conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}
+          </div>
         </div>
       );
     } else {
       // Con el chat plegado: en el cierre, la línea de la vista y el campo (lámina 06); a mitad de una pregunta, la pregunta.
-      const linea = enCierre ? (modo === "fuera" ? VISTA_COPY.fueraLinea : VISTA_COPY.tocaDepto) : pregunta?.texto ?? "";
+      // Al llegar al mapa con sus deptos, Franco ofrece de inmediato los 3 mejores (punto 6); vistos, la barra deja volver a ellos.
+      const ofrecer = enCierre && modo !== "fuera" && !!calzan && calzan.length > 0 && tres == null;
+      const linea = enCierre ? (modo === "fuera" ? VISTA_COPY.fueraLinea : ofrecer ? VISTA_COPY.ofrecerTres : VISTA_COPY.tocaDepto) : pregunta?.texto ?? "";
       abajoPieza = (
         <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
           <button type="button" className="as-asa" aria-label={enCierre ? K.abrirChat : K.volverChat} onClick={abrirChat} data-asesoria="abrir-chat"><span aria-hidden="true" /></button>
           <div className="as-barra-linea"><span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span><p>{linea}</p></div>
+          {enCierre && modo !== "fuera" && (ofrecer ? <FilaOpciones ops={[{ id: "tres", texto: K.cierre.tres }]} primeraNegra alElegir={() => void pedirTres()} />
+            : tres && pinesTres.length ? <FilaOpciones ops={[{ id: "ver-tres", texto: VISTA_COPY.volverTres }]} primeraNegra={false} alElegir={() => cambiar((x) => ({ ...x, vista: "tres" }))} /> : null)}
           {enCierre && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}
         </div>
       );
@@ -728,9 +821,9 @@ function comunasTop(calzan: readonly PinMapa[] | null): string[] {
 
 // ── las piezas ──────────────────────────────────────────────────────────────
 /** Las opciones en una fila (lámina 02/03): la primera negra, las otras con borde; si no caben, se deslizan con un desvanecido a la derecha. */
-function FilaOpciones({ ops, primeraNegra, alElegir }: { ops: readonly Opcion[]; primeraNegra: boolean; alElegir: (o: Opcion) => void }) {
+function FilaOpciones({ ops, primeraNegra, alElegir, oculta = false }: { ops: readonly Opcion[]; primeraNegra: boolean; alElegir: (o: Opcion) => void; oculta?: boolean }) {
   return (
-    <div className="as-fila" data-asesoria="opciones">
+    <div className="as-fila" data-asesoria="opciones" data-oculta={oculta ? "1" : undefined} aria-hidden={oculta || undefined}>
       <div className="as-fila-in">
         {ops.map((o, i) => (
           <button key={o.id} type="button" className="as-op" data-negra={primeraNegra && i === 0 ? "1" : undefined} onClick={() => alElegir(o)} data-asesoria={`op-${o.id}`}>{o.texto}</button>
@@ -813,11 +906,14 @@ function CampoMonto({ pregunta, ocupado, alMonto, alDuda }: { pregunta: Pregunta
 }
 
 /** Un mensaje suelto: lo que escribió la persona o lo que dijo Franco (con las opciones de una pregunta ambigua y el botón del equipo). */
+/** El «%» nunca queda solo al inicio de una línea (v2.1, 02-dic-2026: «80 / %» en el teléfono): espacio que no se corta. */
+const sinCortePct = (t: string) => t.replace(/(\d) %/g, "$1 %");
+
 function MensajeSuelto({ x, alOpcion }: { x: Extra; alOpcion: (q: string) => void }) {
   if (x.quien === "yo") return <p className="as-bu">{x.texto}</p>;
   return (
     <div className="as-charla-par" data-asesoria="charla">
-      <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : x.estado === "escribiendo" ? "charla-escribiendo" : "franco-dice"}>{x.texto || C.charla.escribiendo}</p>
+      <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : x.estado === "escribiendo" ? "charla-escribiendo" : "franco-dice"}>{sinCortePct(x.texto) || C.charla.escribiendo}</p>
       {x.contacto && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
       {!!x.opciones?.length && <div className="as-charla-opciones">{x.opciones?.map((o) => <button key={o} type="button" className="as-charla-op" onClick={() => alOpcion(o)} data-asesoria="charla-opcion">{o}</button>)}</div>}
     </div>
@@ -862,11 +958,11 @@ function ComoLoCalcule({ cap, alCerrar }: { cap: Capacidad; alCerrar: () => void
           <button type="button" className="as-calculo-x" onClick={alCerrar} aria-label={Q.cerrar}>×</button>
         </div>
         <div className="as-calculo-filas">
-          <div className="as-calculo-fila"><div>{Q.banco}<span>{Q.conRenta(cap.rentaCLP)}</span></div><b>UF {miles(Math.max(0, tope - pie))}</b></div>
+          <div className="as-calculo-fila"><div>{Q.banco}<span>{cap.limita === "pie" ? Q.conPie(cap.financiamiento) : Q.conRenta(cap.rentaCLP)}</span></div><b>UF {miles(Math.max(0, tope - pie))}</b></div>
           <div className="as-calculo-fila"><div>{Q.pie}</div><b>UF {miles(pie)}</b></div>
           <div className="as-calculo-fila" data-total="1"><div>{Q.total}</div><b>UF {miles(tope)}</b></div>
         </div>
-        <p className="as-calculo-nota">{Q.nota(cap.plazo, tasa, cap.cargaMaxPct, cap.limita === "deudas")}</p>
+        <p className="as-calculo-nota">{Q.nota(cap, tasa)}</p>
         <button type="button" className="as-principal as-alto52" onClick={alCerrar} data-asesoria="entendido">{Q.entendido}</button>
       </div>
     </>
@@ -882,7 +978,8 @@ function Cierre({ n, lugar, tope, solos, alVer }: { n: number | null; lugar: str
       <div className="as-degradado as-cierre" data-asesoria="cierre">
         <div className="as-cierre-n"><b data-asesoria="cierre-n">{n == null ? "…" : miles(n)}</b><span>{Q.deptos(n ?? 0, lugar)}</span></div>
         <i className="as-linea" aria-hidden="true" />
-        <p className="as-cierre-l">{[tope ? Q.hasta(Math.round(tope)) : null, solos != null ? Q.solos(solos) : null].filter(Boolean).join(" · ")}</p>
+        {/* «N se pagan solos» no se dice cuando son todos (punto 11): repetiría el total. */}
+        <p className="as-cierre-l">{[tope ? Q.hasta(Math.round(tope)) : null, solos != null && solos !== n ? Q.solos(solos) : null].filter(Boolean).join(" · ")}</p>
         {!!n && <button type="button" className="as-blanco" onClick={alVer} data-asesoria="verlos">{Q.verlos}</button>}
       </div>
     </>

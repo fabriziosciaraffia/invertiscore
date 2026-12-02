@@ -144,7 +144,7 @@
 .as-tres-abajo > * { pointer-events: auto; }
 .as-tres-fila { display: flex; gap: 10px; overflow-x: auto; padding: 0 16px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; }
 .as-tres-fila::-webkit-scrollbar { display: none; }
-.as-barra-tres { position: static; flex-direction: row; align-items: center; padding-top: 12px; }
+.as-barra-tres { position: static; }
 .as-barra-tres .as-compositor { flex: 1; }
 
 /* la pastilla de arriba (06, 06b, 07) */
@@ -165,7 +165,8 @@
 .as-tres-l1 { display: flex; justify-content: space-between; gap: 10px; font-size: 17px; }
 .as-tres-l1 b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-tres-l2 { margin: 0; font-size: 14px; line-height: 20px; color: var(--as-sub); }
-.as-tres-flujo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--as-gris); font-size: 13px; color: var(--as-sub); }
+.as-tres-flujo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; min-height: 36px; padding: 6px 12px; border-radius: 10px; background: var(--as-gris); font-size: 13px; color: var(--as-sub); }
+.as-tres-flujo span { white-space: nowrap; }
 .as-tres-flujo b { color: var(--as-tinta); white-space: nowrap; }
 .as-borroso { display: block; width: 86px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #B8BEC8, #D5D9E0); filter: blur(2px); }
 .as-tres-panel { display: flex; flex-direction: column; gap: 10px; }

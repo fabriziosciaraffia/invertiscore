@@ -266,6 +266,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       for (const c of capturas) if (/topeUF|renta|aporte:|cap\.|deudas|pieUF/.test(c)) F(`7 · un evento lleva un monto: ${c.slice(0, 80)}`);
       if (/posthog\?\.capture\(/.test(comp.replace(/const capture = useCallback\(\(ev: string, props: Record<string, string \| number \| boolean>\) => \{ posthog\?\.capture\(ev, props\); \}, \[posthog\]\);/, ""))) F("7 · un posthog.capture directo, fuera de los eventos");
       if (/metaTrack|avisarLead|fbq/.test(comp)) F("7 · la asesoría manda algo a Meta");
+      // 7 · La hoja de la cuenta (lámina 08, v2.1): a Meta solo el Lead del correo, igual que la hoja de registro; nunca las respuestas
+      // del chat, el resumen del perfil ni el depto. Un solo avisarLead, con el correo, «explorar» y la puerta E; sin metaTrack ni fbq.
+      const leadsCuenta = hojaCuenta.match(/avisarLead\([^)]*\)/g) ?? [];
+      if (leadsCuenta.length !== 1 || leadsCuenta[0] !== 'avisarLead(c, "explorar", "E")' || /metaTrack|fbq|espejarMeta/.test(hojaCuenta)) F("7 · la hoja de la cuenta manda a Meta algo más que el Lead del correo");
       for (const s of ["sentry.client.config.ts", "sentry.server.config.ts", "sentry.edge.config.ts"]) if (!/limpiarEventoSentry\(event\)/.test(codigo(s))) F(`7 · ${s} sin la limpieza de la asesoría`);
       const ev = limpiarEventoSentry({ extra: { renta: 2_500_000, ok: 1, anidado: { aporte_clp: 1 } }, breadcrumbs: [{ data: { pie_uf: 600 }, message: "sessionStorage franco_asesoria" }] });
       if ((ev.extra as Record<string, unknown>).renta !== "[borrado]" || ((ev.extra as unknown as Record<string, Record<string, unknown>>).anidado.aporte_clp) !== "[borrado]" || (ev.extra as Record<string, unknown>).ok !== 1) F("7 · la limpieza de Sentry deja pasar la renta o el aporte (o borra de más)");
@@ -305,7 +309,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/if \(!sinCuenta \|\| inicial\.n == null \|\| compartido\) return;\s*if \(asesoria\.habilitada\) return;/.test(cli)) F("10 · la bienvenida no cede ante la asesoría");
       if (!/asesoria = SIN_ASESORIA/.test(cli)) F("10 · el mapa no arranca sin asesoría");
       if (!/\{asesoria\.habilitada && vista === "mapa" && \(\s*<Asesoria/.test(cli)) F("10 · la asesoría se monta sin el interruptor");
-      if (!/lista=\{yaMiro && !compartido\}/.test(cli) || !/const yaMiro = miro\.tarjetas >= MIRO_TARJETAS \|\| \(miro\.veinte && miro\.movimientos >= MIRO_MOVIMIENTOS\);/.test(cli)) F("10 · la burbuja no espera a que haya mirado deptos");
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2.1, punto 4, decisión de Fabrizio): el pop-up 01 aparece AL ENTRAR al mapa, como
+      // bienvenida; ya no espera a que haya mirado deptos. Sigue sin aparecer por un depto compartido (vino a ver ESE depto).
+      if (!/lista=\{!compartido\}/.test(cli)) F("10 · la bienvenida no aparece al entrar al mapa (o aparece por un depto compartido)");
       const comp = codigo("src/app/explorar/asesoria/asesoria.tsx");
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): la burbuja pasó a ser el pop-up de entrada 01 («Empezar / Ver el mapa»); la regla es la misma.
       if (!/const visible: "nada" \| "entrada" \| "chica" \| "abierta" = e \? \(e\.cerrada \? "chica" : "abierta"\) : p\.lista && p\.sinCuenta \? "entrada" : "nada";/.test(comp) || !/if \(visible === "entrada"\) \{\s*const E = K\.entrada;/.test(comp)) F("10 · la entrada aparece sin haber mirado deptos o con cuenta");

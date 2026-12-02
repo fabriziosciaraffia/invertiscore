@@ -15,4 +15,6 @@ export const ESTILO_NUMERADOS = {
   borde: "#FFFFFF",
   tenue: "#9DB3CF",
   etiqueta: "#2B558F",
+  /** Las comunas que todavía no elige (lámina 04, v2.1): el número en gris, en el lugar de su nombre. */
+  etiquetaOtra: "#5B6472",
 } as const;

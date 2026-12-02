@@ -63,6 +63,8 @@ export interface EstadoAsesoria {
   eligiendo?: "comunas" | "metro" | null;
   /** Lo que se ve (v2): el chat abierto, el chat plegado sobre el mapa (lámina 04 y 06) o los 3 mejores (lámina 07). */
   vista?: "chat" | "mapa" | "tres" | null;
+  /** Lo que escribió la persona en cada pregunta de monto (v2.1, punto 2): su burbuja lo muestra tal cual, en su moneda. */
+  dichos?: Partial<Record<string, string>> | null;
 }
 
 export const ESTADO_INICIAL: EstadoAsesoria = {
@@ -117,9 +119,3 @@ export function pedidoPerfil(e: EstadoAsesoria): Record<string, unknown> {
 export const listoParaPerfil = (e: EstadoAsesoria): boolean =>
   // Los números válidos, no «6 claves» (parte C, 01-dic-2026): con los montos o la cuota son más, y el perfil nunca se guardaba.
   !!e.experiencia && !!e.objetivo && e.aporte != null && !!e.donde && !!e.lupa && numerosValidos(e.numeros);
-
-/** CUÁNDO APARECE LA BURBUJA (plan del 27-nov-2026, «cuando ya miró deptos»): después de abrir 2 tarjetas, o a los 20 segundos con al
- *  menos 2 movimientos del mapa, lo que pase primero. Nunca al cargar. */
-export const MIRO_TARJETAS = 2;
-export const MIRO_MOVIMIENTOS = 2;
-export const MIRO_MS = 20_000;

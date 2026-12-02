@@ -66,4 +66,21 @@ export const VISTA_COPY = {
   verLista: "Ver lista",
   tres: (n: number) => ({ fuerte: "Tus 3 mejores", resto: `de ${miles(n)}` }),
   verLos: (n: number) => `Ver los ${miles(n)}`,
+  // Después del cierre (v2.1, punto 6): al llegar al mapa Franco ofrece los 3 mejores; en la 07 habla en la barra; vistos, se vuelve a ellos.
+  ofrecerTres: "Estos son tus deptos. ¿Te muestro los 3 mejores?",
+  tresLinea: "Estos son tus 3 mejores. Toca uno para verlo, o pregúntame por cualquiera.",
+  volverTres: "Volver a mis 3 mejores",
 } as const;
+
+/** «VER N DEPTOS» DEL PANEL DE FILTROS (v2.1, punto 9): parte del estado real del mapa. Sin filtros, sus deptos (el perfil); con un
+ *  filtro dentro del perfil, cuántos de sus deptos lo pasan; fuera del perfil, el mapa de siempre (y al aplicar se ve la 06b con
+ *  «Volver a mis deptos»). Puro: los conteos los pone el mapa. */
+export function contarPanel(f: FiltrosPortal, c: {
+  comunasPerfil: readonly string[];
+  nPerfil: number;
+  contarTodos: (f: FiltrosPortal) => number | null;
+  contarDentro: (f: FiltrosPortal) => number | null;
+}): number | null {
+  const modo = vistaPerfil({ filtros: f, comunasPerfil: c.comunasPerfil });
+  return modo === "perfil" ? c.nPerfil : modo === "dentro" ? c.contarDentro(f) : c.contarTodos(f);
+}

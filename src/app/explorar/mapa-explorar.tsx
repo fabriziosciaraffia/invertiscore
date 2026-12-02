@@ -171,6 +171,15 @@ function pintarEstaciones(ctx: CanvasRenderingContext2D, d: DibujoReferencias, t
   for (const n of d.nombres) if (n.tipo === "estacion") pintarNombre(ctx, n, tema);
 }
 
+/** Las comunas que llevan número (lámina 04, v2.1): su nombre sale de las referencias y queda anotado dónde iba (al centro), para que
+ *  el número lo reemplace en ese mismo lugar. */
+function cederNombresAlNumero(dRef: DibujoReferencias, conteos: Readonly<Record<string, number>> | null, ancho: (t: string) => number, lugarNombre: Map<string, { x: number; y: number }>) {
+  if (!conteos) return;
+  const llevan = new Set(Object.keys(conteos).filter((c) => conteos[c] > 0).map((c) => c.toLocaleUpperCase("es-CL")));
+  for (const nm of dRef.nombres) if (nm.tipo === "comuna" && llevan.has(nm.texto)) lugarNombre.set(nm.texto, { x: nm.x + ancho(nm.texto) / 2, y: nm.y });
+  dRef.nombres = dRef.nombres.filter((nm) => !(nm.tipo === "comuna" && llevan.has(nm.texto)));
+}
+
 function pintarNombre(ctx: CanvasRenderingContext2D, n: DibujoReferencias["nombres"][number], tema: "claro" | "oscuro") {
   const e = n.tipo === "comuna" ? ESTILO_REFERENCIAS.nombreComuna : ESTILO_REFERENCIAS.nombreEstacion;
   ctx.font = e.fuente; ctx.textAlign = "left"; ctx.textBaseline = "middle";
@@ -276,6 +285,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
   numeradosRef.current = numerados;
   const conteosRef = useRef(marcas?.conteos ?? null);
   conteosRef.current = marcas?.conteos ?? null;
+  const elegidasRef = useRef<ReadonlySet<string>>(new Set());
+  elegidasRef.current = new Set(marcas?.comunas ?? []);
   itemsRef.current = items; selRef.current = seleccionado; focoRef.current = foco;
   cb.current = { onSeleccionar, onTocarMapa, onMovido, onEstado, onFoco, onTocarPunto };
   const dibujarRef = useRef<() => void>(() => {});
@@ -387,10 +398,14 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         // y se piden recién después del primer dibujo con pines. No entran en el toque: `tocado` solo mira los dibujos de los pines.
         const refs = refsRef.current;
         let dRefPintar: DibujoReferencias | null = null;
+        // Dónde quedó el nombre de cada comuna que lleva número (v2.1, punto 5): el número lo REEMPLAZA en el mismo lugar, en vez de
+        // montarse encima o debajo.
+        const lugarNombre = new Map<string, { x: number; y: number }>();
         if (refs.comunas || refs.metro) {
           const medidas = new Map<string, number>();
           const anchoRef = (t: string, tipo: "comuna" | "estacion") => { const k = `${tipo}|${t}`; let a = medidas.get(k); if (a == null) { ctx.font = tipo === "comuna" ? ESTILO_REFERENCIAS.nombreComuna.fuente : ESTILO_REFERENCIAS.nombreEstacion.fuente; a = ctx.measureText(t).width; medidas.set(k, a); } return a; };
           const dRef = componerReferencias(refs, { zoom, telefono: esTelefono(), vista: { w, h }, ocupados: dibujos, ancho: anchoRef, aPixel: (lat, lng) => { const p = proy.fromLatLngToContainerPixel(new g.maps.LatLng(lat, lng)); return { x: p.x, y: p.y }; } });
+          cederNombresAlNumero(dRef, conteosRef.current, (t) => anchoRef(t, "comuna"), lugarNombre);
           pintarReferencias(ctx, dRef, esClaro(), refs.logo, "fondo");
           dRefPintar = dRef;
           // Para la revisión sin mirar el canvas: cuánto dibuja cada capa (límites, líneas, estaciones, nombres) y si el logo cargó.
@@ -439,16 +454,18 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         // Cuántos se dibujaron y entre qué altos (la revisión de que el encuadre deja los pines en la franja que se ve, 27-nov-2026).
         const conteos = conteosRef.current;
         if (conteos && refs.comunas) {
-          // LÁMINA 04: cuántos le alcanzan en cada comuna, escrito en su centro.
+          // LÁMINA 04: cuántos le alcanzan en CADA comuna, visible antes de tocarla (v2.1, punto 5), en el lugar de su nombre: la elegida
+          // en azul, las otras en gris.
           ctx.font = "700 12px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
           const puestas: string[] = [];
+          const elegidas = elegidasRef.current;
           for (const c of refs.comunas.comunas) {
             const n = conteos[c.n];
             if (!n) continue;
-            // En el punto del nombre de la comuna, un poco más abajo (el nombre fino queda arriba).
-            const q0 = aP(c.e[0], c.e[1]), q = { x: q0.x, y: q0.y + 16 }, t = `${c.n.toLocaleUpperCase("es-CL")} · ${n}`;
+            const nombre = c.n.toLocaleUpperCase("es-CL");
+            const q = lugarNombre.get(nombre) ?? aP(c.e[0], c.e[1]), t = `${nombre} · ${n}`;
             ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.strokeText(t, q.x, q.y);
-            ctx.fillStyle = ESTILO_NUMERADOS.etiqueta; ctx.fillText(t, q.x, q.y);
+            ctx.fillStyle = elegidas.has(c.n) ? ESTILO_NUMERADOS.etiqueta : ESTILO_NUMERADOS.etiquetaOtra; ctx.fillText(t, q.x, q.y);
             puestas.push(t);
           }
           revisionRef.current?.setAttribute("data-conteos", puestas.join("|"));
@@ -565,7 +582,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveMarcas]);
   useEffect(() => { if (mapRef.current) { if (!conZona) encuadrarRef.current(); dibujarRef.current(); } }, [encuadre, conZona]);
-  const claveNum = `${JSON.stringify(numerados ?? null)}|${JSON.stringify(marcas?.conteos ?? null)}`;
+  const claveNum = `${JSON.stringify(numerados ?? null)}|${JSON.stringify(marcas?.conteos ?? null)}|${(marcas?.comunas ?? []).join()}`;
   useEffect(() => { dibujarRef.current(); }, [claveNum]);
   useEffect(() => { if (mapRef.current && focoRef.current) { encuadrarRef.current(); dibujarRef.current(); } }, [foco]);
   // Cambiaron los pines o el elegido: se redibuja; el elegido, si está fuera, se trae a la vista.

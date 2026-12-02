@@ -7,6 +7,7 @@
 import { APORTES, type Aporte } from "./aporte";
 import { CHIPS_PREAPROBACION, chipDeEdad, chipDeMonto, type Financiamiento, type Numeros, type TipoRenta } from "./capacidad";
 import { miles } from "./copy";
+import { DIVIDENDO_MAX_PCT } from "../tope/regla";
 import type { EstadoAsesoria, Paso } from "./estado";
 
 export type Forma = "elegir" | "monto";
@@ -44,8 +45,8 @@ const PREGUNTAS: Record<ClaveChat, PreguntaChat> = {
   experiencia: { clave: "experiencia", forma: "elegir", texto: "Para partir: ¿es tu primera inversión?", opciones: [{ id: "primera", texto: "Primera vez" }, { id: "uno", texto: "Ya tengo uno" }, { id: "varios", texto: "Tengo varios" }] },
   tipoRenta: { clave: "tipoRenta", forma: "elegir", texto: "¿Cómo recibes tus ingresos?", opciones: TIPOS_RENTA },
   renta: { clave: "renta", forma: "monto", texto: "¿Cuánto recibes al mes, líquido? Con eso veo cuánto te presta el banco.", prefijo: "$", ejemplo: "Ejemplo: 2.500.000" },
-  compra: { clave: "compra", forma: "elegir", texto: "¿Compras solo o sumas la renta de alguien? Sumar renta sube lo que te prestan.", opciones: [{ id: "solo", texto: "Compro solo" }, { id: "dos", texto: "Sumo una renta" }] },
-  renta2: { clave: "renta2", forma: "monto", texto: "¿Cuánto recibe al mes, líquido, la persona que suma su renta?", prefijo: "$", ejemplo: "Ejemplo: 1.500.000" },
+  compra: { clave: "compra", forma: "elegir", texto: "¿Compras solo o complementas renta con alguien? Complementar renta sube lo que te prestan.", opciones: [{ id: "solo", texto: "Compro solo" }, { id: "dos", texto: "Complemento renta" }] },
+  renta2: { clave: "renta2", forma: "monto", texto: "¿Cuánto recibe al mes, líquido, la persona que complementa renta?", prefijo: "$", ejemplo: "Ejemplo: 1.500.000" },
   tipoRenta2: { clave: "tipoRenta2", forma: "elegir", texto: "¿Y cómo recibe sus ingresos?", opciones: TIPOS_RENTA },
   edad: { clave: "edad", forma: "monto", texto: "¿Qué edad tienes? Mientras más joven, a más años presta el banco.", prefijo: null, ejemplo: "Ejemplo: 35" },
   pie: { clave: "pie", forma: "monto", texto: "¿Cuánto tienes hoy para el pie? Lo habitual es entre 10 % y 20 % del precio.", prefijo: "$", ejemplo: "Ejemplo: 30.000.000", cambiaUF: true },
@@ -60,13 +61,91 @@ const PREGUNTAS: Record<ClaveChat, PreguntaChat> = {
 /** Las reacciones que abren la pregunta siguiente (lámina 02: «Bien, partimos de cero. ¿Cómo recibes tus ingresos?»). */
 const REACCION_EXPERIENCIA: Record<string, string> = { primera: "Bien, partimos de cero.", uno: "Bien, ya sabes cómo es.", varios: "Bien, ya sabes cómo es." };
 
-/** La pregunta tal como se dice en el hilo (con la reacción a la respuesta anterior, si la hay). */
-export function preguntaDe(k: ClaveChat, e: EstadoAsesoria): PreguntaChat {
-  const p = PREGUNTAS[k];
-  if (k === "tipoRenta" && e.experiencia) return { ...p, texto: `${REACCION_EXPERIENCIA[e.experiencia]} ${p.texto}` };
-  if (k === "edad" && e.numeros.compra === "dos") return { ...p, texto: "¿Qué edad tiene el mayor de los dos? Mientras más joven, a más años presta el banco." };
-  return p;
+const ORDEN: readonly ClaveChat[] = ["experiencia", "tipoRenta", "renta", "compra", "renta2", "tipoRenta2", "edad", "pie", "plataPie", "financiamiento", "deudas", "preaprobado", "donde", "plata"];
+/** Lo escrito tiene palabras (no solo cifras, «$» o «UF»): «33 millones», «2,5 millones». */
+const conLetras = (t: string) => /[a-záéíóúñ]/i.test(t.replace(/\buf\b/gi, ""));
+
+/** EL ACUSE DE RECIBO (punto 2, 02-dic-2026): lo que Franco dice de la respuesta anterior antes de la pregunta siguiente, solo cuando
+ *  agrega algo. El pie en pesos se traduce a UF («Perfecto, unas UF 796.»); un monto dicho con palabras se confirma («Anoto
+ *  $2.500.000.»); sin deudas, «Bien, sin otras deudas.»; «No sé» en el financiamiento, el 80 % que se usa. Un monto escrito en cifras
+ *  no se repite: ya se ve en la burbuja de la persona. null si no hay nada que agregar. */
+export function acuseDe(k: ClaveChat, e: EstadoAsesoria): string | null {
+  const n = e.numeros;
+  const dicho = e.dichos?.[k] ?? null;
+  switch (k) {
+    case "experiencia": return e.experiencia ? REACCION_EXPERIENCIA[e.experiencia] : null;
+    case "pie": {
+      if (n.pie === "pc" || !n.montos?.pie || !dicho) return null;
+      if (!/uf/i.test(dicho)) return `Perfecto, unas UF ${miles(n.montos.pie)}.`;
+      return conLetras(dicho) ? confirmarMonto(n.montos.pie, "UF") : null;
+    }
+    case "deudas":
+      if (n.deudas && (n.montos?.deudas ?? 0) === 0) return "Bien, sin otras deudas.";
+      return dicho && conLetras(dicho) && n.montos?.deudas ? confirmarMonto(n.montos.deudas, "$") : null;
+    case "renta": case "renta2": {
+      const v = k === "renta" ? n.montos?.renta : n.montos?.renta2;
+      return dicho && conLetras(dicho) && v ? confirmarMonto(v, "$") : null;
+    }
+    case "financiamiento": return dicho === "No sé" ? "Uso 80 %, lo habitual." : null;
+    default: return null;
+  }
 }
+
+/** La pregunta anterior a `k` en el hilo de este estado (la que se acaba de responder). */
+function anteriorDe(k: ClaveChat, e: EstadoAsesoria): ClaveChat | null {
+  const act = preguntaActual(e);
+  const lista = act ? [...respondidas(e), act] : respondidas(e);
+  const i = lista.indexOf(k);
+  return i > 0 ? lista[i - 1] : null;
+}
+
+/** La pregunta tal como se dice en el hilo: con el acuse de la respuesta anterior, si agrega algo. `acuse: false` en una pregunta que
+ *  se vuelve a hacer («Cambiar algo»): ahí no se acusa lo de antes. */
+export function preguntaDe(k: ClaveChat, e: EstadoAsesoria, opts: { acuse?: boolean } = {}): PreguntaChat {
+  const base = PREGUNTAS[k];
+  const p = k === "edad" && e.numeros.compra === "dos" ? { ...base, texto: "¿Qué edad tiene el mayor de los dos? Mientras más joven, a más años presta el banco." } : base;
+  if (opts.acuse === false) return p;
+  const ant = anteriorDe(k, e);
+  const acuse = ant ? acuseDe(ant, e) : null;
+  return acuse ? { ...p, texto: `${acuse} ${p.texto}` } : p;
+}
+
+/** LA VUELTA AL GUION (punto 1): cerrada una duda, Franco repite la pregunta pendiente en un mensaje propio, corto y sin el acuse. */
+const REENCAUCE: Record<ClaveChat, string> = {
+  experiencia: "Volvamos a lo de tu experiencia: ¿es tu primera inversión?",
+  tipoRenta: "Volvamos a tus ingresos: ¿cómo los recibes?",
+  renta: "Volvamos a tu renta: ¿cuánto recibes al mes, líquido?",
+  compra: "Volvamos a lo de complementar renta: ¿compras solo o con alguien?",
+  renta2: "Volvamos a la otra renta: ¿cuánto recibe al mes, líquido?",
+  tipoRenta2: "Volvamos a la otra renta: ¿cómo recibe sus ingresos?",
+  edad: "Volvamos a tu edad: ¿cuántos años tienes?",
+  pie: "Volvamos a lo del pie: ¿cuánto tienes hoy?",
+  plataPie: "Volvamos a las cuotas del pie: ¿cuánto puedes poner al mes?",
+  financiamiento: "Volvamos a lo del financiamiento: ¿cuánto te financia el banco?",
+  deudas: "Volvamos a tus deudas: ¿cuánto pagas al mes en otras deudas?",
+  preaprobado: "Volvamos a la preaprobación: ¿la tienes?",
+  donde: "Volvamos a la búsqueda: ¿dónde buscamos?",
+  plata: "Volvamos a la plata al mes: ¿cuánto puedes poner de tu bolsillo?",
+};
+export function reencauce(k: ClaveChat, e: EstadoAsesoria): string {
+  if (k === "edad" && e.numeros.compra === "dos") return "Volvamos a la edad: ¿qué edad tiene el mayor de los dos?";
+  return REENCAUCE[k];
+}
+
+/** CUÁNDO SE CIERRA UNA DUDA (punto 1): la respuesta de Franco llegó entera, no termina preguntándole algo a la persona y no trae
+ *  opciones para elegir. Mientras siga abierta, el guion espera (no vuelve la pregunta, ni sus opciones, ni el campo del monto). Una
+ *  respuesta que falla o el tope de preguntas también la cierran (lo decide la pantalla: ahí no hay respuesta que esperar). */
+export function dudaCerrada(m: { texto: string; opciones: readonly unknown[] }): boolean {
+  if (m.opciones.length > 0) return false;
+  return !/[?¿]\s*[»"”)]?\s*$/.test(m.texto.trim());
+}
+
+/** EL RITMO (punto 3): cuánto dura «Franco está escribiendo» antes de un mensaje del guion. 500 ms más 10 ms por carácter, con tope
+ *  de 1,5 s: una pregunta corta sale en ~0,8 s y una larga en 1,5 s. */
+export const PAUSA_MIN_MS = 500;
+export const PAUSA_POR_CARACTER_MS = 10;
+export const PAUSA_MAX_MS = 1500;
+export const pausaDe = (texto: string): number => Math.min(PAUSA_MAX_MS, PAUSA_MIN_MS + PAUSA_POR_CARACTER_MS * texto.length);
 
 /** LA PREGUNTA EN CURSO: la primera sin responder, en el orden del hilo; null con todo respondido (el cierre). */
 export function preguntaActual(e: EstadoAsesoria): ClaveChat | null {
@@ -90,7 +169,7 @@ export function preguntaActual(e: EstadoAsesoria): ClaveChat | null {
 
 /** Las preguntas ya respondidas, en orden (el hilo las vuelve a dibujar con su respuesta). */
 export function respondidas(e: EstadoAsesoria): ClaveChat[] {
-  const orden: ClaveChat[] = ["experiencia", "tipoRenta", "renta", "compra", "renta2", "tipoRenta2", "edad", "pie", "plataPie", "financiamiento", "deudas", "preaprobado", "donde", "plata"];
+  const orden = ORDEN;
   const actual = preguntaActual(e);
   const fin = actual ? orden.indexOf(actual) : orden.length;
   const n = e.numeros;
@@ -129,13 +208,13 @@ export function textoRespuesta(k: ClaveChat, e: EstadoAsesoria): string {
     case "tipoRenta": return op(n.tipoRenta);
     case "tipoRenta2": return op(n.tipoRenta2);
     case "compra": return op(n.compra);
-    case "renta": return pesosTxt(n.montos?.renta ?? 0);
-    case "renta2": return pesosTxt(n.montos?.renta2 ?? 0);
+    case "renta": return e.dichos?.renta ?? pesosTxt(n.montos?.renta ?? 0);
+    case "renta2": return e.dichos?.renta2 ?? pesosTxt(n.montos?.renta2 ?? 0);
     case "edad": return `${n.montos?.edad ?? ""} años`;
-    case "pie": return n.pie === "pc" ? "No tengo pie" : `UF ${miles(n.montos?.pie ?? 0)}`;
+    case "pie": return e.dichos?.pie ?? (n.pie === "pc" ? "No tengo pie" : `UF ${miles(n.montos?.pie ?? 0)}`);
     case "plataPie": return textoMes(n.montos?.cuota ?? 0);
-    case "financiamiento": return `${n.financiamiento} %`;
-    case "deudas": return (n.montos?.deudas ?? 0) === 0 ? "Ninguna" : pesosTxt(n.montos?.deudas ?? 0);
+    case "financiamiento": return e.dichos?.financiamiento ?? `${n.financiamiento} %`;
+    case "deudas": return (n.montos?.deudas ?? 0) === 0 ? "Ninguna" : e.dichos?.deudas ?? pesosTxt(n.montos?.deudas ?? 0);
     case "preaprobado": return op(n.preaprobado);
     case "donde": return e.donde?.modo === "metro" ? "Cerca del metro" : e.donde?.modo === "todas" ? "Me da igual" : (e.donde?.comunas ?? []).join(", ") || "Elegir en el mapa";
     case "plata": return textoMes(e.aporteLibre ? ALTO_MAXIMO : e.aporte ?? 0);
@@ -153,7 +232,7 @@ export function aplicarEleccion(e: EstadoAsesoria, k: ClaveChat, id: string): Es
     case "tipoRenta": return con({ tipoRenta: id as TipoRenta });
     case "tipoRenta2": return con({ tipoRenta2: id as TipoRenta });
     case "compra": return con(id === "dos" ? { compra: "dos" } : { compra: "solo", tipoRenta2: undefined, montos: { ...n.montos, renta2: undefined } });
-    case "financiamiento": return con({ financiamiento: (id === "nose" ? 80 : Number(id)) as Financiamiento });
+    case "financiamiento": return { ...con({ financiamiento: (id === "nose" ? 80 : Number(id)) as Financiamiento }), dichos: { ...e.dichos, financiamiento: id === "nose" ? "No sé" : undefined } };
     case "preaprobado": return con({ preaprobado: id as Numeros["preaprobado"] });
     case "plataPie": case "plata": {
       const m = Number(id);
@@ -187,8 +266,14 @@ export const ERRORES_MONTO = {
   sinUF: "Dame un segundo: estoy trayendo el valor de la UF.",
 } as const;
 
-/** Responder una pregunta de monto. `valor` en la unidad del campo; el pie se guarda en UF. */
-export function aplicarMonto(e: EstadoAsesoria, k: ClaveChat, valor: number, unidad: Unidad, uf: number | null): { ok: true; e: EstadoAsesoria } | { ok: false; error: string } {
+/** Responder una pregunta de monto. `valor` en la unidad del campo; el pie se guarda en UF. `texto`: lo que escribió la persona, tal
+ *  cual (su burbuja lo muestra así: el pie en pesos queda en pesos; punto 2). */
+export function aplicarMonto(e: EstadoAsesoria, k: ClaveChat, valor: number, unidad: Unidad, uf: number | null, texto?: string): { ok: true; e: EstadoAsesoria } | { ok: false; error: string } {
+  const r = aplicarMontoSinTexto(e, k, valor, unidad, uf);
+  if (!r.ok) return r;
+  return { ok: true, e: { ...r.e, dichos: { ...r.e.dichos, [k]: texto?.trim() || undefined } } };
+}
+function aplicarMontoSinTexto(e: EstadoAsesoria, k: ClaveChat, valor: number, unidad: Unidad, uf: number | null): { ok: true; e: EstadoAsesoria } | { ok: false; error: string } {
   const n = e.numeros;
   const montos = n.montos ?? {};
   const enPesos = unidad === "UF" ? (uf ? valor * uf : NaN) : valor;
@@ -249,13 +334,13 @@ export function leerMonto(texto: string, unidadCampo: Unidad | null): { valor: n
   return { valor, unidad: uf ? "UF" : unidadCampo === "UF" ? "UF" : "$", conPalabras: /[a-z]/.test(t) };
 }
 
-/** La confirmación de un monto dicho con palabras. */
-export const confirmarMonto = (valor: number, unidad: Unidad): string => (unidad === "UF" ? `Anoto UF ${miles(valor)}.` : `Anoto $${miles(valor)}.`);
+/** La confirmación de un monto dicho con palabras (va como acuse al comienzo de la pregunta siguiente). */
+export function confirmarMonto(valor: number, unidad: Unidad): string { return unidad === "UF" ? `Anoto UF ${miles(valor)}.` : `Anoto $${miles(valor)}.`; }
 
 // ── «CAMBIAR ALGO» (lámina 05) ────────────────────────────────────────────────
 /** Lo que se puede cambiar desde el cierre: cada respuesta, con su nombre corto (las opciones de «¿Qué cambiamos?»). */
 export const ETIQUETA_CAMBIO: Record<ClaveChat, string> = {
-  experiencia: "Mi experiencia", tipoRenta: "Cómo recibo mis ingresos", renta: "Mi renta", compra: "Si sumo una renta", renta2: "La otra renta",
+  experiencia: "Mi experiencia", tipoRenta: "Cómo recibo mis ingresos", renta: "Mi renta", compra: "Si complemento renta", renta2: "La otra renta",
   tipoRenta2: "Cómo recibe la otra persona", edad: "Mi edad", pie: "Mi pie", plataPie: "Plata al mes", financiamiento: "Financiamiento",
   deudas: "Mis deudas", preaprobado: "Preaprobación", donde: "Dónde busco", plata: "Plata al mes",
 };
@@ -264,7 +349,8 @@ export function opcionesCambio(e: EstadoAsesoria): Opcion[] {
   return respondidas(e).filter((k) => k !== "renta2" && k !== "tipoRenta2" && k !== "plataPie").map((k) => ({ id: k, texto: ETIQUETA_CAMBIO[k] }));
 }
 /** Volver a preguntar una respuesta: las demás quedan, y al contestarla el chat vuelve al cierre. */
-export function borrarRespuesta(e: EstadoAsesoria, k: ClaveChat): EstadoAsesoria {
+export function borrarRespuesta(e0: EstadoAsesoria, k: ClaveChat): EstadoAsesoria {
+  const e: EstadoAsesoria = e0.dichos?.[k] != null ? { ...e0, dichos: { ...e0.dichos, [k]: undefined } } : e0;
   const n = e.numeros;
   const m = n.montos ?? {};
   switch (k) {
@@ -285,12 +371,13 @@ export function borrarRespuesta(e: EstadoAsesoria, k: ClaveChat): EstadoAsesoria
 }
 
 // ── EL HILO (lámina 02): lo que se dibuja, en orden. Puro: sale de las respuestas y de los mensajes sueltos ──────────────────────
-/** Un mensaje suelto (una duda y su respuesta, la confirmación de un monto, «¿Qué cambiamos?»). Su contenido lo guarda la pantalla;
- *  acá solo va dónde se dibuja. `ancla`: cuántas respuestas había cuando se agregó. `pos`: «tras» va justo después de la última
- *  respuesta (la confirmación de un monto); «antes» va después de la pregunta en curso, y entonces Franco repite la pregunta. */
+/** Un mensaje suelto (una duda y su respuesta, la vuelta al guion, «¿Qué cambiamos?»). Su contenido lo guarda la pantalla; acá solo
+ *  va dónde se dibuja. `ancla`: cuántas respuestas había cuando se agregó. `pos`: «tras» va justo después de la última respuesta;
+ *  «antes» va después de la pregunta en curso. El hilo ya NO repite la pregunta después de una duda (v2.1, punto 1): la vuelta la
+ *  agrega la pantalla como un mensaje propio, recién cuando la duda se cierra (`dudaCerrada`, `reencauce`). */
 export interface ExtraHilo { id: number; ancla: number; pos: "antes" | "tras" }
 export type ItemHilo =
-  | { tipo: "franco"; clave: ClaveChat; texto: string; repetida?: boolean; key: string }
+  | { tipo: "franco"; clave: ClaveChat; texto: string; key: string }
   | { tipo: "yo"; clave: ClaveChat; texto: string; key: string }
   | { tipo: "extra"; id: number; key: string }
   | { tipo: "resultado"; key: string }
@@ -300,12 +387,11 @@ export const ANCLA_CAMBIO = 1000;
 
 export function armarHilo(e: EstadoAsesoria, extras: readonly ExtraHilo[], cambio?: { antes: EstadoAsesoria; clave: ClaveChat } | null): ItemHilo[] {
   const ext = (a: number, pos: ExtraHilo["pos"]): ItemHilo[] => extras.filter((x) => x.ancla === a && x.pos === pos).map((x) => ({ tipo: "extra", id: x.id, key: `x${x.id}` }));
-  const franco = (k: ClaveChat, s: EstadoAsesoria, repetida = false, sufijo = ""): ItemHilo => ({ tipo: "franco", clave: k, texto: preguntaDe(k, s).texto, repetida, key: `f-${k}${repetida ? "-r" : ""}${sufijo}` });
+  const franco = (k: ClaveChat, s: EstadoAsesoria, sufijo = ""): ItemHilo => ({ tipo: "franco", clave: k, texto: preguntaDe(k, s, { acuse: !sufijo }).texto, key: `f-${k}${sufijo}` });
   // Un cambio: el hilo de antes, y al final la pregunta que se vuelve a hacer.
   if (cambio) {
     const base = armarHilo(cambio.antes, extras.filter((x) => x.ancla < ANCLA_CAMBIO));
-    const dudas = ext(ANCLA_CAMBIO, "antes");
-    return [...base, ...ext(ANCLA_CAMBIO, "tras"), franco(cambio.clave, e, false, "-c"), ...dudas, ...(dudas.length ? [franco(cambio.clave, e, true, "-c")] : [])];
+    return [...base, ...ext(ANCLA_CAMBIO, "tras"), franco(cambio.clave, e, "-c"), ...ext(ANCLA_CAMBIO, "antes")];
   }
   const resp = respondidas(e);
   const actual = preguntaActual(e);
@@ -317,9 +403,7 @@ export function armarHilo(e: EstadoAsesoria, extras: readonly ExtraHilo[], cambi
     const k = i < resp.length ? resp[i] : actual;
     if (k == null) { out.push({ tipo: "cierre", key: "cierre" }, ...ext(i, "antes")); break; }
     out.push(franco(k, e));
-    const dudas = ext(i, "antes");
-    out.push(...dudas);
-    if (dudas.length) out.push(franco(k, e, true));
+    out.push(...ext(i, "antes"));
     if (i < resp.length) out.push({ tipo: "yo", clave: k, texto: textoRespuesta(k, e), key: `y-${k}` });
   }
   return out;
@@ -356,8 +440,13 @@ export const CHAT_COPY = {
     conPie: (fin: number) => `Hasta ${fin} % del precio`,
     pie: "Tu pie",
     total: "Te alcanza para",
-    nota: (plazo: number, tasa: string, carga: number, conDeudas: boolean) =>
-      `Crédito a ${plazo} años con tasa ${tasa} %. Lo habitual es que el banco acepte un dividendo${conDeudas ? ", sumado a tus otras deudas," : ""} de hasta ${carga} % de tu renta.`,
+    /** Un solo criterio, el mismo del chat (punto 8): el dividendo hasta 25 % de la renta y todas las deudas juntas hasta la carga
+     *  (40 % con contrato), y qué límite manda. */
+    nota: (cap: { plazo: number; limita: "pie" | "renta" | "deudas"; cargaMaxPct: number; pieUF?: number }, tasa: string) =>
+      `Crédito a ${cap.plazo} años con tasa ${tasa} %. El banco suele aceptar un dividendo de hasta ${DIVIDENDO_MAX_PCT} % de tu renta, y todas tus deudas juntas, dividendo incluido, hasta ${cap.cargaMaxPct} %. ${
+        cap.limita === "pie" ? "Acá manda tu pie: tu renta daría para más, pero el banco financia solo una parte del precio." :
+        cap.limita === "deudas" ? "Acá mandan tus deudas: lo que ya pagas al mes baja el dividendo que te aceptan." :
+        cap.pieUF === 0 ? "Acá manda tu renta." : "Acá manda tu renta: con tu pie te alcanzaría para más."}`,
     entendido: "Entendido",
   },
   cierre: {
@@ -396,3 +485,8 @@ export const CHAT_COPY = {
     otroCorreo: "Usar otro correo",
   },
 } as const;
+
+/** LAS OPCIONES DEL CIERRE (punto 6): «Muéstrame los 3 mejores» solo si hay deptos y todavía no los vio; «Cambiar algo» siempre. */
+export function opcionesCierre(o: { hayDeptos: boolean; tresVistos: boolean }): Opcion[] {
+  return [...(o.hayDeptos && !o.tresVistos ? [{ id: "tres", texto: CHAT_COPY.cierre.tres }] : []), { id: "cambiar", texto: CHAT_COPY.cierre.cambiar }];
+}

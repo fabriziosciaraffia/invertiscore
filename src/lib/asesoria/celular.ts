@@ -28,7 +28,7 @@ export interface PreguntaNumeros { clave: ClavePregunta; titulo: string; paraQue
 export const PREGUNTAS_NUMEROS: readonly PreguntaNumeros[] = [
   { clave: "tipoRenta", titulo: "¿Cómo recibes tus ingresos?", paraQue: "Los bancos cuentan distinto un sueldo con contrato y las boletas.", corto: "cómo recibes tus ingresos", saltable: false },
   { clave: "renta", titulo: "¿Cuánto recibes al mes, líquido?", paraQue: "Con esto veo cuánto te presta el banco. Lo habitual es que el dividendo no pase del 25 % de lo que recibes.", corto: "cuánto recibes al mes", saltable: false },
-  { clave: "compra", titulo: "¿Compras solo o sumas la renta de alguien?", paraQue: "Sumar renta sube lo que te prestan; quien suma firma contigo y responde por la deuda.", corto: "si compras solo", saltable: false },
+  { clave: "compra", titulo: "¿Compras solo o complementas renta con alguien?", paraQue: "Complementar renta sube lo que te prestan; quien complementa firma contigo y responde por la deuda.", corto: "si compras solo", saltable: false },
   { clave: "edad", titulo: "¿Qué edad tienes?", paraQue: "Mientras más joven, a más años presta el banco.", corto: "tu edad", saltable: false },
   { clave: "pie", titulo: "¿Cuánto tienes para el pie?", paraQue: "Con esto veo qué deptos te alcanzan. Lo habitual es entre 10 % y 20 % del precio.", corto: "cuánto tienes para el pie", saltable: false },
   { clave: "financiamiento", titulo: "¿Cuánto te financia el banco?", paraQue: "Lo habitual es 80 %; algunos bancos llegan a 85 % o 90 %. Si no sabes, sigo con 80 %.", corto: "cuánto te financia el banco", saltable: true },
