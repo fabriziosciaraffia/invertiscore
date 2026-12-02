@@ -58,6 +58,10 @@
       "schedule": "20 4,8 * * *"
     },
     {
+      "path": "/api/cron/activo-avisos",
+      "schedule": "10 5 * * *"
+    },
+    {
       "path": "/api/cron/vigilar-crons",
       "schedule": "45 */6 * * *"
     },

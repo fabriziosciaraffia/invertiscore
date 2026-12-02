@@ -115,6 +115,8 @@ export const CRONS_VIGILADOS: CronVigilado[] = [
   { nombre: "evaluar-avisos", label: "Avisos evaluados con el motor", intervaloHoras: 24, desde: "2026-09-29T22:00:00Z",
     cadenciaDesde: "2026-10-01T14:27:00Z",
     frescura: { que: "avisos evaluados", maxHoras: 48, leer: ultimo("avisos_evaluados", "evaluado_at") } },
+  // La regla del activo en paralelo (02-dic-2026): cada día a las 05:10 UTC, después de evaluar-avisos. Cálculo sin mostrar.
+  { nombre: "activo-avisos", label: "Regla del activo en paralelo (g de empate)", intervaloHoras: 24, desde: "2026-12-03T05:10:00Z" },
   { nombre: "sentry-metrics", label: "Métricas de Sentry", intervaloHoras: 24,
     frescura: { que: "errores de Sentry", maxHoras: 48, leer: ultimo("metrics_daily", "medido_at", (q) => q.eq("fuente", "sentry")) } },
   // El que vigila a los demás (cada 6 horas). Si se cae, el panel lo muestra atrasado.
