@@ -1245,8 +1245,20 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!/admin\.from\("inv_ubicaciones"\)\.select\("lat, lng, analisis"\)/.test(codigo("src/lib/invierte-v2/lectura-franco-servidor.ts")) || !/await admin\.from\("lecturas_franco"\)\.delete\(\)\.eq\("aviso_id", avisoId\);/.test(codigo("src/lib/invierte-v2/depto-servidor.ts"))) F("22d · la lectura no se rehace con los números de la ubicación confirmada");
       // 22e · El análisis se rehace cuando cambia el precio, la versión del motor o pasa una semana.
       const ah = new Date("2026-11-21T12:00:00Z");
-      const base22 = { analisis_precio_uf: 3000, analisis_motor_version: VERSION_EVALUACION22, analisis_at: "2026-11-20T12:00:00Z" };
-      if (reanalisisVencido(base22, 3000, ah) || !reanalisisVencido(base22, 2950, ah) || !reanalisisVencido({ ...base22, analisis_motor_version: "otra" }, 3000, ah) || !reanalisisVencido({ ...base22, analisis_at: "2026-11-13T12:00:00Z" }, 3000, ah)) F("22e · el análisis rehecho no se rehace con el precio, el motor o la semana (o se rehace sin motivo)");
+      // ⚠ ACTA (02-dic-2026, decisión de Fabrizio: el precio se compara en la moneda del aviso) · el precio del análisis y el de hoy
+      // van en pesos contra pesos (UF contra UF), no en UF con 0,5 de tolerancia: un aviso en pesos con el mismo precio se rehacía cada
+      // vez que la noche lo reevaluaba con la UF de otro día. Sin el precio publicado en el análisis, se rehace (una vez); sin el de hoy,
+      // no se decide por precio. La regla del motor y la de la semana siguen.
+      const base22 = { analisis: { precioPublicado: 120000000, monedaPublicada: "CLP" }, analisis_motor_version: VERSION_EVALUACION22, analisis_at: "2026-11-20T12:00:00Z" };
+      const hoy22 = (precio_publicado: number | string | null, moneda_publicada: string | null = "CLP") => ({ precio_publicado, moneda_publicada });
+      if (reanalisisVencido(base22, hoy22(120000000), ah) || reanalisisVencido(base22, hoy22("120000000"), ah)) F("22e · el análisis se rehace con el mismo precio en pesos (la UF de otro día)");
+      if (!reanalisisVencido(base22, hoy22(118000000), ah)) F("22e · el análisis no se rehace cuando cambia el precio publicado");
+      if (!reanalisisVencido(base22, hoy22(3000, "UF"), ah)) F("22e · el análisis no se rehace cuando el aviso cambia de moneda");
+      if (!reanalisisVencido({ ...base22, analisis: { precioPublicado: null, monedaPublicada: null } }, hoy22(120000000), ah) || !reanalisisVencido({ ...base22, analisis: null }, hoy22(120000000), ah)) F("22e · un análisis sin el precio publicado no se rehace");
+      if (reanalisisVencido(base22, null, ah) || reanalisisVencido(base22, hoy22(null, null), ah)) F("22e · sin el precio de hoy se rehace igual (no hay con qué comparar)");
+      if (!reanalisisVencido({ ...base22, analisis_motor_version: "otra" }, hoy22(120000000), ah) || !reanalisisVencido({ ...base22, analisis_at: "2026-11-13T12:00:00Z" }, hoy22(120000000), ah)) F("22e · el análisis rehecho no se rehace con el motor o la semana");
+      const ds = codigo("src/lib/invierte-v2/depto-servidor.ts");
+      if (!/admin\.from\("avisos_evaluados"\)\.select\("aviso_id, precio_publicado, moneda_publicada"\)/.test(ds) || !/precioPublicado: fila\.precio_publicado \?\? null, monedaPublicada: fila\.moneda_publicada \?\? null,/.test(ds)) F("22e · la mañana no compara con el precio publicado de la noche, o el análisis no lo guarda");
       if (!/const reanalisis = await reanalizarVencidas\(admin, ahora\)/.test(codigo("src/app/api/cron/invierte-vigilar/route.ts"))) F("22e · la vigilancia de la mañana no rehace los análisis vencidos");
       // 22f · La ubicación que carga el admin: calle y punto dentro de Gran Santiago.
       if (validarUbicacion({ direccion: "Serrano", numero: "120", lat: -33.45, lng: -70.65 }).ok !== true || validarUbicacion({ direccion: "S", lat: -33.45, lng: -70.65 }).ok || validarUbicacion({ direccion: "Serrano", lat: -30, lng: -70.65 }).ok) F("22f · la ubicación confirmada no se valida (calle y punto en Gran Santiago)");
