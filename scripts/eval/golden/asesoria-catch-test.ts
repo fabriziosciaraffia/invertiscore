@@ -274,7 +274,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (voseo) F(`8 · voseo en los textos: «${voseo[0]}»`);
       if (/no soy corredor|anti-?corredor/i.test(todo)) F("8 · copy anti-corredor");
       if (/asesor[ií]a de inversi[oó]n|con IA/i.test(todo)) F("8 · un texto visible dice «asesoría de inversión» o «con IA»");
-      if (ASESORIA_COPY.reaccionObjetivo.plusvalia !== "Entonces lo que más pesa es la zona. Igual cuido que no te pida mucho al mes." || ASESORIA_COPY.reaccionObjetivo.ambas !== "Se pueden buscar las dos cosas. Partimos por lo que se puede medir: cuánto rinde cada UF.") F("8 · los textos de «Que gane valor» o «Las dos» no son los aprobados");
+      // ⚠ ACTA (01-dic-2026, cierre de Franco en celular): sin la tarjeta del cap rate, la reacción al objetivo es una línea corta que pasa
+      // a Tus números (decisión de Fabrizio); «Partimos por lo que se puede medir» quedaba suelta.
+      if (ASESORIA_COPY.reaccionObjetivo.plusvalia !== "Entonces pesa la zona, y cuido que no te pida mucho al mes. Vamos con tus números." || ASESORIA_COPY.reaccionObjetivo.ambas !== "Se pueden buscar las dos cosas. Vamos con tus números.") F("8 · los textos de «Que gane valor» o «Las dos» no son los aprobados");
+      if (Object.values(ASESORIA_COPY.reaccionObjetivo).some((t) => /Partimos por lo que se puede medir|cap rate/.test(t) || !t.endsWith("Vamos con tus números."))) F("8 · la reacción al objetivo no pasa directo a Tus números (o vuelve «Partimos por lo que se puede medir»)");
       // ⚠ ACTA (30-nov-2026, asesoría e2, lámina MovilLimpio): el encabezado dice «Franco» y «2 de 5» (§28); «tu perfil de inversión» pasó
       // a ser la entrada «Mi perfil de inversión». Sigue sin «asesoría de inversión» ni «con IA» (lo de abajo).
       if (!/<p className="as-quien-n" data-asesoria="encabezado"><b>\{C\.franco\}<\/b><\/p>/.test(codigo("src/app/explorar/asesoria/asesoria.tsx"))) F("8 · el encabezado no dice «Franco»");
