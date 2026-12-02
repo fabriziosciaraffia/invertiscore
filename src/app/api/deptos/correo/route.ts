@@ -28,7 +28,7 @@ function topado(ip: string): boolean {
 }
 
 export async function POST(request: Request) {
-  const b = (await request.json().catch(() => ({}))) as { correo?: unknown; elecciones?: Partial<EleccionesDeptos>; filtros?: unknown; puerta?: unknown; detalle?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { correo?: unknown; elecciones?: Partial<EleccionesDeptos>; filtros?: unknown; puerta?: unknown; detalle?: unknown; asesoria?: unknown };
   const correo = typeof b.correo === "string" ? b.correo.trim() : "";
   if (!CORREO_OK.test(correo)) return NextResponse.json({ error: "correo" }, { status: 400 });
   // Los chips de /deptos (o los de un pin de Explorar); en la puerta E, también los filtros de «Avísame de nuevos».

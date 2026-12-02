@@ -10,6 +10,9 @@ import {
 } from "./capacidad";
 import type { Donde, Lupa, ModoDonde } from "./estado";
 import { CAMINOS, VERSION_REGLA } from "@/lib/tope/regla";
+import { cercaDelMetro } from "./lugar";
+import type { PlazoMascara } from "./aporte";
+import type { PerfilTres } from "./tres";
 
 export interface PedidoPerfilAsesoria {
   experiencia: Experiencia;
@@ -28,7 +31,7 @@ export interface PedidoPerfilAsesoria {
 
 const EXPERIENCIAS: readonly Experiencia[] = ["primera", "uno", "varios"];
 const OBJETIVOS: readonly ObjetivoAsesoria[] = ["arriendo", "plusvalia", "ambas", "no_se"];
-const MODOS: readonly ModoDonde[] = ["comunas", "metro", "rinde"];
+const MODOS: readonly ModoDonde[] = ["comunas", "metro", "rinde", "todas"];
 const LUPAS: readonly Lupa[] = ["si", "no", "prefiero"];
 
 export function validarPedidoPerfil(b: Record<string, unknown> | null | undefined): { ok: true; pedido: PedidoPerfilAsesoria } | { ok: false; error: string } {
@@ -61,23 +64,24 @@ export function validarPedidoPerfil(b: Record<string, unknown> | null | undefine
 }
 
 /** Al revés, para «Ajustar mis números» (asesoría e2): el modo del recorrido desde el `donde` guardado. */
-export const modoDePerfil = (d: unknown): ModoDonde => (d === "comuna" ? "comunas" : d === "convenga" ? "rinde" : "metro");
+// «convenga» sin comunas es «Me da igual» (v2, 02-dic-2026): vuelve como «todas».
+export const modoDePerfil = (d: unknown, comunas: readonly unknown[] = []): ModoDonde => (d === "comuna" ? "comunas" : d === "convenga" ? (comunas.length ? "rinde" : "todas") : "metro");
 
 /** Las respuestas guardadas, como vuelven al recorrido para ajustar (asesoría e2). null sin un perfil de la asesoría. */
 export function estadoDePerfil(f: Record<string, unknown> | null, numeros: Numeros | null): Record<string, unknown> | null {
   if (!f || !f.tipo_perfil || !numeros || !EXPERIENCIAS.includes(f.experiencia as Experiencia)) return null;
-  const modo = modoDePerfil(f.donde);
   const comunas = Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
+  const modo = modoDePerfil(f.donde, comunas);
   return {
     experiencia: f.experiencia, objetivo: OBJETIVOS.includes(f.objetivo as ObjetivoAsesoria) ? f.objetivo : "ambas", numeros,
     aporte: f.aporte_mensual_clp == null ? 0 : Number(f.aporte_mensual_clp), aporteLibre: f.aporte_mensual_clp == null,
-    donde: modo === "metro" || comunas.length ? { modo, comunas: modo === "metro" ? [] : comunas } : { modo: "metro", comunas: [] },
+    donde: modo === "metro" || modo === "todas" || comunas.length ? { modo, comunas: modo === "metro" || modo === "todas" ? [] : comunas } : { modo: "metro", comunas: [] },
     lupa: f.lupa === true ? "si" : f.lupa === false ? "no" : "prefiero", interesNuevos: f.interes_nuevos === true,
   };
 }
 
 /** El `donde` de inv_perfiles (su check: cerca, comuna, convenga). */
-export const dondeDePerfil = (m: ModoDonde): "cerca" | "comuna" | "convenga" => (m === "comunas" ? "comuna" : m === "rinde" ? "convenga" : "cerca");
+export const dondeDePerfil = (m: ModoDonde): "cerca" | "comuna" | "convenga" => (m === "comunas" ? "comuna" : m === "rinde" || m === "todas" ? "convenga" : "cerca");
 
 export interface PerfilCalculado { cap: Capacidad; tipo: TipoPerfil }
 
@@ -128,5 +132,15 @@ export function filaPerfil(userId: string, p: PedidoPerfilAsesoria, c: PerfilCal
     elegidos: o.elegidos,
     es_prueba: o.esPrueba,
     updated_at: new Date().toISOString(),
+  };
+}
+
+/** EL PERFIL CON QUE SE ELIGEN LOS 3 (v2, 02-dic-2026): una sola función para el perfil guardado y para los 3 sin cuenta
+ *  (POST /api/asesoria/tres): la misma selección, con las respuestas del chat. «Me da igual» y «Cerca del metro» van sin comunas. */
+export function perfilTresDe(p: PedidoPerfilAsesoria, cap: Capacidad, uf: number): PerfilTres {
+  return {
+    plazo: cap.plazo as PlazoMascara, aporte: p.aporteLibre ? Number.MAX_SAFE_INTEGER : p.aporte, topeUF: cap.topeUF,
+    comunas: p.donde.modo === "comunas" || p.donde.modo === "rinde" ? p.donde.comunas : [],
+    enLugar: p.donde.modo === "metro" ? cercaDelMetro : undefined, uf,
   };
 }

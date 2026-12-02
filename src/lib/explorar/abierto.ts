@@ -11,6 +11,7 @@
 //     con su llegada, y vuelve al mismo pin con el pop-up «Analizar este · usa tu análisis de regalo» abierto.
 //   · OFERTAS DE A UNA: la bienvenida y el registro hablan solo del regalo; nunca del ticket, del pie ni del plazo.
 // ─────────────────────────────────────────────────────────────────────────────
+import { validarPedidoPerfil } from "@/lib/asesoria/perfil";
 import { perfilManualDeElecciones, RANGOS_UF, validarElecciones, type EleccionesDeptos } from "@/lib/deptos/respuesta";
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import { AVISO_NUEVOS } from "@/lib/guia/aviso-nuevos";
@@ -61,8 +62,10 @@ export const BORROSO = { flujo: "+$000.000", capRate: "0,0 %", porM2: "00 UF/m²
 /** Lo que la persona tocó y que se hace al terminar el alta. */
 // «invierte» (11-nov-2026, «Pronto: Invierte con Franco»): contestó la hoja de inscripción sin cuenta; al volver con cuenta al mismo
 // pin, la hoja manda lo contestado y confirma.
-export type MotivoRegistro = "analizar" | "guardar" | "avisame" | "orden" | "flujo" | "pie-plazo" | "invierte" | "asesoria";
-export const MOTIVOS_REGISTRO: readonly MotivoRegistro[] = ["analizar", "guardar", "avisame", "orden", "flujo", "pie-plazo", "invierte", "asesoria"];
+// «ver» (v2, 02-dic-2026, lámina 08): «Ver este depto» de los 3 mejores sin cuenta; al volver con cuenta se abre ese depto (su pop-up, con el
+// regalo de siempre).
+export type MotivoRegistro = "analizar" | "guardar" | "avisame" | "orden" | "flujo" | "pie-plazo" | "invierte" | "asesoria" | "ver";
+export const MOTIVOS_REGISTRO: readonly MotivoRegistro[] = ["analizar", "guardar", "avisame", "orden", "flujo", "pie-plazo", "invierte", "asesoria", "ver"];
 export const esMotivoRegistro = (x: unknown): x is MotivoRegistro => typeof x === "string" && (MOTIVOS_REGISTRO as readonly string[]).includes(x);
 
 export interface PedidoRegistro {
@@ -145,10 +148,14 @@ export function perfilFilaDeFiltros(f: FiltrosPortal): Record<string, unknown> |
 /** EL PERFIL DE LO ELEGIDO, en las rutas que lo guardan antes del código o de Google (/api/deptos/correo y /google): los
  *  chips de /deptos —también los que arma un pin de Explorar (eleccionesDePin)— o, solo en la puerta E, los filtros de
  *  «Avísame de nuevos». */
-export function perfilDelPedido(b: { elecciones?: Partial<EleccionesDeptos>; filtros?: unknown; puerta?: unknown }): { ok: true; perfil: Record<string, unknown> } | { ok: false; error: string } {
+export function perfilDelPedido(b: { elecciones?: Partial<EleccionesDeptos>; filtros?: unknown; puerta?: unknown; asesoria?: unknown }): { ok: true; perfil: Record<string, unknown> } | { ok: false; error: string } {
   if (b.puerta === "E" && b.filtros && typeof b.filtros === "object") {
     const fila = perfilFilaDeFiltros(validarPortal(b.filtros as Partial<Record<keyof FiltrosPortal, unknown>>));
-    return fila ? { ok: true, perfil: fila } : { ok: false, error: "comunas" };
+    if (!fila) return { ok: false, error: "comunas" };
+    // LAS RESPUESTAS DEL CHAT (v2, 02-dic-2026): viajan con lo pendiente y el alta las guarda en inv_perfiles (alta-orden.ts › guardarAsesoria).
+    // Solo si son válidas; perfil_busqueda nunca recibe esta clave (el alta la separa antes).
+    const v = b.asesoria && typeof b.asesoria === "object" ? validarPedidoPerfil(b.asesoria as Record<string, unknown>) : null;
+    return { ok: true, perfil: v?.ok ? { ...fila, asesoria: v.pedido } : fila };
   }
   const v = validarElecciones(b.elecciones ?? {});
   return v.ok ? { ok: true, perfil: perfilManualDeElecciones(v) } : { ok: false, error: v.error };

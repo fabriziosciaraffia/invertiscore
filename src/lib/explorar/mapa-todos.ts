@@ -192,7 +192,7 @@ export const TARJETA_COPY = {
   convieneDesde: (uf: number, pct: number) => `Conviene desde UF ${miles(uf)} · ${pct.toLocaleString("es-CL", { maximumFractionDigits: 1 })} % menos`,
   verDepto: "Ver este depto",
   /** Sin cuenta, el botón de la tarjeta de la lámina 7. */
-  verGratis: "Ver gratis con tu cuenta",
+  verGratis: "Ver este depto",
 } as const;
 
 // ── LA BARRA DE ARRIBA (lámina 5, opción B) ─────────────────────────────────

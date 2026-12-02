@@ -99,6 +99,7 @@ import "./explorar.css";
 import { PARAM_ASESORIA, SIN_ASESORIA, type AccesoAsesoria } from "@/lib/asesoria/acceso";
 import { MIRO_MOVIMIENTOS, MIRO_MS, MIRO_TARJETAS } from "@/lib/asesoria/estado";
 import type { FiltroAsesoria } from "./asesoria/asesoria";
+import { BASE_ASESORIA, filtrosPerfilDelChat, vistaPerfil } from "@/lib/asesoria/vista-perfil";
 import { MenuCuentaFranco } from "@/components/chrome/HeaderFranco";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { hrefEntrar } from "@/lib/entrar/entrada";
@@ -119,6 +120,7 @@ const HojaRegistro = dynamic(() => import("./hoja-registro").then((m) => m.HojaR
 const Bienvenida = dynamic(() => import("./bienvenida").then((m) => m.Bienvenida), { ssr: false, loading: () => null });
 // LA ASESORÍA EN EL MAPA (27-nov-2026, entrega 1): detrás del interruptor (lib/asesoria/acceso.ts); su código baja solo si está habilitada.
 const Asesoria = dynamic(() => import("./asesoria/asesoria").then((m) => m.Asesoria), { ssr: false, loading: () => null });
+const HojaCuenta = dynamic(() => import("./asesoria/hoja-cuenta").then((m) => m.HojaCuenta), { ssr: false, loading: () => null });
 const HojaCalculo = dynamic(() => import("./hoja-calculo").then((m) => m.HojaCalculo), { ssr: false, loading: () => null });
 const HojaCompartida = dynamic(() => import("./compartido-hoja").then((m) => m.HojaCompartida), { ssr: false, loading: () => null });
 const PopupRecalculo = dynamic(() => import("./recalculo").then((m) => m.PopupRecalculo), { ssr: false, loading: () => null });
@@ -326,6 +328,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // fuera de un pin y cuándo ya miró deptos (2 tarjetas, o 20 s con 2 movimientos del mapa): recién ahí aparece la burbuja.
   const [filtroAsesoria, setFiltroAsesoria] = useState<FiltroAsesoria | null>(null);
   const [toqueMapa, setToqueMapa] = useState<{ lat: number; lng: number; t: number } | null>(null);
+  // LOS 3 MEJORES (v2, lámina 07): un pin numerado tocado va a la asesoría (su tarjeta), no a la tarjeta de siempre.
+  const [pinTres, setPinTres] = useState<{ id: string; t: number } | null>(null);
+  // «Ver este depto» sin cuenta (lámina 08): la hoja de la cuenta, con el perfil del chat.
+  const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
   const [aireAsesoria, setAireAsesoria] = useState<{ abajo: number; derecha: number } | null>(null);
   // Quitar el filtro del perfil desde el botón Filtros, con la hoja cerrada (F22): la asesoría lo apaga hasta «Retomar».
   const [quitarAsesoria, setQuitarAsesoria] = useState(0);
@@ -348,7 +354,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // El encuadre con la asesoría: se reencuadra al abrir la hoja y cuando cambian los que calzan; en «Dónde» queda quieto.
   // En «Dónde», quieto mientras se tocan comunas, pero con lo que tapa la hoja: al llegar (o al volver de conversar) se encuadra una vez
   // con su media altura, no con la de antes (Franco en celular, 01-dic-2026: llegaba mostrando media Sudamérica).
-  const claveEncuadreAsesoria = !filtroAsesoria ? "" : filtroAsesoria.quieto ? `|as:quieto:${aireAsesoria?.abajo ?? 0}:${aireAsesoria?.derecha ?? 0}` : "|as:" + (filtroAsesoria.ids?.size ?? "todos") + ":" + (aireAsesoria?.abajo ?? 0) + ":" + (aireAsesoria?.derecha ?? 0);
+  const claveEncuadreAsesoria = !filtroAsesoria ? "" : filtroAsesoria.quieto ? `|as:quieto:${aireAsesoria?.abajo ?? 0}:${aireAsesoria?.derecha ?? 0}` : "|as:" + (filtroAsesoria.ids?.size ?? "todos") + ":" + (aireAsesoria?.abajo ?? 0) + ":" + (aireAsesoria?.derecha ?? 0) + (filtroAsesoria.numerados?.length ? ":n" + filtroAsesoria.numerados.map((x) => x.id).join(",") : "");
   // «¿Cómo se calcula?» (30-oct-2026): la hoja corta del enlace de la barra de arriba, con y sin cuenta. Abre directo (03-nov-2026).
   const [calculo, setCalculo] = useState(false);
   // EN EL TELÉFONO, «Cómo se calcula» al lado del botón redondo SI CABE (03-nov-2026): se mide lo que dejan libre «Filtros» y el
@@ -617,6 +623,12 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const fallidasAqui = fallidas && fallidas.clave === claveUniverso(filtros) ? fallidas.comunas.filter((c) => comunasACalcular(filtros).includes(c)) : [];
   const universo = universoPara(filtros, universos) ?? (progreso == null && fallidasAqui.length > 0 ? universoPara(filtros, universos, true) : null);
   const visibles = useMemo(() => (universo ? ordenar(filtrar(universo, filtros).filter((p) => !caidos.includes(p.avisoId)).map((p) => (hoyAqui[p.avisoId] ? { ...p, ...hoyAqui[p.avisoId], flujo: hoyAqui[p.avisoId].flujo ?? p.flujo } : p)), orden, uf) : []), [universo, filtros, orden, uf, caidos, hoyAqui]);
+  // EL UNIVERSO DEL CHAT (v2, 02-dic-2026, decisión de Fabrizio): los Comprar de la vista global, nunca lo que dejan los filtros del mapa.
+  const comprarBase = useMemo(() => (universoPara(BASE_ASESORIA, universos) ?? []).filter((p) => !caidos.includes(p.avisoId)), [universoPara, universos, caidos]);
+  useEffect(() => {
+    if (asesoria.habilitada && !universoPara(BASE_ASESORIA, universos)) void asegurar(BASE_ASESORIA);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asesoria.habilitada, universos]);
   // LAS DOS CLASES (03-nov-2026): de entrada, los ✓ Comprar y, aparte, los − Ajustar de la noche con este pie que pasan los filtros
   // y el descuento máximo, sin los que ya convienen; «Ver solo ✓ Comprar» deja la primera (capa-negociar.ts › negociadosVisibles).
   const capa = capaVisible(filtros);
@@ -640,14 +652,19 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   /** Las clases que se ven en el mapa (los chips del contador apagan las otras). */
   const seVe = (c: ClaseMapa) => !filtros.ocultar.includes(c);
   /** Los que se ven, de las tres clases, para la tarjeta (se desliza entre los cercanos) y la lista. */
+  const modoVista = filtroAsesoria?.ids && filtroAsesoria.perfil ? vistaPerfil({ filtros, comunasPerfil: filtroAsesoria.perfil.comunas }) : null;
   const todos = useMemo((): PinMapa[] => {
     // LA ASESORÍA (27-nov-2026): con su filtro puesto, el mapa muestra solo los Comprar que calzan con la persona.
+    // v2 (lámina 06/06b): sin filtros del mapa, su perfil sobre el universo entero; con filtros dentro del perfil, los suyos que
+    // los cumplen; fuera del perfil, el mapa de siempre con esos filtros (el perfil no cambia).
     const ids = filtroAsesoria?.ids;
-    if (ids) return visibles.filter((p) => ids.has(p.avisoId));
+    if (ids && !filtroAsesoria?.perfil) return comprarBase.filter((p) => ids.has(p.avisoId));
+    if (ids && modoVista === "perfil") return comprarBase.filter((p) => ids.has(p.avisoId));
+    if (ids && modoVista === "dentro") return visibles.filter((p) => ids.has(p.avisoId));
     return [...(seVe("comprar") ? visibles : []), ...(seVe("ajustar") ? visiblesNeg : []), ...(seVe("no") ? visiblesNo : [])];
   },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibles, visiblesNeg, visiblesNo, filtros.ocultar, filtroAsesoria]);
+    [visibles, visiblesNeg, visiblesNo, filtros.ocultar, filtroAsesoria, comprarBase, modoVista]);
   /** LOS PINES DEL CANVAS (25-nov-2026, capa-canvas.ts): cada uno con su clase, su cifra (el precio, o la barra que se movió) y su
    *  puntaje (el que decide quién conserva la cifra si dos chocan). */
   const items = useMemo((): ItemCapa[] => todos.map((p) => {
@@ -773,6 +790,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     // Sin cuenta, la hoja de registro se precarga al tocar un pin: abre al instante aunque las imágenes de la calle de los
     // cercanos ocupen la red (QA en local, 29-oct-2026: el chunk quedaba detrás de ocho imágenes y la hoja tardaba segundos).
     if (sinCuenta) void import("./hoja-registro");
+    // LOS 3 MEJORES (v2, lámina 07): un pin numerado abre su tarjeta de la asesoría, no la tarjeta de siempre.
+    if (filtroAsesoria?.numerados?.some((x) => x.id === avisoId)) { setPinTres({ id: avisoId, t: Date.now() }); return; }
     posthog?.capture(EVENTOS_PORTAL.pin, { aviso_id: avisoId, modalidad: filtros.modalidad, ...(sinCuenta ? { sin_cuenta: true, llegada_explorar: origen } : {}) });
     if (asesoria.habilitada) setMiro((m) => ({ ...m, tarjetas: m.tarjetas + 1 }));
     setCarrusel(cercanos(todos, avisoId).map((p) => p.avisoId));
@@ -1156,11 +1175,13 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     const v = vuelta.current;
     if (!listaVuelta || !v || !universo) return;
     vuelta.current = null;
-    const it = v.avisoId ? universo.find((p) => p.avisoId === v.avisoId) ?? null : null;
+    const it = v.avisoId ? universo.find((p) => p.avisoId === v.avisoId) ?? comprarBase.find((p) => p.avisoId === v.avisoId) ?? null : null;
     if (it) { setCarrusel(cercanos(visibles, it.avisoId).map((p) => p.avisoId)); setSel(it.avisoId); }
     // (30-oct-2026, recorrido real de Fabrizio) Desde un pin vuelve a SU tarjeta, desbloqueada y con la banda; el pop-up de
     // «Analizar este» no se abre solo: lo abre la persona.
     if (it && v.motivo === "invierte") setInvierte({ pin: it, retomar: true });
+    // «Ver este depto» desde los 3 mejores (v2): la cuenta nueva abre el depto tocado, con su regalo.
+    if (it && v.motivo === "ver") pedirAnalisis(it);
     if (it && (v.motivo === "analizar" || v.motivo === "guardar" || v.motivo === "invierte")) setRecien({ avisoId: it.avisoId, regalo: usaRegalo(cuenta.saldo), sinRegalo: cuenta.sinRegalo ?? null });
     if (v.motivo === "guardar" && it && !guardados.has(it.avisoId)) void alternarGuardado(it.avisoId, "tarjeta");
     if (v.motivo === "pie-plazo") setHojaFiltros(true);
@@ -1273,6 +1294,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               onMovido={asesoria.habilitada ? () => setMiro((m) => ({ ...m, movimientos: m.movimientos + 1 })) : undefined}
               marcas={filtroAsesoria?.marcas ?? null}
               aire={filtroAsesoria ? aireAsesoria : null}
+              numerados={filtroAsesoria?.numerados ?? null}
               onEstado={setMapa}
               foco={foco}
               onFoco={() => setFocoUsado(true)}
@@ -1281,7 +1303,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
             />
           )}
           {mapa === "fallo" && <p className="ex-mapa-vacio" data-explorar="sin-mapa">{PORTAL_COPY.sinMapa}</p>}
-          {vista === "mapa" && !filtroAsesoria && !burbujaAsesoria && (
+          {vista === "mapa" && !filtroAsesoria && !burbujaAsesoria && !hojaAsesoria && (
             // CON LA TARJETA DE UN DEPTO ABIERTA, EN EL TELÉFONO (26-nov-2026): el contador se pliega solo, sin tocar lo que eligió la persona;
             // al cerrarla vuelve como estaba. «Ver lista» no va mientras la tarjeta está abierta (abajo).
             <Contador conteo={conteo} ocultar={filtros.ocultar} calculando={progreso == null && conteo == null ? enCalculo : null} alAlternar={alternarClase} plegarPorTarjeta={!!tarjeta && esTelefono} />
@@ -1292,22 +1314,22 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               correo={correo}
               sinCuenta={sinCuenta}
               conteo={conteo}
-              comprar={visibles}
+              comprar={comprarBase}
               lista={yaMiro && !compartido}
               toque={toqueMapa}
               tapado={!!tarjeta}
               quitarFiltro={quitarAsesoria}
               alBurbuja={setBurbujaAsesoria}
               alHoja={setHojaAsesoria}
-              tienePerfil={tienePerfil}
               alPerfilListo={() => setTienePerfil(true)}
               alPlazoPerfil={setPlazoVivo}
               alFiltrar={setFiltroAsesoria}
               alTapar={setAireAsesoria}
-              alRegistrar={({ comunas, topeUF, deptos }) => {
-                void import("./hoja-registro");
-                setRegistro({ pedido: { motivo: "asesoria", pin: null, deptosAsesoria: deptos, filtrosPerfil: { ...filtrosAbiertos(filtros), comunas, ufMax: topeUF > 0 ? topeUF : null } }, filtros, orden });
-              }}
+              vista={{ modo: modoVista, n: modoVista === "fuera" ? visibles.length : todos.length }}
+              alVolverPerfil={() => aplicar(sinCuenta ? filtrosAbiertos(BASE_ASESORIA) : { ...BASE_ASESORIA, pie: filtros.pie, plazo: filtros.plazo, tasa: filtros.tasa }, "limpiar")}
+              alVerLista={() => setVista("lista")}
+              pinTres={pinTres}
+              alVerDepto={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto(r); } else pedirAnalisis(r.pin); }}
             />
           )}
           {fallo && (
@@ -1353,7 +1375,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
                 setInvierte({ pin: p, retomar: false });
               }}
             />
-          ) : vista === "mapa" && (
+          ) : vista === "mapa" && !filtroAsesoria?.barra && (
             // «VER LISTA» FLOTA ABAJO AL CENTRO (26-nov-2026, lámina 5d): botón negro con el ícono de lista. Es la vía del teclado y del
             // lector de pantalla al mapa (un canvas). Con la tarjeta de un depto abierta, no va: la tarjeta ocupa ese lugar.
             <button type="button" className="ex-ver-lista" data-explorar="ver-lista" onClick={() => setVista("lista")}>
@@ -1430,6 +1452,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           alPedirRegistro={() => { const pin = invierte.pin; setInvierte(null); pedirRegistro("invierte", pin); }}
           alCerrar={() => setInvierte(null)}
         />
+      )}
+      {cuentaDepto && (
+        <HojaCuenta pin={cuentaDepto.pin} asesoria={cuentaDepto.asesoria} busqueda={filtrosPerfilDelChat({ comunas: cuentaDepto.comunas, topeUF: cuentaDepto.topeUF })}
+          resumen={cuentaDepto.resumen} vueltaCon={{ mapa: filtros, orden }} origen={origen} alCerrar={() => setCuentaDepto(null)} />
       )}
       {registro && (
         <HojaRegistro pedido={registro.pedido} filtros={registro.filtros} orden={registro.orden} origen={origen} alCerrar={() => setRegistro(null)} />

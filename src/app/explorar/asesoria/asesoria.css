@@ -1,392 +1,204 @@
 /* ─────────────────────────────────────────────────────────────────────────────
-   LA ASESORÍA EN EL MAPA (27-nov-2026, láminas P0–P7 y Burbuja). Mobile first: en el teléfono la hoja sube desde abajo y deja ver
-   el mapa arriba (150 px; 45 % en «Dónde», para tocar las comunas); en el PC es un panel a la derecha, encima del mapa. La tríada
-   (azul Comprar, ciruela Ajustar, rojo No conviene) solo en datos; el resto en tinta y grises. Una sola fuente (Inter).
+   FRANCO EN EL MAPA (v2, 02-dic-2026, lámina lamina-chat-celular-02dic). Una sola fuente (Inter). La hoja del chat tiene SIEMPRE el mismo
+   alto (borde arriba a 76 px, abajo pegada); con el teclado abierto deja ese lugar abajo y solo los mensajes se achican. En el
+   computador, un panel de 400 px de alto fijo, sin «Ver el mapa». Lo fija el tier FRANCO-CELULAR §10.
    ───────────────────────────────────────────────────────────────────────────── */
-/* Una sola letra, Inter (contrato del 18-nov-2026; la hoja venía en IBM Plex, visto en el paseo de e2 del 30-nov-2026). */
-.as-raiz { font-family: var(--font-ui), "Inter", system-ui, sans-serif; color: var(--franco-text); }
-/* LA LÁMINA «CON PUNCH, SIN ABUSAR» (G24, 27-nov-2026): el degradado de la tríada SOLO en la burbuja y en la tarjeta del tope; el rojo
-   SOLO en «Partir» y «Seguir con estos deptos». */
-.as-raiz { --as-degradado: linear-gradient(135deg, var(--chip-v-c, #2B558F) 0%, var(--chip-v-a, #6E4560) 60%, var(--chip-v-b, #C8323C) 100%); --as-azul: var(--chip-v-c, #2B558F); }
-
-/* ── la burbuja ── */
-.as-burbuja { position: absolute; z-index: 30; left: 12px; right: 12px; bottom: calc(12px + var(--as-abajo, 0px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: var(--franco-card); box-shadow: 0 14px 36px rgba(20, 20, 20, 0.28); }
-@media (min-width: 768px) { .as-burbuja { left: auto; right: 16px; bottom: calc(16px + var(--as-abajo, 0px)); width: 320px; } }
-/* la banda del degradado: el número de la burbuja y la cifra del tope */
-.as-banda { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; background: var(--as-degradado); color: #FFFFFF; }
-.as-banda-n { display: flex; align-items: baseline; gap: 8px; margin: 0; padding-right: 36px; }
-.as-banda-n b { font-size: 40px; font-weight: 800; line-height: 1; }
-.as-banda-n span { font-size: 14px; font-weight: 600; opacity: 0.9; }
-.as-banda-barra { display: flex; height: 8px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, 0.25); }
-.as-banda-barra i { display: block; height: 100%; background: #FFFFFF; }
-.as-banda-barra i[data-clase="ajustar"] { background: rgba(255, 255, 255, 0.55); }
-.as-banda-k { margin: 4px 0 0; font-size: 12px; opacity: 0.88; }
-.as-banda-grande { font-size: 40px; font-weight: 800; line-height: 1.05; }
-.as-burbuja-cuerpo { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; }
-.as-burbuja-t { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; }
-.as-burbuja-c { margin: 0; font-size: 14px; line-height: 1.45; color: var(--franco-text-secondary, #3A3A3F); }
-.as-avatar { width: 36px; height: 36px; flex: none; border-radius: 10px; display: block; }
-.as-avatar[data-chico="1"] { width: 32px; height: 32px; border-radius: 9px; }
-.as-x-claro { position: absolute; right: 8px; top: 6px; margin: 0; color: #FFFFFF; }
-.as-x-claro:hover { background: rgba(255, 255, 255, 0.16); }
-.as-x { width: 44px; height: 44px; margin: -10px -10px 0 0; flex: none; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 99px; background: transparent; color: var(--franco-text-muted); cursor: pointer; }
-.as-x:hover { background: color-mix(in srgb, var(--franco-text) 6%, transparent); }
-
-/* ── chica, con «Retomar» ── */
-.as-chica { position: absolute; z-index: 30; right: 12px; bottom: calc(76px + var(--as-abajo, 0px)); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 14px 4px 4px; border: 0; border-radius: 99px; background: var(--franco-card); color: var(--franco-text); box-shadow: 0 6px 18px rgba(20, 20, 20, 0.2); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-@media (min-width: 768px) { .as-chica { right: 16px; bottom: calc(16px + var(--as-abajo, 0px)); } }
-
-/* ── la cuenta sobre el mapa ── */
-/* A 375 la pastilla ocupa como mucho dos líneas (E17). */
-.as-cuenta { position: absolute; z-index: 5; left: 12px; top: 12px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; max-width: min(360px, calc(100% - 24px)); max-height: 3.2em; overflow: hidden; line-height: 1.3; padding: 7px 11px; border-radius: 12px; background: color-mix(in srgb, var(--franco-card) 92%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); box-shadow: 0 2px 8px rgba(20, 20, 20, 0.14); }
-.as-cuenta-n { font-size: 15px; font-weight: 700; }
-.as-cuenta-t { font-size: 12px; color: var(--franco-text-secondary, #3A3A3F); }
-.as-cuenta-t[data-asesoria="cuenta-calzan"] { font-size: 13px; font-weight: 600; color: var(--franco-text); }
-
-/* ── la hoja ── */
-.as-hoja { position: absolute; z-index: 30; left: 0; right: 0; bottom: var(--as-abajo, 0px); height: calc(100% - 150px - var(--as-abajo, 0px)); display: flex; flex-direction: column; overflow: hidden; border-radius: 18px 18px 0 0; background: var(--franco-card); box-shadow: 0 -8px 24px rgba(20, 20, 20, 0.14); }
-.as-hoja[data-paso="donde"] { height: calc(55% - var(--as-abajo, 0px)); }
-@media (min-width: 768px) {
-  .as-hoja, .as-hoja[data-paso="donde"] { left: auto; right: 16px; top: 16px; bottom: calc(16px + var(--as-abajo, 0px)); width: 400px; height: auto; border-radius: 18px; box-shadow: 0 12px 32px rgba(20, 20, 20, 0.2); }
+.as-raiz { font-family: var(--font-ui), "Inter", system-ui, sans-serif; color: var(--franco-text); -webkit-tap-highlight-color: transparent; }
+.as-raiz *, .as-raiz *::before, .as-raiz *::after { box-sizing: border-box; }
+.as-raiz {
+  --as-azul: #2B558F; --as-ciruela: #6E4560; --as-rojo: #C8323C;
+  --as-degradado: linear-gradient(120deg, #2B558F 0%, #6E4560 100%);
+  --as-gris: #F4F5F7; --as-borde: #C9CED6; --as-apagado: #9AA1AC; --as-sub: #5B6472; --as-chip: #EAF0F8;
+  --as-tinta: var(--franco-text, #0F0F0F); --as-fondo: var(--franco-card, #FFFFFF);
 }
-.as-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--franco-border); }
-.as-quien { display: flex; align-items: center; gap: 10px; }
-.as-quien-n { margin: 0; font-size: 14px; color: var(--franco-text-secondary, #3A3A3F); }
-.as-quien-n b { font-size: 15px; color: var(--franco-text); }
+[data-theme="dark"] .as-raiz { --as-gris: #1D1E22; --as-borde: #3A3D44; --as-apagado: #6B7079; --as-sub: #A3A9B3; --as-chip: #1C2735; --as-azul: #8FB0DE; }
+.as-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* la barra de avance */
-.as-barra { display: flex; gap: 8px; padding: 10px 16px 2px; margin: 0; list-style: none; }
-.as-seg { flex: 1; display: flex; flex-direction: column; gap: 5px; font-size: 11px; font-weight: 600; color: var(--franco-text-muted); }
-.as-seg i { display: block; height: 4px; border-radius: 99px; background: var(--franco-border); }
-.as-seg[data-av="0.5"], .as-seg[data-av="1"] { color: var(--franco-text); }
-.as-seg[data-av="1"] i { background: var(--chip-v-c, #2B558F); }
-.as-seg[data-av="0.5"] i { background: linear-gradient(90deg, var(--chip-v-c, #2B558F) 50%, var(--franco-border) 50%); }
+/* ── botones comunes ── */
+.as-principal { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 0 18px; border: 0; border-radius: 99px; background: var(--as-tinta); color: var(--as-fondo); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.as-principal:disabled { opacity: 0.35; cursor: default; }
+.as-alto52 { min-height: 52px; font-size: 16px; }
+.as-contorno { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; padding: 0 18px; border: 1.5px solid var(--as-tinta); border-radius: 99px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.as-contorno:disabled { opacity: 0.35; cursor: default; }
+.as-texto-azul { display: flex; align-items: center; justify-content: center; min-height: 44px; margin: 0 auto; padding: 0 14px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.as-texto-azul:disabled { opacity: 0.4; cursor: default; }
+.as-f { flex: none; display: flex; align-items: center; justify-content: center; min-width: 20px; color: var(--as-tinta); }
 
-/* la conversación */
-.as-conv { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 16px; }
-.as-conv::before { content: ""; flex: 1; }
-/* Nada de la conversación se encoge (paseo del 27-nov-2026: la tarjeta del tope, con overflow hidden, quedaba en 0 de alto). */
-.as-conv > * { flex-shrink: 0; }
-.as-bf { align-self: flex-start; max-width: 320px; margin: 0; padding: 10px 12px; border-radius: 14px 14px 14px 4px; background: color-mix(in srgb, var(--franco-text) 5%, var(--franco-card)); font-size: 14px; line-height: 1.4; }
-.as-bu { align-self: flex-end; max-width: 260px; margin: 0; padding: 9px 12px; border-radius: 14px 14px 4px 14px; background: var(--franco-text); color: var(--franco-bg); font-size: 14px; line-height: 1.4; }
-.as-tarjeta { align-self: stretch; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--franco-border); border-radius: 14px; background: var(--franco-card); }
-.as-tarjeta[data-fuerte="1"] { border: 1.5px solid var(--franco-text); }
-.as-tarjeta-t { margin: 0; font-size: 13px; font-weight: 700; }
-.as-k { font-size: 11px; color: var(--franco-text-muted); }
-.as-grande { font-size: 26px; font-weight: 700; line-height: 1.15; }
-
-/* las respuestas */
-.as-chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 16px 14px; }
-.as-chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--franco-text); border-radius: 99px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.as-chip:hover { background: color-mix(in srgb, var(--franco-text) 6%, var(--franco-card)); }
-.as-chip[aria-pressed="true"] { background: var(--franco-text); color: var(--franco-bg); }
-.as-principal { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 46px; border: 0; border-radius: 99px; background: var(--franco-text); color: var(--franco-bg); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-.as-principal:disabled { opacity: 0.4; cursor: default; }
-.as-principal[data-rojo="1"] { background: var(--signal-red, #C8323C); color: #FFFFFF; text-decoration: none; }
-a.as-principal { text-decoration: none; }
-.as-pie { padding: 2px 16px 14px; }
-.as-pie-dos { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.as-oferta { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.as-secundario[data-azul="1"] { color: var(--as-azul); text-decoration: none; }
-.as-secundario { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--franco-text); font-family: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-
-/* P0 · la proporción */
-.as-prop { display: flex; height: 14px; gap: 2px; overflow: hidden; border-radius: 99px; }
-.as-prop span[data-clase="comprar"] { background: var(--chip-v-c, #2B558F); }
-.as-prop span[data-clase="ajustar"] { background: var(--chip-v-a, #6E4560); }
-.as-prop span[data-clase="no"] { flex: 1; background: var(--chip-v-b, #C8323C); }
-.as-prop-n { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; line-height: 1.3; }
-.as-prop-n b[data-clase="comprar"] { color: var(--chip-v-c, #2B558F); }
-.as-prop-n b[data-clase="ajustar"] { color: var(--chip-v-a, #6E4560); }
-.as-prop-n b[data-clase="no"] { color: var(--chip-v-b, #C8323C); }
-
-/* P1 · lo que pide un primer depto */
-.as-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center; }
-.as-tres div { display: flex; flex-direction: column; gap: 2px; padding: 8px 4px; border-radius: 10px; background: color-mix(in srgb, var(--franco-text) 4%, var(--franco-card)); }
-.as-tres b { font-size: 16px; }
-
-/* P2 · el cap rate */
-.as-formula { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
-.as-formula em { padding: 3px 8px; border-radius: 8px; background: color-mix(in srgb, var(--chip-v-c, #2B558F) 10%, var(--franco-card)); color: var(--chip-v-c, #2B558F); font-style: normal; font-weight: 600; }
-.as-fila-cap { display: grid; grid-template-columns: 112px 1fr 44px; align-items: center; gap: 8px; font-size: 12px; }
-.as-fila-cap i { position: relative; height: 10px; border-radius: 99px; background: var(--franco-border); }
-.as-fila-cap i span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: var(--chip-v-c, #2B558F); }
-.as-fila-cap[data-gris="1"] i span { background: var(--franco-text-muted); }
-.as-fila-cap b { text-align: right; }
-
-/* P3 · tus números */
-.as-num { display: flex; flex-direction: column; gap: 5px; }
-.as-num-l { font-size: 12px; font-weight: 600; color: var(--franco-text-secondary, #3A3A3F); }
-.as-ops { display: flex; gap: 5px; }
-/* Cada chip según su texto (paseo del 27-nov-2026: con ancho igual, «UF 300–600» se cortaba a 390). */
-.as-op { flex: 1 1 auto; min-width: 0; min-height: 36px; padding: 0 6px; border: 1px solid var(--franco-border); border-radius: 99px; background: var(--franco-card); color: var(--franco-text-secondary, #3A3A3F); font-family: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
-.as-op[aria-pressed="true"] { border-color: var(--franco-text); background: var(--franco-text); color: var(--franco-bg); }
-.as-nota { margin: 0; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--franco-text) 5%, var(--franco-card)); font-size: 12px; line-height: 1.4; }
-
-/* P3 · la fórmula */
-.as-paso { display: flex; gap: 10px; align-items: flex-start; }
-.as-paso-n { width: 22px; height: 22px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: var(--chip-v-c, #2B558F); color: #FFFFFF; font-size: 11px; font-weight: 700; }
-.as-paso-c { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-.as-paso-c span { font-size: 12px; line-height: 1.4; }
-.as-paso-c b { font-size: 14px; }
-
-/* P5 · el slider */
-.as-slider-cab { display: flex; justify-content: space-between; align-items: baseline; }
-.as-slider-cab b { font-size: 20px; }
-.as-histo { display: flex; align-items: flex-end; gap: 2px; height: 44px; padding: 0 10px; }
-.as-histo span { flex: 1; min-height: 2px; border-radius: 2px 2px 0 0; background: var(--franco-border); }
-.as-histo span[data-dentro="1"] { background: var(--chip-v-c, #2B558F); }
-.as-rango { width: 100%; margin: 0; accent-color: var(--franco-text); }
-.as-rango-lados { display: flex; justify-content: space-between; }
-.as-calzan { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--chip-v-c, #2B558F) 10%, var(--franco-card)); color: var(--chip-v-c, #2B558F); }
-.as-calzan span { font-size: 13px; }
-.as-calzan b { font-size: 15px; white-space: nowrap; }
-
-/* P6 · dónde */
-.as-elegidas { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 6px; }
-.as-elegida { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--chip-v-c, #2B558F) 12%, var(--franco-card)); color: var(--chip-v-c, #2B558F); font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
-
-/* P7 · la lupa */
-.as-lupa-paso { display: flex; gap: 8px; font-size: 13px; line-height: 1.4; }
-.as-lupa-paso i { width: 20px; height: 20px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: color-mix(in srgb, var(--chip-v-c, #2B558F) 10%, var(--franco-card)); color: var(--chip-v-c, #2B558F); font-size: 11px; font-weight: 700; font-style: normal; }
-
-/* P3 · la tarjeta del tope (G24): la banda del degradado y los dos límites como barras */
-.as-tope { align-self: stretch; overflow: hidden; border-radius: 16px; box-shadow: 0 6px 20px color-mix(in srgb, var(--as-azul) 18%, transparent); }
-.as-tope-filas { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; background: var(--franco-card); border: 1px solid var(--franco-border); border-top: 0; border-radius: 0 0 16px 16px; }
-.as-tope-fila { display: flex; flex-direction: column; gap: 5px; }
-.as-tope-l { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; }
-.as-tope-l span { color: var(--franco-text-secondary, #3A3A3F); }
-.as-tope-l b { font-size: 15px; white-space: nowrap; }
-.as-tope-fila[data-manda="1"] .as-tope-l b { color: var(--as-azul); }
-.as-tope-barra { position: relative; display: block; height: 8px; border-radius: 99px; background: var(--franco-border); }
-.as-tope-barra span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 99px; background: color-mix(in srgb, var(--as-azul) 28%, var(--franco-card)); }
-.as-tope-fila[data-manda="1"] .as-tope-barra span { background: var(--as-azul); }
-
-/* P5 · la buena noticia (lámina 4): azul suave con el anillo, sin degradado */
-.as-buena { align-self: stretch; overflow: hidden; border: 1px solid color-mix(in srgb, var(--as-azul) 18%, var(--franco-border)); border-radius: 16px; }
-.as-buena-cab { display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: color-mix(in srgb, var(--as-azul) 9%, var(--franco-card)); color: color-mix(in srgb, var(--as-azul) 70%, var(--franco-text)); }
-.as-buena-cab div { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
-.as-buena-n { font-size: 24px; font-weight: 800; line-height: 1.1; }
-.as-anillo { flex: none; }
-.as-anillo circle { stroke: var(--as-azul); }
-.as-anillo circle[data-fondo="1"] { stroke: color-mix(in srgb, var(--as-azul) 25%, var(--franco-card)); }
-.as-buena-l { margin: 0; padding: 12px 16px; font-size: 13px; line-height: 1.45; color: var(--franco-text-secondary, #3A3A3F); background: var(--franco-card); }
-
-/* el perfil */
-.as-perfil-cab { display: flex; flex-direction: column; gap: 3px; padding: 2px 2px 4px; }
-.as-perfil-tope { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.2; }
-.as-perfil-l { font-size: 13px; line-height: 1.4; }
-.as-aviso { margin: 0; font-size: 12px; line-height: 1.4; color: var(--franco-text-secondary, #3A3A3F); }
-/* las tarjetas de los deptos (lámina 5): foto con «Comprar», comuna, tipología, precio, lo que deja, la prueba de tasa; sin banda de color */
-.as-depto { display: flex; gap: 10px; padding: 10px; border: 1px solid var(--franco-border); border-radius: 14px; }
-.as-depto-d { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.as-depto-etq { display: flex; flex-wrap: wrap; gap: 4px; }
-.as-depto-etq span { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: color-mix(in srgb, var(--franco-text) 6%, var(--franco-card)); color: var(--franco-text-secondary, #3A3A3F); }
-.as-depto-comuna { font-size: 14px; }
-.as-depto-precio { font-size: 16px; font-weight: 700; }
-.as-depto-c { font-size: 12px; line-height: 1.35; }
-.as-depto-c b[data-pos="1"] { color: var(--as-azul); }
-.as-depto-tasa { font-size: 11px; color: var(--franco-text-muted); }
-.as-foto { position: relative; flex: none; width: 84px; height: 84px; overflow: hidden; border-radius: 10px; background: color-mix(in srgb, var(--franco-text) 12%, var(--franco-card)); }
-.as-foto-img { position: absolute; inset: 0; display: block; }
-.as-foto-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.as-foto-img .ex-img-etq { left: 4px; bottom: 4px; font-size: 9px; }
-.as-foto-chip { position: absolute; left: 6px; top: 6px; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--as-azul); color: #FFFFFF; }
-.as-depto-ver { align-self: flex-start; margin-top: 2px; min-height: 36px; padding: 0 12px; border: 1px solid var(--franco-text); border-radius: 99px; background: transparent; color: var(--franco-text); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.as-error { margin: 0; font-size: 13px; color: var(--signal-red, #C8323C); }
-
-/* «Ver la cuenta» bajo la tarjeta del tope (tercera vuelta, 27-nov-2026). */
-.as-ver-cuenta { align-self: flex-start; padding: 0 2px; }
-
-/* LA X DE LA BURBUJA SE VE (cuarta vuelta, 27-nov-2026): blanca sobre la parte clara del degradado casi no se veía. Fondo oscuro
-   translúcido y borde blanco, con los 44 px de área de .as-x. Va al final para ganarle al fondo transparente de .as-x. */
-.as-x-claro { background: rgba(15, 15, 15, 0.42); border: 1.5px solid rgba(255, 255, 255, 0.85); color: #FFFFFF; }
-.as-x-claro:hover { background: rgba(15, 15, 15, 0.58); }
-
-/* ── ASESORÍA E2 (lámina MovilLimpio, 30-nov-2026) ── */
-/* EL BOTÓN DE FRANCO (A2): redondo, negro, abajo a la derecha; reemplaza a «Retomar». */
+/* ── el botón de Franco (con el chat cerrado) ── */
 .as-fab { position: absolute; z-index: 30; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--as-abajo, 0px)); width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: #141414; box-shadow: 0 8px 20px rgba(20, 20, 20, 0.3); cursor: pointer; }
-.as-avatar { display: inline-flex; align-items: center; justify-content: center; }
 .as-fab:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 3px; }
 @media (min-width: 768px) { .as-fab { right: 16px; bottom: calc(16px + var(--as-abajo, 0px)); } }
-/* «2 de 5» (A3) y, en el perfil, la entrada a Mi perfil de inversión. */
-.as-etapa { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--franco-text-muted); white-space: nowrap; }
-.as-mi-perfil { margin-left: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; font-size: 13px; font-weight: 600; color: var(--franco-text); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
-/* En el teléfono la barra del mapa se esconde con la hoja abierta: la hoja crece y la pastilla de la cuenta sube. */
-@media (max-width: 767px) {
-  .as-hoja { height: calc(100% - 220px - var(--as-abajo, 0px)); }
-}
-/* La buena noticia en una frase (sin «Puedo poner algo al mes»). */
-.as-buena-cab .as-buena-l { flex: 1; min-width: 0; margin: 0; padding: 0; background: transparent; font-size: 15px; font-weight: 600; line-height: 1.4; color: inherit; }
 
-/* LA HOJA MIDE LO QUE MIDE SU CONTENIDO (arreglos antes del merge, 30-nov-2026, §29.6): en un paso corto (la buena noticia) no deja media
-   hoja vacía —ese espacio es del mapa—; con un alto mínimo para que no salte entre pasos, y el de siempre como máximo (lo largo se
-   desplaza adentro). En «Dónde», la de siempre (55 %). */
-.as-raiz { --as-hoja-min: 280px; }
-@media (max-width: 767px) {
-  .as-hoja { height: auto; min-height: var(--as-hoja-min); max-height: calc(100% - 220px - var(--as-abajo, 0px)); }
-  .as-hoja[data-paso="donde"] { height: calc(55% - var(--as-abajo, 0px)); }
+/* ── 01 · la entrada ── */
+.as-entrada-velo { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20, 24, 31, 0.45); }
+.as-entrada { width: 100%; max-width: 350px; overflow: hidden; border-radius: 20px; background: var(--as-fondo); box-shadow: 0 18px 48px rgba(20, 20, 20, 0.3); }
+.as-entrada-banda { display: flex; flex-direction: column; gap: 6px; padding: 22px 22px 20px; background: linear-gradient(120deg, #2B558F 0%, #6E4560 60%, #C8323C 100%); color: #FFFFFF; }
+.as-entrada-marca { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; opacity: 0.85; }
+.as-entrada-t { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; }
+.as-entrada-cuerpo { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px 14px; }
+.as-entrada-c { margin: 0 0 6px; font-size: 15px; line-height: 22px; color: var(--as-sub); }
+
+/* ── 02 · la hoja del chat: alto fijo ── */
+.as-hoja {
+  position: fixed;
+  z-index: 39;
+  left: 0;
+  right: 0;
+  top: 76px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: var(--as-teclado, 0px);
+  border-radius: 20px 20px 0 0;
+  background: var(--as-fondo);
+  box-shadow: 0 -8px 28px rgba(20, 20, 20, 0.18);
 }
-@media (min-width: 768px) {
-  .as-hoja { bottom: auto; height: auto; min-height: var(--as-hoja-min); max-height: calc(100% - 32px - var(--as-abajo, 0px)); }
-}
-/* El aporte dentro de «Tus números» al ajustar (§29.3): el valor con la letra de las filas, en una línea. */
-.as-num[data-asesoria="num-aporte"] .as-slider-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.as-num[data-asesoria="num-aporte"] .as-slider-cab b { font-size: 14px; font-weight: 700; white-space: nowrap; }
-/* LOS CHIPS NO SE CORTAN (últimos ajustes, 30-nov-2026, §30.3): en «Tus números», a 360 y 375 con la barra de desplazamiento, «Ninguna» o
-   «UF 300–600» salían con «…». Ahora bajan de línea, enteros. */
-.as-ops { flex-wrap: wrap; }
-.as-op { flex: 1 1 auto; white-space: nowrap; overflow: visible; text-overflow: clip; }
-/* CINCO TRAMOS Y 44 PX EN EL TELÉFONO (parte C, 01-dic-2026, decisión de Fabrizio): los chips de «Tus números» miden 44 px de alto
-   (antes 36); si a 360 px no caben en una fila, bajan a dos (no se quitan chips). */
-@media (max-width: 767px) {
-  .as-op { min-height: 44px; padding: 0 8px; font-size: 13px; }
-}
-/* El monto exacto bajo un chip abierto: opcional, en la misma tarjeta. */
-.as-monto { display: flex; align-items: center; gap: 6px; }
-.as-monto input { flex: 1; min-width: 0; min-height: 40px; padding: 0 12px; border: 1px solid var(--franco-border); border-radius: 12px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 16px; }
-.as-monto input:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 1px; }
-.as-monto span { font-size: 12px; color: var(--franco-text-muted); white-space: nowrap; }
-@media (max-width: 767px) { .as-monto input { min-height: 44px; } }
-/* FRANCO CONVERSA (entrega 2, 01-dic-2026): el campo fijo al pie del chat, bajo los botones del paso, y el hilo dentro del chat. */
-.as-preguntar { display: flex; align-items: center; gap: 6px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--franco-border); background: var(--franco-card); }
-.as-preguntar input { flex: 1; min-width: 0; min-height: 44px; padding: 0 14px; border: 1px solid var(--franco-border); border-radius: 22px; background: var(--franco-bg); color: var(--franco-text); font-family: inherit; font-size: 16px; }
-.as-preguntar input:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 1px; }
-.as-preguntar button { flex: 0 0 44px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--franco-text); color: var(--franco-bg); font-size: 18px; font-weight: 700; cursor: pointer; }
-.as-preguntar button:disabled { opacity: 0.35; cursor: default; }
-.as-charla { display: flex; flex-direction: column; gap: 8px; }
+.as-asa-fija { display: block; flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 99px; background: var(--as-borde); }
+.as-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px 10px 16px; border-bottom: 1px solid var(--franco-border, #DDDDE1); }
+.as-quien-n { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
+.as-ver-mapa { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.as-hilo { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 10px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.as-hilo > :first-child { margin-top: auto; }
+.as-hilo > * { flex-shrink: 0; }
+/* El aviso de cookies (fijo abajo) no tapa el campo: la hoja no cambia de alto, el campo sube lo que mide el aviso. */
+.as-abajo { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 8px 16px calc(12px + env(safe-area-inset-bottom) + var(--as-abajo, 0px)); }
+
+/* las burbujas */
+.as-bf { align-self: flex-start; max-width: 300px; margin: 0; padding: 11px 14px; border-radius: 18px 18px 18px 6px; background: var(--as-gris); font-size: 15px; line-height: 22px; white-space: pre-line; }
+.as-bu { align-self: flex-end; max-width: 270px; margin: 0; padding: 11px 14px; border-radius: 18px 18px 6px 18px; background: var(--as-tinta); color: var(--as-fondo); font-size: 15px; line-height: 22px; }
 .as-charla-par { display: flex; flex-direction: column; gap: 8px; }
-.as-yo { align-self: flex-end; max-width: 280px; margin: 0; padding: 10px 12px; border-radius: 14px 14px 4px 14px; background: var(--franco-text); color: var(--franco-bg); font-size: 14px; line-height: 1.4; }
-.as-bf[data-asesoria="charla-escribiendo"] { color: var(--franco-text-muted); }
-/* El hilo SIEMPRE al final del chat del paso: React agrega después lo que llega tarde (la cifra de usados) y quedaba bajo el hilo. */
-.as-conv > .as-charla { order: 99; }
-/* El botón para escribirle al equipo (el correo publicado): 44 px en el teléfono, como todo lo que se toca. */
-.as-charla-equipo { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--franco-text); border-radius: 99px; color: var(--franco-text); font-size: 14px; font-weight: 600; text-decoration: none; }
-
-/* ── FRANCO EN CELULAR (01-dic-2026, lámina lamina-chat-celular-01dic): el hilo solo con mensajes y el paso en una bandeja ── */
-.as-raiz { --as-azul: #2B558F; --as-azul-claro: color-mix(in srgb, var(--as-azul) 10%, var(--franco-card)); }
-/* Conversando, el chat sube a casi toda la pantalla (72 px arriba) y el mapa queda como franja desenfocada; en Dónde, la mitad y sin desenfoque. */
-@media (max-width: 767px) {
-  .as-hoja[data-modo="conversa"] { height: calc(100% - 72px - var(--as-abajo, 0px)); max-height: none; min-height: 0; border-radius: 22px 22px 0 0; }
-  .as-mapa-velo { position: absolute; z-index: 29; inset: 0; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); background: rgba(255, 255, 255, 0.45); pointer-events: none; }
-}
-@media (min-width: 768px) { .as-mapa-velo { display: none; } }
-.as-etapas { display: flex; gap: 6px; margin: 0; padding: 0 16px 12px; list-style: none; border-bottom: 1px solid var(--franco-border); }
-.as-etapas li { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
-.as-etapas i { display: block; height: 4px; border-radius: 2px; background: var(--franco-border); }
-.as-etapas li[data-hecha] i { background: var(--as-azul); }
-.as-etapas span { font-size: 11px; line-height: 1.2; color: var(--franco-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.as-etapas li[data-actual] span { font-weight: 700; color: var(--as-azul); }
-.as-hilo { gap: 12px; padding: 16px; }
-.as-etiquetas { display: flex; flex-direction: column; gap: 2px; }
-.as-etiquetas-fila { display: flex; flex-wrap: wrap; gap: 0 6px; }
-.as-etiqueta { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; font-family: inherit; cursor: pointer; }
-.as-etiqueta span { display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border-radius: 15px; background: var(--as-azul-claro); color: var(--as-azul); font-size: 13px; font-weight: 600; }
-.as-puente { align-self: flex-start; max-width: 310px; margin: 0; padding: 12px 14px; border-radius: 16px 16px 16px 4px; background: var(--as-azul-claro); font-size: 15px; line-height: 22px; }
-.as-bandeja { position: relative; z-index: 3; display: flex; align-items: center; gap: 12px; margin: 0 12px 10px; padding: 8px 8px 8px 14px; border: 1.5px solid var(--as-azul); border-radius: 16px; background: var(--franco-card); }
-.as-bandeja-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 0; border: 0; background: transparent; color: var(--franco-text); font-family: inherit; text-align: left; cursor: pointer; }
-.as-bandeja-t b { font-size: 14px; font-weight: 700; }
-.as-bandeja-t span { font-size: 13px; color: var(--franco-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.as-bandeja-continuar { width: auto; min-height: 44px; padding: 0 18px; }
-/* La zona bajo la barra de pasos (cuarta vuelta): el hilo, la bandeja y el campo. La bandeja abierta y su velo viven acá, así que el
-   encabezado de Franco y la barra de pasos nunca se desenfocan. */
-.as-zona { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.as-zona[data-tapa="1"] .as-hilo { padding-bottom: calc(var(--as-alto-bandeja, 0px) + 12px); }
-.as-bandeja-velo { position: absolute; z-index: 4; inset: 0; backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); background: rgba(20, 24, 31, 0.28); }
-/* Sin un mensaje completo a la vista sobre la bandeja, la bandeja ocupa toda la zona y no hay velo (no queda una franja borrosa arriba). */
-.as-zona[data-llena="1"] .as-bandeja-velo { display: none; }
-.as-zona[data-llena="1"] .as-bandeja[data-abierta="1"]:not([data-en-linea]) { top: 0; border-radius: 0; box-shadow: none; }
-/* En el computador, sin desenfoque: un velo liso. */
-@media (min-width: 768px) { .as-bandeja-velo { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(20, 24, 31, 0.16); } }
-/* En el computador la bandeja abierta va en el flujo del panel, bajo los mensajes (sin velo ni desenfoque): la hoja crece con ella hasta
-   su alto máximo, y si no cabe todo se achica primero el hilo y después el cuerpo de la bandeja, con su scroll; el botón queda a la vista. */
-@media (min-width: 768px) {
-  .as-bandeja-velo { display: none; }
-  .as-bandeja[data-abierta="1"]:not([data-en-linea]) { position: relative; top: auto; flex: 0 1 auto; min-height: 0; max-height: none; border-top: 1px solid var(--franco-border); border-radius: 0; box-shadow: none; }
-  .as-zona[data-tapa="1"] .as-hilo { padding-bottom: 16px; }
-  .as-zona .as-hilo { flex: 1 1000 auto; min-height: 0; }
-  /* Con la bandeja abierta, el campo de preguntar se esconde (como en el teléfono, donde la bandeja lo tapa): «Antes quiero preguntarle algo
-     a Franco» la encoge y lo trae. El asa no sirve con el mouse. */
-  .as-zona:has(> .as-bandeja[data-abierta="1"]:not([data-en-linea])) > .as-preguntar { display: none; }
-  .as-bandeja-asa { display: none; }
-  /* La misma regla que en el teléfono: si no cabe un mensaje entero sobre la bandeja, el hilo no se asoma cortado; la bandeja toma la zona. */
-  .as-zona[data-llena="1"] > .as-hilo { display: none; }
-}
-.as-bandeja[data-abierta="1"] { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; max-height: 100%; margin: 0; flex-direction: column; align-items: stretch; gap: 12px; padding: 4px 16px 16px; border: 0; border-radius: 22px 22px 0 0; box-shadow: 0 -8px 28px rgba(20, 24, 31, 0.22); }
-.as-bandeja[data-en-linea="1"] { position: relative; z-index: 1; max-height: none; flex: none; padding: 14px 16px 12px; border-top: 1px solid var(--franco-border); border-radius: 0; box-shadow: none; }
-.as-bandeja-asa { align-self: center; width: 64px; min-height: 22px; padding: 9px 12px; border: 0; background: transparent; cursor: pointer; }
-.as-bandeja-asa::before { content: ""; display: block; height: 4px; border-radius: 2px; background: #C9CED6; }
-.as-bandeja-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.as-bandeja-paso { font-size: 12px; font-weight: 700; letter-spacing: 0.4px; color: var(--as-azul); }
-.as-bandeja-cuerpo { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.as-bandeja-principal { min-height: 52px; font-size: 16px; flex: none; }
-.as-bandeja-preguntar { min-height: 44px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; flex: none; }
-.as-pregunta { display: flex; flex-direction: column; gap: 10px; }
-.as-pregunta-t { margin: 0; font-size: 19px; font-weight: 700; line-height: 25px; }
-.as-pregunta-c { margin: -4px 0 0; font-size: 14px; line-height: 20px; color: var(--franco-text-muted); }
-.as-fila-chips { display: flex; gap: 8px; margin-right: -16px; padding-right: 16px; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-.as-fila-chips::-webkit-scrollbar { display: none; }
-.as-chip-op { flex-shrink: 0; min-height: 44px; padding: 0 14px; border: 1px solid #C9CED6; border-radius: 22px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
-.as-chip-op[aria-pressed="true"] { border-color: var(--franco-text); background: var(--franco-text); color: var(--franco-bg); font-weight: 600; }
-.as-campo-monto { display: flex; align-items: center; gap: 10px; }
-.as-campo-monto-c { flex: 1; min-width: 0; display: flex; align-items: center; height: 52px; overflow: hidden; border: 1.5px solid var(--franco-text); border-radius: 14px; }
-.as-campo-monto-u { align-self: stretch; min-width: 52px; padding: 0 8px; display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--franco-text) 5%, var(--franco-card)); font-size: 14px; font-weight: 600; color: var(--franco-text-muted); }
-.as-campo-monto-c input { flex: 1; min-width: 0; height: 100%; border: 0; padding: 0 14px; background: transparent; color: var(--franco-text); font-family: inherit; font-size: 19px; font-weight: 600; }
-.as-campo-monto-eq { flex-shrink: 0; white-space: nowrap; font-size: 13px; }
-.as-premio { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--as-azul-claro); font-size: 14px; line-height: 20px; }
-.as-premio span { flex: 1; }
-.as-premio b { font-size: 20px; font-weight: 700; color: var(--as-azul); white-space: nowrap; }
-.as-plata { display: flex; flex-direction: column; gap: 10px; }
-.as-plata-ops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.as-plata-op { min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px 12px; border: 1px solid #C9CED6; border-radius: 14px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; text-align: left; cursor: pointer; }
-.as-plata-op b { font-size: 14px; }
-.as-plata-op span { font-size: 12px; color: var(--franco-text-muted); }
-.as-plata-op[aria-pressed="true"] { border-color: var(--franco-text); background: var(--franco-text); color: var(--franco-bg); }
-.as-plata-op[aria-pressed="true"] span { color: inherit; opacity: 0.85; }
-.as-hoja[data-modo] .as-preguntar { border-top: 1px solid var(--franco-border); }
-
-.as-bandeja-fila { display: flex; gap: 10px; flex: none; }
-.as-bandeja-saltar { flex: 1; min-height: 50px; border: 1.5px solid var(--franco-text); border-radius: 25px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.as-bandeja-fila .as-bandeja-principal { flex: 2; min-height: 50px; font-size: 15px; }
-/* Los pasos dentro del hilo: sus mensajes, sin un segundo scroll. */
-.as-hilo > .as-conv { flex: none; overflow: visible; padding: 0; }
-/* La fila de chips llega al borde de la pantalla (lámina 2) sin abrir un desplazamiento lateral en la bandeja. */
-.as-bandeja-cuerpo { overflow-x: hidden; margin-right: -16px; padding-right: 16px; }
-/* Las cinco etapas caben con su nombre entero: a 390 con un poco menos de espacio entre letras; a 360, a 10 px. */
-.as-etapas { gap: 4px; }
-.as-etapas span { letter-spacing: -0.2px; }
-@media (max-width: 374px) { .as-etapas span { font-size: 10px; } }
-/* La pregunta ambigua (lámina 4): las opciones como botones en la conversación. */
+.as-charla-equipo { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--as-tinta); border-radius: 99px; color: var(--as-tinta); font-size: 15px; font-weight: 600; text-decoration: none; }
 .as-charla-opciones { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.as-charla-op { min-height: 44px; padding: 0 16px; border: 1.5px solid var(--franco-text); border-radius: 22px; background: var(--franco-card); color: var(--franco-text); font-family: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
-/* El campo del monto: un solo borde, azul mientras se escribe. */
-.as-campo-monto-c input:focus { outline: none; }
-.as-campo-monto-c:focus-within { border-color: var(--as-azul); }
-/* En el tope, la bandeja en línea no lleva su propio margen de pie. */
-.as-bandeja[data-en-linea="1"] .as-pie { padding: 0; }
+.as-charla-op { min-height: 44px; padding: 8px 16px; border: 1.5px solid var(--as-tinta); border-radius: 22px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
 
-/* ── EL CUADRO DE ALTO FIJO (cierre de Franco en celular, decisión de Fabrizio, 01-dic-2026) ──
-   Una sola altura por dispositivo en todo el recorrido: ningún paso, pregunta, respuesta, chip ni bandeja (abierta o encogida) la mueve.
-   Reemplaza lo de la lámina de crecer al conversar y volver a la mitad en Dónde. En el teléfono, el cuadro ocupa --as-alto-celular del
-   alto (UNA constante para ajustarlo) y arriba queda siempre la franja del mapa con el contador, también en Dónde, donde se tocan las
-   comunas. Sin desenfoque sobre el mapa: el desenfoque queda dentro del cuadro, sobre los mensajes, con la bandeja abierta. Con el
-   teclado abierto, el cuadro queda pegado sobre él (--as-teclado y --as-visible los pone asesoria.tsx desde visualViewport). */
-.as-raiz { --as-alto-celular: 62%; --as-alto-panel: 640px; }
-@media (max-width: 767px) {
-  .as-hoja, .as-hoja[data-paso], .as-hoja[data-modo], .as-hoja[data-modo][data-paso] {
-    top: auto; bottom: calc(var(--as-abajo, 0px) + var(--as-teclado, 0px));
-    height: min(calc(var(--as-alto-celular) - var(--as-abajo, 0px)), calc(var(--as-visible, 100000px) - 56px));
-    min-height: 0; max-height: none; border-radius: 22px 22px 0 0;
-  }
-  .as-mapa-velo { display: none; }
-}
-/* En el computador, un panel de alto fijo: la conversación se desliza adentro y la bandeja se abre y se encoge dentro del mismo cuadro. */
+/* las opciones en una fila (la primera negra, las otras con borde; si no caben, se deslizan) */
+.as-fila { position: relative; margin: 0 -16px; }
+.as-fila-in { display: flex; gap: 8px; overflow-x: auto; padding: 0 56px 0 16px; scrollbar-width: none; }
+.as-fila-in::-webkit-scrollbar { display: none; }
+.as-fila-fade { position: absolute; top: 0; right: 0; bottom: 0; width: 56px; pointer-events: none; background: linear-gradient(90deg, transparent, var(--as-fondo)); }
+.as-op { flex: none; min-height: 44px; padding: 0 16px; border: 1.5px solid var(--as-tinta); border-radius: 99px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.as-op[data-negra="1"] { background: var(--as-tinta); color: var(--as-fondo); }
+
+/* el campo: gris para preguntar, con borde negro para el monto */
+.as-compositor { display: flex; align-items: center; gap: 8px; margin: 0; }
+.as-campo-gris { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid var(--as-borde); border-radius: 99px; background: var(--as-gris); color: var(--as-tinta); font-family: inherit; font-size: 16px; }
+.as-campo-gris::placeholder { color: var(--as-sub); }
+.as-campo-gris:focus { outline: none; border-color: var(--as-azul); }
+.as-enviar { width: 44px; height: 44px; flex: none; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 99px; background: var(--as-apagado); color: #FFFFFF; font-family: inherit; font-size: 20px; font-weight: 700; cursor: pointer; }
+.as-enviar[data-negro="1"] { background: var(--as-tinta); color: var(--as-fondo); }
+.as-enviar:disabled { background: var(--as-apagado); color: #FFFFFF; opacity: 0.6; cursor: default; }
+.as-campo-monto { flex: 1; min-width: 0; display: flex; align-items: center; height: 48px; overflow: hidden; border: 1.5px solid var(--as-tinta); border-radius: 99px; background: var(--as-fondo); }
+.as-campo-monto:focus-within { border-color: var(--as-azul); }
+.as-campo-monto input { flex: 1; min-width: 0; height: 100%; padding: 0 8px 0 16px; border: 0; background: transparent; color: var(--as-tinta); font-family: inherit; font-size: 17px; font-weight: 600; }
+.as-campo-monto input::placeholder { color: var(--as-apagado); font-weight: 500; }
+.as-campo-monto input:focus { outline: none; }
+.as-prefijo { flex: none; min-width: 32px; padding-left: 16px; border: 0; background: transparent; color: var(--as-sub); font-family: inherit; font-size: 17px; font-weight: 600; }
+.as-campo-monto .as-prefijo + input { padding-left: 6px; }
+.as-prefijo[data-cambia="1"] { min-height: 44px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.as-abc { flex: none; min-width: 44px; min-height: 44px; margin-right: 2px; padding: 0 10px; border: 0; border-radius: 99px; background: transparent; color: var(--as-sub); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+
+/* ── 03 · el resultado y 05 el cierre (tarjetas con el degradado) ── */
+.as-degradado { align-self: flex-start; display: flex; flex-direction: column; border-radius: 18px; background: var(--as-degradado); color: #FFFFFF; }
+.as-resultado { width: 300px; max-width: 100%; gap: 6px; padding: 16px; }
+.as-resultado-k { font-size: 14px; line-height: 20px; opacity: 0.92; }
+.as-resultado-uf { font-size: 32px; font-weight: 800; line-height: 1.1; }
+.as-linea { display: block; height: 1px; margin: 6px 0; background: rgba(255, 255, 255, 0.3); }
+.as-resultado-n { margin: 0; font-size: 15px; line-height: 22px; }
+.as-subrayado { align-self: flex-start; min-height: 44px; margin: -6px 0 -10px; padding: 0; border: 0; background: transparent; color: #FFFFFF; font-family: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.as-cierre { width: 320px; max-width: 100%; gap: 6px; padding: 18px; }
+.as-cierre-n { display: flex; flex-direction: column; gap: 2px; }
+.as-cierre-n b { font-size: 40px; font-weight: 800; line-height: 1; }
+.as-cierre-n span { font-size: 15px; line-height: 22px; }
+.as-cierre-l { margin: 0 0 6px; font-size: 14px; line-height: 20px; opacity: 0.92; }
+.as-blanco { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 0; border-radius: 99px; background: #FFFFFF; color: #0F0F0F; font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+
+/* ── 03b · cómo lo calculé (sobre la hoja oscurecida) ── */
+.as-calculo-velo { position: absolute; inset: 0; z-index: 2; background: rgba(20, 24, 31, 0.45); }
+.as-calculo { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; gap: 14px; max-height: calc(100% - 24px); overflow-y: auto; padding: 18px 20px calc(18px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--as-fondo); }
+.as-calculo-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.as-calculo-cab h3 { margin: 0; font-size: 18px; font-weight: 700; }
+.as-calculo-x { width: 44px; height: 44px; margin: -8px -10px -8px 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 99px; background: transparent; color: var(--as-apagado); font-family: inherit; font-size: 26px; cursor: pointer; }
+.as-calculo-filas { display: flex; flex-direction: column; }
+.as-calculo-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--franco-border, #DDDDE1); font-size: 15px; }
+.as-calculo-fila div { display: flex; flex-direction: column; gap: 2px; }
+.as-calculo-fila span { font-size: 13px; color: var(--as-sub); }
+.as-calculo-fila b { font-size: 16px; white-space: nowrap; }
+.as-calculo-fila[data-total="1"] { border-bottom: 0; }
+.as-calculo-fila[data-total="1"] b { font-size: 20px; color: var(--as-azul); }
+.as-calculo-nota { margin: 0; font-size: 13px; line-height: 19px; color: var(--as-sub); }
+
+/* ── 04, 06 y 07 · plegado: la barra de abajo sobre el mapa ── */
+.as-barra { position: fixed; z-index: 39; left: 0; right: 0; bottom: var(--as-abajo, 0px); display: flex; flex-direction: column; gap: 10px; padding: 0 16px calc(14px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; background: var(--as-fondo); box-shadow: 0 -8px 28px rgba(20, 20, 20, 0.18); }
+.as-asa { display: flex; align-items: flex-start; justify-content: center; width: 100%; height: 24px; margin-bottom: -8px; padding: 8px 0 0; border: 0; background: transparent; cursor: pointer; }
+.as-asa span { display: block; width: 36px; height: 4px; border-radius: 99px; background: var(--as-borde); }
+.as-barra-linea { display: flex; align-items: center; gap: 10px; }
+.as-barra-linea p { margin: 0; font-size: 15px; line-height: 21px; }
+.as-plegado { display: flex; flex-direction: column; gap: 10px; }
+.as-plegado-fila { display: flex; align-items: center; gap: 8px; }
+.as-plegado-chips { flex: 1; min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.as-plegado-chips::-webkit-scrollbar { display: none; }
+.as-chip-azul { flex: none; min-height: 44px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--as-chip); color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.as-listo { flex: none; width: auto; min-width: 96px; margin-left: auto; }
+.as-tres-abajo { position: fixed; z-index: 39; left: 0; right: 0; bottom: var(--as-abajo, 0px); display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.as-tres-abajo > * { pointer-events: auto; }
+.as-tres-fila { display: flex; gap: 10px; overflow-x: auto; padding: 0 16px; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; }
+.as-tres-fila::-webkit-scrollbar { display: none; }
+.as-barra-tres { position: static; flex-direction: row; align-items: center; padding-top: 12px; }
+.as-barra-tres .as-compositor { flex: 1; }
+
+/* la pastilla de arriba (06, 06b, 07) */
+.as-arriba { position: absolute; z-index: 25; left: 12px; right: 12px; top: 12px; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+.as-arriba > * { pointer-events: auto; }
+.as-arriba-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.as-pastilla { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--as-fondo); box-shadow: 0 4px 14px rgba(20, 20, 20, 0.16); font-size: 15px; line-height: 20px; }
+.as-pastilla b { font-weight: 700; }
+.as-flotante { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--as-fondo); color: var(--as-tinta); box-shadow: 0 4px 14px rgba(20, 20, 20, 0.16); font-family: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.as-flotante[data-negro="1"] { background: var(--as-tinta); color: var(--as-fondo); }
+
+/* ── 07 · las tarjetas de los 3 mejores ── */
+.as-tres-card { flex: none; width: 310px; max-width: calc(100vw - 48px); overflow: hidden; scroll-snap-align: start; border-radius: 18px; background: var(--as-fondo); box-shadow: 0 8px 24px rgba(20, 20, 20, 0.2); }
+.as-tres-foto { position: relative; height: 130px; background: var(--as-gris); }
+.as-tres-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.as-tres-num { position: absolute; left: 10px; top: 10px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: #0F0F0F; color: #FFFFFF; font-size: 15px; font-weight: 700; }
+.as-tres-cuerpo { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px 14px; }
+.as-tres-l1 { display: flex; justify-content: space-between; gap: 10px; font-size: 17px; }
+.as-tres-l1 b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-tres-l2 { margin: 0; font-size: 14px; line-height: 20px; color: var(--as-sub); }
+.as-tres-flujo { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 12px; border-radius: 10px; background: var(--as-gris); font-size: 13px; color: var(--as-sub); }
+.as-tres-flujo b { color: var(--as-tinta); white-space: nowrap; }
+.as-borroso { display: block; width: 86px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #B8BEC8, #D5D9E0); filter: blur(2px); }
+.as-tres-panel { display: flex; flex-direction: column; gap: 10px; }
+.as-tres-panel .as-tres-card { width: 100%; max-width: none; box-shadow: none; border: 1px solid var(--franco-border, #DDDDE1); cursor: pointer; }
+.as-tres-panel .as-tres-card[data-activa="1"] { border: 1.5px solid var(--as-tinta); }
+
+/* ── 08 · la cuenta ── */
+.as-cuenta-velo { position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; justify-content: center; background: rgba(20, 24, 31, 0.45); }
+.as-cuenta-hoja { width: 100%; max-height: calc(100dvh - 24px); overflow-y: auto; border-radius: 20px 20px 0 0; background: var(--as-fondo); }
+.as-cuenta-banda { display: flex; flex-direction: column; gap: 6px; padding: 22px 20px 18px; background: linear-gradient(120deg, #2B558F 0%, #6E4560 60%, #C8323C 100%); color: #FFFFFF; }
+.as-cuenta-t { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; }
+.as-cuenta-c { margin: 0; font-size: 15px; line-height: 21px; opacity: 0.92; }
+.as-cuenta-cuerpo { display: flex; flex-direction: column; gap: 10px; padding: 16px 20px calc(10px + env(safe-area-inset-bottom)); }
+.as-cuenta-perfil { display: flex; flex-direction: column; gap: 4px; margin-bottom: 4px; padding: 12px 14px; border-radius: 12px; background: var(--as-gris); }
+.as-cuenta-perfil-k { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--as-sub); }
+.as-cuenta-perfil-v { font-size: 15px; font-weight: 600; }
+.as-cuenta-form { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.as-cuenta-campo { width: 100%; height: 52px; padding: 0 16px; border: 1.5px solid var(--as-tinta); border-radius: 14px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 16px; }
+.as-cuenta-campo:focus { outline: none; border-color: var(--as-azul); }
+.as-cuenta-codigo { font-size: 22px; font-weight: 700; letter-spacing: 0.3em; text-align: center; }
+.as-cuenta-bajada { margin: 0; font-size: 14px; line-height: 20px; color: var(--as-sub); }
+.as-cuenta-error { margin: 0; font-size: 14px; color: var(--as-rojo); }
 @media (min-width: 768px) {
-  .as-hoja, .as-hoja[data-paso], .as-hoja[data-modo], .as-hoja[data-modo][data-paso] {
-    top: 16px; bottom: auto; height: min(var(--as-alto-panel), calc(100% - 32px - var(--as-abajo, 0px))); min-height: 0; max-height: none;
-  }
+  .as-cuenta-velo { align-items: center; }
+  .as-cuenta-hoja { width: 420px; border-radius: 20px; }
 }
-/* La caja del premio nunca queda cortada: si la pregunta no cabe, se desliza el resto y el premio queda abajo, entero. */
-.as-bandeja-cuerpo .as-premio { position: sticky; bottom: 0; z-index: 1; box-shadow: 20px 0 0 var(--franco-card), 0 -10px 12px -6px var(--franco-card); }
-/* Tampoco la pastilla del contador desenfoca el mapa: su fondo ya es casi opaco. */
-.as-cuenta { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* ── el computador: un panel de 400 px de alto fijo, sin «Ver el mapa» ── */
+@media (min-width: 768px) {
+  .as-hoja { left: auto; right: 16px; top: 128px; bottom: 16px; width: 400px; border-radius: 20px; box-shadow: 0 12px 32px rgba(20, 20, 20, 0.2); }
+  .as-ver-mapa { display: none; }
+  .as-asa-fija { display: none; }
+  .as-cab { padding-top: 12px; }
+  .as-arriba { right: 432px; }
+  .as-calculo { border-radius: 20px 20px 0 0; }
+}

@@ -58,7 +58,7 @@ export const urlVerEnMapa = (avisoId: string): string => `/explorar?${new URLSea
 // ── LA PALANCA: DE CUÁNTO A CUÁNTO Y DÓNDE (§29.2) ──────────────────────────
 /** Dónde se cuentan los deptos de la palanca: «en tus comunas» si eligió comunas, «cerca del metro» si eligió el metro, si no «en
  *  Santiago». */
-export function lugarPalanca(modo: "comunas" | "rinde" | "metro" | null, nComunas: number): string {
+export function lugarPalanca(modo: "comunas" | "rinde" | "metro" | "todas" | null, nComunas: number): string {
   if (modo === "metro") return "cerca del metro";
   return (modo === "comunas" || modo === "rinde") && nComunas > 0 ? "en tus comunas" : "en Santiago";
 }

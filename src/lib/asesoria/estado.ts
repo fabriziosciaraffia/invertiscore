@@ -31,7 +31,8 @@ export function avanceBarra(paso: Paso): [number, number, number] {
 }
 
 // «Cerca de mi pega» se retiró el 27-nov-2026 (C6, decisión de Fabrizio): el chip, el radio de 3 km y el toque en el mapa.
-export type ModoDonde = "comunas" | "metro" | "rinde";
+// «Me da igual» (v2, 02-dic-2026): «todas», sin comunas; inv_perfiles lo guarda como «convenga» sin comunas (sin cambio de esquema).
+export type ModoDonde = "comunas" | "metro" | "rinde" | "todas";
 export interface Donde { modo: ModoDonde; comunas: string[] }
 export type Lupa = "si" | "no" | "prefiero";
 
@@ -58,6 +59,10 @@ export interface EstadoAsesoria {
   sinFiltro?: boolean | null;
   /** «Ajustar mis números» desde Mi perfil de inversión (asesoría e2): números, fórmula y aporte, y se guarda conservando dónde y la lupa. */
   ajuste?: boolean | null;
+  /** Eligiendo en el mapa (v2, lámina 04): el chat plegado con las comunas o los de cerca del metro, hasta «Listo». */
+  eligiendo?: "comunas" | "metro" | null;
+  /** Lo que se ve (v2): el chat abierto, el chat plegado sobre el mapa (lámina 04 y 06) o los 3 mejores (lámina 07). */
+  vista?: "chat" | "mapa" | "tres" | null;
 }
 
 export const ESTADO_INICIAL: EstadoAsesoria = {
@@ -73,7 +78,7 @@ export function leerEstado(a: Almacen): EstadoAsesoria | null {
     const e = JSON.parse(s) as Partial<EstadoAsesoria>;
     if (e.v !== VERSION_ESTADO || !e.paso || !(PASOS as readonly string[]).includes(e.paso)) return null;
     // Un estado guardado con «Cerca de mi pega» (retirado): vuelve a preguntar dónde.
-    const donde = e.donde && (["comunas", "metro", "rinde"] as string[]).includes(e.donde.modo) ? { modo: e.donde.modo, comunas: e.donde.comunas ?? [] } : null;
+    const donde = e.donde && (["comunas", "metro", "rinde", "todas"] as string[]).includes(e.donde.modo) ? { modo: e.donde.modo, comunas: e.donde.comunas ?? [] } : null;
     return { ...ESTADO_INICIAL, ...e, donde } as EstadoAsesoria;
   } catch {
     return null;

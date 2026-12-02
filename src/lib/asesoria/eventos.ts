@@ -24,7 +24,7 @@ export const EVENTOS_ASESORIA = {
 const RESPUESTAS_LIBRES: Partial<Record<Paso, readonly string[]>> = {
   gancho: ["primera", "uno", "varios"],
   objetivo: ["arriendo", "plusvalia", "ambas", "no_se"],
-  donde: ["comunas", "metro", "rinde"],
+  donde: ["comunas", "metro", "rinde", "todas"],
   lupa: ["si", "no", "prefiero"],
 };
 

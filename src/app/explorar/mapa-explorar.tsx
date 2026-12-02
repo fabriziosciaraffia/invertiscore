@@ -130,9 +130,13 @@ export interface MapaExplorarProps {
   marcas?: MarcasMapa | null;
   /** Lo que tapa la hoja de la asesoría (abajo en el teléfono, a la derecha en el PC): el encuadre deja los pines en lo que se ve. */
   aire?: { abajo: number; derecha: number } | null;
+  numerados?: readonly NumeradoMapa[] | null;
 }
 
-export interface MarcasMapa { comunas: readonly string[]; todas: boolean }
+/** `conteos` (lámina 04, 02-dic-2026): cuántos deptos le alcanzan en cada comuna, escrito sobre ella («ÑUÑOA · 51»). */
+export interface MarcasMapa { comunas: readonly string[]; todas: boolean; conteos?: Readonly<Record<string, number>> }
+/** LOS 3 MEJORES (lámina 07): pines numerados; el activo negro y grande, los otros azules; el resto de los deptos, puntos tenues. */
+export type NumeradoMapa = { id: string; n: number; activo: boolean };
 
 /** Dibuja la capa en el canvas: puntos, grupos y cifras, con los colores de su clase y del tema. */
 /** LAS CAPAS DE REFERENCIA (26-nov-2026, entrega 2 › B y C): debajo de los pines. Los límites de comuna en un solo trazo y tenue
@@ -240,6 +244,9 @@ function pintar(ctx: CanvasRenderingContext2D, dibujos: readonly Dibujo[], tema:
 export const margenDeEncuadre = (a: { abajo: number; derecha: number } | null): number | { top: number; left: number; right: number; bottom: number } =>
   a ? { top: 52, left: 12, right: 12 + a.derecha, bottom: 8 + a.abajo } : 24;
 
+/** Los deptos que no son de los 3 mejores: puntos de 22 px en azul tenue (lámina 07). */
+const TENUE_TRES = "#9DB3CF";
+const RADIO_TENUE = 11;
 /** Lo de arriba que tapa el contador plegado, en el teléfono: el pin elegido no se corre debajo de él. */
 const TAPA_ARRIBA_PX = 72;
 /** El aire entre el pin elegido y el borde de la hoja. */
@@ -247,7 +254,7 @@ const AIRE_PIN_PX = 28;
 /** Cuántos movimientos del mapa se revisa que el pin elegido quede a la vista. */
 const INTENTOS_VISIBLE = 3;
 
-export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null }: MapaExplorarProps) {
+export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null }: MapaExplorarProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -261,6 +268,10 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
   const focoRef = useRef(foco);
   const aireRef = useRef(aire);
   aireRef.current = aire;
+  const numeradosRef = useRef(numerados);
+  numeradosRef.current = numerados;
+  const conteosRef = useRef(marcas?.conteos ?? null);
+  conteosRef.current = marcas?.conteos ?? null;
   itemsRef.current = items; selRef.current = seleccionado; focoRef.current = foco;
   cb.current = { onSeleccionar, onTocarMapa, onMovido, onEstado, onFoco, onTocarPunto };
   const dibujarRef = useRef<() => void>(() => {});
@@ -380,10 +391,38 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
           dRefPintar = dRef;
           // Para la revisión sin mirar el canvas: cuánto dibuja cada capa (límites, líneas, estaciones, nombres) y si el logo cargó.
           revisionRef.current?.setAttribute("data-referencias", `${dRef.limites.length},${dRef.lineas.length},${dRef.estaciones.length},${dRef.nombres.length},${refs.logo ? "logo" : "sin-logo"}`);
-        } else if (dibujos.length > 0 && !refsPedidas.current) {
+        } else if ((dibujos.length > 0 || conteosRef.current) && !refsPedidas.current) {
           refsPedidas.current = true;
           window.setTimeout(() => { void cargarReferencias().then((r) => { refsRef.current = r; dibujarRef.current(); }); }, 0);
         }
+        const aP = (lat: number, lng: number) => { const p = proy.fromLatLngToContainerPixel(new g.maps.LatLng(lat, lng)); return { x: p.x, y: p.y }; };
+        const nums = numeradosRef.current;
+        if (nums?.length) {
+          // LOS 3 MEJORES: los demás deptos como puntos tenues, encima los tres con su número (el toque los reconoce como pines).
+          const ids = new Set(nums.map((x) => x.id));
+          ctx.fillStyle = TENUE_TRES;
+          for (const d of dibujos) {
+            if (d.tipo !== "grupo" && ids.has(d.id)) continue;
+            ctx.beginPath(); ctx.arc(d.x, d.y, RADIO_TENUE, 0, Math.PI * 2); ctx.fill();
+          }
+          const puestos: Dibujo[] = [];
+          for (const x of [...nums].sort((a, b) => Number(a.activo) - Number(b.activo))) {
+            const it = itemsRef.current.find((y) => y.id === x.id);
+            if (!it) continue;
+            const q = aP(it.lat, it.lng), r = x.activo ? 24 : 19;
+            ctx.shadowColor = "rgba(20,20,20,0.25)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+            ctx.beginPath(); ctx.arc(q.x, q.y, r + 2, 0, Math.PI * 2); ctx.fillStyle = "#FFFFFF"; ctx.fill();
+            ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+            ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fillStyle = x.activo ? "#0F0F0F" : "#2B558F"; ctx.fill();
+            ctx.fillStyle = "#FFFFFF"; ctx.font = x.activo ? "700 18px Inter, system-ui, sans-serif" : "700 15px Inter, system-ui, sans-serif";
+            ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(x.n), q.x, q.y + 0.5);
+            puestos.push({ tipo: "punto", x: q.x, y: q.y, id: x.id, clase: it.clase, elegido: false, r });
+          }
+          dibujosRef.current = puestos;
+          revisionRef.current?.setAttribute("data-numerados", nums.map((x) => `${x.n}${x.activo ? "*" : ""}`).join(","));
+          return;
+        }
+        revisionRef.current?.setAttribute("data-numerados", "");
         dibujosRef.current = dibujos;
         // Los puntos chicos, después las estaciones encima de ellos, y arriba de todo las etiquetas con precio y los grupos (el elegido
         // también arriba). El toque sigue mirando solo los pines: un toque sobre un logo llega al pin que esté debajo.
@@ -394,13 +433,32 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         const elegido = dibujos.find((d) => d.tipo !== "grupo" && d.elegido);
         revisionRef.current?.setAttribute("data-elegido-y", elegido ? String(Math.round(elegido.y)) : ""); revisionRef.current?.setAttribute("data-zoom", String(zoom));
         // Cuántos se dibujaron y entre qué altos (la revisión de que el encuadre deja los pines en la franja que se ve, 27-nov-2026).
+        const conteos = conteosRef.current;
+        if (conteos && refs.comunas) {
+          // LÁMINA 04: cuántos le alcanzan en cada comuna, escrito en su centro.
+          ctx.font = "700 12px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const puestas: string[] = [];
+          for (const c of refs.comunas.comunas) {
+            const n = conteos[c.n];
+            if (!n) continue;
+            // En el punto del nombre de la comuna, un poco más abajo (el nombre fino queda arriba).
+            const q0 = aP(c.e[0], c.e[1]), q = { x: q0.x, y: q0.y + 16 }, t = `${c.n.toLocaleUpperCase("es-CL")} · ${n}`;
+            ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.strokeText(t, q.x, q.y);
+            ctx.fillStyle = "#2B558F"; ctx.fillText(t, q.x, q.y);
+            puestas.push(t);
+          }
+          revisionRef.current?.setAttribute("data-conteos", puestas.join("|"));
+        }
         const ys = dibujos.map((d) => d.y);
         revisionRef.current?.setAttribute("data-dibujos", `${dibujos.length}|${ys.length ? Math.round(Math.min(...ys)) : ""}|${ys.length ? Math.round(Math.max(...ys)) : ""}`);
       };
       dibujarRef.current = () => { if (cuadro) return; cuadro = window.requestAnimationFrame(() => { cuadro = 0; pintarYa(); }); };
 
       encuadrarRef.current = () => {
-        const ps = itemsRef.current;
+        // LOS 3 MEJORES (lámina 07): el encuadre es el de los tres pines numerados (el resto queda alrededor, tenue).
+        const nums = numeradosRef.current;
+        const ps = nums?.length ? itemsRef.current.filter((x) => nums.some((y) => y.id === x.id)) : itemsRef.current;
+        revisionRef.current?.setAttribute("data-encuadre", `${ps.length}|${JSON.stringify(margenDeEncuadre(aireRef.current))}`);
         propio.current = true;
         // Encuadrar mueve el mapa: si hay una tarjeta abierta en el teléfono, al terminar se vuelve a revisar que su pin quede arriba de la
         // hoja (el centro del foco de un enlace caía justo debajo de ella).
@@ -503,6 +561,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveMarcas]);
   useEffect(() => { if (mapRef.current) { if (!conZona) encuadrarRef.current(); dibujarRef.current(); } }, [encuadre, conZona]);
+  const claveNum = `${JSON.stringify(numerados ?? null)}|${JSON.stringify(marcas?.conteos ?? null)}`;
+  useEffect(() => { dibujarRef.current(); }, [claveNum]);
   useEffect(() => { if (mapRef.current && focoRef.current) { encuadrarRef.current(); dibujarRef.current(); } }, [foco]);
   // Cambiaron los pines o el elegido: se redibuja; el elegido, si está fuera, se trae a la vista.
   useEffect(() => {

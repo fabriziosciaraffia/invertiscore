@@ -52,6 +52,9 @@ export interface PiezasAlta {
   existente: (pend: PendienteAlta) => Promise<Record<string, unknown>>;
   /** El perfil, SOLO SI NO ESTABA (no pisa uno que ya existe). */
   perfilSiFalta: (perfil: Record<string, unknown>) => Promise<"creado" | "ya-estaba">;
+  /** EL PERFIL DEL CHAT (v2, 02-dic-2026): las respuestas de la asesoría que viajaron con lo pendiente se guardan EN el alta
+   *  (inv_perfiles), en la misma tanda y antes de responder; null donde no aplica. Si falla, el alta sigue (lo registra la pieza). */
+  guardarAsesoria?: ((asesoria: Record<string, unknown>) => Promise<unknown>) | null;
   filaDelDia: () => Promise<unknown>;
   creditos: () => Promise<unknown>;
   /** La puerta (C si la cuenta es invitada; cobra la invitación si viene su cookie; E si lo elegido vino de Explorar). */
@@ -100,9 +103,12 @@ export async function ordenarAlta(
     const repetida = e.cuentaNueva ? await piezas.repetida() : null;
     return { cuerpo: repetida ?? { estado: "sin-pendiente" }, invitacionUsada: false, espejos: [] };
   }
-  const p = pend;
+  // Las respuestas del chat viajan dentro de lo pendiente, aparte de la búsqueda: perfil_busqueda nunca recibe esa clave.
+  const { asesoria, ...perfilBusqueda } = pend.perfil as Record<string, unknown> & { asesoria?: Record<string, unknown> };
+  const p: PendienteAlta = { ...pend, perfil: perfilBusqueda };
+  const conAsesoria = () => (asesoria && typeof asesoria === "object" && piezas.guardarAsesoria ? piezas.guardarAsesoria(asesoria).catch(() => undefined) : Promise.resolve(undefined));
   if (tipoDeAlta({ existiaAlPedir: p.existe, cuentaCreadaAt: e.cuentaCreadaAt, pedidoAt: p.creadoAt }) === "existente") {
-    const [cuerpo, puerta] = await Promise.all([piezas.existente(p), piezas.puerta()]);
+    const [cuerpo, puerta] = await Promise.all([piezas.existente(p), piezas.puerta(), conAsesoria()]);
     despues(seguro(() => piezas.atribucion(puerta.puerta)));
     despues(seguro(piezas.borrarPendiente));
     return { cuerpo: { estado: "existente", ...cuerpo }, invitacionUsada: puerta.invitacionUsada, espejos: [] };
@@ -113,7 +119,7 @@ export async function ordenarAlta(
   const regaloP = piezas.regalo(puertaP.then((x) => x.puerta));
   // El regalo puede terminar después de responder: lo que falta sigue en segundo plano y nunca rompe la respuesta.
   despues(regaloP.catch(() => undefined));
-  const [perfil, , , puerta, prueba] = await Promise.all([piezas.perfilSiFalta(p.perfil), piezas.filaDelDia(), piezas.creditos(), puertaP, piezas.esPrueba()]);
+  const [perfil, , , puerta, prueba] = await Promise.all([piezas.perfilSiFalta(p.perfil), piezas.filaDelDia(), piezas.creditos(), puertaP, piezas.esPrueba(), conAsesoria()]);
 
   // El perfil ya estaba: si la cuenta es de recién, es un segundo pedido del alta (el primero lo creó): la misma respuesta.
   if (perfil === "ya-estaba") {

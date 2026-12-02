@@ -26,7 +26,7 @@ function topado(ip: string): boolean {
 }
 
 export async function POST(request: Request) {
-  const b = (await request.json().catch(() => ({}))) as { elecciones?: Partial<EleccionesDeptos>; filtros?: unknown; puerta?: unknown; detalle?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { elecciones?: Partial<EleccionesDeptos>; filtros?: unknown; puerta?: unknown; detalle?: unknown; asesoria?: unknown };
   const v = perfilDelPedido(b);
   if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
   if (topado(ipDelRequest(request))) return NextResponse.json({ error: "tope" }, { status: 429 });

@@ -92,7 +92,7 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const experiencia = (["primera", "uno", "varios"].includes(f.experiencia as string) ? f.experiencia : "primera") as Experiencia;
   return {
     tipo: f.tipo_perfil as TipoPerfil, topeUF, plazo, preaprobado, deptos,
-    mejora: { pie, aporte, lugar: lugarPalanca(modoDePerfil(f.donde), comunas.length), otraRenta, preaprobacion: preaprobado !== "tengo" },
+    mejora: { pie, aporte, lugar: lugarPalanca(modoDePerfil(f.donde, comunas), comunas.length), otraRenta, preaprobacion: preaprobado !== "tengo" },
     banco: documentosBanco(tipoRenta),
     tipoRenta,
     lupa: typeof f.lupa === "boolean" ? f.lupa : null,

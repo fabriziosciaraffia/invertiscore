@@ -20,11 +20,14 @@
 import { origenParaLaCuenta } from "@/lib/origen-campana";
 import { waitUntil } from "@vercel/functions";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { reportarFalloQuery } from "@/lib/observabilidad";
+import { captureApiError, reportarFalloQuery } from "@/lib/observabilidad";
 import { capturarServidor, uuidDeterminista } from "@/lib/posthog-servidor";
 import { guardarAtribucion } from "@/lib/attribution";
 import { leerPerfilBusqueda } from "@/lib/perfil-busqueda-servidor";
 import { asegurarRegaloDeAlta, huellaDeRequest, regaloAltaVivo } from "@/lib/regalo-alta-servidor";
+import { validarPedidoPerfil } from "@/lib/asesoria/perfil";
+import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
+import { guardarPerfilAsesoria } from "@/lib/asesoria/guardar-perfil-servidor";
 import { esCuentaNueva } from "@/lib/entrar/entrada";
 import { busquedaDePerfil, CLAVE_GOOGLE, comunasParaAgregar } from "./respuesta";
 import { borrarPendiente, leerPendiente, reclavarPendienteGoogle } from "./servidor";
@@ -113,6 +116,15 @@ export async function ejecutarAlta(
       const elegidas = Array.isArray(pend.perfil.comunas) ? (pend.perfil.comunas as string[]) : [];
       return { comunasNuevas: comunasParaAgregar(pp.perfil.comunas, elegidas), comunas: pp.perfil.comunas };
     })()),
+    // EL PERFIL DEL CHAT, EN EL ALTA (v2, 02-dic-2026): lo valida y lo guarda la misma función del cierre con cuenta. Solo con la
+    // asesoría habilitada para esta cuenta o este dispositivo; si falla, el alta sigue y queda en Sentry.
+    guardarAsesoria: (asesoria) => c.medir("perfil-asesoria", (async () => {
+      const v = validarPedidoPerfil(asesoria);
+      if (!v.ok) return;
+      const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user.id });
+      if (!acceso.habilitada) return;
+      await guardarPerfilAsesoria(admin, user.id, v.pedido, { esPrueba: acceso.prueba });
+    })().catch((e) => { captureApiError(e, { ruta: p.ruta, operacion: "perfil-asesoria", userId: user.id }); })),
     // La cuenta nace con su perfil manual; uno que ya estaba no se pisa (ignoreDuplicates: solo devuelve la fila si la creó).
     perfilSiFalta: (perfil) => c.medir("perfil", (async () => {
       const { data, error } = await admin.from("perfil_busqueda").upsert({ user_id: user.id, ...perfil, actualizado_at: new Date().toISOString() }, { onConflict: "user_id", ignoreDuplicates: true }).select("user_id");
