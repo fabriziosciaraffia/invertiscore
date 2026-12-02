@@ -19,7 +19,7 @@ import { loadGoogleMaps } from "@/lib/loadGoogleMaps";
 import { CAPA_MAPA_COPY, CAPAS_MAPA, guardarCapaMapa, leerCapaMapa, opcionesDeCapa, type CapaMapa } from "@/lib/explorar/capa-mapa";
 import type { Caja } from "@/lib/explorar/portal";
 import { cajaRecortada, componerCapa, RADIO_PUNTO, tocado, type Dibujo, type ItemCapa } from "@/lib/explorar/capa-canvas";
-import { ESTILO_MARCAS } from "@/lib/asesoria/estilo-marcas";
+import { ESTILO_MARCAS, ESTILO_NUMERADOS } from "@/lib/asesoria/estilo-marcas";
 import { cargarReferencias, componerReferencias, ESTILO_REFERENCIAS, LINEA_EN_NOMBRE, numeroDeLinea, textoSobreLinea, type DibujoReferencias, type Referencias } from "@/lib/explorar/capas-referencia";
 import { dibujarEstacion } from "@/lib/explorar/marcador-estacion";
 import { ANILLO_ELEGIDO_PX, ANILLO_PIN, ANILLO_PIN_PX, colorPin, type TemaPin } from "@/lib/explorar/colores-pin";
@@ -245,7 +245,7 @@ export const margenDeEncuadre = (a: { abajo: number; derecha: number } | null): 
   a ? { top: 52, left: 12, right: 12 + a.derecha, bottom: 8 + a.abajo } : 24;
 
 /** Los deptos que no son de los 3 mejores: puntos de 22 px en azul tenue (lámina 07). */
-const TENUE_TRES = "#9DB3CF";
+const TENUE_TRES = ESTILO_NUMERADOS.tenue;
 const RADIO_TENUE = 11;
 /** Lo de arriba que tapa el contador plegado, en el teléfono: el pin elegido no se corre debajo de él. */
 const TAPA_ARRIBA_PX = 72;
@@ -411,10 +411,10 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
             if (!it) continue;
             const q = aP(it.lat, it.lng), r = x.activo ? 24 : 19;
             ctx.shadowColor = "rgba(20,20,20,0.25)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-            ctx.beginPath(); ctx.arc(q.x, q.y, r + 2, 0, Math.PI * 2); ctx.fillStyle = "#FFFFFF"; ctx.fill();
+            ctx.beginPath(); ctx.arc(q.x, q.y, r + 2, 0, Math.PI * 2); ctx.fillStyle = ESTILO_NUMERADOS.borde; ctx.fill();
             ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-            ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fillStyle = x.activo ? "#0F0F0F" : "#2B558F"; ctx.fill();
-            ctx.fillStyle = "#FFFFFF"; ctx.font = x.activo ? "700 18px Inter, system-ui, sans-serif" : "700 15px Inter, system-ui, sans-serif";
+            ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, Math.PI * 2); ctx.fillStyle = x.activo ? ESTILO_NUMERADOS.activo : ESTILO_NUMERADOS.otro; ctx.fill();
+            ctx.fillStyle = ESTILO_NUMERADOS.numero; ctx.font = x.activo ? "700 18px Inter, system-ui, sans-serif" : "700 15px Inter, system-ui, sans-serif";
             ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(String(x.n), q.x, q.y + 0.5);
             puestos.push({ tipo: "punto", x: q.x, y: q.y, id: x.id, clase: it.clase, elegido: false, r });
           }
@@ -444,7 +444,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
             // En el punto del nombre de la comuna, un poco más abajo (el nombre fino queda arriba).
             const q0 = aP(c.e[0], c.e[1]), q = { x: q0.x, y: q0.y + 16 }, t = `${c.n.toLocaleUpperCase("es-CL")} · ${n}`;
             ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,255,255,0.95)"; ctx.strokeText(t, q.x, q.y);
-            ctx.fillStyle = "#2B558F"; ctx.fillText(t, q.x, q.y);
+            ctx.fillStyle = ESTILO_NUMERADOS.etiqueta; ctx.fillText(t, q.x, q.y);
             puestas.push(t);
           }
           revisionRef.current?.setAttribute("data-conteos", puestas.join("|"));

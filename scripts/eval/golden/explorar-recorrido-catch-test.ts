@@ -282,7 +282,12 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
   if (!/\.ex-tarjeta\[data-recien="1"\] \.ex-linea2, \.ex-tarjeta\[data-recien="1"\] \.ex-linea3 \{ animation: ex-desbloquear/.test(css) || !/@keyframes ex-desbloquear \{ from \{ filter: blur\(5px\);[^}]*\} to \{ filter: none;/.test(css)) F("7 · la vuelta no pasa de borroso a nítido");
   const efecto = cli.slice(cli.indexOf("const v = vuelta.current;"), cli.indexOf("}, [listaVuelta, universo]);"));
   // ⚠ ACTA (05-nov-2026, auditoría de promesas parte 3) · la marca lleva también el motivo sin regalo (`sinRegalo`).
-  if (!/setRecien\(\{ avisoId: it\.avisoId, regalo: usaRegalo\(cuenta\.saldo\), sinRegalo: cuenta\.sinRegalo \?\? null \}\)/.test(efecto) || /pedirAnalisis|setConfirmar/.test(efecto) || !/recien=\{recien\}/.test(cli)) F("7 · al volver no se marca la tarjeta del pin (o se abre el pop-up solo)");
+  // ⚠ ACTA (02-dic-2026, Franco en celular v2, decisión de Fabrizio) · «Ver este depto» sin cuenta abre la hoja de la cuenta y, después
+  // del alta, el depto tocado se abre con el regalo: la vuelta con motivo «ver» llama a pedirAnalisis, y solo ella (lo fijan FRANCO-CELULAR
+  // §9.3 y PUERTA-E). Las demás vueltas siguen sin abrir el pop-up solas: esa única línea se descuenta y el resto sigue prohibido.
+  const efectoSinVer = efecto.replace('if (it && v.motivo === "ver") pedirAnalisis(it);', "");
+  if (efectoSinVer === efecto) F("7 · la vuelta «ver» no abre el depto tocado (o cambió de forma: revisar esta regla)");
+  if (!/setRecien\(\{ avisoId: it\.avisoId, regalo: usaRegalo\(cuenta\.saldo\), sinRegalo: cuenta\.sinRegalo \?\? null \}\)/.test(efecto) || /pedirAnalisis|setConfirmar/.test(efectoSinVer) || !/recien=\{recien\}/.test(cli)) F("7 · al volver no se marca la tarjeta del pin (o se abre el pop-up solo)");
   try {
     const { AvisoAntesDeAnalizar } = require(join(RAIZ, "src/components/guia/AvisoAntesDeAnalizar")) as { AvisoAntesDeAnalizar: FC<Record<string, unknown>> };
     const base = { depto: PIN, combinacion: { piePct: 20, plazoAnios: 30 }, finanzas: { tasa: 4.07, uf: 39000, arriendo: PIN.arriendo }, uso: { tipo: "con", n: 2, noVencen: false }, rutaCompra: "/x", alAnalizar() {}, alCancelar() {} };

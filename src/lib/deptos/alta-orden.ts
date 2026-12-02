@@ -119,7 +119,7 @@ export async function ordenarAlta(
   const regaloP = piezas.regalo(puertaP.then((x) => x.puerta));
   // El regalo puede terminar después de responder: lo que falta sigue en segundo plano y nunca rompe la respuesta.
   despues(regaloP.catch(() => undefined));
-  const [perfil, , , puerta, prueba] = await Promise.all([piezas.perfilSiFalta(p.perfil), piezas.filaDelDia(), piezas.creditos(), puertaP, piezas.esPrueba(), conAsesoria()]);
+  const [perfil, , , puerta, , prueba] = await Promise.all([piezas.perfilSiFalta(p.perfil), piezas.filaDelDia(), piezas.creditos(), puertaP, conAsesoria(), piezas.esPrueba()]);
 
   // El perfil ya estaba: si la cuenta es de recién, es un segundo pedido del alta (el primero lo creó): la misma respuesta.
   if (perfil === "ya-estaba") {
