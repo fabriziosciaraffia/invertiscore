@@ -110,6 +110,39 @@ export function estadoParaCuenta(e: EstadoAsesoria | null, cuenta: string | null
   return e;
 }
 
+/** LO QUE SE DIJO FUERA DEL GUION (v2.2, parte C): las dudas y sus respuestas, y los 3 mejores, se conservan al recargar como el resto
+ *  de la conversación (en la misma pestaña). No se guarda una respuesta a medias (ni su pregunta) ni lo de un cambio sin terminar; y
+ *  como el estado, no lo hereda otra cuenta. */
+export const CLAVE_HILO = "franco_asesoria_hilo";
+export interface ExtraGuardado { id: number; quien: string; estado?: string; cambio?: boolean; charla?: boolean }
+export interface HiloGuardado { cuenta: string | null; extras: ExtraGuardado[]; tres: string[] | null }
+
+export function guardarHilo(a: Almacen, h: HiloGuardado): void {
+  const xs = h.extras.filter((x) => !x.cambio);
+  const fuera = new Set<number>();
+  xs.forEach((x, i) => {
+    if (x.estado !== "escribiendo") return;
+    fuera.add(x.id);
+    const antes = xs[i - 1];
+    if (antes && antes.quien === "yo" && antes.charla) fuera.add(antes.id);
+  });
+  try { a?.setItem(CLAVE_HILO, JSON.stringify({ cuenta: h.cuenta, extras: xs.filter((x) => !fuera.has(x.id)), tres: h.tres })); } catch { /* sin almacenamiento, sigue en memoria */ }
+}
+
+export function leerHilo(a: Almacen, cuenta: string | null): HiloGuardado | null {
+  try {
+    const s = a?.getItem(CLAVE_HILO);
+    if (!s) return null;
+    const h = JSON.parse(s) as Partial<HiloGuardado>;
+    if (h.cuenta && h.cuenta !== cuenta) return null;
+    const extras = Array.isArray(h.extras) ? h.extras.filter((x) => x && typeof x.id === "number" && typeof x.quien === "string") : [];
+    const tres = Array.isArray(h.tres) && h.tres.every((x) => typeof x === "string") ? h.tres : null;
+    return { cuenta: cuenta ?? null, extras, tres };
+  } catch {
+    return null;
+  }
+}
+
 /** Lo que viaja al crear el perfil (con cuenta): las respuestas, nunca el estado de la pantalla. */
 export function pedidoPerfil(e: EstadoAsesoria): Record<string, unknown> {
   return { experiencia: e.experiencia, objetivo: e.objetivo, numeros: e.numeros, aporte: e.aporte, aporteLibre: e.aporteLibre === true, donde: e.donde, lupa: e.lupa, interesNuevos: e.interesNuevos === true, ajuste: e.ajuste === true };

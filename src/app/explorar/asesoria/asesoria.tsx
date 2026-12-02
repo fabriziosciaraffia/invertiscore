@@ -24,7 +24,7 @@ import { idsDelPlazo, type Aporte, type PlazoMascara, type RespuestaAporte } fro
 import { capacidad, edadDeChip, numerosValidos, type Capacidad, type Numeros } from "@/lib/asesoria/capacidad";
 import { ASESORIA_COPY as C, miles } from "@/lib/asesoria/copy";
 import {
-  CLAVE_ESTADO, ESTADO_INICIAL, estadoParaCuenta, guardarEstado, huellaCuenta, leerEstado, listoParaPerfil, pedidoPerfil, type EstadoAsesoria,
+  CLAVE_ESTADO, CLAVE_HILO, ESTADO_INICIAL, estadoParaCuenta, guardarEstado, guardarHilo, huellaCuenta, leerEstado, leerHilo, listoParaPerfil, pedidoPerfil, type EstadoAsesoria,
 } from "@/lib/asesoria/estado";
 import { EVENTOS_ASESORIA, propsBase, propsPaso } from "@/lib/asesoria/eventos";
 import { cercaDelMetro, comunaEn } from "@/lib/asesoria/lugar";
@@ -35,8 +35,8 @@ import { useCalle } from "@/components/guia/ImagenDepto";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
 import {
-  ALTO_MAXIMO, ANCLA_CAMBIO, CHAT_COPY as K, aplicarEleccion, aplicarMonto, armarHilo, borrarRespuesta, dudaCerrada, leerMonto, numeroDelCampo, numerosListos,
-  opcionesCambio, opcionesCierre, pasoDe, pausaDe, preguntaActual, preguntaDe, reencauce, respondidas, type ClaveChat, type ExtraHilo, type ItemHilo, type Opcion,
+  ALTO_MAXIMO, ANCLA_CAMBIO, CHAT_COPY as K, aplicarEleccion, aplicarMonto, armarHilo, borrarRespuesta, dudaCerrada, leerMonto, muestraDelTurno, numeroDelCampo, numerosListos,
+  opcionesCambio, opcionesCierre, pasoDe, pausaDe, preguntaActual, tramoTipeo, preguntaDe, reencauce, respondidas, type ClaveChat, type ExtraHilo, type ItemHilo, type Opcion,
   type PreguntaChat, type Unidad,
 } from "@/lib/asesoria/recorrido";
 import { VISTA_COPY, comunasDelPerfil, lugarDelPerfil, resumenPerfil, type ModoVista } from "@/lib/asesoria/vista-perfil";
@@ -177,12 +177,19 @@ export function Asesoria(p: {
   const sembrar = useRef(false);
   useEffect(() => {
     const x = estadoParaCuenta(leerEstado(almacen()), p.correo ? huellaCuenta(p.correo) : null);
-    if (!x) almacen()?.removeItem(CLAVE_ESTADO);
+    if (!x) { almacen()?.removeItem(CLAVE_ESTADO); almacen()?.removeItem(CLAVE_HILO); }
     sembrar.current = !!x;
     const q = new URL(window.location.href);
     if (desdeRef.current === undefined) desdeRef.current = q.searchParams.get("asesoria");
     const desde = desdeRef.current;
     const ajustar = desde === PARAM_AJUSTE, abrir = desde === PARAM_ABRIR;
+    // Las dudas y los 3 mejores (v2.2, parte C): vuelven con el resto de la conversación. «Ajustar mis números» parte de nuevo.
+    const h = x && !ajustar ? leerHilo(almacen(), x.cuenta ?? null) : null;
+    if (h) {
+      setExtras(h.extras as unknown as Extra[]);
+      idExtra.current = Math.max(0, ...h.extras.map((y) => y.id)) + 1;
+      setTres(h.tres);
+    }
     if (ajustar || abrir) { q.searchParams.delete("asesoria"); window.history.replaceState(window.history.state, "", q.pathname + q.search + q.hash); }
     if (ajustar && !p.sinCuenta) {
       void fetch("/api/asesoria/perfil", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: Partial<EstadoAsesoria> | null) => {
@@ -415,7 +422,8 @@ export function Asesoria(p: {
   // con una pausa que crece con su largo (recorrido.ts › pausaDe). Mientras, no se dibuja nada después ni la forma de responder.
   const revelados = useRef(new Set<string>());
   const [, setTic] = useState(0);
-  if (sembrar.current && items.length) { sembrar.current = false; for (const it of items) revelados.current.add(it.key); }
+  const tipeados = useRef(new Set<string>());
+  if (sembrar.current && items.length) { sembrar.current = false; for (const it of items) { revelados.current.add(it.key); tipeados.current.add(it.key); } }
   const pausable = (it: ItemHilo): string | null => {
     if (it.tipo === "franco") return it.texto;
     if (it.tipo === "resultado") return K.resultado.alcanza;
@@ -424,16 +432,29 @@ export function Asesoria(p: {
     const x = extras.find((y) => y.id === it.id);
     return x?.guion ? x.texto : null;
   };
-  const iPendiente = items.findIndex((it) => !revelados.current.has(it.key) && pausable(it) != null);
+  // LA ESCRITURA (v2.2, punto 1): pasada la pausa, el mensaje se escribe de a poco con el mismo ritmo para todo lo que dice Franco —el
+  // guion, los acuses, los «Volvamos a» y sus respuestas— (recorrido.ts › duracionTipeo). Hasta terminar, nada se dibuja después.
+  const escribible = (it: ItemHilo): string | null => {
+    if (it.tipo === "franco") return it.texto;
+    if (it.tipo !== "extra") return null;
+    const x = extras.find((y) => y.id === it.id);
+    return x && x.quien === "franco" && x.estado !== "escribiendo" ? x.texto : null;
+  };
+  const iPendiente = items.findIndex((it) => (pausable(it) != null && !revelados.current.has(it.key)) || (escribible(it) != null && !tipeados.current.has(it.key)));
   const pendiente = iPendiente >= 0 ? items[iPendiente] : null;
+  const enPausa = !!pendiente && pausable(pendiente) != null && !revelados.current.has(pendiente.key);
+  const tipeando = pendiente && !enPausa ? pendiente : null;
   const escribiendoGuion = pendiente != null;
-  const itemsVisibles = iPendiente >= 0 ? items.slice(0, iPendiente) : items;
+  const itemsVisibles = iPendiente >= 0 ? items.slice(0, iPendiente + (enPausa ? 0 : 1)) : items;
   useEffect(() => {
-    if (!pendiente) return;
+    if (!pendiente || !enPausa) return;
     const t = window.setTimeout(() => { revelados.current.add(pendiente.key); setTic((n) => n + 1); }, pausaDe(pausable(pendiente) ?? ""));
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendiente?.key]);
+  }, [pendiente?.key, enPausa]);
+  const terminarTipeo = useCallback((key: string) => { tipeados.current.add(key); setTic((n) => n + 1); }, []);
+  const seguirAbajo = useCallback(() => { const h = hiloRef.current; if (h && alFondoRef.current) h.scrollTop = h.scrollHeight; }, []);
+  const escrito = (key: string, t: string) => (tipeando?.key === key ? <Tipeo texto={sinCortePct(t)} alAvanzar={seguirAbajo} alTerminar={() => terminarTipeo(key)} /> : sinCortePct(t));
   // Lo que no es del guion (la respuesta de la persona, la tarjeta, el cierre) se da por visto apenas se dibuja.
   for (const it of itemsVisibles) revelados.current.add(it.key);
   // AL SUBIR EN EL HILO las opciones de la pregunta pendiente no se ven (punto 1): se esconden pasados 80 px del final y vuelven a
@@ -463,6 +484,13 @@ export function Asesoria(p: {
     ro.observe(hilo);
     return () => ro.disconnect();
   }, [chatAbierto]);
+
+  // Las dudas y los 3 mejores se guardan con la conversación (v2.2, parte C).
+  useEffect(() => {
+    if (!e) return;
+    guardarHilo(almacen(), { cuenta: e.cuenta ?? null, extras, tres });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extras, tres, e?.cuenta, e == null]);
 
   // ── las acciones ──
   const anclaAhora = (x: EstadoAsesoria) => (cambio ? ANCLA_CAMBIO : respondidas(x).length);
@@ -626,11 +654,13 @@ export function Asesoria(p: {
           const linea = buf.slice(0, j); buf = buf.slice(j + 1);
           if (!linea.trim()) continue;
           const m = JSON.parse(linea) as { t: string; texto?: string; visible?: string; pregunta?: string | null; contacto?: boolean; opciones?: string[] };
-          if (m.t === "delta" && m.texto) poner(m.texto, "escribiendo");
-          else if (m.t === "fin" && m.visible) {
-            poner(m.visible, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, opciones: m.opciones ?? [] });
+          // UNA SOLA RESPUESTA (v2.2, punto 2): lo transmitido no se muestra (puede ser una versión que después se reemplaza); sigue
+          // «Franco está escribiendo» hasta el texto final, y ése se escribe de a poco como el guion.
+          const final = muestraDelTurno(m);
+          if (final != null) {
+            poner(final, "listo", { vuelta: m.pregunta ?? null, contacto: !!m.contacto, opciones: m.opciones ?? [] });
             listo = true;
-            if (dudaCerrada({ texto: m.visible, opciones: m.opciones ?? [] })) cerrarDuda();
+            if (dudaCerrada({ texto: final, opciones: m.opciones ?? [] })) cerrarDuda();
           }
           else if (m.t === "error") throw new Error("turno");
         }
@@ -643,7 +673,7 @@ export function Asesoria(p: {
       window.clearTimeout(reloj);
     }
   };
-  const ocupado = extras.some((x) => x.estado === "escribiendo");
+  const ocupado = extras.some((x) => x.estado === "escribiendo") || tipeando != null;
   const enCharla = extras.some((x) => x.charla && x.quien === "franco" && !x.cerrada);
 
   const partir = () => { cambiar(() => ({ ...ESTADO_INICIAL, vista: "chat" })); capture(EVENTOS_ASESORIA.abierta, propsBase(prueba)); };
@@ -651,6 +681,8 @@ export function Asesoria(p: {
   const retomar = () => { cambiar((x) => ({ ...x, cerrada: false, sinFiltro: false, vista: "chat" })); capture(EVENTOS_ASESORIA.retomada, propsBase(prueba, { paso: e?.paso ?? "gancho" })); };
   const plegar = () => cambiar((x) => ({ ...x, vista: tres ? "tres" : "mapa" }));
   const abrirChat = () => cambiar((x) => ({ ...x, vista: "chat" }));
+  // Con el chat plegado (v2.2, punto 3): tocar la barra fuera de sus botones y campos lo abre.
+  const tocarBarra = (ev: React.MouseEvent) => { if (!(ev.target as HTMLElement).closest("button, input, a, form")) abrirChat(); };
 
   // EL BOTÓN DE FRANCO: redondo, abajo a la derecha, la entrada al chat cuando está cerrado.
   const fab = !p.tapado && (
@@ -700,14 +732,14 @@ export function Asesoria(p: {
   const hilo = (
     <div ref={hiloRef} className="as-hilo" data-asesoria="hilo" onScroll={alMoverHilo}>
       {itemsVisibles.map((it) => {
-        if (it.tipo === "franco") return <p key={it.key} className="as-bf" data-asesoria={`q-${it.clave}`}>{sinCortePct(it.texto)}</p>;
+        if (it.tipo === "franco") return <p key={it.key} className="as-bf" data-asesoria={`q-${it.clave}`}>{escrito(it.key, it.texto)}</p>;
         if (it.tipo === "yo") return <p key={it.key} className="as-bu">{it.texto}</p>;
         if (it.tipo === "resultado") return <TarjetaResultado key={it.key} cap={cap} n={alcanzan?.length ?? null} alCalculo={() => setCalculo(true)} />;
         if (it.tipo === "cierre") return <Cierre key={it.key} n={nCalzan} lugar={lugar} tope={cap?.topeUF ?? null} solos={solos} alVer={() => cambiar((x) => ({ ...x, vista: tres ? "tres" : "mapa" }))} />;
         const x = extras.find((y) => y.id === it.id);
-        return x ? <MensajeSuelto key={it.key} x={x} alOpcion={(q) => void preguntar(q)} /> : null;
+        return x ? <MensajeSuelto key={it.key} x={x} cuerpo={escrito(it.key, x.texto)} enCurso={tipeando?.key === it.key} alOpcion={(q) => void preguntar(q)} /> : null;
       })}
-      {escribiendoGuion && <p className="as-bf" data-asesoria="escribiendo-guion">{C.charla.escribiendo}</p>}
+      {enPausa && <p className="as-bf" data-asesoria="escribiendo-guion">{C.charla.escribiendo}</p>}
       {pidiendoTres && <p className="as-bf" data-asesoria="tres-cargando">{C.charla.escribiendo}</p>}
       {/* En el computador, los 3 mejores van dentro del panel. */}
       {esPC && verTres && (
@@ -752,8 +784,8 @@ export function Asesoria(p: {
     let abajoPieza: React.ReactNode;
     if (e.eligiendo) {
       abajoPieza = (
-        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="plegado" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-          <button type="button" className="as-asa" aria-label={K.volverChat} onClick={abrirChat} data-asesoria="volver-chat"><span aria-hidden="true" /></button>
+        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="plegado" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+          <CabPlegada alAbrir={abrirChat} />
           <Plegado e={e} alQuitar={alternarComuna} alListo={listoEligiendo} />
         </div>
       );
@@ -764,11 +796,11 @@ export function Asesoria(p: {
             {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} />)}
           </div>
           {/* 07: Franco habla en la barra y el asa abre el chat, como en la 06 (punto 6). */}
-          <div className="as-barra as-barra-tres">
-            <button type="button" className="as-asa" aria-label={K.abrirChat} onClick={abrirChat} data-asesoria="abrir-chat"><span aria-hidden="true" /></button>
-            <div className="as-barra-linea"><span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span><p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p></div>
+          <div className="as-barra as-barra-tres" onClick={tocarBarra}>
+            <CabPlegada alAbrir={abrirChat} />
+            <div className="as-barra-linea"><p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p></div>
             {/* la llave va también en la línea de la montura: así la lee FRANCO-CONVERSA §9 */}
-            {conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}
+            {conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
           </div>
         </div>
       );
@@ -778,12 +810,12 @@ export function Asesoria(p: {
       const ofrecer = enCierre && modo !== "fuera" && !!calzan && calzan.length > 0 && tres == null;
       const linea = enCierre ? (modo === "fuera" ? VISTA_COPY.fueraLinea : ofrecer ? VISTA_COPY.ofrecerTres : VISTA_COPY.tocaDepto) : pregunta?.texto ?? "";
       abajoPieza = (
-        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-          <button type="button" className="as-asa" aria-label={enCierre ? K.abrirChat : K.volverChat} onClick={abrirChat} data-asesoria="abrir-chat"><span aria-hidden="true" /></button>
-          <div className="as-barra-linea"><span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span><p>{linea}</p></div>
+        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+          <CabPlegada alAbrir={abrirChat} />
+          <div className="as-barra-linea"><p>{linea}</p></div>
           {enCierre && modo !== "fuera" && (ofrecer ? <FilaOpciones ops={[{ id: "tres", texto: K.cierre.tres }]} primeraNegra alElegir={() => void pedirTres()} />
             : tres && pinesTres.length ? <FilaOpciones ops={[{ id: "ver-tres", texto: VISTA_COPY.volverTres }]} primeraNegra={false} alElegir={() => cambiar((x) => ({ ...x, vista: "tres" }))} /> : null)}
-          {enCierre && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}
+          {enCierre && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
         </div>
       );
     }
@@ -835,7 +867,7 @@ function FilaOpciones({ ops, primeraNegra, alElegir, oculta = false }: { ops: re
 }
 
 /** «Pregúntale a Franco»: el campo gris (lámina 03, 05 y 06). El texto vive en el campo; solo cambia el estado al cruzar los 2 caracteres. */
-function CampoDuda({ ocupado, alPreguntar, sinBoton = false }: { ocupado: boolean; alPreguntar: (q: string) => void; sinBoton?: boolean }) {
+function CampoDuda({ ocupado, alPreguntar, sinBoton = false, alTocar }: { ocupado: boolean; alPreguntar: (q: string) => void; sinBoton?: boolean; alTocar?: () => void }) {
   const campo = useRef<HTMLInputElement>(null);
   const [corto, setCorto] = useState(true);
   const enviar = () => {
@@ -846,7 +878,7 @@ function CampoDuda({ ocupado, alPreguntar, sinBoton = false }: { ocupado: boolea
   return (
     <form className="as-compositor" data-gris="1" onSubmit={(ev) => { ev.preventDefault(); enviar(); }}>
       <input ref={campo} type="text" className="as-campo-gris" defaultValue="" onInput={(ev) => { const c = ev.currentTarget.value.trim().length < 2; if (c !== corto) setCorto(c); }}
-        maxLength={MAX_LARGO_PREGUNTA} placeholder={K.campoDuda} aria-label={K.tuMensaje} enterKeyHint="send" autoComplete="off" data-asesoria="preguntar" />
+        maxLength={MAX_LARGO_PREGUNTA} placeholder={K.campoDuda} aria-label={K.tuMensaje} enterKeyHint="send" autoComplete="off" data-asesoria="preguntar" onFocus={alTocar} />
       {!sinBoton && <button type="submit" className="as-enviar" disabled={ocupado || corto} aria-label={K.enviar} data-asesoria="preguntar-enviar">↑</button>}
     </form>
   );
@@ -909,13 +941,14 @@ function CampoMonto({ pregunta, ocupado, alMonto, alDuda }: { pregunta: Pregunta
 /** El «%» nunca queda solo al inicio de una línea (v2.1, 02-dic-2026: «80 / %» en el teléfono): espacio que no se corta. */
 const sinCortePct = (t: string) => t.replace(/(\d) %/g, "$1 %");
 
-function MensajeSuelto({ x, alOpcion }: { x: Extra; alOpcion: (q: string) => void }) {
+function MensajeSuelto({ x, cuerpo, enCurso, alOpcion }: { x: Extra; cuerpo: React.ReactNode; enCurso: boolean; alOpcion: (q: string) => void }) {
   if (x.quien === "yo") return <p className="as-bu">{x.texto}</p>;
   return (
     <div className="as-charla-par" data-asesoria="charla">
-      <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : x.estado === "escribiendo" ? "charla-escribiendo" : "franco-dice"}>{sinCortePct(x.texto) || C.charla.escribiendo}</p>
-      {x.contacto && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
-      {!!x.opciones?.length && <div className="as-charla-opciones">{x.opciones?.map((o) => <button key={o} type="button" className="as-charla-op" onClick={() => alOpcion(o)} data-asesoria="charla-opcion">{o}</button>)}</div>}
+      <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : x.estado === "escribiendo" ? "charla-escribiendo" : "franco-dice"}>{x.texto ? cuerpo : C.charla.escribiendo}</p>
+      {/* El enlace y las opciones, recién con la respuesta escrita entera. */}
+      {!enCurso && x.contacto && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
+      {!enCurso && !!x.opciones?.length && <div className="as-charla-opciones">{x.opciones?.map((o) => <button key={o} type="button" className="as-charla-op" onClick={() => alOpcion(o)} data-asesoria="charla-opcion">{o}</button>)}</div>}
     </div>
   );
 }
@@ -992,7 +1025,7 @@ function Plegado({ e, alQuitar, alListo }: { e: EstadoAsesoria; alQuitar: (c: st
   const cs = !metro && e.donde?.modo === "comunas" ? e.donde.comunas : [];
   return (
     <div className="as-plegado">
-      <div className="as-barra-linea"><span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span><p>{metro ? K.plegado.metro : K.plegado.comunas}</p></div>
+      <div className="as-barra-linea"><p>{metro ? K.plegado.metro : K.plegado.comunas}</p></div>
       <div className="as-plegado-fila">
         <div className="as-plegado-chips">
           {cs.map((c) => <button key={c} type="button" className="as-chip-azul" onClick={() => alQuitar(c)} aria-label={K.plegado.quitar(c)} data-asesoria="comuna-elegida">{c} ×</button>)}
@@ -1001,6 +1034,46 @@ function Plegado({ e, alQuitar, alListo }: { e: EstadoAsesoria; alQuitar: (c: st
       </div>
     </div>
   );
+}
+
+/** LA CABECERA DEL CHAT PLEGADO (v2.2, punto 3; láminas 04, 06, 06b y 07): Franco y «Volver al chat», el mismo botón con texto y del
+ *  mismo tamaño que «Ver el mapa» del chat abierto (44 px de alto). */
+function CabPlegada({ alAbrir }: { alAbrir: () => void }) {
+  return (
+    <div className="as-cab as-cab-plegada">
+      <span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
+      <p className="as-quien-n">{K.franco}</p>
+      <button type="button" className="as-ver-mapa" onClick={alAbrir} data-asesoria="volver-chat-boton">
+        {K.volverChat}
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l4-4 4 4" /></svg>
+      </button>
+    </div>
+  );
+}
+
+/** LA ESCRITURA (v2.2, punto 1): el texto aparece de a poco (recorrido.ts › tramoTipeo). Con «reducir movimiento», entero de una vez. */
+function Tipeo({ texto, alAvanzar, alTerminar }: { texto: string; alAvanzar: () => void; alTerminar: () => void }) {
+  const [n, setN] = useState(0);
+  const fin = useRef(alTerminar);
+  fin.current = alTerminar;
+  const avance = useRef(alAvanzar);
+  avance.current = alAvanzar;
+  useEffect(() => {
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) { setN(texto.length); fin.current(); return; }
+    const t0 = performance.now();
+    // Con un temporizador y no con requestAnimationFrame: en una pestaña de fondo el cuadro no corre y el hilo quedaría detenido.
+    let reloj = 0;
+    const paso = () => {
+      const k = tramoTipeo(texto, performance.now() - t0);
+      setN(k);
+      avance.current();
+      if (k < texto.length) reloj = window.setTimeout(paso, 30);
+      else fin.current();
+    };
+    reloj = window.setTimeout(paso, 30);
+    return () => window.clearTimeout(reloj);
+  }, [texto]);
+  return <>{texto.slice(0, n)}</>;
 }
 
 /** El plazo de la capacidad llevado a uno de la máscara del aporte (30, 25, 20, 15): el más largo que no pasa. */

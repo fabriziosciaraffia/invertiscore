@@ -147,6 +147,24 @@ export const PAUSA_POR_CARACTER_MS = 10;
 export const PAUSA_MAX_MS = 1500;
 export const pausaDe = (texto: string): number => Math.min(PAUSA_MAX_MS, PAUSA_MIN_MS + PAUSA_POR_CARACTER_MS * texto.length);
 
+/** LA ESCRITURA (v2.2, punto 1): después de «Franco está escribiendo», el texto aparece de a poco, igual para el guion, los acuses, los
+ *  «Volvamos a» y las respuestas de Franco. 15 ms por carácter, entre 250 ms y 2 s: una pregunta de 80 caracteres se escribe en 1,2 s
+ *  y una respuesta larga, en 2 s. */
+export const TIPEO_MIN_MS = 250;
+export const TIPEO_POR_CARACTER_MS = 15;
+export const TIPEO_MAX_MS = 2000;
+export const duracionTipeo = (texto: string): number => Math.min(TIPEO_MAX_MS, Math.max(TIPEO_MIN_MS, TIPEO_POR_CARACTER_MS * texto.length));
+/** Cuántos caracteres se ven a los `ms` de empezar a escribirlo (0 al inicio, el texto entero al terminar). */
+export function tramoTipeo(texto: string, ms: number): number {
+  if (ms <= 0) return 0;
+  return Math.min(texto.length, Math.ceil((texto.length * ms) / duracionTipeo(texto)));
+}
+
+/** UNA SOLA RESPUESTA (v2.2, punto 2): de un turno de Franco se muestra solo el texto final. La ruta transmite la primera versión
+ *  mientras llega y, si pasa de 80 palabras o un control la cambia, pide otra y la manda al final: mostrar lo transmitido hacía ver una
+ *  respuesta y después otra. Lo transmitido (`delta`) no se muestra: devuelve null y sigue «Franco está escribiendo». */
+export const muestraDelTurno = (m: { t: string; visible?: string }): string | null => (m.t === "fin" && m.visible ? m.visible : null);
+
 /** LA PREGUNTA EN CURSO: la primera sin responder, en el orden del hilo; null con todo respondido (el cierre). */
 export function preguntaActual(e: EstadoAsesoria): ClaveChat | null {
   const n = e.numeros;

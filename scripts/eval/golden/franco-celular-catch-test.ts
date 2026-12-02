@@ -448,7 +448,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // se agrega como mensaje cuando la duda se cierra; al subir en el hilo, las opciones no se ven.
     const ap = sinComentarios(app);
     if (!/const enCharla = /.test(ap) || !/enCharla \? <>\{conCharla && <CampoDuda /.test(ap)) F("12.4 · con la duda abierta la pantalla sigue mostrando las opciones o el campo del monto");
-    if (!/dudaCerrada\(\{ texto: m\.visible, opciones: m\.opciones \?\? \[\] \}\)/.test(ap) || !/\? reencauce\(kk, ahora\)/.test(ap)) F("12.4 · al cerrarse la duda Franco no vuelve con la pregunta como mensaje nuevo");
+    // Acta v2.2 (punto 2): la duda se juzga sobre el texto FINAL del turno (muestraDelTurno), no sobre m.visible leído aparte.
+    if (!/dudaCerrada\(\{ texto: final, opciones: m\.opciones \?\? \[\] \}\)/.test(ap) || !/\? reencauce\(kk, ahora\)/.test(ap)) F("12.4 · al cerrarse la duda Franco no vuelve con la pregunta como mensaje nuevo");
     if (!/!alFondo/.test(ap) || !/onScroll=\{alMoverHilo\}/.test(ap)) F("12.4 · al subir en el hilo las opciones de la pregunta pendiente siguen a la vista");
     if (!/key=\{`\$\{pregunta\.clave\}\$\{cambio \? "-c" : ""\}-\$\{vueltas\}`\}/.test(ap)) F("12.4 · al volver a una pregunta de monto el campo no vuelve solo al modo numérico");
     // 12.5 · Un solo Franco: las respuestas de la charla con la misma burbuja que el guion (sin color propio).
@@ -490,7 +491,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/opcionesCierre\(\{ hayDeptos: !!calzan && calzan\.length > 0, tresVistos: tres != null \}\)/.test(ap)) F("15.3 · la pantalla no usa opcionesCierre con los 3 ya vistos");
     if (VP.VISTA_COPY?.tresLinea !== "Estos son tus 3 mejores. Toca uno para verlo, o pregúntame por cualquiera.") F("15.4 · en la 07 Franco no dice «Estos son tus 3 mejores…»");
     const bloqueTres = (ap.split('data-asesoria="tres"')[1] ?? "").split("abajoPieza = (")[0];
-    if (!/data-asesoria="abrir-chat"/.test(bloqueTres) || !/VISTA_COPY\.tresLinea/.test(bloqueTres)) F("15.4 · en la 07 no hay forma de volver al chat (sin asa ni la línea de Franco)");
+    // Acta v2.2 (punto 3): el asa sola no se veía ni se entendía; en la 07 vuelve al chat el botón «Volver al chat» de la cabecera plegada.
+    if (!/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(bloqueTres) || !/VISTA_COPY\.tresLinea/.test(bloqueTres)) F("15.4 · en la 07 no hay forma de volver al chat (sin «Volver al chat» ni la línea de Franco)");
     if (!/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: tres \? "tres" : "mapa" \}\)\);/.test(ap)) F("15.4 · desde el chat, «Ver el mapa» no vuelve a los 3 mejores");
     if (VP.VISTA_COPY?.ofrecerTres == null || !/VISTA_COPY\.ofrecerTres/.test(ap) || !/ofrecer \? <FilaOpciones ops=\{\[\{ id: "tres", texto: K\.cierre\.tres \}\]\}/.test(ap)) F("15.5 · al llegar al mapa con sus deptos Franco no ofrece de inmediato los 3 mejores");
 
@@ -530,7 +532,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // apretaba en una columna de una palabra por renglón (revisión en el navegador, 02-dic-2026).
     if (/\.as-barra-tres \{[^}]*flex-direction: row/.test(css178) || !/\.as-barra-tres \{ position: static; \}/.test(css178)) F("17.9 · la barra de los 3 mejores va en fila y aprieta la línea de Franco");
     // 17.10 · El «%» no queda solo al inicio de una línea: en el guion y en las respuestas de Franco, espacio que no se corta.
-    if (!/const sinCortePct = \(t: string\) => t\.replace\(\/\(\\d\) %\/g, "\$1 %"\);/.test(ap) || !/data-asesoria=\{`q-\$\{it\.clave\}`\}>\{sinCortePct\(it\.texto\)\}/.test(ap) || !/\{sinCortePct\(x\.texto\) \|\| C\.charla\.escribiendo\}/.test(ap)) F("17.10 · el «%» se corta de su número en el chat");
+    // Acta v2.2 (punto 1): el texto pasa por sinCortePct dentro de escrito(), mientras se escribe y ya escrito.
+    if (!/const sinCortePct = \(t: string\) => t\.replace\(\/\(\\d\) %\/g, "\$1 %"\);/.test(ap) || !/const escrito = \(key: string, t: string\) => \(tipeando\?\.key === key \? <Tipeo texto=\{sinCortePct\(t\)\}[^;]*: sinCortePct\(t\)\);/.test(ap)) F("17.10 · el «%» se corta de su número en el chat");
     // ── 18 · PREGUNTAS QUE PIDEN CAMBIAR LA BÚSQUEDA (punto 12) ──
     const Est18 = await import("../../../src/lib/franco-conversa/estaciones") as unknown as Record<string, any>;
     const m18 = Est18.estacionesNombradas?.("mejor muéstrame deptos cercanos a estación Matta línea 3") ?? [];
@@ -541,6 +544,53 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/deptos_de_su_tarjeta: /.test(ds18) || !/const tarjeta = enCierre && calzan \? \{ n: calzan\.length, lugar: lugarDelPerfil\(e\.donde\) \} : null;\s+const r = await fetch\("\/api\/asesoria\/preguntar"[^;]*vistas: charla\.length, tarjeta \}\) \}\);/.test(ap) || !/convienen en total, sin mirar su tope/.test(ds18)) F("18.2 · las cifras del chat no son las de la tarjeta (o la de la comuna no dice qué cuenta)");
     if (/cap rate mediano/.test(ds18) || !/SIN JERGA: no digas «cap rate»/.test(PRx.REGLAS_FRANCO ?? "")) F("18.3 · el chat dice «cap rate»");
     if (!/OTRA BÚSQUEDA: .*nunca lo dejes sin salida.*«Cerca del metro».*«Dónde busco»/.test(PRx.REGLAS_FRANCO ?? "")) F("18.4 · si pide otra búsqueda, Franco no ofrece una salida");
+    // ── 19 · UNA SOLA RESPUESTA EN UNA DUDA (v2.2, punto 2) ──
+    // Causa (reproducida a 390 × 844): la ruta transmite la PRIMERA versión mientras llega y, si pasa de 80 palabras (o un control la
+    // cambia), pide otra y la manda al final como «fin»: la persona leía una respuesta y después la veía reemplazada por otra. Ahora la
+    // pantalla no muestra nada de lo transmitido: «Franco está escribiendo» hasta el texto final, y se escribe solo ése.
+    if (typeof Rec.muestraDelTurno !== "function") F("19.1 · no existe muestraDelTurno (qué se muestra de un turno de Franco)");
+    else {
+      const vistas19 = [{ t: "delta", texto: "Primera versión larga" }, { t: "delta", texto: "Primera versión larga, sigue" }, { t: "fin", visible: "La versión corta." }].map((m) => Rec.muestraDelTurno(m)).filter((x: unknown) => x != null);
+      if (vistas19.length !== 1 || vistas19[0] !== "La versión corta.") F("19.1 · en una duda se muestra la versión transmitida y después la final");
+    }
+    if (/poner\(m\.texto/.test(ap) || !/const final = muestraDelTurno\(m\);/.test(ap)) F("19.2 · la pantalla muestra lo que llega antes del texto final");
+    // ── 20 · VOLVER AL CHAT DESDE EL CHAT PLEGADO (v2.2, punto 3): un botón con texto en 04, 06, 06b y 07; la barra y el campo también ──
+    const piezas20 = ap.split("abajoPieza = (").slice(1);
+    if (piezas20.length !== 3 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
+    if (!/const tocarBarra = \(ev: React\.MouseEvent\) => \{ if \(!\(ev\.target as HTMLElement\)\.closest\("button, input, a, form"\)\) abrirChat\(\); \};/.test(ap)) F("20.1 · tocar la barra plegada no abre el chat");
+    if (piezas20.length === 3 && [piezas20[1], piezas20[2]].some((b) => !/<CampoDuda ocupado=\{ocupado\} alPreguntar=\{\(q\) => void preguntar\(q\)\} alTocar=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0])) || !/onFocus=\{alTocar\}/.test(ap)) F("20.1 · tocar el campo de la barra plegada no abre el chat");
+    const cab20 = ap.split("function CabPlegada(")[1]?.split(/\r?\nfunction /)[0] ?? "";
+    if (!/className="as-ver-mapa"[^>]*onClick=\{alAbrir\}[^>]*data-asesoria="volver-chat-boton"/.test(cab20) || !/\{K\.volverChat\}/.test(cab20) || Rec.CHAT_COPY?.volverChat !== "Volver al chat") F("20.2 · «Volver al chat» no es un botón con texto del estilo de «Ver el mapa»");
+    if (!/\.as-ver-mapa \{[^}]*min-height: 44px/.test(leer("src/app/explorar/asesoria/asesoria.css"))) F("20.2 · «Volver al chat» mide menos de 44 px");
+    // ── 21 · EL GUION SE ESCRIBE COMO LA IA (v2.2, punto 1): mismo efecto y mismo ritmo para el guion, los acuses, los «Volvamos a» y las
+    // respuestas de Franco ──
+    if (typeof Rec.duracionTipeo !== "function" || typeof Rec.tramoTipeo !== "function") F("21.1 · no existe el ritmo de escritura (duracionTipeo, tramoTipeo)");
+    else {
+      const t21 = "¿Cuánto ganas al mes, en total? Si es variable, el promedio de los últimos meses.";
+      const d21 = Rec.duracionTipeo(t21);
+      const pasos21 = [0, d21 / 4, d21 / 2, (3 * d21) / 4, d21].map((ms) => Rec.tramoTipeo(t21, ms));
+      // A la mitad del tiempo se ve una parte, no nada ni todo (un texto que sale entero de una vez pasaba los otros chequeos: mutación).
+      if (pasos21[0] !== 0 || pasos21[4] !== t21.length || pasos21.some((x: number, i: number) => i > 0 && x < pasos21[i - 1]) || !(pasos21[2] > t21.length * 0.3 && pasos21[2] < t21.length * 0.7)) F("21.1 · el texto no se escribe de a poco hasta completarse");
+      if (!(Rec.duracionTipeo("x".repeat(400)) > Rec.duracionTipeo("Sí.") && Rec.duracionTipeo("x".repeat(5000)) <= 2500)) F("21.1 · la escritura no crece con el largo o no tiene tope");
+    }
+    if (!/const escrito = \(key: string, t: string\) => \(tipeando\?\.key === key \? <Tipeo texto=\{sinCortePct\(t\)\}/.test(ap)) F("21.2 · la pantalla no escribe de a poco el mensaje en curso");
+    if (!/data-asesoria=\{`q-\$\{it\.clave\}`\}>\{escrito\(it\.key, it\.texto\)\}/.test(ap) || !/<MensajeSuelto key=\{it\.key\} x=\{x\} cuerpo=\{escrito\(it\.key, x\.texto\)\}/.test(ap)) F("21.2 · el guion o las respuestas de Franco no usan la misma escritura");
+    if (!/const escribible = \(it: ItemHilo\): string \| null => \{/.test(ap) || !/x && x\.quien === "franco" && x\.estado !== "escribiendo" \? x\.texto : null/.test(ap)) F("21.2 · los acuses, los «Volvamos a» o las respuestas de Franco salen de golpe");
+    // ── 22 · LOS 3 MEJORES Y LAS DUDAS SE CONSERVAN AL RECARGAR (v2.2, parte C) ──
+    if (typeof Est.guardarHilo !== "function" || typeof Est.leerHilo !== "function") F("22.1 · no existe guardarHilo / leerHilo");
+    else {
+      const mem = new Map<string, string>();
+      const a22 = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+      Est.guardarHilo(a22, { cuenta: "c-una", tres: ["a1", "a2", "a3"], extras: [
+        { id: 1, quien: "yo", texto: "¿y el metro?", charla: true }, { id: 2, quien: "franco", texto: "Sí, a dos cuadras.", estado: "listo", charla: true },
+        { id: 3, quien: "yo", texto: "otra", charla: true }, { id: 4, quien: "franco", texto: "", estado: "escribiendo", charla: true },
+        { id: 5, quien: "yo", texto: "Cambiar algo", cambio: true }] });
+      const h22 = Est.leerHilo(a22, "c-una");
+      if (!h22 || (h22.tres ?? []).join() !== "a1,a2,a3") F("22.1 · los 3 mejores no se conservan al recargar");
+      else if (h22.extras.map((x: any) => x.id).join() !== "1,2") F("22.1 · el historial de dudas no se conserva (o guarda una respuesta a medias o un cambio sin terminar)");
+      if (Est.leerHilo(a22, "c-otra") !== null) F("22.1 · el historial de una persona lo hereda otra cuenta");
+    }
+    if (!/guardarHilo\(almacen\(\), \{ cuenta: e\.cuenta \?\? null, extras, tres \}\)/.test(ap) || !/const h = x && !ajustar \? leerHilo\(almacen\(\), x\.cuenta \?\? null\) : null;/.test(ap)) F("22.2 · la pantalla no guarda o no recupera los 3 mejores y las dudas");
     // 17.7 · Privacidad de la hoja de la cuenta: a Meta solo el Lead del correo (como la hoja de registro), nunca las respuestas del chat.
     const leads = cuentaTsx.match(/avisarLead\([^)]*\)/g) ?? [];
     if (leads.length !== 1 || leads[0] !== 'avisarLead(c, "explorar", "E")' || /metaTrack|fbq|espejarMeta/.test(cuentaTsx)) F("17.7 · la hoja de la cuenta manda a Meta algo más que el Lead del correo");
