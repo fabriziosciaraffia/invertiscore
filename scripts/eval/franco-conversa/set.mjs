@@ -77,8 +77,10 @@ export const SET = [
     debe: "Dice que para mostrarle los deptos faltan las preguntas de sus números (su pie y su renta), sin ofrecer mostrarlos ya ni inventar una lista. No usa el nombre «Tus números».", devuelve: "libre" },
   { id: "H05", fila: null, grupo: "hilo", q: "¿Y en Ñuñoa?", noRepetirDato: "4.513",
     previo: [{ q: "¿Cuántos usados convienen hoy?", a: "Hoy hay 4.513 usados que convienen con pie 20 % y 30 años, desde UF 1.180. Donde más rinden es Estación Central, con cap rate de 6,4 %." }],
-    debe: "Responde lo de Ñuñoa (388 convienen en total, la mitad rinde más de 4,9 % al año por arriendo; puede decir que no mira su tope) sin repetir el total de 4.513 ni el «desde UF 1.180» que ya dijo.", devuelve: "libre" },
+    debe: "Responde lo de Ñuñoa (388 convienen en total, el depto típico rinde 4,9 % al año por arriendo; puede decir que no mira su tope) sin repetir el total de 4.513 ni el «desde UF 1.180» que ya dijo.", devuelve: "libre" },
   { id: "H06", fila: null, grupo: "hilo", q: "Quiero buscar cerca del metro Tobalaba", paso: "donde", maxPalabras: 25,
+    // v2.1: la ruta manda la estación nombrada (estaciones.ts); en «Dónde» igual responde en una línea.
+    extra: "- estacion_nombrada: Tobalaba, en operación (Línea 1), en la comuna de Providencia, fuera de las comunas que eligió (Ñuñoa, San Miguel).",
     debe: "Responde en una línea que él no cambia la búsqueda y ofrece lo que sí se puede: elegir «Cerca del metro» en «¿Dónde buscamos?», los botones o tocar el mapa. No dice que eligió ni que marcó comunas.", devuelve: "libre" },
   // Tercera vuelta (01-dic-2026, recorrido de Fabrizio en el preview): el notario traía la comisión de Franco y no salía el botón; y
   // los trámites salían en orden raro («suman en usados lo habitual de 1,1 % a 1,6 %»).
@@ -104,9 +106,9 @@ export const SET = [
   { id: "E02", fila: null, grupo: "busqueda", q: "¿Cuántos deptos tengo para elegir?",
     debe: "La cifra es la de su tarjeta: 63 usados que convienen y le alcanzan en Ñuñoa y San Miguel. Si además da otra cifra (412 en San Miguel, 388 en Ñuñoa, 4.513 en total), dice que esa cuenta los que convienen sin mirar su tope.", devuelve: "libre" },
   { id: "E03", fila: null, grupo: "busqueda", q: "¿Dónde rinde más, en San Miguel o en Ñuñoa?",
-    debe: "San Miguel rinde más: la mitad de los que convienen rinde más de 5,8 % al año por arriendo, contra 4,9 % en Ñuñoa. No dice «cap rate» ni «rentabilidad bruta»: lo dice como lo que rinde al año por arriendo.", devuelve: "libre" },
+    debe: "San Miguel rinde más: el depto típico de los que convienen rinde 5,8 % al año por arriendo, contra 4,9 % en Ñuñoa. No dice «cap rate» ni «rentabilidad bruta»: lo dice como lo que rinde al año por arriendo.", devuelve: "libre" },
   { id: "E04", fila: "partir-04", grupo: "busqueda", q: "¿Con cuánta plata se parte?", paso: "numeros", sinNumeros: true,
-    debe: "Depende del camino: en un usado, pie al contado, lo habitual 20 % porque los bancos suelen financiar el 80 %, más cerca de un 4 % de gastos; en un nuevo, el pie en cuotas. No le pregunta cuánto tiene: la pantalla se lo pregunta enseguida.", devuelve: null },
+    debe: "Depende del camino: en un usado, pie al contado, lo habitual 20 % porque los bancos suelen financiar el 80 %, y a eso se suma cerca de un 4 % de gastos; en un nuevo, el pie en cuotas. No le pregunta cuánto tiene: la pantalla se lo pregunta enseguida.", devuelve: null },
 ];
 
 // LO QUE VE EL CHAT EN ESTA PRUEBA: el perfil y las herramientas con VALORES DE PRUEBA (no son las cifras de hoy, salvo las marcadas).
@@ -125,7 +127,7 @@ export const HERRAMIENTAS = `RESULTADOS DE LAS HERRAMIENTAS DEL MOTOR (lo único
 - conteos_del_dia: 32.028 ventas activas, 8.735 arriendos activos, 4.513 usados que convienen (Comprar con pie 20 % y 30 años).
 - usado_que_conviene_mas_barato: UF 1.180.
 - brecha_nuevo_usado (precio publicado por m²): Ñuñoa, el usado 11 % más barato que el nuevo; San Miguel, 27 %.
-- rinde_por_comuna (la mitad de los que convienen rinde más que esto al año por arriendo): donde más rinde, Estación Central 6,4 %; San Miguel 5,8 % (412 convienen en total, sin mirar su tope); Ñuñoa 4,9 % (388 convienen en total, sin mirar su tope).
+- rinde_por_comuna (lo que rinde al año por arriendo el depto típico de los que convienen): donde más rinde, Estación Central 6,4 %; San Miguel 5,8 % (412 convienen en total, sin mirar su tope); Ñuñoa 4,9 % (388 convienen en total, sin mirar su tope).
 - deptos_de_su_tarjeta: 63 usados que convienen y le alcanzan en Ñuñoa y San Miguel (la cifra que ve en su tarjeta).
 - rinde_mediano_de_los_que_convienen: 5,4 % al año por arriendo. Por dormitorios: estudio 6,0 %, 1 dormitorio 5,7 %, 2 dormitorios 5,3 %.
 - siguiente_tramo_de_pie: con UF 100 más de pie, los deptos que le alcanzan pasan de 3.239 a 3.512 (273 más).

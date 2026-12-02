@@ -96,7 +96,7 @@ export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: s
   for (const c of foco) {
     const r = rinde.porComuna[c], pl = plusvaliaComuna(c), b: BrechaComuna | undefined = brecha?.[c], rc = rentaCortaComuna(c);
     const partes = [
-      !univ ? "cuántos convienen y lo que rinden: NO DISPONIBLE" : r ? `${miles(r.convienen)} convienen en total, sin mirar su tope${r.capRatePct != null ? `; la mitad rinde más de ${pct(r.capRatePct)} al año por arriendo` : ""}` : "sin usados que convengan hoy",
+      !univ ? "cuántos convienen y lo que rinden: NO DISPONIBLE" : r ? `${miles(r.convienen)} convienen en total, sin mirar su tope${r.capRatePct != null ? `; el depto típico rinde ${pct(r.capRatePct)} al año por arriendo` : ""}` : "sin usados que convengan hoy",
       !INTERRUPTORES.plusvaliaComuna ? null : pl ? `plusvalía ${pct(pl.diezAniosPct)} al año sobre la UF en 10 años${pl.cincoAniosPct != null ? ` y ${pct(pl.cincoAniosPct)} en 5` : ""}` : "plusvalía NO DISPONIBLE",
       brecha == null ? "brecha nuevo/usado NO DISPONIBLE" : b ? `el usado se publica ${b.brechaPct} % más barato por m² que el nuevo` : "brecha nuevo/usado: sin avisos suficientes (no la digas)",
       rc ? `renta corta: ocupación ${rc.ocupacionPct} % y tarifa $${miles(rc.tarifaNocheCLP)} la noche` : "renta corta NO DISPONIBLE",

@@ -120,7 +120,7 @@ export function textoPaso(paso: string): string {
   };
   const extra: string[] = [];
   if (paso === "gancho" || paso === "objetivo" || paso === "numeros") extra.push("Todavía no hay lista de deptos: si pide verlos, tu primera frase es que se los muestras al terminar las preguntas, junto con hasta cuánto puede comprar. Si no pide ver deptos, no lo menciones: la pantalla ya lo muestra.");
-  if (paso === "donde") extra.push("Si nombra una zona o un criterio para elegirla, responde solo con una línea: «Por ahora yo no cambio la búsqueda: elige «Cerca del metro» o una comuna en los botones, o toca el mapa.», sin agregar nada más. No digas que elegiste ni que marcaste comunas.");
+  if (paso === "donde") extra.push("Si nombra una zona o un criterio para elegirla, responde solo con una línea: «Por ahora yo no cambio la búsqueda: elige «Cerca del metro» o una comuna en los botones, o toca el mapa.», sin agregar nada más: aunque nombre una estación, en este paso no digas su estado ni su comuna. No digas que elegiste ni que marcaste comunas.");
   return [`PASO DEL RECORRIDO: está en «${nombres[paso] ?? "la asesoría"}». La vuelta a ese paso la hace la pantalla, no la respuesta.`, ...extra].join(" ");
 }
 export function sistemaFranco(p: { md: string; herramientas: string; perfil: string; paso: string; historial?: readonly TurnoHilo[] }): string {
