@@ -172,7 +172,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
 
     // ── 4 · LOS 3 DEPTOS ──
     {
-      const P = { plazo: 30 as const, aporte: 100_000, topeUF: 3500, comunas: [] as string[], uf: CFG.uf };
+      // ⚠ ACTA (02-dic-2026, Franco en celular v2.2 bis): los 3 mejores llevan un tope de rentabilidad (7 %, de config), y estos fixtures
+      // rinden sobre eso. Acá se prueba la LÓGICA de la selección con el tope del perfil (12 %) explícito; el tope de 7 % lo prueba
+      // FRANCO-CELULAR §23 (en rojo por mutación).
+      const P = { plazo: 30 as const, aporte: 100_000, topeUF: 3500, comunas: [] as string[], uf: CFG.uf, rindeMaxTres: CAP_RATE_MAX_PERFIL };
       // A rinde más (arriendo alto), B pide menos (flujo mayor), C distinto (otra comuna), D en el mismo edificio que A.
       const A = cand("A", { arriendo: 900_000, f: { 30: -90_000 }, score: 60 });
       const B = cand("B", { arriendo: 500_000, f: { 30: 20_000 }, lat: -33.40, score: 65 });
@@ -810,7 +813,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!libre.ok || libre.pedido.aporteLibre !== true || filaPerfil("u", libre.pedido, calcularPerfil(libre.pedido, CFG), { esPrueba: true, existe: false, elegidos: [] }).aporte_mensual_clp !== null) F("24 · el perfil con aporte libre no se guarda sin límite de aporte");
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): el perfil de los 3 se arma en perfil.ts › perfilTresDe, el mismo para la ruta y el alta.
       if (!/aporte: p\.aporteLibre \? Number\.MAX_SAFE_INTEGER : p\.aporte/.test((codigo("src/lib/asesoria/perfil.ts").split("export function perfilTresDe(")[1] ?? "").split("\nexport ")[0])
-        || !/const perfilTres = perfilTresDe\(p, calc\.cap, cfg\.uf\);/.test(codigo("src/lib/asesoria/guardar-perfil-servidor.ts"))) F("24 · con el aporte libre, los deptos del perfil se filtran por aporte");
+        // ⚠ ACTA (02-dic-2026, v2.2 bis): el perfil de los 3 suma el tope de rentabilidad de config (leerRindeMaxTres) sobre perfilTresDe.
+        || !/const perfilTres: PerfilTres = \{ \.\.\.perfilTresDe\(p, calc\.cap, cfg\.uf\), rindeMaxTres: await leerRindeMaxTres\(admin\) \};/.test(codigo("src/lib/asesoria/guardar-perfil-servidor.ts"))) F("24 · con el aporte libre, los deptos del perfil se filtran por aporte");
       {
         const libreP = validarPedidoPerfil({ experiencia: "uno", objetivo: "arriendo", numeros: base, aporte: 300_000, aporteLibre: true, donde: { modo: "metro", comunas: [] }, lupa: "no" });
         if (!libreP.ok || perfilTresDe(libreP.pedido, calcularPerfil(libreP.pedido, CFG).cap, CFG.uf).aporte !== Number.MAX_SAFE_INTEGER) F("24 · con el aporte libre, perfilTresDe filtra por aporte");
@@ -1060,6 +1064,7 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (!/<Bienvenida n=\{esVistaGlobal\(filtros\) && conteo \? conteo\.comprar : /.test(cli)) F("29.8 · la bienvenida no dice el número del contador del mapa");
       // 9 · «Para afinar tu perfil».
       if (MI_PERFIL_COPY.afinarTexto !== "El banco va a revisar tus deudas. Saca antes tu informe de la CMF para saber qué va a ver.") F("29.9 · «Para afinar tu perfil» no tiene el texto aprobado");
+      // ⚠ ACTA (02-dic-2026, v2.2 bis): con el tope del perfil (12 %) explícito, como en §4; el de 7 % va en FRANCO-CELULAR §23.
       // 10a · variedad: con alternativas, los 3 no repiten a la vez comuna y dormitorios; sin alternativas, los que hay.
       const uV = [
         cand("v1", { comuna: "Maipú", dormitorios: 1, arriendo: 700_000, score: 90 }),
@@ -1068,13 +1073,13 @@ export async function runAsesoria(): Promise<{ hard: number }> {
         cand("v4", { comuna: "Maipú", dormitorios: 2, score: 60, lat: -33.54, arriendo: 500_000 }),
         cand("v5", { comuna: "Santiago", dormitorios: 1, score: 50, lat: -33.44, arriendo: 500_000 }),
       ];
-      const tV = elegirTres(uV, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf });
+      const tV = elegirTres(uV, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf, rindeMaxTres: CAP_RATE_MAX_PERFIL });
       const claves = tV.map((x) => `${x.c.comuna}|${x.c.dormitorios}`);
       if (tV.length !== 3 || new Set(claves).size !== 3) F(`29.10a · con alternativas, dos de los 3 repiten comuna y dormitorios (${claves.join(", ")})`);
-      const tSolo = elegirTres(uV.slice(0, 3), { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf });
+      const tSolo = elegirTres(uV.slice(0, 3), { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf, rindeMaxTres: CAP_RATE_MAX_PERFIL });
       if (tSolo.length !== 3) F("29.10a · sin alternativas no muestra los que hay");
       // Con fijos (ajustar): se quedan y se completa con variedad.
-      const tF = elegirTres(uV, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf }, [uV[2]]);
+      const tF = elegirTres(uV, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: 5000, comunas: [], uf: CFG.uf, rindeMaxTres: CAP_RATE_MAX_PERFIL }, [uV[2]]);
       if (tF[0]?.c.id !== "v3" || new Set(tF.map((x) => `${x.c.comuna}|${x.c.dormitorios}`)).size !== tF.length || tF.length !== 3) F("29.10a · al ajustar, el que sigue calzando no queda o se completa sin variedad");
     }
     // ── 30 · ÚLTIMOS AJUSTES (30-nov-2026, revisión de Claude de la página en el preview) ──
