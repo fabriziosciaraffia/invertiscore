@@ -113,7 +113,7 @@ async function main() {
     const porComuna = new Map<string, number[]>();
     const enHex = new Map<string, Map<string, number>>();
     for (const f of arr) { const k = hexDe(f.lat, f.lng, W).clave; if (!enHex.has(f.comuna)) enHex.set(f.comuna, new Map()); enHex.get(f.comuna)!.set(k, (enHex.get(f.comuna)!.get(k) ?? 0) + 1); }
-    for (const [c, m] of enHex) porComuna.set(c, [...m.values()].map((k) => E.porHex.get(k)?.length ?? 0).length ? [...m.keys()].map((k) => E.porHex.get(k)!.length) : []);
+    for (const [c, m] of enHex) porComuna.set(c, [...m.keys()].map((k) => E.porHex.get(k)?.length ?? 0));
     const todos = [...E.porHex.entries()].filter(([k]) => k.startsWith(`${W}|`)).map(([, v]) => v.length);
     const vistoDesde = arr.map((f) => (E.porHex.get(hexDe(f.lat, f.lng, W).clave)?.length ?? 1) - 1);
     console.log(`\n(visto desde cada arriendo, ${W} m: otros arriendos en su sector, mediana ${pct(vistoDesde, 0.5)}, p10 ${pct(vistoDesde, 0.1)})`);
