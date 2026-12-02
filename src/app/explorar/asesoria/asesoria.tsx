@@ -417,16 +417,15 @@ export function Asesoria(p: {
   alTaparRef.current = p.alTapar;
   // CONVERSANDO, LA HOJA NO TAPA (Franco en celular, 01-dic-2026): sube a casi toda la pantalla y el mapa queda desenfocado detrás; si
   // dijera lo que tapa, el mapa se encuadraría en la franja de 72 px que queda arriba y llegaría a Dónde mostrando media Sudamérica.
-  // En el escritorio la hoja va al lado y tapa a la derecha en todos los pasos; en el teléfono, solo la de Dónde (media altura) tapa.
+  // EL CUADRO DE ALTO FIJO (cierre, 01-dic-2026): la hoja tapa siempre lo mismo —abajo en el teléfono, a la derecha en el computador—, así
+  // que el mapa encuadra siempre en la franja que queda a la vista (arriba en el teléfono, también en Dónde).
   const hayHoja = visible === "abierta";
-  const hojaConversa = !(e?.paso === "donde" && bandejaAbierta);
   useEffect(() => {
     const hoja = hojaRef.current, envoltura = hoja?.offsetParent as HTMLElement | null;
     if (!hayHoja || !hoja || !envoltura) { alTaparRef.current?.(null); return; }
     const medir = () => {
       const h = hoja.getBoundingClientRect(), w = envoltura.getBoundingClientRect();
       const deLado = h.width < w.width * 0.8;
-      if (!deLado && hojaConversa) { alTaparRef.current?.(null); return; }
       const a = deLado ? { abajo: 0, derecha: Math.round(w.right - h.left) } : { abajo: Math.round(w.bottom - h.top), derecha: 0 };
       alTaparRef.current?.(a);
     };
@@ -434,7 +433,24 @@ export function Asesoria(p: {
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
     ro?.observe(hoja);
     return () => { ro?.disconnect(); alTaparRef.current?.(null); };
-  }, [hayHoja, hojaConversa, e?.paso]);
+  }, [hayHoja, e?.paso]);
+
+  // CON EL TECLADO ABIERTO, EL CUADRO PEGADO SOBRE ÉL (cierre, 01-dic-2026): visualViewport dice cuánto tapa el teclado; el cuadro sube eso
+  // y, si no cabe, se acorta a lo que queda a la vista. Sin teclado no hay variables y manda el alto fijo.
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const hoja = hojaRef.current;
+    if (!vv || !hoja || !hayHoja) return;
+    const ajustar = () => {
+      const tapa = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      if (tapa > TECLADO_MIN_PX) { hoja.style.setProperty("--as-teclado", `${Math.round(tapa)}px`); hoja.style.setProperty("--as-visible", `${Math.round(vv.height)}px`); }
+      else { hoja.style.removeProperty("--as-teclado"); hoja.style.removeProperty("--as-visible"); }
+    };
+    ajustar();
+    vv.addEventListener("resize", ajustar);
+    vv.addEventListener("scroll", ajustar);
+    return () => { vv.removeEventListener("resize", ajustar); vv.removeEventListener("scroll", ajustar); };
+  }, [hayHoja]);
 
   // «Avísame» de los nuevos: queda en el estado (viaja al crear el perfil) y, con perfil ya creado, se guarda al momento. Sin correos.
   // «AVÍSAME» SIN PIE (01-dic-2026): no promete nada que no se guarda. Con cuenta, guarda el perfil con el aviso y lleva a Mi perfil de
@@ -466,6 +482,13 @@ export function Asesoria(p: {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [e?.paso]);
+
+  // CADA PREGUNTA PARTE ARRIBA (cierre, 01-dic-2026): con el cuadro de alto fijo, el cuerpo de la bandeja se desliza; al pasar a otra pregunta
+  // o a otro paso, vuelve al principio (la del financiamiento aparecía sin su título, con el desplazamiento de la del pie).
+  useLayoutEffect(() => {
+    const c = zonaRef.current?.querySelector<HTMLElement>(".as-bandeja-cuerpo");
+    if (c) c.scrollTop = 0;
+  }, [preguntaK, e?.paso]);
 
   // EL DESENFOQUE, BIEN PUESTO (cuarta vuelta, decisión de Fabrizio): la bandeja abierta y su velo viven en la zona bajo la barra de pasos
   // (el encabezado y la barra nunca se desenfocan). El velo va solo si queda al menos un mensaje completo a la vista sobre la bandeja; si no,
@@ -766,7 +789,6 @@ export function Asesoria(p: {
   return (
     <>
       {e.paso !== "perfil" && cuenta}
-      {modo === "conversa" && <div className="as-raiz as-mapa-velo" aria-hidden="true" data-asesoria="mapa-velo" />}
       <section ref={hojaRef} className="as-raiz as-hoja ph-no-capture" data-asesoria="hoja" data-paso={e.paso} data-modo={modo} aria-label={C.franco} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
         <div className="as-cab">
           <div className="as-quien"><Icono chico /><p className="as-quien-n" data-asesoria="encabezado"><b>{C.franco}</b></p></div>
@@ -1140,3 +1162,5 @@ const AVANCE_MS = 220;
 const PASOS_CON_MENSAJE: readonly Paso[] = ["objetivo", "numeros", "aporte", "lupa"];
 /** Lo que se deja de aire sobre el mensaje que tiene que verse entero para que la bandeja deje el hilo detrás (desenfocado). */
 const MARGEN_MENSAJE = 32;
+/** Desde cuántos px tapados por abajo se considera que el teclado está abierto (la barra del navegador que aparece y se va mide menos). */
+const TECLADO_MIN_PX = 120;

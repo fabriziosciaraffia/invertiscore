@@ -153,7 +153,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/alAbrir: \(\) => setBandejaAbierta\(true\)/.test(app) || !/if \(!paso \|\| reabre \|\| !PASOS_CON_MENSAJE\.includes\(paso\)\) \{ setBandejaAbierta\(true\); return; \}/.test(app)) F("5.3 · la bandeja no se abre al tocarla o al llegar a un paso");
     // 5.4 · Abierta: el hilo desenfocado detrás; en Dónde, en línea, a la mitad y sin desenfoque.
     if (!/\.as-bandeja-velo \{[^}]*backdrop-filter: blur\(5px\)/.test(css) || !/<Bandeja \{\.\.\.base\} abierta enLinea/.test(app) || !/\{!enLinea && <div className="as-bandeja-velo"/.test(band)) F("5.4 · la bandeja abierta no desenfoca el hilo, o Dónde no va en línea");
-    if (!/\.as-hoja\[data-modo="conversa"\] \{ height: calc\(100% - 72px/.test(css) || !/data-modo=\{modo\}/.test(app) || !/const modo = e\.paso === "donde" && bandejaAbierta \? "donde" : "conversa";/.test(app) || !/if \(e\.paso === "donde"\) return \(\s*<Bandeja \{\.\.\.base\} abierta=\{bandejaAbierta\} enLinea=\{bandejaAbierta\}/.test(app) || !/\{modo === "conversa" && <div className="as-raiz as-mapa-velo"/.test(app)) F("5.4 · al conversar el chat no sube a casi toda la pantalla con el mapa desenfocado (o en Dónde sí)");
+    // ⚠ ACTA (01-dic-2026, cierre de Franco en celular): RETIRADA — «5.4 · al conversar el chat sube a casi toda la pantalla con el mapa desenfocado». Fabrizio la reemplazó por el cuadro de alto fijo (62 % en el teléfono, sin desenfoque sobre el mapa): lo fija §10.
     // 5.5 · Las etapas con nombre en vez de «2 de 5».
     if (!/<Etapas paso=\{e\.paso\} \/>/.test(app) || /textoEtapa\(/.test(app)) F("5.5 · la hoja no muestra las cinco etapas con nombre");
     // 5.6 · Lo ya respondido como etiquetas que reabren su pregunta.
@@ -234,7 +234,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/if \(!cap \|\| pasoN < PASO_N\.formula \|\| p\.comprar\.length === 0\) return null;/.test(app)) F("8.5 · sin los deptos del mapa cargados, la fórmula cuenta cero y muestra «solo nuevos»");
     // 8.6 · Conversando en el teléfono la hoja no tapa el mapa (se encuadraba en la franja de 72 px y Dónde llegaba mostrando media
     //       Sudamérica); en el escritorio, al lado, tapa siempre. Y en Dónde el encuadre quieto se rehace al cambiar lo que tapa.
-    if (!/const hojaConversa = !\(e\?\.paso === "donde" && bandejaAbierta\);/.test(app) || !/if \(!deLado && hojaConversa\) \{ alTaparRef\.current\?\.\(null\); return; \}/.test(app) || !/\}, \[hayHoja, hojaConversa, e\?\.paso\]\);/.test(app)) F("8.6 · la hoja alta de la conversación le dice al mapa que lo tapa");
+    // ⚠ ACTA (01-dic-2026, cierre): RETIRADA — «8.6 · la hoja alta de la conversación le dice al mapa que lo tapa»: ya no hay hoja alta; el cuadro tapa siempre lo mismo y el mapa encuadra en la franja de arriba (§10).
     if (!/filtroAsesoria\.quieto \? `\|as:quieto:\$\{aireAsesoria\?\.abajo \?\? 0\}/.test(leer("src/app/explorar/explorar-cliente.tsx"))) F("8.6 · en Dónde el mapa no se encuadra con la media altura al llegar");
     // ── 9 · LA CUARTA VUELTA (01-dic-2026, el recorrido de Fabrizio en el preview) ──
     const CR = await import("../../../src/lib/franco-conversa/criterio");
@@ -309,6 +309,29 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     const escritorio = (css.split("/* En el computador la bandeja abierta va en el flujo del panel")[1] ?? "").split("\n}\n")[0];
     if (!/\.as-bandeja\[data-abierta="1"\]:not\(\[data-en-linea\]\) \{ position: relative;/.test(escritorio) || !/\.as-zona \.as-hilo \{ flex: 1 1000 auto; min-height: 0; \}/.test(escritorio)
       || !/\.as-zona\[data-llena="1"\] > \.as-hilo \{ display: none; \}/.test(escritorio) || !/> \.as-preguntar \{ display: none; \}/.test(escritorio)) F("9.14 · en el computador la bandeja abierta queda apretada o el hilo se asoma cortado");
+    // ── 10 · EL CUADRO DE ALTO FIJO (cierre de Franco en celular, decisión de Fabrizio, 01-dic-2026) ──
+    // Una sola altura por dispositivo: 62 % en el teléfono (una constante), un panel fijo en el computador; ningún paso ni la bandeja la
+    // mueven; sin desenfoque sobre el mapa; pegado sobre el teclado; la caja del premio, entera. La medida viva está en la sonda
+    // (franco-celular-alto-sonda.ts); acá, lo que la sostiene.
+    const fijo = (css.split("/* ── EL CUADRO DE ALTO FIJO")[1] ?? "");
+    if ((css.match(/--as-alto-celular:/g) ?? []).length !== 1 || !/\.as-raiz \{ --as-alto-celular: 62%;/.test(fijo)) F("10 · el alto del cuadro en el teléfono no es una sola constante de 62 %");
+    if (!/\.as-hoja, \.as-hoja\[data-paso\], \.as-hoja\[data-modo\], \.as-hoja\[data-modo\]\[data-paso\] \{\s*top: auto; bottom: calc\(var\(--as-abajo, 0px\) \+ var\(--as-teclado, 0px\)\);\s*height: min\(calc\(var\(--as-alto-celular\) - var\(--as-abajo, 0px\)\)/.test(fijo)) F("10 · en el teléfono el alto del cuadro cambia según el paso o el modo, o no se pega sobre el teclado");
+    if (!/@media \(min-width: 768px\) \{\s*\.as-hoja, \.as-hoja\[data-paso\], \.as-hoja\[data-modo\], \.as-hoja\[data-modo\]\[data-paso\] \{\s*top: 16px; bottom: auto; height: min\(var\(--as-alto-panel\)/.test(fijo)) F("10 · en el computador el panel no tiene alto fijo");
+    if (!/\.as-mapa-velo \{ display: none; \}/.test(fijo) || /as-mapa-velo/.test(app)) F("10 · hay desenfoque sobre el mapa");
+    if (!/\.as-bandeja-cuerpo \.as-premio \{ position: sticky; bottom: 0;/.test(fijo)) F("10 · la caja del premio puede quedar cortada");
+    if (!/hoja\.style\.setProperty\("--as-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(app) || !/vv\.addEventListener\("resize", ajustar\)/.test(app)) F("10 · con el teclado abierto, el cuadro no sube sobre él");
+    // Lo que va después del bloque no puede volver a darle alto a la hoja.
+    if (/\.as-hoja[^{]*\{[^}]*\b(height|max-height|min-height)\s*:/.test(fijo.split("@media (min-width: 768px)")[2] ?? fijo.split(".as-bandeja-cuerpo .as-premio")[1] ?? "")) F("10 · una regla posterior vuelve a cambiar el alto del cuadro");
+    // 10.2 · Los dos textos del cierre: la plusvalía sin sonar a que Franco esconde algo, y la reacción al objetivo que pasa directo a Tus números.
+    if (!/^Todavía no tengo un dato firme de cuánto ha subido cada comuna/.test(PRx.PLUSVALIA_SIN_COMUNA ?? "") || !PRx.ESCONDE?.test("Cuál ha subido más de valor no te lo digo por ahora.") || PRx.ESCONDE?.test("No te lo puedo asegurar.")) F("10.2 · la plusvalía suena a que Franco esconde algo («no te lo digo por ahora»)");
+    if (!/!plusvalia && !analisis && !esconde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(leer("src/lib/franco-conversa/turno.ts"))) F("10.2 · el turno no pide otra versión cuando suena a que esconde algo");
+    if (/Partimos por lo que se puede medir/.test(leer("src/lib/asesoria/copy.ts"))) F("10.2 · vuelve «Partimos por lo que se puede medir: cuánto rinde cada UF»");
+    // 10.4 · La frase de la plusvalía va tal cual, aunque el modelo la diga al revés.
+    if (TUx.sinPlusvaliaComuna?.("Rinde 5,8 %. Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") !== `Rinde 5,8 %. ${PRx.PLUSVALIA_SIN_COMUNA}`) F("10.4 · la frase de la plusvalía no queda tal cual cuando el modelo la invierte");
+    // 10.3 · La frase fija de la plusvalía es una posición: no lleva el botón del equipo ni cuenta como pregunta sin respuesta.
+    if (typeof TUx.sinRespuestaFirme !== "function" || TUx.sinRespuestaFirme(PRx.PLUSVALIA_SIN_COMUNA ?? "") || TUx.sinRespuestaFirme("Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") || !TUx.sinRespuestaFirme("Para eso no tengo una respuesta firme.") || !/const sinRespuesta = !ambigua && sinRespuestaFirme\(json\.respuesta\);/.test(leer("src/lib/franco-conversa/turno.ts"))) F("10.3 · la frase de la plusvalía saca el botón del equipo y se anota como pregunta sin respuesta");
+    // 10.5 · Con el alto fijo, cada pregunta parte arriba: el cuerpo de la bandeja vuelve al principio al cambiar de pregunta o de paso.
+    if (!/if \(c\) c\.scrollTop = 0;\s*\}, \[preguntaK, e\?\.paso\]\);/.test(app)) F("10.5 · la pregunta siguiente aparece desplazada, sin su título");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
   }

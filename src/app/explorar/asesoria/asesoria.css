@@ -364,3 +364,29 @@ a.as-principal { text-decoration: none; }
 .as-campo-monto-c:focus-within { border-color: var(--as-azul); }
 /* En el tope, la bandeja en línea no lleva su propio margen de pie. */
 .as-bandeja[data-en-linea="1"] .as-pie { padding: 0; }
+
+/* ── EL CUADRO DE ALTO FIJO (cierre de Franco en celular, decisión de Fabrizio, 01-dic-2026) ──
+   Una sola altura por dispositivo en todo el recorrido: ningún paso, pregunta, respuesta, chip ni bandeja (abierta o encogida) la mueve.
+   Reemplaza lo de la lámina de crecer al conversar y volver a la mitad en Dónde. En el teléfono, el cuadro ocupa --as-alto-celular del
+   alto (UNA constante para ajustarlo) y arriba queda siempre la franja del mapa con el contador, también en Dónde, donde se tocan las
+   comunas. Sin desenfoque sobre el mapa: el desenfoque queda dentro del cuadro, sobre los mensajes, con la bandeja abierta. Con el
+   teclado abierto, el cuadro queda pegado sobre él (--as-teclado y --as-visible los pone asesoria.tsx desde visualViewport). */
+.as-raiz { --as-alto-celular: 62%; --as-alto-panel: 640px; }
+@media (max-width: 767px) {
+  .as-hoja, .as-hoja[data-paso], .as-hoja[data-modo], .as-hoja[data-modo][data-paso] {
+    top: auto; bottom: calc(var(--as-abajo, 0px) + var(--as-teclado, 0px));
+    height: min(calc(var(--as-alto-celular) - var(--as-abajo, 0px)), calc(var(--as-visible, 100000px) - 56px));
+    min-height: 0; max-height: none; border-radius: 22px 22px 0 0;
+  }
+  .as-mapa-velo { display: none; }
+}
+/* En el computador, un panel de alto fijo: la conversación se desliza adentro y la bandeja se abre y se encoge dentro del mismo cuadro. */
+@media (min-width: 768px) {
+  .as-hoja, .as-hoja[data-paso], .as-hoja[data-modo], .as-hoja[data-modo][data-paso] {
+    top: 16px; bottom: auto; height: min(var(--as-alto-panel), calc(100% - 32px - var(--as-abajo, 0px))); min-height: 0; max-height: none;
+  }
+}
+/* La caja del premio nunca queda cortada: si la pregunta no cabe, se desliza el resto y el premio queda abajo, entero. */
+.as-bandeja-cuerpo .as-premio { position: sticky; bottom: 0; z-index: 1; box-shadow: 20px 0 0 var(--franco-card), 0 -10px 12px -6px var(--franco-card); }
+/* Tampoco la pastilla del contador desenfoca el mapa: su fondo ya es casi opaco. */
+.as-cuenta { backdrop-filter: none; -webkit-backdrop-filter: none; }
