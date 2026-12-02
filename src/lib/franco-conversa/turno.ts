@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type Anthropic from "@anthropic-ai/sdk";
 import { abreSinCifra, armarRespuesta, avisoComision, cifrasRepetidas, filaEnPausa, frasesRepetidas, MI_REGLA, MONTO_EN_TEXTO, limpiarRespuesta, filasDelCriterio, palabras, preguntaDeVuelta, preguntaPorMonto, LARGO_MAX_PALABRAS, type PerfilConversa } from "./criterio";
-import { ESQUEMA_RESPUESTA, INTERRUPTORES, MODELO_CHAT, PALABRAS_INTERNAS, PLUSVALIA_SIN_COMUNA, PREGUNTA_AMBIGUA, PROMESA, respuestaParcial, VOSEO } from "./prompt";
+import { ESCONDE, ESQUEMA_RESPUESTA, INTERRUPTORES, MODELO_CHAT, PALABRAS_INTERNAS, PLUSVALIA_SIN_COMUNA, PREGUNTA_AMBIGUA, PROMESA, respuestaParcial, VOSEO } from "./prompt";
 
 export const REINTENTOS_LARGO = 2;
 /** Si la respuesta nombra al equipo («anotada para el equipo», «escribirle al equipo»), la pantalla muestra el botón: nunca un botón
@@ -22,9 +22,17 @@ export const PLUSVALIA_COMUNA = /m[aá]s ha subido|ha(?:n)? subido[^.]{0,90}?\d+
 export const ANALISIS = /\ban[aá]lisis\b/i;
 /** Lo que queda si el modelo insiste: las frases con la plusvalía de una comuna salen y entra la frase fija. */
 export function sinPlusvaliaComuna(t: string): string {
-  if (INTERRUPTORES.plusvaliaComuna || !PLUSVALIA_COMUNA.test(t)) return t;
-  const frases = t.split(/(?<=[.!?])\s+/).filter((f) => !PLUSVALIA_COMUNA.test(f));
-  return [...frases, PLUSVALIA_SIN_COMUNA].join(" ").trim();
+  if (INTERRUPTORES.plusvaliaComuna) return t;
+  // LA FRASE TAL CUAL (cierre, 01-dic-2026): si el modelo la dice con otras palabras o al revés («Cuál ha subido más todavía no tengo un
+  // dato firme»), se cambia por la exacta; si cita la plusvalía de una comuna, esa frase sale y entra la exacta.
+  let puso = false;
+  const frases = t.split(/(?<=[.!?])\s+/).flatMap((f) => {
+    if (PLUSVALIA_COMUNA.test(f)) return [];
+    if (/\bsubid[oa]s?\b|\bsubi[óo]\b/i.test(f) && /\bdato firme\b/i.test(f)) { if (puso) return []; puso = true; return [PLUSVALIA_SIN_COMUNA]; }
+    return [f];
+  });
+  if (!puso && PLUSVALIA_COMUNA.test(t)) frases.push(PLUSVALIA_SIN_COMUNA);
+  return frases.join(" ").trim();
 }
 /** Las opciones de la ambigua: cortas, sin texto roto, y para «¿Cuánto cuesta?» siempre «¿Cuánto cobra Franco?» (decisión de Fabrizio). */
 export const OPCION_COBRA = "¿Cuánto cobra Franco?";
@@ -37,6 +45,9 @@ export function opcionesAmbigua(xs: unknown, pregunta: string): string[] {
 /** Franco no tiene respuesta firme: la frase de la regla o cualquier «no lo tengo … firme / como dato» (01-dic-2026: «El monto
  *  exacto del notario no lo tengo como cifra firme» no activaba el botón). */
 export const SIN_FIRME = /\bno (lo |la |los |las )?tengo\b[^.]{0,60}?\b(firme|como dato|como cifra)\b/i;
+/** ¿Respondió «no tengo una respuesta firme»? Sin contar la frase fija de la plusvalía por comuna, que es una posición y no una
+ *  pregunta sin respuesta: con ella no va el botón del equipo ni se anota (cierre de Franco en celular, 01-dic-2026). */
+export const sinRespuestaFirme = (t: string): boolean => SIN_FIRME.test(t.split(/(?<=[.!?])\s+/).filter((f) => !(/\bsubid[oa]s?\b|\bsubi[óo]\b/i.test(f) && /\bdato firme\b/i.test(f))).join(" "));
 /** US$ por millón de tokens de Sonnet 5.5 (entrada, salida, escritura y lectura de caché). */
 const PRECIO = { in: 2, out: 10, w: 2.5, r: 0.1 };
 
@@ -134,10 +145,11 @@ export async function ejecutarTurno(p: {
     const reglaOtraVez = MI_REGLA.test(json.respuesta) && (p.yaDicho ?? []).some((d) => MI_REGLA.test(d));
     const plusvalia = !INTERRUPTORES.plusvaliaComuna && PLUSVALIA_COMUNA.test(json.respuesta);
     const analisis = ANALISIS.test(json.respuesta);
+    const esconde = ESCONDE.exec(json.respuesta);
     pregunta = preguntaDeVuelta(porId.get(json.fila), p.perfil, p.yaHechas, [p.pregunta, ...(p.dichoPorLaPersona ?? [])], p.paso);
     visible = armarRespuesta(json.respuesta, pregunta);
     const largoOk = palabras(visible) <= LARGO_MAX_PALABRAS;
-    if ((largoOk && rep.length === 0 && frases.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis) || intentos > REINTENTOS_LARGO) break;
+    if ((largoOk && rep.length === 0 && frases.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis && !esconde) || intentos > REINTENTOS_LARGO) break;
     if (p.plazoMs != null && Date.now() - inicio + ultimaMs > p.plazoMs) break;
     const max = LARGO_MAX_PALABRAS - (pregunta ? palabras(pregunta) : 0) - 4;
     const pedidos = [
@@ -152,6 +164,7 @@ export async function ejecutarTurno(p: {
       promesa && `No digas «${promesa[0]}»: no hay quien conecte ni responda por ese canal; di solo que puede escribirle al equipo con el botón de la pantalla.`,
       plusvalia && `No digas cuánto subió el precio en una comuna ni cuál subió más: di «${PLUSVALIA_SIN_COMUNA}»`,
       analisis && "No digas «análisis»: para ver un depto se usan créditos; di «créditos» y «ver el depto».",
+      esconde && `No digas «${esconde[0]}»: suena a que escondes algo. Si no tienes el dato, dilo así: «${PLUSVALIA_SIN_COMUNA}»`,
     ].filter(Boolean).join(" ");
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${pedidos} Misma fila, mismo formato JSON.` });
   }
@@ -161,7 +174,7 @@ export async function ejecutarTurno(p: {
     if (limpia !== json.respuesta) { json.respuesta = limpia; visible = armarRespuesta(limpia, pregunta); }
   }
   const ambigua = opciones.length >= 2;
-  const sinRespuesta = !ambigua && SIN_FIRME.test(json.respuesta);
+  const sinRespuesta = !ambigua && sinRespuestaFirme(json.respuesta);
   return {
     fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, respuesta: json.respuesta, pregunta, visible, palabras: palabras(visible),
     intentos, reemplazada: intentos > 1, costoUSD: gastado, comision,

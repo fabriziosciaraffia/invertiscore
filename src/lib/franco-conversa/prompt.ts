@@ -20,7 +20,9 @@ export const INTERRUPTORES = { ventasSII: false, bonoPieRecalculo: false, plusva
 /** LA PLUSVALÍA POR COMUNA, APAGADA HASTA NUEVO AVISO (decisión de Fabrizio, 01-dic-2026): la base de 10 años por comuna no se sostiene
  *  frente a las ventas reales (el chat dijo «Conchalí 9,4 % al año»). Mientras esté apagada, el chat no cita cuánto subió una comuna ni
  *  nombra la que más subió: dice esta frase. Lo controla el código (turno.ts › PLUSVALIA_COMUNA), no solo el prompt. */
-export const PLUSVALIA_SIN_COMUNA = "La plusvalía depende de la época y de la comuna: la miro depto por depto.";
+export const PLUSVALIA_SIN_COMUNA = "Todavía no tengo un dato firme de cuánto ha subido cada comuna: la plusvalía depende de la época y de la comuna, y la miro depto por depto.";
+/** Lo que suena a que Franco esconde algo («no te lo digo por ahora»): se pide otra versión (cierre de Franco en celular, decisión de Fabrizio). */
+export const ESCONDE = /no te (lo|la) (digo|voy a decir|puedo decir|cuento)|prefiero no dec|no te puedo contar/i;
 
 export const REGLAS_FRANCO = `Eres Franco, el asistente de refranco.ai. Ayudas a una persona a encontrar un departamento usado en Santiago que convenga como inversión. Respondes SOLO desde «El criterio de Franco» (abajo) y desde el perfil y las herramientas que vienen después. No usas lo que sabes en general.
 
@@ -60,7 +62,7 @@ export function lineasInterruptores(): string {
   return [
     INTERRUPTORES.bonoPieRecalculo ? "" : "- recalculo_con_y_sin_bono_pie: NO DISPONIBLE (interruptor apagado: explica el efecto sin cifras).",
     INTERRUPTORES.ventasSII ? "" : "- ventas_reales_sii: NO CARGADAS (interruptor apagado: no las menciones).",
-    INTERRUPTORES.plusvaliaComuna ? "" : `- plusvalia_por_comuna: APAGADA hasta nuevo aviso (manda sobre el criterio): no digas cuánto subió el precio en una comuna ni cuál es la que más ha subido; di «${PLUSVALIA_SIN_COMUNA}»`,
+    INTERRUPTORES.plusvaliaComuna ? "" : `- plusvalia_por_comuna: APAGADA hasta nuevo aviso (manda sobre el criterio): no digas cuánto subió el precio en una comuna ni cuál es la que más ha subido; si el tema sale, di esta frase tal cual, palabra por palabra y en este orden: «${PLUSVALIA_SIN_COMUNA}»`,
   ].filter(Boolean).join("\n");
 }
 

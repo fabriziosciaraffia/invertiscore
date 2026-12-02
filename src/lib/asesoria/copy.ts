@@ -54,11 +54,13 @@ export const ASESORIA_COPY = {
     { id: "no_se", texto: "No sé" },
   ] as const satisfies ReadonlyArray<{ id: ObjetivoAsesoria; texto: string }>,
   // P2 · el objetivo
+  // Una línea corta que pasa directo a Tus números (cierre de Franco en celular, 01-dic-2026): sin la tarjeta del cap rate, «Partimos por
+  // lo que se puede medir…» quedaba suelta.
   reaccionObjetivo: {
-    arriendo: "Entonces manda el arriendo: cuánto rinde cada UF que pones. Eso se llama cap rate.",
-    plusvalia: "Entonces lo que más pesa es la zona. Igual cuido que no te pida mucho al mes.",
-    ambas: "Se pueden buscar las dos cosas. Partimos por lo que se puede medir: cuánto rinde cada UF.",
-    no_se: "Partimos por lo que se puede medir: cuánto rinde cada UF que pones. Eso se llama cap rate.",
+    arriendo: "Entonces manda el arriendo. Vamos con tus números.",
+    plusvalia: "Entonces pesa la zona, y cuido que no te pida mucho al mes. Vamos con tus números.",
+    ambas: "Se pueden buscar las dos cosas. Vamos con tus números.",
+    no_se: "Lo vemos juntos. Vamos con tus números.",
   } satisfies Record<ObjetivoAsesoria, string>,
   llenarNumeros: "Llenar tus números",
   // P3 · tus números
