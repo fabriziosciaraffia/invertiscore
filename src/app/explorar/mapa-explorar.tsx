@@ -128,6 +128,8 @@ export interface MapaExplorarProps {
   onTocarPunto?: (lat: number, lng: number) => void;
   /** Las comunas elegidas (rellenas) y los límites de todas (finos), dibujados con polígonos del mapa. */
   marcas?: MarcasMapa | null;
+  /** Sin pines que mostrar (eligiendo comunas, lámina 04): los puntos donde encuadrar el mapa. No se dibujan. */
+  encuadrarEn?: ReadonlyArray<{ lat: number; lng: number }> | null;
   /** Lo que tapa la hoja de la asesoría (abajo en el teléfono, a la derecha en el PC): el encuadre deja los pines en lo que se ve. */
   aire?: { abajo: number; derecha: number } | null;
   numerados?: readonly NumeradoMapa[] | null;
@@ -254,7 +256,7 @@ const AIRE_PIN_PX = 28;
 /** Cuántos movimientos del mapa se revisa que el pin elegido quede a la vista. */
 const INTENTOS_VISIBLE = 3;
 
-export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null }: MapaExplorarProps) {
+export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null, encuadrarEn = null }: MapaExplorarProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -269,6 +271,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
   const aireRef = useRef(aire);
   aireRef.current = aire;
   const numeradosRef = useRef(numerados);
+  const encuadrarEnRef = useRef(encuadrarEn);
+  encuadrarEnRef.current = encuadrarEn;
   numeradosRef.current = numerados;
   const conteosRef = useRef(marcas?.conteos ?? null);
   conteosRef.current = marcas?.conteos ?? null;
@@ -457,7 +461,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       encuadrarRef.current = () => {
         // LOS 3 MEJORES (lámina 07): el encuadre es el de los tres pines numerados (el resto queda alrededor, tenue).
         const nums = numeradosRef.current;
-        const ps = nums?.length ? itemsRef.current.filter((x) => nums.some((y) => y.id === x.id)) : itemsRef.current;
+        const ps = nums?.length ? itemsRef.current.filter((x) => nums.some((y) => y.id === x.id)) : itemsRef.current.length ? itemsRef.current : (encuadrarEnRef.current ?? []);
         revisionRef.current?.setAttribute("data-encuadre", `${ps.length}|${JSON.stringify(margenDeEncuadre(aireRef.current))}`);
         propio.current = true;
         // Encuadrar mueve el mapa: si hay una tarjeta abierta en el teléfono, al terminar se vuelve a revisar que su pin quede arriba de la

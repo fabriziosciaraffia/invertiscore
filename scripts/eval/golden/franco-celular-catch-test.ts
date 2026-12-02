@@ -365,6 +365,12 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (/\.as-hoja\[data-[^\]]*\][^{]*\{[^}]*\b(top|height|max-height|min-height)\s*:/.test(css)) F("10 · el alto de la hoja cambia según la pregunta o el modo");
     if (!/@media \(min-width: 768px\) \{[^@]*\.as-hoja \{[^}]*width: 400px;/.test(css) || !/@media \(min-width: 768px\) \{[^@]*\.as-ver-mapa \{ display: none; \}/.test(css)) F("10 · en el computador el chat no es un panel de 400 px sin «Ver el mapa»");
     if (!/hoja\.style\.setProperty\("--as-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(app) || !/vv\.addEventListener\("resize", ajustar\)/.test(app) || !/if \(hilo\) hilo\.scrollTop = hilo\.scrollHeight;/.test(app)) F("10 · con el teclado abierto la última pregunta no queda a la vista");
+    // 10.1 · Lámina 04: eligiendo comunas no hay pines, y el mapa se encuadra una vez donde están los deptos que le alcanzan (no en la
+    // caja fija de Gran Santiago). La asesoría manda esos ids, el cliente los vuelve puntos y el mapa los usa solo si no hay pines.
+    const mpE = leer("src/app/explorar/mapa-explorar.tsx");
+    if (!/encuadreEn: e\?\.eligiendo === "comunas" && alcanzan \? new Set\(alcanzan\.map\(\(x\) => x\.avisoId\)\) : null,/.test(app)
+      || !/return ids && ids\.size \? comprarBase\.filter\(\(p\) => ids\.has\(p\.avisoId\)\) : null;/.test(exp) || !/encuadrarEn=\{puntosEncuadre\}/.test(exp)
+      || !/: itemsRef\.current\.length \? itemsRef\.current : \(encuadrarEnRef\.current \?\? \[\]\);/.test(mpE)) F("10.1 · eligiendo comunas el mapa no se encuadra donde están los deptos que le alcanzan");
     const sonda = leer("scripts/eval/golden/franco-celular-alto-sonda.ts");
     if (!/w: 390, h: 470/.test(sonda)) F("10 · la sonda del alto no mide 390 × 470 (el teclado abierto)");
 

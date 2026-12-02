@@ -625,6 +625,11 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const visibles = useMemo(() => (universo ? ordenar(filtrar(universo, filtros).filter((p) => !caidos.includes(p.avisoId)).map((p) => (hoyAqui[p.avisoId] ? { ...p, ...hoyAqui[p.avisoId], flujo: hoyAqui[p.avisoId].flujo ?? p.flujo } : p)), orden, uf) : []), [universo, filtros, orden, uf, caidos, hoyAqui]);
   // EL UNIVERSO DEL CHAT (v2, 02-dic-2026, decisión de Fabrizio): los Comprar de la vista global, nunca lo que dejan los filtros del mapa.
   const comprarBase = useMemo(() => (universoPara(BASE_ASESORIA, universos) ?? []).filter((p) => !caidos.includes(p.avisoId)), [universoPara, universos, caidos]);
+  // LÁMINA 04: eligiendo comunas no hay pines; el mapa se encuadra una vez donde están los deptos que le alcanzan (no se dibujan).
+  const puntosEncuadre = useMemo(() => {
+    const ids = filtroAsesoria?.encuadreEn;
+    return ids && ids.size ? comprarBase.filter((p) => ids.has(p.avisoId)) : null;
+  }, [filtroAsesoria?.encuadreEn, comprarBase]);
   useEffect(() => {
     if (asesoria.habilitada && !universoPara(BASE_ASESORIA, universos)) void asegurar(BASE_ASESORIA);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1295,6 +1300,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               marcas={filtroAsesoria?.marcas ?? null}
               aire={filtroAsesoria ? aireAsesoria : null}
               numerados={filtroAsesoria?.numerados ?? null}
+              encuadrarEn={puntosEncuadre}
               onEstado={setMapa}
               foco={foco}
               onFoco={() => setFocoUsado(true)}

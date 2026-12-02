@@ -44,7 +44,8 @@ import { TarjetaTres } from "./tres";
 
 /** Lo que la asesoría le pide al mapa. `quieto`: eligiendo comunas, el mapa no se reencuadra (saltaría bajo el dedo). `cerrada`: el chat
  *  está cerrado y el filtro sigue puesto (el botón Filtros lo muestra y deja quitarlo). `perfil`: sus comunas (la vista decide si lo que
- *  se mira queda dentro o fuera). `numerados`: los 3 mejores (lámina 07). `barra`: la barra de la asesoría está sobre el mapa. */
+ *  se mira queda dentro o fuera). `numerados`: los 3 mejores (lámina 07). `barra`: la barra de la asesoría está sobre el mapa.
+ *  `encuadreEn`: eligiendo comunas no hay pines; el mapa se encuadra una vez donde están los deptos que le alcanzan (lámina 04). */
 export interface FiltroAsesoria {
   ids: Set<string> | null;
   marcas: MarcasMapa | null;
@@ -53,6 +54,7 @@ export interface FiltroAsesoria {
   perfil?: { comunas: string[] } | null;
   numerados?: Array<{ id: string; n: number; activo: boolean }> | null;
   barra?: boolean;
+  encuadreEn?: Set<string> | null;
 }
 
 interface Agregados { tasa: number; uf: number }
@@ -309,6 +311,7 @@ export function Asesoria(p: {
     p.alFiltrar({
       ids: e?.eligiendo === "comunas" ? new Set<string>() : deMapa ? new Set([...deMapa.map((x) => x.avisoId), ...(verTres ? pinesTres.map((x) => x.avisoId) : [])]) : null, marcas, quieto: e?.eligiendo === "comunas", cerrada: visible === "chica",
       perfil: enCierre ? { comunas: comunasDelPerfil(e?.donde) } : null, numerados, barra,
+      encuadreEn: e?.eligiendo === "comunas" && alcanzan ? new Set(alcanzan.map((x) => x.avisoId)) : null,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveFiltro]);
