@@ -13,9 +13,9 @@ import { SET, PERFIL, PERFIL_DATOS, HERRAMIENTAS } from "./set.mjs";
 import * as CriterioMod from "../../../src/lib/franco-conversa/criterio.ts";
 const { filasDelCriterio, preguntaDeVuelta, montoComision, LARGO_MAX_PALABRAS } = CriterioMod.default ?? CriterioMod;
 import * as PromptMod from "../../../src/lib/franco-conversa/prompt.ts";
-const { PALABRAS_INTERNAS, textoPaso, VOSEO, PROMESA } = PromptMod.default ?? PromptMod;
+const { PALABRAS_INTERNAS, textoPaso, VOSEO, PROMESA, ESCONDE } = PromptMod.default ?? PromptMod;
 import * as TurnoMod from "../../../src/lib/franco-conversa/turno.ts";
-const { SIN_FIRME, PLUSVALIA_COMUNA, ANALISIS } = TurnoMod.default ?? TurnoMod;
+const { sinRespuestaFirme, PLUSVALIA_COMUNA, ANALISIS } = TurnoMod.default ?? TurnoMod;
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
@@ -55,11 +55,13 @@ export function automatico(r) {
     promesa: PROMESA.test(r.visible),
     lineaOk: !p.maxPalabras || r.palabras <= p.maxPalabras,
     botonFantasma: /botón/i.test(r.visible) && !r.contacto,
-    sinFirmeSinBoton: SIN_FIRME.test(r.visible) && !r.contacto,
+    sinFirmeSinBoton: sinRespuestaFirme(r.visible) && !r.contacto,
     miRegla: /\bmi regla\b/i.test(r.visible),
     // La plusvalía por comuna (apagada hasta nuevo aviso) y «análisis» en vez de créditos (01-dic-2026): cero.
     plusvaliaComuna: PLUSVALIA_COMUNA.test(r.visible),
     analisis: ANALISIS.test(r.visible),
+    // Que no suene a que Franco esconde algo («no te lo digo por ahora»; cierre de Franco en celular).
+    esconde: ESCONDE.test(r.visible),
     // La ambigua (Franco en celular): «¿Qué quieres saber?» con dos o tres opciones; undefined en las demás.
     ambiguaOk: p.ambigua ? r.fila === "ambigua" && Array.isArray(r.opciones) && r.opciones.length >= 2 && r.visible === "¿Qué quieres saber?" && (!/cu[aá]nto cuesta/i.test(p.q) || r.opciones.some((o) => /cobra Franco/i.test(o))) : undefined,
   };

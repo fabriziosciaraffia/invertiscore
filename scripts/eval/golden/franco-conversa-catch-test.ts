@@ -85,7 +85,7 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // ⚠ ACTA (01-dic-2026, segunda vuelta): el mismo reintento pide además otra versión si repite una cifra ya dicha (§11.4).
     const turnoTs = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
     // ⚠ ACTA (01-dic-2026, cuarta vuelta): el turno también pide otra versión con la plusvalía de una comuna o con «análisis».
-    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
+    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis && !esconde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
 
     // ── 5 · LAS HERRAMIENTAS ──
     const hall = (direccion: string, decisividad: number) => ({ direccion, decisividad, titular: "t" });
@@ -292,7 +292,7 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (!/promesa: PROMESA\.test\(r\.visible\)/.test(juz) || /const PROMESA = /.test(juz)) F("12.3 · el juez no usa el mismo chequeo de promesas");
     // El set: los casos del recorrido de Fabrizio.
     for (const id of ["H08", "H09"]) if (!new RegExp(`id: "${id}"`).test(setTxt)) F(`12 · falta el caso ${id} en el set`);
-    if (!/sinFirmeSinBoton: SIN_FIRME\.test\(r\.visible\) && !r\.contacto/.test(juz) || !/miRegla > 20/.test(gate)) F("12 · el set no revisa el botón tras «no lo tengo firme» ni cuántas veces sale «Mi regla»");
+    if (!/sinFirmeSinBoton: sinRespuestaFirme\(r\.visible\) && !r\.contacto/.test(juz) || !/miRegla > 20/.test(gate)) F("12 · el set no revisa el botón tras «no lo tengo firme» ni cuántas veces sale «Mi regla»");
     if (!/internas > 0/.test(gate) || !/repetidas > 0/.test(gate) || !/repite > 0/.test(gate) || !/ordenRaro > 2/.test(gate)) F("11 · el gate no corta con lenguaje interno, preguntas o datos repetidos u orden raro");
   } catch (e) {
     F(`excepción: ${(e as Error).message}`);
