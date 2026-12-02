@@ -421,7 +421,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/paso: pasoDe\(e\)/.test(app)) F("11.4 · el chat no le dice a Franco en qué parte va");
     // 11.5 (antes 10.2–10.4) · La frase fija de la plusvalía.
     if (!/^Todavía no tengo un dato firme de cuánto ha subido cada comuna/.test(PRx.PLUSVALIA_SIN_COMUNA ?? "") || !PRx.ESCONDE?.test("Cuál ha subido más de valor no te lo digo por ahora.") || PRx.ESCONDE?.test("No te lo puedo asegurar.")) F("11.5 · la plusvalía suena a que Franco esconde algo");
-    if (!/!plusvalia && !analisis && !esconde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(leer("src/lib/franco-conversa/turno.ts"))) F("11.5 · el turno no pide otra versión cuando suena a que esconde algo");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): detrás de `esconde` va `rindeSust` («rinde» como sustantivo) y después `fueraTarde` (un lugar fuera del mapa va en la primera frase); `esconde` sigue en la condición.
+    if (!/!plusvalia && !analisis && !esconde && !rindeSust && !fueraTarde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(leer("src/lib/franco-conversa/turno.ts"))) F("11.5 · el turno no pide otra versión cuando suena a que esconde algo");
     if (TUx.sinPlusvaliaComuna?.("Rinde 5,8 %. Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") !== `Rinde 5,8 %. ${PRx.PLUSVALIA_SIN_COMUNA}`) F("11.5 · la frase de la plusvalía no queda tal cual cuando el modelo la invierte");
     if (typeof TUx.sinRespuestaFirme !== "function" || TUx.sinRespuestaFirme(PRx.PLUSVALIA_SIN_COMUNA ?? "") || TUx.sinRespuestaFirme("Cuál ha subido más de precio todavía no tengo un dato firme: la miro depto por depto.") || !TUx.sinRespuestaFirme("Para eso no tengo una respuesta firme.") || !/const sinRespuesta = !ambigua && sinRespuestaFirme\(json\.respuesta\);/.test(leer("src/lib/franco-conversa/turno.ts"))) F("11.5 · la frase de la plusvalía saca el botón del equipo y se anota como pregunta sin respuesta");
     // ═══ v2.1 (02-dic-2026, correcciones tras la prueba de Fabrizio en su teléfono). Cada sección se escribió EN ROJO antes de su código. ═══
@@ -449,7 +450,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     const ap = sinComentarios(app);
     if (!/const enCharla = /.test(ap) || !/enCharla \? <>\{conCharla && <CampoDuda /.test(ap)) F("12.4 · con la duda abierta la pantalla sigue mostrando las opciones o el campo del monto");
     // Acta v2.2 (punto 2): la duda se juzga sobre el texto FINAL del turno (muestraDelTurno), no sobre m.visible leído aparte.
-    if (!/dudaCerrada\(\{ texto: final, opciones: m\.opciones \?\? \[\] \}\)/.test(ap) || !/\? reencauce\(kk, ahora\)/.test(ap)) F("12.4 · al cerrarse la duda Franco no vuelve con la pregunta como mensaje nuevo");
+    // Desde el operador (02-dic-2026) la propuesta («¿Te los muestro?» y sus botones) también cuenta: con ella la duda sigue abierta.
+    if (!/dudaCerrada\(\{ texto: m\.propuesta \? `\$\{final\} \$\{m\.propuesta\}` : final, opciones: \[\.\.\.\(m\.opciones \?\? \[\]\), \.\.\.\(m\.propuesta \? \(m\.opcionesComparacion \?\? \[\]\) : \[\]\)\] \}\)/.test(ap) || !/\? reencauce\(kk, ahora\)/.test(ap)) F("12.4 · al cerrarse la duda Franco no vuelve con la pregunta como mensaje nuevo");
     if (!/!alFondo/.test(ap) || !/onScroll=\{alMoverHilo\}/.test(ap)) F("12.4 · al subir en el hilo las opciones de la pregunta pendiente siguen a la vista");
     if (!/key=\{`\$\{pregunta\.clave\}\$\{cambio \? "-c" : ""\}-\$\{vueltas\}`\}/.test(ap)) F("12.4 · al volver a una pregunta de monto el campo no vuelve solo al modo numérico");
     // 12.5 · Un solo Franco: las respuestas de la charla con la misma burbuja que el guion (sin color propio).
@@ -541,9 +543,12 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     else if (!/en operación \(Línea 3\), en la comuna de Santiago, fuera de las comunas que eligió \(Ñuñoa\)\.$/.test(Est18.lineaEstacion(m18[0], ["Ñuñoa"]))) F("18.1 · el chat no dice que la estación queda fuera de la comuna elegida");
     if ((Est18.estacionesNombradas?.("¿conviene un depto con buena luz?") ?? [1]).length !== 0) F("18.1 · una pregunta sin estación trae estaciones");
     const ds18 = leer("src/lib/franco-conversa/datos-servidor.ts");
-    if (!/deptos_de_su_tarjeta: /.test(ds18) || !/const tarjeta = enCierre && calzan \? \{ n: calzan\.length, lugar: lugarDelPerfil\(e\.donde\) \} : null;\s+const r = await fetch\("\/api\/asesoria\/preguntar"[^;]*vistas: charla\.length, tarjeta \}\) \}\);/.test(ap) || !/convienen en total, sin mirar su tope/.test(ds18)) F("18.2 · las cifras del chat no son las de la tarjeta (o la de la comuna no dice qué cuenta)");
+    if (!/deptos_de_su_tarjeta: /.test(ds18) || !/const tarjeta = enCierre && calzan \? \{ n: calzan\.length, lugar: lugarDelPerfil\(e\.donde\) \} : null;\s+const r = await fetch\("\/api\/asesoria\/preguntar"[^;]*vistas: charla\.length, tarjeta,/.test(ap) || !/convienen en total, sin mirar su tope/.test(ds18)) F("18.2 · las cifras del chat no son las de la tarjeta (o la de la comuna no dice qué cuenta)");
     if (/cap rate mediano/.test(ds18) || !/SIN JERGA: no digas «cap rate»/.test(PRx.REGLAS_FRANCO ?? "")) F("18.3 · el chat dice «cap rate»");
-    if (!/OTRA BÚSQUEDA: .*nunca lo dejes sin salida.*«Cerca del metro».*«Dónde busco»/.test(PRx.REGLAS_FRANCO ?? "")) F("18.4 · si pide otra búsqueda, Franco no ofrece una salida");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): «OTRA BÚSQUEDA» (Franco no cambiaba la búsqueda y mandaba a los botones) salió: ahora
+    // Franco busca él, por estación o comuna. La regla de fondo sigue —nunca sin salida—: un barrio o una calle se dicen y se ofrece la estación
+    // o la comuna más cercana. (§18.2 también: el cuerpo de la pregunta sigue con lo del operador después de `tarjeta`.)
+    if (!/EL MAPA: .*no busques por barrios, calles ni otras referencias; dilo y ofrece como opción la estación o la comuna más cercana/.test(PRx.REGLAS_FRANCO ?? "") || /OTRA BÚSQUEDA/.test(PRx.REGLAS_FRANCO ?? "")) F("18.4 · si pide otra búsqueda, Franco no ofrece una salida");
     // ── 19 · UNA SOLA RESPUESTA EN UNA DUDA (v2.2, punto 2) ──
     // Causa (reproducida a 390 × 844): la ruta transmite la PRIMERA versión mientras llega y, si pasa de 80 palabras (o un control la
     // cambia), pide otra y la manda al final como «fin»: la persona leía una respuesta y después la veía reemplazada por otra. Ahora la
@@ -556,7 +561,9 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (/poner\(m\.texto/.test(ap) || !/const final = muestraDelTurno\(m\);/.test(ap)) F("19.2 · la pantalla muestra lo que llega antes del texto final");
     // ── 20 · VOLVER AL CHAT DESDE EL CHAT PLEGADO (v2.2, punto 3): un botón con texto en 04, 06, 06b y 07; la barra y el campo también ──
     const piezas20 = ap.split("abajoPieza = (").slice(1);
-    if (piezas20.length !== 3 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): son cuatro piezas plegadas: se suma la barra de lo que hizo Franco (lámina 10), que
+    // también lleva «Volver al chat» y se abre al tocarla.
+    if (piezas20.length !== 4 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
     if (!/const tocarBarra = \(ev: React\.MouseEvent\) => \{ if \(!\(ev\.target as HTMLElement\)\.closest\("button, input, a, form"\)\) abrirChat\(\); \};/.test(ap)) F("20.1 · tocar la barra plegada no abre el chat");
     if (piezas20.length === 3 && [piezas20[1], piezas20[2]].some((b) => !/<CampoDuda ocupado=\{ocupado\} alPreguntar=\{\(q\) => void preguntar\(q\)\} alTocar=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0])) || !/onFocus=\{alTocar\}/.test(ap)) F("20.1 · tocar el campo de la barra plegada no abre el chat");
     const cab20 = ap.split("function CabPlegada(")[1]?.split(/\r?\nfunction /)[0] ?? "";

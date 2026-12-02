@@ -421,7 +421,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): la pastilla «as-cuenta» salió; la pastilla de la vista (lámina 06/07) solo aparece con la
       // cifra de los que calzan ya llegada (nCalzan sale de calzan, que es null mientras falta la respuesta del aporte: lo vigila la de abajo).
       // El caso «sin pie vuelve a convienen» (§33.3b) salió con la pastilla vieja.
-      if (!/const nCalzan = calzan\?\.length \?\? null;/.test(comp) || !/const pastilla = enCierre && nCalzan != null && \(vista === "mapa" \|\| vista === "tres"\) && \(/.test(comp)) F("12 · la pastilla del mapa muestra la cifra anterior mientras llega el aporte");
+      // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): delante va la vista que armó Franco (pastillaFranco, con su propia cifra, la de los
+      // que mostró); la pastilla del perfil sigue igual: sale solo con la cifra de los que calzan ya llegada.
+      if (!/const nCalzan = calzan\?\.length \?\? null;/.test(comp) || !/const pastilla = pastillaFranco \|\| enCierre && nCalzan != null && \(vista === "mapa" \|\| vista === "tres"\) && \(/.test(comp)) F("12 · la pastilla del mapa muestra la cifra anterior mientras llega el aporte");
       // El mismo universo que el mapa: las comunas disponibles y la ventana semanal.
       const srvA = codigo("src/lib/asesoria/servidor.ts");
       if (!/admin\.rpc\("asesoria_candidatos", \{ p_comunas: comunas, p_desde: desde, p_tope: null \}\)/.test(srvA) || !/const comunas = \[\.\.\.\(COMUNAS_DISPONIBLES as readonly string\[\]\)\]\.map\(comunaDeAviso\);/.test(srvA) || !/VENTANA_SEMANAL_DIAS \* 864e5/.test(srvA)) F("12 · el universo de la asesoría no es el del mapa (comunas o ventana)");

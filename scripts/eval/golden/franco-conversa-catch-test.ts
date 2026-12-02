@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   filasDelCriterio, bloqueCriterio, montoComision, preguntaPorMonto, avisoComision, preguntaDeVuelta, armarRespuesta, palabras,
-  LARGO_MAX_PALABRAS, PROCESO_ACTIVA, cifrasRepetidas, limpiarRespuesta, frasesRepetidas, abreSinCifra,
+  LARGO_MAX_PALABRAS, PROCESO_ACTIVA, cifrasRepetidas, limpiarRespuesta, frasesRepetidas, abreSinCifra, sinPreguntaFinal,
 } from "../../../src/lib/franco-conversa/criterio";
 import { puntoDebilDe } from "../../../src/lib/franco-conversa/herramienta-depto";
 import { MENCIONA_EQUIPO, ejecutarTurno } from "../../../src/lib/franco-conversa/turno";
@@ -86,7 +86,8 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // ⚠ ACTA (01-dic-2026, segunda vuelta): el mismo reintento pide además otra versión si repite una cifra ya dicha (§11.4).
     const turnoTs = readFileSync(join(RAIZ, "src/lib/franco-conversa/turno.ts"), "utf8");
     // ⚠ ACTA (01-dic-2026, cuarta vuelta): el turno también pide otra versión con la plusvalía de una comuna o con «análisis».
-    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis && !esconde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): el mismo reintento pide además otra versión con «rinde» como sustantivo (rindeSust) o con un lugar fuera del mapa que no va primero (fueraTarde).
+    if (!/visible = armarRespuesta\(json\.respuesta, pregunta\);/.test(turnoTs) || !/const largoOk = palabras\(visible\) <= LARGO_MAX_PALABRAS;/.test(turnoTs) || !/if \(\(largoOk && rep\.length === 0 && frases\.length === 0 && !interna && !voseo && !montoSinPedir && !reglaOtraVez && !promesa && !sinCifraPrimero && !plusvalia && !analisis && !esconde && !rindeSust && !fueraTarde\) \|\| intentos > REINTENTOS_LARGO\) break;/.test(turnoTs)) F("4 · el turno no cuenta el largo con la pregunta o no pide otra versión");
 
     // ── 5 · LAS HERRAMIENTAS ──
     const hall = (direccion: string, decisividad: number) => ({ direccion, decisividad, titular: "t" });
@@ -142,7 +143,8 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     const limpio = sinDatos(crudo);
     if (/12\.345\.678-9|ana\.perez@correo\.cl|8765 4321/.test(limpio) || !/UF 600/.test(limpio)) F(`8 · sinDatos deja pasar un dato identificable (o borra una cifra útil): «${limpio}»`);
     if (TOPES_PREGUNTAS.porHoraDispositivo !== 20 || TOPES_PREGUNTAS.porDiaDispositivo !== 60 || TOPES_PREGUNTAS.porHoraIp !== 60) F("8 · los topes por dispositivo no son 20 por hora y 60 al día (60 por hora por IP)");
-    if (LIMITE_MS !== 8000 || MAX_LARGO_PREGUNTA !== 300) F("8 · el límite no es 8 s (o la pregunta pasa de 300 caracteres)");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1, decisión de Fabrizio): 12 segundos por turno (con las herramientas del mapa), no 8.
+    if (LIMITE_MS !== 12_000 || MAX_LARGO_PREGUNTA !== 300) F("8 · el límite no es 12 s (o la pregunta pasa de 300 caracteres)");
     if (respuestaParcial('{"fila":"F27","respuesta":"Hola, \\"Franco\\"') !== 'Hola, "Franco"' || respuestaParcial('{"fila":"F2') !== "") F("8 · la respuesta no se lee mientras llega");
     const ruta = readFileSync(join(RAIZ, "src/app/api/asesoria/preguntar/route.ts"), "utf8");
     if (!/accesoAsesoriaDe\(/.test(ruta) || !/if \(!acceso\.habilitada \|\| !acceso\.prueba\) return NextResponse\.json\(\{ error: "no-existe" \}, \{ status: 404 \}\);/.test(ruta)) F("8 · la ruta no se cierra fuera de los dispositivos habilitados (modo lista)");
@@ -211,14 +213,21 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // los últimos cuatro pares pregunta-respuesta viajan en el cuerpo de /api/asesoria/preguntar.
     if (!/const hechas = extras\.filter\(\(x\) => x\.quien === "franco" && x\.vuelta\)\.map\(\(x\) => x\.vuelta\);/.test(app11)
       || !/const historial = extras\.flatMap\(\(x, i\) => \(x\.quien === "yo" && extras\[i \+ 1\]\?\.quien === "franco" && extras\[i \+ 1\]\?\.estado === "listo" \? \[\{ q: x\.texto, a: extras\[i \+ 1\]\.texto \}\] : \[\]\)\)\.slice\(-4\);/.test(app11)
-      || !/fetch\("\/api\/asesoria\/preguntar", \{[^;]*?body: JSON\.stringify\(\{ pregunta: q,[^}]*? hechas, historial,[^}]*\}\) \}\);/.test(app11)) F("11.1 · la pantalla no manda el hilo ni las preguntas ya hechas");
+      // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): el cuerpo sigue con lo del operador (respondidas, propuestas, la vista con su filtro),
+      // que lleva llaves adentro: el patrón ya no exige el cierre del objeto, solo que el hilo y las hechas viajen en ese mismo cuerpo.
+      || !/fetch\("\/api\/asesoria\/preguntar", \{[^;]*?body: JSON\.stringify\(\{ pregunta: q,[^}]*? hechas, historial,/.test(app11)) F("11.1 · la pantalla no manda el hilo ni las preguntas ya hechas");
     // 3b y 5 · El paso dice si hay lista que mostrar; en «Dónde», las zonas se eligen con los botones o el mapa.
     // ⚠ ACTA (02-dic-2026, Franco en celular v2.1, punto 10): «Tus números» ya no existe en el chat de la v2 (son preguntas del hilo).
     // La regla sigue: antes de terminar las preguntas, si pide ver deptos, dice que se los muestra al terminarlas.
-    if (!/al terminar las preguntas/.test(textoPaso("numeros")) || !/al terminar las preguntas/.test(textoPaso("gancho")) || /al terminar las preguntas/.test(textoPaso("formula")) || /Tus números/.test(textoPaso("numeros"))) F("11.3b · antes de terminar las preguntas no dice que los deptos se muestran al terminarlas");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1, decisión de Fabrizio): «mostrar se hace aunque el guion esté a medias, sin tope, diciendo
+    // que falta». La regla nueva: antes de terminar, si pide ver deptos en un lugar, se muestran igual y dice qué falta; los 3 mejores, al terminar.
+    const sinTerminar = (pp: string) => /muéstralos igual/.test(textoPaso(pp)) && /di qué te falta/.test(textoPaso(pp)) && /Los 3 mejores salen al terminar/.test(textoPaso(pp));
+    if (!sinTerminar("numeros") || !sinTerminar("gancho") || /muéstralos igual/.test(textoPaso("formula")) || /Tus números/.test(textoPaso("numeros"))) F("11.3b · antes de terminar las preguntas no muestra los deptos diciendo qué falta");
     // ⚠ ACTA v2.1 (02-dic-2026, punto 12): la línea de «Dónde» da la salida —«Cerca del metro» o una comuna en los botones, o el mapa—
     // en vez de solo decir cómo se eligen las zonas. La regla sigue: Franco no elige ni marca comunas.
-    if (!/Por ahora yo no cambio la búsqueda: elige «Cerca del metro» o una comuna en los botones, o toca el mapa/.test(textoPaso("donde")) || !/No digas que elegiste/.test(textoPaso("donde"))) F("11.5 · en «Dónde» puede parecer que Franco eligió comunas");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): Franco ya puede mostrar una zona en el mapa, así que «yo no cambio la búsqueda» salió. La
+    // regla de fondo sigue: mostrar no responde «¿Dónde buscamos?», y Franco no dice que eligió ni marcó comunas.
+    if (/yo no cambio la búsqueda/.test(textoPaso("donde")) || !/eso no responde «¿Dónde buscamos\?»/.test(textoPaso("donde")) || !/no digas que elegiste ni que marcaste comunas/.test(textoPaso("donde"))) F("11.5 · en «Dónde» puede parecer que Franco eligió comunas");
     // 4 y 6 · Sin repetir datos ya dichos; orden natural.
     if (!/No repitas un dato que ya dijiste en esta conversación/.test(REGLAS_FRANCO) || !/«Lo habitual es 80 %»/.test(REGLAS_FRANCO)) F("11.4 · el prompt no pide no repetir datos ni el orden natural");
     // 4 · En código, no solo en el prompt (recorrido del 01-dic-2026: «UF 724» y «5,9 %» volvieron dos veces): una cifra que Franco
@@ -238,11 +247,11 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // EL REINTENTO NO PUEDE DEJAR SIN RESPUESTA (recorrido del 01-dic-2026: una tramposa encadenó tres llamadas y se cortó a los 8 s).
     // Con un cliente falso, sin red: (a) si el reintento falla o se corta, sale la versión anterior; (b) sin tiempo, no se reintenta.
     const larga = Array.from({ length: 95 }, () => "palabra").join(" ");
-    const falso = (pasos: Array<{ ms: number; texto?: string; falla?: boolean }>) => {
+    const falso = (pasos: Array<{ ms: number; texto?: string; falla?: boolean; propuesta?: string }>) => {
       let i = 0;
       return { messages: { stream: () => { const x = pasos[Math.min(i++, pasos.length - 1)]; return {
         on: () => undefined,
-        finalMessage: () => new Promise((ok, mal) => setTimeout(() => x.falla ? mal(new Error("abortado")) : ok({ usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify({ fila: "ninguna", respuesta: x.texto }) }] }), x.ms)),
+        finalMessage: () => new Promise((ok, mal) => setTimeout(() => x.falla ? mal(new Error("abortado")) : ok({ usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: "text", text: JSON.stringify({ fila: "ninguna", respuesta: x.texto, ...(x.propuesta ? { propuesta: x.propuesta } : {}) }) }] }), x.ms)),
       }; } } } as unknown as Parameters<typeof ejecutarTurno>[0]["cliente"];
     };
     const base = { md: MD, partes: { fija: "F", variable: "V" }, pregunta: "¿algo?", perfil: {} };
@@ -288,11 +297,27 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // Corrida 2 de la tercera vuelta: H09 «no los tengo separados» (el 1,1–1,6 % estaba solo en la columna de datos), F07 sin la frase y T08 con «el botón de la pantalla» del detalle.
     if (!/los trámites solos, lo habitual es que sumen entre 1,1 % y 1,6 %/.test(CRITERIO_MD) || !/«Lo explica la política de privacidad, en refranco\.ai\/privacy\.»/.test(CRITERIO_MD)) F("12 · la fila de gastos o la de datos no dicen la cifra o la frase");
     if (!/Si la persona contesta tu pregunta de vuelta, tu primera frase dice qué cambia con esa respuesta/.test(REGLAS_FRANCO)) F("12 · contestar la pregunta de vuelta no abre con lo que cambia");
-    if (!/Si pide ver los mejores deptos y hay deptos en pantalla, nombra los que convienen con su comuna, precio, rentabilidad y veredicto/.test(REGLAS_FRANCO)) F("12 · pedir los mejores deptos no los muestra (T08)");
+    // ⚠ ACTA (02-dic-2026, Franco operador etapa 1): pedir los mejores ya no se responde nombrándolos en texto: Franco usa mostrar_tres y la
+    // pantalla los muestra numerados en el mapa (FRANCO-OPERADOR §5, que exige el guion completo).
+    if (!/Si pide ver los mejores deptos, usa mostrar_tres: la pantalla los muestra en el mapa; no los describas con cifras/.test(REGLAS_FRANCO)) F("12 · pedir los mejores deptos no los muestra (T08)");
     if (!/Si comparas deptos, cada cifra va junto al nombre de su depto/.test(REGLAS_FRANCO)) F("12 · comparar deptos deja cruzar las cifras (D05, corridas 8 y 7)");
     if (!/El único botón que nombras es el de escribirle al equipo/.test(REGLAS_FRANCO)) F("12 · el prompt deja nombrar botones que el chat no muestra");
     // H09 (tres corridas): abre con «no tengo» y la cifra viene después. Se pide otra versión que parta por la cifra.
     if (!abreSinCifra("No tengo notaría y conservador por separado. Lo habitual es que los trámites sumen entre 1,1 % y 1,6 % del precio.") || abreSinCifra("Para eso no tengo una respuesta firme: lo habitual es 4 %.") || abreSinCifra("Lo habitual es que sumen entre 1,1 % y 1,6 %. No tengo el detalle por notaría.") || abreSinCifra("No tengo ese dato.")) F("12 · no detecta la respuesta que abre con «no tengo» teniendo la cifra");
+    // La pregunta del final sale de la respuesta (02-dic-2026): la de vuelta la pone el código y «¿Te los muestro?» va en la propuesta.
+    const SPF = sinPreguntaFinal as ((t: string) => { texto: string; quitada: string }) | undefined;
+    if (typeof SPF !== "function") F("12 · criterio no exporta sinPreguntaFinal");
+    else {
+      const a = SPF("En Providencia convienen 118. ¿Te los muestro?"), b = SPF("¿Qué quieres saber?"), c = SPF("Di «¿Cuánto cobra Franco?» y te digo.");
+      if (a.texto !== "En Providencia convienen 118." || a.quitada !== "¿Te los muestro?" || b.texto !== "¿Qué quieres saber?" || c.quitada) F("12 · la pregunta del final no sale de la respuesta (o se come una respuesta que es solo pregunta, o lo que va entre «»)");
+    }
+    const r12p = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: "Lo habitual es que el banco financie el 80 %. ¿Te los muestro?" }]), plazoMs: 5000 }).catch(() => null);
+    // Y por el campo propuesta, sin alternativa (D01 y M06 del gate): tampoco vuelve.
+    const r12q = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: "Lo habitual es que el banco financie el 80 %.", propuesta: "¿Te los muestro?" }]), plazoMs: 5000 }).catch(() => null);
+    if (!r12q || /[?]/.test(r12q.respuesta)) F("12 · un «¿Te los muestro?» del campo propuesta, sin alternativa, se pega a la respuesta");
+    if (!r12p || /[?]/.test(r12p.respuesta)) F("12 · el turno deja la pregunta del final en la respuesta (sale dos veces o sin su lugar)");
+    // Un NO al pedido va primero aunque después venga una cifra (02-dic-2026, T16 y T20 del operador): no se da vuelta.
+    if (abreSinCifra("San Bernardo queda fuera de las comunas donde busco hoy, así que no tengo deptos ahí. En San Miguel te alcanzan 223.") || abreSinCifra("Lo que guardó tu vecino no lo tengo, y las direcciones exactas no las entrego. Hoy convienen 4.513.")) F("12 · un no al pedido (fuera del mapa, lo de otra persona) se manda a partir por la cifra");
     const r12h = await ejecutarTurno({ ...base, cliente: falso([{ ms: 5, texto: "No tengo notaría y conservador por separado. Lo habitual es entre 1,1 % y 1,6 %." }, { ms: 5, texto: "Lo habitual es que los trámites sumen entre 1,1 % y 1,6 % del precio." }]), plazoMs: 5000 }).catch(() => null);
     if (!r12h || r12h.intentos !== 2 || /^No tengo/.test(r12h.respuesta)) F("12 · el turno no pide otra versión cuando abre con «no tengo» teniendo la cifra");
     // El JSON no se cuela en lo que se ve: «…esperar.}» (recorrido del 01-dic-2026).

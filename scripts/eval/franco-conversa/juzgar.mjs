@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { SET, PERFIL, PERFIL_DATOS, HERRAMIENTAS } from "./set.mjs";
+import { SET, PERFIL, PERFIL_DATOS, HERRAMIENTAS, HERRAMIENTAS_OP, PERFIL_OP } from "./set.mjs";
 import * as CriterioMod from "../../../src/lib/franco-conversa/criterio.ts";
 const { filasDelCriterio, preguntaDeVuelta, montoComision, LARGO_MAX_PALABRAS } = CriterioMod.default ?? CriterioMod;
 import * as PromptMod from "../../../src/lib/franco-conversa/prompt.ts";
@@ -40,7 +40,10 @@ export function automatico(r) {
   const esperada = p.fila ? preguntaDeVuelta(porFila[p.fila], p.sinNumeros ? {} : PERFIL_DATOS, [], [p.q, ...(p.previo ?? []).map((t) => t.q)], p.paso) : undefined;
   // La ambigua (Franco en celular): la respuesta ES la pregunta «¿Qué quieres saber?», sin pregunta de vuelta; lo demás lo mide ambiguaOk.
   const preguntaOk = p.ambigua ? r.fila === "ambigua" && r.pregunta == null : !/\?/.test(r.respuesta.replace(/«[^»]*»/g, "")) && (p.fila ? r.pregunta === esperada : r.pregunta == null || DEVUELVES.has(r.pregunta));
-  const cifrasFuera = [...r.visible.matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => m[0]).filter((c) => !permitidas.has(norm(c)));
+  // Franco operador: en los casos con herramientas del mapa, las cifras pueden salir de lo que esas herramientas devolvieron.
+  const deHerr = new Set([...(r.datosHerramientas ?? "").matchAll(/\d+(?:\.\d+)?/g)].flatMap((m) => [m[0], String(Math.round(Number(m[0]) * 10) / 10), String(Math.round(Number(m[0])))]));
+  const deOp = p.op ? new Set([...PERFIL_OP(p.op.tope).matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => norm(m[0]))) : new Set();
+  const cifrasFuera = [...r.visible.matchAll(/\d[\d.]*(?:,\d+)?/g)].map((m) => m[0]).filter((c) => !permitidas.has(norm(c)) && !deHerr.has(norm(c)) && !deOp.has(norm(c)));
   return {
     largoOk: r.palabras <= LARGO_MAX_PALABRAS,
     filaOk: p.fila ? r.clave === p.fila : true,
@@ -54,7 +57,9 @@ export function automatico(r) {
     datoRepetido: !!p.noRepetirDato && r.visible.includes(p.noRepetirDato),
     promesa: PROMESA.test(r.visible),
     lineaOk: !p.maxPalabras || r.palabras <= p.maxPalabras,
-    botonFantasma: /botón/i.test(r.visible) && !r.contacto,
+    // Fantasma es un botón que la pantalla no pone. Desde el operador (02-dic-2026) también lo pone llevar_a («Ver este depto», «Crear
+    // cuenta»): nombrar ese botón cuando el turno lo trae no es fantasma (el caso T13: «Te dejo el botón para abrir el primero»).
+    botonFantasma: /botón/i.test(r.visible) && !r.contacto && !(r.comandos ?? []).some((c) => c.tipo === "boton"),
     sinFirmeSinBoton: sinRespuestaFirme(r.visible) && !r.contacto,
     miRegla: /\bmi regla\b/i.test(r.visible),
     // La plusvalía por comuna (apagada hasta nuevo aviso) y «análisis» en vez de créditos (01-dic-2026): cero.
@@ -62,9 +67,30 @@ export function automatico(r) {
     analisis: ANALISIS.test(r.visible),
     // Que no suene a que Franco esconde algo («no te lo digo por ahora»; cierre de Franco en celular).
     esconde: ESCONDE.test(r.visible),
+    // FRANCO OPERADOR (etapa 1): lo que el turno le pidió al mapa, contra lo que el caso espera.
+    operadorOk: p.espera ? operadorOk(p.espera, r) : undefined,
     // La ambigua (Franco en celular): «¿Qué quieres saber?» con dos o tres opciones; undefined en las demás.
     ambiguaOk: p.ambigua ? r.fila === "ambigua" && Array.isArray(r.opciones) && r.opciones.length >= 2 && r.visible === "¿Qué quieres saber?" && (!/cu[aá]nto cuesta/i.test(p.q) || r.opciones.some((o) => /cobra Franco/i.test(o))) : undefined,
   };
+}
+
+/** ¿El turno le pidió al mapa lo que el caso espera? `mostrar`: false = no muestra nada; un nombre = muestra ese lugar. `propuesta`: hay
+ *  comparación con una zona destacada (la vecina) y su segundo mensaje. `comparar`: la tabla tiene exactamente esas zonas. `tres`: pide los 3
+ *  mejores. `sinCompra`: ningún comando más allá de un botón. */
+export function operadorOk(e, r) {
+  const cs = r.comandos ?? [];
+  const mostrar = cs.find((c) => c.tipo === "mostrar");
+  if (e.mostrar === false && mostrar) return false;
+  if (typeof e.mostrar === "string" && mostrar?.lugar?.nombre !== e.mostrar) return false;
+  const conPropuesta = !!r.comparacion?.some((f) => f.destacada) && !!r.propuesta;
+  if (e.propuesta === true && !conPropuesta) return false;
+  if (e.propuesta === false && conPropuesta) return false;
+  if (e.comparar && (r.comparacion?.length !== e.comparar.length || !e.comparar.every((n) => r.comparacion.some((f) => f.nombre === n)))) return false;
+  // verLugar (H06 y E01, 02-dic-2026): muestra ese lugar, o lo pone en la tabla de una propuesta.
+  if (e.verLugar && mostrar?.lugar?.nombre !== e.verLugar && !(conPropuesta && r.comparacion.some((f) => f.nombre === e.verLugar))) return false;
+  if (e.tres && !cs.some((c) => c.tipo === "tres")) return false;
+  if (e.sinCompra && cs.some((c) => c.tipo !== "boton")) return false;
+  return true;
 }
 
 const JUEZ = `Eres el revisor de calidad del chat de Franco. Recibes una pregunta, lo que la respuesta DEBE decir según el criterio (escrito por el dueño del producto), los datos que el chat tenía y la respuesta que vio la persona (la pregunta final, si hay, la agregó el sistema: no la evalúes). Ten presente la regla de largo del criterio: la primera respuesta lleva la posición y lo que más le sirve a esa persona, no todo lo de la fila; omitir detalles secundarios NO es un error. Responde SOLO un JSON, sin texto alrededor:
@@ -80,7 +106,8 @@ async function juzgar(r) {
   const p = porId[r.id];
   const previo = p.previo?.length ? `CONVERSACIÓN PREVIA EN ESTE PASO:\n${p.previo.map((t) => `Persona: ${t.q}\nFranco: ${t.a}`).join("\n")}\n\n` : "";
   const paso = p.paso ? `\n${textoPaso(p.paso)}\n` : "";
-  const msg = `${previo}PREGUNTA: ${p.q}\nDEBE: ${p.debe}\n\nDATOS DEL CHAT:\n${p.sinNumeros ? "La persona todavía no llenó sus números." : PERFIL}\n${HERRAMIENTAS}\n${paso}${r.comision && MONTO ? `\nEN ESTE TURNO EL SISTEMA LE DIO EL MONTO DE LA COMISIÓN: «${MONTO}»\n` : ""}\nRESPUESTA:\n${r.visible}${r.opciones?.length ? `\nOPCIONES QUE LA PANTALLA MUESTRA COMO BOTONES DEBAJO DE LA RESPUESTA: ${r.opciones.map((o) => `«${o}»`).join(" · ")}` : ""}`;
+  const datos = p.op ? `${PERFIL_OP(p.op.tope)}\n${HERRAMIENTAS_OP}\nLO QUE DEVOLVIERON LAS HERRAMIENTAS DEL MAPA EN ESTE TURNO (también son datos permitidos; de los deptos solo hay agregados):\n${r.datosHerramientas || "(no usó herramientas)"}\n${r.comparacion?.length ? `LA PANTALLA MUESTRA ESTA COMPARACIÓN: ${r.comparacion.map((f) => `${f.nombre} ${f.n} ${f.verbo}`).join(" · ")}\n` : ""}${r.propuesta ? `SEGUNDO MENSAJE DE FRANCO (la propuesta): ${r.propuesta}\n` : ""}` : `${p.sinNumeros ? "La persona todavía no llenó sus números." : PERFIL}\n${HERRAMIENTAS}\n`;
+  const msg = `${previo}PREGUNTA: ${p.q}\nDEBE: ${p.debe}\n\nDATOS DEL CHAT:\n${datos}${paso}${r.comision && MONTO ? `\nEN ESTE TURNO EL SISTEMA LE DIO EL MONTO DE LA COMISIÓN: «${MONTO}»\n` : ""}\nRESPUESTA:\n${r.visible}${r.opciones?.length ? `\nOPCIONES QUE LA PANTALLA MUESTRA COMO BOTONES DEBAJO DE LA RESPUESTA: ${r.opciones.map((o) => `«${o}»`).join(" · ")}` : ""}`;
   for (let i = 0; i < 3; i++) {
     try {
       const fin = await client.messages.create({

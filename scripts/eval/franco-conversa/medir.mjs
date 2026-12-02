@@ -7,7 +7,7 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
-import { SET, PERFIL, PERFIL_DATOS, PASO, HERRAMIENTAS } from "./set.mjs";
+import { SET, PERFIL, PERFIL_DATOS, PASO, HERRAMIENTAS, HERRAMIENTAS_OP, PERFIL_OP, UF_OP } from "./set.mjs";
 import * as CriterioMod from "../../../src/lib/franco-conversa/criterio.ts";
 // tsx carga el .ts como CommonJS: los nombres viven en el default.
 const { bloqueCriterio, filasDelCriterio, preguntaPorMonto, avisoComision, preguntaDeVuelta, armarRespuesta, palabras, LARGO_MAX_PALABRAS } = CriterioMod.default ?? CriterioMod;
@@ -30,6 +30,7 @@ const PARTES = partesSistema({ md: MD, herramientas: HERRAMIENTAS, perfil: PERFI
 const SIN_NUMEROS = "PERFIL DE LA PERSONA:\n- Todavía no llenó Tus números: no sabes su pie ni su renta. Si la respuesta depende de eso, dilo y sigue.";
 /** Las partes de un caso del set: el paso, el perfil y el hilo propios cuando los trae (los casos H, 01-dic-2026). */
 export function partesDe(p) {
+  if (p.op) return partesSistema({ md: MD, herramientas: HERRAMIENTAS_OP, perfil: PERFIL_OP(p.op.tope), paso: textoPaso(p.paso ?? "cierre"), historial: p.previo ?? [] });
   if (!p.previo && !p.paso && !p.sinNumeros && !p.extra) return PARTES;
   return partesSistema({ md: MD, herramientas: p.extra ? `${HERRAMIENTAS}\n${p.extra}` : HERRAMIENTAS, perfil: p.sinNumeros ? SIN_NUMEROS : PERFIL, paso: p.paso ? textoPaso(p.paso) : PASO, historial: p.previo ?? [] });
 }
@@ -51,8 +52,31 @@ const { ejecutarTurno } = TurnoMod.default ?? TurnoMod;
 /** Un turno completo: EL MISMO de la ruta del chat (src/lib/franco-conversa/turno.ts). */
 export async function turno(m, p) {
   const t0 = performance.now();
-  const r = await ejecutarTurno({ cliente: client, md: MD, partes: partesDe(p), pregunta: p.q, perfil: p.sinNumeros ? {} : PERFIL_DATOS, yaHechas: p.hechas ?? [], yaDicho: (p.previo ?? []).map((t) => t.a), modelo: m.id, paso: p.paso });
-  return { ...r, costo: r.costoUSD, ms: performance.now() - t0 };
+  // FRANCO OPERADOR (etapa 1): los casos con `op` corren con las herramientas del mapa sobre el universo real (solo lectura) y guardan lo
+  // que las herramientas le devolvieron al modelo (`datosHerramientas`), que el juez acepta como fuente de cifras.
+  const op = p.op ? await ctxOperador(p) : null;
+  const visto = [];
+  const cliente = op ? { messages: { stream: (params, o) => { visto.push(params); return client.messages.stream(params, o); } } } : client;
+  const r = await ejecutarTurno({ cliente, md: MD, partes: partesDe(p), pregunta: p.q, perfil: p.sinNumeros ? {} : PERFIL_DATOS, yaHechas: p.hechas ?? [], yaDicho: (p.previo ?? []).map((t) => t.a), modelo: m.id, paso: p.op ? (p.paso ?? "cierre") : p.paso, ...(op ? { herramientas: { ctx: op }, plazoMs: 12_000 } : {}) });
+  const ultimo = visto.at(-1)?.messages ?? [];
+  const datosHerramientas = ultimo.flatMap((x) => (Array.isArray(x.content) ? x.content : [])).filter((b) => b.type === "tool_result").map((b) => (typeof b.content === "string" ? b.content : JSON.stringify(b.content))).join("\n");
+  return { ...r, costo: r.costoUSD, ms: performance.now() - t0, ...(op ? { datosHerramientas } : {}) };
+}
+
+let universoOp = null;
+/** El contexto de las herramientas para un caso del operador: el universo real de la asesoría (una vez), la UF de la prueba y el perfil. */
+async function ctxOperador(p) {
+  if (!universoOp) {
+    const S = await import("../../../src/lib/asesoria/servidor.ts");
+    universoOp = await (S.default ?? S).universoAsesoria();
+  }
+  const respondidas = p.op.respondidas ?? ["experiencia", "tipoRenta", "renta", "compra", "edad", "pie", "plataPie", "financiamiento", "deudas", "preaprobado", "donde", "plata"];
+  const FALTAN = [["renta", "su renta"], ["edad", "su edad"], ["pie", "su pie"], ["deudas", "sus deudas"]];
+  return {
+    universo: universoOp, uf: UF_OP, perfil: p.op.tope ? { topeUF: p.op.tope, plazo: 30 } : null,
+    faltan: FALTAN.filter(([k]) => !respondidas.includes(k)).map(([, t]) => t), vista: null, propuestas: [],
+    guionCompleto: (p.paso ?? "cierre") === "cierre", respondidas, tresVistos: !!p.op.tresVistos, sinCuenta: false,
+  };
 }
 
 async function enTandas(items, n, f) {
