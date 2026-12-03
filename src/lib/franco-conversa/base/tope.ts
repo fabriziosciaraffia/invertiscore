@@ -10,7 +10,8 @@ import { plazoDeEdad } from "@/lib/asesoria/capacidad";
 import type { PlazoMascara } from "@/lib/asesoria/aporte";
 import { SUPUESTOS, type ClaveSupuesto } from "./supuestos";
 
-export interface PerfilTope { rentaCLP?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; financiamiento?: Financiamiento }
+/** `renta2CLP`: la renta de quien complementa (0 si «ganamos 4» ya la incluye); su tipo, supuesto con contrato si no lo dijo. */
+export interface PerfilTope { rentaCLP?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; financiamiento?: Financiamiento; renta2CLP?: number; tipoRenta2?: TipoRenta }
 export interface Tope { tipo: "estimado" | "afinado"; uf: number; limita: "pie" | "renta" | "deudas"; plazo: PlazoMascara; supuestos: ClaveSupuesto[] }
 
 const abajo10 = (x: number) => Math.max(0, Math.floor(x / 10) * 10);
@@ -27,7 +28,9 @@ export function calcularTope(p: PerfilTope, cfg: { tasaPct: number; uf: number }
   const financiamiento = p.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
   const deudas = p.deudasCLP ?? SUPUESTOS.deudasCLP;
   const plazoRegla = p.edad == null ? SUPUESTOS.plazoAnios : plazoDeEdad(p.edad);
-  const cr = creditoPorRentaRegla({ rentaCLP: p.rentaCLP, tipoRenta, otrasCuotasCLP: deudas, plazoAnios: plazoRegla, tasaPct: cfg.tasaPct, uf: cfg.uf });
+  // Complementar renta: las dos rentas, cada una con su tipo (el de la segunda, supuesto si no lo dijo).
+  const rentas = p.renta2CLP != null && p.renta2CLP > 0 ? [{ rentaCLP: p.rentaCLP, tipoRenta }, { rentaCLP: p.renta2CLP, tipoRenta: p.tipoRenta2 ?? (SUPUESTOS.tipoRenta as TipoRenta) }] : undefined;
+  const cr = creditoPorRentaRegla({ rentaCLP: p.rentaCLP, tipoRenta, rentas, otrasCuotasCLP: deudas, plazoAnios: plazoRegla, tasaPct: cfg.tasaPct, uf: cfg.uf });
   const t = topesDeCompra({ pieUF: p.pieUF, creditoUF: cr.creditoUF, camino: CAMINO_DE_HOY, piePct: piePctDe(financiamiento) });
   const supuestos: ClaveSupuesto[] = [];
   if (p.edad == null) supuestos.push("edad");

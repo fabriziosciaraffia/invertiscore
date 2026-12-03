@@ -11,13 +11,15 @@
 import type { TipoRenta } from "@/lib/tope/regla";
 import type { FiltroZona } from "./comandos";
 import type { ClaveDato, EstadoConversacion, Opcion } from "./estado";
-import { buscarLugar, normal, type Lugar } from "./zona";
+import { buscarBarrio, buscarLugar, normal, type Lugar } from "./zona";
 import { miles } from "./plantillas";
 
 export interface Clasificacion {
   /** Tocó (o escribió tal cual) una de las opciones en pantalla. */
   opcion?: Opcion;
-  datos: { renta?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta };
+  datos: { renta?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; compra?: "solo" | "dos"; renta2?: number };
+  /** Habló de un barrio (corrección 2 de la pasada del 03-dic-2026): uno conocido, con su estación y su comuna, o uno que no conoce. */
+  barrio?: NonNullable<ReturnType<typeof buscarBarrio>>;
   /** El pie se dijo en pesos (el acuse lo traduce a UF). */
   piePesos?: boolean;
   /** Corrige un dato que ya había dado. */
@@ -104,9 +106,22 @@ function clausulas(t: string): string[] {
     .map((x) => x.trim()).filter(Boolean);
 }
 
+/** Los montos dichos con palabras (pasada del 03-dic-2026): «un palo y medio» → «1,5 palos», «dos millones» → «2 millones», «medio palo»
+ *  → «0,5 palos». Solo con palos o millones: «un depto» no es un número. */
+const PALABRA_NUMERO: Record<string, number> = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
+export function numerosEnPalabras(t: string): string {
+  return t
+    .replace(/\bmedio (palo|millon)\b/g, "0,5 $1")
+    .replace(/\b(un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+) (palos?|millon(?:es)?)( y medio)?\b/g, (_, n: string, u: string, medio?: string) => {
+      const v = (PALABRA_NUMERO[n] ?? Number(n)) + (medio ? 0.5 : 0);
+      return `${String(v).replace(".", ",")} ${u}`;
+    })
+    .replace(/(^|[^\d,]) ?\b(palo|millon) y medio\b/g, "$1 1,5 $2");
+}
+
 export function clasificar(texto: string, e: EstadoConversacion, uf: number): Clasificacion {
   const out: Clasificacion = { datos: {} };
-  const todo = normal(texto).replace(/[¿¡]/g, "");
+  const todo = numerosEnPalabras(normal(texto).replace(/[¿¡]/g, ""));
   const sinPunt = todo.replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim();
   // 1 · Una opción en pantalla, escrita tal cual («2 dormitorios», «Ver Los Leones», «No tengo»).
   const op = e.opciones.find((o) => normal(o.texto).replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim() === sinPunt);
@@ -134,6 +149,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     // Lugar y filtro (valen también dentro de una pregunta: «en Ñuñoa cuánto cuestan?»).
     const bl = buscarLugar(limpia);
     if (bl?.lugar) { out.lugar = bl.lugar; usada = true; }
+    else if (!bl) { const br = buscarBarrio(limpia); if (br) { out.barrio = br; usada = true; } }
     else if (bl?.motivo === "fuera" || bl?.motivo === "otra_ciudad") { out.lugarFuera = { nombre: bl.nombre!, motivo: bl.motivo }; usada = true; }
     const md = limpia.match(/\b(\d)\s*(dorm\w*|piezas?|habitacion\w*)/);
     if (md) { out.filtro = { ...out.filtro, dormitorios: [Math.min(4, Number(md[1]))] }; usada = true; }
@@ -160,17 +176,28 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     const anos = limpia.match(/\b(\d{2})\s*anos\b/);
     if (anos && !/plazo|credito|hace/.test(limpia)) { out.datos.edad = Number(anos[1]); usada = true; continue; }
     if (/no tengo deudas|sin deudas|no pago deudas|ninguna deuda/.test(limpia) || (pide === "deudas" && /^(no|no tengo|ninguna|nada|0|cero)$/.test(limpia))) { out.datos.deudasCLP = 0; usada = true; continue; }
+    // Complementar renta (agregado del 03-dic-2026): «con mi pareja», «complemento renta», «ganamos» (las dos rentas juntas), «compro solo».
+    const juntos = /\bganamos\b|\brecibimos\b|entre (los|las) dos/.test(limpia);
+    if (juntos || /\b(con mi (pareja|senora|esposa?|marido|polol[oa]|novi[oa]|conyuge|socio|hermano|hermana)|complemento renta|complementamos|complementar renta)\b/.test(limpia)) { out.datos.compra = "dos"; usada = true; }
+    else if (/\b(compro sol[oa]|yo sol[oa]|sol[oa] yo)\b/.test(limpia)) { out.datos.compra = "solo"; usada = true; }
     const m = montoEn(c.toLowerCase());
     if (m) {
       let clave: ClaveDato | null = null;
       if (/deuda|credito de consumo|tarjeta|pago .*al mes/.test(limpia)) clave = "deudas";
       else if (/\bpie\b|ahorr/.test(limpia)) clave = "pie";
-      else if (/gano|recibo|sueldo|renta|liquid|ingres/.test(limpia)) clave = "renta";
+      else if (pide === "renta2" && !juntos) clave = "renta2";
+      else if (/gano|ganamos|recibimos|recibo|sueldo|renta|liquid|ingres/.test(limpia)) clave = "renta";
       else if (corrigiendo && e.ultimoDato && ["renta", "pie", "deudas", "edad"].includes(e.ultimoDato)) clave = e.ultimoDato;
       else if (pide === "edad" && m.sinUnidad && m.n >= 18 && m.n <= 90) clave = "edad";
       else if (pide === "renta" || pide === "pie" || pide === "deudas") clave = pide;
+      // Un monto en UF sin otra pista es el pie (la renta no se dice en UF): «UF 1.500» mientras Franco pregunta si compra solo.
+      else if (m.uf) clave = "pie";
+      // Un monto en pesos con su unidad («3 millones», «25 palos») sin otra pista: bajo 10 millones es la renta del mes, desde ahí el pie.
+      // Antes se iba al modelo como duda (03-dic-2026).
+      else if (!m.sinUnidad && m.n * m.mult >= 300_000) clave = m.n * m.mult < 10_000_000 ? "renta" : "pie";
       if (clave === "edad") out.datos.edad = Math.round(m.n);
-      else if (clave === "renta") out.datos.renta = rentaDe(m, uf);
+      else if (clave === "renta") { out.datos.renta = rentaDe(m, uf); if (juntos) out.datos.renta2 = 0; }
+      else if (clave === "renta2") out.datos.renta2 = rentaDe(m, uf);
       else if (clave === "deudas") out.datos.deudasCLP = deudasDe(m, uf);
       else if (clave === "pie") {
         const r = pieDe(m, uf);
@@ -179,10 +206,12 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
       }
       if (clave) {
         usada = true;
-        if (e.perfil[clave] != null && (corrigiendo || clave === e.ultimoDato)) out.corrige = [...(out.corrige ?? []), clave];
+        // Un pie que estaba en cero («no tengo pie») y llega con monto no se corrige: es el pie que podría juntar (sin_pie_minimo).
+        const sinPieAntes = clave === "pie" && (e.perfil.pie as { valor?: number } | null | undefined)?.valor === 0;
+        if (e.perfil[clave] != null && !sinPieAntes && (corrigiendo || clave === e.ultimoDato)) out.corrige = [...(out.corrige ?? []), clave];
       }
     }
-    if (!usada && !/^(y|oye|ya|bueno|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia)) out.duda = { texto: c0.trim(), sobre: sobreQue(limpia) };
+    if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia)) out.duda = { texto: c0.trim(), sobre: sobreQue(limpia) };
   }
   return out;
 }

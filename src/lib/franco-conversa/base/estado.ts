@@ -62,6 +62,8 @@ export interface EstadoConversacion {
   ultimoDato: ClaveDato | null;
   cuenta: boolean;
   turno: number;
+  /** La vista (lugar, filtro y tope) donde ya ofreció el respaldo (R8): el reloj no lo repite en la misma vista. */
+  respaldo?: string | null;
 }
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {
@@ -69,7 +71,7 @@ export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion 
     v: 1, modo: "libre", peldano: 1, peldanoMax: 1, perfil: {}, tope: null,
     mirando: { lugar: null, lugarFuente: null, filtro: {}, filtroFuente: null, deptoAbierto: null, tarjetasAbiertas: [], tres: [] },
     preguntaAbierta: null, opciones: [], propuestas: {}, noAlDato: false, afinarOfrecido: false, avisoOfrecido: null,
-    alternativasPropuestas: [], infoSeguidas: 0, ultimoDato: null, cuenta: !!o.cuenta, turno: 0,
+    alternativasPropuestas: [], infoSeguidas: 0, ultimoDato: null, cuenta: !!o.cuenta, turno: 0, respaldo: null,
   };
 }
 

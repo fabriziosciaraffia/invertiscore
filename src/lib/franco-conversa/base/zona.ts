@@ -4,9 +4,11 @@
 //   · LOS LUGARES: estaciones (lista del repo) y comunas (los límites del mapa). Una comuna del Gran Santiago fuera del mapa sale como
 //     «fuera»; una ciudad de otra región («Iquique»), como «otra_ciudad». Ni barrios ni calles.
 //   · UNA ZONA: cuántos convienen, cuántos le alcanzan (Comprar a su plazo bajo su tope), lo que rinde el típico y el precio mediano.
-//   · LA ALTERNATIVA: una vecina (misma línea a ≤ 8 estaciones, o comuna a ≤ 7 km), con el mismo filtro de la persona. Con tope, solo si
-//     la pedida tiene menos de 3 que le alcanzan y la vecina tiene 3 o más y rinde igual o más (o el doble y 0,3 puntos más). Sin tope,
-//     solo cuando la pedida no tiene ninguno que convenga. Nunca dos veces la misma.
+//   · LA ALTERNATIVA (corrección 3 de la pasada del 03-dic-2026): la zona MÁS CERCANA donde sí le alcanza (misma línea a ≤ 8 estaciones,
+//     o comuna a ≤ 7 km), con el mismo filtro, y la distancia dicha en simple («a 3 estaciones», «la comuna de al lado»). Primero la más
+//     cercana con 3 o más; si no hay, la más cercana con alguno. Lo que rinde ya no decide: se dice solo si es cierto. Sin tope, solo
+//     cuando la pedida no tiene ninguno que convenga. Nunca dos veces la misma. Todo el mapa es el último recurso (lo decide `decidir`).
+//   · LOS BARRIOS (corrección 2): Franco no busca por barrio, pero reconoce los conocidos y ofrece la estación más cercana y su comuna.
 // Lo fija el tier FRANCO-BASE.
 // ─────────────────────────────────────────────────────────────────────────────
 import { METRO_STATIONS } from "@/lib/metro-stations";
@@ -66,6 +68,38 @@ const POR_LINEA = (() => {
   }
   return m;
 })();
+
+/** Los barrios que Franco reconoce (para ofrecer la estación y la comuna; nunca busca por barrio). Coordenadas del centro del barrio. */
+export const BARRIOS: ReadonlyArray<{ nombre: string; alias: readonly string[]; lat: number; lng: number; comuna: string }> = [
+  { nombre: "Barrio Italia", alias: ["barrio italia"], lat: -33.4442, lng: -70.6233, comuna: "Providencia" },
+  { nombre: "Barrio Lastarria", alias: ["lastarria"], lat: -33.4375, lng: -70.64, comuna: "Santiago" },
+  { nombre: "Bellavista", alias: ["bellavista", "barrio bellavista"], lat: -33.432, lng: -70.634, comuna: "Providencia" },
+  { nombre: "Barrio Yungay", alias: ["yungay"], lat: -33.438, lng: -70.67, comuna: "Santiago" },
+  { nombre: "Barrio Brasil", alias: ["barrio brasil"], lat: -33.444, lng: -70.6625, comuna: "Santiago" },
+  { nombre: "Barrio República", alias: ["barrio republica"], lat: -33.452, lng: -70.665, comuna: "Santiago" },
+  { nombre: "Barrio Bellas Artes", alias: ["bellas artes", "parque forestal"], lat: -33.4362, lng: -70.6438, comuna: "Santiago" },
+  { nombre: "Barrio París-Londres", alias: ["paris londres", "paris-londres"], lat: -33.4445, lng: -70.651, comuna: "Santiago" },
+  { nombre: "Barrio Matta", alias: ["barrio matta"], lat: -33.46, lng: -70.639, comuna: "Santiago" },
+  { nombre: "Barrio Franklin", alias: ["barrio franklin"], lat: -33.472, lng: -70.647, comuna: "Santiago" },
+  { nombre: "Barrio El Golf", alias: ["el golf", "barrio el golf", "sanhattan"], lat: -33.4165, lng: -70.601, comuna: "Las Condes" },
+  { nombre: "Barrio Suecia", alias: ["barrio suecia"], lat: -33.4232, lng: -70.6105, comuna: "Providencia" },
+  { nombre: "Pedro de Valdivia Norte", alias: ["pedro de valdivia norte"], lat: -33.4215, lng: -70.6205, comuna: "Providencia" },
+  { nombre: "Plaza Ñuñoa", alias: ["plaza nunoa", "plaza de nunoa"], lat: -33.456, lng: -70.5975, comuna: "Ñuñoa" },
+];
+/** Un barrio conocido en la frase, con su estación más cercana (a menos de 1 km) y su comuna; o, si habla de un barrio que no conoce,
+ *  `desconocido` con el nombre que dijo. null si no habla de un barrio. */
+export function buscarBarrio(texto: string): { barrio: string; estacion: Lugar | null; comuna: Lugar | null } | { desconocido: string } | null {
+  const q = normal(texto ?? "");
+  const b = BARRIOS.find((x) => x.alias.some((a) => contiene(q, a)));
+  if (b) {
+    const m = metroCercano(b.lat, b.lng);
+    const est = m ? ESTACIONES.find((x) => x.nombre === m.nombre && x.operando) : undefined;
+    const com = COMUNAS.comunas.find((c) => c.n === b.comuna);
+    return { barrio: b.nombre, estacion: est ? lugarEstacion(est) : null, comuna: com ? lugarComuna(com) : null };
+  }
+  const d = q.match(/\b(?:barrio|sector|villa|poblacion)\s+([a-z][a-z ]{2,30}?)(?=$|[.,;!?]| y | con | que | para | donde )/);
+  return d ? { desconocido: d[1].trim().split(" ").map((w) => (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ") } : null;
+}
 
 const lugarEstacion = (e: EstacionAgrupada): Lugar => ({ tipo: "estacion", nombre: e.nombre, lat: e.lat, lng: e.lng, operando: e.operando });
 const lugarComuna = (c: { n: string; e: [number, number] }): Lugar => ({ tipo: "comuna", nombre: c.n, lat: c.e[0], lng: c.e[1] });
@@ -150,22 +184,50 @@ export function vecinas(l: Lugar): Lugar[] {
 
 export const nDe = (z: Zona) => z.leAlcanzan ?? z.convienen;
 
-/** ¿Hay otra zona que proponer? Una sola vecina, con el filtro de la persona; nunca una que ya se propuso. */
+/** ¿Hay otra zona que proponer? La más cercana donde sí hay (con tope: donde le alcanza), con el filtro de la persona; primero la más
+ *  cercana con 3 o más, si no la más cercana con alguno. Nunca una que ya se propuso. */
 export function alternativa(universo: readonly Candidato[], pedida: Zona, perfil: PerfilZona | null, uf: number, yaPropuestas: readonly string[]): Zona | null {
   if (!pedida.lugar) return null;
-  const nPed = nDe(pedida);
-  if (!perfil && nPed > 0) return null;
+  if (!perfil && nDe(pedida) > 0) return null;
+  let conAlguno: Zona | null = null;
   for (const v of vecinas(pedida.lugar)) {
     if (yaPropuestas.includes(v.nombre)) continue;
     const z = medirZona(universo, v, perfil, pedida.filtro, uf);
-    if (!perfil) { if (z.convienen >= UMBRAL_POCOS) return z; continue; }
-    if (z.rindePct == null) continue;
-    const gana = nPed < UMBRAL_POCOS
-      ? nDe(z) >= UMBRAL_POCOS && (pedida.rindePct == null || z.rindePct >= pedida.rindePct)
-      : pedida.rindePct != null && nDe(z) >= 2 * nPed && z.rindePct >= pedida.rindePct + PASO_RINDE_PROPONER;
-    if (gana) return z;
+    const n = nDe(z);
+    if (n >= UMBRAL_POCOS) return z;
+    if (n > 0 && !conAlguno) conAlguno = z;
   }
-  return null;
+  return conAlguno;
+}
+
+/** ¿Rinde parecido? Solo se dice si es cierto: las dos con lo que rinde el típico y la vecina igual o a menos de 0,3 puntos. */
+export const rindeParecido = (pedida: Zona, v: Zona): boolean =>
+  pedida.rindePct != null && v.rindePct != null && v.rindePct >= pedida.rindePct - PASO_RINDE_PROPONER;
+
+const LADO_M = 200;
+const anillos = (n: string): number[][] => ((COMUNAS.comunas.find((c) => c.n === n) as unknown as { a?: number[][] } | undefined)?.a ?? []);
+const colindan = new Map<string, boolean>();
+/** Dos comunas son vecinas de verdad si sus bordes se tocan (algún vértice a menos de 200 m de otro). */
+export function comunasColindan(a: string, b: string): boolean {
+  const k = [a, b].sort().join("|");
+  const ya = colindan.get(k);
+  if (ya != null) return ya;
+  const pa = anillos(a).flatMap((r) => r.reduce<Array<{ lat: number; lng: number }>>((o, x, i) => (i % 2 ? o : [...o, { lat: x, lng: r[i + 1] }]), []));
+  const pb = anillos(b).flatMap((r) => r.reduce<Array<{ lat: number; lng: number }>>((o, x, i) => (i % 2 ? o : [...o, { lat: x, lng: r[i + 1] }]), []));
+  const r = pa.some((x) => pb.some((y) => Math.abs(x.lat - y.lat) < 0.003 && Math.abs(x.lng - y.lng) < 0.003 && distanciaM(x, y) <= LADO_M));
+  colindan.set(k, r);
+  return r;
+}
+/** La distancia en simple: «a 3 estaciones», «a una estación», «la comuna de al lado», «a unos 5 km». */
+export function distanciaSimple(desde: Lugar, hasta: Lugar): string {
+  if (desde.tipo === "estacion" && hasta.tipo === "estacion") {
+    const a = ESTACIONES.find((x) => x.nombre === desde.nombre), b = ESTACIONES.find((x) => x.nombre === hasta.nombre);
+    const n = a && b && a.linea === b.linea ? Math.abs(a.pos - b.pos) : null;
+    if (n === 1) return "a una estación";
+    if (n != null) return `a ${n} estaciones`;
+  }
+  if (desde.tipo === "comuna" && hasta.tipo === "comuna" && comunasColindan(desde.nombre, hasta.nombre)) return "la comuna de al lado";
+  return `a unos ${Math.max(1, Math.round(distanciaM(desde, hasta) / 1000))} km`;
 }
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");

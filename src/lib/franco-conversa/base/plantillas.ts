@@ -17,6 +17,14 @@ export const pct = (x: number): string => `${(Math.round(x * 10) / 10).toLocaleS
 /** «cerca de Manquehue» → «Cerca de Manquehue». */
 export const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
 const lista = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+/** El número con su verbo, en singular cuando es uno (corrección 6 de la pasada del 03-dic-2026): «te alcanza 1», «te alcanzan 4». */
+export const alc = (n: number) => (n === 1 ? "te alcanza 1" : `te alcanzan ${miles(n)}`);
+const conv = (n: number) => (n === 1 ? "conviene 1" : `convienen ${miles(n)}`);
+const losMuestro = (n: number) => (n === 1 ? "¿Te lo muestro?" : "¿Te los muestro?");
+/** «que se pagan solos» → «que se paga solo» cuando es uno. */
+const etiq = (e: string, n: number) => (n === 1 ? String(e ?? "").replace("que se pagan solos", "que se paga solo") : String(e ?? ""));
+/** La zona como sujeto de una frase: «en Providencia que se pagan solos» → «en Providencia, entre los que se pagan solos,». */
+const zonaFrase = (e: string) => String(e ?? "").replace(/ que se pagan solos/, ", entre los que se pagan solos,").replace(/ bajo UF ([\d.]+)/, ", bajo UF $1,").replace(/,,/g, ",");
 const p = (paso: boolean, ...variantes: Array<(d: D) => string>): Plantilla => ({ paso, variantes });
 
 /** Las preguntas del guion de quien toca «Empezar»: los textos de hoy (src/lib/asesoria/recorrido.ts › PREGUNTAS), sin variantes. */
@@ -69,6 +77,7 @@ export const PLANTILLAS = {
   pedir_pie: p(true, () => "¿Y cuánto tienes hoy para el pie?", () => "¿Cuánto tienes hoy para el pie?"),
   pedir_edad: p(true, () => "¿Qué edad tienes?", () => "¿Cuántos años tienes?"),
   pedir_deudas: p(true, () => "¿Pagas deudas al mes?", () => "¿Pagas alguna deuda al mes?"),
+  pedir_pie_otro: p(true, () => "¿Cuánto podrías juntar para el pie?"),
   pedir_deudas_monto: p(true, () => "¿Cuánto pagas al mes en deudas?"),
   pedir_tipo_renta: p(true, () => "Te alcanza justo. Para confirmarlo: ¿recibes tus ingresos con contrato, con boletas o las dos?"),
   aclarar_monto: p(true, (d) => `¿Son ${d.a} o ${d.b}?`),
@@ -87,13 +96,19 @@ export const PLANTILLAS = {
   sin_pie_nuevos_otra: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado. ${cap(d.donde)} no hay nuevos con pie en cuotas; ${d.otra} hay ${miles(d.n)}. ¿Te los muestro?`),
   nuevos_mostrados: p(true, (d) => `Te muestro los ${miles(d.n)}. Toca uno para ver su pie en cuotas, o pregúntame por cualquiera.`),
   sin_pie: p(true, () => "Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa. Si juntas algo de pie, te digo cuáles te alcanzan."),
+  /** Sin pie y sin nuevos (corrección final de la pasada): el pie mínimo con que le alcanza algo, y dos salidas con un paso. */
+  sin_pie_minimo: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa. Con unas UF ${miles(d.uf)} de pie ya ${alc(d.n)} ${d.donde}. ¿Podrías juntar eso?`),
+  /** Sin pie y sin renta: pide la renta para decirle con cuánto pie le alcanza. */
+  sin_pie_renta: p(true, () => "Sin pie, los usados no te alcanzan: piden el pie al contado. Dime cuánto recibes al mes, líquido, y te digo con cuánto pie te alcanza."),
 
   // ── Mostrar en el mapa ──
-  mostrar_zona: p(false, (d) => `${cap(d.donde)} convienen ${miles(d.n)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)} que convienen.`),
-  mostrar_zona_precio: p(false, (d) => `${cap(d.donde)} convienen ${miles(d.n)}.${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo.` : d.precio != null ? "." : ""}`),
-  mostrar_filtrado: p(false, (d) => `Quedan ${miles(d.n)} ${d.etiqueta}.`),
-  mostrar_alcanzan: p(false, (d) => `${cap(d.donde)} hay ${miles(d.n)} que convienen y te alcanzan.`, (d) => `${cap(d.donde)} te alcanzan ${miles(d.n)} de los que convienen.`),
-  mostrar_alcanzan_alt: p(false, (d) => `Te muestro los ${miles(d.n)}.`),
+  mostrar_zona: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)} que ${d.n === 1 ? "conviene" : "convienen"}.`),
+  mostrar_zona_precio: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}.${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo.` : d.precio != null ? "." : ""}`),
+  mostrar_filtrado: p(false, (d) => `${d.n === 1 ? "Queda" : "Quedan"} ${miles(d.n)} ${etiq(d.etiqueta, d.n)}.`),
+  mostrar_alcanzan: p(false, (d) => `${cap(zonaFrase(d.donde))} hay ${miles(d.n)} que ${d.n === 1 ? "conviene y te alcanza" : "convienen y te alcanzan"}.`, (d) => `${cap(zonaFrase(d.donde))} ${alc(d.n)} de los que convienen.`),
+  mostrar_alcanzan_alt: p(false, (d) => (d.n === 1 ? "Te lo muestro." : `Te muestro los ${miles(d.n)}.`)),
+  /** Pocos que le alcanzan y no hay 3 que proponer (corrección 1): abrir el que Franco miraría, o quitar el filtro. Nunca un punto muerto. */
+  pocos_abrir: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}${d.n === 1 ? "¿Te lo abro" : "¿Te abro el que yo miraría primero"}${d.filtro ? ", o quito el filtro para ver más" : ""}?`),
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
   ofrecer_filtros: p(true, () => "¿Filtro por otra cosa?"),
   filtro_mas_adelante: p(false, (d) => `Por ${d.que} todavía no puedo filtrar: ese detalle lo reviso cuando avanzas con un depto. Ahí leo su publicación completa y te lo confirmo.`),
@@ -103,14 +118,18 @@ export const PLANTILLAS = {
   // ── Lo que no hay ──
   fuera_otra_ciudad: p(true, (d) => `${d.nombre} no lo tengo: hoy busco solo en Santiago. ¿Te muestro alguna comuna o estación de acá?`),
   fuera_comuna: p(true, (d) => `${d.nombre} queda fuera de las comunas donde busco hoy. ¿Te muestro alguna comuna o estación cercana?`),
-  no_conozco_lugar: p(true, () => "Ese lugar no lo ubico: busco por estación de metro o por comuna. ¿Cuál te queda cerca?"),
-  zona_vacia_alternativa: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ${cap(d.vecina)} convienen ${miles(d.n)}. ¿Te los muestro?`),
+  no_conozco_lugar: p(true, (d) => `${d.nombre ? `${cap(d.nombre)} no lo ubico` : "Ese lugar no lo ubico"}: busco por estación de metro o por comuna. ¿Cerca de qué estación o en qué comuna queda?`),
+  /** Un barrio conocido (corrección 2): el no primero y la salida, la estación más cercana y su comuna. */
+  barrio: p(true, (d) => `Por barrio no busco: busco por estación de metro o por comuna. ${d.barrio} queda ${lista([d.estacion ? `cerca de ${d.estacion}` : "", d.comuna ? `en ${d.comuna}` : ""].filter(Boolean))}. ¿Te muestro ${d.estacion && d.comuna ? "alguna" : d.estacion ? "esa estación" : "esa comuna"}?`),
+  zona_vacia_alternativa: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ${cap(d.vecina)}${d.distancia ? `, ${d.distancia},` : ""} ${conv(d.n)}. ${losMuestro(d.n)}`),
   zona_vacia: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ¿Te muestro dónde más conviene?`),
-  no_alcanza_alternativa: p(true, (d) => `${cap(d.etiqueta)} no te alcanza ninguno. ${cap(d.vecina)} te alcanzan ${miles(d.n)} y rinden parecido. ¿Te los muestro?`),
-  no_alcanza: p(true, (d) => `${cap(d.etiqueta)} no te alcanza ninguno, y cerca no hay otra zona que rinda parecido. ¿Te muestro dónde te alcanzan?`),
+  no_alcanza_alternativa: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno. ${cap(d.vecina)}, ${d.distancia}, ${alc(d.n)}${d.parecido ? (d.n === 1 ? " y rinde parecido" : " y rinden parecido") : ""}. ${losMuestro(d.n)}`),
+  no_alcanza: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno, y cerca no hay otra zona donde te alcance. ¿Te muestro dónde te alcanzan en todo el mapa?`),
+  /** Retomar la propuesta abierta después de contestar una duda (corrección 4), sin «Volvamos». */
+  retomar_alternativa: p(true, (d) => `¿Te muestro los de ${d.lugar}?`),
 
   // ── Proponer el peldaño siguiente ──
-  proponer_2: p(true, (d) => `Con eso te alcanzan ${miles(d.n)} ${d.donde}. ¿Te los muestro?`, (d) => `Te alcanzan ${miles(d.n)} ${d.donde}. ¿Te los muestro en el mapa?`),
+  proponer_2: p(true, (d) => `Con eso ${alc(d.n)} ${d.donde}. ${losMuestro(d.n)}`, (d) => `${cap(alc(d.n))} ${d.donde}. ${d.n === 1 ? "¿Te lo muestro en el mapa?" : "¿Te los muestro en el mapa?"}`),
   proponer_3: p(true, (d) => `¿Te muestro los 3 que yo miraría primero${d.donde ? ` ${d.donde}` : ""}?`, (d) => `¿Te digo cuáles miraría yo primero${d.donde ? ` ${d.donde}` : ""}?`),
   tres: p(true, () => "Estos son. Toca uno para verlo, o pregúntame por cualquiera."),
   tres_sin_tope: p(true, () => "Estos son, entre los que convienen; todavía no sé cuáles te alcanzan. Toca uno para verlo, o pregúntame por cualquiera."),
@@ -153,3 +172,19 @@ export function textoDe(parte: Parte, turno: number, duda: (pregunta: string) =>
 /** La línea chica de la tarjeta del tope: lo que Franco supuso («Supuse 30 años, sin deudas, con contrato y 80 % de financiamiento.»). */
 export const lineaSupuestos = (supuestos: readonly string[]): string => (supuestos.length ? `Supuse ${lista(supuestos)}.` : "");
 export const terminaConPaso = (parte: Parte | undefined): boolean => !!parte && parte.p !== "duda" && PLANTILLAS[parte.p].paso;
+
+/** EL PERFIL DE LA HOJA DE CUENTA (pasada del 03-dic-2026, punto 5): tras «Sí, avísame» la hoja muestra lo que la persona dio en la
+ *  conversación —el tope, el lugar y el filtro—, nunca el bloque vacío. Si no dio nada, devuelve "" y la hoja no dibuja el bloque. */
+export function resumenDeConversacion(e: {
+  tope: { uf: number } | null;
+  mirando: { lugar: { tipo: "estacion" | "comuna"; nombre: string } | null; filtro: { dormitorios?: number[]; solos?: boolean; maxUF?: number } };
+}): string {
+  const l = e.mirando.lugar, f = e.mirando.filtro;
+  const dorm = f.dormitorios?.length ? f.dormitorios.map((d) => (d === 0 ? "estudio" : d >= 4 ? "4 o más" : String(d))).join(" o ") : null;
+  return [
+    e.tope && e.tope.uf > 0 ? `Hasta UF ${miles(e.tope.uf)}` : null,
+    l ? (l.tipo === "estacion" ? `Cerca de ${l.nombre}` : l.nombre) : null,
+    dorm ? `${dorm} ${dorm === "1" ? "dormitorio" : dorm === "estudio" ? "" : "dormitorios"}`.trim() : null,
+    f.solos ? "Que se paguen solos" : null,
+  ].filter(Boolean).join(" · ");
+}

@@ -10,7 +10,10 @@
 //   R6 punto muerto (cierre, los segundos quieto, o dos respuestas seguidas de pura información) → el peldaño siguiente, una vez por
 //      peldaño; nunca mientras escribe o mueve el mapa. Ya propuesto y sin cuenta: avisarle (una vez). Si no queda nada: nada.
 //   R7 el paso del peldaño: renta y pie para el estimado; con el estimado muestra lo que sí alcanza; antes de decir que no alcanza, edad y
-//      deudas; afinado y sin nada, una vecina que rinda parecido.
+//      deudas; afinado y sin nada, la zona más cercana donde sí le alcanza (y todo el mapa como último recurso).
+//   R8 (pasada del 03-dic-2026) TODA DECISIÓN TERMINA CON UN PASO: una pregunta u opciones. Si el peldaño no tiene qué proponer (un solo
+//      depto que le alcanza, sin 3 que mostrar), el respaldo: abrir el que Franco miraría o quitar el filtro. La respuesta a una duda
+//      también: el código agrega, después del texto del modelo, la pregunta abierta. Complementar renta es parte de pedir la renta.
 // Lo fija el tier FRANCO-BASE (los seis guiones y los siete casos, en rojo por mutación).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Candidato } from "@/lib/asesoria/aporte";
@@ -22,7 +25,7 @@ import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, t
 import { miles, type IdPlantilla, type Parte } from "./plantillas";
 import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, type PerfilTope } from "./tope";
-import { alternativa, buscarLugar, comandoMostrar, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, RADIO_ESTACION_M, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, type PerfilZona, type Zona } from "./zona";
 
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
@@ -49,7 +52,7 @@ class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "abrir_depto", "proponer_5", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades"]);
+const PASO = new Set<string>(["pocos_abrir", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "abrir_depto", "proponer_5", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades"]);
 
 const SI_NO = (si: string, no: string, idSi = "si"): Opcion[] => [{ id: idSi, texto: si, valor: "si" }, { id: "no", texto: no, valor: "no" }];
 const TXT_TIPO: Record<TipoRenta, string> = { contrato: "con contrato", boletas: "con boletas", ambas: "con contrato y boletas" };
@@ -66,6 +69,11 @@ const ORDEN_GUION: readonly ClaveDato[] = ["experiencia", "tipoRenta", "renta", 
 const MONTOS: ReadonlySet<ClaveDato> = new Set<ClaveDato>(["renta", "renta2", "edad", "pie", "deudas"]);
 const OPC_FILTROS: Opcion[] = [{ id: "filtro:dormitorios", texto: "Dormitorios" }, { id: "filtro:precio", texto: "Precio máximo" }, { id: "filtro:solos", texto: "Que se paguen solos" }];
 const OPC_SALIDA: Opcion[] = [{ id: "donde_conviene", texto: "Dónde más conviene" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }];
+/** «¿Te muestro dónde te alcanzan?» se contesta con «Dónde me alcanza» (corrección 6: la opción calza con la pregunta). */
+const OPC_DONDE_ALCANZA: Opcion[] = [{ id: "donde_alcanza", texto: "Dónde me alcanza" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }];
+/** Complementar renta en el modo libre (agregado del 03-dic-2026): después de la renta, antes del pie. */
+const OPC_COMPRA_LIBRE: Opcion[] = [{ id: "g:compra:solo", texto: "Solo" }, { id: "g:compra:dos", texto: "Complemento renta" }];
+const OPC_NO_UBICO: Opcion[] = [{ id: "pedir_estacion", texto: "Cerca del metro" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }];
 const NOMBRE_DATO: Partial<Record<ClaveDato, string>> = { renta: "renta", pie: "pie", edad: "edad", deudas: "deuda" };
 
 function perfilTope(e: EstadoConversacion): PerfilTope {
@@ -73,6 +81,7 @@ function perfilTope(e: EstadoConversacion): PerfilTope {
   return {
     rentaCLP: valorDe<number>(e, "renta"), pieUF: valorDe<number>(e, "pie"), edad: valorDe<number>(e, "edad"), deudasCLP: valorDe<number>(e, "deudas"),
     tipoRenta: valorDe<TipoRenta>(e, "tipoRenta"), financiamiento: fin && fin !== "nose" ? (Number(fin) as Financiamiento) : undefined,
+    renta2CLP: valorDe<string>(e, "compra") === "dos" ? valorDe<number>(e, "renta2") : undefined, tipoRenta2: valorDe<TipoRenta>(e, "tipoRenta2"),
   };
 }
 const perfilZona = (e: EstadoConversacion): PerfilZona | null => (e.tope ? { topeUF: e.tope.uf, plazo: e.tope.plazo } : null);
@@ -114,7 +123,7 @@ function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasific
     const donde = `${dondeDe(e.mirando.lugar)}${Object.keys(e.mirando.filtro).length ? ` ${filtroTxt(e.mirando.filtro)}` : ""}`;
     if (v?.lugar) {
       e.alternativasPropuestas.push(v.lugar.nombre);
-      b.di("zona_vacia_alternativa", { donde, vecina: dondeDe(v.lugar), n: v.convienen });
+      b.di("zona_vacia_alternativa", { donde, vecina: dondeDe(v.lugar), n: v.convienen, distancia: e.mirando.lugar ? distanciaSimple(e.mirando.lugar, v.lugar) : "" });
       abrir(e, b, { tipo: "alternativa", lugar: v.lugar.nombre }, [{ id: `lugar:${v.lugar.nombre}`, texto: `Ver ${v.lugar.nombre}`, valor: "si" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }]);
     } else { b.di("zona_vacia", { donde }); abrir(e, b, null, OPC_SALIDA); }
     return false;
@@ -158,7 +167,8 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
     b.di("proponer_2", { n: z.leAlcanzan, donde: dondeDe(z.lugar) });
     abrir(e, b, { tipo: "propuesta", peldano: 2 }, SI_NO("Muéstramelos", "Ahora no"));
   } else if (p === 3) {
-    if (!tresDe(e, ctx).length) return false;
+    // Con menos de 3 no se ofrecen «los 3» (R8: con uno, abrirlo o quitar el filtro).
+    if (tresDe(e, ctx).length < UMBRAL_POCOS) return false;
     b.di("proponer_3", { donde: e.mirando.lugar ? dondeDe(e.mirando.lugar) : "" });
     abrir(e, b, { tipo: "propuesta", peldano: 3 }, [{ id: "si", texto: "Muéstrame los 3", valor: "si" }, { id: "tres:mapa", texto: "Verlos todos en el mapa" }]);
   } else if (p === 4) {
@@ -197,8 +207,37 @@ function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): vo
   const sig = Math.min(5, e.peldano + 1) as Peldano;
   if (sig > e.peldano && proponer(e, b, ctx, sig)) return;
   if (ofrecerAviso(e, b)) return;
-  if (cierre) { b.di("despedida"); abrir(e, b, null); }
+  if (cierre) { b.di("despedida"); abrir(e, b, null); return; }
+  // Nada que proponer en el peldaño (un solo depto, sin 3 que mostrar): el respaldo, una vez por vista (el reloj no lo repite).
+  const k = claveVista(e);
+  if (e.tope && e.respaldo !== k) respaldo(e, b, ctx);
 }
+const claveVista = (e: EstadoConversacion) => JSON.stringify([e.mirando.lugar?.nombre ?? null, e.mirando.filtro, e.tope?.uf ?? null]);
+/** R8 · EL RESPALDO: la decisión no tenía paso. Con tope y algo que le alcanza: abrir el que Franco miraría, o quitar el filtro. Con
+ *  tope y nada: «Dónde me alcanza». Sin tope: la renta (o, si dijo que no a dar datos, dónde buscar). */
+function respaldo(e: EstadoConversacion, b: B, ctx: Ctx): void {
+  e.respaldo = claveVista(e);
+  const z = verZona(e, ctx);
+  const filtro = Object.keys(z.filtro).length > 0;
+  if (e.tope) {
+    const n = z.leAlcanzan ?? 0;
+    if (n > 0) {
+      const mejor = [...z.mostrados].sort((x, y) => (y.score ?? 0) - (x.score ?? 0) || x.precioUF - y.precioUF)[0];
+      const dicho = b.partes.some((x) => x.p === "mostrar_alcanzan" || x.p === "mostrar_alcanzan_alt" || x.p === "proponer_2");
+      b.di("pocos_abrir", { n, donde: etiquetaZona(z.lugar, z.filtro), dicho, filtro });
+      abrir(e, b, { tipo: "propuesta", peldano: 4, id: mejor.id } as PreguntaAbierta, [{ id: `ver:${mejor.id}`, texto: n === 1 ? "Ver ese depto" : "Ver el que mirarías", valor: "si" }, ...(filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
+      return;
+    }
+    b.di("no_alcanza", { etiqueta: etiquetaZona(z.lugar, z.filtro) });
+    abrir(e, b, null, [...OPC_DONDE_ALCANZA, ...(filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
+    return;
+  }
+  if (!e.noAlDato && !tiene(e, "renta")) { pedir(e, b, "renta"); return; }
+  if (!e.noAlDato && !tiene(e, "pie")) { pedir(e, b, "pie"); return; }
+  b.di("donde_mapa"); abrir(e, b, null, OPC_SALIDA);
+}
+/** ¿La decisión termina con un paso? Opciones, un campo, o el último mensaje es un paso (una pregunta o una instrucción). */
+const terminaEnPaso = (b: B) => b.opciones.length > 0 || b.campo != null || (b.partes.length > 0 && b.partes[b.partes.length - 1].p !== "duda" && PASO.has(b.partes[b.partes.length - 1].p));
 function ofrecerAviso(e: EstadoConversacion, b: B): boolean {
   if (e.cuenta || e.avisoOfrecido != null || !e.mirando.tres.length) return false;
   e.avisoOfrecido = "abierta";
@@ -240,6 +279,7 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
     }
     if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { sinPie(e, b, ctx); return; }
     if (!tiene(e, "renta")) { if (!tiene(e, "pie")) b.di("intro_dos_datos"); pedir(e, b, "renta"); return; }
+    if (pedirCompra(e, b)) return;
     pedir(e, b, "pie");
     return;
   }
@@ -252,6 +292,8 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
     if (e.tope.tipo === "afinado" && z && alcanzaJusto(e, ctx, z)) { b.di("pedir_tipo_renta"); abrir(e, b, { tipo: "dato", clave: "tipoRenta" }, OPC_GUION.tipoRenta!.map((o) => ({ ...o, id: o.id.replace("g:", "t:") }))); return; }
     if (!z) { if (proponer(e, b, ctx, 2)) return; }
     else if (proponer(e, b, ctx, 3)) return;
+    // R8 · sin propuesta posible (un solo depto, o los 3 ya no salen): el respaldo, nunca un mensaje sin paso.
+    if (z && e.respaldo !== claveVista(e)) { respaldo(e, b, ctx); return; }
     if (cambioTope) abrir(e, b, null);
     return;
   }
@@ -262,17 +304,26 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
     return;
   }
   if (!z || !z.lugar) { b.di("donde_mapa"); abrir(e, b, null, OPC_SALIDA); return; }
+  // La zona más cercana donde sí le alcanza (corrección 3), con la distancia en simple; «rinde parecido» solo si es cierto.
   const v = alternativa(ctx.universo, z, perfilZona(e), ctx.uf, e.alternativasPropuestas);
   if (v?.lugar) {
     e.alternativasPropuestas.push(v.lugar.nombre);
-    b.di("no_alcanza_alternativa", { etiqueta: etiquetaZona(z.lugar, z.filtro), vecina: dondeDe(v.lugar), n: nDe(v) });
+    b.di("no_alcanza_alternativa", { etiqueta: etiquetaZona(z.lugar, z.filtro), vecina: dondeDe(v.lugar), n: nDe(v), distancia: distanciaSimple(z.lugar, v.lugar), parecido: rindeParecido(z, v) });
     abrir(e, b, { tipo: "alternativa", lugar: v.lugar.nombre }, [{ id: `lugar:${v.lugar.nombre}`, texto: `Ver ${v.lugar.nombre}`, valor: "si" }, { id: "no", texto: `Seguir en ${z.lugar.nombre}`, valor: "no" }]);
   } else {
+    // Todo el mapa, el último recurso.
     b.di("no_alcanza", { etiqueta: etiquetaZona(z.lugar, z.filtro) });
-    abrir(e, b, null, OPC_SALIDA);
+    abrir(e, b, null, OPC_DONDE_ALCANZA);
   }
 }
 const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
+/** Complementar renta (agregado del 03-dic-2026): con la renta y sin saber si compra solo, se pregunta; si complementa, la otra renta.
+ *  Si ya lo dijo en la frase («con mi pareja ganamos 4»), no se pregunta. El tipo de la otra renta queda supuesto (con contrato). */
+function pedirCompra(e: EstadoConversacion, b: B): boolean {
+  if (!tiene(e, "compra")) { b.di("guion", { clave: "compra" }); abrir(e, b, { tipo: "dato", clave: "compra" }, OPC_COMPRA_LIBRE); return true; }
+  if (valorDe(e, "compra") === "dos" && !tiene(e, "renta2")) { b.di("guion", { clave: "renta2" }); abrir(e, b, { tipo: "dato", clave: "renta2" }, [], "renta2"); return true; }
+  return false;
+}
 
 /** Sin pie (punto 4 de las correcciones, 03-dic-2026): los usados piden el pie al contado. Los nuevos con pie en cuotas de la vista,
  *  si hay; si no, la comuna con más; si no hay en ninguna, lo dice y deja el pie abierto. Nunca un aviso para después. */
@@ -293,8 +344,30 @@ function sinPie(e: EstadoConversacion, b: B, ctx: Ctx) {
     abrir(e, b, null, [{ id: `nuevos:${otra}`, texto: `Ver los de ${otra}`, valor: "si" }, { id: "no", texto: "Ahora no", valor: "no" }]);
     return;
   }
+  // Sin nuevos (hoy el mapa no los muestra): con cuánto pie le alcanza algo, con un paso. Sin renta, primero la renta.
+  if (!tiene(e, "renta")) { b.di("sin_pie_renta"); abrir(e, b, { tipo: "dato", clave: "renta" }, [], "renta"); return; }
+  const m = pieMinimo(e, ctx);
+  if (m) {
+    b.di("sin_pie_minimo", { uf: m.uf, n: m.n, donde: m.donde });
+    abrir(e, b, { tipo: "dato", clave: "pie" }, [{ id: `pie:UF:${m.uf}`, texto: `Sí, UF ${miles(m.uf)}` }, { id: "pie:otro", texto: "Otro monto" }], "pie");
+    return;
+  }
   b.di("sin_pie");
   abrir(e, b, { tipo: "dato", clave: "pie" }, [], "pie");
+}
+/** El pie más chico (de a UF 50, hasta UF 3.000) con que le alcanza al menos uno de lo que mira; si en lo que mira no hay, en todo el mapa. */
+export const PASO_PIE_MINIMO_UF = 50;
+function pieMinimo(e: EstadoConversacion, ctx: Ctx): { uf: number; n: number; donde: string } | null {
+  const vistas: Array<[Zona["lugar"], Zona["filtro"]]> = hayVista(e) ? [[e.mirando.lugar, e.mirando.filtro], [null, {}]] : [[null, {}]];
+  for (const [lugar, filtro] of vistas) {
+    for (let uf = 100; uf <= 3000; uf += PASO_PIE_MINIMO_UF) {
+      const t = calcularTope({ ...perfilTope(e), pieUF: uf }, ctx);
+      if (!t) continue;
+      const z = medirZona(ctx.universo, lugar, { topeUF: t.uf, plazo: t.plazo }, filtro, ctx.uf);
+      if ((z.leAlcanzan ?? 0) > 0) return { uf, n: z.leAlcanzan!, donde: etiquetaZona(lugar, filtro) };
+    }
+  }
+  return null;
 }
 
 // ── El guion de quien toca «Empezar» ─────────────────────────────────────────
@@ -327,6 +400,8 @@ function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "di
   }
   const corrige = new Set(c.corrige ?? []);
   if (d.tipoRenta) { setDato(e, "tipoRenta", d.tipoRenta, fuente); if (e.modo === "libre" || e.preguntaAbierta?.tipo !== "dato" || e.preguntaAbierta.clave !== "tipoRenta" || fuente === "dicho") acuses.push(["acuse_tipo_renta", { tipo: TXT_TIPO[d.tipoRenta] }]); }
+  if (d.compra) setDato(e, "compra", d.compra, fuente);
+  if (d.renta2 != null) { setDato(e, "renta2", d.renta2, fuente); if (d.renta == null) acuses.push(["acuse_anotado"]); }
   if (d.renta != null) { setDato(e, "renta", d.renta, fuente); if (!corrige.has("renta")) acuses.push(e.modo === "guion" ? ["acuse_monto", { monto: `$${miles(d.renta)}` }] : ["acuse_anotado"]); }
   if (d.pieUF != null) { setDato(e, "pie", d.pieUF, fuente); if (!corrige.has("pie") && (c.piePesos || e.modo === "libre")) acuses.push(c.piePesos ? ["acuse_pie_uf", { uf: d.pieUF }] : ["acuse_anotado"]); }
   if (d.edad != null) { setDato(e, "edad", d.edad, fuente); if (!corrige.has("edad")) acuses.push(["acuse_anotado"]); }
@@ -392,6 +467,8 @@ function despuesDeNo(e: EstadoConversacion, b: B) {
   b.di("puerta_propuesta");
 }
 function verDepto(e: EstadoConversacion, b: B, id: string) {
+  // El respaldo abre un depto que no está entre sus 3 (no había 3): queda como el único de la vista «tres» para que la pantalla lo abra.
+  if (!e.mirando.tres.includes(id)) { e.mirando.tres = [id]; b.acciones.push({ tipo: "tres", ids: [id] }); }
   e.mirando.deptoAbierto = id;
   subir(e, 4);
   e.propuestas[4] = e.propuestas[4] ?? "si";
@@ -427,6 +504,9 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
     if (e.modo === "guion") pasoGuion(e, b, ctx); else pasoLibre(e, b, ctx, cambio);
     return;
   }
+  if (id === "filtro:quitar") { e.mirando.filtro = {}; e.mirando.filtroFuente = "opcion"; abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
+  if (tipo === "donde_alcanza") { irALugar(e, null, "opcion"); abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
+  if (id === "pie:otro") { b.di("pedir_pie_otro"); abrir(e, b, { tipo: "dato", clave: "pie" }, [], "pie"); return; }
   if (tipo === "dorm") { e.mirando.filtro = { ...e.mirando.filtro, dormitorios: [Number(a)] }; e.mirando.filtroFuente = "opcion"; abrir(e, b, null); if (mostrar(e, b, ctx, { filtrado: true })) pasoLibre(e, b, ctx, false); return; }
   if (tipo === "filtro") {
     abrir(e, b, null);
@@ -482,6 +562,14 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (huboDatos) sinAnotadoAntesDeTarjeta(b);
   e.infoSeguidas = c.duda && !huboDatos && !pideAlgo && !c.si && !c.no ? e.infoSeguidas + 1 : 0;
 
+  // R1b · un barrio (corrección 2): el no primero y la salida (la estación más cercana y su comuna); si no lo conoce, dónde queda.
+  if (c.barrio && !c.lugar) {
+    if ("desconocido" in c.barrio) { b.di("no_conozco_lugar", { nombre: c.barrio.desconocido }); abrir(e, b, null, OPC_NO_UBICO); return; }
+    const { barrio, estacion, comuna } = c.barrio;
+    b.di("barrio", { barrio, estacion: estacion?.nombre ?? null, comuna: comuna?.nombre ?? null });
+    abrir(e, b, null, [...(estacion ? [{ id: `lugar:${estacion.nombre}`, texto: `Cerca de ${estacion.nombre}` }] : []), ...(comuna ? [{ id: `lugar:${comuna.nombre}`, texto: `En ${comuna.nombre}` }] : []), ...(!estacion && !comuna ? OPC_NO_UBICO : [])]);
+    return;
+  }
   // R1 · fuera de cobertura.
   if (c.lugarFuera && !c.lugar) {
     b.di(c.lugarFuera.motivo === "otra_ciudad" ? "fuera_otra_ciudad" : "fuera_comuna", { nombre: c.lugarFuera.nombre });
@@ -521,10 +609,31 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
       abrir(e, b, pa, OPC_GUION[pa.clave] ?? [], MONTOS.has(pa.clave) ? pa.clave : null);
       return;
     }
-    if (pa) { abrir(e, b, pa, e.opciones, pa.tipo === "dato" && MONTOS.has(pa.clave) ? pa.clave : null); if (b.tienePaso()) return; }
-    if (e.infoSeguidas >= 2) { puntoMuerto(e, b, ctx, false); if (b.tienePaso()) return; }
+    // R8 · después de la respuesta, el código retoma la pregunta abierta (sin «Volvamos»).
+    if (pa) { retomar(e, b, ctx, pa); if (terminaEnPaso(b)) return; }
+    if (e.infoSeguidas >= 2) { puntoMuerto(e, b, ctx, false); if (terminaEnPaso(b)) return; }
   }
   if (e.modo === "guion") pasoGuion(e, b, ctx); else pasoLibre(e, b, ctx, cambioTope);
+}
+
+/** R8 · Retomar la pregunta abierta después de una duda: la misma pregunta, con sus opciones, sin «Volvamos». */
+function retomar(e: EstadoConversacion, b: B, ctx: Ctx, pa: PreguntaAbierta): void {
+  const ops = e.opciones;
+  switch (pa.tipo) {
+    case "dato": b.di("guion", { clave: pa.clave }); abrir(e, b, pa, ops, MONTOS.has(pa.clave) ? pa.clave : null); return;
+    case "aclarar": if (ops.length >= 2) { b.di("aclarar_monto", { a: ops[0].texto, b: ops[1].texto }); abrir(e, b, pa, ops); } return;
+    case "propuesta": {
+      const id = (pa as { id?: string }).id;
+      if (id && pa.peldano === 4 && !e.mirando.tres.includes(id)) { e.respaldo = null; respaldo(e, b, ctx); return; }
+      e.propuestas[pa.peldano] = "abierta";
+      if (!proponer(e, b, ctx, pa.peldano)) respaldo(e, b, ctx);
+      return;
+    }
+    case "alternativa": b.di("retomar_alternativa", { lugar: pa.lugar }); abrir(e, b, pa, ops); return;
+    case "aviso": b.di("ofrecer_aviso"); abrir(e, b, pa, ops); return;
+    case "afinar": b.di("ofrecer_afinar"); abrir(e, b, pa, ops); return;
+    case "consentimiento": b.di("consentimiento"); abrir(e, b, pa, ops); return;
+  }
 }
 
 /** EL PASO SIGUIENTE. No muta el estado de entrada. */
@@ -556,6 +665,8 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
     case "firma": b.di("listo_mis_deptos"); abrir(e, b, null); break;
     case "cuenta": tocoPantalla = true; e.cuenta = true; break;
   }
+  // R8 · la red: una decisión que dijo algo y no terminó con un paso recibe el respaldo (el reloj quieto sin nada que decir sigue en nada).
+  if ((b.partes.length > 0 || b.acciones.length > 0) && !terminaEnPaso(b)) respaldo(e, b, ctx);
   const nada = b.partes.length === 0 && b.acciones.length === 0;
   // Lo que no dijo nada deja en pantalla las opciones de antes.
   if (nada && tocoPantalla) e.opciones = opcionesAntes; else e.opciones = b.opciones;
