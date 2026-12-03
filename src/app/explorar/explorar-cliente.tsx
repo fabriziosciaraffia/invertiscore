@@ -330,7 +330,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // LOS 3 MEJORES (v2, lámina 07): un pin numerado tocado va a la asesoría (su tarjeta), no a la tarjeta de siempre.
   const [pinTres, setPinTres] = useState<{ id: string; t: number } | null>(null);
   // «Ver este depto» sin cuenta (lámina 08): la hoja de la cuenta, con el perfil del chat.
-  const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
+  const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" } | null>(null);
   const [cuentaDeChat, setCuentaDeChat] = useState<{ asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
   const [aireAsesoria, setAireAsesoria] = useState<{ abajo: number; derecha: number } | null>(null);
   // Quitar el filtro del perfil desde el botón Filtros, con la hoja cerrada (F22): la asesoría lo apaga hasta «Retomar».
@@ -1466,7 +1466,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       )}
       {cuentaDepto && (
         <HojaCuenta pin={cuentaDepto.pin} asesoria={cuentaDepto.asesoria} busqueda={filtrosPerfilDelChat({ comunas: cuentaDepto.comunas, topeUF: cuentaDepto.topeUF })}
-          resumen={cuentaDepto.resumen} vueltaCon={{ mapa: filtros, orden }} origen={origen} alCerrar={() => setCuentaDepto(null)} />
+          resumen={cuentaDepto.resumen} motivo={cuentaDepto.motivo} vueltaCon={{ mapa: filtros, orden }} origen={origen} alCerrar={() => setCuentaDepto(null)} />
       )}
       {registro && (
         <HojaRegistro pedido={registro.pedido} filtros={registro.filtros} orden={registro.orden} origen={origen} alCerrar={() => setRegistro(null)} />

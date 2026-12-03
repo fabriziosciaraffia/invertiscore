@@ -44,8 +44,10 @@ export function HojaCuenta(p: {
   asesoria: Record<string, unknown>;
   /** La búsqueda del chat para perfil_busqueda (vista-perfil.ts › filtrosPerfilDelChat). */
   busqueda: FiltrosPortal;
-  /** «Hasta UF 3.550 · Ñuñoa · Primera inversión». */
+  /** «Hasta UF 3.550 · Ñuñoa · Primera inversión». Vacío: la hoja no dibuja el bloque del perfil. */
   resumen: string;
+  /** «aviso»: la abre el «Sí, avísame» de la conversación; el título dice que avisa, no que abre un depto. */
+  motivo?: "aviso";
   /** Los filtros del mapa y el orden solo arman la dirección de vuelta (el mismo mapa); no viajan al perfil. */
   vueltaCon: { mapa: FiltrosPortal; orden: OrdenPortal };
   origen: OrigenExplorar;
@@ -151,14 +153,16 @@ export function HojaCuenta(p: {
     <div className="as-raiz as-cuenta-velo ph-no-capture" data-asesoria="cuenta-hoja" onClick={(ev) => { if (ev.target === ev.currentTarget && !ocupado) p.alCerrar(); }}>
       <section className="as-cuenta-hoja" role="dialog" aria-modal="true" aria-labelledby="as-cuenta-t">
         <div className="as-cuenta-banda">
-          <h2 id="as-cuenta-t" className="as-cuenta-t">{K.titulo}</h2>
+          <h2 id="as-cuenta-t" className="as-cuenta-t">{p.motivo === "aviso" ? K.tituloAviso : K.titulo}</h2>
           <p className="as-cuenta-c">{K.cuerpo}</p>
         </div>
         <div className="as-cuenta-cuerpo">
-          <div className="as-cuenta-perfil">
-            <span className="as-cuenta-perfil-k">{K.perfil}</span>
-            <span className="as-cuenta-perfil-v" data-asesoria="cuenta-resumen">{p.resumen}</span>
-          </div>
+          {p.resumen.trim() && (
+            <div className="as-cuenta-perfil">
+              <span className="as-cuenta-perfil-k">{K.perfil}</span>
+              <span className="as-cuenta-perfil-v" data-asesoria="cuenta-resumen">{p.resumen}</span>
+            </div>
+          )}
           {paso === "inicio" && (
             <>
               <button type="button" className="as-principal as-alto52" onClick={() => void conGoogle()} disabled={!!ocupado} {...botonOcupado(ocupado === "google")} data-asesoria="cuenta-google">{K.google}</button>

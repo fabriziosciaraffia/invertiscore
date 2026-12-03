@@ -25,7 +25,7 @@ export const CONVERSA_COPY = {
   escribiendo: "Franco está escribiendo…",
   error: "No pude responder recién. Intenta de nuevo.",
   campo: "Escríbele a Franco",
-  campoMonto: { renta: "Tu renta líquida, ej.: 1.500.000", pie: "Tu pie, ej.: 30 millones o UF 700", edad: "Tu edad", deudas: "Lo que pagas al mes en deudas" } as Partial<Record<ClaveDato, string>>,
+  campoMonto: { renta: "Tu renta líquida, ej.: 1.500.000", renta2: "La renta de quien complementa, ej.: 1.200.000", pie: "Tu pie, ej.: 30 millones o UF 700", edad: "Tu edad", deudas: "Lo que pagas al mes en deudas" } as Partial<Record<ClaveDato, string>>,
   enviar: "Enviar",
   tuMensaje: "Tu mensaje",
 } as const;

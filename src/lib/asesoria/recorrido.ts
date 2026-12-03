@@ -489,6 +489,8 @@ export const CHAT_COPY = {
   tarjeta: { flujo: "Arriendo y flujo al mes", ver: "Ver este depto", conValores: (arriendo: number, flujo: number) => `Arriendo $${miles(arriendo)} · Flujo ${flujo < 0 ? "−" : "+"}$${miles(Math.abs(flujo))}` },
   cuenta: {
     titulo: "Guardo tu perfil y te abro este depto",
+    /** Tras «Sí, avísame» en la conversación (pasada del 03-dic-2026, punto 5): no abre un depto, avisa. */
+    tituloAviso: "Guardo tu perfil y te aviso",
     cuerpo: "Crea tu cuenta gratis. El primer depto va de regalo.",
     perfil: "TU PERFIL DE INVERSIÓN",
     google: "Continuar con Google",

@@ -45,6 +45,7 @@ import { TarjetaTres } from "./tres";
 import { CONVERSA_COPY, CampoConversa, MensajeConversa, useConversacion } from "./conversacion";
 import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
+import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
 
 /** Lo que la asesoría le pide al mapa. `quieto`: eligiendo comunas, el mapa no se reencuadra (saltaría bajo el dedo). `cerrada`: el chat
  *  está cerrado y el filtro sigue puesto (el botón Filtros lo muestra y deja quitarlo). `perfil`: sus comunas (la vista decide si lo que
@@ -98,7 +99,7 @@ export function Asesoria(p: {
   /** Un pin de los 3 mejores tocado en el mapa. */
   pinTres: { id: string; t: number } | null;
   /** «Ver este depto»: sin cuenta, la hoja de la cuenta; con cuenta, el depto. */
-  alVerDepto: (r: { pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string }) => void;
+  alVerDepto: (r: { pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" }) => void;
   alBurbuja?: (visible: boolean) => void;
   alPlazoPerfil?: (plazo: number) => void;
   alFiltrar: (f: FiltroAsesoria | null) => void;
@@ -654,7 +655,7 @@ export function Asesoria(p: {
       else if (c.tipo === "hoja" && c.hoja === "cuenta" && p.sinCuenta) {
         const deVista = vistaFranco ? p.comprar.find((x) => vistaFranco.ids.includes(x.avisoId)) : undefined;
         const pin = pinesTres[0] ?? deVista;
-        if (pin && e) p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: "" });
+        if (pin && e) p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado), motivo: "aviso" });
       }
     }
     const abierto = estado.mirando.deptoAbierto;
