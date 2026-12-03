@@ -364,14 +364,26 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       lienzo.setAttribute("aria-hidden", "true");
       lienzoRef.current = lienzo;
       const ov = new g.maps.OverlayView();
+      // LA SONDA DE MEDICIÓN (03-dic-2026, el salto de las capas al mover el mapa): solo con «?medir-mapa=1» en la dirección. Anota cuándo
+      // pide dibujo Google y cuánto tarda cada dibujo, y deja a mano el mapa y los dibujos para medir si la capa va pegada al mapa.
+      const sonda = new URLSearchParams(window.location.search).has("medir-mapa")
+        ? { draws: [] as number[], pintados: [] as Array<[number, number]>, map, proy: () => ov.getProjection?.(), lienzo, div: divRef.current, dibujos: () => dibujosRef.current }
+        : null;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if (sonda) (window as any).__medirMapa = sonda;
       ov.onAdd = () => { ov.getPanes()?.overlayLayer.appendChild(lienzo); };
-      ov.draw = () => { dibujarRef.current(); };
+      ov.draw = () => { if (sonda && sonda.draws.length < 5000) sonda.draws.push(performance.now()); dibujarRef.current(); };
       ov.onRemove = () => { lienzo.remove(); };
       ov.setMap(map);
       proyRef.current = ov;
 
       // EL DIBUJO: un cuadro por vez (el mapa avisa muchas veces por segundo mientras se arrastra).
       const pintarYa = () => {
+        const t0 = performance.now();
+        pintarCuerpo();
+        if (sonda && sonda.pintados.length < 5000) sonda.pintados.push([t0, performance.now() - t0]);
+      };
+      const pintarCuerpo = () => {
         const lienzo = lienzoRef.current, div = divRef.current, proy = ov.getProjection?.();
         const zoom = map.getZoom();
         if (!lienzo || !div || !proy || zoom == null) return;
