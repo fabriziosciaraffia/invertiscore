@@ -1,0 +1,21 @@
+{
+ "id": "P11b",
+ "titulo": "El conteo con «que se paguen solos»",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Providencia, los que se paguen solos"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "texto": [
+     "En Providencia hay 2 que convienen y se pagan solos."
+    ]
+   }
+  }
+ ]
+}

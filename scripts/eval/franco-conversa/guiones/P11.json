@@ -1,0 +1,21 @@
+{
+ "id": "P11",
+ "titulo": "El conteo dice el filtro pedido en la misma frase: los dormitorios y que se paguen solos",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Busco un depto de 2 dormitorios cerca del metro Manquehue"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "texto": [
+     "Cerca de Manquehue hay 14 de 2 dormitorios que convienen."
+    ]
+   }
+  }
+ ]
+}

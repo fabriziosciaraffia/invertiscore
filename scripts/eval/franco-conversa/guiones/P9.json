@@ -1,0 +1,85 @@
+{
+ "id": "P9",
+ "titulo": "Una duda después de ofrecer un barrio: se retoma lo último abierto (Santa Isabel o Providencia) con una pregunta corta, sin repetir el «no te alcanza» de antes",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo cerca del metro Manquehue"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "dorm:2"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "34"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "deudas:no"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "busco en barrio Italia"
+   },
+   "espera": {
+    "partes": [
+     "barrio"
+    ],
+    "opciones": [
+     "lugar:Santa Isabel",
+     "lugar:Providencia"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿y si no lo puedo arrendar?"
+   },
+   "espera": {
+    "partes": [
+     "duda",
+     "retomar_corto"
+    ],
+    "modelo": true,
+    "opciones": [
+     "lugar:Santa Isabel",
+     "lugar:Providencia"
+    ],
+    "no": [
+     "no_alcanza_alternativa",
+     "reencauce"
+    ],
+    "no_texto": [
+     "no te alcanza"
+    ]
+   }
+  }
+ ]
+}

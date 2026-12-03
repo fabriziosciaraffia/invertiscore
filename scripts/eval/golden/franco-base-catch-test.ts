@@ -6,6 +6,10 @@
 //      (sin pie), 14 y 20, «con contrato le alcanza justo» (KJ) y todo en una frase (KU). Y los diez de la pasada del 03-dic (P*):
 //      el punto muerto real, el barrio conocido y el desconocido, la comuna de al lado y el último recurso, la duda en medio de la
 //      propuesta, complementar renta (preguntado y dicho de una), sin pie con «Otro monto», las boletas en una frase larga y el monto suelto sin pregunta abierta.
+//      Y los tres detalles del 03-dic (P9–P11b, más un turno en P1): tras una duda se retoma la ÚLTIMA pregunta en corto, sin repetir
+//      el mensaje anterior; sin nada en la zona, la alternativa es la más cercana donde sí hay (cualquier línea o comuna a 7 km o menos,
+//      la misma línea pesa 0,7), con la distancia dicha simple; el conteo dice los dormitorios y «se pagan solos» si se pidieron.
+//   §1b Los dormitorios para afinar: con tope, los tipos que le alcanzan; sin tope, 1 y 2 si existen, y si no, los que haya.
 //      Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
 //   §3 Lo que vale en TODOS los turnos: termina con un paso; ninguna decisión sin pregunta ni opciones (o una entrega a la pantalla);
 //      la duda nunca cierra el turno; nada en plural con 1; «dónde te alcanzan» trae «Dónde me alcanza»; no pide un dato que ya tiene;
@@ -32,7 +36,7 @@ import { PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, resumenDeConv
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
-import { buscarLugar, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
+import { buscarLugar, dormitoriosParaAfinar, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
 import { armarRespuesta, estadoValido, eventoValido, mensajesDe, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
 import { controlesDuda, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
@@ -129,6 +133,9 @@ const ENTREGAS = new Set(["tres", "tres_sin_tope", "donde_mapa", "hoja_cuenta", 
 /** «1» con el verbo en plural (punto 6): «te alcanzan 1», «hay 1 que convienen», «quedan 1», «convienen 1». */
 export const PLURAL_CON_UNO = /\b(te alcanzan|convienen|quedan|rinden) 1\b|\b1 que (convienen|te alcanzan|rinden)\b/i;
 
+/** Lo más largo que va después de la respuesta a una duda: una pregunta corta (la del guion de complementar renta mide 88). */
+const TRAS_DUDA_MAX = 100;
+
 /** Lo que vale en todos los turnos (§3). Devuelve las faltas. */
 export function invariantes(p: PasoCorrido): string[] {
   const f: string[] = [];
@@ -148,6 +155,11 @@ export function invariantes(p: PasoCorrido): string[] {
   const ultimo = ps[ps.length - 1];
   if (!d.nada && !(d.opciones.length > 0 || d.campo != null || p.texto.trim().endsWith("?") || ENTREGAS.has(ultimo))) f.push(`decisión sin pregunta ni opciones: ${ps.join(" + ")} «${p.texto}»`);
   if (ultimo === "duda") f.push("la duda cierra el turno (falta el paso del estado)");
+  // Tras una duda, solo las opciones o una pregunta corta (detalle 1 del 03-dic-2026): nunca un mensaje anterior entero de nuevo.
+  if (ps[0] === "duda" && !ps.includes("reencauce")) {
+    const despues = d.partes.slice(1).map((x) => textoDe(x, p.despues.turno)).join(" ").trim();
+    if (despues.length > TRAS_DUDA_MAX) f.push(`tras la duda, ${despues.length} caracteres (máximo ${TRAS_DUDA_MAX}): «${despues}»`);
+  }
   if (PLURAL_CON_UNO.test(p.texto)) f.push(`plural con 1: «${p.texto}»`);
   // La opción calza con la pregunta (punto 6): «¿Te muestro dónde te alcanzan…?» se contesta con «Dónde me alcanza».
   if (/dónde te alcanzan/i.test(p.texto) && !d.opciones.some((o) => o.texto === "Dónde me alcanza")) f.push("pregunta «dónde te alcanzan» sin la opción «Dónde me alcanza»");
@@ -231,7 +243,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 31 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 35 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -249,11 +261,25 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     for (const n of ["Las Condes", "Providencia", "Ñuñoa"]) if (buscarLugar(n)?.lugar?.tipo !== "comuna") F(`§1 · «${n}» no es una comuna del mapa`);
     if (buscarLugar("Iquique")?.motivo !== "otra_ciudad") F("§1 · Iquique no sale como otra ciudad");
     if (!a("ll-01") || !a("nu-01")) F("§1 · faltan los deptos que usan los guiones");
+    // §1b · los dormitorios que se ofrecen (decisión del 03-dic-2026): con tope, los tipos que le alcanzan; sin tope, 1 y 2 cuando
+    // existen, si no, los que haya. Nunca los más numerosos. Sobre la función pura (la de Providencia real: 3 y 4+ eran los más).
+    {
+      const zz = (por: Record<number, number>, alc: number | null) => ({ porDormitorios: por, leAlcanzan: alc }) as unknown as Parameters<typeof dormitoriosParaAfinar>[0];
+      const casos: Array<[Record<number, number>, number | null, number[]]> = [
+        [{ 0: 2, 1: 8, 2: 12, 3: 33, 4: 26 }, null, [1, 2]],
+        [{ 1: 5, 3: 30, 4: 26 }, null, [1, 3, 4]],
+        [{ 3: 30 }, null, []],
+        [{ 2: 2, 3: 1 }, 3, [2, 3]],
+        [{ 1: 1, 2: 4, 3: 9 }, 14, [1, 2, 3]],
+        [{ 2: 4 }, 4, []],
+      ];
+      for (const [por, alc, esp] of casos) { const r = dormitoriosParaAfinar(zz(por, alc)); if (r.join(",") !== esp.join(",")) F(`§1b · dormitorios con ${JSON.stringify(por)} y tope ${alc != null ? "sí" : "no"}: [${r}], se esperaba [${esp}]`); }
+    }
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    if (gs.length !== 31) F(`§2 · hay ${gs.length} guiones; son 31 (si sumas uno, súmalo acá y en el encabezado)`);
-    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8"];
+    if (gs.length !== 35) F(`§2 · hay ${gs.length} guiones; son 35 (si sumas uno, súmalo acá y en el encabezado)`);
+    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
     const transcripcion: string[] = [];
@@ -273,7 +299,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       });
       // El modelo, solo donde hay una duda: una llamada en C2 y una en K20 (las dudas), cero en el resto.
       const llamadas = pasos.filter((p) => p.decision.modelo).length;
-      if (llamadas !== (({ C2: 1, K20: 1, P4: 1 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
+      if (llamadas !== (({ C2: 1, K20: 1, P1: 1, P4: 1, P9: 1 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
     }
     if (turnosChequeados < 60) F(`§2 · solo ${turnosChequeados} turnos con espera`);
     // C1 y C6: el tope afinado es el estimado con los mismos supuestos (34 años = 30 años de plazo, sin deudas).
@@ -496,7 +522,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 31 guiones, los invariantes, los supuestos, las variantes y la voz");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 35 guiones, los invariantes, los supuestos, las variantes y la voz");
   return { hard: fallas.length };
 }
 

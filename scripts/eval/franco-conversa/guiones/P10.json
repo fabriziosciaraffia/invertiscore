@@ -1,0 +1,23 @@
+{
+ "id": "P10",
+ "titulo": "La alternativa más cercana aunque no sea vecina: Inés de Suárez (línea 6) no tiene nada; Pedro de Valdivia (línea 1), a unos 2 km, sí",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo cerca del metro Inés de Suárez"
+   },
+   "espera": {
+    "partes": [
+     "zona_vacia_alternativa"
+    ],
+    "opciones": [
+     "lugar:Pedro de Valdivia",
+     "elegir_mapa"
+    ],
+    "texto": [
+     "Cerca de Pedro de Valdivia, a unos 2 km, convienen 10."
+    ]
+   }
+  }
+ ]
+}
