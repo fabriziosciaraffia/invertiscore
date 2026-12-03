@@ -22,9 +22,11 @@ import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, t
 import { miles, type IdPlantilla, type Parte } from "./plantillas";
 import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, type PerfilTope } from "./tope";
-import { alternativa, buscarLugar, comandoMostrar, DORM_TXT, dondeDe, dormitoriosParaAfinar, etiquetaZona, medirZona, nDe, nombreDelDepto, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, comandoMostrar, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, RADIO_ESTACION_M, type PerfilZona, type Zona } from "./zona";
 
-export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number }
+/** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
+ *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
+export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number; nuevos?: ReadonlyArray<Pick<Candidato, "lat" | "lng" | "comuna">> }
 export interface Decision {
   partes: Parte[];
   opciones: Opcion[];
@@ -47,7 +49,7 @@ class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "abrir_depto", "proponer_5", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades"]);
+const PASO = new Set<string>(["pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "abrir_depto", "proponer_5", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades"]);
 
 const SI_NO = (si: string, no: string, idSi = "si"): Opcion[] => [{ id: idSi, texto: si, valor: "si" }, { id: "no", texto: no, valor: "no" }];
 const TXT_TIPO: Record<TipoRenta, string> = { contrato: "con contrato", boletas: "con boletas", ambas: "con contrato y boletas" };
@@ -97,7 +99,7 @@ function tarjetaSiCambia(e: EstadoConversacion, b: B, ctx: Ctx): boolean {
   if (e.modo === "guion") return true;
   const supuestos = t.supuestos.map((s) => SUPUESTO_TEXTO[s]);
   if (t.tipo === "estimado") b.di("tarjeta_estimado", { uf: t.uf, supuestos });
-  else b.di("tarjeta_afinado", { uf: t.uf, supuestos: t.supuestos.filter((s) => s === "tipoRenta" || s === "financiamiento").map((s) => SUPUESTO_TEXTO[s]) });
+  else b.di("tarjeta_afinado", { uf: t.uf });
   b.acciones.push({ tipo: "tarjeta_tope", tope: t.tipo, uf: t.uf, supuestos });
   if (t.tipo === "afinado" && e.peldano === 1) subir(e, 1);
   return true;
@@ -236,7 +238,7 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
         return;
       }
     }
-    if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { b.di("sin_pie"); abrir(e, b, { tipo: "aviso" }, [{ id: "aviso:si", texto: "Sí, avísame", valor: "si" }, { id: "aviso:no", texto: "No por ahora", valor: "no" }]); e.avisoOfrecido = "abierta"; return; }
+    if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { sinPie(e, b, ctx); return; }
     if (!tiene(e, "renta")) { if (!tiene(e, "pie")) b.di("intro_dos_datos"); pedir(e, b, "renta"); return; }
     pedir(e, b, "pie");
     return;
@@ -269,6 +271,29 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
   }
 }
 const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+/** Sin pie (punto 4 de las correcciones, 03-dic-2026): los usados piden el pie al contado. Los nuevos con pie en cuotas de la vista,
+ *  si hay; si no, la comuna con más; si no hay en ninguna, lo dice y deja el pie abierto. Nunca un aviso para después. */
+function sinPie(e: EstadoConversacion, b: B, ctx: Ctx) {
+  const nuevos = ctx.nuevos ?? [];
+  const lugar = e.mirando.lugar;
+  const aqui = nuevos.filter((c) => !lugar || enLugar(c, lugar)).length;
+  if (aqui > 0) {
+    b.di("sin_pie_nuevos", { donde: dondeDe(lugar), n: aqui });
+    abrir(e, b, null, [{ id: `nuevos:${lugar?.nombre ?? ""}`, texto: "Ver los nuevos", valor: "si" }, { id: "no", texto: "Ahora no", valor: "no" }]);
+    return;
+  }
+  const porComuna = new Map<string, number>();
+  for (const c of nuevos) porComuna.set(c.comuna, (porComuna.get(c.comuna) ?? 0) + 1);
+  const [otra, n] = Array.from(porComuna.entries()).sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0] ?? [null, 0];
+  if (otra && n > 0) {
+    b.di("sin_pie_nuevos_otra", { donde: dondeDe(lugar), otra: `en ${otra}`, n });
+    abrir(e, b, null, [{ id: `nuevos:${otra}`, texto: `Ver los de ${otra}`, valor: "si" }, { id: "no", texto: "Ahora no", valor: "no" }]);
+    return;
+  }
+  b.di("sin_pie");
+  abrir(e, b, { tipo: "dato", clave: "pie" }, [], "pie");
+}
 
 // ── El guion de quien toca «Empezar» ─────────────────────────────────────────
 function siguienteGuion(e: EstadoConversacion): ClaveDato | null {
@@ -412,6 +437,15 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   if (tipo === "elegir_mapa") { if (e.modo === "guion") setDato(e, "donde", "mapa", "opcion"); b.di("donde_mapa"); abrir(e, b, null); e.modo = "libre"; return; }
   if (tipo === "pedir_estacion") { b.di("pedir_estacion"); abrir(e, b, { tipo: "dato", clave: "donde" }); return; }
   if (tipo === "tres" && a === "mapa") { e.propuestas[3] = "no"; abrir(e, b, null); mostrar(e, b, ctx); b.di("puerta_propuesta"); return; }
+  if (tipo === "nuevos") {
+    if (a) irALugar(e, a, "opcion");
+    const l = a ? e.mirando.lugar : null;
+    const n = (ctx.nuevos ?? []).filter((c) => !l || enLugar(c, l)).length;
+    abrir(e, b, null);
+    b.acciones.push({ tipo: "mostrar_nuevos", lugar: l ? { tipo: l.tipo, nombre: l.nombre, lat: l.lat, lng: l.lng, radioM: l.tipo === "estacion" ? RADIO_ESTACION_M : null } : null, n });
+    b.di("nuevos_mostrados", { n });
+    return;
+  }
   if (tipo === "ver") { verDepto(e, b, a); return; }
   if (tipo === "avanzar") { avanzar(e, b, ctx, { id: a, nuevo: false }); return; }
   if (tipo === "aviso") { e.preguntaAbierta = { tipo: "aviso" }; siNo(e, b, ctx, a === "si"); return; }

@@ -2,8 +2,8 @@
 // TIER FRANCO-BASE (base de la conversación, parte 1, 03-dic-2026; FASE 0 aprobada por Fabrizio). La capa gratis: el código lleva la
 // conversación (estado, clasificar, decidir y las plantillas) y estos guiones lo fijan turno a turno, sin red y sin modelo.
 //   §1 El universo sintético está donde dice (distancias a las estaciones, comunas del mapa).
-//   §2 Los guiones (scripts/eval/franco-conversa/guiones/*.json): las seis conversaciones de la FASE 0 y los casos 1, 3, 4, 5, 7, 14 y
-//      20. Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
+//   §2 Los guiones (scripts/eval/franco-conversa/guiones/*.json): las seis conversaciones de la FASE 0, los casos 1, 3, 4, 5, 7, 10
+//      (sin pie), 14 y 20, y «con contrato le alcanza justo» (KJ). Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
 //   §3 Lo que vale en TODOS los turnos: termina con un paso; no pide un dato que ya tiene; no hay «Volvamos» después de mostrar lo
 //      pedido; un «no hay» o un «fuera» siempre trae salida; el modelo solo cuando hay una duda; decidir no toca el estado de entrada.
 //   §4 Los cuatro supuestos en un solo lugar (supuestos.ts) y el estimado igual a la regla de master con esos cuatro.
@@ -20,8 +20,9 @@ import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { creditoPorRentaRegla, topesDeCompra, piePctDe, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
 import { decidir, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
-import { PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
+import { PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
+import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { buscarLugar, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
 
@@ -63,13 +64,22 @@ export function universo(): Candidato[] {
   return out;
 }
 
+/** Los nuevos con pie en cuotas del tier: 5 en Ñuñoa (cerca de Irarrázaval), ninguno en Providencia. */
+export const nuevos = () => [0, 1, 2, 3, 4].map((i) => ({ lat: est("Irarrázaval").lat + 0.001 * i, lng: est("Irarrázaval").lng - 0.001, comuna: "Ñuñoa" }));
+
 // ── Correr un guion ──────────────────────────────────────────────────────────
 interface Espera {
   partes?: string[]; no?: string[]; acciones?: string[]; opciones?: string[]; campo?: string | null; nada?: boolean; modelo?: boolean;
   estado?: Record<string, unknown>; texto?: string[];
+  /** Con `texto_alguno`, basta con que esté uno de los textos (las variantes). */
+  texto_alguno?: boolean;
+  /** Lo que el mensaje NO dice (lo supuesto va en la tarjeta, no en el mensaje). */
+  no_texto?: string[];
+  /** La línea chica de la tarjeta: lo que supuso, en ese orden. */
+  supuestos?: string[];
 }
 interface Turno { hace: Record<string, unknown>; previo?: boolean; espera?: Espera }
-export interface Guion { id: string; titulo: string; turnos: Turno[] }
+export interface Guion { id: string; titulo: string; turnos: Turno[]; /** El mapa sin nuevos con pie en cuotas (como hoy). */ sinNuevos?: boolean }
 export const guiones = (): Guion[] => readdirSync(DIR_GUIONES).filter((f) => f.endsWith(".json")).sort().map((f) => JSON.parse(readFileSync(join(DIR_GUIONES, f), "utf8")) as Guion);
 
 function evento(h: Record<string, unknown>): Evento {
@@ -141,7 +151,14 @@ function chequearEspera(g: Guion, i: number, p: PasoCorrido, es: Espera, F: (m: 
     const real = ruta(p.despues, k);
     if (v === null ? real != null : JSON.stringify(real) !== JSON.stringify(v)) F(`${pre} · estado ${k} = ${JSON.stringify(real)}, se esperaba ${JSON.stringify(v)}`);
   }
-  for (const t of es.texto ?? []) if (!p.texto.includes(t)) F(`${pre} · el texto no dice «${t}»: «${p.texto}»`);
+  if (es.texto_alguno) { if (!(es.texto ?? []).some((t) => p.texto.includes(t))) F(`${pre} · el texto no dice ninguno de [${(es.texto ?? []).join(" | ")}]: «${p.texto}»`); }
+  else for (const t of es.texto ?? []) if (!p.texto.includes(t)) F(`${pre} · el texto no dice «${t}»: «${p.texto}»`);
+  for (const t of es.no_texto ?? []) if (p.texto.includes(t)) F(`${pre} · el mensaje dice «${t}», que va en la tarjeta: «${p.texto}»`);
+  if (es.supuestos) {
+    const tarjeta = d.acciones.find((a) => a.tipo === "tarjeta_tope") as { supuestos: string[] } | undefined;
+    if (!tarjeta || tarjeta.supuestos.join(" · ") !== es.supuestos.join(" · ")) F(`${pre} · la tarjeta lleva [${tarjeta?.supuestos.join(" · ") ?? "sin tarjeta"}], se esperaba [${es.supuestos.join(" · ")}]`);
+    else if (lineaSupuestos(tarjeta.supuestos) !== `Supuse ${es.supuestos.length > 1 ? `${es.supuestos.slice(0, -1).join(", ")} y ${es.supuestos[es.supuestos.length - 1]}` : es.supuestos[0]}.`) F(`${pre} · la línea chica de la tarjeta no es «Supuse …»: «${lineaSupuestos(tarjeta.supuestos)}»`);
+  }
 }
 
 // ── La voz ───────────────────────────────────────────────────────────────────
@@ -149,7 +166,7 @@ const VOSEO = /\b(ten[ée]s|quer[ée]s|pod[ée]s|sab[ée]s|sos|deb[ée]s|ven[ií
 const VOSEO_AGUDO = /\b[a-záéíóúñ]+(ás|és|ís)\b/gi;
 const AGUDAS_OK = new Set(["más", "después", "además", "atrás", "país", "interés", "inglés", "jamás", "detrás", "través", "estás", "quizás"]);
 function muestraDatos(): Record<string, unknown> {
-  return { uf: 3160, n: 14, donde: "cerca de Manquehue", vecina: "cerca de Los Leones", etiqueta: "de 2 dormitorios cerca de Manquehue", supuestos: ["a 30 años", "sin deudas", "con contrato", "con 80 % de financiamiento"], tipo: "con contrato", monto: "$2.500.000", dato: "renta", valor: "$2.500.000", primera: true, precio: 3100, rinde: 6.1, que: "estacionamiento", nombre: "Irarrázaval", razones: ["es el más barato", "se paga solo con su arriendo"], lugar: "Ñuñoa", a: "$300.000.000", b: "UF 300", clave: "renta" };
+  return { uf: 3160, n: 14, donde: "cerca de Manquehue", vecina: "cerca de Los Leones", etiqueta: "de 2 dormitorios cerca de Manquehue", supuestos: ["a 30 años", "sin deudas", "con contrato", "con 80 % de financiamiento"], tipo: "con contrato", monto: "$2.500.000", dato: "renta", valor: "$2.500.000", primera: true, precio: 3100, rinde: 6.1, que: "estacionamiento", nombre: "Irarrázaval", razones: ["es el más barato", "se paga solo con su arriendo"], lugar: "Ñuñoa", otra: "en Ñuñoa", a: "$300.000.000", b: "UF 300", clave: "renta" };
 }
 export function todosLosTextos(): Array<{ id: string; v: number; texto: string }> {
   const out: Array<{ id: string; v: number; texto: string }> = [];
@@ -163,12 +180,13 @@ export function todosLosTextos(): Array<{ id: string; v: number; texto: string }
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 14 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 19 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
     const U = universo();
-    const ctx: Ctx = { universo: U, uf: UF, tasaPct: TASA, puntoMuertoS: 40 };
+    const ctx: Ctx = { universo: U, uf: UF, tasaPct: TASA, puntoMuertoS: 40, nuevos: nuevos() };
+    const ctxDe = (g: Guion): Ctx => (g.sinNuevos ? { ...ctx, nuevos: [] } : ctx);
 
     // ── §1 · el universo está donde dice ──
     const a = (id: string) => U.find((c) => c.id === id)!;
@@ -183,14 +201,14 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K14", "K20"];
+    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
     const transcripcion: string[] = [];
     let turnosChequeados = 0;
     for (const g of gs) {
       let pasos: PasoCorrido[];
-      try { pasos = correr(g, ctx); } catch (err) { F(`${g.id} · revienta: ${(err as Error).message}`); continue; }
+      try { pasos = correr(g, ctxDe(g)); } catch (err) { F(`${g.id} · revienta: ${(err as Error).message}`); continue; }
       transcripcion.push(`\n## ${g.id} — ${g.titulo}`);
       pasos.forEach((p, i) => {
         const t = g.turnos[i];
@@ -230,8 +248,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (af?.tipo !== "afinado" || af.supuestos.join(",") !== "tipoRenta,financiamiento") F("§4 · con edad y deudas el tope no es «afinado» con contrato y 80 % todavía supuestos");
 
     // ── §5 · las variantes ──
-    const otra = gs.map((g) => correr(g, ctx).map((p) => p.texto).join("|")).join("\n");
-    const una = gs.map((g) => correr(g, ctx).map((p) => p.texto).join("|")).join("\n");
+    const otra = gs.map((g) => correr(g, ctxDe(g)).map((p) => p.texto).join("|")).join("\n");
+    const una = gs.map((g) => correr(g, ctxDe(g)).map((p) => p.texto).join("|")).join("\n");
     if (otra !== una) F("§5 · la misma conversación no dice lo mismo dos veces");
     for (const [id, pl] of Object.entries(PLANTILLAS)) {
       if (pl.variantes.length < 2) continue;
@@ -246,15 +264,27 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     for (const { id, v, texto } of todosLosTextos()) {
       const tag = `§6 · ${id}${v ? ` (variante ${v + 1})` : ""}`;
       if (VOSEO.test(texto)) F(`${tag} tiene voseo: «${texto}»`);
+      const prohibida = palabraProhibida(texto);
+      if (prohibida) F(`${tag} dice «${prohibida.palabra}» (${prohibida.grupo}, prohibida por la doctrina): «${texto}»`);
       for (const m of texto.match(VOSEO_AGUDO) ?? []) if (!AGUDAS_OK.has(m.toLowerCase())) F(`${tag} tiene una forma aguda sospechosa («${m}»): «${texto}»`);
       if (/a firme/i.test(texto)) F(`${tag} dice «a firme»`);
       if (/\b(el|un|su|del|al|buen|mal)\s+rinde\b/i.test(texto) || /\brinde\s+(de|del|es|anual)\b/i.test(texto)) F(`${tag} usa «rinde» como sustantivo: «${texto}»`);
       if (/\\u[0-9a-f]{4}/i.test(texto)) F(`${tag} trae un escape \\u`);
       if (/rentabilidad|cap rate|ltv|dividendo/i.test(texto)) F(`${tag} usa lenguaje interno: «${texto}»`);
     }
+    // La lista de la doctrina está completa y el detector la caza (también sin tildes y con mayúscula).
+    for (const w of ["dale", "che", "ponele", "barbaro"]) if (!(RIOPLATENSES as readonly string[]).includes(w)) F(`§6 · falta «${w}» en la lista de la doctrina`);
+    for (const w of ["vos", "tenes", "queres", "podes"]) if (!(VOSEO_DOCTRINA as readonly string[]).includes(w)) F(`§6 · falta «${w}» en el voseo de la doctrina`);
+    for (const [t, debe] of [["Dale, te dejo el mapa.", true], ["Che, mira esto", true], ["¿Tenés pie?", true], ["Vos sabés", true], ["Mirá este depto", true], ["Cachai, po", true], ["Hermano, compra", true], ["Vamos al grano", true],
+      ["Mira este depto", false], ["¿Sabes cuánto tienes?", false], ["Toca uno para verlo", false], ["Avísame cuando quieras", false], ["Bueno, te dejo el mapa", false], ["por ahora", false], ["Dalet", false]] as const) {
+      if (!!palabraProhibida(t) !== debe) F(`§6 · el detector de la doctrina ${debe ? "no caza" : "caza de más"} «${t}»`);
+    }
     if (!/Complementar renta/.test(GUION_TEXTO.compra) || !/complementa/.test(GUION_TEXTO.renta2)) F("§6 · el guion no dice «complementar renta»");
 
-    // ── §7 · cero modelo ──
+    // ── §7 · cero modelo, y nada invisible en el código ──
+    // Un `\b` escrito desde Python sin escapar queda como un retroceso (U+0008): la regex deja de pedir el borde EN SILENCIO
+    // (03-dic-2026: «no tengo pie» se leía como un «no»). Ningún archivo de la base lleva caracteres de control.
+    for (const f of readdirSync(join(RAIZ, DIR_BASE)).filter((x) => x.endsWith(".ts"))) if (/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(leer(`${DIR_BASE}/${f}`))) F(`§7 · ${f} trae un carácter de control (¿un \\b que se escribió como retroceso?)`);
     for (const f of readdirSync(join(RAIZ, DIR_BASE)).filter((x) => x.endsWith(".ts"))) {
       const s = leer(`${DIR_BASE}/${f}`);
       if (/@anthropic-ai|from "\.\.\/turno"|from "@\/lib\/franco-conversa\/turno"|\bfetch\(|createClient|supabase/i.test(s)) F(`§7 · ${f} llama al modelo, a la red o a la base`);
@@ -263,7 +293,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 14 guiones, los invariantes, los supuestos, las variantes y la voz");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 19 guiones, los invariantes, los supuestos, las variantes y la voz");
   return { hard: fallas.length };
 }
 

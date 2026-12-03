@@ -84,7 +84,17 @@
     },
     "texto": [
      "UF 756",
-     "Es un estimado: supuse a 30 años, sin deudas, con contrato y con 80 % de financiamiento."
+     "UF 3.160. Es un estimado."
+    ],
+    "no_texto": [
+     "supuse",
+     "Supuse"
+    ],
+    "supuestos": [
+     "a 30 años",
+     "sin deudas",
+     "con contrato",
+     "con 80 % de financiamiento"
     ]
    }
   },
@@ -128,6 +138,13 @@
     },
     "texto": [
      "Cerca de Los Leones te alcanzan 4"
+    ],
+    "supuestos": [
+     "con contrato",
+     "con 80 % de financiamiento"
+    ],
+    "no_texto": [
+     "Supuse"
     ]
    }
   },

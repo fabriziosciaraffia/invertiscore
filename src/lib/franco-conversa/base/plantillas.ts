@@ -3,7 +3,7 @@
 // Todo lo que sale de una decisión lo escribe el código con estas plantillas; el modelo solo contesta dudas (la parte «duda», que acá
 // no tiene texto). Los mensajes que más se repiten (acuses, pedir un dato, proponer) tienen dos o tres variantes, y el código elige
 // una de forma ESTABLE (por la plantilla y el número de turno): la misma conversación dice siempre lo mismo y las pruebas no cambian.
-// Voz: tuteo chileno, sin voseo; «rinde» es verbo; «complementar renta»; nada «a firme».
+// Voz: tuteo chileno, sin voseo ni las palabras de la doctrina (voz.ts: nada de «dale»); «rinde» es verbo; «complementar renta»; nada «a firme».
 // `paso`: el mensaje termina con el paso que sigue (una pregunta, una propuesta, una hoja o la puerta abierta con la barra a la vista).
 // Lo fija el tier FRANCO-BASE.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -59,7 +59,7 @@ export const PLANTILLAS = {
   acuse_monto: p(false, (d) => `Anoto ${d.monto}.`),
   acuse_sin_deudas: p(false, () => "Bien, sin otras deudas."),
   acuse_experiencia: p(false, (d) => (d.primera ? "Bien, partimos de cero." : "Bien, ya sabes cómo es.")),
-  acuse_financiamiento_nose: p(false, () => "Uso 80 %, lo habitual."),
+  acuse_financiamiento_nose: p(false, () => "Uso 80 % de financiamiento, que es lo habitual."),
   acuse_corrige: p(false, (d) => `Corrijo tu ${d.dato}: ${d.valor}.`, (d) => `Listo, cambio tu ${d.dato} a ${d.valor}.`),
 
   // ── Pedir un dato (modo libre) ──
@@ -70,17 +70,23 @@ export const PLANTILLAS = {
   pedir_edad: p(true, () => "¿Qué edad tienes?", () => "¿Cuántos años tienes?"),
   pedir_deudas: p(true, () => "¿Pagas deudas al mes?", () => "¿Pagas alguna deuda al mes?"),
   pedir_deudas_monto: p(true, () => "¿Cuánto pagas al mes en deudas?"),
-  pedir_tipo_renta: p(true, () => "Con contrato te alcanza justo. ¿Cómo recibes tus ingresos?"),
+  pedir_tipo_renta: p(true, () => "Te alcanza justo. Para confirmarlo: ¿recibes tus ingresos con contrato, con boletas o las dos?"),
   aclarar_monto: p(true, (d) => `¿Son ${d.a} o ${d.b}?`),
   /** La pregunta del guion, tal como hoy. */
   guion: p(true, (d) => GUION_TEXTO[d.clave as keyof typeof GUION_TEXTO]),
   reencauce: p(true, (d) => REENCAUCE_TEXTO[d.clave]),
 
   // ── El tope ──
-  tarjeta_estimado: p(false, (d) => `Con esos datos, te alcanza para deptos de hasta cerca de UF ${miles(d.uf)}. Es un estimado: supuse ${lista(d.supuestos)}.`),
-  tarjeta_afinado: p(false, (d) => `Con eso lo afiné: te alcanza para deptos de hasta UF ${miles(d.uf)}.${d.supuestos.length ? ` Supuse ${lista(d.supuestos)}.` : ""}`),
+  /** Lo que supuso va DENTRO de la tarjeta, en una línea chica (`lineaSupuestos`); el mensaje dice solo que es un estimado. */
+  tarjeta_estimado: p(false, (d) => `Con esos datos, te alcanza para deptos de hasta cerca de UF ${miles(d.uf)}. Es un estimado.`),
+  tarjeta_afinado: p(false, (d) => `Con eso lo afiné: te alcanza para deptos de hasta UF ${miles(d.uf)}.`),
   tarjeta_guion: p(false, (d) => `Te alcanza para deptos de hasta UF ${miles(d.uf)}.`),
-  sin_pie: p(true, () => "Sin pie, los usados todavía no te alcanzan: piden el pie al contado. ¿Te aviso cuando haya deptos nuevos con pie en cuotas?"),
+  /** Sin pie: los usados piden el pie al contado. Si hay nuevos con pie en cuotas en la vista, ofrece mostrarlos ahora; si no hay ahí
+   *  pero sí en otra zona, ofrece esa; si no hay en ninguna, lo dice sin prometer un aviso. */
+  sin_pie_nuevos: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado. ${cap(d.donde)} hay ${miles(d.n)} nuevos con pie en cuotas. ¿Te los muestro?`),
+  sin_pie_nuevos_otra: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado. ${cap(d.donde)} no hay nuevos con pie en cuotas; ${d.otra} hay ${miles(d.n)}. ¿Te los muestro?`),
+  nuevos_mostrados: p(true, (d) => `Te muestro los ${miles(d.n)}. Toca uno para ver su pie en cuotas, o pregúntame por cualquiera.`),
+  sin_pie: p(true, () => "Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa. Si juntas algo de pie, te digo cuáles te alcanzan."),
 
   // ── Mostrar en el mapa ──
   mostrar_zona: p(false, (d) => `${cap(d.donde)} convienen ${miles(d.n)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)} que convienen.`),
@@ -113,8 +119,8 @@ export const PLANTILLAS = {
   proponer_5: p(true, () => "Si te gusta, lo puedo gestionar por ti. ¿Avanzamos con este?", () => "Si este te gusta, lo gestiono por ti. ¿Avanzamos?"),
 
   // ── El no y la puerta abierta ──
-  puerta_datos: p(true, (d) => `Dale, te dejo ${d.lugar ? `${d.lugar} en el mapa` : "el mapa a la vista"}. Cuando quieras saber cuáles te alcanzan, me dices.`),
-  puerta_propuesta: p(true, () => "Dale. Cuando quieras seguimos.", () => "Claro, sigo cuando me digas."),
+  puerta_datos: p(true, (d) => `Bueno, te dejo ${d.lugar ? `${d.lugar} en el mapa` : "el mapa a la vista"}. Cuando quieras saber cuáles te alcanzan, me dices.`),
+  puerta_propuesta: p(true, () => "Bueno. Cuando quieras seguimos.", () => "Claro, sigo cuando me digas."),
   ofrecer_aviso: p(true, () => "Claro. ¿Te aviso si baja de precio o si entra algo mejor para ti?"),
   hoja_cuenta: p(true, () => "Crea tu cuenta y guardo tu perfil y tus 3 deptos. Te escribo cuando haya novedades."),
   despedida: p(true, () => "Cuando quieras, aquí estoy."),
@@ -144,4 +150,6 @@ export function textoDe(parte: Parte, turno: number, duda: (pregunta: string) =>
   const pl = PLANTILLAS[parte.p];
   return pl.variantes[variante(parte.p, turno, pl.variantes.length)](parte.d ?? {});
 }
+/** La línea chica de la tarjeta del tope: lo que Franco supuso («Supuse 30 años, sin deudas, con contrato y 80 % de financiamiento.»). */
+export const lineaSupuestos = (supuestos: readonly string[]): string => (supuestos.length ? `Supuse ${lista(supuestos)}.` : "");
 export const terminaConPaso = (parte: Parte | undefined): boolean => !!parte && parte.p !== "duda" && PLANTILLAS[parte.p].paso;

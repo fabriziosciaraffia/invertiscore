@@ -1,0 +1,32 @@
+{
+ "id": "K10c",
+ "titulo": "Sin pie y sin nuevos en el mapa (como hoy): lo dice, no promete un aviso y deja el pie abierto",
+ "sinNuevos": true,
+ "turnos": [
+  {
+   "hace": {
+    "dice": "gano 2 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no tengo pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "sin_pie"
+    ],
+    "opciones": [],
+    "campo": "pie",
+    "no": [
+     "ofrecer_aviso"
+    ],
+    "estado": {
+     "avisoOfrecido": null
+    }
+   }
+  }
+ ]
+}

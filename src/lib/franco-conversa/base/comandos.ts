@@ -20,7 +20,9 @@ export type Comando =
   /** La tarjeta destacada del tope. */
   | { tipo: "tarjeta_tope"; tope: "estimado" | "afinado"; uf: number; supuestos: string[] }
   /** Una hoja que abre la persona: crear la cuenta, firmar la orden de visita con su WhatsApp. */
-  | { tipo: "hoja"; hoja: "cuenta" | "firma" };
+  | { tipo: "hoja"; hoja: "cuenta" | "firma" }
+  /** Sin pie: los nuevos con pie en cuotas de un lugar (o de todo el mapa). */
+  | { tipo: "mostrar_nuevos"; lugar: LugarVista | null; n: number };
 
 const esNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const esTxt = (x: unknown, max = 120): x is string => typeof x === "string" && x.length > 0 && x.length <= max;

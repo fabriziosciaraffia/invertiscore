@@ -1,0 +1,49 @@
+{
+ "id": "KJb",
+ "titulo": "Con contrato le alcanza justo y confirma contrato: el tope no cambia y sigue",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo cerca del metro Los Leones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "1,4 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "UF 1.500"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "tengo 34 años y no tengo deudas"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "con contrato"
+   },
+   "espera": {
+    "partes": [
+     "acuse_tipo_renta",
+     "proponer_3"
+    ],
+    "no": [
+     "tarjeta_afinado",
+     "pedir_tipo_renta"
+    ],
+    "estado": {
+     "perfil.tipoRenta.valor": "contrato",
+     "tope.uf": 3200
+    }
+   }
+  }
+ ]
+}

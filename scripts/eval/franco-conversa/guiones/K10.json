@@ -1,0 +1,62 @@
+{
+ "id": "K10",
+ "titulo": "Sin pie: los usados piden el pie al contado; los nuevos con pie en cuotas de otra comuna, ahora (sin aviso para después)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Providencia"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "gano 2 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no tengo pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "sin_pie_nuevos_otra"
+    ],
+    "opciones": [
+     "nuevos:Ñuñoa",
+     "no"
+    ],
+    "no": [
+     "ofrecer_aviso",
+     "pedir_pie"
+    ],
+    "estado": {
+     "perfil.pie.valor": 0,
+     "tope": null,
+     "avisoOfrecido": null
+    },
+    "texto": [
+     "piden el pie al contado",
+     "en Ñuñoa hay 5"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "nuevos:Ñuñoa"
+   },
+   "espera": {
+    "partes": [
+     "nuevos_mostrados"
+    ],
+    "acciones": [
+     "mostrar_nuevos"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Ñuñoa"
+    }
+   }
+  }
+ ]
+}

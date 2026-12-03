@@ -100,7 +100,7 @@ function sobreQue(c: string): ClaveDato | null {
 
 /** Parte la frase en cláusulas: por oraciones, «oye», y comas o «y» antes de otro dato. */
 function clausulas(t: string): string[] {
-  return t.split(/(?<=[.!?;])\s+|\s*\boye\b[,]?\s*|\s*,\s*(?=(?:y\s+)?(?:en|cerca|tengo|gano|recibo|pago|sin|no tengo|con|de)\b)|\s+y\s+(?=(?:tengo|gano|recibo|pago|sin|\d))/)
+  return t.split(/(?<=[.!?;])\s+|\s*\boye\b[,]?\s*|\s*,\s*(?=(?:y\s+)?(?:en|cerca|tengo|gano|recibo|pago|sin|no tengo|con|de)\b)|\s+y\s+(?=(?:no\s+tengo|tengo|gano|recibo|pago|sin|\d))/)
     .map((x) => x.trim()).filter(Boolean);
 }
 
@@ -117,7 +117,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
   const corta = sinPunt.split(" ").length <= 6;
   if (esperaSiNo && /^(ok|okay|vale|listo|bueno|perfecto)$/.test(sinPunt)) { out.si = true; return out; }
   if (corta && CIERRE.test(sinPunt) && !(esperaSiNo && /^lo (voy a pensar|pienso)/.test(sinPunt))) { out.cierre = true; return out; }
-  if (corta && NO.test(sinPunt) && !montoEn(sinPunt) && !/deuda|pie|renta|sueldo|contrato|boleta/.test(sinPunt) && !(abierta?.tipo === "dato" && abierta.clave === "deudas" && /^no( tengo)?$/.test(sinPunt))) { out.no = true; return out; }
+  if (corta && NO.test(sinPunt) && !montoEn(sinPunt) && !/deuda|\bpie\b|renta|sueldo|contrato|boleta/.test(sinPunt) && !(abierta?.tipo === "dato" && abierta.clave === "deudas" && /^no( tengo)?$/.test(sinPunt))) { out.no = true; return out; }
   if (corta && SI.test(sinPunt) && !/gracias/.test(sinPunt) && !montoEn(sinPunt) && !buscarLugar(sinPunt)) { out.si = true; return out; }
 
   if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
@@ -156,6 +156,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     else if (/\bcontrato\b/.test(limpia)) { out.datos.tipoRenta = "contrato"; usada = true; }
     else if (/\bboletas?\b|honorarios/.test(limpia)) { out.datos.tipoRenta = "boletas"; usada = true; }
     else if (pide === "tipoRenta" && /las dos|ambas/.test(limpia)) { out.datos.tipoRenta = "ambas"; usada = true; }
+    if (/\b(no tengo pie|sin pie|no tengo (nada )?(ahorrado|ahorros|para el pie))\b/.test(limpia)) { out.datos.pieUF = 0; usada = true; continue; }
     const anos = limpia.match(/\b(\d{2})\s*anos\b/);
     if (anos && !/plazo|credito|hace/.test(limpia)) { out.datos.edad = Number(anos[1]); usada = true; continue; }
     if (/no tengo deudas|sin deudas|no pago deudas|ninguna deuda/.test(limpia) || (pide === "deudas" && /^(no|no tengo|ninguna|nada|0|cero)$/.test(limpia))) { out.datos.deudasCLP = 0; usada = true; continue; }

@@ -1,0 +1,86 @@
+{
+ "id": "KJ",
+ "titulo": "Con contrato le alcanza justo: Franco pregunta el tipo de renta (y con boletas el tope baja)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo cerca del metro Los Leones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "1,4 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "UF 1.500"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "no": [
+     "pedir_tipo_renta"
+    ],
+    "estado": {
+     "tope.uf": 3200,
+     "tope.limita": "renta"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "tengo 34 años y no tengo deudas"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_afinado",
+     "mostrar_alcanzan",
+     "pedir_tipo_renta"
+    ],
+    "opciones": [
+     "t:tipoRenta:contrato",
+     "t:tipoRenta:boletas",
+     "t:tipoRenta:ambas"
+    ],
+    "estado": {
+     "tope.tipo": "afinado",
+     "perfil.tipoRenta": null
+    },
+    "texto": [
+     "Te alcanza justo. Para confirmarlo: ¿recibes tus ingresos con contrato, con boletas o las dos?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "t:tipoRenta:boletas"
+   },
+   "espera": {
+    "partes": [
+     "acuse_tipo_renta",
+     "tarjeta_afinado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "no": [
+     "pedir_tipo_renta"
+    ],
+    "estado": {
+     "perfil.tipoRenta.valor": "boletas",
+     "tope.uf": 2670
+    },
+    "texto": [
+     "hay 1 que convienen y te alcanzan",
+     "te alcanzan 1 de los que convienen"
+    ],
+    "texto_alguno": true
+   }
+  }
+ ]
+}

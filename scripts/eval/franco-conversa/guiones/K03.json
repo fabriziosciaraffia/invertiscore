@@ -27,7 +27,12 @@
      "tope.tipo": "estimado"
     },
     "texto": [
-     "supuse sin deudas, con contrato y con 80 % de financiamiento."
+     "Es un estimado."
+    ],
+    "supuestos": [
+     "sin deudas",
+     "con contrato",
+     "con 80 % de financiamiento"
     ]
    }
   },

@@ -1,0 +1,39 @@
+{
+ "id": "K10b",
+ "titulo": "Sin pie, con nuevos en la zona que mira: los ofrece ahí mismo",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "gano 2 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no tengo pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "sin_pie_nuevos"
+    ],
+    "opciones": [
+     "nuevos:Ñuñoa",
+     "no"
+    ],
+    "no": [
+     "ofrecer_aviso"
+    ],
+    "texto": [
+     "En Ñuñoa hay 5 nuevos con pie en cuotas. ¿Te los muestro?"
+    ]
+   }
+  }
+ ]
+}
