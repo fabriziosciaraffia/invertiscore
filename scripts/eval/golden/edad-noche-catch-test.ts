@@ -139,7 +139,8 @@ export async function runEdadNocheTier(): Promise<{ hard: number }> {
   // ── 5 · el cableado ────────────────────────────────────────────────────────
   const cron = sc("src/app/api/cron/evaluar-avisos/route.ts");
   // ⚠ ACTA (02-dic-2026) · el select suma el precio publicado y su moneda (tier AVISOS §5b); la edad se sigue leyendo igual.
-  if (!/select\("aviso_id, precio_uf, precio_publicado, moneda_publicada, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen"\)/.test(cron)) F("5 · el cron no lee con qué edad se evaluó cada fila (la cola no ve la edad desfasada)");
+  // ⚠ ACTA (03-dic-2026) · y el precio en UF del día del listado (tier AVISOS §5c).
+  if (!/select\("aviso_id, precio_uf, precio_publicado, moneda_publicada, precio_publicado_uf, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen"\)/.test(cron)) F("5 · el cron no lee con qué edad se evaluó cada fila (la cola no ve la edad desfasada)");
   if (!/const conEdad = conEdadConocida\(evaluables, await leerEdadesConocidas\(sb\)\);\s*pendientes = avisosPendientes\(conEdad, guardadas\);/.test(cron)) F("5 · el cron no evalúa los pendientes con la edad conocida");
   if (!/otraVersion = avisosDeOtraVersion\(conEdad, guardadas, VERSION_EVALUACION\);/.test(cron) || /avisosPendientes\(evaluables|avisosDeOtraVersion\(evaluables/.test(cron)) F("5 · alguna cola del cron sale de los evaluables SIN la edad");
   const lec = sc("src/lib/avisos/edad-conocida.ts");

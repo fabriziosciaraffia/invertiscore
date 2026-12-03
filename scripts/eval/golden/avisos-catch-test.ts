@@ -25,6 +25,7 @@ import { parsearFechaEntrega } from "../../../src/lib/avisos/fecha-entrega";
 import { arriendoSegmentado } from "../../../src/lib/avisos/arriendo-segmentado";
 import { ANIOS_ANTIGUEDAD_SUPUESTA, ANTIGUEDAD_SUPUESTA, PERFILES_ESTANDAR, PLAZO_ESTANDAR, respuestasDeAviso, type AvisoParaEvaluar } from "../../../src/lib/avisos/evaluar-aviso";
 import { avisosDeOtraVersion, avisosEvaluables, avisosPendientes, evaluablesDeLaNoche, precioCambiado, VENTANA_VISTOS_DIAS } from "../../../src/lib/avisos/depurar";
+import { diaDelListado, precioEnUfDelDia } from "../../../src/lib/avisos/uf-del-listado";
 import { parsearProyecto } from "../../../src/lib/services/scraper/toctoc-unidades";
 import { propertyToRow } from "../../../src/lib/services/scraper/property-row";
 import { antiguedadToNumber } from "../../../src/components/formulario-v4/helpers-wizard";
@@ -151,7 +152,34 @@ export function runAvisosTier(): { hard: number } {
   const evC = sinComentarios(leer("src/lib/avisos/evaluar-aviso.ts"));
   if (!/precio_publicado: a\.precioPublicado \?\? null,/.test(evC) || !/moneda_publicada: a\.monedaPublicada \?\? null,/.test(evC)) F("5b · la noche no guarda el precio y la moneda publicados en la fila");
   const cronP = sinComentarios(leer("src/app/api/cron/evaluar-avisos/route.ts"));
-  if (!/select\("aviso_id, precio_uf, precio_publicado, moneda_publicada, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen"\)/.test(cronP)) F("5b · el cron no lee el precio publicado guardado");
+  // ⚠ ACTA (03-dic-2026, §5c) · el cron lee además el precio en UF del día del listado; el resto del select sigue igual.
+  if (!/select\("aviso_id, precio_uf, precio_publicado, moneda_publicada, precio_publicado_uf, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen"\)/.test(cronP)) F("5b · el cron no lee el precio publicado guardado");
+
+  // ── 5c · los avisos publicados en UF que el listado guarda en pesos (03-dic-2026, decisión de Fabrizio) ──
+  // El 87 % de los candidatos está publicado en UF y el listado lo guarda en pesos con la UF del día: su precio en pesos cambia cada
+  // noche (medido el 03-dic-2026: 11.846 pendientes falsos). Hay cambio solo si cambian los pesos Y TAMBIÉN el precio en UF con la UF
+  // del día del listado (a 2 decimales), o la moneda, o la fila está vacía. Demostrado con el listado del 02-dic contra el del 03-dic:
+  // 25 marcados, los 25 cambios reales.
+  // Verificado EN ROJO por mutación (03-dic-2026): sin mirar la UF · sin redondear · la UF del día anterior · el día en UTC · la UF vacía
+  // no cuenta · el cron sin la UF del día · la noche sin guardarla · el evaluable sin calcularla.
+  const UF2 = 41453.67, UF3 = 41460.56;
+  const ufDia = (d: string) => (d === "2026-12-02" ? UF2 : d === "2026-12-03" ? UF3 : null);
+  if (diaDelListado("2026-12-03T03:20:00Z") !== "2026-12-03" || diaDelListado("2026-12-03T02:59:00Z") !== "2026-12-02") F("5c · el día del listado no se toma en hora de Chile");
+  if (precioEnUfDelDia(41460560, "CLP", "2026-12-03T03:20:00Z", ufDia) !== 1000 || precioEnUfDelDia(2801.5, "UF", "2026-12-03T03:20:00Z", ufDia) !== 2801.5 || precioEnUfDelDia(100, "CLP", "2026-11-01T03:20:00Z", ufDia) !== null) F("5c · el precio en UF del día no sale con la UF de su día (o inventa una UF que no hay)");
+  const guardUF = { precio_publicado: 41453670, moneda_publicada: "CLP", precio_publicado_uf: 1000 };
+  if (precioCambiado({ precioPublicado: 41460560, monedaPublicada: "CLP", precioPublicadoUF: 1000 }, guardUF)) F("5c · un aviso publicado en UF, guardado en pesos con la UF de otro día, cuenta como precio cambiado");
+  if (!precioCambiado({ precioPublicado: 76702036, monedaPublicada: "CLP", precioPublicadoUF: 1850 }, { precio_publicado: 82907340, moneda_publicada: "CLP", precio_publicado_uf: 2000 })) F("5c · una bajada real (UF 2.000 a 1.850) no cuenta como cambio");
+  if (precioCambiado({ precioPublicado: 120000000, monedaPublicada: "CLP", precioPublicadoUF: 2894.31 }, { precio_publicado: 120000000, moneda_publicada: "CLP", precio_publicado_uf: 2895.12 })) F("5c · un aviso publicado en pesos con el mismo precio cuenta como cambiado porque su UF se movió");
+  if (!precioCambiado({ precioPublicado: 117990000, monedaPublicada: "CLP", precioPublicadoUF: 2845.84 }, { precio_publicado: 118000000, moneda_publicada: "CLP", precio_publicado_uf: 2846.55 })) F("5c · un cambio chico real en pesos no cuenta");
+  if (precioCambiado({ precioPublicado: 116131028.56, monedaPublicada: "CLP", precioPublicadoUF: 2801.5 }, { precio_publicado: 116116744.5, moneda_publicada: "CLP", precio_publicado_uf: 2801.5 })) F("5c · un aviso en UF con decimales cuenta como cambiado");
+  // A 2 decimales: al volver de pesos a UF quedan restos en el tercer decimal; eso no es un cambio.
+  if (precioCambiado({ precioPublicado: 41460560, monedaPublicada: "CLP", precioPublicadoUF: 1000.004 }, { precio_publicado: 41453670, moneda_publicada: "CLP", precio_publicado_uf: "1000.001" })) F("5c · la UF no se compara a 2 decimales (un resto del tercer decimal cuenta como cambio)");
+  if (!precioCambiado({ precioPublicado: 41460560, monedaPublicada: "CLP", precioPublicadoUF: 1000 }, { precio_publicado: 41453670, moneda_publicada: "CLP", precio_publicado_uf: null })) F("5c · con los pesos distintos y sin la UF guardada no cuenta como cambiado (vacío = cambiado)");
+  if (!precioCambiado({ precioPublicado: 41460560, monedaPublicada: "CLP", precioPublicadoUF: null }, guardUF)) F("5c · con los pesos distintos y sin la UF de hoy no cuenta como cambiado");
+  const e5c = avisosEvaluables([fila("z5", { precio: 41460560, scraped_at: "2026-12-03T03:20:00Z" })], 40000, ufDia)[0];
+  if (e5c?.precioPublicadoUF !== 1000 || avisosEvaluables([fila("z6")], 40000)[0]?.precioPublicadoUF !== null) F("5c · el aviso evaluable no lleva su precio en UF del día (o inventa uno sin la UF del día)");
+  if (!/precio_publicado_uf: a\.precioPublicadoUF \?\? null,/.test(evC)) F("5c · la noche no guarda el precio en UF del día en la fila");
+  if (!/const ufDelDia = await leerUfDelListado\(sb\);/.test(cronP) || !/evaluablesDeLaNoche\(filas, cfg\.uf, new Set\(despublicados\.map\(\(d\) => d\.aviso_id\)\), ufDelDia\)/.test(cronP)) F("5c · el cron no pasa la UF del día del listado a los evaluables");
   const cronV = sinComentarios(leer("src/app/api/cron/evaluar-avisos/route.ts"));
   // ⚠ ACTA (05-nov-2026, decisión de Fabrizio: la noche usa la edad real del edificio; tier EDAD-NOCHE) · la cola sale de los
   // evaluables CON la edad conocida (`conEdad`), no de `evaluables`: la regla es la misma —después de los pendientes, los de

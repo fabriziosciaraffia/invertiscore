@@ -15,6 +15,7 @@ import type { AvisoParaEvaluar } from "./evaluar-aviso";
 import { esFueraDeLaFicha } from "./marcas-unidades";
 import { claveAviso, ventaPlausible } from "./plausible";
 import { edadDistinta } from "./edad-conocida";
+import { precioEnUfDelDia } from "./uf-del-listado";
 
 export const VENTANA_VISTOS_DIAS = 7;
 
@@ -42,7 +43,9 @@ export function sinDespublicados<T extends { id: string }>(xs: T[], despublicado
   return xs.filter((a) => !despublicados.has(a.id));
 }
 
-export function avisosEvaluables(filas: FilaAviso[], uf: number): Array<AvisoParaEvaluar & { scrapedAt: string }> {
+/** `ufDelDia` (03-dic-2026): la UF de cada día, para guardar el precio en UF del día del listado (uf-del-listado.ts). Sin ella, ese
+ *  precio queda vacío y la próxima noche cuenta como cambiado si los pesos se movieron. */
+export function avisosEvaluables(filas: FilaAviso[], uf: number, ufDelDia?: (dia: string) => number | null): Array<AvisoParaEvaluar & { scrapedAt: string }> {
   const vistos = new Set<string>();
   const out: Array<AvisoParaEvaluar & { scrapedAt: string }> = [];
   for (const a of filas) {
@@ -63,6 +66,7 @@ export function avisosEvaluables(filas: FilaAviso[], uf: number): Array<AvisoPar
       condicion: a.condicion === "nuevo" ? "nuevo" : "usado",
       direccion: a.direccion ?? null, fechaEntrega: a.fecha_entrega ?? null, antiguedadAnios: null,
       precioPublicado: precio, monedaPublicada: a.moneda ?? null,
+      precioPublicadoUF: ufDelDia ? precioEnUfDelDia(precio, a.moneda, a.scraped_at, ufDelDia) : null,
       scrapedAt: a.scraped_at,
     });
   }
@@ -74,8 +78,8 @@ export function avisosEvaluables(filas: FilaAviso[], uf: number): Array<AvisoPar
  * `avisosEvaluables` se quedaba con el primero de cada clave aunque estuviera despublicado, y el filtro de despublicados lo
  * sacaba después: el gemelo que seguía publicado quedaba afuera de la evaluación (66 avisos el 25-nov-2026).
  */
-export function evaluablesDeLaNoche(filas: FilaAviso[], uf: number, despublicados: Set<string>): Array<AvisoParaEvaluar & { scrapedAt: string }> {
-  return avisosEvaluables(sinDespublicados(filas, despublicados), uf);
+export function evaluablesDeLaNoche(filas: FilaAviso[], uf: number, despublicados: Set<string>, ufDelDia?: (dia: string) => number | null): Array<AvisoParaEvaluar & { scrapedAt: string }> {
+  return avisosEvaluables(sinDespublicados(filas, despublicados), uf, ufDelDia);
 }
 
 export interface EvaluacionGuardada {
@@ -89,6 +93,8 @@ export interface EvaluacionGuardada {
   /** El precio publicado con que se evaluó, en su moneda (02-dic-2026). Vacío = se cuenta como cambiado. */
   precio_publicado?: number | string | null;
   moneda_publicada?: string | null;
+  /** Ese precio en UF con la UF del día del listado, a 2 decimales (03-dic-2026). */
+  precio_publicado_uf?: number | string | null;
 }
 
 /**
@@ -98,10 +104,18 @@ export interface EvaluacionGuardada {
  * que se movía la UF: el 02-dic-2026 eran ~5.000 de las ~5.200 reevaluaciones de la noche. Lo usan la noche (pendientes y otra
  * versión) y la mañana de Invierte con Franco (reanalisisVencido).
  */
-export function precioCambiado(hoy: { precioPublicado?: number | null; monedaPublicada?: string | null }, guardada: { precio_publicado?: number | string | null; moneda_publicada?: string | null }): boolean {
+export function precioCambiado(
+  hoy: { precioPublicado?: number | null; monedaPublicada?: string | null; precioPublicadoUF?: number | null },
+  guardada: { precio_publicado?: number | string | null; moneda_publicada?: string | null; precio_publicado_uf?: number | string | null },
+): boolean {
   if (guardada.precio_publicado == null || hoy.precioPublicado == null) return true;
   if ((hoy.monedaPublicada ?? null) !== (guardada.moneda_publicada ?? null)) return true;
-  return Number(hoy.precioPublicado) !== Number(guardada.precio_publicado);
+  if (Number(hoy.precioPublicado) === Number(guardada.precio_publicado)) return false;
+  // LOS PESOS SE MOVIERON (03-dic-2026): el 87 % de los avisos está publicado en UF y el listado lo guarda en pesos con la UF del día,
+  // así que eso solo no es un cambio de precio. Cambió si también cambió el precio en UF con la UF de su día (a 2 decimales; con la
+  // del día anterior no calza). Sin alguno de los dos precios en UF, cuenta como cambiado.
+  if (hoy.precioPublicadoUF == null || guardada.precio_publicado_uf == null) return true;
+  return Math.round(Number(hoy.precioPublicadoUF) * 100) !== Math.round(Number(guardada.precio_publicado_uf) * 100);
 }
 
 export function avisosPendientes<T extends AvisoParaEvaluar & { scrapedAt: string }>(

@@ -12,6 +12,7 @@ import { guardarConteosDeLaNoche, guardarResumenDeLaNoche } from "@/lib/deptos/s
 import { guardarConvienenMapa } from "@/lib/explorar/convienen-guardado";
 import { avisosDeOtraVersion, avisosEvaluables, avisosPendientes, evaluablesDeLaNoche, VENTANA_VISTOS_DIAS, type EvaluacionGuardada, type FilaAviso } from "@/lib/avisos/depurar";
 import { conEdadConocida, leerEdadesConocidas } from "@/lib/avisos/edad-conocida";
+import { leerUfDelListado } from "@/lib/avisos/uf-del-listado";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Los avisos evaluados con el motor (30-sep-2026): cada semana, los avisos de venta vistos en los
@@ -96,13 +97,15 @@ export async function GET(request: Request) {
         .order("id", { ascending: true }).range(a, b),
     );
     const guardadas = await paginar<EvaluacionGuardada>((a, b) =>
-      sb.from("avisos_evaluados").select("aviso_id, precio_uf, precio_publicado, moneda_publicada, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen").order("aviso_id", { ascending: true }).range(a, b),
+      sb.from("avisos_evaluados").select("aviso_id, precio_uf, precio_publicado, moneda_publicada, precio_publicado_uf, evaluado_at, motor_version, antiguedad_anios, antiguedad_origen").order("aviso_id", { ascending: true }).range(a, b),
     );
     const despublicados = await paginar<{ aviso_id: string }>((a, b) =>
       sb.from("publicacion_avisos").select("aviso_id").eq("estado", "despublicado").order("aviso_id", { ascending: true }).range(a, b),
     );
     // Primero los despublicados, después los repetidos (25-nov-2026): el gemelo publicado de un despublicado entra.
-    const evaluables = evaluablesDeLaNoche(filas, cfg.uf, new Set(despublicados.map((d) => d.aviso_id)));
+    // La UF del día de cada listado (03-dic-2026): el precio en UF que se compara entre noches (depurar.ts › precioCambiado).
+    const ufDelDia = await leerUfDelListado(sb);
+    const evaluables = evaluablesDeLaNoche(filas, cfg.uf, new Set(despublicados.map((d) => d.aviso_id)), ufDelDia);
     // La edad conocida de cada usado (05-nov-2026): la de su ficha o la del edificio, la misma que usa el informe.
     const conEdad = conEdadConocida(evaluables, await leerEdadesConocidas(sb));
     pendientes = avisosPendientes(conEdad, guardadas);
