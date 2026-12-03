@@ -25,6 +25,7 @@ import { dibujarEstacion } from "@/lib/explorar/marcador-estacion";
 import { ANILLO_ELEGIDO_PX, ANILLO_PIN, ANILLO_PIN_PX, colorPin, type TemaPin } from "@/lib/explorar/colores-pin";
 import { CREDITO_OSM } from "@/lib/explorar/lugar";
 import { proyectar } from "@/lib/explorar/explorar";
+import { escalaDeVista } from "@/lib/explorar/escala-mapa";
 
 const ZOOM_MAX_ENCUADRE = 15;
 /** EL CANVAS CON MARGEN (03-dic-2026, la fluidez del mapa): se pinta más grande que lo que se ve, con este margen a cada lado. Al arrastrar
@@ -410,18 +411,10 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       ov.onRemove = () => { lienzo.remove(); if (marcador != null) { window.clearInterval(marcador); document.querySelector("[data-medir-mapa=marcador]")?.remove(); } };
       proyRef.current = ov;
 
-      // LA PROYECCIÓN PROPIA (03-dic-2026, la fluidez del mapa): pasar los ~19 mil deptos por fromLatLngToContainerPixel de Google se llevaba
-      // ~180 ms por dibujo (medido en el preview). Google usa Mercator, que en píxeles es lineal: con dos esquinas de lo que se ve se sacan la
-      // escala y el corrimiento, y cada depto se proyecta con una cuenta (mismo lugar, error < 0,000001 px; ~4 ms los 19 mil).
+      // LA PROYECCIÓN PROPIA (03-dic-2026, la fluidez del mapa): la escala y un punto de referencia (Santiago) en vez de pasar cada depto
+      // por Google; la cuenta y sus razones, en escala-mapa.ts.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const escalaDe = (proy: any, w: number, h: number) => {
-        if (w <= 0 || h <= 0) return null;
-        const a = proy.fromContainerPixelToLatLng(new g.maps.Point(0, 0)), b = proy.fromContainerPixelToLatLng(new g.maps.Point(w, h));
-        if (!a || !b) return null;
-        const pa = proyectar(a.lat(), a.lng(), 0), pb = proyectar(b.lat(), b.lng(), 0);
-        if (pb.x === pa.x || pb.y === pa.y) return null;
-        return { ax: w / (pb.x - pa.x), ay: h / (pb.y - pa.y), mx: pa.x, my: pa.y, esquina: a };
-      };
+      const escalaDe = (proy: any, w: number, h: number) => escalaDeVista(proy, w, h, map.getZoom() ?? 0, CENTRO_SANTIAGO, { punto: (x, y) => new g.maps.Point(x, y), latLng: (lat, lng) => new g.maps.LatLng(lat, lng) });
       // Lo pintado: la escala, dónde cae en el mundo el borde del canvas y qué parte cubre. `origen`: dónde está hoy la esquina del canvas,
       // en píxeles de lo que se ve (el toque resta eso para comparar con los dibujos, que quedaron en píxeles del canvas).
       const anchosPin = new Map<string, number>();
@@ -437,7 +430,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         if (!esc || !mismaEscala(esc.ax, pintada.ax) || !mismaEscala(esc.ay, pintada.ay)) return false;
         const ox = esc.ax * (pintada.ox - esc.mx), oy = esc.ay * (pintada.oy - esc.my);
         if (ox > 0.5 || oy > 0.5 || ox + pintada.wc < w - 0.5 || oy + pintada.hc < h - 0.5) return false;
-        const esquina = proy.fromLatLngToDivPixel(esc.esquina);
+        const esquina = esc.esquina;
         lienzo.style.left = `${esquina.x + ox}px`; lienzo.style.top = `${esquina.y + oy}px`;
         origen = { x: ox, y: oy };
         return true;
@@ -473,7 +466,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
           lienzo.style.width = `${wc}px`; lienzo.style.height = `${hc}px`;
         }
         // La esquina de arriba a la izquierda de lo que se ve, en píxeles de la capa, menos el margen: ahí va el canvas.
-        const esquina = proy.fromLatLngToDivPixel(esc.esquina);
+        const esquina = esc.esquina;
         lienzo.style.left = `${esquina.x - margen}px`; lienzo.style.top = `${esquina.y - margen}px`;
         // Todo lo que sigue va en píxeles del canvas: los de lo que se ve, corridos por el margen.
         const aPixel = (lat: number, lng: number) => { const m = proyectar(lat, lng, 0); return { x: esc.ax * (m.x - esc.mx) + margen, y: esc.ay * (m.y - esc.my) + margen }; };

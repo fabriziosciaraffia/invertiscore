@@ -17,6 +17,10 @@
 //  10 · Tercera vuelta (bajo 16 ms): la capa proyecta desde el lugar de cada depto en el mundo ya calculado (`lineal`, la misma cuenta que
 //       aPixel) y da el mismo dibujo; las cifras puestas van en una grilla que responde lo mismo que preguntarle a cada una; y los anchos
 //       de las cifras se guardan entre dibujos solo con las fuentes cargadas.
+//  11 · Antes del merge (03-dic-2026): la proyección propia en los extremos. Con el mundo entero a la vista (zoom 0 a 2) las dos esquinas
+//       caían en otra copia del mundo y la capa se corría cientos de píxeles (medido en el preview: 768 px a zoom 0). escalaDeVista,
+//       contra una proyección de prueba que repite el mundo como Google, cae donde mismo en zoom 0 a 22, cerca del antimeridiano y en
+//       ventanas de varios tamaños; y el mapa ubica el canvas con su `esquina`.
 // Verificado EN ROJO por mutación (acta al pie). Corre dentro del QUICK. 0 tokens, 0 lecturas.
 // Solo:  node --import tsx scripts/eval/golden/mapa-capa-pegada-catch-test.ts
 // ============================================================================
@@ -26,6 +30,7 @@ import { sinComentarios } from "./lectura-paginada-catch-test";
 import { componerCapa, GrillaEtiquetas, type ItemCapa } from "../../../src/lib/explorar/capa-canvas";
 import { choca, GrillaCajas } from "../../../src/lib/explorar/capas-referencia";
 import { proyectar } from "../../../src/lib/explorar/explorar";
+import { escalaDeVista, type LatLngMapa, type PuntoMapa } from "../../../src/lib/explorar/escala-mapa";
 
 const RAIZ = join(__dirname, "..", "..", "..");
 const leer = (f: string) => readFileSync(join(RAIZ, f), "utf8");
@@ -159,6 +164,46 @@ export async function runMapaCapaPegadaTier(): Promise<{ hard: number }> {
   }
   if (!/aPixel, lineal: \{ ax: esc\.ax, ay: esc\.ay, mx: esc\.mx, my: esc\.my, dx: margen, dy: margen \},/.test(cuerpoDib)) F("10 · el mapa no le pasa a la capa la cuenta ya calculada, o no es la misma que aPixel");
   if (!/const anchos = fuentesListas \? anchosPin : new Map<string, number>\(\);/.test(cuerpoDib) || !/const fuentesListas = typeof document !== "undefined" && document\.fonts\?\.status === "loaded";/.test(cuerpoDib)) F("10 · los anchos de las cifras se guardan entre dibujos sin esperar las fuentes (o no se guardan)");
+
+  // 11 · La proyección propia en los extremos, contra una proyección de prueba que se porta como la de Google: el mundo se repite cada
+  //      256 · 2^zoom px, un punto se ubica en la copia más cercana al centro, la lng vuelve a [-180, 180) y la capa está corrida de la vista.
+  {
+    const latLng = (lat: number, lng: number): LatLngMapa => ({ lat: () => lat, lng: () => lng });
+    const punto = (x: number, y: number): PuntoMapa => ({ x, y });
+    const falsa = (zoom: number, centro: { lat: number; lng: number }, w: number, h: number, corrCapa: PuntoMapa) => {
+      const W0 = 256 * 2 ** zoom, c = proyectar(centro.lat, centro.lng, zoom), x0 = c.x - w / 2, y0 = c.y - h / 2;
+      const aVista = (ll: LatLngMapa) => { const m = proyectar(ll.lat(), ll.lng(), zoom); const k = Math.round((c.x - m.x) / W0); return { x: m.x + k * W0 - x0, y: m.y - y0 }; };
+      return {
+        fromContainerPixelToLatLng: (p: PuntoMapa) => {
+          const x = x0 + p.x, y = Math.min(Math.max(y0 + p.y, 0), W0);
+          const lng = (((x / W0) * 360 + 180) % 360 + 360) % 360 - 180;
+          const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / W0))) * 180) / Math.PI;
+          return latLng(lat, lng);
+        },
+        fromLatLngToContainerPixel: aVista,
+        fromLatLngToDivPixel: (ll: LatLngMapa) => { const v = aVista(ll); return { x: v.x + corrCapa.x, y: v.y + corrCapa.y }; },
+      };
+    };
+    const REF = { lat: -33.4489, lng: -70.6393 };
+    const deptos = Array.from({ length: 200 }, (_, i) => ({ lat: -33.62 + (i % 20) * 0.017, lng: -70.85 + Math.floor(i / 20) * 0.04 }));
+    let casos = 0, peor = 0, peorCaso = "";
+    for (const zoom of [0, 1, 2, 3, 5, 9, 12, 14, 16, 19, 22]) for (const centro of [REF, { lat: -33.40, lng: -70.55 }, { lat: 10, lng: 175 }, { lat: -20, lng: -178 }, { lat: 60, lng: 100 }]) for (const [w, h] of [[1440, 494], [390, 700], [1920, 980], [2600, 400]]) {
+      const corr = { x: 1234.5, y: -77.25 }, proy = falsa(zoom, centro, w, h, corr);
+      const esc = escalaDeVista(proy, w, h, zoom, REF, { punto, latLng });
+      if (!esc) { F(`11 · escalaDeVista no da escala a zoom ${zoom} (${w}×${h})`); continue; }
+      casos++;
+      if (Math.hypot(esc.esquina.x - corr.x, esc.esquina.y - corr.y) > 1e-6) F(`11 · a zoom ${zoom} la esquina del canvas no es la de la capa de Google`);
+      for (const d of deptos) {
+        const m = proyectar(d.lat, d.lng, 0), g = proy.fromLatLngToContainerPixel(latLng(d.lat, d.lng));
+        const e = Math.hypot(esc.ax * (m.x - esc.mx) - g.x, esc.ay * (m.y - esc.my) - g.y);
+        if (e > peor) { peor = e; peorCaso = `zoom ${zoom}, centro ${centro.lat},${centro.lng}, ${w}×${h}`; }
+      }
+    }
+    if (peor > 1e-3) F(`11 · la proyección propia se aleja de la de Google hasta ${peor.toFixed(3)} px (${peorCaso})`);
+    if (casos < 200) F("11 · la prueba de los extremos casi no corrió");
+  }
+  if (!/const escalaDe = \(proy: any, w: number, h: number\) => escalaDeVista\(proy, w, h, map\.getZoom\(\) \?\? 0, CENTRO_SANTIAGO,/.test(src)) F("11 · el mapa no saca la escala de escalaDeVista (con Santiago de referencia)");
+  if ((src.match(/const esquina = esc\.esquina;/g) ?? []).length !== 2 || /fromLatLngToDivPixel\(esc\./.test(src)) F("11 · el canvas no se ubica con la esquina de escalaDeVista (al pintar y al correrse)");
 
   // ACTA (03-dic-2026): verificado EN ROJO mutando el código que vigila; el resultado de cada mutación va en el reporte del arreglo.
   console.log(fallas.length ? fallas.map((f) => `  ✗ ${f}`).join("\n") : "  ✓ MAPA-CAPA-PEGADA verde");
