@@ -367,22 +367,44 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       // LA SONDA DE MEDICIÓN (03-dic-2026, el salto de las capas al mover el mapa): solo con «?medir-mapa=1» en la dirección. Anota cuándo
       // pide dibujo Google y cuánto tarda cada dibujo, y deja a mano el mapa y los dibujos para medir si la capa va pegada al mapa.
       const sonda = new URLSearchParams(window.location.search).has("medir-mapa")
-        ? { draws: [] as number[], pintados: [] as Array<[number, number]>, map, proy: () => ov.getProjection?.(), lienzo, div: divRef.current, dibujos: () => dibujosRef.current }
+        ? { draws: [] as number[], pintados: [] as Array<[number, number]>, ultimos: [] as Array<[number, number]>, map, proy: () => ov.getProjection?.(), lienzo, div: divRef.current, dibujos: () => dibujosRef.current }
         : null;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       if (sonda) (window as any).__medirMapa = sonda;
+      // El marcador en pantalla de la sonda, para medir en un teléfono sin consola: dibujos por segundo (mientras el mapa se mueve, son los
+      // cuadros por segundo de la capa) y cuánto tarda cada dibujo, en el último segundo y en el último segundo con movimiento.
+      let marcador: number | null = null;
+      if (sonda) {
+        const caja = document.createElement("div");
+        caja.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;background:Canvas;color:CanvasText;font:11px/1.4 var(--font-ui),sans-serif;padding:6px 8px;border:1px solid GrayText;border-radius:8px;pointer-events:none;white-space:pre";
+        document.body.appendChild(caja);
+        let enMovimiento = "—";
+        const linea = (a: Array<[number, number]>) => { const ms = a.map((x) => x[1]); return `${a.length}/s · dibujo ${(ms.reduce((x, y) => x + y, 0) / (ms.length || 1)).toFixed(1)} ms · máx ${ms.length ? Math.max(...ms).toFixed(1) : "0"} ms`; };
+        marcador = window.setInterval(() => {
+          const ya = performance.now();
+          const seg = sonda.ultimos.filter((x) => x[0] > ya - 1000);
+          if (seg.length >= 5) enMovimiento = linea(seg);
+          caja.textContent = `ahora: ${linea(seg)}\nmoviendo: ${enMovimiento}`;
+        }, 250);
+        caja.dataset.medirMapa = "marcador";
+      }
       ov.onAdd = () => { ov.getPanes()?.overlayLayer.appendChild(lienzo); };
       // PEGADA AL MAPA (03-dic-2026): Google llama a draw en el mismo cuadro en que movió el mapa, así que el dibujo se hace AHÍ, no en el
       // cuadro siguiente (eso dejaba la capa atrás y después saltaba). Si había un dibujo pedido por un cambio de datos, este lo cubre.
       ov.draw = () => { if (sonda && sonda.draws.length < 5000) sonda.draws.push(performance.now()); if (cuadro) { window.cancelAnimationFrame(cuadro); cuadro = 0; } pintarYa(); };
-      ov.onRemove = () => { lienzo.remove(); };
+      ov.onRemove = () => { lienzo.remove(); if (marcador != null) { window.clearInterval(marcador); document.querySelector("[data-medir-mapa=marcador]")?.remove(); } };
       proyRef.current = ov;
 
       // EL DIBUJO: un cuadro por vez (el mapa avisa muchas veces por segundo mientras se arrastra).
       const pintarYa = () => {
         const t0 = performance.now();
         pintarCuerpo();
-        if (sonda && sonda.pintados.length < 5000) sonda.pintados.push([t0, performance.now() - t0]);
+        if (sonda) {
+          const fila: [number, number] = [t0, performance.now() - t0];
+          if (sonda.pintados.length < 5000) sonda.pintados.push(fila);
+          sonda.ultimos.push(fila);
+          if (sonda.ultimos.length > 400) sonda.ultimos.splice(0, 200);
+        }
       };
       const pintarCuerpo = () => {
         const lienzo = lienzoRef.current, div = divRef.current, proy = ov.getProjection?.();
