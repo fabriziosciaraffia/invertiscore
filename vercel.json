@@ -59,7 +59,7 @@
     },
     {
       "path": "/api/cron/activo-avisos",
-      "schedule": "10 5 * * *"
+      "schedule": "10,25,40,55 5 * * *"
     },
     {
       "path": "/api/cron/vigilar-crons",

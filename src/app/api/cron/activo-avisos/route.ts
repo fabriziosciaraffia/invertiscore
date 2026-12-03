@@ -3,9 +3,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { captureApiWarning } from "@/lib/observabilidad";
 import { cerrarCron } from "@/lib/cron-resultado";
 import { latirCron } from "@/lib/cron-heartbeat";
-import { arriendoDeFila, calcularActivo, filaActivo, VERSION_ACTIVO, type NivelActivo } from "@/lib/activo/regla-activo";
+import { arriendoDeFila, calcularActivo, filaActivo, filaSinNivel, VERSION_ACTIVO } from "@/lib/activo/regla-activo";
 import { capsMemo, usadosPorComuna } from "@/lib/activo/caps-celda";
-import { avisoYCandidato, COLS_FILA_ACTIVO, radioDeFila, type FilaCompleta, type FilaLista } from "@/lib/activo/fila-activo";
+import { avisoYCandidato, COLS_FILA_ACTIVO, radioDeFila, type FilaCompleta } from "@/lib/activo/fila-activo";
+import { cierreDeCorrida, filaDelDia, ordenarCola, type FilaComparacion, type FilaDia } from "@/lib/activo/cola-activo";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LA REGLA DEL ACTIVO EN PARALELO (02-dic-2026; aprobada por Fabrizio). Cada día a las 05:10 UTC, después de evaluar-avisos (04:20)
@@ -17,12 +18,18 @@ import { avisoYCandidato, COLS_FILA_ACTIVO, radioDeFila, type FilaCompleta, type
 // del mapa (pie 20 %), para ver si es estable noche a noche. Nunca escribe en scraped_properties ni en scraped_properties_precios.
 // Si las columnas o las tablas todavía no existen (el SQL lo aplica Claude), cierra sin trabajo y sin escribir nada.
 // `?dry=1` calcula un puñado y no escribe.
+// LA COLA (03-dic-2026, arreglo de capacidad; la regla no cambia): la primera noche cortó por presupuesto con 3.476 avisos en cola y
+// cerró «ok». Ahora corre 12 avisos en paralelo y cuatro veces por noche (05:10, 05:25, 05:40 y 05:55 UTC; vercel.json), cada una
+// con su presupuesto; la que encuentra la cola vacía no hace nada. Primero los que la noche reevaluó, después los que nunca tuvieron
+// cálculo; el aviso que no se puede calcular (sin arriendo guardado, sin superficie) se marca revisado sin nivel y sale de la cola.
+// La corrida que termina con cola es «parcial» con cuántos quedaron (lib/activo/cola-activo.ts › cierreDeCorrida), y la fila del día
+// guarda cuántos avisos tenían nivel viejo al escribirla y las transiciones de usados y de nuevos por separado.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const maxDuration = 800;
 const RUTA = "GET /api/cron/activo-avisos";
 const PRESUPUESTO_MS = 600_000;
-const CONCURRENCIA = 4;
+const CONCURRENCIA = 12;
 const TOPE_DRY = 5;
 const PAGINA = 1000;
 
@@ -41,6 +48,14 @@ async function paginar<T>(consulta: (desde: number, hasta: number) => PromiseLik
     if (!data || data.length < PAGINA) break;
   }
   return out;
+}
+
+/** Los avisos de venta ACTIVOS con evaluación: la cola sale de acá y la fila del día también. */
+async function leerDia(sb: SupabaseClient): Promise<FilaDia[]> {
+  return paginar<FilaDia>((a, b) =>
+    sb.from("avisos_evaluados").select("aviso_id, evaluado_at, activo_at, activo_version, condicion, veredicto_20, nivel_activo, scraped_properties!inner(id)")
+      .eq("scraped_properties.type", "venta").eq("scraped_properties.is_active", true)
+      .order("aviso_id", { ascending: true }).range(a, b) as unknown as PromiseLike<{ data: FilaDia[] | null; error: { message: string } | null }>);
 }
 
 async function leerConfig(sb: SupabaseClient): Promise<{ uf: number; tasa: number }> {
@@ -74,24 +89,20 @@ export async function GET(request: Request) {
   let capDe: (comuna: string, dorms: number) => number | null;
   try {
     cfg = await leerConfig(sb);
-    const lista = await paginar<FilaLista>((a, b) =>
-      sb.from("avisos_evaluados").select("aviso_id, evaluado_at, activo_at, activo_version").order("aviso_id", { ascending: true }).range(a, b));
-    pendientes = lista
-      .filter((f) => f.activo_version !== VERSION_ACTIVO || !f.activo_at || Date.parse(f.evaluado_at) > Date.parse(f.activo_at))
-      .map((f) => f.aviso_id);
+    pendientes = ordenarCola(await leerDia(sb), VERSION_ACTIVO).map((f) => f.aviso_id);
     capDe = capsMemo(await usadosPorComuna(sb), cfg.uf);
   } catch (e) {
     captureApiWarning(e, { ruta: RUTA, operacion: "leer" });
     return cerrarCron(sb, "activo-avisos", { procesados: 0, exitosos: 0, fallidos: 1 }, { error: `leer: ${String(e).slice(0, 200)}` }, { registrar: !dry });
   }
 
-  const cola = dry ? pendientes.slice(0, TOPE_DRY) : pendientes;
+  const aTrabajar = dry ? pendientes.slice(0, TOPE_DRY) : pendientes;
   let i = 0, exitosos = 0, fallidos = 0, sinCalculo = 0;
   const muestra: unknown[] = [];
   const ahora = new Date();
   // Las filas completas se leen de a 100 (avisos de venta activos: los demás no se calculan).
   const lotes: string[][] = [];
-  for (let k = 0; k < cola.length; k += 100) lotes.push(cola.slice(k, k + 100));
+  for (let k = 0; k < aTrabajar.length; k += 100) lotes.push(aTrabajar.slice(k, k + 100));
   let lote = 0;
   const cargadas: FilaCompleta[] = [];
   async function siguiente(): Promise<FilaCompleta | null> {
@@ -112,14 +123,13 @@ export async function GET(request: Request) {
       try {
         const arriendo = arriendoDeFila(f.arriendo);
         const { aviso, candidato } = avisoYCandidato(f);
-        if (!arriendo || !(aviso.m2 > 0)) { sinCalculo++; continue; }
-        const radioUF = await radioDeFila(f, aviso, cfg.uf);
-        const r = calcularActivo({
-          candidato, aviso, arriendoMensual: arriendo, capCelda: capDe(f.comuna, aviso.dormitorios), radioUF, cfg,
+        const r = !arriendo || !(aviso.m2 > 0) ? null : calcularActivo({
+          candidato, aviso, arriendoMensual: arriendo, capCelda: capDe(f.comuna, aviso.dormitorios), radioUF: await radioDeFila(f, aviso, cfg.uf), cfg,
           frenoPct: frenoPorComuna.get(normalizar(f.comuna)) ?? 0, asOf: ahora,
         });
-        if (!r) { sinCalculo++; continue; }
-        const fila = filaActivo(r, ahora);
+        // Sin cálculo posible: se marca revisado, sin nivel, y sale de la cola (si no, la cola nunca llega a cero).
+        if (!r) sinCalculo++;
+        const fila = r ? filaActivo(r, ahora) : filaSinNivel(ahora);
         if (dry) { muestra.push({ aviso_id: f.aviso_id, ...fila }); exitosos++; continue; }
         const { error } = await sb.from("avisos_evaluados").update(fila).eq("aviso_id", f.aviso_id);
         if (error) { fallidos++; captureApiWarning(error, { ruta: RUTA, operacion: "update" }); } else exitosos++;
@@ -130,34 +140,35 @@ export async function GET(request: Request) {
     }
   }));
 
-  // La comparación del día contra el veredicto del mapa (pie 20 %): cuántos avisos activos con cálculo cambian de nivel.
-  let comparacion: Record<string, unknown> | null = null;
+  // La fila del día contra el veredicto del mapa (pie 20 %), leída DESPUÉS de escribir: la cola que quedó y cuántos avisos tienen
+  // todavía un nivel viejo salen de la misma lectura. La escribe cada corrida; la última de la noche es la que queda.
+  let comparacion: FilaComparacion | null = null;
+  // Si la lectura final falla, la cola se estima con lo que esta corrida no alcanzó a escribir.
+  let cola = Math.max(0, pendientes.length - exitosos);
   if (!dry) {
     try {
-      const filas = await paginar<{ veredicto_20: string | null; nivel_activo: NivelActivo | null; condicion: string }>((a, b) =>
-        sb.from("avisos_evaluados").select("veredicto_20, nivel_activo, condicion, scraped_properties!inner(id)")
-          .eq("scraped_properties.type", "venta").eq("scraped_properties.is_active", true).not("nivel_activo", "is", null)
-          .order("aviso_id", { ascending: true }).range(a, b) as unknown as PromiseLike<{ data: { veredicto_20: string | null; nivel_activo: NivelActivo | null; condicion: string }[] | null; error: { message: string } | null }>);
-      const mapa = (v: string | null) => (v === "COMPRAR" ? "Comprar" : v === "AJUSTA SUPUESTOS" ? "Ajustar" : v === "BUSCAR OTRA" ? "No conviene" : "sin veredicto");
-      const transiciones: Record<string, number> = {};
-      const porNivel: Record<string, number> = {};
-      let cambian = 0;
-      for (const x of filas) {
-        const k = `${mapa(x.veredicto_20)} → ${x.nivel_activo}`;
-        transiciones[k] = (transiciones[k] ?? 0) + 1;
-        const n = `${x.condicion}|${x.nivel_activo}`;
-        porNivel[n] = (porNivel[n] ?? 0) + 1;
-        if (mapa(x.veredicto_20) !== x.nivel_activo) cambian++;
-      }
-      comparacion = { fecha: ahora.toISOString().slice(0, 10), version: VERSION_ACTIVO, avisos: filas.length, cambian, por_nivel: porNivel, transiciones };
-      const { error } = await sb.from("activo_comparacion_diaria").upsert(comparacion, { onConflict: "fecha" });
-      if (error) captureApiWarning(error, { ruta: RUTA, operacion: "comparacion" });
+      comparacion = filaDelDia(await leerDia(sb), VERSION_ACTIVO, new Date());
+      cola = comparacion.cola;
+      await escribirFilaDelDia(sb, comparacion);
     } catch (e) {
       captureApiWarning(e, { ruta: RUTA, operacion: "comparacion" });
     }
   }
 
-  return cerrarCron(sb, "activo-avisos", { procesados: exitosos + fallidos, exitosos, fallidos },
-    { dry, pendientes: pendientes.length, restantes: Math.max(0, cola.length - (exitosos + fallidos + sinCalculo)), sinCalculo,
+  // Con cola, la corrida es parcial (o fallo si no avanzó) y dice cuántos quedaron: la vigía la ve en rojo, no en verde.
+  const cierre = cierreDeCorrida(exitosos, fallidos, dry ? 0 : cola);
+  return cerrarCron(sb, "activo-avisos", cierre.conteo,
+    { dry, pendientes: pendientes.length, cola, sinCalculo, nivelViejo: comparacion?.nivel_viejo ?? null, ...(cierre.error ? { error: cierre.error } : {}),
       cambianContraElMapa: comparacion?.cambian ?? null, ms: Date.now() - t0, ...(dry ? { muestra } : {}) }, { registrar: !dry });
+}
+
+/** La fila del día. Sin las columnas nuevas (nivel_viejo, cola, transiciones por usados y nuevos: SQL del 03-dic-2026 que aplica
+ *  Claude), la escribe sin ellas para no perder el día. */
+async function escribirFilaDelDia(sb: SupabaseClient, comparacion: FilaComparacion): Promise<void> {
+  const { error } = await sb.from("activo_comparacion_diaria").upsert(comparacion, { onConflict: "fecha" });
+  if (!error) return;
+  const base = { fecha: comparacion.fecha, version: comparacion.version, avisos: comparacion.avisos, cambian: comparacion.cambian,
+    por_nivel: comparacion.por_nivel, transiciones: comparacion.transiciones };
+  const { error: e2 } = await sb.from("activo_comparacion_diaria").upsert(base, { onConflict: "fecha" });
+  if (e2) captureApiWarning(e2, { ruta: RUTA, operacion: "comparacion" });
 }
