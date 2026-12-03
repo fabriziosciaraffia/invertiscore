@@ -348,7 +348,10 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // 9.4 · La hoja de la cuenta: los textos de la lámina, Google y el correo con el código en la misma hoja, sin enlace por correo.
     const K = Rec.CHAT_COPY?.cuenta ?? {};
     if (K.titulo !== "Guardo tu perfil y te abro este depto" || K.cuerpo !== "Crea tu cuenta gratis. El primer depto va de regalo." || K.perfil !== "TU PERFIL DE INVERSIÓN" || K.google !== "Continuar con Google" || K.correo !== "Usar mi correo" || K.ahoraNo !== "Ahora no") F("9.4 · la hoja de la cuenta no dice lo de la lámina 08");
-    for (const k of ["titulo", "cuerpo", "perfil", "google", "correo", "ahoraNo"]) if (!new RegExp(`\\{K\\.${k}\\}`).test(cuentaTsx)) F(`9.4 · la hoja no dibuja «${k}»`);
+    for (const k of ["cuerpo", "perfil", "google", "correo", "ahoraNo"]) if (!new RegExp(`\\{K\\.${k}\\}`).test(cuentaTsx)) F(`9.4 · la hoja no dibuja «${k}»`);
+    // El título (pasada del 03-dic-2026, punto 5): el de la lámina cuando abre un depto; «Guardo tu perfil y te aviso» solo cuando la
+    // abre el «Sí, avísame» de la conversación (motivo «aviso»). Fuera de esa rama, sigue siendo el de la lámina.
+    if (!/\{p\.motivo === "aviso" \? K\.tituloAviso : K\.titulo\}/.test(cuentaTsx) || K.tituloAviso !== "Guardo tu perfil y te aviso") F("9.4 · la hoja no dibuja «titulo» (el de la lámina, o el de aviso solo con motivo «aviso»)");
     if (!cuentaTsx || /emailRedirectTo/.test(cuentaTsx) || !/signInWithOtp\(\{ email: c, options: \{ shouldCreateUser: true \} \}\)/.test(cuentaTsx)) F("9.4 · el correo manda un enlace en vez de solo el código");
     if (!/asesoria: p\.asesoria/.test(cuentaTsx) || !/hacer: "ver"|motivo: "ver"/.test(cuentaTsx + exp)) F("9.4 · la hoja no manda las respuestas del chat o no vuelve a abrir el depto");
     if (!/<HojaCuenta /.test(exp)) F("9.4 · «Ver este depto» sin cuenta no abre la hoja 08");
