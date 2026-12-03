@@ -849,7 +849,7 @@ export function Asesoria(p: {
       </div>
     </div>
   );
-  const pastilla = pastillaFranco || enCierre && nCalzan != null && (vista === "mapa" || vista === "tres") && (
+  const pastilla = enCierre && nCalzan != null && (vista === "mapa" || vista === "tres") && (
     <div className="as-raiz as-arriba ph-no-capture" data-asesoria="vista" data-modo={verTres ? "tres" : modo}>
       {verTres ? (
         <>
@@ -895,9 +895,8 @@ export function Asesoria(p: {
           <div className="as-barra as-barra-tres" onClick={tocarBarra}>
             <CabPlegada alAbrir={abrirChat} />
             <div className="as-barra-linea"><p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p></div>
-            {/* la llave va también en la línea de la montura: así la lee FRANCO-CONVERSA §9 */}
-            {conversa ? <CampoConversa campo={cv.campo} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />
-              : conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
+            {conversa && <CampoConversa campo={cv.campo} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />}
+            {!conversa && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
           </div>
         </div>
       );
@@ -929,13 +928,13 @@ export function Asesoria(p: {
         </div>
       );
     }
-    return <>{pastilla}{abajoPieza}</>;
+    return <>{pastillaFranco || pastilla}{abajoPieza}</>;
   }
 
   // ── 02 · EL CHAT (en el teléfono, la hoja de alto fijo; en el computador, el panel de 400 px) ──
   return (
     <>
-      {pastilla}
+      {pastillaFranco || pastilla}
       <section ref={(el) => { hojaRef.current = el; (tapaRef as React.MutableRefObject<HTMLElement | null>).current = el; }} className="as-raiz as-hoja ph-no-capture" data-asesoria="hoja" aria-label={K.franco} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
         <span className="as-asa-fija" aria-hidden="true" />
         <div className="as-cab">

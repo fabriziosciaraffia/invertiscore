@@ -555,10 +555,14 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     }
     if (/poner\(m\.texto/.test(ap) || !/const final = muestraDelTurno\(m\);/.test(ap)) F("19.2 · la pantalla muestra lo que llega antes del texto final");
     // ── 20 · VOLVER AL CHAT DESDE EL CHAT PLEGADO (v2.2, punto 3): un botón con texto en 04, 06, 06b y 07; la barra y el campo también ──
+    // ⚠ ACTA (03-dic-2026, base de la conversación parte 2): una cuarta pieza, la barra de la conversación (lámina 10 de la e1), entre la de
+    // los 3 mejores y la del cierre. Lleva lo mismo que las otras —«Volver al chat» y tocar la barra lo abre— y su campo es CampoConversa,
+    // no CampoDuda: la duda de esa barra la contesta la conversación. Las otras dos con campo (3 mejores y cierre) siguen exigiendo CampoDuda.
     const piezas20 = ap.split("abajoPieza = (").slice(1);
-    if (piezas20.length !== 3 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
+    if (piezas20.length !== 4 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
     if (!/const tocarBarra = \(ev: React\.MouseEvent\) => \{ if \(!\(ev\.target as HTMLElement\)\.closest\("button, input, a, form"\)\) abrirChat\(\); \};/.test(ap)) F("20.1 · tocar la barra plegada no abre el chat");
-    if (piezas20.length === 3 && [piezas20[1], piezas20[2]].some((b) => !/<CampoDuda ocupado=\{ocupado\} alPreguntar=\{\(q\) => void preguntar\(q\)\} alTocar=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0])) || !/onFocus=\{alTocar\}/.test(ap)) F("20.1 · tocar el campo de la barra plegada no abre el chat");
+    if (piezas20.length === 4 && ([piezas20[1], piezas20[3]].some((b) => !/<CampoDuda ocupado=\{ocupado\} alPreguntar=\{\(q\) => void preguntar\(q\)\} alTocar=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]))
+      || !/<CampoConversa campo=\{cv\.campo\}/.test(piezas20[2].split("abajoPieza")[0])) || !/onFocus=\{alTocar\}/.test(ap)) F("20.1 · tocar el campo de la barra plegada no abre el chat");
     const cab20 = ap.split("function CabPlegada(")[1]?.split(/\r?\nfunction /)[0] ?? "";
     if (!/className="as-ver-mapa"[^>]*onClick=\{alAbrir\}[^>]*data-asesoria="volver-chat-boton"/.test(cab20) || !/\{K\.volverChat\}/.test(cab20) || Rec.CHAT_COPY?.volverChat !== "Volver al chat") F("20.2 · «Volver al chat» no es un botón con texto del estilo de «Ver el mapa»");
     if (!/\.as-ver-mapa \{[^}]*min-height: 44px/.test(leer("src/app/explorar/asesoria/asesoria.css"))) F("20.2 · «Volver al chat» mide menos de 44 px");

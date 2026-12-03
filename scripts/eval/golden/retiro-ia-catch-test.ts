@@ -223,10 +223,16 @@ export function runRetiroIaTier(): { hard: number } {
   // (no lo reemplaza ni lo juzga: no cita cifras ni el precio) y vive en su propio archivo. Se permite UNA llamada al modelo, ahí,
   // sin ninguno de los generadores del informe; cualquier otra llamada en src/ sigue siendo falla.
   const LECTURA_FRANCO = "src/lib/invierte-v2/lectura-franco-ia.ts";
+  // ⚠ ACTA (03-dic-2026, base de la conversación parte 2, encargo de Fabrizio: «el modelo solo para dudas y frases que el código no
+  // entiende») · UNA excepción más, y solo una: la respuesta a una duda del chat de la asesoría. No es el informe ni lo reemplaza; lo que
+  // decide la conversación es código (base/decidir.ts) y lo que el modelo cree entender vuelve a pasar por él. Se permite UNA llamada al
+  // modelo, en ese archivo, sin ninguno de los generadores del informe; cualquier otra llamada en src/ sigue siendo falla.
+  const DUDA_CONVERSACION = "src/lib/franco-conversa/turno-duda.ts";
   for (const { rel, src } of SRC) {
     const llamadas = Array.from(src.matchAll(LLAMADA));
     if (rel === PROSA_COMUNAS && llamadas.length === 1 && llamadas[0][0] === ".messages.create(") continue;
     if (rel === LECTURA_PREAPROBACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
+    if (rel === DUDA_CONVERSACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     if (rel === LECTURA_FRANCO && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     for (const m of llamadas) {
       F(`3 · ${rel} llama a la generación (${m[0]}): los generadores se retiraron`);
