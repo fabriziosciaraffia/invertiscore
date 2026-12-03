@@ -1,0 +1,74 @@
+{
+ "id": "P1",
+ "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece abrirlo o quitar el filtro; el reloj no repite; quitar el filtro",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Providencia, los que se paguen solos"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿cuánto me alcanza?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "gano 2 palos y medio con boletas y tengo como 25 de pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_tipo_renta",
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "pocos_abrir"
+    ],
+    "opciones": [
+     "ver:ll-01",
+     "filtro:quitar"
+    ],
+    "estado": {
+     "perfil.tipoRenta.valor": "boletas",
+     "perfil.renta.valor": 2500000
+    },
+    "texto": [
+     "te alcanza 1 de los que convienen",
+     "¿Te lo abro, o quito el filtro para ver más?"
+    ],
+    "no_texto": [
+     "te alcanzan 1"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "quieto": 50
+   },
+   "espera": {
+    "nada": true
+   }
+  },
+  {
+   "hace": {
+    "toca": "filtro:quitar"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan",
+     "pocos_abrir"
+    ],
+    "opciones": [
+     "ver:ll-01"
+    ],
+    "estado": {
+     "mirando.filtro": {}
+    },
+    "texto": [
+     "¿Te lo abro?"
+    ]
+   }
+  }
+ ]
+}

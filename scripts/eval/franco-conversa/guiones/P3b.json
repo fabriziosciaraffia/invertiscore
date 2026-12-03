@@ -1,0 +1,71 @@
+{
+ "id": "P3b",
+ "titulo": "Último recurso: cerca no hay otra zona donde le alcance; recién ahí el mapa entero, con la opción que calza con la pregunta («Dónde me alcanza»)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Las Condes"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "dorm:2"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "800 mil"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "UF 200"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "34"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "deudas:no"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_afinado",
+     "no_alcanza"
+    ],
+    "opciones": [
+     "donde_alcanza",
+     "elegir_mapa"
+    ],
+    "texto": [
+     "cerca no hay otra zona donde te alcance",
+     "¿Te muestro dónde te alcanzan en todo el mapa?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "donde_alcanza"
+   },
+   "espera": {
+    "partes": [
+     "donde_mapa"
+    ]
+   }
+  }
+ ]
+}

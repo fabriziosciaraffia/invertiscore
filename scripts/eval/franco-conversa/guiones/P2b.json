@@ -1,0 +1,52 @@
+{
+ "id": "P2b",
+ "titulo": "Barrio desconocido: Franco pregunta cerca de qué estación o en qué comuna queda",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "algo en el barrio Los Pinos"
+   },
+   "espera": {
+    "partes": [
+     "no_conozco_lugar"
+    ],
+    "opciones": [
+     "pedir_estacion",
+     "elegir_mapa"
+    ],
+    "texto": [
+     "Los Pinos no lo ubico",
+     "¿Cerca de qué estación o en qué comuna queda?"
+    ],
+    "no_texto": [
+     "equipo"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "pedir_estacion"
+   },
+   "espera": {
+    "partes": [
+     "pedir_estacion"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Los Leones"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Los Leones"
+    }
+   }
+  }
+ ]
+}

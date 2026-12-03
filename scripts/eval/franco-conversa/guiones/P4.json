@@ -1,0 +1,56 @@
+{
+ "id": "P4",
+ "titulo": "Una duda en medio de la propuesta: el modelo responde y el código vuelve a la pregunta abierta, sin «Volvamos»",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Los Leones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿y por qué esos?"
+   },
+   "espera": {
+    "partes": [
+     "duda",
+     "proponer_3"
+    ],
+    "modelo": true,
+    "opciones": [
+     "si",
+     "tres:mapa"
+    ],
+    "no": [
+     "reencauce"
+    ]
+   }
+  }
+ ]
+}

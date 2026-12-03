@@ -1,0 +1,8 @@
+{
+ "id": "P8",
+ "titulo": "Un monto suelto sin pregunta abierta («3 millones» mientras Franco ofrece afinar): es la renta, no una duda para el modelo",
+ "turnos": [
+  { "hace": { "dice": "Muéstrame algo cerca del metro Manquehue" }, "previo": true },
+  { "hace": { "dice": "3 millones" }, "espera": { "partes": ["acuse_anotado", "guion"], "modelo": false, "opciones": ["g:compra:solo", "g:compra:dos"], "estado": { "perfil.renta.valor": 3000000 } } }
+ ]
+}

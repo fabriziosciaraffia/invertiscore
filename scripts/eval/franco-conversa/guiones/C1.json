@@ -1,6 +1,6 @@
 {
  "id": "C1",
- "titulo": "Parte pidiendo una zona (Manquehue): renta y pie antes del estimado; edad y deudas antes del «no»; la vecina que rinde parecido",
+ "titulo": "Parte pidiendo una zona (Manquehue): renta, si complementa renta y pie antes del estimado; edad y deudas antes del «no»; la vecina que rinde parecido",
  "turnos": [
   {
    "hace": {
@@ -55,11 +55,31 @@
    "espera": {
     "partes": [
      "acuse_anotado",
+     "guion"
+    ],
+    "estado": {
+     "perfil.renta.valor": 3000000
+    },
+    "opciones": [
+     "g:compra:solo",
+     "g:compra:dos"
+    ],
+    "texto": [
+     "¿Compras solo o complementas renta con alguien?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "espera": {
+    "partes": [
      "pedir_pie"
     ],
     "campo": "pie",
     "estado": {
-     "perfil.renta.valor": 3000000
+     "perfil.compra.valor": "solo"
     }
    }
   },
@@ -137,7 +157,7 @@
      "perfil.deudas.valor": 0
     },
     "texto": [
-     "Cerca de Los Leones te alcanzan 4"
+     "Cerca de Los Leones, a 5 estaciones, te alcanzan 4 y rinden parecido"
     ],
     "supuestos": [
      "con contrato",

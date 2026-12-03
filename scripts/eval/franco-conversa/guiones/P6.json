@@ -1,0 +1,72 @@
+{
+ "id": "P6",
+ "titulo": "Sin pie: con cuánto pie ya le alcanzan usados, y si no puede esa cifra, «Otro monto» (que no se lee como corrección)",
+ "sinNuevos": true,
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Irarrázaval"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "1,5 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no tengo pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "sin_pie_minimo"
+    ],
+    "opciones": [
+     "pie:UF:550",
+     "pie:otro"
+    ],
+    "texto": [
+     "¿Podrías juntar eso?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "pie:otro"
+   },
+   "espera": {
+    "partes": [
+     "pedir_pie_otro"
+    ],
+    "campo": "pie"
+   }
+  },
+  {
+   "hace": {
+    "dice": "UF 300"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_estimado",
+     "intro_afinar",
+     "pedir_edad"
+    ],
+    "no": [
+     "acuse_corrige"
+    ],
+    "estado": {
+     "perfil.pie.valor": 300
+    }
+   }
+  }
+ ]
+}

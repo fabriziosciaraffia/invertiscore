@@ -3,9 +3,14 @@
 // conversación (estado, clasificar, decidir y las plantillas) y estos guiones lo fijan turno a turno, sin red y sin modelo.
 //   §1 El universo sintético está donde dice (distancias a las estaciones, comunas del mapa).
 //   §2 Los guiones (scripts/eval/franco-conversa/guiones/*.json): las seis conversaciones de la FASE 0, los casos 1, 3, 4, 5, 7, 10
-//      (sin pie), 14 y 20, «con contrato le alcanza justo» (KJ) y todo en una frase (KU). Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
-//   §3 Lo que vale en TODOS los turnos: termina con un paso; no pide un dato que ya tiene; no hay «Volvamos» después de mostrar lo
-//      pedido; un «no hay» o un «fuera» siempre trae salida; el modelo solo cuando hay una duda; decidir no toca el estado de entrada.
+//      (sin pie), 14 y 20, «con contrato le alcanza justo» (KJ) y todo en una frase (KU). Y los diez de la pasada del 03-dic (P*):
+//      el punto muerto real, el barrio conocido y el desconocido, la comuna de al lado y el último recurso, la duda en medio de la
+//      propuesta, complementar renta (preguntado y dicho de una), sin pie con «Otro monto», las boletas en una frase larga y el monto suelto sin pregunta abierta.
+//      Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
+//   §3 Lo que vale en TODOS los turnos: termina con un paso; ninguna decisión sin pregunta ni opciones (o una entrega a la pantalla);
+//      la duda nunca cierra el turno; nada en plural con 1; «dónde te alcanzan» trae «Dónde me alcanza»; no pide un dato que ya tiene;
+//      no hay «Volvamos» después de mostrar lo pedido; un «no hay», un «fuera» o un barrio siempre trae salida; el modelo solo cuando
+//      hay una duda; decidir no toca el estado de entrada.
 //   §4 Los cuatro supuestos en un solo lugar (supuestos.ts) y el estimado igual a la regla de master con esos cuatro.
 //   §5 Las variantes: estables (misma conversación, mismo texto) y de verdad distintas.
 //   §6 La voz de las plantillas: tuteo chileno sin voseo, «rinde» como verbo, «complementar renta», nada «a firme».
@@ -23,7 +28,7 @@ import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { creditoPorRentaRegla, topesDeCompra, piePctDe, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
 import { decidir, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
-import { PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
+import { PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, resumenDeConversacion, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
@@ -119,6 +124,11 @@ export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
   return out;
 }
 
+/** Los cierres que entregan a la pantalla (los 3, el mapa, la hoja, el depto): no necesitan pregunta. Lista cerrada a propósito. */
+const ENTREGAS = new Set(["tres", "tres_sin_tope", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "despedida", "abrir_depto"]);
+/** «1» con el verbo en plural (punto 6): «te alcanzan 1», «hay 1 que convienen», «quedan 1», «convienen 1». */
+export const PLURAL_CON_UNO = /\b(te alcanzan|convienen|quedan|rinden) 1\b|\b1 que (convienen|te alcanzan|rinden)\b/i;
+
 /** Lo que vale en todos los turnos (§3). Devuelve las faltas. */
 export function invariantes(p: PasoCorrido): string[] {
   const f: string[] = [];
@@ -132,7 +142,15 @@ export function invariantes(p: PasoCorrido): string[] {
   }
   for (const x of d.partes) if (x.p === "guion" && p.despues.perfil[x.d?.clave as keyof EstadoConversacion["perfil"]] != null) f.push(`el guion pide ${x.d?.clave} que ya tiene`);
   if (ps.includes("reencauce") && d.acciones.some((a) => a.tipo === "mostrar")) f.push("«Volvamos» después de mostrar lo pedido");
-  if (ps.some((x) => /^(fuera_|no_alcanza|zona_vacia|no_conozco)/.test(x)) && d.opciones.length === 0) f.push("un «no» sin salida");
+  if (ps.some((x) => /^(fuera_|no_alcanza|zona_vacia|no_conozco|barrio$)/.test(x)) && d.opciones.length === 0) f.push("un «no» sin salida");
+  // NINGUNA DECISIÓN SIN PREGUNTA NI OPCIONES (pasada del 03-dic-2026, punto 1): fuera de «nada», el turno termina en opciones, en un campo,
+  // en una pregunta o en una entrega a la pantalla (los 3, el mapa, la hoja, el depto). No se apoya en la marca `paso` de las plantillas.
+  const ultimo = ps[ps.length - 1];
+  if (!d.nada && !(d.opciones.length > 0 || d.campo != null || p.texto.trim().endsWith("?") || ENTREGAS.has(ultimo))) f.push(`decisión sin pregunta ni opciones: ${ps.join(" + ")} «${p.texto}»`);
+  if (ultimo === "duda") f.push("la duda cierra el turno (falta el paso del estado)");
+  if (PLURAL_CON_UNO.test(p.texto)) f.push(`plural con 1: «${p.texto}»`);
+  // La opción calza con la pregunta (punto 6): «¿Te muestro dónde te alcanzan…?» se contesta con «Dónde me alcanza».
+  if (/dónde te alcanzan/i.test(p.texto) && !d.opciones.some((o) => o.texto === "Dónde me alcanza")) f.push("pregunta «dónde te alcanzan» sin la opción «Dónde me alcanza»");
   if (d.modelo !== ps.includes("duda")) f.push("el modelo sin una duda (o una duda sin el modelo)");
   if (ps.filter((x) => x.startsWith("acuse_")).length > 1) f.push("más de un acuse en el turno");
   if (ps.filter((x) => x.startsWith("proponer_")).length > 1) f.push("dos propuestas en el turno");
@@ -213,7 +231,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 20 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 31 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -234,8 +252,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    if (gs.length !== 20) F(`§2 · hay ${gs.length} guiones; son 20 (si sumas uno, súmalo acá y en el encabezado)`);
-    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb"];
+    if (gs.length !== 31) F(`§2 · hay ${gs.length} guiones; son 31 (si sumas uno, súmalo acá y en el encabezado)`);
+    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
     const transcripcion: string[] = [];
@@ -255,7 +273,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       });
       // El modelo, solo donde hay una duda: una llamada en C2 y una en K20 (las dudas), cero en el resto.
       const llamadas = pasos.filter((p) => p.decision.modelo).length;
-      if (llamadas !== (({ C2: 1, K20: 1 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
+      if (llamadas !== (({ C2: 1, K20: 1, P4: 1 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
     }
     if (turnosChequeados < 60) F(`§2 · solo ${turnosChequeados} turnos con espera`);
     // C1 y C6: el tope afinado es el estimado con los mismos supuestos (34 años = 30 años de plazo, sin deudas).
@@ -295,6 +313,18 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     for (const id of ["acuse_anotado", "acuse_corrige", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "proponer_2", "proponer_3", "proponer_4", "proponer_5"]) if ((PLANTILLAS as Record<string, { variantes: readonly unknown[] }>)[id].variantes.length < 2) F(`§5 · ${id} se repite mucho y tiene una sola variante`);
 
     // ── §6 · la voz ──
+    // Con 1 (punto 6): toda plantilla dibujada con n = 1 va en singular. Y las dos listas de pasos (decidir y plantillas) son la misma.
+    for (const [id, pl] of Object.entries(PLANTILLAS)) {
+      if (id === "guion" || id === "reencauce") continue;
+      pl.variantes.forEach((fn: (d: Record<string, unknown>) => string, v: number) => { const t = fn({ ...muestraDatos(), n: 1 }); if (PLURAL_CON_UNO.test(t)) F(`§6 · ${id} (variante ${v + 1}) con 1 va en plural: «${t}»`); });
+    }
+    {
+      const lista = leer(`${DIR_BASE}/decidir.ts`).match(/const PASO = new Set<string>\(\[([^\]]*)\]/);
+      const enDecidir = new Set([...(lista?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]));
+      const enPlantillas = new Set(Object.entries(PLANTILLAS).filter(([, v]) => v.paso).map(([k]) => k));
+      if (!lista || enDecidir.size < 10) F("§6 · no encuentro la lista PASO de decidir.ts");
+      else for (const k of new Set([...enDecidir, ...enPlantillas])) if (enDecidir.has(k) !== enPlantillas.has(k)) F(`§6 · «${k}» es paso en ${enDecidir.has(k) ? "decidir.ts" : "plantillas.ts"} y no en ${enDecidir.has(k) ? "plantillas.ts" : "decidir.ts"}`);
+    }
     for (const { id, v, texto } of todosLosTextos()) {
       const tag = `§6 · ${id}${v ? ` (variante ${v + 1})` : ""}`;
       if (VOSEO.test(texto)) F(`${tag} tiene voseo: «${texto}»`);
@@ -415,7 +445,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       [Array(70).fill("palabra").join(" "), true], ["Con boletas, el banco cuenta el 70 % de lo que recibes.", false], ["Lo habitual es que el banco financie el 80 %.", false]] as const) {
       if ((controlesDuda(t).length > 0) !== debe) F(`§8 · los controles de la duda ${debe ? "dejan pasar" : "frenan"} «${t.slice(0, 60)}»`);
     }
-    const v = variableDuda({ e: pasosC1[3].despues, despues: "¿Qué edad tienes?", pregunta: "¿da lo mismo?" });
+    const v = variableDuda({ e: pasosC1[4].despues, despues: "¿Qué edad tienes?", pregunta: "¿da lo mismo?" });
     if (!/LO QUE FRANCO DICE DESPUÉS DE TI[^\n]*¿Qué edad tienes\?/.test(v) || !/Le alcanza para deptos de hasta UF/.test(v)) F("§8 · el modelo no sabe lo que Franco dice después ni el tope que ya dio");
 
     // 8f · el cableado: el interruptor antes de todo, el modelo solo con una duda, la UF y los segundos de config.
@@ -447,11 +477,26 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento) =>");
     if (!/const conTres = d\.acciones\.some\(\(a\) => a\.tipo === "tres"\);/.test(cliConv)) F("§8 · la pantalla no marca el mensaje que trajo los 3");
     if (!/const conCharla = prueba;\s*\n[^]*?const conversa = conCharla;/.test(as) || !/activa: conversa && e != null/.test(as)) F("§8 · la conversación no queda tras el interruptor de los dispositivos");
+    // ── §8b · la hoja de cuenta tras «Sí, avísame» (pasada del 03-dic-2026, punto 5) ──
+    const ramaCuenta = aplicar.slice(aplicar.indexOf('c.hoja === "cuenta"'), aplicar.indexOf("const abierto ="));
+    if (!/p\.alVerDepto\(\{[^}]*resumen: resumenDeConversacion\(estado\), motivo: "aviso" \}\)/.test(ramaCuenta)) F("§8b · la hoja que abre «Sí, avísame» no lleva el perfil de la conversación ni el motivo «aviso»");
+    const hoja = sinComentarios(leer("src/app/explorar/asesoria/hoja-cuenta.tsx"));
+    if (!/\{p\.motivo === "aviso" \? K\.tituloAviso : K\.titulo\}/.test(hoja)) F("§8b · la hoja no cambia el título cuando avisa");
+    if (!/\{p\.resumen\.trim\(\) && \(\s*<div className="as-cuenta-perfil">/.test(hoja)) F("§8b · la hoja dibuja el bloque del perfil vacío");
+    if (!/resumen=\{cuentaDepto\.resumen\} motivo=\{cuentaDepto\.motivo\}/.test(sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")))) F("§8b · el mapa no le pasa el motivo a la hoja");
+    if (!/tituloAviso: "Guardo tu perfil y te aviso"/.test(leer("src/lib/asesoria/recorrido.ts"))) F("§8b · el título de la hoja de aviso no es «Guardo tu perfil y te aviso»");
+    const rs = resumenDeConversacion({ tope: { uf: 2630 }, mirando: { lugar: { tipo: "comuna", nombre: "Providencia" }, filtro: { solos: true, dormitorios: [1] } } });
+    if (rs !== "Hasta UF 2.630 · Providencia · 1 dormitorio · Que se paguen solos") F(`§8b · el perfil de la conversación sale «${rs}»`);
+    if (resumenDeConversacion({ tope: null, mirando: { lugar: null, filtro: {} } }) !== "") F("§8b · sin datos, el perfil de la conversación no queda vacío (la hoja dibujaría el bloque)");
+    {
+      const p1 = correr(gs.find((g) => g.id === "P1")!, ctx);
+      if (resumenDeConversacion(p1[p1.length - 1].despues) !== "Hasta UF 2.630 · Providencia") F(`§8b · tras P1 el perfil sale «${resumenDeConversacion(p1[p1.length - 1].despues)}»`);
+    }
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 20 guiones, los invariantes, los supuestos, las variantes y la voz");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 31 guiones, los invariantes, los supuestos, las variantes y la voz");
   return { hard: fallas.length };
 }
 

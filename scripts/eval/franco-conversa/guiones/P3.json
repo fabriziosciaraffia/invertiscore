@@ -1,0 +1,94 @@
+{
+ "id": "P3",
+ "titulo": "No le alcanza en la comuna pedida: la de al lado, dicho simple, «rinde parecido» porque es cierto, y los 3 salen de la alternativa aceptada",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Las Condes"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "dorm:2"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "34"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "deudas:no"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_afinado",
+     "no_alcanza_alternativa"
+    ],
+    "opciones": [
+     "lugar:Providencia",
+     "no"
+    ],
+    "texto": [
+     "En Providencia, la comuna de al lado, te alcanzan 4 y rinden parecido. ¿Te los muestro?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "lugar:Providencia"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan_alt",
+     "proponer_3"
+    ],
+    "texto": [
+     "en Providencia"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "espera": {
+    "partes": [
+     "tres"
+    ],
+    "acciones": [
+     "tres"
+    ],
+    "estado": {
+     "mirando.tres": [
+      "ll-03",
+      "ll-02",
+      "ll-04"
+     ]
+    }
+   }
+  }
+ ]
+}

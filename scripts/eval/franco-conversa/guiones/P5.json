@@ -1,0 +1,71 @@
+{
+ "id": "P5",
+ "titulo": "Complementa renta: la segunda renta antes del pie, y el tope con las dos rentas sube sobre el de una (KJ: UF 3.200)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Los Leones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "1,4 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "guion"
+    ],
+    "opciones": [
+     "g:compra:solo",
+     "g:compra:dos"
+    ],
+    "texto": [
+     "¿Compras solo o complementas renta con alguien?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:compra:dos"
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ],
+    "campo": "renta2"
+   }
+  },
+  {
+   "hace": {
+    "dice": "1 millón"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "pedir_pie"
+    ],
+    "campo": "pie",
+    "estado": {
+     "perfil.renta2.valor": 1000000
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "UF 1.500"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "estado": {
+     "tope.uf": 4450
+    }
+   }
+  }
+ ]
+}

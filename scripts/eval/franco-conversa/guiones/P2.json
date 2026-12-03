@@ -1,0 +1,44 @@
+{
+ "id": "P2",
+ "titulo": "Barrio conocido (Barrio Italia): primero el no, después la estación y la comuna más cercanas; nunca «anotado para el equipo»",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "busco en barrio Italia"
+   },
+   "espera": {
+    "partes": [
+     "barrio"
+    ],
+    "opciones": [
+     "lugar:Santa Isabel",
+     "lugar:Providencia"
+    ],
+    "texto": [
+     "Por barrio no busco",
+     "cerca de Santa Isabel y en Providencia"
+    ],
+    "no_texto": [
+     "equipo",
+     "anotado"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "lugar:Providencia"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "campo": "renta"
+   }
+  }
+ ]
+}

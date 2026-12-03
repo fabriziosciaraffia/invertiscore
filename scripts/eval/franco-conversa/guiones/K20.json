@@ -28,7 +28,8 @@
    },
    "espera": {
     "partes": [
-     "duda"
+     "duda",
+     "guion"
     ],
     "no": [
      "reencauce"
@@ -37,7 +38,10 @@
     "campo": "renta",
     "estado": {
      "preguntaAbierta.clave": "renta"
-    }
+    },
+    "texto": [
+     "¿Cuánto recibes al mes, líquido?"
+    ]
    }
   },
   {
@@ -47,8 +51,29 @@
    "espera": {
     "partes": [
      "acuse_anotado",
-     "pedir_pie"
+     "guion"
+    ],
+    "opciones": [
+     "g:compra:solo",
+     "g:compra:dos"
+    ],
+    "texto": [
+     "¿Compras solo o complementas renta con alguien?"
     ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "espera": {
+    "partes": [
+     "pedir_pie"
+    ],
+    "campo": "pie",
+    "estado": {
+     "perfil.compra.valor": "solo"
+    }
    }
   },
   {

@@ -21,7 +21,7 @@
    "espera": {
     "partes": [
      "acuse_corrige",
-     "pedir_pie"
+     "guion"
     ],
     "no": [
      "pedir_renta"
@@ -30,8 +30,26 @@
      "perfil.renta.valor": 2500000
     },
     "texto": [
-     "$2.500.000"
+     "¿Compras solo o complementas renta con alguien?"
+    ],
+    "opciones": [
+     "g:compra:solo",
+     "g:compra:dos"
     ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "espera": {
+    "partes": [
+     "pedir_pie"
+    ],
+    "campo": "pie",
+    "estado": {
+     "perfil.compra.valor": "solo"
+    }
    }
   },
   {

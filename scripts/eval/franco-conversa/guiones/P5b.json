@@ -1,0 +1,45 @@
+{
+ "id": "P5b",
+ "titulo": "Lo dijo de una («con mi pareja ganamos…»): no se pregunta si compra solo ni la segunda renta",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Los Leones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "con mi pareja ganamos 2,4 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "pedir_pie"
+    ],
+    "campo": "pie",
+    "no": [
+     "guion"
+    ],
+    "estado": {
+     "perfil.renta.valor": 2400000
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "UF 1.500"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "estado": {
+     "tope.uf": 4450
+    }
+   }
+  }
+ ]
+}

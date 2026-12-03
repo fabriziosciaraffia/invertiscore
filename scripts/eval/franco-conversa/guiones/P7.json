@@ -1,0 +1,28 @@
+{
+ "id": "P7",
+ "titulo": "«Con boletas» dentro de una frase larga con muletillas: se capturan la renta y el tipo",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "¿cuánto me alcanza?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "uff, como un palo y medio, con boletas"
+   },
+   "espera": {
+    "partes": [
+     "acuse_tipo_renta",
+     "guion"
+    ],
+    "modelo": false,
+    "estado": {
+     "perfil.renta.valor": 1500000,
+     "perfil.tipoRenta.valor": "boletas"
+    }
+   }
+  }
+ ]
+}

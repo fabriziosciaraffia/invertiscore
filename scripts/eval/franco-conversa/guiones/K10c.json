@@ -1,6 +1,6 @@
 {
  "id": "K10c",
- "titulo": "Sin pie y sin nuevos en el mapa (como hoy): lo dice, no promete un aviso y deja el pie abierto",
+ "titulo": "Sin pie y sin nuevos en el mapa (como hoy): lo dice, no promete un aviso y ofrece el pie más chico con que le alcanza, con un paso",
  "sinNuevos": true,
  "turnos": [
   {
@@ -16,9 +16,12 @@
    "espera": {
     "partes": [
      "acuse_anotado",
-     "sin_pie"
+     "sin_pie_minimo"
     ],
-    "opciones": [],
+    "opciones": [
+     "pie:UF:550",
+     "pie:otro"
+    ],
     "campo": "pie",
     "no": [
      "ofrecer_aviso"

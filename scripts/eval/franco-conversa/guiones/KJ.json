@@ -66,20 +66,24 @@
      "acuse_tipo_renta",
      "tarjeta_afinado",
      "mostrar_alcanzan",
-     "proponer_3"
+     "pocos_abrir"
     ],
     "no": [
-     "pedir_tipo_renta"
+     "pedir_tipo_renta",
+     "proponer_3"
     ],
     "estado": {
      "perfil.tipoRenta.valor": "boletas",
      "tope.uf": 2670
     },
     "texto": [
-     "hay 1 que convienen y te alcanzan",
-     "te alcanzan 1 de los que convienen"
+     "hay 1 que conviene y te alcanza",
+     "te alcanza 1 de los que convienen"
     ],
-    "texto_alguno": true
+    "texto_alguno": true,
+    "opciones": [
+     "ver:ll-01"
+    ]
    }
   }
  ]
