@@ -246,7 +246,9 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
   const zz = z ?? verZona(e, ctx, null, {});
   const n = zz.leAlcanzan ?? 0;
   if (n > 0) {
-    if (cambioTope && z) { b.acciones.push(comandoMostrar(z)); b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n }); subir(e, Math.max(2, e.peldano) as Peldano); }
+    // Si este mismo turno ya mostró la zona (el lugar y el tope llegaron en la misma frase), no se dice ni se muestra dos veces.
+    const yaMostro = b.acciones.some((a) => a.tipo === "mostrar");
+    if (cambioTope && z && !yaMostro) { b.acciones.push(comandoMostrar(z)); b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n }); subir(e, Math.max(2, e.peldano) as Peldano); }
     if (e.tope.tipo === "afinado" && z && alcanzaJusto(e, ctx, z)) { b.di("pedir_tipo_renta"); abrir(e, b, { tipo: "dato", clave: "tipoRenta" }, OPC_GUION.tipoRenta!.map((o) => ({ ...o, id: o.id.replace("g:", "t:") }))); return; }
     if (!z) { if (proponer(e, b, ctx, 2)) return; }
     else if (proponer(e, b, ctx, 3)) return;

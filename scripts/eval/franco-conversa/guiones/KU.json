@@ -1,0 +1,34 @@
+{
+ "id": "KU",
+ "titulo": "Todo en una frase (lugar, renta y pie): la tarjeta, la zona una sola vez y la propuesta (03-dic-2026, visto en la revisión de la parte 2)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "busco cerca del metro Los Leones, gano 1.800.000 y tengo UF 700 de pie"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "acciones": [
+     "tarjeta_tope",
+     "mostrar"
+    ],
+    "opciones": [
+     "si",
+     "tres:mapa"
+    ],
+    "estado": {
+     "peldano": 2,
+     "mirando.lugar.nombre": "Los Leones"
+    },
+    "texto": [
+     "UF 2.930",
+     "te alcanzan 3"
+    ]
+   }
+  }
+ ]
+}
