@@ -22,7 +22,7 @@ import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, t
 import { miles, type IdPlantilla, type Parte } from "./plantillas";
 import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, type PerfilTope } from "./tope";
-import { alternativa, buscarLugar, comandoMostrar, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, comandoMostrar, DORM_TXT, dondeDe, dormitoriosParaAfinar, etiquetaZona, medirZona, nDe, nombreDelDepto, type PerfilZona, type Zona } from "./zona";
 
 export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number }
 export interface Decision {
