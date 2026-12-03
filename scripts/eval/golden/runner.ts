@@ -95,6 +95,7 @@ import { runTicketRegresoTier } from "./ticket-regreso-catch-test";
 import { runTicketIosTier } from "./ticket-ios-catch-test";
 import { runConfigPublicaTier } from "./config-publica-catch-test";
 import { runMetaAdsSinCampanaTier } from "./meta-ads-sin-campana-catch-test";
+import { runGastoTopeTier } from "./gasto-tope-catch-test";
 import { runEstudiosTier } from "./estudios-catch-test";
 import { runSemanalSinSilencioTier } from "./semanal-sin-silencio-catch-test";
 import { runSemanalStrTier } from "./semanal-str-catch-test";
@@ -558,6 +559,10 @@ process.on("uncaughtException", corteDelQuick);
   // Tier META-ADS-SIN-CAMPANA (13-oct-2026, 0 tokens): sin un token válido el cron de Meta Ads sale bien en silencio
   // con «sin campaña activa» y el vigilante no lo cuenta; con token, normal. En rojo por mutación.
   totalHard += cuenta(await runMetaAdsSinCampanaTier()).hard;
+  // Tier GASTO-TOPE (03-dic-2026, 0 tokens, cliente simulado): toda corrida pagada reserva el costo máximo antes de cada llamada y
+  // corta al pasarse; cada intento queda con su precio (fallos incluidos) en un registro común fuera de los worktrees; tope del día;
+  // solo la llave de pruebas. En rojo por mutación.
+  totalHard += cuenta(await runGastoTopeTier()).hard;
   // Tier ESTUDIOS (13-oct-2026): quien busca estudio recibe estudios (criterio, scraper, evaluador y la consulta en vivo).
   totalHard += cuenta(await runEstudiosTier()).hard;
   // Tier SEMANAL-SIN-SILENCIO (13-oct-2026, 0 tokens): la pendiente no pierde la semana, sin deptos sale el correo corto,
