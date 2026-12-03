@@ -3,13 +3,16 @@
 // conversación (estado, clasificar, decidir y las plantillas) y estos guiones lo fijan turno a turno, sin red y sin modelo.
 //   §1 El universo sintético está donde dice (distancias a las estaciones, comunas del mapa).
 //   §2 Los guiones (scripts/eval/franco-conversa/guiones/*.json): las seis conversaciones de la FASE 0, los casos 1, 3, 4, 5, 7, 10
-//      (sin pie), 14 y 20, y «con contrato le alcanza justo» (KJ). Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
+//      (sin pie), 14 y 20, «con contrato le alcanza justo» (KJ) y todo en una frase (KU). Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
 //   §3 Lo que vale en TODOS los turnos: termina con un paso; no pide un dato que ya tiene; no hay «Volvamos» después de mostrar lo
 //      pedido; un «no hay» o un «fuera» siempre trae salida; el modelo solo cuando hay una duda; decidir no toca el estado de entrada.
 //   §4 Los cuatro supuestos en un solo lugar (supuestos.ts) y el estimado igual a la regla de master con esos cuatro.
 //   §5 Las variantes: estables (misma conversación, mismo texto) y de verdad distintas.
 //   §6 La voz de las plantillas: tuteo chileno sin voseo, «rinde» como verbo, «complementar renta», nada «a firme».
 //   §7 Cero modelo: nada de la base importa el SDK, la ruta del chat ni hace pedidos a la red.
+//   §8 La pantalla y la ruta (parte 2): los mensajes y la tarjeta destacada; lo que entiende el modelo vuelve al código como frase que el
+//      clasificador lee; lo que llega de la pantalla se valida; el modelo solo con una duda y tras el interruptor; la UF y los segundos
+//      del punto muerto salen de config; la voz de lo fijo.
 // Verificado en rojo por mutación (ver el acta del 03-dic en el reporte). FRANCO_BASE_TRANSCRIPCION=<archivo> escribe las conversaciones.
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -25,6 +28,12 @@ import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { buscarLugar, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
+import { armarRespuesta, estadoValido, eventoValido, mensajesDe, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
+import { controlesDuda, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
+import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
+import { validarComando } from "../../../src/lib/franco-conversa/base/comandos";
+import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franco-conversa/base/supuestos";
+import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => readFileSync(join(RAIZ, p), "utf8");
@@ -128,6 +137,10 @@ export function invariantes(p: PasoCorrido): string[] {
   if (ps.filter((x) => x.startsWith("acuse_")).length > 1) f.push("más de un acuse en el turno");
   if (ps.filter((x) => x.startsWith("proponer_")).length > 1) f.push("dos propuestas en el turno");
   if (JSON.stringify(p.antes) === JSON.stringify(p.despues) && !d.nada) f.push("decidió sin avanzar el turno");
+  // Nada se dice dos veces en un turno, ni el mapa se mueve dos veces (el lugar y el tope en la misma frase, 03-dic-2026).
+  const dichos = d.partes.map((x) => textoDe(x, p.despues.turno)).filter(Boolean);
+  if (new Set(dichos).size !== dichos.length) f.push(`dice lo mismo dos veces: ${ps.join(" + ")}`);
+  if (d.acciones.filter((a) => a.tipo === "mostrar").length > 1) f.push("mueve el mapa dos veces en el turno");
   return f;
 }
 
@@ -179,8 +192,28 @@ export function todosLosTextos(): Array<{ id: string; v: number; texto: string }
   return out;
 }
 
+/** El cuerpo de una función (de su firma a la llave que la cierra), para que un chequeo de cableado no lo satisfaga otra parte del archivo. */
+function cuerpoDe(fuente: string, firma: string): string {
+  const i = fuente.indexOf(firma);
+  if (i < 0) return "";
+  const j = fuente.indexOf("{", i + firma.length);
+  let n = 0;
+  for (let k = j; k < fuente.length; k++) { if (fuente[k] === "{") n++; else if (fuente[k] === "}" && --n === 0) return fuente.slice(j, k + 1); }
+  return "";
+}
+const sinComentarios = (t: string) => t.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+
+/** Los textos de CONVERSA_COPY, leídos del archivo de la pantalla (es "use client": el tier no lo importa). */
+function CONVERSA_COPY_TEXTOS(): Record<string, string> {
+  const bloque = cuerpoDe(leer("src/app/explorar/asesoria/conversacion.tsx"), "export const CONVERSA_COPY =");
+  const out: Record<string, string> = {};
+  let i = 0;
+  for (const m of bloque.matchAll(/"([^"]{4,})"/g)) out[`CONVERSA_COPY#${i++}`] = m[1];
+  return out;
+}
+
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 19 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 20 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -201,6 +234,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
+    if (gs.length !== 20) F(`§2 · hay ${gs.length} guiones; son 20 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -289,11 +323,135 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const s = leer(`${DIR_BASE}/${f}`);
       if (/@anthropic-ai|from "\.\.\/turno"|from "@\/lib\/franco-conversa\/turno"|\bfetch\(|createClient|supabase/i.test(s)) F(`§7 · ${f} llama al modelo, a la red o a la base`);
     }
+
+    // ── §8 · la pantalla y la ruta (parte 2) ──
+    // 8a · los mensajes: la tarjeta del estimado va aparte, dice «Es un estimado.» y los supuestos en su línea chica, no en el texto.
+    const c1 = gs.find((g) => g.id === "C1")!;
+    const pasosC1 = correr(c1, ctxDe(c1));
+    const conTarjeta = pasosC1.find((x) => x.decision.partes.some((y) => y.p === "tarjeta_estimado"));
+    if (!conTarjeta) F("§8 · C1 no llega a la tarjeta del estimado");
+    else {
+      const ms = mensajesDe(conTarjeta.decision.partes, conTarjeta.despues.turno, () => "");
+      const t = ms.find((m) => m.tipo === "tarjeta");
+      if (!t || t.tipo !== "tarjeta") F("§8 · la tarjeta del estimado no sale como tarjeta destacada");
+      else {
+        if (!/Es un estimado\.$/.test(t.texto) || /Supuse|30 años|contrato/.test(t.texto)) F(`§8 · el texto de la tarjeta no es solo «… Es un estimado.»: «${t.texto}»`);
+        if (t.supuestos !== "Supuse a 30 años, sin deudas, con contrato y con 80 % de financiamiento.") F(`§8 · la línea chica de la tarjeta no dice los cuatro supuestos: «${t.supuestos}»`);
+        if (!t.texto.includes(`UF ${t.uf.toLocaleString("es-CL")}`)) F("§8 · la cifra de la tarjeta no está en su texto (la pantalla la destaca desde ahí)");
+        const i = ms.indexOf(t);
+        if (ms.slice(0, i).some((m) => m.tipo === "texto" && /UF/.test(m.texto) && /alcanza/.test(m.texto))) F("§8 · el tope se dice dos veces: antes y en la tarjeta");
+      }
+    }
+    for (const p of ["tarjeta_guion", "tarjeta_afinado"] as const) {
+      const [m] = mensajesDe([{ p, d: { uf: 2830, supuestos: [] } }], 3, () => "");
+      if (!m || m.tipo !== "tarjeta" || m.tope !== "afinado" || m.uf !== 2830 || m.supuestos !== "") F(`§8 · «${p}» no sale como la tarjeta destacada del afinado, sin línea de supuestos: ${JSON.stringify(m)}`);
+    }
+    const c2 = gs.find((g) => g.id === "C2")!;
+    const conDuda = correr(c2, ctxDe(c2)).find((x) => x.decision.modelo);
+    if (!conDuda) F("§8 · C2 no tiene la duda");
+    else {
+      const ms = mensajesDe(conDuda.decision.partes, conDuda.despues.turno, (q) => `RESPUESTA A ${q}`);
+      const iDuda = ms.findIndex((m) => m.tipo === "texto" && m.duda);
+      if (iDuda !== 0 || !ms.slice(iDuda + 1).some((m) => m.tipo === "texto" && /Volvamos/.test(m.texto))) F(`§8 · la respuesta del modelo no va primero, en su burbuja, antes del «Volvamos»: ${JSON.stringify(ms)}`);
+      if (mensajesDe(conDuda.decision.partes, conDuda.despues.turno, () => "").some((m) => m.tipo === "texto" && m.duda)) F("§8 · una duda sin respuesta deja una burbuja vacía");
+    }
+    const sinModelo = pasosC1.every((x) => !x.decision.modelo);
+    if (!sinModelo) F("§8 · C1 llama al modelo (son cero llamadas)");
+    const conMapa = decidir(estadoInicial(), { tipo: "toca", id: "elegir_mapa" }, ctx);
+    if (!armarRespuesta({ estado: conMapa.estado, decision: conMapa.decision, duda: () => "", puntoMuertoS: 40 }).esperaMapa) F("§8 · «Elegir en el mapa» no deja la pantalla esperando el toque en el mapa");
+    if (armarRespuesta({ estado: pasosC1[0].despues, decision: pasosC1[0].decision, duda: () => "", puntoMuertoS: 40 }).esperaMapa) F("§8 · la pantalla espera el mapa sin que Franco lo pida");
+
+    // 8b · lo que el modelo entiende vuelve al código como frase, y el clasificador la lee igual.
+    const e0 = estadoInicial();
+    const casos: Array<[Entendido, (c: ReturnType<typeof clasificar>) => boolean]> = [
+      [{ rentaCLP: 1_500_000 }, (c) => c.datos.renta === 1_500_000],
+      [{ pieUF: 300 }, (c) => c.datos.pieUF === 300],
+      [{ pieUF: 0 }, (c) => c.datos.pieUF === 0],
+      [{ edad: 34 }, (c) => c.datos.edad === 34],
+      [{ deudasCLP: 0 }, (c) => c.datos.deudasCLP === 0],
+      [{ deudasCLP: 250_000 }, (c) => c.datos.deudasCLP === 250_000],
+      [{ tipoRenta: "boletas" }, (c) => c.datos.tipoRenta === "boletas"],
+      [{ tipoRenta: "ambas" }, (c) => c.datos.tipoRenta === "ambas"],
+      [{ lugar: "Ñuñoa" }, (c) => c.lugar?.nombre === "Ñuñoa"],
+      [{ rentaCLP: 2_000_000, pieUF: 800, edad: 40, deudasCLP: 0, tipoRenta: "contrato", lugar: "Providencia" },
+        (c) => c.datos.renta === 2_000_000 && c.datos.pieUF === 800 && c.datos.edad === 40 && c.datos.deudasCLP === 0 && c.datos.tipoRenta === "contrato" && c.lugar?.nombre === "Providencia"],
+    ];
+    for (const [ent, ok] of casos) {
+      const frase = fraseDeEntendido(ent);
+      const c = frase ? clasificar(frase, e0, UF) : null;
+      if (!frase || !c || !ok(c) || c.duda) F(`§8 · lo que entendió el modelo ${JSON.stringify(ent)} → «${frase}» no lo lee igual el clasificador: ${JSON.stringify(c)}`);
+    }
+    const ePropuesta: EstadoConversacion = { ...estadoInicial(), preguntaAbierta: { tipo: "propuesta", peldano: 2 } };
+    if (!clasificar(fraseDeEntendido({ siNo: "si" }) ?? "", ePropuesta, UF).si || !clasificar(fraseDeEntendido({ siNo: "no" }) ?? "", ePropuesta, UF).no) F("§8 · el sí o el no que entendió el modelo no llega como sí o no");
+    if (fraseDeEntendido({ rentaCLP: 50, edad: 7, pieUF: -3 }) !== null || fraseDeEntendido(null) !== null || fraseDeEntendido({}) !== null) F("§8 · un dato fuera de rango (o nada) se vuelve frase");
+
+    // 8c · lo que llega de la pantalla se valida; la cuenta la pone el servidor.
+    if (eventoValido({ tipo: "borrar" }) || eventoValido(null) || eventoValido({ tipo: "dice", texto: "  " })) F("§8 · se acepta un evento que no existe o vacío");
+    const largo = eventoValido({ tipo: "dice", texto: "x".repeat(900) });
+    if (!largo || largo.tipo !== "dice" || largo.texto.length !== MAX_TEXTO_EVENTO) F("§8 · el texto del evento no se corta");
+    if (estadoValido({ v: 2 }, false).turno !== 0 || estadoValido("basura", false).turno !== 0) F("§8 · un estado que no se puede leer no vuelve al inicio");
+    const valido = pasosC1[2].despues;
+    if (estadoValido({ ...valido, cuenta: true }, false).cuenta !== false || estadoValido({ ...valido, cuenta: false }, true).cuenta !== true) F("§8 · la cuenta la decide la pantalla, no el servidor");
+    if (estadoValido(valido, false).turno !== valido.turno) F("§8 · un estado válido no pasa entero");
+    if (estadoValido({ ...valido, perfil: { renta: { valor: { malo: 1 }, fuente: "dicho", turno: 1 } } }, false).turno !== 0) F("§8 · pasa un dato del perfil que no es número ni texto");
+    if (!validarComando({ tipo: "mostrar_nuevos", lugar: null, n: 3 }) || validarComando({ tipo: "mostrar_nuevos", n: "3" })) F("§8 · la pantalla no valida «mostrar_nuevos»");
+
+    // 8c' · el esquema de la salida: la API rechaza un enum con tipo anulable (400 en cada duda); el enum va en su rama de anyOf.
+    const props = ESQUEMA_DUDA.properties.entendido.properties as Record<string, { type?: unknown; enum?: unknown; anyOf?: unknown }>;
+    for (const [k, v] of Object.entries(props)) if (v.enum && Array.isArray(v.type)) F(`§8 · el esquema de la duda tiene un enum con tipo anulable en «${k}»: la API lo rechaza`);
+    for (const k of ESQUEMA_DUDA.properties.entendido.required) if (!(k in props)) F(`§8 · el esquema pide «${k}» y no lo declara`);
+
+    // 8d · los segundos del punto muerto: de config, 40 si no está o si es raro.
+    if (puntoMuertoS(undefined) !== 40 || PUNTO_MUERTO_S_POR_DEFECTO !== 40 || puntoMuertoS("25") !== 25 || puntoMuertoS("abc") !== 40 || puntoMuertoS("5") !== 40) F("§8 · el punto muerto no lee config con 40 por defecto");
+
+    // 8e · la voz de lo fijo y los controles sobre lo que escribe el modelo.
+    for (const [id, t] of [["DUDA_SIN_RESPUESTA", DUDA_SIN_RESPUESTA], ["DUDA_ERROR", DUDA_ERROR], ["DUDA_TOPE", DUDA_TOPE], ...Object.entries(CONVERSA_COPY_TEXTOS())] as Array<[string, string]>) {
+      const x = palabraProhibida(t);
+      if (x) F(`§8 · ${id} dice «${x.palabra}»: «${t}»`);
+    }
+    const reglasSinCitas = REGLAS_DUDA.replace(/«[^»]*»/g, "");
+    if (palabraProhibida(reglasSinCitas) || VOSEO_CHAT.test(reglasSinCitas)) F(`§8 · el prompt de la duda tiene voseo o palabras de la doctrina: ${JSON.stringify(palabraProhibida(reglasSinCitas))}`);
+    for (const [t, debe] of [["Dale, en Ñuñoa rinde 6,1 % al año.", true], ["¿Con boletas cuenta igual?", true], ["Te muestro los de Ñuñoa en el mapa.", true], ["Si quieres, vemos los de Ñuñoa.", true], ["Si tenés contrato, el banco te presta más.", true], ["Para ver un análisis usas créditos.", true],
+      [Array(70).fill("palabra").join(" "), true], ["Con boletas, el banco cuenta el 70 % de lo que recibes.", false], ["Lo habitual es que el banco financie el 80 %.", false]] as const) {
+      if ((controlesDuda(t).length > 0) !== debe) F(`§8 · los controles de la duda ${debe ? "dejan pasar" : "frenan"} «${t.slice(0, 60)}»`);
+    }
+    const v = variableDuda({ e: pasosC1[3].despues, despues: "¿Qué edad tienes?", pregunta: "¿da lo mismo?" });
+    if (!/LO QUE FRANCO DICE DESPUÉS DE TI[^\n]*¿Qué edad tienes\?/.test(v) || !/Le alcanza para deptos de hasta UF/.test(v)) F("§8 · el modelo no sabe lo que Franco dice después ni el tope que ya dio");
+
+    // 8f · el cableado: el interruptor antes de todo, el modelo solo con una duda, la UF y los segundos de config.
+    const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
+    const post = cuerpoDe(ruta, "export async function POST(");
+    const i404 = post.search(/if \(!acceso\.habilitada \|\| !acceso\.prueba\) return NextResponse\.json\([^)]*\{ status: 404 \}\)/);
+    const iDecidir = post.indexOf("decidir(estado, ev, ctx)");
+    const iSinModelo = post.search(/if \(!r\.decision\.modelo\) return /);
+    const llamadas = post.split("contestarDuda(").length - 1;
+    if (i404 < 0 || iDecidir < 0 || i404 > iDecidir) F("§8 · la ruta no responde 404 a los dispositivos sin habilitar antes de decidir");
+    if (iSinModelo < 0 || iSinModelo > post.indexOf("contestarDuda(") || llamadas !== 1) F("§8 · la ruta llama al modelo sin una duda (o más de una vez)");
+    if (!/topePreguntas\(/.test(post) || !/topeCosto\(/.test(post) || post.indexOf("topeCosto(") > post.indexOf("contestarDuda(")) F("§8 · el modelo se llama sin los topes de preguntas y de gasto");
+    if (!/decidir\(estado, \{ tipo: "dice", texto: frase \}, ctx\)/.test(post)) F("§8 · lo que entendió el modelo no vuelve a pasar por decidir");
+    const td = sinComentarios(leer("src/lib/franco-conversa/turno-duda.ts"));
+    if (!/max_tokens: 500, thinking: \{ type: "between_tools" \}/.test(td)) F("§8 · la duda llama al modelo pensando: con 500 tokens el JSON queda cortado");
+    if (!/let rota = fin\.stop_reason === "max_tokens";/.test(td) || !/catch \{ rota = true;/.test(td) || !/fallas = rota \? \[JSON_CORTADO\]/.test(td)) F("§8 · un JSON cortado sale como respuesta vacía en vez de reintentarse");
+    const srv = sinComentarios(leer("src/lib/franco-conversa/conversar-servidor.ts"));
+    const ctxFn = cuerpoDe(srv, "export async function ctxConversacion(");
+    if (!/leerConfigGuia\(admin\)/.test(ctxFn) || !/uf: cfg\.uf/.test(ctxFn) || /uf:\s*\d/.test(ctxFn) || !/tasaPct: cfg\.tasa/.test(ctxFn)) F("§8 · el contexto no usa la UF y la tasa del día (config)");
+    if (!/puntoMuertoS: s\b/.test(ctxFn) || !/\.eq\("key", CLAVE_PUNTO_MUERTO\)/.test(cuerpoDe(srv, "export async function leerPuntoMuerto(")) || !/return puntoMuertoS\(/.test(cuerpoDe(srv, "export async function leerPuntoMuerto("))) F("§8 · los segundos del punto muerto no salen de config");
+    const cli = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
+    if (!/puntoMuertoS: d\.puntoMuertoS/.test(cli) || !/const s = g\.puntoMuertoS;/.test(cli) || !/let restante = s \* 1000/.test(cli)) F("§8 · la pantalla no cuenta los segundos que manda el servidor");
+    if (!/document\.hidden \? pausar\(\) : correr\(\)/.test(cli)) F("§8 · la pestaña oculta no pausa el punto muerto");
+    const as = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+    const aplicar = cuerpoDe(as, "const aplicarAcciones = (");
+    if (!/const conTarjeta = acciones\.some\(\(c\) => c\.tipo === "tarjeta_tope"\);/.test(aplicar) || !/vista: conTarjeta \? "chat" : "mapa"/.test(aplicar)) F("§8 · en el teléfono, la tarjeta del tope queda escondida detrás del mapa");
+    if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
+    if (!/\{x\.id === idConTres && panelTres\}/.test(as) || !/\{!\(conversa && idConTres != null\) && panelTres\}/.test(as)) F("§8 · en el computador, los 3 no van después del mensaje que los trajo (lo que Franco dice después queda escondido arriba)");
+    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento) =>");
+    if (!/const conTres = d\.acciones\.some\(\(a\) => a\.tipo === "tres"\);/.test(cliConv)) F("§8 · la pantalla no marca el mensaje que trajo los 3");
+    if (!/const conCharla = prueba;\s*\n[^]*?const conversa = conCharla;/.test(as) || !/activa: conversa && e != null/.test(as)) F("§8 · la conversación no queda tras el interruptor de los dispositivos");
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 19 guiones, los invariantes, los supuestos, las variantes y la voz");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 20 guiones, los invariantes, los supuestos, las variantes y la voz");
   return { hard: fallas.length };
 }
 
