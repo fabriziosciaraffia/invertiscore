@@ -1,0 +1,66 @@
+{
+ "id": "K14",
+ "titulo": "Caso 14 · ya dijo que no y vuelve el punto muerto: no se vuelve a proponer el mismo peldaño",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Prefiero mirar primero"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "quieto": 40
+   },
+   "espera": {
+    "partes": [
+     "proponer_3"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "No por ahora"
+   },
+   "espera": {
+    "partes": [
+     "puerta_propuesta"
+    ],
+    "no": [
+     "ofrecer_aviso"
+    ],
+    "estado": {
+     "propuestas.3": "no"
+    }
+   }
+  },
+  {
+   "hace": {
+    "quieto": 40
+   },
+   "espera": {
+    "nada": true
+   }
+  },
+  {
+   "hace": {
+    "dice": "ok"
+   },
+   "espera": {
+    "partes": [
+     "despedida"
+    ],
+    "no": [
+     "proponer_3",
+     "ofrecer_aviso"
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL TOPE DE LA CONVERSACIÓN (base, parte 1, 03-dic-2026). La misma regla que la asesoría (src/lib/tope/regla.ts: dividendo ≤ 25 %,
+// carga, gastos de un usado, pie según el financiamiento), con lo que falta tomado de SUPUESTOS:
+//   · estimado: tiene renta y pie, le falta edad o deudas;
+//   · afinado: tiene renta, pie, edad y deudas. El tipo de renta y el financiamiento pueden seguir supuestos: la tarjeta lo dice.
+// Puro. Lo fija el tier FRANCO-BASE.
+// ─────────────────────────────────────────────────────────────────────────────
+import { creditoPorRentaRegla, topesDeCompra, piePctDe, CAMINO_DE_HOY, type TipoRenta, type Financiamiento } from "@/lib/tope/regla";
+import { plazoDeEdad } from "@/lib/asesoria/capacidad";
+import type { PlazoMascara } from "@/lib/asesoria/aporte";
+import { SUPUESTOS, type ClaveSupuesto } from "./supuestos";
+
+export interface PerfilTope { rentaCLP?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; financiamiento?: Financiamiento }
+export interface Tope { tipo: "estimado" | "afinado"; uf: number; limita: "pie" | "renta" | "deudas"; plazo: PlazoMascara; supuestos: ClaveSupuesto[] }
+
+const abajo10 = (x: number) => Math.max(0, Math.floor(x / 10) * 10);
+/** El plazo del universo (30, 25, 20 o 15) para una edad: el de la regla, redondeado hacia abajo a uno de la máscara. */
+export function plazoMascara(edad: number | undefined): PlazoMascara {
+  const p = edad == null ? SUPUESTOS.plazoAnios : plazoDeEdad(edad);
+  return p >= 30 ? 30 : p >= 25 ? 25 : p >= 20 ? 20 : 15;
+}
+
+/** El tope con lo que hay. null sin renta o sin pie (o con pie 0: los usados piden pie al contado). */
+export function calcularTope(p: PerfilTope, cfg: { tasaPct: number; uf: number }, forzar?: { tipoRenta?: TipoRenta }): Tope | null {
+  if (p.rentaCLP == null || p.pieUF == null || p.pieUF <= 0) return null;
+  const tipoRenta = forzar?.tipoRenta ?? p.tipoRenta ?? SUPUESTOS.tipoRenta;
+  const financiamiento = p.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
+  const deudas = p.deudasCLP ?? SUPUESTOS.deudasCLP;
+  const plazoRegla = p.edad == null ? SUPUESTOS.plazoAnios : plazoDeEdad(p.edad);
+  const cr = creditoPorRentaRegla({ rentaCLP: p.rentaCLP, tipoRenta, otrasCuotasCLP: deudas, plazoAnios: plazoRegla, tasaPct: cfg.tasaPct, uf: cfg.uf });
+  const t = topesDeCompra({ pieUF: p.pieUF, creditoUF: cr.creditoUF, camino: CAMINO_DE_HOY, piePct: piePctDe(financiamiento) });
+  const supuestos: ClaveSupuesto[] = [];
+  if (p.edad == null) supuestos.push("edad");
+  if (p.deudasCLP == null) supuestos.push("deudas");
+  if (p.tipoRenta == null) supuestos.push("tipoRenta");
+  if (p.financiamiento == null) supuestos.push("financiamiento");
+  const afinado = p.edad != null && p.deudasCLP != null;
+  return {
+    tipo: afinado ? "afinado" : "estimado",
+    uf: abajo10(cr.creditoUF <= 0 ? 0 : t.topeUF),
+    limita: t.limita === "pie" ? "pie" : cr.limitanDeudas ? "deudas" : "renta",
+    plazo: plazoMascara(p.edad),
+    supuestos,
+  };
+}

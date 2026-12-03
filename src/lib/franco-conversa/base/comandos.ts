@@ -1,0 +1,51 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// LO QUE FRANCO LE PIDE A LA PANTALLA (base de la conversación, parte 1, 03-dic-2026). Traído de la etapa 1 del operador
+// (`operador-comandos.ts` de la rama claude/franco-operador-e1), sin el comando «anotar»: anotar ya no es algo que se le pide a la
+// pantalla, lo hace el código dentro del estado. Mostrar es inmediato y no cambia el perfil; lo que compromete (ver un depto, crear la
+// cuenta, firmar) es siempre una hoja o un botón que aprieta la persona. Puro. Lo fija el tier FRANCO-BASE.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** El lugar de una vista, para el círculo de la estación y el chip. Las coordenadas salen de la lista del repo, no del navegador. */
+export interface LugarVista { tipo: "estacion" | "comuna"; nombre: string; lat: number; lng: number; radioM: number | null }
+/** El filtro de la búsqueda: dormitorios (0 = estudio, 4 = 4 o más), que se paguen solos y un precio máximo. Estacionamiento no: no hay dato. */
+export interface FiltroZona { dormitorios?: number[]; solos?: boolean; maxUF?: number }
+
+export const MAX_IDS_COMANDO = 3000;
+
+export type Comando =
+  /** Mostrar en el mapa estos deptos (los que le alcanzan en la zona, o los que convienen si todavía no hay tope). */
+  | { tipo: "mostrar"; ids: string[]; n: number; etiqueta: string; lugar: LugarVista | null; filtro?: FiltroZona }
+  /** Los 3 que Franco miraría primero, numerados en el mapa. */
+  | { tipo: "tres"; ids: string[] }
+  /** La tarjeta destacada del tope. */
+  | { tipo: "tarjeta_tope"; tope: "estimado" | "afinado"; uf: number; supuestos: string[] }
+  /** Una hoja que abre la persona: crear la cuenta, firmar la orden de visita con su WhatsApp. */
+  | { tipo: "hoja"; hoja: "cuenta" | "firma" };
+
+const esNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const esTxt = (x: unknown, max = 120): x is string => typeof x === "string" && x.length > 0 && x.length <= max;
+
+/** ¿Es un comando que la pantalla puede aplicar? Todo lo que llega del servidor pasa por acá. */
+export function validarComando(x: unknown): x is Comando {
+  const c = x as Record<string, unknown> | null;
+  if (!c || typeof c !== "object") return false;
+  switch (c.tipo) {
+    case "mostrar": {
+      if (!Array.isArray(c.ids) || c.ids.length > MAX_IDS_COMANDO || !c.ids.every((i) => esTxt(i, 80))) return false;
+      if (!esNum(c.n) || !esTxt(c.etiqueta)) return false;
+      const l = c.lugar as Record<string, unknown> | null | undefined;
+      if (l != null && (!(l.tipo === "estacion" || l.tipo === "comuna") || !esTxt(l.nombre, 60) || !esNum(l.lat) || !esNum(l.lng))) return false;
+      return true;
+    }
+    case "tres": return Array.isArray(c.ids) && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 80));
+    case "tarjeta_tope": return (c.tope === "estimado" || c.tope === "afinado") && esNum(c.uf) && Array.isArray(c.supuestos);
+    case "hoja": return c.hoja === "cuenta" || c.hoja === "firma";
+    default: return false;
+  }
+}
+
+/** Lo que hizo Franco, en la barra del teléfono: «Te muestro los 13 cerca de Manuel Montt.» */
+export function lineaMostrar(n: number, etiqueta: string): string {
+  if (n === 1) return `Te muestro el único ${etiqueta}.`;
+  return `Te muestro los ${n.toLocaleString("es-CL")} ${etiqueta}.`;
+}

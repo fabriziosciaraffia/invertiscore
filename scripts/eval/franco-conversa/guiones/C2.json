@@ -1,0 +1,209 @@
+{
+ "id": "C2",
+ "titulo": "Sigue el guion completo: el guion de hoy igual, y el «Volvamos» solo si la duda era sobre la misma pregunta",
+ "turnos": [
+  {
+   "hace": {
+    "empezar": true
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ],
+    "opciones": [
+     "g:experiencia:primera",
+     "g:experiencia:uno",
+     "g:experiencia:varios"
+    ],
+    "estado": {
+     "modo": "guion"
+    },
+    "texto": [
+     "¿es tu primera inversión?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:experiencia:primera"
+   },
+   "espera": {
+    "partes": [
+     "acuse_experiencia",
+     "guion"
+    ],
+    "texto": [
+     "Bien, partimos de cero.",
+     "¿Cómo recibes tus ingresos?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿Da lo mismo si es con boletas?"
+   },
+   "espera": {
+    "partes": [
+     "duda",
+     "reencauce"
+    ],
+    "modelo": true,
+    "estado": {
+     "perfil.tipoRenta": null,
+     "preguntaAbierta.clave": "tipoRenta"
+    },
+    "texto": [
+     "Volvamos a tus ingresos: ¿contrato, boletas o las dos?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Con contrato"
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ],
+    "campo": "renta",
+    "estado": {
+     "perfil.tipoRenta.valor": "contrato"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "2,5 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_monto",
+     "guion"
+    ],
+    "opciones": [
+     "g:compra:solo",
+     "g:compra:dos"
+    ],
+    "texto": [
+     "Anoto $2.500.000.",
+     "Complementar renta"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ],
+    "campo": "edad"
+   }
+  },
+  {
+   "hace": {
+    "dice": "34"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "guion"
+    ],
+    "campo": "pie"
+   }
+  },
+  {
+   "hace": {
+    "dice": "40 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "guion"
+    ],
+    "no": [
+     "tarjeta_guion",
+     "tarjeta_estimado"
+    ],
+    "opciones": [
+     "g:financiamiento:80",
+     "g:financiamiento:85",
+     "g:financiamiento:90",
+     "g:financiamiento:nose"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:financiamiento:80"
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ],
+    "campo": "deudas"
+   }
+  },
+  {
+   "hace": {
+    "dice": "0"
+   },
+   "espera": {
+    "partes": [
+     "acuse_sin_deudas",
+     "guion"
+    ],
+    "opciones": [
+     "g:preaprobado:tengo",
+     "g:preaprobado:tramite",
+     "g:preaprobado:no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:preaprobado:no"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_guion",
+     "guion"
+    ],
+    "acciones": [
+     "tarjeta_tope"
+    ],
+    "estado": {
+     "tope.tipo": "afinado"
+    },
+    "texto": [
+     "¿Dónde buscamos?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Ñuñoa"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "opciones": [
+     "si",
+     "tres:mapa"
+    ],
+    "estado": {
+     "modo": "libre",
+     "peldano": 2,
+     "mirando.lugar.nombre": "Ñuñoa",
+     "perfil.donde.valor": "Ñuñoa"
+    }
+   }
+  }
+ ]
+}

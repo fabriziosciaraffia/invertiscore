@@ -1,0 +1,530 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL CÓDIGO LLEVA LA CONVERSACIÓN (base de la conversación, parte 1, 03-dic-2026; FASE 0 §3, aprobada por Fabrizio). `decidir` recibe
+// el estado y lo que hizo o dijo la persona, actualiza el estado y elige el paso siguiente. El modelo no decide nada: solo escribirá la
+// respuesta a una duda (la parte «duda»). Puro, sin red. Las reglas, en orden:
+//   R1 lugar fuera → el «no» primero y una salida en Santiago.
+//   R2 filtro sin dato → en qué paso lo va a tener (al avanzar con un depto), y los filtros que sí hay.
+//   R3 dijo que no → puerta abierta; en ese peldaño no se vuelve a proponer.
+//   R4 duda → la contesta el modelo; «Volvamos a…» SOLO si la duda era sobre la pregunta que Franco estaba haciendo y no pidió ver algo.
+//   R5 pidió ver un lugar o un filtro → se muestra.
+//   R6 punto muerto (cierre, los segundos quieto, o dos respuestas seguidas de pura información) → el peldaño siguiente, una vez por
+//      peldaño; nunca mientras escribe o mueve el mapa. Ya propuesto y sin cuenta: avisarle (una vez). Si no queda nada: nada.
+//   R7 el paso del peldaño: renta y pie para el estimado; con el estimado muestra lo que sí alcanza; antes de decir que no alcanza, edad y
+//      deudas; afinado y sin nada, una vecina que rinda parecido.
+// Lo fija el tier FRANCO-BASE (los seis guiones y los siete casos, en rojo por mutación).
+// ─────────────────────────────────────────────────────────────────────────────
+import type { Candidato } from "@/lib/asesoria/aporte";
+import { capRate, elegirTres } from "@/lib/asesoria/tres";
+import type { Financiamiento, TipoRenta } from "@/lib/tope/regla";
+import type { Comando, FiltroZona } from "./comandos";
+import { clasificar, type Clasificacion } from "./clasificar";
+import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta } from "./estado";
+import { miles, type IdPlantilla, type Parte } from "./plantillas";
+import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
+import { calcularTope, type PerfilTope } from "./tope";
+import { alternativa, buscarLugar, comandoMostrar, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, type PerfilZona, type Zona } from "./zona";
+
+export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number }
+export interface Decision {
+  partes: Parte[];
+  opciones: Opcion[];
+  acciones: Comando[];
+  /** El campo del monto que queda abierto (renta, pie…), si el paso es escribir un monto. */
+  campo: ClaveDato | null;
+  /** No hay nada que decir (la persona movió el mapa, abrió una tarjeta, o un punto muerto ya sin propuestas). */
+  nada: boolean;
+  /** Hace falta el modelo (hay una duda que contestar). */
+  modelo: boolean;
+  clasificacion: Clasificacion | null;
+}
+
+class B {
+  partes: Parte[] = [];
+  opciones: Opcion[] = [];
+  acciones: Comando[] = [];
+  campo: ClaveDato | null = null;
+  clasificacion: Clasificacion | null = null;
+  di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
+  tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
+}
+const PASO = new Set<string>(["pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "abrir_depto", "proponer_5", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades"]);
+
+const SI_NO = (si: string, no: string, idSi = "si"): Opcion[] => [{ id: idSi, texto: si, valor: "si" }, { id: "no", texto: no, valor: "no" }];
+const TXT_TIPO: Record<TipoRenta, string> = { contrato: "con contrato", boletas: "con boletas", ambas: "con contrato y boletas" };
+const OPC_GUION: Partial<Record<ClaveDato, Opcion[]>> = {
+  experiencia: [{ id: "g:experiencia:primera", texto: "Primera vez" }, { id: "g:experiencia:uno", texto: "Ya tengo uno" }, { id: "g:experiencia:varios", texto: "Tengo varios" }],
+  tipoRenta: [{ id: "g:tipoRenta:contrato", texto: "Con contrato" }, { id: "g:tipoRenta:boletas", texto: "Con boletas" }, { id: "g:tipoRenta:ambas", texto: "Las dos" }],
+  tipoRenta2: [{ id: "g:tipoRenta2:contrato", texto: "Con contrato" }, { id: "g:tipoRenta2:boletas", texto: "Con boletas" }, { id: "g:tipoRenta2:ambas", texto: "Las dos" }],
+  compra: [{ id: "g:compra:solo", texto: "Compro solo" }, { id: "g:compra:dos", texto: "Complemento renta" }],
+  financiamiento: [{ id: "g:financiamiento:80", texto: "80 %" }, { id: "g:financiamiento:85", texto: "85 %" }, { id: "g:financiamiento:90", texto: "90 %" }, { id: "g:financiamiento:nose", texto: "No sé" }],
+  preaprobado: [{ id: "g:preaprobado:tengo", texto: "Sí" }, { id: "g:preaprobado:tramite", texto: "En trámite" }, { id: "g:preaprobado:no", texto: "No" }],
+  donde: [{ id: "elegir_mapa", texto: "Elegir en el mapa" }, { id: "pedir_estacion", texto: "Cerca del metro" }, { id: "donde_conviene", texto: "Me da igual" }],
+};
+const ORDEN_GUION: readonly ClaveDato[] = ["experiencia", "tipoRenta", "renta", "compra", "renta2", "tipoRenta2", "edad", "pie", "financiamiento", "deudas", "preaprobado", "donde"];
+const MONTOS: ReadonlySet<ClaveDato> = new Set<ClaveDato>(["renta", "renta2", "edad", "pie", "deudas"]);
+const OPC_FILTROS: Opcion[] = [{ id: "filtro:dormitorios", texto: "Dormitorios" }, { id: "filtro:precio", texto: "Precio máximo" }, { id: "filtro:solos", texto: "Que se paguen solos" }];
+const OPC_SALIDA: Opcion[] = [{ id: "donde_conviene", texto: "Dónde más conviene" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }];
+const NOMBRE_DATO: Partial<Record<ClaveDato, string>> = { renta: "renta", pie: "pie", edad: "edad", deudas: "deuda" };
+
+function perfilTope(e: EstadoConversacion): PerfilTope {
+  const fin = valorDe<string>(e, "financiamiento");
+  return {
+    rentaCLP: valorDe<number>(e, "renta"), pieUF: valorDe<number>(e, "pie"), edad: valorDe<number>(e, "edad"), deudasCLP: valorDe<number>(e, "deudas"),
+    tipoRenta: valorDe<TipoRenta>(e, "tipoRenta"), financiamiento: fin && fin !== "nose" ? (Number(fin) as Financiamiento) : undefined,
+  };
+}
+const perfilZona = (e: EstadoConversacion): PerfilZona | null => (e.tope ? { topeUF: e.tope.uf, plazo: e.tope.plazo } : null);
+const verZona = (e: EstadoConversacion, ctx: Ctx, lugar = e.mirando.lugar, filtro: FiltroZona = e.mirando.filtro): Zona => medirZona(ctx.universo, lugar, perfilZona(e), filtro, ctx.uf);
+const hayVista = (e: EstadoConversacion) => e.mirando.lugar != null || Object.keys(e.mirando.filtro).length > 0;
+const filtroTxt = (f: FiltroZona) => etiquetaZona(null, f).replace(/ ?en todo el mapa ?/, " ").replace(/\s+/g, " ").trim();
+const subir = (e: EstadoConversacion, p: Peldano) => { e.peldano = p; if (p > e.peldanoMax) e.peldanoMax = p; };
+function abrir(e: EstadoConversacion, b: B, pa: PreguntaAbierta | null, opciones: Opcion[] = [], campo: ClaveDato | null = null) {
+  e.preguntaAbierta = pa; b.opciones = opciones; b.campo = campo;
+}
+function setDato(e: EstadoConversacion, k: ClaveDato, valor: string | number, fuente: "dicho" | "opcion" | "accion") {
+  e.perfil[k] = { valor, fuente, turno: e.turno };
+  if (k === "renta" || k === "pie" || k === "edad" || k === "deudas") e.ultimoDato = k;
+}
+
+// ── El tope y su tarjeta ─────────────────────────────────────────────────────
+/** Recalcula el tope; si cambió, dice la tarjeta. Devuelve si cambió. */
+function tarjetaSiCambia(e: EstadoConversacion, b: B, ctx: Ctx): boolean {
+  const antes = e.tope;
+  e.tope = calcularTope(perfilTope(e), ctx);
+  const t = e.tope;
+  if (!t || (antes && antes.uf === t.uf && antes.tipo === t.tipo)) return false;
+  // En el guion la tarjeta va al final de la cola, antes de «¿Dónde buscamos?» (pasoGuion), como hoy.
+  if (e.modo === "guion") return true;
+  const supuestos = t.supuestos.map((s) => SUPUESTO_TEXTO[s]);
+  if (t.tipo === "estimado") b.di("tarjeta_estimado", { uf: t.uf, supuestos });
+  else b.di("tarjeta_afinado", { uf: t.uf, supuestos: t.supuestos.filter((s) => s === "tipoRenta" || s === "financiamiento").map((s) => SUPUESTO_TEXTO[s]) });
+  b.acciones.push({ tipo: "tarjeta_tope", tope: t.tipo, uf: t.uf, supuestos });
+  if (t.tipo === "afinado" && e.peldano === 1) subir(e, 1);
+  return true;
+}
+
+// ── Mostrar ──────────────────────────────────────────────────────────────────
+/** Muestra la vista actual. Devuelve false si no había nada que mostrar (y ya dijo qué hacer). */
+function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasificacion["preguntaZona"]; filtrado?: boolean; alternativa?: boolean } = {}): boolean {
+  const z = verZona(e, ctx);
+  if (z.convienen === 0) {
+    const v = alternativa(ctx.universo, { ...z, leAlcanzan: null }, null, ctx.uf, e.alternativasPropuestas);
+    const donde = `${dondeDe(e.mirando.lugar)}${Object.keys(e.mirando.filtro).length ? ` ${filtroTxt(e.mirando.filtro)}` : ""}`;
+    if (v?.lugar) {
+      e.alternativasPropuestas.push(v.lugar.nombre);
+      b.di("zona_vacia_alternativa", { donde, vecina: dondeDe(v.lugar), n: v.convienen });
+      abrir(e, b, { tipo: "alternativa", lugar: v.lugar.nombre }, [{ id: `lugar:${v.lugar.nombre}`, texto: `Ver ${v.lugar.nombre}`, valor: "si" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }]);
+    } else { b.di("zona_vacia", { donde }); abrir(e, b, null, OPC_SALIDA); }
+    return false;
+  }
+  subir(e, Math.max(2, e.peldano) as Peldano);
+  b.acciones.push(comandoMostrar(z));
+  const donde = dondeDe(z.lugar);
+  if (o.alternativa) b.di("mostrar_alcanzan_alt", { n: nDe(z) });
+  else if (o.pregunta) b.di("mostrar_zona_precio", { donde, n: z.convienen, precio: z.precioMedianoUF, rinde: z.rindePct });
+  else if (z.leAlcanzan != null && z.leAlcanzan > 0) b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n: z.leAlcanzan });
+  else if (z.leAlcanzan != null) { /* le alcanzan 0: lo dice el paso (R7) */ }
+  else if (o.filtrado) b.di("mostrar_filtrado", { n: z.convienen, etiqueta: filtroTxt(z.filtro) });
+  else b.di("mostrar_zona", { donde, n: z.convienen });
+  return true;
+}
+
+function tresDe(e: EstadoConversacion, ctx: Ctx): Candidato[] {
+  const base = verZona(e, ctx).mostrados;
+  const plazo = e.tope?.plazo ?? 30;
+  return elegirTres(base, { plazo, aporte: Number.MAX_SAFE_INTEGER, topeUF: Number.POSITIVE_INFINITY, comunas: [], uf: ctx.uf, rindeMaxTres: ctx.rindeMaxTres }).map((x) => x.c);
+}
+function mostrarTres(e: EstadoConversacion, b: B, ctx: Ctx) {
+  const tres = tresDe(e, ctx);
+  if (!tres.length) { b.di("puerta_propuesta"); abrir(e, b, null); return; }
+  e.mirando.tres = tres.map((c) => c.id);
+  subir(e, 3);
+  e.propuestas[3] = "si";
+  b.acciones.push({ tipo: "tres", ids: e.mirando.tres });
+  b.di(e.tope ? "tres" : "tres_sin_tope");
+  abrir(e, b, null);
+}
+
+// ── Proponer el peldaño siguiente (una vez por peldaño) ──────────────────────
+function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
+  // Una vez por peldaño: la que sigue abierta se puede repetir (el paso sigue siendo ese); la que tuvo respuesta, no.
+  if (e.propuestas[p] != null && e.propuestas[p] !== "abierta") return false;
+  if (p === 2) {
+    if (!e.tope) return false;
+    const z = verZona(e, ctx);
+    if (!z.leAlcanzan) return false;
+    b.di("proponer_2", { n: z.leAlcanzan, donde: dondeDe(z.lugar) });
+    abrir(e, b, { tipo: "propuesta", peldano: 2 }, SI_NO("Muéstramelos", "Ahora no"));
+  } else if (p === 3) {
+    if (!tresDe(e, ctx).length) return false;
+    b.di("proponer_3", { donde: e.mirando.lugar ? dondeDe(e.mirando.lugar) : "" });
+    abrir(e, b, { tipo: "propuesta", peldano: 3 }, [{ id: "si", texto: "Muéstrame los 3", valor: "si" }, { id: "tres:mapa", texto: "Verlos todos en el mapa" }]);
+  } else if (p === 4) {
+    const elegido = elegirParaAbrir(e, ctx);
+    if (!elegido) return false;
+    b.di("proponer_4", { nombre: nombreDelDepto(elegido.c), razones: elegido.razones });
+    abrir(e, b, { tipo: "propuesta", peldano: 4, id: elegido.c.id } as PreguntaAbierta, [{ id: `ver:${elegido.c.id}`, texto: "Ver este depto", valor: "si" }, { id: "no", texto: "Seguir mirando", valor: "no" }]);
+  } else if (p === 5) {
+    const id = e.mirando.deptoAbierto;
+    if (!id) return false;
+    b.di("proponer_5");
+    abrir(e, b, { tipo: "propuesta", peldano: 5 }, [{ id: `avanzar:${id}`, texto: "Quiero avanzar con este", valor: "si" }, { id: "no", texto: "Seguir mirando", valor: "no" }]);
+  } else return false;
+  e.propuestas[p] = "abierta";
+  return true;
+}
+/** De sus 3, el que Franco abriría primero, con sus razones (salen de los datos, no del modelo). */
+function elegirParaAbrir(e: EstadoConversacion, ctx: Ctx): { c: Candidato; razones: string[] } | null {
+  const cs = e.mirando.tres.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c);
+  if (!cs.length) return null;
+  const plazo = e.tope?.plazo ?? 30;
+  const minP = Math.min(...cs.map((c) => c.precioUF));
+  const maxR = Math.max(...cs.map((c) => capRate(c, ctx.uf) ?? 0));
+  const conRazones = cs.map((c) => {
+    const r: string[] = [];
+    if (c.precioUF === minP) r.push("es el más barato");
+    if ((c.flujo[plazo] ?? -1) >= 0) r.push("se paga solo con su arriendo");
+    if ((capRate(c, ctx.uf) ?? -1) === maxR) r.push("es el que más rinde");
+    return { c, razones: r.slice(0, 2) };
+  }).sort((a, b) => b.razones.length - a.razones.length || a.c.precioUF - b.c.precioUF);
+  return conRazones[0].razones.length ? conRazones[0] : { c: conRazones[0].c, razones: ["es el más barato"] };
+}
+
+// ── R6: el punto muerto ──────────────────────────────────────────────────────
+function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): void {
+  const sig = Math.min(5, e.peldano + 1) as Peldano;
+  if (sig > e.peldano && proponer(e, b, ctx, sig)) return;
+  if (ofrecerAviso(e, b)) return;
+  if (cierre) { b.di("despedida"); abrir(e, b, null); }
+}
+function ofrecerAviso(e: EstadoConversacion, b: B): boolean {
+  if (e.cuenta || e.avisoOfrecido != null || !e.mirando.tres.length) return false;
+  e.avisoOfrecido = "abierta";
+  b.di("ofrecer_aviso");
+  abrir(e, b, { tipo: "aviso" }, [{ id: "aviso:si", texto: "Sí, avísame", valor: "si" }, { id: "aviso:no", texto: "No por ahora", valor: "no" }]);
+  return true;
+}
+
+// ── R7: el paso del peldaño ──────────────────────────────────────────────────
+function pedir(e: EstadoConversacion, b: B, k: "renta" | "pie" | "edad" | "deudas") {
+  if (k === "deudas") { b.di("pedir_deudas"); abrir(e, b, { tipo: "dato", clave: "deudas" }, [{ id: "deudas:no", texto: "No tengo" }, { id: "deudas:si", texto: "Sí" }]); return; }
+  b.di(k === "renta" ? "pedir_renta" : k === "pie" ? "pedir_pie" : "pedir_edad");
+  abrir(e, b, { tipo: "dato", clave: k }, [], k);
+}
+/** ¿Con contrato le alcanza justo? Con boletas dejaría de alcanzarle algo de lo que mira. */
+function alcanzaJusto(e: EstadoConversacion, ctx: Ctx, z: Zona): boolean {
+  if (tiene(e, "tipoRenta") || !e.tope || e.tope.limita === "pie" || !z.leAlcanzan) return false;
+  const conBoletas = calcularTope(perfilTope(e), ctx, { tipoRenta: "boletas" });
+  if (!conBoletas) return false;
+  return medirZona(ctx.universo, z.lugar, { topeUF: conBoletas.uf, plazo: conBoletas.plazo }, z.filtro, ctx.uf).leAlcanzan! < z.leAlcanzan;
+}
+function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): void {
+  if (b.tienePaso()) return;
+  if (e.modo === "guion") { pasoGuion(e, b, ctx); return; }
+  // Ya le mostró algo (aunque sea todo el mapa): esa es la vista.
+  const vista = hayVista(e) || e.peldano >= 2;
+  const z = vista ? verZona(e, ctx) : null;
+  if (!e.tope) {
+    if (e.noAlDato) { abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]); return; }
+    const sinPerfil = !Object.keys(e.perfil).length;
+    if (z && sinPerfil && !e.afinarOfrecido && !z.filtro.dormitorios?.length && z.convienen > MIN_PARA_OFRECER_AFINAR) {
+      const ds = dormitoriosParaAfinar(z);
+      if (ds.length) {
+        e.afinarOfrecido = true;
+        b.di("ofrecer_afinar");
+        abrir(e, b, { tipo: "afinar" }, ds.map((d) => ({ id: `dorm:${d}`, texto: cap1(DORM_TXT(d, 1)) })));
+        return;
+      }
+    }
+    if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { b.di("sin_pie"); abrir(e, b, { tipo: "aviso" }, [{ id: "aviso:si", texto: "Sí, avísame", valor: "si" }, { id: "aviso:no", texto: "No por ahora", valor: "no" }]); e.avisoOfrecido = "abierta"; return; }
+    if (!tiene(e, "renta")) { if (!tiene(e, "pie")) b.di("intro_dos_datos"); pedir(e, b, "renta"); return; }
+    pedir(e, b, "pie");
+    return;
+  }
+  const zz = z ?? verZona(e, ctx, null, {});
+  const n = zz.leAlcanzan ?? 0;
+  if (n > 0) {
+    if (cambioTope && z) { b.acciones.push(comandoMostrar(z)); b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n }); subir(e, Math.max(2, e.peldano) as Peldano); }
+    if (e.tope.tipo === "afinado" && z && alcanzaJusto(e, ctx, z)) { b.di("pedir_tipo_renta"); abrir(e, b, { tipo: "dato", clave: "tipoRenta" }, OPC_GUION.tipoRenta!.map((o) => ({ ...o, id: o.id.replace("g:", "t:") }))); return; }
+    if (!z) { if (proponer(e, b, ctx, 2)) return; }
+    else if (proponer(e, b, ctx, 3)) return;
+    if (cambioTope) abrir(e, b, null);
+    return;
+  }
+  // No le alcanza ninguno: antes de decirlo, edad y deudas.
+  if (e.tope.tipo === "estimado") {
+    if (!tiene(e, "edad") && !tiene(e, "deudas")) b.di("intro_afinar");
+    pedir(e, b, !tiene(e, "edad") ? "edad" : "deudas");
+    return;
+  }
+  if (!z || !z.lugar) { b.di("donde_mapa"); abrir(e, b, null, OPC_SALIDA); return; }
+  const v = alternativa(ctx.universo, z, perfilZona(e), ctx.uf, e.alternativasPropuestas);
+  if (v?.lugar) {
+    e.alternativasPropuestas.push(v.lugar.nombre);
+    b.di("no_alcanza_alternativa", { etiqueta: etiquetaZona(z.lugar, z.filtro), vecina: dondeDe(v.lugar), n: nDe(v) });
+    abrir(e, b, { tipo: "alternativa", lugar: v.lugar.nombre }, [{ id: `lugar:${v.lugar.nombre}`, texto: `Ver ${v.lugar.nombre}`, valor: "si" }, { id: "no", texto: `Seguir en ${z.lugar.nombre}`, valor: "no" }]);
+  } else {
+    b.di("no_alcanza", { etiqueta: etiquetaZona(z.lugar, z.filtro) });
+    abrir(e, b, null, OPC_SALIDA);
+  }
+}
+const cap1 = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+// ── El guion de quien toca «Empezar» ─────────────────────────────────────────
+function siguienteGuion(e: EstadoConversacion): ClaveDato | null {
+  for (const k of ORDEN_GUION) {
+    if ((k === "renta2" || k === "tipoRenta2") && valorDe(e, "compra") !== "dos") continue;
+    if (!tiene(e, k)) return k;
+  }
+  return null;
+}
+function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
+  if (b.tienePaso()) return;
+  const k = siguienteGuion(e);
+  if (k === "donde" && e.tope && !(e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "donde")) {
+    b.di("tarjeta_guion", { uf: e.tope.uf });
+    b.acciones.push({ tipo: "tarjeta_tope", tope: e.tope.tipo, uf: e.tope.uf, supuestos: e.tope.supuestos.map((x) => SUPUESTO_TEXTO[x]) });
+  }
+  if (!k) { e.modo = "libre"; pasoLibre(e, b, ctx, false); return; }
+  b.di("guion", { clave: k });
+  abrir(e, b, { tipo: "dato", clave: k }, OPC_GUION[k] ?? [], MONTOS.has(k) ? k : null);
+}
+
+// ── Aplicar lo que dijo ──────────────────────────────────────────────────────
+function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "dicho" | "opcion") {
+  const d = c.datos;
+  const acuses: Array<[IdPlantilla, Record<string, unknown>?]> = [];
+  for (const k of (c.corrige ?? []) as ClaveDato[]) {
+    const v = k === "pie" ? d.pieUF : k === "renta" ? d.renta : k === "edad" ? d.edad : k === "deudas" ? d.deudasCLP : undefined;
+    if (v != null) acuses.push(["acuse_corrige", { dato: NOMBRE_DATO[k] ?? k, valor: k === "pie" ? `UF ${miles(v)}` : k === "edad" ? `${v} años` : `$${miles(v)}` }]);
+  }
+  const corrige = new Set(c.corrige ?? []);
+  if (d.tipoRenta) { setDato(e, "tipoRenta", d.tipoRenta, fuente); if (e.modo === "libre" || e.preguntaAbierta?.tipo !== "dato" || e.preguntaAbierta.clave !== "tipoRenta" || fuente === "dicho") acuses.push(["acuse_tipo_renta", { tipo: TXT_TIPO[d.tipoRenta] }]); }
+  if (d.renta != null) { setDato(e, "renta", d.renta, fuente); if (!corrige.has("renta")) acuses.push(e.modo === "guion" ? ["acuse_monto", { monto: `$${miles(d.renta)}` }] : ["acuse_anotado"]); }
+  if (d.pieUF != null) { setDato(e, "pie", d.pieUF, fuente); if (!corrige.has("pie") && (c.piePesos || e.modo === "libre")) acuses.push(c.piePesos ? ["acuse_pie_uf", { uf: d.pieUF }] : ["acuse_anotado"]); }
+  if (d.edad != null) { setDato(e, "edad", d.edad, fuente); if (!corrige.has("edad")) acuses.push(["acuse_anotado"]); }
+  if (d.deudasCLP != null) { setDato(e, "deudas", d.deudasCLP, fuente); if (!corrige.has("deudas")) acuses.push(d.deudasCLP === 0 ? ["acuse_sin_deudas"] : ["acuse_anotado"]); }
+  // Un solo acuse por turno: la corrección manda, después el tipo de renta y el pie en UF; «Anotado» una vez.
+  const orden: IdPlantilla[] = ["acuse_corrige", "acuse_tipo_renta", "acuse_pie_uf", "acuse_monto", "acuse_sin_deudas", "acuse_anotado"];
+  acuses.sort((a, x) => orden.indexOf(a[0]) - orden.indexOf(x[0]));
+  if (acuses.length) b.di(acuses[0][0], acuses[0][1]);
+}
+/** Saca el «Anotado» si lo que sigue es la tarjeta (C1: «No tengo» → «Con eso lo afiné…»). */
+function sinAnotadoAntesDeTarjeta(b: B) {
+  const i = b.partes.findIndex((x) => x.p === "acuse_anotado" || x.p === "acuse_sin_deudas");
+  if (i >= 0 && b.partes.some((x) => x.p === "tarjeta_estimado" || x.p === "tarjeta_afinado")) b.partes.splice(i, 1);
+}
+
+function irALugar(e: EstadoConversacion, nombre: string | null, fuente: "dicho" | "opcion" | "accion"): boolean {
+  if (nombre == null) { e.mirando.lugar = null; e.mirando.lugarFuente = fuente; return true; }
+  const r = buscarLugar(nombre);
+  if (!r?.lugar) return false;
+  e.mirando.lugar = r.lugar; e.mirando.lugarFuente = fuente;
+  return true;
+}
+
+function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
+  const pa = e.preguntaAbierta;
+  if (!pa) { pasoLibre(e, b, ctx, false); return; }
+  if (pa.tipo === "propuesta") {
+    e.propuestas[pa.peldano] = si ? "si" : "no";
+    if (!si) { despuesDeNo(e, b); return; }
+    if (pa.peldano === 2) { mostrar(e, b, ctx); pasoLibre(e, b, ctx, false); return; }
+    if (pa.peldano === 3) { mostrarTres(e, b, ctx); return; }
+    if (pa.peldano === 4) { verDepto(e, b, (pa as { id?: string }).id ?? e.mirando.tres[0]); return; }
+    if (pa.peldano === 5 && e.mirando.deptoAbierto) { avanzar(e, b, ctx, { id: e.mirando.deptoAbierto, nuevo: false }); return; }
+  }
+  if (pa.tipo === "alternativa") {
+    if (si) { irALugar(e, pa.lugar, "opcion"); abrir(e, b, null); mostrar(e, b, ctx, { alternativa: !!e.tope }); pasoLibre(e, b, ctx, false); return; }
+    abrir(e, b, null); b.di("puerta_propuesta"); return;
+  }
+  if (pa.tipo === "aviso") {
+    e.avisoOfrecido = si ? "si" : "no";
+    if (si) { b.di("hoja_cuenta"); b.acciones.push({ tipo: "hoja", hoja: "cuenta" }); abrir(e, b, null); }
+    else { b.di("despedida"); abrir(e, b, null); }
+    return;
+  }
+  if (pa.tipo === "consentimiento") {
+    abrir(e, b, null);
+    if (si) b.di("unidades"); else b.di("puerta_propuesta");
+    return;
+  }
+  if (pa.tipo === "afinar") { abrir(e, b, null); if (si) pasoLibre(e, b, ctx, false); else pasoLibre(e, b, ctx, false); return; }
+  if (pa.tipo === "dato" && !si) {
+    e.noAlDato = true;
+    b.di("puerta_datos", { lugar: e.mirando.lugar?.nombre ?? null });
+    abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]);
+    return;
+  }
+  pasoLibre(e, b, ctx, false);
+}
+/** R3 + R6b: después de un «no», puerta abierta; si ya vio sus 3 y no tiene cuenta, avisarle (una vez). */
+function despuesDeNo(e: EstadoConversacion, b: B) {
+  abrir(e, b, null);
+  if (ofrecerAviso(e, b)) return;
+  b.di("puerta_propuesta");
+}
+function verDepto(e: EstadoConversacion, b: B, id: string) {
+  e.mirando.deptoAbierto = id;
+  subir(e, 4);
+  e.propuestas[4] = e.propuestas[4] ?? "si";
+  b.di("abrir_depto");
+  abrir(e, b, null, [{ id: `avanzar:${id}`, texto: "Quiero avanzar con este" }]);
+}
+function avanzar(e: EstadoConversacion, b: B, ctx: Ctx, depto: { id: string; nuevo: boolean }) {
+  e.mirando.deptoAbierto = depto.id;
+  subir(e, 5);
+  e.propuestas[5] = "si";
+  if (!e.tope) { b.di("avanzar_falta_perfil"); pedir(e, b, !tiene(e, "renta") ? "renta" : "pie"); return; }
+  if (depto.nuevo) { b.di("consentimiento"); abrir(e, b, { tipo: "consentimiento" }, SI_NO("Sí, regístrame", "Ahora no")); return; }
+  b.di("avanzar_usado");
+  b.acciones.push({ tipo: "hoja", hoja: "firma" });
+  abrir(e, b, null);
+  void ctx;
+}
+
+function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
+  const [tipo, a, x] = id.split(":");
+  if (id === "si" || id === "no") { siNo(e, b, ctx, id === "si"); return; }
+  const op = e.opciones.find((o) => o.id === id);
+  if (tipo === "g" || tipo === "t") {
+    const k = a as ClaveDato;
+    if (k === "tipoRenta") aplicarDatos(e, b, { datos: { tipoRenta: x as TipoRenta } }, "opcion");
+    else {
+      setDato(e, k, x, "opcion");
+      if (k === "experiencia") b.di("acuse_experiencia", { primera: x === "primera" });
+      if (k === "financiamiento" && x === "nose") b.di("acuse_financiamiento_nose");
+    }
+    abrir(e, b, null);
+    const cambio = tarjetaSiCambia(e, b, ctx);
+    if (e.modo === "guion") pasoGuion(e, b, ctx); else pasoLibre(e, b, ctx, cambio);
+    return;
+  }
+  if (tipo === "dorm") { e.mirando.filtro = { ...e.mirando.filtro, dormitorios: [Number(a)] }; e.mirando.filtroFuente = "opcion"; abrir(e, b, null); if (mostrar(e, b, ctx, { filtrado: true })) pasoLibre(e, b, ctx, false); return; }
+  if (tipo === "filtro") {
+    abrir(e, b, null);
+    if (a === "solos") { e.mirando.filtro = { ...e.mirando.filtro, solos: true }; if (mostrar(e, b, ctx, { filtrado: true })) pasoLibre(e, b, ctx, false); return; }
+    if (a === "dormitorios") { const ds = dormitoriosParaAfinar(verZona(e, ctx)); b.di("ofrecer_afinar"); abrir(e, b, { tipo: "afinar" }, (ds.length ? ds : [1, 2]).map((d) => ({ id: `dorm:${d}`, texto: cap1(DORM_TXT(d, 1)) }))); return; }
+    b.di("ofrecer_filtros"); abrir(e, b, { tipo: "afinar" }, OPC_FILTROS); return;
+  }
+  if (tipo === "lugar") { e.alternativasPropuestas.push(a); if (op?.valor === "si" && e.preguntaAbierta?.tipo === "alternativa") { siNo(e, b, ctx, true); return; } irALugar(e, a, "opcion"); abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
+  if (tipo === "donde_conviene") { irALugar(e, null, "opcion"); setDato(e, "donde", "todas", "opcion"); abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
+  if (tipo === "elegir_mapa") { if (e.modo === "guion") setDato(e, "donde", "mapa", "opcion"); b.di("donde_mapa"); abrir(e, b, null); e.modo = "libre"; return; }
+  if (tipo === "pedir_estacion") { b.di("pedir_estacion"); abrir(e, b, { tipo: "dato", clave: "donde" }); return; }
+  if (tipo === "tres" && a === "mapa") { e.propuestas[3] = "no"; abrir(e, b, null); mostrar(e, b, ctx); b.di("puerta_propuesta"); return; }
+  if (tipo === "ver") { verDepto(e, b, a); return; }
+  if (tipo === "avanzar") { avanzar(e, b, ctx, { id: a, nuevo: false }); return; }
+  if (tipo === "aviso") { e.preguntaAbierta = { tipo: "aviso" }; siNo(e, b, ctx, a === "si"); return; }
+  if (tipo === "deudas") {
+    if (a === "no") { aplicarDatos(e, b, { datos: { deudasCLP: 0 } }, "opcion"); abrir(e, b, null); const cambio = tarjetaSiCambia(e, b, ctx); sinAnotadoAntesDeTarjeta(b); pasoLibre(e, b, ctx, cambio); return; }
+    b.di("pedir_deudas_monto"); abrir(e, b, { tipo: "dato", clave: "deudas" }, [], "deudas"); return;
+  }
+  if (tipo === "pie") { aplicarDatos(e, b, { datos: { pieUF: a === "UF" ? Number(x) : Math.round(Number(x) / ctx.uf) }, piePesos: a === "$" }, "opcion"); abrir(e, b, null); const cambio = tarjetaSiCambia(e, b, ctx); sinAnotadoAntesDeTarjeta(b); pasoLibre(e, b, ctx, cambio); return; }
+  if (tipo === "tope") { e.noAlDato = false; subir(e, 1); abrir(e, b, null); pasoLibre(e, b, ctx, false); return; }
+  // Una opción desconocida: se trata como «sí» si lo es.
+  if (op?.valor) { siNo(e, b, ctx, op.valor === "si"); return; }
+  pasoLibre(e, b, ctx, false);
+}
+
+function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
+  const c = clasificar(texto, e, ctx.uf);
+  b.clasificacion = c;
+  if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }
+  const pideAlgo = !!(c.lugar || c.filtro || c.pideTope || c.pideTres || c.lugarFuera);
+  // En el guion, nombrar un lugar cuando la pregunta es «¿Dónde buscamos?» es la respuesta; cualquier otro pedido lo saca del guion.
+  const respondeDonde = e.modo === "guion" && e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "donde" && !!c.lugar;
+  if (e.modo === "guion" && pideAlgo && !respondeDonde) e.modo = "libre";
+  if (respondeDonde) setDato(e, "donde", c.lugar!.nombre, "dicho");
+  const huboDatos = Object.keys(c.datos).length > 0;
+  if (c.ambiguo) {
+    b.di("aclarar_monto", { a: c.ambiguo.opciones[0].texto, b: c.ambiguo.opciones[1].texto });
+    abrir(e, b, { tipo: "aclarar", clave: c.ambiguo.clave }, c.ambiguo.opciones);
+    return;
+  }
+  if (huboDatos) { aplicarDatos(e, b, c, "dicho"); if (!pideAlgo) abrir(e, b, null); }
+  const cambioTope = huboDatos ? tarjetaSiCambia(e, b, ctx) : false;
+  if (huboDatos) sinAnotadoAntesDeTarjeta(b);
+  e.infoSeguidas = c.duda && !huboDatos && !pideAlgo && !c.si && !c.no ? e.infoSeguidas + 1 : 0;
+
+  // R1 · fuera de cobertura.
+  if (c.lugarFuera && !c.lugar) {
+    b.di(c.lugarFuera.motivo === "otra_ciudad" ? "fuera_otra_ciudad" : "fuera_comuna", { nombre: c.lugarFuera.nombre });
+    abrir(e, b, null, OPC_SALIDA);
+    return;
+  }
+  if (c.si || c.no) { siNo(e, b, ctx, !!c.si); return; }
+  // «Ok, gracias» con una propuesta abierta es un «no» a esa propuesta (R3); sin propuesta, un punto muerto (R6).
+  if (c.cierre) { if (e.preguntaAbierta?.tipo === "propuesta") { siNo(e, b, ctx, false); return; } abrir(e, b, null); puntoMuerto(e, b, ctx, true); return; }
+  if (c.pideTope) {
+    subir(e, e.peldano > 1 ? e.peldano : 1);
+    e.noAlDato = false;
+    abrir(e, b, null);
+    if (e.tope) { b.di(e.tope.tipo === "estimado" ? "tarjeta_estimado" : "tarjeta_afinado", { uf: e.tope.uf, supuestos: e.tope.supuestos.map((s) => SUPUESTO_TEXTO[s]) }); b.acciones.push({ tipo: "tarjeta_tope", tope: e.tope.tipo, uf: e.tope.uf, supuestos: e.tope.supuestos.map((s) => SUPUESTO_TEXTO[s]) }); }
+    pasoLibre(e, b, ctx, !!e.tope);
+    return;
+  }
+  // R5 · pidió ver un lugar o un filtro.
+  if (c.lugar || c.filtro) {
+    if (c.lugar) irALugar(e, c.lugar.nombre, "dicho");
+    if (c.filtro) { e.mirando.filtro = { ...e.mirando.filtro, ...c.filtro }; e.mirando.filtroFuente = "dicho"; }
+    abrir(e, b, null);
+    const hay = mostrar(e, b, ctx, { pregunta: c.preguntaZona, filtrado: !c.lugar && !!c.filtro });
+    // R2 · un filtro que no existe: en qué paso lo va a tener, y los que sí hay.
+    if (hay && c.sinDato) { b.di("filtro_mas_adelante", { que: c.sinDato }); b.di("ofrecer_filtros"); abrir(e, b, { tipo: "afinar" }, OPC_FILTROS); return; }
+    if (hay) pasoLibre(e, b, ctx, cambioTope);
+    return;
+  }
+  if (c.sinDato) { b.di("filtro_mas_adelante", { que: c.sinDato }); b.di("ofrecer_filtros"); abrir(e, b, { tipo: "afinar" }, OPC_FILTROS); return; }
+  if (c.pideTres) { mostrarTres(e, b, ctx); return; }
+  // R4 · la duda: la contesta el modelo; «Volvamos a…» solo si era sobre la pregunta abierta.
+  if (c.duda) {
+    b.partes.push({ p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre });
+    const pa = e.preguntaAbierta;
+    if (pa?.tipo === "dato" && !huboDatos && (c.duda.sobre === pa.clave || (pa.clave === "tipoRenta" && c.duda.sobre === "renta"))) {
+      b.di("reencauce", { clave: pa.clave });
+      abrir(e, b, pa, OPC_GUION[pa.clave] ?? [], MONTOS.has(pa.clave) ? pa.clave : null);
+      return;
+    }
+    if (pa) { abrir(e, b, pa, e.opciones, pa.tipo === "dato" && MONTOS.has(pa.clave) ? pa.clave : null); if (b.tienePaso()) return; }
+    if (e.infoSeguidas >= 2) { puntoMuerto(e, b, ctx, false); if (b.tienePaso()) return; }
+  }
+  if (e.modo === "guion") pasoGuion(e, b, ctx); else pasoLibre(e, b, ctx, cambioTope);
+}
+
+/** EL PASO SIGUIENTE. No muta el estado de entrada. */
+export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado: EstadoConversacion; decision: Decision } {
+  const e: EstadoConversacion = JSON.parse(JSON.stringify(e0));
+  e.turno += 1;
+  const b = new B();
+  const opcionesAntes = e.opciones;
+  let tocoPantalla = false;
+  switch (ev.tipo) {
+    case "empezar": e.modo = "guion"; pasoGuion(e, b, ctx); break;
+    case "toca": opcion(e, b, ctx, ev.id); break;
+    case "dice": dicho(e, b, ctx, ev.texto); break;
+    case "mapa":
+      tocoPantalla = true;
+      if (ev.lugar !== undefined) irALugar(e, ev.lugar, "accion");
+      if (ev.filtro) { e.mirando.filtro = { ...ev.filtro }; e.mirando.filtroFuente = "accion"; }
+      subir(e, Math.max(2, e.peldano) as Peldano);
+      break;
+    case "abre": tocoPantalla = true; if (!e.mirando.tarjetasAbiertas.includes(ev.id)) e.mirando.tarjetasAbiertas.push(ev.id); break;
+    case "quieto":
+      tocoPantalla = true;
+      if (ev.escribiendo || ev.moviendo || ev.s < ctx.puntoMuertoS) break;
+      if (e.preguntaAbierta && (e.preguntaAbierta.tipo === "dato" || e.preguntaAbierta.tipo === "aclarar")) break;
+      if (e.preguntaAbierta?.tipo === "propuesta" || e.preguntaAbierta?.tipo === "aviso" || e.preguntaAbierta?.tipo === "alternativa") break;
+      puntoMuerto(e, b, ctx, false);
+      break;
+    case "avanzar": avanzar(e, b, ctx, ev.depto); break;
+    case "firma": b.di("listo_mis_deptos"); abrir(e, b, null); break;
+    case "cuenta": tocoPantalla = true; e.cuenta = true; break;
+  }
+  const nada = b.partes.length === 0 && b.acciones.length === 0;
+  // Lo que no dijo nada deja en pantalla las opciones de antes.
+  if (nada && tocoPantalla) e.opciones = opcionesAntes; else e.opciones = b.opciones;
+  return {
+    estado: e,
+    decision: { partes: b.partes, opciones: nada && tocoPantalla ? opcionesAntes : b.opciones, acciones: b.acciones, campo: b.campo, nada, modelo: b.partes.some((x) => x.p === "duda"), clasificacion: b.clasificacion },
+  };
+}

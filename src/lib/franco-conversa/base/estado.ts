@@ -1,0 +1,90 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL ESTADO DE LA CONVERSACIÓN (base de la conversación, parte 1, 03-dic-2026; docs/franco-operador/base-conversacion-fase0.md §2).
+// El código lo guarda y lo actualiza en cada evento; el paso siguiente sale de acá (decidir.ts), no del modelo. Puro y serializable:
+// viaja entero entre la pantalla y el servidor. Lo fija el tier FRANCO-BASE.
+// ─────────────────────────────────────────────────────────────────────────────
+import type { FiltroZona } from "./comandos";
+import type { Lugar } from "./zona";
+import type { Tope } from "./tope";
+
+/** 1 saber cuánto le alcanza · 2 ver sus deptos · 3 quedarse con pocos · 4 abrir uno · 5 avanzar con uno. */
+export type Peldano = 1 | 2 | 3 | 4 | 5;
+export const PELDANOS: Record<Peldano, string> = { 1: "saber cuánto le alcanza", 2: "ver sus deptos", 3: "quedarse con pocos", 4: "abrir uno", 5: "avanzar con uno" };
+
+export type ClaveDato = "experiencia" | "tipoRenta" | "renta" | "compra" | "renta2" | "tipoRenta2" | "edad" | "pie" | "financiamiento" | "deudas" | "preaprobado" | "donde";
+/** De dónde salió: lo dijo, tocó una opción, lo hizo en la pantalla. (Lo supuesto no se guarda acá: está en el tope.) */
+export type Fuente = "dicho" | "opcion" | "accion";
+export interface Dato { valor: string | number; fuente: Fuente; turno: number }
+
+/** Una opción en pantalla. `valor`: si es la respuesta afirmativa o negativa a lo que Franco propuso (para leer «ya» o «no» escritos). */
+export interface Opcion { id: string; texto: string; valor?: "si" | "no" }
+
+export type PreguntaAbierta =
+  | { tipo: "dato"; clave: ClaveDato }
+  | { tipo: "aclarar"; clave: "pie" | "renta" }
+  | { tipo: "propuesta"; peldano: Peldano }
+  | { tipo: "alternativa"; lugar: string }
+  | { tipo: "afinar" }
+  | { tipo: "aviso" }
+  | { tipo: "consentimiento" };
+
+export interface EstadoConversacion {
+  v: 1;
+  /** «guion» solo si tocó Empezar (conversación 2); al pedir ver algo pasa a «libre» con lo ya respondido. */
+  modo: "libre" | "guion";
+  peldano: Peldano;
+  peldanoMax: Peldano;
+  perfil: Partial<Record<ClaveDato, Dato>>;
+  tope: Tope | null;
+  mirando: {
+    lugar: Lugar | null;
+    lugarFuente: Fuente | null;
+    filtro: FiltroZona;
+    filtroFuente: Fuente | null;
+    deptoAbierto: string | null;
+    tarjetasAbiertas: string[];
+    /** Los 3 que Franco mostró (ids), si ya los mostró. */
+    tres: string[];
+  };
+  preguntaAbierta: PreguntaAbierta | null;
+  /** Las opciones que están en pantalla (para leer lo que la persona escribe como si las tocara). */
+  opciones: Opcion[];
+  /** Lo que Franco propuso, por peldaño propuesto: una sola vez por peldaño. */
+  propuestas: Partial<Record<Peldano, "abierta" | "si" | "no">>;
+  /** Dijo que no a dar sus datos («Prefiero mirar primero»): no se le vuelven a pedir hasta que los pida. */
+  noAlDato: boolean;
+  afinarOfrecido: boolean;
+  avisoOfrecido: null | "abierta" | "si" | "no";
+  alternativasPropuestas: string[];
+  /** Respuestas seguidas de pura información (dudas sin avanzar). */
+  infoSeguidas: number;
+  /** El último dato que dio (para leer «no, son 2,5 millones» como corrección). */
+  ultimoDato: ClaveDato | null;
+  cuenta: boolean;
+  turno: number;
+}
+
+export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {
+  return {
+    v: 1, modo: "libre", peldano: 1, peldanoMax: 1, perfil: {}, tope: null,
+    mirando: { lugar: null, lugarFuente: null, filtro: {}, filtroFuente: null, deptoAbierto: null, tarjetasAbiertas: [], tres: [] },
+    preguntaAbierta: null, opciones: [], propuestas: {}, noAlDato: false, afinarOfrecido: false, avisoOfrecido: null,
+    alternativasPropuestas: [], infoSeguidas: 0, ultimoDato: null, cuenta: !!o.cuenta, turno: 0,
+  };
+}
+
+/** Lo que la persona hace o dice. `quieto`: la pantalla lo manda cuando pasan los segundos del punto muerto sin tocar ni escribir;
+ *  `escribiendo`/`moviendo` = true si en ese momento escribe o arrastra el mapa (entonces Franco no propone). */
+export type Evento =
+  | { tipo: "empezar" }
+  | { tipo: "dice"; texto: string }
+  | { tipo: "toca"; id: string }
+  | { tipo: "mapa"; lugar?: string; filtro?: FiltroZona }
+  | { tipo: "abre"; id: string }
+  | { tipo: "quieto"; s: number; escribiendo?: boolean; moviendo?: boolean }
+  | { tipo: "avanzar"; depto: { id: string; nuevo: boolean } }
+  | { tipo: "firma" }
+  | { tipo: "cuenta" };
+
+export const valorDe = <T extends string | number>(e: EstadoConversacion, k: ClaveDato): T | undefined => e.perfil[k]?.valor as T | undefined;
+export const tiene = (e: EstadoConversacion, k: ClaveDato) => e.perfil[k] != null;

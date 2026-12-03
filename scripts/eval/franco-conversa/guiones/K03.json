@@ -1,0 +1,68 @@
+{
+ "id": "K03",
+ "titulo": "Caso 3 · varios datos en una frase: los anota todos y la tarjeta sale de una vez",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "gano 3 palos, tengo 30 de pie y 34 años"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "proponer_2"
+    ],
+    "no": [
+     "pedir_renta",
+     "pedir_pie",
+     "pedir_edad"
+    ],
+    "acciones": [
+     "tarjeta_tope"
+    ],
+    "estado": {
+     "perfil.renta.valor": 3000000,
+     "perfil.pie.valor": 756,
+     "perfil.edad.valor": 34,
+     "tope.tipo": "estimado"
+    },
+    "texto": [
+     "supuse sin deudas, con contrato y con 80 % de financiamiento."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "no tengo deudas"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_afinado",
+     "proponer_2"
+    ],
+    "no": [
+     "puerta_propuesta"
+    ],
+    "estado": {
+     "tope.tipo": "afinado"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "ok, gracias"
+   },
+   "espera": {
+    "partes": [
+     "puerta_propuesta"
+    ],
+    "no": [
+     "proponer_2"
+    ],
+    "estado": {
+     "propuestas.2": "no"
+    }
+   }
+  }
+ ]
+}

@@ -1,0 +1,46 @@
+{
+ "id": "K07",
+ "titulo": "Caso 7 · zona con cero que convienen: la vecina antes del «no hay»",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame deptos cerca del metro Plaza Egaña"
+   },
+   "espera": {
+    "partes": [
+     "zona_vacia_alternativa"
+    ],
+    "opciones": [
+     "lugar:Irarrázaval",
+     "elegir_mapa"
+    ],
+    "no": [
+     "mostrar_zona"
+    ],
+    "texto": [
+     "Cerca de Plaza Egaña hoy no hay ninguno que convenga.",
+     "Cerca de Irarrázaval convienen 15."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Ya"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Irarrázaval",
+     "peldano": 2
+    }
+   }
+  }
+ ]
+}

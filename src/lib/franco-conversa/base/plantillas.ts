@@ -1,0 +1,147 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// LO QUE DICE FRANCO CUANDO DECIDE EL CÓDIGO (base de la conversación, parte 1, 03-dic-2026; decisión de Fabrizio sobre la duda 1).
+// Todo lo que sale de una decisión lo escribe el código con estas plantillas; el modelo solo contesta dudas (la parte «duda», que acá
+// no tiene texto). Los mensajes que más se repiten (acuses, pedir un dato, proponer) tienen dos o tres variantes, y el código elige
+// una de forma ESTABLE (por la plantilla y el número de turno): la misma conversación dice siempre lo mismo y las pruebas no cambian.
+// Voz: tuteo chileno, sin voseo; «rinde» es verbo; «complementar renta»; nada «a firme».
+// `paso`: el mensaje termina con el paso que sigue (una pregunta, una propuesta, una hoja o la puerta abierta con la barra a la vista).
+// Lo fija el tier FRANCO-BASE.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type D = Record<string, any>;
+interface Plantilla { paso: boolean; variantes: ReadonlyArray<(d: D) => string> }
+
+export const miles = (n: number): string => Math.round(n).toLocaleString("es-CL");
+export const pct = (x: number): string => `${(Math.round(x * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+/** «cerca de Manquehue» → «Cerca de Manquehue». */
+export const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const lista = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+const p = (paso: boolean, ...variantes: Array<(d: D) => string>): Plantilla => ({ paso, variantes });
+
+/** Las preguntas del guion de quien toca «Empezar»: los textos de hoy (src/lib/asesoria/recorrido.ts › PREGUNTAS), sin variantes. */
+export const GUION_TEXTO = {
+  experiencia: "Para partir: ¿es tu primera inversión?",
+  tipoRenta: "¿Cómo recibes tus ingresos?",
+  renta: "¿Cuánto recibes al mes, líquido? Con eso veo cuánto te presta el banco.",
+  compra: "¿Compras solo o complementas renta con alguien? Complementar renta sube lo que te prestan.",
+  renta2: "¿Cuánto recibe al mes, líquido, la persona que complementa renta?",
+  tipoRenta2: "¿Y cómo recibe sus ingresos?",
+  edad: "¿Qué edad tienes? Mientras más joven, a más años presta el banco.",
+  pie: "¿Cuánto tienes hoy para el pie? Lo habitual es entre 10 % y 20 % del precio.",
+  financiamiento: "¿Cuánto te financia el banco? Lo habitual es 80 %; algunos llegan a 85 % o 90 %.",
+  deudas: "¿Cuánto pagas al mes en otras deudas? Si no tienes, escribe 0.",
+  preaprobado: "¿Tienes preaprobación del banco?",
+  donde: "¿Dónde buscamos?",
+} as const;
+
+/** «Volvamos a…»: solo cuando la duda era sobre la misma pregunta que Franco estaba haciendo (los textos de hoy). */
+export const REENCAUCE_TEXTO: Record<string, string> = {
+  experiencia: "Volvamos a lo de tu experiencia: ¿es tu primera inversión?",
+  tipoRenta: "Volvamos a tus ingresos: ¿contrato, boletas o las dos?",
+  renta: "Volvamos a tu renta: ¿cuánto recibes al mes, líquido?",
+  compra: "Volvamos a lo de complementar renta: ¿compras solo o con alguien?",
+  renta2: "Volvamos a la otra renta: ¿cuánto recibe al mes, líquido?",
+  tipoRenta2: "Volvamos a la otra renta: ¿cómo recibe sus ingresos?",
+  edad: "Volvamos a tu edad: ¿cuántos años tienes?",
+  pie: "Volvamos a lo del pie: ¿cuánto tienes hoy?",
+  financiamiento: "Volvamos a lo del financiamiento: ¿cuánto te financia el banco?",
+  deudas: "Volvamos a tus deudas: ¿cuánto pagas al mes en otras deudas?",
+  preaprobado: "Volvamos a la preaprobación: ¿la tienes?",
+  donde: "Volvamos a la búsqueda: ¿dónde buscamos?",
+};
+
+export const PLANTILLAS = {
+  // ── Acuses: lo que Franco dice de la respuesta antes del paso siguiente ──
+  acuse_anotado: p(false, () => "Anotado.", () => "Listo, anotado."),
+  acuse_tipo_renta: p(false, (d) => `Anotado, ${d.tipo}.`, (d) => `Bien, ${d.tipo}.`),
+  acuse_pie_uf: p(false, (d) => `Perfecto, unas UF ${miles(d.uf)}.`, (d) => `Bien, son unas UF ${miles(d.uf)}.`),
+  acuse_monto: p(false, (d) => `Anoto ${d.monto}.`),
+  acuse_sin_deudas: p(false, () => "Bien, sin otras deudas."),
+  acuse_experiencia: p(false, (d) => (d.primera ? "Bien, partimos de cero." : "Bien, ya sabes cómo es.")),
+  acuse_financiamiento_nose: p(false, () => "Uso 80 %, lo habitual."),
+  acuse_corrige: p(false, (d) => `Corrijo tu ${d.dato}: ${d.valor}.`, (d) => `Listo, cambio tu ${d.dato} a ${d.valor}.`),
+
+  // ── Pedir un dato (modo libre) ──
+  intro_dos_datos: p(false, () => "Para decirte cuáles te alcanzan necesito dos datos.", () => "Para decirte cuáles te alcanzan me faltan tu renta y tu pie."),
+  intro_afinar: p(false, () => "Para afinarlo me faltan dos datos más.", () => "Para afinarlo necesito dos datos más."),
+  pedir_renta: p(true, () => "¿Cuánto recibes al mes, líquido?", () => "¿Cuánto recibes al mes, líquido? Con eso veo cuánto te presta el banco."),
+  pedir_pie: p(true, () => "¿Y cuánto tienes hoy para el pie?", () => "¿Cuánto tienes hoy para el pie?"),
+  pedir_edad: p(true, () => "¿Qué edad tienes?", () => "¿Cuántos años tienes?"),
+  pedir_deudas: p(true, () => "¿Pagas deudas al mes?", () => "¿Pagas alguna deuda al mes?"),
+  pedir_deudas_monto: p(true, () => "¿Cuánto pagas al mes en deudas?"),
+  pedir_tipo_renta: p(true, () => "Con contrato te alcanza justo. ¿Cómo recibes tus ingresos?"),
+  aclarar_monto: p(true, (d) => `¿Son ${d.a} o ${d.b}?`),
+  /** La pregunta del guion, tal como hoy. */
+  guion: p(true, (d) => GUION_TEXTO[d.clave as keyof typeof GUION_TEXTO]),
+  reencauce: p(true, (d) => REENCAUCE_TEXTO[d.clave]),
+
+  // ── El tope ──
+  tarjeta_estimado: p(false, (d) => `Con esos datos, te alcanza para deptos de hasta cerca de UF ${miles(d.uf)}. Es un estimado: supuse ${lista(d.supuestos)}.`),
+  tarjeta_afinado: p(false, (d) => `Con eso lo afiné: te alcanza para deptos de hasta UF ${miles(d.uf)}.${d.supuestos.length ? ` Supuse ${lista(d.supuestos)}.` : ""}`),
+  tarjeta_guion: p(false, (d) => `Te alcanza para deptos de hasta UF ${miles(d.uf)}.`),
+  sin_pie: p(true, () => "Sin pie, los usados todavía no te alcanzan: piden el pie al contado. ¿Te aviso cuando haya deptos nuevos con pie en cuotas?"),
+
+  // ── Mostrar en el mapa ──
+  mostrar_zona: p(false, (d) => `${cap(d.donde)} convienen ${miles(d.n)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)} que convienen.`),
+  mostrar_zona_precio: p(false, (d) => `${cap(d.donde)} convienen ${miles(d.n)}.${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo.` : d.precio != null ? "." : ""}`),
+  mostrar_filtrado: p(false, (d) => `Quedan ${miles(d.n)} ${d.etiqueta}.`),
+  mostrar_alcanzan: p(false, (d) => `${cap(d.donde)} hay ${miles(d.n)} que convienen y te alcanzan.`, (d) => `${cap(d.donde)} te alcanzan ${miles(d.n)} de los que convienen.`),
+  mostrar_alcanzan_alt: p(false, (d) => `Te muestro los ${miles(d.n)}.`),
+  ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
+  ofrecer_filtros: p(true, () => "¿Filtro por otra cosa?"),
+  filtro_mas_adelante: p(false, (d) => `Por ${d.que} todavía no puedo filtrar: ese detalle lo reviso cuando avanzas con un depto. Ahí leo su publicación completa y te lo confirmo.`),
+  donde_mapa: p(true, () => "Mueve el mapa a la zona que quieras y te digo cuántos te alcanzan ahí.", () => "Lleva el mapa a la zona que te guste y te digo cuántos te alcanzan."),
+  pedir_estacion: p(true, () => "¿Cerca de qué estación?"),
+
+  // ── Lo que no hay ──
+  fuera_otra_ciudad: p(true, (d) => `${d.nombre} no lo tengo: hoy busco solo en Santiago. ¿Te muestro alguna comuna o estación de acá?`),
+  fuera_comuna: p(true, (d) => `${d.nombre} queda fuera de las comunas donde busco hoy. ¿Te muestro alguna comuna o estación cercana?`),
+  no_conozco_lugar: p(true, () => "Ese lugar no lo ubico: busco por estación de metro o por comuna. ¿Cuál te queda cerca?"),
+  zona_vacia_alternativa: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ${cap(d.vecina)} convienen ${miles(d.n)}. ¿Te los muestro?`),
+  zona_vacia: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ¿Te muestro dónde más conviene?`),
+  no_alcanza_alternativa: p(true, (d) => `${cap(d.etiqueta)} no te alcanza ninguno. ${cap(d.vecina)} te alcanzan ${miles(d.n)} y rinden parecido. ¿Te los muestro?`),
+  no_alcanza: p(true, (d) => `${cap(d.etiqueta)} no te alcanza ninguno, y cerca no hay otra zona que rinda parecido. ¿Te muestro dónde te alcanzan?`),
+
+  // ── Proponer el peldaño siguiente ──
+  proponer_2: p(true, (d) => `Con eso te alcanzan ${miles(d.n)} ${d.donde}. ¿Te los muestro?`, (d) => `Te alcanzan ${miles(d.n)} ${d.donde}. ¿Te los muestro en el mapa?`),
+  proponer_3: p(true, (d) => `¿Te muestro los 3 que yo miraría primero${d.donde ? ` ${d.donde}` : ""}?`, (d) => `¿Te digo cuáles miraría yo primero${d.donde ? ` ${d.donde}` : ""}?`),
+  tres: p(true, () => "Estos son. Toca uno para verlo, o pregúntame por cualquiera."),
+  tres_sin_tope: p(true, () => "Estos son, entre los que convienen; todavía no sé cuáles te alcanzan. Toca uno para verlo, o pregúntame por cualquiera."),
+  proponer_4: p(true, (d) => `De tus 3, el de ${d.nombre} es el que yo abriría primero: ${lista(d.razones)}. ¿Lo abrimos?`, (d) => `De tus 3, yo abriría primero el de ${d.nombre}: ${lista(d.razones)}. ¿Lo vemos?`),
+  abrir_depto: p(true, () => "Te lo abro. Si te gusta, dime y avanzamos con este."),
+  proponer_5: p(true, () => "Si te gusta, lo puedo gestionar por ti. ¿Avanzamos con este?", () => "Si este te gusta, lo gestiono por ti. ¿Avanzamos?"),
+
+  // ── El no y la puerta abierta ──
+  puerta_datos: p(true, (d) => `Dale, te dejo ${d.lugar ? `${d.lugar} en el mapa` : "el mapa a la vista"}. Cuando quieras saber cuáles te alcanzan, me dices.`),
+  puerta_propuesta: p(true, () => "Dale. Cuando quieras seguimos.", () => "Claro, sigo cuando me digas."),
+  ofrecer_aviso: p(true, () => "Claro. ¿Te aviso si baja de precio o si entra algo mejor para ti?"),
+  hoja_cuenta: p(true, () => "Crea tu cuenta y guardo tu perfil y tus 3 deptos. Te escribo cuando haya novedades."),
+  despedida: p(true, () => "Cuando quieras, aquí estoy."),
+
+  // ── Avanzar con un depto ──
+  avanzar_usado: p(true, () => "Bien. Tu perfil ya lo tengo. Para gestionar este depto por ti me falta tu firma en la orden de visita y un WhatsApp para avisarte de tu oferta."),
+  avanzar_falta_perfil: p(false, () => "Para avanzar con este necesito saber si te alcanza."),
+  listo_mis_deptos: p(true, () => "Listo, quedó en Mis deptos. Voy a confirmar el depto con quien vende y te aviso por WhatsApp."),
+  consentimiento: p(true, () => "Para ver las unidades disponibles y sus precios tengo que registrarte con la inmobiliaria. Les paso tu nombre, RUT, correo y WhatsApp. ¿Te registro?"),
+  unidades: p(true, () => "Hecho. Estas son las unidades que te alcanzan en este proyecto. Toca una para verla."),
+} as const satisfies Record<string, Plantilla>;
+
+export type IdPlantilla = keyof typeof PLANTILLAS;
+export type Parte = { p: IdPlantilla; d?: D } | { p: "duda"; pregunta: string; sobre: string | null };
+
+/** Qué variante dice este turno: estable (la plantilla y el turno), nunca al azar. */
+export function variante(id: string, turno: number, n: number): number {
+  if (n <= 1) return 0;
+  let h = 2166136261;
+  for (const ch of `${id}:${turno}`) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return (h >>> 0) % n;
+}
+
+/** El texto de una parte. La duda no tiene texto acá: la escribe el modelo (parte 2); sin él, `duda` la reemplaza. */
+export function textoDe(parte: Parte, turno: number, duda: (pregunta: string) => string = () => "«respuesta del modelo»"): string {
+  if (parte.p === "duda") return duda(parte.pregunta);
+  const pl = PLANTILLAS[parte.p];
+  return pl.variantes[variante(parte.p, turno, pl.variantes.length)](parte.d ?? {});
+}
+export const terminaConPaso = (parte: Parte | undefined): boolean => !!parte && parte.p !== "duda" && PLANTILLAS[parte.p].paso;

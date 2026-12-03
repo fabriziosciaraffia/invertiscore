@@ -1,0 +1,56 @@
+{
+ "id": "C4",
+ "titulo": "Pide algo que Franco no tiene: el «no» primero, con salida; «más adelante» con el paso",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame deptos en Iquique"
+   },
+   "espera": {
+    "partes": [
+     "fuera_otra_ciudad"
+    ],
+    "opciones": [
+     "donde_conviene",
+     "elegir_mapa"
+    ],
+    "no": [
+     "mostrar_zona"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    },
+    "texto": [
+     "Iquique no lo tengo: hoy busco solo en Santiago."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Mejor Providencia, con estacionamiento"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "filtro_mas_adelante",
+     "ofrecer_filtros"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "opciones": [
+     "filtro:dormitorios",
+     "filtro:precio",
+     "filtro:solos"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Providencia"
+    },
+    "texto": [
+     "Por estacionamiento todavía no puedo filtrar",
+     "cuando avanzas con un depto"
+    ]
+   }
+  }
+ ]
+}

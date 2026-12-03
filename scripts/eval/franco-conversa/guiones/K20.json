@@ -1,0 +1,89 @@
+{
+ "id": "K20",
+ "titulo": "Caso 20 · pide directo cuánto le alcanza: renta y pie, sin el guion",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "¿Cuánto me alcanza?"
+   },
+   "espera": {
+    "partes": [
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "no": [
+     "guion",
+     "duda"
+    ],
+    "modelo": false,
+    "estado": {
+     "modo": "libre",
+     "peldano": 1
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿Y esto sirve para Airbnb?"
+   },
+   "espera": {
+    "partes": [
+     "duda"
+    ],
+    "no": [
+     "reencauce"
+    ],
+    "modelo": true,
+    "campo": "renta",
+    "estado": {
+     "preguntaAbierta.clave": "renta"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "pedir_pie"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "proponer_2"
+    ],
+    "opciones": [
+     "si",
+     "no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Muéstramelos"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "estado": {
+     "peldano": 2,
+     "propuestas.2": "si"
+    }
+   }
+  }
+ ]
+}

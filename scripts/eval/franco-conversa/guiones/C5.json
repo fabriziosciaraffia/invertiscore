@@ -1,0 +1,81 @@
+{
+ "id": "C5",
+ "titulo": "Punto muerto, Franco convierte: propone con la razón y consigue la cuenta",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿Cuáles me recomiendas?"
+   },
+   "espera": {
+    "partes": [
+     "tres_sin_tope"
+    ],
+    "acciones": [
+     "tres"
+    ],
+    "modelo": false
+   }
+  },
+  {
+   "hace": {
+    "dice": "Ok, gracias"
+   },
+   "espera": {
+    "partes": [
+     "proponer_4"
+    ],
+    "opciones": [
+     "ver:$tres",
+     "no"
+    ],
+    "estado": {
+     "propuestas.4": "abierta"
+    },
+    "texto": [
+     "De tus 3,",
+     "Irarrázaval"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Lo voy a pensar"
+   },
+   "espera": {
+    "partes": [
+     "ofrecer_aviso"
+    ],
+    "opciones": [
+     "aviso:si",
+     "aviso:no"
+    ],
+    "estado": {
+     "propuestas.4": "no",
+     "avisoOfrecido": "abierta"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "Sí, avísame"
+   },
+   "espera": {
+    "partes": [
+     "hoja_cuenta"
+    ],
+    "acciones": [
+     "hoja"
+    ],
+    "estado": {
+     "avisoOfrecido": "si"
+    }
+   }
+  }
+ ]
+}

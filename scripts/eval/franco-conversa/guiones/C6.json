@@ -1,0 +1,101 @@
+{
+ "id": "C6",
+ "titulo": "Quiere avanzar (solo estado): no pide nada del perfil ya dado; WhatsApp en el usado, consentimiento en el nuevo",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "gano 3 palos, tengo 40 de pie y 34 años"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no tengo deudas"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_afinado",
+     "proponer_2"
+    ],
+    "estado": {
+     "tope.tipo": "afinado",
+     "perfil.deudas.valor": 0
+    }
+   }
+  },
+  {
+   "hace": {
+    "avanzar": {
+     "id": "ll-01",
+     "nuevo": false
+    }
+   },
+   "espera": {
+    "partes": [
+     "avanzar_usado"
+    ],
+    "acciones": [
+     "hoja"
+    ],
+    "no": [
+     "pedir_renta",
+     "pedir_pie",
+     "pedir_edad",
+     "pedir_deudas",
+     "guion"
+    ],
+    "estado": {
+     "peldano": 5
+    },
+    "texto": [
+     "Tu perfil ya lo tengo",
+     "WhatsApp"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "firma": true
+   },
+   "espera": {
+    "partes": [
+     "listo_mis_deptos"
+    ],
+    "texto": [
+     "Mis deptos",
+     "WhatsApp"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "avanzar": {
+     "id": "nu-01",
+     "nuevo": true
+    }
+   },
+   "espera": {
+    "partes": [
+     "consentimiento"
+    ],
+    "opciones": [
+     "si",
+     "no"
+    ],
+    "texto": [
+     "nombre, RUT, correo y WhatsApp"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Sí, regístrame"
+   },
+   "espera": {
+    "partes": [
+     "unidades"
+    ]
+   }
+  }
+ ]
+}

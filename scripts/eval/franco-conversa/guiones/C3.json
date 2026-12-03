@@ -1,0 +1,119 @@
+{
+ "id": "C3",
+ "titulo": "Responde, pide ver algo en la misma frase y sigue por su cuenta: sin «Volvamos», no fuerza las preguntas, propone una vez al quedarse quieta",
+ "turnos": [
+  {
+   "hace": {
+    "empezar": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:experiencia:primera"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Con contrato. Oye, y en Ñuñoa cuánto cuestan?"
+   },
+   "espera": {
+    "partes": [
+     "acuse_tipo_renta",
+     "mostrar_zona_precio",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "no": [
+     "reencauce",
+     "duda"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "modelo": false,
+    "estado": {
+     "modo": "libre",
+     "peldano": 2,
+     "perfil.tipoRenta.valor": "contrato",
+     "mirando.lugar.nombre": "Ñuñoa"
+    },
+    "texto": [
+     "con contrato.",
+     "El depto típico cuesta UF"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Prefiero mirar primero"
+   },
+   "espera": {
+    "partes": [
+     "puerta_datos"
+    ],
+    "opciones": [
+     "tope"
+    ],
+    "estado": {
+     "noAlDato": true
+    },
+    "texto": [
+     "Dale, te dejo Ñuñoa en el mapa."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "abre": "nu-01"
+   },
+   "espera": {
+    "nada": true,
+    "opciones": [
+     "tope"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "abre": "nu-02"
+   },
+   "espera": {
+    "nada": true
+   }
+  },
+  {
+   "hace": {
+    "quieto": 40
+   },
+   "espera": {
+    "partes": [
+     "proponer_3"
+    ],
+    "estado": {
+     "propuestas.3": "abierta"
+    },
+    "texto": [
+     "en Ñuñoa"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Ya"
+   },
+   "espera": {
+    "partes": [
+     "tres_sin_tope"
+    ],
+    "acciones": [
+     "tres"
+    ],
+    "estado": {
+     "peldano": 3
+    }
+   }
+  }
+ ]
+}

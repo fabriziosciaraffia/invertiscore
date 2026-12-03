@@ -195,6 +195,7 @@ import { runInvierteV2 } from "./invierte-v2-catch-test";
 import { runAsesoria } from "./asesoria-catch-test";
 import { runFrancoConversa } from "./franco-conversa-catch-test";
 import { runFrancoCelular } from "./franco-celular-catch-test";
+import { runFrancoBase } from "./franco-base-catch-test";
 import { runPuentePerfil } from "./puente-perfil-catch-test";
 import { runInvierteV2E2 } from "./invierte-v2-e2-catch-test";
 import { runCampanaFase0Tier } from "./campana-fase0-catch-test";
@@ -855,6 +856,7 @@ process.on("uncaughtException", corteDelQuick);
   totalHard += (await runAsesoria()).hard;
   totalHard += (await runFrancoConversa()).hard;
   totalHard += (await runFrancoCelular()).hard;
+  totalHard += (await runFrancoBase()).hard;
   // Tier PUENTE-PERFIL (02-dic-2026, 0 tokens): el chat e Invierte escriben el mismo perfil sin pisarse, la preaprobación aprobada manda,
   // «Cerca del metro» ≠ «Cerca de este» y /invierte adopta el perfil del chat.
   totalHard += (await runPuentePerfil()).hard;

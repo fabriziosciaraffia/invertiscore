@@ -1,0 +1,153 @@
+{
+ "id": "C1",
+ "titulo": "Parte pidiendo una zona (Manquehue): renta y pie antes del estimado; edad y deudas antes del «no»; la vecina que rinde parecido",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo cerca del metro Manquehue"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "ofrecer_afinar"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "opciones": [
+     "dorm:1",
+     "dorm:2"
+    ],
+    "estado": {
+     "peldano": 2,
+     "modo": "libre",
+     "mirando.lugar.nombre": "Manquehue"
+    },
+    "texto": [
+     "Cerca de Manquehue",
+     "36"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "dorm:2"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_filtrado",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "campo": "renta",
+    "texto": [
+     "Quedan 14"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "pedir_pie"
+    ],
+    "campo": "pie",
+    "estado": {
+     "perfil.renta.valor": 3000000
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "intro_afinar",
+     "pedir_edad"
+    ],
+    "acciones": [
+     "tarjeta_tope"
+    ],
+    "campo": "edad",
+    "estado": {
+     "tope.tipo": "estimado",
+     "perfil.pie.valor": 756
+    },
+    "texto": [
+     "UF 756",
+     "Es un estimado: supuse a 30 años, sin deudas, con contrato y con 80 % de financiamiento."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "34"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "pedir_deudas"
+    ],
+    "opciones": [
+     "deudas:no",
+     "deudas:si"
+    ],
+    "estado": {
+     "perfil.edad.valor": 34
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "No tengo"
+   },
+   "espera": {
+    "partes": [
+     "tarjeta_afinado",
+     "no_alcanza_alternativa"
+    ],
+    "opciones": [
+     "lugar:Los Leones",
+     "no"
+    ],
+    "acciones": [
+     "tarjeta_tope"
+    ],
+    "estado": {
+     "tope.tipo": "afinado",
+     "perfil.deudas.valor": 0
+    },
+    "texto": [
+     "Cerca de Los Leones te alcanzan 4"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Ver Los Leones"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan_alt",
+     "proponer_3"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Los Leones",
+     "peldano": 2
+    }
+   }
+  }
+ ]
+}

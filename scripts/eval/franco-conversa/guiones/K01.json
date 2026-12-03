@@ -1,0 +1,77 @@
+{
+ "id": "K01",
+ "titulo": "Caso 1 · corrige un dato: lo reemplaza, recalcula y no vuelve a pedir lo demás",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "¿Cuánto me alcanza?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no, son 2,5 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_corrige",
+     "pedir_pie"
+    ],
+    "no": [
+     "pedir_renta"
+    ],
+    "estado": {
+     "perfil.renta.valor": 2500000
+    },
+    "texto": [
+     "$2.500.000"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "proponer_2"
+    ],
+    "estado": {
+     "tope.tipo": "estimado"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "me equivoqué, tengo 40 de pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_corrige",
+     "tarjeta_estimado",
+     "proponer_2"
+    ],
+    "no": [
+     "pedir_renta",
+     "pedir_pie",
+     "duda"
+    ],
+    "modelo": false,
+    "estado": {
+     "perfil.pie.valor": 1008
+    },
+    "texto": [
+     "UF 1.008"
+    ]
+   }
+  }
+ ]
+}

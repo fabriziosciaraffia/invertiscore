@@ -1,0 +1,52 @@
+{
+ "id": "K05",
+ "titulo": "Caso 5 · mueve el mapa o filtra por su cuenta: Franco no pregunta dónde ni cuántos dormitorios",
+ "turnos": [
+  {
+   "hace": {
+    "mapa": {
+     "lugar": "Manquehue",
+     "filtro": {
+      "dormitorios": [
+       2
+      ]
+     }
+    }
+   },
+   "espera": {
+    "nada": true,
+    "estado": {
+     "mirando.lugarFuente": "accion",
+     "mirando.filtroFuente": "accion",
+     "mirando.lugar.nombre": "Manquehue"
+    }
+   }
+  },
+  {
+   "hace": {
+    "quieto": 10
+   },
+   "espera": {
+    "nada": true
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿Cuánto me alcanza?"
+   },
+   "espera": {
+    "partes": [
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "no": [
+     "ofrecer_afinar",
+     "donde_mapa",
+     "pedir_estacion",
+     "guion"
+    ],
+    "campo": "renta"
+   }
+  }
+ ]
+}

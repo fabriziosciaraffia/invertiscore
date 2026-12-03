@@ -1,0 +1,72 @@
+{
+ "id": "K04",
+ "titulo": "Caso 4 · monto ambiguo: pregunta con dos opciones y no supone",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "gano 3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "tengo como 300 de pie"
+   },
+   "espera": {
+    "partes": [
+     "aclarar_monto"
+    ],
+    "opciones": [
+     "pie:$:300000000",
+     "pie:UF:300"
+    ],
+    "estado": {
+     "perfil.pie": null,
+     "tope": null
+    },
+    "texto": [
+     "¿Son $300.000.000 o UF 300?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "$300.000.000"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "proponer_2"
+    ],
+    "estado": {
+     "perfil.pie.valor": 7557,
+     "tope.tipo": "estimado"
+    },
+    "texto": [
+     "unas UF 7.557"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "no, gano 2 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_corrige",
+     "tarjeta_estimado",
+     "proponer_2"
+    ],
+    "no": [
+     "pedir_pie",
+     "pedir_renta"
+    ],
+    "estado": {
+     "perfil.renta.valor": 2000000,
+     "perfil.pie.valor": 7557
+    }
+   }
+  }
+ ]
+}

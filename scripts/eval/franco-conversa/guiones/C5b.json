@@ -1,0 +1,77 @@
+{
+ "id": "C5b",
+ "titulo": "Punto muerto, rama «No por ahora»: la puerta abierta, sin más propuestas (y el caso 14: el punto muerto vuelve y no propone de nuevo)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿Cuáles me recomiendas?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Ok, gracias"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Lo voy a pensar"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "No por ahora"
+   },
+   "espera": {
+    "partes": [
+     "despedida"
+    ],
+    "estado": {
+     "avisoOfrecido": "no"
+    },
+    "texto": [
+     "Cuando quieras, aquí estoy."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "quieto": 45
+   },
+   "espera": {
+    "nada": true
+   }
+  },
+  {
+   "hace": {
+    "quieto": 120
+   },
+   "espera": {
+    "nada": true
+   }
+  },
+  {
+   "hace": {
+    "dice": "ok gracias"
+   },
+   "espera": {
+    "partes": [
+     "despedida"
+    ],
+    "no": [
+     "proponer_4",
+     "ofrecer_aviso",
+     "proponer_5"
+    ]
+   }
+  }
+ ]
+}
