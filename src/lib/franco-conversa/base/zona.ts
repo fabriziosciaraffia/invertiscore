@@ -26,8 +26,10 @@ export const UMBRAL_POCOS = 3;
 /** Mínimo de deptos para decir lo que rinde el típico de una zona. */
 export const MIN_RINDE_ZONA = 8;
 export const PASO_RINDE_PROPONER = 0.3;
-export const PARADAS_VECINAS = 8;
-export const KM_COMUNA_VECINA = 7;
+/** LA DISTANCIA RAZONABLE de una alternativa (detalle 2 del 03-dic-2026): 7 km en línea recta desde el lugar pedido, unos 20 minutos
+ *  en metro o en auto. Dentro de eso, la más cercana donde sí alcanza, de cualquier línea o comuna (no solo las vecinas); más lejos,
+ *  recién el mapa entero. */
+export const KM_ALTERNATIVA = 7;
 
 const COMUNAS = capa as unknown as DatosComunas;
 /** Comunas del Gran Santiago que el mapa no cubre. */
@@ -68,6 +70,17 @@ const POR_LINEA = (() => {
   }
   return m;
 })();
+/** Las paradas entre dos estaciones por la línea que comparten (la de menos paradas), o null si no comparten ninguna. */
+export function paradasEntre(a: string, b: string): number | null {
+  let mejor: number | null = null;
+  for (const ls of Array.from(POR_LINEA.values())) {
+    const x = ls.find((s) => s.nombre === a), y = ls.find((s) => s.nombre === b);
+    if (x && y) mejor = Math.min(mejor ?? Infinity, Math.abs(x.pos - y.pos));
+  }
+  return mejor;
+}
+/** La misma línea pesa menos que la distancia en línea recta: se llega sin combinar. */
+export const FACTOR_MISMA_LINEA = 0.7;
 
 /** Los barrios que Franco reconoce (para ofrecer la estación y la comuna; nunca busca por barrio). Coordenadas del centro del barrio. */
 export const BARRIOS: ReadonlyArray<{ nombre: string; alias: readonly string[]; lat: number; lng: number; comuna: string }> = [
@@ -168,18 +181,17 @@ export function medirZona(universo: readonly Candidato[], lugar: Lugar | null, p
   };
 }
 
-/** Las vecinas de un lugar, de la más cercana a la más lejana: estaciones de su línea a ≤ 8 paradas; comunas a ≤ 7 km. */
-export function vecinas(l: Lugar): Lugar[] {
+/** Las zonas cercanas a un lugar, de la más cercana a la más lejana, hasta KM_ALTERNATIVA: estaciones de cualquier línea (si pidió una
+ *  estación) o comunas (si pidió una comuna). No solo las vecinas: la que sigue en la línea puede no tener nada y la de otra línea sí. */
+export function cercanas(l: Lugar): Lugar[] {
   if (l.tipo === "estacion") {
-    const e = ESTACIONES.find((x) => x.nombre === l.nombre);
-    if (!e || !e.operando) return [];
-    const linea = POR_LINEA.get(e.linea) ?? [];
-    return linea.filter((x) => x.nombre !== e.nombre && Math.abs(x.pos - e.pos) <= PARADAS_VECINAS)
-      .sort((a, b) => Math.abs(a.pos - e.pos) - Math.abs(b.pos - e.pos))
-      .map((x) => ESTACIONES.find((y) => y.nombre === x.nombre)).filter((x): x is EstacionAgrupada => !!x && x.operando).map(lugarEstacion);
+    return ESTACIONES.filter((x) => x.operando && x.nombre !== l.nombre).map((x) => ({ x, d: distanciaM(x, l) }))
+      .filter((y) => y.d <= KM_ALTERNATIVA * 1000)
+      .map((y) => ({ ...y, costo: y.d * (paradasEntre(l.nombre, y.x.nombre) != null ? FACTOR_MISMA_LINEA : 1) }))
+      .sort((a, b) => a.costo - b.costo).map((y) => lugarEstacion(y.x));
   }
   return COMUNAS.comunas.filter((c) => c.n !== l.nombre).map((c) => ({ c, d: distanciaM({ lat: c.e[0], lng: c.e[1] }, l) }))
-    .filter((x) => x.d <= KM_COMUNA_VECINA * 1000).sort((a, b) => a.d - b.d).map((x) => lugarComuna(x.c));
+    .filter((x) => x.d <= KM_ALTERNATIVA * 1000).sort((a, b) => a.d - b.d).map((x) => lugarComuna(x.c));
 }
 
 export const nDe = (z: Zona) => z.leAlcanzan ?? z.convienen;
@@ -190,7 +202,7 @@ export function alternativa(universo: readonly Candidato[], pedida: Zona, perfil
   if (!pedida.lugar) return null;
   if (!perfil && nDe(pedida) > 0) return null;
   let conAlguno: Zona | null = null;
-  for (const v of vecinas(pedida.lugar)) {
+  for (const v of cercanas(pedida.lugar)) {
     if (yaPropuestas.includes(v.nombre)) continue;
     const z = medirZona(universo, v, perfil, pedida.filtro, uf);
     const n = nDe(z);
@@ -221,8 +233,7 @@ export function comunasColindan(a: string, b: string): boolean {
 /** La distancia en simple: «a 3 estaciones», «a una estación», «la comuna de al lado», «a unos 5 km». */
 export function distanciaSimple(desde: Lugar, hasta: Lugar): string {
   if (desde.tipo === "estacion" && hasta.tipo === "estacion") {
-    const a = ESTACIONES.find((x) => x.nombre === desde.nombre), b = ESTACIONES.find((x) => x.nombre === hasta.nombre);
-    const n = a && b && a.linea === b.linea ? Math.abs(a.pos - b.pos) : null;
+    const n = paradasEntre(desde.nombre, hasta.nombre);
     if (n === 1) return "a una estación";
     if (n != null) return `a ${n} estaciones`;
   }
@@ -246,10 +257,15 @@ export const dondeDe = (l: Lugar | null) => (!l ? "en todo el mapa" : l.tipo ===
 const lugarVista = (l: Lugar | null): LugarVista | null => (l ? { tipo: l.tipo, nombre: l.nombre, lat: l.lat, lng: l.lng, radioM: l.tipo === "estacion" ? RADIO_ESTACION_M : null } : null);
 export const comandoMostrar = (z: Zona): Comando => ({ tipo: "mostrar", ids: z.ids.slice(0, MAX_IDS_COMANDO), n: z.ids.length, etiqueta: etiquetaZona(z.lugar, z.filtro), lugar: lugarVista(z.lugar), filtro: z.filtro });
 
-/** Los dos tipos de dormitorio más comunes de lo que se muestra (para ofrecer afinar), de menor a mayor. Vacío si hay uno solo. */
+/** LOS DORMITORIOS QUE SE OFRECEN (decisión de Fabrizio, 03-dic-2026; antes, los dos tipos más numerosos): con tope, todos los tipos
+ *  que le alcanzan; sin tope, 1 y 2 dormitorios cuando existen en la zona, y si no, los tipos que haya. De menor a mayor; vacío si queda
+ *  uno solo (no hay qué elegir). */
 export function dormitoriosParaAfinar(z: Zona): number[] {
-  const tipos = Object.entries(z.porDormitorios).map(([d, n]) => ({ d: Number(d), n })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n || a.d - b.d);
-  return tipos.length >= 2 ? tipos.slice(0, 2).map((t) => t.d).sort((a, b) => a - b) : [];
+  const hay = Object.entries(z.porDormitorios).filter(([, n]) => n > 0).map(([d]) => Number(d)).sort((a, b) => a - b);
+  if (z.leAlcanzan != null) return hay.length >= 2 ? hay : [];
+  const unoYDos = hay.filter((d) => d === 1 || d === 2);
+  if (unoYDos.length === 2) return unoYDos;
+  return hay.length >= 2 ? hay : [];
 }
 
 /** Cómo se nombra un depto en la conversación: la estación más cercana a menos de 1 km, o su comuna. */

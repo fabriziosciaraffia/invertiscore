@@ -19,6 +19,9 @@ export const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) :
 const lista = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 /** El número con su verbo, en singular cuando es uno (corrección 6 de la pasada del 03-dic-2026): «te alcanza 1», «te alcanzan 4». */
 export const alc = (n: number) => (n === 1 ? "te alcanza 1" : `te alcanzan ${miles(n)}`);
+/** El filtro en el conteo: los dormitorios (si `conDorm`), «que se pagan solos» y el precio máximo. */
+const filtroConteo = (d: D, conDorm: boolean): string =>
+  `${conDorm && d.dorm ? ` ${d.dorm}` : ""}${d.solos ? (conDorm ? (d.n === 1 ? " que se paga solo" : " que se pagan solos") : (d.n === 1 ? " y se paga solo" : " y se pagan solos")) : ""}${d.maxUF ? ` bajo UF ${miles(d.maxUF)}` : ""}`;
 const conv = (n: number) => (n === 1 ? "conviene 1" : `convienen ${miles(n)}`);
 const losMuestro = (n: number) => (n === 1 ? "¿Te lo muestro?" : "¿Te los muestro?");
 /** «que se pagan solos» → «que se paga solo» cuando es uno. */
@@ -102,8 +105,10 @@ export const PLANTILLAS = {
   sin_pie_renta: p(true, () => "Sin pie, los usados no te alcanzan: piden el pie al contado. Dime cuánto recibes al mes, líquido, y te digo con cuánto pie te alcanza."),
 
   // ── Mostrar en el mapa ──
-  mostrar_zona: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)} que ${d.n === 1 ? "conviene" : "convienen"}.`),
-  mostrar_zona_precio: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}.${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo.` : d.precio != null ? "." : ""}`),
+  // El conteo dice el filtro que la persona pidió en la misma frase (detalle 3 del 03-dic-2026): «Cerca de Manquehue hay 14 de 2
+  // dormitorios que convienen», «En Providencia convienen 2 que se pagan solos».
+  mostrar_zona: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)}${d.dorm ? ` ${d.dorm}` : ""} que ${d.n === 1 ? "conviene" : "convienen"}${filtroConteo(d, false)}.`),
+  mostrar_zona_precio: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo.` : d.precio != null ? "." : ""}`),
   mostrar_filtrado: p(false, (d) => `${d.n === 1 ? "Queda" : "Quedan"} ${miles(d.n)} ${etiq(d.etiqueta, d.n)}.`),
   mostrar_alcanzan: p(false, (d) => `${cap(zonaFrase(d.donde))} hay ${miles(d.n)} que ${d.n === 1 ? "conviene y te alcanza" : "convienen y te alcanzan"}.`, (d) => `${cap(zonaFrase(d.donde))} ${alc(d.n)} de los que convienen.`),
   mostrar_alcanzan_alt: p(false, (d) => (d.n === 1 ? "Te lo muestro." : `Te muestro los ${miles(d.n)}.`)),
@@ -127,6 +132,9 @@ export const PLANTILLAS = {
   no_alcanza: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno, y cerca no hay otra zona donde te alcance. ¿Te muestro dónde te alcanzan en todo el mapa?`),
   /** Retomar la propuesta abierta después de contestar una duda (corrección 4), sin «Volvamos». */
   retomar_alternativa: p(true, (d) => `¿Te muestro los de ${d.lugar}?`),
+  /** Tras una duda, cuando lo último abierto son opciones sin pregunta guardada (un barrio, un «no» con salida): solo una pregunta
+   *  corta y las mismas opciones, nunca el mensaje entero de nuevo (detalle 1 del 03-dic-2026). */
+  retomar_corto: p(true, () => "¿Con cuál seguimos?", () => "¿Cuál de estas te muestro?"),
 
   // ── Proponer el peldaño siguiente ──
   proponer_2: p(true, (d) => `Con eso ${alc(d.n)} ${d.donde}. ${losMuestro(d.n)}`, (d) => `${cap(alc(d.n))} ${d.donde}. ${d.n === 1 ? "¿Te lo muestro en el mapa?" : "¿Te los muestro en el mapa?"}`),
