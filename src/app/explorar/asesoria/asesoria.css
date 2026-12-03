@@ -205,3 +205,6 @@
   .as-arriba { right: 432px; }
   .as-calculo { border-radius: 20px 20px 0 0; }
 }
+/* La base de la conversación (parte 2, 03-dic-2026): la línea chica de lo que Franco supuso, dentro de la tarjeta destacada del tope. */
+.as-tope-supuestos { margin: 2px 0 0; font-size: 13px; line-height: 18px; opacity: 0.85; }
+.as-volver-franco { white-space: normal; text-align: left; }

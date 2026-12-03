@@ -14,7 +14,7 @@
 // Todo con `ph-no-capture` y eventos sin montos (eventos.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import "./asesoria.css";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CONTACTO_EQUIPO, LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
 import type { PinMapa } from "@/lib/explorar/portal";
@@ -42,6 +42,9 @@ import {
 import { VISTA_COPY, comunasDelPerfil, lugarDelPerfil, resumenPerfil, type ModoVista } from "@/lib/asesoria/vista-perfil";
 import type { MarcasMapa } from "../mapa-explorar";
 import { TarjetaTres } from "./tres";
+import { CONVERSA_COPY, CampoConversa, MensajeConversa, useConversacion } from "./conversacion";
+import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
+import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 
 /** Lo que la asesoría le pide al mapa. `quieto`: eligiendo comunas, el mapa no se reencuadra (saltaría bajo el dedo). `cerrada`: el chat
  *  está cerrado y el filtro sigue puesto (el botón Filtros lo muestra y deja quitarlo). `perfil`: sus comunas (la vista decide si lo que
@@ -56,6 +59,8 @@ export interface FiltroAsesoria {
   numerados?: Array<{ id: string; n: number; activo: boolean }> | null;
   barra?: boolean;
   encuadreEn?: Set<string> | null;
+  /** La base de la conversación (parte 2): el lugar de la vista que armó Franco (el círculo de la estación o el borde de la comuna). */
+  zona?: LugarVista | null;
 }
 
 interface Agregados { tasa: number; uf: number }
@@ -122,6 +127,9 @@ export function Asesoria(p: {
   const [tres, setTres] = useState<string[] | null>(null);
   const [pidiendoTres, setPidiendoTres] = useState(false);
   const [activo, setActivo] = useState(0);
+  // LA BASE DE LA CONVERSACIÓN (parte 2): la vista que armó Franco sobre el mapa (mostrar no cambia su perfil) y lo que está escribiendo.
+  const [vistaFranco, setVistaFranco] = useState<Extract<Comando, { tipo: "mostrar" }> | null>(null);
+  const textoConversa = useRef("");
   const [esPC, setEsPC] = useState(false);
   const [entradaVista, setEntradaVista] = useState(false);
   // EL AVISO DE COOKIES es fijo abajo: mientras se vea, lo de la asesoría sube lo que mide.
@@ -207,6 +215,14 @@ export function Asesoria(p: {
   // La conversación con Franco sigue solo para los dispositivos de prueba: /api/asesoria/preguntar responde 404 a los demás. Sin ella no
   // se dibuja «Pregúntale a Franco» ni el modo «abc» del campo del monto (tier FRANCO-CONVERSA §9).
   const conCharla = prueba;
+  // LA BASE DE LA CONVERSACIÓN (parte 2, 03-dic-2026): en los mismos dispositivos, el chat corre sobre la decisión del código
+  // (/api/asesoria/conversar responde 404 a los demás). El guion de antes sigue igual para todos los otros.
+  const conversa = conCharla;
+  const cv = useConversacion({
+    activa: conversa && e != null,
+    escribiendo: () => textoConversa.current.trim().length > 0,
+    alAcciones: (acciones, estado) => aplicarAcciones(acciones, estado),
+  });
   const capture = useCallback((ev: string, props: Record<string, string | number | boolean>) => { posthog?.capture(ev, props); }, [posthog]);
 
   const visible: "nada" | "entrada" | "chica" | "abierta" = e ? (e.cerrada ? "chica" : "abierta") : p.lista && p.sinCuenta ? "entrada" : "nada";
@@ -229,7 +245,7 @@ export function Asesoria(p: {
     return () => { vivo = false; };
   }, [visible, agregados]);
   // Las comunas del mapa (para tocarlas al elegir en el mapa).
-  useEffect(() => { if (e?.eligiendo === "comunas" && !comunasMapa) void cargarReferencias().then((r) => setComunasMapa(r.comunas)); }, [e?.eligiendo, comunasMapa]);
+  useEffect(() => { if ((e?.eligiendo === "comunas" || cv.esperaMapa) && !comunasMapa) void cargarReferencias().then((r) => setComunasMapa(r.comunas)); }, [e?.eligiendo, cv.esperaMapa, comunasMapa]);
 
   // Quitar el filtro desde el botón Filtros (con el chat cerrado): el mapa vuelve entero hasta retomar.
   const quitarVisto = useRef(p.quitarFiltro ?? 0);
@@ -320,10 +336,18 @@ export function Asesoria(p: {
   const numerados = verTres ? pinesTres.map((x, i) => ({ id: x.avisoId, n: i + 1, activo: i === activo })) : null;
   const deMapa = e?.eligiendo ? alcanzan : calzan;
   const barra = visible === "abierta" && (vista === "mapa" || vista === "tres");
-  const claveFiltro = visible !== "abierta" && visible !== "chica" ? "nada" : filtroQuitado || !conResultado || (visible === "chica" && !enCierre) ? "nada"
+  // LA VISTA DE FRANCO (base de la conversación) manda sobre el filtro mientras exista, o mientras se miran los 3 que mostró.
+  const conVistaFranco = conversa && visible === "abierta" && !e?.eligiendo && (!!vistaFranco || verTres);
+  const claveFiltro = conVistaFranco ? `franco|${vistaFranco?.n ?? "-"}|${vistaFranco?.ids[0] ?? ""}|${vistaFranco?.etiqueta ?? ""}|${JSON.stringify(numerados)}|${barra ? 1 : 0}`
+    : visible !== "abierta" && visible !== "chica" ? "nada" : filtroQuitado || !conResultado || (visible === "chica" && !enCierre) ? "nada"
     : `${visible}|${deMapa ? deMapa.length : "-"}|${deMapa?.[0]?.avisoId ?? ""}|${JSON.stringify(marcas)}|${enCierre ? comunasDelPerfil(e?.donde).join() : "-"}|${JSON.stringify(numerados)}|${barra ? 1 : 0}`;
   useEffect(() => {
     if (claveFiltro === "nada") { p.alFiltrar(null); return; }
+    if (conVistaFranco) {
+      const ids = new Set([...(vistaFranco?.ids ?? []), ...(verTres ? pinesTres.map((x) => x.avisoId) : [])]);
+      p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra: barra || !esPC, zona: vistaFranco?.lugar ?? null });
+      return;
+    }
     p.alFiltrar({
       ids: e?.eligiendo === "comunas" ? new Set<string>() : deMapa ? new Set([...deMapa.map((x) => x.avisoId), ...(verTres ? pinesTres.map((x) => x.avisoId) : [])]) : null, marcas, quieto: e?.eligiendo === "comunas", cerrada: visible === "chica",
       perfil: enCierre ? { comunas: comunasDelPerfil(e?.donde) } : null, numerados, barra,
@@ -339,6 +363,15 @@ export function Asesoria(p: {
     ultimoToque.current = p.toque.t;
     const c = comunaEn(p.toque.lat, p.toque.lng, comunasMapa);
     if (c) alternarComuna(c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.toque]);
+  // «Mueve el mapa a la zona que quieras» (base de la conversación): el toque en el mapa es la zona, la comuna donde cayó.
+  const ultimoToqueConversa = useRef<number>(0);
+  useEffect(() => {
+    if (!conversa || !cv.esperaMapa || cv.enviando || !p.toque || p.toque.t === ultimoToqueConversa.current) return;
+    ultimoToqueConversa.current = p.toque.t;
+    const c = comunaEn(p.toque.lat, p.toque.lng, comunasMapa);
+    if (c) void cv.enviar({ tipo: "mapa", lugar: c });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.toque]);
   // Un pin de los 3 mejores tocado en el mapa: su tarjeta.
@@ -454,6 +487,8 @@ export function Asesoria(p: {
   }, [pendiente?.key, enPausa]);
   const terminarTipeo = useCallback((key: string) => { tipeados.current.add(key); setTic((n) => n + 1); }, []);
   const seguirAbajo = useCallback(() => { const h = hiloRef.current; if (h && alFondoRef.current) h.scrollTop = h.scrollHeight; }, []);
+  // La conversación: cada mensaje nuevo (y «Franco está escribiendo») baja el hilo hasta el final.
+  useEffect(() => { if (!conversa) return; const h = hiloRef.current; if (h) h.scrollTop = h.scrollHeight; }, [conversa, cv.hilo.length, cv.enviando]);
   const escrito = (key: string, t: string) => (tipeando?.key === key ? <Tipeo texto={sinCortePct(t)} alAvanzar={seguirAbajo} alTerminar={() => terminarTipeo(key)} /> : sinCortePct(t));
   // Lo que no es del guion (la respuesta de la persona, la tarjeta, el cierre) se da por visto apenas se dibuja.
   for (const it of itemsVisibles) revelados.current.add(it.key);
@@ -605,6 +640,32 @@ export function Asesoria(p: {
     p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas, topeUF: cap?.topeUF ?? 0, resumen: resumenPerfil(e, cap?.topeUF ?? null) });
   };
 
+  // LO QUE LA DECISIÓN LE PIDE AL MAPA (base de la conversación, parte 2; las acciones de la e1). Mostrar es inmediato y no cambia su
+  // perfil; en el teléfono el chat se pliega a la barra. Los 3 van numerados. Lo que compromete (ver un depto, crear la cuenta) queda en un
+  // botón que aprieta la persona: «abrir» uno solo lo deja activo entre sus 3, con su «Ver este depto».
+  const aplicarAcciones = (acciones: readonly Comando[], estado: EstadoConversacion) => {
+    // La tarjeta del tope se ve: si vino en esta respuesta, en el teléfono la hoja queda en el chat (el mapa ya cambió detrás y queda a
+    // un toque, «Ver el mapa»); si no, mostrar baja la hoja a la barra para que se vea el mapa.
+    const conTarjeta = acciones.some((c) => c.tipo === "tarjeta_tope");
+    for (const c of acciones) {
+      if (c.tipo === "mostrar") { setVistaFranco(c); if (!esPC) cambiar((x) => ({ ...x, vista: conTarjeta ? "chat" : "mapa" })); }
+      // Los 3 se ven en la vista «tres»: en el teléfono, las tarjetas sobre el mapa; en el computador, dentro del panel (como pedirTres).
+      else if (c.tipo === "tres") { setTres(c.ids); setActivo(0); cambiar((x) => ({ ...x, vista: "tres" })); }
+      else if (c.tipo === "hoja" && c.hoja === "cuenta" && p.sinCuenta) {
+        const deVista = vistaFranco ? p.comprar.find((x) => vistaFranco.ids.includes(x.avisoId)) : undefined;
+        const pin = pinesTres[0] ?? deVista;
+        if (pin && e) p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: "" });
+      }
+    }
+    const abierto = estado.mirando.deptoAbierto;
+    if (abierto === abiertoRef.current) return;
+    abiertoRef.current = abierto;
+    const i = abierto ? estado.mirando.tres.indexOf(abierto) : -1;
+    if (i >= 0) { setActivo(i); cambiar((x) => ({ ...x, vista: "tres" })); }
+  };
+  const abiertoRef = useRef<string | null>(null);
+  const volverDeVistaFranco = () => setVistaFranco(null);
+
   // ── FRANCO CONVERSA: «Pregúntale a Franco». UN SOLO HILO, UN TURNO A LA VEZ (punto 1): mientras la duda está abierta el guion espera
   // (sin opciones ni campo del monto: solo el campo neutro). Se cierra cuando la respuesta llega entera, no termina en una pregunta
   // a la persona y no trae opciones (recorrido.ts › dudaCerrada), o si falla. Al cerrarse, Franco vuelve a la pregunta pendiente en
@@ -722,16 +783,46 @@ export function Asesoria(p: {
   // UN TURNO A LA VEZ: con la duda abierta, solo el campo neutro («Pregúntale a Franco», teclado de letras); mientras Franco escribe una
   // pregunta del guion, nada. Al volver a una pregunta de monto, el campo nace de nuevo en modo numérico (la llave cambia con cada vuelta).
   const ocultarOpciones = !alFondo;
-  const compositor = eligiendoAqui ? <Plegado e={e} alQuitar={alternarComuna} alListo={listoEligiendo} />
+  // LA CONVERSACIÓN (base, parte 2): las opciones de la decisión (la primera, la principal) y el campo libre.
+  const opsConversa = !cv.estado && cv.hilo.length === 0 ? [{ id: "empezar", texto: CONVERSA_COPY.empezar }] : cv.opciones;
+  const tocarConversa = (o: Opcion) => { if (!cv.enviando) void cv.enviar(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id }); };
+  const decirConversa = (t: string) => { if (!cv.enviando) void cv.enviar({ tipo: "dice", texto: t }); };
+  const compositorConversa = (
+    <>
+      {opsConversa.length > 0 && !cv.enviando && <FilaOpciones ops={opsConversa} primeraNegra alElegir={tocarConversa} oculta={ocultarOpciones} />}
+      <CampoConversa campo={cv.campo} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />
+    </>
+  );
+  const compositor = conversa && !eligiendoAqui ? compositorConversa : eligiendoAqui ? <Plegado e={e} alQuitar={alternarComuna} alListo={listoEligiendo} />
     : enCharla ? <>{conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}</>
     : escribiendoGuion ? null : pregunta && pregunta.forma === "monto" ? <CampoMonto key={`${pregunta.clave}${cambio ? "-c" : ""}-${vueltas}`} pregunta={pregunta} ocupado={ocupado} alMonto={responderMonto} alDuda={conCharla ? (q) => void preguntar(q) : undefined} />
     : <>{opcionesFila && <FilaOpciones ops={opcionesFila.ops} primeraNegra={opcionesFila.primeraNegra} alElegir={responderOpcion} oculta={ocultarOpciones} />}{conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} />}</>;
 
   const nCalzan = calzan?.length ?? null;
   const lugar = lugarDelPerfil(e.donde);
+  const panelTres = esPC && verTres ? (
+    <div className="as-tres-panel" data-asesoria="tres-panel">
+      {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} />)}
+    </div>
+  ) : null;
+  const idConTres = conversa ? [...cv.hilo].reverse().find((x) => x.quien === "franco" && x.conTres)?.id ?? null : null;
   const hilo = (
     <div ref={hiloRef} className="as-hilo" data-asesoria="hilo" onScroll={alMoverHilo}>
-      {itemsVisibles.map((it) => {
+      {conversa && (
+        <>
+          <p className="as-bf" data-asesoria="conversa-inicio">{CONVERSA_COPY.inicio}</p>
+          {cv.hilo.map((x) => (
+            <Fragment key={x.id}>
+              <MensajeConversa x={x} />
+              {/* En el computador, los 3 van justo después del mensaje de Franco que los trajo: lo que se dice después queda abajo. */}
+              {x.id === idConTres && panelTres}
+            </Fragment>
+          ))}
+          {cv.contacto && !cv.enviando && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
+          {cv.enviando && <p className="as-bf" data-asesoria="conversa-escribiendo">{CONVERSA_COPY.escribiendo}</p>}
+        </>
+      )}
+      {!conversa && itemsVisibles.map((it) => {
         if (it.tipo === "franco") return <p key={it.key} className="as-bf" data-asesoria={`q-${it.clave}`}>{escrito(it.key, it.texto)}</p>;
         if (it.tipo === "yo") return <p key={it.key} className="as-bu">{it.texto}</p>;
         if (it.tipo === "resultado") return <TarjetaResultado key={it.key} cap={cap} n={alcanzan?.length ?? null} alCalculo={() => setCalculo(true)} />;
@@ -739,21 +830,26 @@ export function Asesoria(p: {
         const x = extras.find((y) => y.id === it.id);
         return x ? <MensajeSuelto key={it.key} x={x} cuerpo={escrito(it.key, x.texto)} enCurso={tipeando?.key === it.key} alOpcion={(q) => void preguntar(q)} /> : null;
       })}
-      {enPausa && <p className="as-bf" data-asesoria="escribiendo-guion">{C.charla.escribiendo}</p>}
+      {!conversa && enPausa && <p className="as-bf" data-asesoria="escribiendo-guion">{C.charla.escribiendo}</p>}
       {pidiendoTres && <p className="as-bf" data-asesoria="tres-cargando">{C.charla.escribiendo}</p>}
-      {/* En el computador, los 3 mejores van dentro del panel. */}
-      {esPC && verTres && (
-        <div className="as-tres-panel" data-asesoria="tres-panel">
-          {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} />)}
-        </div>
-      )}
+      {/* En el computador, los 3 mejores van dentro del panel (con la conversación, después del mensaje que los trajo). */}
+      {!(conversa && idConTres != null) && panelTres}
     </div>
   );
 
   // ── LA VISTA SOBRE EL MAPA (láminas 06, 06b y 07): la pastilla de arriba ──
   const n = nCalzan ?? 0;
   const modo = p.vista.modo ?? "perfil";
-  const pastilla = enCierre && nCalzan != null && (vista === "mapa" || vista === "tres") && (
+  // LA VISTA DE FRANCO (lámina 10 de la e1): «13 deptos cerca de Manuel Montt» y «← Volver al mapa».
+  const pastillaFranco = conversa && vistaFranco && !e.eligiendo && !verTres && (esPC || vista !== "chat") && (
+    <div className="as-raiz as-arriba ph-no-capture" data-asesoria="vista-franco">
+      <div className="as-arriba-col">
+        <p className="as-pastilla"><b>{chipVista(vistaFranco.n, vistaFranco.etiqueta).fuerte}</b> <span>{chipVista(vistaFranco.n, vistaFranco.etiqueta).resto}</span></p>
+        <button type="button" className="as-flotante as-volver-franco" onClick={volverDeVistaFranco} data-asesoria="volver-de-franco">{VISTA_FRANCO_COPY.volver}</button>
+      </div>
+    </div>
+  );
+  const pastilla = pastillaFranco || enCierre && nCalzan != null && (vista === "mapa" || vista === "tres") && (
     <div className="as-raiz as-arriba ph-no-capture" data-asesoria="vista" data-modo={verTres ? "tres" : modo}>
       {verTres ? (
         <>
@@ -800,8 +896,22 @@ export function Asesoria(p: {
             <CabPlegada alAbrir={abrirChat} />
             <div className="as-barra-linea"><p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p></div>
             {/* la llave va también en la línea de la montura: así la lee FRANCO-CONVERSA §9 */}
-            {conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
+            {conversa ? <CampoConversa campo={cv.campo} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />
+              : conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
           </div>
+        </div>
+      );
+    } else if (conversa) {
+      // LA BARRA DE LA CONVERSACIÓN (lámina 10 de la e1): lo último que dijo Franco (su paso), sus opciones y el campo; el asa abre el chat.
+      const ultimo = [...cv.hilo].reverse().find((x) => x.quien === "franco" && x.m.tipo === "texto");
+      const linea = cv.enviando ? CONVERSA_COPY.escribiendo : ultimo && ultimo.quien === "franco" && ultimo.m.tipo === "texto" ? ultimo.m.texto
+        : vistaFranco ? `${lineaMostrar(vistaFranco.n, vistaFranco.etiqueta)} ${VISTA_FRANCO_COPY.pregunta}` : CONVERSA_COPY.inicio;
+      abajoPieza = (
+        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra-conversa" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+          <CabPlegada alAbrir={abrirChat} />
+          <div className="as-barra-linea"><p data-asesoria="conversa-linea">{linea}</p></div>
+          {opsConversa.length > 0 && !cv.enviando && <FilaOpciones ops={opsConversa} primeraNegra alElegir={tocarConversa} />}
+          <CampoConversa campo={cv.campo} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />
         </div>
       );
     } else {
