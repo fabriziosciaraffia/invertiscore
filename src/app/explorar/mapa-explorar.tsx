@@ -372,9 +372,10 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       if (sonda) (window as any).__medirMapa = sonda;
       ov.onAdd = () => { ov.getPanes()?.overlayLayer.appendChild(lienzo); };
-      ov.draw = () => { if (sonda && sonda.draws.length < 5000) sonda.draws.push(performance.now()); dibujarRef.current(); };
+      // PEGADA AL MAPA (03-dic-2026): Google llama a draw en el mismo cuadro en que movió el mapa, así que el dibujo se hace AHÍ, no en el
+      // cuadro siguiente (eso dejaba la capa atrás y después saltaba). Si había un dibujo pedido por un cambio de datos, este lo cubre.
+      ov.draw = () => { if (sonda && sonda.draws.length < 5000) sonda.draws.push(performance.now()); if (cuadro) { window.cancelAnimationFrame(cuadro); cuadro = 0; } pintarYa(); };
       ov.onRemove = () => { lienzo.remove(); };
-      ov.setMap(map);
       proyRef.current = ov;
 
       // EL DIBUJO: un cuadro por vez (el mapa avisa muchas veces por segundo mientras se arrastra).
@@ -485,7 +486,10 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         const ys = dibujos.map((d) => d.y);
         revisionRef.current?.setAttribute("data-dibujos", `${dibujos.length}|${ys.length ? Math.round(Math.min(...ys)) : ""}|${ys.length ? Math.round(Math.max(...ys)) : ""}`);
       };
+      // Los cambios de datos (filtros, el elegido, el tema, el tamaño, las capas de referencia): se juntan en un cuadro.
       dibujarRef.current = () => { if (cuadro) return; cuadro = window.requestAnimationFrame(() => { cuadro = 0; pintarYa(); }); };
+      // Recién con el dibujo definido entra la capa al mapa: Google puede llamar a draw apenas tenga la proyección.
+      ov.setMap(map);
 
       encuadrarRef.current = () => {
         // LOS 3 MEJORES (lámina 07): el encuadre es el de los tres pines numerados (el resto queda alrededor, tenue).
@@ -522,7 +526,6 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       // La mano sobre un pin o un grupo (en el PC).
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       map.addListener("mousemove", (e: any) => { map.setOptions({ draggableCursor: queHay(e) ? "pointer" : null }); });
-      map.addListener("bounds_changed", () => dibujarRef.current());
       map.addListener("dragstart", () => { tocadoRef.current = true; });
       map.addListener("zoom_changed", () => { if (!propio.current) tocadoRef.current = true; });
       map.addListener("idle", () => {

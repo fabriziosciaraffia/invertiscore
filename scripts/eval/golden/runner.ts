@@ -180,6 +180,7 @@ import { runCargaTier } from "./carga-catch-test";
 import { runExplorarTier } from "./explorar-catch-test";
 import { runExplorarPortalTier } from "./explorar-portal-catch-test";
 import { runExplorarTodosTier } from "./explorar-todos-catch-test";
+import { runMapaCapaPegadaTier } from "./mapa-capa-pegada-catch-test";
 import { runPuertaETier } from "./puerta-e-catch-test";
 import { runLandingMapaTier } from "./landing-mapa-catch-test";
 import { runConvienenUnoTier } from "./convienen-uno-catch-test";
@@ -870,6 +871,9 @@ process.on("uncaughtException", corteDelQuick);
   // Filtros, los chips que se apagan, los pines con su cifra y los choques por puntaje, la tarjeta con el lugar y la franja, sin cuenta,
   // el panel con la distribución, renta corta con tres veredictos, «Nuevo hoy» sin republicados y los tramos iguales a los de la base—. ──
   totalHard += cuenta(await runExplorarTodosTier()).hard;
+  // Tier MAPA-CAPA-PEGADA (03-dic-2026, 0 tokens): la capa del mapa pinta en el mismo cuadro que Google (ov.draw), sin redibujo por
+  // bounds_changed; los cambios de datos se juntan en un cuadro.
+  totalHard += cuenta(await runMapaCapaPegadaTier()).hard;
   // Tier EDAD-EDIFICIO (03-nov-2026, 0 tokens): con el año de la ficha o de otro aviso del edificio, el motor recibe la edad real
   // (un edificio de 1951 entra con 75 años y usa el tramo de más de 25) y el informe la dice con el año y la fuente; sin año, la
   // nota distingue «La publicación no dice la antigüedad» de «No pudimos leer la antigüedad». ──
