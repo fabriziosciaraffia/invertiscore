@@ -1,0 +1,116 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// LA CONVERSACIÓN ENTRE LA PANTALLA Y EL SERVIDOR (base de la conversación, parte 2, 03-dic-2026; FASE 0 §2b y duda 11). La pantalla
+// manda el estado y lo que hizo la persona; el servidor corre `decidir` y devuelve el estado nuevo, los mensajes de Franco ya escritos
+// (plantillas del código y, si hubo una duda, la respuesta del modelo en su lugar), las opciones, el campo y las acciones del mapa.
+// La pantalla nunca inventa un paso. Lo que viaja se valida acá: forma, largos y tipos. Puro. Lo fija el tier FRANCO-BASE §8.
+// ─────────────────────────────────────────────────────────────────────────────
+import { validarComando, type Comando } from "./comandos";
+import type { Decision } from "./decidir";
+import { estadoInicial, type ClaveDato, type EstadoConversacion, type Evento, type Opcion } from "./estado";
+import { lineaSupuestos, textoDe, type Parte } from "./plantillas";
+
+export const MAX_TEXTO_EVENTO = 300;
+export const MAX_BYTES_ESTADO = 24_000;
+
+/** Un mensaje de Franco en pantalla: texto, o la tarjeta destacada del tope (con su línea chica de supuestos). */
+export type MensajeFranco =
+  | { tipo: "texto"; texto: string; duda?: boolean }
+  | { tipo: "tarjeta"; tope: "estimado" | "afinado"; uf: number; texto: string; supuestos: string };
+
+export interface RespuestaConversar {
+  estado: EstadoConversacion;
+  mensajes: MensajeFranco[];
+  opciones: Opcion[];
+  campo: ClaveDato | null;
+  acciones: Comando[];
+  nada: boolean;
+  /** Los segundos del punto muerto (config `franco_punto_muerto_s`, 40 si no está). */
+  puntoMuertoS: number;
+  /** Sin respuesta firme a la duda: la pantalla muestra «Escribir al equipo». */
+  contacto?: boolean;
+  /** Franco pidió elegir en el mapa: el próximo toque en el mapa es la zona (la comuna donde cayó). */
+  esperaMapa: boolean;
+}
+
+/** Las tres salen como la tarjeta destacada: el estimado, el afinado del modo libre y el resultado del guion (que también es afinado). */
+const TARJETAS = new Set(["tarjeta_estimado", "tarjeta_afinado", "tarjeta_guion"]);
+
+/** Las partes de la decisión como mensajes: los textos seguidos van en una burbuja; la tarjeta del tope, aparte y destacada. */
+export function mensajesDe(partes: readonly Parte[], turno: number, duda: (pregunta: string) => string): MensajeFranco[] {
+  const out: MensajeFranco[] = [];
+  let buf: string[] = [];
+  const cerrar = () => { if (buf.length) out.push({ tipo: "texto", texto: buf.join(" ") }); buf = []; };
+  for (const parte of partes) {
+    if (parte.p === "duda") {
+      cerrar();
+      const t = duda(parte.pregunta).trim();
+      if (t) out.push({ tipo: "texto", texto: t, duda: true });
+      continue;
+    }
+    if (TARJETAS.has(parte.p)) {
+      cerrar();
+      const d = (parte.d ?? {}) as { uf?: number; supuestos?: string[] };
+      // Solo el estimado lleva la línea chica de lo que Franco supuso; el afinado y el del guion salen de lo que dijo la persona.
+      out.push({ tipo: "tarjeta", tope: parte.p === "tarjeta_estimado" ? "estimado" : "afinado", uf: Number(d.uf ?? 0), texto: textoDe(parte, turno), supuestos: parte.p === "tarjeta_estimado" ? lineaSupuestos(d.supuestos ?? []) : "" });
+      continue;
+    }
+    buf.push(textoDe(parte, turno));
+  }
+  cerrar();
+  return out;
+}
+
+/** El texto de lo que Franco dice después de la duda (para que el modelo no lo repita). */
+export function despuesDeLaDuda(partes: readonly Parte[], turno: number): string {
+  const i = partes.findIndex((x) => x.p === "duda");
+  return partes.slice(i + 1).filter((x) => x.p !== "duda").map((x) => textoDe(x, turno)).join(" ");
+}
+
+export function armarRespuesta(p: { estado: EstadoConversacion; decision: Decision; duda: (pregunta: string) => string; puntoMuertoS: number; contacto?: boolean }): RespuestaConversar {
+  const d = p.decision;
+  return {
+    estado: p.estado, mensajes: mensajesDe(d.partes, p.estado.turno, p.duda), opciones: d.opciones, campo: d.campo,
+    acciones: d.acciones.filter(validarComando), nada: d.nada, puntoMuertoS: p.puntoMuertoS, esperaMapa: d.partes.some((x) => x.p === "donde_mapa"), ...(p.contacto ? { contacto: true } : {}),
+  };
+}
+
+// ── LO QUE LLEGA DE LA PANTALLA ──────────────────────────────────────────────
+const esObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+const esTxt = (x: unknown, max: number): x is string => typeof x === "string" && x.length <= max;
+
+/** El evento, o null. El texto se corta a MAX_TEXTO_EVENTO. */
+export function eventoValido(x: unknown): Evento | null {
+  if (!esObj(x)) return null;
+  switch (x.tipo) {
+    case "empezar": case "firma": case "cuenta": return { tipo: x.tipo };
+    case "dice": return typeof x.texto === "string" && x.texto.trim().length > 0 ? { tipo: "dice", texto: x.texto.slice(0, MAX_TEXTO_EVENTO) } : null;
+    case "toca": return esTxt(x.id, 120) && x.id ? { tipo: "toca", id: x.id } : null;
+    case "abre": return esTxt(x.id, 80) && x.id ? { tipo: "abre", id: x.id } : null;
+    case "mapa": {
+      const ev: Evento = { tipo: "mapa" };
+      if (esTxt(x.lugar, 60)) ev.lugar = x.lugar;
+      return ev;
+    }
+    case "quieto": return typeof x.s === "number" && Number.isFinite(x.s) && x.s >= 0 ? { tipo: "quieto", s: Math.min(x.s, 3600), escribiendo: x.escribiendo === true, moviendo: x.moviendo === true } : null;
+    case "avanzar": {
+      const dp = x.depto;
+      return esObj(dp) && esTxt(dp.id, 80) && dp.id ? { tipo: "avanzar", depto: { id: dp.id, nuevo: dp.nuevo === true } } : null;
+    }
+    default: return null;
+  }
+}
+
+/** El estado que manda la pantalla, o uno nuevo si no se puede leer. La cuenta la pone el servidor, nunca la pantalla. */
+export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
+  const nuevo = estadoInicial({ cuenta });
+  if (!esObj(x) || x.v !== 1) return nuevo;
+  try { if (JSON.stringify(x).length > MAX_BYTES_ESTADO) return nuevo; } catch { return nuevo; }
+  const m = x.mirando;
+  const ok = (x.modo === "libre" || x.modo === "guion") && [1, 2, 3, 4, 5].includes(x.peldano as number) && [1, 2, 3, 4, 5].includes(x.peldanoMax as number)
+    && esObj(x.perfil) && esObj(m) && Array.isArray(m.tarjetasAbiertas) && Array.isArray(m.tres) && esObj(m.filtro) && Array.isArray(x.opciones)
+    && esObj(x.propuestas) && typeof x.noAlDato === "boolean" && typeof x.afinarOfrecido === "boolean" && Array.isArray(x.alternativasPropuestas)
+    && typeof x.infoSeguidas === "number" && typeof x.turno === "number" && Number.isFinite(x.turno)
+    && Object.values(x.perfil).every((d) => esObj(d) && (typeof d.valor === "number" || esTxt(d.valor, 60)));
+  if (!ok) return nuevo;
+  return { ...(x as unknown as EstadoConversacion), cuenta };
+}

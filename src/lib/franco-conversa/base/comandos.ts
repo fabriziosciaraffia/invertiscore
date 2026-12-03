@@ -42,6 +42,10 @@ export function validarComando(x: unknown): x is Comando {
     case "tres": return Array.isArray(c.ids) && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 80));
     case "tarjeta_tope": return (c.tope === "estimado" || c.tope === "afinado") && esNum(c.uf) && Array.isArray(c.supuestos);
     case "hoja": return c.hoja === "cuenta" || c.hoja === "firma";
+    case "mostrar_nuevos": {
+      const l = c.lugar as Record<string, unknown> | null | undefined;
+      return esNum(c.n) && (l == null || ((l.tipo === "estacion" || l.tipo === "comuna") && esTxt(l.nombre, 60) && esNum(l.lat) && esNum(l.lng)));
+    }
     default: return false;
   }
 }
@@ -51,3 +55,14 @@ export function lineaMostrar(n: number, etiqueta: string): string {
   if (n === 1) return `Te muestro el único ${etiqueta}.`;
   return `Te muestro los ${n.toLocaleString("es-CL")} ${etiqueta}.`;
 }
+
+/** La pastilla de arriba del mapa (lámina 10 de la e1): «13 deptos» en negrita y la etiqueta de la vista. */
+export function chipVista(n: number, etiqueta: string): { fuerte: string; resto: string } {
+  return { fuerte: `${n.toLocaleString("es-CL")} ${n === 1 ? "depto" : "deptos"}`, resto: etiqueta };
+}
+
+export const VISTA_FRANCO_COPY = {
+  /** Sale de la vista que armó Franco: el mapa vuelve a todo. */
+  volver: "← Volver al mapa",
+  pregunta: "¿Qué buscas?",
+} as const;

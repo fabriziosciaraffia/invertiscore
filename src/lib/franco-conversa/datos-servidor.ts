@@ -45,7 +45,7 @@ export const PLAZO_UNIVERSO_MS = 2500;
 const VIDA_UNIVERSO_MS = 600_000;
 let universoMemo: { t: number; u: Candidato[] } | null = null;
 let universoEnCurso: Promise<Candidato[]> | null = null;
-function universoRapido(): Promise<Candidato[]> {
+export function universoRapido(): Promise<Candidato[]> {
   const fresco = universoMemo && Date.now() - universoMemo.t < VIDA_UNIVERSO_MS;
   if (!fresco && !universoEnCurso) {
     universoEnCurso = universoAsesoria()

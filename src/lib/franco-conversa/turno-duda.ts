@@ -1,0 +1,60 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL TURNO DEL MODELO, SOLO PARA LA DUDA (base de la conversación, parte 2, 03-dic-2026). Una llamada con el criterio en caché y lo de esta
+// conversación aparte; si un control por código falla y cabe otra llamada, un reintento con el pedido; si sigue mal, sale la frase fija
+// (DUDA_SIN_RESPUESTA), nunca lo del modelo. Lo usan la ruta /api/asesoria/conversar y la medición de un caso suelto. Lo fija FRANCO-BASE §8.
+// ─────────────────────────────────────────────────────────────────────────────
+import type Anthropic from "@anthropic-ai/sdk";
+import { bloqueCriterio, filasDelCriterio } from "./criterio";
+import { controlesDuda, DUDA_SIN_RESPUESTA, ESQUEMA_DUDA, MODELO_DUDA, REGLAS_DUDA, type Entendido } from "./base/prompt-duda";
+
+/** Sonnet 5.5, US$ por millón: entrada, salida, escritura y lectura de caché (los mismos de turno.ts). */
+const PRECIO = { in: 2, out: 10, w: 2.5, r: 0.1 };
+const costo = (u: Anthropic.Usage) => ((u.input_tokens * PRECIO.in) + (u.output_tokens * PRECIO.out) + ((u.cache_creation_input_tokens ?? 0) * PRECIO.w) + ((u.cache_read_input_tokens ?? 0) * PRECIO.r)) / 1e6;
+
+const JSON_CORTADO = "Tu respuesta llegó incompleta: escríbela más corta, en el mismo JSON.";
+
+export interface ResultadoDuda { respuesta: string; entendido: Entendido | null; fila: string; clave: string; costoUSD: number; intentos: number; sinRespuesta: boolean; fallaron: string[] }
+
+export async function contestarDuda(p: { cliente: Anthropic; md: string; variable: string; pregunta: string; signal?: AbortSignal; plazoMs: number; modelo?: string }): Promise<ResultadoDuda> {
+  const porId = new Map(filasDelCriterio(p.md).map((f) => [f.id, f]));
+  const mensajes: Anthropic.MessageParam[] = [{ role: "user", content: p.pregunta }];
+  const inicio = Date.now();
+  let gastado = 0, intentos = 0, ultimaMs = 0;
+  let json: { fila: string; respuesta: string; entendido: Entendido | null } = { fila: "ninguna", respuesta: "", entendido: null };
+  let fallas: string[] = [];
+  for (;;) {
+    intentos++;
+    const t = Date.now();
+    const params = {
+      // Sin pensar: Sonnet 5.5 piensa por defecto y con 500 tokens el JSON quedaba cortado (medido el 03-dic-2026: 341 de 500 en pensar).
+      // `between_tools` lo apaga cuando no hay herramientas, igual que el chat (turno.ts).
+      model: p.modelo ?? MODELO_DUDA, max_tokens: 500, thinking: { type: "between_tools" },
+      output_config: { format: { type: "json_schema", schema: ESQUEMA_DUDA } },
+      system: [{ type: "text", text: `${REGLAS_DUDA}\n\n<criterio>\n${bloqueCriterio(p.md)}\n</criterio>`, cache_control: { type: "ephemeral" } }, { type: "text", text: p.variable }],
+      messages: mensajes,
+    } as unknown as Anthropic.MessageCreateParamsNonStreaming;
+    let fin: Anthropic.Message;
+    try {
+      fin = await p.cliente.messages.create(params, { signal: p.signal });
+    } catch (e) {
+      if (intentos === 1) throw e;
+      break; // el reintento no llegó: queda la versión anterior (y sus fallas deciden)
+    }
+    ultimaMs = Date.now() - t;
+    gastado += costo(fin.usage);
+    const texto = fin.content.filter((b): b is Anthropic.TextBlock => b.type === "text").map((b) => b.text).join("");
+    // Un JSON que no se lee (cortado por el tope de tokens) es una falla, no una respuesta vacía: se reintenta y, si sigue, la frase fija.
+    let rota = fin.stop_reason === "max_tokens";
+    try { json = JSON.parse(texto); } catch { rota = true; json = { fila: "ninguna", respuesta: "", entendido: null }; }
+    json.respuesta = String(json.respuesta ?? "").trim();
+    fallas = rota ? [JSON_CORTADO] : json.respuesta ? controlesDuda(json.respuesta) : [];
+    if (!fallas.length || intentos > 1) break;
+    if (Date.now() - inicio + ultimaMs > p.plazoMs) break;
+    mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${fallas.join(" ")} Mismo formato JSON.` });
+  }
+  const respuesta = fallas.length ? DUDA_SIN_RESPUESTA : json.respuesta;
+  return {
+    respuesta, entendido: fallas.includes(JSON_CORTADO) ? null : json.entendido ?? null, fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, costoUSD: gastado, intentos,
+    sinRespuesta: respuesta === DUDA_SIN_RESPUESTA || /no tengo una respuesta firme/i.test(respuesta), fallaron: fallas,
+  };
+}

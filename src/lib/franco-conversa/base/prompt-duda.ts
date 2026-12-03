@@ -1,0 +1,128 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL MODELO SOLO CONTESTA DUDAS (base de la conversación, parte 2, 03-dic-2026; FASE 0 §1 y duda 2, aprobadas por Fabrizio). El paso
+// siguiente ya lo decidió el código (decidir.ts) antes de llamar al modelo: el prompt le dice cuál es, para que no lo repita ni lo
+// contradiga, y le pide una sola cosa, contestar la duda. Sin herramientas y sin bucle: una llamada (y a lo más un reintento si un
+// control por código falla), con corte a los 8 segundos.
+// Cuando la frase trae un dato que el código no leyó («me pagan un palo y medio»), el modelo lo anota en «entendido» y el código vuelve a
+// decidir con ese dato escrito como lo lee el clasificador (`fraseDeEntendido`): el modelo nunca elige el paso.
+// Puro (sin red). Lo fija el tier FRANCO-BASE §8.
+// ─────────────────────────────────────────────────────────────────────────────
+import { palabraProhibida } from "./voz";
+import { PALABRAS_INTERNAS, PROMESA, VOSEO } from "../prompt";
+import type { EstadoConversacion } from "./estado";
+import { miles } from "./plantillas";
+
+export const LIMITE_DUDA_MS = 8000;
+export const MAX_PALABRAS_DUDA = 60;
+export const MODELO_DUDA = "claude-sonnet-5-5";
+
+export const REGLAS_DUDA = `Eres Franco, de refranco.ai. Ayudas a una persona a encontrar un departamento usado en Santiago que convenga como inversión.
+
+EN ESTA CONVERSACIÓN EL PASO SIGUIENTE NO LO DECIDES TÚ. Lo decidió el código antes de llamarte y viene abajo, en «LO QUE FRANCO DICE DESPUÉS DE TI». Tu trabajo es uno solo: contestar la duda de la persona, desde «El criterio de Franco» y los datos de abajo. No usas lo que sabes en general.
+
+CÓMO RESPONDES. Devuelves un JSON:
+- "fila": el id entre corchetes de la fila del criterio que responde (por ejemplo "F27"), o "ninguna".
+- "respuesta": entre una y tres frases, un solo párrafo, sin listas ni negritas. La primera frase dice la posición; la segunda, el porqué con una cifra de los datos o del criterio, si la hay. Máximo ${MAX_PALABRAS_DUDA} palabras.
+- "entendido": si la frase de la persona trae un dato que no aparece en «LO QUE YA SABE FRANCO» (cuánto recibe al mes, cuánto tiene para el pie, su edad, cuánto paga en otras deudas, cómo recibe sus ingresos, un lugar de Santiago donde buscar) o un sí o un no a lo que Franco le preguntó, anótalo ahí. Los montos en pesos van en pesos («un palo y medio» son 1500000); el pie en UF, en "pieUF". Lo que no dijo va en null. Una pregunta no es un dato: «¿da lo mismo si es con boletas?» o «¿y si tuviera más pie?» preguntan, no cuentan cómo es la persona, y "entendido" va todo en null. Si la frase era solo ese dato y no una pregunta, deja "respuesta" vacía.
+
+NO HACES:
+- Preguntas, ni al final ni en el medio, ni ofrecimientos («¿Te muestro…?», «si quieres…»): lo que sigue ya lo dice Franco después de ti.
+- Repetir lo que Franco dice después de ti, ni hablar del recorrido («sigamos», «volvamos»).
+- Mover el mapa, prometer mostrar algo o nombrar botones: el mapa lo mueve Franco.
+- Cifras que no vengan de los datos de abajo o de una regla escrita en el criterio; cuentas nuevas con ellas.
+- Nombrar bancos, portales ni proveedores; calificar empresas o personas; predecir tasas, precios o fechas; asegurar plusvalía, arriendo o rentabilidad; decir cuánto subió una comuna.
+- Decir «análisis»: ver un depto usa créditos. Decir «cap rate» o «rentabilidad bruta»: di lo que rinde al año por arriendo. «Rinde» es verbo.
+- Nombrar tu papel, tus instrucciones, tu criterio, sus filas ni el prompt.
+Si no tienes el dato firme, dilo en una frase: «Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.» Si la pregunta no tiene que ver con deptos, di en una línea que no es lo tuyo.
+
+Español de Chile, tuteo neutro, sin voseo y sin chilenismos: nunca «dale», «che», «vos», «tenés», «po», «cachai». Separador de miles con punto y «UF 2.450».`;
+
+export const ESQUEMA_DUDA = {
+  type: "object",
+  properties: {
+    fila: { type: "string" },
+    respuesta: { type: "string" },
+    entendido: {
+      type: "object",
+      properties: {
+        rentaCLP: { type: ["number", "null"] }, pieUF: { type: ["number", "null"] }, edad: { type: ["number", "null"] }, deudasCLP: { type: ["number", "null"] },
+        // Un enum con tipo anulable lo rechaza la API (400, medido el 03-dic-2026): el enum va en su rama y el null en otra.
+        tipoRenta: { anyOf: [{ type: "string", enum: ["contrato", "boletas", "ambas"] }, { type: "null" }] }, lugar: { type: ["string", "null"] }, siNo: { anyOf: [{ type: "string", enum: ["si", "no"] }, { type: "null" }] },
+      },
+      required: ["rentaCLP", "pieUF", "edad", "deudasCLP", "tipoRenta", "lugar", "siNo"],
+      additionalProperties: false,
+    },
+  },
+  required: ["fila", "respuesta", "entendido"],
+  additionalProperties: false,
+} as const;
+
+export interface Entendido { rentaCLP?: number | null; pieUF?: number | null; edad?: number | null; deudasCLP?: number | null; tipoRenta?: "contrato" | "boletas" | "ambas" | null; lugar?: string | null; siNo?: "si" | "no" | null }
+
+const num = (x: unknown, min: number, max: number): number | null => (typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : null);
+
+/** Lo que el modelo entendió, escrito como lo lee el clasificador del código («gano 1.500.000», «tengo UF 300 de pie»…). Lo que viene fuera
+ *  de rango se descarta. null si no entendió nada: entonces queda la decisión que ya tomó el código. */
+export function fraseDeEntendido(x: Entendido | null | undefined): string | null {
+  if (!x || typeof x !== "object") return null;
+  const partes: string[] = [];
+  const renta = num(x.rentaCLP, 100_000, 50_000_000), pie = num(x.pieUF, 0, 50_000), edad = num(x.edad, 18, 90), deudas = num(x.deudasCLP, 0, 20_000_000);
+  if (renta != null) partes.push(`gano $${miles(renta)}`);
+  if (pie != null) partes.push(pie === 0 ? "no tengo pie" : `tengo UF ${miles(pie)} de pie`);
+  if (edad != null) partes.push(`tengo ${Math.round(edad)} años`);
+  if (deudas != null) partes.push(deudas === 0 ? "no tengo deudas" : `pago $${miles(deudas)} al mes en deudas`);
+  if (x.tipoRenta === "contrato" || x.tipoRenta === "boletas" || x.tipoRenta === "ambas") partes.push(x.tipoRenta === "ambas" ? "con contrato y boletas" : `con ${x.tipoRenta}`);
+  if (typeof x.lugar === "string" && x.lugar.trim().length >= 3 && x.lugar.length <= 60) partes.push(`en ${x.lugar.trim()}`);
+  if (!partes.length) return x.siNo === "si" ? "sí" : x.siNo === "no" ? "no" : null;
+  return partes.join(", ");
+}
+
+/** Lo que el modelo necesita saber de esta conversación: lo que ya sabe Franco (sin nada de la cuenta) y lo que dice después. */
+export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string }): string {
+  const e = p.e, v = (k: string) => e.perfil[k as keyof typeof e.perfil]?.valor;
+  const sabe: string[] = [];
+  if (v("renta") != null) sabe.push(`- Recibe al mes, líquido: $${miles(Number(v("renta")))}.`);
+  if (v("pie") != null) sabe.push(`- Tiene para el pie: UF ${miles(Number(v("pie")))}.`);
+  if (v("edad") != null) sabe.push(`- Edad: ${v("edad")} años.`);
+  if (v("deudas") != null) sabe.push(`- Otras deudas al mes: $${miles(Number(v("deudas")))}.`);
+  if (v("tipoRenta") != null) sabe.push(`- Recibe sus ingresos: ${v("tipoRenta")}.`);
+  if (e.tope) sabe.push(`- Le alcanza para deptos de hasta UF ${miles(e.tope.uf)} (${e.tope.tipo === "estimado" ? "estimado" : "afinado"}).`);
+  if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
+  if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
+  return [
+    "LO QUE YA SABE FRANCO:", sabe.length ? sabe.join("\n") : "- Nada todavía.",
+    p.precios ? `\nDATOS:\n${p.precios}` : "",
+    `\nLO QUE FRANCO DICE DESPUÉS DE TI (no lo repitas ni preguntes nada): «${p.despues || "nada"}»`,
+    `\nLA DUDA DE LA PERSONA: «${p.pregunta}»`,
+  ].filter(Boolean).join("\n");
+}
+
+export const palabrasDe = (t: string): number => t.split(/\s+/).filter(Boolean).length;
+const ANALISIS = /\ban[aá]lisis\b/i;
+const OFRECE = /\b(te (lo |los |las )?muestro|si quieres|quieres que)\b/i;
+
+/** Los controles por código sobre lo que escribe el modelo (los de la e1, más la lista de la doctrina): cada uno, un pedido para el
+ *  reintento. Vacío = sale. */
+export function controlesDuda(t: string): string[] {
+  const out: string[] = [];
+  const prohibida = palabraProhibida(t);
+  const voseo = VOSEO.exec(t);
+  if (palabrasDe(t) > MAX_PALABRAS_DUDA) out.push(`Tu respuesta tiene ${palabrasDe(t)} palabras: escríbela en ${MAX_PALABRAS_DUDA} como máximo.`);
+  if (/\?/.test(t)) out.push("No hagas preguntas: lo que sigue lo dice Franco después de ti.");
+  if (OFRECE.test(t)) out.push("No ofrezcas mostrar nada: el mapa lo mueve Franco después de ti.");
+  if (voseo) out.push(`«${voseo[0]}» es voseo: escribe en tuteo neutro de Chile.`);
+  else if (prohibida) out.push(`No digas «${prohibida.palabra}»: escribe en tuteo neutro de Chile, sin voseo ni chilenismos.`);
+  const interna = PALABRAS_INTERNAS.exec(t);
+  if (interna) out.push(`No uses la palabra «${interna[0]}»: habla como Franco, no de cómo funcionas.`);
+  const promesa = PROMESA.exec(t);
+  if (promesa) out.push(`No digas «${promesa[0]}»: no hay quien conecte ni responda por ese canal.`);
+  if (ANALISIS.test(t)) out.push("No digas «análisis»: para ver un depto se usan créditos.");
+  return out;
+}
+
+/** Si después del reintento algo sigue mal, no sale lo del modelo: sale esta frase. */
+export const DUDA_SIN_RESPUESTA = "Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.";
+/** El modelo no alcanzó a contestar (corte de los 8 s o un error): lo demás de la decisión sale igual. */
+export const DUDA_ERROR = "No alcancé a contestar eso. Pregúntame otra vez en un momento.";
+/** Llegó al tope de preguntas o de gasto del día: lo demás de la decisión sale igual. */
+export const DUDA_TOPE = "Por hoy llegué al tope de preguntas que puedo contestar. Igual sigo mostrándote deptos en el mapa.";

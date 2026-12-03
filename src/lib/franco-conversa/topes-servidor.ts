@@ -52,3 +52,14 @@ export async function anotarPregunta(admin: SupabaseClient, fila: Record<string,
   const { error } = await admin.from(TABLA_PREGUNTAS).insert(fila);
   if (error && !tablaFalta(error)) console.error("[franco] anotar la pregunta:", error.message);
 }
+
+/** EL TOPE DE GASTO (Franco operador, etapa 1, 02-dic-2026, decisión de Fabrizio; traído a la base de la conversación, parte 2): US$ 0,50
+ *  por dispositivo al día, sumando el costo_usd que ya anota cada pregunta. Con la tabla todavía sin crear no hay qué sumar y pasa. */
+export const TOPE_COSTO_DIA_USD = 0.5;
+export async function topeCosto(admin: SupabaseClient, sesion: string | null, ahora = Date.now()): Promise<boolean> {
+  if (!sesion) return true;
+  const { data, error } = await admin.from(TABLA_PREGUNTAS).select("costo_usd").eq("sesion_hash", sesion).gte("creada_at", new Date(ahora - 86_400_000).toISOString()).limit(1000);
+  if (error) { if (tablaFalta(error)) return true; throw error; }
+  const suma = (data ?? []).reduce((s, r: { costo_usd?: unknown }) => s + (Number(r.costo_usd) || 0), 0);
+  return suma < TOPE_COSTO_DIA_USD;
+}

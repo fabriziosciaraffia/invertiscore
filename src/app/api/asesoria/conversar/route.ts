@@ -1,0 +1,107 @@
+import { NextResponse } from "next/server";
+import Anthropic from "@anthropic-ai/sdk";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+import { captureApiError } from "@/lib/observabilidad";
+import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
+import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
+import { sesionAsesoria } from "@/lib/asesoria/servidor";
+import { CRITERIO_MD } from "@/lib/franco-conversa/criterio-md";
+import { sinDatos } from "@/lib/franco-conversa/prompt";
+import { lineaPreciosVigentes } from "@/lib/franco-conversa/precios";
+import { anotarPregunta, topeCosto, topePreguntas } from "@/lib/franco-conversa/topes-servidor";
+import { decidir } from "@/lib/franco-conversa/base/decidir";
+import { armarRespuesta, despuesDeLaDuda, estadoValido, eventoValido, mensajesDe, type RespuestaConversar } from "@/lib/franco-conversa/base/conversar";
+import { ctxConversacion } from "@/lib/franco-conversa/conversar-servidor";
+import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
+import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
+// dispositivos habilitados en /admin/asesoria (`acceso.prueba`); para los demás, 404, igual que /api/asesoria/preguntar.
+// Recibe {estado, evento}; corre `decidir` (el código elige el paso) y devuelve el estado nuevo, los mensajes ya escritos, las opciones, el
+// campo, las acciones del mapa y los segundos del punto muerto. El modelo se llama SOLO si la decisión trae una duda: la contesta y, si la
+// frase traía un dato que el código no leyó, el código vuelve a decidir con ese dato. Topes: los de las preguntas y US$ 0,50 al día por
+// dispositivo para el modelo; los demás eventos, en memoria. La conversación todavía no se guarda (parte 3): solo la fila de costo de cada
+// duda, como hoy el chat (sin texto, salvo las que quedan sin respuesta firme, pasadas por sinDatos).
+// ─────────────────────────────────────────────────────────────────────────────
+export const maxDuration = 30;
+
+const MAX_BYTES = 32_000;
+const EVENTOS_POR_HORA = 400;
+const eventos = new Map<string, number[]>();
+function pasaEventos(clave: string | null, ahora = Date.now()): boolean {
+  if (!clave) return true;
+  const xs = (eventos.get(clave) ?? []).filter((t) => ahora - t < 3_600_000);
+  if (xs.length >= EVENTOS_POR_HORA) { eventos.set(clave, xs); return false; }
+  xs.push(ahora);
+  eventos.set(clave, xs);
+  return true;
+}
+
+export async function POST(request: Request) {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const huella = huellaDeRequest(request);
+  const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user?.id ?? null });
+  if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
+  const crudo = await request.text().catch(() => "");
+  if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
+  let b: { estado?: unknown; evento?: unknown };
+  try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
+  const ev = eventoValido(b.evento);
+  if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
+  if (ev.tipo === "dice") ev.texto = sinDatos(ev.texto);
+  const estado = estadoValido(b.estado, !!user);
+  const sesion = sesionAsesoria(user?.id ?? null, huella.dispositivo);
+  if (!pasaEventos(sesion ?? huella.ip)) return NextResponse.json({ error: "tope" }, { status: 429 });
+
+  const admin = createServiceClient();
+  const t0 = Date.now();
+  let ctx;
+  try {
+    ctx = await ctxConversacion(admin);
+  } catch (e) {
+    captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "contexto", userId: null });
+    return NextResponse.json({ error: "no-disponible" }, { status: 503 });
+  }
+
+  const r = decidir(estado, ev, ctx);
+  if (!r.decision.modelo) return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS }) satisfies RespuestaConversar);
+
+  // LA DUDA: el único lugar donde entra el modelo.
+  const parteDuda = r.decision.partes.find((x): x is Extract<typeof x, { p: "duda" }> => x.p === "duda")!;
+  let pasa = false;
+  try {
+    pasa = (await topePreguntas(admin, { sesion, ip: huella.ip })) && (await topeCosto(admin, sesion));
+  } catch (e) {
+    captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "tope", userId: null });
+  }
+  if (!pasa) return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => DUDA_TOPE, puntoMuertoS: ctx.puntoMuertoS }));
+
+  const corte = new AbortController();
+  const reloj = setTimeout(() => corte.abort(), LIMITE_DUDA_MS);
+  try {
+    const res = await contestarDuda({
+      cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: parteDuda.pregunta, signal: corte.signal,
+      plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300,
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes() }),
+    });
+    await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: res.clave, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? parteDuda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
+    // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.
+    const frase = fraseDeEntendido(res.entendido);
+    if (frase) {
+      const r2 = decidir(estado, { tipo: "dice", texto: frase }, ctx);
+      const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });
+      if (res.respuesta) resp.mensajes = [{ tipo: "texto", texto: res.respuesta, duda: true }, ...mensajesDe(r2.decision.partes.filter((x) => x.p !== "duda"), r2.estado.turno, () => "")];
+      return NextResponse.json(resp);
+    }
+    return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => res.respuesta || DUDA_SIN_RESPUESTA, puntoMuertoS: ctx.puntoMuertoS, contacto: res.sinRespuesta }));
+  } catch (e) {
+    if (!corte.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda", userId: null });
+    await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corte.signal.aborted ? "tiempo" : "error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
+    return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => DUDA_ERROR, puntoMuertoS: ctx.puntoMuertoS }));
+  } finally {
+    clearTimeout(reloj);
+  }
+}
