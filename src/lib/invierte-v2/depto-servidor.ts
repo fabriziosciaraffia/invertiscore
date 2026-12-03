@@ -11,6 +11,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avisosEvaluables, precioCambiado, type FilaAviso } from "@/lib/avisos/depurar";
+import { leerUfDelListado } from "@/lib/avisos/uf-del-listado";
 import { evaluarAviso, VERSION_EVALUACION } from "@/lib/avisos/evaluar-aviso";
 import { candidatoDeEvaluacion } from "@/lib/avisos/estandar-deptos";
 import { cuerpoDeCandidato, negociarCandidato } from "@/lib/avisos/negociar";
@@ -44,6 +45,8 @@ export interface AnalisisUbicacion {
   /** El precio publicado con que se rehízo, en su moneda (02-dic-2026): la mañana lo compara con el de la noche (reanalisisVencido). */
   precioPublicado?: number | null;
   monedaPublicada?: string | null;
+  /** Ese precio en UF con la UF del día del listado (03-dic-2026). */
+  precioPublicadoUF?: number | null;
 }
 export interface Ubicacion { avisoId: string; direccion: string; numero: string | null; lat: number; lng: number; distanciaM: number | null; analisis: AnalisisUbicacion | null; precioComprarUF: number | null; cargadaAt: string }
 
@@ -95,7 +98,7 @@ export async function reanalizar(admin: SupabaseClient, avisoId: string, punto: 
   ]);
   if (!cfg) return { ok: false, error: "config" };
   if (!sp) return { ok: false, error: "depto" };
-  const [base] = avisosEvaluables([sp as FilaAviso], cfg.uf);
+  const [base] = avisosEvaluables([sp as FilaAviso], cfg.uf, await leerUfDelListado(admin));
   if (!base) return { ok: false, error: "depto" };
   const conocida = ae?.antiguedad_origen === "ficha" || ae?.antiguedad_origen === "edificio";
   const aviso = { ...base, lat: punto.lat, lng: punto.lng, antiguedadAnios: conocida && typeof ae?.antiguedad_anios === "number" ? (ae.antiguedad_anios as number) : base.antiguedadAnios };
@@ -113,7 +116,7 @@ export async function reanalizar(admin: SupabaseClient, avisoId: string, punto: 
     veredicto: fila.veredicto_20, score: fila.score_20, flujoCLP: fila.flujo_20, arriendoCLP: fila.arriendo.monto,
     capRatePct: capRatePct(fila.arriendo.monto, fila.precio_uf, cfg.uf), precioUF: fila.precio_uf, radio: fila.arriendo.radio, n: fila.arriendo.n,
     motor, comparables,
-    precioPublicado: fila.precio_publicado ?? null, monedaPublicada: fila.moneda_publicada ?? null,
+    precioPublicado: fila.precio_publicado ?? null, monedaPublicada: fila.moneda_publicada ?? null, precioPublicadoUF: fila.precio_publicado_uf ?? null,
   };
   const pin = sp.lat != null && sp.lng != null ? { lat: Number(sp.lat), lng: Number(sp.lng) } : null;
   return { ok: true, analisis, precioComprarUF, pin };
@@ -227,9 +230,9 @@ export const MAX_REANALISIS_POR_CORRIDA = 10;
  *  (02-dic-2026, depurar.ts › precioCambiado): el de hoy es el que la noche guardó en `avisos_evaluados`; sin él no se decide por precio,
  *  y un análisis sin el precio publicado se rehace una vez. Antes era la UF con 0,5 de tolerancia, y cada reevaluación de la noche con
  *  la UF de otro día lo rehacía sin que el precio hubiera cambiado. */
-export function reanalisisVencido(u: { analisis: Pick<AnalisisUbicacion, "precioPublicado" | "monedaPublicada"> | null; analisis_motor_version: string | null; analisis_at: string | null }, hoy: { precio_publicado: number | string | null; moneda_publicada: string | null } | null, ahora: Date, dias = REANALISIS_DIAS): boolean {
+export function reanalisisVencido(u: { analisis: Pick<AnalisisUbicacion, "precioPublicado" | "monedaPublicada" | "precioPublicadoUF"> | null; analisis_motor_version: string | null; analisis_at: string | null }, hoy: { precio_publicado: number | string | null; moneda_publicada: string | null; precio_publicado_uf?: number | string | null } | null, ahora: Date, dias = REANALISIS_DIAS): boolean {
   if (!u.analisis_at) return true;
-  if (hoy?.precio_publicado != null && precioCambiado({ precioPublicado: Number(hoy.precio_publicado), monedaPublicada: hoy.moneda_publicada }, { precio_publicado: u.analisis?.precioPublicado ?? null, moneda_publicada: u.analisis?.monedaPublicada ?? null })) return true;
+  if (hoy?.precio_publicado != null && precioCambiado({ precioPublicado: Number(hoy.precio_publicado), monedaPublicada: hoy.moneda_publicada, precioPublicadoUF: hoy.precio_publicado_uf == null ? null : Number(hoy.precio_publicado_uf) }, { precio_publicado: u.analisis?.precioPublicado ?? null, moneda_publicada: u.analisis?.monedaPublicada ?? null, precio_publicado_uf: u.analisis?.precioPublicadoUF ?? null })) return true;
   if (u.analisis_motor_version !== VERSION_EVALUACION) return true;
   return ahora.getTime() - new Date(u.analisis_at).getTime() >= dias * 864e5;
 }
@@ -240,8 +243,8 @@ export async function reanalizarVencidas(admin: SupabaseClient, ahora: Date = ne
   const { data } = await admin.from(T_UBIC).select("aviso_id, lat, lng, analisis, analisis_precio_uf, analisis_motor_version, analisis_at").order("analisis_at", { ascending: true, nullsFirst: true }).limit(200);
   const filas = (data ?? []) as { aviso_id: string; lat: number; lng: number; analisis: AnalisisUbicacion | null; analisis_precio_uf: number | null; analisis_motor_version: string | null; analisis_at: string | null }[];
   if (!filas.length) return { revisados: 0, rehechos: 0, fallidos: 0 };
-  const { data: ev } = await admin.from("avisos_evaluados").select("aviso_id, precio_publicado, moneda_publicada").in("aviso_id", filas.map((f) => f.aviso_id));
-  const precio = new Map(((ev ?? []) as { aviso_id: string; precio_publicado: number | string | null; moneda_publicada: string | null }[]).map((e) => [e.aviso_id, { precio_publicado: e.precio_publicado, moneda_publicada: e.moneda_publicada }]));
+  const { data: ev } = await admin.from("avisos_evaluados").select("aviso_id, precio_publicado, moneda_publicada, precio_publicado_uf").in("aviso_id", filas.map((f) => f.aviso_id));
+  const precio = new Map(((ev ?? []) as { aviso_id: string; precio_publicado: number | string | null; moneda_publicada: string | null; precio_publicado_uf: number | string | null }[]).map((e) => [e.aviso_id, { precio_publicado: e.precio_publicado, moneda_publicada: e.moneda_publicada, precio_publicado_uf: e.precio_publicado_uf }]));
   let rehechos = 0, fallidos = 0;
   for (const f of filas.filter((x) => reanalisisVencido(x, precio.get(x.aviso_id) ?? null, ahora)).slice(0, MAX_REANALISIS_POR_CORRIDA)) {
     const r = await reanalizar(admin, f.aviso_id, { lat: Number(f.lat), lng: Number(f.lng) }).catch(() => null);
