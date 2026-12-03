@@ -183,5 +183,14 @@ export function filaActivo(r: ResultadoActivo, ahora: Date): FilaActivo {
   };
 }
 
+/** Un aviso que la regla no puede calcular (sin arriendo guardado, sin superficie, sin contexto): se marca revisado —versión y hora—
+ *  con las demás columnas vacías, para que salga de la cola y no quede con un nivel de una evaluación anterior (03-dic-2026). */
+export function filaSinNivel(ahora: Date): FilaActivo {
+  return {
+    g_empate: null, tir_sin_deuda_g1: null, valor_medio_uf: null, valor_medio_testigo: null, g_pesimista: null, g_normal: null,
+    nivel_activo: null, rebaja_comprar_pct: null, rebaja_sobre_15: null, activo_version: VERSION_ACTIVO, activo_at: ahora.toISOString(),
+  };
+}
+
 /** El arriendo mensual guardado en la fila de la noche (el mismo con que evaluó). */
 export const arriendoDeFila = (a: FilaEvaluacion["arriendo"] | null): number | null => (a && typeof a.monto === "number" && a.monto > 0 ? a.monto : null);
