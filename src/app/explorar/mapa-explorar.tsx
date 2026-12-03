@@ -24,8 +24,12 @@ import { cargarReferencias, componerReferencias, ESTILO_REFERENCIAS, LINEA_EN_NO
 import { dibujarEstacion } from "@/lib/explorar/marcador-estacion";
 import { ANILLO_ELEGIDO_PX, ANILLO_PIN, ANILLO_PIN_PX, colorPin, type TemaPin } from "@/lib/explorar/colores-pin";
 import { CREDITO_OSM } from "@/lib/explorar/lugar";
+import { proyectar } from "@/lib/explorar/explorar";
 
 const ZOOM_MAX_ENCUADRE = 15;
+/** EL CANVAS CON MARGEN (03-dic-2026, la fluidez del mapa): se pinta más grande que lo que se ve, con este margen a cada lado. Al arrastrar
+ *  solo se corre; se vuelve a pintar al cambiar el zoom, al llegar al borde del margen o cuando cambian los datos. */
+export const MARGEN_LIENZO_PX = 256;
 /** El zoom con que se abre un depto compartido: de cuadra, con las cifras de los pines. */
 export const ZOOM_FOCO = 16;
 /** Desde este zoom cada pin dice su cifra (antes, grupos y puntos). */
@@ -375,7 +379,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       // LA SONDA DE MEDICIÓN (03-dic-2026, el salto de las capas al mover el mapa): solo con «?medir-mapa=1» en la dirección. Anota cuándo
       // pide dibujo Google y cuánto tarda cada dibujo, y deja a mano el mapa y los dibujos para medir si la capa va pegada al mapa.
       const sonda = new URLSearchParams(window.location.search).has("medir-mapa")
-        ? { draws: [] as number[], pintados: [] as Array<[number, number]>, ultimos: [] as Array<[number, number]>, fases: [] as Array<Array<[string, number]>>, items: () => itemsRef.current, map, proy: () => ov.getProjection?.(), lienzo, div: divRef.current, dibujos: () => dibujosRef.current }
+        ? { draws: [] as number[], pintados: [] as Array<[number, number]>, ultimos: [] as Array<[number, number]>, cuadros: [] as number[], corridos: 0, fases: [] as Array<Array<[string, number]>>, items: () => itemsRef.current, map, proy: () => ov.getProjection?.(), lienzo, div: divRef.current, dibujos: () => dibujosRef.current }
         : null;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       if (sonda) (window as any).__medirMapa = sonda;
@@ -387,21 +391,56 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         caja.style.cssText = "position:fixed;left:8px;bottom:8px;z-index:9999;background:Canvas;color:CanvasText;font:11px/1.4 var(--font-ui),sans-serif;padding:6px 8px;border:1px solid GrayText;border-radius:8px;pointer-events:none;white-space:pre";
         document.body.appendChild(caja);
         let enMovimiento = "—";
-        const linea = (a: Array<[number, number]>) => { const ms = a.map((x) => x[1]); return `${a.length}/s · dibujo ${(ms.reduce((x, y) => x + y, 0) / (ms.length || 1)).toFixed(1)} ms · máx ${ms.length ? Math.max(...ms).toFixed(1) : "0"} ms`; };
+        // Cuadros: las veces que Google movió el mapa en ese segundo (con el canvas con margen, la mayoría solo corre el canvas).
+        // Dibujos: los completos, con lo que tardó cada uno.
+        const linea = (cuadros: number, a: Array<[number, number]>) => { const ms = a.map((x) => x[1]); return `${cuadros} cuadros/s · ${a.length} dibujos · prom ${(ms.reduce((x, y) => x + y, 0) / (ms.length || 1)).toFixed(1)} ms · máx ${ms.length ? Math.max(...ms).toFixed(1) : "0"} ms`; };
         marcador = window.setInterval(() => {
           const ya = performance.now();
-          const seg = sonda.ultimos.filter((x) => x[0] > ya - 1000);
-          if (seg.length >= 5) enMovimiento = linea(seg);
-          caja.textContent = `ahora: ${linea(seg)}\nmoviendo: ${enMovimiento}`;
+          const seg = sonda.ultimos.filter((x) => x[0] > ya - 1000), cuadros = sonda.cuadros.filter((x) => x > ya - 1000).length;
+          if (cuadros >= 5) enMovimiento = linea(cuadros, seg);
+          caja.textContent = `ahora: ${linea(cuadros, seg)}\nmoviendo: ${enMovimiento}`;
         }, 250);
         caja.dataset.medirMapa = "marcador";
       }
       ov.onAdd = () => { ov.getPanes()?.overlayLayer.appendChild(lienzo); };
       // PEGADA AL MAPA (03-dic-2026): Google llama a draw en el mismo cuadro en que movió el mapa, así que el dibujo se hace AHÍ, no en el
       // cuadro siguiente (eso dejaba la capa atrás y después saltaba). Si había un dibujo pedido por un cambio de datos, este lo cubre.
-      ov.draw = () => { if (sonda && sonda.draws.length < 5000) sonda.draws.push(performance.now()); if (cuadro) { window.cancelAnimationFrame(cuadro); cuadro = 0; } pintarYa(); };
+      // CON MARGEN: si el zoom es el mismo y lo que se ve sigue dentro de lo pintado, el canvas solo se corre (correrLienzo); si no, se pinta.
+      ov.draw = () => { if (sonda) { const ya = performance.now(); if (sonda.draws.length < 5000) sonda.draws.push(ya); sonda.cuadros.push(ya); if (sonda.cuadros.length > 400) sonda.cuadros.splice(0, 200); } const pendiente = cuadro !== 0; if (cuadro) { window.cancelAnimationFrame(cuadro); cuadro = 0; } if (pendiente || !correrLienzo()) pintarYa(); else if (sonda) sonda.corridos++; };
       ov.onRemove = () => { lienzo.remove(); if (marcador != null) { window.clearInterval(marcador); document.querySelector("[data-medir-mapa=marcador]")?.remove(); } };
       proyRef.current = ov;
+
+      // LA PROYECCIÓN PROPIA (03-dic-2026, la fluidez del mapa): pasar los ~19 mil deptos por fromLatLngToContainerPixel de Google se llevaba
+      // ~180 ms por dibujo (medido en el preview). Google usa Mercator, que en píxeles es lineal: con dos esquinas de lo que se ve se sacan la
+      // escala y el corrimiento, y cada depto se proyecta con una cuenta (mismo lugar, error < 0,000001 px; ~4 ms los 19 mil).
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const escalaDe = (proy: any, w: number, h: number) => {
+        if (w <= 0 || h <= 0) return null;
+        const a = proy.fromContainerPixelToLatLng(new g.maps.Point(0, 0)), b = proy.fromContainerPixelToLatLng(new g.maps.Point(w, h));
+        if (!a || !b) return null;
+        const pa = proyectar(a.lat(), a.lng(), 0), pb = proyectar(b.lat(), b.lng(), 0);
+        if (pb.x === pa.x || pb.y === pa.y) return null;
+        return { ax: w / (pb.x - pa.x), ay: h / (pb.y - pa.y), mx: pa.x, my: pa.y, esquina: a };
+      };
+      // Lo pintado: la escala, dónde cae en el mundo el borde del canvas y qué parte cubre. `origen`: dónde está hoy la esquina del canvas,
+      // en píxeles de lo que se ve (el toque resta eso para comparar con los dibujos, que quedaron en píxeles del canvas).
+      let pintada: { ax: number; ay: number; ox: number; oy: number; wc: number; hc: number; w: number; h: number; margen: number } | null = null;
+      let origen = { x: 0, y: 0 };
+      const mismaEscala = (a: number, b: number) => Math.abs(a / b - 1) < 1e-7;
+      const correrLienzo = (): boolean => {
+        const lienzo = lienzoRef.current, div = divRef.current, proy = ov.getProjection?.();
+        if (!pintada || !lienzo || !div || !proy) return false;
+        const w = div.clientWidth, h = div.clientHeight;
+        if (w !== pintada.w || h !== pintada.h) return false;
+        const esc = escalaDe(proy, w, h);
+        if (!esc || !mismaEscala(esc.ax, pintada.ax) || !mismaEscala(esc.ay, pintada.ay)) return false;
+        const ox = esc.ax * (pintada.ox - esc.mx), oy = esc.ay * (pintada.oy - esc.my);
+        if (ox > 0.5 || oy > 0.5 || ox + pintada.wc < w - 0.5 || oy + pintada.hc < h - 0.5) return false;
+        const esquina = proy.fromLatLngToDivPixel(esc.esquina);
+        lienzo.style.left = `${esquina.x + ox}px`; lienzo.style.top = `${esquina.y + oy}px`;
+        origen = { x: ox, y: oy };
+        return true;
+      };
 
       // EL DIBUJO: un cuadro por vez (el mapa avisa muchas veces por segundo mientras se arrastra).
       const pintarYa = () => {
@@ -422,23 +461,33 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         const zoom = map.getZoom();
         if (!lienzo || !div || !proy || zoom == null) return;
         const w = div.clientWidth, h = div.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
-        if (lienzo.width !== Math.round(w * dpr) || lienzo.height !== Math.round(h * dpr)) {
-          lienzo.width = Math.round(w * dpr); lienzo.height = Math.round(h * dpr);
-          lienzo.style.width = `${w}px`; lienzo.style.height = `${h}px`;
+        const esc = escalaDe(proy, w, h);
+        if (!esc) return;
+        // Mientras el zoom cambia (otra escala que la del dibujo anterior) se pinta solo lo que se ve: cada cuadro es otra escala. Al quedar
+        // quieto (idle) se vuelve a pintar con margen.
+        const margen = pintada && (!mismaEscala(esc.ax, pintada.ax) || !mismaEscala(esc.ay, pintada.ay)) ? 0 : MARGEN_LIENZO_PX;
+        const wc = w + 2 * MARGEN_LIENZO_PX, hc = h + 2 * MARGEN_LIENZO_PX;
+        if (lienzo.width !== Math.round(wc * dpr) || lienzo.height !== Math.round(hc * dpr)) {
+          lienzo.width = Math.round(wc * dpr); lienzo.height = Math.round(hc * dpr);
+          lienzo.style.width = `${wc}px`; lienzo.style.height = `${hc}px`;
         }
-        // La esquina de arriba a la izquierda de lo que se ve, en píxeles de la capa: ahí va el canvas.
-        const esquina = proy.fromLatLngToDivPixel(proy.fromContainerPixelToLatLng(new g.maps.Point(0, 0)));
-        lienzo.style.left = `${esquina.x}px`; lienzo.style.top = `${esquina.y}px`;
+        // La esquina de arriba a la izquierda de lo que se ve, en píxeles de la capa, menos el margen: ahí va el canvas.
+        const esquina = proy.fromLatLngToDivPixel(esc.esquina);
+        lienzo.style.left = `${esquina.x - margen}px`; lienzo.style.top = `${esquina.y - margen}px`;
+        // Todo lo que sigue va en píxeles del canvas: los de lo que se ve, corridos por el margen.
+        const aPixel = (lat: number, lng: number) => { const m = proyectar(lat, lng, 0); return { x: esc.ax * (m.x - esc.mx) + margen, y: esc.ay * (m.y - esc.my) + margen }; };
+        const vista = { w: w + 2 * margen, h: h + 2 * margen };
+        pintada = { ax: esc.ax, ay: esc.ay, ox: esc.mx - margen / esc.ax, oy: esc.my - margen / esc.ay, wc: vista.w, hc: vista.h, w, h, margen };
+        origen = { x: -margen, y: -margen };
         const ctx = lienzo.getContext("2d");
         if (!ctx) return;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, w, h);
+        ctx.clearRect(0, 0, wc, hc);
         ctx.font = FUENTE_PIN;
         const anchos = new Map<string, number>();
         const ancho = (t: string) => { let a = anchos.get(t); if (a == null) { a = ctx.measureText(t).width; anchos.set(t, a); } return a; };
         const dibujos = componerCapa(itemsRef.current, {
-          zoom, elegido: selRef.current, ancho, vista: { w, h },
-          aPixel: (lat, lng) => { const p = proy.fromLatLngToContainerPixel(new g.maps.LatLng(lat, lng)); return { x: p.x, y: p.y }; },
+          zoom, elegido: selRef.current, ancho, vista, aPixel,
         });
         relojSonda?.("componer");
         // LAS CAPAS DE REFERENCIA, DEBAJO DE LOS PINES (26-nov-2026): se componen con los pines ya puestos (sus nombres les ceden el lugar)
@@ -451,7 +500,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         if (refs.comunas || refs.metro) {
           const medidas = new Map<string, number>();
           const anchoRef = (t: string, tipo: "comuna" | "estacion") => { const k = `${tipo}|${t}`; let a = medidas.get(k); if (a == null) { ctx.font = tipo === "comuna" ? ESTILO_REFERENCIAS.nombreComuna.fuente : ESTILO_REFERENCIAS.nombreEstacion.fuente; a = ctx.measureText(t).width; medidas.set(k, a); } return a; };
-          const dRef = componerReferencias(refs, { zoom, telefono: esTelefono(), vista: { w, h }, ocupados: dibujos, ancho: anchoRef, aPixel: (lat, lng) => { const p = proy.fromLatLngToContainerPixel(new g.maps.LatLng(lat, lng)); return { x: p.x, y: p.y }; } });
+          const dRef = componerReferencias(refs, { zoom, telefono: esTelefono(), vista, ocupados: dibujos, ancho: anchoRef, aPixel });
           cederNombresAlNumero(dRef, conteosRef.current, (t) => anchoRef(t, "comuna"), lugarNombre);
           pintarReferencias(ctx, dRef, esClaro(), refs.logo, "fondo");
           dRefPintar = dRef;
@@ -461,7 +510,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
           refsPedidas.current = true;
           window.setTimeout(() => { void cargarReferencias().then((r) => { refsRef.current = r; dibujarRef.current(); }); }, 0);
         }
-        const aP = (lat: number, lng: number) => { const p = proy.fromLatLngToContainerPixel(new g.maps.LatLng(lat, lng)); return { x: p.x, y: p.y }; };
+        const aP = aPixel;
         const nums = numeradosRef.current;
         if (nums?.length) {
           // LOS 3 MEJORES: los demás deptos como puntos tenues, encima los tres con su número (el toque los reconoce como pines).
@@ -497,7 +546,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         pintar(ctx, dibujos.filter((d) => !esPuntoDeFondo(d)), temaPin());
         // Para la revisión sin mirar el canvas: dónde quedó el pin elegido (alto en píxeles del contenedor del mapa).
         const elegido = dibujos.find((d) => d.tipo !== "grupo" && d.elegido);
-        revisionRef.current?.setAttribute("data-elegido-y", elegido ? String(Math.round(elegido.y)) : ""); revisionRef.current?.setAttribute("data-zoom", String(zoom));
+        revisionRef.current?.setAttribute("data-elegido-y", elegido ? String(Math.round(elegido.y - margen)) : ""); revisionRef.current?.setAttribute("data-zoom", String(zoom));
         // Cuántos se dibujaron y entre qué altos (la revisión de que el encuadre deja los pines en la franja que se ve, 27-nov-2026).
         const conteos = conteosRef.current;
         if (conteos && refs.comunas) {
@@ -517,8 +566,9 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
           }
           revisionRef.current?.setAttribute("data-conteos", puestas.join("|"));
         }
-        const ys = dibujos.map((d) => d.y);
-        revisionRef.current?.setAttribute("data-dibujos", `${dibujos.length}|${ys.length ? Math.round(Math.min(...ys)) : ""}|${ys.length ? Math.round(Math.max(...ys)) : ""}`);
+        // (en píxeles de lo que se ve y solo lo que se ve, como antes del margen)
+        const ys = dibujos.filter((d) => d.x - margen > -60 && d.y - margen > -30 && d.x - margen < w + 60 && d.y - margen < h + 30).map((d) => d.y - margen);
+        revisionRef.current?.setAttribute("data-dibujos", `${ys.length}|${ys.length ? Math.round(Math.min(...ys)) : ""}|${ys.length ? Math.round(Math.max(...ys)) : ""}`);
       };
       // Los cambios de datos (filtros, el elegido, el tema, el tamaño, las capas de referencia): se juntan en un cuadro.
       dibujarRef.current = () => { if (cuadro) return; cuadro = window.requestAnimationFrame(() => { cuadro = 0; pintarYa(); }); };
@@ -548,7 +598,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         const proy = ov.getProjection?.();
         if (!proy || !e?.latLng) return null;
         const p = proy.fromLatLngToContainerPixel(e.latLng);
-        return tocado(dibujosRef.current, p.x, p.y);
+        return tocado(dibujosRef.current, p.x - origen.x, p.y - origen.y);
       };
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       map.addListener("click", (e: any) => {
@@ -561,6 +611,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       map.addListener("mousemove", (e: any) => { map.setOptions({ draggableCursor: queHay(e) ? "pointer" : null }); });
       map.addListener("dragstart", () => { tocadoRef.current = true; });
+      // Después de un zoom (pintado sin margen), con el mapa quieto se vuelve a pintar con margen para el próximo arrastre.
+      map.addListener("idle", () => { if (pintada?.margen === 0) dibujarRef.current(); });
       map.addListener("zoom_changed", () => { if (!propio.current) tocadoRef.current = true; });
       map.addListener("idle", () => {
         dibujarRef.current();

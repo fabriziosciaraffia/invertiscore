@@ -86,7 +86,22 @@ function dentroDe(x: number, y: number, anillo: ReadonlyArray<readonly [number, 
 }
 
 interface Caja { x0: number; y0: number; x1: number; y1: number }
-const choca = (a: Caja, b: Caja) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+export const choca = (a: Caja, b: Caja) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/** LAS CAJAS EN UNA GRILLA (03-dic-2026, la fluidez del mapa): cada nombre preguntaba contra las ~8 mil cajas de los pines, una por una.
+ *  La grilla responde lo mismo (¿choca con alguna?) mirando solo las celdas que la caja toca. */
+const CELDA_GRILLA = 64;
+export class GrillaCajas {
+  private celdas = new Map<number, Caja[]>();
+  private clave = (i: number, j: number) => i * 100003 + j;
+  private recorrer(c: Caja, f: (k: number) => boolean | void): boolean {
+    const i0 = Math.floor(c.x0 / CELDA_GRILLA), i1 = Math.floor(c.x1 / CELDA_GRILLA), j0 = Math.floor(c.y0 / CELDA_GRILLA), j1 = Math.floor(c.y1 / CELDA_GRILLA);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (f(this.clave(i, j))) return true;
+    return false;
+  }
+  push(c: Caja) { this.recorrer(c, (k) => { const l = this.celdas.get(k); if (l) l.push(c); else this.celdas.set(k, [c]); }); }
+  some(c: Caja): boolean { return this.recorrer(c, (k) => this.celdas.get(k)?.some((b) => choca(b, c)) ?? false); }
+}
+const grillaDe = (cajas: Caja[]): GrillaCajas => { const g = new GrillaCajas(); for (const c of cajas) g.push(c); return g; };
 /** ¿Es un pin que manda sobre las estaciones? Las etiquetas con precio y los grupos van ENCIMA de los logos y de los nombres de las
  *  combinaciones; los puntos chicos, debajo (26-nov-2026, centro saturado). */
 const pinFuerte = (d: Dibujo): boolean => d.tipo !== "punto";
@@ -109,15 +124,15 @@ export function componerReferencias(r: Pick<Referencias, "comunas" | "metro">, o
   const out: DibujoReferencias = { limites: [], lineas: [], estaciones: [], nombres: [], anchoLinea: ESTILO_REFERENCIAS.lineaMetro.ancho, combinaciones: 0 };
   const dentro = (x: number, y: number, m = 40) => x > -m && y > -m && x < o.vista.w + m && y < o.vista.h + m;
   const proyectar = (plano: number[]): Pt[] => { const pts: Pt[] = []; for (let i = 0; i + 1 < plano.length; i += 2) { const p = o.aPixel(plano[i], plano[i + 1]); pts.push([p.x, p.y]); } return pts; };
-  const ocupadas: Caja[] = o.ocupados.map(cajaDe);
+  const ocupadas = grillaDe(o.ocupados.map(cajaDe));
   // Lo que un nombre de combinación respeta: las etiquetas, los grupos y lo de referencia ya puesto (no los puntos chicos).
-  const fuertes: Caja[] = o.ocupados.filter(pinFuerte).map(cajaDe);
+  const fuertes = grillaDe(o.ocupados.filter(pinFuerte).map(cajaDe));
   const ponerNombre = (texto: string, tipo: "comuna" | "estacion", x: number, y: number, alineado: "centro" | "derecha" | "izquierda", lineas?: LineaDeEstacion[], modo: "libre" | "combinacion" | "siempre" = "libre") => {
     // El ancho incluye los círculos de las líneas que siguen al nombre de la estación (también ceden ante los pines).
     const w = o.ancho(texto, tipo) + anchoLineasDeNombre(lineas?.length ?? 0), h = lineas?.length ? 2 * LINEA_EN_NOMBRE.radio + 1 : 13;
     const x0 = alineado === "centro" ? x - w / 2 : alineado === "derecha" ? x : x - w;
     const caja = { x0: x0 - 2, y0: y - h / 2 - 1, x1: x0 + w + 2, y1: y + h / 2 + 1 };
-    if (modo !== "siempre" && (!dentro(caja.x0, caja.y0, 0) || !dentro(caja.x1, caja.y1, 0) || (modo === "libre" ? ocupadas : fuertes).some((c) => choca(c, caja)))) return false;
+    if (modo !== "siempre" && (!dentro(caja.x0, caja.y0, 0) || !dentro(caja.x1, caja.y1, 0) || (modo === "libre" ? ocupadas : fuertes).some(caja))) return false;
     ocupadas.push(caja); fuertes.push(caja);
     out.nombres.push(lineas ? { texto, x: x0, y, tipo, lineas } : { texto, x: x0, y, tipo });
     return true;

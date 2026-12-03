@@ -49,24 +49,17 @@ export function componerCapa(items: readonly ItemCapa[], o: { zoom: number; eleg
 
   if (o.zoom >= ZOOM_PUNTOS && o.zoom < ZOOM_CIFRAS) {
     // A MEDIA DISTANCIA: cada depto, un punto de su color, sin precio. Los rojos abajo y los azules arriba: se ve dónde hay Comprar.
-    const puntos = items
+    // El orden se calcula una vez por lista de deptos (ordenados): filtrar después de ordenar deja el mismo orden que ordenar después.
+    const puntos = ordenados(items).medio
       .filter((it) => it.id !== o.elegido)
       .map((it) => ({ it, p: o.aPixel(it.lat, it.lng) }))
-      .filter(({ p }) => dentro(p.x, p.y))
-      .sort((a, b) => rangoClase(b.it.clase) - rangoClase(a.it.clase) || a.it.id.localeCompare(b.it.id));
+      .filter(({ p }) => dentro(p.x, p.y));
     out.push(...puntos.map(({ it, p }): Dibujo => ({ tipo: "punto", x: p.x, y: p.y, id: it.id, clase: it.clase, elegido: false, r: RADIO_PUNTO_MEDIO })));
   } else if (o.zoom < ZOOM_PUNTOS) {
     // LEJOS: celdas en la proyección del mapa (fijas al mundo, no a la pantalla: un grupo no salta al mover el mapa).
-    const celdas = new Map<string, { sLat: number; sLng: number; ids: string[]; uno: ItemCapa }>();
-    for (const it of items) {
-      if (it.id === o.elegido) continue;
-      const w = proyectar(it.lat, it.lng, o.zoom);
-      const k = `${Math.floor(w.x / CELDA_LEJOS_PX)}:${Math.floor(w.y / CELDA_LEJOS_PX)}`;
-      const c = celdas.get(k);
-      if (c) { c.sLat += it.lat; c.sLng += it.lng; c.ids.push(it.id); } else celdas.set(k, { sLat: it.lat, sLng: it.lng, ids: [it.id], uno: it });
-    }
+    // Las celdas no dependen de lo que se ve: se arman una vez por lista de deptos, zoom y elegido (celdasLejos).
     const puntos: Dibujo[] = [], grupos: Dibujo[] = [];
-    for (const c of Array.from(celdas.values())) {
+    for (const c of celdasLejos(items, o.zoom, o.elegido)) {
       const lat = c.sLat / c.ids.length, lng = c.sLng / c.ids.length;
       const p = o.aPixel(lat, lng);
       if (!dentro(p.x, p.y)) continue;
@@ -81,11 +74,10 @@ export function componerCapa(items: readonly ItemCapa[], o: { zoom: number; eleg
   } else {
     // CERCA: cifras. LA ETIQUETA VA PRIMERO PARA COMPRAR, DESPUÉS PARA AJUSTAR (26-nov-2026), y dentro de cada clase para el de mejor
     // puntaje; los No conviene llevan su precio solo si queda espacio. Si chocan, el otro queda como punto (todos siguen apareciendo).
-    const orden = items
+    const orden = ordenados(items).cerca
       .filter((it) => it.id !== o.elegido)
       .map((it) => ({ it, p: o.aPixel(it.lat, it.lng) }))
-      .filter(({ p }) => dentro(p.x, p.y))
-      .sort((a, b) => rangoClase(a.it.clase) - rangoClase(b.it.clase) || (b.it.puntaje ?? -1) - (a.it.puntaje ?? -1) || a.it.id.localeCompare(b.it.id));
+      .filter(({ p }) => dentro(p.x, p.y));
     const puestas: Array<Dibujo & { tipo: "etiqueta" }> = [];
     const choca = (e: { x: number; y: number; w: number; h: number }) => puestas.some((q) => Math.abs(q.x - e.x) * 2 < q.w + e.w && Math.abs(q.y - e.y) * 2 < q.h + e.h);
     // El elegido reserva su lugar primero (se dibuja al final, encima).
@@ -119,6 +111,45 @@ export function cajaRecortada(items: ReadonlyArray<{ lat: number; lng: number }>
 
 /** El orden de las clases: Comprar, Ajustar, No conviene. */
 const rangoClase = (c: ClaseMapa) => (c === "comprar" ? 0 : c === "ajustar" ? 1 : 2);
+
+// LO QUE NO CAMBIA AL MOVER EL MAPA, CALCULADO UNA VEZ (03-dic-2026, la fluidez del mapa): el orden de los deptos (antes se ordenaban
+// los ~8 mil visibles con localeCompare en cada dibujo) y las celdas de lejos (fijas al mundo). Se guardan por lista de deptos: una lista
+// nueva (otro filtro) se vuelve a calcular.
+const ORDENES = new WeakMap<readonly ItemCapa[], { medio: ItemCapa[]; cerca: ItemCapa[] }>();
+function ordenados(items: readonly ItemCapa[]): { medio: ItemCapa[]; cerca: ItemCapa[] } {
+  let o = ORDENES.get(items);
+  if (!o) {
+    o = {
+      // A media distancia: los rojos abajo y los azules arriba.
+      medio: [...items].sort((a, b) => rangoClase(b.clase) - rangoClase(a.clase) || a.id.localeCompare(b.id)),
+      // Cerca: Comprar, Ajustar y No conviene, y dentro de cada clase el de mejor puntaje primero.
+      cerca: [...items].sort((a, b) => rangoClase(a.clase) - rangoClase(b.clase) || (b.puntaje ?? -1) - (a.puntaje ?? -1) || a.id.localeCompare(b.id)),
+    };
+    ORDENES.set(items, o);
+  }
+  return o;
+}
+type Celda = { sLat: number; sLng: number; ids: string[]; uno: ItemCapa };
+const CELDAS = new WeakMap<readonly ItemCapa[], Map<string, Celda[]>>();
+function celdasLejos(items: readonly ItemCapa[], zoom: number, elegido: string | null): Celda[] {
+  let porZoom = CELDAS.get(items);
+  if (!porZoom) { porZoom = new Map(); CELDAS.set(items, porZoom); }
+  const clave = `${zoom}|${elegido ?? ""}`;
+  let lista = porZoom.get(clave);
+  if (!lista) {
+    const celdas = new Map<string, Celda>();
+    for (const it of items) {
+      if (it.id === elegido) continue;
+      const w = proyectar(it.lat, it.lng, zoom);
+      const k = `${Math.floor(w.x / CELDA_LEJOS_PX)}:${Math.floor(w.y / CELDA_LEJOS_PX)}`;
+      const c = celdas.get(k);
+      if (c) { c.sLat += it.lat; c.sLng += it.lng; c.ids.push(it.id); } else celdas.set(k, { sLat: it.lat, sLng: it.lng, ids: [it.id], uno: it });
+    }
+    lista = Array.from(celdas.values());
+    porZoom.set(clave, lista);
+  }
+  return lista;
+}
 
 /** Qué se tocó en (x, y): lo de más arriba primero. null si nada. */
 export function tocado(dibujos: readonly Dibujo[], x: number, y: number): Dibujo | null {
