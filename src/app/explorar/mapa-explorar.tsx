@@ -146,6 +146,12 @@ export type NumeradoMapa = { id: string; n: number; activo: boolean };
  *  las estaciones con su marcador (marcador-estacion.ts); los nombres con un halo para leerse sobre el mapa, y el de cada estación
  *  seguido de un círculo por cada una de sus líneas. */
 function pintarReferencias(ctx: CanvasRenderingContext2D, d: DibujoReferencias, claro: boolean, logo: HTMLImageElement | null, capa: "fondo" | "estaciones") {
+  relojSonda?.(`ref-${capa}<`);
+  try { pintarReferenciasCuerpo(ctx, d, claro, logo, capa); } finally { relojSonda?.(`ref-${capa}>`); }
+}
+/** El desglose de la sonda de medición (solo con ?medir-mapa=1): anota cuándo empieza y termina cada parte del dibujo. */
+let relojSonda: ((k: string) => void) | null = null;
+function pintarReferenciasCuerpo(ctx: CanvasRenderingContext2D, d: DibujoReferencias, claro: boolean, logo: HTMLImageElement | null, capa: "fondo" | "estaciones") {
   const tema = claro ? "claro" : "oscuro";
   // EN DOS CAPAS (26-nov-2026, centro saturado): el fondo (límites, líneas, nombres de comuna) va debajo de todos los pines; las
   // estaciones (logos y nombres) van encima de los puntos chicos y debajo de las etiquetas con precio y de los grupos.
@@ -204,6 +210,7 @@ function pintarNombre(ctx: CanvasRenderingContext2D, n: DibujoReferencias["nombr
 const esPuntoDeFondo = (d: Dibujo): boolean => d.tipo === "punto" && !d.elegido;
 
 function pintar(ctx: CanvasRenderingContext2D, dibujos: readonly Dibujo[], tema: TemaPin) {
+  relojSonda?.("pintar<");
   const circulo = (x: number, y: number, r: number, fondo: string, anillo: number) => {
     ctx.beginPath();
     ctx.arc(x, y, r + anillo, 0, Math.PI * 2);
@@ -247,6 +254,7 @@ function pintar(ctx: CanvasRenderingContext2D, dibujos: readonly Dibujo[], tema:
       ctx.fillText(d.texto, d.x, d.y + 0.5);
     }
   }
+  relojSonda?.("pintar>");
 }
 
 /** El margen del encuadre: 24 px, o, con la hoja de la asesoría encima, lo que tapa (los pines quedan en lo que se ve; 27-nov-2026).
@@ -367,7 +375,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       // LA SONDA DE MEDICIÓN (03-dic-2026, el salto de las capas al mover el mapa): solo con «?medir-mapa=1» en la dirección. Anota cuándo
       // pide dibujo Google y cuánto tarda cada dibujo, y deja a mano el mapa y los dibujos para medir si la capa va pegada al mapa.
       const sonda = new URLSearchParams(window.location.search).has("medir-mapa")
-        ? { draws: [] as number[], pintados: [] as Array<[number, number]>, ultimos: [] as Array<[number, number]>, map, proy: () => ov.getProjection?.(), lienzo, div: divRef.current, dibujos: () => dibujosRef.current }
+        ? { draws: [] as number[], pintados: [] as Array<[number, number]>, ultimos: [] as Array<[number, number]>, fases: [] as Array<Array<[string, number]>>, items: () => itemsRef.current, map, proy: () => ov.getProjection?.(), lienzo, div: divRef.current, dibujos: () => dibujosRef.current }
         : null;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       if (sonda) (window as any).__medirMapa = sonda;
@@ -398,7 +406,10 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       // EL DIBUJO: un cuadro por vez (el mapa avisa muchas veces por segundo mientras se arrastra).
       const pintarYa = () => {
         const t0 = performance.now();
-        pintarCuerpo();
+        const marcas: Array<[string, number]> = [];
+        if (sonda) relojSonda = (k) => { marcas.push([k, performance.now() - t0]); };
+        try { pintarCuerpo(); } finally { relojSonda = null; }
+        if (sonda && sonda.fases.length < 3000) { marcas.push(["fin", performance.now() - t0], ["n", dibujosRef.current.length], ["zoom", map.getZoom() ?? 0]); sonda.fases.push(marcas); }
         if (sonda) {
           const fila: [number, number] = [t0, performance.now() - t0];
           if (sonda.pintados.length < 5000) sonda.pintados.push(fila);
@@ -429,6 +440,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
           zoom, elegido: selRef.current, ancho, vista: { w, h },
           aPixel: (lat, lng) => { const p = proy.fromLatLngToContainerPixel(new g.maps.LatLng(lat, lng)); return { x: p.x, y: p.y }; },
         });
+        relojSonda?.("componer");
         // LAS CAPAS DE REFERENCIA, DEBAJO DE LOS PINES (26-nov-2026): se componen con los pines ya puestos (sus nombres les ceden el lugar)
         // y se piden recién después del primer dibujo con pines. No entran en el toque: `tocado` solo mira los dibujos de los pines.
         const refs = refsRef.current;
