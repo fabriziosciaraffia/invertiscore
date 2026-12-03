@@ -21,6 +21,8 @@
 //       caían en otra copia del mundo y la capa se corría cientos de píxeles (medido en el preview: 768 px a zoom 0). escalaDeVista,
 //       contra una proyección de prueba que repite el mundo como Google, cae donde mismo en zoom 0 a 22, cerca del antimeridiano y en
 //       ventanas de varios tamaños; y el mapa ubica el canvas con su `esquina`.
+//  12 · El tope al alejarse (03-dic-2026): el mapa no baja de ZOOM_MIN_MAPA, y con ese zoom el Gran Santiago (la caja de los deptos medida
+//       ese día, sin recortar) cabe con margen en un celular de 360 × 600 y en un notebook de 1366 × 500.
 // Verificado EN ROJO por mutación (acta al pie). Corre dentro del QUICK. 0 tokens, 0 lecturas.
 // Solo:  node --import tsx scripts/eval/golden/mapa-capa-pegada-catch-test.ts
 // ============================================================================
@@ -204,6 +206,19 @@ export async function runMapaCapaPegadaTier(): Promise<{ hard: number }> {
   }
   if (!/const escalaDe = \(proy: any, w: number, h: number\) => escalaDeVista\(proy, w, h, map\.getZoom\(\) \?\? 0, CENTRO_SANTIAGO,/.test(src)) F("11 · el mapa no saca la escala de escalaDeVista (con Santiago de referencia)");
   if ((src.match(/const esquina = esc\.esquina;/g) ?? []).length !== 2 || /fromLatLngToDivPixel\(esc\./.test(src)) F("11 · el canvas no se ubica con la esquina de escalaDeVista (al pintar y al correrse)");
+
+  // 12 · El tope al alejarse.
+  {
+    const mZ = src.match(/const ZOOM_MIN_MAPA = (\d+);/), zMin = mZ ? Number(mZ[1]) : NaN;
+    if (!mZ) F("12 · no encuentro ZOOM_MIN_MAPA: el instrumento no corrió");
+    else {
+      if (!/center: CENTRO_SANTIAGO, zoom: 11, minZoom: ZOOM_MIN_MAPA,/.test(src)) F("12 · el mapa no usa ZOOM_MIN_MAPA como zoom mínimo (se puede alejar hasta ver el mundo repetido)");
+      // La caja de los 18.844 deptos del 03-dic-2026, sin recortar. Con margen: cabe al menos 1,3 veces en cada pantalla.
+      const a = proyectar(-33.282, -70.798, zMin), b = proyectar(-33.632, -70.486, zMin), cw = b.x - a.x, ch = b.y - a.y;
+      for (const [w, h] of [[360, 600], [1366, 500]]) if (Math.min(w / cw, h / ch) < 1.3) F(`12 · con zoom ${zMin} el Gran Santiago no cabe con margen en ${w} × ${h}`);
+      if (zMin < 9) F("12 · el zoom mínimo deja ver mucho más que Santiago");
+    }
+  }
 
   // ACTA (03-dic-2026): verificado EN ROJO mutando el código que vigila; el resultado de cada mutación va en el reporte del arreglo.
   console.log(fallas.length ? fallas.map((f) => `  ✗ ${f}`).join("\n") : "  ✓ MAPA-CAPA-PEGADA verde");

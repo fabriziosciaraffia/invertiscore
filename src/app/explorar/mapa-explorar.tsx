@@ -28,6 +28,10 @@ import { proyectar } from "@/lib/explorar/explorar";
 import { escalaDeVista } from "@/lib/explorar/escala-mapa";
 
 const ZOOM_MAX_ENCUADRE = 15;
+/** EL TOPE AL ALEJARSE (03-dic-2026, decisión de Fabrizio): Franco cubre solo Santiago. Con zoom 10 entra todo el Gran Santiago (la caja
+ *  de los 18.844 deptos, sin recortar, cabe desde 10,66 en un celular de 360 × 600 y desde 10,71 en un notebook de 1366 × 500) con algo
+ *  de margen; más afuera se llegaba a ver el mundo repetido, donde tocar Santiago en otra copia elegía el grupo. */
+const ZOOM_MIN_MAPA = 10;
 /** EL CANVAS CON MARGEN (03-dic-2026, la fluidez del mapa): se pinta más grande que lo que se ve, con este margen a cada lado. Al arrastrar
  *  solo se corre; se vuelve a pintar al cambiar el zoom, al llegar al borde del margen o cuando cambian los datos. */
 export const MARGEN_LIENZO_PX = 256;
@@ -351,7 +355,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       if (!g?.maps?.Map) { cb.current.onEstado("fallo"); return; }
       window.clearTimeout(tope);
       const map = new g.maps.Map(divRef.current, {
-        center: CENTRO_SANTIAGO, zoom: 11, disableDefaultUI: true, zoomControl: !esTelefono(), zoomControlOptions: { position: g.maps.ControlPosition.RIGHT_CENTER }, clickableIcons: false,
+        center: CENTRO_SANTIAGO, zoom: 11, minZoom: ZOOM_MIN_MAPA, disableDefaultUI: true, zoomControl: !esTelefono(), zoomControlOptions: { position: g.maps.ControlPosition.RIGHT_CENTER }, clickableIcons: false,
         // SIN STREET VIEW NI PANTALLA COMPLETA (26-nov-2026), en el teléfono y en el PC: apagados de forma explícita, en el mapa y en la
         // vista de calle que Google le monta adentro (su botón de pantalla completa vivía escondido en el DOM).
         streetViewControl: false, fullscreenControl: false, mapTypeControl: false,
