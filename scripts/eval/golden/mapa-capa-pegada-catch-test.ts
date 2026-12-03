@@ -14,13 +14,16 @@
 //   7 · El toque resta dónde quedó la esquina del canvas (los dibujos están en píxeles del canvas).
 //   8 · El orden de los deptos no depende del orden en que llegan (se ordena una vez por lista, no en cada dibujo).
 //   9 · La grilla de los nombres responde lo mismo que recorrer todas las cajas.
+//  10 · Tercera vuelta (bajo 16 ms): la capa proyecta desde el lugar de cada depto en el mundo ya calculado (`lineal`, la misma cuenta que
+//       aPixel) y da el mismo dibujo; las cifras puestas van en una grilla que responde lo mismo que preguntarle a cada una; y los anchos
+//       de las cifras se guardan entre dibujos solo con las fuentes cargadas.
 // Verificado EN ROJO por mutación (acta al pie). Corre dentro del QUICK. 0 tokens, 0 lecturas.
 // Solo:  node --import tsx scripts/eval/golden/mapa-capa-pegada-catch-test.ts
 // ============================================================================
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sinComentarios } from "./lectura-paginada-catch-test";
-import { componerCapa, type ItemCapa } from "../../../src/lib/explorar/capa-canvas";
+import { componerCapa, GrillaEtiquetas, type ItemCapa } from "../../../src/lib/explorar/capa-canvas";
 import { choca, GrillaCajas } from "../../../src/lib/explorar/capas-referencia";
 import { proyectar } from "../../../src/lib/explorar/explorar";
 
@@ -116,6 +119,46 @@ export async function runMapaCapaPegadaTier(): Promise<{ hard: number }> {
     if (distintas) F(`9 · la grilla de los nombres responde distinto que recorrer todas las cajas en ${distintas} de 3.000 preguntas`);
     if (si === 0 || si === 3000) F("9 · la prueba de la grilla no tiene choques y no-choques: el instrumento no corrió");
   }
+
+  // 10 · Con `lineal` el dibujo es el mismo que con aPixel (lejos, a media distancia y cerca; con y sin elegido), y el mapa le pasa la
+  //      misma cuenta que a aPixel.
+  {
+    const items: ItemCapa[] = [];
+    let semilla = 23;
+    const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647; };
+    for (let i = 0; i < 1500; i++) items.push({ id: `l${String(i).padStart(4, "0")}`, lat: -33.44 + (azar() - 0.5) * 0.03, lng: -70.64 + (azar() - 0.5) * 0.04, clase: (["comprar", "ajustar", "no"] as const)[i % 3], texto: `UF ${2000 + (i % 400)}`, puntaje: i % 7 ? 30 + (i % 60) : null } as ItemCapa);
+    const m0 = proyectar(-33.43, -70.66, 0);
+    let dibujaron = 0;
+    for (const zoom of [12, 14, 16, 17]) for (const elegido of [null, items[3].id]) {
+      const k = 2 ** zoom, lineal = { ax: k, ay: k, mx: m0.x, my: m0.y, dx: 40, dy: 30 };
+      const aPixel = (lat: number, lng: number) => { const m = proyectar(lat, lng, 0); return { x: k * (m.x - m0.x) + 40, y: k * (m.y - m0.y) + 30 }; };
+      const o = { zoom, elegido, ancho: (t: string) => t.length * 7, vista: { w: 1300, h: 760 }, aPixel };
+      const a = componerCapa(items, o), b = componerCapa(items, { ...o, lineal });
+      if (JSON.stringify(a) !== JSON.stringify(b)) F(`10 · a zoom ${zoom}${elegido ? " con elegido" : ""} la capa con la cuenta ya calculada (lineal) dibuja distinto que con aPixel`);
+      dibujaron += a.length;
+      if (zoom >= 16 && !a.some((d) => d.tipo === "etiqueta")) F(`10 · a zoom ${zoom} la prueba no pone cifras: el instrumento no corrió`);
+      if (zoom === 16 && !a.some((d) => d.tipo === "punto")) F(`10 · a zoom ${zoom} la prueba no tiene cifras que chocan: el instrumento no corrió`);
+    }
+    if (dibujaron < 300) F("10 · la prueba de lineal no dibuja casi nada: el instrumento no corrió");
+  }
+  {
+    // La grilla de las cifras: 1.200 cifras puestas al azar y 4.000 preguntas, contra preguntarle a cada una.
+    let semilla = 31;
+    const azar = () => { semilla = (semilla * 16807) % 2147483647; return semilla / 2147483647; };
+    const et = () => ({ x: azar() * 1500 - 50, y: azar() * 900 - 50, w: 30 + azar() * 140, h: 18 + azar() * 16 });
+    const puestas = Array.from({ length: 1200 }, et), g = new GrillaEtiquetas();
+    for (const e of puestas) g.push(e);
+    let distintas = 0, si = 0;
+    for (let i = 0; i < 4000; i++) {
+      const e = et(), uno = puestas.some((q) => Math.abs(q.x - e.x) * 2 < q.w + e.w && Math.abs(q.y - e.y) * 2 < q.h + e.h);
+      if (uno) si++;
+      if (g.choca(e) !== uno) distintas++;
+    }
+    if (distintas) F(`10 · la grilla de las cifras responde distinto que preguntarle a cada una en ${distintas} de 4.000 preguntas`);
+    if (si === 0 || si === 4000) F("10 · la prueba de la grilla de cifras no tiene choques y no-choques: el instrumento no corrió");
+  }
+  if (!/aPixel, lineal: \{ ax: esc\.ax, ay: esc\.ay, mx: esc\.mx, my: esc\.my, dx: margen, dy: margen \},/.test(cuerpoDib)) F("10 · el mapa no le pasa a la capa la cuenta ya calculada, o no es la misma que aPixel");
+  if (!/const anchos = fuentesListas \? anchosPin : new Map<string, number>\(\);/.test(cuerpoDib) || !/const fuentesListas = typeof document !== "undefined" && document\.fonts\?\.status === "loaded";/.test(cuerpoDib)) F("10 · los anchos de las cifras se guardan entre dibujos sin esperar las fuentes (o no se guardan)");
 
   // ACTA (03-dic-2026): verificado EN ROJO mutando el código que vigila; el resultado de cada mutación va en el reporte del arreglo.
   console.log(fallas.length ? fallas.map((f) => `  ✗ ${f}`).join("\n") : "  ✓ MAPA-CAPA-PEGADA verde");

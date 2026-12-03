@@ -37,9 +37,26 @@ export type Dibujo =
   | { tipo: "punto"; x: number; y: number; id: string; clase: ClaseMapa; elegido: boolean; r?: number }
   | { tipo: "etiqueta"; x: number; y: number; w: number; h: number; id: string; clase: ClaseMapa; texto: string; elegido: boolean };
 
-/** Lo que dibuja la capa, en orden (de abajo hacia arriba). `aPixel` lleva lat/lng a píxeles del contenedor; `ancho` mide un texto. */
-export function componerCapa(items: readonly ItemCapa[], o: { zoom: number; elegido: string | null; aPixel: (lat: number, lng: number) => { x: number; y: number }; ancho: (texto: string) => number; vista: { w: number; h: number } }): Dibujo[] {
+/** La proyección lineal de lo que se ve: un punto del mundo a zoom 0 (`proyectar(lat, lng, 0)`) cae en
+ *  (ax · (x − mx) + dx, ay · (y − my) + dy) píxeles. Es la misma cuenta que el `aPixel` del mapa, escrita como números para no pasar
+ *  cada depto por una función. */
+export interface Lineal { ax: number; ay: number; mx: number; my: number; dx: number; dy: number }
+
+/** Lo que dibuja la capa, en orden (de abajo hacia arriba). `aPixel` lleva lat/lng a píxeles del contenedor; `ancho` mide un texto.
+ *  Con `lineal` (la misma cuenta que `aPixel`), los deptos se proyectan desde su lugar en el mundo ya calculado (LA FLUIDEZ, 03-dic-2026). */
+export function componerCapa(items: readonly ItemCapa[], o: { zoom: number; elegido: string | null; aPixel: (lat: number, lng: number) => { x: number; y: number }; ancho: (texto: string) => number; vista: { w: number; h: number }; lineal?: Lineal }): Dibujo[] {
   const dentro = (x: number, y: number) => x > -60 && y > -30 && x < o.vista.w + 60 && y < o.vista.h + 30;
+  // Los deptos de una lista ordenada que caen dentro de lo que se ve, con su píxel; sin el elegido. Un solo recorrido, sin listas de paso.
+  const visibles = (lista: readonly ItemCapa[], mundo: Float64Array, cada: (it: ItemCapa, x: number, y: number) => void) => {
+    const L = o.lineal;
+    for (let i = 0; i < lista.length; i++) {
+      const it = lista[i];
+      if (it.id === o.elegido) continue;
+      let x: number, y: number;
+      if (L) { x = L.ax * (mundo[2 * i] - L.mx) + L.dx; y = L.ay * (mundo[2 * i + 1] - L.my) + L.dy; } else { const p = o.aPixel(it.lat, it.lng); x = p.x; y = p.y; }
+      if (dentro(x, y)) cada(it, x, y);
+    }
+  };
   const etiqueta = (it: ItemCapa, x: number, y: number, elegido: boolean): Dibujo & { tipo: "etiqueta" } => {
     const w = Math.ceil(o.ancho(it.texto)) + PADDING_ETIQUETA * 2;
     return { tipo: "etiqueta", x, y, w, h: ALTO_ETIQUETA, id: it.id, clase: it.clase, texto: it.texto, elegido };
@@ -50,11 +67,8 @@ export function componerCapa(items: readonly ItemCapa[], o: { zoom: number; eleg
   if (o.zoom >= ZOOM_PUNTOS && o.zoom < ZOOM_CIFRAS) {
     // A MEDIA DISTANCIA: cada depto, un punto de su color, sin precio. Los rojos abajo y los azules arriba: se ve dónde hay Comprar.
     // El orden se calcula una vez por lista de deptos (ordenados): filtrar después de ordenar deja el mismo orden que ordenar después.
-    const puntos = ordenados(items).medio
-      .filter((it) => it.id !== o.elegido)
-      .map((it) => ({ it, p: o.aPixel(it.lat, it.lng) }))
-      .filter(({ p }) => dentro(p.x, p.y));
-    out.push(...puntos.map(({ it, p }): Dibujo => ({ tipo: "punto", x: p.x, y: p.y, id: it.id, clase: it.clase, elegido: false, r: RADIO_PUNTO_MEDIO })));
+    const ord = ordenados(items);
+    visibles(ord.medio, ord.mundoMedio, (it, x, y) => { out.push({ tipo: "punto", x, y, id: it.id, clase: it.clase, elegido: false, r: RADIO_PUNTO_MEDIO }); });
   } else if (o.zoom < ZOOM_PUNTOS) {
     // LEJOS: celdas en la proyección del mapa (fijas al mundo, no a la pantalla: un grupo no salta al mover el mapa).
     // Las celdas no dependen de lo que se ve: se arman una vez por lista de deptos, zoom y elegido (celdasLejos).
@@ -74,21 +88,20 @@ export function componerCapa(items: readonly ItemCapa[], o: { zoom: number; eleg
   } else {
     // CERCA: cifras. LA ETIQUETA VA PRIMERO PARA COMPRAR, DESPUÉS PARA AJUSTAR (26-nov-2026), y dentro de cada clase para el de mejor
     // puntaje; los No conviene llevan su precio solo si queda espacio. Si chocan, el otro queda como punto (todos siguen apareciendo).
-    const orden = ordenados(items).cerca
-      .filter((it) => it.id !== o.elegido)
-      .map((it) => ({ it, p: o.aPixel(it.lat, it.lng) }))
-      .filter(({ p }) => dentro(p.x, p.y));
+    const ord = ordenados(items);
     const puestas: Array<Dibujo & { tipo: "etiqueta" }> = [];
-    const choca = (e: { x: number; y: number; w: number; h: number }) => puestas.some((q) => Math.abs(q.x - e.x) * 2 < q.w + e.w && Math.abs(q.y - e.y) * 2 < q.h + e.h);
+    // Las etiquetas puestas, en una grilla: cada una pregunta solo a las de sus celdas (antes, a todas las puestas una por una).
+    const grilla = new GrillaEtiquetas();
+    const poner = (e: Dibujo & { tipo: "etiqueta" }) => { puestas.push(e); grilla.push(e); };
     // El elegido reserva su lugar primero (se dibuja al final, encima).
     const eSel = sel ? etiqueta(sel, o.aPixel(sel.lat, sel.lng).x, o.aPixel(sel.lat, sel.lng).y, true) : null;
-    if (eSel) puestas.push(eSel);
+    if (eSel) poner(eSel);
     const puntos: Dibujo[] = [];
-    for (const { it, p } of orden) {
-      const e = etiqueta(it, p.x, p.y, false);
-      if (choca(e)) puntos.push({ tipo: "punto", x: p.x, y: p.y, id: it.id, clase: it.clase, elegido: false });
-      else puestas.push(e);
-    }
+    visibles(ord.cerca, ord.mundoCerca, (it, x, y) => {
+      const e = etiqueta(it, x, y, false);
+      if (grilla.choca(e)) puntos.push({ tipo: "punto", x, y, id: it.id, clase: it.clase, elegido: false });
+      else poner(e);
+    });
     // Los puntos, con los rojos abajo; las etiquetas encima.
     puntos.sort((a, b) => rangoClase((b as { clase: ClaseMapa }).clase) - rangoClase((a as { clase: ClaseMapa }).clase));
     out.push(...puntos, ...puestas.filter((e) => !e.elegido));
@@ -115,19 +128,52 @@ const rangoClase = (c: ClaseMapa) => (c === "comprar" ? 0 : c === "ajustar" ? 1 
 // LO QUE NO CAMBIA AL MOVER EL MAPA, CALCULADO UNA VEZ (03-dic-2026, la fluidez del mapa): el orden de los deptos (antes se ordenaban
 // los ~8 mil visibles con localeCompare en cada dibujo) y las celdas de lejos (fijas al mundo). Se guardan por lista de deptos: una lista
 // nueva (otro filtro) se vuelve a calcular.
-const ORDENES = new WeakMap<readonly ItemCapa[], { medio: ItemCapa[]; cerca: ItemCapa[] }>();
-function ordenados(items: readonly ItemCapa[]): { medio: ItemCapa[]; cerca: ItemCapa[] } {
+// Junto con cada orden va el lugar de cada depto en el mundo a zoom 0 (x, y alternados), para proyectarlo con una multiplicación.
+type Ordenes = { medio: ItemCapa[]; cerca: ItemCapa[]; mundoMedio: Float64Array; mundoCerca: Float64Array };
+const ORDENES = new WeakMap<readonly ItemCapa[], Ordenes>();
+const mundoDe = (lista: readonly ItemCapa[]): Float64Array => {
+  const m = new Float64Array(lista.length * 2);
+  lista.forEach((it, i) => { const p = proyectar(it.lat, it.lng, 0); m[2 * i] = p.x; m[2 * i + 1] = p.y; });
+  return m;
+};
+function ordenados(items: readonly ItemCapa[]): Ordenes {
   let o = ORDENES.get(items);
   if (!o) {
-    o = {
-      // A media distancia: los rojos abajo y los azules arriba.
-      medio: [...items].sort((a, b) => rangoClase(b.clase) - rangoClase(a.clase) || a.id.localeCompare(b.id)),
-      // Cerca: Comprar, Ajustar y No conviene, y dentro de cada clase el de mejor puntaje primero.
-      cerca: [...items].sort((a, b) => rangoClase(a.clase) - rangoClase(b.clase) || (b.puntaje ?? -1) - (a.puntaje ?? -1) || a.id.localeCompare(b.id)),
-    };
+    // A media distancia: los rojos abajo y los azules arriba.
+    const medio = [...items].sort((a, b) => rangoClase(b.clase) - rangoClase(a.clase) || a.id.localeCompare(b.id));
+    // Cerca: Comprar, Ajustar y No conviene, y dentro de cada clase el de mejor puntaje primero.
+    const cerca = [...items].sort((a, b) => rangoClase(a.clase) - rangoClase(b.clase) || (b.puntaje ?? -1) - (a.puntaje ?? -1) || a.id.localeCompare(b.id));
+    o = { medio, cerca, mundoMedio: mundoDe(medio), mundoCerca: mundoDe(cerca) };
     ORDENES.set(items, o);
   }
   return o;
+}
+
+type CajaCentro = { x: number; y: number; w: number; h: number };
+/** Las etiquetas puestas, en celdas de 64 px según su centro. `choca` responde lo mismo que preguntarle a cada puesta (mismo criterio:
+ *  los centros más cerca que la mitad de la suma de los anchos y de los altos). Exportada para la prueba. */
+export class GrillaEtiquetas {
+  private celdas = new Map<number, CajaCentro[]>();
+  private anchoMax = 0;
+  private altoMax = 0;
+  push(e: CajaCentro) {
+    const k = Math.floor(e.x / 64) * 100003 + Math.floor(e.y / 64);
+    const l = this.celdas.get(k);
+    if (l) l.push(e); else this.celdas.set(k, [e]);
+    if (e.w > this.anchoMax) this.anchoMax = e.w;
+    if (e.h > this.altoMax) this.altoMax = e.h;
+  }
+  choca(e: CajaCentro): boolean {
+    // Una puesta que choca tiene el centro a menos de (su ancho + el de e) / 2: basta mirar las celdas a esa distancia, con el ancho y el
+    // alto más grandes que se han puesto.
+    const rx = (this.anchoMax + e.w) / 2, ry = (this.altoMax + e.h) / 2;
+    const i0 = Math.floor((e.x - rx) / 64), i1 = Math.floor((e.x + rx) / 64), j0 = Math.floor((e.y - ry) / 64), j1 = Math.floor((e.y + ry) / 64);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const l = this.celdas.get(i * 100003 + j);
+      if (l) for (const q of l) if (Math.abs(q.x - e.x) * 2 < q.w + e.w && Math.abs(q.y - e.y) * 2 < q.h + e.h) return true;
+    }
+    return false;
+  }
 }
 type Celda = { sLat: number; sLng: number; ids: string[]; uno: ItemCapa };
 const CELDAS = new WeakMap<readonly ItemCapa[], Map<string, Celda[]>>();

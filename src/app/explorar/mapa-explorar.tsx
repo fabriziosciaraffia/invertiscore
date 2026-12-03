@@ -424,6 +424,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
       };
       // Lo pintado: la escala, dónde cae en el mundo el borde del canvas y qué parte cubre. `origen`: dónde está hoy la esquina del canvas,
       // en píxeles de lo que se ve (el toque resta eso para comparar con los dibujos, que quedaron en píxeles del canvas).
+      const anchosPin = new Map<string, number>();
       let pintada: { ax: number; ay: number; ox: number; oy: number; wc: number; hc: number; w: number; h: number; margen: number } | null = null;
       let origen = { x: 0, y: 0 };
       const mismaEscala = (a: number, b: number) => Math.abs(a / b - 1) < 1e-7;
@@ -484,10 +485,13 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, wc, hc);
         ctx.font = FUENTE_PIN;
-        const anchos = new Map<string, number>();
+        // Los anchos de las cifras se guardan entre dibujos (medir ~2 mil textos por dibujo se llevaba varios ms), pero solo con las fuentes
+        // ya cargadas: un ancho medido con la fuente de reemplazo dejaría las etiquetas de otro tamaño.
+        const fuentesListas = typeof document !== "undefined" && document.fonts?.status === "loaded";
+        const anchos = fuentesListas ? anchosPin : new Map<string, number>();
         const ancho = (t: string) => { let a = anchos.get(t); if (a == null) { a = ctx.measureText(t).width; anchos.set(t, a); } return a; };
         const dibujos = componerCapa(itemsRef.current, {
-          zoom, elegido: selRef.current, ancho, vista, aPixel,
+          zoom, elegido: selRef.current, ancho, vista, aPixel, lineal: { ax: esc.ax, ay: esc.ay, mx: esc.mx, my: esc.my, dx: margen, dy: margen },
         });
         relojSonda?.("componer");
         // LAS CAPAS DE REFERENCIA, DEBAJO DE LOS PINES (26-nov-2026): se componen con los pines ya puestos (sus nombres les ceden el lugar)
