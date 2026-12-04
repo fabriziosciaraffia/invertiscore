@@ -47,7 +47,7 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
     let rota = fin.stop_reason === "max_tokens";
     try { json = JSON.parse(texto); } catch { rota = true; json = { fila: "ninguna", respuesta: "", entendido: null }; }
     json.respuesta = String(json.respuesta ?? "").trim();
-    fallas = rota ? [JSON_CORTADO] : json.respuesta ? controlesDuda(json.respuesta) : [];
+    fallas = rota ? [JSON_CORTADO] : json.respuesta ? controlesDuda(json.respuesta, p.pregunta) : [];
     if (!fallas.length || intentos > 1) break;
     if (Date.now() - inicio + ultimaMs > p.plazoMs) break;
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${fallas.join(" ")} Mismo formato JSON.` });

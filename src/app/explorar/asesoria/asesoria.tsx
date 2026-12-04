@@ -514,7 +514,13 @@ export function Asesoria(p: {
     const fondo = h.scrollHeight - h.clientHeight;
     const yo = cv.revelando ? Array.from(h.querySelectorAll<HTMLElement>('[data-asesoria="conversa-yo"]')).pop() : undefined;
     const arribaDe = (el: HTMLElement, margen: number) => el.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - margen;
-    let tope = yo ? arribaDe(yo, 8) : Infinity;
+    // Terminado el turno (segunda prueba de Fabrizio, 04-dic-2026, punto 6): las opciones aparecen abajo y el hilo se achica; lo que baja
+    // el hilo es el PRINCIPIO de la respuesta de Franco (el primer mensaje después del de la persona), para que se lea entera sobre las
+    // opciones. Si la respuesta no cabe, se ve desde su comienzo y no desde su final.
+    const burbujas = Array.from(h.querySelectorAll<HTMLElement>('[data-asesoria="conversa-yo"], [data-asesoria="conversa-franco"], [data-asesoria="conversa-duda"], [data-asesoria="conversa-tarjeta"]'));
+    const iYo = burbujas.map((x) => x.getAttribute("data-asesoria")).lastIndexOf("conversa-yo");
+    const respuesta = !cv.revelando && iYo >= 0 ? burbujas[iYo + 1] : undefined;
+    let tope = yo ? arribaDe(yo, 8) : respuesta ? arribaDe(respuesta, 8) : Infinity;
     // En el computador, cuando lo último que dijo Franco trajo los 3, el panel se ve desde el primero (no el final del hilo).
     const panel = esPC && ultimoConTres ? h.querySelector<HTMLElement>('[data-asesoria="tres-panel"]') : null;
     if (panel) tope = Math.min(tope, arribaDe(panel, 12));

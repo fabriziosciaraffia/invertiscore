@@ -1,6 +1,6 @@
 {
  "id": "P1",
- "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece verlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Lo quieres ver?», sin repetir el conteo",
+ "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece verlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Quieres ver el de Pedro de Valdivia?», sin repetir el conteo",
  "turnos": [
   {
    "hace": {
@@ -84,7 +84,7 @@
      "ver:ll-01"
     ],
     "texto": [
-     "¿Lo quieres ver?"
+     "¿Quieres ver el de Pedro de Valdivia?"
     ],
     "no_texto": [
      "te alcanza 1"

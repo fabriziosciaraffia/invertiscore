@@ -23,6 +23,9 @@ import { MAX_IDS_COMANDO, type Comando, type FiltroZona, type LugarVista } from 
 export const RADIO_ESTACION_M = METRO_MAX_M;
 /** Bajo esto, la zona tiene «pocos» y Franco mira una vecina. */
 export const UMBRAL_POCOS = 3;
+/** Desde cuántos que le alcanzan Franco ofrece «los 3» (segunda prueba de Fabrizio, 04-dic-2026, punto 4): con 5 o menos los muestra
+ *  todos y propone el que miraría primero, con su razón. */
+export const UMBRAL_TRES = 6;
 /** Mínimo de deptos para decir lo que rinde el típico de una zona. */
 export const MIN_RINDE_ZONA = 8;
 export const PASO_RINDE_PROPONER = 0.3;

@@ -59,6 +59,14 @@ export const textoDelMonto = (valor: string, unidad: "$" | "UF" | null): string 
 /** Un mensaje del hilo: lo que dijo la persona, lo que dijo Franco (texto o tarjeta) o el aviso de que no respondió. */
 export type MensajeHilo = { id: number; quien: "yo"; texto: string } | { id: number; quien: "franco"; m: MensajeFranco; conTres?: boolean } | { id: number; quien: "error"; texto: string };
 
+/** AL VOLVER DE ABRIR UN DEPTO (segunda prueba de Fabrizio, 04-dic-2026, punto 7): la pregunta que quedó pendiente sobre otra cosa se
+ *  retira, para que no quede «Ya abriste el de Manuel Montt» colgando bajo una pregunta de otro tema. Sale el último mensaje de Franco si
+ *  es texto y nadie le contestó; la tarjeta del tope y el mensaje que trajo los 3 se quedan. Lo fija el tier FRANCO-BASE §9. */
+export function sinPreguntaPendiente(hilo: readonly MensajeHilo[]): MensajeHilo[] {
+  const u = hilo[hilo.length - 1];
+  return u && u.quien === "franco" && u.m.tipo === "texto" && !u.conTres ? hilo.slice(0, -1) : [...hilo];
+}
+
 interface Guardado { estado: EstadoConversacion | null; hilo: MensajeHilo[]; opciones: Opcion[]; campo: ClaveDato | null; esperaMapa: boolean; puntoMuertoS: number; contacto: boolean }
 const VACIO: Guardado = { estado: null, hilo: [], opciones: [{ id: "empezar", texto: CONVERSA_COPY.empezar }], campo: null, esperaMapa: false, puntoMuertoS: PUNTO_MUERTO_S_POR_DEFECTO, contacto: false };
 
@@ -112,7 +120,9 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       const nuevos: MensajeHilo[] = d.mensajes.map((m, i) => ({ id: idRef.current++, quien: "franco", m, ...(conTres && i === d.mensajes.length - 1 ? { conTres: true } : {}) }));
       // «Nada» (movió el mapa, abrió una tarjeta, un punto muerto sin propuesta): quedan en pantalla las opciones y el campo de antes.
       const sigue = d.nada ? { opciones: antes.opciones, campo: antes.campo } : { opciones: d.opciones, campo: d.campo };
-      guardar({ estado: d.estado, hilo: [...conMio.hilo, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto });
+      // Volvió de abrir un depto y Franco lo dice: la pregunta que había quedado pendiente se retira (punto 7).
+      const base = ev.tipo === "abrio" && nuevos.length > 0 && (antes.estado?.preguntaAbierta != null || antes.opciones.length > 0) ? sinPreguntaPendiente(conMio.hilo) : conMio.hilo;
+      guardar({ estado: d.estado, hilo: [...base, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto });
       if (nuevos.length) {
         setArmado(true);
         const plan = planTurno(d.mensajes.map(piezaDe), { esperaMs: performance.now() - t0, modelo: d.mensajes.some((m) => m.tipo === "texto" && m.duda), quieto: sinMovimiento() });
@@ -211,7 +221,7 @@ export function MensajeConversa({ x, palabras = null, alCompletar }: { x: Mensaj
   if (x.quien === "yo") return <p className="as-bu" data-asesoria="conversa-yo">{x.texto}</p>;
   if (x.quien === "error") return <p className="as-bf" data-asesoria="conversa-error">{x.texto}</p>;
   // La tarjeta no se tipea: entra con un movimiento suave (as-entra).
-  if (x.m.tipo === "tarjeta") return <div className="as-entra"><TarjetaTope m={x.m} /></div>;
+  if (x.m.tipo === "tarjeta") return <div className="as-entra" data-asesoria="conversa-tarjeta"><TarjetaTope m={x.m} /></div>;
   const texto = x.m.texto.replace(/(\d) %/g, "$1 %");
   const aMedias = palabras != null;
   return (

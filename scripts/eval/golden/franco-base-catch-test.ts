@@ -47,7 +47,7 @@ import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franc
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 import { RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
 import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
-import { sinTecladoSinToque } from "../../../src/app/explorar/asesoria/conversacion";
+import { sinPreguntaPendiente, sinTecladoSinToque, type MensajeHilo } from "../../../src/app/explorar/asesoria/conversacion";
 import { anotarAbrio, borrarAbrio, CLAVE_ABRIO, CLAVE_CONVERSACION, leerAbrio } from "../../../src/app/explorar/asesoria/abrio";
 
 const RAIZ = join(__dirname, "../../..");
@@ -138,7 +138,7 @@ export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
 }
 
 /** Los cierres que entregan a la pantalla (los 3, el mapa, la hoja, el depto): no necesitan pregunta. Lista cerrada a propósito. */
-const ENTREGAS = new Set(["tres", "tres_sin_tope", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "despedida"]);
+const ENTREGAS = new Set(["tres", "tres_sin_tope", "explica_tres", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "despedida"]);
 /** «1» con el verbo en plural (punto 6): «te alcanzan 1», «hay 1 que convienen», «quedan 1», «convienen 1». */
 export const PLURAL_CON_UNO = /\b(te alcanzan|convienen|quedan|rinden) 1\b|\b1 que (convienen|te alcanzan|rinden)\b/i;
 
@@ -252,7 +252,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 39 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 41 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -287,7 +287,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    if (gs.length !== 39) F(`§2 · hay ${gs.length} guiones; son 39 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 41) F(`§2 · hay ${gs.length} guiones; son 41 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -305,6 +305,18 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         if (JSON.stringify(p.antes) !== JSON.stringify(i === 0 ? estadoInicial() : pasos[i - 1].despues)) F(`${g.id} t${i + 1} · decidir tocó el estado de entrada`);
         if (t.espera) { chequearEspera(g, i, p, t.espera, F); turnosChequeados++; }
         else if (!t.previo) F(`${g.id} t${i + 1} · turno sin «espera» ni «previo»`);
+        // LO PROPIO SE EXPLICA (segunda prueba de Fabrizio, 04-dic-2026, punto 2): en todo turno donde Franco dejó algo propuesto (los 3,
+        // un depto, el que abrió), «¿por qué ese?» y «¿por qué esos?» los contesta el código con la razón de la propuesta: nunca el modelo,
+        // nunca «dejé tu pregunta anotada para el equipo», y la pregunta abierta y sus opciones quedan como estaban.
+        const d0 = p.despues, pa0 = d0.preguntaAbierta;
+        const propuso = (pa0?.tipo === "propuesta" && pa0.peldano >= 3) || d0.mirando.tres.length > 0 || !!d0.mirando.deptoAbierto;
+        if (propuso) for (const q of ["¿por qué ese?", "¿y por qué esos?", "por qué lo eliges"]) {
+          const { decision: r, estado: e1 } = decidir(d0, { tipo: "dice", texto: q }, ctxDe(g));
+          const ps = ids(r);
+          if (r.modelo || ps.includes("duda") || !ps.some((x) => x.startsWith("explica_"))) F(`${g.id} t${i + 1} · «${q}» sobre lo que Franco acaba de proponer no lo explica el código: [${ps.join(" + ")}]`);
+          else if (JSON.stringify(r.opciones) !== JSON.stringify(d0.opciones) || JSON.stringify(e1.preguntaAbierta) !== JSON.stringify(pa0)) F(`${g.id} t${i + 1} · explicar «${q}» cambió la pregunta abierta o sus opciones`);
+          else if (/anotad|no tengo una respuesta firme/i.test(textoDecision(r, d0.turno + 1))) F(`${g.id} t${i + 1} · «${q}»: Franco no sabe explicar lo que propuso`);
+        }
       });
       // El modelo, solo donde hay una duda: una llamada en C2 y una en K20 (las dudas), cero en el resto.
       const llamadas = pasos.filter((p) => p.decision.modelo).length;
@@ -350,7 +362,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     // ── §6 · la voz ──
     // Con 1 (punto 6): toda plantilla dibujada con n = 1 va en singular. Y las dos listas de pasos (decidir y plantillas) son la misma.
     for (const [id, pl] of Object.entries(PLANTILLAS)) {
-      if (id === "guion" || id === "reencauce") continue;
+      // «Los 3» y su porqué solo existen desde UMBRAL_TRES (6) que le alcanzan: nunca se dibujan con 1.
+      if (id === "guion" || id === "reencauce" || id === "proponer_3" || id === "explica_tres_antes") continue;
       pl.variantes.forEach((fn: (d: Record<string, unknown>) => string, v: number) => { const t = fn({ ...muestraDatos(), n: 1 }); if (PLURAL_CON_UNO.test(t)) F(`§6 · ${id} (variante ${v + 1}) con 1 va en plural: «${t}»`); });
     }
     {
@@ -482,6 +495,15 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       [Array(70).fill("palabra").join(" "), true], ["Con boletas, el banco cuenta el 70 % de lo que recibes.", false], ["Lo habitual es que el banco financie el 80 %.", false]] as const) {
       if ((controlesDuda(t).length > 0) !== debe) F(`§8 · los controles de la duda ${debe ? "dejan pasar" : "frenan"} «${t.slice(0, 60)}»`);
     }
+    // Segunda prueba de Fabrizio (04-dic-2026, puntos 3 y 5): nunca «tirarte una lista», lo que Franco muestra conviene (nunca «los que más se
+    // acercan a convenir»), y los créditos solo si la persona pregunta por ellos.
+    for (const [t, q, debe] of [["Prefiero no tirarte una lista larga.", "muéstrame todos", true], ["Son los que más se acercan a convenir en Ñuñoa.", "y en Ñuñoa?", true],
+      ["Ver cada depto usa un crédito y te quedan 2.", "¿es buen momento para comprar?", true], ["Ver cada depto usa un crédito y te quedan 2.", "¿cuánto cuesta ver uno?", false],
+      ["En Ñuñoa el depto típico rinde 6,1 % al año.", "¿y Ñuñoa rinde bien?", false]] as const) {
+      if ((controlesDuda(t, q).length > 0) !== debe) F(`§8 · los controles de la duda ${debe ? "dejan pasar" : "frenan"} «${t.slice(0, 60)}» (a «${q}»)`);
+    }
+    if (!/nunca para algo que Franco acaba de decir o proponer/.test(REGLAS_DUDA) || !/Hablar de créditos[^\n]*salvo que la persona pregunte/.test(REGLAS_DUDA)) F("§8 · el prompt de la duda no dice que lo propio se explica ni que los créditos solo si los pregunta");
+    if (!/controlesDuda\(json\.respuesta, p\.pregunta\)/.test(leer("src/lib/franco-conversa/turno-duda.ts"))) F("§8 · la duda no le pasa la pregunta a sus controles (los créditos sin preguntar no se frenan)");
     const v = variableDuda({ e: pasosC1[4].despues, despues: "¿Qué edad tienes?", pregunta: "¿da lo mismo?" });
     if (!/LO QUE FRANCO DICE DESPUÉS DE TI[^\n]*¿Qué edad tienes\?/.test(v) || !/Le alcanza para deptos de hasta UF/.test(v)) F("§8 · el modelo no sabe lo que Franco dice después ni el tope que ya dio");
 
@@ -567,7 +589,19 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     // Las opciones y el campo aparecen cuando termina el texto; el último mensaje de la persona queda a la vista.
     if (!/const opsVisibles = cv\.revelando \? \[\] : opsConversa;/.test(asT) || !/const campoVisible = cv\.revelando \? null : cv\.campo;/.test(asT)) F("§9 · las opciones aparecen antes de que termine el texto");
     if (!/<FilaOpciones ops=\{opsVisibles\}/.test(asT) || /<FilaOpciones ops=\{opsConversa\}/.test(asT)) F("§9 · alguna fila de opciones de la conversación no espera el texto");
-    if (!/let tope = yo \? arribaDe\(yo, 8\) : Infinity;/.test(asT) || !/h\.scrollTop = Math\.max\(0, Math\.min\(fondo, tope\)\);/.test(asT)) F("§9 · mientras Franco contesta, el hilo baja tanto que el mensaje de la persona sale de la vista");
+    if (!/let tope = yo \? arribaDe\(yo, 8\) : respuesta \? arribaDe\(respuesta, 8\) : Infinity;/.test(asT) || !/h\.scrollTop = Math\.max\(0, Math\.min\(fondo, tope\)\);/.test(asT)) F("§9 · mientras Franco contesta, el hilo baja tanto que el mensaje de la persona sale de la vista");
+    // Terminado el turno (segunda prueba, punto 6): el hilo baja hasta el PRINCIPIO de la respuesta (el primer mensaje después del de la
+    // persona), no hasta el final: con dos mensajes seguidos y las opciones abajo, se lee entera.
+    if (!/const respuesta = !cv\.revelando && iYo >= 0 \? burbujas\[iYo \+ 1\] : undefined;/.test(asT) || !/\.lastIndexOf\("conversa-yo"\)/.test(asT) || !/data-asesoria="conversa-tarjeta"/.test(cvT)) F("§9 · terminado el turno, el hilo baja al final de la respuesta y su comienzo queda tapado");
+    // Al volver de abrir un depto (punto 7): la pregunta pendiente sobre otra cosa se retira; la tarjeta y el mensaje de los 3 se quedan.
+    {
+      const fr = (id: number, texto: string, extra: Partial<{ conTres: boolean }> = {}): MensajeHilo => ({ id, quien: "franco", m: { tipo: "texto", texto }, ...extra });
+      const yo: MensajeHilo = { id: 1, quien: "yo", texto: "Ñuñoa" };
+      const tarjeta: MensajeHilo = { id: 3, quien: "franco", m: { tipo: "tarjeta", tope: "estimado", uf: 3000, texto: "x", supuestos: "" } };
+      if (sinPreguntaPendiente([yo, fr(2, "¿Quieres ver el que yo miraría primero?")]).length !== 1) F("§9 · al volver de abrir un depto, la pregunta pendiente sigue en el hilo");
+      if (sinPreguntaPendiente([yo, fr(2, "Estos son…", { conTres: true })]).length !== 2 || sinPreguntaPendiente([yo, tarjeta]).length !== 2 || sinPreguntaPendiente([yo]).length !== 1) F("§9 · al volver de abrir un depto se borra algo que no era la pregunta pendiente");
+      if (!/const base = ev\.tipo === "abrio" && nuevos\.length > 0 && \(antes\.estado\?\.preguntaAbierta != null \|\| antes\.opciones\.length > 0\) \? sinPreguntaPendiente\(conMio\.hilo\) : conMio\.hilo;\s*guardar\(\{ estado: d\.estado, hilo: \[\.\.\.base, \.\.\.nuevos\]/.test(cvT)) F("§9 · el mensaje del depto abierto se apila bajo la pregunta pendiente");
+    }
     if (!/const panel = esPC && ultimoConTres \? h\.querySelector<HTMLElement>\('\[data-asesoria="tres-panel"\]'\) : null;\s*if \(panel\) tope = Math\.min\(tope, arribaDe\(panel, 12\)\);/.test(asT)) F("§9 · en el computador, al aparecer los 3 el hilo baja al final y el primero queda fuera de la vista");
     if (!/\{cv\.puntos && <Puntos \/>\}/.test(asT) || !/<MensajeConversa x=\{x\} palabras=\{v\.palabras\} alCompletar=\{\(\) => cv\.completar\(x\.id\)\} \/>/.test(asT)) F("§9 · el hilo no muestra los puntos ni el tipeo");
 
@@ -663,7 +697,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 39 guiones, los invariantes, los supuestos, las variantes, la voz y la pantalla del teléfono");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 41 guiones, los invariantes, los supuestos, las variantes, la voz y la pantalla del teléfono");
   return { hard: fallas.length };
 }
 

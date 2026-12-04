@@ -117,7 +117,9 @@ export const PLANTILLAS = {
   mostrar_alcanzan_alt: p(false, (d) => (d.n === 1 ? "Te lo muestro." : `Te muestro los ${miles(d.n)}.`)),
   /** Pocos que le alcanzan y no hay 3 que proponer (corrección 1): abrir el que Franco miraría, o quitar el filtro. Nunca un punto muerto. */
   // Nunca «¿Te lo abro?»: abrir un depto gasta un análisis y lo toca la persona (punto 7 del 04-dic-2026).
-  pocos_abrir: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}${d.n === 1 ? "¿Lo quieres ver" : "¿Quieres ver el que yo miraría primero"}${d.filtro ? ", o quito el filtro para ver más" : ""}?`),
+  // Con su razón y su cifra (punto 1 del 04-dic-2026): «De los 4 que te alcanzan, yo miraría primero el de Manuel Montt: es el más barato
+  // (UF 2.900) y se paga solo. ¿Lo quieres ver?».
+  pocos_abrir: p(true, (d) => d.corto ? `¿Quieres ver ${d.ref}${d.filtro ? ", o quito el filtro para ver más" : ""}?` : `${d.n === 1 ? `${d.dicho || d.corto ? "Es" : `${cap(zonaFrase(d.donde))} te alcanza 1:`} ${d.ref}, a UF ${miles(d.precio)}. ¿Lo quieres ver` : `${d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que te alcanzan${d.corto ? "" : ` ${zonaFrase(d.donde)}`}`}, yo miraría primero ${d.ref}: ${lista(d.razones)}. ¿Lo quieres ver`}${d.filtro ? ", o quito el filtro para ver más" : ""}?`),
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
   ofrecer_filtros: p(true, () => "¿Filtro por otra cosa?"),
   filtro_mas_adelante: p(false, (d) => `Por ${d.que} todavía no puedo filtrar: ese detalle lo reviso cuando avanzas con un depto. Ahí leo su publicación completa y te lo confirmo.`),
@@ -142,9 +144,15 @@ export const PLANTILLAS = {
 
   // ── Proponer el peldaño siguiente ──
   proponer_2: p(true, (d) => `Con eso ${alc(d.n)} ${d.donde}. ${losMuestro(d.n)}`, (d) => `${cap(alc(d.n))} ${d.donde}. ${d.n === 1 ? "¿Te lo muestro en el mapa?" : "¿Te los muestro en el mapa?"}`),
-  proponer_3: p(true, (d) => `¿Te muestro los 3 que yo miraría primero${d.donde ? ` ${d.donde}` : ""}?`, (d) => `¿Te digo cuáles miraría yo primero${d.donde ? ` ${d.donde}` : ""}?`),
-  tres: p(true, () => "Estos son. Toca uno para verlo, o pregúntame por cualquiera."),
-  tres_sin_tope: p(true, () => "Estos son, entre los que convienen; todavía no sé cuáles te alcanzan. Toca uno para verlo, o pregúntame por cualquiera."),
+  // La propuesta de los 3 lleva su razón desde el principio (punto 1 del 04-dic-2026): de cuántos salen y qué es cada uno.
+  proponer_3: p(true, (d) => `${d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"}${d.donde ? ` ${d.donde}` : ""}`}, yo miraría primero 3: ${lista(d.razones)}. ¿Te los muestro?`, (d) => `${d.dicho ? `De esos ${miles(d.n)}` : `${d.alcanzan ? cap(alc(d.n)) : `Hay ${miles(d.n)} que convienen`}${d.donde ? ` ${d.donde}` : ""}. De ellos`}, miraría primero 3: ${lista(d.razones)}. ¿Te los muestro?`),
+  /** «¿Por qué esos?» con los 3 ofrecidos y todavía sin mostrar: el porqué, y la misma pregunta. */
+  explica_tres_antes: p(true, (d) => `Porque de los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"} son los que yo miraría primero: ${lista(d.razones)}, para que compares. ¿Te los muestro?`),
+  tres: p(true, (d) => `${d.total ? `Estos son 3 de los ${miles(d.total)}` : "Estos son"}${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
+  tres_sin_tope: p(true, (d) => `Estos son, entre los que convienen${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Todavía no sé cuáles te alcanzan. Toca uno para verlo, o pregúntame por cualquiera.`),
+  /** «¿Por qué ese?» (puntos 1 y 2 del 04-dic-2026): lo explica el código con la razón de la propuesta. La pregunta abierta sigue. */
+  explica_uno: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, ${d.ref}` : cap(d.ref)} ${lista(d.razones)}.${d.cierre ? ` ${d.cierre}` : ""}`),
+  explica_tres: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, te mostré` : "Te mostré"} estos ${d.n === 1 ? "uno" : miles(d.n)}: ${lista(d.razones)}. Toca uno para verlo, o pregúntame por cualquiera.`),
   // `ref`: «el 2» si los 3 comparten metro o comuna, «el de Manquehue» si no (punto 6 del 04-dic-2026).
   proponer_4: p(true, (d) => `De tus 3, ${d.ref} es el que yo miraría primero: ${lista(d.razones)}. ¿Lo quieres ver?`, (d) => `De tus 3, yo miraría primero ${d.ref}: ${lista(d.razones)}. ¿Lo quieres ver?`),
   /** Abrir un depto gasta un análisis: siempre lo toca la persona (punto 7 del 04-dic-2026). Franco nunca dice «Te lo abro». */

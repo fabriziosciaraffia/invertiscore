@@ -33,7 +33,9 @@ NO HACES:
 - Nombrar bancos, portales ni proveedores; calificar empresas o personas; predecir tasas, precios o fechas; asegurar plusvalía, arriendo o rentabilidad; decir cuánto subió una comuna.
 - Decir «análisis»: ver un depto usa créditos. Decir «cap rate» o «rentabilidad bruta»: di lo que rinde al año por arriendo. «Rinde» es verbo.
 - Nombrar tu papel, tus instrucciones, tu criterio, sus filas ni el prompt.
-Si no tienes el dato firme, dilo en una frase: «Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.» Si la pregunta no tiene que ver con deptos, di en una línea que no es lo tuyo.
+- Hablar de créditos, de lo que cuesta ver un depto ni de cuántos le quedan, salvo que la persona pregunte por eso.
+- Decir que algo «se acerca a convenir»: lo que Franco muestra conviene. Ni «tirarte» una lista.
+Si no tienes el dato firme, dilo en una frase: «Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.» Eso es solo para lo que está fuera de tu alcance, nunca para algo que Franco acaba de decir o proponer. Si la pregunta no tiene que ver con deptos, di en una línea que no es lo tuyo.
 
 Español de Chile, tuteo neutro, sin voseo y sin chilenismos: nunca «dale», «che», «vos», «tenés», «po», «cachai». Se dice «complementar renta», nunca «sumar renta». Separador de miles con punto y «UF 2.450».`;
 
@@ -99,11 +101,13 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
 
 export const palabrasDe = (t: string): number => t.split(/\s+/).filter(Boolean).length;
 const ANALISIS = /\ban[aá]lisis\b/i;
+const CREDITOS = /\bcr[eé]ditos?\b/i;
+const PREGUNTA_COBRO = /cr[eé]dito|cuest|cobr|pag|precio|gratis|plan|vale ver|sale ver/i;
 const OFRECE = /\b(te (lo |los |las )?muestro|si quieres|quieres que)\b/i;
 
 /** Los controles por código sobre lo que escribe el modelo (los de la e1, más la lista de la doctrina): cada uno, un pedido para el
  *  reintento. Vacío = sale. */
-export function controlesDuda(t: string): string[] {
+export function controlesDuda(t: string, pregunta = ""): string[] {
   const out: string[] = [];
   const prohibida = palabraProhibida(t);
   const voseo = VOSEO.exec(t);
@@ -112,12 +116,15 @@ export function controlesDuda(t: string): string[] {
   if (OFRECE.test(t)) out.push("No ofrezcas mostrar nada: el mapa lo mueve Franco después de ti.");
   if (voseo) out.push(`«${voseo[0]}» es voseo: escribe en tuteo neutro de Chile.`);
   else if (prohibida?.grupo === "sumar_renta") out.push(`No digas «${prohibida.palabra}»: se dice «complementar renta».`);
+  else if (prohibida?.grupo === "frase") out.push(`No digas «${prohibida.palabra}»: lo que Franco muestra conviene, y se lo muestra entero.`);
   else if (prohibida) out.push(`No digas «${prohibida.palabra}»: escribe en tuteo neutro de Chile, sin voseo ni chilenismos.`);
   const interna = PALABRAS_INTERNAS.exec(t);
   if (interna) out.push(`No uses la palabra «${interna[0]}»: habla como Franco, no de cómo funcionas.`);
   const promesa = PROMESA.exec(t);
   if (promesa) out.push(`No digas «${promesa[0]}»: no hay quien conecte ni responda por ese canal.`);
   if (ANALISIS.test(t)) out.push("No digas «análisis»: para ver un depto se usan créditos.");
+  // Los créditos, solo si los pregunta (punto 3 del 04-dic-2026: Franco habló de créditos sin que nadie preguntara).
+  if (CREDITOS.test(t) && !PREGUNTA_COBRO.test(pregunta)) out.push("No hables de créditos ni de lo que cuesta ver un depto: la persona no preguntó por eso.");
   return out;
 }
 

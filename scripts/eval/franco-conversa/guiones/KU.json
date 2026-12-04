@@ -10,15 +10,14 @@
     "partes": [
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "proponer_3"
+     "pocos_abrir"
     ],
     "acciones": [
      "tarjeta_tope",
      "mostrar"
     ],
     "opciones": [
-     "si",
-     "tres:mapa"
+     "ver:ll-01"
     ],
     "estado": {
      "peldano": 2,
@@ -26,7 +25,8 @@
     },
     "texto": [
      "UF 2.930",
-     "te alcanzan 3"
+     "te alcanzan 3",
+     "De esos 3, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo."
     ]
    }
   }

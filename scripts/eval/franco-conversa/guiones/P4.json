@@ -29,26 +29,28 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "proponer_3"
+     "pocos_abrir"
     ]
    }
   },
   {
    "hace": {
-    "dice": "¿y por qué esos?"
+    "dice": "¿y es buen momento para comprar?"
    },
    "espera": {
     "partes": [
      "duda",
-     "proponer_3"
+     "pocos_abrir"
     ],
     "modelo": true,
     "opciones": [
-     "si",
-     "tres:mapa"
+     "ver:ll-01"
     ],
     "no": [
      "reencauce"
+    ],
+    "texto": [
+     "¿Quieres ver el de Pedro de Valdivia?"
     ]
    }
   }

@@ -1,0 +1,187 @@
+{
+ "id": "P16",
+ "titulo": "Lo que Franco propone, lo explica (segunda prueba de Fabrizio, 04-dic-2026, puntos 1 a 4): los 3 se ofrecen desde 6, con de cuántos salen y qué es cada uno; «¿por qué esos?», «¿por qué esos 3?» y «¿por qué lo eliges?» los contesta el código con la misma razón, nunca el modelo ni «dejé tu pregunta anotada»; «muéstrame todos los de ahí» y «quiero verlos todos» son el botón «Verlos todos en el mapa»; «muéstrame todo» sigue siendo volver al mapa",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "opciones": [
+     "si",
+     "tres:mapa"
+    ],
+    "texto": [
+     "De esos 15, yo miraría primero 3: el que más rinde por arriendo, el que menos te pide al mes y uno de 1 dormitorio."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿y por qué esos?"
+   },
+   "espera": {
+    "partes": [
+     "explica_tres_antes"
+    ],
+    "modelo": false,
+    "opciones": [
+     "si",
+     "tres:mapa"
+    ],
+    "no": [
+     "duda"
+    ],
+    "texto": [
+     "Porque de los 15 que te alcanzan son los que yo miraría primero"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "espera": {
+    "partes": [
+     "tres"
+    ],
+    "acciones": [
+     "tres"
+    ],
+    "texto": [
+     "Estos son 3 de los 15: el 1 es el que más rinde por arriendo de los 3, el 2 es de los que menos te piden al mes y el 3 es de 1 dormitorio"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿por qué esos 3?"
+   },
+   "espera": {
+    "partes": [
+     "explica_tres"
+    ],
+    "modelo": false,
+    "no": [
+     "duda"
+    ],
+    "texto": [
+     "De los 15 que te alcanzan, te mostré estos 3: el 1 es el que más rinde"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "háblame del 2"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle"
+    ],
+    "opciones": [
+     "ver:$tres:2",
+     "no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿por qué lo eliges?"
+   },
+   "espera": {
+    "partes": [
+     "explica_uno"
+    ],
+    "modelo": false,
+    "no": [
+     "duda"
+    ],
+    "opciones": [
+     "ver:$tres:2",
+     "no"
+    ],
+    "texto": [
+     "El 2 es de los que menos te piden al mes. ¿Lo quieres ver?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "muéstrame todos los de ahí"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan",
+     "puerta_propuesta"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "modelo": false,
+    "no": [
+     "duda",
+     "volver_mapa"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Ñuñoa",
+     "propuestas.3": "no"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "quiero verlos todos"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan",
+     "puerta_propuesta"
+    ],
+    "acciones": [
+     "mostrar"
+    ],
+    "modelo": false,
+    "no": [
+     "duda"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "muéstrame todo"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "acciones": [
+     "volver"
+    ]
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 {
  "id": "P3",
- "titulo": "No le alcanza en la comuna pedida: la de al lado, dicho simple, «rinde parecido» porque es cierto, y los 3 salen de la alternativa aceptada",
+ "titulo": "No le alcanza en la comuna pedida: la de al lado, dicho simple, «rinde parecido» porque es cierto, y, con 4 que le alcanzan ahí (menos de 6), el que miraría primero con su razón y su precio, no «los 3» (segunda prueba, 04-dic-2026, punto 4)",
  "turnos": [
   {
    "hace": {
@@ -63,10 +63,14 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan_alt",
-     "proponer_3"
+     "pocos_abrir"
+    ],
+    "opciones": [
+     "ver:ll-01",
+     "filtro:quitar"
     ],
     "texto": [
-     "en Providencia"
+     "De esos 4, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo."
     ]
    }
   },
@@ -76,16 +80,15 @@
    },
    "espera": {
     "partes": [
-     "tres"
+     "toca_ver"
     ],
     "acciones": [
-     "tres"
+     "tres",
+     "activo"
     ],
     "estado": {
      "mirando.tres": [
-      "ll-03",
-      "ll-02",
-      "ll-04"
+      "ll-01"
      ]
     }
    }

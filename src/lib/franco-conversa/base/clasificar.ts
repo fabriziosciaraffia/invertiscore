@@ -39,6 +39,10 @@ export interface Clasificacion {
   pideTres?: boolean;
   /** Salir de la zona («muéstrame todo», «vuelve al mapa», «saca la zona»): lo mismo que el botón «Volver al mapa» (punto 4, 04-dic-2026). */
   salirZona?: boolean;
+  /** «¿Por qué ese?», «¿por qué esos 3?» (punto 1 del 04-dic-2026): lo explica el código, con la razón de la propuesta. */
+  porQue?: "uno" | "tres";
+  /** «Muéstrame todos», «quiero verlos todos» (punto 3): lo mismo que el botón «Verlos todos en el mapa». */
+  verTodos?: boolean;
   /** Pregunta por uno de sus 3 («háblame del 1», «y el 2 qué tal») o por cuál gana en algo («cuál tiene mejor flujo»; punto 5). */
   sobreTres?: { n: number } | { criterio: CriterioTres };
   duda?: { texto: string; sobre: ClaveDato | null };
@@ -46,7 +50,11 @@ export interface Clasificacion {
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2";
 
 /** «Muéstrame todo», «todos los que convienen en Santiago», «vuelve al mapa», «saca la zona». */
-const SALIR_ZONA = /\b(muestrame todos?( los que convienen)?$|muestrame todo el mapa|todos los que convienen|vuelve al mapa|volver al mapa|vuelvo al mapa|volvamos al mapa|sac(a|ar|ame) la zona|quit(a|ar|ame) la zona|sin zona|todo el mapa|todo santiago)\b/;
+const SALIR_ZONA = /\b(muestrame todo$|muestrame todos los que convienen$|muestrame todo el mapa|todos los que convienen|vuelve al mapa|volver al mapa|vuelvo al mapa|volvamos al mapa|sac(a|ar|ame) la zona|quit(a|ar|ame) la zona|sin zona|todo el mapa|todo santiago)\b/;
+/** «Muéstrame todos», «muéstrame todos los de ahí», «quiero verlos todos», «muéstramelos todos» (punto 3 del 04-dic-2026). */
+const VER_TODOS = /^(?:y |ya |ok |bueno |entonces )?(?:(?:muestrame|muestramelos|ensename|ensenamelos|quiero ver|quiero verlos|puedo ver|puedo verlos|ver|verlos|dejame ver|mejor muestrame|mejor muestramelos)(?: a)? todos(?: esos| ellos)?(?: los (?:de (?:ahi|aca|alli|esa zona|la zona|este lugar)|que hay(?: ahi)?|que me alcanzan))?(?: en el mapa)?|todos en el mapa|verlos todos en el mapa)(?: (?:por favor|porfa|porfavor))?$/;
+/** «¿Por qué ese?», «¿por qué esos 3?», «¿por qué lo eliges?», «¿por qué me recomiendas ese?» (punto 1 del 04-dic-2026). */
+const POR_QUE = /^(?:y |pero |ok |ya |oye )?(?:por ?que|como|en que te basas para) (?:(?:me )?(?:lo |los |la |las )?(?:eliges|elegiste|escogiste|escoges|recomiendas|recomendaste|propones|propusiste|sugieres|sugeriste|mostraste|muestras|elegiste a)(?: (?:ese|este|esos|estos|esa|esas)(?: 3| tres)?)?|(?:ese|este|esa|esos|estos|esas)(?: 3| tres)?(?: depto| departamento|s)?(?: y no (?:otro|otros|el otro|los otros))?)(?: depto| departamento)?$/;
 /** «El 1», «del 2», «el tercero»: uno de sus 3 por su número, sin una unidad detrás («el 2 dormitorios» no). */
 const N_TRES = /(?:^|\b)(?:y )?(?:el|del|al|sobre el)\s+(1|2|3|uno|dos|tres|primero|segundo|tercero|numero (?:1|2|3))\b(?!\s*(?:dorm|pieza|habitac|millon|palo|uf\b|mil\b|lucas|%|ano|m2|metros))/;
 const NUM_TRES: Record<string, number> = { 1: 1, 2: 2, 3: 3, uno: 1, dos: 2, tres: 3, primero: 1, segundo: 2, tercero: 3 };
@@ -146,6 +154,11 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
   // 1 · Una opción en pantalla, escrita tal cual («2 dormitorios», «Ver Los Leones», «No tengo»).
   const op = e.opciones.find((o) => normal(o.texto).replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim() === sinPunt);
   if (op) { out.opcion = op; return out; }
+  // Lo que Franco acaba de proponer se explica (punto 1), y pedir verlos todos nunca va al modelo (punto 3).
+  const algoPropuesto = e.mirando.tres.length > 0 || e.preguntaAbierta?.tipo === "propuesta" || !!e.mirando.deptoAbierto;
+  const pq = sinPunt.match(POR_QUE);
+  if (pq && algoPropuesto) { out.porQue = /\b(esos|estos|esas|los|tres|3)\b/.test(sinPunt) ? "tres" : "uno"; out.duda = { texto: texto.trim(), sobre: null }; return out; }
+  if (VER_TODOS.test(sinPunt)) { out.verTodos = true; return out; }
   // Uno de sus 3 (punto 5): solo con los 3 en pantalla. Antes que el sí («ya, y el 2?»), que «los 3» («cuál de los 3 es más barato») y que la duda.
   if (e.mirando.tres.length > 0) {
     const nt = sinPunt.match(N_TRES);

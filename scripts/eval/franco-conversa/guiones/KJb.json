@@ -33,11 +33,12 @@
    "espera": {
     "partes": [
      "acuse_tipo_renta",
-     "proponer_3"
+     "pocos_abrir"
     ],
     "no": [
      "tarjeta_afinado",
-     "pedir_tipo_renta"
+     "pedir_tipo_renta",
+     "proponer_3"
     ],
     "estado": {
      "perfil.tipoRenta.valor": "contrato",
