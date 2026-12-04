@@ -120,6 +120,7 @@ const OFRECE = /\b(te (lo |los |las )?muestro|si quieres|quieres que)\b/i;
 
 /** Los controles por código sobre lo que escribe el modelo (los de la e1, más la lista de la doctrina): cada uno, un pedido para el
  *  reintento. Vacío = sale. */
+const AVISO_PROMETIDO = /\b(te aviso|te avisar[ée]|avisarte|te escribo cuando|guardo tu|dej[ée] guardad[oa]|qued[óo] guardad[oa])\b/i;
 export function controlesDuda(t: string, pregunta = ""): string[] {
   const out: string[] = [];
   const prohibida = palabraProhibida(t);
@@ -135,6 +136,9 @@ export function controlesDuda(t: string, pregunta = ""): string[] {
   if (/\[[^\]]*(cifra|motor)[^\]]*\]/i.test(t)) out.push("No escribas «[cifra del motor]» ni ningún marcador entre corchetes: si la cifra no está en los datos, no la des.");
   const interna = PALABRAS_INTERNAS.exec(t);
   if (interna) out.push(`No uses la palabra «${interna[0]}»: habla como Franco, no de cómo funcionas.`);
+  // Avisos y guardados que nadie cumple (clientes simulados, 04-dic-2026: «dejé guardada tu situación para avisarte»): el aviso lo
+  // ofrece la pantalla, con sus botones.
+  if (AVISO_PROMETIDO.test(t)) out.push("No prometas avisarle ni guardar nada: eso se lo ofrezco yo con un botón después de tu respuesta.");
   const promesa = PROMESA.exec(t);
   if (promesa) out.push(`No digas «${promesa[0]}»: no hay quien conecte ni responda por ese canal.`);
   if (ANALISIS.test(t)) out.push("No digas «análisis»: para ver un depto se usan créditos.");

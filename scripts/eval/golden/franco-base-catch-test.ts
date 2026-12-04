@@ -535,6 +535,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (fraseDeEntendido({ pieUF: 0 }, { pie: 2015 }) !== null || fraseDeEntendido({ pieUF: 0 }, {}) !== "no tengo pie" || fraseDeEntendido({ rentaCLP: 2_000_000, pieUF: 300 }, { renta: 1_500_000 }) !== "tengo UF 300 de pie") F("§8 · lo que entiende el modelo pisa un dato que la persona ya dio (o deja de anotar uno nuevo)");
     if (!/fraseDeEntendido\(res\.entendido, perfilSabido\(estado\)\)/.test(leer("src/app/api/asesoria/conversar/route.ts"))) F("§8 · la ruta no le pasa a fraseDeEntendido lo que la persona ya dio");
     if (controlesDuda("La mitad rinde sobre [cifra del motor] al año por arriendo.", "¿qué rinde?").length === 0) F("§8 · los controles de la duda dejan pasar «[cifra del motor]»");
+    // 8e6 · la duda no promete avisos ni guardar nada (clientes simulados, 04-dic-2026: «dejé guardada tu situación para avisarte cuando
+    // haya alguno», «guardo tu cuota y te aviso»): el aviso lo ofrece la pantalla, con sus botones. «Dejé tu pregunta anotada» sí vale.
+    const avisa = (t: string) => controlesDuda(t, "¿puedo invertir sin pie?").some((x) => /avis/i.test(x));
+    if (!avisa("En un nuevo el pie va en cuotas, y dejé guardada tu situación para avisarte cuando haya alguno.") || !avisa("Hay camino; guardo tu cuota y te aviso cuando tenga proyectos.") || avisa("Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.")) F("§8 · los controles de la duda dejan pasar una promesa de aviso (o frenan «dejé tu pregunta anotada»)");
     // 8e5 · sin cuenta, la duda sabe qué pide cuenta y qué no (clientes simulados, 04-dic-2026: «¿sin cuenta no se puede ver?» recibía «no
     // tengo una respuesta firme» o «no hace falta registrarte», con el botón pidiendo la cuenta).
     const vCuenta = variableDuda({ e: estadoInicial({ cuenta: false }), despues: "", pregunta: "¿sin cuenta no se puede ver el depto?" });
