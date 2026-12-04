@@ -14,6 +14,7 @@
 // Todo con `ph-no-capture` y eventos sin montos (eventos.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import "./asesoria.css";
+import { borrarAbrio, leerAbrio } from "./abrio";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CONTACTO_EQUIPO, LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
@@ -101,6 +102,8 @@ export function Asesoria(p: {
   alVerLista: () => void;
   /** Un pin de los 3 mejores tocado en el mapa. */
   pinTres: { id: string; t: number } | null;
+  /** El depto que la persona acaba de abrir (el análisis ya salió): la conversación se entera (asesoria/abrio.ts). */
+  abrio?: { id: string; t: number } | null;
   /** «Ver este depto»: sin cuenta, la hoja de la cuenta; con cuenta, el depto. */
   alVerDepto: (r: { pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" }) => void;
   /** Los análisis que le quedan a quien tiene cuenta (null: sin cuenta, con plan o sin dato). Franco lo dice al pedirle abrir un depto. */
@@ -819,6 +822,20 @@ export function Asesoria(p: {
   }, [esPC, conversa]);
   // Cuando el chat se pliega para mostrar el mapa, el teclado se cierra (punto 10).
   useEffect(() => { if (!esPC && vista !== "chat") cerrarTeclado(); }, [esPC, vista]);
+  // EL DEPTO ABIERTO (revisión del preview, 04-dic, punto 3): cuando la pantalla anotó que la persona abrió un depto, la conversación recibe
+  // el evento «abrio» y Franco ofrece «Quiero avanzar con este». El aviso se borra recién con la respuesta guardada; si la página se fue al
+  // informe antes, sale al volver al mapa. Uno a la vez.
+  const abrioEnVuelo = useRef<string | null>(null);
+  useEffect(() => {
+    if (!conversa || !cv.estado || cv.enviando || abrioEnVuelo.current) return;
+    const id = leerAbrio(almacen());
+    if (!id) return;
+    abrioEnVuelo.current = id;
+    desdeBarraRef.current = !esPC && vista !== "chat";
+    void cv.enviar({ tipo: "abrio", id }, { creditos: p.sinCuenta ? null : p.creditos ?? null }).then((ok) => { if (ok) borrarAbrio(almacen(), id); abrioEnVuelo.current = null; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversa, cv.estado, cv.enviando, p.abrio]);
+
   // EL BOTÓN DE FRANCO: redondo, abajo a la derecha, la entrada al chat cuando está cerrado.
   const fab = !p.tapado && (
     <button type="button" className="as-raiz as-fab ph-no-capture" onClick={e ? retomar : partir} aria-label={MI_PERFIL_COPY.abrirChat} data-asesoria="fab" style={{ ["--as-abajo" as string]: `${abajo}px` }}>

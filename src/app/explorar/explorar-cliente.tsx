@@ -98,6 +98,7 @@ import { lineaDepto } from "@/lib/guia/linea-depto";
 import "./explorar.css";
 import { SIN_ASESORIA, type AccesoAsesoria } from "@/lib/asesoria/acceso";
 import type { FiltroAsesoria } from "./asesoria/asesoria";
+import { anotarAbrio } from "./asesoria/abrio";
 import { BASE_ASESORIA, contarPanel as contarPanelPerfil, filtrosPerfilDelChat, vistaPerfil } from "@/lib/asesoria/vista-perfil";
 import { MenuCuentaFranco } from "@/components/chrome/HeaderFranco";
 import { MarcaF } from "@/components/chrome/MarcaF";
@@ -329,6 +330,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [toqueMapa, setToqueMapa] = useState<{ lat: number; lng: number; t: number } | null>(null);
   // LOS 3 MEJORES (v2, lámina 07): un pin numerado tocado va a la asesoría (su tarjeta), no a la tarjeta de siempre.
   const [pinTres, setPinTres] = useState<{ id: string; t: number } | null>(null);
+  // El depto que la persona acaba de abrir (el análisis salió y se cobró): la conversación con Franco se entera (asesoria/abrio.ts).
+  const [abrioAsesoria, setAbrioAsesoria] = useState<{ id: string; t: number } | null>(null);
   // «Ver este depto» sin cuenta (lámina 08): la hoja de la cuenta, con el perfil del chat.
   const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" } | null>(null);
   const [cuentaDeChat, setCuentaDeChat] = useState<{ asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
@@ -884,6 +887,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           const listo = informeListo(paso0, { id: d.id, ruta: `/analisis/${d.id}`, veredicto: d.veredicto ?? null, score: d.score ?? null, devuelto: d.devuelto ?? null });
           // Antes de ir al informe: «atrás» y «← Volver al mapa» vuelven a este mapa, a este pin y a su tarjeta (04-nov-2026).
           recordarVuelta(it.avisoId, d.id);
+          // Lo abrió, desde el mapa o desde sus 3: la conversación lo sabe (Franco ofrece «Quiero avanzar con este»). Solo aquí, con el
+          // análisis hecho: sin cuenta o sin análisis la persona sigue el camino de siempre y Franco no promete nada.
+          if (anotarAbrio(typeof window === "undefined" ? null : window.sessionStorage, it.avisoId)) setAbrioAsesoria({ id: it.avisoId, t: Date.now() });
           setNoDa(null);
           setConfirmar({ it, sin: false, analizando: true });
           setInforme(listo);
@@ -1341,6 +1347,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               alVolverPerfil={() => aplicar(sinCuenta ? filtrosAbiertos(BASE_ASESORIA) : { ...BASE_ASESORIA, pie: filtros.pie, plazo: filtros.plazo, tasa: filtros.tasa }, "limpiar")}
               alVerLista={() => setVista("lista")}
               pinTres={pinTres}
+              abrio={abrioAsesoria}
               alVerDepto={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto(r); } else pedirAnalisis(r.pin); }}
             />
           )}

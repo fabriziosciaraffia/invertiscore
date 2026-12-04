@@ -47,6 +47,7 @@ import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franc
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 import { RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
 import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
+import { anotarAbrio, borrarAbrio, CLAVE_ABRIO, CLAVE_CONVERSACION, leerAbrio } from "../../../src/app/explorar/asesoria/abrio";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => readFileSync(join(RAIZ, p), "utf8");
@@ -250,7 +251,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 38 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 39 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -285,7 +286,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    if (gs.length !== 38) F(`§2 · hay ${gs.length} guiones; son 38 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 39) F(`§2 · hay ${gs.length} guiones; son 39 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -509,7 +510,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/const conTarjeta = acciones\.some\(\(c\) => c\.tipo === "tarjeta_tope"\);/.test(aplicar) || !/pliega = conTarjeta \|\| abrirParaLeer \? null : "mapa"/.test(aplicar) || !/else if \(abrirParaLeer \|\| conTarjeta\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "chat" \}\)\)/.test(aplicar)) F("§8 · en el teléfono, la tarjeta del tope queda escondida detrás del mapa");
     if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); pliega = "tres"; if \(esPC\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar) || !/if \(pliega\) \{ cerrarTeclado\(\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: pliega! \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
     if (!/\{x\.id === idConTres && panelTres\}/.test(as) || !/\{!\(conversa && idConTres != null\) && panelTres\}/.test(as)) F("§8 · en el computador, los 3 no van después del mensaje que los trajo (lo que Franco dice después queda escondido arriba)");
-    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }) =>");
+    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> =>");
     if (!/const conTres = d\.acciones\.some\(\(a\) => a\.tipo === "tres"\);/.test(cliConv)) F("§8 · la pantalla no marca el mensaje que trajo los 3");
     if (!/const conCharla = prueba;\s*\n[^]*?const conversa = conCharla;/.test(as) || !/activa: conversa && e != null/.test(as)) F("§8 · la conversación no queda tras el interruptor de los dispositivos");
     // ── §8b · la hoja de cuenta tras «Sí, avísame» (pasada del 03-dic-2026, punto 5) ──
@@ -622,12 +623,34 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (accesoDeEntorno({ NODE_ENV: "production", ASESORIA_LOCAL: "todos" }) !== null) F("§9 · ASESORIA_LOCAL vale fuera de next dev");
     const srvAcceso = sinComentarios(leer("src/lib/asesoria/acceso-servidor.ts"));
     const fnAcceso = srvAcceso.slice(srvAcceso.indexOf("export async function accesoAsesoriaDe("));
+    // 9g · ABRIR UN DEPTO (revisión del preview, 04-dic, punto 3): el análisis que sale bien en el mapa (desde la tarjeta o desde los 3) se
+    // anota y la conversación recibe «abrio» (lo que Franco dice lo fija P15). Solo con el análisis hecho: sin cuenta o sin análisis, el
+    // camino de siempre. El aviso se borra recién con la respuesta guardada y sobrevive a la ida al informe.
+    const mem = new Map<string, string>();
+    const alm = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+    if (anotarAbrio(alm, "nu-01") || mem.has(CLAVE_ABRIO)) F("§9 · se anota un depto abierto sin conversación empezada");
+    mem.set(CLAVE_CONVERSACION, JSON.stringify({ estado: estadoInicial(), hilo: [] }));
+    if (!anotarAbrio(alm, "nu-01") || leerAbrio(alm) !== "nu-01") F("§9 · con la conversación empezada, el depto abierto no se anota");
+    borrarAbrio(alm, "nu-02");
+    if (leerAbrio(alm) !== "nu-01") F("§9 · borrar el aviso de otro depto se lleva el del abierto");
+    borrarAbrio(alm, "nu-01");
+    if (leerAbrio(alm) != null) F("§9 · el aviso del depto abierto no se borra tras la respuesta");
+    const exT = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
+    const exito = exT.slice(exT.indexOf("if (res.ok && d.id) {"), exT.indexOf("return;", exT.indexOf("if (res.ok && d.id) {")));
+    if (!/if \(anotarAbrio\(typeof window === "undefined" \? null : window\.sessionStorage, it\.avisoId\)\) setAbrioAsesoria\(\{ id: it\.avisoId, t: Date\.now\(\) \}\);/.test(exito)) F("§9 · abrir un depto (el análisis que salió) no le avisa a la conversación");
+    if ((exT.match(/anotarAbrio\(/g) ?? []).length !== 1) F("§9 · se avisa «abrió» fuera del análisis que salió (sin cuenta o sin análisis Franco no debe enterarse de nada)");
+    const tagAsesoria = exT.slice(exT.indexOf("<Asesoria"), exT.indexOf("/>", exT.indexOf("<Asesoria")));
+    if (!/\n\s*abrio=\{abrioAsesoria\}\r?\n/.test(tagAsesoria)) F("§9 · el mapa no le pasa a la asesoría el depto abierto");
+    if (!/const id = leerAbrio\(almacen\(\)\);[^]*?void cv\.enviar\(\{ tipo: "abrio", id \}, \{ creditos: p\.sinCuenta \? null : p\.creditos \?\? null \}\)\.then\(\(ok\) => \{ if \(ok\) borrarAbrio\(almacen\(\), id\);/.test(asT)) F("§9 · la conversación no recibe el depto abierto o borra el aviso sin la respuesta");
+    if (!/\}, \[conversa, cv\.estado, cv\.enviando, p\.abrio\]\);/.test(asT)) F("§9 · el aviso del depto abierto no se revisa cuando llega o al volver");
+    if (!/return true;\s*\} catch \{[^]*?return false;\s*\} finally/.test(cvT)) F("§9 · enviar no dice si la respuesta quedó guardada");
+
     if (!/const deEntorno = accesoDeEntorno\(\{[^}]*VERCEL_ENV: process\.env\.VERCEL_ENV[^}]*ASESORIA_PREVIEW: process\.env\.ASESORIA_PREVIEW \}\);\s*if \(deEntorno\) return deEntorno;/.test(fnAcceso) || fnAcceso.indexOf("accesoDeEntorno(") > fnAcceso.indexOf("estadoAsesoria()")) F("§9 · el servidor no consulta el entorno antes de la lista");
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 38 guiones, los invariantes, los supuestos, las variantes, la voz y la pantalla del teléfono");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 39 guiones, los invariantes, los supuestos, las variantes, la voz y la pantalla del teléfono");
   return { hard: fallas.length };
 }
 

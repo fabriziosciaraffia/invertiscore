@@ -186,7 +186,7 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
   } else if (p === 5) {
     const id = e.mirando.deptoAbierto;
     if (!id) return false;
-    b.di("proponer_5");
+    b.di("proponer_5", { ref: refAbierto(e, ctx, id) });
     abrir(e, b, { tipo: "propuesta", peldano: 5 }, [{ id: `avanzar:${id}`, texto: "Quiero avanzar con este", valor: "si" }, { id: "no", texto: "Seguir mirando", valor: "no" }]);
   } else return false;
   e.propuestas[p] = "abierta";
@@ -203,6 +203,12 @@ export function refTres(cs: readonly Candidato[], id: string): string {
   const repite = (xs: Array<string | null>) => new Set(xs.filter(Boolean)).size < xs.filter(Boolean).length;
   if (cs.length > 1 && (repite(metros) || repite(comunas) || repite(nombres))) return `el ${i + 1}`;
   return `el de ${nombres[i]}`;
+}
+/** El depto abierto, dicho como lo ve la persona: por su número si es uno de sus 3 (refTres), por su nombre si lo abrió desde el mapa. */
+function refAbierto(e: EstadoConversacion, ctx: Ctx, id: string): string {
+  if (e.mirando.tres.includes(id)) return refTres(susTres(e, ctx), id);
+  const c = ctx.universo.find((x) => x.id === id);
+  return c ? `el de ${nombreDelDepto(c)}` : "ese depto";
 }
 /** De sus 3, el que Franco abriría primero, con sus razones (salen de los datos, no del modelo). */
 function elegirParaAbrir(e: EstadoConversacion, ctx: Ctx): { c: Candidato; razones: string[] } | null {
@@ -743,8 +749,13 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
       break;
     case "abre": tocoPantalla = true; if (!e.mirando.tarjetasAbiertas.includes(ev.id)) e.mirando.tarjetasAbiertas.push(ev.id); break;
     // La persona ABRIÓ el depto (tocó «Ver este depto» y gastó el análisis): recién ahí «Quiero avanzar con este» (punto 7).
+    // Abrió OTRO depto (desde el mapa o desde sus 3; revisión del preview, 04-dic, punto 3): Franco lo dice y vuelve a ofrecer avanzar,
+    // aunque antes haya dicho «Seguir mirando» con el anterior. El mismo depto otra vez (la pantalla reenvía el aviso al volver del informe)
+    // no dice nada.
     case "abrio":
+      if (e.mirando.deptoAbierto === ev.id) { tocoPantalla = true; break; }
       e.mirando.deptoAbierto = ev.id;
+      delete e.propuestas[5];
       subir(e, 4);
       e.propuestas[4] = "si";
       if (!proponer(e, b, ctx, 5)) tocoPantalla = true;

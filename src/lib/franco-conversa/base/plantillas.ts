@@ -155,7 +155,8 @@ export const PLANTILLAS = {
   tres_cual: p(true, (d) => `Te mostré ${d.n === 1 ? "uno" : d.n === 2 ? "dos" : "tres"}. ¿De cuál te cuento?`),
   /** «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «Volver al mapa». */
   volver_mapa: p(true, (d) => `Listo, vuelves a todo el mapa: en Santiago ${d.n === 1 ? "conviene 1" : `convienen ${miles(d.n)}`}. ${d.tope ? "¿Te muestro dónde te alcanzan?" : "¿Dónde buscamos?"}`),
-  proponer_5: p(true, () => "Si te gusta, lo puedo gestionar por ti. ¿Avanzamos con este?", () => "Si este te gusta, lo gestiono por ti. ¿Avanzamos?"),
+  // Una línea corta: que lo abrió y la oferta (el botón dice «Quiero avanzar con este»). `ref`: «el 2», «el de Ñuñoa».
+  proponer_5: p(true, (d) => `Abriste ${d.ref ?? "este depto"}. Si te gusta, lo gestiono por ti.`, (d) => `Ya abriste ${d.ref ?? "este depto"}. Si te convence, lo gestiono por ti.`),
 
   // ── El no y la puerta abierta ──
   puerta_datos: p(true, (d) => `Bueno, te dejo ${d.lugar ? `${d.lugar} en el mapa` : "el mapa a la vista"}. Cuando quieras saber cuáles te alcanzan, me dices.`),

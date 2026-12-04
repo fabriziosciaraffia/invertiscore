@@ -21,9 +21,10 @@ import { PUNTO_MUERTO_S_POR_DEFECTO } from "@/lib/franco-conversa/base/supuestos
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { palabrasDe, planTurno, vistaEn, type PiezaTurno, type PlanTurno } from "@/lib/franco-conversa/base/ritmo";
 import { formatearMiles } from "@/lib/asesoria/celular";
+import { CLAVE_CONVERSACION } from "./abrio";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 
-export const CLAVE_CONVERSACION = "franco_conversacion";
+export { CLAVE_CONVERSACION };
 export const RUTA_CONVERSAR = "/api/asesoria/conversar";
 
 export const CONVERSA_COPY = {
@@ -94,7 +95,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   useEffect(() => { if (p.activa) { const x = leer(); setG(x); idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1); } }, [p.activa]);
   const guardar = useCallback((x: Guardado) => { setG(x); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
 
-  const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }) => {
+  const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> => {
     const t0 = performance.now();
     setTurno(null);
     const antes = gRef.current;
@@ -119,9 +120,11 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
         setAhora(performance.now() - t0);
       }
       cbRef.current.alAcciones(d.acciones, d.estado, d.mensajes);
+      return true;
     } catch {
       // Sin respuesta: la última decisión sigue en pantalla (sus opciones y su campo), con el aviso. Nunca un paso inventado.
       guardar({ ...conMio, opciones: antes.opciones, campo: antes.campo, hilo: [...conMio.hilo, { id: idRef.current++, quien: "error", texto: CONVERSA_COPY.error }] });
+      return false;
     } finally {
       setEnviando(false);
     }
