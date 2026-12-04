@@ -1,0 +1,62 @@
+{
+ "id": "P21",
+ "titulo": "Comparar dos comunas es una duda, no «muéstrame la última» (clientes simulados, 04-dic-2026: el preguntón se fue porque «¿entre Ñuñoa y Providencia cuál conviene más?» movía el mapa a Providencia y su pregunta quedaba sin respuesta)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "ya, y entre ñuñoa y providencia cuál conviene más para arrendar? y las contribuciones cuánto son más o menos"
+   },
+   "espera": {
+    "modelo": true,
+    "acciones": [],
+    "no": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "pero y lo de ñuñoa vs providencia? y por qué necesitas el sueldo, para qué lo usas?"
+   },
+   "espera": {
+    "modelo": true,
+    "acciones": [],
+    "no": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿Ñuñoa o Macul, cuál rinde más?"
+   },
+   "espera": {
+    "modelo": true,
+    "acciones": [],
+    "no": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "en Ñuñoa cuánto cuestan?"
+   },
+   "espera": {
+    "modelo": false,
+    "estado": {
+     "mirando.lugar.nombre": "Ñuñoa"
+    }
+   }
+  }
+ ]
+}

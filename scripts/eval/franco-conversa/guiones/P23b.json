@@ -1,0 +1,34 @@
+{
+ "id": "P23b",
+ "titulo": "La coma antes de un monto separa los datos, y la de un decimal no (clientes simulados, 04-dic-2026)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "gano 2.500.000, 30 millones de pie"
+   },
+   "espera": {
+    "modelo": false,
+    "estado": {
+     "perfil.renta.valor": 2500000,
+     "perfil.pie.valor": 756
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "perdón, gano 2,4 millones"
+   },
+   "espera": {
+    "estado": {
+     "perfil.renta.valor": 2400000
+    }
+   }
+  }
+ ]
+}

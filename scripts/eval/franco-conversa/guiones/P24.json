@@ -1,0 +1,35 @@
+{
+ "id": "P24",
+ "titulo": "Los datos dentro de una pregunta (clientes simulados, 04-dic-2026: «¿con 2 millones al mes y 20 palos de pie me alcanza algo?» perdía el pie y Franco lo volvía a pedir)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Maipú"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "ya y con 2 millones al mes y 20 palos de pie me alcanza algo?"
+   },
+   "espera": {
+    "modelo": true,
+    "estado": {
+     "perfil.renta.valor": 2000000,
+     "perfil.pie.valor": 504
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "y si tuviera 30 de pie?"
+   },
+   "espera": {
+    "modelo": true,
+    "estado": {
+     "perfil.pie.valor": 504
+    }
+   }
+  }
+ ]
+}

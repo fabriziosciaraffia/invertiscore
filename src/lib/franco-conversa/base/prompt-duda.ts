@@ -65,19 +65,26 @@ const num = (x: unknown, min: number, max: number): number | null => (typeof x =
 
 /** Lo que el modelo entendió, escrito como lo lee el clasificador del código («gano 1.500.000», «tengo UF 300 de pie»…). Lo que viene fuera
  *  de rango se descarta. null si no entendió nada: entonces queda la decisión que ya tomó el código. */
-export function fraseDeEntendido(x: Entendido | null | undefined): string | null {
+export function fraseDeEntendido(x: Entendido | null | undefined, sabe: Partial<Record<"renta" | "pie" | "edad" | "deudas" | "tipoRenta", unknown>> = {}): string | null {
   if (!x || typeof x !== "object") return null;
   const partes: string[] = [];
-  const renta = num(x.rentaCLP, 100_000, 50_000_000), pie = num(x.pieUF, 0, 50_000), edad = num(x.edad, 18, 90), deudas = num(x.deudasCLP, 0, 20_000_000);
+  // Lo que la persona ya dio no lo pisa el modelo (clientes simulados, 04-dic-2026: «no me muestres 4 mil sin filtro» volvió como «no tengo
+  // pie» y Franco dijo «Corrijo tu pie: UF 0» sobre un pie de 80 millones). El prompt pide anotar solo lo que no está en LO QUE YA SABE;
+  // las correcciones las lee el clasificador, que ve la palabra de la persona.
+  const ya = (k: keyof typeof sabe) => sabe[k] != null;
+  const renta = ya("renta") ? null : num(x.rentaCLP, 100_000, 50_000_000), pie = ya("pie") ? null : num(x.pieUF, 0, 50_000), edad = ya("edad") ? null : num(x.edad, 18, 90), deudas = ya("deudas") ? null : num(x.deudasCLP, 0, 20_000_000);
   if (renta != null) partes.push(`gano $${miles(renta)}`);
   if (pie != null) partes.push(pie === 0 ? "no tengo pie" : `tengo UF ${miles(pie)} de pie`);
   if (edad != null) partes.push(`tengo ${Math.round(edad)} años`);
   if (deudas != null) partes.push(deudas === 0 ? "no tengo deudas" : `pago $${miles(deudas)} al mes en deudas`);
-  if (x.tipoRenta === "contrato" || x.tipoRenta === "boletas" || x.tipoRenta === "ambas") partes.push(x.tipoRenta === "ambas" ? "con contrato y boletas" : `con ${x.tipoRenta}`);
+  if (!ya("tipoRenta") && (x.tipoRenta === "contrato" || x.tipoRenta === "boletas" || x.tipoRenta === "ambas")) partes.push(x.tipoRenta === "ambas" ? "con contrato y boletas" : `con ${x.tipoRenta}`);
   if (typeof x.lugar === "string" && x.lugar.trim().length >= 3 && x.lugar.length <= 60) partes.push(`en ${x.lugar.trim()}`);
   if (!partes.length) return x.siNo === "si" ? "sí" : x.siNo === "no" ? "no" : null;
   return partes.join(", ");
 }
+
+/** Lo que la persona ya dio, para que lo que entiende el modelo no lo pise (fraseDeEntendido). */
+export const perfilSabido = (e: EstadoConversacion) => ({ renta: e.perfil.renta?.valor, pie: e.perfil.pie?.valor, edad: e.perfil.edad?.valor, deudas: e.perfil.deudas?.valor, tipoRenta: e.perfil.tipoRenta?.valor });
 
 /** Lo que el modelo necesita saber de esta conversación: lo que ya sabe Franco (sin nada de la cuenta) y lo que dice después. */
 export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string }): string {
@@ -89,8 +96,14 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   if (v("deudas") != null) sabe.push(`- Otras deudas al mes: $${miles(Number(v("deudas")))}.`);
   if (v("tipoRenta") != null) sabe.push(`- Recibe sus ingresos: ${v("tipoRenta")}.`);
   if (e.tope) sabe.push(`- Le alcanza para deptos de hasta UF ${miles(e.tope.uf)} (${e.tope.tipo === "estimado" ? "estimado" : "afinado"}).`);
+  // El crédito (clientes simulados, 04-dic-2026): Franco promete «veo cuánto te presta el banco» y la persona que pregunta por el monto
+  // del crédito recibía «no tengo una respuesta firme». La cifra es del código —el tope menos su pie, al plazo del tope—, no del modelo.
+  if (e.tope && v("pie") != null) sabe.push(`- Por un depto de ese tope, el banco le prestaría cerca de UF ${miles(Math.max(0, e.tope.uf - Number(v("pie"))))}, a ${e.tope.plazo} años.`);
   if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
   if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
+  // Qué pide cuenta (clientes simulados, 04-dic-2026): «¿sin cuenta no se puede ver?» recibía «no tengo una respuesta firme» o un «no hace
+  // falta registrarte» falso. Solo cuando no tiene cuenta y pregunta por eso.
+  if (!e.cuenta && /cuenta|registr|inscrib|gratis|sin pagar|\bver (el|un|este|ese|los|uno)\b/i.test(p.pregunta)) sabe.push("- Ver los detalles de un depto pide una cuenta gratis (el primero va de regalo); mirar el mapa y conversar conmigo, no.");
   return [
     "LO QUE YA SABE FRANCO:", sabe.length ? sabe.join("\n") : "- Nada todavía.",
     p.precios ? `\nDATOS:\n${p.precios}` : "",
@@ -118,6 +131,8 @@ export function controlesDuda(t: string, pregunta = ""): string[] {
   else if (prohibida?.grupo === "sumar_renta") out.push(`No digas «${prohibida.palabra}»: se dice «complementar renta».`);
   else if (prohibida?.grupo === "frase") out.push(`No digas «${prohibida.palabra}»: lo que Franco muestra conviene, y se lo muestra entero.`);
   else if (prohibida) out.push(`No digas «${prohibida.palabra}»: escribe en tuteo neutro de Chile, sin voseo ni chilenismos.`);
+  // «[cifra del motor]» es el marcador del criterio, no una cifra (clientes simulados, 04-dic-2026: salió escrito en una respuesta).
+  if (/\[[^\]]*(cifra|motor)[^\]]*\]/i.test(t)) out.push("No escribas «[cifra del motor]» ni ningún marcador entre corchetes: si la cifra no está en los datos, no la des.");
   const interna = PALABRAS_INTERNAS.exec(t);
   if (interna) out.push(`No uses la palabra «${interna[0]}»: habla como Franco, no de cómo funcionas.`);
   const promesa = PROMESA.exec(t);

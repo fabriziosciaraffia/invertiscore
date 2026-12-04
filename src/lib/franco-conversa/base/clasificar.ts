@@ -77,6 +77,18 @@ function criterioTres(t: string): CriterioTres | null {
 }
 
 const PREGUNTA = /^(cuant[oa]s?|como|que|cual(es)?|por ?que|donde|cuando|da lo mismo|sirve|conviene|es verdad|puedo|se puede|hay|tengo que|necesito|y si)\b/;
+/** Comparar lugares (clientes simulados, 04-dic-2026): «¿entre Ñuñoa y Providencia cuál conviene más?», «Ñuñoa vs Providencia?» o «¿Ñuñoa o
+ *  Macul, cuál rinde más?» es una pregunta, no «muéstrame el último lugar nombrado»: el mapa no se mueve y la contesta la duda. Hace falta
+ *  una pregunta, dos lugares distintos y una palabra de comparación. */
+const COMPARA = /\b(cual(es)?|conviene|mejor|vs|versus|entre|diferencia|compar\w*)\b/;
+function comparaLugares(sinPunt: string): boolean {
+  if (!COMPARA.test(sinPunt)) return false;
+  const nombres = new Set(sinPunt.split(/\b(?:y|o|vs|versus|contra)\b/).map((t) => buscarLugar(t.trim())?.lugar?.nombre).filter(Boolean));
+  return nombres.size >= 2;
+}
+/** Varias preguntas en una frase van juntas a la duda (antes quedaba solo la última). */
+const sumarDuda = (d: Clasificacion["duda"], c0: string, limpia: string): NonNullable<Clasificacion["duda"]> =>
+  d ? { texto: `${d.texto} ${c0.trim()}`, sobre: d.sobre ?? sobreQue(limpia) } : { texto: c0.trim(), sobre: sobreQue(limpia) };
 // «Ábrelo», «veámoslo», «quiero verlo» también son un sí (a ver el depto; abrirlo igual lo toca la persona, punto 7 del 04-dic-2026).
 const SI = /^(si|ya|dale|ok|okay|bueno|claro|perfecto|ya po|de una|hagamoslo|vamos|me tinca|abrelo|abramoslo|veamoslo|veamos|quiero verlo|lo quiero ver|muestramelo|si,? (por favor|dale|muestrame|avisame|registrame|abrelo|veamoslo))\b/;
 const NO = /^(no\b|no por ahora|ahora no|mejor no|todavia no|despues|luego|prefiero (mirar|ver|seguir)|lo voy a pensar|lo pienso|dejame pensarlo|no gracias)/;
@@ -139,7 +151,9 @@ function sobreQue(c: string): ClaveDato | null {
 
 /** Parte la frase en cláusulas: por oraciones, «oye», y comas o «y» antes de otro dato. */
 function clausulas(t: string): string[] {
-  return t.split(/(?<=[.!?;])\s+|\s*\boye\b[,]?\s*|\s*,\s*(?=(?:y\s+)?(?:en|cerca|tengo|gano|recibo|pago|sin|no tengo|con|de)\b)|\s+y\s+(?=(?:no\s+tengo|tengo|gano|recibo|pago|sin|\d))/)
+  // «gano 2.500.000, pie 30 millones» (clientes simulados, 04-dic-2026): la coma separa también antes de «pie», «ganas», «sueldo» o un
+  // monto; si no, el primer monto quedaba como pie y el segundo se perdía.
+  return t.split(/(?<=[.!?;])\s+|\s*\boye\b[,]?\s*|\s*,\s*(?=(?:y\s+)?(?:en|cerca|tengo|gano|ganas|recibo|pago|sin|no tengo|con|de|pie|el pie|sueldo|renta|son)\b)|\s*,\s+(?=\d)|\s+y\s+(?=(?:no\s+tengo|tengo|gano|recibo|pago|sin|pie|el pie|\d))/)
     .map((x) => x.trim()).filter(Boolean);
 }
 
@@ -195,6 +209,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
 
   // «Me equivoqué, tengo 40 de pie»: la corrección vale para toda la frase, aunque la palabra quede en otra cláusula.
   const corrigiendo = CORRIGE.test(sinPunt);
+  const comparando = (/\?/.test(todo) || PREGUNTA.test(sinPunt)) && comparaLugares(sinPunt);
   for (const c0 of clausulas(todo)) {
     const c = c0.replace(/[¿¡]/g, "").trim();
     const limpia = c.replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim();
@@ -203,11 +218,15 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     let usada = false;
     // Lugar y filtro (valen también dentro de una pregunta: «en Ñuñoa cuánto cuestan?»).
     const bl = buscarLugar(limpia);
+    if (comparando && bl?.lugar) { out.duda = sumarDuda(out.duda, c0, limpia); continue; }
     if (bl?.lugar) { out.lugar = bl.lugar; usada = true; }
     else if (!bl) { const br = buscarBarrio(limpia); if (br) { out.barrio = br; usada = true; } }
     else if (bl?.motivo === "fuera" || bl?.motivo === "otra_ciudad") { out.lugarFuera = { nombre: bl.nombre!, motivo: bl.motivo }; usada = true; }
     const md = limpia.match(/\b(\d)\s*(dorm\w*|piezas?|habitacion\w*)/);
-    if (md) { out.filtro = { ...out.filtro, dormitorios: [Math.min(4, Number(md[1]))] }; usada = true; }
+    // Quitar el filtro de dormitorios con palabras (clientes simulados, 04-dic-2026): «¿y si quito lo de 2 dormitorios?», «sin filtro de
+    // dormitorios». Antes se leía como «de 2 dormitorios» otra vez.
+    if (/\b(quit\w*|saca\w*|sin)\b.*\b(dorm\w*|piezas?)\b/.test(limpia)) { out.filtro = { ...out.filtro, dormitorios: [] }; usada = true; }
+    else if (md) { out.filtro = { ...out.filtro, dormitorios: [Math.min(4, Number(md[1]))] }; usada = true; }
     else if (/\bestudios?\b/.test(limpia) && !/estudio de titulos/.test(limpia)) { out.filtro = { ...out.filtro, dormitorios: [0] }; usada = true; }
     if (/se pag\w* sol|se pague solo|flujo positivo/.test(limpia)) { out.filtro = { ...out.filtro, solos: true }; usada = true; }
     const mx = limpia.match(/\b(hasta|maximo|menos de|bajo)\s*(?:uf\s*)?(\d[\d.]*)\s*(uf)?/);
@@ -219,7 +238,10 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
       if (/rinde|rentab|renta el|arriend/.test(limpia)) { out.preguntaZona = "rinde"; continue; }
       if (/cuantos|hay/.test(limpia)) { out.preguntaZona = "cuantos"; continue; }
     }
-    if (esPregunta) { out.duda = { texto: c0.trim(), sobre: sobreQue(limpia) }; continue; }
+    // Un monto con su palabra dentro de una pregunta también es un dato (clientes simulados, 04-dic-2026): «¿con 2 millones al mes y 20
+    // palos de pie me alcanza algo?» perdía el pie. Lo hipotético («¿y si tuviera 30 de pie?») sigue siendo solo una pregunta.
+    const datoEnPregunta = esPregunta && !!montoEn(c.toLowerCase()) && /\b(pie|gano|ganamos|recibo|sueldo|liquido|al mes)\b/.test(limpia) && !/\bsi (tuviera|tuviese|junto|juntara|ahorro|ahorrara|ganara|subo)\b/.test(limpia);
+    if (esPregunta) { out.duda = sumarDuda(out.duda, c0, limpia); if (!datoEnPregunta) continue; }
 
     // Datos (solo en frases que no preguntan).
     const pide = abierta?.tipo === "dato" ? abierta.clave : abierta?.tipo === "aclarar" ? abierta.clave : null;
@@ -232,14 +254,23 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     if (anos && !/plazo|credito|hace/.test(limpia)) { out.datos.edad = Number(anos[1]); usada = true; continue; }
     if (/no tengo deudas|sin deudas|no pago deudas|ninguna deuda/.test(limpia) || (pide === "deudas" && /^(no|no tengo|ninguna|nada|0|cero)$/.test(limpia))) { out.datos.deudasCLP = 0; usada = true; continue; }
     // Complementar renta (agregado del 03-dic-2026): «con mi pareja», «complemento renta», «ganamos» (las dos rentas juntas), «compro solo».
-    const juntos = /\bganamos\b|\brecibimos\b|entre (los|las) dos/.test(limpia);
+    // «En total» con los dos ya complementando (clientes simulados, 04-dic-2026): es la renta de los dos, como «ganamos».
+    const enTotal = /\ben total\b/.test(limpia) && e.perfil.compra?.valor === "dos";
+    const juntos = /\bganamos\b|\brecibimos\b|entre (los|las) dos/.test(limpia) || enTotal;
     if (juntos || /\b(con mi (pareja|senora|esposa?|marido|polol[oa]|novi[oa]|conyuge|socio|hermano|hermana)|complemento renta|complementamos|complementar renta)\b/.test(limpia)) { out.datos.compra = "dos"; usada = true; }
     else if (/\b(compro sol[oa]|yo sol[oa]|sol[oa] yo)\b/.test(limpia)) { out.datos.compra = "solo"; usada = true; }
     const m = montoEn(c.toLowerCase());
+    // «La renta es 3,2 en total. ella 1,2 y yo 2» (clientes simulados, 04-dic-2026): cuando la frase da el total, los montos de cada uno
+    // no lo pisan.
+    if (m && /\ben total\b/.test(sinPunt) && !/\ben total\b/.test(limpia)) { usada = true; continue; }
+    // La preaprobación del banco no es el pie (clientes simulados, 04-dic-2026): «me preaprobó un crédito por UF 4.000» quedaba como pie.
+    // El monto de una preaprobación va a la duda, que lo toma como referencia; el pie se pregunta aparte.
+    if (m && /\b(pre ?aprob\w*|me aprob\w*|aprobad[oa]|credito (hipotecario )?(de|por))\b/.test(limpia) && !/\bpie\b/.test(limpia)) { out.duda = sumarDuda(out.duda, c0, limpia); continue; }
     if (m) {
       let clave: ClaveDato | null = null;
       if (/deuda|credito de consumo|tarjeta|pago .*al mes/.test(limpia)) clave = "deudas";
       else if (/\bpie\b|ahorr/.test(limpia)) clave = "pie";
+      else if (enTotal) clave = "renta";
       else if (pide === "renta2" && !juntos) clave = "renta2";
       else if (/gano|ganamos|recibimos|recibo|sueldo|renta|liquid|ingres/.test(limpia)) clave = "renta";
       else if (corrigiendo && e.ultimoDato && ["renta", "pie", "deudas", "edad"].includes(e.ultimoDato)) clave = e.ultimoDato;
@@ -266,7 +297,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
         if (e.perfil[clave] != null && !sinPieAntes && (corrigiendo || clave === e.ultimoDato)) out.corrige = [...(out.corrige ?? []), clave];
       }
     }
-    if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia)) out.duda = { texto: c0.trim(), sobre: sobreQue(limpia) };
+    if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia) && !esPregunta) out.duda = sumarDuda(out.duda, c0, limpia);
   }
   // Salir de la zona no es una duda, y «en Santiago» ahí es toda la ciudad, no la comuna.
   if (out.salirZona) {

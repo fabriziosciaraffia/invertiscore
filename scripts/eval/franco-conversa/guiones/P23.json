@@ -1,0 +1,28 @@
+{
+ "id": "P23",
+ "titulo": "Dos montos en una frase con coma (clientes simulados, 04-dic-2026: «ganas 2.500.000, pie 30 millones» quedaba como pie de UF 60 y la renta se volvía a pedir)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "ganas 2.500.000, pie 30 millones"
+   },
+   "espera": {
+    "modelo": false,
+    "estado": {
+     "perfil.renta.valor": 2500000,
+     "perfil.pie.valor": 756
+    },
+    "no": [
+     "pedir_renta",
+     "pedir_pie"
+    ]
+   }
+  }
+ ]
+}

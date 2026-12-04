@@ -1,0 +1,53 @@
+{
+ "id": "P26",
+ "titulo": "Quitar el filtro de dormitorios con palabras (clientes simulados, 04-dic-2026: «¿y si quito lo de 2 dormitorios?» repetía tres veces «De 2 dormitorios no te alcanza ninguno»)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "de 2 dormitorios"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "y si quito lo de 2 dormitorios? no me muestras los otros?"
+   },
+   "espera": {
+    "acciones": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.filtro.dormitorios": []
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "de 1 dormitorio"
+   },
+   "espera": {
+    "estado": {
+     "mirando.filtro.dormitorios": [
+      1
+     ]
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "muéstrame sin filtro de dormitorios"
+   },
+   "espera": {
+    "estado": {
+     "mirando.filtro.dormitorios": []
+    }
+   }
+  }
+ ]
+}

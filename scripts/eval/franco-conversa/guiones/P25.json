@@ -1,0 +1,29 @@
+{
+ "id": "P25",
+ "titulo": "La renta «en total» de los dos manda sobre las de cada uno (clientes simulados, 04-dic-2026: «la renta es 3,2 en total. ella 1,2 y yo 2» terminaba en «Corrijo tu renta: $1.200.000»)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "San Miguel"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "con mi señora ganamos 3,5 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no po, la renta es 3,2 en total. ella 1,2 y yo 2"
+   },
+   "espera": {
+    "estado": {
+     "perfil.renta.valor": 3200000,
+     "perfil.compra.valor": "dos"
+    }
+   }
+  }
+ ]
+}

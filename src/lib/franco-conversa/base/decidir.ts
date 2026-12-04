@@ -345,7 +345,9 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
       }
     }
     if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { sinPie(e, b, ctx); return; }
-    if (!tiene(e, "renta")) { if (!tiene(e, "pie")) b.di("intro_dos_datos"); pedir(e, b, "renta"); return; }
+    // Tras una duda va solo la pregunta (clientes simulados, 04-dic-2026): la conversación que parte con una duda recibía la respuesta y
+    // además la introducción entera, 132 caracteres después de la duda.
+    if (!tiene(e, "renta")) { if (!tiene(e, "pie") && !b.partes.some((x) => x.p === "duda")) b.di("intro_dos_datos"); pedir(e, b, "renta"); return; }
     if (pedirCompra(e, b)) return;
     pedir(e, b, "pie");
     return;

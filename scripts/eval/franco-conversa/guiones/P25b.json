@@ -1,0 +1,28 @@
+{
+ "id": "P25b",
+ "titulo": "«El 3,5 estaba mal, son 3,2 en total»: la coma antes de «son» separa el número descartado del que vale (clientes simulados, 04-dic-2026)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "San Miguel"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "con mi señora ganamos 3,5 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "el 3,5 estaba mal, son 3,2 en total"
+   },
+   "espera": {
+    "estado": {
+     "perfil.renta.valor": 3200000
+    }
+   }
+  }
+ ]
+}

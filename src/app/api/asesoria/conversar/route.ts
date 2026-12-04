@@ -13,7 +13,7 @@ import { anotarPregunta, topeCosto, topePreguntas } from "@/lib/franco-conversa/
 import { decidir } from "@/lib/franco-conversa/base/decidir";
 import { armarRespuesta, creditosDe, despuesDeLaDuda, estadoValido, eventoValido, mensajesDe, type RespuestaConversar } from "@/lib/franco-conversa/base/conversar";
 import { ctxConversacion } from "@/lib/franco-conversa/conversar-servidor";
-import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
+import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, perfilSabido, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
 import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -91,7 +91,7 @@ export async function POST(request: Request) {
     });
     await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: res.clave, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? parteDuda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
     // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.
-    const frase = fraseDeEntendido(res.entendido);
+    const frase = fraseDeEntendido(res.entendido, perfilSabido(estado));
     if (frase) {
       const r2 = decidir(estado, { tipo: "dice", texto: frase }, ctx);
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });

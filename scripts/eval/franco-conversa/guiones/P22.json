@@ -1,0 +1,30 @@
+{
+ "id": "P22",
+ "titulo": "La preaprobación del banco no es el pie (clientes simulados, 04-dic-2026: «el banco me preaprobó un crédito por UF 4.000» quedaba como pie de UF 4.000 y, al dar el pie de verdad, Franco decía «Corrijo tu pie»)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "hola, el banco me preaprobo un credito por UF 4.000. busco en Providencia"
+   },
+   "espera": {
+    "estado": {
+     "perfil.pie": null,
+     "mirando.lugar.nombre": "Providencia"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "tengo 45 millones de pie"
+   },
+   "espera": {
+    "no": [
+     "acuse_corrige"
+    ],
+    "estado": {
+     "perfil.pie.fuente": "dicho"
+    }
+   }
+  }
+ ]
+}
