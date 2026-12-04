@@ -1,0 +1,46 @@
+{
+ "id": "P29",
+ "titulo": "Cómo se dice la renta y el compro solo (clientes simulados, 04-dic-2026, ronda 3): «solo compro» se iba a la duda y Franco repetía «¿Compras solo o complementas?»; «ganando 1.9» con el pie pendiente quedaba como pie de UF 458; «ganas 2.500.000» no contaba como renta",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "solo compro"
+   },
+   "espera": {
+    "modelo": false,
+    "estado": {
+     "perfil.compra.valor": "solo"
+    },
+    "no": [
+     "guion"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "ganando 1.9 al mes, eso sí"
+   },
+   "espera": {
+    "no": [
+     "acuse_pie_uf"
+    ],
+    "estado": {
+     "perfil.pie": null,
+     "perfil.renta.valor": 1900000
+    }
+   }
+  }
+ ]
+}

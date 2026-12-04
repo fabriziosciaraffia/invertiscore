@@ -106,6 +106,9 @@ function montoEn(c: string): Monto | null {
   const mult = /^(millones|millon|mm|palos|palo)$/.test(multTxt) ? 1_000_000 : /^(mil|lucas|luca)$/.test(multTxt) ? 1000 : 1;
   let n: number;
   if (mult > 1 && !/^\d{1,3}(\.\d{3})+$/.test(crudo)) n = Number(crudo.replace(",", "."));
+  // «1.9» sin unidad es 1,9, no 19 (clientes simulados, 04-dic-2026, ronda 3: «ganando 1.9» quedaba como $19.000.000, o como pie de UF
+  // 458): los miles llevan tres cifras después del punto; uno con una o dos es decimal.
+  else if (/^\d{1,2}\.\d{1,2}$/.test(crudo)) n = Number(crudo);
   else n = Number(crudo.replace(/\./g, "").replace(",", "."));
   if (!Number.isFinite(n)) return null;
   const uf = !!m[1] || multTxt === "uf";
@@ -261,7 +264,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     const enTotal = /\ben total\b/.test(limpia) && e.perfil.compra?.valor === "dos";
     const juntos = /\bganamos\b|\brecibimos\b|entre (los|las) dos/.test(limpia) || enTotal;
     if (juntos || /\b(con mi (pareja|senora|esposa?|marido|polol[oa]|novi[oa]|conyuge|socio|hermano|hermana)|complemento renta|complementamos|complementar renta)\b/.test(limpia)) { out.datos.compra = "dos"; usada = true; }
-    else if (/\b(compro sol[oa]|yo sol[oa]|sol[oa] yo)\b/.test(limpia)) { out.datos.compra = "solo"; usada = true; }
+    // «Solo compro» (clientes simulados, 04-dic-2026, ronda 3): se iba a la duda y el guion volvía a preguntar.
+    else if (/\b(compro sol[oa]|sol[oa] compro|yo sol[oa]|sol[oa] yo)\b/.test(limpia)) { out.datos.compra = "solo"; usada = true; }
     // El monto de un tope de precio no es un dato del perfil.
     if (topePrecio) continue;
     const m = montoEn(c.toLowerCase());
@@ -277,7 +281,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
       else if (/\bpie\b|ahorr/.test(limpia)) clave = "pie";
       else if (enTotal) clave = "renta";
       else if (pide === "renta2" && !juntos) clave = "renta2";
-      else if (/gano|ganamos|recibimos|recibo|sueldo|renta|liquid|ingres/.test(limpia)) clave = "renta";
+      // «Ganas», «ganando», «gana» (clientes simulados, 04-dic-2026, ronda 3): «ganando 1.9» con el pie pendiente quedaba como pie.
+      else if (/\bgan(o|as|a|ando|amos)\b|recibimos|recibo|sueldo|renta|liquid|ingres/.test(limpia)) clave = "renta";
       else if (corrigiendo && e.ultimoDato && ["renta", "pie", "deudas", "edad"].includes(e.ultimoDato)) clave = e.ultimoDato;
       else if (pide === "edad" && m.sinUnidad && m.n >= 18 && m.n <= 90) clave = "edad";
       else if (pide === "renta" || pide === "pie" || pide === "deudas") clave = pide;

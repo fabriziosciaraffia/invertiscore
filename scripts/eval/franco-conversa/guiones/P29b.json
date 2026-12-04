@@ -1,0 +1,29 @@
+{
+ "id": "P29b",
+ "titulo": "«Ganas 2.500.000» es la renta aunque Franco no la haya pedido todavía (clientes simulados, 04-dic-2026, ronda 3)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no gracias"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "ganas 2.500.000"
+   },
+   "espera": {
+    "estado": {
+     "perfil.renta.valor": 2500000,
+     "perfil.pie": null
+    }
+   }
+  }
+ ]
+}
