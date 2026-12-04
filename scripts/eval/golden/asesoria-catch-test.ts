@@ -702,7 +702,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // y de la cuenta, y el error de formulario de la cuenta. Ningún rojo en línea en los componentes.
       {
         const reglasRojas = Array.from(css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter((m) => /#C8323C|--as-rojo|signal-red/i.test(m[2])).map((m) => m[1].trim());
-        const permitidas = [".as-raiz", ".as-entrada-banda", ".as-cuenta-banda", ".as-cuenta-error"];
+        // ⚠ ACTA (04-dic-2026, prueba del teléfono, punto 8): la tarjeta compacta de los 3 dice el flujo negativo en rojo —«montos
+        // negativos» es uno de los cuatro usos del rojo (CLAUDE.md)—, solo con el atributo data-neg, nunca en el positivo.
+        const permitidas = [".as-raiz", ".as-entrada-banda", '.as-tc-l3 b[data-neg="1"]', ".as-cuenta-banda", ".as-cuenta-error"];
         if (reglasRojas.join("|") !== permitidas.join("|")) F(`20 · el rojo se usa fuera de sus usos (${reglasRojas.join(", ")})`);
         if (!/\.as-cuenta-error \{[^}]*color: var\(--as-rojo\);/.test(css)) F("20 · el error de la cuenta no va en rojo");
         for (const f of ["src/app/explorar/asesoria/asesoria.tsx", "src/app/explorar/asesoria/tres.tsx", "src/app/explorar/asesoria/hoja-cuenta.tsx"]) if (/#C8323C|signal-red|as-rojo/i.test(codigo(f))) F(`20 · rojo en línea en ${f}`);

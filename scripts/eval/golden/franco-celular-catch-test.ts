@@ -370,7 +370,9 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/\.as-hilo \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;/.test(css) || !/\.as-hilo > :first-child \{ margin-top: auto; \}/.test(css)) F("10 · los mensajes no son lo único que se achica");
     if (/\.as-hoja\[data-[^\]]*\][^{]*\{[^}]*\b(top|height|max-height|min-height)\s*:/.test(css)) F("10 · el alto de la hoja cambia según la pregunta o el modo");
     if (!/@media \(min-width: 768px\) \{[^@]*\.as-hoja \{[^}]*width: 400px;/.test(css) || !/@media \(min-width: 768px\) \{[^@]*\.as-ver-mapa \{ display: none; \}/.test(css)) F("10 · en el computador el chat no es un panel de 400 px sin «Ver el mapa»");
-    if (!/hoja\.style\.setProperty\("--as-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(app) || !/vv\.addEventListener\("resize", ajustar\)/.test(app) || !/if \(hilo\) hilo\.scrollTop = hilo\.scrollHeight;/.test(app)) F("10 · con el teclado abierto la última pregunta no queda a la vista");
+    if (!/hoja\.style\.setProperty\("--as-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(app) || !/vv\.addEventListener\("resize", ajustar\)/.test(app) || !/if \(hilo\) hilo\.scrollTop = Math\.max\(0, hilo\.scrollHeight - hilo\.clientHeight - desdeAbajo\);/.test(app)) F("10 · con el teclado abierto la última pregunta no queda a la vista");
+    // ⚠ ACTA (04-dic-2026, prueba del teléfono, punto 10): al abrir o cerrar el teclado la conversación ya no salta al final: queda anclada por
+    // abajo a lo que se veía (desdeAbajo). Con la vista al fondo —lo normal al escribir— es lo mismo que antes: lo último sobre el campo.
     // 10.1 · Lámina 04: eligiendo comunas no hay pines, y el mapa se encuadra una vez donde están los deptos que le alcanzan (no en la
     // caja fija de Gran Santiago). La asesoría manda esos ids, el cliente los vuelve puntos y el mapa los usa solo si no hay pines.
     const mpE = leer("src/app/explorar/mapa-explorar.tsx");
@@ -565,7 +567,9 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (piezas20.length !== 4 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
     if (!/const tocarBarra = \(ev: React\.MouseEvent\) => \{ if \(!\(ev\.target as HTMLElement\)\.closest\("button, input, a, form"\)\) abrirChat\(\); \};/.test(ap)) F("20.1 · tocar la barra plegada no abre el chat");
     if (piezas20.length === 4 && ([piezas20[1], piezas20[3]].some((b) => !/<CampoDuda ocupado=\{ocupado\} alPreguntar=\{\(q\) => void preguntar\(q\)\} alTocar=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]))
-      || !/<CampoConversa campo=\{cv\.campo\}/.test(piezas20[2].split("abajoPieza")[0])) || !/onFocus=\{alTocar\}/.test(ap)) F("20.1 · tocar el campo de la barra plegada no abre el chat");
+      || !/<CampoConversa campo=\{campoVisible\}/.test(piezas20[2].split("abajoPieza")[0])) || !/onFocus=\{alTocar\}/.test(ap)) F("20.1 · tocar el campo de la barra plegada no abre el chat");
+    // ⚠ ACTA (04-dic-2026, prueba del teléfono, punto 2): el campo de la barra de la conversación es `campoVisible` (cv.campo cuando terminó
+    // el texto de Franco): el campo del monto aparece con las opciones, no antes. Lo fija FRANCO-BASE §9.
     const cab20 = ap.split("function CabPlegada(")[1]?.split(/\r?\nfunction /)[0] ?? "";
     if (!/className="as-ver-mapa"[^>]*onClick=\{alAbrir\}[^>]*data-asesoria="volver-chat-boton"/.test(cab20) || !/\{K\.volverChat\}/.test(cab20) || Rec.CHAT_COPY?.volverChat !== "Volver al chat") F("20.2 · «Volver al chat» no es un botón con texto del estilo de «Ver el mapa»");
     if (!/\.as-ver-mapa \{[^}]*min-height: 44px/.test(leer("src/app/explorar/asesoria/asesoria.css"))) F("20.2 · «Volver al chat» mide menos de 44 px");
