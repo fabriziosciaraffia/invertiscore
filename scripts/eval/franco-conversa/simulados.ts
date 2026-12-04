@@ -130,12 +130,17 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
   let seFue = false;
   let turno = 0;
   const ctxDe = (): Ctx => ({ ...p.ctx0, creditos: cuenta ? creditos ?? null : null });
+  // Los botones del chat de la última respuesta: cerrar una hoja los deja a la vista otra vez (como la pantalla).
+  let botonesChat: Opcion[] = pantalla.opciones;
   const aplicar = (r: RespuestaConversar, t: number) => {
     estado = r.estado;
     for (const m of r.mensajes) lineas.push({ quien: "franco", texto: m.tipo === "texto" ? m.texto : `[tarjeta] ${m.texto}`, turno: t });
+    const mismos = r.opciones.length > 0 && JSON.stringify(r.opciones) === JSON.stringify(botonesChat);
     pantalla = { opciones: r.opciones, extras: [], hoja: null };
-    // Los botones de la respuesta, a la vista del juez (ronda 3: marcaba «sin botones» un turno que sí los traía).
-    if (r.opciones.length) lineas.push({ quien: "pantalla", texto: `Botones bajo el mensaje: ${r.opciones.map((o) => `«${o.texto}»`).join(", ")}.`, turno: t });
+    botonesChat = r.opciones;
+    // Los botones de la respuesta, a la vista del juez (ronda 3: marcaba «sin botones» un turno que sí los traía). Si no cambiaron, se dice
+    // así (ronda 4): una propuesta ya hecha no se repite, quedan sus botones.
+    if (r.opciones.length) lineas.push({ quien: "pantalla", texto: `${mismos ? "Siguen los botones" : "Botones bajo el mensaje"}: ${r.opciones.map((o) => `«${o.texto}»`).join(", ")}.`, turno: t });
     for (const a of r.acciones) {
       if (a.tipo === "tres") lineas.push({ quien: "pantalla", texto: `Aparecen 3 tarjetas con botón «Ver este depto»: ${a.ids.map((id, i) => `${i + 1}) ${describirDepto(p.ctx0, id)}`).join("; ")}`, turno: t });
       if (a.tipo === "mostrar") lineas.push({ quien: "pantalla", texto: `El mapa muestra ${a.n} deptos (${a.etiqueta}).`, turno: t });
@@ -180,7 +185,17 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
     const op = [...pantalla.opciones, ...pantalla.extras].find((o) => o.id === a.opcion);
     lineas.push({ quien: "persona", texto: `[toca «${op?.texto ?? a.opcion}»]`, turno });
     const h = pantalla.hoja;
-    if (a.opcion === "_cerrar") { pantalla = { opciones: [], extras: [], hoja: null }; continue; }
+    if (a.opcion === "_cerrar") {
+      pantalla = { opciones: botonesChat, extras: [], hoja: null };
+      if (botonesChat.length) lineas.push({ quien: "pantalla", texto: `Se cierra la hoja. Siguen los botones: ${botonesChat.map((o) => `«${o.texto}»`).join(", ")}.`, turno });
+      continue;
+    }
+    // Lo que la pantalla abre ella (asesoria.tsx › tocarConversa): «Crear mi cuenta» de un depto, el del aviso y «Ver Mis deptos».
+    const cta = a.opcion.match(/^cuenta:(firma|ver):(.+)$/);
+    if (cta && cta[1] === "ver") { await verDepto(cta[2], turno); continue; }
+    if (cta) { pantalla = { opciones: [], extras: [], hoja: cuenta ? { tipo: "firma", id: cta[2] } : { tipo: "cuenta", id: cta[2], despues: "firma" } }; hojaEnPantalla(turno); continue; }
+    if (a.opcion === "cuenta:aviso" && !cuenta) { pantalla = { opciones: [], extras: [], hoja: { tipo: "cuenta" } }; hojaEnPantalla(turno); continue; }
+    if (a.opcion === "mis_deptos") { lineas.push({ quien: "pantalla", texto: "Se abre Mis deptos, con el depto firmado y su estado. (Llegó a donde quería: la conversación termina acá.)", turno }); break; }
     if (a.opcion === "_cuenta" && h) {
       cuenta = true; if (creditos == null) creditos = 1; // el regalo de alta
       lineas.push({ quien: "pantalla", texto: "Creaste tu cuenta (con 1 análisis de regalo). Vuelves al mapa.", turno });

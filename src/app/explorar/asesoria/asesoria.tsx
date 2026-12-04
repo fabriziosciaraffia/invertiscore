@@ -16,6 +16,7 @@
 import "./asesoria.css";
 import { borrarAbrio, borrarFirmo, leerAbrio, leerFirmo } from "./abrio";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { CONTACTO_EQUIPO, LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
 import type { PinMapa } from "@/lib/explorar/portal";
@@ -232,6 +233,7 @@ export function Asesoria(p: {
   // LA BASE DE LA CONVERSACIÓN (parte 2, 03-dic-2026): en los mismos dispositivos, el chat corre sobre la decisión del código
   // (/api/asesoria/conversar responde 404 a los demás). El guion de antes sigue igual para todos los otros.
   const conversa = conCharla;
+  const router = useRouter();
   const cv = useConversacion({
     activa: conversa && e != null,
     escribiendo: () => textoConversa.current.trim().length > 0,
@@ -910,6 +912,19 @@ export function Asesoria(p: {
     if (cv.enviando) return;
     cerrarTeclado();
     if (o.id.startsWith("ver:")) { const pin = p.comprar.find((x) => x.avisoId === o.id.slice(4)); if (pin) { verDepto(pin); return; } }
+    // «Crear mi cuenta» y «Ver Mis deptos» (Familia 2 y el arreglo de la hoja, 04-dic-2026): los abre la pantalla, como «Ver este depto».
+    // La firma vuelve a la hoja de invertir (pide la cuenta primero); ver un depto, a su hoja; el aviso, a la cuenta con su motivo.
+    const cta = o.id.match(/^cuenta:(firma|ver):(.+)$/);
+    if (cta) {
+      const pin = p.comprar.find((x) => x.avisoId === cta[2]);
+      if (pin && cta[1] === "ver") { verDepto(pin); return; }
+      if (pin && e) { p.alInvertir({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado?.tope?.uf ?? 0, resumen: cv.estado ? resumenDeConversacion(cv.estado) : "" }); return; }
+    }
+    if (o.id === "cuenta:aviso" && p.sinCuenta && e) {
+      const pin = pinesTres[0] ?? p.comprar[0];
+      if (pin) { p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado?.tope?.uf ?? 0, resumen: cv.estado ? resumenDeConversacion(cv.estado) : "", motivo: "aviso" }); return; }
+    }
+    if (o.id === "mis_deptos") { router.push("/invierte"); return; }
     void enviarConversa(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id });
   };
   const decirConversa = (t: string) => { if (!cv.enviando) void enviarConversa({ tipo: "dice", texto: t }); };
