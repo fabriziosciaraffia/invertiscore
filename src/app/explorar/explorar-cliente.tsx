@@ -1323,6 +1323,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               esPrueba={asesoria.prueba}
               correo={correo}
               sinCuenta={sinCuenta}
+              creditos={sinCuenta ? null : cuenta.saldo.tipo === "con" ? cuenta.saldo.n : cuenta.saldo.tipo === "regalo" ? 1 : cuenta.saldo.tipo === "sin" ? 0 : null}
               conteo={conteo}
               comprar={comprarBase}
               lista={!compartido}

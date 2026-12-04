@@ -170,6 +170,42 @@
 .as-tres-flujo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; min-height: 36px; padding: 6px 12px; border-radius: 10px; background: var(--as-gris); font-size: 13px; color: var(--as-sub); }
 .as-tres-flujo span { white-space: nowrap; }
 .as-tres-flujo b { color: var(--as-tinta); white-space: nowrap; }
+/* LOS 3 COMPACTOS EN EL TELÉFONO (04-dic-2026, punto 8; lámina 07b): foto de 76 px, datos a la derecha, botón abajo, ~150 px. */
+.as-tc { flex: none; width: 318px; max-width: calc(100vw - 48px); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; padding: 10px; overflow: hidden; scroll-snap-align: start; border: 2px solid transparent; border-radius: 16px; background: var(--as-fondo); box-shadow: 0 6px 20px rgba(20, 24, 31, 0.2); }
+.as-tc[data-activa="1"] { border-color: var(--as-tinta); }
+.as-tc-fila { display: flex; gap: 10px; min-width: 0; }
+.as-tc-foto { position: relative; flex: none; width: 76px; height: 76px; overflow: hidden; border-radius: 10px; background: var(--as-gris); }
+.as-tc-img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.as-tc-num { position: absolute; left: 6px; top: 6px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 99px; background: #0F0F0F; color: #FFFFFF; font-size: 12px; font-weight: 700; }
+.as-tc-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.as-tc-l1 { display: flex; align-items: baseline; gap: 8px; font-size: 16px; line-height: 21px; }
+.as-tc-l1 b { font-weight: 700; white-space: nowrap; }
+/* Con datos reales los textos no se cortan (regla de revisión visual): la comuna y la línea del metro pasan a dos líneas si no caben. */
+.as-tc-l1 b:first-child { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.as-tc-l2, .as-tc-l3 { margin: 0; font-size: 13px; line-height: 18px; }
+.as-tc-l3 { white-space: nowrap; }
+.as-tc-l2 { color: var(--as-sub); }
+.as-tc-l3 { display: flex; align-items: center; gap: 4px; color: var(--as-tinta); }
+.as-tc-l3 span { overflow: hidden; text-overflow: ellipsis; }
+.as-tc-l3 b { flex: none; font-weight: 700; color: #2B558F; }
+.as-tc-l3 b[data-neg="1"] { color: #C8323C; }
+.as-tc-l3 .as-borroso { flex: none; width: 70px; }
+.as-tc-ver { min-height: 44px; height: 44px; }
+
+/* EL RITMO (punto 2): los tres puntos y la tarjeta que entra sin tipearse. Con «reducir movimiento», quietos. */
+.as-puntos { display: flex; gap: 5px; align-items: center; min-height: 44px; box-sizing: border-box; }
+.as-puntos i { display: block; width: 7px; height: 7px; border-radius: 99px; background: var(--as-sub); animation: as-punto 1s ease-in-out infinite; }
+.as-puntos i:nth-child(2) { animation-delay: 0.15s; }
+.as-puntos i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes as-punto { 0%, 60%, 100% { opacity: 0.3; transform: translateY(0); } 30% { opacity: 1; transform: translateY(-3px); } }
+.as-entra { animation: as-entra 200ms ease-out both; }
+@keyframes as-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.as-bf[data-tipeando="1"] { cursor: pointer; }
+.as-barra-linea .as-puntos { min-height: 21px; padding: 0; background: none; }
+@media (prefers-reduced-motion: reduce) {
+  .as-puntos i, .as-entra { animation: none; }
+}
+
 .as-borroso { display: block; width: 86px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #B8BEC8, #D5D9E0); filter: blur(2px); }
 .as-tres-panel { display: flex; flex-direction: column; gap: 10px; }
 .as-tres-panel .as-tres-card { width: 100%; max-width: none; box-shadow: none; border: 1px solid var(--franco-border, #DDDDE1); cursor: pointer; }

@@ -22,6 +22,8 @@
 //   §8 La pantalla y la ruta (parte 2): los mensajes y la tarjeta destacada; lo que entiende el modelo vuelve al código como frase que el
 //      clasificador lee; lo que llega de la pantalla se valida; el modelo solo con una duda y tras el interruptor; la UF y los segundos
 //      del punto muerto salen de config; la voz de lo fijo.
+//   §9 La prueba de Fabrizio en el teléfono (04-dic-2026): el ritmo (puntos, tipeo, tope del turno, todo en ritmo.ts), la barra plegada,
+//      los montos guiados, los 3 compactos, el teclado, la franja de autollenado, «Ver este depto» siempre como botón y el chat en previews.
 // Verificado en rojo por mutación (ver el acta del 03-dic en el reporte). FRANCO_BASE_TRANSCRIPCION=<archivo> escribe las conversaciones.
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -43,6 +45,8 @@ import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
 import { validarComando } from "../../../src/lib/franco-conversa/base/comandos";
 import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franco-conversa/base/supuestos";
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
+import { RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
+import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => readFileSync(join(RAIZ, p), "utf8");
@@ -97,15 +101,18 @@ interface Espera {
   supuestos?: string[];
 }
 interface Turno { hace: Record<string, unknown>; previo?: boolean; espera?: Espera }
-export interface Guion { id: string; titulo: string; turnos: Turno[]; /** El mapa sin nuevos con pie en cuotas (como hoy). */ sinNuevos?: boolean }
+export interface Guion { id: string; titulo: string; turnos: Turno[]; /** El mapa sin nuevos con pie en cuotas (como hoy). */ sinNuevos?: boolean; /** Los análisis que le quedan (la pantalla los manda con cuenta). */ creditos?: number }
 export const guiones = (): Guion[] => readdirSync(DIR_GUIONES).filter((f) => f.endsWith(".json")).sort().map((f) => JSON.parse(readFileSync(join(DIR_GUIONES, f), "utf8")) as Guion);
 
-function evento(h: Record<string, unknown>): Evento {
+/** «$tres:2» → el id del 2 de sus 3 (los ids los elige el código, el guion no los sabe). */
+const conTres = (x: string, e: EstadoConversacion): string => x.replace(/\$tres:(\d)/g, (_, n: string) => e.mirando.tres[Number(n) - 1] ?? `(sin el ${n})`);
+function evento(h: Record<string, unknown>, e: EstadoConversacion = estadoInicial()): Evento {
   if (h.empezar) return { tipo: "empezar" };
   if (typeof h.dice === "string") return { tipo: "dice", texto: h.dice };
   if (typeof h.toca === "string") return { tipo: "toca", id: h.toca };
   if (h.mapa) return { tipo: "mapa", ...(h.mapa as object) };
   if (typeof h.abre === "string") return { tipo: "abre", id: h.abre };
+  if (typeof h.abrio === "string") return { tipo: "abrio", id: conTres(h.abrio, e) };
   if (typeof h.quieto === "number") return { tipo: "quieto", s: h.quieto };
   if (h.avanzar) return { tipo: "avanzar", depto: h.avanzar as { id: string; nuevo: boolean } };
   if (h.firma) return { tipo: "firma" };
@@ -121,7 +128,7 @@ export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
   let e = estadoInicial();
   const out: PasoCorrido[] = [];
   for (const t of g.turnos) {
-    const r = decidir(e, evento(t.hace), ctx);
+    const r = decidir(e, evento(t.hace, e), ctx);
     out.push({ hace: t.hace, antes: e, despues: r.estado, decision: r.decision, texto: textoDecision(r.decision, r.estado.turno) });
     e = r.estado;
   }
@@ -129,7 +136,7 @@ export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
 }
 
 /** Los cierres que entregan a la pantalla (los 3, el mapa, la hoja, el depto): no necesitan pregunta. Lista cerrada a propósito. */
-const ENTREGAS = new Set(["tres", "tres_sin_tope", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "despedida", "abrir_depto"]);
+const ENTREGAS = new Set(["tres", "tres_sin_tope", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "despedida"]);
 /** «1» con el verbo en plural (punto 6): «te alcanzan 1», «hay 1 que convienen», «quedan 1», «convienen 1». */
 export const PLURAL_CON_UNO = /\b(te alcanzan|convienen|quedan|rinden) 1\b|\b1 que (convienen|te alcanzan|rinden)\b/i;
 
@@ -183,7 +190,7 @@ function chequearEspera(g: Guion, i: number, p: PasoCorrido, es: Espera, F: (m: 
   if (es.acciones && d.acciones.map((a) => a.tipo).join(",") !== es.acciones.join(",")) F(`${pre} · acciones [${d.acciones.map((a) => a.tipo).join(",")}], se esperaba [${es.acciones.join(",")}]`);
   if (es.opciones) {
     const tres = p.despues.mirando.tres;
-    const esperadas = es.opciones.map((o) => (o === "ver:$tres" ? `ver:` : o));
+    const esperadas = es.opciones.map((o) => (o === "ver:$tres" ? `ver:` : conTres(o, p.despues)));
     const reales = d.opciones.map((o) => o.id);
     const ok = reales.length === esperadas.length && esperadas.every((o, k) => (o === "ver:" ? reales[k].startsWith("ver:") && tres.includes(reales[k].slice(4)) : reales[k] === o));
     if (!ok) F(`${pre} · opciones [${reales.join(", ")}], se esperaba [${es.opciones.join(", ")}]`);
@@ -209,7 +216,7 @@ const VOSEO = /\b(ten[ée]s|quer[ée]s|pod[ée]s|sab[ée]s|sos|deb[ée]s|ven[ií
 const VOSEO_AGUDO = /\b[a-záéíóúñ]+(ás|és|ís)\b/gi;
 const AGUDAS_OK = new Set(["más", "después", "además", "atrás", "país", "interés", "inglés", "jamás", "detrás", "través", "estás", "quizás"]);
 function muestraDatos(): Record<string, unknown> {
-  return { uf: 3160, n: 14, donde: "cerca de Manquehue", vecina: "cerca de Los Leones", etiqueta: "de 2 dormitorios cerca de Manquehue", supuestos: ["a 30 años", "sin deudas", "con contrato", "con 80 % de financiamiento"], tipo: "con contrato", monto: "$2.500.000", dato: "renta", valor: "$2.500.000", primera: true, precio: 3100, rinde: 6.1, que: "estacionamiento", nombre: "Irarrázaval", razones: ["es el más barato", "se paga solo con su arriendo"], lugar: "Ñuñoa", otra: "en Ñuñoa", a: "$300.000.000", b: "UF 300", clave: "renta" };
+  return { uf: 3160, n: 14, donde: "cerca de Manquehue", vecina: "cerca de Los Leones", etiqueta: "de 2 dormitorios cerca de Manquehue", supuestos: ["a 30 años", "sin deudas", "con contrato", "con 80 % de financiamiento"], tipo: "con contrato", monto: "$2.500.000", dato: "renta", valor: "$2.500.000", primera: true, precio: 3100, rinde: 6.1, que: "estacionamiento", nombre: "Irarrázaval", ref: "el 2", tipologia: "2 dormitorios", m2: 52, razon: "es el que más rinde por arriendo de los 3", arriendo: 520000, flujo: -85000, lead: "De tus 3, el 2 es el más barato.", creditos: 3, razones: ["es el más barato", "se paga solo con su arriendo"], lugar: "Ñuñoa", otra: "en Ñuñoa", a: "$300.000.000", b: "UF 300", clave: "renta" };
 }
 export function todosLosTextos(): Array<{ id: string; v: number; texto: string }> {
   const out: Array<{ id: string; v: number; texto: string }> = [];
@@ -243,13 +250,13 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 35 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 38 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
     const U = universo();
     const ctx: Ctx = { universo: U, uf: UF, tasaPct: TASA, puntoMuertoS: 40, nuevos: nuevos() };
-    const ctxDe = (g: Guion): Ctx => (g.sinNuevos ? { ...ctx, nuevos: [] } : ctx);
+    const ctxDe = (g: Guion): Ctx => ({ ...ctx, ...(g.sinNuevos ? { nuevos: [] } : {}), ...(g.creditos != null ? { creditos: g.creditos } : {}) });
 
     // ── §1 · el universo está donde dice ──
     const a = (id: string) => U.find((c) => c.id === id)!;
@@ -278,7 +285,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    if (gs.length !== 35) F(`§2 · hay ${gs.length} guiones; son 35 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 38) F(`§2 · hay ${gs.length} guiones; son 38 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -366,6 +373,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     for (const w of ["dale", "che", "ponele", "barbaro"]) if (!(RIOPLATENSES as readonly string[]).includes(w)) F(`§6 · falta «${w}» en la lista de la doctrina`);
     for (const w of ["vos", "tenes", "queres", "podes"]) if (!(VOSEO_DOCTRINA as readonly string[]).includes(w)) F(`§6 · falta «${w}» en el voseo de la doctrina`);
     for (const [t, debe] of [["Dale, te dejo el mapa.", true], ["Che, mira esto", true], ["¿Tenés pie?", true], ["Vos sabés", true], ["Mirá este depto", true], ["Cachai, po", true], ["Hermano, compra", true], ["Vamos al grano", true],
+      // «Sumar renta» no: es «complementar renta» (punto 9 del 04-dic-2026), en las plantillas y en lo que escribe el modelo.
+      ["¿Quieres sumar renta con tu pareja?", true], ["Si sumas renta con tu pareja, te prestan más.", true], ["Puedes sumar la renta de tu pareja.", true], ["Sumar rentas sube el tope.", true], ["Complementar renta sube lo que te prestan.", false], ["Suma tu pie al ahorro", false],
       ["Mira este depto", false], ["¿Sabes cuánto tienes?", false], ["Toca uno para verlo", false], ["Avísame cuando quieras", false], ["Bueno, te dejo el mapa", false], ["por ahora", false], ["Dalet", false]] as const) {
       if (!!palabraProhibida(t) !== debe) F(`§6 · el detector de la doctrina ${debe ? "no caza" : "caza de más"} «${t}»`);
     }
@@ -467,7 +476,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     }
     const reglasSinCitas = REGLAS_DUDA.replace(/«[^»]*»/g, "");
     if (palabraProhibida(reglasSinCitas) || VOSEO_CHAT.test(reglasSinCitas)) F(`§8 · el prompt de la duda tiene voseo o palabras de la doctrina: ${JSON.stringify(palabraProhibida(reglasSinCitas))}`);
-    for (const [t, debe] of [["Dale, en Ñuñoa rinde 6,1 % al año.", true], ["¿Con boletas cuenta igual?", true], ["Te muestro los de Ñuñoa en el mapa.", true], ["Si quieres, vemos los de Ñuñoa.", true], ["Si tenés contrato, el banco te presta más.", true], ["Para ver un análisis usas créditos.", true],
+    for (const [t, debe] of [["Dale, en Ñuñoa rinde 6,1 % al año.", true], ["¿Con boletas cuenta igual?", true], ["Te muestro los de Ñuñoa en el mapa.", true], ["Si quieres, vemos los de Ñuñoa.", true], ["Si tenés contrato, el banco te presta más.", true], ["Para ver un análisis usas créditos.", true], ["Si sumas renta con tu pareja, el banco te presta más.", true],
       [Array(70).fill("palabra").join(" "), true], ["Con boletas, el banco cuenta el 70 % de lo que recibes.", false], ["Lo habitual es que el banco financie el 80 %.", false]] as const) {
       if ((controlesDuda(t).length > 0) !== debe) F(`§8 · los controles de la duda ${debe ? "dejan pasar" : "frenan"} «${t.slice(0, 60)}»`);
     }
@@ -497,14 +506,14 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/document\.hidden \? pausar\(\) : correr\(\)/.test(cli)) F("§8 · la pestaña oculta no pausa el punto muerto");
     const as = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
     const aplicar = cuerpoDe(as, "const aplicarAcciones = (");
-    if (!/const conTarjeta = acciones\.some\(\(c\) => c\.tipo === "tarjeta_tope"\);/.test(aplicar) || !/vista: conTarjeta \? "chat" : "mapa"/.test(aplicar)) F("§8 · en el teléfono, la tarjeta del tope queda escondida detrás del mapa");
-    if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
+    if (!/const conTarjeta = acciones\.some\(\(c\) => c\.tipo === "tarjeta_tope"\);/.test(aplicar) || !/pliega = conTarjeta \|\| abrirParaLeer \? null : "mapa"/.test(aplicar) || !/else if \(abrirParaLeer \|\| conTarjeta\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "chat" \}\)\)/.test(aplicar)) F("§8 · en el teléfono, la tarjeta del tope queda escondida detrás del mapa");
+    if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); pliega = "tres"; if \(esPC\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar) || !/if \(pliega\) \{ cerrarTeclado\(\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: pliega! \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
     if (!/\{x\.id === idConTres && panelTres\}/.test(as) || !/\{!\(conversa && idConTres != null\) && panelTres\}/.test(as)) F("§8 · en el computador, los 3 no van después del mensaje que los trajo (lo que Franco dice después queda escondido arriba)");
-    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento) =>");
+    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }) =>");
     if (!/const conTres = d\.acciones\.some\(\(a\) => a\.tipo === "tres"\);/.test(cliConv)) F("§8 · la pantalla no marca el mensaje que trajo los 3");
     if (!/const conCharla = prueba;\s*\n[^]*?const conversa = conCharla;/.test(as) || !/activa: conversa && e != null/.test(as)) F("§8 · la conversación no queda tras el interruptor de los dispositivos");
     // ── §8b · la hoja de cuenta tras «Sí, avísame» (pasada del 03-dic-2026, punto 5) ──
-    const ramaCuenta = aplicar.slice(aplicar.indexOf('c.hoja === "cuenta"'), aplicar.indexOf("const abierto ="));
+    const ramaCuenta = aplicar.slice(aplicar.indexOf('c.hoja === "cuenta"'), aplicar.indexOf("if (esPC) return;"));
     if (!/p\.alVerDepto\(\{[^}]*resumen: resumenDeConversacion\(estado\), motivo: "aviso" \}\)/.test(ramaCuenta)) F("§8b · la hoja que abre «Sí, avísame» no lleva el perfil de la conversación ni el motivo «aviso»");
     const hoja = sinComentarios(leer("src/app/explorar/asesoria/hoja-cuenta.tsx"));
     if (!/\{p\.motivo === "aviso" \? K\.tituloAviso : K\.titulo\}/.test(hoja)) F("§8b · la hoja no cambia el título cuando avisa");
@@ -518,11 +527,106 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const p1 = correr(gs.find((g) => g.id === "P1")!, ctx);
       if (resumenDeConversacion(p1[p1.length - 1].despues) !== "Hasta UF 2.630 · Providencia") F(`§8b · tras P1 el perfil sale «${resumenDeConversacion(p1[p1.length - 1].despues)}»`);
     }
+
+    // ── §9 · la prueba de Fabrizio en el teléfono (04-dic-2026) ──
+    // 9a · EL RITMO (punto 2): los números acordados, en un solo lugar.
+    if (RITMO.puntosMinMs !== 300 || RITMO.puntosMaxMs !== 600 || RITMO.mensajeMaxMs !== 1200 || RITMO.entreMensajesMs < 200 || RITMO.entreMensajesMs > 300 || RITMO.entreMensajesMinMs < 200 || RITMO.tarjetaMs !== 200 || RITMO.turnoMaxMs !== 1500) F(`§9 · el ritmo no es el acordado: ${JSON.stringify(RITMO)}`);
+    const dosLineas = "Con lo que me cuentas, te alcanza para un depto de dos dormitorios cerca del metro.";
+    if (Math.abs(duracionMensaje(dosLineas) - 500) > 150) F(`§9 · dos líneas no se escriben en ~500 ms (${duracionMensaje(dosLineas)} ms)`);
+    if (duracionMensaje(Array(200).fill("palabra").join(" ")) !== RITMO.mensajeMaxMs) F("§9 · un mensaje largo pasa de 1.200 ms");
+    const tx = (t: string): PiezaTurno => ({ tipo: "texto", texto: t });
+    const largo3 = [tx(Array(40).fill("palabra").join(" ")), { tipo: "tarjeta", texto: "Te alcanza para deptos de hasta UF 2.630." } as PiezaTurno, tx(Array(40).fill("otra").join(" ")), tx("¿Te muestro dónde te alcanza?")];
+    for (const espera of [0, 150, 400, 700]) {
+      const pl = planTurno(largo3, { esperaMs: espera, modelo: false });
+      if (pl.finMs >= RITMO.turnoMaxMs) F(`§9 · un paso de plantilla tarda ${pl.finMs} ms del toque a verlo todo (esperando ${espera} ms)`);
+      if (pl.puntosHastaMs < Math.max(espera, RITMO.puntosMinMs) || pl.puntosHastaMs > Math.max(espera, RITMO.puntosMaxMs)) F(`§9 · los puntos duran ${pl.puntosHastaMs} ms con ${espera} ms de espera`);
+      for (let i = 1; i < pl.pasos.length; i++) { const hueco = pl.pasos[i].inicioMs - (pl.pasos[i - 1].inicioMs + pl.pasos[i - 1].duracionMs); if (hueco < 200 || hueco > 300) F(`§9 · entre dos mensajes hay ${hueco} ms`); }
+      if (pl.pasos.some((p) => p.duracionMs > RITMO.mensajeMaxMs) || pl.pasos[1].duracionMs > RITMO.tarjetaMs) F("§9 · un mensaje pasa de su tope o la tarjeta se tipea");
+    }
+    const corto = planTurno([tx("¿Cuánto ganas al mes?")], { esperaMs: 40, modelo: false });
+    if (corto.puntosHastaMs < 300 || corto.puntosHastaMs > 600) F(`§9 · los puntos de un paso corto duran ${corto.puntosHastaMs} ms`);
+    const conModelo = planTurno([tx(Array(60).fill("palabra").join(" "))], { esperaMs: 2400, modelo: true });
+    if (conModelo.puntosHastaMs !== 2400) F("§9 · en la respuesta del modelo los puntos no duran hasta que llega");
+    const quieto = planTurno(largo3, { esperaMs: 90, modelo: false, quieto: true });
+    if (quieto.finMs !== 90 || vistaEn(quieto, 90).piezas.some((p) => !p.visible || p.palabras != null)) F("§9 · con «reducir movimiento» el texto no aparece completo");
+    const pl0 = planTurno(largo3, { esperaMs: 0, modelo: false });
+    const medio = pl0.pasos[0].inicioMs + Math.floor(pl0.pasos[0].duracionMs / 2);
+    const v1 = vistaEn(pl0, medio);
+    if (!v1.piezas[0].visible || v1.piezas[0].palabras == null || v1.piezas[1].visible || v1.puntos) F("§9 · a mitad del primer mensaje no se ve solo él, a medio escribir");
+    if (vistaEn(pl0, pl0.puntosHastaMs - 1).piezas.some((p) => p.visible) || !vistaEn(pl0, 10).puntos) F("§9 · el texto aparece antes que los puntos terminen");
+    if (vistaEn(pl0, medio, new Set([0])).piezas[0].palabras !== null) F("§9 · tocar un mensaje a medio escribir no lo completa");
+    if (!vistaEn(pl0, pl0.finMs).terminado) F("§9 · el turno no termina");
+    const asT = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+    const cvT = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
+    for (const [f, s] of [["asesoria.tsx", asT], ["conversacion.tsx", cvT]] as const) if (/setTimeout\([^)]*,\s*(?:[2-9]\d\d|1[0-4]\d\d)\s*\)/.test(s)) F(`§9 · ${f} tiene un tiempo de ritmo suelto (va en ritmo.ts)`);
+    if (!/const plan = planTurno\(d\.mensajes\.map\(piezaDe\), \{ esperaMs: performance\.now\(\) - t0, modelo: d\.mensajes\.some\(\(m\) => m\.tipo === "texto" && m\.duda\), quieto: sinMovimiento\(\) \}\)/.test(cvT)) F("§9 · la conversación no arma el turno con planTurno (o sin «reducir movimiento»)");
+    const css = sinComentarios(leer("src/app/explorar/asesoria/asesoria.css"));
+    if (!new RegExp(`\\.as-entra \\{ animation: as-entra ${RITMO.tarjetaMs}ms`).test(css) || !/@media \(prefers-reduced-motion: reduce\) \{\s*\.as-puntos i, \.as-entra \{ animation: none; \}/.test(css)) F("§9 · la tarjeta no entra en los 200 ms del ritmo o se mueve con «reducir movimiento»");
+    // Las opciones y el campo aparecen cuando termina el texto; el último mensaje de la persona queda a la vista.
+    if (!/const opsVisibles = cv\.revelando \? \[\] : opsConversa;/.test(asT) || !/const campoVisible = cv\.revelando \? null : cv\.campo;/.test(asT)) F("§9 · las opciones aparecen antes de que termine el texto");
+    if (!/<FilaOpciones ops=\{opsVisibles\}/.test(asT) || /<FilaOpciones ops=\{opsConversa\}/.test(asT)) F("§9 · alguna fila de opciones de la conversación no espera el texto");
+    if (!/const tope = yo \? yo\.getBoundingClientRect\(\)\.top - h\.getBoundingClientRect\(\)\.top \+ h\.scrollTop - 8 : Infinity;/.test(asT) || !/h\.scrollTop = Math\.max\(0, Math\.min\(fondo, tope\)\);/.test(asT)) F("§9 · mientras Franco contesta, el hilo baja tanto que el mensaje de la persona sale de la vista");
+    if (!/\{cv\.puntos && <Puntos \/>\}/.test(asT) || !/<MensajeConversa x=\{x\} palabras=\{v\.palabras\} alCompletar=\{\(\) => cv\.completar\(x\.id\)\} \/>/.test(asT)) F("§9 · el hilo no muestra los puntos ni el tipeo");
+
+    // 9b · LA BARRA PLEGADA (punto 3): la respuesta corta se queda en la barra; la larga, o de varios mensajes, abre el chat.
+    const ancho8 = (t: string) => t.length * 8;
+    if (!cabeEnBarra([tx("Listo, te muestro los de Ñuñoa.")], 340, ancho8)) F("§9 · una respuesta corta no cabe en la barra");
+    if (cabeEnBarra([tx(Array(30).fill("palabra").join(" "))], 340, ancho8)) F("§9 · una respuesta de más de dos líneas cabe en la barra");
+    if (cabeEnBarra([tx("Listo."), tx("¿Algo más?")], 340, ancho8) || cabeEnBarra([{ tipo: "tarjeta", texto: "UF 2.630" }], 340, ancho8)) F("§9 · dos mensajes (o una tarjeta) caben en la barra");
+    if (lineasDe("uno dos tres", 1000, ancho8) !== 1 || lineasDe("aaaa bbbb cccc", 40, ancho8) !== 3 || lineasDe("", 100, ancho8) !== 0) F("§9 · el corte por líneas no cuenta bien");
+    const aplicar9 = cuerpoDe(asT, "const aplicarAcciones = (");
+    if (!/const abrirParaLeer = desdeBarra && mensajes\.length > 0 && !cabeLaRespuesta\(mensajes\);/.test(aplicar9) || !/const desdeBarra = !esPC && desdeBarraRef\.current;/.test(aplicar9)) F("§9 · la respuesta larga a lo escrito desde la barra no abre el chat");
+    if (!/desdeBarraRef\.current = !esPC && vista !== "chat";/.test(asT)) F("§9 · la pantalla no anota que se escribió desde la barra plegada");
+    if (!/<div className="as-barra-linea">\{lineaConversa\("conversa-linea"\)\}<\/div>/.test(asT) || !/if \(cv\.puntos\) return <Puntos dataAsesoria=\{dataAsesoria\} \/>;/.test(asT)) F("§9 · la barra no muestra la respuesta (o los puntos) de Franco");
+
+    // 9c · LOS MONTOS GUIADOS (punto 1): teclado numérico, miles al escribir, «abc», y el código lee lo que manda el campo.
+    for (const [k, pref] of [["renta", "$"], ["renta2", "$"], ["pie", "$"], ["deudas", "$"]] as const) if (!new RegExp(`\\b${k}: \\{ prefijo: "\\${pref}"[^}]*miles: true \\}`).test(cvT)) F(`§9 · ${k} no es un monto guiado con $ y miles`);
+    if (!/pie: \{[^}]*cambiaUF: true/.test(cvT)) F("§9 · el pie no deja pasar a UF");
+    if (!/inputMode=\{modo === "num" \? "numeric" : "text"\}/.test(cvT) || !/formatearMiles\(ev\.target\.value/.test(cvT) || !/data-asesoria="abc"/.test(cvT)) F("§9 · el campo del monto no tiene teclado numérico, miles o «abc»");
+    if (!/if \(campo && MONTO_GUIADO\[campo\]\) return <CampoMontoConversa/.test(cvT)) F("§9 · una pregunta de monto no usa el campo guiado");
+    const conDato = (clave: string): EstadoConversacion => ({ ...estadoInicial(), preguntaAbierta: { tipo: "dato", clave } as EstadoConversacion["preguntaAbierta"] });
+    if (clasificar("$1.500.000", conDato("renta"), UF).datos.renta !== 1_500_000) F("§9 · «$1.500.000» del campo guiado no se lee como renta");
+    if (clasificar("$1.200.000", conDato("renta2"), UF).datos.renta2 !== 1_200_000) F("§9 · «$1.200.000» del campo guiado no se lee como segunda renta");
+    if (clasificar("UF 850", conDato("pie"), UF).datos.pieUF !== 850) F("§9 · «UF 850» del campo guiado no se lee como pie");
+    if (clasificar("$30.000.000", conDato("pie"), UF).datos.pieUF == null) F("§9 · «$30.000.000» del campo guiado no se lee como pie");
+    if (clasificar("$150.000", conDato("deudas"), UF).datos.deudasCLP !== 150_000) F("§9 · «$150.000» del campo guiado no se lee como deudas");
+    if (!/export const textoDelMonto = \(valor: string, unidad: "\$" \| "UF" \| null\): string => \(unidad === "UF" \? `UF \$\{valor\}` : unidad === "\$" \? `\$\$\{valor\}` : valor\);/.test(cvT)) F("§9 · el campo guiado no manda «$1.500.000» / «UF 850»");
+
+    // 9d · EL TECLADO (punto 10) y LA FRANJA DE CHROME (punto 11).
+    if (!/const enfocarMonto = !cv\.revelando && opsVisibles\.length === 0 && !!campoVisible && !!MONTO_GUIADO\[campoVisible\];/.test(asT) || !/enfocar=\{enfocarMonto && chatAbierto\}/.test(asT)) F("§9 · el teclado se abre solo fuera de una pregunta de monto, o con opciones");
+    if (/autoFocus/.test(cvT) || (cvT.match(/\.focus\(/g) ?? []).length !== 3) F("§9 · el campo de la conversación se enfoca solo donde no debe");
+    if (!/onTouchMove=\{conversa \? cerrarTeclado : undefined\}/.test(asT)) F("§9 · arrastrar la conversación no cierra el teclado");
+    if (!/document\.addEventListener\("pointerdown", alTocar, true\)/.test(asT) || !/t\.closest\("input, textarea, button, a, label, \[role=button\], \.as-compositor"\)/.test(asT)) F("§9 · tocar fuera del campo no cierra el teclado");
+    if (!/if \(a && a\.tagName === "INPUT" && !a\.value\) a\.blur\(\);/.test(asT) || !/const hayOpciones = conversa && !cv\.revelando && \(cv\.opciones\.length > 0\);/.test(asT)) F("§9 · el teclado no se cierra cuando Franco muestra opciones");
+    if (!/useEffect\(\(\) => \{ if \(!esPC && vista !== "chat"\) cerrarTeclado\(\); \}, \[esPC, vista\]\);/.test(asT)) F("§9 · el teclado no se cierra cuando el chat se pliega al mapa");
+    const tocar = cuerpoDe(asT, "const tocarConversa = (o: Opcion) =>");
+    if (!/cerrarTeclado\(\);/.test(tocar)) F("§9 · tocar una opción no cierra el teclado");
+    const efTeclado = asT.slice(asT.indexOf("const vv = typeof window !== \"undefined\" ? window.visualViewport : null;"), asT.indexOf("}, [chatAbierto]);"));
+    if (!/hilo\.scrollTop = Math\.max\(0, hilo\.scrollHeight - hilo\.clientHeight - desdeAbajo\);/.test(efTeclado) || /scrollTop = hilo\.scrollHeight;/.test(efTeclado)) F("§9 · al abrir o cerrar el teclado la conversación salta");
+    if (!/autoComplete: "off"/.test(cvT) || !/"aria-autocomplete": "none"/.test(cvT) || !/"data-form-type": "other"/.test(cvT) || (cvT.match(/\{\.\.\.SIN_AUTOLLENADO\}/g) ?? []).length !== 2 || /<form/.test(cvT)) F("§9 · los campos de la conversación invitan al autollenado (o van en un <form>)");
+
+    // 9e · «VER ESTE DEPTO» ES UN BOTÓN (punto 7) y los 3 COMPACTOS (punto 8).
+    if (!/if \(o\.id\.startsWith\("ver:"\)\) \{ const pin = p\.comprar\.find\(\(x\) => x\.avisoId === o\.id\.slice\(4\)\); if \(pin\) \{ verDepto\(pin\); return; \} \}/.test(tocar)) F("§9 · «Ver este depto» en la conversación no lo abre la pantalla (gasta un análisis)");
+    if (!/else if \(c\.tipo === "activo"\) \{ const i = estado\.mirando\.tres\.indexOf\(c\.id\); if \(i >= 0\) mostrarTarjeta\(i\); \}/.test(aplicar9) || !/else if \(c\.tipo === "volver"\) \{ setVistaFranco\(null\);/.test(aplicar9)) F("§9 · la pantalla no aplica «activo» o «volver»");
+    if (!validarComando({ tipo: "volver" }) || !validarComando({ tipo: "activo", id: "nu-05" }) || validarComando({ tipo: "activo", id: 5 }) || validarComando({ tipo: "activo", id: "x".repeat(81) })) F("§9 · la pantalla no valida «volver» o «activo»");
+    for (const [id, pl] of Object.entries(PLANTILLAS)) (pl as { variantes: Array<(d: Record<string, unknown>) => string> }).variantes.forEach((fn) => { const t = fn({ ...muestraDatos(), n: 2 }); if (/te lo abro|lo abro\b|te abro/i.test(t)) F(`§9 · ${id} dice que Franco abre el depto: «${t}»`); });
+    if (!/conversa\s*\? <TarjetaTresCompacta key=\{pin\.avisoId\}/.test(asT)) F("§9 · en el teléfono, los 3 de la conversación no usan la tarjeta compacta");
+    if (!/\.as-tc-foto \{[^}]*width: 76px; height: 76px;/.test(css) || !/\.as-tc-ver \{ min-height: 44px; height: 44px; \}/.test(css) || !/\.as-tc \{[^}]*width: 318px;/.test(css)) F("§9 · la tarjeta compacta no es la de la lámina 07b (foto de 76 px, botón de 44 px)");
+
+    // 9f · EL CHAT EN LOS PREVIEWS (punto 12): todos en Preview con la variable; producción por la lista, aunque la carguen ahí.
+    const prueba = { habilitada: true, prueba: true };
+    if (JSON.stringify(accesoDeEntorno({ NODE_ENV: "production", VERCEL_ENV: "preview", ASESORIA_PREVIEW: "todos" })) !== JSON.stringify(prueba)) F("§9 · el preview con ASESORIA_PREVIEW=todos no muestra el chat");
+    if (accesoDeEntorno({ NODE_ENV: "production", VERCEL_ENV: "production", ASESORIA_PREVIEW: "todos" }) !== null) F("§9 · producción abre el chat a todos con la variable del preview");
+    if (accesoDeEntorno({ NODE_ENV: "production", VERCEL_ENV: "preview" }) !== null || accesoDeEntorno({ NODE_ENV: "production", VERCEL_ENV: "preview", ASESORIA_PREVIEW: "si" }) !== null) F("§9 · el preview abre el chat sin la variable");
+    if (accesoDeEntorno({ NODE_ENV: "production", ASESORIA_LOCAL: "todos" }) !== null) F("§9 · ASESORIA_LOCAL vale fuera de next dev");
+    const srvAcceso = sinComentarios(leer("src/lib/asesoria/acceso-servidor.ts"));
+    const fnAcceso = srvAcceso.slice(srvAcceso.indexOf("export async function accesoAsesoriaDe("));
+    if (!/const deEntorno = accesoDeEntorno\(\{[^}]*VERCEL_ENV: process\.env\.VERCEL_ENV[^}]*ASESORIA_PREVIEW: process\.env\.ASESORIA_PREVIEW \}\);\s*if \(deEntorno\) return deEntorno;/.test(fnAcceso) || fnAcceso.indexOf("accesoDeEntorno(") > fnAcceso.indexOf("estadoAsesoria()")) F("§9 · el servidor no consulta el entorno antes de la lista");
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 35 guiones, los invariantes, los supuestos, las variantes y la voz");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 38 guiones, los invariantes, los supuestos, las variantes, la voz y la pantalla del teléfono");
   return { hard: fallas.length };
 }
 

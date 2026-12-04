@@ -18,6 +18,37 @@ export function detalleTres(pin: PinMapa): string {
   return [metro ? `Metro ${metro.nombre}` : null, pin.tipologia, pin.m2 > 0 ? `${miles(pin.m2)} m²` : null, cond].filter(Boolean).join(" · ");
 }
 
+/** «Metro Mirador · 3D1B · 58 m²» (lámina 07b): la tarjeta compacta no dice usado ni nuevo. */
+export function detalleCompacto(pin: PinMapa): string {
+  const metro = metroCercano(pin.lat, pin.lng);
+  return [metro ? `Metro ${metro.nombre}` : null, pin.tipologia, pin.m2 > 0 ? `${miles(pin.m2)} m²` : null].filter(Boolean).join(" · ");
+}
+
+/** LOS 3 EN EL TELÉFONO, COMPACTOS (prueba de Fabrizio, 04-dic-2026, punto 8; lámina 07b): la foto de 76 px a la izquierda llenando su
+ *  cuadro, los datos a la derecha y el botón abajo, ~150 px de alto, para que el mapa con los tres números quede a la vista encima. Sin
+ *  cuenta, arriendo y flujo van borrosos. En el computador sigue la tarjeta del panel (TarjetaTres). Lo fija el tier FRANCO-BASE §9. */
+export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void }) {
+  const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
+  return (
+    <article className="as-tc" data-asesoria="tres-tarjeta" data-compacta="1" data-n={p.n} data-activa={p.activa ? "1" : undefined} onClick={p.alTocar}>
+      <div className="as-tc-fila">
+        <div className="as-tc-foto">
+          <ImagenDepto avisoId={p.pin.avisoId} tipo={p.calle} clase="as-tc-img" carga="lazy" />
+          <span className="as-tc-num" aria-hidden="true">{p.n}</span>
+        </div>
+        <div className="as-tc-datos">
+          <div className="as-tc-l1"><b>{p.pin.comuna}</b><b>UF {miles(p.pin.precioUF)}</b></div>
+          <p className="as-tc-l2">{detalleCompacto(p.pin)}</p>
+          {p.sinCuenta ? <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><i className="as-borroso" aria-hidden="true" /></p>
+            : conCifras ? <p className="as-tc-l3"><span>Arriendo ${miles(p.pin.arriendo!)} ·</span><b data-neg={p.pin.flujo! < 0 ? "1" : undefined}>Flujo {p.pin.flujo! < 0 ? "−" : "+"}${miles(Math.abs(p.pin.flujo!))}</b></p>
+            : <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><b>—</b></p>}
+        </div>
+      </div>
+      <button type="button" className="as-principal as-tc-ver" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>
+    </article>
+  );
+}
+
 export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void }) {
   const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
   return (

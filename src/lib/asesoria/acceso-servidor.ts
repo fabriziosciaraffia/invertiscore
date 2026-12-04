@@ -3,7 +3,7 @@
 // es de un dispositivo. El modo y la lista se recuerdan 60 s por proceso (el admin los olvida al cambiarlos). Sin poder leer: apagada.
 // ─────────────────────────────────────────────────────────────────────────────
 import { createServiceClient } from "@/lib/supabase/service";
-import { accesoAsesoria, CLAVE_MODO_ASESORIA, leerModoAsesoria, SIN_ASESORIA, TABLA_ACCESO_ASESORIA, type AccesoAsesoria, type ModoAsesoria } from "./acceso";
+import { accesoAsesoria, accesoDeEntorno, CLAVE_MODO_ASESORIA, leerModoAsesoria, SIN_ASESORIA, TABLA_ACCESO_ASESORIA, type AccesoAsesoria, type ModoAsesoria } from "./acceso";
 
 const VIDA_MS = 60_000;
 let recordado: { modo: ModoAsesoria; lista: Set<string>; at: number } | null = null;
@@ -30,11 +30,10 @@ export async function estadoAsesoria(): Promise<{ modo: ModoAsesoria; lista: Set
 
 /** ¿Este dispositivo (en hash) o esta cuenta ven la asesoría, y son prueba? */
 export async function accesoAsesoriaDe(p: { dispositivoHash: string | null; userId: string | null }): Promise<AccesoAsesoria> {
-  // SOLO EN DESARROLLO LOCAL (`next dev`): ASESORIA_LOCAL=todos la muestra como prueba sin tocar la base, para recorrerla en local.
-  // En un build (preview o producción) NODE_ENV es «production» y esta línea no existe para nadie.
-  if (process.env.NODE_ENV === "development" && process.env.ASESORIA_LOCAL === "todos") return { habilitada: true, prueba: true };
-  // Y ASESORIA_LOCAL=nadie la apaga, para recorrer el mapa sin la asesoría con una cuenta de prueba (asesoría e2, 30-nov-2026).
-  if (process.env.NODE_ENV === "development" && process.env.ASESORIA_LOCAL === "nadie") return SIN_ASESORIA;
+  // EL ENTORNO DECIDE PRIMERO (acceso.ts › accesoDeEntorno): ASESORIA_LOCAL en `next dev` y ASESORIA_PREVIEW=todos en los previews
+  // de Vercel (04-dic-2026). En producción no hay atajo: decide la base.
+  const deEntorno = accesoDeEntorno({ NODE_ENV: process.env.NODE_ENV, VERCEL_ENV: process.env.VERCEL_ENV, ASESORIA_LOCAL: process.env.ASESORIA_LOCAL, ASESORIA_PREVIEW: process.env.ASESORIA_PREVIEW });
+  if (deEntorno) return deEntorno;
   const { modo, lista } = await estadoAsesoria();
   if (modo === "apagada") return SIN_ASESORIA;
   let cuentaDePrueba = false;

@@ -8,13 +8,20 @@
 // EL PUNTO MUERTO (duda 8): los segundos de config (`puntoMuertoS`, 40 por defecto) se cuentan desde la última respuesta de Franco; se
 // reinician con cualquier toque, tecla, rueda o arrastre, y se pausan con la pestaña oculta. Una vez disparado, no vuelve a contar hasta
 // la próxima respuesta de Franco. Lo fija el tier FRANCO-BASE §8.
+// EL RITMO (prueba en el teléfono, 04-dic-2026, punto 2): los tres puntos, el tipeo palabra por palabra, los mensajes de a uno y las
+// opciones al terminar; los tiempos, todos en `ritmo.ts`. Tocar un mensaje a medio escribir lo completa. Con «reducir movimiento», de una.
+// LOS MONTOS (punto 1): con la renta, la otra renta, el pie, las deudas o la edad abiertos, el campo es el de la v2 (teclado numérico,
+// puntos de miles y «abc» para escribir otra cosa). Lo fija el tier FRANCO-BASE §9.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Comando } from "@/lib/franco-conversa/base/comandos";
 import type { MensajeFranco, RespuestaConversar } from "@/lib/franco-conversa/base/conversar";
 import type { ClaveDato, EstadoConversacion, Evento, Opcion } from "@/lib/franco-conversa/base/estado";
 import { PUNTO_MUERTO_S_POR_DEFECTO } from "@/lib/franco-conversa/base/supuestos";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
+import { palabrasDe, planTurno, vistaEn, type PiezaTurno, type PlanTurno } from "@/lib/franco-conversa/base/ritmo";
+import { formatearMiles } from "@/lib/asesoria/celular";
+import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 
 export const CLAVE_CONVERSACION = "franco_conversacion";
 export const RUTA_CONVERSAR = "/api/asesoria/conversar";
@@ -28,7 +35,25 @@ export const CONVERSA_COPY = {
   campoMonto: { renta: "Tu renta líquida, ej.: 1.500.000", renta2: "La renta de quien complementa, ej.: 1.200.000", pie: "Tu pie, ej.: 30 millones o UF 700", edad: "Tu edad", deudas: "Lo que pagas al mes en deudas" } as Partial<Record<ClaveDato, string>>,
   enviar: "Enviar",
   tuMensaje: "Tu mensaje",
+  abc: "abc",
+  abcAria: "Escribir otra cosa",
+  num: "123",
+  numAria: "Escribir un monto",
+  escribeOtra: "Escribe lo que quieras",
+  aUF: "Escribir en UF",
+  aPesos: "Escribir en pesos",
 } as const;
+
+/** LOS MONTOS GUIADOS (punto 1): qué campo es un monto, con qué prefijo y qué ejemplo. La edad va sin prefijo ni puntos de miles. */
+export const MONTO_GUIADO: Partial<Record<ClaveDato, { prefijo: "$" | null; ejemplo: string; cambiaUF?: boolean; miles: boolean }>> = {
+  renta: { prefijo: "$", ejemplo: "Ejemplo: 1.500.000", miles: true },
+  renta2: { prefijo: "$", ejemplo: "Ejemplo: 1.200.000", miles: true },
+  pie: { prefijo: "$", ejemplo: "Ejemplo: 30.000.000", cambiaUF: true, miles: true },
+  deudas: { prefijo: "$", ejemplo: "Ejemplo: 150.000", miles: true },
+  edad: { prefijo: null, ejemplo: "Ejemplo: 35", miles: false },
+};
+/** Lo que manda el campo guiado, como lo lee el código: «$1.500.000», «UF 850», «35». */
+export const textoDelMonto = (valor: string, unidad: "$" | "UF" | null): string => (unidad === "UF" ? `UF ${valor}` : unidad === "$" ? `$${valor}` : valor);
 
 /** Un mensaje del hilo: lo que dijo la persona, lo que dijo Franco (texto o tarjeta) o el aviso de que no respondió. */
 export type MensajeHilo = { id: number; quien: "yo"; texto: string } | { id: number; quien: "franco"; m: MensajeFranco; conTres?: boolean } | { id: number; quien: "error"; texto: string };
@@ -47,9 +72,18 @@ function leer(): Guardado {
 const textoDelEvento = (ev: Evento, opciones: readonly Opcion[]): string | null =>
   ev.tipo === "dice" ? ev.texto : ev.tipo === "toca" ? opciones.find((o) => o.id === ev.id)?.texto ?? null : ev.tipo === "empezar" ? CONVERSA_COPY.empezar : null;
 
-export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion) => void; escribiendo: () => boolean }) {
+/** «Reducir movimiento» del teléfono. */
+const sinMovimiento = () => typeof window !== "undefined" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const piezaDe = (m: MensajeFranco): PiezaTurno => ({ tipo: m.tipo === "tarjeta" ? "tarjeta" : "texto", texto: m.texto });
+
+/** El turno que se está mostrando: los ids de sus mensajes, el plan, el toque y las piezas que la persona completó tocándolas. */
+interface TurnoEnCurso { ids: number[]; plan: PlanTurno; t0: number; completas: Set<number> }
+
+export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[]) => void; escribiendo: () => boolean }) {
   const [g, setG] = useState<Guardado>(VACIO);
   const [enviando, setEnviando] = useState(false);
+  const [turno, setTurno] = useState<TurnoEnCurso | null>(null);
+  const [ahora, setAhora] = useState(0);
   const [armado, setArmado] = useState(false);
   const gRef = useRef(g);
   gRef.current = g;
@@ -60,14 +94,16 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   useEffect(() => { if (p.activa) { const x = leer(); setG(x); idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1); } }, [p.activa]);
   const guardar = useCallback((x: Guardado) => { setG(x); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
 
-  const enviar = useCallback(async (ev: Evento) => {
+  const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }) => {
+    const t0 = performance.now();
+    setTurno(null);
     const antes = gRef.current;
     const mio = textoDelEvento(ev, antes.opciones);
     const conMio: Guardado = mio ? { ...antes, hilo: [...antes.hilo, { id: idRef.current++, quien: "yo", texto: mio }], opciones: [], campo: null } : antes;
     if (mio) guardar(conMio);
     setEnviando(true);
     try {
-      const r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estado: antes.estado, evento: ev }) });
+      const r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}) }) });
       if (!r.ok) throw new Error(String(r.status));
       const d = (await r.json()) as RespuestaConversar;
       // El último mensaje de una respuesta que mostró los 3 los lleva debajo (en el computador, dentro del panel).
@@ -76,8 +112,13 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       // «Nada» (movió el mapa, abrió una tarjeta, un punto muerto sin propuesta): quedan en pantalla las opciones y el campo de antes.
       const sigue = d.nada ? { opciones: antes.opciones, campo: antes.campo } : { opciones: d.opciones, campo: d.campo };
       guardar({ estado: d.estado, hilo: [...conMio.hilo, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto });
-      if (nuevos.length) setArmado(true);
-      cbRef.current.alAcciones(d.acciones, d.estado);
+      if (nuevos.length) {
+        setArmado(true);
+        const plan = planTurno(d.mensajes.map(piezaDe), { esperaMs: performance.now() - t0, modelo: d.mensajes.some((m) => m.tipo === "texto" && m.duda), quieto: sinMovimiento() });
+        setTurno({ ids: nuevos.map((x) => x.id), plan, t0, completas: new Set() });
+        setAhora(performance.now() - t0);
+      }
+      cbRef.current.alAcciones(d.acciones, d.estado, d.mensajes);
     } catch {
       // Sin respuesta: la última decisión sigue en pantalla (sus opciones y su campo), con el aviso. Nunca un paso inventado.
       guardar({ ...conMio, opciones: antes.opciones, campo: antes.campo, hilo: [...conMio.hilo, { id: idRef.current++, quien: "error", texto: CONVERSA_COPY.error }] });
@@ -102,8 +143,49 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     return () => { pausar(); for (const x of tipos) window.removeEventListener(x, reiniciar); document.removeEventListener("visibilitychange", vis); };
   }, [p.activa, armado, enviando, s, enviar]);
 
-  return { ...g, enviando, enviar };
+  // EL RELOJ DEL TURNO: corre mientras hay algo por mostrar y se apaga al terminar.
+  useEffect(() => {
+    if (!turno) return;
+    let raf = 0;
+    const tic = () => {
+      const ms = performance.now() - turno.t0;
+      setAhora(ms);
+      if (vistaEn(turno.plan, ms, turno.completas).terminado) { setTurno(null); return; }
+      raf = window.requestAnimationFrame(tic);
+    };
+    raf = window.requestAnimationFrame(tic);
+    return () => window.cancelAnimationFrame(raf);
+  }, [turno]);
+  const vista = turno ? vistaEn(turno.plan, ahora, turno.completas) : null;
+  /** Lo que se ve de un mensaje: oculto, a medio escribir (n palabras) o entero (null). */
+  const verMensaje = (id: number): { visible: boolean; palabras: number | null } => {
+    const i = turno ? turno.ids.indexOf(id) : -1;
+    if (i < 0 || !vista) return { visible: true, palabras: null };
+    return vista.piezas[i];
+  };
+  /** Tocar un mensaje a medio escribir lo completa al tiro. */
+  const completar = (id: number) => setTurno((t) => {
+    const i = t ? t.ids.indexOf(id) : -1;
+    if (!t || i < 0 || t.completas.has(i)) return t;
+    return { ...t, completas: new Set(Array.from(t.completas).concat(i)) };
+  });
+  const puntos = enviando || !!vista?.puntos;
+  const revelando = enviando || turno != null;
+  return { ...g, enviando, enviar, puntos, revelando, verMensaje, completar };
 }
+
+/** Los tres puntos de «Franco está escribiendo…» (con «reducir movimiento», quietos). */
+export function Puntos({ dataAsesoria = "conversa-escribiendo" }: { dataAsesoria?: string }) {
+  return <p className="as-bf as-puntos" data-asesoria={dataAsesoria} role="status" aria-label={CONVERSA_COPY.escribiendo}><i /><i /><i /></p>;
+}
+
+/** Un texto a medio escribir: las primeras `n` palabras (con sus espacios); null = entero. */
+export const textoHasta = (t: string, n: number | null): string => {
+  if (n == null) return t;
+  let k = 0, out = "";
+  for (const x of palabrasDe(t)) { if (!/^\s+$/.test(x)) { if (k >= n) break; k += 1; } out += x; }
+  return out.trimEnd();
+};
 
 /** La tarjeta destacada del tope (la del resultado del guion): la cifra grande, el texto de la plantilla alrededor y la línea chica de
  *  lo que Franco supuso. El texto se dice una vez: la cifra sale del mismo texto, no se repite arriba. */
@@ -122,16 +204,78 @@ export function TarjetaTope({ m }: { m: Extract<MensajeFranco, { tipo: "tarjeta"
   );
 }
 
-export function MensajeConversa({ x }: { x: MensajeHilo }) {
-  if (x.quien === "yo") return <p className="as-bu">{x.texto}</p>;
+export function MensajeConversa({ x, palabras = null, alCompletar }: { x: MensajeHilo; palabras?: number | null; alCompletar?: () => void }) {
+  if (x.quien === "yo") return <p className="as-bu" data-asesoria="conversa-yo">{x.texto}</p>;
   if (x.quien === "error") return <p className="as-bf" data-asesoria="conversa-error">{x.texto}</p>;
-  if (x.m.tipo === "tarjeta") return <TarjetaTope m={x.m} />;
-  return <p className="as-bf" data-asesoria={x.m.duda ? "conversa-duda" : "conversa-franco"}>{x.m.texto.replace(/(\d) %/g, "$1 %")}</p>;
+  // La tarjeta no se tipea: entra con un movimiento suave (as-entra).
+  if (x.m.tipo === "tarjeta") return <div className="as-entra"><TarjetaTope m={x.m} /></div>;
+  const texto = x.m.texto.replace(/(\d) %/g, "$1 %");
+  const aMedias = palabras != null;
+  return (
+    <p className="as-bf" data-asesoria={x.m.duda ? "conversa-duda" : "conversa-franco"} data-tipeando={aMedias ? "1" : undefined}
+      onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>
+  );
 }
+
+/** EL CAMPO GUIADO DEL MONTO (punto 1, como en la v2): teclado numérico, puntos de miles mientras escribe, el prefijo ($, o UF en el pie
+ *  al tocarlo) y «abc» para escribir otra cosa (una duda, «no tengo», «30 palos»). Manda el texto como lo lee el código. */
+export function CampoMontoConversa({ campo, ocupado, alEnviar, refTexto, enfocar }: { campo: ClaveDato; ocupado: boolean; alEnviar: (t: string) => void; refTexto: React.MutableRefObject<string>; enfocar: boolean }) {
+  const g = MONTO_GUIADO[campo]!;
+  const [valor, setValor] = useState("");
+  const [modo, setModo] = useState<"num" | "abc">("num");
+  const [unidad, setUnidad] = useState<"$" | "UF" | null>(g.prefijo);
+  const el = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const x = el.current;
+    if (x && caret.current != null && document.activeElement === x) x.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [valor]);
+  // Una pregunta de monto abre el teclado numérico sola (punto 10): es lo único que se responde escribiendo.
+  useEffect(() => { if (enfocar) el.current?.focus({ preventScroll: true }); }, [enfocar, campo]);
+  const lleno = modo === "num" ? numeroDelCampo(valor) != null : valor.trim().length >= 1;
+  const enviar = () => {
+    if (!lleno || ocupado) return;
+    alEnviar(modo === "num" ? textoDelMonto(valor, unidad) : valor.trim());
+    setValor(""); refTexto.current = "";
+  };
+  return (
+    <div className="as-compositor" data-gris="1" role="group" aria-label={CONVERSA_COPY.tuMensaje}>
+      <div className="as-campo-monto" data-modo={modo}>
+        {modo === "num" && unidad && (g.cambiaUF
+          ? <button type="button" className="as-prefijo" data-cambia="1" onClick={() => setUnidad((u) => (u === "$" ? "UF" : "$"))} aria-label={unidad === "$" ? CONVERSA_COPY.aUF : CONVERSA_COPY.aPesos} data-asesoria="prefijo">{unidad}</button>
+          : <span className="as-prefijo">{unidad}</span>)}
+        <input ref={el} type="text" value={valor} maxLength={modo === "num" ? 14 : 300} name="franco-monto" {...SIN_AUTOLLENADO}
+          inputMode={modo === "num" ? "numeric" : "text"} enterKeyHint="send" data-asesoria="campo-monto"
+          placeholder={modo === "num" ? (unidad === "UF" ? "Ejemplo: 850" : g.ejemplo) : CONVERSA_COPY.escribeOtra} aria-label={CONVERSA_COPY.tuMensaje}
+          onKeyDown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); enviar(); } }}
+          onChange={(ev) => {
+            refTexto.current = ev.target.value;
+            if (modo !== "num" || !g.miles) { setValor(modo === "num" ? ev.target.value.replace(/\D/g, "") : ev.target.value); return; }
+            const f = formatearMiles(ev.target.value, ev.target.selectionStart ?? ev.target.value.length);
+            caret.current = f.caret;
+            setValor(f.valor);
+          }} />
+        {modo === "num"
+          ? <button type="button" className="as-abc" aria-label={CONVERSA_COPY.abcAria} onClick={() => { setModo("abc"); setValor(""); el.current?.focus(); }} data-asesoria="abc">{CONVERSA_COPY.abc}</button>
+          : <button type="button" className="as-abc" aria-label={CONVERSA_COPY.numAria} onClick={() => { setModo("num"); setValor(""); el.current?.focus(); }} data-asesoria="num">{CONVERSA_COPY.num}</button>}
+      </div>
+      <button type="button" className="as-enviar" data-negro={lleno ? "1" : undefined} disabled={!lleno || ocupado} aria-label={CONVERSA_COPY.enviar} data-asesoria="conversa-enviar" onClick={enviar}>↑</button>
+    </div>
+  );
+}
+
+/** LA FRANJA DE LLAVE, TARJETA Y PIN DE CHROME EN EL IPHONE (punto 11): el campo no es de un formulario, no tiene nombre de dato personal
+ *  y les pide a los navegadores y a los gestores de claves que no lo llenen. Si el navegador igual la muestra, no se insiste. */
+export const SIN_AUTOLLENADO = { autoComplete: "off", autoCorrect: "on", autoCapitalize: "sentences", spellCheck: true, "aria-autocomplete": "none", "data-form-type": "other", "data-lpignore": "true", "data-1p-ignore": "true" } as const;
 
 /** El campo: texto libre siempre (el código lee montos, lugares y dudas); con un monto abierto, el teclado numérico primero no: la
  *  persona escribe «30 millones» o «UF 700» igual que en el chat. */
-export function CampoConversa({ campo, ocupado, alEnviar, refTexto }: { campo: ClaveDato | null; ocupado: boolean; alEnviar: (t: string) => void; refTexto: React.MutableRefObject<string> }) {
+export function CampoConversa({ campo, ocupado, alEnviar, refTexto, enfocar = false }: { campo: ClaveDato | null; ocupado: boolean; alEnviar: (t: string) => void; refTexto: React.MutableRefObject<string>; enfocar?: boolean }) {
+  if (campo && MONTO_GUIADO[campo]) return <CampoMontoConversa key={campo} campo={campo} ocupado={ocupado} alEnviar={alEnviar} refTexto={refTexto} enfocar={enfocar} />;
+  return <CampoTexto campo={campo} ocupado={ocupado} alEnviar={alEnviar} refTexto={refTexto} />;
+}
+function CampoTexto({ campo, ocupado, alEnviar, refTexto }: { campo: ClaveDato | null; ocupado: boolean; alEnviar: (t: string) => void; refTexto: React.MutableRefObject<string> }) {
   const el = useRef<HTMLInputElement>(null);
   const [corto, setCorto] = useState(true);
   const enviar = () => {
@@ -140,11 +284,13 @@ export function CampoConversa({ campo, ocupado, alEnviar, refTexto }: { campo: C
     alEnviar(t); el.current.value = ""; refTexto.current = ""; setCorto(true);
   };
   return (
-    <form className="as-compositor" data-gris="1" onSubmit={(ev) => { ev.preventDefault(); enviar(); }}>
-      <input ref={el} type="text" className="as-campo-gris" defaultValue="" maxLength={300} autoComplete="off" enterKeyHint="send" data-asesoria="conversa-campo"
+    // Sin <form> (punto 11): un campo de formulario invita al autollenado; Enter manda igual.
+    <div className="as-compositor" data-gris="1" role="group" aria-label={CONVERSA_COPY.tuMensaje}>
+      <input ref={el} type="text" className="as-campo-gris" defaultValue="" maxLength={300} name="franco-mensaje" {...SIN_AUTOLLENADO} enterKeyHint="send" data-asesoria="conversa-campo"
         placeholder={(campo && CONVERSA_COPY.campoMonto[campo]) || CONVERSA_COPY.campo} aria-label={CONVERSA_COPY.tuMensaje}
+        onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.nativeEvent.isComposing) { ev.preventDefault(); enviar(); } }}
         onInput={(ev) => { refTexto.current = ev.currentTarget.value; const c = ev.currentTarget.value.trim().length < 1; if (c !== corto) setCorto(c); }} />
-      <button type="submit" className="as-enviar" data-negro={corto ? undefined : "1"} disabled={ocupado || corto} aria-label={CONVERSA_COPY.enviar} data-asesoria="conversa-enviar">↑</button>
-    </form>
+      <button type="button" className="as-enviar" data-negro={corto ? undefined : "1"} disabled={ocupado || corto} aria-label={CONVERSA_COPY.enviar} data-asesoria="conversa-enviar" onClick={enviar}>↑</button>
+    </div>
   );
 }

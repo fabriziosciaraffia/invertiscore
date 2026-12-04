@@ -25,6 +25,18 @@ export function accesoAsesoria(p: { modo: ModoAsesoria; dispositivoEnLista: bool
 
 export const SIN_ASESORIA: AccesoAsesoria = { habilitada: false, prueba: false };
 
+/** LO QUE DECIDE EL ENTORNO, ANTES DE LA BASE (null: decide la base).
+ *  · `next dev` con ASESORIA_LOCAL=todos / nadie: para recorrerla en local.
+ *  · LOS PREVIEWS DE VERCEL (prueba de Fabrizio, 04-dic-2026, punto 12): con ASESORIA_PREVIEW=todos, cargada SOLO en el entorno
+ *    Preview, el chat se ve en cualquier dispositivo, como prueba. Pide VERCEL_ENV === "preview" además de la variable: aunque
+ *    alguien la cargara también en Production, producción sigue por la lista. Lo fija el tier FRANCO-BASE §9. */
+export function accesoDeEntorno(env: { NODE_ENV?: string; VERCEL_ENV?: string; ASESORIA_LOCAL?: string; ASESORIA_PREVIEW?: string }): AccesoAsesoria | null {
+  if (env.NODE_ENV === "development" && env.ASESORIA_LOCAL === "todos") return { habilitada: true, prueba: true };
+  if (env.NODE_ENV === "development" && env.ASESORIA_LOCAL === "nadie") return SIN_ASESORIA;
+  if (env.VERCEL_ENV === "preview" && env.ASESORIA_PREVIEW === "todos") return { habilitada: true, prueba: true };
+  return null;
+}
+
 /** /deptos con la asesoría habilitada (27-nov-2026): el mapa con la burbuja abierta de entrada. */
 export const PARAM_ASESORIA = "asesoria";
 export const DESTINO_DEPTOS_CON_ASESORIA = `/explorar?desde=deptos&${PARAM_ASESORIA}=1`;
