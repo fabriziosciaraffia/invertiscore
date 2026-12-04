@@ -149,7 +149,6 @@ function elegidosDe(e: EstadoConversacion, ctx: Ctx) {
   const plazo = e.tope?.plazo ?? 30;
   return elegirTres(base, { plazo, aporte: Number.MAX_SAFE_INTEGER, topeUF: Number.POSITIVE_INFINITY, comunas: [], uf: ctx.uf, rindeMaxTres: ctx.rindeMaxTres });
 }
-const tresDe = (e: EstadoConversacion, ctx: Ctx): Candidato[] => elegidosDe(e, ctx).map((x) => x.c);
 function mostrarTres(e: EstadoConversacion, b: B, ctx: Ctx) {
   const elegidos = elegidosDe(e, ctx);
   const tres = elegidos.map((x) => x.c);
