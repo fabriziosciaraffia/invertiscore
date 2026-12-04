@@ -47,6 +47,7 @@ import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franc
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 import { RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
 import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
+import { sinTecladoSinToque } from "../../../src/app/explorar/asesoria/conversacion";
 import { anotarAbrio, borrarAbrio, CLAVE_ABRIO, CLAVE_CONVERSACION, leerAbrio } from "../../../src/app/explorar/asesoria/abrio";
 
 const RAIZ = join(__dirname, "../../..");
@@ -644,6 +645,18 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/const id = leerAbrio\(almacen\(\)\);[^]*?void cv\.enviar\(\{ tipo: "abrio", id \}, \{ creditos: p\.sinCuenta \? null : p\.creditos \?\? null \}\)\.then\(\(ok\) => \{ if \(ok\) borrarAbrio\(almacen\(\), id\);/.test(asT)) F("§9 · la conversación no recibe el depto abierto o borra el aviso sin la respuesta");
     if (!/\}, \[conversa, cv\.estado, cv\.enviando, p\.abrio\]\);/.test(asT)) F("§9 · el aviso del depto abierto no se revisa cuando llega o al volver");
     if (!/return true;\s*\} catch \{[^]*?return false;\s*\} finally/.test(cvT)) F("§9 · enviar no dice si la respuesta quedó guardada");
+
+    // 9h · EL MONTO EN IPHONE (revisión del preview, 04-dic, punto 4): iOS no abre el teclado sin un toque; en iPhone y iPad (Safari y Chrome)
+    // el campo no se enfoca solo, para que no quede un cursor sin teclado. En Android y en el computador, sí.
+    const UA = {
+      safariIphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+      chromeIphone: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1",
+      ipad: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15",
+      android: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+    };
+    if (!sinTecladoSinToque({ userAgent: UA.safariIphone, maxTouchPoints: 5 }) || !sinTecladoSinToque({ userAgent: UA.chromeIphone, maxTouchPoints: 5 }) || !sinTecladoSinToque({ userAgent: UA.ipad, maxTouchPoints: 5 })) F("§9 · en iPhone o iPad el monto se enfoca solo y queda un cursor sin teclado");
+    if (sinTecladoSinToque({ userAgent: UA.android, maxTouchPoints: 5 }) || sinTecladoSinToque({ userAgent: UA.ipad, maxTouchPoints: 0 })) F("§9 · en Android o en el computador el monto ya no se enfoca solo");
+    if (!/useEffect\(\(\) => \{ if \(enfocar && !sinTecladoSinToque\(navigator\)\) el\.current\?\.focus\(\{ preventScroll: true \}\); \}, \[enfocar, campo\]\);/.test(cvT) || (cvT.match(/\.focus\(\{ preventScroll: true \}\)/g) ?? []).length !== 1) F("§9 · el campo del monto se enfoca solo sin mirar si es iPhone");
 
     if (!/const deEntorno = accesoDeEntorno\(\{[^}]*VERCEL_ENV: process\.env\.VERCEL_ENV[^}]*ASESORIA_PREVIEW: process\.env\.ASESORIA_PREVIEW \}\);\s*if \(deEntorno\) return deEntorno;/.test(fnAcceso) || fnAcceso.indexOf("accesoDeEntorno(") > fnAcceso.indexOf("estadoAsesoria()")) F("§9 · el servidor no consulta el entorno antes de la lista");
   } catch (err) {

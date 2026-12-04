@@ -222,6 +222,11 @@ export function MensajeConversa({ x, palabras = null, alCompletar }: { x: Mensaj
 
 /** EL CAMPO GUIADO DEL MONTO (punto 1, como en la v2): teclado numérico, puntos de miles mientras escribe, el prefijo ($, o UF en el pie
  *  al tocarlo) y «abc» para escribir otra cosa (una duda, «no tengo», «30 palos»). Manda el texto como lo lee el código. */
+/** iPhone y iPad (todos sus navegadores son WebKit, también Chrome): un foco sin toque deja el cursor sin teclado. El iPad se presenta
+ *  como Mac, con pantalla táctil. */
+export const sinTecladoSinToque = (n: { userAgent: string; maxTouchPoints?: number }): boolean =>
+  /iPhone|iPad|iPod/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && (n.maxTouchPoints ?? 0) > 1);
+
 export function CampoMontoConversa({ campo, ocupado, alEnviar, refTexto, enfocar }: { campo: ClaveDato; ocupado: boolean; alEnviar: (t: string) => void; refTexto: React.MutableRefObject<string>; enfocar: boolean }) {
   const g = MONTO_GUIADO[campo]!;
   const [valor, setValor] = useState("");
@@ -235,7 +240,9 @@ export function CampoMontoConversa({ campo, ocupado, alEnviar, refTexto, enfocar
     caret.current = null;
   }, [valor]);
   // Una pregunta de monto abre el teclado numérico sola (punto 10): es lo único que se responde escribiendo.
-  useEffect(() => { if (enfocar) el.current?.focus({ preventScroll: true }); }, [enfocar, campo]);
+  // El monto se enfoca solo donde eso abre el teclado. En iPhone (revisión del preview, 04-dic, punto 4) iOS no lo abre sin un toque y el
+  // foco dejaría un cursor sin teclado: ahí el campo queda sin foco, a la vista y con su ejemplo, y un toque saca el teclado numérico.
+  useEffect(() => { if (enfocar && !sinTecladoSinToque(navigator)) el.current?.focus({ preventScroll: true }); }, [enfocar, campo]);
   const lleno = modo === "num" ? numeroDelCampo(valor) != null : valor.trim().length >= 1;
   const enviar = () => {
     if (!lleno || ocupado) return;
