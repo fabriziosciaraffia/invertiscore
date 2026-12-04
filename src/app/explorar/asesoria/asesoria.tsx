@@ -502,15 +502,21 @@ export function Asesoria(p: {
   // La conversación: cada mensaje nuevo, cada palabra y los puntos bajan el hilo, pero nunca tanto que el último mensaje de la persona se
   // salga por arriba mientras Franco contesta (punto 2): el tope es el borde de arriba de su burbuja.
   const progresoTurno = conversa ? cv.hilo.slice(-4).map((x) => { const v = cv.verMensaje(x.id); return `${x.id}${v.visible ? "v" : "o"}${v.palabras ?? "f"}`; }).join(",") : "";
+  const ultimoHilo = cv.hilo[cv.hilo.length - 1];
+  const ultimoConTres = conversa && ultimoHilo?.quien === "franco" && !!ultimoHilo.conTres;
   useLayoutEffect(() => {
     if (!conversa) return;
     const h = hiloRef.current;
     if (!h) return;
     const fondo = h.scrollHeight - h.clientHeight;
     const yo = cv.revelando ? Array.from(h.querySelectorAll<HTMLElement>('[data-asesoria="conversa-yo"]')).pop() : undefined;
-    const tope = yo ? yo.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 8 : Infinity;
+    const arribaDe = (el: HTMLElement, margen: number) => el.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - margen;
+    let tope = yo ? arribaDe(yo, 8) : Infinity;
+    // En el computador, cuando lo último que dijo Franco trajo los 3, el panel se ve desde el primero (no el final del hilo).
+    const panel = esPC && ultimoConTres ? h.querySelector<HTMLElement>('[data-asesoria="tres-panel"]') : null;
+    if (panel) tope = Math.min(tope, arribaDe(panel, 12));
     h.scrollTop = Math.max(0, Math.min(fondo, tope));
-  }, [conversa, cv.hilo.length, cv.puntos, cv.revelando, progresoTurno, chatAbierto]);
+  }, [conversa, cv.hilo.length, cv.puntos, cv.revelando, progresoTurno, chatAbierto, esPC, ultimoConTres]);
   const escrito = (key: string, t: string) => (tipeando?.key === key ? <Tipeo texto={sinCortePct(t)} alAvanzar={seguirAbajo} alTerminar={() => terminarTipeo(key)} /> : sinCortePct(t));
   // Lo que no es del guion (la respuesta de la persona, la tarjeta, el cierre) se da por visto apenas se dibuja.
   for (const it of itemsVisibles) revelados.current.add(it.key);

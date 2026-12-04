@@ -565,7 +565,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     // Las opciones y el campo aparecen cuando termina el texto; el último mensaje de la persona queda a la vista.
     if (!/const opsVisibles = cv\.revelando \? \[\] : opsConversa;/.test(asT) || !/const campoVisible = cv\.revelando \? null : cv\.campo;/.test(asT)) F("§9 · las opciones aparecen antes de que termine el texto");
     if (!/<FilaOpciones ops=\{opsVisibles\}/.test(asT) || /<FilaOpciones ops=\{opsConversa\}/.test(asT)) F("§9 · alguna fila de opciones de la conversación no espera el texto");
-    if (!/const tope = yo \? yo\.getBoundingClientRect\(\)\.top - h\.getBoundingClientRect\(\)\.top \+ h\.scrollTop - 8 : Infinity;/.test(asT) || !/h\.scrollTop = Math\.max\(0, Math\.min\(fondo, tope\)\);/.test(asT)) F("§9 · mientras Franco contesta, el hilo baja tanto que el mensaje de la persona sale de la vista");
+    if (!/let tope = yo \? arribaDe\(yo, 8\) : Infinity;/.test(asT) || !/h\.scrollTop = Math\.max\(0, Math\.min\(fondo, tope\)\);/.test(asT)) F("§9 · mientras Franco contesta, el hilo baja tanto que el mensaje de la persona sale de la vista");
+    if (!/const panel = esPC && ultimoConTres \? h\.querySelector<HTMLElement>\('\[data-asesoria="tres-panel"\]'\) : null;\s*if \(panel\) tope = Math\.min\(tope, arribaDe\(panel, 12\)\);/.test(asT)) F("§9 · en el computador, al aparecer los 3 el hilo baja al final y el primero queda fuera de la vista");
     if (!/\{cv\.puntos && <Puntos \/>\}/.test(asT) || !/<MensajeConversa x=\{x\} palabras=\{v\.palabras\} alCompletar=\{\(\) => cv\.completar\(x\.id\)\} \/>/.test(asT)) F("§9 · el hilo no muestra los puntos ni el tipeo");
 
     // 9b · LA BARRA PLEGADA (punto 3): la respuesta corta se queda en la barra; la larga, o de varios mensajes, abre el chat.
