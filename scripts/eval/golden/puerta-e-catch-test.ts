@@ -207,7 +207,10 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
     // ⚠ ACTA (11-nov-2026, goal «Pronto: Invierte con Franco») · la vuelta de «invierte» (se inscribió sin cuenta) también abre su
     // pin con la banda —y el motivo si no hubo regalo—, y además retoma la hoja de inscripción (INVIERTE-PRONTO §5).
     const efectoVuelta = cli.slice(cli.indexOf("const v = vuelta.current;"), cli.indexOf("}, [listaVuelta, universo]);"));
-    const VUELTA_VER = 'if (it && v.motivo === "ver") pedirAnalisis(it);';
+    // ⚠ ACTA (04-dic-2026, las dos puertas de un depto, encargo de Fabrizio: «sin cuenta, crea la cuenta y abre el mismo depto»): la vuelta «ver»
+    // abre el depto directo con el regalo o el saldo (analizar), y solo sin saldo pasa por el pop-up de compra. La vuelta «invertir» retoma la
+    // segunda puerta (invertirCon: la hoja de la firma), que no abre el pop-up. Esa línea exacta se descuenta; lo demás sigue prohibido.
+    const VUELTA_VER = 'if (it && v.motivo === "ver") { if (cuenta.saldo.tipo === "sin") pedirAnalisis(it); else void analizar(it); }';
     if (!/if \(it\) \{ setCarrusel\(cercanos\(visibles, it\.avisoId\)\.map\(\(p\) => p\.avisoId\)\); setSel\(it\.avisoId\); \}/.test(efectoVuelta) || !/if \(it && \(v\.motivo === "analizar" \|\| v\.motivo === "guardar" \|\| v\.motivo === "invierte"\)\) setRecien\(\{ avisoId: it\.avisoId, regalo: usaRegalo\(cuenta\.saldo\), sinRegalo: cuenta\.sinRegalo \?\? null \}\);/.test(efectoVuelta) || /pedirAnalisis|setConfirmar/.test(efectoVuelta.replace(VUELTA_VER, ""))) F("3 · al volver no se abre el mismo pin con su tarjeta desbloqueada (o se abre el pop-up solo)");
     // ⚠ ACTA (02-dic-2026, Franco en celular v2, decisión de Fabrizio): la única vuelta que abre el depto sola es «ver» («Ver este depto» desde
     // los 3 mejores del chat: la persona ya pidió verlo, y la cuenta nueva lo abre con su regalo; FRANCO-CELULAR §9.3). Esa línea exacta se

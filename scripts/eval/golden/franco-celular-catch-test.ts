@@ -344,16 +344,22 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!/guardarAsesoria: \(asesoria\) =>/.test(altaSrv) || !/await guardarPerfilAsesoria\(admin, user\.id, v\.pedido, \{ esPrueba: acceso\.prueba \}\);/.test(altaSrv) || !/guardarPerfilAsesoria\(/.test(leer("src/app/api/asesoria/perfil/route.ts"))) F("9.2 · el alta y el cierre con cuenta no guardan el perfil con la misma función");
     // 9.3 · Después del alta se abre el depto tocado: la vuelta «ver» abre su pop-up (con el regalo de siempre).
     if (!(Ab.MOTIVOS_REGISTRO as string[]).includes("ver") || Ab.accionDeVuelta(new URLSearchParams("a=x1&hacer=ver"))?.motivo !== "ver") F("9.3 · no existe la vuelta «ver»");
-    if (!/if \(it && v\.motivo === "ver"\) pedirAnalisis\(it\);/.test(exp)) F("9.3 · al volver del alta no se abre el depto tocado");
+    // ⚠ ACTA (04-dic-2026, las dos puertas de un depto): tras el alta el depto se abre directo con el regalo (analizar); solo sin saldo pasa
+    // por el pop-up de compra. Y la vuelta «invertir» retoma la segunda puerta en el mismo depto.
+    if (!/if \(it && v\.motivo === "ver"\) \{ if \(cuenta\.saldo\.tipo === "sin"\) pedirAnalisis\(it\); else void analizar\(it\); \}/.test(exp)) F("9.3 · al volver del alta no se abre el depto tocado");
+    if (!/if \(it && v\.motivo === "invertir"\) invertirCon\(it\);/.test(exp)) F("9.3 · al volver del alta por «Invertir con Franco» no se retoma la firma del mismo depto");
     // 9.4 · La hoja de la cuenta: los textos de la lámina, Google y el correo con el código en la misma hoja, sin enlace por correo.
     const K = Rec.CHAT_COPY?.cuenta ?? {};
     if (K.titulo !== "Guardo tu perfil y te abro este depto" || K.cuerpo !== "Crea tu cuenta gratis. El primer depto va de regalo." || K.perfil !== "TU PERFIL DE INVERSIÓN" || K.google !== "Continuar con Google" || K.correo !== "Usar mi correo" || K.ahoraNo !== "Ahora no") F("9.4 · la hoja de la cuenta no dice lo de la lámina 08");
-    for (const k of ["cuerpo", "perfil", "google", "correo", "ahoraNo"]) if (!new RegExp(`\\{K\\.${k}\\}`).test(cuentaTsx)) F(`9.4 · la hoja no dibuja «${k}»`);
+    // ⚠ ACTA (04-dic-2026, las dos puertas de un depto): con motivo «invertir» la hoja dice su título y su cuerpo (la orden no tiene costo);
+    // con cualquier otro, los de la lámina 08.
+    for (const k of ["perfil", "google", "correo", "ahoraNo"]) if (!new RegExp(`\\{K\\.${k}\\}`).test(cuentaTsx)) F(`9.4 · la hoja no dibuja «${k}»`);
+    if (!/\{p\.motivo === "invertir" \? K\.cuerpoInvertir : K\.cuerpo\}/.test(cuentaTsx) || K.cuerpoInvertir !== "Crea tu cuenta gratis. Firmar la orden no tiene costo.") F("9.4 · la hoja no dibuja «cuerpo»");
     // El título (pasada del 03-dic-2026, punto 5): el de la lámina cuando abre un depto; «Guardo tu perfil y te aviso» solo cuando la
     // abre el «Sí, avísame» de la conversación (motivo «aviso»). Fuera de esa rama, sigue siendo el de la lámina.
-    if (!/\{p\.motivo === "aviso" \? K\.tituloAviso : K\.titulo\}/.test(cuentaTsx) || K.tituloAviso !== "Guardo tu perfil y te aviso") F("9.4 · la hoja no dibuja «titulo» (el de la lámina, o el de aviso solo con motivo «aviso»)");
+    if (!/\{p\.motivo === "aviso" \? K\.tituloAviso : p\.motivo === "invertir" \? K\.tituloInvertir : K\.titulo\}/.test(cuentaTsx) || K.tituloAviso !== "Guardo tu perfil y te aviso" || K.tituloInvertir !== "Guardo tu perfil y seguimos con la orden") F("9.4 · la hoja no dibuja «titulo» (el de la lámina, o el de aviso solo con motivo «aviso»)");
     if (!cuentaTsx || /emailRedirectTo/.test(cuentaTsx) || !/signInWithOtp\(\{ email: c, options: \{ shouldCreateUser: true \} \}\)/.test(cuentaTsx)) F("9.4 · el correo manda un enlace en vez de solo el código");
-    if (!/asesoria: p\.asesoria/.test(cuentaTsx) || !/hacer: "ver"|motivo: "ver"/.test(cuentaTsx + exp)) F("9.4 · la hoja no manda las respuestas del chat o no vuelve a abrir el depto");
+    if (!/asesoria: p\.asesoria/.test(cuentaTsx) || !/motivo: p\.motivo === "invertir" \? "invertir" : "ver"/.test(cuentaTsx)) F("9.4 · la hoja no manda las respuestas del chat o no vuelve a abrir el depto");
     if (!/<HojaCuenta /.test(exp)) F("9.4 · «Ver este depto» sin cuenta no abre la hoja 08");
     // 9.5 · La tarjeta sin cuenta dice «Ver este depto».
     const MT = await import("../../../src/lib/explorar/mapa-todos") as unknown as Record<string, any>;

@@ -12,6 +12,7 @@
 import "./asesoria.css";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { botonOcupado } from "@/lib/carga-global";
+import { MarcaF } from "@/components/chrome/MarcaF";
 import { ordenVigente, VERSION_ORDEN } from "@/lib/invierte-v2/orden";
 import { formatearRut, normalizarRut } from "@/lib/invierte-v2/rut";
 import { normalizarWhatsapp } from "@/lib/invierte/invierte";
@@ -136,7 +137,7 @@ export function HojaFirma(p: {
           <form className="as-firma-form" onSubmit={(ev) => void firmar(ev)} noValidate>
             <div className="as-firma-scroll">
               <div className="as-firma-franco">
-                <span className="as-firma-f" aria-hidden="true">f<span>.</span></span>
+                <span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
                 <p>{H.franco}</p>
               </div>
               <div className="as-firma-que">

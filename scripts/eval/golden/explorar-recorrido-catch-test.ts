@@ -285,7 +285,10 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
   // ⚠ ACTA (02-dic-2026, Franco en celular v2, decisión de Fabrizio) · «Ver este depto» sin cuenta abre la hoja de la cuenta y, después
   // del alta, el depto tocado se abre con el regalo: la vuelta con motivo «ver» llama a pedirAnalisis, y solo ella (lo fijan FRANCO-CELULAR
   // §9.3 y PUERTA-E). Las demás vueltas siguen sin abrir el pop-up solas: esa única línea se descuenta y el resto sigue prohibido.
-  const efectoSinVer = efecto.replace('if (it && v.motivo === "ver") pedirAnalisis(it);', "");
+  // ⚠ ACTA (04-dic-2026, las dos puertas de un depto, encargo de Fabrizio: «sin cuenta, crea la cuenta y abre el mismo depto»): la vuelta «ver»
+  // abre el depto directo con el regalo o el saldo (analizar), y solo sin saldo pasa por el pop-up de compra. La vuelta «invertir» retoma la
+  // segunda puerta (invertirCon: la hoja de la firma), que no abre el pop-up. Esa línea exacta se descuenta; lo demás sigue prohibido.
+  const efectoSinVer = efecto.replace('if (it && v.motivo === "ver") { if (cuenta.saldo.tipo === "sin") pedirAnalisis(it); else void analizar(it); }', "");
   if (efectoSinVer === efecto) F("7 · la vuelta «ver» no abre el depto tocado (o cambió de forma: revisar esta regla)");
   if (!/setRecien\(\{ avisoId: it\.avisoId, regalo: usaRegalo\(cuenta\.saldo\), sinRegalo: cuenta\.sinRegalo \?\? null \}\)/.test(efecto) || /pedirAnalisis|setConfirmar/.test(efectoSinVer) || !/recien=\{recien\}/.test(cli)) F("7 · al volver no se marca la tarjeta del pin (o se abre el pop-up solo)");
   try {

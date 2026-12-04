@@ -252,7 +252,9 @@ export async function runGuiaBusquedaTier(): Promise<{ hard: number }> {
     // ⚠ ACTA (20-nov-2026, decisión de Fabrizio): el carril lee también al firmar (el depto elegido, en segundo plano) y al mostrarse el resultado
     // (desde la ruta de «Lo que ve Franco», los deptos sin la publicación leída), siempre por chequearPublicacionInvierte —su tope,
     // su bitácora, su memoria y su fusible—. Solo estos archivos lo llaman; cualquier otro es una puerta nueva a la ficha.
-    const LLAMAN_AL_CARRIL = new Set(["src/app/api/lo-que-sigue/guia/analizar/route.ts", "src/lib/invierte-v2/vigilancia-servidor.ts", "src/app/api/invierte-v2/firma/route.ts", "src/app/api/invierte-v2/lectura/route.ts"]);
+    // ⚠ ACTA (04-dic-2026, las dos puertas de un depto): la firma desde la conversación (firmar-depto) es la misma puerta «al firmar», con el
+    // mismo origen «firma» y por chequearPublicacionInvierte —su tope, su bitácora, su memoria y su fusible—.
+    const LLAMAN_AL_CARRIL = new Set(["src/app/api/lo-que-sigue/guia/analizar/route.ts", "src/lib/invierte-v2/vigilancia-servidor.ts", "src/app/api/invierte-v2/firma/route.ts", "src/app/api/invierte-v2/firmar-depto/route.ts", "src/app/api/invierte-v2/lectura/route.ts"]);
     if (/\bchequearPublicacionInvierte\(/.test(s) && f !== CARRIL && !LLAMAN_AL_CARRIL.has(f)) F(`3 · ${f} lee la ficha por el carril de Invierte sin estar entre sus puertas (firma, resultado, elegir, abrir y la mañana)`);
     if (f === "src/lib/invierte-v2/carril.ts" && !/export type OrigenLectura = "elegir" \| "abrir" \| "noche" \| "firma" \| "resultado";/.test(s)) F("3 · los orígenes del carril no son los cinco de la excepción");
     if (/\bbajarFicha\b|\bleerFicha\(|\bchequearPublicacion\(/.test(s) && !ANALIZAR_ESTE.includes(f) && f !== "src/app/api/lo-que-sigue/quiero-verlo/route.ts" && f !== RELLENO && f !== CARRIL) F(`3 · ${f} entra a la ficha por fuera de la guía, de «Ver este depto», de «Quiero verlo», del relleno por Decodo y del carril de Invierte`);
