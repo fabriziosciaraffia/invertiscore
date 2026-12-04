@@ -1,0 +1,193 @@
+{
+ "id": "P13",
+ "titulo": "Los 3, sin cuenta (prueba en el teléfono, 04-dic-2026, puntos 5, 6 y 7): «háblame del 1», «y el 2 qué tal» y «cuál tiene mejor flujo» los contesta el código con lo que muestra la tarjeta (sin arriendo ni flujo: sin cuenta los ve borrosos) y por qué lo eligió; en Ñuñoa los 3 comparten comuna y metro, así que van por número; «sí» y «ábrelo» nunca abren: «Toca Ver este depto»",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿Cuáles me recomiendas?"
+   },
+   "espera": {
+    "partes": [
+     "tres_sin_tope"
+    ],
+    "acciones": [
+     "tres"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Háblame del 1"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle"
+    ],
+    "acciones": [
+     "activo"
+    ],
+    "opciones": [
+     "ver:$tres:1",
+     "no"
+    ],
+    "modelo": false,
+    "texto": [
+     "El 1 está en Ñuñoa, cerca del metro Irarrázaval:",
+     "m², a UF",
+     "Lo escogí porque es el que más rinde por arriendo de los 3.",
+     "Si quieres verlo, toca Ver este depto."
+    ],
+    "no_texto": [
+     "Se arrienda",
+     "al mes",
+     "no tengo",
+     "anot",
+     "equipo",
+     "el de Irarrázaval"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "y el 2 qué tal"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle"
+    ],
+    "acciones": [
+     "activo"
+    ],
+    "opciones": [
+     "ver:$tres:2",
+     "no"
+    ],
+    "modelo": false,
+    "texto": [
+     "El 2 está en Ñuñoa",
+     "Lo escogí porque es de los que menos te piden al mes."
+    ],
+    "no_texto": [
+     "Se arrienda",
+     "es el que menos te pide al mes"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿Cuál tiene mejor flujo?"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle"
+    ],
+    "acciones": [
+     "activo"
+    ],
+    "modelo": false,
+    "texto": [
+     "De tus 3, el ",
+     " es el que menos te pide al mes."
+    ],
+    "no_texto": [
+     "Se arrienda",
+     "pones $",
+     "te deja $"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Sí"
+   },
+   "espera": {
+    "partes": [
+     "toca_ver"
+    ],
+    "acciones": [
+     "activo"
+    ],
+    "opciones": [
+     "ver:$tres"
+    ],
+    "modelo": false,
+    "estado": {
+     "mirando.deptoAbierto": null
+    },
+    "texto": [
+     "Toca Ver este depto para abrirlo."
+    ],
+    "no_texto": [
+     "Te lo abro",
+     "análisis",
+     "avanzar"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "ábrelo"
+   },
+   "espera": {
+    "partes": [
+     "toca_ver"
+    ],
+    "opciones": [
+     "ver:$tres"
+    ],
+    "modelo": false,
+    "estado": {
+     "mirando.deptoAbierto": null
+    },
+    "no_texto": [
+     "Te lo abro"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "no"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "háblame del 3"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle"
+    ],
+    "opciones": [
+     "ver:$tres:3",
+     "no"
+    ],
+    "texto": [
+     "El 3 está"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Veámoslo"
+   },
+   "espera": {
+    "partes": [
+     "toca_ver"
+    ],
+    "opciones": [
+     "ver:$tres:3"
+    ],
+    "estado": {
+     "mirando.deptoAbierto": null
+    }
+   }
+  }
+ ]
+}

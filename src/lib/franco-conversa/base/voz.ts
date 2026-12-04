@@ -14,6 +14,8 @@ export const CHILENISMOS = ["cachai", "weon", "po", "bacan", "fome", "al tiro", 
 export const CERCANIA = ["hermano", "compadre", "amigo"] as const;
 /** Arranques de cliché. */
 export const CLICHES = ["te voy a hablar claro", "vamos al grano", "esto es asi"] as const;
+/** Se dice «complementar renta», nunca «sumar renta» (decisión de Fabrizio, 04-dic-2026): vale para las plantillas y para el modelo. */
+export const SUMAR_RENTA = ["sumar renta", "sumar rentas", "sumar la renta", "sumar las rentas", "sumar mi renta", "sumar tu renta", "sumar su renta", "sumas renta", "sumas tu renta", "sumo renta", "sumo mi renta", "sumamos renta", "suma renta", "suma tu renta", "sumando renta", "sumando tu renta"] as const;
 
 const sinTildes = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 /** Las formas del voseo que se confunden con el tuteo sin tilde («mira», «toca», «hace»…): solo cuentan CON la tilde aguda. */
@@ -26,7 +28,7 @@ const TILDE_AGUDA: Record<string, RegExp> = {
 };
 
 /** La primera palabra prohibida que trae el texto (con su grupo), o null. */
-export function palabraProhibida(texto: string): { palabra: string; grupo: "voseo" | "rioplatense" | "chilenismo" | "cercania" | "cliche" } | null {
+export function palabraProhibida(texto: string): { palabra: string; grupo: "voseo" | "rioplatense" | "chilenismo" | "cercania" | "cliche" | "sumar_renta" } | null {
   const t = sinTildes(texto);
   const hay = (p: string) => new RegExp(`(^|[^a-z0-9ñ])${p.replace(/ /g, "\\s+")}($|[^a-z0-9ñ])`).test(t);
   for (const p of VOSEO) if (hay(p) && (!VOSEO_CON_TILDE.has(p) || TILDE_AGUDA[p].test(texto))) return { palabra: p, grupo: "voseo" };
@@ -34,5 +36,6 @@ export function palabraProhibida(texto: string): { palabra: string; grupo: "vose
   for (const p of CHILENISMOS) if (hay(p)) return { palabra: p, grupo: "chilenismo" };
   for (const p of CERCANIA) if (hay(p)) return { palabra: p, grupo: "cercania" };
   for (const p of CLICHES) if (hay(p)) return { palabra: p, grupo: "cliche" };
+  for (const p of SUMAR_RENTA) if (hay(p)) return { palabra: p, grupo: "sumar_renta" };
   return null;
 }

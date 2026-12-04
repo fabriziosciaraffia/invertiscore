@@ -22,7 +22,11 @@ export type Comando =
   /** Una hoja que abre la persona: crear la cuenta, firmar la orden de visita con su WhatsApp. */
   | { tipo: "hoja"; hoja: "cuenta" | "firma" }
   /** Sin pie: los nuevos con pie en cuotas de un lugar (o de todo el mapa). */
-  | { tipo: "mostrar_nuevos"; lugar: LugarVista | null; n: number };
+  | { tipo: "mostrar_nuevos"; lugar: LugarVista | null; n: number }
+  /** Salir de la vista de Franco: lo mismo que el botón «Volver al mapa» («muéstrame todo», «saca la zona»; 04-dic-2026). */
+  | { tipo: "volver" }
+  /** Dejar activa una de sus 3 tarjetas, con su «Ver este depto» a la vista (abrirla la toca la persona; 04-dic-2026). */
+  | { tipo: "activo"; id: string };
 
 const esNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const esTxt = (x: unknown, max = 120): x is string => typeof x === "string" && x.length > 0 && x.length <= max;
@@ -46,6 +50,8 @@ export function validarComando(x: unknown): x is Comando {
       const l = c.lugar as Record<string, unknown> | null | undefined;
       return esNum(c.n) && (l == null || ((l.tipo === "estacion" || l.tipo === "comuna") && esTxt(l.nombre, 60) && esNum(l.lat) && esNum(l.lng)));
     }
+    case "volver": return true;
+    case "activo": return esTxt(c.id, 80);
     default: return false;
   }
 }

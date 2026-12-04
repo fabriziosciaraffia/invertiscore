@@ -37,11 +37,31 @@ export interface Clasificacion {
   cierre?: boolean;
   pideTope?: boolean;
   pideTres?: boolean;
+  /** Salir de la zona («muéstrame todo», «vuelve al mapa», «saca la zona»): lo mismo que el botón «Volver al mapa» (punto 4, 04-dic-2026). */
+  salirZona?: boolean;
+  /** Pregunta por uno de sus 3 («háblame del 1», «y el 2 qué tal») o por cuál gana en algo («cuál tiene mejor flujo»; punto 5). */
+  sobreTres?: { n: number } | { criterio: CriterioTres };
   duda?: { texto: string; sobre: ClaveDato | null };
+}
+export type CriterioTres = "flujo" | "precio" | "rinde" | "m2";
+
+/** «Muéstrame todo», «todos los que convienen en Santiago», «vuelve al mapa», «saca la zona». */
+const SALIR_ZONA = /\b(muestrame todos?( los que convienen)?$|muestrame todo el mapa|todos los que convienen|vuelve al mapa|volver al mapa|vuelvo al mapa|volvamos al mapa|sac(a|ar|ame) la zona|quit(a|ar|ame) la zona|sin zona|todo el mapa|todo santiago)\b/;
+/** «El 1», «del 2», «el tercero»: uno de sus 3 por su número, sin una unidad detrás («el 2 dormitorios» no). */
+const N_TRES = /(?:^|\b)(?:y )?(?:el|del|al|sobre el)\s+(1|2|3|uno|dos|tres|primero|segundo|tercero|numero (?:1|2|3))\b(?!\s*(?:dorm|pieza|habitac|millon|palo|uf\b|mil\b|lucas|%|ano|m2|metros))/;
+const NUM_TRES: Record<string, number> = { 1: 1, 2: 2, 3: 3, uno: 1, dos: 2, tres: 3, primero: 1, segundo: 2, tercero: 3 };
+function criterioTres(t: string): CriterioTres | null {
+  if (!/\bcual\b|\bde (los|tus|mis) (3|tres)\b/.test(t)) return null;
+  if (/mejor flujo|mas flujo|flujo (mas alto|mejor)|pide menos|pongo menos|pone menos|menos (tengo que )?pon|se paga solo/.test(t)) return "flujo";
+  if (/mas barato|menor precio|cuesta menos|vale menos|mas economico/.test(t)) return "precio";
+  if (/rinde mas|mas rinde|mas rentable|mejor rentabilidad|mejor rinde|mejor arriendo|se arrienda mas/.test(t)) return "rinde";
+  if (/mas grande|mas metros|mas m2|mas amplio|mas espacio/.test(t)) return "m2";
+  return null;
 }
 
 const PREGUNTA = /^(cuant[oa]s?|como|que|cual(es)?|por ?que|donde|cuando|da lo mismo|sirve|conviene|es verdad|puedo|se puede|hay|tengo que|necesito|y si)\b/;
-const SI = /^(si|ya|dale|ok|okay|bueno|claro|perfecto|ya po|de una|hagamoslo|vamos|me tinca|si,? (por favor|dale|muestrame|avisame|registrame))\b/;
+// «Ábrelo», «veámoslo», «quiero verlo» también son un sí (a ver el depto; abrirlo igual lo toca la persona, punto 7 del 04-dic-2026).
+const SI = /^(si|ya|dale|ok|okay|bueno|claro|perfecto|ya po|de una|hagamoslo|vamos|me tinca|abrelo|abramoslo|veamoslo|veamos|quiero verlo|lo quiero ver|muestramelo|si,? (por favor|dale|muestrame|avisame|registrame|abrelo|veamoslo))\b/;
 const NO = /^(no\b|no por ahora|ahora no|mejor no|todavia no|despues|luego|prefiero (mirar|ver|seguir)|lo voy a pensar|lo pienso|dejame pensarlo|no gracias)/;
 const CIERRE = /^((ok|okay|vale|listo|ya|bueno|perfecto)[ ,!.]*)?(muchas )?gracias[ !.]*$|^(ok|okay|vale|listo)[ !.]*$|^lo voy a pensar|^lo pienso/;
 const SIN_DATO = /\b(estacionamientos?|bodegas?|terrazas?|piscinas?|mascotas?|amoblad[oa]s?|piso alto|con vista|ascensor|quincho)\b/;
@@ -126,6 +146,13 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
   // 1 · Una opción en pantalla, escrita tal cual («2 dormitorios», «Ver Los Leones», «No tengo»).
   const op = e.opciones.find((o) => normal(o.texto).replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim() === sinPunt);
   if (op) { out.opcion = op; return out; }
+  // Uno de sus 3 (punto 5): solo con los 3 en pantalla. Antes que el sí («ya, y el 2?»), que «los 3» («cuál de los 3 es más barato») y que la duda.
+  if (e.mirando.tres.length > 0) {
+    const nt = sinPunt.match(N_TRES);
+    if (nt) { out.sobreTres = { n: NUM_TRES[nt[1].replace("numero ", "")] }; return out; }
+    const cr = criterioTres(sinPunt);
+    if (cr) { out.sobreTres = { criterio: cr }; return out; }
+  }
   const abierta = e.preguntaAbierta;
   const esperaSiNo = abierta != null && abierta.tipo !== "dato" && abierta.tipo !== "aclarar";
   // 2 · Sí, no y cierre (frases cortas).
@@ -134,6 +161,9 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
   if (corta && CIERRE.test(sinPunt) && !(esperaSiNo && /^lo (voy a pensar|pienso)/.test(sinPunt))) { out.cierre = true; return out; }
   if (corta && NO.test(sinPunt) && !montoEn(sinPunt) && !/deuda|\bpie\b|renta|sueldo|contrato|boleta/.test(sinPunt) && !(abierta?.tipo === "dato" && abierta.clave === "deudas" && /^no( tengo)?$/.test(sinPunt))) { out.no = true; return out; }
   if (corta && SI.test(sinPunt) && !/gracias/.test(sinPunt) && !montoEn(sinPunt) && !buscarLugar(sinPunt)) { out.si = true; return out; }
+
+  // Salir de la zona (punto 4), con un filtro en la misma frase si lo trae («muéstrame todos los de 2 dormitorios»).
+  if (SALIR_ZONA.test(sinPunt)) out.salirZona = true;
 
   if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
   if (/\b(los (3|tres)|cual(es)? mirarias|cual(es)? me recomiendas|recomiendame)\b/.test(sinPunt)) out.pideTres = true;
@@ -212,6 +242,12 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
       }
     }
     if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia)) out.duda = { texto: c0.trim(), sobre: sobreQue(limpia) };
+  }
+  // Salir de la zona no es una duda, y «en Santiago» ahí es toda la ciudad, no la comuna.
+  if (out.salirZona) {
+    delete out.duda; delete out.preguntaZona;
+    if (out.lugar?.tipo === "comuna" && out.lugar.nombre === "Santiago" && !/santiago centro/.test(sinPunt)) delete out.lugar;
+    if (out.lugar) delete out.salirZona;
   }
   return out;
 }

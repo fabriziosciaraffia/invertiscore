@@ -45,6 +45,8 @@ export interface EstadoConversacion {
     tarjetasAbiertas: string[];
     /** Los 3 que Franco mostró (ids), si ya los mostró. */
     tres: string[];
+    /** Por qué eligió cada uno de los 3 (id → razón de `elegirTres`): lo dice cuando le preguntan por uno (pasada del 04-dic-2026). */
+    porQue?: Record<string, "rinde" | "pide_menos" | "distinto" | "otro" | "previo">;
   };
   preguntaAbierta: PreguntaAbierta | null;
   /** Las opciones que están en pantalla (para leer lo que la persona escribe como si las tocara). */
@@ -83,6 +85,8 @@ export type Evento =
   | { tipo: "toca"; id: string }
   | { tipo: "mapa"; lugar?: string; filtro?: FiltroZona }
   | { tipo: "abre"; id: string }
+  /** Abrió el depto de verdad (tocó «Ver este depto» y gastó el análisis): lo manda la pantalla, nunca un «sí» escrito. */
+  | { tipo: "abrio"; id: string }
   | { tipo: "quieto"; s: number; escribiendo?: boolean; moviendo?: boolean }
   | { tipo: "avanzar"; depto: { id: string; nuevo: boolean } }
   | { tipo: "firma" }

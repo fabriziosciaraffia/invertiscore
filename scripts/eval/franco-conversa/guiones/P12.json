@@ -1,0 +1,158 @@
+{
+ "id": "P12",
+ "titulo": "La zona por texto, desde cualquier estado (prueba en el teléfono, 04-dic-2026, punto 4): «ahora muéstrame metro Y» cambia la zona aunque estén los 3; «saca la zona», «todos los que convienen en Santiago», «vuelve al mapa» y «muéstrame todo» hacen lo del botón «Volver al mapa»",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame algo cerca de Manquehue"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿Cuáles me recomiendas?"
+   },
+   "espera": {
+    "partes": [
+     "tres_sin_tope"
+    ],
+    "acciones": [
+     "tres"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "ahora muéstrame metro Los Leones"
+   },
+   "espera": {
+    "acciones": [
+     "mostrar"
+    ],
+    "no": [
+     "duda",
+     "volver"
+    ],
+    "modelo": false,
+    "estado": {
+     "mirando.lugar.nombre": "Los Leones"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "saca la zona"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "acciones": [
+     "volver"
+    ],
+    "opciones": [
+     "pedir_estacion",
+     "elegir_mapa"
+    ],
+    "modelo": false,
+    "estado": {
+     "mirando.lugar": null
+    },
+    "texto": [
+     "Listo, vuelves a todo el mapa: en Santiago convienen",
+     "¿Dónde buscamos?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "en Ñuñoa"
+   },
+   "espera": {
+    "acciones": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Ñuñoa"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "Todos los que convienen en Santiago"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "acciones": [
+     "volver"
+    ],
+    "modelo": false,
+    "estado": {
+     "mirando.lugar": null
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame metro Los Leones"
+   },
+   "espera": {
+    "acciones": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Los Leones"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "Vuelve al mapa"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "acciones": [
+     "volver"
+    ],
+    "modelo": false,
+    "estado": {
+     "mirando.lugar": null
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "Cerca de Manquehue"
+   },
+   "espera": {
+    "acciones": [
+     "mostrar"
+    ],
+    "estado": {
+     "mirando.lugar.nombre": "Manquehue"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame todo"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "acciones": [
+     "volver"
+    ],
+    "modelo": false,
+    "estado": {
+     "mirando.lugar": null
+    }
+   }
+  }
+ ]
+}

@@ -28,6 +28,9 @@ const losMuestro = (n: number) => (n === 1 ? "¿Te lo muestro?" : "¿Te los mues
 const etiq = (e: string, n: number) => (n === 1 ? String(e ?? "").replace("que se pagan solos", "que se paga solo") : String(e ?? ""));
 /** La zona como sujeto de una frase: «en Providencia que se pagan solos» → «en Providencia, entre los que se pagan solos,». */
 const zonaFrase = (e: string) => String(e ?? "").replace(/ que se pagan solos/, ", entre los que se pagan solos,").replace(/ bajo UF ([\d.]+)/, ", bajo UF $1,").replace(/,,/g, ",");
+/** Los análisis que le quedan, si tiene cuenta y se sabe (null: sin cuenta, con plan o sin dato → no se dice). */
+const creditosTxt = (n: unknown): string =>
+  typeof n !== "number" || !Number.isFinite(n) ? "" : n <= 0 ? " Ya no te quedan análisis: al tocarlo ves cómo conseguir más." : n === 1 ? " Te queda 1 análisis." : ` Te quedan ${miles(n)} análisis.`;
 const p = (paso: boolean, ...variantes: Array<(d: D) => string>): Plantilla => ({ paso, variantes });
 
 /** Las preguntas del guion de quien toca «Empezar»: los textos de hoy (src/lib/asesoria/recorrido.ts › PREGUNTAS), sin variantes. */
@@ -113,7 +116,8 @@ export const PLANTILLAS = {
   mostrar_alcanzan: p(false, (d) => `${cap(zonaFrase(d.donde))} hay ${miles(d.n)} que ${d.n === 1 ? "conviene y te alcanza" : "convienen y te alcanzan"}.`, (d) => `${cap(zonaFrase(d.donde))} ${alc(d.n)} de los que convienen.`),
   mostrar_alcanzan_alt: p(false, (d) => (d.n === 1 ? "Te lo muestro." : `Te muestro los ${miles(d.n)}.`)),
   /** Pocos que le alcanzan y no hay 3 que proponer (corrección 1): abrir el que Franco miraría, o quitar el filtro. Nunca un punto muerto. */
-  pocos_abrir: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}${d.n === 1 ? "¿Te lo abro" : "¿Te abro el que yo miraría primero"}${d.filtro ? ", o quito el filtro para ver más" : ""}?`),
+  // Nunca «¿Te lo abro?»: abrir un depto gasta un análisis y lo toca la persona (punto 7 del 04-dic-2026).
+  pocos_abrir: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}${d.n === 1 ? "¿Lo quieres ver" : "¿Quieres ver el que yo miraría primero"}${d.filtro ? ", o quito el filtro para ver más" : ""}?`),
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
   ofrecer_filtros: p(true, () => "¿Filtro por otra cosa?"),
   filtro_mas_adelante: p(false, (d) => `Por ${d.que} todavía no puedo filtrar: ese detalle lo reviso cuando avanzas con un depto. Ahí leo su publicación completa y te lo confirmo.`),
@@ -141,8 +145,16 @@ export const PLANTILLAS = {
   proponer_3: p(true, (d) => `¿Te muestro los 3 que yo miraría primero${d.donde ? ` ${d.donde}` : ""}?`, (d) => `¿Te digo cuáles miraría yo primero${d.donde ? ` ${d.donde}` : ""}?`),
   tres: p(true, () => "Estos son. Toca uno para verlo, o pregúntame por cualquiera."),
   tres_sin_tope: p(true, () => "Estos son, entre los que convienen; todavía no sé cuáles te alcanzan. Toca uno para verlo, o pregúntame por cualquiera."),
-  proponer_4: p(true, (d) => `De tus 3, el de ${d.nombre} es el que yo abriría primero: ${lista(d.razones)}. ¿Lo abrimos?`, (d) => `De tus 3, yo abriría primero el de ${d.nombre}: ${lista(d.razones)}. ¿Lo vemos?`),
-  abrir_depto: p(true, () => "Te lo abro. Si te gusta, dime y avanzamos con este."),
+  // `ref`: «el 2» si los 3 comparten metro o comuna, «el de Manquehue» si no (punto 6 del 04-dic-2026).
+  proponer_4: p(true, (d) => `De tus 3, ${d.ref} es el que yo miraría primero: ${lista(d.razones)}. ¿Lo quieres ver?`, (d) => `De tus 3, yo miraría primero ${d.ref}: ${lista(d.razones)}. ¿Lo quieres ver?`),
+  /** Abrir un depto gasta un análisis: siempre lo toca la persona (punto 7 del 04-dic-2026). Franco nunca dice «Te lo abro». */
+  toca_ver: p(true, (d) => `Toca Ver este depto para abrirlo.${creditosTxt(d.creditos)}`),
+  /** Lo que la tarjeta le muestra de uno de sus 3, y por qué lo eligió (punto 5): nunca «no tengo ese detalle». */
+  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead} ` : ""}${cap(d.ref)} está ${d.donde}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}.${d.arriendo != null ? ` Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}.` : ""} Lo escogí porque ${d.razon}. Si quieres verlo, toca Ver este depto.`),
+  /** Preguntó por un número que no está entre sus 3. */
+  tres_cual: p(true, (d) => `Te mostré ${d.n === 1 ? "uno" : d.n === 2 ? "dos" : "tres"}. ¿De cuál te cuento?`),
+  /** «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «Volver al mapa». */
+  volver_mapa: p(true, (d) => `Listo, vuelves a todo el mapa: en Santiago ${d.n === 1 ? "conviene 1" : `convienen ${miles(d.n)}`}. ${d.tope ? "¿Te muestro dónde te alcanzan?" : "¿Dónde buscamos?"}`),
   proponer_5: p(true, () => "Si te gusta, lo puedo gestionar por ti. ¿Avanzamos con este?", () => "Si este te gusta, lo gestiono por ti. ¿Avanzamos?"),
 
   // ── El no y la puerta abierta ──

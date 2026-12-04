@@ -11,7 +11,7 @@ import { sinDatos } from "@/lib/franco-conversa/prompt";
 import { lineaPreciosVigentes } from "@/lib/franco-conversa/precios";
 import { anotarPregunta, topeCosto, topePreguntas } from "@/lib/franco-conversa/topes-servidor";
 import { decidir } from "@/lib/franco-conversa/base/decidir";
-import { armarRespuesta, despuesDeLaDuda, estadoValido, eventoValido, mensajesDe, type RespuestaConversar } from "@/lib/franco-conversa/base/conversar";
+import { armarRespuesta, creditosDe, despuesDeLaDuda, estadoValido, eventoValido, mensajesDe, type RespuestaConversar } from "@/lib/franco-conversa/base/conversar";
 import { ctxConversacion } from "@/lib/franco-conversa/conversar-servidor";
 import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
 import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -66,6 +66,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "no-disponible" }, { status: 503 });
   }
 
+  // Los análisis que le quedan (los manda la pantalla, que ya los muestra): solo para decirlo en «Toca Ver este depto» (punto 7).
+  ctx = { ...ctx, creditos: creditosDe(b.creditos) };
   const r = decidir(estado, ev, ctx);
   if (!r.decision.modelo) return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS }) satisfies RespuestaConversar);
 

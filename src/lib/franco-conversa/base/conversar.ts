@@ -78,6 +78,9 @@ export function armarRespuesta(p: { estado: EstadoConversacion; decision: Decisi
 const esObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
 const esTxt = (x: unknown, max: number): x is string => typeof x === "string" && x.length <= max;
 
+/** Los análisis que le quedan, como los manda la pantalla: un entero creíble, o null (sin cuenta, con plan o sin dato: no se dice). */
+export const creditosDe = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= 9999 ? x : null);
+
 /** El evento, o null. El texto se corta a MAX_TEXTO_EVENTO. */
 export function eventoValido(x: unknown): Evento | null {
   if (!esObj(x)) return null;
@@ -86,6 +89,7 @@ export function eventoValido(x: unknown): Evento | null {
     case "dice": return typeof x.texto === "string" && x.texto.trim().length > 0 ? { tipo: "dice", texto: x.texto.slice(0, MAX_TEXTO_EVENTO) } : null;
     case "toca": return esTxt(x.id, 120) && x.id ? { tipo: "toca", id: x.id } : null;
     case "abre": return esTxt(x.id, 80) && x.id ? { tipo: "abre", id: x.id } : null;
+    case "abrio": return esTxt(x.id, 80) && x.id ? { tipo: "abrio", id: x.id } : null;
     case "mapa": {
       const ev: Evento = { tipo: "mapa" };
       if (esTxt(x.lugar, 60)) ev.lugar = x.lugar;

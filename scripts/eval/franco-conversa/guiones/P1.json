@@ -1,6 +1,6 @@
 {
  "id": "P1",
- "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece abrirlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Te lo abro?», sin repetir el conteo",
+ "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece verlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Lo quieres ver?», sin repetir el conteo",
  "turnos": [
   {
    "hace": {
@@ -35,7 +35,7 @@
     },
     "texto": [
      "te alcanza 1 de los que convienen",
-     "¿Te lo abro, o quito el filtro para ver más?"
+     "¿Lo quieres ver, o quito el filtro para ver más?"
     ],
     "no_texto": [
      "te alcanzan 1"
@@ -66,7 +66,7 @@
      "mirando.filtro": {}
     },
     "texto": [
-     "¿Te lo abro?"
+     "¿Lo quieres ver?"
     ]
    }
   },
@@ -84,7 +84,7 @@
      "ver:ll-01"
     ],
     "texto": [
-     "¿Te lo abro?"
+     "¿Lo quieres ver?"
     ],
     "no_texto": [
      "te alcanza 1"

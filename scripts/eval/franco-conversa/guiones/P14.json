@@ -1,0 +1,85 @@
+{
+ "id": "P14",
+ "titulo": "Los 3, con cuenta y 3 análisis (prueba en el teléfono, 04-dic-2026, puntos 5 y 7): con cuenta la tarjeta muestra arriendo y flujo, y Franco los dice; «veámoslo» dice cuántos análisis le quedan; «Quiero avanzar con este» sale recién cuando la pantalla avisa que el depto se abrió",
+ "creditos": 3,
+ "turnos": [
+  {
+   "hace": {
+    "cuenta": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿Cuáles me recomiendas?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Háblame del 2"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle"
+    ],
+    "opciones": [
+     "ver:$tres:2",
+     "no"
+    ],
+    "texto": [
+     "El 2 está en Ñuñoa",
+     "Se arrienda en unos $",
+     " al mes."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "veámoslo"
+   },
+   "espera": {
+    "partes": [
+     "toca_ver"
+    ],
+    "opciones": [
+     "ver:$tres:2"
+    ],
+    "estado": {
+     "mirando.deptoAbierto": null
+    },
+    "texto": [
+     "Toca Ver este depto para abrirlo. Te quedan 3 análisis."
+    ],
+    "no_texto": [
+     "Te lo abro",
+     "avanzar"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "abrio": "$tres:2"
+   },
+   "espera": {
+    "partes": [
+     "proponer_5"
+    ],
+    "opciones": [
+     "avanzar:$tres:2",
+     "no"
+    ],
+    "estado": {
+     "peldano": 4,
+     "propuestas.5": "abierta"
+    }
+   }
+  }
+ ]
+}
