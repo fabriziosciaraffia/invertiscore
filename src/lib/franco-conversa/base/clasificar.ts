@@ -229,8 +229,11 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     else if (md) { out.filtro = { ...out.filtro, dormitorios: [Math.min(4, Number(md[1]))] }; usada = true; }
     else if (/\bestudios?\b/.test(limpia) && !/estudio de titulos/.test(limpia)) { out.filtro = { ...out.filtro, dormitorios: [0] }; usada = true; }
     if (/se pag\w* sol|se pague solo|flujo positivo/.test(limpia)) { out.filtro = { ...out.filtro, solos: true }; usada = true; }
-    const mx = limpia.match(/\b(hasta|maximo|menos de|bajo)\s*(?:uf\s*)?(\d[\d.]*)\s*(uf)?/);
-    if (mx && /uf/.test(limpia)) { out.filtro = { ...out.filtro, maxUF: Number(mx[2].replace(/\./g, "")) }; usada = true; }
+    // El tope de precio se lee con los puntos de miles (clientes simulados, 04-dic-2026): `limpia` los borra, y «bajo 2.300 UF» quedaba
+    // como «bajo UF 2», con el 2.300 tomado además como pie («Corrijo tu pie: UF 2.300»).
+    const mx = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/\b(hasta|maximo|menos de|bajo)\s*(?:(?:las|los)\s*)?(?:uf\s*)?(\d[\d.]*)\s*(uf)?/);
+    const topePrecio = !!mx && /uf/.test(limpia);
+    if (topePrecio) { out.filtro = { ...out.filtro, maxUF: Number(mx![2].replace(/\.+$/, "").replace(/\./g, "")) }; usada = true; }
     const sd = limpia.match(SIN_DATO);
     if (sd) { out.sinDato = sd[1].replace(/s$/, ""); usada = true; }
     if (esPregunta && (out.lugar || usada)) {
@@ -259,6 +262,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     const juntos = /\bganamos\b|\brecibimos\b|entre (los|las) dos/.test(limpia) || enTotal;
     if (juntos || /\b(con mi (pareja|senora|esposa?|marido|polol[oa]|novi[oa]|conyuge|socio|hermano|hermana)|complemento renta|complementamos|complementar renta)\b/.test(limpia)) { out.datos.compra = "dos"; usada = true; }
     else if (/\b(compro sol[oa]|yo sol[oa]|sol[oa] yo)\b/.test(limpia)) { out.datos.compra = "solo"; usada = true; }
+    // El monto de un tope de precio no es un dato del perfil.
+    if (topePrecio) continue;
     const m = montoEn(c.toLowerCase());
     // «La renta es 3,2 en total. ella 1,2 y yo 2» (clientes simulados, 04-dic-2026): cuando la frase da el total, los montos de cada uno
     // no lo pisan.

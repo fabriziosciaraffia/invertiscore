@@ -1,0 +1,59 @@
+{
+ "id": "P27",
+ "titulo": "Con sus 3 en pantalla, Franco recomienda entre esos 3 (clientes simulados, 04-dic-2026: con la tarjeta 1 «Ñuble, UF 2.490» a la vista, decía «yo miraría primero el de Ñuble: es el más barato (UF 2.350)», otro depto del mapa con el mismo nombre, y la persona ya no supo cuál era el precio)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "que se paguen solos"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan",
+     "pocos_abrir",
+     "dos_puertas"
+    ],
+    "texto": [
+     "De tus 3, yo miraría primero el 1:"
+    ],
+    "no_texto": [
+     "UF 2.190"
+    ],
+    "opciones": [
+     "ver:$tres:1",
+     "avanzar:$tres:1",
+     "filtro:quitar"
+    ]
+   }
+  }
+ ]
+}

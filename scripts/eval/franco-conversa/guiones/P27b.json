@@ -1,0 +1,67 @@
+{
+ "id": "P27b",
+ "titulo": "Con sus 3 en pantalla y un filtro que deja fuera a casi todos (clientes simulados, 04-dic-2026): el que Franco elige del mapa, si tiene el nombre de una tarjeta, va con sus metros; y si es una de las tarjetas, por su número",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "de 1 dormitorio"
+   },
+   "espera": {
+    "texto": [
+     "yo miraría primero el de Irarrázaval de 40 m²:"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "de 2 dormitorios"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "que se paguen solos"
+   },
+   "espera": {
+    "texto": [
+     "yo miraría primero el 1:"
+    ],
+    "opciones": [
+     "ver:$tres:1",
+     "avanzar:$tres:1",
+     "filtro:quitar"
+    ]
+   }
+  }
+ ]
+}

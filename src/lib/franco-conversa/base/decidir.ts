@@ -283,10 +283,19 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
       const firmados = e.mirando.firmados ?? [];
       const pool = z.mostrados.filter((x) => x.id !== declino && !firmados.includes(x.id));
       if (!pool.length) { b.di("puerta_propuesta"); abrir(e, b, null); return; }
-      const el = elegirEntre(e, ctx, pool)!;
+      // Con sus 3 en pantalla, entre esos 3 y nombrado como los ve (clientes simulados, 04-dic-2026: con la tarjeta 1 «Ñuble, UF 2.490»
+      // a la vista, Franco recomendaba «el de Ñuble: es el más barato (UF 2.350)», otro depto del mapa con el mismo nombre). Si ninguno
+      // de los 3 sigue en la vista (o queda uno solo, sin con qué compararlo), uno del mapa, con sus metros cuando su nombre es el de una
+      // tarjeta.
+      const tres = susTres(e, ctx);
+      const quedan = tres.filter((x) => pool.some((y) => y.id === x.id));
+      const enPantalla = quedan.length >= 2 ? quedan : [];
+      const el = elegirEntre(e, ctx, enPantalla.length ? enPantalla : pool)!;
       const mejor = el.c;
+      const choca = !enPantalla.length && tres.some((x) => x.id !== mejor.id && nombreDelDepto(x) === nombreDelDepto(mejor));
+      const ref = enPantalla.length || tres.some((x) => x.id === mejor.id) ? refTres(tres, mejor.id) : `el de ${nombreDelDepto(mejor)}${choca && mejor.m2 ? ` de ${miles(mejor.m2)} m²` : ""}`;
       const dicho = b.partes.some((x) => x.p === "mostrar_alcanzan" || x.p === "mostrar_alcanzan_alt" || x.p === "proponer_2");
-      b.di("pocos_abrir", { n, donde: etiquetaZona(z.lugar, z.filtro), dicho, corto, filtro, ref: `el de ${nombreDelDepto(mejor)}`, razones: el.razones, precio: mejor.precioUF });
+      b.di("pocos_abrir", { n, donde: etiquetaZona(z.lugar, z.filtro), dicho, corto, filtro, ref, razones: el.razones, precio: mejor.precioUF, tres: enPantalla.length > 0 });
       // Las dos puertas (04-dic-2026): ver el depto o que Franco lo gestione. Con la frase corta (tras una duda), la pregunta va en ella.
       if (!corto) b.di("dos_puertas");
       abrir(e, b, { tipo: "propuesta", peldano: 4, id: mejor.id }, [...puertas(e, ctx, mejor.id), ...(filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);

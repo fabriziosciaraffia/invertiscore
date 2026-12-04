@@ -175,6 +175,8 @@ export function invariantes(p: PasoCorrido): string[] {
     if (despues.length > TRAS_DUDA_MAX) f.push(`tras la duda, ${despues.length} caracteres (máximo ${TRAS_DUDA_MAX}): «${despues}»`);
   }
   if (PLURAL_CON_UNO.test(p.texto)) f.push(`plural con 1: «${p.texto}»`);
+  // Una coma doble o una coma antes del punto (clientes simulados, 04-dic-2026: «entre los que se pagan solos,, yo miraría…»).
+  if (/,\s*,|,\s*[.?]/.test(p.texto)) f.push(`puntuación doble: «${p.texto}»`);
   // La opción calza con la pregunta (punto 6): «¿Te muestro dónde te alcanzan…?» se contesta con «Dónde me alcanza».
   if (/dónde te alcanzan/i.test(p.texto) && !d.opciones.some((o) => o.texto === "Dónde me alcanza")) f.push("pregunta «dónde te alcanzan» sin la opción «Dónde me alcanza»");
   if (d.modelo !== ps.includes("duda")) f.push("el modelo sin una duda (o una duda sin el modelo)");
@@ -292,7 +294,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    if (gs.length !== 52) F(`§2 · hay ${gs.length} guiones; son 52 (si sumas uno, súmalo acá y en el encabezado)`);
+    // «Pocos que abrir» con la zona entera (filtro de los que se pagan solos y tope de precio) sin una coma doble (clientes simulados,
+    // 04-dic-2026: «entre los que se pagan solos,, yo miraría…»). Ningún guion llega a esa rama sin una duda, así que se prueba la plantilla.
+    for (const v of PLANTILLAS.pocos_abrir.variantes) for (const donde of ["en Ñuñoa que se pagan solos", "en Ñuñoa bajo UF 3.000", "en Ñuñoa que se pagan solos bajo UF 3.000"]) {
+      const t = v({ n: 6, donde, dicho: false, corto: false, filtro: true, ref: "el de Ñuble", razones: ["es el más barato (UF 2.490)"], precio: 2490, tres: false });
+      if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · pocos_abrir con puntuación doble: «${t}»`);
+    }
+    if (gs.length !== 55) F(`§2 · hay ${gs.length} guiones; son 55 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -794,7 +802,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 52 guiones, los invariantes, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 55 guiones, los invariantes, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

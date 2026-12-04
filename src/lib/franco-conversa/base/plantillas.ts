@@ -121,7 +121,7 @@ export const PLANTILLAS = {
   // (UF 2.900) y se paga solo. ¿Lo quieres ver?».
   // Las dos puertas (04-dic-2026): la recomendación va sola y la pregunta («¿Quieres verlo primero, o lo gestiono yo por ti?») en su
   // propio mensaje (dos_puertas); tras una duda, la frase corta lleva la pregunta.
-  pocos_abrir: p(true, (d) => d.corto ? `¿Quieres ver ${d.ref} primero, o lo gestiono yo por ti?${d.filtro ? " También puedo quitar el filtro para ver más." : ""}` : `${d.n === 1 ? `${d.dicho ? "Es" : `${cap(zonaFrase(d.donde))} te alcanza 1:`} ${d.ref}, a UF ${miles(d.precio)}.` : `${d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que te alcanzan ${zonaFrase(d.donde)}`}, yo miraría primero ${d.ref}: ${lista(d.razones)}.`}${d.filtro ? " Si quieres ver más, quito el filtro." : ""}`),
+  pocos_abrir: p(true, (d) => d.corto ? `¿Quieres ver ${d.ref} primero, o lo gestiono yo por ti?${d.filtro ? " También puedo quitar el filtro para ver más." : ""}` : `${d.n === 1 ? `${d.dicho ? "Es" : `${cap(zonaFrase(d.donde))} te alcanza 1:`} ${d.ref}, a UF ${miles(d.precio)}.` : `${d.tres ? "De tus 3" : d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que te alcanzan ${zonaFrase(d.donde).replace(/,$/, "")}`}, yo miraría primero ${d.ref}: ${lista(d.razones)}.`}${d.filtro ? " Si quieres ver más, quito el filtro." : ""}`),
   dos_puertas: p(true, () => "¿Quieres verlo primero, o lo gestiono yo por ti?"),
   ofrece_invertir: p(true, (d) => `Para que gestione ${d.ref} por ti, firmas la orden de visita. No tiene costo para ti y no te obliga a comprar.`),
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),

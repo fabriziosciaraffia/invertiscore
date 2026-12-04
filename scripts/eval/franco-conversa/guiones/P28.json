@@ -1,0 +1,62 @@
+{
+ "id": "P28",
+ "titulo": "El tope de precio con puntos de miles (clientes simulados, 04-dic-2026: «bajo 2.300 UF» quedaba como «bajo UF 2» y el 2.300 se tomaba como pie, «Corrijo tu pie: UF 2.300»)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "bajo 2.300 UF"
+   },
+   "espera": {
+    "no": [
+     "acuse_corrige"
+    ],
+    "estado": {
+     "mirando.filtro.maxUF": 2300
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "mejor hasta las 2.500 UF"
+   },
+   "espera": {
+    "no": [
+     "acuse_corrige"
+    ],
+    "estado": {
+     "mirando.filtro.maxUF": 2500
+    }
+   }
+  }
+ ]
+}
