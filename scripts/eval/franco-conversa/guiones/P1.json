@@ -38,7 +38,7 @@
     "texto": [
      "te alcanza 1 de los que convienen",
      "Si quieres ver más, quito el filtro.",
-     "¿Quieres verlo primero, o lo gestiono yo por ti?"
+     "¿Quieres verlo primero, o invertir en este con Franco?"
     ],
     "no_texto": [
      "te alcanzan 1"
@@ -59,9 +59,7 @@
    },
    "espera": {
     "partes": [
-     "mostrar_alcanzan",
-     "pocos_abrir",
-     "dos_puertas"
+     "mostrar_alcanzan"
     ],
     "opciones": [
      "ver:ll-01",
@@ -70,9 +68,7 @@
     "estado": {
      "mirando.filtro": {}
     },
-    "texto": [
-     "¿Quieres verlo primero, o lo gestiono yo por ti?"
-    ]
+    "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."
    }
   },
   {
@@ -81,20 +77,17 @@
    },
    "espera": {
     "partes": [
-     "duda",
-     "pocos_abrir"
+     "duda"
     ],
     "modelo": true,
     "opciones": [
      "ver:ll-01",
      "avanzar:ll-01"
     ],
-    "texto": [
-     "¿Quieres ver el de Pedro de Valdivia primero, o lo gestiono yo por ti?"
-    ],
     "no_texto": [
      "te alcanza 1"
-    ]
+    ],
+    "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."
    }
   }
  ]

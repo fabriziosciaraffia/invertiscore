@@ -1,0 +1,98 @@
+{
+ "id": "P30",
+ "titulo": "Ahora no es no (Familia 1, 04-dic-2026): tras «no» a las dos puertas de un depto, Franco no vuelve a ofrecerlas aunque la persona siga preguntando por ese depto",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "háblame del 1"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle",
+     "dos_puertas"
+    ],
+    "opciones": [
+     "ver:$tres:1",
+     "avanzar:$tres:1"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "no"
+   },
+   "espera": {
+    "partes": [
+     "ofrecer_aviso"
+    ],
+    "estado": {}
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿cuántos metros tiene el 1?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos"
+    ],
+    "no": [
+     "dos_puertas"
+    ],
+    "opciones": [
+     "seguir"
+    ],
+    "texto": [
+     "2 dormitorios y 58 m²"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿y por qué el 1?"
+   },
+   "espera": {
+    "partes": [
+     "explica_uno"
+    ],
+    "no": [
+     "dos_puertas"
+    ],
+    "opciones": [
+     "seguir"
+    ],
+    "modelo": false
+   }
+  }
+ ]
+}

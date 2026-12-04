@@ -1,0 +1,30 @@
+{
+ "id": "P34",
+ "titulo": "Dos comunas a la vez (Familia 2): muestra una y ofrece la otra con un botón",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "busco en Providencia o Ñuñoa"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "una_zona",
+     "intro_dos_datos",
+     "pedir_renta"
+    ],
+    "modelo": false,
+    "acciones": [
+     "mostrar"
+    ],
+    "texto": [
+     "Todavía no muestro dos zonas a la vez"
+    ],
+    "opciones": [
+     "lugar:Ñuñoa"
+    ],
+    "campo": "renta"
+   }
+  }
+ ]
+}

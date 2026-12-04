@@ -1,0 +1,98 @@
+{
+ "id": "P35",
+ "titulo": "Montos (Familia 4): repetir la cifra que Franco dijo es un acuse; un monto sin etiqueta no pisa el pie sin confirmar; «ni 200 ni 458» no es un dato",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "ok, UF 756 entonces"
+   },
+   "espera": {
+    "partes": [
+     "acuse_eco"
+    ],
+    "modelo": false,
+    "estado": {
+     "perfil.pie.valor": 756
+    },
+    "texto": [
+     "Así es, cerca de UF 756."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "UF 1.917"
+   },
+   "espera": {
+    "partes": [
+     "confirmar_dato"
+    ],
+    "modelo": false,
+    "estado": {
+     "perfil.pie.valor": 756
+    },
+    "texto": [
+     "Entiendo UF 1.917 como tu pie, ¿es así?"
+    ],
+    "opciones": [
+     "si",
+     "no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "espera": {
+    "partes": [
+     "acuse_corrige",
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "estado": {
+     "perfil.pie.valor": 1917
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "no, ni 200 ni 458"
+   },
+   "espera": {
+    "partes": [
+     "retomar_corto"
+    ],
+    "modelo": false,
+    "estado": {
+     "perfil.pie.valor": 1917
+    }
+   }
+  }
+ ]
+}

@@ -42,7 +42,7 @@
      "El 1 está en Ñuñoa, cerca del metro Irarrázaval:",
      "m², a UF",
      "Lo escogí porque es el que más rinde por arriendo de los 3.",
-     "¿Quieres verlo primero, o lo gestiono yo por ti?"
+     "¿Quieres verlo primero, o invertir en este con Franco?"
     ],
     "no_texto": [
      "Se arrienda",
@@ -87,8 +87,7 @@
    },
    "espera": {
     "partes": [
-     "tres_detalle",
-     "dos_puertas"
+     "tres_detalle"
     ],
     "acciones": [
      "activo"
@@ -102,7 +101,8 @@
      "Se arrienda",
      "pones $",
      "te deja $"
-    ]
+    ],
+    "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."
    }
   },
   {

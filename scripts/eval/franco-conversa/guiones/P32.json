@@ -1,0 +1,96 @@
+{
+ "id": "P32",
+ "titulo": "Lo que responde el código (Familia 2): cuánto cobra Franco, qué pasa después de firmar, la vacancia y la cuenta",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿cuánto cobran ustedes?"
+   },
+   "espera": {
+    "partes": [
+     "tema_comision",
+     "pocos_abrir",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "texto": [
+     "cobro 2 % del precio",
+     "En los nuevos varía según la inmobiliaria y no lo pagas tú."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿qué pasa después de firmar?"
+   },
+   "espera": {
+    "partes": [
+     "tema_despues_firma"
+    ],
+    "modelo": false,
+    "texto": [
+     "confirmo el depto con quien vende, te propongo la oferta, coordino la visita y te acompaño hasta la escritura",
+     "Mis deptos"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿qué vacancia asumes?"
+   },
+   "espera": {
+    "partes": [
+     "tema_vacancia"
+    ],
+    "modelo": false,
+    "texto": [
+     "un mes vacío al año"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿necesito una cuenta para ver un depto?"
+   },
+   "espera": {
+    "partes": [
+     "tema_cuenta"
+    ],
+    "modelo": false,
+    "texto": [
+     "es gratis y el primero va de regalo"
+    ]
+   }
+  }
+ ]
+}

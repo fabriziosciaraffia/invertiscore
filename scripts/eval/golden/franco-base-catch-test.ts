@@ -32,7 +32,7 @@ import type { Candidato, PlazoMascara } from "../../../src/lib/asesoria/aporte";
 import { distanciaM } from "../../../src/lib/asesoria/tres";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { creditoPorRentaRegla, topesDeCompra, piePctDe, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
-import { decidir, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
+import { decidir, clavePropuesta, claveDePregunta, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { miles, PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, resumenDeConversacion, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
@@ -107,7 +107,7 @@ interface Espera {
   /** La línea chica de la tarjeta: lo que supuso, en ese orden. */
   supuestos?: string[];
 }
-interface Turno { hace: Record<string, unknown>; previo?: boolean; espera?: Espera }
+interface Turno { hace: Record<string, unknown>; previo?: boolean; espera?: Espera; /** La persona pidió de nuevo lo ya propuesto («muéstrame el mapa otra vez»): puede volver. */ pidePropuesta?: boolean }
 export interface Guion { id: string; titulo: string; turnos: Turno[]; /** El mapa sin nuevos con pie en cuotas (como hoy). */ sinNuevos?: boolean; /** Los análisis que le quedan (la pantalla los manda con cuenta). */ creditos?: number }
 export const guiones = (): Guion[] => readdirSync(DIR_GUIONES).filter((f) => f.endsWith(".json")).sort().map((f) => JSON.parse(readFileSync(join(DIR_GUIONES, f), "utf8")) as Guion);
 
@@ -168,7 +168,10 @@ export function invariantes(p: PasoCorrido): string[] {
   // en una pregunta o en una entrega a la pantalla (los 3, el mapa, la hoja, el depto). No se apoya en la marca `paso` de las plantillas.
   const ultimo = ps[ps.length - 1];
   if (!d.nada && !(d.opciones.length > 0 || d.campo != null || p.texto.trim().endsWith("?") || ENTREGAS.has(ultimo))) f.push(`decisión sin pregunta ni opciones: ${ps.join(" + ")} «${p.texto}»`);
-  if (ultimo === "duda") f.push("la duda cierra el turno (falta el paso del estado)");
+  // La duda puede cerrar el turno solo si quedan los botones de una propuesta que ya se hizo (Familia 1: no se repite, quedan sus botones).
+  const kPa = p.despues.preguntaAbierta ? claveDePregunta(p.despues.preguntaAbierta, p.despues) : null;
+  const yaPropuesta = d.opciones.length > 0 && !!kPa && !!p.antes.ofrecido?.[kPa];
+  if (ultimo === "duda" && !yaPropuesta) f.push("la duda cierra el turno (falta el paso del estado)");
   // Tras una duda, solo las opciones o una pregunta corta (detalle 1 del 03-dic-2026): nunca un mensaje anterior entero de nuevo.
   if (ps[0] === "duda" && !ps.includes("reencauce")) {
     const despues = d.partes.slice(1).map((x) => textoDe(x, p.despues.turno)).join(" ").trim();
@@ -300,13 +303,15 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n: 6, donde, dicho: false, corto: false, filtro: true, ref: "el de Ñuble", razones: ["es el más barato (UF 2.490)"], precio: 2490, tres: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · pocos_abrir con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 57) F(`§2 · hay ${gs.length} guiones; son 57 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 66) F(`§2 · hay ${gs.length} guiones; son 66 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
     const transcripcion: string[] = [];
     let turnosChequeados = 0;
     for (const g of gs) {
+      // LA MISMA PROPUESTA NO SALE DOS VECES (Familia 1, 04-dic-2026): un conjunto propio por guion, que no lee `ofrecido` del estado.
+      const propuestas = new Set<string>();
       let pasos: PasoCorrido[];
       try { pasos = correr(g, ctxDe(g)); } catch (err) { F(`${g.id} · revienta: ${(err as Error).message}`); continue; }
       transcripcion.push(`\n## ${g.id} — ${g.titulo}`);
@@ -315,6 +320,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const hace = Object.entries(p.hace).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(" ");
         transcripcion.push(`${t.previo ? "(previo) " : ""}PERSONA ${hace}\nFRANCO  [${ids(p.decision).join(" + ") || "—"}] ${p.texto || "(nada)"}${p.decision.opciones.length ? `\n        opciones: ${p.decision.opciones.map((o) => o.texto).join(" · ")}` : ""}${p.decision.campo ? `\n        campo: ${p.decision.campo}` : ""}`);
         for (const m of invariantes(p)) F(`${g.id} t${i + 1} · ${m}`);
+        // (pocos_abrir y dos_puertas del mismo turno son UNA propuesta: se cuentan por turno.)
+        const delTurno = new Set(p.decision.partes.map((x) => clavePropuesta(x, p.despues.preguntaAbierta, p.despues)).filter((k): k is string => !!k));
+        for (const k of Array.from(delTurno)) if (propuestas.has(k) && !t.pidePropuesta) F(`${g.id} t${i + 1} · vuelve a proponer «${k}», que ya se propuso en esta conversación`);
+        for (const k of Array.from(delTurno)) propuestas.add(k);
         if (JSON.stringify(p.antes) !== JSON.stringify(i === 0 ? estadoInicial() : pasos[i - 1].despues)) F(`${g.id} t${i + 1} · decidir tocó el estado de entrada`);
         if (t.espera) { chequearEspera(g, i, p, t.espera, F); turnosChequeados++; }
         else if (!t.previo) F(`${g.id} t${i + 1} · turno sin «espera» ni «previo»`);
@@ -334,7 +343,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
             const mismo = JSON.stringify(r.opciones) === JSON.stringify(d0.opciones) && JSON.stringify(e1.preguntaAbierta) === JSON.stringify(pa0);
             const pa1 = e1.preguntaAbierta;
             const idP = pa1?.tipo === "propuesta" && pa1.peldano === 4 ? pa1.id : undefined;
-            const dosPuertas = !!idP && ps.includes("explica_uno") && ps[ps.length - 1] === "dos_puertas" && r.opciones.map((o) => o.id).join(",") === `ver:${idP},avanzar:${idP}`;
+            // Si las dos puertas de ese depto ya se habían ofrecido, no se repiten (Familia 1): la explicación cierra y quedan sus botones.
+            const yaOfrecidas = !!idP && !!d0.ofrecido?.[`puertas:${idP}`];
+            const dosPuertas = !!idP && ps.includes("explica_uno") && ps[ps.length - 1] === (yaOfrecidas ? "explica_uno" : "dos_puertas") && r.opciones.map((o) => o.id).join(",") === `ver:${idP},avanzar:${idP}`;
             if (!mismo && !dosPuertas) F(`${g.id} t${i + 1} · explicar «${q}» cambió la pregunta abierta o sus opciones (y no son las dos puertas del depto explicado)`);
           }
         }
@@ -403,7 +414,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (/a firme/i.test(texto)) F(`${tag} dice «a firme»`);
       if (/\b(el|un|su|del|al|buen|mal)\s+rinde\b/i.test(texto) || /\brinde\s+(de|del|es|anual)\b/i.test(texto)) F(`${tag} usa «rinde» como sustantivo: «${texto}»`);
       if (/\\u[0-9a-f]{4}/i.test(texto)) F(`${tag} trae un escape \\u`);
-      if (/rentabilidad|cap rate|ltv|dividendo/i.test(texto)) F(`${tag} usa lenguaje interno: «${texto}»`);
+      // «Dividendo» sí, cuando Franco da el de un depto (Familia 2, decisión de Fabrizio, 04-dic-2026: «Dividendo de un depto: sí, lo dice»).
+      if (/rentabilidad|cap rate|ltv/i.test(texto) || (/dividendo/i.test(texto) && id !== "depto_datos")) F(`${tag} usa lenguaje interno: «${texto}»`);
     }
     // La lista de la doctrina está completa y el detector la caza (también sin tildes y con mayúscula).
     for (const w of ["dale", "che", "ponele", "barbaro"]) if (!(RIOPLATENSES as readonly string[]).includes(w)) F(`§6 · falta «${w}» en la lista de la doctrina`);
@@ -806,7 +818,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 57 guiones, los invariantes, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 66 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

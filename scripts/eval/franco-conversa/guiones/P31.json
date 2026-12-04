@@ -1,0 +1,101 @@
+{
+ "id": "P31",
+ "titulo": "Lo que Franco sabe de un depto, sin cuenta (Familia 2): el dividendo aproximado sí; lo que queda al mes, al crear la cuenta; el estado, al invertir",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿cuánto sería el dividendo del 1?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "texto": [
+     "El dividendo del 1 sería de unos $",
+     "aproximado",
+     "a 30 años"
+    ],
+    "opciones": [
+     "ver:$tres:1",
+     "avanzar:$tres:1"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿y cuánto me queda al mes con el 2?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "texto": [
+     "lo ves al crear tu cuenta, es gratis"
+    ],
+    "no_texto": [
+     "te deja $",
+     "pones $",
+     "Pones unos $"
+    ],
+    "opciones": [
+     "cuenta:ver:$tres:2",
+     "ver:$tres:2",
+     "avanzar:$tres:2"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿en qué estado está el 3?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "texto": [
+     "lo reviso cuando inviertes con Franco"
+    ],
+    "opciones": [
+     "ver:$tres:3",
+     "avanzar:$tres:3"
+    ]
+   }
+  }
+ ]
+}

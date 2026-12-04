@@ -68,6 +68,7 @@ export function despuesDeLaDuda(partes: readonly Parte[], turno: number): string
 
 export function armarRespuesta(p: { estado: EstadoConversacion; decision: Decision; duda: (pregunta: string) => string; puntoMuertoS: number; contacto?: boolean }): RespuestaConversar {
   const d = p.decision;
+  // Las cifras que Franco dijo ya quedan en el estado (decidir, Familia 4).
   return {
     estado: p.estado, mensajes: mensajesDe(d.partes, p.estado.turno, p.duda), opciones: d.opciones, campo: d.campo,
     acciones: d.acciones.filter(validarComando), nada: d.nada, puntoMuertoS: p.puntoMuertoS, esperaMapa: d.partes.some((x) => x.p === "donde_mapa"), ...(p.contacto ? { contacto: true } : {}),

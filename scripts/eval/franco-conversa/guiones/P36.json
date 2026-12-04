@@ -1,0 +1,58 @@
+{
+ "id": "P36",
+ "titulo": "Pie cero ya dicho (Familia 4): un monto suelto no abre «¿Son $200.000.000 o UF 200?» sin contexto",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no tengo pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "sin_pie_nuevos"
+    ],
+    "estado": {
+     "perfil.pie.valor": 0
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "200"
+   },
+   "espera": {
+    "partes": [
+     "aclarar_monto"
+    ],
+    "modelo": false,
+    "estado": {
+     "perfil.pie.valor": 0
+    },
+    "texto": [
+     "Me dijiste que no tienes pie."
+    ],
+    "no_texto": [
+     "¿Son "
+    ]
+   }
+  }
+ ]
+}

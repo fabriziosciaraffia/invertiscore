@@ -11,8 +11,12 @@ import type { PlazoMascara } from "@/lib/asesoria/aporte";
 import { SUPUESTOS, type ClaveSupuesto } from "./supuestos";
 
 /** `renta2CLP`: la renta de quien complementa (0 si «ganamos 4» ya la incluye); su tipo, supuesto con contrato si no lo dijo. */
-export interface PerfilTope { rentaCLP?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; financiamiento?: Financiamiento; renta2CLP?: number; tipoRenta2?: TipoRenta }
-export interface Tope { tipo: "estimado" | "afinado"; uf: number; limita: "pie" | "renta" | "deudas"; plazo: PlazoMascara; supuestos: ClaveSupuesto[] }
+/** `preaprobadoUF`: el crédito que el banco ya le preaprobó (clientes simulados, ronda 4, decisión de Fabrizio): con él basta el monto,
+ *  no se pide la renta. */
+export interface PerfilTope { rentaCLP?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; financiamiento?: Financiamiento; renta2CLP?: number; tipoRenta2?: TipoRenta; preaprobadoUF?: number }
+/** `creditoUF`: lo que prestaría el banco (la tarjeta dice las dos cifras: el crédito y hasta qué precio llega con su pie; Familia 2).
+ *  `pre`: el crédito es el de su preaprobación. */
+export interface Tope { tipo: "estimado" | "afinado"; uf: number; limita: "pie" | "renta" | "deudas"; plazo: PlazoMascara; supuestos: ClaveSupuesto[]; creditoUF?: number; pre?: boolean }
 
 const abajo10 = (x: number) => Math.max(0, Math.floor(x / 10) * 10);
 /** El plazo del universo (30, 25, 20 o 15) para una edad: el de la regla, redondeado hacia abajo a uno de la máscara. */
@@ -23,7 +27,14 @@ export function plazoMascara(edad: number | undefined): PlazoMascara {
 
 /** El tope con lo que hay. null sin renta o sin pie (o con pie 0: los usados piden pie al contado). */
 export function calcularTope(p: PerfilTope, cfg: { tasaPct: number; uf: number }, forzar?: { tipoRenta?: TipoRenta }): Tope | null {
-  if (p.rentaCLP == null || p.pieUF == null || p.pieUF <= 0) return null;
+  if (p.pieUF == null || p.pieUF <= 0) return null;
+  // Con preaprobación, el crédito es ese: la renta ya la miró el banco.
+  if (p.preaprobadoUF != null && p.preaprobadoUF > 0) {
+    const fin = p.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
+    const t = topesDeCompra({ pieUF: p.pieUF, creditoUF: p.preaprobadoUF, camino: CAMINO_DE_HOY, piePct: piePctDe(fin) });
+    return { tipo: "afinado", uf: abajo10(t.topeUF), limita: t.limita === "pie" ? "pie" : "renta", plazo: plazoMascara(p.edad), supuestos: [], creditoUF: abajo10(p.preaprobadoUF), pre: true };
+  }
+  if (p.rentaCLP == null) return null;
   const tipoRenta = forzar?.tipoRenta ?? p.tipoRenta ?? SUPUESTOS.tipoRenta;
   const financiamiento = p.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
   const deudas = p.deudasCLP ?? SUPUESTOS.deudasCLP;
@@ -44,5 +55,15 @@ export function calcularTope(p: PerfilTope, cfg: { tasaPct: number; uf: number }
     limita: t.limita === "pie" ? "pie" : cr.limitanDeudas ? "deudas" : "renta",
     plazo: plazoMascara(p.edad),
     supuestos,
+    creditoUF: abajo10(Math.max(0, cr.creditoUF)),
   };
+}
+
+/** El pie (con los gastos de la compra) que hace falta para llegar al precio máximo que permite un crédito preaprobado: precio =
+ *  crédito ÷ (1 − pie %), y el pie, ese precio × (pie % + gastos %). Para preguntarle si lo tiene (Familia 2). */
+export function pieParaPreaprobado(preaprobadoUF: number, financiamiento?: Financiamiento): { pieUF: number; precioUF: number } {
+  const t = topesDeCompra({ pieUF: null, creditoUF: preaprobadoUF, camino: CAMINO_DE_HOY, piePct: piePctDe(financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento)) });
+  const precio = t.topeUF;
+  const g = topesDeCompra({ pieUF: 100, creditoUF: null, camino: CAMINO_DE_HOY, piePct: piePctDe(financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento)) }).topeUF; // UF por cada 100 de pie
+  return { pieUF: Math.ceil((precio * 100) / g / 10) * 10, precioUF: abajo10(precio) };
 }

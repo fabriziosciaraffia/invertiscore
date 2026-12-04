@@ -3,29 +3,90 @@
  "titulo": "Abrir un depto (revisión del preview, 04-dic-2026, punto 3): la pantalla avisa que la persona abrió uno de sus 3 o uno del mapa; Franco lo dice en una línea y ofrece «Quiero avanzar con este». Tras «Seguir mirando», abrir OTRO lo vuelve a ofrecer; el mismo otra vez (el aviso que la pantalla reenvía al volver del informe) no dice nada",
  "creditos": 3,
  "turnos": [
-  { "hace": { "cuenta": true }, "previo": true },
-  { "hace": { "dice": "Muéstrame algo en Ñuñoa" }, "previo": true },
-  { "hace": { "dice": "¿Cuáles me recomiendas?" }, "previo": true },
   {
-   "hace": { "abrio": "$tres:1" },
+   "hace": {
+    "cuenta": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame algo en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿Cuáles me recomiendas?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "abrio": "$tres:1"
+   },
    "espera": {
-    "partes": ["proponer_5"],
-    "opciones": ["avanzar:$tres:1", "no"],
-    "estado": { "propuestas.5": "abierta" },
-    "texto": ["briste el", "lo gestiono por ti."],
-    "no_texto": ["¿Avanzamos", "Te lo abro"]
+    "partes": [
+     "proponer_5"
+    ],
+    "opciones": [
+     "avanzar:$tres:1",
+     "no"
+    ],
+    "estado": {
+     "propuestas.5": "abierta"
+    },
+    "texto": [
+     "briste el",
+     "¿Quieres invertir en este con Franco?"
+    ],
+    "no_texto": [
+     "¿Avanzamos",
+     "Te lo abro"
+    ]
    }
   },
-  { "hace": { "toca": "no" }, "espera": { "no": ["proponer_5"] } },
   {
-   "hace": { "abrio": "mq-01" },
+   "hace": {
+    "toca": "no"
+   },
    "espera": {
-    "partes": ["proponer_5"],
-    "opciones": ["avanzar:mq-01", "no"],
-    "estado": { "mirando.deptoAbierto": "mq-01", "propuestas.5": "abierta" },
-    "texto": ["briste el de "]
+    "no": [
+     "proponer_5"
+    ]
    }
   },
-  { "hace": { "abrio": "mq-01" }, "espera": { "nada": true, "estado": { "mirando.deptoAbierto": "mq-01" } } }
+  {
+   "hace": {
+    "abrio": "mq-01"
+   },
+   "espera": {
+    "partes": [
+     "proponer_5"
+    ],
+    "opciones": [
+     "avanzar:mq-01",
+     "no"
+    ],
+    "estado": {
+     "mirando.deptoAbierto": "mq-01",
+     "propuestas.5": "abierta"
+    },
+    "texto": [
+     "briste el de "
+    ]
+   }
+  },
+  {
+   "hace": {
+    "abrio": "mq-01"
+   },
+   "espera": {
+    "nada": true,
+    "estado": {
+     "mirando.deptoAbierto": "mq-01"
+    }
+   }
+  }
  ]
 }

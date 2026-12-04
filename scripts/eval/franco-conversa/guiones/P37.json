@@ -1,0 +1,91 @@
+{
+ "id": "P37",
+ "titulo": "Tras abrir un depto, «¿quieres invertir en este con Franco?» va una vez (Familia 1, 04-dic-2026: «Si te convence lo gestiono» salía en cada turno)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "abrio": "$tres:1"
+   },
+   "espera": {
+    "partes": [
+     "proponer_5"
+    ],
+    "opciones": [
+     "avanzar:$tres:1",
+     "no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿cuántos metros tiene?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos"
+    ],
+    "no": [
+     "proponer_5",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "texto": [
+     "58 m²"
+    ],
+    "opciones": [
+     "avanzar:$tres:1",
+     "no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿y en qué estado está?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos"
+    ],
+    "no": [
+     "proponer_5",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "opciones": [
+     "avanzar:$tres:1",
+     "no"
+    ]
+   }
+  }
+ ]
+}

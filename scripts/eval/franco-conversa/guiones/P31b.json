@@ -1,0 +1,67 @@
+{
+ "id": "P31b",
+ "titulo": "Lo que queda al mes, con cuenta (Familia 2): quien ya lo ve en la tarjeta lo recibe",
+ "creditos": 2,
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "cuenta": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "¿cuánto me queda al mes con el 2?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "texto_alguno": true,
+    "texto": [
+     "Te deja unos $",
+     "Pones unos $"
+    ],
+    "no_texto": [
+     "al crear tu cuenta"
+    ],
+    "opciones": [
+     "ver:$tres:2",
+     "avanzar:$tres:2"
+    ]
+   }
+  }
+ ]
+}

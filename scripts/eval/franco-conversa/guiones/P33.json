@@ -1,0 +1,38 @@
+{
+ "id": "P33",
+ "titulo": "Con preaprobación basta el monto (Familia 2): no pide la renta; infiere el pie que necesita y pregunta si lo tiene",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "el banco me preaprobó un crédito por UF 3.000"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "preaprobado_pie"
+    ],
+    "no": [
+     "pedir_renta"
+    ],
+    "modelo": false,
+    "estado": {
+     "perfil.preaprobadoUF.valor": 3000
+    },
+    "texto": [
+     "Con tu preaprobación de UF 3.000",
+     "¿Lo tienes?"
+    ],
+    "opciones": [
+     "pie:UF:900",
+     "pie:otro"
+    ]
+   }
+  }
+ ]
+}

@@ -17,14 +17,24 @@ import { miles } from "./plantillas";
 export interface Clasificacion {
   /** Tocó (o escribió tal cual) una de las opciones en pantalla. */
   opcion?: Opcion;
-  datos: { renta?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; compra?: "solo" | "dos"; renta2?: number };
+  datos: { renta?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; compra?: "solo" | "dos"; renta2?: number; preaprobadoUF?: number };
+  /** Lo que el código sabe responder sin el modelo (Familia 2, 04-dic-2026). */
+  temas?: TemaGeneral[];
+  /** Una pregunta sobre un depto de la pantalla (Familia 2): cuál (id por su nombre, o su número) y qué quiere saber. */
+  sobreDepto?: { id?: string; n?: number; temas: TemaDepto[] };
+  /** Repitió una cifra que Franco acaba de decir (Familia 4): un acuse, no un dato nuevo. La cifra, escrita. */
+  eco?: string;
+  /** Un monto sin etiqueta que pisaría un dato ya dado (Familia 4): se confirma antes. */
+  confirmar?: { clave: "pie" | "renta"; valor: number };
+  /** Nombró dos zonas a la vez («Santiago centro o Ñuñoa»; Familia 2): la segunda va en un botón. */
+  otroLugar?: string;
   /** Habló de un barrio (corrección 2 de la pasada del 03-dic-2026): uno conocido, con su estación y su comuna, o uno que no conoce. */
   barrio?: NonNullable<ReturnType<typeof buscarBarrio>>;
   /** El pie se dijo en pesos (el acuse lo traduce a UF). */
   piePesos?: boolean;
   /** Corrige un dato que ya había dado. */
   corrige?: ClaveDato[];
-  ambiguo?: { clave: "pie"; opciones: [Opcion, Opcion] };
+  ambiguo?: { clave: "pie"; opciones: [Opcion, Opcion]; /** Con el pie en cero ya dicho: se pregunta con ese contexto. */ pieCero?: boolean };
   lugar?: Lugar;
   lugarFuera?: { nombre: string; motivo: "fuera" | "otra_ciudad" };
   filtro?: FiltroZona;
@@ -52,6 +62,48 @@ export interface Clasificacion {
   duda?: { texto: string; sobre: ClaveDato | null };
 }
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado";
+export type TemaDepto = "dividendo" | "mes" | "ficha" | "estado" | "porque";
+
+// ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
+const T_COMISION = /\bcomision\b|cuanto cobra[sn]?\b|\bcobra[sn]? algo|(sale|saldria|cuesta|costaria) (todo )?con franco|(hay|tengo) que pagar (algo|a franco)|cuanto (ganas|gana franco)/;
+const T_FIRMA = /\b(ya firme|despues de firmar|cuando firme|si firmo|que (pasa|sigue|viene) (ahora|despues|luego)|y ahora que|y ahora como|como sigo|como sigue|quien me contacta|me van a contactar|cuando me contacta\w*)\b/;
+const T_VACANCIA = /vacancia|mes(es)? vaci|desocupad|sin arrendatario/;
+const T_CUENTA = /(tengo|hay|necesito|debo) que (crear|hacer|abrir|tener) (una |la )?cuenta|necesito (una |la )?cuenta|(pide|piden|requiere) (una |la )?cuenta|sin (crear (una |la )?)?cuenta|crear (una |la )?cuenta si o si|pide (una )?cuenta|sin registrarme|tengo que registrarme/;
+const T_ESTADO = /\b(en que estado|que estado|estado (del|de ese|de este|de el) depto|como esta (el|ese|este) depto|remodelad\w*|terminaciones)\b/;
+function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
+  const out: TemaGeneral[] = [];
+  if (T_COMISION.test(t)) out.push("comision");
+  if (T_FIRMA.test(t) && (/firm/.test(t) || (e.mirando.firmados?.length ?? 0) > 0)) out.push("despues_firma");
+  if (T_VACANCIA.test(t)) out.push("vacancia");
+  if (T_CUENTA.test(t)) out.push("cuenta");
+  if (T_ESTADO.test(t)) out.push("estado");
+  return out;
+}
+const TD_DIVIDENDO = /\bdividendo/;
+const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pondria|pongo|deja|dejaria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b/;
+const TD_FICHA = /cuantos metros|\bm2\b|metros cuadrados|\btamano\b|que tan grande|cuantos dorm\w*|cuantas piezas|\bcomo es\b/;
+const TD_PORQUE = /por ?que conviene|por ?que (lo )?(elegiste|escogiste)|que tiene de bueno/;
+function temasDepto(t: string): TemaDepto[] {
+  const out: TemaDepto[] = [];
+  if (TD_FICHA.test(t)) out.push("ficha");
+  if (TD_DIVIDENDO.test(t)) out.push("dividendo");
+  if (TD_MES.test(t) && !T_COMISION.test(t)) out.push("mes");
+  if (T_ESTADO.test(t)) out.push("estado");
+  if (TD_PORQUE.test(t)) out.push("porque");
+  return out;
+}
+const DEMOSTRATIVO = /\b(ese|este|esa|esta|el) (depto|departamento)\b|\b(ese|este|esa|esta)\b/;
+/** Un depto de la pantalla nombrado por su metro o su nombre: «el de Cumming», «ese de Manuel Montt», «ese depto de Pedro de Valdivia». */
+function deptoPorNombre(t: string, deptos: ReadonlyArray<{ id: string; nombres: string[] }>): string | undefined {
+  for (const d of deptos) for (const n of d.nombres) {
+    const nn = normal(n).replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim();
+    if (!nn) continue;
+    const esc = nn.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b(?:el|ese|este|del|al|ese depto|el depto|este depto|el departamento|ese departamento)\\s+(?:de|del|en|cerca de)\\s+(?:la\\s+)?${esc}\\b`).test(t)) return d.id;
+  }
+  return undefined;
+}
 
 /** «Muéstrame todo», «todos los que convienen en Santiago», «vuelve al mapa», «saca la zona». */
 const SALIR_ZONA = /\b(muestrame todo$|muestrame todos los que convienen$|muestrame todo el mapa|todos los que convienen|vuelve al mapa|volver al mapa|vuelvo al mapa|volvamos al mapa|sac(a|ar|ame) la zona|quit(a|ar|ame) la zona|sin zona|todo el mapa|todo santiago)\b/;
@@ -173,7 +225,7 @@ export function numerosEnPalabras(t: string): string {
     .replace(/(^|[^\d,]) ?\b(palo|millon) y medio\b/g, "$1 1,5 $2");
 }
 
-export function clasificar(texto: string, e: EstadoConversacion, uf: number): Clasificacion {
+export function clasificar(texto: string, e: EstadoConversacion, uf: number, deptos: ReadonlyArray<{ id: string; nombres: string[] }> = []): Clasificacion {
   const out: Clasificacion = { datos: {} };
   const todo = numerosEnPalabras(normal(texto).replace(/[¿¡]/g, ""));
   const sinPunt = todo.replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim();
@@ -188,6 +240,22 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
   if (pqn && e.mirando.tres.length > 0) { out.porQue = "uno"; out.porQueN = NUM_TRES[pqn[1]]; out.duda = { texto: texto.trim(), sobre: null }; return out; }
   if (VER_TODOS.test(sinPunt)) { out.verTodos = true; return out; }
   if (algoPropuesto && INVERTIR.test(sinPunt)) { const n = sinPunt.match(/\b(?:el|numero) ([123]|uno|dos|tres|primero|segundo|tercero)\b/); out.invertir = n ? { n: NUM_TRES[n[1]] } : {}; return out; }
+  // UNA PREGUNTA SOBRE UN DEPTO DE LA PANTALLA (Familia 2): por su nombre («el de Cumming»; antes que su número: «yo quería el de Cumming,
+  // no el 1»), por su número con algo que saber («y el 1 cuánto me queda al mes?») o con «ese» y algo que saber. Lo contesta el código.
+  {
+    const td = temasDepto(sinPunt);
+    const porNombre = deptoPorNombre(sinPunt, deptos);
+    const ntd = e.mirando.tres.length > 0 ? sinPunt.replace(/\bno (?:el|del) [123]\b/g, " ").match(N_TRES) : null;
+    const hayDepto = e.mirando.tres.length > 0 || !!e.mirando.deptoAbierto || (e.preguntaAbierta?.tipo === "propuesta" && !!e.preguntaAbierta.id);
+    // «¿Cuál tiene mejor flujo?» compara sus 3 (sobreTres), no pregunta por uno.
+    const comparaTres = e.mirando.tres.length > 0 && !!criterioTres(sinPunt);
+    if (porNombre || (ntd && td.length) || (!comparaTres && hayDepto && td.length && (DEMOSTRATIVO.test(sinPunt) || td.some((x) => x !== "ficha") || !!e.mirando.deptoAbierto))) {
+      out.sobreDepto = { ...(porNombre ? { id: porNombre } : ntd ? { n: NUM_TRES[ntd[1].replace("numero ", "")] } : {}), temas: td };
+      const tg = temasGenerales(sinPunt, e).filter((x) => !(x === "estado" && td.includes("estado")) && !(x === "cuenta" && td.includes("mes") && !e.cuenta));
+      if (tg.length) out.temas = tg;
+      return out;
+    }
+  }
   // Uno de sus 3 (punto 5): solo con los 3 en pantalla. Antes que el sí («ya, y el 2?»), que «los 3» («cuál de los 3 es más barato») y que la duda.
   if (e.mirando.tres.length > 0) {
     const nt = sinPunt.match(N_TRES);
@@ -207,12 +275,16 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
   // Salir de la zona (punto 4), con un filtro en la misma frase si lo trae («muéstrame todos los de 2 dormitorios»).
   if (SALIR_ZONA.test(sinPunt)) out.salirZona = true;
 
-  if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
+  if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|cuanto me presta(ria)?\b|cuanto (me )?prestaria|cuanto me da el banco|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
   if (/\b(los (3|tres)|cual(es)? mirarias|cual(es)? me recomiendas|recomiendame)\b/.test(sinPunt)) out.pideTres = true;
 
   // «Me equivoqué, tengo 40 de pie»: la corrección vale para toda la frase, aunque la palabra quede en otra cláusula.
   const corrigiendo = CORRIGE.test(sinPunt);
   const comparando = (/\?/.test(todo) || PREGUNTA.test(sinPunt)) && comparaLugares(sinPunt);
+  // Repetir lo que Franco acaba de decir (Familia 4): la cifra, comparada en UF y en pesos.
+  const cifras = e.cifras ?? [];
+  const esEco = (v: number) => v > 0 && cifras.some((x) => Math.abs(x - v) <= Math.max(1, v * 0.005));
+  let gracias = false;
   for (const c0 of clausulas(todo)) {
     const c = c0.replace(/[¿¡]/g, "").trim();
     const limpia = c.replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim();
@@ -222,7 +294,13 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     // Lugar y filtro (valen también dentro de una pregunta: «en Ñuñoa cuánto cuestan?»).
     const bl = buscarLugar(limpia);
     if (comparando && bl?.lugar) { out.duda = sumarDuda(out.duda, c0, limpia); continue; }
-    if (bl?.lugar) { out.lugar = bl.lugar; usada = true; }
+    if (bl?.lugar) {
+      out.lugar = bl.lugar; usada = true;
+      // Dos zonas a la vez («Santiago centro o Ñuñoa»): la primera se muestra y la otra queda en un botón.
+      const otros = limpia.split(/\b(?:o|y|u)\b|\//).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
+      const distintos = otros.filter((l, i) => otros.findIndex((x) => x.nombre === l.nombre) === i);
+      if (distintos.length >= 2) { out.lugar = distintos[0]; out.otroLugar = distintos[1].nombre; }
+    }
     else if (!bl) { const br = buscarBarrio(limpia); if (br) { out.barrio = br; usada = true; } }
     else if (bl?.motivo === "fuera" || bl?.motivo === "otra_ciudad") { out.lugarFuera = { nombre: bl.nombre!, motivo: bl.motivo }; usada = true; }
     const md = limpia.match(/\b(\d)\s*(dorm\w*|piezas?|habitacion\w*)/);
@@ -237,6 +315,11 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     const mx = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/\b(hasta|maximo|menos de|bajo)\s*(?:(?:las|los)\s*)?(?:uf\s*)?(\d[\d.]*)\s*(uf)?/);
     const topePrecio = !!mx && /uf/.test(limpia);
     if (topePrecio) { out.filtro = { ...out.filtro, maxUF: Number(mx![2].replace(/\.+$/, "").replace(/\./g, "")) }; usada = true; }
+    // Una cláusula que es solo un filtro («que se paguen solos», «¿y si quito lo de 2 dormitorios?») no es una duda aunque empiece como
+    // pregunta: el filtro es la respuesta. Tampoco «¿no me muestras los otros?» dicho junto a ese filtro.
+    const soloFiltro = usada && !bl?.lugar && !out.barrio;
+    const pideVerOtros = !usada && !!out.filtro && /\bmuestra\w*\b.*\b(otros|todos|demas|mas)\b/.test(limpia);
+    if (pideVerOtros) continue;
     const sd = limpia.match(SIN_DATO);
     if (sd) { out.sinDato = sd[1].replace(/s$/, ""); usada = true; }
     if (esPregunta && (out.lugar || usada)) {
@@ -247,7 +330,11 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     // Un monto con su palabra dentro de una pregunta también es un dato (clientes simulados, 04-dic-2026): «¿con 2 millones al mes y 20
     // palos de pie me alcanza algo?» perdía el pie. Lo hipotético («¿y si tuviera 30 de pie?») sigue siendo solo una pregunta.
     const datoEnPregunta = esPregunta && !!montoEn(c.toLowerCase()) && /\b(pie|gano|ganamos|recibo|sueldo|liquido|al mes)\b/.test(limpia) && !/\bsi (tuviera|tuviese|junto|juntara|ahorro|ahorrara|ganara|subo)\b/.test(limpia);
-    if (esPregunta) { out.duda = sumarDuda(out.duda, c0, limpia); if (!datoEnPregunta) continue; }
+    // Lo que el código sabe responder (Familia 2) no va al modelo.
+    const tg = temasGenerales(limpia, e);
+    if (tg.length) { out.temas = Array.from(new Set([...(out.temas ?? []), ...tg])); if (!datoEnPregunta) continue; }
+    else if (esPregunta && !soloFiltro) { out.duda = sumarDuda(out.duda, c0, limpia); if (!datoEnPregunta) continue; }
+    else if (esPregunta) continue;
 
     // Datos (solo en frases que no preguntan).
     const pide = abierta?.tipo === "dato" ? abierta.clave : abierta?.tipo === "aclarar" ? abierta.clave : null;
@@ -255,7 +342,10 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     else if (/\bcontrato\b/.test(limpia)) { out.datos.tipoRenta = "contrato"; usada = true; }
     else if (/\bboletas?\b|honorarios/.test(limpia)) { out.datos.tipoRenta = "boletas"; usada = true; }
     else if (pide === "tipoRenta" && /las dos|ambas/.test(limpia)) { out.datos.tipoRenta = "ambas"; usada = true; }
-    if (/\b(no tengo pie|sin pie|no tengo (nada )?(ahorrado|ahorros|para el pie))\b/.test(limpia)) { out.datos.pieUF = 0; usada = true; continue; }
+    if (/\b(no tengo pie|sin pie|no tengo (nada )?(ahorrado|ahorros|para el pie)|(no tengo )?nada de pie|pie (es )?cero|cero (de )?pie)\b/.test(limpia)
+      || ((pide === "pie" || (e.perfil.pie as { valor?: number } | undefined)?.valor === 0) && /^(no tengo nada|nada|tengo cero|cero|no tengo|ni un peso)\b/.test(limpia))) { out.datos.pieUF = 0; usada = true; continue; }
+    // «Ni 200 ni 458» (clientes simulados, ronda 3): los montos negados no son datos.
+    if (/\bni\s+(uf\s*)?\$?\s*\d/.test(limpia)) { usada = true; continue; }
     const anos = limpia.match(/\b(\d{2})\s*anos\b/);
     if (anos && !/plazo|credito|hace/.test(limpia)) { out.datos.edad = Number(anos[1]); usada = true; continue; }
     if (/no tengo deudas|sin deudas|no pago deudas|ninguna deuda/.test(limpia) || (pide === "deudas" && /^(no|no tengo|ninguna|nada|0|cero)$/.test(limpia))) { out.datos.deudasCLP = 0; usada = true; continue; }
@@ -274,9 +364,12 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
     if (m && /\ben total\b/.test(sinPunt) && !/\ben total\b/.test(limpia)) { usada = true; continue; }
     // La preaprobación del banco no es el pie (clientes simulados, 04-dic-2026): «me preaprobó un crédito por UF 4.000» quedaba como pie.
     // El monto de una preaprobación va a la duda, que lo toma como referencia; el pie se pregunta aparte.
-    if (m && /\b(pre ?aprob\w*|me aprob\w*|aprobad[oa]|credito (hipotecario )?(de|por))\b/.test(limpia) && !/\bpie\b/.test(limpia)) { out.duda = sumarDuda(out.duda, c0, limpia); continue; }
+    // Con preaprobación basta el monto (Familia 2, decisión de Fabrizio): queda como el crédito, y la renta no se pide.
+    if (m && /\b(pre ?aprob\w*|me aprob\w*|aprobad[oa]|credito (hipotecario )?(de|por))\b/.test(limpia) && !/\bpie\b/.test(limpia)) { out.datos.preaprobadoUF = Math.round(m.uf ? m.n : pesosDe(m, uf) / uf); usada = true; continue; }
     if (m) {
       let clave: ClaveDato | null = null;
+      // `porPista`: la clave salió de una pista débil (UF → pie; un monto grande en pesos), no de una palabra ni de la pregunta abierta.
+      let porPista = false;
       if (/deuda|credito de consumo|tarjeta|pago .*al mes/.test(limpia)) clave = "deudas";
       else if (/\bpie\b|ahorr/.test(limpia)) clave = "pie";
       else if (enTotal) clave = "renta";
@@ -286,19 +379,39 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
       else if (corrigiendo && e.ultimoDato && ["renta", "pie", "deudas", "edad"].includes(e.ultimoDato)) clave = e.ultimoDato;
       else if (pide === "edad" && m.sinUnidad && m.n >= 18 && m.n <= 90) clave = "edad";
       else if (pide === "renta" || pide === "pie" || pide === "deudas") clave = pide;
+      // Con el pie en cero ya dicho, un número suelto («200») se lee como el pie que podría juntar y se pregunta con ese contexto (Familia 4).
+      else if (m.sinUnidad && (e.perfil.pie as { valor?: number } | undefined)?.valor === 0) { clave = "pie"; porPista = true; }
       // Un monto en UF sin otra pista es el pie (la renta no se dice en UF): «UF 1.500» mientras Franco pregunta si compra solo.
-      else if (m.uf) clave = "pie";
+      else if (m.uf) { clave = "pie"; porPista = true; }
       // Un monto en pesos con su unidad («3 millones», «25 palos») sin otra pista: bajo 10 millones es la renta del mes, desde ahí el pie.
       // Antes se iba al modelo como duda (03-dic-2026).
-      else if (!m.sinUnidad && m.n * m.mult >= 300_000) clave = m.n * m.mult < 10_000_000 ? "renta" : "pie";
+      else if (!m.sinUnidad && m.n * m.mult >= 300_000) { clave = m.n * m.mult < 10_000_000 ? "renta" : "pie"; porPista = true; }
+      // EL ECO (Familia 4): «ya ok, 1.917 UF entonces» repite lo que Franco dijo; sin una palabra que lo haga dato, no cambia el perfil.
+      if (clave && porPista && (esEco(m.uf ? m.n : pesosDe(m, uf)) || esEco(Math.round(pesosDe(m, uf) / uf)))) {
+        out.eco = m.uf ? `UF ${miles(m.n)}` : `$${miles(pesosDe(m, uf))}`; usada = true; continue;
+      }
       if (clave === "edad") out.datos.edad = Math.round(m.n);
       else if (clave === "renta") { out.datos.renta = rentaDe(m, uf); if (juntos) out.datos.renta2 = 0; }
       else if (clave === "renta2") out.datos.renta2 = rentaDe(m, uf);
       else if (clave === "deudas") out.datos.deudasCLP = deudasDe(m, uf);
       else if (clave === "pie") {
-        const r = pieDe(m, uf);
-        if ("a" in r) out.ambiguo = { clave: "pie", opciones: [{ id: `pie:$:${r.a}`, texto: `$${miles(r.a)}` }, { id: `pie:UF:${r.b}`, texto: `UF ${miles(r.b)}` }] };
+        const r0 = pieDe(m, uf);
+        // Ambiguo, pero Franco acaba de decir una de las dos lecturas: esa (Familia 4). Con el pie en cero ya dicho, no se pregunta «¿Son
+        // $200.000.000 o UF 200?» sin contexto: el monto no es un pie.
+        const pieCero = (e.perfil.pie as { valor?: number } | undefined)?.valor === 0 || out.datos.pieUF === 0;
+        const r = "a" in r0 ? (esEco(r0.b) ? { uf: r0.b, pesos: false } : esEco(r0.a) ? { uf: Math.round(r0.a / uf), pesos: true } : r0) : r0;
+        if ("a" in r) out.ambiguo = { clave: "pie", opciones: [{ id: `pie:$:${r.a}`, texto: `$${miles(r.a)}` }, { id: `pie:UF:${r.b}`, texto: `UF ${miles(r.b)}` }], ...(pieCero ? { pieCero: true } : {}) };
         else { out.datos.pieUF = r.uf; out.piePesos = r.pesos; }
+      }
+      // UN MONTO SIN ETIQUETA NO PISA UN DATO YA DADO (Familia 4): «Entiendo UF 1.917 como tu pie, ¿es así?».
+      if (porPista && !corrigiendo && (clave === "pie" || clave === "renta")) {
+        const antes = (e.perfil[clave] as { valor?: number } | undefined)?.valor;
+        const nuevo = clave === "pie" ? out.datos.pieUF : out.datos.renta;
+        if (typeof antes === "number" && antes > 0 && nuevo != null && Math.abs(nuevo - antes) > Math.max(1, antes * 0.005)) {
+          out.confirmar = { clave, valor: nuevo };
+          if (clave === "pie") { delete out.datos.pieUF; delete out.piePesos; } else delete out.datos.renta;
+          usada = true; continue;
+        }
       }
       if (clave) {
         usada = true;
@@ -307,8 +420,11 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
         if (e.perfil[clave] != null && !sinPieAntes && (corrigiendo || clave === e.ultimoDato)) out.corrige = [...(out.corrige ?? []), clave];
       }
     }
+    if (!usada && /^((ok|ya|bueno|listo|perfecto) )?(muchas )?gracias( po)?$/.test(limpia)) { gracias = true; continue; }
     if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia) && !esPregunta) out.duda = sumarDuda(out.duda, c0, limpia);
   }
+  // «Ya ok, 1.917 UF entonces. Gracias»: con nada más que el acuse y el gracias, es un cierre.
+  if (gracias && !out.duda && !Object.keys(out.datos).length && !out.lugar && !out.filtro && !out.temas && !out.confirmar && !out.ambiguo) out.cierre = true;
   // Salir de la zona no es una duda, y «en Santiago» ahí es toda la ciudad, no la comuna.
   if (out.salirZona) {
     delete out.duda; delete out.preguntaZona;

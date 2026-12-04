@@ -20,8 +20,7 @@
    },
    "espera": {
     "partes": [
-     "acuse_corrige",
-     "guion"
+     "acuse_corrige"
     ],
     "no": [
      "pedir_renta"
@@ -29,13 +28,11 @@
     "estado": {
      "perfil.renta.valor": 2500000
     },
-    "texto": [
-     "¿Compras solo o complementas renta con alguien?"
-    ],
     "opciones": [
      "g:compra:solo",
      "g:compra:dos"
-    ]
+    ],
+    "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."
    }
   },
   {

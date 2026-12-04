@@ -11,7 +11,9 @@ import type { Tope } from "./tope";
 export type Peldano = 1 | 2 | 3 | 4 | 5;
 export const PELDANOS: Record<Peldano, string> = { 1: "saber cuánto le alcanza", 2: "ver sus deptos", 3: "quedarse con pocos", 4: "abrir uno", 5: "avanzar con uno" };
 
-export type ClaveDato = "experiencia" | "tipoRenta" | "renta" | "compra" | "renta2" | "tipoRenta2" | "edad" | "pie" | "financiamiento" | "deudas" | "preaprobado" | "donde";
+export type ClaveDato = "experiencia" | "tipoRenta" | "renta" | "compra" | "renta2" | "tipoRenta2" | "edad" | "pie" | "financiamiento" | "deudas" | "preaprobado" | "donde"
+  /** El monto que el banco le preaprobó, en UF (clientes simulados, ronda 4): con él no se pide la renta. */
+  | "preaprobadoUF";
 /** De dónde salió: lo dijo, tocó una opción, lo hizo en la pantalla. (Lo supuesto no se guarda acá: está en el tope.) */
 export type Fuente = "dicho" | "opcion" | "accion";
 export interface Dato { valor: string | number; fuente: Fuente; turno: number }
@@ -26,7 +28,9 @@ export type PreguntaAbierta =
   | { tipo: "alternativa"; lugar: string }
   | { tipo: "afinar" }
   | { tipo: "aviso" }
-  | { tipo: "consentimiento" };
+  | { tipo: "consentimiento" }
+  /** Un monto sin etiqueta que pisaría un dato ya dado (Familia 4, 04-dic-2026): «Entiendo UF 1.917 como tu pie, ¿es así?». */
+  | { tipo: "confirmar"; clave: "pie" | "renta"; valor: number };
 
 export interface EstadoConversacion {
   v: 1;
@@ -68,6 +72,14 @@ export interface EstadoConversacion {
   ultimoDato: ClaveDato | null;
   cuenta: boolean;
   turno: number;
+  /** LO QUE FRANCO YA PROPUSO, POR PROPUESTA Y POR DEPTO (Familia 1, 04-dic-2026, decisión de Fabrizio): «puertas:<id>» (verlo o
+   *  invertir), «invertir:<id>», «tres:<vista>», «mapa:<vista>». Cada una se dice UNA vez; si la persona dijo que no, no vuelve a salir
+   *  en la conversación salvo que la pida. Lo fija el tier FRANCO-BASE (el invariante «la misma propuesta no sale dos veces»). */
+  ofrecido?: Record<string, "abierta" | "si" | "no">;
+  /** Ya dijo la explicación larga de las dos puertas («Si inviertes, yo hablo con quien vende…»): después basta la pregunta corta. */
+  largaDicha?: boolean;
+  /** Las cifras que Franco dijo en sus dos últimos turnos (UF y pesos): repetirlas es un acuse, no un dato nuevo (Familia 4). */
+  cifras?: number[];
   /** La vista (lugar, filtro y tope) donde ya ofreció el respaldo (R8): el reloj no lo repite en la misma vista. */
   respaldo?: string | null;
 }
