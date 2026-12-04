@@ -134,6 +134,8 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
     estado = r.estado;
     for (const m of r.mensajes) lineas.push({ quien: "franco", texto: m.tipo === "texto" ? m.texto : `[tarjeta] ${m.texto}`, turno: t });
     pantalla = { opciones: r.opciones, extras: [], hoja: null };
+    // Los botones de la respuesta, a la vista del juez (ronda 3: marcaba «sin botones» un turno que sí los traía).
+    if (r.opciones.length) lineas.push({ quien: "pantalla", texto: `Botones bajo el mensaje: ${r.opciones.map((o) => `«${o.texto}»`).join(", ")}.`, turno: t });
     for (const a of r.acciones) {
       if (a.tipo === "tres") lineas.push({ quien: "pantalla", texto: `Aparecen 3 tarjetas con botón «Ver este depto»: ${a.ids.map((id, i) => `${i + 1}) ${describirDepto(p.ctx0, id)}`).join("; ")}`, turno: t });
       if (a.tipo === "mostrar") lineas.push({ quien: "pantalla", texto: `El mapa muestra ${a.n} deptos (${a.etiqueta}).`, turno: t });
