@@ -14,7 +14,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { createClient } from "@supabase/supabase-js";
+import { createServiceClient } from "../../../src/lib/supabase/service";
 import { abrirCorrida, llamar, clientePruebas, totalCorrida, TopeExcedido } from "../gasto/gasto.mjs";
 import { decidir, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento, type Opcion } from "../../../src/lib/franco-conversa/base/estado";
@@ -249,7 +249,7 @@ async function main() {
   mkdirSync(join(salida, "conversaciones"), { recursive: true });
   const cliente = await clientePruebas();
   const corrida = abrirCorrida({ nombre: `simulados-r${ronda}`, topeUSD: tope });
-  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const admin = createServiceClient();
   await universoRapido(); // en frío tarda más que el plazo de la ruta: se calienta primero, sin plazo
   const ctx0 = await ctxConversacion(admin as never);
   console.log(`universo: ${ctx0.universo.length} deptos · corrida «${corrida.nombre}» tope US$ ${tope}`);
