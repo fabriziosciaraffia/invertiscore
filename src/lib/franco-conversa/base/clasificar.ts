@@ -41,6 +41,10 @@ export interface Clasificacion {
   salirZona?: boolean;
   /** «¿Por qué ese?», «¿por qué esos 3?» (punto 1 del 04-dic-2026): lo explica el código, con la razón de la propuesta. */
   porQue?: "uno" | "tres";
+  /** «¿Por qué el 1?»: cuál de sus 3 (las dos puertas, lámina 07c). */
+  porQueN?: number;
+  /** «Quiero invertir en el 2», «lo quiero», «cómo lo compro» (las dos puertas, 04-dic-2026): la puerta 2, con su botón. */
+  invertir?: { n?: number };
   /** «Muéstrame todos», «quiero verlos todos» (punto 3): lo mismo que el botón «Verlos todos en el mapa». */
   verTodos?: boolean;
   /** Pregunta por uno de sus 3 («háblame del 1», «y el 2 qué tal») o por cuál gana en algo («cuál tiene mejor flujo»; punto 5). */
@@ -57,6 +61,11 @@ const VER_TODOS = /^(?:y |ya |ok |bueno |entonces )?(?:(?:muestrame|muestramelos
 const POR_QUE = /^(?:y |pero |ok |ya |oye )?(?:por ?que|como|en que te basas para) (?:(?:me )?(?:lo |los |la |las )?(?:eliges|elegiste|escogiste|escoges|recomiendas|recomendaste|propones|propusiste|sugieres|sugeriste|mostraste|muestras|elegiste a)(?: (?:ese|este|esos|estos|esa|esas)(?: 3| tres)?)?|(?:ese|este|esa|esos|estos|esas)(?: 3| tres)?(?: depto| departamento|s)?(?: y no (?:otro|otros|el otro|los otros))?)(?: depto| departamento)?$/;
 /** «El 1», «del 2», «el tercero»: uno de sus 3 por su número, sin una unidad detrás («el 2 dormitorios» no). */
 const N_TRES = /(?:^|\b)(?:y )?(?:el|del|al|sobre el)\s+(1|2|3|uno|dos|tres|primero|segundo|tercero|numero (?:1|2|3))\b(?!\s*(?:dorm|pieza|habitac|millon|palo|uf\b|mil\b|lucas|%|ano|m2|metros))/;
+// «¿Por qué el 1?» (lámina 07c): la razón de uno de sus 3.
+const POR_QUE_N = /^(?:y |pero |ok |ya |oye )?por ?que (?:el|ese|este) (?:numero )?(1|2|3|uno|dos|tres|primero|segundo|tercero)(?: depto)?$/;
+// LA PUERTA 2 EN PALABRAS (las dos puertas, 04-dic-2026): «quiero invertir en el 2», «lo quiero», «cómo lo compro». Nunca abre nada solo:
+// Franco ofrece «Invertir con Franco» y lo toca la persona. «Lo quiero ver» es la puerta 1 (está en SI).
+const INVERTIR = /^(?:(?:ya|ok|bueno|entonces|dale|si) )?(?:quiero invertir(?: en (?:el|ese|este|esa|esta)(?: (?:depto|departamento|numero [123]|[123]|primero|segundo|tercero|uno|dos|tres))?)?|lo quiero|me lo quedo|me quedo con (?:el|ese|este)(?: [123]| depto| primero| segundo| tercero)?|lo compro|como lo compro|como (?:compro|puedo comprar) (?:ese|este|el [123])(?: depto)?|quiero comprarlo|quiero comprar (?:ese|este|el [123])(?: depto)?|gestionalo(?: tu)?|lo gestionas tu|quiero que lo gestiones|invierte por mi|quiero avanzar(?: con (?:este|ese|el [123]))?)(?: (?:por favor|porfa))?$/;
 const NUM_TRES: Record<string, number> = { 1: 1, 2: 2, 3: 3, uno: 1, dos: 2, tres: 3, primero: 1, segundo: 2, tercero: 3 };
 function criterioTres(t: string): CriterioTres | null {
   if (!/\bcual\b|\bde (los|tus|mis) (3|tres)\b/.test(t)) return null;
@@ -158,7 +167,10 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number): Cl
   const algoPropuesto = e.mirando.tres.length > 0 || e.preguntaAbierta?.tipo === "propuesta" || !!e.mirando.deptoAbierto;
   const pq = sinPunt.match(POR_QUE);
   if (pq && algoPropuesto) { out.porQue = /\b(esos|estos|esas|los|tres|3)\b/.test(sinPunt) ? "tres" : "uno"; out.duda = { texto: texto.trim(), sobre: null }; return out; }
+  const pqn = sinPunt.match(POR_QUE_N);
+  if (pqn && e.mirando.tres.length > 0) { out.porQue = "uno"; out.porQueN = NUM_TRES[pqn[1]]; out.duda = { texto: texto.trim(), sobre: null }; return out; }
   if (VER_TODOS.test(sinPunt)) { out.verTodos = true; return out; }
+  if (algoPropuesto && INVERTIR.test(sinPunt)) { const n = sinPunt.match(/\b(?:el|numero) ([123]|uno|dos|tres|primero|segundo|tercero)\b/); out.invertir = n ? { n: NUM_TRES[n[1]] } : {}; return out; }
   // Uno de sus 3 (punto 5): solo con los 3 en pantalla. Antes que el sí («ya, y el 2?»), que «los 3» («cuál de los 3 es más barato») y que la duda.
   if (e.mirando.tres.length > 0) {
     const nt = sinPunt.match(N_TRES);

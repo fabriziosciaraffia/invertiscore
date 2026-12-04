@@ -33,7 +33,8 @@
    "espera": {
     "partes": [
      "acuse_tipo_renta",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "no": [
      "tarjeta_afinado",

@@ -1,0 +1,162 @@
+{
+ "id": "P18",
+ "titulo": "Las dos puertas de un depto (04-dic-2026, láminas 07c y B), con cuenta: «¿Por qué el 1?» lo explica y ofrece verlo (1 crédito) o que Franco lo gestione (sin costo); «quiero invertir en el 2» es la puerta 2 con su botón, nunca abierta sola; tocarlo abre la hoja de la firma; al firmar, una línea con Mis deptos; al volver de abrir otro, «Invertir con Franco» una vez, y con un no Franco no insiste ni lo vuelve a proponer, ni propone el que ya firmó",
+ "creditos": 3,
+ "turnos": [
+  {
+   "hace": {
+    "cuenta": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "gano 3 millones, compro solo y tengo 30 millones de pie"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "espera": {
+    "partes": [
+     "tres"
+    ],
+    "acciones": [
+     "tres"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿Por qué el 1?"
+   },
+   "espera": {
+    "partes": [
+     "explica_uno",
+     "dos_puertas"
+    ],
+    "modelo": false,
+    "no": [
+     "duda"
+    ],
+    "opciones": [
+     "ver:$tres:1",
+     "avanzar:$tres:1"
+    ],
+    "estado": {
+     "preguntaAbierta.peldano": 4
+    },
+    "texto": [
+     "El 1 es el que más rinde por arriendo de los 3.",
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "quiero invertir en el 2"
+   },
+   "espera": {
+    "partes": [
+     "ofrece_invertir"
+    ],
+    "modelo": false,
+    "acciones": [],
+    "opciones": [
+     "avanzar:$tres:2",
+     "no"
+    ],
+    "estado": {
+     "peldano": 5,
+     "preguntaAbierta.peldano": 5
+    },
+    "texto": [
+     "Para que gestione el 2 por ti, firmas la orden de visita. No tiene costo para ti y no te obliga a comprar."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "avanzar:$tres:2"
+   },
+   "espera": {
+    "partes": [
+     "avanzar_usado"
+    ],
+    "acciones": [
+     "hoja"
+    ],
+    "estado": {
+     "peldano": 5
+    },
+    "texto": [
+     "firmas la orden de visita"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "firma": {
+     "id": "$tres:2",
+     "sumado": "si"
+    }
+   },
+   "espera": {
+    "partes": [
+     "listo_mis_deptos"
+    ],
+    "texto": [
+     "Listo, el 2 quedó en Mis deptos. Sus detalles se están abriendo, sin costo."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "abrio": "$tres:1"
+   },
+   "espera": {
+    "partes": [
+     "proponer_5"
+    ],
+    "opciones": [
+     "avanzar:$tres:1",
+     "no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "no"
+   },
+   "espera": {
+    "partes": [
+     "puerta_propuesta"
+    ],
+    "opciones": []
+   }
+  },
+  {
+   "hace": {
+    "quieto": 60
+   },
+   "espera": {
+    "no": [
+     "proponer_5",
+     "ofrece_invertir"
+    ],
+    "opciones": [
+     "ver:nu-10",
+     "avanzar:nu-10"
+    ]
+   }
+  }
+ ]
+}

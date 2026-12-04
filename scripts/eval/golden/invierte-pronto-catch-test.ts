@@ -139,7 +139,7 @@ export async function runInviertePronto(): Promise<{ hard: number }> {
         const iPrincipal = primera.search(sinCuenta ? /data-explorar="registrate"/ : /data-explorar="analizar"/);
         const iInvierte = primera.indexOf('data-invierte="boton"');
         if (iPrincipal < 0 || iInvierte < iPrincipal) F(`1 · ${sinCuenta ? "sin" : "con"} cuenta, «Invierte con Franco» no va debajo de la acción principal de la tarjeta`);
-        if (!/class="inv-boton"[^>]*>Invierte con Franco</.test(primera)) F("1 · el botón de la tarjeta no es el secundario «Invierte con Franco»");
+        if (!/class="inv-boton"[^>]*>Invertir con Franco</.test(primera)) F("1 · el botón de la tarjeta no es el secundario «Invertir con Franco»");
         // La tarjeta no promete nada más: ninguna línea al lado del botón.
         if (/informe va incluido|incluido/i.test(primera)) F("1 · la tarjeta promete algo junto al botón");
       }
@@ -157,14 +157,21 @@ export async function runInviertePronto(): Promise<{ hard: number }> {
       // lleve al flujo nuevo (destinoBoton: acceso + usado), y con acceso la tarjeta no recibe los inscritos de Pronto. El predicado
       // ya no exige que no haya NADA antes de setInvierte: exige la hoja de Pronto Y que lo que se desvía esté guardado por destinoBoton.
       const alInv = elTarjeta.slice(elTarjeta.indexOf("alInvertir={"));
-      const abreLaHoja = /setInvierte\(\{ pin: p, retomar: false \}\)/.test(alInv);
+      const abreLaHoja = /setInvierte\(\{ pin: p, retomar: false \}\)/.test(alInv) || /^alInvertir=\{\(p\) => invertirCon\(p\)\}/.test(alInv);
       // ⚠ ACTA (18-nov-2026, el contacto pasa a ser hoja): el desvío ya no navega, abre la hoja de contacto (`setContactoV2`). Sigue
       // exigiendo que lo único que se desvía esté guardado por destinoBoton y que, si no, se abra la hoja de Pronto.
       // ⚠ ACTA (20-nov-2026, Fabrizio): quien ya firmó la orden va directo a «Súmalo a tus opciones de inversión» (router.push a la
       // pantalla de sumar), y si no, a la hoja de contacto; los dos dentro del mismo destinoBoton. Pronto sigue igual.
       // ⚠ ACTA (19-nov-2026, láminas del 19-nov de Invierte con Franco): si el depto ya es uno de los suyos, «Mi inversión» lleva a /invierte, dentro del
       // mismo destinoBoton.
-      const desvioGuardado = !/router\.push|setContactoV2|return;/.test(alInv) || /if \(destinoBoton\(\{ acceso: invierteV2, condicion: p\.condicion \}\) === "v2"\) \{\s*(?:\/\/[^\n]*\n\s*)?(?:if \(invierteFirmo && misDeptos\.includes\(p\.avisoId\)\) \{ router\.push\(URL_INVIERTE\); return; \}\s*)?if \(invierteFirmo\) \{ router\.push\(`\$\{urlSumar\(p\.avisoId\)\}\?desde=explorar`\); return; \}\s*setContactoV2\(p\); return;\s*\}/.test(alInv);
+      // ⚠ ACTA (04-dic-2026, las dos puertas de un depto, encargo de Fabrizio): un solo nombre, «Invertir con Franco», y un solo camino
+      // (`invertirCon`), desde la tarjeta y desde la conversación. Dentro del desvío al flujo nuevo: uno de sus deptos va a su página en
+      // Mis deptos; si no, la hoja de la firma (lámina B), que a quien ya firmó solo le suma el depto y sin el perfil de la asesoría sigue
+      // con la hoja de contacto. Pronto sigue igual. El predicado exige la misma forma: lo que se desvía, guardado por destinoBoton.
+      const fnInv = cliente.slice(cliente.indexOf("function invertirCon("), cliente.indexOf("function firmoDepto("));
+      const viaUnica = /^alInvertir=\{\(p\) => invertirCon\(p\)\}/.test(alInv) && /if \(destinoBoton\(\{ acceso: invierteV2, condicion: it\.condicion \}\) === "v2"\) \{\s*if \(invierteFirmo && misDeptos\.includes\(it\.avisoId\)\) \{ router\.push\(`\$\{URL_INVIERTE\}\/depto\/\$\{encodeURIComponent\(it\.avisoId\)\}`\); return; \}\s*void import\("\.\/asesoria\/hoja-firma"\);\s*setFirmaDepto\(it\);\s*return;\s*\}\s*if \(sinCuenta\) void import\("\.\/hoja-registro"\);\s*setInvierte\(\{ pin: it, retomar: false \}\);/.test(fnInv);
+      // Con el camino único, solo vale su forma (la rama de «no navega» la satisfaría cualquier `alInvertir` que delegue).
+      const desvioGuardado = /^alInvertir=\{\(p\) => invertirCon\(p\)\}/.test(alInv) ? viaUnica : !/router\.push|setContactoV2|return;/.test(alInv) || /if \(destinoBoton\(\{ acceso: invierteV2, condicion: p\.condicion \}\) === "v2"\) \{\s*(?:\/\/[^\n]*\n\s*)?(?:if \(invierteFirmo && misDeptos\.includes\(p\.avisoId\)\) \{ router\.push\(URL_INVIERTE\); return; \}\s*)?if \(invierteFirmo\) \{ router\.push\(`\$\{urlSumar\(p\.avisoId\)\}\?desde=explorar`\); return; \}\s*setContactoV2\(p\); return;\s*\}/.test(alInv);
       if (!/inscritos=\{(invierteV2 \? undefined : )?inscritos\}/.test(elTarjeta) || !abreLaHoja || !desvioGuardado) F("1 · Explorar no le pasa a la tarjeta los inscritos y la hoja de «Invierte con Franco»");
       // La selección del dashboard usa la misma regla, con el `tramo` «negociar» como negociable.
       const sel = codigo("src/app/semanal/semanal-lista.tsx");
@@ -195,7 +202,7 @@ export async function runInviertePronto(): Promise<{ hard: number }> {
       const Fr = inv.INVIERTE_COPY.franja;
       // Los textos, los del goal (tal cual).
       const exactos: Array<[string, string]> = [
-        [inv.INVIERTE_COPY.boton, "Invierte con Franco"],
+        [inv.INVIERTE_COPY.boton, "Invertir con Franco"],
         [inv.INVIERTE_COPY.pronto, "PRONTO"],
         [Fr.titulo, "¿Quieres invertir? Pronto Franco te acompaña."],
         [Fr.texto, "Todo lo que Franco sabe de este depto, puesto a trabajar en tu inversión. Inscríbete y te avisamos."],
@@ -235,7 +242,7 @@ export async function runInviertePronto(): Promise<{ hard: number }> {
       if (!/data-veredicto="COMPRAR"[^>]*>✓ Comprar · 78</.test(hoja)) F("2 · la hoja no lleva el chip del depto");
       if (!piezas[2][1].includes(L.titulo) || !piezas[2][1].includes(L.texto) || !piezas[2][1].includes(L.sub) || !piezas[2][1].includes(inv.INVIERTE_COPY.inscrito)) F("2 · la confirmación no dice sus tres frases y la etiqueta");
       const franja = piezas[3][1];
-      if (!franja.includes(Fr.titulo) || !franja.includes(Fr.texto) || !/data-invierte="boton"[^>]*>Invierte con Franco</.test(franja)) F("2 · la franja no dice su título, su texto y su botón");
+      if (!franja.includes(Fr.titulo) || !franja.includes(Fr.texto) || !/data-invierte="boton"[^>]*>Invertir con Franco</.test(franja)) F("2 · la franja no dice su título, su texto y su botón");
       if (franja.indexOf('data-invierte="boton"') > franja.indexOf('data-publicacion="enlace"') || !/Ver la publicación ↗/.test(franja)) F("2 · «Ver la publicación ↗» no va debajo del botón de la franja");
       // «Ver la publicación» sale de la tarjeta oscura cuando la franja la lleva; la franja de antes ya no está con «Invierte».
       if (!/\{publicacion && !publicacion\.enFranja && \(publicacion\.despublicado \?/.test(codigo("src/components/analysis/portada/PortadaInforme.tsx"))) F("2 · la portada sigue mostrando «Ver la publicación» cuando la franja la lleva");

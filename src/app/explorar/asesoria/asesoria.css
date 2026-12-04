@@ -244,3 +244,45 @@
 /* La base de la conversación (parte 2, 03-dic-2026): la línea chica de lo que Franco supuso, dentro de la tarjeta destacada del tope. */
 .as-tope-supuestos { margin: 2px 0 0; font-size: 13px; line-height: 18px; opacity: 0.85; }
 .as-volver-franco { white-space: normal; text-align: left; }
+
+/* LAS DOS PUERTAS (04-dic-2026, lámina 07c): «Ver este depto» y «Invertir con Franco» lado a lado, con lo que cuesta debajo. */
+.as-puertas { display: flex; gap: 8px; }
+.as-puerta { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.as-puerta + .as-puerta { flex: 1.25; }
+.as-puerta-b { min-height: 48px; padding: 0 10px; border-radius: 24px; border: 1.5px solid var(--as-tinta); background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.as-puerta-b[data-negra="1"] { border-color: var(--as-tinta); background: var(--as-tinta); color: var(--as-fondo); }
+.as-puerta-nota { font-size: 12px; line-height: 16px; color: var(--as-sub); text-align: center; }
+.as-puertas + .as-fila { margin-top: 8px; }
+
+/* LA HOJA DE «INVERTIR CON FRANCO» (04-dic-2026, lámina B): cabe entera; si la orden se abre, el scroll va adentro y «Firmar y seguir»
+   queda siempre a la vista. */
+.as-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.as-firma-hoja { display: flex; flex-direction: column; width: 100%; max-height: calc(100dvh - 24px); border-radius: 22px 22px 0 0; background: var(--as-fondo); color: var(--as-tinta); box-shadow: 0 -8px 30px rgba(20, 24, 31, 0.25); }
+.as-firma-cargando { margin: 0; padding: 28px 20px calc(28px + env(safe-area-inset-bottom)); font-size: 15px; color: var(--as-sub); }
+.as-firma-form { display: flex; flex-direction: column; min-height: 0; margin: 0; }
+.as-firma-scroll { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; padding: 20px 20px 4px; }
+.as-firma-franco { display: flex; align-items: flex-start; gap: 10px; }
+.as-firma-franco p { margin: 0; font-size: 16px; line-height: 24px; }
+.as-firma-f { font-size: 22px; line-height: 26px; font-weight: 700; }
+.as-firma-f span { color: var(--as-rojo); }
+.as-firma-que { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 14px; background: var(--as-gris); }
+.as-firma-que p { margin: 0; font-size: 14px; line-height: 21px; }
+.as-firma-que-k { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--as-sub); }
+.as-firma-leer { align-self: flex-start; min-height: 44px; padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 14px; font-weight: 600; color: var(--as-azul); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.as-firma-orden { max-height: 180px; overflow-y: auto; margin-top: 4px; padding: 10px 12px; border-radius: 10px; background: var(--as-fondo); font-size: 13px; line-height: 19px; }
+.as-firma-orden p { margin: 0 0 8px; }
+.as-firma-orden-t { font-weight: 700; }
+.as-firma-campos { display: flex; flex-direction: column; gap: 10px; }
+.as-firma-fila { display: flex; gap: 10px; }
+.as-firma-fila > * { flex: 1; min-width: 0; }
+.as-firma-campo { display: flex; flex-direction: column; gap: 4px; }
+.as-firma-campo span { font-size: 13px; font-weight: 600; color: var(--as-sub); }
+.as-firma-campo input { box-sizing: border-box; width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--as-apagado); border-radius: 12px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 16px; }
+.as-firma-campo input:focus { outline: none; border-color: var(--as-azul); }
+.as-firma-campo input[aria-invalid="true"] { border-color: var(--as-rojo); }
+.as-firma-pie { display: flex; flex-direction: column; gap: 4px; padding: 12px 20px calc(10px + env(safe-area-inset-bottom)); }
+.as-firma-error { margin: 0; font-size: 14px; line-height: 20px; color: var(--as-rojo); }
+.as-firma-no { min-height: 44px; border: 0; background: transparent; font-family: inherit; font-size: 15px; font-weight: 600; color: var(--as-azul); cursor: pointer; }
+@media (min-width: 768px) {
+  .as-firma-hoja { width: 440px; border-radius: 20px; }
+}

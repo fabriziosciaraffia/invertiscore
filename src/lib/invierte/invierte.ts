@@ -28,7 +28,8 @@ export const ESTADOS: readonly EstadoInvierte[] = ["nuevo", "contactado", "desca
 export const PIE_PREGUNTA_PCT = 20;
 
 export const INVIERTE_COPY = {
-  boton: "Invierte con Franco",
+  /** Un solo nombre para la puerta de invertir (las dos puertas de un depto, 04-dic-2026): el mismo del chat y de la tarjeta. */
+  boton: "Invertir con Franco",
   pronto: "PRONTO",
   /** La franja de la portada del informe. */
   franja: {

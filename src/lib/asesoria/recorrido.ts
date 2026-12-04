@@ -16,7 +16,8 @@ export type ClaveChat =
   | "financiamiento" | "deudas" | "preaprobado" | "donde" | "plata";
 
 export type Unidad = "$" | "UF";
-export interface Opcion { id: string; texto: string }
+/** `nota`: lo que cuesta, bajo el botón (las dos puertas de un depto, lámina 07c; solo las opciones de la conversación). */
+export interface Opcion { id: string; texto: string; nota?: string }
 export interface PreguntaChat {
   clave: ClaveChat;
   forma: Forma;
@@ -491,7 +492,10 @@ export const CHAT_COPY = {
     titulo: "Guardo tu perfil y te abro este depto",
     /** Tras «Sí, avísame» en la conversación (pasada del 03-dic-2026, punto 5): no abre un depto, avisa. */
     tituloAviso: "Guardo tu perfil y te aviso",
+    /** «Invertir con Franco» sin cuenta (las dos puertas, 04-dic-2026): la cuenta primero, después la firma. */
+    tituloInvertir: "Guardo tu perfil y seguimos con la orden",
     cuerpo: "Crea tu cuenta gratis. El primer depto va de regalo.",
+    cuerpoInvertir: "Crea tu cuenta gratis. Firmar la orden no tiene costo.",
     perfil: "TU PERFIL DE INVERSIÓN",
     google: "Continuar con Google",
     correo: "Usar mi correo",

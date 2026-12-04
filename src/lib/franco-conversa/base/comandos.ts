@@ -20,7 +20,7 @@ export type Comando =
   /** La tarjeta destacada del tope. */
   | { tipo: "tarjeta_tope"; tope: "estimado" | "afinado"; uf: number; supuestos: string[] }
   /** Una hoja que abre la persona: crear la cuenta, firmar la orden de visita con su WhatsApp. */
-  | { tipo: "hoja"; hoja: "cuenta" | "firma" }
+  | { tipo: "hoja"; hoja: "cuenta" | "firma"; /** La firma: el depto de «Invertir con Franco». */ id?: string }
   /** Sin pie: los nuevos con pie en cuotas de un lugar (o de todo el mapa). */
   | { tipo: "mostrar_nuevos"; lugar: LugarVista | null; n: number }
   /** Salir de la vista de Franco: lo mismo que el botón «Volver al mapa» («muéstrame todo», «saca la zona»; 04-dic-2026). */

@@ -119,7 +119,11 @@ export const PLANTILLAS = {
   // Nunca «¿Te lo abro?»: abrir un depto gasta un análisis y lo toca la persona (punto 7 del 04-dic-2026).
   // Con su razón y su cifra (punto 1 del 04-dic-2026): «De los 4 que te alcanzan, yo miraría primero el de Manuel Montt: es el más barato
   // (UF 2.900) y se paga solo. ¿Lo quieres ver?».
-  pocos_abrir: p(true, (d) => d.corto ? `¿Quieres ver ${d.ref}${d.filtro ? ", o quito el filtro para ver más" : ""}?` : `${d.n === 1 ? `${d.dicho || d.corto ? "Es" : `${cap(zonaFrase(d.donde))} te alcanza 1:`} ${d.ref}, a UF ${miles(d.precio)}. ¿Lo quieres ver` : `${d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que te alcanzan${d.corto ? "" : ` ${zonaFrase(d.donde)}`}`}, yo miraría primero ${d.ref}: ${lista(d.razones)}. ¿Lo quieres ver`}${d.filtro ? ", o quito el filtro para ver más" : ""}?`),
+  // Las dos puertas (04-dic-2026): la recomendación va sola y la pregunta («¿Quieres verlo primero, o lo gestiono yo por ti?») en su
+  // propio mensaje (dos_puertas); tras una duda, la frase corta lleva la pregunta.
+  pocos_abrir: p(true, (d) => d.corto ? `¿Quieres ver ${d.ref} primero, o lo gestiono yo por ti?${d.filtro ? " También puedo quitar el filtro para ver más." : ""}` : `${d.n === 1 ? `${d.dicho ? "Es" : `${cap(zonaFrase(d.donde))} te alcanza 1:`} ${d.ref}, a UF ${miles(d.precio)}.` : `${d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que te alcanzan ${zonaFrase(d.donde)}`}, yo miraría primero ${d.ref}: ${lista(d.razones)}.`}${d.filtro ? " Si quieres ver más, quito el filtro." : ""}`),
+  dos_puertas: p(true, () => "¿Quieres verlo primero, o lo gestiono yo por ti?"),
+  ofrece_invertir: p(true, (d) => `Para que gestione ${d.ref} por ti, firmas la orden de visita. No tiene costo para ti y no te obliga a comprar.`),
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
   ofrecer_filtros: p(true, () => "¿Filtro por otra cosa?"),
   filtro_mas_adelante: p(false, (d) => `Por ${d.que} todavía no puedo filtrar: ese detalle lo reviso cuando avanzas con un depto. Ahí leo su publicación completa y te lo confirmo.`),
@@ -154,11 +158,11 @@ export const PLANTILLAS = {
   explica_uno: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, ${d.ref}` : cap(d.ref)} ${lista(d.razones)}.${d.cierre ? ` ${d.cierre}` : ""}`),
   explica_tres: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, te mostré` : "Te mostré"} estos ${d.n === 1 ? "uno" : miles(d.n)}: ${lista(d.razones)}. Toca uno para verlo, o pregúntame por cualquiera.`),
   // `ref`: «el 2» si los 3 comparten metro o comuna, «el de Manquehue» si no (punto 6 del 04-dic-2026).
-  proponer_4: p(true, (d) => `De tus 3, ${d.ref} es el que yo miraría primero: ${lista(d.razones)}. ¿Lo quieres ver?`, (d) => `De tus 3, yo miraría primero ${d.ref}: ${lista(d.razones)}. ¿Lo quieres ver?`),
+  proponer_4: p(true, (d) => `De tus 3, ${d.ref} es el que yo miraría primero: ${lista(d.razones)}.`, (d) => `De tus 3, yo miraría primero ${d.ref}: ${lista(d.razones)}.`),
   /** Abrir un depto gasta un análisis: siempre lo toca la persona (punto 7 del 04-dic-2026). Franco nunca dice «Te lo abro». */
   toca_ver: p(true, (d) => `Toca Ver este depto para abrirlo.${creditosTxt(d.creditos)}`),
   /** Lo que la tarjeta le muestra de uno de sus 3, y por qué lo eligió (punto 5): nunca «no tengo ese detalle». */
-  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead} ` : ""}${cap(d.ref)} está ${d.donde}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}.${d.arriendo != null ? ` Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}.` : ""} Lo escogí porque ${d.razon}. Si quieres verlo, toca Ver este depto.`),
+  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead} ` : ""}${cap(d.ref)} está ${d.donde}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}.${d.arriendo != null ? ` Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}.` : ""} Lo escogí porque ${d.razon}.`),
   /** Preguntó por un número que no está entre sus 3. */
   tres_cual: p(true, (d) => `Te mostré ${d.n === 1 ? "uno" : d.n === 2 ? "dos" : "tres"}. ¿De cuál te cuento?`),
   /** «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «Volver al mapa». */
@@ -174,9 +178,11 @@ export const PLANTILLAS = {
   despedida: p(true, () => "Cuando quieras, aquí estoy."),
 
   // ── Avanzar con un depto ──
-  avanzar_usado: p(true, () => "Bien. Tu perfil ya lo tengo. Para gestionar este depto por ti me falta tu firma en la orden de visita y un WhatsApp para avisarte de tu oferta."),
-  avanzar_falta_perfil: p(false, () => "Para avanzar con este necesito saber si te alcanza."),
-  listo_mis_deptos: p(true, () => "Listo, quedó en Mis deptos. Voy a confirmar el depto con quien vende y te aviso por WhatsApp."),
+  // La hoja de la firma (lámina B) dice el resto: aquí, una línea.
+  avanzar_usado: p(true, (d) => d.cuenta === false ? "Primero creas tu cuenta y después firmas la orden de visita. No tiene costo para ti." : "Para que lo gestione por ti, firmas la orden de visita. No tiene costo para ti y no te obliga a comprar."),
+  avanzar_falta_perfil: p(false, () => "Para gestionar este depto por ti necesito saber si te alcanza."),
+  // Firmó (lámina B): una línea, con lo que pasó con Mis deptos. Los detalles del depto se abren solos y sin costo.
+  listo_mis_deptos: p(true, (d) => d.sumado === "maximo" ? `Listo, firmaste. Ya tienes el máximo de deptos en Mis deptos: para sumar ${d.ref ?? "este"}, deja uno desde ahí.` : d.sumado === "fuera" ? `Listo, firmaste. ${cap(d.ref ?? "este depto")} queda sobre lo que te alcanza, así que no lo sumé a Mis deptos. Sus detalles se están abriendo, sin costo.` : d.sumado === "otro" ? "Listo, firmaste la orden. Los detalles del depto se están abriendo, sin costo." : `Listo, ${d.ref ?? "el depto"} quedó en Mis deptos. Sus detalles se están abriendo, sin costo.`),
   consentimiento: p(true, () => "Para ver las unidades disponibles y sus precios tengo que registrarte con la inmobiliaria. Les paso tu nombre, RUT, correo y WhatsApp. ¿Te registro?"),
   unidades: p(true, () => "Hecho. Estas son las unidades que te alcanzan en este proyecto. Toca una para verla."),
 } as const satisfies Record<string, Plantilla>;

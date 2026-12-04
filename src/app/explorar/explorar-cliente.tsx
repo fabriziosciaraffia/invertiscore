@@ -92,13 +92,13 @@ import type { CasoCompartido } from "./compartido-hoja";
 import { useInscritos } from "@/components/invierte/inscritos";
 import { INVIERTE_COPY, type DeptoInvierte } from "@/lib/invierte/invierte";
 import { URL_INVIERTE, destinoBoton } from "@/lib/invierte-v2/destino";
-import { FLUJO_COPY } from "@/lib/invierte-v2/flujo";
-import { SUMAR_COPY, urlSumar } from "@/lib/invierte-v2/base";
+import { INVERTIR_CON_FRANCO } from "@/lib/franco-conversa/base/puertas";
+import type { SumadoChat } from "@/lib/invierte-v2/firma-chat";
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import "./explorar.css";
 import { SIN_ASESORIA, type AccesoAsesoria } from "@/lib/asesoria/acceso";
 import type { FiltroAsesoria } from "./asesoria/asesoria";
-import { anotarAbrio } from "./asesoria/abrio";
+import { anotarAbrio, anotarFirmo } from "./asesoria/abrio";
 import { BASE_ASESORIA, contarPanel as contarPanelPerfil, filtrosPerfilDelChat, vistaPerfil } from "@/lib/asesoria/vista-perfil";
 import { MenuCuentaFranco } from "@/components/chrome/HeaderFranco";
 import { MarcaF } from "@/components/chrome/MarcaF";
@@ -121,6 +121,8 @@ const Bienvenida = dynamic(() => import("./bienvenida").then((m) => m.Bienvenida
 // LA ASESORÍA EN EL MAPA (27-nov-2026, entrega 1): detrás del interruptor (lib/asesoria/acceso.ts); su código baja solo si está habilitada.
 const Asesoria = dynamic(() => import("./asesoria/asesoria").then((m) => m.Asesoria), { ssr: false, loading: () => null });
 const HojaCuenta = dynamic(() => import("./asesoria/hoja-cuenta").then((m) => m.HojaCuenta), { ssr: false, loading: () => null });
+// «Invertir con Franco» (las dos puertas, 04-dic-2026; lámina B): la hoja de la firma sobre el mapa.
+const HojaFirma = dynamic(() => import("./asesoria/hoja-firma").then((m) => m.HojaFirma), { ssr: false, loading: () => null });
 const HojaCalculo = dynamic(() => import("./hoja-calculo").then((m) => m.HojaCalculo), { ssr: false, loading: () => null });
 const HojaCompartida = dynamic(() => import("./compartido-hoja").then((m) => m.HojaCompartida), { ssr: false, loading: () => null });
 const PopupRecalculo = dynamic(() => import("./recalculo").then((m) => m.PopupRecalculo), { ssr: false, loading: () => null });
@@ -333,7 +335,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // El depto que la persona acaba de abrir (el análisis salió y se cobró): la conversación con Franco se entera (asesoria/abrio.ts).
   const [abrioAsesoria, setAbrioAsesoria] = useState<{ id: string; t: number } | null>(null);
   // «Ver este depto» sin cuenta (lámina 08): la hoja de la cuenta, con el perfil del chat.
-  const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" } | null>(null);
+  const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" | "invertir" } | null>(null);
+  // «Invertir con Franco» (las dos puertas): el depto de la hoja de la firma, y la firma recién hecha (la conversación se entera).
+  const [firmaDepto, setFirmaDepto] = useState<PinMapa | null>(null);
+  const [firmoAsesoria, setFirmoAsesoria] = useState<{ id: string; t: number } | null>(null);
   const [cuentaDeChat, setCuentaDeChat] = useState<{ asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
   const [aireAsesoria, setAireAsesoria] = useState<{ abajo: number; derecha: number } | null>(null);
   // Quitar el filtro del perfil desde el botón Filtros, con la hoja cerrada (F22): la asesoría lo apaga hasta «Retomar».
@@ -834,6 +839,29 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const ticketConSaldo = cuenta.ticket && cuenta.cuentaCreadaAt && cuenta.saldo.tipo !== "sin" && !usaRegalo(cuenta.saldo) ? lineaTicketConSaldo(cuenta.cuentaCreadaAt, compras().pack.href) : null;
   const plan = lineaPlan(cuenta.explorarEnMes, cuenta.suscrito);
 
+  // «INVERTIR CON FRANCO» (las dos puertas de un depto, 04-dic-2026): un solo nombre y un solo camino, desde la tarjeta del mapa y desde
+  // la conversación. Con acceso y un usado: si ya está en Mis deptos, a ese depto; si no, la hoja de la firma (lámina B), que ya firmado
+  // solo lo suma, y sin el perfil de la asesoría sigue con la hoja de contacto de dos pasos. Sin acceso, la hoja de Pronto de siempre.
+  function invertirCon(it: PinMapa) {
+    if (destinoBoton({ acceso: invierteV2, condicion: it.condicion }) === "v2") {
+      if (invierteFirmo && misDeptos.includes(it.avisoId)) { router.push(`${URL_INVIERTE}/depto/${encodeURIComponent(it.avisoId)}`); return; }
+      void import("./asesoria/hoja-firma");
+      setFirmaDepto(it);
+      return;
+    }
+    if (sinCuenta) void import("./hoja-registro");
+    setInvierte({ pin: it, retomar: false });
+  }
+  // Firmó (o ya había firmado): la conversación lo dice en una línea y los detalles del depto se abren sin costo (la orden firmada cubre
+  // el análisis de un usado: guia/analizar con explorar). Si ya estaba en Mis deptos, a su página; con el máximo, no se abre nada.
+  function firmoDepto(it: PinMapa, sumado: SumadoChat) {
+    setFirmaDepto(null);
+    if (anotarFirmo(typeof window === "undefined" ? null : window.sessionStorage, it.avisoId, sumado)) setFirmoAsesoria({ id: it.avisoId, t: Date.now() });
+    if (sumado === "ya") { router.push(`${URL_INVIERTE}/depto/${encodeURIComponent(it.avisoId)}`); return; }
+    if (sumado === "maximo") return;
+    void analizar(it);
+  }
+
   function pedirAnalisis(it: PinMapa) {
     if (sinCuenta) { pedirRegistro("analizar", it); return; }
     setError(null);
@@ -971,7 +999,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const autoHecho = useRef(false);
   useEffect(() => {
     if (!autoAnalizar || autoHecho.current || !universo) return;
-    const it = universo.find((p) => p.avisoId === autoAnalizar);
+    const it = universo.find((p) => p.avisoId === autoAnalizar) ?? porId.get(autoAnalizar);
     if (!it) return;
     autoHecho.current = true;
     try {
@@ -1190,13 +1218,16 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     const v = vuelta.current;
     if (!listaVuelta || !v || !universo) return;
     vuelta.current = null;
-    const it = v.avisoId ? universo.find((p) => p.avisoId === v.avisoId) ?? comprarBase.find((p) => p.avisoId === v.avisoId) ?? null : null;
+    const it = v.avisoId ? universo.find((p) => p.avisoId === v.avisoId) ?? comprarBase.find((p) => p.avisoId === v.avisoId) ?? porId.get(v.avisoId) ?? null : null;
     if (it) { setCarrusel(cercanos(visibles, it.avisoId).map((p) => p.avisoId)); setSel(it.avisoId); }
     // (30-oct-2026, recorrido real de Fabrizio) Desde un pin vuelve a SU tarjeta, desbloqueada y con la banda; el pop-up de
     // «Analizar este» no se abre solo: lo abre la persona.
     if (it && v.motivo === "invierte") setInvierte({ pin: it, retomar: true });
     // «Ver este depto» desde los 3 mejores (v2): la cuenta nueva abre el depto tocado, con su regalo.
-    if (it && v.motivo === "ver") pedirAnalisis(it);
+    // Con el regalo (o saldo) se abre directo, sin otro pop-up: «Ver este depto» ya era la decisión (las dos puertas, 04-dic-2026).
+    if (it && v.motivo === "ver") { if (cuenta.saldo.tipo === "sin") pedirAnalisis(it); else void analizar(it); }
+    // «Invertir con Franco» sin cuenta: la cuenta nueva sigue con la hoja de la firma de ese mismo depto.
+    if (it && v.motivo === "invertir") invertirCon(it);
     if (it && (v.motivo === "analizar" || v.motivo === "guardar" || v.motivo === "invierte")) setRecien({ avisoId: it.avisoId, regalo: usaRegalo(cuenta.saldo), sinRegalo: cuenta.sinRegalo ?? null });
     if (v.motivo === "guardar" && it && !guardados.has(it.avisoId)) void alternarGuardado(it.avisoId, "tarjeta");
     if (v.motivo === "pie-plazo") setHojaFiltros(true);
@@ -1349,6 +1380,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               pinTres={pinTres}
               abrio={abrioAsesoria}
               alVerDepto={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto(r); } else pedirAnalisis(r.pin); }}
+              alInvertir={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto({ ...r, motivo: "invertir" }); } else invertirCon(r.pin); }}
+              firmo={firmoAsesoria}
             />
           )}
           {fallo && (
@@ -1380,19 +1413,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               sinCuenta={sinCuenta}
               recien={recien}
               inscritos={invierteV2 ? undefined : inscritos}
-              etiquetaInvertir={(p) => (invierteFirmo && destinoBoton({ acceso: invierteV2, condicion: p.condicion }) === "v2" ? (misDeptos.includes(p.avisoId) ? FLUJO_COPY.miInversion : SUMAR_COPY.botonMapa) : undefined)}
-              alInvertir={(p) => {
-                // Con acceso y un usado, el flujo nuevo; si no, la hoja de Pronto de siempre (invierte-v2/destino.ts). Quien ya firmó
-                // va directo a «Súmalo a tus opciones de inversión».
-                if (destinoBoton({ acceso: invierteV2, condicion: p.condicion }) === "v2") {
-                  // Uno de sus deptos (19-nov-2026): «Mi inversión» lleva a /invierte, que decide.
-                  if (invierteFirmo && misDeptos.includes(p.avisoId)) { router.push(URL_INVIERTE); return; }
-                  if (invierteFirmo) { router.push(`${urlSumar(p.avisoId)}?desde=explorar`); return; }
-                  setContactoV2(p); return;
-                }
-                if (sinCuenta) void import("./hoja-registro");
-                setInvierte({ pin: p, retomar: false });
-              }}
+              etiquetaInvertir={(p) => (destinoBoton({ acceso: invierteV2, condicion: p.condicion }) === "v2" ? INVERTIR_CON_FRANCO : undefined)}
+              alInvertir={(p) => invertirCon(p)}
             />
           ) : vista === "mapa" && !filtroAsesoria?.barra && (
             // «VER LISTA» FLOTA ABAJO AL CENTRO (26-nov-2026, lámina 5d): botón negro con el ícono de lista. Es la vía del teclado y del
@@ -1471,6 +1493,12 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           alPedirRegistro={() => { const pin = invierte.pin; setInvierte(null); pedirRegistro("invierte", pin); }}
           alCerrar={() => setInvierte(null)}
         />
+      )}
+      {firmaDepto && (
+        <HojaFirma avisoId={firmaDepto.avisoId}
+          alListo={(s) => firmoDepto(firmaDepto, s)}
+          alOtroCamino={() => { const pin = firmaDepto; setFirmaDepto(null); if (invierteV2) setContactoV2(pin); else setInvierte({ pin, retomar: false }); }}
+          alCerrar={() => setFirmaDepto(null)} />
       )}
       {cuentaDepto && (
         <HojaCuenta pin={cuentaDepto.pin} asesoria={cuentaDepto.asesoria} busqueda={filtrosPerfilDelChat({ comunas: cuentaDepto.comunas, topeUF: cuentaDepto.topeUF })}

@@ -64,8 +64,9 @@ export const BORROSO = { flujo: "+$000.000", capRate: "0,0 %", porM2: "00 UF/m²
 // pin, la hoja manda lo contestado y confirma.
 // «ver» (v2, 02-dic-2026, lámina 08): «Ver este depto» de los 3 mejores sin cuenta; al volver con cuenta se abre ese depto (su pop-up, con el
 // regalo de siempre).
-export type MotivoRegistro = "analizar" | "guardar" | "avisame" | "orden" | "flujo" | "pie-plazo" | "invierte" | "asesoria" | "ver";
-export const MOTIVOS_REGISTRO: readonly MotivoRegistro[] = ["analizar", "guardar", "avisame", "orden", "flujo", "pie-plazo", "invierte", "asesoria", "ver"];
+/** «invertir» (las dos puertas, 04-dic-2026): «Invertir con Franco» sin cuenta; al volver, la hoja de la firma de ese depto. */
+export type MotivoRegistro = "analizar" | "guardar" | "avisame" | "orden" | "flujo" | "pie-plazo" | "invierte" | "asesoria" | "ver" | "invertir";
+export const MOTIVOS_REGISTRO: readonly MotivoRegistro[] = ["analizar", "guardar", "avisame", "orden", "flujo", "pie-plazo", "invierte", "asesoria", "ver", "invertir"];
 export const esMotivoRegistro = (x: unknown): x is MotivoRegistro => typeof x === "string" && (MOTIVOS_REGISTRO as readonly string[]).includes(x);
 
 export interface PedidoRegistro {

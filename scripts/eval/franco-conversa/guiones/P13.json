@@ -27,21 +27,22 @@
    },
    "espera": {
     "partes": [
-     "tres_detalle"
+     "tres_detalle",
+     "dos_puertas"
     ],
     "acciones": [
      "activo"
     ],
     "opciones": [
      "ver:$tres:1",
-     "no"
+     "avanzar:$tres:1"
     ],
     "modelo": false,
     "texto": [
      "El 1 está en Ñuñoa, cerca del metro Irarrázaval:",
      "m², a UF",
      "Lo escogí porque es el que más rinde por arriendo de los 3.",
-     "Si quieres verlo, toca Ver este depto."
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
     ],
     "no_texto": [
      "Se arrienda",
@@ -59,14 +60,15 @@
    },
    "espera": {
     "partes": [
-     "tres_detalle"
+     "tres_detalle",
+     "dos_puertas"
     ],
     "acciones": [
      "activo"
     ],
     "opciones": [
      "ver:$tres:2",
-     "no"
+     "avanzar:$tres:2"
     ],
     "modelo": false,
     "texto": [
@@ -85,7 +87,8 @@
    },
    "espera": {
     "partes": [
-     "tres_detalle"
+     "tres_detalle",
+     "dos_puertas"
     ],
     "acciones": [
      "activo"
@@ -162,11 +165,12 @@
    },
    "espera": {
     "partes": [
-     "tres_detalle"
+     "tres_detalle",
+     "dos_puertas"
     ],
     "opciones": [
      "ver:$tres:3",
-     "no"
+     "avanzar:$tres:3"
     ],
     "texto": [
      "El 3 está"

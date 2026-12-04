@@ -48,7 +48,12 @@ import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 import { RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
 import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
 import { sinPreguntaPendiente, sinTecladoSinToque, type MensajeHilo } from "../../../src/app/explorar/asesoria/conversacion";
-import { anotarAbrio, borrarAbrio, CLAVE_ABRIO, CLAVE_CONVERSACION, leerAbrio } from "../../../src/app/explorar/asesoria/abrio";
+import { anotarAbrio, anotarFirmo, borrarAbrio, borrarFirmo, CLAVE_ABRIO, CLAVE_CONVERSACION, CLAVE_FIRMO, leerAbrio, leerFirmo } from "../../../src/app/explorar/asesoria/abrio";
+import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "../../../src/lib/franco-conversa/base/puertas";
+import { HOJA_FIRMA_COPY, validarFirmaChat } from "../../../src/lib/invierte-v2/firma-chat";
+import { VERSION_ORDEN } from "../../../src/lib/invierte-v2/orden";
+import { INVIERTE_COPY } from "../../../src/lib/invierte/invierte";
+import { MOTIVOS_REGISTRO } from "../../../src/lib/explorar/abierto";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => readFileSync(join(RAIZ, p), "utf8");
@@ -117,7 +122,7 @@ function evento(h: Record<string, unknown>, e: EstadoConversacion = estadoInicia
   if (typeof h.abrio === "string") return { tipo: "abrio", id: conTres(h.abrio, e) };
   if (typeof h.quieto === "number") return { tipo: "quieto", s: h.quieto };
   if (h.avanzar) return { tipo: "avanzar", depto: h.avanzar as { id: string; nuevo: boolean } };
-  if (h.firma) return { tipo: "firma" };
+  if (h.firma) { const f = (typeof h.firma === "object" ? h.firma : {}) as { id?: string; sumado?: Extract<Evento, { tipo: "firma" }>["sumado"] }; return { tipo: "firma", ...(f.id ? { id: conTres(f.id, e) } : {}), ...(f.sumado ? { sumado: f.sumado } : {}) }; }
   if (h.cuenta) return { tipo: "cuenta" };
   throw new Error(`evento desconocido: ${JSON.stringify(h)}`);
 }
@@ -252,7 +257,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 41 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 44 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -287,7 +292,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    if (gs.length !== 41) F(`§2 · hay ${gs.length} guiones; son 41 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 44) F(`§2 · hay ${gs.length} guiones; son 44 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -314,8 +319,16 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
           const { decision: r, estado: e1 } = decidir(d0, { tipo: "dice", texto: q }, ctxDe(g));
           const ps = ids(r);
           if (r.modelo || ps.includes("duda") || !ps.some((x) => x.startsWith("explica_"))) F(`${g.id} t${i + 1} · «${q}» sobre lo que Franco acaba de proponer no lo explica el código: [${ps.join(" + ")}]`);
-          else if (JSON.stringify(r.opciones) !== JSON.stringify(d0.opciones) || JSON.stringify(e1.preguntaAbierta) !== JSON.stringify(pa0)) F(`${g.id} t${i + 1} · explicar «${q}» cambió la pregunta abierta o sus opciones`);
           else if (/anotad|no tengo una respuesta firme/i.test(textoDecision(r, d0.turno + 1))) F(`${g.id} t${i + 1} · «${q}»: Franco no sabe explicar lo que propuso`);
+          else {
+            // Explicar UN depto es recomendarlo (las dos puertas, 04-dic-2026, lámina 07c): termina en «¿Quieres verlo primero, o lo
+            // gestiono yo por ti?» con las dos puertas de ESE depto. Si no, todo queda como estaba.
+            const mismo = JSON.stringify(r.opciones) === JSON.stringify(d0.opciones) && JSON.stringify(e1.preguntaAbierta) === JSON.stringify(pa0);
+            const pa1 = e1.preguntaAbierta;
+            const idP = pa1?.tipo === "propuesta" && pa1.peldano === 4 ? pa1.id : undefined;
+            const dosPuertas = !!idP && ps.includes("explica_uno") && ps[ps.length - 1] === "dos_puertas" && r.opciones.map((o) => o.id).join(",") === `ver:${idP},avanzar:${idP}`;
+            if (!mismo && !dosPuertas) F(`${g.id} t${i + 1} · explicar «${q}» cambió la pregunta abierta o sus opciones (y no son las dos puertas del depto explicado)`);
+          }
         }
       });
       // El modelo, solo donde hay una duda: una llamada en C2 y una en K20 (las dudas), cero en el resto.
@@ -540,7 +553,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const ramaCuenta = aplicar.slice(aplicar.indexOf('c.hoja === "cuenta"'), aplicar.indexOf("if (esPC) return;"));
     if (!/p\.alVerDepto\(\{[^}]*resumen: resumenDeConversacion\(estado\), motivo: "aviso" \}\)/.test(ramaCuenta)) F("§8b · la hoja que abre «Sí, avísame» no lleva el perfil de la conversación ni el motivo «aviso»");
     const hoja = sinComentarios(leer("src/app/explorar/asesoria/hoja-cuenta.tsx"));
-    if (!/\{p\.motivo === "aviso" \? K\.tituloAviso : K\.titulo\}/.test(hoja)) F("§8b · la hoja no cambia el título cuando avisa");
+    if (!/\{p\.motivo === "aviso" \? K\.tituloAviso : p\.motivo === "invertir" \? K\.tituloInvertir : K\.titulo\}/.test(hoja)) F("§8b · la hoja no cambia el título cuando avisa");
     if (!/\{p\.resumen\.trim\(\) && \(\s*<div className="as-cuenta-perfil">/.test(hoja)) F("§8b · la hoja dibuja el bloque del perfil vacío");
     if (!/resumen=\{cuentaDepto\.resumen\} motivo=\{cuentaDepto\.motivo\}/.test(sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")))) F("§8b · el mapa no le pasa el motivo a la hoja");
     if (!/tituloAviso: "Guardo tu perfil y te aviso"/.test(leer("src/lib/asesoria/recorrido.ts"))) F("§8b · el título de la hoja de aviso no es «Guardo tu perfil y te aviso»");
@@ -677,7 +690,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const tagAsesoria = exT.slice(exT.indexOf("<Asesoria"), exT.indexOf("/>", exT.indexOf("<Asesoria")));
     if (!/\n\s*abrio=\{abrioAsesoria\}\r?\n/.test(tagAsesoria)) F("§9 · el mapa no le pasa a la asesoría el depto abierto");
     if (!/const id = leerAbrio\(almacen\(\)\);[^]*?void cv\.enviar\(\{ tipo: "abrio", id \}, \{ creditos: p\.sinCuenta \? null : p\.creditos \?\? null \}\)\.then\(\(ok\) => \{ if \(ok\) borrarAbrio\(almacen\(\), id\);/.test(asT)) F("§9 · la conversación no recibe el depto abierto o borra el aviso sin la respuesta");
-    if (!/\}, \[conversa, cv\.estado, cv\.enviando, p\.abrio\]\);/.test(asT)) F("§9 · el aviso del depto abierto no se revisa cuando llega o al volver");
+    if (!/\}, \[conversa, cv\.estado, cv\.enviando, p\.abrio, p\.firmo\]\);/.test(asT)) F("§9 · el aviso del depto abierto no se revisa cuando llega o al volver");
     if (!/return true;\s*\} catch \{[^]*?return false;\s*\} finally/.test(cvT)) F("§9 · enviar no dice si la respuesta quedó guardada");
 
     // 9h · EL MONTO EN IPHONE (revisión del preview, 04-dic, punto 4): iOS no abre el teclado sin un toque; en iPhone y iPad (Safari y Chrome)
@@ -693,11 +706,75 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/useEffect\(\(\) => \{ if \(enfocar && !sinTecladoSinToque\(navigator\)\) el\.current\?\.focus\(\{ preventScroll: true \}\); \}, \[enfocar, campo\]\);/.test(cvT) || (cvT.match(/\.focus\(\{ preventScroll: true \}\)/g) ?? []).length !== 1) F("§9 · el campo del monto se enfoca solo sin mirar si es iPhone");
 
     if (!/const deEntorno = accesoDeEntorno\(\{[^}]*VERCEL_ENV: process\.env\.VERCEL_ENV[^}]*ASESORIA_PREVIEW: process\.env\.ASESORIA_PREVIEW \}\);\s*if \(deEntorno\) return deEntorno;/.test(fnAcceso) || fnAcceso.indexOf("accesoDeEntorno(") > fnAcceso.indexOf("estadoAsesoria()")) F("§9 · el servidor no consulta el entorno antes de la lista");
+
+    // ── §10 · LAS DOS PUERTAS DE UN DEPTO (04-dic-2026, láminas 07c y B; encargo de Fabrizio) ──
+    // 10a · los nombres y las notas: «Ver este depto» dice lo que cuesta con lo que le queda; «Invertir con Franco», que no tiene costo.
+    if (INVERTIR_CON_FRANCO !== "Invertir con Franco" || VER_ESTE_DEPTO !== "Ver este depto" || NOTA_INVERTIR !== "Sin costo · firmas la orden") F("§10 · las puertas no se llaman como en la lámina 07c");
+    const notas: Array<[Parameters<typeof notaVer>[0], string]> = [
+      [{ cuenta: false, creditos: null }, "1 crédito · el primero es gratis"], [{ cuenta: true, creditos: 3 }, "1 crédito · te quedan 3"],
+      [{ cuenta: true, creditos: 1 }, "1 crédito · te queda 1"], [{ cuenta: true, creditos: 0 }, "1 crédito · se compra al abrir"], [{ cuenta: true, creditos: null }, "1 crédito"],
+    ];
+    for (const [q, t] of notas) if (notaVer(q) !== t) F(`§10 · la nota de «Ver este depto» con ${JSON.stringify(q)} dice «${notaVer(q)}», no «${t}»`);
+    // 10b · un solo nombre: la tarjeta del mapa y la franja dicen «Invertir con Franco», y nada que vea la persona dice lo de antes.
+    if (INVIERTE_COPY.boton !== INVERTIR_CON_FRANCO) F("§10 · el botón de la tarjeta y de la franja no dice «Invertir con Franco»");
+    for (const pl of ["avanzar_usado", "ofrece_invertir", "listo_mis_deptos", "dos_puertas", "proponer_5"] as const) {
+      const vs = (PLANTILLAS[pl] as { variantes: ReadonlyArray<(d: Record<string, unknown>) => string> }).variantes;
+      for (const fn of vs) for (const s of ["si", "ya", "fuera", "maximo", "otro"]) { const t = fn({ ...muestraDatos(), n: 2, ref: "el 2", sumado: s, cuenta: true }); if (/quiero avanzar|sumarlo a|sumar a mis/i.test(t)) F(`§10 · ${pl} usa el nombre viejo de la puerta: «${t}»`); }
+    }
+    // 10c · la firma llega a la conversación por la pestaña, como el depto abierto: sin conversación no se anota; se borra con la respuesta.
+    const mf = new Map<string, string>();
+    const almF = { getItem: (k: string) => mf.get(k) ?? null, setItem: (k: string, v: string) => void mf.set(k, v), removeItem: (k: string) => void mf.delete(k) };
+    if (anotarFirmo(almF, "nu-02", "si") || mf.has(CLAVE_FIRMO)) F("§10 · se anota una firma sin conversación empezada");
+    mf.set(CLAVE_CONVERSACION, JSON.stringify({ estado: estadoInicial(), hilo: [] }));
+    if (!anotarFirmo(almF, "nu-02", "maximo") || JSON.stringify(leerFirmo(almF)) !== JSON.stringify({ id: "nu-02", sumado: "maximo" })) F("§10 · con la conversación empezada, la firma no se anota con lo que pasó con Mis deptos");
+    borrarFirmo(almF, "nu-03");
+    if (leerFirmo(almF)?.id !== "nu-02") F("§10 · borrar la firma de otro depto se lleva la del firmado");
+    borrarFirmo(almF, "nu-02");
+    if (leerFirmo(almF) != null) F("§10 · la firma no se borra tras la respuesta");
+    const iFirmo = asT.indexOf("const f = leerFirmo(almacen());");
+    if (iFirmo < 0 || iFirmo > asT.indexOf("const id = leerAbrio(almacen());") || !/void cv\.enviar\(\{ tipo: "firma", id: f\.id, sumado: f\.sumado \}, \{ creditos: p\.sinCuenta \? null : p\.creditos \?\? null \}\)\.then\(\(ok\) => \{ if \(ok\) borrarFirmo\(almacen\(\), f\.id\);[^]*?\}\);\s*return;/.test(asT)) F("§10 · la conversación no recibe la firma antes del depto abierto, o la borra sin la respuesta");
+    // 10d · ya firmó ese depto: al abrirse sus detalles Franco no vuelve a ofrecer invertir (ya lo dijo en una línea).
+    const eF = estadoInicial();
+    eF.mirando.firmados = ["nu-01"];
+    const rF = decidir(eF, { tipo: "abrio", id: "nu-01" }, ctx);
+    if (rF.decision.partes.length > 0 || rF.estado.propuestas[5] !== "si" || rF.estado.mirando.deptoAbierto !== "nu-01") F("§10 · abrir un depto ya firmado vuelve a ofrecer «Invertir con Franco»");
+    // 10e · la pantalla: «Invertir con Franco» tocado abre la hoja (la cuenta primero si no hay), y las dos puertas van lado a lado con su nota.
+    const ramaFirma = aplicar.slice(aplicar.indexOf('c.hoja === "firma"'), aplicar.indexOf('c.hoja === "cuenta"'));
+    if (!/else if \(c\.tipo === "hoja" && c\.hoja === "firma" && c\.id\) \{\s*const pin = p\.comprar\.find\(\(x\) => x\.avisoId === c\.id\);\s*if \(pin\) p\.alInvertir\(\{ pin,/.test(aplicar) || !ramaFirma) F("§10 · «Invertir con Franco» tocado en la conversación no abre la hoja de ese depto");
+    const fila = asT.slice(asT.indexOf("function FilaOpciones("), asT.indexOf("function", asT.indexOf("function FilaOpciones(") + 10));
+    if (!/const conNota = ops\.filter\(\(o\) => o\.nota\);\s*if \(conNota\.length >= 2\)/.test(fila) || !/data-asesoria="puertas"/.test(fila) || !/<span className="as-puerta-nota">\{o\.nota\}<\/span>/.test(fila) || !/data-negra=\{i === 0 \? "1" : undefined\}/.test(fila)) F("§10 · las dos puertas no van lado a lado con su nota (la primera negra)");
+    if ((asT.match(/opsVisibles\.filter\(\(o\) => !o\.id\.startsWith\("ver:"\) \|\| o\.nota\)/g) ?? []).length !== 2) F("§10 · con los 3 compactos, la fila se come «Ver este depto» de las dos puertas");
+    if (!/\.as-puerta \+ \.as-puerta \{ flex: 1\.25; \}/.test(css) || !/\.as-puerta-b \{ min-height: 48px;/.test(css) || !/\.as-puerta-b\[data-negra="1"\] \{[^}]*background: var\(--as-tinta\);/.test(css)) F("§10 · las puertas no son las de la lámina 07c (1 : 1,25, 48 px, la primera llena)");
+    // 10f · la hoja de la firma (lámina B): los cuatro campos obligatorios, la orden leída hasta el final antes de firmar, y cabe entera.
+    const okFirma = { avisoId: "nu-01", nombres: "Ana", apellidos: "Pérez", rut: "12.345.678-5", whatsapp: "+56 9 1234 5678", acepto: true, leyoHastaElFinal: true, version: VERSION_ORDEN };
+    if (!validarFirmaChat(okFirma).ok) F("§10 · la hoja no acepta una firma completa");
+    for (const k of ["nombres", "apellidos", "rut", "whatsapp"] as const) if (validarFirmaChat({ ...okFirma, [k]: "" }).ok) F(`§10 · la hoja firma sin ${k}`);
+    const hf = sinComentarios(leer("src/app/explorar/asesoria/hoja-firma.tsx"));
+    const cuerpoFirmar = hf.slice(hf.indexOf("async function firmar("), hf.indexOf("const cargando ="));
+    const iLeyo = cuerpoFirmar.indexOf("if (!leyo) {");
+    if (iLeyo < 0 || iLeyo > cuerpoFirmar.indexOf("await fetch(URL_FIRMAR_DEPTO") || !/if \(!leyo\) \{\s*setVerOrden\(true\);\s*setError\(H\.leeHastaElFinal\);/.test(cuerpoFirmar) || cuerpoFirmar.indexOf("validarFirmaChat(pedido)") > iLeyo) F("§10 · la hoja firma sin la orden leída hasta el final (o antes de validar los cuatro campos)");
+    if (!/el\.scrollTop \+ el\.clientHeight >= el\.scrollHeight - 4\) setLeyo\(true\)/.test(hf)) F("§10 · «leída hasta el final» no mira el final de la orden");
+    if (HOJA_FIRMA_COPY.firmar !== "Firmar y seguir" || HOJA_FIRMA_COPY.ahoraNo !== "Ahora no" || HOJA_FIRMA_COPY.rutPlaceholder !== "Ejemplo: 12.345.678-9" || HOJA_FIRMA_COPY.whatsappPlaceholder !== "Ejemplo: +56 9 1234 5678") F("§10 · la hoja no dice lo de la lámina B");
+    if (!/\.as-firma-hoja \{[^}]*flex-direction: column;[^}]*max-height: calc\(100dvh - 24px\);/.test(css) || !/\.as-firma-scroll \{[^}]*min-height: 0; overflow-y: auto;/.test(css) || !/\.as-firma-campo input \{[^}]*height: 48px;/.test(css) || !/\.as-firma-no \{ min-height: 44px;/.test(css)) F("§10 · la hoja no cabe entera (scroll adentro, botón a la vista) o sus campos no miden 48 px");
+    // 10g · la ruta: sin acceso, 404; ya firmado, solo suma; sin el perfil de la asesoría, el otro camino.
+    const rutaFirma = sinComentarios(leer("src/app/api/invierte-v2/firmar-depto/route.ts"));
+    if (!/if \(b\?\.soloSumar === true\) \{\s*if \(!\(await ordenVigenteDe\(admin, user\.id\)\)\) return NextResponse\.json\(\{ error: "sin-orden" \}, \{ status: 409 \}\);/.test(rutaFirma) || !/if \(!perfil \|\| perfil\.origen !== "asesoria"\) return NextResponse\.json\(\{ error: "sin-perfil" \}, \{ status: 409 \}\);/.test(rutaFirma) || rutaFirma.indexOf("validarFirmaChat(") > rutaFirma.indexOf("firmar(")) F("§10 · la ruta de la firma suma sin orden, firma sin el perfil o sin validar");
+    // 10h · el mapa: un solo camino (`invertirCon`) desde la tarjeta, la conversación y la vuelta de la cuenta; al firmar, la conversación se
+    // entera y los detalles se abren (analizar, sin costo con la orden), salvo el máximo; sin cuenta, la cuenta con el motivo «invertir».
+    const tagAs = exT.slice(exT.indexOf("<Asesoria"), exT.indexOf("/>", exT.indexOf("<Asesoria")));
+    if (!/alInvertir=\{\(r\) => \{ if \(sinCuenta\) \{ void import\("\.\/asesoria\/hoja-cuenta"\); setCuentaDepto\(\{ \.\.\.r, motivo: "invertir" \}\); \} else invertirCon\(r\.pin\); \}\}/.test(tagAs) || !/\n\s*firmo=\{firmoAsesoria\}\r?\n/.test(tagAs)) F("§10 · la conversación no abre «Invertir con Franco» (sin cuenta, la cuenta primero) o no se entera de la firma");
+    if ((exT.match(/setFirmaDepto\(it\)/g) ?? []).length !== 1 || !/if \(it && v\.motivo === "invertir"\) invertirCon\(it\);/.test(exT) || !MOTIVOS_REGISTRO.includes("invertir")) F("§10 · la vuelta de la cuenta no sigue con la hoja de la firma de ese depto");
+    const fnFirmo = exT.slice(exT.indexOf("function firmoDepto("), exT.indexOf("function pedirAnalisis("));
+    if (!/setFirmaDepto\(null\);\s*if \(anotarFirmo\(typeof window === "undefined" \? null : window\.sessionStorage, it\.avisoId, sumado\)\) setFirmoAsesoria\(\{ id: it\.avisoId, t: Date\.now\(\) \}\);/.test(fnFirmo) || !/if \(sumado === "maximo"\) return;\s*void analizar\(it\);/.test(fnFirmo)) F("§10 · al firmar, la conversación no se entera o los detalles del depto no se abren");
+    const hc = sinComentarios(leer("src/app/explorar/asesoria/hoja-cuenta.tsx"));
+    if (!/pedido: \{ motivo: p\.motivo === "invertir" \? "invertir" : "ver", pin: p\.pin \}/.test(hc)) F("§10 · la cuenta nueva desde «Invertir con Franco» vuelve a «Ver este depto»");
+    // 10i · la puerta 1 sin créditos: al volver pagado, el mismo depto se abre aunque sea uno de los 3 (no solo los del mapa filtrado).
+    if (!/const it = universo\.find\(\(p\) => p\.avisoId === autoAnalizar\) \?\? porId\.get\(autoAnalizar\);/.test(exT) || !/if \(it && v\.motivo === "ver"\) \{ if \(cuenta\.saldo\.tipo === "sin"\) pedirAnalisis\(it\); else void analizar\(it\); \}/.test(exT)) F("§10 · al volver (pagado o con la cuenta nueva) no se abre el mismo depto");
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 41 guiones, los invariantes, los supuestos, las variantes, la voz y la pantalla del teléfono");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 44 guiones, los invariantes, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

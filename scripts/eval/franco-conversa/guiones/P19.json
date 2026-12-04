@@ -1,0 +1,117 @@
+{
+ "id": "P19",
+ "titulo": "Las dos puertas sin cuenta (04-dic-2026): la recomendación ofrece verlo (el primero es gratis) o que Franco lo gestione; «ábrelo» es la puerta 1 con su botón; «lo quiero» y «¿cómo lo compro?» son la puerta 2 con su botón; tocarla pide primero la cuenta y después la firma; con el máximo de deptos, Franco lo dice en una línea",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Los Leones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "gano 3 millones, compro solo y tengo 30 millones de pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "pocos_abrir",
+     "dos_puertas"
+    ],
+    "opciones": [
+     "ver:ll-01",
+     "avanzar:ll-01"
+    ],
+    "texto": [
+     "De esos 4, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo.",
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "ábrelo"
+   },
+   "espera": {
+    "partes": [
+     "toca_ver"
+    ],
+    "opciones": [
+     "ver:ll-01"
+    ],
+    "no": [
+     "ofrece_invertir"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "lo quiero"
+   },
+   "espera": {
+    "partes": [
+     "ofrece_invertir"
+    ],
+    "modelo": false,
+    "acciones": [],
+    "opciones": [
+     "avanzar:ll-01",
+     "no"
+    ],
+    "texto": [
+     "Para que gestione el de Pedro de Valdivia por ti"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿cómo lo compro?"
+   },
+   "espera": {
+    "partes": [
+     "ofrece_invertir"
+    ],
+    "modelo": false,
+    "acciones": [],
+    "opciones": [
+     "avanzar:ll-01",
+     "no"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "avanzar:ll-01"
+   },
+   "espera": {
+    "partes": [
+     "avanzar_usado"
+    ],
+    "acciones": [
+     "hoja"
+    ],
+    "texto": [
+     "Primero creas tu cuenta y después firmas la orden de visita."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "firma": {
+     "id": "ll-01",
+     "sumado": "maximo"
+    }
+   },
+   "espera": {
+    "partes": [
+     "listo_mis_deptos"
+    ],
+    "texto": [
+     "Ya tienes el máximo de deptos en Mis deptos"
+    ]
+   }
+  }
+ ]
+}

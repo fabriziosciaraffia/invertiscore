@@ -100,11 +100,12 @@
    },
    "espera": {
     "partes": [
-     "tres_detalle"
+     "tres_detalle",
+     "dos_puertas"
     ],
     "opciones": [
      "ver:$tres:2",
-     "no"
+     "avanzar:$tres:2"
     ]
    }
   },
@@ -114,7 +115,8 @@
    },
    "espera": {
     "partes": [
-     "explica_uno"
+     "explica_uno",
+     "dos_puertas"
     ],
     "modelo": false,
     "no": [
@@ -122,10 +124,11 @@
     ],
     "opciones": [
      "ver:$tres:2",
-     "no"
+     "avanzar:$tres:2"
     ],
     "texto": [
-     "El 2 es de los que menos te piden al mes. ¿Lo quieres ver?"
+     "El 2 es de los que menos te piden al mes.",
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
     ]
    }
   },

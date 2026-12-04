@@ -22,7 +22,8 @@ import { metroCercano } from "@/lib/explorar/lugar";
 import type { Financiamiento, TipoRenta } from "@/lib/tope/regla";
 import type { Comando, FiltroZona } from "./comandos";
 import { clasificar, type Clasificacion, type CriterioTres } from "./clasificar";
-import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta } from "./estado";
+import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma } from "./estado";
+import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./puertas";
 import { miles, type IdPlantilla, type Parte } from "./plantillas";
 import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, type PerfilTope } from "./tope";
@@ -54,7 +55,7 @@ class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["pocos_abrir", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades"]);
+const PASO = new Set<string>(["pocos_abrir", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades"]);
 
 const SI_NO = (si: string, no: string, idSi = "si"): Opcion[] => [{ id: idSi, texto: si, valor: "si" }, { id: "no", texto: no, valor: "no" }];
 const TXT_TIPO: Record<TipoRenta, string> = { contrato: "con contrato", boletas: "con boletas", ambas: "con contrato y boletas" };
@@ -192,12 +193,13 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
     const elegido = elegirParaAbrir(e, ctx);
     if (!elegido) return false;
     b.di("proponer_4", { ref: refTres(susTres(e, ctx), elegido.c.id), razones: elegido.razones });
-    abrir(e, b, { tipo: "propuesta", peldano: 4, id: elegido.c.id } as PreguntaAbierta, [{ id: `ver:${elegido.c.id}`, texto: "Ver este depto", valor: "si" }, { id: "no", texto: "Seguir mirando", valor: "no" }]);
+    b.di("dos_puertas");
+    abrir(e, b, { tipo: "propuesta", peldano: 4, id: elegido.c.id }, puertas(e, ctx, elegido.c.id));
   } else if (p === 5) {
     const id = e.mirando.deptoAbierto;
     if (!id) return false;
     b.di("proponer_5", { ref: refAbierto(e, ctx, id) });
-    abrir(e, b, { tipo: "propuesta", peldano: 5 }, [{ id: `avanzar:${id}`, texto: "Quiero avanzar con este", valor: "si" }, { id: "no", texto: "Seguir mirando", valor: "no" }]);
+    abrir(e, b, { tipo: "propuesta", peldano: 5, id }, opcionesInvertir(id));
   } else return false;
   e.propuestas[p] = "abierta";
   return true;
@@ -276,11 +278,18 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
     if (n > 0) {
       // El que miraría primero, con su razón y su cifra (punto 1 del 04-dic-2026): «De los 4 que te alcanzan, yo miraría primero el de
       // Manuel Montt: es el más barato (UF 2.900) y se paga solo».
-      const el = elegirEntre(e, ctx, z.mostrados)!;
+      // Dijo que no a «Invertir con Franco» con el depto que abrió (las dos puertas): Franco no insiste, ni volviéndolo a proponer.
+      const declino = e.propuestas[5] === "no" && e.mirando.deptoAbierto ? e.mirando.deptoAbierto : null;
+      const firmados = e.mirando.firmados ?? [];
+      const pool = z.mostrados.filter((x) => x.id !== declino && !firmados.includes(x.id));
+      if (!pool.length) { b.di("puerta_propuesta"); abrir(e, b, null); return; }
+      const el = elegirEntre(e, ctx, pool)!;
       const mejor = el.c;
       const dicho = b.partes.some((x) => x.p === "mostrar_alcanzan" || x.p === "mostrar_alcanzan_alt" || x.p === "proponer_2");
       b.di("pocos_abrir", { n, donde: etiquetaZona(z.lugar, z.filtro), dicho, corto, filtro, ref: `el de ${nombreDelDepto(mejor)}`, razones: el.razones, precio: mejor.precioUF });
-      abrir(e, b, { tipo: "propuesta", peldano: 4, id: mejor.id } as PreguntaAbierta, [{ id: `ver:${mejor.id}`, texto: n === 1 ? "Ver ese depto" : "Ver el que mirarías", valor: "si" }, ...(filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
+      // Las dos puertas (04-dic-2026): ver el depto o que Franco lo gestione. Con la frase corta (tras una duda), la pregunta va en ella.
+      if (!corto) b.di("dos_puertas");
+      abrir(e, b, { tipo: "propuesta", peldano: 4, id: mejor.id }, [...puertas(e, ctx, mejor.id), ...(filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
       return;
     }
     b.di("no_alcanza", { etiqueta: etiquetaZona(z.lugar, z.filtro) });
@@ -316,6 +325,9 @@ function alcanzaJusto(e: EstadoConversacion, ctx: Ctx, z: Zona): boolean {
 }
 function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): void {
   if (b.tienePaso()) return;
+  // Pidió invertir en un depto y faltaba el perfil (las dos puertas): con el tope, sigue con ESE depto, no propone otro.
+  const pend = e.mirando.invertirPendiente;
+  if (pend && e.tope) { avanzar(e, b, ctx, pend); return; }
   if (e.modo === "guion") { pasoGuion(e, b, ctx); return; }
   // Ya le mostró algo (aunque sea todo el mapa): esa es la vista.
   const vista = hayVista(e) || e.peldano >= 2;
@@ -473,6 +485,7 @@ function sinAnotadoAntesDeTarjeta(b: B) {
 }
 
 function irALugar(e: EstadoConversacion, nombre: string | null, fuente: "dicho" | "opcion" | "accion"): boolean {
+  e.mirando.invertirPendiente = null; // cambió de lugar: el depto que quería ya no es lo que mira
   if (nombre == null) { e.mirando.lugar = null; e.mirando.lugarFuente = fuente; return true; }
   const r = buscarLugar(nombre);
   if (!r?.lugar) return false;
@@ -489,7 +502,7 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
     if (pa.peldano === 2) { mostrar(e, b, ctx); pasoLibre(e, b, ctx, false); return; }
     if (pa.peldano === 3) { mostrarTres(e, b, ctx); return; }
     if (pa.peldano === 4) { tocaVer(e, b, ctx, (pa as { id?: string }).id ?? e.mirando.tres[0]); return; }
-    if (pa.peldano === 5 && e.mirando.deptoAbierto) { avanzar(e, b, ctx, { id: e.mirando.deptoAbierto, nuevo: false }); return; }
+    if (pa.peldano === 5) { const id = pa.id ?? e.mirando.deptoAbierto; if (id) { avanzar(e, b, ctx, { id, nuevo: false }); return; } }
   }
   if (pa.tipo === "alternativa") {
     if (si) { irALugar(e, pa.lugar, "opcion"); abrir(e, b, null); mostrar(e, b, ctx, { alternativa: !!e.tope }); pasoLibre(e, b, ctx, false); return; }
@@ -578,14 +591,42 @@ function hablarDeTres(e: EstadoConversacion, b: B, ctx: Ctx, s: { n: number } | 
     arriendo: visible ? c.arriendo : null, flujo: visible ? c.flujo[plazo] ?? null : null, razon: razonTres(e, ctx, cs, c),
   });
   subir(e, Math.max(3, e.peldano) as Peldano);
-  abrir(e, b, { tipo: "propuesta", peldano: 4, id: c.id } as PreguntaAbierta, [{ id: `ver:${c.id}`, texto: "Ver este depto", valor: "si" }, { id: "no", texto: "Seguir mirando", valor: "no" }]);
+  b.di("dos_puertas");
+  abrir(e, b, { tipo: "propuesta", peldano: 4, id: c.id }, puertas(e, ctx, c.id));
   e.propuestas[4] = "abierta";
+}
+/** LAS DOS PUERTAS DE UN DEPTO (04-dic-2026, lámina 07c): «Ver este depto» (lo que cuesta, con lo que le queda) e «Invertir con Franco»
+ *  (sin costo: firma la orden). Las dos, del mismo depto, sin empujar ninguna. Lo fija el tier FRANCO-BASE §10. */
+function puertas(e: EstadoConversacion, ctx: Ctx, id: string): Opcion[] {
+  return [{ id: `ver:${id}`, texto: VER_ESTE_DEPTO, valor: "si", nota: notaVer({ cuenta: e.cuenta, creditos: ctx.creditos }) }, { id: `avanzar:${id}`, texto: INVERTIR_CON_FRANCO, nota: NOTA_INVERTIR }];
+}
+const opcionesInvertir = (id: string): Opcion[] => [{ id: `avanzar:${id}`, texto: INVERTIR_CON_FRANCO, valor: "si", nota: NOTA_INVERTIR }, { id: "no", texto: "Seguir mirando", valor: "no" }];
+/** «Quiero invertir en el 2», «lo quiero», «cómo lo compro» (las dos puertas): la puerta 2 con su botón; nunca la abre sola. El depto: el
+ *  que nombró de sus 3, el propuesto, el abierto o el único. Devuelve false si no hay depto del que hablar (entonces es una duda). */
+function quiereInvertir(e: EstadoConversacion, b: B, ctx: Ctx, n?: number, idDado?: string): boolean {
+  const cs = susTres(e, ctx);
+  const pa = e.preguntaAbierta;
+  const id = idDado ?? (n != null ? cs[n - 1]?.id : (pa?.tipo === "propuesta" ? pa.id : undefined) ?? e.mirando.deptoAbierto ?? (cs.length === 1 ? cs[0].id : undefined));
+  if (!id || !ctx.universo.some((x) => x.id === id)) return false;
+  b.di("ofrece_invertir", { ref: refAbierto(e, ctx, id) });
+  subir(e, 5);
+  e.propuestas[5] = "abierta";
+  abrir(e, b, { tipo: "propuesta", peldano: 5, id }, opcionesInvertir(id));
+  return true;
+}
+/** Firmó desde la hoja de «Invertir con Franco» (lámina B): Franco lo dice en una línea, con lo que pasó con Mis deptos. */
+function firmo(e: EstadoConversacion, b: B, ctx: Ctx, ev: { id?: string; sumado?: SumadoFirma }) {
+  const id = ev.id ?? e.mirando.deptoAbierto ?? undefined;
+  e.propuestas[5] = "si";
+  if (id && ev.sumado !== "maximo") e.mirando.firmados = Array.from(new Set([...(e.mirando.firmados ?? []), id])).slice(-20);
+  b.di("listo_mis_deptos", { ref: id && ctx.universo.some((x) => x.id === id) ? refAbierto(e, ctx, id) : null, sumado: ev.sumado ?? null });
+  abrir(e, b, null);
 }
 /** «¿POR QUÉ ESE?», «¿por qué esos 3?» (segunda prueba de Fabrizio, 04-dic-2026, puntos 1 y 2): Franco siempre puede explicar lo que él
  *  mismo acaba de proponer, y lo explica el código con la misma razón y los datos de la selección: nunca el modelo, nunca «dejé tu
  *  pregunta anotada». La pregunta abierta y sus opciones quedan como estaban. Devuelve false si no había nada propuesto (entonces es una
  *  duda como cualquier otra). Lo fija el tier FRANCO-BASE (§2 P16 y el invariante «lo propio se explica»). */
-function explicar(e: EstadoConversacion, b: B, ctx: Ctx, que: "uno" | "tres"): boolean {
+function explicar(e: EstadoConversacion, b: B, ctx: Ctx, que: "uno" | "tres", n?: number): boolean {
   const pa = e.preguntaAbierta;
   const ops = e.opciones;
   const cs = susTres(e, ctx);
@@ -597,7 +638,9 @@ function explicar(e: EstadoConversacion, b: B, ctx: Ctx, que: "uno" | "tres"): b
     abrir(e, b, pa, ops);
     return true;
   }
-  const idPa = peldano === 4 ? (pa as { id?: string }).id : peldano === 5 ? e.mirando.deptoAbierto ?? undefined : undefined;
+  // «¿Por qué el 1?» (lámina 07c): el que nombró de sus 3.
+  const idN = n != null ? cs[n - 1]?.id : undefined;
+  const idPa = idN ?? (peldano === 4 ? (pa as { id?: string }).id : peldano === 5 ? (pa as { id?: string }).id ?? e.mirando.deptoAbierto ?? undefined : undefined);
   if (cs.length > 1 && (que === "tres" || !idPa)) {
     const z = verZona(e, ctx);
     b.di("explica_tres", { n: cs.length, total: nDe(z) > cs.length ? nDe(z) : null, alcanzan: z.leAlcanzan != null, razones: razonesDeTres(e, ctx) });
@@ -616,8 +659,15 @@ function explicar(e: EstadoConversacion, b: B, ctx: Ctx, que: "uno" | "tres"): b
     if (!razones.length) razones = [`cuesta UF ${miles(c.precioUF)}`];
     if (pool.length > 1) total = pool.length;
   }
-  b.di("explica_uno", { ref: refAbierto(e, ctx, c.id), razones, total, alcanzan: !!e.tope, cierre: peldano === 4 ? "¿Lo quieres ver?" : peldano === 5 ? "Si te convence, lo gestiono por ti." : "" });
-  abrir(e, b, pa, ops);
+  // Con el depto abierto (peldaño 5), la misma pregunta de antes. Si no, las dos puertas de ESE depto (lámina 07c): explicarlo es
+  // recomendarlo.
+  const abierto = peldano === 5 && !idN;
+  b.di("explica_uno", { ref: refAbierto(e, ctx, c.id), razones, total, alcanzan: !!e.tope, cierre: abierto ? "Si te convence, lo gestiono por ti." : "" });
+  if (abierto) { abrir(e, b, pa, ops); return true; }
+  b.di("dos_puertas");
+  subir(e, Math.max(4, e.peldano) as Peldano);
+  e.propuestas[4] = "abierta";
+  abrir(e, b, { tipo: "propuesta", peldano: 4, id: c.id }, puertas(e, ctx, c.id));
   return true;
 }
 /** «Muéstrame todos», «quiero verlos todos» (punto 3 del 04-dic-2026): lo mismo que el botón «Verlos todos en el mapa». Pedir ver nunca
@@ -641,10 +691,11 @@ function avanzar(e: EstadoConversacion, b: B, ctx: Ctx, depto: { id: string; nue
   e.mirando.deptoAbierto = depto.id;
   subir(e, 5);
   e.propuestas[5] = "si";
-  if (!e.tope) { b.di("avanzar_falta_perfil"); pedir(e, b, !tiene(e, "renta") ? "renta" : "pie"); return; }
+  if (!e.tope) { e.mirando.invertirPendiente = { id: depto.id, nuevo: depto.nuevo }; b.di("avanzar_falta_perfil"); pedir(e, b, !tiene(e, "renta") ? "renta" : "pie"); return; }
+  e.mirando.invertirPendiente = null;
   if (depto.nuevo) { b.di("consentimiento"); abrir(e, b, { tipo: "consentimiento" }, SI_NO("Sí, regístrame", "Ahora no")); return; }
-  b.di("avanzar_usado");
-  b.acciones.push({ tipo: "hoja", hoja: "firma" });
+  b.di("avanzar_usado", { cuenta: e.cuenta });
+  b.acciones.push({ tipo: "hoja", hoja: "firma", id: depto.id });
   abrir(e, b, null);
   void ctx;
 }
@@ -740,7 +791,8 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     abrir(e, b, null, OPC_SALIDA);
     return;
   }
-  if (c.porQue && explicar(e, b, ctx, c.porQue)) return;
+  if (c.porQue && explicar(e, b, ctx, c.porQue, c.porQueN)) return;
+  if (c.invertir && quiereInvertir(e, b, ctx, c.invertir.n)) return;
   if (c.verTodos) { verTodos(e, b, ctx); return; }
   if (c.sobreTres) { hablarDeTres(e, b, ctx, c.sobreTres); return; }
   if (c.salirZona && !c.lugar) { salirDeZona(e, b, ctx, c); return; }
@@ -796,6 +848,8 @@ function retomar(e: EstadoConversacion, b: B, ctx: Ctx, pa: PreguntaAbierta): vo
     case "propuesta": {
       const id = (pa as { id?: string }).id;
       if (id && pa.peldano === 4 && !e.mirando.tres.includes(id)) { e.respaldo = null; respaldo(e, b, ctx, true); return; }
+      // «Invertir con Franco» ofrecido para un depto que no abrió: se vuelve a ofrecer el mismo.
+      if (id && pa.peldano === 5 && id !== e.mirando.deptoAbierto && quiereInvertir(e, b, ctx, undefined, id)) return;
       e.propuestas[pa.peldano] = "abierta";
       if (!proponer(e, b, ctx, pa.peldano)) respaldo(e, b, ctx);
       return;
@@ -832,9 +886,11 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
     case "abrio":
       if (e.mirando.deptoAbierto === ev.id) { tocoPantalla = true; break; }
       e.mirando.deptoAbierto = ev.id;
-      delete e.propuestas[5];
       subir(e, 4);
       e.propuestas[4] = "si";
+      // Firmó este depto (las dos puertas): sus detalles se abren sin costo y Franco ya lo dijo; no vuelve a ofrecer invertir.
+      if (e.mirando.firmados?.includes(ev.id)) { e.propuestas[5] = "si"; tocoPantalla = true; break; }
+      delete e.propuestas[5];
       if (!proponer(e, b, ctx, 5)) tocoPantalla = true;
       break;
     case "quieto":
@@ -845,7 +901,7 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
       puntoMuerto(e, b, ctx, false);
       break;
     case "avanzar": avanzar(e, b, ctx, ev.depto); break;
-    case "firma": b.di("listo_mis_deptos"); abrir(e, b, null); break;
+    case "firma": firmo(e, b, ctx, ev); break;
     case "cuenta": tocoPantalla = true; e.cuenta = true; break;
   }
   // R8 · la red: una decisión que dijo algo y no terminó con un paso recibe el respaldo (el reloj quieto sin nada que decir sigue en nada).

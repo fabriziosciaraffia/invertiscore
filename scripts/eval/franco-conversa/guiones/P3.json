@@ -63,10 +63,12 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan_alt",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "opciones": [
      "ver:ll-01",
+     "avanzar:ll-01",
      "filtro:quitar"
     ],
     "texto": [

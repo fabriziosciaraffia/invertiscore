@@ -46,8 +46,9 @@ export function HojaCuenta(p: {
   busqueda: FiltrosPortal;
   /** «Hasta UF 3.550 · Ñuñoa · Primera inversión». Vacío: la hoja no dibuja el bloque del perfil. */
   resumen: string;
-  /** «aviso»: la abre el «Sí, avísame» de la conversación; el título dice que avisa, no que abre un depto. */
-  motivo?: "aviso";
+  /** «aviso»: la abre el «Sí, avísame» de la conversación; el título dice que avisa, no que abre un depto. «invertir»: la abre
+   *  «Invertir con Franco» (las dos puertas); al volver se abre la hoja de la firma de ese depto, sin perderlo. */
+  motivo?: "aviso" | "invertir";
   /** Los filtros del mapa y el orden solo arman la dirección de vuelta (el mismo mapa); no viajan al perfil. */
   vueltaCon: { mapa: FiltrosPortal; orden: OrdenPortal };
   origen: OrigenExplorar;
@@ -63,7 +64,7 @@ export function HojaCuenta(p: {
   const [falloEntrar, setFalloEntrar] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const campoCodigo = useRef<HTMLInputElement>(null);
-  const vuelta = destinoDeVuelta({ filtros: p.vueltaCon.mapa, orden: p.vueltaCon.orden, pedido: { motivo: "ver", pin: p.pin } });
+  const vuelta = destinoDeVuelta({ filtros: p.vueltaCon.mapa, orden: p.vueltaCon.orden, pedido: { motivo: p.motivo === "invertir" ? "invertir" : "ver", pin: p.pin } });
   const detalle = detalleDeOrigen(p.origen);
   const pendiente = { filtros: p.busqueda, asesoria: p.asesoria, puerta: "E", detalle };
 
@@ -153,8 +154,8 @@ export function HojaCuenta(p: {
     <div className="as-raiz as-cuenta-velo ph-no-capture" data-asesoria="cuenta-hoja" onClick={(ev) => { if (ev.target === ev.currentTarget && !ocupado) p.alCerrar(); }}>
       <section className="as-cuenta-hoja" role="dialog" aria-modal="true" aria-labelledby="as-cuenta-t">
         <div className="as-cuenta-banda">
-          <h2 id="as-cuenta-t" className="as-cuenta-t">{p.motivo === "aviso" ? K.tituloAviso : K.titulo}</h2>
-          <p className="as-cuenta-c">{K.cuerpo}</p>
+          <h2 id="as-cuenta-t" className="as-cuenta-t">{p.motivo === "aviso" ? K.tituloAviso : p.motivo === "invertir" ? K.tituloInvertir : K.titulo}</h2>
+          <p className="as-cuenta-c">{p.motivo === "invertir" ? K.cuerpoInvertir : K.cuerpo}</p>
         </div>
         <div className="as-cuenta-cuerpo">
           {p.resumen.trim() && (

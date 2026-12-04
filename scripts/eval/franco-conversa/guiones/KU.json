@@ -10,14 +10,16 @@
     "partes": [
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "acciones": [
      "tarjeta_tope",
      "mostrar"
     ],
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-01",
+     "avanzar:ll-01"
     ],
     "estado": {
      "peldano": 2,

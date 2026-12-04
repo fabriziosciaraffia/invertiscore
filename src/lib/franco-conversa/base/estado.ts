@@ -17,12 +17,12 @@ export type Fuente = "dicho" | "opcion" | "accion";
 export interface Dato { valor: string | number; fuente: Fuente; turno: number }
 
 /** Una opción en pantalla. `valor`: si es la respuesta afirmativa o negativa a lo que Franco propuso (para leer «ya» o «no» escritos). */
-export interface Opcion { id: string; texto: string; valor?: "si" | "no" }
+export interface Opcion { id: string; texto: string; valor?: "si" | "no"; /** La nota bajo el botón (las dos puertas, lámina 07c): lo que cuesta. */ nota?: string }
 
 export type PreguntaAbierta =
   | { tipo: "dato"; clave: ClaveDato }
   | { tipo: "aclarar"; clave: "pie" | "renta" }
-  | { tipo: "propuesta"; peldano: Peldano }
+  | { tipo: "propuesta"; peldano: Peldano; /** El depto propuesto (peldaño 4: el que ver; peldaño 5: el que gestionar). */ id?: string }
   | { tipo: "alternativa"; lugar: string }
   | { tipo: "afinar" }
   | { tipo: "aviso" }
@@ -47,6 +47,10 @@ export interface EstadoConversacion {
     tres: string[];
     /** Por qué eligió cada uno de los 3 (id → razón de `elegirTres`): lo dice cuando le preguntan por uno (pasada del 04-dic-2026). */
     porQue?: Record<string, "rinde" | "pide_menos" | "distinto" | "otro" | "previo">;
+    /** Los que firmó desde «Invertir con Franco» (las dos puertas): Franco no los vuelve a proponer. */
+    firmados?: string[];
+    /** Tocó «Invertir con Franco» sin el perfil (las dos puertas): Franco pidió los datos y, con el tope, sigue con ESE depto. */
+    invertirPendiente?: { id: string; nuevo: boolean } | null;
   };
   preguntaAbierta: PreguntaAbierta | null;
   /** Las opciones que están en pantalla (para leer lo que la persona escribe como si las tocara). */
@@ -79,6 +83,10 @@ export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion 
 
 /** Lo que la persona hace o dice. `quieto`: la pantalla lo manda cuando pasan los segundos del punto muerto sin tocar ni escribir;
  *  `escribiendo`/`moviendo` = true si en ese momento escribe o arrastra el mapa (entonces Franco no propone). */
+/** Si el depto quedó en Mis deptos al firmar: sí, ya estaba, fuera de su alcance, el máximo de deptos u otra cosa. */
+export const SUMADOS = ["si", "ya", "fuera", "maximo", "otro"] as const;
+export type SumadoFirma = (typeof SUMADOS)[number];
+
 export type Evento =
   | { tipo: "empezar" }
   | { tipo: "dice"; texto: string }
@@ -89,7 +97,8 @@ export type Evento =
   | { tipo: "abrio"; id: string }
   | { tipo: "quieto"; s: number; escribiendo?: boolean; moviendo?: boolean }
   | { tipo: "avanzar"; depto: { id: string; nuevo: boolean } }
-  | { tipo: "firma" }
+  /** Firmó la orden desde la hoja de «Invertir con Franco» (lámina B): el depto y si quedó en Mis deptos. */
+  | { tipo: "firma"; id?: string; sumado?: SumadoFirma }
   | { tipo: "cuenta" };
 
 export const valorDe = <T extends string | number>(e: EstadoConversacion, k: ClaveDato): T | undefined => e.perfil[k]?.valor as T | undefined;

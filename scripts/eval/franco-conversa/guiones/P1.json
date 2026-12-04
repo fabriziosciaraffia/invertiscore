@@ -23,10 +23,12 @@
      "acuse_tipo_renta",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "opciones": [
      "ver:ll-01",
+     "avanzar:ll-01",
      "filtro:quitar"
     ],
     "estado": {
@@ -35,7 +37,8 @@
     },
     "texto": [
      "te alcanza 1 de los que convienen",
-     "¿Lo quieres ver, o quito el filtro para ver más?"
+     "Si quieres ver más, quito el filtro.",
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
     ],
     "no_texto": [
      "te alcanzan 1"
@@ -57,16 +60,18 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-01",
+     "avanzar:ll-01"
     ],
     "estado": {
      "mirando.filtro": {}
     },
     "texto": [
-     "¿Lo quieres ver?"
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
     ]
    }
   },
@@ -81,10 +86,11 @@
     ],
     "modelo": true,
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-01",
+     "avanzar:ll-01"
     ],
     "texto": [
-     "¿Quieres ver el de Pedro de Valdivia?"
+     "¿Quieres ver el de Pedro de Valdivia primero, o lo gestiono yo por ti?"
     ],
     "no_texto": [
      "te alcanza 1"

@@ -564,7 +564,9 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (/doc-ver-detalles|D\.detalles\b/.test(codigo("src/app/invierte/documentos/page.tsx"))) F("9 · «Mis documentos» todavía tiene «Los detalles de tus deptos»");
       if (!/<IconoWhatsapp \/>\{M\.escribirle\}/.test(codigo("src/components/invierte-v2/MenuBase.tsx")) || !/data-inv2="pc-escribirle"><IconoWhatsapp \/>/.test(codigo("src/components/invierte-v2/MenuBase.tsx")) || !/data-inv2="escribirle"><IconoWhatsapp \/>/.test(codigo("src/components/invierte-v2/VistaBase.tsx"))) F("9 · «Escribirle» no lleva el ícono de WhatsApp");
       // ⚠ ACTA (19-nov-2026, láminas del 19-nov): en la tarjeta de uno de SUS deptos el botón dice «Mi inversión».
-      if (!/etiquetaInvertir=\{\(p\) => \(invierteFirmo && destinoBoton\(\{ acceso: invierteV2, condicion: p\.condicion \}\) === "v2" \? \(misDeptos\.includes\(p\.avisoId\) \? FLUJO_COPY\.miInversion : SUMAR_COPY\.botonMapa\) : undefined\)\}/.test(codigo("src/app/explorar/explorar-cliente.tsx")) || !/const invierteFirmo = invierteV2 \? !!\(await ultimaOrdenDe\(admin, user\.id\)\) : false;/.test(codigo("src/app/explorar/page.tsx"))) F("9 · el botón del mapa no dice «Sumar a mis opciones de inversión» a quien ya firmó");
+      // ⚠ ACTA (04-dic-2026, las dos puertas de un depto): un solo nombre en la tarjeta, «Invertir con Franco», firmado o no; uno de sus
+      // deptos lleva a su página en Mis deptos (lo exige INVIERTE-V2 §2).
+      if (!/etiquetaInvertir=\{\(p\) => \(destinoBoton\(\{ acceso: invierteV2, condicion: p\.condicion \}\) === "v2" \? INVERTIR_CON_FRANCO : undefined\)\}/.test(codigo("src/app/explorar/explorar-cliente.tsx")) || !/const invierteFirmo = invierteV2 \? !!\(await ultimaOrdenDe\(admin, user\.id\)\) : false;/.test(codigo("src/app/explorar/page.tsx"))) F("9 · el botón del mapa no dice «Invertir con Franco»");
       const ed = codigo("src/components/invierte-v2/PerfilForm.tsx");
       if (!/router\.push\(d\?\.editado \? URL_PERFIL_ACTUALIZADO : URL_OPCIONES\);/.test(ed)) F("9 · cambiar el perfil no lleva a «Perfil actualizado»");
       const ps = codigo("src/lib/invierte-v2/perfil-servidor.ts");

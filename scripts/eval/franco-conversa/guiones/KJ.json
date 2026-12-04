@@ -22,7 +22,8 @@
     "partes": [
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "no": [
      "pedir_tipo_renta"
@@ -66,7 +67,8 @@
      "acuse_tipo_renta",
      "tarjeta_afinado",
      "mostrar_alcanzan",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "no": [
      "pedir_tipo_renta",
@@ -82,7 +84,8 @@
     ],
     "texto_alguno": true,
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-01",
+     "avanzar:ll-01"
     ]
    }
   }

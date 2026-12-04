@@ -14,7 +14,7 @@
 // Todo con `ph-no-capture` y eventos sin montos (eventos.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import "./asesoria.css";
-import { borrarAbrio, leerAbrio } from "./abrio";
+import { borrarAbrio, borrarFirmo, leerAbrio, leerFirmo } from "./abrio";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CONTACTO_EQUIPO, LIMITE_MS, MAX_LARGO_PREGUNTA } from "@/lib/franco-conversa/prompt";
 import { usePostHog } from "@/lib/posthog-react";
@@ -106,6 +106,11 @@ export function Asesoria(p: {
   abrio?: { id: string; t: number } | null;
   /** «Ver este depto»: sin cuenta, la hoja de la cuenta; con cuenta, el depto. */
   alVerDepto: (r: { pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" }) => void;
+  /** «Invertir con Franco» (las dos puertas, 04-dic-2026): sin cuenta, la hoja de la cuenta y después la de la firma; con cuenta, la
+   *  hoja de la firma (lámina B), o directo a Mis deptos si ya firmó. */
+  alInvertir: (r: { pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string }) => void;
+  /** Firmó (la pantalla lo anotó en la pestaña): la conversación se entera (asesoria/abrio.ts › anotarFirmo). */
+  firmo?: { id: string; t: number } | null;
   /** Los análisis que le quedan a quien tiene cuenta (null: sin cuenta, con plan o sin dato). Franco lo dice al pedirle abrir un depto. */
   creditos?: number | null;
   alBurbuja?: (visible: boolean) => void;
@@ -714,6 +719,11 @@ export function Asesoria(p: {
       else if (c.tipo === "volver") { setVistaFranco(null); if (!esPC) pliega = abrirParaLeer ? null : "mapa"; }
       // Uno de sus 3 queda activo, con su «Ver este depto» a la vista (abrirlo lo toca la persona, punto 7).
       else if (c.tipo === "activo") { const i = estado.mirando.tres.indexOf(c.id); if (i >= 0) mostrarTarjeta(i); }
+      // «Invertir con Franco» tocado (las dos puertas): la pantalla abre la hoja (la cuenta primero, si no hay).
+      else if (c.tipo === "hoja" && c.hoja === "firma" && c.id) {
+        const pin = p.comprar.find((x) => x.avisoId === c.id);
+        if (pin) p.alInvertir({ pin, asesoria: e ? pedidoPerfil(e) : {}, comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado) });
+      }
       else if (c.tipo === "hoja" && c.hoja === "cuenta" && p.sinCuenta) {
         const deVista = vistaFranco ? p.comprar.find((x) => vistaFranco.ids.includes(x.avisoId)) : undefined;
         const pin = pinesTres[0] ?? deVista;
@@ -834,13 +844,21 @@ export function Asesoria(p: {
   const abrioEnVuelo = useRef<string | null>(null);
   useEffect(() => {
     if (!conversa || !cv.estado || cv.enviando || abrioEnVuelo.current) return;
+    // Primero la firma (las dos puertas): Franco dice lo de Mis deptos; el «abrio» del mismo depto espera su turno.
+    const f = leerFirmo(almacen());
+    if (f) {
+      abrioEnVuelo.current = f.id;
+      desdeBarraRef.current = !esPC && vista !== "chat";
+      void cv.enviar({ tipo: "firma", id: f.id, sumado: f.sumado }, { creditos: p.sinCuenta ? null : p.creditos ?? null }).then((ok) => { if (ok) borrarFirmo(almacen(), f.id); abrioEnVuelo.current = null; });
+      return;
+    }
     const id = leerAbrio(almacen());
     if (!id) return;
     abrioEnVuelo.current = id;
     desdeBarraRef.current = !esPC && vista !== "chat";
     void cv.enviar({ tipo: "abrio", id }, { creditos: p.sinCuenta ? null : p.creditos ?? null }).then((ok) => { if (ok) borrarAbrio(almacen(), id); abrioEnVuelo.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversa, cv.estado, cv.enviando, p.abrio]);
+  }, [conversa, cv.estado, cv.enviando, p.abrio, p.firmo]);
 
   // EL BOTÓN DE FRANCO: redondo, abajo a la derecha, la entrada al chat cuando está cerrado.
   const fab = !p.tapado && (
@@ -1024,7 +1042,7 @@ export function Asesoria(p: {
           <div className="as-barra as-barra-tres" onClick={tocarBarra}>
             <CabPlegada alAbrir={abrirChat} />
             <div className="as-barra-linea">{conversa ? lineaConversa("tres-linea") : <p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p>}</div>
-            {conversa && opsVisibles.filter((o) => !o.id.startsWith("ver:")).length > 0 && <FilaOpciones ops={opsVisibles.filter((o) => !o.id.startsWith("ver:"))} primeraNegra alElegir={tocarConversa} />}
+            {conversa && opsVisibles.filter((o) => !o.id.startsWith("ver:") || o.nota).length > 0 && <FilaOpciones ops={opsVisibles.filter((o) => !o.id.startsWith("ver:") || o.nota)} primeraNegra alElegir={tocarConversa} />}
             {conversa && <CampoConversa campo={campoVisible} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />}
             {!conversa && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
           </div>
@@ -1090,6 +1108,25 @@ function comunasTop(calzan: readonly PinMapa[] | null): string[] {
 // ── las piezas ──────────────────────────────────────────────────────────────
 /** Las opciones en una fila (lámina 02/03): la primera negra, las otras con borde; si no caben, se deslizan con un desvanecido a la derecha. */
 function FilaOpciones({ ops, primeraNegra, alElegir, oculta = false }: { ops: readonly Opcion[]; primeraNegra: boolean; alElegir: (o: Opcion) => void; oculta?: boolean }) {
+  // LAS DOS PUERTAS (04-dic-2026, lámina 07c): las opciones con nota van lado a lado, cada una con lo que cuesta debajo («Ver este depto»
+  // negra; «Invertir con Franco» con borde y un poco más ancha). El resto («Quitar el filtro», «Seguir mirando») en la fila de siempre.
+  const conNota = ops.filter((o) => o.nota);
+  if (conNota.length >= 2) {
+    const resto = ops.filter((o) => !o.nota);
+    return (
+      <>
+        <div className="as-puertas" data-asesoria="puertas" data-oculta={oculta ? "1" : undefined} aria-hidden={oculta || undefined}>
+          {conNota.map((o, i) => (
+            <div key={o.id} className="as-puerta">
+              <button type="button" className="as-puerta-b" data-negra={i === 0 ? "1" : undefined} onClick={() => alElegir(o)} data-asesoria={`op-${o.id}`}>{o.texto}</button>
+              <span className="as-puerta-nota">{o.nota}</span>
+            </div>
+          ))}
+        </div>
+        {resto.length > 0 && <FilaOpciones ops={resto} primeraNegra={false} alElegir={alElegir} oculta={oculta} />}
+      </>
+    );
+  }
   return (
     <div className="as-fila" data-asesoria="opciones" data-oculta={oculta ? "1" : undefined} aria-hidden={oculta || undefined}>
       <div className="as-fila-in">

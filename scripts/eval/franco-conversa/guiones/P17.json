@@ -24,13 +24,16 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-01",
+     "avanzar:ll-01"
     ],
     "texto": [
-     "De esos 4, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo (te deja $25.000 al mes). ¿Lo quieres ver?"
+     "De esos 4, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo (te deja $25.000 al mes).",
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
     ]
    }
   },
@@ -40,14 +43,17 @@
    },
    "espera": {
     "partes": [
-     "explica_uno"
+     "explica_uno",
+     "dos_puertas"
     ],
     "modelo": false,
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-01",
+     "avanzar:ll-01"
     ],
     "texto": [
-     "De los 4 que te alcanzan, el de Pedro de Valdivia es el más barato (UF 2.500) y se paga solo (te deja $25.000 al mes). ¿Lo quieres ver?"
+     "De los 4 que te alcanzan, el de Pedro de Valdivia es el más barato (UF 2.500) y se paga solo (te deja $25.000 al mes).",
+     "¿Quieres verlo primero, o lo gestiono yo por ti?"
     ]
    }
   },

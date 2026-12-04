@@ -175,7 +175,8 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan_alt",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ],
     "acciones": [
      "mostrar"

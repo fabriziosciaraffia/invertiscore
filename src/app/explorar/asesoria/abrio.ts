@@ -37,3 +37,34 @@ export function borrarAbrio(s: Almacen, id: string): void {
   if (!s) return;
   try { if (leerAbrio(s) === id) s.removeItem(CLAVE_ABRIO); } catch { /* sin almacenamiento */ }
 }
+
+// LA FIRMA, A LA CONVERSACIÓN (las dos puertas, 04-dic-2026): firmó desde la hoja de «Invertir con Franco» y los detalles del depto se
+// abren (llevan al informe). Igual que el depto abierto: se anota aquí, la conversación manda el evento «firma» y se borra con la respuesta
+// guardada. Mientras haya una firma anotada, el «abrio» de ese mismo depto espera (Franco dice primero lo de Mis deptos).
+export const CLAVE_FIRMO = "franco_firmo";
+export type SumadoAnotado = "si" | "ya" | "fuera" | "maximo" | "otro";
+export function anotarFirmo(s: Almacen, id: string, sumado: SumadoAnotado): boolean {
+  if (!s || !id) return false;
+  try {
+    const g = JSON.parse(s.getItem(CLAVE_CONVERSACION) ?? "null") as { estado?: unknown } | null;
+    if (!g?.estado) return false;
+    s.setItem(CLAVE_FIRMO, JSON.stringify({ id, sumado, t: Date.now() }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function leerFirmo(s: Almacen): { id: string; sumado: SumadoAnotado } | null {
+  if (!s) return null;
+  try {
+    const a = JSON.parse(s.getItem(CLAVE_FIRMO) ?? "null") as { id?: unknown; sumado?: unknown } | null;
+    const ok = ["si", "ya", "fuera", "maximo", "otro"].includes(a?.sumado as string);
+    return typeof a?.id === "string" && a.id ? { id: a.id, sumado: ok ? (a!.sumado as SumadoAnotado) : "otro" } : null;
+  } catch {
+    return null;
+  }
+}
+export function borrarFirmo(s: Almacen, id: string): void {
+  if (!s) return;
+  try { if (leerFirmo(s)?.id === id) s.removeItem(CLAVE_FIRMO); } catch { /* sin almacenamiento */ }
+}

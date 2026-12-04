@@ -29,7 +29,8 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir"
+     "pocos_abrir",
+     "dos_puertas"
     ]
    }
   },
@@ -44,13 +45,14 @@
     ],
     "modelo": true,
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-01",
+     "avanzar:ll-01"
     ],
     "no": [
      "reencauce"
     ],
     "texto": [
-     "¿Quieres ver el de Pedro de Valdivia?"
+     "¿Quieres ver el de Pedro de Valdivia primero, o lo gestiono yo por ti?"
     ]
    }
   }

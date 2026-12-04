@@ -28,11 +28,12 @@
    },
    "espera": {
     "partes": [
-     "proponer_4"
+     "proponer_4",
+     "dos_puertas"
     ],
     "opciones": [
      "ver:$tres",
-     "no"
+     "avanzar:nu-05"
     ],
     "estado": {
      "propuestas.4": "abierta"

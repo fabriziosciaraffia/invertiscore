@@ -27,11 +27,12 @@
    },
    "espera": {
     "partes": [
-     "tres_detalle"
+     "tres_detalle",
+     "dos_puertas"
     ],
     "opciones": [
      "ver:$tres:2",
-     "no"
+     "avanzar:$tres:2"
     ],
     "texto": [
      "El 2 está en Ñuñoa",
