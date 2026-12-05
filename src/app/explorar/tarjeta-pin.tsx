@@ -170,7 +170,7 @@ function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, numb
   return flujos;
 }
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, notaVer = null, alMedir, plazo = null, plazoMapa = 30 }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30 }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -203,6 +203,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   /** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación de Franco abierta, «Ver este depto» e «Invertir con
    *  Franco» van lado a lado, cada una con lo que cuesta debajo, como en el chat. Es la nota de «Ver este depto»; null = la tarjeta de siempre. */
   notaVer?: string | null;
+  /** Lo que tapa abajo la barra de Franco en el teléfono (05-dic-2026, revisión visual): la tarjeta se apoya encima, con sus botones a la vista. */
+  abajo?: number;
   /** El alto de la tarjeta en pantalla (26-nov-2026): en el teléfono, el mapa se corre para que el pin elegido quede arriba de la hoja. */
   alMedir?: (alto: number) => void;
   /** El plazo del perfil, si es menor que 30 y el mapa está en su plazo por defecto (tercera vuelta de la asesoría): el flujo se pide a
@@ -304,7 +306,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   }, [alCerrar, alCambiar, anterior, siguiente]);
 
   return (
-    <section ref={hoja} className="ex-tarjeta-wrap" aria-label="Depto elegido" data-explorar="tarjeta-pin" onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={() => soltar(false)}>
+    <section ref={hoja} className="ex-tarjeta-wrap" aria-label="Depto elegido" data-explorar="tarjeta-pin" style={abajo > 0 ? { bottom: abajo } : undefined} onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={() => soltar(false)}>
       {/* En el teléfono: el asa de la hoja y la X para cerrarla (en el PC no se muestran). */}
       <div className="ex-hoja-cab">
         <span className="ex-hoja-asa" aria-hidden="true" />

@@ -147,7 +147,7 @@ export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
 }
 
 /** Los cierres que entregan a la pantalla (los 3, el mapa, la hoja, el depto): no necesitan pregunta. Lista cerrada a propósito. */
-const ENTREGAS = new Set(["tres", "tres_sin_tope", "explica_tres", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "despedida"]);
+const ENTREGAS = new Set(["tres", "tres_sin_tope", "explica_tres", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "seguir_mirando", "despedida"]);
 /** «1» con el verbo en plural (punto 6): «te alcanzan 1», «hay 1 que convienen», «quedan 1», «convienen 1». */
 export const PLURAL_CON_UNO = /\b(te alcanzan|convienen|quedan|rinden) 1\b|\b1 que (convienen|te alcanzan|rinden)\b/i;
 
@@ -1350,6 +1350,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         || !/<BotonInvierte [^>]*alTocar=\{\(\) => alInvertir!\(p\)\} etiqueta=\{INVERTIR_CON_FRANCO\} \/>\s*<span className="ex-puerta-nota" data-explorar="nota-invertir">\{NOTA_INVERTIR\}<\/span>/.test(dosPin)) F("§18 · la tarjeta del mapa no lleva las dos puertas con sus notas");
       const cliSrc = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")), iTp = cliSrc.indexOf("<TarjetaPin");
       if (!/notaVer=\{filtroAsesoria \? notaVer\(\{ cuenta: !sinCuenta, creditos: creditosChat \}\) : null\}/.test(iTp < 0 ? "" : cliSrc.slice(iTp, cliSrc.indexOf("/>", iTp)))) F("§18 · la tarjeta del mapa no recibe la nota de «Ver este depto» con Franco abierto");
+      // 18v · en el teléfono la tarjeta del mapa se apoya encima de la barra de Franco (revisión visual del 05-dic-2026: a 390 × 844 la barra
+      // tapaba «Ver este depto» e «Invertir con Franco»). La altura es la misma que la asesoría le avisa al mapa (alTapar).
+      if (!/style=\{abajo > 0 \? \{ bottom: abajo \} : undefined\}/.test(pinSrc.slice(pinSrc.indexOf('className="ex-tarjeta-wrap"') - 60, pinSrc.indexOf('className="ex-tarjeta-wrap"') + 200))
+        || !/abajo=\{filtroAsesoria \? aireAsesoria\?\.abajo \?\? 0 : 0\}/.test(iTp < 0 ? "" : cliSrc.slice(iTp, cliSrc.indexOf("/>", iTp)))
+        || !/alTapar=\{setAireAsesoria\}/.test(cliSrc)) F("§18 · en el teléfono la tarjeta del mapa no sube sobre la barra de Franco");
       // 18o · sin pie y sin nuevos: no promete nuevos, dice con cuánto pie le alcanza un usado y, sin cuenta, ofrece avisarle (pide cuenta).
       const sinPie18 = (cuenta: boolean) => {
         const ctxSN = { ...ctx, nuevos: [] }; let eo = estadoInicial({ cuenta }); let opso: Array<{ id: string; texto: string }> = [];
@@ -1399,6 +1404,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const gs2 = guion18(["muéstrame Providencia", "gano 900 mil y tengo 5 millones de pie", "toca:g:compra:solo", "tengo 50 años", "no tengo deudas", "cual me recomiendas?"]);
       const gs2U = gs2[gs2.length - 1];
       if (!ps(gs2U).some((x) => x === "no_alcanza" || x === "no_alcanza_alternativa") || gs2U.decision.opciones.length === 0) F(`§18 · con el tope y ninguno que le alcance, «¿cuál me recomiendas?» no dice dónde sí («${txt18(gs2U)}»)`);
+      const rMapa = decidir(gs[4].estado, { tipo: "toca", id: "tres:mapa" }, ctx);
+      if (ps(rMapa).includes("puerta_propuesta") || !/Toca cualquier punto del mapa/.test(txt18(rMapa))) F(`§18 · «Verlos todos en el mapa» no dice cómo seguir («${txt18(rMapa)}»)`);
       const rSeg = decidir(gs[4].estado, { tipo: "toca", id: "seguir" }, ctx);
       if (!ps(rSeg).includes("seguir_mirando") || !/Toca cualquier punto del mapa/.test(txt18(rSeg))) F(`§18 · «Seguir mirando» no dice cómo seguir («${txt18(rSeg)}»)`);
       // 18t · «¿qué es el cap rate?» pide la definición (ronda 11, cambia-tema): ni «lo ves al crear tu cuenta» ni «¿de cuál te cuento?».

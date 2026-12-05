@@ -138,7 +138,7 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan",
-     "puerta_propuesta"
+     "seguir_mirando"
     ],
     "acciones": [
      "mostrar"
@@ -161,7 +161,7 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan",
-     "puerta_propuesta"
+     "seguir_mirando"
     ],
     "acciones": [
      "mostrar"

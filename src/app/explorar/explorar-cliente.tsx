@@ -1421,6 +1421,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               etiquetaInvertir={(p) => (destinoBoton({ acceso: invierteV2, condicion: p.condicion }) === "v2" ? INVERTIR_CON_FRANCO : undefined)}
               alInvertir={(p) => invertirCon(p)}
               notaVer={filtroAsesoria ? notaVer({ cuenta: !sinCuenta, creditos: creditosChat }) : null}
+              abajo={filtroAsesoria ? aireAsesoria?.abajo ?? 0 : 0}
             />
           ) : vista === "mapa" && !filtroAsesoria?.barra && (
             // «VER LISTA» FLOTA ABAJO AL CENTRO (26-nov-2026, lámina 5d): botón negro con el ícono de lista. Es la vía del teclado y del

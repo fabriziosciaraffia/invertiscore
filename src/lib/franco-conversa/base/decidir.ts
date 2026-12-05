@@ -892,7 +892,8 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   if (tipo === "elegir_mapa") { if (e.modo === "guion") setDato(e, "donde", "mapa", "opcion"); b.di("donde_mapa"); abrir(e, b, null); e.modo = "libre"; return; }
   if (tipo === "pedir_estacion") { b.di("pedir_estacion"); abrir(e, b, { tipo: "dato", clave: "donde" }); return; }
   if (id === "ciudad") { salirDeZona(e, b, ctx, {} as Clasificacion); return; }
-  if (tipo === "tres" && a === "mapa") { e.propuestas[3] = "no"; abrir(e, b, null); mostrar(e, b, ctx); b.di("puerta_propuesta"); return; }
+  // «Verlos todos en el mapa» (revisión visual del 05-dic-2026): «Claro, sigo cuando me digas.» no decía qué hacer con el mapa.
+  if (tipo === "tres" && a === "mapa") { e.propuestas[3] = "no"; abrir(e, b, null); mostrar(e, b, ctx); b.di("seguir_mirando"); return; }
   if (tipo === "nuevos") {
     if (a) irALugar(e, a, "opcion");
     const l = a ? e.mirando.lugar : null;
