@@ -86,6 +86,13 @@ const sinMovimiento = () => typeof window !== "undefined" && !!window.matchMedia
 const piezaDe = (m: MensajeFranco): PiezaTurno => ({ tipo: m.tipo === "tarjeta" ? "tarjeta" : "texto", texto: m.texto });
 
 /** El turno que se está mostrando: los ids de sus mensajes, el plan, el toque y las piezas que la persona completó tocándolas. */
+/** Lo último que dijo Franco (los mensajes desde la última frase de la persona): el contexto del lector en la ruta (05-dic-2026). */
+function ultimoDeFranco(hilo: MensajeHilo[]): string[] {
+  const out: string[] = [];
+  for (let i = hilo.length - 1; i >= 0 && out.length < 4; i--) { const m = hilo[i]; if (m.quien === "yo") break; if (m.quien === "franco") out.unshift(m.m.texto.slice(0, 400)); }
+  return out;
+}
+
 interface TurnoEnCurso { ids: number[]; plan: PlanTurno; t0: number; completas: Set<number> }
 
 export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[]) => void; escribiendo: () => boolean }) {
@@ -112,7 +119,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     if (mio) guardar(conMio);
     setEnviando(true);
     try {
-      const r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}) }) });
+      const r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado ? { franco: ultimoDeFranco(antes.hilo) } : {}) }) });
       if (!r.ok) throw new Error(String(r.status));
       const d = (await r.json()) as RespuestaConversar;
       // El último mensaje de una respuesta que mostró los 3 los lleva debajo (en el computador, dentro del panel).
@@ -237,7 +244,7 @@ export function MensajeConversa({ x, palabras = null, alCompletar }: { x: Mensaj
 export const sinTecladoSinToque = (n: { userAgent: string; maxTouchPoints?: number }): boolean =>
   /iPhone|iPad|iPod/.test(n.userAgent) || (/Macintosh/.test(n.userAgent) && (n.maxTouchPoints ?? 0) > 1);
 
-export function CampoMontoConversa({ campo, ocupado, alEnviar, refTexto, enfocar }: { campo: ClaveDato; ocupado: boolean; alEnviar: (t: string) => void; refTexto: React.MutableRefObject<string>; enfocar: boolean }) {
+export function CampoMontoConversa({ campo, ocupado, alEnviar, refTexto, enfocar }: { campo: ClaveDato; ocupado: boolean; alEnviar: (t: string, guiado?: boolean) => void; refTexto: React.MutableRefObject<string>; enfocar: boolean }) {
   const g = MONTO_GUIADO[campo]!;
   const [valor, setValor] = useState("");
   const [modo, setModo] = useState<"num" | "abc">("num");
@@ -256,7 +263,7 @@ export function CampoMontoConversa({ campo, ocupado, alEnviar, refTexto, enfocar
   const lleno = modo === "num" ? numeroDelCampo(valor) != null : valor.trim().length >= 1;
   const enviar = () => {
     if (!lleno || ocupado) return;
-    alEnviar(modo === "num" ? textoDelMonto(valor, unidad) : valor.trim());
+    alEnviar(modo === "num" ? textoDelMonto(valor, unidad) : valor.trim(), modo === "num");
     setValor(""); refTexto.current = "";
   };
   return (
@@ -291,7 +298,7 @@ export const SIN_AUTOLLENADO = { autoComplete: "off", autoCorrect: "on", autoCap
 
 /** El campo: texto libre siempre (el código lee montos, lugares y dudas); con un monto abierto, el teclado numérico primero no: la
  *  persona escribe «30 millones» o «UF 700» igual que en el chat. */
-export function CampoConversa({ campo, ocupado, alEnviar, refTexto, enfocar = false }: { campo: ClaveDato | null; ocupado: boolean; alEnviar: (t: string) => void; refTexto: React.MutableRefObject<string>; enfocar?: boolean }) {
+export function CampoConversa({ campo, ocupado, alEnviar, refTexto, enfocar = false }: { campo: ClaveDato | null; ocupado: boolean; alEnviar: (t: string, guiado?: boolean) => void; refTexto: React.MutableRefObject<string>; enfocar?: boolean }) {
   if (campo && MONTO_GUIADO[campo]) return <CampoMontoConversa key={campo} campo={campo} ocupado={ocupado} alEnviar={alEnviar} refTexto={refTexto} enfocar={enfocar} />;
   return <CampoTexto campo={campo} ocupado={ocupado} alEnviar={alEnviar} refTexto={refTexto} />;
 }

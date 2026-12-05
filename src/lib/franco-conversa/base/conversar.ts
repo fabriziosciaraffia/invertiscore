@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { validarComando, type Comando } from "./comandos";
 import type { Decision } from "./decidir";
-import { estadoInicial, SUMADOS, type SumadoFirma, type ClaveDato, type EstadoConversacion, type Evento, type Opcion } from "./estado";
+import { estadoInicial, SUMADOS, MOTIVOS_HOJA_CUENTA, type MotivoHojaCuenta, type SumadoFirma, type ClaveDato, type EstadoConversacion, type Evento, type Opcion } from "./estado";
 import { lineaSupuestos, textoDe, type Parte } from "./plantillas";
 
 export const MAX_TEXTO_EVENTO = 300;
@@ -88,10 +88,11 @@ export function eventoValido(x: unknown): Evento | null {
   switch (x.tipo) {
     case "empezar": case "cuenta": return { tipo: x.tipo };
     case "firma": return { tipo: "firma", ...(esTxt(x.id, 80) && x.id ? { id: x.id } : {}), ...((SUMADOS as readonly unknown[]).includes(x.sumado) ? { sumado: x.sumado as SumadoFirma } : {}) };
-    case "dice": return typeof x.texto === "string" && x.texto.trim().length > 0 ? { tipo: "dice", texto: x.texto.slice(0, MAX_TEXTO_EVENTO) } : null;
+    case "dice": return typeof x.texto === "string" && x.texto.trim().length > 0 ? { tipo: "dice", texto: x.texto.slice(0, MAX_TEXTO_EVENTO), ...(x.guiado === true ? { guiado: true } : {}) } : null;
     case "toca": return esTxt(x.id, 120) && x.id ? { tipo: "toca", id: x.id } : null;
     case "abre": return esTxt(x.id, 80) && x.id ? { tipo: "abre", id: x.id } : null;
     case "abrio": return esTxt(x.id, 80) && x.id ? { tipo: "abrio", id: x.id } : null;
+    case "cerro": return x.hoja === "cuenta" ? { tipo: "cerro", hoja: "cuenta", ...(esTxt(x.id, 80) && x.id ? { id: x.id } : {}), ...((MOTIVOS_HOJA_CUENTA as readonly unknown[]).includes(x.motivo) ? { motivo: x.motivo as MotivoHojaCuenta } : {}) } : null;
     case "mapa": {
       const ev: Evento = { tipo: "mapa" };
       if (esTxt(x.lugar, 60)) ev.lugar = x.lugar;

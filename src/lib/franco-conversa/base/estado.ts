@@ -30,7 +30,7 @@ export type PreguntaAbierta =
   | { tipo: "aviso" }
   | { tipo: "consentimiento" }
   /** Un monto sin etiqueta que pisaría un dato ya dado (Familia 4, 04-dic-2026): «Entiendo UF 1.917 como tu pie, ¿es así?». */
-  | { tipo: "confirmar"; clave: "pie" | "renta"; valor: number };
+  | { tipo: "confirmar"; clave: "pie" | "renta" | "edad" | "deudas"; valor: number };
 
 export interface EstadoConversacion {
   v: 1;
@@ -80,6 +80,10 @@ export interface EstadoConversacion {
   largaDicha?: boolean;
   /** Las cifras que Franco dijo en sus dos últimos turnos (UF y pesos): repetirlas es un acuse, no un dato nuevo (Familia 4). */
   cifras?: number[];
+  /** Las UF que Franco dijo en su último turno con cifras en UF: «¿y eso en pesos?» las pasa a pesos con la UF del día (05-dic-2026). */
+  ufDichas?: number[];
+  /** Lo que Franco dijo en su último turno con texto (sin la duda): no lo repite tal cual en el siguiente (05-dic-2026). */
+  dichos?: string[];
   /** La vista (lugar, filtro y tope) donde ya ofreció el respaldo (R8): el reloj no lo repite en la misma vista. */
   respaldo?: string | null;
 }
@@ -101,7 +105,8 @@ export type SumadoFirma = (typeof SUMADOS)[number];
 
 export type Evento =
   | { tipo: "empezar" }
-  | { tipo: "dice"; texto: string }
+  /** `guiado`: lo escribió en el campo del monto en modo numérico (no pasa por el lector: el código lo lee tal cual). */
+  | { tipo: "dice"; texto: string; guiado?: boolean }
   | { tipo: "toca"; id: string }
   | { tipo: "mapa"; lugar?: string; filtro?: FiltroZona }
   | { tipo: "abre"; id: string }
@@ -111,7 +116,11 @@ export type Evento =
   | { tipo: "avanzar"; depto: { id: string; nuevo: boolean } }
   /** Firmó la orden desde la hoja de «Invertir con Franco» (lámina B): el depto y si quedó en Mis deptos. */
   | { tipo: "firma"; id?: string; sumado?: SumadoFirma }
+  /** Cerró la hoja de la cuenta sin crearla (✕, Escape, «Ahora no» o tocando afuera): el depto que la abrió y por qué se abrió. */
+  | { tipo: "cerro"; hoja: "cuenta"; id?: string; motivo?: MotivoHojaCuenta }
   | { tipo: "cuenta" };
+export const MOTIVOS_HOJA_CUENTA = ["ver", "aviso", "invertir"] as const;
+export type MotivoHojaCuenta = (typeof MOTIVOS_HOJA_CUENTA)[number];
 
 export const valorDe = <T extends string | number>(e: EstadoConversacion, k: ClaveDato): T | undefined => e.perfil[k]?.valor as T | undefined;
 export const tiene = (e: EstadoConversacion, k: ClaveDato) => e.perfil[k] != null;

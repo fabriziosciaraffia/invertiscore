@@ -8,7 +8,8 @@
 /** El lugar de una vista, para el círculo de la estación y el chip. Las coordenadas salen de la lista del repo, no del navegador. */
 export interface LugarVista { tipo: "estacion" | "comuna"; nombre: string; lat: number; lng: number; radioM: number | null }
 /** El filtro de la búsqueda: dormitorios (0 = estudio, 4 = 4 o más), que se paguen solos y un precio máximo. Estacionamiento no: no hay dato. */
-export interface FiltroZona { dormitorios?: number[]; solos?: boolean; maxUF?: number }
+/** `rindeMin`: que rindan más de ese % al año por arriendo, en bruto (el arriendo de un año sobre el precio publicado). */
+export interface FiltroZona { dormitorios?: number[]; solos?: boolean; maxUF?: number; rindeMin?: number }
 
 export const MAX_IDS_COMANDO = 3000;
 

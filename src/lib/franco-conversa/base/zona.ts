@@ -169,7 +169,8 @@ export function medirZona(universo: readonly Candidato[], lugar: Lugar | null, p
   const plazo = perfil?.plazo ?? 30;
   const pasa = (c: Candidato) => (!filtro.dormitorios?.length || filtro.dormitorios.includes(dormDe(c)))
     && (filtro.maxUF == null || c.precioUF <= filtro.maxUF)
-    && (!filtro.solos || (c.flujo[plazo] ?? -1) >= 0);
+    && (!filtro.solos || (c.flujo[plazo] ?? -1) >= 0)
+    && (filtro.rindeMin == null || (capRate(c, uf) ?? -1) * 100 > filtro.rindeMin);
   const enZona = universo.filter((c) => (!lugar || enLugar(c, lugar)) && pasa(c));
   const alcanzan = perfil ? enZona.filter((c) => c.comprar[perfil.plazo] && c.precioUF <= perfil.topeUF) : null;
   const mostrados = alcanzan ?? enZona;
@@ -253,7 +254,8 @@ export function etiquetaZona(l: Lugar | null, f: FiltroZona): string {
   const donde = !l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre}`;
   const solos = f.solos ? " que se pagan solos" : "";
   const max = f.maxUF != null ? ` bajo UF ${miles(f.maxUF)}` : "";
-  return `${dorm}${donde}${solos}${max}`.replace(/\s+/g, " ").trim();
+  const rinde = f.rindeMin != null ? ` que rinden más de ${String(f.rindeMin).replace(".", ",")} % en bruto` : "";
+  return `${dorm}${donde}${solos}${rinde}${max}`.replace(/\s+/g, " ").trim();
 }
 /** Solo el lugar: «cerca de Manquehue», «en Ñuñoa». */
 export const dondeDe = (l: Lugar | null) => (!l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre}`);

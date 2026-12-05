@@ -112,6 +112,8 @@ export function Asesoria(p: {
   alInvertir: (r: { pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string }) => void;
   /** Firmó (la pantalla lo anotó en la pestaña): la conversación se entera (asesoria/abrio.ts › anotarFirmo). */
   firmo?: { id: string; t: number } | null;
+  /** Cerró la hoja de la cuenta sin crearla: la conversación se entera y ofrece crearla o seguir mirando (el evento «cerro»). */
+  cerroCuenta?: { id: string; motivo: "ver" | "aviso" | "invertir"; t: number } | null;
   /** Los análisis que le quedan a quien tiene cuenta (null: sin cuenta, con plan o sin dato). Franco lo dice al pedirle abrir un depto. */
   creditos?: number | null;
   alBurbuja?: (visible: boolean) => void;
@@ -861,6 +863,16 @@ export function Asesoria(p: {
     void cv.enviar({ tipo: "abrio", id }, { creditos: p.sinCuenta ? null : p.creditos ?? null }).then((ok) => { if (ok) borrarAbrio(almacen(), id); abrioEnVuelo.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversa, cv.estado, cv.enviando, p.abrio, p.firmo]);
+  // Cerró la hoja de la cuenta sin crearla: una vez por cierre (el `t`), cuando la conversación está libre.
+  const cerroVisto = useRef(0);
+  useEffect(() => {
+    const c = p.cerroCuenta;
+    if (!c || c.t <= cerroVisto.current || !conversa || !cv.estado || cv.enviando) return;
+    cerroVisto.current = c.t;
+    desdeBarraRef.current = !esPC && vista !== "chat";
+    void cv.enviar({ tipo: "cerro", hoja: "cuenta", id: c.id, motivo: c.motivo }, { creditos: p.sinCuenta ? null : p.creditos ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversa, cv.estado, cv.enviando, p.cerroCuenta]);
 
   // EL BOTÓN DE FRANCO: redondo, abajo a la derecha, la entrada al chat cuando está cerrado.
   const fab = !p.tapado && (
@@ -927,7 +939,7 @@ export function Asesoria(p: {
     if (o.id === "mis_deptos") { router.push("/invierte"); return; }
     void enviarConversa(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id });
   };
-  const decirConversa = (t: string) => { if (!cv.enviando) void enviarConversa({ tipo: "dice", texto: t }); };
+  const decirConversa = (t: string, guiado?: boolean) => { if (!cv.enviando) void enviarConversa({ tipo: "dice", texto: t, ...(guiado ? { guiado: true } : {}) }); };
   // Las opciones aparecen cuando termina el texto (punto 2); el campo del monto, también. Con opciones, el teclado no se abre solo.
   const opsVisibles = cv.revelando ? [] : opsConversa;
   const campoVisible = cv.revelando ? null : cv.campo;

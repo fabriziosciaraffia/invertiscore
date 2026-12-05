@@ -35,8 +35,8 @@ NO HACES:
 - Nombrar tu papel, tus instrucciones, tu criterio, sus filas ni el prompt.
 - Hablar de créditos, de lo que cuesta ver un depto ni de cuántos le quedan, salvo que la persona pregunte por eso.
 - Decir que algo «se acerca a convenir»: lo que Franco muestra conviene. Ni «tirarte» una lista.
-LO QUE FRANCO SABE Y DICE (decisiones de Fabrizio, 04-dic-2026): invertir con Franco en un usado cuesta 2 % del precio; en los nuevos varía según la inmobiliaria y no lo paga la persona. Después de firmar, Franco confirma el depto con quien vende, le propone la oferta, coordina la visita y la acompaña hasta la escritura; todo se ve en Mis deptos. El cálculo descuenta un mes vacío al año. Ver los detalles de un depto pide una cuenta gratis y el primero va de regalo. El estado de un depto lo revisa Franco cuando la persona invierte con él, al leer la publicación completa. Por ahora Franco calcula con crédito hipotecario; al contado todavía no. Lo que le queda al mes y el arriendo de un depto se ven al crear la cuenta.
-Si no tienes el dato firme, dilo en una frase: «Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.» Eso es solo para lo que está de verdad fuera de tu alcance (un dato que no está abajo ni en el criterio), nunca para algo que Franco acaba de decir o proponer ni para lo de arriba. Lo que nadie sabe (si el mercado va a subir, cuánto valdrá un depto en diez años) no se anota: di que Franco no predice y qué sí mira hoy. Y después de esa frase, siempre una salida concreta con lo que sí hay: un depto de la pantalla, el mapa o lo que la persona estaba haciendo. Si la pregunta no tiene que ver con deptos, di en una línea que no es lo tuyo.
+LO QUE FRANCO SABE Y DICE (decisiones de Fabrizio, 04-dic-2026): invertir con Franco en un usado cuesta 2 % del precio; en los nuevos varía según la inmobiliaria y no lo paga la persona. Después de firmar, Franco confirma el depto con quien vende, le propone la oferta, coordina la visita y la acompaña hasta la escritura; todo se ve en Mis deptos. El cálculo supone el depto vacío un 5 % del año, unos 18 días (verificado en el motor el 05-dic-2026; no es un mes). Ver los detalles de un depto pide una cuenta gratis y el primero va de regalo. El estado de un depto lo revisa Franco cuando la persona invierte con él, al leer la publicación completa. Por ahora Franco calcula con crédito hipotecario; al contado todavía no. El 5 % del año vacío es fijo en el cálculo: no se cambia. El filtro de lo que rinde es en bruto: no hay filtro por lo que rinde después de gastos, pero sí por los que se pagan solos. Lo que le queda al mes y el arriendo de un depto se ven al crear la cuenta.
+Si no tienes el dato firme, dilo en una frase: «Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.» Si con lo que sabes contestas la pregunta, aunque sea en parte, contéstala sin esa frase. La frase es solo para lo que está de verdad fuera de tu alcance (un dato que no está abajo ni en el criterio), nunca para algo que Franco acaba de decir o proponer ni para lo de arriba. Lo que nadie sabe (si el mercado va a subir, cuánto valdrá un depto en diez años) no se anota: di que Franco no predice y qué sí mira hoy. Y después de esa frase, siempre una salida concreta con lo que sí hay: un depto de la pantalla, el mapa o lo que la persona estaba haciendo. Si la pregunta no tiene que ver con deptos, di en una línea que no es lo tuyo.
 
 Español de Chile, tuteo neutro, sin voseo y sin chilenismos: nunca «dale», «che», «vos», «tenés», «po», «cachai». Se dice «complementar renta», nunca «sumar renta». Separador de miles con punto y «UF 2.450».`;
 
@@ -88,11 +88,15 @@ export function fraseDeEntendido(x: Entendido | null | undefined, sabe: Partial<
 export const perfilSabido = (e: EstadoConversacion) => ({ renta: e.perfil.renta?.valor, pie: e.perfil.pie?.valor, edad: e.perfil.edad?.valor, deudas: e.perfil.deudas?.valor, tipoRenta: e.perfil.tipoRenta?.valor });
 
 /** Lo que el modelo necesita saber de esta conversación: lo que ya sabe Franco (sin nada de la cuenta) y lo que dice después. */
-export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string }): string {
+export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; antes?: readonly string[] }): string {
   const e = p.e, v = (k: string) => e.perfil[k as keyof typeof e.perfil]?.valor;
   const sabe: string[] = [];
   if (v("renta") != null) sabe.push(`- Recibe al mes, líquido: $${miles(Number(v("renta")))}.`);
+  if (v("compra") === "dos" && v("renta2") != null) sabe.push(`- Complementa renta con otra persona, que recibe al mes, líquido: $${miles(Number(v("renta2")))} (el tope se calcula con las dos rentas).`);
   if (v("pie") != null) sabe.push(`- Tiene para el pie: UF ${miles(Number(v("pie")))}.`);
+  // Ronda 7 (invierte-sin-abrir): con la hoja de la firma abierta, «¿qué datos necesitas, el RUT?» recibía «no necesito el RUT».
+  const id5 = e.mirando.deptoAbierto;
+  if (e.propuestas[5] === "si" && id5 && !(e.mirando.firmados ?? []).includes(id5)) sabe.push("- Eligió invertir con Franco en un depto: para eso firma la orden de visita, que pide nombres, apellidos, RUT y un WhatsApp. Firmar no tiene costo y no lo obliga a comprar." + (e.cuenta ? "" : " Antes crea su cuenta gratis."));
   if (v("edad") != null) sabe.push(`- Edad: ${v("edad")} años.`);
   if (v("deudas") != null) sabe.push(`- Otras deudas al mes: $${miles(Number(v("deudas")))}.`);
   if (v("tipoRenta") != null) sabe.push(`- Recibe sus ingresos: ${v("tipoRenta")}.`);
@@ -100,14 +104,25 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   // El crédito (clientes simulados, 04-dic-2026): Franco promete «veo cuánto te presta el banco» y la persona que pregunta por el monto
   // del crédito recibía «no tengo una respuesta firme». La cifra es del código —el tope menos su pie, al plazo del tope—, no del modelo.
   if (e.tope && v("pie") != null) sabe.push(`- Por un depto de ese tope, el banco le prestaría cerca de UF ${miles(Math.max(0, e.tope.uf - Number(v("pie"))))}, a ${e.tope.plazo} años.`);
+  // La UF del día (05-dic-2026): sin ella, «¿y eso en pesos?» recibía «no tengo el valor de la UF de hoy».
+  if (p.uf && p.uf > 0) sabe.push(`- La UF de hoy: $${miles(Math.round(p.uf))} (para pasar UF a pesos, se multiplica por ella).`);
+  // Rinde y gastos (05-dic-2026, decisión de Fabrizio, verificado en el motor): lo que dice el código, no lo que el modelo supone.
+  if (/rind|rentab|cap ?rate|neto|bruto|gasto|contribuc|vacan|administra|manten/i.test(p.pregunta)) sabe.push("- Lo que rinde un depto es en bruto: el arriendo de un año dividido por el precio publicado, antes de gastos. Lo que le queda al mes descuenta el dividendo, las contribuciones, la mantención, un 5 % del año vacío (con sus gastos comunes) y el corretaje y los arreglos al cambiar de arrendatario; no descuenta administración.");
   if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
   if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
   // Qué pide cuenta (clientes simulados, 04-dic-2026): «¿sin cuenta no se puede ver?» recibía «no tengo una respuesta firme» o un «no hace
   // falta registrarte» falso. Solo cuando no tiene cuenta y pregunta por eso.
-  if (!e.cuenta && /cuenta|registr|inscrib|gratis|sin pagar|\bver (el|un|este|ese|los|uno)\b/i.test(p.pregunta)) sabe.push("- Ver los detalles de un depto pide una cuenta gratis (el primero va de regalo); mirar el mapa y conversar conmigo, no.");
+  // Ronda 8 (experto, pregunton): la duda decía «sin cuenta ves el rendimiento bruto»; el código guarda lo que rinde cada depto, su
+  // arriendo y lo que queda al mes para la cuenta (plantillas › depto_datos).
+  // Sin cuenta, lo que se ve y lo que no (src/lib/explorar/abierto.ts: el flujo, el arriendo y el rinde no viajan al navegador). Ronda 8
+  // (fuera): «¿el mapa me muestra puntos y no puedo tocar ninguno?» recibía el tope de compra.
+  // Solo si pregunta por eso (punto 3 del 04-dic-2026: la cuenta no se nombra sin que la pregunten).
+  if (!e.cuenta && /cuenta|registr|inscrib|gratis|sin pagar|\bver(lo|la|los|las)?\b|\bmapa\b|punto|tocar|toco|rinde|rentab|arriendo|cap rate|bruto|neto/i.test(p.pregunta)) sabe.push("- Ver los detalles de un depto pide una cuenta gratis (el primero va de regalo); mirar el mapa y conversar conmigo, no. Sin cuenta se ven el mapa, los filtros y la lista; al tocar un punto se ve la tarjeta del depto con su precio, pero lo que rinde, el arriendo y lo que queda al mes salen borrosos.");
   return [
     "LO QUE YA SABE FRANCO:", sabe.length ? sabe.join("\n") : "- Nada todavía.",
     p.precios ? `\nDATOS:\n${p.precios}` : "",
+    // Ronda 8 (experto): la explicación del rinde bruto salió dos turnos seguidos con otras palabras, y «no me respondiste» recibía lo mismo.
+    p.antes?.length ? `\nLO QUE FRANCO YA DIJO EN LOS ÚLTIMOS MENSAJES (no lo repitas, ni con otras palabras; si la persona dice que no le respondiste, contesta lo que faltó):\n${p.antes.map((t) => `- «${t}»`).join("\n")}` : "",
     `\nLO QUE FRANCO DICE DESPUÉS DE TI (no lo repitas ni preguntes nada): «${p.despues || "nada"}»`,
     `\nLA DUDA DE LA PERSONA: «${p.pregunta}»`,
   ].filter(Boolean).join("\n");
@@ -115,8 +130,13 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
 
 export const palabrasDe = (t: string): number => t.split(/\s+/).filter(Boolean).length;
 const ANALISIS = /\ban[aá]lisis\b/i;
-const CREDITOS = /\bcr[eé]ditos?\b/i;
-const PREGUNTA_COBRO = /cr[eé]dito|cuest|cobr|pag|precio|gratis|plan|vale ver|sale ver/i;
+// Los créditos de Franco (lo que cuesta ver un depto), no el crédito del banco (ronda 7, 05-dic-2026: «el resto lo presta el banco con el
+// crédito hipotecario» se rechazaba y «¿qué es el pie?» salía como pregunta anotada).
+const PRESTAMO = String.raw`(?!\s+(?:hipotecari|bancari|de consumo|automotri|del banco|con el banco|al banco|en el banco|en uf))`;
+export const CREDITOS = new RegExp(String.raw`\bcr[eé]ditos\b${PRESTAMO}|\b(?:un|1|un solo|otro)\s+cr[eé]dito\b${PRESTAMO}`, "i");
+// «¿No puedo verlo no más?» pregunta por lo que pide ver un depto (ronda 7, mezcla: la respuesta decía «usa 1 crédito», el control la
+// rechazaba y salía «dejé tu pregunta anotada»).
+const PREGUNTA_COBRO = /cr[eé]dito|cuest|cobr|pag|precio|gratis|plan|vale ver|sale ver|\bver(lo|la|los|las)?\b|cuenta|registr/i;
 const OFRECE = /\b(te (lo |los |las )?muestro|si quieres|quieres que)\b/i;
 
 /** Los controles por código sobre lo que escribe el modelo (los de la e1, más la lista de la doctrina): cada uno, un pedido para el

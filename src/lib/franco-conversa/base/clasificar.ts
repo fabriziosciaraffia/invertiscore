@@ -25,7 +25,7 @@ export interface Clasificacion {
   /** Repitió una cifra que Franco acaba de decir (Familia 4): un acuse, no un dato nuevo. La cifra, escrita. */
   eco?: string;
   /** Un monto sin etiqueta que pisaría un dato ya dado (Familia 4): se confirma antes. */
-  confirmar?: { clave: "pie" | "renta"; valor: number };
+  confirmar?: { clave: "pie" | "renta" | "edad" | "deudas"; valor: number };
   /** Nombró dos zonas a la vez («Santiago centro o Ñuñoa»; Familia 2): la segunda va en un botón. */
   otroLugar?: string;
   /** Habló de un barrio (corrección 2 de la pasada del 03-dic-2026): uno conocido, con su estación y su comuna, o uno que no conoce. */
@@ -59,11 +59,13 @@ export interface Clasificacion {
   verTodos?: boolean;
   /** Pregunta por uno de sus 3 («háblame del 1», «y el 2 qué tal») o por cuál gana en algo («cuál tiene mejor flujo»; punto 5). */
   sobreTres?: { n: number } | { criterio: CriterioTres };
+  /** «¿Cuál es el más barato de esos 53?» sin sus 3 en pantalla: el más barato de lo que muestra el mapa (ronda 7, 05-dic-2026). */
+  masBarato?: true;
   duda?: { texto: string; sobre: ClaveDato | null };
 }
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2" | "recomienda";
-export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo";
-export type TemaDepto = "dividendo" | "mes" | "arriendo" | "ficha" | "estado" | "porque";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos";
+export type TemaDepto = "dividendo" | "mes" | "arriendo" | "rinde" | "ficha" | "estado" | "porque";
 
 // ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
 const T_COMISION = /\bcomision\b|cuanto cobra[sn]?\b|\bcobra[sn]? algo|(sale|saldria|cuesta|costaria) (todo )?con franco|(hay|tengo) que pagar (algo|a franco)|cuanto (ganas|gana franco)/;
@@ -76,6 +78,19 @@ const T_FIRMA_COSTO = /\bfirma\w*\b[^.]*\b(cuesta|cobra\w*|pagar|pago|gratis|val
 const T_VACANCIA = /vacancia|mes(es)? vaci|desocupad|sin arrendatario/;
 const T_CUENTA = /(tengo|hay|necesito|debo) que (crear|hacer|abrir|tener) (una |la )?cuenta|necesito (una |la )?cuenta|(pide|piden|requiere) (una |la )?cuenta|sin (crear (una |la )?)?cuenta|crear (una |la )?cuenta si o si|pide (una )?cuenta|sin registrarme|tengo que registrarme/;
 const T_ESTADO = /\b(en que estado|que estado|estado (del|de ese|de este|de el) depto|como esta (el|ese|este) depto|remodelad\w*|terminaciones)\b/;
+// Pide pasar UF a pesos (clientes simulados, ronda 6: «¿y eso en pesos cuánto sería?» recibía «no tengo el valor de la UF de hoy»):
+// «en pesos», «a pesos», «cuántos pesos», «en plata», con algo que lo vuelva pedido (cuánto, una pregunta, pásalo, equivale, serían).
+// «Lo tengo en pesos» o «gano 2 millones de pesos» no lo piden.
+const T_CERO = /\b(?:sale|salen|muestra|muestran|aparece|aparecen|hay)\b.{0,25}\b(?:0|cero|nada|ninguno?)\b|\bno (?:me )?(?:sale|salen|aparece|aparecen|muestra)\w* nada\b|\bmapa (?:esta )?vacio\b|\bpor que (?:no hay|no sale|no aparece|0|cero)\b/;
+/** Lo que queda de una pregunta al quitarle el lugar, si no dice nada más que el lugar. */
+export const SOLO_LUGAR = /^(?:\s|\b(?:bueno|ya|ok|oye|y|pero|entonces|en|por|cerca|de|del|la|el|metro|estacion|comuna|que tal|como|esta|es|sector|zona)\b)*$/;
+const T_PESOS = /\b(en|a) pesos\b|\bcuantos pesos\b|\ben plata\b/;
+const T_PESOS_PIDE = /\bcuanto\b|\?|\bpasa(me|lo|las|los|r)?\b|\bconvert\w*|\bequival\w*|\bserian?\b|\bson como\b|\bcomo cuanto\b/;
+// Rinde en bruto y qué gastos descuenta el flujo (05-dic-2026, decisión de Fabrizio): «¿el cap rate es neto o bruto?», «¿qué gastos
+// considera?», «¿incluye las contribuciones?».
+const T_RINDE = /\b(neto o bruto|bruto o neto)\b|\b(rinde|cap ?rate|rentabilidad)\b.*\b(neto|bruto|antes de gastos|despues de gastos)\b|\bcomo (calculas|sacas|se calcula) (el |la |lo que )?(rinde|cap ?rate|rentabilidad)/;
+// «¿Cuánto cuestan las contribuciones?» no es esto (no pregunta qué descuenta el cálculo): va a la duda.
+const T_GASTOS = /\b(que|cuales) gastos\b|\b(incluye|considera|descuenta|contempla)\w*\b.*\b(gastos|contribuciones)\b|\b(gastos|contribuciones)\b.*\b(incluye|considera|descuenta|contempla)\w*/;
 function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   const out: TemaGeneral[] = [];
   if (T_COMISION.test(t)) out.push("comision");
@@ -83,13 +98,18 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   if (T_VACANCIA.test(t)) out.push("vacancia");
   if (T_CUENTA.test(t)) out.push("cuenta");
   if (T_ESTADO.test(t)) out.push("estado");
+  if (T_PESOS.test(t) && T_PESOS_PIDE.test(t)) out.push("pesos");
+  if (T_RINDE.test(t)) out.push("rinde");
+  if (T_GASTOS.test(t)) out.push("gastos");
   if (T_FIRMA_COSTO.test(t)) { out.push("firma_costo"); const i = out.indexOf("comision"); if (i >= 0) out.splice(i, 1); }
   return out;
 }
 const TD_DIVIDENDO = /\bdividendo/;
-const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pagar|pondria|pongo|poner|deja|dejaria|pide|pediria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b/;
+const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pagar|pondria|pongo|poner|deja|dejaria|pide|pediria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b|\bcubre\b.*\bdividendo\b|\bdividendo\b.*\bcubre\b|\bse paga solo\b|\b(?:sale|salir|saldria|pongo|poner|pondria) plata\b|\bqueda plata\b/;
 // «¿Y el arriendo cuánto saldría?», «¿cuánto se arrienda?» (clientes simulados, ronda 4): el arriendo de un depto, con la cuenta.
-const TD_ARRIENDO = /\barriendo\b.*\b(cuanto|sale|saldria|daria|seria)\b|\b(cuanto|en cuanto) (se )?(arrienda|arrendaria)\b|cuanto (me )?(da|daria) de arriendo|cuanto arriendo|arriendo (saca|da|daria|genera)/;
+const TD_ARRIENDO = /\barriendo\b.*\b(cuanto|sale|saldria|daria|seria)\b|\b(cuanto|en cuanto) (se )?(arrienda|arrendaria)\b|cuanto (me )?(da|daria) de arriendo|cuanto arriendo|arriendo (saca|da|daria|genera)|cuanto (es|seria|sale|saldria) (el|su) arriendo/;
+// «¿Cuánto rinde el 1?», «¿qué rentabilidad tiene?», «¿y el cap rate?»: lo que rinde ese depto, en bruto.
+const TD_RINDE = /\bcuanto rinde\b|\bque rinde\b|\brentabilidad\b|\bcap ?rate\b|\bretorno\b/;
 const TD_FICHA = /cuantos metros|\bm2\b|metros cuadrados|\btamano\b|que tan grande|cuantos dorm\w*|cuantas piezas|\bcomo es\b/;
 const TD_PORQUE = /por ?que conviene|por ?que (lo )?(elegiste|escogiste)|que tiene de bueno/;
 function temasDepto(t: string): TemaDepto[] {
@@ -98,6 +118,7 @@ function temasDepto(t: string): TemaDepto[] {
   if (TD_DIVIDENDO.test(t)) out.push("dividendo");
   if (TD_MES.test(t) && !T_COMISION.test(t)) out.push("mes");
   if (TD_ARRIENDO.test(t)) out.push("arriendo");
+  if (TD_RINDE.test(t)) out.push("rinde");
   if (T_ESTADO.test(t)) out.push("estado");
   if (TD_PORQUE.test(t)) out.push("porque");
   return out;
@@ -267,7 +288,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     const comparaTres = e.mirando.tres.length > 0 && !!criterioTres(sinPunt);
     if (porNombre || (ntd && td.length) || (!comparaTres && hayDepto && td.length && (DEMOSTRATIVO.test(sinPunt) || td.some((x) => x !== "ficha") || !!e.mirando.deptoAbierto))) {
       out.sobreDepto = { ...(porNombre ? { id: porNombre } : ntd ? { n: NUM_TRES[ntd[1].replace("numero ", "")] } : {}), temas: td };
-      const tg = temasGenerales(sinPunt, e).filter((x) => !(x === "estado" && td.includes("estado")) && !(x === "cuenta" && td.includes("mes") && !e.cuenta));
+      const tg = temasGenerales(sinPunt, e).filter((x) => !(x === "estado" && td.includes("estado")) && !(x === "cuenta" && (td.includes("mes") || td.includes("arriendo") || td.includes("rinde")) && !e.cuenta));
       if (tg.length) out.temas = tg;
       return out;
     }
@@ -278,7 +299,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     if (nt) { out.sobreTres = { n: NUM_TRES[nt[1].replace("numero ", "")] }; return out; }
     const cr = criterioTres(sinPunt);
     if (cr) { out.sobreTres = { criterio: cr }; return out; }
-  }
+  } else if ((e.mirando.lugar || e.peldano >= 2) && /\bcual\b/.test(sinPunt) && /mas barato|menor precio|cuesta menos|vale menos|mas economico/.test(sinPunt)) { out.masBarato = true; return out; }
   const abierta = e.preguntaAbierta;
   const esperaSiNo = abierta != null && abierta.tipo !== "dato" && abierta.tipo !== "aclarar";
   // 2 · Sí, no y cierre (frases cortas).
@@ -336,6 +357,13 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     const mxN = mx ? Number(mx[2].replace(/\.+$/, "").replace(/\./g, "")) : 0;
     const topePrecio = !!mx && (/uf/.test(limpia) || (/\b(depto|deptos|departamento|muestra\w*|precio|cuesten|valgan)\b/.test(limpia) && mxN >= 500 && mxN <= 20000));
     if (topePrecio) { out.filtro = { ...out.filtro, maxUF: Number(mx![2].replace(/\.+$/, "").replace(/\./g, "")) }; usada = true; }
+    // Que rindan más de X % (05-dic-2026, decisión de Fabrizio): el piso de rinde, en bruto, va como filtro del mapa. Con los decimales
+    // («5,5 %»), así que se lee del texto con su puntuación.
+    const cn = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    const rm = cn.match(/\b(?:rind\w*|rentab\w*|cap ?rate|retorno)\b[^0-9%]{0,30}?\b(?:mas de|sobre|mayor(?:es)? (?:a|que|de)|al menos|minimo(?: de)?|arriba de|por encima de|desde)\s*(?:un |el )?(\d{1,2}(?:[.,]\d)?)\s*(?:%|por ?ciento)/)
+      ?? cn.match(/\b(?:mas de|sobre|mayor(?:es)? (?:a|que|de)|al menos|arriba de|desde)\s*(?:un |el )?(\d{1,2}(?:[.,]\d)?)\s*(?:%|por ?ciento)\s*(?:de |al ano |anual )?(?:rentab\w*|rinde|retorno|cap ?rate|por arriendo)/);
+    const rmV = rm ? Number(rm[1].replace(",", ".")) : 0;
+    if (rm && rmV >= 1 && rmV <= 20) { out.filtro = { ...out.filtro, rindeMin: rmV }; usada = true; }
     // Una cláusula que es solo un filtro («que se paguen solos», «¿y si quito lo de 2 dormitorios?») no es una duda aunque empiece como
     // pregunta: el filtro es la respuesta. Tampoco «¿no me muestras los otros?» dicho junto a ese filtro.
     const soloFiltro = usada && !bl?.lugar && !out.barrio;
@@ -343,11 +371,17 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     if (pideVerOtros) continue;
     const sd = limpia.match(SIN_DATO);
     if (sd) { out.sinDato = sd[1].replace(/s$/, ""); usada = true; }
+    // «¿Por qué el mapa me sale con 0?», «¿en Tobalaba no hay nada?» (ronda 7, 05-dic-2026: iba a la duda y salía «dejé tu pregunta
+    // anotada»): lo contesta el código con el lugar que se mira, con el conteo y el precio típico de la zona.
+    if (T_CERO.test(limpia) && e.mirando.lugar && (out.lugar || /\b(mapa|deptos?)\b/.test(limpia))) { out.lugar = out.lugar ?? e.mirando.lugar; out.preguntaZona = "cuantos"; continue; }
     if (esPregunta && (out.lugar || usada)) {
       if (/cuest|precio|vale|valen|cobran/.test(limpia)) { out.preguntaZona = "precio"; continue; }
       if (/rinde|rentab|renta el|arriend/.test(limpia)) { out.preguntaZona = "rinde"; continue; }
       if (/cuantos|hay/.test(limpia)) { out.preguntaZona = "cuantos"; continue; }
     }
+    // «¿Y en Maipú?», «bueno, ¿y cerca del metro Tobalaba?» (ronda 8, fuera: iba también a la duda, que decía «para Maipú no tengo cifras
+    // firmes» antes de que el código mostrara Maipú): una pregunta que solo nombra un lugar la contesta el mapa.
+    if (esPregunta && bl?.lugar && SOLO_LUGAR.test(limpia.replace(normal(bl.lugar.nombre), " "))) continue;
     // Un monto con su palabra dentro de una pregunta también es un dato (clientes simulados, 04-dic-2026): «¿con 2 millones al mes y 20
     // palos de pie me alcanza algo?» perdía el pie. Lo hipotético («¿y si tuviera 30 de pie?») sigue siendo solo una pregunta.
     const datoEnPregunta = esPregunta && !!montoEn(c.toLowerCase()) && /\b(pie|gano|ganamos|recibo|sueldo|liquido|al mes)\b/.test(limpia) && !/\bsi (tuviera|tuviese|junto|juntara|ahorro|ahorrara|ganara|subo)\b/.test(limpia);
@@ -472,6 +506,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     if (!usada && /^((ya|ok|bueno|listo|dale) )*(me convenciste|entiendo|entendido|tiene sentido|ya veo|jaj\w*|jej\w*)( (jaj\w*|jej\w*))?$/.test(limpia)) continue;
     if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia) && !esPregunta) out.duda = sumarDuda(out.duda, c0, limpia);
   }
+  // «¿Y eso en pesos cuánto sería? el préstamo»: el resto corto sin pregunta es a qué se refiere la conversión, no otra duda.
+  if (out.temas?.includes("pesos") && out.duda && !/\?/.test(out.duda.texto) && out.duda.texto.trim().split(/\s+/).length <= 4) delete out.duda;
   // «Ya ok, 1.917 UF entonces. Gracias»: con nada más que el acuse y el gracias, es un cierre.
   if (gracias && !out.duda && !Object.keys(out.datos).length && !out.lugar && !out.filtro && !out.temas && !out.confirmar && !out.ambiguo) out.cierre = true;
   // Salir de la zona no es una duda, y «en Santiago» ahí es toda la ciudad, no la comuna.

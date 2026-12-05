@@ -22,9 +22,11 @@ import { metroCercano } from "@/lib/explorar/lugar";
 import { cuota, piePctDe, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
 import type { Comando, FiltroZona } from "./comandos";
 import { clasificar, type Clasificacion, type CriterioTres, type TemaDepto } from "./clasificar";
-import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma } from "./estado";
+import { clasificacionDeFicha } from "./lectura";
+import type { Ficha } from "./ficha";
+import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma, type MotivoHojaCuenta } from "./estado";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./puertas";
-import { cifrasDeTextos, miles, pct, textoDe, type IdPlantilla, type Parte } from "./plantillas";
+import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
 import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
 import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type PerfilZona, type Zona } from "./zona";
@@ -32,7 +34,9 @@ import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, do
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
 /** `creditos`: los análisis que le quedan a quien tiene cuenta (los manda la pantalla); null o ausente si no se sabe o tiene plan. */
-export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number; nuevos?: ReadonlyArray<Pick<Candidato, "lat" | "lng" | "comuna">>; creditos?: number | null }
+export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number; nuevos?: ReadonlyArray<Pick<Candidato, "lat" | "lng" | "comuna">>; creditos?: number | null;
+  /** La ficha del lector para la frase de este turno (la pone SOLO el servidor; 05-dic-2026). Sin ella, leen las reglas. */
+  ficha?: Ficha | null }
 export interface Decision {
   partes: Parte[];
   opciones: Opcion[];
@@ -52,10 +56,12 @@ class B {
   acciones: Comando[] = [];
   campo: ClaveDato | null = null;
   clasificacion: Clasificacion | null = null;
+  /** Los datos de un tema que los necesita (el de pasar UF a pesos): `temas` los pone en su parte. */
+  datosTema: Record<string, Record<string, unknown>> = {};
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["pocos_abrir", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma"]);
+const PASO = new Set<string>(["pocos_abrir", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto"]);
 
 const SI_NO = (si: string, no: string, idSi = "si"): Opcion[] => [{ id: idSi, texto: si, valor: "si" }, { id: "no", texto: no, valor: "no" }];
 const TXT_TIPO: Record<TipoRenta, string> = { contrato: "con contrato", boletas: "con boletas", ambas: "con contrato y boletas" };
@@ -82,7 +88,7 @@ const NOMBRE_DATO: Partial<Record<ClaveDato, string>> = { renta: "renta", pie: "
 const OPC_TRAS_FIRMA: Opcion[] = [{ id: "mis_deptos", texto: "Ver Mis deptos" }, { id: "seguir", texto: "Seguir mirando" }];
 /** La hoja de la cuenta (tras «Sí, avísame»): si la cierra, «Crear mi cuenta» la vuelve a abrir. */
 const OPC_CUENTA_AVISO: Opcion[] = [{ id: "cuenta:aviso", texto: "Crear mi cuenta" }, { id: "seguir", texto: "Seguir mirando" }];
-const valorTxt = (k: "pie" | "renta", v: number) => (k === "pie" ? `UF ${miles(v)}` : `$${miles(v)}`);
+const valorTxt = (k: "pie" | "renta" | "edad" | "deudas", v: number) => (k === "pie" ? `UF ${miles(v)}` : k === "edad" ? `${v} años` : `$${miles(v)}`);
 
 function perfilTope(e: EstadoConversacion): PerfilTope {
   const fin = valorDe<string>(e, "financiamiento");
@@ -98,7 +104,7 @@ const verZona = (e: EstadoConversacion, ctx: Ctx, lugar = e.mirando.lugar, filtr
 const hayVista = (e: EstadoConversacion) => e.mirando.lugar != null || Object.keys(e.mirando.filtro).length > 0;
 const filtroTxt = (f: FiltroZona) => etiquetaZona(null, f).replace(/ ?en todo el mapa ?/, " ").replace(/\s+/g, " ").trim();
 /** El filtro que va en el conteo de la zona: «de 2 dormitorios», que se pagan solos, bajo UF X. */
-const filtroDelConteo = (f: FiltroZona) => ({ dorm: f.dormitorios?.length ? etiquetaZona(null, { dormitorios: f.dormitorios }).replace(/ ?en todo el mapa ?/, "").trim() : null, solos: !!f.solos, maxUF: f.maxUF ?? null });
+const filtroDelConteo = (f: FiltroZona) => ({ dorm: f.dormitorios?.length ? etiquetaZona(null, { dormitorios: f.dormitorios }).replace(/ ?en todo el mapa ?/, "").trim() : null, solos: !!f.solos, maxUF: f.maxUF ?? null, rindeMin: f.rindeMin ?? null });
 const subir = (e: EstadoConversacion, p: Peldano) => { e.peldano = p; if (p > e.peldanoMax) e.peldanoMax = p; };
 function abrir(e: EstadoConversacion, b: B, pa: PreguntaAbierta | null, opciones: Opcion[] = [], campo: ClaveDato | null = null) {
   e.preguntaAbierta = pa; b.opciones = opciones; b.campo = campo;
@@ -146,6 +152,11 @@ function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasific
   b.acciones.push(comandoMostrar(z));
   const donde = dondeDe(z.lugar);
   if (o.alternativa) b.di("mostrar_alcanzan_alt", { n: nDe(z) });
+  // EL NÚMERO DEL MENSAJE ES EL DEL MAPA (05-dic-2026, encargo de Fabrizio: «cerca de Tobalaba convienen 4» con 3 en el mapa, y «convienen
+  // 12» con 0). Con tope, el mapa muestra los que le alcanzan (`comandoMostrar` › `ids`); al preguntar por la zona, Franco decía todos los
+  // que convienen ahí, sin tope. Ahora dice los mismos que el mapa, también cuando no le alcanza ninguno (el mapa muestra 0 y la persona
+  // preguntaba «¿no hay nada?»). Si el paso de después ya dice el conteo, aquí va solo el precio típico (`unConteo`).
+  else if (o.pregunta && z.leAlcanzan != null) b.di("mostrar_zona_precio", { alcanzan: true, donde: etiquetaZona(z.lugar, z.filtro), lugar: donde, n: z.leAlcanzan, precio: z.precioMedianoUF, rinde: z.rindePct });
   else if (o.pregunta) b.di("mostrar_zona_precio", { donde, n: z.convienen, precio: z.precioMedianoUF, rinde: z.rindePct, ...filtroDelConteo(z.filtro) });
   else if (z.leAlcanzan != null && z.leAlcanzan > 0) b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n: z.leAlcanzan });
   else if (z.leAlcanzan != null) { /* le alcanzan 0: lo dice el paso (R7) */ }
@@ -276,6 +287,17 @@ function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): vo
   if (e.tope && e.respaldo !== k) respaldo(e, b, ctx);
 }
 const claveVista = (e: EstadoConversacion) => JSON.stringify([e.mirando.lugar?.nombre ?? null, e.mirando.filtro, e.tope?.uf ?? null]);
+/** «¿Cuál es el más barato de esos 53?» (ronda 7, 05-dic-2026: salía «dejé tu pregunta anotada»): el más barato de lo que muestra el mapa,
+ *  con su nombre y su precio, y las dos puertas para ese depto. Lo que ya rechazó no sale. */
+function elMasBarato(e: EstadoConversacion, b: B, ctx: Ctx): void {
+  const z = verZona(e, ctx);
+  const pool = z.mostrados.filter((x) => !rechazado(e, x.id));
+  if (!pool.length) { mostrar(e, b, ctx, { pregunta: "cuantos" }); return; }
+  const c = pool.reduce((a, x) => (x.precioUF < a.precioUF ? x : a));
+  e.respaldo = claveVista(e);
+  b.di("el_mas_barato", { n: nDe(z), donde: dondeDe(z.lugar), nombre: nombreDelDepto(c), m2: c.m2 ?? null, precio: c.precioUF });
+  abrir(e, b, { tipo: "propuesta", peldano: 4, id: c.id }, puertas(e, ctx, c.id));
+}
 /** R8 · EL RESPALDO: la decisión no tenía paso. Con tope y algo que le alcanza: abrir el que Franco miraría, o quitar el filtro. Con
  *  tope y nada: «Dónde me alcanza». Sin tope: la renta (o, si dijo que no a dar datos, dónde buscar). */
 function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
@@ -352,7 +374,8 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
   if (pend && e.tope) { avanzar(e, b, ctx, pend); return; }
   // «Prefiero no decirlo» y después «solo quiero ver el mapa» (clientes simulados, ronda 5): el guion volvía a pedir la renta. Un no al dato
   // vale también en el guion: el mapa, y el botón para cuando quiera.
-  if (!e.tope && e.noAlDato) { if (!b.partes.length) b.di("mapa_libre"); abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]); return; }
+  // Ronda 7 (dice-no): con el botón ya a la vista, «solo quiero mirar» no vuelve a ofrecer lo mismo.
+  if (!e.tope && e.noAlDato) { if (!b.partes.length) b.di("mapa_libre", { yaOfrecido: e.opciones.some((o) => o.id === "tope") }); abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]); return; }
   if (e.modo === "guion") { pasoGuion(e, b, ctx); return; }
   // Ya le mostró algo (aunque sea todo el mapa): esa es la vista.
   const vista = hayVista(e) || e.peldano >= 2;
@@ -431,7 +454,11 @@ function pedirCompra(e: EstadoConversacion, b: B): boolean {
 /** Sin pie (punto 4 de las correcciones, 03-dic-2026): los usados piden el pie al contado. Los nuevos con pie en cuotas de la vista,
  *  si hay; si no, la comuna con más; si no hay en ninguna, lo dice y deja el pie abierto. Nunca un aviso para después. */
 function sinPie(e: EstadoConversacion, b: B, ctx: Ctx) {
-  const nuevos = ctx.nuevos ?? [];
+  // Los nuevos se ofrecen una vez (ronda 7, sin-pie: «Ahora no» o «quiero un usado» volvía a recibir los mismos nuevos). Después, con
+  // cuánto pie le alcanza un usado.
+  const yaNuevos = e.ofrecido?.["sinpie:nuevos"] != null;
+  const nuevos = yaNuevos ? [] : ctx.nuevos ?? [];
+  if (nuevos.length) e.ofrecido = { ...(e.ofrecido ?? {}), "sinpie:nuevos": "si" };
   const lugar = e.mirando.lugar;
   const aqui = nuevos.filter((c) => !lugar || enLugar(c, lugar)).length;
   if (aqui > 0) {
@@ -451,11 +478,11 @@ function sinPie(e: EstadoConversacion, b: B, ctx: Ctx) {
   if (!tiene(e, "renta")) { b.di("sin_pie_renta"); abrir(e, b, { tipo: "dato", clave: "renta" }, [], "renta"); return; }
   const m = pieMinimo(e, ctx);
   if (m) {
-    b.di("sin_pie_minimo", { uf: m.uf, n: m.n, donde: m.donde, pesos: Math.round((m.uf * ctx.uf) / 100_000) * 100_000 });
+    b.di("sin_pie_minimo", { yaNuevos, tras: b.partes.some((x) => x.p === "duda"), uf: m.uf, n: m.n, donde: m.donde, pesos: Math.round((m.uf * ctx.uf) / 100_000) * 100_000 });
     abrir(e, b, { tipo: "dato", clave: "pie" }, [{ id: `pie:UF:${m.uf}`, texto: `Sí, UF ${miles(m.uf)}` }, { id: "pie:otro", texto: "Otro monto" }], "pie");
     return;
   }
-  b.di("sin_pie");
+  b.di("sin_pie", { yaNuevos });
   abrir(e, b, { tipo: "dato", clave: "pie" }, [], "pie");
 }
 /** El pie más chico (de a UF 50, hasta UF 3.000) con que le alcanza al menos uno de lo que mira; si en lo que mira no hay, en todo el mapa. */
@@ -484,6 +511,9 @@ function siguienteGuion(e: EstadoConversacion): ClaveDato | null {
 function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
   if (b.tienePaso()) return;
   const k = siguienteGuion(e);
+  // Pie 0 (ronda 7, sin-pie): el guion seguía con «¿Cuánto te financia el banco?» después de cada respuesta. Sin pie, el financiamiento
+  // no cambia nada: el camino sin pie (los nuevos con pie en cuotas, o con cuánto pie le alcanza).
+  if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0 && (!k || ORDEN_GUION.indexOf(k) > ORDEN_GUION.indexOf("pie"))) { e.modo = "libre"; sinPie(e, b, ctx); return; }
   if (k === "donde" && e.tope && !(e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "donde")) {
     b.di("tarjeta_guion", datosTarjeta(e.tope));
     b.acciones.push({ tipo: "tarjeta_tope", tope: e.tope.tipo, uf: e.tope.uf, supuestos: e.tope.supuestos.map((x) => SUPUESTO_TEXTO[x]) });
@@ -497,10 +527,17 @@ function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
 function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "dicho" | "opcion") {
   const d = c.datos;
   const acuses: Array<[IdPlantilla, Record<string, unknown>?]> = [];
+  // Todas las correcciones del turno en un solo acuse (ronda 7, 05-dic-2026: «ella gana 1,2 no 1,5. yo gano 2» cambiaba las dos rentas y
+  // Franco decía solo la suya; la persona volvía a preguntar por la de ella).
+  const corregidos: Array<{ n: string; v: string }> = [];
   for (const k of (c.corrige ?? []) as ClaveDato[]) {
     const v = k === "pie" ? d.pieUF : k === "renta" ? d.renta : k === "edad" ? d.edad : k === "deudas" ? d.deudasCLP : undefined;
-    if (v != null) acuses.push(["acuse_corrige", { dato: NOMBRE_DATO[k] ?? k, valor: k === "pie" ? `UF ${miles(v)}` : k === "edad" ? `${v} años` : `$${miles(v)}` }]);
+    if (v != null) corregidos.push({ n: `tu ${NOMBRE_DATO[k] ?? k}`, v: k === "pie" ? `UF ${miles(v)}` : k === "edad" ? `${v} años` : `$${miles(v)}` });
   }
+  const renta2Antes = valorDe<number>(e, "renta2");
+  // También la primera vez que la dice, si viene en la misma frase que otra corrección (ronda 8: «ella gana 1,2, no 1,5. yo 2»).
+  if (d.renta2 != null && (renta2Antes != null ? Math.abs(renta2Antes - d.renta2) > Math.max(1, renta2Antes * 0.005) : corregidos.length > 0)) corregidos.push({ n: "la renta de quien complementa", v: `$${miles(d.renta2)}` });
+  if (corregidos.length) acuses.push(["acuse_corrige", { items: corregidos }]);
   const corrige = new Set(c.corrige ?? []);
   if (d.tipoRenta) { setDato(e, "tipoRenta", d.tipoRenta, fuente); if (e.modo === "libre" || e.preguntaAbierta?.tipo !== "dato" || e.preguntaAbierta.clave !== "tipoRenta" || fuente === "dicho") acuses.push(["acuse_tipo_renta", { tipo: TXT_TIPO[d.tipoRenta] }]); }
   if (d.compra) setDato(e, "compra", d.compra, fuente);
@@ -556,7 +593,7 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   if (pa.tipo === "confirmar") {
     abrir(e, b, null);
     if (si) {
-      if (pa.clave === "pie") setDato(e, "pie", pa.valor, "dicho"); else setDato(e, "renta", pa.valor, "dicho");
+      setDato(e, pa.clave, pa.valor, "dicho");
       b.di("acuse_corrige", { dato: NOMBRE_DATO[pa.clave] ?? pa.clave, valor: valorTxt(pa.clave, pa.valor) });
       const cambio = tarjetaSiCambia(e, b, ctx); pasoLibre(e, b, ctx, cambio); return;
     }
@@ -665,6 +702,18 @@ function quiereInvertir(e: EstadoConversacion, b: B, ctx: Ctx, n?: number, idDad
   return true;
 }
 /** Firmó desde la hoja de «Invertir con Franco» (lámina B): Franco lo dice en una línea, con lo que pasó con Mis deptos. */
+// Cerró la hoja de la cuenta sin crearla (05-dic-2026, encargo de Fabrizio «el evento que falta»): Franco lo dice en una línea y deja
+// las dos salidas, «Crear mi cuenta» (vuelve a la misma hoja: la del depto, la de invertir o la del aviso) y «Seguir mirando».
+// Con la cuenta ya creada no dice nada.
+function cerroCuenta(e: EstadoConversacion, b: B, ev: { id?: string; motivo?: MotivoHojaCuenta }): boolean {
+  if (e.cuenta) return false;
+  const motivo: MotivoHojaCuenta = ev.motivo ?? (ev.id ? "ver" : "aviso");
+  const crear = ev.id && motivo !== "aviso" ? `cuenta:${motivo === "invertir" ? "firma" : "ver"}:${ev.id}` : "cuenta:aviso";
+  b.di("cerro_cuenta", { motivo });
+  abrir(e, b, null, [{ id: crear, texto: "Crear mi cuenta" }, { id: "seguir", texto: "Seguir mirando" }]);
+  return true;
+}
+
 function firmo(e: EstadoConversacion, b: B, ctx: Ctx, ev: { id?: string; sumado?: SumadoFirma }) {
   const id = ev.id ?? e.mirando.deptoAbierto ?? undefined;
   e.propuestas[5] = "si";
@@ -798,7 +847,11 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   }
   // Escribió «Ver este depto» tal cual (la pantalla intercepta el botón y abre el depto ella): igual, lo toca la persona.
   if (tipo === "ver") { tocaVer(e, b, ctx, a); return; }
-  if (tipo === "tres" && a === "hablar") { hablarDeTres(e, b, ctx, { n: Number(x) }); return; }
+  if (tipo === "tres" && a === "hablar") {
+    const tq = (id.split(":")[3] ?? "").split(",").filter((t): t is TemaDepto => TEMAS_DEPTO.has(t));
+    if (tq.length) { const c = susTres(e, ctx)[Number(x) - 1]; if (c && responderDepto(e, b, ctx, { id: c.id, n: Number(x), temas: tq })) return; }
+    hablarDeTres(e, b, ctx, { n: Number(x) }); return;
+  }
   if (tipo === "avanzar") { avanzar(e, b, ctx, { id: a, nuevo: false }); return; }
   if (tipo === "aviso") { e.preguntaAbierta = { tipo: "aviso" }; siNo(e, b, ctx, a === "si"); return; }
   // «Crear mi cuenta» (la pantalla lo intercepta y abre la hoja; escrito tal cual, llega acá): la misma hoja otra vez.
@@ -807,7 +860,7 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
     if (a === "ver" && x) { tocaVer(e, b, ctx, x); return; }
     b.di("hoja_cuenta"); b.acciones.push({ tipo: "hoja", hoja: "cuenta" }); abrir(e, b, null, OPC_CUENTA_AVISO); return;
   }
-  if (id === "seguir") { delete e.propuestas[5]; abrir(e, b, null); b.di("puerta_propuesta"); return; }
+  if (id === "seguir") { delete e.propuestas[5]; e.ofrecido = { ...(e.ofrecido ?? {}), "cuenta:seguir": "no" }; abrir(e, b, null); b.di("puerta_propuesta"); return; }
   if (id === "mis_deptos") { b.di("tema_despues_firma"); abrir(e, b, null, OPC_TRAS_FIRMA); return; }
   if (tipo === "deudas") {
     if (a === "no") { aplicarDatos(e, b, { datos: { deudasCLP: 0 } }, "opcion"); abrir(e, b, null); const cambio = tarjetaSiCambia(e, b, ctx); sinAnotadoAntesDeTarjeta(b); pasoLibre(e, b, ctx, cambio); return; }
@@ -822,14 +875,16 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
 
 /** Los deptos de los que la persona puede estar hablando por su nombre («el de Cumming», «ese de Manuel Montt»): sus 3, el abierto y el
  *  propuesto (clientes simulados, ronda 3: «ese de Manuel Montt» movía el mapa a la estación en vez de hablar del depto). */
-function deptosEnPantalla(e: EstadoConversacion, ctx: Ctx): Array<{ id: string; nombres: string[] }> {
+export function deptosEnPantalla(e: EstadoConversacion, ctx: Ctx): Array<{ id: string; nombres: string[] }> {
   const pa = e.preguntaAbierta;
   const ids = Array.from(new Set([...e.mirando.tres, ...(e.mirando.deptoAbierto ? [e.mirando.deptoAbierto] : []), ...(pa?.tipo === "propuesta" && pa.id ? [pa.id] : [])]));
   return ids.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c)
     .map((c) => ({ id: c.id, nombres: Array.from(new Set([nombreDelDepto(c), metroCercano(c.lat, c.lng)?.nombre ?? ""].filter(Boolean))) }));
 }
 function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
-  const c = clasificar(texto, e, ctx.uf, deptosEnPantalla(e, ctx));
+  const reglas = clasificar(texto, e, ctx.uf, deptosEnPantalla(e, ctx));
+  const c = ctx.ficha ? clasificacionDeFicha(ctx.ficha, reglas, e, ctx.uf, texto) : reglas;
+  if (c.temas?.includes("pesos")) b.datosTema.pesos = montosEnPesos(e, ctx.uf, texto);
   b.clasificacion = c;
   if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }
   const pideAlgo = !!(c.lugar || c.filtro || c.pideTope || c.pideTres || c.lugarFuera);
@@ -875,7 +930,13 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.porQue && explicar(e, b, ctx, c.porQue, c.porQueN)) return;
   if (c.invertir && quiereInvertir(e, b, ctx, c.invertir.n)) return;
   if (c.verTodos) { verTodos(e, b, ctx); return; }
-  if (c.sobreTres) { hablarDeTres(e, b, ctx, c.sobreTres); return; }
+  if (c.sobreTres) {
+    hablarDeTres(e, b, ctx, c.sobreTres);
+    // Con un porqué sobre ese depto (lectura › PREGUNTA_SOBRE_UNO), la duda lo contesta después de mostrarlo.
+    if (c.duda) { const i = b.partes.findIndex((x) => x.p === "tres_detalle"); b.partes.splice(i < 0 ? b.partes.length : i + 1, 0, { p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre }); }
+    return;
+  }
+  if (c.masBarato) { elMasBarato(e, b, ctx); return; }
   if (c.salirZona && !c.lugar) { salirDeZona(e, b, ctx, c); return; }
   if (c.si || c.no) { siNo(e, b, ctx, !!c.si); return; }
   // «Ok, gracias» con una propuesta abierta es un «no» a esa propuesta (R3); sin propuesta, un punto muerto (R6).
@@ -897,7 +958,8 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     // Dos comunas en una frase (Familia 2): todavía una a la vez; la otra, en un botón.
     if (hay && c.lugar && c.otroLugar) b.di("una_zona", { a: c.lugar.nombre, b: c.otroLugar });
     // Lo que preguntó en la misma frase no se pierde (clientes simulados, ronda 3: «¿qué vacancia asumes?» junto a «Santiago centro»).
-    temas(b, c.temas);
+    // Con el piso de rinde, qué es «rinde» (en bruto, antes de gastos).
+    temas(b, hay && c.filtro?.rindeMin != null ? Array.from(new Set([...(c.temas ?? []), "rinde" as const])) : c.temas);
     if (hay && c.duda) b.partes.push({ p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre });
     // R2 · un filtro que no existe: en qué paso lo va a tener, y los que sí hay.
     if (hay && c.sinDato) { b.di("filtro_mas_adelante", { que: c.sinDato }); b.di("ofrecer_filtros"); abrir(e, b, { tipo: "afinar" }, OPC_FILTROS); return; }
@@ -931,7 +993,9 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     // R8 · después de la respuesta, el código retoma LA ÚLTIMA pregunta abierta (sin «Volvamos»), corta: lo último que quedó en
     // pantalla fueron opciones sin pregunta guardada (un barrio, un «no» con salida) → una pregunta corta y esas mismas opciones; nunca
     // se vuelve a escribir entero un mensaje anterior (detalle 1 del 03-dic-2026).
-    if (!pa && e.opciones.length > 0) { b.di("retomar_corto"); abrir(e, b, null, e.opciones); return; }
+    // Ronda 8 (preaprobado): el dato del turno contestó la pregunta de esos botones («Sí, UF 1.200» con «tengo 45 millones»); retomarlos
+    // dejaba «¿Cómo seguimos?» bajo botones ya contestados. Con datos nuevos sigue el paso.
+    if (!pa && e.opciones.length > 0 && !huboDatos) { b.di("retomar_corto"); abrir(e, b, null, e.opciones); return; }
     if (pa) { retomar(e, b, ctx, pa); if (terminaEnPaso(b)) return; }
     if (e.infoSeguidas >= 2) { puntoMuerto(e, b, ctx, false); if (terminaEnPaso(b)) return; }
   }
@@ -941,8 +1005,55 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
 /** Las respuestas fijas del código (Familia 2). Devuelve si dijo alguna. */
 function temas(b: B, ts: Clasificacion["temas"]): boolean {
   if (!ts?.length) return false;
-  for (const t of ts) if (!b.partes.some((x) => x.p === `tema_${t}`)) b.di(`tema_${t}` as IdPlantilla);
+  for (const t of ts) if (!b.partes.some((x) => x.p === `tema_${t}`)) b.di(`tema_${t}` as IdPlantilla, b.datosTema[t]);
   return true;
+}
+/** El conteo de la zona una sola vez (05-dic-2026): la respuesta a «¿cuánto cuestan cerca de X?» con tope dice «te alcanzan N» y el paso de
+ *  después (la propuesta, el respaldo, el no alcanza) lo vuelve a decir: la respuesta se queda con el precio típico. */
+function unConteo(b: B, turno: number) {
+  const i = b.partes.findIndex((x) => x.p === "mostrar_zona_precio" && !!x.d?.alcanzan);
+  if (i < 0) return;
+  const x = b.partes[i] as { p: IdPlantilla; d: Record<string, unknown> };
+  const n = Number(x.d.n);
+  const otra = n > 0 ? new RegExp(`\\balcanzan? ${miles(n).replace(/\./g, "\\.")}\\b`, "i") : /\bno te alcanza\b/i;
+  if (b.partes.slice(i + 1).some((y) => y.p !== "duda" && otra.test(textoDe(y, turno))) && x.d.precio != null) b.partes[i] = { p: x.p, d: { ...x.d, soloPrecio: true } };
+}
+/** NO REPETIR EL MISMO TEXTO EN TURNOS SEGUIDOS (05-dic-2026, encargo de Fabrizio; ronda 6: «El 1 es de 2 dormitorios y 60 m²…» dos
+ *  veces seguidas a quien preguntaba otra cosa). Lo que ya dijo tal cual en su turno anterior no se vuelve a decir; la pregunta del paso sí
+ *  (es la que retoma después de una duda). Si todo lo que iba a decir era repetido, lo dice en una línea y pregunta qué no quedó claro. */
+function noRepetir(b: B, turno: number, antes: readonly string[], sinCuenta = false, vistaNueva = true) {
+  if (!antes.length || !b.partes.length) return;
+  const ya = new Set(antes);
+  const conDuda = b.partes.some((x) => x.p === "duda");
+  // Un paso que se repetiría tal cual (cerrar la hoja de la cuenta dos veces seguidas) se dice con su otra versión, si la tiene.
+  b.partes = b.partes.map((x) => (x.p !== "duda" && PASO.has(x.p) && ya.has(textoDe(x, turno)) ? ({ ...x, d: { ...(x as { d?: Record<string, unknown> }).d, otraVez: true } } as Parte) : x));
+  const esPaso = (x: Parte) => x.p !== "duda" && PASO.has(x.p);
+  // Lo que describe el mapa que se acaba de mostrar se dice aunque sea igual: es la respuesta a lo que pidió. Si el mapa no cambió, no
+  // y lo que pidió va a la duda (ronda 9, fuera: «En Maipú te alcanzan 53… El depto típico cuesta UF 1.664» abrió tres turnos seguidos sobre el mismo mapa).
+  const repetida = (x: Parte) => x.p !== "duda" && (!x.p.startsWith("mostrar") || (!vistaNueva && conDuda)) && !x.p.startsWith("acuse") && !esPaso(x) && ya.has(textoDe(x, turno));
+  const habia = b.partes.filter((x) => x.p === "duda" || !esPaso(x));
+  if (!habia.some(repetida)) return;
+  const quitadas = b.partes.filter(repetida);
+  b.partes = b.partes.filter((x) => !repetida(x));
+  // Todo lo que iba a decir (sin el paso) ya lo había dicho: una línea que lo reconoce, con la pregunta solo si no hay otro paso.
+  if (!b.partes.some((x) => x.p === "duda" || !esPaso(x))) {
+    const conPaso = b.partes.some(esPaso) || b.opciones.length > 0 || b.campo != null;
+    // Insiste por un dato que pide cuenta (ronda 8, mezcla: «¿y el arriendo aprox?» recibía «Eso es lo que tengo por ahora»): por qué no.
+    const pideCuenta = sinCuenta && quitadas.some((x) => x.p === "depto_datos" && (x as { d?: { flujoCuenta?: unknown } }).d?.flujoCuenta);
+    b.partes.unshift({ p: "ya_dicho", d: { conPaso, pideCuenta } });
+  }
+}
+/** UF A PESOS (05-dic-2026, encargo de Fabrizio): las UF que nombra la frase («UF 200 son como cuánto?») o, si no nombra ninguna, las que
+ *  Franco acaba de decir («¿y eso en pesos?»), con la UF del día. Hasta tres. */
+export function montosEnPesos(e: EstadoConversacion, uf: number, texto: string): { uf: number; montos: Array<{ uf: number; clp: number }> } {
+  const deFrase: number[] = [];
+  for (const m of Array.from(texto.toLowerCase().matchAll(/\bu\.?f\.?\s*(\d[\d.,]*)|(\d[\d.,]*)\s*u\.?f\b/g))) {
+    const crudo = (m[1] ?? m[2]).replace(/[.,]$/, "");
+    const n = /^\d{1,3}(\.\d{3})+$/.test(crudo) ? Number(crudo.replace(/\./g, "")) : Number(crudo.replace(/\./g, "").replace(",", "."));
+    if (Number.isFinite(n) && n > 0) deFrase.push(n);
+  }
+  const ufs = Array.from(new Set(deFrase.length ? deFrase : e.ufDichas ?? [])).slice(0, 3);
+  return { uf: Math.round(uf), montos: ufs.map((x) => ({ uf: x, clp: Math.round(x * uf) })) };
 }
 /** EL DIVIDENDO APROXIMADO DE UN DEPTO (Familia 2, decisión de Fabrizio): el precio publicado, el pie de la persona (al menos el del
  *  financiamiento: el banco no presta más), su plazo y la tasa del día. Sin pie dicho, el del financiamiento. */
@@ -966,7 +1077,8 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
   const id = s.id ?? (s.n != null ? cs[s.n - 1]?.id : undefined) ?? (pa?.tipo === "propuesta" ? pa.id : undefined) ?? e.mirando.deptoAbierto ?? (ultimaTarjeta && cs.some((x) => x.id === ultimaTarjeta) ? ultimaTarjeta : undefined) ?? (cs.length === 1 ? cs[0].id : undefined);
   const c = id ? ctx.universo.find((x) => x.id === id) : undefined;
   if (!c) {
-    if (cs.length > 1) { b.di("tres_cual", { n: cs.length }); abrir(e, b, null, cs.map((x, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` }))); return true; }
+    // Lo que preguntó viaja en el botón (ronda 8, mezcla: «¿cuánto sale el dividendo y el arriendo?» → «El 1» → su ficha, sin el dividendo).
+    if (cs.length > 1) { const tq = s.temas.length ? `:${s.temas.join(",")}` : ""; b.di("tres_cual", { n: cs.length }); abrir(e, b, null, cs.map((x, i) => ({ id: `tres:hablar:${i + 1}${tq}`, texto: `El ${i + 1}` }))); return true; }
     return false;
   }
   const t = new Set<TemaDepto>(s.temas.length ? s.temas : ["ficha"]);
@@ -984,13 +1096,16 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
     dividendo: div?.clp ?? null, base: div?.base ?? null,
     flujo: t.has("mes") && e.cuenta && f != null ? f : null,
     arriendo: t.has("arriendo") && e.cuenta && c.arriendo ? c.arriendo : null,
-    flujoCuenta: (t.has("mes") || t.has("arriendo")) && !e.cuenta ? (t.has("arriendo") ? "arriendo" : "mes") : null,
+    rinde: t.has("rinde") && e.cuenta && capRate(c, ctx.uf) != null ? Math.round(capRate(c, ctx.uf)! * 1000) / 10 : null,
+    flujoCuenta: (t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta ? (t.has("arriendo") ? "arriendo" : t.has("rinde") ? "rinde" : "mes") : null,
     estado: t.has("estado"),
     razon: t.has("porque") ? (cs.length > 1 && e.mirando.tres.includes(c.id) ? razonTres(e, ctx, cs, c) : (razonesEntre(e, ctx, verZona(e, ctx).mostrados, c)[0] ?? `cuesta UF ${miles(c.precioUF)}`)) : null,
   });
   subir(e, Math.max(3, e.peldano) as Peldano);
   const firmado = e.mirando.firmados?.includes(c.id);
-  const crear: Opcion[] = (t.has("mes") || t.has("arriendo")) && !e.cuenta ? [{ id: `cuenta:ver:${c.id}`, texto: "Crear mi cuenta" }] : [];
+  // Ronda 9 (preaprobado, mezcla): tras «Seguir mirando», el botón «Crear mi cuenta» volvía en la respuesta siguiente. El texto dice cómo
+  // verlo y «Ver este depto» sigue ahí.
+  const crear: Opcion[] = (t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta && !e.ofrecido?.["cuenta:seguir"] ? [{ id: `cuenta:ver:${c.id}`, texto: "Crear mi cuenta" }] : [];
   // El depto que tiene abierto: la misma pregunta de antes, con sus botones (nunca «Ver este depto» sobre lo que ya ve).
   if (e.mirando.deptoAbierto === c.id && !!e.ofrecido?.[`invertir:${c.id}`]) { abrir(e, b, e.preguntaAbierta, [...crear, ...e.opciones.filter((o) => !o.id.startsWith("cuenta:"))]); return true; }
   if (firmado) { abrir(e, b, null, [...crear, ...OPC_TRAS_FIRMA]); return true; }
@@ -1048,11 +1163,28 @@ function unaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B): void {
     && (ultima.p === "guion" || ultima.p === "pedir_renta" || ultima.p === "pedir_pie" || ultima.p === "pedir_edad" || ultima.p === "pedir_deudas") && b.partes.length > 1) b.partes.pop();
 }
 
+/** Lo que Franco dijo en los últimos turnos (`decidir` lo guarda al final de cada turno). */
+const e0dichos = (e: EstadoConversacion): readonly string[] => e.dichos ?? [];
+/** La pregunta del guion dicha corta, para retomarla sin repetirla entera. */
+const NOMBRE_CORTO: Partial<Record<ClaveDato, string>> = { renta: "cuánto recibes al mes, líquido", pie: "cuánto tienes para el pie", edad: "tu edad", deudas: "cuánto pagas al mes en otras deudas" };
+const TEMAS_DEPTO = new Set<string>(["dividendo", "mes", "arriendo", "rinde", "ficha", "estado", "porque"]);
 /** R8 · Retomar la pregunta abierta después de una duda: la misma pregunta, con sus opciones, sin «Volvamos». */
 function retomar(e: EstadoConversacion, b: B, ctx: Ctx, pa: PreguntaAbierta): void {
   const ops = e.opciones;
   switch (pa.tipo) {
-    case "dato": b.di("guion", { clave: pa.clave }); abrir(e, b, pa, ops, MONTOS.has(pa.clave) ? pa.clave : null); return;
+    // Ronda 8 (sin-pie): ya dijo que no tiene pie; tras su duda, «¿Cuánto tienes hoy para el pie?» le preguntaba lo que ya contestó.
+    case "dato":
+      // Ronda 9 (sin-pie): «no puedo juntar 8 millones» y seguían los botones «Sí, UF 200»: lo que ya dijo que no tiene no se le vuelve a ofrecer.
+      if (pa.clave === "pie" && tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { b.di("sin_pie_despues"); abrir(e, b, pa, ops.filter((o) => !o.id.startsWith("pie:UF:")), "pie"); return; }
+      {
+        // Ronda 8 (pregunton): cuatro dudas seguidas recibían cuatro veces «¿Cuánto recibes al mes, líquido?». Dicha ya dos veces, corta;
+        // después, el campo sigue abierto sin decirla otra vez.
+        const ya = e0dichos(e);
+        const larga = textoDe({ p: "guion", d: { clave: pa.clave } } as Parte, e.turno);
+        const corta = NOMBRE_CORTO[pa.clave] ? textoDe({ p: "guion_corto", d: { que: NOMBRE_CORTO[pa.clave] } } as Parte, e.turno) : null;
+        if (corta && ya.filter((t) => t === larga).length >= 2) { if (!ya.includes(corta)) b.di("guion_corto", { que: NOMBRE_CORTO[pa.clave] }); abrir(e, b, pa, ops, MONTOS.has(pa.clave) ? pa.clave : null); return; }
+      }
+      b.di("guion", { clave: pa.clave }); abrir(e, b, pa, ops, MONTOS.has(pa.clave) ? pa.clave : null); return;
     case "aclarar": if (ops.length >= 2) { b.di("aclarar_monto", { a: ops[0].texto, b: ops[1].texto }); abrir(e, b, pa, ops); } return;
     case "propuesta": {
       const id = (pa as { id?: string }).id;
@@ -1068,7 +1200,8 @@ function retomar(e: EstadoConversacion, b: B, ctx: Ctx, pa: PreguntaAbierta): vo
     }
     case "alternativa": b.di("retomar_alternativa", { lugar: pa.lugar }); abrir(e, b, pa, ops); return;
     case "aviso": b.di("ofrecer_aviso"); abrir(e, b, pa, ops); return;
-    case "afinar": b.di("ofrecer_afinar"); abrir(e, b, pa, ops); return;
+    // Ronda 7 (05-dic-2026, experto): «¿Buscas algo en especial?» salía después de cada respuesta. Ya se preguntó: quedan los botones.
+    case "afinar": abrir(e, b, pa, ops); return;
     case "consentimiento": b.di("consentimiento"); abrir(e, b, pa, ops); return;
     case "confirmar": b.di("confirmar_dato", { dato: NOMBRE_DATO[pa.clave] ?? pa.clave, valor: valorTxt(pa.clave, pa.valor) }); abrir(e, b, pa, ops); return;
   }
@@ -1116,16 +1249,25 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
     case "avanzar": avanzar(e, b, ctx, ev.depto); break;
     case "firma": firmo(e, b, ctx, ev); break;
     case "cuenta": tocoPantalla = true; e.cuenta = true; break;
+    case "cerro": if (!cerroCuenta(e, b, ev)) tocoPantalla = true; break;
   }
   // R8 · la red: una decisión que dijo algo y no terminó con un paso recibe el respaldo (el reloj quieto sin nada que decir sigue en nada).
   if ((b.partes.length > 0 || b.acciones.length > 0) && !terminaEnPaso(b)) respaldo(e, b, ctx);
   unaVez(e, e0, b);
+  unConteo(b, e.turno);
+  noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.
   if (ev.tipo === "dice" && b.partes.length === 0 && b.opciones.length > 0) b.di("retomar_corto");
   // Las cifras que Franco dijo en este turno (Familia 4): con ellas, «UF 756 entonces» es un acuse. Las del modelo no cuentan.
   const dichas = b.partes.filter((x) => x.p !== "duda").map((x) => textoDe(x, e.turno));
   if (dichas.length) e.cifras = cifrasDeTextos(dichas, (e0.cifras ?? []).slice(0, 8));
+  // Las UF de este turno: «¿y eso en pesos?» habla de lo último que Franco dijo en UF.
+  const ufd = ufDeTextos(dichas);
+  if (ufd.length) e.ufDichas = ufd;
   const nada = b.partes.length === 0 && b.acciones.length === 0;
+  // Lo que dijo este turno, para no repetirlo tal cual en el siguiente (un turno sin texto no lo borra).
+  // Lo dicho en los últimos turnos, no solo en el anterior (ronda 7: la explicación del rinde bruto volvía dos turnos después).
+  if (dichas.length) e.dichos = [...dichas.map((t) => t.slice(0, 600)), ...(e0.dichos ?? [])].slice(0, 12);
   // Lo que no dijo nada deja en pantalla las opciones de antes.
   if (nada && tocoPantalla) e.opciones = opcionesAntes; else e.opciones = b.opciones;
   return {

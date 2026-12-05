@@ -15,6 +15,7 @@ import { armarRespuesta, creditosDe, despuesDeLaDuda, estadoValido, eventoValido
 import { ctxConversacion } from "@/lib/franco-conversa/conversar-servidor";
 import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, perfilSabido, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
 import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
+import { leerFrase, type Lectura } from "@/lib/franco-conversa/lector";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -24,6 +25,9 @@ import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
 // frase traía un dato que el código no leyó, el código vuelve a decidir con ese dato. Topes: los de las preguntas y US$ 0,50 al día por
 // dispositivo para el modelo; los demás eventos, en memoria. La conversación todavía no se guarda (parte 3): solo la fila de costo de cada
 // duda, como hoy el chat (sin texto, salvo las que quedan sin respuesta firme, pasadas por sinDatos).
+// EL LECTOR (05-dic-2026, encargo de Fabrizio): toda frase ESCRITA (no los toques ni el monto del campo guiado) la lee primero Haiku y el
+// código decide con su ficha; si el modelo falla, tarda más de 1,8 s o el dispositivo ya gastó su tope del día, leen las reglas. Su costo
+// se anota en `franco_preguntas` (paso «lector», que no cuenta como pregunta) y suma al tope de US$ 0,50 por dispositivo.
 // ─────────────────────────────────────────────────────────────────────────────
 export const maxDuration = 30;
 
@@ -39,6 +43,11 @@ function pasaEventos(clave: string | null, ahora = Date.now()): boolean {
   return true;
 }
 
+/** Lo último que dijo Franco (lo manda la pantalla): solo contexto para el lector; hasta 4 textos de 400 caracteres. */
+function francoDe(x: unknown): string[] {
+  return Array.isArray(x) ? x.filter((t): t is string => typeof t === "string").slice(-4).map((t) => t.slice(0, 400)) : [];
+}
+
 export async function POST(request: Request) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
@@ -47,7 +56,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown; creditos?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -59,6 +68,8 @@ export async function POST(request: Request) {
   const admin = createServiceClient();
   const t0 = Date.now();
   let ctx;
+  const escrita = ev.tipo === "dice" && !ev.guiado && !!process.env.ANTHROPIC_API_KEY;
+  const pasaLector = escrita ? topeCosto(admin, sesion).catch(() => false) : Promise.resolve(false);
   try {
     ctx = await ctxConversacion(admin);
   } catch (e) {
@@ -68,8 +79,20 @@ export async function POST(request: Request) {
 
   // Los análisis que le quedan (los manda la pantalla, que ya los muestra): solo para decirlo en «Toca Ver este depto» (punto 7).
   ctx = { ...ctx, creditos: creditosDe(b.creditos) };
+  // EL LECTOR: la ficha de la frase escrita, para que el código decida con ella. Sin ficha (falla, plazo, tope), leen las reglas.
+  let lectura: Lectura | null = null;
+  if (escrita && ev.tipo === "dice" && (await pasaLector)) {
+    lectura = await leerFrase({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), texto: ev.texto, e: estado, ctx, ultimoFranco: francoDe(b.franco) });
+    if (lectura.ficha) ctx = { ...ctx, ficha: lectura.ficha };
+  }
+  const costoLector = lectura ? Math.round(lectura.costoUSD * 1e5) / 1e5 : 0;
   const r = decidir(estado, ev, ctx);
-  if (!r.decision.modelo) return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS }) satisfies RespuestaConversar);
+  if (!r.decision.modelo) {
+    if (lectura) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
+    return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS }) satisfies RespuestaConversar);
+  }
+  if (lectura) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
+  const ctxSinFicha = { ...ctx, ficha: null };
 
   // LA DUDA: el único lugar donde entra el modelo.
   const parteDuda = r.decision.partes.find((x): x is Extract<typeof x, { p: "duda" }> => x.p === "duda")!;
@@ -87,13 +110,13 @@ export async function POST(request: Request) {
     const res = await contestarDuda({
       cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: parteDuda.pregunta, signal: corte.signal,
       plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300,
-      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes() }),
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, antes: francoDe(b.franco) }),
     });
     await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: res.clave, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? parteDuda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
     // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.
     const frase = fraseDeEntendido(res.entendido, perfilSabido(estado));
     if (frase) {
-      const r2 = decidir(estado, { tipo: "dice", texto: frase }, ctx);
+      const r2 = decidir(estado, { tipo: "dice", texto: frase }, ctxSinFicha);
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });
       if (res.respuesta) resp.mensajes = [{ tipo: "texto", texto: res.respuesta, duda: true }, ...mensajesDe(r2.decision.partes.filter((x) => x.p !== "duda"), r2.estado.turno, () => "")];
       return NextResponse.json(resp);

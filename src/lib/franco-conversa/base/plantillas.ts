@@ -27,13 +27,13 @@ export const PREGUNTA_PUERTAS = "¿Quieres verlo primero, o invertir en este con
 export const EXPLICA_INVERTIR = "Si inviertes, yo hablo con quien vende, negocio el precio y te acompaño hasta la compra.";
 /** El filtro en el conteo: los dormitorios (si `conDorm`), «que se pagan solos» y el precio máximo. */
 const filtroConteo = (d: D, conDorm: boolean): string =>
-  `${conDorm && d.dorm ? ` ${d.dorm}` : ""}${d.solos ? (conDorm ? (d.n === 1 ? " que se paga solo" : " que se pagan solos") : (d.n === 1 ? " y se paga solo" : " y se pagan solos")) : ""}${d.maxUF ? ` bajo UF ${miles(d.maxUF)}` : ""}`;
+  `${conDorm && d.dorm ? ` ${d.dorm}` : ""}${d.solos ? (conDorm ? (d.n === 1 ? " que se paga solo" : " que se pagan solos") : (d.n === 1 ? " y se paga solo" : " y se pagan solos")) : ""}${d.rindeMin ? `${conDorm || !d.solos ? (d.n === 1 ? " que rinde" : " que rinden") : (d.n === 1 ? " y rinde" : " y rinden")} más de ${String(d.rindeMin).replace(".", ",")} %` : ""}${d.maxUF ? ` bajo UF ${miles(d.maxUF)}` : ""}`;
 const conv = (n: number) => (n === 1 ? "conviene 1" : `convienen ${miles(n)}`);
 const losMuestro = (n: number) => (n === 1 ? "¿Te lo muestro?" : "¿Te los muestro?");
 /** «que se pagan solos» → «que se paga solo» cuando es uno. */
-const etiq = (e: string, n: number) => (n === 1 ? String(e ?? "").replace("que se pagan solos", "que se paga solo") : String(e ?? ""));
+const etiq = (e: string, n: number) => (n === 1 ? String(e ?? "").replace("que se pagan solos", "que se paga solo").replace("que rinden más de", "que rinde más de") : String(e ?? ""));
 /** La zona como sujeto de una frase: «en Providencia que se pagan solos» → «en Providencia, entre los que se pagan solos,». */
-const zonaFrase = (e: string) => String(e ?? "").replace(/ que se pagan solos/, ", entre los que se pagan solos,").replace(/ bajo UF ([\d.]+)/, ", bajo UF $1,").replace(/,,/g, ",");
+const zonaFrase = (e: string) => String(e ?? "").replace(/ que se pagan solos/, ", entre los que se pagan solos,").replace(/ que rinden más de ([\d,]+ %)( en bruto)?/, ", entre los que rinden más de $1$2,").replace(/ bajo UF ([\d.]+)/, ", bajo UF $1,").replace(/,,/g, ",");
 /** Los análisis que le quedan, si tiene cuenta y se sabe (null: sin cuenta, con plan o sin dato → no se dice). */
 const creditosTxt = (n: unknown): string =>
   typeof n !== "number" || !Number.isFinite(n) ? "" : n <= 0 ? " Ya no te quedan análisis: al tocarlo ves cómo conseguir más." : n === 1 ? " Te queda 1 análisis." : ` Te quedan ${miles(n)} análisis.`;
@@ -75,14 +75,15 @@ export const PLANTILLAS = {
   // ── Acuses: lo que Franco dice de la respuesta antes del paso siguiente ──
   acuse_anotado: p(false, () => "Anotado.", () => "Listo, anotado."),
   acuse_tipo_renta: p(false, (d) => `Anotado, ${d.tipo}.`, (d) => `Bien, ${d.tipo}.`),
-  acuse_pie_uf: p(false, (d) => `Perfecto, unas UF ${miles(d.uf)}.`, (d) => `Bien, son unas UF ${miles(d.uf)}.`),
+  acuse_pie_uf: p(false, (d) => (Number(d.uf) <= 0 ? "Anotado: sin pie por ahora." : `Perfecto, unas UF ${miles(d.uf)}.`), (d) => (Number(d.uf) <= 0 ? "Anotado: sin pie por ahora." : `Bien, son unas UF ${miles(d.uf)}.`)),
   acuse_monto: p(false, (d) => `Anoto ${d.monto}.`),
   acuse_sin_deudas: p(false, () => "Bien, sin otras deudas."),
   acuse_experiencia: p(false, (d) => (d.primera ? "Bien, partimos de cero." : "Bien, ya sabes cómo es.")),
   acuse_financiamiento_nose: p(false, () => "Uso 80 % de financiamiento, que es lo habitual."),
   /** Repitió una cifra que Franco acaba de decir (Familia 4): un acuse, el perfil no cambia. */
   acuse_eco: p(false, (d) => `Así es, cerca de ${d.valor}.`),
-  acuse_corrige: p(false, (d) => `Corrijo tu ${d.dato}: ${d.valor}.`, (d) => `Listo, cambio tu ${d.dato} a ${d.valor}.`),
+  // Una o varias correcciones del turno (items), o una sola con dato y valor (la confirmación de un dato que contradice).
+  acuse_corrige: p(false, (d) => `Corrijo ${lista(corregidos(d).map((x) => `${x.n}: ${x.v}`))}.`, (d) => `Listo, cambio ${lista(corregidos(d).map((x) => `${x.n} a ${x.v}`))}.`),
 
   // ── Pedir un dato (modo libre) ──
   intro_dos_datos: p(false, () => "Para decirte cuáles te alcanzan necesito dos datos.", () => "Para decirte cuáles te alcanzan me faltan tu renta y tu pie."),
@@ -98,6 +99,7 @@ export const PLANTILLAS = {
   aclarar_monto: p(true, (d) => (d.pieCero ? `Me dijiste que no tienes pie. ¿Ese monto es lo que podrías juntar: ${d.a} o ${d.b}?` : `¿Son ${d.a} o ${d.b}?`)),
   /** La pregunta del guion, tal como hoy. */
   guion: p(true, (d) => GUION_TEXTO[d.clave as keyof typeof GUION_TEXTO]),
+  guion_corto: p(true, (d) => `Cuando quieras, me dices ${d.que} y sigo.`),
   reencauce: p(true, (d) => REENCAUCE_TEXTO[d.clave]),
 
   // ── El tope ──
@@ -111,17 +113,28 @@ export const PLANTILLAS = {
   sin_pie_nuevos: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado. ${cap(d.donde)} hay ${miles(d.n)} nuevos con pie en cuotas. ¿Te los muestro?`),
   sin_pie_nuevos_otra: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado. ${cap(d.donde)} no hay nuevos con pie en cuotas; ${d.otra} hay ${miles(d.n)}. ¿Te los muestro?`),
   nuevos_mostrados: p(true, (d) => `Te muestro los ${miles(d.n)}. Toca uno para ver su pie en cuotas, o pregúntame por cualquiera.`),
-  sin_pie: p(true, () => "Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa. Si juntas algo de pie, te digo cuáles te alcanzan."),
+  // yaNuevos: los nuevos ya se ofrecieron (y no los quiso): no se dice que no hay.
+  sin_pie: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado${d.yaNuevos ? "" : ", y hoy no tengo nuevos con pie en cuotas en el mapa"}. Si juntas algo de pie, te digo cuáles te alcanzan.`),
   /** Sin pie y sin nuevos (corrección final de la pasada): el pie mínimo con que le alcanza algo, y dos salidas con un paso. */
-  sin_pie_minimo: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa. Con unas UF ${miles(d.uf)} de pie${d.pesos ? ` (cerca de $${miles(d.pesos)})` : ""} ya ${alc(d.n)} ${d.donde}. ¿Podrías juntar eso?`),
+  // tras: la respuesta a su duda ya dijo lo del pie al contado (ronda 8: salía dos veces en el mismo turno).
+  sin_pie_minimo: p(true, (d) => `${d.tras ? "" : d.yaNuevos ? "Para un usado, el pie va al contado. " : "Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa. "}Con unas UF ${miles(d.uf)} de pie${d.pesos ? ` (cerca de $${miles(d.pesos)})` : ""} ya ${alc(d.n)} ${d.donde}. ¿Podrías juntar eso?`),
   /** Sin pie y sin renta: pide la renta para decirle con cuánto pie le alcanza. */
+  sin_pie_despues: p(true, () => "Si más adelante juntas algo de pie, dime cuánto y te digo cuáles te alcanzan."),
   sin_pie_renta: p(true, () => "Sin pie, los usados no te alcanzan: piden el pie al contado. Dime cuánto recibes al mes, líquido, y te digo con cuánto pie te alcanza."),
 
   // ── Mostrar en el mapa ──
   // El conteo dice el filtro que la persona pidió en la misma frase (detalle 3 del 03-dic-2026): «Cerca de Manquehue hay 14 de 2
   // dormitorios que convienen», «En Providencia convienen 2 que se pagan solos».
   mostrar_zona: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)}${d.dorm ? ` ${d.dorm}` : ""} que ${d.n === 1 ? "conviene" : "convienen"}${filtroConteo(d, false)}.`),
-  mostrar_zona_precio: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo.` : d.precio != null ? "." : ""}`),
+  // Con tope (`alcanzan`), el número es el del mapa: los que le alcanzan; con ninguno, solo el precio típico de la zona.
+  mostrar_zona_precio: p(false, (d) => {
+    const precio = `${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo, antes de gastos.` : d.precio != null ? "." : ""}`;
+    const tipico = `el depto típico cuesta UF ${miles(d.precio)}${d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo, antes de gastos` : ""}`;
+    if (d.alcanzan && d.soloPrecio) return `${cap(d.lugar)}, ${tipico}.`;
+    if (d.alcanzan && d.n > 0) return `${cap(zonaFrase(d.donde))} ${alc(d.n)}.${precio}`;
+    if (d.alcanzan) return `${cap(zonaFrase(d.donde))} no te alcanza ninguno de los que convienen${d.precio != null ? `: ${tipico}` : ""}.`;
+    return `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.${precio}`;
+  }),
   mostrar_filtrado: p(false, (d) => `${d.n === 1 ? "Queda" : "Quedan"} ${miles(d.n)} ${etiq(d.etiqueta, d.n)}.`),
   mostrar_alcanzan: p(false, (d) => `${cap(zonaFrase(d.donde))} ${alc(d.n)}.`),
   mostrar_alcanzan_alt: p(false, (d) => (d.n === 1 ? "Te lo muestro." : `Te muestro los ${miles(d.n)}.`)),
@@ -132,6 +145,7 @@ export const PLANTILLAS = {
   // Las dos puertas (04-dic-2026): la recomendación va sola y la pregunta («¿Quieres verlo primero, o lo gestiono yo por ti?») en su
   // propio mensaje (dos_puertas); tras una duda, la frase corta lleva la pregunta.
   pocos_abrir: p(true, (d) => d.corto ? `¿Quieres ver ${d.ref} primero, o invertir en este con Franco?${d.filtro ? " También puedo quitar el filtro para ver más." : ""}` : `${d.n === 1 ? `${d.dicho ? "Es" : `${cap(zonaFrase(d.donde))} te alcanza 1:`} ${d.ref}, a UF ${miles(d.precio)}.` : `${d.tres ? "De tus 3" : d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que te alcanzan ${zonaFrase(d.donde).replace(/,$/, "")}`}, yo miraría primero ${d.ref}: ${lista(d.razones)}.`}${d.filtro ? " Si quieres ver más, quito el filtro." : ""}`),
+  el_mas_barato: p(true, (d) => `El más barato de los ${miles(Number(d.n))} ${d.donde} es el de ${d.nombre}${d.m2 ? `, de ${miles(Number(d.m2))} m²` : ""}, a UF ${miles(Number(d.precio))}. ${PREGUNTA_PUERTAS}`),
   dos_puertas: p(true, (d) => (d.larga ? `${PREGUNTA_PUERTAS} ${EXPLICA_INVERTIR}` : PREGUNTA_PUERTAS)),
   ofrece_invertir: p(true, (d) => `Para invertir en ${d.ref} con Franco, firmas la orden de visita. No tiene costo para ti y no te obliga a comprar.`),
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
@@ -154,7 +168,10 @@ export const PLANTILLAS = {
   retomar_alternativa: p(true, (d) => `¿Te muestro los de ${d.lugar}?`),
   /** Tras una duda, cuando lo último abierto son opciones sin pregunta guardada (un barrio, un «no» con salida): solo una pregunta
    *  corta y las mismas opciones, nunca el mensaje entero de nuevo (detalle 1 del 03-dic-2026). */
-  retomar_corto: p(true, () => "¿Con cuál seguimos?", () => "¿Cuál de estas te muestro?"),
+  // Los botones que quedan pueden ser la cuenta o «Seguir mirando» (ronda 7: «¿Cuál de estas te muestro?» bajo «Crear mi cuenta»).
+  retomar_corto: p(true, () => "¿Con cuál seguimos?", () => "¿Cómo seguimos?"),
+  // No repetir el mismo texto en turnos seguidos (decidir › noRepetir): lo reconoce en una línea.
+  ya_dicho: p(true, (d) => (d.pideCuenta ? "Ese número no te lo puedo dar sin cuenta: es de cada depto y se calcula con sus datos. Al crear tu cuenta lo ves, es gratis y el primero va de regalo." : d.conPaso ? "Eso es lo que tengo por ahora; si buscas otro dato, dime cuál." : "Eso es lo que tengo por ahora. ¿Qué dato te falta? Dímelo y te lo busco.")),
 
   // ── Proponer el peldaño siguiente ──
   proponer_2: p(true, (d) => `Con eso ${alc(d.n)} ${d.donde}. ${losMuestro(d.n)}`, (d) => `${cap(alc(d.n))} ${d.donde}. ${d.n === 1 ? "¿Te lo muestro en el mapa?" : "¿Te los muestro en el mapa?"}`),
@@ -185,6 +202,10 @@ export const PLANTILLAS = {
   puerta_propuesta: p(true, () => "Bueno. Cuando quieras seguimos.", () => "Claro, sigo cuando me digas."),
   ofrecer_aviso: p(true, () => "Claro. ¿Te aviso si baja de precio o si entra algo mejor para ti?"),
   hoja_cuenta: p(true, () => "Crea tu cuenta y guardo tu perfil y tus 3 deptos. Te escribo cuando haya novedades."),
+  // Cerró la hoja de la cuenta sin crearla: qué no puede hacer sin ella, y las dos salidas en los botones.
+  cerro_cuenta: p(true, (d) => (d.otraVez ? "Bueno, la cuenta queda para cuando quieras. Mientras, sigue mirando el mapa." : d.motivo === "invertir" ? "Para invertir en ese depto con Franco necesito tu cuenta. ¿La creamos o sigues mirando?"
+    : d.motivo === "ver" ? "Sin cuenta no puedo abrirte ese depto. ¿La creamos o sigues mirando?"
+    : "Sin cuenta no puedo guardar tu perfil ni avisarte. ¿La creamos o sigues mirando?")),
   despedida: p(true, () => "Cuando quieras, aquí estoy."),
 
   // ── Avanzar con un depto ──
@@ -207,21 +228,38 @@ export const PLANTILLAS = {
   depto_datos: p(false, (d) => [
     d.ficha ? `${cap(d.ref)} es ${d.ficha}.` : "",
     d.dividendo ? `El dividendo${d.ficha ? "" : ` ${String(d.ref).replace(/^el /, "del ")}`} sería de unos $${miles(d.dividendo)} al mes, aproximado: ${d.base}.` : "",
-    d.flujo != null ? `${d.flujo >= 0 ? `Te deja unos $${miles(d.flujo)} al mes` : `Pones unos $${miles(-d.flujo)} al mes`}, con el arriendo, el dividendo y los gastos.` : "",
+    d.flujo != null ? (d.flujo >= 0 ? `Te deja unos $${miles(d.flujo)} al mes a favor: el arriendo paga el dividendo y los gastos, y te sobra eso.` : `Pones unos $${miles(-d.flujo)} al mes de tu bolsillo: el arriendo no alcanza para el dividendo y los gastos.`) : "",
     d.arriendo ? `El arriendo estimado es de unos $${miles(d.arriendo)} al mes.` : "",
-    d.flujoCuenta === "arriendo" ? "El arriendo y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta ? "Lo que te queda al mes lo ves al crear tu cuenta, es gratis." : "",
+    d.rinde != null ? `${d.ficha || d.dividendo || d.arriendo ? "Rinde" : `${cap(d.ref)} rinde`} ${pct(d.rinde)} al año por arriendo, antes de gastos.` : "",
+    d.flujoCuenta === "arriendo" ? "El arriendo y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta ? "Lo que te queda al mes lo ves al crear tu cuenta, es gratis." : "",
     d.estado ? "El estado lo reviso cuando inviertes con Franco: ahí leo la publicación completa." : "",
     d.razon ? `Lo escogí porque ${d.razon}.` : "",
   ].filter(Boolean).join(" ")),
   tema_comision: p(false, () => "Si inviertes con Franco en un usado, cobro 2 % del precio. En los nuevos varía según la inmobiliaria y no lo pagas tú."),
   tema_despues_firma: p(false, () => "Después de firmar, confirmo el depto con quien vende, te propongo la oferta, coordino la visita y te acompaño hasta la escritura. Todo lo ves en Mis deptos."),
-  tema_vacancia: p(false, () => "El cálculo descuenta un mes vacío al año."),
+  // Lo que el motor supone (verificado en el código, 05-dic-2026: `respuestasDeAviso` no fija la vacancia y `buildLtrPayload` pone 5 %;
+  // `calcFlujoDesglose` cobra los gastos comunes solo en esos días). Antes decía «un mes vacío al año», que no era cierto.
+  tema_vacancia: p(false, () => "El cálculo supone el depto vacío un 5 % del año, unos 18 días; en esos días los gastos comunes los pagas tú."),
+  // Rinde en bruto (decisión de Fabrizio, 05-dic-2026): `capRate` = arriendo de un año / precio publicado.
+  tema_rinde: p(false, () => "Cuando te digo cuánto rinde un depto al año por arriendo, hablo en bruto: el arriendo de un año dividido por el precio publicado, antes de gastos. Lo que te queda después de los gastos es lo que te deja al mes."),
+  // Lo que descuenta el flujo al mes del motor (`calcFlujoDesglose`, con las respuestas de `respuestasDeAviso`): sin administración.
+  tema_gastos: p(false, () => "Lo que te queda al mes ya descuenta la cuota del crédito, las contribuciones, la mantención, un 5 % del año con el depto vacío (con sus gastos comunes) y el corretaje y los arreglos cuando cambia el arrendatario. No descuenta administración: supone que lo arriendas tú."),
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
-  mapa_libre: p(true, () => "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices."),
+  mapa_libre: p(true, (d) => (d.yaOfrecido ? "Dale, mira tranquilo." : "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices.")),
   tres_ya: p(true, () => "Son los 3 de arriba: toca uno para verlo, o pregúntame por cualquiera."),
   tema_firma_costo: p(false, () => "Firmar la orden para invertir con Franco no cuesta nada y no gasta análisis. Si compras, cobro 2 % del precio en un usado."),
   tema_contado: p(false, () => "Por ahora calculo con crédito hipotecario; al contado todavía no. Tomo tu monto como pie, y puedo mostrarte los que convienen hasta el precio que me digas."),
   tema_estado: p(false, () => "El estado de un depto lo reviso cuando inviertes con Franco: ahí leo la publicación completa."),
+  // UF a pesos con la UF del día (decidir › montosEnPesos): las UF que nombró o las que Franco acaba de decir.
+  tema_pesos: p(false, (d) => {
+    const ms = (d.montos ?? []) as Array<{ uf: number; clp: number }>;
+    const hoy = `$${miles(d.uf)}`;
+    if (!ms.length) return `Hoy la UF está en ${hoy}. Dime cuántas UF y te las paso a pesos.`;
+    const uno = (m: { uf: number; clp: number }) => `UF ${miles(m.uf)} son unos $${miles(redondeoPesos(m.clp))}`;
+    if (ms.length === 1) return `Con la UF de hoy (${hoy}), ${uno(ms[0])}.`;
+    const partes = [uno(ms[0]), ...ms.slice(1).map((m) => `UF ${miles(m.uf)}, unos $${miles(redondeoPesos(m.clp))}`)];
+    return `Con la UF de hoy (${hoy}): ${partes.slice(0, -1).join("; ")} y ${partes[partes.length - 1]}.`;
+  }),
   /** Después de la firma, sin nada más que proponer: Mis deptos o seguir mirando. */
   tras_firma: p(true, () => "¿Vamos a Mis deptos, o sigues mirando?"),
   consentimiento: p(true, () => "Para ver las unidades disponibles y sus precios tengo que registrarte con la inmobiliaria. Les paso tu nombre, RUT, correo y WhatsApp. ¿Te registro?"),
@@ -239,9 +277,23 @@ export function variante(id: string, turno: number, n: number): number {
   return (h >>> 0) % n;
 }
 
+/** Las correcciones de un acuse: la lista del turno o el par dato/valor. */
+function corregidos(d: D): Array<{ n: string; v: string }> {
+  return Array.isArray(d.items) && d.items.length ? (d.items as Array<{ n: string; v: string }>) : [{ n: `tu ${d.dato}`, v: String(d.valor) }];
+}
+
 /** El texto de una parte. La duda no tiene texto acá: la escribe el modelo (parte 2); sin él, `duda` la reemplaza. */
 /** LAS CIFRAS QUE DIJO FRANCO (Familia 4, 04-dic-2026): las de UF y de pesos de sus textos, para leer «1.917 UF entonces» como un acuse y
  *  no como un dato nuevo. Las de este turno primero y las de antes después, hasta 16. */
+/** Los pesos de una conversión, redondeados a una cifra que se pueda decir: a la centena de mil desde 10 millones, a la decena de mil
+ *  desde un millón, a la luca bajo eso. */
+export const redondeoPesos = (n: number): number => { const k = n >= 10_000_000 ? 100_000 : n >= 1_000_000 ? 10_000 : 1_000; return Math.round(n / k) * k; };
+/** Las UF que dicen unos textos de Franco («UF 1.917»), sin repetir, en orden. */
+export function ufDeTextos(textos: readonly string[]): number[] {
+  const out: number[] = [];
+  for (const t of textos) for (const x of Array.from(t.matchAll(/UF\s?(\d{1,3}(?:\.\d{3})+|\d+)/g))) { const n = Number(x[1].replace(/\./g, "")); if (n > 0 && !out.includes(n)) out.push(n); }
+  return out;
+}
 export function cifrasDeTextos(textos: readonly string[], antes: readonly number[] = []): number[] {
   const nuevas: number[] = [];
   for (const t of textos) for (const x of Array.from(t.matchAll(/(?:UF\s?|\$)\s?(\d{1,3}(?:\.\d{3})+|\d+)/g))) { const n = Number(x[1].replace(/\./g, "")); if (n > 0) nuevas.push(n); }

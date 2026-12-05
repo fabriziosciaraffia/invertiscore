@@ -24,7 +24,8 @@ export async function topePreguntas(admin: SupabaseClient, p: { sesion: string |
   const contar = async (campo: "sesion_hash" | "ip_hash", valor: string, desde: string) => {
     // Un error pasajero de la base se reintenta una vez (recorrido del 01-dic-2026: un 500 suelto entre preguntas).
     for (let intento = 0; ; intento++) {
-      const { count, error } = await admin.from(TABLA_PREGUNTAS).select("id", { count: "exact", head: true }).eq(campo, valor).gte("creada_at", desde);
+      // Las filas del lector (05-dic-2026) anotan su costo pero no son preguntas: no cuentan para este tope. (NULL en «paso» sí cuenta.)
+      const { count, error } = await admin.from(TABLA_PREGUNTAS).select("id", { count: "exact", head: true }).eq(campo, valor).gte("creada_at", desde).or("paso.is.null,paso.neq.lector");
       if (!error) return count ?? 0;
       if (intento >= 1 || tablaFalta(error)) throw error;
     }

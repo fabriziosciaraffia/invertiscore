@@ -339,6 +339,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // «Invertir con Franco» (las dos puertas): el depto de la hoja de la firma, y la firma recién hecha (la conversación se entera).
   const [firmaDepto, setFirmaDepto] = useState<PinMapa | null>(null);
   const [firmoAsesoria, setFirmoAsesoria] = useState<{ id: string; t: number } | null>(null);
+  // Cerró la hoja de la cuenta sin crearla: la conversación se entera (el evento «cerro», 05-dic-2026).
+  const [cerroCuentaAsesoria, setCerroCuentaAsesoria] = useState<{ id: string; motivo: "ver" | "aviso" | "invertir"; t: number } | null>(null);
   const [cuentaDeChat, setCuentaDeChat] = useState<{ asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string } | null>(null);
   const [aireAsesoria, setAireAsesoria] = useState<{ abajo: number; derecha: number } | null>(null);
   // Quitar el filtro del perfil desde el botón Filtros, con la hoja cerrada (F22): la asesoría lo apaga hasta «Retomar».
@@ -1382,6 +1384,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               alVerDepto={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto(r); } else pedirAnalisis(r.pin); }}
               alInvertir={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto({ ...r, motivo: "invertir" }); } else invertirCon(r.pin); }}
               firmo={firmoAsesoria}
+              cerroCuenta={cerroCuentaAsesoria}
             />
           )}
           {fallo && (
@@ -1502,7 +1505,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       )}
       {cuentaDepto && (
         <HojaCuenta pin={cuentaDepto.pin} asesoria={cuentaDepto.asesoria} busqueda={filtrosPerfilDelChat({ comunas: cuentaDepto.comunas, topeUF: cuentaDepto.topeUF })}
-          resumen={cuentaDepto.resumen} motivo={cuentaDepto.motivo} vueltaCon={{ mapa: filtros, orden }} origen={origen} alCerrar={() => setCuentaDepto(null)} />
+          resumen={cuentaDepto.resumen} motivo={cuentaDepto.motivo} vueltaCon={{ mapa: filtros, orden }} origen={origen} alCerrar={() => { setCerroCuentaAsesoria({ id: cuentaDepto.pin.avisoId, motivo: cuentaDepto.motivo ?? "ver", t: Date.now() }); setCuentaDepto(null); }} />
       )}
       {registro && (
         <HojaRegistro pedido={registro.pedido} filtros={registro.filtros} orden={registro.orden} origen={origen} alCerrar={() => setRegistro(null)} />
