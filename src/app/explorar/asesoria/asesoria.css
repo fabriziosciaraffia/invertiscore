@@ -284,3 +284,17 @@
 @media (min-width: 768px) {
   .as-firma-hoja { width: 440px; border-radius: 20px; }
 }
+
+/* SUGERENCIAS DE PREGUNTAS (06-dic-2026; láminas 11, 11b y 11c): líneas de texto azul con flecha bajo el último mensaje de Franco, nunca
+   píldoras. 44 px de alto, separadas por una línea fina; con el chat plegado, una. */
+.as-sugs { display: flex; flex-direction: column; padding: 0 4px; }
+.as-sug { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 600; line-height: 20px; text-align: left; cursor: pointer; }
+.as-sug + .as-sug { border-top: 1px solid #E3E6EB; }
+[data-theme="dark"] .as-sug + .as-sug { border-top-color: var(--as-borde); }
+.as-sug svg { flex: none; }
+.as-sug span { min-width: 0; overflow-wrap: anywhere; }
+.as-barra .as-sugs { padding: 0; }
+/* Las dos puertas en la tarjeta compacta del teléfono (lámina 11b): «Ver este depto» negra, «Invertir con Franco» con borde y más ancha. */
+.as-tc-puertas { display: flex; gap: 8px; }
+.as-tc-puertas .as-puerta-b { flex: 1; min-height: 44px; height: 44px; padding: 0 8px; border-radius: 22px; white-space: nowrap; }
+.as-tc-puertas .as-puerta-b + .as-puerta-b { flex: 1.25; }

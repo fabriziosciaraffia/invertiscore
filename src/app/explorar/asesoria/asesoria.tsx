@@ -49,6 +49,7 @@ import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
 import { INVERTIR_CON_FRANCO, notaVer, sinPuertasRepetidas } from "@/lib/franco-conversa/base/puertas";
+import { SUGERENCIAS_ABIERTO, SUGERENCIAS_PLEGADO } from "@/lib/franco-conversa/base/sugerencias";
 import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
@@ -963,10 +964,12 @@ export function Asesoria(p: {
   // Las dos puertas, una vez (punto 2 del 06-dic-2026): en el computador la tarjeta de los 3 trae «Ver este depto» e «Invertir con
   // Franco»; en el teléfono, la tarjeta compacta trae «Ver este depto». Lo que la tarjeta ya muestra no se repite bajo el mensaje.
   const opsVisibles = cv.revelando ? [] : sinPuertasRepetidas(opsConversa, {
-    conPuertas: esPC && verTres && conversa ? pinesTres.map((x) => x.avisoId) : [],
-    conVer: !esPC && verTres ? pinesTres.map((x) => x.avisoId) : [],
+    conPuertas: verTres && conversa ? pinesTres.map((x) => x.avisoId) : [],
+    conVer: [],
   });
   const campoVisible = cv.revelando ? null : cv.campo;
+  // Las sugerencias, solo cuando Franco no espera respuesta: sin opciones ni campo en pantalla (sugerencias.ts).
+  const sugsVisibles = conversa && !cv.revelando && !cv.enviando && opsVisibles.length === 0 && !campoVisible ? cv.sugerencias : [];
   const enfocarMonto = !cv.revelando && opsVisibles.length === 0 && !!campoVisible && !!MONTO_GUIADO[campoVisible];
   const compositorConversa = (
     <>
@@ -1005,6 +1008,7 @@ export function Asesoria(p: {
               </Fragment>
             );
           })}
+          <Sugerencias lista={sugsVisibles} max={SUGERENCIAS_ABIERTO} alElegir={decirConversa} />
           {cv.contacto && !cv.revelando && <a className="as-charla-equipo" href={CONTACTO_EQUIPO.href} data-asesoria="charla-contacto">{CONTACTO_EQUIPO.texto}</a>}
           {cv.puntos && <Puntos />}
         </>
@@ -1086,7 +1090,7 @@ export function Asesoria(p: {
         <div ref={tapaRef} className="as-raiz as-tres-abajo ph-no-capture" data-asesoria="tres" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
           <div ref={filaTresRef} className="as-tres-fila" onScroll={alDeslizarTres}>
             {pinesTres.map((pin, i) => conversa
-              ? <TarjetaTresCompacta key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} />
+              ? <TarjetaTresCompacta key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} alInvertir={() => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO })} />
               : <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} />)}
           </div>
           {/* 07: Franco habla en la barra y el asa abre el chat, como en la 06 (punto 6). Con la conversación, lo último que dijo Franco
@@ -1095,6 +1099,7 @@ export function Asesoria(p: {
             <CabPlegada alAbrir={abrirChat} />
             <div className="as-barra-linea">{conversa ? lineaConversa("tres-linea") : <p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p>}</div>
             {conversa && opsVisibles.length > 0 && <FilaOpciones ops={opsVisibles} primeraNegra alElegir={tocarConversa} />}
+            <Sugerencias lista={sugsVisibles} max={SUGERENCIAS_PLEGADO} alElegir={decirConversa} />
             {conversa && <CampoConversa campo={campoVisible} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />}
             {!conversa && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
           </div>
@@ -1107,6 +1112,7 @@ export function Asesoria(p: {
           <CabPlegada alAbrir={abrirChat} />
           <div className="as-barra-linea">{lineaConversa("conversa-linea")}</div>
           {opsVisibles.length > 0 && <FilaOpciones ops={opsVisibles} primeraNegra alElegir={tocarConversa} />}
+          <Sugerencias lista={sugsVisibles} max={SUGERENCIAS_PLEGADO} alElegir={decirConversa} />
           <CampoConversa campo={campoVisible} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />
         </div>
       );
@@ -1158,6 +1164,22 @@ function comunasTop(calzan: readonly PinMapa[] | null): string[] {
 }
 
 // ── las piezas ──────────────────────────────────────────────────────────────
+/** LAS SUGERENCIAS DE PREGUNTAS (06-dic-2026; láminas 11, 11b y 11c): líneas azules con flecha, nunca píldoras. Tocar una la manda como
+ *  mensaje de la persona (la misma respuesta que escrita). Con el chat plegado, una; abierto, hasta tres. Lo fija el tier FRANCO-BASE (§25). */
+function Sugerencias({ lista, max, alElegir }: { lista: readonly string[]; max: number; alElegir: (t: string) => void }) {
+  const ver = lista.slice(0, max);
+  if (!ver.length) return null;
+  return (
+    <div className="as-sugs" data-asesoria="sugerencias">
+      {ver.map((t) => (
+        <button key={t} type="button" className="as-sug" data-asesoria="sugerencia" onClick={(ev) => { ev.stopPropagation(); alElegir(t); }}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v5a2 2 0 0 0 2 2h8" /><path d="M10 7l3 3-3 3" /></svg>
+          <span>{t}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 /** Las opciones en una fila (lámina 02/03): la primera negra, las otras con borde; si no caben, se deslizan con un desvanecido a la derecha. */
 function FilaOpciones({ ops, primeraNegra, alElegir, oculta = false }: { ops: readonly Opcion[]; primeraNegra: boolean; alElegir: (o: Opcion) => void; oculta?: boolean }) {
   // LAS DOS PUERTAS (04-dic-2026, lámina 07c): las opciones con nota van lado a lado, cada una con lo que cuesta debajo («Ver este depto»

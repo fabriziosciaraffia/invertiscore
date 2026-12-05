@@ -28,7 +28,9 @@ export function detalleCompacto(pin: PinMapa): string {
 /** LOS 3 EN EL TELÉFONO, COMPACTOS (prueba de Fabrizio, 04-dic-2026, punto 8; lámina 07b): la foto de 76 px a la izquierda llenando su
  *  cuadro, los datos a la derecha y el botón abajo, ~150 px de alto, para que el mapa con los tres números quede a la vista encima. Sin
  *  cuenta, arriendo y flujo van borrosos. En el computador sigue la tarjeta del panel (TarjetaTres). Lo fija el tier FRANCO-BASE §9. */
-export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void }) {
+/** En el teléfono con la conversación (06-dic-2026, lámina 11b): las dos puertas lado a lado, «Ver este depto» negra e «Invertir con Franco»
+ *  con borde, un poco más ancha (`alInvertir`). Sin ella, el botón de siempre. */
+export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void }) {
   const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
   return (
     <article className="as-tc" data-asesoria="tres-tarjeta" data-compacta="1" data-n={p.n} data-activa={p.activa ? "1" : undefined} onClick={p.alTocar}>
@@ -45,7 +47,12 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
             : <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><b>—</b></p>}
         </div>
       </div>
-      <button type="button" className="as-principal as-tc-ver" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>
+      {p.alInvertir ? (
+        <div className="as-tc-puertas" data-asesoria="tres-puertas">
+          <button type="button" className="as-puerta-b as-tc-ver" data-negra="1" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>
+          <button type="button" className="as-puerta-b as-tc-ver" onClick={(ev) => { ev.stopPropagation(); p.alInvertir!(); }} data-asesoria="tres-invertir">{INVERTIR_CON_FRANCO}</button>
+        </div>
+      ) : <button type="button" className="as-principal as-tc-ver" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>}
     </article>
   );
 }

@@ -67,13 +67,13 @@ export function sinPreguntaPendiente(hilo: readonly MensajeHilo[]): MensajeHilo[
   return u && u.quien === "franco" && u.m.tipo === "texto" && !u.conTres ? hilo.slice(0, -1) : [...hilo];
 }
 
-interface Guardado { estado: EstadoConversacion | null; hilo: MensajeHilo[]; opciones: Opcion[]; campo: ClaveDato | null; esperaMapa: boolean; puntoMuertoS: number; contacto: boolean }
-const VACIO: Guardado = { estado: null, hilo: [], opciones: [{ id: "empezar", texto: CONVERSA_COPY.empezar }], campo: null, esperaMapa: false, puntoMuertoS: PUNTO_MUERTO_S_POR_DEFECTO, contacto: false };
+interface Guardado { estado: EstadoConversacion | null; hilo: MensajeHilo[]; opciones: Opcion[]; campo: ClaveDato | null; esperaMapa: boolean; puntoMuertoS: number; contacto: boolean; sugerencias: string[] }
+const VACIO: Guardado = { estado: null, hilo: [], opciones: [{ id: "empezar", texto: CONVERSA_COPY.empezar }], campo: null, esperaMapa: false, puntoMuertoS: PUNTO_MUERTO_S_POR_DEFECTO, contacto: false, sugerencias: [] };
 
 function leer(): Guardado {
   try {
     const x = JSON.parse(window.sessionStorage.getItem(CLAVE_CONVERSACION) ?? "null") as Guardado | null;
-    return x && Array.isArray(x.hilo) ? { ...VACIO, ...x } : VACIO;
+    return x && Array.isArray(x.hilo) ? { ...VACIO, ...x, sugerencias: Array.isArray(x.sugerencias) ? x.sugerencias : [] } : VACIO;
   } catch { return VACIO; }
 }
 
@@ -117,7 +117,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setTurno(null);
     const antes = gRef.current;
     const mio = textoDelEvento(ev, antes.opciones);
-    const conMio: Guardado = mio ? { ...antes, hilo: [...antes.hilo, { id: idRef.current++, quien: "yo", texto: mio }], opciones: [], campo: null } : antes;
+    const conMio: Guardado = mio ? { ...antes, hilo: [...antes.hilo, { id: idRef.current++, quien: "yo", texto: mio }], opciones: [], campo: null, sugerencias: [] } : antes;
     if (mio) guardar(conMio);
     setConPuntos(EVENTOS_CON_PUNTOS.has(ev.tipo));
     setEnviando(true);
@@ -129,7 +129,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       const conTres = d.acciones.some((a) => a.tipo === "tres");
       const nuevos: MensajeHilo[] = d.mensajes.map((m, i) => ({ id: idRef.current++, quien: "franco", m, ...(conTres && i === d.mensajes.length - 1 ? { conTres: true } : {}) }));
       // «Nada» (movió el mapa, abrió una tarjeta, un punto muerto sin propuesta): quedan en pantalla las opciones y el campo de antes.
-      const sigue = d.nada ? { opciones: antes.opciones, campo: antes.campo } : { opciones: d.opciones, campo: d.campo };
+      const sigue = d.nada ? { opciones: antes.opciones, campo: antes.campo, sugerencias: antes.sugerencias } : { opciones: d.opciones, campo: d.campo, sugerencias: Array.isArray(d.sugerencias) ? d.sugerencias : [] };
       // Volvió de abrir un depto y Franco lo dice: la pregunta que había quedado pendiente se retira (punto 7).
       const base = ev.tipo === "abrio" && nuevos.length > 0 && (antes.estado?.preguntaAbierta != null || antes.opciones.length > 0) ? sinPreguntaPendiente(conMio.hilo) : conMio.hilo;
       guardar({ estado: d.estado, hilo: [...base, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto });
@@ -143,7 +143,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       return true;
     } catch {
       // Sin respuesta: la última decisión sigue en pantalla (sus opciones y su campo), con el aviso. Nunca un paso inventado.
-      guardar({ ...conMio, opciones: antes.opciones, campo: antes.campo, hilo: [...conMio.hilo, { id: idRef.current++, quien: "error", texto: CONVERSA_COPY.error }] });
+      guardar({ ...conMio, opciones: antes.opciones, campo: antes.campo, sugerencias: antes.sugerencias, hilo: [...conMio.hilo, { id: idRef.current++, quien: "error", texto: CONVERSA_COPY.error }] });
       return false;
     } finally {
       setEnviando(false);
