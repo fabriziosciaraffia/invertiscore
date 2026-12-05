@@ -504,7 +504,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     const bloqueTres = (ap.split('data-asesoria="tres"')[1] ?? "").split("abajoPieza = (")[0];
     // Acta v2.2 (punto 3): el asa sola no se veía ni se entendía; en la 07 vuelve al chat el botón «Volver al chat» de la cabecera plegada.
     if (!/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(bloqueTres) || !/VISTA_COPY\.tresLinea/.test(bloqueTres)) F("15.4 · en la 07 no hay forma de volver al chat (sin «Volver al chat» ni la línea de Franco)");
-    if (!/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: tres \? "tres" : "mapa" \}\)\);/.test(ap)) F("15.4 · desde el chat, «Ver el mapa» no vuelve a los 3 mejores");
+    // Salvo que Franco haya mostrado el mapa sin ellos («Verlos todos en el mapa», 05-dic-2026: fueraTres, guarda 18w de FRANCO-BASE).
+    if (!/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: tres && !fueraTres \? "tres" : "mapa" \}\)\);/.test(ap)) F("15.4 · desde el chat, «Ver el mapa» no vuelve a los 3 mejores");
     if (VP.VISTA_COPY?.ofrecerTres == null || !/VISTA_COPY\.ofrecerTres/.test(ap) || !/ofrecer \? <FilaOpciones ops=\{\[\{ id: "tres", texto: K\.cierre\.tres \}\]\}/.test(ap)) F("15.5 · al llegar al mapa con sus deptos Franco no ofrece de inmediato los 3 mejores");
 
     // ── 16 · EL PANEL DE FILTROS PARTE DEL ESTADO REAL (punto 9) ──
