@@ -61,13 +61,16 @@ export interface Clasificacion {
   sobreTres?: { n: number } | { criterio: CriterioTres };
   duda?: { texto: string; sobre: ClaveDato | null };
 }
-export type CriterioTres = "flujo" | "precio" | "rinde" | "m2";
-export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado";
-export type TemaDepto = "dividendo" | "mes" | "ficha" | "estado" | "porque";
+export type CriterioTres = "flujo" | "precio" | "rinde" | "m2" | "recomienda";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado";
+export type TemaDepto = "dividendo" | "mes" | "arriendo" | "ficha" | "estado" | "porque";
 
 // ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
 const T_COMISION = /\bcomision\b|cuanto cobra[sn]?\b|\bcobra[sn]? algo|(sale|saldria|cuesta|costaria) (todo )?con franco|(hay|tengo) que pagar (algo|a franco)|cuanto (ganas|gana franco)/;
 const T_FIRMA = /\b(ya firme|despues de firmar|cuando firme|si firmo|que (pasa|sigue|viene) (ahora|despues|luego)|y ahora que|y ahora como|como sigo|como sigue|quien me contacta|me van a contactar|cuando me contacta\w*)\b/;
+// «No voy a pedir crédito», «80 millones cash», «esa tarjeta no me aplica» (clientes simulados, ronda 4): sin crédito no hay
+// preaprobación; el monto que acompaña no es un crédito, y Franco dice que calcula con crédito hipotecario.
+const T_CONTADO = /al contado|\bcash\b|sin credito|no (voy a |quiero |pienso |necesito )?(pedir|sacar|usar|necesito) (un |el |ningun )?credito|no (pido|necesito|quiero) credito|(tarjeta|preaprobacion|tope)[^.]*no me aplica|no necesito preaprobacion/;
 const T_VACANCIA = /vacancia|mes(es)? vaci|desocupad|sin arrendatario/;
 const T_CUENTA = /(tengo|hay|necesito|debo) que (crear|hacer|abrir|tener) (una |la )?cuenta|necesito (una |la )?cuenta|(pide|piden|requiere) (una |la )?cuenta|sin (crear (una |la )?)?cuenta|crear (una |la )?cuenta si o si|pide (una )?cuenta|sin registrarme|tengo que registrarme/;
 const T_ESTADO = /\b(en que estado|que estado|estado (del|de ese|de este|de el) depto|como esta (el|ese|este) depto|remodelad\w*|terminaciones)\b/;
@@ -81,7 +84,9 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   return out;
 }
 const TD_DIVIDENDO = /\bdividendo/;
-const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pondria|pongo|deja|dejaria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b/;
+const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pagar|pondria|pongo|poner|deja|dejaria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b/;
+// «¿Y el arriendo cuánto saldría?», «¿cuánto se arrienda?» (clientes simulados, ronda 4): el arriendo de un depto, con la cuenta.
+const TD_ARRIENDO = /\barriendo\b.*\b(cuanto|sale|saldria|daria|seria)\b|\b(cuanto|en cuanto) (se )?(arrienda|arrendaria)\b|cuanto (me )?(da|daria) de arriendo/;
 const TD_FICHA = /cuantos metros|\bm2\b|metros cuadrados|\btamano\b|que tan grande|cuantos dorm\w*|cuantas piezas|\bcomo es\b/;
 const TD_PORQUE = /por ?que conviene|por ?que (lo )?(elegiste|escogiste)|que tiene de bueno/;
 function temasDepto(t: string): TemaDepto[] {
@@ -89,6 +94,7 @@ function temasDepto(t: string): TemaDepto[] {
   if (TD_FICHA.test(t)) out.push("ficha");
   if (TD_DIVIDENDO.test(t)) out.push("dividendo");
   if (TD_MES.test(t) && !T_COMISION.test(t)) out.push("mes");
+  if (TD_ARRIENDO.test(t)) out.push("arriendo");
   if (T_ESTADO.test(t)) out.push("estado");
   if (TD_PORQUE.test(t)) out.push("porque");
   return out;
@@ -112,7 +118,7 @@ const VER_TODOS = /^(?:y |ya |ok |bueno |entonces )?(?:(?:muestrame|muestramelos
 /** «¿Por qué ese?», «¿por qué esos 3?», «¿por qué lo eliges?», «¿por qué me recomiendas ese?» (punto 1 del 04-dic-2026). */
 const POR_QUE = /^(?:y |pero |ok |ya |oye )?(?:por ?que|como|en que te basas para) (?:(?:me )?(?:lo |los |la |las )?(?:eliges|elegiste|escogiste|escoges|recomiendas|recomendaste|propones|propusiste|sugieres|sugeriste|mostraste|muestras|elegiste a)(?: (?:ese|este|esos|estos|esa|esas)(?: 3| tres)?)?|(?:ese|este|esa|esos|estos|esas)(?: 3| tres)?(?: depto| departamento|s)?(?: y no (?:otro|otros|el otro|los otros))?)(?: depto| departamento)?$/;
 /** «El 1», «del 2», «el tercero»: uno de sus 3 por su número, sin una unidad detrás («el 2 dormitorios» no). */
-const N_TRES = /(?:^|\b)(?:y )?(?:el|del|al|sobre el)\s+(1|2|3|uno|dos|tres|primero|segundo|tercero|numero (?:1|2|3))\b(?!\s*(?:dorm|pieza|habitac|millon|palo|uf\b|mil\b|lucas|%|ano|m2|metros))/;
+const N_TRES = /(?:^|\b)(?:y )?(?:el|del|al|sobre el)\s+(?:depto |departamento )?(1|2|3|uno|dos|tres|primero|segundo|tercero|numero (?:1|2|3))\b(?!\s*(?:dorm|pieza|habitac|millon|palo|uf\b|mil\b|lucas|%|ano|m2|metros))/;
 // «¿Por qué el 1?» (lámina 07c): la razón de uno de sus 3.
 const POR_QUE_N = /^(?:y |pero |ok |ya |oye )?por ?que (?:el|ese|este) (?:numero )?(1|2|3|uno|dos|tres|primero|segundo|tercero)(?: depto)?$/;
 // LA PUERTA 2 EN PALABRAS (las dos puertas, 04-dic-2026): «quiero invertir en el 2», «lo quiero», «cómo lo compro». Nunca abre nada solo:
@@ -120,11 +126,13 @@ const POR_QUE_N = /^(?:y |pero |ok |ya |oye )?por ?que (?:el|ese|este) (?:numero
 const INVERTIR = /^(?:(?:ya|ok|bueno|entonces|dale|si) )?(?:quiero invertir(?: en (?:el|ese|este|esa|esta)(?: (?:depto|departamento|numero [123]|[123]|primero|segundo|tercero|uno|dos|tres))?)?|lo quiero|me lo quedo|me quedo con (?:el|ese|este)(?: [123]| depto| primero| segundo| tercero)?|lo compro|como lo compro|como (?:compro|puedo comprar) (?:ese|este|el [123])(?: depto)?|quiero comprarlo|quiero comprar (?:ese|este|el [123])(?: depto)?|gestionalo(?: tu)?|lo gestionas tu|quiero que lo gestiones|invierte por mi|quiero avanzar(?: con (?:este|ese|el [123]))?)(?: (?:por favor|porfa))?$/;
 const NUM_TRES: Record<string, number> = { 1: 1, 2: 2, 3: 3, uno: 1, dos: 2, tres: 3, primero: 1, segundo: 2, tercero: 3 };
 function criterioTres(t: string): CriterioTres | null {
-  if (!/\bcual\b|\bde (los|tus|mis) (3|tres)\b/.test(t)) return null;
+  if (!/\bcual\b|\bde (los|tus|mis) (3|tres)\b|recomienda|recomiendes/.test(t)) return null;
   if (/mejor flujo|mas flujo|flujo (mas alto|mejor)|pide menos|pongo menos|pone menos|menos (tengo que )?pon|se paga solo/.test(t)) return "flujo";
   if (/mas barato|menor precio|cuesta menos|vale menos|mas economico/.test(t)) return "precio";
   if (/rinde mas|mas rinde|mas rentable|mejor rentabilidad|mejor rinde|mejor arriendo|se arrienda mas/.test(t)) return "rinde";
   if (/mas grande|mas metros|mas m2|mas amplio|mas espacio/.test(t)) return "m2";
+  // «¿Y cuál me recomiendas?» con los 3 en pantalla (clientes simulados, ronda 4): Franco elige uno; antes repetía las 3 tarjetas.
+  if (/recomienda|recomiendes|cual (elegirias|escogerias|te quedarias|comprarias|tomarias|eliges|escoges)|cual es (el )?mejor|cual (me )?conviene( mas)?$/.test(t)) return "recomienda";
   return null;
 }
 
@@ -337,6 +345,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     else if (esPregunta) continue;
 
     // Datos (solo en frases que no preguntan).
+    const contado = T_CONTADO.test(limpia);
+    if (contado) out.temas = Array.from(new Set([...(out.temas ?? []), "contado" as const]));
     const pide = abierta?.tipo === "dato" ? abierta.clave : abierta?.tipo === "aclarar" ? abierta.clave : null;
     if (/\bcontrato\b/.test(limpia) && /\bboletas?\b|honorarios/.test(limpia)) { out.datos.tipoRenta = "ambas"; usada = true; }
     else if (/\bcontrato\b/.test(limpia)) { out.datos.tipoRenta = "contrato"; usada = true; }
@@ -346,6 +356,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
       || ((pide === "pie" || (e.perfil.pie as { valor?: number } | undefined)?.valor === 0) && /^(no tengo nada|nada|tengo cero|cero|no tengo|ni un peso)\b/.test(limpia))) { out.datos.pieUF = 0; usada = true; continue; }
     // «Ni 200 ni 458» (clientes simulados, ronda 3): los montos negados no son datos.
     if (/\bni\s+(uf\s*)?\$?\s*\d/.test(limpia)) { usada = true; continue; }
+    // «No los tengo», «no tengo 40 millones» (clientes simulados, ronda 4): un monto negado tampoco es un dato.
+    if (montoEn(c.toLowerCase()) && /\bno (los|las|lo) tengo\b|\bno tengo (uf |\$ ?)?\d|\bno (gano|recibo|junto) (uf |\$ ?)?\d/.test(limpia)) { usada = true; continue; }
     const anos = limpia.match(/\b(\d{2})\s*anos\b/);
     if (anos && !/plazo|credito|hace/.test(limpia)) { out.datos.edad = Number(anos[1]); usada = true; continue; }
     if (/no tengo deudas|sin deudas|no pago deudas|ninguna deuda/.test(limpia) || (pide === "deudas" && /^(no|no tengo|ninguna|nada|0|cero)$/.test(limpia))) { out.datos.deudasCLP = 0; usada = true; continue; }
@@ -365,15 +377,21 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     // La preaprobación del banco no es el pie (clientes simulados, 04-dic-2026): «me preaprobó un crédito por UF 4.000» quedaba como pie.
     // El monto de una preaprobación va a la duda, que lo toma como referencia; el pie se pregunta aparte.
     // Con preaprobación basta el monto (Familia 2, decisión de Fabrizio): queda como el crédito, y la renta no se pide.
-    if (m && /\b(pre ?aprob\w*|me aprob\w*|aprobad[oa]|credito (hipotecario )?(de|por))\b/.test(limpia) && !/\bpie\b/.test(limpia)) { out.datos.preaprobadoUF = Math.round(m.uf ? m.n : pesosDe(m, uf) / uf); usada = true; continue; }
+    // Sin crédito, o la cifra que Franco acaba de decir («esa tarjeta de UF 3.710 no me aplica»), no es una preaprobación: la tarjeta crecía
+    // turno a turno (clientes simulados, ronda 4).
+    const ufDe = m ? (m.uf ? m.n : Math.round(pesosDe(m, uf) / uf)) : 0;
+    if (m && /\b(pre ?aprob\w*|aprobad[oa]|tarjeta)\b/.test(limpia) && (contado || esEco(ufDe))) { usada = true; continue; }
+    if (m && !contado && /\b(pre ?aprob\w*|me aprob\w*|aprobad[oa]|credito (hipotecario )?(de|por) (uf |\$ ?)?\d)/.test(limpia) && !/\bpie\b/.test(limpia)) { out.datos.preaprobadoUF = Math.round(m.uf ? m.n : pesosDe(m, uf) / uf); usada = true; continue; }
     if (m) {
       let clave: ClaveDato | null = null;
       // `porPista`: la clave salió de una pista débil (UF → pie; un monto grande en pesos), no de una palabra ni de la pregunta abierta.
       let porPista = false;
       if (/deuda|credito de consumo|tarjeta|pago .*al mes/.test(limpia)) clave = "deudas";
-      else if (/\bpie\b|ahorr/.test(limpia)) clave = "pie";
+      else if (/\bpie\b|ahorr|para invertir|disponible/.test(limpia) || contado) clave = "pie";
       else if (enTotal) clave = "renta";
       else if (pide === "renta2" && !juntos) clave = "renta2";
+      // «Ella gana 1,2», «mi señora gana 900 lucas» con la compra complementada (clientes simulados, ronda 4): la segunda renta, no la suya.
+      else if ((e.perfil.compra?.valor === "dos" || out.datos.compra === "dos") && !juntos && /\b(ella|el|mi (senora|esposa?|marido|pareja|polol[oa]|novi[oa]|conyuge|socio|hermano|hermana))\b[^.]*\b(gana|recibe)\b|\b(gana|recibe) (ella|el)\b/.test(limpia)) clave = "renta2";
       // «Ganas», «ganando», «gana» (clientes simulados, 04-dic-2026, ronda 3): «ganando 1.9» con el pie pendiente quedaba como pie.
       else if (/\bgan(o|as|a|ando|amos)\b|recibimos|recibo|sueldo|renta|liquid|ingres/.test(limpia)) clave = "renta";
       else if (corrigiendo && e.ultimoDato && ["renta", "pie", "deudas", "edad"].includes(e.ultimoDato)) clave = e.ultimoDato;
@@ -421,6 +439,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
       }
     }
     if (!usada && /^((ok|ya|bueno|listo|perfecto) )?(muchas )?gracias( po)?$/.test(limpia)) { gracias = true; continue; }
+    // «Muéstrame los 3 de nuevo» ya es el pedido de los 3: no es además una duda.
+    if (!usada && out.pideTres && /^(muestrame|muestramelos|ensename|ver|quiero ver|dame|pasame)\b[^?]*\blos (3|tres)\b( de nuevo| otra vez)?$/.test(limpia)) continue;
     if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia) && !esPregunta) out.duda = sumarDuda(out.duda, c0, limpia);
   }
   // «Ya ok, 1.917 UF entonces. Gracias»: con nada más que el acuse y el gracias, es un cierre.

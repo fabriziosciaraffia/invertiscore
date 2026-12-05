@@ -208,7 +208,8 @@ export const PLANTILLAS = {
     d.ficha ? `${cap(d.ref)} es ${d.ficha}.` : "",
     d.dividendo ? `El dividendo${d.ficha ? "" : ` ${String(d.ref).replace(/^el /, "del ")}`} sería de unos $${miles(d.dividendo)} al mes, aproximado: ${d.base}.` : "",
     d.flujo != null ? `${d.flujo >= 0 ? `Te deja unos $${miles(d.flujo)} al mes` : `Pones unos $${miles(-d.flujo)} al mes`}, con el arriendo, el dividendo y los gastos.` : "",
-    d.flujoCuenta ? "Lo que te queda al mes lo ves al crear tu cuenta, es gratis." : "",
+    d.arriendo ? `El arriendo estimado es de unos $${miles(d.arriendo)} al mes.` : "",
+    d.flujoCuenta === "arriendo" ? "El arriendo y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta ? "Lo que te queda al mes lo ves al crear tu cuenta, es gratis." : "",
     d.estado ? "El estado lo reviso cuando inviertes con Franco: ahí leo la publicación completa." : "",
     d.razon ? `Lo escogí porque ${d.razon}.` : "",
   ].filter(Boolean).join(" ")),
@@ -216,6 +217,8 @@ export const PLANTILLAS = {
   tema_despues_firma: p(false, () => "Después de firmar, confirmo el depto con quien vende, te propongo la oferta, coordino la visita y te acompaño hasta la escritura. Todo lo ves en Mis deptos."),
   tema_vacancia: p(false, () => "El cálculo descuenta un mes vacío al año."),
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
+  tres_ya: p(true, () => "Son los 3 de arriba: toca uno para verlo, o pregúntame por cualquiera."),
+  tema_contado: p(false, () => "Por ahora calculo con crédito hipotecario; al contado todavía no. Tomo tu monto como pie, y puedo mostrarte los que convienen hasta el precio que me digas."),
   tema_estado: p(false, () => "El estado de un depto lo reviso cuando inviertes con Franco: ahí leo la publicación completa."),
   /** Después de la firma, sin nada más que proponer: Mis deptos o seguir mirando. */
   tras_firma: p(true, () => "¿Vamos a Mis deptos, o sigues mirando?"),

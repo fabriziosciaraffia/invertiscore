@@ -303,7 +303,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n: 6, donde, dicho: false, corto: false, filtro: true, ref: "el de Ñuble", razones: ["es el más barato (UF 2.490)"], precio: 2490, tres: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · pocos_abrir con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 66) F(`§2 · hay ${gs.length} guiones; son 66 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 67) F(`§2 · hay ${gs.length} guiones; son 67 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -684,6 +684,19 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (clasificar("UF 850", conDato("pie"), UF).datos.pieUF !== 850) F("§9 · «UF 850» del campo guiado no se lee como pie");
     if (clasificar("$30.000.000", conDato("pie"), UF).datos.pieUF == null) F("§9 · «$30.000.000» del campo guiado no se lee como pie");
     if (clasificar("$150.000", conDato("deudas"), UF).datos.deudasCLP !== 150_000) F("§9 · «$150.000» del campo guiado no se lee como deudas");
+    // 9c-bis · LOS MONTOS DE LA RONDA 4 (clientes simulados, 04-dic-2026): sin crédito no hay preaprobación, la cifra que Franco dijo no es
+    // una preaprobación nueva (la tarjeta crecía turno a turno), un monto negado no es dato, y «ella gana» con la compra complementada es la
+    // segunda renta.
+    {
+      const sinCred = clasificar("tengo 80 palos para invertir, no voy a pedir credito por ahora", estadoInicial(), UF);
+      if (sinCred.datos.preaprobadoUF != null || sinCred.datos.pieUF == null || !sinCred.temas?.includes("contado")) F("§9 · «no voy a pedir crédito» se lee como preaprobación, o pierde el monto como pie, o no dice que calcula con crédito");
+      if (clasificar("no voy a pedir un credito de 3.000 UF", estadoInicial(), UF).datos.preaprobadoUF != null) F("§9 · un crédito negado con su monto se lee como preaprobación");
+      if (clasificar("la preaprobacion de UF 3.710 que me dices", { ...estadoInicial(), cifras: [3710] }, UF).datos.preaprobadoUF != null) F("§9 · la cifra de la tarjeta que Franco acaba de mostrar vuelve como preaprobación nueva");
+      if (clasificar("me preaprobaron un crédito por UF 4.000", estadoInicial(), UF).datos.preaprobadoUF !== 4000) F("§9 · una preaprobación de verdad ya no se lee");
+      const e2 = estadoInicial(); (e2.perfil as Record<string, unknown>).compra = { valor: "dos", fuente: "dicho" };
+      if (clasificar("ella gana 1,2 millones", e2, UF).datos.renta2 !== 1_200_000) F("§9 · «ella gana 1,2 millones» con la compra complementada no es la segunda renta");
+      if (clasificar("no tengo 40 millones de pie", estadoInicial(), UF).datos.pieUF != null) F("§9 · un monto negado se lee como dato");
+    }
     if (!/export const textoDelMonto = \(valor: string, unidad: "\$" \| "UF" \| null\): string => \(unidad === "UF" \? `UF \$\{valor\}` : unidad === "\$" \? `\$\$\{valor\}` : valor\);/.test(cvT)) F("§9 · el campo guiado no manda «$1.500.000» / «UF 850»");
 
     // 9d · EL TECLADO (punto 10) y LA FRANJA DE CHROME (punto 11).
@@ -818,7 +831,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 66 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 67 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

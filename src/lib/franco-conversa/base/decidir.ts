@@ -55,7 +55,7 @@ class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["pocos_abrir", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma"]);
+const PASO = new Set<string>(["pocos_abrir", "tres_ya", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma"]);
 
 const SI_NO = (si: string, no: string, idSi = "si"): Opcion[] => [{ id: idSi, texto: si, valor: "si" }, { id: "no", texto: no, valor: "no" }];
 const TXT_TIPO: Record<TipoRenta, string> = { contrato: "con contrato", boletas: "con boletas", ambas: "con contrato y boletas" };
@@ -621,11 +621,11 @@ function hablarDeTres(e: EstadoConversacion, b: B, ctx: Ctx, s: { n: number } | 
   let lead = "";
   if ("n" in s) c = cs[s.n - 1];
   else {
-    const val = (x: Candidato): number => s.criterio === "flujo" ? x.flujo[plazo] ?? -Infinity : s.criterio === "precio" ? -x.precioUF : s.criterio === "rinde" ? capRate(x, ctx.uf) ?? -Infinity : x.m2 ?? -Infinity;
+    const val = (x: Candidato): number => s.criterio === "flujo" ? x.flujo[plazo] ?? -Infinity : s.criterio === "precio" ? -x.precioUF : s.criterio === "rinde" ? capRate(x, ctx.uf) ?? -Infinity : s.criterio === "recomienda" ? x.score ?? -Infinity : x.m2 ?? -Infinity;
     c = [...cs].sort((x, y) => val(y) - val(x))[0];
     if (c) {
       const sup = s.criterio === "flujo" ? "el que menos te pide al mes" : s.criterio === "precio" ? "el más barato" : s.criterio === "rinde" ? "el que más rinde por arriendo" : "el más grande";
-      lead = `De tus 3, ${refTres(cs, c.id)} es ${sup}.`;
+      lead = s.criterio === "recomienda" ? `Si tuviera que quedarme con uno, sería ${refTres(cs, c.id)}: tiene el mejor puntaje de tus 3.` : `De tus 3, ${refTres(cs, c.id)} es ${sup}.`;
     }
   }
   if (!c) { b.di("tres_cual", { n: cs.length }); abrir(e, b, null, cs.map((x, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` }))); return; }
@@ -903,6 +903,15 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     return;
   }
   if (c.sinDato) { b.di("filtro_mas_adelante", { que: c.sinDato }); b.di("ofrecer_filtros"); abrir(e, b, { tipo: "afinar" }, OPC_FILTROS); return; }
+  // Los mismos 3 ya en pantalla (clientes simulados, ronda 4: «dame el cap rate de cada uno de los 3» repetía las tarjetas y el texto, dos
+  // y tres veces): no se vuelven a mostrar; lo que preguntó en la misma frase va a la duda, y lo que el código sabe, a sus temas.
+  if (c.pideTres && e.mirando.tres.length && elegidosDe(e, ctx).every((x) => e.mirando.tres.includes(x.c.id))) {
+    b.di("tres_ya");
+    temas(b, c.temas);
+    if (c.duda) b.partes.push({ p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre });
+    abrir(e, b, null, e.mirando.tres.map((_, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` })));
+    return;
+  }
   if (c.pideTres) { mostrarTres(e, b, ctx); return; }
   // Lo que el código sabe responder (Familia 2): comisión, después de firmar, vacancia, la cuenta, el estado. Sigue como una duda.
   const conTemas = temas(b, c.temas);
@@ -958,6 +967,8 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
     return false;
   }
   const t = new Set<TemaDepto>(s.temas.length ? s.temas : ["ficha"]);
+  // «¿Cuánto tendría que poner al mes?» sin cuenta (clientes simulados, ronda 4): el dividendo aproximado sí se dice; lo que queda, con la cuenta.
+  if (t.has("mes") && !e.cuenta) t.add("dividendo");
   const plazo = e.tope?.plazo ?? 30;
   const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
   const ref = e.mirando.tres.includes(c.id) ? refTres(cs, c.id) : `el de ${nombreDelDepto(c)}`;
@@ -969,13 +980,14 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
     ficha: t.has("ficha") ? `de ${PLANTILLA_TIPO(c.dormitorios)}${c.m2 ? ` y ${miles(c.m2)} m²` : ""}, a UF ${miles(c.precioUF)}, en ${c.comuna}${metro ? `, cerca del metro ${metro}` : ""}` : null,
     dividendo: div?.clp ?? null, base: div?.base ?? null,
     flujo: t.has("mes") && e.cuenta && f != null ? f : null,
-    flujoCuenta: t.has("mes") && !e.cuenta,
+    arriendo: t.has("arriendo") && e.cuenta && c.arriendo ? c.arriendo : null,
+    flujoCuenta: (t.has("mes") || t.has("arriendo")) && !e.cuenta ? (t.has("arriendo") ? "arriendo" : "mes") : null,
     estado: t.has("estado"),
     razon: t.has("porque") ? (cs.length > 1 && e.mirando.tres.includes(c.id) ? razonTres(e, ctx, cs, c) : (razonesEntre(e, ctx, verZona(e, ctx).mostrados, c)[0] ?? `cuesta UF ${miles(c.precioUF)}`)) : null,
   });
   subir(e, Math.max(3, e.peldano) as Peldano);
   const firmado = e.mirando.firmados?.includes(c.id);
-  const crear: Opcion[] = t.has("mes") && !e.cuenta ? [{ id: `cuenta:ver:${c.id}`, texto: "Crear mi cuenta" }] : [];
+  const crear: Opcion[] = (t.has("mes") || t.has("arriendo")) && !e.cuenta ? [{ id: `cuenta:ver:${c.id}`, texto: "Crear mi cuenta" }] : [];
   // El depto que tiene abierto: la misma pregunta de antes, con sus botones (nunca «Ver este depto» sobre lo que ya ve).
   if (e.mirando.deptoAbierto === c.id && !!e.ofrecido?.[`invertir:${c.id}`]) { abrir(e, b, e.preguntaAbierta, [...crear, ...e.opciones.filter((o) => !o.id.startsWith("cuenta:"))]); return true; }
   if (firmado) { abrir(e, b, null, [...crear, ...OPC_TRAS_FIRMA]); return true; }

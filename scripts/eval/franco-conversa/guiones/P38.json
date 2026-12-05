@@ -1,0 +1,95 @@
+{
+ "id": "P38",
+ "titulo": "Con los 3 en pantalla (clientes simulados, ronda 4): «¿cuál me recomiendas?» elige uno, «los 3» no repite las tarjetas, y el arriendo de un depto va con la cuenta",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "y cuál me recomiendas? quiero invertir en uno"
+   },
+   "espera": {
+    "partes": [
+     "tres_detalle",
+     "dos_puertas"
+    ],
+    "no": [
+     "tres"
+    ],
+    "modelo": false,
+    "texto": [
+     "Si tuviera que quedarme con uno"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "muéstrame los 3 de nuevo"
+   },
+   "espera": {
+    "partes": [
+     "tres_ya"
+    ],
+    "no": [
+     "tres"
+    ],
+    "modelo": false,
+    "opciones": [
+     "tres:hablar:1",
+     "tres:hablar:2",
+     "tres:hablar:3"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "y el depto 2, el arriendo cuánto saldría?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos"
+    ],
+    "modelo": false,
+    "texto": [
+     "El arriendo y lo que te queda al mes los ves al crear tu cuenta"
+    ],
+    "no_texto": [
+     "El arriendo estimado es de unos $"
+    ],
+    "opciones": [
+     "cuenta:ver:$tres:2",
+     "ver:$tres:2",
+     "avanzar:$tres:2"
+    ]
+   }
+  }
+ ]
+}
