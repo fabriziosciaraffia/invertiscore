@@ -228,11 +228,17 @@ export function runRetiroIaTier(): { hard: number } {
   // decide la conversación es código (base/decidir.ts) y lo que el modelo cree entender vuelve a pasar por él. Se permite UNA llamada al
   // modelo, en ese archivo, sin ninguno de los generadores del informe; cualquier otra llamada en src/ sigue siendo falla.
   const DUDA_CONVERSACION = "src/lib/franco-conversa/turno-duda.ts";
+  // ⚠ ACTA (05-dic-2026, encargo de Fabrizio «el modelo lee cada frase escrita, el código decide») · UNA excepción más, y solo una:
+  // el lector del chat de la asesoría. Lee la frase y devuelve una ficha (intención, datos, lugar, depto, pregunta); no escribe nada que
+  // la persona lea, no es el informe ni lo reemplaza, y lo que decide la conversación sigue siendo código (base/lectura.ts cruza la ficha
+  // con las reglas). Se permite UNA llamada al modelo, en ese archivo, sin ninguno de los generadores del informe.
+  const LECTOR_CONVERSACION = "src/lib/franco-conversa/lector.ts";
   for (const { rel, src } of SRC) {
     const llamadas = Array.from(src.matchAll(LLAMADA));
     if (rel === PROSA_COMUNAS && llamadas.length === 1 && llamadas[0][0] === ".messages.create(") continue;
     if (rel === LECTURA_PREAPROBACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     if (rel === DUDA_CONVERSACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
+    if (rel === LECTOR_CONVERSACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     if (rel === LECTURA_FRANCO && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     for (const m of llamadas) {
       F(`3 · ${rel} llama a la generación (${m[0]}): los generadores se retiraron`);
