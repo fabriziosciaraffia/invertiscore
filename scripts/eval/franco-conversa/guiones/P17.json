@@ -24,11 +24,10 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_mapa"
+     "pocos_mapa",
+     "capacidades"
     ],
-    "opciones": [
-     "recomienda"
-    ],
+    "opciones": [],
     "texto": [
      "Están todos en el mapa: toca uno y te cuento de ese."
     ]
@@ -43,9 +42,7 @@
      "cual_depto"
     ],
     "modelo": false,
-    "opciones": [
-     "recomienda"
-    ],
+    "opciones": [],
     "texto": [
      "¿Cuál de los 4? Toca uno en el mapa"
     ],

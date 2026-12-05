@@ -17,11 +17,10 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_mapa"
+     "pocos_mapa",
+     "capacidades"
     ],
-    "opciones": [
-     "recomienda"
-    ],
+    "opciones": [],
     "texto": [
      "Con esos datos, el banco te prestaría cerca de UF 2.400 y te alcanza para deptos de hasta cerca de UF 3.160.",
      "Están todos en el mapa: toca uno y te cuento de ese."

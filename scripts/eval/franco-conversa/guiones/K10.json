@@ -48,7 +48,8 @@
    },
    "espera": {
     "partes": [
-     "nuevos_mostrados"
+     "nuevos_mostrados",
+     "capacidades"
     ],
     "acciones": [
      "mostrar_nuevos"

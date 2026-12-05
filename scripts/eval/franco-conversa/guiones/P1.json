@@ -68,7 +68,6 @@
      "elige_tu"
     ],
     "opciones": [
-     "recomienda",
      "seguir"
     ],
     "estado": {
@@ -88,7 +87,6 @@
     ],
     "modelo": true,
     "opciones": [
-     "recomienda",
      "seguir"
     ],
     "no_texto": [

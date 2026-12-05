@@ -32,12 +32,13 @@ import type { Candidato, PlazoMascara } from "../../../src/lib/asesoria/aporte";
 import { distanciaM, M_POR_GRADO } from "../../../src/lib/asesoria/tres";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { creditoPorRentaRegla, topesDeCompra, piePctDe, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
-import { decidir, dividendoDe, clavePropuesta, claveDePregunta, OPCION_DE_DEPTO, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
+import { B as TurnoB, sugerenciasDelTurno, decidir, dividendoDe, clavePropuesta, claveDePregunta, OPCION_DE_DEPTO, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, tiene, valorDe, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { miles, pct, PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, resumenDeConversacion, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
+import { CAPACIDADES, claveSugerencia, esSugerencia, SUGERENCIAS, SUGERENCIAS_ABIERTO, SUGERENCIAS_PLEGADO, sugerenciasDe, type EstadoSugerencias } from "../../../src/lib/franco-conversa/base/sugerencias";
 import { alternativa, buscarLugar, cercanas, dondeQueda, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDistinto, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
 import { capRate, RINDE_MAX_TRES_POR_DEFECTO } from "../../../src/lib/asesoria/tres";
 import { metroCercano } from "../../../src/lib/explorar/lugar";
@@ -210,8 +211,12 @@ export function invariantes(p: PasoCorrido): string[] {
   if (ps.some((x) => /^(fuera_|no_alcanza(?!_estimado)|zona_vacia|no_conozco|barrio$)/.test(x)) && d.opciones.length === 0) f.push("un «no» sin salida");
   // NINGUNA DECISIÓN SIN PREGUNTA NI OPCIONES (pasada del 03-dic-2026, punto 1): fuera de «nada», el turno termina en opciones, en un campo,
   // en una pregunta o en una entrega a la pantalla (los 3, el mapa, la hoja, el depto). No se apoya en la marca `paso` de las plantillas.
-  const ultimo = ps[ps.length - 1];
-  if (!d.nada && !(d.opciones.length > 0 || d.campo != null || p.texto.trim().endsWith("?") || ENTREGAS.has(ultimo))) f.push(`decisión sin pregunta ni opciones: ${ps.join(" + ")} «${p.texto}»`);
+  // ⚠ ACTA 06-dic-2026 (encargo de Fabrizio, sugerencias de preguntas): la frase de lo que Franco puede hacer (`capacidades`, una vez) va
+  // después del paso y no lo reemplaza: el paso se mira sin ella. Y las sugerencias son un paso: líneas que se tocan, como opciones.
+  const sinCap = ps.filter((x) => x !== "capacidades");
+  const ultimo = sinCap[sinCap.length - 1];
+  const textoPaso = p.texto.replace(CAPACIDADES, "").trim();
+  if (!d.nada && !(d.opciones.length > 0 || d.campo != null || textoPaso.endsWith("?") || ENTREGAS.has(ultimo) || (d.sugerencias?.length ?? 0) > 0)) f.push(`decisión sin pregunta ni opciones: ${ps.join(" + ")} «${p.texto}»`);
   // La duda puede cerrar el turno solo si quedan los botones de una propuesta que ya se hizo (Familia 1: no se repite, quedan sus botones).
   const kPa = p.despues.preguntaAbierta ? claveDePregunta(p.despues.preguntaAbierta, p.despues) : null;
   const yaPropuesta = d.opciones.length > 0 && !!kPa && !!p.antes.ofrecido?.[kPa];
@@ -887,7 +892,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (ids(sinPuertasRepetidas(ops, { conPuertas: [], conVer: ["a"] })) !== "avanzar:a,ver:b,no") F("§23 · con la tarjeta compacta («Ver este depto») a la vista, la fila repite «Ver este depto» o pierde «Invertir con Franco»");
       if (ids(sinPuertasRepetidas(ops, { conPuertas: [], conVer: [] })) !== "ver:a,avanzar:a,ver:b,no") F("§23 · sin tarjeta a la vista, se pierden puertas");
       const calc = asT.slice(asT.indexOf("const opsVisibles ="), asT.indexOf("const campoVisible ="));
-      if (!/conPuertas: esPC && verTres && conversa \? pinesTres\.map\(\(x\) => x\.avisoId\) : \[\],\s*conVer: !esPC && verTres \? pinesTres\.map\(\(x\) => x\.avisoId\) : \[\],/.test(calc)) F("§23 · la pantalla no le dice a sinPuertasRepetidas qué tarjetas están a la vista (los 3 en el computador, los compactos en el teléfono)");
+      // ⚠ ACTA 06-dic-2026 (lámina 11b, sugerencias de preguntas): en el teléfono la tarjeta compacta también lleva las dos puertas, así que
+      // las dos salen de la fila en el computador y en el teléfono.
+      if (!/conPuertas: verTres && conversa \? pinesTres\.map\(\(x\) => x\.avisoId\) : \[\],\s*conVer: \[\],/.test(calc)) F("§23 · la pantalla no le dice a sinPuertasRepetidas qué tarjetas están a la vista (los 3 con sus dos puertas, en el computador y en el teléfono)");
+      const compacta = asT.slice(asT.indexOf("? <TarjetaTresCompacta"), asT.indexOf("/>", asT.indexOf("? <TarjetaTresCompacta")));
+      if (!/alInvertir=\{\(\) => tocarConversa\(\{ id: `avanzar:\$\{pin\.avisoId\}`, texto: INVERTIR_CON_FRANCO \}\)\}/.test(compacta)) F("§23 · en el teléfono, la tarjeta compacta de la conversación no lleva «Invertir con Franco» (lámina 11b)");
       const barraTres = asT.slice(asT.indexOf('className="as-barra as-barra-tres"'), asT.indexOf("</div>", asT.indexOf('className="as-barra as-barra-tres"') + 200) + 400);
       if (!/<FilaOpciones ops=\{opsVisibles\} primeraNegra alElegir=\{tocarConversa\} \/>/.test(barraTres) || !/<FilaOpciones ops=\{opsVisibles\} primeraNegra alElegir=\{tocarConversa\} oculta=\{ocultarOpciones\} \/>/.test(asT) || /FilaOpciones ops=\{opsConversa/.test(asT)) F("§23 · una fila de opciones de la conversación no pasa por sinPuertasRepetidas");
     }
@@ -1570,6 +1579,106 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const cubierto = (k: string) => (k.endsWith("*") ? Array.from(ofrecidos).some((t) => t.startsWith(k.slice(0, -1))) : ofrecidos.has(k));
         const sinGuion = Array.from(tipos).filter((k) => !PANTALLA.test(k) && !cubierto(k));
         if (sinGuion.length) F(`§22 · chips que ningún guion ofrece: ${sinGuion.sort().join(", ")} (súmale un guion a cada uno)`);
+      }
+      // 25 · LAS SUGERENCIAS DE PREGUNTAS (06-dic-2026, encargo de Fabrizio; sugerencias.ts y láminas 11, 11b y 11c). Un recorrido por cada
+      //      estado de la tabla: llega al estado, la tabla sale como está escrita, y cada sugerencia, dicha tal cual (tocarla la manda como
+      //      mensaje de la persona), tiene su guion en el código: nunca la duda ni el respaldo, siempre con un paso, y después ya no sale.
+      //      Sobre todos los guiones: no salen con opciones (fuera de las dos puertas y quitar el filtro) ni con el campo ni tras una pregunta
+      //      de Franco, nunca van como píldora, y la frase de lo que puede hacer sale una vez. Y la pantalla: líneas azules de 44 px, una con
+      //      el chat plegado y hasta tres abierto, que mandan el texto como mensaje.
+      {
+        const T = (s: EstadoSugerencias) => SUGERENCIAS[s];
+        const DATOS = "gano 2,5 millones líquidos con contrato y tengo 40 millones de pie";
+        const RUTAS: Array<{ estado: EstadoSugerencias; pasos: string[]; vecina?: string }> = [
+          { estado: "zona_tope", pasos: ["Muéstrame Ñuñoa", "toca:si", DATOS, "toca:tres:mapa"], vecina: "Providencia" },
+          { estado: "zona_mirar", pasos: ["Muéstrame Ñuñoa", "toca:alcance:mirar"] },
+          { estado: "tres", pasos: ["Muéstrame Ñuñoa", "toca:si", DATOS, "toca:si"] },
+          { estado: "depto", pasos: ["Muéstrame Ñuñoa", "toca:si", DATOS, "toca:tres:mapa", "¿Cuál me recomiendas?"] },
+          { estado: "sin_pie", pasos: ["Muéstrame Las Condes", "toca:si", "gano 1,2 millones líquidos con contrato y tengo 10 millones de pie", "toca:Solo", "toca:no"] },
+          { estado: "mapa", pasos: ["Muéstrame Ñuñoa", "toca:alcance:mirar", "muéstrame todo el mapa", "toca:elegir_mapa"] },
+        ];
+        const usadas = new Set<string>();
+        const estados = new Set<string>();
+        for (const ruta of RUTAS) {
+          const rs = recorrer(ruta.pasos);
+          const ult = rs[rs.length - 1].decision;
+          const esperadas = T(ruta.estado).map((s) => s.replace("{vecina}", ruta.vecina ?? ""));
+          if (ult.sugerencias.join(" | ") !== esperadas.join(" | ")) { F(`§25 · ${ruta.estado}: las sugerencias no son las de la tabla («${ult.sugerencias.join(" | ")}», se esperaba «${esperadas.join(" | ")}»)`); continue; }
+          estados.add(ruta.estado);
+          for (const s of ult.sugerencias) {
+            const r = recorrer([...ruta.pasos, s]);
+            const p = r[r.length - 1], antes = r[r.length - 2];
+            usadas.add(ruta.estado === "zona_tope" && s.startsWith("Compárala con") ? "Compárala con {vecina}" : s);
+            const ps = p.decision.partes.map((x) => x.p);
+            const tx = textoDecision(p.decision, p.estado.turno);
+            if (p.decision.modelo || ps.includes("duda")) F(`§25 · ${ruta.estado} «${s}» cae en la duda (al modelo) en vez de su guion (${ps.join("+")})`);
+            if (/no tengo una respuesta firme/i.test(tx) || ps.includes("ya_dicho") && ps.length === 1) F(`§25 · ${ruta.estado} «${s}» cae en el respaldo («${tx}»)`);
+            const inv = invariantes({ hace: { dice: s }, antes: antes.estado, despues: p.estado, decision: p.decision, texto: tx });
+            if (inv.length) F(`§25 · ${ruta.estado} «${s}»: ${inv[0]}`);
+            if (p.decision.sugerencias.includes(s)) F(`§25 · ${ruta.estado} «${s}» vuelve a salir después de preguntarla`);
+            if (!(p.estado.preguntadas ?? []).includes(claveSugerencia(s))) F(`§25 · ${ruta.estado} «${s}» no queda como preguntada`);
+          }
+        }
+        // Lo que cada una responde, en concreto (las que no existían antes del encargo).
+        const rinde = recorrer([...RUTAS[0].pasos, "¿Cuánto rinden aquí?"]).pop()!;
+        if (!rinde.decision.partes.some((x) => x.p === "mostrar_zona_precio") || !/rinde [\d,]+ % al año/.test(textoDecision(rinde.decision, rinde.estado.turno))) F("§25 · «¿Cuánto rinden aquí?» no dice lo que rinde la zona que se mira");
+        const cmp = recorrer([...RUTAS[0].pasos, "Compárala con Providencia"]).pop()!;
+        const zs = (cmp.decision.partes.find((x) => x.p === "compara_zonas") as { d?: { zonas?: Array<{ donde: string }> } } | undefined)?.d?.zonas?.map((z) => z.donde).join(" y ");
+        if (!zs || !/Ñuñoa/.test(zs) || !/Providencia/.test(zs)) F(`§25 · «Compárala con Providencia» no compara la zona en pantalla con Providencia (${cmp.decision.partes.map((x) => x.p).join("+")})`);
+        const c3 = recorrer([...RUTAS[2].pasos, "Compárame los tres"]).pop()!;
+        const filas = (c3.decision.partes.find((x) => x.p === "compara_tres") as { d?: { filas?: Array<{ n: number; precio: number }> } } | undefined)?.d?.filas ?? [];
+        const tresIds = c3.estado.mirando.tres;
+        if (filas.length !== 3 || filas.some((f) => U.find((c) => c.id === tresIds[f.n - 1])?.precioUF !== f.precio)) F("§25 · «Compárame los tres» no pone lado a lado los 3 de la pantalla con sus precios");
+        if (c3.decision.opciones.map((o) => o.id).join() !== "tres:hablar:1,tres:hablar:2,tres:hablar:3") F("§25 · «Compárame los tres» no termina preguntando de cuál cuenta más, con sus números");
+        const pm = recorrer([...RUTAS[4].pasos, "¿Con cuánto pie me alcanza?"]).pop()!;
+        if (!pm.decision.partes.some((x) => x.p === "sin_pie_minimo") || pm.decision.campo !== "pie") F(`§25 · «¿Con cuánto pie me alcanza?» no dice el pie más chico con que le alcanza algo (${pm.decision.partes.map((x) => x.p).join("+")})`);
+        const cv = recorrer([...RUTAS[5].pasos, "¿Cómo se calcula si un depto conviene?"]).pop()!;
+        if (!cv.decision.partes.some((x) => x.p === "tema_conviene") || !/Comprar/.test(textoDecision(cv.decision, cv.estado.turno))) F("§25 · «¿Cómo se calcula si un depto conviene?» no explica qué quiere decir que convenga");
+        // Cobertura: cada estado y cada sugerencia de la tabla se ejercitaron.
+        for (const s of Object.keys(SUGERENCIAS)) if (!estados.has(s)) F(`§25 · el estado «${s}» de la tabla no tiene recorrido`);
+        for (const s of Object.values(SUGERENCIAS).flat()) if (!usadas.has(s)) F(`§25 · la sugerencia «${s}» no tiene su guion`);
+        if (usadas.size < 13 || usadas.size < new Set(Object.values(SUGERENCIAS).flat()).size) F(`§25 · se probaron ${usadas.size} sugerencias; el piso es 13 (las distintas de la tabla)`);
+        // En todos los guiones: cuándo salen, nunca como píldora, y la frase de lo que puede hacer, una vez.
+        // ⚠ «Dónde me alcanza» (`donde_alcanza`) no es la sugerencia: es la salida de un «no» (03-dic-2026, un «no» siempre con salida) y
+        // mueve el mapa; la sugerencia «¿Dónde me alcanza?» es la pregunta y responde lo mismo.
+        const TODAS = new Set(Object.values(SUGERENCIAS).flat().map((s) => claveSugerencia(s.replace("{vecina}", ""))));
+        let conSug = 0;
+        for (const g of guiones()) {
+          let pasos: PasoCorrido[] = [];
+          try { pasos = correr(g, ctxDe(g)); } catch { continue; }
+          let caps = 0;
+          for (const p of pasos) {
+            const d = p.decision;
+            caps += d.partes.filter((x) => x.p === "capacidades").length;
+            for (const o of d.opciones) if (o.id !== "donde_alcanza" && (TODAS.has(claveSugerencia(o.texto)) || esSugerencia(o.texto))) F(`§25 · ${g.id}: «${o.texto}» va como píldora; es una sugerencia`);
+            if (!d.sugerencias.length) continue;
+            conSug++;
+            if (d.sugerencias.length > SUGERENCIAS_ABIERTO) F(`§25 · ${g.id}: más de ${SUGERENCIAS_ABIERTO} sugerencias`);
+            if (d.campo || d.opciones.some((o) => !OPCION_DE_DEPTO.test(o.id) && o.id !== "filtro:quitar")) F(`§25 · ${g.id}: sugerencias con opciones o con el campo en pantalla (${d.opciones.map((o) => o.id).join(",")}${d.campo ? ` campo ${d.campo}` : ""})`);
+            const sinCap = d.partes.filter((x) => x.p !== "capacidades" && x.p !== "duda");
+            const u = sinCap[sinCap.length - 1];
+            if (u && !d.opciones.some((o) => OPCION_DE_DEPTO.test(o.id)) && textoDe(u, p.despues.turno).trim().endsWith("?")) F(`§25 · ${g.id}: sugerencias bajo una pregunta de Franco («${textoDe(u, p.despues.turno)}»)`);
+          }
+          if (caps > 1) F(`§25 · ${g.id}: «${CAPACIDADES}» sale ${caps} veces`);
+        }
+        if (conSug < 15) F(`§25 · solo ${conSug} turnos de los guiones traen sugerencias; el piso es 15`);
+        // La pantalla: tocarla manda el texto como mensaje (decirConversa, el mismo camino que escribir), una plegada y tres abierta.
+        const sugUI = asT.slice(asT.indexOf("function Sugerencias("), asT.indexOf("function FilaOpciones("));
+        if (!/onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); alElegir\(t\); \}\}/.test(sugUI) || !/lista\.slice\(0, max\)/.test(sugUI) || !/className="as-sug"/.test(sugUI)) F("§25 · la línea de sugerencia no manda su texto, o no corta en el máximo");
+        const usos = Array.from(asT.matchAll(/<Sugerencias lista=\{sugsVisibles\} max=\{(SUGERENCIAS_PLEGADO|SUGERENCIAS_ABIERTO)\} alElegir=\{decirConversa\} \/>/g)).map((m) => m[1]);
+        if (usos.filter((x) => x === "SUGERENCIAS_PLEGADO").length !== 2 || usos.filter((x) => x === "SUGERENCIAS_ABIERTO").length !== 1) F(`§25 · las sugerencias no están en la barra plegada (una, en la del mapa y en la de los 3) y en el chat abierto (hasta tres): ${usos.join(",") || "ninguna"}`);
+        if (!/const sugsVisibles = conversa && !cv\.revelando && !cv\.enviando && opsVisibles\.length === 0 && !campoVisible \? cv\.sugerencias : \[\];/.test(asT)) F("§25 · las sugerencias de la pantalla salen con opciones, con el campo o mientras Franco escribe");
+        if (SUGERENCIAS_PLEGADO !== 1 || SUGERENCIAS_ABIERTO !== 3) F("§25 · plegado una, abierto tres");
+        if (!/\.as-sug \{[^}]*min-height: 44px;[^}]*color: var\(--as-azul\);[^}]*font-family: inherit;[^}]*font-size: 15px; font-weight: 600;/.test(css) || !/\.as-sug \+ \.as-sug \{ border-top: 1px solid #E3E6EB; \}/.test(css)) F("§25 · la línea no es la de la lámina (44 px, azul, Inter 15 px 600, separada por una línea fina)");
+        if (/as-sug[^{]*\{[^}]*border-radius/.test(css)) F("§25 · la sugerencia va como píldora (con borde redondeado)");
+        const sugD = sugerenciasDe({ estado: "zona_tope", vecina: null, hayRecomendado: false, preguntadas: [] });
+        if (sugD.some((s) => s.includes("{vecina}") || s === "¿Cuál me recomiendas?")) F("§25 · sin vecina o sin a quién recomendar, la sugerencia sale igual");
+        // Bajo una pregunta de Franco sin puertas no salen (ningún guion de hoy lo ejercita: fixture sobre la función pura, con su control).
+        const ez = recorrer(RUTAS[0].pasos).pop()!.estado;
+        const bCtl = new TurnoB(); bCtl.di("ya_dicho");
+        const bPreg = new TurnoB(); bPreg.di("retomar_depto", { ref: "el 2" });
+        if (!sugerenciasDelTurno(ez, bCtl, ctx).lista.length) F("§25 · el control del fixture (zona con tope, sin pregunta) no trae sugerencias: el fixture no mide");
+        else if (sugerenciasDelTurno(ez, bPreg, ctx).lista.length) F("§25 · las sugerencias salen bajo una pregunta de Franco («¿Seguimos con el 2?»)");
       }
       // 24 · EL DEPTO SIN LO QUE YA ESTÁ EN PANTALLA (06-dic-2026, encargo de Fabrizio, punto 3): mirando Ñuñoa no se dice «el 1, en Ñuñoa»,
       //      ni «cerca del metro Irarrázaval» mirando Irarrázaval. En la función y en cada turno de cada guion que habla de un depto.

@@ -172,7 +172,8 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan_alt",
-     "pocos_mapa"
+     "pocos_mapa",
+     "capacidades"
     ],
     "acciones": [
      "mostrar"

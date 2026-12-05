@@ -10,7 +10,7 @@ import { join } from "node:path";
 
 const DIR = process.argv[2];
 if (!DIR) throw new Error("falta el directorio");
-const PREG = ["Punto muerto", "Repite una pregunta", "«No» sin salida", "No alcanza sin afinar", "Duda sin paso siguiente", "«Volvamos» de más", "Inventó un dato", "Se quedó sin lo que buscaba", "Propuso lo mismo dos veces", "Jerga", "Recomendó sin que se lo pidieran", "Mensaje de más de dos frases"];
+const PREG = ["Punto muerto", "Repite una pregunta", "«No» sin salida", "No alcanza sin afinar", "Duda sin paso siguiente", "«Volvamos» de más", "Inventó un dato", "Se quedó sin lo que buscaba", "Propuso lo mismo dos veces", "Jerga", "Recomendó sin que se lo pidieran", "Mensaje de más de dos frases", "Sugerencia mala o sin salida"];
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const rondas = readdirSync(DIR).map((f) => /^juicios-r(\w+)\.json$/.exec(f)?.[1]).filter((r) => r && r !== "humo").sort();
 const revision = existsSync(join(DIR, "revision.json")) ? JSON.parse(readFileSync(join(DIR, "revision.json"), "utf8")) : {};

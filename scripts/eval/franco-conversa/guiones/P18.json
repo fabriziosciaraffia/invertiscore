@@ -27,7 +27,8 @@
    },
    "espera": {
     "partes": [
-     "tres"
+     "tres",
+     "capacidades"
     ],
     "acciones": [
      "tres"

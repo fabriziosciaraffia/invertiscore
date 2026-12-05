@@ -10,16 +10,15 @@
     "partes": [
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos"
+     "pocos",
+     "capacidades"
     ],
     "acciones": [
      "tarjeta_tope",
      "mostrar",
      "tres"
     ],
-    "opciones": [
-     "recomienda"
-    ],
+    "opciones": [],
     "estado": {
      "peldano": 3,
      "mirando.lugar.nombre": "Los Leones"

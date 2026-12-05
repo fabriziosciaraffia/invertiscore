@@ -50,7 +50,8 @@
    },
    "espera": {
     "partes": [
-     "mapa_libre"
+     "mapa_libre",
+     "capacidades"
     ],
     "opciones": [],
     "estado": {

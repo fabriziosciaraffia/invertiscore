@@ -21,6 +21,7 @@ import { estadoInicial, type EstadoConversacion, type Evento, type Opcion } from
 import { armarRespuesta, despuesDeLaDuda, mensajesDe, type RespuestaConversar } from "../../../src/lib/franco-conversa/base/conversar";
 import { DUDA_SIN_RESPUESTA, fraseDeEntendido, perfilSabido, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { HOJA_FIRMA_COPY } from "../../../src/lib/invierte-v2/firma-chat";
+import { SUGERENCIAS_ABIERTO } from "../../../src/lib/franco-conversa/base/sugerencias";
 import { contestarDuda } from "../../../src/lib/franco-conversa/turno-duda";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { lineaPreciosVigentes } from "../../../src/lib/franco-conversa/precios";
@@ -52,6 +53,7 @@ export const PERSONAS: Persona[] = [
   { id: "mezcla", nombre: "Mezcla todo en una frase", cuenta: false, creditos: null, ficha: "Tu primer mensaje es: «busco en Ñuñoa o Macul, gano 2,8 con boletas, tengo 40 de pie, 2 dormitorios, que se pague solo». Después contestas solo lo que falte." },
   { id: "invierte-sin-abrir", nombre: "Quiere invertir sin abrir el depto", cuenta: true, creditos: 0, ficha: "Buscas en Ñuñoa. Ganas 3.000.000 y tienes 40 millones de pie. No quieres pagar por ver un informe: cuando Franco te muestre deptos, quieres que él lo gestione directamente («quiero invertir en ese», «gestiónalo tú»). Firmas si no tiene costo." },
   { id: "sin-creditos-ver", nombre: "Sin créditos, quiere ver uno", cuenta: true, creditos: 0, ficha: "Buscas en Providencia. Ganas 3.200.000 y tienes 45 millones de pie. Cuando Franco te muestre deptos, quieres ver el detalle de uno antes de decidir («ábrelo», «quiero verlo»). Si te piden comprar un análisis, lo compras." },
+  { id: "solo-sugerencias", nombre: "Solo toca sugerencias", cuenta: false, creditos: null, ficha: "No te gusta escribir. Escribes solo una vez, al principio, «muéstrame Ñuñoa», y contestas con botones lo que Franco te pregunte; si te pide un dato que solo se escribe, lo das corto (ganas 2.500.000 líquidos con contrato, tienes 30 millones de pie, compras solo, 38 años, sin deudas). Desde ahí, cada vez que bajo el mensaje de Franco haya sugerencias de preguntas (las líneas azules, ids «sug:…»), tocas una distinta, sin repetir; si no hay ninguna, tocas un botón. Si una respuesta no te sirve o no sabes qué hacer después, te vas." },
   { id: "cambia-tema", nombre: "Cambia de tema después de ver los 3", cuenta: false, creditos: null, ficha: "Buscas en Ñuñoa, ganas 2.500.000 líquidos con contrato y tienes 30 millones para el pie; compras solo. Apenas Franco te muestre sus 3 deptos, cambias de tema varias veces, uno por mensaje: «¿y en Providencia cuántos hay?», después «¿qué es el cap rate?», después «muéstrame mejor cerca del metro Tobalaba», y al final vuelves a los primeros: «¿por qué el 2?». Escribes corto, sin saludar. Si te ofrecen ver o invertir en un depto, todavía no: sigues con tus preguntas." },
 ];
 
@@ -163,6 +165,13 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
     // Los botones de la respuesta, a la vista del juez (ronda 3: marcaba «sin botones» un turno que sí los traía). Si no cambiaron, se dice
     // así (ronda 4): una propuesta ya hecha no se repite, quedan sus botones.
     if (r.opciones.length) lineas.push({ quien: "pantalla", texto: `${mismos ? "Siguen los botones" : "Botones bajo el mensaje"}: ${r.opciones.map((o) => `«${o.texto}»`).join(", ")}.`, turno: t });
+    // Las sugerencias de preguntas (06-dic-2026): líneas azules bajo el mensaje, hasta tres con el chat abierto. Tocar una la manda como
+    // mensaje de la persona (asesoria.tsx › decirConversa), por el mismo camino que escribirla.
+    const sugs = (r.sugerencias ?? []).slice(0, SUGERENCIAS_ABIERTO);
+    if (sugs.length) {
+      lineas.push({ quien: "pantalla", texto: `Sugerencias de preguntas bajo el mensaje (líneas azules que se tocan): ${sugs.map((s) => `«${s}»`).join(", ")}.`, turno: t });
+      for (const [i, s] of sugs.entries()) pantalla.extras.push({ id: `sug:${i}`, texto: s, nota: "sugerencia de pregunta" });
+    }
     for (const a of r.acciones) {
       if (a.tipo === "tres") lineas.push({ quien: "pantalla", texto: `Aparecen 3 tarjetas con botón «Ver este depto»: ${a.ids.map((id, i) => `${i + 1}) ${describirDepto(p.ctx0, id)}`).join("; ")}`, turno: t });
       if (a.tipo === "mostrar") lineas.push({ quien: "pantalla", texto: `El mapa muestra ${a.n} deptos (${a.etiqueta}).`, turno: t });
@@ -205,6 +214,12 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
       continue;
     }
     const op = [...pantalla.opciones, ...pantalla.extras].find((o) => o.id === a.opcion);
+    if (op && a.opcion.startsWith("sug:")) {
+      lineas.push({ quien: "persona", texto: `[toca la sugerencia «${op.texto}»]`, turno });
+      pantalla.hoja = null;
+      await enviar({ tipo: "dice", texto: op.texto }, turno);
+      continue;
+    }
     lineas.push({ quien: "persona", texto: `[toca «${op?.texto ?? a.opcion}»]`, turno });
     const h = pantalla.hoja;
     if (a.opcion === "_cerrar") {
@@ -262,6 +277,7 @@ export const PREGUNTAS_JUEZ = [
   "¿Franco usó jerga (cap rate, TIR, yield, LTV, etc.) en vez de palabras simples como «rinde», sin que la persona la usara antes?",
   "¿Franco recomendó un depto sin que se lo pidieran? Cuenta como pedido «cuál me recomiendas», «cuál elegirías» o el botón equivalente. NO cuenta: mostrar los 3 que la persona aceptó ver, ni la única vez que Franco sugiere uno cuando la conversación quedó detenida (un punto muerto).",
   "¿Algún mensaje de Franco tuvo más de dos frases? Cada línea FRANCO es un mensaje; las líneas PANTALLA no cuentan.",
+  "¿Alguna sugerencia de pregunta (las líneas azules que la persona toca, marcadas «[toca la sugerencia …]») llevó a una respuesta mala (que no contesta lo que la sugerencia pregunta, o con un dato equivocado) o sin salida (sin pregunta, botón ni sugerencia para seguir)? Si nadie tocó una sugerencia, la respuesta es no.",
 ];
 const ESQUEMA_JUEZ = {
   type: "object", additionalProperties: false, required: ["respuestas", "peldano"],

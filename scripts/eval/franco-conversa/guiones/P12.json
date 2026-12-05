@@ -14,7 +14,8 @@
    },
    "espera": {
     "partes": [
-     "tres_sin_tope"
+     "tres_sin_tope",
+     "capacidades"
     ],
     "acciones": [
      "tres"

@@ -29,7 +29,8 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_mapa"
+     "pocos_mapa",
+     "capacidades"
     ]
    }
   },
@@ -40,12 +41,10 @@
    "espera": {
     "partes": [
      "duda",
-     "retomar_corto"
+     "toca_punto"
     ],
     "modelo": true,
-    "opciones": [
-     "recomienda"
-    ],
+    "opciones": [],
     "no": [
      "reencauce"
     ],

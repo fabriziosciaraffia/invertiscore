@@ -22,7 +22,8 @@
     "partes": [
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_mapa"
+     "pocos_mapa",
+     "capacidades"
     ],
     "no": [
      "pedir_tipo_renta"
