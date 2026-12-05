@@ -292,6 +292,15 @@ export function nombreDelDepto(c: Pick<Candidato, "lat" | "lng" | "comuna">): st
 /** CÓMO NOMBRA FRANCO UN DEPTO QUE NO ES UNO DE SUS 3 (05-dic-2026, segunda pasada de Fabrizio, regla 4): por algo que lo distinga en lo
  *  que se mira. Su metro, salvo que sea la estación de la vista; si no, sus m² (con la comuna si la vista no es esa comuna); sin m², su
  *  precio. Nunca «el de Las Condes» dentro de Las Condes. Lo fija el tier FRANCO-BASE (§19). */
+/** DÓNDE QUEDA UN DEPTO, SIN LO QUE YA ESTÁ EN PANTALLA (06-dic-2026, encargo de Fabrizio, punto 3): ni la comuna de la zona que se mira
+ *  («el 1, en Ñuñoa» mirando Ñuñoa), ni su estación, ni lo que ya dice el nombre con que se lo nombra (`dicho`: «el de Irarrázaval» ya
+ *  dice la estación). Puede quedar vacío. Lo fija el tier FRANCO-BASE (§24). */
+export function dondeQueda(c: Pick<Candidato, "lat" | "lng" | "comuna">, lugar: Pick<Lugar, "tipo" | "nombre"> | null, dicho = ""): string {
+  const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
+  const comuna = (lugar?.tipo === "comuna" && lugar.nombre === c.comuna) || dicho.includes(c.comuna) ? null : `en ${c.comuna}`;
+  const estacion = metro && !(lugar?.tipo === "estacion" && lugar.nombre === metro) && !dicho.includes(metro) ? `cerca del metro ${metro}` : null;
+  return [comuna, estacion].filter(Boolean).join(", ");
+}
 export function nombreDistinto(c: Pick<Candidato, "lat" | "lng" | "comuna" | "m2" | "precioUF">, lugar: Pick<Lugar, "tipo" | "nombre"> | null): string {
   const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
   if (metro && !(lugar?.tipo === "estacion" && lugar.nombre === metro)) return `el de ${metro}`;

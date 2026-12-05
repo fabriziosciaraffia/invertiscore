@@ -29,7 +29,7 @@ import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./p
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
 import { SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
-import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
 
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
@@ -857,11 +857,10 @@ function hablarDeTres(e: EstadoConversacion, b: B, ctx: Ctx, s: { n: number } | 
     if (r && c) razonDada = r.razon;
   }
   if (!c) { b.di("tres_cual", { n: cs.length }); abrir(e, b, null, cs.map((x, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` }))); return; }
-  const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
   const visible = e.cuenta;
   b.acciones.push({ tipo: "activo", id: c.id });
   b.di("tres_detalle", {
-    lead, ref: "n" in s ? `el ${s.n}` : refTres(cs, c.id, e.mirando.lugar), donde: metro ? `en ${c.comuna}, cerca del metro ${metro}` : `en ${c.comuna}`,
+    lead, ref: "n" in s ? `el ${s.n}` : refTres(cs, c.id, e.mirando.lugar), donde: dondeQueda(c, e.mirando.lugar, `${lead ?? ""} ${"n" in s ? "" : refTres(cs, c.id, e.mirando.lugar)}`),
     tipologia: PLANTILLA_TIPO(c.dormitorios), m2: c.m2, precio: c.precioUF,
     arriendo: visible ? c.arriendo : null, flujo: visible ? c.flujo[plazo] ?? null : null, razon: razonDada ?? razonTres(e, ctx, cs, c),
   });
@@ -1334,14 +1333,13 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
   // «¿Cuánto tendría que poner al mes?» sin cuenta (clientes simulados, ronda 4): el dividendo aproximado sí se dice; lo que queda, con la cuenta.
   if (t.has("mes") && !e.cuenta) t.add("dividendo");
   const plazo = e.tope?.plazo ?? 30;
-  const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
   const ref = e.mirando.tres.includes(c.id) ? refTres(cs, c.id, e.mirando.lugar) : nombreDistinto(c, e.mirando.lugar);
   const div = t.has("dividendo") ? dividendoDe(e, ctx, c) : null;
   const f = c.flujo[plazo];
   if (cs.some((x) => x.id === c.id)) b.acciones.push({ tipo: "activo", id: c.id });
   b.di("depto_datos", {
     ref,
-    ficha: t.has("ficha") ? `de ${PLANTILLA_TIPO(c.dormitorios)}${c.m2 ? ` y ${miles(c.m2)} m²` : ""}, a UF ${miles(c.precioUF)}, en ${c.comuna}${metro ? `, cerca del metro ${metro}` : ""}` : null,
+    ficha: t.has("ficha") ? `de ${PLANTILLA_TIPO(c.dormitorios)}${c.m2 ? ` y ${miles(c.m2)} m²` : ""}, a UF ${miles(c.precioUF)}${dondeQueda(c, e.mirando.lugar, ref) ? `, ${dondeQueda(c, e.mirando.lugar, ref)}` : ""}` : null,
     dividendo: div?.clp ?? null, base: div?.base ?? null,
     flujo: t.has("mes") && e.cuenta && f != null ? f : null,
     arriendo: t.has("arriendo") && e.cuenta && c.arriendo ? c.arriendo : null,

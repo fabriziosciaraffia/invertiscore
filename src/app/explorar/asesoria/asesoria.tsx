@@ -48,7 +48,7 @@ import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, te
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
-import { INVERTIR_CON_FRANCO, notaVer } from "@/lib/franco-conversa/base/puertas";
+import { INVERTIR_CON_FRANCO, notaVer, sinPuertasRepetidas } from "@/lib/franco-conversa/base/puertas";
 import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
@@ -960,7 +960,12 @@ export function Asesoria(p: {
   };
   const decirConversa = (t: string, guiado?: boolean) => { if (!cv.enviando) void enviarConversa({ tipo: "dice", texto: t, ...(guiado ? { guiado: true } : {}) }); };
   // Las opciones aparecen cuando termina el texto (punto 2); el campo del monto, también. Con opciones, el teclado no se abre solo.
-  const opsVisibles = cv.revelando ? [] : opsConversa;
+  // Las dos puertas, una vez (punto 2 del 06-dic-2026): en el computador la tarjeta de los 3 trae «Ver este depto» e «Invertir con
+  // Franco»; en el teléfono, la tarjeta compacta trae «Ver este depto». Lo que la tarjeta ya muestra no se repite bajo el mensaje.
+  const opsVisibles = cv.revelando ? [] : sinPuertasRepetidas(opsConversa, {
+    conPuertas: esPC && verTres && conversa ? pinesTres.map((x) => x.avisoId) : [],
+    conVer: !esPC && verTres ? pinesTres.map((x) => x.avisoId) : [],
+  });
   const campoVisible = cv.revelando ? null : cv.campo;
   const enfocarMonto = !cv.revelando && opsVisibles.length === 0 && !!campoVisible && !!MONTO_GUIADO[campoVisible];
   const compositorConversa = (
@@ -1085,11 +1090,11 @@ export function Asesoria(p: {
               : <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} />)}
           </div>
           {/* 07: Franco habla en la barra y el asa abre el chat, como en la 06 (punto 6). Con la conversación, lo último que dijo Franco
-              (punto 3) y sus opciones, menos «Ver este depto»: ese botón ya está en la tarjeta. */}
+              (punto 3) y sus opciones, menos «Ver este depto»: ese botón ya está en la tarjeta (sinPuertasRepetidas). */}
           <div className="as-barra as-barra-tres" onClick={tocarBarra}>
             <CabPlegada alAbrir={abrirChat} />
             <div className="as-barra-linea">{conversa ? lineaConversa("tres-linea") : <p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p>}</div>
-            {conversa && opsVisibles.filter((o) => !o.id.startsWith("ver:") || o.nota).length > 0 && <FilaOpciones ops={opsVisibles.filter((o) => !o.id.startsWith("ver:") || o.nota)} primeraNegra alElegir={tocarConversa} />}
+            {conversa && opsVisibles.length > 0 && <FilaOpciones ops={opsVisibles} primeraNegra alElegir={tocarConversa} />}
             {conversa && <CampoConversa campo={campoVisible} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />}
             {!conversa && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
           </div>

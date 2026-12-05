@@ -38,7 +38,7 @@ import { miles, pct, PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, r
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
-import { alternativa, buscarLugar, cercanas, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDistinto, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
+import { alternativa, buscarLugar, cercanas, dondeQueda, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDistinto, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
 import { capRate, RINDE_MAX_TRES_POR_DEFECTO } from "../../../src/lib/asesoria/tres";
 import { metroCercano } from "../../../src/lib/explorar/lugar";
 import { cajaDeZona } from "../../../src/app/explorar/mapa-explorar";
@@ -58,7 +58,7 @@ import { EVENTOS_CON_PUNTOS, RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, d
 import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
 import { sinPreguntaPendiente, sinTecladoSinToque, type MensajeHilo } from "../../../src/app/explorar/asesoria/conversacion";
 import { anotarAbrio, anotarFirmo, borrarAbrio, borrarFirmo, CLAVE_ABRIO, CLAVE_CONVERSACION, CLAVE_FIRMO, leerAbrio, leerFirmo } from "../../../src/app/explorar/asesoria/abrio";
-import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "../../../src/lib/franco-conversa/base/puertas";
+import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer, sinPuertasRepetidas } from "../../../src/lib/franco-conversa/base/puertas";
 import { HOJA_FIRMA_COPY, validarFirmaChat } from "../../../src/lib/invierte-v2/firma-chat";
 import { VERSION_ORDEN } from "../../../src/lib/invierte-v2/orden";
 import { INVIERTE_COPY } from "../../../src/lib/invierte/invierte";
@@ -351,8 +351,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n, donde, dicho: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · ${k} con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 74) F(`§2 · hay ${gs.length} guiones; son 74 (si sumas uno, súmalo acá y en el encabezado)`);
-    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34"];
+    if (gs.length !== 75) F(`§2 · hay ${gs.length} guiones; son 75 (si sumas uno, súmalo acá y en el encabezado)`);
+    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34", "K35"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
     const transcripcion: string[] = [];
@@ -696,7 +696,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const css = sinComentarios(leer("src/app/explorar/asesoria/asesoria.css"));
     if (!new RegExp(`\\.as-entra \\{ animation: as-entra ${RITMO.tarjetaMs}ms`).test(css) || !/@media \(prefers-reduced-motion: reduce\) \{\s*\.as-puntos i, \.as-entra \{ animation: none; \}/.test(css)) F("§9 · la tarjeta no entra en los 200 ms del ritmo o se mueve con «reducir movimiento»");
     // Las opciones y el campo aparecen cuando termina el texto; el último mensaje de la persona queda a la vista.
-    if (!/const opsVisibles = cv\.revelando \? \[\] : opsConversa;/.test(asT) || !/const campoVisible = cv\.revelando \? null : cv\.campo;/.test(asT)) F("§9 · las opciones aparecen antes de que termine el texto");
+    if (!/const opsVisibles = cv\.revelando \? \[\] : sinPuertasRepetidas\(opsConversa, \{/.test(asT) || !/const campoVisible = cv\.revelando \? null : cv\.campo;/.test(asT)) F("§9 · las opciones aparecen antes de que termine el texto");
     if (!/<FilaOpciones ops=\{opsVisibles\}/.test(asT) || /<FilaOpciones ops=\{opsConversa\}/.test(asT)) F("§9 · alguna fila de opciones de la conversación no espera el texto");
     if (!/let tope = yo \? arribaDe\(yo, 8\) : respuesta \? arribaDe\(respuesta, 8\) : Infinity;/.test(asT) || !/h\.scrollTop = Math\.max\(0, Math\.min\(fondo, tope\)\);/.test(asT)) F("§9 · mientras Franco contesta, el hilo baja tanto que el mensaje de la persona sale de la vista");
     // Terminado el turno (segunda prueba, punto 6): el hilo baja hasta el PRINCIPIO de la respuesta (el primer mensaje después del de la
@@ -876,7 +876,21 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/else if \(c\.tipo === "hoja" && c\.hoja === "firma" && c\.id\) \{\s*const pin = p\.comprar\.find\(\(x\) => x\.avisoId === c\.id\);\s*if \(pin\) p\.alInvertir\(\{ pin,/.test(aplicar) || !ramaFirma) F("§10 · «Invertir con Franco» tocado en la conversación no abre la hoja de ese depto");
     const fila = asT.slice(asT.indexOf("function FilaOpciones("), asT.indexOf("function", asT.indexOf("function FilaOpciones(") + 10));
     if (!/const conNota = ops\.filter\(\(o\) => o\.nota\);\s*if \(conNota\.length >= 2\)/.test(fila) || !/data-asesoria="puertas"/.test(fila) || !/<span className="as-puerta-nota">\{o\.nota\}<\/span>/.test(fila) || !/data-negra=\{i === 0 \? "1" : undefined\}/.test(fila)) F("§10 · las dos puertas no van lado a lado con su nota (la primera negra)");
-    if ((asT.match(/opsVisibles\.filter\(\(o\) => !o\.id\.startsWith\("ver:"\) \|\| o\.nota\)/g) ?? []).length !== 2) F("§10 · con los 3 compactos, la fila se come «Ver este depto» de las dos puertas");
+    // ⚠ ACTA 06-dic-2026 (encargo de Fabrizio, punto 2): las dos puertas, una vez. Lo que la tarjeta ya muestra no se repite bajo el
+    // mensaje: en el computador la tarjeta de los 3 trae las dos; en el teléfono la compacta trae «Ver este depto», y la fila deja
+    // «Invertir con Franco». Reemplaza la guarda que exigía las dos puertas en la fila de los 3 compactos.
+    // 23 · la regla, en la función pura y en su cableado.
+    {
+      const ops = [{ id: "ver:a", texto: VER_ESTE_DEPTO, nota: "x" }, { id: "avanzar:a", texto: INVERTIR_CON_FRANCO, nota: NOTA_INVERTIR }, { id: "ver:b", texto: VER_ESTE_DEPTO }, { id: "no", texto: "Seguir mirando" }];
+      const ids = (o: ReadonlyArray<{ id: string }>) => o.map((x) => x.id).join();
+      if (ids(sinPuertasRepetidas(ops, { conPuertas: ["a"], conVer: [] })) !== "ver:b,no") F("§23 · con la tarjeta y sus dos puertas a la vista, las puertas se repiten bajo el mensaje");
+      if (ids(sinPuertasRepetidas(ops, { conPuertas: [], conVer: ["a"] })) !== "avanzar:a,ver:b,no") F("§23 · con la tarjeta compacta («Ver este depto») a la vista, la fila repite «Ver este depto» o pierde «Invertir con Franco»");
+      if (ids(sinPuertasRepetidas(ops, { conPuertas: [], conVer: [] })) !== "ver:a,avanzar:a,ver:b,no") F("§23 · sin tarjeta a la vista, se pierden puertas");
+      const calc = asT.slice(asT.indexOf("const opsVisibles ="), asT.indexOf("const campoVisible ="));
+      if (!/conPuertas: esPC && verTres && conversa \? pinesTres\.map\(\(x\) => x\.avisoId\) : \[\],\s*conVer: !esPC && verTres \? pinesTres\.map\(\(x\) => x\.avisoId\) : \[\],/.test(calc)) F("§23 · la pantalla no le dice a sinPuertasRepetidas qué tarjetas están a la vista (los 3 en el computador, los compactos en el teléfono)");
+      const barraTres = asT.slice(asT.indexOf('className="as-barra as-barra-tres"'), asT.indexOf("</div>", asT.indexOf('className="as-barra as-barra-tres"') + 200) + 400);
+      if (!/<FilaOpciones ops=\{opsVisibles\} primeraNegra alElegir=\{tocarConversa\} \/>/.test(barraTres) || !/<FilaOpciones ops=\{opsVisibles\} primeraNegra alElegir=\{tocarConversa\} oculta=\{ocultarOpciones\} \/>/.test(asT) || /FilaOpciones ops=\{opsConversa/.test(asT)) F("§23 · una fila de opciones de la conversación no pasa por sinPuertasRepetidas");
+    }
     if (!/\.as-puerta \+ \.as-puerta \{ flex: 1\.25; \}/.test(css) || !/\.as-puerta-b \{ min-height: 48px;/.test(css) || !/\.as-puerta-b\[data-negra="1"\] \{[^}]*background: var\(--as-tinta\);/.test(css)) F("§10 · las puertas no son las de la lámina 07c (1 : 1,25, 48 px, la primera llena)");
     // 10f · la hoja de la firma (lámina B): los cuatro campos obligatorios, la orden leída hasta el final antes de firmar, y cabe entera.
     const okFirma = { avisoId: "nu-01", nombres: "Ana", apellidos: "Pérez", rut: "12.345.678-5", whatsapp: "+56 9 1234 5678", acepto: true, leyoHastaElFinal: true, version: VERSION_ORDEN };
@@ -1557,6 +1571,30 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const sinGuion = Array.from(tipos).filter((k) => !PANTALLA.test(k) && !cubierto(k));
         if (sinGuion.length) F(`§22 · chips que ningún guion ofrece: ${sinGuion.sort().join(", ")} (súmale un guion a cada uno)`);
       }
+      // 24 · EL DEPTO SIN LO QUE YA ESTÁ EN PANTALLA (06-dic-2026, encargo de Fabrizio, punto 3): mirando Ñuñoa no se dice «el 1, en Ñuñoa»,
+      //      ni «cerca del metro Irarrázaval» mirando Irarrázaval. En la función y en cada turno de cada guion que habla de un depto.
+      {
+        const d1 = U.find((c) => c.id === "nu-01")!;
+        const m1 = metroCercano(d1.lat, d1.lng)?.nombre ?? "";
+        if (dondeQueda(d1, { tipo: "comuna", nombre: "Ñuñoa" }) !== `cerca del metro ${m1}` || dondeQueda(d1, { tipo: "estacion", nombre: m1 }) !== "en Ñuñoa" || dondeQueda(d1, null) !== `en Ñuñoa, cerca del metro ${m1}`) F(`§24 · dondeQueda no quita la comuna o la estación que ya están en pantalla («${dondeQueda(d1, { tipo: "comuna", nombre: "Ñuñoa" })}»)`);
+        const DEL_DEPTO = new Set(["tres_detalle", "depto_datos", "recomienda", "el_mas_barato", "explica_uno"]);
+        for (const g of guiones()) {
+          let pasos: PasoCorrido[] = [];
+          try { pasos = correr(g, ctxDe(g)); } catch { continue; }
+          for (const [i, p] of pasos.entries()) {
+            const l = p.despues.mirando.lugar;
+            if (!l) continue;
+            for (const x of p.decision.partes) {
+              if (!DEL_DEPTO.has(x.p)) continue;
+              const t = textoDe(x, p.despues.turno);
+              const repite = l.tipo === "comuna" ? new RegExp(`(, | está | queda )en ${l.nombre}(?![\\wáéíóúñ])`).test(t) : new RegExp(`cerca del metro ${l.nombre}(?![\\wáéíóúñ])`).test(t);
+              const yaNombrada = /\b[Ee]l de ([A-ZÁÉÍÓÚÑ][\wáéíóúñ ]+?) (?:es|está|queda)\b(?:[^.]|\.\d)*cerca del metro \1(?![\wáéíóúñ])/.exec(t);
+              if (yaNombrada) F(`§24 · ${g.id} t${i + 1} · el nombre del depto ya dice la estación y se repite: «${t}»`);
+              if (repite) F(`§24 · ${g.id} t${i + 1} · mirando ${l.nombre}, el depto repite dónde queda: «${t}»`);
+            }
+          }
+        }
+      }
       // 20b · reglas 2 y 5, en todos los guiones: las puertas nunca van pegadas a un conteo, a la pregunta por los 3, al reloj ni a la
       //       recomendación del punto muerto; y esa recomendación, una vez por conversación.
       const DE_LA_ZONA = new Set(["mostrar_zona", "mostrar_alcanzan", "mostrar_alcanzan_alt", "mostrar_filtrado", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "acotar", "proponer_3", "proponer_4"]);
@@ -1644,7 +1682,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 74 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 75 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

@@ -241,7 +241,7 @@ export const PLANTILLAS = {
   toca_ver: p(true, (d) => `Toca Ver este depto para abrirlo.${creditosTxt(d.creditos)}`),
   /** Lo que la tarjeta le muestra de uno de sus 3, y por qué lo eligió (punto 5): nunca «no tengo ese detalle». */
   // Dos frases (segunda pasada, ajuste 6): qué es y dónde está; y lo que se arrienda con por qué lo escogió.
-  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}, ${d.donde}` : `${cap(d.ref)} está ${d.donde}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}; lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`}`),
+  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}${d.donde ? `, ${d.donde}` : ""}` : `${cap(d.ref)}${d.donde ? ` está ${d.donde}` : ""}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}; lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`}`),
   /** Preguntó por un número que no está entre sus 3. */
   tres_cual: p(true, (d) => `Te mostré ${d.n === 1 ? "uno" : d.n === 2 ? "dos" : "tres"}. ¿De cuál te cuento?`),
   /** «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «Volver al mapa». */

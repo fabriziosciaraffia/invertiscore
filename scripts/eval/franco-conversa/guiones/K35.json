@@ -1,0 +1,51 @@
+{
+ "id": "K35",
+ "titulo": "Chips · el depto sin lo que ya está en pantalla (06-dic-2026, punto 3): mirando Ñuñoa, la ficha de un depto no repite la comuna, ni la estación que ya dice su nombre",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "ofrecer_alcance"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "alcance:mirar"
+   },
+   "espera": {
+    "partes": [
+     "mapa_libre"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "abrio": "nu-01"
+   },
+   "espera": {
+    "partes": [
+     "proponer_5"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "cuántos metros tiene este depto y cuánto cuesta?"
+   },
+   "espera": {
+    "partes": [
+     "depto_datos"
+    ],
+    "modelo": false,
+    "texto": [
+     "El de Irarrázaval es de 1 dormitorio y 40 m², a UF 2.100."
+    ]
+   }
+  }
+ ]
+}
