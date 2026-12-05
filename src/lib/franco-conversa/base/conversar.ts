@@ -30,6 +30,8 @@ export interface RespuestaConversar {
   contacto?: boolean;
   /** Franco pidió elegir en el mapa: el próximo toque en el mapa es la zona (la comuna donde cayó). */
   esperaMapa: boolean;
+  /** Las sugerencias de preguntas bajo el último mensaje de Franco (sugerencias.ts): hasta tres. */
+  sugerencias: string[];
 }
 
 /** Las tres salen como la tarjeta destacada: el estimado, el afinado del modo libre y el resultado del guion (que también es afinado). */
@@ -87,7 +89,7 @@ export function armarRespuesta(p: { estado: EstadoConversacion; decision: Decisi
   // Las cifras que Franco dijo ya quedan en el estado (decidir, Familia 4).
   return {
     estado: p.estado, mensajes: mensajesDe(d.partes, p.estado.turno, p.duda), opciones: d.opciones, campo: d.campo,
-    acciones: d.acciones.filter(validarComando), nada: d.nada, puntoMuertoS: p.puntoMuertoS, esperaMapa: d.partes.some((x) => x.p === "donde_mapa"), ...(p.contacto ? { contacto: true } : {}),
+    acciones: d.acciones.filter(validarComando), nada: d.nada, puntoMuertoS: p.puntoMuertoS, esperaMapa: d.partes.some((x) => x.p === "donde_mapa"), sugerencias: d.sugerencias ?? [], ...(p.contacto ? { contacto: true } : {}),
   };
 }
 
@@ -135,5 +137,8 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
     && typeof x.infoSeguidas === "number" && typeof x.turno === "number" && Number.isFinite(x.turno)
     && Object.values(x.perfil).every((d) => esObj(d) && (typeof d.valor === "number" || esTxt(d.valor, 60)));
   if (!ok) return nuevo;
-  return { ...(x as unknown as EstadoConversacion), cuenta };
+  const est = { ...(x as unknown as EstadoConversacion), cuenta };
+  // Las sugerencias ya preguntadas: claves cortas, o nada.
+  if (est.preguntadas !== undefined && !(Array.isArray(est.preguntadas) && est.preguntadas.length <= 24 && est.preguntadas.every((k) => esTxt(k, 80)))) delete est.preguntadas;
+  return est;
 }

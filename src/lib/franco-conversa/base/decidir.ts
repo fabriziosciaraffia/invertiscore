@@ -28,8 +28,9 @@ import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, t
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./puertas";
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
 import { SUPUESTO_TEXTO } from "./supuestos";
+import { claveSugerencia, esSugerencia, sugerenciasDe, type EstadoSugerencias } from "./sugerencias";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
-import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, cercanas, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
 
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
@@ -48,9 +49,11 @@ export interface Decision {
   /** Hace falta el modelo (hay una duda que contestar). */
   modelo: boolean;
   clasificacion: Clasificacion | null;
+  /** Las sugerencias de preguntas bajo el último mensaje (sugerencias.ts): hasta tres; la pantalla plegada muestra una. */
+  sugerencias: string[];
 }
 
-class B {
+export class B {
   partes: Parte[] = [];
   opciones: Opcion[] = [];
   acciones: Comando[] = [];
@@ -61,7 +64,7 @@ class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "sin_recomendado", "ofrecer_alcance"]);
+const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -350,7 +353,7 @@ function mostrarPocos(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona): boolean {
     if (e.respaldo === claveVista(e)) return false;
     e.respaldo = claveVista(e);
     b.di("pocos_mapa", { n: cs.length, dicho, donde: etiquetaZona(z.lugar, z.filtro) });
-    abrir(e, b, null, [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }, ...(Object.keys(z.filtro).length ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
+    abrir(e, b, null, [...(Object.keys(z.filtro).length ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
     return true;
   }
   const el = elegidosDe(e, ctx);
@@ -364,7 +367,7 @@ function mostrarPocos(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona): boolean {
   b.acciones.push({ tipo: "tres", ids });
   b.di("pocos", { n: ids.length, dicho, donde: etiquetaZona(z.lugar, z.filtro) });
   const quitar: Opcion[] = Object.keys(z.filtro).length ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [];
-  abrir(e, b, null, [ids.length === 1 ? { id: "tres:hablar:1", texto: "Cuéntame de ese" } : { id: "recomienda", texto: "¿Cuál me recomiendas?" }, ...quitar]);
+  abrir(e, b, null, [...(ids.length === 1 ? [{ id: "tres:hablar:1", texto: "Cuéntame de ese" }] : []), ...quitar]);
   return true;
 }
 /** La razón corta con que Franco ofrece «los 3» antes de mostrarlos: «el que más rinde», «el que menos te pide al mes», «uno en Macul». */
@@ -401,6 +404,15 @@ function compararZonas(e: EstadoConversacion, b: B, ctx: Ctx, ls: readonly Lugar
   if (duda) b.partes.push({ p: "duda", pregunta: duda.texto, sobre: duda.sobre });
   b.di("cual_zona");
   abrir(e, b, null, ls.map((l) => ({ id: `lugar:${l.nombre}`, texto: `Ver ${l.nombre}` })));
+}
+/** «COMPÁRAME LOS TRES» (sugerencia de sus 3, 06-dic-2026): lado a lado con lo que dicen sus tarjetas (tamaño y precio) y el dividendo
+ *  aproximado de cada uno; termina preguntando de cuál cuenta más, con sus números. Lo que rechazó no sale. Lo fija el tier FRANCO-BASE (§25). */
+function compararTres(e: EstadoConversacion, b: B, ctx: Ctx): void {
+  const cs = susTres(e, ctx).filter((x) => !rechazado(e, x.id));
+  if (cs.length < 2) { b.di("tres_ya"); abrir(e, b, null); return; }
+  const filas = cs.map((x, i) => ({ n: e.mirando.tres.indexOf(x.id) + 1 || i + 1, tipologia: PLANTILLA_TIPO(x.dormitorios), m2: x.m2 ?? null, precio: x.precioUF, clp: dividendoDe(e, ctx, x).clp }));
+  b.di("compara_tres", { filas, base: dividendoDe(e, ctx, cs[0]).base });
+  abrir(e, b, null, filas.map((f) => ({ id: `tres:hablar:${f.n}`, texto: `El ${f.n}` })));
 }
 /** «¿Cuál es el más barato de esos 53?» (ronda 7, 05-dic-2026: salía «dejé tu pregunta anotada»): el más barato de lo que muestra el mapa,
  *  con su nombre y su precio, y las dos puertas para ese depto. Lo que ya rechazó no sale. */
@@ -440,12 +452,12 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
       const quitar: Opcion[] = filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [];
       if (susTres(e, ctx).some((x) => pool.some((y) => y.id === x.id))) {
         b.di("elige_tu", { corto, uno: e.mirando.tres.length === 1 });
-        abrir(e, b, null, [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }, { id: "seguir", texto: "Seguir mirando" }, ...quitar]);
+        abrir(e, b, null, [{ id: "seguir", texto: "Seguir mirando" }, ...quitar]);
         return;
       }
       if (pasoTrasMostrar(e, b, ctx, z)) return;
       b.di("toca_punto");
-      abrir(e, b, null, [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }, ...quitar]);
+      abrir(e, b, null, quitar);
       return;
     }
     b.di("no_alcanza", { etiqueta: etiquetaZona(z.lugar, z.filtro) });
@@ -621,6 +633,15 @@ function sinPie(e: EstadoConversacion, b: B, ctx: Ctx) {
   b.di("sin_pie", { yaNuevos, aviso: !e.cuenta });
   abrir(e, b, { tipo: "dato", clave: "pie" }, e.cuenta ? [] : [OPC_AVISAME], "pie");
 }
+/** «¿CON CUÁNTO PIE ME ALCANZA?» (sugerencia de sin pie, 06-dic-2026): el pie más chico con que le alcanza algo, con el mismo paso que el
+ *  camino sin pie (juntar eso, otro monto o el aviso). Sin renta, primero la renta. Lo fija el tier FRANCO-BASE (§25). */
+function conCuantoPie(e: EstadoConversacion, b: B, ctx: Ctx): void {
+  if (!tiene(e, "renta")) { b.di("sin_pie_renta"); abrir(e, b, { tipo: "dato", clave: "renta" }, [], "renta"); return; }
+  const m = pieMinimo(e, ctx);
+  if (!m) { b.di("sin_pie", { yaNuevos: false, aviso: !e.cuenta }); abrir(e, b, { tipo: "dato", clave: "pie" }, e.cuenta ? [] : [OPC_AVISAME], "pie"); return; }
+  b.di("sin_pie_minimo", { yaNuevos: false, uf: m.uf, n: m.n, donde: m.donde, pesos: Math.round((m.uf * ctx.uf) / 100_000) * 100_000, aviso: !e.cuenta });
+  abrir(e, b, { tipo: "dato", clave: "pie" }, [{ id: `pie:UF:${m.uf}`, texto: `Sí, UF ${miles(m.uf)}` }, { id: "pie:otro", texto: "Otro monto" }, ...(e.cuenta ? [] : [OPC_AVISAME])], "pie");
+}
 /** El pie más chico (de a UF 50, hasta UF 3.000) con que le alcanza al menos uno de lo que mira; si en lo que mira no hay, en todo el mapa. */
 export const PASO_PIE_MINIMO_UF = 50;
 function pieMinimo(e: EstadoConversacion, ctx: Ctx): { uf: number; n: number; donde: string } | null {
@@ -723,7 +744,7 @@ function cualDepto(e: EstadoConversacion, b: B, ctx: Ctx, q: { tipo: "n" | "porq
     return;
   }
   b.di("cual_depto", { tipo: q.tipo, total: n });
-  abrir(e, b, null, n > 0 ? [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }] : []);
+  abrir(e, b, null);
 }
 /** «¿Te digo cuáles te alcanzan?»: el sí sigue con la renta y el pie; «Solo quiero mirar» deja el mapa y Franco no vuelve a preguntar. */
 function alcance(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean): void {
@@ -1170,6 +1191,14 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     return;
   }
   if (c.santiagoDuda && !c.lugar) { b.di("santiago_cual"); abrir(e, b, null, [{ id: "ciudad", texto: "Toda la ciudad" }, { id: "lugar:Santiago", texto: "Santiago Centro" }]); return; }
+  if (c.comparaTres) { temas(b, c.temas); compararTres(e, b, ctx); return; }
+  if (c.pidePieMinimo) { conCuantoPie(e, b, ctx); return; }
+  if (c.dondeAlcanza) {
+    // Sin tope todavía: lo mismo que «¿cuánto me alcanza?» (los datos que faltan).
+    if (!e.tope) { e.noAlDato = false; abrir(e, b, null); pasoLibre(e, b, ctx, false); return; }
+    opcion(e, b, ctx, "donde_alcanza");
+    return;
+  }
   if (c.comparaZonas) {
     temas(b, c.temas);
     compararZonas(e, b, ctx, c.comparaZonas, c.filtro ?? {}, c.duda ?? null);
@@ -1485,6 +1514,35 @@ function opcionesDelMensaje(e: EstadoConversacion, b: B, ctx: Ctx): void {
 }
 
 /** EL PASO SIGUIENTE. No muta el estado de entrada. */
+/** Las opciones que no son una pregunta en espera: las dos puertas de un depto (van en su tarjeta) y quitar el filtro. */
+const NO_ESPERA = (id: string) => OPCION_DE_DEPTO.test(id) || id === "filtro:quitar";
+/** SUGERENCIAS DE PREGUNTAS (06-dic-2026): solo cuando Franco no espera respuesta (sin opciones ni campo, y sin una pregunta suya al final),
+ *  según lo que hay en pantalla: un depto, sus 3, sin pie o sin alcance, la zona con o sin tope, o el mapa sin zona. Lo fija el tier
+ *  FRANCO-BASE (§25). */
+export function sugerenciasDelTurno(e: EstadoConversacion, b: B, ctx: Ctx): { estado: EstadoSugerencias | null; lista: string[] } {
+  const no = { estado: null, lista: [] as string[] };
+  if (e.modo === "guion" || b.campo || b.opciones.some((o) => !NO_ESPERA(o.id))) return no;
+  const pa = e.preguntaAbierta;
+  if (pa && pa.tipo !== "propuesta") return no;
+  const conPuertas = b.opciones.some((o) => OPCION_DE_DEPTO.test(o.id));
+  const ult = [...b.partes].reverse().find((x) => x.p !== "duda");
+  if (ult && !conPuertas && /\?\s*$/.test(textoDe(ult, e.turno))) return no;
+  const lugar = e.mirando.lugar;
+  let estado: EstadoSugerencias | null = null;
+  if (e.mirando.deptoAbierto || (pa?.tipo === "propuesta" && !!pa.id) || e.mirando.tres.length === 1) estado = "depto";
+  else if (e.mirando.tres.length >= 2) estado = "tres";
+  else if (valorDe<number>(e, "pie") === 0 || (e.tope && lugar && (verZona(e, ctx).leAlcanzan ?? 0) === 0)) estado = "sin_pie";
+  else if (lugar && e.tope) estado = "zona_tope";
+  else if (lugar && e.noAlDato) estado = "zona_mirar";
+  else if (!lugar) estado = "mapa";
+  if (!estado) return no;
+  // La vecina con deptos que le alcanzan (o que convienen), entre las seis más cercanas.
+  const vecina = estado === "zona_tope" && lugar ? cercanas(lugar).slice(0, 6).find((l) => nDe(verZona(e, ctx, l)) > 0)?.nombre ?? null : null;
+  const lista = sugerenciasDe({ estado, vecina, hayRecomendado: estado === "zona_tope" && !!recomendado(e, ctx), preguntadas: e.preguntadas ?? [] })
+    .filter((s) => s !== "Compárame los tres" || e.mirando.tres.length >= 3);
+  return { estado, lista };
+}
+
 export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado: EstadoConversacion; decision: Decision } {
   const e: EstadoConversacion = JSON.parse(JSON.stringify(e0));
   e.turno += 1;
@@ -1539,10 +1597,15 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   unConteo(b, e.turno);
   noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));
   opcionesDelMensaje(e, b, ctx);
-  // «¿Cuál me recomiendas?» solo se ofrece si Franco tiene a quién recomendar (06-dic-2026, punto 1). Lo fija el tier FRANCO-BASE (§21).
-  if (b.opciones.some((o) => o.id === "recomienda") && !recomendado(e, ctx)) b.opciones = b.opciones.filter((o) => o.id !== "recomienda");
+  // «¿Cuál me recomiendas?» ya no es una píldora (06-dic-2026): es una sugerencia, y solo sale si Franco tiene a quién recomendar. Lo fija el
+  // tier FRANCO-BASE (§25).
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.
   if (ev.tipo === "dice" && b.partes.length === 0 && b.opciones.length > 0) b.di("retomar_corto");
+  // SUGERENCIAS DE PREGUNTAS (06-dic-2026, encargo de Fabrizio; sugerencias.ts): la que tocó o escribió igual ya no vuelve a salir.
+  if (ev.tipo === "dice" && esSugerencia(ev.texto)) e.preguntadas = Array.from(new Set([...(e.preguntadas ?? []), claveSugerencia(ev.texto)])).slice(-24);
+  const sug = b.partes.length === 0 ? { estado: null, lista: [] as string[] } : sugerenciasDelTurno(e, b, ctx);
+  // La primera vez que muestra un resultado, dice una vez lo que puede hacer.
+  if (sug.lista.length && !e.capacidades && sug.estado !== "mapa" && sug.estado !== "depto") { b.di("capacidades"); e.capacidades = true; }
   // Las cifras que Franco dijo en este turno (Familia 4): con ellas, «UF 756 entonces» es un acuse. Las del modelo no cuentan.
   const dichas = b.partes.filter((x) => x.p !== "duda").map((x) => textoDe(x, e.turno));
   if (dichas.length) e.cifras = cifrasDeTextos(dichas, (e0.cifras ?? []).slice(0, 8));
@@ -1559,6 +1622,6 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   if (nada && tocoPantalla) e.opciones = opcionesAntes; else e.opciones = b.opciones;
   return {
     estado: e,
-    decision: { partes: b.partes, opciones: nada && tocoPantalla ? opcionesAntes : b.opciones, acciones: b.acciones, campo: b.campo, nada, modelo: b.partes.some((x) => x.p === "duda"), clasificacion: b.clasificacion },
+    decision: { partes: b.partes, opciones: nada && tocoPantalla ? opcionesAntes : b.opciones, acciones: b.acciones, campo: b.campo, nada, modelo: b.partes.some((x) => x.p === "duda"), clasificacion: b.clasificacion, sugerencias: sug.lista },
   };
 }

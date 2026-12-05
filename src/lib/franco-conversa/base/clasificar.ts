@@ -65,6 +65,12 @@ export interface Clasificacion {
   sobreTres?: { n: number } | { criterio: CriterioTres };
   /** «¿Cuál es el más barato de esos 53?» sin sus 3 en pantalla: el más barato de lo que muestra el mapa (ronda 7, 05-dic-2026). */
   masBarato?: true;
+  /** «Compárame los tres» (sugerencia de sus 3, 06-dic-2026): lado a lado, con lo que dicen sus tarjetas. */
+  comparaTres?: true;
+  /** «¿Con cuánto pie me alcanza?»: el pie más chico con que le alcanza algo (decidir › pieMinimo). */
+  pidePieMinimo?: true;
+  /** «¿Dónde me alcanza?»: el mapa entero con lo que le alcanza (como la opción «Dónde me alcanza»). */
+  dondeAlcanza?: true;
   /** «¿Cuál me recomiendas?» sin sus 3 a la vista (segunda pasada de Fabrizio, regla 2): lo pidió, así que Franco elige uno. */
   recomienda?: true;
   /** «¿Ñuñoa o Providencia?»: dos zonas que compara. Lo contesta el código con las cifras de las dos (punto 4, 05-dic-2026). */
@@ -76,7 +82,7 @@ export interface Clasificacion {
   duda?: { texto: string; sobre: ClaveDato | null };
 }
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2" | "recomienda";
-export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos" | "conviene";
 export type TemaDepto = "dividendo" | "mes" | "arriendo" | "rinde" | "ficha" | "estado" | "porque";
 
 // ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
@@ -105,6 +111,9 @@ const QUE_ES_RINDE = /\bque (es|significa|seria) (el |la |lo de )?(cap ?rate|ren
 const T_RINDE = /\b(neto o bruto|bruto o neto)\b|\bque (es|significa|seria) (el |la |lo de )?(cap ?rate|rentabilidad|retorno)\b|\b(rinde|cap ?rate|rentabilidad)\b.*\b(neto|bruto|antes de gastos|despues de gastos)\b|\bcomo (calculas|sacas|se calcula) (el |la |lo que )?(rinde|cap ?rate|rentabilidad)/;
 // «¿Cuánto cuestan las contribuciones?» no es esto (no pregunta qué descuenta el cálculo): va a la duda.
 const T_GASTOS = /\b(que|cuales) gastos\b|\b(incluye|considera|descuenta|contempla)\w*\b.*\b(gastos|contribuciones)\b|\b(gastos|contribuciones)\b.*\b(incluye|considera|descuenta|contempla)\w*/;
+// «¿Cómo se calcula si un depto conviene?» (sugerencia del mapa sin zona, 06-dic-2026): qué quiere decir que convenga, con la frase
+// aprobada por Fabrizio el 30-oct-2026 (goal «convienen» explicado).
+const T_CONVIENE = /\bcomo (se calcula|calculas|sabes|decides|defines|se define|se decide) (si |que |cuando |cual(es)? )?(un depto |los deptos |algo |uno )?(conviene|convienen|convenga)\b|\bque (significa|quiere decir) (que )?(un depto )?(conviene|convenga|convienen)\b/;
 function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   const out: TemaGeneral[] = [];
   if (T_COMISION.test(t)) out.push("comision");
@@ -115,6 +124,7 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   if (T_PESOS.test(t) && T_PESOS_PIDE.test(t)) out.push("pesos");
   if (T_RINDE.test(t)) out.push("rinde");
   if (T_GASTOS.test(t)) out.push("gastos");
+  if (T_CONVIENE.test(t)) out.push("conviene");
   if (T_FIRMA_COSTO.test(t)) { out.push("firma_costo"); const i = out.indexOf("comision"); if (i >= 0) out.splice(i, 1); }
   return out;
 }
@@ -184,7 +194,14 @@ const COMPARA = /\b(cual(es)?|conviene|mejor|vs|versus|entre|diferencia|compar\w
 const COMPARA_RESTO = /^(?:\s|\b(?:y|o|u|pero|ya|entre|vs|versus|cual|cuales|conviene|convienen|mas|mejor|rinde|rinden|para|arrendar|invertir|comprar|de|la|el|las|los|dos|zonas?|comunas?|te parece|me recomiendas|recomiendas|lo)\b)*$/;
 /** Los dos lugares que compara, en el orden en que los dijo; null si no compara. «¿Ñuñoa o Providencia?» sin palabra de comparación
  *  también compara (05-dic-2026, pasada de Fabrizio, punto 4): dos lugares unidos por «o» en una pregunta. */
-function lugaresComparados(sinPunt: string, conO = false): Lugar[] | null {
+const COMPARA_TRES = /compar\w*\b.*\b(los (3|tres|dos|2)|estos|esos|ellos|cada uno|entre si)\b|^compar\w*(melos|los)$/;
+const COMPARA_CON = /^(?:y |ya |bueno |oye )?compar\w*\s*(?:la |lo |las |los )?(?:con|contra|a)?\s*/;
+function lugaresComparados(sinPunt: string, conO = false, actual: Lugar | null = null): Lugar[] | null {
+  // «Compárala con Providencia» (sugerencia de la zona, 06-dic-2026): un solo lugar más la zona que se mira.
+  if (actual && COMPARA_CON.test(sinPunt)) {
+    const otro = buscarLugar(sinPunt.replace(COMPARA_CON, ""))?.lugar;
+    if (otro && otro.nombre !== actual.nombre) return [actual, otro];
+  }
   if (!COMPARA.test(sinPunt) && !(conO && /\bo\b/.test(sinPunt))) return null;
   const ls = sinPunt.split(/\b(?:y|o|vs|versus|contra)\b/).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
   const distintos = ls.filter((l, i) => ls.findIndex((x) => x.nombre === l.nombre) === i);
@@ -327,10 +344,11 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   // DOS ZONAS QUE COMPARA (punto 4, 05-dic-2026): antes que sus 3 («¿Providencia o Ñuñoa, cuál conviene?» no es el criterio de los 3).
   {
     // La frase sigue: otra pregunta en ella («y las contribuciones cuánto son») va a la duda; lo que compara, no.
-    const cz = /\?/.test(todo) || PREGUNTA.test(sinPunt) ? lugaresComparados(sinPunt, true) : null;
+    const cz = /\?/.test(todo) || PREGUNTA.test(sinPunt) || COMPARA_CON.test(sinPunt) ? lugaresComparados(sinPunt, true, e.mirando.lugar) : null;
     if (cz) out.comparaZonas = cz;
   }
   // Uno de sus 3 (punto 5): solo con los 3 en pantalla. Antes que el sí («ya, y el 2?»), que «los 3» («cuál de los 3 es más barato») y que la duda.
+  if (e.mirando.tres.length > 1 && !out.comparaZonas && COMPARA_TRES.test(sinPunt)) { out.comparaTres = true; return out; }
   if (e.mirando.tres.length > 0 && !out.comparaZonas) {
     const nt = sinPunt.match(N_TRES);
     if (nt) { out.sobreTres = { n: NUM_TRES[nt[1].replace("numero ", "")] }; return out; }
@@ -352,9 +370,14 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   // Salir de la zona (punto 4), con un filtro en la misma frase si lo trae («muéstrame todos los de 2 dormitorios»).
   if (SALIR_ZONA.test(sinPunt)) out.salirZona = true;
 
+  // «¿Con cuánto pie me alcanza?» y «¿Dónde me alcanza?» (sugerencias de sin pie, 06-dic-2026).
+  if (/\bcon cuanto (de )?pie\b|\bcuanto (de )?pie (necesito|me falta|hace falta|tendria que (tener|juntar)|debo juntar)\b/.test(sinPunt)) { out.pidePieMinimo = true; return out; }
+  if (/\bdonde (si )?me alcanza|\ben (que|cual(es)?) (zona|comuna|parte|sector)s? (si )?me alcanza|\bdonde (si )?(hay|encuentro) (algo|deptos?) que me alcance/.test(sinPunt)) { out.dondeAlcanza = true; return out; }
   if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|cuanto me presta(ria)?\b|cuanto (me )?prestaria|cuanto me da el banco|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
   if (/\b(los (3|tres)|cual(es)? mirarias|cual(es)? me recomiendas|recomiendame)\b/.test(sinPunt)) out.pideTres = true;
 
+  // «¿Cómo se calcula si un depto conviene?»: la frase entera, porque las cláusulas la parten en el «si».
+  if (T_CONVIENE.test(sinPunt)) { out.temas = ["conviene"]; return out; }
   // «Me equivoqué, tengo 40 de pie»: la corrección vale para toda la frase, aunque la palabra quede en otra cláusula.
   const corrigiendo = CORRIGE.test(sinPunt);
   const comparando = !!out.comparaZonas;
@@ -416,6 +439,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     // «¿Por qué el mapa me sale con 0?», «¿en Tobalaba no hay nada?» (ronda 7, 05-dic-2026: iba a la duda y salía «dejé tu pregunta
     // anotada»): lo contesta el código con el lugar que se mira, con el conteo y el precio típico de la zona.
     if (T_CERO.test(limpia) && e.mirando.lugar && (out.lugar || /\b(mapa|deptos?)\b/.test(limpia))) { out.lugar = out.lugar ?? e.mirando.lugar; out.preguntaZona = "cuantos"; continue; }
+    // «¿Cuánto rinden aquí?» (sugerencia de la zona, 06-dic-2026): «aquí» es la zona que se mira.
+    if (esPregunta && !out.lugar && e.mirando.lugar && /\b(aqui|aca|por aqui|por aca|en esta (zona|comuna)|en este sector)\b/.test(limpia)) out.lugar = e.mirando.lugar;
     if (esPregunta && (out.lugar || usada)) {
       if (/cuest|precio|vale|valen|cobran/.test(limpia)) { out.preguntaZona = "precio"; continue; }
       if (/rinde|rentab|renta el|arriend/.test(limpia)) { out.preguntaZona = "rinde"; continue; }

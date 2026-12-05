@@ -8,6 +8,8 @@
 // Lo fija el tier FRANCO-BASE.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { CAPACIDADES } from "./sugerencias";
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type D = Record<string, any>;
 interface Plantilla { paso: boolean; variantes: ReadonlyArray<(d: D) => string> }
@@ -257,6 +259,12 @@ export const PLANTILLAS = {
     const lista = fs.map((f) => `el ${f.n}, unos $${miles(f.clp)}`).join("; ");
     return `El dividendo aproximado al mes: ${lista}${d.base ? `, ${d.base}` : ""}.${d.cuenta ? "" : " Lo que te queda al mes, con el arriendo y los gastos, lo ves al crear tu cuenta."} ¿De cuál te cuento más?`;
   }),
+  compara_tres: p(true, (d) => {
+    const fs = (d.filas ?? []) as Array<{ n: number; tipologia: string; m2: number | null; precio: number; clp: number }>;
+    if (fs.length < 2) return "¿Cuáles quieres que compare?";
+    const lado = fs.map((f) => `el ${f.n}, ${f.tipologia}${f.m2 ? ` y ${miles(f.m2)} m²` : ""}, a UF ${miles(f.precio)} (dividendo aproximado de $${miles(f.clp)})`).join("; ");
+    return `Lado a lado${d.base ? `, ${d.base}` : ""}: ${lado}. ¿De cuál te cuento más?`;
+  }),
   seguir_mirando: p(true, () => "Listo. Toca cualquier punto del mapa y te cuento de ese depto, o dime otra zona y la busco."),
   puerta_propuesta: p(true, () => "Bueno. Cuando quieras seguimos.", () => "Claro, sigo cuando me digas."),
   ofrecer_aviso: p(true, (d) => `${d.reloj ? "" : "Claro. "}¿Te aviso si baja de precio o si entra algo mejor para ti?`),
@@ -304,6 +312,8 @@ export const PLANTILLAS = {
   tema_rinde: p(false, () => "Cuando te digo cuánto rinde un depto al año por arriendo, hablo en bruto: el arriendo de un año dividido por el precio publicado, antes de gastos. Lo que te queda después de los gastos es lo que te deja al mes."),
   // Lo que descuenta el flujo al mes del motor (`calcFlujoDesglose`, con las respuestas de `respuestasDeAviso`): sin administración.
   tema_gastos: p(false, () => "Lo que te queda al mes ya descuenta la cuota del crédito, las contribuciones, la mantención, un 5 % del año con el depto vacío (con sus gastos comunes) y el corretaje y los arreglos cuando cambia el arrendatario. No descuenta administración: supone que lo arriendas tú."),
+  capacidades: p(true, () => CAPACIDADES),
+  tema_conviene: p(false, () => "Que un depto convenga quiere decir que le doy Comprar con pie 20 % y crédito a 30 años: su nota de 1 a 100 llega a 70, o el arriendo lo paga solo sin estar caro para su zona. Y en ningún caso tiene señales graves, como perder mucha plata todos los meses."),
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
   /** Al mostrar una zona sin tope (06-dic-2026, decisión de Fabrizio). */
   ofrecer_alcance: p(true, () => "¿Te digo cuáles te alcanzan?"),

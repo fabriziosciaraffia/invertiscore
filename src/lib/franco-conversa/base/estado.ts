@@ -98,6 +98,10 @@ export interface EstadoConversacion {
   /** Dijo que no, «Seguir mirando» o «Verlos todos en el mapa» (segunda pasada, ajuste 12): el reloj quieto no vuelve a ofrecer un depto ni
    *  sus puertas hasta que la persona escriba o toque algo. */
   calla?: boolean;
+  /** Las sugerencias que la persona ya tocó o escribió igual (06-dic-2026; `claveDePregunta`): no vuelven a salir. */
+  preguntadas?: string[];
+  /** Ya dijo una vez lo que puede hacer («Puedo mostrarte otra zona…», sugerencias.ts › CAPACIDADES). */
+  capacidades?: boolean;
 }
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {
