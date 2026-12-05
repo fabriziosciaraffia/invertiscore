@@ -208,7 +208,9 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       if (!/foco=\{foco\}\s*onFoco=\{\(\) => setFocoUsado\(true\)\}/.test(cliente) || !/if \(focoUsado \|\| !id \|\| !universo\) return null;/.test(cliente)) F("1 · el mapa no recibe el foco o lo recibe más de una vez");
       // ⚠ ACTA 26-nov-2026 (revisión del preview, cambio 3): antes, tras el foco, venía «sin pines, el centro de Santiago»; ahora el
       // encuadre es la caja de los deptos sin el 2 % extremo (o la de Gran Santiago). La regla no cambia: el foco va ANTES y corta.
-      if (!/const f = focoRef\.current;\s*if \(f\) \{ map\.setCenter\(f\); map\.setZoom\(ZOOM_FOCO\); focoRef\.current = null; cb\.current\.onFoco\?\.\(\); return; \}\s*const caja = cajaRecortada\(ps\) \?\? CAJA_GRAN_SANTIAGO;\s*map\.fitBounds\(/.test(mapa)) F("1 · el mapa no se centra en el foco antes de encuadrar los pines");
+      // ⚠ ACTA 05-dic-2026 (segunda pasada de Fabrizio, ajuste 8): sin deptos y con una zona de Franco, el encuadre es la zona; todo
+      // encuadre pasa por `encuadrarCaja`, que se declara justo después del foco (const: nada la llama antes). La regla no cambia.
+      if (!/const f = focoRef\.current;\s*if \(f\) \{ map\.setCenter\(f\); map\.setZoom\(ZOOM_FOCO\); focoRef\.current = null; cb\.current\.onFoco\?\.\(\); return; \}\s*(?:\/\/.*\n\s*)*const encuadrarCaja = \(caja: [^)]*\) => \{\s*map\.fitBounds\(/.test(mapa) || !/encuadrarCaja\(cajaRecortada\(ps\) \?\? CAJA_GRAN_SANTIAGO\);/.test(mapa)) F("1 · el mapa no se centra en el foco antes de encuadrar los pines");
       if (!/useEffect\(\(\) => \{ if \(mapRef\.current && focoRef\.current\) \{ encuadrarRef\.current\(\); dibujarRef\.current\(\); \} \}, \[foco\]\);/.test(mapa)) F("1 · el foco que llega con el universo no centra el mapa (o lo centra dos veces)");
       // Lo que se usa una vez sale de la barra (la recarga no vuelve a contar la vista ni a repartir el código).
       // ⚠ ACTA (03-nov-2026): la firma también sale de la barra (quien la copie no reparte la firma ni el código de otro).

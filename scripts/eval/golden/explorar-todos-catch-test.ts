@@ -199,7 +199,8 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
   const muchos = [...Array.from({ length: 98 }, (_, i) => ({ lat: -33.45 + i * 1e-3, lng: -70.65 })), { lat: -33.7, lng: -71.2 }, { lat: -33.2, lng: -70.3 }];
   const caja3 = cc.cajaRecortada(muchos);
   if (!caja3 || caja3.w < -70.7 || caja3.s < -33.5) F("3 · el encuadre incluye los avisos sueltos (Melipilla, la cordillera)");
-  if (!/const caja = cajaRecortada\(ps\) \?\? CAJA_GRAN_SANTIAGO;/.test(codigo("src/app/explorar/mapa-explorar.tsx"))) F("3 · el mapa no abre con la caja recortada de Gran Santiago");
+  // ⚠ ACTA 05-dic-2026 (segunda pasada de Fabrizio, ajuste 8): el encuadre pasa por `encuadrarCaja` (la zona vacía de Franco usa la misma).
+  if (!/encuadrarCaja\(cajaRecortada\(ps\) \?\? CAJA_GRAN_SANTIAGO\);/.test(codigo("src/app/explorar/mapa-explorar.tsx"))) F("3 · el mapa no abre con la caja recortada de Gran Santiago");
   // §11 · EL TEXTO DE «¿CÓMO SE CALCULA?» (26-nov-2026): el pedido, con pie, plazo, tasa y el 10 % de la misma fuente que el mapa.
   const tc = mt.textoComoSeCalcula(4.07, true);
   if (tc.intro !== "Cada noche Franco revisa los deptos usados en venta en Gran Santiago y calcula si convienen como inversión, con pie de 20 %, crédito a 30 años y tasa de 4,1 % (el promedio del Banco Central). Con tu cuenta gratis cambias eso en Filtros.") F(`11 · el texto de «¿Cómo se calcula?» no es el pedido: «${tc.intro}»`);
