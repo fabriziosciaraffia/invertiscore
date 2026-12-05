@@ -121,10 +121,20 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
 
     // ── 6 · EL CRITERIO TIENE LA RESPUESTA DE PIE EN CUOTAS (la misma de Tus números) ──
     const cuotas = filas.find((f) => f.pregunta === "¿Y si no tengo pie? ¿Puedo pagarlo en cuotas?");
-    if (!cuotas || cuotas.seccion !== "partir" || cuotas.devuelve !== "¿Cuánto podrías poner al mes para el pie?") F("6 · falta la fila de pie en cuotas (o su pregunta de vuelta)");
+    if (!cuotas || cuotas.seccion !== "partir" || cuotas.devuelve !== "¿Cuánto tienes hoy?") F("6 · falta la fila de pie en cuotas (o su pregunta de vuelta)");
     const lineaCuotas = MD.split(/\r?\n/).find((l) => l.startsWith("| ¿Y si no tengo pie?")) ?? "";
-    if (!lineaCuotas.includes("En un nuevo, la entrada depende de las condiciones de cada proyecto") || !lineaCuotas.includes("guardo tu cuota y te aviso cuando tenga proyectos que te calcen") || !ASESORIA_COPY.cuotasNuevos.sinCuota.startsWith("En un nuevo, la entrada depende de las condiciones de cada proyecto")) F("6 · la fila de pie en cuotas no dice lo mismo que Tus números");
-    if (preguntaDeVuelta(cuotas, { cuotaCLP: 200_000 }) !== null || preguntaDeVuelta(cuotas, {}) !== "¿Cuánto podrías poner al mes para el pie?") F("6 · pregunta la cuota aunque Tus números ya la tiene");
+    // Sin pie y sin nuevos (05-dic-2026, pasada de Fabrizio): Franco no promete nuevos; dice con cuánto pie le alcanza un usado. El aviso lo
+    // ofrece la pantalla con su botón (pide cuenta), nunca la prosa.
+    const cuerpoCuotas = lineaCuotas.split("|")[2] ?? "";
+    if (!cuerpoCuotas.includes("En un nuevo, la entrada depende de las condiciones de cada proyecto") || !cuerpoCuotas.includes("no te prometo uno") || !cuerpoCuotas.includes("te digo con cuánto pie te alcanza") || /avis/i.test(cuerpoCuotas) || !ASESORIA_COPY.cuotasNuevos.sinCuota.startsWith("En un nuevo, la entrada depende de las condiciones de cada proyecto")) F("6 · la fila de pie en cuotas promete nuevos o un aviso, o no dice con cuánto pie le alcanza un usado");
+    // La vacancia es la del motor (05-dic-2026, pasada de Fabrizio): 5 % del arriendo, unos 18 días al año; nunca «un mes vacío al año».
+    const lineaVac = MD.split(/\r?\n/).find((l) => l.startsWith("| ¿Qué pasa si queda vacío")) ?? "";
+    const setMjs = readFileSync(join(RAIZ, "scripts/eval/franco-conversa/set.mjs"), "utf8");
+    if (!/vacío un 5 % del año, unos 18 días/.test(lineaVac) || /mes vac[ií]o/i.test(MD) || /mes vac[ií]o/i.test(setMjs)) F("6 · el criterio o el set dicen «un mes vacío al año»: el motor supone 5 % del año, unos 18 días");
+    // «Gestionar» sin explicar (línea de la orden): dice qué hace la orden.
+    const lineaOrden = MD.split(/\r?\n/).find((l) => l.startsWith("| ¿Por qué tengo que firmar una orden?")) ?? "";
+    if (/gestionar/i.test(lineaOrden) || !/contactar a quien vende, coordinar la visita y presentar tu oferta cuando tú la apruebes/.test(lineaOrden)) F("6 · la fila de la orden dice «gestionar» sin explicar qué hace la orden");
+    if (preguntaDeVuelta(cuotas, { pieUF: 0 }) !== null || preguntaDeVuelta(cuotas, {}) !== "¿Cuánto tienes hoy?") F("6 · pregunta cuánto tiene aunque ya lo dijo");
 
     // ── 7 · EL PROMPT ES UNO SOLO (la ruta y la medición usan el mismo) y los interruptores van apagados ──
     if (MODELO_CHAT !== "claude-sonnet-5-5") F("7 · el chat no usa Sonnet 5.5");

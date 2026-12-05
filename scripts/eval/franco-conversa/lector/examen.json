@@ -3996,8 +3996,8 @@
     "clave": "renta"
    },
    "franco": [
-    "El cálculo descuenta un mes vacío al año.",
-    "No tengo una respuesta firme para eso; dejé tu pregunta anotada para el equipo. Lo que sí te puedo decir es que el cálculo descuenta un mes vacío al año.",
+    "El cálculo supone el depto vacío un 5 % del año, unos 18 días.",
+    "No tengo una respuesta firme para eso; dejé tu pregunta anotada para el equipo. Lo que sí te puedo decir es que el cálculo supone el depto vacío un 5 % del año, unos 18 días.",
     "¿Buscas algo en especial?"
    ],
    "pantalla": [
@@ -4607,8 +4607,8 @@
     "clave": "renta"
    },
    "franco": [
-    "Quedan 724 de 1 dormitorio. El cálculo descuenta un mes vacío al año.",
-    "Es neto: el cálculo descuenta contribuciones, mantención y los gastos comunes de los meses en que el depto está sin arrendatario, además de un mes vacío al año. Todo eso ya va descontado en la cifra de rendimiento de cada depto.",
+    "Quedan 724 de 1 dormitorio. El cálculo supone el depto vacío un 5 % del año, unos 18 días.",
+    "Es neto: el cálculo descuenta contribuciones, mantención y los gastos comunes de los meses en que el depto está sin arrendatario, además de un 5 % del año con el depto vacío. Todo eso ya va descontado en la cifra de rendimiento de cada depto.",
     "¿Cuánto recibes al mes, líquido?"
    ],
    "pantalla": [
