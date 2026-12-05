@@ -22,8 +22,7 @@
     "partes": [
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir",
-     "dos_puertas"
+     "pocos_mapa"
     ],
     "no": [
      "pedir_tipo_renta"
@@ -66,7 +65,8 @@
     "partes": [
      "acuse_tipo_renta",
      "tarjeta_afinado",
-     "mostrar_alcanzan"
+     "mostrar_alcanzan",
+     "pocos"
     ],
     "no": [
      "pedir_tipo_renta",
@@ -82,8 +82,7 @@
     ],
     "texto_alguno": true,
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "tres:hablar:1"
     ],
     "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."
    }

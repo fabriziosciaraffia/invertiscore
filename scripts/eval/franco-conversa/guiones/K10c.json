@@ -16,6 +16,7 @@
    "espera": {
     "partes": [
      "acuse_anotado",
+     "sin_pie_contado",
      "sin_pie_minimo"
     ],
     "opciones": [

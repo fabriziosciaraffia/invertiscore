@@ -1,6 +1,6 @@
 {
  "id": "C5",
- "titulo": "Punto muerto, Franco convierte: propone con la razón y consigue la cuenta",
+ "titulo": "Punto muerto, Franco convierte: propone con la razón y consigue la cuenta · Segunda pasada de Fabrizio (05-dic-2026): la recomendación del punto muerto va una vez, sin puertas; las puertas, cuando pide que le cuente de ese.",
  "turnos": [
   {
    "hace": {
@@ -28,19 +28,18 @@
    },
    "espera": {
     "partes": [
-     "proponer_4",
-     "dos_puertas"
+     "proponer_4"
     ],
     "opciones": [
-     "ver:$tres",
-     "avanzar:nu-05"
+     "tres:hablar:1",
+     "no"
     ],
     "estado": {
      "propuestas.4": "abierta"
     },
     "texto": [
-     "De tus 3,",
-     "el 1 es el que yo miraría primero"
+     "¿Te cuento de ese?",
+     "Si tuviera que elegir uno, miraría el 1"
     ],
     "no_texto": [
      "el de Irarrázaval",

@@ -1,6 +1,6 @@
 {
  "id": "KU",
- "titulo": "Todo en una frase (lugar, renta y pie): la tarjeta, la zona una sola vez y la propuesta (03-dic-2026, visto en la revisión de la parte 2)",
+ "titulo": "Todo en una frase (lugar, renta y pie): la tarjeta, la zona una sola vez y la propuesta (03-dic-2026, visto en la revisión de la parte 2) · Segunda pasada de Fabrizio (05-dic-2026): con 3 que le alcanzan, sus tarjetas, sin recomendar ninguno.",
  "turnos": [
   {
    "hace": {
@@ -10,25 +10,25 @@
     "partes": [
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir",
-     "dos_puertas"
+     "pocos"
     ],
     "acciones": [
      "tarjeta_tope",
-     "mostrar"
+     "mostrar",
+     "tres"
     ],
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "recomienda"
     ],
     "estado": {
-     "peldano": 2,
+     "peldano": 3,
      "mirando.lugar.nombre": "Los Leones"
     },
     "texto": [
      "UF 2.930",
      "te alcanzan 3",
-     "De esos 3, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo."
+     "Con esos datos, el banco te prestaría cerca de UF 2.230 y te alcanza para deptos de hasta cerca de UF 2.930.",
+     "Te muestro los 3: toca uno para verlo"
     ]
    }
   }

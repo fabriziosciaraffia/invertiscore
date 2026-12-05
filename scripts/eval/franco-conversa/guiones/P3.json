@@ -1,6 +1,6 @@
 {
  "id": "P3",
- "titulo": "No le alcanza en la comuna pedida: la de al lado, dicho simple, «rinde parecido» porque es cierto, y, con 4 que le alcanzan ahí (menos de 6), el que miraría primero con su razón y su precio, no «los 3» (segunda prueba, 04-dic-2026, punto 4)",
+ "titulo": "No le alcanza en la comuna pedida: la de al lado, dicho simple, «rinde parecido» porque es cierto, y, con 4 que le alcanzan ahí (menos de 6), el que miraría primero con su razón y su precio, no «los 3» (segunda prueba, 04-dic-2026, punto 4) · Segunda pasada de Fabrizio (05-dic-2026): con 4 en la comuna de al lado, «están todos en el mapa»; el depto con su razón y sus puertas, solo cuando pide la recomendación.",
  "turnos": [
   {
    "hace": {
@@ -52,7 +52,7 @@
      "no"
     ],
     "texto": [
-     "En Providencia, la comuna de al lado, te alcanzan 4 de los que convienen y rinden parecido. ¿Te los muestro?"
+     "De 2 dormitorios en Las Condes no te alcanza ninguno; en Providencia, la comuna de al lado, te alcanzan 4 de los que convienen y rinden parecido."
     ]
    }
   },
@@ -63,26 +63,25 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan_alt",
-     "pocos_abrir",
-     "dos_puertas"
+     "pocos_mapa"
     ],
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01",
+     "recomienda",
      "filtro:quitar"
     ],
     "texto": [
-     "De esos 4, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo."
+     "Están todos en el mapa"
     ]
    }
   },
   {
    "hace": {
-    "toca": "si"
+    "toca": "recomienda"
    },
    "espera": {
     "partes": [
-     "toca_ver"
+     "recomienda",
+     "dos_puertas"
     ],
     "acciones": [
      "tres",
@@ -90,9 +89,12 @@
     ],
     "estado": {
      "mirando.tres": [
-      "ll-01"
+      "ll-03"
      ]
-    }
+    },
+    "texto": [
+     "Yo miraría"
+    ]
    }
   }
  ]

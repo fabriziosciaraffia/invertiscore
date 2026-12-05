@@ -39,8 +39,7 @@
    "espera": {
     "partes": [
      "tema_comision",
-     "pocos_abrir",
-     "dos_puertas"
+     "elige_tu"
     ],
     "modelo": false,
     "texto": [
@@ -56,7 +55,7 @@
    "espera": {
     "partes": [
      "tema_despues_firma",
-     "retomar_depto"
+     "retomar_corto"
     ],
     "modelo": false,
     "texto": [
@@ -72,7 +71,7 @@
    "espera": {
     "partes": [
      "tema_vacancia",
-     "retomar_depto"
+     "retomar_corto"
     ],
     "modelo": false,
     "texto": [
@@ -87,7 +86,7 @@
    "espera": {
     "partes": [
      "tema_cuenta",
-     "retomar_depto"
+     "retomar_corto"
     ],
     "modelo": false,
     "texto": [

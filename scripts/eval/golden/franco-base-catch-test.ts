@@ -38,15 +38,20 @@ import { miles, pct, PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, r
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
-import { alternativa, buscarLugar, cercanas, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
-import { capRate } from "../../../src/lib/asesoria/tres";
-import { armarRespuesta, estadoValido, eventoValido, mensajesDe, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
+import { alternativa, buscarLugar, cercanas, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDistinto, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
+import { capRate, RINDE_MAX_TRES_POR_DEFECTO } from "../../../src/lib/asesoria/tres";
+import { metroCercano } from "../../../src/lib/explorar/lugar";
+import { cajaDeZona } from "../../../src/app/explorar/mapa-explorar";
+import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
+import { plazoDeEdad } from "../../../src/lib/asesoria/capacidad";
+import { PLUSVALIA_PROYECCION_ANUAL } from "../../../src/lib/plusvalia-proyeccion";
+import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_FRASES, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
 import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { ESQUEMA_FICHA, MODELO_LECTOR, REGLAS_LECTOR, paramsLector } from "../../../src/lib/franco-conversa/base/prompt-lector";
-import { validarComando } from "../../../src/lib/franco-conversa/base/comandos";
+import { lineaMostrar, validarComando } from "../../../src/lib/franco-conversa/base/comandos";
 import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franco-conversa/base/supuestos";
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 import { EVENTOS_CON_PUNTOS, RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
@@ -169,6 +174,8 @@ export function conteoQueNoCalza(d: Decision, turno: number): string | null {
 }
 
 /** Lo que vale en todos los turnos (§3). Devuelve las faltas. */
+/** Las plantillas que contestan varias preguntas a la vez (una frase por respuesta): se parten en burbujas, no se acortan. */
+const VARIAS_RESPUESTAS = new Set<string>(["depto_datos", "dividendo_tres"]);
 export function invariantes(p: PasoCorrido): string[] {
   const f: string[] = [];
   const d = p.decision, ps = ids(d);
@@ -183,7 +190,7 @@ export function invariantes(p: PasoCorrido): string[] {
   }
   for (const x of d.partes) if (x.p === "guion" && p.despues.perfil[x.d?.clave as keyof EstadoConversacion["perfil"]] != null) f.push(`el guion pide ${x.d?.clave} que ya tiene`);
   if (ps.includes("reencauce") && d.acciones.some((a) => a.tipo === "mostrar")) f.push("«Volvamos» después de mostrar lo pedido");
-  if (ps.some((x) => /^(fuera_|no_alcanza|zona_vacia|no_conozco|barrio$)/.test(x)) && d.opciones.length === 0) f.push("un «no» sin salida");
+  if (ps.some((x) => /^(fuera_|no_alcanza(?!_estimado)|zona_vacia|no_conozco|barrio$)/.test(x)) && d.opciones.length === 0) f.push("un «no» sin salida");
   // NINGUNA DECISIÓN SIN PREGUNTA NI OPCIONES (pasada del 03-dic-2026, punto 1): fuera de «nada», el turno termina en opciones, en un campo,
   // en una pregunta o en una entrega a la pantalla (los 3, el mapa, la hoja, el depto). No se apoya en la marca `paso` de las plantillas.
   const ultimo = ps[ps.length - 1];
@@ -197,6 +204,10 @@ export function invariantes(p: PasoCorrido): string[] {
     const despues = d.partes.slice(1).map((x) => textoDe(x, p.despues.turno)).join(" ").trim();
     if (despues.length > TRAS_DUDA_MAX) f.push(`tras la duda, ${despues.length} caracteres (máximo ${TRAS_DUDA_MAX}): «${despues}»`);
   }
+  // UNA IDEA POR MENSAJE (05-dic-2026, segunda pasada de Fabrizio, ajuste 6): ninguna plantilla pasa de dos frases (las que contestan varias
+  // preguntas a la vez se parten en burbujas) y ninguna burbuja tampoco, tampoco la respuesta del modelo (aquí, una de tres frases).
+  for (const x of d.partes) if (x.p !== "duda" && !VARIAS_RESPUESTAS.has(x.p) && frasesDe(textoDe(x, p.despues.turno)).length > MAX_FRASES) f.push(`§19 · ${x.p} con más de dos frases: «${textoDe(x, p.despues.turno)}»`);
+  for (const m of mensajesDe(d.partes, p.despues.turno, () => "Una cosa. Otra cosa. Y una tercera.")) if (m.tipo === "texto" && frasesDe(m.texto).length > MAX_FRASES) f.push(`§19 · una burbuja con más de dos frases: «${m.texto}»`);
   if (PLURAL_CON_UNO.test(p.texto)) f.push(`plural con 1: «${p.texto}»`);
   // Una coma doble o una coma antes del punto (clientes simulados, 04-dic-2026: «entre los que se pagan solos,, yo miraría…»).
   if (/,\s*,|,\s*[.?]/.test(p.texto)) f.push(`puntuación doble: «${p.texto}»`);
@@ -317,11 +328,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §2 y §3 · los guiones, con lo que vale en todos los turnos ──
     const gs = guiones();
-    // «Pocos que abrir» con la zona entera (filtro de los que se pagan solos y tope de precio) sin una coma doble (clientes simulados,
-    // 04-dic-2026: «entre los que se pagan solos,, yo miraría…»). Ningún guion llega a esa rama sin una duda, así que se prueba la plantilla.
-    for (const v of PLANTILLAS.pocos_abrir.variantes) for (const donde of ["en Ñuñoa que se pagan solos", "en Ñuñoa bajo UF 3.000", "en Ñuñoa que se pagan solos bajo UF 3.000"]) {
-      const t = v({ n: 6, donde, dicho: false, corto: false, filtro: true, ref: "el de Ñuble", razones: ["es el más barato (UF 2.490)"], precio: 2490, tres: false });
-      if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · pocos_abrir con puntuación doble: «${t}»`);
+    // Los pocos con la zona entera (filtro de los que se pagan solos y tope de precio) sin una coma doble (clientes simulados, 04-dic-2026:
+    // «entre los que se pagan solos,, yo miraría…»). La rama sin el conteo antes no la pisa ningún guion: se prueba la plantilla.
+    for (const k of ["pocos", "pocos_mapa"] as const) for (const v of PLANTILLAS[k].variantes) for (const donde of ["en Ñuñoa que se pagan solos", "en Ñuñoa bajo UF 3.000", "en Ñuñoa que se pagan solos bajo UF 3.000"]) for (const n of [1, 2, 4]) {
+      const t = v({ n, donde, dicho: false });
+      if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · ${k} con puntuación doble: «${t}»`);
     }
     if (gs.length !== 69) F(`§2 · hay ${gs.length} guiones; son 69 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
@@ -994,7 +1005,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
             if (pd?.alcanzan) { if (Number(pd.n) > 0) conTope++; else conCero++; }
             const todo = r.decision.partes.filter((x) => x.p !== "duda").map((x) => textoDe(x, r.estado.turno)).join(" ");
             if (pd?.alcanzan && (todo.match(/\b(?:te )?alcanzan? \d[\d.]* de los que convienen/gi) ?? []).length > 1) F(`§14 · ${lugar}, tope ${topeUF}: el conteo sale dos veces en el mismo turno («${todo}»)`);
-            if (pd?.alcanzan && Number(pd.n) === 0 && !/no te alcanza/.test(todo)) F(`§14 · ${lugar}, tope ${topeUF}: el mapa muestra 0 y Franco no dice que no le alcanza ninguno`);
+            if (pd?.alcanzan && Number(pd.n) === 0 && !/no te alcanza|ninguno que te alcance/.test(todo)) F(`§14 · ${lugar}, tope ${topeUF}: el mapa muestra 0 y Franco no dice que no le alcanza ninguno`);
             if (pz && pd?.alcanzan && Number(pd.n) === 0 && /\b(convienen?|te alcanzan?) \d/.test(textoDe(pz, r.estado.turno))) F(`§14 · ${lugar}: sin ninguno que le alcance, Franco igual dice un conteo`);
           }
         }
@@ -1188,6 +1199,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!cW3.duda) F("§17 · «¿los colegios de Ñuñoa son buenos?» pierde la duda por nombrar un lugar");
       // 17x · la duda sabe que la vacancia es fija, el filtro de rinde es bruto, y recibe lo que Franco ya dijo (ronda 8, experto).
       if (!/El 5 % del año vacío es fijo en el cálculo: no se cambia\./.test(REGLAS_DUDA)) F("§17 · la duda no sabe que el 5 % del año vacío es fijo");
+      // Ajuste 11 (segunda pasada): varias preguntas, una por una y en corto; la que no se puede, con su nombre y su salida.
+      if (!/VARIAS PREGUNTAS EN UN MENSAJE[^\n]*contesta cada una por separado, en el orden en que las hizo, con una frase corta cada una[^\n]*La que no puedes contestar, nómbrala y da la salida en la misma frase\./.test(REGLAS_DUDA)) F("§20 · la duda no contesta varias preguntas una por una, ni nombra la que no puede");
       // 17y · sin pie y «no puedo juntar eso»: tras su duda no siguen los botones del pie que ya dijo que no tiene (ronda 9, sin-pie).
       const eY = base({ perfil: { renta: dato(1_900_000), pie: dato(0) } as never, preguntaAbierta: { tipo: "dato", clave: "pie" } as never, opciones: [{ id: "pie:UF:200", texto: "Sí, UF 200" }, { id: "pie:otro", texto: "Otro monto" }] as never });
       const fY = "no puedo juntar 8 millones asi nomas. con lo del nuevo en cuotas cuanto seria la cuota?";
@@ -1243,7 +1256,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // 18a · las opciones son del último mensaje y de su depto: tras «UF 200 en pesos» los botones del depto van con la línea que lo
       //       nombra; al cambiar de zona la vista de los 3 se cierra y el depto de los botones es de la zona nueva.
       let eP = estadoInicial();
-      const pasosP = ["Muéstrame Ñuñoa", "gano 3.000.000 y tengo 40 millones de pie", "toca:si", "toca:si", "y UF 200 cuanto es en pesos?", "muéstrame Providencia"];
+      const pasosP = ["Muéstrame Ñuñoa", "gano 3.000.000 y tengo 40 millones de pie", "toca:si", "háblame del 1", "y UF 200 cuanto es en pesos?", "muéstrame Providencia"];
       const rsP = pasosP.map((x) => { const r = decidir(eP, x.startsWith("toca:") ? { tipo: "toca", id: x.slice(5) } : { tipo: "dice", texto: x }, ctx); eP = r.estado; return r; });
       const [rTres, rUno, rPesos, rProv] = [rsP[2], rsP[3], rsP[4], rsP[5]];
       if (!rTres.estado.mirando.tres.length || !rUno.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id))) F(`§18 · el escenario de 18a ya no muestra los 3 y un depto con sus puertas (${ps(rTres).join("+")} / ${ps(rUno).join("+")}): cambia los pasos`);
@@ -1369,10 +1382,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         });
       };
       const so = sinPie18(false), so3 = txt18(so[3]);
-      if (!ps(so[3]).includes("sin_pie_minimo") || !/Con unas UF [\d.]+ de pie/.test(so3) || !/te aviso cuando entre algo que te alcance; para eso creas tu cuenta\./.test(so3) || !so[3].decision.opciones.some((o) => o.id === "aviso:si" && o.texto === "Avísame") || /te aviso cuando (?:tenga|haya) (?:proyectos|nuevos)/.test(so3)) F(`§18 · sin pie y sin cuenta, Franco no ofrece avisarle con cuenta, o promete nuevos («${so3}»)`);
+      if (!ps(so[3]).includes("sin_pie_minimo") || !/Con unas UF [\d.]+ de pie/.test(so3) || !/prefieres que te avise cuando entre algo que te alcance\?/.test(so3) || !so[3].decision.opciones.some((o) => o.id === "aviso:si" && o.texto === "Avísame") || /te aviso cuando (?:tenga|haya) (?:proyectos|nuevos)/.test(so3)) F(`§18 · sin pie y sin cuenta, Franco no ofrece avisarle con cuenta, o promete nuevos («${so3}»)`);
       if (!ps(so[4]).includes("hoja_cuenta") || !so[4].decision.acciones.some((a) => a.tipo === "hoja") || /tus 3 deptos/.test(txt18(so[4]))) F(`§18 · «Avísame» sin pie no abre la cuenta, o habla de 3 deptos que no vio («${txt18(so[4])}»)`);
       const sc = sinPie18(true);
-      if (sc[3].decision.opciones.some((o) => o.id === "aviso:si") || /creas tu cuenta/.test(txt18(sc[3]))) F("§18 · con cuenta, sin pie, igual le pide crear la cuenta para avisarle");
+      if (sc[3].decision.opciones.some((o) => o.id === "aviso:si") || /creas tu cuenta|te avise cuando/.test(txt18(sc[3]))) F("§18 · con cuenta, sin pie, igual le pide crear la cuenta para avisarle");
       // 18p · salta de zona en zona sin dar la renta (ronda 10, cambia-tema): la pregunta se calla solo el turno siguiente a hacerla, y sin
       // dejar colgando «necesito dos datos.»; después vuelve. Nunca cinco zonas seguidas con solo el conteo.
       const gp = guion18(["Muéstrame Ñuñoa", "y en Providencia?", "y en Ñuñoa?", "y en Providencia?"]);
@@ -1445,6 +1458,117 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!/const x = leer\(\);\s*if \(x\.estado \|\| x\.hilo\.length > 0\) return;\s*void enviar\(\{ tipo: "empezar" \}, extra\);/.test(emp)) F("§18 · empezarSiVacia no parte el guion o pisa una conversación");
       const iEnt = asSrc.indexOf('data-asesoria="empezar"');
       if (!/onClick=\{partirYEmpezar\}\s*$/.test(asSrc.slice(Math.max(0, iEnt - 60), iEnt)) || !/partir\(\); if \(conversa\) cv\.empezarSiVacia\(/.test(cuerpoDe(asSrc, "const partirYEmpezar = () =>"))) F("§18 · «Empezar» de la bienvenida no parte el guion de una");
+    }
+    // 20 · SEGUNDA PASADA DE FABRIZIO (05-dic-2026): Franco no elige por su cuenta. Al mostrar una zona, cuántos hay y una sola pregunta;
+    // un depto, solo si lo pide o en un punto muerto (una vez); el criterio de los 3 (con su tope de rinde); nombres que lo distinguen;
+    // las dos puertas solo con un depto que la persona pidió, eligió o abrió; tras un «no», el reloj se calla.
+    {
+      const ps20 = (r: ReturnType<typeof decidir>) => r.decision.partes.map((x) => x.p);
+      if (MAX_FRASES !== 2) F(`§19 · el tope de frases por mensaje es ${MAX_FRASES}, no 2`);
+      const tx20 = (r: ReturnType<typeof decidir>) => r.decision.partes.filter((x) => x.p !== "duda").map((x) => textoDe(x, r.estado.turno)).join(" ");
+      const recorrer = (pasos: string[], c: Ctx = ctx, e0: EstadoConversacion = estadoInicial()) => {
+        let eg = e0; let opsg: Array<{ id: string; texto: string }> = [];
+        return pasos.map((x) => {
+          const ev: Evento = x.startsWith("quieto:") ? { tipo: "quieto", s: Number(x.slice(7)) } : x.startsWith("toca:") ? { tipo: "toca", id: opsg.find((o) => o.texto === x.slice(5) || o.id === x.slice(5))?.id ?? x.slice(5) } : { tipo: "dice", texto: x };
+          const r = decidir(eg, ev, c); eg = r.estado; opsg = r.decision.opciones; return r;
+        });
+      };
+      const PUERTA = /^(ver|avanzar):/;
+      // 20a · regla 1, por tramos: más de 200, acotar (sin tarjetas ni propuesta); 6 a 200, una pregunta; 4 o 5, en el mapa; hasta 3, sus tarjetas.
+      const nu = U.filter((c) => c.id.startsWith("nu-"));
+      const clones = Array.from({ length: 240 }, (_, i) => ({ ...nu[i % nu.length], id: `zz-${i}`, lat: nu[i % nu.length].lat + ((i % 7) - 3) * 0.00002, lng: nu[i % nu.length].lng + ((i % 5) - 2) * 0.00002 }));
+      const ctxMuchos: Ctx = { ...ctx, universo: [...U, ...clones] };
+      const [, m1] = recorrer(["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie"], ctxMuchos);
+      if (!ps20(m1).includes("acotar") || ps20(m1).some((x) => x.startsWith("proponer_") || x === "pocos" || x === "pocos_mapa") || m1.decision.acciones.some((a) => a.tipo === "tres") || m1.decision.opciones.some((o) => PUERTA.test(o.id))) F(`§20 · con más de 200, Franco no pregunta para acotar (${ps20(m1).join("+")})`);
+      const [, m2] = recorrer(["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie"]);
+      if (!ps20(m2).includes("proponer_3") || !/¿(Te muestro|Quieres ver) los 3 que (yo )?miraría primero\?$/.test(tx20(m2)) || m2.decision.acciones.some((a) => a.tipo === "tres")) F(`§20 · con 6 a 200, no hace una sola pregunta por los 3 (${ps20(m2).join("+")}: «${tx20(m2)}»)`);
+      const g4 = recorrer(["Muéstrame Los Leones", "gano 3 millones, compro solo y tengo 30 millones de pie"]);
+      if (!ps20(g4[1]).includes("pocos_mapa") || g4[1].decision.opciones.some((o) => PUERTA.test(o.id))) F(`§20 · con 4 o 5, Franco no dice que están en el mapa, o elige uno solo (${ps20(g4[1]).join("+")})`);
+      const g3 = recorrer(["busco cerca del metro Los Leones, gano 1.800.000 y tengo UF 700 de pie"]);
+      const t3 = g3[0].decision.acciones.find((a) => a.tipo === "tres") as { ids: string[] } | undefined;
+      if (!ps20(g3[0]).includes("pocos") || !t3 || t3.ids.length !== Number((g3[0].decision.partes.find((x) => x.p === "mostrar_alcanzan") as { d?: { n?: number } } | undefined)?.d?.n) || g3[0].decision.opciones.some((o) => PUERTA.test(o.id))) F(`§20 · con 3 o menos, no muestra todos como tarjetas, o recomienda uno (${ps20(g3[0]).join("+")})`);
+      // 20b · reglas 2 y 5, en todos los guiones: las puertas nunca van pegadas a un conteo, a la pregunta por los 3, al reloj ni a la
+      //       recomendación del punto muerto; y esa recomendación, una vez por conversación.
+      const DE_LA_ZONA = new Set(["mostrar_zona", "mostrar_alcanzan", "mostrar_alcanzan_alt", "mostrar_filtrado", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "acotar", "proponer_3", "proponer_4"]);
+      for (const g of guiones()) {
+        let pasos: ReturnType<typeof correr> = [];
+        try { pasos = correr(g, ctxDe(g)); } catch { continue; }
+        let recs = 0;
+        pasos.forEach((p, i) => {
+          const pp = ids(p.decision);
+          const conPuertas = p.decision.opciones.some((o) => PUERTA.test(o.id)) && p.decision.opciones.some((o) => o.id.startsWith("avanzar:"));
+          if (conPuertas && (pp.some((x) => DE_LA_ZONA.has(x)) || "quieto" in (p.hace as object))) F(`§20 · ${g.id} t${i + 1}: las dos puertas sin que pidiera un depto (${pp.join("+")})`);
+          if (pp.includes("proponer_4")) recs++;
+        });
+        if (recs > 1) F(`§20 · ${g.id}: la recomendación del punto muerto sale ${recs} veces`);
+      }
+      // 20c · regla 3: «¿cuál me recomiendas?» con el criterio de los 3 (el que más rinde bajo el tope), nunca «el más barato» a secas.
+      const gr = recorrer(["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie", "toca:si", "¿cuál me recomiendas?"]);
+      const tres20 = gr[2].estado.mirando.tres.map((id) => U.find((c) => c.id === id)!);
+      const tope20 = RINDE_MAX_TRES_POR_DEFECTO;
+      const bajo20 = tres20.filter((c) => (capRate(c, UF) ?? -1) <= tope20).sort((a, b) => (capRate(b, UF) ?? -1) - (capRate(a, UF) ?? -1));
+      const elegido = gr[3].decision.opciones.find((o) => o.id.startsWith("avanzar:"))?.id.slice(8);
+      if (!elegido || elegido !== (bajo20[0] ?? tres20[0])?.id || !/más rinde por arriendo/.test(tx20(gr[3])) || /es el más barato\b/.test(tx20(gr[3]))) F(`§20 · «¿cuál me recomiendas?» no elige con el criterio de los 3 (eligió ${elegido}; «${tx20(gr[3])}»)`);
+      const ctxTope: Ctx = { ...ctx, rindeMaxTres: Math.min(...tres20.map((c) => capRate(c, UF) ?? 1)) - 0.0001 };
+      const grT = recorrer(["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie", "toca:si", "¿cuál me recomiendas?"], ctxTope);
+      const tresT = grT[2].estado.mirando.tres.map((id) => U.find((c) => c.id === id)!);
+      const masRinde = [...tresT].sort((a, b) => (capRate(b, UF) ?? -1) - (capRate(a, UF) ?? -1))[0];
+      const elegidoT = grT[3].decision.opciones.find((o) => o.id.startsWith("avanzar:"))?.id.slice(8);
+      if (!elegidoT || (elegidoT !== masRinde?.id && grT[2].estado.mirando.porQue?.[elegidoT] !== "rinde")) F(`§20 · con todos sobre el tope, la recomendación no cae en el que más rinde de sus 3 (eligió ${elegidoT})`);
+      // 20d · regla 4: el nombre lo distingue en la vista: nunca «el de Las Condes» dentro de Las Condes, ni la estación que se está mirando.
+      // Lejos de todo metro (el oriente de Las Condes), el nombre cae en los m²: dentro de la comuna, sin la comuna; fuera de ella, con ella.
+      const lejos = { lat: -33.385, lng: -70.475, comuna: "Las Condes", m2: 71, precioUF: 4100 };
+      if (metroCercano(lejos.lat, lejos.lng)) F("§20 · el depto de prueba de 20d quedó cerca de un metro: muévelo");
+      const nLc = nombreDistinto(lejos, { tipo: "comuna", nombre: "Las Condes" }), nFuera = nombreDistinto(lejos, { tipo: "comuna", nombre: "Vitacura" });
+      if (/Las Condes/.test(nLc) || !/71 m²/.test(nLc) || !/en Las Condes/.test(nFuera)) F(`§20 · dentro de Las Condes, un depto se nombra «${nLc}» (fuera, «${nFuera}»)`);
+      const ll1 = U.find((c) => c.id === "ll-01")!;
+      const nLl = nombreDistinto(ll1, { tipo: "estacion", nombre: "Pedro de Valdivia" });
+      if (/Pedro de Valdivia/.test(nLl) || !/m²|UF/.test(nLl)) F(`§20 · mirando Pedro de Valdivia, un depto se nombra «${nLl}»`);
+      // La recomendación del punto muerto, una vez: un segundo reloj después de hablar de otra cosa no la repite.
+      const g2r = recorrer(["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie", "toca:si", "quieto:45", "¿y qué gastos tiene un depto?", "quieto:45", "quieto:90"]);
+      if (!ps20(g2r[3]).includes("proponer_4") || g2r.slice(4).some((r) => ps20(r).includes("proponer_4"))) F(`§20 · la recomendación del punto muerto no sale una sola vez (${g2r.slice(3).map((r) => ps20(r).join("+") || "nada").join(" / ")})`);
+      // Una vez en la CONVERSACIÓN, no por depto (eso ya lo cuida «una vez por propuesta»): con la marca de que ya recomendó otro, el
+      // reloj frente a 3 deptos nuevos no recomienda (hoy cambiar de zona no vuelve a proponer los 3; la marca lo sostiene si mañana sí).
+      const tras4 = decidir({ ...g2r[2].estado, recomendo: true }, { tipo: "quieto", s: 45 }, ctx);
+      if (ps20(tras4).includes("proponer_4")) F("§20 · ya recomendó una vez en la conversación y el reloj vuelve a recomendar");
+      // 20h · ajuste 8: con 0 deptos el mapa encuadra la zona (el círculo de la estación o el borde de la comuna), no la ciudad.
+      const [pe] = recorrer(["Muéstrame Plaza Egaña"]);
+      const mPe = pe.decision.acciones.find((a) => a.tipo === "mostrar") as { ids: string[]; lugar: { nombre: string } | null } | undefined;
+      if (!mPe || mPe.ids.length || mPe.lugar?.nombre !== "Plaza Egaña") F("§20 · una zona sin deptos no lleva el mapa a esa zona");
+      const est20 = { tipo: "estacion" as const, nombre: "X", lat: -33.45, lng: -70.6, radioM: 800 };
+      const k20 = cajaDeZona(est20, null);
+      if (Math.abs((k20.n - k20.s) * 111_320 / 2 - 800) > 5 || k20.e - k20.w > 0.03) F(`§20 · la caja de una estación no es su círculo (${JSON.stringify(k20)})`);
+      const kc = cajaDeZona({ tipo: "comuna", nombre: "Y", lat: -33.45, lng: -70.6, radioM: null }, [[-33.5, -70.7, -33.4, -70.55, -33.42, -70.65]]);
+      if (kc.s !== -33.5 || kc.n !== -33.4 || kc.w !== -70.7 || kc.e !== -70.55) F(`§20 · la caja de una comuna no es su borde (${JSON.stringify(kc)})`);
+      const encSrc = cuerpoDe(sinComentarios(leer("src/app/explorar/mapa-explorar.tsx")), "encuadrarRef.current = () =>");
+      if (!/if \(!ps\.length && z\) \{[^]*?encuadrarCaja\(cajaDeZona\(z, null\)\);[^]*?return;\s*\}\s*encuadrarCaja\(cajaRecortada\(ps\) \?\? CAJA_GRAN_SANTIAGO\);/.test(encSrc)) F("§20 · con 0 deptos y una zona, el mapa no encuadra la zona");
+      if (lineaMostrar(0, "cerca de Plaza Egaña") !== "No hay deptos cerca de Plaza Egaña que mostrar.") F(`§20 · la línea de la vista con 0 dice «${lineaMostrar(0, "cerca de Plaza Egaña")}»`);
+      // 20i · ajuste 13: el criterio dice lo que hace el motor (plazo por edad, plusvalía proyectada, gastos) y el perfil sin pie no promete avisar.
+      const filaCrit = (q: string) => CRITERIO_MD.split("\n").find((l) => l.startsWith(`| ${q} |`)) ?? "";
+      const fEdad = filaCrit("¿Influye mi edad?"), fSube = filaCrit("¿Cuánto va a subir de precio?"), fGastos = filaCrit("Aparte del dividendo, ¿qué más se paga?");
+      const tramos = [[45, 30], [46, 25], [50, 25], [51, 20], [55, 20], [56, 15], [60, 15], [61, 10], [66, 5]] as const;
+      if (tramos.some(([ed, pl]) => plazoDeEdad(ed) !== pl) || !/no pasen de 75/.test(fEdad) || !/hasta 45 años, 30; 46 a 50, 25; 51 a 55, 20; 56 a 60, 15; 61 a 65, 10; desde 66, 5/.test(fEdad)) F("§20 · la fila de la edad no dice los tramos del motor (edad más plazo hasta 75)");
+      if (!fSube.includes(`sube ${Math.round(PLUSVALIA_PROYECCION_ANUAL * 100)} % al año sobre la UF`) || /1 %, 3 % y 5 %|subieron \[cifra del motor\]/.test(fSube)) F("§20 · la fila de cuánto va a subir no dice lo que proyecta el motor, o nombra la plusvalía por comuna");
+      if (!/Contribuciones, mantención, un 5 % del año con el depto vacío \(el arriendo que no entra y sus gastos comunes\) y el corretaje y los arreglos cuando cambia el arrendatario\. No cuento administración/.test(fGastos)) F("§20 · la fila de los gastos no dice la lista del motor");
+      // 20e · ajuste 9: sin ninguno con el estimado, lo dice antes de pedir los datos, una vez.
+      const ge = recorrer(["Muéstrame algo cerca del metro Manquehue", "toca:dorm:2", "3 millones", "toca:g:compra:solo", "30 millones", "34"]);
+      if (!/con el estimado no veo ninguno que te alcance\. Para confirmarlo necesito dos datos más\./.test(tx20(ge[4]))) F(`§20 · sin ninguno con el estimado, no lo dice antes de pedir los datos («${tx20(ge[4])}»)`);
+      if (ps20(ge[5]).includes("no_alcanza_estimado")) F("§20 · el aviso del estimado se repite en el turno siguiente");
+      // 20f · ajuste 10: «¿por qué el 2?» sin sus 3 a la vista pregunta a cuál se refiere u ofrece mostrarlos; nunca la comisión ni el modelo.
+      const g10 = recorrer(["Muéstrame Ñuñoa", "¿por qué el 2?"]);
+      if (!ps20(g10[1]).includes("cual_depto") || ps20(g10[1]).some((x) => x === "tema_comision" || x === "duda") || g10[1].decision.modelo || !g10[1].decision.opciones.some((o) => o.id === "si")) F(`§20 · «¿por qué el 2?» sin los 3 no pregunta a cuál se refiere (${ps20(g10[1]).join("+")})`);
+      const g10b = recorrer(["Muéstrame Los Leones", "gano 3 millones, compro solo y tengo 30 millones de pie", "ábrelo", "lo quiero"]);
+      if (g10b.slice(2).some((r) => !ps20(r).includes("cual_depto") || r.decision.modelo || r.decision.opciones.some((o) => PUERTA.test(o.id)))) F(`§20 · «ábrelo» o «lo quiero» sin un depto sobre la mesa no preguntan cuál (${g10b.slice(2).map((r) => ps20(r).join("+")).join(" / ")})`);
+      // 20g · ajuste 12: tras «Seguir mirando», «Toca cualquier punto» o un «no», a los 40 s el reloj no ofrece un depto ni sus puertas.
+      for (const pasos of [
+        ["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie", "toca:si", "quieto:45", "toca:no", "quieto:45", "quieto:90"],
+        ["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie", "toca:tres:mapa", "quieto:45"],
+        ["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie", "toca:no", "quieto:45"],
+      ]) {
+        const rs = recorrer(pasos);
+        const iNo = pasos.findIndex((x) => x === "toca:no" || x === "toca:tres:mapa");
+        for (const r of rs.slice(iNo + 1)) if (!r.decision.nada || r.decision.opciones.some((o) => PUERTA.test(o.id))) F(`§20 · tras «${pasos[iNo].slice(5)}», el reloj vuelve a ofrecer algo (${ps20(r).join("+")})`);
+      }
     }
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);

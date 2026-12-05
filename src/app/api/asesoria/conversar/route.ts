@@ -118,7 +118,7 @@ export async function POST(request: Request) {
     if (frase) {
       const r2 = decidir(estado, { tipo: "dice", texto: frase }, ctxSinFicha);
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });
-      if (res.respuesta) resp.mensajes = [{ tipo: "texto", texto: res.respuesta, duda: true }, ...mensajesDe(r2.decision.partes.filter((x) => x.p !== "duda"), r2.estado.turno, () => "")];
+      if (res.respuesta) resp.mensajes = mensajesDe([{ p: "duda", pregunta: parteDuda.pregunta, sobre: null }, ...r2.decision.partes.filter((x) => x.p !== "duda")], r2.estado.turno, () => res.respuesta);
       return NextResponse.json(resp);
     }
     return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => res.respuesta || DUDA_SIN_RESPUESTA, puntoMuertoS: ctx.puntoMuertoS, contacto: res.sinRespuesta }));

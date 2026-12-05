@@ -35,16 +35,32 @@ export interface RespuestaConversar {
 /** Las tres salen como la tarjeta destacada: el estimado, el afinado del modo libre y el resultado del guion (que también es afinado). */
 const TARJETAS = new Set(["tarjeta_estimado", "tarjeta_afinado", "tarjeta_guion"]);
 
-/** Las partes de la decisión como mensajes: los textos seguidos van en una burbuja; la tarjeta del tope, aparte y destacada. */
+/** UNA IDEA POR MENSAJE (05-dic-2026, segunda pasada de Fabrizio, ajuste 6): ninguna burbuja pasa de dos frases. */
+export const MAX_FRASES = 2;
+/** Las frases de un texto: corta tras «.», «?» o «!» seguidos de espacio y de lo que abre una frase (mayúscula, número, «¿», «$»). «UF 3.020»
+ *  y «%.» no cortan donde no deben. */
+export const frasesDe = (t: string): string[] => t.split(/(?<=[.?!])\s+(?=[¿¡«"(A-ZÁÉÍÓÚÑ0-9$])/).map((x) => x.trim()).filter(Boolean);
+/** Un texto en trozos de dos frases como máximo. */
+const trozos = (t: string): string[] => { const fs = frasesDe(t); const out: string[] = []; for (let i = 0; i < fs.length; i += MAX_FRASES) out.push(fs.slice(i, i + MAX_FRASES).join(" ")); return out; };
+
+/** Las partes de la decisión como mensajes: los textos seguidos van en una burbuja mientras quepan en dos frases (ajuste 6); una parte o la
+ *  respuesta del modelo más larga se parte en trozos de dos. La tarjeta del tope, aparte y destacada. Lo fija el tier FRANCO-BASE (§19). */
 export function mensajesDe(partes: readonly Parte[], turno: number, duda: (pregunta: string) => string): MensajeFranco[] {
   const out: MensajeFranco[] = [];
   let buf: string[] = [];
-  const cerrar = () => { if (buf.length) out.push({ tipo: "texto", texto: buf.join(" ") }); buf = []; };
+  let nf = 0;
+  const cerrar = () => { if (buf.length) out.push({ tipo: "texto", texto: buf.join(" ") }); buf = []; nf = 0; };
+  const sumar = (t: string) => {
+    for (const x of trozos(t)) {
+      const k = frasesDe(x).length;
+      if (buf.length && nf + k > MAX_FRASES) cerrar();
+      buf.push(x); nf += k;
+    }
+  };
   for (const parte of partes) {
     if (parte.p === "duda") {
       cerrar();
-      const t = duda(parte.pregunta).trim();
-      if (t) out.push({ tipo: "texto", texto: t, duda: true });
+      for (const x of trozos(duda(parte.pregunta).trim())) out.push({ tipo: "texto", texto: x, duda: true });
       continue;
     }
     if (TARJETAS.has(parte.p)) {
@@ -54,7 +70,7 @@ export function mensajesDe(partes: readonly Parte[], turno: number, duda: (pregu
       out.push({ tipo: "tarjeta", tope: parte.p === "tarjeta_estimado" ? "estimado" : "afinado", uf: Number(d.uf ?? 0), texto: textoDe(parte, turno), supuestos: parte.p === "tarjeta_estimado" ? lineaSupuestos(d.supuestos ?? []) : "" });
       continue;
     }
-    buf.push(textoDe(parte, turno));
+    sumar(textoDe(parte, turno));
   }
   cerrar();
   return out;

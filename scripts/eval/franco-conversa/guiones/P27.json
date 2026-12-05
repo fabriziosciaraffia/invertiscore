@@ -39,18 +39,17 @@
    "espera": {
     "partes": [
      "mostrar_alcanzan",
-     "pocos_abrir",
-     "dos_puertas"
+     "elige_tu"
     ],
     "texto": [
-     "De tus 3, yo miraría primero el 1:"
+     "o pregúntame por cualquiera"
     ],
     "no_texto": [
      "UF 2.190"
     ],
     "opciones": [
-     "ver:$tres:1",
-     "avanzar:$tres:1",
+     "recomienda",
+     "seguir",
      "filtro:quitar"
     ]
    }

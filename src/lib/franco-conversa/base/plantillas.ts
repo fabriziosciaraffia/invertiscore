@@ -111,14 +111,16 @@ export const PLANTILLAS = {
   tarjeta_guion: p(false, (d) => (d.credito ? `El banco te prestaría cerca de UF ${miles(d.credito)}: te alcanza para deptos de hasta UF ${miles(d.uf)}.` : `Te alcanza para deptos de hasta UF ${miles(d.uf)}.`)),
   /** Sin pie: los usados piden el pie al contado. Si hay nuevos con pie en cuotas en la vista, ofrece mostrarlos ahora; si no hay ahí
    *  pero sí en otra zona, ofrece esa; si no hay en ninguna, lo dice sin prometer un aviso. */
-  sin_pie_nuevos: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado. ${cap(d.donde)} hay ${miles(d.n)} nuevos con pie en cuotas. ¿Te los muestro?`),
-  sin_pie_nuevos_otra: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado. ${cap(d.donde)} no hay nuevos con pie en cuotas; ${d.otra} hay ${miles(d.n)}. ¿Te los muestro?`),
+  sin_pie_nuevos: p(true, (d) => `Sin pie, los usados no te alcanzan porque piden el pie al contado, pero ${d.donde} hay ${miles(d.n)} nuevos con pie en cuotas. ¿Te los muestro?`),
+  sin_pie_nuevos_otra: p(true, (d) => `Sin pie, los usados no te alcanzan porque piden el pie al contado; ${d.donde} no hay nuevos con pie en cuotas, pero ${d.otra} hay ${miles(d.n)}. ¿Te los muestro?`),
   nuevos_mostrados: p(true, (d) => `Te muestro los ${miles(d.n)}. Toca uno para ver su pie en cuotas, o pregúntame por cualquiera.`),
   // yaNuevos: los nuevos ya se ofrecieron (y no los quiso): no se dice que no hay.
-  sin_pie: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado${d.yaNuevos ? "" : ", y hoy no tengo nuevos con pie en cuotas en el mapa"}. Si juntas algo de pie, te digo cuáles te alcanzan.${d.aviso ? " Si quieres, te aviso cuando entre algo que te alcance; para eso creas tu cuenta." : ""}`),
+  sin_pie: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado${d.yaNuevos ? "" : ", y hoy no tengo nuevos con pie en cuotas en el mapa"}. Si juntas algo de pie, te digo cuáles te alcanzan${d.aviso ? "; o te aviso cuando entre algo que te alcance, con tu cuenta" : ""}.`),
   /** Sin pie y sin nuevos (corrección final de la pasada): el pie mínimo con que le alcanza algo, y dos salidas con un paso. */
   // tras: la respuesta a su duda ya dijo lo del pie al contado (ronda 8: salía dos veces en el mismo turno).
-  sin_pie_minimo: p(true, (d) => `${d.tras ? "" : d.yaNuevos ? "Para un usado, el pie va al contado. " : "Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa. "}Con unas UF ${miles(d.uf)} de pie${d.pesos ? ` (cerca de $${miles(d.pesos)})` : ""} ya ${alc(d.n)} ${d.donde}. ¿Podrías juntar eso?${d.aviso ? " Si no, te aviso cuando entre algo que te alcance; para eso creas tu cuenta." : ""}`),
+  // Dos frases como máximo (segunda pasada, ajuste 6): lo del pie al contado va en su propio mensaje (sin_pie_contado).
+  sin_pie_minimo: p(true, (d) => `Con unas UF ${miles(d.uf)} de pie${d.pesos ? ` (cerca de $${miles(d.pesos)})` : ""} ya ${alc(d.n)} ${d.donde}. ${d.aviso ? "¿Podrías juntar eso, o prefieres que te avise cuando entre algo que te alcance?" : "¿Podrías juntar eso?"}`),
+  sin_pie_contado: p(false, (d) => (d.yaNuevos ? "Para un usado, el pie va al contado." : "Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa.")),
   /** Sin pie y sin renta: pide la renta para decirle con cuánto pie le alcanza. */
   ahorro_meses: p(true, (d) => `Apartando $${miles(Number(d.ahorro))} al mes, ${d.conPie ? `juntas lo que te falta para UF ${miles(Number(d.uf))} de pie` : `juntas UF ${miles(Number(d.uf))} de pie`} (${d.conPie ? "te faltan" : "son"} cerca de $${miles(Number(d.pesos))}) en unos ${miles(Number(d.meses))} meses, sin contar lo que suban los precios. Cuando los tengas, dime y te muestro cuáles te alcanzan.`),
   ahorro_anio: p(true, (d) => `Apartando $${miles(Number(d.ahorro))} al mes, en un año juntas cerca de $${miles(Number(d.anio))}.${d.sinRenta ? " Para decirte con cuánto pie te alcanza algo, ¿cuánto recibes al mes, líquido?" : " Cuando tengas algo de pie, dime cuánto y te muestro cuáles te alcanzan."}`),
@@ -147,7 +149,28 @@ export const PLANTILLAS = {
   // (UF 2.900) y se paga solo. ¿Lo quieres ver?».
   // Las dos puertas (04-dic-2026): la recomendación va sola y la pregunta («¿Quieres verlo primero, o lo gestiono yo por ti?») en su
   // propio mensaje (dos_puertas); tras una duda, la frase corta lleva la pregunta.
-  pocos_abrir: p(true, (d) => d.corto ? `¿Quieres ver ${d.ref} primero, o invertir en este con Franco?${d.filtro ? " También puedo quitar el filtro para ver más." : ""}` : `${d.n === 1 ? `${d.dicho ? "Es" : `${cap(zonaFrase(d.donde))} te alcanza 1:`} ${d.ref}, a UF ${miles(d.precio)}.` : `${d.tres ? "De tus 3" : d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que te alcanzan ${zonaFrase(d.donde).replace(/,$/, "")}`}, yo miraría primero ${d.ref}: ${lista(d.razones)}.`}${d.filtro ? " Si quieres ver más, quito el filtro." : ""}`),
+  // FRANCO YA NO ELIGE POR SU CUENTA (05-dic-2026, segunda pasada de Fabrizio): «pocos_abrir» recomendaba «el más barato» con sus dos
+  // puertas pegado a cada conteo. Al mostrar una zona, una sola pregunta (regla 1); un depto, solo si lo pide (regla 2).
+  /** Más de 200: no recomienda; pregunta por zona o dormitorios para acotar. */
+  acotar: p(true, (d) => (d.zona && d.dorm ? "Son muchos para elegir bien. ¿Lo acotamos por zona o por dormitorios?" : d.dorm ? "Son muchos para elegir bien. ¿Cuántos dormitorios buscas?" : "Son muchos para elegir bien. ¿En qué zona buscamos?")),
+  /** Con 3 o menos, sus tarjetas: todos, sin recomendar ninguno. */
+  pocos: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}${d.n === 1 ? "Toca su tarjeta para verlo, o pregúntame lo que quieras." : `Te muestro ${d.n === 2 ? "los dos" : "los 3"}: toca uno para verlo, o pregúntame por cualquiera.`}`),
+  /** 4 o 5: ya están todos en el mapa. */
+  pocos_mapa: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}Están todos en el mapa: toca uno y te cuento de ese.`),
+  /** El respaldo con sus deptos a la vista: elige la persona. */
+  elige_tu: p(true, (d) => (d.uno ? (d.corto ? "¿Te cuento de ese?" : "Toca su tarjeta para verlo, o pregúntame lo que quieras.") : d.corto ? "¿Te cuento de alguno?" : "Toca uno para verlo, o pregúntame por cualquiera."), (d) => (d.uno ? "Toca su tarjeta para verlo, o pregúntame lo que quieras." : "Toca el que quieras ver, o pregúntame por cualquiera.")),
+  /** El respaldo sin deptos a la vista, ya hecho el paso de la zona. */
+  toca_punto: p(true, () => "Toca cualquier punto del mapa y te cuento de ese depto."),
+  /** Sin un depto sobre la mesa (ajuste 10): a cuál se refiere. */
+  cual_depto: p(true, (d) => d.sinZona
+    ? "Todavía no te muestro deptos, así que no sé a cuál te refieres. ¿En qué zona buscamos?"
+    : d.tipo === "n"
+      ? `Todavía no te muestro mis 3, así que no sé cuál es el ${d.n}. ¿Te los muestro?`
+      : d.tipo === "invertir"
+        ? "Para invertir con Franco, primero elige un depto: toca uno en el mapa y te cuento de ese."
+        : `¿Cuál${d.total > 1 && d.total <= 5 ? ` de los ${d.total}` : ""}? Toca uno en el mapa y te cuento de ese.`),
+  /** «¿Cuál me recomiendas?» sin sus 3 a la vista (regla 2): el recomendado, con el criterio de los 3 (regla 3). */
+  recomienda: p(true, (d) => `Yo miraría ${d.ref}, a UF ${miles(d.precio)}: ${d.razon}.`),
   // Las opciones son del último mensaje y de su depto (05-dic-2026): tras una respuesta sobre otra cosa, la línea que vuelve a ese depto.
   retomar_depto: p(true, (d) => (d.otraVez ? `Cuando quieras, seguimos con ${d.ref}.` : `¿Seguimos con ${d.ref}?`)),
   // Dos zonas lado a lado (05-dic-2026, punto 4): las cifras del código y la pregunta de cuál muestra.
@@ -158,14 +181,16 @@ export const PLANTILLAS = {
       const D = z.donde[0].toUpperCase() + z.donde.slice(1);
       if (!z.convienen) return `${D}${dorm} hoy no hay ninguno que convenga.`;
 
-      const tip = z.precio != null ? ` El típico cuesta UF ${miles(z.precio)}${z.rinde != null ? ` y rinde ${pct(z.rinde)} al año por arriendo, antes de gastos` : ""}.` : "";
-      return `${D}${dorm} ${z.alcanzan != null ? `te alcanzan ${miles(z.alcanzan)} de los ${miles(z.convienen)} que convienen` : `convienen ${miles(z.convienen)}`}.${tip}`;
+      // Una frase por zona (segunda pasada, ajuste 6: dos frases por mensaje como máximo).
+      const tip = z.precio != null ? `; el típico cuesta UF ${miles(z.precio)}${z.rinde != null ? ` y rinde ${pct(z.rinde)} al año por arriendo, antes de gastos` : ""}` : "";
+      return `${D}${dorm} ${z.alcanzan != null ? `te alcanzan ${miles(z.alcanzan)} de los ${miles(z.convienen)} que convienen` : `convienen ${miles(z.convienen)}`}${tip}.`;
     };
     return zs.map(una).join(" ");
   }),
   santiago_cual: p(true, () => "¿Toda la ciudad o la comuna de Santiago, el centro?", () => "¿Te muestro toda la ciudad o solo la comuna de Santiago?"),
   cual_zona: p(true, () => "¿Cuál te muestro?", () => "¿Cuál de las dos te muestro?"),
-  el_mas_barato: p(true, (d) => `El más barato de los ${miles(Number(d.n))} ${d.donde} es el de ${d.nombre}${d.m2 ? `, de ${miles(Number(d.m2))} m²` : ""}, a UF ${miles(Number(d.precio))}. ${PREGUNTA_PUERTAS}`),
+  // `ref`: lo que lo distingue en la vista (zona › nombreDistinto; regla 4 de la segunda pasada): nunca «el de Las Condes» en Las Condes.
+  el_mas_barato: p(true, (d) => `El más barato de los ${miles(Number(d.n))} ${d.donde} es ${d.ref}${d.m2 ? `, de ${miles(Number(d.m2))} m²` : ""}, a UF ${miles(Number(d.precio))}. ${PREGUNTA_PUERTAS}`),
   dos_puertas: p(true, (d) => (d.larga ? `${PREGUNTA_PUERTAS} ${EXPLICA_INVERTIR}` : PREGUNTA_PUERTAS)),
   ofrece_invertir: p(true, (d) => `Para invertir en ${d.ref} con Franco, firmas la orden de visita. No tiene costo para ti y no te obliga a comprar.`),
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
@@ -179,11 +204,13 @@ export const PLANTILLAS = {
   fuera_comuna: p(true, (d) => `${d.nombre} queda fuera de las comunas donde busco hoy. ¿Te muestro alguna comuna o estación cercana?`),
   no_conozco_lugar: p(true, (d) => `${d.nombre ? `${cap(d.nombre)} no lo ubico` : "Ese lugar no lo ubico"}: busco por estación de metro o por comuna. ¿Cerca de qué estación o en qué comuna queda?`),
   /** Un barrio conocido (corrección 2): el no primero y la salida, la estación más cercana y su comuna. */
-  barrio: p(true, (d) => `Por barrio no busco: busco por estación de metro o por comuna. ${d.barrio} queda ${lista([d.estacion ? `cerca de ${d.estacion}` : "", d.comuna ? `en ${d.comuna}` : ""].filter(Boolean))}. ¿Te muestro ${d.estacion && d.comuna ? "alguna" : d.estacion ? "esa estación" : "esa comuna"}?`),
-  zona_vacia_alternativa: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ${cap(d.vecina)}${d.distancia ? `, ${d.distancia},` : ""} ${conv(d.n)}. ${losMuestro(d.n)}`),
+  barrio: p(true, (d) => `Busco por estación de metro o por comuna, no por barrio: ${d.barrio} queda ${lista([d.estacion ? `cerca de ${d.estacion}` : "", d.comuna ? `en ${d.comuna}` : ""].filter(Boolean))}. ¿Te muestro ${d.estacion && d.comuna ? "alguna" : d.estacion ? "esa estación" : "esa comuna"}?`),
+  zona_vacia_alternativa: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga; ${d.vecina}${d.distancia ? `, ${d.distancia},` : ""} ${conv(d.n)}. ${losMuestro(d.n)}`),
   zona_vacia: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ¿Te muestro dónde más conviene?`),
-  no_alcanza_alternativa: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno. ${cap(d.vecina)}, ${d.distancia}, ${alc(d.n)}${d.parecido ? (d.n === 1 ? " y rinde parecido" : " y rinden parecido") : ""}. ${losMuestro(d.n)}`),
+  no_alcanza_alternativa: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno; ${d.vecina}, ${d.distancia}, ${alc(d.n)}${d.parecido ? (d.n === 1 ? " y rinde parecido" : " y rinden parecido") : ""}. ${losMuestro(d.n)}`),
   no_alcanza: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno, y cerca no hay otra zona donde te alcance. ¿Te muestro dónde te alcanzan en todo el mapa?`),
+  /** Sin ninguno con el tope estimado, antes de pedir los datos que faltan (segunda pasada, ajuste 9). */
+  no_alcanza_estimado: p(false, (d) => `${cap(zonaFrase(d.etiqueta))}, con el estimado no veo ninguno que te alcance. Para confirmarlo necesito ${d.faltan === 1 ? "un dato más" : d.faltan === 3 ? "tres datos más" : "dos datos más"}.`),
   /** Retomar la propuesta abierta después de contestar una duda (corrección 4), sin «Volvamos». */
   retomar_alternativa: p(true, (d) => `¿Te muestro los de ${d.lugar}?`),
   /** Tras una duda, cuando lo último abierto son opciones sin pregunta guardada (un barrio, un «no» con salida): solo una pregunta
@@ -196,26 +223,29 @@ export const PLANTILLAS = {
   // ── Proponer el peldaño siguiente ──
   proponer_2: p(true, (d) => `Con eso ${alc(d.n)} ${d.donde}. ${losMuestro(d.n)}`, (d) => `${cap(alc(d.n))} ${d.donde}. ${d.n === 1 ? "¿Te lo muestro en el mapa?" : "¿Te los muestro en el mapa?"}`),
   // La propuesta de los 3 lleva su razón desde el principio (punto 1 del 04-dic-2026): de cuántos salen y qué es cada uno.
-  proponer_3: p(true, (d) => `${d.dicho ? `De esos ${miles(d.n)}` : `De los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"}${d.donde ? ` ${d.donde}` : ""}`}, yo miraría primero 3: ${lista(d.razones)}. ¿Te los muestro?`, (d) => `${d.dicho ? `De esos ${miles(d.n)}` : `${d.alcanzan ? cap(alc(d.n)) : `Hay ${miles(d.n)} que convienen`}${d.donde ? ` ${d.donde}` : ""}. De ellos`}, miraría primero 3: ${lista(d.razones)}. ¿Te los muestro?`),
+  // Una sola pregunta (segunda pasada, regla 1): el conteo lo dice el mensaje del mapa; las razones, al mostrarlos o si pregunta por qué.
+  proponer_3: p(true, (d) => `${d.dicho ? "" : `${d.alcanzan ? cap(alc(d.n)) : `Hay ${miles(d.n)} que convienen`}${d.donde ? ` ${d.donde}` : ""}. `}¿Te muestro los 3 que miraría primero?`, (d) => `${d.dicho ? "" : `${d.alcanzan ? cap(alc(d.n)) : `Hay ${miles(d.n)} que convienen`}${d.donde ? ` ${d.donde}` : ""}. `}¿Quieres ver los 3 que yo miraría primero?`),
   /** «¿Por qué esos?» con los 3 ofrecidos y todavía sin mostrar: el porqué, y la misma pregunta. */
   explica_tres_antes: p(true, (d) => `Porque de los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"} son los que yo miraría primero: ${lista(d.razones)}, para que compares. ¿Te los muestro?`),
   tres: p(true, (d) => `${d.total ? `Estos son 3 de los ${miles(d.total)}` : "Estos son"}${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
-  tres_sin_tope: p(true, (d) => `Estos son, entre los que convienen${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Todavía no sé cuáles te alcanzan. Toca uno para verlo, o pregúntame por cualquiera.`),
+  tres_sin_tope: p(true, (d) => `Estos son 3 de los que convienen, sin saber aún cuáles te alcanzan${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
   /** «¿Por qué ese?» (puntos 1 y 2 del 04-dic-2026): lo explica el código con la razón de la propuesta. La pregunta abierta sigue. */
   explica_uno: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, ${d.ref}` : cap(d.ref)} ${lista(d.razones)}.${d.sinCifra ? " La cifra la ves al crear tu cuenta." : ""}${d.cierre ? ` ${d.cierre}` : ""}`),
   explica_tres: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, te mostré` : "Te mostré"} estos ${d.n === 1 ? "uno" : miles(d.n)}: ${lista(d.razones)}. Toca uno para verlo, o pregúntame por cualquiera.`),
   // `ref`: «el 2» si los 3 comparten metro o comuna, «el de Manquehue» si no (punto 6 del 04-dic-2026).
-  proponer_4: p(true, (d) => `De tus 3, ${d.ref} es el que yo miraría primero: ${lista(d.razones)}.`, (d) => `De tus 3, yo miraría primero ${d.ref}: ${lista(d.razones)}.`),
+  // La recomendación del punto muerto (segunda pasada, regla 2): una vez, con el criterio de los 3, sin sus puertas.
+  proponer_4: p(true, (d) => `Si tuviera que elegir uno, miraría ${d.ref}: ${d.razon}. ¿Te cuento de ese?`, (d) => `Si me pides uno, yo miraría ${d.ref}: ${d.razon}. ¿Te cuento de ese?`),
   /** Abrir un depto gasta un análisis: siempre lo toca la persona (punto 7 del 04-dic-2026). Franco nunca dice «Te lo abro». */
   toca_ver: p(true, (d) => `Toca Ver este depto para abrirlo.${creditosTxt(d.creditos)}`),
   /** Lo que la tarjeta le muestra de uno de sus 3, y por qué lo eligió (punto 5): nunca «no tengo ese detalle». */
-  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead} ` : ""}${cap(d.ref)} está ${d.donde}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}.${d.arriendo != null ? ` Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}.` : ""} Lo escogí porque ${d.razon}.`),
+  // Dos frases (segunda pasada, ajuste 6): qué es y dónde está; y lo que se arrienda con por qué lo escogió.
+  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}, ${d.donde}` : `${cap(d.ref)} está ${d.donde}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}; lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`}`),
   /** Preguntó por un número que no está entre sus 3. */
   tres_cual: p(true, (d) => `Te mostré ${d.n === 1 ? "uno" : d.n === 2 ? "dos" : "tres"}. ¿De cuál te cuento?`),
   /** «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «Volver al mapa». */
   volver_mapa: p(true, (d) => `Listo, vuelves a todo el mapa: en toda la ciudad ${d.n === 1 ? "conviene 1" : `convienen ${miles(d.n)}`}. ${d.tope ? "¿Te muestro dónde te alcanzan?" : "¿Dónde buscamos?"}`),
   // Una línea corta: que lo abrió y la oferta (el botón dice «Quiero avanzar con este»). `ref`: «el 2», «el de Ñuñoa».
-  proponer_5: p(true, (d) => `Abriste ${d.ref ?? "este depto"}. ¿Quieres invertir en este con Franco?${d.larga ? ` ${EXPLICA_INVERTIR}` : ""}`, (d) => `Ya abriste ${d.ref ?? "este depto"}. ¿Quieres invertir en este con Franco?${d.larga ? ` ${EXPLICA_INVERTIR}` : ""}`),
+  proponer_5: p(true, (d) => `Abriste ${d.ref ?? "este depto"}: ¿quieres invertir en este con Franco?${d.larga ? ` ${EXPLICA_INVERTIR}` : ""}`, (d) => `Ya abriste ${d.ref ?? "este depto"}: ¿quieres invertir en este con Franco?${d.larga ? ` ${EXPLICA_INVERTIR}` : ""}`),
 
   // ── El no y la puerta abierta ──
   puerta_datos: p(true, (d) => `Bueno, te dejo ${d.lugar ? `${d.lugar} en el mapa` : "el mapa a la vista"}. Cuando quieras saber cuáles te alcanzan, me dices.`),
@@ -227,7 +257,7 @@ export const PLANTILLAS = {
   }),
   seguir_mirando: p(true, () => "Listo. Toca cualquier punto del mapa y te cuento de ese depto, o dime otra zona y la busco."),
   puerta_propuesta: p(true, () => "Bueno. Cuando quieras seguimos.", () => "Claro, sigo cuando me digas."),
-  ofrecer_aviso: p(true, () => "Claro. ¿Te aviso si baja de precio o si entra algo mejor para ti?"),
+  ofrecer_aviso: p(true, (d) => `${d.reloj ? "" : "Claro. "}¿Te aviso si baja de precio o si entra algo mejor para ti?`),
   hoja_cuenta: p(true, (d) => (d.tres === false ? "Crea tu cuenta y guardo tu perfil. Te escribo cuando haya novedades." : "Crea tu cuenta y guardo tu perfil y tus 3 deptos. Te escribo cuando haya novedades.")),
   // Cerró la hoja de la cuenta sin crearla: qué no puede hacer sin ella, y las dos salidas en los botones.
   cerro_cuenta: p(true, (d) => (d.otraVez ? "Bueno, la cuenta queda para cuando quieras. Mientras, sigue mirando el mapa." : d.motivo === "invertir" ? "Para invertir en ese depto con Franco necesito tu cuenta. ¿La creamos o sigues mirando?"
@@ -240,7 +270,7 @@ export const PLANTILLAS = {
   avanzar_usado: p(true, (d) => d.cuenta === false ? "Primero creas tu cuenta y después firmas la orden de visita. No tiene costo para ti." : "Para invertir en este con Franco, firmas la orden de visita. No tiene costo para ti y no te obliga a comprar."),
   avanzar_falta_perfil: p(false, () => "Para invertir en este depto con Franco necesito saber si te alcanza."),
   // Firmó (lámina B): una línea, con lo que pasó con Mis deptos. Los detalles del depto se abren solos y sin costo.
-  listo_mis_deptos: p(true, (d) => d.sumado === "maximo" ? `Listo, firmaste. Ya tienes el máximo de deptos en Mis deptos: para sumar ${d.ref ?? "este"}, deja uno desde ahí.` : d.sumado === "fuera" ? `Listo, firmaste. ${cap(d.ref ?? "este depto")} queda sobre lo que te alcanza, así que no lo sumé a Mis deptos. Sus detalles se están abriendo, sin costo.` : d.sumado === "otro" ? "Listo, firmaste la orden. Los detalles del depto se están abriendo, sin costo." : `Listo, ${d.ref ?? "el depto"} quedó en Mis deptos. Sus detalles se están abriendo, sin costo.`),
+  listo_mis_deptos: p(true, (d) => d.sumado === "maximo" ? `Listo, firmaste. Ya tienes el máximo de deptos en Mis deptos: para sumar ${d.ref ?? "este"}, deja uno desde ahí.` : d.sumado === "fuera" ? `Listo, firmaste; ${d.ref ?? "este depto"} queda sobre lo que te alcanza, así que no lo sumé a Mis deptos. Sus detalles se están abriendo, sin costo.` : d.sumado === "otro" ? "Listo, firmaste la orden. Los detalles del depto se están abriendo, sin costo." : `Listo, ${d.ref ?? "el depto"} quedó en Mis deptos. Sus detalles se están abriendo, sin costo.`),
   // ── Montos (Familia 4, 04-dic-2026): un monto sin etiqueta no pisa un dato ya dado sin preguntar ──
   confirmar_rango: p(true, (d) => (d.clave === "pie" ? `¿Son UF ${miles(Number(d.valor))} para el pie?` : `¿Son $${miles(Number(d.valor))} al mes, líquido?`)),
   confirmar_dato: p(true, (d) => `Entiendo ${d.valor} como tu ${d.dato}, ¿es así?`),
@@ -290,8 +320,8 @@ export const PLANTILLAS = {
   }),
   /** Después de la firma, sin nada más que proponer: Mis deptos o seguir mirando. */
   tras_firma: p(true, () => "¿Vamos a Mis deptos, o sigues mirando?"),
-  consentimiento: p(true, () => "Para ver las unidades disponibles y sus precios tengo que registrarte con la inmobiliaria. Les paso tu nombre, RUT, correo y WhatsApp. ¿Te registro?"),
-  unidades: p(true, () => "Hecho. Estas son las unidades que te alcanzan en este proyecto. Toca una para verla."),
+  consentimiento: p(true, () => "Para ver las unidades y sus precios, la inmobiliaria pide registrarte con tu nombre, RUT, correo y WhatsApp. ¿Te registro?"),
+  unidades: p(true, () => "Listo, estas son las unidades que te alcanzan en este proyecto. Toca una para verla."),
 } as const satisfies Record<string, Plantilla>;
 
 export type IdPlantilla = keyof typeof PLANTILLAS;

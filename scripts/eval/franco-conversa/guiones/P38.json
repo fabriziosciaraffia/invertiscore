@@ -75,7 +75,8 @@
    },
    "espera": {
     "partes": [
-     "depto_datos"
+     "depto_datos",
+     "dos_puertas"
     ],
     "modelo": false,
     "texto": [

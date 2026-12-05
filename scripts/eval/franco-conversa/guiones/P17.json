@@ -1,6 +1,6 @@
 {
  "id": "P17",
- "titulo": "Las razones llevan la cifra que la persona ve (segunda prueba de Fabrizio, 04-dic-2026, punto 1): con cuenta, el precio y lo que le deja al mes; con 4 que le alcanzan, el que miraría primero y por qué; «¿por qué ese?» con la misma razón y las mismas cifras; con 15, los 3 con la razón de cada uno",
+ "titulo": "Las razones llevan la cifra que la persona ve (segunda prueba de Fabrizio, 04-dic-2026, punto 1): con cuenta, el precio y lo que le deja al mes; con 4 que le alcanzan, el que miraría primero y por qué; «¿por qué ese?» con la misma razón y las mismas cifras; con 15, los 3 con la razón de cada uno · Segunda pasada de Fabrizio (05-dic-2026): con 4 que le alcanzan, Franco dice que están en el mapa y no elige solo; «¿por qué ese?» sin un depto sobre la mesa pregunta cuál.",
  "creditos": 2,
  "turnos": [
   {
@@ -24,16 +24,13 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir",
-     "dos_puertas"
+     "pocos_mapa"
     ],
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "recomienda"
     ],
     "texto": [
-     "De esos 4, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo (te deja $25.000 al mes).",
-     "¿Quieres verlo primero, o invertir en este con Franco?"
+     "Están todos en el mapa: toca uno y te cuento de ese."
     ]
    }
   },
@@ -43,15 +40,14 @@
    },
    "espera": {
     "partes": [
-     "explica_uno"
+     "cual_depto"
     ],
     "modelo": false,
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "recomienda"
     ],
     "texto": [
-     "De los 4 que te alcanzan, el de Pedro de Valdivia es el más barato (UF 2.500) y se paga solo (te deja $25.000 al mes)."
+     "¿Cuál de los 4? Toca uno en el mapa"
     ],
     "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."
    }

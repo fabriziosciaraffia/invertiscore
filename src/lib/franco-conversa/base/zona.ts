@@ -284,7 +284,17 @@ export function dormitoriosParaAfinar(z: Zona): number[] {
   return hay.length >= 2 ? hay : [];
 }
 
-/** Cómo se nombra un depto en la conversación: la estación más cercana a menos de 1 km, o su comuna. */
+/** Los nombres con que la persona puede referirse a un depto («el de Cumming»): la estación más cercana a menos de 1 km, o su comuna. Para
+ *  LEER lo que dice; para nombrarlo, `nombreDistinto`. */
 export function nombreDelDepto(c: Pick<Candidato, "lat" | "lng" | "comuna">): string {
   return metroCercano(c.lat, c.lng)?.nombre ?? c.comuna;
+}
+/** CÓMO NOMBRA FRANCO UN DEPTO QUE NO ES UNO DE SUS 3 (05-dic-2026, segunda pasada de Fabrizio, regla 4): por algo que lo distinga en lo
+ *  que se mira. Su metro, salvo que sea la estación de la vista; si no, sus m² (con la comuna si la vista no es esa comuna); sin m², su
+ *  precio. Nunca «el de Las Condes» dentro de Las Condes. Lo fija el tier FRANCO-BASE (§19). */
+export function nombreDistinto(c: Pick<Candidato, "lat" | "lng" | "comuna" | "m2" | "precioUF">, lugar: Pick<Lugar, "tipo" | "nombre"> | null): string {
+  const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
+  if (metro && !(lugar?.tipo === "estacion" && lugar.nombre === metro)) return `el de ${metro}`;
+  const comuna = lugar?.tipo === "comuna" && lugar.nombre === c.comuna ? "" : ` en ${c.comuna}`;
+  return c.m2 ? `el de ${miles(c.m2)} m²${comuna}` : `el de UF ${miles(c.precioUF)}${comuna}`;
 }

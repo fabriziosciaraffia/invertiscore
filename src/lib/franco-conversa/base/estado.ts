@@ -24,7 +24,8 @@ export interface Opcion { id: string; texto: string; valor?: "si" | "no"; /** La
 export type PreguntaAbierta =
   | { tipo: "dato"; clave: ClaveDato }
   | { tipo: "aclarar"; clave: "pie" | "renta" }
-  | { tipo: "propuesta"; peldano: Peldano; /** El depto propuesto (peldaño 4: el que ver; peldaño 5: el que gestionar). */ id?: string }
+  | { tipo: "propuesta"; peldano: Peldano; /** El depto propuesto (peldaño 4: el que ver; peldaño 5: el que gestionar). */ id?: string;
+      /** La recomendación del punto muerto (segunda pasada, regla 2): el «sí» cuenta de ese depto; no abre sus puertas. */ recomienda?: true }
   | { tipo: "alternativa"; lugar: string }
   | { tipo: "afinar" }
   | { tipo: "aviso" }
@@ -88,6 +89,11 @@ export interface EstadoConversacion {
   preguntoEn?: { clave: string; turno: number };
   /** La vista (lugar, filtro y tope) donde ya ofreció el respaldo (R8): el reloj no lo repite en la misma vista. */
   respaldo?: string | null;
+  /** Ya recomendó un depto por su cuenta en un punto muerto (05-dic-2026, segunda pasada de Fabrizio, regla 2): una vez en la conversación. */
+  recomendo?: boolean;
+  /** Dijo que no, «Seguir mirando» o «Verlos todos en el mapa» (segunda pasada, ajuste 12): el reloj quieto no vuelve a ofrecer un depto ni
+   *  sus puertas hasta que la persona escriba o toque algo. */
+  calla?: boolean;
 }
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {

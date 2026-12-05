@@ -1,6 +1,6 @@
 {
  "id": "P19",
- "titulo": "Las dos puertas sin cuenta (04-dic-2026): la recomendación ofrece verlo (el primero es gratis) o que Franco lo gestione; «ábrelo» es la puerta 1 con su botón; «lo quiero» y «¿cómo lo compro?» son la puerta 2 con su botón; tocarla pide primero la cuenta y después la firma; con el máximo de deptos, Franco lo dice en una línea",
+ "titulo": "Las dos puertas sin cuenta (04-dic-2026): la recomendación ofrece verlo (el primero es gratis) o que Franco lo gestione; «ábrelo» es la puerta 1 con su botón; «lo quiero» y «¿cómo lo compro?» son la puerta 2 con su botón; tocarla pide primero la cuenta y después la firma; con el máximo de deptos, Franco lo dice en una línea · Segunda pasada de Fabrizio (05-dic-2026): las puertas salen cuando la persona pide la recomendación («¿Cuál me recomiendas?»), no pegadas al conteo; «ábrelo» y «lo quiero» siguen siendo las puertas 1 y 2 de ese depto.",
  "turnos": [
   {
    "hace": {
@@ -17,16 +17,32 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir",
+     "pocos_mapa"
+    ],
+    "opciones": [
+     "recomienda"
+    ],
+    "texto": [
+     "Con esos datos, el banco te prestaría cerca de UF 2.400 y te alcanza para deptos de hasta cerca de UF 3.160.",
+     "Están todos en el mapa: toca uno y te cuento de ese."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "recomienda"
+   },
+   "espera": {
+    "partes": [
+     "recomienda",
      "dos_puertas"
     ],
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "ver:ll-03",
+     "avanzar:ll-03"
     ],
     "texto": [
-     "De esos 4, yo miraría primero el de Pedro de Valdivia: es el más barato (UF 2.500) y se paga solo.",
-     "¿Quieres verlo primero, o invertir en este con Franco?"
+     "Yo miraría el de Pedro de Valdivia, a UF 2.900: es el que más rinde por arriendo"
     ]
    }
   },
@@ -39,7 +55,7 @@
      "toca_ver"
     ],
     "opciones": [
-     "ver:ll-01"
+     "ver:ll-03"
     ],
     "no": [
      "ofrece_invertir"
@@ -57,7 +73,7 @@
     "modelo": false,
     "acciones": [],
     "opciones": [
-     "avanzar:ll-01",
+     "avanzar:ll-03",
      "no"
     ],
     "texto": [
@@ -76,14 +92,14 @@
     "modelo": false,
     "acciones": [],
     "opciones": [
-     "avanzar:ll-01",
+     "avanzar:ll-03",
      "no"
     ]
    }
   },
   {
    "hace": {
-    "toca": "avanzar:ll-01"
+    "toca": "avanzar:ll-03"
    },
    "espera": {
     "partes": [
@@ -100,7 +116,7 @@
   {
    "hace": {
     "firma": {
-     "id": "ll-01",
+     "id": "ll-03",
      "sumado": "maximo"
     }
    },

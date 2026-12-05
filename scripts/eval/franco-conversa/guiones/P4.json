@@ -29,8 +29,7 @@
      "acuse_pie_uf",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir",
-     "dos_puertas"
+     "pocos_mapa"
     ]
    }
   },
@@ -41,12 +40,11 @@
    "espera": {
     "partes": [
      "duda",
-     "retomar_depto"
+     "retomar_corto"
     ],
     "modelo": true,
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "recomienda"
     ],
     "no": [
      "reencauce"

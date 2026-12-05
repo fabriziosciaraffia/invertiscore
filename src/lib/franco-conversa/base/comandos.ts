@@ -59,6 +59,7 @@ export function validarComando(x: unknown): x is Comando {
 
 /** Lo que hizo Franco, en la barra del teléfono: «Te muestro los 13 cerca de Manuel Montt.» */
 export function lineaMostrar(n: number, etiqueta: string): string {
+  if (n === 0) return `No hay deptos ${etiqueta} que mostrar.`;
   if (n === 1) return `Te muestro el único ${etiqueta}.`;
   return `Te muestro los ${n.toLocaleString("es-CL")} ${etiqueta}.`;
 }

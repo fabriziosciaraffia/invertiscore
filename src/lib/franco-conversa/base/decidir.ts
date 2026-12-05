@@ -17,7 +17,7 @@
 // Lo fija el tier FRANCO-BASE (los seis guiones y los siete casos, en rojo por mutación).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Candidato } from "@/lib/asesoria/aporte";
-import { capRate, elegirTres, type PorQue } from "@/lib/asesoria/tres";
+import { capRate, elegirTres, RINDE_MAX_TRES_POR_DEFECTO, type PorQue } from "@/lib/asesoria/tres";
 import { metroCercano } from "@/lib/explorar/lugar";
 import { cuota, piePctDe, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
 import type { Comando, FiltroZona } from "./comandos";
@@ -29,7 +29,7 @@ import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./p
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
 import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
-import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
 
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
@@ -61,8 +61,12 @@ class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["pocos_abrir", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres"]);
+const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres"]);
 
+/** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
+const MAX_SIN_ACOTAR = 200;
+/** Las tarjetas que la pantalla muestra a la vez (comandos.ts › «tres»: hasta 3). */
+const MAX_TARJETAS = 3;
 const SI_NO = (si: string, no: string, idSi = "si"): Opcion[] => [{ id: idSi, texto: si, valor: "si" }, { id: "no", texto: no, valor: "no" }];
 const TXT_TIPO: Record<TipoRenta, string> = { contrato: "con contrato", boletas: "con boletas", ambas: "con contrato y boletas" };
 const OPC_GUION: Partial<Record<ClaveDato, Opcion[]>> = {
@@ -141,6 +145,8 @@ const datosTarjeta = (t: Tope) => ({ uf: t.uf, credito: t.creditoUF ?? null, pre
 function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasificacion["preguntaZona"]; filtrado?: boolean; alternativa?: boolean } = {}): boolean {
   const z = verZona(e, ctx);
   if (z.convienen === 0) {
+    // El mapa va a la zona que pidió aunque esté vacía (segunda pasada, ajuste 8): encuadra la zona, no la ciudad ni la vista de antes.
+    if (z.lugar) b.acciones.push(comandoMostrar(z));
     const v = alternativa(ctx.universo, { ...z, leAlcanzan: null }, null, ctx.uf, e.alternativasPropuestas);
     const donde = `${dondeDe(e.mirando.lugar)}${Object.keys(e.mirando.filtro).length ? ` ${filtroTxt(e.mirando.filtro)}` : ""}`;
     if (v?.lugar) {
@@ -173,6 +179,8 @@ function elegidosDe(e: EstadoConversacion, ctx: Ctx) {
   return elegirTres(base, { plazo, aporte: Number.MAX_SAFE_INTEGER, topeUF: Number.POSITIVE_INFINITY, comunas: [], uf: ctx.uf, rindeMaxTres: ctx.rindeMaxTres });
 }
 function mostrarTres(e: EstadoConversacion, b: B, ctx: Ctx) {
+  // Con 5 o menos se muestran todos (segunda pasada, regla 1), no 3 de ellos.
+  if (e.tope && nDe(verZona(e, ctx)) < UMBRAL_TRES && mostrarPocos(e, b, ctx, verZona(e, ctx))) return;
   const elegidos = elegidosDe(e, ctx);
   const tres = elegidos.map((x) => x.c);
   if (!tres.length) { sinNinguno(e, b, ctx); return; }
@@ -208,15 +216,20 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
     if (nDe(z) < UMBRAL_TRES) return false;
     const el = elegidosDe(e, ctx);
     if (el.length < UMBRAL_POCOS) return false;
-    const dicho = b.partes.some((x) => x.p === "mostrar_alcanzan" || x.p === "mostrar_alcanzan_alt" || x.p === "mostrar_zona" || x.p === "proponer_2");
-    b.di("proponer_3", { n: nDe(z), alcanzan: z.leAlcanzan != null, dicho, donde: e.mirando.lugar ? dondeDe(e.mirando.lugar) : "", razones: el.map((x) => razonCorta(x.porQue, x.c, el.map((y) => y.c))) });
+    // Una sola pregunta (segunda pasada, regla 1): el conteo y «¿Te muestro los 3 que miraría primero?». Las razones de los 3 van al
+    // mostrarlos y cuando pregunta por qué esos (explica_tres_antes).
+    const dicho = b.partes.some((x) => x.p === "mostrar_alcanzan" || x.p === "mostrar_alcanzan_alt" || x.p === "mostrar_zona" || x.p === "mostrar_zona_precio" || x.p === "mostrar_filtrado" || x.p === "proponer_2");
+    b.di("proponer_3", { n: nDe(z), alcanzan: z.leAlcanzan != null, dicho, donde: e.mirando.lugar ? dondeDe(e.mirando.lugar) : "" });
     abrir(e, b, { tipo: "propuesta", peldano: 3 }, [{ id: "si", texto: "Muéstrame los 3", valor: "si" }, { id: "tres:mapa", texto: "Verlos todos en el mapa" }]);
   } else if (p === 4) {
-    const elegido = elegirParaAbrir(e, ctx);
-    if (!elegido) return false;
-    b.di("proponer_4", { ref: refTres(susTres(e, ctx), elegido.c.id), razones: elegido.razones });
-    b.di("dos_puertas");
-    abrir(e, b, { tipo: "propuesta", peldano: 4, id: elegido.c.id }, puertas(e, ctx, elegido.c.id));
+    // LA RECOMENDACIÓN DEL PUNTO MUERTO (segunda pasada, regla 2): una vez en la conversación, entre sus 3, con el criterio de los 3 y sin
+    // sus puertas (no lo pidió): el «sí» cuenta de ese depto, y ahí, porque lo eligió, van las puertas.
+    if (e.recomendo) return false;
+    const r = recomendado(e, ctx);
+    if (!r || r.n == null) return false;
+    e.recomendo = true;
+    b.di("proponer_4", { ref: refTres(susTres(e, ctx), r.c.id, e.mirando.lugar), razon: r.razon });
+    abrir(e, b, { tipo: "propuesta", peldano: 4, id: r.c.id, recomienda: true }, [{ id: `tres:hablar:${r.n}`, texto: "Cuéntame de ese", valor: "si" }, { id: "no", texto: "Seguir mirando", valor: "no" }]);
   } else if (p === 5) {
     const id = e.mirando.deptoAbierto;
     if (!id) return false;
@@ -228,21 +241,18 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
 }
 /** Sus 3, en el orden de sus números (los que siguen en el universo). */
 const susTres = (e: EstadoConversacion, ctx: Ctx): Candidato[] => e.mirando.tres.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c);
-/** CÓMO SE NOMBRA UNO DE SUS 3 (punto 6 del 04-dic-2026): «el 2» si dos de ellos comparten metro o comuna (el nombre no los distingue);
- *  si no, «el de Manquehue». */
-export function refTres(cs: readonly Candidato[], id: string): string {
+/** CÓMO SE NOMBRA UNO DE SUS 3 (segunda pasada de Fabrizio, 05-dic-2026, regla 4; antes, «el de Manquehue» si el metro no se repetía): por
+ *  su número, que es lo que la persona ve en la tarjeta. Con una sola tarjeta, por lo que lo distingue (`nombreDistinto`). */
+export function refTres(cs: readonly Candidato[], id: string, lugar: Lugar | null = null): string {
   const i = cs.findIndex((c) => c.id === id);
   if (i < 0) return "ese depto";
-  const nombres = cs.map((c) => nombreDelDepto(c)), metros = cs.map((c) => metroCercano(c.lat, c.lng)?.nombre ?? null), comunas = cs.map((c) => c.comuna);
-  const repite = (xs: Array<string | null>) => new Set(xs.filter(Boolean)).size < xs.filter(Boolean).length;
-  if (cs.length > 1 && (repite(metros) || repite(comunas) || repite(nombres))) return `el ${i + 1}`;
-  return `el de ${nombres[i]}`;
+  return cs.length > 1 ? `el ${i + 1}` : nombreDistinto(cs[i], lugar);
 }
-/** El depto abierto, dicho como lo ve la persona: por su número si es uno de sus 3 (refTres), por su nombre si lo abrió desde el mapa. */
+/** El depto abierto, dicho como lo ve la persona: por su número si es uno de sus 3 (refTres), por lo que lo distingue si no. */
 function refAbierto(e: EstadoConversacion, ctx: Ctx, id: string): string {
-  if (e.mirando.tres.includes(id)) return refTres(susTres(e, ctx), id);
+  if (e.mirando.tres.includes(id)) return refTres(susTres(e, ctx), id, e.mirando.lugar);
   const c = ctx.universo.find((x) => x.id === id);
-  return c ? `el de ${nombreDelDepto(c)}` : "ese depto";
+  return c ? nombreDistinto(c, e.mirando.lugar) : "ese depto";
 }
 /** LAS RAZONES DE UN DEPTO FRENTE A OTROS (segunda prueba de Fabrizio, 04-dic-2026, punto 1): salen de los datos, no del modelo, y
  *  llevan la cifra que la persona ve en la tarjeta: el precio siempre; lo que le deja o le pide al mes, solo con cuenta (sin cuenta va
@@ -251,25 +261,104 @@ export function razonesEntre(e: EstadoConversacion, ctx: Ctx, cs: readonly Candi
   const plazo = e.tope?.plazo ?? 30;
   const varios = cs.length > 1;
   const minP = Math.min(...cs.map((x) => x.precioUF));
-  const maxR = Math.max(...cs.map((x) => capRate(x, ctx.uf) ?? 0));
   const maxF = Math.max(...cs.map((x) => x.flujo[plazo] ?? -Infinity));
   const f = c.flujo[plazo];
   const r: string[] = [];
-  if (varios && c.precioUF === minP) r.push(`es el más barato (UF ${miles(c.precioUF)})`);
+  // El criterio de los 3 va primero (segunda pasada, regla 3): lo que rinde por arriendo, bajo el tope de rinde de la selección.
+  const cap = capRate(c, ctx.uf);
+  const bajoTope = (x: Candidato) => (capRate(x, ctx.uf) ?? 0) <= (ctx.rindeMaxTres ?? RINDE_MAX_TRES_POR_DEFECTO);
+  const maxRBajo = Math.max(...cs.filter(bajoTope).map((x) => capRate(x, ctx.uf) ?? 0));
+  if (varios && bajoTope(c) && (cap ?? -1) === maxRBajo) r.push(`es el que más rinde por arriendo${e.cuenta && cap != null ? ` (${pct(Math.round(cap * 1000) / 10)} al año, antes de gastos)` : ""}`);
   if (f != null && f >= 0) r.push(`se paga solo${e.cuenta ? ` (te deja $${miles(f)} al mes)` : ""}`);
   else if (varios && f != null && f === maxF) r.push(`es el que menos te pide al mes${e.cuenta ? ` ($${miles(-f)})` : ""}`);
-  const cap = capRate(c, ctx.uf);
-  if (varios && (cap ?? -1) === maxR && r.length < 2) r.push(`es el que más rinde por arriendo${e.cuenta && cap != null ? ` (${pct(Math.round(cap * 1000) / 10)} al año, antes de gastos)` : ""}`);
+  if (varios && c.precioUF === minP && r.length < 2) r.push(`es el más barato (UF ${miles(c.precioUF)})`);
   return r.slice(0, 2);
 }
-/** Entre varios, el que Franco abriría primero, con sus razones. */
-function elegirEntre(e: EstadoConversacion, ctx: Ctx, cs: readonly Candidato[]): { c: Candidato; razones: string[] } | null {
-  if (!cs.length) return null;
-  const g = cs.map((c) => ({ c, razones: razonesEntre(e, ctx, cs, c) })).sort((a, b) => b.razones.length - a.razones.length || a.c.precioUF - b.c.precioUF)[0];
-  return g.razones.length ? g : { c: g.c, razones: [`cuesta UF ${miles(g.c.precioUF)}`] };
+/** EL DEPTO QUE FRANCO RECOMIENDA (05-dic-2026, segunda pasada de Fabrizio, regla 3): el mismo criterio y los mismos límites que los 3 —el
+ *  que más rinde por arriendo bajo el tope de rinde (config `asesoria_tres_rinde_max_pct`), el 1 de `elegirTres`—, nunca «el más barato» a
+ *  secas, y la razón dicha con ese criterio. Con sus 3 a la vista, uno de ellos (`n`: su número); si no, el 1 de la vista (`n` null). Lo que
+ *  ya rechazó o firmó no sale. Lo fija el tier FRANCO-BASE (§19). */
+function recomendado(e: EstadoConversacion, ctx: Ctx): { c: Candidato; razon: string; n: number | null } | null {
+  const fuera = (x: Candidato) => rechazado(e, x.id) || (e.mirando.firmados ?? []).includes(x.id);
+  const tope = ctx.rindeMaxTres ?? RINDE_MAX_TRES_POR_DEFECTO;
+  const rinde = (x: Candidato) => capRate(x, ctx.uf) ?? -1;
+  const cs = susTres(e, ctx);
+  const libres = cs.filter((x) => !fuera(x));
+  if (libres.length) {
+    const bajo = libres.filter((x) => rinde(x) <= tope);
+    const c = libres.find((x) => e.mirando.porQue?.[x.id] === "rinde") ?? [...(bajo.length ? bajo : libres)].sort((a, b) => rinde(b) - rinde(a))[0];
+    return { c, razon: razonDeRinde(e, ctx, cs.length === 3 ? "los 3" : cs.length > 1 ? `estos ${cs.length}` : "", c), n: cs.length > 1 ? cs.findIndex((x) => x.id === c.id) + 1 : null };
+  }
+  const el = elegidosDe(e, ctx).filter((x) => !fuera(x.c));
+  if (!el.length) return null;
+  const z = verZona(e, ctx);
+  return { c: el[0].c, razon: razonDeRinde(e, ctx, `los ${miles(nDe(z))} que ${z.leAlcanzan != null ? "te alcanzan" : "convienen"}`, el[0].c), n: null };
 }
-/** De sus 3, el que Franco abriría primero, con sus razones. */
-const elegirParaAbrir = (e: EstadoConversacion, ctx: Ctx) => elegirEntre(e, ctx, susTres(e, ctx));
+/** «es el que más rinde por arriendo de los 3 (6,3 % al año, antes de gastos)»: la cifra solo con cuenta (sin cuenta va borrosa). */
+function razonDeRinde(e: EstadoConversacion, ctx: Ctx, deCuantos: string, c: Candidato): string {
+  const cap = capRate(c, ctx.uf);
+  return `es el que más rinde por arriendo${deCuantos ? ` de ${deCuantos}` : ""}${e.cuenta && cap != null ? ` (${pct(Math.round(cap * 1000) / 10)} al año, antes de gastos)` : ""}`;
+}
+/** «¿Cuál me recomiendas?» (segunda pasada, regla 2: lo pidió): el recomendado, con su razón y las dos puertas. Entre sus 3, con lo que
+ *  dice su tarjeta; si no, queda como su tarjeta. */
+function recomendar(e: EstadoConversacion, b: B, ctx: Ctx): void {
+  const r = recomendado(e, ctx);
+  if (!r) { sinNinguno(e, b, ctx); return; }
+  if (r.n != null) { hablarDeTres(e, b, ctx, { criterio: "recomienda" }); return; }
+  const c = r.c;
+  e.mirando.tres = [c.id]; e.mirando.porQue = {};
+  b.acciones.push({ tipo: "tres", ids: [c.id] }, { tipo: "activo", id: c.id });
+  b.di("recomienda", { ref: nombreDistinto(c, e.mirando.lugar), razon: r.razon, precio: c.precioUF });
+  b.di("dos_puertas");
+  subir(e, 4);
+  e.propuestas[4] = "abierta";
+  abrir(e, b, { tipo: "propuesta", peldano: 4, id: c.id }, puertas(e, ctx, c.id));
+}
+/** AL MOSTRAR UNA ZONA O UN FILTRO, UNA SOLA PREGUNTA (05-dic-2026, segunda pasada de Fabrizio, regla 1): con más de 200, acotar por zona
+ *  o dormitorios (no recomienda); de 6 a 200, «¿Te muestro los 3 que miraría primero?»; con 5 o menos, todos. Ninguna recomienda un depto
+ *  ni abre sus puertas. Lo fija el tier FRANCO-BASE (§19). */
+function pasoTrasMostrar(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona): boolean {
+  const n = nDe(z);
+  if (n <= 0) return false;
+  const conDorm = !!z.filtro.dormitorios?.length;
+  if (n > MAX_SIN_ACOTAR && !(z.lugar && conDorm)) {
+    const ds = dormitoriosParaAfinar(z);
+    const opsDorm = conDorm ? [] : (ds.length ? ds : [1, 2, 3]).map((d) => ({ id: `dorm:${d}`, texto: cap1(DORM_TXT(d, 1)) }));
+    b.di("acotar", { zona: !z.lugar, dorm: !conDorm });
+    abrir(e, b, { tipo: "afinar" }, [...opsDorm, ...(z.lugar ? [] : [{ id: "pedir_estacion", texto: "Cerca del metro" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }])]);
+    return true;
+  }
+  if (n >= UMBRAL_TRES) return proponer(e, b, ctx, 3);
+  return mostrarPocos(e, b, ctx, z);
+}
+/** CON 5 O MENOS, TODOS (segunda pasada, regla 1): hasta 3, como sus tarjetas (lo que la pantalla muestra a la vez); 4 o 5 ya están en el
+ *  mapa, y Franco lo dice. Sin recomendar ninguno. Una vez por vista: los mismos ya mostrados no se vuelven a mostrar. */
+function mostrarPocos(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona): boolean {
+  const fuera = (x: Candidato) => rechazado(e, x.id) || (e.mirando.firmados ?? []).includes(x.id);
+  const cs = z.mostrados.filter((x) => !fuera(x));
+  if (!cs.length || cs.length >= UMBRAL_TRES) return false;
+  const dicho = b.partes.some((x) => x.p.startsWith("mostrar") || x.p === "proponer_2");
+  if (cs.length > MAX_TARJETAS) {
+    if (e.respaldo === claveVista(e)) return false;
+    e.respaldo = claveVista(e);
+    b.di("pocos_mapa", { n: cs.length, dicho, donde: etiquetaZona(z.lugar, z.filtro) });
+    abrir(e, b, null, [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }, ...(Object.keys(z.filtro).length ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
+    return true;
+  }
+  const el = elegidosDe(e, ctx);
+  const orden = [...el.map((x) => x.c).filter((c) => cs.some((y) => y.id === c.id)), ...cs.filter((c) => !el.some((x) => x.c.id === c.id))];
+  const ids = orden.map((c) => c.id);
+  if (ids.length === e.mirando.tres.length && ids.every((id) => e.mirando.tres.includes(id))) return false;
+  e.mirando.tres = ids;
+  e.mirando.porQue = Object.fromEntries(el.filter((x) => ids.includes(x.c.id)).map((x) => [x.c.id, x.porQue]));
+  subir(e, 3);
+  e.propuestas[3] = "si";
+  b.acciones.push({ tipo: "tres", ids });
+  b.di("pocos", { n: ids.length, dicho, donde: etiquetaZona(z.lugar, z.filtro) });
+  const quitar: Opcion[] = Object.keys(z.filtro).length ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [];
+  abrir(e, b, null, [ids.length === 1 ? { id: "tres:hablar:1", texto: "Cuéntame de ese" } : { id: "recomienda", texto: "¿Cuál me recomiendas?" }, ...quitar]);
+  return true;
+}
 /** La razón corta con que Franco ofrece «los 3» antes de mostrarlos: «el que más rinde», «el que menos te pide al mes», «uno en Macul». */
 function razonCorta(pq: PorQue, c: Candidato, cs: readonly Candidato[]): string {
   if (pq === "rinde") return "el que más rinde por arriendo";
@@ -283,7 +372,7 @@ function razonCorta(pq: PorQue, c: Candidato, cs: readonly Candidato[]): string 
 function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): void {
   const sig = Math.min(5, e.peldano + 1) as Peldano;
   if (sig > e.peldano && proponer(e, b, ctx, sig)) return;
-  if (ofrecerAviso(e, b)) return;
+  if (ofrecerAviso(e, b, !cierre)) return;
   if (cierre) { b.di("despedida"); abrir(e, b, null); return; }
   // Nada que proponer en el peldaño (un solo depto, sin 3 que mostrar): el respaldo, una vez por vista (el reloj no lo repite).
   const k = claveVista(e);
@@ -313,7 +402,8 @@ function elMasBarato(e: EstadoConversacion, b: B, ctx: Ctx): void {
   if (!pool.length) { mostrar(e, b, ctx, { pregunta: "cuantos" }); return; }
   const c = pool.reduce((a, x) => (x.precioUF < a.precioUF ? x : a));
   e.respaldo = claveVista(e);
-  b.di("el_mas_barato", { n: nDe(z), donde: dondeDe(z.lugar), nombre: nombreDelDepto(c), m2: c.m2 ?? null, precio: c.precioUF });
+  const ref = nombreDistinto(c, z.lugar);
+  b.di("el_mas_barato", { n: nDe(z), donde: dondeDe(z.lugar), ref, m2: ref.includes("m²") ? null : c.m2 ?? null, precio: c.precioUF });
   abrir(e, b, { tipo: "propuesta", peldano: 4, id: c.id }, puertas(e, ctx, c.id));
 }
 /** R8 · EL RESPALDO: la decisión no tenía paso. Con tope y algo que le alcanza: abrir el que Franco miraría, o quitar el filtro. Con
@@ -328,30 +418,23 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
   if (e.tope) {
     const n = z.leAlcanzan ?? 0;
     if (n > 0) {
-      // El que miraría primero, con su razón y su cifra (punto 1 del 04-dic-2026): «De los 4 que te alcanzan, yo miraría primero el de
-      // Manuel Montt: es el más barato (UF 2.900) y se paga solo».
-      // Dijo que no a «Invertir con Franco» con el depto que abrió (las dos puertas): Franco no insiste, ni volviéndolo a proponer.
+      // FRANCO YA NO ELIGE POR SU CUENTA (05-dic-2026, segunda pasada de Fabrizio, reglas 2 y 5): el respaldo recomendaba «el más barato»
+      // con sus dos puertas pegado a cada conteo. Ahora elige la persona: con sus deptos a la vista, que toque uno o pregunte cuál
+      // recomienda; si no, el mismo paso que al mostrar la zona; y si eso ya pasó, que toque un punto del mapa.
       const declino = e.propuestas[5] === "no" && e.mirando.deptoAbierto ? e.mirando.deptoAbierto : null;
       const firmados = e.mirando.firmados ?? [];
       // Lo que ya rechazó (Familia 1): ni verlo ni invertir en él vuelve a salir.
       const pool = z.mostrados.filter((x) => x.id !== declino && !firmados.includes(x.id) && !rechazado(e, x.id));
       if (!pool.length) { b.di("puerta_propuesta"); abrir(e, b, null); return; }
-      // Con sus 3 en pantalla, entre esos 3 y nombrado como los ve (clientes simulados, 04-dic-2026: con la tarjeta 1 «Ñuble, UF 2.490»
-      // a la vista, Franco recomendaba «el de Ñuble: es el más barato (UF 2.350)», otro depto del mapa con el mismo nombre). Si ninguno
-      // de los 3 sigue en la vista (o queda uno solo, sin con qué compararlo), uno del mapa, con sus metros cuando su nombre es el de una
-      // tarjeta.
-      const tres = susTres(e, ctx);
-      const quedan = tres.filter((x) => pool.some((y) => y.id === x.id));
-      const enPantalla = quedan.length >= 2 ? quedan : [];
-      const el = elegirEntre(e, ctx, enPantalla.length ? enPantalla : pool)!;
-      const mejor = el.c;
-      const choca = !enPantalla.length && tres.some((x) => x.id !== mejor.id && nombreDelDepto(x) === nombreDelDepto(mejor));
-      const ref = enPantalla.length || tres.some((x) => x.id === mejor.id) ? refTres(tres, mejor.id) : `el de ${nombreDelDepto(mejor)}${choca && mejor.m2 ? ` de ${miles(mejor.m2)} m²` : ""}`;
-      const dicho = b.partes.some((x) => x.p === "mostrar_alcanzan" || x.p === "mostrar_alcanzan_alt" || x.p === "proponer_2");
-      b.di("pocos_abrir", { n, donde: etiquetaZona(z.lugar, z.filtro), dicho, corto, filtro, ref, razones: el.razones, precio: mejor.precioUF, tres: enPantalla.length > 0 });
-      // Las dos puertas (04-dic-2026): ver el depto o que Franco lo gestione. Con la frase corta (tras una duda), la pregunta va en ella.
-      if (!corto) b.di("dos_puertas");
-      abrir(e, b, { tipo: "propuesta", peldano: 4, id: mejor.id }, [...puertas(e, ctx, mejor.id), ...(filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
+      const quitar: Opcion[] = filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [];
+      if (susTres(e, ctx).some((x) => pool.some((y) => y.id === x.id))) {
+        b.di("elige_tu", { corto, uno: e.mirando.tres.length === 1 });
+        abrir(e, b, null, [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }, { id: "seguir", texto: "Seguir mirando" }, ...quitar]);
+        return;
+      }
+      if (pasoTrasMostrar(e, b, ctx, z)) return;
+      b.di("toca_punto");
+      abrir(e, b, null, [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }, ...quitar]);
       return;
     }
     b.di("no_alcanza", { etiqueta: etiquetaZona(z.lugar, z.filtro) });
@@ -364,10 +447,11 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
 }
 /** ¿La decisión termina con un paso? Opciones, un campo, o el último mensaje es un paso (una pregunta o una instrucción). */
 const terminaEnPaso = (b: B) => b.opciones.length > 0 || b.campo != null || (b.partes.length > 0 && b.partes[b.partes.length - 1].p !== "duda" && PASO.has(b.partes[b.partes.length - 1].p));
-function ofrecerAviso(e: EstadoConversacion, b: B): boolean {
+function ofrecerAviso(e: EstadoConversacion, b: B, reloj = false): boolean {
   if (e.cuenta || e.avisoOfrecido != null || !e.mirando.tres.length) return false;
   e.avisoOfrecido = "abierta";
-  b.di("ofrecer_aviso");
+  // Por el reloj nadie dijo nada: sin «Claro».
+  b.di("ofrecer_aviso", { reloj });
   abrir(e, b, { tipo: "aviso" }, [{ id: "aviso:si", texto: "Sí, avísame", valor: "si" }, { id: "aviso:no", texto: "No por ahora", valor: "no" }]);
   return true;
 }
@@ -435,7 +519,7 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
     if (cambioTope && z && !yaMostro) { b.acciones.push(comandoMostrar(z)); b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n }); subir(e, Math.max(2, e.peldano) as Peldano); }
     if (e.tope.tipo === "afinado" && z && alcanzaJusto(e, ctx, z)) { b.di("pedir_tipo_renta"); abrir(e, b, { tipo: "dato", clave: "tipoRenta" }, OPC_GUION.tipoRenta!.map((o) => ({ ...o, id: o.id.replace("g:", "t:") }))); return; }
     if (!z) { if (proponer(e, b, ctx, 2)) return; }
-    else if (proponer(e, b, ctx, 3)) return;
+    else if (pasoTrasMostrar(e, b, ctx, z)) return;
     // R8 · sin propuesta posible (un solo depto, o los 3 ya no salen): el respaldo, nunca un mensaje sin paso.
     if (z && e.respaldo !== claveVista(e)) { respaldo(e, b, ctx); return; }
     if (cambioTope) abrir(e, b, null);
@@ -443,9 +527,14 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
   }
   // No le alcanza ninguno: antes de decirlo, edad y deudas.
   if (e.tope.tipo === "estimado") {
-    // Complementar renta antes que la edad (05-dic-2026, pasada de Fabrizio, punto 10): se salta solo si ya lo dijo.
+    // Antes de pedir los datos, lo que ve con el estimado (segunda pasada, ajuste 9): «Cerca de Tobalaba, con el estimado no veo ninguno
+    // que te alcance. Para confirmarlo necesito dos datos más.» Complementar renta antes que la edad (05-dic-2026, punto 10).
+    const compra = !tiene(e, "compra") || (valorDe(e, "compra") === "dos" && !tiene(e, "renta2"));
+    const faltan = (compra ? 1 : 0) + (tiene(e, "edad") ? 0 : 1) + (tiene(e, "deudas") ? 0 : 1);
+    // Una vez por zona: el turno siguiente ya no lo repite, solo pide el dato que falta.
+    const kEst = `estimado0:${etiquetaZona(zz.lugar, zz.filtro)}`;
+    if (!e.ofrecido?.[kEst]) { b.di("no_alcanza_estimado", { etiqueta: etiquetaZona(zz.lugar, zz.filtro), faltan }); e.ofrecido = { ...(e.ofrecido ?? {}), [kEst]: "si" }; }
     if (pedirCompra(e, b)) return;
-    if (!tiene(e, "edad") && !tiene(e, "deudas")) b.di("intro_afinar");
     pedir(e, b, !tiene(e, "edad") ? "edad" : "deudas");
     return;
   }
@@ -510,7 +599,8 @@ function sinPie(e: EstadoConversacion, b: B, ctx: Ctx) {
   if (!tiene(e, "renta")) { b.di("sin_pie_renta"); abrir(e, b, { tipo: "dato", clave: "renta" }, [], "renta"); return; }
   const m = pieMinimo(e, ctx);
   if (m) {
-    b.di("sin_pie_minimo", { yaNuevos, tras: b.partes.some((x) => x.p === "duda"), uf: m.uf, n: m.n, donde: m.donde, pesos: Math.round((m.uf * ctx.uf) / 100_000) * 100_000, aviso: !e.cuenta });
+    if (!b.partes.some((x) => x.p === "duda")) b.di("sin_pie_contado", { yaNuevos });
+    b.di("sin_pie_minimo", { yaNuevos, uf: m.uf, n: m.n, donde: m.donde, pesos: Math.round((m.uf * ctx.uf) / 100_000) * 100_000, aviso: !e.cuenta });
     abrir(e, b, { tipo: "dato", clave: "pie" }, [{ id: `pie:UF:${m.uf}`, texto: `Sí, UF ${miles(m.uf)}` }, { id: "pie:otro", texto: "Otro monto" }, ...(e.cuenta ? [] : [OPC_AVISAME])], "pie");
     return;
   }
@@ -605,9 +695,23 @@ function irALugar(e: EstadoConversacion, lugar: string | Lugar | null, fuente: "
   return true;
 }
 
+/** «¿Por qué el 2?», «¿por qué ese?», «lo quiero», «ábrelo» sin un depto sobre la mesa (segunda pasada de Fabrizio, ajuste 10): pregunta a
+ *  cuál se refiere. Con zona y sin sus 3 a la vista, «el 2» ofrece mostrarlos; sin zona, pide una. Lo fija el tier FRANCO-BASE (§20). */
+function cualDepto(e: EstadoConversacion, b: B, ctx: Ctx, q: { tipo: "n" | "porque" | "invertir" | "ver"; n?: number }) {
+  const hayZona = !!e.mirando.lugar || e.peldano >= 2;
+  if (!hayZona) { b.di("cual_depto", { tipo: q.tipo, sinZona: true }); abrir(e, b, null, [{ id: "elegir_mapa", texto: "Elegir en el mapa" }, { id: "pedir_estacion", texto: "Cerca del metro" }]); return; }
+  const n = nDe(verZona(e, ctx));
+  if (q.tipo === "n" && n >= UMBRAL_POCOS) {
+    b.di("cual_depto", { tipo: "n", n: q.n });
+    abrir(e, b, { tipo: "propuesta", peldano: 3 }, [{ id: "si", texto: "Muéstrame los 3", valor: "si" }, { id: "tres:mapa", texto: "Verlos todos en el mapa" }]);
+    return;
+  }
+  b.di("cual_depto", { tipo: q.tipo, total: n });
+  abrir(e, b, null, n > 0 ? [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }] : []);
+}
 function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   const pa = e.preguntaAbierta;
-  if (!pa) { pasoLibre(e, b, ctx, false); return; }
+  if (!pa) { const n0 = b.partes.length; pasoLibre(e, b, ctx, false); if (si && !b.partes.slice(n0).some((x) => PASO.has(x.p))) cualDepto(e, b, ctx, { tipo: "ver" }); return; }
   if (pa.tipo === "propuesta") {
     e.propuestas[pa.peldano] = si ? "si" : "no";
     const k = claveDePregunta(pa, e);
@@ -615,17 +719,18 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
     if (!si) { despuesDeNo(e, b); return; }
     if (pa.peldano === 2) { mostrar(e, b, ctx); pasoLibre(e, b, ctx, false); return; }
     if (pa.peldano === 3) { mostrarTres(e, b, ctx); return; }
+    if (pa.peldano === 4 && pa.recomienda && pa.id) { const i = e.mirando.tres.indexOf(pa.id); if (i >= 0) { hablarDeTres(e, b, ctx, { n: i + 1 }); return; } }
     if (pa.peldano === 4) { tocaVer(e, b, ctx, (pa as { id?: string }).id ?? e.mirando.tres[0]); return; }
     if (pa.peldano === 5) { const id = pa.id ?? e.mirando.deptoAbierto; if (id) { avanzar(e, b, ctx, { id, nuevo: false }); return; } }
   }
   if (pa.tipo === "alternativa") {
     if (si) { irALugar(e, pa.lugar, "opcion"); abrir(e, b, null); mostrar(e, b, ctx, { alternativa: !!e.tope }); pasoLibre(e, b, ctx, false); return; }
-    abrir(e, b, null); b.di("puerta_propuesta"); return;
+    e.calla = true; abrir(e, b, null); b.di("puerta_propuesta"); return;
   }
   if (pa.tipo === "aviso") {
     e.avisoOfrecido = si ? "si" : "no";
     if (si) { b.di("hoja_cuenta", { tres: e.mirando.tres.length > 0 }); b.acciones.push({ tipo: "hoja", hoja: "cuenta" }); abrir(e, b, null, OPC_CUENTA_AVISO); }
-    else { b.di("despedida"); abrir(e, b, null); }
+    else { e.calla = true; b.di("despedida"); abrir(e, b, null); }
     return;
   }
   if (pa.tipo === "confirmar") {
@@ -663,6 +768,8 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
 }
 /** R3 + R6b: después de un «no», puerta abierta; si ya vio sus 3 y no tiene cuenta, avisarle (una vez). */
 function despuesDeNo(e: EstadoConversacion, b: B) {
+  // Después de un no, el reloj no vuelve a ofrecer un depto (segunda pasada, ajuste 12).
+  e.calla = true;
   abrir(e, b, null);
   if (ofrecerAviso(e, b)) return;
   b.di("puerta_propuesta");
@@ -708,23 +815,28 @@ function hablarDeTres(e: EstadoConversacion, b: B, ctx: Ctx, s: { n: number } | 
   const plazo = e.tope?.plazo ?? 30;
   let c: Candidato | undefined;
   let lead = "";
+  let razonDada: string | null = null;
   if ("n" in s) c = cs[s.n - 1];
   else {
-    const val = (x: Candidato): number => s.criterio === "flujo" ? x.flujo[plazo] ?? -Infinity : s.criterio === "precio" ? -x.precioUF : s.criterio === "rinde" ? capRate(x, ctx.uf) ?? -Infinity : s.criterio === "recomienda" ? x.score ?? -Infinity : x.m2 ?? -Infinity;
-    c = [...cs].sort((x, y) => val(y) - val(x))[0];
+    // «¿Cuál me recomiendas?»: el recomendado, con el criterio y los límites de los 3 (segunda pasada, regla 3); antes, el mejor puntaje.
+    const r = s.criterio === "recomienda" ? recomendado(e, ctx) : null;
+    if (s.criterio === "recomienda" && (!r || r.n == null)) { recomendar(e, b, ctx); return; }
+    const val = (x: Candidato): number => s.criterio === "flujo" ? x.flujo[plazo] ?? -Infinity : s.criterio === "precio" ? -x.precioUF : s.criterio === "rinde" ? capRate(x, ctx.uf) ?? -Infinity : x.m2 ?? -Infinity;
+    c = r ? cs[r.n! - 1] : [...cs].sort((x, y) => val(y) - val(x))[0];
     if (c) {
       const sup = s.criterio === "flujo" ? "el que menos te pide al mes" : s.criterio === "precio" ? "el más barato" : s.criterio === "rinde" ? "el que más rinde por arriendo" : "el más grande";
-      lead = s.criterio === "recomienda" ? `Si tuviera que quedarme con uno, sería ${refTres(cs, c.id)}: tiene el mejor puntaje de tus 3.` : `De tus 3, ${refTres(cs, c.id)} es ${sup}.`;
+      lead = r ? `Si tuviera que quedarme con uno, sería ${refTres(cs, c.id, e.mirando.lugar)}` : `De tus 3, ${sup} es ${refTres(cs, c.id, e.mirando.lugar)}`;
     }
+    if (r && c) razonDada = r.razon;
   }
   if (!c) { b.di("tres_cual", { n: cs.length }); abrir(e, b, null, cs.map((x, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` }))); return; }
   const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
   const visible = e.cuenta;
   b.acciones.push({ tipo: "activo", id: c.id });
   b.di("tres_detalle", {
-    lead, ref: "n" in s ? `el ${s.n}` : refTres(cs, c.id), donde: metro ? `en ${c.comuna}, cerca del metro ${metro}` : `en ${c.comuna}`,
+    lead, ref: "n" in s ? `el ${s.n}` : refTres(cs, c.id, e.mirando.lugar), donde: metro ? `en ${c.comuna}, cerca del metro ${metro}` : `en ${c.comuna}`,
     tipologia: PLANTILLA_TIPO(c.dormitorios), m2: c.m2, precio: c.precioUF,
-    arriendo: visible ? c.arriendo : null, flujo: visible ? c.flujo[plazo] ?? null : null, razon: razonTres(e, ctx, cs, c),
+    arriendo: visible ? c.arriendo : null, flujo: visible ? c.flujo[plazo] ?? null : null, razon: razonDada ?? razonTres(e, ctx, cs, c),
   });
   subir(e, Math.max(3, e.peldano) as Peldano);
   b.di("dos_puertas");
@@ -893,7 +1005,9 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   if (tipo === "pedir_estacion") { b.di("pedir_estacion"); abrir(e, b, { tipo: "dato", clave: "donde" }); return; }
   if (id === "ciudad") { salirDeZona(e, b, ctx, {} as Clasificacion); return; }
   // «Verlos todos en el mapa» (revisión visual del 05-dic-2026): «Claro, sigo cuando me digas.» no decía qué hacer con el mapa.
-  if (tipo === "tres" && a === "mapa") { e.propuestas[3] = "no"; abrir(e, b, null); mostrar(e, b, ctx); b.di("seguir_mirando"); return; }
+  if (tipo === "tres" && a === "mapa") { e.propuestas[3] = "no"; e.calla = true; abrir(e, b, null); mostrar(e, b, ctx); b.di("seguir_mirando"); return; }
+  // «¿Cuál me recomiendas?» (segunda pasada, regla 2): lo pidió.
+  if (id === "recomienda") { abrir(e, b, null); recomendar(e, b, ctx); return; }
   if (tipo === "nuevos") {
     if (a) irALugar(e, a, "opcion");
     const l = a ? e.mirando.lugar : null;
@@ -919,7 +1033,7 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
     b.di("hoja_cuenta"); b.acciones.push({ tipo: "hoja", hoja: "cuenta" }); abrir(e, b, null, OPC_CUENTA_AVISO); return;
   }
   // «Seguir mirando» (ronda 10, apurado y barrio): «Bueno. Cuando quieras seguimos.» lo dejaba sin saber qué hacer; ahora, cómo sigue.
-  if (id === "seguir") { delete e.propuestas[5]; e.ofrecido = { ...(e.ofrecido ?? {}), "cuenta:seguir": "no" }; abrir(e, b, null); b.di("seguir_mirando"); return; }
+  if (id === "seguir") { delete e.propuestas[5]; e.calla = true; e.ofrecido = { ...(e.ofrecido ?? {}), "cuenta:seguir": "no" }; abrir(e, b, null); b.di("seguir_mirando"); return; }
   if (id === "mis_deptos") { b.di("tema_despues_firma"); abrir(e, b, null, OPC_TRAS_FIRMA); return; }
   if (tipo === "deudas") {
     if (a === "no") { aplicarDatos(e, b, { datos: { deudasCLP: 0 } }, "opcion"); abrir(e, b, null); const cambio = tarjetaSiCambia(e, b, ctx); sinAnotadoAntesDeTarjeta(b); pasoLibre(e, b, ctx, cambio); return; }
@@ -1012,7 +1126,9 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     if (c.duda) { const i = b.partes.findIndex((x) => x.p === "tres_detalle"); b.partes.splice(i < 0 ? b.partes.length : i + 1, 0, { p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre }); }
     return;
   }
+  if (c.cualDepto || ((c.porQue === "uno" || c.invertir) && !e.mirando.tres.length && !e.mirando.deptoAbierto && !b.partes.some((x) => PASO.has(x.p)))) { cualDepto(e, b, ctx, c.cualDepto ?? { tipo: c.invertir ? "invertir" : "porque" }); return; }
   if (c.masBarato) { elMasBarato(e, b, ctx); return; }
+  if (c.recomienda) { recomendar(e, b, ctx); return; }
   // Lo que aparta al mes (ronda 10, sin-pie): en cuántos meses junta el pie con que le alcanza algo, con la UF de hoy.
   if (c.ahorroMes != null && c.ahorroMes > 0) {
     temas(b, c.temas);
@@ -1035,7 +1151,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.salirZona && !c.lugar) { salirDeZona(e, b, ctx, c); return; }
   if (c.si || c.no) { siNo(e, b, ctx, !!c.si); return; }
   // «Ok, gracias» con una propuesta abierta es un «no» a esa propuesta (R3); sin propuesta, un punto muerto (R6).
-  if (c.cierre) { if (e.preguntaAbierta?.tipo === "propuesta") { siNo(e, b, ctx, false); return; } abrir(e, b, null); puntoMuerto(e, b, ctx, true); return; }
+  if (c.cierre) { if (e.preguntaAbierta?.tipo === "propuesta") { siNo(e, b, ctx, false); return; } e.calla = true; abrir(e, b, null); puntoMuerto(e, b, ctx, true); return; }
   if (c.pideTope) {
     subir(e, e.peldano > 1 ? e.peldano : 1);
     e.noAlDato = false;
@@ -1114,7 +1230,7 @@ function unConteo(b: B, turno: number) {
   if (i < 0) return;
   const x = b.partes[i] as { p: IdPlantilla; d: Record<string, unknown> };
   const n = Number(x.d.n);
-  const otra = n > 0 ? new RegExp(`\\balcanzan? ${miles(n).replace(/\./g, "\\.")}\\b`, "i") : /\bno te alcanza\b/i;
+  const otra = n > 0 ? new RegExp(`\\balcanzan? ${miles(n).replace(/\./g, "\\.")}\\b`, "i") : /\bno te alcanza\b|ninguno que te alcance/i;
   if (b.partes.slice(i + 1).some((y) => y.p !== "duda" && otra.test(textoDe(y, turno))) && x.d.precio != null) b.partes[i] = { p: x.p, d: { ...x.d, soloPrecio: true } };
 }
 /** NO REPETIR EL MISMO TEXTO EN TURNOS SEGUIDOS (05-dic-2026, encargo de Fabrizio; ronda 6: «El 1 es de 2 dormitorios y 60 m²…» dos
@@ -1191,7 +1307,7 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
   if (t.has("mes") && !e.cuenta) t.add("dividendo");
   const plazo = e.tope?.plazo ?? 30;
   const metro = metroCercano(c.lat, c.lng)?.nombre ?? null;
-  const ref = e.mirando.tres.includes(c.id) ? refTres(cs, c.id) : `el de ${nombreDelDepto(c)}`;
+  const ref = e.mirando.tres.includes(c.id) ? refTres(cs, c.id, e.mirando.lugar) : nombreDistinto(c, e.mirando.lugar);
   const div = t.has("dividendo") ? dividendoDe(e, ctx, c) : null;
   const f = c.flujo[plazo];
   if (cs.some((x) => x.id === c.id)) b.acciones.push({ tipo: "activo", id: c.id });
@@ -1229,7 +1345,8 @@ export function clavePropuesta(parte: Parte, pa: PreguntaAbierta | null, e: Esta
   switch (parte.p) {
     case "proponer_2": return `mapa:${claveVista(e)}`;
     case "proponer_3": return `tres:${claveVista(e)}`;
-    case "proponer_4": case "pocos_abrir": case "dos_puertas": return id ? `puertas:${id}` : null;
+    case "proponer_4": return id ? `recomienda:${id}` : null;
+    case "recomienda": case "dos_puertas": return id ? `puertas:${id}` : null;
     case "proponer_5": return id ? `invertir:${id}` : null;
     case "tras_firma": return "trasfirma";
     default: return null;
@@ -1240,7 +1357,7 @@ export function claveDePregunta(pa: PreguntaAbierta, e: EstadoConversacion): str
   if (pa.tipo !== "propuesta") return null;
   if (pa.peldano === 2) return `mapa:${claveVista(e)}`;
   if (pa.peldano === 3) return `tres:${claveVista(e)}`;
-  if (pa.peldano === 4) return pa.id ? `puertas:${pa.id}` : null;
+  if (pa.peldano === 4) return pa.id ? `${pa.recomienda ? "recomienda" : "puertas"}:${pa.id}` : null;
   if (pa.peldano === 5) return pa.id ? `invertir:${pa.id}` : null;
   return null;
 }
@@ -1323,7 +1440,7 @@ function cerrarTresSiCambioLaVista(e: EstadoConversacion, e0: EstadoConversacion
   e.mirando.tres = []; e.mirando.porQue = {};
 }
 /** Las partes que hablan de un depto: las únicas que pueden llevar debajo los botones de ese depto. */
-const HABLA_DEL_DEPTO = new Set<string>(["retomar_depto", "dos_puertas", "ofrece_invertir", "proponer_5", "explica_tres", "explica_tres_antes", "tres", "tres_ya", "tres_cual", "tres_detalle", "depto_datos", "pocos_abrir", "el_mas_barato", "explica_uno", "toca_ver", "puerta_datos", "puerta_propuesta", "tras_firma", "cerro_cuenta", "avanzar_usado", "listo_mis_deptos", "hoja_cuenta", "ya_dicho", "consentimiento", "unidades"]);
+const HABLA_DEL_DEPTO = new Set<string>(["retomar_depto", "dos_puertas", "recomienda", "proponer_4", "pocos", "elige_tu", "ofrece_invertir", "proponer_5", "explica_tres", "explica_tres_antes", "tres", "tres_ya", "tres_cual", "tres_detalle", "depto_datos", "el_mas_barato", "explica_uno", "toca_ver", "puerta_datos", "puerta_propuesta", "tras_firma", "cerro_cuenta", "avanzar_usado", "listo_mis_deptos", "hoja_cuenta", "ya_dicho", "consentimiento", "unidades"]);
 /** Un botón de un depto: verlo, invertir, la cuenta para verlo o para firmarlo. */
 export const OPCION_DE_DEPTO = /^(?:ver|avanzar):|^cuenta:(?:ver|firma):/;
 /** LAS OPCIONES SON DEL ÚLTIMO MENSAJE Y DE SU DEPTO: si el mensaje no habla de ese depto («UF 200 en pesos», comparar comunas), sus
@@ -1348,6 +1465,8 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   const b = new B();
   const opcionesAntes = e.opciones;
   let tocoPantalla = false;
+  // Escribir o tocar algo levanta la marca de silencio (la vuelven a poner el no y «Seguir mirando» de este turno).
+  if (ev.tipo === "dice" || ev.tipo === "toca") delete e.calla;
   switch (ev.tipo) {
     case "empezar": e.modo = "guion"; pasoGuion(e, b, ctx); break;
     case "toca": opcion(e, b, ctx, ev.id); break;
@@ -1378,6 +1497,8 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
       if (ev.escribiendo || ev.moviendo || ev.s < ctx.puntoMuertoS) break;
       if (e.preguntaAbierta && (e.preguntaAbierta.tipo === "dato" || e.preguntaAbierta.tipo === "aclarar")) break;
       if (e.preguntaAbierta?.tipo === "propuesta" || e.preguntaAbierta?.tipo === "aviso" || e.preguntaAbierta?.tipo === "alternativa") break;
+      // Dijo que no o «Seguir mirando» (segunda pasada, ajuste 12): el reloj no vuelve a ofrecer un depto ni sus puertas.
+      if (e.calla) break;
       puntoMuerto(e, b, ctx, false);
       break;
     case "avanzar": avanzar(e, b, ctx, ev.depto); break;

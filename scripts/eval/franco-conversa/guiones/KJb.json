@@ -33,7 +33,7 @@
    "espera": {
     "partes": [
      "acuse_tipo_renta",
-     "retomar_depto"
+     "toca_punto"
     ],
     "no": [
      "tarjeta_afinado",

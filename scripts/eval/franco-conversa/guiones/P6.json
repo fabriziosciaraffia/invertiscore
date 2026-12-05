@@ -28,6 +28,7 @@
    "espera": {
     "partes": [
      "acuse_anotado",
+     "sin_pie_contado",
      "sin_pie_minimo"
     ],
     "opciones": [
@@ -36,7 +37,7 @@
      "aviso:si"
     ],
     "texto": [
-     "¿Podrías juntar eso?"
+     "¿Podrías juntar eso, o prefieres que te avise cuando entre algo que te alcance?"
     ]
    }
   },
@@ -58,7 +59,7 @@
    "espera": {
     "partes": [
      "tarjeta_estimado",
-     "intro_afinar",
+     "no_alcanza_estimado",
      "pedir_edad"
     ],
     "no": [

@@ -1,6 +1,6 @@
 {
  "id": "P1",
- "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece verlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Quieres ver el de Pedro de Valdivia?», sin repetir el conteo · Las opciones son del último mensaje y de su depto (05-dic-2026, pasada de Fabrizio, punto 1): tras una respuesta sobre otra cosa, los botones del depto van con «¿Seguimos con …?».",
+ "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece verlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Quieres ver el de Pedro de Valdivia?», sin repetir el conteo · Las opciones son del último mensaje y de su depto (05-dic-2026, pasada de Fabrizio, punto 1): tras una respuesta sobre otra cosa, los botones del depto van con «¿Seguimos con …?». · Segunda pasada de Fabrizio (05-dic-2026): con 1 que le alcanza, su tarjeta sin recomendarlo; el reloj ofrece el aviso sin «Claro», y tras quitar el filtro elige la persona.",
  "turnos": [
   {
    "hace": {
@@ -23,12 +23,10 @@
      "acuse_tipo_renta",
      "tarjeta_estimado",
      "mostrar_alcanzan",
-     "pocos_abrir",
-     "dos_puertas"
+     "pocos"
     ],
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01",
+     "tres:hablar:1",
      "filtro:quitar"
     ],
     "estado": {
@@ -37,8 +35,7 @@
     },
     "texto": [
      "te alcanza 1 de los que convienen",
-     "Si quieres ver más, quito el filtro.",
-     "¿Quieres verlo primero, o invertir en este con Franco?"
+     "Toca su tarjeta para verlo"
     ],
     "no_texto": [
      "te alcanzan 1"
@@ -50,7 +47,15 @@
     "quieto": 50
    },
    "espera": {
-    "nada": true
+    "partes": [
+     "ofrecer_aviso"
+    ],
+    "texto": [
+     "¿Te aviso si baja de precio"
+    ],
+    "no_texto": [
+     "Claro"
+    ]
    }
   },
   {
@@ -59,11 +64,12 @@
    },
    "espera": {
     "partes": [
-     "mostrar_alcanzan"
+     "mostrar_alcanzan",
+     "elige_tu"
     ],
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "recomienda",
+     "seguir"
     ],
     "estado": {
      "mirando.filtro": {}
@@ -78,12 +84,12 @@
    "espera": {
     "partes": [
      "duda",
-     "retomar_depto"
+     "retomar_corto"
     ],
     "modelo": true,
     "opciones": [
-     "ver:ll-01",
-     "avanzar:ll-01"
+     "recomienda",
+     "seguir"
     ],
     "no_texto": [
      "te alcanza 1"

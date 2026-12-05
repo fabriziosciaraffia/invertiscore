@@ -38,7 +38,7 @@
    },
    "espera": {
     "texto": [
-     "yo miraría primero el de Irarrázaval de 40 m²:"
+     "Están todos en el mapa"
     ]
    }
   },
@@ -54,8 +54,7 @@
    },
    "espera": {
     "opciones": [
-     "ver:$tres:1",
-     "avanzar:$tres:1",
+     "recomienda",
      "filtro:quitar"
     ],
     "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."

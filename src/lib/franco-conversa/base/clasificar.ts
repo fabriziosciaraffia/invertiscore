@@ -56,12 +56,17 @@ export interface Clasificacion {
   porQueN?: number;
   /** «Quiero invertir en el 2», «lo quiero», «cómo lo compro» (las dos puertas, 04-dic-2026): la puerta 2, con su botón. */
   invertir?: { n?: number };
+  /** «¿Por qué el 2?», «¿por qué ese?», «lo quiero» sin un depto sobre la mesa (segunda pasada de Fabrizio, ajuste 10): Franco pregunta a
+   *  cuál se refiere u ofrece mostrar los 3; nunca lo lee como otra cosa (el 2 % de comisión) ni se lo pasa al modelo. */
+  cualDepto?: { tipo: "n" | "porque" | "invertir"; n?: number };
   /** «Muéstrame todos», «quiero verlos todos» (punto 3): lo mismo que el botón «Verlos todos en el mapa». */
   verTodos?: boolean;
   /** Pregunta por uno de sus 3 («háblame del 1», «y el 2 qué tal») o por cuál gana en algo («cuál tiene mejor flujo»; punto 5). */
   sobreTres?: { n: number } | { criterio: CriterioTres };
   /** «¿Cuál es el más barato de esos 53?» sin sus 3 en pantalla: el más barato de lo que muestra el mapa (ronda 7, 05-dic-2026). */
   masBarato?: true;
+  /** «¿Cuál me recomiendas?» sin sus 3 a la vista (segunda pasada de Fabrizio, regla 2): lo pidió, así que Franco elige uno. */
+  recomienda?: true;
   /** «¿Ñuñoa o Providencia?»: dos zonas que compara. Lo contesta el código con las cifras de las dos (punto 4, 05-dic-2026). */
   comparaZonas?: Lugar[];
   /** Lo que puede apartar al mes para juntar el pie («si aparto 300 lucas al mes, ¿cuánto me demoro?»), en pesos: no es renta ni pie. */
@@ -296,8 +301,11 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   if (pq && algoPropuesto) { out.porQue = /\b(esos|estos|esas|los|tres|3)\b/.test(sinPunt) ? "tres" : "uno"; out.duda = { texto: texto.trim(), sobre: null }; return out; }
   const pqn = sinPunt.match(POR_QUE_N);
   if (pqn && e.mirando.tres.length > 0) { out.porQue = "uno"; out.porQueN = NUM_TRES[pqn[1]]; out.duda = { texto: texto.trim(), sobre: null }; return out; }
+  if (pqn) { out.cualDepto = { tipo: "n", n: NUM_TRES[pqn[1]] }; return out; }
+  if (pq && !/\b(esos|estos|esas|los|tres|3)\b/.test(sinPunt)) { out.cualDepto = { tipo: "porque" }; return out; }
   if (VER_TODOS.test(sinPunt)) { out.verTodos = true; return out; }
   if (algoPropuesto && INVERTIR.test(sinPunt)) { const n = sinPunt.match(/\b(?:el|numero) ([123]|uno|dos|tres|primero|segundo|tercero)\b/); out.invertir = n ? { n: NUM_TRES[n[1]] } : {}; return out; }
+  if (INVERTIR.test(sinPunt)) { out.cualDepto = { tipo: "invertir" }; return out; }
   // UNA PREGUNTA SOBRE UN DEPTO DE LA PANTALLA (Familia 2): por su nombre («el de Cumming»; antes que su número: «yo quería el de Cumming,
   // no el 1»), por su número con algo que saber («y el 1 cuánto me queda al mes?») o con «ese» y algo que saber. Lo contesta el código.
   {
@@ -329,6 +337,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     const cr = criterioTres(sinPunt);
     if (cr) { out.sobreTres = { criterio: cr }; return out; }
   } else if ((e.mirando.lugar || e.peldano >= 2) && /\bcual\b/.test(sinPunt) && /mas barato|menor precio|cuesta menos|vale menos|mas economico/.test(sinPunt)) { out.masBarato = true; return out; }
+  else if ((e.mirando.lugar || e.peldano >= 2) && !out.comparaZonas && !/\bcuales\b|\b(los|unos) (3|tres)\b/.test(sinPunt) && criterioTres(sinPunt) === "recomienda") { out.recomienda = true; return out; }
   const abierta = e.preguntaAbierta;
   const esperaSiNo = abierta != null && abierta.tipo !== "dato" && abierta.tipo !== "aclarar";
   // 2 · Sí, no y cierre (frases cortas).
