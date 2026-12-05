@@ -20,12 +20,14 @@ import { decidir, type Ctx } from "../../../src/lib/franco-conversa/base/decidir
 import { estadoInicial, type EstadoConversacion, type Evento, type Opcion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, despuesDeLaDuda, mensajesDe, type RespuestaConversar } from "../../../src/lib/franco-conversa/base/conversar";
 import { DUDA_SIN_RESPUESTA, fraseDeEntendido, perfilSabido, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
+import { HOJA_FIRMA_COPY } from "../../../src/lib/invierte-v2/firma-chat";
 import { contestarDuda } from "../../../src/lib/franco-conversa/turno-duda";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { lineaPreciosVigentes } from "../../../src/lib/franco-conversa/precios";
 import { ctxConversacion } from "../../../src/lib/franco-conversa/conversar-servidor";
 import { nombreDelDepto } from "../../../src/lib/franco-conversa/base/zona";
 import { universoRapido } from "../../../src/lib/franco-conversa/datos-servidor";
+import { leerFrase, type Lectura } from "../../../src/lib/franco-conversa/lector";
 
 const MODELO = "claude-sonnet-5-5";
 const MAX_TURNOS = 14;
@@ -93,9 +95,25 @@ Devuelve SOLO el JSON.`;
 /** Lo que devolvió el modelo en cada duda de la conversación en curso (para diagnosticar; no lo ve la persona ni el juez). */
 let dudasCrudas: Array<{ pregunta: string; crudo: string }> = [];
 
-/** Un turno de Franco como la ruta: decidir y, si hay duda, el modelo (por el contador). */
+/** Lo que el lector hizo en cada frase escrita de la conversación (para el reporte: cuántas leyó, cuántas cayeron a las reglas, cuánto costó). */
+let lecturas: Array<Pick<Lectura, "motivo" | "ms" | "costoUSD">> = [];
+/** Las frases de Franco del último turno (lo que la ruta recibe de la pantalla como `franco`). */
+let ultimoFranco: string[] = [];
+
+/** Un turno de Franco como la ruta: la frase escrita pasa por el lector (por el contador, con el mismo plazo), decidir y, si hay duda, el
+ *  modelo. Sin ficha (falla, plazo), leen las reglas, como en producción. */
 async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: EstadoConversacion; ev: Evento; ctx: Ctx; id: string }): Promise<RespuestaConversar> {
-  const r = decidir(p.estado, p.ev, p.ctx);
+  let ctx: Ctx = p.ctx;
+  if (p.ev.tipo === "dice" && !p.ev.guiado) {
+    const clienteLector = { messages: { create: (params: unknown, opts?: { signal?: AbortSignal }) => new Promise((ok, mal) => {
+      opts?.signal?.addEventListener("abort", () => mal(new Error("plazo")));
+      llamar({ cliente: p.cliente, corrida: p.corrida, etiqueta: `lector:${p.id}`, params, intentos: 1 }).then(ok, mal);
+    }) } };
+    const l = await leerFrase({ cliente: clienteLector as never, texto: p.ev.texto, e: p.estado, ctx: p.ctx, ultimoFranco });
+    lecturas.push({ motivo: l.motivo, ms: l.ms, costoUSD: l.costoUSD });
+    if (l.ficha) ctx = { ...ctx, ficha: l.ficha };
+  }
+  const r = decidir(p.estado, p.ev, ctx);
   if (!r.decision.modelo) return armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: p.ctx.puntoMuertoS });
   const parteDuda = r.decision.partes.find((x): x is Extract<typeof x, { p: "duda" }> => x.p === "duda")!;
   const cliente = { messages: { create: async (params: unknown) => {
@@ -105,10 +123,10 @@ async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: Esta
   } } };
   try {
     const res = await contestarDuda({ cliente: cliente as never, md: CRITERIO_MD, pregunta: parteDuda.pregunta, plazoMs: 30_000,
-      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes() }) });
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, antes: ultimoFranco }) });
     const frase = fraseDeEntendido(res.entendido, perfilSabido(p.estado));
     if (frase) {
-      const r2 = decidir(p.estado, { tipo: "dice", texto: frase }, p.ctx);
+      const r2 = decidir(p.estado, { tipo: "dice", texto: frase }, { ...p.ctx, ficha: null });
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: p.ctx.puntoMuertoS });
       if (res.respuesta) resp.mensajes = [{ tipo: "texto", texto: res.respuesta, duda: true }, ...mensajesDe(r2.decision.partes.filter((x) => x.p !== "duda"), r2.estado.turno, () => "")];
       return resp;
@@ -120,8 +138,10 @@ async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: Esta
   }
 }
 
-export async function conversar(p: { cliente: unknown; corrida: unknown; persona: Persona; ctx0: Ctx }): Promise<{ lineas: Linea[]; estado: EstadoConversacion; seFue: boolean; turnos: number; dudas: typeof dudasCrudas }> {
+export async function conversar(p: { cliente: unknown; corrida: unknown; persona: Persona; ctx0: Ctx }): Promise<{ lineas: Linea[]; estado: EstadoConversacion; seFue: boolean; turnos: number; dudas: typeof dudasCrudas; lecturas: typeof lecturas }> {
   dudasCrudas = [];
+  lecturas = [];
+  ultimoFranco = [];
   let cuenta = p.persona.cuenta;
   let creditos = p.persona.creditos;
   let estado: EstadoConversacion | null = null;
@@ -134,6 +154,7 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
   let botonesChat: Opcion[] = pantalla.opciones;
   const aplicar = (r: RespuestaConversar, t: number) => {
     estado = r.estado;
+    ultimoFranco = r.mensajes.filter((m) => m.tipo === "texto").map((m) => m.texto).slice(-4).map((t) => t.slice(0, 400));
     for (const m of r.mensajes) lineas.push({ quien: "franco", texto: m.tipo === "texto" ? m.texto : `[tarjeta] ${m.texto}`, turno: t });
     const mismos = r.opciones.length > 0 && JSON.stringify(r.opciones) === JSON.stringify(botonesChat);
     pantalla = { opciones: r.opciones, extras: [], hoja: null };
@@ -154,7 +175,7 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
     const h = pantalla.hoja;
     if (!h) return;
     if (h.tipo === "cuenta") { lineas.push({ quien: "pantalla", texto: "Se abre una hoja: «Crea tu cuenta gratis» (Google o correo), con «Ahora no».", turno: t }); pantalla.extras = [{ id: "_cuenta", texto: "Crear mi cuenta" }, { id: "_cerrar", texto: "Ahora no" }]; pantalla.opciones = []; }
-    if (h.tipo === "firma") { lineas.push({ quien: "pantalla", texto: "Se abre una hoja: «Para gestionar este depto por ti me faltan tu firma en la orden de visita y un WhatsApp». Qué firmas: que Franco te acompaña en este depto; no te obliga a comprar y no tiene costo. Campos: nombres, apellidos, RUT, WhatsApp. Botones «Firmar y seguir» y «Ahora no».", turno: t }); pantalla.extras = [{ id: "_firmar", texto: "Firmar y seguir" }, { id: "_cerrar", texto: "Ahora no" }]; pantalla.opciones = []; }
+    if (h.tipo === "firma") { lineas.push({ quien: "pantalla", texto: `Se abre una hoja: «${HOJA_FIRMA_COPY.franco}» Qué firmas: que Franco te acompaña en este depto; no te obliga a comprar y no tiene costo. Campos: nombres, apellidos, RUT, WhatsApp. Botones «Firmar y seguir» y «Ahora no».`, turno: t }); pantalla.extras = [{ id: "_firmar", texto: "Firmar y seguir" }, { id: "_cerrar", texto: "Ahora no" }]; pantalla.opciones = []; }
     if (h.tipo === "comprar") { lineas.push({ quien: "pantalla", texto: "Se abre un aviso: no te quedan análisis. «Para ver este depto: 3 análisis por $19.990, sin caducidad», con «Comprar» y «Ahora no».", turno: t }); pantalla.extras = [{ id: "_comprar", texto: "Comprar" }, { id: "_cerrar", texto: "Ahora no" }]; pantalla.opciones = []; }
   };
   const enviar = async (ev: Evento, t: number) => {
@@ -187,6 +208,12 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
     const h = pantalla.hoja;
     if (a.opcion === "_cerrar") {
       pantalla = { opciones: botonesChat, extras: [], hoja: null };
+      // Cerrar la hoja de la cuenta le avisa a la conversación (asesoria.tsx › el evento «cerro»): Franco ofrece crearla o seguir mirando.
+      if (h?.tipo === "cuenta" && estado) {
+        lineas.push({ quien: "pantalla", texto: "Se cierra la hoja de la cuenta, sin crearla.", turno });
+        await enviar({ tipo: "cerro", hoja: "cuenta", ...(h.id ? { id: h.id } : {}), motivo: h.despues === "firma" ? "invertir" : h.despues === "ver" ? "ver" : "aviso" }, turno);
+        continue;
+      }
       if (botonesChat.length) lineas.push({ quien: "pantalla", texto: `Se cierra la hoja. Siguen los botones: ${botonesChat.map((o) => `«${o.texto}»`).join(", ")}.`, turno });
       continue;
     }
@@ -217,7 +244,7 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
     if (!op) { lineas.push({ quien: "pantalla", texto: "(ese botón no existe; no pasa nada)", turno }); continue; }
     await enviar(!estado && a.opcion === "empezar" ? { tipo: "empezar" } : { tipo: "toca", id: a.opcion }, turno);
   }
-  return { lineas, estado: (estado ?? estadoInicial()) as EstadoConversacion, seFue, turnos: turno, dudas: dudasCrudas };
+  return { lineas, estado: (estado ?? estadoInicial()) as EstadoConversacion, seFue, turnos: turno, dudas: dudasCrudas, lecturas };
 }
 
 // ── El juez ──────────────────────────────────────────────────────────────────
@@ -278,9 +305,10 @@ async function main() {
       writeFileSync(join(salida, "conversaciones", `${persona.id}-r${ronda}.json`), JSON.stringify({ persona, ...c }, null, 1));
       writeFileSync(join(salida, "conversaciones", `${persona.id}-r${ronda}.md`), md(persona, c.lineas));
       const j = await juzgar({ cliente, corrida, persona, lineas: c.lineas });
-      juicios.push({ persona: persona.id, nombre: persona.nombre, turnos: c.turnos, seFue: c.seFue, juicio: j });
+      const lector = { frases: c.lecturas.length, ok: c.lecturas.filter((l) => l.motivo === "ok").length, reglas: c.lecturas.filter((l) => l.motivo !== "ok").map((l) => l.motivo), usd: Math.round(c.lecturas.reduce((s, l) => s + l.costoUSD, 0) * 1e5) / 1e5, msMax: Math.max(0, ...c.lecturas.map((l) => l.ms)) };
+      juicios.push({ persona: persona.id, nombre: persona.nombre, turnos: c.turnos, seFue: c.seFue, juicio: j, lector });
       const fallas = j?.respuestas.filter((x) => x.si).map((x) => `${x.n}@t${x.turno}`) ?? ["(sin juicio)"];
-      console.log(`${persona.id}: ${c.turnos} turnos${c.seFue ? " (se fue)" : ""} · peldaño ${j?.peldano ?? "?"} · fallas ${fallas.join(" ") || "ninguna"} · gastado US$ ${totalCorrida(corrida.id).toFixed(3)}`);
+      console.log(`${persona.id}: ${c.turnos} turnos${c.seFue ? " (se fue)" : ""} · peldaño ${j?.peldano ?? "?"} · fallas ${fallas.join(" ") || "ninguna"} · lector ${lector.ok}/${lector.frases} (US$ ${lector.usd.toFixed(4)}) · gastado US$ ${totalCorrida(corrida.id).toFixed(3)}`);
     } catch (e) {
       if (e instanceof TopeExcedido) { console.log(`✗ ${e.message}`); break; }
       console.log(`✗ ${persona.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
