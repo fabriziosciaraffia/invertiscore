@@ -1067,6 +1067,9 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   // y tres veces): no se vuelven a mostrar; lo que preguntó en la misma frase va a la duda, y lo que el código sabe, a sus temas.
   if (c.pideTres && e.mirando.tres.length && elegidosDe(e, ctx).every((x) => e.mirando.tres.includes(x.c.id))) {
     b.di("tres_ya");
+    // «Son los 3 de arriba» tiene que ser cierto: si los sacó de la vista («Verlos todos en el mapa», 05-dic-2026), la pantalla los
+    // vuelve a poner. Solo entonces: el comando también cuelga las tarjetas del mensaje, y con los 3 a la vista eso las repetía (ronda 4).
+    if (e.propuestas[3] === "no") { e.propuestas[3] = "si"; b.acciones.push({ tipo: "tres", ids: e.mirando.tres }); }
     temas(b, c.temas);
     if (c.duda) b.partes.push({ p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre });
     abrir(e, b, null, e.mirando.tres.map((_, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` })));

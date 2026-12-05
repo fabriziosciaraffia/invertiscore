@@ -1411,6 +1411,14 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!ps(gs2U).some((x) => x === "no_alcanza" || x === "no_alcanza_alternativa") || gs2U.decision.opciones.length === 0) F(`§18 · con el tope y ninguno que le alcance, «¿cuál me recomiendas?» no dice dónde sí («${txt18(gs2U)}»)`);
       const rMapa = decidir(gs[4].estado, { tipo: "toca", id: "tres:mapa" }, ctx);
       if (ps(rMapa).includes("puerta_propuesta") || !/Toca cualquier punto del mapa/.test(txt18(rMapa))) F(`§18 · «Verlos todos en el mapa» no dice cómo seguir («${txt18(rMapa)}»)`);
+      // Los 3 pedidos otra vez después de sacarlos (la secuencia de P38): «tres_ya» los vuelve a poner en la pantalla una vez; con los
+      // 3 ya a la vista no repite las tarjetas (ronda 4).
+      let eTy = estadoInicial();
+      for (const t of ["Muéstrame Ñuñoa", "3 millones", "toca:g:compra:solo", "30 millones", "toca:si", "toca:tres:mapa"]) eTy = decidir(eTy, t.startsWith("toca:") ? { tipo: "toca", id: t.slice(5) } : { tipo: "dice", texto: t }, ctx).estado;
+      const rTresOtraVez = decidir(eTy, { tipo: "dice", texto: "muéstrame los 3 de nuevo" }, ctx);
+      const rTresTercera = decidir(rTresOtraVez.estado, { tipo: "dice", texto: "muéstrame los 3 de nuevo" }, ctx);
+      if (!ps(rTresOtraVez).includes("tres_ya") || !rTresOtraVez.decision.acciones.some((a) => a.tipo === "tres")) F(`§18 · después de «Verlos todos en el mapa», «muéstrame los 3 de nuevo» no los vuelve a poner en la pantalla («${txt18(rTresOtraVez)}»)`);
+      if (!ps(rTresTercera).includes("tres_ya") || rTresTercera.decision.acciones.some((a) => a.tipo === "tres")) F(`§18 · con los 3 ya a la vista, pedirlos otra vez repite las tarjetas («${txt18(rTresTercera)}»)`);
       const rSeg = decidir(gs[4].estado, { tipo: "toca", id: "seguir" }, ctx);
       if (!ps(rSeg).includes("seguir_mirando") || !/Toca cualquier punto del mapa/.test(txt18(rSeg))) F(`§18 · «Seguir mirando» no dice cómo seguir («${txt18(rSeg)}»)`);
       // 18t · «¿qué es el cap rate?» pide la definición (ronda 11, cambia-tema): ni «lo ves al crear tu cuenta» ni «¿de cuál te cuento?».
