@@ -485,14 +485,12 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
   if (!e.tope) {
     if (e.noAlDato) { abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]); return; }
     const sinPerfil = !Object.keys(e.perfil).length;
-    if (z && sinPerfil && !e.afinarOfrecido && !z.filtro.dormitorios?.length && z.convienen > MIN_PARA_OFRECER_AFINAR) {
-      const ds = dormitoriosParaAfinar(z);
-      if (ds.length) {
-        e.afinarOfrecido = true;
-        b.di("ofrecer_afinar");
-        abrir(e, b, { tipo: "afinar" }, ds.map((d) => ({ id: `dorm:${d}`, texto: cap1(DORM_TXT(d, 1)) })));
-        return;
-      }
+    // Sin tope también vale la regla 1 de la segunda pasada (05-dic-2026, revisión del preview): al mostrar una zona, la única pregunta es
+    // la de los 3 (o acotar con más de 200), no «¿Buscas algo en especial?». Mismas condiciones que tenía esa pregunta; las zonas que
+    // piden la renta al mostrarse siguen igual (§18). Una vez; después siguen los datos.
+    if (z && sinPerfil && !e.afinarOfrecido && !z.filtro.dormitorios?.length && z.convienen > MIN_PARA_OFRECER_AFINAR && dormitoriosParaAfinar(z).length) {
+      e.afinarOfrecido = true;
+      if (pasoTrasMostrar(e, b, ctx, z)) return;
     }
     // Con preaprobación basta el monto (Familia 2, decisión de Fabrizio): no se pide la renta; el pie que necesita y si lo tiene.
     const pre = valorDe<number>(e, "preaprobadoUF");

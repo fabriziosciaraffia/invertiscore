@@ -9,14 +9,14 @@
    "espera": {
     "partes": [
      "mostrar_zona",
-     "ofrecer_afinar"
+     "proponer_3"
     ],
     "acciones": [
      "mostrar"
     ],
     "opciones": [
-     "dorm:1",
-     "dorm:2"
+     "si",
+     "tres:mapa"
     ],
     "estado": {
      "peldano": 2,
@@ -31,7 +31,7 @@
   },
   {
    "hace": {
-    "toca": "dorm:2"
+    "dice": "de 2 dormitorios"
    },
    "espera": {
     "partes": [
