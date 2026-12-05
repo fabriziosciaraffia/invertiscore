@@ -1,0 +1,34 @@
+{
+ "id": "K32",
+ "titulo": "Chips · «Santiago» es ambiguo: toda la ciudad",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "busco algo en Santiago"
+   },
+   "espera": {
+    "partes": [
+     "santiago_cual"
+    ],
+    "opciones": [
+     "ciudad",
+     "lugar:Santiago"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "ciudad"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "opciones": [
+     "pedir_estacion",
+     "elegir_mapa"
+    ]
+   }
+  }
+ ]
+}

@@ -171,6 +171,8 @@ export const PLANTILLAS = {
         : `¿Cuál${d.total > 1 && d.total <= 5 ? ` de los ${d.total}` : ""}? Toca uno en el mapa y te cuento de ese.`),
   /** «¿Cuál me recomiendas?» sin sus 3 a la vista (regla 2): el recomendado, con el criterio de los 3 (regla 3). */
   recomienda: p(true, (d) => `Yo miraría ${d.ref}, a UF ${miles(d.precio)}: ${d.razon}.`),
+  /** Sin recomendado (06-dic-2026, punto 1): ninguno tiene un arriendo de fiar bajo el tope de rinde de los 3. */
+  sin_recomendado: p(true, (d) => `De ${Number(d.n) === 1 ? "este" : `estos ${miles(Number(d.n))}`} no elijo uno: no tengo arriendos con base firme para comparar lo que rinden. Toca ${Number(d.n) === 1 ? "el punto" : "cualquiera"} en el mapa y te cuento de ese.`),
   // Las opciones son del último mensaje y de su depto (05-dic-2026): tras una respuesta sobre otra cosa, la línea que vuelve a ese depto.
   retomar_depto: p(true, (d) => (d.otraVez ? `Cuando quieras, seguimos con ${d.ref}.` : `¿Seguimos con ${d.ref}?`)),
   // Dos zonas lado a lado (05-dic-2026, punto 4): las cifras del código y la pregunta de cuál muestra.
@@ -303,6 +305,8 @@ export const PLANTILLAS = {
   // Lo que descuenta el flujo al mes del motor (`calcFlujoDesglose`, con las respuestas de `respuestasDeAviso`): sin administración.
   tema_gastos: p(false, () => "Lo que te queda al mes ya descuenta la cuota del crédito, las contribuciones, la mantención, un 5 % del año con el depto vacío (con sus gastos comunes) y el corretaje y los arreglos cuando cambia el arrendatario. No descuenta administración: supone que lo arriendas tú."),
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
+  /** Al mostrar una zona sin tope (06-dic-2026, decisión de Fabrizio). */
+  ofrecer_alcance: p(true, () => "¿Te digo cuáles te alcanzan?"),
   mapa_libre: p(true, (d) => (d.yaOfrecido ? "Dale, mira tranquilo." : "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices.")),
   tres_ya: p(true, () => "Son los 3 de arriba: toca uno para verlo, o pregúntame por cualquiera."),
   tema_firma_costo: p(false, () => "Firmar la orden para invertir con Franco no cuesta nada y no gasta análisis. Si compras, cobro 2 % del precio en un usado."),

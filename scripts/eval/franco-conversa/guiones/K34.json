@@ -1,0 +1,90 @@
+{
+ "id": "K34",
+ "titulo": "Chips · quien complementa renta: cómo recibe sus ingresos",
+ "turnos": [
+  {
+   "hace": {
+    "empezar": true
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:experiencia:primera"
+   },
+   "espera": {
+    "partes": [
+     "acuse_experiencia",
+     "guion"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:tipoRenta:contrato"
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "2 millones"
+   },
+   "espera": {
+    "partes": [
+     "acuse_monto",
+     "guion"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:compra:dos"
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "1 millón"
+   },
+   "espera": {
+    "partes": [
+     "acuse_anotado",
+     "guion"
+    ],
+    "opciones": [
+     "g:tipoRenta2:contrato",
+     "g:tipoRenta2:boletas",
+     "g:tipoRenta2:ambas"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "g:tipoRenta2:boletas"
+   },
+   "espera": {
+    "partes": [
+     "guion"
+    ],
+    "estado": {
+     "perfil.tipoRenta2.valor": "boletas"
+    },
+    "texto": [
+     "¿Qué edad tienes?"
+    ]
+   }
+  }
+ ]
+}

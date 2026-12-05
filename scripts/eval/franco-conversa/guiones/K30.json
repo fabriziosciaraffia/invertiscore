@@ -1,0 +1,47 @@
+{
+ "id": "K30",
+ "titulo": "Chips · sin a quién recomendar (06-dic-2026, punto 1): con tope y sin arriendos de fiar bajo el tope de rinde, «¿Cuál me recomiendas?» no se ofrece, y escrito dice por qué y da el paso",
+ "rindeMaxTres": 0.001,
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "ofrecer_alcance"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "gano 3 millones, compro solo y tengo 30 millones de pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "toca_punto"
+    ],
+    "opciones": []
+   }
+  },
+  {
+   "hace": {
+    "dice": "¿Cuál me recomiendas?"
+   },
+   "espera": {
+    "partes": [
+     "sin_recomendado"
+    ],
+    "opciones": [],
+    "modelo": false,
+    "texto": [
+     "De estos 15 no elijo uno: no tengo arriendos con base firme para comparar lo que rinden."
+    ]
+   }
+  }
+ ]
+}

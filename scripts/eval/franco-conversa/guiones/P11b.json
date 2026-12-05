@@ -9,8 +9,7 @@
    "espera": {
     "partes": [
      "mostrar_zona",
-     "intro_dos_datos",
-     "pedir_renta"
+     "ofrecer_alcance"
     ],
     "texto": [
      "En Providencia hay 2 que convienen y se pagan solos."

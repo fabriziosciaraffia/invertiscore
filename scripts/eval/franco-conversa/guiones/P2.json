@@ -31,13 +31,11 @@
    "espera": {
     "partes": [
      "mostrar_zona",
-     "intro_dos_datos",
-     "pedir_renta"
+     "ofrecer_alcance"
     ],
     "acciones": [
      "mostrar"
-    ],
-    "campo": "renta"
+    ]
    }
   }
  ]

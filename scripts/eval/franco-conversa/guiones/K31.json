@@ -1,0 +1,57 @@
+{
+ "id": "K31",
+ "titulo": "Chips · más de 200 con tope: acota con los dormitorios, y el chip de dormitorios responde igual que escrito",
+ "clones": 240,
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_zona",
+     "ofrecer_alcance"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "gano 3 millones, compro solo y tengo 30 millones de pie"
+   },
+   "espera": {
+    "partes": [
+     "acuse_pie_uf",
+     "tarjeta_estimado",
+     "mostrar_alcanzan",
+     "acotar"
+    ],
+    "opciones": [
+     "dorm:1",
+     "dorm:2",
+     "dorm:3"
+    ],
+    "no": [
+     "proponer_3"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "dorm:2"
+   },
+   "espera": {
+    "partes": [
+     "mostrar_alcanzan",
+     "proponer_3"
+    ],
+    "opciones": [
+     "si",
+     "tres:mapa"
+    ],
+    "texto": [
+     "De 2 dormitorios en Ñuñoa te alcanzan 85"
+    ]
+   }
+  }
+ ]
+}

@@ -117,7 +117,20 @@ interface Espera {
   supuestos?: string[];
 }
 interface Turno { hace: Record<string, unknown>; previo?: boolean; espera?: Espera; /** La persona pidió de nuevo lo ya propuesto («muéstrame el mapa otra vez»): puede volver. */ pidePropuesta?: boolean }
-export interface Guion { id: string; titulo: string; turnos: Turno[]; /** El mapa sin nuevos con pie en cuotas (como hoy). */ sinNuevos?: boolean; /** Los análisis que le quedan (la pantalla los manda con cuenta). */ creditos?: number }
+export interface Guion { id: string; titulo: string; turnos: Turno[]; /** El mapa sin nuevos con pie en cuotas (como hoy). */ sinNuevos?: boolean; /** Los análisis que le quedan (la pantalla los manda con cuenta). */ creditos?: number; /** Copias de los de Ñuñoa, para una zona con más de 200 (acotar con los dormitorios). */ clones?: number; /** El tope de rinde de los 3 (con uno muy bajo, Franco no tiene a quién recomendar). */ rindeMaxTres?: number }
+/** Copias de los de Ñuñoa casi en el mismo punto, para que la zona pase de 200 (§20 y los guiones con `clones`). */
+export function clonesDe(U: readonly Candidato[], n: number): Candidato[] {
+  const nu = U.filter((c) => c.id.startsWith("nu-"));
+  return Array.from({ length: n }, (_, i) => ({ ...nu[i % nu.length], id: `zz-${i}`, lat: nu[i % nu.length].lat + ((i % 7) - 3) * 0.00002, lng: nu[i % nu.length].lng + ((i % 5) - 2) * 0.00002 }));
+}
+/** El contexto de un guion: el del tier con lo que el guion pide (sin nuevos, créditos, copias, tope de rinde). */
+export const ctxDeGuion = (g: Guion, ctx: Ctx): Ctx => ({
+  ...ctx,
+  ...(g.sinNuevos ? { nuevos: [] } : {}),
+  ...(g.creditos != null ? { creditos: g.creditos } : {}),
+  ...(g.clones ? { universo: [...ctx.universo, ...clonesDe(ctx.universo, g.clones)] } : {}),
+  ...(g.rindeMaxTres != null ? { rindeMaxTres: g.rindeMaxTres } : {}),
+});
 export const guiones = (): Guion[] => readdirSync(DIR_GUIONES).filter((f) => f.endsWith(".json")).sort().map((f) => JSON.parse(readFileSync(join(DIR_GUIONES, f), "utf8")) as Guion);
 
 /** «$tres:2» → el id del 2 de sus 3 (los ids los elige el código, el guion no los sabe). */
@@ -152,7 +165,11 @@ export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
 }
 
 /** Los cierres que entregan a la pantalla (los 3, el mapa, la hoja, el depto): no necesitan pregunta. Lista cerrada a propósito. */
-const ENTREGAS = new Set(["tres", "tres_sin_tope", "explica_tres", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "seguir_mirando", "despedida"]);
+// ⚠ ACTA 06-dic-2026 (decisión de Fabrizio): «Solo quiero mirar» (o un no a dar el dato) deja el mapa y Franco no vuelve a preguntar:
+// `mapa_libre` y `puerta_datos` entregan el mapa; «¿Cuánto me alcanza?» va como sugerencia.
+// ⚠ ACTA 06-dic-2026 (punto 1): sin a quién recomendar, «¿Cuál me recomiendas?» no se ofrece; `toca_punto` y `sin_recomendado` terminan
+// en «Toca cualquier punto del mapa…», que entrega el mapa igual que `donde_mapa`.
+const ENTREGAS = new Set(["toca_punto", "sin_recomendado", "tres", "tres_sin_tope", "explica_tres", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "seguir_mirando", "despedida", "mapa_libre", "puerta_datos"]);
 /** «1» con el verbo en plural (punto 6): «te alcanzan 1», «hay 1 que convienen», «quedan 1», «convienen 1». */
 export const PLURAL_CON_UNO = /\b(te alcanzan|convienen|quedan|rinden) 1\b|\b1 que (convienen|te alcanzan|rinden)\b/i;
 
@@ -299,7 +316,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
   try {
     const U = universo();
     const ctx: Ctx = { universo: U, uf: UF, tasaPct: TASA, puntoMuertoS: 40, nuevos: nuevos() };
-    const ctxDe = (g: Guion): Ctx => ({ ...ctx, ...(g.sinNuevos ? { nuevos: [] } : {}), ...(g.creditos != null ? { creditos: g.creditos } : {}) });
+    const ctxDe = (g: Guion): Ctx => ctxDeGuion(g, ctx);
 
     // ── §1 · el universo está donde dice ──
     const a = (id: string) => U.find((c) => c.id === id)!;
@@ -334,8 +351,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n, donde, dicho: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · ${k} con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 69) F(`§2 · hay ${gs.length} guiones; son 69 (si sumas uno, súmalo acá y en el encabezado)`);
-    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
+    if (gs.length !== 74) F(`§2 · hay ${gs.length} guiones; son 74 (si sumas uno, súmalo acá y en el encabezado)`);
+    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
     const transcripcion: string[] = [];
@@ -1117,11 +1134,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const h2 = decidir(h1.estado, { tipo: "dice", texto: "cuantos dormitorios tiene este depto?" }, ctx);
       const h3 = decidir(h2.estado, { tipo: "dice", texto: "y cuanto rinde este depto?" }, ctx);
       if (!ps(h3).includes("ya_dicho")) F(`§17 · lo dicho hace dos turnos se repite («${txt(h3)}»)`);
-      // 17i · «solo quiero mirar» con el botón ya a la vista no vuelve a ofrecer lo mismo (dice-no).
-      const eI = (conBoton: boolean) => base({ noAlDato: true, opciones: conBoton ? [{ id: "tope", texto: "Decirme cuáles me alcanzan" }] : [] });
+      // 17i · «solo quiero mirar» ya dicho una vez no vuelve a ofrecer lo mismo (dice-no).
+      // ⚠ ACTA 06-dic-2026 (decisión de Fabrizio): ya no hay botón «Decirme cuáles me alcanzan»; la primera vez Franco dice que, cuando
+      // quiera saber cuáles le alcanzan, le diga, y desde ahí no lo repite («Dale, mira tranquilo.»). «¿Cuánto me alcanza?» va como sugerencia.
+      const eI = (yaDicho: boolean) => base({ noAlDato: true, ofrecido: yaDicho ? { mapa_libre: "si" } : {} } as never);
       const iSin = decidir(eI(false), { tipo: "dice", texto: "no gracias, solo quiero mirar" }, ctx), iCon = decidir(eI(true), { tipo: "dice", texto: "no gracias, solo quiero mirar" }, ctx);
-      if (!/Cuando quieras saber cuáles te alcanzan/.test(txt(iSin))) F(`§17 · sin el botón, «solo quiero mirar» no ofrece decirle cuáles le alcanzan («${txt(iSin)}»)`);
-      if (/Cuando quieras saber cuáles te alcanzan/.test(txt(iCon)) || !iCon.decision.opciones.some((o) => o.id === "tope")) F(`§17 · con el botón a la vista, «solo quiero mirar» vuelve a ofrecer lo mismo o pierde el botón («${txt(iCon)}»)`);
+      if (!/Cuando quieras saber cuáles te alcanzan/.test(txt(iSin))) F(`§17 · la primera vez, «solo quiero mirar» no dice que le avise cuando quiera saber cuáles le alcanzan («${txt(iSin)}»)`);
+      if (/Cuando quieras saber cuáles te alcanzan/.test(txt(iCon)) || iCon.decision.opciones.some((o) => o.id === "tope")) F(`§17 · ya dicho, «solo quiero mirar» vuelve a ofrecer lo mismo o trae un botón («${txt(iCon)}»)`);
       // 17j · «¿cuál es el más barato de esos?» sin sus 3 en pantalla: el más barato del mapa, con las dos puertas (fuera).
       const eJ = base({ peldano: 2, mirando: { ...estadoInicial().mirando, lugar: nunoa } } as never);
       const rJ = decidir(eJ, { tipo: "dice", texto: "ya y cual es el mas barato de esos 53?" }, ctx);
@@ -1390,7 +1409,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // dejar colgando «necesito dos datos.»; después vuelve. Nunca cinco zonas seguidas con solo el conteo.
       const gp = guion18(["Muéstrame Ñuñoa", "y en Providencia?", "y en Ñuñoa?", "y en Providencia?"]);
       const tp = gp.map(txt18);
-      if (!ps(gp[0]).includes("pedir_renta") || ps(gp[1]).includes("pedir_renta") || ps(gp[1]).includes("intro_dos_datos") || !ps(gp[2]).includes("pedir_renta")) F(`§18 · saltando de zona, la pregunta de la renta no vuelve tras un turno callada, o queda «necesito dos datos.» colgando (${tp.join(" / ")})`);
+      // ⚠ ACTA 06-dic-2026 (decisión de Fabrizio): sin tope, la pregunta al mostrar una zona es «¿Te digo cuáles te alcanzan?», no la renta.
+      // La regla no cambia: se calla solo el turno siguiente (quedan sus botones) y vuelve; nunca queda «necesito dos datos.» colgando.
+      const opsAlc = (x: (typeof gp)[number]) => x.decision.opciones.some((o) => o.id === "alcance:mirar");
+      if (!ps(gp[0]).includes("ofrecer_alcance") || ps(gp[1]).includes("ofrecer_alcance") || !opsAlc(gp[1]) || ps(gp[1]).includes("intro_dos_datos") || !ps(gp[2]).includes("ofrecer_alcance")) F(`§18 · saltando de zona, la pregunta de la renta no vuelve tras un turno callada, o queda «necesito dos datos.» colgando (${tp.join(" / ")})`);
       // 18q · lo que aparta al mes (ronda 10, sin-pie): «si aparto 300 lucas al mes, ¿cuánto me demoro?» no es renta ni pie; Franco dice en
       // cuántos meses junta el pie con que le alcanza algo. Y con el pie en cero, «Volvamos» no le vuelve a preguntar cuánto tiene.
       {
@@ -1475,8 +1497,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       };
       const PUERTA = /^(ver|avanzar):/;
       // 20a · regla 1, por tramos: más de 200, acotar (sin tarjetas ni propuesta); 6 a 200, una pregunta; 4 o 5, en el mapa; hasta 3, sus tarjetas.
-      const nu = U.filter((c) => c.id.startsWith("nu-"));
-      const clones = Array.from({ length: 240 }, (_, i) => ({ ...nu[i % nu.length], id: `zz-${i}`, lat: nu[i % nu.length].lat + ((i % 7) - 3) * 0.00002, lng: nu[i % nu.length].lng + ((i % 5) - 2) * 0.00002 }));
+      const clones = clonesDe(U, 240);
       const ctxMuchos: Ctx = { ...ctx, universo: [...U, ...clones] };
       const [, m1] = recorrer(["Muéstrame Ñuñoa", "gano 3 millones, compro solo y tengo 30 millones de pie"], ctxMuchos);
       if (!ps20(m1).includes("acotar") || ps20(m1).some((x) => x.startsWith("proponer_") || x === "pocos" || x === "pocos_mapa") || m1.decision.acciones.some((a) => a.tipo === "tres") || m1.decision.opciones.some((o) => PUERTA.test(o.id))) F(`§20 · con más de 200, Franco no pregunta para acotar (${ps20(m1).join("+")})`);
@@ -1487,6 +1508,55 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const g3 = recorrer(["busco cerca del metro Los Leones, gano 1.800.000 y tengo UF 700 de pie"]);
       const t3 = g3[0].decision.acciones.find((a) => a.tipo === "tres") as { ids: string[] } | undefined;
       if (!ps20(g3[0]).includes("pocos") || !t3 || t3.ids.length !== Number((g3[0].decision.partes.find((x) => x.p === "mostrar_alcanzan") as { d?: { n?: number } } | undefined)?.d?.n) || g3[0].decision.opciones.some((o) => PUERTA.test(o.id))) F(`§20 · con 3 o menos, no muestra todos como tarjetas, o recomienda uno (${ps20(g3[0]).join("+")})`);
+      // 21 · ZONAS SIN TOPE (06-dic-2026, decisión de Fabrizio): cuántos convienen y «¿Te digo cuáles te alcanzan?» · Sí / Solo quiero mirar.
+      //      El sí sigue con la renta; «Solo quiero mirar» deja el mapa y no vuelve a preguntar (ni en otra zona, ni con un botón, ni con los
+      //      3 por el reloj); «¿Cuánto me alcanza?» lo reabre. Con tope no se pregunta.
+      {
+        const a0 = recorrer(["Muéstrame Ñuñoa"]);
+        if (!ps20(a0[0]).includes("ofrecer_alcance") || !/convienen/.test(tx20(a0[0])) || a0[0].decision.opciones.map((o) => o.id).join() !== "si,alcance:mirar") F(`§21 · sin tope, al mostrar una zona no dice cuántos convienen y «¿Te digo cuáles te alcanzan?» con Sí / Solo quiero mirar (${ps20(a0[0]).join("+")}: «${tx20(a0[0])}»)`);
+        const aSi = recorrer(["Muéstrame Ñuñoa", "toca:si"]);
+        if (!ps20(aSi[1]).includes("pedir_renta")) F(`§21 · el «Sí» a «¿Te digo cuáles te alcanzan?» no sigue con la renta (${ps20(aSi[1]).join("+")})`);
+        const aNo = recorrer(["Muéstrame Ñuñoa", "toca:alcance:mirar", "y en Providencia?", "quieto:40", "cuánto me alcanza?"]);
+        if (!ps20(aNo[1]).includes("mapa_libre") || aNo[1].decision.opciones.length) F(`§21 · «Solo quiero mirar» no deja el mapa, o trae botones (${ps20(aNo[1]).join("+")})`);
+        if (!ps20(aNo[2]).includes("mostrar_zona") || ps20(aNo[2]).some((x) => x === "ofrecer_alcance" || x === "pedir_renta" || x === "intro_dos_datos" || x === "donde_mapa" || x.startsWith("proponer_")) || aNo[2].decision.opciones.length) F(`§21 · tras «Solo quiero mirar», otra zona vuelve a preguntar o a empujar al dato (${ps20(aNo[2]).join("+")}: «${tx20(aNo[2])}»)`);
+        if (ps20(aNo[3]).some((x) => x.startsWith("proponer_"))) F(`§21 · tras «Solo quiero mirar», el reloj propone (${ps20(aNo[3]).join("+")})`);
+        if (!ps20(aNo[4]).includes("pedir_renta")) F(`§21 · tras «Solo quiero mirar», «¿cuánto me alcanza?» no reabre la renta (${ps20(aNo[4]).join("+")})`);
+        const aTope = recorrer(["gano 3 millones, compro solo y tengo 30 millones de pie", "Muéstrame Ñuñoa"]);
+        if (aTope.some((r) => ps20(r).includes("ofrecer_alcance"))) F("§21 · con tope, Franco pregunta «¿Te digo cuáles te alcanzan?»");
+      }
+      // 22 · TODO CHIP, TOCADO, RESPONDE LO MISMO QUE ESCRITO (06-dic-2026, encargo de Fabrizio, punto 1: «¿Cuál me recomiendas?» tocado
+      //      respondía «Claro, sigo cuando me digas»). En cada turno de cada guion, cada opción ofrecida se toca y se escribe con su texto:
+      //      las dos dan las mismas partes, acciones, opciones y texto, y lo tocado cumple los invariantes con su texto real. Fuera quedan los
+      //      que maneja la pantalla (abrir el depto, la cuenta, Mis deptos, empezar). Y cada tipo de chip que el código ofrece aparece
+      //      ofrecido en algún guion (un guion por chip).
+      {
+        const PANTALLA = /^(ver:|cuenta:|mis_deptos$|empezar$)/;
+        const ofrecidos = new Set<string>(); const malos22 = new Set<string>(); let tocados = 0;
+        const firma = (d: Decision, turno: number) => `${d.partes.map((x) => x.p).join("+")}|${d.acciones.map((x) => JSON.stringify(x)).join(",")}|${d.opciones.map((o) => o.id).join(",")}|${textoDecision(d, turno)}`;
+        for (const g of guiones()) {
+          const c = ctxDe(g);
+          let pasos: PasoCorrido[] = [];
+          try { pasos = correr(g, c); } catch { continue; }
+          for (const p of pasos) for (const o of p.decision.opciones) {
+            ofrecidos.add(o.id);
+            if (PANTALLA.test(o.id)) continue;
+            tocados++;
+            const a = decidir(p.despues, { tipo: "toca", id: o.id }, c), w = decidir(p.despues, { tipo: "dice", texto: o.texto }, c);
+            if (firma(a.decision, a.estado.turno) !== firma(w.decision, w.estado.turno)) malos22.add(`§22 · ${g.id} «${o.texto}» tocado no responde lo mismo que escrito (${a.decision.partes.map((x) => x.p).join("+")} / ${w.decision.partes.map((x) => x.p).join("+")})`);
+            const vacio = !a.decision.nada && !a.decision.partes.length && !a.decision.acciones.length;
+            const inv = invariantes({ hace: { toca: o.id }, antes: p.despues, despues: a.estado, decision: a.decision, texto: textoDecision(a.decision, a.estado.turno) });
+            if (vacio || inv.length) malos22.add(`§22 · ${g.id} «${o.texto}» tocado: ${vacio ? "no responde nada" : inv[0]}`);
+          }
+        }
+        for (const m of Array.from(malos22)) F(m);
+        if (tocados < 400) F(`§22 · se tocaron ${tocados} chips; el piso es 400 (¿los guiones dejaron de ofrecer opciones?)`);
+        const fuente = leer("src/lib/franco-conversa/base/decidir.ts") + leer("src/lib/franco-conversa/base/estado.ts");
+        const tipos = new Set(Array.from(fuente.matchAll(/id: [`"]([^`"]+)[`"], texto:/g)).map((m) => m[1].replace(/\$\{[^}]+\}.*/, "*")));
+        if (tipos.size < 40) F(`§22 · el censo de chips del código encontró ${tipos.size} tipos; el piso es 40 (¿cambió la forma de escribirlos?)`);
+        const cubierto = (k: string) => (k.endsWith("*") ? Array.from(ofrecidos).some((t) => t.startsWith(k.slice(0, -1))) : ofrecidos.has(k));
+        const sinGuion = Array.from(tipos).filter((k) => !PANTALLA.test(k) && !cubierto(k));
+        if (sinGuion.length) F(`§22 · chips que ningún guion ofrece: ${sinGuion.sort().join(", ")} (súmale un guion a cada uno)`);
+      }
       // 20b · reglas 2 y 5, en todos los guiones: las puertas nunca van pegadas a un conteo, a la pregunta por los 3, al reloj ni a la
       //       recomendación del punto muerto; y esa recomendación, una vez por conversación.
       const DE_LA_ZONA = new Set(["mostrar_zona", "mostrar_alcanzan", "mostrar_alcanzan_alt", "mostrar_filtrado", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "acotar", "proponer_3", "proponer_4"]);
@@ -1574,7 +1644,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 69 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 74 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

@@ -9,14 +9,14 @@
    "espera": {
     "partes": [
      "mostrar_zona",
-     "proponer_3"
+     "ofrecer_alcance"
     ],
     "acciones": [
      "mostrar"
     ],
     "opciones": [
      "si",
-     "tres:mapa"
+     "alcance:mirar"
     ],
     "estado": {
      "peldano": 2,
@@ -35,14 +35,11 @@
    },
    "espera": {
     "partes": [
-     "mostrar_filtrado",
-     "intro_dos_datos",
-     "pedir_renta"
+     "mostrar_filtrado"
     ],
     "acciones": [
      "mostrar"
     ],
-    "campo": "renta",
     "texto": [
      "Quedan 14"
     ]

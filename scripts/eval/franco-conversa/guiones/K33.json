@@ -1,0 +1,37 @@
+{
+ "id": "K33",
+ "titulo": "Chips · «Santiago» es ambiguo: Santiago Centro",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "busco algo en Santiago"
+   },
+   "espera": {
+    "partes": [
+     "santiago_cual"
+    ],
+    "opciones": [
+     "ciudad",
+     "lugar:Santiago"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "toca": "lugar:Santiago"
+   },
+   "espera": {
+    "partes": [
+     "zona_vacia_alternativa"
+    ],
+    "opciones": [
+     "lugar:Ñuñoa",
+     "elegir_mapa"
+    ],
+    "texto": [
+     "En Santiago Centro hoy no hay ninguno que convenga"
+    ]
+   }
+  }
+ ]
+}

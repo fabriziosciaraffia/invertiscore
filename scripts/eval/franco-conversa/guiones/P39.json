@@ -29,9 +29,7 @@
     "no": [
      "guion"
     ],
-    "opciones": [
-     "tope"
-    ]
+    "opciones": []
    }
   },
   {
@@ -46,8 +44,9 @@
      "guion"
     ],
     "modelo": false,
-    "opciones": [
-     "tope"
+    "opciones": [],
+    "texto": [
+     "Dale, mira tranquilo."
     ]
    }
   }

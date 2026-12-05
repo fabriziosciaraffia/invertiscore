@@ -27,7 +27,7 @@ import type { Ficha } from "./ficha";
 import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma, type MotivoHojaCuenta } from "./estado";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./puertas";
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
-import { MIN_PARA_OFRECER_AFINAR, SUPUESTO_TEXTO } from "./supuestos";
+import { SUPUESTO_TEXTO } from "./supuestos";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
 import { alternativa, buscarLugar, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
 
@@ -61,7 +61,7 @@ class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres"]);
+const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "sin_recomendado", "ofrecer_alcance"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -210,6 +210,8 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
     b.di("proponer_2", { n: z.leAlcanzan, donde: dondeDe(z.lugar) });
     abrir(e, b, { tipo: "propuesta", peldano: 2 }, SI_NO("Muéstramelos", "Ahora no"));
   } else if (p === 3) {
+    // Los 3 se ofrecen solo con tope (06-dic-2026, decisión de Fabrizio); sin tope, si los pide, se muestran igual (tres_sin_tope).
+    if (!e.tope) return false;
     // «Los 3» se ofrecen desde 6 (punto 4 del 04-dic-2026): con 5 o menos ya están todos en el mapa y Franco propone el que miraría
     // primero (el respaldo, con su razón). Y la propuesta lleva su razón desde el principio (punto 1): de cuántos salen y qué es cada uno.
     const z = verZona(e, ctx);
@@ -303,7 +305,13 @@ function razonDeRinde(e: EstadoConversacion, ctx: Ctx, deCuantos: string, c: Can
  *  dice su tarjeta; si no, queda como su tarjeta. */
 function recomendar(e: EstadoConversacion, b: B, ctx: Ctx): void {
   const r = recomendado(e, ctx);
-  if (!r) { sinNinguno(e, b, ctx); return; }
+  // Sin recomendado y con deptos a la vista (06-dic-2026, encargo de Fabrizio, punto 1: el chip respondía «Claro, sigo cuando me digas»):
+  // ninguno tiene un arriendo de fiar bajo el tope de rinde de los 3, así que Franco no elige uno y dice por qué, con el paso siguiente.
+  if (!r) {
+    const n = verZona(e, ctx).mostrados.filter((x) => !rechazado(e, x.id)).length;
+    if (n > 0) { b.di("sin_recomendado", { n }); abrir(e, b, null); return; }
+    sinNinguno(e, b, ctx); return;
+  }
   if (r.n != null) { hablarDeTres(e, b, ctx, { criterio: "recomienda" }); return; }
   const c = r.c;
   e.mirando.tres = [c.id]; e.mirando.porQue = {};
@@ -415,6 +423,9 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
   if ((e.mirando.firmados?.length ?? 0) > 0 && e.propuestas[5] === "si") { b.di("tras_firma"); abrir(e, b, null, OPC_TRAS_FIRMA); return; }
   const z = verZona(e, ctx);
   const filtro = Object.keys(z.filtro).length > 0;
+  // «Solo quiero mirar» (06-dic-2026, decisión de Fabrizio): la zona nueva se muestra sin volver a preguntar ni empujar al dato; el paso es
+  // tocar un punto. Lo fija el tier FRANCO-BASE (§18p).
+  if (!e.tope && e.noAlDato && z.lugar && z.convienen > 0) { b.di("toca_punto"); abrir(e, b, null); return; }
   if (e.tope) {
     const n = z.leAlcanzan ?? 0;
     if (n > 0) {
@@ -477,20 +488,25 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
   // «Prefiero no decirlo» y después «solo quiero ver el mapa» (clientes simulados, ronda 5): el guion volvía a pedir la renta. Un no al dato
   // vale también en el guion: el mapa, y el botón para cuando quiera.
   // Ronda 7 (dice-no): con el botón ya a la vista, «solo quiero mirar» no vuelve a ofrecer lo mismo.
-  if (!e.tope && e.noAlDato) { if (!b.partes.length) b.di("mapa_libre", { yaOfrecido: e.opciones.some((o) => o.id === "tope") }); abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]); return; }
+  // Sin el botón «Decirme cuáles me alcanzan» (06-dic-2026, decisión de Fabrizio: «Solo quiero mirar» no vuelve a preguntar; «¿Cuánto me
+  // alcanza?» va como sugerencia, y las sugerencias no salen con botones a la vista).
+  if (!e.tope && e.noAlDato) { if (!b.partes.length) b.di("mapa_libre", { yaOfrecido: e.ofrecido?.mapa_libre === "si" }); if (b.partes.some((x) => x.p === "mapa_libre")) e.ofrecido = { ...(e.ofrecido ?? {}), mapa_libre: "si" }; abrir(e, b, null); return; }
   if (e.modo === "guion") { pasoGuion(e, b, ctx); return; }
   // Ya le mostró algo (aunque sea todo el mapa): esa es la vista.
   const vista = hayVista(e) || e.peldano >= 2;
   const z = vista ? verZona(e, ctx) : null;
   if (!e.tope) {
-    if (e.noAlDato) { abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]); return; }
-    const sinPerfil = !Object.keys(e.perfil).length;
-    // Sin tope también vale la regla 1 de la segunda pasada (05-dic-2026, revisión del preview): al mostrar una zona, la única pregunta es
-    // la de los 3 (o acotar con más de 200), no «¿Buscas algo en especial?». Mismas condiciones que tenía esa pregunta; las zonas que
-    // piden la renta al mostrarse siguen igual (§18). Una vez; después siguen los datos.
-    if (z && sinPerfil && !e.afinarOfrecido && !z.filtro.dormitorios?.length && z.convienen > MIN_PARA_OFRECER_AFINAR && dormitoriosParaAfinar(z).length) {
-      e.afinarOfrecido = true;
-      if (pasoTrasMostrar(e, b, ctx, z)) return;
+    if (e.noAlDato) { abrir(e, b, null); return; }
+    // AL MOSTRAR UNA ZONA SIN TOPE (06-dic-2026, decisión de Fabrizio): cuántos convienen y «¿Te digo cuáles te alcanzan?» · Sí / Solo
+    // quiero mirar. Reemplaza la pregunta de los 3 sin tope y la de dormitorios como primera pregunta. El «sí» sigue con la renta y el pie;
+    // «Solo quiero mirar» deja el mapa y no vuelve a preguntar. Ya dicho que sí, la zona nueva sigue con la renta (§18). Lo fija el tier
+    // FRANCO-BASE (§21).
+    if (z && z.convienen > 0 && e.ofrecido?.alcance !== "si" && b.partes.some((x) => x.p.startsWith("mostrar"))) {
+      e.ofrecido = { ...(e.ofrecido ?? {}), alcance: "abierta" };
+      // Saltando de zona en zona (§18p): la pregunta hecha el turno anterior no se repite; quedan sus botones y vuelve en el siguiente.
+      if (e.alcanceEn !== e.turno - 1) { b.di("ofrecer_alcance"); e.alcanceEn = e.turno; }
+      abrir(e, b, { tipo: "alcance" }, [{ id: "si", texto: "Sí", valor: "si" }, { id: "alcance:mirar", texto: "Solo quiero mirar" }]);
+      return;
     }
     // Con preaprobación basta el monto (Familia 2, decisión de Fabrizio): no se pide la renta; el pie que necesita y si lo tiene.
     const pre = valorDe<number>(e, "preaprobadoUF");
@@ -647,6 +663,8 @@ function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
 // ── Aplicar lo que dijo ──────────────────────────────────────────────────────
 function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "dicho" | "opcion") {
   const d = c.datos;
+  // Dar la renta o el pie después de «Solo quiero mirar» es pedirlo (06-dic-2026): Franco sigue con lo que falta.
+  if (d && (d.renta != null || d.pieUF != null)) e.noAlDato = false;
   const acuses: Array<[IdPlantilla, Record<string, unknown>?]> = [];
   // Todas las correcciones del turno en un solo acuse (ronda 7, 05-dic-2026: «ella gana 1,2 no 1,5. yo gano 2» cambiaba las dos rentas y
   // Franco decía solo la suya; la persona volvía a preguntar por la de ella).
@@ -707,6 +725,15 @@ function cualDepto(e: EstadoConversacion, b: B, ctx: Ctx, q: { tipo: "n" | "porq
   b.di("cual_depto", { tipo: q.tipo, total: n });
   abrir(e, b, null, n > 0 ? [{ id: "recomienda", texto: "¿Cuál me recomiendas?" }] : []);
 }
+/** «¿Te digo cuáles te alcanzan?»: el sí sigue con la renta y el pie; «Solo quiero mirar» deja el mapa y Franco no vuelve a preguntar. */
+function alcance(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean): void {
+  e.ofrecido = { ...(e.ofrecido ?? {}), alcance: si ? "si" : "no" };
+  abrir(e, b, null);
+  if (si) { pasoLibre(e, b, ctx, false); return; }
+  e.noAlDato = true; e.calla = true;
+  b.di("mapa_libre", { yaOfrecido: false });
+  e.ofrecido = { ...(e.ofrecido ?? {}), mapa_libre: "si" };
+}
 function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   const pa = e.preguntaAbierta;
   if (!pa) { const n0 = b.partes.length; pasoLibre(e, b, ctx, false); if (si && !b.partes.slice(n0).some((x) => PASO.has(x.p))) cualDepto(e, b, ctx, { tipo: "ver" }); return; }
@@ -721,6 +748,7 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
     if (pa.peldano === 4) { tocaVer(e, b, ctx, (pa as { id?: string }).id ?? e.mirando.tres[0]); return; }
     if (pa.peldano === 5) { const id = pa.id ?? e.mirando.deptoAbierto; if (id) { avanzar(e, b, ctx, { id, nuevo: false }); return; } }
   }
+  if (pa.tipo === "alcance") { alcance(e, b, ctx, si); return; }
   if (pa.tipo === "alternativa") {
     if (si) { irALugar(e, pa.lugar, "opcion"); abrir(e, b, null); mostrar(e, b, ctx, { alternativa: !!e.tope }); pasoLibre(e, b, ctx, false); return; }
     e.calla = true; abrir(e, b, null); b.di("puerta_propuesta"); return;
@@ -759,7 +787,8 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   if (pa.tipo === "dato" && !si) {
     e.noAlDato = true;
     b.di("puerta_datos", { lugar: e.mirando.lugar?.nombre ?? null });
-    abrir(e, b, null, [{ id: "tope", texto: "Decirme cuáles me alcanzan" }]);
+    e.ofrecido = { ...(e.ofrecido ?? {}), mapa_libre: "si" }; // ya dijo «cuando quieras saber cuáles te alcanzan»: no lo repite
+    abrir(e, b, null); // sin el botón: «¿Cuánto me alcanza?» va como sugerencia (06-dic-2026)
     return;
   }
   pasoLibre(e, b, ctx, false);
@@ -1004,6 +1033,7 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   if (id === "ciudad") { salirDeZona(e, b, ctx, {} as Clasificacion); return; }
   // «Verlos todos en el mapa» (revisión visual del 05-dic-2026): «Claro, sigo cuando me digas.» no decía qué hacer con el mapa.
   if (tipo === "tres" && a === "mapa") { e.propuestas[3] = "no"; e.calla = true; abrir(e, b, null); mostrar(e, b, ctx); b.di("seguir_mirando"); return; }
+  if (id === "alcance:mirar") { alcance(e, b, ctx, false); return; }
   // «¿Cuál me recomiendas?» (segunda pasada, regla 2): lo pidió.
   if (id === "recomienda") { abrir(e, b, null); recomendar(e, b, ctx); return; }
   if (tipo === "nuevos") {
@@ -1511,6 +1541,8 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   unConteo(b, e.turno);
   noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));
   opcionesDelMensaje(e, b, ctx);
+  // «¿Cuál me recomiendas?» solo se ofrece si Franco tiene a quién recomendar (06-dic-2026, punto 1). Lo fija el tier FRANCO-BASE (§21).
+  if (b.opciones.some((o) => o.id === "recomienda") && !recomendado(e, ctx)) b.opciones = b.opciones.filter((o) => o.id !== "recomienda");
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.
   if (ev.tipo === "dice" && b.partes.length === 0 && b.opciones.length > 0) b.di("retomar_corto");
   // Las cifras que Franco dijo en este turno (Familia 4): con ellas, «UF 756 entonces» es un acuse. Las del modelo no cuentan.

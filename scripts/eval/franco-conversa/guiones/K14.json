@@ -19,9 +19,7 @@
     "quieto": 40
    },
    "espera": {
-    "partes": [
-     "proponer_3"
-    ]
+    "nada": true
    }
   },
   {
@@ -30,14 +28,14 @@
    },
    "espera": {
     "partes": [
-     "puerta_propuesta"
+     "mapa_libre"
     ],
     "no": [
      "ofrecer_aviso"
     ],
-    "estado": {
-     "propuestas.3": "no"
-    }
+    "texto": [
+     "Dale, mira tranquilo."
+    ]
    }
   },
   {

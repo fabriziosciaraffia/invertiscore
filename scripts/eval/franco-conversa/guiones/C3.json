@@ -1,6 +1,6 @@
 {
  "id": "C3",
- "titulo": "Responde, pide ver algo en la misma frase y sigue por su cuenta: sin «Volvamos», no fuerza las preguntas, propone una vez al quedarse quieta",
+ "titulo": "Responde, pide ver algo en la misma frase y sigue por su cuenta: sin «Volvamos», no fuerza las preguntas, calla al quedarse quieta (sin tope no propone los 3) y, si los pide, se los muestra",
  "turnos": [
   {
    "hace": {
@@ -22,8 +22,7 @@
     "partes": [
      "acuse_tipo_renta",
      "mostrar_zona_precio",
-     "intro_dos_datos",
-     "pedir_renta"
+     "ofrecer_alcance"
     ],
     "no": [
      "reencauce",
@@ -51,16 +50,14 @@
    },
    "espera": {
     "partes": [
-     "puerta_datos"
+     "mapa_libre"
     ],
-    "opciones": [
-     "tope"
-    ],
+    "opciones": [],
     "estado": {
      "noAlDato": true
     },
     "texto": [
-     "Bueno, te dejo Ñuñoa en el mapa."
+     "Cuando quieras saber cuáles te alcanzan, me dices."
     ]
    }
   },
@@ -70,9 +67,7 @@
    },
    "espera": {
     "nada": true,
-    "opciones": [
-     "tope"
-    ]
+    "opciones": []
    }
   },
   {
@@ -88,20 +83,12 @@
     "quieto": 40
    },
    "espera": {
-    "partes": [
-     "proponer_3"
-    ],
-    "estado": {
-     "propuestas.3": "abierta"
-    },
-    "texto": [
-     "en Ñuñoa"
-    ]
+    "nada": true
    }
   },
   {
    "hace": {
-    "dice": "Ya"
+    "dice": "muéstrame los 3"
    },
    "espera": {
     "partes": [

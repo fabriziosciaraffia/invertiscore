@@ -10,8 +10,7 @@
     "partes": [
      "mostrar_zona",
      "una_zona",
-     "intro_dos_datos",
-     "pedir_renta"
+     "ofrecer_alcance"
     ],
     "modelo": false,
     "acciones": [
@@ -21,9 +20,10 @@
      "Todavía no muestro dos zonas a la vez"
     ],
     "opciones": [
+     "si",
+     "alcance:mirar",
      "lugar:Ñuñoa"
-    ],
-    "campo": "renta"
+    ]
    }
   }
  ]

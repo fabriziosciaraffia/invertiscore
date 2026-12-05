@@ -9,8 +9,7 @@
    "espera": {
     "partes": [
      "mostrar_zona",
-     "intro_dos_datos",
-     "pedir_renta"
+     "ofrecer_alcance"
     ],
     "texto": [
      "Cerca de Manquehue hay 14 de 2 dormitorios que convienen."
