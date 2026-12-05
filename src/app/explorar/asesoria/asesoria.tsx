@@ -143,6 +143,9 @@ export function Asesoria(p: {
   const [queCambiamos, setQueCambiamos] = useState(false);
   const [calculo, setCalculo] = useState(false);
   const [tres, setTres] = useState<string[] | null>(null);
+  /** Franco mostró el mapa sin sus 3 («Verlos todos en el mapa», revisión visual del 05-dic-2026): la vista sale de los 3 y «Ver el
+   *  mapa» no la reabre (los puntos se pueden tocar); los 3 siguen a un toque con «volver a tus 3». */
+  const [fueraTres, setFueraTres] = useState(false);
   const [pidiendoTres, setPidiendoTres] = useState(false);
   const [activo, setActivo] = useState(0);
   // LA BASE DE LA CONVERSACIÓN (parte 2): la vista que armó Franco sobre el mapa (mostrar no cambia su perfil) y lo que está escribiendo.
@@ -658,6 +661,7 @@ export function Asesoria(p: {
       capture(EVENTOS_ASESORIA.deptos, propsBase(prueba, { n: ids.length }));
       if (!ids.length) { sumar([{ ancla, pos: "antes", quien: "franco", texto: K.cierre.sinTres }]); return; }
       setTres(ids);
+      setFueraTres(false);
       setActivo(0);
       cambiar((x) => ({ ...x, vista: "tres" }));
     } catch {
@@ -719,7 +723,7 @@ export function Asesoria(p: {
       if (c.tipo === "mostrar") { setVistaFranco(c); if (!esPC) pliega = conTarjeta || abrirParaLeer ? null : "mapa"; }
       // Los 3 se ven en la vista «tres»: en el teléfono, las tarjetas sobre el mapa, y la respuesta ENTERA en la barra de encima (las
       // tarjetas son la respuesta: abrir el chat las taparía); en el computador, dentro del panel (como pedirTres).
-      else if (c.tipo === "tres") { setTres(c.ids); setActivo(0); pliega = "tres"; if (esPC) cambiar((x) => ({ ...x, vista: "tres" })); }
+      else if (c.tipo === "tres") { setTres(c.ids); setActivo(0); setFueraTres(false); pliega = "tres"; if (esPC) cambiar((x) => ({ ...x, vista: "tres" })); }
       // «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «← Volver al mapa».
       else if (c.tipo === "volver") { setVistaFranco(null); if (!esPC) pliega = abrirParaLeer ? null : "mapa"; }
       // Uno de sus 3 queda activo, con su «Ver este depto» a la vista (abrirlo lo toca la persona, punto 7).
@@ -734,6 +738,12 @@ export function Asesoria(p: {
         const pin = pinesTres[0] ?? deVista;
         if (pin && e) p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado), motivo: "aviso" });
       }
+    }
+    // Mostró el mapa sin volver a mostrar los 3: la vista sale de los 3 (si no, la tira tapa el mapa y los puntos no se tocan).
+    if (acciones.some((c) => c.tipo === "mostrar") && !acciones.some((c) => c.tipo === "tres") && (tres?.length ?? 0) > 0) {
+      setFueraTres(true);
+      if (pliega === "tres") pliega = "mapa";
+      cambiar((x) => (x.vista === "tres" ? { ...x, vista: "mapa" } : x));
     }
     // El estado ya no tiene sus 3 (cambió de zona, 05-dic-2026): los números salen del mapa y la vista vuelve a la zona.
     if (!estado.mirando.tres.length && !acciones.some((c) => c.tipo === "tres") && (tres?.length ?? 0) > 0) {
@@ -823,7 +833,7 @@ export function Asesoria(p: {
   const partirYEmpezar = () => { partir(); if (conversa) cv.empezarSiVacia({ creditos: p.sinCuenta ? null : p.creditos ?? null }); };
   const cerrarEntrada = () => { cambiar(() => ({ ...ESTADO_INICIAL, cerrada: true })); capture(EVENTOS_ASESORIA.cerrada, propsBase(prueba, { paso: "burbuja" })); };
   const retomar = () => { cambiar((x) => ({ ...x, cerrada: false, sinFiltro: false, vista: "chat" })); capture(EVENTOS_ASESORIA.retomada, propsBase(prueba, { paso: e?.paso ?? "gancho" })); };
-  const plegar = () => cambiar((x) => ({ ...x, vista: tres ? "tres" : "mapa" }));
+  const plegar = () => cambiar((x) => ({ ...x, vista: tres && !fueraTres ? "tres" : "mapa" }));
   const abrirChat = () => cambiar((x) => ({ ...x, vista: "chat" }));
   // Con el chat plegado (v2.2, punto 3): tocar la barra fuera de sus botones y campos lo abre.
   const tocarBarra = (ev: React.MouseEvent) => { if (!(ev.target as HTMLElement).closest("button, input, a, form")) abrirChat(); };
@@ -1105,7 +1115,7 @@ export function Asesoria(p: {
           <CabPlegada alAbrir={abrirChat} />
           <div className="as-barra-linea"><p>{linea}</p></div>
           {enCierre && modo !== "fuera" && (ofrecer ? <FilaOpciones ops={[{ id: "tres", texto: K.cierre.tres }]} primeraNegra alElegir={() => void pedirTres()} />
-            : tres && pinesTres.length ? <FilaOpciones ops={[{ id: "ver-tres", texto: VISTA_COPY.volverTres }]} primeraNegra={false} alElegir={() => cambiar((x) => ({ ...x, vista: "tres" }))} /> : null)}
+            : tres && pinesTres.length ? <FilaOpciones ops={[{ id: "ver-tres", texto: VISTA_COPY.volverTres }]} primeraNegra={false} alElegir={() => { setFueraTres(false); cambiar((x) => ({ ...x, vista: "tres" })); }} /> : null)}
           {enCierre && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
         </div>
       );

@@ -612,7 +612,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const as = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
     const aplicar = cuerpoDe(as, "const aplicarAcciones = (");
     if (!/const conTarjeta = acciones\.some\(\(c\) => c\.tipo === "tarjeta_tope"\);/.test(aplicar) || !/pliega = conTarjeta \|\| abrirParaLeer \? null : "mapa"/.test(aplicar) || !/else if \(abrirParaLeer \|\| conTarjeta\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "chat" \}\)\)/.test(aplicar)) F("§8 · en el teléfono, la tarjeta del tope queda escondida detrás del mapa");
-    if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); pliega = "tres"; if \(esPC\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar) || !/if \(pliega\) \{ cerrarTeclado\(\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: pliega! \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
+    if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); setFueraTres\(false\); pliega = "tres"; if \(esPC\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar) || !/if \(pliega\) \{ cerrarTeclado\(\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: pliega! \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
     if (!/\{x\.id === idConTres && panelTres\}/.test(as) || !/\{!\(conversa && idConTres != null\) && panelTres\}/.test(as)) F("§8 · en el computador, los 3 no van después del mensaje que los trajo (lo que Franco dice después queda escondido arriba)");
     const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> =>");
     if (!/const conTres = d\.acciones\.some\(\(a\) => a\.tipo === "tres"\);/.test(cliConv)) F("§8 · la pantalla no marca el mensaje que trajo los 3");
@@ -1355,6 +1355,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!/style=\{abajo > 0 \? \{ bottom: abajo \} : undefined\}/.test(pinSrc.slice(pinSrc.indexOf('className="ex-tarjeta-wrap"') - 60, pinSrc.indexOf('className="ex-tarjeta-wrap"') + 200))
         || !/abajo=\{filtroAsesoria \? aireAsesoria\?\.abajo \?\? 0 : 0\}/.test(iTp < 0 ? "" : cliSrc.slice(iTp, cliSrc.indexOf("/>", iTp)))
         || !/alTapar=\{setAireAsesoria\}/.test(cliSrc)) F("§18 · en el teléfono la tarjeta del mapa no sube sobre la barra de Franco");
+      // 18w · «Verlos todos en el mapa» (revisión visual del 05-dic-2026): Franco muestra el mapa sin sus 3 y la tira de los 3 seguía encima,
+      // con los puntos sin poder tocarse. Mostrar sin «tres» saca la vista de los 3, y «Ver el mapa» no la reabre.
+      const iAp = asSrc.indexOf("const aplicarAcciones ="), aplicar = iAp < 0 ? "" : asSrc.slice(iAp, asSrc.indexOf("const volverDeVistaFranco", iAp));
+      if (!/if \(acciones\.some\(\(c\) => c\.tipo === "mostrar"\) && !acciones\.some\(\(c\) => c\.tipo === "tres"\) && \(tres\?\.length \?\? 0\) > 0\) \{\s*setFueraTres\(true\);\s*if \(pliega === "tres"\) pliega = "mapa";\s*cambiar\(\(x\) => \(x\.vista === "tres" \? \{ \.\.\.x, vista: "mapa" \} : x\)\);/.test(aplicar)
+        || !/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: tres && !fueraTres \? "tres" : "mapa" \}\)\);/.test(asSrc)) F("§18 · «Verlos todos en el mapa» deja la tira de los 3 encima del mapa");
       // 18o · sin pie y sin nuevos: no promete nuevos, dice con cuánto pie le alcanza un usado y, sin cuenta, ofrece avisarle (pide cuenta).
       const sinPie18 = (cuenta: boolean) => {
         const ctxSN = { ...ctx, nuevos: [] }; let eo = estadoInicial({ cuenta }); let opso: Array<{ id: string; texto: string }> = [];
