@@ -1,6 +1,6 @@
 {
  "id": "P1",
- "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece verlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Quieres ver el de Pedro de Valdivia?», sin repetir el conteo",
+ "titulo": "El punto muerto real (pasada del 03-dic): Providencia, que se paguen solos, renta y pie en una frase; le alcanza 1 y Franco ofrece verlo o quitar el filtro; el reloj no repite; quitar el filtro; y una duda después: solo «¿Quieres ver el de Pedro de Valdivia?», sin repetir el conteo · Las opciones son del último mensaje y de su depto (05-dic-2026, pasada de Fabrizio, punto 1): tras una respuesta sobre otra cosa, los botones del depto van con «¿Seguimos con …?».",
  "turnos": [
   {
    "hace": {
@@ -77,7 +77,8 @@
    },
    "espera": {
     "partes": [
-     "duda"
+     "duda",
+     "retomar_depto"
     ],
     "modelo": true,
     "opciones": [

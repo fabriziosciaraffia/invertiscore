@@ -1,6 +1,6 @@
 {
  "id": "P4",
- "titulo": "Una duda en medio de la propuesta: el modelo responde y el código vuelve a la pregunta abierta, sin «Volvamos»",
+ "titulo": "Una duda en medio de la propuesta: el modelo responde y el código vuelve a la pregunta abierta, sin «Volvamos» · Las opciones son del último mensaje y de su depto (05-dic-2026, pasada de Fabrizio, punto 1): tras una respuesta sobre otra cosa, los botones del depto van con «¿Seguimos con …?».",
  "turnos": [
   {
    "hace": {
@@ -40,7 +40,8 @@
    },
    "espera": {
     "partes": [
-     "duda"
+     "duda",
+     "retomar_depto"
     ],
     "modelo": true,
     "opciones": [

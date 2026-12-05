@@ -1,6 +1,6 @@
 {
  "id": "KJb",
- "titulo": "Con contrato le alcanza justo y confirma contrato: el tope no cambia y sigue",
+ "titulo": "Con contrato le alcanza justo y confirma contrato: el tope no cambia y sigue · Las opciones son del último mensaje y de su depto (05-dic-2026, pasada de Fabrizio, punto 1): tras una respuesta sobre otra cosa, los botones del depto van con «¿Seguimos con …?».",
  "turnos": [
   {
    "hace": {
@@ -32,7 +32,8 @@
    },
    "espera": {
     "partes": [
-     "acuse_tipo_renta"
+     "acuse_tipo_renta",
+     "retomar_depto"
     ],
     "no": [
      "tarjeta_afinado",

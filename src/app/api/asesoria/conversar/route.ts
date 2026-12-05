@@ -110,7 +110,7 @@ export async function POST(request: Request) {
     const res = await contestarDuda({
       cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: parteDuda.pregunta, signal: corte.signal,
       plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300,
-      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, antes: francoDe(b.franco) }),
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, antes: francoDe(b.franco), escrito: ev.tipo === "dice" ? ev.texto : undefined }),
     });
     await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: res.clave, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? parteDuda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
     // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.

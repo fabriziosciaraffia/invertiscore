@@ -29,16 +29,16 @@
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Candidato, PlazoMascara } from "../../../src/lib/asesoria/aporte";
-import { distanciaM } from "../../../src/lib/asesoria/tres";
+import { distanciaM, M_POR_GRADO } from "../../../src/lib/asesoria/tres";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { creditoPorRentaRegla, topesDeCompra, piePctDe, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
-import { decidir, clavePropuesta, claveDePregunta, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
-import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
-import { miles, PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, resumenDeConversacion, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
+import { decidir, dividendoDe, clavePropuesta, claveDePregunta, OPCION_DE_DEPTO, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
+import { estadoInicial, tiene, valorDe, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
+import { miles, pct, PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, resumenDeConversacion, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
-import { buscarLugar, dormitoriosParaAfinar, etiquetaZona, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
+import { alternativa, buscarLugar, cercanas, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, RADIO_ESTACION_M } from "../../../src/lib/franco-conversa/base/zona";
 import { capRate } from "../../../src/lib/asesoria/tres";
 import { armarRespuesta, estadoValido, eventoValido, mensajesDe, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
 import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
@@ -49,7 +49,7 @@ import { ESQUEMA_FICHA, MODELO_LECTOR, REGLAS_LECTOR, paramsLector } from "../..
 import { validarComando } from "../../../src/lib/franco-conversa/base/comandos";
 import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franco-conversa/base/supuestos";
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
-import { RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
+import { EVENTOS_CON_PUNTOS, RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
 import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
 import { sinPreguntaPendiente, sinTecladoSinToque, type MensajeHilo } from "../../../src/app/explorar/asesoria/conversacion";
 import { anotarAbrio, anotarFirmo, borrarAbrio, borrarFirmo, CLAVE_ABRIO, CLAVE_CONVERSACION, CLAVE_FIRMO, leerAbrio, leerFirmo } from "../../../src/app/explorar/asesoria/abrio";
@@ -372,7 +372,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       });
       // El modelo, solo donde hay una duda: una llamada en C2 y una en K20 (las dudas), cero en el resto.
       const llamadas = pasos.filter((p) => p.decision.modelo).length;
-      if (llamadas !== (({ C2: 1, K20: 1, P1: 1, P4: 1, P9: 1, P21: 3, P24: 2 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
+      if (llamadas !== (({ C2: 1, K20: 1, P1: 1, P4: 1, P9: 1, P21: 2, P24: 2 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
     }
     if (turnosChequeados < 60) F(`§2 · solo ${turnosChequeados} turnos con espera`);
     // C1 y C6: el tope afinado es el estimado con los mismos supuestos (34 años = 30 años de plazo, sin deudas).
@@ -974,7 +974,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const r13d = decidir({ ...estadoInicial(), modo: "libre" }, { tipo: "dice", texto: "ya, y UF 450 son como cuanto en pesos?" }, ctx);
       if (!r13d.estado.ufDichas?.includes(450)) F("§13 · las UF que Franco dijo no quedan en el estado para «¿y eso en pesos?»");
       if (!/- La UF de hoy: \$[\d.]+ \(para pasar UF a pesos, se multiplica por ella\)\./.test(variableDuda({ e: e13, despues: "", pregunta: "x", uf: UF }))) F("§13 · la duda no recibe la UF de hoy");
-      if (!/variableDuda\(\{.*, uf: ctx\.uf(?:, antes: francoDe\(b\.franco\))? \}\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/variableDuda\(\{.*, uf: p\.ctx\.uf(?:, antes: ultimoFranco)? \}\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§13 · la ruta o el simulador no le pasan la UF de hoy a la duda");
+      if (!/variableDuda\(\{.*, uf: ctx\.uf(?:, antes: francoDe\(b\.franco\))?(?:, escrito: ev\.tipo === "dice" \? ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/variableDuda\(\{.*, uf: p\.ctx\.uf(?:, antes: ultimoFranco)?(?:, escrito: p\.ev\.tipo === "dice" \? p\.ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§13 · la ruta o el simulador no le pasan la UF de hoy a la duda");
     }
     // 14 · EL CONTEO CERCA DE UN METRO ES EL DEL MAPA (05-dic-2026; rondas 4 y 5: «cerca de Tobalaba convienen 4» con 3 en el mapa y
     // «convienen 12» con 0). Con tope, preguntar por una zona decía los que convienen sin tope. Barrido: lugares × topes × dormitorios.
@@ -1228,8 +1228,203 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!/a favor/.test(textoDe({ p: "depto_datos", d: { ref: "el 1", flujo: 75_179 } } as never, 1)) || !/de tu bolsillo/.test(textoDe({ p: "depto_datos", d: { ref: "el 1", flujo: -75_179 } } as never, 1))) F("§17 · lo que queda al mes no dice si sobra o si lo pone él");
       // 17ae · el filtro de lo que rinde dice que es en bruto (ronda 9, experto: «4.284 que rinden más de 5 %» respondió a un cap rate neto).
       if (!/rinden más de 5 % en bruto/.test(etiquetaZona(null, { rindeMin: 5 }))) F(`§17 · el filtro de lo que rinde no dice «en bruto» («${etiquetaZona(null, { rindeMin: 5 })}»)`);
+      // Ronda 11 (experto): la duda recibe el mensaje entero cuando la parte que salió como duda no lo es entero.
+      const vEsc = variableDuda({ e: base({}), despues: "", pregunta: "no me respondes. un número", escrito: "no me respondes. te lo pido directo: cap rate neto en Ñuñoa. un número" });
+      if (!/SU MENSAJE ENTERO[^\n]*«no me respondes\. te lo pido directo: cap rate neto en Ñuñoa\. un número»/.test(vEsc) || /SU MENSAJE ENTERO/.test(variableDuda({ e: base({}), despues: "", pregunta: "x", escrito: "x" }))) F("§17 · la duda no recibe el mensaje entero de la persona");
+      const rutaEsc = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
+      if (!/variableDuda\(\{[^}]*escrito: ev\.tipo === "dice" \? ev\.texto : undefined \}\)/.test(rutaEsc)) F("§17 · la ruta no le pasa a la duda el mensaje entero");
       if (!/LO QUE FRANCO YA DIJO[^\n]*\n- «hola»/.test(variableDuda({ e: base({}), despues: "", pregunta: "x", antes: ["hola"] }))) F("§17 · la duda no recibe lo que Franco ya dijo");
       if (!/antes: francoDe\(b\.franco\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/antes: ultimoFranco/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§17 · la ruta o el simulador no le pasan a la duda lo que Franco ya dijo");
+    }
+    // 18 · PASADA DE FABRIZIO CON EL LECTOR (05-dic-2026): el estado no se pega, el radio es uno solo y la zona cercana es la más cercana.
+    {
+      const ps = (r: ReturnType<typeof decidir>) => r.decision.partes.map((x) => x.p);
+      const base18 = (x: Partial<EstadoConversacion>): EstadoConversacion => ({ ...estadoInicial(), modo: "libre", ...x });
+      // 18a · las opciones son del último mensaje y de su depto: tras «UF 200 en pesos» los botones del depto van con la línea que lo
+      //       nombra; al cambiar de zona la vista de los 3 se cierra y el depto de los botones es de la zona nueva.
+      let eP = estadoInicial();
+      const pasosP = ["Muéstrame Ñuñoa", "gano 3.000.000 y tengo 40 millones de pie", "toca:si", "toca:si", "y UF 200 cuanto es en pesos?", "muéstrame Providencia"];
+      const rsP = pasosP.map((x) => { const r = decidir(eP, x.startsWith("toca:") ? { tipo: "toca", id: x.slice(5) } : { tipo: "dice", texto: x }, ctx); eP = r.estado; return r; });
+      const [rTres, rUno, rPesos, rProv] = [rsP[2], rsP[3], rsP[4], rsP[5]];
+      if (!rTres.estado.mirando.tres.length || !rUno.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id))) F(`§18 · el escenario de 18a ya no muestra los 3 y un depto con sus puertas (${ps(rTres).join("+")} / ${ps(rUno).join("+")}): cambia los pasos`);
+      else {
+        if (!ps(rPesos).includes("tema_pesos")) F(`§18 · la frase de prueba de 18a ya no contesta pesos (${ps(rPesos).join("+")}): cambia la frase`);
+        else if (rPesos.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id)) && !ps(rPesos).includes("retomar_depto")) F(`§18 · tras «UF 200 en pesos» quedan los botones del depto sin una línea que lo nombre (${ps(rPesos).join("+")})`);
+        if (rProv.estado.mirando.lugar?.nombre !== "Providencia" || rProv.estado.mirando.tres.length) F(`§18 · al cambiar de zona, la vista de los 3 no se cierra (lugar ${rProv.estado.mirando.lugar?.nombre}, tres ${rProv.estado.mirando.tres.length})`);
+        const idProv = rProv.decision.opciones.map((o) => o.id).find((id) => OPCION_DE_DEPTO.test(id))?.replace(OPCION_DE_DEPTO, "");
+        if (idProv && !enLugar(U.find((c) => c.id === idProv)!, rProv.estado.mirando.lugar!)) F(`§18 · tras cambiar a Providencia quedan los botones de un depto de otra zona (${idProv})`);
+      }
+      // 18b · la pantalla obedece: sin 3 en el estado, los números salen del mapa (asesoria.tsx › aplicarAcciones).
+      const apl = cuerpoDe(sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx")), "const aplicarAcciones =");
+      if (!/if \(!estado\.mirando\.tres\.length && !acciones\.some\(\(c\) => c\.tipo === "tres"\) && \(tres\?\.length \?\? 0\) > 0\) \{\s*setTres\(null\);/.test(apl)) F("§18 · la pantalla no cierra los 3 cuando el estado ya no los tiene");
+      // 18c · un solo radio: el círculo del mapa convierte metros a grados con la misma Tierra que `distanciaM`.
+      if (Math.abs(distanciaM({ lat: 0, lng: 0 }, { lat: 1, lng: 0 }) - M_POR_GRADO) > 0.5) F("§18 · M_POR_GRADO no es el metro por grado de distanciaM");
+      const fMapa = sinComentarios(leer("src/app/explorar/mapa-explorar.tsx")), iPc = fMapa.indexOf("function puntosCirculo(");
+      const pc = iPc < 0 ? "" : fMapa.slice(iPc, fMapa.indexOf("\n}", iPc));
+      if (!/radioM \/ M_POR_GRADO,/.test(pc) || !/radioM \/ \(M_POR_GRADO \* Math\.cos/.test(pc)) F("§18 · el círculo del mapa no usa M_POR_GRADO: contar y dibujar miden distinto");
+      // 18d · «cerca del metro Ñuñoa» es la estación, no la comuna (el lugar dicho entra con su tipo).
+      const rM = decidir(estadoInicial(), { tipo: "dice", texto: "muéstrame cerca del metro Ñuñoa" }, ctx);
+      if (rM.estado.mirando.lugar?.tipo !== "estacion" || rM.estado.mirando.lugar?.nombre !== "Ñuñoa") F(`§18 · «cerca del metro Ñuñoa» queda como ${rM.estado.mirando.lugar?.tipo} ${rM.estado.mirando.lugar?.nombre}`);
+      // 18e · la zona cercana que se propone es la primera de `cercanas` con algún depto: un depto cerca gana a cinco lejos.
+      const ll = buscarLugar("metro Los Leones")!.lugar!;
+      const vec = cercanas(ll);
+      const molde = U.find((c) => c.comprar[30])!;
+      const en = (v: { lat: number; lng: number }, i: number): Candidato => ({ ...molde, id: `sx-${i}`, lat: v.lat, lng: v.lng });
+      const Ux = [en(vec[0], 0), ...[1, 2, 3, 4, 5].map((i) => en(vec[vec.length - 1], i))];
+      const perfilX = { topeUF: molde.precioUF + 1, plazo: 30 as PlazoMascara };
+      const altX = alternativa(Ux, medirZona(Ux, ll, perfilX, {}, UF), perfilX, UF, []);
+      const primera = vec.find((v) => nDe(medirZona(Ux, v, perfilX, {}, UF)) > 0);
+      if (!altX || !primera || altX.lugar?.nombre !== primera.nombre) F(`§18 · la zona cercana propuesta no es la más cercana con algún depto (propone ${altX?.lugar?.nombre}, la más cercana con deptos es ${primera?.nombre})`);
+      // 18f · un saludo no es una pregunta: con datos y sin pregunta no hay duda (ni por las reglas, ni por la ficha que anota «hola»).
+      const fSal = "hola, gano como 2 palos y medio, tengo 30 de pie y quiero algo de 2 dormitorios cerca del metro Salvador";
+      if (clasificar(fSal, estadoInicial(), UF).duda || clasificar("hola, buenas tardes", estadoInicial(), UF).duda) F("§18 · un saludo se lee como una duda");
+      const fichaSal = { intencion: "da_datos", datos: [], tipo_renta: null, compra: null, corrige: [], lugar: null, dormitorios: null, depto: null, eco: false, al_contado: false, pregunta: "hola" } as unknown as Ficha;
+      if (clasificacionDeFicha(fichaSal, { datos: {}, duda: { texto: "hola", sobre: null } }, estadoInicial(), UF, "hola").duda) F("§18 · la ficha con «hola» como pregunta manda a la duda");
+      if (!/ni un saludo como «hola», ni lo que quiere o busca/.test(REGLAS_LECTOR)) F("§18 · el lector no sabe que un saludo o lo que busca no es una pregunta");
+      // 18g · comparar dos zonas lo contesta el código: las cifras de las dos y «¿Cuál te muestro?» con un botón por zona; el mapa no se mueve.
+      const rCmp = decidir(estadoInicial(), { tipo: "dice", texto: "¿Ñuñoa o Providencia?" }, ctx);
+      const tCmp = rCmp.decision.partes.map((x) => textoDe(x, rCmp.estado.turno)).join(" ");
+      const zN = medirZona(U, buscarLugar("Ñuñoa")!.lugar!, null, {}, UF);
+      if (!ps(rCmp).includes("compara_zonas") || rCmp.decision.modelo || rCmp.estado.mirando.lugar) F(`§18 · «¿Ñuñoa o Providencia?» no lo contesta el código o mueve el mapa (${ps(rCmp).join("+")})`);
+      else if (!tCmp.includes(`En Ñuñoa convienen ${miles(zN.convienen)}`) || !/En Providencia convienen/.test(tCmp) || !/¿Cuál (de las dos )?te muestro\?/.test(tCmp) || rCmp.decision.opciones.map((o) => o.id).join() !== "lugar:Ñuñoa,lugar:Providencia") F(`§18 · la comparación no trae las cifras de las dos zonas o sus botones («${tCmp}»)`);
+      // 18h · «Santiago»: todo Santiago es la ciudad; Santiago Centro, la comuna; suelto, la pregunta con dos botones. «Muéstrame todos» quita los dormitorios.
+      for (const t of ["Todos los que convienen en Santiago", "muéstrame todo Santiago", "quiero ver Santiago entero"]) { const r = decidir(base18({ mirando: { ...estadoInicial().mirando, lugar: buscarLugar("Ñuñoa")!.lugar! } }), { tipo: "dice", texto: t }, ctx); if (r.estado.mirando.lugar) F(`§18 · «${t}» queda en ${r.estado.mirando.lugar.nombre}, no en toda la ciudad`); }
+      if (decidir(estadoInicial(), { tipo: "dice", texto: "muéstrame Santiago Centro" }, ctx).estado.mirando.lugar?.nombre !== "Santiago") F("§18 · «Santiago Centro» no es la comuna de Santiago");
+      const rSt = decidir(estadoInicial(), { tipo: "dice", texto: "muéstrame Santiago" }, ctx);
+      if (!ps(rSt).includes("santiago_cual") || rSt.decision.opciones.map((o) => o.id).join() !== "ciudad,lugar:Santiago" || rSt.estado.mirando.lugar) F(`§18 · «Santiago» suelto no pregunta si es la ciudad o la comuna (${ps(rSt).join("+")})`);
+      const fichaSt = { intencion: "pide_ver", datos: [], tipo_renta: null, compra: null, corrige: [], lugar: "Santiago", dormitorios: null, depto: null, eco: false, al_contado: false, pregunta: null } as unknown as Ficha;
+      const tSt = "quiero ver santiago entero";
+      if (clasificacionDeFicha(fichaSt, clasificar(tSt, estadoInicial(), UF), estadoInicial(), UF, tSt).lugar) F("§18 · con la ficha, «Santiago entero» queda en la comuna");
+      const rTodos = decidir(base18({ mirando: { ...estadoInicial().mirando, lugar: buscarLugar("Ñuñoa")!.lugar!, filtro: { dormitorios: [2] } } }), { tipo: "dice", texto: "muéstrame todos" }, ctx);
+      if (rTodos.estado.mirando.filtro.dormitorios) F("§18 · «muéstrame todos» deja el filtro de dormitorios");
+      // 18i · «¿Por qué el 1?»: con cuenta, la razón con su cifra; sin cuenta, la razón y que la cifra la ve al crear su cuenta.
+      const tresN = U.filter((c) => c.comuna === "Ñuñoa" && c.comprar[30]).slice(0, 3);
+      const capMax = tresN.reduce((a, c) => ((capRate(c, UF) ?? -1) > (capRate(a, UF) ?? -1) ? c : a));
+      const iMax = tresN.indexOf(capMax) + 1;
+      const ePq = (cuenta: boolean) => base18({ cuenta, mirando: { ...estadoInicial().mirando, lugar: buscarLugar("Ñuñoa")!.lugar!, tres: tresN.map((c) => c.id), porQue: { [capMax.id]: "rinde" } } as never });
+      const tPq = (cuenta: boolean) => { const r = decidir(ePq(cuenta), { tipo: "dice", texto: `por qué el ${iMax}?` }, ctx); return r.decision.partes.filter((x) => x.p === "explica_uno").map((x) => textoDe(x, r.estado.turno)).join(" "); };
+      const conC = tPq(true), sinC = tPq(false);
+      if (!conC || !sinC) F(`§18 · la frase de prueba de 18i ya no explica el ${iMax}: cambia el escenario`);
+      else {
+        if (!conC.includes(`(${pct(Math.round(capRate(capMax, UF)! * 1000) / 10)} al año, antes de gastos)`) || /al crear tu cuenta/.test(conC)) F(`§18 · con cuenta, «¿por qué el ${iMax}?» no dice la cifra de su razón («${conC}»)`);
+        if (!/más rinde/.test(sinC) || !/La cifra la ves al crear tu cuenta\./.test(sinC) || /% al año/.test(sinC)) F(`§18 · sin cuenta, «¿por qué el ${iMax}?» no dice que la cifra la ve al crear su cuenta («${sinC}»)`);
+      }
+      // Un recorrido del guion con frases y botones (por id, o por texto exacto del botón).
+      const guion18 = (pasos: string[]) => {
+        let eg = estadoInicial(); let opsg: Array<{ id: string; texto: string }> = [];
+        return pasos.map((x) => {
+          const ev: Evento = x === "empezar" ? { tipo: "empezar" } : x.startsWith("toca:") ? { tipo: "toca", id: opsg.find((o) => o.texto === x.slice(5) || o.id === x.slice(5))?.id ?? x.slice(5) } : { tipo: "dice", texto: x };
+          const r = decidir(eg, ev, ctx); eg = r.estado; opsg = r.decision.opciones; return r;
+        });
+      };
+      const txt18 = (r: ReturnType<typeof decidir>) => r.decision.partes.filter((x) => x.p !== "duda").map((x) => textoDe(x, r.estado.turno)).join(" ");
+      // 18j · la preaprobación dicha en medio del guion: se anota diciéndola, el tope sale de ella y no se piden renta, edad ni deudas.
+      const gj = guion18(["empezar", "toca:Primera vez", "el banco me preaprobó UF 4.000", "toca:pie:UF:1200"]);
+      if (!/^Anotado, preaprobación por UF 4\.000\./.test(txt18(gj[2])) || !ps(gj[2]).includes("preaprobado_pie") || gj[2].estado.preguntaAbierta?.tipo !== "dato" || (gj[2].estado.preguntaAbierta as { clave?: string }).clave !== "pie") F(`§18 · la preaprobación en el guion no se anota diciéndola o no pregunta por el pie («${txt18(gj[2])}»)`);
+      if (!gj[3].estado.tope?.pre || gj.slice(2).some((r) => ps(r).some((x) => x === "guion" || x === "pedir_renta" || x === "pedir_edad" || x === "pedir_deudas"))) F(`§18 · con la preaprobación, el guion sigue pidiendo datos o el tope no sale de ella (${gj.slice(2).map((r) => ps(r).join("+")).join(" / ")})`);
+      // 18k · renta o pie fuera de rango: Franco confirma antes de anotar; el no vuelve a pedir el dato y el sí lo anota.
+      const gk = guion18(["empezar", "toca:Primera vez", "toca:Con contrato", "gano 80.000.000", "toca:no"]);
+      if (!/¿Son \$80\.000\.000 al mes, líquido\?/.test(txt18(gk[3])) || tiene(gk[3].estado, "renta")) F(`§18 · una renta de $80.000.000 se anota sin confirmar («${txt18(gk[3])}»)`);
+      if ((gk[4].estado.preguntaAbierta as { clave?: string } | null)?.clave !== "renta" || tiene(gk[4].estado, "renta")) F("§18 · tras «No, otro monto», el guion no vuelve a pedir la renta");
+      const gk2 = guion18(["gano 150.000 y tengo 30 millones de pie", "toca:si"]);
+      if (!/¿Son \$150\.000 al mes, líquido\?/.test(txt18(gk2[0])) || !tiene(gk2[0].estado, "pie") || valorDe<number>(gk2[1].estado, "renta") !== 150_000) F("§18 · una renta de $150.000 no se confirma, o el sí no la anota, o el pie de la misma frase se pierde");
+      if (!/¿Son UF [\d.]+ para el pie\?/.test(txt18(guion18(["tengo 900 millones de pie"])[0]))) F("§18 · un pie de 900 millones se anota sin confirmar");
+      // 18l · complementar renta antes que la edad: se salta solo si ya lo dijo.
+      const gl = guion18(["gano 150.000 y tengo 30 millones de pie", "toca:si"]);
+      if ((gl[1].estado.preguntaAbierta as { clave?: string } | null)?.clave !== "compra" || ps(gl[1]).includes("pedir_edad")) F(`§18 · con la tarjeta estimada, pasa a la edad sin preguntar si complementa renta (${ps(gl[1]).join("+")})`);
+      const gl2 = guion18(["compro solo, gano 150.000 y tengo 30 millones de pie", "toca:si"]);
+      if ((gl2[1].estado.preguntaAbierta as { clave?: string } | null)?.clave !== "edad") F(`§18 · si ya dijo que compra solo, se le vuelve a preguntar (${ps(gl2[1]).join("+")})`);
+      // 18m · las dos puertas en dos lugares más: la tarjeta de los 3 en el computador y la tarjeta del mapa con Franco abierto.
+      const tresF = sinComentarios(leer("src/app/explorar/asesoria/tres.tsx")), iTT = tresF.indexOf("export function TarjetaTres("), tresSrc = iTT < 0 ? "" : tresF.slice(iTT, tresF.indexOf("\n}", iTT));
+      const iP = tresSrc.indexOf("p.alInvertir && p.notaVer ?");
+      const dosTres = iP < 0 ? "" : tresSrc.slice(iP, tresSrc.indexOf(") : <button", iP));
+      if (!/onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); p\.alVer\(\); \}\}[^>]*>\{K\.tarjeta\.ver\}<\/button>\s*<span className="as-puerta-nota">\{p\.notaVer\}<\/span>/.test(dosTres)
+        || !/onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); p\.alInvertir!\(\); \}\}[^>]*>\{INVERTIR_CON_FRANCO\}<\/button>\s*<span className="as-puerta-nota">\{NOTA_INVERTIR\}<\/span>/.test(dosTres)) F("§18 · la tarjeta de los 3 no lleva las dos puertas con sus notas");
+      const asSrc = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx")), iPanel = asSrc.indexOf("const panelTres =");
+      const panel = iPanel < 0 ? "" : asSrc.slice(iPanel, asSrc.indexOf(") : null;", iPanel));
+      if (!/conversa \? \{ alInvertir: \(\) => tocarConversa\(\{ id: `avanzar:\$\{pin\.avisoId\}`, texto: INVERTIR_CON_FRANCO \}\), notaVer: notaVer\(\{ cuenta: !p\.sinCuenta, creditos: p\.sinCuenta \? null : p\.creditos \?\? null \}\) \}/.test(panel)) F("§18 · en el computador, la tarjeta de los 3 no recibe «Invertir con Franco» por la conversación ni la nota de «Ver este depto»");
+      const pinSrc = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx")), iDos = pinSrc.indexOf("{dosPuertas ? (");
+      const dosPin = iDos < 0 ? "" : pinSrc.slice(iDos, pinSrc.indexOf(") : sinCuenta ? (", iDos));
+      if (!/const dosPuertas = !!notaVer && !!invierte && !informe/.test(pinSrc) || !/\{invierte && !dosPuertas && \(/.test(pinSrc)
+        || !/onClick=\{\(\) => alAnalizar\(p\)\}[^]*?<\/button>\s*<span className="ex-puerta-nota" data-explorar="nota-ver">\{notaVer\}<\/span>/.test(dosPin)
+        || !/<BotonInvierte [^>]*alTocar=\{\(\) => alInvertir!\(p\)\} etiqueta=\{INVERTIR_CON_FRANCO\} \/>\s*<span className="ex-puerta-nota" data-explorar="nota-invertir">\{NOTA_INVERTIR\}<\/span>/.test(dosPin)) F("§18 · la tarjeta del mapa no lleva las dos puertas con sus notas");
+      const cliSrc = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")), iTp = cliSrc.indexOf("<TarjetaPin");
+      if (!/notaVer=\{filtroAsesoria \? notaVer\(\{ cuenta: !sinCuenta, creditos: creditosChat \}\) : null\}/.test(iTp < 0 ? "" : cliSrc.slice(iTp, cliSrc.indexOf("/>", iTp)))) F("§18 · la tarjeta del mapa no recibe la nota de «Ver este depto» con Franco abierto");
+      // 18o · sin pie y sin nuevos: no promete nuevos, dice con cuánto pie le alcanza un usado y, sin cuenta, ofrece avisarle (pide cuenta).
+      const sinPie18 = (cuenta: boolean) => {
+        const ctxSN = { ...ctx, nuevos: [] }; let eo = estadoInicial({ cuenta }); let opso: Array<{ id: string; texto: string }> = [];
+        return ["Muéstrame Irarrázaval", "1,5 millones", "toca:g:compra:solo", "no tengo pie", "toca:aviso:si"].map((x) => {
+          const ev: Evento = x.startsWith("toca:") ? { tipo: "toca", id: opso.find((o) => o.id === x.slice(5))?.id ?? x.slice(5) } : { tipo: "dice", texto: x };
+          const r = decidir(eo, ev, ctxSN); eo = r.estado; opso = r.decision.opciones; return r;
+        });
+      };
+      const so = sinPie18(false), so3 = txt18(so[3]);
+      if (!ps(so[3]).includes("sin_pie_minimo") || !/Con unas UF [\d.]+ de pie/.test(so3) || !/te aviso cuando entre algo que te alcance; para eso creas tu cuenta\./.test(so3) || !so[3].decision.opciones.some((o) => o.id === "aviso:si" && o.texto === "Avísame") || /te aviso cuando (?:tenga|haya) (?:proyectos|nuevos)/.test(so3)) F(`§18 · sin pie y sin cuenta, Franco no ofrece avisarle con cuenta, o promete nuevos («${so3}»)`);
+      if (!ps(so[4]).includes("hoja_cuenta") || !so[4].decision.acciones.some((a) => a.tipo === "hoja") || /tus 3 deptos/.test(txt18(so[4]))) F(`§18 · «Avísame» sin pie no abre la cuenta, o habla de 3 deptos que no vio («${txt18(so[4])}»)`);
+      const sc = sinPie18(true);
+      if (sc[3].decision.opciones.some((o) => o.id === "aviso:si") || /creas tu cuenta/.test(txt18(sc[3]))) F("§18 · con cuenta, sin pie, igual le pide crear la cuenta para avisarle");
+      // 18p · salta de zona en zona sin dar la renta (ronda 10, cambia-tema): la pregunta se calla solo el turno siguiente a hacerla, y sin
+      // dejar colgando «necesito dos datos.»; después vuelve. Nunca cinco zonas seguidas con solo el conteo.
+      const gp = guion18(["Muéstrame Ñuñoa", "y en Providencia?", "y en Ñuñoa?", "y en Providencia?"]);
+      const tp = gp.map(txt18);
+      if (!ps(gp[0]).includes("pedir_renta") || ps(gp[1]).includes("pedir_renta") || ps(gp[1]).includes("intro_dos_datos") || !ps(gp[2]).includes("pedir_renta")) F(`§18 · saltando de zona, la pregunta de la renta no vuelve tras un turno callada, o queda «necesito dos datos.» colgando (${tp.join(" / ")})`);
+      // 18q · lo que aparta al mes (ronda 10, sin-pie): «si aparto 300 lucas al mes, ¿cuánto me demoro?» no es renta ni pie; Franco dice en
+      // cuántos meses junta el pie con que le alcanza algo. Y con el pie en cero, «Volvamos» no le vuelve a preguntar cuánto tiene.
+      {
+        const ctxSN = { ...ctx, nuevos: [] }; let eq = estadoInicial(); let opsq: Array<{ id: string; texto: string }> = [];
+        const gq = ["Muéstrame Irarrázaval", "1,5 millones", "toca:g:compra:solo", "no tengo pie", "si aparto como 300 lucas al mes cuanto me demoro?"].map((x) => {
+          const ev: Evento = x.startsWith("toca:") ? { tipo: "toca", id: opsq.find((o) => o.id === x.slice(5))?.id ?? x.slice(5) } : { tipo: "dice", texto: x };
+          const r = decidir(eq, ev, ctxSN); eq = r.estado; opsq = r.decision.opciones; return r;
+        });
+        const tq = txt18(gq[4]);
+        if (!ps(gq[4]).includes("ahorro_meses") || !/^Apartando \$300\.000 al mes, juntas UF [\d.]+ de pie \(son cerca de \$[\d.]+\) en unos \d+ meses/.test(tq) || ps(gq[4]).some((x) => x === "confirmar_rango" || x === "confirmar_dato")
+          || valorDe<number>(gq[4].estado, "pie") !== 0 || valorDe<number>(gq[4].estado, "renta") !== 1_500_000) F(`§18 · «si aparto 300 lucas al mes» se lee como renta o pie, o no dice en cuántos meses junta el pie («${tq}»)`);
+        const fq: Ficha = { intencion: "pregunta", datos: [{ clave: "pie", valor: 7, unidad: "uf" }], tipo_renta: null, compra: null, corrige: [], lugar: null, dormitorios: null, depto: null, eco: false, al_contado: false, pregunta: "¿cuánto me demoro?" };
+        const tfq = "si aparto como 300 lucas al mes cuanto me demoro?", cfq = clasificacionDeFicha(fq, clasificar(tfq, gq[3].estado, UF), gq[3].estado, UF, tfq);
+        if (cfq.datos.pieUF != null || cfq.ahorroMes !== 300_000) F("§18 · con la ficha, lo que aparta al mes queda anotado como pie");
+        const eRe: EstadoConversacion = { ...gq[3].estado, preguntaAbierta: { tipo: "dato", clave: "pie" } };
+        const rRe = decidir(eRe, { tipo: "dice", texto: "y cómo junto el pie?" }, { ...ctxSN, ficha: { ...fq, datos: [], pregunta: "¿cómo junto el pie?" } } as never);
+        const tRe = rRe.decision.partes.filter((x) => x.p === "reencauce").map((x) => textoDe(x, rRe.estado.turno)).join(" ");
+        if (ps(rRe).includes("reencauce") && (/cuánto tienes hoy/.test(tRe) || !/Cuando juntes algo de pie/.test(tRe))) F(`§18 · con el pie en cero, «Volvamos» le pregunta cuánto tiene hoy («${tRe}»)`);
+        if (!ps(rRe).includes("reencauce")) F(`§18 · la duda sobre el pie ya no vuelve al pie: cambia el escenario de 18q (${ps(rRe).join("+")})`);
+      }
+      // 18r · la comuna de Santiago se dice «Santiago Centro» (ronda 10): «En Santiago convienen…» suena a toda la ciudad.
+      const tSc = txt18(guion18(["muéstrame santiago centro"])[0]);
+      if (!/^En Santiago Centro /.test(tSc)) F(`§18 · la comuna de Santiago no se dice «Santiago Centro» («${tSc}»)`);
+      // 18s · sin puntos muertos (ronda 10): con nada en la vista, «¿cuál me recomiendas?» ofrece la zona más cercana donde sí, y
+      // «Seguir mirando» dice cómo seguir; nunca «Bueno. Cuando quieras seguimos.» sin botones.
+      const gs = guion18(["hola, busco algo en Ñuñoa", "toca:dorm:2", "3 palos al mes", "toca:g:compra:solo", "tengo 50 palos de pie", "mejor cerca del metro Tobalaba", "32", "y entonces cual me recomiendas? algo que si me alcance cerca de ahi"]);
+      const gsU = gs[gs.length - 1];
+      if (ps(gsU).includes("puerta_propuesta") || !gsU.decision.opciones.some((o) => o.id.startsWith("lugar:"))) F(`§18 · con nada en la vista, «¿cuál me recomiendas?» no ofrece la zona más cercana («${txt18(gsU)}»)`);
+      const gs2 = guion18(["muéstrame Providencia", "gano 900 mil y tengo 5 millones de pie", "toca:g:compra:solo", "tengo 50 años", "no tengo deudas", "cual me recomiendas?"]);
+      const gs2U = gs2[gs2.length - 1];
+      if (!ps(gs2U).some((x) => x === "no_alcanza" || x === "no_alcanza_alternativa") || gs2U.decision.opciones.length === 0) F(`§18 · con el tope y ninguno que le alcance, «¿cuál me recomiendas?» no dice dónde sí («${txt18(gs2U)}»)`);
+      const rSeg = decidir(gs[4].estado, { tipo: "toca", id: "seguir" }, ctx);
+      if (!ps(rSeg).includes("seguir_mirando") || !/Toca cualquier punto del mapa/.test(txt18(rSeg))) F(`§18 · «Seguir mirando» no dice cómo seguir («${txt18(rSeg)}»)`);
+      // 18t · «¿qué es el cap rate?» pide la definición (ronda 11, cambia-tema): ni «lo ves al crear tu cuenta» ni «¿de cuál te cuento?».
+      const gt = guion18(["busco en ñuñoa", "gano 2.500.000 y tengo 30 millones", "toca:g:compra:solo", "toca:si", "y que es el cap rate?"]);
+      const gtU = gt[gt.length - 1];
+      if (!ps(gtU).includes("tema_rinde") || ps(gtU).includes("tres_cual") || /al crear tu cuenta/.test(txt18(gtU))) F(`§18 · «¿qué es el cap rate?» no explica qué es («${txt18(gtU)}»)`);
+      // 18u · lo mismo de sus 3 (ronda 11, pregunton): «¿cuánto sale al mes el 1 y el 2?» dice el dividendo de los tres, con su base.
+      for (const fr of ["cuanto sale al mes el 1 y el 2?", "pero el dividendo de los otros 2 cuanto sale al mes?"]) {
+        const gu = guion18(["busco en ñuñoa", "gano 2.800.000 y tengo 40 millones de pie", "toca:g:compra:solo", "toca:si", "toca:tres:si", fr]);
+        const gu5 = gu[5], tu = txt18(gu5);
+        const div = (n: number) => { const c = ctx.universo.find((x) => x.id === gu5.estado.mirando.tres[n - 1]); return c ? dividendoDe(gu5.estado, ctx, c).clp : -1; };
+        // Y otra vez, sin pregunta abierta (la respuesta anterior la cerró): no cae en «¿de cuál te cuento?».
+        const gu6 = decidir(gu5.estado, { tipo: "dice", texto: fr }, ctx);
+        if (!ps(gu6).includes("dividendo_tres")) F(`§18 · «${fr}» dicho otra vez, sin pregunta abierta, no dice el dividendo de sus 3 («${txt18(gu6)}»)`);
+        if (gu5.estado.mirando.tres.length !== 3 || !ps(gu5).includes("dividendo_tres") || ![1, 2, 3].every((n) => tu.includes(`el ${n}, unos $${miles(div(n))}`)) || !/a \d+ años y la tasa de hoy/.test(tu)) F(`§18 · «${fr}» no dice el dividendo de sus 3 («${tu}»)`);
+      }
+      // 18n · los puntos solo si viene un mensaje; «Empezar» de la bienvenida parte el guion de una.
+      for (const t of ["empezar", "dice", "toca"]) if (!EVENTOS_CON_PUNTOS.has(t)) F(`§18 · «${t}» no muestra los puntos mientras espera`);
+      for (const t of ["quieto", "mapa", "abre", "abrio", "firma", "cerro", "cuenta"]) if (EVENTOS_CON_PUNTOS.has(t)) F(`§18 · «${t}» muestra los puntos sin saber si viene un mensaje`);
+      const convSrc = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
+      const env18 = cuerpoDe(convSrc, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> =>");
+      if (!/setConPuntos\(EVENTOS_CON_PUNTOS\.has\(ev\.tipo\)\);\s*setEnviando\(true\);/.test(env18) || !/const puntos = \(enviando && conPuntos\) \|\| !!vista\?\.puntos;/.test(convSrc)) F("§18 · los puntos salen mientras espera aunque el evento pueda no traer mensaje");
+      const emp = cuerpoDe(convSrc, "const empezarSiVacia = (extra?: { creditos?: number | null }) =>");
+      if (!/const x = leer\(\);\s*if \(x\.estado \|\| x\.hilo\.length > 0\) return;\s*void enviar\(\{ tipo: "empezar" \}, extra\);/.test(emp)) F("§18 · empezarSiVacia no parte el guion o pisa una conversación");
+      const iEnt = asSrc.indexOf('data-asesoria="empezar"');
+      if (!/onClick=\{partirYEmpezar\}\s*$/.test(asSrc.slice(Math.max(0, iEnt - 60), iEnt)) || !/partir\(\); if \(conversa\) cv\.empezarSiVacia\(/.test(cuerpoDe(asSrc, "const partirYEmpezar = () =>"))) F("§18 · «Empezar» de la bienvenida no parte el guion de una");
     }
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);

@@ -1,6 +1,6 @@
 {
  "id": "P33",
- "titulo": "Con preaprobación basta el monto (Familia 2): no pide la renta; infiere el pie que necesita y pregunta si lo tiene",
+ "titulo": "Con preaprobación basta el monto (Familia 2): no pide la renta; infiere el pie que necesita y pregunta si lo tiene · La preaprobación se anota diciéndola (05-dic-2026, punto 8).",
  "turnos": [
   {
    "hace": {
@@ -14,7 +14,7 @@
    },
    "espera": {
     "partes": [
-     "acuse_anotado",
+     "acuse_preaprobado",
      "preaprobado_pie"
     ],
     "no": [
@@ -25,7 +25,7 @@
      "perfil.preaprobadoUF.valor": 3000
     },
     "texto": [
-     "Con tu preaprobación de UF 3.000",
+     "Anotado, preaprobación por UF 3.000. Con ella llegas",
      "¿Lo tienes?"
     ],
     "opciones": [

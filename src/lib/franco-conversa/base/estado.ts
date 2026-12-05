@@ -30,7 +30,7 @@ export type PreguntaAbierta =
   | { tipo: "aviso" }
   | { tipo: "consentimiento" }
   /** Un monto sin etiqueta que pisaría un dato ya dado (Familia 4, 04-dic-2026): «Entiendo UF 1.917 como tu pie, ¿es así?». */
-  | { tipo: "confirmar"; clave: "pie" | "renta" | "edad" | "deudas"; valor: number };
+  | { tipo: "confirmar"; clave: "pie" | "renta" | "edad" | "deudas"; valor: number; rango?: true };
 
 export interface EstadoConversacion {
   v: 1;
@@ -84,6 +84,8 @@ export interface EstadoConversacion {
   ufDichas?: number[];
   /** Lo que Franco dijo en su último turno con texto (sin la duda): no lo repite tal cual en el siguiente (05-dic-2026). */
   dichos?: string[];
+  /** El dato que Franco preguntó con palabras y en qué turno (05-dic-2026, ronda 10): la misma pregunta se calla solo en el turno siguiente. */
+  preguntoEn?: { clave: string; turno: number };
   /** La vista (lugar, filtro y tope) donde ya ofreció el respaldo (R8): el reloj no lo repite en la misma vista. */
   respaldo?: string | null;
 }

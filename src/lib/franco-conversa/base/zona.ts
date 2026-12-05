@@ -142,6 +142,17 @@ export function buscarLugar(texto: string): BusquedaLugar | null {
   return null;
 }
 
+/** «SANTIAGO» (05-dic-2026, pasada de Fabrizio, punto 5): «todos los que convienen en Santiago» y «muéstrame todo Santiago» son toda la
+ *  ciudad; la comuna, solo si dice «Santiago Centro» o «comuna de Santiago»; con «Santiago» suelto queda la duda y Franco pregunta.
+ *  null si la frase no nombra Santiago (ni Santiago Bueras, que es una estación). */
+export function santiagoDe(texto: string): "ciudad" | "comuna" | "duda" | null {
+  const q = normal(texto ?? "").replace(/santiago bueras/g, " ");
+  if (!/\b(santiago|stgo)\b/.test(q)) return null;
+  if (/\b(santiago|stgo) centro\b|\bcentro de (santiago|stgo)\b|\bcomuna de (santiago|stgo)\b|\b(santiago|stgo) comuna\b/.test(q)) return "comuna";
+  if (/\b(todo|todos|toda|todas)\b|\bentero\b|\bgran (santiago|stgo)\b|\bla ciudad\b/.test(q)) return "ciudad";
+  return "duda";
+}
+
 /** ¿El depto está en el lugar? Estación: a menos de 1 km. Comuna: la comuna del aviso. */
 export const enLugar = (c: Pick<Candidato, "lat" | "lng" | "comuna">, l: Lugar): boolean =>
   l.tipo === "estacion" ? distanciaM(c, l) <= RADIO_ESTACION_M : c.comuna === l.nombre;
@@ -205,15 +216,14 @@ export const nDe = (z: Zona) => z.leAlcanzan ?? z.convienen;
 export function alternativa(universo: readonly Candidato[], pedida: Zona, perfil: PerfilZona | null, uf: number, yaPropuestas: readonly string[]): Zona | null {
   if (!pedida.lugar) return null;
   if (!perfil && nDe(pedida) > 0) return null;
-  let conAlguno: Zona | null = null;
+  // LA MÁS CERCANA ES LA MÁS CERCANA (05-dic-2026, pasada de Fabrizio, punto 6): la primera con algún depto, en el orden de `cercanas`.
+  // Antes saltaba a una más lejana con 3 o más: desde Los Leones ofrecía Universidad Católica pasando por encima de Baquedano.
   for (const v of cercanas(pedida.lugar)) {
     if (yaPropuestas.includes(v.nombre)) continue;
     const z = medirZona(universo, v, perfil, pedida.filtro, uf);
-    const n = nDe(z);
-    if (n >= UMBRAL_POCOS) return z;
-    if (n > 0 && !conAlguno) conAlguno = z;
+    if (nDe(z) > 0) return z;
   }
-  return conAlguno;
+  return null;
 }
 
 /** ¿Rinde parecido? Solo se dice si es cierto: las dos con lo que rinde el típico y la vecina igual o a menos de 0,3 puntos. */
@@ -258,7 +268,8 @@ export function etiquetaZona(l: Lugar | null, f: FiltroZona): string {
   return `${dorm}${donde}${solos}${rinde}${max}`.replace(/\s+/g, " ").trim();
 }
 /** Solo el lugar: «cerca de Manquehue», «en Ñuñoa». */
-export const dondeDe = (l: Lugar | null) => (!l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre}`);
+// La comuna de Santiago se dice «Santiago Centro» (ronda 10): «en Santiago» suena a toda la ciudad (punto 5 del 05-dic-2026).
+export const dondeDe = (l: Lugar | null) => (!l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre === "Santiago" ? "Santiago Centro" : l.nombre}`);
 const lugarVista = (l: Lugar | null): LugarVista | null => (l ? { tipo: l.tipo, nombre: l.nombre, lat: l.lat, lng: l.lng, radioM: l.tipo === "estacion" ? RADIO_ESTACION_M : null } : null);
 export const comandoMostrar = (z: Zona): Comando => ({ tipo: "mostrar", ids: z.ids.slice(0, MAX_IDS_COMANDO), n: z.ids.length, etiqueta: etiquetaZona(z.lugar, z.filtro), lugar: lugarVista(z.lugar), filtro: z.filtro });
 

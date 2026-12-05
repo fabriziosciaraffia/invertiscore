@@ -32,7 +32,8 @@
     ],
     "opciones": [
      "pie:UF:550",
-     "pie:otro"
+     "pie:otro",
+     "aviso:si"
     ],
     "texto": [
      "¿Podrías juntar eso?"

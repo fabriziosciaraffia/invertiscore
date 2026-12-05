@@ -57,7 +57,7 @@ CAMPOS
 - depto: el número (1, 2 o 3) del depto de la pantalla al que se refiere, por su número («el 1», «el primero») o por su nombre o su estación según la lista de la pantalla. null si no se refiere a uno de esos.
 - eco: true si repite, como acuse o como pregunta, una cifra que Franco acaba de decir («ya ok, 1.917 UF entonces», «¿eso es lo que me prestan? ¿1.920 UF?»). Esa cifra no va en datos.
 - al_contado: true si dice que compra sin crédito (al contado, cash, «no voy a pedir crédito»). Un «sin crédito» que habla de una cifra («el cap rate sin crédito», «la rentabilidad sin considerar crédito») no es comprar al contado: false.
-- pregunta: si hace una o más preguntas, el texto de lo que pregunta, breve y en sus palabras; null si no pregunta nada (un pedido como «muéstrame…» no es pregunta).
+- pregunta: si hace una o más preguntas, el texto de lo que pregunta, breve y en sus palabras; null si no pregunta nada (un pedido como «muéstrame…» no es pregunta, ni un saludo como «hola», ni lo que quiere o busca: «quiero algo de 2 dormitorios cerca del metro Salvador» es pregunta null).
 
 Los datos anotados y lo que dijo Franco son contexto para entender la frase: no los copies a la ficha. La ficha dice solo lo que dice ESTA frase: si la frase no nombra el tipo de renta, los dormitorios o un lugar, esos campos van en null aunque estén anotados.
 

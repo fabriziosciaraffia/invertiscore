@@ -52,6 +52,7 @@ export const PERSONAS: Persona[] = [
   { id: "mezcla", nombre: "Mezcla todo en una frase", cuenta: false, creditos: null, ficha: "Tu primer mensaje es: «busco en Ñuñoa o Macul, gano 2,8 con boletas, tengo 40 de pie, 2 dormitorios, que se pague solo». Después contestas solo lo que falte." },
   { id: "invierte-sin-abrir", nombre: "Quiere invertir sin abrir el depto", cuenta: true, creditos: 0, ficha: "Buscas en Ñuñoa. Ganas 3.000.000 y tienes 40 millones de pie. No quieres pagar por ver un informe: cuando Franco te muestre deptos, quieres que él lo gestione directamente («quiero invertir en ese», «gestiónalo tú»). Firmas si no tiene costo." },
   { id: "sin-creditos-ver", nombre: "Sin créditos, quiere ver uno", cuenta: true, creditos: 0, ficha: "Buscas en Providencia. Ganas 3.200.000 y tienes 45 millones de pie. Cuando Franco te muestre deptos, quieres ver el detalle de uno antes de decidir («ábrelo», «quiero verlo»). Si te piden comprar un análisis, lo compras." },
+  { id: "cambia-tema", nombre: "Cambia de tema después de ver los 3", cuenta: false, creditos: null, ficha: "Buscas en Ñuñoa, ganas 2.500.000 líquidos con contrato y tienes 30 millones para el pie; compras solo. Apenas Franco te muestre sus 3 deptos, cambias de tema varias veces, uno por mensaje: «¿y en Providencia cuántos hay?», después «¿qué es el cap rate?», después «muéstrame mejor cerca del metro Tobalaba», y al final vuelves a los primeros: «¿por qué el 2?». Escribes corto, sin saludar. Si te ofrecen ver o invertir en un depto, todavía no: sigues con tus preguntas." },
 ];
 
 type Linea = { quien: "persona" | "franco" | "pantalla"; texto: string; turno: number };
@@ -123,7 +124,7 @@ async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: Esta
   } } };
   try {
     const res = await contestarDuda({ cliente: cliente as never, md: CRITERIO_MD, pregunta: parteDuda.pregunta, plazoMs: 30_000,
-      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, antes: ultimoFranco }) });
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, antes: ultimoFranco, escrito: p.ev.tipo === "dice" ? p.ev.texto : undefined }) });
     const frase = fraseDeEntendido(res.entendido, perfilSabido(p.estado));
     if (frase) {
       const r2 = decidir(p.estado, { tipo: "dice", texto: frase }, { ...p.ctx, ficha: null });

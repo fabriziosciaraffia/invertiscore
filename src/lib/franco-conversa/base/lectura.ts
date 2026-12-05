@@ -8,10 +8,10 @@
 // · un valor fuera de rango no entra.
 // Módulo PURO.
 // ─────────────────────────────────────────────────────────────────────────────
-import { SOLO_LUGAR, type Clasificacion } from "./clasificar";
+import { SALUDO, SOLO_LUGAR, type Clasificacion } from "./clasificar";
 import type { EstadoConversacion } from "./estado";
 import type { Ficha } from "./ficha";
-import { buscarBarrio, buscarLugar, normal } from "./zona";
+import { buscarBarrio, buscarLugar, normal, santiagoDe } from "./zona";
 
 const RANGO = { renta: [100_000, 100_000_000], renta2: [100_000, 100_000_000], pieUF: [0, 60_000], edad: [18, 90], deudasCLP: [0, 30_000_000], preaprobadoUF: [100, 60_000], maxUF: [300, 60_000] } as const;
 const enRango = (k: keyof typeof RANGO, v: number) => v >= RANGO[k][0] && v <= RANGO[k][1];
@@ -36,6 +36,12 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
     if (d.clave === "edad" && enRango("edad", Math.round(d.valor))) c.datos.edad = Math.round(d.valor);
     if (d.clave === "preaprobacion" && enRango("preaprobadoUF", enUF(d.valor, d.unidad))) c.datos.preaprobadoUF = enUF(d.valor, d.unidad);
     if (d.clave === "tope_precio" && enRango("maxUF", enUF(d.valor, d.unidad))) c.filtro = { ...(c.filtro ?? {}), maxUF: enUF(d.valor, d.unidad) };
+  }
+  // Lo que aparta al mes (ronda 10, sin-pie): si el lector lo anotó como renta o como pie, no lo es.
+  if (reglas.ahorroMes != null) {
+    const a = reglas.ahorroMes, cerca = (x: number) => Math.abs(x - a) <= Math.max(2, a * 0.05);
+    if (c.datos.renta != null && cerca(c.datos.renta)) delete c.datos.renta;
+    if (c.datos.pieUF != null && Math.abs(c.datos.pieUF - a / uf) <= Math.max(1, (a / uf) * 0.15)) { delete c.datos.pieUF; delete c.piePesos; }
   }
   if (f.tipo_renta) c.datos.tipoRenta = f.tipo_renta;
   if (f.compra) c.datos.compra = f.compra;
@@ -74,6 +80,10 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
       else if (bl?.motivo === "fuera" || bl?.motivo === "otra_ciudad") c.lugarFuera = { nombre: bl.nombre!, motivo: bl.motivo };
       else { const b = buscarBarrio(f.lugar) ?? buscarBarrio(`barrio ${f.lugar}`); if (b) c.barrio = b; }
     }
+    // «Santiago» en la ficha (punto 5): la comuna solo si la frase lo dice; toda la ciudad sale de la zona y lo suelto se pregunta.
+    const stgo = c.lugar?.tipo === "comuna" && c.lugar.nombre === "Santiago" ? santiagoDe(texto) : null;
+    if (stgo === "ciudad") { delete c.lugar; c.salirZona = true; }
+    else if (stgo === "duda") { delete c.lugar; c.santiagoDuda = true; }
     if (c.lugar && actual && c.lugar.nombre === actual && !reglas.lugar) delete c.lugar;
   }
   // «¿Por qué me sale 0?» sobre el lugar que ya mira (clasificar › T_CERO): el código lo contesta con ese lugar, aunque la ficha no lo nombre.
@@ -111,12 +121,13 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
   // Solo si la frase no dice nada más que el lugar: una pregunta de verdad sobre el lugar («¿en Ñuñoa hay buenos colegios?») sigue a la duda.
   const nombreLugar = c.lugar?.nombre ?? c.lugarFuera?.nombre ?? null;
   const lugarSolo = !reglas.duda && !!nombreLugar && SOLO_LUGAR.test(normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(normal(nombreLugar), " "));
-  const contestaElCodigo = !!(c.temas?.length || c.sobreDepto || c.porQue || c.preguntaZona || c.sobreTres || c.masBarato || c.pideTope || c.invertir || lugarSolo);
+  const contestaElCodigo = !!(c.temas?.length || c.sobreDepto || c.porQue || c.preguntaZona || c.sobreTres || c.masBarato || c.comparaZonas || c.ahorroMes != null || c.pideTope || c.invertir || lugarSolo);
   // Ronda 9 (pregunton): «¿por qué el 2 vale casi 3.900 UF siendo de 1 dormitorio?» recibía la ficha del 2, tres turnos seguidos, sin
   // respuesta. Nombrar un depto de sus 3 no contesta un porqué sobre él: el código lo muestra y la duda contesta.
   const soloLoNombra = !!(c.sobreTres && "n" in c.sobreTres) && !c.temas?.length && !c.sobreDepto && !c.porQue && !c.invertir;
   const preguntaSobreUno = !!f.pregunta && soloLoNombra && PREGUNTA_SOBRE_UNO.test(normal(texto));
-  if (!f.pregunta) delete c.duda;
+  // La duda sale solo si la ficha trae una pregunta: un saludo que el lector anotó como pregunta no lo es (punto 3, 05-dic-2026).
+  if (!f.pregunta || SALUDO.test(normal(f.pregunta).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ").trim())) delete c.duda;
   else if (!c.duda && (!contestaElCodigo || preguntaSobreUno)) c.duda = { texto, sobre: null };
   return c;
 }

@@ -20,7 +20,8 @@
     ],
     "opciones": [
      "pie:UF:550",
-     "pie:otro"
+     "pie:otro",
+     "aviso:si"
     ],
     "campo": "pie",
     "no": [

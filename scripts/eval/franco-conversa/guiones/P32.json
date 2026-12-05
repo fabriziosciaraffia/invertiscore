@@ -1,6 +1,6 @@
 {
  "id": "P32",
- "titulo": "Lo que responde el código (Familia 2): cuánto cobra Franco, qué pasa después de firmar, la vacancia y la cuenta",
+ "titulo": "Lo que responde el código (Familia 2): cuánto cobra Franco, qué pasa después de firmar, la vacancia y la cuenta · Las opciones son del último mensaje y de su depto (05-dic-2026, pasada de Fabrizio, punto 1): tras una respuesta sobre otra cosa, los botones del depto van con «¿Seguimos con …?».",
  "turnos": [
   {
    "hace": {
@@ -55,7 +55,8 @@
    },
    "espera": {
     "partes": [
-     "tema_despues_firma"
+     "tema_despues_firma",
+     "retomar_depto"
     ],
     "modelo": false,
     "texto": [
@@ -70,7 +71,8 @@
    },
    "espera": {
     "partes": [
-     "tema_vacancia"
+     "tema_vacancia",
+     "retomar_depto"
     ],
     "modelo": false,
     "texto": [
@@ -84,7 +86,8 @@
    },
    "espera": {
     "partes": [
-     "tema_cuenta"
+     "tema_cuenta",
+     "retomar_depto"
     ],
     "modelo": false,
     "texto": [

@@ -88,7 +88,7 @@ export function fraseDeEntendido(x: Entendido | null | undefined, sabe: Partial<
 export const perfilSabido = (e: EstadoConversacion) => ({ renta: e.perfil.renta?.valor, pie: e.perfil.pie?.valor, edad: e.perfil.edad?.valor, deudas: e.perfil.deudas?.valor, tipoRenta: e.perfil.tipoRenta?.valor });
 
 /** Lo que el modelo necesita saber de esta conversación: lo que ya sabe Franco (sin nada de la cuenta) y lo que dice después. */
-export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; antes?: readonly string[] }): string {
+export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; antes?: readonly string[]; escrito?: string }): string {
   const e = p.e, v = (k: string) => e.perfil[k as keyof typeof e.perfil]?.valor;
   const sabe: string[] = [];
   if (v("renta") != null) sabe.push(`- Recibe al mes, líquido: $${miles(Number(v("renta")))}.`);
@@ -125,6 +125,9 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
     p.antes?.length ? `\nLO QUE FRANCO YA DIJO EN LOS ÚLTIMOS MENSAJES (no lo repitas, ni con otras palabras; si la persona dice que no le respondiste, contesta lo que faltó):\n${p.antes.map((t) => `- «${t}»`).join("\n")}` : "",
     `\nLO QUE FRANCO DICE DESPUÉS DE TI (no lo repitas ni preguntes nada): «${p.despues || "nada"}»`,
     `\nLA DUDA DE LA PERSONA: «${p.pregunta}»`,
+    // Ronda 11 (experto): «te lo pido directo: cap rate neto típico en Ñuñoa… un número» llegó como «no me respondes lo que pregunto. un
+    // número», sin la pregunta, y el modelo contestó «no veo tu pregunta anterior». El mensaje entero va al lado, para que no la pierda.
+    p.escrito && p.escrito.trim() !== p.pregunta.trim() ? `\nSU MENSAJE ENTERO (la duda sale de acá; si la duda parece cortada, la pregunta está en el mensaje): «${p.escrito.trim()}»` : "",
   ].filter(Boolean).join("\n");
 }
 

@@ -1,6 +1,6 @@
 {
  "id": "P21",
- "titulo": "Comparar dos comunas es una duda, no «muéstrame la última» (clientes simulados, 04-dic-2026: el preguntón se fue porque «¿entre Ñuñoa y Providencia cuál conviene más?» movía el mapa a Providencia y su pregunta quedaba sin respuesta)",
+ "titulo": "Comparar dos comunas es una duda, no «muéstrame la última» (clientes simulados, 04-dic-2026: el preguntón se fue porque «¿entre Ñuñoa y Providencia cuál conviene más?» movía el mapa a Providencia y su pregunta quedaba sin respuesta) · Desde el 05-dic-2026 (pasada de Fabrizio, punto 4) la comparación la contesta el código con las cifras de las dos zonas y «¿Cuál te muestro?» con un botón por zona; otra pregunta en la misma frase sigue a la duda. El mapa no se mueve. En t2 la misma comparación no se repite (noRepetir): solo la otra pregunta y «¿Cuál te muestro?».",
  "turnos": [
   {
    "hace": {
@@ -14,7 +14,12 @@
     ],
     "estado": {
      "mirando.lugar": null
-    }
+    },
+    "partes": [
+     "compara_zonas",
+     "duda",
+     "cual_zona"
+    ]
    }
   },
   {
@@ -29,7 +34,11 @@
     ],
     "estado": {
      "mirando.lugar": null
-    }
+    },
+    "partes": [
+     "duda",
+     "cual_zona"
+    ]
    }
   },
   {
@@ -37,14 +46,18 @@
     "dice": "¿Ñuñoa o Macul, cuál rinde más?"
    },
    "espera": {
-    "modelo": true,
+    "modelo": false,
     "acciones": [],
     "no": [
      "mostrar"
     ],
     "estado": {
      "mirando.lugar": null
-    }
+    },
+    "partes": [
+     "compara_zonas",
+     "cual_zona"
+    ]
    }
   },
   {
