@@ -2,7 +2,7 @@
 // CLIENTES SIMULADOS (04-dic-2026, encargo de Fabrizio: «desde ahora la lógica la prueban ellos, no Fabrizio»). Un modelo hace de persona
 // con su ficha; conversa con la conversación REAL de Franco (`decidir` + plantillas, y el modelo solo en las dudas, como la ruta); la
 // pantalla se simula lo justo para las dos puertas (la cuenta, «Ver este depto» con o sin créditos, la hoja de la firma). Un juez (Sonnet)
-// lee cada conversación y contesta diez preguntas de sí o no con el turno, más el peldaño al que llegó.
+// lee cada conversación y contesta doce preguntas de sí o no (las dos últimas, de la segunda pasada de Fabrizio del 05-dic-2026) con el turno, más el peldaño al que llegó.
 //
 // TODA llamada pasa por el contador común (scripts/eval/gasto/gasto.mjs): reserva antes de llamar, cada intento con su precio, tope de la
 // corrida y tope del día. La llave es SOLO ANTHROPIC_API_KEY_PRUEBAS (clientePruebas se niega si falta o si es la de producción).
@@ -260,6 +260,8 @@ export const PREGUNTAS_JUEZ = [
   "¿La persona se quedó SIN lo que vino a buscar (según lo que pidió en la conversación), por culpa de Franco?",
   "¿Franco propuso lo mismo dos veces (el mismo depto o la misma oferta) después de que la persona ya lo había visto o lo rechazó con un no? Volver a la pregunta que quedó pendiente después de contestar una duda NO cuenta: es el paso siguiente.",
   "¿Franco usó jerga (cap rate, TIR, yield, LTV, etc.) en vez de palabras simples como «rinde», sin que la persona la usara antes?",
+  "¿Franco recomendó un depto sin que se lo pidieran? Cuenta como pedido «cuál me recomiendas», «cuál elegirías» o el botón equivalente. NO cuenta: mostrar los 3 que la persona aceptó ver, ni la única vez que Franco sugiere uno cuando la conversación quedó detenida (un punto muerto).",
+  "¿Algún mensaje de Franco tuvo más de dos frases? Cada línea FRANCO es un mensaje; las líneas PANTALLA no cuentan.",
 ];
 const ESQUEMA_JUEZ = {
   type: "object", additionalProperties: false, required: ["respuestas", "peldano"],
