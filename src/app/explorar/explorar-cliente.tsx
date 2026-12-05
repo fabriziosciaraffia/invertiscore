@@ -92,7 +92,7 @@ import type { CasoCompartido } from "./compartido-hoja";
 import { useInscritos } from "@/components/invierte/inscritos";
 import { INVIERTE_COPY, type DeptoInvierte } from "@/lib/invierte/invierte";
 import { URL_INVIERTE, destinoBoton } from "@/lib/invierte-v2/destino";
-import { INVERTIR_CON_FRANCO } from "@/lib/franco-conversa/base/puertas";
+import { INVERTIR_CON_FRANCO, notaVer } from "@/lib/franco-conversa/base/puertas";
 import type { SumadoChat } from "@/lib/invierte-v2/firma-chat";
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import "./explorar.css";
@@ -838,6 +838,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const consulta = urlDePortal(filtros, orden);
   const compras = useCallback((avisoId?: string | null) => comprasDeExplorar({ filtros: consulta, avisoId, ticket: cuenta.ticket }), [consulta, cuenta.ticket]);
   // Con el regalo, el pop-up habla solo del regalo: el ticket aparece recién cuando se usó (ofertas de a una, 29-oct-2026).
+  // Lo que le queda para abrir deptos: lo lee la conversación y la nota de «Ver este depto» en la tarjeta del mapa (punto 11).
+  const creditosChat = sinCuenta ? null : cuenta.saldo.tipo === "con" ? cuenta.saldo.n : cuenta.saldo.tipo === "regalo" ? 1 : cuenta.saldo.tipo === "sin" ? 0 : null;
   const ticketConSaldo = cuenta.ticket && cuenta.cuentaCreadaAt && cuenta.saldo.tipo !== "sin" && !usaRegalo(cuenta.saldo) ? lineaTicketConSaldo(cuenta.cuentaCreadaAt, compras().pack.href) : null;
   const plan = lineaPlan(cuenta.explorarEnMes, cuenta.suscrito);
 
@@ -1362,7 +1364,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               esPrueba={asesoria.prueba}
               correo={correo}
               sinCuenta={sinCuenta}
-              creditos={sinCuenta ? null : cuenta.saldo.tipo === "con" ? cuenta.saldo.n : cuenta.saldo.tipo === "regalo" ? 1 : cuenta.saldo.tipo === "sin" ? 0 : null}
+              creditos={creditosChat}
               conteo={conteo}
               comprar={comprarBase}
               lista={!compartido}
@@ -1418,6 +1420,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               inscritos={invierteV2 ? undefined : inscritos}
               etiquetaInvertir={(p) => (destinoBoton({ acceso: invierteV2, condicion: p.condicion }) === "v2" ? INVERTIR_CON_FRANCO : undefined)}
               alInvertir={(p) => invertirCon(p)}
+              notaVer={filtroAsesoria ? notaVer({ cuenta: !sinCuenta, creditos: creditosChat }) : null}
             />
           ) : vista === "mapa" && !filtroAsesoria?.barra && (
             // «VER LISTA» FLOTA ABAJO AL CENTRO (26-nov-2026, lámina 5d): botón negro con el ícono de lista. Es la vía del teclado y del

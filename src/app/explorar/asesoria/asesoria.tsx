@@ -48,6 +48,7 @@ import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, te
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
+import { INVERTIR_CON_FRANCO, notaVer } from "@/lib/franco-conversa/base/puertas";
 import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
@@ -734,6 +735,12 @@ export function Asesoria(p: {
         if (pin && e) p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado), motivo: "aviso" });
       }
     }
+    // El estado ya no tiene sus 3 (cambió de zona, 05-dic-2026): los números salen del mapa y la vista vuelve a la zona.
+    if (!estado.mirando.tres.length && !acciones.some((c) => c.tipo === "tres") && (tres?.length ?? 0) > 0) {
+      setTres(null);
+      if (pliega === "tres") pliega = "mapa";
+      cambiar((x) => (x.vista === "tres" ? { ...x, vista: "mapa" } : x));
+    }
     if (esPC) return;
     if (pliega) { cerrarTeclado(); cambiar((x) => ({ ...x, vista: pliega! })); }
     else if (abrirParaLeer || conTarjeta) cambiar((x) => ({ ...x, vista: "chat" }));
@@ -812,6 +819,8 @@ export function Asesoria(p: {
   const enCharla = extras.some((x) => x.charla && x.quien === "franco" && !x.cerrada);
 
   const partir = () => { cambiar(() => ({ ...ESTADO_INICIAL, vista: "chat" })); capture(EVENTOS_ASESORIA.abierta, propsBase(prueba)); };
+  // «Empezar» de la bienvenida (05-dic-2026, punto 12): con la conversación, parte el guion de una (sin un segundo «Empezar» en el chat).
+  const partirYEmpezar = () => { partir(); if (conversa) cv.empezarSiVacia({ creditos: p.sinCuenta ? null : p.creditos ?? null }); };
   const cerrarEntrada = () => { cambiar(() => ({ ...ESTADO_INICIAL, cerrada: true })); capture(EVENTOS_ASESORIA.cerrada, propsBase(prueba, { paso: "burbuja" })); };
   const retomar = () => { cambiar((x) => ({ ...x, cerrada: false, sinFiltro: false, vista: "chat" })); capture(EVENTOS_ASESORIA.retomada, propsBase(prueba, { paso: e?.paso ?? "gancho" })); };
   const plegar = () => cambiar((x) => ({ ...x, vista: tres ? "tres" : "mapa" }));
@@ -893,7 +902,7 @@ export function Asesoria(p: {
             </div>
             <div className="as-entrada-cuerpo">
               <p className="as-entrada-c">{E.cuerpo}</p>
-              <button type="button" className="as-principal as-alto52" onClick={partir} data-asesoria="empezar">{E.empezar}</button>
+              <button type="button" className="as-principal as-alto52" onClick={partirYEmpezar} data-asesoria="empezar">{E.empezar}</button>
               <button type="button" className="as-texto-azul" onClick={cerrarEntrada} data-asesoria="entrada-mapa">{E.verMapa}</button>
             </div>
           </section>
@@ -959,7 +968,8 @@ export function Asesoria(p: {
   const lugar = lugarDelPerfil(e.donde);
   const panelTres = esPC && verTres ? (
     <div className="as-tres-panel" data-asesoria="tres-panel">
-      {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} />)}
+      {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)}
+        {...(conversa ? { alInvertir: () => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO }), notaVer: notaVer({ cuenta: !p.sinCuenta, creditos: p.sinCuenta ? null : p.creditos ?? null }) } : {})} />)}
     </div>
   ) : null;
   const idConTres = conversa ? [...cv.hilo].reverse().find((x) => x.quien === "franco" && x.conTres)?.id ?? null : null;

@@ -10,6 +10,7 @@ import { metroCercano } from "@/lib/explorar/lugar";
 import type { PinMapa } from "@/lib/explorar/portal";
 import { miles } from "@/lib/asesoria/copy";
 import { CHAT_COPY as K } from "@/lib/asesoria/recorrido";
+import { INVERTIR_CON_FRANCO, NOTA_INVERTIR } from "@/lib/franco-conversa/base/puertas";
 
 /** «Metro Irarrázaval · 2D1B · 52 m² · Usado». */
 export function detalleTres(pin: PinMapa): string {
@@ -49,7 +50,9 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
   );
 }
 
-export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void }) {
+/** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación, la tarjeta del panel lleva «Ver este depto» e «Invertir
+ *  con Franco» lado a lado, cada una con lo que cuesta debajo, como en el chat (`alInvertir` + `notaVer`). Sin ellas, el botón de siempre. */
+export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void; notaVer?: string }) {
   const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
   return (
     <article className="as-tres-card" data-asesoria="tres-tarjeta" data-n={p.n} data-activa={p.activa ? "1" : undefined} onClick={p.alTocar}>
@@ -64,7 +67,18 @@ export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; ac
           <span>{K.tarjeta.flujo}</span>
           {p.sinCuenta ? <i className="as-borroso" aria-hidden="true" /> : conCifras ? <b>{K.tarjeta.conValores(p.pin.arriendo!, p.pin.flujo!)}</b> : <b>—</b>}
         </div>
-        <button type="button" className="as-principal" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>
+        {p.alInvertir && p.notaVer ? (
+          <div className="as-puertas as-tres-puertas" data-asesoria="tres-puertas">
+            <div className="as-puerta">
+              <button type="button" className="as-puerta-b" data-negra="1" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>
+              <span className="as-puerta-nota">{p.notaVer}</span>
+            </div>
+            <div className="as-puerta">
+              <button type="button" className="as-puerta-b" onClick={(ev) => { ev.stopPropagation(); p.alInvertir!(); }} data-asesoria="tres-invertir">{INVERTIR_CON_FRANCO}</button>
+              <span className="as-puerta-nota">{NOTA_INVERTIR}</span>
+            </div>
+          </div>
+        ) : <button type="button" className="as-principal" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>}
       </div>
     </article>
   );

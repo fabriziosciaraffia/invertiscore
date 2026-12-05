@@ -39,6 +39,12 @@ export const puntosDe = (t: string): number => Math.min(RITMO.puntosMaxMs, RITMO
 
 /** EL PLAN DE UN TURNO, en ms desde el toque. `esperaMs`: lo que ya pasó cuando llegó la respuesta (los puntos la cubren). `modelo`: la
  *  respuesta la escribió el modelo (los puntos terminan al llegar; sin tope del turno). `quieto`: «reducir movimiento» (todo de una). */
+/** LOS PUNTOS SOLO SI VIENE UN MENSAJE (05-dic-2026, pasada de Fabrizio, punto 12): mientras se espera la respuesta, «Franco está
+ *  escribiendo» sale solo con lo que la persona dijo o tocó (que siempre tiene respuesta). El punto muerto de los 40 segundos, mover el
+ *  mapa, abrir una tarjeta, volver de la firma o de la cuenta pueden no traer nada: sus puntos salen recién cuando llega un mensaje (el
+ *  plan del turno). Lo fija el tier FRANCO-BASE §18. */
+export const EVENTOS_CON_PUNTOS: ReadonlySet<string> = new Set(["empezar", "dice", "toca", "avanzar"]);
+
 export function planTurno(piezas: readonly PiezaTurno[], o: { esperaMs: number; modelo: boolean; quieto?: boolean }): PlanTurno {
   if (o.quieto || piezas.length === 0) return { puntosHastaMs: o.esperaMs, pasos: piezas.map(() => ({ inicioMs: o.esperaMs, duracionMs: 0, palabras: Number.MAX_SAFE_INTEGER })), finMs: o.esperaMs };
   const puntosHastaMs = o.modelo ? o.esperaMs : Math.max(o.esperaMs, puntosDe(piezas[0].texto));

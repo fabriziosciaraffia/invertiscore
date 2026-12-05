@@ -20,6 +20,7 @@ import { CAPA_MAPA_COPY, CAPAS_MAPA, guardarCapaMapa, leerCapaMapa, opcionesDeCa
 import type { Caja } from "@/lib/explorar/portal";
 import { cajaRecortada, componerCapa, RADIO_PUNTO, tocado, type Dibujo, type ItemCapa } from "@/lib/explorar/capa-canvas";
 import { ESTILO_MARCAS, ESTILO_NUMERADOS } from "@/lib/asesoria/estilo-marcas";
+import { M_POR_GRADO } from "@/lib/asesoria/tres";
 import { cargarReferencias, componerReferencias, ESTILO_REFERENCIAS, LINEA_EN_NOMBRE, numeroDeLinea, textoSobreLinea, type DibujoReferencias, type Referencias } from "@/lib/explorar/capas-referencia";
 import { dibujarEstacion } from "@/lib/explorar/marcador-estacion";
 import { ANILLO_ELEGIDO_PX, ANILLO_PIN, ANILLO_PIN_PX, colorPin, type TemaPin } from "@/lib/explorar/colores-pin";
@@ -149,7 +150,7 @@ export interface MapaExplorarProps {
 export interface ZonaMapa { tipo: "estacion" | "comuna"; nombre: string; lat: number; lng: number; radioM: number | null }
 /** Los puntos de un círculo de `radioM` metros alrededor de un punto (para la línea punteada; el círculo nativo no se puntea). */
 function puntosCirculo(lat: number, lng: number, radioM: number, n = 72): Array<{ lat: number; lng: number }> {
-  const dLat = radioM / 111_320, dLng = radioM / (111_320 * Math.cos((lat * Math.PI) / 180));
+  const dLat = radioM / M_POR_GRADO, dLng = radioM / (M_POR_GRADO * Math.cos((lat * Math.PI) / 180));
   return Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 2; return { lat: lat + dLat * Math.sin(a), lng: lng + dLng * Math.cos(a) }; });
 }
 

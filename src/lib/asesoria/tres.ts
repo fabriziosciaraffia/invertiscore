@@ -50,6 +50,9 @@ export function rindeMaxTresDe(valor: unknown): number {
 // (d · los 3 dormitorios o más con menos de 50 m² estuvieron fuera del perfil desde la tercera vuelta, 27-nov-2026. Salió el 30-nov-2026,
 // decisión de Fabrizio: el diagnóstico del motor mostró que la tipología es real y su arriendo está bien estimado.)
 
+/** Metros por grado de latitud con el radio de `distanciaM`: el círculo que dibuja el mapa usa ESTE, para que contar, elegir y dibujar
+ *  midan igual (05-dic-2026, pasada de Fabrizio, punto 2: con 111.320 el círculo salía ~1 m más chico y un depto a 1.000 m quedaba afuera). */
+export const M_POR_GRADO = (6_371_000 * Math.PI) / 180;
 export function distanciaM(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6_371_000, rad = Math.PI / 180;
   const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;

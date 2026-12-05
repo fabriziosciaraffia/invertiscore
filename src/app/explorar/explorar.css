@@ -178,6 +178,12 @@
 .ex-cta { height: 42px; border: 0; border-radius: 999px; background: var(--franco-text); color: var(--franco-card); font-size: 14px; font-weight: 600; cursor: pointer; padding: 0 18px; }
 .ex-cta:disabled { opacity: 0.55; cursor: default; }
 .ex-cta-enlace { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+/* LAS DOS PUERTAS en la tarjeta del mapa con Franco abierto (05-dic-2026, punto 11): lado a lado, con lo que cuesta debajo, como en el chat. */
+.ex-puertas { display: flex; gap: 8px; }
+.ex-puerta { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.ex-puerta + .ex-puerta { flex: 1.25; }
+.ex-puerta .ex-cta, .ex-puerta .inv-boton { width: 100%; height: 44px; min-height: 44px; margin-top: 0; padding: 0 10px; }
+.ex-puerta-nota { font-size: 12px; line-height: 16px; color: var(--franco-text-muted); text-align: center; }
 /* Recién registrada desde este pin (30-oct-2026): la banda arriba y las cifras que pasan de borrosas a nítidas. */
 .ex-recien { margin: 0; padding: 9px 11px; border-radius: 10px; font-size: 13px; line-height: 1.4; background: color-mix(in srgb, var(--verdict-comprar, #2B558F) 12%, var(--franco-card)); color: var(--franco-text); }
 .ex-recien b { font-weight: 600; }

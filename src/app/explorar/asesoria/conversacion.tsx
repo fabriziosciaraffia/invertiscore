@@ -19,7 +19,7 @@ import type { MensajeFranco, RespuestaConversar } from "@/lib/franco-conversa/ba
 import type { ClaveDato, EstadoConversacion, Evento, Opcion } from "@/lib/franco-conversa/base/estado";
 import { PUNTO_MUERTO_S_POR_DEFECTO } from "@/lib/franco-conversa/base/supuestos";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
-import { palabrasDe, planTurno, vistaEn, type PiezaTurno, type PlanTurno } from "@/lib/franco-conversa/base/ritmo";
+import { EVENTOS_CON_PUNTOS, palabrasDe, planTurno, vistaEn, type PiezaTurno, type PlanTurno } from "@/lib/franco-conversa/base/ritmo";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { CLAVE_CONVERSACION } from "./abrio";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
@@ -98,6 +98,8 @@ interface TurnoEnCurso { ids: number[]; plan: PlanTurno; t0: number; completas: 
 export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[]) => void; escribiendo: () => boolean }) {
   const [g, setG] = useState<Guardado>(VACIO);
   const [enviando, setEnviando] = useState(false);
+  // Los puntos durante la espera, solo si lo que se mandó trae respuesta segura (punto 12; EVENTOS_CON_PUNTOS).
+  const [conPuntos, setConPuntos] = useState(false);
   const [turno, setTurno] = useState<TurnoEnCurso | null>(null);
   const [ahora, setAhora] = useState(0);
   const [armado, setArmado] = useState(false);
@@ -117,6 +119,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     const mio = textoDelEvento(ev, antes.opciones);
     const conMio: Guardado = mio ? { ...antes, hilo: [...antes.hilo, { id: idRef.current++, quien: "yo", texto: mio }], opciones: [], campo: null } : antes;
     if (mio) guardar(conMio);
+    setConPuntos(EVENTOS_CON_PUNTOS.has(ev.tipo));
     setEnviando(true);
     try {
       const r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado ? { franco: ultimoDeFranco(antes.hilo) } : {}) }) });
@@ -189,9 +192,15 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     if (!t || i < 0 || t.completas.has(i)) return t;
     return { ...t, completas: new Set(Array.from(t.completas).concat(i)) };
   });
-  const puntos = enviando || !!vista?.puntos;
+  const puntos = (enviando && conPuntos) || !!vista?.puntos;
   const revelando = enviando || turno != null;
-  return { ...g, enviando, enviar, puntos, revelando, verMensaje, completar };
+  /** «Empezar» de la bienvenida (punto 12): abre el chat y parte el guion de una, sin un segundo «Empezar». Solo si no hay conversación. */
+  const empezarSiVacia = (extra?: { creditos?: number | null }) => {
+    const x = leer();
+    if (x.estado || x.hilo.length > 0) return;
+    void enviar({ tipo: "empezar" }, extra);
+  };
+  return { ...g, enviando, enviar, puntos, revelando, verMensaje, completar, empezarSiVacia };
 }
 
 /** Los tres puntos de «Franco está escribiendo…» (con «reducir movimiento», quietos). */
