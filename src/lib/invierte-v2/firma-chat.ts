@@ -14,7 +14,8 @@ export { INVERTIR_CON_FRANCO };
 
 export const HOJA_FIRMA_COPY = {
   titulo: INVERTIR_CON_FRANCO,
-  franco: "Bien. Tu perfil ya lo tengo. Para gestionar este depto por ti me faltan tu firma en la orden de visita y un WhatsApp para avisarte.",
+  // Con las palabras de la lámina B (05-dic-2026, encargo de Fabrizio): «gestionar este depto por ti» no se entendía.
+  franco: "Bien. Tu perfil ya lo tengo. Para invertir en este depto con Franco me faltan tu firma en la orden de visita y un WhatsApp para avisarte.",
   queFirmas: "Qué firmas",
   queFirmasTexto: "Que Franco te acompaña en este depto. No te obliga a comprar y no tiene costo para ti.",
   leerOrden: "Leer la orden completa",
