@@ -148,6 +148,19 @@ export interface MapaExplorarProps {
   zona?: ZonaMapa | null;
 }
 export interface ZonaMapa { tipo: "estacion" | "comuna"; nombre: string; lat: number; lng: number; radioM: number | null }
+/** LA ZONA SIN DEPTOS SE ENCUADRA IGUAL (05-dic-2026, segunda pasada de Fabrizio, ajuste 8): con 0 deptos el mapa se alejaba a toda la
+ *  ciudad. La caja de la zona: el círculo de la estación, o el borde de la comuna (sus anillos planos lat,lng,lat,lng…); sin el borde
+ *  todavía, unos 2 km alrededor de su centro. Lo fija el tier FRANCO-BASE (§20). */
+export function cajaDeZona(z: ZonaMapa, anillos: readonly (readonly number[])[] | null): { s: number; w: number; n: number; e: number } {
+  if (z.tipo === "comuna" && anillos?.length) {
+    let s = 90, n = -90, w = 180, e = -180;
+    for (const a of anillos) for (let i = 0; i + 1 < a.length; i += 2) { s = Math.min(s, a[i]); n = Math.max(n, a[i]); w = Math.min(w, a[i + 1]); e = Math.max(e, a[i + 1]); }
+    if (n > s && e > w) return { s, w, n, e };
+  }
+  const r = z.tipo === "estacion" && z.radioM ? z.radioM : 2000;
+  const dLat = r / 111_320, dLng = r / (111_320 * Math.cos((z.lat * Math.PI) / 180));
+  return { s: z.lat - dLat, w: z.lng - dLng, n: z.lat + dLat, e: z.lng + dLng };
+}
 /** Los puntos de un círculo de `radioM` metros alrededor de un punto (para la línea punteada; el círculo nativo no se puntea). */
 function puntosCirculo(lat: number, lng: number, radioM: number, n = 72): Array<{ lat: number; lng: number }> {
   const dLat = radioM / M_POR_GRADO, dLng = radioM / (M_POR_GRADO * Math.cos((lat * Math.PI) / 180));
@@ -309,6 +322,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
   const numeradosRef = useRef(numerados);
   const encuadrarEnRef = useRef(encuadrarEn);
   encuadrarEnRef.current = encuadrarEn;
+  const zonaRef = useRef(zona);
+  zonaRef.current = zona;
   numeradosRef.current = numerados;
   const conteosRef = useRef(marcas?.conteos ?? null);
   conteosRef.current = marcas?.conteos ?? null;
@@ -599,9 +614,22 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         if (f) { map.setCenter(f); map.setZoom(ZOOM_FOCO); focoRef.current = null; cb.current.onFoco?.(); return; }
         // ENCUADRADO EN GRAN SANTIAGO (26-nov-2026): la caja de los deptos sin el 2 % más extremo de cada lado (unos pocos avisos sueltos
         // abrían el mapa en Melipilla y la cordillera); sin deptos todavía, la caja fija de Gran Santiago.
-        const caja = cajaRecortada(ps) ?? CAJA_GRAN_SANTIAGO;
-        map.fitBounds(new g.maps.LatLngBounds({ lat: caja.s, lng: caja.w }, { lat: caja.n, lng: caja.e }), margenDeEncuadre(aireRef.current));
-        g.maps.event.addListenerOnce(map, "idle", () => { if ((map.getZoom() ?? 0) > ZOOM_MAX_ENCUADRE) { propio.current = true; map.setZoom(ZOOM_MAX_ENCUADRE); } });
+        const encuadrarCaja = (caja: { s: number; w: number; n: number; e: number }) => {
+          map.fitBounds(new g.maps.LatLngBounds({ lat: caja.s, lng: caja.w }, { lat: caja.n, lng: caja.e }), margenDeEncuadre(aireRef.current));
+          g.maps.event.addListenerOnce(map, "idle", () => { if ((map.getZoom() ?? 0) > ZOOM_MAX_ENCUADRE) { propio.current = true; map.setZoom(ZOOM_MAX_ENCUADRE); } });
+        };
+        // Sin deptos y con una zona de Franco (ajuste 8): la zona, no la ciudad. El borde de la comuna llega con las capas de referencia.
+        const z = zonaRef.current;
+        if (!ps.length && z) {
+          revisionRef.current?.setAttribute("data-encuadre", `zona:${z.tipo}|${z.nombre}|${JSON.stringify(margenDeEncuadre(aireRef.current))}`);
+          encuadrarCaja(cajaDeZona(z, null));
+          if (z.tipo === "comuna") void cargarReferencias().then((refs) => {
+            const co = refs.comunas?.comunas.find((x) => x.n === z.nombre);
+            if (co && zonaRef.current === z && !itemsRef.current.length) { propio.current = true; encuadrarCaja(cajaDeZona(z, co.a)); }
+          });
+          return;
+        }
+        encuadrarCaja(cajaRecortada(ps) ?? CAJA_GRAN_SANTIAGO);
       };
       // EL TOQUE: el mapa recibe el clic (el canvas no captura nada) y la capa dice qué se tocó.
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
