@@ -154,11 +154,15 @@ const SI = /^(si|ya|dale|ok|okay|bueno|claro|perfecto|ya po|de una|hagamoslo|vam
 const NO = /^(no\b|no por ahora|ahora no|mejor no|todavia no|despues|luego|prefiero (mirar|ver|seguir)|lo voy a pensar|lo pienso|dejame pensarlo|no gracias)/;
 const CIERRE = /^((ok|okay|vale|listo|ya|bueno|perfecto)[ ,!.]*)?(muchas )?gracias[ !.]*$|^(ok|okay|vale|listo)[ !.]*$|^lo voy a pensar|^lo pienso/;
 const SIN_DATO = /\b(estacionamientos?|bodegas?|terrazas?|piscinas?|mascotas?|amoblad[oa]s?|piso alto|con vista|ascensor|quincho)\b/;
-const CORRIGE = /^(no[, ]|perdon|me equivoque|en realidad|corrijo|mejor dicho|error)/;
+// «No entiendo, antes me dijiste 2.740» no corrige nada (clientes simulados, ronda 5: quedaba «Listo, cambio tu pie a UF 2.740»).
+const CORRIGE = /^(no[, ](?!(?:entiendo|comprendo|se\b|cacho|me queda claro|me cuadra|calza))|perdon|me equivoque|en realidad|corrijo|mejor dicho|error)/;
 
 interface Monto { n: number; mult: number; uf: boolean; sinUnidad: boolean }
 /** El primer monto de una cláusula (sin decidir todavía a qué dato va). */
-function montoEn(c: string): Monto | null {
+function montoEn(c0: string): Monto | null {
+  // «Cap rate sobre 5%», «pie de 20 %» (clientes simulados, ronda 5): un porcentaje no es un monto; se leía como deudas de $5.000 o un pie
+  // de UF 120.
+  const c = c0.replace(/\d[\d.,]*\s*(%|por ?ciento)/g, " ");
   const m = c.match(/(uf\s*)?\$?\s*(\d[\d.,]*)\s*(millones|millon|mm|palos|palo|mil|lucas|luca|uf)?\b/);
   if (!m) return null;
   const crudo = m[2].replace(/[.,]$/, "");
@@ -280,6 +284,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   if (corta && NO.test(sinPunt) && !montoEn(sinPunt) && !/deuda|\bpie\b|renta|sueldo|contrato|boleta/.test(sinPunt) && !(abierta?.tipo === "dato" && abierta.clave === "deudas" && /^no( tengo)?$/.test(sinPunt))) { out.no = true; return out; }
   if (corta && SI.test(sinPunt) && !/gracias/.test(sinPunt) && !montoEn(sinPunt) && !buscarLugar(sinPunt)) { out.si = true; return out; }
 
+  // «Solo quiero ver el mapa» (clientes simulados, ronda 5): es un no a lo que se preguntaba, aunque la frase sea larga.
+  if (/\b(solo quiero (ver|mirar)|quiero (ver|mirar) (el mapa|nomas|no mas|solamente)|prefiero (ver|mirar) (el mapa|solo|nomas))\b/.test(sinPunt) && !montoEn(sinPunt) && !buscarLugar(sinPunt)) { out.no = true; return out; }
   // Salir de la zona (punto 4), con un filtro en la misma frase si lo trae («muéstrame todos los de 2 dormitorios»).
   if (SALIR_ZONA.test(sinPunt)) out.salirZona = true;
 
@@ -321,7 +327,10 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     // El tope de precio se lee con los puntos de miles (clientes simulados, 04-dic-2026): `limpia` los borra, y «bajo 2.300 UF» quedaba
     // como «bajo UF 2», con el 2.300 tomado además como pie («Corrijo tu pie: UF 2.300»).
     const mx = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").match(/\b(hasta|maximo|menos de|bajo)\s*(?:(?:las|los)\s*)?(?:uf\s*)?(\d[\d.]*)\s*(uf)?/);
-    const topePrecio = !!mx && /uf/.test(limpia);
+    // «Muéstrame los deptos hasta 4.540» (clientes simulados, ronda 5): sin «UF», una cifra de precio de depto (500 a 20.000) también es el tope;
+    // antes quedaba como pie («Corrijo tu pie: UF 4.540»).
+    const mxN = mx ? Number(mx[2].replace(/\.+$/, "").replace(/\./g, "")) : 0;
+    const topePrecio = !!mx && (/uf/.test(limpia) || (/\b(depto|deptos|departamento|muestra\w*|precio|cuesten|valgan)\b/.test(limpia) && mxN >= 500 && mxN <= 20000));
     if (topePrecio) { out.filtro = { ...out.filtro, maxUF: Number(mx![2].replace(/\.+$/, "").replace(/\./g, "")) }; usada = true; }
     // Una cláusula que es solo un filtro («que se paguen solos», «¿y si quito lo de 2 dormitorios?») no es una duda aunque empiece como
     // pregunta: el filtro es la respuesta. Tampoco «¿no me muestras los otros?» dicho junto a ese filtro.
@@ -356,6 +365,10 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
       || ((pide === "pie" || (e.perfil.pie as { valor?: number } | undefined)?.valor === 0) && /^(no tengo nada|nada|tengo cero|cero|no tengo|ni un peso)\b/.test(limpia))) { out.datos.pieUF = 0; usada = true; continue; }
     // «Ni 200 ni 458» (clientes simulados, ronda 3): los montos negados no son datos.
     if (/\bni\s+(uf\s*)?\$?\s*\d/.test(limpia)) { usada = true; continue; }
+    // «En un depto de 100 palos serían 2» (clientes simulados, ronda 5): un ejemplo no es un dato; quedaba como renta de $100.000.000.
+    if (montoEn(c.toLowerCase()) && /\b(en un depto de|un depto de|por ejemplo|serian|seria como|si (un|el) depto (vale|cuesta))\b/.test(limpia) && /\d[\d.,]*\s*(palmas|palos|millones|uf|lucas)\b/.test(limpia) && !/\b(gano|recibo|tengo|pie)\b/.test(limpia)) { out.duda = sumarDuda(out.duda, c0, limpia); usada = true; continue; }
+    // «Antes me dijiste 2.740 y ahora 1.917» (clientes simulados, ronda 5): una cifra que la persona le cita a Franco es una pregunta, no un dato.
+    if (montoEn(c.toLowerCase()) && /\b(me dijiste|dijiste|me diste|me pusiste|decia|la tarjeta|tu tarjeta|esa tarjeta)\b/.test(limpia) && !/\b(gano|recibo|tengo|mi pie es)\b/.test(limpia)) { out.duda = sumarDuda(out.duda, c0, limpia); usada = true; continue; }
     // «No los tengo», «no tengo 40 millones» (clientes simulados, ronda 4): un monto negado tampoco es un dato.
     if (montoEn(c.toLowerCase()) && /\bno (los|las|lo) tengo\b|\bno tengo (uf |\$ ?)?\d|\bno (gano|recibo|junto) (uf |\$ ?)?\d/.test(limpia)) { usada = true; continue; }
     const anos = limpia.match(/\b(\d{2})\s*anos\b/);
@@ -386,6 +399,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
       let clave: ClaveDato | null = null;
       // `porPista`: la clave salió de una pista débil (UF → pie; un monto grande en pesos), no de una palabra ni de la pregunta abierta.
       let porPista = false;
+      // `porPalabra`: la cláusula nombra el dato («pie», «gano», «deuda»). Sin palabra, la clave sale de la pregunta abierta o de una pista.
+      let porPalabra = true;
       if (/deuda|credito de consumo|tarjeta|pago .*al mes/.test(limpia)) clave = "deudas";
       else if (/\bpie\b|ahorr|para invertir|disponible/.test(limpia) || contado) clave = "pie";
       else if (enTotal) clave = "renta";
@@ -394,6 +409,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
       else if ((e.perfil.compra?.valor === "dos" || out.datos.compra === "dos") && !juntos && /\b(ella|el|mi (senora|esposa?|marido|pareja|polol[oa]|novi[oa]|conyuge|socio|hermano|hermana))\b[^.]*\b(gana|recibe)\b|\b(gana|recibe) (ella|el)\b/.test(limpia)) clave = "renta2";
       // «Ganas», «ganando», «gana» (clientes simulados, 04-dic-2026, ronda 3): «ganando 1.9» con el pie pendiente quedaba como pie.
       else if (/\bgan(o|as|a|ando|amos)\b|recibimos|recibo|sueldo|renta|liquid|ingres/.test(limpia)) clave = "renta";
+      else porPalabra = false;
+      if (porPalabra) { /* la palabra decide */ }
       else if (corrigiendo && e.ultimoDato && ["renta", "pie", "deudas", "edad"].includes(e.ultimoDato)) clave = e.ultimoDato;
       else if (pide === "edad" && m.sinUnidad && m.n >= 18 && m.n <= 90) clave = "edad";
       else if (pide === "renta" || pide === "pie" || pide === "deudas") clave = pide;
@@ -405,6 +422,10 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
       // Antes se iba al modelo como duda (03-dic-2026).
       else if (!m.sinUnidad && m.n * m.mult >= 300_000) { clave = m.n * m.mult < 10_000_000 ? "renta" : "pie"; porPista = true; }
       // EL ECO (Familia 4): «ya ok, 1.917 UF entonces» repite lo que Franco dijo; sin una palabra que lo haga dato, no cambia el perfil.
+      // UNA CLÁUSULA SIN PALABRA NO PISA LO QUE EL MISMO MENSAJE YA DIJO (clientes simulados, ronda 5): «4.500.000 líquido. pero contesta lo
+      // del cap rate de esos 679» dejaba la renta en $679.000. Esa cláusula es la pregunta, no el dato.
+      const yaDicho = clave === "renta" ? out.datos.renta : clave === "pie" ? out.datos.pieUF : clave === "deudas" ? out.datos.deudasCLP : clave === "edad" ? out.datos.edad : undefined;
+      if (clave && !porPalabra && yaDicho != null) { out.duda = sumarDuda(out.duda, c0, limpia); usada = true; continue; }
       if (clave && porPista && (esEco(m.uf ? m.n : pesosDe(m, uf)) || esEco(Math.round(pesosDe(m, uf) / uf)))) {
         out.eco = m.uf ? `UF ${miles(m.n)}` : `$${miles(pesosDe(m, uf))}`; usada = true; continue;
       }

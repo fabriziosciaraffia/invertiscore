@@ -303,7 +303,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n: 6, donde, dicho: false, corto: false, filtro: true, ref: "el de Ñuble", razones: ["es el más barato (UF 2.490)"], precio: 2490, tres: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · pocos_abrir con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 67) F(`§2 · hay ${gs.length} guiones; son 67 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 68) F(`§2 · hay ${gs.length} guiones; son 68 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -696,6 +696,24 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const e2 = estadoInicial(); (e2.perfil as Record<string, unknown>).compra = { valor: "dos", fuente: "dicho" };
       if (clasificar("ella gana 1,2 millones", e2, UF).datos.renta2 !== 1_200_000) F("§9 · «ella gana 1,2 millones» con la compra complementada no es la segunda renta");
       if (clasificar("no tengo 40 millones de pie", estadoInicial(), UF).datos.pieUF != null) F("§9 · un monto negado se lee como dato");
+      // Ronda 5: un porcentaje no es un monto; una cláusula sin palabra no pisa el dato que el mismo mensaje ya dio; «no entiendo» no
+      // corrige; «hasta 4.540» con «deptos» es el tope y no el pie; un depto de ejemplo no es la renta.
+      const conR = (clave: string, extra: Partial<EstadoConversacion> = {}): EstadoConversacion => ({ ...conDato(clave), ...extra });
+      if (clasificar("filtrame por cap rate sobre 5%", conR("deudas"), UF).datos.deudasCLP != null) F("§9 · «sobre 5%» se lee como un monto de deudas");
+      if (clasificar("80 millones para el pie. pero filtra por cap rate sobre 5%", conR("pie"), UF).datos.pieUF !== Math.round(80_000_000 / UF)) F("§9 · «5%» pisa el pie de 80 millones");
+      const r679 = clasificar("4.500.000 liquido. pero contesta lo del cap rate de esos 679", conR("renta"), UF);
+      if (r679.datos.renta !== 4_500_000 || !r679.duda) F("§9 · un número sin palabra en otra cláusula pisa la renta del mismo mensaje, o se pierde la pregunta");
+      const ePie = conR("pie"); (ePie.perfil as Record<string, unknown>).pie = { valor: 603, fuente: "dicho" };
+      const noEnt = clasificar("no entiendo, antes me dijiste 2.740 y ahora 1.917", { ...ePie, ultimoDato: "pie" } as EstadoConversacion, UF);
+      if (noEnt.datos.pieUF != null || noEnt.corrige?.length) F("§9 · «no entiendo, antes me dijiste…» se lee como una corrección del pie");
+      const hasta = clasificar("muestrame los deptos hasta 4.540 nomas", estadoInicial(), UF);
+      if (hasta.filtro?.maxUF !== 4540 || hasta.datos.pieUF != null) F("§9 · «los deptos hasta 4.540» no es el tope de precio, o queda como pie");
+      if (clasificar("el 2% del precio es harto no? en un depto de 100 palos serian 2 palos", conR("renta"), UF).datos.renta != null) F("§9 · un depto de ejemplo se lee como la renta");
+      const eUlt = { ...estadoInicial(), ultimoDato: "pie" } as EstadoConversacion; (eUlt.perfil as Record<string, unknown>).pie = { valor: 603, fuente: "dicho" };
+      if (clasificar("no entiendo, 2.740", eUlt, UF).datos.pieUF != null) F("§9 · «no entiendo, 2.740» se lee como una corrección del pie");
+      // La tarjeta: con el pie como límite, el préstamo es el precio menos el pie (la tarjeta decía UF 2.740 para deptos de hasta UF 2.520).
+      const tPie = calcularTope({ rentaCLP: 3_000_000, pieUF: 603, tipoRenta: "contrato" }, { tasaPct: 4.1, uf: UF });
+      if (!tPie || tPie.limita !== "pie" || tPie.creditoUF == null || tPie.creditoUF > tPie.uf - 603 + 10) F(`§9 · la tarjeta dice un préstamo mayor que el precio menos el pie (${tPie?.creditoUF} para deptos de hasta UF ${tPie?.uf})`);
     }
     if (!/export const textoDelMonto = \(valor: string, unidad: "\$" \| "UF" \| null\): string => \(unidad === "UF" \? `UF \$\{valor\}` : unidad === "\$" \? `\$\$\{valor\}` : valor\);/.test(cvT)) F("§9 · el campo guiado no manda «$1.500.000» / «UF 850»");
 
@@ -831,7 +849,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 67 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 68 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

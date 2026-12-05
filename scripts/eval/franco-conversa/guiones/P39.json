@@ -1,0 +1,55 @@
+{
+ "id": "P39",
+ "titulo": "Un no al dato vale también en el guion (clientes simulados, ronda 5: «prefiero no decirlo» y después «solo quiero ver el mapa» volvía a pedir la renta)",
+ "turnos": [
+  {
+   "hace": {
+    "empezar": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:experiencia:primera"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Con contrato"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no gracias, prefiero no decirlo"
+   },
+   "espera": {
+    "modelo": false,
+    "no": [
+     "guion"
+    ],
+    "opciones": [
+     "tope"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "no gracias, solo quiero ver el mapa"
+   },
+   "espera": {
+    "partes": [
+     "mapa_libre"
+    ],
+    "no": [
+     "guion"
+    ],
+    "modelo": false,
+    "opciones": [
+     "tope"
+    ]
+   }
+  }
+ ]
+}

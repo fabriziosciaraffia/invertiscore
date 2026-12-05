@@ -55,7 +55,9 @@ export function calcularTope(p: PerfilTope, cfg: { tasaPct: number; uf: number }
     limita: t.limita === "pie" ? "pie" : cr.limitanDeudas ? "deudas" : "renta",
     plazo: plazoMascara(p.edad),
     supuestos,
-    creditoUF: abajo10(Math.max(0, cr.creditoUF)),
+    // Con el pie como límite, lo que el banco presta para ese precio es el precio menos el pie (clientes simulados, ronda 5: la tarjeta decía
+    // «te prestaría UF 2.740» para deptos de hasta UF 2.520, y la duda contestaba UF 1.917; tres cifras para una pregunta).
+    creditoUF: abajo10(Math.max(0, t.limita === "pie" ? Math.min(cr.creditoUF, t.topeUF - (p.pieUF ?? 0)) : cr.creditoUF)),
   };
 }
 
