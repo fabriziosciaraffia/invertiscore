@@ -219,6 +219,7 @@ export const PLANTILLAS = {
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
   mapa_libre: p(true, () => "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices."),
   tres_ya: p(true, () => "Son los 3 de arriba: toca uno para verlo, o pregúntame por cualquiera."),
+  tema_firma_costo: p(false, () => "Firmar la orden para invertir con Franco no cuesta nada y no gasta análisis. Si compras, cobro 2 % del precio en un usado."),
   tema_contado: p(false, () => "Por ahora calculo con crédito hipotecario; al contado todavía no. Tomo tu monto como pie, y puedo mostrarte los que convienen hasta el precio que me digas."),
   tema_estado: p(false, () => "El estado de un depto lo reviso cuando inviertes con Franco: ahí leo la publicación completa."),
   /** Después de la firma, sin nada más que proponer: Mis deptos o seguir mirando. */

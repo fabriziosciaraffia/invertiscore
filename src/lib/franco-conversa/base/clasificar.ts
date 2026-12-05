@@ -62,7 +62,7 @@ export interface Clasificacion {
   duda?: { texto: string; sobre: ClaveDato | null };
 }
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2" | "recomienda";
-export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo";
 export type TemaDepto = "dividendo" | "mes" | "arriendo" | "ficha" | "estado" | "porque";
 
 // ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
@@ -71,6 +71,8 @@ const T_FIRMA = /\b(ya firme|despues de firmar|cuando firme|si firmo|que (pasa|s
 // «No voy a pedir crédito», «80 millones cash», «esa tarjeta no me aplica» (clientes simulados, ronda 4): sin crédito no hay
 // preaprobación; el monto que acompaña no es un crédito, y Franco dice que calcula con crédito hipotecario.
 const T_CONTADO = /al contado|\bcash\b|sin credito|no (voy a |quiero |pienso |necesito )?(pedir|sacar|usar|necesito) (un |el |ningun )?credito|no (pido|necesito|quiero) credito|(tarjeta|preaprobacion|tope)[^.]*no me aplica|no necesito preaprobacion/;
+// «¿La firma de la orden cuesta algo?» (ronda 6): Franco contestaba con los precios de los créditos, que son de ver un depto.
+const T_FIRMA_COSTO = /\bfirma\w*\b[^.]*\b(cuesta|cobra\w*|pagar|pago|gratis|vale)\b|\b(cuesta|cobra\w*|pago)\b[^.]*\bfirma\w*\b|invertir con franco[^.]*\b(cuesta|cobra\w*|pagar)\b/;
 const T_VACANCIA = /vacancia|mes(es)? vaci|desocupad|sin arrendatario/;
 const T_CUENTA = /(tengo|hay|necesito|debo) que (crear|hacer|abrir|tener) (una |la )?cuenta|necesito (una |la )?cuenta|(pide|piden|requiere) (una |la )?cuenta|sin (crear (una |la )?)?cuenta|crear (una |la )?cuenta si o si|pide (una )?cuenta|sin registrarme|tengo que registrarme/;
 const T_ESTADO = /\b(en que estado|que estado|estado (del|de ese|de este|de el) depto|como esta (el|ese|este) depto|remodelad\w*|terminaciones)\b/;
@@ -81,12 +83,13 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   if (T_VACANCIA.test(t)) out.push("vacancia");
   if (T_CUENTA.test(t)) out.push("cuenta");
   if (T_ESTADO.test(t)) out.push("estado");
+  if (T_FIRMA_COSTO.test(t)) { out.push("firma_costo"); const i = out.indexOf("comision"); if (i >= 0) out.splice(i, 1); }
   return out;
 }
 const TD_DIVIDENDO = /\bdividendo/;
-const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pagar|pondria|pongo|poner|deja|dejaria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b/;
+const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pagar|pondria|pongo|poner|deja|dejaria|pide|pediria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b/;
 // «¿Y el arriendo cuánto saldría?», «¿cuánto se arrienda?» (clientes simulados, ronda 4): el arriendo de un depto, con la cuenta.
-const TD_ARRIENDO = /\barriendo\b.*\b(cuanto|sale|saldria|daria|seria)\b|\b(cuanto|en cuanto) (se )?(arrienda|arrendaria)\b|cuanto (me )?(da|daria) de arriendo/;
+const TD_ARRIENDO = /\barriendo\b.*\b(cuanto|sale|saldria|daria|seria)\b|\b(cuanto|en cuanto) (se )?(arrienda|arrendaria)\b|cuanto (me )?(da|daria) de arriendo|cuanto arriendo|arriendo (saca|da|daria|genera)/;
 const TD_FICHA = /cuantos metros|\bm2\b|metros cuadrados|\btamano\b|que tan grande|cuantos dorm\w*|cuantas piezas|\bcomo es\b/;
 const TD_PORQUE = /por ?que conviene|por ?que (lo )?(elegiste|escogiste)|que tiene de bueno/;
 function temasDepto(t: string): TemaDepto[] {
@@ -162,7 +165,8 @@ interface Monto { n: number; mult: number; uf: boolean; sinUnidad: boolean }
 function montoEn(c0: string): Monto | null {
   // «Cap rate sobre 5%», «pie de 20 %» (clientes simulados, ronda 5): un porcentaje no es un monto; se leía como deudas de $5.000 o un pie
   // de UF 120.
-  const c = c0.replace(/\d[\d.,]*\s*(%|por ?ciento)/g, " ");
+  // «Ya tengo 2 deptos arrendados y 80 palos para el 3ro» (ronda 6): una cantidad de deptos o de piezas tampoco es un monto.
+  const c = c0.replace(/\d[\d.,]*\s*(%|por ?ciento)/g, " ").replace(/\b\d{1,2}\s*(deptos?|departamentos?|dormitorios?|dorm|piezas?|habitaciones?|propiedades|m2|metros)\b/g, " ");
   const m = c.match(/(uf\s*)?\$?\s*(\d[\d.,]*)\s*(millones|millon|mm|palos|palo|mil|lucas|luca|uf)?\b/);
   if (!m) return null;
   const crudo = m[2].replace(/[.,]$/, "");
@@ -424,6 +428,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
       // EL ECO (Familia 4): «ya ok, 1.917 UF entonces» repite lo que Franco dijo; sin una palabra que lo haga dato, no cambia el perfil.
       // UNA CLÁUSULA SIN PALABRA NO PISA LO QUE EL MISMO MENSAJE YA DIJO (clientes simulados, ronda 5): «4.500.000 líquido. pero contesta lo
       // del cap rate de esos 679» dejaba la renta en $679.000. Esa cláusula es la pregunta, no el dato.
+      // Con la renta ya dicha en el mismo mensaje, un monto grande con su unidad («y 80 palos para el 3ro», ronda 6) es el pie.
+      if (clave === "renta" && !porPalabra && out.datos.renta != null && !m.sinUnidad && m.n * m.mult >= 10_000_000 && out.datos.pieUF == null) { clave = "pie"; porPista = true; }
       const yaDicho = clave === "renta" ? out.datos.renta : clave === "pie" ? out.datos.pieUF : clave === "deudas" ? out.datos.deudasCLP : clave === "edad" ? out.datos.edad : undefined;
       if (clave && !porPalabra && yaDicho != null) { out.duda = sumarDuda(out.duda, c0, limpia); usada = true; continue; }
       if (clave && porPista && (esEco(m.uf ? m.n : pesosDe(m, uf)) || esEco(Math.round(pesosDe(m, uf) / uf)))) {
@@ -462,6 +468,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     if (!usada && /^((ok|ya|bueno|listo|perfecto) )?(muchas )?gracias( po)?$/.test(limpia)) { gracias = true; continue; }
     // «Muéstrame los 3 de nuevo» ya es el pedido de los 3: no es además una duda.
     if (!usada && out.pideTres && /^(muestrame|muestramelos|ensename|ver|quiero ver|dame|pasame)\b[^?]*\blos (3|tres)\b( de nuevo| otra vez)?$/.test(limpia)) continue;
+    // «Ya ok, me convenciste jaja» (ronda 6): un acuse no es una duda; con la renta en la misma frase, el modelo volvía a pedirla.
+    if (!usada && /^((ya|ok|bueno|listo|dale) )*(me convenciste|entiendo|entendido|tiene sentido|ya veo|jaj\w*|jej\w*)( (jaj\w*|jej\w*))?$/.test(limpia)) continue;
     if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia) && !esPregunta) out.duda = sumarDuda(out.duda, c0, limpia);
   }
   // «Ya ok, 1.917 UF entonces. Gracias»: con nada más que el acuse y el gracias, es un cierre.

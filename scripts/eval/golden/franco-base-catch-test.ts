@@ -303,7 +303,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n: 6, donde, dicho: false, corto: false, filtro: true, ref: "el de Ñuble", razones: ["es el más barato (UF 2.490)"], precio: 2490, tres: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · pocos_abrir con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 68) F(`§2 · hay ${gs.length} guiones; son 68 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 69) F(`§2 · hay ${gs.length} guiones; son 69 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -711,6 +711,12 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (clasificar("el 2% del precio es harto no? en un depto de 100 palos serian 2 palos", conR("renta"), UF).datos.renta != null) F("§9 · un depto de ejemplo se lee como la renta");
       const eUlt = { ...estadoInicial(), ultimoDato: "pie" } as EstadoConversacion; (eUlt.perfil as Record<string, unknown>).pie = { valor: 603, fuente: "dicho" };
       if (clasificar("no entiendo, 2.740", eUlt, UF).datos.pieUF != null) F("§9 · «no entiendo, 2.740» se lee como una corrección del pie");
+      // Ronda 6: «2 deptos arrendados y 80 palos para el 3ro» da el pie, y «ya ok, me convenciste jaja» no es una duda.
+      const r6a = clasificar("4.500.000 liquido. ya tengo 2 deptos arrendados y 80 palos para el 3ro", conR("renta"), UF);
+      if (r6a.datos.renta !== 4_500_000 || r6a.datos.pieUF !== Math.round(80_000_000 / UF)) F("§9 · «2 deptos … y 80 palos» no deja la renta y el pie");
+      if (clasificar("tengo 2 deptos arrendados con 80 palos de pie", conR("pie"), UF).datos.pieUF !== Math.round(80_000_000 / UF)) F("§9 · «2 deptos» se lee como un monto");
+      if (clasificar("ya ok, me convenciste jaja. unos 2.800.000 liquidos al mes", conR("renta"), UF).duda) F("§9 · «ya ok, me convenciste jaja» se va a la duda");
+      if (!clasificar("¿la firma de la orden cuesta algo?", estadoInicial(), UF).temas?.includes("firma_costo")) F("§9 · «¿la firma cuesta algo?» no lo contesta el código");
       // La tarjeta: con el pie como límite, el préstamo es el precio menos el pie (la tarjeta decía UF 2.740 para deptos de hasta UF 2.520).
       const tPie = calcularTope({ rentaCLP: 3_000_000, pieUF: 603, tipoRenta: "contrato" }, { tasaPct: 4.1, uf: UF });
       if (!tPie || tPie.limita !== "pie" || tPie.creditoUF == null || tPie.creditoUF > tPie.uf - 603 + 10) F(`§9 · la tarjeta dice un préstamo mayor que el precio menos el pie (${tPie?.creditoUF} para deptos de hasta UF ${tPie?.uf})`);
@@ -849,7 +855,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 68 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 69 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 
