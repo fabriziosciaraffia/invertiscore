@@ -134,8 +134,9 @@ export const ASESORIA_COPY = {
   // SIN PIE O SIN USADOS QUE LE ALCANCEN POR EL PIE (01-dic-2026, decisión de Fabrizio): no se calcula ningún tope de nuevos (cada
   // proyecto tiene sus condiciones); una frase, «Avísame» y la vuelta a Tus números.
   cuotasNuevos: {
-    conCuota: (cuota: number) => `En un nuevo, la entrada depende de las condiciones de cada proyecto: guardo tu cuota de $${miles(cuota)} al mes y te aviso cuando tenga proyectos que te calcen.`,
-    sinCuota: "En un nuevo, la entrada depende de las condiciones de cada proyecto y el pie se paga en cuotas: dime cuánto podrías poner al mes y te aviso cuando tenga proyectos que te calcen.",
+    // Sin prometer un aviso (segunda pasada de Fabrizio, ajuste 13): no hay proyectos nuevos en el mapa ni un aviso que los mande.
+    conCuota: (cuota: number) => `En un nuevo, la entrada depende de las condiciones de cada proyecto. Guardé tu cuota de $${miles(cuota)} al mes; hoy no tengo proyectos nuevos en el mapa.`,
+    sinCuota: "En un nuevo, la entrada depende de las condiciones de cada proyecto y el pie se paga en cuotas. Hoy no tengo proyectos nuevos en el mapa.",
     volver: "Volver a Tus números",
   },
   // FRANCO CONVERSA (entrega 2, 01-dic-2026): el campo al pie del chat y lo que dice mientras responde o si no puede.
