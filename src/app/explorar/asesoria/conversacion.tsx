@@ -23,6 +23,7 @@ import { EVENTOS_CON_PUNTOS, palabrasDe, planTurno, vistaEn, type PiezaTurno, ty
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { CLAVE_CONVERSACION } from "./abrio";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
+import { TarjetaSimulacion } from "@/components/franco/TarjetaSimulacion";
 
 export { CLAVE_CONVERSACION };
 export const RUTA_CONVERSAR = "/api/asesoria/conversar";
@@ -90,10 +91,12 @@ function leer(): Guardado {
   } catch { return VACIO; }
 }
 /** UNA SOLA CONVERSACIÓN (parte 1 del depto): lo que se dijo en otro lugar (el mapa u otro depto) se lee igual, pero sus sugerencias y
- *  enlaces eran de allá y no se muestran acá. */
+ *  enlaces eran de allá y no se muestran acá. Parte 2: el campo del monto tampoco (lo pidió allá), y los botones de una simulación
+ *  («Sí, cámbialo») se quedan en su depto. */
 export function enEsteLugar(x: Guardado, clave: string | null): Guardado {
   if ((x.enDepto ?? null) === clave) return x;
-  return { ...x, sugerencias: [], enlaces: [], enDepto: clave };
+  const opciones = x.enDepto ? x.opciones.filter((o) => !o.id.startsWith("sim_")) : x.opciones;
+  return { ...x, sugerencias: [], enlaces: [], campo: null, opciones, enDepto: clave };
 }
 
 /** El texto con que el evento aparece como burbuja de la persona (los toques, con el texto de la opción). */
@@ -271,6 +274,13 @@ export function MensajeConversa({ x, palabras = null, alCompletar }: { x: Mensaj
   if (x.m.tipo === "tarjeta") return <div className="as-entra" data-asesoria="conversa-tarjeta"><TarjetaTope m={x.m} /></div>;
   const texto = x.m.texto.replace(/(\d) %/g, "$1 %");
   const aMedias = palabras != null;
+  // La simulación hecha en un depto (parte 2): la tarjeta de antes y después entra entera; la frase de abajo se escribe.
+  if (x.m.tipo === "simulacion") return (
+    <div className="as-entra" data-asesoria="conversa-simulacion" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <TarjetaSimulacion m={x.m} />
+      <p className="as-bf" data-tipeando={aMedias ? "1" : undefined} onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>
+    </div>
+  );
   return (
     <p className="as-bf" data-asesoria={x.m.duda ? "conversa-duda" : "conversa-franco"} data-tipeando={aMedias ? "1" : undefined}
       onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>

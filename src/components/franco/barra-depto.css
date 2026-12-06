@@ -10,7 +10,7 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
   background: var(--franco-card, #FFFFFF); color: var(--franco-text, #0F0F0F);
   border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgba(20, 24, 31, 0.18);
   font-family: var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif;
-  max-height: calc(100dvh - 24px);
+  max-height: calc(100dvh - var(--fd-abajo, 0px) - 24px);
 }
 [data-theme="light"] .fd-barra { background: #FFFFFF; color: #0F0F0F; }
 .fd-barra * { box-sizing: border-box; }
@@ -52,7 +52,20 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 .fd-enviar[data-lleno] { background: #0F0F0F; }
 .fd-enviar:disabled { cursor: default; }
 
+/* PARTE 2: la tarjeta de la simulación, los botones de Franco y el campo guiado del monto. */
+.fd-sim { display: flex; flex-direction: column; gap: 8px; }
+.fd-opciones { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+.fd-opcion { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid #14181F; background: #FFFFFF; color: #14181F; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.fd-opcion-principal { background: #14181F; color: #FFFFFF; }
+.fd-opcion:disabled { opacity: .5; cursor: default; }
+.fd-monto { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; height: 48px; border-radius: 24px; border: 1px solid #C9CED6; background: #F4F5F7; padding: 0 4px 0 6px; }
+.fd-monto:focus-within { outline: 2px solid #2B558F; outline-offset: 1px; }
+.fd-prefijo { flex: none; min-width: 40px; height: 40px; padding: 0 8px; border: 0; border-radius: 20px; background: transparent; color: #0F0F0F; font: inherit; font-size: 16px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
+.fd-monto-campo { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; background: transparent; padding: 0 8px; font: inherit; font-size: 16px; color: #0F0F0F; outline: none; }
+.fd-abc { flex: none; min-width: 44px; height: 40px; border: 0; border-radius: 20px; background: transparent; color: #5B6472; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+
 /* En el computador: un panel flotante a la derecha, del ancho del de la conversación del mapa. */
 @media (min-width: 1024px) {
-  .fd-barra { left: auto; right: 24px; bottom: calc(var(--fd-abajo, 0px) + 24px); width: 380px; border-radius: 22px; box-shadow: 0 8px 32px rgba(20, 24, 31, 0.22); padding-bottom: 14px; }
+  .fd-barra { left: auto; right: 24px; bottom: calc(var(--fd-abajo, 0px) + 24px); width: 380px; max-height: calc(100dvh - var(--fd-abajo, 0px) - 48px); border-radius: 22px; box-shadow: 0 8px 32px rgba(20, 24, 31, 0.22); padding-bottom: 14px; }
 }
