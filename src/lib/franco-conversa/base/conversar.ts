@@ -32,6 +32,8 @@ export interface RespuestaConversar {
   esperaMapa: boolean;
   /** Las sugerencias de preguntas bajo el último mensaje de Franco (sugerencias.ts): hasta tres. */
   sugerencias: string[];
+  /** Franco dentro del depto (parte 1): los enlaces bajo el mensaje («Invertir con Franco», la publicación, Mis deptos, el mapa). */
+  enlaces?: Array<{ tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa"; texto: string; href: string; nota?: string }>;
 }
 
 /** Las tres salen como la tarjeta destacada: el estimado, el afinado del modo libre y el resultado del guion (que también es afinado). */
@@ -104,7 +106,7 @@ export const creditosDe = (x: unknown): number | null => (typeof x === "number" 
 export function eventoValido(x: unknown): Evento | null {
   if (!esObj(x)) return null;
   switch (x.tipo) {
-    case "empezar": case "cuenta": return { tipo: x.tipo };
+    case "empezar": case "cuenta": case "en_depto": return { tipo: x.tipo };
     case "firma": return { tipo: "firma", ...(esTxt(x.id, 80) && x.id ? { id: x.id } : {}), ...((SUMADOS as readonly unknown[]).includes(x.sumado) ? { sumado: x.sumado as SumadoFirma } : {}) };
     case "dice": return typeof x.texto === "string" && x.texto.trim().length > 0 ? { tipo: "dice", texto: x.texto.slice(0, MAX_TEXTO_EVENTO), ...(x.guiado === true ? { guiado: true } : {}) } : null;
     case "toca": return esTxt(x.id, 120) && x.id ? { tipo: "toca", id: x.id } : null;
@@ -140,5 +142,7 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   const est = { ...(x as unknown as EstadoConversacion), cuenta };
   // Las sugerencias ya preguntadas: claves cortas, o nada.
   if (est.preguntadas !== undefined && !(Array.isArray(est.preguntadas) && est.preguntadas.length <= 24 && est.preguntadas.every((k) => esTxt(k, 80)))) delete est.preguntadas;
+  // Los deptos donde ya saludó (Franco dentro del depto): claves cortas, o nada.
+  if (est.deptosSaludados !== undefined && !(Array.isArray(est.deptosSaludados) && est.deptosSaludados.length <= 24 && est.deptosSaludados.every((k) => esTxt(k, 80)))) delete est.deptosSaludados;
   return est;
 }

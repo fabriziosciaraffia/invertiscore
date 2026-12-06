@@ -21,6 +21,9 @@ import { waitUntil } from "@vercel/functions";
 import { huellaPerfil, perfilDeConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
+import { refDeptoValida } from "@/lib/franco-conversa/depto/depto-abierto";
+import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
+import { decidirEnDepto, FUERA_DE_ALCANCE } from "@/lib/franco-conversa/depto/responder";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -61,7 +64,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -72,6 +75,34 @@ export async function POST(request: Request) {
 
   const admin = createServiceClient();
   const t0 = Date.now();
+
+  // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra del informe o de Mis deptos manda SOLO el id del depto. Todo por código: ni
+  // el lector ni el modelo (cero tokens). datosDelDepto verifica que el depto es de la persona; si no, solo su tarjeta.
+  if (b.depto !== undefined) {
+    const ref = refDeptoValida(b.depto);
+    if (!ref) return NextResponse.json({ error: "depto" }, { status: 400 });
+    let base;
+    try {
+      base = await ctxConversacion(admin);
+    } catch (e) {
+      captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "contexto-depto", userId: null });
+      return NextResponse.json({ error: "no-disponible" }, { status: 503 });
+    }
+    let depto;
+    try {
+      depto = await datosDelDepto(admin, user ? { id: user.id, email: user.email ?? null } : null, ref, { universo: base.universo, ufValue: base.uf });
+    } catch (e) {
+      captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "datos-depto", userId: user?.id ?? null });
+      return NextResponse.json({ error: "no-disponible" }, { status: 503 });
+    }
+    if (!depto) {
+      const vacia = { partes: ev.tipo === "dice" ? [{ p: "depto" as const, d: { texto: FUERA_DE_ALCANCE } }] : [], opciones: [], acciones: [], campo: null, nada: ev.tipo !== "dice", modelo: false, clasificacion: null, sugerencias: [] };
+      return NextResponse.json({ ...armarRespuesta({ estado, decision: vacia, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: [] } satisfies RespuestaConversar);
+    }
+    const r = decidirEnDepto(estado, ev, { depto });
+    return NextResponse.json({ ...armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces } satisfies RespuestaConversar);
+  }
+
   let ctx;
   // Una sugerencia tocada (o escrita tal cual) tiene su guion en el código: no pasa por el lector, que la leía distinto (06-dic-2026:
   // «¿Cuánto rinden aquí?» tras «Solo quiero mirar» volvía «Dale, mira tranquilo.»).

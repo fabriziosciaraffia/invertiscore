@@ -1,0 +1,212 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// FRANCO DENTRO DEL DEPTO, PARTE 1 (06-dic-2026, encargo de Fabrizio; docs/franco-operador/franco-en-el-depto-fase0.md, láminas 12 y 12b).
+// Lo que Franco sabe de UN depto cuando la persona lo tiene abierto (el informe o su página en Mis deptos) y lo que sabe de uno que NO es
+// suyo. Son DOS tipos distintos a propósito: `DeptoAbierto` trae las cifras del informe; `TarjetaPublica` trae solo lo de la tarjeta del
+// mapa (comuna, dormitorios, m², precio). Los arma el servidor (datos-servidor.ts › datosDelDepto), nunca el navegador.
+// LAS CIFRAS SON LAS DEL INFORME (bloqueante si difieren): las mismas fuentes y los mismos formatos con que las dibuja la pantalla.
+//   · El informe (/analisis/[id]): el arriendo y lo que queda al mes de «Tu flujo mensual» (CapitulosInversion: `money`, `signed`), la
+//     cuota de su fila «Cuota del crédito» (calcFlujoDesglose con los mismos argumentos), «Cap rate bruto» de Los números (`pct1`) y lo
+//     que pusiste el día 1 del modal «Ver cómo se calcula» (pie + gastos de compra + puesta a punto).
+//   · Mis deptos (/invierte/depto/[avisoId]): las cuatro cifras de su ficha, tal cual (cifras.ts › clpCifra, pctCifra). Lo que esa
+//     pantalla no muestra (la cuota, los gastos, lo de partir, los hallazgos) sale del MISMO motor con los mismos datos fijos con que la
+//     ficha saca lo que queda al mes (inv_ubicaciones.analisis.motor); sin datos fijos, Franco dice que todavía no lo tiene.
+// Puro: lo prueban el tier FRANCO-DEPTO y la comparación de cifras.
+// ─────────────────────────────────────────────────────────────────────────────
+import type { AnalisisInput, FullAnalysisResult, Veredicto } from "@/lib/types";
+import { calcFlujoDesglose } from "@/lib/analysis";
+import { clpCifra, pctCifra, type CifrasDepto } from "@/lib/invierte-v2/cifras";
+
+/** Lo que manda el navegador: SOLO el id del depto abierto (un análisis suyo o un depto de Mis deptos). */
+export type RefDepto = { analisis: string } | { aviso: string };
+const ID = /^[0-9a-f-]{36}$/i;
+export function refDeptoValida(x: unknown): RefDepto | null {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return null;
+  const o = x as Record<string, unknown>;
+  if (typeof o.analisis === "string" && ID.test(o.analisis) && o.aviso === undefined) return { analisis: o.analisis };
+  if (typeof o.aviso === "string" && ID.test(o.aviso) && o.analisis === undefined) return { aviso: o.aviso };
+  return null;
+}
+export const claveDeRef = (r: RefDepto): string => ("analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
+
+/** Una fila del desglose de gastos del mes, ya con su cifra como la dibuja la pantalla. */
+export interface GastoMes { k: string; v: string; n: number }
+
+export interface DeptoAbierto {
+  tipo: "abierto";
+  /** «analisis:<id>» o «aviso:<id>»: la pantalla donde está abierto. */
+  clave: string;
+  avisoId: string | null;
+  pantalla: "informe" | "mis_deptos";
+  /** «Irarrázaval 3000, Ñuñoa» o solo la comuna. */
+  lugar: string;
+  precioUF: number | null;
+  veredicto: Veredicto | null;
+  /** El puntaje, solo si la pantalla lo muestra (el informe siempre; Mis deptos, solo con COMPRAR). */
+  score: number | null;
+  /** Las cifras, ya escritas como las muestra la pantalla; null = la pantalla no la tiene. */
+  cifras: {
+    arriendo: string | null;
+    dividendo: string | null;
+    /** «+$110.453» en el informe; «$110.453» en Mis deptos (la etiqueta dice si sobra o se pone). */
+    queda: string | null;
+    quedaNeg: boolean;
+    /** «5,6%» (informe) o «5,6 %» (Mis deptos): el cap rate bruto. Franco lo dice «Rinde X % al año, antes de gastos». */
+    rinde: string | null;
+    partir: { total: string; pie: string; gastosCompra: string; puestaAPunto: string | null } | null;
+    gastos: { total: string; filas: GastoMes[] } | null;
+  };
+  /** Los números crudos (para la comparación con la pantalla). */
+  num: { arriendo: number | null; dividendo: number | null; queda: number | null; rindePct: number | null; partir: number | null; gastosTotal: number | null };
+  /** Lo que más pesa a favor y en contra, de los hallazgos del motor, ya en frase («lo que rinde: 5,6 % al año…»). */
+  aFavor: string | null;
+  enContra: string | null;
+  /** Las líneas cortas de «Lo que ve Franco» (lecturas_franco), tal como están guardadas. */
+  loQueVe: string[];
+  /** El enlace a la publicación, solo si se le puede mostrar a esta persona (portal-servidor.ts › sinEnlaceAlPortal). */
+  publicacion: string | null;
+  /** Ya está en Mis deptos (la orden firmada lo eligió). */
+  firmado: boolean;
+  /** «Invertir con Franco» para este depto (la franja del informe): la URL del contacto; null si no aplica. */
+  invertir: string | null;
+}
+
+export interface TarjetaPublica {
+  tipo: "publica";
+  clave: string;
+  comuna: string | null;
+  dormitorios: number | null;
+  m2: number | null;
+  precioUF: number | null;
+}
+
+// ── FORMATOS (los de la pantalla) ────────────────────────────────────────────
+/** CapitulosInversion › money, en pesos. */
+export const pesosInforme = (n: number): string => "$" + Math.round(Math.abs(n)).toLocaleString("es-CL");
+/** CapitulosInversion › signed. */
+export const conSignoInforme = (n: number): string => `${n < 0 ? "−" : n > 0 ? "+" : ""}${pesosInforme(n)}`;
+/** LosNumeros › pct1. */
+export const pctInforme = (n: number): string => `${n.toFixed(1).replace(".", ",").replace("-", "−")}%`;
+
+const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/** El desglose del mes, con EXACTAMENTE los argumentos de «Tu flujo mensual» (CapitulosInversion). */
+export function desgloseDelInforme(results: Pick<FullAnalysisResult, "metrics">, input: Pick<AnalisisInput, "vacanciaMeses" | "usaAdministrador" | "comisionAdministrador" | "cuotaCreditoPie">) {
+  const m = results.metrics;
+  return calcFlujoDesglose({
+    arriendo: m?.ingresoMensual ?? 0,
+    dividendo: m?.dividendo ?? 0,
+    ggcc: m?.gastos ?? 0,
+    contribuciones: m?.contribuciones ?? 0,
+    mantencion: m?.provisionMantencionAjustada ?? 0,
+    vacanciaMeses: input.vacanciaMeses ?? 0,
+    usaAdministrador: input.usaAdministrador,
+    comisionAdministrador: input.comisionAdministrador,
+    cuotaCreditoPie: input.cuotaCreditoPie,
+  });
+}
+
+/** Las filas de gastos de «Tu flujo mensual», sin la cuota del crédito (esa es el dividendo): las mayores a 0, de mayor a menor. */
+export function gastosDelInforme(d: ReturnType<typeof calcFlujoDesglose>): GastoMes[] {
+  return [
+    { k: "gastos comunes", n: d.ggccVacancia },
+    { k: "contribuciones", n: d.contribucionesMes },
+    { k: "vacancia", n: d.vacanciaProrrata },
+    { k: "mantención", n: d.mantencion },
+    { k: "corretaje", n: d.corretajeProrrata },
+    { k: "recambio", n: d.recambio },
+    { k: "gestión del arriendo", n: d.administracion },
+    { k: "cuota del crédito del pie", n: d.cuotaCreditoPie ?? 0 },
+  ].filter((r) => r.n > 0).sort((a, b) => b.n - a.n).map((r) => ({ ...r, v: pesosInforme(r.n) }));
+}
+
+/** Los hallazgos del motor, en frase. `pct` es el formato de la pantalla. */
+export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | undefined, pct: (n: number) => string): { aFavor: string | null; enContra: string | null } {
+  if (!m) return { aFavor: null, enContra: null };
+  const xs: Array<{ dir: "favorable" | "adverso"; d: number; frase: string }> = [];
+  const cap = m.hallazgoCapRate, flu = m.hallazgoFlujoMensual, plu = m.hallazgoPlusvalia, sob = m.hallazgoSobreprecio;
+  if (cap && (cap.direccion === "favorable" || cap.direccion === "adverso") && fin(cap.valor?.sujetoPct) && fin(cap.valor?.capRefPct)) {
+    xs.push({ dir: cap.direccion, d: cap.decisividad, frase: `lo que rinde: ${pct(cap.valor.sujetoPct)} al año antes de gastos, ${cap.valor.sujetoPct >= cap.valor.capRefPct ? "sobre" : "bajo"} el ${pct(cap.valor.capRefPct)} de la comuna` });
+  }
+  if (flu && (flu.direccion === "favorable" || flu.direccion === "adverso") && fin(flu.valor?.flujoNetoMensualCLP)) {
+    const f = flu.valor.flujoNetoMensualCLP;
+    xs.push({ dir: flu.direccion, d: flu.decisividad, frase: f >= 0 ? `lo que queda al mes: ${conSignoInforme(f)}` : `lo que pones al mes: ${pesosInforme(f)} de tu bolsillo` });
+  }
+  if (plu && (plu.direccion === "favorable" || plu.direccion === "adverso") && fin(plu.valor?.anualizadaPct)) {
+    xs.push({ dir: plu.direccion, d: plu.decisividad, frase: `la plusvalía: la comuna ha subido ${pct(plu.valor.anualizadaPct)} al año` });
+  }
+  if (sob && (sob.direccion === "favorable" || sob.direccion === "adverso") && fin(sob.valor?.desviacionPct)) {
+    const v = sob.valor.desviacionPct;
+    xs.push({ dir: sob.direccion, d: sob.decisividad, frase: `el precio: está ${Math.abs(v)} % ${v >= 0 ? "sobre" : "bajo"} la mediana de la comuna` });
+  }
+  const top = (dir: "favorable" | "adverso") => xs.filter((x) => x.dir === dir).sort((a, b) => b.d - a.d)[0]?.frase ?? null;
+  return { aFavor: top("favorable"), enContra: top("adverso") };
+}
+
+/** Lo que pusiste el día 1, como lo dice el modal del informe (pie + gastos de compra + puesta a punto). */
+function partirDe(m: FullAnalysisResult["metrics"]): DeptoAbierto["cifras"]["partir"] & { n: number } | null {
+  const c = m?.capitalCashOnCash;
+  const pie = c?.pieCLP ?? m?.pieCLP;
+  const gc = c?.gastosCompraCLP ?? m?.gastosCompraCLP;
+  if (!fin(pie) || !fin(gc)) return null;
+  const capex = c?.capexCLP ?? 0;
+  const total = pie + gc + (capex > 0 ? capex : 0);
+  return { n: total, total: pesosInforme(total), pie: pesosInforme(pie), gastosCompra: pesosInforme(gc), puestaAPunto: capex > 0 ? pesosInforme(capex) : null };
+}
+
+/** Las cifras que salen del motor (el informe, o el motor de Mis deptos con sus datos fijos). */
+function delMotor(results: FullAnalysisResult, input: AnalisisInput) {
+  const m = results.metrics;
+  const d = desgloseDelInforme(results, input);
+  const filas = gastosDelInforme(d);
+  const total = filas.reduce((s, r) => s + r.n, 0);
+  return { m, d, filas, total, partir: partirDe(m) };
+}
+
+/** EL DEPTO DESDE EL INFORME (pantalla A). */
+export function deptoDelInforme(x: {
+  analisisId: string; avisoId: string | null; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string;
+  loQueVe: readonly string[]; publicacion: string | null; firmado: boolean; invertir: string | null;
+}): DeptoAbierto {
+  const { m, d, filas, total, partir } = delMotor(x.results, x.input);
+  const h = frasesDeHallazgos(m, (n) => pctInforme(n).replace(/%$/, " %"));
+  const queda = fin(m?.flujoNetoMensual) ? m.flujoNetoMensual : null;
+  const score = fin(x.results.score) ? Math.round(x.results.score) : null;
+  return {
+    tipo: "abierto", clave: `analisis:${x.analisisId}`, avisoId: x.avisoId, pantalla: "informe", lugar: x.lugar,
+    precioUF: fin(x.input.precio) ? x.input.precio : null, veredicto: x.veredicto, score,
+    cifras: {
+      arriendo: fin(m?.ingresoMensual) ? pesosInforme(m.ingresoMensual) : null,
+      dividendo: fin(d.dividendo) && d.dividendo > 0 ? pesosInforme(d.dividendo) : null,
+      queda: queda != null ? conSignoInforme(queda) : null, quedaNeg: (queda ?? 0) < 0,
+      rinde: fin(m?.rentabilidadBruta) ? pctInforme(m.rentabilidadBruta) : null,
+      partir: partir ? { total: partir.total, pie: partir.pie, gastosCompra: partir.gastosCompra, puestaAPunto: partir.puestaAPunto } : null,
+      gastos: filas.length ? { total: pesosInforme(total), filas } : null,
+    },
+    num: { arriendo: m?.ingresoMensual ?? null, dividendo: d.dividendo > 0 ? d.dividendo : null, queda, rindePct: m?.rentabilidadBruta ?? null, partir: partir?.n ?? null, gastosTotal: filas.length ? total : null },
+    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: x.publicacion, firmado: x.firmado, invertir: x.firmado ? null : x.invertir,
+  };
+}
+
+/** EL DEPTO DESDE MIS DEPTOS (pantalla B): las cuatro cifras de su ficha tal cual; lo demás, del motor con sus datos fijos (o nada). */
+export function deptoDeMisDeptos(x: {
+  avisoId: string; cifras: CifrasDepto; veredicto: Veredicto | null; score: number | null; lugar: string; loQueVe: readonly string[];
+  motor: { results: FullAnalysisResult; input: AnalisisInput } | null;
+}): DeptoAbierto {
+  const mo = x.motor ? delMotor(x.motor.results, x.motor.input) : null;
+  const h = mo ? frasesDeHallazgos(mo.m, (n) => pctCifra(n)) : { aFavor: null, enContra: null };
+  const c = x.cifras;
+  return {
+    tipo: "abierto", clave: `aviso:${x.avisoId}`, avisoId: x.avisoId, pantalla: "mis_deptos", lugar: x.lugar, precioUF: c.publicadoUF,
+    veredicto: x.veredicto, score: x.veredicto === "COMPRAR" ? x.score : null,
+    cifras: {
+      arriendo: c.arriendoCLP != null ? clpCifra(c.arriendoCLP) : null,
+      dividendo: mo && mo.d.dividendo > 0 ? pesosInforme(mo.d.dividendo) : null,
+      queda: c.flujoCLP != null ? clpCifra(c.flujoCLP) : null, quedaNeg: (c.flujoCLP ?? 0) <= 0,
+      rinde: c.capRatePct != null ? pctCifra(c.capRatePct) : null,
+      partir: mo?.partir ? { total: mo.partir.total, pie: mo.partir.pie, gastosCompra: mo.partir.gastosCompra, puestaAPunto: mo.partir.puestaAPunto } : null,
+      gastos: mo && mo.filas.length ? { total: pesosInforme(mo.total), filas: mo.filas } : null,
+    },
+    num: { arriendo: c.arriendoCLP, dividendo: mo && mo.d.dividendo > 0 ? mo.d.dividendo : null, queda: c.flujoCLP, rindePct: c.capRatePct, partir: mo?.partir?.n ?? null, gastosTotal: mo && mo.filas.length ? mo.total : null },
+    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: null, firmado: true, invertir: null,
+  };
+}

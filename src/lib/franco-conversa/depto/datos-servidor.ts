@@ -1,0 +1,129 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// datosDelDepto: LA ÚNICA PUERTA A LOS DATOS DE UN DEPTO EN LA CONVERSACIÓN (Franco dentro del depto, parte 1, 06-dic-2026; FASE 0).
+// El navegador manda SOLO el id (un análisis o un depto de Mis deptos). Acá se verifica que el depto es de la persona —un análisis
+// suyo (`analisis.user_id`), o un depto suyo de Mis deptos (`inv_deptos`, elegido)— y recién ahí se arma el `DeptoAbierto` con las
+// cifras de su pantalla. Si no es suyo, sale SOLO la `TarjetaPublica` (lo del pin del mapa). La lista de deptos abiertos de la persona
+// la arma este mismo servidor en cada turno (`deptosAbiertosDe`), nunca el navegador. Solo lee: ninguna escritura, ninguna ficha, cero
+// llamadas al modelo. Lo fija el tier FRANCO-DEPTO (el centinela sale en rojo si esta verificación se salta).
+// ─────────────────────────────────────────────────────────────────────────────
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AnalisisInput, FullAnalysisResult, Veredicto } from "@/lib/types";
+import { COLUMNAS_INFORME, resultadosDelInforme, type FilaInforme } from "@/lib/analysis/resultados-del-informe";
+import { readVeredicto } from "@/lib/results-helpers";
+import { recomputeResultsForLegacy } from "@/lib/analysis/recompute-results-for-legacy";
+import { avisoDelInforme, publicacionDelInforme } from "@/lib/guia/publicacion-portada";
+import { sinEnlaceAlPortal } from "@/lib/invierte-v2/portal-servidor";
+import { leerLecturas } from "@/lib/invierte-v2/lectura-franco-servidor";
+import { leerUbicaciones, numerosDe } from "@/lib/invierte-v2/depto-servidor";
+import { fichasDe } from "@/lib/invierte-v2/ficha-depto-servidor";
+import { vigenteSobre, type DatosDepto } from "@/lib/invierte-v2/base-servidor";
+import type { Vigente } from "@/lib/invierte-v2/cambios";
+import { esMotorFijo } from "@/lib/invierte-v2/cifras-motor";
+import { invierteDelInforme } from "@/lib/invierte/invierte-servidor";
+import { conFlujoV2 } from "@/lib/invierte-v2/informe";
+import { claveDeRef, deptoDeMisDeptos, deptoDelInforme, type DeptoAbierto, type RefDepto, type TarjetaPublica } from "./depto-abierto";
+import type { Candidato } from "@/lib/asesoria/aporte";
+
+/** Quién pregunta (lo pone la ruta desde la sesión, nunca el navegador). */
+export interface QuienPregunta { id: string; email?: string | null }
+
+/** Los deptos que la persona tiene abiertos: sus análisis de renta larga que salieron de un aviso y sus deptos de Mis deptos. */
+export interface DeptosAbiertos { analisis: Set<string>; avisos: Set<string> }
+
+export async function deptosAbiertosDe(admin: SupabaseClient, userId: string | null): Promise<DeptosAbiertos> {
+  const out: DeptosAbiertos = { analisis: new Set(), avisos: new Set() };
+  if (!userId) return out;
+  const [{ data: an }, { data: inv }] = await Promise.all([
+    // Los últimos 200 bastan: es la lista de lo abierto para decidir de quién es un depto, no un conteo.
+    admin.from("analisis").select("id, input_data").eq("user_id", userId).order("created_at", { ascending: false }).limit(200),
+    admin.from("inv_deptos").select("aviso_id").eq("user_id", userId).eq("estado", "elegido"),
+  ]);
+  for (const f of (an ?? []) as Array<{ id: string; input_data: unknown }>) {
+    out.analisis.add(f.id);
+    const a = avisoDelInforme(f.input_data);
+    if (a) out.avisos.add(a);
+  }
+  for (const f of (inv ?? []) as Array<{ aviso_id: string }>) out.avisos.add(f.aviso_id);
+  return out;
+}
+
+/** Lo del pin del mapa: lo único que se dice de un depto que no es suyo. */
+export function tarjetaPublicaDe(clave: string, pin: Pick<Candidato, "comuna" | "dormitorios" | "m2" | "precioUF"> | null | undefined): TarjetaPublica {
+  return { tipo: "publica", clave, comuna: pin?.comuna ?? null, dormitorios: pin?.dormitorios ?? null, m2: pin?.m2 ?? null, precioUF: pin?.precioUF ?? null };
+}
+
+const lugarDe = (direccion: unknown, comuna: unknown): string => {
+  const c = typeof comuna === "string" ? comuna.trim() : "";
+  const d = typeof direccion === "string" ? direccion.trim() : "";
+  return d && c && !d.toLowerCase().includes(c.toLowerCase()) ? `${d}, ${c}` : d || c || "este depto";
+};
+
+/**
+ * EL DEPTO, SI ES SUYO. `universo`: los pines del mapa (para la tarjeta pública). `ufValue`: la UF viva, solo de respaldo para un
+ * informe sin precio (resultados-del-informe.ts). null si el id no existe o es de renta corta.
+ */
+export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta | null, ref: RefDepto, o: { universo: readonly Candidato[]; ufValue: number }): Promise<DeptoAbierto | TarjetaPublica | null> {
+  const clave = claveDeRef(ref);
+  const abiertos = await deptosAbiertosDe(admin, quien?.id ?? null);
+  const pin = (avisoId: string | null) => (avisoId ? o.universo.find((c) => c.id === avisoId) ?? null : null);
+
+  if ("analisis" in ref) {
+    const { data } = await admin.from("analisis").select(`${COLUMNAS_INFORME}, user_id, tipo_analisis, comuna`).eq("id", ref.analisis).maybeSingle();
+    if (!data) return null;
+    const fila = data as unknown as FilaInforme & { user_id: string | null; tipo_analisis: string | null; comuna: string | null };
+    const avisoId = avisoDelInforme(fila.input_data);
+    // LA VERIFICACIÓN DE DUEÑO: un análisis suyo. Si no, solo la tarjeta del pin (nada del informe, ni lo que trae su input).
+    if (!quien || !fila.user_id || fila.user_id !== quien.id) return tarjetaPublicaDe(clave, pin(avisoId));
+    if (fila.tipo_analisis === "short-term") return null;
+    const { results } = await resultadosDelInforme(admin, fila, o.ufValue);
+    if (!results?.metrics) return null;
+    const input = fila.input_data as AnalisisInput;
+    const veredicto = (readVeredicto(results) || null) as Veredicto | null;
+    const [publicacion, sinPortal, lecturas, invierte] = await Promise.all([
+      publicacionDelInforme(admin, fila.input_data),
+      sinEnlaceAlPortal(admin, quien.id),
+      avisoId ? leerLecturas(admin, [avisoId]) : Promise.resolve({} as Awaited<ReturnType<typeof leerLecturas>>),
+      // La misma franja que el informe (informe-ltr.tsx): «Invertir con Franco» y si ya está en Mis deptos.
+      invierteDelInforme(admin, { inputData: fila.input_data, analysisId: fila.id, veredicto: veredicto ?? "", score: results.score ?? null, userId: quien.id })
+        .then((i) => conFlujoV2(i, quien)).catch(() => null),
+    ]);
+    return deptoDelInforme({
+      analisisId: fila.id, avisoId, results, input, veredicto, lugar: lugarDe(input.direccion, fila.comuna ?? input.comuna),
+      loQueVe: avisoId ? lecturas[avisoId]?.corta ?? [] : [],
+      publicacion: !sinPortal && publicacion && !publicacion.despublicado ? publicacion.url : null,
+      firmado: !!invierte?.enMisDeptos || (!!avisoId && abiertos.avisos.has(avisoId) && (await enMisDeptos(admin, quien.id, avisoId))),
+      invertir: invierte?.flujoV2 ?? null,
+    });
+  }
+
+  // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
+  const avisoId = ref.aviso;
+  if (!quien || !abiertos.avisos.has(avisoId)) return tarjetaPublicaDe(clave, pin(avisoId));
+  const { data: f } = await admin.from("inv_deptos").select("aviso_id, estado, datos, vigente").eq("user_id", quien.id).eq("aviso_id", avisoId).eq("estado", "elegido").maybeSingle();
+  if (!f) return tarjetaPublicaDe(clave, pin(avisoId));
+  // Las mismas cifras que la página (depto-pagina-servidor.ts › leerPaginaDepto), sin sus escrituras.
+  const ubic = await leerUbicaciones(admin, [avisoId]);
+  const u = ubic[avisoId] ?? null;
+  const datos = numerosDe(vigenteSobre((f.datos ?? {}) as DatosDepto, f.vigente as Partial<Vigente> | null), u);
+  const fichas = await fichasDe(admin, [avisoId], { [avisoId]: datos.precioUF ?? null }, { [avisoId]: datos.flujoCLP ?? null });
+  const ficha = fichas[avisoId] ?? null;
+  if (!ficha) return null;
+  const motor = u?.analisis?.motor;
+  let corrida: { results: FullAnalysisResult; input: AnalisisInput } | null = null;
+  if (esMotorFijo(motor) && ficha.cifras.publicadoUF) {
+    // El MISMO motor y los mismos datos fijos con que la ficha saca lo que queda al mes (cifras-motor.ts › cifrasAPrecio), al precio
+    // publicado: así la cuota y los gastos cuadran con las cifras que la pantalla muestra.
+    const input = { ...(motor.cuerpo as unknown as AnalisisInput), precio: ficha.cifras.publicadoUF };
+    corrida = { results: recomputeResultsForLegacy(input, motor.uf, motor.mediana as never, new Date(motor.asOf)), input };
+  }
+  return deptoDeMisDeptos({
+    avisoId, cifras: ficha.cifras, veredicto: (datos.veredicto ?? null) as Veredicto | null, score: datos.score ?? null,
+    lugar: lugarDe(u?.direccion ? [u.direccion, u.numero].filter(Boolean).join(" ") : ficha.lectura?.calle ?? null, ficha.comuna ?? datos.comuna),
+    loQueVe: ficha.lectura?.corta ?? [], motor: corrida,
+  });
+}
+
+async function enMisDeptos(admin: SupabaseClient, userId: string, avisoId: string): Promise<boolean> {
+  const { data } = await admin.from("inv_deptos").select("aviso_id").eq("user_id", userId).eq("aviso_id", avisoId).eq("estado", "elegido").limit(1);
+  return (data ?? []).length > 0;
+}

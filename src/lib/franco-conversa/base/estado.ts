@@ -105,6 +105,9 @@ export interface EstadoConversacion {
   preguntadas?: string[];
   /** Ya dijo una vez lo que puede hacer («Puedo mostrarte otra zona…», sugerencias.ts › CAPACIDADES). */
   capacidades?: boolean;
+  /** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): los deptos (su clave, «analisis:<id>» o «aviso:<id>») donde ya saludó con «Ya tienes
+   *  este depto abierto…». La segunda vez que se abre, la barra sigue la conversación sin repetirlo. */
+  deptosSaludados?: string[];
 }
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {
@@ -137,7 +140,10 @@ export type Evento =
   | { tipo: "firma"; id?: string; sumado?: SumadoFirma }
   /** Cerró la hoja de la cuenta sin crearla (✕, Escape, «Ahora no» o tocando afuera): el depto que la abrió y por qué se abrió. */
   | { tipo: "cerro"; hoja: "cuenta"; id?: string; motivo?: MotivoHojaCuenta }
-  | { tipo: "cuenta" };
+  | { tipo: "cuenta" }
+  /** La barra de Franco se montó dentro de un depto abierto (el informe o Mis deptos). El depto NO viaja en el evento: va aparte, como
+   *  id, y el servidor verifica que es de la persona (depto/datos-servidor.ts › datosDelDepto). */
+  | { tipo: "en_depto" };
 export const MOTIVOS_HOJA_CUENTA = ["ver", "aviso", "invertir"] as const;
 export type MotivoHojaCuenta = (typeof MOTIVOS_HOJA_CUENTA)[number];
 
