@@ -118,7 +118,10 @@ export function filaDeConversacion(userId: string, p: PerfilConversacion, previo
   const comunasFinal = comunas.length ? comunas : Array.isArray(previo?.comunas) ? (previo!.comunas as string[]) : [];
   const fila: Record<string, unknown> = {
     user_id: userId,
-    ...(previo ? {} : { origen: "asesoria", objetivo: "ambas" }),
+    // `objetivo` es NOT NULL sin valor por defecto, y el upsert es un INSERT … ON CONFLICT: Postgres revisa el NOT NULL sobre la fila
+    // propuesta antes del conflicto. Con fila previa va el objetivo que ya tenía (no cambia nada); sin él, todo guardado que funde
+    // falla (06-dic-2026, la prueba con sesión de la puerta 2). El origen no se manda: lo de antes se conserva.
+    ...(previo ? { objetivo: typeof previo.objetivo === "string" && previo.objetivo ? previo.objetivo : "ambas" } : { origen: "asesoria", objetivo: "ambas" }),
     ...(experiencia ? { experiencia } : {}),
     comunas: comunasFinal,
     donde: donde ?? (typeof previo?.donde === "string" ? previo.donde : comunasFinal.length ? "comuna" : "convenga"),

@@ -1673,7 +1673,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
           // Con una fila de antes: lo dicho manda, lo que no se dijo queda, y el origen, el objetivo y lo pendiente de antes no se pisan.
           const previo = { user_id: "u", origen: "invierte", objetivo: "arriendo", aporte_mensual_clp: 200_000, otras_cuotas_clp: 150_000, preaprobado: "tengo", comunas: ["Macul"], tope_supuestos: { pendientes: [] } };
           const { fila: f2 } = filaDeConversacion("u", { ...p27, comunas: [], donde: null, deudasCLP: undefined }, previo, mercado, { esPrueba: false });
-          if ("origen" in f2 || "objetivo" in f2 || "aporte_mensual_clp" in f2 || (f2.tope_supuestos as { pendientes?: string[] }).pendientes?.length !== 0) F("§27 · guardar la conversación pisa el origen, el objetivo, el aporte o lo pendiente de un perfil que ya existía");
+          if ("origen" in f2 || f2.objetivo !== "arriendo" || "aporte_mensual_clp" in f2 || (f2.tope_supuestos as { pendientes?: string[] }).pendientes?.length !== 0) F(`§27 · guardar la conversación pisa el origen, el objetivo, el aporte o lo pendiente de un perfil que ya existía (objetivo: ${String(f2.objetivo)})`);
+          // El upsert es un INSERT … ON CONFLICT: Postgres revisa el NOT NULL sobre la fila propuesta ANTES del conflicto, así que la fila
+          // que se funde también lleva toda columna NOT NULL sin valor por defecto (leídas del catálogo el 06-dic-2026: user_id y objetivo).
+          // Sin esto la prueba con sesión de la puerta 2 no guardaba nada después del primer dato, en silencio (waitUntil + captureApiError).
+          const { fila: f3 } = filaDeConversacion("u", p27, { user_id: "u", objetivo: null, tope_supuestos: {} }, mercado, { esPrueba: true });
+          for (const [nombre, ff] of [["nueva", fila], ["fundida", f2], ["fundida sin objetivo", f3]] as const)
+            for (const col of ["user_id", "objetivo"]) if (ff[col] == null || ff[col] === "") F(`§27 · la fila ${nombre} va sin «${col}» (NOT NULL sin valor por defecto en inv_perfiles): el upsert falla`);
           if (f2.otras_cuotas_clp !== 150_000 || f2.preaprobado !== "tengo" || (f2.comunas as string[]).join() !== "Macul") F("§27 · guardar la conversación borra un dato que ya estaba y la conversación no dijo (deudas, preaprobación, comunas)");
         }
         const asesoriaS = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
