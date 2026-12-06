@@ -983,10 +983,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       for (const [t, debe] of [["el resto lo presta el banco con el crédito hipotecario.", false], ["los créditos hipotecarios duran hasta 30 años", false], ["pides un crédito al banco", false], ["los siguientes usan créditos, desde $9.990", true], ["cada depto usa un crédito", true], ["te queda 1 crédito", true]] as const) if (CREDITOS.test(t) !== debe) F(`§11 · la guarda de créditos ${debe ? "no caza" : "caza"} «${t}»`);
       if (controlesDuda("El pie es la parte del precio que pones tú; el resto lo presta el banco con el crédito hipotecario.", "¿qué es el pie?").length) F("§11 · explicar el pie con «crédito hipotecario» no pasa los controles de la duda");
       // 11j · el simulador conversa como la ruta: la frase escrita pasa por el lector (por el contador) antes de decidir, y la duda vuelve a decidir sin la ficha.
+      //       Acta 06-dic-2026: como en la ruta, la sugerencia tocada no pasa por el lector (§25).
       const simS = sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts"));
       const tf = simS.slice(simS.indexOf("async function turnoFranco("), simS.indexOf("export async function conversar("));
       const iLs = tf.indexOf("await leerFrase(");
-      if (!/if \(p\.ev\.tipo === "dice" && !p\.ev\.guiado\)/.test(tf) || iLs < 0 || iLs > tf.indexOf("decidir(p.estado, p.ev, ctx)") || !/if \(l\.ficha\) ctx = \{ \.\.\.ctx, ficha: l\.ficha \};/.test(tf) || !/etiqueta: `lector:\$\{p\.id\}`/.test(tf) || !/decidir\(p\.estado, \{ tipo: "dice", texto: frase \}, \{ \.\.\.p\.ctx, ficha: null \}\)/.test(tf)) F("§11 · el simulador no lee la frase escrita con el lector (por el contador) como la ruta");
+      if (!/if \(p\.ev\.tipo === "dice" && !p\.ev\.guiado && !esSugerencia\(p\.ev\.texto\)\)/.test(tf) || iLs < 0 || iLs > tf.indexOf("decidir(p.estado, p.ev, ctx)") || !/if \(l\.ficha\) ctx = \{ \.\.\.ctx, ficha: l\.ficha \};/.test(tf) || !/etiqueta: `lector:\$\{p\.id\}`/.test(tf) || !/decidir\(p\.estado, \{ tipo: "dice", texto: frase \}, \{ \.\.\.p\.ctx, ficha: null \}\)/.test(tf)) F("§11 · el simulador no lee la frase escrita con el lector (por el contador) como la ruta");
     }
     // 12 · CERRAR LA HOJA DE LA CUENTA (05-dic-2026, «el evento que falta»): la conversación se entera y ofrece crearla o seguir mirando.
     {
@@ -1669,6 +1670,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         if (usos.filter((x) => x === "SUGERENCIAS_PLEGADO").length !== 2 || usos.filter((x) => x === "SUGERENCIAS_ABIERTO").length !== 1) F(`§25 · las sugerencias no están en la barra plegada (una, en la del mapa y en la de los 3) y en el chat abierto (hasta tres): ${usos.join(",") || "ninguna"}`);
         if (!/const sugsVisibles = conversa && !cv\.revelando && !cv\.enviando && opsVisibles\.length === 0 && !campoVisible \? cv\.sugerencias : \[\];/.test(asT)) F("§25 · las sugerencias de la pantalla salen con opciones, con el campo o mientras Franco escribe");
         if (SUGERENCIAS_PLEGADO !== 1 || SUGERENCIAS_ABIERTO !== 3) F("§25 · plegado una, abierto tres");
+        // La ruta y el simulador: la sugerencia no pasa por el lector, la responde su guion (preview del 06-dic-2026: el lector leyó
+        // «¿Cuánto rinden aquí?» como «solo mirar»).
+        if (!/const escrita = ev\.tipo === "dice" && !ev\.guiado && !esSugerencia\(ev\.texto\) &&/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts")))) F("§25 · en la ruta, una sugerencia pasa por el lector en vez de su guion");
+        if (!/p\.ev\.tipo === "dice" && !p\.ev\.guiado && !esSugerencia\(p\.ev\.texto\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§25 · en el simulador, una sugerencia pasa por el lector en vez de su guion");
+        for (const s of Object.values(SUGERENCIAS).flat()) if (!esSugerencia(s.replace("{vecina}", "Providencia"))) F(`§25 · «${s}» no se reconoce como sugerencia (pasaría por el lector)`);
         if (!/\.as-sug \{[^}]*min-height: 44px;[^}]*color: var\(--as-azul\);[^}]*font-family: inherit;[^}]*font-size: 15px; font-weight: 600;/.test(css) || !/\.as-sug \+ \.as-sug \{ border-top: 1px solid #E3E6EB; \}/.test(css)) F("§25 · la línea no es la de la lámina (44 px, azul, Inter 15 px 600, separada por una línea fina)");
         if (/as-sug[^{]*\{[^}]*border-radius/.test(css)) F("§25 · la sugerencia va como píldora (con borde redondeado)");
         const sugD = sugerenciasDe({ estado: "zona_tope", vecina: null, hayRecomendado: false, preguntadas: [] });

@@ -16,6 +16,7 @@ import { ctxConversacion } from "@/lib/franco-conversa/conversar-servidor";
 import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, perfilSabido, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
 import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
 import { leerFrase, type Lectura } from "@/lib/franco-conversa/lector";
+import { esSugerencia } from "@/lib/franco-conversa/base/sugerencias";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -68,7 +69,9 @@ export async function POST(request: Request) {
   const admin = createServiceClient();
   const t0 = Date.now();
   let ctx;
-  const escrita = ev.tipo === "dice" && !ev.guiado && !!process.env.ANTHROPIC_API_KEY;
+  // Una sugerencia tocada (o escrita tal cual) tiene su guion en el código: no pasa por el lector, que la leía distinto (06-dic-2026:
+  // «¿Cuánto rinden aquí?» tras «Solo quiero mirar» volvía «Dale, mira tranquilo.»).
+  const escrita = ev.tipo === "dice" && !ev.guiado && !esSugerencia(ev.texto) && !!process.env.ANTHROPIC_API_KEY;
   const pasaLector = escrita ? topeCosto(admin, sesion).catch(() => false) : Promise.resolve(false);
   try {
     ctx = await ctxConversacion(admin);

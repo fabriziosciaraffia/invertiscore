@@ -21,7 +21,7 @@ import { estadoInicial, type EstadoConversacion, type Evento, type Opcion } from
 import { armarRespuesta, despuesDeLaDuda, mensajesDe, type RespuestaConversar } from "../../../src/lib/franco-conversa/base/conversar";
 import { DUDA_SIN_RESPUESTA, fraseDeEntendido, perfilSabido, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { HOJA_FIRMA_COPY } from "../../../src/lib/invierte-v2/firma-chat";
-import { SUGERENCIAS_ABIERTO } from "../../../src/lib/franco-conversa/base/sugerencias";
+import { esSugerencia, SUGERENCIAS_ABIERTO } from "../../../src/lib/franco-conversa/base/sugerencias";
 import { contestarDuda } from "../../../src/lib/franco-conversa/turno-duda";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { lineaPreciosVigentes } from "../../../src/lib/franco-conversa/precios";
@@ -107,7 +107,7 @@ let ultimoFranco: string[] = [];
  *  modelo. Sin ficha (falla, plazo), leen las reglas, como en producción. */
 async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: EstadoConversacion; ev: Evento; ctx: Ctx; id: string }): Promise<RespuestaConversar> {
   let ctx: Ctx = p.ctx;
-  if (p.ev.tipo === "dice" && !p.ev.guiado) {
+  if (p.ev.tipo === "dice" && !p.ev.guiado && !esSugerencia(p.ev.texto)) {
     const clienteLector = { messages: { create: (params: unknown, opts?: { signal?: AbortSignal }) => new Promise((ok, mal) => {
       opts?.signal?.addEventListener("abort", () => mal(new Error("plazo")));
       llamar({ cliente: p.cliente, corrida: p.corrida, etiqueta: `lector:${p.id}`, params, intentos: 1 }).then(ok, mal);
