@@ -292,6 +292,7 @@ Motivo: master avanza en paralelo. Una rama que no rebasa obliga a ritual manual
   - **Las páginas pueden pasar hasta 100 px del alto útil en los notebooks** (1366 × 650, 1280 × 610 y 1.210 × 615) **si el botón principal sigue a la vista** sin bajar; las ventanas no (decisión de Fabrizio, 20-nov-2026, al medir el resultado de Invierte con Franco: a 1.210 × 615 pasa ~85 px y se acepta, sin sacar las fotos ni las líneas de «Lo que ve Franco»). Con la pantalla entera de 1366 × 768, el resultado cabe completo.
   - El botón principal se ve sin bajar en la primera pantalla, o queda claro que hay que bajar.
   - Los textos no se cortan ni se montan: títulos largos, nombres largos, montos grandes, comunas largas. **Con datos reales, no solo los de ejemplo.**
+  - **Ninguna cifra se corta** (06-dic-2026, decisión de Fabrizio): en tarjetas y líneas con varias cifras («Arriendo $486.000 · Flujo +$113.232»), si no caben en una línea, la segunda cifra baja a otra línea; nunca puntos suspensivos sobre un monto. Se revisa **con sesión** (las cifras reales, no el borroso) a 390 y 360.
   - **Un solo tipo de letra**, el de la app (Inter). Sin monoespaciada ni la fuente del wordmark.
   - Si hay lámina: jerarquía, chips, tarjetas, fondos, botones y textos coinciden con la lámina.
   - Botones y casillas de **al menos 44 px de alto en celular**.
