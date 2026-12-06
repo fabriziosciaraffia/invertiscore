@@ -46,7 +46,7 @@ export interface Clasificacion {
   si?: boolean;
   no?: boolean;
   cierre?: boolean;
-  /** «No me interesa ninguno» con los 3 a la vista: un no y un cierre (07-dic-2026). */
+  /** «No me interesa ninguno» con los 3 a la vista: un no y un cierre (06-dic-2026). */
   ningunoTres?: boolean;
   pideTope?: boolean;
   pideTres?: boolean;
@@ -294,7 +294,7 @@ function sobreQue(c: string): ClaveDato | null {
 /** Parte la frase en cláusulas: por oraciones, «oye», y comas o «y» antes de otro dato. */
 function clausulas(t: string): string[] {
   // «gano 2.500.000, pie 30 millones» (clientes simulados, 04-dic-2026): la coma separa también antes de «pie», «ganas», «sueldo» o un
-  // monto; si no, el primer monto quedaba como pie y el segundo se perdía. «Entre 2.000 y 3.000 UF» no se parte (07-dic-2026): es un rango.
+  // monto; si no, el primer monto quedaba como pie y el segundo se perdía. «Entre 2.000 y 3.000 UF» no se parte (06-dic-2026): es un rango.
   return t.split(/(?<=[.!?;])\s+|\s*\boye\b[,]?\s*|\s*,\s*(?=(?:y\s+)?(?:en|cerca|tengo|gano|ganas|recibo|pago|sin|no tengo|con|de|pie|el pie|sueldo|renta|son)\b)|\s*,\s+(?=\d)|(?<!\bentre\s+(?:uf\s*)?\d[\d.]*(?:\s*uf)?)\s+y\s+(?=(?:no\s+tengo|tengo|gano|recibo|pago|sin|pie|el pie|\d))/)
     .map((x) => x.trim()).filter(Boolean);
 }
@@ -391,7 +391,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   const esperaSiNo = abierta != null && abierta.tipo !== "dato" && abierta.tipo !== "aclarar";
   // 2 · Sí, no y cierre (frases cortas).
   const corta = sinPunt.split(" ").length <= 6;
-  // NO DESPUÉS DE LOS 3 (07-dic-2026, pasada de Fabrizio): «no me interesa ninguno, gracias» recibía «Son muchos para elegir bien. ¿Lo
+  // NO DESPUÉS DE LOS 3 (06-dic-2026, pasada de Fabrizio): «no me interesa ninguno, gracias» recibía «Son muchos para elegir bien. ¿Lo
   // acotamos…?». Con los 3 a la vista, decir que ninguno le interesa es un no y un cierre: se anota en una frase y la puerta queda abierta.
   if (e.mirando.tres.length && !/\?/.test(texto) && /\b(ningun[oa]s?|ni uno)\b/.test(sinPunt) && /\b(interes\w*|gust\w*|convenc\w*|sirv\w*|quiero|tinca\w*)\b/.test(sinPunt)) { out.ningunoTres = true; return out; }
   if (esperaSiNo && /^(ok|okay|vale|listo|bueno|perfecto)$/.test(sinPunt)) { out.si = true; return out; }
@@ -411,7 +411,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   if (/\b(los (3|tres)|cual(es)? mirarias|cual(es)? me recomiendas|recomiendame)\b/.test(sinPunt)) out.pideTres = true;
   if (TRES_RINDE.test(sinPunt)) {
     out.pideTres = true; out.tresRinde = true;
-    // «En toda la ciudad» mirando una comuna (07-dic-2026): los 3 de toda la ciudad, no los de la comuna que se mira.
+    // «En toda la ciudad» mirando una comuna (06-dic-2026): los 3 de toda la ciudad, no los de la comuna que se mira.
     if (/\b(toda la ciudad|la ciudad entera|todo el mapa|todos lados|cualquier parte)\b/.test(sinPunt)) out.salirZona = true;
   }
 
@@ -441,7 +441,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     else if (stgo === "duda") { out.santiagoDuda = true; usada = true; }
     else if (bl?.lugar) {
       out.lugar = bl.lugar; usada = true;
-      // «En Ñuñoa cerca del metro» (07-dic-2026, pasada de Fabrizio): la comuna, con el filtro de cerca de cualquier metro.
+      // «En Ñuñoa cerca del metro» (06-dic-2026, pasada de Fabrizio): la comuna, con el filtro de cerca de cualquier metro.
       if (bl.lugar.tipo === "comuna" && /\bcerca (del|de un|de una|de la|al) (metro|estacion)\b|\bcerca de (metro|estaciones)\b/.test(normal(todo))) out.filtro = { ...out.filtro, cercaMetro: true };
       // Dos zonas a la vez («Santiago centro o Ñuñoa»): la primera se muestra y la otra queda en un botón.
       const otros = limpia.split(/\b(?:o|y|u)\b|\//).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
@@ -461,7 +461,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
     // como «bajo UF 2», con el 2.300 tomado además como pie («Corrijo tu pie: UF 2.300»).
     // «Muéstrame los deptos hasta 4.540» (clientes simulados, ronda 5): sin «UF», una cifra de precio de depto (500 a 20.000) también es el tope;
     // antes quedaba como pie («Corrijo tu pie: UF 4.540»).
-    // MÍNIMO Y MÁXIMO (07-dic-2026, pasada de Fabrizio): «solo los de más de UF 1.980» se leía como tope máximo. Más de, sobre, desde,
+    // MÍNIMO Y MÁXIMO (06-dic-2026, pasada de Fabrizio): «solo los de más de UF 1.980» se leía como tope máximo. Más de, sobre, desde,
     // mínimo → el piso; menos de, hasta, bajo, máximo → el techo; «entre X e Y», los dos. Nunca un porcentaje (eso es el rinde).
     const rp = leerRangoPrecio(c, limpia);
     if (rp) { out.filtro = { ...out.filtro, ...rp }; usada = true; }

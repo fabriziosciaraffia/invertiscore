@@ -188,6 +188,8 @@ export interface InvierteInforme {
   inscrito: boolean;
   /** Invierte con Franco, comprador (18-nov-2026, invierte-v2/informe.ts): con acceso y un usado, la franja lleva acá. */
   flujoV2?: string | null;
+  /** Ya firmó la orden por este depto (06-dic-2026, invierte-v2/informe.ts): la franja dice «Ya está en Mis deptos» y lleva al depto. */
+  enMisDeptos?: boolean;
 }
 
 /**

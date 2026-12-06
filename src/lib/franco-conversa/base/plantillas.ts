@@ -89,7 +89,7 @@ export const PLANTILLAS = {
   /** Repitió una cifra que Franco acaba de decir (Familia 4): un acuse, el perfil no cambia. */
   acuse_eco: p(false, (d) => `Así es, cerca de ${d.valor}.`),
   // Una o varias correcciones del turno (items), o una sola con dato y valor (la confirmación de un dato que contradice).
-  /** Un dato que no es el que Franco preguntó (07-dic-2026): se dice, y la pregunta pendiente sigue. */
+  /** Un dato que no es el que Franco preguntó (06-dic-2026): se dice, y la pregunta pendiente sigue. */
   acuse_fuera_turno: p(false, (d) => `Anoto ${lista(corregidos(d).map((x) => `${x.v} como ${x.n}`))}.`),
   acuse_corrige: p(false, (d) => `Corrijo ${lista(corregidos(d).map((x) => `${x.n}: ${x.v}`))}.`, (d) => `Listo, cambio ${lista(corregidos(d).map((x) => `${x.n} a ${x.v}`))}.`),
 
@@ -287,7 +287,7 @@ export const PLANTILLAS = {
     : d.motivo === "ver" ? "Sin cuenta no puedo abrirte ese depto. ¿La creamos o sigues mirando?"
     : "Sin cuenta no puedo guardar tu perfil ni avisarte. ¿La creamos o sigues mirando?")),
   despedida: p(true, () => "Cuando quieras, aquí estoy."),
-  /** «No me interesa ninguno» tras los 3 (07-dic-2026): el no se anota y la puerta queda abierta, sin insistir. */
+  /** «No me interesa ninguno» tras los 3 (06-dic-2026): el no se anota y la puerta queda abierta, sin insistir. */
   ninguno_tres: p(true, () => "Anotado, ninguno de estos. Cuando quieras, buscamos otros."),
 
   // ── Avanzar con un depto ──

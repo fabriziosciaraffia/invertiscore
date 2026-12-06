@@ -129,7 +129,7 @@ export function buscarLugar(texto: string): BusquedaLugar | null {
   if (estacion && comuna) {
     if (normal(estacion.nombre).length > normal(comuna.n).length && normal(estacion.nombre).includes(normal(comuna.n))) return { lugar: lugarEstacion(estacion) };
     if (normal(comuna.n).length > normal(estacion.nombre).length) return { lugar: lugarComuna(comuna) };
-    // COMUNA O ESTACIÓN (07-dic-2026, pasada de Fabrizio): «en ñuñoa cerca del metro» se leía como la estación Ñuñoa y ofrecía Irarrázaval.
+    // COMUNA O ESTACIÓN (06-dic-2026, pasada de Fabrizio): «en ñuñoa cerca del metro» se leía como la estación Ñuñoa y ofrecía Irarrázaval.
     // Con un nombre que es las dos cosas, es la estación solo con «metro X» o «estación X»; «en X» y «en X cerca del metro» son la comuna
     // (la frase con el metro suma el filtro de cerca de cualquier metro, en clasificar).
     const ne = escapar(normal(estacion.nombre));
@@ -151,7 +151,7 @@ export function santiagoDe(texto: string): "ciudad" | "comuna" | "duda" | null {
   const q = normal(texto ?? "").replace(/santiago bueras/g, " ");
   if (!/\b(santiago|stgo)\b/.test(q)) return null;
   if (/\b(santiago|stgo) centro\b|\bcentro de (santiago|stgo)\b|\bcomuna de (santiago|stgo)\b|\b(santiago|stgo) comuna\b/.test(q)) return "comuna";
-  // «Santiago completo» (07-dic-2026, pasada de Fabrizio) también es toda la ciudad.
+  // «Santiago completo» (06-dic-2026, pasada de Fabrizio) también es toda la ciudad.
   if (/\b(todo|todos|toda|todas)\b|\bentero\b|\bentera\b|\bcomplet[oa]\b|\bgran (santiago|stgo)\b|\bla ciudad\b/.test(q)) return "ciudad";
   return "duda";
 }

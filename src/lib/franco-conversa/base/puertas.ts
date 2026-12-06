@@ -8,6 +8,9 @@
 export const INVERTIR_CON_FRANCO = "Invertir con Franco";
 export const VER_ESTE_DEPTO = "Ver este depto";
 export const NOTA_INVERTIR = "Sin costo · firmas la orden";
+/** YA FIRMADO (06-dic-2026, Fabrizio): si el depto ya tiene la orden firmada, la puerta 2 no se ofrece de nuevo; en su lugar, este enlace
+ *  al depto en Mis deptos. En el informe, en la tarjeta del mapa y en la de la conversación. */
+export const YA_EN_MIS_DEPTOS = "Ya está en Mis deptos";
 
 /** LAS DOS PUERTAS, UNA VEZ (06-dic-2026, encargo de Fabrizio, punto 2): si la tarjeta del depto está a la vista con sus botones, no se
  *  repiten bajo el mensaje. `conPuertas`: los deptos cuya tarjeta trae las dos; `conVer`: los que traen solo «Ver este depto». Lo fija el

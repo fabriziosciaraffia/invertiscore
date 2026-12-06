@@ -8,6 +8,9 @@
 .inv-boton { box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 8px; padding: 0 16px; border-radius: 999px;
   border: 1.5px solid var(--franco-text); background: transparent; color: var(--franco-text);
   font: 600 14px var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif; cursor: pointer; }
+/* «Ya está en Mis deptos» es un enlace con la forma del botón (06-dic-2026). */
+a.inv-boton { display: flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
+a.inv-franja-btn { text-decoration: none; }
 .inv-boton:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
 .inv-etiqueta { display: inline-flex; align-self: flex-start; align-items: center; margin-top: 8px; padding: 3px 10px; border-radius: 999px;
   background: rgba(127, 127, 135, 0.16); color: var(--franco-text); font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; }

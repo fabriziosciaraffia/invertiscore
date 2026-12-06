@@ -49,6 +49,7 @@ import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
 import { INVERTIR_CON_FRANCO, notaVer, sinPuertasRepetidas } from "@/lib/franco-conversa/base/puertas";
+import { urlDepto } from "@/lib/invierte-v2/depto-flujo";
 import { SUGERENCIAS_ABIERTO, SUGERENCIAS_PLEGADO } from "@/lib/franco-conversa/base/sugerencias";
 import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
@@ -117,6 +118,8 @@ export function Asesoria(p: {
   /** «Invertir con Franco» (las dos puertas, 04-dic-2026): sin cuenta, la hoja de la cuenta y después la de la firma; con cuenta, la
    *  hoja de la firma (lámina B), o directo a Mis deptos si ya firmó. */
   alInvertir: (r: { pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string }) => void;
+  /** Los deptos con la orden firmada (06-dic-2026): en sus tarjetas, «Ya está en Mis deptos» con enlace al depto. */
+  misDeptos?: readonly string[];
   /** Firmó (la pantalla lo anotó en la pestaña): la conversación se entera (asesoria/abrio.ts › anotarFirmo). */
   firmo?: { id: string; t: number } | null;
   /** Cerró la hoja de la cuenta sin crearla: la conversación se entera y ofrece crearla o seguir mirando (el evento «cerro»). */
@@ -992,9 +995,10 @@ export function Asesoria(p: {
 
   const nCalzan = calzan?.length ?? null;
   const lugar = lugarDelPerfil(e.donde);
+  const enMisDeptos = (id: string) => (p.misDeptos?.includes(id) ? urlDepto(id) : undefined);
   const panelTres = esPC && verTres ? (
     <div className="as-tres-panel" data-asesoria="tres-panel">
-      {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)}
+      {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} enMisDeptos={enMisDeptos(pin.avisoId)}
         {...(conversa ? { alInvertir: () => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO }), notaVer: notaVer({ cuenta: !p.sinCuenta, creditos: p.sinCuenta ? null : p.creditos ?? null }) } : {})} />)}
     </div>
   ) : null;
@@ -1098,7 +1102,7 @@ export function Asesoria(p: {
         <div ref={tapaRef} className="as-raiz as-tres-abajo ph-no-capture" data-asesoria="tres" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
           <div ref={filaTresRef} className="as-tres-fila" onScroll={alDeslizarTres}>
             {pinesTres.map((pin, i) => conversa
-              ? <TarjetaTresCompacta key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} alInvertir={() => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO })} />
+              ? <TarjetaTresCompacta key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} alInvertir={() => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO })} enMisDeptos={enMisDeptos(pin.avisoId)} />
               : <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} />)}
           </div>
           {/* 07: Franco habla en la barra y el asa abre el chat, como en la 06 (punto 6). Con la conversación, lo último que dijo Franco

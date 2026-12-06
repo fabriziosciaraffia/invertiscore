@@ -10,6 +10,8 @@
 import { useEffect, useState } from "react";
 import { usePostHog } from "@/lib/posthog-react";
 import { FLUJO_COPY } from "@/lib/invierte-v2/flujo";
+import { urlDepto } from "@/lib/invierte-v2/depto-flujo";
+import { YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
 import { INVIERTE_COPY, EVENTOS_INVIERTE, type DeptoInvierte } from "@/lib/invierte/invierte";
 import { PUBLICACION_PORTADA } from "@/lib/guia/copy";
 import { HojaInvierte } from "./HojaInvierte";
@@ -17,8 +19,9 @@ import { HojaContacto } from "@/components/invierte-v2/HojaContacto";
 import "./invierte.css";
 
 const F = INVIERTE_COPY.franja;
+const FRANJA_VER_DEPTO = "Ver mi depto";
 
-export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, demo = false, flujoV2 = null }: {
+export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, demo = false, flujoV2 = null, enMisDeptos = false }: {
   depto: DeptoInvierte;
   inscrito: boolean;
   /** El enlace a la publicación (sale de la portada y va acá, debajo del botón). */
@@ -27,12 +30,15 @@ export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, 
   /** Invierte con Franco, comprador (18-nov-2026): con acceso y un usado, el botón lleva al flujo nuevo, sin PRONTO ni la
    *  etiqueta de inscrito. Sin él, la franja de Pronto de siempre. */
   flujoV2?: string | null;
+  /** Ya firmó la orden por este depto (06-dic-2026): «Ya está en Mis deptos» y el enlace al depto, sin ofrecer invertir otra vez. */
+  enMisDeptos?: boolean;
 }) {
   const posthog = usePostHog();
   const [hoja, setHoja] = useState(false);
   const [contactoV2, setContactoV2] = useState(false);
   const [inscritoPronto, setInscrito] = useState(inscritoInicial);
   const inscrito = !flujoV2 && inscritoPronto;
+  const yaEnMis = !!flujoV2 && enMisDeptos && !demo;
   useEffect(() => {
     if (!inscritoInicial) posthog?.capture(EVENTOS_INVIERTE.ver, { aviso_id: depto.avisoId, origen: "informe", veredicto: depto.veredicto, sin_cuenta: false });
   }, [depto.avisoId, depto.veredicto, inscritoInicial, posthog]);
@@ -40,7 +46,9 @@ export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, 
     <div className="inv-franja" data-invierte="franja" data-inscrito={inscrito ? "1" : undefined}>
       <div className="inv-franja-texto">
         {!flujoV2 && <span className="inv-pronto inv-pronto-claro">{INVIERTE_COPY.pronto}</span>}
-        {flujoV2 ? (
+        {yaEnMis ? (
+          <p className="inv-franja-t" data-invierte="mis-deptos-titulo">{YA_EN_MIS_DEPTOS}</p>
+        ) : flujoV2 ? (
           <>
             <p className="inv-franja-t">{FLUJO_COPY.contacto.titulo}</p>
             <p className="inv-franja-s">{FLUJO_COPY.contacto.parrafo}</p>
@@ -58,7 +66,9 @@ export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, 
         )}
       </div>
       <div className="inv-franja-acciones">
-        {inscrito ? (
+        {yaEnMis ? (
+          <a className="inv-franja-btn" href={urlDepto(depto.avisoId)} data-invierte="mis-deptos">{FRANJA_VER_DEPTO}</a>
+        ) : inscrito ? (
           <span className="inv-etiqueta inv-etiqueta-clara" data-invierte="inscrito">{INVIERTE_COPY.inscrito}</span>
         ) : (
           <button

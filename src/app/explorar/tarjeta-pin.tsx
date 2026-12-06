@@ -21,7 +21,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
-import { INVERTIR_CON_FRANCO, NOTA_INVERTIR } from "@/lib/franco-conversa/base/puertas";
+import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
+import { urlDepto } from "@/lib/invierte-v2/depto-flujo";
 import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
 import { botonOcupado } from "@/lib/carga-global";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
@@ -170,7 +171,7 @@ function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, numb
   return flujos;
 }
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30 }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30 }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -200,6 +201,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   alInvertir?: (p: PinMapa) => void;
   /** El texto del botón cuando ya firmó la orden de Invierte con Franco (20-nov-2026), solo en los usados. */
   etiquetaInvertir?: (p: PinMapa) => string | undefined;
+  /** Los deptos con la orden firmada (06-dic-2026): en su tarjeta, «Ya está en Mis deptos» con enlace al depto, no «Invertir con Franco». */
+  misDeptos?: readonly string[];
   /** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación de Franco abierta, «Ver este depto» e «Invertir con
    *  Franco» van lado a lado, cada una con lo que cuesta debajo, como en el chat. Es la nota de «Ver este depto»; null = la tarjeta de siempre. */
   notaVer?: string | null;
@@ -331,6 +334,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
           const nueva = !sinCuenta && recien?.avisoId === p.avisoId;
           const invierte = alInvertir && puedeInvertir({ condicion: p.condicion, veredicto: p.veredicto, negociable: esNegociado(p) });
           const dosPuertas = !!notaVer && !!invierte && !informe && !inscritos?.has(p.avisoId) && etiquetaInvertir?.(p) === INVERTIR_CON_FRANCO;
+          const enMis = !!invierte && etiquetaInvertir?.(p) === INVERTIR_CON_FRANCO && !!misDeptos?.includes(p.avisoId);
+          const yaEnMis = <a className="inv-boton" href={urlDepto(p.avisoId)} data-explorar="mis-deptos">{YA_EN_MIS_DEPTOS}</a>;
           return (
             <article key={p.avisoId} className="ex-tarjeta" data-explorar="tarjeta" data-aviso={p.avisoId} data-sel={p.avisoId === seleccionado ? "1" : undefined} data-recien={nueva ? "1" : undefined} aria-current={p.avisoId === seleccionado ? "true" : undefined}>
               <div className="ex-tarjeta-caja">
@@ -415,8 +420,10 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                     <span className="ex-puerta-nota" data-explorar="nota-ver">{notaVer}</span>
                   </div>
                   <div className="ex-puerta">
-                    <BotonInvierte avisoId={p.avisoId} origen="explorar" veredicto={esNegociado(p) ? "AJUSTA SUPUESTOS" : p.veredicto} inscrito={false} sinCuenta={sinCuenta} alTocar={() => alInvertir!(p)} etiqueta={INVERTIR_CON_FRANCO} />
-                    <span className="ex-puerta-nota" data-explorar="nota-invertir">{NOTA_INVERTIR}</span>
+                    {enMis ? yaEnMis : <>
+                      <BotonInvierte avisoId={p.avisoId} origen="explorar" veredicto={esNegociado(p) ? "AJUSTA SUPUESTOS" : p.veredicto} inscrito={false} sinCuenta={sinCuenta} alTocar={() => alInvertir!(p)} etiqueta={INVERTIR_CON_FRANCO} />
+                      <span className="ex-puerta-nota" data-explorar="nota-invertir">{NOTA_INVERTIR}</span>
+                    </>}
                   </div>
                 </div>
               ) : sinCuenta ? (
@@ -432,7 +439,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                 </button>
               )}
               {error?.avisoId === p.avisoId && <p className="ex-error" role="alert">{error.texto}</p>}
-              {invierte && !dosPuertas && (
+              {invierte && !dosPuertas && enMis && yaEnMis}
+              {invierte && !dosPuertas && !enMis && (
                 <BotonInvierte avisoId={p.avisoId} origen="explorar" veredicto={esNegociado(p) ? "AJUSTA SUPUESTOS" : p.veredicto} inscrito={!!inscritos?.has(p.avisoId)} sinCuenta={sinCuenta} alTocar={() => alInvertir!(p)} etiqueta={etiquetaInvertir?.(p)} />
               )}
               </div>

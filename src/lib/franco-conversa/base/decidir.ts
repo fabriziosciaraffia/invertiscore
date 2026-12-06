@@ -706,7 +706,7 @@ function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
 // ── Aplicar lo que dijo ──────────────────────────────────────────────────────
 function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "dicho" | "opcion", texto = "", uf = 0) {
   const d = c.datos;
-  // NÚMERO FUERA DE TURNO (07-dic-2026, pasada de Fabrizio): a «¿Qué edad tienes?», «25000000» quedaba como pie sin decirlo y el pie no se
+  // NÚMERO FUERA DE TURNO (06-dic-2026, pasada de Fabrizio): a «¿Qué edad tienes?», «25000000» quedaba como pie sin decirlo y el pie no se
   // volvía a pedir. Un dato que no es el que Franco preguntó no se guarda en silencio: se dice («Anoto $25.000.000 como pie») y la pregunta
   // pendiente sigue (la repite el paso del guion o el libre, porque ese dato todavía falta).
   const pk = e.preguntaAbierta?.tipo === "dato" ? e.preguntaAbierta.clave : null;
@@ -884,7 +884,7 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   pasoLibre(e, b, ctx, false);
 }
 /** R3 + R6b: después de un «no», puerta abierta; si ya vio sus 3 y no tiene cuenta, avisarle (una vez). */
-/** «No me interesa ninguno» con los 3 a la vista (07-dic-2026): se anota como el no a esos 3 (no vuelven a proponerse), en una frase
+/** «No me interesa ninguno» con los 3 a la vista (06-dic-2026): se anota como el no a esos 3 (no vuelven a proponerse), en una frase
  *  corta, y Franco no insiste (el reloj no ofrece otro). */
 function ningunoDeLosTres(e: EstadoConversacion, b: B) {
   const nos: Record<string, "no"> = {};
@@ -1188,7 +1188,7 @@ export const RANGO_PIE_UF = { min: 10, max: 20_000 } as const;
 function fueraDeRango(d: Clasificacion["datos"], e: EstadoConversacion): { clave: "renta" | "pie" | "deudas"; valor: number } | null {
   if (d.renta != null && (d.renta < RANGO_RENTA.min || d.renta > RANGO_RENTA.max)) return { clave: "renta", valor: d.renta };
   if (d.pieUF != null && d.pieUF > 0 && (d.pieUF < RANGO_PIE_UF.min || d.pieUF > RANGO_PIE_UF.max)) return { clave: "pie", valor: d.pieUF };
-  // DEUDA IMPOSIBLE (07-dic-2026, pasada de Fabrizio): con renta de $2.400.000, «$25.000.000 de deudas al mes» quedaba «Anotado». Una deuda
+  // DEUDA IMPOSIBLE (06-dic-2026, pasada de Fabrizio): con renta de $2.400.000, «$25.000.000 de deudas al mes» quedaba «Anotado». Una deuda
   // al mes mayor que la renta (con la de quien complementa) se pregunta una vez: ¿es lo que paga al mes o lo que debe en total?
   const rentaTotal = (d.renta ?? valorDe<number>(e, "renta") ?? 0) + (d.renta2 ?? valorDe<number>(e, "renta2") ?? 0);
   if (d.deudasCLP != null && d.deudasCLP > 0 && rentaTotal > 0 && d.deudasCLP > rentaTotal) return { clave: "deudas", valor: d.deudasCLP };
@@ -1298,7 +1298,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     compararZonas(e, b, ctx, c.comparaZonas, c.filtro ?? {}, c.duda ?? null);
     return;
   }
-  // TODO SANTIAGO (07-dic-2026, pasada de Fabrizio): «los 3 que más rinden en todo Santiago» volvía al mapa entero sin mostrar los 3. Salir
+  // TODO SANTIAGO (06-dic-2026, pasada de Fabrizio): «los 3 que más rinden en todo Santiago» volvía al mapa entero sin mostrar los 3. Salir
   // de la zona con ese pedido es mostrar los 3 de toda la ciudad, como «en toda la ciudad».
   if (c.salirZona && !c.lugar && c.tresRinde) {
     irALugar(e, null, "dicho"); abrir(e, b, null);
@@ -1547,7 +1547,7 @@ function unaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B, trasDuda = 
   // La misma pregunta del turno anterior no se repite (queda su campo). Solo si se hizo EN el turno anterior (ronda 10 de simulados, 05-dic-2026:
   // «cambia-tema» preguntó por cinco zonas seguidas y Franco contestó solo «En Vitacura convienen 124.», con el campo del sueldo sin pregunta).
   const recien = pa?.tipo === "dato" && e0.preguntoEn?.clave === pa.clave && e0.preguntoEn.turno === e0.turno;
-  // Tras un dato fuera de turno («Anoto $25.000.000 como pie», 07-dic-2026) la pregunta pendiente sí se repite: si no, queda el acuse solo.
+  // Tras un dato fuera de turno («Anoto $25.000.000 como pie», 06-dic-2026) la pregunta pendiente sí se repite: si no, queda el acuse solo.
   if (!trasDuda && recien && pa0?.tipo === "dato" && pa?.tipo === "dato" && pa0.clave === pa.clave && ultima && !b.partes.some((x) => x.p === "duda" || x.p === "acuse_fuera_turno") && (b.opciones.length > 0 || b.campo != null)
     && (ultima.p === "guion" || ultima.p === "pedir_renta" || ultima.p === "pedir_pie" || ultima.p === "pedir_edad" || ultima.p === "pedir_deudas") && b.partes.length > 1) { b.partes.pop(); b.partes = b.partes.filter((x) => x.p !== "intro_dos_datos"); }
 }

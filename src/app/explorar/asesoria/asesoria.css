@@ -183,10 +183,11 @@
 /* Con datos reales los textos no se cortan (regla de revisión visual): la comuna y la línea del metro pasan a dos líneas si no caben. */
 .as-tc-l1 b:first-child { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .as-tc-l2, .as-tc-l3 { margin: 0; font-size: 13px; line-height: 18px; }
-.as-tc-l3 { white-space: nowrap; }
 .as-tc-l2 { color: var(--as-sub); }
-.as-tc-l3 { display: flex; align-items: center; gap: 4px; color: var(--as-tinta); }
-.as-tc-l3 span { overflow: hidden; text-overflow: ellipsis; }
+/* NINGUNA CIFRA CORTADA (06-dic-2026, Fabrizio: «Arriendo $486… · Flujo +$113.232» se cortaba a 390 y 360 con sesión): el arriendo y el
+   flujo no se cortan nunca; si no caben en una línea, el flujo baja a la segunda. */
+.as-tc-l3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--as-tinta); }
+.as-tc-l3 span, .as-tc-l3 b { white-space: nowrap; }
 .as-tc-l3 b { flex: none; font-weight: 700; color: #2B558F; }
 .as-tc-l3 b[data-neg="1"] { color: #C8323C; }
 .as-tc-l3 .as-borroso { flex: none; width: 70px; }
@@ -250,6 +251,8 @@
 .as-puerta { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .as-puerta + .as-puerta { flex: 1.25; }
 .as-puerta-b { min-height: 48px; padding: 0 10px; border-radius: 24px; border: 1.5px solid var(--as-tinta); background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+/* «Ya está en Mis deptos» es un enlace con la forma del botón (06-dic-2026). */
+a.as-puerta-b { display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; }
 .as-puerta-b[data-negra="1"] { border-color: var(--as-tinta); background: var(--as-tinta); color: var(--as-fondo); }
 .as-puerta-nota { font-size: 12px; line-height: 16px; color: var(--as-sub); text-align: center; }
 .as-puertas + .as-fila { margin-top: 8px; }

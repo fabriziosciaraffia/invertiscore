@@ -10,7 +10,7 @@ export interface LugarVista { tipo: "estacion" | "comuna"; nombre: string; lat: 
 /** El filtro de la búsqueda: dormitorios (0 = estudio, 4 = 4 o más), que se paguen solos y un precio máximo. Estacionamiento no: no hay dato. */
 /** `rindeMin`: que rindan más de ese % al año por arriendo, en bruto (el arriendo de un año sobre el precio publicado). */
 export interface FiltroZona { dormitorios?: number[]; solos?: boolean; minUF?: number; maxUF?: number; rindeMin?: number; cercaMetro?: boolean }
-/** El rango de precio dicho (07-dic-2026, pasada de Fabrizio): «bajo UF 2.000», «sobre UF 1.980» o «entre UF 1.980 y UF 2.000». */
+/** El rango de precio dicho (06-dic-2026, pasada de Fabrizio): «bajo UF 2.000», «sobre UF 1.980» o «entre UF 1.980 y UF 2.000». */
 export const precioTxt = (f: Pick<FiltroZona, "minUF" | "maxUF">): string => {
   const m = (n: number) => Math.round(n).toLocaleString("es-CL");
   return f.minUF != null && f.maxUF != null ? ` entre UF ${m(f.minUF)} y UF ${m(f.maxUF)}` : f.minUF != null ? ` sobre UF ${m(f.minUF)}` : f.maxUF != null ? ` bajo UF ${m(f.maxUF)}` : "";

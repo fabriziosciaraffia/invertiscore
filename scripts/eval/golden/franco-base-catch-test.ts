@@ -61,7 +61,7 @@ import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
 import { reintentaConversar, REINTENTOS_503, sinPreguntaPendiente, sinTecladoSinToque, type MensajeHilo } from "../../../src/app/explorar/asesoria/conversacion";
 import { filaDeConversacion, PENDIENTES_CONVERSACION, perfilDeConversacion, validarPerfilConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { anotarAbrio, anotarFirmo, borrarAbrio, borrarFirmo, CLAVE_ABRIO, CLAVE_CONVERSACION, CLAVE_FIRMO, leerAbrio, leerFirmo } from "../../../src/app/explorar/asesoria/abrio";
-import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer, sinPuertasRepetidas } from "../../../src/lib/franco-conversa/base/puertas";
+import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, YA_EN_MIS_DEPTOS, notaVer, sinPuertasRepetidas } from "../../../src/lib/franco-conversa/base/puertas";
 import { HOJA_FIRMA_COPY, validarFirmaChat } from "../../../src/lib/invierte-v2/firma-chat";
 import { VERSION_ORDEN } from "../../../src/lib/invierte-v2/orden";
 import { INVIERTE_COPY } from "../../../src/lib/invierte/invierte";
@@ -725,6 +725,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     for (const [f, s] of [["asesoria.tsx", asT], ["conversacion.tsx", cvT]] as const) if (/setTimeout\([^)]*,\s*(?:[2-9]\d\d|1[0-4]\d\d)\s*\)/.test(s)) F(`§9 · ${f} tiene un tiempo de ritmo suelto (va en ritmo.ts)`);
     if (!/const plan = planTurno\(d\.mensajes\.map\(piezaDe\), \{ esperaMs: performance\.now\(\) - t0, modelo: d\.mensajes\.some\(\(m\) => m\.tipo === "texto" && m\.duda\), quieto: sinMovimiento\(\) \}\)/.test(cvT)) F("§9 · la conversación no arma el turno con planTurno (o sin «reducir movimiento»)");
     const css = sinComentarios(leer("src/app/explorar/asesoria/asesoria.css"));
+    // NINGUNA CIFRA CORTADA (06-dic-2026, Fabrizio: «Arriendo $486… · Flujo +$113.232» se cortaba a 390 y 360 con sesión): la línea del
+    // arriendo y el flujo se parte en dos antes de cortar una cifra. La regla se lee del CSS: la línea envuelve, cada cifra va entera, y nada
+    // de la línea lleva puntos suspensivos.
+    const reglasL3 = Array.from(css.matchAll(/([^{}]*\.as-tc-l3[^{}]*)\{([^}]*)\}/g)).map((m) => ({ sel: m[1].trim(), cuerpo: m[2] }));
+    const l3 = reglasL3.filter((r) => r.sel === ".as-tc-l3").map((r) => r.cuerpo).join(";");
+    const cifras = reglasL3.find((r) => /\.as-tc-l3 span/.test(r.sel) && /\.as-tc-l3 b\b/.test(r.sel))?.cuerpo ?? "";
+    if (!/flex-wrap:\s*wrap/.test(l3) || /white-space:\s*nowrap/.test(l3) || !/white-space:\s*nowrap/.test(cifras) || reglasL3.some((r) => /text-overflow:\s*ellipsis/.test(r.cuerpo))) F("§9 · la línea del arriendo y el flujo de la tarjeta corta una cifra en vez de pasar el flujo a la segunda línea");
     if (!new RegExp(`\\.as-entra \\{ animation: as-entra ${RITMO.tarjetaMs}ms`).test(css) || !/@media \(prefers-reduced-motion: reduce\) \{\s*\.as-puntos i, \.as-entra \{ animation: none; \}/.test(css)) F("§9 · la tarjeta no entra en los 200 ms del ritmo o se mueve con «reducir movimiento»");
     // Las opciones y el campo aparecen cuando termina el texto; el último mensaje de la persona queda a la vista.
     if (!/const opsVisibles = cv\.revelando \? \[\] : sinPuertasRepetidas\(opsConversa, \{/.test(asT) || !/const campoVisible = cv\.revelando \? null : cv\.campo;/.test(asT)) F("§9 · las opciones aparecen antes de que termine el texto");
@@ -967,7 +974,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const c11a = lee(t11a, fi({ intencion: "corrige", datos: [{ clave: "renta", valor: 4_500_000, unidad: "pesos" }, { clave: "edad", valor: 36, unidad: "años" }], corrige: ["renta", "edad"] }), e11a);
       if (c11a.datos.renta !== 4_500_000 || c11a.datos.edad !== 36 || !c11a.corrige?.includes("renta") || c11a.confirmar) F("§11 · la ficha no manda en los datos (o no corrige lo que la persona dice que corrige)");
       if (Object.keys(lee("ya po, me tienes con 5 años y 679 mil de renta", fi({ intencion: "pregunta", pregunta: "¿por qué tengo esos datos?" }), e11a).datos).length) F("§11 · un monto que la ficha no da como dato sigue entrando por las reglas");
-      // 11a-bis · MÍNIMO Y MÁXIMO (07-dic-2026, pasada de Fabrizio): «solo los de más de UF 1.980» se leía como tope. Las reglas leen el piso,
+      // 11a-bis · MÍNIMO Y MÁXIMO (06-dic-2026, pasada de Fabrizio): «solo los de más de UF 1.980» se leía como tope. Las reglas leen el piso,
       // el techo y el rango, y mandan sobre el «tope_precio» de la ficha (el lector no conoce el piso).
       const rango = (t: string) => JSON.stringify(leerRangoPrecio(t, t.toLowerCase()));
       const casosRango: Array<[string, string]> = [
@@ -979,7 +986,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const cPiso = lee("solo los de más de UF 1.980", fi({ intencion: "pide_ver", datos: [{ clave: "tope_precio", valor: 1980, unidad: "uf" }] }), conPerfil({ renta: 2_000_000 }));
       if (cPiso.filtro?.minUF !== 1980 || cPiso.filtro?.maxUF != null) F("§11 · «más de UF 1.980» con la ficha que lo llama tope queda como máximo");
       if (clasificar("entre 2.000 y 3.000 UF", estadoInicial(), UF).filtro?.maxUF !== 3000) F("§11 · «entre 2.000 y 3.000 UF» se parte en dos y el segundo monto se pierde");
-      // 11a-ter · COMUNA O ESTACIÓN (07-dic-2026, pasada de Fabrizio): con un nombre que es las dos cosas, «en X» y «en X cerca del metro»
+      // 11a-ter · COMUNA O ESTACIÓN (06-dic-2026, pasada de Fabrizio): con un nombre que es las dos cosas, «en X» y «en X cerca del metro»
       // son la comuna (la segunda, con el filtro de cerca de cualquier metro); la estación, solo con «metro X» o «estación X».
       for (const n of ["Ñuñoa", "La Cisterna", "San Miguel", "Quinta Normal", "Macul", "San Joaquín", "Pudahuel", "Cerrillos", "Conchalí"]) {
         const lc = buscarLugar(`en ${n}`)?.lugar, lm = buscarLugar(`en ${n} cerca del metro`)?.lugar, le = buscarLugar(`metro ${n}`)?.lugar, ls = buscarLugar(`la estación ${n}`)?.lugar;
@@ -1489,10 +1496,32 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!/conversa \? \{ alInvertir: \(\) => tocarConversa\(\{ id: `avanzar:\$\{pin\.avisoId\}`, texto: INVERTIR_CON_FRANCO \}\), notaVer: notaVer\(\{ cuenta: !p\.sinCuenta, creditos: p\.sinCuenta \? null : p\.creditos \?\? null \}\) \}/.test(panel)) F("§18 · en el computador, la tarjeta de los 3 no recibe «Invertir con Franco» por la conversación ni la nota de «Ver este depto»");
       const pinSrc = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx")), iDos = pinSrc.indexOf("{dosPuertas ? (");
       const dosPin = iDos < 0 ? "" : pinSrc.slice(iDos, pinSrc.indexOf(") : sinCuenta ? (", iDos));
-      if (!/const dosPuertas = !!notaVer && !!invierte && !informe/.test(pinSrc) || !/\{invierte && !dosPuertas && \(/.test(pinSrc)
+      if (!/const dosPuertas = !!notaVer && !!invierte && !informe/.test(pinSrc) || !/\{invierte && !dosPuertas && !enMis && \(/.test(pinSrc)
         || !/onClick=\{\(\) => alAnalizar\(p\)\}[^]*?<\/button>\s*<span className="ex-puerta-nota" data-explorar="nota-ver">\{notaVer\}<\/span>/.test(dosPin)
         || !/<BotonInvierte [^>]*alTocar=\{\(\) => alInvertir!\(p\)\} etiqueta=\{INVERTIR_CON_FRANCO\} \/>\s*<span className="ex-puerta-nota" data-explorar="nota-invertir">\{NOTA_INVERTIR\}<\/span>/.test(dosPin)) F("§18 · la tarjeta del mapa no lleva las dos puertas con sus notas");
       const cliSrc = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")), iTp = cliSrc.indexOf("<TarjetaPin");
+      // 18w · YA FIRMADO (06-dic-2026, Fabrizio): un depto con la orden firmada no ofrece «Invertir con Franco» otra vez; dice «Ya está en Mis
+      // deptos» y enlaza a ese depto. En las dos tarjetas de los 3 (teléfono y computador), en la tarjeta del mapa y en la franja del informe.
+      if (YA_EN_MIS_DEPTOS !== "Ya está en Mis deptos") F("§18 · el enlace al depto firmado no dice «Ya está en Mis deptos»");
+      const yaTres = tresF.match(/\{p\.enMisDeptos\s*\?\s*(?:\(\s*<div className="as-puerta">\s*)?<a className="as-puerta-b[^"]*" href=\{p\.enMisDeptos\} onClick=\{\(ev\) => ev\.stopPropagation\(\)\} data-asesoria="tres-mis-deptos">\{YA_EN_MIS_DEPTOS\}<\/a>(?:\s*<\/div>\s*\))?\s*:\s*(?:\(\s*<div className="as-puerta">\s*)?<button type="button" className="as-puerta-b[^"]*" onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); p\.alInvertir!\(\); \}\} data-asesoria="tres-invertir">\{INVERTIR_CON_FRANCO\}<\/button>/g) ?? [];
+      const asMis = asSrc.match(/enMisDeptos=\{enMisDeptos\(pin\.avisoId\)\}/g) ?? [];
+      if (yaTres.length !== 2 || !/const enMisDeptos = \(id: string\) => \(p\.misDeptos\?\.includes\(id\) \? urlDepto\(id\) : undefined\);/.test(asSrc) || asMis.length !== 2)
+        F("§18 · una tarjeta de los 3 ofrece «Invertir con Franco» por un depto que ya está en Mis deptos");
+      if (!/const enMis = !!invierte && etiquetaInvertir\?\.\(p\) === INVERTIR_CON_FRANCO && !!misDeptos\?\.includes\(p\.avisoId\);/.test(pinSrc)
+        || !/const yaEnMis = <a className="inv-boton" href=\{urlDepto\(p\.avisoId\)\}[^>]*>\{YA_EN_MIS_DEPTOS\}<\/a>;/.test(pinSrc)
+        || !/\{enMis \? yaEnMis : <>\s*<BotonInvierte /.test(dosPin) || !/\{invierte && !dosPuertas && enMis && yaEnMis\}/.test(pinSrc))
+        F("§18 · la tarjeta del mapa ofrece «Invertir con Franco» por un depto que ya está en Mis deptos");
+      const cliMis = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
+      if ((cliMis.match(/misDeptos=\{misDeptosVivos\}/g) ?? []).length !== 2 || !/useState<string\[\]>\(misDeptos\)/.test(cliMis)
+        || !/if \(sumado === "si" \|\| sumado === "ya"\) setMisDeptosVivos\(/.test(cliMis))
+        F("§18 · el mapa no le pasa a las tarjetas los deptos firmados (también los que firma en esta visita)");
+      const infV2 = sinComentarios(leer("src/lib/invierte-v2/informe.ts")), franja = sinComentarios(leer("src/components/invierte/FranjaInvierte.tsx"));
+      if (!/\.from\("inv_deptos"\)\.select\("aviso_id"\)\.eq\("user_id", userId\)\.eq\("aviso_id", avisoId\)\.eq\("estado", "elegido"\)/.test(infV2) || !/flujoV2: urlContacto\([^)]*\), enMisDeptos \}/.test(infV2)
+        || !/const yaEnMis = !!flujoV2 && enMisDeptos && !demo;/.test(franja)
+        || !/\{yaEnMis \? \(\s*<a className="inv-franja-btn" href=\{urlDepto\(depto\.avisoId\)\}[^>]*>\{FRANJA_VER_DEPTO\}<\/a>\s*\) : inscrito \?/.test(franja)
+        || !/\{yaEnMis \? \(\s*<p className="inv-franja-t"[^>]*>\{YA_EN_MIS_DEPTOS\}<\/p>/.test(franja)
+        || !/enMisDeptos=\{!!invierte\.enMisDeptos\}/.test(sinComentarios(leer("src/components/guia/InformeDeAviso.tsx"))))
+        F("§18 · el informe de un depto que ya está en Mis deptos ofrece «Invertir con Franco» en vez de llevar al depto");
       if (!/notaVer=\{filtroAsesoria \? notaVer\(\{ cuenta: !sinCuenta, creditos: creditosChat \}\) : null\}/.test(iTp < 0 ? "" : cliSrc.slice(iTp, cliSrc.indexOf("/>", iTp)))) F("§18 · la tarjeta del mapa no recibe la nota de «Ver este depto» con Franco abierto");
       // 18v · en el teléfono la tarjeta del mapa se apoya encima de la barra de Franco (revisión visual del 05-dic-2026: a 390 × 844 la barra
       // tapaba «Ver este depto» e «Invertir con Franco»). La altura es la misma que la asesoría le avisa al mapa (alTapar).

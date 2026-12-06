@@ -338,6 +338,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [cuentaDepto, setCuentaDepto] = useState<{ pin: PinMapa; asesoria: Record<string, unknown>; comunas: string[]; topeUF: number; resumen: string; motivo?: "aviso" | "invertir" } | null>(null);
   // «Invertir con Franco» (las dos puertas): el depto de la hoja de la firma, y la firma recién hecha (la conversación se entera).
   const [firmaDepto, setFirmaDepto] = useState<PinMapa | null>(null);
+  // Los deptos con la orden firmada, vivos: los del servidor más los que firme en esta visita (06-dic-2026).
+  const [misDeptosVivos, setMisDeptosVivos] = useState<string[]>(misDeptos);
   const [firmoAsesoria, setFirmoAsesoria] = useState<{ id: string; t: number } | null>(null);
   // Cerró la hoja de la cuenta sin crearla: la conversación se entera (el evento «cerro», 05-dic-2026).
   const [cerroCuentaAsesoria, setCerroCuentaAsesoria] = useState<{ id: string; motivo: "ver" | "aviso" | "invertir"; t: number } | null>(null);
@@ -861,6 +863,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   function firmoDepto(it: PinMapa, sumado: SumadoChat) {
     setFirmaDepto(null);
     if (anotarFirmo(typeof window === "undefined" ? null : window.sessionStorage, it.avisoId, sumado)) setFirmoAsesoria({ id: it.avisoId, t: Date.now() });
+    // Recién firmado o ya estaba: desde ahora sus tarjetas dicen «Ya está en Mis deptos» (06-dic-2026).
+    if (sumado === "si" || sumado === "ya") setMisDeptosVivos((l) => (l.includes(it.avisoId) ? l : [...l, it.avisoId]));
     if (sumado === "ya") { router.push(`${URL_INVIERTE}/depto/${encodeURIComponent(it.avisoId)}`); return; }
     if (sumado === "maximo") return;
     void analizar(it);
@@ -1362,6 +1366,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           {asesoria.habilitada && vista === "mapa" && (
             <Asesoria
               esPrueba={asesoria.prueba}
+              misDeptos={misDeptosVivos}
               correo={correo}
               sinCuenta={sinCuenta}
               creditos={creditosChat}
@@ -1418,6 +1423,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               sinCuenta={sinCuenta}
               recien={recien}
               inscritos={invierteV2 ? undefined : inscritos}
+              misDeptos={misDeptosVivos}
               etiquetaInvertir={(p) => (destinoBoton({ acceso: invierteV2, condicion: p.condicion }) === "v2" ? INVERTIR_CON_FRANCO : undefined)}
               alInvertir={(p) => invertirCon(p)}
               notaVer={filtroAsesoria ? notaVer({ cuenta: !sinCuenta, creditos: creditosChat }) : null}
