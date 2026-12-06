@@ -21,6 +21,8 @@ export type DondeConversacion = "comuna" | "metro" | "convenga";
 
 /** Lo que viaja de la conversación al perfil: solo lo que la persona dijo, tocó o hizo (lo supuesto no viaja). */
 export interface PerfilConversacion extends PerfilTope {
+  /** La tasa que el banco le preaprobó, dicha al simular en el depto (parte 2, 06-dic-2026): va a `tope_supuestos`. */
+  tasaPreaprobadaPct?: number;
   preaprobado?: PreaprobadoConversacion;
   experiencia?: "primera" | "uno" | "varios";
   comunas: string[];
@@ -46,6 +48,8 @@ export function perfilDeConversacion(e: EstadoConversacion): PerfilConversacion 
     renta2CLP: valor(e, "compra") === "dos" ? num(valor(e, "renta2"), 1, 1e9) : undefined,
     tipoRenta2: TIPOS.includes(valor(e, "tipoRenta2") as TipoRenta) ? (valor(e, "tipoRenta2") as TipoRenta) : undefined,
     preaprobadoUF: num(valor(e, "preaprobadoUF"), 1, 1e5),
+    // Lo que dejó en su perfil desde una simulación del depto («Sí, cámbialo»): el plazo y la tasa preaprobada.
+    plazoAnios: num(valor(e, "plazo"), 5, 30), tasaPreaprobadaPct: num(valor(e, "tasaPre"), 1, 15),
     preaprobado: PREAPROBADOS.includes(valor(e, "preaprobado") as PreaprobadoConversacion) ? (valor(e, "preaprobado") as PreaprobadoConversacion) : undefined,
     experiencia: (EXPERIENCIAS as readonly unknown[]).includes(valor(e, "experiencia")) ? (valor(e, "experiencia") as PerfilConversacion["experiencia"]) : undefined,
     // Dónde busca: la comuna que mira; una estación es «cerca del metro»; «todas» o «el mapa», donde convenga.
@@ -53,7 +57,7 @@ export function perfilDeConversacion(e: EstadoConversacion): PerfilConversacion 
     donde: lugar?.tipo === "comuna" ? "comuna" : lugar?.tipo === "estacion" ? "metro" : donde === "todas" || donde === "mapa" ? "convenga" : null,
   };
   if (p.preaprobadoUF != null) p.preaprobado = "tengo";
-  const sirve = p.pieUF != null || p.rentaCLP != null || p.preaprobadoUF != null;
+  const sirve = p.pieUF != null || p.rentaCLP != null || p.preaprobadoUF != null || p.plazoAnios != null || p.tasaPreaprobadaPct != null;
   return sirve ? limpio(p) : null;
 }
 
@@ -69,12 +73,12 @@ export function validarPerfilConversacion(x: unknown): PerfilConversacion | null
     tipoRenta: TIPOS.includes(o.tipoRenta as TipoRenta) ? (o.tipoRenta as TipoRenta) : undefined,
     financiamiento: (FINANCIAMIENTOS as readonly unknown[]).includes(o.financiamiento) ? (o.financiamiento as Financiamiento) : undefined,
     renta2CLP: num(o.renta2CLP, 1, 1e9), tipoRenta2: TIPOS.includes(o.tipoRenta2 as TipoRenta) ? (o.tipoRenta2 as TipoRenta) : undefined,
-    preaprobadoUF: num(o.preaprobadoUF, 1, 1e5),
+    preaprobadoUF: num(o.preaprobadoUF, 1, 1e5), plazoAnios: num(o.plazoAnios, 5, 30), tasaPreaprobadaPct: num(o.tasaPreaprobadaPct, 1, 15),
     preaprobado: PREAPROBADOS.includes(o.preaprobado as PreaprobadoConversacion) ? (o.preaprobado as PreaprobadoConversacion) : undefined,
     experiencia: (EXPERIENCIAS as readonly unknown[]).includes(o.experiencia) ? (o.experiencia as PerfilConversacion["experiencia"]) : undefined,
     comunas, donde: o.donde === "comuna" || o.donde === "metro" || o.donde === "convenga" ? o.donde : null,
   };
-  return p.pieUF != null || p.rentaCLP != null || p.preaprobadoUF != null ? limpio(p) : null;
+  return p.pieUF != null || p.rentaCLP != null || p.preaprobadoUF != null || p.plazoAnios != null || p.tasaPreaprobadaPct != null ? limpio(p) : null;
 }
 
 /** El rango de edad que guarda inv_perfiles, y al revés la edad más alta del rango (para recalcular con un perfil de antes). */
@@ -94,6 +98,7 @@ export function perfilTopeDeFila(f: Record<string, unknown> | null): PerfilTope 
     financiamiento: (FINANCIAMIENTOS as readonly number[]).includes(fin) ? (fin as Financiamiento) : undefined,
     renta2CLP: num(sup.renta2CLP, 1, 1e9), tipoRenta2: TIPOS.includes(sup.tipoRenta2 as TipoRenta) ? (sup.tipoRenta2 as TipoRenta) : undefined,
     preaprobadoUF: f.monto_preaprobado_uf == null ? undefined : num(Number(f.monto_preaprobado_uf), 1, 1e5),
+    plazoAnios: num(sup.plazoElegido, 5, 30),
   });
 }
 
@@ -103,7 +108,7 @@ export const PENDIENTES_CONVERSACION = ["objetivo", "aporte"] as const;
 /** La fila de inv_perfiles. `previo`: la fila de antes (o null). `aprobadaUF`: el tope con una aprobada vigente (puente-perfil.ts). */
 export function filaDeConversacion(userId: string, p: PerfilConversacion, previo: Record<string, unknown> | null, cfg: { tasaPct: number; uf: number }, o: { esPrueba: boolean; aprobadaTopeUF?: number | null; preaprobadoDocs?: PreaprobadoConversacion | null }): { fila: Record<string, unknown>; tope: Tope | null } {
   const antes = perfilTopeDeFila(previo);
-  const { comunas, donde, preaprobado, experiencia, ...dePerfil } = p;
+  const { comunas, donde, preaprobado, experiencia, tasaPreaprobadaPct, ...dePerfil } = p;
   // Lo dicho manda; lo que no se dijo, lo de antes.
   const junto: PerfilTope = { ...antes, ...limpio(dePerfil) };
   const tope = calcularTope(junto, cfg);
@@ -141,6 +146,9 @@ export function filaDeConversacion(userId: string, p: PerfilConversacion, previo
       supuestos: tope?.supuestos ?? [], ...(junto.renta2CLP != null ? { renta2CLP: junto.renta2CLP, tipoRenta2: junto.tipoRenta2 ?? SUPUESTOS.tipoRenta } : {}),
       ...(junto.edad != null ? { chips: { ...((sup.chips ?? {}) as Record<string, unknown>), montos: { ...(((sup.chips ?? {}) as { montos?: Record<string, unknown> }).montos ?? {}), edad: junto.edad } } } : {}),
       pendientes,
+      // Lo que dejó desde una simulación del depto: el plazo elegido (el tope ya lo usa) y la tasa preaprobada (solo se guarda).
+      ...(junto.plazoAnios != null ? { plazoElegido: junto.plazoAnios } : {}),
+      ...(tasaPreaprobadaPct != null ? { tasaPreaprobadaPct } : {}),
     }),
     es_prueba: o.esPrueba || previo?.es_prueba === true,
     updated_at: new Date().toISOString(),

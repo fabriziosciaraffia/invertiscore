@@ -23,7 +23,10 @@ import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida } from "@/lib/franco-conversa/depto/depto-abierto";
 import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
-import { decidirEnDepto, FUERA_DE_ALCANCE } from "@/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, FUERA_COMPLETO, vaAlLectorSim } from "@/lib/franco-conversa/depto/responder";
+import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
+import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
+import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -76,8 +79,10 @@ export async function POST(request: Request) {
   const admin = createServiceClient();
   const t0 = Date.now();
 
-  // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra del informe o de Mis deptos manda SOLO el id del depto. Todo por código: ni
-  // el lector ni el modelo (cero tokens). datosDelDepto verifica que el depto es de la persona; si no, solo su tarjeta.
+  // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra del informe o de Mis deptos manda SOLO el id del depto. datosDelDepto verifica
+  // que el depto es de la persona; si no, solo su tarjeta. Las respuestas, por código. PARTE 2 (simular): la frase escrita que pide
+  // simular (o que las reglas no reconocen) pasa por el lector de simulación con su ficha cerrada, detrás del tope de costo; el motor y la
+  // plantilla hacen el resto. Nunca el modelo de la duda.
   if (b.depto !== undefined) {
     const ref = refDeptoValida(b.depto);
     if (!ref) return NextResponse.json({ error: "depto" }, { status: 400 });
@@ -89,17 +94,37 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "no-disponible" }, { status: 503 });
     }
     let depto;
+    let motor: MotorSim | null = null;
+    // Lo guardado en el perfil (para «¿Me alcanza?» y los rangos de la simulación): solo de quien pregunta.
+    const perfilFila = user ? admin.from("inv_perfiles").select("*").eq("user_id", user.id).maybeSingle().then((r) => (r.data as Record<string, unknown> | null) ?? null, () => null) : Promise.resolve(null);
+    // El lector de simulación: frase escrita (no un toque, ni el campo guiado, ni una sugerencia) que pide simular o que las reglas no leen.
+    const escritaDepto = !!process.env.ANTHROPIC_API_KEY && vaAlLectorSim(ev);
+    const pasaLectorSim = escritaDepto ? topeCosto(admin, sesion).catch(() => false) : Promise.resolve(false);
     try {
-      depto = await datosDelDepto(admin, user ? { id: user.id, email: user.email ?? null } : null, ref, { universo: base.universo, ufValue: base.uf });
+      depto = await datosDelDepto(admin, user ? { id: user.id, email: user.email ?? null } : null, ref, { universo: base.universo, ufValue: base.uf, alMotor: (m) => { motor = m; } });
     } catch (e) {
       captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "datos-depto", userId: user?.id ?? null });
       return NextResponse.json({ error: "no-disponible" }, { status: 503 });
     }
     if (!depto) {
-      const vacia = { partes: ev.tipo === "dice" ? [{ p: "depto" as const, d: { texto: FUERA_DE_ALCANCE } }] : [], opciones: [], acciones: [], campo: null, nada: ev.tipo !== "dice", modelo: false, clasificacion: null, sugerencias: [] };
+      const vacia = { partes: ev.tipo === "dice" ? [{ p: "depto" as const, d: { texto: FUERA_COMPLETO } }] : [], opciones: [], acciones: [], campo: null, nada: ev.tipo !== "dice", modelo: false, clasificacion: null, sugerencias: [] };
       return NextResponse.json({ ...armarRespuesta({ estado, decision: vacia, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: [] } satisfies RespuestaConversar);
     }
-    const r = decidirEnDepto(estado, ev, { depto });
+    const motorSim = motor as MotorSim | null;
+    let lecturaSim: LecturaSim | null = null;
+    if (escritaDepto && ev.tipo === "dice" && depto.tipo === "abierto" && motorSim && (await pasaLectorSim)) {
+      lecturaSim = await leerSimulacion({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), texto: ev.texto, input: motorSim.input });
+    }
+    const fila = await perfilFila;
+    const huellaAntesDepto = huellaPerfil(perfilDeConversacion(estado));
+    const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(fila), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos: lecturaSim?.pedidos ?? null });
+    // CON SESIÓN: lo que dio en el depto («¿Me alcanza?» o «Sí, cámbialo» tras simular el pie o el plazo) va al perfil con las reglas de
+    // siempre. Lo simulado que no se guardó no toca el perfil (no está en `perfil`: vive en `simDepto`).
+    if (user) {
+      const p = perfilDeConversacion(r.estado);
+      if (p && huellaPerfil(p) !== huellaAntesDepto) waitUntil(guardarPerfilConversacion(admin, user.id, p, { esPrueba: acceso.prueba }).catch((e) => captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "perfil-depto", userId: user.id })));
+    }
+    if (lecturaSim) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: `sim:${lecturaSim.motivo}`, sin_respuesta: false, pregunta: null, costo_usd: Math.round(lecturaSim.costoUSD * 1e5) / 1e5, ms: lecturaSim.ms, es_prueba: true });
     return NextResponse.json({ ...armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces } satisfies RespuestaConversar);
   }
 

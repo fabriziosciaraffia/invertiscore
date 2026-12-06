@@ -13,15 +13,17 @@ import { SUPUESTOS, type ClaveSupuesto } from "./supuestos";
 /** `renta2CLP`: la renta de quien complementa (0 si «ganamos 4» ya la incluye); su tipo, supuesto con contrato si no lo dijo. */
 /** `preaprobadoUF`: el crédito que el banco ya le preaprobó (clientes simulados, ronda 4, decisión de Fabrizio): con él basta el monto,
  *  no se pide la renta. */
-export interface PerfilTope { rentaCLP?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; financiamiento?: Financiamiento; renta2CLP?: number; tipoRenta2?: TipoRenta; preaprobadoUF?: number }
+/** `plazoAnios`: el plazo que la persona dejó en su perfil desde una simulación del depto (parte 2, 06-dic-2026); sin él, el de la edad. */
+export interface PerfilTope { rentaCLP?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; financiamiento?: Financiamiento; renta2CLP?: number; tipoRenta2?: TipoRenta; preaprobadoUF?: number; plazoAnios?: number }
 /** `creditoUF`: lo que prestaría el banco (la tarjeta dice las dos cifras: el crédito y hasta qué precio llega con su pie; Familia 2).
  *  `pre`: el crédito es el de su preaprobación. */
 export interface Tope { tipo: "estimado" | "afinado"; uf: number; limita: "pie" | "renta" | "deudas"; plazo: PlazoMascara; supuestos: ClaveSupuesto[]; creditoUF?: number; pre?: boolean }
 
 const abajo10 = (x: number) => Math.max(0, Math.floor(x / 10) * 10);
 /** El plazo del universo (30, 25, 20 o 15) para una edad: el de la regla, redondeado hacia abajo a uno de la máscara. */
-export function plazoMascara(edad: number | undefined): PlazoMascara {
-  const p = edad == null ? SUPUESTOS.plazoAnios : plazoDeEdad(edad);
+export function plazoMascara(edad: number | undefined, elegido?: number): PlazoMascara {
+  const deEdad = edad == null ? SUPUESTOS.plazoAnios : plazoDeEdad(edad);
+  const p = elegido != null && elegido > 0 ? Math.min(deEdad, elegido) : deEdad;
   return p >= 30 ? 30 : p >= 25 ? 25 : p >= 20 ? 20 : 15;
 }
 
@@ -32,13 +34,14 @@ export function calcularTope(p: PerfilTope, cfg: { tasaPct: number; uf: number }
   if (p.preaprobadoUF != null && p.preaprobadoUF > 0) {
     const fin = p.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
     const t = topesDeCompra({ pieUF: p.pieUF, creditoUF: p.preaprobadoUF, camino: CAMINO_DE_HOY, piePct: piePctDe(fin) });
-    return { tipo: "afinado", uf: abajo10(t.topeUF), limita: t.limita === "pie" ? "pie" : "renta", plazo: plazoMascara(p.edad), supuestos: [], creditoUF: abajo10(p.preaprobadoUF), pre: true };
+    return { tipo: "afinado", uf: abajo10(t.topeUF), limita: t.limita === "pie" ? "pie" : "renta", plazo: plazoMascara(p.edad, p.plazoAnios), supuestos: [], creditoUF: abajo10(p.preaprobadoUF), pre: true };
   }
   if (p.rentaCLP == null) return null;
   const tipoRenta = forzar?.tipoRenta ?? p.tipoRenta ?? SUPUESTOS.tipoRenta;
   const financiamiento = p.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
   const deudas = p.deudasCLP ?? SUPUESTOS.deudasCLP;
-  const plazoRegla = p.edad == null ? SUPUESTOS.plazoAnios : plazoDeEdad(p.edad);
+  const plazoEdad = p.edad == null ? SUPUESTOS.plazoAnios : plazoDeEdad(p.edad);
+  const plazoRegla = p.plazoAnios != null && p.plazoAnios > 0 ? Math.min(plazoEdad, p.plazoAnios) : plazoEdad;
   // Complementar renta: las dos rentas, cada una con su tipo (el de la segunda, supuesto si no lo dijo).
   const rentas = p.renta2CLP != null && p.renta2CLP > 0 ? [{ rentaCLP: p.rentaCLP, tipoRenta }, { rentaCLP: p.renta2CLP, tipoRenta: p.tipoRenta2 ?? (SUPUESTOS.tipoRenta as TipoRenta) }] : undefined;
   const cr = creditoPorRentaRegla({ rentaCLP: p.rentaCLP, tipoRenta, rentas, otrasCuotasCLP: deudas, plazoAnios: plazoRegla, tasaPct: cfg.tasaPct, uf: cfg.uf });
@@ -53,7 +56,7 @@ export function calcularTope(p: PerfilTope, cfg: { tasaPct: number; uf: number }
     tipo: afinado ? "afinado" : "estimado",
     uf: abajo10(cr.creditoUF <= 0 ? 0 : t.topeUF),
     limita: t.limita === "pie" ? "pie" : cr.limitanDeudas ? "deudas" : "renta",
-    plazo: plazoMascara(p.edad),
+    plazo: plazoMascara(p.edad, p.plazoAnios),
     supuestos,
     // Con el pie como límite, lo que el banco presta para ese precio es el precio menos el pie (clientes simulados, ronda 5: la tarjeta decía
     // «te prestaría UF 2.740» para deptos de hasta UF 2.520, y la duda contestaba UF 1.917; tres cifras para una pregunta).

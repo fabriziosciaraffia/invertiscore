@@ -355,6 +355,8 @@ export const PLANTILLAS = {
   unidades: p(true, () => "Listo, estas son las unidades que te alcanzan en este proyecto. Toca una para verla."),
   /** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): el texto ya armado por depto/responder.ts con las cifras de la pantalla. */
   depto: p(false, (d) => String(d.texto ?? "")),
+  /** La simulación (parte 2): la tarjeta de antes y después; el texto es la frase de abajo. */
+  depto_sim: p(false, (d) => String(d.texto ?? "")),
 } as const satisfies Record<string, Plantilla>;
 
 export type IdPlantilla = keyof typeof PLANTILLAS;

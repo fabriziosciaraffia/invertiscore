@@ -102,13 +102,15 @@ const OPC_CUENTA_AVISO: Opcion[] = [{ id: "cuenta:aviso", texto: "Crear mi cuent
 const OPC_AVISAME: Opcion = { id: "aviso:si", texto: "Avísame" };
 const valorTxt = (k: "pie" | "renta" | "edad" | "deudas", v: number) => (k === "pie" ? `UF ${miles(v)}` : k === "edad" ? `${v} años` : `$${miles(v)}`);
 
-function perfilTope(e: EstadoConversacion): PerfilTope {
+export function perfilTope(e: EstadoConversacion): PerfilTope {
   const fin = valorDe<string>(e, "financiamiento");
   return {
     rentaCLP: valorDe<number>(e, "renta"), pieUF: valorDe<number>(e, "pie"), edad: valorDe<number>(e, "edad"), deudasCLP: valorDe<number>(e, "deudas"),
     tipoRenta: valorDe<TipoRenta>(e, "tipoRenta"), financiamiento: fin && fin !== "nose" ? (Number(fin) as Financiamiento) : undefined,
     renta2CLP: valorDe<string>(e, "compra") === "dos" ? valorDe<number>(e, "renta2") : undefined, tipoRenta2: valorDe<TipoRenta>(e, "tipoRenta2"),
     preaprobadoUF: valorDe<number>(e, "preaprobadoUF"),
+    // El plazo que dejó en su perfil desde una simulación del depto (parte 2, 06-dic-2026): el tope se calcula a ese plazo.
+    plazoAnios: valorDe<number>(e, "plazo"),
   };
 }
 const perfilZona = (e: EstadoConversacion): PerfilZona | null => (e.tope ? { topeUF: e.tope.uf, plazo: e.tope.plazo } : null);

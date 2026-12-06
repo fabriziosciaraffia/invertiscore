@@ -33,6 +33,9 @@ export interface ResultadosDelInforme {
   /** La UF congelada con que se recalculó. */
   ufFrozen: number;
   medianaSnapshot: MedianaComunaSnapshot | null | undefined;
+  /** La mediana y la fecha con que se recalculó (Franco simula sobre el informe con las mismas: depto/datos-servidor.ts). */
+  medianaComuna?: Parameters<typeof recomputeResultsForLegacy>[2];
+  asOf?: Date;
 }
 
 /** Los resultados del informe, como los dibuja la portada. `ufValue`: la UF viva (solo de respaldo para filas sin precio). */
@@ -53,7 +56,7 @@ export async function resultadosDelInforme(supabase: SupabaseClient, fila: FilaI
     : (rawResults && rawResults.metrics
       ? { ...rawResults, metrics: enrichMetricsLegacy(rawResults.metrics, {} as AnalisisInput) }
       : rawResults);
-  return { results, ufFrozen, medianaSnapshot };
+  return { results, ufFrozen, medianaSnapshot, medianaComuna, asOf: asOfFrozen };
 }
 
 /** El puntaje que dice la portada del informe (redondeado como la columna). null si no hay. */

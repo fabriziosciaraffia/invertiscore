@@ -8,6 +8,7 @@ import { validarComando, type Comando } from "./comandos";
 import type { Decision } from "./decidir";
 import { estadoInicial, SUMADOS, MOTIVOS_HOJA_CUENTA, type MotivoHojaCuenta, type SumadoFirma, type ClaveDato, type EstadoConversacion, type Evento, type Opcion } from "./estado";
 import { lineaSupuestos, textoDe, type Parte } from "./plantillas";
+import { simValida, type FilaSim } from "../depto/simular";
 
 export const MAX_TEXTO_EVENTO = 300;
 export const MAX_BYTES_ESTADO = 24_000;
@@ -15,7 +16,9 @@ export const MAX_BYTES_ESTADO = 24_000;
 /** Un mensaje de Franco en pantalla: texto, o la tarjeta destacada del tope (con su línea chica de supuestos). */
 export type MensajeFranco =
   | { tipo: "texto"; texto: string; duda?: boolean }
-  | { tipo: "tarjeta"; tope: "estimado" | "afinado"; uf: number; texto: string; supuestos: string };
+  | { tipo: "tarjeta"; tope: "estimado" | "afinado"; uf: number; texto: string; supuestos: string }
+  /** FRANCO DENTRO DEL DEPTO, PARTE 2 (lámina 12b): la tarjeta de antes y después de una simulación, con la frase que va debajo. */
+  | { tipo: "simulacion"; titulo: string; filas: FilaSim[]; chip: string | null; texto: string };
 
 export interface RespuestaConversar {
   estado: EstadoConversacion;
@@ -65,6 +68,12 @@ export function mensajesDe(partes: readonly Parte[], turno: number, duda: (pregu
     if (parte.p === "duda") {
       cerrar();
       for (const x of trozos(duda(parte.pregunta).trim())) out.push({ tipo: "texto", texto: x, duda: true });
+      continue;
+    }
+    if (parte.p === "depto_sim") {
+      cerrar();
+      const d = (parte.d ?? {}) as { titulo?: string; filas?: FilaSim[]; chip?: string | null };
+      out.push({ tipo: "simulacion", titulo: String(d.titulo ?? ""), filas: Array.isArray(d.filas) ? d.filas : [], chip: d.chip ?? null, texto: textoDe(parte, turno) });
       continue;
     }
     if (TARJETAS.has(parte.p)) {
@@ -144,5 +153,8 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   if (est.preguntadas !== undefined && !(Array.isArray(est.preguntadas) && est.preguntadas.length <= 24 && est.preguntadas.every((k) => esTxt(k, 80)))) delete est.preguntadas;
   // Los deptos donde ya saludó (Franco dentro del depto): claves cortas, o nada.
   if (est.deptosSaludados !== undefined && !(Array.isArray(est.deptosSaludados) && est.deptosSaludados.length <= 24 && est.deptosSaludados.every((k) => esTxt(k, 80)))) delete est.deptosSaludados;
+  // Lo simulado en el depto y el monto que Franco pidió ahí: validados, o nada.
+  if (est.simDepto != null) { const s = simValida(est.simDepto); if (s) est.simDepto = s; else delete est.simDepto; }
+  if (est.deptoPide != null) { const dp = est.deptoPide as unknown as Record<string, unknown>; if (!(esTxt(dp.clave, 80) && (dp.dato === "renta" || dp.dato === "pie" || dp.dato === "sim_pie"))) delete est.deptoPide; }
   return est;
 }

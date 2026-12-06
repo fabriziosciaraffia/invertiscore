@@ -19,6 +19,9 @@ import { fichasDe } from "@/lib/invierte-v2/ficha-depto-servidor";
 import { vigenteSobre, type DatosDepto } from "@/lib/invierte-v2/base-servidor";
 import type { Vigente } from "@/lib/invierte-v2/cambios";
 import { esMotorFijo } from "@/lib/invierte-v2/cifras-motor";
+import { formatDireccionDisplay } from "@/lib/format-direccion";
+import type { MotorSim } from "./simular";
+import { motorDelInforme, motorDeMisDeptos } from "./motor-sim";
 import { invierteDelInforme } from "@/lib/invierte/invierte-servidor";
 import { conFlujoV2 } from "@/lib/invierte-v2/informe";
 import { claveDeRef, deptoDeMisDeptos, deptoDelInforme, type DeptoAbierto, type RefDepto, type TarjetaPublica } from "./depto-abierto";
@@ -52,17 +55,22 @@ export function tarjetaPublicaDe(clave: string, pin: Pick<Candidato, "comuna" | 
   return { tipo: "publica", clave, comuna: pin?.comuna ?? null, dormitorios: pin?.dormitorios ?? null, m2: pin?.m2 ?? null, precioUF: pin?.precioUF ?? null };
 }
 
-const lugarDe = (direccion: unknown, comuna: unknown): string => {
+/** DÓNDE QUEDA (A2, 06-dic-2026): la dirección como la muestra el informe (calle y número, sin el código postal ni la región que trae
+ *  Google; formatDireccionDisplay) más la comuna. Un título de aviso («Departamento en Buzo Sobenes») queda en la calle. Sin calle, la comuna. */
+export const lugarDe = (direccion: unknown, comuna: unknown): string => {
   const c = typeof comuna === "string" ? comuna.trim() : "";
-  const d = typeof direccion === "string" ? direccion.trim() : "";
-  return d && c && !d.toLowerCase().includes(c.toLowerCase()) ? `${d}, ${c}` : d || c || "este depto";
+  const crudo = typeof direccion === "string" ? direccion.trim().replace(/^(departamento|depto\.?|dpto\.?)\s+(en|ubicado en)\s+/i, "") : "";
+  const d = crudo ? formatDireccionDisplay(crudo, c || null) : "";
+  return d || c || "este depto";
 };
 
 /**
  * EL DEPTO, SI ES SUYO. `universo`: los pines del mapa (para la tarjeta pública). `ufValue`: la UF viva, solo de respaldo para un
  * informe sin precio (resultados-del-informe.ts). null si el id no existe o es de renta corta.
  */
-export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta | null, ref: RefDepto, o: { universo: readonly Candidato[]; ufValue: number }): Promise<DeptoAbierto | TarjetaPublica | null> {
+export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta | null, ref: RefDepto, o: { universo: readonly Candidato[]; ufValue: number;
+  /** Para simular (parte 2): recibe el motor del depto abierto, con la misma UF, mediana y fecha que su pantalla. Solo si el depto es suyo. */
+  alMotor?: (m: MotorSim | null) => void }): Promise<DeptoAbierto | TarjetaPublica | null> {
   const clave = claveDeRef(ref);
   const abiertos = await deptosAbiertosDe(admin, quien?.id ?? null);
   const pin = (avisoId: string | null) => (avisoId ? o.universo.find((c) => c.id === avisoId) ?? null : null);
@@ -75,7 +83,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     // LA VERIFICACIÓN DE DUEÑO: un análisis suyo. Si no, solo la tarjeta del pin (nada del informe, ni lo que trae su input).
     if (!quien || !fila.user_id || fila.user_id !== quien.id) return tarjetaPublicaDe(clave, pin(avisoId));
     if (fila.tipo_analisis === "short-term") return null;
-    const { results } = await resultadosDelInforme(admin, fila, o.ufValue);
+    const { results, ufFrozen, medianaComuna, asOf } = await resultadosDelInforme(admin, fila, o.ufValue);
     if (!results?.metrics) return null;
     const input = fila.input_data as AnalisisInput;
     const veredicto = (readVeredicto(results) || null) as Veredicto | null;
@@ -87,13 +95,16 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
       invierteDelInforme(admin, { inputData: fila.input_data, analysisId: fila.id, veredicto: veredicto ?? "", score: results.score ?? null, userId: quien.id })
         .then((i) => conFlujoV2(i, quien)).catch(() => null),
     ]);
-    return deptoDelInforme({
-      analisisId: fila.id, avisoId, results, input, veredicto, lugar: lugarDe(input.direccion, fila.comuna ?? input.comuna),
+    const args = {
+      analisisId: fila.id, avisoId, veredicto, lugar: lugarDe(input.direccion, fila.comuna ?? input.comuna),
       loQueVe: avisoId ? lecturas[avisoId]?.corta ?? [] : [],
       publicacion: !sinPortal && publicacion && !publicacion.despublicado ? publicacion.url : null,
       firmado: !!invierte?.enMisDeptos || (!!avisoId && abiertos.avisos.has(avisoId) && (await enMisDeptos(admin, quien.id, avisoId))),
       invertir: invierte?.flujoV2 ?? null,
-    });
+    };
+    // EL MISMO MOTOR DEL INFORME (motor-sim.ts): la UF congelada, la mediana del snapshot y la fecha de creación.
+    if (o.alMotor && asOf) o.alMotor(motorDelInforme({ input, results, ufFrozen, medianaComuna, asOf, args }));
+    return deptoDelInforme({ ...args, results, input });
   }
 
   // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
@@ -116,10 +127,12 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const input = { ...(motor.cuerpo as unknown as AnalisisInput), precio: ficha.cifras.publicadoUF };
     corrida = { results: recomputeResultsForLegacy(input, motor.uf, motor.mediana as never, new Date(motor.asOf)), input };
   }
+  const lugar = lugarDe(u?.direccion ? [u.direccion, u.numero].filter(Boolean).join(" ") : ficha.lectura?.calle ?? null, ficha.comuna ?? datos.comuna);
+  // EL MISMO MOTOR DE LA FICHA (motor-sim.ts): los datos fijos, al precio publicado.
+  if (o.alMotor) o.alMotor(corrida && esMotorFijo(motor) ? motorDeMisDeptos({ input: corrida.input, results: corrida.results, motor, avisoId, lugar, pocosComparables: ficha.cifras.pocosComparables }) : null);
   return deptoDeMisDeptos({
     avisoId, cifras: ficha.cifras, veredicto: (datos.veredicto ?? null) as Veredicto | null, score: datos.score ?? null,
-    lugar: lugarDe(u?.direccion ? [u.direccion, u.numero].filter(Boolean).join(" ") : ficha.lectura?.calle ?? null, ficha.comuna ?? datos.comuna),
-    loQueVe: ficha.lectura?.corta ?? [], motor: corrida,
+    lugar, loQueVe: ficha.lectura?.corta ?? [], motor: corrida,
   });
 }
 

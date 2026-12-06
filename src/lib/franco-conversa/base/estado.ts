@@ -6,6 +6,7 @@
 import type { FiltroZona } from "./comandos";
 import type { Lugar } from "./zona";
 import type { Tope } from "./tope";
+import type { SimDeptoEstado } from "../depto/simular";
 
 /** 1 saber cuánto le alcanza · 2 ver sus deptos · 3 quedarse con pocos · 4 abrir uno · 5 avanzar con uno. */
 export type Peldano = 1 | 2 | 3 | 4 | 5;
@@ -13,7 +14,9 @@ export const PELDANOS: Record<Peldano, string> = { 1: "saber cuánto le alcanza"
 
 export type ClaveDato = "experiencia" | "tipoRenta" | "renta" | "compra" | "renta2" | "tipoRenta2" | "edad" | "pie" | "financiamiento" | "deudas" | "preaprobado" | "donde"
   /** El monto que el banco le preaprobó, en UF (clientes simulados, ronda 4): con él no se pide la renta. */
-  | "preaprobadoUF";
+  | "preaprobadoUF"
+  /** Lo que deja en su perfil desde una simulación del depto (parte 2, 06-dic-2026): el plazo en años y la tasa preaprobada en %. */
+  | "plazo" | "tasaPre";
 /** De dónde salió: lo dijo, tocó una opción, lo hizo en la pantalla. (Lo supuesto no se guarda acá: está en el tope.) */
 export type Fuente = "dicho" | "opcion" | "accion";
 export interface Dato { valor: string | number; fuente: Fuente; turno: number }
@@ -108,6 +111,11 @@ export interface EstadoConversacion {
   /** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): los deptos (su clave, «analisis:<id>» o «aviso:<id>») donde ya saludó con «Ya tienes
    *  este depto abierto…». La segunda vez que se abre, la barra sigue la conversación sin repetirlo. */
   deptosSaludados?: string[];
+  /** FRANCO DENTRO DEL DEPTO, PARTE 2 (06-dic-2026): lo que la persona simuló en el depto abierto (uno a la vez). No cambia el perfil, el
+   *  informe ni el mapa: solo «Sí, cámbialo» escribe en el perfil (depto/simular.ts › GUARDABLES). */
+  simDepto?: SimDeptoEstado | null;
+  /** El monto que Franco pidió en el depto con el campo guiado: la renta o el pie para «¿Me alcanza?», o el pie para simular. */
+  deptoPide?: { clave: string; dato: "renta" | "pie" | "sim_pie" } | null;
 }
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {
