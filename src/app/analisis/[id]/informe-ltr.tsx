@@ -226,10 +226,10 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
   const modoInvierte = user && avisoInforme && abiertoDesdeInvierte({ desde, esDueno: isOwner, firmo: firmoInvierte })
     ? await modoDetalles(createServiceClient(), user.id, avisoInforme, createServiceClient()).catch(() => null)
     : null;
-  const sinPortal = await sinEnlaceAlPortal(createServiceClient(), user?.id);
   // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra, solo al dueño, en renta larga, fuera del demo y en los dispositivos
   // habilitados (el interruptor del chat). También desde Invierte (`?desde=invierte`).
   const conBarraDepto = isOwner && !isDemo && !modoDemo && !demo && !!results?.metrics && (await barraDeptoVa(user?.id));
+  const sinPortal = await sinEnlaceAlPortal(createServiceClient(), user?.id);
   const publicacion = sinPortal ? null : invierte && publicacionAviso ? { ...publicacionAviso, enFranja: true } : publicacionAviso;
   const alternativaComunas = veredictoInforme !== "COMPRAR" && inputDataRaw
     ? construirAlternativaComunas({ input: inputDataRaw, ufClp: ufFrozen, asOf: asOfFrozen })
