@@ -277,17 +277,29 @@ function chequearEspera(g: Guion, i: number, p: PasoCorrido, es: Espera, F: (m: 
 }
 
 // ── La voz ───────────────────────────────────────────────────────────────────
-const VOSEO = /\b(ten[ée]s|quer[ée]s|pod[ée]s|sab[ée]s|sos|deb[ée]s|ven[ií]s|ped[ií]s|mir[áa]te|mir[á]|dec[ií]me|dec[ií]|cont[áa]me|fij[áa]te|and[á]|ven[í]|hac[é]|ten[é]|busc[á]|eleg[í]|toc[á]|escrib[í]|cre[á]|mov[é]|llev[á]|avis[á]|registr[á]|abr[í]|segu[í]|pregunt[á]|dej[á]|esper[á])\b/i;
+const VOSEO = /\b(ten[ée]s|quer[ée]s|pod[ée]s|sab[é]s|sos|deb[é]s|ven[ií]s|ped[ií]s|mir[áa]te|mir[á]|dec[ií]me|dec[ií]|cont[áa]me|fij[áa]te|and[á]|ven[í]|hac[é]|ten[é]|busc[á]|eleg[í]|toc[á]|escrib[í]|cre[á]|mov[é]|llev[á]|avis[á]|registr[á]|abr[í]|segu[í]|pregunt[á]|dej[á]|esper[á])\b/i;
 const VOSEO_AGUDO = /\b[a-záéíóúñ]+(ás|és|ís)\b/gi;
 const AGUDAS_OK = new Set(["más", "después", "además", "atrás", "país", "interés", "inglés", "jamás", "detrás", "través", "estás", "quizás"]);
 function muestraDatos(): Record<string, unknown> {
   return { uf: 3160, n: 14, donde: "cerca de Manquehue", vecina: "cerca de Los Leones", etiqueta: "de 2 dormitorios cerca de Manquehue", supuestos: ["a 30 años", "sin deudas", "con contrato", "con 80 % de financiamiento"], tipo: "con contrato", monto: "$2.500.000", dato: "renta", valor: "$2.500.000", primera: true, precio: 3100, rinde: 6.1, que: "estacionamiento", nombre: "Irarrázaval", ref: "el 2", tipologia: "2 dormitorios", m2: 52, razon: "es el que más rinde por arriendo de los 3", arriendo: 520000, flujo: -85000, lead: "De tus 3, el 2 es el más barato.", creditos: 3, razones: ["es el más barato", "se paga solo con su arriendo"], lugar: "Ñuñoa", otra: "en Ñuñoa", a: "$300.000.000", b: "UF 300", clave: "renta" };
 }
+/** Los datos que leen las plantillas (`d.x`), para dibujar cada rama y no solo la de la muestra. */
+const RAMAS_PLANTILLAS = [...new Set([...leer(`${DIR_BASE}/plantillas.ts`).matchAll(/\bd\.(\w+)/g)].map((m) => m[1]))];
 export function todosLosTextos(): Array<{ id: string; v: number; texto: string }> {
   const out: Array<{ id: string; v: number; texto: string }> = [];
   for (const [id, pl] of Object.entries(PLANTILLAS)) {
     if (id === "guion" || id === "reencauce") continue;
-    pl.variantes.forEach((fn: (d: Record<string, unknown>) => string, v: number) => out.push({ id, v, texto: fn(muestraDatos()) }));
+    pl.variantes.forEach((fn: (d: Record<string, unknown>) => string, v: number) => {
+      out.push({ id, v, texto: fn(muestraDatos()) });
+      // Y cada rama: un dato prendido o apagado a la vez (06-dic-2026: «Dale, mira tranquilo.» vivía en la rama `yaOfrecido` de
+      // `mapa_libre`, que la muestra no prende, y el chequeo de voz nunca la vio).
+      for (const k of RAMAS_PLANTILLAS) {
+        const base = muestraDatos();
+        let t: string;
+        try { t = fn({ ...base, [k]: base[k] ? undefined : true }); } catch { continue; }
+        if (typeof t === "string" && t) out.push({ id, v, texto: t });
+      }
+    });
   }
   for (const [k, t] of Object.entries(GUION_TEXTO)) out.push({ id: `guion:${k}`, v: 0, texto: t });
   for (const [k, t] of Object.entries(REENCAUCE_TEXTO)) out.push({ id: `reencauce:${k}`, v: 0, texto: t });
@@ -1160,7 +1172,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!ps(h3).includes("ya_dicho")) F(`§17 · lo dicho hace dos turnos se repite («${txt(h3)}»)`);
       // 17i · «solo quiero mirar» ya dicho una vez no vuelve a ofrecer lo mismo (dice-no).
       // ⚠ ACTA 06-dic-2026 (decisión de Fabrizio): ya no hay botón «Decirme cuáles me alcanzan»; la primera vez Franco dice que, cuando
-      // quiera saber cuáles le alcanzan, le diga, y desde ahí no lo repite («Dale, mira tranquilo.»). «¿Cuánto me alcanza?» va como sugerencia.
+      // quiera saber cuáles le alcanzan, le diga, y desde ahí no lo repite («Listo, mira con calma.»). «¿Cuánto me alcanza?» va como sugerencia.
       const eI = (yaDicho: boolean) => base({ noAlDato: true, ofrecido: yaDicho ? { mapa_libre: "si" } : {} } as never);
       const iSin = decidir(eI(false), { tipo: "dice", texto: "no gracias, solo quiero mirar" }, ctx), iCon = decidir(eI(true), { tipo: "dice", texto: "no gracias, solo quiero mirar" }, ctx);
       if (!/Cuando quieras saber cuáles te alcanzan/.test(txt(iSin))) F(`§17 · la primera vez, «solo quiero mirar» no dice que le avise cuando quiera saber cuáles le alcanzan («${txt(iSin)}»)`);

@@ -317,7 +317,7 @@ export const PLANTILLAS = {
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
   /** Al mostrar una zona sin tope (06-dic-2026, decisión de Fabrizio). */
   ofrecer_alcance: p(true, () => "¿Te digo cuáles te alcanzan?"),
-  mapa_libre: p(true, (d) => (d.yaOfrecido ? "Dale, mira tranquilo." : "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices.")),
+  mapa_libre: p(true, (d) => (d.yaOfrecido ? "Listo, mira con calma." : "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices.")),
   tres_ya: p(true, () => "Son los 3 de arriba: toca uno para verlo, o pregúntame por cualquiera."),
   tema_firma_costo: p(false, () => "Firmar la orden para invertir con Franco no cuesta nada y no gasta análisis. Si compras, cobro 2 % del precio en un usado."),
   tema_contado: p(false, () => "Por ahora calculo con crédito hipotecario; al contado todavía no. Tomo tu monto como pie, y puedo mostrarte los que convienen hasta el precio que me digas."),
