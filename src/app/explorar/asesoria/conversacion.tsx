@@ -26,6 +26,12 @@ import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 
 export { CLAVE_CONVERSACION };
 export const RUTA_CONVERSAR = "/api/asesoria/conversar";
+/** EL PRIMER EMPEZAR EN FRÍO (06-dic-2026): un 503 es que el servidor no alcanzó a cargar los deptos (el universo sigue cargando en la
+ *  instancia). La pantalla repite sola, dos veces, con «Franco está escribiendo…», y recién después dice que no pudo. Solo el 503: es el
+ *  único que llega antes de decidir, así que repetir no hace nada dos veces. Lo fija el tier FRANCO-BASE §27. */
+export const REINTENTOS_503 = 2;
+export const ESPERA_REINTENTO_MS = 1200;
+export function reintentaConversar(status: number, intento: number): boolean { return status === 503 && intento < REINTENTOS_503; }
 
 export const CONVERSA_COPY = {
   inicio: "Te ayudo a encontrar un depto usado que convenga como inversión. Dime dónde quieres buscar, o toca Empezar y te hago unas preguntas.",
@@ -122,7 +128,13 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setConPuntos(EVENTOS_CON_PUNTOS.has(ev.tipo));
     setEnviando(true);
     try {
-      const r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado ? { franco: ultimoDeFranco(antes.hilo) } : {}) }) });
+      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado ? { franco: ultimoDeFranco(antes.hilo) } : {}) });
+      let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
+      for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
+        setConPuntos(true);
+        await new Promise((ok) => setTimeout(ok, ESPERA_REINTENTO_MS * (intento + 1)));
+        r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
+      }
       if (!r.ok) throw new Error(String(r.status));
       const d = (await r.json()) as RespuestaConversar;
       // El último mensaje de una respuesta que mostró los 3 los lleva debajo (en el computador, dentro del panel).

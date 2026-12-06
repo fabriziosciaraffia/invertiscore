@@ -22,7 +22,8 @@ export async function leerPuntoMuerto(admin: SupabaseClient): Promise<number> {
   return puntoMuertoS((data as { value?: unknown } | null)?.value);
 }
 
-/** El contexto de `decidir`. Lanza si no hay UF del día o si el universo no llega a tiempo (la ruta responde 503 y la pantalla repite). */
+/** El contexto de `decidir`. Lanza si no hay UF del día o si el universo no llega a tiempo (la ruta responde 503 y la pantalla repite sola dos veces, conversacion.tsx › reintentaConversar; el universo sigue cargando en
+ *  la instancia, así que el reintento lo encuentra en camino o listo). */
 export async function ctxConversacion(admin: SupabaseClient): Promise<Ctx> {
   const [cfg, s, universo] = await Promise.all([leerConfigGuia(admin), leerPuntoMuerto(admin), aTiempo(universoRapido(), PLAZO_UNIVERSO_CONVERSAR_MS)]);
   if (!universo) throw new Error("universo a destiempo");
