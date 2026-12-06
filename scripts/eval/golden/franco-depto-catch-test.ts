@@ -1,0 +1,257 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER FRANCO-DEPTO (Franco dentro del depto, parte 1, 06-dic-2026; FASE 0 franco-en-el-depto, láminas 12 y 12b). 0 tokens, sin red.
+//   §1 Los guiones: una pregunta por respuesta (cuánto se arrienda, el dividendo, lo que queda, cuánto rinde, para partir, los gastos, el
+//      mayor riesgo, por qué el veredicto, lo que ve Franco, si le alcanza, dónde queda, qué hago ahora), con el texto exacto armado aquí
+//      desde el motor con formatos propios; el saludo una vez por depto; «Invertir con Franco» una sola vez y nunca si ya está firmado; lo
+//      de las partes 2 a 4 con la frase FUERA_DE_ALCANCE; las tres sugerencias aprobadas.
+//   §2 El centinela: un depto que no es de la persona (un análisis de otro, un aviso que no está en Mis deptos) con datos centinela. Ninguna
+//      respuesta puede traer un centinela; datosDelDepto devuelve la tarjeta pública. Sale en rojo si se salta la verificación de dueño.
+//   §3 Las cifras contra la pantalla: el informe dibujado (LosNumeros) trae el rinde y lo que queda que dice Franco; el arriendo, la cuota y
+//      los gastos salen de calcFlujoDesglose con los MISMOS argumentos que «Tu flujo mensual» (leídos de CapitulosInversion); lo de partir
+//      suma lo del modal. En Mis deptos, las cuatro cifras dibujadas (CuatroCifras) traen las que dice Franco.
+//   §4 Cero modelo: el modo depto corre antes del lector y del modelo en la ruta; nada de depto/ importa el SDK ni el lector.
+//   §5 La voz: tuteo sin voseo, sin «cap rate», sin «Dale», dos frases por mensaje como máximo.
+//   §6 El montaje: el mismo interruptor del chat, solo el dueño, fuera del demo y de renta corta; la barra deja libre el botón principal
+//      (reserva su alto abajo y va encima de la acción fija) y sus botones miden 44 px o más.
+// Verificado en rojo por mutación (acta del 06-dic-2026 en docs/franco-operador/franco-en-el-depto-parte1.md).
+// ─────────────────────────────────────────────────────────────────────────────
+import { readFileSync } from "node:fs";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { runAnalysis } from "../../../src/lib/analysis";
+import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
+import { LosNumeros } from "../../../src/components/analysis/LosNumeros";
+import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
+import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
+import { decidirEnDepto, sugerenciasDepto, FUERA_DE_ALCANCE, SALUDO_DEPTO, temaDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
+import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
+import { armarRespuesta, eventoValido, frasesDe, MAX_FRASES } from "../../../src/lib/franco-conversa/base/conversar";
+import { palabraProhibida } from "../../../src/lib/franco-conversa/base/voz";
+import type { AnalisisInput, FullAnalysisResult } from "../../../src/lib/types";
+
+// El JSX de los componentes compila a React.createElement bajo tsx: el global lo resuelve.
+(globalThis as unknown as { React: typeof React }).React = React;
+
+const leer = (p: string) => readFileSync(p, "utf8");
+const pesos = (n: number) => `$${Math.round(Math.abs(n)).toLocaleString("es-CL")}`;
+const pct1 = (n: number) => n.toFixed(1).replace(".", ",");
+
+/** Un turno y su texto. */
+function turno(e: EstadoConversacion, d: Parameters<typeof decidirEnDepto>[2]["depto"], texto: string | null) {
+  const r = decidirEnDepto(e, texto == null ? { tipo: "en_depto" } : { tipo: "dice", texto }, { depto: d });
+  const resp = armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: 40 });
+  return { e: r.estado, texto: resp.mensajes.map((m) => m.texto).join(" "), mensajes: resp.mensajes, sugerencias: resp.sugerencias, enlaces: r.enlaces, modelo: r.decision.modelo };
+}
+
+/** Un cliente de Supabase de mentira: cada tabla devuelve lo que diga `filas`, con la cadena de filtros que use quien pregunta. */
+function adminFalso(filas: Record<string, Array<Record<string, unknown>>>) {
+  const consulta = (tabla: string) => {
+    let xs = [...(filas[tabla] ?? [])];
+    const q: Record<string, unknown> = {
+      select: () => q, order: () => q, limit: () => q, in: () => q, neq: () => q, or: () => q, range: () => q, gte: () => q, lte: () => q,
+      eq: (c: string, v: unknown) => { xs = xs.filter((f) => f[c] === undefined || f[c] === v); return q; },
+      maybeSingle: async () => ({ data: xs[0] ?? null, error: null }),
+      single: async () => ({ data: xs[0] ?? null, error: null }),
+      then: (ok: (r: { data: unknown; error: null }) => unknown) => Promise.resolve({ data: xs, error: null }).then(ok),
+    };
+    return q;
+  };
+  return { from: consulta, rpc: async () => ({ data: [], error: null }) } as never;
+}
+
+export async function runFrancoDepto(): Promise<{ hard: number }> {
+  console.log("\n─── TIER FRANCO-DEPTO (Franco dentro del depto, parte 1: guiones, centinela, cifras contra la pantalla, cero modelo · 0 tokens) ───");
+  const fallas: string[] = [];
+  const F = (m: string) => fallas.push(m);
+  try {
+    const casos = GOLDEN_SEEDS.slice(0, 4).map((s) => ({ s, r: runAnalysis(s.input as never, GOLDEN_UF, s.mediana, GOLDEN_ASOF) as unknown as FullAnalysisResult }));
+    const AVISO = "11111111-2222-4333-8444-555555555555";
+    const armar = (i: number, o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null; loQueVe: string[] }> = {}): DeptoAbierto =>
+      deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: AVISO, results: casos[i].r, input: casos[i].s.input as AnalisisInput,
+        veredicto: casos[i].r.veredicto ?? "COMPRAR", lugar: "Ñuñoa", loQueVe: o.loQueVe ?? ["Edificio de 2012 con conserjería."],
+        publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion, firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir });
+
+    // ── §1 LOS GUIONES ──
+    const todos: string[] = [];
+    for (let i = 0; i < casos.length; i++) {
+      const { r, s } = casos[i];
+      const m = r.metrics;
+      const d = armar(i);
+      const input = s.input as AnalisisInput;
+      let e = estadoInicial({ cuenta: true });
+      const t0 = turno(e, d, null); e = t0.e;
+      if (t0.texto !== SALUDO_DEPTO) F(`1 · [${s.key}] el saludo no es «${SALUDO_DEPTO}» («${t0.texto}»)`);
+      if (JSON.stringify(t0.sugerencias) !== JSON.stringify(sugerenciasDepto(d))) F(`1 · [${s.key}] las sugerencias del saludo no son las tres aprobadas`);
+      if (sugerenciasDepto(d).length !== 3 || !sugerenciasDepto(d)[2].includes(String(d.veredicto))) F(`1 · [${s.key}] la tercera sugerencia no lleva el veredicto`);
+      const t0b = turno(e, d, null);
+      if (t0b.texto !== "") F(`1 · [${s.key}] el saludo se repite al volver al mismo depto`);
+      // Lo esperado, con formatos propios y desde el motor.
+      const arr = pesos(m.ingresoMensual);
+      const flujo = m.flujoNetoMensual;
+      const div = d.num.dividendo!;
+      const esperado: Record<string, string> = {
+        "¿Cuánto se arrienda?": `Se arrienda en ${arr} al mes.`,
+        "¿Cuánto es el dividendo?": `El dividendo es ${pesos(div)} al mes.`,
+        "¿Cuánto me queda al mes?": `Se arrienda en ${arr} y el dividendo es ${pesos(div)}. ${flujo < 0 ? `Cada mes pones ${pesos(flujo)} de tu bolsillo.` : `Te queda ${flujo > 0 ? "+" : ""}${pesos(flujo)} al mes.`}`,
+        "¿Cuánto rinde?": `Rinde ${pct1(m.rentabilidadBruta)} % al año, antes de gastos.`,
+      };
+      const c = m.capitalCashOnCash!;
+      const capex = c.capexCLP > 0 ? `, ${pesos(c.gastosCompraCLP)} de gastos de compra y ${pesos(c.capexCLP)} de puesta a punto` : ` y ${pesos(c.gastosCompraCLP)} de gastos de compra`;
+      esperado["¿Cuánto necesito para partir?"] = `Para partir necesitas ${pesos(c.pieCLP + c.gastosCompraCLP + Math.max(0, c.capexCLP))}: el pie de ${pesos(c.pieCLP)}${capex}.`;
+      for (const [q, txt] of Object.entries(esperado)) {
+        const t = turno(e, d, q); e = t.e; todos.push(t.texto);
+        if (t.texto !== txt) F(`1 · [${s.key}] «${q}» dice «${t.texto}» en vez de «${txt}»`);
+        if (t.modelo) F(`1 · [${s.key}] «${q}» pide el modelo`);
+      }
+      const tg = turno(e, d, "¿Qué gastos tiene?"); e = tg.e; todos.push(tg.texto);
+      if (!d.cifras.gastos || !tg.texto.startsWith(`Además del dividendo, tiene ${d.cifras.gastos.total} al mes en gastos.`) || !tg.texto.includes(`${d.cifras.gastos.filas[0].k} ${d.cifras.gastos.filas[0].v}`)) F(`1 · [${s.key}] los gastos no dicen el total y su mayor fila («${tg.texto}»)`);
+      const tr = turno(e, d, "¿Cuál es el mayor riesgo?"); e = tr.e; todos.push(tr.texto);
+      if (d.enContra ? tr.texto !== `Lo que más pesa en contra es ${d.enContra}.` : !/no marca nada en contra/.test(tr.texto)) F(`1 · [${s.key}] el riesgo no es el adverso más decisivo («${tr.texto}»)`);
+      const tp = turno(e, d, `¿Por qué dice ${d.veredicto}?`); e = tp.e; todos.push(tp.texto);
+      if (!tp.texto.startsWith(`Dice ${d.veredicto} con ${Math.round(r.score)} de 100.`)) F(`1 · [${s.key}] «por qué» no dice el veredicto con su puntaje («${tp.texto}»)`);
+      const tv = turno(e, d, "¿Qué ve Franco?"); e = tv.e; todos.push(tv.texto);
+      if (tv.texto !== "Edificio de 2012 con conserjería.") F(`1 · [${s.key}] «qué ve Franco» no dice la lectura guardada («${tv.texto}»)`);
+      const ta = turno(e, d, "¿Me alcanza con mi renta?"); todos.push(ta.texto);
+      if (!/me faltan tu renta y tu pie/.test(ta.texto)) F(`1 · [${s.key}] sin tope, «me alcanza» no pide los datos`);
+      const conTope = { ...e, tope: { tipo: "afinado" as const, uf: input.precio + 10, limita: "renta" as const, plazo: 30 as const, supuestos: [] } };
+      const tb = turno(conTope, d, "¿Me alcanza?");
+      if (!/así que este de UF [\d.]+ te alcanza\.$/.test(tb.texto)) F(`1 · [${s.key}] con tope, «me alcanza» no lo dice («${tb.texto}»)`);
+      const td = turno(e, d, "¿Dónde queda?"); e = td.e; todos.push(td.texto);
+      if (td.texto !== "Queda en Ñuñoa. Aquí tienes la publicación." || td.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] «dónde queda» no da el lugar con la publicación`);
+      const sinPortal = armar(i, { publicacion: null });
+      const td2 = turno(e, sinPortal, "¿Dónde queda?");
+      if (td2.texto !== "Queda en Ñuñoa." || td2.enlaces.length) F(`1 · [${s.key}] sin permiso del portal, «dónde queda» trae el enlace`);
+      const th = turno(e, d, "¿Qué hago ahora?"); e = th.e; todos.push(th.texto);
+      if (th.enlaces[0]?.texto !== "Invertir con Franco" || th.enlaces[0]?.href !== "/invierte/contacto") F(`1 · [${s.key}] «qué hago ahora» no ofrece Invertir con Franco`);
+      const th2 = turno(e, d, "¿Qué hago ahora?");
+      if (th2.enlaces.some((x) => x.tipo === "invertir")) F(`1 · [${s.key}] «Invertir con Franco» se ofrece dos veces`);
+      const firmado = armar(i, { firmado: true });
+      const tf = turno(estadoInicial({ cuenta: true }), firmado, "¿Qué hago ahora?");
+      if (tf.enlaces.some((x) => x.tipo === "invertir") || !tf.texto.startsWith("Ya está en Mis deptos")) F(`1 · [${s.key}] un depto firmado ofrece Invertir con Franco`);
+      for (const q of ["¿Y si pongo más pie?", "¿Qué pasa si lo pago a 20 años?", "Compáralo con el otro", "¿Cuánto le ofrezco?", "¿Puedo negociar?", "asdf"]) {
+        const t = turno(e, d, q);
+        if (t.texto !== FUERA_DE_ALCANCE) F(`1 · [${s.key}] «${q}» no dice la frase de lo que todavía no responde («${t.texto}»)`);
+      }
+      // La sugerencia preguntada no vuelve.
+      const ts = turno(estadoInicial({ cuenta: true }), d, "¿Cuánto me queda al mes?");
+      if (ts.sugerencias.includes("¿Cuánto me queda al mes?")) F(`1 · [${s.key}] la sugerencia ya preguntada vuelve a salir`);
+    }
+    if (temaDepto("¿cuánto pongo de pie?") !== "partir" || temaDepto("¿y si pongo más pie?") !== "simular") F("1 · el pie de partida y la simulación del pie se confunden");
+
+    // ── §2 EL CENTINELA ──
+    const OTRO = "99999999-8888-4777-8666-555555555555", YO = "12121212-3434-4565-8787-909090909090";
+    const ANALISIS_AJENO = "abababab-cdcd-4efe-8a8a-bcbcbcbcbcbc", AVISO_AJENO = "dededede-fafa-4bab-8c8c-dadadadadada";
+    const CENTINELAS = ["777.777", "4.242.424", "Calle Centinela 99", "CENTINELA-LECTURA"];
+    const inputAjeno = { ...(GOLDEN_SEEDS[0].input as AnalisisInput), precio: 777777, arriendo: 4242424, direccion: "Calle Centinela 99", origenAviso: { avisoId: AVISO_AJENO, antiguedad: "ficha" } };
+    const admin = adminFalso({
+      analisis: [{ id: ANALISIS_AJENO, user_id: OTRO, tipo_analisis: "long-term", comuna: "Ñuñoa", created_at: "2026-11-01T00:00:00Z", results: null, input_data: inputAjeno, mediana_comuna_snapshot: null, capref_comuna_snapshot: null }],
+      inv_deptos: [{ user_id: OTRO, aviso_id: AVISO_AJENO, estado: "elegido", datos: { precioUF: 777777 } }],
+      lecturas_franco: [{ aviso_id: AVISO_AJENO, estado: "lista", lectura: { corta: ["CENTINELA-LECTURA"] } }],
+    });
+    const pin = { id: AVISO_AJENO, comuna: "Ñuñoa", lat: 0, lng: 0, dormitorios: 2, precioUF: 3100, m2: 55, n: 10, score: 80, arriendo: 600000, flujo: { 30: 1, 25: 1, 20: 1, 15: 1 }, comprar: { 30: true, 25: true, 20: true, 15: true } };
+    for (const ref of [{ analisis: ANALISIS_AJENO }, { aviso: AVISO_AJENO }] as const) {
+      let d: Awaited<ReturnType<typeof datosDelDepto>> | null = null;
+      try { d = await datosDelDepto(admin, { id: YO }, ref, { universo: [pin], ufValue: GOLDEN_UF }); } catch (err) { F(`2 · datosDelDepto(${JSON.stringify(ref)}) de otro lanzó en vez de devolver la tarjeta (${(err as Error).message.slice(0, 80)})`); continue; }
+      if (!d || d.tipo !== "publica") { F(`2 · un depto ajeno (${Object.keys(ref)[0]}) no sale como tarjeta pública (${d?.tipo})`); continue; }
+      let e = estadoInicial({ cuenta: true });
+      for (const q of [null, "¿Cuánto se arrienda?", "¿Cuánto me queda al mes?", "¿Dónde queda?", "¿Qué ve Franco?", "¿Cuánto rinde?"]) {
+        const t = turno(e, d, q); e = t.e;
+        const hay = CENTINELAS.find((x) => t.texto.includes(x) || JSON.stringify(t.enlaces).includes(x));
+        if (hay) F(`2 · la respuesta sobre un depto ajeno trae el centinela «${hay}»`);
+      }
+      const t = turno(estadoInicial({ cuenta: true }), d, "¿Cuánto vale?");
+      if (!t.texto.startsWith("Ese depto no lo tienes abierto") || !t.texto.includes("UF 3.100")) F(`2 · la tarjeta pública no dice lo del pin («${t.texto}»)`);
+    }
+    // La segunda puerta de Mis deptos: el aviso está entre lo abierto de la persona (un análisis suyo salió de él), pero el depto
+    // elegido en Mis deptos es de OTRA persona. Tiene que salir la tarjeta, nunca los datos del otro.
+    const adminB = adminFalso({
+      analisis: [{ id: "cdcdcdcd-1111-4222-8333-444444444444", user_id: YO, input_data: { origenAviso: { avisoId: AVISO_AJENO } }, created_at: "2026-11-02T00:00:00Z" }],
+      inv_deptos: [{ user_id: OTRO, aviso_id: AVISO_AJENO, estado: "elegido", datos: { precioUF: 777777 } }],
+    });
+    const dB = await datosDelDepto(adminB, { id: YO }, { aviso: AVISO_AJENO }, { universo: [pin], ufValue: GOLDEN_UF }).catch((err: Error) => { F(`2 · Mis deptos de otro lanzó (${err.message.slice(0, 80)})`); return null; });
+    if (dB && dB.tipo !== "publica") F("2 · un depto que la persona abrió pero que está en Mis deptos de OTRA persona sale con sus datos");
+    if (!/if \(!quien \|\| !abiertos\.avisos\.has\(avisoId\)\) return tarjetaPublicaDe/.test(leer("src/lib/franco-conversa/depto/datos-servidor.ts"))) F("2 · Mis deptos ya no exige que el aviso esté entre lo abierto de la persona");
+    // Sin sesión: nunca el depto.
+    const sin = await datosDelDepto(admin, null, { aviso: AVISO_AJENO }, { universo: [pin], ufValue: GOLDEN_UF }).catch(() => null);
+    if (sin?.tipo !== "publica") F("2 · sin sesión, un depto de Mis deptos no sale como tarjeta pública");
+    // Lo que manda el navegador: solo un id.
+    if (refDeptoValida({ analisis: ANALISIS_AJENO, aviso: AVISO_AJENO }) || refDeptoValida({ analisis: "x" }) || !refDeptoValida({ aviso: AVISO_AJENO })) F("2 · el id del depto no se valida (dos ids, o uno que no es uuid, pasan)");
+    if (!eventoValido({ tipo: "en_depto" }) || JSON.stringify(eventoValido({ tipo: "en_depto", depto: { precio: 1 } })) !== JSON.stringify({ tipo: "en_depto" })) F("2 · el evento en_depto trae datos del depto desde el navegador");
+    const rutaSrc = leer("src/app/api/asesoria/conversar/route.ts");
+    if (!/datosDelDepto\(admin, user \? \{ id: user\.id/.test(rutaSrc)) F("2 · la ruta no le pasa a datosDelDepto la persona de la sesión");
+
+    // ── §3 LAS CIFRAS CONTRA LA PANTALLA ──
+    for (const { s, r } of casos) {
+      const d = deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: null, results: r, input: s.input as AnalisisInput, veredicto: "COMPRAR", lugar: "x", loQueVe: [], publicacion: null, firmado: false, invertir: null });
+      const html = renderToStaticMarkup(createElement(LosNumeros, { metrics: r.metrics, results: r, capRefPct: 5, capRefNivel: "nacional", currency: "CLP", valorUF: GOLDEN_UF } as never));
+      if (!html.includes(d.cifras.rinde!)) F(`3 · [${s.key}] el rinde que dice Franco (${d.cifras.rinde}) no está en Los números`);
+      if (!html.includes(pesos(d.num.queda!))) F(`3 · [${s.key}] lo que queda al mes que dice Franco (${pesos(d.num.queda!)}) no está en Los números`);
+      if (Math.round(d.num.arriendo!) !== Math.round(r.metrics.ingresoMensual)) F(`3 · [${s.key}] el arriendo no es el del capítulo II`);
+      const cs = r.metrics.capitalCashOnCash!;
+      if (Math.round(d.num.partir!) !== Math.round(cs.pieCLP + cs.gastosCompraCLP + Math.max(0, cs.capexCLP))) F(`3 · [${s.key}] lo de partir no suma lo del modal`);
+      // La cuota y los gastos cierran con lo que queda (lo que dibuja la fila «Te queda»).
+      if (Math.abs(d.num.arriendo! - d.num.dividendo! - d.num.gastosTotal! - d.num.queda!) > 2) F(`3 · [${s.key}] arriendo − dividendo − gastos ≠ lo que queda (${d.num.arriendo} − ${d.num.dividendo} − ${d.num.gastosTotal} ≠ ${d.num.queda})`);
+    }
+    // Los argumentos de «Tu flujo mensual», leídos del informe: los mismos que usa Franco.
+    const cap = leer("src/components/analysis/CapitulosInversion.tsx");
+    const nuestro = leer("src/lib/franco-conversa/depto/depto-abierto.ts");
+    const argsDe = (src: string, ancla: RegExp) => { const i = src.search(ancla); const j = src.indexOf("calcFlujoDesglose({", i); return src.slice(j, src.indexOf("});", j)).replace(/m\?\.|m\./g, "m.").replace(/\s+/g, ""); };
+    const capArgs = argsDe(cap, /Tu flujo mensual/), nuestrosArgs = argsDe(nuestro, /export function desgloseDelInforme/);
+    for (const k of ["dividendo:m.dividendo??0", "ggcc:m.gastos??0", "contribuciones:m.contribuciones??0", "mantencion:m.provisionMantencionAjustada??0", "vacanciaMeses:inputData.vacanciaMeses??0", "usaAdministrador:inputData.usaAdministrador", "comisionAdministrador:inputData.comisionAdministrador", "cuotaCreditoPie:inputData.cuotaCreditoPie"]) {
+      if (!capArgs.includes(k)) F(`3 · el informe ya no arma el desglose con «${k}»: revisar Franco contra la pantalla`);
+      if (!nuestrosArgs.includes(k.replace("inputData.", "input."))) F(`3 · Franco arma el desglose sin «${k}» (el informe sí lo usa)`);
+    }
+    // Mis deptos: las cuatro cifras dibujadas traen lo que dice Franco.
+    const cifras = { publicadoUF: 3120, arriendoCLP: 612345, capRatePct: 5.67, flujoCLP: -34567, pocosComparables: false };
+    const b = deptoDeMisDeptos({ avisoId: AVISO, cifras, veredicto: "COMPRAR", score: 81, lugar: "Ñuñoa", loQueVe: [], motor: null });
+    const htmlB = renderToStaticMarkup(createElement(CuatroCifras, { c: cifras, variante: "ficha" }));
+    for (const v of [b.cifras.arriendo!, b.cifras.rinde!, b.cifras.queda!]) if (!htmlB.replace(/&nbsp;| /g, " ").includes(v.replace(/ /g, " "))) F(`3 · en Mis deptos Franco dice ${v} y la ficha no lo dibuja`);
+    const tb = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto me queda al mes?");
+    if (tb.texto !== "Se arrienda en $612.345. Cada mes pones $34.567 de tu bolsillo.") F(`3 · en Mis deptos, «cuánto me queda» no dice las cifras de la ficha («${tb.texto}»)`);
+    const tdv = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto es el dividendo?");
+    if (tdv.texto !== "Ese número todavía no lo tengo para este depto.") F("3 · en Mis deptos sin datos fijos del motor, el dividendo se inventa");
+
+    // ── §4 CERO MODELO ──
+    const iDepto = rutaSrc.indexOf("if (b.depto !== undefined)"), iLector = rutaSrc.indexOf("const escrita"), iAcceso = rutaSrc.indexOf("!acceso.prueba");
+    if (iDepto < 0 || iLector < 0 || iDepto > iLector) F("4 · el modo depto no corre antes del lector y del modelo en la ruta");
+    if (iAcceso < 0 || iAcceso > iDepto) F("4 · el modo depto no está detrás del interruptor del chat (404 a los demás)");
+    const bloque = rutaSrc.slice(iDepto, rutaSrc.indexOf("let ctx;", iDepto));
+    if (/leerFrase|contestarDuda|new Anthropic|topeCosto/.test(bloque)) F("4 · el bloque del modo depto llama al lector o al modelo");
+    for (const f of ["depto-abierto.ts", "responder.ts", "datos-servidor.ts", "barra-servidor.ts"]) {
+      const src = leer(`src/lib/franco-conversa/depto/${f}`);
+      if (/@anthropic-ai|\/lector"|turno-duda|fetch\(/.test(src)) F(`4 · depto/${f} importa el SDK, el lector o hace pedidos a la red`);
+    }
+
+    // ── §5 LA VOZ ──
+    for (const t of [...todos, SALUDO_DEPTO, FUERA_DE_ALCANCE]) {
+      if (/cap rate/i.test(t)) F(`5 · «cap rate» en una respuesta: «${t}»`);
+      if (/\bdale\b/i.test(t)) F(`5 · «Dale» en una respuesta: «${t}»`);
+      const p = palabraProhibida(t);
+      if (p) F(`5 · «${p.palabra}» (${p.grupo}) en «${t}»`);
+    }
+    for (const i of [0, 1]) for (const q of ["¿Qué gastos tiene?", "¿Cuánto me queda al mes?", "¿Por qué dice COMPRAR?"]) for (const m of turno(estadoInicial({ cuenta: true }), armar(i), q).mensajes) if (frasesDe(m.texto).length > MAX_FRASES) F(`5 · un mensaje con más de dos frases: «${m.texto}»`);
+
+    // ── §6 EL MONTAJE ──
+    const inf = leer("src/app/analisis/[id]/informe-ltr.tsx"), pagB = leer("src/app/invierte/depto/[avisoId]/page.tsx"), va = leer("src/lib/franco-conversa/depto/barra-servidor.ts");
+    if (!/const conBarraDepto = isOwner && !isDemo && !modoDemo && !demo && !!results\?\.metrics && \(await barraDeptoVa\(user\?\.id\)\);/.test(inf)) F("6 · el informe monta la barra sin exigir dueño, fuera del demo y el interruptor");
+    if (!/\{conBarraDepto && <BarraDeptoPerezosa depto=\{\{ analisis: analisis\.id \}\} \/>\}/.test(inf)) F("6 · el informe no monta la barra con el id del análisis");
+    if (!/const conBarra = p\.etapa !== "no_avanza" && \(await barraDeptoVa\(user\.id\)\);/.test(pagB) || !/\{conBarra && <BarraDeptoPerezosa depto=\{\{ aviso: p\.avisoId \}\} \/>\}/.test(pagB)) F("6 · Mis deptos no monta la barra detrás del interruptor");
+    if (!/return a\.habilitada && a\.prueba;/.test(va) || !/if \(!userId\) return false;/.test(va)) F("6 · la barra no usa el mismo interruptor del chat (habilitada y prueba, con sesión)");
+    if (/BarraDepto/.test(leer("src/app/analisis/renta-corta/[id]/page.tsx"))) F("6 · la barra aparece en renta corta");
+    const css = leer("src/components/franco/barra-depto.css"), barra = leer("src/components/franco/BarraDepto.tsx");
+    if (!/body\.fd-con-barra \{ padding-bottom: var\(--fd-reserva/.test(css) || !/--fd-reserva", `\$\{el\.offsetHeight \+ a \+ 12\}px`/.test(barra)) F("6 · la página no reserva abajo el alto de la barra (taparía el botón principal o el de WhatsApp)");
+    if (!/SELECTOR_ACCION_FIJA = "\.iv2-det-accion"/.test(barra) || !/bottom: var\(--fd-abajo/.test(css)) F("6 · la barra no va encima de la acción fija de los detalles desde Invierte");
+    if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
+    for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-marca", /\.fd-marca \{[^}]*min-height: 44px/], [".fd-cerrar", /\.fd-cerrar \{[^}]*height: 44px/], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
+    if (/font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("6 · la barra usa otra letra que Inter");
+    if (!/claveDepto\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto");
+  } catch (err) {
+    F(`EXCEPCIÓN: ${(err as Error).stack?.slice(0, 400)}`);
+  }
+  for (const f of fallas) console.log(`  ✗ ${f}`);
+  console.log(fallas.length ? `  ${fallas.length} fallas` : "  ✓ verde");
+  return { hard: fallas.length };
+}
+
+if (process.argv[1]?.endsWith("franco-depto-catch-test.ts")) void runFrancoDepto().then((r) => process.exit(r.hard ? 1 : 0));
