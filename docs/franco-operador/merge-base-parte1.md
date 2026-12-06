@@ -1,0 +1,66 @@
+# Merge de `claude/franco-base-parte1` a master · preparación (06-dic-2026)
+
+Nada de esto se mergea sin el OK de Fabrizio, dado después de su prueba en el teléfono. Este documento dice qué hace falta para que el merge salga en **modo lista**: producción sigue mostrando el chat solo a los dispositivos habilitados.
+
+## 1. Rebase sobre master
+
+- Master no se movió desde que nació la rama: `origin/master` = **6d42e2ba**, que es también lo que sirve producción (`dpl_2M4YBnTLsrRFtLwyEijvyJktNDAB`, READY).
+- La rama está **65 commits sobre master y 0 atrás**: el rebase es un avance rápido, sin conflictos. Se repite justo antes del push, por si master avanza entre medio.
+- Toca 146 archivos (45 de `src/`); el resto son guiones, tiers, simulados y documentos.
+
+## 2. Interruptores y config que tienen que existir en producción
+
+Todo lo leí del catálogo y de la tabla `config` de producción, sin escribir nada.
+
+| Clave | Hoy en producción | Qué hace | ¿Hay que tocarla? |
+|---|---|---|---|
+| `config.asesoria_modo` | `lista` | Solo los dispositivos de `asesoria_acceso` (12 hoy) y las cuentas de `test_accounts` ven la asesoría, y todos ellos quedan marcados como prueba | No. **Es el interruptor del modo lista** |
+| `asesoria_acceso` | 12 dispositivos | La lista de /admin/asesoria | No |
+| `config.asesoria_tres_rinde_max_pct` | `7` | El tope de rinde para elegir los 3 | No |
+| `config.franco_punto_muerto_s` | no existe | Los segundos del punto muerto; sin la clave, 40 | No (40 es lo acordado) |
+| `config.invierte_v2_modo` | `lista` | Quién ve el flujo nuevo de Invierte (ver la sección 4) | No |
+| `franco_preguntas` | existe, con las 11 columnas que escribe la ruta | La anotación de cada turno y el tope de US$ 0,50 por dispositivo al día | No |
+| RPC `asesoria_candidatos` | existe | El universo de la conversación | No |
+| Variable `ANTHROPIC_API_KEY` | en Production | El lector (Haiku) y la duda (Sonnet) | No |
+| Variable `ASESORIA_PREVIEW` | solo en Preview | Abre el chat en cualquier dispositivo de los previews. Además, el código exige `VERCEL_ENV === "preview"` | **No cargarla en Production** |
+
+**SQL pendiente: ninguno.** La rama no trae migraciones (`git diff origin/master...HEAD -- supabase/` vacío), y todas las tablas, columnas y funciones que usa ya existen en producción.
+
+## 3. La conversación v2 de producción y la nueva
+
+- Hoy, en master, los dispositivos habilitados ven el guion de la asesoría con «Pregúntale a Franco», que es la v2: `/api/asesoria/preguntar`, con el modelo contestando con herramientas (`turno.ts`).
+- En la rama, **esos mismos dispositivos pasan a la conversación nueva**: el código decide y el modelo solo lee la frase y contesta las dudas (`/api/asesoria/conversar`). La condición es la misma (`conversa = conCharla = esPrueba`, `asesoria.tsx:236-242`).
+- **No conviven en una misma pantalla: la nueva reemplaza a la v2.** El código de la v2 queda en el repo (la ruta `/preguntar` y `turno.ts`), pero ninguna pantalla la llama mientras `conversa` sea igual a `esPrueba`.
+- Quien no está en la lista no ve ninguna de las dos. Con `asesoria_modo = lista` la asesoría está oculta para los demás, y eso no cambia.
+
+## 4. Lo que cambia también fuera del chat
+
+Casi todo está detrás de `esPrueba`, pero cuatro cosas no dependen del interruptor de la asesoría:
+1. **«Invertir con Franco» en la tarjeta del mapa** (`explorar-cliente.tsx`, `invertirCon`), para quien tiene acceso a Invierte v2, que hoy también está en lista (`invierte_v2_modo = lista`):
+   - Sin orden firmada: abre la hoja de la firma del chat. Si la persona no tiene el perfil de la asesoría, vuelve al flujo de dos pasos de siempre (409 `sin-perfil`, `hoja-firma.tsx:115`).
+   - Con la orden firmada y el depto en Mis deptos: lleva a `/invierte/depto/<id>` en vez de a `/invierte`.
+   - Con la orden firmada y el depto fuera de Mis deptos: lo suma sin hoja.
+   - La etiqueta pasa a ser siempre «Invertir con Franco» (antes «Mi inversión» o «Súmalo…»).
+2. **El nombre del botón** `INVIERTE_COPY.boton` pasa de «Invierte con Franco» a «Invertir con Franco» en todas partes donde se usa (`BotonInvierte`, `FranjaInvierte`).
+3. **La vuelta tras crear la cuenta con motivo «ver»**: si la persona tiene créditos, el informe se abre directo, sin el pop-up de cobro. Si no tiene, sigue el pop-up. El cobro es el mismo, con sus tres resguardos contra el doble cobro.
+4. **La ruta nueva `/api/invierte-v2/firmar-depto`**: pide sesión y acceso a Invierte (404 si no), y firma con la misma `firmar` de siempre.
+
+El mapa (la zona en azul y el encuadre de una zona vacía) solo se dibuja cuando la conversación manda una zona, o sea, detrás de `esPrueba`.
+
+## 5. Cómo se vuelve atrás si algo falla
+
+De lo más rápido a lo más lento:
+1. **Apagar la asesoría**: `config.asesoria_modo = 'apagada'`. Se hace desde /admin/asesoria y tarda como mucho 60 s (el recuerdo por proceso). La asesoría desaparece para los 12 dispositivos, la nueva y todo lo demás. No toca Invierte.
+2. **Volver al deployment anterior en Vercel** (promover `dpl_2M4YBnTLsrRFtLwyEijvyJktNDAB`, 6d42e2ba): es instantáneo y no toca git. Deshace también los cuatro cambios de la sección 4.
+3. **Revertir en git**: un `git revert` del rango en una rama, con su push a master avisado antes. Sirve si hay que sacar el código, no solo apagarlo.
+
+**No hay un interruptor para volver a la v2 sin un deploy.** Si quieres esa opción (la v2 para los habilitados mientras se arregla la nueva), es una línea, `conversa = esPrueba && modo !== "v2"`, con una clave de `config`. *Recomiendo* no agregarla: la v2 no se ha mantenido desde el 03-dic, y apagar (1) o volver atrás (2) cubren el caso.
+
+## 6. Orden del merge (con el OK)
+
+1. `git fetch && git rebase origin/master` en la rama.
+2. Gates en un árbol limpio: tsc, lint entero, typecheck de scripts, build y QUICK; y `gate:invierte-b4`, porque la rama toca `src/lib/invierte-v2` y su ruta.
+3. Lista exacta de commits a Fabrizio, y esperar su OK para ESOS commits.
+4. `git push origin claude/franco-base-parte1:master`, con el candado del QUICK.
+5. Seguir el deployment de producción hasta READY y correr el QUICK sobre master.
+6. Revisión en producción con un dispositivo habilitado de prueba (nunca la cuenta de Fabrizio ni la de una persona real): chat, zona, los 3 y las dos puertas, sin gastar el cupo de lecturas del mapa.
