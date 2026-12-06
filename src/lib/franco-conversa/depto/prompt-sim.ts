@@ -37,13 +37,13 @@ Qué puede cambiar («que»):
 - "pie_sin_cifra": quiere probar otro pie pero no dice cuánto («¿y si pongo más pie?»).
 - "precio": un precio de compra en UF («si lo compro en UF 2.300»): «modo» "total», «unidad» "uf".
 - "rebaja": un descuento sobre el precio («si me bajan 5 %», «con 3 % de rebaja»): «valor» el %, «unidad» "pct".
-- "plazo": los años del crédito («a 25 años»): «unidad» "anios". La edad de la persona («tengo 40 años») NO es plazo.
+- "plazo": los años del crédito («a 20 años»): «unidad» "anios". La edad de la persona («tengo 40 años») NO es plazo.
 - "tasa": la tasa del crédito en % («con tasa 4 %»). «preaprobada» = true solo si dice que un banco se la preaprobó o se la ofreció.
 - "subsidio": el subsidio a la tasa.
 - "arriendo": otro arriendo mensual en pesos («si lo arriendo en 900 mil»).
 - "original": quiere volver a las cifras del informe («vuelve al original», «deshaz los cambios»).
 
-Puede haber más de un cambio («con 30 % de pie a 25 años» son dos). Si la frase no pide simular nada (pregunta otra cosa del depto, compara, saluda), «cambios» va vacío. «preaprobada» es false salvo en una tasa preaprobada. Los campos que no aplican van en null.`;
+Puede haber más de un cambio («con 30 % de pie a 20 años» son dos). Si la frase no pide simular nada (pregunta otra cosa del depto, compara, saluda), «cambios» va vacío. «preaprobada» es false salvo en una tasa preaprobada. Los campos que no aplican van en null.`;
 
 /** Lo que el modelo recibe: la frase y las cifras de hoy del informe (para leer «200 más» sobre lo que corresponde). */
 export function variableSim(p: { frase: string; input: Pick<AnalisisInput, "precio" | "piePct" | "plazoCredito" | "tasaInteres" | "arriendo"> | null }): string {

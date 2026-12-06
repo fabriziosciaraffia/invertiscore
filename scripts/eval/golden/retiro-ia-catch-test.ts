@@ -233,12 +233,18 @@ export function runRetiroIaTier(): { hard: number } {
   // la persona lea, no es el informe ni lo reemplaza, y lo que decide la conversación sigue siendo código (base/lectura.ts cruza la ficha
   // con las reglas). Se permite UNA llamada al modelo, en ese archivo, sin ninguno de los generadores del informe.
   const LECTOR_CONVERSACION = "src/lib/franco-conversa/lector.ts";
+  // ⚠ ACTA (06-dic-2026, Franco dentro del depto parte 2, encargo de Fabrizio: «el lector lee la frase con una ficha cerrada; el código
+  // valida, corre el motor y una plantilla responde») · UNA excepción más, y solo una: el lector de la simulación. Devuelve qué cambiar
+  // (pie, precio, plazo, tasa, subsidio, arriendo) en una ficha cerrada; no escribe nada que la persona lea y las cifras salen del motor.
+  // Se permite UNA llamada al modelo, en ese archivo, sin ninguno de los generadores del informe.
+  const LECTOR_SIMULACION = "src/lib/franco-conversa/depto/lector-sim.ts";
   for (const { rel, src } of SRC) {
     const llamadas = Array.from(src.matchAll(LLAMADA));
     if (rel === PROSA_COMUNAS && llamadas.length === 1 && llamadas[0][0] === ".messages.create(") continue;
     if (rel === LECTURA_PREAPROBACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     if (rel === DUDA_CONVERSACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     if (rel === LECTOR_CONVERSACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
+    if (rel === LECTOR_SIMULACION && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     if (rel === LECTURA_FRANCO && llamadas.length === 1 && llamadas[0][0] === ".messages.create(" && !/generar(LTR|STR|Ambas)|ai-generation/.test(src)) continue;
     for (const m of llamadas) {
       F(`3 · ${rel} llama a la generación (${m[0]}): los generadores se retiraron`);

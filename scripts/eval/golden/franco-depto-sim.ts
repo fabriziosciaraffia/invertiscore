@@ -419,7 +419,7 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
   return todos;
 }
 
-if (process.argv[1]?.endsWith("franco-depto-sim-catch-test.ts")) {
+if (process.argv[1]?.endsWith("franco-depto-sim.ts")) {
   const fallas: string[] = [];
   void runFrancoDeptoSim((m) => fallas.push(m)).then(() => {
     for (const f of fallas) console.log(`  ✗ ${f}`);

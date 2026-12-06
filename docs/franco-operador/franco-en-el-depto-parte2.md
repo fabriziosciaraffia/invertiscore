@@ -2,7 +2,7 @@
 
 Rama `claude/franco-en-el-depto-p1`. Acta del encargo de Fabrizio en dos mensajes, «parte 1 recibida» (A–B) y «mensaje 2 de 2»
 (C–G). Lo fija el tier FRANCO-DEPTO (`scripts/eval/golden/franco-depto-catch-test.ts`, §1–§6) y su anexo de la simulación
-(`franco-depto-sim-catch-test.ts`, §7), los dos dentro del QUICK y a cero tokens.
+(`franco-depto-sim.ts`, §7), los dos dentro del QUICK y a cero tokens.
 
 ## A · Correcciones a la parte 1
 

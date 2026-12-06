@@ -11,7 +11,7 @@
 //      suma lo del modal. En Mis deptos, las cuatro cifras dibujadas (CuatroCifras) traen las que dice Franco.
 //   §4 Cero modelo: el modo depto corre antes del lector y del modelo en la ruta; nada de depto/ importa el SDK ni el lector.
 //   §5 La voz: tuteo sin voseo, sin «cap rate», sin «Dale», dos frases por mensaje como máximo.
-//   §7 Simular con el motor (parte 2): en franco-depto-sim-catch-test.ts.
+//   §7 Simular con el motor (parte 2): en franco-depto-sim.ts.
 //   §6 El montaje: el mismo interruptor del chat, solo el dueño, fuera del demo y de renta corta; la barra deja libre el botón principal
 //      (reserva su alto abajo y va encima de la acción fija) y sus botones miden 44 px o más.
 // Verificado en rojo por mutación (acta del 06-dic-2026 en docs/franco-operador/franco-en-el-depto-parte1.md).
@@ -29,7 +29,7 @@ import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
 import { perfilDeConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
-import { runFrancoDeptoSim } from "./franco-depto-sim-catch-test";
+import { runFrancoDeptoSim } from "./franco-depto-sim";
 import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, eventoValido, frasesDe, MAX_FRASES } from "../../../src/lib/franco-conversa/base/conversar";
