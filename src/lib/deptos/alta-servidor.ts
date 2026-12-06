@@ -28,6 +28,8 @@ import { asegurarRegaloDeAlta, huellaDeRequest, regaloAltaVivo } from "@/lib/reg
 import { validarPedidoPerfil } from "@/lib/asesoria/perfil";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { guardarPerfilAsesoria } from "@/lib/asesoria/guardar-perfil-servidor";
+import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
+import { validarPerfilConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
 import { esCuentaNueva } from "@/lib/entrar/entrada";
 import { busquedaDePerfil, CLAVE_GOOGLE, comunasParaAgregar } from "./respuesta";
 import { borrarPendiente, leerPendiente, reclavarPendienteGoogle } from "./servidor";
@@ -118,12 +120,16 @@ export async function ejecutarAlta(
     })()),
     // EL PERFIL DEL CHAT, EN EL ALTA (v2, 02-dic-2026): lo valida y lo guarda la misma función del cierre con cuenta. Solo con la
     // asesoría habilitada para esta cuenta o este dispositivo; si falla, el alta sigue y queda en Sentry.
+    // La conversación nueva (06-dic-2026): lo que ya sabía (renta, pie, edad, deudas, financiamiento, preaprobación, dónde y el tope)
+    // va a inv_perfiles con las reglas del puente (perfil-guardado.ts), para que «Invertir con Franco» no pida el perfil de dos pasos.
     guardarAsesoria: (asesoria) => c.medir("perfil-asesoria", (async () => {
-      const v = validarPedidoPerfil(asesoria);
-      if (!v.ok) return;
+      const conv = validarPerfilConversacion(asesoria.conversacion);
+      const v = conv ? null : validarPedidoPerfil(asesoria);
+      if (!conv && !v?.ok) return;
       const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user.id });
       if (!acceso.habilitada) return;
-      await guardarPerfilAsesoria(admin, user.id, v.pedido, { esPrueba: acceso.prueba });
+      if (conv) await guardarPerfilConversacion(admin, user.id, conv, { esPrueba: acceso.prueba });
+      else if (v?.ok) await guardarPerfilAsesoria(admin, user.id, v.pedido, { esPrueba: acceso.prueba });
     })().catch((e) => { captureApiError(e, { ruta: p.ruta, operacion: "perfil-asesoria", userId: user.id }); })),
     // La cuenta nace con su perfil manual; uno que ya estaba no se pisa (ignoreDuplicates: solo devuelve la fila si la creó).
     perfilSiFalta: (perfil) => c.medir("perfil", (async () => {

@@ -17,6 +17,10 @@ import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUD
 import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
 import { leerFrase, type Lectura } from "@/lib/franco-conversa/lector";
 import { esSugerencia } from "@/lib/franco-conversa/base/sugerencias";
+import { waitUntil } from "@vercel/functions";
+import { huellaPerfil, perfilDeConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
+import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
+import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -89,7 +93,18 @@ export async function POST(request: Request) {
     if (lectura.ficha) ctx = { ...ctx, ficha: lectura.ficha };
   }
   const costoLector = lectura ? Math.round(lectura.costoUSD * 1e5) / 1e5 : 0;
+  // CON SESIÓN (06-dic-2026): lo que la persona le dice a Franco actualiza su perfil (inv_perfiles), con las mismas reglas del alta y
+  // solo cuando dio o corrigió un dato (la confirmación de un monto que pisaría otro ya pasó por `decidir`). En segundo plano: la hoja
+  // de la firma manda además lo que sabe la conversación, por si este guardado no alcanzó.
+  const huellaAntes = huellaPerfil(perfilDeConversacion(estado));
+  const guardarPerfil = (despues: EstadoConversacion) => {
+    if (!user) return;
+    const p = perfilDeConversacion(despues);
+    if (!p || huellaPerfil(p) === huellaAntes) return;
+    waitUntil(guardarPerfilConversacion(admin, user.id, p, { esPrueba: acceso.prueba }).catch((e) => captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "perfil", userId: user.id })));
+  };
   const r = decidir(estado, ev, ctx);
+  guardarPerfil(r.estado);
   if (!r.decision.modelo) {
     if (lectura) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
     return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS }) satisfies RespuestaConversar);
@@ -120,6 +135,7 @@ export async function POST(request: Request) {
     const frase = fraseDeEntendido(res.entendido, perfilSabido(estado));
     if (frase) {
       const r2 = decidir(estado, { tipo: "dice", texto: frase }, { ...ctxSinFicha, trasDuda: true });
+      guardarPerfil(r2.estado);
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });
       if (res.respuesta) resp.mensajes = mensajesDe([{ p: "duda", pregunta: parteDuda.pregunta, sobre: null }, ...r2.decision.partes.filter((x) => x.p !== "duda")], r2.estado.turno, () => res.respuesta);
       return NextResponse.json(resp);

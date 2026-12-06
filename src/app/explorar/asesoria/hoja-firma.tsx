@@ -19,6 +19,18 @@ import { normalizarWhatsapp } from "@/lib/invierte/invierte";
 import { textoErrorFirma } from "@/lib/invierte-v2/flujo";
 import { olvidarMenu } from "@/lib/invierte-v2/menu-cliente";
 import { HOJA_FIRMA_COPY as H, URL_FIRMAR_DEPTO, validarFirmaChat, type EstadoFirmaChat, type SumadoChat } from "@/lib/invierte-v2/firma-chat";
+import { perfilDeConversacion, type PerfilConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
+import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
+import { CLAVE_CONVERSACION } from "./abrio";
+
+/** LO QUE LA CONVERSACIÓN SABE (06-dic-2026): si el perfil todavía no está guardado, la firma lo guarda con esto en vez de mandar al
+ *  perfil de dos pasos. Vive en la pestaña (sessionStorage), como la conversación. */
+export function perfilDeLaPestana(): PerfilConversacion | null {
+  try {
+    const g = JSON.parse(window.sessionStorage.getItem(CLAVE_CONVERSACION) ?? "null") as { estado?: EstadoConversacion | null } | null;
+    return g?.estado ? perfilDeConversacion(g.estado) : null;
+  } catch { return null; }
+}
 
 export function HojaFirma(p: {
   avisoId: string;
@@ -59,7 +71,8 @@ export function HojaFirma(p: {
           if (vivo) listoRef.current(j.sumado ?? "otro");
           return;
         }
-        if (!d.conPerfil) { otroRef.current(); return; }
+        // Sin perfil guardado: con lo que sabe la conversación, la hoja igual (la firma lo guarda); sin nada, el camino de siempre.
+        if (!d.conPerfil && !perfilDeLaPestana()) { otroRef.current(); return; }
         setWhatsapp(d.whatsapp ?? "");
         setEstado(d);
       } catch {
@@ -98,7 +111,7 @@ export function HojaFirma(p: {
     ev.preventDefault();
     if (enviando) return;
     // Los cuatro campos primero; la orden después: quien no la leyó la lee aquí mismo antes de firmar.
-    const pedido = { avisoId: p.avisoId, nombres, apellidos, rut, whatsapp, acepto: true, leyoHastaElFinal: true, version: VERSION_ORDEN };
+    const pedido = { avisoId: p.avisoId, nombres, apellidos, rut, whatsapp, acepto: true, leyoHastaElFinal: true, version: VERSION_ORDEN, conversacion: perfilDeLaPestana() };
     const v = validarFirmaChat(pedido);
     if (!v.ok) { setError(v.error === "whatsapp" ? H.faltaWhatsapp : textoErrorFirma(v.error)); return; }
     if (!leyo) {

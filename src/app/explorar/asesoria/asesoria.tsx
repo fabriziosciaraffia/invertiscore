@@ -53,6 +53,11 @@ import { SUGERENCIAS_ABIERTO, SUGERENCIAS_PLEGADO } from "@/lib/franco-conversa/
 import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
+import { perfilDeConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
+
+/** LO QUE LA CONVERSACIÓN YA SABE viaja a la cuenta (06-dic-2026): el alta lo guarda en inv_perfiles (perfil-guardado.ts), sin los datos
+ *  del guion de antes, que la conversación no llena. */
+const asesoriaDeConversacion = (estado: EstadoConversacion): Record<string, unknown> => ({ conversacion: perfilDeConversacion(estado) });
 
 /** Lo que la asesoría le pide al mapa. `quieto`: eligiendo comunas, el mapa no se reencuadra (saltaría bajo el dedo). `cerrada`: el chat
  *  está cerrado y el filtro sigue puesto (el botón Filtros lo muestra y deja quitarlo). `perfil`: sus comunas (la vista decide si lo que
@@ -691,7 +696,7 @@ export function Asesoria(p: {
     capture(EVENTOS_ASESORIA.verDepto, propsBase(prueba, { con_cuenta: !p.sinCuenta }));
     // La conversación nueva (prueba de Fabrizio en el teléfono, 06-dic-2026): su búsqueda y su tope están en su estado, no en el del
     // guion; con el del guion iban comunas vacías y la hoja no podía pedir el código. Como «Invertir» y «Avísame»: la comuna del depto.
-    if (conversa && cv.estado) { p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado.tope?.uf ?? 0, resumen: resumenDeConversacion(cv.estado) }); return; }
+    if (conversa && cv.estado) { p.alVerDepto({ pin, asesoria: asesoriaDeConversacion(cv.estado), comunas: [pin.comuna], topeUF: cv.estado.tope?.uf ?? 0, resumen: resumenDeConversacion(cv.estado) }); return; }
     const comunas = comunasDelPerfil(e.donde).length ? comunasDelPerfil(e.donde).slice(0, 8) : comunasTop(calzan);
     p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas, topeUF: cap?.topeUF ?? 0, resumen: resumenPerfil(e, cap?.topeUF ?? null) });
   };
@@ -735,12 +740,12 @@ export function Asesoria(p: {
       // «Invertir con Franco» tocado (las dos puertas): la pantalla abre la hoja (la cuenta primero, si no hay).
       else if (c.tipo === "hoja" && c.hoja === "firma" && c.id) {
         const pin = p.comprar.find((x) => x.avisoId === c.id);
-        if (pin) p.alInvertir({ pin, asesoria: e ? pedidoPerfil(e) : {}, comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado) });
+        if (pin) p.alInvertir({ pin, asesoria: asesoriaDeConversacion(estado), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado) });
       }
       else if (c.tipo === "hoja" && c.hoja === "cuenta" && p.sinCuenta) {
         const deVista = vistaFranco ? p.comprar.find((x) => vistaFranco.ids.includes(x.avisoId)) : undefined;
         const pin = pinesTres[0] ?? deVista;
-        if (pin && e) p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado), motivo: "aviso" });
+        if (pin) p.alVerDepto({ pin, asesoria: asesoriaDeConversacion(estado), comunas: [pin.comuna], topeUF: estado.tope?.uf ?? 0, resumen: resumenDeConversacion(estado), motivo: "aviso" });
       }
     }
     // Mostró el mapa sin volver a mostrar los 3: la vista sale de los 3 (si no, la tira tapa el mapa y los puntos no se tocan).
@@ -953,11 +958,11 @@ export function Asesoria(p: {
     if (cta) {
       const pin = p.comprar.find((x) => x.avisoId === cta[2]);
       if (pin && cta[1] === "ver") { verDepto(pin); return; }
-      if (pin && e) { p.alInvertir({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado?.tope?.uf ?? 0, resumen: cv.estado ? resumenDeConversacion(cv.estado) : "" }); return; }
+      if (pin && cv.estado) { p.alInvertir({ pin, asesoria: asesoriaDeConversacion(cv.estado), comunas: [pin.comuna], topeUF: cv.estado.tope?.uf ?? 0, resumen: cv.estado ? resumenDeConversacion(cv.estado) : "" }); return; }
     }
     if (o.id === "cuenta:aviso" && p.sinCuenta && e) {
       const pin = pinesTres[0] ?? p.comprar[0];
-      if (pin) { p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado?.tope?.uf ?? 0, resumen: cv.estado ? resumenDeConversacion(cv.estado) : "", motivo: "aviso" }); return; }
+      if (pin) { p.alVerDepto({ pin, asesoria: cv.estado ? asesoriaDeConversacion(cv.estado) : pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado?.tope?.uf ?? 0, resumen: cv.estado ? resumenDeConversacion(cv.estado) : "", motivo: "aviso" }); return; }
     }
     if (o.id === "mis_deptos") { router.push("/invierte"); return; }
     void enviarConversa(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id });

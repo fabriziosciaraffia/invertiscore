@@ -12,6 +12,7 @@
 //   · OFERTAS DE A UNA: la bienvenida y el registro hablan solo del regalo; nunca del ticket, del pie ni del plazo.
 // ─────────────────────────────────────────────────────────────────────────────
 import { validarPedidoPerfil } from "@/lib/asesoria/perfil";
+import { validarPerfilConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
 import { perfilManualDeElecciones, RANGOS_UF, validarElecciones, type EleccionesDeptos } from "@/lib/deptos/respuesta";
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import { AVISO_NUEVOS } from "@/lib/guia/aviso-nuevos";
@@ -187,6 +188,9 @@ export function perfilDelPedido(b: { elecciones?: Partial<EleccionesDeptos>; fil
     if (!fila) return { ok: false, error: "comunas" };
     // LAS RESPUESTAS DEL CHAT (v2, 02-dic-2026): viajan con lo pendiente y el alta las guarda en inv_perfiles (alta-orden.ts › guardarAsesoria).
     // Solo si son válidas; perfil_busqueda nunca recibe esta clave (el alta la separa antes).
+    // La conversación nueva (06-dic-2026) manda lo que ya sabe (perfil-guardado.ts), validado igual: el alta lo guarda en inv_perfiles.
+    const conv = b.asesoria && typeof b.asesoria === "object" ? validarPerfilConversacion((b.asesoria as Record<string, unknown>).conversacion) : null;
+    if (conv) return { ok: true, perfil: { ...fila, asesoria: { conversacion: conv } } };
     const v = b.asesoria && typeof b.asesoria === "object" ? validarPedidoPerfil(b.asesoria as Record<string, unknown>) : null;
     return { ok: true, perfil: v?.ok ? { ...fila, asesoria: v.pedido } : fila };
   }

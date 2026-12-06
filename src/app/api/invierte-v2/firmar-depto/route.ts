@@ -16,6 +16,9 @@ import { chequearPublicacionInvierte } from "@/lib/invierte-v2/carril-servidor";
 import { lecturaDe } from "@/lib/invierte-v2/lectura-franco-servidor";
 import { validarFirmaChat, type EstadoFirmaChat, type SumadoChat } from "@/lib/invierte-v2/firma-chat";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { validarPerfilConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
+import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
+import { esCuentaDePrueba } from "@/lib/meta/servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // /api/invierte-v2/firmar-depto («Invertir con Franco» desde la conversación, las dos puertas de un depto, 04-dic-2026; lámina B).
@@ -24,7 +27,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 //   POST { avisoId, soloSumar: true }  quien ya firmó: el depto queda en Mis deptos (sin hoja).
 //   POST { avisoId, nombres, apellidos, rut, whatsapp, acepto, leyoHastaElFinal, version }  la hoja: guarda el contacto (el pie sale
 //        del perfil de la asesoría, la urgencia queda vacía), firma la orden vigente con `firmar` —la de siempre, con su PDF y su
-//        copia— y suma el depto con `sumarDepto`. Sin perfil de la asesoría: 409 (la pantalla sigue el flujo de dos pasos).
+//        copia— y suma el depto con `sumarDepto`. Sin perfil guardado, guarda el que trae la conversación (`conversacion`, 06-dic-2026);
+//        409 solo si no hay ninguno.
 // Sin sesión o sin acceso: 404. No toca el texto de la orden ni el cobro: los detalles se abren gratis por la regla que ya existe
 // (`verGratisInvierte`). Lo fija el tier FRANCO-BASE §10.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -48,7 +52,8 @@ export async function GET(request: Request) {
   ]);
   if (!aviso) return NextResponse.json({ error: "depto" }, { status: 404 });
   const estado: EstadoFirmaChat = {
-    firmo: !!orden, enMisDeptos: vista.estado === "ya", conPerfil: perfil?.origen === "asesoria",
+    // Cualquier perfil sirve para firmar (06-dic-2026): el de la asesoría, el de la conversación o el de Invierte; la hoja solo usa el pie.
+    firmo: !!orden, enMisDeptos: vista.estado === "ya", conPerfil: !!perfil,
     whatsapp: persona?.whatsapp ?? "", deptoCorto: deptoDeLinea(aviso.linea),
   };
   return NextResponse.json(estado, { headers: { "Cache-Control": "no-store" } });
@@ -69,9 +74,18 @@ export async function POST(request: Request) {
     }
     const v = validarFirmaChat(b);
     if (!v.ok) return NextResponse.json({ error: v.error }, { status: 400 });
-    const [perfil, aviso] = await Promise.all([leerPerfilInv(admin, user.id), deptoDeEntrada(admin, avisoId)]);
+    const [guardado, aviso] = await Promise.all([leerPerfilInv(admin, user.id), deptoDeEntrada(admin, avisoId)]);
     if (!aviso) return NextResponse.json({ error: "depto" }, { status: 404 });
-    if (!perfil || perfil.origen !== "asesoria") return NextResponse.json({ error: "sin-perfil" }, { status: 409 });
+    // SIN PERFIL GUARDADO (06-dic-2026, decisión de Fabrizio: «Invertir con Franco no puede caer al perfil de dos pasos»): lo que sabe la
+    // conversación se guarda acá mismo y se firma. El objetivo y el aporte no se piden: quedan pendientes para Mis deptos. 409 solo si
+    // tampoco la conversación sabe nada (la conversación pide el pie o la renta antes de ofrecer la firma).
+    let perfil = guardado;
+    const conv = guardado ? null : validarPerfilConversacion(b?.conversacion);
+    if (conv) {
+      await guardarPerfilConversacion(admin, user.id, conv, { esPrueba: await esCuentaDePrueba(admin, user.id, user.email ?? null).catch(() => false) });
+      perfil = await leerPerfilInv(admin, user.id);
+    }
+    if (!perfil) return NextResponse.json({ error: "sin-perfil" }, { status: 409 });
     const { pie } = contactoDeAsesoria({ preaprobado: perfil.preaprobado, topePieUF: perfil.topePieUF, pieTiene: perfil.pieTiene }, aviso.precioUF);
     const ctx = contextoDe(request);
     const c = await guardarContacto(admin, quien, { avisoId, origen: "explorar", urgencia: null, sinUrgencia: true, pie, whatsapp: v.pedido.whatsapp, permiso: true }, ctx, null);

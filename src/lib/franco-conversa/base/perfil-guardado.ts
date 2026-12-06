@@ -1,0 +1,151 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL PERFIL QUE LA CONVERSACIÓN YA SABE, EN inv_perfiles (06-dic-2026, decisión de Fabrizio: «Invertir con Franco no puede caer al perfil
+// de dos pasos»). Al crear la cuenta desde la conversación (las dos puertas o «Avísame») y, con sesión, cada vez que la persona da un dato,
+// lo dicho se guarda en la MISMA fila que usan el chat de antes e Invierte con Franco. Las reglas del puente (etapa 1 bis, puente-perfil.ts):
+//   · suma, no reemplaza: lo que la conversación no sabe queda como estaba (un dato más completo no se pisa con un supuesto);
+//   · lo que la persona dijo en la conversación es lo más nuevo y manda sobre lo guardado;
+//   · el tope se calcula de nuevo con lo junto (la misma regla de la tarjeta, tope.ts), salvo una preaprobación aprobada y vigente de
+//     inv_documentos: con ella el tope es el de su monto y la fuente «aprobada» (el chat no la pisa);
+//   · el objetivo y el aporte mensual la conversación no los pregunta: la fila nace con «ambas» y sin aporte, y `pendientes` lo dice,
+//     para pedirlos después en Mis deptos cuando hagan falta. Ninguno bloquea la firma.
+// Puro: el servidor (perfil-servidor.ts) lee lo de antes, la UF, la tasa y los documentos. Lo fija el tier FRANCO-BASE §27.
+// ─────────────────────────────────────────────────────────────────────────────
+import { CAMINOS, CAMINO_DE_HOY, FINANCIAMIENTOS, VERSION_REGLA, piePctDe, topesDeCompra, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
+import { supuestosDelChat } from "@/lib/invierte-v2/puente-perfil";
+import { calcularTope, type PerfilTope, type Tope } from "./tope";
+import { SUPUESTOS } from "./supuestos";
+import type { EstadoConversacion } from "./estado";
+
+export type PreaprobadoConversacion = "tengo" | "tramite" | "no";
+export type DondeConversacion = "comuna" | "metro" | "convenga";
+
+/** Lo que viaja de la conversación al perfil: solo lo que la persona dijo, tocó o hizo (lo supuesto no viaja). */
+export interface PerfilConversacion extends PerfilTope {
+  preaprobado?: PreaprobadoConversacion;
+  experiencia?: "primera" | "uno" | "varios";
+  comunas: string[];
+  donde: DondeConversacion | null;
+}
+
+const TIPOS: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
+const PREAPROBADOS: readonly PreaprobadoConversacion[] = ["tengo", "tramite", "no"];
+const EXPERIENCIAS = ["primera", "uno", "varios"] as const;
+const num = (x: unknown, min: number, max: number): number | undefined => (typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : undefined);
+const valor = (e: EstadoConversacion, k: keyof EstadoConversacion["perfil"]) => e.perfil[k]?.valor;
+
+/** Lo que la conversación sabe, listo para guardar. null si no sabe nada que sirva para un perfil (ni pie, ni renta, ni preaprobación). */
+export function perfilDeConversacion(e: EstadoConversacion): PerfilConversacion | null {
+  const fin = valor(e, "financiamiento");
+  const finN = fin != null && fin !== "nose" ? Number(fin) : NaN;
+  const lugar = e.mirando.lugar;
+  const donde = valor(e, "donde");
+  const p: PerfilConversacion = {
+    rentaCLP: num(valor(e, "renta"), 1, 1e9), pieUF: num(valor(e, "pie"), 0, 1e5), edad: num(valor(e, "edad"), 18, 99), deudasCLP: num(valor(e, "deudas"), 0, 1e9),
+    tipoRenta: TIPOS.includes(valor(e, "tipoRenta") as TipoRenta) ? (valor(e, "tipoRenta") as TipoRenta) : undefined,
+    financiamiento: (FINANCIAMIENTOS as readonly number[]).includes(finN) ? (finN as Financiamiento) : undefined,
+    renta2CLP: valor(e, "compra") === "dos" ? num(valor(e, "renta2"), 1, 1e9) : undefined,
+    tipoRenta2: TIPOS.includes(valor(e, "tipoRenta2") as TipoRenta) ? (valor(e, "tipoRenta2") as TipoRenta) : undefined,
+    preaprobadoUF: num(valor(e, "preaprobadoUF"), 1, 1e5),
+    preaprobado: PREAPROBADOS.includes(valor(e, "preaprobado") as PreaprobadoConversacion) ? (valor(e, "preaprobado") as PreaprobadoConversacion) : undefined,
+    experiencia: (EXPERIENCIAS as readonly unknown[]).includes(valor(e, "experiencia")) ? (valor(e, "experiencia") as PerfilConversacion["experiencia"]) : undefined,
+    // Dónde busca: la comuna que mira; una estación es «cerca del metro»; «todas» o «el mapa», donde convenga.
+    comunas: lugar?.tipo === "comuna" ? [lugar.nombre] : [],
+    donde: lugar?.tipo === "comuna" ? "comuna" : lugar?.tipo === "estacion" ? "metro" : donde === "todas" || donde === "mapa" ? "convenga" : null,
+  };
+  if (p.preaprobadoUF != null) p.preaprobado = "tengo";
+  const sirve = p.pieUF != null || p.rentaCLP != null || p.preaprobadoUF != null;
+  return sirve ? limpio(p) : null;
+}
+
+const limpio = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+
+/** El mismo objeto, validado (viaja por la pantalla y por lo pendiente del alta: nunca se confía en él). */
+export function validarPerfilConversacion(x: unknown): PerfilConversacion | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const comunas = Array.isArray(o.comunas) ? o.comunas.filter((c): c is string => typeof c === "string" && c.length > 0 && c.length <= 40).slice(0, 20) : [];
+  const p: PerfilConversacion = {
+    rentaCLP: num(o.rentaCLP, 1, 1e9), pieUF: num(o.pieUF, 0, 1e5), edad: num(o.edad, 18, 99), deudasCLP: num(o.deudasCLP, 0, 1e9),
+    tipoRenta: TIPOS.includes(o.tipoRenta as TipoRenta) ? (o.tipoRenta as TipoRenta) : undefined,
+    financiamiento: (FINANCIAMIENTOS as readonly unknown[]).includes(o.financiamiento) ? (o.financiamiento as Financiamiento) : undefined,
+    renta2CLP: num(o.renta2CLP, 1, 1e9), tipoRenta2: TIPOS.includes(o.tipoRenta2 as TipoRenta) ? (o.tipoRenta2 as TipoRenta) : undefined,
+    preaprobadoUF: num(o.preaprobadoUF, 1, 1e5),
+    preaprobado: PREAPROBADOS.includes(o.preaprobado as PreaprobadoConversacion) ? (o.preaprobado as PreaprobadoConversacion) : undefined,
+    experiencia: (EXPERIENCIAS as readonly unknown[]).includes(o.experiencia) ? (o.experiencia as PerfilConversacion["experiencia"]) : undefined,
+    comunas, donde: o.donde === "comuna" || o.donde === "metro" || o.donde === "convenga" ? o.donde : null,
+  };
+  return p.pieUF != null || p.rentaCLP != null || p.preaprobadoUF != null ? limpio(p) : null;
+}
+
+/** El rango de edad que guarda inv_perfiles, y al revés la edad más alta del rango (para recalcular con un perfil de antes). */
+export const rangoDeEdad = (edad: number): "hasta_39" | "40_49" | "50_54" | "55_mas" => (edad <= 39 ? "hasta_39" : edad <= 49 ? "40_49" : edad <= 54 ? "50_54" : "55_mas");
+const EDAD_DE_RANGO: Record<string, number> = { hasta_39: 39, "40_49": 49, "50_54": 54, "55_mas": 59 };
+
+/** Lo que una fila guardada aporta a la cuenta del tope (lo que la conversación no sabe sale de acá). */
+export function perfilTopeDeFila(f: Record<string, unknown> | null): PerfilTope {
+  if (!f) return {};
+  const sup = (f.tope_supuestos ?? {}) as Record<string, unknown>;
+  const chips = (sup.chips ?? {}) as { montos?: { edad?: unknown } };
+  const fin = Number(sup.financiamiento);
+  return limpio({
+    rentaCLP: num(f.renta_liquida_clp, 1, 1e9), pieUF: f.pie_uf == null ? undefined : num(Number(f.pie_uf), 0, 1e5),
+    edad: num(chips.montos?.edad, 18, 99) ?? (typeof f.rango_edad === "string" ? EDAD_DE_RANGO[f.rango_edad] : undefined),
+    deudasCLP: num(f.otras_cuotas_clp, 0, 1e9), tipoRenta: TIPOS.includes(f.tipo_renta as TipoRenta) ? (f.tipo_renta as TipoRenta) : undefined,
+    financiamiento: (FINANCIAMIENTOS as readonly number[]).includes(fin) ? (fin as Financiamiento) : undefined,
+    renta2CLP: num(sup.renta2CLP, 1, 1e9), tipoRenta2: TIPOS.includes(sup.tipoRenta2 as TipoRenta) ? (sup.tipoRenta2 as TipoRenta) : undefined,
+    preaprobadoUF: f.monto_preaprobado_uf == null ? undefined : num(Number(f.monto_preaprobado_uf), 1, 1e5),
+  });
+}
+
+/** Lo que el objetivo y el aporte valen cuando la conversación no los preguntó: lo de antes, o «ambas» y sin aporte, marcados pendientes. */
+export const PENDIENTES_CONVERSACION = ["objetivo", "aporte"] as const;
+
+/** La fila de inv_perfiles. `previo`: la fila de antes (o null). `aprobadaUF`: el tope con una aprobada vigente (puente-perfil.ts). */
+export function filaDeConversacion(userId: string, p: PerfilConversacion, previo: Record<string, unknown> | null, cfg: { tasaPct: number; uf: number }, o: { esPrueba: boolean; aprobadaTopeUF?: number | null; preaprobadoDocs?: PreaprobadoConversacion | null }): { fila: Record<string, unknown>; tope: Tope | null } {
+  const antes = perfilTopeDeFila(previo);
+  const { comunas, donde, preaprobado, experiencia, ...dePerfil } = p;
+  // Lo dicho manda; lo que no se dijo, lo de antes.
+  const junto: PerfilTope = { ...antes, ...limpio(dePerfil) };
+  const tope = calcularTope(junto, cfg);
+  const fin = junto.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
+  const topePie = junto.pieUF != null ? topesDeCompra({ pieUF: junto.pieUF, creditoUF: null, camino: CAMINO_DE_HOY, piePct: piePctDe(fin) }).topePieUF : null;
+  const sup = (previo?.tope_supuestos ?? {}) as Record<string, unknown>;
+  const pendientesAntes = Array.isArray(sup.pendientes) ? (sup.pendientes as string[]) : null;
+  const pendientes = previo ? (pendientesAntes ?? []) : [...PENDIENTES_CONVERSACION];
+  // La preaprobación: los documentos mandan (aprobada → «tengo»; en revisión → al menos «en trámite»); si no, lo dicho; si no, lo de antes.
+  const pre: PreaprobadoConversacion = o.preaprobadoDocs ?? preaprobado ?? (PREAPROBADOS.includes(previo?.preaprobado as PreaprobadoConversacion) ? (previo!.preaprobado as PreaprobadoConversacion) : "no");
+  const aprobada = o.aprobadaTopeUF != null && o.aprobadaTopeUF > 0;
+  const comunasFinal = comunas.length ? comunas : Array.isArray(previo?.comunas) ? (previo!.comunas as string[]) : [];
+  const fila: Record<string, unknown> = {
+    user_id: userId,
+    ...(previo ? {} : { origen: "asesoria", objetivo: "ambas" }),
+    ...(experiencia ? { experiencia } : {}),
+    comunas: comunasFinal,
+    donde: donde ?? (typeof previo?.donde === "string" ? previo.donde : comunasFinal.length ? "comuna" : "convenga"),
+    preaprobado: pre,
+    ...(junto.preaprobadoUF != null ? { monto_preaprobado_uf: junto.preaprobadoUF } : {}),
+    ...(junto.pieUF != null ? { pie_uf: junto.pieUF, pie_tiene: junto.pieUF > 0 ? "si" : "no", tope_pie_uf: topePie == null ? null : Math.floor(topePie / 10) * 10 } : {}),
+    ...(junto.rentaCLP != null ? { renta_liquida_clp: Math.round(junto.rentaCLP), no_dice_renta: false } : {}),
+    ...(junto.deudasCLP != null ? { otras_cuotas_clp: Math.round(junto.deudasCLP) } : {}),
+    ...(junto.tipoRenta ? { tipo_renta: junto.tipoRenta } : {}),
+    ...(junto.edad != null ? { rango_edad: rangoDeEdad(junto.edad) } : {}),
+    ...(tope ? { plazo_anios: tope.plazo } : {}),
+    ...(aprobada ? { tope_uf: o.aprobadaTopeUF, tope_fuente: "aprobada" } : tope ? { tope_uf: tope.uf, tope_fuente: tope.pre ? "preaprobacion" : "renta" } : {}),
+    camino: CAMINO_DE_HOY,
+    tope_supuestos: supuestosDelChat(previo?.tope_supuestos as Record<string, unknown> | null ?? null, {
+      fuente: "conversacion", version: VERSION_REGLA, gastosPct: CAMINOS[CAMINO_DE_HOY].gastosPct, tasaPct: cfg.tasaPct,
+      financiamiento: fin, piePct: piePctDe(fin), plazoAnios: tope?.plazo ?? SUPUESTOS.plazoAnios, limita: tope?.limita ?? null,
+      supuestos: tope?.supuestos ?? [], ...(junto.renta2CLP != null ? { renta2CLP: junto.renta2CLP, tipoRenta2: junto.tipoRenta2 ?? SUPUESTOS.tipoRenta } : {}),
+      ...(junto.edad != null ? { chips: { ...((sup.chips ?? {}) as Record<string, unknown>), montos: { ...(((sup.chips ?? {}) as { montos?: Record<string, unknown> }).montos ?? {}), edad: junto.edad } } } : {}),
+      pendientes,
+    }),
+    es_prueba: o.esPrueba || previo?.es_prueba === true,
+    updated_at: new Date().toISOString(),
+  };
+  return { fila, tope };
+}
+
+/** ¿Cambió algo que el perfil guarda? (con sesión, la ruta guarda solo cuando la persona dio o corrigió un dato). */
+export function huellaPerfil(p: PerfilConversacion | null): string {
+  return p ? JSON.stringify(p) : "";
+}
