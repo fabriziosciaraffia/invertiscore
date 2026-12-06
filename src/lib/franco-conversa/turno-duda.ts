@@ -5,7 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type Anthropic from "@anthropic-ai/sdk";
 import { bloqueCriterio, filasDelCriterio } from "./criterio";
-import { controlesDuda, DUDA_SIN_RESPUESTA, ESQUEMA_DUDA, MODELO_DUDA, REGLAS_DUDA, type Entendido } from "./base/prompt-duda";
+import { controlesDuda, DUDA_SIN_RESPUESTA, ESQUEMA_DUDA, LARGO, MODELO_DUDA, recorteDuda, REGLAS_DUDA, type Entendido } from "./base/prompt-duda";
 
 /** Sonnet 5.5, US$ por millón: entrada, salida, escritura y lectura de caché (los mismos de turno.ts). */
 const PRECIO = { in: 2, out: 10, w: 2.5, r: 0.1 };
@@ -52,7 +52,10 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
     if (Date.now() - inicio + ultimaMs > p.plazoMs) break;
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${fallas.join(" ")} Mismo formato JSON.` });
   }
-  const respuesta = fallas.length ? DUDA_SIN_RESPUESTA : json.respuesta;
+  // Si lo único que falla es el largo, se recorta por frases (ronda 12): mejor dos frases buenas que «dejé tu pregunta anotada».
+  const recorte = fallas.length && fallas.every((f) => f.startsWith(LARGO)) ? recorteDuda(json.respuesta, p.pregunta) : "";
+  if (recorte) fallas = [];
+  const respuesta = fallas.length ? DUDA_SIN_RESPUESTA : recorte || json.respuesta;
   return {
     respuesta, entendido: fallas.includes(JSON_CORTADO) ? null : json.entendido ?? null, fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, costoUSD: gastado, intentos,
     sinRespuesta: respuesta === DUDA_SIN_RESPUESTA || /no tengo una respuesta firme/i.test(respuesta), fallaron: fallas,

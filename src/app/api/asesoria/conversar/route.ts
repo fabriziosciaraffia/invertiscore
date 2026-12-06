@@ -119,7 +119,7 @@ export async function POST(request: Request) {
     // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.
     const frase = fraseDeEntendido(res.entendido, perfilSabido(estado));
     if (frase) {
-      const r2 = decidir(estado, { tipo: "dice", texto: frase }, ctxSinFicha);
+      const r2 = decidir(estado, { tipo: "dice", texto: frase }, { ...ctxSinFicha, trasDuda: true });
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });
       if (res.respuesta) resp.mensajes = mensajesDe([{ p: "duda", pregunta: parteDuda.pregunta, sobre: null }, ...r2.decision.partes.filter((x) => x.p !== "duda")], r2.estado.turno, () => res.respuesta);
       return NextResponse.json(resp);

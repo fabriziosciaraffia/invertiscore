@@ -1,0 +1,87 @@
+{
+ "id": "R13a",
+ "titulo": "Retomar el depto después de las dudas (ronda 12, preaprobado y callado): «¿Seguimos con el 1?», después «Cuando quieras, seguimos con el 1.», y a la tercera quedan sus botones sin volver a decirlo",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Sí"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "y por que el 1?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "que es el pie?"
+   },
+   "espera": {
+    "partes": [
+     "duda",
+     "retomar_depto"
+    ],
+    "texto": [
+     "¿Seguimos con el 1?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "y la tasa de hoy?"
+   },
+   "espera": {
+    "partes": [
+     "duda",
+     "retomar_depto"
+    ],
+    "texto": [
+     "Cuando quieras, seguimos con el 1."
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "y los gastos operacionales?"
+   },
+   "espera": {
+    "partes": [
+     "duda"
+    ],
+    "no": [
+     "retomar_depto"
+    ],
+    "opciones": [
+     "ver:$tres:1",
+     "avanzar:$tres:1"
+    ]
+   }
+  }
+ ]
+}

@@ -9,6 +9,7 @@
 //      Y los tres detalles del 03-dic (P9–P11b, más un turno en P1): tras una duda se retoma la ÚLTIMA pregunta en corto, sin repetir
 //      el mensaje anterior; sin nada en la zona, la alternativa es la más cercana donde sí hay (cualquier línea o comuna a 7 km o menos,
 //      la misma línea pesa 0,7), con la distancia dicha simple; el conteo dice los dormitorios y «se pagan solos» si se pidieron.
+//      Y R12a/R12b (ronda 12, 06-dic): «¿por qué el 2?» tras cambiar de zona vuelve a los 3 de antes; sin zona, pregunta cuál, sin «undefined». Y R13a/R13b: «¿Seguimos con el 1?» dos veces y después solo los botones; volver al mapa dicho dos veces, con otras palabras.
 //   §1b Los dormitorios para afinar: con tope, los tipos que le alcanzan; sin tope, 1 y 2 si existen, y si no, los que haya.
 //      Cada turno: las partes exactas, en orden; lo que no puede salir; las opciones, el campo, las acciones, el estado y el texto.
 //   §3 Lo que vale en TODOS los turnos: termina con un paso; ninguna decisión sin pregunta ni opciones (o una entrega a la pantalla);
@@ -47,7 +48,7 @@ import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { plazoDeEdad } from "../../../src/lib/asesoria/capacidad";
 import { PLUSVALIA_PROYECCION_ANUAL } from "../../../src/lib/plusvalia-proyeccion";
 import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_FRASES, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
-import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
+import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, frasesDe, LARGO, recorteDuda, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";
@@ -368,7 +369,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n, donde, dicho: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · ${k} con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 75) F(`§2 · hay ${gs.length} guiones; son 75 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 79) F(`§2 · hay ${gs.length} guiones; son 79 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34", "K35"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -417,7 +418,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       });
       // El modelo, solo donde hay una duda: una llamada en C2 y una en K20 (las dudas), cero en el resto.
       const llamadas = pasos.filter((p) => p.decision.modelo).length;
-      if (llamadas !== (({ C2: 1, K20: 1, P1: 1, P4: 1, P9: 1, P21: 2, P24: 2 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
+      if (llamadas !== (({ C2: 1, K20: 1, P1: 1, P4: 1, P9: 1, P21: 2, P24: 2, R13a: 3 } as Record<string, number>)[g.id] ?? 0)) F(`${g.id} · ${llamadas} llamadas al modelo`);
     }
     if (turnosChequeados < 60) F(`§2 · solo ${turnosChequeados} turnos con espera`);
     // C1 y C6: el tope afinado es el estimado con los mismos supuestos (34 años = 30 años de plazo, sin deudas).
@@ -627,11 +628,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/- Ver los detalles de un depto pide una cuenta gratis \(el primero va de regalo\); mirar el mapa y conversar conmigo, no\./.test(vCuenta) || /pide una cuenta/.test(vConCuenta) || /pide una cuenta/.test(variableDuda({ e: estadoInicial({ cuenta: false }), despues: "", pregunta: "¿qué es el pie?" }))) F("§8 · la duda no sabe qué pide cuenta (o lo dice sin que se lo pregunten)");
     // 8e2 · el crédito (clientes simulados, 04-dic-2026): con tope y pie, la duda sabe cuánto le presta el banco —el tope menos el pie, del
     // código—, para contestar «¿cuánto me prestan?» con el número y no con «no tengo una respuesta firme».
+    // Acta 06-dic-2026 (ronda 12, apurado): la cifra es el crédito de la tarjeta (`creditoUF`) cuando está; el tope menos el pie, si no.
+    // Con el tope limitado por la renta, la resta daba 1.817 contra el 1.920 de la tarjeta, y la persona se fue con dos cifras.
     const eCred = pasosC1[4].despues;
-    const pieCred = Number(eCred.perfil.pie?.valor), topeCred = eCred.tope?.uf;
+    const pieCred = Number(eCred.perfil.pie?.valor), topeCred = eCred.tope?.creditoUF != null ? eCred.tope.creditoUF + pieCred : eCred.tope?.uf;
     const vCred = variableDuda({ e: eCred, despues: "", pregunta: "¿cuánto me presta el banco?" });
     const lineaCred = vCred.split("\n").find((l) => l.includes("el banco le prestaría"));
-    if (topeCred == null || !Number.isFinite(pieCred) || !lineaCred || !lineaCred.includes(`UF ${miles(topeCred - pieCred)}`) || !lineaCred.includes(`a ${eCred.tope!.plazo} años`)) F(`§8 · la duda no sabe cuánto le presta el banco (el tope menos el pie): «${lineaCred ?? "sin línea"}»`);
+    if (topeCred == null || !Number.isFinite(pieCred) || !lineaCred || !lineaCred.includes(`UF ${miles(topeCred - pieCred)}`) || !lineaCred.includes(`a ${eCred.tope!.plazo} años`)) F(`§8 · la duda no sabe cuánto le presta el banco (el crédito de la tarjeta): «${lineaCred ?? "sin línea"}»`);
 
     // 8f · el cableado: el interruptor antes de todo, el modelo solo con una duda, la UF y los segundos de config.
     const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
@@ -643,7 +646,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (i404 < 0 || iDecidir < 0 || i404 > iDecidir) F("§8 · la ruta no responde 404 a los dispositivos sin habilitar antes de decidir");
     if (iSinModelo < 0 || iSinModelo > post.indexOf("contestarDuda(") || llamadas !== 1) F("§8 · la ruta llama al modelo sin una duda (o más de una vez)");
     if (!/topePreguntas\(/.test(post) || !/topeCosto\(/.test(post) || post.indexOf("topeCosto(") > post.indexOf("contestarDuda(")) F("§8 · el modelo se llama sin los topes de preguntas y de gasto");
-    if (!/decidir\(estado, \{ tipo: "dice", texto: frase \}, ctxSinFicha\)/.test(post) || !/const ctxSinFicha = \{ \.\.\.ctx, ficha: null \};/.test(post)) F("§8 · lo que entendió el modelo no vuelve a pasar por decidir (sin la ficha de la otra frase)");
+    // Acta 06-dic-2026 (ronda 12): la segunda decisión va marcada `trasDuda`, para que la pregunta abierta no se borre como «recién hecha».
+    if (!/decidir\(estado, \{ tipo: "dice", texto: frase \}, \{ \.\.\.ctxSinFicha, trasDuda: true \}\)/.test(post) || !/const ctxSinFicha = \{ \.\.\.ctx, ficha: null \};/.test(post)) F("§8 · lo que entendió el modelo no vuelve a pasar por decidir (sin la ficha de la otra frase)");
     const td = sinComentarios(leer("src/lib/franco-conversa/turno-duda.ts"));
     if (!/max_tokens: 500, thinking: \{ type: "between_tools" \}/.test(td)) F("§8 · la duda llama al modelo pensando: con 500 tokens el JSON queda cortado");
     if (!/let rota = fin\.stop_reason === "max_tokens";/.test(td) || !/catch \{ rota = true;/.test(td) || !/fallas = rota \? \[JSON_CORTADO\]/.test(td)) F("§8 · un JSON cortado sale como respuesta vacía en vez de reintentarse");
@@ -967,6 +971,46 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // 11e · la pregunta: sin pregunta en la ficha no hay duda (el eco del préstamo); con una que el código no sabe, va a la duda.
       const c11e = lee("ya ok, 1.917 UF entonces. gracias", fi({ intencion: "acusa_recibo", eco: true }), conPerfil({ renta: 2_200_000, pie: 603 }, { cifras: [1917, 2520] }));
       if (c11e.duda || !c11e.eco || Object.keys(c11e.datos).length) F("§11 · el eco de la cifra de Franco va a la duda o queda como dato");
+      // 11e-ter · la preaprobación la afirma la persona (ronda 12, apurado): una pregunta por el préstamo o la cifra que Franco dijo no lo son.
+      const tope12 = { tipo: "estimado" as const, uf: 2520, limita: "renta" as const, plazo: 30 as const, supuestos: [], creditoUF: 1920 };
+      const e12 = conPerfil({ renta: 2_200_000, pie: 603 }, { tope: tope12 as EstadoConversacion["tope"], ufDichas: [603, 1920, 2520] });
+      const pre12 = (t: string, x: Partial<Ficha>) => lee(t, fi(x), e12).datos.preaprobadoUF;
+      if (pre12("ya, y el banco presta 79 millones entonces? ok gracias", { intencion: "pregunta", pregunta: "¿el banco presta 79 millones?", datos: [{ clave: "preaprobacion", valor: 79_000_000, unidad: "pesos" }] }) != null) F("§11 · una pregunta por lo que presta el banco queda anotada como preaprobación");
+      if (pre12("ya ok, 1.920 entonces", { intencion: "acusa_recibo", datos: [{ clave: "preaprobacion", valor: 1920, unidad: "uf" }] }) != null) F("§11 · repetir el crédito que Franco dijo queda anotado como preaprobación");
+      if (pre12("me preaprobaron UF 1.500, cuanto me alcanza?", { intencion: "da_datos", pregunta: "¿cuánto me alcanza?", datos: [{ clave: "preaprobacion", valor: 1500, unidad: "uf" }] }) !== 1500) F("§11 · una preaprobación afirmada con una pregunta al lado no se anota");
+      // 11e-quater · el crédito que la duda conoce es el de la tarjeta (ronda 12: decía 1.817, el tope menos el pie, contra 1.920 de la tarjeta).
+      if (!variableDuda({ e: e12, despues: "", pregunta: "¿cuánto me prestan?" }).includes("le prestaría cerca de UF 1.920")) F("§11 · la duda calcula el crédito en vez de usar el de la tarjeta");
+      // 11e-quinquies · lo largo se recorta por frases y no se pierde (ronda 12: una respuesta buena de más salía como «dejé tu pregunta
+      // anotada»); dos frases por pregunta, hasta cuatro; y la duda no dice que anotó o corrigió un dato (lo anota el código).
+      const largo3 = "El pie es la parte del precio que pones tú, cerca de UF 1.920 en este caso. El resto lo presta el banco. Al final vale lo que te apruebe.";
+      if (frasesDe("Con UF 1.920 son $75.400.000. Bien.").length !== 2) F("§11 · frasesDe corta en los puntos de miles");
+      if (!controlesDuda(largo3, "¿qué es el pie?").some((x) => x.startsWith(LARGO))) F("§11 · tres frases para una sola pregunta pasan los controles de la duda");
+      if (controlesDuda(largo3, "¿qué es el pie? ¿y el dividendo? ¿y los gastos?").some((x) => x.startsWith(LARGO))) F("§11 · tres preguntas no admiten tres frases");
+      if (recorteDuda(largo3, "¿qué es el pie?") !== "El pie es la parte del precio que pones tú, cerca de UF 1.920 en este caso. El resto lo presta el banco.") F("§11 · la respuesta larga no se recorta a sus dos primeras frases");
+      if (!controlesDuda("Tu pie, que Franco ya tiene anotado, es de UF 1.085.", "¿cuánto es el pie?").length || !controlesDuda("Listo, corregí tu renta.", "¿y mi renta?").length) F("§11 · la duda puede decir que anotó o corrigió un dato");
+      if (!controlesDuda("La renta es para saber cuánto te presta el banco. Volvamos a tu renta.", "¿para qué el sueldo?").length) F("§11 · la duda puede decir «Volvamos»");
+      const tdS = sinComentarios(leer("src/lib/franco-conversa/turno-duda.ts"));
+      if (!/fallas\.length && fallas\.every\(\(f\) => f\.startsWith\(LARGO\)\) \? recorteDuda\(json\.respuesta, p\.pregunta\)/.test(tdS) || !/const respuesta = fallas\.length \? DUDA_SIN_RESPUESTA : recorte \|\| json\.respuesta;/.test(tdS)) F("§11 · la duda que solo falla por largo no se recorta antes de perderse");
+      // 11e-sexies · la segunda decisión, la del dato que entendió la duda, no borra la pregunta del guion (ronda 12: «q es el pie
+      // exactamente?» y después «tengo UF 964 de pie» quedaban sin la pregunta siguiente). Sin la marca, se borra como «recién hecha».
+      const e12d: EstadoConversacion = { ...conPerfil({ renta: 2_200_000 }), modo: "guion", preguntaAbierta: { tipo: "dato", clave: "pie" }, turno: 3, preguntoEn: { clave: "pie", turno: 3 } };
+      e12d.perfil = { ...e12d.perfil, compra: { valor: "solo", fuente: "dicho", turno: 1 }, experiencia: { valor: "primera", fuente: "dicho", turno: 1 }, tipoRenta: { valor: "contrato", fuente: "dicho", turno: 1 } } as EstadoConversacion["perfil"];
+      const trasD = decidir(e12d, { tipo: "dice", texto: "tengo 34 años" }, { ...ctx, trasDuda: true }).decision.partes;
+      if (!trasD.some((x) => x.p === "guion")) F("§11 · tras la respuesta de la duda, la pregunta del guion se pierde");
+      // 11e-septies · la cuenta creada desde «Avísame» se dice, con una salida, y sin los botones viejos (ronda 12, sin-pie).
+      const eAv: EstadoConversacion = { ...conPerfil({ renta: 900_000, pie: 0 }), preguntaAbierta: { tipo: "aviso" }, opciones: [{ id: "cuenta:aviso", texto: "Crear mi cuenta" }, { id: "seguir", texto: "Seguir mirando" }] };
+      const rAv = decidir(eAv, { tipo: "cuenta" }, ctx);
+      if (!rAv.decision.partes.some((x) => x.p === "cuenta_lista") || rAv.decision.opciones.some((o) => o.id === "cuenta:aviso")) F("§11 · crear la cuenta desde «Avísame» no se dice o deja «Crear mi cuenta» a la vista");
+      // 11e-octies · quien no quiere dar datos queda en modo libre (con sus sugerencias), y el reloj sin tope ni zona ofrece dónde mirar.
+      const eNo: EstadoConversacion = { ...conPerfil({}), modo: "guion", preguntaAbierta: { tipo: "dato", clave: "renta" }, opciones: [{ id: "si", texto: "Sí" }, { id: "no", texto: "No" }] };
+      const rNo = decidir(eNo, { tipo: "toca", id: "no" }, ctx);
+      if (!rNo.decision.partes.some((x) => x.p === "puerta_datos") || rNo.estado.modo !== "libre") F("§11 · tras «no» al dato, la conversación no queda en modo libre");
+      const rQ = decidir({ ...rNo.estado, preguntaAbierta: null }, { tipo: "quieto", s: 60 }, ctx).decision;
+      if (!rQ.partes.some((x) => x.p === "donde_mapa") || !rQ.opciones.length) F("§11 · el reloj, sin tope ni zona, no ofrece dónde mirar");
+      // 11e-nonies · «¿por qué el 2?» con la zona vacía pregunta dónde, con dos salidas; sin número, la plantilla no dice «el undefined» (R12b).
+      const rN0 = decidir({ ...conPerfil({}), peldano: 2 }, { tipo: "dice", texto: "por que el 2?" }, { ...ctx, universo: [] }).decision;
+      if (!rN0.partes.some((x) => x.p === "cual_depto") || !rN0.opciones.some((o) => o.id === "elegir_mapa")) F("§11 · «¿por qué el 2?» sin deptos en la zona no pregunta dónde buscar");
+      if (/undefined/.test(textoDe({ p: "cual_depto", d: { tipo: "n", total: 3 } }, 1))) F("§11 · «cuál depto» sin número dice «undefined»");
       // (Con las reglas en blanco: que la duda salga de la ficha y no de que las reglas ya la veían.)
       if (!clasificacionDeFicha(fi({ intencion: "pregunta", pregunta: "¿el cap rate es neto o bruto?" }), { datos: {} }, conPerfil({}), UF, "pero sigues sin decirme si el cap rate es neto o bruto").duda) F("§11 · la pregunta que ve la ficha no llega a la duda");
       // 11e-bis · `decidir` usa la ficha cuando la ruta la pone: «me tienes con 679 mil» no abre la confirmación de la renta ni la cambia.
@@ -1828,7 +1872,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 75 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 79 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

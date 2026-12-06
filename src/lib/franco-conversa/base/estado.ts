@@ -54,6 +54,9 @@ export interface EstadoConversacion {
     tres: string[];
     /** Por qué eligió cada uno de los 3 (id → razón de `elegirTres`): lo dice cuando le preguntan por uno (pasada del 04-dic-2026). */
     porQue?: Record<string, "rinde" | "pide_menos" | "distinto" | "otro" | "previo">;
+    /** Los 3 que se cerraron al cambiar de zona (ronda 12, 06-dic-2026: «¿y por qué el 2?» tras mirar otra zona decía «no sé cuál es el
+     *  undefined»): con ellos, Franco vuelve a esos 3 y contesta. */
+    tresAntes?: { lugar: Lugar; filtro: FiltroZona; ids: string[]; porQue: Record<string, "rinde" | "pide_menos" | "distinto" | "otro" | "previo"> } | null;
     /** Los que firmó desde «Invertir con Franco» (las dos puertas): Franco no los vuelve a proponer. */
     firmados?: string[];
     /** Tocó «Invertir con Franco» sin el perfil (las dos puertas): Franco pidió los datos y, con el tope, sigue con ESE depto. */

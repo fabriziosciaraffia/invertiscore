@@ -1,0 +1,75 @@
+{
+ "id": "R12a",
+ "titulo": "Ronda 12 · «¿y por qué el 2?» después de mirar otra zona: vuelve a los 3 que había mostrado y lo explica (antes: «el undefined»)",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "busco en Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Sí"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "2.500.000 líquidos"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame los 3"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "y en Providencia cuantos hay?"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "mejor muestrame cerca del metro tobalaba"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "y por que el 2?"
+   },
+   "espera": {
+    "partes": [
+     "vuelve_tres",
+     "explica_uno",
+     "dos_puertas"
+    ],
+    "no": [
+     "cual_depto"
+    ],
+    "texto": [
+     "Vuelvo a los 3"
+    ],
+    "no_texto": [
+     "undefined"
+    ]
+   }
+  }
+ ]
+}

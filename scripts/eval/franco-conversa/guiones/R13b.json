@@ -1,0 +1,47 @@
+{
+ "id": "R13b",
+ "titulo": "Volver a todo el mapa dos veces (ronda 12, experto): la segunda vez lo dice con otras palabras, no palabra por palabra",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "mejor todo el mapa"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "texto": [
+     "Listo, vuelves a todo el mapa"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame Providencia"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "mejor todo el mapa"
+   },
+   "espera": {
+    "partes": [
+     "volver_mapa"
+    ],
+    "texto": [
+     "De vuelta en todo el mapa"
+    ],
+    "no_texto": [
+     "Listo, vuelves a todo el mapa"
+    ]
+   }
+  }
+ ]
+}

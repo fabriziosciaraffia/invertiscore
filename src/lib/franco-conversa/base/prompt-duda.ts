@@ -22,7 +22,7 @@ EN ESTA CONVERSACIÓN EL PASO SIGUIENTE NO LO DECIDES TÚ. Lo decidió el códig
 
 CÓMO RESPONDES. Devuelves un JSON:
 - "fila": el id entre corchetes de la fila del criterio que responde (por ejemplo "F27"), o "ninguna".
-- "respuesta": entre una y tres frases, un solo párrafo, sin listas ni negritas. La primera frase dice la posición; la segunda, el porqué con una cifra de los datos o del criterio, si la hay. Máximo ${MAX_PALABRAS_DUDA} palabras.
+- "respuesta": una o dos frases (con varias preguntas, una por pregunta, hasta cuatro), un solo párrafo, sin listas ni negritas. La primera frase dice la posición; la segunda, el porqué con una cifra de los datos o del criterio, si la hay. Máximo ${MAX_PALABRAS_DUDA} palabras.
 - "entendido": si la frase de la persona trae un dato que no aparece en «LO QUE YA SABE FRANCO» (cuánto recibe al mes, cuánto tiene para el pie, su edad, cuánto paga en otras deudas, cómo recibe sus ingresos, un lugar de Santiago donde buscar) o un sí o un no a lo que Franco le preguntó, anótalo ahí. Los montos en pesos van en pesos («un palo y medio» son 1500000); el pie en UF, en "pieUF". Lo que no dijo va en null. Una pregunta no es un dato: «¿da lo mismo si es con boletas?» o «¿y si tuviera más pie?» preguntan, no cuentan cómo es la persona, y "entendido" va todo en null. Si la frase era solo ese dato y no una pregunta, deja "respuesta" vacía.
 
 NO HACES:
@@ -104,7 +104,7 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   if (e.tope) sabe.push(`- Le alcanza para deptos de hasta UF ${miles(e.tope.uf)} (${e.tope.tipo === "estimado" ? "estimado" : "afinado"}).`);
   // El crédito (clientes simulados, 04-dic-2026): Franco promete «veo cuánto te presta el banco» y la persona que pregunta por el monto
   // del crédito recibía «no tengo una respuesta firme». La cifra es del código —el tope menos su pie, al plazo del tope—, no del modelo.
-  if (e.tope && v("pie") != null) sabe.push(`- Por un depto de ese tope, el banco le prestaría cerca de UF ${miles(Math.max(0, e.tope.uf - Number(v("pie"))))}, a ${e.tope.plazo} años.`);
+  if (e.tope && v("pie") != null) sabe.push(`- Por un depto de ese tope, el banco le prestaría cerca de UF ${miles(e.tope.creditoUF ?? Math.max(0, e.tope.uf - Number(v("pie"))))}, a ${e.tope.plazo} años.`);
   // La UF del día (05-dic-2026): sin ella, «¿y eso en pesos?» recibía «no tengo el valor de la UF de hoy».
   if (p.uf && p.uf > 0) sabe.push(`- La UF de hoy: $${miles(Math.round(p.uf))} (para pasar UF a pesos, se multiplica por ella).`);
   // Rinde y gastos (05-dic-2026, decisión de Fabrizio, verificado en el motor): lo que dice el código, no lo que el modelo supone.
@@ -133,6 +133,23 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
 }
 
 export const palabrasDe = (t: string): number => t.split(/\s+/).filter(Boolean).length;
+/** Las frases de un texto: corta donde un punto, un signo de cierre o unos puntos suspensivos van seguidos de una mayúscula
+ *  («UF 1.920» y «$75.400.000» no cortan). */
+export const frasesDe = (t: string): string[] => t.trim().split(/(?<=[.!?…])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«(])/).filter((s) => s.trim());
+/** Cuántas frases puede tener la respuesta: dos; con varias preguntas, una por pregunta, hasta cuatro (ronda 12: el juez cuenta dos por
+ *  mensaje y la duda escribía tres). */
+export const maxFrasesDuda = (pregunta: string): number => Math.min(4, Math.max(2, (pregunta.match(/\?/g) ?? []).length));
+/** Lo largo se recorta por frases, sin pedir otra versión al final (ronda 12: una respuesta buena de 64 palabras salía como «dejé tu
+ *  pregunta anotada»). Vacío si recortada no queda nada que salga. */
+export function recorteDuda(t: string, pregunta = ""): string {
+  const max = maxFrasesDuda(pregunta), fuera: string[] = [];
+  for (const f of frasesDe(t)) {
+    if (fuera.length >= max || palabrasDe([...fuera, f].join(" ")) > MAX_PALABRAS_DUDA) break;
+    fuera.push(f);
+  }
+  const r = fuera.join(" ");
+  return r && !controlesDuda(r, pregunta).length ? r : "";
+}
 const ANALISIS = /\ban[aá]lisis\b/i;
 // Los créditos de Franco (lo que cuesta ver un depto), no el crédito del banco (ronda 7, 05-dic-2026: «el resto lo presta el banco con el
 // crédito hipotecario» se rechazaba y «¿qué es el pie?» salía como pregunta anotada).
@@ -145,12 +162,20 @@ const OFRECE = /\b(te (lo |los |las )?muestro|si quieres|quieres que)\b/i;
 
 /** Los controles por código sobre lo que escribe el modelo (los de la e1, más la lista de la doctrina): cada uno, un pedido para el
  *  reintento. Vacío = sale. */
+/** El comienzo de los pedidos por largo: si después del reintento solo falla el largo, la respuesta se recorta en vez de perderse. */
+export const LARGO = "Tu respuesta tiene ";
 const AVISO_PROMETIDO = /\b(te aviso|te avisar[ée]|avisarte|te escribo cuando|guardo tu|dej[ée] guardad[oa]|qued[óo] guardad[oa])\b/i;
 export function controlesDuda(t: string, pregunta = ""): string[] {
   const out: string[] = [];
   const prohibida = palabraProhibida(t);
   const voseo = VOSEO.exec(t);
-  if (palabrasDe(t) > MAX_PALABRAS_DUDA) out.push(`Tu respuesta tiene ${palabrasDe(t)} palabras: escríbela en ${MAX_PALABRAS_DUDA} como máximo.`);
+  if (palabrasDe(t) > MAX_PALABRAS_DUDA) out.push(`${LARGO}${palabrasDe(t)} palabras: escríbela en ${MAX_PALABRAS_DUDA} como máximo.`);
+  const nf = frasesDe(t).length, mf = maxFrasesDuda(pregunta);
+  if (nf > mf) out.push(`${LARGO}${nf} frases: escríbela en ${mf} como máximo.`);
+  // «Volvamos a tu renta» (ronda 13, pregunton): retomar lo pendiente es de Franco, después de la respuesta, y sin «volvamos».
+  if (/\bvolvamos\b/i.test(t)) out.push("No digas «volvamos» ni retomes lo pendiente: eso lo dice Franco después de tu respuesta.");
+  // Lo anotado lo anota el código (ronda 12, preaprobado: «tu pie, que Franco ya tiene anotado», sin que la persona lo hubiera dado).
+  if (/\b(correg[ií]|anot[ée]|cambi[ée]|ya (?:lo )?tengo anotad|ya tiene anotad|tiene(?:s)? anotad)/i.test(t)) out.push("No digas que anotaste, corregiste o cambiaste un dato: los datos los anoto yo, después de tu respuesta.");
   if (/\?/.test(t)) out.push("No hagas preguntas: lo que sigue lo dice Franco después de ti.");
   if (OFRECE.test(t)) out.push("No ofrezcas mostrar nada: el mapa lo mueve Franco después de ti.");
   if (voseo) out.push(`«${voseo[0]}» es voseo: escribe en tuteo neutro de Chile.`);
@@ -163,7 +188,7 @@ export function controlesDuda(t: string, pregunta = ""): string[] {
   if (interna) out.push(`No uses la palabra «${interna[0]}»: habla como Franco, no de cómo funcionas.`);
   // Avisos y guardados que nadie cumple (clientes simulados, 04-dic-2026: «dejé guardada tu situación para avisarte»): el aviso lo
   // ofrece la pantalla, con sus botones.
-  if (AVISO_PROMETIDO.test(t)) out.push("No prometas avisarle ni guardar nada: eso se lo ofrezco yo con un botón después de tu respuesta.");
+  if (AVISO_PROMETIDO.test(t)) out.push("No prometas avisarle ni guardar nada, ni lo mandes a un botón: de eso me encargo yo después de tu respuesta.");
   const promesa = PROMESA.exec(t);
   if (promesa) out.push(`No digas «${promesa[0]}»: no hay quien conecte ni responda por ese canal.`);
   if (ANALISIS.test(t)) out.push("No digas «análisis»: para ver un depto se usan créditos.");

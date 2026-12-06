@@ -1,0 +1,31 @@
+{
+ "id": "R12b",
+ "titulo": "Ronda 12 · «¿por qué el 2?» sin 3 que mostrar y con pocos en la zona: pregunta cuál, sin un número vacío",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "busco cerca del metro tobalaba"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "Elegir en el mapa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "por que el 2?"
+   },
+   "espera": {
+    "partes": [
+     "cual_depto"
+    ],
+    "no_texto": [
+     "undefined"
+    ]
+   }
+  }
+ ]
+}

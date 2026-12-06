@@ -43,6 +43,14 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
     if (c.datos.renta != null && cerca(c.datos.renta)) delete c.datos.renta;
     if (c.datos.pieUF != null && Math.abs(c.datos.pieUF - a / uf) <= Math.max(1, (a / uf) * 0.15)) { delete c.datos.pieUF; delete c.piePesos; }
   }
+  // La preaprobación se anota solo si la persona la afirma (ronda 12, apurado): «¿el banco presta 79 millones entonces?» es una
+  // pregunta, y «ya ok, 75 millones entonces» repite la cifra que Franco acaba de decir. Ninguna de las dos es una preaprobación.
+  if (c.datos.preaprobadoUF != null) {
+    const pre = c.datos.preaprobadoUF, cerca = (x?: number | null) => x != null && x > 0 && Math.abs(x - pre) <= Math.max(5, x * 0.03);
+    const preguntadaPre = e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "preaprobado";
+    const dicha = cerca(e.tope?.creditoUF) || cerca(e.tope?.uf) || (e.ufDichas ?? []).some(cerca);
+    if (!preguntadaPre && (dicha || (f.pregunta && !/aprob/i.test(texto)))) delete c.datos.preaprobadoUF;
+  }
   if (f.tipo_renta) c.datos.tipoRenta = f.tipo_renta;
   if (f.compra) c.datos.compra = f.compra;
   else if (c.datos.renta2 != null) c.datos.compra = "dos";
