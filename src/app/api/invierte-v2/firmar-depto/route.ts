@@ -5,7 +5,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { captureApiError } from "@/lib/observabilidad";
 import { capturarServidor } from "@/lib/posthog-servidor";
 import { EVENTOS_INV2 } from "@/lib/invierte-v2/flujo";
-import { deptoDeEntrada, firmar, guardarContacto, leerPersona, ordenVigenteDe } from "@/lib/invierte-v2/servidor";
+import { deptoDeEntrada, esCuentaTest, firmar, guardarContacto, leerPersona, ordenVigenteDe } from "@/lib/invierte-v2/servidor";
 import { sumarDepto, vistaSumar } from "@/lib/invierte-v2/base-servidor";
 import { leerPerfilInv } from "@/lib/invierte-v2/perfil-servidor";
 import { contactoDeAsesoria } from "@/lib/invierte-v2/asesoria";
@@ -18,7 +18,6 @@ import { validarFirmaChat, type EstadoFirmaChat, type SumadoChat } from "@/lib/i
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validarPerfilConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
-import { esCuentaDePrueba } from "@/lib/meta/servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // /api/invierte-v2/firmar-depto («Invertir con Franco» desde la conversación, las dos puertas de un depto, 04-dic-2026; lámina B).
@@ -82,7 +81,7 @@ export async function POST(request: Request) {
     let perfil = guardado;
     const conv = guardado ? null : validarPerfilConversacion(b?.conversacion);
     if (conv) {
-      await guardarPerfilConversacion(admin, user.id, conv, { esPrueba: await esCuentaDePrueba(admin, user.id, user.email ?? null).catch(() => false) });
+      await guardarPerfilConversacion(admin, user.id, conv, { esPrueba: await esCuentaTest(admin, user.id) });
       perfil = await leerPerfilInv(admin, user.id);
     }
     if (!perfil) return NextResponse.json({ error: "sin-perfil" }, { status: 409 });
