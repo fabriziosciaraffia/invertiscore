@@ -1679,6 +1679,25 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         if (/as-sug[^{]*\{[^}]*border-radius/.test(css)) F("§25 · la sugerencia va como píldora (con borde redondeado)");
         const sugD = sugerenciasDe({ estado: "zona_tope", vecina: null, hayRecomendado: false, preguntadas: [] });
         if (sugD.some((s) => s.includes("{vecina}") || s === "¿Cuál me recomiendas?")) F("§25 · sin vecina o sin a quién recomendar, la sugerencia sale igual");
+        // Dos sugerencias del depto seguidas: «¿Seguimos con…?» no se repite tal cual (preview del 06-dic-2026).
+        {
+          const rr = recorrer([...RUTAS[3].pasos, "¿Qué pasa después de firmar?", "¿Cuánto cobra Franco?"]);
+          const [t1, t2] = rr.slice(-2).map((x) => x.decision.partes.filter((y) => y.p === "retomar_depto").map((y) => textoDe(y, x.estado.turno)).join(""));
+          if (t1 && t1 === t2) F(`§25 · dos sugerencias del depto seguidas repiten «${t1}» tal cual`);
+          if (!t1 && !t2) F("§25 · el recorrido de dos sugerencias del depto ya no retoma el depto (el chequeo de la repetición no mide)");
+        }
+        // «No» a «¿Te muestro dónde te alcanzan en todo el mapa?» (sin pregunta abierta, con sus botones): no repite el mensaje, cierra con
+        // una salida y quedan las sugerencias de sin pie (preview del 06-dic-2026).
+        {
+          const rr = recorrer(["Muéstrame Las Condes", "toca:Sí", "1200000", "toca:Solo", "10000000", "35", "toca:No tengo", "no"]);
+          const [pa1, pa2] = rr.slice(-2);
+          if (!pa1.decision.opciones.some((o) => o.id === "donde_alcanza")) F("§25 · el recorrido de «no alcanza» ya no llega a la pregunta de «Dónde me alcanza» (el chequeo del no no mide)");
+          else {
+            const t1 = textoDecision(pa1.decision, pa1.estado.turno), t2 = textoDecision(pa2.decision, pa2.estado.turno);
+            if (t1.includes(t2) || pa2.decision.partes.some((x) => x.p === "no_alcanza")) F(`§25 · «no» a «¿Te muestro dónde te alcanzan…?» repite el mensaje («${t2}»)`);
+            if (pa2.decision.sugerencias.join(" | ") !== SUGERENCIAS.sin_pie.join(" | ")) F(`§25 · tras el no a «Dónde me alcanza» no quedan las sugerencias de sin pie («${pa2.decision.sugerencias.join(" | ")}»)`);
+          }
+        }
         // Bajo una pregunta de Franco sin puertas no salen (ningún guion de hoy lo ejercita: fixture sobre la función pura, con su control).
         const ez = recorrer(RUTAS[0].pasos).pop()!.estado;
         const bCtl = new TurnoB(); bCtl.di("ya_dicho");

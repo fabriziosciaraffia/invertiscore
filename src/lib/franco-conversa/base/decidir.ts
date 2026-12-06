@@ -757,6 +757,9 @@ function alcance(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean): void {
 }
 function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   const pa = e.preguntaAbierta;
+  // Un no a la pregunta de los botones que siguen en pantalla (sin pregunta abierta: «¿Te muestro dónde te alcanzan en todo el mapa?»)
+  // se toma como el no a una propuesta, no se vuelve a decir lo mismo (preview del 06-dic-2026: «no» repetía el mensaje entero).
+  if (!pa && !si && e.opciones.some((o) => o.id === "donde_alcanza")) { despuesDeNo(e, b); return; }
   if (!pa) { const n0 = b.partes.length; pasoLibre(e, b, ctx, false); if (si && !b.partes.slice(n0).some((x) => PASO.has(x.p))) cualDepto(e, b, ctx, { tipo: "ver" }); return; }
   if (pa.tipo === "propuesta") {
     e.propuestas[pa.peldano] = si ? "si" : "no";
@@ -1502,13 +1505,20 @@ export const OPCION_DE_DEPTO = /^(?:ver|avanzar):|^cuenta:(?:ver|firma):/;
  *  botones no van solos. Pasaba al retomar la propuesta después de una duda o de un tema. Si el depto sigue en lo que mira, el mensaje
  *  termina nombrándolo («¿Seguimos con el 1?», el paso que pide R8); si ya no está (cambió de zona), los botones salen y la propuesta se
  *  cierra. */
-function opcionesDelMensaje(e: EstadoConversacion, b: B, ctx: Ctx): void {
+function opcionesDelMensaje(e: EstadoConversacion, b: B, ctx: Ctx, antes: readonly string[] = []): void {
   // «Te alcanza 1» habla de ese uno.
   const deUno = (x: Parte) => x.p.startsWith("mostrar") && (x as { d?: { n?: unknown } }).d?.n === 1;
   if (!b.opciones.some((o) => OPCION_DE_DEPTO.test(o.id)) || b.partes.some((x) => HABLA_DEL_DEPTO.has(x.p) || deUno(x))) return;
   const id = b.opciones.map((o) => o.id.replace(OPCION_DE_DEPTO, "")).find((x) => ctx.universo.some((c) => c.id === x));
   const sigue = !!id && (e.mirando.tres.includes(id) || e.mirando.deptoAbierto === id || verZona(e, ctx).mostrados.some((c) => c.id === id));
-  if (id && sigue) { b.di("retomar_depto", { ref: refAbierto(e, ctx, id) }); return; }
+  if (id && sigue) {
+    // Dicho tal cual en el turno anterior, va en su otra versión (preview del 06-dic-2026: dos sugerencias del depto seguidas daban
+    // «¿Seguimos con el de Estadio Nacional?» dos veces; esto corre después de noRepetir, que no lo alcanzaba a ver).
+    const d: Record<string, unknown> = { ref: refAbierto(e, ctx, id) };
+    if (antes.includes(textoDe({ p: "retomar_depto", d }, e.turno))) d.otraVez = true;
+    b.di("retomar_depto", d);
+    return;
+  }
   b.opciones = [];
   if (e.preguntaAbierta?.tipo === "propuesta" && e.preguntaAbierta.id) e.preguntaAbierta = null;
 }
@@ -1596,7 +1606,7 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   unaVez(e, e0, b);
   unConteo(b, e.turno);
   noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));
-  opcionesDelMensaje(e, b, ctx);
+  opcionesDelMensaje(e, b, ctx, e0.dichos ?? []);
   // «¿Cuál me recomiendas?» ya no es una píldora (06-dic-2026): es una sugerencia, y solo sale si Franco tiene a quién recomendar. Lo fija el
   // tier FRANCO-BASE (§25).
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.
