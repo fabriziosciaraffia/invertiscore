@@ -107,8 +107,40 @@ export const REGISTRO_COPY = {
   errorCorreo: "Ese correo no parece válido.",
   errorCodigo: "Ese código no sirve. Revisa el último correo que te mandamos.",
   error: "No pudimos seguir. Intenta de nuevo.",
+  /** Lo que la persona puede hacer cuando falla pedir el código o entrar con Google (prueba de Fabrizio, 06-dic-2026: «No pudimos
+   *  seguir» a secas no dice si reintentar o revisar el correo). */
+  errores: {
+    conexion: "No pudimos conectarnos. Revisa tu conexión e intenta de nuevo.",
+    correo: "Ese correo no parece válido. Revísalo y vuelve a intentar.",
+    tope: "Hiciste varios intentos seguidos. Espera unos minutos y vuelve a intentar.",
+    interno: "Tuvimos un problema de nuestro lado. Intenta de nuevo en un momento.",
+  },
   entrando: "Entrando…",
 } as const;
+
+/** LO PENDIENTE DE LA HOJA DE LA CUENTA (lo que va a /api/deptos/correo y /google). Las comunas nunca van vacías: sin las del chat,
+ *  la del depto tocado. Prueba de Fabrizio en el teléfono (06-dic-2026): «Ver este depto» de la conversación nueva mandaba comunas
+ *  vacías, la ruta respondía 400 «comunas» y la hoja decía «No pudimos seguir» sin haber pedido el código. */
+export function pendienteDeHoja(p: { busqueda: FiltrosPortal; pin: PinMapa | null; asesoria: Record<string, unknown>; detalle: string }) {
+  const comunas = p.busqueda.comunas.length ? p.busqueda.comunas : p.pin?.comuna ? [p.pin.comuna] : [];
+  return { filtros: { ...p.busqueda, comunas }, asesoria: p.asesoria, puerta: "E" as const, detalle: p.detalle };
+}
+/** Qué decir cuando falla: la respuesta de nuestra ruta (`status` y `error`), el envío del código (`envio`, el error de Supabase) o la
+ *  red (`red`). Un correo que no sirve pide revisarlo; un tope, esperar; la red, revisar la conexión; lo nuestro, reintentar. */
+export function errorDeRegistro(f: { red?: boolean; status?: number; error?: string; envio?: { status?: number; message?: string } }): string {
+  const E = REGISTRO_COPY.errores;
+  if (f.red) return E.conexion;
+  if (f.envio) {
+    const m = f.envio.message ?? "";
+    if (f.envio.status === 429 || /rate limit|seconds|too many/i.test(m)) return E.tope;
+    if (/fetch|network|load failed/i.test(m) || !f.envio.status) return E.conexion;
+    if (f.envio.status === 400 || f.envio.status === 422 || /invalid/i.test(m)) return E.correo;
+    return E.interno;
+  }
+  if (f.status === 429) return E.tope;
+  if (f.status === 400 && f.error === "correo") return E.correo;
+  return E.interno;
+}
 
 /** Los textos de la hoja según lo que se tocó: con depto (el pin) o sin él (Avísame, las cifras, pie y plazo). */
 export function textosHoja(p: PedidoRegistro): { titulo: string; linea: string | null; cuerpo: string | { antes: string; fuerte: string; despues: string }; boton: string } {

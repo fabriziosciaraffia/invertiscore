@@ -689,6 +689,9 @@ export function Asesoria(p: {
   const verDepto = (pin: PinMapa) => {
     if (!e) return;
     capture(EVENTOS_ASESORIA.verDepto, propsBase(prueba, { con_cuenta: !p.sinCuenta }));
+    // La conversación nueva (prueba de Fabrizio en el teléfono, 06-dic-2026): su búsqueda y su tope están en su estado, no en el del
+    // guion; con el del guion iban comunas vacías y la hoja no podía pedir el código. Como «Invertir» y «Avísame»: la comuna del depto.
+    if (conversa && cv.estado) { p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado.tope?.uf ?? 0, resumen: resumenDeConversacion(cv.estado) }); return; }
     const comunas = comunasDelPerfil(e.donde).length ? comunasDelPerfil(e.donde).slice(0, 8) : comunasTop(calzan);
     p.alVerDepto({ pin, asesoria: pedidoPerfil(e), comunas, topeUF: cap?.topeUF ?? 0, resumen: resumenPerfil(e, cap?.topeUF ?? null) });
   };

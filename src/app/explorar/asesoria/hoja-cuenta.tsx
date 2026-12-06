@@ -19,7 +19,7 @@ import { CORREO_OK } from "@/lib/deptos/respuesta";
 import { botonOcupado, claveActual, iniciarCarga } from "@/lib/carga-global";
 import { marcarPuertaCandidata } from "@/lib/atribucion-puerta";
 import { avisarLead } from "@/lib/meta/lead-cliente";
-import { destinoDeVuelta, destinoGoogleExplorar, detalleDeOrigen, REGISTRO_COPY, type OrigenExplorar } from "@/lib/explorar/abierto";
+import { destinoDeVuelta, destinoGoogleExplorar, detalleDeOrigen, errorDeRegistro, pendienteDeHoja, REGISTRO_COPY, type OrigenExplorar } from "@/lib/explorar/abierto";
 import type { FiltrosPortal, OrdenPortal, PinMapa } from "@/lib/explorar/portal";
 import { CHAT_COPY } from "@/lib/asesoria/recorrido";
 
@@ -66,7 +66,7 @@ export function HojaCuenta(p: {
   const campoCodigo = useRef<HTMLInputElement>(null);
   const vuelta = destinoDeVuelta({ filtros: p.vueltaCon.mapa, orden: p.vueltaCon.orden, pedido: { motivo: p.motivo === "invertir" ? "invertir" : "ver", pin: p.pin } });
   const detalle = detalleDeOrigen(p.origen);
-  const pendiente = { filtros: p.busqueda, asesoria: p.asesoria, puerta: "E", detalle };
+  const pendiente = pendienteDeHoja({ busqueda: p.busqueda, pin: p.pin, asesoria: p.asesoria, detalle });
 
   useEffect(() => { marcarPuertaCandidata("E", detalle); }, [detalle]);
   // Escape cierra la hoja, y solo la hoja (en captura, una vez: como la hoja de registro).
@@ -88,9 +88,10 @@ export function HojaCuenta(p: {
     setError(null);
     setOcupado("google");
     try {
-      const res = await fetch("/api/deptos/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pendiente) });
-      const d = (await res.json().catch(() => ({}))) as { p?: string };
-      if (!res.ok || !d.p) { setError(REGISTRO_COPY.error); return; }
+      const res = await fetch("/api/deptos/google", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(pendiente) }).catch(() => null);
+      if (!res) { setError(errorDeRegistro({ red: true })); return; }
+      const d = (await res.json().catch(() => ({}))) as { p?: string; error?: string };
+      if (!res.ok || !d.p) { setError(errorDeRegistro({ status: res.status, error: d.error })); return; }
       marcarOAuthPendiente("signup");
       const { createClient } = await import("@/lib/supabase/client");
       await createClient().auth.signInWithOAuth({
@@ -109,13 +110,14 @@ export function HojaCuenta(p: {
     setError(null);
     setOcupado("correo");
     try {
-      const res = await fetch("/api/deptos/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ correo: c, ...pendiente }) });
-      if (!res.ok) { setError(REGISTRO_COPY.error); return; }
+      const res = await fetch("/api/deptos/correo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ correo: c, ...pendiente }) }).catch(() => null);
+      if (!res) { setError(errorDeRegistro({ red: true })); return; }
+      if (!res.ok) { const d = (await res.json().catch(() => ({}))) as { error?: string }; setError(errorDeRegistro({ status: res.status, error: d.error })); return; }
       void avisarLead(c, "explorar", "E");
       const { createClient } = await import("@/lib/supabase/client");
       // SOLO EL CÓDIGO (decisión de Fabrizio, 02-dic-2026): sin enlace de vuelta en el correo; el código se escribe en esta hoja.
-      const { error: err } = await createClient().auth.signInWithOtp({ email: c, options: { shouldCreateUser: true } });
-      if (err) { setError(REGISTRO_UN_PASO.errorEnvio); return; }
+      const { error: err } = await createClient().auth.signInWithOtp({ email: c, options: { shouldCreateUser: true } }).catch((x: unknown) => ({ error: { message: String(x), status: 0 } }));
+      if (err) { setError(errorDeRegistro({ envio: { status: (err as { status?: number }).status, message: err.message } })); return; }
       setEnviado(c);
       setPaso("codigo");
       window.setTimeout(() => campoCodigo.current?.focus({ preventScroll: true }), 50);
