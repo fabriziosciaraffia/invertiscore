@@ -48,7 +48,7 @@ import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { plazoDeEdad } from "../../../src/lib/asesoria/capacidad";
 import { PLUSVALIA_PROYECCION_ANUAL } from "../../../src/lib/plusvalia-proyeccion";
 import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_FRASES, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
-import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, frasesDe, LARGO, recorteDuda, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
+import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LARGO, recorteDuda, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";

@@ -11,6 +11,7 @@ import { palabraProhibida } from "./voz";
 import { PALABRAS_INTERNAS, PROMESA, VOSEO } from "../prompt";
 import type { EstadoConversacion } from "./estado";
 import { miles } from "./plantillas";
+import { frasesDe } from "./conversar";
 
 export const LIMITE_DUDA_MS = 8000;
 export const MAX_PALABRAS_DUDA = 60;
@@ -133,9 +134,6 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
 }
 
 export const palabrasDe = (t: string): number => t.split(/\s+/).filter(Boolean).length;
-/** Las frases de un texto: corta donde un punto, un signo de cierre o unos puntos suspensivos van seguidos de una mayúscula
- *  («UF 1.920» y «$75.400.000» no cortan). */
-export const frasesDe = (t: string): string[] => t.trim().split(/(?<=[.!?…])\s+(?=[A-ZÁÉÍÓÚÑ¿¡«(])/).filter((s) => s.trim());
 /** Cuántas frases puede tener la respuesta: dos; con varias preguntas, una por pregunta, hasta cuatro (ronda 12: el juez cuenta dos por
  *  mensaje y la duda escribía tres). */
 export const maxFrasesDuda = (pregunta: string): number => Math.min(4, Math.max(2, (pregunta.match(/\?/g) ?? []).length));
