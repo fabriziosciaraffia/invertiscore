@@ -34,6 +34,8 @@ import { AccionDetalles, BarraDetalles, CabeceraDetalles, CabezaDeDetalles } fro
 import { informeBloqueado, rutaPagoBloqueado } from "@/lib/informe-bloqueado";
 import { InformeBloqueado } from "@/components/analysis/InformeBloqueado";
 import { etiquetaAnalisis } from "@/lib/format-direccion";
+import { barraDeptoVa } from "@/lib/franco-conversa/depto/barra-servidor";
+import { BarraDeptoPerezosa } from "@/components/franco/BarraDeptoPerezosa";
 
 // Replica el formato de fecha de la vista AMBAS (shared-client → formatFechaCorta):
 // "7 de junio 2026". Usado en el header público de la vista guest.
@@ -225,6 +227,9 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
     ? await modoDetalles(createServiceClient(), user.id, avisoInforme, createServiceClient()).catch(() => null)
     : null;
   const sinPortal = await sinEnlaceAlPortal(createServiceClient(), user?.id);
+  // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra, solo al dueño, en renta larga, fuera del demo y en los dispositivos
+  // habilitados (el interruptor del chat). También desde Invierte (`?desde=invierte`).
+  const conBarraDepto = isOwner && !isDemo && !modoDemo && !demo && !!results?.metrics && (await barraDeptoVa(user?.id));
   const publicacion = sinPortal ? null : invierte && publicacionAviso ? { ...publicacionAviso, enFranja: true } : publicacionAviso;
   const alternativaComunas = veredictoInforme !== "COMPRAR" && inputDataRaw
     ? construirAlternativaComunas({ input: inputDataRaw, ufClp: ufFrozen, asOf: asOfFrozen })
@@ -456,6 +461,7 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
       {/* El pie del informe (08-oct-2026): el wordmark y el aviso, igual que en renta corta. Hasta acá
           renta larga terminaba sin pie y sin el aviso de que el análisis es informativo. */}
       <AppFooter variant="informe" />
+      {conBarraDepto && <BarraDeptoPerezosa depto={{ analisis: analisis.id }} />}
     </div>
   );
 }

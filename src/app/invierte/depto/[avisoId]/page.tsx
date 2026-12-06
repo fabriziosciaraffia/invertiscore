@@ -6,6 +6,8 @@ import { leerPaginaDepto } from "@/lib/invierte-v2/depto-pagina-servidor";
 import { METADATA_FLUJO, sesionYAcceso } from "@/lib/invierte-v2/paginas";
 import { MarcoInvierte } from "@/components/invierte-v2/MarcoInvierte";
 import { VistaDepto } from "@/components/invierte-v2/VistaDepto";
+import { barraDeptoVa } from "@/lib/franco-conversa/depto/barra-servidor";
+import { BarraDeptoPerezosa } from "@/components/franco/BarraDeptoPerezosa";
 
 // LA PÁGINA DE UN DEPTO (etapa 3, B1, 21-nov-2026; láminas 4.1 y 4.2): a donde lleva la tarjeta de la base. Solo para sus deptos
 // elegidos; otro depto (o uno que dejó de estar entre los suyos) vuelve a /invierte, que decide. Sin acceso: 404. Lo que dibuja vive
@@ -18,9 +20,13 @@ export default async function DeptoPage({ params }: { params: { avisoId: string 
   if (!user || !acceso) notFound();
   const p = await leerPaginaDepto(createServiceClient(), user.id, decodeURIComponent(params.avisoId));
   if (!p) redirect(URL_INVIERTE);
+  // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra, en los dispositivos habilitados (el interruptor del chat). No en un depto
+  // que no avanzó: ahí la página es otra.
+  const conBarra = p.etapa !== "no_avanza" && (await barraDeptoVa(user.id));
   return (
     <MarcoInvierte volver={null} pantalla="depto" layout="contenido" cabecera={DEPTO_COPY.cabecera} pc={{ sesionEmail: user.email ?? null, invierte: "inversion" }} miInversion>
       <VistaDepto p={p} />
+      {conBarra && <BarraDeptoPerezosa depto={{ aviso: p.avisoId }} />}
     </MarcoInvierte>
   );
 }

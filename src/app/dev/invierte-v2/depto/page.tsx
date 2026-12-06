@@ -7,6 +7,8 @@
 //     (después de firmar), y ?cierre=rechazada | vencida | contra_vencida | tardia | tardia_contra | retirada | no_gracias (cuando no hubo
 //     acuerdo); ?otra=1 agrega otra oferta viva (la respuesta fuera de plazo pide elegir con cuál se queda).
 //   · Las cuatro cifras y el bloque de la oferta salen del motor, con los datos fijos de un depto real (muestra-motor.ts).
+//   · ?barra=1 (06-dic-2026): con la barra de Franco dentro del depto. El aviso de muestra no es de nadie, así que la ruta solo daría la
+//     tarjeta pública: las respuestas las pone la revisión visual (con el código real sobre estas mismas cifras).
 // Gate en el servidor: dev y previews de Vercel sí; producción, 404.
 import { notFound } from "next/navigation";
 import { MarcoInvierte } from "@/components/invierte-v2/MarcoInvierte";
@@ -20,10 +22,11 @@ import { direccionDepto, tituloDepto } from "@/lib/invierte-v2/titulo-depto";
 import { bloqueOfertaCifras, cifrasDeDepto } from "@/lib/invierte-v2/cifras-motor";
 import { MOTOR_MUESTRA } from "@/lib/invierte-v2/muestra-motor";
 import { venceAlTerminar } from "@/lib/invierte-v2/b4";
+import { BarraDeptoPerezosa } from "@/components/franco/BarraDeptoPerezosa";
 
 export const dynamic = "force-dynamic";
 
-export default function DeptoDemo({ searchParams }: { searchParams: { etapa?: string; aviso?: string; confirmada?: string; preguntas?: string; oferta?: string; lectura?: string; fotos?: string; pocos?: string; cierre?: string; otra?: string; visita?: string; mantener?: string; firme?: string; acuerdo?: string } }) {
+export default function DeptoDemo({ searchParams }: { searchParams: { etapa?: string; aviso?: string; confirmada?: string; preguntas?: string; oferta?: string; lectura?: string; fotos?: string; pocos?: string; cierre?: string; otra?: string; visita?: string; mantener?: string; firme?: string; acuerdo?: string; barra?: string } }) {
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
   const e = searchParams.etapa ?? "confirmando";
   const etapa: Etapa = e === "revision" || e === "corregir" ? "sin_preaprobacion" : e === "dejo" ? "no_avanza" : (["confirmando", "sin_preaprobacion", "listo", "no_avanza", "en_firme"].includes(e) ? e : "confirmando") as Etapa;
@@ -117,6 +120,7 @@ export default function DeptoDemo({ searchParams }: { searchParams: { etapa?: st
   return (
     <MarcoInvierte volver={null} pantalla="depto" layout="contenido" cabecera={DEPTO_COPY.cabecera} pc={{ sesionEmail: "muestra@ejemplo.cl", invierte: "inversion" }} miInversion>
       <VistaDepto p={p} />
+      {searchParams.barra === "1" && <BarraDeptoPerezosa depto={{ aviso: "22222222-3333-4444-8555-666666666666" }} />}
     </MarcoInvierte>
   );
 }

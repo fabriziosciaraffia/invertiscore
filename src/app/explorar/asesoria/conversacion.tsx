@@ -73,7 +73,14 @@ export function sinPreguntaPendiente(hilo: readonly MensajeHilo[]): MensajeHilo[
   return u && u.quien === "franco" && u.m.tipo === "texto" && !u.conTres ? hilo.slice(0, -1) : [...hilo];
 }
 
-interface Guardado { estado: EstadoConversacion | null; hilo: MensajeHilo[]; opciones: Opcion[]; campo: ClaveDato | null; esperaMapa: boolean; puntoMuertoS: number; contacto: boolean; sugerencias: string[] }
+/** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): el depto abierto, SOLO su id (el servidor verifica que es de la persona). */
+export type RefDeptoBarra = { analisis: string } | { aviso: string };
+export type EnlaceBarra = NonNullable<RespuestaConversar["enlaces"]>[number];
+export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | null => (!r ? null : "analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
+
+interface Guardado { estado: EstadoConversacion | null; hilo: MensajeHilo[]; opciones: Opcion[]; campo: ClaveDato | null; esperaMapa: boolean; puntoMuertoS: number; contacto: boolean; sugerencias: string[];
+  /** Los enlaces del último turno en un depto, y en qué depto se dijo (una sola conversación con la del mapa: la misma clave). */
+  enlaces?: EnlaceBarra[]; enDepto?: string | null }
 const VACIO: Guardado = { estado: null, hilo: [], opciones: [{ id: "empezar", texto: CONVERSA_COPY.empezar }], campo: null, esperaMapa: false, puntoMuertoS: PUNTO_MUERTO_S_POR_DEFECTO, contacto: false, sugerencias: [] };
 
 function leer(): Guardado {
@@ -81,6 +88,12 @@ function leer(): Guardado {
     const x = JSON.parse(window.sessionStorage.getItem(CLAVE_CONVERSACION) ?? "null") as Guardado | null;
     return x && Array.isArray(x.hilo) ? { ...VACIO, ...x, sugerencias: Array.isArray(x.sugerencias) ? x.sugerencias : [] } : VACIO;
   } catch { return VACIO; }
+}
+/** UNA SOLA CONVERSACIÓN (parte 1 del depto): lo que se dijo en otro lugar (el mapa u otro depto) se lee igual, pero sus sugerencias y
+ *  enlaces eran de allá y no se muestran acá. */
+export function enEsteLugar(x: Guardado, clave: string | null): Guardado {
+  if ((x.enDepto ?? null) === clave) return x;
+  return { ...x, sugerencias: [], enlaces: [], enDepto: clave };
 }
 
 /** El texto con que el evento aparece como burbuja de la persona (los toques, con el texto de la opción). */
@@ -101,7 +114,11 @@ function ultimoDeFranco(hilo: MensajeHilo[]): string[] {
 
 interface TurnoEnCurso { ids: number[]; plan: PlanTurno; t0: number; completas: Set<number> }
 
-export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[]) => void; escribiendo: () => boolean }) {
+export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[]) => void; escribiendo: () => boolean;
+  /** Franco dentro del depto: el id del depto abierto. Sin él, la conversación del mapa. */
+  depto?: RefDeptoBarra | null }) {
+  const claveDepto = claveDeptoBarra(p.depto);
+  const [listo, setListo] = useState(false);
   const [g, setG] = useState<Guardado>(VACIO);
   const [enviando, setEnviando] = useState(false);
   // Los puntos durante la espera, solo si lo que se mandó trae respuesta segura (punto 12; EVENTOS_CON_PUNTOS).
@@ -115,7 +132,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   const cbRef = useRef(p);
   cbRef.current = p;
 
-  useEffect(() => { if (p.activa) { const x = leer(); setG(x); idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1); } }, [p.activa]);
+  useEffect(() => { if (p.activa) { const x = enEsteLugar(leer(), claveDepto); setG(x); idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1); setListo(true); } }, [p.activa, claveDepto]);
   const guardar = useCallback((x: Guardado) => { setG(x); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
 
   const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> => {
@@ -128,7 +145,8 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setConPuntos(EVENTOS_CON_PUNTOS.has(ev.tipo));
     setEnviando(true);
     try {
-      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado ? { franco: ultimoDeFranco(antes.hilo) } : {}) });
+      const depto = cbRef.current.depto ?? null;
+      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
       let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
       for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
         setConPuntos(true);
@@ -144,7 +162,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       const sigue = d.nada ? { opciones: antes.opciones, campo: antes.campo, sugerencias: antes.sugerencias } : { opciones: d.opciones, campo: d.campo, sugerencias: Array.isArray(d.sugerencias) ? d.sugerencias : [] };
       // Volvió de abrir un depto y Franco lo dice: la pregunta que había quedado pendiente se retira (punto 7).
       const base = ev.tipo === "abrio" && nuevos.length > 0 && (antes.estado?.preguntaAbierta != null || antes.opciones.length > 0) ? sinPreguntaPendiente(conMio.hilo) : conMio.hilo;
-      guardar({ estado: d.estado, hilo: [...base, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto });
+      guardar({ estado: d.estado, hilo: [...base, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto, enlaces: d.nada ? antes.enlaces ?? [] : Array.isArray(d.enlaces) ? d.enlaces : [], enDepto: claveDeptoBarra(cbRef.current.depto) });
       if (nuevos.length) {
         setArmado(true);
         const plan = planTurno(d.mensajes.map(piezaDe), { esperaMs: performance.now() - t0, modelo: d.mensajes.some((m) => m.tipo === "texto" && m.duda), quieto: sinMovimiento() });
@@ -165,7 +183,8 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   // EL PUNTO MUERTO: se cuenta desde la última respuesta; cualquier actividad lo reinicia; la pestaña oculta lo pausa.
   const s = g.puntoMuertoS;
   useEffect(() => {
-    if (!p.activa || !armado || enviando || !gRef.current.estado) return;
+    // Dentro del depto no corre el reloj quieto: Franco no propone nada por su cuenta ahí (parte 1).
+    if (!p.activa || !armado || enviando || !gRef.current.estado || claveDepto) return;
     let restante = s * 1000, inicio = 0, t: number | undefined;
     const correr = () => { if (t != null || document.hidden) return; inicio = Date.now(); t = window.setTimeout(() => { t = undefined; setArmado(false); void enviar({ tipo: "quieto", s, escribiendo: cbRef.current.escribiendo() }); }, restante); };
     const pausar = () => { if (t == null) return; window.clearTimeout(t); t = undefined; restante = Math.max(0, restante - (Date.now() - inicio)); };
@@ -176,7 +195,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     document.addEventListener("visibilitychange", vis);
     correr();
     return () => { pausar(); for (const x of tipos) window.removeEventListener(x, reiniciar); document.removeEventListener("visibilitychange", vis); };
-  }, [p.activa, armado, enviando, s, enviar]);
+  }, [p.activa, armado, enviando, s, enviar, claveDepto]);
 
   // EL RELOJ DEL TURNO: corre mientras hay algo por mostrar y se apaga al terminar.
   useEffect(() => {
@@ -212,7 +231,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     if (x.estado || x.hilo.length > 0) return;
     void enviar({ tipo: "empezar" }, extra);
   };
-  return { ...g, enviando, enviar, puntos, revelando, verMensaje, completar, empezarSiVacia };
+  return { ...g, enviando, enviar, puntos, revelando, verMensaje, completar, empezarSiVacia, listo };
 }
 
 /** Los tres puntos de «Franco está escribiendo…» (con «reducir movimiento», quietos). */

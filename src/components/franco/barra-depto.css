@@ -1,0 +1,58 @@
+/* LA BARRA DE FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026; lámina 12-franco-en-el-depto). Hoja blanca abajo, esquinas de 22 px, la
+   marca «f.», el último mensaje, las sugerencias como líneas azules con flecha y el campo con su botón. Inter, como toda la app. El rojo
+   solo en el punto de la marca (es la marca) — nada decorativo. Botones de 44 px o más en el teléfono. */
+body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
+
+.fd-barra {
+  position: fixed; left: 0; right: 0; bottom: var(--fd-abajo, 0px); z-index: 40;
+  box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
+  padding: 6px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--franco-card, #FFFFFF); color: var(--franco-text, #0F0F0F);
+  border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgba(20, 24, 31, 0.18);
+  font-family: var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif;
+  max-height: calc(100dvh - 24px);
+}
+[data-theme="light"] .fd-barra { background: #FFFFFF; color: #0F0F0F; }
+.fd-barra * { box-sizing: border-box; }
+
+.fd-cab { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; }
+.fd-marca { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 22px; text-align: left; cursor: pointer; }
+.fd-marca span { color: #C8323C; }
+.fd-relleno { flex: 1 1 auto; }
+.fd-cerrar { width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
+
+.fd-hilo { display: flex; flex-direction: column; gap: 8px; padding: 0 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.fd-barra:not([data-abierta]) .fd-hilo { max-height: 7.5em; cursor: pointer; }
+.fd-barra[data-abierta] .fd-hilo { flex: 1 1 auto; max-height: min(60dvh, 520px); }
+.fd-franco { margin: 0; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
+.fd-yo { margin: 0; align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 16px 16px 4px 16px; background: #EEF0F3; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.fd-puntos { margin: 0; display: inline-flex; gap: 4px; padding: 6px 0; }
+.fd-puntos i { width: 6px; height: 6px; border-radius: 3px; background: #9AA1AC; animation: fd-punto 1s infinite ease-in-out; }
+.fd-puntos i:nth-child(2) { animation-delay: .15s; }
+.fd-puntos i:nth-child(3) { animation-delay: .3s; }
+@keyframes fd-punto { 0%, 80%, 100% { opacity: .35; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .fd-puntos i { animation: none; } }
+
+.fd-sugerencias { display: flex; flex-direction: column; }
+.fd-sugerencia { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 600; color: #2B558F; text-align: left; cursor: pointer; }
+.fd-sugerencia span { overflow-wrap: anywhere; }
+.fd-sugerencia:disabled { opacity: .5; cursor: default; }
+.fd-flecha { flex-shrink: 0; }
+
+.fd-enlaces { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+.fd-enlace { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; padding: 6px 16px; border-radius: 999px; border: 1px solid #C9CED6; color: inherit; font-size: 15px; font-weight: 600; text-decoration: none; text-align: center; }
+.fd-enlace small { font-size: 12px; font-weight: 400; color: #5B6472; }
+.fd-enlace-principal { background: #0F0F0F; border-color: #0F0F0F; color: #FFFFFF; }
+.fd-enlace-principal small { color: #D5D8DD; }
+
+.fd-compositor { display: flex; align-items: center; gap: 10px; }
+.fd-campo { flex: 1 1 auto; min-width: 0; height: 48px; border-radius: 24px; border: 1px solid #C9CED6; padding: 0 16px; font: inherit; font-size: 16px; background: #F4F5F7; color: #0F0F0F; }
+.fd-campo:focus { outline: 2px solid #2B558F; outline-offset: 1px; }
+.fd-enviar { flex: none; width: 48px; height: 48px; border-radius: 24px; border: 0; background: #9AA1AC; color: #FFFFFF; font: inherit; font-size: 18px; cursor: pointer; }
+.fd-enviar[data-lleno] { background: #0F0F0F; }
+.fd-enviar:disabled { cursor: default; }
+
+/* En el computador: un panel flotante a la derecha, del ancho del de la conversación del mapa. */
+@media (min-width: 1024px) {
+  .fd-barra { left: auto; right: 24px; bottom: calc(var(--fd-abajo, 0px) + 24px); width: 380px; border-radius: 22px; box-shadow: 0 8px 32px rgba(20, 24, 31, 0.22); padding-bottom: 14px; }
+}
