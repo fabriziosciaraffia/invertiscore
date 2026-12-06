@@ -84,7 +84,7 @@ export interface EstadoConversacion {
   ofrecido?: Record<string, "abierta" | "si" | "no">;
   /** El turno en que preguntó «¿Te digo cuáles te alcanzan?» (06-dic-2026): el turno siguiente quedan los botones, sin repetirla. */
   alcanceEn?: number;
-  /** Ya dijo la explicación larga de las dos puertas («Si inviertes, yo hablo con quien vende…»): después basta la pregunta corta. */
+  /** Ya dijo la explicación larga de las dos puertas («Yo gestiono la compra…»): después basta la pregunta corta. */
   largaDicha?: boolean;
   /** Las cifras que Franco dijo en sus dos últimos turnos (UF y pesos): repetirlas es un acuse, no un dato nuevo (Familia 4). */
   cifras?: number[];

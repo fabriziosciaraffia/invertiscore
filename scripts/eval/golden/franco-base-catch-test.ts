@@ -64,7 +64,9 @@ import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer, sinPuertas
 import { HOJA_FIRMA_COPY, validarFirmaChat } from "../../../src/lib/invierte-v2/firma-chat";
 import { VERSION_ORDEN } from "../../../src/lib/invierte-v2/orden";
 import { INVIERTE_COPY } from "../../../src/lib/invierte/invierte";
-import { MOTIVOS_REGISTRO } from "../../../src/lib/explorar/abierto";
+import { errorDeRegistro, MOTIVOS_REGISTRO, pendienteDeHoja, perfilDelPedido, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
+import { filtrosPerfilDelChat } from "../../../src/lib/asesoria/vista-perfil";
+import type { PinMapa } from "../../../src/lib/explorar/portal";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => readFileSync(join(RAIZ, p), "utf8");
@@ -308,6 +310,8 @@ export function todosLosTextos(): Array<{ id: string; v: number; texto: string }
 }
 
 /** El cuerpo de una función (de su firma a la llave que la cierra), para que un chequeo de cableado no lo satisfaga otra parte del archivo. */
+/** La única frase con «gestionar» que dicen las plantillas: el texto de Fabrizio para la oferta de invertir (06-dic-2026). */
+const GESTIONO_OK = "Yo gestiono la compra para que cierres en las mejores condiciones.";
 function cuerpoDe(fuente: string, firma: string): string {
   const i = fuente.indexOf(firma);
   if (i < 0) return "";
@@ -483,10 +487,12 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // «Dividendo» sí, cuando Franco da el de un depto (Familia 2, decisión de Fabrizio, 04-dic-2026: «Dividendo de un depto: sí, lo dice»).
       if (/rentabilidad|cap rate|ltv/i.test(texto) || (/dividendo/i.test(texto) && id !== "depto_datos")) F(`${tag} usa lenguaje interno: «${texto}»`);
       // «Gestionar» sin explicar no se entendía (04 y 05-dic-2026, Fabrizio): ninguna plantilla lo dice.
-      if (/gestion/i.test(texto)) F(`${tag} dice «gestionar»: «${texto}»`);
+      // Acta 06-dic-2026: la excepción es el texto de Fabrizio para la oferta, que lo explica («Yo gestiono la compra para que cierres en
+      // las mejores condiciones»); cualquier otro «gestionar» sigue prohibido.
+      if (/gestion/i.test(texto.replace(GESTIONO_OK, ""))) F(`${tag} dice «gestionar»: «${texto}»`);
     }
     // Y en el código de las plantillas, no solo en lo que dibuja la muestra (una rama sin dato de muestra no se dibuja).
-    if (/gestion/i.test(sinComentarios(leer(`${DIR_BASE}/plantillas.ts`)))) F("§6 · plantillas.ts dice «gestionar» en algún texto");
+    if (/gestion/i.test(sinComentarios(leer(`${DIR_BASE}/plantillas.ts`)).replace(GESTIONO_OK, ""))) F("§6 · plantillas.ts dice «gestionar» en algún texto");
     // La lista de la doctrina está completa y el detector la caza (también sin tildes y con mayúscula).
     for (const w of ["dale", "che", "ponele", "barbaro"]) if (!(RIOPLATENSES as readonly string[]).includes(w)) F(`§6 · falta «${w}» en la lista de la doctrina`);
     for (const w of ["vos", "tenes", "queres", "podes"]) if (!(VOSEO_DOCTRINA as readonly string[]).includes(w)) F(`§6 · falta «${w}» en el voseo de la doctrina`);
@@ -1636,6 +1642,29 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const cubierto = (k: string) => (k.endsWith("*") ? Array.from(ofrecidos).some((t) => t.startsWith(k.slice(0, -1))) : ofrecidos.has(k));
         const sinGuion = Array.from(tipos).filter((k) => !PANTALLA.test(k) && !cubierto(k));
         if (sinGuion.length) F(`§22 · chips que ningún guion ofrece: ${sinGuion.sort().join(", ")} (súmale un guion a cada uno)`);
+      }
+      // 26b · la oferta de invertir dice el texto de Fabrizio (06-dic-2026): la pregunta y, la primera vez, «Yo gestiono la compra…».
+      if (textoDe({ p: "dos_puertas", d: { larga: true } }, 1) !== "¿Quieres verlo primero, o invertir en este con Franco? Yo gestiono la compra para que cierres en las mejores condiciones." || textoDe({ p: "dos_puertas", d: {} }, 1) !== "¿Quieres verlo primero, o invertir en este con Franco?") F("§26 · la oferta de invertir no dice el texto de Fabrizio (o la explicación sale también la segunda vez)");
+      // 26 · LA HOJA DE LA CUENTA PIDE EL CÓDIGO (prueba de Fabrizio en el teléfono, 06-dic-2026, bloqueante del merge). «Ver este depto»
+      //      de la conversación nueva mandaba comunas vacías (las del guion viejo), /api/deptos/correo respondía 400 «comunas» y la hoja
+      //      decía «No pudimos seguir» sin llegar a pedir el código. Lo pendiente de la hoja pasa la validación de la ruta aunque el chat no
+      //      traiga comunas; «Ver este depto» toma la búsqueda de la conversación; y cada falla dice qué hacer.
+      {
+        const pinH = { comuna: "Ñuñoa" } as PinMapa;
+        const vacia = filtrosPerfilDelChat({ comunas: [], topeUF: 0 });
+        const pend = pendienteDeHoja({ busqueda: vacia, pin: pinH, asesoria: {}, detalle: "explorar:directo" });
+        if (!perfilDelPedido(pend).ok) F("§26 · lo pendiente de la hoja de la cuenta, sin comunas del chat, no pasa la validación de /api/deptos/correo (la hoja no puede pedir el código)");
+        const pendC = pendienteDeHoja({ busqueda: filtrosPerfilDelChat({ comunas: ["Providencia"], topeUF: 3000 }), pin: pinH, asesoria: {}, detalle: "x" });
+        if (!perfilDelPedido(pendC).ok || pendC.filtros.comunas.join() !== "Providencia" || pend.filtros.comunas.join() !== "Ñuñoa") F("§26 · lo pendiente de la hoja no lleva la comuna del depto (o pisa las del chat)");
+        const hojaS = sinComentarios(leer("src/app/explorar/asesoria/hoja-cuenta.tsx"));
+        if (!/const pendiente = pendienteDeHoja\(\{ busqueda: p\.busqueda, pin: p\.pin, asesoria: p\.asesoria, detalle \}\);/.test(hojaS) || /REGISTRO_COPY\.error\b/.test(hojaS)) F("§26 · la hoja de la cuenta no arma lo pendiente con pendienteDeHoja, o todavía dice «No pudimos seguir» a secas");
+        const verD = cuerpoDe(sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx")), "const verDepto = (pin: PinMapa) =>");
+        if (!/if \(conversa && cv\.estado\) \{ p\.alVerDepto\(\{ pin, asesoria: pedidoPerfil\(e\), comunas: \[pin\.comuna\], topeUF: cv\.estado\.tope\?\.uf \?\? 0, resumen: resumenDeConversacion\(cv\.estado\) \}\); return; \}/.test(verD)) F("§26 · «Ver este depto» de la conversación no manda su búsqueda (comuna del depto, tope y resumen de la conversación)");
+        const EH = REGISTRO_COPY.errores;
+        const casos: Array<[Parameters<typeof errorDeRegistro>[0], string]> = [[{ red: true }, EH.conexion], [{ status: 400, error: "correo" }, EH.correo], [{ status: 429, error: "tope" }, EH.tope], [{ status: 500, error: "interno" }, EH.interno], [{ status: 400, error: "comunas" }, EH.interno],
+          [{ envio: { status: 429, message: "email rate limit exceeded" } }, EH.tope], [{ envio: { status: 0, message: "TypeError: Failed to fetch" } }, EH.conexion], [{ envio: { status: 400, message: "Unable to validate email address: invalid format" } }, EH.correo], [{ envio: { status: 500, message: "Error sending magic link email" } }, EH.interno]];
+        for (const [f, esperado] of casos) if (errorDeRegistro(f) !== esperado) F(`§26 · el error ${JSON.stringify(f)} no dice qué hacer («${errorDeRegistro(f)}»)`);
+        if (Object.values(EH).some((t) => VOSEO_CHAT.test(t) || /No pudimos seguir/.test(t))) F("§26 · los mensajes de error de la hoja tienen voseo o el «No pudimos seguir» a secas");
       }
       // 25 · LAS SUGERENCIAS DE PREGUNTAS (06-dic-2026, encargo de Fabrizio; sugerencias.ts y láminas 11, 11b y 11c). Un recorrido por cada
       //      estado de la tabla: llega al estado, la tabla sale como está escrita, y cada sugerencia, dicha tal cual (tocarla la manda como

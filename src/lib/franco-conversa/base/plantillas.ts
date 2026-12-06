@@ -26,7 +26,9 @@ export const alc = (n: number) => (n === 1 ? "te alcanza 1 de los que convienen"
 /** LA FRASE DE LAS DOS PUERTAS (lámina 07c, cambiada por Fabrizio el 04-dic-2026: «Lo gestiono yo por ti» no se entendía). La explicación
  *  larga va la primera vez; después, la pregunta corta con los dos botones. */
 export const PREGUNTA_PUERTAS = "¿Quieres verlo primero, o invertir en este con Franco?";
-export const EXPLICA_INVERTIR = "Si inviertes, yo hablo con quien vende, negocio el precio y te acompaño hasta la compra.";
+// Texto de Fabrizio (06-dic-2026, prueba en el teléfono). Es el de los usados: el universo de la conversación no trae nuevos
+// (asesoria_candidatos excluye condicion = 'nuevo'), cuyo flujo todavía no está definido.
+export const EXPLICA_INVERTIR = "Yo gestiono la compra para que cierres en las mejores condiciones.";
 /** El filtro en el conteo: los dormitorios (si `conDorm`), «que se pagan solos» y el precio máximo. */
 const filtroConteo = (d: D, conDorm: boolean): string =>
   `${conDorm && d.dorm ? ` ${d.dorm}` : ""}${d.solos ? (conDorm ? (d.n === 1 ? " que se paga solo" : " que se pagan solos") : (d.n === 1 ? " y se paga solo" : " y se pagan solos")) : ""}${d.rindeMin ? `${conDorm || !d.solos ? (d.n === 1 ? " que rinde" : " que rinden") : (d.n === 1 ? " y rinde" : " y rinden")} más de ${String(d.rindeMin).replace(".", ",")} %` : ""}${d.maxUF ? ` bajo UF ${miles(d.maxUF)}` : ""}`;
