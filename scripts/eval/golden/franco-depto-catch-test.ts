@@ -11,6 +11,7 @@
 //      suma lo del modal. En Mis deptos, las cuatro cifras dibujadas (CuatroCifras) traen las que dice Franco.
 //   §4 Cero modelo: el modo depto corre antes del lector y del modelo en la ruta; nada de depto/ importa el SDK ni el lector.
 //   §5 La voz: tuteo sin voseo, sin «cap rate», sin «Dale», dos frases por mensaje como máximo.
+//   §7 Simular con el motor (parte 2): en franco-depto-sim-catch-test.ts.
 //   §6 El montaje: el mismo interruptor del chat, solo el dueño, fuera del demo y de renta corta; la barra deja libre el botón principal
 //      (reserva su alto abajo y va encima de la acción fija) y sus botones miden 44 px o más.
 // Verificado en rojo por mutación (acta del 06-dic-2026 en docs/franco-operador/franco-en-el-depto-parte1.md).
@@ -23,7 +24,12 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { LosNumeros } from "../../../src/components/analysis/LosNumeros";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, sugerenciasDepto, FUERA_DE_ALCANCE, SALUDO_DEPTO, temaDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sugerenciasDepto, FUERA_COMPLETO, SALUDO_DEPTO, SUGERENCIA_PIE, ALCANZA_COPY, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
+import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
+import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
+import { perfilDeConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
+import { runFrancoDeptoSim } from "./franco-depto-sim-catch-test";
 import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, eventoValido, frasesDe, MAX_FRASES } from "../../../src/lib/franco-conversa/base/conversar";
@@ -38,11 +44,12 @@ const pesos = (n: number) => `$${Math.round(Math.abs(n)).toLocaleString("es-CL")
 const pct1 = (n: number) => n.toFixed(1).replace(".", ",");
 
 /** Un turno y su texto. */
-function turno(e: EstadoConversacion, d: Parameters<typeof decidirEnDepto>[2]["depto"], texto: string | null) {
-  const r = decidirEnDepto(e, texto == null ? { tipo: "en_depto" } : { tipo: "dice", texto }, { depto: d });
+function turnoCtx(e: EstadoConversacion, ctx: CtxDepto, texto: string | null) {
+  const r = decidirEnDepto(e, texto == null ? { tipo: "en_depto" } : { tipo: "dice", texto }, ctx);
   const resp = armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: 40 });
-  return { e: r.estado, texto: resp.mensajes.map((m) => m.texto).join(" "), mensajes: resp.mensajes, sugerencias: resp.sugerencias, enlaces: r.enlaces, modelo: r.decision.modelo };
+  return { e: r.estado, texto: resp.mensajes.map((m) => m.texto).join(" "), mensajes: resp.mensajes, sugerencias: resp.sugerencias, enlaces: r.enlaces, modelo: r.decision.modelo, campo: resp.campo };
 }
+const turno = (e: EstadoConversacion, d: CtxDepto["depto"], texto: string | null) => turnoCtx(e, { depto: d }, texto);
 
 /** Un cliente de Supabase de mentira: cada tabla devuelve lo que diga `filas`, con la cadena de filtros que use quien pregunta. */
 function adminFalso(filas: Record<string, Array<Record<string, unknown>>>) {
@@ -61,7 +68,7 @@ function adminFalso(filas: Record<string, Array<Record<string, unknown>>>) {
 }
 
 export async function runFrancoDepto(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-DEPTO (Franco dentro del depto, parte 1: guiones, centinela, cifras contra la pantalla, cero modelo · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-DEPTO (Franco dentro del depto, partes 1 y 2: guiones, centinela, cifras contra la pantalla, cero modelo, simular con el motor · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -93,7 +100,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const esperado: Record<string, string> = {
         "¿Cuánto se arrienda?": `Se arrienda en ${arr} al mes.`,
         "¿Cuánto es el dividendo?": `El dividendo es ${pesos(div)} al mes.`,
-        "¿Cuánto me queda al mes?": `Se arrienda en ${arr} y el dividendo es ${pesos(div)}. ${flujo < 0 ? `Cada mes pones ${pesos(flujo)} de tu bolsillo.` : `Te queda ${flujo > 0 ? "+" : ""}${pesos(flujo)} al mes.`}`,
+        // A1 (06-dic-2026): el arriendo, el dividendo y los gastos, y lo que queda, que suma a la vista; negativo, «pones … de tu bolsillo».
+        "¿Cuánto me queda al mes?": `Se arrienda en ${arr}. Pagas ${pesos(div)} de dividendo y ${pesos(d.num.gastosTotal!)} de gastos: ${flujo < 0 ? `pones ${pesos(flujo)} al mes de tu bolsillo` : `te quedan ${pesos(flujo)} al mes`}.`,
         "¿Cuánto rinde?": `Rinde ${pct1(m.rentabilidadBruta)} % al año, antes de gastos.`,
       };
       const c = m.capitalCashOnCash!;
@@ -112,11 +120,18 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       if (!tp.texto.startsWith(`Dice ${d.veredicto} con ${Math.round(r.score)} de 100.`)) F(`1 · [${s.key}] «por qué» no dice el veredicto con su puntaje («${tp.texto}»)`);
       const tv = turno(e, d, "¿Qué ve Franco?"); e = tv.e; todos.push(tv.texto);
       if (tv.texto !== "Edificio de 2012 con conserjería.") F(`1 · [${s.key}] «qué ve Franco» no dice la lectura guardada («${tv.texto}»)`);
-      const ta = turno(e, d, "¿Me alcanza con mi renta?"); todos.push(ta.texto);
-      if (!/me faltan tu renta y tu pie/.test(ta.texto)) F(`1 · [${s.key}] sin tope, «me alcanza» no pide los datos`);
-      const conTope = { ...e, tope: { tipo: "afinado" as const, uf: input.precio + 10, limita: "renta" as const, plazo: 30 as const, supuestos: [] } };
-      const tb = turno(conTope, d, "¿Me alcanza?");
-      if (!/así que este de UF [\d.]+ te alcanza\.$/.test(tb.texto)) F(`1 · [${s.key}] con tope, «me alcanza» no lo dice («${tb.texto}»)`);
+      // A3: sin la renta o sin el pie, los pregunta ahí mismo con el campo guiado (nunca al mapa); con los dos, el tope contra este depto.
+      const mercado = { tasaPct: 4.5, uf: GOLDEN_UF };
+      const ta = turnoCtx(e, { depto: d, mercado }, "¿Me alcanza con mi renta?"); todos.push(ta.texto);
+      if (ta.texto !== ALCANZA_COPY.pideRenta || ta.campo !== "renta" || ta.enlaces.some((x) => x.tipo === "mapa")) F(`1 · [${s.key}] sin renta, «me alcanza» no la pide con el campo («${ta.texto}», ${ta.campo})`);
+      const ta2 = turnoCtx(ta.e, { depto: d, mercado }, "$2.500.000");
+      if (ta2.texto !== ALCANZA_COPY.pidePie || ta2.campo !== "pie") F(`1 · [${s.key}] con la renta, «me alcanza» no pide el pie con el campo («${ta2.texto}»)`);
+      const ta3 = turnoCtx(ta2.e, { depto: d, mercado }, "UF 1.500");
+      const tope = calcularTope(perfilTope(ta3.e), mercado);
+      if (!tope || ta3.texto !== (input.precio <= tope.uf ? ALCANZA_COPY.si(tope.uf, input.precio) : ALCANZA_COPY.no(tope.uf, input.precio))) F(`1 · [${s.key}] con renta y pie, «me alcanza» no dice el tope contra este depto («${ta3.texto}»)`);
+      if (ta3.e.perfil.renta?.valor !== 2_500_000 || ta3.e.perfil.pie?.valor !== 1500 || !perfilDeConversacion(ta3.e)) F(`1 · [${s.key}] lo que dio para «me alcanza» no queda para el perfil (${JSON.stringify(ta3.e.perfil)})`);
+      const tb = turnoCtx(e, { depto: d, mercado, perfilGuardado: { rentaCLP: 9_000_000, pieUF: 9000 } }, "¿Me alcanza?");
+      if (!/así que este de UF [\d.]+ te alcanza\.$/.test(tb.texto)) F(`1 · [${s.key}] con el perfil guardado, «me alcanza» no lo dice sin preguntar («${tb.texto}»)`);
       const td = turno(e, d, "¿Dónde queda?"); e = td.e; todos.push(td.texto);
       if (td.texto !== "Queda en Ñuñoa. Aquí tienes la publicación." || td.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] «dónde queda» no da el lugar con la publicación`);
       const sinPortal = armar(i, { publicacion: null });
@@ -129,15 +144,21 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const firmado = armar(i, { firmado: true });
       const tf = turno(estadoInicial({ cuenta: true }), firmado, "¿Qué hago ahora?");
       if (tf.enlaces.some((x) => x.tipo === "invertir") || !tf.texto.startsWith("Ya está en Mis deptos")) F(`1 · [${s.key}] un depto firmado ofrece Invertir con Franco`);
-      for (const q of ["¿Y si pongo más pie?", "¿Qué pasa si lo pago a 20 años?", "Compáralo con el otro", "¿Cuánto le ofrezco?", "¿Puedo negociar?", "asdf"]) {
+      // A4: lo de las partes 3 y 4 con la frase provisoria y, en la misma burbuja, lo que sí responde, con las sugerencias a la vista.
+      for (const q of ["Compáralo con el otro", "¿Cuánto le ofrezco?", "¿Puedo negociar?", "asdf"]) {
         const t = turno(e, d, q);
-        if (t.texto !== FUERA_DE_ALCANCE) F(`1 · [${s.key}] «${q}» no dice la frase de lo que todavía no responde («${t.texto}»)`);
+        if (t.texto !== FUERA_COMPLETO || t.mensajes.length !== 1 || !t.sugerencias.length) F(`1 · [${s.key}] «${q}» no dice «${FUERA_COMPLETO}» en una burbuja con sugerencias («${t.texto}»)`);
       }
+      if (FUERA_COMPLETO !== "Eso todavía no puedo responderlo aquí. Sí puedo decirte cuánto te queda al mes, qué gastos tiene o cuál es su mayor riesgo.") F("1 · la frase provisoria no es la aprobada");
       // La sugerencia preguntada no vuelve.
-      const ts = turno(estadoInicial({ cuenta: true }), d, "¿Cuánto me queda al mes?");
-      if (ts.sugerencias.includes("¿Cuánto me queda al mes?")) F(`1 · [${s.key}] la sugerencia ya preguntada vuelve a salir`);
+      const ts = turno(estadoInicial({ cuenta: true }), d, "¿Cuál es el mayor riesgo?");
+      if (ts.sugerencias.includes("¿Cuál es el mayor riesgo?")) F(`1 · [${s.key}] la sugerencia ya preguntada vuelve a salir`);
     }
     if (temaDepto("¿cuánto pongo de pie?") !== "partir" || temaDepto("¿y si pongo más pie?") !== "simular") F("1 · el pie de partida y la simulación del pie se confunden");
+    const sug = sugerenciasDepto({ veredicto: "COMPRAR" });
+    if (sug[1] !== SUGERENCIA_PIE || sug.includes("¿Cuánto me queda al mes?")) F(`1 · las sugerencias no llevan «${SUGERENCIA_PIE}» en lugar de «¿Cuánto me queda al mes?» (${sug.join(" · ")})`);
+    // Sin el motor (el §1 no lo pasa), la simulación lo dice: nunca la frase provisoria ni una cifra.
+    if (turno(estadoInicial({ cuenta: true }), armar(0), "¿y a 20 años?").texto !== SIM_COPY.sinMotor) F("1 · sin motor, la simulación no dice que no puede");
 
     // ── §2 EL CENTINELA ──
     const OTRO = "99999999-8888-4777-8666-555555555555", YO = "12121212-3434-4565-8787-909090909090";
@@ -216,15 +237,18 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const iDepto = rutaSrc.indexOf("if (b.depto !== undefined)"), iLector = rutaSrc.indexOf("const escrita"), iAcceso = rutaSrc.indexOf("!acceso.prueba");
     if (iDepto < 0 || iLector < 0 || iDepto > iLector) F("4 · el modo depto no corre antes del lector y del modelo en la ruta");
     if (iAcceso < 0 || iAcceso > iDepto) F("4 · el modo depto no está detrás del interruptor del chat (404 a los demás)");
+    // Parte 2: la ÚNICA llamada al modelo del modo depto es el lector de la simulación (Haiku, ficha cerrada), detrás del tope de costo.
     const bloque = rutaSrc.slice(iDepto, rutaSrc.indexOf("let ctx;", iDepto));
-    if (/leerFrase|contestarDuda|new Anthropic|topeCosto/.test(bloque)) F("4 · el bloque del modo depto llama al lector o al modelo");
-    for (const f of ["depto-abierto.ts", "responder.ts", "datos-servidor.ts", "barra-servidor.ts"]) {
+    if (/leerFrase|contestarDuda/.test(bloque)) F("4 · el bloque del modo depto llama al lector del mapa o al modelo de las dudas");
+    if ((bloque.match(/new Anthropic\(/g) ?? []).length !== 1 || !/lecturaSim = await leerSimulacion\(\{ cliente: new Anthropic\(/.test(bloque)) F("4 · el modo depto llama al modelo por otro lado que el lector de la simulación");
+    for (const f of ["depto-abierto.ts", "responder.ts", "datos-servidor.ts", "barra-servidor.ts", "simular.ts", "motor-sim.ts", "prompt-sim.ts"]) {
       const src = leer(`src/lib/franco-conversa/depto/${f}`);
       if (/@anthropic-ai|\/lector"|turno-duda|fetch\(/.test(src)) F(`4 · depto/${f} importa el SDK, el lector o hace pedidos a la red`);
     }
 
     // ── §5 LA VOZ ──
-    for (const t of [...todos, SALUDO_DEPTO, FUERA_DE_ALCANCE]) {
+    todos.push(...(await runFrancoDeptoSim(F)));
+    for (const t of [...todos, SALUDO_DEPTO, FUERA_COMPLETO]) {
       if (/cap rate/i.test(t)) F(`5 · «cap rate» en una respuesta: «${t}»`);
       if (/\bdale\b/i.test(t)) F(`5 · «Dale» en una respuesta: «${t}»`);
       const p = palabraProhibida(t);
@@ -242,6 +266,10 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const css = leer("src/components/franco/barra-depto.css"), barra = leer("src/components/franco/BarraDepto.tsx");
     if (!/body\.fd-con-barra \{ padding-bottom: var\(--fd-reserva/.test(css) || !/--fd-reserva", `\$\{el\.offsetHeight \+ a \+ 12\}px`/.test(barra)) F("6 · la página no reserva abajo el alto de la barra (taparía el botón principal o el de WhatsApp)");
     if (!/SELECTOR_ACCION_FIJA = "\.iv2-det-accion"/.test(barra) || !/bottom: var\(--fd-abajo/.test(css)) F("6 · la barra no va encima de la acción fija de los detalles desde Invierte");
+    // La ventana abierta cabe ENTERA sobre el aviso de cookies (revisión visual de la parte 2: a 1280 × 610 la cabecera, con la ✕,
+    // quedaba 25 px sobre el borde de arriba) y el hilo se queda abajo mientras la respuesta crece (la pregunta no queda bajo sus botones).
+    if (!/\.fd-barra \{[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 24px\);/.test(css) || !/@media \(min-width: 1024px\) \{\s*\.fd-barra \{[^}]*bottom: calc\(var\(--fd-abajo, 0px\) \+ 24px\);[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 48px\);/.test(css)) F("6 · la barra abierta no descuenta el aviso de cookies de su alto (se corta arriba)");
+    if (!/const ro = new ResizeObserver\(bajar\);\s*ro\.observe\(h\);\s*for \(const c of Array\.from\(h\.children\)\) ro\.observe\(c\);/.test(barra) || !/const bajar = \(\) => \{ h\.scrollTop = h\.scrollHeight; \};/.test(barra)) F("6 · el hilo no se queda abajo mientras la respuesta crece (la pregunta queda bajo sus botones)");
     if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
     for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-marca", /\.fd-marca \{[^}]*min-height: 44px/], [".fd-cerrar", /\.fd-cerrar \{[^}]*height: 44px/], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
     if (/font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("6 · la barra usa otra letra que Inter");
