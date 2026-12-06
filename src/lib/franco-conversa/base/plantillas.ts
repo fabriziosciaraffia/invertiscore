@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { CAPACIDADES } from "./sugerencias";
+import { precioTxt } from "./comandos";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type D = Record<string, any>;
@@ -31,7 +32,7 @@ export const PREGUNTA_PUERTAS = "¿Quieres verlo primero, o invertir en este con
 export const EXPLICA_INVERTIR = "Yo gestiono la compra para que cierres en las mejores condiciones.";
 /** El filtro en el conteo: los dormitorios (si `conDorm`), «que se pagan solos» y el precio máximo. */
 const filtroConteo = (d: D, conDorm: boolean): string =>
-  `${conDorm && d.dorm ? ` ${d.dorm}` : ""}${d.solos ? (conDorm ? (d.n === 1 ? " que se paga solo" : " que se pagan solos") : (d.n === 1 ? " y se paga solo" : " y se pagan solos")) : ""}${d.rindeMin ? `${conDorm || !d.solos ? (d.n === 1 ? " que rinde" : " que rinden") : (d.n === 1 ? " y rinde" : " y rinden")} más de ${String(d.rindeMin).replace(".", ",")} %` : ""}${d.maxUF ? ` bajo UF ${miles(d.maxUF)}` : ""}`;
+  `${conDorm && d.dorm ? ` ${d.dorm}` : ""}${d.solos ? (conDorm ? (d.n === 1 ? " que se paga solo" : " que se pagan solos") : (d.n === 1 ? " y se paga solo" : " y se pagan solos")) : ""}${d.rindeMin ? `${conDorm || !d.solos ? (d.n === 1 ? " que rinde" : " que rinden") : (d.n === 1 ? " y rinde" : " y rinden")} más de ${String(d.rindeMin).replace(".", ",")} %` : ""}${precioTxt({ minUF: (d.minUF as number | null) ?? undefined, maxUF: (d.maxUF as number | null) ?? undefined })}`;
 const conv = (n: number) => (n === 1 ? "conviene 1" : `convienen ${miles(n)}`);
 const losMuestro = (n: number) => (n === 1 ? "¿Te lo muestro?" : "¿Te los muestro?");
 /** «que se pagan solos» → «que se paga solo» cuando es uno. */
@@ -88,6 +89,8 @@ export const PLANTILLAS = {
   /** Repitió una cifra que Franco acaba de decir (Familia 4): un acuse, el perfil no cambia. */
   acuse_eco: p(false, (d) => `Así es, cerca de ${d.valor}.`),
   // Una o varias correcciones del turno (items), o una sola con dato y valor (la confirmación de un dato que contradice).
+  /** Un dato que no es el que Franco preguntó (07-dic-2026): se dice, y la pregunta pendiente sigue. */
+  acuse_fuera_turno: p(false, (d) => `Anoto ${lista(corregidos(d).map((x) => `${x.v} como ${x.n}`))}.`),
   acuse_corrige: p(false, (d) => `Corrijo ${lista(corregidos(d).map((x) => `${x.n}: ${x.v}`))}.`, (d) => `Listo, cambio ${lista(corregidos(d).map((x) => `${x.n} a ${x.v}`))}.`),
 
   // ── Pedir un dato (modo libre) ──
@@ -236,7 +239,7 @@ export const PLANTILLAS = {
   /** «¿Por qué esos?» con los 3 ofrecidos y todavía sin mostrar: el porqué, y la misma pregunta. */
   explica_tres_antes: p(true, (d) => `Porque de los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"} son los que yo miraría primero: ${lista(d.razones)}, para que compares. ¿Te los muestro?`),
   tres: p(true, (d) => `${d.total ? `Estos son 3 de los ${miles(d.total)}` : "Estos son"}${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
-  tres_rinde: p(true, (d) => `Estos son los 3 que más rinden por arriendo ${d.donde}${d.pcts?.length ? ` (${lista(d.pcts.map((x: number) => pct(x)))} al año, antes de gastos)` : ""}, sin contar los de más de ${pct(d.tope)}, que suelen tener un arriendo dudoso.${d.sinTope ? " Todavía no sé cuáles te alcanzan: para eso necesito tu renta y tu pie." : ""} Toca uno para verlo, o pregúntame por cualquiera.`),
+  tres_rinde: p(true, (d) => `Estos son los 3 que más rinden por arriendo ${d.donde}${d.pcts?.length ? ` (${lista(d.pcts.map((x: number) => pct(x)))} al año, antes de gastos)` : ""}, sin contar los de más de ${pct(d.tope)}, que suelen tener un arriendo dudoso.${d.sinTope ? " Todavía no sé cuáles te alcanzan: para eso necesito tu renta y tu pie." : " Toca uno para verlo, o pregúntame por cualquiera."}`),
   tres_sin_tope: p(true, (d) => `Estos son 3 de los que convienen, sin saber aún cuáles te alcanzan${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
   /** «¿Por qué ese?» (puntos 1 y 2 del 04-dic-2026): lo explica el código con la razón de la propuesta. La pregunta abierta sigue. */
   explica_uno: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, ${d.ref}` : cap(d.ref)} ${lista(d.razones)}.${d.sinCifra ? " La cifra la ves al crear tu cuenta." : ""}${d.cierre ? ` ${d.cierre}` : ""}`),
@@ -284,6 +287,8 @@ export const PLANTILLAS = {
     : d.motivo === "ver" ? "Sin cuenta no puedo abrirte ese depto. ¿La creamos o sigues mirando?"
     : "Sin cuenta no puedo guardar tu perfil ni avisarte. ¿La creamos o sigues mirando?")),
   despedida: p(true, () => "Cuando quieras, aquí estoy."),
+  /** «No me interesa ninguno» tras los 3 (07-dic-2026): el no se anota y la puerta queda abierta, sin insistir. */
+  ninguno_tres: p(true, () => "Anotado, ninguno de estos. Cuando quieras, buscamos otros."),
 
   // ── Avanzar con un depto ──
   // La hoja de la firma (lámina B) dice el resto: aquí, una línea.
@@ -292,7 +297,7 @@ export const PLANTILLAS = {
   // Firmó (lámina B): una línea, con lo que pasó con Mis deptos. Los detalles del depto se abren solos y sin costo.
   listo_mis_deptos: p(true, (d) => d.sumado === "maximo" ? `Listo, firmaste. Ya tienes el máximo de deptos en Mis deptos: para sumar ${d.ref ?? "este"}, deja uno desde ahí.` : d.sumado === "fuera" ? `Listo, firmaste; ${d.ref ?? "este depto"} queda sobre lo que te alcanza, así que no lo sumé a Mis deptos. Sus detalles se están abriendo, sin costo.` : d.sumado === "otro" ? "Listo, firmaste la orden. Los detalles del depto se están abriendo, sin costo." : `Listo, ${d.ref ?? "el depto"} quedó en Mis deptos. Sus detalles se están abriendo, sin costo.`),
   // ── Montos (Familia 4, 04-dic-2026): un monto sin etiqueta no pisa un dato ya dado sin preguntar ──
-  confirmar_rango: p(true, (d) => (d.clave === "pie" ? `¿Son UF ${miles(Number(d.valor))} para el pie?` : `¿Son $${miles(Number(d.valor))} al mes, líquido?`)),
+  confirmar_rango: p(true, (d) => (d.clave === "pie" ? `¿Son UF ${miles(Number(d.valor))} para el pie?` : d.clave === "deudas" ? `¿Esos $${miles(Number(d.valor))} son lo que pagas al mes en deudas o lo que debes en total?` : `¿Son $${miles(Number(d.valor))} al mes, líquido?`)),
   confirmar_dato: p(true, (d) => `Entiendo ${d.valor} como tu ${d.dato}, ¿es así?`),
   confirmar_no: p(false, (d) => `Bueno, dejo tu ${d.dato} en ${d.valor}.`),
   /** Con preaprobación basta el monto (Familia 2): el pie que necesita para llegar al precio que le permite, y si lo tiene. */
@@ -397,7 +402,7 @@ export const terminaConPaso = (parte: Parte | undefined): boolean => !!parte && 
  *  conversación —el tope, el lugar y el filtro—, nunca el bloque vacío. Si no dio nada, devuelve "" y la hoja no dibuja el bloque. */
 export function resumenDeConversacion(e: {
   tope: { uf: number } | null;
-  mirando: { lugar: { tipo: "estacion" | "comuna"; nombre: string } | null; filtro: { dormitorios?: number[]; solos?: boolean; maxUF?: number } };
+  mirando: { lugar: { tipo: "estacion" | "comuna"; nombre: string } | null; filtro: { dormitorios?: number[]; solos?: boolean; minUF?: number; maxUF?: number } };
 }): string {
   const l = e.mirando.lugar, f = e.mirando.filtro;
   const dorm = f.dormitorios?.length ? f.dormitorios.map((d) => (d === 0 ? "estudio" : d >= 4 ? "4 o más" : String(d))).join(" o ") : null;

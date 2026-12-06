@@ -1,0 +1,85 @@
+{
+ "id": "P41",
+ "titulo": "Mínimo y máximo de precio (pasada de Fabrizio, 06-dic-2026: «solo los de más de UF 1.980» se leía como tope máximo). Más de, sobre, desde, mínimo es el piso; menos de, hasta, bajo, máximo es el techo; «entre X y Y», los dos",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "bajo 2.300 UF"
+   },
+   "espera": {
+    "estado": {
+     "mirando.filtro.maxUF": 2300
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "solo los de más de UF 1.980"
+   },
+   "espera": {
+    "no": [
+     "acuse_corrige"
+    ],
+    "estado": {
+     "mirando.filtro.minUF": 1980,
+     "mirando.filtro.maxUF": 2300
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "mejor entre 2.000 y 3.000 UF"
+   },
+   "espera": {
+    "no": [
+     "acuse_corrige"
+    ],
+    "estado": {
+     "mirando.filtro.minUF": 2000,
+     "mirando.filtro.maxUF": 3000
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "sobre UF 3.500"
+   },
+   "espera": {
+    "estado": {
+     "mirando.filtro.minUF": 3500,
+     "mirando.filtro.maxUF": null
+    }
+   }
+  }
+ ]
+}

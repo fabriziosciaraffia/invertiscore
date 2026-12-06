@@ -1,0 +1,110 @@
+{
+ "id": "P45",
+ "titulo": "Todo Santiago (pasada de Fabrizio en Chrome, 06-dic-2026): «muéstrame los 3 que más rinden en todo Santiago» volvía al mapa entero sin mostrar los 3; «en toda la ciudad» funcionaba. «Todo Santiago», «Santiago entero» y «Santiago completo» son toda la ciudad para ese pedido",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "muestrame los 3 que mas rinden en todo Santiago"
+   },
+   "espera": {
+    "acciones": [
+     "volver",
+     "tres"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    },
+    "texto": [
+     "en toda la ciudad"
+    ],
+    "no": [
+     "volver_mapa"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "los 3 que más rinden en Santiago entero"
+   },
+   "espera": {
+    "acciones": [
+     "volver",
+     "tres"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    },
+    "texto": [
+     "en toda la ciudad"
+    ],
+    "no": [
+     "volver_mapa"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "los 3 que más rinden de Santiago completo"
+   },
+   "espera": {
+    "acciones": [
+     "volver",
+     "tres"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    },
+    "texto": [
+     "en toda la ciudad"
+    ],
+    "no": [
+     "volver_mapa"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "los 3 que más rinden en toda la ciudad"
+   },
+   "espera": {
+    "acciones": [
+     "volver",
+     "tres"
+    ],
+    "estado": {
+     "mirando.lugar": null
+    },
+    "texto": [
+     "en toda la ciudad"
+    ],
+    "no": [
+     "volver_mapa"
+    ]
+   }
+  }
+ ]
+}

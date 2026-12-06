@@ -17,7 +17,7 @@ import type { DatosComunas } from "@/lib/explorar/capas-referencia";
 import { capRate, CAP_RATE_MAX_MEDIANAS, distanciaM } from "@/lib/asesoria/tres";
 import type { Candidato, PlazoMascara } from "@/lib/asesoria/aporte";
 import capa from "../../../../public/explorar/capa-comunas.v1.json";
-import { MAX_IDS_COMANDO, type Comando, type FiltroZona, type LugarVista } from "./comandos";
+import { MAX_IDS_COMANDO, precioTxt, type Comando, type FiltroZona, type LugarVista } from "./comandos";
 
 /** «Cerca de una estación» = a menos de 1 km, lo mismo que «Cerca del metro» del chat. */
 export const RADIO_ESTACION_M = METRO_MAX_M;
@@ -43,7 +43,6 @@ export const CIUDADES_FUERA = ["Arica", "Iquique", "Alto Hospicio", "Antofagasta
 export const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim();
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const contiene = (q: string, n: string) => new RegExp(`(^|[^a-z0-9])${escapar(n)}($|[^a-z0-9])`).test(q);
-const HABLA_DE_METRO = /(^|[^a-z0-9])(metro|estacion|linea|l\d)($|[^a-z0-9])/;
 
 export type Lugar =
   | { tipo: "estacion"; nombre: string; lat: number; lng: number; operando: boolean }
@@ -127,11 +126,14 @@ export function buscarLugar(texto: string): BusquedaLugar | null {
   if (q.length < 2) return null;
   const comuna = COMUNAS.comunas.filter((c) => contiene(q, normal(c.n))).sort((a, b) => b.n.length - a.n.length)[0] ?? null;
   const estacion = ESTACIONES.filter((e) => contiene(q, normal(e.nombre))).sort((a, b) => b.nombre.length - a.nombre.length)[0] ?? null;
-  const resto = (n: string) => q.replace(new RegExp(`(^|[^a-z0-9])${escapar(normal(n))}($|[^a-z0-9])`), " ");
   if (estacion && comuna) {
     if (normal(estacion.nombre).length > normal(comuna.n).length && normal(estacion.nombre).includes(normal(comuna.n))) return { lugar: lugarEstacion(estacion) };
     if (normal(comuna.n).length > normal(estacion.nombre).length) return { lugar: lugarComuna(comuna) };
-    return HABLA_DE_METRO.test(resto(estacion.nombre)) ? { lugar: lugarEstacion(estacion) } : { lugar: lugarComuna(comuna) };
+    // COMUNA O ESTACIÓN (07-dic-2026, pasada de Fabrizio): «en ñuñoa cerca del metro» se leía como la estación Ñuñoa y ofrecía Irarrázaval.
+    // Con un nombre que es las dos cosas, es la estación solo con «metro X» o «estación X»; «en X» y «en X cerca del metro» son la comuna
+    // (la frase con el metro suma el filtro de cerca de cualquier metro, en clasificar).
+    const ne = escapar(normal(estacion.nombre));
+    return new RegExp(`(^|[^a-z0-9])(metro|estacion|linea \\d+|l\\d)( de| del)?( metro)? ${ne}($|[^a-z0-9])`).test(q) ? { lugar: lugarEstacion(estacion) } : { lugar: lugarComuna(comuna) };
   }
   if (comuna) return { lugar: lugarComuna(comuna) };
   if (estacion) return { lugar: lugarEstacion(estacion) };
@@ -149,7 +151,8 @@ export function santiagoDe(texto: string): "ciudad" | "comuna" | "duda" | null {
   const q = normal(texto ?? "").replace(/santiago bueras/g, " ");
   if (!/\b(santiago|stgo)\b/.test(q)) return null;
   if (/\b(santiago|stgo) centro\b|\bcentro de (santiago|stgo)\b|\bcomuna de (santiago|stgo)\b|\b(santiago|stgo) comuna\b/.test(q)) return "comuna";
-  if (/\b(todo|todos|toda|todas)\b|\bentero\b|\bgran (santiago|stgo)\b|\bla ciudad\b/.test(q)) return "ciudad";
+  // «Santiago completo» (07-dic-2026, pasada de Fabrizio) también es toda la ciudad.
+  if (/\b(todo|todos|toda|todas)\b|\bentero\b|\bentera\b|\bcomplet[oa]\b|\bgran (santiago|stgo)\b|\bla ciudad\b/.test(q)) return "ciudad";
   return "duda";
 }
 
@@ -179,9 +182,11 @@ export const dormDe = (c: Pick<Candidato, "dormitorios">) => Math.min(Math.max(0
 export function medirZona(universo: readonly Candidato[], lugar: Lugar | null, perfil: PerfilZona | null, filtro: FiltroZona, uf: number): Zona {
   const plazo = perfil?.plazo ?? 30;
   const pasa = (c: Candidato) => (!filtro.dormitorios?.length || filtro.dormitorios.includes(dormDe(c)))
+    && (filtro.minUF == null || c.precioUF >= filtro.minUF)
     && (filtro.maxUF == null || c.precioUF <= filtro.maxUF)
     && (!filtro.solos || (c.flujo[plazo] ?? -1) >= 0)
-    && (filtro.rindeMin == null || (capRate(c, uf) ?? -1) * 100 > filtro.rindeMin);
+    && (filtro.rindeMin == null || (capRate(c, uf) ?? -1) * 100 > filtro.rindeMin)
+    && (!filtro.cercaMetro || metroCercano(c.lat, c.lng) != null);
   const enZona = universo.filter((c) => (!lugar || enLugar(c, lugar)) && pasa(c));
   const alcanzan = perfil ? enZona.filter((c) => c.comprar[perfil.plazo] && c.precioUF <= perfil.topeUF) : null;
   const mostrados = alcanzan ?? enZona;
@@ -261,9 +266,9 @@ export const DORM_TXT = (d: number, n = 2) => (d === 0 ? (n === 1 ? "estudio" : 
 /** «cerca de Manuel Montt», «en Providencia», con el filtro adelante: «de 2 dormitorios cerca de Manquehue». */
 export function etiquetaZona(l: Lugar | null, f: FiltroZona): string {
   const dorm = f.dormitorios?.length === 1 ? `de ${DORM_TXT(f.dormitorios[0], 1)} ` : f.dormitorios?.length ? `de ${f.dormitorios.map((d) => DORM_TXT(d, 1).replace(/ dormitorios?$/, "")).join(" o ")} dormitorios ` : "";
-  const donde = !l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre}`;
+  const donde = (!l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre}`) + (f.cercaMetro && l?.tipo !== "estacion" ? " cerca del metro" : "");
   const solos = f.solos ? " que se pagan solos" : "";
-  const max = f.maxUF != null ? ` bajo UF ${miles(f.maxUF)}` : "";
+  const max = precioTxt(f);
   const rinde = f.rindeMin != null ? ` que rinden más de ${String(f.rindeMin).replace(".", ",")} % en bruto` : "";
   return `${dorm}${donde}${solos}${rinde}${max}`.replace(/\s+/g, " ").trim();
 }

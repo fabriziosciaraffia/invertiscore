@@ -1,0 +1,58 @@
+{
+ "id": "P44",
+ "titulo": "Comuna o estación (pasada de Fabrizio en Chrome, 06-dic-2026): «en ñuñoa cerca del metro, 2 dormitorios» se leía como la estación Ñuñoa y ofrecía Irarrázaval. «En X» y «en X cerca del metro» son la comuna (con el filtro de cerca de cualquier metro); la estación, solo con «metro X» o «estación X»",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "en ñuñoa cerca del metro, 2 dormitorios"
+   },
+   "espera": {
+    "estado": {
+     "mirando.lugar.tipo": "comuna",
+     "mirando.lugar.nombre": "Ñuñoa",
+     "mirando.filtro.cercaMetro": true
+    },
+    "texto": [
+     "Ñuñoa cerca del metro hay"
+    ],
+    "no_texto": [
+     "Irarrázaval",
+     "cerca de Ñuñoa"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "y en San Miguel"
+   },
+   "espera": {
+    "estado": {
+     "mirando.lugar.tipo": "comuna",
+     "mirando.lugar.nombre": "San Miguel"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "muéstrame cerca del metro La Cisterna"
+   },
+   "espera": {
+    "estado": {
+     "mirando.lugar.tipo": "estacion",
+     "mirando.lugar.nombre": "La Cisterna"
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "mejor la estación Quinta Normal"
+   },
+   "espera": {
+    "estado": {
+     "mirando.lugar.tipo": "estacion",
+     "mirando.lugar.nombre": "Quinta Normal"
+    }
+   }
+  }
+ ]
+}

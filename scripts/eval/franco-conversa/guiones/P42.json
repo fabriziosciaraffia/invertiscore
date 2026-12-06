@@ -1,0 +1,75 @@
+{
+ "id": "P42",
+ "titulo": "Un número fuera de turno (pasada de Fabrizio en Chrome, 06-dic-2026): a «¿Qué edad tienes?», «25000000» quedaba como pie sin decirlo y el pie no se volvía a pedir. Se dice («Anoto $25.000.000 como pie») y la pregunta pendiente sigue",
+ "turnos": [
+  {
+   "hace": {
+    "empezar": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:experiencia:primera"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:tipoRenta:contrato"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "2.400.000"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "25000000",
+    "ficha": {
+     "intencion": "da_datos",
+     "datos": [
+      {
+       "clave": "pie",
+       "valor": 25000000,
+       "unidad": "pesos"
+      }
+     ]
+    }
+   },
+   "espera": {
+    "partes": [
+     "acuse_fuera_turno",
+     "guion"
+    ],
+    "campo": "edad",
+    "texto": [
+     "Anoto $25.000.000 como pie.",
+     "¿Qué edad tienes?"
+    ]
+   }
+  },
+  {
+   "hace": {
+    "dice": "38"
+   },
+   "espera": {
+    "estado": {
+     "perfil.edad.valor": 38
+    },
+    "no": [
+     "acuse_fuera_turno"
+    ]
+   }
+  }
+ ]
+}

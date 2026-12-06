@@ -49,7 +49,7 @@ import { plazoDeEdad } from "../../../src/lib/asesoria/capacidad";
 import { PLUSVALIA_PROYECCION_ANUAL } from "../../../src/lib/plusvalia-proyeccion";
 import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_FRASES, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
 import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LARGO, recorteDuda, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
-import { clasificar, TRES_RINDE } from "../../../src/lib/franco-conversa/base/clasificar";
+import { clasificar, leerRangoPrecio, TRES_RINDE } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { ESQUEMA_FICHA, MODELO_LECTOR, REGLAS_LECTOR, paramsLector } from "../../../src/lib/franco-conversa/base/prompt-lector";
@@ -158,11 +158,14 @@ const ids = (d: Decision) => d.partes.map((x) => x.p);
 export const textoDecision = (d: Decision, turno: number) => d.partes.map((x) => textoDe(x, turno)).join(" ");
 
 export interface PasoCorrido { hace: Record<string, unknown>; antes: EstadoConversacion; despues: EstadoConversacion; decision: Decision; texto: string }
+const FICHA_VACIA: Ficha = { intencion: "otra", datos: [], tipo_renta: null, compra: null, corrige: [], lugar: null, dormitorios: null, depto: null, eco: false, al_contado: false, pregunta: null };
 export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
   let e = estadoInicial();
   const out: PasoCorrido[] = [];
   for (const t of g.turnos) {
-    const r = decidir(e, evento(t.hace, e), ctx);
+    // `ficha` (06-dic-2026): lo que el lector del modelo vio en esa frase, para los guiones de lo que en producción entra por la ficha.
+    const fichaT = t.hace.ficha ? { ...FICHA_VACIA, ...(t.hace.ficha as Partial<Ficha>) } : null;
+    const r = decidir(e, evento(t.hace, e), fichaT ? { ...ctx, ficha: fichaT } : ctx);
     out.push({ hace: t.hace, antes: e, despues: r.estado, decision: r.decision, texto: textoDecision(r.decision, r.estado.turno) });
     e = r.estado;
   }
@@ -174,7 +177,7 @@ export function correr(g: Guion, ctx: Ctx): PasoCorrido[] {
 // `mapa_libre` y `puerta_datos` entregan el mapa; «¿Cuánto me alcanza?» va como sugerencia.
 // ⚠ ACTA 06-dic-2026 (punto 1): sin a quién recomendar, «¿Cuál me recomiendas?» no se ofrece; `toca_punto` y `sin_recomendado` terminan
 // en «Toca cualquier punto del mapa…», que entrega el mapa igual que `donde_mapa`.
-const ENTREGAS = new Set(["toca_punto", "sin_recomendado", "tres", "tres_sin_tope", "explica_tres", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "seguir_mirando", "despedida", "mapa_libre", "puerta_datos"]);
+const ENTREGAS = new Set(["toca_punto", "sin_recomendado", "tres", "tres_sin_tope", "explica_tres", "donde_mapa", "hoja_cuenta", "avanzar_usado", "listo_mis_deptos", "nuevos_mostrados", "unidades", "puerta_propuesta", "seguir_mirando", "despedida", "ninguno_tres", "mapa_libre", "puerta_datos"]);
 /** «1» con el verbo en plural (punto 6): «te alcanzan 1», «hay 1 que convienen», «quedan 1», «convienen 1». */
 export const PLURAL_CON_UNO = /\b(te alcanzan|convienen|quedan|rinden) 1\b|\b1 que (convienen|te alcanzan|rinden)\b/i;
 
@@ -333,7 +336,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 44 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 85 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -374,8 +377,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n, donde, dicho: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · ${k} con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 79) F(`§2 · hay ${gs.length} guiones; son 79 (si sumas uno, súmalo acá y en el encabezado)`);
-    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34", "K35"];
+    if (gs.length !== 85) F(`§2 · hay ${gs.length} guiones; son 85 (si sumas uno, súmalo acá y en el encabezado)`);
+    const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34", "K35", "P41", "P42", "P43", "P44", "P45", "P46"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
     const transcripcion: string[] = [];
@@ -964,6 +967,28 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const c11a = lee(t11a, fi({ intencion: "corrige", datos: [{ clave: "renta", valor: 4_500_000, unidad: "pesos" }, { clave: "edad", valor: 36, unidad: "años" }], corrige: ["renta", "edad"] }), e11a);
       if (c11a.datos.renta !== 4_500_000 || c11a.datos.edad !== 36 || !c11a.corrige?.includes("renta") || c11a.confirmar) F("§11 · la ficha no manda en los datos (o no corrige lo que la persona dice que corrige)");
       if (Object.keys(lee("ya po, me tienes con 5 años y 679 mil de renta", fi({ intencion: "pregunta", pregunta: "¿por qué tengo esos datos?" }), e11a).datos).length) F("§11 · un monto que la ficha no da como dato sigue entrando por las reglas");
+      // 11a-bis · MÍNIMO Y MÁXIMO (07-dic-2026, pasada de Fabrizio): «solo los de más de UF 1.980» se leía como tope. Las reglas leen el piso,
+      // el techo y el rango, y mandan sobre el «tope_precio» de la ficha (el lector no conoce el piso).
+      const rango = (t: string) => JSON.stringify(leerRangoPrecio(t, t.toLowerCase()));
+      const casosRango: Array<[string, string]> = [
+        ["solo los de más de UF 1.980", '{"minUF":1980}'], ["sobre 2.500 UF", '{"minUF":2500}'], ["desde UF 3.000", '{"minUF":3000}'], ["mínimo UF 2.000", '{"minUF":2000}'],
+        ["hasta UF 4.000", '{"maxUF":4000}'], ["bajo 2.300 UF", '{"maxUF":2300}'], ["menos de 3.000 uf", '{"maxUF":3000}'], ["máximo UF 5.000", '{"maxUF":5000}'],
+        ["entre UF 1.980 y UF 2.000", '{"minUF":1980,"maxUF":2000}'], ["que rindan más de 5%", "null"], ["más de 2 dormitorios", "null"],
+      ];
+      for (const [t, esp] of casosRango) if (rango(t) !== esp) F(`§11 · «${t}» se lee como ${rango(t)}, no ${esp}`);
+      const cPiso = lee("solo los de más de UF 1.980", fi({ intencion: "pide_ver", datos: [{ clave: "tope_precio", valor: 1980, unidad: "uf" }] }), conPerfil({ renta: 2_000_000 }));
+      if (cPiso.filtro?.minUF !== 1980 || cPiso.filtro?.maxUF != null) F("§11 · «más de UF 1.980» con la ficha que lo llama tope queda como máximo");
+      if (clasificar("entre 2.000 y 3.000 UF", estadoInicial(), UF).filtro?.maxUF !== 3000) F("§11 · «entre 2.000 y 3.000 UF» se parte en dos y el segundo monto se pierde");
+      // 11a-ter · COMUNA O ESTACIÓN (07-dic-2026, pasada de Fabrizio): con un nombre que es las dos cosas, «en X» y «en X cerca del metro»
+      // son la comuna (la segunda, con el filtro de cerca de cualquier metro); la estación, solo con «metro X» o «estación X».
+      for (const n of ["Ñuñoa", "La Cisterna", "San Miguel", "Quinta Normal", "Macul", "San Joaquín", "Pudahuel", "Cerrillos", "Conchalí"]) {
+        const lc = buscarLugar(`en ${n}`)?.lugar, lm = buscarLugar(`en ${n} cerca del metro`)?.lugar, le = buscarLugar(`metro ${n}`)?.lugar, ls = buscarLugar(`la estación ${n}`)?.lugar;
+        if (lc?.tipo !== "comuna" || lm?.tipo !== "comuna" || le?.tipo !== "estacion" || ls?.tipo !== "estacion") F(`§11 · «${n}» no distingue la comuna de la estación (en: ${lc?.tipo}, cerca del metro: ${lm?.tipo}, metro: ${le?.tipo}, estación: ${ls?.tipo})`);
+      }
+      if (!clasificar("en ñuñoa, cerca del metro", estadoInicial(), UF).filtro?.cercaMetro || clasificar("en ñuñoa", estadoInicial(), UF).filtro?.cercaMetro) F("§11 · «en Ñuñoa cerca del metro» no suma el filtro de metro (o «en Ñuñoa» lo suma)");
+      const uMetro = [ctx.universo[0], { ...ctx.universo[0], id: "lejos-del-metro", lat: -33.70, lng: -70.95 }];
+      const zTodos = medirZona(uMetro, null, null, {}, UF), zMetro = medirZona(uMetro, null, null, { cercaMetro: true }, UF);
+      if (!(zMetro.convienen > 0 && zMetro.convienen < zTodos.convienen) || zMetro.mostrados.some((c) => metroCercano(c.lat, c.lng) == null)) F(`§11 · el filtro de cerca del metro no filtra (${zMetro.convienen} de ${zTodos.convienen})`);
       // 11b · un dato que contradice uno ya dado, sin decir que corrige: se confirma antes de cambiarlo (también la edad y las deudas).
       const c11b = lee("gano 2.500.000", fi({ intencion: "da_datos", datos: [{ clave: "renta", valor: 2_500_000, unidad: "pesos" }] }), conPerfil({ renta: 2_200_000, pie: 700 }, { ultimoDato: "pie" }));
       if (c11b.confirmar?.clave !== "renta" || c11b.confirmar.valor !== 2_500_000 || c11b.datos.renta != null) F("§11 · un dato que contradice otro ya dado cambia sin confirmar");
@@ -1998,7 +2023,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 79 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 85 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

@@ -20,7 +20,7 @@ import type { Candidato } from "@/lib/asesoria/aporte";
 import { capRate, elegirTres, RINDE_MAX_TRES_POR_DEFECTO, type PorQue } from "@/lib/asesoria/tres";
 import { metroCercano } from "@/lib/explorar/lugar";
 import { cuota, piePctDe, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
-import type { Comando, FiltroZona } from "./comandos";
+import { rangoCoherente, type Comando, type FiltroZona } from "./comandos";
 import { clasificar, type Clasificacion, type CriterioTres, type TemaDepto } from "./clasificar";
 import { clasificacionDeFicha } from "./lectura";
 import type { Ficha } from "./ficha";
@@ -67,7 +67,7 @@ export class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado"]);
+const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -116,7 +116,7 @@ const verZona = (e: EstadoConversacion, ctx: Ctx, lugar = e.mirando.lugar, filtr
 const hayVista = (e: EstadoConversacion) => e.mirando.lugar != null || Object.keys(e.mirando.filtro).length > 0;
 const filtroTxt = (f: FiltroZona) => etiquetaZona(null, f).replace(/ ?en todo el mapa ?/, " ").replace(/\s+/g, " ").trim();
 /** El filtro que va en el conteo de la zona: «de 2 dormitorios», que se pagan solos, bajo UF X. */
-const filtroDelConteo = (f: FiltroZona) => ({ dorm: f.dormitorios?.length ? etiquetaZona(null, { dormitorios: f.dormitorios }).replace(/ ?en todo el mapa ?/, "").trim() : null, solos: !!f.solos, maxUF: f.maxUF ?? null, rindeMin: f.rindeMin ?? null });
+const filtroDelConteo = (f: FiltroZona) => ({ dorm: f.dormitorios?.length ? etiquetaZona(null, { dormitorios: f.dormitorios }).replace(/ ?en todo el mapa ?/, "").trim() : null, solos: !!f.solos, minUF: f.minUF ?? null, maxUF: f.maxUF ?? null, rindeMin: f.rindeMin ?? null });
 const subir = (e: EstadoConversacion, p: Peldano) => { e.peldano = p; if (p > e.peldanoMax) e.peldanoMax = p; };
 function abrir(e: EstadoConversacion, b: B, pa: PreguntaAbierta | null, opciones: Opcion[] = [], campo: ClaveDato | null = null) {
   e.preguntaAbierta = pa; b.opciones = opciones; b.campo = campo;
@@ -164,7 +164,7 @@ function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasific
   }
   subir(e, Math.max(2, e.peldano) as Peldano);
   b.acciones.push(comandoMostrar(z));
-  const donde = dondeDe(z.lugar);
+  const donde = dondeDe(z.lugar) + (z.filtro.cercaMetro && z.lugar?.tipo !== "estacion" ? " cerca del metro" : "");
   if (o.alternativa) b.di("mostrar_alcanzan_alt", { n: nDe(z) });
   // EL NÚMERO DEL MENSAJE ES EL DEL MAPA (05-dic-2026, encargo de Fabrizio: «cerca de Tobalaba convienen 4» con 3 en el mapa, y «convienen
   // 12» con 0). Con tope, el mapa muestra los que le alcanzan (`comandoMostrar` › `ids`); al preguntar por la zona, Franco decía todos los
@@ -704,8 +704,15 @@ function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
 }
 
 // ── Aplicar lo que dijo ──────────────────────────────────────────────────────
-function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "dicho" | "opcion") {
+function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "dicho" | "opcion", texto = "", uf = 0) {
   const d = c.datos;
+  // NÚMERO FUERA DE TURNO (07-dic-2026, pasada de Fabrizio): a «¿Qué edad tienes?», «25000000» quedaba como pie sin decirlo y el pie no se
+  // volvía a pedir. Un dato que no es el que Franco preguntó no se guarda en silencio: se dice («Anoto $25.000.000 como pie») y la pregunta
+  // pendiente sigue (la repite el paso del guion o el libre, porque ese dato todavía falta).
+  const pk = e.preguntaAbierta?.tipo === "dato" ? e.preguntaAbierta.clave : null;
+  const delTurno: Record<"renta" | "pie" | "edad" | "deudas", number | undefined> = { renta: d.renta, pie: d.pieUF, edad: d.edad, deudas: d.deudasCLP };
+  const fueraDeTurno = pk && pk in delTurno && delTurno[pk as keyof typeof delTurno] == null
+    ? (["renta", "pie", "edad", "deudas"] as const).filter((k) => delTurno[k] != null && !(c.corrige ?? []).includes(k)) : [];
   // Dar la renta o el pie después de «Solo quiero mirar» es pedirlo (06-dic-2026): Franco sigue con lo que falta.
   if (d && (d.renta != null || d.pieUF != null)) e.noAlDato = false;
   const acuses: Array<[IdPlantilla, Record<string, unknown>?]> = [];
@@ -733,6 +740,16 @@ function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "di
   // Un solo acuse por turno: la corrección manda, después el tipo de renta y el pie en UF; «Anotado» una vez.
   const orden: IdPlantilla[] = ["acuse_corrige", "acuse_preaprobado", "acuse_tipo_renta", "acuse_pie_uf", "acuse_monto", "acuse_sin_deudas", "acuse_anotado"];
   acuses.sort((a, x) => orden.indexOf(a[0]) - orden.indexOf(x[0]));
+  if (fueraDeTurno.length && acuses[0]?.[0] !== "acuse_corrige") {
+    const pesosDelTexto = (v: number) => (texto.match(/\d[\d.]*/g) ?? []).map((x) => Number(x.replace(/\./g, ""))).find((n) => n > 0 && Math.abs(n - v) <= v * 0.02);
+    const txt = (k: (typeof fueraDeTurno)[number]): string => {
+      const v = delTurno[k]!;
+      if (k === "pie") { const n = uf > 0 ? pesosDelTexto(v * uf) : undefined; return n ? `$${miles(n)}` : `UF ${miles(v)}`; }
+      return k === "edad" ? `${v} años` : `$${miles(v)}`;
+    };
+    b.di("acuse_fuera_turno", { items: fueraDeTurno.map((k) => ({ v: txt(k), n: k === "deudas" ? "deudas al mes" : k })) });
+    return;
+  }
   if (acuses.length) b.di(acuses[0][0], acuses[0][1]);
 }
 /** Saca el «Anotado» si lo que sigue es la tarjeta (C1: «No tengo» → «Con eso lo afiné…»). */
@@ -746,11 +763,16 @@ function sinAnotadoAntesDeTarjeta(b: B) {
 function irALugar(e: EstadoConversacion, lugar: string | Lugar | null, fuente: "dicho" | "opcion" | "accion"): boolean {
   e.mirando.invertirPendiente = null; // cambió de lugar: el depto que quería ya no es lo que mira
   if (lugar == null) { e.mirando.lugar = null; e.mirando.lugarFuente = fuente; return true; }
-  if (typeof lugar !== "string") { e.mirando.lugar = lugar; e.mirando.lugarFuente = fuente; return true; }
+  if (typeof lugar !== "string") {
+    e.mirando.lugar = lugar; e.mirando.lugarFuente = fuente;
+    if (lugar.tipo === "estacion" && e.mirando.filtro.cercaMetro) { const f = { ...e.mirando.filtro }; delete f.cercaMetro; e.mirando.filtro = f; }
+    return true;
+  }
   const comoEstacion = e.mirando.lugar?.tipo === "estacion" ? buscarLugar(`metro ${lugar}`)?.lugar : null;
   const r = comoEstacion?.tipo === "estacion" && comoEstacion.nombre === lugar ? { lugar: comoEstacion } : buscarLugar(lugar);
   if (!r?.lugar) return false;
   e.mirando.lugar = r.lugar; e.mirando.lugarFuente = fuente;
+  if (r.lugar.tipo === "estacion" && e.mirando.filtro.cercaMetro) { const f = { ...e.mirando.filtro }; delete f.cercaMetro; e.mirando.filtro = f; }
   return true;
 }
 
@@ -820,6 +842,8 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
     abrir(e, b, null);
     // Fuera de rango (punto 9): el sí lo anota y sigue donde iba (guion o libre); el no vuelve a pedir el dato.
     if (pa.rango) {
+      // La deuda que era el total: se pide lo que paga al mes (una vez; no se vuelve a preguntar si es al mes).
+      if (!si && pa.clave === "deudas") { b.di("pedir_deudas_monto"); abrir(e, b, { tipo: "dato", clave: "deudas" }, [], "deudas"); return; }
       if (si) { setDato(e, pa.clave, pa.valor, "dicho"); b.di("acuse_anotado"); }
       const cambio = si ? tarjetaSiCambia(e, b, ctx) : false;
       if (si) sinAnotadoAntesDeTarjeta(b);
@@ -860,6 +884,16 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   pasoLibre(e, b, ctx, false);
 }
 /** R3 + R6b: después de un «no», puerta abierta; si ya vio sus 3 y no tiene cuenta, avisarle (una vez). */
+/** «No me interesa ninguno» con los 3 a la vista (07-dic-2026): se anota como el no a esos 3 (no vuelven a proponerse), en una frase
+ *  corta, y Franco no insiste (el reloj no ofrece otro). */
+function ningunoDeLosTres(e: EstadoConversacion, b: B) {
+  const nos: Record<string, "no"> = {};
+  for (const id of e.mirando.tres) nos[`puertas:${id}`] = "no";
+  e.ofrecido = { ...(e.ofrecido ?? {}), ...nos };
+  e.calla = true;
+  abrir(e, b, null);
+  b.di("ninguno_tres");
+}
 function despuesDeNo(e: EstadoConversacion, b: B) {
   // Después de un no, el reloj no vuelve a ofrecer un depto (segunda pasada, ajuste 12).
   e.calla = true;
@@ -1151,17 +1185,30 @@ export function deptosEnPantalla(e: EstadoConversacion, ctx: Ctx): Array<{ id: s
  *  de menos de UF 10 o de más de UF 20.000. Franco confirma antes de anotar («¿Son $4.000.000 al mes, líquido?»). */
 export const RANGO_RENTA = { min: 200_000, max: 50_000_000 } as const;
 export const RANGO_PIE_UF = { min: 10, max: 20_000 } as const;
-function fueraDeRango(d: Clasificacion["datos"]): { clave: "renta" | "pie"; valor: number } | null {
+function fueraDeRango(d: Clasificacion["datos"], e: EstadoConversacion): { clave: "renta" | "pie" | "deudas"; valor: number } | null {
   if (d.renta != null && (d.renta < RANGO_RENTA.min || d.renta > RANGO_RENTA.max)) return { clave: "renta", valor: d.renta };
   if (d.pieUF != null && d.pieUF > 0 && (d.pieUF < RANGO_PIE_UF.min || d.pieUF > RANGO_PIE_UF.max)) return { clave: "pie", valor: d.pieUF };
+  // DEUDA IMPOSIBLE (07-dic-2026, pasada de Fabrizio): con renta de $2.400.000, «$25.000.000 de deudas al mes» quedaba «Anotado». Una deuda
+  // al mes mayor que la renta (con la de quien complementa) se pregunta una vez: ¿es lo que paga al mes o lo que debe en total?
+  const rentaTotal = (d.renta ?? valorDe<number>(e, "renta") ?? 0) + (d.renta2 ?? valorDe<number>(e, "renta2") ?? 0);
+  if (d.deudasCLP != null && d.deudasCLP > 0 && rentaTotal > 0 && d.deudasCLP > rentaTotal) return { clave: "deudas", valor: d.deudasCLP };
   return null;
 }
+/** La respuesta escrita a «¿al mes o en total?» de la deuda imposible. Null si no dice cuál. */
+function deudaAlMes(texto: string): boolean | null {
+  const t = texto.toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, " ");
+  const total = /\b(total|debo|adeudo|lo que debo|saldo)\b/.test(t), mes = /\b(al mes|mensual\w*|cada mes|pago al mes|lo pago)\b/.test(t);
+  return total === mes ? null : mes;
+}
 function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
+  // «Es lo que debo en total» / «al mes» a la pregunta de la deuda imposible: contesta los botones.
+  const paD = e.preguntaAbierta;
+  if (paD?.tipo === "confirmar" && paD.rango && paD.clave === "deudas") { const m = deudaAlMes(texto); if (m != null) { siNo(e, b, ctx, m); return; } }
   const reglas = clasificar(texto, e, ctx.uf, deptosEnPantalla(e, ctx));
   let c = ctx.ficha ? clasificacionDeFicha(ctx.ficha, reglas, e, ctx.uf, texto) : reglas;
   // Lo fuera de rango no se anota todavía: lo demás de la frase sí, y después la pregunta de confirmación.
-  const rango = fueraDeRango(c.datos);
-  if (rango) { const datos = { ...c.datos }; delete datos[rango.clave === "pie" ? "pieUF" : "renta"]; c = { ...c, datos }; }
+  const rango = fueraDeRango(c.datos, e);
+  if (rango) { const datos = { ...c.datos }; delete datos[rango.clave === "pie" ? "pieUF" : rango.clave === "deudas" ? "deudasCLP" : "renta"]; c = { ...c, datos }; }
   if (c.temas?.includes("pesos")) b.datosTema.pesos = montosEnPesos(e, ctx.uf, texto);
   b.clasificacion = c;
   if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }
@@ -1178,10 +1225,12 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   }
   // Repetir una cifra que Franco acaba de decir es un acuse (Familia 4): no cambia el perfil.
   if (c.eco != null && !huboDatos) b.di("acuse_eco", { valor: c.eco });
-  if (huboDatos) { aplicarDatos(e, b, c, "dicho"); if (!pideAlgo) abrir(e, b, null); }
+  if (huboDatos) { aplicarDatos(e, b, c, "dicho", texto, ctx.uf); if (!pideAlgo) abrir(e, b, null); }
   if (rango) {
     b.di("confirmar_rango", { clave: rango.clave, valor: rango.valor });
-    abrir(e, b, { tipo: "confirmar", clave: rango.clave, valor: rango.valor, rango: true }, [{ id: "si", texto: "Sí", valor: "si" }, { id: "no", texto: "No, otro monto", valor: "no" }]);
+    abrir(e, b, { tipo: "confirmar", clave: rango.clave, valor: rango.valor, rango: true }, rango.clave === "deudas"
+      ? [{ id: "si", texto: "Lo pago al mes", valor: "si" }, { id: "no", texto: "Es lo que debo", valor: "no" }]
+      : [{ id: "si", texto: "Sí", valor: "si" }, { id: "no", texto: "No, otro monto", valor: "no" }]);
     return;
   }
   const cambioTope = huboDatos ? tarjetaSiCambia(e, b, ctx) : false;
@@ -1249,7 +1298,17 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     compararZonas(e, b, ctx, c.comparaZonas, c.filtro ?? {}, c.duda ?? null);
     return;
   }
+  // TODO SANTIAGO (07-dic-2026, pasada de Fabrizio): «los 3 que más rinden en todo Santiago» volvía al mapa entero sin mostrar los 3. Salir
+  // de la zona con ese pedido es mostrar los 3 de toda la ciudad, como «en toda la ciudad».
+  if (c.salirZona && !c.lugar && c.tresRinde) {
+    irALugar(e, null, "dicho"); abrir(e, b, null);
+    e.mirando.filtro = c.filtro ? { ...c.filtro } : {}; e.mirando.filtroFuente = c.filtro ? "dicho" : null;
+    b.acciones.push({ tipo: "volver" });
+    mostrarTresRinde(e, b, ctx);
+    return;
+  }
   if (c.salirZona && !c.lugar) { salirDeZona(e, b, ctx, c); return; }
+  if (c.ningunoTres) { ningunoDeLosTres(e, b); return; }
   if (c.si || c.no) { siNo(e, b, ctx, !!c.si); return; }
   // «Ok, gracias» con una propuesta abierta es un «no» a esa propuesta (R3); sin propuesta, un punto muerto (R6).
   if (c.cierre) { if (e.preguntaAbierta?.tipo === "propuesta") { siNo(e, b, ctx, false); return; } e.calla = true; abrir(e, b, null); puntoMuerto(e, b, ctx, true); return; }
@@ -1264,7 +1323,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   // R5 · pidió ver un lugar o un filtro.
   if (c.lugar || c.filtro) {
     if (c.lugar) irALugar(e, c.lugar, "dicho");
-    if (c.filtro) { e.mirando.filtro = { ...e.mirando.filtro, ...c.filtro }; e.mirando.filtroFuente = "dicho"; }
+    if (c.filtro) { e.mirando.filtro = rangoCoherente({ ...e.mirando.filtro, ...c.filtro }, c.filtro); e.mirando.filtroFuente = "dicho"; }
     abrir(e, b, null);
     const hay = mostrar(e, b, ctx, { pregunta: c.preguntaZona, filtrado: !c.lugar && !!c.filtro });
     // Dos comunas en una frase (Familia 2): todavía una a la vez; la otra, en un botón.
@@ -1488,7 +1547,8 @@ function unaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B, trasDuda = 
   // La misma pregunta del turno anterior no se repite (queda su campo). Solo si se hizo EN el turno anterior (ronda 10 de simulados, 05-dic-2026:
   // «cambia-tema» preguntó por cinco zonas seguidas y Franco contestó solo «En Vitacura convienen 124.», con el campo del sueldo sin pregunta).
   const recien = pa?.tipo === "dato" && e0.preguntoEn?.clave === pa.clave && e0.preguntoEn.turno === e0.turno;
-  if (!trasDuda && recien && pa0?.tipo === "dato" && pa?.tipo === "dato" && pa0.clave === pa.clave && ultima && !b.partes.some((x) => x.p === "duda") && (b.opciones.length > 0 || b.campo != null)
+  // Tras un dato fuera de turno («Anoto $25.000.000 como pie», 07-dic-2026) la pregunta pendiente sí se repite: si no, queda el acuse solo.
+  if (!trasDuda && recien && pa0?.tipo === "dato" && pa?.tipo === "dato" && pa0.clave === pa.clave && ultima && !b.partes.some((x) => x.p === "duda" || x.p === "acuse_fuera_turno") && (b.opciones.length > 0 || b.campo != null)
     && (ultima.p === "guion" || ultima.p === "pedir_renta" || ultima.p === "pedir_pie" || ultima.p === "pedir_edad" || ultima.p === "pedir_deudas") && b.partes.length > 1) { b.partes.pop(); b.partes = b.partes.filter((x) => x.p !== "intro_dos_datos"); }
 }
 

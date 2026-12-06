@@ -1,0 +1,83 @@
+{
+ "id": "P46",
+ "titulo": "No después de los 3 (pasada de Fabrizio en Chrome, 06-dic-2026): «no me interesa ninguno, gracias» recibía «Son muchos para elegir bien. ¿Lo acotamos por zona o por dormitorios?». Es un no y un cierre: se anota en una frase corta y la puerta queda abierta, sin insistir",
+ "turnos": [
+  {
+   "hace": {
+    "dice": "Muéstrame Ñuñoa"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "3 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "si"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "muéstrame los 3"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "no me interesa ninguno, gracias"
+   },
+   "espera": {
+    "partes": [
+     "ninguno_tres"
+    ],
+    "no": [
+     "acotar"
+    ],
+    "texto": [
+     "Anotado, ninguno de estos."
+    ],
+    "opciones": []
+   }
+  },
+  {
+   "hace": {
+    "quieto": 60
+   },
+   "espera": {
+    "nada": true
+   }
+  },
+  {
+   "hace": {
+    "dice": "muéstrame los 3 que más rinden en toda la ciudad"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "ninguno me convence"
+   },
+   "espera": {
+    "partes": [
+     "ninguno_tres"
+    ]
+   }
+  }
+ ]
+}

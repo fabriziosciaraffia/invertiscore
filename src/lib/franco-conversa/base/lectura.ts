@@ -55,6 +55,14 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
   if (f.compra) c.datos.compra = f.compra;
   else if (c.datos.renta2 != null) c.datos.compra = "dos";
   if (!f.datos.some((d) => d.clave === "tope_precio") && c.filtro) delete c.filtro.maxUF;
+  // MÍNIMO Y MÁXIMO (07-dic-2026, pasada de Fabrizio): el lector solo conoce «tope_precio» y anotó «más de UF 1.980» como techo. El precio
+  // lo decide el código: lo que leyeron las reglas manda sobre la ficha.
+  if (reglas.filtro?.minUF != null || reglas.filtro?.maxUF != null) {
+    c.filtro = { ...(c.filtro ?? {}) };
+    delete c.filtro.minUF; delete c.filtro.maxUF;
+    if (reglas.filtro.minUF != null) c.filtro.minUF = reglas.filtro.minUF;
+    if (reglas.filtro.maxUF != null) c.filtro.maxUF = reglas.filtro.maxUF;
+  }
   // Un monto que podía ser pesos o UF lo preguntan las reglas: se mantiene solo si la ficha también vio ese pie.
   if (reglas.ambiguo && c.datos.pieUF != null) { c.ambiguo = reglas.ambiguo; delete c.datos.pieUF; }
 

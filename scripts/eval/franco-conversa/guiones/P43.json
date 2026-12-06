@@ -1,0 +1,92 @@
+{
+ "id": "P43",
+ "titulo": "Deuda imposible (pasada de Fabrizio en Chrome, 06-dic-2026): con renta de $2.400.000, «$25.000.000 de deudas al mes» quedaba «Anotado». Una deuda al mes mayor que la renta se pregunta una vez: al mes o en total",
+ "turnos": [
+  {
+   "hace": {
+    "empezar": true
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:experiencia:primera"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:tipoRenta:contrato"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "2.400.000"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "toca": "g:compra:solo"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "38"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "30 millones"
+   },
+   "previo": true
+  },
+  {
+   "hace": {
+    "dice": "$25.000.000 de deudas al mes"
+   },
+   "espera": {
+    "partes": [
+     "confirmar_rango"
+    ],
+    "no": [
+     "acuse_anotado"
+    ],
+    "opciones": [
+     "si",
+     "no"
+    ],
+    "texto": [
+     "¿Esos $25.000.000 son lo que pagas al mes en deudas o lo que debes en total?"
+    ],
+    "estado": {
+     "perfil.deudas": null
+    }
+   }
+  },
+  {
+   "hace": {
+    "dice": "es lo que debo en total"
+   },
+   "espera": {
+    "partes": [
+     "pedir_deudas_monto"
+    ],
+    "campo": "deudas"
+   }
+  },
+  {
+   "hace": {
+    "dice": "400 mil"
+   },
+   "espera": {
+    "estado": {
+     "perfil.deudas.valor": 400000
+    }
+   }
+  }
+ ]
+}

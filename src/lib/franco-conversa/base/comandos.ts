@@ -9,7 +9,19 @@
 export interface LugarVista { tipo: "estacion" | "comuna"; nombre: string; lat: number; lng: number; radioM: number | null }
 /** El filtro de la búsqueda: dormitorios (0 = estudio, 4 = 4 o más), que se paguen solos y un precio máximo. Estacionamiento no: no hay dato. */
 /** `rindeMin`: que rindan más de ese % al año por arriendo, en bruto (el arriendo de un año sobre el precio publicado). */
-export interface FiltroZona { dormitorios?: number[]; solos?: boolean; maxUF?: number; rindeMin?: number }
+export interface FiltroZona { dormitorios?: number[]; solos?: boolean; minUF?: number; maxUF?: number; rindeMin?: number; cercaMetro?: boolean }
+/** El rango de precio dicho (07-dic-2026, pasada de Fabrizio): «bajo UF 2.000», «sobre UF 1.980» o «entre UF 1.980 y UF 2.000». */
+export const precioTxt = (f: Pick<FiltroZona, "minUF" | "maxUF">): string => {
+  const m = (n: number) => Math.round(n).toLocaleString("es-CL");
+  return f.minUF != null && f.maxUF != null ? ` entre UF ${m(f.minUF)} y UF ${m(f.maxUF)}` : f.minUF != null ? ` sobre UF ${m(f.minUF)}` : f.maxUF != null ? ` bajo UF ${m(f.maxUF)}` : "";
+};
+/** Con un precio recién dicho que choca con el que ya estaba (mínimo sobre el máximo), manda el recién dicho. */
+export function rangoCoherente(f: FiltroZona, dicho: FiltroZona): FiltroZona {
+  if (f.minUF == null || f.maxUF == null || f.minUF < f.maxUF) return f;
+  const out = { ...f };
+  if (dicho.minUF != null && dicho.maxUF == null) delete out.maxUF; else delete out.minUF;
+  return out;
+}
 
 export const MAX_IDS_COMANDO = 3000;
 
