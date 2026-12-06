@@ -44,7 +44,8 @@
     "modelo": false,
     "texto": [
      "El dividendo del 1 sería de unos $",
-     "El arriendo y lo que te queda al mes los ves al crear tu cuenta"
+     "entre los que se pagan solos: el arriendo cubre el dividendo y los gastos",
+     "El arriendo y cuánto te sobra los ves al crear tu cuenta"
     ],
     "opciones": [
      "cuenta:ver:$tres:1",

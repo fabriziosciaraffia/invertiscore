@@ -48,6 +48,8 @@ export interface Clasificacion {
   cierre?: boolean;
   pideTope?: boolean;
   pideTres?: boolean;
+  /** «Los 3 que más rinden», «top 3 por cap rate» (06-dic-2026, decisión de Fabrizio, ronda 13 experto): los 3 de mayor rinde de lo que muestra el mapa. */
+  tresRinde?: boolean;
   /** Salir de la zona («muéstrame todo», «vuelve al mapa», «saca la zona»): lo mismo que el botón «Volver al mapa» (punto 4, 04-dic-2026). */
   salirZona?: boolean;
   /** «¿Por qué ese?», «¿por qué esos 3?» (punto 1 del 04-dic-2026): lo explica el código, con la razón de la propuesta. */
@@ -185,6 +187,9 @@ function criterioTres(t: string): CriterioTres | null {
   return null;
 }
 
+/** LOS 3 QUE MÁS RINDEN (06-dic-2026, decisión de Fabrizio): «los 3 que más rinden», «los más rentables», «top 3 por cap rate». No «rinden más
+ *  de 5 %», que es el filtro. Lo fija el tier FRANCO-BASE §28. */
+export const TRES_RINDE = /\b(?:los|top|mejores)(?: (?:3|tres))?(?: deptos?| departamentos?)? (?:que mas rinden|que rinden mas(?! de)|mas rentables|con (?:mayor|mejor|mas) (?:cap rate|rentabilidad|rendimiento|renta))\b|\btop (?:3|tres)\b.*\b(?:rinden|rinde|cap rate|rentab\w*|renta bruta)\b/;
 const PREGUNTA = /^(cuant[oa]s?|como|que|cual(es)?|por ?que|donde|cuando|da lo mismo|sirve|conviene|es verdad|puedo|se puede|hay|tengo que|necesito|y si)\b/;
 /** Comparar lugares (clientes simulados, 04-dic-2026): «¿entre Ñuñoa y Providencia cuál conviene más?», «Ñuñoa vs Providencia?» o «¿Ñuñoa o
  *  Macul, cuál rinde más?» es una pregunta, no «muéstrame el último lugar nombrado»: el mapa no se mueve y la contesta la duda. Hace falta
@@ -375,6 +380,7 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   if (/\bdonde (si )?me alcanza|\ben (que|cual(es)?) (zona|comuna|parte|sector)s? (si )?me alcanza|\bdonde (si )?(hay|encuentro) (algo|deptos?) que me alcance/.test(sinPunt)) { out.dondeAlcanza = true; return out; }
   if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|cuanto me presta(ria)?\b|cuanto (me )?prestaria|cuanto me da el banco|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
   if (/\b(los (3|tres)|cual(es)? mirarias|cual(es)? me recomiendas|recomiendame)\b/.test(sinPunt)) out.pideTres = true;
+  if (TRES_RINDE.test(sinPunt)) { out.pideTres = true; out.tresRinde = true; }
 
   // «¿Cómo se calcula si un depto conviene?»: la frase entera, porque las cláusulas la parten en el «si».
   if (T_CONVIENE.test(sinPunt)) { out.temas = ["conviene"]; return out; }

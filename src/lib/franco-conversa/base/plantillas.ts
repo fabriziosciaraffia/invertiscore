@@ -226,7 +226,7 @@ export const PLANTILLAS = {
   // Los botones que quedan pueden ser la cuenta o «Seguir mirando» (ronda 7: «¿Cuál de estas te muestro?» bajo «Crear mi cuenta»).
   retomar_corto: p(true, () => "¿Con cuál seguimos?", () => "¿Cómo seguimos?"),
   // No repetir el mismo texto en turnos seguidos (decidir › noRepetir): lo reconoce en una línea.
-  ya_dicho: p(true, (d) => (d.pideCuenta ? "Ese número no te lo puedo dar sin cuenta: es de cada depto y se calcula con sus datos. Al crear tu cuenta lo ves, es gratis y el primero va de regalo." : d.conPaso ? "Eso es lo que tengo por ahora; si buscas otro dato, dime cuál." : "Eso es lo que tengo por ahora. ¿Qué dato te falta? Dímelo y te lo busco.")),
+  ya_dicho: p(true, (d) => (d.pideCuenta && d.solo ? "Lo que sí te digo: está entre los que se pagan solos, el arriendo cubre el dividendo y los gastos. El número exacto es de cada depto: lo ves al crear tu cuenta, es gratis y el primero va de regalo." : d.pideCuenta ? "Ese número no te lo puedo dar sin cuenta: es de cada depto y se calcula con sus datos. Al crear tu cuenta lo ves, es gratis y el primero va de regalo." : d.conPaso ? "Eso es lo que tengo por ahora; si buscas otro dato, dime cuál." : "Eso es lo que tengo por ahora. ¿Qué dato te falta? Dímelo y te lo busco.")),
 
   // ── Proponer el peldaño siguiente ──
   proponer_2: p(true, (d) => `Con eso ${alc(d.n)} ${d.donde}. ${losMuestro(d.n)}`, (d) => `${cap(alc(d.n))} ${d.donde}. ${d.n === 1 ? "¿Te lo muestro en el mapa?" : "¿Te los muestro en el mapa?"}`),
@@ -236,6 +236,7 @@ export const PLANTILLAS = {
   /** «¿Por qué esos?» con los 3 ofrecidos y todavía sin mostrar: el porqué, y la misma pregunta. */
   explica_tres_antes: p(true, (d) => `Porque de los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"} son los que yo miraría primero: ${lista(d.razones)}, para que compares. ¿Te los muestro?`),
   tres: p(true, (d) => `${d.total ? `Estos son 3 de los ${miles(d.total)}` : "Estos son"}${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
+  tres_rinde: p(true, (d) => `Estos son los 3 que más rinden por arriendo ${d.donde}${d.pcts?.length ? ` (${lista(d.pcts.map((x: number) => pct(x)))} al año, antes de gastos)` : ""}, sin contar los de más de ${pct(d.tope)}, que suelen tener un arriendo dudoso.${d.sinTope ? " Todavía no sé cuáles te alcanzan: para eso necesito tu renta y tu pie." : ""} Toca uno para verlo, o pregúntame por cualquiera.`),
   tres_sin_tope: p(true, (d) => `Estos son 3 de los que convienen, sin saber aún cuáles te alcanzan${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
   /** «¿Por qué ese?» (puntos 1 y 2 del 04-dic-2026): lo explica el código con la razón de la propuesta. La pregunta abierta sigue. */
   explica_uno: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, ${d.ref}` : cap(d.ref)} ${lista(d.razones)}.${d.sinCifra ? " La cifra la ves al crear tu cuenta." : ""}${d.cierre ? ` ${d.cierre}` : ""}`),
@@ -259,6 +260,7 @@ export const PLANTILLAS = {
   proponer_5: p(true, (d) => `Abriste ${d.ref ?? "este depto"}: ¿quieres invertir en este con Franco?${d.larga ? ` ${EXPLICA_INVERTIR}` : ""}`, (d) => `Ya abriste ${d.ref ?? "este depto"}: ¿quieres invertir en este con Franco?${d.larga ? ` ${EXPLICA_INVERTIR}` : ""}`),
 
   // ── El no y la puerta abierta ──
+  no_al_estimado: p(true, (d) => `Bueno, sigo con el estimado. ${d.donde ? cap(d.donde) : "Aquí"} no te alcanza ninguno: ¿te muestro dónde sí?`),
   puerta_datos: p(true, (d) => `Bueno, te dejo ${d.lugar ? `${d.lugar} en el mapa` : "el mapa a la vista"}. Cuando quieras saber cuáles te alcanzan, me dices.`),
   dividendo_tres: p(true, (d) => {
     const fs = (d.filas ?? []) as Array<{ n: number; clp: number }>;
@@ -307,6 +309,8 @@ export const PLANTILLAS = {
     d.flujo != null ? (d.flujo >= 0 ? `Te deja unos $${miles(d.flujo)} al mes a favor: el arriendo paga el dividendo y los gastos, y te sobra eso.` : `Pones unos $${miles(-d.flujo)} al mes de tu bolsillo: el arriendo no alcanza para el dividendo y los gastos.`) : "",
     d.arriendo ? `El arriendo estimado es de unos $${miles(d.arriendo)} al mes.` : "",
     d.rinde != null ? `${d.ficha || d.dividendo || d.arriendo ? "Rinde" : `${cap(d.ref)} rinde`} ${pct(d.rinde)} al año por arriendo, antes de gastos.` : "",
+    d.solo ? `${d.ficha || d.dividendo ? "Está" : `${cap(d.ref)} está`} entre los que se pagan solos: el arriendo cubre el dividendo y los gastos.` : "",
+    d.solo ? (d.flujoCuenta === "arriendo" ? "El arriendo y cuánto te sobra los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y cuánto te sobra los ves al crear tu cuenta, es gratis." : "Cuánto te sobra lo ves al crear tu cuenta, es gratis.") :
     d.flujoCuenta === "arriendo" ? "El arriendo y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta ? "Lo que te queda al mes lo ves al crear tu cuenta, es gratis." : "",
     d.estado ? "El estado lo reviso cuando inviertes con Franco: ahí leo la publicación completa." : "",
     d.razon ? `Lo escogí porque ${d.razon}.` : "",

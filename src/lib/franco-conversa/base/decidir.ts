@@ -67,7 +67,7 @@ export class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista"]);
+const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -197,6 +197,23 @@ function mostrarTres(e: EstadoConversacion, b: B, ctx: Ctx) {
   b.acciones.push({ tipo: "tres", ids: e.mirando.tres });
   const zt = verZona(e, ctx);
   b.di(e.tope ? "tres" : "tres_sin_tope", { razones: razonesDeTres(e, ctx), total: nDe(zt) > tres.length ? nDe(zt) : null });
+  abrir(e, b, null);
+}
+/** LOS 3 QUE MÁS RINDEN (06-dic-2026, decisión de Fabrizio, ronda 13 experto): pedidos así, los 3 de mayor rinde bruto de lo que muestra
+ *  el mapa (toda la ciudad si no hay zona; con tope, los que le alcanzan), bajo el tope de rinde de config (`asesoria_tres_rinde_max_pct`:
+ *  más arriba suele ser un arriendo dudoso). Sin tope, Franco dice que todavía no sabe cuáles le alcanzan. Lo fija el tier FRANCO-BASE §28. */
+function mostrarTresRinde(e: EstadoConversacion, b: B, ctx: Ctx) {
+  const z = verZona(e, ctx);
+  const tope = ctx.rindeMaxTres ?? RINDE_MAX_TRES_POR_DEFECTO;
+  const rinde = (x: Candidato) => capRate(x, ctx.uf) ?? -1;
+  const tres = z.mostrados.filter((x) => rinde(x) >= 0 && rinde(x) <= tope && !rechazado(e, x.id)).sort((a, c) => rinde(c) - rinde(a)).slice(0, 3);
+  if (!tres.length) { sinNinguno(e, b, ctx); return; }
+  e.mirando.tres = tres.map((c) => c.id);
+  e.mirando.porQue = Object.fromEntries(tres.map((c) => [c.id, "rinde" as const]));
+  subir(e, 3);
+  e.propuestas[3] = "si";
+  b.acciones.push({ tipo: "tres", ids: e.mirando.tres });
+  b.di("tres_rinde", { donde: z.lugar ? dondeDe(z.lugar) : "en toda la ciudad", pcts: e.cuenta ? tres.map((c) => Math.round(rinde(c) * 1000) / 10) : null, sinTope: !e.tope, tope: Math.round(tope * 1000) / 10 });
   abrir(e, b, null);
 }
 /** «el 1 es el que más rinde por arriendo de los 3, el 2 …»: la razón de cada uno de sus 3, con su número. */
@@ -827,6 +844,14 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   if (pa.tipo === "dato" && !si) {
     e.noAlDato = true;
     e.modo = "libre"; // ronda 12 (dice-no): fuera del guion salen las sugerencias; sin ellas, el turno quedaba sin nada que tocar
+    // EL NO AL ESTIMADO (06-dic-2026, decisión de Fabrizio, ronda 13 cambia-tema): con el estimado no le alcanza nada en la zona y no quiere
+    // dar la edad o las deudas para confirmarlo: «Dónde me alcanza», una vez, con lo que ya dijo. Lo fija el tier FRANCO-BASE §28.
+    if (e.tope?.tipo === "estimado" && e.ofrecido?.donde_alcanza_no == null && verZona(e, ctx).leAlcanzan === 0) {
+      e.ofrecido = { ...(e.ofrecido ?? {}), donde_alcanza_no: "si", mapa_libre: "si" };
+      b.di("no_al_estimado", { donde: e.mirando.lugar ? dondeDe(e.mirando.lugar) : null });
+      abrir(e, b, null, OPC_DONDE_ALCANZA);
+      return;
+    }
     b.di("puerta_datos", { lugar: e.mirando.lugar?.nombre ?? null });
     e.ofrecido = { ...(e.ofrecido ?? {}), mapa_libre: "si" }; // ya dijo «cuando quieras saber cuáles te alcanzan»: no lo repite
     abrir(e, b, null); // sin el botón: «¿Cuánto me alcanza?» va como sugerencia (06-dic-2026)
@@ -1267,6 +1292,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     abrir(e, b, null, e.mirando.tres.map((_, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` })));
     return;
   }
+  if (c.tresRinde) { mostrarTresRinde(e, b, ctx); return; }
   if (c.pideTres) { mostrarTres(e, b, ctx); return; }
   // Lo que el código sabe responder (Familia 2): comisión, después de firmar, vacancia, la cuenta, el estado. Sigue como una duda.
   const conTemas = temas(b, c.temas);
@@ -1331,7 +1357,8 @@ function noRepetir(b: B, turno: number, antes: readonly string[], sinCuenta = fa
     const conPaso = b.partes.some(esPaso) || b.opciones.length > 0 || b.campo != null;
     // Insiste por un dato que pide cuenta (ronda 8, mezcla: «¿y el arriendo aprox?» recibía «Eso es lo que tengo por ahora»): por qué no.
     const pideCuenta = sinCuenta && quitadas.some((x) => x.p === "depto_datos" && (x as { d?: { flujoCuenta?: unknown } }).d?.flujoCuenta);
-    b.partes.unshift({ p: "ya_dicho", d: { conPaso, pideCuenta } });
+    const solo = pideCuenta && quitadas.some((x) => x.p === "depto_datos" && (x as { d?: { solo?: unknown } }).d?.solo === true);
+    b.partes.unshift({ p: "ya_dicho", d: { conPaso, pideCuenta, solo } });
   }
 }
 /** UF A PESOS (05-dic-2026, encargo de Fabrizio): las UF que nombra la frase («UF 200 son como cuánto?») o, si no nombra ninguna, las que
@@ -1394,6 +1421,8 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
     arriendo: t.has("arriendo") && e.cuenta && c.arriendo ? c.arriendo : null,
     rinde: t.has("rinde") && e.cuenta && capRate(c, ctx.uf) != null ? Math.round(capRate(c, ctx.uf)! * 1000) / 10 : null,
     flujoCuenta: (t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta ? (t.has("arriendo") ? "arriendo" : t.has("rinde") ? "rinde" : "mes") : null,
+    // SE PAGA SOLO, SIN CUENTA (06-dic-2026, decisión de Fabrizio, ronda 13 mezcla): el filtro es público, así que se dice; el número, con la cuenta.
+    solo: (t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta && f != null && f >= 0,
     estado: t.has("estado"),
     razon: t.has("porque") ? (cs.length > 1 && e.mirando.tres.includes(c.id) ? razonTres(e, ctx, cs, c) : (razonesEntre(e, ctx, verZona(e, ctx).mostrados, c)[0] ?? `cuesta UF ${miles(c.precioUF)}`)) : null,
   });

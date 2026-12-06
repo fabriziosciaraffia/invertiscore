@@ -1,11 +1,11 @@
-# Merge de `claude/franco-base-parte1` a master · preparación (06-dic-2026)
+# Merge de `claude/franco-base-parte1` a master · preparación (06-dic-2026, revisado en la tarde)
 
 Nada de esto se mergea sin el OK de Fabrizio, dado después de su prueba en el teléfono. Este documento dice qué hace falta para que el merge salga en **modo lista**: producción sigue mostrando el chat solo a los dispositivos habilitados.
 
 ## 1. Rebase sobre master
 
-- Master no se movió desde que nació la rama: `origin/master` = **6d42e2ba**, que es también lo que sirve producción (`dpl_2M4YBnTLsrRFtLwyEijvyJktNDAB`, READY).
-- La rama está **65 commits sobre master y 0 atrás**: el rebase es un avance rápido, sin conflictos. Se repite justo antes del push, por si master avanza entre medio.
+- Master no se movió desde que nació la rama: `origin/master` = **6d42e2ba** (revisado otra vez el 06-dic en la tarde, con `git fetch`), que es también lo que sirve producción (`dpl_2M4YBnTLsrRFtLwyEijvyJktNDAB`, READY).
+- La rama está **sobre master y 0 commits atrás**: el rebase es un avance rápido, sin conflictos. Se repite justo antes del push, por si master avanza entre medio.
 - Toca 146 archivos (45 de `src/`); el resto son guiones, tiers, simulados y documentos.
 
 ## 2. Interruptores y config que tienen que existir en producción
@@ -22,6 +22,7 @@ Todo lo leí del catálogo y de la tabla `config` de producción, sin escribir n
 | `franco_preguntas` | existe, con las 11 columnas que escribe la ruta | La anotación de cada turno y el tope de US$ 0,50 por dispositivo al día | No |
 | RPC `asesoria_candidatos` | existe | El universo de la conversación | No |
 | Variable `ANTHROPIC_API_KEY` | en Production | El lector (Haiku) y la duda (Sonnet) | No |
+| `inv_perfiles` | existe; `objetivo` NOT NULL con check (arriendo, plusvalía, ambas), `aporte_mensual_clp` admite null | Donde la conversación guarda el perfil (sección 4, punto 5) | No: la fila nace con «ambas» y sin aporte, y los dos quedan pendientes en `tope_supuestos.pendientes`. Ningún check los exige |
 | Variable `ASESORIA_PREVIEW` | solo en Preview | Abre el chat en cualquier dispositivo de los previews. Además, el código exige `VERCEL_ENV === "preview"` | **No cargarla en Production** |
 
 **SQL pendiente: ninguno.** La rama no trae migraciones (`git diff origin/master...HEAD -- supabase/` vacío), y todas las tablas, columnas y funciones que usa ya existen en producción.
@@ -37,20 +38,22 @@ Todo lo leí del catálogo y de la tabla `config` de producción, sin escribir n
 
 Casi todo está detrás de `esPrueba`, pero cuatro cosas no dependen del interruptor de la asesoría:
 1. **«Invertir con Franco» en la tarjeta del mapa** (`explorar-cliente.tsx`, `invertirCon`), para quien tiene acceso a Invierte v2, que hoy también está en lista (`invierte_v2_modo = lista`):
-   - Sin orden firmada: abre la hoja de la firma del chat. Si la persona no tiene el perfil de la asesoría, vuelve al flujo de dos pasos de siempre (409 `sin-perfil`, `hoja-firma.tsx:115`).
+   - Sin orden firmada: abre la hoja de la firma del chat. **Desde el 06-dic en la tarde la firma acepta cualquier perfil guardado**, también uno del flujo de Invierte (antes pedía el de la asesoría y devolvía 409 `sin-perfil`). Sin perfil guardado, guarda el que trae la conversación de la pestaña y firma. Solo si no hay ni perfil ni conversación vuelve al flujo de dos pasos.
    - Con la orden firmada y el depto en Mis deptos: lleva a `/invierte/depto/<id>` en vez de a `/invierte`.
    - Con la orden firmada y el depto fuera de Mis deptos: lo suma sin hoja.
    - La etiqueta pasa a ser siempre «Invertir con Franco» (antes «Mi inversión» o «Súmalo…»).
 2. **El nombre del botón** `INVIERTE_COPY.boton` pasa de «Invierte con Franco» a «Invertir con Franco» en todas partes donde se usa (`BotonInvierte`, `FranjaInvierte`).
 3. **La vuelta tras crear la cuenta con motivo «ver»**: si la persona tiene créditos, el informe se abre directo, sin el pop-up de cobro. Si no tiene, sigue el pop-up. El cobro es el mismo, con sus tres resguardos contra el doble cobro.
 4. **La ruta nueva `/api/invierte-v2/firmar-depto`**: pide sesión y acceso a Invierte (404 si no), y firma con la misma `firmar` de siempre.
+5. **El perfil de la conversación se guarda en `inv_perfiles`** (06-dic en la tarde): al crear la cuenta desde la conversación, mientras conversa con sesión (solo cuando cambia un dato) y en la firma si no había perfil. Se junta con lo que ya existía: lo dicho manda, lo que no se dijo queda, y el origen, el objetivo y el aporte de un perfil anterior no se tocan. Detrás de `esPrueba` en la práctica, porque solo los habilitados conversan.
+6. **El universo de la asesoría se lee de a seis tandas a la vez** (antes, de a una): baja la carga en frío de ~5 s a ~1,5 s, con el mismo resultado. Lo usan la asesoría y Mi perfil, ambos detrás del modo.
 
 El mapa (la zona en azul y el encuadre de una zona vacía) solo se dibuja cuando la conversación manda una zona, o sea, detrás de `esPrueba`.
 
 ## 5. Cómo se vuelve atrás si algo falla
 
 De lo más rápido a lo más lento:
-1. **Apagar la asesoría**: `config.asesoria_modo = 'apagada'`. Se hace desde /admin/asesoria y tarda como mucho 60 s (el recuerdo por proceso). La asesoría desaparece para los 12 dispositivos, la nueva y todo lo demás. No toca Invierte.
+1. **Apagar la asesoría**: `config.asesoria_modo = 'apagada'`. Lo que ya se guardó en `inv_perfiles` queda: son filas válidas para el flujo de Invierte, con el objetivo y el aporte pendientes. Se hace desde /admin/asesoria y tarda como mucho 60 s (el recuerdo por proceso). La asesoría desaparece para los 12 dispositivos, la nueva y todo lo demás. No toca Invierte.
 2. **Volver al deployment anterior en Vercel** (promover `dpl_2M4YBnTLsrRFtLwyEijvyJktNDAB`, 6d42e2ba): es instantáneo y no toca git. Deshace también los cuatro cambios de la sección 4.
 3. **Revertir en git**: un `git revert` del rango en una rama, con su push a master avisado antes. Sirve si hay que sacar el código, no solo apagarlo.
 

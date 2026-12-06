@@ -49,7 +49,7 @@ import { plazoDeEdad } from "../../../src/lib/asesoria/capacidad";
 import { PLUSVALIA_PROYECCION_ANUAL } from "../../../src/lib/plusvalia-proyeccion";
 import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_FRASES, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
 import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LARGO, recorteDuda, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
-import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
+import { clasificar, TRES_RINDE } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { ESQUEMA_FICHA, MODELO_LECTOR, REGLAS_LECTOR, paramsLector } from "../../../src/lib/franco-conversa/base/prompt-lector";
@@ -58,7 +58,8 @@ import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franc
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 import { EVENTOS_CON_PUNTOS, RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
 import { accesoDeEntorno } from "../../../src/lib/asesoria/acceso";
-import { sinPreguntaPendiente, sinTecladoSinToque, type MensajeHilo } from "../../../src/app/explorar/asesoria/conversacion";
+import { reintentaConversar, REINTENTOS_503, sinPreguntaPendiente, sinTecladoSinToque, type MensajeHilo } from "../../../src/app/explorar/asesoria/conversacion";
+import { filaDeConversacion, PENDIENTES_CONVERSACION, perfilDeConversacion, validarPerfilConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { anotarAbrio, anotarFirmo, borrarAbrio, borrarFirmo, CLAVE_ABRIO, CLAVE_CONVERSACION, CLAVE_FIRMO, leerAbrio, leerFirmo } from "../../../src/app/explorar/asesoria/abrio";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer, sinPuertasRepetidas } from "../../../src/lib/franco-conversa/base/puertas";
 import { HOJA_FIRMA_COPY, validarFirmaChat } from "../../../src/lib/invierte-v2/firma-chat";
@@ -938,7 +939,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/\.as-firma-hoja \{[^}]*flex-direction: column;[^}]*max-height: calc\(100dvh - 24px\);/.test(css) || !/\.as-firma-scroll \{[^}]*min-height: 0; overflow-y: auto;/.test(css) || !/\.as-firma-campo input \{[^}]*height: 48px;/.test(css) || !/\.as-firma-no \{ min-height: 44px;/.test(css)) F("§10 · la hoja no cabe entera (scroll adentro, botón a la vista) o sus campos no miden 48 px");
     // 10g · la ruta: sin acceso, 404; ya firmado, solo suma; sin el perfil de la asesoría, el otro camino.
     const rutaFirma = sinComentarios(leer("src/app/api/invierte-v2/firmar-depto/route.ts"));
-    if (!/if \(b\?\.soloSumar === true\) \{\s*if \(!\(await ordenVigenteDe\(admin, user\.id\)\)\) return NextResponse\.json\(\{ error: "sin-orden" \}, \{ status: 409 \}\);/.test(rutaFirma) || !/if \(!perfil \|\| perfil\.origen !== "asesoria"\) return NextResponse\.json\(\{ error: "sin-perfil" \}, \{ status: 409 \}\);/.test(rutaFirma) || rutaFirma.indexOf("validarFirmaChat(") > rutaFirma.indexOf("firmar(")) F("§10 · la ruta de la firma suma sin orden, firma sin el perfil o sin validar");
+    if (!/if \(b\?\.soloSumar === true\) \{\s*if \(!\(await ordenVigenteDe\(admin, user\.id\)\)\) return NextResponse\.json\(\{ error: "sin-orden" \}, \{ status: 409 \}\);/.test(rutaFirma) || !/if \(!perfil\) return NextResponse\.json\(\{ error: "sin-perfil" \}, \{ status: 409 \}\);/.test(rutaFirma) || rutaFirma.indexOf("validarFirmaChat(") > rutaFirma.indexOf("firmar(")) F("§10 · la ruta de la firma suma sin orden, firma sin el perfil o sin validar");
     // 10h · el mapa: un solo camino (`invertirCon`) desde la tarjeta, la conversación y la vuelta de la cuenta; al firmar, la conversación se
     // entera y los detalles se abren (analizar, sin costo con la orden), salvo el máximo; sin cuenta, la cuenta con el motivo «invertir».
     const tagAs = exT.slice(exT.indexOf("<Asesoria"), exT.indexOf("/>", exT.indexOf("<Asesoria")));
@@ -1645,6 +1646,96 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       }
       // 26b · la oferta de invertir dice el texto de Fabrizio (06-dic-2026): la pregunta y, la primera vez, «Yo gestiono la compra…».
       if (textoDe({ p: "dos_puertas", d: { larga: true } }, 1) !== "¿Quieres verlo primero, o invertir en este con Franco? Yo gestiono la compra para que cierres en las mejores condiciones." || textoDe({ p: "dos_puertas", d: {} }, 1) !== "¿Quieres verlo primero, o invertir en este con Franco?") F("§26 · la oferta de invertir no dice el texto de Fabrizio (o la explicación sale también la segunda vez)");
+      // 27 · INVERTIR CON FRANCO NO CAE AL PERFIL DE DOS PASOS (06-dic-2026, decisión de Fabrizio, antes del merge). La conversación guarda en
+      //      inv_perfiles lo que sabe (renta, tipo, segunda renta, pie, edad, deudas, financiamiento, preaprobación, dónde busca, el tope y
+      //      sus supuestos) al crear la cuenta, mientras conversa con sesión y en la firma si todavía no había perfil; el objetivo y el aporte
+      //      no se piden: la fila nace con «ambas», sin aporte y los dos pendientes. La firma no mira el origen del perfil ni manda al flujo
+      //      de dos pasos si la pestaña trae la conversación. El 409 «sin-perfil» que vio Fabrizio salía de la búsqueda vacía del guion viejo.
+      {
+        const DATOS27 = "gano 2,5 millones líquidos con contrato y tengo 40 millones de pie";
+        const r27 = recorrer(["Muéstrame Ñuñoa", "toca:si", DATOS27]).pop()!;
+        const p27 = perfilDeConversacion(r27.estado);
+        if (!p27 || p27.rentaCLP !== 2_500_000 || p27.tipoRenta !== "contrato" || !(p27.pieUF && p27.pieUF > 900) || p27.comunas.join() !== "Ñuñoa" || p27.donde !== "comuna") F(`§27 · el perfil de la conversación no lleva renta, tipo, pie y dónde busca (${JSON.stringify(p27)})`);
+        if (p27 && JSON.stringify(validarPerfilConversacion(JSON.parse(JSON.stringify(p27)))) !== JSON.stringify(p27)) F("§27 · el perfil de la conversación no sobrevive al viaje por la red (validarPerfilConversacion)");
+        if (perfilDeConversacion(estadoInicial()) !== null) F("§27 · una conversación sin datos arma un perfil (tiene que ser null: la firma no puede guardar nada)");
+        const e27b = estadoInicial();
+        const dato27 = (valor: unknown) => ({ valor, fuente: "dicho" });
+        e27b.perfil = { ...e27b.perfil, renta: dato27(1_500_000), tipoRenta: dato27("boletas"), compra: dato27("dos"), renta2: dato27(1_200_000), pie: dato27(700) } as EstadoConversacion["perfil"];
+        const p27b = perfilDeConversacion(e27b);
+        const f27b = p27b ? filaDeConversacion("u", p27b, null, { tasaPct: 4.1, uf: 39_000 }, { esPrueba: true }).fila.tope_supuestos as { renta2CLP?: number; tipoRenta2?: string } : null;
+        if (p27b?.renta2CLP !== 1_200_000 || f27b?.renta2CLP !== 1_200_000 || !f27b?.tipoRenta2) F(`§27 · la segunda renta no llega al perfil guardado, o va sin su tipo (${JSON.stringify(p27b)})`);
+        if (p27) {
+          const mercado = { tasaPct: 4.1, uf: 39_000 };
+          const { fila } = filaDeConversacion("u", p27, null, mercado, { esPrueba: true });
+          const sup = fila.tope_supuestos as { pendientes?: string[]; fuente?: string };
+          if (fila.origen !== "asesoria" || fila.objetivo !== "ambas" || "aporte_mensual_clp" in fila || sup.pendientes?.join() !== PENDIENTES_CONVERSACION.join() || sup.fuente !== "conversacion") F(`§27 · la fila nueva no nace de la asesoría con «ambas», sin aporte y con objetivo y aporte pendientes (${JSON.stringify({ o: fila.origen, ob: fila.objetivo, p: sup.pendientes })})`);
+          if (fila.renta_liquida_clp !== 2_500_000 || fila.tipo_renta !== "contrato" || !(Number(fila.tope_uf) > 0) || fila.tope_fuente !== "renta" || !(Number(fila.pie_uf) > 900) || fila.es_prueba !== true) F("§27 · la fila no guarda renta, tipo, pie, el tope con su fuente o la marca de prueba");
+          // Con una fila de antes: lo dicho manda, lo que no se dijo queda, y el origen, el objetivo y lo pendiente de antes no se pisan.
+          const previo = { user_id: "u", origen: "invierte", objetivo: "arriendo", aporte_mensual_clp: 200_000, otras_cuotas_clp: 150_000, preaprobado: "tengo", comunas: ["Macul"], tope_supuestos: { pendientes: [] } };
+          const { fila: f2 } = filaDeConversacion("u", { ...p27, comunas: [], donde: null, deudasCLP: undefined }, previo, mercado, { esPrueba: false });
+          if ("origen" in f2 || "objetivo" in f2 || "aporte_mensual_clp" in f2 || (f2.tope_supuestos as { pendientes?: string[] }).pendientes?.length !== 0) F("§27 · guardar la conversación pisa el origen, el objetivo, el aporte o lo pendiente de un perfil que ya existía");
+          if (f2.otras_cuotas_clp !== 150_000 || f2.preaprobado !== "tengo" || (f2.comunas as string[]).join() !== "Macul") F("§27 · guardar la conversación borra un dato que ya estaba y la conversación no dijo (deudas, preaprobación, comunas)");
+        }
+        const asesoriaS = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+        if (!/const asesoriaDeConversacion = \(estado: EstadoConversacion\)(?:: Record<string, unknown>)? => \(\{ conversacion: perfilDeConversacion\(estado\) \}\);/.test(asesoriaS) || (asesoriaS.match(/asesoriaDeConversacion\((?:cv\.)?estado\)/g) ?? []).length < 5 || !/p\.alInvertir\(\{ pin, asesoria: asesoriaDeConversacion\(cv\.estado\)/.test(asesoriaS)) F("§27 · la conversación no manda su perfil (asesoriaDeConversacion) al ver un depto, al invertir o al pedir el aviso");
+        const abiertoS = sinComentarios(leer("src/lib/explorar/abierto.ts"));
+        if (!/const conv = b\.asesoria && typeof b\.asesoria === "object" \? validarPerfilConversacion\(\(b\.asesoria as Record<string, unknown>\)\.conversacion\) : null;\s*if \(conv\) return \{ ok: true/.test(abiertoS)) F("§27 · /api/deptos/correo no acepta el perfil de la conversación (perfilDelPedido)");
+        const altaS = sinComentarios(leer("src/lib/deptos/alta-servidor.ts"));
+        if (!/validarPerfilConversacion\(asesoria\.conversacion\)[\s\S]{0,600}guardarPerfilConversacion\(/.test(altaS)) F("§27 · el alta no guarda el perfil de la conversación en inv_perfiles");
+        const convS = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
+        if ((convS.match(/guardarPerfil\(r2?\.estado\)/g) ?? []).length < 2 || !/if \(!user\) return;\s*const p = perfilDeConversacion\(despues\);\s*if \(!p \|\| huellaPerfil\(p\) === huellaAntes\) return;\s*waitUntil\(guardarPerfilConversacion\(admin, user\.id, p,/.test(convS)) F("§27 · con sesión, lo que la persona le dice a Franco no actualiza su perfil (o lo guarda en cada turno aunque no cambie)");
+        const firmaS = sinComentarios(leer("src/app/api/invierte-v2/firmar-depto/route.ts"));
+        if (/origen !== "asesoria"|origen === "asesoria"/.test(firmaS) || !/conPerfil: !!perfil/.test(firmaS) || !/const conv = guardado \? null : validarPerfilConversacion\(b\?\.conversacion\);\s*if \(conv\) \{\s*await guardarPerfilConversacion\(/.test(firmaS) || firmaS.indexOf("guardarPerfilConversacion(") > firmaS.indexOf('error: "sin-perfil"')) F("§27 · la firma todavía mira el origen del perfil o no guarda la conversación antes de responder 409 «sin-perfil»");
+        const hojaF = sinComentarios(leer("src/app/explorar/asesoria/hoja-firma.tsx"));
+        if (!/if \(!d\.conPerfil && !perfilDeLaPestana\(\)\) \{ otroRef\.current\(\); return; \}/.test(hojaF) || !/conversacion: perfilDeLaPestana\(\)/.test(hojaF)) F("§27 · la hoja de la firma manda al flujo de dos pasos aunque la pestaña traiga la conversación, o no la manda al firmar");
+      }
+      // 28 · LAS TRES DECISIONES DE FABRIZIO (06-dic-2026) Y EL PRIMER EMPEZAR EN FRÍO.
+      //      (a) «se paga solo» sin cuenta: el filtro es público; el número, con la cuenta. (b) «los 3 que más rinden»: los 3 de mayor rinde
+      //      bruto de lo que muestra el mapa, bajo el tope de config; sin tope, que todavía no sabe cuáles le alcanzan. (c) el no a los datos
+      //      que confirman el estimado, sin nada en la zona: «Dónde me alcanza», una vez. (d) un 503 se repite solo, dos veces.
+      {
+        // (a)
+        const solo = textoDe({ p: "depto_datos", d: { ref: "el 2", solo: true, flujoCuenta: "mes" } }, 1);
+        const noSolo = textoDe({ p: "depto_datos", d: { ref: "el 2", solo: false, flujoCuenta: "mes" } }, 1);
+        if (!/El 2 está entre los que se pagan solos/.test(solo) || /se pagan solos/.test(noSolo)) F(`§28 · sin cuenta, Franco no dice que un depto está entre los que se pagan solos (o lo dice de uno que no: «${solo}» / «${noSolo}»)`);
+        if (!/Lo que sí te digo: está entre los que se pagan solos/.test(textoDe({ p: "ya_dicho", d: { pideCuenta: true, solo: true } }, 1)) || /se pagan solos/.test(textoDe({ p: "ya_dicho", d: { pideCuenta: true, solo: false } }, 1))) F("§28 · al insistir por el número sin cuenta, Franco no dice que se paga solo (o lo dice de uno que no)");
+        const decS = sinComentarios(leer("src/lib/franco-conversa/base/decidir.ts"));
+        if (!/solo: \(t\.has\("mes"\) \|\| t\.has\("arriendo"\) \|\| t\.has\("rinde"\)\) && !e\.cuenta && f != null && f >= 0,/.test(decS)) F("§28 · «se paga solo» sin cuenta no sale del flujo del depto (o sale de uno que no se paga solo)");
+        // (b)
+        const frasesRinde = ["muéstrame los 3 que más rinden", "cuales son los mas rentables", "dame el top 3 por cap rate", "los deptos con mayor rentabilidad"];
+        for (const fr of frasesRinde) { const rr = recorrer(["Muéstrame todo el mapa", fr]).pop()!; if (!rr.decision.partes.some((x) => x.p === "tres_rinde")) F(`§28 · «${fr}» no muestra los 3 que más rinden (${rr.decision.partes.map((x) => x.p).join("+")})`); }
+        if (TRES_RINDE.test("muestrame los que rinden mas de 5") || TRES_RINDE.test("los deptos que rinden mas de 6 %") || !TRES_RINDE.test("los que rinden mas")) F("§28 · «rinden más de 5 %» (el filtro) se lee como los 3 que más rinden, o «los que rinden más» no");
+        for (const fr of ["que rinden más de 5 %", "muéstrame los que rinden mas de 6%"]) { const rr = recorrer(["Muéstrame todo el mapa", fr]).pop()!; if (rr.decision.partes.some((x) => x.p === "tres_rinde")) F(`§28 · «${fr}» es el filtro de lo que rinde, no los 3 que más rinden`); }
+        const sinT = recorrer(["Muéstrame todo el mapa", "muéstrame los 3 que más rinden"]).pop()!;
+        const idsR = (sinT.decision.acciones.find((a) => a.tipo === "tres") as { ids?: string[] } | undefined)?.ids ?? [];
+        const topeR = ctx.rindeMaxTres ?? RINDE_MAX_TRES_POR_DEFECTO;
+        const vistos = ctx.universo.filter((c) => (capRate(c, ctx.uf) ?? -1) >= 0 && (capRate(c, ctx.uf) ?? -1) <= topeR).sort((a, c) => (capRate(c, ctx.uf) ?? 0) - (capRate(a, ctx.uf) ?? 0)).slice(0, 3).map((c) => c.id);
+        // Un depto que rinde sobre el tope de config (un arriendo dudoso) no entra, aunque sea el que más rinde.
+        const alto = { ...ctx.universo[0], id: "x-rinde-alto", arriendo: Math.round(ctx.universo[0].precioUF * ctx.uf * 0.2 / 12) } as Candidato;
+        const rAlto = recorrer(["Muéstrame todo el mapa", "muéstrame los 3 que más rinden"], { ...ctx, universo: [...ctx.universo, alto] }).pop()!;
+        const idsAlto = (rAlto.decision.acciones.find((a) => a.tipo === "tres") as { ids?: string[] } | undefined)?.ids ?? [];
+        if (!((capRate(alto, ctx.uf) ?? 0) > topeR) || idsAlto.includes(alto.id) || idsAlto.length !== 3) F(`§28 · los 3 que más rinden incluyen uno sobre el tope de rinde de config (${idsAlto.join()})`);
+        if (idsR.join() !== vistos.join()) F(`§28 · los 3 que más rinden de toda la ciudad no son los 3 de mayor rinde bajo el tope de config (${idsR.join()} ≠ ${vistos.join()})`);
+        const txSinT = textoDecision(sinT.decision, sinT.estado.turno);
+        if (!/Todavía no sé cuáles te alcanzan/.test(txSinT) || !/en toda la ciudad/.test(txSinT)) F(`§28 · sin tope, los 3 que más rinden no dicen que todavía no sabe cuáles le alcanzan («${txSinT}»)`);
+        const conT = recorrer(["Muéstrame Ñuñoa", "toca:si", "gano 2,5 millones líquidos con contrato y tengo 40 millones de pie", "muéstrame los 3 que más rinden"]).pop()!;
+        if (!conT.decision.partes.some((x) => x.p === "tres_rinde") || /Todavía no sé cuáles te alcanzan/.test(textoDecision(conT.decision, conT.estado.turno))) F("§28 · con tope, los 3 que más rinden dicen que no sabe cuáles le alcanzan (o no salen)");
+        // (c)
+        const pasosNo = ["Muéstrame Las Condes", "toca:si", "gano 1,2 millones líquidos con contrato y tengo 10 millones de pie", "toca:Solo", "toca:no"];
+        const rNo = recorrer(pasosNo);
+        const uNo = rNo[rNo.length - 1].decision;
+        if (!rNo.some((r) => r.decision.partes.some((x) => x.p === "no_alcanza_estimado"))) F("§28 · la frase de prueba de (c) ya no llega al estimado sin nada en la zona: cambia la frase");
+        else if (!uNo.partes.some((x) => x.p === "no_al_estimado") || !uNo.opciones.some((o) => o.id === "donde_alcanza" && o.texto === "Dónde me alcanza")) F(`§28 · el no a los datos del estimado no ofrece «Dónde me alcanza» (${uNo.partes.map((x) => x.p).join("+")})`);
+        const rNo2 = recorrer([...pasosNo, "toca:no", "Muéstrame Providencia", "no"]);
+        if (!rNo2[rNo2.length - 2].decision.partes.some((x) => x.p === "pedir_edad")) F("§28 · la frase de prueba de (c) ya no vuelve a pedir la edad en otra zona: cambia la frase");
+        else if (rNo2[rNo2.length - 1].decision.partes.some((x) => x.p === "no_al_estimado")) F("§28 · «Dónde me alcanza» tras el no al estimado se ofrece más de una vez");
+        // (d)
+        if (!reintentaConversar(503, 0) || !reintentaConversar(503, REINTENTOS_503 - 1) || reintentaConversar(503, REINTENTOS_503) || reintentaConversar(500, 0) || reintentaConversar(429, 0) || REINTENTOS_503 !== 2) F("§28 · la pantalla no repite sola el 503 dos veces (o repite otros errores)");
+        const cvS = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
+        if (!/for \(let intento = 0; reintentaConversar\(r\.status, intento\); intento\+\+\) \{\s*setConPuntos\(true\);\s*await new Promise\(\(ok\) => setTimeout\(ok, ESPERA_REINTENTO_MS \* \(intento \+ 1\)\)\);\s*r = await fetch\(RUTA_CONVERSAR,/.test(cvS) || cvS.indexOf("reintentaConversar(r.status") > cvS.indexOf("if (!r.ok) throw")) F("§28 · el envío no repite el 503 con «Franco está escribiendo…» antes de decir que no pudo");
+        const uniS = sinComentarios(leer("src/lib/asesoria/servidor.ts"));
+        if (!/export const TANDAS_A_LA_VEZ = ([2-9]|1\d);/.test(uniS) || !/await Promise\.all\(Array\.from\(\{ length: Math\.min\(TANDAS_A_LA_VEZ, tandas\.length\) \}/.test(uniS)) F("§28 · el universo vuelve a leer sus tandas de a una (el primer Empezar en frío pasaba los 7 s)");
+      }
       // 26 · LA HOJA DE LA CUENTA PIDE EL CÓDIGO (prueba de Fabrizio en el teléfono, 06-dic-2026, bloqueante del merge). «Ver este depto»
       //      de la conversación nueva mandaba comunas vacías (las del guion viejo), /api/deptos/correo respondía 400 «comunas» y la hoja
       //      decía «No pudimos seguir» sin llegar a pedir el código. Lo pendiente de la hoja pasa la validación de la ruta aunque el chat no
@@ -1659,7 +1750,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const hojaS = sinComentarios(leer("src/app/explorar/asesoria/hoja-cuenta.tsx"));
         if (!/const pendiente = pendienteDeHoja\(\{ busqueda: p\.busqueda, pin: p\.pin, asesoria: p\.asesoria, detalle \}\);/.test(hojaS) || /REGISTRO_COPY\.error\b/.test(hojaS)) F("§26 · la hoja de la cuenta no arma lo pendiente con pendienteDeHoja, o todavía dice «No pudimos seguir» a secas");
         const verD = cuerpoDe(sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx")), "const verDepto = (pin: PinMapa) =>");
-        if (!/if \(conversa && cv\.estado\) \{ p\.alVerDepto\(\{ pin, asesoria: pedidoPerfil\(e\), comunas: \[pin\.comuna\], topeUF: cv\.estado\.tope\?\.uf \?\? 0, resumen: resumenDeConversacion\(cv\.estado\) \}\); return; \}/.test(verD)) F("§26 · «Ver este depto» de la conversación no manda su búsqueda (comuna del depto, tope y resumen de la conversación)");
+        if (!/if \(conversa && cv\.estado\) \{ p\.alVerDepto\(\{ pin, asesoria: asesoriaDeConversacion\(cv\.estado\), comunas: \[pin\.comuna\], topeUF: cv\.estado\.tope\?\.uf \?\? 0, resumen: resumenDeConversacion\(cv\.estado\) \}\); return; \}/.test(verD)) F("§26 · «Ver este depto» de la conversación no manda su búsqueda (comuna del depto, tope y resumen de la conversación)");
         const EH = REGISTRO_COPY.errores;
         const casos: Array<[Parameters<typeof errorDeRegistro>[0], string]> = [[{ red: true }, EH.conexion], [{ status: 400, error: "correo" }, EH.correo], [{ status: 429, error: "tope" }, EH.tope], [{ status: 500, error: "interno" }, EH.interno], [{ status: 400, error: "comunas" }, EH.interno],
           [{ envio: { status: 429, message: "email rate limit exceeded" } }, EH.tope], [{ envio: { status: 0, message: "TypeError: Failed to fetch" } }, EH.conexion], [{ envio: { status: 400, message: "Unable to validate email address: invalid format" } }, EH.correo], [{ envio: { status: 500, message: "Error sending magic link email" } }, EH.interno]];
@@ -1680,7 +1771,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
           { estado: "zona_mirar", pasos: ["Muéstrame Ñuñoa", "toca:alcance:mirar"] },
           { estado: "tres", pasos: ["Muéstrame Ñuñoa", "toca:si", DATOS, "toca:si"] },
           { estado: "depto", pasos: ["Muéstrame Ñuñoa", "toca:si", DATOS, "toca:tres:mapa", "¿Cuál me recomiendas?"] },
-          { estado: "sin_pie", pasos: ["Muéstrame Las Condes", "toca:si", "gano 1,2 millones líquidos con contrato y tengo 10 millones de pie", "toca:Solo", "toca:no"] },
+          { estado: "sin_pie", pasos: ["Muéstrame Las Condes", "toca:si", "gano 1,2 millones líquidos con contrato y tengo 10 millones de pie", "toca:Solo", "toca:no", "toca:no"] },
           { estado: "mapa", pasos: ["Muéstrame Ñuñoa", "toca:alcance:mirar", "muéstrame todo el mapa", "toca:elegir_mapa"] },
         ];
         const usadas = new Set<string>();
