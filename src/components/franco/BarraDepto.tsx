@@ -10,6 +10,8 @@
 // tiene una acción fija abajo (los detalles desde Invierte), la barra va encima de ella. Lo fija el tier FRANCO-DEPTO.
 // PARTE 2 (simular): la tarjeta de antes y después (lámina 12b), los botones de Franco («Sí, cámbialo», «Era solo una prueba», «Simular
 // con …») y el campo guiado del monto (la renta o el pie: teclado numérico, puntos de miles, $ o UF; «abc» para escribir otra cosa).
+// PARTE 3: la tarjeta de la comparación, el botón «Seguir con este» (opciones `dep_`) y, cuando la respuesta trae una tarjeta (simulación o
+// comparación), la barra se abre sola: plegada, una tarjeta no cabe entera (pasada de Chrome, falla 3).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useConversacion, textoHasta, SIN_AUTOLLENADO, CONVERSA_COPY, MONTO_GUIADO, textoDelMonto, type RefDeptoBarra } from "@/app/explorar/asesoria/conversacion";
@@ -17,6 +19,7 @@ import type { ClaveDato } from "@/lib/franco-conversa/base/estado";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "./TarjetaSimulacion";
+import { TarjetaComparacion } from "./TarjetaComparacion";
 import "./barra-depto.css";
 
 export const BARRA_DEPTO_COPY = {
@@ -64,6 +67,14 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
     void enviar({ tipo: "en_depto" });
   }, [listo, enviar]);
 
+  // UNA TARJETA ABRE LA BARRA: si llega una simulación o una comparación nueva (después de montarse), el hilo se abre solo.
+  const vistaTarjeta = useRef(-1);
+  useEffect(() => {
+    if (desde.current == null) return;
+    const t = [...cv.hilo].reverse().find((m) => m.quien === "franco" && m.id >= desde.current! && (m.m.tipo === "simulacion" || m.m.tipo === "comparacion"));
+    if (t && t.id > vistaTarjeta.current) { vistaTarjeta.current = t.id; setAbierta(true); }
+  }, [cv.hilo]);
+
   // EL ESPACIO ABAJO: el alto de la barra plegada (y de la acción fija, si hay) se reserva al pie de la página.
   const [abajo, setAbajo] = useState(0);
   // EL ESPACIO ARRIBA (parte 2b, 06-dic-2026): en el computador el panel abierto parte bajo la cabecera, sin tapar el menú ni la cuenta.
@@ -107,7 +118,18 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
   useEffect(() => {
     const h = hilo.current;
     if (!abierta || !h) return;
-    const bajar = () => { h.scrollTop = h.scrollHeight; };
+    // Parte 3 (revisión visual, 06-dic-2026): si la última respuesta trae una tarjeta que no cabe entera, el hilo se para en su borde de
+    // arriba —el título y las primeras cifras a la vista— y el resto se lee bajando dentro del hilo; nunca la tarjeta cortada arriba.
+    const bajar = () => {
+      const yo = Array.from(h.querySelectorAll('[data-franco-depto="yo"]')).pop();
+      const t = Array.from(h.querySelectorAll('[data-franco-sim="tarjeta"], [data-franco-cmp="tarjeta"]')).pop();
+      const nueva = t && (!yo || (yo.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING));
+      if (nueva) {
+        const arribaT = t.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 8;
+        if (h.scrollHeight - arribaT > h.clientHeight) { h.scrollTop = arribaT; return; }
+      }
+      h.scrollTop = h.scrollHeight;
+    };
     bajar();
     if (typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(bajar);
@@ -130,7 +152,7 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
   const visibles = abierta ? cv.hilo : ultimo ? [ultimo] : [];
   const sugerencias = cv.revelando ? [] : cv.sugerencias.slice(0, abierta ? 3 : 1);
   const enlaces = cv.revelando ? [] : cv.enlaces ?? [];
-  const opciones = cv.revelando ? [] : cv.opciones.filter((o) => o.id.startsWith("sim_"));
+  const opciones = cv.revelando ? [] : cv.opciones.filter((o) => o.id.startsWith("sim_") || o.id.startsWith("dep_"));
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
@@ -151,6 +173,12 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
           if (m.m.tipo === "simulacion") return (
             <div key={m.id} className="fd-sim" data-franco-depto="simulacion">
               <TarjetaSimulacion m={m.m} />
+              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1\u202f%"), v.palabras)}</p>
+            </div>
+          );
+          if (m.m.tipo === "comparacion") return (
+            <div key={m.id} className="fd-sim" data-franco-depto="comparacion">
+              <TarjetaComparacion m={m.m} />
               <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1\u202f%"), v.palabras)}</p>
             </div>
           );

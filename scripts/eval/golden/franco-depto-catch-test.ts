@@ -12,6 +12,7 @@
 //   §4 Cero modelo: el modo depto corre antes del lector y del modelo en la ruta; nada de depto/ importa el SDK ni el lector.
 //   §5 La voz: tuteo sin voseo, sin «cap rate», sin «Dale», dos frases por mensaje como máximo.
 //   §7 Simular con el motor (parte 2): en franco-depto-sim.ts.
+//   §8 Las preguntas libres y el resguardo (parte 3): en franco-depto-p3.ts.
 //   §6 El montaje: el mismo interruptor del chat, solo el dueño, fuera del demo y de renta corta; la barra deja libre el botón principal
 //      (reserva su alto abajo y va encima de la acción fija) y sus botones miden 44 px o más.
 // Verificado en rojo por mutación (acta del 06-dic-2026 en docs/franco-operador/franco-en-el-depto-parte1.md).
@@ -24,12 +25,13 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { LosNumeros } from "../../../src/components/analysis/LosNumeros";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, sugerenciasDepto, FUERA_COMPLETO, SALUDO_DEPTO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, pieQueFalta, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sugerenciasDepto, FUERA_COMPLETO, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, pieQueFalta, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
 import { perfilDeConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { runFrancoDeptoSim } from "./franco-depto-sim";
+import { runFrancoDeptoP3 } from "./franco-depto-p3";
 import { calleDe, datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, eventoValido, frasesDe, MAX_FRASES } from "../../../src/lib/franco-conversa/base/conversar";
@@ -68,7 +70,7 @@ function adminFalso(filas: Record<string, Array<Record<string, unknown>>>) {
 }
 
 export async function runFrancoDepto(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-DEPTO (Franco dentro del depto, partes 1 y 2: guiones, centinela, cifras contra la pantalla, cero modelo, simular con el motor · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-DEPTO (Franco dentro del depto, partes 1 a 3: guiones, centinela, cifras contra la pantalla, el modelo solo en la duda, simular, preguntas libres y comparar · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -89,7 +91,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       let e = estadoInicial({ cuenta: true });
       const t0 = turno(e, d, null); e = t0.e;
       if (t0.texto !== SALUDO_DEPTO) F(`1 · [${s.key}] el saludo no es «${SALUDO_DEPTO}» («${t0.texto}»)`);
-      if (JSON.stringify(t0.sugerencias) !== JSON.stringify(sugerenciasDepto(d))) F(`1 · [${s.key}] las sugerencias del saludo no son las tres aprobadas`);
+      // Sin motor (el §1 no lo pasa), ninguna sugerencia pide simular: «¿Cuánto me queda al mes?» en vez de «¿Y si pongo más pie?».
+      if (JSON.stringify(t0.sugerencias) !== JSON.stringify(sugerenciasDepto(d, false)) || t0.sugerencias.includes(SUGERENCIA_PIE)) F(`1 · [${s.key}] las sugerencias del saludo no son las tres aprobadas sin motor (${t0.sugerencias.join(" · ")})`);
       if (sugerenciasDepto(d).length !== 3 || !sugerenciasDepto(d)[2].includes(String(d.veredicto))) F(`1 · [${s.key}] la tercera sugerencia no lleva el veredicto`);
       const t0b = turno(e, d, null);
       if (t0b.texto !== "") F(`1 · [${s.key}] el saludo se repite al volver al mismo depto`);
@@ -181,8 +184,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const firmado = armar(i, { firmado: true });
       const tf = turno(estadoInicial({ cuenta: true }), firmado, "¿Qué hago ahora?");
       if (tf.enlaces.some((x) => x.tipo === "invertir") || !tf.texto.startsWith("Ya está en Mis deptos")) F(`1 · [${s.key}] un depto firmado ofrece Invertir con Franco`);
-      // A4: lo de las partes 3 y 4 con la frase provisoria y, en la misma burbuja, lo que sí responde, con las sugerencias a la vista.
-      for (const q of ["Compáralo con el otro", "¿Cuánto le ofrezco?", "¿Puedo negociar?", "asdf"]) {
+      // A4: desde la parte 3, solo ofertar (parte 4) lleva la frase provisoria, con lo que sí responde y las sugerencias a la vista.
+      for (const q of ["¿Cuánto le ofrezco?", "¿Puedo negociar?"]) {
         const t = turno(e, d, q);
         if (t.texto !== FUERA_COMPLETO || t.mensajes.length !== 1 || !t.sugerencias.length) F(`1 · [${s.key}] «${q}» no dice «${FUERA_COMPLETO}» en una burbuja con sugerencias («${t.texto}»)`);
       }
@@ -195,7 +198,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const sug = sugerenciasDepto({ veredicto: "COMPRAR" });
     if (sug[1] !== SUGERENCIA_PIE || sug.includes("¿Cuánto me queda al mes?")) F(`1 · las sugerencias no llevan «${SUGERENCIA_PIE}» en lugar de «¿Cuánto me queda al mes?» (${sug.join(" · ")})`);
     // Sin el motor (el §1 no lo pasa), la simulación lo dice: nunca la frase provisoria ni una cifra.
-    if (turno(estadoInicial({ cuenta: true }), armar(0), "¿y a 20 años?").texto !== SIM_COPY.sinMotor) F("1 · sin motor, la simulación no dice que no puede");
+    if (turno(estadoInicial({ cuenta: true }), armar(0), "¿y a 20 años?").texto !== SIN_MOTOR_COMPLETO) F("1 · sin motor, la simulación no dice que no puede (con lo que sí responde)");
 
     // ¿Trae calle? Lo decide la dirección que la pantalla muestra (la del informe o la de Mis deptos), no el texto armado.
     if (!calleDe("Irarrázaval 3000", "Ñuñoa") || calleDe(null, "Ñuñoa") !== "" || calleDe("", "Ñuñoa") !== "") F("1 · `calleDe` no distingue una dirección de la comuna sola");
@@ -233,7 +236,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
         if (hay) F(`2 · la respuesta sobre un depto ajeno trae el centinela «${hay}»`);
       }
       const t = turno(estadoInicial({ cuenta: true }), d, "¿Cuánto vale?");
-      if (!t.texto.startsWith("Ese depto no lo tienes abierto") || !t.texto.includes("UF 3.100")) F(`2 · la tarjeta pública no dice lo del pin («${t.texto}»)`);
+      if (!t.texto.startsWith("Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta") || !t.texto.includes("UF 3.100")) F(`2 · la tarjeta pública no dice lo del pin («${t.texto}»)`);
     }
     // La segunda puerta de Mis deptos: el aviso está entre lo abierto de la persona (un análisis suyo salió de él), pero el depto
     // elegido en Mis deptos es de OTRA persona. Tiene que salir la tarjeta, nunca los datos del otro.
@@ -293,17 +296,25 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const iDepto = rutaSrc.indexOf("if (b.depto !== undefined)"), iLector = rutaSrc.indexOf("const escrita"), iAcceso = rutaSrc.indexOf("!acceso.prueba");
     if (iDepto < 0 || iLector < 0 || iDepto > iLector) F("4 · el modo depto no corre antes del lector y del modelo en la ruta");
     if (iAcceso < 0 || iAcceso > iDepto) F("4 · el modo depto no está detrás del interruptor del chat (404 a los demás)");
-    // Parte 2: la ÚNICA llamada al modelo del modo depto es el lector de la simulación (Haiku, ficha cerrada), detrás del tope de costo.
+    // Parte 2: el lector de la simulación (Haiku, ficha cerrada), detrás del tope de costo. Parte 3: la duda del depto, con SUS reglas, su
+    // armador (un solo depto, sellado) y detrás del tope por dispositivo. Nada más llama al modelo, y nunca el lector del mapa.
     const bloque = rutaSrc.slice(iDepto, rutaSrc.indexOf("let ctx;", iDepto));
-    if (/leerFrase|contestarDuda/.test(bloque)) F("4 · el bloque del modo depto llama al lector del mapa o al modelo de las dudas");
-    if ((bloque.match(/new Anthropic\(/g) ?? []).length !== 1 || !/lecturaSim = await leerSimulacion\(\{ cliente: new Anthropic\(/.test(bloque)) F("4 · el modo depto llama al modelo por otro lado que el lector de la simulación");
-    for (const f of ["depto-abierto.ts", "responder.ts", "datos-servidor.ts", "barra-servidor.ts", "simular.ts", "motor-sim.ts", "prompt-sim.ts"]) {
+    if (/leerFrase|variableDuda\(|REGLAS_DUDA[^_]/.test(bloque)) F("4 · el bloque del modo depto llama al lector del mapa o arma la duda del mapa");
+    if ((bloque.match(/new Anthropic\(/g) ?? []).length !== 2 || !/lecturaSim = await leerSimulacion\(\{ cliente: new Anthropic\(/.test(bloque)
+      || !/const res = await contestarDuda\(\{ cliente: new Anthropic\([^]*?reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto\(variable\), sinRespuesta: DUDA_DEPTO_SIN_RESPUESTA \}\);/.test(bloque)) F("4 · el modo depto llama al modelo por otro lado que el lector de la simulación y la duda del depto");
+    {
+      const iTope = bloque.indexOf("pasaDuda = (await topePreguntas(admin, { sesion, ip: huella.ip })) && (await topeCosto(admin, sesion));"), iDuda = bloque.indexOf("await contestarDuda(");
+      if (iTope < 0 || iDuda < 0 || iTope > iDuda || !/if \(!pasaDuda\) return NextResponse\.json\(conTexto\(DUDA_DEPTO_TOPE\)\);/.test(bloque)) F("4 · la duda del depto no está detrás del tope por dispositivo y del tope de costo del mapa");
+    }
+    for (const f of ["depto-abierto.ts", "responder.ts", "datos-servidor.ts", "barra-servidor.ts", "simular.ts", "motor-sim.ts", "prompt-sim.ts", "comparar.ts", "siguiente.ts", "verificado.ts", "prompt-duda-depto.ts", "otro-servidor.ts"]) {
       const src = leer(`src/lib/franco-conversa/depto/${f}`);
       if (/@anthropic-ai|\/lector"|turno-duda|fetch\(/.test(src)) F(`4 · depto/${f} importa el SDK, el lector o hace pedidos a la red`);
     }
 
     // ── §5 LA VOZ ──
     todos.push(...(await runFrancoDeptoSim(F)));
+    // §8 (parte 3): las preguntas libres y el resguardo, en franco-depto-p3.ts.
+    todos.push(...(await runFrancoDeptoP3(F)));
     for (const t of [...todos, SALUDO_DEPTO, FUERA_COMPLETO]) {
       if (/cap rate/i.test(t)) F(`5 · «cap rate» en una respuesta: «${t}»`);
       if (/\bdale\b/i.test(t)) F(`5 · «Dale» en una respuesta: «${t}»`);
@@ -328,7 +339,9 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     // EN EL COMPUTADOR, EL PANEL PARTE BAJO LA CABECERA (parte 2b: a 1366 tapaba el menú y la cuenta). La medida sale de la cabecera real.
     const hf = leer("src/components/chrome/HeaderFranco.tsx");
     if (!/SELECTOR_CABECERA = "header\.hf"/.test(barra) || !/setArriba\(cab \? Math\.max\(0, Math\.round\(cab\.getBoundingClientRect\(\)\.bottom\)\) : 0\)/.test(barra) || !/\["--fd-arriba" as string\]: `\$\{arriba\}px`/.test(barra) || !/<header className=\{clase\}>/.test(hf) || !/const clase = `hf\$\{/.test(hf)) F("6 · en el computador el panel no parte bajo la cabecera (tapa el menú y la cuenta)");
-    if (!/const ro = new ResizeObserver\(bajar\);\s*ro\.observe\(h\);\s*for \(const c of Array\.from\(h\.children\)\) ro\.observe\(c\);/.test(barra) || !/const bajar = \(\) => \{ h\.scrollTop = h\.scrollHeight; \};/.test(barra)) F("6 · el hilo no se queda abajo mientras la respuesta crece (la pregunta queda bajo sus botones)");
+    if (!/const ro = new ResizeObserver\(bajar\);\s*ro\.observe\(h\);\s*for \(const c of Array\.from\(h\.children\)\) ro\.observe\(c\);/.test(barra) || !/const bajar = \(\) => \{[^]*?\r?\n      h\.scrollTop = h\.scrollHeight;\r?\n    \};/.test(barra)) F("6 · el hilo no se queda abajo mientras la respuesta crece (la pregunta queda bajo sus botones)");
+    // PARTE 3 (revisión visual): una tarjeta nueva que no cabe entera deja el hilo en su borde de arriba, no cortada arriba.
+    if (!/const nueva = t && \(!yo \|\| \(yo\.compareDocumentPosition\(t\) & Node\.DOCUMENT_POSITION_FOLLOWING\)\);/.test(barra) || !/if \(h\.scrollHeight - arribaT > h\.clientHeight\) \{ h\.scrollTop = arribaT; return; \}/.test(barra) || !/\[data-franco-sim="tarjeta"\], \[data-franco-cmp="tarjeta"\]/.test(barra)) F("6 · una tarjeta que no cabe en el hilo queda cortada arriba (el hilo no se para en su borde)");
     if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
     for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-marca", /\.fd-marca \{[^}]*min-height: 44px/], [".fd-cerrar", /\.fd-cerrar \{[^}]*height: 44px/], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
     if (/font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("6 · la barra usa otra letra que Inter");

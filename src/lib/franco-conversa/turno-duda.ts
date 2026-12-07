@@ -15,7 +15,10 @@ const JSON_CORTADO = "Tu respuesta llegó incompleta: escríbela más corta, en 
 
 export interface ResultadoDuda { respuesta: string; entendido: Entendido | null; fila: string; clave: string; costoUSD: number; intentos: number; sinRespuesta: boolean; fallaron: string[] }
 
-export async function contestarDuda(p: { cliente: Anthropic; md: string; variable: string; pregunta: string; signal?: AbortSignal; plazoMs: number; modelo?: string }): Promise<ResultadoDuda> {
+export async function contestarDuda(p: { cliente: Anthropic; md: string; variable: string; pregunta: string; signal?: AbortSignal; plazoMs: number; modelo?: string;
+  /** Dentro del depto (parte 3, 06-dic-2026): sus reglas, sus controles (los del mapa más la cifra fuera de los datos) y su frase fija. */
+  reglas?: string; controles?: (t: string, pregunta: string) => string[]; sinRespuesta?: string }): Promise<ResultadoDuda> {
+  const reglas = p.reglas ?? REGLAS_DUDA, controles = p.controles ?? controlesDuda, fija = p.sinRespuesta ?? DUDA_SIN_RESPUESTA;
   const porId = new Map(filasDelCriterio(p.md).map((f) => [f.id, f]));
   const mensajes: Anthropic.MessageParam[] = [{ role: "user", content: p.pregunta }];
   const inicio = Date.now();
@@ -30,7 +33,7 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
       // `between_tools` lo apaga cuando no hay herramientas, igual que el chat (turno.ts).
       model: p.modelo ?? MODELO_DUDA, max_tokens: 500, thinking: { type: "between_tools" },
       output_config: { format: { type: "json_schema", schema: ESQUEMA_DUDA } },
-      system: [{ type: "text", text: `${REGLAS_DUDA}\n\n<criterio>\n${bloqueCriterio(p.md)}\n</criterio>`, cache_control: { type: "ephemeral" } }, { type: "text", text: p.variable }],
+      system: [{ type: "text", text: `${reglas}\n\n<criterio>\n${bloqueCriterio(p.md)}\n</criterio>`, cache_control: { type: "ephemeral" } }, { type: "text", text: p.variable }],
       messages: mensajes,
     } as unknown as Anthropic.MessageCreateParamsNonStreaming;
     let fin: Anthropic.Message;
@@ -47,7 +50,7 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
     let rota = fin.stop_reason === "max_tokens";
     try { json = JSON.parse(texto); } catch { rota = true; json = { fila: "ninguna", respuesta: "", entendido: null }; }
     json.respuesta = String(json.respuesta ?? "").trim();
-    fallas = rota ? [JSON_CORTADO] : json.respuesta ? controlesDuda(json.respuesta, p.pregunta) : [];
+    fallas = rota ? [JSON_CORTADO] : json.respuesta ? controles(json.respuesta, p.pregunta) : [];
     if (!fallas.length || intentos > 1) break;
     if (Date.now() - inicio + ultimaMs > p.plazoMs) break;
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${fallas.join(" ")} Mismo formato JSON.` });
@@ -55,9 +58,9 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
   // Si lo único que falla es el largo, se recorta por frases (ronda 12): mejor dos frases buenas que «dejé tu pregunta anotada».
   const recorte = fallas.length && fallas.every((f) => f.startsWith(LARGO)) ? recorteDuda(json.respuesta, p.pregunta) : "";
   if (recorte) fallas = [];
-  const respuesta = fallas.length ? DUDA_SIN_RESPUESTA : recorte || json.respuesta;
+  const respuesta = fallas.length ? fija : recorte || json.respuesta;
   return {
     respuesta, entendido: fallas.includes(JSON_CORTADO) ? null : json.entendido ?? null, fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, costoUSD: gastado, intentos,
-    sinRespuesta: respuesta === DUDA_SIN_RESPUESTA || /no tengo una respuesta firme/i.test(respuesta), fallaron: fallas,
+    sinRespuesta: respuesta === fija || /no tengo una respuesta firme/i.test(respuesta), fallaron: fallas,
   };
 }

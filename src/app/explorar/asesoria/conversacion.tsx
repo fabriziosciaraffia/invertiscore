@@ -24,6 +24,7 @@ import { formatearMiles } from "@/lib/asesoria/celular";
 import { CLAVE_CONVERSACION } from "./abrio";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "@/components/franco/TarjetaSimulacion";
+import { TarjetaComparacion } from "@/components/franco/TarjetaComparacion";
 
 export { CLAVE_CONVERSACION };
 export const RUTA_CONVERSAR = "/api/asesoria/conversar";
@@ -278,6 +279,13 @@ export function MensajeConversa({ x, palabras = null, alCompletar }: { x: Mensaj
   if (x.m.tipo === "simulacion") return (
     <div className="as-entra" data-asesoria="conversa-simulacion" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <TarjetaSimulacion m={x.m} />
+      <p className="as-bf" data-tipeando={aMedias ? "1" : undefined} onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>
+    </div>
+  );
+  // La comparación hecha en un depto (parte 3): igual que la simulación.
+  if (x.m.tipo === "comparacion") return (
+    <div className="as-entra" data-asesoria="conversa-comparacion" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <TarjetaComparacion m={x.m} />
       <p className="as-bf" data-tipeando={aMedias ? "1" : undefined} onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>
     </div>
   );

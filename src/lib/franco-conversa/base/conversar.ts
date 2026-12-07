@@ -9,6 +9,7 @@ import type { Decision } from "./decidir";
 import { estadoInicial, SUMADOS, MOTIVOS_HOJA_CUENTA, type MotivoHojaCuenta, type SumadoFirma, type ClaveDato, type EstadoConversacion, type Evento, type Opcion } from "./estado";
 import { lineaSupuestos, textoDe, type Parte } from "./plantillas";
 import { simValida, type FilaSim } from "../depto/simular";
+import type { FilaCmp } from "../depto/comparar";
 
 export const MAX_TEXTO_EVENTO = 300;
 export const MAX_BYTES_ESTADO = 24_000;
@@ -18,7 +19,9 @@ export type MensajeFranco =
   | { tipo: "texto"; texto: string; duda?: boolean }
   | { tipo: "tarjeta"; tope: "estimado" | "afinado"; uf: number; texto: string; supuestos: string }
   /** FRANCO DENTRO DEL DEPTO, PARTE 2 (lámina 12b): la tarjeta de antes y después de una simulación, con la frase que va debajo. */
-  | { tipo: "simulacion"; titulo: string; filas: FilaSim[]; chip: string | null; texto: string };
+  | { tipo: "simulacion"; titulo: string; filas: FilaSim[]; chip: string | null; texto: string }
+  /** PARTE 3: las mismas cifras de dos deptos lado a lado, por código, con la frase que va debajo. */
+  | { tipo: "comparacion"; titulo: string; columnas: [string, string]; filas: FilaCmp[]; texto: string };
 
 export interface RespuestaConversar {
   estado: EstadoConversacion;
@@ -36,7 +39,7 @@ export interface RespuestaConversar {
   /** Las sugerencias de preguntas bajo el último mensaje de Franco (sugerencias.ts): hasta tres. */
   sugerencias: string[];
   /** Franco dentro del depto (parte 1): los enlaces bajo el mensaje («Invertir con Franco», la publicación, Mis deptos, el mapa). */
-  enlaces?: Array<{ tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa"; texto: string; href: string; nota?: string }>;
+  enlaces?: Array<{ tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }>;
 }
 
 /** Las tres salen como la tarjeta destacada: el estimado, el afinado del modo libre y el resultado del guion (que también es afinado). */
@@ -74,6 +77,12 @@ export function mensajesDe(partes: readonly Parte[], turno: number, duda: (pregu
       cerrar();
       const d = (parte.d ?? {}) as { titulo?: string; filas?: FilaSim[]; chip?: string | null };
       out.push({ tipo: "simulacion", titulo: String(d.titulo ?? ""), filas: Array.isArray(d.filas) ? d.filas : [], chip: d.chip ?? null, texto: textoDe(parte, turno) });
+      continue;
+    }
+    if (parte.p === "depto_cmp") {
+      cerrar();
+      const d = (parte.d ?? {}) as { titulo?: string; columnas?: [string, string]; filas?: FilaCmp[] };
+      out.push({ tipo: "comparacion", titulo: String(d.titulo ?? ""), columnas: Array.isArray(d.columnas) && d.columnas.length === 2 ? [String(d.columnas[0]), String(d.columnas[1])] : ["", ""], filas: Array.isArray(d.filas) ? d.filas : [], texto: textoDe(parte, turno) });
       continue;
     }
     if (TARJETAS.has(parte.p)) {

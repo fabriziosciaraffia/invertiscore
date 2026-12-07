@@ -357,6 +357,8 @@ export const PLANTILLAS = {
   depto: p(false, (d) => String(d.texto ?? "")),
   /** La simulación (parte 2): la tarjeta de antes y después; el texto es la frase de abajo. */
   depto_sim: p(false, (d) => String(d.texto ?? "")),
+  /** Parte 3: la comparación lado a lado entre dos deptos abiertos (o con la tarjeta del otro). */
+  depto_cmp: p(false, (d) => String(d.texto ?? "")),
 } as const satisfies Record<string, Plantilla>;
 
 export type IdPlantilla = keyof typeof PLANTILLAS;

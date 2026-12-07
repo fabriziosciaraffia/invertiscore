@@ -24,7 +24,11 @@ import type { MotorSim } from "./simular";
 import { motorDelInforme, motorDeMisDeptos } from "./motor-sim";
 import { invierteDelInforme } from "@/lib/invierte/invierte-servidor";
 import { conFlujoV2 } from "@/lib/invierte-v2/informe";
-import { claveDeRef, deptoDeMisDeptos, deptoDelInforme, type DeptoAbierto, type RefDepto, type TarjetaPublica } from "./depto-abierto";
+import { claveDeRef, deptoDeMisDeptos, deptoDeMisDeptosConInforme, deptoDelInforme, type RefDepto, type TarjetaPublica } from "./depto-abierto";
+import { informeDelDepto, cifrasConInforme } from "@/lib/invierte-v2/informe-del-depto-servidor";
+import { siguienteDelDepto } from "@/lib/invierte-v2/lo-que-sigue-servidor";
+import type { SiguienteFranco } from "./siguiente";
+import { sellarVerificado, type DeptoVerificado } from "./verificado";
 import type { Candidato } from "@/lib/asesoria/aporte";
 
 /** Quién pregunta (lo pone la ruta desde la sesión, nunca el navegador). */
@@ -71,7 +75,7 @@ export const calleDe = (direccion: unknown, comuna: unknown): string => {
  */
 export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta | null, ref: RefDepto, o: { universo: readonly Candidato[]; ufValue: number;
   /** Para simular (parte 2): recibe el motor del depto abierto, con la misma UF, mediana y fecha que su pantalla. Solo si el depto es suyo. */
-  alMotor?: (m: MotorSim | null) => void }): Promise<DeptoAbierto | TarjetaPublica | null> {
+  alMotor?: (m: MotorSim | null) => void }): Promise<DeptoVerificado | TarjetaPublica | null> {
   const clave = claveDeRef(ref);
   const abiertos = await deptosAbiertosDe(admin, quien?.id ?? null);
   const pin = (avisoId: string | null) => (avisoId ? o.universo.find((c) => c.id === avisoId) ?? null : null);
@@ -105,7 +109,9 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     };
     // EL MISMO MOTOR DEL INFORME (motor-sim.ts): la UF congelada, la mediana del snapshot y la fecha de creación.
     if (o.alMotor && asOf) o.alMotor(motorDelInforme({ input, results, ufFrozen, medianaComuna, asOf, args }));
-    return deptoDelInforme({ ...args, results, input });
+    // Ya en Mis deptos: «¿qué hago ahora?» con la etapa real del depto (parte 3).
+    const siguiente = args.firmado && avisoId ? await siguienteFranco(admin, quien.id, avisoId) : null;
+    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), comuna: fila.comuna ?? input.comuna ?? null, siguiente });
   }
 
   // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
@@ -120,6 +126,20 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
   const fichas = await fichasDe(admin, [avisoId], { [avisoId]: datos.precioUF ?? null }, { [avisoId]: datos.flujoCLP ?? null });
   const ficha = fichas[avisoId] ?? null;
   if (!ficha) return null;
+  const dirMis0 = u?.direccion ? [u.direccion, u.numero].filter(Boolean).join(" ") : ficha.lectura?.calle ?? null;
+  const comunaMis = ficha.comuna ?? datos.comuna ?? null;
+  // CON SU INFORME (parte 3, decisión de Fabrizio, 06-dic-2026): Mis deptos usa la corrida del informe de la persona para ese aviso, para
+  // Franco y para la página (depto-pagina-servidor.ts), y las dos pantallas dicen lo mismo. Antes, sin datos fijos, Mis deptos no simulaba.
+  const [inf, siguiente] = await Promise.all([informeDelDepto(admin, quien.id, avisoId, o.ufValue).catch(() => null), siguienteFranco(admin, quien.id, avisoId)]);
+  if (inf) {
+    const lugarI = lugarDe(dirMis0, comunaMis);
+    const conCalleI = !!calleDe(dirMis0, comunaMis);
+    const cifrasPagina = cifrasConInforme(ficha.cifras, inf.results);
+    const veredictoI = (readVeredicto(inf.results) || null) as Veredicto | null;
+    const argsI = { analisisId: inf.analisisId, avisoId, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicacion: null, firmado: true, invertir: null };
+    if (o.alMotor) o.alMotor(motorDelInforme({ input: inf.input, results: inf.results, ufFrozen: inf.ufFrozen, medianaComuna: inf.medianaComuna, asOf: inf.asOf, args: argsI }));
+    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), comuna: comunaMis, siguiente });
+  }
   const motor = u?.analisis?.motor;
   let corrida: { results: FullAnalysisResult; input: AnalisisInput } | null = null;
   if (esMotorFijo(motor) && ficha.cifras.publicadoUF) {
@@ -133,10 +153,17 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
   const conCalle = !!calleDe(dirMis, ficha.comuna ?? datos.comuna);
   // EL MISMO MOTOR DE LA FICHA (motor-sim.ts): los datos fijos, al precio publicado.
   if (o.alMotor) o.alMotor(corrida && esMotorFijo(motor) ? motorDeMisDeptos({ input: corrida.input, results: corrida.results, motor, avisoId, lugar, pocosComparables: ficha.cifras.pocosComparables }) : null);
-  return deptoDeMisDeptos({
+  return sellarVerificado({ ...deptoDeMisDeptos({
     avisoId, cifras: ficha.cifras, veredicto: (datos.veredicto ?? null) as Veredicto | null, score: datos.score ?? null,
-    lugar, conCalle, loQueVe: ficha.lectura?.corta ?? [], motor: corrida,
-  });
+    lugar, conCalle, loQueVe: ficha.lectura?.corta ?? [], motor: corrida, dormitorios: datos.dormitorios ?? null, m2: datos.m2 ?? null,
+  }), comuna: comunaMis, siguiente });
+}
+
+/** «Lo que sigue» de su página, solo leyendo, en lo que Franco dice (sin botones ni cifras). */
+async function siguienteFranco(admin: SupabaseClient, userId: string, avisoId: string): Promise<SiguienteFranco | null> {
+  const r = await siguienteDelDepto(admin, userId, avisoId).catch(() => null);
+  if (!r) return null;
+  return { etapa: r.etapa, chip: r.s?.chip ?? null, titulo: r.s?.titulo ?? null, texto: r.s?.texto ?? null, noAvanzaMotivo: r.noAvanzaMotivo };
 }
 
 async function enMisDeptos(admin: SupabaseClient, userId: string, avisoId: string): Promise<boolean> {

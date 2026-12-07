@@ -22,7 +22,7 @@ import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-r
 import { sondaConPatch } from "../../../src/lib/analysis";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, DONDE_Y_PUNTAJE, FUERA_COMPLETO, SUGERENCIA_PIE, sugerenciasDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, DONDE_Y_PUNTAJE, FUERA_COMPLETO, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, sugerenciasDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme, motorDeMisDeptos } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { leerPedidos, SIM_COPY, GUARDABLES, type MotorSim } from "../../../src/lib/franco-conversa/depto/simular";
 import { pedidosDeFicha } from "../../../src/lib/franco-conversa/depto/prompt-sim";
@@ -232,8 +232,10 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     revisar("pie por el campo", t2, { piePct: (900 / precio0) * 100 }, { filasExtra: { Pie: [uf(pie0UF), "UF 900"] } });
     if (!sugerenciasDepto(base.d).includes(SUGERENCIA_PIE) || sugerenciasDepto(base.d).includes("¿Cuánto me queda al mes?")) F("7.1 · la sugerencia «¿Y si pongo más pie?» no reemplaza a «¿Cuánto me queda al mes?»");
     if (turno(nuevo(), base.ctx, { dice: "¿y si cambio algo?" }).texto !== "Puedo simular otro pie, precio, plazo o tasa, el subsidio o un arriendo distinto. Dime qué cambio y a cuánto.") F("7.1 · «¿y si cambio algo?» no dice qué se puede simular");
-    if (turno(nuevo(), base.ctx, { dice: "¿qué tal el barrio?" }).texto !== FUERA_COMPLETO) F("7.1 · lo que no se responde no dice la frase con lo que sí");
-    if (turno(nuevo(), { ...base.ctx, motor: null }, { dice: "¿y a 20 años?" }).texto !== SIM_COPY.sinMotor) F("7.1 · sin motor, la simulación no lo dice");
+    // Parte 3: lo que las reglas no ubican va a la duda (el modelo, en la ruta); la frase provisoria queda solo para ofertar.
+    if (!decidirEnDepto(nuevo(), { tipo: "dice", texto: "¿qué tal el barrio?" }, base.ctx).duda) F("7.1 · lo que las reglas no ubican no va a la duda");
+    if (turno(nuevo(), base.ctx, { dice: "¿cuánto le ofrezco?" }).texto !== FUERA_COMPLETO) F("7.1 · ofertar no dice la frase provisoria con lo que sí");
+    if (turno(nuevo(), { ...base.ctx, motor: null }, { dice: "¿y a 20 años?" }).texto !== SIN_MOTOR_COMPLETO) F("7.1 · sin motor, la simulación no lo dice con lo que sí responde");
   }
 
   // ── §7.2 UN GUION POR CASO RARO ──
@@ -283,7 +285,8 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
   }
   raro("tasa baja", "¿y con tasa 1 %?", `Una tasa de 1 % está fuera de lo que dan los bancos. Simulo tasas entre 2 % y 10 %; hoy se calcula con ${pct(in0.tasaInteres)}.`, null);
   {
-    const max = Math.round((in0.arriendo * 2.5) / 10_000) * 10_000, min = Math.round((in0.arriendo * 0.4) / 10_000) * 10_000;
+    // A1 (parte 3): entre 50 % menos y 30 % más que el arriendo del informe.
+    const max = Math.floor((in0.arriendo * 1.3) / 1000) * 1000, min = Math.ceil((in0.arriendo * 0.5) / 1000) * 1000;
     const rango = `Simulo arriendos entre ${pesos(min)} y ${pesos(max)}; este se arrienda en ${pesos(in0.arriendo)}.`;
     const t = raro("arriendo absurdo", "¿y si lo arriendo en 20 millones?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. ${rango}`, null);
     if (t.e.simDepto?.propuesta) F("7.2 · [arriendo absurdo] guarda una propuesta (un botón la simularía)");
@@ -305,6 +308,10 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     revisar("arriendo 10 % menos", tE, { arriendo: Math.round((in0.arriendo * 0.9) / 1000) * 1000 });
     if (tE.sim?.filas.some((f) => f.k === "Precio")) F("7.1 · [arriendo 10 % menos] lo leyó también como una rebaja del precio");
     for (const [n, x] of [["10 % más", tA], ["5 % menos", tB], ["100 mil más", tC], ["50 mil menos", tD], ["10 % menos", tE]] as const) SIN_OPC(`arriendo ${n}`, x);
+    // A1 (parte 3): cuando la simulación SUBE el arriendo, de dónde sale el de la pantalla; cuando lo baja, nada.
+    const deDonde = SIM_COPY.arriendoInforme(pesos(in0.arriendo));
+    for (const [n, x] of [["10 % más", tA], ["100 mil más", tC]] as const) if (!x.texto.endsWith(` ${deDonde}`)) F(`7.1 · [arriendo ${n}] la simulación sube el arriendo y no dice «${deDonde}» («${x.texto}»)`);
+    for (const [n, x] of [["5 % menos", tB], ["50 mil menos", tD], ["10 % menos", tE]] as const) if (x.texto.includes("lo estima en")) F(`7.1 · [arriendo ${n}] la simulación baja el arriendo y dice de dónde sale el de la pantalla`);
   }
   raro("precio sobre el publicado", "¿y si lo compro en UF 2.900?", `Eso es más de lo que piden: está publicado en ${uf(precio0)}. ${SIM_COPY.igualInforme}`, null);
   {
@@ -437,7 +444,7 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     if (!t.texto.startsWith(SIM_COPY.motorDepto)) F(`7.5 · Mis deptos: no dice «${SIM_COPY.motorDepto}» («${t.texto}»)`);
     if (turno(t.e, ctx, { dice: "vuelve al original" }).texto !== SIM_COPY.originalDepto) F("7.5 · Mis deptos: volver al original no dice «de esta página»");
     const sinMotor = deptoDeMisDeptos({ avisoId: AVISO, cifras: { publicadoUF: 3000, arriendoCLP: 600000, capRatePct: 5, flujoCLP: -10000, pocosComparables: false }, veredicto: "COMPRAR", score: 80, lugar: "Ñuñoa", loQueVe: [], motor: null });
-    if (turno(nuevo(), { depto: sinMotor, motor: null }, { dice: "¿y a 20 años?" }).texto !== SIM_COPY.sinMotor) F("7.5 · Mis deptos sin datos fijos: la simulación no dice que no puede");
+    if (turno(nuevo(), { depto: sinMotor, motor: null }, { dice: "¿y a 20 años?" }).texto !== SIN_MOTOR_COMPLETO) F("7.5 · Mis deptos sin datos fijos: la simulación no dice que no puede");
   }
 
   // ── EL PUNTAJE, SI LO PREGUNTA (la tarjeta no lo lleva): con una simulación activa, el simulado y el del informe ──

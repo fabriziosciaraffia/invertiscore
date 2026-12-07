@@ -99,7 +99,10 @@ export const SIM_COPY = {
   /** Pie entre 10 y 20 %: se simula y se avisa en una frase (decisión de Fabrizio, 06-dic-2026). */
   pocosBancos: "aunque pocos bancos financian más del 80 % del precio.",
   /** La salida de un caso raro sin propuesta (ninguna negativa termina sin salida, parte 2b). */
-  otraCosa: "Sí puedo simular otra tasa, otro pie o otro plazo.",
+  otraCosa: "Sí puedo simular otra tasa, otro pie u otro plazo.",
+  /** Cuando la simulación sube el arriendo, de dónde sale el de la pantalla (parte 3). */
+  arriendoInforme: (base: string) => `El informe lo estima en ${base} con deptos parecidos.`,
+  arriendoDepto: (base: string) => `Lo estimo en ${base} con deptos parecidos.`,
   pidePie: (pie: string) => `Hoy el pie es ${pie}. ¿Cuánto pie quieres probar en total?`,
   sinMotor: "Para este depto todavía no puedo simular: me faltan sus datos fijos.",
   volverOriginal: "Vuelve al original",
@@ -198,8 +201,10 @@ export const plazoMaximo = (p: PersonaSim) => (p.edad != null ? plazoDeEdad(p.ed
 export const PLAZO_MIN = 5;
 export const TASA_MIN = 2;
 export const TASA_MAX = 10;
-export const ARRIENDO_MIN_X = 0.4;
-export const ARRIENDO_MAX_X = 2.5;
+/** EL ARRIENDO QUE SE SIMULA (parte 3, decisión de Fabrizio, 06-dic-2026): entre 50 % menos y 30 % más que el del informe. Con 2,5 veces,
+ *  un depto de $389.000 simulado en $900.000 pasaba a COMPRAR con 11,9 %. */
+export const ARRIENDO_MIN_X = 0.5;
+export const ARRIENDO_MAX_X = 1.3;
 export const REBAJA_MAX_PCT = 30;
 /** EL PIE QUE SE SIMULA (decisión de Fabrizio, 06-dic-2026): desde 10 % (financiamiento hasta 90 %, como el chat del mapa ofrece 80, 85 y
  *  90). Entre 10 y 20 % se simula y se avisa que pocos bancos financian más de 80 %; bajo 10 % es caso raro. */
@@ -253,9 +258,11 @@ export function casoRaro(p: PedidoSim, c: CambiosSim, m: MotorSim, persona: Pers
     }
     case "arriendo": {
       const base = m.input.arriendo;
-      const max = Math.round((base * ARRIENDO_MAX_X) / 10_000) * 10_000, min = Math.round((base * ARRIENDO_MIN_X) / 10_000) * 10_000;
+      // Los bordes, a $1.000 (lo que se dice); el pedido se compara con el borde exacto, con $1.000 de holgura por el redondeo del %.
+      const maxX = base * ARRIENDO_MAX_X, minX = base * ARRIENDO_MIN_X;
+      const max = Math.floor(maxX / 1000) * 1000, min = Math.ceil(minX / 1000) * 1000;
       const clp = arriendoDelPedido(p, c, m);
-      if (clp > max || clp < min) {
+      if (clp > maxX + 1000 || clp < minX - 1000) {
         // Sin botón, como la tasa: el rango que sí simula, en palabras.
         return { texto: `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. Simulo arriendos entre ${pesosTxt(min)} y ${pesosTxt(max)}; este se arrienda en ${pesosTxt(base)}.`, propuesta: null, boton: null };
       }

@@ -23,10 +23,15 @@ import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida } from "@/lib/franco-conversa/depto/depto-abierto";
 import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
-import { decidirEnDepto, FUERA_COMPLETO, vaAlLectorSim } from "@/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, FUERA_COMPLETO, temaDepto, vaAlLectorSim, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
+import { perfilTope } from "@/lib/franco-conversa/base/decidir";
+import { nombraOtro, nombresParaElegir, resolverOtro } from "@/lib/franco-conversa/depto/comparar";
+import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
+import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
+import { controlesDudaDepto, DUDA_DEPTO_ERROR, DUDA_DEPTO_SIN_RESPUESTA, DUDA_DEPTO_TOPE, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -82,7 +87,9 @@ export async function POST(request: Request) {
   // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra del informe o de Mis deptos manda SOLO el id del depto. datosDelDepto verifica
   // que el depto es de la persona; si no, solo su tarjeta. Las respuestas, por código. PARTE 2 (simular): la frase escrita que pide
   // simular (o que las reglas no reconocen) pasa por el lector de simulación con su ficha cerrada, detrás del tope de costo; el motor y la
-  // plantilla hacen el resto. Nunca el modelo de la duda.
+  // plantilla hacen el resto. PARTE 3: lo que no responden el código ni el motor pasa a LA DUDA, con el mismo modelo y el mismo tope por
+  // dispositivo del mapa; al modelo le llega UN depto, el abierto (sellado por datosDelDepto), más el perfil; para un juicio entre dos,
+  // los dos abiertos y nada más. Otro depto se resuelve entre sus abiertos y los que vio en la conversación, nunca en el universo.
   if (b.depto !== undefined) {
     const ref = refDeptoValida(b.depto);
     if (!ref) return NextResponse.json({ error: "depto" }, { status: 400 });
@@ -116,8 +123,25 @@ export async function POST(request: Request) {
       lecturaSim = await leerSimulacion({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), texto: ev.texto, input: motorSim.input });
     }
     const fila = await perfilFila;
+    // OTRO DEPTO (parte 3): a cuál se refiere y, si es suyo, abierto con la misma verificación de dueño; si no, solo su tarjeta.
+    let otro: CtxDepto["otro"] = null;
+    let otroAbierto: DeptoVerificado | null = null;
+    if (ev.tipo === "dice" && depto.tipo === "abierto" && (nombraOtro(ev.texto) || temaDepto(ev.texto) === "comparar")) {
+      try {
+        const cands = await candidatosOtro(admin, user?.id ?? null, estado, base.universo);
+        const res0 = resolverOtro(ev.texto, { avisoId: depto.avisoId, clave: depto.clave }, cands);
+        if (res0.tipo === "uno") {
+          const o = await datosDelDepto(admin, user ? { id: user.id, email: user.email ?? null } : null, res0.c.ref, { universo: base.universo, ufValue: base.uf });
+          otro = o ? { tipo: "uno", depto: o } : { tipo: "ninguno" };
+          if (o && o.tipo === "abierto" && esVerificado(o)) otroAbierto = o;
+        } else if (res0.tipo === "varios") otro = { tipo: "varios", nombres: nombresParaElegir(res0.cs) };
+        else otro = { tipo: "ninguno" };
+      } catch (e) {
+        captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "otro-depto", userId: user?.id ?? null });
+      }
+    }
     const huellaAntesDepto = huellaPerfil(perfilDeConversacion(estado));
-    const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(fila), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos: lecturaSim?.pedidos ?? null });
+    const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(fila), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos: lecturaSim?.pedidos ?? null, otro });
     // CON SESIÓN: lo que dio en el depto («¿Me alcanza?» o «Sí, cámbialo» tras simular el pie o el plazo) va al perfil con las reglas de
     // siempre. Lo simulado que no se guardó no toca el perfil (no está en `perfil`: vive en `simDepto`).
     if (user) {
@@ -125,6 +149,34 @@ export async function POST(request: Request) {
       if (p && huellaPerfil(p) !== huellaAntesDepto) waitUntil(guardarPerfilConversacion(admin, user.id, p, { esPrueba: acceso.prueba }).catch((e) => captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "perfil-depto", userId: user.id })));
     }
     if (lecturaSim) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: `sim:${lecturaSim.motivo}`, sin_respuesta: false, pregunta: null, costo_usd: Math.round(lecturaSim.costoUSD * 1e5) / 1e5, ms: lecturaSim.ms, es_prueba: true });
+    const conTexto = (texto: string): RespuestaConversar => ({ ...armarRespuesta({ estado: r.estado, decision: { ...r.decision, partes: [{ p: "depto", d: { texto } }] }, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces });
+    // LA DUDA DEL DEPTO (parte 3): el modelo, detrás del mismo tope por dispositivo y del tope de costo del mapa.
+    if (r.duda && depto.tipo === "abierto") {
+      if (!process.env.ANTHROPIC_API_KEY || !esVerificado(depto)) return NextResponse.json(conTexto(DUDA_DEPTO_SIN_RESPUESTA));
+      let pasaDuda = false;
+      try { pasaDuda = (await topePreguntas(admin, { sesion, ip: huella.ip })) && (await topeCosto(admin, sesion)); }
+      catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "tope-depto", userId: null }); }
+      if (!pasaDuda) return NextResponse.json(conTexto(DUDA_DEPTO_TOPE));
+      const perfil = { ...(perfilTopeDeFila(fila) ?? {}), ...Object.fromEntries(Object.entries(perfilTope(r.estado)).filter(([, v]) => v !== undefined)) } as { rentaCLP?: number; pieUF?: number; edad?: number };
+      let sensibilidad = null;
+      try { sensibilidad = motorSim ? sensibilidadDe(motorSim) : null; } catch { sensibilidad = null; }
+      const variable = variableDudaDepto({ depto, otro: r.duda.conOtro ? otroAbierto : null, sensibilidad, pregunta: r.duda.pregunta, antes: francoDe(b.franco),
+        perfil: { rentaCLP: perfil.rentaCLP ?? null, pieUF: perfil.pieUF ?? null, edad: perfil.edad ?? null, topeUF: r.estado.tope?.uf ?? null } });
+      const corteD = new AbortController();
+      const relojD = setTimeout(() => corteD.abort(), LIMITE_DUDA_MS);
+      try {
+        const res = await contestarDuda({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: r.duda.pregunta, signal: corteD.signal,
+          plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable), sinRespuesta: DUDA_DEPTO_SIN_RESPUESTA });
+        await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: `depto:${res.clave}`, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? r.duda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
+        return NextResponse.json(conTexto(res.respuesta || DUDA_DEPTO_SIN_RESPUESTA));
+      } catch (e) {
+        if (!corteD.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda-depto", userId: null });
+        await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corteD.signal.aborted ? "depto:tiempo" : "depto:error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
+        return NextResponse.json(conTexto(DUDA_DEPTO_ERROR));
+      } finally {
+        clearTimeout(relojD);
+      }
+    }
     return NextResponse.json({ ...armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces } satisfies RespuestaConversar);
   }
 

@@ -69,3 +69,9 @@ button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
 @media (min-width: 1024px) {
   .fd-barra { left: auto; right: 24px; bottom: calc(var(--fd-abajo, 0px) + 24px); width: 380px; max-height: calc(100dvh - var(--fd-abajo, 0px) - var(--fd-arriba, 0px) - 48px); border-radius: 22px; box-shadow: 0 8px 32px rgba(20, 24, 31, 0.22); padding-bottom: 14px; }
 }
+/* Notebooks bajos (1280 × 610, 1.210 × 615): la tarjeta de la comparación (~290 px) no cabía en el hilo y quedaba cortada abajo
+   (revisión visual del 06-dic-2026). Menos margen y sugerencias de 32 px (con mouse; el mínimo de 44 px es del celular). */
+@media (min-width: 1024px) and (max-height: 720px) {
+  .fd-barra { bottom: calc(var(--fd-abajo, 0px) + 12px); max-height: calc(100dvh - var(--fd-abajo, 0px) - var(--fd-arriba, 0px) - 24px); }
+  .fd-sugerencia { min-height: 32px; }
+}

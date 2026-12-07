@@ -15,6 +15,7 @@
 import type { AnalisisInput, FullAnalysisResult, Veredicto } from "@/lib/types";
 import { calcFlujoDesglose } from "@/lib/analysis";
 import { clpCifra, pctCifra, type CifrasDepto } from "@/lib/invierte-v2/cifras";
+import type { SiguienteFranco } from "./siguiente";
 
 /** Lo que manda el navegador: SOLO el id del depto abierto (un análisis suyo o un depto de Mis deptos). */
 export type RefDepto = { analisis: string } | { aviso: string };
@@ -42,6 +43,9 @@ export interface DeptoAbierto {
   /** ¿`lugar` trae la calle? Los informes que vienen de un aviso guardan solo la comuna (parte 2b, 06-dic-2026). */
   conCalle?: boolean;
   precioUF: number | null;
+  /** Para comparar con la tarjeta de un depto que no tiene abierto (parte 3): lo que su pantalla también dice. */
+  dormitorios?: number | null;
+  m2?: number | null;
   veredicto: Veredicto | null;
   /** El puntaje, solo si la pantalla lo muestra (el informe siempre; Mis deptos, solo con COMPRAR). */
   score: number | null;
@@ -70,6 +74,12 @@ export interface DeptoAbierto {
   firmado: boolean;
   /** «Invertir con Franco» para este depto (la franja del informe): la URL del contacto; null si no aplica. */
   invertir: string | null;
+  /** La comuna sola (para nombrarlo junto a otro, en «comparar»). */
+  comuna?: string | null;
+  /** «Lo que sigue» de su página en Mis deptos (parte 3): la etapa y quién tiene el turno. Solo si está en Mis deptos. */
+  siguiente?: SiguienteFranco | null;
+  /** De dónde salen las cifras en Mis deptos (parte 3): del informe de la persona, de los datos fijos o de la ficha sola. */
+  fuente?: "informe" | "datos_fijos" | "ficha";
 }
 
 export interface TarjetaPublica {
@@ -176,6 +186,7 @@ export function deptoDelInforme(x: {
   return {
     tipo: "abierto", clave: `analisis:${x.analisisId}`, avisoId: x.avisoId, pantalla: "informe", lugar: x.lugar, conCalle: x.conCalle ?? false,
     precioUF: fin(x.input.precio) ? x.input.precio : null, veredicto: x.veredicto, score,
+    dormitorios: fin(x.input.dormitorios) ? x.input.dormitorios : null, m2: fin(x.input.superficie) && x.input.superficie > 0 ? x.input.superficie : null,
     cifras: {
       arriendo: fin(m?.ingresoMensual) ? pesosInforme(m.ingresoMensual) : null,
       dividendo: fin(d.dividendo) && d.dividendo > 0 ? pesosInforme(d.dividendo) : null,
@@ -189,16 +200,27 @@ export function deptoDelInforme(x: {
   };
 }
 
+/** EL DEPTO DESDE MIS DEPTOS CON SU INFORME (parte 3, decisión de Fabrizio): las cifras de la corrida del informe —las mismas que la
+ *  página, que también las toma de ahí (informe-del-depto-servidor.ts)—, con la clave y las reglas de Mis deptos. */
+export function deptoDeMisDeptosConInforme(x: {
+  avisoId: string; analisisId: string; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string; conCalle: boolean;
+  loQueVe: readonly string[]; publicadoUF: number | null;
+}): DeptoAbierto {
+  const d = deptoDelInforme({ analisisId: x.analisisId, avisoId: x.avisoId, results: x.results, input: x.input, veredicto: x.veredicto, lugar: x.lugar, conCalle: x.conCalle, loQueVe: x.loQueVe, publicacion: null, firmado: true, invertir: null });
+  return { ...d, clave: `aviso:${x.avisoId}`, pantalla: "mis_deptos", precioUF: x.publicadoUF ?? d.precioUF, score: x.veredicto === "COMPRAR" ? d.score : null, publicacion: null, firmado: true, invertir: null, fuente: "informe" };
+}
+
 /** EL DEPTO DESDE MIS DEPTOS (pantalla B): las cuatro cifras de su ficha tal cual; lo demás, del motor con sus datos fijos (o nada). */
 export function deptoDeMisDeptos(x: {
   avisoId: string; cifras: CifrasDepto; veredicto: Veredicto | null; score: number | null; lugar: string; loQueVe: readonly string[];
-  motor: { results: FullAnalysisResult; input: AnalisisInput } | null; conCalle?: boolean;
+  motor: { results: FullAnalysisResult; input: AnalisisInput } | null; conCalle?: boolean; dormitorios?: number | null; m2?: number | null;
 }): DeptoAbierto {
   const mo = x.motor ? delMotor(x.motor.results, x.motor.input) : null;
   const h = mo ? frasesDeHallazgos(mo.m, (n) => pctCifra(n)) : { aFavor: null, enContra: null };
   const c = x.cifras;
   return {
     tipo: "abierto", clave: `aviso:${x.avisoId}`, avisoId: x.avisoId, pantalla: "mis_deptos", lugar: x.lugar, conCalle: x.conCalle ?? false, precioUF: c.publicadoUF,
+    dormitorios: x.dormitorios ?? null, m2: x.m2 ?? null,
     veredicto: x.veredicto, score: x.veredicto === "COMPRAR" ? x.score : null,
     cifras: {
       arriendo: c.arriendoCLP != null ? clpCifra(c.arriendoCLP) : null,
@@ -210,6 +232,6 @@ export function deptoDeMisDeptos(x: {
       gastos: mo && mo.filas.length ? { total: pesosInforme(mo.total), filas: mo.filas } : null,
     },
     num: { arriendo: c.arriendoCLP, dividendo: mo && mo.d.dividendo > 0 ? mo.d.dividendo : null, queda: c.flujoCLP, rindePct: c.capRatePct, partir: mo?.partir?.n ?? null, gastosTotal: mo && mo.filas.length ? mo.total : null },
-    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: null, firmado: true, invertir: null,
+    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: null, firmado: true, invertir: null, fuente: x.motor ? "datos_fijos" : "ficha",
   };
 }
