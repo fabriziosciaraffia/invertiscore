@@ -127,7 +127,17 @@ Y los del cierre de la parte 4b, encima de esos:
 e84b3e83 test(franco-depto): usuarios simulados dentro del depto (adaptador sobre el camino de la ruta) y el acta de la parte 4b
 cad19981 docs(franco-depto): preparación del merge (qué cambia fuera de la barra, interruptores, cómo se vuelve atrás y los commits)
 f328544d fix(franco-depto): el adaptador de simulados pasa a datosDelDepto el cliente de service role ligado a su constructor (CONFIG-PUBLICA §6)
+0f1a676e docs(franco-depto): la lista de commits del merge con los del cierre de la parte 4b
 ```
+Y los de la ronda final de la parte 4b (frases A1-A8, el tope con preaprobación, C9 y C10):
+```
+26d8b883 fix(invierte-v2): el tope con preaprobación mira el pie y el monto a la vez, y Mi perfil lo calcula con la aprobada vigente
+1b66a815 fix(invierte-v2): la cabeza del depto sin fotos no corta cifras cuando la foto todavía busca una imagen
+7427da57 feat(franco-depto): ronda final de frases — conviene por el veredicto, dos preguntas, el par después de comparar, decidir en simple, sin repetir lo dicho, la visita y el riesgo en primera persona
+981ec648 test(franco-depto): §11 de la ronda final (A1-A8, el tope con preaprobación y la cabeza sin fotos) y guardas de las partes 3 y 4 al día
+5b57cb36 docs(franco-depto): acta de la ronda final y el documento de merge (el tope con preaprobación cambia algo fuera del modo lista)
+```
+**Ojo: `26d8b883` y `1b66a815` cambian cosas fuera del modo lista de la asesoría** (sección 4, puntos 7 y 8).
 La corrección de esta lista va en un último commit de documentación, el que queda en la punta de la rama.
 
 **Ojo: `0d2f4fc7` cambia CLAUDE.md** (la revisión visual fija con la barra plegada). Va en la lista para que Fabrizio lo vea antes del
