@@ -38,10 +38,12 @@ export const SUGERENCIA_MES = "¿Cuánto me queda al mes?";
 /** LAS TRES SUGERENCIAS (decisión de Fabrizio, 06-dic-2026: «Tres que ya responde»; parte 2: «¿Y si pongo más pie?» reemplaza a «¿Cuánto
  *  me queda al mes?»). La del veredicto lleva el del depto. */
 export const SUGERENCIA_PIE = "¿Y si pongo más pie?";
-export function sugerenciasDepto(d: Pick<DeptoAbierto, "veredicto">, simula = true): string[] {
+export function sugerenciasDepto(d: Pick<DeptoAbierto, "veredicto"> & { cifras?: Pick<DeptoAbierto["cifras"], "queda"> }, simula = true): string[] {
   // Sin motor (Mis deptos sin informe ni datos fijos), ninguna sugerencia que pida simular (pasada de Chrome, falla 1). Parte 4: se suma
   // «¿A qué precio conviene ofertar?», tercera (la del veredicto sale cuando se pregunta una de las otras).
-  return ["¿Cuál es el mayor riesgo?", simula ? SUGERENCIA_PIE : SUGERENCIA_MES, OFERTAR_COPY.sugerencia, ...(d.veredicto ? [`¿Por qué dice ${d.veredicto}?`] : [])];
+  // Parte 4b: sin lo que queda al mes (Mis deptos sin informe ni datos fijos), tampoco se ofrece preguntarlo.
+  const mes = simula ? [SUGERENCIA_PIE] : d.cifras && d.cifras.queda == null ? [] : [SUGERENCIA_MES];
+  return ["¿Cuál es el mayor riesgo?", ...mes, OFERTAR_COPY.sugerencia, ...(d.veredicto ? [`¿Por qué dice ${d.veredicto}?`] : [])];
 }
 /** Un toque de sugerencia del depto, con cualquiera de los tres veredictos: la ruta no lo manda al lector (lo responden las reglas, a
  *  costo cero). `esSugerencia` solo conoce las del mapa; sin esto cada toque de «¿Y si pongo más pie?» pagaba una lectura de Haiku
@@ -128,6 +130,18 @@ const lst = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.sli
 
 /** «En el informe»: lo que la pantalla tiene que decir cuando falta el dato (en Mis deptos sin datos fijos del motor). */
 const SIN_DATO = "Ese número todavía no lo tengo para este depto.";
+/** LO QUE SÍ (parte 4b, 07-dic-2026): la salida de un «no lo tengo» nombra solo lo que este depto sí tiene. Con todas las cifras es
+ *  `PUEDO_DECIR`; en Mis deptos sin informe ni datos fijos (solo arriendo y rentabilidad) no promete lo que queda al mes ni los gastos. */
+export function loQueSi(d: Pick<DeptoAbierto, "cifras">, salvo: string | null, max = 3, conRiesgo = true): string {
+  const c = d.cifras;
+  const xs: Array<[string, boolean]> = [["mes", c.queda != null && !!c.arriendo], ["gastos", !!c.gastos], ["riesgo", conRiesgo], ["arriendo", !!c.arriendo], ["rinde", !!c.rinde]];
+  const dice: Record<string, string> = { mes: "cuánto te queda al mes", gastos: "qué gastos tiene", riesgo: "cuál es su mayor riesgo", arriendo: "en cuánto se arrienda", rinde: "cuánto rinde" };
+  const ok = xs.filter(([k, si]) => si && k !== salvo).map(([k]) => dice[k]).slice(0, max);
+  return ok.length === 0 ? "" : `Sí puedo decirte ${ok.length === 1 ? ok[0] : `${ok.slice(0, -1).join(", ")} o ${ok[ok.length - 1]}`}.`;
+}
+const sinDato = (d: Pick<DeptoAbierto, "cifras">, tema: string) => [SIN_DATO, loQueSi(d, tema)].filter(Boolean).join(" ");
+/** Sin motor: con todas las cifras es `SIN_MOTOR_COMPLETO`; sin lo que queda al mes, nombra lo que sí hay. */
+const sinMotor = (d: Pick<DeptoAbierto, "cifras">) => [SIM_COPY.sinMotor, loQueSi(d, null, 2, false) || loQueSi(d, null, 1)].join(" ");
 
 /** La respuesta de un tema, sobre el depto abierto. Devuelve el texto y, si va, un enlace. */
 export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, e: EstadoConversacion): { texto: string; enlaces: EnlaceDepto[]; ofrecio?: true } {
@@ -137,7 +151,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
   switch (tema) {
     case "ofertar": {
       // PARTE 4: la frase del capítulo III (o el rango de su oferta, si invierte con Franco). Quien no invierte: Invertir con Franco, una vez.
-      if (!d.oferta) return { texto: `${SIN_DATO} ${PUEDO_DECIR}`, enlaces: [] };
+      if (!d.oferta) return { texto: sinDato(d, "ofertar"), enlaces: [] };
       const texto = fraseOferta(d.oferta);
       const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
       if (d.oferta.tipo === "informe" && d.invertir && !d.firmado && clave && !e.ofrecido?.[clave]) {
@@ -151,9 +165,9 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     case "comparar":
       return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
     case "arriendo":
-      return { texto: c.arriendo ? `Se arrienda en ${c.arriendo} al mes.` : SIN_DATO, enlaces: [] };
+      return { texto: c.arriendo ? `Se arrienda en ${c.arriendo} al mes.` : sinDato(d, "arriendo"), enlaces: [] };
     case "dividendo":
-      return { texto: c.dividendo ? `El dividendo es ${c.dividendo} al mes.` : SIN_DATO, enlaces: [] };
+      return { texto: c.dividendo ? `El dividendo es ${c.dividendo} al mes.` : sinDato(d, "dividendo"), enlaces: [] };
     case "mes": {
       // A1 (06-dic-2026): que cuadre a simple vista, arriendo − dividendo − gastos = lo que queda (o lo que pone de su bolsillo).
       const q = d.num.queda;
@@ -162,20 +176,20 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
         return { texto: `Se arrienda en ${c.arriendo}. Pagas ${c.dividendo} de dividendo y ${c.gastos.total} de gastos: ${cola}`, enlaces: [] };
       }
       const qt = quedaTxt();
-      if (!qt || !c.arriendo) return { texto: SIN_DATO, enlaces: [] };
+      if (!qt || !c.arriendo) return { texto: sinDato(d, "mes"), enlaces: [] };
       return { texto: `Se arrienda en ${c.arriendo}. ${qt}`, enlaces: [] };
     }
     case "rinde":
-      return { texto: c.rinde ? `Rinde ${c.rinde.replace(/ ?%$/, " %")} al año, antes de gastos.` : SIN_DATO, enlaces: [] };
+      return { texto: c.rinde ? `Rinde ${c.rinde.replace(/ ?%$/, " %")} al año, antes de gastos.` : sinDato(d, "rinde"), enlaces: [] };
     case "partir": {
       const p = c.partir;
-      if (!p) return { texto: SIN_DATO, enlaces: [] };
+      if (!p) return { texto: sinDato(d, "partir"), enlaces: [] };
       const partes = [`el pie de ${p.pie}`, `${p.gastosCompra} de gastos de compra`, ...(p.puestaAPunto ? [`${p.puestaAPunto} de puesta a punto`] : [])];
       return { texto: `Para partir necesitas ${p.total}: ${lst(partes)}.`, enlaces: [] };
     }
     case "gastos": {
       const g = c.gastos;
-      if (!g) return { texto: SIN_DATO, enlaces: [] };
+      if (!g) return { texto: sinDato(d, "gastos"), enlaces: [] };
       const top = g.filas.slice(0, 3).map((f) => `${f.k} (${f.v})`);
       const resto = g.filas.slice(3).reduce((s, f) => s + f.n, 0);
       const lista = resto > 0 ? [...top, `otros ($${miles(resto)})`] : top;
@@ -184,7 +198,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     case "riesgo":
       return { texto: d.enContra ? `Lo que más pesa en contra es ${d.enContra}.` : "El análisis no marca nada en contra que pese más que el resto.", enlaces: [] };
     case "porque": {
-      if (!d.veredicto) return { texto: SIN_DATO, enlaces: [] };
+      if (!d.veredicto) return { texto: sinDato(d, "porque"), enlaces: [] };
       const nota = d.score != null ? ` con ${d.score} de 100` : "";
       const peso = d.veredicto === "COMPRAR" ? (d.aFavor ? ` Lo que más pesa a favor es ${d.aFavor}.` : "") : (d.enContra ? ` Lo que más pesa en contra es ${d.enContra}.` : "");
       return { texto: `Dice ${d.veredicto}${nota}.${peso}`, enlaces: [] };
@@ -194,9 +208,9 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       // Sin lectura, la salida: la publicación para mirarla, o lo que sí se puede preguntar (ninguna negativa termina sin salida).
       return d.publicacion
         ? { texto: DONDE_Y_PUNTAJE.sinLecturaConPub, enlaces: [{ tipo: "publicacion", texto: "Ver la publicación", href: d.publicacion }] }
-        : { texto: DONDE_Y_PUNTAJE.sinLectura, enlaces: [] };
+        : { texto: [DONDE_Y_PUNTAJE.sinLecturaBase, loQueSi(d, null, 2, false) || loQueSi(d, null, 1)].join(" "), enlaces: [] };
     case "puntaje":
-      return { texto: d.score != null ? DONDE_Y_PUNTAJE.puntaje(d.score) : SIN_DATO, enlaces: [] };
+      return { texto: d.score != null ? DONDE_Y_PUNTAJE.puntaje(d.score) : sinDato(d, "puntaje"), enlaces: [] };
     case "alcanza":
       // Nunca llega: «¿me alcanza?» lo responde `alcanza()` antes (con el tope, la salida y el campo guiado).
       return { texto: ALCANZA_COPY.pideRenta, enlaces: [] };
@@ -287,6 +301,7 @@ export const DONDE_Y_PUNTAJE = {
   sinPublicacion: "La publicación ya no está disponible, pero puedes seguir mirando otros en el mapa.",
   sinLecturaConPub: "Todavía no leo la publicación de este depto. Aquí la tienes para mirarla.",
   sinLectura: "Todavía no leo la publicación de este depto. Sí puedo decirte cuánto te queda al mes o qué gastos tiene.",
+  sinLecturaBase: "Todavía no leo la publicación de este depto.",
   puntaje: (n: number) => `El informe le da ${n} de 100.`,
   puntajeSim: (n: number, base: number) => (n === base ? `Con tus cambios sigue en ${n} de 100, igual que el informe.` : `Con tus cambios saca ${n} de 100; el informe le da ${base}.`),
 } as const;
@@ -305,7 +320,7 @@ interface TurnoSim { texto: string; opciones?: Opcion[]; campo?: ClaveDato | nul
 /** SIMULAR (parte 2). `pedidos`: lo que pidió la persona (el lector o las reglas) o la propuesta que tocó. */
 function simular(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, pedidos: readonly PedidoSim[]): TurnoSim {
   const m = ctx.motor;
-  if (!m) return { texto: SIN_MOTOR_COMPLETO, sugsTrasSim: false };
+  if (!m) return { texto: sinMotor(d), sugsTrasSim: false };
   const enInforme = d.pantalla === "informe";
   let s: SimDeptoEstado = e.simDepto && e.simDepto.clave === d.clave ? e.simDepto : simVacia(d.clave);
   if (pedidos.some((p) => p.k === "original")) {
@@ -557,7 +572,7 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   // LA DUDA: lo que el código no responde con una cifra, y lo que las reglas no ubican. La contesta la ruta con el modelo.
   if (esDuda(ev.texto) || !tema0) return dudaDepto(e, d, ev.texto, false, sugs);
   const tema = tema0;
-  if (tema === "simular") return conTurno({ texto: simula ? QUE_SE_SIMULA : SIN_MOTOR_COMPLETO, sugsTrasSim: false });
+  if (tema === "simular") return conTurno({ texto: simula ? QUE_SE_SIMULA : sinMotor(d), sugsTrasSim: false });
   if (tema === "alcanza") { const r = alcanza(e, d, ctx); return conTurno({ texto: r.texto, campo: r.campo, enlaces: r.enlaces, sugsTrasSim: false }); }
   // El puntaje con una simulación activa: el simulado y el del informe.
   if (tema === "puntaje" && ctx.motor && e.simDepto?.clave === d.clave && e.simDepto.orden.length) {

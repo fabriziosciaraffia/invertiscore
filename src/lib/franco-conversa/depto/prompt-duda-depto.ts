@@ -64,9 +64,10 @@ export function sensibilidadDe(m: MotorSim): SensibilidadDepto {
 }
 
 /** C8 (parte 4, 07-dic-2026): dónde se ve lo que no está en los datos. La publicación (la barra deja su botón) y, si puede invertir con
- *  Franco, la visita. Lo arma el código: el modelo solo lo repite. */
+ *  Franco, la visita. Lo arma el código: el modelo solo lo repite. Con el depto firmado (ya invierte con Franco) la visita no se ofrece
+ *  con «si inviertes conmigo» (la ronda en vivo del 07-dic-2026 lo dijo así de un depto firmado). */
 export function dondeSeVe(d: Pick<DeptoVerificado, "publicacion" | "invertir" | "firmado">): string {
-  const xs = [d.publicacion ? "en la publicación (te dejo el botón «Ver la publicación»)" : null, d.invertir || d.firmado ? "en la visita, si inviertes conmigo" : null].filter(Boolean);
+  const xs = [d.publicacion ? "en la publicación (te dejo el botón «Ver la publicación»)" : null, d.firmado ? "en la visita, que coordino yo" : d.invertir ? "en la visita, si inviertes conmigo" : null].filter(Boolean);
   return xs.length ? `DÓNDE SE VE lo que no está en los datos: ${xs.join(", o ")}.` : "DÓNDE SE VE lo que no está en los datos: en la visita al depto.";
 }
 
