@@ -67,14 +67,36 @@ export function costoDe(modelo, u) {
   return ((u.input_tokens ?? 0) * p.in + (u.output_tokens ?? 0) * p.out + (u.cache_creation_input_tokens ?? 0) * p.w + (u.cache_read_input_tokens ?? 0) * p.r) / 1e6;
 }
 
-/** Lo más que puede costar una llamada: la entrada con holgura (a precio de escritura de caché si pide caché) + todos los `max_tokens`. */
-export function costoMaximo(params) {
+/** Una caché que la corrida escribió o leyó hace menos de esto se cuenta tibia (la de 5 minutos se renueva con cada lectura). */
+export const MINUTOS_CACHE_TIBIA = 4;
+
+/**
+ * Lo más que puede costar una llamada: la entrada con holgura (a precio de escritura de caché si pide caché) + todos los `max_tokens`.
+ * `tokensTibios` (07-dic-2026, parte 4 de Franco en el depto): los tokens que esta misma corrida dejó en caché hace menos de
+ * MINUTOS_CACHE_TIBIA con el mismo modelo se reservan a precio de LECTURA, no de escritura. Sin esto la reserva de cada duda era la de la
+ * primera (~US$ 0,053, con 16.620 tokens a precio de escritura) aunque la segunda en adelante costara ~US$ 0,005, y una corrida de ocho
+ * dudas que cabía holgada en US$ 0,10 se cortaba a la tercera.
+ */
+export function costoMaximo(params, tokensTibios = 0) {
   const p = precioDe(params.model);
   if (!(params.max_tokens > 0)) throw new Error("gasto: la llamada no trae max_tokens; sin él no hay costo máximo que reservar.");
   const entrada = JSON.stringify({ system: params.system ?? null, messages: params.messages ?? [], tools: params.tools ?? null });
   const tokensEntrada = Math.ceil(entrada.length / CARACTERES_POR_TOKEN_RESERVA);
-  const precioEntrada = entrada.includes("cache_control") ? p.w : p.in;
-  return (tokensEntrada * precioEntrada + params.max_tokens * p.out) / 1e6;
+  const conCache = entrada.includes("cache_control");
+  const tibios = conCache ? Math.min(Math.max(0, tokensTibios), tokensEntrada) : 0;
+  const precioEntrada = conCache ? p.w : p.in;
+  return (tibios * p.r + (tokensEntrada - tibios) * precioEntrada + params.max_tokens * p.out) / 1e6;
+}
+
+/** La caché que dejó cada corrida, por modelo: los tokens que quedaron escritos (o leídos) y hasta cuándo se cuentan tibios. */
+const cacheDeCorrida = new Map();
+function tibiosDe(corrida, modelo) {
+  const c = cacheDeCorrida.get(`${corrida.id}|${modelo}`);
+  return c && Date.now() < c.hasta ? c.tokens : 0;
+}
+function anotarCache(corrida, modelo, u) {
+  const tokens = (u?.cache_creation_input_tokens ?? 0) + (u?.cache_read_input_tokens ?? 0);
+  if (tokens > 0) cacheDeCorrida.set(`${corrida.id}|${modelo}`, { tokens, hasta: Date.now() + MINUTOS_CACHE_TIBIA * 60_000 });
 }
 
 // ── El registro ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -136,7 +158,7 @@ export function abrirCorrida({ nombre, topeUSD }) {
 
 let secuencia = 0;
 function reservar(corrida, etiqueta, params, intento) {
-  const max = redondo(costoMaximo(params));
+  const max = redondo(costoMaximo(params, tibiosDe(corrida, params.model)));
   return conCandado(() => {
     const dia = diaDe();
     const enCorrida = totalCorrida(corrida.id);
@@ -175,6 +197,7 @@ export async function llamar({ cliente, corrida, etiqueta, params, intentos = 3,
       const opciones = { maxRetries: 0 };
       const resp = stream ? await cliente.messages.stream(params, opciones).finalMessage() : await cliente.messages.create(params, opciones);
       anotar({ tipo: "cobro", id, estado: "ok", usd: redondo(costoDe(params.model, resp.usage)), usage: resp.usage ?? null });
+      anotarCache(corrida, params.model, resp.usage);
       return resp;
     } catch (e) {
       if (e instanceof TopeExcedido) throw e;

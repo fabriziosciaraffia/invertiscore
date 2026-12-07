@@ -136,6 +136,27 @@ export async function runGastoTopeTier(): Promise<{ hard: number }> {
     if (dial.llamadas.length) F("4 · con el día lleno, la llamada llegó al cliente");
     process.env.FRANCO_GASTO_TOPE_DIA = "100";
 
+    // 5 · LA CACHÉ TIBIA (07-dic-2026): lo que la corrida dejó en caché se reserva a precio de lectura, así una corrida que cabe en su tope
+    // no se corta antes (las dudas del depto: la primera escribe ~16.600 tokens; las siguientes los leen por ~US$ 0,005).
+    {
+      const largo = "x".repeat(40_000);
+      const pc = (): Params => ({ model: SONNET, max_tokens: 500, system: [{ type: "text", text: largo, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content: "hola" }] } as unknown as Params);
+      const fria = costoMaximo(pc()), tibia = costoMaximo(pc(), 20_000);
+      if (!(tibia < fria) || Math.abs(fria - tibia - 20_000 * (2.5 - 0.1) / 1e6) > 1e-9) F(`5 · los tokens tibios no se reservan a precio de lectura (${fria} → ${tibia})`);
+      if (costoMaximo(params(), 20_000) !== costoMaximo(params())) F("5 · sin cache_control, la reserva cuenta caché que la llamada no pide");
+      const conCache = { usage: { input_tokens: 700, output_tokens: 200, cache_creation_input_tokens: 16_000, cache_read_input_tokens: 0 } };
+      const cl = { messages: { create: async () => conCache } };
+      const cT = abrirCorrida({ nombre: "T", topeUSD: 1 });
+      await llamar({ cliente: cl as never, corrida: cT, etiqueta: "t1", params: pc() });
+      await llamar({ cliente: cl as never, corrida: cT, etiqueta: "t2", params: pc() });
+      const rs = lineasLog().filter((x) => x.tipo === "reserva" && x.corrida === cT.id).map((x) => x.usd ?? 0);
+      if (rs.length !== 2 || !(rs[1] < rs[0] - 0.03)) F(`5 · la segunda llamada de la corrida no reserva con la caché tibia (${rs.join(" → ")})`);
+      const cU = abrirCorrida({ nombre: "U", topeUSD: 1 });
+      await llamar({ cliente: cl as never, corrida: cU, etiqueta: "u1", params: pc() });
+      const ru = lineasLog().filter((x) => x.tipo === "reserva" && x.corrida === cU.id).map((x) => x.usd ?? 0);
+      if (Math.abs((ru[0] ?? 0) - rs[0]) > 1e-6) F("5 · la caché de una corrida abarata la reserva de OTRA corrida");
+    }
+
     // La llave: sin la de pruebas no hay cliente, aunque exista la de producción; y la misma llave en las dos se rechaza.
     delete process.env.ANTHROPIC_API_KEY_PRUEBAS;
     process.env.ANTHROPIC_API_KEY = "sk-prod-falsa";
