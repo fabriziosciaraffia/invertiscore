@@ -136,6 +136,8 @@ Y los de la ronda final de la parte 4b (frases A1-A8, el tope con preaprobación
 7427da57 feat(franco-depto): ronda final de frases — conviene por el veredicto, dos preguntas, el par después de comparar, decidir en simple, sin repetir lo dicho, la visita y el riesgo en primera persona
 981ec648 test(franco-depto): §11 de la ronda final (A1-A8, el tope con preaprobación y la cabeza sin fotos) y guardas de las partes 3 y 4 al día
 5b57cb36 docs(franco-depto): acta de la ronda final y el documento de merge (el tope con preaprobación cambia algo fuera del modo lista)
+14170519 docs(franco-depto): la lista de commits del merge con los de la ronda final
+186152cb fix(franco-depto): en la duda, un monto negativo va en palabras («pondrías $186.485 al mes»), nunca con el signo metido en la frase
 ```
 **Ojo: `26d8b883` y `1b66a815` cambian cosas fuera del modo lista de la asesoría** (sección 4, puntos 7 y 8).
 La corrección de esta lista va en un último commit de documentación, el que queda en la punta de la rama.
