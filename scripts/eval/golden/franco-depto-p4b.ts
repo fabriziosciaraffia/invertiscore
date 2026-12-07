@@ -1,0 +1,250 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER FRANCO-DEPTO §11 · PARTE 4b, ÚLTIMA RONDA (07-dic-2026): las frases A1-A8 y el tope con preaprobación (B). Corre dentro de
+// franco-depto-catch-test.ts (QUICK). 0 tokens.
+//   §11.1 A1 «¿Me conviene comprarlo?» parte por el veredicto, sin negativa, con lo que pesa a favor y en contra; ABRE_NEGANDO caza «No
+//         decido por ti» y «No decido yo»; «¿Bajarán las tasas?» no va al modelo.
+//   §11.2 A2 Lo que pesa en contra dice contra qué se compara (la plusvalía, contra la proyección del informe).
+//   §11.3 A3 Dos preguntas en un mensaje: las dos, en orden; si una no tiene dato, lo dice y responde la otra.
+//   §11.4 A4 Después de comparar: «cuál» va al par; el dato que no existe se dice con lo que sí compara; aclarar no repite la tarjeta.
+//   §11.5 A5 La segunda vez que pide decidir: una frase, una cifra como mucho, y de qué depende.
+//   §11.6 A6 «Sí puedo decirte…» descuenta lo que ya respondió (también la frase fija de la duda).
+//   §11.7 A7 La visita: «Lo que sigue» y el botón que lleva ahí.
+//   §11.8 A8 El riesgo en primera persona.
+//   §11.9 B  El tope con preaprobación: monto y pie a la vez, el mismo número en el mapa, el chat, la barra, Mi perfil y la base.
+//   §11.10 C9 La cabeza del depto sin fotos no corta cifras: las reglas «sin fotos» cuentan solo las fotos visibles.
+// ─────────────────────────────────────────────────────────────────────────────
+import { readFileSync } from "node:fs";
+import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
+import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
+import { deptoDelInforme, frasesDeHallazgos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
+import { decidirEnDepto, sinRespuestaDuda, dichosDe, NO_TENGO_UNO, QUE_SE_SIMULA, RIESGO_NADA, TODO_DICHO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
+import { refiereAlPar } from "../../../src/lib/franco-conversa/depto/comparar";
+import { controlesDudaDepto } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
+import { DUDA_COPY, respuestaDecidirSimple, pedazos } from "../../../src/lib/franco-conversa/depto/dudas-codigo";
+import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
+import { armarRespuesta } from "../../../src/lib/franco-conversa/base/conversar";
+import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
+import { hastaCuanto } from "../../../src/lib/invierte-v2/perfil";
+import { capacidadBase, topeConAprobada } from "../../../src/lib/invierte-v2/puente-perfil";
+import type { AnalisisInput, FullAnalysisResult } from "../../../src/lib/types";
+
+const leer = (p: string) => readFileSync(p, "utf8");
+const sinComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+const frases = (t: string) => t.split(/(?<=[.?!])\s+(?=[A-ZÁÉÍÓÚÑ¿])/).filter(Boolean);
+const cifras = (t: string) => t.match(/\$?\d[\d.,]*/g) ?? [];
+
+export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[]> {
+  const dichos: string[] = [];
+  const AVISO = "11111111-2222-4333-8444-555555555555", ANALISIS = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const s0 = GOLDEN_SEEDS[0];
+  const in0 = s0.input as AnalisisInput;
+  const r0 = recomputeResultsForLegacy(in0, GOLDEN_UF, s0.mediana as never, GOLDEN_ASOF) as FullAnalysisResult;
+  const args = (o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null }> = {}) => ({
+    analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", conCalle: false, loQueVe: [], publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion,
+    firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir,
+  });
+  const depto = (o: Parameters<typeof args>[0] & Partial<DeptoAbierto> = {}): DeptoAbierto =>
+    ({ ...deptoDelInforme({ ...args(o), results: r0, input: in0, veredicto: (r0.veredicto ?? "COMPRAR") as never }), comuna: "Ñuñoa", ...o });
+  const motor0 = motorDelInforme({ input: in0, results: r0, ufFrozen: GOLDEN_UF, medianaComuna: s0.mediana, asOf: GOLDEN_ASOF, args: args() });
+  const nuevo = () => estadoInicial({ cuenta: true });
+  const turno = (e: EstadoConversacion, ctx: CtxDepto, dice: string) => {
+    const r = decidirEnDepto(e, { tipo: "dice", texto: dice }, ctx);
+    const resp = armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: 40 });
+    const texto = resp.mensajes.map((m) => m.texto).join(" ");
+    if (texto) dichos.push(texto);
+    return { e: r.estado, r, texto, enlaces: r.enlaces };
+  };
+  const d0 = depto();
+
+  // ── §11.1 A1 · ¿ME CONVIENE? ──
+  {
+    const ctx: CtxDepto = { depto: d0, motor: motor0 };
+    const t = turno(nuevo(), ctx, "¿Me conviene comprarlo?");
+    const v = `El informe dice ${d0.veredicto}${d0.score != null ? `, con ${d0.score} de 100` : ""}.`;
+    if (t.r.duda || t.r.decision.modelo) F("11.1 · «¿Me conviene comprarlo?» va al modelo (lo responde el código)");
+    if (!t.texto.startsWith(v)) F(`11.1 · «¿Me conviene comprarlo?» no parte por el veredicto («${t.texto}»)`);
+    if (/^\s*no\b/i.test(t.texto)) F("11.1 · «¿Me conviene comprarlo?» abre negando");
+    if ((d0.aFavor && !t.texto.includes(d0.aFavor)) || (d0.enContra && !t.texto.includes(d0.enContra))) F(`11.1 · «¿Me conviene comprarlo?» no dice lo que más pesa a favor y en contra («${t.texto}»)`);
+    if (frases(t.texto).length > 2) F(`11.1 · «¿Me conviene comprarlo?» pasa de dos frases («${t.texto}»)`);
+    if (!t.enlaces.some((x) => x.tipo === "invertir")) F("11.1 · tras «¿me conviene?» no ofrece Invertir con Franco (una vez)");
+    const t2 = turno(t.e, ctx, "¿me conviene?");
+    if (t2.enlaces.some((x) => x.tipo === "invertir")) F("11.1 · Invertir con Franco se ofrece dos veces en el mismo depto");
+    // Ofertar sigue siendo ofertar.
+    if (turno(nuevo(), ctx, "¿a qué precio conviene ofertar?").texto.startsWith("El informe dice")) F("11.1 · «¿a qué precio conviene ofertar?» se contesta como «¿me conviene?»");
+    // La apertura negativa: «No decido por ti» y «No decido yo» los caza el control (el reintento los corrige).
+    const ctl = controlesDudaDepto("- Veredicto: COMPRAR", { decidir: true });
+    for (const r of ["No decido por ti: el informe lo marca COMPRAR.", "No decido yo, pero el informe dice COMPRAR.", "No puedo decidir por ti: dice COMPRAR."]) {
+      if (!ctl(r, "decide tú").some((x) => /No abras con una negativa/.test(x))) F(`11.1 · ABRE_NEGANDO no caza «${r}»`);
+    }
+    if (ctl("El informe dice COMPRAR, con 85 de 100.", "decide tú").some((x) => /No abras con una negativa/.test(x))) F("11.1 · ABRE_NEGANDO caza una respuesta que parte por el veredicto");
+    // «¿Bajarán las tasas?»: nadie lo sabe, y la salida es simular otra tasa (antes terminaba en la frase fija).
+    const tt = turno(nuevo(), ctx, "¿Bajarán las tasas?");
+    if (tt.r.duda || tt.texto !== `${DUDA_COPY.futuro("las tasas")} ${DUDA_COPY.futuroSimula("otra tasa")}`) F(`11.1 · «¿Bajarán las tasas?» no dice que nadie lo sabe y ofrece simular otra tasa («${tt.texto}»)`);
+    if (!turno(nuevo(), ctx, "¿qué pasa si sube la tasa?").r.duda) F("11.1 · «¿qué pasa si sube la tasa?» dejó de ir a la duda (no es una pregunta a futuro)");
+  }
+
+  // ── §11.2 A2 · CONTRA QUÉ SE COMPARA ──
+  {
+    const pct = (n: number) => `${String(n).replace(".", ",")} %`;
+    const m = { hallazgoPlusvalia: { direccion: "adverso", decisividad: 0.9, valor: { anualizadaPct: 2.9, refPct: 3 } } } as unknown as FullAnalysisResult["metrics"];
+    const { enContra } = frasesDeHallazgos(m, pct);
+    if (enContra !== "cuánto sube de valor: en la comuna, 2,9 % al año, bajo el 3 % que el informe supone para los próximos años") F(`11.2 · la plusvalía en contra no dice contra qué se compara («${enContra}»)`);
+    const fav = frasesDeHallazgos({ hallazgoPlusvalia: { direccion: "favorable", decisividad: 0.9, valor: { anualizadaPct: 4.1, refPct: 3 } } } as unknown as FullAnalysisResult["metrics"], pct).aFavor;
+    if (!fav || !/sobre el 3 % que el informe supone/.test(fav)) F(`11.2 · la plusvalía a favor no dice contra qué se compara («${fav}»)`);
+    // Las demás ya lo decían: lo que rinde contra la comuna y el precio contra la mediana.
+    const cap = frasesDeHallazgos({ hallazgoCapRate: { direccion: "adverso", decisividad: 0.9, valor: { sujetoPct: 3.9, capRefPct: 4.4 } } } as unknown as FullAnalysisResult["metrics"], pct).enContra;
+    if (!cap || !/bajo el 4,4 % de la comuna/.test(cap)) F(`11.2 · lo que rinde en contra no dice contra qué se compara («${cap}»)`);
+  }
+
+  // ── §11.3 A3 · DOS PREGUNTAS EN UN MENSAJE ──
+  {
+    const ctx: CtxDepto = { depto: d0, motor: motor0 };
+    const t = turno(nuevo(), ctx, "¿en cuánto se arrienda y cuánto rinde?");
+    const ia = t.texto.indexOf(`Se arrienda en ${d0.cifras.arriendo}`), ir = t.texto.indexOf("Rinde ");
+    if (t.r.duda || ia < 0 || ir < 0 || ia > ir) F(`11.3 · «en cuánto se arrienda y cuánto rinde» no responde las dos en orden («${t.texto}»)`);
+    // La de oferta (t3): partir y la visita, en un depto firmado.
+    const firm = depto({ firmado: true, invertir: null });
+    const t2 = turno(nuevo(), { depto: firm, motor: motor0 }, "¿cuánta plata necesito para partir y cuándo puedo verlo?");
+    const ip = t2.texto.indexOf("Para partir necesitas"), iv = t2.texto.indexOf("La visita la coordino yo");
+    if (ip < 0 || iv < 0 || ip > iv) F(`11.3 · «partir y cuándo verlo» no responde las dos en orden («${t2.texto}»)`);
+    // La de sin-datos (t6): no tiene los gastos, lo dice y responde la otra.
+    const sinG = depto({ cifras: { ...d0.cifras, gastos: null } });
+    const t3 = turno(nuevo(), { depto: sinG, motor: motor0 }, "¿cuánto son los gastos comunes o más pie?");
+    if (!t3.texto.startsWith(NO_TENGO_UNO.gastos) || !t3.texto.includes(QUE_SE_SIMULA)) F(`11.3 · sin un dato, no lo dice y responde la otra («${t3.texto}»)`);
+    // Una sola pregunta no se parte.
+    if (pedazos("¿y si pongo más pie?").length !== 1 || pedazos("¿cuánto me queda al mes?").length !== 1) F("11.3 · una pregunta sola se parte en dos");
+  }
+
+  // ── §11.4 A4 · DESPUÉS DE COMPARAR ──
+  {
+    const d = depto();
+    const otroD: DeptoAbierto = { ...depto(), clave: "analisis:cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: "cccccccc-3333-4444-8555-666666666666", comuna: "Estación Central" };
+    const ctx: CtxDepto = { depto: d, motor: motor0, otro: { tipo: "uno", depto: otroD } };
+    const t1 = turno(nuevo(), ctx, "compáralo con el de Estación Central");
+    if (!t1.r.decision.partes.some((p) => p.p === "depto_cmp") || !t1.e.deptoPar?.tarjeta) F("11.4 · la primera comparación no muestra (ni anota) la tarjeta");
+    for (const q of ["¿y cuál se arrienda más fácil?", "¿cuál rinde más?", "¿y los dos?", "¿y cada uno cuánto deja?"]) if (!refiereAlPar(q)) F(`11.4 · «${q}» no se lee como el par`);
+    if (refiereAlPar("¿cuánto me queda al mes?")) F("11.4 · una pregunta sin «cuál» ni «los dos» se lee como el par");
+    const t2 = turno(t1.e, ctx, "¿y cuál se arrienda más fácil?");
+    if (t2.r.duda || t2.r.decision.partes.some((p) => p.p === "depto_cmp") || t2.texto !== `${DUDA_COPY.parSinDato("arrienda")} ${DUDA_COPY.parOfrece}`) F(`11.4 · «cuál se arrienda más fácil» no dice que no lo tiene y ofrece lo que compara («${t2.texto}»)`);
+    const t3 = turno(t2.e, ctx, "me refiero a cuál de los dos se arrienda más rápido");
+    if (t3.r.decision.partes.some((p) => p.p === "depto_cmp")) F("11.4 · al aclarar repite la tarjeta");
+    const t4 = turno(t3.e, ctx, "¿y cuál rinde más?");
+    if (!/^Este rinde .+ al año; el de Estación Central, /.test(t4.texto)) F(`11.4 · «cuál rinde más» no da lo que rinde cada uno («${t4.texto}»)`);
+    const t5 = turno(t4.e, ctx, "¿y los dos?");
+    if (t5.r.decision.partes.some((p) => p.p === "depto_cmp") || t5.texto !== DUDA_COPY.parYaMostrada) F(`11.4 · «¿y los dos?» repite la tarjeta ya mostrada («${t5.texto}»)`);
+    const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
+    if (!/const refPar = ev\.tipo === "dice" && parPrev && refiereAlPar\(ev\.texto\)/.test(ruta)) F("11.4 · la ruta no abre el par con «cuál» o «los dos» tras comparar");
+    const sim = sinComentarios(leer("scripts/eval/franco-conversa/simulados-depto.ts"));
+    if (!/parPrev && refiereAlPar\(ev\.texto\)/.test(sim)) F("11.4 · el adaptador de simulados no sigue a la ruta en el par");
+  }
+
+  // ── §11.5 A5 · LA SEGUNDA VEZ QUE PIDE DECIDIR ──
+  {
+    const ctx: CtxDepto = { depto: d0, motor: motor0 };
+    const t1 = turno(nuevo(), ctx, "Decide tú por mí, ¿lo compro?");
+    if (!t1.r.duda || !t1.e.decidirPedido) F("11.5 · la primera vez que pide decidir no va al modelo o no queda anotada");
+    const t2 = turno(t1.e, ctx, "¿Y tú qué harías?");
+    const simple = respuestaDecidirSimple(d0);
+    if (t2.r.duda || !simple || t2.texto !== simple) F(`11.5 · la segunda vez no lo explica en simple por código («${t2.texto}»)`);
+    if (frases(t2.texto).length !== 1 || cifras(t2.texto).length > 1 || !/depende/.test(t2.texto)) F(`11.5 · la segunda vez no es una frase, con una cifra como mucho y de qué depende («${t2.texto}»)`);
+    for (const v of ["COMPRAR", "AJUSTA SUPUESTOS", "BUSCAR OTRA"] as const) {
+      for (const q of [-58633, 120000]) {
+        const s = respuestaDecidirSimple({ ...d0, veredicto: v, num: { ...d0.num, queda: q } });
+        if (!s || frases(s).length !== 1 || cifras(s).length > 1 || !/depende/.test(s)) F(`11.5 · «${v}» (${q}) no tiene su frase simple («${s}»)`);
+      }
+    }
+  }
+
+  // ── §11.6 A6 · SIN OFRECER LO YA DICHO ──
+  {
+    const ctx: CtxDepto = { depto: d0, motor: motor0 };
+    let e = nuevo();
+    e = turno(e, ctx, "¿Cuánto me queda al mes?").e;
+    e = turno(e, ctx, "¿Qué gastos tiene?").e;
+    if (!dichosDe(e, d0).includes("mes") || !dichosDe(e, d0).includes("gastos")) F("11.6 · lo respondido no queda anotado en el depto");
+    const fija = sinRespuestaDuda(d0, e);
+    if (/cuánto te queda al mes|qué gastos tiene/.test(fija) || !/Sí puedo decirte/.test(fija)) F(`11.6 · la frase fija ofrece lo ya respondido («${fija}»)`);
+    e = turno(e, ctx, "¿Cuál es el mayor riesgo?").e;
+    e = turno(e, ctx, "¿En cuánto se arrienda?").e;
+    e = turno(e, ctx, "¿Cuánto rinde?").e;
+    if (sinRespuestaDuda(d0, e) !== `Para eso no tengo una respuesta firme. ${TODO_DICHO}`) F(`11.6 · con todo respondido, la frase fija no da otra salida («${sinRespuestaDuda(d0, e)}»)`);
+    // Otro depto parte de cero.
+    if (dichosDe(e, { ...d0, clave: "analisis:99999999-bbbb-4ccc-8ddd-eeeeeeeeeeee" }).length) F("11.6 · lo dicho de un depto cuenta en otro");
+    const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
+    if (/DUDA_DEPTO_SIN_RESPUESTA/.test(ruta) || (ruta.match(/sinRespuestaDuda\(depto, r\.estado\)/g) ?? []).length < 3) F("11.6 · la ruta usa la frase fija de siempre en vez de la que descuenta lo dicho");
+  }
+
+  // ── §11.7 A7 · LA VISITA ──
+  {
+    const firm = depto({ firmado: true, invertir: null });
+    const t = turno(nuevo(), { depto: firm, motor: motor0 }, "¿cuándo puedo ir a verlo?");
+    if (t.r.duda || t.texto !== DUDA_COPY.visitaFirmado(false)) F(`11.7 · la visita (firmado, desde el informe) no dice dónde va a aparecer («${t.texto}»)`);
+    if (!/«Lo que sigue»/.test(t.texto) || t.enlaces[0]?.texto !== DUDA_COPY.verLoQueSigue || !t.enlaces[0]?.href.endsWith(`/invierte/depto/${AVISO}#iv2-sigue-t`)) F("11.7 · la visita no trae el botón a «Lo que sigue»");
+    const md = turno(nuevo(), { depto: { ...firm, pantalla: "mis_deptos" }, motor: motor0 }, "¿cuándo es la visita?");
+    if (md.texto !== DUDA_COPY.visitaFirmado(true)) F(`11.7 · en Mis deptos la visita no dice «en esta página» («${md.texto}»)`);
+    const vista = leer("src/components/invierte-v2/VistaDepto.tsx");
+    if (!/id="iv2-sigue-t"/.test(vista)) F("11.7 · el ancla de «Lo que sigue» no existe en la página del depto");
+    const sinFirmar = turno(nuevo(), { depto: d0, motor: motor0 }, "¿puedo ir a verlo?");
+    if (sinFirmar.texto !== DUDA_COPY.visitaSinFirmar || !sinFirmar.enlaces.some((x) => x.tipo === "invertir")) F(`11.7 · sin firmar, la visita no dice cómo se llega ni ofrece Invertir con Franco («${sinFirmar.texto}»)`);
+  }
+
+  // ── §11.8 A8 · EL RIESGO EN PRIMERA PERSONA ──
+  {
+    const sin = depto({ enContra: null });
+    const t = turno(nuevo(), { depto: sin, motor: motor0 }, "¿Cuál es el mayor riesgo?");
+    if (t.texto !== RIESGO_NADA || !/^No veo/.test(RIESGO_NADA)) F(`11.8 · el riesgo sin nada en contra no va en primera persona («${t.texto}»)`);
+    if (/El análisis no marca/.test(sinComentarios(leer("src/lib/franco-conversa/depto/responder.ts")))) F("11.8 · queda «El análisis no marca…» en el responder");
+  }
+
+  // ── §11.9 B · EL TOPE CON PREAPROBACIÓN ──
+  {
+    const merc = { tasaPct: 4.2, uf: 41488 };
+    // El caso de Fabrizio: UF 5.000 aprobadas y UF 796 de pie (la asesoría guarda pie_tiene = «si» apenas el pie es mayor que 0).
+    const perfil = { topeUF: 6250, preaprobado: "tengo" as const, montoPreaprobadoUF: null, pieTiene: "si" as const, pieUF: 796, rentaCLP: 4_500_000, otrasCuotasCLP: 0, noDiceRenta: false, plazoAnios: 30, tipoRenta: "contrato" as const };
+    const aprob = { montoUF: 5000, banco: "Santander", vigenteHasta: "2027-03-01" };
+    const base = capacidadBase({ perfil, aprobada: aprob, mercado: merc }).topeUF;
+    const miPerfil = topeConAprobada(perfil, aprob, merc);
+    const chat = calcularTope({ pieUF: 796, rentaCLP: 4_500_000, edad: 35, deudasCLP: 0 }, merc)?.uf ?? null;
+    const chatPre = calcularTope({ pieUF: 796, preaprobadoUF: 5000 }, merc)?.uf ?? null;
+    const mapa = Math.floor(796 / 0.2388 / 10) * 10; // capacidad(): abajo10(pie ÷ (pie % + gastos %)) cuando limita el pie
+    if (base !== 3330 || miPerfil !== 3330 || chat !== 3330 || chatPre !== 3330 || mapa !== 3330) F(`11.9 · el caso de Fabrizio no da UF 3.330 en todas (base ${base}, Mi perfil ${miPerfil}, chat ${chat}, con preaprobado ${chatPre}, mapa ${mapa})`);
+    // «Sí» sin pie escrito (Invierte: «¿Tienes ese pie?» → «Sí») sigue siendo monto ÷ 0,8.
+    if (hastaCuanto({ preaprobado: "tengo", pieTiene: "si", pieUF: null, tasaPct: merc.tasaPct, uf: merc.uf, aprobadaUF: 5000 }).topeUF !== 6250) F("11.9 · «Sí» sin pie escrito dejó de ser monto ÷ 0,8");
+    // Con mucho pie manda el monto: (pie + monto) ÷ 1,0388.
+    const mucho = topeConAprobada({ ...perfil, pieUF: 3000 }, aprob, merc);
+    if (mucho !== Math.floor(((3000 + 5000) / 1.0388) / 10) * 10) F(`11.9 · con mucho pie no manda el monto aprobado (${mucho})`);
+    // Mi perfil calcula con la preaprobación vigente, no con el número guardado.
+    const mp = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
+    if (!/const aprob = aprobadaVigente\(pre\.doc, hoyChile\(\)\)/.test(mp) || !/topeConAprobada\(\{[^]*?pieTiene:[^]*?pieUF:[^]*?\}, aprob, \{ tasaPct: cfg\.tasa, uf: cfg\.uf \}\)/.test(mp)) F("11.9 · Mi perfil no calcula el tope con la preaprobación vigente y el pie");
+    const bs = sinComentarios(leer("src/lib/invierte-v2/base-servidor.ts"));
+    if (!/capacidadBase\(\{ perfil, aprobada: aprobadaVigente\(pre\.doc, hoyChile\(\)\)/.test(bs)) F("11.9 · la base no calcula con la preaprobación vigente");
+  }
+
+  // ── §11.10 C9 · LA CABEZA DEL DEPTO SIN FOTOS NO CORTA CIFRAS ──
+  // Una foto que todavía busca una imagen que cargue está escondida (data-buscando, display: none) pero sigue en el DOM: si la
+  // regla «sin fotos» mira solo `:has(.iv2-fotos)`, la grilla guarda la columna de 300 px de la foto y la información queda en
+  // 300 px con las cifras cortadas (medido a 1920: «300px 918px 260px», seis cifras cortadas). Toda regla que decide la grilla
+  // por la presencia de fotos cuenta solo las que se ven.
+  {
+    const css = [
+      ["src/components/invierte-v2/invierte-v2.css", sinComentarios(leer("src/components/invierte-v2/invierte-v2.css"))],
+      ["src/components/franco/barra-depto.css", sinComentarios(leer("src/components/franco/barra-depto.css"))],
+    ] as const;
+    if (!/\.iv2-fotos\[data-buscando\]\s*\{\s*display:\s*none;?\s*\}/.test(css[0][1])) F("11.10 · la foto que busca dejó de esconderse: la guarda ya no describe la página");
+    for (const [ruta, txt] of css) {
+      const usos = txt.match(/:has\(\.iv2-(?:dp-)?fotos[^)]*\)/g) ?? [];
+      for (const u of usos) if (!/^:has\(\.iv2-(?:dp-)?fotos:not\(\[data-buscando\]/.test(u)) F(`11.10 · ${ruta}: «${u}» cuenta también la foto escondida que todavía busca`);
+    }
+    const iv2 = css[0][1];
+    const exigidas: Array<[string, RegExp]> = [
+      ["la cabeza del depto", /\.iv2-dp-cabeza:not\(:has\(\.iv2-fotos:not\(\[data-buscando\]\)\)\)\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);?\s*\}/],
+      ["la cabeza en el tablero (pantalla ancha)", /\.iv2-dp-tablero \.iv2-dp-cabeza:not\(:has\(\.iv2-fotos:not\(\[data-buscando\]\)\)\)\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\) 260px;?\s*\}/],
+      ["el depto elegido del resultado", /\.iv2-res-nuevo \.iv2-res-elegido:not\(:has\(\.iv2-fotos:not\(\[data-buscando\]\)\)\)\s*\{\s*grid-template-columns:\s*minmax\(0,\s*1fr\);?\s*\}/],
+    ];
+    for (const [que, re] of exigidas) if (!re.test(iv2)) F(`11.10 · falta la regla «sin fotos» que cuenta solo las fotos visibles en ${que}`);
+    if (!/\.iv2-dp-tablero \.iv2-dp-cabeza:not\(:has\(\.iv2-fotos:not\(\[data-buscando\]\)\)\)\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);?\s*\}/.test(css[1][1])) F("11.10 · falta la regla «sin fotos» del tablero con el panel de Franco abierto");
+  }
+
+  return dichos;
+}

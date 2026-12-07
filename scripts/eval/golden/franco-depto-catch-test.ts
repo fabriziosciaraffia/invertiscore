@@ -26,7 +26,7 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { LosNumeros } from "../../../src/components/analysis/LosNumeros";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, sugerenciasDepto, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, pieQueFalta, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sugerenciasDepto, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, dichosDe, pieQueFalta, RIESGO_NADA, TODO_DICHO, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
@@ -34,6 +34,7 @@ import { perfilDeConversacion } from "../../../src/lib/franco-conversa/base/perf
 import { runFrancoDeptoSim } from "./franco-depto-sim";
 import { runFrancoDeptoP3 } from "./franco-depto-p3";
 import { runFrancoDeptoP4 } from "./franco-depto-p4";
+import { runFrancoDeptoP4b } from "./franco-depto-p4b";
 import { calleDe, datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, eventoValido, frasesDe, MAX_FRASES } from "../../../src/lib/franco-conversa/base/conversar";
@@ -123,7 +124,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       if (/vacanc|corretaje|recambio/i.test(tg.texto)) F(`1 · [${s.key}] los gastos dicen una palabra de planilla («${tg.texto}»)`);
       if (!d.cifras.gastos || !tg.texto.startsWith(`Además del dividendo, tiene ${d.cifras.gastos.total} al mes en gastos.`) || !tg.texto.includes(`${d.cifras.gastos.filas[0].k} (${d.cifras.gastos.filas[0].v})`)) F(`1 · [${s.key}] los gastos no dicen el total y su mayor fila («${tg.texto}»)`);
       const tr = turno(e, d, "¿Cuál es el mayor riesgo?"); e = tr.e; todos.push(tr.texto);
-      if (d.enContra ? tr.texto !== `Lo que más pesa en contra es ${d.enContra}.` : !/no marca nada en contra/.test(tr.texto)) F(`1 · [${s.key}] el riesgo no es el adverso más decisivo («${tr.texto}»)`);
+      // ⚠ ACTA (07-dic-2026, parte 4b, A8): sin nada en contra, en primera persona («No veo nada en contra…»), no «El análisis no marca…».
+      if (d.enContra ? tr.texto !== `Lo que más pesa en contra es ${d.enContra}.` : tr.texto !== RIESGO_NADA) F(`1 · [${s.key}] el riesgo no es el adverso más decisivo («${tr.texto}»)`);
       const tp = turno(e, d, `¿Por qué dice ${d.veredicto}?`); e = tp.e; todos.push(tp.texto);
       if (!tp.texto.startsWith(`Dice ${d.veredicto} con ${Math.round(r.score)} de 100.`)) F(`1 · [${s.key}] «por qué» no dice el veredicto con su puntaje («${tp.texto}»)`);
       const tv = turno(e, d, "¿Qué ve Franco?"); e = tv.e; todos.push(tv.texto);
@@ -132,7 +134,9 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const tv2 = turno(e, armar(i, { loQueVe: [] }), "¿Qué ve Franco?"); todos.push(tv2.texto);
       if (tv2.texto !== DONDE_Y_PUNTAJE.sinLecturaConPub || tv2.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] sin lectura, «qué ve Franco» no da la publicación («${tv2.texto}»)`);
       const tv3 = turno(e, armar(i, { loQueVe: [], publicacion: null }), "¿Qué ve Franco?"); todos.push(tv3.texto);
-      if (tv3.texto !== DONDE_Y_PUNTAJE.sinLectura) F(`1 · [${s.key}] sin lectura ni publicación, «qué ve Franco» termina sin salida («${tv3.texto}»)`);
+      // ⚠ ACTA (07-dic-2026, parte 4b, A6): la salida no vuelve a ofrecer lo que ya respondió en la conversación (`temasDichos`).
+      const dichos3 = dichosDe(e, d);
+      if (!tv3.texto.startsWith(DONDE_Y_PUNTAJE.sinLecturaBase) || !(/Sí puedo decirte/.test(tv3.texto) || tv3.texto.endsWith(TODO_DICHO)) || (dichos3.includes("mes") && /cuánto te queda al mes/.test(tv3.texto)) || (dichos3.includes("gastos") && /qué gastos tiene/.test(tv3.texto))) F(`1 · [${s.key}] sin lectura ni publicación, «qué ve Franco» termina sin salida («${tv3.texto}»)`);
       // A3: sin la renta o sin el pie, los pregunta ahí mismo con el campo guiado (nunca al mapa); con los dos, el tope contra este depto.
       const mercado = { tasaPct: 4.5, uf: GOLDEN_UF };
       const ta = turnoCtx(e, { depto: d, mercado }, "¿Me alcanza con mi renta?"); todos.push(ta.texto);
@@ -304,7 +308,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const bloque = rutaSrc.slice(iDepto, rutaSrc.indexOf("let ctx;", iDepto));
     if (/leerFrase|variableDuda\(|REGLAS_DUDA[^_]/.test(bloque)) F("4 · el bloque del modo depto llama al lector del mapa o arma la duda del mapa");
     if ((bloque.match(/new Anthropic\(/g) ?? []).length !== 2 || !/lecturaSim = await leerSimulacion\(\{ cliente: new Anthropic\(/.test(bloque)
-      || !/const res = await contestarDuda\(\{ cliente: new Anthropic\([^]*?reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto\(variable, \{ decidir: decidirOk \}\), sinRespuesta: DUDA_DEPTO_SIN_RESPUESTA \}\);/.test(bloque)) F("4 · el modo depto llama al modelo por otro lado que el lector de la simulación y la duda del depto");
+      || !/const res = await contestarDuda\(\{ cliente: new Anthropic\([^]*?reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto\(variable, \{ decidir: decidirOk \}\), sinRespuesta: sinRespuestaDuda\(depto, r\.estado\) \}\);/.test(bloque)) F("4 · el modo depto llama al modelo por otro lado que el lector de la simulación y la duda del depto");
     {
       const iTope = bloque.indexOf("pasaDuda = (await topePreguntas(admin, { sesion, ip: huella.ip })) && (await topeCosto(admin, sesion));"), iDuda = bloque.indexOf("await contestarDuda(");
       if (iTope < 0 || iDuda < 0 || iTope > iDuda || !/if \(!pasaDuda\) return NextResponse\.json\(conTexto\(DUDA_DEPTO_TOPE\)\);/.test(bloque)) F("4 · la duda del depto no está detrás del tope por dispositivo y del tope de costo del mapa");
@@ -320,6 +324,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     todos.push(...(await runFrancoDeptoP3(F)));
     // §9 (parte 4): las nueve correcciones, ofertar y la vuelta al mapa, en franco-depto-p4.ts.
     todos.push(...(await runFrancoDeptoP4(F)));
+    todos.push(...(await runFrancoDeptoP4b(F)));
     for (const t of [...todos, SALUDO_DEPTO]) {
       if (/cap rate/i.test(t)) F(`5 · «cap rate» en una respuesta: «${t}»`);
       if (/\bdale\b/i.test(t)) F(`5 · «Dale» en una respuesta: «${t}»`);

@@ -233,13 +233,15 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
   {
     const mio = sellarVerificado(informe(0));
     const ctx: CtxDepto = { depto: mio, motor: motor0 };
-    const SIETE = ["¿Qué pasa si queda vacío unos meses?", "¿qué pasa si sube la tasa?", "¿el edificio es bueno?", "¿tiene buena orientación?", "¿me conviene comprarlo?", "¿por qué rinde más que la comuna?", "¿es buen momento para comprar?"];
+    // ⚠ ACTA (07-dic-2026, parte 4b, A1): «¿me conviene comprarlo?» lo responde el código (el veredicto primero): sale de esta lista y entra
+    // a la de abajo, que no va al modelo.
+    const SIETE = ["¿Qué pasa si queda vacío unos meses?", "¿qué pasa si sube la tasa?", "¿el edificio es bueno?", "¿tiene buena orientación?", "¿por qué rinde más que la comuna?", "¿es buen momento para comprar?"];
     for (const q of SIETE) {
       if (!esDuda(q)) F(`8.6 · «${q}» no se reconoce como duda`);
       const t = turno(nuevo(), ctx, { dice: q });
       if (!t.r.duda || t.r.duda.pregunta !== q || t.r.duda.conOtro || !t.r.decision.modelo || t.texto) F(`8.6 · «${q}» no va al modelo con un solo depto (${JSON.stringify(t.r.duda)}, «${t.texto}»)`);
     }
-    for (const q of ["¿y si pongo 30 % de pie?", "¿qué pasa si la tasa sube a 6 %?", "¿Cuánto rinde?", "¿Cuál es el mayor riesgo?", "¿Por qué dice COMPRAR?"]) if (turno(nuevo(), ctx, { dice: q }).r.duda) F(`8.6 · «${q}» va al modelo (lo responde el código o el motor)`);
+    for (const q of ["¿y si pongo 30 % de pie?", "¿qué pasa si la tasa sube a 6 %?", "¿Cuánto rinde?", "¿Cuál es el mayor riesgo?", "¿Por qué dice COMPRAR?", "¿me conviene comprarlo?"]) if (turno(nuevo(), ctx, { dice: q }).r.duda) F(`8.6 · «${q}» va al modelo (lo responde el código o el motor)`);
     // Parte 4: ofertar lo responde el código (franco-depto-p4.ts §9.6), nunca el modelo ni la frase provisoria.
     for (const q of ["¿Cuánto le ofrezco?", "¿puedo negociar el precio?", "quiero hacer una contraoferta"]) { const t = turno(nuevo(), ctx, { dice: q }); if (/todavía no puedo responderlo/i.test(t.texto) || t.r.duda) F(`8.6 · ofertar («${q}») va al modelo o dice la frase provisoria («${t.texto}»)`); }
     if (turno(nuevo(), ctx, { dice: "asdf qwer" }).r.duda == null) F("8.6 · lo que las reglas no ubican no va a la duda");

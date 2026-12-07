@@ -122,11 +122,14 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const t2 = turno(t1.e, { depto: d, motor: motor0, otro: { tipo: "uno", depto: otroD } }, { dice: "¿cuál me recomiendas?" });
     if (!t2.r.duda?.conOtro) F("9.2 · «¿cuál me recomiendas?» tras comparar no va al modelo con los dos");
     const t3 = turno(t1.e, { depto: d, motor: motor0, otro: { tipo: "uno", depto: otroD } }, { dice: "y los dos, ¿cuánto dejan?" });
-    if (!t3.r.decision.partes.some((p) => p.p === "depto_cmp") || t3.r.duda) F("9.2 · «los dos» tras comparar no muestra la comparación por código");
+    // ⚠ ACTA (07-dic-2026, parte 4b, A4): con la tarjeta ya mostrada, «y los dos, ¿cuánto dejan?» contesta el dato de los dos en una frase
+    // (no repite la tarjeta); la primera comparación sigue siendo la tarjeta (t1).
+    if (!t1.r.decision.partes.some((p) => p.p === "depto_cmp")) F("9.2 · la primera comparación no muestra la tarjeta por código");
+    if (t3.r.duda || t3.r.decision.partes.some((p) => p.p === "depto_cmp") || !/^Con este .+ al mes; con el de Providencia, /.test(t3.texto)) F(`9.2 · «los dos» tras comparar no da el dato de los dos sin repetir la tarjeta («${t3.texto}»)`);
     // La ruta: «los dos» abre el par recordado ANTES de buscar entre los candidatos.
     const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
     const iPar = ruta.search(/else if \(refPar\) await abrirOtro\(refPar\);/), iElegir = ruta.search(/elegirOtro\(ev\.texto/);
-    if (!/const refPar = ev\.tipo === "dice" && parPrev && refierePar\(ev\.texto\) \? refDeClave\(parPrev\.otro\) : null;/.test(ruta) || iPar < 0 || iElegir < 0 || iPar > iElegir) F("9.2 · la ruta no abre el par recordado antes de elegir entre los candidatos");
+    if (!/const refPar = ev\.tipo === "dice" && parPrev && refiereAlPar\(ev\.texto\) \? refDeClave\(parPrev\.otro\) : null;/.test(ruta) || iPar < 0 || iElegir < 0 || iPar > iElegir) F("9.2 · la ruta no abre el par recordado antes de elegir entre los candidatos");
   }
 
   // ── §9.3 A3: EL MISMO PRECIO QUE LAS CIFRAS ──
