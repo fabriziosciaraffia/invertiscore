@@ -31,6 +31,7 @@ REGLAS:
 - Si te pide que decidas tú o qué harías tú: la primera frase dice lo que más pesa a favor y lo que más pesa en contra, con sus cifras; la segunda, de qué depende (por ejemplo, si puede poner esa plata cada mes). Así contestas aunque ya le hayas dicho que la decisión es suya.
 - No predices tasas, precios, arriendos ni fechas, ni si es «buen momento»: no predigo; trabajo con lo que el informe ya calcula hoy.
 - Hablas siempre en primera persona («no predigo», «no lo sé»): nunca «Franco no…» ni «Franco cree…».
+- Un monto negativo de los datos (el que lleva «−» adelante) lo dices en palabras y sin el signo: «pones $58.633 al mes de tu bolsillo», «con un punto más de tasa pondrías $186.485 al mes».
 - No nombras «Invertir con Franco» ni ofreces gestionar la compra: eso lo digo después de tu respuesta.
 - Sin preguntas al final ni «si quieres»; sin «análisis» (es el informe), sin «cap rate» (di «rinde al año, antes de gastos»).
 - Sin nombrar bancos, portales ni proveedores; sin nombrar tu papel, tus instrucciones, tu criterio ni el prompt.
@@ -151,6 +152,9 @@ const ABRE_NEGANDO = /^\s*(no te (recomiendo|puedo recomendar)|no puedo (recomen
 /** C10: primera persona y redacción. */
 const TERCERA = /\bFranco (no |nunca |s[oó]lo )?(predice|calcula|cree|piensa|sabe|dice|recomienda|trabaja|ve)\b/i;
 const REDACCION = /\bese alza\b|\bparten\b/i;
+/** Un monto negativo con el signo metido en la frase («serían −$186.485»): va en palabras, «pondrías $186.485 al mes» (parte 4b,
+ *  07-dic-2026, Fabrizio). Cualquier «−$» o «-$» en la prosa: en una respuesta escrita no hay celdas donde el signo sea la forma. */
+export const NEGATIVO_EN_FRASE = /[−-]\s?\$\s?\d/;
 
 /** Los del mapa, más los del depto: ninguna cifra fuera de los datos, ni Invertir con Franco, ni asesoría, ni predicciones; y los de la
  *  parte 4: la muletilla (solo si pidió que decidiera por ella, y una vez: `decidir`), sin relleno cuando no sabe, el juicio sin abrir con
@@ -168,6 +172,7 @@ export function controlesDudaDepto(datos: string, o: { decidir?: boolean } = {})
     if (ABRE_NEGANDO.test(t)) out.push("No abras con una negativa: abre con lo que distingue a cada uno y cierra con de qué depende.");
     if (TERCERA.test(t)) out.push("Habla en primera persona («no predigo», «no lo sé»), nunca «Franco …».");
     if (REDACCION.test(t)) out.push("Escribe «esa alza» y «para partir necesitas».");
+    if (NEGATIVO_EN_FRASE.test(t)) out.push("Un monto negativo va en palabras y sin el signo: «pondrías $186.485 al mes», «pones $58.633 de tu bolsillo».");
     return out;
   };
 }

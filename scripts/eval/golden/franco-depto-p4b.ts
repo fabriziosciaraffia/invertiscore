@@ -12,6 +12,7 @@
 //   §11.8 A8 El riesgo en primera persona.
 //   §11.9 B  El tope con preaprobación: monto y pie a la vez, el mismo número en el mapa, el chat, la barra, Mi perfil y la base.
 //   §11.10 C9 La cabeza del depto sin fotos no corta cifras: las reglas «sin fotos» cuentan solo las fotos visibles.
+//   §11.11    Un monto negativo va en palabras («pondrías $186.485 al mes»), nunca con el signo en la frase.
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
@@ -20,7 +21,7 @@ import { deptoDelInforme, frasesDeHallazgos, type DeptoAbierto } from "../../../
 import { decidirEnDepto, sinRespuestaDuda, dichosDe, NO_TENGO_UNO, QUE_SE_SIMULA, RIESGO_NADA, TODO_DICHO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { refiereAlPar } from "../../../src/lib/franco-conversa/depto/comparar";
-import { controlesDudaDepto } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
+import { controlesDudaDepto, REGLAS_DUDA_DEPTO } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
 import { DUDA_COPY, respuestaDecidirSimple, pedazos } from "../../../src/lib/franco-conversa/depto/dudas-codigo";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta } from "../../../src/lib/franco-conversa/base/conversar";
@@ -244,6 +245,20 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     ];
     for (const [que, re] of exigidas) if (!re.test(iv2)) F(`11.10 · falta la regla «sin fotos» que cuenta solo las fotos visibles en ${que}`);
     if (!/\.iv2-dp-tablero \.iv2-dp-cabeza:not\(:has\(\.iv2-fotos:not\(\[data-buscando\]\)\)\)\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\);?\s*\}/.test(css[1][1])) F("11.10 · falta la regla «sin fotos» del tablero con el panel de Franco abierto");
+  }
+
+  // ── §11.11 UN MONTO NEGATIVO VA EN PALABRAS ──
+  // En vivo (07-dic-2026) el modelo escribió «con un punto más de tasa serían −$186.485»: el signo metido en la frase. Va en palabras,
+  // «pondrías $186.485 al mes». El control de la duda lo rechaza (y el reintento lleva la forma buena); la regla del prompt la dice.
+  {
+    const datos = "Al mes: −$58.633. Con la tasa un punto más alta, al mes: −$186.485.";
+    const ctl = controlesDudaDepto(datos);
+    const neg = /monto negativo va en palabras/;
+    for (const mal of ["Depende de si puedes poner esa plata cada mes, porque con un punto más de tasa serían −$186.485.", "Al mes quedan -$58.633."])
+      if (!ctl(mal, "¿lo compro?").some((m) => neg.test(m))) F(`11.11 · el control deja pasar un monto negativo con el signo en la frase («${mal}»)`);
+    for (const bien of ["Con un punto más de tasa pondrías $186.485 al mes.", "Pones $58.633 al mes de tu bolsillo."])
+      if (ctl(bien, "¿lo compro?").some((m) => neg.test(m))) F(`11.11 · el control rechaza un monto dicho en palabras («${bien}»)`);
+    if (!/Un monto negativo de los datos[^\n]*en palabras y sin el signo[^\n]*pondrías \$186\.485 al mes/.test(REGLAS_DUDA_DEPTO)) F("11.11 · la regla del prompt no dice que un monto negativo va en palabras, con el ejemplo");
   }
 
   return dichos;
