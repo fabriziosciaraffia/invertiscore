@@ -22,7 +22,7 @@ import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-r
 import { sondaConPatch } from "../../../src/lib/analysis";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, FUERA_COMPLETO, SUGERENCIA_PIE, sugerenciasDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, DONDE_Y_PUNTAJE, FUERA_COMPLETO, SUGERENCIA_PIE, sugerenciasDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme, motorDeMisDeptos } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { leerPedidos, SIM_COPY, GUARDABLES, type MotorSim } from "../../../src/lib/franco-conversa/depto/simular";
 import { pedidosDeFicha } from "../../../src/lib/franco-conversa/depto/prompt-sim";
@@ -57,8 +57,8 @@ function directo(inp: AnalisisInput, mediana: unknown) {
       "Para partir": pesos(cs.pieCLP + cs.gastosCompraCLP + Math.max(0, cs.capexCLP)),
       Rinde: rinde(m.rentabilidadBruta),
       Arriendo: pesos(m.ingresoMensual),
-      Puntaje: String(Math.round(r.score)),
     } as Record<string, string>,
+    score: Math.round(r.score),
     veredicto: r.veredicto as string,
   };
 }
@@ -98,7 +98,8 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     if (t.ms > 500) F(`7.1 · [${nombre}] tarda ${Math.round(t.ms)} ms (máximo 500)`);
     const antes = directo(inp, med), despues = directo({ ...inp, ...cambio }, med);
     // El «antes» es la pantalla: las mismas cifras que el depto abierto (que el §3 ata a Los números).
-    const pantalla: Record<string, string | null> = { Dividendo: d.cifras.dividendo, "Al mes": d.cifras.queda, "Para partir": d.cifras.partir?.total ?? null, Rinde: d.cifras.rinde, Arriendo: d.cifras.arriendo, Puntaje: d.score != null ? String(d.score) : null };
+    const pantalla: Record<string, string | null> = { Dividendo: d.cifras.dividendo, "Al mes": d.cifras.queda, "Para partir": d.cifras.partir?.total ?? null, Rinde: d.cifras.rinde, Arriendo: d.cifras.arriendo };
+    // La tarjeta NO lleva el puntaje (decisión de Fabrizio, 06-dic-2026): una fila «Puntaje» cae en «fila inesperada».
     const filas = new Map(t.sim.filas.map((f) => [f.k, f]));
     for (const k of Object.keys(antes.cifras)) {
       if (pantalla[k] != null && pantalla[k] !== antes.cifras[k]) F(`7.1 · [${nombre}] la pantalla dice ${k} ${pantalla[k]} y el motor directo ${antes.cifras[k]}`);
@@ -253,13 +254,19 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     if (tp.sim?.titulo !== "AL CONTADO") F(`7.2 · [al contado] el título es «${tp.sim?.titulo}»`);
     if (tp.opciones.length) F("7.2 · [al contado] ofrece guardar un pie del 100 %");
   }
-  raro("pie bajo el mínimo (el que ya usa)", "¿y con 10 % de pie?", `El banco financia hasta el 80 % del precio, así que el pie mínimo para este depto es 20 %. ${SIM_COPY.igualInforme}`, null);
+  // PIE DESDE 10 % (decisión de Fabrizio, 06-dic-2026): bajo 10 % es caso raro con propuesta de 10 %; entre 10 y 20 % se simula y se avisa.
   {
-    const e = turno(nuevo(), base.ctx, { dice: "¿y si pongo 40 % de pie?" }).e;
-    const t = raro("pie bajo el mínimo", "¿y con UF 100 de pie?", `El banco financia hasta el 80 % del precio, así que el pie mínimo para este depto es ${uf(Math.ceil(precio0 * 0.2))}.`, `Simular con ${uf(Math.ceil(precio0 * 0.2))}`, base.ctx, e);
-    // El mínimo es el pie de base: tocarlo vuelve a las cifras del informe, sin tarjeta vacía.
+    const t = raro("pie bajo el mínimo", "¿y con 5 % de pie?", "Los bancos financian como mucho el 90 % del precio, así que el pie mínimo para este depto es 10 %.", "Simular con 10 %");
     const tp = turno(t.e, base.ctx, { toca: "sim_prop" });
-    if (tp.sim || tp.texto !== SIM_COPY.vuelveBase || tp.e.simDepto) F(`7.2 · [pie bajo el mínimo] el botón no vuelve a las cifras de base («${tp.texto}»)`);
+    revisar("pie de 10 % (la propuesta)", tp, { piePct: 10 }, { filasExtra: { Pie: [pct(in0.piePct), "10 %"] } });
+    if (tp.texto !== `${SIM_COPY.motorInforme.replace(/\.$/, `, ${SIM_COPY.pocosBancos}`)} ¿Dejo ese pie en tu perfil?`) F(`7.2 · [pie de 10 %] no avisa que pocos bancos financian más del 80 % («${tp.texto}»)`);
+    const t2 = raro("pie bajo el mínimo en UF", "¿y con UF 100 de pie?", `Los bancos financian como mucho el 90 % del precio, así que el pie mínimo para este depto es ${uf(Math.ceil(precio0 * 0.1))}.`, `Simular con ${uf(Math.ceil(precio0 * 0.1))}`);
+    void t2;
+    const t15 = turno(nuevo(), base.ctx, { dice: "¿y con 15 % de pie?" });
+    revisar("pie de 15 %", t15, { piePct: 15 }, { filasExtra: { Pie: [pct(in0.piePct), "15 %"] } });
+    if (!t15.texto.includes(SIM_COPY.pocosBancos)) F(`7.2 · [pie de 15 %] simula sin avisar que pocos bancos financian más del 80 % («${t15.texto}»)`);
+    const t30 = turno(nuevo(), base.ctx, { dice: "¿y con 30 % de pie?" });
+    if (t30.texto.includes(SIM_COPY.pocosBancos)) F("7.2 · [pie de 30 %] avisa de los bancos sin que el pie baje del 20 %");
   }
   {
     const conEdad = { ...nuevo(), perfil: { edad: { valor: 60, fuente: "dicho" as const, turno: 0 } } } as EstadoConversacion;
@@ -270,15 +277,34 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
   raro("plazo sobre 30", "¿y a 40 años?", "Los bancos prestan hasta 30 años.", "Simular a 30 años");
   raro("plazo bajo 5", "¿y a 3 años?", "Los bancos no prestan a menos de 5 años.", "Simular a 5 años");
   {
-    const t = raro("tasa alta", "¿y con tasa 15 %?", `Una tasa de 15 % está fuera de lo que dan los bancos: el informe usa ${pct(in0.tasaInteres)}.`, "Simular con 10 %");
-    revisar("tasa alta", turno(t.e, base.ctx, { toca: "sim_prop" }), { tasaInteres: 10 }, { filasExtra: { Tasa: [pct(in0.tasaInteres), "10 %"] } });
+    // TASA Y ARRIENDO FUERA DE RANGO: sin botón de propuesta (no se invita a simular un absurdo); el rango que sí simula, en palabras.
+    const t = raro("tasa alta", "¿y con tasa 15 %?", `Una tasa de 15 % está fuera de lo que dan los bancos. Simulo tasas entre 2 % y 10 %; hoy se calcula con ${pct(in0.tasaInteres)}.`, null);
+    if (t.e.simDepto?.propuesta) F("7.2 · [tasa alta] guarda una propuesta (un botón la simularía)");
   }
-  raro("tasa baja", "¿y con tasa 1 %?", `Una tasa de 1 % está fuera de lo que dan los bancos: el informe usa ${pct(in0.tasaInteres)}.`, "Simular con 2 %");
+  raro("tasa baja", "¿y con tasa 1 %?", `Una tasa de 1 % está fuera de lo que dan los bancos. Simulo tasas entre 2 % y 10 %; hoy se calcula con ${pct(in0.tasaInteres)}.`, null);
   {
-    const max = Math.round((in0.arriendo * 2.5) / 10_000) * 10_000;
-    const t = raro("arriendo absurdo", "¿y si lo arriendo en 20 millones?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos: este se arrienda en ${pesos(in0.arriendo)}.`, `Simular con ${pesos(max)}`);
-    revisar("arriendo absurdo", turno(t.e, base.ctx, { toca: "sim_prop" }), { arriendo: max });
-    raro("arriendo bajo", "¿y si lo arriendo en 100 mil?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos: este se arrienda en ${pesos(in0.arriendo)}.`, `Simular con ${pesos(Math.round((in0.arriendo * 0.4) / 10_000) * 10_000)}`);
+    const max = Math.round((in0.arriendo * 2.5) / 10_000) * 10_000, min = Math.round((in0.arriendo * 0.4) / 10_000) * 10_000;
+    const rango = `Simulo arriendos entre ${pesos(min)} y ${pesos(max)}; este se arrienda en ${pesos(in0.arriendo)}.`;
+    const t = raro("arriendo absurdo", "¿y si lo arriendo en 20 millones?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. ${rango}`, null);
+    if (t.e.simDepto?.propuesta) F("7.2 · [arriendo absurdo] guarda una propuesta (un botón la simularía)");
+    raro("arriendo bajo", "¿y si lo arriendo en 100 mil?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. ${rango}`, null);
+    raro("arriendo 200 % más", "¿y si lo arriendo en 200 % más?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. ${rango}`, null);
+    // EL ARRIENDO EN MONTO Y EN %, hacia arriba y hacia abajo, como el precio.
+    const a10 = Math.round((in0.arriendo * 1.1) / 1000) * 1000, b5 = Math.round((in0.arriendo * 0.95) / 1000) * 1000;
+    const tA = turno(nuevo(), base.ctx, { dice: "¿y si lo arriendo en 10 % más?" });
+    revisar("arriendo 10 % más", tA, { arriendo: a10 });
+    if (tA.sim?.titulo !== "CON EL ARRIENDO 10 % MÁS ALTO") F(`7.1 · [arriendo 10 % más] el título es «${tA.sim?.titulo}»`);
+    const tB = turno(nuevo(), base.ctx, { dice: "¿y si el arriendo baja 5 %?" });
+    revisar("arriendo 5 % menos", tB, { arriendo: b5 });
+    const tC = turno(nuevo(), base.ctx, { dice: "¿y si lo arriendo en 100 mil más?" });
+    revisar("arriendo 100 mil más", tC, { arriendo: in0.arriendo + 100_000 });
+    const tD = turno(nuevo(), base.ctx, { dice: "¿y si lo arriendo en 50 mil menos?" });
+    revisar("arriendo 50 mil menos", tD, { arriendo: in0.arriendo - 50_000 });
+    // «10 % menos» también calza con la regla de la rebaja: con un arriendo pedido, el precio no se lee.
+    const tE = turno(nuevo(), base.ctx, { dice: "¿y si lo arriendo en 10 % menos?" });
+    revisar("arriendo 10 % menos", tE, { arriendo: Math.round((in0.arriendo * 0.9) / 1000) * 1000 });
+    if (tE.sim?.filas.some((f) => f.k === "Precio")) F("7.1 · [arriendo 10 % menos] lo leyó también como una rebaja del precio");
+    for (const [n, x] of [["10 % más", tA], ["5 % menos", tB], ["100 mil más", tC], ["50 mil menos", tD], ["10 % menos", tE]] as const) SIN_OPC(`arriendo ${n}`, x);
   }
   raro("precio sobre el publicado", "¿y si lo compro en UF 2.900?", `Eso es más de lo que piden: está publicado en ${uf(precio0)}. ${SIM_COPY.igualInforme}`, null);
   {
@@ -291,10 +317,10 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     const t = raro("rebaja excesiva", "¿y si me rebajan 40 %?", "Una rebaja de más del 30 % no es realista para este depto.", "Simular con 30 % de rebaja");
     revisar("rebaja de 30 %", turno(t.e, base.ctx, { toca: "sim_prop" }), { precio: precio0 * 0.7 }, { filasExtra: { Precio: [uf(precio0), uf(precio0 * 0.7)], Pie: [uf(pie0UF), uf(precio0 * 0.7 * in0.piePct / 100)] } });
   }
-  raro("subsidio en un usado", "¿y con el subsidio?", "El subsidio a la tasa es solo para deptos nuevos en primera venta, y este es usado.", null);
+  raro("subsidio en un usado", "¿y con el subsidio?", `El subsidio a la tasa es solo para deptos nuevos en primera venta, y este es usado. ${SIM_COPY.otraCosa}`, null);
   {
     const caro = { ...in0, esNuevo: true, precio: 6500 } as AnalisisInput;
-    raro("subsidio sobre el techo", "¿y con el subsidio?", "El subsidio a la tasa es para deptos nuevos de hasta UF 6.000, y este cuesta UF 6.500.", null, montar(caro, s0.mediana).ctx);
+    raro("subsidio sobre el techo", "¿y con el subsidio?", `El subsidio a la tasa es para deptos nuevos de hasta UF 6.000, y este cuesta UF 6.500. ${SIM_COPY.otraCosa}`, null, montar(caro, s0.mediana).ctx);
     const ya = { ...in0, esNuevo: true, tasaInteres: 3.5 } as AnalisisInput;
     const stYa = (recomputeResultsForLegacy(ya, GOLDEN_UF, s0.mediana as never, GOLDEN_ASOF) as FullAnalysisResult).metrics.subsidioTasa!;
     if (stYa.aplicado) raro("subsidio ya aplicado", "¿y con el subsidio?", "Este depto ya está calculado con la tasa con subsidio, 3,5 %.", null, montar(ya, s0.mediana).ctx);
@@ -356,6 +382,8 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
       ["¿y a 20 años?", { cambios: [{ que: "plazo", modo: null, valor: 20, unidad: "anios", preaprobada: false }] }],
       ["me preaprobaron una tasa de 3,9 %", { cambios: [{ que: "tasa", modo: null, valor: 3.9, unidad: "pct", preaprobada: true }] }],
       ["¿y si lo arriendo en 850 mil?", { cambios: [{ que: "arriendo", modo: null, valor: 850_000, unidad: "pesos", preaprobada: false }] }],
+      ["¿y si lo arriendo en 10 % más?", { cambios: [{ que: "arriendo", modo: "mas", valor: 10, unidad: "pct", preaprobada: false }] }],
+      ["¿y si lo arriendo en 100 mil más?", { cambios: [{ que: "arriendo", modo: "mas", valor: 100_000, unidad: "pesos", preaprobada: false }] }],
       ["vuelve al original", { cambios: [{ que: "original", modo: null, valor: null, unidad: null, preaprobada: false }] }],
     ];
     for (const [frase, ficha] of fichas) {
@@ -396,17 +424,31 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     const motor = motorDeMisDeptos({ input: inp, results, motor: mf, avisoId: AVISO, lugar: "Ñuñoa", pocosComparables: false });
     const d = motor.base.depto;
     const html = renderToStaticMarkup(createElement(CuatroCifras, { c: { publicadoUF: inp.precio, arriendoCLP: inp.arriendo, capRatePct: d.num.rindePct!, flujoCLP: d.num.queda!, pocosComparables: false }, variante: "ficha" })).replace(/&nbsp;| | /g, " ");
-    for (const v of [d.cifras.queda!, d.cifras.rinde!]) if (!html.includes(v.replace(/ | /g, " "))) F(`7.5 · Mis deptos: el «antes» ${v} no es lo que dibuja la ficha`);
+    // La ficha dibuja el monto sin signo («Te sobran» / «Pones»); Franco lo lleva con signo, como el informe (parte 2b).
+    const sinSigno = (v: string) => v.replace(/^[+−]/, "");
+    if (!/^[+−]/.test(d.cifras.queda!)) F(`7.5 · Mis deptos: lo que queda al mes sale sin signo (${d.cifras.queda})`);
+    for (const v of [sinSigno(d.cifras.queda!), d.cifras.rinde!]) if (!html.includes(v.replace(/ | /g, " "))) F(`7.5 · Mis deptos: el «antes» ${v} no es lo que dibuja la ficha`);
     const ctx: CtxDepto = { depto: d, motor, mercado: { tasaPct: 4.5, uf: GOLDEN_UF } };
     const t = turno(nuevo(), ctx, { dice: "¿y si pongo 30 % de pie?" });
     const sonda = sondaConPatch(inp, GOLDEN_UF, s0.mediana as never, GOLDEN_ASOF, { precio: inp.precio, piePct: 30, plazoCredito: inp.plazoCredito, tasaInteres: inp.tasaInteres, arriendo: inp.arriendo } as never);
     const f = t.sim?.filas.find((x) => x.k === "Al mes");
     const htmlD = renderToStaticMarkup(createElement(CuatroCifras, { c: { publicadoUF: inp.precio, arriendoCLP: inp.arriendo, capRatePct: d.num.rindePct!, flujoCLP: Math.round(Number(sonda.metricas?.flujoMensual)), pocosComparables: false }, variante: "ficha" })).replace(/&nbsp;| | /g, " ");
-    if (!f || f.antes !== d.cifras.queda || !htmlD.includes(f.despues.replace(/ | /g, " "))) F(`7.5 · Mis deptos: lo que queda al mes simulado no es la sonda del motor fijo escrita como la ficha (${f ? `${f.antes} → ${f.despues}` : "sin fila"})`);
+    if (!f || f.antes !== d.cifras.queda || !htmlD.includes(sinSigno(f.despues).replace(/ | /g, " "))) F(`7.5 · Mis deptos: lo que queda al mes simulado no es la sonda del motor fijo escrita como la ficha (${f ? `${f.antes} → ${f.despues}` : "sin fila"})`);
     if (!t.texto.startsWith(SIM_COPY.motorDepto)) F(`7.5 · Mis deptos: no dice «${SIM_COPY.motorDepto}» («${t.texto}»)`);
     if (turno(t.e, ctx, { dice: "vuelve al original" }).texto !== SIM_COPY.originalDepto) F("7.5 · Mis deptos: volver al original no dice «de esta página»");
     const sinMotor = deptoDeMisDeptos({ avisoId: AVISO, cifras: { publicadoUF: 3000, arriendoCLP: 600000, capRatePct: 5, flujoCLP: -10000, pocosComparables: false }, veredicto: "COMPRAR", score: 80, lugar: "Ñuñoa", loQueVe: [], motor: null });
     if (turno(nuevo(), { depto: sinMotor, motor: null }, { dice: "¿y a 20 años?" }).texto !== SIM_COPY.sinMotor) F("7.5 · Mis deptos sin datos fijos: la simulación no dice que no puede");
+  }
+
+  // ── EL PUNTAJE, SI LO PREGUNTA (la tarjeta no lo lleva): con una simulación activa, el simulado y el del informe ──
+  {
+    const t = turno(nuevo(), base.ctx, { dice: "¿y a 20 años?" });
+    const tq = turno(t.e, base.ctx, { dice: "¿y qué puntaje saca?" });
+    const sc = directo({ ...in0, plazoCredito: 20 }, s0.mediana).score;
+    if (sc === base.d.score) F("7.1 · el fixture del puntaje simulado no cambia el puntaje: la frase no se ejercita");
+    const esp = DONDE_Y_PUNTAJE.puntajeSim(sc, base.d.score!);
+    if (tq.texto !== esp) F(`7.1 · con una simulación, «qué puntaje saca» no dice el simulado y el del informe («${tq.texto}» en vez de «${esp}»)`);
+    todos.push(tq.texto);
   }
 
   // ── LA VOZ DE LO NUEVO ──

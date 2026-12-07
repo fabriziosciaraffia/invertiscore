@@ -24,13 +24,13 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { LosNumeros } from "../../../src/components/analysis/LosNumeros";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, sugerenciasDepto, FUERA_COMPLETO, SALUDO_DEPTO, SUGERENCIA_PIE, ALCANZA_COPY, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sugerenciasDepto, FUERA_COMPLETO, SALUDO_DEPTO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, pieQueFalta, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
 import { perfilDeConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { runFrancoDeptoSim } from "./franco-depto-sim";
-import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
+import { calleDe, datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, eventoValido, frasesDe, MAX_FRASES } from "../../../src/lib/franco-conversa/base/conversar";
 import { palabraProhibida } from "../../../src/lib/franco-conversa/base/voz";
@@ -74,9 +74,9 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
   try {
     const casos = GOLDEN_SEEDS.slice(0, 4).map((s) => ({ s, r: runAnalysis(s.input as never, GOLDEN_UF, s.mediana, GOLDEN_ASOF) as unknown as FullAnalysisResult }));
     const AVISO = "11111111-2222-4333-8444-555555555555";
-    const armar = (i: number, o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null; loQueVe: string[] }> = {}): DeptoAbierto =>
+    const armar = (i: number, o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null; loQueVe: string[]; lugar: string; conCalle: boolean }> = {}): DeptoAbierto =>
       deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: AVISO, results: casos[i].r, input: casos[i].s.input as AnalisisInput,
-        veredicto: casos[i].r.veredicto ?? "COMPRAR", lugar: "Ñuñoa", loQueVe: o.loQueVe ?? ["Edificio de 2012 con conserjería."],
+        veredicto: casos[i].r.veredicto ?? "COMPRAR", lugar: o.lugar ?? "Ñuñoa", conCalle: o.conCalle ?? false, loQueVe: o.loQueVe ?? ["Edificio de 2012 con conserjería."],
         publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion, firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir });
 
     // ── §1 LOS GUIONES ──
@@ -113,13 +113,20 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
         if (t.modelo) F(`1 · [${s.key}] «${q}» pide el modelo`);
       }
       const tg = turno(e, d, "¿Qué gastos tiene?"); e = tg.e; todos.push(tg.texto);
-      if (!d.cifras.gastos || !tg.texto.startsWith(`Además del dividendo, tiene ${d.cifras.gastos.total} al mes en gastos.`) || !tg.texto.includes(`${d.cifras.gastos.filas[0].k} ${d.cifras.gastos.filas[0].v}`)) F(`1 · [${s.key}] los gastos no dicen el total y su mayor fila («${tg.texto}»)`);
+      // Los gastos en palabras fáciles (parte 2b): nada de vacancia, corretaje ni recambio.
+      if (/vacanc|corretaje|recambio/i.test(tg.texto)) F(`1 · [${s.key}] los gastos dicen una palabra de planilla («${tg.texto}»)`);
+      if (!d.cifras.gastos || !tg.texto.startsWith(`Además del dividendo, tiene ${d.cifras.gastos.total} al mes en gastos.`) || !tg.texto.includes(`${d.cifras.gastos.filas[0].k} (${d.cifras.gastos.filas[0].v})`)) F(`1 · [${s.key}] los gastos no dicen el total y su mayor fila («${tg.texto}»)`);
       const tr = turno(e, d, "¿Cuál es el mayor riesgo?"); e = tr.e; todos.push(tr.texto);
       if (d.enContra ? tr.texto !== `Lo que más pesa en contra es ${d.enContra}.` : !/no marca nada en contra/.test(tr.texto)) F(`1 · [${s.key}] el riesgo no es el adverso más decisivo («${tr.texto}»)`);
       const tp = turno(e, d, `¿Por qué dice ${d.veredicto}?`); e = tp.e; todos.push(tp.texto);
       if (!tp.texto.startsWith(`Dice ${d.veredicto} con ${Math.round(r.score)} de 100.`)) F(`1 · [${s.key}] «por qué» no dice el veredicto con su puntaje («${tp.texto}»)`);
       const tv = turno(e, d, "¿Qué ve Franco?"); e = tv.e; todos.push(tv.texto);
       if (tv.texto !== "Edificio de 2012 con conserjería.") F(`1 · [${s.key}] «qué ve Franco» no dice la lectura guardada («${tv.texto}»)`);
+      // Sin lectura, una salida (parte 2b): la publicación para mirarla o lo que sí se puede preguntar.
+      const tv2 = turno(e, armar(i, { loQueVe: [] }), "¿Qué ve Franco?"); todos.push(tv2.texto);
+      if (tv2.texto !== DONDE_Y_PUNTAJE.sinLecturaConPub || tv2.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] sin lectura, «qué ve Franco» no da la publicación («${tv2.texto}»)`);
+      const tv3 = turno(e, armar(i, { loQueVe: [], publicacion: null }), "¿Qué ve Franco?"); todos.push(tv3.texto);
+      if (tv3.texto !== DONDE_Y_PUNTAJE.sinLectura) F(`1 · [${s.key}] sin lectura ni publicación, «qué ve Franco» termina sin salida («${tv3.texto}»)`);
       // A3: sin la renta o sin el pie, los pregunta ahí mismo con el campo guiado (nunca al mapa); con los dos, el tope contra este depto.
       const mercado = { tasaPct: 4.5, uf: GOLDEN_UF };
       const ta = turnoCtx(e, { depto: d, mercado }, "¿Me alcanza con mi renta?"); todos.push(ta.texto);
@@ -128,15 +135,45 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       if (ta2.texto !== ALCANZA_COPY.pidePie || ta2.campo !== "pie") F(`1 · [${s.key}] con la renta, «me alcanza» no pide el pie con el campo («${ta2.texto}»)`);
       const ta3 = turnoCtx(ta2.e, { depto: d, mercado }, "UF 1.500");
       const tope = calcularTope(perfilTope(ta3.e), mercado);
-      if (!tope || ta3.texto !== (input.precio <= tope.uf ? ALCANZA_COPY.si(tope.uf, input.precio) : ALCANZA_COPY.no(tope.uf, input.precio))) F(`1 · [${s.key}] con renta y pie, «me alcanza» no dice el tope contra este depto («${ta3.texto}»)`);
+      if (!tope || !ta3.texto.startsWith(input.precio <= tope.uf ? ALCANZA_COPY.si(tope.uf, input.precio) : ALCANZA_COPY.no(tope.uf, input.precio))) F(`1 · [${s.key}] con renta y pie, «me alcanza» no dice el tope contra este depto («${ta3.texto}»)`);
+      // NO ALCANZA: nunca termina en «no te alcanza»; una salida, una sola (el pie que falta, si es poco, o el mapa con el tope).
+      let vistos = 0;
+      for (const [renta, pie] of [[2_500_000, 1500], [800_000, 200], [1_900_000, Math.round(input.precio * 0.2)], [2_300_000, Math.round(input.precio * 0.15)]] as const) {
+        const pf = { rentaCLP: renta, pieUF: pie };
+        const tn = turnoCtx(e, { depto: d, mercado, perfilGuardado: pf }, "¿Me alcanza?"); todos.push(tn.texto);
+        const tp2 = calcularTope(pf, mercado);
+        if (!tp2 || input.precio <= tp2.uf) continue;
+        vistos++;
+        const extra = pieQueFalta(pf, mercado, input.precio);
+        if (tn.texto.endsWith("así que no te alcanza.")) F(`1 · [${s.key}] «me alcanza» termina en «no te alcanza» sin salida («${tn.texto}»)`);
+        if (extra != null) {
+          if (tn.texto !== `${ALCANZA_COPY.no(tp2.uf, input.precio)} ${ALCANZA_COPY.conMasPie(extra)}` || tn.enlaces.length) F(`1 · [${s.key}] con poco pie de diferencia, «me alcanza» no dice cuánto falta («${tn.texto}»)`);
+          if (calcularTope({ ...pf, pieUF: pie + extra }, mercado)!.uf < input.precio || (extra > 10 && calcularTope({ ...pf, pieUF: pie + extra - 10 }, mercado)!.uf >= input.precio)) F(`1 · [${s.key}] el pie que falta (UF ${extra}) no es el justo`);
+        } else {
+          const map = tn.enlaces.find((x) => x.tipo === "mapa");
+          if (tn.texto !== `${ALCANZA_COPY.no(tp2.uf, input.precio)} ${ALCANZA_COPY.alMapa}` || map?.texto !== ALCANZA_COPY.botonMapa || map?.href !== `/explorar?h=${Math.floor(tp2.uf)}` || tn.enlaces.length !== 1) F(`1 · [${s.key}] lejos del tope, «me alcanza» no ofrece «Dónde me alcanza» con el tope («${tn.texto}», ${JSON.stringify(tn.enlaces)})`);
+        }
+      }
+      if (!vistos) F(`1 · [${s.key}] ningún perfil de prueba queda bajo el precio: la salida de «no alcanza» no se ejercita`);
       if (ta3.e.perfil.renta?.valor !== 2_500_000 || ta3.e.perfil.pie?.valor !== 1500 || !perfilDeConversacion(ta3.e)) F(`1 · [${s.key}] lo que dio para «me alcanza» no queda para el perfil (${JSON.stringify(ta3.e.perfil)})`);
       const tb = turnoCtx(e, { depto: d, mercado, perfilGuardado: { rentaCLP: 9_000_000, pieUF: 9000 } }, "¿Me alcanza?");
       if (!/así que este de UF [\d.]+ te alcanza\.$/.test(tb.texto)) F(`1 · [${s.key}] con el perfil guardado, «me alcanza» no lo dice sin preguntar («${tb.texto}»)`);
+      // DÓNDE QUEDA (parte 2b): lo más preciso que muestra la pantalla. Con calle, la calle; sin calle (los informes que vienen de un
+      // aviso guardan solo la comuna), dónde está la dirección exacta: la publicación, el depto de quien firmó, o que ya no está.
       const td = turno(e, d, "¿Dónde queda?"); e = td.e; todos.push(td.texto);
-      if (td.texto !== "Queda en Ñuñoa. Aquí tienes la publicación." || td.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] «dónde queda» no da el lugar con la publicación`);
-      const sinPortal = armar(i, { publicacion: null });
-      const td2 = turno(e, sinPortal, "¿Dónde queda?");
-      if (td2.texto !== "Queda en Ñuñoa." || td2.enlaces.length) F(`1 · [${s.key}] sin permiso del portal, «dónde queda» trae el enlace`);
+      if (td.texto !== `Queda en Ñuñoa. ${DONDE_Y_PUNTAJE.exactaPublicacion}` || td.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] sin calle, «dónde queda» no manda a la publicación por la dirección exacta («${td.texto}»)`);
+      const conCalle = armar(i, { lugar: "Irarrázaval 3000, Ñuñoa", conCalle: true });
+      const tdc = turno(e, conCalle, "¿Dónde queda?"); todos.push(tdc.texto);
+      if (tdc.texto !== `Queda en Irarrázaval 3000, Ñuñoa. ${DONDE_Y_PUNTAJE.aquiPublicacion}` || tdc.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] con calle, «dónde queda» no la dice con la publicación («${tdc.texto}»)`);
+      const firmadoSin = armar(i, { publicacion: null, firmado: true });
+      const td2 = turno(e, firmadoSin, "¿Dónde queda?"); todos.push(td2.texto);
+      if (td2.texto !== `Queda en Ñuñoa. ${DONDE_Y_PUNTAJE.exactaMiDepto}` || td2.enlaces[0]?.tipo !== "mis_deptos" || td2.enlaces.some((x) => x.tipo === "publicacion")) F(`1 · [${s.key}] a quien firmó, sin calle, «dónde queda» no manda a su depto («${td2.texto}»)`);
+      const despub = armar(i, { publicacion: null });
+      const td3 = turno(e, despub, "¿Dónde queda?"); todos.push(td3.texto);
+      if (td3.texto !== `Queda en Ñuñoa. ${DONDE_Y_PUNTAJE.sinPublicacion}` || td3.enlaces.length !== 1 || td3.enlaces[0].tipo !== "mapa") F(`1 · [${s.key}] sin calle ni publicación, «dónde queda» no lo dice («${td3.texto}»)`);
+      // EL PUNTAJE: la tarjeta no lo lleva; si lo pregunta, Franco lo dice.
+      const tq = turno(e, d, "¿Qué puntaje tiene?"); todos.push(tq.texto);
+      if (tq.texto !== DONDE_Y_PUNTAJE.puntaje(Math.round(r.score))) F(`1 · [${s.key}] «qué puntaje tiene» no dice el puntaje («${tq.texto}»)`);
       const th = turno(e, d, "¿Qué hago ahora?"); e = th.e; todos.push(th.texto);
       if (th.enlaces[0]?.texto !== "Invertir con Franco" || th.enlaces[0]?.href !== "/invierte/contacto") F(`1 · [${s.key}] «qué hago ahora» no ofrece Invertir con Franco`);
       const th2 = turno(e, d, "¿Qué hago ahora?");
@@ -159,6 +196,20 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     if (sug[1] !== SUGERENCIA_PIE || sug.includes("¿Cuánto me queda al mes?")) F(`1 · las sugerencias no llevan «${SUGERENCIA_PIE}» en lugar de «¿Cuánto me queda al mes?» (${sug.join(" · ")})`);
     // Sin el motor (el §1 no lo pasa), la simulación lo dice: nunca la frase provisoria ni una cifra.
     if (turno(estadoInicial({ cuenta: true }), armar(0), "¿y a 20 años?").texto !== SIM_COPY.sinMotor) F("1 · sin motor, la simulación no dice que no puede");
+
+    // ¿Trae calle? Lo decide la dirección que la pantalla muestra (la del informe o la de Mis deptos), no el texto armado.
+    if (!calleDe("Irarrázaval 3000", "Ñuñoa") || calleDe(null, "Ñuñoa") !== "" || calleDe("", "Ñuñoa") !== "") F("1 · `calleDe` no distingue una dirección de la comuna sola");
+    {
+      const ds = leer("src/lib/franco-conversa/depto/datos-servidor.ts");
+      if (!/lugar: lugarDe\(input\.direccion, fila\.comuna \?\? input\.comuna\), conCalle: !!calleDe\(input\.direccion, fila\.comuna \?\? input\.comuna\),/.test(ds)) F("1 · el informe no le dice a Franco si su dirección trae calle (conCalle)");
+      if (!/const conCalle = !!calleDe\(dirMis, ficha\.comuna \?\? datos\.comuna\);/.test(ds) || !/lugar, conCalle, loQueVe:/.test(ds)) F("1 · Mis deptos no le dice a Franco si su dirección trae calle (conCalle)");
+    }
+
+    // NINGUNA PALABRA DE PLANILLA en lo que dice Franco (parte 2b), tampoco en lo que pesa a favor o en contra.
+    const PLANILLA = /vacanc|corretaje|recambio|plusval|cap rate|prorrata/i;
+    for (const t of todos) { const p = t.match(PLANILLA); if (p) F(`1 · palabra de planilla «${p[0]}» en «${t.slice(0, 120)}»`); }
+    // Las frases de lo que pesa (a favor o en contra) no todas salen con las semillas: se miran en su fuente.
+    for (const m of leer("src/lib/franco-conversa/depto/depto-abierto.ts").matchAll(/frase: `([^`]*)`/g)) { const p = m[1].match(PLANILLA); if (p) F(`1 · palabra de planilla «${p[0]}» en lo que pesa («${m[1].slice(0, 80)}»)`); }
 
     // ── §2 EL CENTINELA ──
     const OTRO = "99999999-8888-4777-8666-555555555555", YO = "12121212-3434-4565-8787-909090909090";
@@ -227,7 +278,12 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const cifras = { publicadoUF: 3120, arriendoCLP: 612345, capRatePct: 5.67, flujoCLP: -34567, pocosComparables: false };
     const b = deptoDeMisDeptos({ avisoId: AVISO, cifras, veredicto: "COMPRAR", score: 81, lugar: "Ñuñoa", loQueVe: [], motor: null });
     const htmlB = renderToStaticMarkup(createElement(CuatroCifras, { c: cifras, variante: "ficha" }));
-    for (const v of [b.cifras.arriendo!, b.cifras.rinde!, b.cifras.queda!]) if (!htmlB.replace(/&nbsp;| /g, " ").includes(v.replace(/ /g, " "))) F(`3 · en Mis deptos Franco dice ${v} y la ficha no lo dibuja`);
+    for (const v of [b.cifras.arriendo!, b.cifras.rinde!, b.cifras.queda!.replace(/^[+−]/, "")]) if (!htmlB.replace(/&nbsp;| /g, " ").includes(v.replace(/ /g, " "))) F(`3 · en Mis deptos Franco dice ${v} y la ficha no lo dibuja`);
+    // La ficha dibuja el monto sin signo (con «Te sobran» / «Pones»); Franco lo escribe con signo, como el informe (parte 2b).
+    if (b.cifras.queda !== "−$34.567") F(`3 · en Mis deptos lo que queda al mes no lleva signo como en el informe (${b.cifras.queda})`);
+    const bPos = deptoDeMisDeptos({ avisoId: AVISO, cifras: { ...cifras, flujoCLP: 178607 }, veredicto: "COMPRAR", score: 81, lugar: "Ñuñoa", loQueVe: [], motor: null });
+    if (bPos.cifras.queda !== "+$178.607" || bPos.cifras.quedaNeg) F(`3 · en Mis deptos el monto positivo sale sin signo (${bPos.cifras.queda}); en el informe sale con «+»`);
+    if (turno(estadoInicial({ cuenta: true }), bPos, "¿Cuánto me queda al mes?").texto !== "Se arrienda en $612.345. Te sobran $178.607 al mes.") F("3 · en Mis deptos, la frase de lo que sobra arrastra el signo");
     const tb = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto me queda al mes?");
     if (tb.texto !== "Se arrienda en $612.345. Cada mes pones $34.567 de tu bolsillo.") F(`3 · en Mis deptos, «cuánto me queda» no dice las cifras de la ficha («${tb.texto}»)`);
     const tdv = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto es el dividendo?");
@@ -268,7 +324,10 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     if (!/SELECTOR_ACCION_FIJA = "\.iv2-det-accion"/.test(barra) || !/bottom: var\(--fd-abajo/.test(css)) F("6 · la barra no va encima de la acción fija de los detalles desde Invierte");
     // La ventana abierta cabe ENTERA sobre el aviso de cookies (revisión visual de la parte 2: a 1280 × 610 la cabecera, con la ✕,
     // quedaba 25 px sobre el borde de arriba) y el hilo se queda abajo mientras la respuesta crece (la pregunta no queda bajo sus botones).
-    if (!/\.fd-barra \{[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 24px\);/.test(css) || !/@media \(min-width: 1024px\) \{\s*\.fd-barra \{[^}]*bottom: calc\(var\(--fd-abajo, 0px\) \+ 24px\);[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 48px\);/.test(css)) F("6 · la barra abierta no descuenta el aviso de cookies de su alto (se corta arriba)");
+    if (!/\.fd-barra \{[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 24px\);/.test(css) || !/@media \(min-width: 1024px\) \{\s*\.fd-barra \{[^}]*bottom: calc\(var\(--fd-abajo, 0px\) \+ 24px\);[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - var\(--fd-arriba, 0px\) - 48px\);/.test(css)) F("6 · la barra abierta no descuenta el aviso de cookies de su alto (se corta arriba)");
+    // EN EL COMPUTADOR, EL PANEL PARTE BAJO LA CABECERA (parte 2b: a 1366 tapaba el menú y la cuenta). La medida sale de la cabecera real.
+    const hf = leer("src/components/chrome/HeaderFranco.tsx");
+    if (!/SELECTOR_CABECERA = "header\.hf"/.test(barra) || !/setArriba\(cab \? Math\.max\(0, Math\.round\(cab\.getBoundingClientRect\(\)\.bottom\)\) : 0\)/.test(barra) || !/\["--fd-arriba" as string\]: `\$\{arriba\}px`/.test(barra) || !/<header className=\{clase\}>/.test(hf) || !/const clase = `hf\$\{/.test(hf)) F("6 · en el computador el panel no parte bajo la cabecera (tapa el menú y la cuenta)");
     if (!/const ro = new ResizeObserver\(bajar\);\s*ro\.observe\(h\);\s*for \(const c of Array\.from\(h\.children\)\) ro\.observe\(c\);/.test(barra) || !/const bajar = \(\) => \{ h\.scrollTop = h\.scrollHeight; \};/.test(barra)) F("6 · el hilo no se queda abajo mientras la respuesta crece (la pregunta queda bajo sus botones)");
     if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
     for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-marca", /\.fd-marca \{[^}]*min-height: 44px/], [".fd-cerrar", /\.fd-cerrar \{[^}]*height: 44px/], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);

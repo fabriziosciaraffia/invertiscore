@@ -40,7 +40,7 @@ Qué puede cambiar («que»):
 - "plazo": los años del crédito («a 20 años»): «unidad» "anios". La edad de la persona («tengo 40 años») NO es plazo.
 - "tasa": la tasa del crédito en % («con tasa 4 %»). «preaprobada» = true solo si dice que un banco se la preaprobó o se la ofreció.
 - "subsidio": el subsidio a la tasa.
-- "arriendo": otro arriendo mensual en pesos («si lo arriendo en 900 mil»).
+- "arriendo": otro arriendo mensual, como el pie. «modo»: "total" si dice el arriendo entero («si lo arriendo en 900 mil», «si baja a 600 mil»), "mas" si sube («en 100 mil más», «en 10 % más»), "menos" si baja («si el arriendo baja 5 %»). «unidad»: "pesos" o "pct".
 - "original": quiere volver a las cifras del informe («vuelve al original», «deshaz los cambios»).
 
 Puede haber más de un cambio («con 30 % de pie a 20 años» son dos). Si la frase no pide simular nada (pregunta otra cosa del depto, compara, saluda), «cambios» va vacío. «preaprobada» es false salvo en una tasa preaprobada. Los campos que no aplican van en null.`;
@@ -79,7 +79,7 @@ export function pedidosDeFicha(x: unknown): PedidoSim[] | null {
       case "plazo": p = v != null ? { k: "plazo", anios: Math.round(v) } : null; break;
       case "tasa": p = v != null ? { k: "tasa", pct: v, pre: o.preaprobada === true } : null; break;
       case "subsidio": p = { k: "subsidio" }; break;
-      case "arriendo": p = v != null ? { k: "arriendo", clp: v } : null; break;
+      case "arriendo": p = v != null ? { k: "arriendo", modo: o.modo ?? "total", valor: v, forma: o.unidad === "pct" ? "pct" : "pesos" } : null; break;
       case "original": p = { k: "original" }; break;
       default: return null;
     }

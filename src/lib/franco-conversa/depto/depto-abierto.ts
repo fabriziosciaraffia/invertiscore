@@ -39,6 +39,8 @@ export interface DeptoAbierto {
   pantalla: "informe" | "mis_deptos";
   /** «Irarrázaval 3000, Ñuñoa» o solo la comuna. */
   lugar: string;
+  /** ¿`lugar` trae la calle? Los informes que vienen de un aviso guardan solo la comuna (parte 2b, 06-dic-2026). */
+  conCalle?: boolean;
   precioUF: number | null;
   veredicto: Veredicto | null;
   /** El puntaje, solo si la pantalla lo muestra (el informe siempre; Mis deptos, solo con COMPRAR). */
@@ -110,10 +112,10 @@ export function gastosDelInforme(d: ReturnType<typeof calcFlujoDesglose>): Gasto
   return [
     { k: "gastos comunes", n: d.ggccVacancia },
     { k: "contribuciones", n: d.contribucionesMes },
-    { k: "vacancia", n: d.vacanciaProrrata },
+    { k: "los días que queda vacío", n: d.vacanciaProrrata },
     { k: "mantención", n: d.mantencion },
-    { k: "corretaje", n: d.corretajeProrrata },
-    { k: "recambio", n: d.recambio },
+    { k: "la comisión por arrendarlo", n: d.corretajeProrrata },
+    { k: "el cambio de arrendatario", n: d.recambio },
     { k: "gestión del arriendo", n: d.administracion },
     { k: "cuota del crédito del pie", n: d.cuotaCreditoPie ?? 0 },
   ].filter((r) => r.n > 0).sort((a, b) => b.n - a.n).map((r) => ({ ...r, v: pesosInforme(r.n) }));
@@ -132,7 +134,7 @@ export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | unde
     xs.push({ dir: flu.direccion, d: flu.decisividad, frase: f >= 0 ? `lo que queda al mes: ${conSignoInforme(f)}` : `lo que pones al mes: ${pesosInforme(f)} de tu bolsillo` });
   }
   if (plu && (plu.direccion === "favorable" || plu.direccion === "adverso") && fin(plu.valor?.anualizadaPct)) {
-    xs.push({ dir: plu.direccion, d: plu.decisividad, frase: `la plusvalía: la comuna ha subido ${pct(plu.valor.anualizadaPct)} al año` });
+    xs.push({ dir: plu.direccion, d: plu.decisividad, frase: `cuánto sube de valor: en la comuna, ${pct(plu.valor.anualizadaPct)} al año` });
   }
   if (sob && (sob.direccion === "favorable" || sob.direccion === "adverso") && fin(sob.valor?.desviacionPct)) {
     const v = sob.valor.desviacionPct;
@@ -165,14 +167,14 @@ function delMotor(results: FullAnalysisResult, input: AnalisisInput) {
 /** EL DEPTO DESDE EL INFORME (pantalla A). */
 export function deptoDelInforme(x: {
   analisisId: string; avisoId: string | null; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string;
-  loQueVe: readonly string[]; publicacion: string | null; firmado: boolean; invertir: string | null;
+  loQueVe: readonly string[]; publicacion: string | null; firmado: boolean; invertir: string | null; conCalle?: boolean;
 }): DeptoAbierto {
   const { m, d, filas, total, partir } = delMotor(x.results, x.input);
   const h = frasesDeHallazgos(m, (n) => pctInforme(n).replace(/%$/, " %"));
   const queda = fin(m?.flujoNetoMensual) ? m.flujoNetoMensual : null;
   const score = fin(x.results.score) ? Math.round(x.results.score) : null;
   return {
-    tipo: "abierto", clave: `analisis:${x.analisisId}`, avisoId: x.avisoId, pantalla: "informe", lugar: x.lugar,
+    tipo: "abierto", clave: `analisis:${x.analisisId}`, avisoId: x.avisoId, pantalla: "informe", lugar: x.lugar, conCalle: x.conCalle ?? false,
     precioUF: fin(x.input.precio) ? x.input.precio : null, veredicto: x.veredicto, score,
     cifras: {
       arriendo: fin(m?.ingresoMensual) ? pesosInforme(m.ingresoMensual) : null,
@@ -190,18 +192,19 @@ export function deptoDelInforme(x: {
 /** EL DEPTO DESDE MIS DEPTOS (pantalla B): las cuatro cifras de su ficha tal cual; lo demás, del motor con sus datos fijos (o nada). */
 export function deptoDeMisDeptos(x: {
   avisoId: string; cifras: CifrasDepto; veredicto: Veredicto | null; score: number | null; lugar: string; loQueVe: readonly string[];
-  motor: { results: FullAnalysisResult; input: AnalisisInput } | null;
+  motor: { results: FullAnalysisResult; input: AnalisisInput } | null; conCalle?: boolean;
 }): DeptoAbierto {
   const mo = x.motor ? delMotor(x.motor.results, x.motor.input) : null;
   const h = mo ? frasesDeHallazgos(mo.m, (n) => pctCifra(n)) : { aFavor: null, enContra: null };
   const c = x.cifras;
   return {
-    tipo: "abierto", clave: `aviso:${x.avisoId}`, avisoId: x.avisoId, pantalla: "mis_deptos", lugar: x.lugar, precioUF: c.publicadoUF,
+    tipo: "abierto", clave: `aviso:${x.avisoId}`, avisoId: x.avisoId, pantalla: "mis_deptos", lugar: x.lugar, conCalle: x.conCalle ?? false, precioUF: c.publicadoUF,
     veredicto: x.veredicto, score: x.veredicto === "COMPRAR" ? x.score : null,
     cifras: {
       arriendo: c.arriendoCLP != null ? clpCifra(c.arriendoCLP) : null,
       dividendo: mo && mo.d.dividendo > 0 ? pesosInforme(mo.d.dividendo) : null,
-      queda: c.flujoCLP != null ? clpCifra(c.flujoCLP) : null, quedaNeg: (c.flujoCLP ?? 0) <= 0,
+      // Con signo, como el informe (parte 2b, 06-dic-2026): «+$178.607» y «−$58.633».
+      queda: c.flujoCLP != null ? conSignoInforme(c.flujoCLP) : null, quedaNeg: (c.flujoCLP ?? 0) < 0,
       rinde: c.capRatePct != null ? pctCifra(c.capRatePct) : null,
       partir: mo?.partir ? { total: mo.partir.total, pie: mo.partir.pie, gastosCompra: mo.partir.gastosCompra, puestaAPunto: mo.partir.puestaAPunto } : null,
       gastos: mo && mo.filas.length ? { total: pesosInforme(mo.total), filas: mo.filas } : null,

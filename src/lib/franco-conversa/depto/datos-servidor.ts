@@ -57,11 +57,12 @@ export function tarjetaPublicaDe(clave: string, pin: Pick<Candidato, "comuna" | 
 
 /** DÓNDE QUEDA (A2, 06-dic-2026): la dirección como la muestra el informe (calle y número, sin el código postal ni la región que trae
  *  Google; formatDireccionDisplay) más la comuna. Un título de aviso («Departamento en Buzo Sobenes») queda en la calle. Sin calle, la comuna. */
-export const lugarDe = (direccion: unknown, comuna: unknown): string => {
+export const lugarDe = (direccion: unknown, comuna: unknown): string => calleDe(direccion, comuna) || (typeof comuna === "string" ? comuna.trim() : "") || "este depto";
+/** La calle como la muestra la pantalla, o "" si no hay (`conCalle`). */
+export const calleDe = (direccion: unknown, comuna: unknown): string => {
   const c = typeof comuna === "string" ? comuna.trim() : "";
   const crudo = typeof direccion === "string" ? direccion.trim().replace(/^(departamento|depto\.?|dpto\.?)\s+(en|ubicado en)\s+/i, "") : "";
-  const d = crudo ? formatDireccionDisplay(crudo, c || null) : "";
-  return d || c || "este depto";
+  return crudo ? formatDireccionDisplay(crudo, c || null) : "";
 };
 
 /**
@@ -96,7 +97,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
         .then((i) => conFlujoV2(i, quien)).catch(() => null),
     ]);
     const args = {
-      analisisId: fila.id, avisoId, veredicto, lugar: lugarDe(input.direccion, fila.comuna ?? input.comuna),
+      analisisId: fila.id, avisoId, veredicto, lugar: lugarDe(input.direccion, fila.comuna ?? input.comuna), conCalle: !!calleDe(input.direccion, fila.comuna ?? input.comuna),
       loQueVe: avisoId ? lecturas[avisoId]?.corta ?? [] : [],
       publicacion: !sinPortal && publicacion && !publicacion.despublicado ? publicacion.url : null,
       firmado: !!invierte?.enMisDeptos || (!!avisoId && abiertos.avisos.has(avisoId) && (await enMisDeptos(admin, quien.id, avisoId))),
@@ -127,12 +128,14 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const input = { ...(motor.cuerpo as unknown as AnalisisInput), precio: ficha.cifras.publicadoUF };
     corrida = { results: recomputeResultsForLegacy(input, motor.uf, motor.mediana as never, new Date(motor.asOf)), input };
   }
-  const lugar = lugarDe(u?.direccion ? [u.direccion, u.numero].filter(Boolean).join(" ") : ficha.lectura?.calle ?? null, ficha.comuna ?? datos.comuna);
+  const dirMis = u?.direccion ? [u.direccion, u.numero].filter(Boolean).join(" ") : ficha.lectura?.calle ?? null;
+  const lugar = lugarDe(dirMis, ficha.comuna ?? datos.comuna);
+  const conCalle = !!calleDe(dirMis, ficha.comuna ?? datos.comuna);
   // EL MISMO MOTOR DE LA FICHA (motor-sim.ts): los datos fijos, al precio publicado.
   if (o.alMotor) o.alMotor(corrida && esMotorFijo(motor) ? motorDeMisDeptos({ input: corrida.input, results: corrida.results, motor, avisoId, lugar, pocosComparables: ficha.cifras.pocosComparables }) : null);
   return deptoDeMisDeptos({
     avisoId, cifras: ficha.cifras, veredicto: (datos.veredicto ?? null) as Veredicto | null, score: datos.score ?? null,
-    lugar, loQueVe: ficha.lectura?.corta ?? [], motor: corrida,
+    lugar, conCalle, loQueVe: ficha.lectura?.corta ?? [], motor: corrida,
   });
 }
 

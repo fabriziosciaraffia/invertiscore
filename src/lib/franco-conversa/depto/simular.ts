@@ -27,7 +27,8 @@ export type PedidoSim =
   | { k: "plazo"; anios: number }
   | { k: "tasa"; pct: number; pre: boolean }
   | { k: "subsidio" }
-  | { k: "arriendo"; clp: number }
+  /** Otro arriendo: un monto entero («en 900 mil»), uno más o menos («100 mil más») o un % arriba o abajo («10 % más»). */
+  | { k: "arriendo"; modo: "total" | "mas" | "menos"; valor: number; forma: "pesos" | "pct" }
   | { k: "original" };
 
 export type KindSim = "pie" | "precio" | "plazo" | "tasa" | "subsidio" | "arriendo";
@@ -95,6 +96,10 @@ export const SIM_COPY = {
   guardado: (que: string) => `Listo, dejé ${que} en tu perfil.`,
   noGuardado: "Bien, no cambié nada en tu perfil.",
   ofertar: "Si quieres ofertar por él, yo gestiono la compra.",
+  /** Pie entre 10 y 20 %: se simula y se avisa en una frase (decisión de Fabrizio, 06-dic-2026). */
+  pocosBancos: "aunque pocos bancos financian más del 80 % del precio.",
+  /** La salida de un caso raro sin propuesta (ninguna negativa termina sin salida, parte 2b). */
+  otraCosa: "Sí puedo simular otra tasa, otro pie o otro plazo.",
   pidePie: (pie: string) => `Hoy el pie es ${pie}. ¿Cuánto pie quieres probar en total?`,
   sinMotor: "Para este depto todavía no puedo simular: me faltan sus datos fijos.",
   volverOriginal: "Vuelve al original",
@@ -145,9 +150,16 @@ export function leerPedidos(texto: string): PedidoSim[] {
   // LA TASA: «tasa 4 %», «tasa de 3,9», «al 4,5 %» con la palabra tasa.
   const ta = t.match(/ tasa (?:de |del |al |en |a )?(\d{1,2}(?:[.,]\d{1,2})?) ?%? /) ?? (/tasa/.test(t) ? t.match(/ (\d{1,2}(?:[.,]\d{1,2})?) ?% /) : null);
   if (ta) out.push({ k: "tasa", pct: numeroDe(ta[1]), pre: /preaprob|me aprobaron|me (la )?dieron|me ofrecieron|aprobada/.test(t) });
-  // EL ARRIENDO: «si lo arriendo en 900 mil», «arriendo de $1.100.000».
-  const ar = t.match(new RegExp(String.raw` arriend\w* (?:en|a|de|por|a unos|en unos)? ?(${NUM}) `));
-  if (ar) { const m = monto(ar[1]); if (m && m.unidad === "$" && m.valor >= 10_000) out.push({ k: "arriendo", clp: m.valor }); }
+  // EL ARRIENDO, como el precio: un monto («si lo arriendo en 900 mil»), uno más o menos («en 100 mil más») o un % arriba o abajo («en 10 %
+  // más», «si el arriendo baja 5 %»). «Si baja a 600 mil» es el monto entero.
+  if (/ arriend/.test(t)) {
+    const aEntero = / (baja|bajara|sube|subiera|cae|cayera) a /.test(t);
+    const dir: "mas" | "menos" | null = aEntero ? null : / (menos|baja|bajara|bajo|cae|cayera|barato) /.test(t) ? "menos" : / (mas|sube|subiera|subo|alto|caro) /.test(t) ? "mas" : null;
+    const pc = t.match(/ (\d{1,3}(?:[.,]\d)?) ?(?:%|por ?ciento) /);
+    const ar = t.match(new RegExp(String.raw` (?:arriend\w*|baja|bajara|sube|subiera) (?:en|a|de|por|a unos|en unos)? ?(${NUM}) `));
+    if (pc && dir) out.push({ k: "arriendo", modo: dir, valor: numeroDe(pc[1]), forma: "pct" });
+    else if (ar && !pc) { const m = monto(ar[1]); if (m && m.unidad === "$" && m.valor >= 10_000) out.push({ k: "arriendo", modo: dir ?? "total", valor: m.valor, forma: "pesos" }); }
+  }
   // EL PIE
   if (/ pie /.test(t) || / (pongo|pusiera|pago|pagara|pagando) (mas|menos)? ?(uf|\$|\d)/.test(t) && !/ (lo compro|precio|rebaj|descuento|arriend)/.test(t)) {
     const modo: "total" | "mas" | "menos" = / mas /.test(t) && !/ mas de pie de /.test(t) ? "mas" : / menos /.test(t) ? "menos" : "total";
@@ -158,7 +170,7 @@ export function leerPedidos(texto: string): PedidoSim[] {
     else if (modo === "mas" || /(mas|otro|cambi|subo|subiera) .*pie|pie mas/.test(t)) out.push({ k: "pie_sin_cifra" });
   }
   // EL PRECIO: «si me rebajan 5 %», «con 3 % de descuento», «si lo compro en UF 2.300», «a UF 2.300», «por 2.300 UF».
-  if (!out.some((p) => p.k === "pie")) {
+  if (!out.some((p) => p.k === "pie" || p.k === "arriendo")) {
     const reb = t.match(/ (\d{1,2}(?:[.,]\d)?) ?(?:%|por ?ciento) (?:de )?(?:rebaja|descuento|menos)| (?:rebaj\w*|descuento de|bajan|bajaran|bajara|dejan en menos) (\d{1,2}(?:[.,]\d)?) ?(?:%|por ?ciento) /);
     const pre = t.match(new RegExp(String.raw` (?:compro|comprara|comprarlo|compraria|precio|pago|pagara|cuesta|costara|en|a|por) (?:en |a |de |por )?(uf ?\d[\d.,]*|\d[\d.,]* ?uf) `));
     if (reb) out.push({ k: "precio", modo: "rebaja", pct: numeroDe(reb[1] ?? reb[2]) });
@@ -189,6 +201,17 @@ export const TASA_MAX = 10;
 export const ARRIENDO_MIN_X = 0.4;
 export const ARRIENDO_MAX_X = 2.5;
 export const REBAJA_MAX_PCT = 30;
+/** EL PIE QUE SE SIMULA (decisión de Fabrizio, 06-dic-2026): desde 10 % (financiamiento hasta 90 %, como el chat del mapa ofrece 80, 85 y
+ *  90). Entre 10 y 20 % se simula y se avisa que pocos bancos financian más de 80 %; bajo 10 % es caso raro. */
+export const PIE_MIN_SIM_PCT = 10;
+export const PIE_BANCOS_PCT = 20;
+
+/** El arriendo que pide, en pesos, sobre el de ese momento. */
+export function arriendoDelPedido(p: Extract<PedidoSim, { k: "arriendo" }>, c: CambiosSim, m: MotorSim): number {
+  const base = c.arriendo ?? m.input.arriendo;
+  if (p.forma === "pct") return Math.round((base * (1 + (p.modo === "menos" ? -p.valor : p.valor) / 100)) / 1000) * 1000;
+  return p.modo === "mas" ? base + p.valor : p.modo === "menos" ? base - p.valor : p.valor;
+}
 
 /** EL PIE QUE SE PIDE, en UF y en %, sobre el precio de ese momento. */
 function pieDelPedido(p: Extract<PedidoSim, { k: "pie" }>, c: CambiosSim, m: MotorSim): { uf: number; pct: number } {
@@ -207,11 +230,11 @@ export function casoRaro(p: PedidoSim, c: CambiosSim, m: MotorSim, persona: Pers
     case "pie": {
       const { uf, pct } = pieDelPedido(p, c, m);
       if (uf > precio + 0.5) return { texto: `Ese pie es más que el precio: el depto cuesta ${ufTxt(precio)}. Lo más que puedes poner es el precio entero, al contado.`, propuesta: { k: "pie", modo: "total", valor: 100, forma: "pct" }, boton: "Simular al contado" };
-      const min = pieMinimoPct(persona);
+      const min = PIE_MIN_SIM_PCT;
       if (pct < min - 0.05) {
         const minUF = Math.ceil((precio * min) / 100);
         const dicho = p.forma === "pct" ? pctTxt(min) : p.forma === "pesos" ? pesosTxt(Math.ceil(minUF * m.uf / 1000) * 1000) : ufTxt(minUF);
-        return { texto: `El banco financia hasta el ${100 - min} % del precio, así que el pie mínimo para este depto es ${dicho}.`, propuesta: p.forma === "pct" ? { k: "pie", modo: "total", valor: min, forma: "pct" } : { k: "pie", modo: "total", valor: minUF, forma: "uf" }, boton: `Simular con ${dicho}` };
+        return { texto: `Los bancos financian como mucho el ${100 - min} % del precio, así que el pie mínimo para este depto es ${dicho}.`, propuesta: p.forma === "pct" ? { k: "pie", modo: "total", valor: min, forma: "pct" } : { k: "pie", modo: "total", valor: minUF, forma: "uf" }, boton: `Simular con ${dicho}` };
       }
       return null;
     }
@@ -223,17 +246,18 @@ export function casoRaro(p: PedidoSim, c: CambiosSim, m: MotorSim, persona: Pers
     }
     case "tasa": {
       if (p.pct > TASA_MAX || p.pct < TASA_MIN) {
-        const cerca = p.pct > TASA_MAX ? TASA_MAX : TASA_MIN;
-        return { texto: `Una tasa de ${pctTxt(p.pct)} está fuera de lo que dan los bancos: el informe usa ${pctTxt(m.input.tasaInteres)}.`, propuesta: { k: "tasa", pct: cerca, pre: false }, boton: `Simular con ${pctTxt(cerca)}` };
+        // Sin botón (decisión de Fabrizio, 06-dic-2026): «Simular con 10 %» invita a simular un absurdo. El rango, en palabras.
+        return { texto: `Una tasa de ${pctTxt(p.pct)} está fuera de lo que dan los bancos. Simulo tasas entre ${pctTxt(TASA_MIN)} y ${pctTxt(TASA_MAX)}; hoy se calcula con ${pctTxt(m.input.tasaInteres)}.`, propuesta: null, boton: null };
       }
       return null;
     }
     case "arriendo": {
       const base = m.input.arriendo;
       const max = Math.round((base * ARRIENDO_MAX_X) / 10_000) * 10_000, min = Math.round((base * ARRIENDO_MIN_X) / 10_000) * 10_000;
-      if (p.clp > max || p.clp < min) {
-        const cerca = p.clp > max ? max : min;
-        return { texto: `Ese arriendo está muy lejos de lo que se paga por deptos parecidos: este se arrienda en ${pesosTxt(base)}.`, propuesta: { k: "arriendo", clp: cerca }, boton: `Simular con ${pesosTxt(cerca)}` };
+      const clp = arriendoDelPedido(p, c, m);
+      if (clp > max || clp < min) {
+        // Sin botón, como la tasa: el rango que sí simula, en palabras.
+        return { texto: `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. Simulo arriendos entre ${pesosTxt(min)} y ${pesosTxt(max)}; este se arrienda en ${pesosTxt(base)}.`, propuesta: null, boton: null };
       }
       return null;
     }
@@ -246,7 +270,7 @@ export function casoRaro(p: PedidoSim, c: CambiosSim, m: MotorSim, persona: Pers
     case "subsidio":
       if (!m.subsidio) return { texto: "Para este depto no tengo cómo calcular el subsidio.", propuesta: null, boton: null };
       if (m.subsidio.aplicado) return { texto: `Este depto ya está calculado con la tasa con subsidio, ${pctTxt(m.input.tasaInteres)}.`, propuesta: null, boton: null };
-      if (!m.subsidio.califica) return { texto: precio > TECHO_UF_SUBSIDIO ? `El subsidio a la tasa es para deptos nuevos de hasta ${ufTxt(TECHO_UF_SUBSIDIO)}, y este cuesta ${ufTxt(precio)}.` : "El subsidio a la tasa es solo para deptos nuevos en primera venta, y este es usado.", propuesta: null, boton: null };
+      if (!m.subsidio.califica) return { texto: precio > TECHO_UF_SUBSIDIO ? `El subsidio a la tasa es para deptos nuevos de hasta ${ufTxt(TECHO_UF_SUBSIDIO)}, y este cuesta ${ufTxt(precio)}. ${SIM_COPY.otraCosa}` : `El subsidio a la tasa es solo para deptos nuevos en primera venta, y este es usado. ${SIM_COPY.otraCosa}`, propuesta: null, boton: null };
       return null;
     default:
       return null;
@@ -266,7 +290,9 @@ function fraseDe(p: Exclude<PedidoSim, { k: "pie_sin_cifra" } | { k: "original" 
     case "plazo": return `a ${anios(p.anios)}`;
     case "tasa": return `con tasa de ${pctTxt(p.pct)}`;
     case "subsidio": return `con el subsidio a la tasa (${pctTxt(m.subsidio?.tasaConSubsidio ?? 0)})`;
-    case "arriendo": return `arrendándolo en ${pesosTxt(p.clp)}`;
+    case "arriendo":
+      if (p.forma === "pct") return `con el arriendo ${pctTxt(p.valor)} más ${p.modo === "menos" ? "bajo" : "alto"}`;
+      return p.modo === "total" ? `arrendándolo en ${pesosTxt(p.valor)}` : `arrendándolo en ${pesosTxt(p.valor)} ${p.modo === "mas" ? "más" : "menos"}`;
   }
 }
 
@@ -290,7 +316,7 @@ export function aplicarPedido(s: SimDeptoEstado, p: Exclude<PedidoSim, { k: "pie
     case "plazo": k = "plazo"; c.plazo = p.anios; break;
     case "tasa": k = "tasa"; c.tasa = { pct: Math.round(p.pct * 100) / 100, pre: p.pre }; delete c.subsidio; break;
     case "subsidio": k = "subsidio"; c.subsidio = true; delete c.tasa; break;
-    case "arriendo": k = "arriendo"; c.arriendo = Math.round(p.clp); break;
+    case "arriendo": k = "arriendo"; c.arriendo = Math.round(arriendoDelPedido(p, c, m)); break;
   }
   const frases = { ...s.frases, [k]: fraseDe(p, m) };
   // La tasa y el subsidio se pisan: queda el último.
@@ -347,7 +373,6 @@ export function tarjetaSim(s: SimDeptoEstado, antes: DeptoAbierto, despues: Corr
   sum("Al mes", a.queda, d.queda);
   sum("Para partir", a.partir?.total, d.partir?.total);
   sum("Rinde", a.rinde, d.rinde);
-  if (antes.score != null && despues.score != null) sum("Puntaje", String(antes.score), String(despues.score));
   // EL CHIP: solo si la simulación cambia el veredicto (contra el que se ve Y contra el recalculado sin cambios).
   const vd = despues.veredicto;
   const chip = vd && vd !== antes.veredicto && vd !== m.base.veredicto ? `Pasa a ${vd}` : null;
@@ -429,7 +454,13 @@ export function pedidoValido(x: unknown): PedidoSim | null {
     case "plazo": return n(o.anios) && Number.isInteger(o.anios) ? { k: "plazo", anios: o.anios as number } : null;
     case "tasa": return n(o.pct) ? { k: "tasa", pct: o.pct as number, pre: o.pre === true } : null;
     case "subsidio": return { k: "subsidio" };
-    case "arriendo": return n(o.clp) ? { k: "arriendo", clp: o.clp as number } : null;
+    case "arriendo": {
+      if (n(o.clp)) return { k: "arriendo", modo: "total", valor: o.clp as number, forma: "pesos" }; // la forma de antes (estado viejo)
+      const modo = o.modo === "mas" || o.modo === "menos" || o.modo === "total" ? o.modo : null;
+      if (!modo || !n(o.valor) || (o.forma !== "pesos" && o.forma !== "pct")) return null;
+      if (o.forma === "pct" && (modo === "total" || (o.valor as number) > 500)) return null; // «el arriendo en 10 %» no dice hacia dónde
+      return { k: "arriendo", modo, valor: o.valor as number, forma: o.forma };
+    }
     case "original": return { k: "original" };
     default: return null;
   }
