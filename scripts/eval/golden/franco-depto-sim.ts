@@ -281,18 +281,20 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
   raro("plazo bajo 5", "¿y a 3 años?", "Los bancos no prestan a menos de 5 años.", "Simular a 5 años");
   {
     // TASA Y ARRIENDO FUERA DE RANGO: sin botón de propuesta (no se invita a simular un absurdo); el rango que sí simula, en palabras.
-    const t = raro("tasa alta", "¿y con tasa 15 %?", `Una tasa de 15 % está fuera de lo que dan los bancos. Simulo tasas entre 2 % y 10 %; hoy se calcula con ${pct(in0.tasaInteres)}.`, null);
+    // Parte 4b: sin «simulo» (Franco habla del mercado, no de su herramienta).
+    const t = raro("tasa alta", "¿y con tasa 15 %?", `Una tasa de 15 % está fuera de lo que dan los bancos. El informe usa ${pct(in0.tasaInteres)}.`, null);
     if (t.e.simDepto?.propuesta) F("7.2 · [tasa alta] guarda una propuesta (un botón la simularía)");
   }
-  raro("tasa baja", "¿y con tasa 1 %?", `Una tasa de 1 % está fuera de lo que dan los bancos. Simulo tasas entre 2 % y 10 %; hoy se calcula con ${pct(in0.tasaInteres)}.`, null);
+  raro("tasa baja", "¿y con tasa 1 %?", `Una tasa de 1 % está fuera de lo que dan los bancos. El informe usa ${pct(in0.tasaInteres)}.`, null);
   {
-    // A1 (parte 3): entre 50 % menos y 30 % más que el arriendo del informe.
-    const max = Math.floor((in0.arriendo * 1.3) / 1000) * 1000, min = Math.ceil((in0.arriendo * 0.5) / 1000) * 1000;
-    const rango = `Simulo arriendos entre ${pesos(min)} y ${pesos(max)}; este se arrienda en ${pesos(in0.arriendo)}.`;
-    const t = raro("arriendo absurdo", "¿y si lo arriendo en 20 millones?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. ${rango}`, null);
+    // PARTE 4b: la semilla no trae comparables guardados (zonaRadio.muestraArriendo): queda el resguardo de la parte 3 (entre 50 % menos y
+    // 30 % más) con la frase de que faltan comparables. El rango por comparables lo fija §10 (franco-depto-p4.ts).
+    if (base.motor.rangoArriendo != null) F("7.2 · la semilla 0 trae un rango de comparables: este bloque ya no mide el caso sin comparables");
+    const rango = `No tengo suficientes arriendos de deptos parecidos cerca para decir cuánto se paga en la zona. El informe estima ${pesos(in0.arriendo)} para este.`;
+    const t = raro("arriendo absurdo", "¿y si lo arriendo en 20 millones?", rango, null);
     if (t.e.simDepto?.propuesta) F("7.2 · [arriendo absurdo] guarda una propuesta (un botón la simularía)");
-    raro("arriendo bajo", "¿y si lo arriendo en 100 mil?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. ${rango}`, null);
-    raro("arriendo 200 % más", "¿y si lo arriendo en 200 % más?", `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. ${rango}`, null);
+    raro("arriendo bajo", "¿y si lo arriendo en 100 mil?", rango, null);
+    raro("arriendo 200 % más", "¿y si lo arriendo en 200 % más?", rango, null);
     // EL ARRIENDO EN MONTO Y EN %, hacia arriba y hacia abajo, como el precio.
     const a10 = Math.round((in0.arriendo * 1.1) / 1000) * 1000, b5 = Math.round((in0.arriendo * 0.95) / 1000) * 1000;
     const tA = turno(nuevo(), base.ctx, { dice: "¿y si lo arriendo en 10 % más?" });
@@ -445,7 +447,7 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     if (!t.texto.startsWith(SIM_COPY.motorDepto)) F(`7.5 · Mis deptos: no dice «${SIM_COPY.motorDepto}» («${t.texto}»)`);
     if (turno(t.e, ctx, { dice: "vuelve al original" }).texto !== SIM_COPY.originalDepto) F("7.5 · Mis deptos: volver al original no dice «de esta página»");
     const sinMotor = deptoDeMisDeptos({ avisoId: AVISO, cifras: { publicadoUF: 3000, arriendoCLP: 600000, capRatePct: 5, flujoCLP: -10000, pocosComparables: false }, veredicto: "COMPRAR", score: 80, lugar: "Ñuñoa", loQueVe: [], motor: null });
-    if (turno(nuevo(), { depto: sinMotor, motor: null }, { dice: "¿y a 20 años?" }).texto !== SIN_MOTOR_COMPLETO) F("7.5 · Mis deptos sin datos fijos: la simulación no dice que no puede");
+    if (turno(nuevo(), { depto: sinMotor, motor: null }, { dice: "¿y a 20 años?" }).texto !== `${SIM_COPY.sinMotor} Sí puedo decirte cuánto te queda al mes o en cuánto se arrienda.`) F("7.5 · Mis deptos sin datos fijos: la simulación no dice que no puede");
   }
 
   // ── EL PUNTAJE, SI LO PREGUNTA (la tarjeta no lo lleva): con una simulación activa, el simulado y el del informe ──

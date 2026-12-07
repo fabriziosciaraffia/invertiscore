@@ -292,7 +292,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const tb = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto me queda al mes?");
     if (tb.texto !== "Se arrienda en $612.345. Cada mes pones $34.567 de tu bolsillo.") F(`3 · en Mis deptos, «cuánto me queda» no dice las cifras de la ficha («${tb.texto}»)`);
     const tdv = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto es el dividendo?");
-    if (tdv.texto !== "Ese número todavía no lo tengo para este depto.") F("3 · en Mis deptos sin datos fijos del motor, el dividendo se inventa");
+    // Parte 4b: la salida nombra solo lo que esta ficha tiene (lo que queda, el riesgo, el arriendo), nunca los gastos que no tiene.
+    if (tdv.texto !== "Ese número todavía no lo tengo para este depto. Sí puedo decirte cuánto te queda al mes, cuál es su mayor riesgo o en cuánto se arrienda.") F(`3 · en Mis deptos sin datos fijos del motor, el dividendo se inventa o la salida promete lo que no hay («${tdv.texto}»)`);
 
     // ── §4 CERO MODELO ──
     const iDepto = rutaSrc.indexOf("if (b.depto !== undefined)"), iLector = rutaSrc.indexOf("const escrita"), iAcceso = rutaSrc.indexOf("!acceso.prueba");
@@ -335,14 +336,18 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     if (!/return a\.habilitada && a\.prueba;/.test(va) || !/if \(!userId\) return false;/.test(va)) F("6 · la barra no usa el mismo interruptor del chat (habilitada y prueba, con sesión)");
     if (/BarraDepto/.test(leer("src/app/analisis/renta-corta/[id]/page.tsx"))) F("6 · la barra aparece en renta corta");
     const css = leer("src/components/franco/barra-depto.css"), barra = leer("src/components/franco/BarraDepto.tsx");
-    if (!/body\.fd-con-barra \{ padding-bottom: var\(--fd-reserva/.test(css) || !/--fd-reserva", `\$\{el\.offsetHeight \+ a \+ 12\}px`/.test(barra)) F("6 · la página no reserva abajo el alto de la barra (taparía el botón principal o el de WhatsApp)");
+    if (!/body\.fd-con-barra \{ padding-bottom: var\(--fd-reserva/.test(css) || !/const alto = Math\.max\(el\.offsetHeight, boton\.current\?\.offsetHeight \? boton\.current\.offsetHeight \+ PANEL_COMPU\.margen : 0\);/.test(barra) || !/--fd-reserva", `\$\{alto \+ a \+ 12\}px`/.test(barra)) F("6 · la página no reserva abajo el alto de la barra (taparía el botón principal o el de WhatsApp)");
     if (!/SELECTOR_ACCION_FIJA = "\.iv2-det-accion"/.test(barra) || !/bottom: var\(--fd-abajo/.test(css)) F("6 · la barra no va encima de la acción fija de los detalles desde Invierte");
     // La ventana abierta cabe ENTERA sobre el aviso de cookies (revisión visual de la parte 2: a 1280 × 610 la cabecera, con la ✕,
     // quedaba 25 px sobre el borde de arriba) y el hilo se queda abajo mientras la respuesta crece (la pregunta no queda bajo sus botones).
-    if (!/\.fd-barra \{[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 24px\);/.test(css) || !/@media \(min-width: 1024px\) \{\s*\.fd-barra \{[^}]*bottom: calc\(var\(--fd-abajo, 0px\) \+ 24px\);[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - var\(--fd-arriba, 0px\) - 48px\);/.test(css)) F("6 · la barra abierta no descuenta el aviso de cookies de su alto (se corta arriba)");
+    // PARTE 4b (07-dic-2026, corrección de Fabrizio): en el computador el panel es el del mapa, de alto fijo (§10); el alto descuenta el
+    // aviso de cookies por abajo (`bottom` con --fd-abajo) y no por un max-height. En el teléfono, la barra sigue igual.
+    if (!/\.fd-barra \{[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 24px\);/.test(css) || !/@media \(min-width: 768px\) \{[^]*?\.fd-barra \{[^}]*top: 128px; bottom: calc\(16px \+ var\(--fd-abajo, 0px\)\);/.test(css)) F("6 · la barra abierta no descuenta el aviso de cookies de su alto (se corta arriba)");
     // EN EL COMPUTADOR, EL PANEL PARTE BAJO LA CABECERA (parte 2b: a 1366 tapaba el menú y la cuenta). La medida sale de la cabecera real.
     const hf = leer("src/components/chrome/HeaderFranco.tsx");
-    if (!/SELECTOR_CABECERA = "header\.hf"/.test(barra) || !/setArriba\(cab \? Math\.max\(0, Math\.round\(cab\.getBoundingClientRect\(\)\.bottom\)\) : 0\)/.test(barra) || !/\["--fd-arriba" as string\]: `\$\{arriba\}px`/.test(barra) || !/<header className=\{clase\}>/.test(hf) || !/const clase = `hf\$\{/.test(hf)) F("6 · en el computador el panel no parte bajo la cabecera (tapa el menú y la cuenta)");
+    // Parte 4b: el panel parte a 128 px, como en el mapa; la cabecera mide 64 (header-franco.css), así que queda debajo.
+    const altoHf = Number(/@media[^{]*\{\s*\.hf \{ height: (\d+)px; \}/.exec(leer("src/components/chrome/header-franco.css"))?.[1] ?? NaN);
+    if (!/SELECTOR_CABECERA = "header\.hf"/.test(barra) || !/<header className=\{clase\}>/.test(hf) || !/const clase = `hf\$\{/.test(hf) || !(altoHf > 0 && altoHf < 128)) F(`6 · en el computador el panel no parte bajo la cabecera (cabecera de ${altoHf} px, panel a 128)`);
     if (!/const ro = new ResizeObserver\(bajar\);\s*ro\.observe\(h\);\s*for \(const c of Array\.from\(h\.children\)\) ro\.observe\(c\);/.test(barra) || !/const bajar = \(\) => \{[^]*?\r?\n      h\.scrollTop = h\.scrollHeight;\r?\n    \};/.test(barra)) F("6 · el hilo no se queda abajo mientras la respuesta crece (la pregunta queda bajo sus botones)");
     // PARTE 3 (revisión visual): una tarjeta nueva que no cabe entera deja el hilo en su borde de arriba, no cortada arriba.
     if (!/const nueva = t && \(!yo \|\| \(yo\.compareDocumentPosition\(t\) & Node\.DOCUMENT_POSITION_FOLLOWING\)\);/.test(barra) || !/if \(h\.scrollHeight - arribaT > h\.clientHeight\) \{ h\.scrollTop = arribaT; return; \}/.test(barra) || !/\[data-franco-sim="tarjeta"\], \[data-franco-cmp="tarjeta"\]/.test(barra)) F("6 · una tarjeta que no cabe en el hilo queda cortada arriba (el hilo no se para en su borde)");

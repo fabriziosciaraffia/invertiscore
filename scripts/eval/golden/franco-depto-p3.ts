@@ -21,6 +21,7 @@ import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-r
 import { deptoDelInforme, deptoDeMisDeptos, deptoDeMisDeptosConInforme, type DeptoAbierto, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { decidirEnDepto, sugerenciasDepto, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SOLO_TARJETA, SUGERENCIA_MES, SUGERENCIA_PIE, OPC_SEGUIR, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
+import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { sellarVerificado, esVerificado, DeptoSinVerificar } from "../../../src/lib/franco-conversa/depto/verificado";
 import { variableDudaDepto, controlesDudaDepto, cifrasFuera, sensibilidadDe, REGLAS_DUDA_DEPTO, DUDA_DEPTO_SIN_RESPUESTA } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
@@ -210,7 +211,7 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     if (t0.sugerencias.includes(SUGERENCIA_PIE) || !t0.sugerencias.includes(SUGERENCIA_MES)) F(`8.5 · sin motor, las sugerencias ofrecen simular (${t0.sugerencias.join(" · ")})`);
     for (const q of ["¿y a 20 años?", "¿Y si pongo más pie?", "¿y si pongo 30 % de pie?", "simula otro precio"]) {
       const t = turno(nuevo(), { depto: sinMotor, motor: null }, { dice: q });
-      if (t.texto !== SIN_MOTOR_COMPLETO || t.sugerencias.includes(SUGERENCIA_PIE)) F(`8.5 · sin motor, «${q}» dice «${t.texto}» (o vuelve a sugerir simular)`);
+      if (t.texto !== `${SIM_COPY.sinMotor} Sí puedo decirte cuánto te queda al mes o en cuánto se arrienda.` || t.sugerencias.includes(SUGERENCIA_PIE)) F(`8.5 · sin motor, «${q}» dice «${t.texto}» (o vuelve a sugerir simular)`);
     }
     if (SIN_MOTOR_COMPLETO !== "Para este depto todavía no puedo simular: me faltan sus datos fijos. Sí puedo decirte cuánto te queda al mes o qué gastos tiene.") F("8.5 · la frase sin motor no es la aprobada");
     // Con informe: Mis deptos dice las cifras del informe (las mismas que el informe), y la página también.
@@ -354,11 +355,11 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     if (!/if \(m\.m\.tipo === "comparacion"\) return \(/.test(barra) || !/if \(x\.m\.tipo === "comparacion"\) return \(/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("8.9 · la comparación no se dibuja en la barra o en la conversación del mapa");
     if (!/const entera = \(s: string\) => \(\/\\d\/\.test\(s\) \? s\.replace\(\/ \/g, "\\u00a0"\) : s\);/.test(cmp) || !/<td>\{entera\(f\.a\)\}<\/td><td>\{entera\(f\.b\)\}<\/td>/.test(cmp)) F("8.9 · las cifras de la comparación se pueden cortar (sin espacios duros)");
     if (!/\.fs-cmp-tabla \{ width: 100%;/.test(css) || /font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("8.9 · la tabla de la comparación no ocupa el ancho de la tarjeta o usa otra letra");
-    // Notebooks bajos (1280 × 610, 1.210 × 615; revisión visual del 06-dic-2026): la comparación cabe entera en el hilo porque la barra
-    // gana margen, las sugerencias bajan a 32 px (con mouse) y las filas se juntan.
+    // Notebooks bajos (1280 × 610, 1.210 × 615): las sugerencias bajan a 32 px (con mouse) y las filas se juntan. PARTE 4b: el panel ya no
+    // gana margen (es el del mapa, de alto fijo, §10); la tarjeta que no cabe se lee bajando dentro del hilo, parada en su borde de arriba.
     const bcss = leer("src/components/franco/barra-depto.css");
-    const bajo = /@media \(min-width: 1024px\) and \(max-height: 720px\) \{([^]*?)\r?\n\}/.exec(bcss)?.[1] ?? "";
-    if (!/\.fd-barra \{ bottom: calc\(var\(--fd-abajo, 0px\) \+ 12px\); max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - var\(--fd-arriba, 0px\) - 24px\); \}/.test(bajo) || !/\.fd-sugerencia \{ min-height: 32px; \}/.test(bajo)
+    const bajo = /@media \(min-width: 768px\) and \(max-height: 720px\) \{([^]*?)\r?\n\}/.exec(bcss)?.[1] ?? "";
+    if (!/\.fd-sugerencia \{ min-height: 32px; \}/.test(bajo)
       || !/@media \(min-width: 1024px\) and \(max-height: 720px\) \{ \.fs-cmp-tabla th, \.fs-cmp-tabla td \{ padding-top: 3px; padding-bottom: 3px; \}/.test(css)) F("8.9 · en notebooks bajos la comparación no cabe en el hilo (queda cortada abajo)");
   }
 

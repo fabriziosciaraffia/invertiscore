@@ -10,7 +10,8 @@
 //   §9.6 G1 Ofertar: la frase del capítulo III (Invertir con Franco una vez) o el rango de su oferta; la sugerencia.
 //   §9.7 G2 La vuelta al mapa: «¿Seguimos con el de …?» una vez; lo simulado sin guardar no cambia el perfil ni el tope.
 //   §9.8 G4 «Eso todavía no puedo responderlo aquí» no está en el código.
-//   §9.9 D11 El panel abierto en el computador no tapa los botones de la página (le reserva su ancho).
+//   §10 PARTE 4b: el panel del computador es el del mapa (botón redondo cerrado, tamaño fijo abierto, se corre el contenido y no la
+//        cabecera); las opciones de «¿Con cuál?» todas iguales; el rango del arriendo sale de los comparables del informe, sin «simulo».
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -205,6 +206,8 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const dd = depto();
     const donde = dondeSeVe(dd as never);
     if (!/publicaci[oó]n/.test(donde)) F(`9.5 · C8 · «dónde se ve» no nombra la publicación («${donde}»)`);
+    const dF = dondeSeVe({ publicacion: null, invertir: "/invierte/x", firmado: true } as never), dI = dondeSeVe({ publicacion: null, invertir: "/invierte/x", firmado: false } as never);
+    if (/si inviertes conmigo/.test(dF) || !/en la visita/.test(dF) || !/si inviertes conmigo/.test(dI)) F(`9.5 · C8 · con el depto firmado le ofrece invertir para verlo en la visita («${dF}»)`);
     const ctx: CtxDepto = { depto: dd, motor: motor0 };
     const te = turno(nuevo(), ctx, { dice: "¿el edificio tiene ascensor?" });
     if (!te.enlaces.some((x) => x.tipo === "publicacion" && x.href === dd.publicacion) || te.enlaces.some((x) => x.tipo === "invertir")) F("9.5 · C8 · lo que solo se ve en el depto no trae «Ver la publicación»");
@@ -316,16 +319,116 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     if (archivos.length < 100) F(`9.8 · el barrido de src no corrió (${archivos.length} archivos)`);
   }
 
-  // ── §9.9 D11: EL PANEL NO TAPA LOS BOTONES ──
+  // ── §10 PARTE 4b (07-dic-2026, correcciones de Fabrizio sobre la pasada en computador) ──
+  // §10.1 EL PANEL DEL COMPUTADOR ES EL DEL MAPA: cerrado, el botón redondo; abierto, el mismo ancho y alto, de tamaño fijo con el hilo con
+  // scroll adentro. Se ata al CSS del mapa (asesoria.css): si el mapa cambia, esto se pone rojo.
   {
     const css = sinComentarios(leer("src/components/franco/barra-depto.css"));
-    const bloques = [...css.matchAll(/@media \(min-width: 1024px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]);
-    const barra = bloques.map((b) => /\.fd-barra \{[^}]*\bright: (\d+)px;[^}]*\bwidth: (\d+)px;/.exec(b)).find(Boolean);
-    const reserva = bloques.map((b) => /body\.fd-panel-abierto \{[^}]*padding-right: (\d+)px;/.exec(b)).find(Boolean);
-    if (!barra || !reserva) F("9.9 · falta el panel del computador o la reserva de su ancho (body.fd-panel-abierto)");
-    else if (Number(reserva[1]) < Number(barra[1]) + Number(barra[2])) F(`9.9 · la reserva (${reserva[1]} px) no cubre el panel (${barra[2]} + ${barra[1]} px)`);
+    const mapa = sinComentarios(leer("src/app/explorar/asesoria/asesoria.css"));
+    const med = (src: string) => [...src.matchAll(/@media \(min-width: 768px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
+    const regla = (src: string, sel: string) => (new RegExp(`(?:^|\\s)${sel.replace(/[.[\]()]/g, "\\$&")} \\{([^}]*)\\}`).exec(src)?.[1] ?? "");
+    const prop = (r: string, p: string) => new RegExp(`(?:^|[;{\\s])${p}: ([^;]+);`).exec(r)?.[1]?.trim() ?? null;
+    const hojaM = /\.as-hoja \{ (left: auto;[^}]*)\}/.exec(mapa)?.[1] ?? "", fabM = regla(mapa, ".as-fab"), fabM768 = /@media \(min-width: 768px\) \{ \.as-fab \{([^}]*)\} \}/.exec(mapa)?.[1] ?? "";
+    const panelD = regla(med(css), ".fd-barra"), fabD = regla(med(css), ".fd-fab");
+    if (!hojaM || !fabM || !panelD || !fabD) F(`10.1 · no encuentro el panel o el botón (mapa: ${!!hojaM}/${!!fabM}; depto: ${!!panelD}/${!!fabD})`);
+    else {
+      for (const p of ["right", "top", "width", "border-radius", "box-shadow"]) if (prop(hojaM, p) !== prop(panelD, p)) F(`10.1 · el panel del depto tiene ${p} «${prop(panelD, p)}» y el del mapa «${prop(hojaM, p)}»`);
+      if (prop(hojaM, "bottom") !== "16px" || prop(panelD, "bottom") !== "calc(16px + var(--fd-abajo, 0px))") F(`10.1 · el panel no termina a 16 px de abajo como el del mapa (${prop(panelD, "bottom")})`);
+      if (prop(panelD, "max-height") !== "none" || /(?:^|[;{\s])height: (?!auto)/.test(panelD)) F("10.1 · el panel del computador cambia de alto con el contenido (max-height o height propios)");
+      for (const p of ["width", "height", "border-radius", "background", "box-shadow"]) if (prop(fabM, p) !== prop(fabD, p)) F(`10.1 · el botón del depto tiene ${p} «${prop(fabD, p)}» y el del mapa «${prop(fabM, p)}»`);
+      if (prop(fabM768, "right") !== prop(fabD, "right") || prop(fabD, "bottom") !== "calc(16px + var(--fd-abajo, 0px))") F("10.1 · el botón no queda en la esquina del mapa (16 px)");
+    }
+    if (!/\.fd-barra:not\(\[data-abierta\]\) \{ display: none; \}/.test(med(css)) || !/^\.fd-fab \{ display: none; \}/m.test(css)) F("10.1 · cerrado en el computador queda algo más que el botón redondo (o el botón sale en el teléfono)");
+    if (!/\.fd-barra\[data-abierta\] \.fd-hilo \{ flex: 1 1 auto; max-height: none;/.test(med(css)) || !/\.fd-hilo \{[^}]*overflow-y: auto;/.test(css)) F("10.1 · el hilo del panel no ocupa el alto con su scroll adentro");
     const tsx = sinComentarios(leer("src/components/franco/BarraDepto.tsx"));
-    if (!/document\.body\.classList\.toggle\("fd-panel-abierto", abierta\);/.test(tsx) || !/return \(\) => document\.body\.classList\.remove\("fd-panel-abierto"\);/.test(tsx)) F("9.9 · la barra no reserva su ancho al abrirse o no lo devuelve al cerrarse");
+    if (!/\{!abierta && \(\s*<button ref=\{boton\} type="button" className="fd-fab" onClick=\{\(\) => setAbierta\(true\)\}/.test(tsx)) F("10.1 · el botón redondo no abre el panel o se dibuja abierto");
+    const { PANEL_COMPU, correrContenido } = await import("../../../src/components/franco/BarraDepto");
+    if (PANEL_COMPU.ancho !== 400 || PANEL_COMPU.arriba !== 128 || PANEL_COMPU.margen !== 16 || PANEL_COMPU.boton !== 56 || PANEL_COMPU.desde !== 768) F(`10.1 · PANEL_COMPU no es el del mapa (${JSON.stringify(PANEL_COMPU)})`);
+    if (prop(hojaM, "width") !== `${PANEL_COMPU.ancho}px` || prop(hojaM, "top") !== `${PANEL_COMPU.arriba}px`) F("10.1 · PANEL_COMPU no calza con el CSS del mapa");
+    // §10.2 SE CORRE EL CONTENIDO, NO LA CABECERA: solo si algo queda bajo el panel, y la cabecera no lleva la clase.
+    if (correrContenido(1440, [1100, 600]) !== 432) F("10.2 · con contenido bajo el panel, no se corre el ancho del panel con sus márgenes");
+    if (correrContenido(1440, [1023, 900]) !== 0) F("10.2 · sin contenido bajo el panel, igual se corre la página");
+    if (correrContenido(1920, [1510]) !== 432) F("10.2 · a 1920 el contenido que roza el panel no se corre");
+    if (!/body\.fd-panel-abierto \.fd-corre \{ padding-right: var\(--fd-correr, 0px\) !important;/.test(css)) F("10.2 · el contenido no se corre con el panel abierto");
+    if (/body\.fd-panel-abierto \{[^}]*padding-right/.test(css) || /header\.hf \{[^}]*margin-right/.test(css)) F("10.2 · se corre la página entera (la cabecera queda cortada, con la franja blanca)");
+    if (!/for \(let e: Element = cabecera; e !== body && e\.parentElement; e = e\.parentElement\) \{\s*for \(const h of Array\.from\(e\.parentElement\.children\)\) if \(h !== e && sirve\(h\)\) out\.push\(h\);/.test(tsx)) F("10.2 · lo que se corre no excluye la cadena de la cabecera");
+    if (!/for \(const x of contenidoACorrer\(document\.querySelector\(SELECTOR_CABECERA\), b\)\) x\.classList\.add\("fd-corre"\);/.test(tsx) || !/if \(x\.closest\(`\$\{SELECTOR_CABECERA\}, \.fd-barra, \.fd-fab`\)\) continue;/.test(tsx)) F("10.2 · el contenido que se mide o se corre incluye la cabecera o el panel");
+    // Mis deptos corrido (~750 px en un notebook): el tablero de Invierte, hecho para la ventana de computador, pasa a una columna, la cabeza a
+    // dos filas y el camino con los textos partidos (medido: sin esto se montaban los pasos y se cortaban las cifras).
+    const angosto = /@media \(min-width: 768px\) and \(max-width: 1499px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+    if (!/body\.fd-panel-abierto \.fd-corre \.iv2-dp-tablero \{ grid-template-columns: minmax\(0, 1fr\); grid-template-areas: "cab" "cam" "izq" "der"; \}/.test(angosto)) F("10.2 · con el panel abierto en un notebook, el tablero de Mis deptos sigue en dos columnas apretadas");
+    if (!/\.iv2-dp-info \{ grid-column: 1 \/ -1; grid-row: 1; \}/.test(angosto) || !/:not\(:has\(\.iv2-dp-fotos:not\(\[data-buscando\]\) img\)\) \.iv2-dp-mapa-fila \{ grid-column: 1 \/ -1; \}/.test(angosto)) F("10.2 · la cabeza de Mis deptos no pasa a dos filas (o el mapa queda a medias sin fotos)");
+    if (!/\.iv2-dp-paso-t, body\.fd-panel-abierto \.fd-corre \.iv2-dp-paso-s \{ white-space: normal; \}/.test(angosto)) F("10.2 · los textos del camino no se parten con el contenido corrido (se montan)");
+    // En el teléfono no cambia nada: la barra de abajo de la lámina 12.
+    if (!/^\.fd-barra \{\s*position: fixed; left: 0; right: 0; bottom: var\(--fd-abajo, 0px\);/m.test(css)) F("10.2 · cambió la barra del teléfono");
+    // §10.3 LAS OPCIONES PARA ELEGIR, TODAS IGUALES: de borde, una por línea, sin ninguna destacada.
+    if (!/const eleccion = opciones\.length > 0 && opciones\.every\(\(o\) => o\.id\.startsWith\("dep_cmp_"\)\);/.test(tsx) || !/className=\{eleccion \? "fd-opcion fd-eleccion" : i === 0 \? "fd-opcion fd-opcion-principal" : "fd-opcion"\}/.test(tsx)) F("10.3 · en «¿Con cuál?» una opción sale destacada");
+    const el = regla(css, ".fd-eleccion");
+    if (prop(el, "background") !== "#FFFFFF" || prop(el, "width") !== "100%" || prop(el, "white-space") !== "normal" || !/\.fd-opciones\[data-eleccion\] \{ flex-direction: column;/.test(css)) F("10.3 · las opciones de «¿Con cuál?» no van de borde, una por línea, con el texto partido adentro");
+  }
+
+  // §10.4 EL RANGO DEL ARRIENDO SALE DE LOS COMPARABLES: del percentil 10 al 90 de la muestra del informe, llevada al depto como la mediana.
+  {
+    const { rangoArriendoDe, arriendosLlevados, RANGO_ARRIENDO } = await import("../../../src/lib/franco-conversa/depto/rango-arriendo");
+    const A = in0.arriendo, sup = in0.superficie;
+    const m2Med = Math.round(sup * 0.9 * 10) / 10, elas = 0.6, fac = Math.pow(sup / m2Med, elas);
+    const llevadosEsperados = Array.from({ length: 12 }, (_, i) => A * (0.7 + 0.05 * i));
+    const conMuestra = (n: number, o: { modo?: "conDorms" | "sinDorms"; premio?: number; sinAjuste?: true } = {}) => {
+      const avisos = llevadosEsperados.slice(0, n).map((v, i) => o.modo === "sinDorms" ? { distanciaM: 100 + i, precio: Math.round((v / sup) * (sup + i)), m2: sup + i } : { distanciaM: 100 + i, precio: Math.round(o.sinAjuste ? v : v / fac), m2: sup });
+      return { ...in0, zonaRadio: { arriendoPromedio: A, sampleSizeArriendo: n, arriendoFuente: "radio", radioMetros: 800, ...(o.premio ? { premioNuevoPct: o.premio } : {}),
+        muestraArriendo: { modo: o.modo ?? "conDorms", avisos, ...(o.modo === "sinDorms" || o.sinAjuste ? {} : { ajuste: { medianaMensual: Math.round(A / fac), m2Mediano: m2Med, elasticidad: elas } }) } } } as unknown as AnalisisInput;
+    };
+    const pct = (xs: number[], q: number) => { const o = [...xs].sort((a, b) => a - b), k = (o.length - 1) * q, a = Math.floor(k), b = Math.ceil(k); return o[a] + (o[b] - o[a]) * (k - a); };
+    const esperado = (xs: number[]) => ({ min: Math.floor(pct(xs, 0.1) / 1000) * 1000, max: Math.ceil(pct(xs, 0.9) / 1000) * 1000 });
+    const r12 = rangoArriendoDe(conMuestra(12)), e12 = esperado(llevadosEsperados);
+    if (!r12 || r12.como !== "p10p90" || r12.n !== 12 || Math.abs(r12.min - e12.min) > 1000 || Math.abs(r12.max - e12.max) > 1000) F(`10.4 · con 12 comparables el rango no es del percentil 10 al 90 llevado al depto (${JSON.stringify(r12)} contra ${JSON.stringify(e12)})`);
+    const ll = arriendosLlevados(conMuestra(12)) ?? [];
+    if (ll.length !== 12 || ll.some((x, i) => Math.abs(x - llevadosEsperados[i]) > 2)) F("10.4 · los comparables no se llevan al depto con el mismo factor que la mediana");
+    const r7 = rangoArriendoDe(conMuestra(7));
+    if (!r7 || r7.como !== "extremos" || Math.abs(r7.min - Math.floor(llevadosEsperados[0] / 1000) * 1000) > 1000 || Math.abs(r7.max - Math.ceil(llevadosEsperados[6] / 1000) * 1000) > 1000) F(`10.4 · con 7 comparables el rango no va del más bajo al más alto (${JSON.stringify(r7)})`);
+    if (rangoArriendoDe(conMuestra(RANGO_ARRIENDO.minimo - 1)) !== null || rangoArriendoDe(in0) !== null) F("10.4 · con menos de 5 comparables, o sin muestra, igual hay rango");
+    const rs = rangoArriendoDe(conMuestra(12, { modo: "sinDorms" }));
+    if (!rs || Math.abs(rs.min - e12.min) > 2000 || Math.abs(rs.max - e12.max) > 2000) F(`10.4 · sin dormitorios el rango no sale del precio por m² × los m² del depto (${JSON.stringify(rs)})`);
+    const rp = rangoArriendoDe(conMuestra(12, { premio: 10 }));
+    if (!rp || Math.abs(rp.max - Math.ceil((pct(llevadosEsperados, 0.9) * 1.1) / 1000) * 1000) > 1000) F("10.4 · en obra nueva el rango no lleva el premio de la referencia");
+    // El motor lo lleva; dentro se simula, fuera se dice el rango y el arriendo del informe, sin simular.
+    const inR = conMuestra(12);
+    const rR = recomputeResultsForLegacy(inR, GOLDEN_UF, s0.mediana as never, GOLDEN_ASOF) as FullAnalysisResult;
+    const mR = motorDelInforme({ input: inR, results: rR, ufFrozen: GOLDEN_UF, medianaComuna: s0.mediana, asOf: GOLDEN_ASOF, args: args() });
+    if (JSON.stringify(mR.rangoArriendo) !== JSON.stringify(r12)) F("10.4 · el motor del informe no lleva el rango de sus comparables");
+    const dR = { ...deptoDelInforme({ ...args(), results: rR, input: inR, veredicto: (rR.veredicto ?? "COMPRAR") as never }), comuna: "Ñuñoa" } as DeptoAbierto;
+    const ctxR: CtxDepto = { depto: dR, motor: mR, mercado: { tasaPct: 4.5, uf: GOLDEN_UF } };
+    const pesos = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
+    const fuera = SIM_COPY.arriendoFuera(pesos(r12!.min), pesos(r12!.max), pesos(A));
+    for (const q of ["¿y si lo arriendo en 30 % más?", "¿y si lo arriendo en 40 % menos?", "¿y si lo arriendo en 20 millones?"]) {
+      const t = turno(nuevo(), ctxR, { dice: q });
+      if (t.texto !== fuera || t.r.decision.partes.some((p) => p.p === "depto_sim")) F(`10.4 · [${q}] fuera del rango de la zona no dice «${fuera}» o simula («${t.texto}»)`);
+    }
+    for (const q of ["¿y si lo arriendo en 10 % más?", "¿y si lo arriendo en 20 % menos?"]) {
+      const t = turno(nuevo(), ctxR, { dice: q });
+      if (!t.r.decision.partes.some((p) => p.p === "depto_sim")) F(`10.4 · [${q}] dentro del rango de la zona no simula («${t.texto}»)`);
+    }
+    if (SIM_COPY.arriendoFuera("$1", "$2", "$3") !== "Los deptos parecidos de la zona se arriendan entre $1 y $2. El informe estima $3 para este.") F("10.4 · la frase del rango no es la de Fabrizio");
+    // «Simulo» no aparece en lo que dice Franco dentro del depto: habla del mercado, no de su herramienta.
+    for (const f of ["simular.ts", "responder.ts", "comparar.ts", "ofertar.ts", "vuelta.ts"]) {
+      const src = sinComentarios(leer(`src/lib/franco-conversa/depto/${f}`));
+      const m = /[`"'][^`"'\n]*\b[Ss]imulo\b[^`"'\n]*[`"']/.exec(src);
+      if (m) F(`10.4 · ${f} dice «simulo»: ${m[0].slice(0, 80)}`);
+    }
+    for (const t of dichos) if (/\b[Ss]imulo\b/.test(t)) F(`10.4 · Franco dijo «simulo»: «${t}»`);
+  }
+
+  // §10.5 LA SALIDA DE UN «NO LO TENGO» NOMBRA SOLO LO QUE EL DEPTO TIENE (la matriz con las filas reales de qa-puertac: el depto de Mis deptos
+  // sin informe ni datos fijos solo tiene arriendo y rentabilidad; antes prometía lo que queda al mes y los gastos, y ofrecía preguntarlo).
+  {
+    const { loQueSi } = await import("../../../src/lib/franco-conversa/depto/responder");
+    const pelado = { cifras: { arriendo: "$327.000", rinde: "6,6 %", queda: null, dividendo: null, gastos: null, partir: null } } as unknown as DeptoAbierto;
+    if (loQueSi(pelado, null) !== "Sí puedo decirte cuál es su mayor riesgo, en cuánto se arrienda o cuánto rinde.") F(`10.5 · sin lo que queda ni gastos, la salida promete lo que no hay («${loQueSi(pelado, null)}»)`);
+    const lleno = { cifras: { arriendo: "$1", rinde: "1 %", queda: "$1", dividendo: "$1", gastos: { total: "$1", filas: [] }, partir: null } } as unknown as DeptoAbierto;
+    if (loQueSi(lleno, "ofertar") !== PUEDO_DECIR) F("10.5 · con todas las cifras la salida ya no es la de siempre");
+    const sug = sugerenciasDepto({ veredicto: "COMPRAR", cifras: { queda: null } }, false);
+    if (sug.includes("¿Cuánto me queda al mes?")) F(`10.5 · sin lo que queda al mes, igual se sugiere preguntarlo (${sug.join(" · ")})`);
+    if (!sugerenciasDepto({ veredicto: "COMPRAR", cifras: { queda: "$1" } }, false).includes("¿Cuánto me queda al mes?")) F("10.5 · con lo que queda al mes, ya no se sugiere");
   }
 
   return dichos;
