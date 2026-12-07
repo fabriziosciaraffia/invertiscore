@@ -289,6 +289,7 @@ Motivo: master avanza en paralelo. Una rama que no rebasa obliga a ritual manual
 - **Qué se revisa en cada una**:
   - **Ventanas y hojas caben enteras, sin barra de scroll propia.** Si el contenido es largo, el scroll va adentro y el botón principal queda siempre a la vista. Nada cortado abajo.
   - **Un panel lateral que se abre sobre la página (como el de Franco en el depto) empieza debajo del header** en las cuatro medidas de computador (1366 × 650, 1280 × 610, 1.210 × 615 y 1920 × 1080): no tapa el botón de la cuenta, y su alto se descuenta del header (decisión de Fabrizio, 06-dic-2026).
+  - **Ninguna tarjeta cortada con la barra plegada** (pedido de Fabrizio, 06-dic-2026): una respuesta con tarjeta (simulación, comparación) abre sola la barra de Franco, y la tarjeta queda entera en el hilo —ni cortada arriba ni abajo— en las seis medidas. Se prueba escribiendo con la barra plegada y midiendo la tarjeta nueva, no una del historial.
   - La página **sin scroll horizontal** en ninguna medida.
   - **Las páginas pueden pasar hasta 100 px del alto útil en los notebooks** (1366 × 650, 1280 × 610 y 1.210 × 615) **si el botón principal sigue a la vista** sin bajar; las ventanas no (decisión de Fabrizio, 20-nov-2026, al medir el resultado de Invierte con Franco: a 1.210 × 615 pasa ~85 px y se acepta, sin sacar las fotos ni las líneas de «Lo que ve Franco»). Con la pantalla entera de 1366 × 768, el resultado cabe completo.
   - El botón principal se ve sin bajar en la primera pantalla, o queda claro que hay que bajar.
