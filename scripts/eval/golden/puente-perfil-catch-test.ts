@@ -43,7 +43,9 @@ export async function runPuentePerfil(): Promise<{ hard: number }> {
     if (capacidadBase && aprobadaVigente) {
       const conDoc = capacidadBase({ perfil: perfilChat, aprobada: aprobadaVigente(docOk, HOY), mercado: MERC });
       const esperado = PerfilInv.hastaCuanto({ ...perfilChat, preaprobado: "no", tasaPct: MERC.tasaPct, uf: MERC.uf, aprobadaUF: 4000 } as any).topeUF;
-      if (!conDoc || conDoc.topeUF !== esperado) F(`1.2 · con aprobada vigente el tope no sale del monto del documento (esperado UF ${esperado}, da ${conDoc?.topeUF})`);
+      // ⚠ ACTA (07-dic-2026, parte 4b de Franco en el depto): la base redondea hacia abajo a la decena, como el mapa y la conversación.
+      const esperado10 = Math.floor(esperado / 10) * 10;
+      if (!conDoc || conDoc.topeUF !== esperado10) F(`1.2 · con aprobada vigente el tope no sale del monto del documento (esperado UF ${esperado10}, da ${conDoc?.topeUF})`);
       if (conDoc?.topeUF === 5000) F("1.2 · con aprobada vigente la línea usa el tope del chat");
       if (!conDoc?.aprobada || conDoc.aprobada.banco !== "Banco Estado") F("1.2 · con aprobada vigente no pasa el banco a la línea");
       const sinDoc = capacidadBase({ perfil: perfilChat, aprobada: null, mercado: MERC });

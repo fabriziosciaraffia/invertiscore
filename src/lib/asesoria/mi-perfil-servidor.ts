@@ -17,8 +17,9 @@ import { conveniencia, palanca } from "./palanca";
 import { avisosDelPerfil, capacidad, topeConMasPie, MAS_PIE_UF, type Experiencia, type Numeros, type TipoPerfil, type TipoRenta } from "./capacidad";
 import { chipsDePerfil, documentosBanco, lugarPalanca, topeOtraRenta } from "./mi-perfil";
 import { modoDePerfil } from "./perfil";
-import { documentoParaElPerfil } from "@/lib/invierte-v2/preaprobacion-servidor";
-import { preaprobadoSegunDocumentos } from "@/lib/invierte-v2/puente-perfil";
+import { leerPreaprobacion } from "@/lib/invierte-v2/preaprobacion-servidor";
+import { hoyChile } from "@/lib/invierte-v2/preaprobacion";
+import { aprobadaVigente, preaprobadoSegunDocumentos, topeConAprobada } from "@/lib/invierte-v2/puente-perfil";
 import type { PlazoMascara } from "./aporte";
 
 export interface MiPerfil {
@@ -49,7 +50,7 @@ export interface MiPerfil {
   soloNuevos: { cuotaPieCLP: number | null } | null;
 }
 
-const COLUMNAS = "tipo_perfil, tope_uf, plazo_anios, preaprobado, tipo_renta, renta_liquida_clp, rango_edad, pie_uf, otras_cuotas_clp, tope_supuestos, elegidos, comunas, donde, aporte_mensual_clp, experiencia, lupa, interes_nuevos";
+const COLUMNAS = "tipo_perfil, tope_uf, pie_tiene, plazo_anios, preaprobado, tipo_renta, renta_liquida_clp, rango_edad, pie_uf, otras_cuotas_clp, tope_supuestos, elegidos, comunas, donde, aporte_mensual_clp, experiencia, lupa, interes_nuevos";
 
 /** ¿Tiene Mi perfil de inversión? (el de la asesoría: con tipo de perfil y tope). */
 export async function tienePerfilInversion(admin: SupabaseClient, userId: string): Promise<boolean> {
@@ -63,11 +64,16 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const admin = createServiceClient();
   const { data: f } = await admin.from("inv_perfiles").select(COLUMNAS).eq("user_id", p.userId).maybeSingle();
   if (!f?.tipo_perfil || f.tope_uf == null) return null;
-  const [cfg, universo] = await Promise.all([leerConfigGuia(admin), universoAsesoria()]);
+  const [cfg, universo, pre] = await Promise.all([leerConfigGuia(admin), universoAsesoria(), leerPreaprobacion(admin, p.userId)]);
   const plazo = (Number(f.plazo_anios) || 30) as PlazoMascara;
-  const topeUF = Number(f.tope_uf);
   const chips = chipsDePerfil(f);
   const tipoRenta = (f.tipo_renta ?? "contrato") as TipoRenta;
+  // CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (parte 4b de Franco en el depto, 07-dic-2026): la MISMA cuenta que la base de Invierte
+  // (`topeConAprobada`), con el pie que tiene, no el número guardado (que con el pie_tiene = «si» de la asesoría salía de monto ÷ 0,8).
+  const aprob = aprobadaVigente(pre.doc, hoyChile());
+  const topeUF = aprob
+    ? topeConAprobada({ preaprobado: "tengo", pieTiene: (f.pie_tiene as "si" | "parte" | "no" | null) ?? null, pieUF: f.pie_uf == null ? null : Number(f.pie_uf), rentaCLP: f.renta_liquida_clp == null ? null : Number(f.renta_liquida_clp), otrasCuotasCLP: Number(f.otras_cuotas_clp ?? 0), noDiceRenta: f.renta_liquida_clp == null, plazoAnios: plazo, tipoRenta }, aprob, { tasaPct: cfg.tasa, uf: cfg.uf })
+    : Number(f.tope_uf);
   const elegidos = Array.isArray(f.elegidos) ? (f.elegidos as string[]) : [];
   const porId = new Map(universo.map((c) => [c.id, c]));
   const cs = elegidos.map((id) => porId.get(id)).filter((c): c is NonNullable<typeof c> => !!c);
@@ -92,7 +98,7 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
     otraRenta = topeOtraRenta(chips, cfgM);
   }
   // inv_documentos manda sobre lo que dijo en el chat (etapa 1 bis, 02-dic-2026).
-  const preaprobado = preaprobadoSegunDocumentos(await documentoParaElPerfil(admin, p.userId), (chips?.preaprobado ?? f.preaprobado ?? "no") as Numeros["preaprobado"]);
+  const preaprobado = preaprobadoSegunDocumentos({ aprobada: !!aprob, enRevision: pre.estado === "en_revision" || pre.otra?.estado === "en_revision" }, (chips?.preaprobado ?? f.preaprobado ?? "no") as Numeros["preaprobado"]);
   const experiencia = (["primera", "uno", "varios"].includes(f.experiencia as string) ? f.experiencia : "primera") as Experiencia;
   return {
     tipo: f.tipo_perfil as TipoPerfil, topeUF, plazo, preaprobado, deptos,

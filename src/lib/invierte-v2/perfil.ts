@@ -162,10 +162,14 @@ export function hastaCuanto(e: EntradaTope): Tope {
     const fuente: FuenteTope = e.aprobadaUF ? "aprobada" : "preaprobacion";
     // El banco financia el 80 %: con el pie completo (pie y gastos cubiertos), monto ÷ 0,8; con una parte, la regla única con el
     // monto del banco como crédito (el menor entre pie ÷ 23,88 % y (pie + monto) ÷ 1,0388).
-    if (e.pieTiene === "si") return { topeUF: r2(monto / (1 - fraccionPie)), fuente, limita: null, porPieUF: r2(monto / (1 - fraccionPie)), creditoUF: r2(monto), menosPreciso: false, supuestos };
+    // EL TOPE CON PREAPROBACIÓN (parte 4b de Franco en el depto, 07-dic-2026): «Sí» sin un pie escrito es el pie completo (monto ÷ 0,8).
+    // Con un pie escrito manda lo que permiten A LA VEZ el monto y ese pie: la asesoría y la conversación guardan pie_tiene = «si» apenas
+    // el pie es mayor que 0, y con eso un pie de UF 796 y UF 5.000 aprobadas daban UF 6.250 en Mi perfil y la base (el pie llega a 3.330).
+    const pieEscrito = e.pieUF != null && e.pieUF > 0;
+    if (e.pieTiene === "si" && !pieEscrito) return { topeUF: r2(monto / (1 - fraccionPie)), fuente, limita: null, porPieUF: r2(monto / (1 - fraccionPie)), creditoUF: r2(monto), menosPreciso: false, supuestos };
     // Sin la pregunta «¿tienes ese pie?» (quien entró por la renta y después le aprobaron la preaprobación, entrega 3) cuenta el
     // pie que declaró; con «Todavía no», cero.
-    const pieReal = e.pieTiene === "parte" || (e.pieTiene == null && e.pieUF != null) ? pie : 0;
+    const pieReal = e.pieTiene === "parte" || e.pieTiene === "si" || (e.pieTiene == null && e.pieUF != null) ? pie : 0;
     const t = topesDeCompra({ pieUF: pieReal, creditoUF: monto });
     return { topeUF: r2(t.topeUF), fuente, limita: t.limita === "pie" ? "pie" : "credito", porPieUF: r2(t.topePieUF ?? 0), creditoUF: r2(monto), menosPreciso: false, supuestos };
   }

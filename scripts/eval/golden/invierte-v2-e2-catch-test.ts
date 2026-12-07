@@ -145,7 +145,9 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       const todavia = hastaCuanto({ preaprobado: "tengo", montoPreaprobadoUF: 2400, pieTiene: "no", pieUF: 300, ...m });
       if (todavia.topeUF !== 0) F("1 · con preaprobación y sin pie el tope no es 0");
       const aprobada = hastaCuanto({ preaprobado: "no", pieUF: 700, rentaCLP: 900000, aprobadaUF: 2000, pieTiene: "si", ...m });
-      if (aprobada.fuente !== "aprobada" || !cerca(aprobada.topeUF, 2500)) F("1 · la preaprobación aprobada no reemplaza la estimación");
+      // ⚠ ACTA (07-dic-2026, parte 4b de Franco en el depto): con un pie escrito, «Sí» ya no es monto ÷ 0,8: manda lo que permiten a la vez
+      // el monto y ese pie (la asesoría guarda «si» apenas el pie es mayor que 0). Sin pie escrito sigue siendo monto ÷ 0,8 (arriba, `si`).
+      if (aprobada.fuente !== "aprobada" || !cerca(aprobada.topeUF, Math.min(700 / 0.2388, (700 + 2000) / 1.0388))) F("1 · la preaprobación aprobada no reemplaza la estimación (o no mira el pie escrito)");
       if (REGLA_TOPE.piePct !== 20 || REGLA_TOPE.gastosPct !== 3.88 || REGLA_TOPE.dividendoMaxPct !== 25 || REGLA_TOPE.cargaMaxPct !== 40 || REGLA_TOPE.plazoAnios !== 30) F("1 · la regla no es 20 % + 3,88 % de gastos / 25 % / 40 % / 30 años");
       if (!r.supuestos || r.supuestos.tasaPct !== 4.1 || r.supuestos.uf !== 39000 || r.supuestos.version !== REGLA_TOPE.version) F("1 · los supuestos no van con el resultado");
       // En pantalla: segunda línea, «Sujeto a evaluación del banco»; con preaprobación, «según tu preaprobación».

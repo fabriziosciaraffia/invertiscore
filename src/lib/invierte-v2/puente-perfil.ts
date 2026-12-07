@@ -23,9 +23,11 @@ export function aprobadaVigente(doc: { estado: string; montoAprobadoUF: number |
 /** Lo que el perfil guardado aporta a la cuenta del tope (sin la tasa ni la UF del día). */
 export type PerfilParaTope = Omit<EntradaTope, "tasaPct" | "uf" | "aprobadaUF">;
 
-/** El tope con el monto aprobado por el banco: la MISMA cuenta que hace «aprobar» al revisar el documento. */
+/** El tope con el monto aprobado por el banco: la MISMA cuenta que hace «aprobar» al revisar el documento, redondeada hacia abajo a la
+ *  decena como el mapa y la conversación (`abajo10`), para que las cuatro pantallas digan el mismo número (parte 4b, 07-dic-2026). */
 export function topeConAprobada(perfil: PerfilParaTope, aprobada: AprobadaVigente, mercado: { tasaPct: number; uf: number }): number {
-  return hastaCuanto({ ...perfil, tasaPct: mercado.tasaPct, uf: mercado.uf, aprobadaUF: aprobada.montoUF }).topeUF;
+  const t = hastaCuanto({ ...perfil, tasaPct: mercado.tasaPct, uf: mercado.uf, aprobadaUF: aprobada.montoUF }).topeUF;
+  return Math.max(0, Math.floor(t / 10) * 10);
 }
 
 /** La línea de capacidad de la base: con aprobada vigente, el tope de su monto y su banco; sin ella, la estimación guardada y ningún banco. */
