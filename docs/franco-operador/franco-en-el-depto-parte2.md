@@ -80,3 +80,38 @@ Hoy no se muestra en el informe: vive solo en Invierte con Franco. La lectura sa
 generada sobre la publicación leída por el carril de Invierte (60 por hora, su propia bitácora: no gasta el cupo de 30 del mapa).
 Falta: el bloque en el informe que lea la lectura vigente, el permiso para dueños del análisis sin orden, un origen «informe» en
 el carril y decidir si comparte sus 60 por hora; el costo de una lectura nueva ronda US$ 0,15. El rango de oferta queda fuera.
+
+## Parte 2b · nueve correcciones (06-dic-2026)
+
+**Ninguna negativa termina sin salida** (una por respuesta: el botón que sirve o lo que sí se puede preguntar), y **ningún caso raro
+propone simular un absurdo**. Las dos reglas las vigila la matriz (`NEGATIVA sin salida`, `propuesta absurda`) y el tier.
+
+| Tema | Frase |
+|---|---|
+| Dónde queda, con calle | «Queda en {calle, comuna}. Aquí tienes la publicación.» + «Ver la publicación» |
+| Dónde queda, sin calle | «Queda en {comuna}. La dirección exacta está en la publicación.» + «Ver la publicación» |
+| Dónde queda, quien firmó (informe) | «Queda en {comuna}. La dirección exacta está en tu depto de Invertir con Franco.» + «Ver mi depto» |
+| Dónde queda, despublicado | «Queda en {comuna}. La publicación ya no está disponible, pero puedes seguir mirando otros en el mapa.» + «Seguir mirando» |
+| Qué ve Franco, sin lectura | «Todavía no leo la publicación de este depto. Aquí la tienes para mirarla.» / sin publicación: «… Sí puedo decirte cuánto te queda al mes o qué gastos tiene.» |
+| Me alcanza, no | «Con tus datos te alcanza hasta UF X y este cuesta UF Y, así que no te alcanza.» + «Con UF Z más de pie, sí.» (Z en pasos de UF 10, hasta el 10 % del precio) o «Te muestro los que sí te alcanzan.» + «Dónde me alcanza» (`/explorar?h=<tope>`) |
+| Pie entre 10 % y 20 % | se simula; la frase final suma «…, aunque pocos bancos financian más del 80 % del precio.» |
+| Pie bajo 10 % | «Los bancos financian como mucho el 90 % del precio, así que el pie mínimo para este depto es X.» + «Simular con X» |
+| Tasa fuera de 2-10 % | «Una tasa de T está fuera de lo que dan los bancos. Simulo tasas entre 2 % y 10 %; hoy se calcula con T0.» (sin botón) |
+| Arriendo fuera de 0,4×-2,5× | «Ese arriendo está muy lejos de lo que se paga por deptos parecidos. Simulo arriendos entre $min y $max; este se arrienda en $base.» (sin botón) |
+| Arriendo | en monto o en %, hacia arriba o abajo: «con el arriendo 10 % más alto», «arrendándolo en $100.000 más» |
+| Puntaje | fuera de la tarjeta; si se pregunta, Franco lo dice (con una simulación activa, «Con tus cambios queda en N de 100…») |
+| Subsidio que no aplica | suma «Sí puedo simular otra tasa, otro pie o otro plazo.» |
+| Gastos | «los días que queda vacío», «la comisión por arrendarlo», «el cambio de arrendatario»; plusvalía → «cuánto sube de valor» |
+
+**Dos pantallas, un depto (punto 8).** El informe usa la UF congelada de su creación y su precio; Mis deptos, el motor fijo del día
+con el precio publicado: el dividendo difiere ~$871 y ~$126 los ítems en UF. Propuesta (no implementada): cuando la persona tiene
+informe de ese aviso, Mis deptos usa esa corrida. Arreglado ya: el signo del monto positivo en Mis deptos (Franco dice «+$X» / «−$X»
+igual que el informe; la página de la ficha sigue con «Te sobran / Pones», sin signo).
+
+**Panel bajo el header**: `--fd-arriba` mide el borde inferior de `header.hf`; el alto del panel en el PC lo descuenta.
+
+**Lector en vivo**: 40 frases reales, 40 bien (36 + 4 reintentadas tras un error de conexión), US$ 0,0033 contados por el contador
+(US$ 0,0022 reales; los 4 fallos se anotan al máximo).
+
+**Mutaciones**: 41 nuevas, todas en rojo. Lección: «10 % menos» de arriendo chocaba con la regla de la rebaja de precio; ahora el
+bloque de precio no corre si hay pie o arriendo.
