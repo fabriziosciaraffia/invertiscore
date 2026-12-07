@@ -30,6 +30,8 @@ export const BARRA_DEPTO_COPY = {
 export const SELECTOR_ACCION_FIJA = ".iv2-det-accion";
 /** El aviso de cookies: la barra va encima de él mientras está (el aviso ya reserva su propio espacio al pie). */
 export const SELECTOR_AVISO_COOKIES = '[data-cookies="aviso"]';
+/** La cabecera del sitio (HeaderFranco): en el computador el panel parte debajo. */
+export const SELECTOR_CABECERA = "header.hf";
 
 function Flecha() {
   return (
@@ -64,6 +66,8 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
 
   // EL ESPACIO ABAJO: el alto de la barra plegada (y de la acción fija, si hay) se reserva al pie de la página.
   const [abajo, setAbajo] = useState(0);
+  // EL ESPACIO ARRIBA (parte 2b, 06-dic-2026): en el computador el panel abierto parte bajo la cabecera, sin tapar el menú ni la cuenta.
+  const [arriba, setArriba] = useState(0);
   useLayoutEffect(() => {
     const el = raiz.current;
     if (!el) return;
@@ -75,6 +79,8 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
       for (const x of [accion, cookies]) if (x && !vistos.has(x)) { vistos.add(x); ro.observe(x); }
       const a = accion?.offsetHeight ?? 0;
       setAbajo(a + (cookies?.offsetHeight ?? 0));
+      const cab = document.querySelector<HTMLElement>(SELECTOR_CABECERA);
+      setArriba(cab ? Math.max(0, Math.round(cab.getBoundingClientRect().bottom)) : 0);
       if (!abierta) document.documentElement.style.setProperty("--fd-reserva", `${el.offsetHeight + a + 12}px`);
     };
     medir();
@@ -128,7 +134,7 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
-    <div ref={raiz} className="fd-barra" data-abierta={abierta ? "1" : undefined} role="region" aria-label={BARRA_DEPTO_COPY.region} data-franco-depto="barra" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
+    <div ref={raiz} className="fd-barra" data-abierta={abierta ? "1" : undefined} role="region" aria-label={BARRA_DEPTO_COPY.region} data-franco-depto="barra" style={{ ["--fd-abajo" as string]: `${abajo}px`, ["--fd-arriba" as string]: `${arriba}px` }}>
       <div className="fd-cab">
         <button type="button" className="fd-marca" onClick={() => setAbierta((a) => !a)} aria-expanded={abierta} aria-label={abierta ? BARRA_DEPTO_COPY.cerrar : BARRA_DEPTO_COPY.abrir} data-franco-depto="marca">
           f<span aria-hidden="true">.</span>
