@@ -169,9 +169,10 @@ function describirPagina(d: DeptoAbierto | null, tarjeta: string): string {
 
 export async function conversarDepto(p: { admin: Admin; cliente: Anthropic; clienteCrudo: unknown; corrida: unknown; base: Base; persona: PersonaDepto }) {
   const lineas: Linea[] = [];
-  const { data: filaRaw } = await p.admin.from("inv_perfiles").select("*").eq("user_id", p.persona.usuario).maybeSingle();
+  const { admin } = p;
+  const { data: filaRaw } = await admin.from("inv_perfiles").select("*").eq("user_id", p.persona.usuario).maybeSingle();
   const fila = (filaRaw as Record<string, unknown> | null) ?? null;
-  const d0 = await datosDelDepto(p.admin as never, { id: p.persona.usuario, email: null }, p.persona.depto, { universo: p.base.universo, ufValue: p.base.uf });
+  const d0 = await datosDelDepto(admin as never, { id: p.persona.usuario, email: null }, p.persona.depto, { universo: p.base.universo, ufValue: p.base.uf });
   const pagina = describirPagina(d0 && d0.tipo === "abierto" ? (d0 as DeptoAbierto) : null, "Un depto");
   let estado = estadoInicial({ cuenta: true });
   let ultimo: string[] = [];
@@ -189,7 +190,7 @@ export async function conversarDepto(p: { admin: Admin; cliente: Anthropic; clie
     if (!ultimo.length && !pant.length) pant.push("(Franco no muestra nada)");
     if (pant.length) lineas.push({ quien: "pantalla", texto: pant.join(" | "), turno: t });
   };
-  const abre = await turnoFranco({ admin: p.admin, cliente: p.cliente, base: p.base, persona: p.persona, fila, estado, ev: { tipo: "en_depto" }, antes: [] });
+  const abre = await turnoFranco({ admin: admin, cliente: p.cliente, base: p.base, persona: p.persona, fila, estado, ev: { tipo: "en_depto" }, antes: [] });
   aplicar(abre.r, 0);
   while (turno < MAX_TURNOS) {
     turno++;
@@ -200,7 +201,7 @@ export async function conversarDepto(p: { admin: Admin; cliente: Anthropic; clie
     else if (a.accion === "sugerencia" && a.texto) { ev = { tipo: "dice", texto: a.texto }; lineas.push({ quien: "persona", texto: `[toca la sugerencia «${a.texto}»]`, turno }); }
     else if (a.texto) { ev = { tipo: "dice", texto: a.texto }; lineas.push({ quien: "persona", texto: a.texto, turno }); }
     if (!ev) { lineas.push({ quien: "persona", texto: "[no hace nada]", turno }); continue; }
-    const t = await turnoFranco({ admin: p.admin, cliente: p.cliente, base: p.base, persona: p.persona, fila, estado, ev, antes: ultimo });
+    const t = await turnoFranco({ admin: admin, cliente: p.cliente, base: p.base, persona: p.persona, fila, estado, ev, antes: ultimo });
     if (t.modelo) modelos++;
     aplicar(t.r, turno);
   }
