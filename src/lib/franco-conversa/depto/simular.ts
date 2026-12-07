@@ -7,6 +7,7 @@
 // escribe. Nada de lo simulado cambia el informe, el mapa ni el perfil: solo «Sí, cámbialo» (pie y plazo) o una tasa preaprobada escriben
 // en el perfil; el precio, el arriendo y el subsidio NUNCA (GUARDABLES). Lo fija el tier FRANCO-DEPTO §7.
 // ─────────────────────────────────────────────────────────────────────────────
+import type { RangoArriendo } from "./rango-arriendo";
 import type { AnalisisInput, Veredicto } from "@/lib/types";
 import { normal } from "@/lib/franco-conversa/base/zona";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
@@ -78,6 +79,9 @@ export interface MotorSim {
   base: CorridaSim;
   /** Corre el motor con otro cuerpo. Síncrono: el motor es puro. */
   correr: (input: AnalisisInput) => CorridaSim;
+  /** PARTE 4b: lo que se paga por deptos parecidos de la zona (los comparables del informe, rango-arriendo.ts). null sin comparables
+   *  suficientes (menos de 5, o un depto de Mis deptos sin informe). */
+  rangoArriendo?: RangoArriendo | null;
 }
 /** Lo que se sabe de la persona para los rangos: su edad (el plazo) y cuánto financia el banco (el pie mínimo). */
 export interface PersonaSim { edad?: number; financiamiento?: Financiamiento }
@@ -102,6 +106,10 @@ export const SIM_COPY = {
   otraCosa: "Sí puedo simular otra tasa, otro pie u otro plazo.",
   /** Cuando la simulación sube el arriendo, de dónde sale el de la pantalla (parte 3). */
   arriendoInforme: (base: string) => `El informe lo estima en ${base} con deptos parecidos.`,
+  /** PARTE 4b: el arriendo fuera de lo que se paga en la zona (los comparables del informe) y la tasa fuera de lo que dan los bancos. */
+  arriendoFuera: (min: string, max: string, base: string) => `Los deptos parecidos de la zona se arriendan entre ${min} y ${max}. El informe estima ${base} para este.`,
+  arriendoSinComparables: (base: string) => `No tengo suficientes arriendos de deptos parecidos cerca para decir cuánto se paga en la zona. El informe estima ${base} para este.`,
+  tasaFuera: (pedida: string, hoy: string) => `Una tasa de ${pedida} está fuera de lo que dan los bancos. El informe usa ${hoy}.`,
   arriendoDepto: (base: string) => `Lo estimo en ${base} con deptos parecidos.`,
   pidePie: (pie: string) => `Hoy el pie es ${pie}. ¿Cuánto pie quieres probar en total?`,
   sinMotor: "Para este depto todavía no puedo simular: me faltan sus datos fijos.",
@@ -201,8 +209,9 @@ export const plazoMaximo = (p: PersonaSim) => (p.edad != null ? plazoDeEdad(p.ed
 export const PLAZO_MIN = 5;
 export const TASA_MIN = 2;
 export const TASA_MAX = 10;
-/** EL ARRIENDO QUE SE SIMULA (parte 3, decisión de Fabrizio, 06-dic-2026): entre 50 % menos y 30 % más que el del informe. Con 2,5 veces,
- *  un depto de $389.000 simulado en $900.000 pasaba a COMPRAR con 11,9 %. */
+/** EL ARRIENDO SIN COMPARABLES (parte 4b, 07-dic-2026): el rango sale de los comparables del informe (`MotorSim.rangoArriendo`). Solo si
+ *  no hay (menos de 5), queda el resguardo de la parte 3 —entre 50 % menos y 30 % más que el del informe; con 2,5 veces un depto de
+ *  $389.000 simulado en $900.000 pasaba a COMPRAR con 11,9 %—, y la frase dice que faltan comparables, nunca «simulo». */
 export const ARRIENDO_MIN_X = 0.5;
 export const ARRIENDO_MAX_X = 1.3;
 export const REBAJA_MAX_PCT = 30;
@@ -252,20 +261,22 @@ export function casoRaro(p: PedidoSim, c: CambiosSim, m: MotorSim, persona: Pers
     case "tasa": {
       if (p.pct > TASA_MAX || p.pct < TASA_MIN) {
         // Sin botón (decisión de Fabrizio, 06-dic-2026): «Simular con 10 %» invita a simular un absurdo. El rango, en palabras.
-        return { texto: `Una tasa de ${pctTxt(p.pct)} está fuera de lo que dan los bancos. Simulo tasas entre ${pctTxt(TASA_MIN)} y ${pctTxt(TASA_MAX)}; hoy se calcula con ${pctTxt(m.input.tasaInteres)}.`, propuesta: null, boton: null };
+        // Parte 4b: Franco habla del mercado, no de su herramienta (sin «simulo»).
+        return { texto: SIM_COPY.tasaFuera(pctTxt(p.pct), pctTxt(m.input.tasaInteres)), propuesta: null, boton: null };
       }
       return null;
     }
     case "arriendo": {
       const base = m.input.arriendo;
-      // Los bordes, a $1.000 (lo que se dice); el pedido se compara con el borde exacto, con $1.000 de holgura por el redondeo del %.
-      const maxX = base * ARRIENDO_MAX_X, minX = base * ARRIENDO_MIN_X;
-      const max = Math.floor(maxX / 1000) * 1000, min = Math.ceil(minX / 1000) * 1000;
       const clp = arriendoDelPedido(p, c, m);
-      if (clp > maxX + 1000 || clp < minX - 1000) {
-        // Sin botón, como la tasa: el rango que sí simula, en palabras.
-        return { texto: `Ese arriendo está muy lejos de lo que se paga por deptos parecidos. Simulo arriendos entre ${pesosTxt(min)} y ${pesosTxt(max)}; este se arrienda en ${pesosTxt(base)}.`, propuesta: null, boton: null };
+      // PARTE 4b (corrección de Fabrizio): dentro de lo que se paga por deptos parecidos de la zona, se simula; fuera, Franco dice ese
+      // rango y el arriendo del informe, y no simula. Sin botón, como la tasa. Con $1.000 de holgura por el redondeo del %.
+      const r = m.rangoArriendo;
+      if (r) {
+        if (clp > r.max + 1000 || clp < r.min - 1000) return { texto: SIM_COPY.arriendoFuera(pesosTxt(r.min), pesosTxt(r.max), pesosTxt(base)), propuesta: null, boton: null };
+        return null;
       }
+      if (clp > base * ARRIENDO_MAX_X + 1000 || clp < base * ARRIENDO_MIN_X - 1000) return { texto: SIM_COPY.arriendoSinComparables(pesosTxt(base)), propuesta: null, boton: null };
       return null;
     }
     case "precio": {

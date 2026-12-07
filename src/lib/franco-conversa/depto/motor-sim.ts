@@ -14,6 +14,7 @@ import { capRatePct } from "@/lib/explorar/explorar";
 import type { CifrasDepto } from "@/lib/invierte-v2/cifras";
 import { deptoDeMisDeptos, deptoDelInforme } from "./depto-abierto";
 import type { CorridaSim, MotorSim, SubsidioBase } from "./simular";
+import { rangoArriendoDe } from "./rango-arriendo";
 
 type ArgsInforme = Omit<Parameters<typeof deptoDelInforme>[0], "results" | "input" | "veredicto">;
 
@@ -30,7 +31,8 @@ export function motorDelInforme(p: { input: AnalisisInput; results: FullAnalysis
     return { depto: deptoDelInforme({ ...p.args, results: r, input: inp, veredicto: v }), veredicto: v, score: puntajeDe(r) };
   };
   const publicadoUF = Number((p.input.origenAviso as { precioNegociado?: { publicadoUF?: number } } | undefined)?.precioNegociado?.publicadoUF) || p.input.precio;
-  return { input: p.input, publicadoUF, uf: p.ufFrozen, subsidio: subsidioDe(p.results), base: correr(p.input), correr };
+  // Parte 4b: el rango del arriendo, de los comparables del informe (rango-arriendo.ts).
+  return { input: p.input, publicadoUF, uf: p.ufFrozen, subsidio: subsidioDe(p.results), base: correr(p.input), correr, rangoArriendo: rangoArriendoDe(p.input) };
 }
 
 /** Mis deptos: los datos fijos de la ficha, al precio publicado. */
@@ -46,5 +48,5 @@ export function motorDeMisDeptos(p: { input: AnalisisInput; results: FullAnalysi
     const v = (readVeredicto(r) || null) as Veredicto | null;
     return { depto: deptoDeMisDeptos({ avisoId: p.avisoId, cifras, veredicto: v, score: puntajeDe(r), lugar: p.lugar, loQueVe: [], motor: { results: r, input: inp } }), veredicto: v, score: puntajeDe(r) };
   };
-  return { input: p.input, publicadoUF: p.input.precio, uf: mf.uf, subsidio: subsidioDe(p.results), base: correr(p.input), correr };
+  return { input: p.input, publicadoUF: p.input.precio, uf: mf.uf, subsidio: subsidioDe(p.results), base: correr(p.input), correr, rangoArriendo: rangoArriendoDe(p.input) };
 }
