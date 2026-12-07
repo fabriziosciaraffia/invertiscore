@@ -9,6 +9,7 @@ import { filaCambio, lineaCambio, type TipoCambio, type Vigente } from "./cambio
 import { etapaDe, type Etapa, type PreguntaDepto } from "./depto-flujo";
 import { asegurarPreguntasDeLectura, leerPreguntas, leerUbicaciones, numerosDe, type Ubicacion } from "./depto-servidor";
 import { fichasDe, type FichaDepto } from "./ficha-depto-servidor";
+import { fichasConInforme } from "./informe-del-depto-servidor";
 import { numeroFranco, vigenteSobre, type DatosDepto } from "./base-servidor";
 import { aOpcion, filaEntrada, leerPerfilInv } from "./perfil-servidor";
 import { leerPreaprobacion } from "./preaprobacion-servidor";
@@ -84,6 +85,9 @@ export async function leerPaginaDepto(admin: SupabaseClient, userId: string, avi
     }
   }
   const fichas = await fichasDe(admin, [avisoId, ...(alternativa ? [alternativa.avisoId] : [])], { [avisoId]: datos.precioUF ?? null }, { [avisoId]: datos.flujoCLP ?? null });
+  // Con su informe de este aviso, las cifras de la corrida del informe (parte 3 de Franco en el depto, decisión de Fabrizio, 06-dic-2026):
+  // la página, la base, el informe y Franco dicen lo mismo.
+  await fichasConInforme(admin, userId, fichas, [avisoId]);
   const ficha = fichas[avisoId] ?? null;
   if (alternativa) alternativa.ficha = fichas[alternativa.avisoId] ?? null;
   // El número de la calle va solo con la ubicación confirmada por Franco (LEEME del rediseño, 23-nov-2026); sin confirmar, solo la calle.

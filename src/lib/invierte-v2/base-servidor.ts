@@ -21,6 +21,7 @@ import { puedeInvertir } from "@/lib/invierte/invierte";
 import { leerPreaprobacion } from "./preaprobacion-servidor";
 import { hoyChile, type EstadoVisible } from "./preaprobacion";
 import { fichasDe, type FichaDepto } from "./ficha-depto-servidor";
+import { fichasConInforme } from "./informe-del-depto-servidor";
 import { etapaDe, ordenBase, type Etapa, type OfertaBase } from "./depto-flujo";
 import { ETAPAS_CON_ACUERDO } from "./b4";
 import { leerUbicaciones, numerosDe } from "./depto-servidor";
@@ -144,6 +145,8 @@ export async function leerBase(admin: SupabaseClient, userId: string): Promise<B
   const ordenados = ordenBase(elegidos, pre.estado);
   // Las cuatro cifras de cada tarjeta, de una sola fuente (23-nov-2026): fichasDe las arma con el motor si la ubicación está confirmada.
   const fichas = await fichasDe(admin, todos.map((d) => d.avisoId), Object.fromEntries(todos.map((d) => [d.avisoId, d.datos.precioUF ?? null])), Object.fromEntries(todos.map((d) => [d.avisoId, d.datos.flujoCLP ?? null])));
+  // Con su informe, las cifras de su informe (parte 3 de Franco en el depto, decisión de Fabrizio): la tarjeta dice lo mismo que el informe.
+  await fichasConInforme(admin, userId, fichas, elegidos.map((d) => d.avisoId));
   for (const d of todos) d.ficha = fichas[d.avisoId] ?? null;
   const preDetalle = { motivo: pre.doc?.motivo ?? null, banco: pre.doc?.banco ?? null, vigenteHasta: pre.doc?.vigenteHasta ?? null, mime: pre.doc?.mime ?? null, otra: pre.otra ? { estado: pre.otra.estado, mime: pre.otra.mime } : null };
   const capacidad = capacidadBase({ perfil, aprobada: aprobadaVigente(pre.doc, hoyChile()), mercado: await mercado(admin) });
