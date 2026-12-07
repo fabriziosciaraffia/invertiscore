@@ -120,13 +120,18 @@ export interface EstadoConversacion {
    *  `dep_cmp_<i>` es `otros[i]`), y si la persona tocó «Otro» (lo siguiente que escriba es la comuna o el precio). */
   deptoCmp?: { clave: string; otros: string[]; pideOtro?: boolean } | null;
   /** A2: el par que acaba de comparar en el depto `clave`: «¿cuál me recomiendas de los dos?» se refiere a `otro`. */
-  deptoPar?: { clave: string; otro: string } | null;
+  deptoPar?: { clave: string; otro: string; /** Parte 4b (A4): ya mostró la tarjeta del par; si la persona aclara, no la repite. */ tarjeta?: boolean } | null;
+  /** PARTE 4b (07-dic-2026, A6): los temas del depto que ya respondió por código (mes, gastos, riesgo, arriendo, rinde…), con la clave del
+   *  depto: «Sí puedo decirte…» no vuelve a ofrecer lo que ya dijo. */
+  temasDichos?: { clave: string; temas: string[] } | null;
   /** B4: el perfil antes del último cambio guardado desde el depto, para «Deshacer» (los datos de antes; null = no lo tenía). */
   deshacer?: { clave: string; antes: Partial<Record<"pie" | "plazo" | "tasaPre", number | null>> } | null;
   /** B4: el cambio de perfil que pidió con palabras («vuelve a dejar mi plazo en 30 años») y espera su «Sí». */
   perfilPend?: { clave: string; valores: Partial<Record<"pie" | "plazo" | "tasaPre", number>> } | null;
   /** C7 (parte 4): ya dijo una vez que la decisión es de la persona (solo cabe si ella le pidió decidir). No lo vuelve a decir. */
   decisionDicha?: boolean;
+  /** A5 (parte 4b): ya pidió una vez que Franco decida; la segunda, el código lo explica en simple (sin repetir las cifras). */
+  decidirPedido?: boolean;
   /** G2 (parte 4): el último depto donde conversó (su clave, su nombre y si dejó algo simulado sin guardar). Al volver al mapa, Franco
    *  pregunta UNA vez «¿Seguimos con el de …?» (`dicha`). Lo simulado no cambia el mapa: vive en `simDepto`, no en el perfil ni el tope. */
   vueltaDepto?: { clave: string; nombre: string; simulado: boolean; dicha?: boolean } | null;

@@ -28,13 +28,13 @@ import { universoRapido } from "../../../src/lib/franco-conversa/datos-servidor"
 import { leerConfigGuia } from "../../../src/lib/guia/guia-servidor";
 import { refDeptoValida, type RefDepto, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
-import { decidirEnDepto, temaDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sinRespuestaDuda, temaDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "../../../src/lib/franco-conversa/depto/simular";
 import { leerSimulacion } from "../../../src/lib/franco-conversa/depto/lector-sim";
-import { elegirOtro, etiquetaOtro, nombraOtro, refierePar } from "../../../src/lib/franco-conversa/depto/comparar";
+import { elegirOtro, etiquetaOtro, nombraOtro, refiereAlPar } from "../../../src/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "../../../src/lib/franco-conversa/depto/otro-servidor";
 import { esVerificado, type DeptoVerificado } from "../../../src/lib/franco-conversa/depto/verificado";
-import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_SIN_RESPUESTA, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
+import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
 
 const MODELO = "claude-sonnet-5-5";
 const MAX_TURNOS = 8;
@@ -126,7 +126,7 @@ async function turnoFranco(p: { admin: Admin; cliente: Anthropic; base: Base; pe
   if (depto.tipo === "abierto") {
     const boton = ev.tipo === "toca" ? /^dep_cmp_(\d)$/.exec(ev.id) : null;
     const refBoton = boton && cmpPrev ? refDeClave(cmpPrev.otros[Number(boton[1])] ?? "") : null;
-    const refPar = ev.tipo === "dice" && parPrev && refierePar(ev.texto) ? refDeClave(parPrev.otro) : null;
+    const refPar = ev.tipo === "dice" && parPrev && refiereAlPar(ev.texto) ? refDeClave(parPrev.otro) : null;
     if (refBoton) await abrirOtro(refBoton);
     else if (refPar) await abrirOtro(refPar);
     else if (ev.tipo === "dice" && (nombraOtro(ev.texto) || temaDepto(ev.texto) === "comparar" || (!!cmpPrev?.pideOtro && temaDepto(ev.texto) == null))) {
@@ -140,7 +140,7 @@ async function turnoFranco(p: { admin: Admin; cliente: Anthropic; base: Base; pe
   const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(p.fila as never), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos, otro });
   const conTexto = (texto: string): RespuestaConversar => ({ ...armarRespuesta({ estado: r.estado, decision: { ...r.decision, partes: [{ p: "depto", d: { texto } }] }, duda: () => "", puntoMuertoS: 40 }), enlaces: r.enlaces });
   if (r.duda && depto.tipo === "abierto") {
-    if (!esVerificado(depto)) return { r: conTexto(DUDA_DEPTO_SIN_RESPUESTA), modelo: false };
+    if (!esVerificado(depto)) return { r: conTexto(sinRespuestaDuda(depto, r.estado)), modelo: false };
     const perfil = { ...(perfilTopeDeFila(p.fila as never) ?? {}), ...Object.fromEntries(Object.entries(perfilTope(r.estado)).filter(([, v]) => v !== undefined)) } as { rentaCLP?: number; pieUF?: number; edad?: number };
     let sensibilidad = null;
     try { sensibilidad = motorSim ? sensibilidadDe(motorSim) : null; } catch { sensibilidad = null; }
@@ -148,9 +148,9 @@ async function turnoFranco(p: { admin: Admin; cliente: Anthropic; base: Base; pe
       perfil: { rentaCLP: perfil.rentaCLP ?? null, pieUF: perfil.pieUF ?? null, edad: perfil.edad ?? null, topeUF: r.estado.tope?.uf ?? null } });
     const decidirOk = pideDecidir(r.duda.pregunta) && !r.estado.decisionDicha;
     try {
-      const res = await contestarDuda({ cliente: p.cliente, md: CRITERIO_MD, pregunta: r.duda.pregunta, plazoMs: 20_000, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: DUDA_DEPTO_SIN_RESPUESTA });
+      const res = await contestarDuda({ cliente: p.cliente, md: CRITERIO_MD, pregunta: r.duda.pregunta, plazoMs: 20_000, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: sinRespuestaDuda(depto, r.estado) });
       if (res.respuesta && DECISION_TUYA.test(res.respuesta)) r.estado.decisionDicha = true;
-      return { r: conTexto(res.respuesta || DUDA_DEPTO_SIN_RESPUESTA), modelo: true };
+      return { r: conTexto(res.respuesta || sinRespuestaDuda(depto, r.estado)), modelo: true };
     } catch (e) {
       if (e instanceof TopeExcedido) throw e;
       return { r: conTexto(DUDA_DEPTO_ERROR), modelo: true };

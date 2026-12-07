@@ -21,7 +21,9 @@ import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/fran
 import { pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
 import { fraseSiguiente } from "./siguiente";
 import { fraseOferta, OFERTAR_COPY } from "./ofertar";
-import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
+import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
+import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
+import { pideDecidir } from "./prompt-duda-depto";
 import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
 
 /** A4 (06-dic-2026): lo que sí puede decir, junto a una frase que no responde (nunca queda sola). */
@@ -128,24 +130,45 @@ export interface DecisionDepto { estado: EstadoConversacion; decision: Decision;
 const URL_MAPA = "/explorar";
 const lst = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 
+/** A6 (parte 4b): cuando ya respondió todo lo que este depto tiene, la salida no repite: otra pregunta o el mapa. */
+export const TODO_DICHO = "Puedes preguntarme otra cosa de este depto, o seguir mirando en el mapa.";
+/** A8 (parte 4b): el riesgo, en primera persona como el resto (antes «El análisis no marca…»). */
+export const RIESGO_NADA = "No veo nada en contra que pese más que el resto.";
 /** «En el informe»: lo que la pantalla tiene que decir cuando falta el dato (en Mis deptos sin datos fijos del motor). */
 const SIN_DATO = "Ese número todavía no lo tengo para este depto.";
 /** LO QUE SÍ (parte 4b, 07-dic-2026): la salida de un «no lo tengo» nombra solo lo que este depto sí tiene. Con todas las cifras es
  *  `PUEDO_DECIR`; en Mis deptos sin informe ni datos fijos (solo arriendo y rentabilidad) no promete lo que queda al mes ni los gastos. */
-export function loQueSi(d: Pick<DeptoAbierto, "cifras">, salvo: string | null, max = 3, conRiesgo = true): string {
+/** PARTE 4b (A6): `dichos`, los temas que ya respondió en esta conversación (`temasDichos`): no los vuelve a ofrecer. */
+export function loQueSi(d: Pick<DeptoAbierto, "cifras">, salvo: string | null, max = 3, conRiesgo = true, dichos: readonly string[] = []): string {
   const c = d.cifras;
   const xs: Array<[string, boolean]> = [["mes", c.queda != null && !!c.arriendo], ["gastos", !!c.gastos], ["riesgo", conRiesgo], ["arriendo", !!c.arriendo], ["rinde", !!c.rinde]];
   const dice: Record<string, string> = { mes: "cuánto te queda al mes", gastos: "qué gastos tiene", riesgo: "cuál es su mayor riesgo", arriendo: "en cuánto se arrienda", rinde: "cuánto rinde" };
-  const ok = xs.filter(([k, si]) => si && k !== salvo).map(([k]) => dice[k]).slice(0, max);
+  const ok = xs.filter(([k, si]) => si && k !== salvo && !dichos.includes(k)).map(([k]) => dice[k]).slice(0, max);
   return ok.length === 0 ? "" : `Sí puedo decirte ${ok.length === 1 ? ok[0] : `${ok.slice(0, -1).join(", ")} o ${ok[ok.length - 1]}`}.`;
 }
-const sinDato = (d: Pick<DeptoAbierto, "cifras">, tema: string) => [SIN_DATO, loQueSi(d, tema)].filter(Boolean).join(" ");
+const sinDatoBase = (d: Pick<DeptoAbierto, "cifras">, tema: string, dichos: readonly string[] = []) => [SIN_DATO, loQueSi(d, tema, 3, true, dichos)].filter(Boolean).join(" ");
+/** Los temas ya respondidos en ESTE depto. */
+export const dichosDe = (e: Pick<EstadoConversacion, "temasDichos">, d: Pick<DeptoAbierto, "clave">): string[] => (e.temasDichos && d.clave && e.temasDichos.clave === d.clave ? e.temasDichos.temas : []);
+const TEMAS_QUE_SE_OFRECEN = ["mes", "gastos", "riesgo", "arriendo", "rinde"];
+/** Anota un tema respondido (solo los que `loQueSi` ofrece). */
+function anotarDicho(e: EstadoConversacion, d: Pick<DeptoAbierto, "clave">, tema: string): void {
+  if (!TEMAS_QUE_SE_OFRECEN.includes(tema)) return;
+  const antes = dichosDe(e, d);
+  if (!antes.includes(tema)) e.temasDichos = { clave: d.clave, temas: [...antes, tema].slice(-16) };
+}
+/** La frase fija de la duda (cuando el modelo no da una respuesta firme), sin ofrecer lo que ya respondió (A6). */
+export function sinRespuestaDuda(d: Pick<DeptoAbierto, "cifras" | "clave">, e: Pick<EstadoConversacion, "temasDichos">): string {
+  const si = loQueSi(d, null, 3, true, dichosDe(e, d));
+  return `Para eso no tengo una respuesta firme. ${si || TODO_DICHO}`;
+}
 /** Sin motor: con todas las cifras es `SIN_MOTOR_COMPLETO`; sin lo que queda al mes, nombra lo que sí hay. */
 const sinMotor = (d: Pick<DeptoAbierto, "cifras">) => [SIM_COPY.sinMotor, loQueSi(d, null, 2, false) || loQueSi(d, null, 1)].join(" ");
 
 /** La respuesta de un tema, sobre el depto abierto. Devuelve el texto y, si va, un enlace. */
 export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, e: EstadoConversacion): { texto: string; enlaces: EnlaceDepto[]; ofrecio?: true } {
   const c = d.cifras;
+  const dichos = dichosDe(e, d);
+  const sinDato = (dd: Pick<DeptoAbierto, "cifras">, tema: string) => sinDatoBase(dd, tema, dichos);
   // Las dos pantallas escriben el monto con signo, como el informe; en la frase va sin él.
   const quedaTxt = () => { if (c.queda == null) return null; const q = c.queda.replace(/^[+−-]/, ""); return d.cifras.quedaNeg ? `Cada mes pones ${q} de tu bolsillo.` : d.pantalla === "informe" ? `Te queda ${q} al mes.` : `Te sobran ${q} al mes.`; };
   switch (tema) {
@@ -196,7 +219,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       return { texto: `Además del dividendo, tiene ${g.total} al mes en gastos. Son ${lst(lista)}.`, enlaces: [] };
     }
     case "riesgo":
-      return { texto: d.enContra ? `Lo que más pesa en contra es ${d.enContra}.` : "El análisis no marca nada en contra que pese más que el resto.", enlaces: [] };
+      return { texto: d.enContra ? `Lo que más pesa en contra es ${d.enContra}.` : RIESGO_NADA, enlaces: [] };
     case "porque": {
       if (!d.veredicto) return { texto: sinDato(d, "porque"), enlaces: [] };
       const nota = d.score != null ? ` con ${d.score} de 100` : "";
@@ -208,7 +231,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       // Sin lectura, la salida: la publicación para mirarla, o lo que sí se puede preguntar (ninguna negativa termina sin salida).
       return d.publicacion
         ? { texto: DONDE_Y_PUNTAJE.sinLecturaConPub, enlaces: [{ tipo: "publicacion", texto: "Ver la publicación", href: d.publicacion }] }
-        : { texto: [DONDE_Y_PUNTAJE.sinLecturaBase, loQueSi(d, null, 2, false) || loQueSi(d, null, 1)].join(" "), enlaces: [] };
+        : ((si) => (si ? { texto: `${DONDE_Y_PUNTAJE.sinLecturaBase} ${si}`, enlaces: [] } : { texto: `${DONDE_Y_PUNTAJE.sinLecturaBase} ${TODO_DICHO}`, enlaces: [{ tipo: "mapa" as const, texto: "Seguir mirando", href: URL_MAPA }] }))(loQueSi(d, null, 2, false, dichos) || loQueSi(d, null, 2, true, dichos));
     case "puntaje":
       return { texto: d.score != null ? DONDE_Y_PUNTAJE.puntaje(d.score) : sinDato(d, "puntaje"), enlaces: [] };
     case "alcanza":
@@ -562,15 +585,30 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
       return conTurno({ texto: r.texto, campo: r.campo, enlaces: r.enlaces, sugsTrasSim: false });
     }
   }
+  // A3 (parte 4b): «¿gastos comunes o más pie?» son dos preguntas; sin un monto que simular, las dos van en orden (si no, simular se
+  // quedaba con el mensaje entero y la otra se perdía).
+  const dosAntes = temasDelMensaje(ev.texto);
+  if (dosAntes.length === 2 && dosAntes.includes("simular") && !/\d/.test(ev.texto)) { const dos = dosTemas(e, d, ev.texto, simula, sugs); if (dos) return dos; }
   // SIMULAR: lo que leyó el lector (su ficha cerrada) o, de respaldo, las reglas.
   const pedidos = ctx.pedidos ?? leerPedidos(ev.texto);
   if (pedidos.length) return conTurno(simular(e, d, ctx, pedidos));
   if (claveSugerencia(ev.texto) === claveSugerencia(SIM_COPY.volverOriginal)) return conTurno(simular(e, d, ctx, [{ k: "original" }]));
   // OTRO DEPTO Y COMPARAR (parte 3): el servidor ya resolvió a cuál se refiere (ctx.otro), entre sus abiertos y los del mapa que vio.
   const tema0 = temaDepto(ev.texto);
-  if (ctx.otro && (nombraOtro(ev.texto) || tema0 === "comparar" || refierePar(ev.texto) || pideOtro)) return otroDepto(e, d, ctx.otro, ev.texto, sugs);
+  // A4 (parte 4b): justo después de comparar, «cuál», «los dos» o «cada uno» se refieren al par (la ruta ya lo abrió en ctx.otro).
+  const alPar = e.deptoPar?.clave === d.clave && refiereAlPar(ev.texto);
+  if (ctx.otro && (nombraOtro(ev.texto) || tema0 === "comparar" || refierePar(ev.texto) || alPar || pideOtro)) return otroDepto(e, d, ctx.otro, ev.texto, sugs);
+  // PARTE 4b: lo que antes iba al modelo y ahora responde el código (¿me conviene?, la segunda vez que pide decidir, las tasas a futuro y
+  // la visita), y dos preguntas en un mensaje.
+  const porCodigo = dudaPorCodigo(e, d, ev.texto, simula, sugs);
+  if (porCodigo) return porCodigo;
+  const dos = dosTemas(e, d, ev.texto, simula, sugs);
+  if (dos) return dos;
   // LA DUDA: lo que el código no responde con una cifra, y lo que las reglas no ubican. La contesta la ruta con el modelo.
-  if (esDuda(ev.texto) || !tema0) return dudaDepto(e, d, ev.texto, false, sugs);
+  if (esDuda(ev.texto) || !tema0) {
+    if (pideDecidir(ev.texto)) e.decidirPedido = true;
+    return dudaDepto(e, d, ev.texto, false, sugs);
+  }
   const tema = tema0;
   if (tema === "simular") return conTurno({ texto: simula ? QUE_SE_SIMULA : sinMotor(d), sugsTrasSim: false });
   if (tema === "alcanza") { const r = alcanza(e, d, ctx); return conTurno({ texto: r.texto, campo: r.campo, enlaces: r.enlaces, sugsTrasSim: false }); }
@@ -581,7 +619,72 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   }
   const r = respuestaDepto(tema, d, e);
   if (r.ofrecio && d.avisoId) e.ofrecido![`invertir:${d.avisoId}`] = "abierta";
+  anotarDicho(e, d, tema);
   return { estado: e, decision: decision(r.texto, r.enlaces.length ? [] : sugs()), enlaces: r.enlaces };
+}
+
+// ── PARTE 4b (07-dic-2026): LO QUE ANTES IBA AL MODELO ────────────────────────────
+/** Invertir con Franco tras una pregunta de si conviene o de la visita: una vez por depto, nunca a quien ya firmó. */
+function invertirUnaVez(e: EstadoConversacion, d: DeptoAbierto): EnlaceDepto[] {
+  const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
+  if (!d.invertir || d.firmado || !clave || e.ofrecido?.[clave]) return [];
+  e.ofrecido = { ...(e.ofrecido ?? {}), [clave]: "abierta" };
+  return [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }];
+}
+
+function dudaPorCodigo(e: EstadoConversacion, d: DeptoAbierto, texto: string, simula: boolean, sugs: () => string[]): DecisionDepto | null {
+  const con = (t: string, enlaces: EnlaceDepto[] = []): DecisionDepto => ({ estado: e, decision: decision(t, enlaces.length ? [] : sugs()), enlaces });
+  // A5: la segunda vez que pide que Franco decida, en simple y de qué depende (la primera la contesta el modelo, con su resguardo).
+  if (pideDecidir(texto)) {
+    const simple = e.decidirPedido ? respuestaDecidirSimple(d) : null;
+    return simple ? con(simple) : null;
+  }
+  // A1: «¿Me conviene comprarlo?» parte por el veredicto, sin negativa.
+  if (preguntaConviene(texto)) { const t = respuestaConviene(d); if (t) return con(t, invertirUnaVez(e, d)); }
+  const fut = preguntaFuturo(texto);
+  if (fut) return con(respuestaFuturo(fut, simula, loQueSi(d, null, 2, false, dichosDe(e, d)) || loQueSi(d, null, 1)));
+  // A7: la visita (sola). Con dos preguntas la contesta `dosTemas`, en su orden.
+  if (preguntaVisita(texto) && pedazos(texto).length <= 1) { const v = respuestaVisita(d); return con(v.texto, [...v.enlaces, ...(d.firmado ? [] : invertirUnaVez(e, d))]); }
+  return null;
+}
+
+/** A3: los temas de un mensaje con dos preguntas, en orden, hasta dos. Solo los que el código responde con una cifra o una frase fija. */
+const TEMAS_DOS = ["arriendo", "rinde", "mes", "gastos", "dividendo", "partir", "riesgo", "puntaje", "donde", "simular", "visita"] as const;
+type TemaDos = (typeof TEMAS_DOS)[number];
+/** Lo que dice cuando una de las dos no tiene dato: corta, para que la otra respuesta no quede perdida. */
+export const NO_TENGO_UNO: Record<string, string> = {
+  mes: "Lo que te queda al mes todavía no lo tengo para este depto.",
+  gastos: "Los gastos de este depto todavía no los tengo.",
+  dividendo: "El dividendo de este depto todavía no lo tengo.",
+  partir: "Lo que necesitas para partir todavía no lo tengo para este depto.",
+  arriendo: "En cuánto se arrienda todavía no lo tengo.",
+  rinde: "Cuánto rinde todavía no lo tengo.",
+  puntaje: "El puntaje de este depto todavía no lo tengo.",
+};
+export function temasDelMensaje(texto: string): TemaDos[] {
+  const xs: TemaDos[] = [];
+  for (const p of pedazos(texto)) {
+    const t: TemaDos | null = preguntaVisita(p) ? "visita" : ((TEMAS_DOS as readonly string[]).includes(temaDepto(p) ?? "") ? (temaDepto(p) as TemaDos) : null);
+    if (t && !xs.includes(t)) xs.push(t);
+  }
+  return xs.slice(0, 2);
+}
+function dosTemas(e: EstadoConversacion, d: DeptoAbierto, texto: string, simula: boolean, sugs: () => string[]): DecisionDepto | null {
+  const ts = temasDelMensaje(texto);
+  if (ts.length < 2) return null;
+  const textos: string[] = [];
+  const enlaces: EnlaceDepto[] = [];
+  for (const t of ts) {
+    if (t === "visita") { const v = respuestaVisita(d); textos.push(v.texto); enlaces.push(...v.enlaces); continue; }
+    if (t === "simular") { textos.push(simula ? QUE_SE_SIMULA : SIM_COPY.sinMotor); continue; }
+    const r = respuestaDepto(t, d, e);
+    textos.push(r.texto.startsWith(SIN_DATO) ? NO_TENGO_UNO[t] ?? SIN_DATO : r.texto);
+    enlaces.push(...r.enlaces);
+    if (!r.texto.startsWith(SIN_DATO)) anotarDicho(e, d, t);
+  }
+  const vistos = new Set<string>();
+  const unicos = enlaces.filter((x) => (vistos.has(x.href) ? false : (vistos.add(x.href), true)));
+  return { estado: e, decision: decision(textos.join(" "), unicos.length ? [] : sugs()), enlaces: unicos };
 }
 
 // ── G2 (parte 4): LA VUELTA AL MAPA ────────────────────────────────────────────
@@ -636,7 +739,8 @@ function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<Ctx
   }
   const o = otro.depto;
   // A2: el par que se acaba de nombrar queda en la conversación; «¿cuál me recomiendas de los dos?» se refiere a él.
-  e.deptoPar = { clave: d.clave, otro: o.clave };
+  const yaTarjeta = e.deptoPar?.clave === d.clave && e.deptoPar.otro === o.clave && !!e.deptoPar.tarjeta;
+  e.deptoPar = { clave: d.clave, otro: o.clave, ...(yaTarjeta ? { tarjeta: true } : {}) };
   const quiereComparar = temaDepto(texto) === "comparar" || pideJuicio(texto);
   if (o.tipo === "publica") {
     // SOLO SU TARJETA (lámina 12b): «Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta», con «Ver ese depto» y
@@ -655,8 +759,17 @@ function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<Ctx
     }
     return { estado: e, decision: decision(respuestaTarjeta(o), [], { opciones }), enlaces: puertasTarjeta(o) };
   }
-  // LOS DOS ABIERTOS: el juicio, al modelo con los dos informes; si no, las mismas cifras lado a lado, por código.
+  // A4 (parte 4b): lo que no está en los datos de ninguno de los dos (qué tan rápido se arrienda), dicho, con lo que sí compara.
+  const sd = parSinDato(texto);
+  if (sd !== false) return { estado: e, decision: decision(`${DUDA_COPY.parSinDato(sd)} ${DUDA_COPY.parOfrece}`, sugs()), enlaces: [] };
+  // LOS DOS ABIERTOS: el juicio, al modelo con los dos informes.
   if (pideJuicio(texto)) return dudaDepto(e, d, texto, true, sugs);
+  // A4: un tema que existe para los dos («¿cuál rinde más?», «en cuánto se arrienda cada uno»): el dato de los dos, en una frase.
+  const temaPar = /\bdejan?\b/.test(normal(texto)) ? "mes" : temaDepto(texto.replace(/compar\w*/gi, " "));
+  if (temaPar && (TEMAS_PAR as readonly string[]).includes(temaPar)) return { estado: e, decision: decision(respuestaPar(temaPar as (typeof TEMAS_PAR)[number], d, o), sugs()), enlaces: [] };
+  // Si ya mostró la tarjeta del par y la persona aclara, no la repite (salvo que pida comparar otra vez).
+  if (yaTarjeta && temaDepto(texto) !== "comparar") return { estado: e, decision: decision(DUDA_COPY.parYaMostrada, sugs()), enlaces: [] };
   const { tarjeta, texto: t } = tarjetaComparacion(d, o);
+  e.deptoPar = { clave: d.clave, otro: o.clave, tarjeta: true };
   return { estado: e, decision: decision(t, sugs(), { cmp: tarjeta }), enlaces: [] };
 }

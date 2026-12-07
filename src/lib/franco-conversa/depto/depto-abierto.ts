@@ -149,7 +149,11 @@ export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | unde
     xs.push({ dir: flu.direccion, d: flu.decisividad, frase: f >= 0 ? `lo que queda al mes: ${conSignoInforme(f)}` : `lo que pones al mes: ${pesosInforme(f)} de tu bolsillo` });
   }
   if (plu && (plu.direccion === "favorable" || plu.direccion === "adverso") && fin(plu.valor?.anualizadaPct)) {
-    xs.push({ dir: plu.direccion, d: plu.decisividad, frase: `cuánto sube de valor: en la comuna, ${pct(plu.valor.anualizadaPct)} al año` });
+    // A2 (parte 4b, 07-dic-2026): contra qué se compara, con la cifra del informe (la proyección real que usa para los próximos años); sin
+    // ella, «en contra, que la comuna sube 2,9 % al año» no dice por qué es malo.
+    const ref = plu.valor.refPct;
+    const contra = fin(ref) ? `, ${plu.valor.anualizadaPct >= ref ? "sobre" : "bajo"} el ${pct(ref)} que el informe supone para los próximos años` : "";
+    xs.push({ dir: plu.direccion, d: plu.decisividad, frase: `cuánto sube de valor: en la comuna, ${pct(plu.valor.anualizadaPct)} al año${contra}` });
   }
   if (sob && (sob.direccion === "favorable" || sob.direccion === "adverso") && fin(sob.valor?.desviacionPct)) {
     const v = sob.valor.desviacionPct;

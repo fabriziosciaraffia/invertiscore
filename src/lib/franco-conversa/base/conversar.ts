@@ -169,13 +169,15 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   // vuelve a verificar datosDelDepto al abrirlo.
   const clv = (k: unknown) => esTxt(k, 80) && /^(analisis|aviso):[0-9a-f-]{36}$/i.test(k);
   if (est.deptoCmp != null) { const c = est.deptoCmp as unknown as Record<string, unknown>; if (!(esTxt(c.clave, 80) && Array.isArray(c.otros) && c.otros.length <= 4 && c.otros.every(clv) && (c.pideOtro === undefined || typeof c.pideOtro === "boolean"))) delete est.deptoCmp; }
-  if (est.deptoPar != null) { const p = est.deptoPar as unknown as Record<string, unknown>; if (!(esTxt(p.clave, 80) && clv(p.otro))) delete est.deptoPar; }
+  if (est.deptoPar != null) { const p = est.deptoPar as unknown as Record<string, unknown>; if (!(esTxt(p.clave, 80) && clv(p.otro) && (p.tarjeta === undefined || typeof p.tarjeta === "boolean"))) delete est.deptoPar; }
+  if (est.temasDichos != null) { const t = est.temasDichos as unknown as Record<string, unknown>; if (!(esTxt(t.clave, 80) && Array.isArray(t.temas) && t.temas.length <= 16 && t.temas.every((k) => esTxt(k, 20)))) delete est.temasDichos; }
   if (est.deshacer != null) {
     const dh = est.deshacer as unknown as Record<string, unknown>;
     const a = dh.antes as Record<string, unknown> | undefined;
     if (!(esTxt(dh.clave, 80) && esObj(a) && Object.keys(a).length <= 3 && Object.entries(a).every(([k, v]) => ["pie", "plazo", "tasaPre"].includes(k) && (v === null || (typeof v === "number" && Number.isFinite(v)))))) delete est.deshacer;
   }
   if (est.decisionDicha !== undefined && typeof est.decisionDicha !== "boolean") delete est.decisionDicha;
+  if (est.decidirPedido !== undefined && typeof est.decidirPedido !== "boolean") delete est.decidirPedido;
   if (est.vueltaDepto != null) { const v = est.vueltaDepto as unknown as Record<string, unknown>; if (!(clv(v.clave) && esTxt(v.nombre, 60) && typeof v.simulado === "boolean" && (v.dicha === undefined || typeof v.dicha === "boolean"))) delete est.vueltaDepto; }
   if (est.perfilPend != null) {
     const pp = est.perfilPend as unknown as Record<string, unknown>;

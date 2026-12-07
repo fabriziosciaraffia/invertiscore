@@ -146,7 +146,8 @@ export function pideDecidir(texto: string): boolean {
 /** C8: una respuesta que dice que no sabe. */
 const NO_SABE = new RegExp(String.raw`\bno (lo )?s[eé]${FIN}|\bno tengo (ese|esa|eso|informaci|datos?)|\bno lo dice${FIN}|\bno aparece${FIN}|\bno lo veo${FIN}`, "i");
 /** C9: el juicio no abre con una negativa. */
-const ABRE_NEGANDO = /^\s*(no te (recomiendo|puedo recomendar)|no puedo (recomendarte|recomendar|elegir)|no (te )?elijo)\b/i;
+// Parte 4b (A1): también «No decido por ti» y «No decido yo» (la ronda de simulados abrió así la segunda vez que pidió decidir).
+const ABRE_NEGANDO = /^\s*(no te (recomiendo|puedo recomendar)|no puedo (recomendarte|recomendar|elegir|decidir)|no (te )?elijo|no decido( (por ti|yo|por usted))?)\b/i;
 /** C10: primera persona y redacción. */
 const TERCERA = /\bFranco (no |nunca |s[oó]lo )?(predice|calcula|cree|piensa|sabe|dice|recomienda|trabaja|ve)\b/i;
 const REDACCION = /\bese alza\b|\bparten\b/i;

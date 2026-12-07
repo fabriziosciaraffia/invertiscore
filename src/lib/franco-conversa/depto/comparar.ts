@@ -156,6 +156,12 @@ export function refierePar(texto: string): boolean {
   return / los dos | entre (estos|esos|ambos|los dos) | ambos | estos dos | esos dos | cual de (los|estos|esos|ellos) | cual (me )?(recomiendas|conviene|elijo|compro|prefieres) | cual es mejor | con cual me quedo | el otro /.test(T(texto));
 }
 
+/** PARTE 4b (A4): justo después de comparar, cualquier «cuál», «los dos», «ambos» o «cada uno» se refiere al par, aunque nombre un tema que
+ *  existe para un solo depto («¿y cuál se arrienda más fácil?»). Solo vale con un par recién comparado (`deptoPar` del mismo depto). */
+export function refiereAlPar(texto: string): boolean {
+  return refierePar(texto) || / cual | los dos | ambos | cada uno /.test(T(texto));
+}
+
 /** A cuál se refiere, sin contar el que tiene abierto. Una comuna o calle que calza con uno: ese. Varios: entre los abiertos, si queda uno;
  *  si no, pregunta. «El otro» con un solo abierto más: ese. */
 export function resolverOtro(texto: string, actual: { avisoId: string | null; clave: string }, cands: readonly CandidatoOtro[]): Resuelto {

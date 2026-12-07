@@ -23,15 +23,15 @@ import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
 import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
-import { decidirEnDepto, SIN_DEPTO, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 import { perfilTope } from "@/lib/franco-conversa/base/decidir";
-import { elegirOtro, etiquetaOtro, nombraOtro, refierePar } from "@/lib/franco-conversa/depto/comparar";
+import { elegirOtro, etiquetaOtro, nombraOtro, refiereAlPar } from "@/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
-import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_SIN_RESPUESTA, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
+import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -141,7 +141,7 @@ export async function POST(request: Request) {
       try {
         const boton = ev.tipo === "toca" ? /^dep_cmp_(\d)$/.exec(ev.id) : null;
         const refBoton = boton && cmpPrev ? refDeClave(cmpPrev.otros[Number(boton[1])] ?? "") : null;
-        const refPar = ev.tipo === "dice" && parPrev && refierePar(ev.texto) ? refDeClave(parPrev.otro) : null;
+        const refPar = ev.tipo === "dice" && parPrev && refiereAlPar(ev.texto) ? refDeClave(parPrev.otro) : null;
         if (refBoton) await abrirOtro(refBoton);
         else if (refPar) await abrirOtro(refPar);
         else if (ev.tipo === "dice" && (nombraOtro(ev.texto) || temaDepto(ev.texto) === "comparar" || (!!cmpPrev?.pideOtro && temaDepto(ev.texto) == null))) {
@@ -169,7 +169,7 @@ export async function POST(request: Request) {
     const conTexto = (texto: string): RespuestaConversar => ({ ...armarRespuesta({ estado: r.estado, decision: { ...r.decision, partes: [{ p: "depto", d: { texto } }] }, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces });
     // LA DUDA DEL DEPTO (parte 3): el modelo, detrás del mismo tope por dispositivo y del tope de costo del mapa.
     if (r.duda && depto.tipo === "abierto") {
-      if (!process.env.ANTHROPIC_API_KEY || !esVerificado(depto)) return NextResponse.json(conTexto(DUDA_DEPTO_SIN_RESPUESTA));
+      if (!process.env.ANTHROPIC_API_KEY || !esVerificado(depto)) return NextResponse.json(conTexto(sinRespuestaDuda(depto, r.estado)));
       let pasaDuda = false;
       try { pasaDuda = (await topePreguntas(admin, { sesion, ip: huella.ip })) && (await topeCosto(admin, sesion)); }
       catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "tope-depto", userId: null }); }
@@ -185,10 +185,10 @@ export async function POST(request: Request) {
       const decidirOk = pideDecidir(r.duda.pregunta) && !r.estado.decisionDicha;
       try {
         const res = await contestarDuda({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: r.duda.pregunta, signal: corteD.signal,
-          plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: DUDA_DEPTO_SIN_RESPUESTA });
+          plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: sinRespuestaDuda(depto, r.estado) });
         if (res.respuesta && DECISION_TUYA.test(res.respuesta)) r.estado.decisionDicha = true;
         await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: `depto:${res.clave}`, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? r.duda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
-        return NextResponse.json(conTexto(res.respuesta || DUDA_DEPTO_SIN_RESPUESTA));
+        return NextResponse.json(conTexto(res.respuesta || sinRespuestaDuda(depto, r.estado)));
       } catch (e) {
         if (!corteD.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda-depto", userId: null });
         await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corteD.signal.aborted ? "depto:tiempo" : "depto:error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
