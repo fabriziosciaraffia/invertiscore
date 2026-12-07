@@ -616,7 +616,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if ((controlesDuda(t, q).length > 0) !== debe) F(`§8 · los controles de la duda ${debe ? "dejan pasar" : "frenan"} «${t.slice(0, 60)}» (a «${q}»)`);
     }
     if (!/nunca para algo que Franco acaba de decir o proponer/.test(REGLAS_DUDA) || !/Hablar de créditos[^\n]*salvo que la persona pregunte/.test(REGLAS_DUDA)) F("§8 · el prompt de la duda no dice que lo propio se explica ni que los créditos solo si los pregunta");
-    if (!/controlesDuda\(json\.respuesta, p\.pregunta\)/.test(leer("src/lib/franco-conversa/turno-duda.ts"))) F("§8 · la duda no le pasa la pregunta a sus controles (los créditos sin preguntar no se frenan)");
+    // Parte 3 de Franco en el depto (06-dic-2026): los controles se pueden cambiar (los del depto), pero los del mapa siguen por defecto y
+    // siempre reciben la pregunta.
+    const tdCtl = leer("src/lib/franco-conversa/turno-duda.ts");
+    if (!/controles = p\.controles \?\? controlesDuda/.test(tdCtl) || !/controles\(json\.respuesta, p\.pregunta\)/.test(tdCtl)) F("§8 · la duda no le pasa la pregunta a sus controles (los créditos sin preguntar no se frenan)");
     const v = variableDuda({ e: pasosC1[4].despues, despues: "¿Qué edad tienes?", pregunta: "¿da lo mismo?" });
     if (!/LO QUE FRANCO DICE DESPUÉS DE TI[^\n]*¿Qué edad tienes\?/.test(v) || !/Le alcanza para deptos de hasta UF/.test(v)) F("§8 · el modelo no sabe lo que Franco dice después ni el tope que ya dio");
     // 8e3 · varias preguntas en una frase van juntas a la duda (clientes simulados, 04-dic-2026: «¿Ñuñoa vs Providencia? ¿y por qué necesitas el
@@ -653,8 +656,12 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const iDecidir = post.indexOf("decidir(estado, ev, ctx)");
     const iSinModelo = post.search(/if \(!r\.decision\.modelo\) (return |\{)/);
     const llamadas = post.split("contestarDuda(").length - 1;
+    // Parte 3 de Franco en el depto (06-dic-2026): dos llamadas, la del depto dentro de su bloque con una duda y la del mapa detrás de
+    // `!r.decision.modelo`.
+    const iBloqueDepto = post.search(/if \(r\.duda && depto\.tipo === "abierto"\) \{/);
+    const iLlamada1 = post.indexOf("contestarDuda("), iLlamada2 = post.indexOf("contestarDuda(", iLlamada1 + 1);
     if (i404 < 0 || iDecidir < 0 || i404 > iDecidir) F("§8 · la ruta no responde 404 a los dispositivos sin habilitar antes de decidir");
-    if (iSinModelo < 0 || iSinModelo > post.indexOf("contestarDuda(") || llamadas !== 1) F("§8 · la ruta llama al modelo sin una duda (o más de una vez)");
+    if (iSinModelo < 0 || iBloqueDepto < 0 || llamadas !== 2 || !(iBloqueDepto < iLlamada1 && iLlamada1 < iSinModelo && iSinModelo < iLlamada2)) F("§8 · la ruta llama al modelo sin una duda (o más de una vez)");
     if (!/topePreguntas\(/.test(post) || !/topeCosto\(/.test(post) || post.indexOf("topeCosto(") > post.indexOf("contestarDuda(")) F("§8 · el modelo se llama sin los topes de preguntas y de gasto");
     // Acta 06-dic-2026 (ronda 12): la segunda decisión va marcada `trasDuda`, para que la pregunta abierta no se borre como «recién hecha».
     if (!/decidir\(estado, \{ tipo: "dice", texto: frase \}, \{ \.\.\.ctxSinFicha, trasDuda: true \}\)/.test(post) || !/const ctxSinFicha = \{ \.\.\.ctx, ficha: null \};/.test(post)) F("§8 · lo que entendió el modelo no vuelve a pasar por decidir (sin la ficha de la otra frase)");
@@ -1029,7 +1036,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!controlesDuda("Tu pie, que Franco ya tiene anotado, es de UF 1.085.", "¿cuánto es el pie?").length || !controlesDuda("Listo, corregí tu renta.", "¿y mi renta?").length) F("§11 · la duda puede decir que anotó o corrigió un dato");
       if (!controlesDuda("La renta es para saber cuánto te presta el banco. Volvamos a tu renta.", "¿para qué el sueldo?").length) F("§11 · la duda puede decir «Volvamos»");
       const tdS = sinComentarios(leer("src/lib/franco-conversa/turno-duda.ts"));
-      if (!/fallas\.length && fallas\.every\(\(f\) => f\.startsWith\(LARGO\)\) \? recorteDuda\(json\.respuesta, p\.pregunta\)/.test(tdS) || !/const respuesta = fallas\.length \? DUDA_SIN_RESPUESTA : recorte \|\| json\.respuesta;/.test(tdS)) F("§11 · la duda que solo falla por largo no se recorta antes de perderse");
+      if (!/fallas\.length && fallas\.every\(\(f\) => f\.startsWith\(LARGO\)\) \? recorteDuda\(json\.respuesta, p\.pregunta\)/.test(tdS) || !/fija = p\.sinRespuesta \?\? DUDA_SIN_RESPUESTA/.test(tdS) || !/const respuesta = fallas\.length \? fija : recorte \|\| json\.respuesta;/.test(tdS)) F("§11 · la duda que solo falla por largo no se recorta antes de perderse");
       // 11e-sexies · la segunda decisión, la del dato que entendió la duda, no borra la pregunta del guion (ronda 12: «q es el pie
       // exactamente?» y después «tengo UF 964 de pie» quedaban sin la pregunta siguiente). Sin la marca, se borra como «recién hecha».
       const e12d: EstadoConversacion = { ...conPerfil({ renta: 2_200_000 }), modo: "guion", preguntaAbierta: { tipo: "dato", clave: "pie" }, turno: 3, preguntoEn: { clave: "pie", turno: 3 } };
