@@ -27,9 +27,8 @@ usuarios simulados. El tier FRANCO-DEPTO fija todo en §9 (`scripts/eval/golden/
 - **C9.** El guard rechaza abrir con una negativa.
 - **C10.** Primera persona; «esa alza»; «para partir necesitas».
 
-## D11
-En el computador el panel reserva su ancho (`body.fd-panel-abierto { padding-right: 428px }`) y la página se reacomoda a la izquierda:
-ningún botón queda debajo. Medido a 1366×650, 1280×610, 1210×615 y 1920×1080, sin scroll horizontal.
+## D11 (reemplazado por la parte 4b)
+Ver «Parte 4b · el panel» abajo: el panel ya no reserva todo su ancho en cualquier página.
 
 ## G · Parte 4
 - **G1.** «¿A qué precio conviene ofertar?» (sugerencia y tema; también «¿a qué precio lo compro?»). Con informe: la frase del capítulo
@@ -40,15 +39,41 @@ ningún botón queda debajo. Medido a 1366×650, 1280×610, 1210×615 y 1920×10
   su mayor riesgo.»
 - **G2.** Al volver al mapa: «¿Seguimos con el de San Miguel?» (más «Lo que simulaste ahí no cambió el mapa.» si simuló), una vez, con
   «Volver a él».
-- **G3.** Propuesta de ronda en el reporte; no se corrió.
+- **G3.** Ronda de cinco personas dentro del depto, corrida en la parte 4b (abajo).
 - **G4.** «Eso todavía no puedo responderlo aquí» ya no existe en `src/` (lo barre el tier).
+
+## Parte 4b (correcciones de Fabrizio sobre la pasada en computador; reemplazan A1 y A2 de su mensaje)
+- **El panel.** En el computador es del mismo tamaño que la hoja del mapa (`.as-hoja`: 400 px, a 16 px del borde, alto de la ventana menos
+  144) y cerrado queda el botón redondo abajo a la derecha (`.fd-fab`, como `.as-fab`). La cabecera sigue de borde a borde: si el panel
+  queda sobre contenido, se corre solo el contenido (`.fd-corre`, `correrContenido` en `BarraDepto.tsx`); la cabecera no. En celular no
+  cambió nada. Entre 768 y 1499 px, con el panel abierto, el tablero de Mis deptos pasa a una columna (cabeza, mapa a lo ancho si no hay
+  fotos, pasos que pueden partirse en dos líneas): al correr el contenido a ~746 px se montaban los pasos y se cortaban las cifras.
+- **«¿Con cuál?» (A3).** Las opciones para elegir van todas iguales, de borde, una por línea, sin ninguna destacada (`fd-eleccion`).
+- **El rango del arriendo** sale de los comparables (`src/lib/franco-conversa/depto/rango-arriendo.ts`): P10 a P90 de los arriendos
+  parecidos con 10 o más; los extremos con 5 a 9; con menos de 5, «No tengo suficientes arriendos de deptos parecidos…» y no se simula.
+  Fuera del rango: «Los deptos parecidos de la zona se arriendan entre $X y $Y. El informe estima $Z para este.» y no se simula; dentro, se
+  simula. «simulo» ya no se usa para hablar de un límite (lo barre el tier).
+- **La salida honesta.** Cuando falta un dato, Franco dice qué sí puede decir con los datos que ese depto tiene de verdad (`loQueSi`): en un
+  depto sin informe ni datos, «Sí puedo decirte cuál es su mayor riesgo, en cuánto se arrienda o cuánto rinde.» solo con lo que hay; sin
+  «cuánto me queda» si no hay ese número, ni en las sugerencias.
+- **C8 con el depto firmado.** «en la visita, que coordino yo» (no «si inviertes conmigo», que ya invirtió).
+- **El contador de gasto** reservaba ~US$ 0,053 por llamada (toda la entrada a precio de escritura de caché) cuando desde la segunda
+  llamada se gasta ~US$ 0,005: cortó en 3 de 8. Ahora recuerda la caché de la corrida 4 minutos y reserva lo ya escrito a precio de
+  lectura (~US$ 0,013 desde la segunda). Las 8 dudas corrieron en US$ 0,0876 de US$ 0,10. Lo fija GASTO-TOPE §5.
+- Todo en el tier FRANCO-DEPTO §10 (`franco-depto-p4.ts`), con las mutaciones en rojo.
+- **La ronda de simulados dentro del depto** (`scripts/eval/franco-conversa/simulados-depto.ts`): cinco personas (decide-tu, simula,
+  compara, oferta, sin-datos), juez Sonnet, US$ 0,2672 de US$ 0,80. Revisé cada marca del juez. Las verdaderas: (1) un mensaje con dos
+  preguntas recibe una sola respuesta; (2) «cuál se arrienda más fácil» después de comparar contesta solo este depto; (3) la segunda vez
+  que pide decidir abre con «No decido yo» y repite las cifras; (4) la salida «Sí puedo decirte…» ofrece lo que ya dijo; (5) la visita sin
+  fecha no dice dónde va a aparecer. Quedan para el visto bueno de Fabrizio. Arreglado: «Rinde 6,6  %» con doble espacio (espacio duro de
+  `pctCifra`), con prueba en rojo en §10.5.
 
 ## Lo que no quedó o no se verificó
 - Deshacer una tasa que no existía antes la borra de la conversación (vuelve a la del motor).
 - «Sí, cámbialo» crea la fila de `inv_perfiles` si no había; «Deshacer» devuelve el valor, pero la fila queda (con los valores por defecto
   de la conversación). Pasó con la cuenta qa-puertac el 07-dic.
-- G2 usa un botón que navega; D11 reacomoda la página en vez de superponerse.
+- G2 usa un botón que navega.
 - Ninguna cuenta de prueba tiene más de diez informes salidos de un aviso: la matriz usa qa-puertac (cinco) y fixtures de once.
-- En vivo, solo 3 de 8 dudas (corte del contador de gasto, US$ 0,05 de US$ 0,10); C8, C9, C10 y la regla nueva de decidir no se vieron con
-  el modelo.
-- Las filas de Mis deptos por etapa siguen sin aplicar (SQL `franco-en-el-depto-parte3-filas-prueba.sql`).
+- «¿Me conviene comprarlo?» y «¿Van a bajar las tasas?» en vivo terminan en la frase fija tras dos intentos (los controles rechazan lo que
+  escribe el modelo): seguro, pero sin respuesta.
+- Las filas de Mis deptos por etapa: aplicadas por Claude (bloque A) en qa-puertac; la pausa (bloque B) la aplica Claude después.
