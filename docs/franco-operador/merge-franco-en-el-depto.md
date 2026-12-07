@@ -94,8 +94,14 @@ ec7964aa docs(franco-depto): acta de la parte 4 (frases exactas, lo que no qued�
 ba372273 fix(gasto): el contador reserva la caché ya escrita de la corrida a precio de lectura (4 minutos)
 0ac74c13 test(franco-depto): §10 de la parte 4b (panel, opciones, rango del arriendo, salida honesta) y guardas al día
 ```
-Más los tres del cierre de la parte 4b: el espacio duro del «Rinde X %», el adaptador de los simulados del depto con el acta, y este
-documento. Sus ids van en el reporte.
+Y los del cierre de la parte 4b, encima de esos:
+```
+00ba2824 fix(franco-depto): «Rinde X %» sin doble espacio cuando la cifra de Mis deptos trae un espacio duro
+e84b3e83 test(franco-depto): usuarios simulados dentro del depto (adaptador sobre el camino de la ruta) y el acta de la parte 4b
+cad19981 docs(franco-depto): preparación del merge (qué cambia fuera de la barra, interruptores, cómo se vuelve atrás y los commits)
+f328544d fix(franco-depto): el adaptador de simulados pasa a datosDelDepto el cliente de service role ligado a su constructor (CONFIG-PUBLICA §6)
+```
+La corrección de esta lista va en un último commit de documentación, el que queda en la punta de la rama.
 
 **Ojo: `0d2f4fc7` cambia CLAUDE.md** (la revisión visual fija con la barra plegada). Va en la lista para que Fabrizio lo vea antes del
 merge, como pide la regla de master.
