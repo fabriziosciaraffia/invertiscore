@@ -22,7 +22,7 @@ import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-r
 import { sondaConPatch } from "../../../src/lib/analysis";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, DONDE_Y_PUNTAJE, FUERA_COMPLETO, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, sugerenciasDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, DONDE_Y_PUNTAJE, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, sugerenciasDepto, vaAlLectorSim, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme, motorDeMisDeptos } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { leerPedidos, SIM_COPY, GUARDABLES, type MotorSim } from "../../../src/lib/franco-conversa/depto/simular";
 import { pedidosDeFicha } from "../../../src/lib/franco-conversa/depto/prompt-sim";
@@ -234,7 +234,8 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     if (turno(nuevo(), base.ctx, { dice: "¿y si cambio algo?" }).texto !== "Puedo simular otro pie, precio, plazo o tasa, el subsidio o un arriendo distinto. Dime qué cambio y a cuánto.") F("7.1 · «¿y si cambio algo?» no dice qué se puede simular");
     // Parte 3: lo que las reglas no ubican va a la duda (el modelo, en la ruta); la frase provisoria queda solo para ofertar.
     if (!decidirEnDepto(nuevo(), { tipo: "dice", texto: "¿qué tal el barrio?" }, base.ctx).duda) F("7.1 · lo que las reglas no ubican no va a la duda");
-    if (turno(nuevo(), base.ctx, { dice: "¿cuánto le ofrezco?" }).texto !== FUERA_COMPLETO) F("7.1 · ofertar no dice la frase provisoria con lo que sí");
+    // Parte 4: ofertar ya responde (franco-depto-p4.ts §9.6); nunca la frase provisoria ni el modelo.
+    { const t = turno(nuevo(), base.ctx, { dice: "¿cuánto le ofrezco?" }); if (/todavía no puedo responderlo/i.test(t.texto) || decidirEnDepto(nuevo(), { tipo: "dice", texto: "¿cuánto le ofrezco?" }, base.ctx).duda) F("7.1 · ofertar dice la frase provisoria o va al modelo"); }
     if (turno(nuevo(), { ...base.ctx, motor: null }, { dice: "¿y a 20 años?" }).texto !== SIN_MOTOR_COMPLETO) F("7.1 · sin motor, la simulación no lo dice con lo que sí responde");
   }
 

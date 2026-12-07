@@ -19,12 +19,12 @@ import { join } from "node:path";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, deptoDeMisDeptos, deptoDeMisDeptosConInforme, type DeptoAbierto, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, sugerenciasDepto, FUERA_COMPLETO, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SOLO_TARJETA, SUGERENCIA_MES, SUGERENCIA_PIE, OPC_SEGUIR, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sugerenciasDepto, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SOLO_TARJETA, SUGERENCIA_MES, SUGERENCIA_PIE, OPC_SEGUIR, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { sellarVerificado, esVerificado, DeptoSinVerificar } from "../../../src/lib/franco-conversa/depto/verificado";
 import { variableDudaDepto, controlesDudaDepto, cifrasFuera, sensibilidadDe, REGLAS_DUDA_DEPTO, DUDA_DEPTO_SIN_RESPUESTA } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
-import { CMP_COPY, nombresParaElegir, resolverOtro, nombraOtro, pideJuicio, tarjetaComparacion, type CandidatoOtro } from "../../../src/lib/franco-conversa/depto/comparar";
+import { CMP_COPY, elegirOtro, resolverOtro, nombraOtro, pideJuicio, tarjetaComparacion, type CandidatoOtro } from "../../../src/lib/franco-conversa/depto/comparar";
 import { fraseSiguiente, SIGUIENTE_COPY, type SiguienteFranco } from "../../../src/lib/franco-conversa/depto/siguiente";
 import { loQueSigue, type Etapa } from "../../../src/lib/invierte-v2/depto-flujo";
 import { cifrasConInforme } from "../../../src/lib/invierte-v2/informe-del-depto-servidor";
@@ -217,7 +217,8 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     const conI = deptoDeMisDeptosConInforme({ avisoId: AVISO, analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", results: r0, input: seed(0).input as AnalisisInput, veredicto: (r0.veredicto ?? "COMPRAR") as never, lugar: "Ñuñoa", conCalle: false, loQueVe: [], publicadoUF: 3200 });
     const delI = informe(0);
     for (const k of ["arriendo", "dividendo", "queda", "rinde"] as const) if (conI.cifras[k] !== delI.cifras[k]) F(`8.5 · Mis deptos con informe dice ${k} ${conI.cifras[k]} y el informe ${delI.cifras[k]}`);
-    if (conI.pantalla !== "mis_deptos" || conI.clave !== `aviso:${AVISO}` || conI.fuente !== "informe" || !conI.firmado || conI.precioUF !== 3200) F("8.5 · Mis deptos con informe no queda como depto de Mis deptos (pantalla, clave, fuente, firmado o precio publicado)");
+    // Parte 4 (A3, 07-dic-2026): el precio es el del informe (el de las cifras y la simulación); el publicado de hoy va aparte.
+    if (conI.pantalla !== "mis_deptos" || conI.clave !== `aviso:${AVISO}` || conI.fuente !== "informe" || !conI.firmado || conI.precioUF !== delI.precioUF || conI.publicadoUF !== 3200) F("8.5 · Mis deptos con informe no queda como depto de Mis deptos (pantalla, clave, fuente, firmado, precio del informe o publicado aparte)");
     const base = { publicadoUF: 3200, arriendoCLP: 1, capRatePct: 1, flujoCLP: 1, pocosComparables: false };
     const c2 = cifrasConInforme(base, r0);
     if (Math.round(c2.arriendoCLP ?? 0) !== Math.round(r0.metrics.ingresoMensual) || Math.round(c2.flujoCLP ?? 0) !== Math.round(r0.metrics.flujoNetoMensual)) F(`8.5 · la página de Mis deptos con informe no usa las cifras del informe (${JSON.stringify(c2)})`);
@@ -238,7 +239,8 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
       if (!t.r.duda || t.r.duda.pregunta !== q || t.r.duda.conOtro || !t.r.decision.modelo || t.texto) F(`8.6 · «${q}» no va al modelo con un solo depto (${JSON.stringify(t.r.duda)}, «${t.texto}»)`);
     }
     for (const q of ["¿y si pongo 30 % de pie?", "¿qué pasa si la tasa sube a 6 %?", "¿Cuánto rinde?", "¿Cuál es el mayor riesgo?", "¿Por qué dice COMPRAR?"]) if (turno(nuevo(), ctx, { dice: q }).r.duda) F(`8.6 · «${q}» va al modelo (lo responde el código o el motor)`);
-    for (const q of ["¿Cuánto le ofrezco?", "¿puedo negociar el precio?", "quiero hacer una contraoferta"]) { const t = turno(nuevo(), ctx, { dice: q }); if (t.texto !== FUERA_COMPLETO || t.r.duda) F(`8.6 · ofertar («${q}») no dice la frase provisoria («${t.texto}»)`); }
+    // Parte 4: ofertar lo responde el código (franco-depto-p4.ts §9.6), nunca el modelo ni la frase provisoria.
+    for (const q of ["¿Cuánto le ofrezco?", "¿puedo negociar el precio?", "quiero hacer una contraoferta"]) { const t = turno(nuevo(), ctx, { dice: q }); if (/todavía no puedo responderlo/i.test(t.texto) || t.r.duda) F(`8.6 · ofertar («${q}») va al modelo o dice la frase provisoria («${t.texto}»)`); }
     if (turno(nuevo(), ctx, { dice: "asdf qwer" }).r.duda == null) F("8.6 · lo que las reglas no ubican no va a la duda");
     // Invertir con Franco UNA vez por depto, también tras una duda de si conviene (lo pone el código, no el modelo).
     const a = turno(nuevo(), ctx, { dice: "¿me conviene comprarlo?" });
@@ -250,7 +252,8 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     if (turno(nuevo(), { depto: sellarVerificado(informe(0, { firmado: true })), motor: motor0 }, { dice: "¿me conviene comprarlo?" }).enlaces.some((x) => x.tipo === "invertir")) F("8.6 · un depto firmado ofrece Invertir con Franco tras la duda");
     // Y aunque el depto firmado traiga el enlace (deptoDelInforme hoy lo apaga, pero eso es otra capa): la duda no lo ofrece.
     if (turno(nuevo(), { depto: sellarVerificado({ ...informe(0, { firmado: true }), invertir: "/invierte/contacto" }), motor: motor0 }, { dice: "¿me conviene comprarlo?" }).enlaces.some((x) => x.tipo === "invertir")) F("8.6 · un depto firmado con enlace ofrece Invertir con Franco tras la duda (la regla del firmado no corre)");
-    if (turno(nuevo(), ctx, { dice: "¿el edificio es bueno?" }).enlaces.length) F("8.6 · una duda que no pregunta si conviene ofrece Invertir con Franco");
+    // Parte 4 (C8): la duda del edificio trae la publicación, nunca Invertir con Franco.
+    if (turno(nuevo(), ctx, { dice: "¿el edificio es bueno?" }).enlaces.some((x) => x.tipo === "invertir")) F("8.6 · una duda que no pregunta si conviene ofrece Invertir con Franco");
     // El prompt: el depto abierto con lo de «Lo que ve Franco», lo que no sabe, la tasa +1 y tres meses vacío, calculados por el motor.
     const s = sensibilidadDe(motor0);
     const v = variableDudaDepto({ depto: mio, perfil: { rentaCLP: 2_500_000 }, pregunta: "¿qué pasa si sube la tasa?", sensibilidad: s });
@@ -314,18 +317,13 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     const act = { avisoId: AVISO, clave: mio.clave };
     const r1 = resolverOtro("¿y el de Providencia?", act, cands), r2 = resolverOtro("¿y el de La Florida?", act, cands), r3 = resolverOtro("compáralo con el otro", act, cands), r4 = resolverOtro("¿y el de Ñuñoa?", act, cands);
     if (r1.tipo !== "uno" || r1.c.avisoId !== AVISO_B || r2.tipo !== "uno" || r2.c.avisoId !== AVISO_AJENO || r3.tipo !== "uno" || r3.c.avisoId !== AVISO_B || (r4.tipo === "uno" && r4.c.avisoId === AVISO)) F(`8.7 · a cuál se refiere no sale bien (${[r1, r2, r3, r4].map((x) => x.tipo === "uno" ? x.c.comuna : x.tipo).join(", ")})`);
-    const tv = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "varios", nombres: ["Providencia", "La Florida"] } }, { dice: "compáralo con el otro" });
-    if (tv.texto !== "¿Con cuál? Tienes Providencia y La Florida.") F(`8.7 · con varios, no pregunta con cuál («${tv.texto}»)`);
-    // Cuatro abiertos en la misma comuna (la revisión visual del 06-dic-2026): los nombres se distinguen por el precio, sin un nombre vacío
-    // ni una «y» suelta, y «el de UF …» elige ese.
+    // Parte 4 (A1): con varios, botones (los de §9.1 en franco-depto-p4.ts), nunca la lista en texto.
+    const tv = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "botones", texto: CMP_COPY.cual, otro: false, opciones: [{ clave: `aviso:${AVISO_B}`, texto: "Providencia · 2D · UF 3.100" }, { clave: `aviso:${AVISO_AJENO}`, texto: "La Florida · 1D · UF 2.000" }] } }, { dice: "compáralo con el otro" });
+    if (tv.texto !== CMP_COPY.cual || tv.r.decision.opciones.length !== 2) F(`8.7 · con varios, no pregunta con cuál en botones («${tv.texto}»)`);
+    // «El de UF …» entre cuatro de la misma comuna elige ese.
     const mismos: CandidatoOtro[] = [2200, 2106, 1250, 1600].map((p, i) => ({ ref: { analisis: `aaaaaaa${i}-bbbb-4ccc-8ddd-eeeeeeeeeeee` }, avisoId: `bbbbbbb${i}-bbbb-4ccc-8ddd-eeeeeeeeeeee`, comuna: "Estación Central", calle: null, abierto: true, precioUF: p }));
-    const rv = resolverOtro("compáralo con el de Estación Central", act, mismos);
-    const nv = rv.tipo === "varios" ? nombresParaElegir(rv.cs) : [];
-    const cv = CMP_COPY.cual(nv);
-    if (rv.tipo !== "varios" || nv.length !== 4 || new Set(nv).size !== 4 || nv.some((x) => !x.trim()) || /Tienes\s+y|,\s*y|\s{2}/.test(cv)) F(`8.7 · con varios en la misma comuna, «¿Con cuál?» no los distingue («${cv}»)`);
-    const rp = resolverOtro("el de Estación Central de UF 1.250", act, mismos);
+    const rp = elegirOtro("el de Estación Central de UF 1.250", act, mismos);
     if (rp.tipo !== "uno" || rp.c.precioUF !== 1250) F(`8.7 · «el de … de UF 1.250» no elige ese (${rp.tipo})`);
-    if (CMP_COPY.cual(["Estación Central"]) !== "¿Con cuál? Tienes Estación Central." || nombresParaElegir([{ ...mismos[0], comuna: "" }]).join() !== "otro depto") F("8.7 · «¿Con cuál?» con un nombre o sin comuna deja una «y» suelta o un nombre vacío");
     const tn = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "ninguno" } }, { dice: "compáralo con otro" });
     if (tn.texto !== CMP_COPY.sinOtro || tn.enlaces[0]?.tipo !== "mapa") F(`8.7 · sin otro abierto, comparar no da la salida al mapa («${tn.texto}»)`);
     const os = leer("src/lib/franco-conversa/depto/otro-servidor.ts");
