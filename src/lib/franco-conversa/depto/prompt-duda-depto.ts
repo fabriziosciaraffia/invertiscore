@@ -84,7 +84,7 @@ function bloqueDepto(rotulo: string, d: DeptoVerificado, s: SensibilidadDepto | 
   if (c.dividendo) l.push(`- Dividendo: ${c.dividendo} al mes.`);
   if (c.gastos) l.push(`- Gastos del mes, además del dividendo: ${c.gastos.total} (${c.gastos.filas.map((f) => `${f.k} ${f.v}`).join(", ")}).`);
   if (c.queda) l.push(d.cifras.quedaNeg ? `- Cada mes pone ${c.queda.replace(/^[+−-]/, "")} de su bolsillo.` : `- Le queda ${c.queda.replace(/^[+−-]/, "")} al mes.`);
-  if (c.rinde) l.push(`- Rinde ${c.rinde.replace(/ ?%$/, " %")} al año, antes de gastos.`);
+  if (c.rinde) l.push(`- Rinde ${c.rinde.replace(/\s?%$/, " %")} al año, antes de gastos.`);
   if (c.partir) l.push(`- Para partir: ${c.partir.total} (pie ${c.partir.pie}, gastos de compra ${c.partir.gastosCompra}${c.partir.puestaAPunto ? `, puesta a punto ${c.partir.puestaAPunto}` : ""}).`);
   if (d.aFavor) l.push(`- Lo que más pesa a favor: ${d.aFavor}.`);
   if (d.enContra) l.push(`- Lo que más pesa en contra: ${d.enContra}.`);

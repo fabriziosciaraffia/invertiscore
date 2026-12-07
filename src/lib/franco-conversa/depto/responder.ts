@@ -180,7 +180,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       return { texto: `Se arrienda en ${c.arriendo}. ${qt}`, enlaces: [] };
     }
     case "rinde":
-      return { texto: c.rinde ? `Rinde ${c.rinde.replace(/ ?%$/, " %")} al año, antes de gastos.` : sinDato(d, "rinde"), enlaces: [] };
+      return { texto: c.rinde ? `Rinde ${c.rinde.replace(/\s?%$/, " %")} al año, antes de gastos.` : sinDato(d, "rinde"), enlaces: [] };
     case "partir": {
       const p = c.partir;
       if (!p) return { texto: sinDato(d, "partir"), enlaces: [] };

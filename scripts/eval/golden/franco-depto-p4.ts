@@ -429,6 +429,16 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const sug = sugerenciasDepto({ veredicto: "COMPRAR", cifras: { queda: null } }, false);
     if (sug.includes("¿Cuánto me queda al mes?")) F(`10.5 · sin lo que queda al mes, igual se sugiere preguntarlo (${sug.join(" · ")})`);
     if (!sugerenciasDepto({ veredicto: "COMPRAR", cifras: { queda: "$1" } }, false).includes("¿Cuánto me queda al mes?")) F("10.5 · con lo que queda al mes, ya no se sugiere");
+    // La ronda de simulados (07-dic-2026) vio «Rinde 6,6  % al año»: la cifra de Mis deptos (`pctCifra`) trae un espacio duro antes del %, y
+    // la regex solo sacaba el espacio común. Lo mismo vale para lo que recibe el modelo en la duda.
+    const { respuestaDepto } = await import("../../../src/lib/franco-conversa/depto/responder");
+    const { variableDudaDepto } = await import("../../../src/lib/franco-conversa/depto/prompt-duda-depto");
+    const conNbsp = { ...pelado, cifras: { ...(pelado as unknown as { cifras: object }).cifras, rinde: "6,6 %" } } as unknown as DeptoAbierto;
+    const tRinde = respuestaDepto("rinde", conNbsp, nuevo()).texto;
+    if (tRinde !== "Rinde 6,6 % al año, antes de gastos.") F(`10.5 · el rinde de Mis deptos sale con doble espacio («${tRinde}»)`);
+    const { sellarVerificado } = await import("../../../src/lib/franco-conversa/depto/verificado");
+    const lineaRinde = /- Rinde [^\n]*/.exec(variableDudaDepto({ depto: sellarVerificado({ ...conNbsp, tipo: "abierto", clave: "analisis:x", lugar: "San Miguel", precioUF: 1423, loQueVe: [] } as unknown as DeptoAbierto), perfil: {}, pregunta: "x" }))?.[0] ?? "";
+    if (lineaRinde !== "- Rinde 6,6 % al año, antes de gastos.") F(`10.5 · la duda recibe el rinde con doble espacio («${lineaRinde}»)`);
   }
 
   return dichos;
