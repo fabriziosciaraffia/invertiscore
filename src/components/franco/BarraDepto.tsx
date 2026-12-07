@@ -104,6 +104,13 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
   }, [abierta]);
   useEffect(() => () => { document.body.classList.remove("fd-con-barra"); document.documentElement.style.removeProperty("--fd-reserva"); }, []);
 
+  // D11 (parte 4, 07-dic-2026): abierta en el computador, la página le reserva su ancho (body.fd-panel-abierto, barra-depto.css): el panel
+  // no tapa ningún botón principal (en Mis deptos tapaba «Pregúntale a Franco» por WhatsApp).
+  useEffect(() => {
+    document.body.classList.toggle("fd-panel-abierto", abierta);
+    return () => document.body.classList.remove("fd-panel-abierto");
+  }, [abierta]);
+
   // Plegar: Escape o tocar afuera.
   useEffect(() => {
     if (!abierta) return;

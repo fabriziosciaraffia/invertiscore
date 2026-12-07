@@ -27,8 +27,16 @@ export const CMP_COPY = {
   quieresVer: "¿Lo quieres ver?",
   /** Comparar sin otro depto abierto: una salida, el mapa. */
   sinOtro: "Para comparar necesito otro depto que tengas abierto: un informe tuyo o uno de Mis deptos. Puedes abrir otro desde el mapa.",
-  // Con uno solo no hay «y» (la revisión visual del 06-dic-2026 encontró «Tienes  y Estación Central»).
-  cual: (xs: string[]) => `¿Con cuál? Tienes ${xs.length <= 1 ? (xs[0] ?? "otro depto") : xs.length === 2 ? `${xs[0]} y ${xs[1]}` : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`}.`,
+  /** PARTE 4 (07-dic-2026, corrección A1 de Fabrizio): las opciones van en botones, cuatro como máximo, los más recientes primero. «¿Con
+   *  cuál?» sale UNA vez: si la respuesta deja más de cuatro, los cuatro más recientes de esa comuna, sin volver a preguntar. */
+  cual: "¿Con cuál? Estos son los más recientes.",
+  deComuna: (comuna: string | null, mas: boolean) => (comuna ? (mas ? `De ${comuna}, estos son los cuatro más recientes.` : `De ${comuna} tienes estos.`) : "Estos son los más recientes."),
+  noEncuentro: "No tengo otro abierto con eso. Estos son los más recientes.",
+  /** El quinto botón, cuando hay más de cuatro. */
+  otro: "Otro",
+  pideOtro: "Dime la comuna o el precio del otro.",
+  /** A3: la comparación usa el precio de las cifras (el del informe); si el publicado cambió, una frase. */
+  publicado: (quien: string, publicado: number, informe: number) => `${quien} hoy se publica en UF ${miles(publicado)}; las cifras son las del informe, con UF ${miles(informe)}.`,
 } as const;
 
 /** Cómo se nombra un depto al lado del abierto: su comuna (o su lugar, o su precio si comparten comuna). */
@@ -54,7 +62,10 @@ export function tarjetaComparacion(a: DeptoAbierto, b: DeptoAbierto): { tarjeta:
   fila("Veredicto", a.veredicto, b.veredicto);
   const qa = a.num.queda, qb = b.num.queda;
   const dif = qa != null && qb != null ? Math.round(qa - qb) : null;
-  const texto = dif != null && Math.abs(dif) >= 1000 ? CMP_COPY.alMes(dif > 0 ? "este" : `el de ${nb}`, Math.abs(dif)) : CMP_COPY.iguales;
+  const texto0 = dif != null && Math.abs(dif) >= 1000 ? CMP_COPY.alMes(dif > 0 ? "este" : `el de ${nb}`, Math.abs(dif)) : CMP_COPY.iguales;
+  // A3: si el publicado de hoy no es el del informe, se dice (una frase, del primero que cambió).
+  const cambio = ([[a, "Este"], [b, `El de ${nb}`]] as const).find(([x]) => x.publicadoUF != null && x.precioUF != null && Math.round(x.publicadoUF) !== Math.round(x.precioUF));
+  const texto = cambio ? `${texto0} ${CMP_COPY.publicado(cambio[1], Math.round(cambio[0].publicadoUF!), Math.round(cambio[0].precioUF!))}` : texto0;
   return { tarjeta: { titulo: CMP_COPY.titulo(nb), columnas: [CMP_COPY.este, CMP_COPY.elDe(nb)], filas }, texto };
 }
 
@@ -66,24 +77,26 @@ export const avisoDeTarjeta = (t: TarjetaPublica): string | null => (t.clave.sta
 
 // ── A QUÉ DEPTO SE REFIERE ───────────────────────────────────────────────────
 /** Un depto que la persona podría nombrar: abierto (suyo) o del mapa que vio en esta conversación. Lo arma el servidor. */
-export interface CandidatoOtro { ref: RefDepto; avisoId: string | null; comuna: string | null; calle: string | null; abierto: boolean; precioUF?: number | null }
+export interface CandidatoOtro {
+  ref: RefDepto; avisoId: string | null; comuna: string | null; calle: string | null; abierto: boolean; precioUF?: number | null;
+  /** Para el botón (parte 4): la tipología y el metro más cercano (si el aviso está en el mapa y tiene uno a la mano). */
+  dormitorios?: number | null; metro?: string | null;
+  /** Cuándo lo abrió (el informe o la elección en Mis deptos): los más recientes primero. */
+  fecha?: string | null;
+}
 
-/** Los nombres para «¿Con cuál?»: la comuna; si dos comparten comuna, la calle o el precio, para que se puedan distinguir y elegir. */
-export function nombresParaElegir(cs: readonly CandidatoOtro[]): string[] {
-  const base = (c: CandidatoOtro) => c.comuna?.trim() || "otro depto";
-  const n = new Map<string, number>();
-  for (const c of cs) n.set(base(c), (n.get(base(c)) ?? 0) + 1);
-  const nombres = cs.map((c) => {
-    const b = base(c);
-    if ((n.get(b) ?? 0) < 2) return b;
-    // El precio primero: es lo que muestra su pantalla y con lo que se elige («el de UF 2.191»); la calle guardada de un informe puede
-    // traer el nombre del aviso («Departamento en …»).
-    if (c.precioUF != null && c.precioUF > 0) return `${b} de UF ${miles(Math.round(c.precioUF))}`;
-    const calle = c.calle?.split(",")[0].replace(/^departamento en /i, "").trim();
-    if (palabraCalle(c.calle) && calle) return `${b}, en ${calle}`;
-    return b;
-  });
-  return Array.from(new Set(nombres));
+/** EL TEXTO DEL BOTÓN (A1): la comuna, el metro o la calle, la tipología y el precio, para distinguirlos de un vistazo. */
+export function etiquetaOtro(c: CandidatoOtro): string {
+  const calle = palabraCalle(c.calle) ? c.calle!.split(",")[0].replace(/^departamento en /i, "").trim() : null;
+  const lugar = [c.comuna?.trim() || null, c.metro ? `metro ${c.metro}` : calle].filter(Boolean).join(", ") || "Otro depto";
+  const tipo = c.dormitorios != null ? (c.dormitorios <= 0 ? "estudio" : `${c.dormitorios}D`) : null;
+  const precio = c.precioUF != null && c.precioUF > 0 ? `UF ${miles(Math.round(c.precioUF))}` : null;
+  return [lugar, tipo, precio].filter(Boolean).join(" · ");
+}
+/** Los abiertos, del más reciente al más antiguo; los del mapa que vio, después y en el orden en que los vio. */
+export function porReciente(cs: readonly CandidatoOtro[]): CandidatoOtro[] {
+  const ab = cs.filter((c) => c.abierto).map((c, i) => ({ c, i })).sort((x, y) => (y.c.fecha ?? "").localeCompare(x.c.fecha ?? "") || x.i - y.i).map((x) => x.c);
+  return [...ab, ...cs.filter((c) => !c.abierto)];
 }
 /** Los números que dice la frase, como enteros («UF 2.200» → 2200). */
 const numerosDe = (texto: string): number[] => (texto.match(/\d[\d.]*/g) ?? []).map((x) => Number(x.replace(/\./g, ""))).filter((x) => x > 0);
@@ -96,12 +109,52 @@ export function nombraOtro(texto: string): boolean {
 }
 /** ¿Pide un juicio (cuál conviene)? Solo eso entra al modelo en una comparación. */
 export function pideJuicio(texto: string): boolean {
-  return / recomiend| cual (es )?mejor | cual (me )?(conviene|elijo|compro) | con cual me quedo | cual (te )?gusta | cual eliges /.test(T(texto));
+  return / recomiend| cual (es )?mejor | cual (me )?(conviene|elijo|compro|prefieres) | con cual me quedo | cual (te )?gusta | cual eliges | cual de (los dos|estos|esos|ellos) (me )?(conviene|es mejor|elijo|compro) /.test(T(texto));
 }
 const PALABRAS_CALLE = new Set(["avenida", "calle", "pasaje", "general", "santa", "san", "los", "las", "del", "con"]);
 const palabraCalle = (calle: string | null) => (calle ? normal(calle).split(/[^a-z0-9ñ]+/).find((w) => w.length >= 4 && !PALABRAS_CALLE.has(w) && !/^\d+$/.test(w)) ?? null : null);
 
 export type Resuelto = { tipo: "uno"; c: CandidatoOtro } | { tipo: "varios"; cs: CandidatoOtro[] } | { tipo: "ninguno" };
+/** Lo que se le muestra (parte 4): uno (se abre y se compara), botones (cuatro como máximo, más «Otro» si quedan más) o ninguno. */
+export type Eleccion = { tipo: "uno"; c: CandidatoOtro } | { tipo: "botones"; cs: CandidatoOtro[]; otro: boolean; texto: string } | { tipo: "ninguno" };
+
+/** A1 (07-dic-2026): A CUÁL SE REFIERE, en botones. `prev`: en el turno anterior ya mostró botones (no vuelve a preguntar «¿Con cuál?») o
+ *  la persona tocó «Otro» (lo que escribe ahora es la comuna o el precio). */
+export function elegirOtro(texto: string, actual: { avisoId: string | null; clave: string }, cands: readonly CandidatoOtro[], prev: { botones?: boolean; pideOtro?: boolean } = {}): Eleccion {
+  const orden = porReciente(cands);
+  const otros = orden.filter((c) => (c.avisoId ? c.avisoId !== actual.avisoId : true) && claveCand(c) !== actual.clave);
+  if (!otros.length) return { tipo: "ninguno" };
+  const ab = otros.filter((c) => c.abierto);
+  const calzan = calzanCon(texto, otros);
+  if (calzan.length === 1) return { tipo: "uno", c: calzan[0] };
+  if (calzan.length > 1) {
+    const abC = calzan.filter((c) => c.abierto);
+    if (abC.length === 1) return { tipo: "uno", c: abC[0] };
+    const pool = abC.length ? abC : calzan;
+    const comunas = new Set(pool.map((c) => normal(c.comuna ?? "")));
+    const comuna = comunas.size === 1 ? pool[0].comuna : null;
+    // Más de cuatro de la misma comuna: los cuatro más recientes, sin «Otro» (nunca dos «¿Con cuál?» seguidas).
+    return { tipo: "botones", cs: pool.slice(0, 4), otro: false, texto: prev.botones || prev.pideOtro || pool.length > 4 ? CMP_COPY.deComuna(comuna, pool.length > 4) : CMP_COPY.cual };
+  }
+  if (prev.pideOtro) return ab.length ? { tipo: "botones", cs: ab.slice(0, 4), otro: false, texto: CMP_COPY.noEncuentro } : { tipo: "ninguno" };
+  if (ab.length === 1) return { tipo: "uno", c: ab[0] };
+  if (!ab.length) return { tipo: "ninguno" };
+  return { tipo: "botones", cs: ab.slice(0, 4), otro: ab.length > 4, texto: prev.botones ? CMP_COPY.deComuna(null, false) : CMP_COPY.cual };
+}
+const claveCand = (c: CandidatoOtro) => ("analisis" in c.ref ? `analisis:${c.ref.analisis}` : `aviso:${c.ref.aviso}`);
+/** Los que calzan con lo que dice la frase: la comuna, una palabra de la calle o el precio (el precio afina entre los que calzan). */
+function calzanCon(texto: string, otros: readonly CandidatoOtro[]): CandidatoOtro[] {
+  const t = T(texto);
+  const nums = numerosDe(texto);
+  const porPrecio = (c: CandidatoOtro) => c.precioUF != null && nums.includes(Math.round(c.precioUF));
+  const calzan0 = otros.filter((c) => (c.comuna && t.includes(` ${normal(c.comuna)} `)) || (() => { const w = palabraCalle(c.calle); return !!w && t.includes(` ${w} `); })() || (c.metro ? t.includes(` ${normal(c.metro)} `) : false) || porPrecio(c));
+  return calzan0.some(porPrecio) ? calzan0.filter(porPrecio) : calzan0;
+}
+
+/** A2: ¿la frase habla del par que acaba de comparar? «los dos», «entre estos», «ambos», «cuál de…», «cuál me recomiendas». */
+export function refierePar(texto: string): boolean {
+  return / los dos | entre (estos|esos|ambos|los dos) | ambos | estos dos | esos dos | cual de (los|estos|esos|ellos) | cual (me )?(recomiendas|conviene|elijo|compro|prefieres) | cual es mejor | con cual me quedo | el otro /.test(T(texto));
+}
 
 /** A cuál se refiere, sin contar el que tiene abierto. Una comuna o calle que calza con uno: ese. Varios: entre los abiertos, si queda uno;
  *  si no, pregunta. «El otro» con un solo abierto más: ese. */

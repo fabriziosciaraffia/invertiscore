@@ -2,12 +2,13 @@
 // LO QUE FRANCO RESPONDE DENTRO DEL DEPTO, PARTE 1 (06-dic-2026, encargo de Fabrizio; FASE 0 franco-en-el-depto). Por código, con
 // plantilla y cero tokens: en el modo depto la ruta no llama al lector ni al modelo. Una idea por mensaje, dos frases como máximo;
 // «Rinde X % al año, antes de gastos», nunca «cap rate»; nada de asesoría. Las cifras son las de `DeptoAbierto` (las de la pantalla).
-// Lo que es de las partes 2 a 4 (simular con el motor, preguntas libres y comparar, ofertar) tiene una sola frase: FUERA_DE_ALCANCE.
+// Lo de las partes 2 a 4 (simular con el motor, preguntas libres y comparar, ofertar) vive abajo; desde la parte 4 no queda tema sin respuesta.
 // La conversación es UNA con la del mapa (mismo estado): este módulo solo suma lo del depto (saludado, sugerencias preguntadas, la
 // puerta 2 ofrecida). Puro: lo fija el tier FRANCO-DEPTO.
 // PARTE 3 (06-dic-2026): lo que no responden el código ni el motor pasa a LA DUDA (el modelo, con un solo depto: la ruta la contesta con
 // prompt-duda-depto.ts); otro depto que no tiene abierto, solo su tarjeta y dos puertas; comparar, solo entre abiertos y por código; el
-// juicio entre dos, al modelo con los dos informes. «Eso todavía no puedo responderlo aquí» queda SOLO para ofertar (parte 4).
+// juicio entre dos, al modelo con los dos informes. PARTE 4 (07-dic-2026): ofertar (ofertar.ts) y la vuelta al mapa; la frase de lo que
+// «todavía no» se responde salió del código.
 // ─────────────────────────────────────────────────────────────────────────────
 import { perfilTope, type Decision } from "@/lib/franco-conversa/base/decidir";
 import type { ClaveDato, EstadoConversacion, Evento, Opcion } from "@/lib/franco-conversa/base/estado";
@@ -19,14 +20,14 @@ import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
 import { pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
 import { fraseSiguiente } from "./siguiente";
-import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, tarjetaComparacion, type TarjetaCmp } from "./comparar";
+import { fraseOferta, OFERTAR_COPY } from "./ofertar";
+import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
 import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
 
-/** La frase de lo que todavía no se responde aquí: desde la parte 3, SOLO ofertar (parte 4). */
-export const FUERA_DE_ALCANCE = "Eso todavía no puedo responderlo aquí.";
-/** A4 (06-dic-2026): la frase de lo que no responde nunca queda sola; en la misma burbuja, lo que sí puede (y las sugerencias a la vista). */
+/** A4 (06-dic-2026): lo que sí puede decir, junto a una frase que no responde (nunca queda sola). */
 export const PUEDO_DECIR = "Sí puedo decirte cuánto te queda al mes, qué gastos tiene o cuál es su mayor riesgo.";
-export const FUERA_COMPLETO = `${FUERA_DE_ALCANCE} ${PUEDO_DECIR}`;
+/** El depto ya no se encuentra (borrado, o ya no es suyo): la salida, el mapa. */
+export const SIN_DEPTO = "No encuentro ese depto. Puedes volver al mapa y abrirlo de nuevo.";
 export const SALUDO_DEPTO = "Ya tienes este depto abierto. Pregúntame lo que quieras de él.";
 /** Un depto que no es suyo: solo lo de su tarjeta. */
 export const SOLO_TARJETA = "Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta";
@@ -38,8 +39,9 @@ export const SUGERENCIA_MES = "¿Cuánto me queda al mes?";
  *  me queda al mes?»). La del veredicto lleva el del depto. */
 export const SUGERENCIA_PIE = "¿Y si pongo más pie?";
 export function sugerenciasDepto(d: Pick<DeptoAbierto, "veredicto">, simula = true): string[] {
-  // Sin motor (Mis deptos sin informe ni datos fijos), ninguna sugerencia que pida simular (pasada de Chrome, falla 1).
-  return ["¿Cuál es el mayor riesgo?", simula ? SUGERENCIA_PIE : SUGERENCIA_MES, ...(d.veredicto ? [`¿Por qué dice ${d.veredicto}?`] : [])];
+  // Sin motor (Mis deptos sin informe ni datos fijos), ninguna sugerencia que pida simular (pasada de Chrome, falla 1). Parte 4: se suma
+  // «¿A qué precio conviene ofertar?», tercera (la del veredicto sale cuando se pregunta una de las otras).
+  return ["¿Cuál es el mayor riesgo?", simula ? SUGERENCIA_PIE : SUGERENCIA_MES, OFERTAR_COPY.sugerencia, ...(d.veredicto ? [`¿Por qué dice ${d.veredicto}?`] : [])];
 }
 /** Un toque de sugerencia del depto, con cualquiera de los tres veredictos: la ruta no lo manda al lector (lo responden las reglas, a
  *  costo cero). `esSugerencia` solo conoce las del mapa; sin esto cada toque de «¿Y si pongo más pie?» pagaba una lectura de Haiku
@@ -63,6 +65,8 @@ export function vaAlLectorSim(ev: Evento): boolean {
  *  buen momento, el edificio o la orientación, y por qué rinde más que la comuna. Lo demás que las reglas no ubican también va (tema null). */
 export function esDuda(texto: string): boolean {
   const t = ` ${normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `;
+  // Ofertar lo responde el código (parte 4): «¿a qué precio conviene ofertar?» no es la duda de si conviene.
+  if (temaDepto(texto) === "ofertar") return false;
   if (/ que pasa si | y si |si (queda|quedara) /.test(t) && / vaci| desocup|sin arrendatario|no (lo )?arriendo|no se arrienda|no (me )?paga|(sube|suben|subiera) (la |las )?tasa|(baja|bajan|bajara) (el |los )?(precio|arriendo)|se atrasa/.test(t) && !/\d/.test(t)) return true;
   if (/ (me )?conviene | buen momento | lo compro | comprarlo | me lo compro | deberia comprar | vale la pena /.test(t) && !/ por ?que /.test(t)) return true;
   if (/edificio|orientaci|luz natural|asolead|ruido|vecin|terminaciones|estado del depto/.test(t)) return true;
@@ -79,7 +83,7 @@ export type TemaDepto = "simular" | "ofertar" | "comparar" | "porque" | "riesgo"
 export function temaDepto(texto: string): TemaDepto {
   const t = ` ${normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `;
   if (/ y si | que pasa si | si (pongo|pago|bajo|subo|cambio|fuera|tuviera) | (mas|menos) pie | otro plazo | a \d+ anos | otra tasa | simul/.test(t)) return "simular";
-  if (/ofert|ofrez|ofrec|negoci|rebaj|contraofert|regate/.test(t)) return "ofertar";
+  if (/ofert|ofrez|ofrec|negoci|rebaj|contraofert|regate| a que precio (compro|lo compro|conviene|cierro)| cuanto (ofrezco|ofrecer|le ofrezco)/.test(t)) return "ofertar";
   if (/compar| el otro | otro depto | otros deptos | cual es mejor | mejor que | vs /.test(t)) return "comparar";
   if (/ por ?que | porque /.test(t) && /dice|comprar|buscar|ajust|veredicto|conviene|nota|puntaje|score/.test(t)) return "porque";
   // La tarjeta de la simulación no lleva el puntaje (decisión de Fabrizio, 06-dic-2026): si lo pregunta, Franco lo dice.
@@ -111,7 +115,7 @@ export interface CtxDepto {
   pedidos?: PedidoSim[] | null;
   /** Parte 3: el otro depto que nombró, ya resuelto por el servidor entre sus abiertos y los del mapa que vio (nunca el universo):
    *  abierto (verificado por datosDelDepto) o solo su tarjeta. `varios`: los nombres para preguntar con cuál; `ninguno`: no hay otro. */
-  otro?: { tipo: "uno"; depto: DeptoAbierto | TarjetaPublica } | { tipo: "varios"; nombres: string[] } | { tipo: "ninguno" } | null;
+  otro?: { tipo: "uno"; depto: DeptoAbierto | TarjetaPublica } | { tipo: "botones"; opciones: Array<{ clave: string; texto: string }>; otro: boolean; texto: string } | { tipo: "ninguno" } | null;
 }
 
 /** La duda que la ruta contesta con el modelo (parte 3). `conOtro`: un juicio entre los dos abiertos. La decisión ya trae las sugerencias y
@@ -131,8 +135,17 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
   // Las dos pantallas escriben el monto con signo, como el informe; en la frase va sin él.
   const quedaTxt = () => { if (c.queda == null) return null; const q = c.queda.replace(/^[+−-]/, ""); return d.cifras.quedaNeg ? `Cada mes pones ${q} de tu bolsillo.` : d.pantalla === "informe" ? `Te queda ${q} al mes.` : `Te sobran ${q} al mes.`; };
   switch (tema) {
-    case "ofertar":
-      return { texto: FUERA_COMPLETO, enlaces: [] };
+    case "ofertar": {
+      // PARTE 4: la frase del capítulo III (o el rango de su oferta, si invierte con Franco). Quien no invierte: Invertir con Franco, una vez.
+      if (!d.oferta) return { texto: `${SIN_DATO} ${PUEDO_DECIR}`, enlaces: [] };
+      const texto = fraseOferta(d.oferta);
+      const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
+      if (d.oferta.tipo === "informe" && d.invertir && !d.firmado && clave && !e.ofrecido?.[clave]) {
+        return { texto: `${texto} ${SIM_COPY.ofertar}`, ofrecio: true, enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }] };
+      }
+      if (d.oferta.tipo !== "informe" && d.pantalla === "informe" && d.avisoId) return { texto, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] };
+      return { texto, enlaces: [] };
+    }
     case "simular":
       return { texto: QUE_SE_SIMULA, enlaces: [] };
     case "comparar":
@@ -352,21 +365,104 @@ function simular(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, pedidos:
   return { texto: t1, sim: tarjeta, sugsTrasSim: true };
 }
 
-/** «Sí, cámbialo»: escribe en la conversación (y la ruta, en el perfil) SOLO lo guardable que se ofreció. */
-function guardarSimulado(e: EstadoConversacion, ctx: CtxDepto): string {
+/** «Sí, cámbialo»: escribe en la conversación (y la ruta, en el perfil) SOLO lo guardable que se ofreció. B4/B5 (parte 4): guarda lo de
+ *  antes para «Deshacer» y dice el efecto en el tope, si lo mueve. */
+function guardarSimulado(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto): { texto: string; deshacer: boolean } {
   const s = e.simDepto, m = ctx.motor;
-  if (!s || !m || !s.ofrecido?.length) return SIM_COPY.noGuardado;
+  if (!s || !m || !s.ofrecido?.length) return { texto: SIM_COPY.noGuardado, deshacer: false };
   const v = valoresAGuardar(s, m);
-  const hechos: KindSim[] = [];
-  const dato = (k: ClaveDato, valor: number) => { e.perfil = { ...e.perfil, [k]: { valor, fuente: "dicho", turno: e.turno } }; };
-  if (v.pieUF != null) { dato("pie", v.pieUF); hechos.push("pie"); }
-  if (v.plazo != null) { dato("plazo", v.plazo); hechos.push("plazo"); }
-  if (v.tasaPre != null) { dato("tasaPre", v.tasaPre); hechos.push("tasa"); }
   e.simDepto = { ...s, ofrecido: [] };
-  if (!hechos.length) return SIM_COPY.noGuardado;
-  // Con el pie o el plazo nuevos, el tope se recalcula (la misma regla del mapa).
-  if (ctx.mercado) { const t = calcularTope(juntoPerfil(e, ctx), ctx.mercado); if (t) e.tope = t; }
-  return SIM_COPY.guardado(queGuardar(hechos));
+  const valores: Partial<Record<KPerfil, number>> = { ...(v.pieUF != null ? { pie: v.pieUF } : {}), ...(v.plazo != null ? { plazo: v.plazo } : {}), ...(v.tasaPre != null ? { tasaPre: v.tasaPre } : {}) };
+  if (!Object.keys(valores).length) return { texto: SIM_COPY.noGuardado, deshacer: false };
+  const efecto = escribirPerfil(e, d, ctx, valores, true);
+  return { texto: [SIM_COPY.guardado(queGuardar(kindsDe(valores))), efecto].filter(Boolean).join(" "), deshacer: true };
+}
+
+// ── B4 Y B5 (parte 4, 07-dic-2026): DESHACER, CAMBIAR EL PERFIL CON PALABRAS Y EL EFECTO EN EL TOPE ─────────────────────────────────
+type KPerfil = "pie" | "plazo" | "tasaPre";
+const kindsDe = (v: Partial<Record<KPerfil, unknown>>): KindSim[] => (["pie", "plazo", "tasaPre"] as const).filter((k) => k in v).map((k) => (k === "tasaPre" ? "tasa" : k));
+/** El valor que tiene hoy la persona (lo dicho en la conversación sobre lo guardado). Sin plazo, el de siempre (30 años). */
+function valorPerfil(e: EstadoConversacion, ctx: CtxDepto, k: KPerfil): number | null {
+  const j = juntoPerfil(e, ctx);
+  if (k === "pie") return j.pieUF ?? null;
+  if (k === "plazo") return j.plazoAnios ?? null;
+  const t = e.perfil.tasaPre?.valor;
+  return typeof t === "number" ? t : null;
+}
+export const PERFIL_COPY = {
+  deshacer: "Deshacer",
+  deshecho: "Listo, dejé tu perfil como estaba.",
+  nadaQueDeshacer: "No tengo un cambio tuyo para volver atrás.",
+  efecto: (que: string, despues: number, antes: number) => `Con ${que} te alcanza hasta UF ${miles(despues)}, antes UF ${miles(antes)}.`,
+  pregunta: (que: string) => `¿Dejo ${que} en tu perfil?`,
+  si: "Sí, cámbialo",
+  no: "No, déjalo",
+  sinCambio: (que: string) => `Tu perfil ya tiene ${que}.`,
+} as const;
+export const OPC_DESHACER: Opcion = { id: "dep_deshacer", texto: PERFIL_COPY.deshacer };
+const OPC_PERFIL: Opcion[] = [{ id: "dep_perfil_si", texto: PERFIL_COPY.si }, { id: "dep_perfil_no", texto: PERFIL_COPY.no }];
+
+/** Escribe los valores (null = no lo tenía: el plazo vuelve a 30 años, la tasa se borra), recalcula el tope y devuelve la frase del
+ *  efecto si lo mueve. `guardaAntes`: deja lo de antes para «Deshacer» (no al deshacer). */
+function escribirPerfil(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, valores: Partial<Record<KPerfil, number | null>>, guardaAntes: boolean): string | null {
+  const antes: Partial<Record<KPerfil, number | null>> = {};
+  for (const k of Object.keys(valores) as KPerfil[]) antes[k] = valorPerfil(e, ctx, k);
+  const topeAntes = ctx.mercado ? calcularTope(juntoPerfil(e, ctx), ctx.mercado) : null;
+  const perfil = { ...e.perfil };
+  for (const [k, v] of Object.entries(valores) as Array<[KPerfil, number | null]>) {
+    const valor = v ?? (k === "plazo" ? PLAZO_SIN_DATO : null);
+    if (valor == null) delete perfil[k];
+    else perfil[k] = { valor, fuente: "dicho", turno: e.turno };
+  }
+  e.perfil = perfil;
+  e.deshacer = guardaAntes ? { clave: d.clave, antes } : null;
+  const topeDespues = ctx.mercado ? calcularTope(juntoPerfil(e, ctx), ctx.mercado) : null;
+  if (topeDespues) e.tope = topeDespues;
+  // El efecto, solo si el cambio mueve hasta dónde le alcanza (la tasa preaprobada no lo mueve: el tope usa la del mercado).
+  if (topeAntes && topeDespues && Math.round(topeAntes.uf) !== Math.round(topeDespues.uf)) {
+    const que = queGuardar(kindsDe(Object.fromEntries(Object.keys(valores).filter((k) => k !== "tasaPre").map((k) => [k, 1]))));
+    return PERFIL_COPY.efecto(que || "eso", Math.round(topeDespues.uf), Math.round(topeAntes.uf));
+  }
+  return null;
+}
+/** El plazo de siempre (supuestos del tope) cuando no tenía uno guardado. */
+const PLAZO_SIN_DATO = 30;
+
+/** «Vuelve a dejar mi plazo en 30 años», «deja mi pie como estaba», «cambia mi tasa a 4,2 %»: un cambio del PERFIL (no una simulación).
+ *  Devuelve los valores pedidos; `comoEstaba` sin cifra pide lo de antes del último cambio. null si la frase no lo pide. */
+export function pedidoPerfil(texto: string): { k: KPerfil; valor: number | null; moneda?: "uf" | "pesos" } | null {
+  const t = ` ${normal(texto).replace(/[¿?¡!;:()]/g, " ").replace(/\s+/g, " ")} `;
+  const km = / mi (plazo|pie|tasa)/.exec(t);
+  if (!km) return null;
+  const pide = /(dej|vuelv|pon|cambi|guard|actualiz|restablec|regres|devuelv)[a-z]*/.test(t) || / como estaba | como antes | como lo tenia /.test(t);
+  if (!pide) return null;
+  const k: KPerfil = km[1] === "tasa" ? "tasaPre" : (km[1] as "pie" | "plazo");
+  if (/ como estaba | como antes | como lo tenia | lo de antes /.test(t)) return { k, valor: null };
+  if (k === "plazo") { const m = / (\d{1,2}) anos? /.exec(t); return m ? { k, valor: Number(m[1]) } : null; }
+  if (k === "tasaPre") { const m = / (\d{1,2}(?:[.,]\d{1,2})?) ?(%|por ciento)/.exec(t); return m ? { k, valor: Number(m[1].replace(",", ".")) } : null; }
+  const uf = / uf ?([\d.]+(?:,\d+)?) | ([\d.]+(?:,\d+)?) ?uf /.exec(t);
+  if (uf) return { k, valor: Number((uf[1] ?? uf[2]).replace(/\./g, "").replace(",", ".")), moneda: "uf" };
+  const mm = / \$? ?([\d.]+(?:,\d+)?) ?(millones|millon|palos) /.exec(t);
+  if (mm) return { k, valor: Number(mm[1].replace(/\./g, "").replace(",", ".")) * 1e6, moneda: "pesos" };
+  return null;
+}
+const queValor = (k: KPerfil, v: number) => (k === "plazo" ? `el plazo en ${v} años` : k === "pie" ? `el pie en UF ${miles(Math.round(v))}` : `la tasa en ${String(v).replace(".", ",")} %`);
+
+/** EL CAMBIO DEL PERFIL CON PALABRAS: confirma antes de escribir. «Como estaba» toma lo de antes del último cambio guardado aquí. */
+function cambioPerfil(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, p: NonNullable<ReturnType<typeof pedidoPerfil>>): TurnoSim {
+  let valor = p.valor;
+  if (valor == null) {
+    const a = e.deshacer?.clave === d.clave && p.k in (e.deshacer?.antes ?? {}) ? e.deshacer!.antes[p.k] : undefined;
+    if (a === undefined) return { texto: PERFIL_COPY.nadaQueDeshacer, sugsTrasSim: false };
+    valor = a ?? (p.k === "plazo" ? PLAZO_SIN_DATO : null);
+    if (valor == null) return { texto: PERFIL_COPY.nadaQueDeshacer, sugsTrasSim: false };
+  }
+  if (p.moneda === "pesos") { const uf = ctx.motor?.uf ?? ctx.mercado?.uf ?? 0; if (!uf) return { texto: SIN_DATO, sugsTrasSim: false }; valor = Math.round(valor / uf); }
+  const fuera = p.k === "plazo" ? valor < 5 || valor > 30 : p.k === "pie" ? valor <= 0 || valor > 1e5 : valor < 1 || valor > 15;
+  if (fuera) return { texto: p.k === "plazo" ? "Los bancos prestan entre 5 y 30 años. ¿A cuántos lo dejo?" : p.k === "tasaPre" ? "Esa tasa no la da un banco. ¿Cuál te ofrecieron?" : "Ese pie no lo puedo dejar. ¿Cuánto tienes para el pie?", sugsTrasSim: false };
+  if (valorPerfil(e, ctx, p.k) === valor) return { texto: PERFIL_COPY.sinCambio(queValor(p.k, valor)), sugsTrasSim: false };
+  e.perfilPend = { clave: d.clave, valores: { [p.k]: valor } };
+  return { texto: PERFIL_COPY.pregunta(queValor(p.k, valor)), opciones: OPC_PERFIL };
 }
 
 /** EL TURNO EN EL DEPTO. Puro. `en_depto`: la barra se montó (la primera vez por depto, el saludo); `dice`: una frase; `toca`: un botón
@@ -387,6 +483,8 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
     const quieto = (t.opciones?.length ?? 0) > 0 || t.campo != null || (t.enlaces?.length ?? 0) > 0;
     return { estado: e, decision: decision(t.texto, quieto ? [] : t.sugsTrasSim === false ? sugs() : sugsSim(), { opciones: t.opciones, campo: t.campo ?? null, sim: t.sim }), enlaces: t.enlaces ?? [] };
   };
+  // B4: tras guardar en el perfil, «Deshacer» junto a las sugerencias.
+  const conDeshacer = (texto: string, con: boolean): DecisionDepto => ({ estado: e, decision: decision(texto, sugsSim(), { opciones: con ? [OPC_DESHACER] : [] }), enlaces: [] });
   if (ev.tipo === "en_depto") {
     // UN saludo por depto, en la pantalla que sea: el informe y la página de Mis deptos del mismo aviso cuentan como el mismo (pasada de
     // Chrome, falla 4). La clave es la del aviso cuando lo hay; la vieja (por pantalla) también cuenta, para las conversaciones de antes.
@@ -396,11 +494,31 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
     return { estado: e, decision: decision(saludado ? null : SALUDO_DEPTO, sugs()), enlaces: [] };
   }
   if (ev.tipo === "toca") {
-    if (ev.id === "sim_guardar_si") return conTurno({ texto: guardarSimulado(e, ctx), sugsTrasSim: true });
+    if (ev.id === "sim_guardar_si") { const g = guardarSimulado(e, d, ctx); return conDeshacer(g.texto, g.deshacer); }
+    // B4: «Deshacer» deja el perfil como estaba antes del último cambio guardado aquí (y dice el efecto en el tope).
+    if (ev.id === OPC_DESHACER.id) {
+      const dh = e.deshacer?.clave === d.clave ? e.deshacer : null;
+      if (!dh) return conTurno({ texto: PERFIL_COPY.nadaQueDeshacer, sugsTrasSim: false });
+      const efecto = escribirPerfil(e, d, ctx, dh.antes, false);
+      return conTurno({ texto: [PERFIL_COPY.deshecho, efecto].filter(Boolean).join(" "), sugsTrasSim: true });
+    }
+    if (ev.id === "dep_perfil_si" || ev.id === "dep_perfil_no") {
+      const pend = e.perfilPend?.clave === d.clave ? e.perfilPend : null;
+      e.perfilPend = null;
+      if (!pend || ev.id === "dep_perfil_no") return conTurno({ texto: SIM_COPY.noGuardado, sugsTrasSim: true });
+      const efecto = escribirPerfil(e, d, ctx, pend.valores, true);
+      return conDeshacer([SIM_COPY.guardado(queGuardar(kindsDe(pend.valores))), efecto].filter(Boolean).join(" "), true);
+    }
     if (ev.id === "sim_guardar_no") { if (e.simDepto) e.simDepto = { ...e.simDepto, ofrecido: [] }; return conTurno({ texto: SIM_COPY.noGuardado, sugsTrasSim: true }); }
     if (ev.id === "sim_prop" && e.simDepto?.clave === d.clave && e.simDepto.propuesta) return conTurno(simular(e, d, ctx, [e.simDepto.propuesta]));
     // «Seguir con este» (lámina 12b): vuelve al depto abierto, con sus sugerencias.
     if (ev.id === OPC_SEGUIR.id) return conTurno({ texto: CMP_COPY.seguimos, sugsTrasSim: false });
+    // A1 (parte 4): un botón de «¿Con cuál?» (la ruta ya abrió ese depto, verificado) o «Otro» (pide la comuna o el precio).
+    if (ev.id === OPC_CMP_OTRO && e.deptoCmp?.clave === d.clave) {
+      e.deptoCmp = { ...e.deptoCmp, pideOtro: true };
+      return { estado: e, decision: decision(CMP_COPY.pideOtro, []), enlaces: [] };
+    }
+    if (/^dep_cmp_\d$/.test(ev.id) && ctx.otro?.tipo === "uno") { e.deptoCmp = null; return otroDepto(e, d, ctx.otro, "compáralo", sugs); }
     return { estado: e0, decision: { ...decision(null, []), nada: true }, enlaces: [] };
   }
   if (ev.tipo !== "dice") return { estado: e0, decision: { ...decision(null, []), nada: true }, enlaces: [] };
@@ -410,6 +528,13 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   // como una frase más.
   const pide = e.deptoPide && e.deptoPide.clave === d.clave ? e.deptoPide : null;
   e.deptoPide = null;
+  // Los botones de comparar valen un turno: lo que escriba después ya los resolvió la ruta (ctx.otro).
+  const pideOtro = e.deptoCmp?.clave === d.clave && !!e.deptoCmp.pideOtro;
+  e.deptoCmp = null;
+  e.perfilPend = null;
+  // B4: «vuelve a dejar mi plazo en 30 años», «deja mi pie como estaba»: un cambio del perfil, con su confirmación (antes que simular).
+  const pp = pedidoPerfil(ev.texto);
+  if (pp) return conTurno(cambioPerfil(e, d, ctx, pp));
   if (pide) {
     const mt = leerMonto(ev.texto, pide.dato === "renta" ? "$" : null);
     if (mt && mt.valor > 0) {
@@ -428,7 +553,7 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   if (claveSugerencia(ev.texto) === claveSugerencia(SIM_COPY.volverOriginal)) return conTurno(simular(e, d, ctx, [{ k: "original" }]));
   // OTRO DEPTO Y COMPARAR (parte 3): el servidor ya resolvió a cuál se refiere (ctx.otro), entre sus abiertos y los del mapa que vio.
   const tema0 = temaDepto(ev.texto);
-  if (ctx.otro && (nombraOtro(ev.texto) || tema0 === "comparar")) return otroDepto(e, d, ctx.otro, ev.texto, sugs);
+  if (ctx.otro && (nombraOtro(ev.texto) || tema0 === "comparar" || refierePar(ev.texto) || pideOtro)) return otroDepto(e, d, ctx.otro, ev.texto, sugs);
   // LA DUDA: lo que el código no responde con una cifra, y lo que las reglas no ubican. La contesta la ruta con el modelo.
   if (esDuda(ev.texto) || !tema0) return dudaDepto(e, d, ev.texto, false, sugs);
   const tema = tema0;
@@ -444,12 +569,22 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   return { estado: e, decision: decision(r.texto, r.enlaces.length ? [] : sugs()), enlaces: r.enlaces };
 }
 
+// ── G2 (parte 4): LA VUELTA AL MAPA ────────────────────────────────────────────
+/** El depto donde quedó la conversación: su nombre y si dejó algo simulado sin guardar. Si ya lo dijo para ESTE depto, no lo repite. */
+export function vueltaDe(d: DeptoAbierto, e: EstadoConversacion, antes: EstadoConversacion["vueltaDepto"] | null): NonNullable<EstadoConversacion["vueltaDepto"]> {
+  const simulado = e.simDepto?.clave === d.clave && e.simDepto.orden.length > 0;
+  const nombre = (d.comuna?.trim() || d.lugar).slice(0, 60);
+  return { clave: d.clave, nombre, simulado, dicha: antes?.clave === d.clave ? !!antes.dicha : false };
+}
+
 // ── PARTE 3: EL SALUDO POR AVISO, OTRO DEPTO, COMPARAR Y LA DUDA ─────────────
 /** La clave del saludo: el aviso si lo hay (el informe y Mis deptos del mismo aviso son el mismo depto), si no la del depto. */
 export const claveSaludo = (d: Pick<DeptoAbierto, "avisoId" | "clave">): string => (d.avisoId ? `aviso:${d.avisoId}` : d.clave);
 
 /** «Seguir con este» (lámina 12b). La barra muestra las opciones `sim_` y `dep_`. */
 export const OPC_SEGUIR: Opcion = { id: "dep_seguir", texto: CMP_COPY.seguirConEste };
+/** A1 (parte 4): los botones de «¿Con cuál?» son `dep_cmp_0` a `dep_cmp_3`; el quinto, «Otro». */
+export const OPC_CMP_OTRO = "dep_cmp_otro";
 
 /** Las dos puertas de un depto que no tiene abierto: verlo en el mapa (enlace) y seguir con este (botón, en la decisión). */
 export function puertasTarjeta(t: TarjetaPublica): EnlaceDepto[] {
@@ -457,6 +592,8 @@ export function puertasTarjeta(t: TarjetaPublica): EnlaceDepto[] {
   return id ? [{ tipo: "otro", texto: CMP_COPY.verEse, href: `${URL_MAPA}?a=${encodeURIComponent(id)}` }] : [];
 }
 
+/** C8: las preguntas de lo que solo se ve en el depto o en su publicación. */
+const SOLO_SE_VE = /edificio|orientaci|luz natural|asolead|ruido|vecin|terminaciones|estado del depto|ascensor|estacionamiento|bodega|piscina|conserje|vista /;
 /** ¿La duda pregunta si conviene? Tras ella, Invertir con Franco una vez por depto (lo dice el código, nunca el modelo). */
 const PREGUNTA_CONVIENE = / (me )?conviene | buen momento | lo compro | comprarlo | me lo compro | deberia comprar | vale la pena | cual (me )?recomiendas | recomiend/;
 const conviene = (texto: string) => PREGUNTA_CONVIENE.test(` ${normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `);
@@ -468,14 +605,23 @@ function dudaDepto(e: EstadoConversacion, d: DeptoAbierto, texto: string, conOtr
     e.ofrecido = { ...(e.ofrecido ?? {}), [clave]: "abierta" };
     enlaces.push({ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR });
   }
+  // C8 (parte 4): lo que solo se ve en el depto (el edificio, la orientación, la luz, los vecinos): la publicación, con su botón.
+  if (SOLO_SE_VE.test(` ${normal(texto)} `) && d.publicacion) enlaces.push({ tipo: "publicacion", texto: "Ver la publicación", href: d.publicacion });
   const dec: Decision = { ...decision(null, enlaces.length ? [] : sugs()), modelo: true };
   return { estado: e, decision: dec, enlaces, duda: { pregunta: texto, conOtro } };
 }
 
 function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<CtxDepto["otro"]>, texto: string, sugs: () => string[]): DecisionDepto {
   if (otro.tipo === "ninguno") return { estado: e, decision: decision(CMP_COPY.sinOtro, []), enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
-  if (otro.tipo === "varios") return { estado: e, decision: decision(CMP_COPY.cual(otro.nombres), sugs()), enlaces: [] };
+  if (otro.tipo === "botones") {
+    // A1: en botones, cuatro como máximo y «Otro» si quedan más; la conversación recuerda a qué depto lleva cada uno.
+    e.deptoCmp = { clave: d.clave, otros: otro.opciones.slice(0, 4).map((x) => x.clave) };
+    const opciones: Opcion[] = [...otro.opciones.slice(0, 4).map((x, i) => ({ id: `dep_cmp_${i}`, texto: x.texto })), ...(otro.otro ? [{ id: OPC_CMP_OTRO, texto: CMP_COPY.otro }] : [])];
+    return { estado: e, decision: decision(otro.texto, [], { opciones }), enlaces: [] };
+  }
   const o = otro.depto;
+  // A2: el par que se acaba de nombrar queda en la conversación; «¿cuál me recomiendas de los dos?» se refiere a él.
+  e.deptoPar = { clave: d.clave, otro: o.clave };
   const quiereComparar = temaDepto(texto) === "comparar" || pideJuicio(texto);
   if (o.tipo === "publica") {
     // SOLO SU TARJETA (lámina 12b): «Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta», con «Ver ese depto» y

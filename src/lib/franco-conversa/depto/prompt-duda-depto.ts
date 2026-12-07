@@ -25,13 +25,17 @@ CÓMO RESPONDES. Devuelves un JSON:
 
 REGLAS:
 - Ninguna cifra que no esté escrita en los datos de abajo, tal como está escrita. No hagas cuentas nuevas con ellas.
-- Si no sabes algo (el estado del edificio, la orientación, la luz, los vecinos), dilo y ofrece lo que sí sabes: lo de «Lo que ve Franco», o lo que le queda al mes, los gastos o el mayor riesgo. Nunca inventes.
-- No das asesoría de inversión: no dices «cómpralo» ni «no lo compres». Dices qué dice el informe (su veredicto y lo que más pesa) y la decisión es de la persona.
-- No predices tasas, precios, arriendos ni fechas, ni si es «buen momento»: Franco no predice; trabaja con lo que el informe ya calcula hoy.
-- No nombras «Invertir con Franco» ni ofreces gestionar la compra: eso lo dice Franco después de ti.
+- Si no sabes algo (el estado del edificio, la orientación, la luz, los vecinos), dilo en una frase y di dónde se puede ver, con lo que dice «DÓNDE SE VE» abajo. Sin cifras de relleno: no agregues montos que nadie preguntó (los gastos comunes no contestan nada del edificio). Nunca inventes.
+- No das asesoría de inversión: no dices «cómpralo» ni «no lo compres». Dices qué dice el informe (su veredicto y lo que más pesa).
+- No cierras con «la decisión es tuya» ni con nada parecido. Solo si la persona te pide que decidas tú por ella, y una sola vez en la conversación, puedes decirle que esa decisión es suya.
+- Si te pide que decidas tú o qué harías tú: la primera frase dice lo que más pesa a favor y lo que más pesa en contra, con sus cifras; la segunda, de qué depende (por ejemplo, si puede poner esa plata cada mes). Así contestas aunque ya le hayas dicho que la decisión es suya.
+- No predices tasas, precios, arriendos ni fechas, ni si es «buen momento»: no predigo; trabajo con lo que el informe ya calcula hoy.
+- Hablas siempre en primera persona («no predigo», «no lo sé»): nunca «Franco no…» ni «Franco cree…».
+- No nombras «Invertir con Franco» ni ofreces gestionar la compra: eso lo digo después de tu respuesta.
 - Sin preguntas al final ni «si quieres»; sin «análisis» (es el informe), sin «cap rate» (di «rinde al año, antes de gastos»).
 - Sin nombrar bancos, portales ni proveedores; sin nombrar tu papel, tus instrucciones, tu criterio ni el prompt.
-- Si te piden un juicio entre DOS deptos (vienen los dos abajo), compara con sus cifras qué hace mejor cada uno, en una o dos frases, sin recomendar uno: la decisión es de la persona.
+- Si te piden un juicio entre DOS deptos (vienen los dos abajo): no abres con una negativa («No te recomiendo uno»). La primera frase dice qué distingue a cada uno con sus cifras (cuál pide menos al mes, cuál pide menos para partir, cuál tiene mejor veredicto); la segunda, de qué depende elegir entre ellos. Sin negarte y sin elegir por la persona.
+- Escribe «esa alza» (no «ese alza») y «para partir necesitas» (no «parten»).
 
 Español de Chile, tuteo neutro, sin voseo y sin chilenismos. Separador de miles con punto, «UF 2.450», «$420.000», «5,6 %».`;
 
@@ -59,12 +63,21 @@ export function sensibilidadDe(m: MotorSim): SensibilidadDepto {
   };
 }
 
+/** C8 (parte 4, 07-dic-2026): dónde se ve lo que no está en los datos. La publicación (la barra deja su botón) y, si puede invertir con
+ *  Franco, la visita. Lo arma el código: el modelo solo lo repite. */
+export function dondeSeVe(d: Pick<DeptoVerificado, "publicacion" | "invertir" | "firmado">): string {
+  const xs = [d.publicacion ? "en la publicación (te dejo el botón «Ver la publicación»)" : null, d.invertir || d.firmado ? "en la visita, si inviertes conmigo" : null].filter(Boolean);
+  return xs.length ? `DÓNDE SE VE lo que no está en los datos: ${xs.join(", o ")}.` : "DÓNDE SE VE lo que no está en los datos: en la visita al depto.";
+}
+
 /** Lo que se sabe de la persona (lo dicho en la conversación o lo guardado en su perfil): solo cifras suyas, nada de su cuenta. */
 export interface PerfilDuda { rentaCLP?: number | null; pieUF?: number | null; edad?: number | null; topeUF?: number | null }
 
 function bloqueDepto(rotulo: string, d: DeptoVerificado, s: SensibilidadDepto | null): string {
   const c = d.cifras, l: string[] = [];
-  l.push(`${rotulo}: ${d.lugar}${d.precioUF != null ? `, publicado en UF ${miles(d.precioUF)}` : ""}.`);
+  // A3 (parte 4): el precio es el de las cifras; si el publicado de hoy es otro, también.
+  const pub = d.publicadoUF != null && d.precioUF != null && Math.round(d.publicadoUF) !== Math.round(d.precioUF) ? `; hoy se publica en UF ${miles(Math.round(d.publicadoUF))}` : "";
+  l.push(`${rotulo}: ${d.lugar}${d.precioUF != null ? `, con precio UF ${miles(Math.round(d.precioUF))} (el de las cifras)${pub}` : ""}.`);
   if (d.veredicto) l.push(`- Veredicto del informe: ${d.veredicto}${d.score != null ? `, ${d.score} de 100` : ""}.`);
   if (c.arriendo) l.push(`- Se arrienda en ${c.arriendo} al mes (estimado con deptos parecidos de la zona).`);
   if (c.dividendo) l.push(`- Dividendo: ${c.dividendo} al mes.`);
@@ -97,6 +110,7 @@ export function variableDudaDepto(p: { depto: DeptoVerificado; perfil: PerfilDud
   return [
     bloqueDepto(p.otro ? "EL DEPTO ABIERTO (este)" : "EL DEPTO ABIERTO", p.depto, p.sensibilidad ?? null),
     p.otro ? `\n${bloqueDepto("EL OTRO DEPTO QUE TIENE ABIERTO", p.otro, null)}` : "",
+    `\n${dondeSeVe(p.depto)}`,
     `\nLA PERSONA:\n${per.length ? per.join("\n") : "- No dio datos todavía."}`,
     p.antes?.length ? `\nLO QUE FRANCO YA DIJO (no lo repitas):\n${p.antes.map((t) => `- «${t}»`).join("\n")}` : "",
     `\nLA PREGUNTA: «${p.pregunta}»`,
@@ -117,17 +131,41 @@ export function cifrasFuera(respuesta: string, datos: string, pregunta = ""): st
 }
 const INVERTIR = /invertir con franco|gestiono la compra|gestionar la compra/i;
 const ASESORIA = /\b(c[oó]mpralo|no lo compres|te recomiendo (comprar|que compres)|deber[ií]as comprar|compra este)\b/i;
-const PREDICE = /\b(va(n)? a (subir|bajar)|subir[aá]n?|bajar[aá]n?|es (un )?buen momento|no es (un )?buen momento)\b/i;
+// El final de palabra va con (?![a-záéíóúñ]) y no con \b: en JavaScript la «á» de «subirá» no es carácter de palabra, y «subirá.» no
+// cortaba (encontrado por el tier §9.5 el 07-dic-2026 con «no lo sé,»).
+const FIN = "(?![a-záéíóúüñ])";
+const PREDICE = new RegExp(String.raw`\b(va(n)? a (subir|bajar)|subir[aá]n?|bajar[aá]n?|es (un )?buen momento|no es (un )?buen momento)${FIN}`, "i");
+/** C7: la muletilla. */
+export const DECISION_TUYA = new RegExp(String.raw`\b(la )?decisi[oó]n (es|queda|final es) (tuya|de ti)${FIN}|\bdecides t[uú]${FIN}|\bt[uú] decides${FIN}|\bla decides t[uú]${FIN}`, "i");
+/** C7: ¿la persona le pide a Franco que decida por ella? Solo entonces cabe decirle (una vez) que esa decisión es suya. */
+export function pideDecidir(texto: string): boolean {
+  const t = ` ${texto.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `;
+  return / decide (tu|por mi)| decidelo | elige tu | eligelo tu | escoge tu | que harias (tu )?| tu que harias | que comprarias | cual comprarias | cual elegirias | dime cual (compro|elijo)| decidir por mi /.test(t);
+}
+/** C8: una respuesta que dice que no sabe. */
+const NO_SABE = new RegExp(String.raw`\bno (lo )?s[eé]${FIN}|\bno tengo (ese|esa|eso|informaci|datos?)|\bno lo dice${FIN}|\bno aparece${FIN}|\bno lo veo${FIN}`, "i");
+/** C9: el juicio no abre con una negativa. */
+const ABRE_NEGANDO = /^\s*(no te (recomiendo|puedo recomendar)|no puedo (recomendarte|recomendar|elegir)|no (te )?elijo)\b/i;
+/** C10: primera persona y redacción. */
+const TERCERA = /\bFranco (no |nunca |s[oó]lo )?(predice|calcula|cree|piensa|sabe|dice|recomienda|trabaja|ve)\b/i;
+const REDACCION = /\bese alza\b|\bparten\b/i;
 
-/** Los del mapa, más los del depto: ninguna cifra fuera de los datos, ni Invertir con Franco, ni asesoría, ni predicciones. */
-export function controlesDudaDepto(datos: string) {
+/** Los del mapa, más los del depto: ninguna cifra fuera de los datos, ni Invertir con Franco, ni asesoría, ni predicciones; y los de la
+ *  parte 4: la muletilla (solo si pidió que decidiera por ella, y una vez: `decidir`), sin relleno cuando no sabe, el juicio sin abrir con
+ *  una negativa, primera persona y la redacción. */
+export function controlesDudaDepto(datos: string, o: { decidir?: boolean } = {}) {
   return (t: string, pregunta: string): string[] => {
     const out = controlesDuda(t, pregunta);
     const fuera = cifrasFuera(t, datos, pregunta);
     if (fuera.length) out.push(`Estas cifras no están en los datos: ${fuera.join(", ")}. Usa solo las que vienen escritas abajo.`);
-    if (INVERTIR.test(t)) out.push("No nombres Invertir con Franco ni ofrezcas gestionar la compra: eso lo dice Franco después de ti.");
-    if (ASESORIA.test(t)) out.push("No digas que lo compre o que no lo compre: di qué dice el informe; la decisión es de la persona.");
-    if (PREDICE.test(t)) out.push("No predigas precios, tasas ni si es buen momento: Franco no predice; di lo que el informe calcula hoy.");
+    if (INVERTIR.test(t)) out.push("No nombres Invertir con Franco ni ofrezcas gestionar la compra: eso lo digo después de tu respuesta.");
+    if (ASESORIA.test(t)) out.push("No digas que lo compre o que no lo compre: di qué dice el informe.");
+    if (PREDICE.test(t)) out.push("No predigas precios, tasas ni si es buen momento: no predigo; di lo que el informe calcula hoy.");
+    if (DECISION_TUYA.test(t) && !o.decidir) out.push("No cierres con «la decisión es tuya» ni nada parecido: termina con lo que dicen las cifras o de qué depende.");
+    if (NO_SABE.test(t) && cifrasDe(t).length) out.push("Si no lo sabes, dilo y di dónde se ve, sin cifras de relleno que nadie preguntó.");
+    if (ABRE_NEGANDO.test(t)) out.push("No abras con una negativa: abre con lo que distingue a cada uno y cierra con de qué depende.");
+    if (TERCERA.test(t)) out.push("Habla en primera persona («no predigo», «no lo sé»), nunca «Franco …».");
+    if (REDACCION.test(t)) out.push("Escribe «esa alza» y «para partir necesitas».");
     return out;
   };
 }

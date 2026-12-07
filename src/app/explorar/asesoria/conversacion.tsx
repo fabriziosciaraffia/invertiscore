@@ -22,6 +22,7 @@ import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { EVENTOS_CON_PUNTOS, palabrasDe, planTurno, vistaEn, type PiezaTurno, type PlanTurno } from "@/lib/franco-conversa/base/ritmo";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { CLAVE_CONVERSACION } from "./abrio";
+import { OPC_VOLVER_DEPTO, VUELTA_COPY, vueltaAlMapa } from "@/lib/franco-conversa/depto/vuelta";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "@/components/franco/TarjetaSimulacion";
 import { TarjetaComparacion } from "@/components/franco/TarjetaComparacion";
@@ -96,7 +97,14 @@ function leer(): Guardado {
  *  («Sí, cámbialo») se quedan en su depto. */
 export function enEsteLugar(x: Guardado, clave: string | null): Guardado {
   if ((x.enDepto ?? null) === clave) return x;
-  const opciones = x.enDepto ? x.opciones.filter((o) => !o.id.startsWith("sim_")) : x.opciones;
+  const opciones = x.enDepto ? x.opciones.filter((o) => !o.id.startsWith("sim_") && !o.id.startsWith("dep_")) : x.opciones;
+  // G2 (parte 4, 07-dic-2026): de vuelta en el mapa desde un depto, «¿Seguimos con el de …?» UNA vez, con el botón que vuelve a él.
+  const v = clave == null ? vueltaAlMapa(x.estado, x.enDepto) : null;
+  if (v) {
+    const id = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1);
+    return { ...x, estado: v.estado, hilo: [...x.hilo, { id, quien: "franco", m: { tipo: "texto", texto: v.texto } }], sugerencias: [], enlaces: [], campo: null,
+      opciones: [{ id: OPC_VOLVER_DEPTO, texto: VUELTA_COPY.boton }], enDepto: clave };
+  }
   return { ...x, sugerencias: [], enlaces: [], campo: null, opciones, enDepto: clave };
 }
 
@@ -136,7 +144,16 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   const cbRef = useRef(p);
   cbRef.current = p;
 
-  useEffect(() => { if (p.activa) { const x = enEsteLugar(leer(), claveDepto); setG(x); idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1); setListo(true); } }, [p.activa, claveDepto]);
+  useEffect(() => {
+    if (!p.activa) return;
+    const leido = leer();
+    const x = enEsteLugar(leido, claveDepto);
+    setG(x);
+    // La vuelta al mapa (G2) queda dicha aunque recargue: se guarda en el momento.
+    if (x.estado?.vueltaDepto?.dicha && !leido.estado?.vueltaDepto?.dicha) { try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sigue en memoria */ } }
+    idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1);
+    setListo(true);
+  }, [p.activa, claveDepto]);
   const guardar = useCallback((x: Guardado) => { setG(x); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
 
   const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> => {

@@ -13,6 +13,7 @@
 //   · En el computador: un panel de 400 px de alto fijo, sin «Ver el mapa»; los 3 mejores dentro del panel.
 // Todo con `ph-no-capture` y eventos sin montos (eventos.ts).
 // ─────────────────────────────────────────────────────────────────────────────
+import { hrefVuelta, OPC_VOLVER_DEPTO } from "@/lib/franco-conversa/depto/vuelta";
 import "./asesoria.css";
 import { borrarAbrio, borrarFirmo, leerAbrio, leerFirmo } from "./abrio";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -968,6 +969,8 @@ export function Asesoria(p: {
       if (pin) { p.alVerDepto({ pin, asesoria: cv.estado ? asesoriaDeConversacion(cv.estado) : pedidoPerfil(e), comunas: [pin.comuna], topeUF: cv.estado?.tope?.uf ?? 0, resumen: cv.estado ? resumenDeConversacion(cv.estado) : "", motivo: "aviso" }); return; }
     }
     if (o.id === "mis_deptos") { router.push("/invierte"); return; }
+    // G2 (parte 4): «Volver a él», al depto donde quedó la conversación (su informe o su página en Mis deptos).
+    if (o.id === OPC_VOLVER_DEPTO) { const h = cv.estado?.vueltaDepto ? hrefVuelta(cv.estado.vueltaDepto.clave) : null; if (h) router.push(h); return; }
     void enviarConversa(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id });
   };
   const decirConversa = (t: string, guiado?: boolean) => { if (!cv.enviando) void enviarConversa({ tipo: "dice", texto: t, ...(guiado ? { guiado: true } : {}) }); };

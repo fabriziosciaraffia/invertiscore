@@ -116,6 +116,20 @@ export interface EstadoConversacion {
   simDepto?: SimDeptoEstado | null;
   /** El monto que Franco pidió en el depto con el campo guiado: la renta o el pie para «¿Me alcanza?», o el pie para simular. */
   deptoPide?: { clave: string; dato: "renta" | "pie" | "sim_pie" } | null;
+  /** PARTE 4 (07-dic-2026, A1): los botones de «¿Con cuál?» que mostró en el depto `clave` (las claves de los otros, en orden: el botón
+   *  `dep_cmp_<i>` es `otros[i]`), y si la persona tocó «Otro» (lo siguiente que escriba es la comuna o el precio). */
+  deptoCmp?: { clave: string; otros: string[]; pideOtro?: boolean } | null;
+  /** A2: el par que acaba de comparar en el depto `clave`: «¿cuál me recomiendas de los dos?» se refiere a `otro`. */
+  deptoPar?: { clave: string; otro: string } | null;
+  /** B4: el perfil antes del último cambio guardado desde el depto, para «Deshacer» (los datos de antes; null = no lo tenía). */
+  deshacer?: { clave: string; antes: Partial<Record<"pie" | "plazo" | "tasaPre", number | null>> } | null;
+  /** B4: el cambio de perfil que pidió con palabras («vuelve a dejar mi plazo en 30 años») y espera su «Sí». */
+  perfilPend?: { clave: string; valores: Partial<Record<"pie" | "plazo" | "tasaPre", number>> } | null;
+  /** C7 (parte 4): ya dijo una vez que la decisión es de la persona (solo cabe si ella le pidió decidir). No lo vuelve a decir. */
+  decisionDicha?: boolean;
+  /** G2 (parte 4): el último depto donde conversó (su clave, su nombre y si dejó algo simulado sin guardar). Al volver al mapa, Franco
+   *  pregunta UNA vez «¿Seguimos con el de …?» (`dicha`). Lo simulado no cambia el mapa: vive en `simDepto`, no en el perfil ni el tope. */
+  vueltaDepto?: { clave: string; nombre: string; simulado: boolean; dicha?: boolean } | null;
 }
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {

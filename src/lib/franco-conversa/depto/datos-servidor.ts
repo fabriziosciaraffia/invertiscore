@@ -6,6 +6,8 @@
 // la arma este mismo servidor en cada turno (`deptosAbiertosDe`), nunca el navegador. Solo lee: ninguna escritura, ninguna ficha, cero
 // llamadas al modelo. Lo fija el tier FRANCO-DEPTO (el centinela sale en rojo si esta verificación se salta).
 // ─────────────────────────────────────────────────────────────────────────────
+import { ofertaDelInforme, type OfertaDepto } from "./ofertar";
+import { ultimaOferta } from "@/lib/invierte-v2/rango-servidor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AnalisisInput, FullAnalysisResult, Veredicto } from "@/lib/types";
 import { COLUMNAS_INFORME, resultadosDelInforme, type FilaInforme } from "@/lib/analysis/resultados-del-informe";
@@ -111,7 +113,9 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     if (o.alMotor && asOf) o.alMotor(motorDelInforme({ input, results, ufFrozen, medianaComuna, asOf, args }));
     // Ya en Mis deptos: «¿qué hago ahora?» con la etapa real del depto (parte 3).
     const siguiente = args.firmado && avisoId ? await siguienteFranco(admin, quien.id, avisoId) : null;
-    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), comuna: fila.comuna ?? input.comuna ?? null, siguiente });
+    // Ofertar (parte 4): quien invierte con Franco, el rango de su oferta; si no, la frase del capítulo III de este informe.
+    const oferta = args.firmado && avisoId ? await rangoDelDepto(admin, quien.id, avisoId) : ofertaSegura(() => ofertaDelInforme(results, input, ufFrozen ?? o.ufValue));
+    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta });
   }
 
   // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
@@ -130,7 +134,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
   const comunaMis = ficha.comuna ?? datos.comuna ?? null;
   // CON SU INFORME (parte 3, decisión de Fabrizio, 06-dic-2026): Mis deptos usa la corrida del informe de la persona para ese aviso, para
   // Franco y para la página (depto-pagina-servidor.ts), y las dos pantallas dicen lo mismo. Antes, sin datos fijos, Mis deptos no simulaba.
-  const [inf, siguiente] = await Promise.all([informeDelDepto(admin, quien.id, avisoId, o.ufValue).catch(() => null), siguienteFranco(admin, quien.id, avisoId)]);
+  const [inf, siguiente, oferta] = await Promise.all([informeDelDepto(admin, quien.id, avisoId, o.ufValue).catch(() => null), siguienteFranco(admin, quien.id, avisoId), rangoDelDepto(admin, quien.id, avisoId)]);
   if (inf) {
     const lugarI = lugarDe(dirMis0, comunaMis);
     const conCalleI = !!calleDe(dirMis0, comunaMis);
@@ -138,7 +142,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const veredictoI = (readVeredicto(inf.results) || null) as Veredicto | null;
     const argsI = { analisisId: inf.analisisId, avisoId, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicacion: null, firmado: true, invertir: null };
     if (o.alMotor) o.alMotor(motorDelInforme({ input: inf.input, results: inf.results, ufFrozen: inf.ufFrozen, medianaComuna: inf.medianaComuna, asOf: inf.asOf, args: argsI }));
-    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), comuna: comunaMis, siguiente });
+    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), comuna: comunaMis, siguiente, oferta });
   }
   const motor = u?.analisis?.motor;
   let corrida: { results: FullAnalysisResult; input: AnalisisInput } | null = null;
@@ -156,8 +160,20 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
   return sellarVerificado({ ...deptoDeMisDeptos({
     avisoId, cifras: ficha.cifras, veredicto: (datos.veredicto ?? null) as Veredicto | null, score: datos.score ?? null,
     lugar, conCalle, loQueVe: ficha.lectura?.corta ?? [], motor: corrida, dormitorios: datos.dormitorios ?? null, m2: datos.m2 ?? null,
-  }), comuna: comunaMis, siguiente });
+  }), comuna: comunaMis, siguiente, oferta });
 }
+
+/** OFERTAR (parte 4): el rango de su oferta, la última ronda, tal como su página (solo leyendo; no lo calcula si no existe). */
+async function rangoDelDepto(admin: SupabaseClient, userId: string, avisoId: string): Promise<OfertaDepto | null> {
+  try {
+    const { data } = await admin.from("inv_deptos").select("id").eq("user_id", userId).eq("aviso_id", avisoId).eq("estado", "elegido").maybeSingle();
+    if (!data) return null;
+    const of = await ultimaOferta(admin, (data as { id: string }).id);
+    if (!of || !(of.recomendadoUF > 0)) return { tipo: "sin_rango" };
+    return { tipo: "rango", recomendadoUF: Math.round(of.recomendadoUF), pisoUF: Math.round(of.pisoUF), altoUF: Math.round(of.altoUF), postura: of.postura, razones: of.razones, firmadaUF: of.firmadaAt && of.montoUF != null ? Math.round(of.montoUF) : null };
+  } catch { return null; }
+}
+const ofertaSegura = (f: () => OfertaDepto): OfertaDepto | null => { try { return f(); } catch { return null; } };
 
 /** «Lo que sigue» de su página, solo leyendo, en lo que Franco dice (sin botones ni cifras). */
 async function siguienteFranco(admin: SupabaseClient, userId: string, avisoId: string): Promise<SiguienteFranco | null> {

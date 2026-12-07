@@ -12,6 +12,7 @@
 //     ficha saca lo que queda al mes (inv_ubicaciones.analisis.motor); sin datos fijos, Franco dice que todavía no lo tiene.
 // Puro: lo prueban el tier FRANCO-DEPTO y la comparación de cifras.
 // ─────────────────────────────────────────────────────────────────────────────
+import type { OfertaDepto } from "./ofertar";
 import type { AnalisisInput, FullAnalysisResult, Veredicto } from "@/lib/types";
 import { calcFlujoDesglose } from "@/lib/analysis";
 import { clpCifra, pctCifra, type CifrasDepto } from "@/lib/invierte-v2/cifras";
@@ -43,6 +44,8 @@ export interface DeptoAbierto {
   /** ¿`lugar` trae la calle? Los informes que vienen de un aviso guardan solo la comuna (parte 2b, 06-dic-2026). */
   conCalle?: boolean;
   precioUF: number | null;
+  /** A3 (parte 4, 07-dic-2026): el precio publicado hoy, solo si las cifras salen de otro (el informe). Lo dice la comparación. */
+  publicadoUF?: number | null;
   /** Para comparar con la tarjeta de un depto que no tiene abierto (parte 3): lo que su pantalla también dice. */
   dormitorios?: number | null;
   m2?: number | null;
@@ -80,6 +83,8 @@ export interface DeptoAbierto {
   siguiente?: SiguienteFranco | null;
   /** De dónde salen las cifras en Mis deptos (parte 3): del informe de la persona, de los datos fijos o de la ficha sola. */
   fuente?: "informe" | "datos_fijos" | "ficha";
+  /** PARTE 4 (ofertar.ts): la frase del capítulo III o el rango de su oferta en Invierte con Franco; null = no se pudo armar. */
+  oferta?: OfertaDepto | null;
 }
 
 export interface TarjetaPublica {
@@ -201,13 +206,14 @@ export function deptoDelInforme(x: {
 }
 
 /** EL DEPTO DESDE MIS DEPTOS CON SU INFORME (parte 3, decisión de Fabrizio): las cifras de la corrida del informe —las mismas que la
- *  página, que también las toma de ahí (informe-del-depto-servidor.ts)—, con la clave y las reglas de Mis deptos. */
+ *  página, que también las toma de ahí (informe-del-depto-servidor.ts)—, con la clave y las reglas de Mis deptos. A3 (parte 4): el precio
+ *  es el del informe, el mismo de las cifras y de la simulación; el publicado de hoy va aparte, para decirlo si cambió. */
 export function deptoDeMisDeptosConInforme(x: {
   avisoId: string; analisisId: string; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string; conCalle: boolean;
   loQueVe: readonly string[]; publicadoUF: number | null;
 }): DeptoAbierto {
   const d = deptoDelInforme({ analisisId: x.analisisId, avisoId: x.avisoId, results: x.results, input: x.input, veredicto: x.veredicto, lugar: x.lugar, conCalle: x.conCalle, loQueVe: x.loQueVe, publicacion: null, firmado: true, invertir: null });
-  return { ...d, clave: `aviso:${x.avisoId}`, pantalla: "mis_deptos", precioUF: x.publicadoUF ?? d.precioUF, score: x.veredicto === "COMPRAR" ? d.score : null, publicacion: null, firmado: true, invertir: null, fuente: "informe" };
+  return { ...d, clave: `aviso:${x.avisoId}`, pantalla: "mis_deptos", publicadoUF: x.publicadoUF, score: x.veredicto === "COMPRAR" ? d.score : null, publicacion: null, firmado: true, invertir: null, fuente: "informe" };
 }
 
 /** EL DEPTO DESDE MIS DEPTOS (pantalla B): las cuatro cifras de su ficha tal cual; lo demás, del motor con sus datos fijos (o nada). */

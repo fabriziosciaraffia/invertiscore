@@ -21,17 +21,17 @@ import { waitUntil } from "@vercel/functions";
 import { huellaPerfil, perfilDeConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
-import { refDeptoValida } from "@/lib/franco-conversa/depto/depto-abierto";
+import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
 import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
-import { decidirEnDepto, FUERA_COMPLETO, temaDepto, vaAlLectorSim, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, SIN_DEPTO, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 import { perfilTope } from "@/lib/franco-conversa/base/decidir";
-import { nombraOtro, nombresParaElegir, resolverOtro } from "@/lib/franco-conversa/depto/comparar";
+import { elegirOtro, etiquetaOtro, nombraOtro, refierePar } from "@/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
-import { controlesDudaDepto, DUDA_DEPTO_ERROR, DUDA_DEPTO_SIN_RESPUESTA, DUDA_DEPTO_TOPE, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
+import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_SIN_RESPUESTA, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -114,7 +114,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "no-disponible" }, { status: 503 });
     }
     if (!depto) {
-      const vacia = { partes: ev.tipo === "dice" ? [{ p: "depto" as const, d: { texto: FUERA_COMPLETO } }] : [], opciones: [], acciones: [], campo: null, nada: ev.tipo !== "dice", modelo: false, clasificacion: null, sugerencias: [] };
+      const vacia = { partes: ev.tipo === "dice" ? [{ p: "depto" as const, d: { texto: SIN_DEPTO } }] : [], opciones: [], acciones: [], campo: null, nada: ev.tipo !== "dice", modelo: false, clasificacion: null, sugerencias: [] };
       return NextResponse.json({ ...armarRespuesta({ estado, decision: vacia, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: [] } satisfies RespuestaConversar);
     }
     const motorSim = motor as MotorSim | null;
@@ -124,24 +124,41 @@ export async function POST(request: Request) {
     }
     const fila = await perfilFila;
     // OTRO DEPTO (parte 3): a cuál se refiere y, si es suyo, abierto con la misma verificación de dueño; si no, solo su tarjeta.
+    // PARTE 4 (07-dic-2026): un botón de «¿Con cuál?» lleva al depto que la conversación guardó para él (A1); «los dos», «entre estos» o
+    // «cuál» tras una comparación, al par que acaba de comparar (A2). Lo demás, entre sus abiertos y los que vio, con botones.
     let otro: CtxDepto["otro"] = null;
     let otroAbierto: DeptoVerificado | null = null;
-    if (ev.tipo === "dice" && depto.tipo === "abierto" && (nombraOtro(ev.texto) || temaDepto(ev.texto) === "comparar")) {
+    const quien = user ? { id: user.id, email: user.email ?? null } : null;
+    const abrirOtro = async (ref: RefDepto) => {
+      const o = await datosDelDepto(admin, quien, ref, { universo: base.universo, ufValue: base.uf });
+      otro = o ? { tipo: "uno", depto: o } : { tipo: "ninguno" };
+      if (o && o.tipo === "abierto" && esVerificado(o)) otroAbierto = o;
+    };
+    const refDeClave = (k: string): RefDepto | null => { const m = /^(analisis|aviso):([0-9a-f-]{36})$/i.exec(k); return m ? refDeptoValida({ [m[1].toLowerCase()]: m[2] }) : null; };
+    const cmpPrev = estado.deptoCmp?.clave === depto.clave ? estado.deptoCmp : null;
+    const parPrev = estado.deptoPar?.clave === depto.clave ? estado.deptoPar : null;
+    if (depto.tipo === "abierto") {
       try {
-        const cands = await candidatosOtro(admin, user?.id ?? null, estado, base.universo);
-        const res0 = resolverOtro(ev.texto, { avisoId: depto.avisoId, clave: depto.clave }, cands);
-        if (res0.tipo === "uno") {
-          const o = await datosDelDepto(admin, user ? { id: user.id, email: user.email ?? null } : null, res0.c.ref, { universo: base.universo, ufValue: base.uf });
-          otro = o ? { tipo: "uno", depto: o } : { tipo: "ninguno" };
-          if (o && o.tipo === "abierto" && esVerificado(o)) otroAbierto = o;
-        } else if (res0.tipo === "varios") otro = { tipo: "varios", nombres: nombresParaElegir(res0.cs) };
-        else otro = { tipo: "ninguno" };
+        const boton = ev.tipo === "toca" ? /^dep_cmp_(\d)$/.exec(ev.id) : null;
+        const refBoton = boton && cmpPrev ? refDeClave(cmpPrev.otros[Number(boton[1])] ?? "") : null;
+        const refPar = ev.tipo === "dice" && parPrev && refierePar(ev.texto) ? refDeClave(parPrev.otro) : null;
+        if (refBoton) await abrirOtro(refBoton);
+        else if (refPar) await abrirOtro(refPar);
+        else if (ev.tipo === "dice" && (nombraOtro(ev.texto) || temaDepto(ev.texto) === "comparar" || (!!cmpPrev?.pideOtro && temaDepto(ev.texto) == null))) {
+          const cands = await candidatosOtro(admin, user?.id ?? null, estado, base.universo);
+          const el = elegirOtro(ev.texto, { avisoId: depto.avisoId, clave: depto.clave }, cands, { botones: !!cmpPrev, pideOtro: !!cmpPrev?.pideOtro });
+          if (el.tipo === "uno") await abrirOtro(el.c.ref);
+          else if (el.tipo === "botones") otro = { tipo: "botones", texto: el.texto, otro: el.otro, opciones: el.cs.map((c) => ({ clave: "analisis" in c.ref ? `analisis:${c.ref.analisis}` : `aviso:${c.ref.aviso}`, texto: etiquetaOtro(c) })) };
+          else otro = { tipo: "ninguno" };
+        }
       } catch (e) {
         captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "otro-depto", userId: user?.id ?? null });
       }
     }
     const huellaAntesDepto = huellaPerfil(perfilDeConversacion(estado));
     const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(fila), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos: lecturaSim?.pedidos ?? null, otro });
+    // G2 (parte 4): el depto donde quedó la conversación, para «¿Seguimos con el de …?» al volver al mapa (una vez).
+    if (depto.tipo === "abierto") r.estado.vueltaDepto = vueltaDe(depto, r.estado, estado.vueltaDepto ?? null);
     // CON SESIÓN: lo que dio en el depto («¿Me alcanza?» o «Sí, cámbialo» tras simular el pie o el plazo) va al perfil con las reglas de
     // siempre. Lo simulado que no se guardó no toca el perfil (no está en `perfil`: vive en `simDepto`).
     if (user) {
@@ -164,9 +181,12 @@ export async function POST(request: Request) {
         perfil: { rentaCLP: perfil.rentaCLP ?? null, pieUF: perfil.pieUF ?? null, edad: perfil.edad ?? null, topeUF: r.estado.tope?.uf ?? null } });
       const corteD = new AbortController();
       const relojD = setTimeout(() => corteD.abort(), LIMITE_DUDA_MS);
+      // C7 (parte 4): «la decisión es tuya» solo si la persona le pidió decidir por ella, y una vez en la conversación.
+      const decidirOk = pideDecidir(r.duda.pregunta) && !r.estado.decisionDicha;
       try {
         const res = await contestarDuda({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: r.duda.pregunta, signal: corteD.signal,
-          plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable), sinRespuesta: DUDA_DEPTO_SIN_RESPUESTA });
+          plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: DUDA_DEPTO_SIN_RESPUESTA });
+        if (res.respuesta && DECISION_TUYA.test(res.respuesta)) r.estado.decisionDicha = true;
         await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: `depto:${res.clave}`, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? r.duda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
         return NextResponse.json(conTexto(res.respuesta || DUDA_DEPTO_SIN_RESPUESTA));
       } catch (e) {
