@@ -68,6 +68,44 @@ Ver «Parte 4b · el panel» abajo: el panel ya no reserva todo su ancho en cual
   fecha no dice dónde va a aparecer. Quedan para el visto bueno de Fabrizio. Arreglado: «Rinde 6,6  %» con doble espacio (espacio duro de
   `pctCifra`), con prueba en rojo en §10.5.
 
+## Parte 4b · ronda final (frases, el tope con preaprobación y dos detalles)
+Las frases nuevas, exactas (`src/lib/franco-conversa/depto/dudas-codigo.ts`, `DUDA_COPY`, salvo donde se dice otro archivo):
+- **A1 «¿Me conviene comprarlo?»** lo responde el código: «El informe dice COMPRAR, con 85 de 100.» y después «A favor pesa X; en contra,
+  Y.» (o «Lo que más pesa a favor es X.» / «Lo que más pesa en contra es Y.» si falta uno). No va al modelo, así que no puede abrir
+  negando. `ABRE_NEGANDO` caza además «No decido por ti», «No decido yo» y «No decido por usted».
+- **«¿Bajarán las tasas?»** (y los arriendos o los precios): «Eso no lo sé: nadie sabe hoy si las tasas van a subir o bajar.» + «Lo que sí
+  puedo es simular otra tasa y decirte cuánto cambia lo que te queda al mes.» (sin motor, lo que sí puede decir de ese depto).
+- **A2 lo que pesa en contra** dice contra qué se compara (`depto-abierto.ts`): «cuánto sube de valor: en la comuna, 2,9 % al año, bajo el
+  3 % que el informe supone para los próximos años» (ejemplo del tier; la cifra es la proyección del propio informe, `refPct`).
+- **A3 dos preguntas en un mensaje**: las dos, en orden, cada una con su respuesta; si una no tiene dato, lo dice y responde la otra.
+- **A4 después de comparar**: «cuál», «los dos», «ambos» y «cada uno» se refieren al par (`refiereAlPar`, también en la ruta). El dato que
+  no existe: «Eso no lo tengo para ninguno de los dos: no sé qué tan rápido se arrienda cada uno.» + «Sí puedo compararte en cuánto se
+  arrienda, cuánto rinde o cuánto te queda al mes en cada uno.» El dato de los dos, sin repetir la tarjeta: «Este rinde X al año; el de
+  N, Y.», «Con este te quedan X al mes; con el de N, pones Y de tu bolsillo.», etc. Al aclarar sin pedir un dato: «Ya te los puse lado a
+  lado. Dime qué quieres comparar: en cuánto se arrienda, cuánto rinde o cuánto te queda al mes.»
+- **A5 la segunda vez que pide que Franco decida** (una frase, una cifra como mucho, y de qué depende):
+  COMPRAR poniendo plata: «En simple: el arriendo paga casi todo y tú pones $X al mes, así que depende de si puedes poner eso todos los
+  meses sin que te apriete.» · COMPRAR con sobra: «En simple: el arriendo paga el crédito y los gastos, así que depende sobre todo de que
+  tengas la plata para partir.» · AJUSTA SUPUESTOS: «En simple: con lo que supone el informe los números no cierran solos, así que depende
+  de que consigas un mejor precio o pongas más pie.» · BUSCAR OTRA: «En simple: los números de este no te favorecen, así que depende de que
+  el precio baje bastante.»
+- **A6 «Sí puedo decirte…»** descuenta lo que ya respondió en ese depto (también en la frase fija de la duda: «Para eso no tengo una
+  respuesta firme.» + lo que queda). Si ya dijo todo: «Puedes preguntarme otra cosa de este depto, o seguir mirando en el mapa.»
+- **A7 la visita sin fecha**, firmado: «La visita la coordino yo: cuando tenga fecha y hora, te aparece en «Lo que sigue», en esta página.»
+  (desde el informe: «…, en la página de tu depto.») con el botón «Ver «Lo que sigue»». Sin firmar: «Las visitas las coordino yo cuando
+  inviertes conmigo: con la orden firmada, la fecha te aparece en «Lo que sigue» de tu depto.»
+- **A8 el riesgo sin nada en contra**: «No veo nada en contra que pese más que el resto.» (antes, «El análisis no marca…»).
+- **B el tope con preaprobación**: ver el punto 7 de `merge-franco-en-el-depto.md` (cambia algo fuera del modo lista).
+- **C9** la cabeza del depto sin fotos (punto 8 del documento de merge). **C10** la matriz ya no marca en rojo tocar la propuesta, guardar
+  ni deshacer en el depto sin informe ni datos: ahí Franco no simula y la celda dice «no aplica».
+- Todo en el tier FRANCO-DEPTO §11 (`franco-depto-p4b.ts`): 26 de 26 mutaciones en rojo (una por cada pieza de A1 a A8, B y C9).
+- **En vivo, solo A1, A2, A4 y A5** (`qa-depto/p4b/dudas-vivo.ts`, sin commitear), Sonnet con la llave de pruebas por el contador:
+  **US$ 0,0629 de US$ 0,10**, 9 preguntas, 3 al modelo. «¿Me conviene comprarlo?», «¿Bajarán las tasas?», la segunda vez que pide decidir,
+  «¿Cuál se arrienda más rápido?» y «¿Y cuánto rinde cada uno?» las contesta el código. Al modelo: «Decide tú por mí, ¿lo compro?» (no abre
+  negando; dice qué pesa a favor y en contra y de qué depende, en el segundo intento), «¿Qué tiene de malo este depto?» (lo que pones al mes,
+  con contra qué: el arriendo no alcanza a cubrir el dividendo más los gastos) y «¿Cuál me recomiendas de los dos?» (las cifras de los dos
+  y de qué depende, sin elegir). Un detalle de redacción: «con un punto más de tasa serían −$186.485» (el signo dentro de la frase).
+
 ## Lo que no quedó o no se verificó
 - Deshacer una tasa que no existía antes la borra de la conversación (vuelve a la del motor).
 - «Sí, cámbialo» crea la fila de `inv_perfiles` si no había; «Deshacer» devuelve el valor, pero la fila queda (con los valores por defecto

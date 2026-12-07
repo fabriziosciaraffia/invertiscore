@@ -55,12 +55,39 @@ condicionan el merge.
    comparación, y la vuelta al depto en el mapa. Todo detrás del modo lista, porque solo los habilitados conversan.
 6. **El contador de gasto** (`scripts/eval/gasto/gasto.mjs`): reserva la caché ya escrita de la corrida a precio de lectura. Es tooling
    de las pruebas; no corre en producción.
+7. **⚠ EL TOPE CON PREAPROBACIÓN (ronda final de la parte 4b) CAMBIA ALGO FUERA DEL MODO LISTA.** No depende de la asesoría ni de la
+   barra: lo ve todo el que tenga una preaprobación vigente, en Invierte (hoy en lista) y en Mi perfil.
+   - **Qué estaba mal:** con una preaprobación y un pie escrito, `hastaCuanto` (`src/lib/invierte-v2/perfil.ts`) tomaba el «Sí, tengo
+     el pie» como «el pie alcanza para lo que el banco aprobó» y devolvía monto ÷ 0,8, sin mirar cuánto pie había. Con UF 5.000
+     aprobadas y UF 796 de pie daba **UF 6.250**, cuando el pie solo alcanza para **UF 3.330** (796 ÷ 23,88 %, el pie más los gastos).
+   - **Qué cambia:** con pie escrito, el tope es el menor entre lo que alcanza el pie y lo que alcanza el crédito aprobado más el pie
+     ((pie + monto) ÷ 1,0388). «Sí» **sin** pie escrito (la pregunta de Invierte «¿Tienes ese pie?» → «Sí») sigue siendo monto ÷ 0,8.
+     `topeConAprobada` (`puente-perfil.ts`) redondea hacia abajo a la decena, igual que el mapa.
+   - **Dónde se ve:** la base de Invierte (`capacidadBase`, ya leía la aprobada), **Mi perfil** (`mi-perfil-servidor.ts`, que ahora lee la
+     preaprobación vigente y calcula en vivo en vez de mostrar el `tope_uf` guardado) y el resultado de Invierte al aprobar el documento
+     (`hastaCuanto`). El chat y el mapa ya daban 3.330 en el caso de Fabrizio.
+   - **A quién le cambia el número (leído en producción el 07-dic, solo lectura):** de todos los perfiles, **uno solo** tiene una
+     preaprobación vigente, y es de una cuenta de prueba (`d8c34e34-…`, `prueba = true`): 6.250 → 3.330. **Cero perfiles de personas
+     reales cambian.** No se escribe nada en la base: el `tope_uf` guardado de esa cuenta sigue en 6.250 hasta su próximo guardado, y
+     Mi perfil y la base ya no lo leen cuando hay una aprobada vigente.
+   - **Límite conocido:** el mapa (`capacidad(chips)`) y el chat cuentan con la renta, no con el monto aprobado. Coinciden con la base y
+     Mi perfil cuando lo que limita es el pie (el caso de Fabrizio). Si lo que limitara fuera el crédito aprobado, podrían diferir.
+   - Lo fijan FRANCO-DEPTO §11.9, INVIERTE-V2-E2 (la aprobada con «si» y pie escrito) y PUENTE-PERFIL 1.2 (el redondeo a la decena).
+8. **La cabeza de la página del depto sin fotos** (`invierte-v2.css` y `barra-depto.css`). Una foto que todavía busca una imagen que
+   cargue queda escondida (`data-buscando`) pero seguía contando como foto: la grilla guardaba su columna de 300 px y, a 1920, la
+   información quedaba en 300 px con seis cifras cortadas. Las reglas «sin fotos» cuentan ahora solo las fotos visibles. Toca también el
+   depto elegido del resultado de Invierte (`.iv2-res-nuevo .iv2-res-elegido`). **No depende del modo lista de la asesoría**: lo ve
+   todo el que entra a Mis deptos o al resultado de Invierte (hoy en lista). Lo fija FRANCO-DEPTO §11.10.
+9. **Las frases de la ronda final** (A1-A8): `dudas-codigo.ts` (nuevo), `responder.ts`, `comparar.ts`, `depto-abierto.ts`,
+   `prompt-duda-depto.ts` y la ruta de la conversación. Todo detrás del modo lista. El estado de la conversación suma tres campos
+   opcionales (`deptoPar.tarjeta`, `temasDichos`, `decidirPedido`), validados en `conversar.ts`; un estado guardado sin ellos sigue
+   siendo válido.
 
 ## 5. Cómo se vuelve atrás
 De lo más rápido a lo más lento:
 1. **Sacar la barra sin deploy**: `config.asesoria_modo = 'apagada'` desde /admin/asesoria (tarda como mucho 60 s). Desaparecen la barra
-   y el chat del mapa para los 12 dispositivos. **No deshace el punto 1 de la sección 4** (Mis deptos con la corrida del informe): ese
-   depende de Invierte, no de la asesoría.
+   y el chat del mapa para los 12 dispositivos. **No deshace los puntos 1, 7 y 8 de la sección 4** (Mis deptos con la corrida del
+   informe, el tope con preaprobación y la cabeza sin fotos): esos dependen de Invierte y de Mi perfil, no de la asesoría.
 2. **Volver al deployment anterior en Vercel** (promover el de **ee317a40**): instantáneo, no toca git, y deshace también la sección 4.
 3. **Revertir en git**: un `git revert` del rango en una rama, con su push a master avisado antes.
 La rama no escribe en la base salvo el perfil de la conversación (`inv_perfiles`, ya en master) cuando la persona dice «Sí, cámbialo»:
