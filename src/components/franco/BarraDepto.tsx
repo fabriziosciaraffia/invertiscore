@@ -20,6 +20,7 @@ import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "./TarjetaSimulacion";
 import { TarjetaComparacion } from "./TarjetaComparacion";
+import { MarcaF } from "@/components/chrome/MarcaF";
 import "./barra-depto.css";
 
 export const BARRA_DEPTO_COPY = {
@@ -27,14 +28,41 @@ export const BARRA_DEPTO_COPY = {
   abrir: "Ver la conversación",
   cerrar: "Cerrar",
   campo: "Escríbele a Franco sobre este depto",
+  titulo: "Franco",
 } as const;
 
 /** La acción fija de abajo de la página (los detalles abiertos desde Invierte): la barra va encima de ella y la página reserva su alto. */
 export const SELECTOR_ACCION_FIJA = ".iv2-det-accion";
 /** El aviso de cookies: la barra va encima de él mientras está (el aviso ya reserva su propio espacio al pie). */
 export const SELECTOR_AVISO_COOKIES = '[data-cookies="aviso"]';
-/** La cabecera del sitio (HeaderFranco): en el computador el panel parte debajo. */
+/** La cabecera del sitio (HeaderFranco, 64 px): en el computador el panel parte debajo (a 128 px, como en el mapa) y no se corre. */
 export const SELECTOR_CABECERA = "header.hf";
+/** PANEL DEL COMPUTADOR (parte 4b, 07-dic-2026, corrección de Fabrizio): el mismo del mapa (asesoria.css › .as-fab y .as-hoja ≥ 768 px).
+ *  Cerrado, el botón redondo de 56 px a 16 px de la esquina; abierto, el panel de 400 px de ancho que va de 128 px arriba a 16 px abajo, con
+ *  el hilo con scroll adentro: no crece ni se achica con la respuesta. Si el panel queda sobre el contenido, se corre el contenido
+ *  (`--fd-correr`); la cabecera sigue de borde a borde. */
+export const PANEL_COMPU = { desde: 768, ancho: 400, arriba: 128, margen: 16, boton: 56 } as const;
+/** Lo que se mira para saber si el panel abierto queda sobre el contenido (fuera de la cabecera y de la barra). */
+const SELECTOR_CONTENIDO = "a, button, input, p, h1, h2, h3, h4, li, td, img, svg";
+
+/** Cuánto se corre el contenido con el panel abierto: el ancho del panel con sus márgenes si algo del contenido queda debajo; si no, 0. */
+/** Lo que se corre: en cada nivel de la cabecera hasta el body, sus hermanos (sin scripts ni lo fijo, ni la barra ni el botón). Sin
+ *  cabecera, los hijos del body. */
+export function contenidoACorrer(cabecera: Element | null, body: HTMLElement): HTMLElement[] {
+  const fuera = new Set(["SCRIPT", "STYLE", "LINK", "NOSCRIPT", "TEMPLATE", "NEXT-ROUTE-ANNOUNCER"]);
+  const sirve = (x: Element): x is HTMLElement => x instanceof HTMLElement && !fuera.has(x.tagName) && !x.matches(".fd-barra, .fd-fab") && getComputedStyle(x).position !== "fixed";
+  if (!cabecera || !body.contains(cabecera)) return Array.from(body.children).filter(sirve);
+  const out: HTMLElement[] = [];
+  for (let e: Element = cabecera; e !== body && e.parentElement; e = e.parentElement) {
+    for (const h of Array.from(e.parentElement.children)) if (h !== e && sirve(h)) out.push(h);
+  }
+  return out;
+}
+
+export function correrContenido(anchoVentana: number, bordesDerechos: readonly number[]): number {
+  const izq = anchoVentana - PANEL_COMPU.margen - PANEL_COMPU.ancho;
+  return bordesDerechos.some((r) => r > izq) ? PANEL_COMPU.ancho + 2 * PANEL_COMPU.margen : 0;
+}
 
 function Flecha() {
   return (
@@ -50,6 +78,7 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
   const [abierta, setAbierta] = useState(false);
   const [lleno, setLleno] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
+  const boton = useRef<HTMLButtonElement>(null);
   const hilo = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const saludo = useRef(false);
@@ -77,8 +106,6 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
 
   // EL ESPACIO ABAJO: el alto de la barra plegada (y de la acción fija, si hay) se reserva al pie de la página.
   const [abajo, setAbajo] = useState(0);
-  // EL ESPACIO ARRIBA (parte 2b, 06-dic-2026): en el computador el panel abierto parte bajo la cabecera, sin tapar el menú ni la cuenta.
-  const [arriba, setArriba] = useState(0);
   useLayoutEffect(() => {
     const el = raiz.current;
     if (!el) return;
@@ -90,9 +117,9 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
       for (const x of [accion, cookies]) if (x && !vistos.has(x)) { vistos.add(x); ro.observe(x); }
       const a = accion?.offsetHeight ?? 0;
       setAbajo(a + (cookies?.offsetHeight ?? 0));
-      const cab = document.querySelector<HTMLElement>(SELECTOR_CABECERA);
-      setArriba(cab ? Math.max(0, Math.round(cab.getBoundingClientRect().bottom)) : 0);
-      if (!abierta) document.documentElement.style.setProperty("--fd-reserva", `${el.offsetHeight + a + 12}px`);
+      // Plegada en el teléfono, la barra; cerrada en el computador, el botón redondo (con su margen de abajo).
+      const alto = Math.max(el.offsetHeight, boton.current?.offsetHeight ? boton.current.offsetHeight + PANEL_COMPU.margen : 0);
+      if (!abierta) document.documentElement.style.setProperty("--fd-reserva", `${alto + a + 12}px`);
     };
     medir();
     ro.observe(el);
@@ -104,11 +131,34 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
   }, [abierta]);
   useEffect(() => () => { document.body.classList.remove("fd-con-barra"); document.documentElement.style.removeProperty("--fd-reserva"); }, []);
 
-  // D11 (parte 4, 07-dic-2026): abierta en el computador, la página le reserva su ancho (body.fd-panel-abierto, barra-depto.css): el panel
-  // no tapa ningún botón principal (en Mis deptos tapaba «Pregúntale a Franco» por WhatsApp).
+  // D11 (parte 4b, 07-dic-2026): abierto en el computador, si el panel queda sobre el contenido, el contenido se corre: los hermanos de la
+  // cabecera en cada nivel hasta el body llevan `.fd-corre` (con `--fd-correr`, barra-depto.css), así la cabecera sigue de borde a borde
+  // (el contenedor del informe recorta lo que se sale, así que no se puede estirar la cabecera). Se mide sin correr nada.
   useEffect(() => {
-    document.body.classList.toggle("fd-panel-abierto", abierta);
-    return () => document.body.classList.remove("fd-panel-abierto");
+    const b = document.body;
+    const quitar = () => {
+      b.classList.remove("fd-panel-abierto"); b.style.removeProperty("--fd-correr");
+      for (const x of Array.from(document.querySelectorAll(".fd-corre"))) x.classList.remove("fd-corre");
+    };
+    if (!abierta) { quitar(); return; }
+    const medir = () => {
+      quitar();
+      if (!window.matchMedia(`(min-width: ${PANEL_COMPU.desde}px)`).matches) return;
+      const bordes: number[] = [];
+      for (const x of Array.from(document.querySelectorAll<HTMLElement>(SELECTOR_CONTENIDO))) {
+        if (x.closest(`${SELECTOR_CABECERA}, .fd-barra, .fd-fab`)) continue;
+        const r = x.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && getComputedStyle(x).position !== "fixed") bordes.push(r.right);
+      }
+      const c = correrContenido(window.innerWidth, bordes);
+      if (c > 0) {
+        b.style.setProperty("--fd-correr", `${c}px`); b.classList.add("fd-panel-abierto");
+        for (const x of contenidoACorrer(document.querySelector(SELECTOR_CABECERA), b)) x.classList.add("fd-corre");
+      }
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => { window.removeEventListener("resize", medir); quitar(); };
   }, [abierta]);
 
   // Plegar: Escape o tocar afuera.
@@ -160,11 +210,22 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
   const sugerencias = cv.revelando ? [] : cv.sugerencias.slice(0, abierta ? 3 : 1);
   const enlaces = cv.revelando ? [] : cv.enlaces ?? [];
   const opciones = cv.revelando ? [] : cv.opciones.filter((o) => o.id.startsWith("sim_") || o.id.startsWith("dep_"));
+  // A3 (parte 4b): las opciones para ELEGIR un depto («¿Con cuál?») van todas iguales, de borde, una por línea: destacar una parece
+  // recomendación. Las demás (Sí, cámbialo / Era solo una prueba) siguen con la principal primero.
+  const eleccion = opciones.length > 0 && opciones.every((o) => o.id.startsWith("dep_cmp_"));
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
-    <div ref={raiz} className="fd-barra" data-abierta={abierta ? "1" : undefined} role="region" aria-label={BARRA_DEPTO_COPY.region} data-franco-depto="barra" style={{ ["--fd-abajo" as string]: `${abajo}px`, ["--fd-arriba" as string]: `${arriba}px` }}>
+    <>
+    {!abierta && (
+      <button ref={boton} type="button" className="fd-fab" onClick={() => setAbierta(true)} aria-label={BARRA_DEPTO_COPY.abrir} data-franco-depto="boton" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
+        <MarcaF tamano={28} color="#FFFFFF" />
+      </button>
+    )}
+    <div ref={raiz} className="fd-barra" data-abierta={abierta ? "1" : undefined} role="region" aria-label={BARRA_DEPTO_COPY.region} data-franco-depto="barra" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
       <div className="fd-cab">
+        <span className="fd-quien" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
+        <p className="fd-quien fd-quien-n">{BARRA_DEPTO_COPY.titulo}</p>
         <button type="button" className="fd-marca" onClick={() => setAbierta((a) => !a)} aria-expanded={abierta} aria-label={abierta ? BARRA_DEPTO_COPY.cerrar : BARRA_DEPTO_COPY.abrir} data-franco-depto="marca">
           f<span aria-hidden="true">.</span>
         </button>
@@ -204,9 +265,9 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
         </div>
       )}
       {opciones.length > 0 && (
-        <div className="fd-opciones" data-franco-depto="opciones">
+        <div className="fd-opciones" data-franco-depto="opciones" data-eleccion={eleccion ? "1" : undefined}>
           {opciones.map((o, i) => (
-            <button key={o.id} type="button" className={i === 0 ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
+            <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
           ))}
         </div>
       )}
@@ -225,6 +286,7 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
         <button type="button" className="fd-enviar" data-lleno={lleno ? "1" : undefined} disabled={!lleno || cv.enviando} aria-label={CONVERSA_COPY.enviar} data-franco-depto="enviar" onClick={() => mandar(campo.current?.value ?? "")}>↑</button>
       </div>}
     </div>
+    </>
   );
 }
 

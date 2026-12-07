@@ -65,18 +65,58 @@ button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
 .fd-monto-campo { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; background: transparent; padding: 0 8px; font: inherit; font-size: 16px; color: #0F0F0F; outline: none; }
 .fd-abc { flex: none; min-width: 44px; height: 40px; border: 0; border-radius: 20px; background: transparent; color: #5B6472; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 
-/* En el computador: un panel flotante a la derecha, del ancho del de la conversación del mapa. */
-@media (min-width: 1024px) {
-  .fd-barra { left: auto; right: 24px; bottom: calc(var(--fd-abajo, 0px) + 24px); width: 380px; max-height: calc(100dvh - var(--fd-abajo, 0px) - var(--fd-arriba, 0px) - 48px); border-radius: 22px; box-shadow: 0 8px 32px rgba(20, 24, 31, 0.22); padding-bottom: 14px; }
+/* A3 (parte 4b, 07-dic-2026): las opciones para elegir un depto («¿Con cuál?») van todas iguales, de borde, una por línea, sin ninguna
+   destacada: destacar una parece recomendación. El texto largo se parte a la izquierda, dentro de su botón. */
+.fd-opciones[data-eleccion] { flex-direction: column; flex-wrap: nowrap; }
+.fd-eleccion { width: 100%; min-height: 44px; padding: 10px 18px; border-radius: 22px; text-align: left; line-height: 20px; white-space: normal; overflow-wrap: anywhere; background: #FFFFFF; color: #14181F; }
+
+/* La marca y el nombre de la cabecera del panel: solo en el computador (en el teléfono, la «f.» que pliega y abre). */
+.fd-quien { display: none; }
+.fd-quien-n { margin: 0; font-size: 16px; font-weight: 700; }
+
+/* EL BOTÓN DE FRANCO (parte 4b): solo en el computador y con el panel cerrado; el mismo del mapa (asesoria.css › .as-fab). */
+.fd-fab { display: none; }
+
+/* EN EL COMPUTADOR (parte 4b, 07-dic-2026, corrección de Fabrizio): el MISMO panel lateral del mapa (asesoria.css › .as-hoja ≥ 768 px).
+   Cerrado: solo el botón redondo de 56 px a 16 px de la esquina, que no tapa nada (la página reserva su alto abajo). Abierto: 400 px de
+   ancho, de 128 px arriba a 16 px abajo, con el hilo con scroll adentro: no crece ni se achica según la respuesta. Lo fija el tier
+   FRANCO-DEPTO §10 (PANEL_COMPU en BarraDepto.tsx). */
+@media (min-width: 768px) {
+  .fd-fab { position: fixed; z-index: 40; right: 16px; bottom: calc(16px + var(--fd-abajo, 0px)); width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: #141414; box-shadow: 0 8px 20px rgba(20, 20, 20, 0.3); cursor: pointer; }
+  .fd-fab:focus-visible { outline: 2px solid #0F0F0F; outline-offset: 3px; }
+  .fd-barra:not([data-abierta]) { display: none; }
+  .fd-barra { left: auto; right: 16px; top: 128px; bottom: calc(16px + var(--fd-abajo, 0px)); width: 400px; height: auto; max-height: none; border-radius: 20px; box-shadow: 0 12px 32px rgba(20, 20, 20, 0.2); padding: 0 16px 12px; gap: 10px; overflow: hidden; }
+  .fd-barra[data-abierta] .fd-hilo { flex: 1 1 auto; max-height: none; padding-top: 4px; }
+  /* Como el hilo del mapa (.as-hilo): los mensajes se apoyan abajo, junto al campo. */
+  .fd-barra[data-abierta] .fd-hilo > :first-child { margin-top: auto; }
+  .fd-barra[data-abierta] .fd-hilo > * { flex-shrink: 0; }
+  .fd-cab { margin: 0 -16px; padding: 12px 12px 10px 16px; border-bottom: 1px solid #DDDDE1; }
+  .fd-quien { display: inline-flex; align-items: center; }
+  .fd-marca { display: none; }
 }
-/* D11 (parte 4, 07-dic-2026): abierta en el computador, la página le reserva su ancho (380 px + 24 de margen + 24 de aire): el panel no
-   tapa ningún botón principal (en Mis deptos tapaba «Pregúntale a Franco»). Plegada, la página usa todo el ancho. */
-@media (min-width: 1024px) {
-  body.fd-panel-abierto { padding-right: 428px; box-sizing: border-box; }
-}
-/* Notebooks bajos (1280 × 610, 1.210 × 615): la tarjeta de la comparación (~290 px) no cabía en el hilo y quedaba cortada abajo
-   (revisión visual del 06-dic-2026). Menos margen y sugerencias de 32 px (con mouse; el mínimo de 44 px es del celular). */
-@media (min-width: 1024px) and (max-height: 720px) {
-  .fd-barra { bottom: calc(var(--fd-abajo, 0px) + 12px); max-height: calc(100dvh - var(--fd-abajo, 0px) - var(--fd-arriba, 0px) - 24px); }
+/* Notebooks bajos (1280 × 610, 1.210 × 615): con mouse, las sugerencias bajan a 32 px para dejarle alto al hilo (el mínimo de 44 px es del
+   celular). La tarjeta que no cabe se lee bajando dentro del hilo. */
+@media (min-width: 768px) and (max-height: 720px) {
   .fd-sugerencia { min-height: 32px; }
+}
+/* D11 (parte 4b): con el panel abierto, si queda sobre el contenido, se corre el contenido (`--fd-correr`, lo mide BarraDepto): los
+   hermanos de la cabecera llevan `.fd-corre`; la cabecera no, y sigue de borde a borde. */
+@media (min-width: 768px) {
+  body.fd-panel-abierto .fd-corre { padding-right: var(--fd-correr, 0px) !important; box-sizing: border-box; }
+}
+
+/* Parte 4b: con el panel abierto en un notebook, la página del depto de Invierte con Franco (Mis deptos) queda en ~750 px, menos que el
+   ancho para el que está hecho su tablero de computador (que se decide por la ventana, no por su espacio). Solo entonces, y solo aquí: la
+   cabeza en dos filas (el depto arriba; fotos y mapa abajo), las dos columnas una debajo de la otra y el camino con los textos partidos.
+   Cerrado, o a 1500 px o más (cabe entero), nada cambia. */
+@media (min-width: 768px) and (max-width: 1499px) {
+  body.fd-panel-abierto .fd-corre .iv2-dp-tablero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cab" "cam" "izq" "der"; }
+  body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-cabeza,
+  body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-cabeza:not(:has(.iv2-fotos)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-info { grid-column: 1 / -1; grid-row: 1; }
+  body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-cabeza:not(:has(.iv2-dp-fotos:not([data-buscando]) img)) .iv2-dp-mapa-fila { grid-column: 1 / -1; }
+  body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-mapa-img { min-height: 128px; }
+  body.fd-panel-abierto .fd-corre .iv2-dp-paso-t, body.fd-panel-abierto .fd-corre .iv2-dp-paso-s { white-space: normal; }
+  body.fd-panel-abierto .fd-corre .iv2-dp-paso-txt { flex: 0 1 auto; min-width: 0; }
+  body.fd-panel-abierto .fd-corre .iv2-dp-paso:not(:last-child)::after { min-width: 6px; margin: 0 6px; }
 }
