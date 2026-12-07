@@ -112,7 +112,7 @@ button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
 @media (min-width: 768px) and (max-width: 1499px) {
   body.fd-panel-abierto .fd-corre .iv2-dp-tablero { grid-template-columns: minmax(0, 1fr); grid-template-areas: "cab" "cam" "izq" "der"; }
   body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-cabeza,
-  body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-cabeza:not(:has(.iv2-fotos)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-cabeza:not(:has(.iv2-fotos:not([data-buscando]))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-info { grid-column: 1 / -1; grid-row: 1; }
   body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-cabeza:not(:has(.iv2-dp-fotos:not([data-buscando]) img)) .iv2-dp-mapa-fila { grid-column: 1 / -1; }
   body.fd-panel-abierto .fd-corre .iv2-dp-tablero .iv2-dp-mapa-img { min-height: 128px; }

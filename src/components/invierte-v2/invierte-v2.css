@@ -637,7 +637,7 @@
   .iv2-res-nuevo .iv2-res-der { gap: 14px; }
   .iv2-res-nuevo .iv2-res-elegido { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; padding: 16px; }
   .iv2-res-nuevo .iv2-res-elegido[data-marcado] { padding: 15.5px; }
-  .iv2-res-nuevo .iv2-res-elegido:not(:has(.iv2-fotos)) { grid-template-columns: minmax(0, 1fr); }
+  .iv2-res-nuevo .iv2-res-elegido:not(:has(.iv2-fotos:not([data-buscando]))) { grid-template-columns: minmax(0, 1fr); }
   .iv2-res-nuevo .iv2-res-elegido .iv2-fotos { height: 250px; }
   .iv2-res-nuevo .iv2-res-nombre { font-size: 18px; }
   .iv2-res-nuevo .iv2-res-alts-t { font-size: 16px; }
@@ -836,7 +836,9 @@
 @media (min-width: 1024px) {
   .iv2-dp { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 40px; align-items: start; padding-top: 24px; }
   .iv2-dp-cabeza { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; }
-  .iv2-dp-cabeza:not(:has(.iv2-fotos)) { grid-template-columns: minmax(0, 1fr); }
+  /* Parte 4b de Franco en el depto (07-dic-2026): una foto que todavía busca una que cargue está escondida (data-buscando) y no cuenta como
+     foto; si contara, la información caía en la columna de 300 px y las cifras se cortaban (1920 px, Mis deptos). */
+  .iv2-dp-cabeza:not(:has(.iv2-fotos:not([data-buscando]))) { grid-template-columns: minmax(0, 1fr); }
   .iv2-dp-fotos { height: 210px; }
   .iv2-dp-t { font-size: 20px; }
   .iv2-dp-noavanza { padding-top: 24px; }
@@ -1103,7 +1105,7 @@
   .iv2-dp-tablero > .iv2-dp-der { grid-area: der; }
   .iv2-dp-tablero .iv2-dp-bajo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .iv2-dp-tablero .iv2-dp-cabeza { grid-area: cab; display: grid; grid-template-columns: 300px minmax(0, 1fr) 260px; gap: 20px; align-items: stretch; }
-  .iv2-dp-tablero .iv2-dp-cabeza:not(:has(.iv2-fotos)) { grid-template-columns: minmax(0, 1fr) 260px; }
+  .iv2-dp-tablero .iv2-dp-cabeza:not(:has(.iv2-fotos:not([data-buscando]))) { grid-template-columns: minmax(0, 1fr) 260px; }
   .iv2-dp-tablero .iv2-dp-fotos { height: 128px; }
   .iv2-dp-tablero .iv2-dp-info { justify-content: center; gap: 12px; }
   .iv2-dp-tablero .iv2-dp-t { font-size: 24px; }
