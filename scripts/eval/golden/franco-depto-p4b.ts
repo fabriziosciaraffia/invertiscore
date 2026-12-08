@@ -217,10 +217,12 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     else {
       const conSob = (pct: number, queda: number, adverso: string) => ({ ...d0, num: { ...d0.num, queda }, expl: { ...d0.expl!, comuna: "Ñuñoa", sobreprecio: { pct, universo: "usados" as const }, adverso } }) as DeptoAbierto;
       const r78 = frRiesgo(conSob(78, 50_000, "sobreprecio")) ?? "";
-      if (!r78.startsWith("Que el metro cuadrado está 78 % más caro que la mediana de los deptos usados de Ñuñoa.") || /parecidos de la zona/.test(r78)) F(`11.8 · con el m² 78 % sobre la mediana, el riesgo no lo dice contra su comuna («${r78}»)`);
-      if (!(frRiesgo(conSob(SOBREPRECIO_GATE_UMBRAL_PCT + 1, 50_000, "flujo")) ?? "").startsWith("Que el metro cuadrado")) F("11.8 · justo sobre el umbral, el riesgo no es el precio");
+      // ⚠ ACTA (08-dic-2026, Fabrizio): la frase del 78 % queda «Que está 78 % sobre lo normal en la comuna, comparando el precio por metro
+      // cuadrado. Si tienes que vender pronto, puedes recuperar menos de lo que pagaste.» Nunca «parecidos» para esa cifra.
+      if (r78 !== "Que está 78 % sobre lo normal en la comuna, comparando el precio por metro cuadrado. Si tienes que vender pronto, puedes recuperar menos de lo que pagaste." || /parecidos/.test(r78)) F(`11.8 · con el m² 78 % sobre la mediana, el riesgo no dice la frase aprobada («${r78}»)`);
+      if (!(frRiesgo(conSob(SOBREPRECIO_GATE_UMBRAL_PCT + 1, 50_000, "flujo")) ?? "").startsWith("Que está ")) F("11.8 · justo sobre el umbral, el riesgo no es el precio");
       if (!(frRiesgo(conSob(SOBREPRECIO_GATE_UMBRAL_PCT - 1, 50_000, "sobreprecio")) ?? "").startsWith("No veo un riesgo grande en este")) F("11.8 · bajo el umbral y quedando plata, el riesgo no es menor");
-      if (!(frRiesgo(conSob(50, -30_000, "sobreprecio")) ?? "").startsWith("Que el metro cuadrado")) F("11.8 · caro y poniendo plata, con el precio como lo más decisivo, no dice el precio");
+      if (!(frRiesgo(conSob(50, -30_000, "sobreprecio")) ?? "").startsWith("Que está ")) F("11.8 · caro y poniendo plata, con el precio como lo más decisivo, no dice el precio");
       if (!(frRiesgo(conSob(50, -30_000, "flujo")) ?? "").startsWith("Que pones $30.000 todos los meses.")) F("11.8 · caro y poniendo plata, con el flujo como lo más decisivo, no dice lo que pone");
     }
   }

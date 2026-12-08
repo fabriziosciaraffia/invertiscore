@@ -417,7 +417,9 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     if (!vaAlLectorSim({ tipo: "dice", texto: "¿y si pongo 30 % de pie?" }) || !vaAlLectorSim({ tipo: "dice", texto: "qué pasa si me rebajan un poco" })) F("7.4 · una frase escrita que pide simular no llega al lector");
     if (!/const escritaDepto = !!process\.env\.ANTHROPIC_API_KEY && vaAlLectorSim\(ev\);/.test(ruta)) F("7.4 · la ruta no decide el lector de la simulación con vaAlLectorSim");
     if (!/escritaDepto \? topeCosto\(admin, sesion\)/.test(ruta) || !/\(await pasaLectorSim\)\) \{\s*lecturaSim = await leerSimulacion\(/.test(ruta)) F("7.4 · el lector de la simulación no está detrás del tope de costo");
-    if (!/if \(lecturaSim\) await anotarPregunta\(admin, \{[^}]*paso: "lector", fila: `sim:\$\{lecturaSim\.motivo\}`[^}]*costo_usd/.test(ruta)) F("7.4 · el costo del lector de la simulación no se anota en el contador");
+    // ⚠ ACTA (08-dic-2026, F): el costo se anota por `anotar`, que suma el costo del turno y llama a anotarPregunta(admin, …).
+    if (!/const anotar = \(f: Parameters<typeof anotarPregunta>\[1\]\) => \{ costoTurno \+= [^}]*return anotarPregunta\(admin, f\); \};/.test(ruta)) F("7.4 · `anotar` no llama al contador");
+    if (!/if \(lecturaSim\) await anotar\(\{[^}]*paso: "lector", fila: `sim:\$\{lecturaSim\.motivo\}`[^}]*costo_usd/.test(ruta)) F("7.4 · el costo del lector de la simulación no se anota en el contador");
     const lector = leer("src/lib/franco-conversa/depto/lector-sim.ts");
     if (!/maxRetries: 0/.test(lector) || !/PLAZO_LECTOR_MS/.test(lector)) F("7.4 · el lector de la simulación reintenta o no tiene plazo");
     for (const f of ["simular.ts", "prompt-sim.ts", "motor-sim.ts", "responder.ts"]) if (/@anthropic-ai|messages\.create/.test(leer(`src/lib/franco-conversa/depto/${f}`))) F(`7.4 · depto/${f} llama al modelo (solo lector-sim.ts puede)`);

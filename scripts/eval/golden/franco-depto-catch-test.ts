@@ -37,6 +37,7 @@ import { runFrancoDeptoSim } from "./franco-depto-sim";
 import { runFrancoDeptoP3 } from "./franco-depto-p3";
 import { runFrancoDeptoP4 } from "./franco-depto-p4";
 import { runFrancoDeptoP4b } from "./franco-depto-p4b";
+import { runFrancoDeptoP5 } from "./franco-depto-p5";
 import { runFrancoDeptoRediseno } from "./franco-depto-rediseno";
 import { calleDe, datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
@@ -152,7 +153,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const desv = m.hallazgoSobreprecio?.valor.desviacionPct ?? null;
       const pone = flujo < 0, caro = desv != null && desv > 10;
       const caso = pone && caro ? (null as string | null) : pone ? "pone" : caro ? "caro" : "menor";
-      const okR = caso === null ? /^Que (pones|el metro cuadrado)/.test(tr.texto) : caso === "pone" ? tr.texto.startsWith(`Que pones ${pesos(flujo)} todos los meses.`) : caso === "caro" ? tr.texto.startsWith(`Que el metro cuadrado está ${Math.round(desv!)} % más caro que la mediana de los deptos`) : tr.texto.startsWith("No veo un riesgo grande en este");
+      const okR = caso === null ? /^Que (pones|está \d)/.test(tr.texto) : caso === "pone" ? tr.texto.startsWith(`Que pones ${pesos(flujo)} todos los meses.`) : caso === "caro" ? tr.texto.startsWith(`Que está ${Math.round(desv!)} % sobre lo normal en la comuna, comparando el precio por metro cuadrado.`) : tr.texto.startsWith("No veo un riesgo grande en este");
       if (!okR) F(`1 · [${s.key}] el riesgo no es el del caso (${caso ?? "pone y caro"}) («${tr.texto}»)`);
       if (/parecidos de la zona/.test(tr.texto)) F(`1 · [${s.key}] el riesgo compara contra «los parecidos de la zona», que no es lo que mide el motor («${tr.texto}»)`);
       const tp = turno(e, d, `¿Por qué dice ${d.veredicto}?`); e = tp.e; todos.push(tp.texto);
@@ -344,7 +345,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       || !/const res = await contestarDuda\(\{ cliente: new Anthropic\([^]*?reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto\(variable, \{ decidir: decidirOk \}\), sinRespuesta: sinRespuestaDuda\(depto, r\.estado\) \}\);/.test(bloque)) F("4 · el modo depto llama al modelo por otro lado que el lector de la simulación y la duda del depto");
     {
       const iTope = bloque.indexOf("pasaDuda = (await topePreguntas(admin, { sesion, ip: huella.ip })) && (await topeCosto(admin, sesion));"), iDuda = bloque.indexOf("await contestarDuda(");
-      if (iTope < 0 || iDuda < 0 || iTope > iDuda || !/if \(!pasaDuda\) return NextResponse\.json\(conTexto\(DUDA_DEPTO_TOPE\)\);/.test(bloque)) F("4 · la duda del depto no está detrás del tope por dispositivo y del tope de costo del mapa");
+      // ⚠ ACTA (08-dic-2026, F · Franco recuerda): cada respuesta sale por `listo`, que la guarda y la devuelve (NextResponse.json adentro).
+      if (iTope < 0 || iDuda < 0 || iTope > iDuda || !/if \(!pasaDuda\) return listo\(conTexto\(DUDA_DEPTO_TOPE\)\);/.test(bloque)) F("4 · la duda del depto no está detrás del tope por dispositivo y del tope de costo del mapa");
     }
     for (const f of ["depto-abierto.ts", "responder.ts", "datos-servidor.ts", "barra-servidor.ts", "simular.ts", "motor-sim.ts", "prompt-sim.ts", "comparar.ts", "siguiente.ts", "verificado.ts", "prompt-duda-depto.ts", "otro-servidor.ts"]) {
       const src = leer(`src/lib/franco-conversa/depto/${f}`);
@@ -358,6 +360,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     // §9 (parte 4): las nueve correcciones, ofertar y la vuelta al mapa, en franco-depto-p4.ts.
     todos.push(...(await runFrancoDeptoP4(F)));
     todos.push(...(await runFrancoDeptoP4b(F)));
+    await runFrancoDeptoP5(F);
     // §12 (rediseño, 08-dic-2026): el círculo, la hoja y la bienvenida, en franco-depto-rediseno.ts.
     todos.push(...(await runFrancoDeptoRediseno(F)));
     for (const t of [...todos, BIENVENIDA_COPY.abierto, BIENVENIDA_COPY.firmado]) {
