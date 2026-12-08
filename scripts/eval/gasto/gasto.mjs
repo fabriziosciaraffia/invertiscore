@@ -77,11 +77,13 @@ export const MINUTOS_CACHE_TIBIA = 4;
  * primera (~US$ 0,053, con 16.620 tokens a precio de escritura) aunque la segunda en adelante costara ~US$ 0,005, y una corrida de ocho
  * dudas que cabía holgada en US$ 0,10 se cortaba a la tercera.
  */
-export function costoMaximo(params, tokensTibios = 0) {
+/** `tokensExactos`: la entrada contada por la API (`messages.countTokens`, gratis), para llamadas con fotos: el base64 de una foto son
+ *  cientos de miles de caracteres y la estimación por caracteres reservaría dólares por lo que cuesta centavos (08-dic-2026). */
+export function costoMaximo(params, tokensTibios = 0, tokensExactos = null) {
   const p = precioDe(params.model);
   if (!(params.max_tokens > 0)) throw new Error("gasto: la llamada no trae max_tokens; sin él no hay costo máximo que reservar.");
   const entrada = JSON.stringify({ system: params.system ?? null, messages: params.messages ?? [], tools: params.tools ?? null });
-  const tokensEntrada = Math.ceil(entrada.length / CARACTERES_POR_TOKEN_RESERVA);
+  const tokensEntrada = Number.isInteger(tokensExactos) && tokensExactos > 0 ? tokensExactos : Math.ceil(entrada.length / CARACTERES_POR_TOKEN_RESERVA);
   const conCache = entrada.includes("cache_control");
   const tibios = conCache ? Math.min(Math.max(0, tokensTibios), tokensEntrada) : 0;
   const precioEntrada = conCache ? p.w : p.in;
@@ -157,8 +159,8 @@ export function abrirCorrida({ nombre, topeUSD }) {
 }
 
 let secuencia = 0;
-function reservar(corrida, etiqueta, params, intento) {
-  const max = redondo(costoMaximo(params, tibiosDe(corrida, params.model)));
+function reservar(corrida, etiqueta, params, intento, tokensExactos = null) {
+  const max = redondo(costoMaximo(params, tibiosDe(corrida, params.model), tokensExactos));
   return conCandado(() => {
     const dia = diaDe();
     const enCorrida = totalCorrida(corrida.id);
@@ -189,10 +191,12 @@ function reintentable(e) {
  * Llama al modelo con reserva, anotación y tope. `cliente` es el de `clientePruebas()` (o uno simulado en las pruebas).
  * Con `stream: true` usa `messages.stream(...).finalMessage()`.
  */
-export async function llamar({ cliente, corrida, etiqueta, params, intentos = 3, stream = false, pausaMs = 1500 }) {
+export async function llamar({ cliente, corrida, etiqueta, params, intentos = 3, stream = false, pausaMs = 1500, contarEntrada = false }) {
   precioDe(params.model);
+  // Con `contarEntrada`, la entrada se cuenta con la API antes de reservar (gratis; sin `output_config` ni `max_tokens`, que no van ahí).
+  const exactos = contarEntrada ? (await cliente.messages.countTokens({ model: params.model, system: params.system, messages: params.messages, ...(params.tools ? { tools: params.tools } : {}) })).input_tokens : null;
   for (let intento = 1; ; intento++) {
-    const { id, max } = reservar(corrida, etiqueta, params, intento);
+    const { id, max } = reservar(corrida, etiqueta, params, intento, exactos);
     try {
       const opciones = { maxRetries: 0 };
       const resp = stream ? await cliente.messages.stream(params, opciones).finalMessage() : await cliente.messages.create(params, opciones);

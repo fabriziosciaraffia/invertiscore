@@ -157,6 +157,28 @@ export async function runGastoTopeTier(): Promise<{ hard: number }> {
       if (Math.abs((ru[0] ?? 0) - rs[0]) > 1e-6) F("5 · la caché de una corrida abarata la reserva de OTRA corrida");
     }
 
+    // 6. Llamadas con fotos (08-dic-2026, la revisión «Lo que ve Franco»): con `contarEntrada`, la entrada se cuenta con la API (gratis)
+    // antes de reservar. Sin eso, el base64 de una foto (cientos de miles de caracteres) reservaría dólares por una llamada de centavos.
+    {
+      const foto = "A".repeat(400_000);
+      const pf = (): Params => ({ model: SONNET, max_tokens: 1000, messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: foto } }, { type: "text", text: "lee" }] }] } as unknown as Params);
+      const porCaracteres = costoMaximo(pf());
+      const exacta = costoMaximo(pf(), 0, 1_600);
+      if (Math.abs(exacta - (1_600 * 2 + 1000 * 10) / 1e6) > 1e-9) F(`6 · con la entrada contada, la reserva no usa ese conteo (${exacta})`);
+      if (!(porCaracteres > 0.3)) F(`6 · el fixture no ejercita la foto: por caracteres reserva solo ${porCaracteres}`);
+      const contadas: unknown[] = [];
+      const cf = { messages: { create: async () => ({ usage }), countTokens: async (q: unknown) => { contadas.push(q); return { input_tokens: 1_600 }; } } };
+      const cF = abrirCorrida({ nombre: "F", topeUSD: 0.05 });
+      try { await llamar({ cliente: cf as never, corrida: cF, etiqueta: "foto", params: pf(), contarEntrada: true }); } catch (e) { F(`6 · con la entrada contada, una llamada de centavos no cupo en US$ 0,05: ${String(e).slice(0, 90)}`); }
+      if (contadas.length !== 1) F(`6 · contarEntrada no le preguntó a la API (${contadas.length} conteos)`);
+      const rf = lineasLog().filter((x) => x.tipo === "reserva" && x.corrida === cF.id).map((x) => x.usd ?? 0);
+      if (rf.length !== 1 || Math.abs(rf[0] - exacta) > 1e-6) F(`6 · la reserva no es la de la entrada contada (${rf.join(", ")} vs ${exacta})`);
+      const cG = abrirCorrida({ nombre: "G", topeUSD: 0.05 });
+      let corto = false;
+      try { await llamar({ cliente: cf as never, corrida: cG, etiqueta: "foto-sin-contar", params: pf() }); } catch (e) { corto = e instanceof TopeExcedido; }
+      if (!corto) F("6 · sin contarEntrada, la llamada con foto no se reserva por caracteres (el conteo se volvió el de siempre)");
+    }
+
     // La llave: sin la de pruebas no hay cliente, aunque exista la de producción; y la misma llave en las dos se rechaza.
     delete process.env.ANTHROPIC_API_KEY_PRUEBAS;
     process.env.ANTHROPIC_API_KEY = "sk-prod-falsa";
