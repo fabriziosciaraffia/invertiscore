@@ -19,6 +19,21 @@ async function datosOsm(): Promise<LugaresOsm> {
   return osmCache;
 }
 
+/** H (rediseño de Franco en el depto, 08-dic-2026): el metro más cercano y el barrio o la avenida de UN aviso, por separado (la tarjeta
+ *  dice uno solo). Solo lee: si el aviso no tiene su lugar guardado, lo calcula sin guardarlo. null sin coordenadas. */
+export async function cercaDeAviso(admin: SupabaseClient, id: string): Promise<{ metro: { nombre: string; m: number } | null; barrio: string | null; avenida: string | null } | null> {
+  const [punto, guardado] = await Promise.all([
+    admin.from("scraped_properties").select("lat, lng").eq("id", id).maybeSingle(),
+    admin.from("aviso_lugar").select("barrio, avenida").eq("aviso_id", id).maybeSingle(),
+  ]);
+  const p = punto.data as { lat: number | null; lng: number | null } | null;
+  if (!p || p.lat == null || p.lng == null) return null;
+  const lat = Number(p.lat), lng = Number(p.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const g = (guardado.data as LugarGuardado | null) ?? lugarDePunto(lat, lng, await datosOsm());
+  return { metro: metroCercano(lat, lng), barrio: g.barrio ?? null, avenida: g.avenida ?? null };
+}
+
 /** Lo que dice la tarjeta de cada aviso debajo de la comuna (null: sin lugar). */
 export async function lugaresDeAvisos(admin: SupabaseClient, ids: string[]): Promise<Record<string, string | null>> {
   const unicos = Array.from(new Set(ids)).slice(0, MAX_LUGARES_POR_PEDIDO);

@@ -13,8 +13,8 @@ import type { AnalisisInput, FullAnalysisResult, Veredicto } from "@/lib/types";
 import { COLUMNAS_INFORME, resultadosDelInforme, type FilaInforme } from "@/lib/analysis/resultados-del-informe";
 import { readVeredicto } from "@/lib/results-helpers";
 import { recomputeResultsForLegacy } from "@/lib/analysis/recompute-results-for-legacy";
-import { avisoDelInforme, publicacionDelInforme } from "@/lib/guia/publicacion-portada";
-import { sinEnlaceAlPortal } from "@/lib/invierte-v2/portal-servidor";
+import { avisoDelInforme } from "@/lib/guia/publicacion-portada";
+import { cercaDeAviso } from "@/lib/explorar/lugar-servidor";
 import { leerLecturas } from "@/lib/invierte-v2/lectura-franco-servidor";
 import { leerUbicaciones, numerosDe } from "@/lib/invierte-v2/depto-servidor";
 import { fichasDe } from "@/lib/invierte-v2/ficha-depto-servidor";
@@ -94,9 +94,8 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     if (!results?.metrics) return null;
     const input = fila.input_data as AnalisisInput;
     const veredicto = (readVeredicto(results) || null) as Veredicto | null;
-    const [publicacion, sinPortal, lecturas, invierte] = await Promise.all([
-      publicacionDelInforme(admin, fila.input_data),
-      sinEnlaceAlPortal(admin, quien.id),
+    const [cerca, lecturas, invierte] = await Promise.all([
+      cercaDe(admin, avisoId),
       avisoId ? leerLecturas(admin, [avisoId]) : Promise.resolve({} as Awaited<ReturnType<typeof leerLecturas>>),
       // La misma franja que el informe (informe-ltr.tsx): «Invertir con Franco» y si ya está en Mis deptos.
       invierteDelInforme(admin, { inputData: fila.input_data, analysisId: fila.id, veredicto: veredicto ?? "", score: results.score ?? null, userId: quien.id })
@@ -105,7 +104,6 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const args = {
       analisisId: fila.id, avisoId, veredicto, lugar: lugarDe(input.direccion, fila.comuna ?? input.comuna), conCalle: !!calleDe(input.direccion, fila.comuna ?? input.comuna),
       loQueVe: avisoId ? lecturas[avisoId]?.corta ?? [] : [],
-      publicacion: !sinPortal && publicacion && !publicacion.despublicado ? publicacion.url : null,
       firmado: !!invierte?.enMisDeptos || (!!avisoId && abiertos.avisos.has(avisoId) && (await enMisDeptos(admin, quien.id, avisoId))),
       invertir: invierte?.flujoV2 ?? null,
     };
@@ -116,7 +114,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     // Ofertar (parte 4): quien invierte con Franco, el rango de su oferta; si no, la frase del capítulo III de este informe.
     const delInforme = ofertaSegura(() => ofertaDelInforme(results, input, ufFrozen ?? o.ufValue));
     const oferta = args.firmado && avisoId ? await rangoDelDepto(admin, quien.id, avisoId) : delInforme;
-    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta, limiteInforme: limiteDe(delInforme) });
+    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), cerca, comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta, limiteInforme: limiteDe(delInforme) });
   }
 
   // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
@@ -135,15 +133,15 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
   const comunaMis = ficha.comuna ?? datos.comuna ?? null;
   // CON SU INFORME (parte 3, decisión de Fabrizio, 06-dic-2026): Mis deptos usa la corrida del informe de la persona para ese aviso, para
   // Franco y para la página (depto-pagina-servidor.ts), y las dos pantallas dicen lo mismo. Antes, sin datos fijos, Mis deptos no simulaba.
-  const [inf, siguiente, oferta] = await Promise.all([informeDelDepto(admin, quien.id, avisoId, o.ufValue).catch(() => null), siguienteFranco(admin, quien.id, avisoId), rangoDelDepto(admin, quien.id, avisoId)]);
+  const [inf, siguiente, oferta, cerca] = await Promise.all([informeDelDepto(admin, quien.id, avisoId, o.ufValue).catch(() => null), siguienteFranco(admin, quien.id, avisoId), rangoDelDepto(admin, quien.id, avisoId), cercaDe(admin, avisoId)]);
   if (inf) {
     const lugarI = lugarDe(dirMis0, comunaMis);
     const conCalleI = !!calleDe(dirMis0, comunaMis);
     const cifrasPagina = cifrasConInforme(ficha.cifras, inf.results);
     const veredictoI = (readVeredicto(inf.results) || null) as Veredicto | null;
-    const argsI = { analisisId: inf.analisisId, avisoId, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicacion: null, firmado: true, invertir: null };
+    const argsI = { analisisId: inf.analisisId, avisoId, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], firmado: true, invertir: null };
     if (o.alMotor) o.alMotor(motorDelInforme({ input: inf.input, results: inf.results, ufFrozen: inf.ufFrozen, medianaComuna: inf.medianaComuna, asOf: inf.asOf, args: argsI }));
-    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), comuna: comunaMis, siguiente, oferta, limiteInforme: limiteDe(ofertaSegura(() => ofertaDelInforme(inf.results, inf.input, inf.ufFrozen ?? o.ufValue))) });
+    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), cerca, comuna: comunaMis, siguiente, oferta, limiteInforme: limiteDe(ofertaSegura(() => ofertaDelInforme(inf.results, inf.input, inf.ufFrozen ?? o.ufValue))) });
   }
   const motor = u?.analisis?.motor;
   let corrida: { results: FullAnalysisResult; input: AnalisisInput } | null = null;
@@ -161,7 +159,13 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
   return sellarVerificado({ ...deptoDeMisDeptos({
     avisoId, cifras: ficha.cifras, veredicto: (datos.veredicto ?? null) as Veredicto | null, score: datos.score ?? null,
     lugar, conCalle, loQueVe: ficha.lectura?.corta ?? [], motor: corrida, dormitorios: datos.dormitorios ?? null, m2: datos.m2 ?? null,
-  }), comuna: comunaMis, siguiente, oferta });
+  }), cerca, comuna: comunaMis, siguiente, oferta });
+}
+
+/** H (rediseño 08-dic-2026): el metro y el sector del aviso, para «¿Dónde queda?» sin enlace. Un informe sin aviso (traído de afuera) no
+ *  tiene punto: queda con la calle o la comuna. */
+async function cercaDe(admin: SupabaseClient, avisoId: string | null) {
+  return avisoId ? cercaDeAviso(admin, avisoId).catch(() => null) : null;
 }
 
 /** OFERTAR (parte 4): el rango de su oferta, la última ronda, tal como su página (solo leyendo; no lo calcula si no existe). */

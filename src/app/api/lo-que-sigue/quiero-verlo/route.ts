@@ -9,6 +9,7 @@ import { chequearPublicacion } from "@/lib/guia/publicacion";
 import { almacenPublicacion, bajarFicha } from "@/lib/guia/ficha-servidor";
 import { claveEdificio } from "@/lib/guia/ficha-anio";
 import { datosDeInformeDeAviso, mandarAvisoUnaVez } from "@/lib/guia/quiero-verlo";
+import { sinEnlaceDelInforme } from "@/lib/guia/publicacion-portada";
 import { nombreReal } from "@/lib/welcome";
 import { waitUntil } from "@vercel/functions";
 import { EVENTOS_META, idQuieroVerlo } from "@/lib/meta/ids";
@@ -48,6 +49,8 @@ export async function POST(request: Request) {
     // Renta larga y, desde el 15-oct-2026, renta corta («Analizar este» del semanal): quiero-verlo.ts › datosDeInformeDeAviso.
     const d = an ? datosDeInformeDeAviso(an) : null;
     if (!an || an.user_id !== user.id || !d) return NextResponse.json({ error: "informe" }, { status: 403 });
+    // H (08-dic-2026): el informe se compró sin el enlace; el correo tampoco lo lleva. El botón no se muestra; esto es la red.
+    if (sinEnlaceDelInforme(an.input_data)) return NextResponse.json({ error: "sin_enlace" }, { status: 403 });
     const { avisoId, veredicto, score, flujo, perfil } = d;
     const qv = await emitirEventoMeta(admin, {
       evento: EVENTOS_META.quieroVerlo,

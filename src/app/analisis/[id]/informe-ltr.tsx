@@ -22,7 +22,7 @@ import { construirAlternativaComunas } from "@/lib/alternativa-comunas";
 import { readVeredicto } from "@/lib/results-helpers";
 import { AppFooter } from "@/components/chrome/AppFooter";
 import { emitirVistaInforme } from "@/lib/meta/vista-informe";
-import { publicacionDelInforme } from "@/lib/guia/publicacion-portada";
+import { publicacionDelInforme, sinEnlaceDelInforme } from "@/lib/guia/publicacion-portada";
 import { revisionDelInforme } from "@/lib/franco-conversa/depto/revision-compra-servidor";
 import { RevisionInforme } from "@/components/franco/RevisionInforme";
 import { invierteDelInforme } from "@/lib/invierte/invierte-servidor";
@@ -237,7 +237,8 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
   const revision = isOwner && !isDemo && !modoDemo && !demo && !modoInvierte && user
     ? await revisionDelInforme(createServiceClient(), { avisoId: avisoInforme, analysisId: analisis.id, userId: user.id })
     : null;
-  const sinPortal = await sinEnlaceAlPortal(createServiceClient(), user?.id);
+  // H (08-dic-2026): un informe comprado sin el enlace tampoco lo manda por correo (publicacion-portada.ts › sinEnlaceDelInforme).
+  const sinPortal = sinEnlaceDelInforme(inputDataRaw) || await sinEnlaceAlPortal(createServiceClient(), user?.id);
   const publicacion = sinPortal ? null : invierte && publicacionAviso ? { ...publicacionAviso, enFranja: true } : publicacionAviso;
   const alternativaComunas = veredictoInforme !== "COMPRAR" && inputDataRaw
     ? construirAlternativaComunas({ input: inputDataRaw, ufClp: ufFrozen, asOf: asOfFrozen })

@@ -33,6 +33,8 @@ export const claveDeRef = (r: RefDepto): string => ("analisis" in r ? `analisis:
 /** Una fila del desglose de gastos del mes, ya con su cifra como la dibuja la pantalla. */
 export interface GastoMes { k: string; v: string; n: number }
 
+export interface CercaDepto { metro: { nombre: string; m: number } | null; barrio: string | null; avenida: string | null }
+
 export interface DeptoAbierto {
   tipo: "abierto";
   /** «analisis:<id>» o «aviso:<id>»: la pantalla donde está abierto. */
@@ -71,8 +73,9 @@ export interface DeptoAbierto {
   enContra: string | null;
   /** Las líneas cortas de «Lo que ve Franco» (lecturas_franco), tal como están guardadas. */
   loQueVe: string[];
-  /** El enlace a la publicación, solo si se le puede mostrar a esta persona (portal-servidor.ts › sinEnlaceAlPortal). */
-  publicacion: string | null;
+  /** H (rediseño 08-dic-2026): dónde queda, sin enlace. El metro más cercano (a menos de 1 km) y el barrio o la avenida del punto del
+   *  aviso (los de la tarjeta del mapa, lugar.ts). Franco no entrega la publicación: la conversación no lleva su enlace. */
+  cerca?: CercaDepto | null;
   /** Ya está en Mis deptos (la orden firmada lo eligió). */
   firmado: boolean;
   /** «Invertir con Franco» para este depto (la franja del informe): la URL del contacto; null si no aplica. */
@@ -250,7 +253,7 @@ function delMotor(results: FullAnalysisResult, input: AnalisisInput) {
 /** EL DEPTO DESDE EL INFORME (pantalla A). */
 export function deptoDelInforme(x: {
   analisisId: string; avisoId: string | null; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string;
-  loQueVe: readonly string[]; publicacion: string | null; firmado: boolean; invertir: string | null; conCalle?: boolean;
+  loQueVe: readonly string[]; firmado: boolean; invertir: string | null; conCalle?: boolean;
 }): DeptoAbierto {
   const { m, d, filas, total, partir } = delMotor(x.results, x.input);
   const h = frasesDeHallazgos(m, (n) => pctInforme(n).replace(/%$/, " %"));
@@ -269,7 +272,7 @@ export function deptoDelInforme(x: {
       gastos: filas.length ? { total: pesosInforme(total), filas } : null,
     },
     num: { arriendo: m?.ingresoMensual ?? null, dividendo: d.dividendo > 0 ? d.dividendo : null, queda, rindePct: m?.rentabilidadBruta ?? null, partir: partir?.n ?? null, gastosTotal: filas.length ? total : null },
-    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: x.publicacion, firmado: x.firmado, invertir: x.firmado ? null : x.invertir,
+    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], firmado: x.firmado, invertir: x.firmado ? null : x.invertir,
     expl: explDelMotor(x.results, x.input),
   };
 }
@@ -281,8 +284,8 @@ export function deptoDeMisDeptosConInforme(x: {
   avisoId: string; analisisId: string; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string; conCalle: boolean;
   loQueVe: readonly string[]; publicadoUF: number | null;
 }): DeptoAbierto {
-  const d = deptoDelInforme({ analisisId: x.analisisId, avisoId: x.avisoId, results: x.results, input: x.input, veredicto: x.veredicto, lugar: x.lugar, conCalle: x.conCalle, loQueVe: x.loQueVe, publicacion: null, firmado: true, invertir: null });
-  return { ...d, clave: `aviso:${x.avisoId}`, pantalla: "mis_deptos", publicadoUF: x.publicadoUF, score: x.veredicto === "COMPRAR" ? d.score : null, publicacion: null, firmado: true, invertir: null, fuente: "informe" };
+  const d = deptoDelInforme({ analisisId: x.analisisId, avisoId: x.avisoId, results: x.results, input: x.input, veredicto: x.veredicto, lugar: x.lugar, conCalle: x.conCalle, loQueVe: x.loQueVe, firmado: true, invertir: null });
+  return { ...d, clave: `aviso:${x.avisoId}`, pantalla: "mis_deptos", publicadoUF: x.publicadoUF, score: x.veredicto === "COMPRAR" ? d.score : null, firmado: true, invertir: null, fuente: "informe" };
 }
 
 /** EL DEPTO DESDE MIS DEPTOS (pantalla B): las cuatro cifras de su ficha tal cual; lo demás, del motor con sus datos fijos (o nada). */
@@ -307,7 +310,7 @@ export function deptoDeMisDeptos(x: {
       gastos: mo && mo.filas.length ? { total: pesosInforme(mo.total), filas: mo.filas } : null,
     },
     num: { arriendo: c.arriendoCLP, dividendo: mo && mo.d.dividendo > 0 ? mo.d.dividendo : null, queda: c.flujoCLP, rindePct: c.capRatePct, partir: mo?.partir?.n ?? null, gastosTotal: mo && mo.filas.length ? mo.total : null },
-    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: null, firmado: true, invertir: null, fuente: x.motor ? "datos_fijos" : "ficha",
+    aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], firmado: true, invertir: null, fuente: x.motor ? "datos_fijos" : "ficha",
     expl: x.motor ? explDelMotor(x.motor.results, x.motor.input) : null,
   };
 }

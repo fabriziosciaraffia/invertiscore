@@ -368,8 +368,7 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
         {enlacesVisibles.length > 0 && (
           <div className="fd-enlaces" data-franco-depto="enlaces">
             {enlacesVisibles.map((e, i) => (
-              <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}
-                {...(e.tipo === "publicacion" ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+              <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}>
                 <span>{e.texto}</span>{e.nota && <small>{e.nota}</small>}
               </a>
             ))}

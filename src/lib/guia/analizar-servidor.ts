@@ -17,6 +17,7 @@ import { claveEdificio } from "./ficha-anio";
 import { avisoDeCandidato, type CandidatoGuia, type OrigenGuia } from "./guia-servidor";
 import { distanciaM, type Combinacion } from "./seleccion";
 import { edadConocida, type EdadEdificio, type SupuestaPor } from "./edad-edificio";
+import { COMPRAS_SIN_ENLACE } from "./publicacion-portada";
 
 export type OrigenAntiguedad = "ficha" | "supuesta" | "nuevo";
 /** La edad con que se analiza: los años (null = 25 supuestos), de dónde salió, el año y su fuente, o por qué se supuso. */
@@ -120,7 +121,8 @@ export async function cuerpoDelAviso(
     respuestasDeAviso(a, combo.piePct, o.tasa, arriendo.monto, { plazo: combo.plazoAnios, tasaMercado: cfg.tasa }),
     contextoDeSugerencias(arriendo, arr, vta, cfg),
   ) as unknown as AnalisisInput;
-  body.origenAviso = { avisoId: c.avisoId, antiguedad: antiguedad.origen, origenAnalysisId: o.analysisId ?? undefined, ...camposDeEdad(antiguedad) };
+  // H (08-dic-2026): sin el enlace a la publicación cuando se prenda (publicacion-portada.ts › COMPRAS_SIN_ENLACE).
+  body.origenAviso = { avisoId: c.avisoId, antiguedad: antiguedad.origen, origenAnalysisId: o.analysisId ?? undefined, ...camposDeEdad(antiguedad), ...(COMPRAS_SIN_ENLACE ? { sinEnlace: true } : {}) };
   return body;
 }
 

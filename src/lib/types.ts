@@ -119,6 +119,8 @@ export interface AnalisisInput {
   /** `desde` (14-oct-2026): de dónde se analizó el aviso —la selección semanal (o un aviso inmediato, la misma página) o
    *  la guía del pack—. El dashboard dice «Desde tu selección semanal» en vez de «SIN DIRECCIÓN». Sin él, filas anteriores. */
   origenAviso?: { avisoId: string; antiguedad: "ficha" | "supuesta" | "nuevo"; origenAnalysisId?: string; desde?: "semanal" | "guia" | "explorar";
+    /** H (rediseño de Franco en el depto, 08-dic-2026): el informe se compró sin el enlace a la publicación (publicacion-portada.ts). */
+    sinEnlace?: boolean;
     /** La tasa que eligió la persona (30-oct-2026) y la del motor en ese momento: la portada las dice. Sin ella, la de hoy. */
     tasaElegida?: number; tasaMercado?: number;
     /** EL PRECIO NEGOCIADO (02-nov-2026, «Analizar a UF 2.950» de Explorar): el informe se hizo a ese precio y lo dice la portada

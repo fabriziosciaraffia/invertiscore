@@ -38,7 +38,7 @@ export interface RespuestaConversar {
   esperaMapa: boolean;
   /** Las sugerencias de preguntas bajo el último mensaje de Franco (sugerencias.ts): hasta tres. */
   sugerencias: string[];
-  /** Franco dentro del depto (parte 1): los enlaces bajo el mensaje («Invertir con Franco», la publicación, Mis deptos, el mapa). */
+  /** Franco dentro del depto (parte 1): los enlaces bajo el mensaje («Invertir con Franco», Mis deptos, el mapa). */
   enlaces?: Array<{ tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }>;
 }
 

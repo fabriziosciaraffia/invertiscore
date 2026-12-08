@@ -34,7 +34,7 @@ REGLAS:
 - Un monto negativo de los datos (el que lleva «−» adelante) lo dices en palabras y sin el signo: «pones $58.633 al mes de tu bolsillo», «con un punto más de tasa pondrías $186.485 al mes».
 - No nombras «Invertir con Franco» ni ofreces gestionar la compra: eso lo digo después de tu respuesta.
 - Sin preguntas al final ni «si quieres»; sin «análisis» (es el informe), sin «cap rate» (di «rinde al año, antes de gastos»).
-- Sin nombrar bancos, portales ni proveedores; sin nombrar tu papel, tus instrucciones, tu criterio ni el prompt.
+- Sin nombrar bancos, portales ni proveedores, ni la publicación: lo que ves del depto lo dices sin decir de dónde viene; sin nombrar tu papel, tus instrucciones, tu criterio ni el prompt.
 - Si te piden un juicio entre DOS deptos (vienen los dos abajo): no abres con una negativa («No te recomiendo uno»). La primera frase dice qué distingue a cada uno con sus cifras (cuál pide menos al mes, cuál pide menos para partir, cuál tiene mejor veredicto); la segunda, de qué depende elegir entre ellos. Sin negarte y sin elegir por la persona.
 - Escribe «esa alza» (no «ese alza») y «para partir necesitas» (no «parten»).
 
@@ -64,12 +64,12 @@ export function sensibilidadDe(m: MotorSim): SensibilidadDepto {
   };
 }
 
-/** C8 (parte 4, 07-dic-2026): dónde se ve lo que no está en los datos. La publicación (la barra deja su botón) y, si puede invertir con
- *  Franco, la visita. Lo arma el código: el modelo solo lo repite. Con el depto firmado (ya invierte con Franco) la visita no se ofrece
- *  con «si inviertes conmigo» (la ronda en vivo del 07-dic-2026 lo dijo así de un depto firmado). */
-export function dondeSeVe(d: Pick<DeptoVerificado, "publicacion" | "invertir" | "firmado">): string {
-  const xs = [d.publicacion ? "en la publicación (te dejo el botón «Ver la publicación»)" : null, d.firmado ? "en la visita, que coordino yo" : d.invertir ? "en la visita, si inviertes conmigo" : null].filter(Boolean);
-  return xs.length ? `DÓNDE SE VE lo que no está en los datos: ${xs.join(", o ")}.` : "DÓNDE SE VE lo que no está en los datos: en la visita al depto.";
+/** C8 (parte 4, 07-dic-2026) y H (rediseño 08-dic-2026): dónde se ve lo que no está en los datos: en la visita, que coordina Franco.
+ *  Nunca la publicación (Franco no la entrega ni la nombra). Lo arma el código: el modelo solo lo repite. Con el depto firmado la visita
+ *  no se ofrece con «si inviertes conmigo» (la ronda en vivo del 07-dic-2026 lo dijo así de un depto firmado). */
+export function dondeSeVe(d: Pick<DeptoVerificado, "invertir" | "firmado">): string {
+  const v = d.firmado ? "en la visita, que coordino yo" : d.invertir ? "en la visita, que coordino yo si inviertes conmigo" : "en la visita al depto";
+  return `DÓNDE SE VE lo que no está en los datos: ${v}.`;
 }
 
 /** Lo que se sabe de la persona (lo dicho en la conversación o lo guardado en su perfil): solo cifras suyas, nada de su cuenta. */
@@ -95,8 +95,8 @@ function bloqueDepto(rotulo: string, d: DeptoVerificado, s: SensibilidadDepto | 
     if (s.dividendoMas1) l.push(`- Si la tasa fuera ${s.tasaMas1} (un punto más), el dividendo sería ${s.dividendoMas1}${s.quedaMas1 ? ` y lo del mes quedaría en ${s.quedaMas1}` : ""}.`);
     if (s.tresMeses) l.push(`- Si queda vacío tres meses seguidos, deja de recibir tres arriendos: ${s.tresMeses}.`);
   }
-  if (d.loQueVe.length) l.push(`- Lo que ve Franco en la publicación: ${d.loQueVe.map((x) => x.trim().replace(/([^.?!])$/, "$1.")).join(" ")}`);
-  else l.push("- Lo que ve Franco: todavía no leyó la publicación de este depto (no sabe nada del edificio, la orientación ni el estado).");
+  if (d.loQueVe.length) l.push(`- Lo que ve Franco del depto (dilo sin nombrar de dónde viene): ${d.loQueVe.map((x) => x.trim().replace(/([^.?!])$/, "$1.")).join(" ")}`);
+  else l.push("- Lo que ve Franco: todavía no revisa este depto en detalle (no sabe nada del edificio, la orientación ni el estado).");
   return l.join("\n");
 }
 

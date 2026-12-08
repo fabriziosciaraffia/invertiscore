@@ -81,7 +81,7 @@ export function lugarDePunto(lat: number, lng: number, osm: LugaresOsm): LugarGu
 }
 
 /** Palabras con que un nombre de OpenStreetMap ya dice qué es: no se les antepone «Sector». */
-const YA_DICE = /^(barrio|villa|población|poblacion|sector|condominio|parque|conjunto|ciudad|lomas|jardín|jardin)\b/i;
+export const YA_DICE = /^(barrio|villa|población|poblacion|sector|condominio|parque|conjunto|ciudad|lomas|jardín|jardin)\b/i;
 
 /** Lo que dice la tarjeta debajo de la comuna: el metro, el barrio o sector, o la avenida; null sin nada. */
 export function textoLugar(metro: { nombre: string } | null, guardado: LugarGuardado | null): string | null {

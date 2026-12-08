@@ -76,7 +76,7 @@ function turno(e: EstadoConversacion, ctx: CtxDepto, ev: { dice?: string; toca?:
 export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[]> {
   const todos: string[] = [];
   const AVISO = "11111111-2222-4333-8444-555555555555", ANALISIS = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-  const argsDe = (o: Partial<{ firmado: boolean; invertir: string | null }> = {}) => ({ analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", loQueVe: [], publicacion: null, firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir });
+  const argsDe = (o: Partial<{ firmado: boolean; invertir: string | null }> = {}) => ({ analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", loQueVe: [], firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir });
   /** Un depto del informe y su motor, sobre un seed (o un fixture derivado de él). */
   const montar = (input: AnalisisInput, mediana: unknown, o: Partial<{ firmado: boolean; invertir: string | null }> = {}) => {
     const results = recomputeResultsForLegacy(input, GOLDEN_UF, mediana as never, GOLDEN_ASOF) as FullAnalysisResult;

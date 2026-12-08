@@ -27,6 +27,10 @@ import { bienvenidaDepto, claveSaludo, decidirEnDepto, sinRespuestaDuda, dichosD
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { refiereAlPar } from "../../../src/lib/franco-conversa/depto/comparar";
 import { controlesDudaDepto, REGLAS_DUDA_DEPTO } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
+import { dondeQueda } from "../../../src/lib/franco-conversa/depto/responder";
+import { COMPRAS_SIN_ENLACE, publicacionDelInforme, sinEnlaceDelInforme } from "../../../src/lib/guia/publicacion-portada";
+import { AVISO_ANALIZAR } from "../../../src/lib/guia/aviso-analizar";
+import { REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
 import { DUDA_COPY, respuestaDecidirSimple, pedazos } from "../../../src/lib/franco-conversa/depto/dudas-codigo";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta } from "../../../src/lib/franco-conversa/base/conversar";
@@ -46,8 +50,8 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
   const s0 = GOLDEN_SEEDS[0];
   const in0 = s0.input as AnalisisInput;
   const r0 = recomputeResultsForLegacy(in0, GOLDEN_UF, s0.mediana as never, GOLDEN_ASOF) as FullAnalysisResult;
-  const args = (o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null }> = {}) => ({
-    analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", conCalle: false, loQueVe: [], publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion,
+  const args = (o: Partial<{ firmado: boolean; invertir: string | null }> = {}) => ({
+    analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", conCalle: false, loQueVe: [],
     firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir,
   });
   const depto = (o: Parameters<typeof args>[0] & Partial<DeptoAbierto> = {}): DeptoAbierto =>
@@ -393,6 +397,45 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     if (!/const revision = isOwner && !isDemo && !modoDemo && !demo && !modoInvierte && user/.test(inf) || !/\{revision && <RevisionInforme avisoId=\{revision\.avisoId\} fotos=\{revision\.fotos\} lectura=\{revision\.lectura\} \/>\}/.test(inf)) F("15 · el informe no dibuja la revisión solo a quien lo compró");
     if (/fetch\(|URL_LECTURA|<LoQueVeFranco /.test(ri) || !/<LoQueVeFrancoDepto avisoId=\{avisoId\} lectura=\{lectura\} \/>/.test(ri) || !/\{REVISION_COPY\.pendiente\}/.test(ri)) F("15 · la revisión del informe pide algo desde el navegador o no usa la tarjeta de Mis deptos");
     if (!/\.eq\("analysis_id", p\.analysisId\)/.test(srv)) F("15 · la revisión del informe no exige que ESTE informe sea la compra de ese aviso");
+  }
+  // ── §16 H · SIN ENLACE A LA PUBLICACIÓN; «¿DÓNDE QUEDA?» CON LA CALLE O EL SECTOR Y EL METRO (rediseño 08-dic-2026, archivo aprobado ›
+  //    «Reglas» y «¿Dónde queda? · Todos») ──
+  {
+    // La conversación no entrega la publicación: no hay enlace de ese tipo, ni en «dónde queda» ni en lo que solo se ve en el depto.
+    const resp = sinComentarios(leer("src/lib/franco-conversa/depto/responder.ts"));
+    if (/"publicacion"/.test(resp) || /Ver la publicación/.test(resp)) F("16 · la conversación todavía arma un enlace a la publicación");
+    const caseDonde = /case "donde": \{[^]*?\n    \}/.exec(resp)?.[0] ?? "";
+    if (!/dondeQueda\(d\)/.test(caseDonde) || !/respuestaVisita\(d\)/.test(caseDonde)) F("16 · «dónde queda» no dice la calle o el sector con el metro y el paso de la visita");
+    const dd = { lugar: "Ñuñoa", conCalle: false, cerca: { metro: { nombre: "Ñuble", m: 1024 }, barrio: "Villa Frei", avenida: null } };
+    if (dondeQueda(dd) !== "Queda en Villa Frei, Ñuñoa, a 1.000 m del metro Ñuble.") F(`16 · el barrio que ya dice lo que es o el redondeo del metro no calzan («${dondeQueda(dd)}»)`);
+    if (dondeQueda({ lugar: "Ñuñoa", conCalle: false, cerca: null }) !== "Queda en Ñuñoa.") F("16 · sin punto, «dónde queda» no dice la comuna");
+    // Lo que Franco le pasa al modelo: la visita, nunca la publicación; y la regla de no nombrarla.
+    const pr = sinComentarios(leer("src/lib/franco-conversa/depto/prompt-duda-depto.ts"));
+    if (/publicaci/.test(pr.replace(/ni la publicación: lo que ves del depto lo dices sin decir de dónde viene/, ""))) F("16 · el prompt de las dudas todavía nombra la publicación (su botón o su lectura)");
+    if (!/ni la publicación: lo que ves del depto lo dices sin decir de dónde viene/.test(REGLAS_DUDA_DEPTO)) F("16 · las reglas de las dudas no le piden al modelo no nombrar la publicación");
+    // El depto lleva el metro y el sector (datosDelDepto, en sus tres salidas), y ya no lee el enlace.
+    const ds = sinComentarios(leer("src/lib/franco-conversa/depto/datos-servidor.ts"));
+    if (/publicacionDelInforme|sinEnlaceAlPortal/.test(ds)) F("16 · datosDelDepto todavía lee el enlace a la publicación");
+    if ((ds.match(/sellarVerificado\(\{ \.\.\.deptoD[^]*?\}\), cerca, /g) ?? []).length !== 3) F("16 · alguna salida de datosDelDepto no lleva el metro y el sector (`cerca`)");
+    // Leer el lugar no escribe nada (ni en aviso_lugar ni en scraped_properties).
+    const ls = sinComentarios(leer("src/lib/explorar/lugar-servidor.ts"));
+    const cuerpoCerca = /export async function cercaDeAviso[^]*?\n\}/.exec(ls)?.[0] ?? "";
+    if (!cuerpoCerca || /\.(upsert|insert|update|delete)\(/.test(cuerpoCerca)) F("16 · cercaDeAviso escribe en la base (solo debe leer)");
+    if (/_blank|noopener/.test(sinComentarios(leer("src/components/franco/BarraDepto.tsx")))) F("16 · la barra todavía abre un enlace afuera (la publicación)");
+    // Las compras nuevas: la marca apaga el enlace de la portada sin tocar la base, apaga «Mandármelo por correo» y la ruta lo rechaza.
+    let tocoBase = false;
+    const espia = { from: () => { tocoBase = true; throw new Error("no debía leer"); } } as never;
+    const AV = "11111111-2222-4333-8444-555555555555";
+    if ((await publicacionDelInforme(espia, { origenAviso: { avisoId: AV, sinEnlace: true } })) !== null || tocoBase) F("16 · un informe comprado sin enlace igual busca la publicación");
+    if (!sinEnlaceDelInforme({ origenAviso: { avisoId: AV, sinEnlace: true } }) || sinEnlaceDelInforme({ origenAviso: { avisoId: AV } })) F("16 · la marca de compra sin enlace no se lee bien (o marca a los de antes)");
+    for (const f of ["src/app/analisis/[id]/informe-ltr.tsx", "src/app/analisis/renta-corta/[id]/informe-str.tsx"]) {
+      if (!/const sinPortal = sinEnlaceDelInforme\((inputDataRaw|data\.input_data)\) \|\| await sinEnlaceAlPortal\(/.test(sinComentarios(leer(f)))) F(`16 · ${f} no esconde «Mandármelo por correo» en un informe sin enlace`);
+    }
+    if (!/if \(sinEnlaceDelInforme\(an\.input_data\)\) return NextResponse\.json\(\{ error: "sin_enlace" \}, \{ status: 403 \}\);/.test(sinComentarios(leer("src/app/api/lo-que-sigue/quiero-verlo/route.ts")))) F("16 · la ruta de «Mandármelo por correo» manda el enlace de un informe comprado sin él");
+    if (!/\.\.\.\(COMPRAS_SIN_ENLACE \? \{ sinEnlace: true \} : \{\}\)/.test(sinComentarios(leer("src/lib/guia/analizar-servidor.ts")))) F("16 · la compra de un depto del mapa no lleva la marca sin enlace (cuando se prende)");
+    // No se promete lo que no se entrega: con la marca prendida, ningún texto puede seguir prometiendo el enlace.
+    const promete = [AVISO_ANALIZAR.incluye.fuerte, REGISTRO_COPY.cuerpoDepto.fuerte].some((t) => /enlace a la publicaci/.test(t));
+    if (COMPRAS_SIN_ENLACE && promete) F("16 · la compra sale sin enlace y los textos todavía lo prometen (el reclamo del 26-oct-2026)");
   }
   return dichos;
 }

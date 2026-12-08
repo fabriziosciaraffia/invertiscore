@@ -61,7 +61,7 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
   const r0 = results(0), r1 = results(1);
   const args = (o: Partial<{ avisoId: string | null; firmado: boolean; invertir: string | null; loQueVe: string[]; lugar: string; comuna: string }> = {}) => ({
     analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: o.avisoId === undefined ? AVISO : o.avisoId, lugar: o.lugar ?? "Ñuñoa", conCalle: false,
-    loQueVe: o.loQueVe ?? ["Edificio de 2012 con conserjería."], publicacion: "https://ejemplo.cl/aviso", firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir,
+    loQueVe: o.loQueVe ?? ["Edificio de 2012 con conserjería."], firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir,
   });
   const informe = (i: number, o: Parameters<typeof args>[0] = {}): DeptoAbierto => {
     const r = i === 0 ? r0 : i === 1 ? r1 : results(i);

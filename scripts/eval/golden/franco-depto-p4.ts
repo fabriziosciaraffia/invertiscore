@@ -42,8 +42,8 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
   const s0 = GOLDEN_SEEDS[0];
   const in0 = s0.input as AnalisisInput;
   const r0 = recomputeResultsForLegacy(in0, GOLDEN_UF, s0.mediana as never, GOLDEN_ASOF) as FullAnalysisResult;
-  const args = (o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null }> = {}) => ({
-    analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", conCalle: false, loQueVe: [], publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion,
+  const args = (o: Partial<{ firmado: boolean; invertir: string | null }> = {}) => ({
+    analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", conCalle: false, loQueVe: [],
     firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir,
   });
   const depto = (o: Parameters<typeof args>[0] & { oferta?: OfertaDepto | null; publicadoUF?: number; veredicto?: string; limiteInforme?: number } = {}): DeptoAbierto =>
@@ -208,16 +208,18 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     if (!DECISION_TUYA.test("la decisión es tuya") || DECISION_TUYA.test("la decisión del banco")) F("9.5 · C7 · la muletilla no se reconoce bien");
     // C8: no sabe → dónde se ve, sin cifras de relleno.
     if (!tiene(c("No lo sé, pero el dividendo es de $650.000.", "¿el edificio tiene ascensor?"), /d[oó]nde se ve/)) F("9.5 · C8 · «no lo sé» con cifras de relleno pasa");
-    if (tiene(c("No lo sé: eso se ve en la publicación.", "¿el edificio tiene ascensor?"), /d[oó]nde se ve/)) F("9.5 · C8 · «no lo sé» sin cifras se rechaza");
+    if (tiene(c("No lo sé: eso se ve en la visita.", "¿el edificio tiene ascensor?"), /d[oó]nde se ve/)) F("9.5 · C8 · «no lo sé» sin cifras se rechaza");
     const dd = depto();
     const donde = dondeSeVe(dd as never);
-    if (!/publicaci[oó]n/.test(donde)) F(`9.5 · C8 · «dónde se ve» no nombra la publicación («${donde}»)`);
-    const dF = dondeSeVe({ publicacion: null, invertir: "/invierte/x", firmado: true } as never), dI = dondeSeVe({ publicacion: null, invertir: "/invierte/x", firmado: false } as never);
+    // H (rediseño 08-dic-2026): lo que no está en los datos se ve en la visita, nunca en la publicación.
+    if (/publicaci[oó]n/.test(donde) || !/en la visita/.test(donde)) F(`9.5 · C8 · «dónde se ve» nombra la publicación o no dice la visita («${donde}»)`);
+    const dF = dondeSeVe({ invertir: "/invierte/x", firmado: true } as never), dI = dondeSeVe({ invertir: "/invierte/x", firmado: false } as never);
     if (/si inviertes conmigo/.test(dF) || !/en la visita/.test(dF) || !/si inviertes conmigo/.test(dI)) F(`9.5 · C8 · con el depto firmado le ofrece invertir para verlo en la visita («${dF}»)`);
     const ctx: CtxDepto = { depto: dd, motor: motor0 };
     const te = turno(nuevo(), ctx, { dice: "¿el edificio tiene ascensor?" });
-    if (!te.enlaces.some((x) => x.tipo === "publicacion" && x.href === dd.publicacion) || te.enlaces.some((x) => x.tipo === "invertir")) F("9.5 · C8 · lo que solo se ve en el depto no trae «Ver la publicación»");
-    if (turno(nuevo(), { depto: depto({ publicacion: null }), motor: motor0 }, { dice: "¿el edificio tiene ascensor?" }).enlaces.some((x) => x.tipo === "publicacion")) F("9.5 · C8 · sin publicación, igual ofrece el botón");
+    if (te.enlaces.length) F("9.5 · C8 · lo que solo se ve en el depto trae un botón a quien no firmó (la publicación o Invertir)");
+    const tf = turno(nuevo(), { depto: depto({ firmado: true }), motor: motor0 }, { dice: "¿el edificio tiene ascensor?" });
+    if (tf.enlaces.length !== 1 || !/#iv2-sigue-t$/.test(tf.enlaces[0].href)) F("9.5 · C8 · a quien firmó, lo que solo se ve en el depto no lleva a «Lo que sigue» (la visita)");
     // C9: el juicio no abre con una negativa.
     for (const t of ["No te puedo recomendar uno. Este deja más al mes.", "No puedo elegir por ti: este rinde más."]) if (!tiene(c(t, "¿cuál me recomiendas?"), /negativa/)) F(`9.5 · C9 · «${t}» pasa`);
     if (tiene(c("Este deja más al mes; el otro tiene menos gastos. Depende de cuánto pie tengas.", "¿cuál me recomiendas?"), /negativa/)) F("9.5 · C9 · un juicio que abre con lo que distingue se rechaza");

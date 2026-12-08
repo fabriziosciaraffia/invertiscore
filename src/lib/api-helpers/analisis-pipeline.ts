@@ -569,6 +569,8 @@ export interface ShortTermAnalysisBody {
   /** El informe salió de un aviso (15-oct-2026, «Analizar este» del semanal): como en renta larga, habilita «Quiero
    *  verlo». Se persiste con el resto del cuerpo en `input_data`. Desde el 28-oct-2026 también desde Explorar en renta corta. */
   origenAviso?: { avisoId: string; antiguedad: "ficha" | "supuesta" | "nuevo"; origenAnalysisId?: string; desde?: "semanal" | "guia" | "explorar";
+    /** H (rediseño de Franco en el depto, 08-dic-2026): el informe se compró sin el enlace a la publicación (publicacion-portada.ts). */
+    sinEnlace?: boolean;
     /** La tasa que eligió la persona (30-oct-2026) y la del motor en ese momento: la portada las dice. Sin ella, la de hoy. */
     tasaElegida?: number; tasaMercado?: number;
     /** EL PRECIO NEGOCIADO (02-nov-2026, «Analizar a UF 2.950» de Explorar): el informe se hizo a ese precio y lo dice la portada

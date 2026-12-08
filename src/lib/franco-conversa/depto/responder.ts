@@ -19,6 +19,7 @@ import { normal } from "@/lib/franco-conversa/base/zona";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
 import { pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
+import { YA_DICE } from "@/lib/explorar/lugar";
 import { fraseSiguiente, type SiguienteFranco } from "./siguiente";
 import { BIENVENIDA_COPY } from "./bienvenida";
 import { B4_COPY, TEXTO_ETAPA } from "@/lib/invierte-v2/b4";
@@ -105,8 +106,8 @@ export function esDuda(texto: string): boolean {
   return false;
 }
 
-/** Lo que la barra muestra además de los mensajes: un enlace (la puerta 2, la publicación, Mis deptos o el mapa). */
-export interface EnlaceDepto { tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }
+/** Lo que la barra muestra además de los mensajes: un enlace (la puerta 2, Mis deptos o el mapa; nunca la publicación). */
+export interface EnlaceDepto { tipo: "invertir" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }
 
 export type TemaDepto = "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
 
@@ -261,13 +262,10 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       // Nunca llega: «¿me alcanza?» lo responde `alcanza()` antes (con el tope, la salida y el campo guiado).
       return { texto: ALCANZA_COPY.pideRenta, enlaces: [] };
     case "donde": {
-      // Lo más preciso que muestra la pantalla: la calle si la tiene. Los informes que vienen de un aviso no guardan la dirección
-      // (solo la comuna), así que la dirección exacta se manda a donde está: la publicación o, a quien firmó, su depto de Invertir.
-      const pub: EnlaceDepto[] = d.publicacion ? [{ tipo: "publicacion", texto: "Ver la publicación", href: d.publicacion }] : [];
-      if (d.conCalle) return { texto: d.publicacion ? `Queda en ${d.lugar}. ${DONDE_Y_PUNTAJE.aquiPublicacion}` : `Queda en ${d.lugar}.`, enlaces: pub };
-      if (d.publicacion) return { texto: `Queda en ${d.lugar}. ${DONDE_Y_PUNTAJE.exactaPublicacion}`, enlaces: pub };
-      if (d.firmado && d.pantalla === "informe" && d.avisoId) return { texto: `Queda en ${d.lugar}. ${DONDE_Y_PUNTAJE.exactaMiDepto}`, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] };
-      return { texto: `Queda en ${d.lugar}. ${DONDE_Y_PUNTAJE.sinPublicacion}`, enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
+      // H (rediseño 08-dic-2026, archivo aprobado › «¿Dónde queda? · Todos»): la calle o el sector y el metro más cercano, sin enlace
+      // (Franco no entrega la publicación). Si la persona quiere verlo, el paso es la visita, que coordina Franco.
+      const v = respuestaVisita(d);
+      return { texto: `${dondeQueda(d)} ${d.firmado ? DONDE_Y_PUNTAJE.verloFirmado : DONDE_Y_PUNTAJE.verloSinFirmar}`, enlaces: v.enlaces };
     }
     case "ahora": {
       // PARTE 3 (pasada de Chrome, falla 2): con la etapa real y quién tiene el turno, con las palabras de «Lo que sigue».
@@ -348,13 +346,22 @@ export function pieQueFalta(junto: PerfilTope, mercado: { tasaPct: number; uf: n
   return null;
 }
 export const DONDE_Y_PUNTAJE = {
-  aquiPublicacion: "Aquí tienes la publicación.",
-  exactaPublicacion: "La dirección exacta está en la publicación.",
-  exactaMiDepto: "La dirección exacta está en tu depto de Invertir con Franco.",
-  sinPublicacion: "La publicación ya no está disponible, pero puedes seguir mirando otros en el mapa.",
+  verloFirmado: "Si quieres verlo, la visita la coordino yo.",
+  verloSinFirmar: "Si quieres verlo, la visita la coordino yo cuando inviertes conmigo.",
   puntaje: (n: number) => `El informe le da ${n} de 100.`,
   puntajeSim: (n: number, base: number) => (n === base ? `Con tus cambios sigue en ${n} de 100, igual que el informe.` : `Con tus cambios saca ${n} de 100; el informe le da ${base}.`),
 } as const;
+/** H: «Queda en …». Con calle, la calle; sin ella, el barrio (o la avenida) del punto del aviso y la comuna; y el metro más cercano, si
+ *  hay uno a menos de 1 km, redondeado a 50 m. Sin punto (un depto traído de afuera), la calle o la comuna. */
+export function dondeQueda(d: Pick<DeptoAbierto, "lugar" | "conCalle" | "cerca">): string {
+  const c = d.cerca ?? null;
+  const barrio = c?.barrio ? (YA_DICE.test(c.barrio) ? c.barrio : `el sector ${c.barrio}`) : null;
+  const donde = d.conCalle || !c ? d.lugar : barrio ? `${barrio}, ${d.lugar}` : c.avenida ? `${d.lugar}, cerca de ${c.avenida}` : d.lugar;
+  const m = c?.metro ? Math.round(c.metro.m / 50) * 50 : null;
+  const metro = c?.metro && m != null ? (m < 100 ? `, a pasos del metro ${c.metro.nombre}` : `, a ${miles(m)} m del metro ${c.metro.nombre}`) : "";
+  return `Queda en ${donde}${metro}.`;
+}
+
 export const ALCANZA_COPY = {
   pideRenta: "Para saberlo necesito tu renta líquida. ¿Cuánto ganas al mes?",
   pidePie: "Y para saberlo me falta tu pie. ¿Cuánto tienes para el pie?",
@@ -793,8 +800,9 @@ function dudaDepto(e: EstadoConversacion, d: DeptoAbierto, texto: string, conOtr
     e.ofrecido = { ...(e.ofrecido ?? {}), [clave]: "abierta" };
     enlaces.push({ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR });
   }
-  // C8 (parte 4): lo que solo se ve en el depto (el edificio, la orientación, la luz, los vecinos): la publicación, con su botón.
-  if (SOLO_SE_VE.test(` ${normal(texto)} `) && d.publicacion) enlaces.push({ tipo: "publicacion", texto: "Ver la publicación", href: d.publicacion });
+  // C8 (parte 4) y H (rediseño 08-dic-2026): lo que solo se ve en el depto (el edificio, la orientación, la luz, los vecinos) se ve en la
+  // visita, que coordina Franco (lo dice «DÓNDE SE VE»). A quien firmó, el botón a «Lo que sigue». Nunca la publicación.
+  if (SOLO_SE_VE.test(` ${normal(texto)} `) && d.firmado) enlaces.push(...respuestaVisita(d).enlaces);
   const dec: Decision = { ...decision(null, enlaces.length ? [] : sugs()), modelo: true };
   return { estado: e, decision: dec, enlaces, duda: { pregunta: texto, conOtro } };
 }

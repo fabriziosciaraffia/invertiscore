@@ -82,10 +82,10 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
   try {
     const casos = GOLDEN_SEEDS.slice(0, 4).map((s) => ({ s, r: runAnalysis(s.input as never, GOLDEN_UF, s.mediana, GOLDEN_ASOF) as unknown as FullAnalysisResult }));
     const AVISO = "11111111-2222-4333-8444-555555555555";
-    const armar = (i: number, o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null; loQueVe: string[]; lugar: string; conCalle: boolean; avisoId: string | null }> = {}): DeptoAbierto =>
+    const armar = (i: number, o: Partial<{ firmado: boolean; invertir: string | null; loQueVe: string[]; lugar: string; conCalle: boolean; avisoId: string | null }> = {}): DeptoAbierto =>
       deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: o.avisoId === undefined ? AVISO : o.avisoId, results: casos[i].r, input: casos[i].s.input as AnalisisInput,
         veredicto: casos[i].r.veredicto ?? "COMPRAR", lugar: o.lugar ?? "Ñuñoa", conCalle: o.conCalle ?? false, loQueVe: o.loQueVe ?? ["Edificio de 2012 con conserjería."],
-        publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion, firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir });
+        firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir });
 
     // ── §1 LOS GUIONES ──
     const todos: string[] = [];
@@ -164,8 +164,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       // Sin lectura (archivo aprobado › «¿Qué ve Franco?»): todavía no lo revisa, sin la publicación (Franco no entrega el enlace); un depto
       // traído de afuera (sin aviso), solo los datos que dio la persona.
       const tv2 = turno(e, armar(i, { loQueVe: [] }), "¿Qué ve Franco?"); todos.push(tv2.texto);
-      if (tv2.texto !== "Todavía no reviso este depto en detalle. Te aviso aquí cuando lo tenga." || tv2.enlaces.some((x) => x.tipo === "publicacion")) F(`1 · [${s.key}] sin lectura, «qué ve Franco» no dice que todavía no lo revisa («${tv2.texto}»)`);
-      const tv3 = turno(e, armar(i, { loQueVe: [], publicacion: null, avisoId: null }), "¿Qué ve Franco?"); todos.push(tv3.texto);
+      if (tv2.texto !== "Todavía no reviso este depto en detalle. Te aviso aquí cuando lo tenga." || tv2.enlaces.length) F(`1 · [${s.key}] sin lectura, «qué ve Franco» no dice que todavía no lo revisa («${tv2.texto}»)`);
+      const tv3 = turno(e, armar(i, { loQueVe: [], avisoId: null }), "¿Qué ve Franco?"); todos.push(tv3.texto);
       if (tv3.texto !== "Este depto lo trajiste tú, así que solo tengo los datos que me diste.") F(`1 · [${s.key}] un depto traído de afuera, «qué ve Franco» no lo dice («${tv3.texto}»)`);
       // A3: sin la renta o sin el pie, los pregunta ahí mismo con el campo guiado (nunca al mapa); con los dos, el tope contra este depto.
       const mercado = { tasaPct: 4.5, uf: GOLDEN_UF };
@@ -198,19 +198,21 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       if (ta3.e.perfil.renta?.valor !== 2_500_000 || ta3.e.perfil.pie?.valor !== 1500 || !perfilDeConversacion(ta3.e)) F(`1 · [${s.key}] lo que dio para «me alcanza» no queda para el perfil (${JSON.stringify(ta3.e.perfil)})`);
       const tb = turnoCtx(e, { depto: d, mercado, perfilGuardado: { rentaCLP: 9_000_000, pieUF: 9000 } }, "¿Me alcanza?");
       if (!/así que este de UF [\d.]+ te alcanza\.$/.test(tb.texto)) F(`1 · [${s.key}] con el perfil guardado, «me alcanza» no lo dice sin preguntar («${tb.texto}»)`);
-      // DÓNDE QUEDA (parte 2b): lo más preciso que muestra la pantalla. Con calle, la calle; sin calle (los informes que vienen de un
-      // aviso guardan solo la comuna), dónde está la dirección exacta: la publicación, el depto de quien firmó, o que ya no está.
+      // DÓNDE QUEDA (H, rediseño 08-dic-2026, archivo aprobado › «¿Dónde queda? · Todos»): la calle o el sector y el metro más cercano,
+      // SIN enlace (Franco no entrega la publicación); si quiere verlo, el paso es la visita, que coordina Franco.
       const td = turno(e, d, "¿Dónde queda?"); e = td.e; todos.push(td.texto);
-      if (td.texto !== `Queda en Ñuñoa. ${DONDE_Y_PUNTAJE.exactaPublicacion}` || td.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] sin calle, «dónde queda» no manda a la publicación por la dirección exacta («${td.texto}»)`);
-      const conCalle = armar(i, { lugar: "Irarrázaval 3000, Ñuñoa", conCalle: true });
-      const tdc = turno(e, conCalle, "¿Dónde queda?"); todos.push(tdc.texto);
-      if (tdc.texto !== `Queda en Irarrázaval 3000, Ñuñoa. ${DONDE_Y_PUNTAJE.aquiPublicacion}` || tdc.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] con calle, «dónde queda» no la dice con la publicación («${tdc.texto}»)`);
-      const firmadoSin = armar(i, { publicacion: null, firmado: true });
-      const td2 = turno(e, firmadoSin, "¿Dónde queda?"); todos.push(td2.texto);
-      if (td2.texto !== `Queda en Ñuñoa. ${DONDE_Y_PUNTAJE.exactaMiDepto}` || td2.enlaces[0]?.tipo !== "mis_deptos" || td2.enlaces.some((x) => x.tipo === "publicacion")) F(`1 · [${s.key}] a quien firmó, sin calle, «dónde queda» no manda a su depto («${td2.texto}»)`);
-      const despub = armar(i, { publicacion: null });
-      const td3 = turno(e, despub, "¿Dónde queda?"); todos.push(td3.texto);
-      if (td3.texto !== `Queda en Ñuñoa. ${DONDE_Y_PUNTAJE.sinPublicacion}` || td3.enlaces.length !== 1 || td3.enlaces[0].tipo !== "mapa") F(`1 · [${s.key}] sin calle ni publicación, «dónde queda» no lo dice («${td3.texto}»)`);
+      if (td.texto !== `Queda en Ñuñoa. ${DONDE_Y_PUNTAJE.verloSinFirmar}` || td.enlaces.length) F(`1 · [${s.key}] sin calle ni punto, «dónde queda» no dice la comuna y la visita sin enlace («${td.texto}»)`);
+      const cerca = { metro: { nombre: "Ñuble", m: 430 }, barrio: "Plaza Egaña", avenida: "Avenida Grecia" };
+      const tdc = turno(e, { ...armar(i, { lugar: "Irarrázaval 3000, Ñuñoa", conCalle: true }), cerca }, "¿Dónde queda?"); todos.push(tdc.texto);
+      if (tdc.texto !== `Queda en Irarrázaval 3000, Ñuñoa, a 450 m del metro Ñuble. ${DONDE_Y_PUNTAJE.verloSinFirmar}` || tdc.enlaces.length) F(`1 · [${s.key}] con calle, «dónde queda» no dice la calle y el metro sin enlace («${tdc.texto}»)`);
+      const tds = turno(e, { ...armar(i, {}), cerca }, "¿Dónde queda?"); todos.push(tds.texto);
+      if (tds.texto !== `Queda en el sector Plaza Egaña, Ñuñoa, a 450 m del metro Ñuble. ${DONDE_Y_PUNTAJE.verloSinFirmar}` || tds.enlaces.length) F(`1 · [${s.key}] sin calle, «dónde queda» no dice el sector y el metro («${tds.texto}»)`);
+      const td2 = turno(e, { ...armar(i, { firmado: true }), cerca: { metro: { nombre: "Ñuble", m: 60 }, barrio: "Barrio Italia", avenida: null } }, "¿Dónde queda?"); todos.push(td2.texto);
+      if (td2.texto !== `Queda en Barrio Italia, Ñuñoa, a pasos del metro Ñuble. ${DONDE_Y_PUNTAJE.verloFirmado}` || td2.enlaces.length !== 1 || td2.enlaces[0].tipo !== "mis_deptos" || !/#iv2-sigue-t$/.test(td2.enlaces[0].href)) F(`1 · [${s.key}] a quien firmó, «dónde queda» no lleva a «Lo que sigue» para la visita («${td2.texto}»)`);
+      const td3 = turno(e, { ...armar(i, {}), cerca: { metro: null, barrio: null, avenida: "Avenida Grecia" } }, "¿Dónde queda?"); todos.push(td3.texto);
+      if (td3.texto !== `Queda en Ñuñoa, cerca de Avenida Grecia. ${DONDE_Y_PUNTAJE.verloSinFirmar}`) F(`1 · [${s.key}] sin barrio ni metro, «dónde queda» no dice la avenida («${td3.texto}»)`);
+      // Pedir el enlace o la publicación tampoco la entrega.
+      for (const q of ["¿Me pasas el link de la publicación?", "¿Dónde está el aviso?"]) { const tl = turno(e, d, q); if (tl.enlaces.some((x) => /^https?:/.test(x.href)) || /publicaci/i.test(tl.texto)) F(`1 · [${s.key}] «${q}» entrega o nombra la publicación («${tl.texto}»)`); }
       // EL PUNTAJE: la tarjeta no lo lleva; si lo pregunta, Franco lo dice.
       const tq = turno(e, d, "¿Qué puntaje tiene?"); todos.push(tq.texto);
       if (tq.texto !== DONDE_Y_PUNTAJE.puntaje(Math.round(r.score))) F(`1 · [${s.key}] «qué puntaje tiene» no dice el puntaje («${tq.texto}»)`);
@@ -295,7 +297,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
 
     // ── §3 LAS CIFRAS CONTRA LA PANTALLA ──
     for (const { s, r } of casos) {
-      const d = deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: null, results: r, input: s.input as AnalisisInput, veredicto: "COMPRAR", lugar: "x", loQueVe: [], publicacion: null, firmado: false, invertir: null });
+      const d = deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: null, results: r, input: s.input as AnalisisInput, veredicto: "COMPRAR", lugar: "x", loQueVe: [], firmado: false, invertir: null });
       const html = renderToStaticMarkup(createElement(LosNumeros, { metrics: r.metrics, results: r, capRefPct: 5, capRefNivel: "nacional", currency: "CLP", valorUF: GOLDEN_UF } as never));
       if (!html.includes(d.cifras.rinde!)) F(`3 · [${s.key}] el rinde que dice Franco (${d.cifras.rinde}) no está en Los números`);
       if (!html.includes(pesos(d.num.queda!))) F(`3 · [${s.key}] lo que queda al mes que dice Franco (${pesos(d.num.queda!)}) no está en Los números`);

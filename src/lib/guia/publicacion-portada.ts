@@ -24,11 +24,24 @@ export function avisoDelInforme(inputData: unknown): string | null {
   return typeof id === "string" && id ? id : null;
 }
 
+/** H (rediseño de Franco en el depto, 08-dic-2026): el informe de un depto del mapa se compra SIN el enlace a la publicación
+ *  (`origenAviso.sinEnlace`, lo marca analizar-servidor.ts › cuerpoDelAviso, renta larga) y trae en su lugar las fotos y «Lo que ve
+ *  Franco» (G). Un informe marcado no dibuja «Ver la publicación» ni ofrece «Mandármelo por correo» (informe-ltr.tsx, ruta
+ *  quiero-verlo). Los informes comprados antes conservan su enlace: no traen la marca.
+ *  APAGADO hasta que Fabrizio apruebe los textos que hoy prometen el enlace (aviso antes de analizar, el mapa sin cuenta, la hoja de
+ *  registro; inventario en docs/franco-operador/rediseno-depto-fase0.md › H): con la marca prendida y esos textos, la compra
+ *  prometería un enlace que no entrega (el reclamo del 26-oct-2026). Se prende cambiando esta constante y esos textos juntos. */
+export const COMPRAS_SIN_ENLACE = false;
+
+export function sinEnlaceDelInforme(inputData: unknown): boolean {
+  return (inputData as { origenAviso?: { sinEnlace?: unknown } } | null | undefined)?.origenAviso?.sinEnlace === true;
+}
+
 /** Con el cliente de servicio: `publicacion_avisos` tiene RLS sin políticas. Un error de lectura no rompe el informe:
  *  la portada queda como antes, sin el enlace. */
 export async function publicacionDelInforme(admin: SupabaseClient, inputData: unknown): Promise<PublicacionPortada> {
   const avisoId = avisoDelInforme(inputData);
-  if (!avisoId) return null;
+  if (!avisoId || sinEnlaceDelInforme(inputData)) return null;
   try {
     const [sp, pub] = await Promise.all([
       admin.from("scraped_properties").select("url").eq("id", avisoId).order("id").limit(1),
