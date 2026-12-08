@@ -20,6 +20,7 @@ import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-r
 import { deptoDelInforme, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { EXPLICAR_COPY } from "../../../src/lib/franco-conversa/depto/explicar";
 import { B4_COPY } from "../../../src/lib/invierte-v2/b4";
+import { situacionDe, SITUACION_COPY } from "../../../src/lib/franco-conversa/depto/situacion";
 import { decidirEnDepto, sugerenciasDepto, pedidoPerfil, temaDepto, esDuda, vueltaDe, PERFIL_COPY, PUEDO_DECIR, OPC_DESHACER, OPC_CMP_OTRO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { CMP_COPY, elegirOtro, etiquetaOtro, refierePar, tarjetaComparacion, type CandidatoOtro } from "../../../src/lib/franco-conversa/depto/comparar";
@@ -299,6 +300,44 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const t1 = turno(nuevo(), ctx, { dice: "¿Cuánto me queda al mes?" });
     const t2 = turno(t1.e, ctx, { dice: "¿Cuánto es el dividendo?" });
     if (t2.sugerencias.includes("¿Cuánto me queda al mes?")) F(`9.8 · tras preguntar lo que queda, se le vuelve a sugerir (${t2.sugerencias.join(" · ")})`);
+  }
+
+  // ── §13 D · LA SITUACIÓN ES LA FUENTE DEL PASO (rediseño 08-dic-2026, archivo aprobado › «Las situaciones principales» y «Situaciones
+  // que cambian la respuesta»). Lo esperado se escribe aquí desde el archivo; los deptos son fixtures sobre el mismo informe.
+  {
+    const conSig = (etapa: string, chip: string | null, o: Parameters<typeof depto>[0] = {}) =>
+      ({ ...depto({ firmado: true, invertir: null, ...o }), pantalla: "mis_deptos", siguiente: { etapa, chip, titulo: chip ? "Tienes un acuerdo por otro depto. Este depto queda en pausa." : null, texto: null, noAvanzaMotivo: null } }) as unknown as DeptoAbierto;
+    // La situación, leída del depto.
+    const sI = situacionDe(depto()), sF = situacionDe(conSig("en_pausa", B4_COPY.pausaChip)), sA = situacionDe({ ...depto(), avisoId: null });
+    if (sI.principal !== "informe" || sF.principal !== "firmado" || !sF.cambios.includes("pausa") || sA.principal !== "de_afuera") F(`13 · la situación no sale del depto (${sI.principal} · ${sF.principal}/${sF.cambios} · ${sA.principal})`);
+    if (!situacionDe(conSig("en_firme", "Te toca a ti")).cambios.includes("acuerdo") || situacionDe(conSig("listo", "Te toca a ti")).cambios.includes("acuerdo")) F("13 · el acuerdo no se lee de la etapa");
+    // Traído de afuera: «¿Qué hago ahora?» explica que no hay orden posible y ofrece parecidos; nunca invertir.
+    const tA = turno(nuevo(), { depto: { ...depto(), avisoId: null }, motor: motor0 }, { dice: "¿Qué hago ahora?" });
+    if (tA.texto !== SITUACION_COPY.deAfueraAhora || tA.enlaces.some((x) => x.tipo === "invertir") || !tA.sugerencias.includes(EXPLICAR_COPY.parecidosSug)) F(`13 · traído de afuera, «qué hago ahora» no es el del archivo («${tA.texto}»)`);
+    // En pausa, en su página: la etapa con las palabras de la página y la alternativa más parecida.
+    const tP = turno(nuevo(), { depto: conSig("en_pausa", B4_COPY.pausaChip), motor: motor0 }, { dice: "¿Qué hago ahora?" });
+    if (!tP.texto.startsWith("Está en pausa") || !tP.sugerencias.includes(EXPLICAR_COPY.parecidosSug)) F(`13 · en pausa, «qué hago ahora» no da el estado y la alternativa («${tP.texto}» · ${tP.sugerencias.join(" · ")})`);
+    // Con un acuerdo, el precio no se simula como si siguiera abierto; el pie sí.
+    const dAc = conSig("en_firme", "Te toca a ti");
+    const tAc = turno(nuevo(), { depto: dAc, motor: motor0 }, { dice: "¿y si lo compro en UF 2.500?" });
+    if (tAc.texto !== SITUACION_COPY.acuerdoPrecio) F(`13 · con un acuerdo, se simula el precio como si siguiera abierto («${tAc.texto}»)`);
+    if (turno(nuevo(), { depto: dAc, motor: motor0 }, { dice: "¿y si pongo 30 % de pie?" }).texto === SITUACION_COPY.acuerdoPrecio) F("13 · con un acuerdo, tampoco deja simular el pie");
+    // La publicación cambió de precio: lo dice antes de la respuesta, en su burbuja, una vez por depto, con los dos precios.
+    const pub = Math.round((in0.precio * 1.08) / 10) * 10;
+    const dPc = depto({ publicadoUF: pub });
+    const r1 = decidirEnDepto(nuevo(), { tipo: "dice", texto: "¿Cuánto es el dividendo?" }, { depto: dPc, motor: motor0 });
+    const p0 = (r1.decision.partes[0] as { d?: { texto?: string } } | undefined)?.d?.texto ?? "";
+    if (p0 !== SITUACION_COPY.precioCambio(pub, in0.precio) || r1.decision.partes.length < 2 || !p0.includes(pub.toLocaleString("es-CL")) || !p0.includes(in0.precio.toLocaleString("es-CL"))) F(`13 · con el precio cambiado no lo dice primero, con los dos precios («${p0}»)`);
+    const r2 = decidirEnDepto(r1.estado, { tipo: "dice", texto: "¿Cuánto rinde?" }, { depto: dPc, motor: motor0 });
+    if (r2.decision.partes.length !== 1) F("13 · el aviso del precio cambiado se repite en el mismo depto");
+    if (decidirEnDepto(nuevo(), { tipo: "dice", texto: "¿Cuánto rinde?" }, { depto: depto(), motor: motor0 }).decision.partes.length !== 1) F("13 · sin precio cambiado, igual sale el aviso");
+    // Nunca manda a donde no ha estado: a quien no firmó, ninguna respuesta le habla de Mis deptos ni de «Lo que sigue», ni lo lleva ahí.
+    let e = nuevo();
+    const ctxNF: CtxDepto = { depto: depto(), motor: motor0 };
+    for (const q of ["¿Qué hago ahora?", "¿puedo ir a verlo?", "¿Dónde queda?", "¿A qué precio conviene ofertar?", "¿Me conviene?", "¿Cuál es el mayor riesgo?", "¿Por qué dice COMPRAR?", "¿Qué ve Franco?", "¿cuándo lo visito?", "¿Y si pongo más pie?"]) {
+      const t = turno(e, ctxNF, { dice: q }); e = t.e;
+      if (/Mis deptos|Lo que sigue|tu depto/.test(t.texto) || t.enlaces.some((x) => x.tipo === "mis_deptos")) F(`13 · a quien no firmó, «${q}» lo manda a donde no ha estado («${t.texto}»)`);
+    }
   }
 
   // ── §9.7 G2: LA VUELTA AL MAPA ──

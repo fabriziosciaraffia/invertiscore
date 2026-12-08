@@ -26,6 +26,7 @@ import { fraseOferta, OFERTAR_COPY } from "./ofertar";
 import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
+import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
 import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras } from "./explicar";
 import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
 
@@ -209,7 +210,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
         const p = EXPLICAR_COPY.pausaOfertar(d.limiteInforme ?? null);
         return d.pantalla === "informe" && d.avisoId ? { texto: p, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] } : { texto: p, enlaces: [] };
       }
-      if (d.oferta.tipo === "informe" && d.veredicto !== "BUSCAR OTRA" && d.invertir && !d.firmado && clave && !e.ofrecido?.[clave]) {
+      if (d.oferta.tipo === "informe" && puedeInvertir(d) && clave && !e.ofrecido?.[clave]) {
         return { texto: `${texto} ${EXPLICAR_COPY.ofertarInvertir}`, ofrecio: true, enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }] };
       }
       if (d.oferta.tipo !== "informe" && d.pantalla === "informe" && d.avisoId) return { texto, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] };
@@ -270,9 +271,12 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     }
     case "ahora": {
       // PARTE 3 (pasada de Chrome, falla 2): con la etapa real y quién tiene el turno, con las palabras de «Lo que sigue».
+      const sit = situacionDe(d);
       if (d.firmado && d.siguiente) {
         const texto = fraseSiguiente(d.siguiente, d.pantalla);
-        return d.pantalla === "informe" && d.avisoId ? { texto, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] } : { texto, enlaces: [] };
+        // En pausa o si no avanzó: la alternativa más parecida (archivo › «El depto está en pausa, o quien vende no avanzó»).
+        const alt = pasoParecidos(sit) ? [EXPLICAR_COPY.parecidosSug] : undefined;
+        return d.pantalla === "informe" && d.avisoId ? { texto, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] } : { texto, enlaces: [], sugs: alt };
       }
       if (d.firmado) {
         return d.pantalla === "informe" && d.avisoId
@@ -280,10 +284,12 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
           : { texto: `${YA_EN_MIS_DEPTOS}: la compra la llevo yo. Lo que te toca está en «Lo que sigue».`, enlaces: [] };
       }
       const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
+      // Traído de afuera: tiene informe pero no orden posible; parecidos del mapa que sí se gestionan.
+      if (sit.principal === "de_afuera") return { texto: SITUACION_COPY.deAfueraAhora, enlaces: [], sugs: [EXPLICAR_COPY.parecidosSug] };
       // Buscar otra: no lo vende; explica y ofrece parecidos (archivo aprobado › «Situaciones que cambian la respuesta»).
-      if (d.veredicto === "BUSCAR OTRA") return { texto: EXPLICAR_COPY.ahoraBuscar, enlaces: [], sugs: [EXPLICAR_COPY.parecidosSug] };
+      if (sit.cambios.includes("buscar_otra")) return { texto: EXPLICAR_COPY.ahoraBuscar, enlaces: [], sugs: [EXPLICAR_COPY.parecidosSug] };
       // «Invertir con Franco» se ofrece UNA vez (FASE 0): si ya se ofreció, el resto de las salidas.
-      if (d.invertir && clave && !e.ofrecido?.[clave]) {
+      if (puedeInvertir(d) && clave && !e.ofrecido?.[clave]) {
         return { texto: EXPLICAR_COPY.ahoraSinFirmar, ofrecio: true, sugs: [EXPLICAR_COPY.parecidosSug],
           enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }] };
       }
@@ -378,6 +384,8 @@ function simular(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, pedidos:
     e.deptoPide = { clave: d.clave, dato: "sim_pie" };
     return { texto: SIM_COPY.pidePie(pieDeHoy(s, m)), campo: "pie" };
   }
+  // Con un acuerdo, el precio ya no está abierto (archivo › «Hay una oferta presentada o un acuerdo»): no se simula como si siguiera.
+  if (reales.some((p) => p.k === "precio") && situacionDe(d).cambios.includes("acuerdo")) return { texto: SITUACION_COPY.acuerdoPrecio, sugsTrasSim: false };
   const persona = { edad: juntoPerfil(e, ctx).edad, financiamiento: juntoPerfil(e, ctx).financiamiento };
   const previos = s.orden.length;
   // UN CASO RARO NO SE SIMULA: se dice por qué y se propone el valor válido más cercano.
@@ -417,7 +425,7 @@ function simular(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, pedidos:
   }
   // Tras simular un precio, «Invertir con Franco» UNA vez, si el depto no está firmado.
   const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
-  if (reales.some((p) => p.k === "precio") && d.invertir && !d.firmado && clave && !e.ofrecido?.[clave]) {
+  if (reales.some((p) => p.k === "precio") && puedeInvertir(d) && clave && !e.ofrecido?.[clave]) {
     e.ofrecido = { ...(e.ofrecido ?? {}), [clave]: "abierta" };
     return { texto: `${t1} ${SIM_COPY.ofertar}`, sim: tarjeta, enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }] };
   }
@@ -527,6 +535,17 @@ function cambioPerfil(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, p: 
 /** EL TURNO EN EL DEPTO. Puro. `en_depto`: la barra se montó (la primera vez por depto, el saludo); `dice`: una frase; `toca`: un botón
  *  de la simulación; el resto no dice nada (la barra del depto no manda el reloj quieto). */
 export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): DecisionDepto {
+  const r = decidirEnDeptoBase(e0, ev, ctx);
+  // La publicación cambió de precio (archivo › «Lo dice antes de responder otra cosa de ese depto, y aclara con qué precio están hechas las
+  // cifras»): una vez por depto, en su propia burbuja antes de la respuesta.
+  const d = ctx.depto;
+  if (ev.tipo !== "dice" || d.tipo !== "abierto" || r.decision.nada || !r.decision.partes.length) return r;
+  const pc = precioCambio(d), k = `precio:${d.clave}`;
+  if (!pc || r.estado.ofrecido?.[k]) return r;
+  const estado = { ...r.estado, ofrecido: { ...(r.estado.ofrecido ?? {}), [k]: "abierta" as const } };
+  return { ...r, estado, decision: { ...r.decision, partes: [{ p: "depto", d: { texto: SITUACION_COPY.precioCambio(pc.hoyUF, pc.cifrasUF) } }, ...r.decision.partes] } };
+}
+function decidirEnDeptoBase(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): DecisionDepto {
   const e: EstadoConversacion = { ...e0, turno: e0.turno + 1, ofrecido: { ...(e0.ofrecido ?? {}) }, preguntadas: [...(e0.preguntadas ?? [])], deptosSaludados: [...(e0.deptosSaludados ?? [])] };
   const d = ctx.depto;
   const bienvenidaVigente = e.bienvenidaVigente ?? null;
@@ -659,9 +678,12 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
 
 // ── PARTE 4b (07-dic-2026): LO QUE ANTES IBA AL MODELO ────────────────────────────
 /** Invertir con Franco tras una pregunta de si conviene o de la visita: una vez por depto, nunca a quien ya firmó. */
+/** D (rediseño 08-dic-2026): el paso sale de la situación. Invertir con Franco solo a quien abrió el informe de un depto del mapa sin
+ *  firmar, y nunca en Buscar otra (situacion.ts › ofreceInvertir). */
+const puedeInvertir = (d: DeptoAbierto): d is DeptoAbierto & { invertir: string } => !!d.invertir && ofreceInvertir(situacionDe(d));
 function invertirUnaVez(e: EstadoConversacion, d: DeptoAbierto): EnlaceDepto[] {
   const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
-  if (!d.invertir || d.firmado || !clave || e.ofrecido?.[clave]) return [];
+  if (!puedeInvertir(d) || !clave || e.ofrecido?.[clave]) return [];
   e.ofrecido = { ...(e.ofrecido ?? {}), [clave]: "abierta" };
   return [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }];
 }
@@ -681,7 +703,7 @@ function dudaPorCodigo(e: EstadoConversacion, d: DeptoAbierto, texto: string, si
     if (t) {
       e.decidirPedido = true;
       // Buscar otra: Franco no lo vende (archivo aprobado › «Situaciones que cambian la respuesta»): sin Invertir con Franco, con parecidos.
-      const enl = d.veredicto === "BUSCAR OTRA" ? [] : invertirUnaVez(e, d);
+      const enl = invertirUnaVez(e, d);
       const xs = sugerenciasTras("conviene", d, simula).concat(enl.length ? [] : sugs());
       return { estado: e, decision: decision(t, xs.filter((s, i) => xs.indexOf(s) === i).slice(0, enl.length ? 1 : 3)), enlaces: enl };
     }
@@ -764,7 +786,7 @@ const conviene = (texto: string) => PREGUNTA_CONVIENE.test(` ${normal(texto).rep
 function dudaDepto(e: EstadoConversacion, d: DeptoAbierto, texto: string, conOtro: boolean, sugs: () => string[]): DecisionDepto {
   const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
   const enlaces: EnlaceDepto[] = [];
-  if (conviene(texto) && d.invertir && !d.firmado && clave && !e.ofrecido?.[clave]) {
+  if (conviene(texto) && puedeInvertir(d) && clave && !e.ofrecido?.[clave]) {
     e.ofrecido = { ...(e.ofrecido ?? {}), [clave]: "abierta" };
     enlaces.push({ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR });
   }

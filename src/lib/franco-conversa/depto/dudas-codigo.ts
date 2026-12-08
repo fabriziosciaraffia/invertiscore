@@ -32,7 +32,7 @@ export const DUDA_COPY = {
   futuroSimula: (otra: string) => `Lo que sí puedo es simular ${otra} y decirte cuánto cambia lo que te queda al mes.`,
   /** A7: la visita. */
   visitaFirmado: (aqui: boolean) => `La visita la coordino yo: cuando tenga fecha y hora, te aparece en «Lo que sigue»${aqui ? ", en esta página" : ", en la página de tu depto"}.`,
-  visitaSinFirmar: "Las visitas las coordino yo cuando inviertes conmigo: con la orden firmada, la fecha te aparece en «Lo que sigue» de tu depto.",
+  visitaSinFirmar: "Las visitas las coordino yo cuando inviertes conmigo: con la orden firmada, te aviso la fecha y la hora.",
   verLoQueSigue: "Ver «Lo que sigue»",
   /** A4: lo que no está en los datos de ninguno de los dos. */
   parSinDato: (que: string | null) => `Eso no lo tengo para ninguno de los dos${que ? `: no sé qué tan rápido se ${que} cada uno` : ""}.`,
