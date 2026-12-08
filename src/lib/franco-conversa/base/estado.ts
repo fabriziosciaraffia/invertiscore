@@ -111,6 +111,9 @@ export interface EstadoConversacion {
   /** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): los deptos (su clave, «analisis:<id>» o «aviso:<id>») donde ya saludó con «Ya tienes
    *  este depto abierto…». La segunda vez que se abre, la barra sigue la conversación sin repetirlo. */
   deptosSaludados?: string[];
+  /** REDISEÑO (08-dic-2026): la clave del depto cuya bienvenida sigue siendo la última respuesta. Al recargar la página, la barra vuelve
+   *  con las tres sugerencias de la bienvenida (con su etiqueta), no con otras bajo ella. Cualquier turno dentro del depto lo borra. */
+  bienvenidaVigente?: string | null;
   /** FRANCO DENTRO DEL DEPTO, PARTE 2 (06-dic-2026): lo que la persona simuló en el depto abierto (uno a la vez). No cambia el perfil, el
    *  informe ni el mapa: solo «Sí, cámbialo» escribe en el perfil (depto/simular.ts › GUARDABLES). */
   simDepto?: SimDeptoEstado | null;

@@ -107,6 +107,14 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       if (sugerenciasDepto(d).length !== 4 || sugerenciasDepto(d)[2] !== "¿A qué precio conviene ofertar?" || !sugerenciasDepto(d)[3].includes(String(d.veredicto))) F(`1 · [${s.key}] las sugerencias no llevan ofertar tercera y el veredicto cuarta`);
       const t0b = turno(e, d, null);
       if (t0b.texto !== "") F(`1 · [${s.key}] el saludo se repite al volver al mismo depto`);
+      // Recargar con la bienvenida como última respuesta: vuelven SUS tres sugerencias (las etiquetas van bajo ella), no otras. Tras
+      // cualquier pregunta, recargar ya no las trae (vuelven las del depto).
+      if (JSON.stringify(t0b.sugerencias) !== JSON.stringify(tres)) F(`1 · [${s.key}] al recargar con la bienvenida a la vista, las sugerencias bajo ella no son las suyas (${t0b.sugerencias.join(" · ")})`);
+      if (i === 0) {
+        const tq = turno(t0b.e, d, "¿Cuánto rinde?");
+        const tr2 = turno(tq.e, d, null);
+        if (JSON.stringify(tr2.sugerencias) === JSON.stringify(tres)) F(`1 · [${s.key}] tras una pregunta, recargar trae otra vez las sugerencias de la bienvenida`);
+      }
       // Lo esperado, con formatos propios y desde el motor.
       const arr = pesos(m.ingresoMensual);
       const flujo = m.flujoNetoMensual;

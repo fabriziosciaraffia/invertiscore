@@ -162,6 +162,7 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   if (est.preguntadas !== undefined && !(Array.isArray(est.preguntadas) && est.preguntadas.length <= 24 && est.preguntadas.every((k) => esTxt(k, 80)))) delete est.preguntadas;
   // Los deptos donde ya saludó (Franco dentro del depto): claves cortas, o nada.
   if (est.deptosSaludados !== undefined && !(Array.isArray(est.deptosSaludados) && est.deptosSaludados.length <= 24 && est.deptosSaludados.every((k) => esTxt(k, 80)))) delete est.deptosSaludados;
+  if (est.bienvenidaVigente != null && !esTxt(est.bienvenidaVigente, 80)) delete est.bienvenidaVigente;
   // Lo simulado en el depto y el monto que Franco pidió ahí: validados, o nada.
   if (est.simDepto != null) { const s = simValida(est.simDepto); if (s) est.simDepto = s; else delete est.simDepto; }
   if (est.deptoPide != null) { const dp = est.deptoPide as unknown as Record<string, unknown>; if (!(esTxt(dp.clave, 80) && (dp.dato === "renta" || dp.dato === "pie" || dp.dato === "sim_pie"))) delete est.deptoPide; }

@@ -531,6 +531,8 @@ function cambioPerfil(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, p: 
 export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): DecisionDepto {
   const e: EstadoConversacion = { ...e0, turno: e0.turno + 1, ofrecido: { ...(e0.ofrecido ?? {}) }, preguntadas: [...(e0.preguntadas ?? [])], deptosSaludados: [...(e0.deptosSaludados ?? [])] };
   const d = ctx.depto;
+  const bienvenidaVigente = e.bienvenidaVigente ?? null;
+  if (ev.tipo !== "en_depto") e.bienvenidaVigente = null;
   if (d.tipo === "publica") {
     if (ev.tipo === "dice") return { estado: e, decision: decision(respuestaTarjeta(d), []), enlaces: puertasTarjeta(d) };
     return { estado: e, decision: { ...decision(null, []), nada: true }, enlaces: [] };
@@ -551,8 +553,10 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
     // Chrome, falla 4). La clave es la del aviso cuando lo hay; la vieja (por pantalla) también cuenta, para las conversaciones de antes.
     const k = claveSaludo(d);
     const saludado = e.deptosSaludados!.includes(k) || e.deptosSaludados!.includes(d.clave);
-    if (!saludado) e.deptosSaludados = [...e.deptosSaludados!, k].slice(-24);
-    return { estado: e, decision: decision(saludado ? null : bienvenidaDepto(d, simula), saludado ? sugs() : sugerenciasBienvenida(d, simula)), enlaces: [] };
+    if (!saludado) { e.deptosSaludados = [...e.deptosSaludados!, k].slice(-24); e.bienvenidaVigente = k; }
+    // Recargar con la bienvenida como última respuesta: vuelven SUS sugerencias (las etiquetas van bajo ella), no otras.
+    const sigueBienvenida = saludado && bienvenidaVigente === k;
+    return { estado: e, decision: decision(saludado ? null : bienvenidaDepto(d, simula), saludado && !sigueBienvenida ? sugs() : sugerenciasBienvenida(d, simula)), enlaces: [] };
   }
   if (ev.tipo === "toca") {
     if (ev.id === "sim_guardar_si") { const g = guardarSimulado(e, d, ctx); return conDeshacer(g.texto, g.deshacer); }

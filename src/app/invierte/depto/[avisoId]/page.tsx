@@ -27,7 +27,7 @@ export default async function DeptoPage({ params }: { params: { avisoId: string 
   return (
     <MarcoInvierte volver={null} pantalla="depto" layout="contenido" cabecera={DEPTO_COPY.cabecera} pc={{ sesionEmail: user.email ?? null, invierte: "inversion" }} miInversion>
       <VistaDepto p={p} />
-      {conBarra && <BarraDeptoPerezosa depto={{ aviso: p.avisoId }} info={{ cabecera: cabeceraDepto({ comuna: p.ficha?.comuna ?? p.datos.comuna ?? null, dormitorios: p.datos.dormitorios ?? null, banos: p.datos.banos ?? null, precioUF: p.ficha?.cifras.publicadoUF ?? p.datos.precioUF ?? null }), veredicto: p.datos.veredicto ?? null, volver: VOLVER_COPY.depto }} />}
+      {conBarra && <BarraDeptoPerezosa depto={{ aviso: p.avisoId }} info={{ cabecera: cabeceraDepto({ comuna: p.ficha?.comuna ?? p.datos.comuna ?? null, dormitorios: p.datos.dormitorios ?? p.ficha?.dormitorios ?? null, banos: p.datos.banos ?? p.ficha?.banos ?? null, precioUF: p.ficha?.cifras.publicadoUF ?? p.datos.precioUF ?? null }), veredicto: p.datos.veredicto ?? null, volver: VOLVER_COPY.depto }} />}
     </MarcoInvierte>
   );
 }

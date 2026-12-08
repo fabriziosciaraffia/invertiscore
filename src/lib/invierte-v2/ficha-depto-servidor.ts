@@ -18,6 +18,9 @@ export interface FichaDepto {
   /** Las partes del título sin la calle, para rehacerlo cuando la lectura llegue después (en el navegador). */
   metro: { estacion: string; metros: number } | null;
   comuna: string | null;
+  /** La tipología del listado, para la cabecera de la hoja de Franco (rediseño del 08-dic-2026): `inv_deptos.datos` puede venir vacío. */
+  dormitorios?: number | null;
+  banos?: number | null;
   fotos: number;
   capRatePct: number | null;
   lectura: LecturaFranco | null;
@@ -37,7 +40,7 @@ export async function fichasDe(admin: SupabaseClient, avisoIds: readonly string[
   if (!ids.length) return {};
   const [{ data: sp }, { data: ae }, { data: cfg }, fotos, lecturas, { data: ub }] = await Promise.all([
     // Lote acotado: a lo más 100 ids (arriba), muy bajo el corte de mil de PostgREST.
-    admin.from("scraped_properties").select("id, comuna, lat, lng, superficie_m2").in("id", ids).order("id").limit(100),
+    admin.from("scraped_properties").select("id, comuna, lat, lng, superficie_m2, dormitorios, banos").in("id", ids).order("id").limit(100),
     admin.from("avisos_evaluados").select("aviso_id, precio_uf, arriendo, flujo_20").in("aviso_id", ids),
     admin.from("config").select("value").eq("key", "uf_value").maybeSingle(),
     fotosDe(admin, ids),
@@ -49,7 +52,7 @@ export async function fichasDe(admin: SupabaseClient, avisoIds: readonly string[
   const analisis = new Map(ubs.map((x) => [x.aviso_id, x.analisis]));
   const uf = Number(cfg?.value);
   const ufOk = Number.isFinite(uf) && uf > 0 ? uf : null;
-  const props = new Map(((sp ?? []) as { id: string; comuna: string | null; lat: number | null; lng: number | null; superficie_m2: number | null }[]).map((f) => [f.id, f]));
+  const props = new Map(((sp ?? []) as { id: string; comuna: string | null; lat: number | null; lng: number | null; superficie_m2: number | null; dormitorios: number | null; banos: number | null }[]).map((f) => [f.id, f]));
   const evals = new Map(((ae ?? []) as { aviso_id: string; precio_uf: number | null; arriendo: { monto?: number; radio?: number } | null; flujo_20: number | null }[]).map((f) => [f.aviso_id, f]));
   // Los arriendos de su tamaño (la marca gris): con la ubicación confirmada vienen contados en el análisis; si no, se cuentan acá, en
   // paralelo, cortando apenas hay MIN_ARRIENDOS_COMPARABLES.
@@ -77,7 +80,7 @@ export async function fichasDe(admin: SupabaseClient, avisoIds: readonly string[
     });
     out[id] = {
       titulo: tituloDepto({ calle: confirmada.get(id) ?? lectura?.calle ?? null, metro, comuna: p?.comuna ?? null }), calleConfirmada: confirmada.get(id) ?? null,
-      metro, comuna: p?.comuna ?? null, fotos: fotos[id] ?? 0, lectura,
+      metro, comuna: p?.comuna ?? null, dormitorios: p?.dormitorios == null ? null : Number(p.dormitorios), banos: p?.banos == null ? null : Number(p.banos), fotos: fotos[id] ?? 0, lectura,
       capRatePct: cifras.capRatePct, cifras,
       punto: p?.lat != null && p?.lng != null ? { lat: Number(p.lat), lng: Number(p.lng) } : null,
     };

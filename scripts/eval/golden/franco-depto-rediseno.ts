@@ -66,7 +66,9 @@ export async function runFrancoDeptoRediseno(F: (m: string) => void): Promise<st
     if (!/\{info\?\.cabecera && <p className="fd-quien-d"/.test(tsx)) F("12.3 · la hoja no dice de qué depto se habla");
     if (!/const tocarFrase = \(\) => \{\s*const f = frase;\s*setAbiertaRaw\(true\);\s*setFrase\(null\);\s*if \(f\) mandar\(f\.pregunta\);/.test(tsx)) F("12.3 · tocar la frase no abre la hoja con la pregunta hecha");
     // El historial entero, con su scroll: la hoja abierta dibuja todo el hilo, no el último mensaje.
-    if (!/\{cv\.hilo\.map\(\(m\) => \{/.test(tsx) || /abierta \? cv\.hilo :/.test(tsx)) F("12.3 · la hoja no muestra el historial entero");
+    // Lo único que se salta: una bienvenida seguida de otra (pasó de un depto a otro sin decir nada; la conversación es la del mapa).
+    if (!/\{hiloVisible\.map\(\(m\) => \{/.test(tsx) || /abierta \? cv\.hilo :/.test(tsx)) F("12.3 · la hoja no muestra el historial entero");
+    if (!/const hiloVisible = cv\.hilo\.filter\(\(m, i\) => !\(esBienvenidaM\(m\) && esBienvenidaM\(cv\.hilo\[i \+ 1\]\)\)\);/.test(tsx)) F("12.3 · la hoja salta más que la bienvenida repetida (o deja dos bienvenidas seguidas)");
     if (!/\.fd-yo \{[^}]*background: #14181F; color: #FFFFFF;/.test(css) || !/\.fd-franco \{[^}]*background: #F4F5F7;/.test(css)) F("12.3 · las burbujas no son las de la lámina 13c (la persona en negro, Franco en gris)");
   }
 

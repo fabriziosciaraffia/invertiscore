@@ -299,6 +299,9 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
   const ultimoFranco = [...cv.hilo].reverse().find((m) => m.quien !== "yo");
   const conEtiquetas = !!ultimoFranco && ultimoFranco.quien === "franco" && ultimoFranco.m.tipo === "texto" && esBienvenida(ultimoFranco.m.texto);
   const enlaces = cv.revelando ? [] : cv.enlaces ?? [];
+  // La conversación es la del mapa: al pasar de un depto a otro sin decir nada, dos bienvenidas quedarían seguidas. Solo la última.
+  const esBienvenidaM = (m: (typeof cv.hilo)[number] | undefined) => !!m && m.quien === "franco" && m.m.tipo === "texto" && esBienvenida(m.m.texto);
+  const hiloVisible = cv.hilo.filter((m, i) => !(esBienvenidaM(m) && esBienvenidaM(cv.hilo[i + 1])));
   const opciones = cv.revelando ? [] : cv.opciones.filter((o) => o.id.startsWith("sim_") || o.id.startsWith("dep_"));
   const eleccion = opciones.length > 0 && opciones.every((o) => o.id.startsWith("dep_cmp_"));
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
@@ -327,7 +330,7 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
         <button type="button" className="fd-volver" onClick={() => setAbierta(false)} data-franco-depto="volver">{info?.volver ?? VOLVER_COPY.informe}</button>
       </div>
       <div ref={hilo} className="fd-hilo" data-franco-depto="hilo">
-        {cv.hilo.map((m) => {
+        {hiloVisible.map((m) => {
           if (m.quien === "yo") return <p key={m.id} className="fd-yo" data-franco-depto="yo">{m.texto}</p>;
           if (m.quien === "error") return <p key={m.id} className="fd-franco" data-franco-depto="error">{m.texto}</p>;
           const v = cv.verMensaje(m.id);
