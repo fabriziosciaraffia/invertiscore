@@ -24,7 +24,7 @@ El tier FRANCO-DEPTO (§13 en `franco-depto-p4.ts`) fija cada paso con fixtures 
 
 | Situación | Qué tiene que pasar | Cómo se prueba | Estado |
 | --- | --- | --- | --- |
-| Un solo depto abierto y pide comparar | Tres parecidos del mapa en carrusel, con «Elegir otro en el mapa» | Parte E | Pendiente (E) |
+| Un solo depto abierto y pide comparar | Tres parecidos del mapa en carrusel, con «Elegir otro en el mapa» y la vuelta al depto | §14 (carrusel, parecidos sin los ya abiertos, «Elegir otro en el mapa», la vuelta); capturas en `qa-depto/rediseno-e/` | Hecho |
 | No le alcanza | Solo con su renta y su pie; la cifra y la salida (pie que falta o los que sí le alcanzan) | §1 «¿Me alcanza?» con perfil | Como estaba (parte 4) |
 | Buscar otra o Ajustar | No lo vende: el porqué y parecidos; en Ajustar, desde qué precio conviene | §1 («qué hago ahora» en BUSCAR OTRA), §9.6, §11.1 | Hecho |
 | En pausa o no avanzó | El estado con las palabras de la página y la alternativa más parecida | §13 | Hecho |
@@ -34,3 +34,7 @@ El tier FRANCO-DEPTO (§13 en `franco-depto-p4.ts`) fija cada paso con fixtures 
 | Mira un depto distinto del firmado | Invertir con Franco lo suma sin pedir la firma otra vez | La puerta de `/invierte` ya decide por el estado de la orden | Sin cambio de código en el depto |
 | Traído de afuera | Explica y simula; «¿Qué hago ahora?» dice que no hay orden posible y ofrece parecidos | §1 («qué ve Franco»), §13 | Hecho |
 | Vuelve otro día | «La última vez vimos este depto…» | Parte F | Espera el SQL |
+| Compró el informe de un depto del mapa | Arriba del informe, las fotos y «Lo que ve Franco»; si la revisión no está, «Todavía no reviso este depto en detalle…»; tope de 20 revisiones nuevas al día | §15; captura en `qa-depto/rediseno-g/` | Hecho (la revisión lista no se vio: generarla cuesta modelo) |
+| Pregunta dónde queda | La calle o el sector y el metro más cercano, sin enlace; la visita la coordina Franco (a quien firmó, «Ver «Lo que sigue»») | §1 y §16; capturas en `qa-depto/rediseno-h/` (A firmado, C sin firmar) | Hecho |
+| Pide el enlace o la publicación | No se entrega ni se nombra | §1 («¿Me pasas el link…?») y §16 | Hecho |
+| Compra nueva sin enlace en la portada | La portada sin «Ver la publicación» y sin «Mandármelo por correo» | §16 | Listo y APAGADO (`COMPRAS_SIN_ENLACE`) hasta aprobar los textos que prometen el enlace |
