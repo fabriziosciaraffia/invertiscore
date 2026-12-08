@@ -319,6 +319,8 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
   const carrusel = tarjetasCmp.length > 0;
   const enlaceMapa = carrusel ? enlaces.find((e) => e.tipo === "mapa" && e.texto === CMP_COPY.elegirMapa) ?? null : null;
   const enlacesVisibles = enlaceMapa ? enlaces.filter((e) => e !== enlaceMapa) : enlaces;
+  // Lámina 13e: un depto sin abrir trae «Ver ese depto» e «Invertir con Franco» juntos (responder.ts › puertasTarjeta).
+  const dosPuertas = enlacesVisibles.length === 2 && enlacesVisibles[0].tipo === "otro" && enlacesVisibles[1].tipo === "invertir";
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
@@ -365,7 +367,18 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
           return <p key={m.id} className="fd-franco" data-franco-depto="franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>;
         })}
         {cv.puntos && <p className="fd-puntos" role="status" aria-label={CONVERSA_COPY.escribiendo} data-franco-depto="escribiendo"><i /><i /><i /></p>}
-        {enlacesVisibles.length > 0 && (
+        {dosPuertas ? (
+          // LAS DOS PUERTAS DE UN DEPTO SIN ABRIR (lámina 13e): lado a lado, «Ver ese depto» lleno y «Invertir con Franco» con borde, cada una
+          // con su rótulo debajo (lo que cuesta abrirlo; sin costo, firmas la orden).
+          <div className="fd-puertas" data-franco-depto="puertas">
+            {enlacesVisibles.map((e) => (
+              <div key={e.tipo} className="fd-puerta">
+                <a href={e.href} className={e.tipo === "otro" ? "fd-puerta-boton fd-puerta-llena" : "fd-puerta-boton"} data-franco-depto={`enlace-${e.tipo}`}>{e.texto}</a>
+                {e.nota && <small data-franco-depto={`rotulo-${e.tipo}`}>{e.nota}</small>}
+              </div>
+            ))}
+          </div>
+        ) : enlacesVisibles.length > 0 && (
           <div className="fd-enlaces" data-franco-depto="enlaces">
             {enlacesVisibles.map((e, i) => (
               <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}>

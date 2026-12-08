@@ -62,6 +62,13 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 .fd-enlace small { font-size: 12px; font-weight: 400; color: #5B6472; }
 .fd-enlace-principal { background: #0F0F0F; border-color: #0F0F0F; color: #FFFFFF; }
 .fd-enlace-principal small { color: #D5D8DD; }
+/* Las dos puertas de un depto sin abrir (lámina 13e): lado a lado, el rótulo debajo de cada botón. */
+.fd-puertas { display: flex; gap: 8px; }
+.fd-puerta { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fd-puerta + .fd-puerta { flex: 1.25; }
+.fd-puerta-boton { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 12px; border-radius: 24px; border: 1.5px solid #0F0F0F; background: #FFFFFF; color: #0F0F0F; font-size: 14px; font-weight: 600; text-decoration: none; text-align: center; }
+.fd-puerta-llena { background: #0F0F0F; color: #FFFFFF; }
+.fd-puerta small { font-size: 12px; color: #5B6472; text-align: center; }
 
 .fd-abajo { flex: none; padding: 10px 12px calc(18px + env(safe-area-inset-bottom, 0px) + var(--fd-abajo, 0px)); }
 .fd-compositor { display: flex; align-items: center; gap: 10px; }

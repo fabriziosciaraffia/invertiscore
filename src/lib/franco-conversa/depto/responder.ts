@@ -781,10 +781,13 @@ export const OPC_SEGUIR: Opcion = { id: "dep_seguir", texto: CMP_COPY.seguirConE
 /** A1 (parte 4): los botones de «¿Con cuál?» son `dep_cmp_0` a `dep_cmp_3`; el quinto, «Otro». */
 export const OPC_CMP_OTRO = "dep_cmp_otro";
 
-/** Las dos puertas de un depto que no tiene abierto: verlo en el mapa (enlace) y seguir con este (botón, en la decisión). */
+/** Las dos puertas de un depto que no tiene abierto (lámina 13e): «Ver ese depto» (su tarjeta en el mapa, con lo que cuesta abrirlo) e
+ *  «Invertir con Franco» (sin costo: firmas la orden), cada una con su rótulo. «Seguir con este» va aparte (botón, en la decisión). */
 export function puertasTarjeta(t: TarjetaPublica): EnlaceDepto[] {
   const id = avisoDeTarjeta(t);
-  return id ? [{ tipo: "otro", texto: CMP_COPY.verEse, href: `${URL_MAPA}?a=${encodeURIComponent(id)}` }] : [];
+  if (!id) return [];
+  const ver: EnlaceDepto = { tipo: "otro", texto: CMP_COPY.verEse, href: `${URL_MAPA}?a=${encodeURIComponent(id)}`, ...(t.notaVer ? { nota: t.notaVer } : {}) };
+  return t.invertir ? [ver, { tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: t.invertir, nota: NOTA_INVERTIR }] : [ver];
 }
 
 /** C8: las preguntas de lo que solo se ve en el depto o en su publicación. */

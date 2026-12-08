@@ -124,6 +124,10 @@ export interface TarjetaPublica {
   dormitorios: number | null;
   m2: number | null;
   precioUF: number | null;
+  /** LAS DOS PUERTAS (lámina 13e, 08-dic-2026): la nota bajo «Ver ese depto» (lo que cuesta abrirlo, con lo que le queda) y a dónde
+   *  lleva «Invertir con Franco» (null si no se ofrece: sin acceso, fuera del mapa o ya en Mis deptos). Las pone la ruta. */
+  notaVer?: string | null;
+  invertir?: string | null;
 }
 
 // ── FORMATOS (los de la pantalla) ────────────────────────────────────────────
