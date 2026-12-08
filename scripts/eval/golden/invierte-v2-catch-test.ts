@@ -231,7 +231,9 @@ export async function runInvierteV2(): Promise<{ hard: number }> {
       // unstable_cache, como los demás).
       // ⚠ ACTA (19-nov-2026, «Mi inversión» en el menú): suma menu-servidor.ts (la consulta del header y las páginas que lo saben;
       // fuera de todo unstable_cache: lee la sesión de quien mira).
-      const LLAMADORES = new Set(["src/lib/invierte-v2/menu-servidor.ts", "src/app/explorar/page.tsx", "src/app/dashboard/page.tsx", "src/lib/invierte-v2/informe.ts", "src/lib/invierte-v2/paginas.ts", "src/lib/invierte-v2/rutas.ts", "src/lib/invierte-v2/acceso-servidor.ts", "src/lib/invierte-v2/detalles.ts"]);
+      // ⚠ ACTA (08-dic-2026, las dos puertas de Franco en el depto): conversar pregunta el interruptor para ofrecer «Invertir con Franco»
+      // en un depto sin abrir; lo pide por persona y sin caché compartido.
+      const LLAMADORES = new Set(["src/app/api/asesoria/conversar/route.ts", "src/lib/invierte-v2/menu-servidor.ts", "src/app/explorar/page.tsx", "src/app/dashboard/page.tsx", "src/lib/invierte-v2/informe.ts", "src/lib/invierte-v2/paginas.ts", "src/lib/invierte-v2/rutas.ts", "src/lib/invierte-v2/acceso-servidor.ts", "src/lib/invierte-v2/detalles.ts"]);
       for (const f of archivos("src")) {
         const c = codigo(f);
         if (!/accesoInvierteV2\(/.test(c)) continue;

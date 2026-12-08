@@ -78,7 +78,9 @@ export const MINUTOS_CACHE_TIBIA = 4;
  * dudas que cabía holgada en US$ 0,10 se cortaba a la tercera.
  */
 /** `tokensExactos`: la entrada contada por la API (`messages.countTokens`, gratis), para llamadas con fotos: el base64 de una foto son
- *  cientos de miles de caracteres y la estimación por caracteres reservaría dólares por lo que cuesta centavos (08-dic-2026). */
+ *  cientos de miles de caracteres y la estimación por caracteres reservaría dólares por lo que cuesta centavos (08-dic-2026).
+ *  @param {number} [tokensTibios]
+ *  @param {number | null} [tokensExactos] */
 export function costoMaximo(params, tokensTibios = 0, tokensExactos = null) {
   const p = precioDe(params.model);
   if (!(params.max_tokens > 0)) throw new Error("gasto: la llamada no trae max_tokens; sin él no hay costo máximo que reservar.");
@@ -159,6 +161,7 @@ export function abrirCorrida({ nombre, topeUSD }) {
 }
 
 let secuencia = 0;
+/** @param {number | null} [tokensExactos] */
 function reservar(corrida, etiqueta, params, intento, tokensExactos = null) {
   const max = redondo(costoMaximo(params, tibiosDe(corrida, params.model), tokensExactos));
   return conCandado(() => {
