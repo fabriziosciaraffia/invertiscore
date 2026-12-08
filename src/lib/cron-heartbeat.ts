@@ -109,6 +109,8 @@ export const CRONS_VIGILADOS: CronVigilado[] = [
   { nombre: "recordatorio-pack", label: "Recordatorio del pack", intervaloHoras: 24, desde: "2026-09-29T13:00:00Z" },
   // Latían desde agosto pero no estaban acá: el panel no los veía (29-sep-2026).
   { nombre: "expire-anon", label: "Vencimiento de reclamos anónimos", intervaloHoras: 24 },
+  // F · Franco recuerda entre visitas (08-dic-2026): borra las conversaciones con más de 90 días desde el último turno, a las 09:15 UTC.
+  { nombre: "franco-vencer", label: "Vencimiento de las conversaciones con Franco", intervaloHoras: 24, desde: "2026-12-10T09:15:00Z" },
   { nombre: "meta-ads", label: "Métricas de Meta Ads", intervaloHoras: 24,
     frescura: { que: "métricas de Meta Ads", maxHoras: 48, leer: ultimo("metrics_daily", "medido_at", (q) => q.eq("fuente", "meta_ads")) } },
   // Corre a las 04:20 y 08:20 UTC cada día (01-oct-2026): el hueco más largo son 20 horas.

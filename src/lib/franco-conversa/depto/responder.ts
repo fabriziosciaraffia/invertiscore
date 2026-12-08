@@ -29,6 +29,7 @@ import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, pregu
 import { pideDecidir } from "./prompt-duda-depto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
 import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras } from "./explicar";
+import { fraseRetomarDepto, type RecuerdoDepto } from "@/lib/franco-conversa/memoria/recuerdo";
 import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
 
 /** A4 (06-dic-2026): lo que sí puede decir, junto a una frase que no responde (nunca queda sola). */
@@ -150,6 +151,8 @@ export interface CtxDepto {
   /** Parte 3: el otro depto que nombró, ya resuelto por el servidor entre sus abiertos y los del mapa que vio (nunca el universo):
    *  abierto (verificado por datosDelDepto) o solo su tarjeta. `varios`: los nombres para preguntar con cuál; `ninguno`: no hay otro. */
   otro?: { tipo: "uno"; depto: DeptoAbierto | TarjetaPublica } | { tipo: "botones"; opciones: Array<{ clave: string; texto: string; tarjeta?: Opcion["tarjeta"] }>; otro: boolean; texto: string } | { tipo: "ninguno" } | null;
+  /** F (08-dic-2026): lo que el código recordó de este depto, si volvió después de 6 horas (memoria/recuerdo.ts). Solo en `en_depto`. */
+  retomar?: RecuerdoDepto | null;
 }
 
 /** La duda que la ruta contesta con el modelo (parte 3). `conOtro`: un juicio entre los dos abiertos. La decisión ya trae las sugerencias y
@@ -590,6 +593,14 @@ function decidirEnDeptoBase(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): 
     if (!saludado) { e.deptosSaludados = e.deptosSaludados!.includes(k) ? e.deptosSaludados : [...e.deptosSaludados!, k].slice(-24); e.bienvenidaVigente = k; }
     // Recargar con la bienvenida como última respuesta: vuelven SUS sugerencias (las etiquetas van bajo ella), no otras.
     const sigueBienvenida = saludado && bienvenidaVigente === k;
+    // F (08-dic-2026): volvió otro día. Franco retoma en una frase armada por el código desde el recuerdo (nunca el modelo), y las
+    // sugerencias siguen desde ahí: tras una simulación, «Volver al original» y las del depto; tras un tema, lo que abre ese tema.
+    const frase = fraseRetomarDepto(ctx.retomar);
+    if (frase && ctx.retomar) {
+      e.bienvenidaVigente = null;
+      const sigs = ctx.retomar.que === "sim" ? sugsSim() : ctx.retomar.que === "tema" ? tras(ctx.retomar.tema) : sugs();
+      return { estado: e, decision: decision(saludado ? frase : `${bienvenidaDepto(d, simula)} ${frase}`, sigs), enlaces: [] };
+    }
     return { estado: e, decision: decision(saludado ? null : bienvenidaDepto(d, simula), saludado && !sigueBienvenida ? sugs() : sugerenciasBienvenida(d, simula)), enlaces: [] };
   }
   if (ev.tipo === "toca") {

@@ -50,6 +50,10 @@
       "schedule": "30 8 * * *"
     },
     {
+      "path": "/api/cron/franco-vencer",
+      "schedule": "15 9 * * *"
+    },
+    {
       "path": "/api/cron/recordatorio-pack",
       "schedule": "0 13 * * *"
     },

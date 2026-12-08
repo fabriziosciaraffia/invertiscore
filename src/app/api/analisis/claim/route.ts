@@ -35,6 +35,7 @@ import { esPuerta } from "@/lib/atribucion-puerta";
 import { ensureWelcomeEmail } from "@/lib/welcome";
 import { captureApiError } from "@/lib/observabilidad";
 import { asegurarRegaloDeAlta, huellaDeRequest } from "@/lib/regalo-alta-servidor";
+import { adoptarConversacion } from "@/lib/franco-conversa/memoria/memoria-servidor";
 import { emitirRegistroAlCrear } from "@/lib/meta/registro";
 import { conEspejo, contextoDeRequest } from "@/lib/meta/servidor";
 import { COOKIE_INVITACION_USADA, cookieInvitacionDeCabeceras, referidoTrasAnalisis, VINCULO_TERMINADO, vincularInvitacion, type ResultadoVinculo } from "@/lib/referido-servidor";
@@ -63,6 +64,8 @@ export async function POST(request: Request) {
     const vinculo = cookieInv
       ? await vincularInvitacion(createAdminServiceClient(), { userId: user.id, creadaAt: user.created_at, cookie: cookieInv, huella: huellaDeRequest(request) })
       : null;
+    // F (08-dic-2026): la conversación con Franco de este dispositivo pasa a la cuenta (inicio de sesión y alta en el navegador).
+    waitUntil(adoptarConversacion(createAdminServiceClient(), user.id, huellaDeRequest(request).dispositivo).then(() => undefined));
     // El regalo antes de la bienvenida: el correo lo dice (welcome.ts).
     await asegurarRegaloDeAlta(createAdminServiceClient(), {
       userId: user.id, creadaAt: user.created_at, huella: huellaDeRequest(request), puerta: esPuerta(cuerpo?.puerta) ? cuerpo.puerta : null,

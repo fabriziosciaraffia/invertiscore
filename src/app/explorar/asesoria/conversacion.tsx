@@ -23,6 +23,8 @@ import { EVENTOS_CON_PUNTOS, palabrasDe, planTurno, vistaEn, type PiezaTurno, ty
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { CLAVE_CONVERSACION } from "./abrio";
 import { OPC_VOLVER_DEPTO, VUELTA_COPY, vueltaAlMapa } from "@/lib/franco-conversa/depto/vuelta";
+import { ESPERA_MEMORIA_MS, RUTA_MEMORIA } from "@/lib/franco-conversa/memoria/constantes";
+import { guardadoDeServidor, pideMemoria, type EnlaceBarra, type GuardadoConversacion, type MemoriaServidor, type MensajeHilo } from "@/lib/franco-conversa/memoria/pantalla";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "@/components/franco/TarjetaSimulacion";
 import { TarjetaComparacion } from "@/components/franco/TarjetaComparacion";
@@ -65,8 +67,6 @@ export const MONTO_GUIADO: Partial<Record<ClaveDato, { prefijo: "$" | null; ejem
 /** Lo que manda el campo guiado, como lo lee el código: «$1.500.000», «UF 850», «35». */
 export const textoDelMonto = (valor: string, unidad: "$" | "UF" | null): string => (unidad === "UF" ? `UF ${valor}` : unidad === "$" ? `$${valor}` : valor);
 
-/** Un mensaje del hilo: lo que dijo la persona, lo que dijo Franco (texto o tarjeta) o el aviso de que no respondió. */
-export type MensajeHilo = { id: number; quien: "yo"; texto: string } | { id: number; quien: "franco"; m: MensajeFranco; conTres?: boolean } | { id: number; quien: "error"; texto: string };
 
 /** AL VOLVER DE ABRIR UN DEPTO (segunda prueba de Fabrizio, 04-dic-2026, punto 7): la pregunta que quedó pendiente sobre otra cosa se
  *  retira, para que no quede «Ya abriste el de Manuel Montt» colgando bajo una pregunta de otro tema. Sale el último mensaje de Franco si
@@ -78,12 +78,10 @@ export function sinPreguntaPendiente(hilo: readonly MensajeHilo[]): MensajeHilo[
 
 /** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): el depto abierto, SOLO su id (el servidor verifica que es de la persona). */
 export type RefDeptoBarra = { analisis: string } | { aviso: string };
-export type EnlaceBarra = NonNullable<RespuestaConversar["enlaces"]>[number];
+export type { EnlaceBarra, MensajeHilo, MemoriaServidor };
+type Guardado = GuardadoConversacion;
 export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | null => (!r ? null : "analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
 
-interface Guardado { estado: EstadoConversacion | null; hilo: MensajeHilo[]; opciones: Opcion[]; campo: ClaveDato | null; esperaMapa: boolean; puntoMuertoS: number; contacto: boolean; sugerencias: string[];
-  /** Los enlaces del último turno en un depto, y en qué depto se dijo (una sola conversación con la del mapa: la misma clave). */
-  enlaces?: EnlaceBarra[]; enDepto?: string | null }
 const VACIO: Guardado = { estado: null, hilo: [], opciones: [{ id: "empezar", texto: CONVERSA_COPY.empezar }], campo: null, esperaMapa: false, puntoMuertoS: PUNTO_MUERTO_S_POR_DEFECTO, contacto: false, sugerencias: [] };
 
 function leer(): Guardado {
@@ -146,15 +144,28 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
 
   useEffect(() => {
     if (!p.activa) return;
-    const leido = leer();
-    const x = enEsteLugar(leido, claveDepto);
-    setG(x);
-    // La vuelta al mapa (G2) queda dicha aunque recargue: se guarda en el momento.
-    if (x.estado?.vueltaDepto?.dicha && !leido.estado?.vueltaDepto?.dicha) { try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sigue en memoria */ } }
-    idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1);
-    setListo(true);
+    let vivo = true;
+    const aplicar = (leido: Guardado, deServidor: boolean) => {
+      if (!vivo) return;
+      const x = enEsteLugar(leido, claveDepto);
+      setG(x);
+      // La vuelta al mapa (G2) queda dicha aunque recargue: se guarda en el momento. Lo traído del servidor también queda en la copia.
+      if (deServidor || (x.estado?.vueltaDepto?.dicha && !leido.estado?.vueltaDepto?.dicha)) { try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify({ ...x, at: x.at ?? Date.now() })); } catch { /* sigue en memoria */ } }
+      idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1);
+      setListo(true);
+    };
+    const local = leer();
+    // F: sin copia en esta pestaña, o con una de más de 6 horas, la conversación guardada en el servidor (y, en el mapa, la frase de
+    // retomar). Si no responde a tiempo, sigue con la copia (o vacía): la conversación nunca espera más que eso.
+    if (!pideMemoria(local)) { aplicar(local, false); return () => { vivo = false; }; }
+    const corte = new AbortController();
+    const reloj = window.setTimeout(() => corte.abort(), ESPERA_MEMORIA_MS);
+    void fetch(`${RUTA_MEMORIA}?en=${encodeURIComponent(claveDepto ?? "mapa")}`, { signal: corte.signal, cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<MemoriaServidor>) : null)).catch(() => null)
+      .then((m) => { window.clearTimeout(reloj); const x = guardadoDeServidor(local, m); aplicar(x, x !== local); });
+    return () => { vivo = false; corte.abort(); window.clearTimeout(reloj); };
   }, [p.activa, claveDepto]);
-  const guardar = useCallback((x: Guardado) => { setG(x); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
+  const guardar = useCallback((x: Guardado) => { const y = { ...x, at: Date.now() }; setG(y); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(y)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
 
   const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparar?: string }): Promise<boolean> => {
     const t0 = performance.now();

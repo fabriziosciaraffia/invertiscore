@@ -9,6 +9,7 @@ import { ANON_COOKIE } from "@/lib/api-helpers/anon-cap";
 import { claimAnalisisAnonimos } from "@/lib/anon-claim";
 import { ensureWelcomeEmail } from "@/lib/welcome";
 import { asegurarRegaloDeAlta, huellaDeCabeceras } from "@/lib/regalo-alta-servidor";
+import { adoptarConversacion } from "@/lib/franco-conversa/memoria/memoria-servidor";
 import { COOKIE_DISPOSITIVO } from "@/lib/dispositivo";
 import { claveDeDestino } from "@/lib/deptos/respuesta";
 import { leerPendiente, reclavarPendienteGoogle } from "@/lib/deptos/servidor";
@@ -176,6 +177,8 @@ export async function GET(request: Request) {
     } catch (e) {
       console.error("[auth/callback] regalo excepción:", e);
     }
+    // F (08-dic-2026): la conversación con Franco de este dispositivo pasa a la cuenta (Google y el enlace del correo).
+    if (sessionData?.user?.id) waitUntil(adoptarConversacion(createAdminServiceClient(), sessionData.user.id, huellaDeCabeceras(request.headers, cookieStore.get(COOKIE_DISPOSITIVO)?.value ?? null).dispositivo).then(() => undefined));
     // El registro de la cuenta nueva para Meta (22-oct-2026, meta/registro.ts): por Google o por el enlace del correo, con
     // la puerta que la atribución ya tenga. El pixel lo repite con el espejo que va en la cookie del redirect.
     try {

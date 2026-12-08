@@ -25,6 +25,7 @@ import { capturarServidor, uuidDeterminista } from "@/lib/posthog-servidor";
 import { guardarAtribucion } from "@/lib/attribution";
 import { leerPerfilBusqueda } from "@/lib/perfil-busqueda-servidor";
 import { asegurarRegaloDeAlta, huellaDeRequest, regaloAltaVivo } from "@/lib/regalo-alta-servidor";
+import { adoptarConversacion } from "@/lib/franco-conversa/memoria/memoria-servidor";
 import { validarPedidoPerfil } from "@/lib/asesoria/perfil";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { guardarPerfilAsesoria } from "@/lib/asesoria/guardar-perfil-servidor";
@@ -87,6 +88,8 @@ export async function ejecutarAlta(
   const correo = user.email;
   const huella = huellaDeRequest(request);
   const contexto = contextoDeRequest(request);
+  // F (08-dic-2026): la conversación con Franco de este dispositivo pasa a la cuenta (alta de /deptos y de /explorar).
+  despues(adoptarConversacion(admin, user.id, huella.dispositivo).then(() => undefined));
   // La primera vuelta del correo del día espera este permiso: se suelta después de responder, con el perfil ya escrito.
   let soltarVuelta: () => void = () => {};
   const permisoVuelta = new Promise<void>((ok) => { soltarVuelta = ok; });

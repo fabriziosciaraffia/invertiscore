@@ -1,0 +1,31 @@
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { createServiceClient } from "@/lib/supabase/service";
+import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
+import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
+import { leerConversacion, leerHilo } from "@/lib/franco-conversa/memoria/memoria-servidor";
+import { debeRetomar, fraseRetomarMapa } from "@/lib/franco-conversa/memoria/recuerdo";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// GET /api/asesoria/conversacion?en=mapa|<clave del depto> (F · Franco recuerda entre visitas, 08-dic-2026). La conversación guardada de
+// quien pregunta —con cuenta, la suya; si no, la de su dispositivo—: los últimos 30 turnos (ya filtrados por sinDatos al guardarse) y lo
+// que había en pantalla tras el último. En el mapa, si pasaron más de 6 horas, la frase con que Franco retoma, armada por el código desde
+// el recuerdo (recuerdo.ts › fraseRetomarMapa). En un depto la frase llega con su bienvenida (`en_depto`, en /api/asesoria/conversar).
+// Solo para los dispositivos habilitados en /admin/asesoria, como conversar; a los demás, 404. Sin conversación: { conversacion: null }.
+// ─────────────────────────────────────────────────────────────────────────────
+export const dynamic = "force-dynamic";
+
+export async function GET(request: Request) {
+  const supabase = createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const huella = huellaDeRequest(request);
+  const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user?.id ?? null });
+  if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
+  const en = new URL(request.url).searchParams.get("en") ?? "mapa";
+  const admin = createServiceClient();
+  const conv = await leerConversacion(admin, { userId: user?.id ?? null, disp: huella.dispositivo });
+  if (!conv) return NextResponse.json({ conversacion: null, retomar: null }, { headers: { "Cache-Control": "no-store" } });
+  const hilo = await leerHilo(admin, conv);
+  const retomar = en === "mapa" && debeRetomar(conv.actualizadaAt) ? fraseRetomarMapa(conv.recuerdo.mapa) : null;
+  return NextResponse.json({ conversacion: hilo, retomar }, { headers: { "Cache-Control": "no-store" } });
+}

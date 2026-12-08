@@ -23,14 +23,21 @@ import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
 import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
-import { decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
+import { claveSaludo, decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 import { perfilTope } from "@/lib/franco-conversa/base/decidir";
-import { CMP_COPY, elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, pideParecidos, refiereAlPar, tarjetaCarrusel, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
+import { getAvailableCredits } from "@/lib/credits-grant";
+import { accesoInvierteV2 } from "@/lib/invierte-v2/acceso-servidor";
+import { urlContacto } from "@/lib/invierte-v2/destino";
+import { notaVer } from "@/lib/franco-conversa/base/puertas";
+import type { TarjetaPublica } from "@/lib/franco-conversa/depto/depto-abierto";
+import { avisoDeTarjeta, CMP_COPY, elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, pideParecidos, refiereAlPar, tarjetaCarrusel, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
 import { metroCercano } from "@/lib/explorar/lugar";
+import { leerConversacion, guardarTurno, type Quien } from "@/lib/franco-conversa/memoria/memoria-servidor";
+import { debeRetomar, recuerdoTras } from "@/lib/franco-conversa/memoria/recuerdo";
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
 import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
 
@@ -40,8 +47,8 @@ import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_TOPE, p
 // Recibe {estado, evento}; corre `decidir` (el código elige el paso) y devuelve el estado nuevo, los mensajes ya escritos, las opciones, el
 // campo, las acciones del mapa y los segundos del punto muerto. El modelo se llama SOLO si la decisión trae una duda: la contesta y, si la
 // frase traía un dato que el código no leyó, el código vuelve a decidir con ese dato. Topes: los de las preguntas y US$ 0,50 al día por
-// dispositivo para el modelo; los demás eventos, en memoria. La conversación todavía no se guarda (parte 3): solo la fila de costo de cada
-// duda, como hoy el chat (sin texto, salvo las que quedan sin respuesta firme, pasadas por sinDatos).
+// dispositivo para el modelo; los demás eventos, en memoria. F (08-dic-2026): cada turno se guarda (franco_conversaciones y
+// franco_turnos), ya filtrado por sinDatos, y la fila de costo de cada duda sigue como antes.
 // EL LECTOR (05-dic-2026, encargo de Fabrizio): toda frase ESCRITA (no los toques ni el monto del campo guiado) la lee primero Haiku y el
 // código decide con su ficha; si el modelo falla, tarda más de 1,8 s o el dispositivo ya gastó su tope del día, leen las reglas. Su costo
 // se anota en `franco_preguntas` (paso «lector», que no cuenta como pregunta) y suma al tope de US$ 0,50 por dispositivo.
@@ -85,6 +92,26 @@ export async function POST(request: Request) {
   const admin = createServiceClient();
   const t0 = Date.now();
 
+  // F · FRANCO RECUERDA ENTRE VISITAS (08-dic-2026): la conversación guardada de quien pregunta (con cuenta, la suya; si no, la del
+  // dispositivo), leída al empezar. Cada respuesta se guarda en segundo plano (`listo`), con todo pasado por sinDatos
+  // (memoria/recuerdo.ts › filasDelTurno). En un depto, si volvió después de 6 horas, el recuerdo de ese depto llega a la bienvenida.
+  const quien: Quien = { userId: user?.id ?? null, disp: huella.dispositivo };
+  const convP = leerConversacion(admin, quien);
+  const esPruebaP: Promise<boolean> = user ? Promise.resolve(supabase.rpc("es_test_account")).then((x) => x.data === true, () => false) : Promise.resolve(false);
+  let costoTurno = 0, conModelo = false;
+  const anotar = (f: Parameters<typeof anotarPregunta>[1]) => { costoTurno += Number(f.costo_usd ?? 0) || 0; if (f.paso === "conversar") conModelo = true; return anotarPregunta(admin, f); };
+  let deptoTurno: { clave: string; claveEstado: string; nombre: string; veredicto: string | null } | null = null;
+  const listo = (body: RespuestaConversar) => {
+    waitUntil((async () => {
+      const conv = await convP;
+      const salida = { mensajes: body.mensajes, opciones: body.opciones, sugerencias: body.sugerencias ?? [], campo: body.campo, enlaces: body.enlaces ?? [], enDepto: deptoTurno?.claveEstado ?? null, nada: body.nada };
+      const recuerdo = recuerdoTras(conv?.recuerdo ?? { v: 1 }, { estado: body.estado, ev, mensajes: body.mensajes, depto: deptoTurno, tema: deptoTurno && ev.tipo === "dice" ? temaDepto(ev.texto) : null });
+      await guardarTurno(admin, { conv, quien, sesion, esPrueba: await esPruebaP,
+        datos: { ev, opcionesAntes: estado.opciones ?? [], estado: body.estado, salida, recuerdo, modelo: conModelo, costoUSD: costoTurno, ms: Date.now() - t0 } });
+    })());
+    return NextResponse.json(body);
+  };
+
   // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra del informe o de Mis deptos manda SOLO el id del depto. datosDelDepto verifica
   // que el depto es de la persona; si no, solo su tarjeta. Las respuestas, por código. PARTE 2 (simular): la frase escrita que pide
   // simular (o que las reglas no reconocen) pasa por el lector de simulación con su ficha cerrada, detrás del tope de costo; el motor y la
@@ -116,8 +143,23 @@ export async function POST(request: Request) {
     }
     if (!depto) {
       const vacia = { partes: ev.tipo === "dice" ? [{ p: "depto" as const, d: { texto: SIN_DEPTO } }] : [], opciones: [], acciones: [], campo: null, nada: ev.tipo !== "dice", modelo: false, clasificacion: null, sugerencias: [] };
-      return NextResponse.json({ ...armarRespuesta({ estado, decision: vacia, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: [] } satisfies RespuestaConversar);
+      return listo({ ...armarRespuesta({ estado, decision: vacia, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: [] } satisfies RespuestaConversar);
     }
+    // LAS DOS PUERTAS DE UN DEPTO SIN ABRIR (lámina 13e, 08-dic-2026): «Ver ese depto» con lo que cuesta abrirlo (lo que le queda) e
+    // «Invertir con Franco» si lo puede firmar: con acceso al flujo nuevo, un depto del mapa (el universo son usados que convienen) y que
+    // no esté ya en sus deptos. Sin eso, solo «Ver ese depto».
+    const puertasDe = async (t: TarjetaPublica): Promise<TarjetaPublica> => {
+      const aviso = avisoDeTarjeta(t);
+      if (!aviso) return t;
+      const enMapa = base.universo.some((c) => c.id === aviso);
+      const [creditos, conAcceso, yaEn] = await Promise.all([
+        user ? getAvailableCredits(user.id, admin).catch(() => null) : Promise.resolve(null),
+        user && enMapa ? accesoInvierteV2({ id: user.id, email: user.email ?? null }).catch(() => false) : Promise.resolve(false),
+        user ? Promise.resolve(admin.from("inv_deptos").select("aviso_id").eq("user_id", user.id).eq("aviso_id", aviso).eq("estado", "elegido").limit(1)).then((x) => (x.data ?? []).length > 0, () => false) : Promise.resolve(false),
+      ]);
+      return { ...t, notaVer: notaVer({ cuenta: !!user, creditos }), invertir: conAcceso && enMapa && !yaEn ? urlContacto(aviso, "explorar") : null };
+    };
+    if (depto.tipo === "publica") depto = await puertasDe(depto);
     const motorSim = motor as MotorSim | null;
     let lecturaSim: LecturaSim | null = null;
     if (escritaDepto && ev.tipo === "dice" && depto.tipo === "abierto" && motorSim && (await pasaLectorSim)) {
@@ -132,7 +174,7 @@ export async function POST(request: Request) {
     const quien = user ? { id: user.id, email: user.email ?? null } : null;
     const abrirOtro = async (ref: RefDepto) => {
       const o = await datosDelDepto(admin, quien, ref, { universo: base.universo, ufValue: base.uf });
-      otro = o ? { tipo: "uno", depto: o } : { tipo: "ninguno" };
+      otro = o ? { tipo: "uno", depto: o.tipo === "publica" ? await puertasDe(o) : o } : { tipo: "ninguno" };
       if (o && o.tipo === "abierto" && esVerificado(o)) otroAbierto = o;
     };
     const refDeClave = (k: string): RefDepto | null => { const m = /^(analisis|aviso):([0-9a-f-]{36})$/i.exec(k); return m ? refDeptoValida({ [m[1].toLowerCase()]: m[2] }) : null; };
@@ -168,7 +210,11 @@ export async function POST(request: Request) {
       }
     }
     const huellaAntesDepto = huellaPerfil(perfilDeConversacion(estado));
-    const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(fila), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos: lecturaSim?.pedidos ?? null, otro });
+    if (depto.tipo === "abierto") deptoTurno = { clave: claveSaludo(depto), claveEstado: depto.clave, nombre: (depto.comuna?.trim() || depto.lugar).slice(0, 60), veredicto: depto.veredicto ?? null };
+    // F: volvió otro día (más de 6 horas desde el último turno): lo que el código recordó de ESTE depto.
+    const conv = ev.tipo === "en_depto" && depto.tipo === "abierto" ? await convP : null;
+    const retomar = conv && depto.tipo === "abierto" && debeRetomar(conv.actualizadaAt) ? conv.recuerdo.deptos?.[claveSaludo(depto)] ?? null : null;
+    const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(fila), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos: lecturaSim?.pedidos ?? null, otro, retomar });
     // G2 (parte 4): el depto donde quedó la conversación, para «¿Seguimos con el de …?» al volver al mapa (una vez).
     if (depto.tipo === "abierto") r.estado.vueltaDepto = vueltaDe(depto, r.estado, estado.vueltaDepto ?? null);
     // CON SESIÓN: lo que dio en el depto («¿Me alcanza?» o «Sí, cámbialo» tras simular el pie o el plazo) va al perfil con las reglas de
@@ -177,15 +223,15 @@ export async function POST(request: Request) {
       const p = perfilDeConversacion(r.estado);
       if (p && huellaPerfil(p) !== huellaAntesDepto) waitUntil(guardarPerfilConversacion(admin, user.id, p, { esPrueba: acceso.prueba }).catch((e) => captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "perfil-depto", userId: user.id })));
     }
-    if (lecturaSim) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: `sim:${lecturaSim.motivo}`, sin_respuesta: false, pregunta: null, costo_usd: Math.round(lecturaSim.costoUSD * 1e5) / 1e5, ms: lecturaSim.ms, es_prueba: true });
+    if (lecturaSim) await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: `sim:${lecturaSim.motivo}`, sin_respuesta: false, pregunta: null, costo_usd: Math.round(lecturaSim.costoUSD * 1e5) / 1e5, ms: lecturaSim.ms, es_prueba: true });
     const conTexto = (texto: string): RespuestaConversar => ({ ...armarRespuesta({ estado: r.estado, decision: { ...r.decision, partes: [{ p: "depto", d: { texto } }] }, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces });
     // LA DUDA DEL DEPTO (parte 3): el modelo, detrás del mismo tope por dispositivo y del tope de costo del mapa.
     if (r.duda && depto.tipo === "abierto") {
-      if (!process.env.ANTHROPIC_API_KEY || !esVerificado(depto)) return NextResponse.json(conTexto(sinRespuestaDuda(depto, r.estado)));
+      if (!process.env.ANTHROPIC_API_KEY || !esVerificado(depto)) return listo(conTexto(sinRespuestaDuda(depto, r.estado)));
       let pasaDuda = false;
       try { pasaDuda = (await topePreguntas(admin, { sesion, ip: huella.ip })) && (await topeCosto(admin, sesion)); }
       catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "tope-depto", userId: null }); }
-      if (!pasaDuda) return NextResponse.json(conTexto(DUDA_DEPTO_TOPE));
+      if (!pasaDuda) return listo(conTexto(DUDA_DEPTO_TOPE));
       const perfil = { ...(perfilTopeDeFila(fila) ?? {}), ...Object.fromEntries(Object.entries(perfilTope(r.estado)).filter(([, v]) => v !== undefined)) } as { rentaCLP?: number; pieUF?: number; edad?: number };
       let sensibilidad = null;
       try { sensibilidad = motorSim ? sensibilidadDe(motorSim) : null; } catch { sensibilidad = null; }
@@ -199,17 +245,17 @@ export async function POST(request: Request) {
         const res = await contestarDuda({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: r.duda.pregunta, signal: corteD.signal,
           plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: sinRespuestaDuda(depto, r.estado) });
         if (res.respuesta && DECISION_TUYA.test(res.respuesta)) r.estado.decisionDicha = true;
-        await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: `depto:${res.clave}`, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? r.duda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
-        return NextResponse.json(conTexto(res.respuesta || sinRespuestaDuda(depto, r.estado)));
+        await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: `depto:${res.clave}`, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? r.duda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
+        return listo(conTexto(res.respuesta || sinRespuestaDuda(depto, r.estado)));
       } catch (e) {
         if (!corteD.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda-depto", userId: null });
-        await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corteD.signal.aborted ? "depto:tiempo" : "depto:error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
-        return NextResponse.json(conTexto(DUDA_DEPTO_ERROR));
+        await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corteD.signal.aborted ? "depto:tiempo" : "depto:error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
+        return listo(conTexto(DUDA_DEPTO_ERROR));
       } finally {
         clearTimeout(relojD);
       }
     }
-    return NextResponse.json({ ...armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces } satisfies RespuestaConversar);
+    return listo({ ...armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces } satisfies RespuestaConversar);
   }
 
   let ctx;
@@ -246,10 +292,10 @@ export async function POST(request: Request) {
   const r = decidir(estado, ev, ctx);
   guardarPerfil(r.estado);
   if (!r.decision.modelo) {
-    if (lectura) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
-    return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS }) satisfies RespuestaConversar);
+    if (lectura) await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
+    return listo(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS }) satisfies RespuestaConversar);
   }
-  if (lectura) await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
+  if (lectura) await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
   const ctxSinFicha = { ...ctx, ficha: null };
 
   // LA DUDA: el único lugar donde entra el modelo.
@@ -260,7 +306,7 @@ export async function POST(request: Request) {
   } catch (e) {
     captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "tope", userId: null });
   }
-  if (!pasa) return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => DUDA_TOPE, puntoMuertoS: ctx.puntoMuertoS }));
+  if (!pasa) return listo(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => DUDA_TOPE, puntoMuertoS: ctx.puntoMuertoS }));
 
   const corte = new AbortController();
   const reloj = setTimeout(() => corte.abort(), LIMITE_DUDA_MS);
@@ -270,7 +316,7 @@ export async function POST(request: Request) {
       plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300,
       variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, antes: francoDe(b.franco), escrito: ev.tipo === "dice" ? ev.texto : undefined }),
     });
-    await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: res.clave, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? parteDuda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
+    await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: res.clave, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? parteDuda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
     // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.
     const frase = fraseDeEntendido(res.entendido, perfilSabido(estado));
     if (frase) {
@@ -278,13 +324,13 @@ export async function POST(request: Request) {
       guardarPerfil(r2.estado);
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });
       if (res.respuesta) resp.mensajes = mensajesDe([{ p: "duda", pregunta: parteDuda.pregunta, sobre: null }, ...r2.decision.partes.filter((x) => x.p !== "duda")], r2.estado.turno, () => res.respuesta);
-      return NextResponse.json(resp);
+      return listo(resp);
     }
-    return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => res.respuesta || DUDA_SIN_RESPUESTA, puntoMuertoS: ctx.puntoMuertoS, contacto: res.sinRespuesta }));
+    return listo(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => res.respuesta || DUDA_SIN_RESPUESTA, puntoMuertoS: ctx.puntoMuertoS, contacto: res.sinRespuesta }));
   } catch (e) {
     if (!corte.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda", userId: null });
-    await anotarPregunta(admin, { sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corte.signal.aborted ? "tiempo" : "error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
-    return NextResponse.json(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => DUDA_ERROR, puntoMuertoS: ctx.puntoMuertoS }));
+    await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corte.signal.aborted ? "tiempo" : "error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });
+    return listo(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => DUDA_ERROR, puntoMuertoS: ctx.puntoMuertoS }));
   } finally {
     clearTimeout(reloj);
   }
