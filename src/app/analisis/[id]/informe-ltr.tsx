@@ -23,6 +23,8 @@ import { readVeredicto } from "@/lib/results-helpers";
 import { AppFooter } from "@/components/chrome/AppFooter";
 import { emitirVistaInforme } from "@/lib/meta/vista-informe";
 import { publicacionDelInforme } from "@/lib/guia/publicacion-portada";
+import { revisionDelInforme } from "@/lib/franco-conversa/depto/revision-compra-servidor";
+import { RevisionInforme } from "@/components/franco/RevisionInforme";
 import { invierteDelInforme } from "@/lib/invierte/invierte-servidor";
 import { conFlujoV2 } from "@/lib/invierte-v2/informe";
 import { muestraMiInversion } from "@/lib/invierte-v2/menu-servidor";
@@ -230,6 +232,11 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
   // FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): la barra, solo al dueño, en renta larga, fuera del demo y en los dispositivos
   // habilitados (el interruptor del chat). También desde Invierte (`?desde=invierte`).
   const conBarraDepto = isOwner && !isDemo && !modoDemo && !demo && !!results?.metrics && (await barraDeptoVa(user?.id));
+  // G (rediseño 08-dic-2026): el informe comprado de un depto del mapa muestra arriba las fotos y «Lo que ve Franco» (o que todavía no
+  // lo revisa). Solo a quien lo compró; nunca el ejemplo ni un informe hecho a mano. En modo Invierte ya los trae su cabeza.
+  const revision = isOwner && !isDemo && !modoDemo && !demo && !modoInvierte && user
+    ? await revisionDelInforme(createServiceClient(), { avisoId: avisoInforme, analysisId: analisis.id, userId: user.id })
+    : null;
   const sinPortal = await sinEnlaceAlPortal(createServiceClient(), user?.id);
   const publicacion = sinPortal ? null : invierte && publicacionAviso ? { ...publicacionAviso, enFranja: true } : publicacionAviso;
   const alternativaComunas = veredictoInforme !== "COMPRAR" && inputDataRaw
@@ -395,6 +402,7 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
 
       <div className={`container mx-auto max-w-6xl px-4 py-8${modoInvierte ? " iv2-con-det-accion" : ""}`}>
         {modoInvierte && <CabezaDeDetalles modo={modoInvierte} />}
+        {revision && <RevisionInforme avisoId={revision.avisoId} fotos={revision.fotos} lectura={revision.lectura} />}
         {isSubordinated && (
           <SubordinatedBanner href={subordinatedHref!} modalidad="LTR" />
         )}

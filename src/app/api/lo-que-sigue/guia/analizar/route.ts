@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { tasaElegidaDe } from "@/lib/deptos/estandar";
 import { waitUntil } from "@vercel/functions";
+import { revisarAlComprar } from "@/lib/franco-conversa/depto/revision-compra-servidor";
 import { runAnalysis, sondaConPatch } from "@/lib/analysis";
 import { METHODOLOGY_VERSION_ACTUAL } from "@/lib/modelo-costos";
 import { getUFValue } from "@/lib/uf";
@@ -335,6 +336,9 @@ export async function POST(request: Request) {
             delInforme = { veredicto: readVeredicto(result) ?? null, score: result.score ?? null };
             waitUntil(capturarAnalisisCreado({ userId: user.id, analysisId: id, modalidad: "ltr", via: desde, cobro: mode, precioNegociado }));
             if (mode === MODO_INVIERTE) waitUntil(capturarServidor({ event: EVENTO_DETALLE_ABIERTO, distinctId: user.id, correo: user.email ?? null, properties: { analysis_id: id, aviso_id: aviso.avisoId } }).catch(() => false));
+            // G (rediseño 08-dic-2026): Franco revisa el depto al comprar el informe —las fotos y «Lo que ve Franco»—, en segundo plano,
+            // con su tope del día; si el aviso ya tiene la revisión, no se gasta nada (revision-compra-servidor.ts).
+            waitUntil(revisarAlComprar(admin, { avisoId: aviso.avisoId, userId: user.id }).catch(() => "error"));
             // EL PREMIO DEL REFERIDO (05-nov-2026): el primer análisis del invitado le da uno a quien invitó.
             waitUntil(referidoTrasAnalisis(user.id));
             if (desdeExplorar) {

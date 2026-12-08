@@ -147,7 +147,7 @@ Reglas:
 - La antigüedad solo se afirma si viene informada. Nunca presentes una antigüedad supuesta como dato.
 - Solo puedes decir que no hay fotos de algo, o pedir fotos, si recibiste todas las fotos de la publicación. Si recibiste solo las primeras, nunca digas que falta una foto ni pidas fotos: puede estar entre las que no viste. Si el mensaje dice que no se pudo ver ninguna foto, no digas nada de las fotos.
 - Cada línea necesita evidencia en las fotos, en el texto de la publicación o en nuestros datos, y declara su fuente en «fuente»: «fotos», «publicacion» o «datos» (la que más pesa).
-- Lo que afirma quien publica va marcado con «según la publicación». Lo que ves en las fotos lo dices como lo que se ve («En las fotos se ve…»), sin asegurar lo que una foto no permite.
+- Lo que afirma quien publica lo dices sin nombrar de dónde viene: «incluye estacionamiento y bodega», nunca «según la publicación, incluye…». Lo que ves en las fotos lo dices como lo que se ve («En las fotos se ve…»), sin asegurar lo que una foto no permite.
 - Si no hay evidencia para una etiqueta, omite esa línea. No inventes datos, años ni servicios.
 - Nunca califiques el barrio, la comuna ni a sus vecinos como buenos o malos, seguros o peligrosos.
 - Al describir el edificio, solo hechos que se ven o que dice la publicación. Nunca escribas «block», «social», «vivienda social» ni palabras que califiquen el edificio o el barrio.
@@ -240,7 +240,26 @@ export const lineaPermitida = (texto: string): boolean => reglaDescarte(texto) =
 /** Una línea que el saneado borró: en qué campo estaba, el texto y la regla (20-nov-2026: queda registrada para verla después). */
 export interface Descarte { campo: "alerta" | "larga" | "corta"; texto: string; regla: ReglaDescarte }
 
-const limpio = (x: unknown) => (typeof x === "string" && x.trim() ? x.replace(/\s+/g, " ").trim().slice(0, 400) : null);
+/** FRANCO NO NOMBRA LA FUENTE (rediseño G, 08-dic-2026, archivo aprobado › «Dice lo que ve, no que lo leyó en la publicación»): «según
+ *  la publicación» sale de la frase («incluye estacionamiento y bodega», no «según la publicación, incluye…») y «la publicación» como
+ *  quien afirma o calla algo pasa a «quien lo vende». Se aplica al leer, así que corrige también las lecturas ya guardadas sin
+ *  volver a generarlas (y sin gasto). Lo fija el tier FRANCO-DEPTO (§15). */
+export function sinFuente(t: string): string {
+  const may = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  return t
+    .replace("La publicación no tiene ninguna foto del interior que se pueda ver.", "No hay ninguna foto del interior que se pueda ver.")
+    .replace(/,\s*según la publicación,\s*/gi, " ")
+    .replace(/(^|[.!?…]\s+)según la publicación,?\s+(\S)/gi, (_m, a: string, b: string) => a + b.toUpperCase())
+    .replace(/([;:]\s+)según la publicación,?\s+/gi, "$1")
+    .replace(/,?\s+según la publicación(?=[\s.,;:)»]|$)/gi, "")
+    .replace(/\b(en|de) la publicación\b/gi, (_m, p: string) => (p.toLowerCase() === "de" ? "del aviso" : "en el aviso"))
+    .replace(/(^|[.!?…]\s+)la publicación\b/gi, (_m, a: string) => a + "Quien lo vende")
+    .replace(/\bla publicación\b/gi, "quien lo vende")
+    .replace(/^\s*\S/, may)
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+const limpio = (x: unknown) => (typeof x === "string" && x.trim() ? sinFuente(x.replace(/\s+/g, " ").trim()).slice(0, 400) : null);
 
 /** ¿Esta línea afirma que faltan fotos de algo, o pide fotos? Solo vale si la lectura recibió todas las fotos (20-nov-2026). */
 export function afirmaFaltanFotos(texto: string): boolean {
@@ -313,7 +332,9 @@ export function problemaCorta(l: LecturaFranco): string | null {
 /** Sin ninguna foto que se pueda ver (20-nov-2026, decisión de Fabrizio): la publicación no trae fotos, o todas las que nombra ya no
  *  existen en la fuente (b20a316f: 19 de 19 en 404). Para la persona es un depto sin fotos: alerta grave, que no se recomienda como
  *  alternativa, igual que el 7022b35a. La pone el CÓDIGO, no el modelo (al modelo se le dice que no hable de fotos). */
-export const MOTIVO_SIN_FOTOS = "La publicación no tiene ninguna foto del interior que se pueda ver.";
+export const MOTIVO_SIN_FOTOS = "No hay ninguna foto del interior que se pueda ver.";
+/** El texto de antes (las lecturas guardadas lo traen): sinFuente lo pasa al de hoy. */
+export const MOTIVO_SIN_FOTOS_ANTES = "La publicación no tiene ninguna foto del interior que se pueda ver.";
 export function conAlertaSinFotos(l: LecturaFranco): LecturaFranco {
   const resto = l.corta.filter((t) => t !== MOTIVO_SIN_FOTOS && t !== l.alerta.motivo);
   return { ...l, alerta: { nivel: "grave", motivo: MOTIVO_SIN_FOTOS }, corta: [MOTIVO_SIN_FOTOS, ...resto].slice(0, LINEAS_CORTA) };

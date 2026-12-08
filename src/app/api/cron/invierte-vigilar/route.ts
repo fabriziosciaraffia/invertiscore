@@ -7,6 +7,7 @@ import { correosDeCambios, vigilarElegidos } from "@/lib/invierte-v2/vigilancia-
 import { noche as nocheB4 } from "@/lib/invierte-v2/b4-servidor";
 import { DEPS_AVISO_B4 } from "@/lib/invierte-v2/b4-avisos";
 import { reanalizarVencidas, tareasConfirmacionAtrasada } from "@/lib/invierte-v2/depto-servidor";
+import { completarPendientes } from "@/lib/franco-conversa/depto/revision-compra-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La vigilancia de los deptos elegidos (Invierte con Franco, entrega 2, 18-nov-2026; vigilancia-servidor.ts): a las 9, 10 y 11
@@ -38,8 +39,10 @@ export async function GET(request: Request) {
     // precio publicado bajó de la oferta viva. Una oferta vence al terminar su día (medianoche de Santiago) y esta pasada de la mañana la cierra.
     const ofertas = await nocheB4(admin, DEPS_AVISO_B4, ahora).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
     const c = ahora.getUTCHours() === HORA_CORREOS_UTC ? await correosDeCambios(admin, ahora) : null;
-    if (v.error) return cerrarCron(admin, NOMBRE, CORRIDA_FALLIDA, { ...v, correos: c, reanalisis });
-    return cerrarCron(admin, NOMBRE, { procesados: Math.max(1, v.deptos), exitosos: Math.max(1, v.deptos), fallidos: 0 }, { ...v, correos: c, reanalisis, atrasados, ofertas });
+    // G (rediseño 08-dic-2026): las revisiones de informes comprados que quedaron para hoy por el tope del día.
+    const revisiones = await completarPendientes(admin, ahora).catch((e) => ({ error: e instanceof Error ? e.message : String(e) }));
+    if (v.error) return cerrarCron(admin, NOMBRE, CORRIDA_FALLIDA, { ...v, correos: c, reanalisis, revisiones });
+    return cerrarCron(admin, NOMBRE, { procesados: Math.max(1, v.deptos), exitosos: Math.max(1, v.deptos), fallidos: 0 }, { ...v, correos: c, reanalisis, atrasados, ofertas, revisiones });
   } catch (e) {
     capturarFallaDeCron(e, { ruta: `GET /api/cron/${NOMBRE}`, operacion: "corrida" });
     return cerrarCron(admin, NOMBRE, CORRIDA_FALLIDA, { error: e instanceof Error ? e.message : String(e) });

@@ -3,6 +3,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { MAX_BYTES_FOTO, pedidoFoto, respuestaFotoValida } from "@/lib/invierte-v2/fotos";
 import { sinEnlaceAlPortal } from "@/lib/invierte-v2/portal-servidor";
 import { NO_EXISTE, personaConSesion } from "@/lib/invierte-v2/rutas";
+import { comproElInforme } from "@/lib/franco-conversa/depto/revision-compra-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/invierte-v2/foto?aviso=<uuid>&i=<n> (entrega 3 de las láminas del 19-nov-2026): una foto de la publicación, pasada por
@@ -26,8 +27,9 @@ export async function GET(request: Request) {
   const user = await personaConSesion();
   if (!user) return NO_EXISTE();
   const admin = createServiceClient();
-  // «Tiene una orden firmada» es la misma regla que la del portal (portal-servidor.ts).
-  if (!(await sinEnlaceAlPortal(admin, user.id))) return NO_EXISTE();
+  // «Tiene una orden firmada» es la misma regla que la del portal (portal-servidor.ts). G (rediseño 08-dic-2026): también quien
+  // compró el informe de este depto, que ve las fotos en su informe.
+  if (!(await sinEnlaceAlPortal(admin, user.id)) && !(await comproElInforme(admin, user.id, p.avisoId))) return NO_EXISTE();
   const { data } = await admin.from("publicacion_detalle").select("fotos").eq("aviso_id", p.avisoId).maybeSingle();
   const url = ((data?.fotos as string[] | null) ?? [])[p.i];
   if (!url || !/^https:\/\//.test(url)) return ROTA();

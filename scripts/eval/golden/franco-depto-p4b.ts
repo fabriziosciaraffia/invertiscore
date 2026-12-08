@@ -19,6 +19,8 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, frasesDeHallazgos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { EXPLICAR_COPY, frRiesgo, RIESGO_MENOR } from "../../../src/lib/franco-conversa/depto/explicar";
+import { REVISION_COPY, TOPE_REVISIONES_COMPRA_DIA, fechaSantiago, leerCuenta, tomarCupo } from "../../../src/lib/franco-conversa/depto/revision-compra";
+import { INSTRUCCION_LECTURA_FRANCO, MOTIVO_SIN_FOTOS, MOTIVO_SIN_FOTOS_ANTES, sanearLectura, sinFuente } from "../../../src/lib/invierte-v2/lectura-franco";
 import { CMP_COPY, elegirOtro, hrefElegirEnMapa, leerComparar, parecidosDelMapa, pideParecidos, tarjetaCarrusel } from "../../../src/lib/franco-conversa/depto/comparar";
 import { SOBREPRECIO_GATE_UMBRAL_PCT } from "../../../src/lib/sobreprecio-hallazgo";
 import { bienvenidaDepto, claveSaludo, decidirEnDepto, sinRespuestaDuda, dichosDe, NO_TENGO_UNO, QUE_SE_SIMULA, RIESGO_NADA, TODO_DICHO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
@@ -347,5 +349,50 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     if (!/\{CMP_COPY\.compararConEste\}/.test(car) || !/<ImagenDepto avisoId=\{t\.avisoId\}/.test(car)) F("14 · la tarjeta del carrusel no lleva la foto o «Comparar con este»");
   }
 
+  // ── §15 G · EL INFORME COMPRADO CON LAS FOTOS Y «LO QUE VE FRANCO» (rediseño 08-dic-2026, archivo aprobado › «Reglas» y «¿Qué ve Franco?») ──
+  {
+    // El tope del día: 20 revisiones nuevas por compras, un día nuevo empieza en cero, una cuenta rota no bloquea.
+    if (TOPE_REVISIONES_COMPRA_DIA !== 20) F(`15 · el tope de revisiones por compras no es 20 al día (${TOPE_REVISIONES_COMPRA_DIA})`);
+    const t19 = tomarCupo({ fecha: "2026-12-08", n: 19 }, "2026-12-08"), t20 = tomarCupo({ fecha: "2026-12-08", n: 20 }, "2026-12-08");
+    if (!t19.ok || t19.siguiente.n !== 20 || t20.ok) F("15 · el tope del día no corta en la revisión 21");
+    const nuevoDia = tomarCupo({ fecha: "2026-12-07", n: 20 }, "2026-12-08");
+    if (!nuevoDia.ok || nuevoDia.siguiente.n !== 1 || !tomarCupo(leerCuenta("{roto"), "2026-12-08").ok) F("15 · un día nuevo no empieza en cero o una cuenta rota bloquea");
+    // El día es el de Santiago: a las 02:00 UTC del 8 todavía es el 7 en Chile.
+    if (fechaSantiago(new Date("2026-12-08T02:00:00Z")) !== "2026-12-07" || fechaSantiago(new Date("2026-12-08T15:00:00Z")) !== "2026-12-08") F("15 · el día del tope no es el de Santiago");
+    // Franco no nombra la fuente: frases reales de las revisiones guardadas.
+    const casos: [string, string][] = [
+      ["Según la publicación no tiene estacionamiento ni bodega.", "No tiene estacionamiento ni bodega."],
+      ["El edificio es de 1966 y, según la publicación, no tiene ascensor ni conserjería.", "El edificio es de 1966 y no tiene ascensor ni conserjería."],
+      ["Construido en 2010 según la publicación; en las fotos el hall de acceso se ve bien.", "Construido en 2010; en las fotos el hall de acceso se ve bien."],
+      ["Hoy funciona como oficina, según la publicación.", "Hoy funciona como oficina."],
+      ["En las fotos se ven dos ascensores; según la publicación hay conserjería 24 horas.", "En las fotos se ven dos ascensores; hay conserjería 24 horas."],
+      ["La publicación lo describe como studio de un ambiente.", "Quien lo vende lo describe como studio de un ambiente."],
+      ["Confirma si está dentro de los 75 m² que dice la publicación.", "Confirma si está dentro de los 75 m² que dice quien lo vende."],
+      [MOTIVO_SIN_FOTOS_ANTES, MOTIVO_SIN_FOTOS],
+    ];
+    for (const [antes, despues] of casos) if (sinFuente(antes) !== despues) F(`15 · «${antes}» queda «${sinFuente(antes)}» (esperado «${despues}»)`);
+    // Se aplica al leer: una lectura guardada con la fuente sale sin ella (sin volver a generarla).
+    const guardada = sanearLectura({ alerta: { nivel: "ninguna", motivo: null }, larga: [{ etiqueta: "Edificio", texto: "Según la publicación, tiene ascensor." }], corta: ["Según la publicación tiene bodega.", "A.", "B."] });
+    if (!guardada || /publicaci/i.test(JSON.stringify([guardada.larga, guardada.corta]))) F("15 · una lectura guardada sigue nombrando la publicación al leerla");
+    if (/según la publicación/i.test(INSTRUCCION_LECTURA_FRANCO.replace(/nunca «según la publicación, incluye…»/, ""))) F("15 · la instrucción de la revisión todavía pide marcar «según la publicación»");
+    // Una sola frase para «todavía no lo revisa», la del archivo.
+    if (REVISION_COPY.pendiente !== EXPLICAR_COPY.todaviaNoReviso || EXPLICAR_COPY.todaviaNoReviso !== "Todavía no reviso este depto en detalle. Te aviso aquí cuando lo tenga.") F("15 · la frase de espera no es la del archivo o vive en dos lugares");
+    // El cableado: la compra revisa en segundo plano; la mañana completa lo pendiente; las fotos las ve quien compró; el informe las dibuja.
+    const anal = sinComentarios(leer("src/app/api/lo-que-sigue/guia/analizar/route.ts")), srv = sinComentarios(leer("src/lib/franco-conversa/depto/revision-compra-servidor.ts"));
+    if (!/waitUntil\(revisarAlComprar\(admin, \{ avisoId: aviso\.avisoId, userId: user\.id \}\)/.test(anal)) F("15 · al comprar el informe no se pide la revisión");
+    if (!/completarPendientes\(admin, ahora\)/.test(sinComentarios(leer("src/app/api/cron/invierte-vigilar/route.ts")))) F("15 · la mañana no completa las revisiones que quedaron por el tope");
+    if (!/!\(await sinEnlaceAlPortal\(admin, user\.id\)\) && !\(await comproElInforme\(admin, user\.id, p\.avisoId\)\)/.test(sinComentarios(leer("src/app/api/invierte-v2/foto/route.ts")))) F("15 · quien compró el informe no ve las fotos");
+    // El orden en revisarAlComprar: si ya hay revisión no gasta cupo; sin cupo, pendiente; la publicación por el carril de Invierte, nunca por el cupo del mapa.
+    const cuerpo = /export async function revisarAlComprar[^]*?\n\}/.exec(srv)?.[0] ?? "";
+    const iV = cuerpo.indexOf("if (await vigente("), iC = cuerpo.indexOf("if (!(await cupo(admin, ahora))) return \"pendiente\";"), iL = cuerpo.indexOf("lecturaDe(");
+    if (!(iV > 0 && iC > iV && iL > iC)) F("15 · revisarAlComprar gasta cupo o genera antes de mirar si ya hay revisión");
+    if (!/chequearPublicacionInvierte\(admin, \{ avisoId: p\.avisoId/.test(cuerpo) || /from "@\/lib\/guia\/publicacion"/.test(srv)) F("15 · la revisión al comprar no lee por el carril de Invierte (o toca el cupo del mapa)");
+    if (!/if \(r\.estado === "tope" \|\| r\.estado === "generando" \|\| r\.estado === "sin-datos"\) await cupo\(admin, ahora, true\)/.test(cuerpo)) F("15 · lo que no generó nada gasta el cupo del día");
+    // El informe: solo al dueño, fuera del ejemplo y del modo Invierte, y nunca pide una revisión desde el navegador.
+    const inf = sinComentarios(leer("src/app/analisis/[id]/informe-ltr.tsx")), ri = sinComentarios(leer("src/components/franco/RevisionInforme.tsx"));
+    if (!/const revision = isOwner && !isDemo && !modoDemo && !demo && !modoInvierte && user/.test(inf) || !/\{revision && <RevisionInforme avisoId=\{revision\.avisoId\} fotos=\{revision\.fotos\} lectura=\{revision\.lectura\} \/>\}/.test(inf)) F("15 · el informe no dibuja la revisión solo a quien lo compró");
+    if (/fetch\(|URL_LECTURA|<LoQueVeFranco /.test(ri) || !/<LoQueVeFrancoDepto avisoId=\{avisoId\} lectura=\{lectura\} \/>/.test(ri) || !/\{REVISION_COPY\.pendiente\}/.test(ri)) F("15 · la revisión del informe pide algo desde el navegador o no usa la tarjeta de Mis deptos");
+    if (!/\.eq\("analysis_id", p\.analysisId\)/.test(srv)) F("15 · la revisión del informe no exige que ESTE informe sea la compra de ese aviso");
+  }
   return dichos;
 }
