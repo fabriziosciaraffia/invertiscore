@@ -1,32 +1,48 @@
-/* LA BARRA DE FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026; lámina 12-franco-en-el-depto). Hoja blanca abajo, esquinas de 22 px, la
-   marca «f.», el último mensaje, las sugerencias como líneas azules con flecha y el campo con su botón. Inter, como toda la app. El rojo
-   solo en el punto de la marca (es la marca) — nada decorativo. Botones de 44 px o más en el teléfono. */
+/* FRANCO DENTRO DEL DEPTO (rediseño, 08-dic-2026; láminas 13, 13a, 13b y 13c). Cerrado, en el teléfono y en el computador, es solo el
+   círculo de abajo a la derecha; de vez en cuando se extiende con una frase (13a) y vuelve a ser círculo. Abierto, es la MISMA hoja del
+   chat del mapa (asesoria.css › .as-hoja): en el teléfono, de 76 px arriba hasta abajo, de borde a borde; en el computador, el panel de
+   400 px de 128 px arriba a 16 px abajo. Tamaño fijo, con el historial entero y el scroll adentro. Inter, como toda la app. El rojo solo
+   en el punto de la marca (es la marca). Botones de 44 px o más en el teléfono. Lo fija el tier FRANCO-DEPTO. */
 body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 
+/* EL CÍRCULO Y SU FRASE (láminas 13 y 13a): 60 px en el teléfono, a 16 px del borde y 24 px de abajo. */
+.fd-circulo {
+  position: fixed; z-index: 40; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom, 0px) + var(--fd-abajo, 0px));
+  display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); border-radius: 30px;
+  font-family: var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif;
+}
+.fd-circulo[data-frase] { background: #FFFFFF; box-shadow: 0 6px 22px rgba(20, 24, 31, 0.28); padding-left: 18px; animation: fd-extiende .25s ease-out; }
+@keyframes fd-extiende { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fd-circulo[data-frase] { animation: none; } }
+.fd-frase { min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: #14181F; font: inherit; font-size: 15px; line-height: 20px; font-weight: 600; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.fd-fab { flex: none; width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: #14181F; box-shadow: 0 6px 18px rgba(20, 24, 31, 0.35); cursor: pointer; }
+.fd-fab:focus-visible { outline: 2px solid #0F0F0F; outline-offset: 3px; }
+
+/* Detrás de la hoja, en el teléfono, la página se atenúa (lámina 13b); tocarla cierra la hoja. */
+.fd-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 31, 0.28); }
+/* LA HOJA (láminas 13b y 13c). */
 .fd-barra {
-  position: fixed; left: 0; right: 0; bottom: var(--fd-abajo, 0px); z-index: 40;
-  box-sizing: border-box; display: flex; flex-direction: column; gap: 8px;
-  padding: 6px 12px calc(14px + env(safe-area-inset-bottom, 0px));
-  background: var(--franco-card, #FFFFFF); color: var(--franco-text, #0F0F0F);
+  position: fixed; z-index: 61; left: 0; right: 0; top: 76px; bottom: 0;
+  box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden;
+  padding-bottom: var(--fd-teclado, 0px);
+  background: #FFFFFF; color: #14181F;
   border-radius: 22px 22px 0 0; box-shadow: 0 -6px 24px rgba(20, 24, 31, 0.18);
   font-family: var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif;
-  max-height: calc(100dvh - var(--fd-abajo, 0px) - 24px);
 }
-[data-theme="light"] .fd-barra { background: #FFFFFF; color: #0F0F0F; }
 .fd-barra * { box-sizing: border-box; }
+.fd-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid #E3E6EB; }
+.fd-quien { display: inline-flex; align-items: center; flex: none; }
+.fd-quien-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.fd-quien-n { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; }
+.fd-quien-d { margin: 0; font-size: 12px; line-height: 16px; color: #5B6472; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-volver { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #2B558F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 
-.fd-cab { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; }
-.fd-marca { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; font-size: 22px; text-align: left; cursor: pointer; }
-.fd-marca span { color: #C8323C; }
-.fd-relleno { flex: 1 1 auto; }
-.fd-cerrar { width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
-
-.fd-hilo { display: flex; flex-direction: column; gap: 8px; padding: 0 4px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-.fd-barra:not([data-abierta]) .fd-hilo { max-height: 7.5em; cursor: pointer; }
-.fd-barra[data-abierta] .fd-hilo { flex: 1 1 auto; max-height: min(60dvh, 520px); }
-.fd-franco { margin: 0; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
-.fd-yo { margin: 0; align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 16px 16px 4px 16px; background: #EEF0F3; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
-.fd-puntos { margin: 0; display: inline-flex; gap: 4px; padding: 6px 0; }
+.fd-hilo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.fd-hilo > :first-child { margin-top: auto; }
+.fd-hilo > * { flex-shrink: 0; }
+.fd-franco { align-self: flex-start; max-width: 300px; margin: 0; padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #F4F5F7; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
+.fd-yo { align-self: flex-end; max-width: 270px; margin: 0; padding: 10px 14px; border-radius: 18px 18px 4px 18px; background: #14181F; color: #FFFFFF; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
+.fd-puntos { align-self: flex-start; margin: 0; display: inline-flex; gap: 4px; padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #F4F5F7; }
 .fd-puntos i { width: 6px; height: 6px; border-radius: 3px; background: #9AA1AC; animation: fd-punto 1s infinite ease-in-out; }
 .fd-puntos i:nth-child(2) { animation-delay: .15s; }
 .fd-puntos i:nth-child(3) { animation-delay: .3s; }
@@ -37,14 +53,17 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 .fd-sugerencia { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 600; color: #2B558F; text-align: left; cursor: pointer; }
 .fd-sugerencia span { overflow-wrap: anywhere; }
 .fd-sugerencia:disabled { opacity: .5; cursor: default; }
+/* La etiqueta de la sugerencia (EXPLICAR, SIMULAR, COMPARAR): solo bajo la bienvenida (lámina 13b). */
+.fd-etiqueta { margin-left: 6px; font-size: 11px; font-weight: 700; letter-spacing: .5px; color: #5B6472; white-space: nowrap; }
 .fd-flecha { flex-shrink: 0; }
 
-.fd-enlaces { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+.fd-enlaces { display: flex; flex-wrap: wrap; gap: 8px; }
 .fd-enlace { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-height: 44px; padding: 6px 16px; border-radius: 999px; border: 1px solid #C9CED6; color: inherit; font-size: 15px; font-weight: 600; text-decoration: none; text-align: center; }
 .fd-enlace small { font-size: 12px; font-weight: 400; color: #5B6472; }
 .fd-enlace-principal { background: #0F0F0F; border-color: #0F0F0F; color: #FFFFFF; }
 .fd-enlace-principal small { color: #D5D8DD; }
 
+.fd-abajo { flex: none; padding: 10px 12px calc(18px + env(safe-area-inset-bottom, 0px) + var(--fd-abajo, 0px)); }
 .fd-compositor { display: flex; align-items: center; gap: 10px; }
 .fd-campo { flex: 1 1 auto; min-width: 0; height: 48px; border-radius: 24px; border: 1px solid #C9CED6; padding: 0 16px; font: inherit; font-size: 16px; background: #F4F5F7; color: #0F0F0F; }
 .fd-campo:focus { outline: 2px solid #2B558F; outline-offset: 1px; }
@@ -54,7 +73,7 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 
 /* PARTE 2: la tarjeta de la simulación, los botones de Franco y el campo guiado del monto. */
 .fd-sim { display: flex; flex-direction: column; gap: 8px; }
-.fd-opciones { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 4px; }
+.fd-opciones { display: flex; flex-wrap: wrap; gap: 8px; }
 .fd-opcion { min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1.5px solid #14181F; background: #FFFFFF; color: #14181F; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .fd-opcion-principal { background: #14181F; color: #FFFFFF; }
 .fd-opcion:disabled { opacity: .5; cursor: default; }
@@ -65,34 +84,19 @@ button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
 .fd-monto-campo { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; background: transparent; padding: 0 8px; font: inherit; font-size: 16px; color: #0F0F0F; outline: none; }
 .fd-abc { flex: none; min-width: 44px; height: 40px; border: 0; border-radius: 20px; background: transparent; color: #5B6472; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 
-/* A3 (parte 4b, 07-dic-2026): las opciones para elegir un depto («¿Con cuál?») van todas iguales, de borde, una por línea, sin ninguna
-   destacada: destacar una parece recomendación. El texto largo se parte a la izquierda, dentro de su botón. */
+/* A3 (parte 4b): las opciones para elegir un depto («¿Con cuál?») van todas iguales, de borde, una por línea, sin ninguna destacada. */
 .fd-opciones[data-eleccion] { flex-direction: column; flex-wrap: nowrap; }
 .fd-eleccion { width: 100%; min-height: 44px; padding: 10px 18px; border-radius: 22px; text-align: left; line-height: 20px; white-space: normal; overflow-wrap: anywhere; background: #FFFFFF; color: #14181F; }
 
-/* La marca y el nombre de la cabecera del panel: solo en el computador (en el teléfono, la «f.» que pliega y abre). */
-.fd-quien { display: none; }
-.fd-quien-n { margin: 0; font-size: 16px; font-weight: 700; }
-
-/* EL BOTÓN DE FRANCO (parte 4b): solo en el computador y con el panel cerrado; el mismo del mapa (asesoria.css › .as-fab). */
-.fd-fab { display: none; }
-
-/* EN EL COMPUTADOR (parte 4b, 07-dic-2026, corrección de Fabrizio): el MISMO panel lateral del mapa (asesoria.css › .as-hoja ≥ 768 px).
-   Cerrado: solo el botón redondo de 56 px a 16 px de la esquina, que no tapa nada (la página reserva su alto abajo). Abierto: 400 px de
-   ancho, de 128 px arriba a 16 px abajo, con el hilo con scroll adentro: no crece ni se achica según la respuesta. Lo fija el tier
-   FRANCO-DEPTO §10 (PANEL_COMPU en BarraDepto.tsx). */
+/* EN EL COMPUTADOR (parte 4b, corrección de Fabrizio): el MISMO panel lateral del mapa (asesoria.css › .as-hoja ≥ 768 px). Cerrado, el
+   círculo de 56 px a 16 px de la esquina; abierto, 400 px de ancho, de 128 px arriba a 16 px abajo. Lo fija el tier FRANCO-DEPTO §10
+   (PANEL_COMPU en BarraDepto.tsx). */
 @media (min-width: 768px) {
-  .fd-fab { position: fixed; z-index: 40; right: 16px; bottom: calc(16px + var(--fd-abajo, 0px)); width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: #141414; box-shadow: 0 8px 20px rgba(20, 20, 20, 0.3); cursor: pointer; }
-  .fd-fab:focus-visible { outline: 2px solid #0F0F0F; outline-offset: 3px; }
-  .fd-barra:not([data-abierta]) { display: none; }
-  .fd-barra { left: auto; right: 16px; top: 128px; bottom: calc(16px + var(--fd-abajo, 0px)); width: 400px; height: auto; max-height: none; border-radius: 20px; box-shadow: 0 12px 32px rgba(20, 20, 20, 0.2); padding: 0 16px 12px; gap: 10px; overflow: hidden; }
-  .fd-barra[data-abierta] .fd-hilo { flex: 1 1 auto; max-height: none; padding-top: 4px; }
-  /* Como el hilo del mapa (.as-hilo): los mensajes se apoyan abajo, junto al campo. */
-  .fd-barra[data-abierta] .fd-hilo > :first-child { margin-top: auto; }
-  .fd-barra[data-abierta] .fd-hilo > * { flex-shrink: 0; }
-  .fd-cab { margin: 0 -16px; padding: 12px 12px 10px 16px; border-bottom: 1px solid #DDDDE1; }
-  .fd-quien { display: inline-flex; align-items: center; }
-  .fd-marca { display: none; }
+  .fd-circulo { bottom: calc(16px + var(--fd-abajo, 0px)); }
+  .fd-fondo { display: none; }
+  .fd-fab { width: 56px; height: 56px; border-radius: 999px; background: #141414; box-shadow: 0 8px 20px rgba(20, 20, 20, 0.3); }
+  .fd-barra { left: auto; right: 16px; top: 128px; bottom: calc(16px + var(--fd-abajo, 0px)); width: 400px; border-radius: 20px; box-shadow: 0 12px 32px rgba(20, 20, 20, 0.2); }
+  .fd-abajo { padding-bottom: 14px; }
 }
 /* Notebooks bajos (1280 × 610, 1.210 × 615): con mouse, las sugerencias bajan a 32 px para dejarle alto al hilo (el mínimo de 44 px es del
    celular). La tarjeta que no cabe se lee bajando dentro del hilo. */

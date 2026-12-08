@@ -19,7 +19,8 @@ import { join } from "node:path";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, deptoDeMisDeptos, deptoDeMisDeptosConInforme, type DeptoAbierto, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, sugerenciasDepto, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SOLO_TARJETA, SUGERENCIA_MES, SUGERENCIA_PIE, OPC_SEGUIR, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { BIENVENIDA_COPY } from "../../../src/lib/franco-conversa/depto/bienvenida";
+import { decidirEnDepto, sugerenciasDepto, SIN_MOTOR_COMPLETO, SOLO_TARJETA, SUGERENCIA_MES, SUGERENCIA_PIE, OPC_SEGUIR, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
@@ -194,10 +195,10 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     if (dI.clave === dM.clave) F("8.4 · el fixture no ejercita dos pantallas (las claves son iguales)");
     const t1 = turno(nuevo(), { depto: dI }, null);
     const t2 = turno(t1.e, { depto: dM }, null);
-    if (t1.texto !== SALUDO_DEPTO || t2.texto !== "") F(`8.4 · el informe y Mis deptos del mismo aviso saludan dos veces («${t1.texto}» / «${t2.texto}»)`);
+    if (t1.texto !== BIENVENIDA_COPY.abiertoSinSimular || t2.texto !== "") F(`8.4 · el informe y Mis deptos del mismo aviso saludan dos veces («${t1.texto}» / «${t2.texto}»)`);
     const t3 = turno(turno(nuevo(), { depto: dM }, null).e, { depto: dI }, null);
     if (t3.texto !== "") F("8.4 · desde Mis deptos al informe del mismo aviso, saluda otra vez");
-    if (turno(t1.e, { depto: informe(1, { avisoId: AVISO_B }) }, null).texto !== SALUDO_DEPTO) F("8.4 · otro aviso no saluda");
+    if (turno(t1.e, { depto: informe(1, { avisoId: AVISO_B }) }, null).texto !== BIENVENIDA_COPY.abiertoSinSimular) F("8.4 · otro aviso no saluda");
     // Las conversaciones de antes (saludado con la clave por pantalla) tampoco repiten.
     const viejo = { ...nuevo(), deptosSaludados: [dI.clave] };
     if (turno(viejo, { depto: dI }, null).texto !== "") F("8.4 · una conversación saludada con la clave vieja saluda otra vez");
@@ -351,7 +352,7 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
   // ── §8.9 LA BARRA ──
   {
     const barra = leer("src/components/franco/BarraDepto.tsx"), css = leer("src/components/franco/tarjeta-sim.css"), cmp = leer("src/components/franco/TarjetaComparacion.tsx");
-    if (!/\(m\.m\.tipo === "simulacion" \|\| m\.m\.tipo === "comparacion"\)\);\s*if \(t && t\.id > vistaTarjeta\.current\) \{ vistaTarjeta\.current = t\.id; setAbierta\(true\); \}/.test(barra)) F("8.9 · una respuesta con tarjeta no abre la barra (plegada, la tarjeta queda cortada)");
+    if (!/\(m\.m\.tipo === "simulacion" \|\| m\.m\.tipo === "comparacion"\)\);\s*if \(t && t\.id > vistaTarjeta\.current\) \{ vistaTarjeta\.current = t\.id; setAbiertaRaw\(true\); setFrase\(null\); \}/.test(barra)) F("8.9 · una respuesta con tarjeta no abre la barra (plegada, la tarjeta queda cortada)");
     if (!/m\.id >= desde\.current!/.test(barra)) F("8.9 · una tarjeta de antes (otra página) abriría la barra al montarse");
     if (!/o\.id\.startsWith\("sim_"\) \|\| o\.id\.startsWith\("dep_"\)/.test(barra)) F("8.9 · la barra no muestra «Seguir con este»");
     if (!/if \(m\.m\.tipo === "comparacion"\) return \(/.test(barra) || !/if \(x\.m\.tipo === "comparacion"\) return \(/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("8.9 · la comparación no se dibuja en la barra o en la conversación del mapa");

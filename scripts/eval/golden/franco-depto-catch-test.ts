@@ -26,7 +26,8 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { LosNumeros } from "../../../src/components/analysis/LosNumeros";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { decidirEnDepto, sugerenciasDepto, SALUDO_DEPTO, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, dichosDe, pieQueFalta, RIESGO_NADA, TODO_DICHO, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { BIENVENIDA_COPY, tipoSugerencia } from "../../../src/lib/franco-conversa/depto/bienvenida";
+import { decidirEnDepto, sugerenciasDepto, bienvenidaDepto, sugerenciasBienvenida, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, dichosDe, pieQueFalta, RIESGO_NADA, TODO_DICHO, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
@@ -35,6 +36,7 @@ import { runFrancoDeptoSim } from "./franco-depto-sim";
 import { runFrancoDeptoP3 } from "./franco-depto-p3";
 import { runFrancoDeptoP4 } from "./franco-depto-p4";
 import { runFrancoDeptoP4b } from "./franco-depto-p4b";
+import { runFrancoDeptoRediseno } from "./franco-depto-rediseno";
 import { calleDe, datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, eventoValido, frasesDe, MAX_FRASES } from "../../../src/lib/franco-conversa/base/conversar";
@@ -93,9 +95,14 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const input = s.input as AnalisisInput;
       let e = estadoInicial({ cuenta: true });
       const t0 = turno(e, d, null); e = t0.e;
-      if (t0.texto !== SALUDO_DEPTO) F(`1 · [${s.key}] el saludo no es «${SALUDO_DEPTO}» («${t0.texto}»)`);
-      // Sin motor (el §1 no lo pasa), ninguna sugerencia pide simular: «¿Cuánto me queda al mes?» en vez de «¿Y si pongo más pie?».
-      if (JSON.stringify(t0.sugerencias) !== JSON.stringify(sugerenciasDepto(d, false)) || t0.sugerencias.includes(SUGERENCIA_PIE)) F(`1 · [${s.key}] las sugerencias del saludo no son las tres aprobadas sin motor (${t0.sugerencias.join(" · ")})`);
+      // LA BIENVENIDA (rediseño, 08-dic-2026; archivo aprobado › «El círculo y la bienvenida»). Sin motor (el §1 no lo pasa) no promete
+      // simular, y la segunda sugerencia es lo que queda al mes; nunca «¿Y si pongo más pie?».
+      if (t0.texto !== BIENVENIDA_COPY.abiertoSinSimular) F(`1 · [${s.key}] la bienvenida sin motor no es «${BIENVENIDA_COPY.abiertoSinSimular}» («${t0.texto}»)`);
+      if (bienvenidaDepto(d, true) !== "Puedo explicarte este informe, simular cambios en el pie, el plazo o el precio, y compararlo con otros deptos.") F(`1 · [${s.key}] la bienvenida de quien abrió el informe no es la del archivo («${bienvenidaDepto(d, true)}»)`);
+      const tres = [`¿Por qué dice ${d.veredicto}?`, "¿Cuánto me queda al mes?", "Compáralo con parecidos"];
+      if (JSON.stringify(t0.sugerencias) !== JSON.stringify(tres) || t0.sugerencias.includes(SUGERENCIA_PIE)) F(`1 · [${s.key}] las sugerencias de la bienvenida sin motor no son una de cada tipo (${t0.sugerencias.join(" · ")})`);
+      if (JSON.stringify(sugerenciasBienvenida(d, true)) !== JSON.stringify([`¿Por qué dice ${d.veredicto}?`, SUGERENCIA_PIE, "Compáralo con parecidos"])) F(`1 · [${s.key}] las sugerencias de la bienvenida con motor no son las del archivo`);
+      if (JSON.stringify(sugerenciasBienvenida(d, true).map(tipoSugerencia)) !== JSON.stringify(["EXPLICAR", "SIMULAR", "COMPARAR"])) F(`1 · [${s.key}] las etiquetas de la bienvenida no son EXPLICAR, SIMULAR y COMPARAR`);
       // Parte 4 (07-dic-2026): se suma «¿A qué precio conviene ofertar?», tercera; la del veredicto pasa a cuarta.
       if (sugerenciasDepto(d).length !== 4 || sugerenciasDepto(d)[2] !== "¿A qué precio conviene ofertar?" || !sugerenciasDepto(d)[3].includes(String(d.veredicto))) F(`1 · [${s.key}] las sugerencias no llevan ofertar tercera y el veredicto cuarta`);
       const t0b = turno(e, d, null);
@@ -325,7 +332,9 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     // §9 (parte 4): las nueve correcciones, ofertar y la vuelta al mapa, en franco-depto-p4.ts.
     todos.push(...(await runFrancoDeptoP4(F)));
     todos.push(...(await runFrancoDeptoP4b(F)));
-    for (const t of [...todos, SALUDO_DEPTO]) {
+    // §12 (rediseño, 08-dic-2026): el círculo, la hoja y la bienvenida, en franco-depto-rediseno.ts.
+    todos.push(...(await runFrancoDeptoRediseno(F)));
+    for (const t of [...todos, BIENVENIDA_COPY.abierto, BIENVENIDA_COPY.firmado]) {
       if (/cap rate/i.test(t)) F(`5 · «cap rate» en una respuesta: «${t}»`);
       if (/\bdale\b/i.test(t)) F(`5 · «Dale» en una respuesta: «${t}»`);
       const p = palabraProhibida(t);
@@ -336,18 +345,18 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     // ── §6 EL MONTAJE ──
     const inf = leer("src/app/analisis/[id]/informe-ltr.tsx"), pagB = leer("src/app/invierte/depto/[avisoId]/page.tsx"), va = leer("src/lib/franco-conversa/depto/barra-servidor.ts");
     if (!/const conBarraDepto = isOwner && !isDemo && !modoDemo && !demo && !!results\?\.metrics && \(await barraDeptoVa\(user\?\.id\)\);/.test(inf)) F("6 · el informe monta la barra sin exigir dueño, fuera del demo y el interruptor");
-    if (!/\{conBarraDepto && <BarraDeptoPerezosa depto=\{\{ analisis: analisis\.id \}\} \/>\}/.test(inf)) F("6 · el informe no monta la barra con el id del análisis");
-    if (!/const conBarra = p\.etapa !== "no_avanza" && \(await barraDeptoVa\(user\.id\)\);/.test(pagB) || !/\{conBarra && <BarraDeptoPerezosa depto=\{\{ aviso: p\.avisoId \}\} \/>\}/.test(pagB)) F("6 · Mis deptos no monta la barra detrás del interruptor");
+    if (!/\{conBarraDepto && <BarraDeptoPerezosa depto=\{\{ analisis: analisis\.id \}\} info=\{\{ cabecera: cabeceraDepto\(\{ comuna: analisis\.comuna/.test(inf) || !/veredicto: veredictoInforme, volver: VOLVER_COPY\.informe \}\} \/>\}/.test(inf)) F("6 · el informe no monta la barra con el id del análisis");
+    if (!/const conBarra = p\.etapa !== "no_avanza" && \(await barraDeptoVa\(user\.id\)\);/.test(pagB) || !/\{conBarra && <BarraDeptoPerezosa depto=\{\{ aviso: p\.avisoId \}\} info=\{\{ cabecera: cabeceraDepto\(/.test(pagB) || !/volver: VOLVER_COPY\.depto \}\} \/>\}/.test(pagB)) F("6 · Mis deptos no monta la barra detrás del interruptor");
     if (!/return a\.habilitada && a\.prueba;/.test(va) || !/if \(!userId\) return false;/.test(va)) F("6 · la barra no usa el mismo interruptor del chat (habilitada y prueba, con sesión)");
     if (/BarraDepto/.test(leer("src/app/analisis/renta-corta/[id]/page.tsx"))) F("6 · la barra aparece en renta corta");
     const css = leer("src/components/franco/barra-depto.css"), barra = leer("src/components/franco/BarraDepto.tsx");
-    if (!/body\.fd-con-barra \{ padding-bottom: var\(--fd-reserva/.test(css) || !/const alto = Math\.max\(el\.offsetHeight, boton\.current\?\.offsetHeight \? boton\.current\.offsetHeight \+ PANEL_COMPU\.margen : 0\);/.test(barra) || !/--fd-reserva", `\$\{alto \+ a \+ 12\}px`/.test(barra)) F("6 · la página no reserva abajo el alto de la barra (taparía el botón principal o el de WhatsApp)");
-    if (!/SELECTOR_ACCION_FIJA = "\.iv2-det-accion"/.test(barra) || !/bottom: var\(--fd-abajo/.test(css)) F("6 · la barra no va encima de la acción fija de los detalles desde Invierte");
+    if (!/body\.fd-con-barra \{ padding-bottom: var\(--fd-reserva/.test(css) || !/--fd-reserva", `\$\{CIRCULO_CEL\.boton \+ CIRCULO_CEL\.abajo \+ a \+ 12\}px`/.test(barra) || !/export const CIRCULO_CEL = \{ boton: 60, abajo: 24 \} as const;/.test(barra)) F("6 · la página no reserva abajo el alto de la barra (taparía el botón principal o el de WhatsApp)");
+    if (!/SELECTOR_ACCION_FIJA = "\.iv2-det-accion"/.test(barra) || !/\.fd-circulo \{[^}]*bottom: calc\(24px \+ env\(safe-area-inset-bottom, 0px\) \+ var\(--fd-abajo, 0px\)\);/.test(css) || !/\.fd-abajo \{[^}]*var\(--fd-abajo, 0px\)\)/.test(css)) F("6 · la barra no va encima de la acción fija de los detalles desde Invierte");
     // La ventana abierta cabe ENTERA sobre el aviso de cookies (revisión visual de la parte 2: a 1280 × 610 la cabecera, con la ✕,
     // quedaba 25 px sobre el borde de arriba) y el hilo se queda abajo mientras la respuesta crece (la pregunta no queda bajo sus botones).
     // PARTE 4b (07-dic-2026, corrección de Fabrizio): en el computador el panel es el del mapa, de alto fijo (§10); el alto descuenta el
     // aviso de cookies por abajo (`bottom` con --fd-abajo) y no por un max-height. En el teléfono, la barra sigue igual.
-    if (!/\.fd-barra \{[^}]*max-height: calc\(100dvh - var\(--fd-abajo, 0px\) - 24px\);/.test(css) || !/@media \(min-width: 768px\) \{[^]*?\.fd-barra \{[^}]*top: 128px; bottom: calc\(16px \+ var\(--fd-abajo, 0px\)\);/.test(css)) F("6 · la barra abierta no descuenta el aviso de cookies de su alto (se corta arriba)");
+    if (!/\.fd-abajo \{ flex: none; padding: 10px 12px calc\(18px \+ env\(safe-area-inset-bottom, 0px\) \+ var\(--fd-abajo, 0px\)\); \}/.test(css) || !/@media \(min-width: 768px\) \{[^]*?\.fd-barra \{[^}]*top: 128px; bottom: calc\(16px \+ var\(--fd-abajo, 0px\)\);/.test(css)) F("6 · la barra abierta no descuenta el aviso de cookies de su alto (se corta arriba)");
     // EN EL COMPUTADOR, EL PANEL PARTE BAJO LA CABECERA (parte 2b: a 1366 tapaba el menú y la cuenta). La medida sale de la cabecera real.
     const hf = leer("src/components/chrome/HeaderFranco.tsx");
     // Parte 4b: el panel parte a 128 px, como en el mapa; la cabecera mide 64 (header-franco.css), así que queda debajo.
@@ -357,7 +366,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     // PARTE 3 (revisión visual): una tarjeta nueva que no cabe entera deja el hilo en su borde de arriba, no cortada arriba.
     if (!/const nueva = t && \(!yo \|\| \(yo\.compareDocumentPosition\(t\) & Node\.DOCUMENT_POSITION_FOLLOWING\)\);/.test(barra) || !/if \(h\.scrollHeight - arribaT > h\.clientHeight\) \{ h\.scrollTop = arribaT; return; \}/.test(barra) || !/\[data-franco-sim="tarjeta"\], \[data-franco-cmp="tarjeta"\]/.test(barra)) F("6 · una tarjeta que no cabe en el hilo queda cortada arriba (el hilo no se para en su borde)");
     if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
-    for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-marca", /\.fd-marca \{[^}]*min-height: 44px/], [".fd-cerrar", /\.fd-cerrar \{[^}]*height: 44px/], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
+    for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-volver", /\.fd-volver \{[^}]*min-height: 44px/], [".fd-frase", /\.fd-frase \{[^}]*min-height: 44px/], [".fd-fab", /^\.fd-fab \{[^}]*width: 60px; height: 60px;/m], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
     if (/font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("6 · la barra usa otra letra que Inter");
     if (!/claveDepto\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto");
   } catch (err) {

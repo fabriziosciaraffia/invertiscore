@@ -332,19 +332,20 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const regla = (src: string, sel: string) => (new RegExp(`(?:^|\\s)${sel.replace(/[.[\]()]/g, "\\$&")} \\{([^}]*)\\}`).exec(src)?.[1] ?? "");
     const prop = (r: string, p: string) => new RegExp(`(?:^|[;{\\s])${p}: ([^;]+);`).exec(r)?.[1]?.trim() ?? null;
     const hojaM = /\.as-hoja \{ (left: auto;[^}]*)\}/.exec(mapa)?.[1] ?? "", fabM = regla(mapa, ".as-fab"), fabM768 = /@media \(min-width: 768px\) \{ \.as-fab \{([^}]*)\} \}/.exec(mapa)?.[1] ?? "";
-    const panelD = regla(med(css), ".fd-barra"), fabD = regla(med(css), ".fd-fab");
-    if (!hojaM || !fabM || !panelD || !fabD) F(`10.1 · no encuentro el panel o el botón (mapa: ${!!hojaM}/${!!fabM}; depto: ${!!panelD}/${!!fabD})`);
+    const panelD = regla(med(css), ".fd-barra"), fabD = regla(med(css), ".fd-fab"), circD = regla(med(css), ".fd-circulo"), circ = regla(css, ".fd-circulo");
+    if (!hojaM || !fabM || !panelD || !fabD || !circD) F(`10.1 · no encuentro el panel o el botón (mapa: ${!!hojaM}/${!!fabM}; depto: ${!!panelD}/${!!fabD}/${!!circD})`);
     else {
       for (const p of ["right", "top", "width", "border-radius", "box-shadow"]) if (prop(hojaM, p) !== prop(panelD, p)) F(`10.1 · el panel del depto tiene ${p} «${prop(panelD, p)}» y el del mapa «${prop(hojaM, p)}»`);
       if (prop(hojaM, "bottom") !== "16px" || prop(panelD, "bottom") !== "calc(16px + var(--fd-abajo, 0px))") F(`10.1 · el panel no termina a 16 px de abajo como el del mapa (${prop(panelD, "bottom")})`);
-      if (prop(panelD, "max-height") !== "none" || /(?:^|[;{\s])height: (?!auto)/.test(panelD)) F("10.1 · el panel del computador cambia de alto con el contenido (max-height o height propios)");
+      if (/(?:^|[;{\s])(max-)?height: /.test(panelD)) F("10.1 · el panel del computador cambia de alto con el contenido (max-height o height propios)");
       for (const p of ["width", "height", "border-radius", "background", "box-shadow"]) if (prop(fabM, p) !== prop(fabD, p)) F(`10.1 · el botón del depto tiene ${p} «${prop(fabD, p)}» y el del mapa «${prop(fabM, p)}»`);
-      if (prop(fabM768, "right") !== prop(fabD, "right") || prop(fabD, "bottom") !== "calc(16px + var(--fd-abajo, 0px))") F("10.1 · el botón no queda en la esquina del mapa (16 px)");
+      if (prop(fabM768, "right") !== prop(circ, "right") || prop(circD, "bottom") !== "calc(16px + var(--fd-abajo, 0px))") F("10.1 · el botón no queda en la esquina del mapa (16 px)");
     }
-    if (!/\.fd-barra:not\(\[data-abierta\]\) \{ display: none; \}/.test(med(css)) || !/^\.fd-fab \{ display: none; \}/m.test(css)) F("10.1 · cerrado en el computador queda algo más que el botón redondo (o el botón sale en el teléfono)");
-    if (!/\.fd-barra\[data-abierta\] \.fd-hilo \{ flex: 1 1 auto; max-height: none;/.test(med(css)) || !/\.fd-hilo \{[^}]*overflow-y: auto;/.test(css)) F("10.1 · el hilo del panel no ocupa el alto con su scroll adentro");
     const tsx = sinComentarios(leer("src/components/franco/BarraDepto.tsx"));
-    if (!/\{!abierta && \(\s*<button ref=\{boton\} type="button" className="fd-fab" onClick=\{\(\) => setAbierta\(true\)\}/.test(tsx)) F("10.1 · el botón redondo no abre el panel o se dibuja abierto");
+    // REDISEÑO (08-dic-2026, láminas 13 y 13a): cerrado, en el teléfono y en el computador, solo el círculo; la hoja no se dibuja.
+    if (!/\{!abierta && \(\s*<div ref=\{boton\} className="fd-circulo"/.test(tsx) || !/\{abierta && \(\s*<div ref=\{raiz\} className="fd-barra"/.test(tsx) || /\.fd-barra:not\(\[data-abierta\]\)/.test(css)) F("10.1 · cerrado queda algo más que el círculo (o la hoja se dibuja plegada)");
+    if (!/^\.fd-hilo \{ flex: 1 1 auto; min-height: 0;[^}]*overflow-y: auto;/m.test(css)) F("10.1 · el hilo de la hoja no ocupa el alto con su scroll adentro");
+    if (!/<button type="button" className="fd-fab" onClick=\{\(\) => setAbierta\(true\)\}/.test(tsx)) F("10.1 · el botón redondo no abre la hoja");
     const { PANEL_COMPU, correrContenido } = await import("../../../src/components/franco/BarraDepto");
     if (PANEL_COMPU.ancho !== 400 || PANEL_COMPU.arriba !== 128 || PANEL_COMPU.margen !== 16 || PANEL_COMPU.boton !== 56 || PANEL_COMPU.desde !== 768) F(`10.1 · PANEL_COMPU no es el del mapa (${JSON.stringify(PANEL_COMPU)})`);
     if (prop(hojaM, "width") !== `${PANEL_COMPU.ancho}px` || prop(hojaM, "top") !== `${PANEL_COMPU.arriba}px`) F("10.1 · PANEL_COMPU no calza con el CSS del mapa");
@@ -362,8 +363,11 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     if (!/body\.fd-panel-abierto \.fd-corre \.iv2-dp-tablero \{ grid-template-columns: minmax\(0, 1fr\); grid-template-areas: "cab" "cam" "izq" "der"; \}/.test(angosto)) F("10.2 · con el panel abierto en un notebook, el tablero de Mis deptos sigue en dos columnas apretadas");
     if (!/\.iv2-dp-info \{ grid-column: 1 \/ -1; grid-row: 1; \}/.test(angosto) || !/:not\(:has\(\.iv2-dp-fotos:not\(\[data-buscando\]\) img\)\) \.iv2-dp-mapa-fila \{ grid-column: 1 \/ -1; \}/.test(angosto)) F("10.2 · la cabeza de Mis deptos no pasa a dos filas (o el mapa queda a medias sin fotos)");
     if (!/\.iv2-dp-paso-t, body\.fd-panel-abierto \.fd-corre \.iv2-dp-paso-s \{ white-space: normal; \}/.test(angosto)) F("10.2 · los textos del camino no se parten con el contenido corrido (se montan)");
-    // En el teléfono no cambia nada: la barra de abajo de la lámina 12.
-    if (!/^\.fd-barra \{\s*position: fixed; left: 0; right: 0; bottom: var\(--fd-abajo, 0px\);/m.test(css)) F("10.2 · cambió la barra del teléfono");
+    // REDISEÑO (08-dic-2026, lámina 13b): en el teléfono, la hoja abierta es la del chat del mapa (asesoria.css › .as-hoja): de 76 px
+    // arriba hasta abajo, de borde a borde, de tamaño fijo, con el lugar del teclado abajo.
+    const hojaCel = regla(mapa, ".as-hoja"), fdCel = regla(css, ".fd-barra");
+    for (const p of ["left", "right", "top", "bottom"]) if (!prop(hojaCel, p) || prop(hojaCel, p) !== prop(fdCel, p)) F(`10.2 · la hoja del depto en el teléfono tiene ${p} «${prop(fdCel, p)}» y la del mapa «${prop(hojaCel, p)}»`);
+    if (prop(fdCel, "padding-bottom") !== "var(--fd-teclado, 0px)" || !/h\.style\.setProperty\("--fd-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(tsx)) F("10.2 · con el teclado del celular, la hoja no deja su lugar abajo (el campo queda tapado)");
     // §10.3 LAS OPCIONES PARA ELEGIR, TODAS IGUALES: de borde, una por línea, sin ninguna destacada.
     if (!/const eleccion = opciones\.length > 0 && opciones\.every\(\(o\) => o\.id\.startsWith\("dep_cmp_"\)\);/.test(tsx) || !/className=\{eleccion \? "fd-opcion fd-eleccion" : i === 0 \? "fd-opcion fd-opcion-principal" : "fd-opcion"\}/.test(tsx)) F("10.3 · en «¿Con cuál?» una opción sale destacada");
     const el = regla(css, ".fd-eleccion");

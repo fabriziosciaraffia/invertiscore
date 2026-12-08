@@ -21,6 +21,7 @@ import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "./TarjetaSimulacion";
 import { TarjetaComparacion } from "./TarjetaComparacion";
 import { MarcaF } from "@/components/chrome/MarcaF";
+import { esBienvenida, fraseCirculo, puedeMostrarFrase, tipoSugerencia, FRASE_REGLAS, SELECTOR_SECCION, VISITA_VACIA, VOLVER_COPY, type InfoHojaDepto, type SeccionCirculo, type VisitaCirculo } from "@/lib/franco-conversa/depto/bienvenida";
 import "./barra-depto.css";
 
 export const BARRA_DEPTO_COPY = {
@@ -29,6 +30,7 @@ export const BARRA_DEPTO_COPY = {
   cerrar: "Cerrar",
   campo: "Escríbele a Franco sobre este depto",
   titulo: "Franco",
+  placeholder: "Escríbele a Franco",
 } as const;
 
 /** La acción fija de abajo de la página (los detalles abiertos desde Invierte): la barra va encima de ella y la página reserva su alto. */
@@ -42,6 +44,8 @@ export const SELECTOR_CABECERA = "header.hf";
  *  el hilo con scroll adentro: no crece ni se achica con la respuesta. Si el panel queda sobre el contenido, se corre el contenido
  *  (`--fd-correr`); la cabecera sigue de borde a borde. */
 export const PANEL_COMPU = { desde: 768, ancho: 400, arriba: 128, margen: 16, boton: 56 } as const;
+/** EL CÍRCULO EN EL TELÉFONO (láminas 13 y 13a): 60 px, a 24 px de abajo. La página reserva ese alto (más un respiro) al pie. */
+export const CIRCULO_CEL = { boton: 60, abajo: 24 } as const;
 /** Lo que se mira para saber si el panel abierto queda sobre el contenido (fuera de la cabecera y de la barra). */
 const SELECTOR_CONTENIDO = "a, button, input, p, h1, h2, h3, h4, li, td, img, svg";
 
@@ -72,20 +76,38 @@ function Flecha() {
   );
 }
 
-export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
+/** Cuánto tiene que tapar el teclado del celular para tomarlo como teclado (el mismo umbral del mapa, asesoria.tsx). */
+const TECLADO_MIN_PX = 120;
+/** La visita del círculo (las reglas de la frase), por pestaña y por depto. */
+const claveVisita = (depto: RefDeptoBarra) => `franco-circulo:${"analisis" in depto ? depto.analisis : depto.aviso}`;
+function leerVisita(depto: RefDeptoBarra): VisitaCirculo {
+  try { const x = JSON.parse(window.sessionStorage.getItem(claveVisita(depto)) ?? "null") as VisitaCirculo | null; return x && typeof x.mostradas === "number" ? x : VISITA_VACIA; } catch { return VISITA_VACIA; }
+}
+function guardarVisita(depto: RefDeptoBarra, v: VisitaCirculo) { try { window.sessionStorage.setItem(claveVisita(depto), JSON.stringify(v)); } catch { /* sigue en memoria */ } }
+
+export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoHojaDepto }) {
   const texto = useRef("");
   const cv = useConversacion({ activa: true, depto, escribiendo: () => texto.current.trim().length > 0, alAcciones: () => {} });
-  const [abierta, setAbierta] = useState(false);
+  const [abierta, setAbiertaRaw] = useState(false);
   const [lleno, setLleno] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
-  const boton = useRef<HTMLButtonElement>(null);
+  const boton = useRef<HTMLDivElement>(null);
   const hilo = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
   const saludo = useRef(false);
+  // LA FRASE DEL CÍRCULO (lámina 13a): la que está a la vista, si hay.
+  const [frase, setFrase] = useState<{ seccion: SeccionCirculo; frase: string; pregunta: string } | null>(null);
+  const visita = useRef<VisitaCirculo>(VISITA_VACIA);
+  // Cerrar la hoja (con «Ver el informe», Escape o tocando afuera) apaga la frase por el resto de la visita.
+  const setAbierta = (v: boolean) => {
+    setAbiertaRaw(v);
+    if (v) { setFrase(null); return; }
+    visita.current = { ...visita.current, apagada: true };
+    guardarVisita(depto, visita.current);
+  };
 
   // Al montarse: `en_depto` (una vez por montaje). El servidor decide si saluda.
   const { listo, enviar } = cv;
-  // Lo que ya estaba en el hilo al llegar a esta página: un error de antes (otra página, otra carga) no se muestra plegado.
   const desde = useRef<number | null>(null);
   const hiloAhora = useRef(cv.hilo);
   hiloAhora.current = cv.hilo;
@@ -96,19 +118,17 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
     void enviar({ tipo: "en_depto" });
   }, [listo, enviar]);
 
-  // UNA TARJETA ABRE LA BARRA: si llega una simulación o una comparación nueva (después de montarse), el hilo se abre solo.
+  // UNA TARJETA ABRE LA HOJA: si llega una simulación o una comparación nueva (después de montarse), la hoja se abre sola.
   const vistaTarjeta = useRef(-1);
   useEffect(() => {
     if (desde.current == null) return;
     const t = [...cv.hilo].reverse().find((m) => m.quien === "franco" && m.id >= desde.current! && (m.m.tipo === "simulacion" || m.m.tipo === "comparacion"));
-    if (t && t.id > vistaTarjeta.current) { vistaTarjeta.current = t.id; setAbierta(true); }
+    if (t && t.id > vistaTarjeta.current) { vistaTarjeta.current = t.id; setAbiertaRaw(true); setFrase(null); }
   }, [cv.hilo]);
 
-  // EL ESPACIO ABAJO: el alto de la barra plegada (y de la acción fija, si hay) se reserva al pie de la página.
+  // EL ESPACIO ABAJO: el alto del círculo (y de la acción fija, si hay) se reserva al pie de la página, así no tapa el botón principal.
   const [abajo, setAbajo] = useState(0);
   useLayoutEffect(() => {
-    const el = raiz.current;
-    if (!el) return;
     const vistos = new Set<Element>();
     const ro = new ResizeObserver(() => medir());
     const medir = () => {
@@ -117,23 +137,17 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
       for (const x of [accion, cookies]) if (x && !vistos.has(x)) { vistos.add(x); ro.observe(x); }
       const a = accion?.offsetHeight ?? 0;
       setAbajo(a + (cookies?.offsetHeight ?? 0));
-      // Plegada en el teléfono, la barra; cerrada en el computador, el botón redondo (con su margen de abajo).
-      const alto = Math.max(el.offsetHeight, boton.current?.offsetHeight ? boton.current.offsetHeight + PANEL_COMPU.margen : 0);
-      if (!abierta) document.documentElement.style.setProperty("--fd-reserva", `${alto + a + 12}px`);
+      document.documentElement.style.setProperty("--fd-reserva", `${CIRCULO_CEL.boton + CIRCULO_CEL.abajo + a + 12}px`);
     };
     medir();
-    ro.observe(el);
-    // El aviso de cookies aparece (y se va) después de montarse la barra.
     const mo = new MutationObserver(() => medir());
     mo.observe(document.body, { childList: true, subtree: true });
     document.body.classList.add("fd-con-barra");
     return () => { ro.disconnect(); mo.disconnect(); };
-  }, [abierta]);
+  }, []);
   useEffect(() => () => { document.body.classList.remove("fd-con-barra"); document.documentElement.style.removeProperty("--fd-reserva"); }, []);
 
-  // D11 (parte 4b, 07-dic-2026): abierto en el computador, si el panel queda sobre el contenido, el contenido se corre: los hermanos de la
-  // cabecera en cada nivel hasta el body llevan `.fd-corre` (con `--fd-correr`, barra-depto.css), así la cabecera sigue de borde a borde
-  // (el contenedor del informe recorta lo que se sale, así que no se puede estirar la cabecera). Se mide sin correr nada.
+  // D11 (parte 4b): abierto en el computador, si el panel queda sobre el contenido, el contenido se corre (barra-depto.css › .fd-corre).
   useEffect(() => {
     const b = document.body;
     const quitar = () => {
@@ -161,7 +175,7 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
     return () => { window.removeEventListener("resize", medir); quitar(); };
   }, [abierta]);
 
-  // Plegar: Escape o tocar afuera.
+  // Cerrar: Escape o tocar afuera.
   useEffect(() => {
     if (!abierta) return;
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") setAbierta(false); };
@@ -169,14 +183,83 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
     window.addEventListener("keydown", tecla);
     document.addEventListener("pointerdown", afuera);
     return () => { window.removeEventListener("keydown", tecla); document.removeEventListener("pointerdown", afuera); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abierta]);
-  // El hilo se queda abajo mientras la respuesta crece (el texto que aparece de a poco, la tarjeta, los botones que achican el hilo): si
-  // no, en un notebook bajo los botones quedan a la vista y la pregunta que responden, oculta (revisión visual, parte 2).
+
+  // CON EL TECLADO DEL CELULAR ABIERTO (como la hoja del mapa): visualViewport dice cuánto tapa; la hoja deja ese lugar abajo y solo
+  // el hilo se achica. La respuesta, el campo y el botón quedan a la vista.
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const h = raiz.current;
+    if (!vv || !h || !abierta) return;
+    const ajustar = () => {
+      const tapa = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      if (tapa > TECLADO_MIN_PX) h.style.setProperty("--fd-teclado", `${Math.round(tapa)}px`);
+      else h.style.removeProperty("--fd-teclado");
+      const hl = hilo.current;
+      if (hl) hl.scrollTop = hl.scrollHeight;
+    };
+    ajustar();
+    vv.addEventListener("resize", ajustar);
+    vv.addEventListener("scroll", ajustar);
+    return () => { vv.removeEventListener("resize", ajustar); vv.removeEventListener("scroll", ajustar); h.style.removeProperty("--fd-teclado"); };
+  }, [abierta]);
+
+  // LA FRASE DEL CÍRCULO (lámina 13a; bienvenida.ts › FRASE_REGLAS): al llegar a una sección del informe, el círculo se extiende con su
+  // frase unos segundos y vuelve a ser círculo. Dos veces por visita como mucho; nunca mientras escribe o hace scroll rápido; nunca más
+  // si cerró la hoja o tocó fuera de ella.
+  const abiertaRef = useRef(abierta);
+  abiertaRef.current = abierta;
+  useEffect(() => {
+    visita.current = leerVisita(depto);
+    if (typeof IntersectionObserver === "undefined") return;
+    let ultY = window.scrollY, ultT = performance.now(), velocidad = 0, quieto: number | null = null, oculta: number | null = null;
+    const pendientes = new Set<SeccionCirculo>();
+    const escribiendo = () => { const a = document.activeElement; return !!a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || (a as HTMLElement).isContentEditable); };
+    const intentar = () => {
+      for (const s of (["pesa", "flujo", "final"] as SeccionCirculo[])) {
+        if (!pendientes.has(s)) continue;
+        if (!puedeMostrarFrase(visita.current, s, { escribiendo: escribiendo(), velocidadPxS: velocidad, hojaAbierta: abiertaRef.current })) continue;
+        const f = fraseCirculo(s, info?.veredicto ?? null);
+        pendientes.delete(s);
+        if (!f) continue;
+        visita.current = { ...visita.current, mostradas: visita.current.mostradas + 1, secciones: [...visita.current.secciones, s] };
+        guardarVisita(depto, visita.current);
+        setFrase({ seccion: s, ...f });
+        if (oculta) window.clearTimeout(oculta);
+        oculta = window.setTimeout(() => setFrase(null), FRASE_REGLAS.visibleMs);
+        return;
+      }
+    };
+    const onScroll = () => {
+      const t = performance.now(), y = window.scrollY;
+      const dt = Math.max(1, t - ultT);
+      velocidad = Math.abs(y - ultY) / (dt / 1000);
+      ultY = y; ultT = t;
+      if (quieto) window.clearTimeout(quieto);
+      // La frase espera a que el scroll se calme.
+      quieto = window.setTimeout(() => { velocidad = 0; intentar(); }, FRASE_REGLAS.quietoMs);
+    };
+    const io = new IntersectionObserver((entradas) => {
+      for (const en of entradas) {
+        const s = (en.target as HTMLElement).dataset.fdSeccion as SeccionCirculo | undefined;
+        if (s && en.isIntersecting) pendientes.add(s);
+      }
+    }, { threshold: 0, rootMargin: "0px 0px -35% 0px" });
+    const marcadas: HTMLElement[] = [];
+    for (const s of (["pesa", "flujo", "final"] as SeccionCirculo[])) {
+      const el = document.querySelector<HTMLElement>(SELECTOR_SECCION[s]);
+      if (el) { el.dataset.fdSeccion = s; marcadas.push(el); io.observe(el); }
+    }
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { io.disconnect(); window.removeEventListener("scroll", onScroll); if (quieto) window.clearTimeout(quieto); if (oculta) window.clearTimeout(oculta); for (const el of marcadas) delete el.dataset.fdSeccion; };
+  }, [depto, info?.veredicto]);
+
+  // El hilo se queda abajo mientras la respuesta crece; si la última respuesta trae una tarjeta que no cabe entera, el hilo se para en
+  // su borde de arriba y el resto se lee bajando dentro del hilo.
   useEffect(() => {
     const h = hilo.current;
     if (!abierta || !h) return;
-    // Parte 3 (revisión visual, 06-dic-2026): si la última respuesta trae una tarjeta que no cabe entera, el hilo se para en su borde de
-    // arriba —el título y las primeras cifras a la vista— y el resto se lee bajando dentro del hilo; nunca la tarjeta cortada arriba.
     const bajar = () => {
       const yo = Array.from(h.querySelectorAll('[data-franco-depto="yo"]')).pop();
       const t = Array.from(h.querySelectorAll('[data-franco-sim="tarjeta"], [data-franco-cmp="tarjeta"]')).pop();
@@ -203,37 +286,48 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
     texto.current = "";
     setLleno(false);
   };
+  // Tocar la frase abre la hoja con esa pregunta ya hecha.
+  const tocarFrase = () => {
+    const f = frase;
+    setAbiertaRaw(true);
+    setFrase(null);
+    if (f) mandar(f.pregunta);
+  };
 
-  // Plegada: el último mensaje de Franco (el saludo, o la última respuesta). Abierta: el hilo entero.
-  const ultimo = [...cv.hilo].reverse().find((m) => m.quien === "franco" || (m.quien === "error" && desde.current != null && m.id >= desde.current)) ?? null;
-  const visibles = abierta ? cv.hilo : ultimo ? [ultimo] : [];
-  const sugerencias = cv.revelando ? [] : cv.sugerencias.slice(0, abierta ? 3 : 1);
+  const sugerencias = cv.revelando ? [] : cv.sugerencias.slice(0, 3);
+  // Las etiquetas (EXPLICAR, SIMULAR, COMPARAR) van solo bajo la bienvenida.
+  const ultimoFranco = [...cv.hilo].reverse().find((m) => m.quien !== "yo");
+  const conEtiquetas = !!ultimoFranco && ultimoFranco.quien === "franco" && ultimoFranco.m.tipo === "texto" && esBienvenida(ultimoFranco.m.texto);
   const enlaces = cv.revelando ? [] : cv.enlaces ?? [];
   const opciones = cv.revelando ? [] : cv.opciones.filter((o) => o.id.startsWith("sim_") || o.id.startsWith("dep_"));
-  // A3 (parte 4b): las opciones para ELEGIR un depto («¿Con cuál?») van todas iguales, de borde, una por línea: destacar una parece
-  // recomendación. Las demás (Sí, cámbialo / Era solo una prueba) siguen con la principal primero.
   const eleccion = opciones.length > 0 && opciones.every((o) => o.id.startsWith("dep_cmp_"));
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
     <>
     {!abierta && (
-      <button ref={boton} type="button" className="fd-fab" onClick={() => setAbierta(true)} aria-label={BARRA_DEPTO_COPY.abrir} data-franco-depto="boton" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
-        <MarcaF tamano={28} color="#FFFFFF" />
-      </button>
+      <div ref={boton} className="fd-circulo" data-frase={frase ? "1" : undefined} data-franco-depto="circulo" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
+        {frase && (
+          <button type="button" className="fd-frase" onClick={tocarFrase} data-franco-depto="frase" data-seccion={frase.seccion}>{frase.frase}</button>
+        )}
+        <button type="button" className="fd-fab" onClick={() => setAbierta(true)} aria-label={BARRA_DEPTO_COPY.abrir} data-franco-depto="boton">
+          <MarcaF tamano={28} color="#FFFFFF" />
+        </button>
+      </div>
     )}
-    <div ref={raiz} className="fd-barra" data-abierta={abierta ? "1" : undefined} role="region" aria-label={BARRA_DEPTO_COPY.region} data-franco-depto="barra" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
+    {abierta && <div className="fd-fondo" aria-hidden="true" data-franco-depto="fondo" />}
+    {abierta && (
+    <div ref={raiz} className="fd-barra" data-abierta="1" role="dialog" aria-label={BARRA_DEPTO_COPY.region} data-franco-depto="barra" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
       <div className="fd-cab">
         <span className="fd-quien" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
-        <p className="fd-quien fd-quien-n">{BARRA_DEPTO_COPY.titulo}</p>
-        <button type="button" className="fd-marca" onClick={() => setAbierta((a) => !a)} aria-expanded={abierta} aria-label={abierta ? BARRA_DEPTO_COPY.cerrar : BARRA_DEPTO_COPY.abrir} data-franco-depto="marca">
-          f<span aria-hidden="true">.</span>
-        </button>
-        <span className="fd-relleno" />
-        {abierta && <button type="button" className="fd-cerrar" onClick={() => setAbierta(false)} aria-label={BARRA_DEPTO_COPY.cerrar} data-franco-depto="cerrar">✕</button>}
+        <div className="fd-quien-t">
+          <p className="fd-quien-n">{BARRA_DEPTO_COPY.titulo}</p>
+          {info?.cabecera && <p className="fd-quien-d" data-franco-depto="cabecera">{info.cabecera}</p>}
+        </div>
+        <button type="button" className="fd-volver" onClick={() => setAbierta(false)} data-franco-depto="volver">{info?.volver ?? VOLVER_COPY.informe}</button>
       </div>
-      <div ref={hilo} className="fd-hilo" data-franco-depto="hilo" onClick={() => { if (!abierta && cv.hilo.length > 1) setAbierta(true); }}>
-        {visibles.map((m) => {
+      <div ref={hilo} className="fd-hilo" data-franco-depto="hilo">
+        {cv.hilo.map((m) => {
           if (m.quien === "yo") return <p key={m.id} className="fd-yo" data-franco-depto="yo">{m.texto}</p>;
           if (m.quien === "error") return <p key={m.id} className="fd-franco" data-franco-depto="error">{m.texto}</p>;
           const v = cv.verMensaje(m.id);
@@ -241,51 +335,56 @@ export function BarraDepto({ depto }: { depto: RefDeptoBarra }) {
           if (m.m.tipo === "simulacion") return (
             <div key={m.id} className="fd-sim" data-franco-depto="simulacion">
               <TarjetaSimulacion m={m.m} />
-              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1\u202f%"), v.palabras)}</p>
+              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>
             </div>
           );
           if (m.m.tipo === "comparacion") return (
             <div key={m.id} className="fd-sim" data-franco-depto="comparacion">
               <TarjetaComparacion m={m.m} />
-              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1\u202f%"), v.palabras)}</p>
+              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>
             </div>
           );
-          return <p key={m.id} className="fd-franco" data-franco-depto="franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>;
+          return <p key={m.id} className="fd-franco" data-franco-depto="franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>;
         })}
         {cv.puntos && <p className="fd-puntos" role="status" aria-label={CONVERSA_COPY.escribiendo} data-franco-depto="escribiendo"><i /><i /><i /></p>}
+        {enlaces.length > 0 && (
+          <div className="fd-enlaces" data-franco-depto="enlaces">
+            {enlaces.map((e, i) => (
+              <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}
+                {...(e.tipo === "publicacion" ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+                <span>{e.texto}</span>{e.nota && <small>{e.nota}</small>}
+              </a>
+            ))}
+          </div>
+        )}
+        {opciones.length > 0 && (
+          <div className="fd-opciones" data-franco-depto="opciones" data-eleccion={eleccion ? "1" : undefined}>
+            {opciones.map((o, i) => (
+              <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
+            ))}
+          </div>
+        )}
+        {sugerencias.length > 0 && opciones.length === 0 && (
+          <div className="fd-sugerencias" data-franco-depto="sugerencias">
+            {sugerencias.map((s) => (
+              <button key={s} type="button" className="fd-sugerencia" onClick={() => mandar(s)} disabled={cv.enviando} data-franco-depto="sugerencia">
+                <Flecha /><span>{s}{conEtiquetas && <small className="fd-etiqueta" data-franco-depto="etiqueta">{tipoSugerencia(s)}</small>}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      {enlaces.length > 0 && (
-        <div className="fd-enlaces" data-franco-depto="enlaces">
-          {enlaces.map((e, i) => (
-            <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}
-              {...(e.tipo === "publicacion" ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
-              <span>{e.texto}</span>{e.nota && <small>{e.nota}</small>}
-            </a>
-          ))}
-        </div>
-      )}
-      {opciones.length > 0 && (
-        <div className="fd-opciones" data-franco-depto="opciones" data-eleccion={eleccion ? "1" : undefined}>
-          {opciones.map((o, i) => (
-            <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
-          ))}
-        </div>
-      )}
-      {sugerencias.length > 0 && opciones.length === 0 && (
-        <div className="fd-sugerencias" data-franco-depto="sugerencias">
-          {sugerencias.map((s) => (
-            <button key={s} type="button" className="fd-sugerencia" onClick={() => mandar(s)} disabled={cv.enviando} data-franco-depto="sugerencia"><Flecha /><span>{s}</span></button>
-          ))}
-        </div>
-      )}
+      <div className="fd-abajo">
       {campoMonto ? <CampoMontoDepto key={campoMonto} clave={campoMonto} ocupado={cv.enviando} alEnviar={mandar} /> : <div className="fd-compositor" role="group" aria-label={CONVERSA_COPY.tuMensaje}>
         <input ref={campo} type="text" className="fd-campo" maxLength={300} name="franco-depto" {...SIN_AUTOLLENADO} enterKeyHint="send" data-franco-depto="campo"
-          placeholder={CONVERSA_COPY.campo} aria-label={BARRA_DEPTO_COPY.campo}
+          placeholder={BARRA_DEPTO_COPY.placeholder} aria-label={BARRA_DEPTO_COPY.campo}
           onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.nativeEvent.isComposing) { ev.preventDefault(); mandar(ev.currentTarget.value); } }}
           onInput={(ev) => { texto.current = ev.currentTarget.value; const l = ev.currentTarget.value.trim().length > 0; if (l !== lleno) setLleno(l); }} />
         <button type="button" className="fd-enviar" data-lleno={lleno ? "1" : undefined} disabled={!lleno || cv.enviando} aria-label={CONVERSA_COPY.enviar} data-franco-depto="enviar" onClick={() => mandar(campo.current?.value ?? "")}>↑</button>
       </div>}
+      </div>
     </div>
+    )}
     </>
   );
 }

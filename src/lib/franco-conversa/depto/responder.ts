@@ -19,7 +19,9 @@ import { normal } from "@/lib/franco-conversa/base/zona";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
 import { pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
-import { fraseSiguiente } from "./siguiente";
+import { fraseSiguiente, type SiguienteFranco } from "./siguiente";
+import { BIENVENIDA_COPY } from "./bienvenida";
+import { B4_COPY, TEXTO_ETAPA } from "@/lib/invierte-v2/b4";
 import { fraseOferta, OFERTAR_COPY } from "./ofertar";
 import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
@@ -30,7 +32,28 @@ import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCa
 export const PUEDO_DECIR = "Sí puedo decirte cuánto te queda al mes, qué gastos tiene o cuál es su mayor riesgo.";
 /** El depto ya no se encuentra (borrado, o ya no es suyo): la salida, el mapa. */
 export const SIN_DEPTO = "No encuentro ese depto. Puedes volver al mapa y abrirlo de nuevo.";
-export const SALUDO_DEPTO = "Ya tienes este depto abierto. Pregúntame lo que quieras de él.";
+/** LA BIENVENIDA (rediseño, 08-dic-2026; bienvenida.ts): lo que Franco hace, según la situación. Quien firmó oye primero la etapa. */
+export function bienvenidaDepto(d: Pick<DeptoAbierto, "firmado" | "siguiente">, simula: boolean): string {
+  if (!d.firmado) return simula ? BIENVENIDA_COPY.abierto : BIENVENIDA_COPY.abiertoSinSimular;
+  return `${etapaBienvenida(d.siguiente ?? null)} ${simula ? BIENVENIDA_COPY.firmado : BIENVENIDA_COPY.firmadoSinSimular}`;
+}
+/** La primera frase de la bienvenida de un depto firmado: cambia con la etapa (las palabras de su página). */
+export function etapaBienvenida(s: SiguienteFranco | null): string {
+  const E = BIENVENIDA_COPY.etapa;
+  if (!s) return E.enMisDeptos;
+  if (s.etapa === "no_avanza") return E.noAvanza;
+  if (s.chip === B4_COPY.pausaChip) return E.pausa;
+  if (s.chip === "Te toca a ti") return E.teToca;
+  if (s.chip === "Franco está en eso") return E.loVeoYo;
+  return `Este depto está en la etapa «${TEXTO_ETAPA[s.etapa] ?? s.etapa}».`;
+}
+/** Las tres sugerencias de la bienvenida, una de cada tipo (explicar, simular, comparar). Sin simulación posible, la segunda es lo que
+ *  queda al mes (si se sabe); sin veredicto, la primera es el arriendo. */
+export function sugerenciasBienvenida(d: Pick<DeptoAbierto, "veredicto"> & { cifras?: Pick<DeptoAbierto["cifras"], "queda"> }, simula: boolean): string[] {
+  const explicar = d.veredicto ? `¿Por qué dice ${d.veredicto}?` : "¿Cuánto se arrienda?";
+  const segunda = simula ? SUGERENCIA_PIE : d.cifras && d.cifras.queda == null ? null : SUGERENCIA_MES;
+  return [explicar, ...(segunda ? [segunda] : []), BIENVENIDA_COPY.comparar];
+}
 /** Un depto que no es suyo: solo lo de su tarjeta. */
 export const SOLO_TARJETA = "Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta";
 /** Sin datos fijos ni informe (Mis deptos): no se simula, y se dice UNA vez con lo que sí se responde (pasada de Chrome, falla 1). */
@@ -52,7 +75,7 @@ export function sugerenciasDepto(d: Pick<DeptoAbierto, "veredicto"> & { cifras?:
  *  (lo cazó la revisión visual de la parte 2: 19 lecturas en un recorrido que no escribió una frase). */
 export function esSugerenciaDepto(texto: string): boolean {
   const k = claveSugerencia(texto);
-  return (["COMPRAR", "AJUSTA SUPUESTOS", "BUSCAR OTRA"] as const).some((v) => [...sugerenciasDepto({ veredicto: v }), SUGERENCIA_MES].some((s) => claveSugerencia(s) === k));
+  return (["COMPRAR", "AJUSTA SUPUESTOS", "BUSCAR OTRA"] as const).some((v) => [...sugerenciasDepto({ veredicto: v }), SUGERENCIA_MES, BIENVENIDA_COPY.comparar, "¿Cuánto se arrienda?"].some((s) => claveSugerencia(s) === k));
 }
 /** ¿Esta frase la lee el lector de la simulación? Solo una frase ESCRITA (no un toque, ni el monto del campo guiado, ni una sugerencia,
  *  del mapa o del depto) que pide simular o que las reglas no ubican. La ruta le suma que haya llave y que el tope de costo lo deje. */
@@ -529,7 +552,7 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
     const k = claveSaludo(d);
     const saludado = e.deptosSaludados!.includes(k) || e.deptosSaludados!.includes(d.clave);
     if (!saludado) e.deptosSaludados = [...e.deptosSaludados!, k].slice(-24);
-    return { estado: e, decision: decision(saludado ? null : SALUDO_DEPTO, sugs()), enlaces: [] };
+    return { estado: e, decision: decision(saludado ? null : bienvenidaDepto(d, simula), saludado ? sugs() : sugerenciasBienvenida(d, simula)), enlaces: [] };
   }
   if (ev.tipo === "toca") {
     if (ev.id === "sim_guardar_si") { const g = guardarSimulado(e, d, ctx); return conDeshacer(g.texto, g.deshacer); }

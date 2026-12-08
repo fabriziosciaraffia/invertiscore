@@ -8,6 +8,7 @@ import { MarcoInvierte } from "@/components/invierte-v2/MarcoInvierte";
 import { VistaDepto } from "@/components/invierte-v2/VistaDepto";
 import { barraDeptoVa } from "@/lib/franco-conversa/depto/barra-servidor";
 import { BarraDeptoPerezosa } from "@/components/franco/BarraDeptoPerezosa";
+import { cabeceraDepto, VOLVER_COPY } from "@/lib/franco-conversa/depto/bienvenida";
 
 // LA PÁGINA DE UN DEPTO (etapa 3, B1, 21-nov-2026; láminas 4.1 y 4.2): a donde lleva la tarjeta de la base. Solo para sus deptos
 // elegidos; otro depto (o uno que dejó de estar entre los suyos) vuelve a /invierte, que decide. Sin acceso: 404. Lo que dibuja vive
@@ -26,7 +27,7 @@ export default async function DeptoPage({ params }: { params: { avisoId: string 
   return (
     <MarcoInvierte volver={null} pantalla="depto" layout="contenido" cabecera={DEPTO_COPY.cabecera} pc={{ sesionEmail: user.email ?? null, invierte: "inversion" }} miInversion>
       <VistaDepto p={p} />
-      {conBarra && <BarraDeptoPerezosa depto={{ aviso: p.avisoId }} />}
+      {conBarra && <BarraDeptoPerezosa depto={{ aviso: p.avisoId }} info={{ cabecera: cabeceraDepto({ comuna: p.ficha?.comuna ?? p.datos.comuna ?? null, dormitorios: p.datos.dormitorios ?? null, banos: p.datos.banos ?? null, precioUF: p.ficha?.cifras.publicadoUF ?? p.datos.precioUF ?? null }), veredicto: p.datos.veredicto ?? null, volver: VOLVER_COPY.depto }} />}
     </MarcoInvierte>
   );
 }

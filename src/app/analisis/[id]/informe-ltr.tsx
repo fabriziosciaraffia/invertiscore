@@ -36,6 +36,7 @@ import { InformeBloqueado } from "@/components/analysis/InformeBloqueado";
 import { etiquetaAnalisis } from "@/lib/format-direccion";
 import { barraDeptoVa } from "@/lib/franco-conversa/depto/barra-servidor";
 import { BarraDeptoPerezosa } from "@/components/franco/BarraDeptoPerezosa";
+import { cabeceraDepto, VOLVER_COPY } from "@/lib/franco-conversa/depto/bienvenida";
 
 // Replica el formato de fecha de la vista AMBAS (shared-client → formatFechaCorta):
 // "7 de junio 2026". Usado en el header público de la vista guest.
@@ -461,7 +462,7 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
       {/* El pie del informe (08-oct-2026): el wordmark y el aviso, igual que en renta corta. Hasta acá
           renta larga terminaba sin pie y sin el aviso de que el análisis es informativo. */}
       <AppFooter variant="informe" />
-      {conBarraDepto && <BarraDeptoPerezosa depto={{ analisis: analisis.id }} />}
+      {conBarraDepto && <BarraDeptoPerezosa depto={{ analisis: analisis.id }} info={{ cabecera: cabeceraDepto({ comuna: analisis.comuna ?? inputDataRaw?.comuna ?? null, dormitorios: inputDataRaw?.dormitorios ?? null, banos: inputDataRaw?.banos ?? null, precioUF: analisis.precio ?? inputDataRaw?.precio ?? null }), veredicto: veredictoInforme, volver: VOLVER_COPY.informe }} />}
     </div>
   );
 }
