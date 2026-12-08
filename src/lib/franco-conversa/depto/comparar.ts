@@ -129,6 +129,9 @@ export function tarjetaCarrusel(c: CandidatoOtro): TarjetaCarrusel {
  *  convienen): mismos dormitorios, la superficie a ±25 % si se sabe, bajo su tope si lo tiene; primero los de su comuna y, entre ellos,
  *  los más cerca. Nunca el mismo depto ni uno que ya tiene abierto. Puro: el metro lo pone quien llama. */
 export interface PinParecido { id: string; comuna: string; lat: number; lng: number; dormitorios: number; precioUF: number; m2: number | null }
+/** ¿Pide parecidos («compáralo con parecidos», «muéstrame otros parecidos»)? Entonces van los del mapa, aunque tenga otros abiertos. */
+export const pideParecidos = (texto: string): boolean => /parecid/.test(T(texto));
+
 export function parecidosDelMapa(actual: { avisoId: string | null; comuna: string | null; dormitorios: number | null; m2: number | null }, universo: readonly PinParecido[],
   o: { topeUF?: number | null; excluir?: ReadonlySet<string>; n?: number; metroDe?: (id: string) => string | null } = {}): CandidatoOtro[] {
   const yo = actual.avisoId ? universo.find((c) => c.id === actual.avisoId) ?? null : null;
@@ -194,6 +197,8 @@ export function elegirOtro(texto: string, actual: { avisoId: string | null; clav
     // Más de cuatro de la misma comuna: los cuatro más recientes, sin «Otro» (nunca dos «¿Con cuál?» seguidas).
     return { tipo: "botones", cs: pool.slice(0, 4), otro: false, texto: prev.botones || prev.pideOtro || pool.length > 4 ? CMP_COPY.deComuna(comuna, pool.length > 4) : CMP_COPY.cual };
   }
+  // «Compáralo con parecidos» (la sugerencia lo dice así): los parecidos del mapa, no los que ya abrió (la ruta los arma con «ninguno»).
+  if (pideParecidos(texto)) return { tipo: "ninguno" };
   if (prev.pideOtro) return ab.length ? { tipo: "botones", cs: ab.slice(0, 4), otro: false, texto: CMP_COPY.noEncuentro } : { tipo: "ninguno" };
   // E (archivo › «Pide comparar y tiene otros abiertos»): «¿Con cuál?» y el carrusel, también con uno solo; «el otro» con uno, ese.
   if (ab.length === 1 && / el otro | la otra | ese otro /.test(T(texto))) return { tipo: "uno", c: ab[0] };

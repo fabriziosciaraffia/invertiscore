@@ -28,7 +28,7 @@ import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 import { perfilTope } from "@/lib/franco-conversa/base/decidir";
-import { CMP_COPY, elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, refiereAlPar, tarjetaCarrusel, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
+import { CMP_COPY, elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, pideParecidos, refiereAlPar, tarjetaCarrusel, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
 import { metroCercano } from "@/lib/explorar/lugar";
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
@@ -159,7 +159,7 @@ export async function POST(request: Request) {
             const yaAbiertos = new Set(cands.filter((c) => c.abierto && c.avisoId).map((c) => c.avisoId!));
             const pin = (id: string) => base.universo.find((c) => c.id === id);
             const metroDe = (id: string) => { const p = pin(id); return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng)?.nombre ?? null : null; };
-            const par = depto.tipo === "abierto" ? parecidosDelMapa({ avisoId: depto.avisoId, comuna: depto.comuna ?? null, dormitorios: depto.dormitorios ?? null, m2: depto.m2 ?? null }, base.universo, { topeUF: estado.tope?.uf ?? null, excluir: yaAbiertos, metroDe }) : [];
+            const par = depto.tipo === "abierto" ? parecidosDelMapa({ avisoId: depto.avisoId, comuna: depto.comuna ?? null, dormitorios: depto.dormitorios ?? null, m2: depto.m2 ?? null }, base.universo, { topeUF: estado.tope?.uf ?? null, excluir: pideParecidos(ev.texto) ? undefined : yaAbiertos, metroDe }) : [];
             otro = par.length ? { tipo: "botones", texto: CMP_COPY.parecidos, otro: false, opciones: par.map(opcionDe) } : { tipo: "ninguno" };
           }
         }

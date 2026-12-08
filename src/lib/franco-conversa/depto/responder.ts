@@ -576,8 +576,11 @@ function decidirEnDeptoBase(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): 
     // UN saludo por depto, en la pantalla que sea: el informe y la página de Mis deptos del mismo aviso cuentan como el mismo (pasada de
     // Chrome, falla 4). La clave es la del aviso cuando lo hay; la vieja (por pantalla) también cuenta, para las conversaciones de antes.
     const k = claveSaludo(d);
-    const saludado = e.deptosSaludados!.includes(k) || e.deptosSaludados!.includes(d.clave);
-    if (!saludado) { e.deptosSaludados = [...e.deptosSaludados!, k].slice(-24); e.bienvenidaVigente = k; }
+    // Si lo último que se dijo fue la bienvenida de OTRO depto (pasó de un depto a otro sin conversar), este vuelve a saludar: si no, bajo
+    // la cabecera de este quedaría el estado del otro (revisión del 08-dic-2026: «Este depto está en pausa» bajo un depto sin firmar).
+    const deOtro = bienvenidaVigente != null && bienvenidaVigente !== k;
+    const saludado = !deOtro && (e.deptosSaludados!.includes(k) || e.deptosSaludados!.includes(d.clave));
+    if (!saludado) { e.deptosSaludados = e.deptosSaludados!.includes(k) ? e.deptosSaludados : [...e.deptosSaludados!, k].slice(-24); e.bienvenidaVigente = k; }
     // Recargar con la bienvenida como última respuesta: vuelven SUS sugerencias (las etiquetas van bajo ella), no otras.
     const sigueBienvenida = saludado && bienvenidaVigente === k;
     return { estado: e, decision: decision(saludado ? null : bienvenidaDepto(d, simula), saludado && !sigueBienvenida ? sugs() : sugerenciasBienvenida(d, simula)), enlaces: [] };

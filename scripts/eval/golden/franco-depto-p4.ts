@@ -409,7 +409,7 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const tsx = sinComentarios(leer("src/components/franco/BarraDepto.tsx"));
     // REDISEÑO (08-dic-2026, láminas 13 y 13a): cerrado, en el teléfono y en el computador, solo el círculo; la hoja no se dibuja.
     if (!/\{!abierta && \(\s*<div ref=\{boton\} className="fd-circulo"/.test(tsx) || !/\{abierta && \(\s*<div ref=\{raiz\} className="fd-barra"/.test(tsx) || /\.fd-barra:not\(\[data-abierta\]\)/.test(css)) F("10.1 · cerrado queda algo más que el círculo (o la hoja se dibuja plegada)");
-    if (!/^\.fd-hilo \{ flex: 1 1 auto; min-height: 0;[^}]*overflow-y: auto;/m.test(css)) F("10.1 · el hilo de la hoja no ocupa el alto con su scroll adentro");
+    if (!/^\.fd-hilo \{ (position: relative; )?flex: 1 1 auto; min-height: 0;[^}]*overflow-y: auto;/m.test(css)) F("10.1 · el hilo de la hoja no ocupa el alto con su scroll adentro");
     if (!/<button type="button" className="fd-fab" onClick=\{\(\) => setAbierta\(true\)\}/.test(tsx)) F("10.1 · el botón redondo no abre la hoja");
     const { PANEL_COMPU, correrContenido } = await import("../../../src/components/franco/BarraDepto");
     if (PANEL_COMPU.ancho !== 400 || PANEL_COMPU.arriba !== 128 || PANEL_COMPU.margen !== 16 || PANEL_COMPU.boton !== 56 || PANEL_COMPU.desde !== 768) F(`10.1 · PANEL_COMPU no es el del mapa (${JSON.stringify(PANEL_COMPU)})`);

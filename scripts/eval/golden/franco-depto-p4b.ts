@@ -18,10 +18,10 @@ import { readFileSync } from "node:fs";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, frasesDeHallazgos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
-import { frRiesgo, RIESGO_MENOR } from "../../../src/lib/franco-conversa/depto/explicar";
-import { CMP_COPY, elegirOtro, hrefElegirEnMapa, leerComparar, parecidosDelMapa, tarjetaCarrusel } from "../../../src/lib/franco-conversa/depto/comparar";
+import { EXPLICAR_COPY, frRiesgo, RIESGO_MENOR } from "../../../src/lib/franco-conversa/depto/explicar";
+import { CMP_COPY, elegirOtro, hrefElegirEnMapa, leerComparar, parecidosDelMapa, pideParecidos, tarjetaCarrusel } from "../../../src/lib/franco-conversa/depto/comparar";
 import { SOBREPRECIO_GATE_UMBRAL_PCT } from "../../../src/lib/sobreprecio-hallazgo";
-import { decidirEnDepto, sinRespuestaDuda, dichosDe, NO_TENGO_UNO, QUE_SE_SIMULA, RIESGO_NADA, TODO_DICHO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { bienvenidaDepto, claveSaludo, decidirEnDepto, sinRespuestaDuda, dichosDe, NO_TENGO_UNO, QUE_SE_SIMULA, RIESGO_NADA, TODO_DICHO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { refiereAlPar } from "../../../src/lib/franco-conversa/depto/comparar";
 import { controlesDudaDepto, REGLAS_DUDA_DEPTO } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
@@ -305,6 +305,8 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     if (e1.tipo !== "botones" || e1.texto !== CMP_COPY.cual) F(`14 · con un abierto, «compáralo» no muestra el carrusel (${e1.tipo})`);
     if (elegirOtro("compáralo con el otro", act, uno).tipo !== "uno") F("14 · con un abierto, «el otro» no lo elige directo");
     if (elegirOtro("compáralo", act, []).tipo !== "ninguno") F("14 · sin otro abierto, elegirOtro inventa uno");
+    // La sugerencia «Compáralo con parecidos» trae los parecidos del mapa aunque tenga otros abiertos (revisión del 08-dic-2026).
+    if (elegirOtro(EXPLICAR_COPY.parecidosSug, act, uno).tipo !== "ninguno" || !pideParecidos(EXPLICAR_COPY.parecidosSug) || elegirOtro("compáralo", act, uno).tipo !== "botones") F("14 · «Compáralo con parecidos» muestra los ya abiertos en vez de los parecidos del mapa");
     // El responder: el carrusel lleva las tarjetas y, al final, «Elegir otro en el mapa» con la vuelta a este depto.
     const ctxB: CtxDepto = { depto: d0, motor: motor0, otro: { tipo: "botones", texto: CMP_COPY.parecidos, otro: false, opciones: par.map((c) => ({ clave: `aviso:${c.avisoId}`, texto: "x", tarjeta: tarjetaCarrusel(c) })) } };
     const tb = turno(nuevo(), ctxB, "compáralo con parecidos");
@@ -323,15 +325,25 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     // De vuelta en el depto: la barra deja preguntada la comparación con el elegido y limpia la dirección; la ruta lo abre (o su tarjeta).
     const barra = sinComentarios(leer("src/components/franco/BarraDepto.tsx")), ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
     if (!/u\.searchParams\.delete\("comparar"\); window\.history\.replaceState/.test(barra) || !/if \(cmp\) await enviar\(\{ tipo: "dice", texto: CMP_COPY\.conElDelMapa \}, \{ comparar: cmp \}\)/.test(barra)) F("14 · de vuelta del mapa, la barra no deja preguntada la comparación");
-    if (!/if \(refMapa\) await abrirOtro\(refMapa\);/.test(ruta) || !/parecidosDelMapa\(\{ avisoId: depto\.avisoId,[^)]*\}, base\.universo, \{ topeUF: estado\.tope\?\.uf \?\? null, excluir: yaAbiertos, metroDe \}\)/.test(ruta)) F("14 · la ruta no abre el elegido del mapa o no busca los parecidos bajo su tope");
+    if (!/if \(refMapa\) await abrirOtro\(refMapa\);/.test(ruta) || !/parecidosDelMapa\(\{ avisoId: depto\.avisoId,[^)]*\}, base\.universo, \{ topeUF: estado\.tope\?\.uf \?\? null, excluir: pideParecidos\(ev\.texto\) \? undefined : yaAbiertos, metroDe \}\)/.test(ruta)) F("14 · la ruta no abre el elegido del mapa o no busca los parecidos bajo su tope");
     // La barra dibuja el carrusel (con el botón del mapa al final, no arriba) y sus botones miden 44 px.
     if (!/<CarruselComparar opciones=\{tarjetasCmp\} otro=\{[^}]*\} mapa=\{enlaceMapa\}/.test(barra) || !/enlacesVisibles\.map\(/.test(barra)) F("14 · la barra no dibuja el carrusel con «Elegir otro en el mapa» al final");
     const css = leer("src/components/franco/barra-depto.css");
     if (!/\.fd-tcar-boton \{ min-height: 44px;/.test(css) || !/\.fd-carrusel \{[^}]*overflow-x: auto;/.test(css)) F("14 · el carrusel no se desliza dentro de la hoja o sus botones miden menos de 44 px");
+    // La hoja no se corre por dentro (revisión del 08-dic-2026 a 360 × 740: el texto oculto de la tabla de comparación, en posición absoluta,
+    // se ubicaba respecto de la hoja y la alargaba 281 px; al enfocar el campo el navegador la desplazaba y el carrusel quedaba tapado).
+    if (!/\.fd-hilo \{ position: relative;/.test(css) || !/\.fd-barra \{[^}]*overflow: clip;/.test(css)) F("14 · lo que va en el hilo puede alargar la hoja y correrla por dentro (hilo sin posición o la hoja sin overflow: clip)");
     // LOS RÓTULOS SALEN DE UN SOLO LUGAR (CMP_COPY): ninguna pantalla los escribe a mano.
     for (const [f, s] of [["CarruselComparar.tsx", sinComentarios(leer("src/components/franco/CarruselComparar.tsx"))], ["tarjeta-pin.tsx", pinT], ["BarraDepto.tsx", barra]] as const)
       if (/Comparar con este|Elegir otro en el mapa|Comparar con el de|tres parecidos del mapa/.test(s)) F(`14 · ${f} escribe un rótulo de comparar a mano (va en CMP_COPY)`);
     const car = sinComentarios(leer("src/components/franco/CarruselComparar.tsx"));
+    // Pasar de un depto a otro sin conversar: bajo la cabecera del nuevo no queda la bienvenida del anterior.
+    const txtDe = (x: ReturnType<typeof decidirEnDepto>) => x.decision.partes.map((p) => (p as { d?: { texto?: string } }).d?.texto ?? "").join(" ").trim() || null;
+    const conOtro = { ...nuevo(), deptosSaludados: [claveSaludo(d0), "aviso:otro"], bienvenidaVigente: "aviso:otro" };
+    const vuelta = decidirEnDepto(conOtro, { tipo: "en_depto" }, { depto: d0, motor: motor0 });
+    if (txtDe(vuelta) !== bienvenidaDepto(d0, true) || vuelta.estado.bienvenidaVigente !== claveSaludo(d0) || vuelta.estado.deptosSaludados!.filter((x) => x === claveSaludo(d0)).length !== 1) F("14 · al pasar de otro depto, queda la bienvenida del anterior bajo este");
+    const quieto = decidirEnDepto({ ...nuevo(), deptosSaludados: [claveSaludo(d0)], bienvenidaVigente: claveSaludo(d0) }, { tipo: "en_depto" }, { depto: d0, motor: motor0 });
+    if (txtDe(quieto) != null) F("14 · al recargar el mismo depto, Franco saluda dos veces");
     if (!/\{CMP_COPY\.compararConEste\}/.test(car) || !/<ImagenDepto avisoId=\{t\.avisoId\}/.test(car)) F("14 · la tarjeta del carrusel no lleva la foto o «Comparar con este»");
   }
 
