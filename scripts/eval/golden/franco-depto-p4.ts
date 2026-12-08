@@ -18,6 +18,8 @@ import { join } from "node:path";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
+import { EXPLICAR_COPY } from "../../../src/lib/franco-conversa/depto/explicar";
+import { B4_COPY } from "../../../src/lib/invierte-v2/b4";
 import { decidirEnDepto, sugerenciasDepto, pedidoPerfil, temaDepto, esDuda, vueltaDe, PERFIL_COPY, PUEDO_DECIR, OPC_DESHACER, OPC_CMP_OTRO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { CMP_COPY, elegirOtro, etiquetaOtro, refierePar, tarjetaComparacion, type CandidatoOtro } from "../../../src/lib/franco-conversa/depto/comparar";
@@ -43,8 +45,8 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     analisisId: ANALISIS, avisoId: AVISO, lugar: "Ñuñoa", conCalle: false, loQueVe: [], publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion,
     firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir,
   });
-  const depto = (o: Parameters<typeof args>[0] & { oferta?: OfertaDepto | null; publicadoUF?: number } = {}): DeptoAbierto =>
-    ({ ...deptoDelInforme({ ...args(o), results: r0, input: in0, veredicto: (r0.veredicto ?? "COMPRAR") as never }), comuna: "Ñuñoa", oferta: o.oferta, ...(o.publicadoUF != null ? { publicadoUF: o.publicadoUF } : {}) });
+  const depto = (o: Parameters<typeof args>[0] & { oferta?: OfertaDepto | null; publicadoUF?: number; veredicto?: string; limiteInforme?: number } = {}): DeptoAbierto =>
+    ({ ...deptoDelInforme({ ...args(o), results: r0, input: in0, veredicto: (o.veredicto ?? r0.veredicto ?? "COMPRAR") as never }), comuna: "Ñuñoa", oferta: o.oferta, ...(o.publicadoUF != null ? { publicadoUF: o.publicadoUF } : {}), ...(o.limiteInforme != null ? { limiteInforme: o.limiteInforme } : {}) });
   const motor0 = motorDelInforme({ input: in0, results: r0, ufFrozen: GOLDEN_UF, medianaComuna: s0.mediana, asOf: GOLDEN_ASOF, args: args() });
   const nuevo = () => estadoInicial({ cuenta: true });
   const turno = (e: EstadoConversacion, ctx: CtxDepto, ev: { dice?: string; toca?: string }) => {
@@ -254,10 +256,14 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const oi: OfertaDepto = { tipo: "informe", caso: "desde", uf: 2900 };
     const d = depto({ oferta: oi });
     const t1 = turno(nuevo(), { depto: d, motor: motor0 }, { dice: "¿A qué precio conviene ofertar?" });
-    if (t1.texto !== `${OFERTAR_COPY.desde(2900)} ${SIM_COPY.ofertar}` || !t1.enlaces.some((x) => x.tipo === "invertir") || t1.r.duda) F(`9.6 · ofertar en el informe no dice la frase con Invertir con Franco («${t1.texto}»)`);
+    if (t1.texto !== `${OFERTAR_COPY.desde(2900)} ${EXPLICAR_COPY.ofertarInvertir}` || !t1.enlaces.some((x) => x.tipo === "invertir") || t1.r.duda) F(`9.6 · ofertar en el informe no dice la frase con Invertir con Franco («${t1.texto}»)`);
     const t2 = turno(t1.e, { depto: d, motor: motor0 }, { dice: "¿cuánto le ofrezco?" });
     if (t2.texto !== OFERTAR_COPY.desde(2900) || t2.enlaces.length) F(`9.6 · Invertir con Franco sale dos veces por depto («${t2.texto}»)`);
     if (turno(nuevo(), { depto: depto({ oferta: oi, invertir: null }), motor: motor0 }, { dice: "¿cuánto le ofrezco?" }).enlaces.length) F("9.6 · sin la puerta de Invertir con Franco, igual la ofrece");
+    // BUSCAR OTRA: no se ofrece invertir en un depto que Franco dice que no conviene (rediseño 08-dic-2026).
+    { const tb = turno(nuevo(), { depto: depto({ oferta: { tipo: "informe", caso: "sin_salida", uf: null }, veredicto: "BUSCAR OTRA" }), motor: motor0 }, { dice: "¿cuánto le ofrezco?" }); if (tb.enlaces.some((x) => x.tipo === "invertir")) F(`9.6 · en BUSCAR OTRA se ofrece invertir con Franco («${tb.texto}»)`); }
+    // En pausa (firmó y la oferta espera): dice hasta dónde sigue conviniendo según el informe (`limiteInforme`).
+    { const dp = { ...depto({ oferta: { tipo: "sin_rango" }, firmado: true, limiteInforme: 3100 }), siguiente: { chip: B4_COPY.pausaChip } } as unknown as DeptoAbierto; const tp = turno(nuevo(), { depto: dp, motor: motor0 }, { dice: "¿cuánto le ofrezco?" }); if (!tp.texto.includes("pausa") || !tp.texto.includes("hasta UF 3.100 sigue conviniendo")) F(`9.6 · con el rango en pausa no dice el límite del informe («${tp.texto}»)`); }
     // Quien invierte con Franco: el rango, el recomendado, la postura y las razones, como su página; «Ver mi depto» desde el informe.
     const or: OfertaDepto = { tipo: "rango", recomendadoUF: 3050, pisoUF: 2950, altoUF: 3150, postura: Object.keys(POSTURA_COPY)[0] as never, razones: ["Lleva 90 días publicado", "Hay dos parecidos más baratos"], firmadaUF: null };
     const df = depto({ oferta: or, firmado: true });
@@ -272,7 +278,27 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     { const t = turno(nuevo(), { depto: depto({ oferta: null }), motor: motor0 }, { dice: "¿cuánto le ofrezco?" }).texto; if (!/todavía no lo tengo/.test(t) || !t.endsWith(PUEDO_DECIR)) F(`9.6 · sin oferta armada, inventa o queda sin salida («${t}»)`); }
     // El servidor la arma en los tres caminos (informe, Mis deptos con informe y Mis deptos con datos fijos o ficha).
     const ds = sinComentarios(leer("src/lib/franco-conversa/depto/datos-servidor.ts"));
-    if ((ds.match(/siguiente, oferta \}\)/g) ?? []).length < 3 || !/args\.firmado && avisoId \? await rangoDelDepto\(/.test(ds) || !/ofertaDelInforme\(results, input,/.test(ds)) F("9.6 · datos-servidor no arma la oferta en los tres caminos");
+    if ((ds.match(/siguiente, oferta(, limiteInforme: limiteDe\(|\s*\}\))/g) ?? []).length < 3 || (ds.match(/limiteInforme: limiteDe\(/g) ?? []).length < 2 || !/args\.firmado && avisoId \? await rangoDelDepto\([^)]*\) : delInforme/.test(ds) || !/delInforme = ofertaSegura\(\(\) => ofertaDelInforme\(results, input,/.test(ds)) F("9.6 · datos-servidor no arma la oferta (y el límite del informe) en los tres caminos");
+  }
+
+  // ── §9.8 LAS SUGERENCIAS SON EL PASO NATURAL DE LO QUE SE RESPONDIÓ (rediseño 08-dic-2026, archivo aprobado › «Sugerencias») ──
+  // Escritas aquí a mano desde el archivo, no leídas de `sugerenciasTras`: tras el dividendo, más pie y lo que queda; tras el arriendo, lo que queda
+  // y lo que rinde; tras lo que rinde, el porqué y lo que queda. Y nunca una que ya preguntó.
+  {
+    const ctx: CtxDepto = { depto: depto(), motor: motor0 };
+    const v = (ctx.depto as DeptoAbierto).veredicto;
+    const casos: Array<[string, string[]]> = [
+      ["¿Cuánto es el dividendo?", ["¿Y si pongo más pie?", "¿Cuánto me queda al mes?"]],
+      ["¿Cuánto se arrienda?", ["¿Cuánto me queda al mes?", "¿Cuánto rinde?"]],
+      ["¿Cuánto rinde?", [`¿Por qué dice ${v}?`, "¿Cuánto me queda al mes?"]],
+    ];
+    for (const [q, esp] of casos) {
+      const t = turno(nuevo(), ctx, { dice: q });
+      if (JSON.stringify(t.sugerencias.slice(0, 2)) !== JSON.stringify(esp)) F(`9.8 · tras «${q}» las sugerencias no son el paso natural (${t.sugerencias.join(" · ")})`);
+    }
+    const t1 = turno(nuevo(), ctx, { dice: "¿Cuánto me queda al mes?" });
+    const t2 = turno(t1.e, ctx, { dice: "¿Cuánto es el dividendo?" });
+    if (t2.sugerencias.includes("¿Cuánto me queda al mes?")) F(`9.8 · tras preguntar lo que queda, se le vuelve a sugerir (${t2.sugerencias.join(" · ")})`);
   }
 
   // ── §9.7 G2: LA VUELTA AL MAPA ──
@@ -442,7 +468,7 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const { variableDudaDepto } = await import("../../../src/lib/franco-conversa/depto/prompt-duda-depto");
     const conNbsp = { ...pelado, cifras: { ...(pelado as unknown as { cifras: object }).cifras, rinde: "6,6 %" } } as unknown as DeptoAbierto;
     const tRinde = respuestaDepto("rinde", conNbsp, nuevo()).texto;
-    if (tRinde !== "Rinde 6,6 % al año, antes de gastos.") F(`10.5 · el rinde de Mis deptos sale con doble espacio («${tRinde}»)`);
+    if (!tRinde.startsWith("El arriendo de un año equivale al 6,6 % de lo que cuesta") || /\s\s/.test(tRinde)) F(`10.5 · el rinde de Mis deptos sale con doble espacio («${tRinde}»)`);
     const { sellarVerificado } = await import("../../../src/lib/franco-conversa/depto/verificado");
     const lineaRinde = /- Rinde [^\n]*/.exec(variableDudaDepto({ depto: sellarVerificado({ ...conNbsp, tipo: "abierto", clave: "analisis:x", lugar: "San Miguel", precioUF: 1423, loQueVe: [] } as unknown as DeptoAbierto), perfil: {}, pregunta: "x" }))?.[0] ?? "";
     if (lineaRinde !== "- Rinde 6,6 % al año, antes de gastos.") F(`10.5 · la duda recibe el rinde con doble espacio («${lineaRinde}»)`);

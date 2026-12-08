@@ -114,8 +114,9 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     // Ya en Mis deptos: «¿qué hago ahora?» con la etapa real del depto (parte 3).
     const siguiente = args.firmado && avisoId ? await siguienteFranco(admin, quien.id, avisoId) : null;
     // Ofertar (parte 4): quien invierte con Franco, el rango de su oferta; si no, la frase del capítulo III de este informe.
-    const oferta = args.firmado && avisoId ? await rangoDelDepto(admin, quien.id, avisoId) : ofertaSegura(() => ofertaDelInforme(results, input, ufFrozen ?? o.ufValue));
-    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta });
+    const delInforme = ofertaSegura(() => ofertaDelInforme(results, input, ufFrozen ?? o.ufValue));
+    const oferta = args.firmado && avisoId ? await rangoDelDepto(admin, quien.id, avisoId) : delInforme;
+    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta, limiteInforme: limiteDe(delInforme) });
   }
 
   // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
@@ -142,7 +143,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const veredictoI = (readVeredicto(inf.results) || null) as Veredicto | null;
     const argsI = { analisisId: inf.analisisId, avisoId, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicacion: null, firmado: true, invertir: null };
     if (o.alMotor) o.alMotor(motorDelInforme({ input: inf.input, results: inf.results, ufFrozen: inf.ufFrozen, medianaComuna: inf.medianaComuna, asOf: inf.asOf, args: argsI }));
-    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), comuna: comunaMis, siguiente, oferta });
+    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), comuna: comunaMis, siguiente, oferta, limiteInforme: limiteDe(ofertaSegura(() => ofertaDelInforme(inf.results, inf.input, inf.ufFrozen ?? o.ufValue))) });
   }
   const motor = u?.analisis?.motor;
   let corrida: { results: FullAnalysisResult; input: AnalisisInput } | null = null;
@@ -174,6 +175,8 @@ async function rangoDelDepto(admin: SupabaseClient, userId: string, avisoId: str
   } catch { return null; }
 }
 const ofertaSegura = (f: () => OfertaDepto): OfertaDepto | null => { try { return f(); } catch { return null; } };
+/** «Hasta UF X sigue conviniendo», si el capítulo III lo dice. */
+const limiteDe = (o: OfertaDepto | null): number | null => (o?.tipo === "informe" && o.caso === "comprar" ? o.uf : null);
 
 /** «Lo que sigue» de su página, solo leyendo, en lo que Franco dice (sin botones ni cifras). */
 async function siguienteFranco(admin: SupabaseClient, userId: string, avisoId: string): Promise<SiguienteFranco | null> {

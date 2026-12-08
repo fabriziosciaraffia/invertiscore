@@ -26,6 +26,7 @@ import { fraseOferta, OFERTAR_COPY } from "./ofertar";
 import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
+import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras } from "./explicar";
 import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
 
 /** A4 (06-dic-2026): lo que sí puede decir, junto a una frase que no responde (nunca queda sola). */
@@ -63,6 +64,8 @@ export const SUGERENCIA_MES = "¿Cuánto me queda al mes?";
 /** LAS TRES SUGERENCIAS (decisión de Fabrizio, 06-dic-2026: «Tres que ya responde»; parte 2: «¿Y si pongo más pie?» reemplaza a «¿Cuánto
  *  me queda al mes?»). La del veredicto lleva el del depto. */
 export const SUGERENCIA_PIE = "¿Y si pongo más pie?";
+/** Los temas cuya respuesta abre un paso natural (explicar.ts › sugerenciasTras). */
+const TEMAS_CON_PASO = ["arriendo", "dividendo", "mes", "rinde", "gastos", "partir", "porque", "riesgo", "sube_menos", "conviene", "ofertar", "lo_que_ve", "donde", "puntaje"];
 export function sugerenciasDepto(d: Pick<DeptoAbierto, "veredicto"> & { cifras?: Pick<DeptoAbierto["cifras"], "queda"> }, simula = true): string[] {
   // Sin motor (Mis deptos sin informe ni datos fijos), ninguna sugerencia que pida simular (pasada de Chrome, falla 1). Parte 4: se suma
   // «¿A qué precio conviene ofertar?», tercera (la del veredicto sale cuando se pregunta una de las otras).
@@ -104,11 +107,13 @@ export function esDuda(texto: string): boolean {
 /** Lo que la barra muestra además de los mensajes: un enlace (la puerta 2, la publicación, Mis deptos o el mapa). */
 export interface EnlaceDepto { tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }
 
-export type TemaDepto = "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
+export type TemaDepto = "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
 
 /** EL TEMA DE LA FRASE. El orden importa: lo de las partes 2 a 4 va primero («¿y si pongo más pie?» no es «cuánto necesito de pie»). */
 export function temaDepto(texto: string): TemaDepto {
   const t = ` ${normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `;
+  // «¿Y si sube menos, cuánto cambia?» (lámina 13c): la plusvalía no se simula; lo responde el código con el escenario de venta.
+  if (/ (sube|suba|subiera|sube de valor) menos | si no sube | plusvalia (menor|mas baja) /.test(t)) return "sube_menos";
   if (/ y si | que pasa si | si (pongo|pago|bajo|subo|cambio|fuera|tuviera) | (mas|menos) pie | otro plazo | a \d+ anos | otra tasa | simul/.test(t)) return "simular";
   if (/ofert|ofrez|ofrec|negoci|rebaj|contraofert|regate| a que precio (compro|lo compro|conviene|cierro)| cuanto (ofrezco|ofrecer|le ofrezco)/.test(t)) return "ofertar";
   if (/compar| el otro | otro depto | otros deptos | cual es mejor | mejor que | vs /.test(t)) return "comparar";
@@ -151,7 +156,6 @@ export interface DudaDepto { pregunta: string; conOtro: boolean }
 export interface DecisionDepto { estado: EstadoConversacion; decision: Decision; enlaces: EnlaceDepto[]; duda?: DudaDepto }
 
 const URL_MAPA = "/explorar";
-const lst = (xs: readonly string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 
 /** A6 (parte 4b): cuando ya respondió todo lo que este depto tiene, la salida no repite: otra pregunta o el mapa. */
 export const TODO_DICHO = "Puedes preguntarme otra cosa de este depto, o seguir mirando en el mapa.";
@@ -188,7 +192,7 @@ export function sinRespuestaDuda(d: Pick<DeptoAbierto, "cifras" | "clave">, e: P
 const sinMotor = (d: Pick<DeptoAbierto, "cifras">) => [SIM_COPY.sinMotor, loQueSi(d, null, 2, false) || loQueSi(d, null, 1)].join(" ");
 
 /** La respuesta de un tema, sobre el depto abierto. Devuelve el texto y, si va, un enlace. */
-export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, e: EstadoConversacion): { texto: string; enlaces: EnlaceDepto[]; ofrecio?: true } {
+export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, e: EstadoConversacion): { texto: string; enlaces: EnlaceDepto[]; ofrecio?: true; sugs?: string[] } {
   const c = d.cifras;
   const dichos = dichosDe(e, d);
   const sinDato = (dd: Pick<DeptoAbierto, "cifras">, tema: string) => sinDatoBase(dd, tema, dichos);
@@ -200,8 +204,13 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       if (!d.oferta) return { texto: sinDato(d, "ofertar"), enlaces: [] };
       const texto = fraseOferta(d.oferta);
       const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
-      if (d.oferta.tipo === "informe" && d.invertir && !d.firmado && clave && !e.ofrecido?.[clave]) {
-        return { texto: `${texto} ${SIM_COPY.ofertar}`, ofrecio: true, enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }] };
+      // En pausa (o sin confirmar): todavía no hay rango; lo que sí dice el informe (archivo aprobado › «El paso que sigue»).
+      if (d.firmado && d.siguiente?.chip === B4_COPY.pausaChip) {
+        const p = EXPLICAR_COPY.pausaOfertar(d.limiteInforme ?? null);
+        return d.pantalla === "informe" && d.avisoId ? { texto: p, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] } : { texto: p, enlaces: [] };
+      }
+      if (d.oferta.tipo === "informe" && d.veredicto !== "BUSCAR OTRA" && d.invertir && !d.firmado && clave && !e.ofrecido?.[clave]) {
+        return { texto: `${texto} ${EXPLICAR_COPY.ofertarInvertir}`, ofrecio: true, enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }] };
       }
       if (d.oferta.tipo !== "informe" && d.pantalla === "informe" && d.avisoId) return { texto, enlaces: [{ tipo: "mis_deptos", texto: "Ver mi depto", href: `/invierte/depto/${encodeURIComponent(d.avisoId)}` }] };
       return { texto, enlaces: [] };
@@ -211,50 +220,40 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     case "comparar":
       return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
     case "arriendo":
-      return { texto: c.arriendo ? `Se arrienda en ${c.arriendo} al mes.` : sinDato(d, "arriendo"), enlaces: [] };
+      return { texto: frArriendo(d) ?? sinDato(d, "arriendo"), enlaces: [] };
     case "dividendo":
-      return { texto: c.dividendo ? `El dividendo es ${c.dividendo} al mes.` : sinDato(d, "dividendo"), enlaces: [] };
+      return { texto: frDividendo(d) ?? sinDato(d, "dividendo"), enlaces: [] };
     case "mes": {
-      // A1 (06-dic-2026): que cuadre a simple vista, arriendo − dividendo − gastos = lo que queda (o lo que pone de su bolsillo).
-      const q = d.num.queda;
-      if (c.arriendo && c.dividendo && c.gastos && q != null) {
-        const cola = q >= 0 ? `te quedan ${pesosInforme(q)} al mes.` : `pones ${pesosInforme(q)} al mes de tu bolsillo.`;
-        return { texto: `Se arrienda en ${c.arriendo}. Pagas ${c.dividendo} de dividendo y ${c.gastos.total} de gastos: ${cola}`, enlaces: [] };
-      }
+      // A1 (06-dic-2026) y rediseño (08-dic-2026): el dato primero y por qué, que cuadre a simple vista (arriendo − dividendo − gastos).
+      const fm = frMes(d);
+      if (fm) return { texto: fm, enlaces: [] };
       const qt = quedaTxt();
       if (!qt || !c.arriendo) return { texto: sinDato(d, "mes"), enlaces: [] };
       return { texto: `Se arrienda en ${c.arriendo}. ${qt}`, enlaces: [] };
     }
     case "rinde":
-      return { texto: c.rinde ? `Rinde ${c.rinde.replace(/\s?%$/, " %")} al año, antes de gastos.` : sinDato(d, "rinde"), enlaces: [] };
-    case "partir": {
-      const p = c.partir;
-      if (!p) return { texto: sinDato(d, "partir"), enlaces: [] };
-      const partes = [`el pie de ${p.pie}`, `${p.gastosCompra} de gastos de compra`, ...(p.puestaAPunto ? [`${p.puestaAPunto} de puesta a punto`] : [])];
-      return { texto: `Para partir necesitas ${p.total}: ${lst(partes)}.`, enlaces: [] };
-    }
-    case "gastos": {
-      const g = c.gastos;
-      if (!g) return { texto: sinDato(d, "gastos"), enlaces: [] };
-      const top = g.filas.slice(0, 3).map((f) => `${f.k} (${f.v})`);
-      const resto = g.filas.slice(3).reduce((s, f) => s + f.n, 0);
-      const lista = resto > 0 ? [...top, `otros ($${miles(resto)})`] : top;
-      return { texto: `Además del dividendo, tiene ${g.total} al mes en gastos. Son ${lst(lista)}.`, enlaces: [] };
-    }
+      return { texto: frRinde(d) ?? sinDato(d, "rinde"), enlaces: [] };
+    case "partir":
+      return { texto: frPartir(d) ?? sinDato(d, "partir"), enlaces: [] };
+    case "gastos":
+      return { texto: frGastos(d) ?? sinDato(d, "gastos"), enlaces: [] };
     case "riesgo":
-      return { texto: d.enContra ? `Lo que más pesa en contra es ${d.enContra}.` : RIESGO_NADA, enlaces: [] };
+      // Rediseño (08-dic-2026): el riesgo según el caso (explicar.ts › casoRiesgo; el umbral del riesgo menor). Sin lo que queda al mes, lo
+      // que más pesa en contra en el motor.
+      return { texto: frRiesgo(d) ?? (d.enContra ? `Lo que más pesa en contra es ${d.enContra}.` : RIESGO_NADA), enlaces: [] };
+    case "sube_menos":
+      return { texto: frSubeMenos(d) ?? sinDato(d, "sube_menos"), enlaces: [] };
     case "porque": {
       if (!d.veredicto) return { texto: sinDato(d, "porque"), enlaces: [] };
+      const fp = frPorque(d);
+      if (fp) return { texto: fp, enlaces: [] };
       const nota = d.score != null ? ` con ${d.score} de 100` : "";
-      const peso = d.veredicto === "COMPRAR" ? (d.aFavor ? ` Lo que más pesa a favor es ${d.aFavor}.` : "") : (d.enContra ? ` Lo que más pesa en contra es ${d.enContra}.` : "");
-      return { texto: `Dice ${d.veredicto}${nota}.${peso}`, enlaces: [] };
+      return { texto: `Dice ${d.veredicto}${nota}.`, enlaces: [] };
     }
     case "lo_que_ve":
+      // Franco no nombra la fuente ni entrega la publicación (archivo aprobado › «Reglas»): dice lo que ve, o que todavía no lo revisa.
       if (d.loQueVe.length) return { texto: d.loQueVe.slice(0, 3).map((l) => l.trim().replace(/([^.?!])$/, "$1.")).join(" "), enlaces: [] };
-      // Sin lectura, la salida: la publicación para mirarla, o lo que sí se puede preguntar (ninguna negativa termina sin salida).
-      return d.publicacion
-        ? { texto: DONDE_Y_PUNTAJE.sinLecturaConPub, enlaces: [{ tipo: "publicacion", texto: "Ver la publicación", href: d.publicacion }] }
-        : ((si) => (si ? { texto: `${DONDE_Y_PUNTAJE.sinLecturaBase} ${si}`, enlaces: [] } : { texto: `${DONDE_Y_PUNTAJE.sinLecturaBase} ${TODO_DICHO}`, enlaces: [{ tipo: "mapa" as const, texto: "Seguir mirando", href: URL_MAPA }] }))(loQueSi(d, null, 2, false, dichos) || loQueSi(d, null, 2, true, dichos));
+      return { texto: d.avisoId ? EXPLICAR_COPY.todaviaNoReviso : EXPLICAR_COPY.traidoDeAfuera, enlaces: [] };
     case "puntaje":
       return { texto: d.score != null ? DONDE_Y_PUNTAJE.puntaje(d.score) : sinDato(d, "puntaje"), enlaces: [] };
     case "alcanza":
@@ -281,10 +280,12 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
           : { texto: `${YA_EN_MIS_DEPTOS}: la compra la llevo yo. Lo que te toca está en «Lo que sigue».`, enlaces: [] };
       }
       const clave = d.avisoId ? `invertir:${d.avisoId}` : null;
+      // Buscar otra: no lo vende; explica y ofrece parecidos (archivo aprobado › «Situaciones que cambian la respuesta»).
+      if (d.veredicto === "BUSCAR OTRA") return { texto: EXPLICAR_COPY.ahoraBuscar, enlaces: [], sugs: [EXPLICAR_COPY.parecidosSug] };
       // «Invertir con Franco» se ofrece UNA vez (FASE 0): si ya se ofreció, el resto de las salidas.
       if (d.invertir && clave && !e.ofrecido?.[clave]) {
-        return { texto: "Si te convence, yo gestiono la compra para que cierres en las mejores condiciones. Si no, sigue mirando en el mapa.", ofrecio: true,
-          enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }, { tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
+        return { texto: EXPLICAR_COPY.ahoraSinFirmar, ofrecio: true, sugs: [EXPLICAR_COPY.parecidosSug],
+          enlaces: [{ tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: d.invertir, nota: NOTA_INVERTIR }] };
       }
       return { texto: "Puedes preguntarme más de este, o seguir mirando otros en el mapa.", enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
     }
@@ -345,9 +346,6 @@ export const DONDE_Y_PUNTAJE = {
   exactaPublicacion: "La dirección exacta está en la publicación.",
   exactaMiDepto: "La dirección exacta está en tu depto de Invertir con Franco.",
   sinPublicacion: "La publicación ya no está disponible, pero puedes seguir mirando otros en el mapa.",
-  sinLecturaConPub: "Todavía no leo la publicación de este depto. Aquí la tienes para mirarla.",
-  sinLectura: "Todavía no leo la publicación de este depto. Sí puedo decirte cuánto te queda al mes o qué gastos tiene.",
-  sinLecturaBase: "Todavía no leo la publicación de este depto.",
   puntaje: (n: number) => `El informe le da ${n} de 100.`,
   puntajeSim: (n: number, base: number) => (n === base ? `Con tus cambios sigue en ${n} de 100, igual que el informe.` : `Con tus cambios saca ${n} de 100; el informe le da ${base}.`),
 } as const;
@@ -542,6 +540,13 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   const simula = !!ctx.motor;
   const sugs = () => { const xs = sugerenciasDepto(d, simula).filter((s) => !yaPreguntadas.has(claveSugerencia(s))); return xs.length ? xs : sugerenciasDepto(d, simula); };
   const sugsSim = () => (e.simDepto?.clave === d.clave && e.simDepto.orden.length ? [SIM_COPY.volverOriginal, ...sugs()].slice(0, 3) : sugs());
+  // REDISEÑO (08-dic-2026): tras una respuesta, el paso natural que abre ESA respuesta (explicar.ts › sugerenciasTras); se completa con
+  // las del depto que quedan, sin repetir lo recién preguntado, hasta tres.
+  const tras = (tema: string, dicho?: string): string[] => {
+    const ya = (e.preguntadas ?? []).concat(dicho ? [claveSugerencia(dicho)] : []);
+    const xs = sugerenciasTras(tema, d, simula).concat(sugs()).filter((s) => !ya.includes(claveSugerencia(s)));
+    return xs.filter((s, i) => xs.indexOf(s) === i).slice(0, 3);
+  };
   const conTurno = (t: TurnoSim): DecisionDepto => {
     const quieto = (t.opciones?.length ?? 0) > 0 || t.campo != null || (t.enlaces?.length ?? 0) > 0;
     return { estado: e, decision: decision(t.texto, quieto ? [] : t.sugsTrasSim === false ? sugs() : sugsSim(), { opciones: t.opciones, campo: t.campo ?? null, sim: t.sim }), enlaces: t.enlaces ?? [] };
@@ -588,7 +593,9 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   }
   if (ev.tipo !== "dice") return { estado: e0, decision: { ...decision(null, []), nada: true }, enlaces: [] };
   const k = claveSugerencia(ev.texto);
-  if (sugerenciasDepto(d, simula).some((s) => claveSugerencia(s) === k) && !yaPreguntadas.has(k)) { e.preguntadas = [...e.preguntadas!, k].slice(-24); yaPreguntadas.add(k); }
+  // Cuenta como preguntada toda sugerencia que Franco pudo ofrecer: las del depto y las del paso natural de cada respuesta.
+  const conocidas = TEMAS_CON_PASO.reduce((xs, t) => xs.concat(sugerenciasTras(t, d, simula)), sugerenciasDepto(d, simula));
+  if (conocidas.some((s) => claveSugerencia(s) === k) && !yaPreguntadas.has(k)) { e.preguntadas = [...e.preguntadas!, k].slice(-24); yaPreguntadas.add(k); }
   // EL MONTO QUE FRANCO PIDIÓ CON EL CAMPO GUIADO (la renta o el pie para «¿Me alcanza?», o el pie a simular). Si no es un monto, se lee
   // como una frase más.
   const pide = e.deptoPide && e.deptoPide.clave === d.clave ? e.deptoPide : null;
@@ -647,7 +654,7 @@ export function decidirEnDepto(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto
   const r = respuestaDepto(tema, d, e);
   if (r.ofrecio && d.avisoId) e.ofrecido![`invertir:${d.avisoId}`] = "abierta";
   anotarDicho(e, d, tema);
-  return { estado: e, decision: decision(r.texto, r.enlaces.length ? [] : sugs()), enlaces: r.enlaces };
+  return { estado: e, decision: decision(r.texto, r.sugs ?? (r.enlaces.length ? [] : tras(tema))), enlaces: r.enlaces };
 }
 
 // ── PARTE 4b (07-dic-2026): LO QUE ANTES IBA AL MODELO ────────────────────────────
@@ -666,8 +673,19 @@ function dudaPorCodigo(e: EstadoConversacion, d: DeptoAbierto, texto: string, si
     const simple = e.decidirPedido ? respuestaDecidirSimple(d) : null;
     return simple ? con(simple) : null;
   }
-  // A1: «¿Me conviene comprarlo?» parte por el veredicto, sin negativa.
-  if (preguntaConviene(texto)) { const t = respuestaConviene(d); if (t) return con(t, invertirUnaVez(e, d)); }
+  // A1 y rediseño (08-dic-2026): «¿Me conviene?» o «¿es un buen depto?», por caso y con la razón en la misma frase. La segunda vez
+  // (anotado para la tanda: el modelo repetía el veredicto), en simple y de qué depende.
+  if (preguntaConviene(texto)) {
+    if (e.decidirPedido) { const simple = respuestaDecidirSimple(d); if (simple) return con(simple); }
+    const t = frConviene(d) ?? respuestaConviene(d);
+    if (t) {
+      e.decidirPedido = true;
+      // Buscar otra: Franco no lo vende (archivo aprobado › «Situaciones que cambian la respuesta»): sin Invertir con Franco, con parecidos.
+      const enl = d.veredicto === "BUSCAR OTRA" ? [] : invertirUnaVez(e, d);
+      const xs = sugerenciasTras("conviene", d, simula).concat(enl.length ? [] : sugs());
+      return { estado: e, decision: decision(t, xs.filter((s, i) => xs.indexOf(s) === i).slice(0, enl.length ? 1 : 3)), enlaces: enl };
+    }
+  }
   const fut = preguntaFuturo(texto);
   if (fut) return con(respuestaFuturo(fut, simula, loQueSi(d, null, 2, false, dichosDe(e, d)) || loQueSi(d, null, 1)));
   // A7: la visita (sola). Con dos preguntas la contesta `dosTemas`, en su orden.

@@ -85,6 +85,33 @@ export interface DeptoAbierto {
   fuente?: "informe" | "datos_fijos" | "ficha";
   /** PARTE 4 (ofertar.ts): la frase del capítulo III o el rango de su oferta en Invierte con Franco; null = no se pudo armar. */
   oferta?: OfertaDepto | null;
+  /** REDISEÑO (08-dic-2026, archivo aprobado › «Explicar el informe»): las cifras con que Franco explica cada número —de dónde sale el
+   *  arriendo, con qué crédito el dividendo, contra qué se compara lo que rinde y el precio—. Del mismo motor que las cifras; sin motor, ausente. */
+  expl?: ExplDepto | null;
+  /** «Hasta UF X sigue conviniendo» del capítulo III, también para quien firmó (su `oferta` es el rango): lo dice en pausa. */
+  limiteInforme?: number | null;
+}
+
+/** Lo que explica las cifras (explDelMotor). Cada campo es null cuando el informe no lo tiene. */
+export interface ExplDepto {
+  /** La comuna, para «en Providencia lo normal es 4,4 %». */
+  comuna: string | null;
+  /** Los arriendos detrás de la estimación, solo si salieron de un radio (n ≥ 1). */
+  arriendoRef: { n: number; radioM: number } | null;
+  credito: { piePct: number; plazo: number; tasaPct: number } | null;
+  pieUF: number | null;
+  /** Lo que rinde contra lo normal de la comuna (el hallazgo de cap rate: bruto contra la referencia bruta). */
+  capRate: { sujetoPct: number; refPct: number } | null;
+  /** Lo que la comuna viene subiendo contra lo que el informe supone para los próximos años. */
+  plusvalia: { comunaPct: number; supuestoPct: number } | null;
+  /** El precio por m² contra la mediana por m² de la comuna, del mismo universo (usados o nuevos). NO son «los parecidos de la zona». */
+  sobreprecio: { pct: number; universo: "usados" | "nuevos" | null } | null;
+  /** El factor en contra que más pesa (decisividad del motor), o null si ninguno está en contra. */
+  adverso: "flujo" | "sobreprecio" | "cap" | "plusvalia" | null;
+  /** Si sube 1 punto menos al año: cuánto menos recibe al vender en el año de salida (precio × la diferencia, menos la comisión). */
+  subeMenos: { anios: number; menosCLP: number } | null;
+  /** El precio al que lo que queda al mes es cero (el motor). Para decir «porque a ese precio el arriendo alcanza…» solo si es cierto. */
+  flujoNeutroUF: number | null;
 }
 
 export interface TarjetaPublica {
@@ -163,6 +190,43 @@ export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | unde
   return { aFavor: top("favorable"), enContra: top("adverso") };
 }
 
+/** LO QUE EXPLICA LAS CIFRAS (rediseño, 08-dic-2026). */
+export function explDelMotor(results: FullAnalysisResult, input: AnalisisInput): ExplDepto {
+  const m = results.metrics;
+  const zr = (input as { zonaRadio?: { sampleSizeArriendo?: unknown; radioMetros?: unknown; arriendoFuente?: unknown } }).zonaRadio;
+  const fuente = typeof zr?.arriendoFuente === "string" ? zr.arriendoFuente : "radio";
+  const nRef = typeof zr?.sampleSizeArriendo === "number" ? zr.sampleSizeArriendo : 0;
+  const radio = typeof zr?.radioMetros === "number" && zr.radioMetros > 0 ? zr.radioMetros : null;
+  const cap = m?.hallazgoCapRate, plu = m?.hallazgoPlusvalia, sob = m?.hallazgoSobreprecio, flu = m?.hallazgoFlujoMensual;
+  const adv: Array<[ExplDepto["adverso"], number]> = [];
+  if (flu?.direccion === "adverso") adv.push(["flujo", flu.decisividad]);
+  if (sob?.direccion === "adverso") adv.push(["sobreprecio", sob.decisividad]);
+  if (cap?.direccion === "adverso") adv.push(["cap", cap.decisividad]);
+  if (plu?.direccion === "adverso") adv.push(["plusvalia", plu.decisividad]);
+  const ex = results.exitScenario;
+  const precioCLP = m?.precioCLP;
+  let subeMenos: ExplDepto["subeMenos"] = null;
+  if (ex && fin(ex.valorVenta) && fin(precioCLP) && precioCLP > 0 && fin(ex.anios) && ex.anios > 0) {
+    const p = Math.pow(ex.valorVenta / precioCLP, 1 / ex.anios) - 1;
+    const menos = precioCLP * (Math.pow(1 + p, ex.anios) - Math.pow(1 + p - 0.01, ex.anios));
+    const neto = menos * (1 - (fin(ex.comisionVenta) && ex.valorVenta > 0 ? ex.comisionVenta / ex.valorVenta : 0));
+    if (neto > 0) subeMenos = { anios: ex.anios, menosCLP: Math.round(neto / 100_000) * 100_000 };
+  }
+  const piePct = Number(input.piePct), plazo = Number(input.plazoCredito), tasa = Number(input.tasaInteres);
+  return {
+    comuna: input.comuna ?? null,
+    arriendoRef: fuente === "radio" && nRef > 0 && radio ? { n: nRef, radioM: radio } : null,
+    credito: fin(piePct) && fin(plazo) && plazo > 0 && fin(tasa) && tasa > 0 ? { piePct, plazo, tasaPct: tasa } : null,
+    pieUF: fin(piePct) && fin(input.precio) ? Math.round((input.precio * piePct) / 100) : null,
+    capRate: cap && fin(cap.valor?.sujetoPct) && fin(cap.valor?.capRefPct) ? { sujetoPct: cap.valor.sujetoPct, refPct: cap.valor.capRefPct } : null,
+    plusvalia: plu && fin(plu.valor?.anualizadaPct) && fin(plu.valor?.refPct) ? { comunaPct: plu.valor.anualizadaPct, supuestoPct: plu.valor.refPct } : null,
+    sobreprecio: sob && fin(sob.valor?.desviacionPct) ? { pct: sob.valor.desviacionPct, universo: sob.valor.universo === "nuevo" ? "nuevos" : sob.valor.universo === "usado" ? "usados" : null } : null,
+    adverso: adv.sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+    subeMenos,
+    flujoNeutroUF: fin(m?.precioFlujoNeutroUF) && m.precioFlujoNeutroUF > 0 ? m.precioFlujoNeutroUF : null,
+  };
+}
+
 /** Lo que pusiste el día 1, como lo dice el modal del informe (pie + gastos de compra + puesta a punto). */
 function partirDe(m: FullAnalysisResult["metrics"]): DeptoAbierto["cifras"]["partir"] & { n: number } | null {
   const c = m?.capitalCashOnCash;
@@ -206,6 +270,7 @@ export function deptoDelInforme(x: {
     },
     num: { arriendo: m?.ingresoMensual ?? null, dividendo: d.dividendo > 0 ? d.dividendo : null, queda, rindePct: m?.rentabilidadBruta ?? null, partir: partir?.n ?? null, gastosTotal: filas.length ? total : null },
     aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: x.publicacion, firmado: x.firmado, invertir: x.firmado ? null : x.invertir,
+    expl: explDelMotor(x.results, x.input),
   };
 }
 
@@ -243,5 +308,6 @@ export function deptoDeMisDeptos(x: {
     },
     num: { arriendo: c.arriendoCLP, dividendo: mo && mo.d.dividendo > 0 ? mo.d.dividendo : null, queda: c.flujoCLP, rindePct: c.capRatePct, partir: mo?.partir?.n ?? null, gastosTotal: mo && mo.filas.length ? mo.total : null },
     aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], publicacion: null, firmado: true, invertir: null, fuente: x.motor ? "datos_fijos" : "ficha",
+    expl: x.motor ? explDelMotor(x.motor.results, x.motor.input) : null,
   };
 }

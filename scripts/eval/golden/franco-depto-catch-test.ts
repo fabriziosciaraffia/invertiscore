@@ -27,6 +27,7 @@ import { LosNumeros } from "../../../src/components/analysis/LosNumeros";
 import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { BIENVENIDA_COPY, tipoSugerencia } from "../../../src/lib/franco-conversa/depto/bienvenida";
+import { EXPLICAR_COPY } from "../../../src/lib/franco-conversa/depto/explicar";
 import { decidirEnDepto, sugerenciasDepto, bienvenidaDepto, sugerenciasBienvenida, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, dichosDe, pieQueFalta, RIESGO_NADA, TODO_DICHO, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
@@ -81,8 +82,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
   try {
     const casos = GOLDEN_SEEDS.slice(0, 4).map((s) => ({ s, r: runAnalysis(s.input as never, GOLDEN_UF, s.mediana, GOLDEN_ASOF) as unknown as FullAnalysisResult }));
     const AVISO = "11111111-2222-4333-8444-555555555555";
-    const armar = (i: number, o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null; loQueVe: string[]; lugar: string; conCalle: boolean }> = {}): DeptoAbierto =>
-      deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: AVISO, results: casos[i].r, input: casos[i].s.input as AnalisisInput,
+    const armar = (i: number, o: Partial<{ firmado: boolean; invertir: string | null; publicacion: string | null; loQueVe: string[]; lugar: string; conCalle: boolean; avisoId: string | null }> = {}): DeptoAbierto =>
+      deptoDelInforme({ analisisId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", avisoId: o.avisoId === undefined ? AVISO : o.avisoId, results: casos[i].r, input: casos[i].s.input as AnalisisInput,
         veredicto: casos[i].r.veredicto ?? "COMPRAR", lugar: o.lugar ?? "Ñuñoa", conCalle: o.conCalle ?? false, loQueVe: o.loQueVe ?? ["Edificio de 2012 con conserjería."],
         publicacion: o.publicacion === undefined ? "https://ejemplo.cl/aviso" : o.publicacion, firmado: o.firmado ?? false, invertir: o.invertir === undefined ? "/invierte/contacto" : o.invertir });
 
@@ -115,43 +116,57 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
         const tr2 = turno(tq.e, d, null);
         if (JSON.stringify(tr2.sugerencias) === JSON.stringify(tres)) F(`1 · [${s.key}] tras una pregunta, recargar trae otra vez las sugerencias de la bienvenida`);
       }
-      // Lo esperado, con formatos propios y desde el motor.
+      // Lo esperado, con formatos propios y desde el motor (no desde explicar.ts). REDISEÑO (08-dic-2026, archivo aprobado › «Explicar el
+      // informe»): el dato y qué significa; «tienes que poner» cuando el arriendo no alcanza.
       const arr = pesos(m.ingresoMensual);
       const flujo = m.flujoNetoMensual;
       const div = d.num.dividendo!;
-      const esperado: Record<string, string> = {
-        "¿Cuánto se arrienda?": `Se arrienda en ${arr} al mes.`,
-        "¿Cuánto es el dividendo?": `El dividendo es ${pesos(div)} al mes.`,
-        // A1 (06-dic-2026): el arriendo, el dividendo y los gastos, y lo que queda, que suma a la vista; negativo, «pones … de tu bolsillo».
-        "¿Cuánto me queda al mes?": `Se arrienda en ${arr}. Pagas ${pesos(div)} de dividendo y ${pesos(d.num.gastosTotal!)} de gastos: ${flujo < 0 ? `pones ${pesos(flujo)} al mes de tu bolsillo` : `te quedan ${pesos(flujo)} al mes`}.`,
-        "¿Cuánto rinde?": `Rinde ${pct1(m.rentabilidadBruta)} % al año, antes de gastos.`,
-      };
+      const gt = pesos(d.num.gastosTotal!);
       const c = m.capitalCashOnCash!;
-      const capex = c.capexCLP > 0 ? `, ${pesos(c.gastosCompraCLP)} de gastos de compra y ${pesos(c.capexCLP)} de puesta a punto` : ` y ${pesos(c.gastosCompraCLP)} de gastos de compra`;
-      esperado["¿Cuánto necesito para partir?"] = `Para partir necesitas ${pesos(c.pieCLP + c.gastosCompraCLP + Math.max(0, c.capexCLP))}: el pie de ${pesos(c.pieCLP)}${capex}.`;
+      const pieUF = Math.round((input.precio * Number(input.piePct)) / 100);
+      const esperado: Record<string, string> = {
+        "¿Cuánto es el dividendo?": `${pesos(div)} al mes, con ${input.piePct} % de pie, a ${input.plazoCredito} años y tasa de ${pct1(input.tasaInteres)} %.`,
+        "¿Cuánto me queda al mes?": flujo < 0
+          ? `Pones ${pesos(flujo)} al mes de tu bolsillo: el arriendo de ${arr} no alcanza para el dividendo de ${pesos(div)} más ${gt} de gastos.`
+          : `Te quedan ${pesos(flujo)} al mes: el arriendo de ${arr} paga el dividendo de ${pesos(div)} y ${gt} de gastos.`,
+        "¿Cuánto necesito para partir?": `${pesos(c.pieCLP + c.gastosCompraCLP + Math.max(0, c.capexCLP))}: el pie de UF ${pieUF.toLocaleString("es-CL")}${c.capexCLP > 0 ? ", los gastos de la compra y la puesta a punto." : " más los gastos de la compra."}`,
+      };
       for (const [q, txt] of Object.entries(esperado)) {
         const t = turno(e, d, q); e = t.e; todos.push(t.texto);
         if (t.texto !== txt) F(`1 · [${s.key}] «${q}» dice «${t.texto}» en vez de «${txt}»`);
         if (t.modelo) F(`1 · [${s.key}] «${q}» pide el modelo`);
       }
+      const tar = turno(e, d, "¿Cuánto se arrienda?"); e = tar.e; todos.push(tar.texto);
+      // Sin la muestra del radio (las semillas no la traen), sin el «mirando N deptos parecidos».
+      if (!tar.texto.startsWith(`El informe estima ${arr} al mes`)) F(`1 · [${s.key}] «¿Cuánto se arrienda?» no dice «El informe estima ${arr} al mes» («${tar.texto}»)`);
+      const tri = turno(e, d, "¿Cuánto rinde?"); e = tri.e; todos.push(tri.texto);
+      const capH = m.hallazgoCapRate;
+      if (!tri.texto.startsWith(`El arriendo de un año equivale al ${pct1(m.rentabilidadBruta)} % de lo que cuesta`) || !tri.texto.endsWith("Es solo por arriendo, antes de gastos y sin contar lo que suba de valor.") || (capH && !tri.texto.includes(`; en ${input.comuna} lo normal es ${pct1(capH.valor.capRefPct)} %.`))) F(`1 · [${s.key}] «¿Cuánto rinde?» no dice qué significa contra su comuna («${tri.texto}»)`);
       const tg = turno(e, d, "¿Qué gastos tiene?"); e = tg.e; todos.push(tg.texto);
       // Los gastos en palabras fáciles (parte 2b): nada de vacancia, corretaje ni recambio.
       if (/vacanc|corretaje|recambio/i.test(tg.texto)) F(`1 · [${s.key}] los gastos dicen una palabra de planilla («${tg.texto}»)`);
-      if (!d.cifras.gastos || !tg.texto.startsWith(`Además del dividendo, tiene ${d.cifras.gastos.total} al mes en gastos.`) || !tg.texto.includes(`${d.cifras.gastos.filas[0].k} (${d.cifras.gastos.filas[0].v})`)) F(`1 · [${s.key}] los gastos no dicen el total y su mayor fila («${tg.texto}»)`);
+      if (!d.cifras.gastos || !tg.texto.startsWith(`Aparte del dividendo son ${d.cifras.gastos.total} al mes. Lo que más pesa`) || !tg.texto.includes(`(${d.cifras.gastos.filas[0].v})`) || / son (mantención|contribuciones|gastos comunes) /.test(tg.texto)) F(`1 · [${s.key}] los gastos no dicen el total y lo que más pesa («${tg.texto}»)`);
       const tr = turno(e, d, "¿Cuál es el mayor riesgo?"); e = tr.e; todos.push(tr.texto);
-      // ⚠ ACTA (07-dic-2026, parte 4b, A8): sin nada en contra, en primera persona («No veo nada en contra…»), no «El análisis no marca…».
-      if (d.enContra ? tr.texto !== `Lo que más pesa en contra es ${d.enContra}.` : tr.texto !== RIESGO_NADA) F(`1 · [${s.key}] el riesgo no es el adverso más decisivo («${tr.texto}»)`);
+      // EL RIESGO POR CASO (umbral del riesgo menor, explicar.ts): pone plata al mes, o el precio pasa en más de 10 % la mediana de su comuna;
+      // si ninguno, «No veo un riesgo grande». Calculado aquí desde el motor.
+      const desv = m.hallazgoSobreprecio?.valor.desviacionPct ?? null;
+      const pone = flujo < 0, caro = desv != null && desv > 10;
+      const caso = pone && caro ? (null as string | null) : pone ? "pone" : caro ? "caro" : "menor";
+      const okR = caso === null ? /^Que (pones|el metro cuadrado)/.test(tr.texto) : caso === "pone" ? tr.texto.startsWith(`Que pones ${pesos(flujo)} todos los meses.`) : caso === "caro" ? tr.texto.startsWith(`Que el metro cuadrado está ${Math.round(desv!)} % más caro que la mediana de los deptos`) : tr.texto.startsWith("No veo un riesgo grande en este");
+      if (!okR) F(`1 · [${s.key}] el riesgo no es el del caso (${caso ?? "pone y caro"}) («${tr.texto}»)`);
+      if (/parecidos de la zona/.test(tr.texto)) F(`1 · [${s.key}] el riesgo compara contra «los parecidos de la zona», que no es lo que mide el motor («${tr.texto}»)`);
       const tp = turno(e, d, `¿Por qué dice ${d.veredicto}?`); e = tp.e; todos.push(tp.texto);
-      if (!tp.texto.startsWith(`Dice ${d.veredicto} con ${Math.round(r.score)} de 100.`)) F(`1 · [${s.key}] «por qué» no dice el veredicto con su puntaje («${tp.texto}»)`);
+      // La razón en la misma frase, desde «Porque…» (archivo aprobado); nunca el puntaje solo.
+      const okP = !tp.texto.startsWith("Porque ") ? false : d.veredicto === "AJUSTA SUPUESTOS" && flujo < 0 ? tp.texto.startsWith(`Porque al precio publicado no cierra: pones ${pesos(flujo)} al mes.`) : d.veredicto === "BUSCAR OTRA" && capH && m.rentabilidadBruta < capH.valor.capRefPct ? tp.texto.startsWith("Porque está caro para lo que se arrienda: rinde ") : true;
+      if (!okP) F(`1 · [${s.key}] «por qué» no da la razón del archivo («${tp.texto}»)`);
       const tv = turno(e, d, "¿Qué ve Franco?"); e = tv.e; todos.push(tv.texto);
       if (tv.texto !== "Edificio de 2012 con conserjería.") F(`1 · [${s.key}] «qué ve Franco» no dice la lectura guardada («${tv.texto}»)`);
-      // Sin lectura, una salida (parte 2b): la publicación para mirarla o lo que sí se puede preguntar.
+      // Sin lectura (archivo aprobado › «¿Qué ve Franco?»): todavía no lo revisa, sin la publicación (Franco no entrega el enlace); un depto
+      // traído de afuera (sin aviso), solo los datos que dio la persona.
       const tv2 = turno(e, armar(i, { loQueVe: [] }), "¿Qué ve Franco?"); todos.push(tv2.texto);
-      if (tv2.texto !== DONDE_Y_PUNTAJE.sinLecturaConPub || tv2.enlaces[0]?.href !== "https://ejemplo.cl/aviso") F(`1 · [${s.key}] sin lectura, «qué ve Franco» no da la publicación («${tv2.texto}»)`);
-      const tv3 = turno(e, armar(i, { loQueVe: [], publicacion: null }), "¿Qué ve Franco?"); todos.push(tv3.texto);
-      // ⚠ ACTA (07-dic-2026, parte 4b, A6): la salida no vuelve a ofrecer lo que ya respondió en la conversación (`temasDichos`).
-      const dichos3 = dichosDe(e, d);
-      if (!tv3.texto.startsWith(DONDE_Y_PUNTAJE.sinLecturaBase) || !(/Sí puedo decirte/.test(tv3.texto) || tv3.texto.endsWith(TODO_DICHO)) || (dichos3.includes("mes") && /cuánto te queda al mes/.test(tv3.texto)) || (dichos3.includes("gastos") && /qué gastos tiene/.test(tv3.texto))) F(`1 · [${s.key}] sin lectura ni publicación, «qué ve Franco» termina sin salida («${tv3.texto}»)`);
+      if (tv2.texto !== "Todavía no reviso este depto en detalle. Te aviso aquí cuando lo tenga." || tv2.enlaces.some((x) => x.tipo === "publicacion")) F(`1 · [${s.key}] sin lectura, «qué ve Franco» no dice que todavía no lo revisa («${tv2.texto}»)`);
+      const tv3 = turno(e, armar(i, { loQueVe: [], publicacion: null, avisoId: null }), "¿Qué ve Franco?"); todos.push(tv3.texto);
+      if (tv3.texto !== "Este depto lo trajiste tú, así que solo tengo los datos que me diste.") F(`1 · [${s.key}] un depto traído de afuera, «qué ve Franco» no lo dice («${tv3.texto}»)`);
       // A3: sin la renta o sin el pie, los pregunta ahí mismo con el campo guiado (nunca al mapa); con los dos, el tope contra este depto.
       const mercado = { tasaPct: 4.5, uf: GOLDEN_UF };
       const ta = turnoCtx(e, { depto: d, mercado }, "¿Me alcanza con mi renta?"); todos.push(ta.texto);
@@ -200,7 +215,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const tq = turno(e, d, "¿Qué puntaje tiene?"); todos.push(tq.texto);
       if (tq.texto !== DONDE_Y_PUNTAJE.puntaje(Math.round(r.score))) F(`1 · [${s.key}] «qué puntaje tiene» no dice el puntaje («${tq.texto}»)`);
       const th = turno(e, d, "¿Qué hago ahora?"); e = th.e; todos.push(th.texto);
-      if (th.enlaces[0]?.texto !== "Invertir con Franco" || th.enlaces[0]?.href !== "/invierte/contacto") F(`1 · [${s.key}] «qué hago ahora» no ofrece Invertir con Franco`);
+      // Archivo aprobado › «¿Qué hago ahora?»: a quien no firmó se le ofrece invertir con Franco, salvo en BUSCAR OTRA (ahí, los parecidos).
+      if (d.veredicto === "BUSCAR OTRA" ? th.enlaces.some((x) => x.tipo === "invertir") || !th.sugerencias.includes(EXPLICAR_COPY.parecidosSug) : th.enlaces[0]?.texto !== "Invertir con Franco" || th.enlaces[0]?.href !== "/invierte/contacto") F(`1 · [${s.key}] «qué hago ahora» no da la salida del veredicto ${d.veredicto} («${th.texto}»)`);
       const th2 = turno(e, d, "¿Qué hago ahora?");
       if (th2.enlaces.some((x) => x.tipo === "invertir")) F(`1 · [${s.key}] «Invertir con Franco» se ofrece dos veces`);
       const firmado = armar(i, { firmado: true });

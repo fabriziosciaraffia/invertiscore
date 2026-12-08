@@ -42,7 +42,7 @@ export const DUDA_COPY = {
 } as const;
 
 // ── A1 · ¿ME CONVIENE? ─────────────────────────────────────────────────────────
-const CONVIENE = / (me )?conviene | lo compro | comprarlo | me lo compro | deberia comprar(lo)? | vale la pena | es buena (compra|inversion) /;
+const CONVIENE = / (me )?conviene | lo compro | comprarlo | me lo compro | deberia comprar(lo)? | vale la pena | es buena (compra|inversion) | es (un )?buen (depto|departamento|negocio) /;
 /** ¿Pregunta si le conviene ESTE depto? (no «a qué precio conviene ofertar», que es ofertar, ni «por qué conviene», que es el porqué). */
 export const preguntaConviene = (texto: string): boolean => { const t = plano(texto); return CONVIENE.test(t) && !/ por ?que |ofert|ofrez|ofrec|negoci|a que precio/.test(t); };
 /** A1: el veredicto primero, después lo que más pesa a favor y en contra. null sin veredicto (Mis deptos sin informe: va al modelo). */

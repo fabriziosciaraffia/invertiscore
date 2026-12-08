@@ -18,6 +18,8 @@ import { readFileSync } from "node:fs";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, frasesDeHallazgos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
+import { frRiesgo, RIESGO_MENOR } from "../../../src/lib/franco-conversa/depto/explicar";
+import { SOBREPRECIO_GATE_UMBRAL_PCT } from "../../../src/lib/sobreprecio-hallazgo";
 import { decidirEnDepto, sinRespuestaDuda, dichosDe, NO_TENGO_UNO, QUE_SE_SIMULA, RIESGO_NADA, TODO_DICHO, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { refiereAlPar } from "../../../src/lib/franco-conversa/depto/comparar";
@@ -62,11 +64,15 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
   {
     const ctx: CtxDepto = { depto: d0, motor: motor0 };
     const t = turno(nuevo(), ctx, "¿Me conviene comprarlo?");
-    const v = `El informe dice ${d0.veredicto}${d0.score != null ? `, con ${d0.score} de 100` : ""}.`;
+    // REDISEÑO (08-dic-2026, archivo aprobado › «¿Me conviene?»): la respuesta por los números y su razón en la misma frase, sin el
+    // puntaje; con el motor (`expl`), «Por los números, sí/no» o «A este precio, no del todo»; sin él, el veredicto con lo que más pesa.
+    const ab = d0.veredicto === "COMPRAR" ? /^(Por los números, sí|Para el largo plazo, sí)/ : d0.veredicto === "BUSCAR OTRA" ? /^Por los números, no/ : /^A este precio, no del todo/;
     if (t.r.duda || t.r.decision.modelo) F("11.1 · «¿Me conviene comprarlo?» va al modelo (lo responde el código)");
-    if (!t.texto.startsWith(v)) F(`11.1 · «¿Me conviene comprarlo?» no parte por el veredicto («${t.texto}»)`);
+    if (d0.expl ? !ab.test(t.texto) : !t.texto.startsWith(`El informe dice ${d0.veredicto}`)) F(`11.1 · «¿Me conviene comprarlo?» no parte por la respuesta del veredicto («${t.texto}»)`);
     if (/^\s*no\b/i.test(t.texto)) F("11.1 · «¿Me conviene comprarlo?» abre negando");
-    if ((d0.aFavor && !t.texto.includes(d0.aFavor)) || (d0.enContra && !t.texto.includes(d0.enContra))) F(`11.1 · «¿Me conviene comprarlo?» no dice lo que más pesa a favor y en contra («${t.texto}»)`);
+    if (/ de 100/.test(t.texto)) F(`11.1 · «¿Me conviene comprarlo?» dice el puntaje, que no es la razón («${t.texto}»)`);
+    // La segunda vez, el veredicto con su razón (lo anotado en la tanda): no repite la misma frase.
+    { const r2 = turno(t.e, ctx, "¿me conviene?"); if (r2.texto === t.texto) F("11.1 · la segunda vez repite la misma frase de «¿me conviene?»"); }
     if (frases(t.texto).length > 2) F(`11.1 · «¿Me conviene comprarlo?» pasa de dos frases («${t.texto}»)`);
     if (!t.enlaces.some((x) => x.tipo === "invertir")) F("11.1 · tras «¿me conviene?» no ofrece Invertir con Franco (una vez)");
     const t2 = turno(t.e, ctx, "¿me conviene?");
@@ -102,12 +108,12 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
   {
     const ctx: CtxDepto = { depto: d0, motor: motor0 };
     const t = turno(nuevo(), ctx, "¿en cuánto se arrienda y cuánto rinde?");
-    const ia = t.texto.indexOf(`Se arrienda en ${d0.cifras.arriendo}`), ir = t.texto.indexOf("Rinde ");
+    const ia = t.texto.indexOf(`stima ${d0.cifras.arriendo} al mes`), ir = t.texto.indexOf("El arriendo de un año equivale");
     if (t.r.duda || ia < 0 || ir < 0 || ia > ir) F(`11.3 · «en cuánto se arrienda y cuánto rinde» no responde las dos en orden («${t.texto}»)`);
     // La de oferta (t3): partir y la visita, en un depto firmado.
     const firm = depto({ firmado: true, invertir: null });
     const t2 = turno(nuevo(), { depto: firm, motor: motor0 }, "¿cuánta plata necesito para partir y cuándo puedo verlo?");
-    const ip = t2.texto.indexOf("Para partir necesitas"), iv = t2.texto.indexOf("La visita la coordino yo");
+    const ip = Math.max(t2.texto.indexOf(": el pie de UF"), t2.texto.indexOf("Para partir necesitas")), iv = t2.texto.indexOf("La visita la coordino yo");
     if (ip < 0 || iv < 0 || ip > iv) F(`11.3 · «partir y cuándo verlo» no responde las dos en orden («${t2.texto}»)`);
     // La de sin-datos (t6): no tiene los gastos, lo dice y responde la otra.
     const sinG = depto({ cifras: { ...d0.cifras, gastos: null } });
@@ -194,8 +200,22 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
   {
     const sin = depto({ enContra: null });
     const t = turno(nuevo(), { depto: sin, motor: motor0 }, "¿Cuál es el mayor riesgo?");
-    if (t.texto !== RIESGO_NADA || !/^No veo/.test(RIESGO_NADA)) F(`11.8 · el riesgo sin nada en contra no va en primera persona («${t.texto}»)`);
+    if (!/^No veo/.test(t.texto) || !/^No veo/.test(RIESGO_NADA)) F(`11.8 · el riesgo sin nada en contra no va en primera persona («${t.texto}»)`);
     if (/El análisis no marca/.test(sinComentarios(leer("src/lib/franco-conversa/depto/responder.ts")))) F("11.8 · queda «El análisis no marca…» en el responder");
+    // EL UMBRAL DEL RIESGO MENOR (rediseño 08-dic-2026): caro = el m² pasa en más de SOBREPRECIO_GATE_UMBRAL_PCT la mediana de su comuna. Ningún
+    // seed lo pasa, así que la rama se prueba con un fixture sobre la función pura (CLAUDE.md › Testing: «cuando la rama no corre con datos
+    // reales, el fixture sintético es lo único que la prueba»). Se fija la RELACIÓN con la constante del gate, no una cifra.
+    if (RIESGO_MENOR.sobreprecioPct !== SOBREPRECIO_GATE_UMBRAL_PCT || RIESGO_MENOR.quedaMinima !== 0) F("11.8 · el umbral del riesgo menor se separó del gate de sobreprecio");
+    if (!d0.expl) F("11.8 · el depto del informe no trae `expl`");
+    else {
+      const conSob = (pct: number, queda: number, adverso: string) => ({ ...d0, num: { ...d0.num, queda }, expl: { ...d0.expl!, comuna: "Ñuñoa", sobreprecio: { pct, universo: "usados" as const }, adverso } }) as DeptoAbierto;
+      const r78 = frRiesgo(conSob(78, 50_000, "sobreprecio")) ?? "";
+      if (!r78.startsWith("Que el metro cuadrado está 78 % más caro que la mediana de los deptos usados de Ñuñoa.") || /parecidos de la zona/.test(r78)) F(`11.8 · con el m² 78 % sobre la mediana, el riesgo no lo dice contra su comuna («${r78}»)`);
+      if (!(frRiesgo(conSob(SOBREPRECIO_GATE_UMBRAL_PCT + 1, 50_000, "flujo")) ?? "").startsWith("Que el metro cuadrado")) F("11.8 · justo sobre el umbral, el riesgo no es el precio");
+      if (!(frRiesgo(conSob(SOBREPRECIO_GATE_UMBRAL_PCT - 1, 50_000, "sobreprecio")) ?? "").startsWith("No veo un riesgo grande en este")) F("11.8 · bajo el umbral y quedando plata, el riesgo no es menor");
+      if (!(frRiesgo(conSob(50, -30_000, "sobreprecio")) ?? "").startsWith("Que el metro cuadrado")) F("11.8 · caro y poniendo plata, con el precio como lo más decisivo, no dice el precio");
+      if (!(frRiesgo(conSob(50, -30_000, "flujo")) ?? "").startsWith("Que pones $30.000 todos los meses.")) F("11.8 · caro y poniendo plata, con el flujo como lo más decisivo, no dice lo que pone");
+    }
   }
 
   // ── §11.9 B · EL TOPE CON PREAPROBACIÓN ──

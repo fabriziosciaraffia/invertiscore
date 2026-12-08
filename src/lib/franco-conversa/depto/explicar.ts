@@ -1,0 +1,219 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EXPLICAR EL INFORME (rediseño del 08-dic-2026; archivo aprobado «franco-en-el-depto-situaciones-y-respuestas.md» › «Explicar el
+// informe» y «El paso que sigue»). Puro, cero tokens. Cada respuesta dice el dato y qué significa, en dos frases como máximo; cuando dice
+// que algo conviene o no, la razón va en la misma frase; cuando el arriendo no alcanza, «tienes que poner». Las cifras son las de la
+// pantalla (`DeptoAbierto.cifras`/`num`) y lo que las explica sale del mismo motor (`DeptoAbierto.expl`).
+//
+// EL RIESGO MENOR (propuesta, para que Fabrizio la apruebe): lo que pesa en contra es MENOR cuando el depto se paga solo (lo que queda al
+// mes es 0 o más) Y su precio por m² no pasa en más de 10 % la mediana de su comuna (`SOBREPRECIO_GATE_UMBRAL_PCT`, el mismo umbral con
+// que el motor lleva a BUSCAR OTRA un depto caro que no se paga). Si se cumplen las dos, Franco dice «No veo un riesgo grande» y nombra lo
+// más débil; si no, el riesgo es el que no se cumple (si fallan las dos, el que más pesa en el motor).
+//
+// EL «78 % SOBRE LA MEDIANA»: el motor compara el precio por m² del depto (sin estacionamiento) con la MEDIANA POR M² DE LOS DEPTOS DE SU
+// COMUNA, del mismo universo (usados o nuevos; analysis.ts › buildPrecioVsComuna, sobreprecio-hallazgo.ts › refMediana). No son «los
+// deptos parecidos de la zona»: la frase lo dice como es.
+// ─────────────────────────────────────────────────────────────────────────────
+import { miles } from "@/lib/franco-conversa/base/plantillas";
+import { SOBREPRECIO_GATE_UMBRAL_PCT } from "@/lib/sobreprecio-hallazgo";
+import { pesosInforme, type DeptoAbierto } from "./depto-abierto";
+import { OFERTAR_COPY } from "./ofertar";
+
+/** El umbral del riesgo menor (ver arriba). */
+export const RIESGO_MENOR = { sobreprecioPct: SOBREPRECIO_GATE_UMBRAL_PCT, quedaMinima: 0 } as const;
+
+/** «6,9 %» (desde «6,9%» o «6,9 %», o un número). */
+export const pctFrase = (x: string | number): string => (typeof x === "number" ? `${x.toFixed(1).replace(".", ",")} %` : x.replace(/\s?%$/, " %"));
+const pctEntero = (n: number) => (Number.isInteger(n) ? `${n} %` : pctFrase(n));
+const nombreVeredicto = (v: string) => (v === "COMPRAR" ? "Comprar" : v === "AJUSTA SUPUESTOS" ? "Ajusta supuestos" : v === "BUSCAR OTRA" ? "Buscar otra" : v);
+
+export const EXPLICAR_COPY = {
+  subeMenosSug: "¿Y si sube menos, cuánto cambia?",
+  parecidosSug: "Compáralo con parecidos",
+  alcanzaSug: "¿Me alcanza?",
+  ahoraSug: "¿Qué hago ahora?",
+  gastosSug: "¿Qué gastos tiene?",
+  rindeSug: "¿Cuánto rinde?",
+  queVeSug: "¿Qué ve Franco?",
+  riesgoSug: "¿Cuál es el mayor riesgo?",
+  noVeoRiesgo: "No veo un riesgo grande en este",
+  todaviaNoReviso: "Todavía no reviso este depto en detalle. Te aviso aquí cuando lo tenga.",
+  traidoDeAfuera: "Este depto lo trajiste tú, así que solo tengo los datos que me diste.",
+  muestroParecidos: "Te muestro parecidos que sí convienen.",
+  conMasPie: "Con más pie o más plazo llega a convenir.",
+  revisarEstado: "Lo que revisaría antes de decidir es el estado real del depto, que los números no ven.",
+  ofertarInvertir: "Si quieres, yo armo la oferta con sus razones y la presento por ti.",
+  pausaOfertar: (uf: number | null) => `Este depto está en pausa por tu acuerdo en el otro, así que todavía no armo el rango.${uf != null ? ` Lo que sí dice el informe: hasta UF ${miles(uf)} sigue conviniendo.` : ""}`,
+  ahoraBuscar: "Por los números este no conviene: está caro para lo que se arrienda. Te muestro parecidos que sí convienen.",
+  ahoraSinFirmar: "Si te convence, lo que sigue es invertir con Franco: yo gestiono la compra para que cierres en las mejores condiciones. Si no, te muestro parecidos.",
+} as const;
+
+type D = Pick<DeptoAbierto, "cifras" | "num" | "expl" | "veredicto" | "comuna" | "aFavor" | "enContra" | "oferta" | "pantalla" | "fuente" | "precioUF">;
+const comunaDe = (d: D) => d.expl?.comuna?.trim() || d.comuna?.trim() || null;
+
+// ── LAS CIFRAS ──────────────────────────────────────────────────────────────
+export function frArriendo(d: D): string | null {
+  if (!d.cifras.arriendo) return null;
+  const quien = d.pantalla === "informe" || d.fuente === "informe" ? "El informe estima" : "Estimo";
+  const r = d.expl?.arriendoRef;
+  return r ? `${quien} ${d.cifras.arriendo} al mes, mirando ${miles(r.n)} deptos parecidos a ${miles(r.radioM)} metros.` : `${quien} ${d.cifras.arriendo} al mes.`;
+}
+export function frDividendo(d: D): string | null {
+  if (!d.cifras.dividendo) return null;
+  const k = d.expl?.credito;
+  return k ? `${d.cifras.dividendo} al mes, con ${pctEntero(k.piePct)} de pie, a ${k.plazo} años y tasa de ${pctFrase(k.tasaPct)}.` : `El dividendo es ${d.cifras.dividendo} al mes.`;
+}
+export function frMes(d: D): string | null {
+  const q = d.num.queda, a = d.cifras.arriendo, div = d.cifras.dividendo, g = d.cifras.gastos;
+  if (q == null || !a || !div || !g) return null;
+  return q >= 0
+    ? `Te quedan ${pesosInforme(q)} al mes: el arriendo de ${a} paga el dividendo de ${div} y ${g.total} de gastos.`
+    : `Pones ${pesosInforme(q)} al mes de tu bolsillo: el arriendo de ${a} no alcanza para el dividendo de ${div} más ${g.total} de gastos.`;
+}
+export function frRinde(d: D): string | null {
+  if (!d.cifras.rinde) return null;
+  const k = d.expl?.capRate, com = comunaDe(d);
+  const base = `El arriendo de un año equivale al ${pctFrase(d.cifras.rinde)} de lo que cuesta`;
+  return `${base}${k && com ? `; en ${com} lo normal es ${pctFrase(k.refPct)}` : ""}. Es solo por arriendo, antes de gastos y sin contar lo que suba de valor.`;
+}
+/** Las filas de «Tu flujo mensual» van sin artículo en la tabla; en la frase lo llevan («la mantención», «las contribuciones»). */
+const ARTICULO: Record<string, string> = { "gastos comunes": "los gastos comunes", contribuciones: "las contribuciones", "mantención": "la mantención", "gestión del arriendo": "la gestión del arriendo", "cuota del crédito del pie": "la cuota del crédito del pie" };
+const conArticulo = (k: string) => ARTICULO[k] ?? k;
+export function frGastos(d: D): string | null {
+  const g = d.cifras.gastos;
+  if (!g || !g.filas.length) return null;
+  const [a, b] = g.filas;
+  const pesa = b ? `Lo que más pesa son ${conArticulo(a.k)} (${a.v}) y ${conArticulo(b.k)} (${b.v}).` : `Lo que más pesa es ${conArticulo(a.k)} (${a.v}).`;
+  return `Aparte del dividendo son ${g.total} al mes. ${pesa}`;
+}
+export function frPartir(d: D): string | null {
+  const p = d.cifras.partir;
+  if (!p) return null;
+  const pie = d.expl?.pieUF != null ? `UF ${miles(d.expl.pieUF)}` : p.pie;
+  return p.puestaAPunto ? `${p.total}: el pie de ${pie}, los gastos de la compra y la puesta a punto.` : `${p.total}: el pie de ${pie} más los gastos de la compra.`;
+}
+
+// ── EL PORQUÉ ───────────────────────────────────────────────────────────────
+/** «Desde UF X sí conviene» del capítulo III, si lo hay. */
+const desdeUF = (d: D): number | null => (d.oferta?.tipo === "informe" && d.oferta.caso === "desde" ? d.oferta.uf : null);
+export function frPorque(d: D): string | null {
+  const v = d.veredicto;
+  if (!v) return null;
+  const q = d.num.queda, k = d.expl?.capRate, com = comunaDe(d), rinde = d.cifras.rinde;
+  const rindeN = d.num.rindePct;
+  if (v === "COMPRAR") {
+    const cola = q == null ? "" : q >= 0 ? ` Además se paga solo: te quedan ${pesosInforme(q)} al mes.` : ` Eso sí, tienes que poner ${pesosInforme(q)} al mes.`;
+    if (k && com && rinde && rindeN != null && rindeN >= k.refPct) return `Porque el arriendo de un año equivale al ${pctFrase(rinde)} de lo que cuesta, y en ${com} lo normal es ${pctFrase(k.refPct)}.${cola}`;
+    if (q != null && q >= 0) return `Porque se paga solo: te quedan ${pesosInforme(q)} al mes.`;
+    return d.aFavor ? `Porque pesa a favor ${d.aFavor}.${cola}` : null;
+  }
+  if (v === "AJUSTA SUPUESTOS") {
+    const desde = desdeUF(d);
+    const tras = desde != null ? ` Desde UF ${miles(desde)} sí conviene.` : d.oferta?.tipo === "informe" && d.oferta.caso === "sin_descuento" ? ` ${EXPLICAR_COPY.conMasPie}` : "";
+    if (q != null && q < 0) return `Porque al precio publicado no cierra: pones ${pesosInforme(q)} al mes.${tras}`;
+    return d.enContra ? `Porque al precio publicado pesa en contra ${d.enContra}.${tras}` : null;
+  }
+  // BUSCAR OTRA
+  const sinSalida = d.oferta?.tipo === "informe" && d.oferta.caso === "sin_salida" ? " Ni con 10 % de rebaja llega a convenir." : "";
+  if (k && com && rinde && rindeN != null && rindeN < k.refPct) return `Porque está caro para lo que se arrienda: rinde ${pctFrase(rinde)} y en ${com} lo normal es ${pctFrase(k.refPct)}.${sinSalida}`;
+  if (q != null && q < 0) return `Porque no se paga solo: tienes que poner ${pesosInforme(q)} al mes.${sinSalida}`;
+  return d.enContra ? `Porque pesa en contra ${d.enContra}.${sinSalida}` : null;
+}
+
+// ── EL RIESGO ───────────────────────────────────────────────────────────────
+export type CasoRiesgo = "pone" | "caro" | "menor" | "sin_dato";
+export function casoRiesgo(d: D): CasoRiesgo {
+  const q = d.num.queda, sob = d.expl?.sobreprecio;
+  const pone = q != null && q < RIESGO_MENOR.quedaMinima;
+  const caro = !!sob && sob.pct > RIESGO_MENOR.sobreprecioPct;
+  if (pone && caro) return d.expl?.adverso === "sobreprecio" ? "caro" : "pone";
+  if (pone) return "pone";
+  if (caro) return "caro";
+  return q == null ? "sin_dato" : "menor";
+}
+export function frRiesgo(d: D): string | null {
+  const x = d.expl, com = comunaDe(d);
+  switch (casoRiesgo(d)) {
+    case "pone": return `Que pones ${pesosInforme(d.num.queda!)} todos los meses. El mes que quede vacío pones además el dividendo completo.`;
+    case "caro": {
+      const s = x!.sobreprecio!;
+      const de = `la mediana de los deptos${s.universo ? ` ${s.universo}` : ""}${com ? ` de ${com}` : " de su comuna"}`;
+      return `Que el metro cuadrado está ${miles(Math.round(s.pct))} % más caro que ${de}. Si tienes que vender pronto, puedes recuperar menos de lo que pagaste.`;
+    }
+    case "menor": {
+      const p = x?.plusvalia;
+      if (p && p.comunaPct < p.supuestoPct && com) return `${EXPLICAR_COPY.noVeoRiesgo}. Lo más débil es cuánto sube de valor: el informe supone ${pctFrase(p.supuestoPct)} al año y ${com} viene subiendo ${pctFrase(p.comunaPct)}. Si sube menos, ganas menos el día que vendas; lo que te queda al mes no cambia.`;
+      const k = x?.capRate;
+      if (k && d.cifras.rinde && d.num.rindePct != null && d.num.rindePct < k.refPct && com) return `${EXPLICAR_COPY.noVeoRiesgo}. Lo más débil es lo que rinde: ${pctFrase(d.cifras.rinde)} al año, y en ${com} lo normal es ${pctFrase(k.refPct)}.`;
+      return `${EXPLICAR_COPY.noVeoRiesgo}: se paga solo${x?.sobreprecio ? " y su precio está en línea con su comuna" : ""}.`;
+    }
+    case "sin_dato": return null;
+  }
+}
+/** «¿Y si sube menos, cuánto cambia?» (lámina 13c): lo del mes no cambia; al vender, cuánto menos con 1 punto menos al año. */
+export function frSubeMenos(d: D): string | null {
+  const s = d.expl?.subeMenos;
+  if (!s) return null;
+  return `Lo que te queda al mes no cambia: el arriendo y el dividendo no dependen de eso. Si sube 1 punto menos al año, al vender en ${s.anios} años recibes unos ${pesosInforme(s.menosCLP)} menos.`;
+}
+
+// ── ¿ME CONVIENE? Y LA SEGUNDA VEZ ─────────────────────────────────────────
+export function frConviene(d: D): string | null {
+  const v = d.veredicto, q = d.num.queda, k = d.expl?.capRate;
+  if (!v) return null;
+  if (v === "COMPRAR") {
+    if (q != null && q < 0) return `Para el largo plazo, sí, pero tienes que poner ${pesosInforme(q)} al mes. Depende de si puedes poner eso todos los meses sin que te apriete.`;
+    const rindeMas = k && d.num.rindePct != null && d.num.rindePct > k.refPct;
+    return `Por los números, sí: ${q != null ? "se paga solo" : "dice Comprar"}${rindeMas ? " y rinde bastante más que su comuna" : ""}. ${EXPLICAR_COPY.revisarEstado}`;
+  }
+  if (v === "AJUSTA SUPUESTOS") {
+    const desde = desdeUF(d);
+    if (desde != null) {
+      const neutro = d.expl?.flujoNeutroUF;
+      const razon = neutro != null && desde <= neutro ? "porque a ese precio el arriendo alcanza a pagar el dividendo y los gastos" : "porque a ese precio los números te cierran";
+      return `A este precio, no del todo. Desde UF ${miles(desde)} sí conviene, ${razon}.`;
+    }
+    const q = d.num.queda;
+    const conMas = d.oferta?.tipo === "informe" && d.oferta.caso === "sin_descuento" ? ` ${EXPLICAR_COPY.conMasPie}` : "";
+    if (q != null && q < 0) return `A este precio, no del todo: tienes que poner ${pesosInforme(q)} al mes.${conMas}`;
+    return d.enContra ? `A este precio, no del todo: pesa en contra ${d.enContra}.${conMas}` : null;
+  }
+  return `Por los números, no: está caro para lo que se arrienda. ${EXPLICAR_COPY.muestroParecidos}`;
+}
+export const nombreDelVeredicto = nombreVeredicto;
+
+// ── LO QUE SIGUE A CADA RESPUESTA (B · «el paso natural») ─────────────────────
+/** Las sugerencias que siguen a una respuesta: el paso natural que abre ESA respuesta (no una lista fija). La lista entera va en el
+ *  reporte del rediseño. `simula`: sin motor no se ofrece simular. */
+export function sugerenciasTras(tema: string, d: D, simula: boolean): string[] {
+  const v = d.veredicto;
+  const porque = v ? `¿Por qué dice ${v}?` : null;
+  const pie = simula ? "¿Y si pongo más pie?" : null;
+  const ofertar = OFERTAR_COPY.sugerencia;
+  const mes = "¿Cuánto me queda al mes?";
+  const pone = d.num.queda != null && d.num.queda < 0;
+  const xs: Array<string | null> = (() => {
+    switch (tema) {
+      case "arriendo": return [mes, EXPLICAR_COPY.rindeSug];
+      case "dividendo": return [pie, mes];
+      case "mes": return pone ? [pie, EXPLICAR_COPY.riesgoSug] : [porque, EXPLICAR_COPY.gastosSug];
+      case "rinde": return [porque, mes];
+      case "gastos": return [mes, EXPLICAR_COPY.riesgoSug];
+      case "partir": return [EXPLICAR_COPY.alcanzaSug, pie];
+      case "porque": return v === "COMPRAR" ? [EXPLICAR_COPY.riesgoSug, ofertar] : v === "AJUSTA SUPUESTOS" ? [ofertar, pie] : [EXPLICAR_COPY.parecidosSug, EXPLICAR_COPY.riesgoSug];
+      case "riesgo": {
+        const c = casoRiesgo(d);
+        if (c === "pone") return [pie, ofertar];
+        if (c === "caro") return [ofertar, EXPLICAR_COPY.parecidosSug];
+        return d.expl?.subeMenos && d.expl.plusvalia && d.expl.plusvalia.comunaPct < d.expl.plusvalia.supuestoPct ? [EXPLICAR_COPY.subeMenosSug, ofertar] : [ofertar, EXPLICAR_COPY.parecidosSug];
+      }
+      case "sube_menos": return [ofertar, EXPLICAR_COPY.parecidosSug];
+      case "conviene": return v === "COMPRAR" ? [EXPLICAR_COPY.riesgoSug, EXPLICAR_COPY.ahoraSug] : v === "AJUSTA SUPUESTOS" ? [ofertar, pie] : [EXPLICAR_COPY.parecidosSug];
+      case "ofertar": return [EXPLICAR_COPY.ahoraSug, EXPLICAR_COPY.parecidosSug];
+      case "lo_que_ve": return ["¿Dónde queda?", EXPLICAR_COPY.riesgoSug];
+      case "donde": return [EXPLICAR_COPY.queVeSug, EXPLICAR_COPY.ahoraSug];
+      case "puntaje": return [porque, EXPLICAR_COPY.riesgoSug];
+      default: return [];
+    }
+  })();
+  return xs.filter((s): s is string => !!s);
+}
