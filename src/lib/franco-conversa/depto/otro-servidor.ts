@@ -23,10 +23,10 @@ export async function candidatosOtro(admin: SupabaseClient, userId: string | nul
   if (userId) {
     const [{ data: inv }, { data: an }] = await Promise.all([
       admin.from("inv_deptos").select("aviso_id, elegido_at, created_at").eq("user_id", userId).eq("estado", "elegido"),
-      admin.from("analisis").select("id, comuna, input_data, tipo_analisis, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(60),
+      admin.from("analisis").select("id, comuna, input_data, tipo_analisis, created_at, veredicto:results->>veredicto").eq("user_id", userId).order("created_at", { ascending: false }).limit(60),
     ]);
-    const dirDe = new Map<string, { comuna: string | null; calle: string | null; precioUF: number | null; dormitorios: number | null; fecha: string | null }>();
-    for (const f of (an ?? []) as Array<{ id: string; comuna: string | null; input_data: unknown; tipo_analisis: string | null; created_at: string | null }>) {
+    const dirDe = new Map<string, { comuna: string | null; calle: string | null; precioUF: number | null; dormitorios: number | null; fecha: string | null; veredicto: string | null }>();
+    for (const f of (an ?? []) as Array<{ id: string; comuna: string | null; input_data: unknown; tipo_analisis: string | null; created_at: string | null; veredicto?: string | null }>) {
       if (f.tipo_analisis === "short-term") continue;
       const aviso = avisoDelInforme(f.input_data);
       if (!aviso) continue; // solo los informes de un aviso cuentan como «deptos abiertos» de la conversación
@@ -35,10 +35,11 @@ export async function candidatosOtro(admin: SupabaseClient, userId: string | nul
       const precioUF = typeof precio === "number" && Number.isFinite(precio) && precio > 0 ? precio : null;
       const dorm = (f.input_data as { dormitorios?: unknown } | null)?.dormitorios;
       const dormitorios = typeof dorm === "number" && Number.isFinite(dorm) ? dorm : pin(aviso)?.dormitorios ?? null;
-      if (!dirDe.has(aviso)) dirDe.set(aviso, { comuna: f.comuna, calle: dir, precioUF, dormitorios, fecha: f.created_at });
+      const veredicto = typeof f.veredicto === "string" ? f.veredicto : null;
+      if (!dirDe.has(aviso)) dirDe.set(aviso, { comuna: f.comuna, calle: dir, precioUF, dormitorios, fecha: f.created_at, veredicto });
       if (vistos.has(aviso)) continue;
       vistos.add(aviso);
-      out.push({ ref: { analisis: f.id }, avisoId: aviso, comuna: f.comuna ?? comunaDe(aviso), calle: dir, abierto: true, precioUF, dormitorios, metro: metroDe(aviso), fecha: f.created_at });
+      out.push({ ref: { analisis: f.id }, avisoId: aviso, comuna: f.comuna ?? comunaDe(aviso), calle: dir, abierto: true, precioUF, dormitorios, metro: metroDe(aviso), fecha: f.created_at, veredicto });
     }
     for (const f of (inv ?? []) as Array<{ aviso_id: string; elegido_at: string | null; created_at: string | null }>) {
       // Un aviso con informe y en Mis deptos: Mis deptos (la página usa la corrida de su informe). La fecha, la más reciente de las dos.
@@ -47,7 +48,7 @@ export async function candidatosOtro(admin: SupabaseClient, userId: string | nul
       const p = pin(f.aviso_id);
       const fecha = [f.elegido_at ?? f.created_at, d?.fecha ?? null].filter((x): x is string => !!x).sort().pop() ?? null;
       const c: CandidatoOtro = { ref: { aviso: f.aviso_id }, avisoId: f.aviso_id, comuna: d?.comuna ?? comunaDe(f.aviso_id), calle: d?.calle ?? null, abierto: true,
-        precioUF: d?.precioUF ?? p?.precioUF ?? null, dormitorios: d?.dormitorios ?? p?.dormitorios ?? null, metro: metroDe(f.aviso_id), fecha };
+        precioUF: d?.precioUF ?? p?.precioUF ?? null, dormitorios: d?.dormitorios ?? p?.dormitorios ?? null, metro: metroDe(f.aviso_id), fecha, veredicto: d?.veredicto ?? (p ? "COMPRAR" : null) };
       if (i >= 0) out[i] = c; else { out.push(c); vistos.add(f.aviso_id); }
     }
   }
@@ -57,7 +58,7 @@ export async function candidatosOtro(admin: SupabaseClient, userId: string | nul
     if (!/^[0-9a-f-]{36}$/i.test(id) || vistos.has(id)) continue;
     vistos.add(id);
     const p = pin(id);
-    out.push({ ref: { aviso: id }, avisoId: id, comuna: comunaDe(id), calle: null, abierto: false, precioUF: p?.precioUF ?? null, dormitorios: p?.dormitorios ?? null, metro: metroDe(id) });
+    out.push({ ref: { aviso: id }, avisoId: id, comuna: comunaDe(id), calle: null, abierto: false, precioUF: p?.precioUF ?? null, dormitorios: p?.dormitorios ?? null, metro: metroDe(id), veredicto: p ? "COMPRAR" : null });
   }
   return out.slice(0, 40);
 }

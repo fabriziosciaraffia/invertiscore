@@ -20,6 +20,8 @@ import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "./TarjetaSimulacion";
 import { TarjetaComparacion } from "./TarjetaComparacion";
+import { CarruselComparar } from "./CarruselComparar";
+import { CMP_COPY } from "@/lib/franco-conversa/depto/comparar";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { esBienvenida, fraseCirculo, puedeMostrarFrase, tipoSugerencia, FRASE_REGLAS, SELECTOR_SECCION, VISITA_VACIA, VOLVER_COPY, type InfoHojaDepto, type SeccionCirculo, type VisitaCirculo } from "@/lib/franco-conversa/depto/bienvenida";
 import "./barra-depto.css";
@@ -115,7 +117,15 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
     if (!listo || saludo.current) return;
     saludo.current = true;
     desde.current = hiloAhora.current.reduce((mx, m) => Math.max(mx, m.id + 1), 0);
-    void enviar({ tipo: "en_depto" });
+    // E: de vuelta del mapa con uno elegido (`?comparar=<aviso>`, la tarjeta del pin): tras el saludo, la comparación queda preguntada (la
+    // tarjeta de la comparación abre la hoja sola). La dirección se limpia para que recargar no la repita.
+    const q = new URLSearchParams(window.location.search).get("comparar");
+    const cmp = q && /^[0-9a-f-]{36}$/i.test(q) ? q : null;
+    if (cmp) { const u = new URL(window.location.href); u.searchParams.delete("comparar"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); }
+    void (async () => {
+      await enviar({ tipo: "en_depto" });
+      if (cmp) await enviar({ tipo: "dice", texto: CMP_COPY.conElDelMapa }, { comparar: cmp });
+    })();
   }, [listo, enviar]);
 
   // UNA TARJETA ABRE LA HOJA: si llega una simulación o una comparación nueva (después de montarse), la hoja se abre sola.
@@ -304,6 +314,11 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
   const hiloVisible = cv.hilo.filter((m, i) => !(esBienvenidaM(m) && esBienvenidaM(cv.hilo[i + 1])));
   const opciones = cv.revelando ? [] : cv.opciones.filter((o) => o.id.startsWith("sim_") || o.id.startsWith("dep_"));
   const eleccion = opciones.length > 0 && opciones.every((o) => o.id.startsWith("dep_cmp_"));
+  // E: la elección de con cuál comparar va en un carrusel de tarjetas; «Elegir otro en el mapa» va al final del carrusel, no arriba.
+  const tarjetasCmp = eleccion ? opciones.filter((o) => o.tarjeta) : [];
+  const carrusel = tarjetasCmp.length > 0;
+  const enlaceMapa = carrusel ? enlaces.find((e) => e.tipo === "mapa" && e.texto === CMP_COPY.elegirMapa) ?? null : null;
+  const enlacesVisibles = enlaceMapa ? enlaces.filter((e) => e !== enlaceMapa) : enlaces;
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
@@ -350,9 +365,9 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
           return <p key={m.id} className="fd-franco" data-franco-depto="franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>;
         })}
         {cv.puntos && <p className="fd-puntos" role="status" aria-label={CONVERSA_COPY.escribiendo} data-franco-depto="escribiendo"><i /><i /><i /></p>}
-        {enlaces.length > 0 && (
+        {enlacesVisibles.length > 0 && (
           <div className="fd-enlaces" data-franco-depto="enlaces">
-            {enlaces.map((e, i) => (
+            {enlacesVisibles.map((e, i) => (
               <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}
                 {...(e.tipo === "publicacion" ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
                 <span>{e.texto}</span>{e.nota && <small>{e.nota}</small>}
@@ -360,7 +375,10 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
             ))}
           </div>
         )}
-        {opciones.length > 0 && (
+        {carrusel && (
+          <CarruselComparar opciones={tarjetasCmp} otro={opciones.find((o) => !o.tarjeta) ?? null} mapa={enlaceMapa} enviando={cv.enviando} alElegir={(id) => void cv.enviar({ tipo: "toca", id })} />
+        )}
+        {opciones.length > 0 && !carrusel && (
           <div className="fd-opciones" data-franco-depto="opciones" data-eleccion={eleccion ? "1" : undefined}>
             {opciones.map((o, i) => (
               <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>

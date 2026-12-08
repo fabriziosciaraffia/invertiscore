@@ -28,8 +28,9 @@ import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 import { perfilTope } from "@/lib/franco-conversa/base/decidir";
-import { elegirOtro, etiquetaOtro, nombraOtro, refiereAlPar } from "@/lib/franco-conversa/depto/comparar";
+import { CMP_COPY, elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, refiereAlPar, tarjetaCarrusel, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
+import { metroCercano } from "@/lib/explorar/lugar";
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
 import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
 
@@ -72,7 +73,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown; comparar?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -142,14 +143,25 @@ export async function POST(request: Request) {
         const boton = ev.tipo === "toca" ? /^dep_cmp_(\d)$/.exec(ev.id) : null;
         const refBoton = boton && cmpPrev ? refDeClave(cmpPrev.otros[Number(boton[1])] ?? "") : null;
         const refPar = ev.tipo === "dice" && parPrev && refiereAlPar(ev.texto) ? refDeClave(parPrev.otro) : null;
-        if (refBoton) await abrirOtro(refBoton);
+        // E: de vuelta del mapa con uno elegido («Comparar con el de …» en su tarjeta): ese, abierto si es suyo o su tarjeta si no.
+        const refMapa = ev.tipo === "dice" && typeof b.comparar === "string" && /^[0-9a-f-]{36}$/i.test(b.comparar) ? refDeptoValida({ aviso: b.comparar }) : null;
+        const opcionDe = (c: CandidatoOtro) => ({ clave: "analisis" in c.ref ? `analisis:${c.ref.analisis}` : `aviso:${c.ref.aviso}`, texto: etiquetaOtro(c), tarjeta: tarjetaCarrusel(c) });
+        if (refMapa) await abrirOtro(refMapa);
+        else if (refBoton) await abrirOtro(refBoton);
         else if (refPar) await abrirOtro(refPar);
         else if (ev.tipo === "dice" && (nombraOtro(ev.texto) || temaDepto(ev.texto) === "comparar" || (!!cmpPrev?.pideOtro && temaDepto(ev.texto) == null))) {
           const cands = await candidatosOtro(admin, user?.id ?? null, estado, base.universo);
           const el = elegirOtro(ev.texto, { avisoId: depto.avisoId, clave: depto.clave }, cands, { botones: !!cmpPrev, pideOtro: !!cmpPrev?.pideOtro });
           if (el.tipo === "uno") await abrirOtro(el.c.ref);
-          else if (el.tipo === "botones") otro = { tipo: "botones", texto: el.texto, otro: el.otro, opciones: el.cs.map((c) => ({ clave: "analisis" in c.ref ? `analisis:${c.ref.analisis}` : `aviso:${c.ref.aviso}`, texto: etiquetaOtro(c) })) };
-          else otro = { tipo: "ninguno" };
+          else if (el.tipo === "botones") otro = { tipo: "botones", texto: el.texto, otro: el.otro, opciones: el.cs.map(opcionDe) };
+          else {
+            // E (archivo › «Pide comparar y no tiene otro abierto»): tres parecidos del mapa, de su zona, de su tamaño y bajo su tope.
+            const yaAbiertos = new Set(cands.filter((c) => c.abierto && c.avisoId).map((c) => c.avisoId!));
+            const pin = (id: string) => base.universo.find((c) => c.id === id);
+            const metroDe = (id: string) => { const p = pin(id); return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng)?.nombre ?? null : null; };
+            const par = depto.tipo === "abierto" ? parecidosDelMapa({ avisoId: depto.avisoId, comuna: depto.comuna ?? null, dormitorios: depto.dormitorios ?? null, m2: depto.m2 ?? null }, base.universo, { topeUF: estado.tope?.uf ?? null, excluir: yaAbiertos, metroDe }) : [];
+            otro = par.length ? { tipo: "botones", texto: CMP_COPY.parecidos, otro: false, opciones: par.map(opcionDe) } : { tipo: "ninguno" };
+          }
         }
       } catch (e) {
         captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "otro-depto", userId: user?.id ?? null });

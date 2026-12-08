@@ -86,6 +86,21 @@ button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
 
 /* A3 (parte 4b): las opciones para elegir un depto («¿Con cuál?») van todas iguales, de borde, una por línea, sin ninguna destacada. */
 .fd-opciones[data-eleccion] { flex-direction: column; flex-wrap: nowrap; }
+/* E (rediseño 08-dic-2026): el carrusel de comparar. Se desliza de lado dentro de la hoja (la hoja no gana scroll horizontal); cada tarjeta
+   con su foto, el chip del veredicto, la calle o el metro, la tipología y el precio, y «Comparar con este» de 44 px. */
+.fd-carrusel { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 2px 12px 6px; scrollbar-width: none; }
+.fd-carrusel::-webkit-scrollbar { display: none; }
+.fd-tcar { flex: 0 0 172px; scroll-snap-align: start; display: flex; flex-direction: column; border: 1px solid #DDDDE1; border-radius: 16px; background: #FFFFFF; overflow: hidden; }
+.fd-tcar-img { display: block; width: 100%; height: 92px; object-fit: cover; background: #ECECEF; }
+.fd-tcar-cuerpo { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 6px; flex: 1; min-width: 0; }
+.fd-tcar-chip { align-self: flex-start; margin-bottom: 2px; padding: 2px 8px; border-radius: 999px; background: #E6EDF6; color: #0F0F0F; font-size: 12px; font-weight: 600; line-height: 16px; }
+.fd-tcar-chip[data-veredicto="buscar"] { background: #F7E3E4; color: #C8323C; }
+.fd-tcar-lugar { margin: 0; font-size: 14px; font-weight: 600; line-height: 18px; color: #0F0F0F; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fd-tcar-dato { margin: 0; font-size: 13px; line-height: 18px; color: #6B6B72; }
+.fd-tcar-boton { min-height: 44px; margin: 0 10px 10px; padding: 0 12px; border-radius: 22px; border: 1.5px solid #14181F; background: #FFFFFF; color: #14181F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; text-align: center; text-decoration: none; line-height: 18px; }
+.fd-tcar-mas { justify-content: center; gap: 8px; padding-top: 10px; background: #F6F6F7; }
+.fd-tcar-mas .fd-tcar-boton { margin: 0 10px; }
+.fd-tcar-mapa { border-color: #C9CED6; }
 .fd-eleccion { width: 100%; min-height: 44px; padding: 10px 18px; border-radius: 22px; text-align: left; line-height: 20px; white-space: normal; overflow-wrap: anywhere; background: #FFFFFF; color: #14181F; }
 
 /* EN EL COMPUTADOR (parte 4b, corrección de Fabrizio): el MISMO panel lateral del mapa (asesoria.css › .as-hoja ≥ 768 px). Cerrado, el

@@ -156,7 +156,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   }, [p.activa, claveDepto]);
   const guardar = useCallback((x: Guardado) => { setG(x); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(x)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
 
-  const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> => {
+  const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparar?: string }): Promise<boolean> => {
     const t0 = performance.now();
     setTurno(null);
     const antes = gRef.current;
@@ -167,7 +167,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setEnviando(true);
     try {
       const depto = cbRef.current.depto ?? null;
-      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
+      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(extra?.comparar && depto ? { comparar: extra.comparar } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
       let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
       for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
         setConPuntos(true);

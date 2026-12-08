@@ -23,7 +23,7 @@ import { fraseSiguiente, type SiguienteFranco } from "./siguiente";
 import { BIENVENIDA_COPY } from "./bienvenida";
 import { B4_COPY, TEXTO_ETAPA } from "@/lib/invierte-v2/b4";
 import { fraseOferta, OFERTAR_COPY } from "./ofertar";
-import { CMP_COPY, datosTarjeta, avisoDeTarjeta, nombraOtro, pideJuicio, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
+import { CMP_COPY, datosTarjeta, avisoDeTarjeta, hrefElegirEnMapa, nombraOtro, pideJuicio, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
@@ -148,7 +148,7 @@ export interface CtxDepto {
   pedidos?: PedidoSim[] | null;
   /** Parte 3: el otro depto que nombró, ya resuelto por el servidor entre sus abiertos y los del mapa que vio (nunca el universo):
    *  abierto (verificado por datosDelDepto) o solo su tarjeta. `varios`: los nombres para preguntar con cuál; `ninguno`: no hay otro. */
-  otro?: { tipo: "uno"; depto: DeptoAbierto | TarjetaPublica } | { tipo: "botones"; opciones: Array<{ clave: string; texto: string }>; otro: boolean; texto: string } | { tipo: "ninguno" } | null;
+  otro?: { tipo: "uno"; depto: DeptoAbierto | TarjetaPublica } | { tipo: "botones"; opciones: Array<{ clave: string; texto: string; tarjeta?: Opcion["tarjeta"] }>; otro: boolean; texto: string } | { tipo: "ninguno" } | null;
 }
 
 /** La duda que la ruta contesta con el modelo (parte 3). `conOtro`: un juicio entre los dos abiertos. La decisión ya trae las sugerencias y
@@ -219,7 +219,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     case "simular":
       return { texto: QUE_SE_SIMULA, enlaces: [] };
     case "comparar":
-      return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
+      return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null) }] };
     case "arriendo":
       return { texto: frArriendo(d) ?? sinDato(d, "arriendo"), enlaces: [] };
     case "dividendo":
@@ -797,12 +797,14 @@ function dudaDepto(e: EstadoConversacion, d: DeptoAbierto, texto: string, conOtr
 }
 
 function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<CtxDepto["otro"]>, texto: string, sugs: () => string[]): DecisionDepto {
-  if (otro.tipo === "ninguno") return { estado: e, decision: decision(CMP_COPY.sinOtro, []), enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
+  // E (archivo › «Comparar»): siempre al final, «Elegir otro en el mapa»; el que toque ahí vuelve a esta comparación.
+  const alMapa: EnlaceDepto = { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null) };
+  if (otro.tipo === "ninguno") return { estado: e, decision: decision(CMP_COPY.sinOtro, []), enlaces: [alMapa] };
   if (otro.tipo === "botones") {
-    // A1: en botones, cuatro como máximo y «Otro» si quedan más; la conversación recuerda a qué depto lleva cada uno.
+    // A1: cuatro como máximo y «Otro» si quedan más; la conversación recuerda a qué depto lleva cada uno. E: cada uno es una tarjeta.
     e.deptoCmp = { clave: d.clave, otros: otro.opciones.slice(0, 4).map((x) => x.clave) };
-    const opciones: Opcion[] = [...otro.opciones.slice(0, 4).map((x, i) => ({ id: `dep_cmp_${i}`, texto: x.texto })), ...(otro.otro ? [{ id: OPC_CMP_OTRO, texto: CMP_COPY.otro }] : [])];
-    return { estado: e, decision: decision(otro.texto, [], { opciones }), enlaces: [] };
+    const opciones: Opcion[] = [...otro.opciones.slice(0, 4).map((x, i) => ({ id: `dep_cmp_${i}`, texto: x.texto, ...(x.tarjeta ? { tarjeta: x.tarjeta } : {}) })), ...(otro.otro ? [{ id: OPC_CMP_OTRO, texto: CMP_COPY.otro }] : [])];
+    return { estado: e, decision: decision(otro.texto, [], { opciones }), enlaces: [alMapa] };
   }
   const o = otro.depto;
   // A2: el par que se acaba de nombrar queda en la conversación; «¿cuál me recomiendas de los dos?» se refiere a él.
@@ -822,7 +824,7 @@ function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<Ctx
         { k: "Comuna", a: d.comuna ?? "—", b: o.comuna ?? "—" },
       ].filter((f) => f.a !== "—" || f.b !== "—");
       const cmp: TarjetaCmp = { titulo: CMP_COPY.titulo(nb), columnas: [CMP_COPY.este, CMP_COPY.elDe(nb)], filas };
-      return { estado: e, decision: decision(`${SOLO_TARJETA}.`, [], { opciones, cmp }), enlaces: puertasTarjeta(o) };
+      return { estado: e, decision: decision(CMP_COPY.soloTarjeta, [], { opciones, cmp }), enlaces: puertasTarjeta(o) };
     }
     return { estado: e, decision: decision(respuestaTarjeta(o), [], { opciones }), enlaces: puertasTarjeta(o) };
   }

@@ -283,10 +283,10 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     if (t.opciones.length !== 1 || t.opciones[0].id !== OPC_SEGUIR.id || t.opciones[0].texto !== "Seguir con este") F(`8.7 · otro depto no abierto no da «Seguir con este» (${JSON.stringify(t.opciones)})`);
     const ts = turno(t.e, { depto: mio, motor: motor0 }, { toca: OPC_SEGUIR.id });
     if (ts.texto !== CMP_COPY.seguimos || !ts.sugerencias.length) F(`8.7 · «Seguir con este» no vuelve al depto con sus sugerencias («${ts.texto}»)`);
-    // Comparar con uno no abierto: la tarjeta y lo dice.
+    // Comparar con uno no abierto: la tarjeta, lo que dice el archivo aprobado (rediseño E, 08-dic-2026) y su puerta.
     const tc = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "uno", depto: tarjeta } }, { dice: "compáralo con el de Providencia" });
     const mc = tc.mensajes.find((m) => m.tipo === "comparacion");
-    if (!mc || mc.tipo !== "comparacion" || tc.texto !== `${SOLO_TARJETA}.` || mc.filas.some((f) => /Arriendo|Al mes|Rinde|Veredicto/.test(f.k))) F(`8.7 · comparar con uno no abierto no usa solo su tarjeta y no lo dice («${tc.texto}»)`);
+    if (!mc || mc.tipo !== "comparacion" || tc.texto !== CMP_COPY.soloTarjeta || !tc.enlaces.some((x) => x.texto === CMP_COPY.verEse) || mc.filas.some((f) => /Arriendo|Al mes|Rinde|Veredicto/.test(f.k))) F(`8.7 · comparar con uno no abierto no usa solo su tarjeta y no lo dice («${tc.texto}»)`);
     // Lo de este depto que su pantalla también dice (dormitorios y superficie) va en su columna, no un «—».
     const sd = seed(0).input as AnalisisInput;
     const fd = mc?.tipo === "comparacion" ? mc.filas.find((f) => f.k === "Dormitorios") : undefined, fm = mc?.tipo === "comparacion" ? mc.filas.find((f) => f.k === "Superficie") : undefined;

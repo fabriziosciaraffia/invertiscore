@@ -25,8 +25,20 @@ export const CMP_COPY = {
   seguirConEste: "Seguir con este",
   seguimos: "Bien, seguimos con este.",
   quieresVer: "¿Lo quieres ver?",
-  /** Comparar sin otro depto abierto: una salida, el mapa. */
-  sinOtro: "Para comparar necesito otro depto que tengas abierto: un informe tuyo o uno de Mis deptos. Puedes abrir otro desde el mapa.",
+  /** E (rediseño 08-dic-2026, archivo aprobado › «Comparar»): TODOS LOS RÓTULOS DE COMPARAR SALEN DE AQUÍ (el carrusel, sus botones, la
+   *  tarjeta del mapa que vuelve a la comparación). Sin otro abierto: tres parecidos del mapa; nunca «falta otro depto». */
+  parecidos: "Te muestro tres parecidos del mapa.",
+  compararConEste: "Comparar con este",
+  elegirMapa: "Elegir otro en el mapa",
+  /** En la tarjeta del mapa, cuando la persona llegó desde «Elegir otro en el mapa»: vuelve al depto con la comparación hecha. */
+  compararConElDe: (x: string) => `Comparar con el de ${x}`,
+  eligiendo: (x: string) => `Elige uno para compararlo con el de ${x}.`,
+  /** Lo que se dice al comparar con uno del mapa que no tiene abierto: solo lo de su tarjeta, y por qué abrirlo. */
+  soloTarjeta: "Del otro te muestro lo de su tarjeta. Para saber por qué conviene y qué riesgos tiene, ábrelo.",
+  /** Ni otro abierto ni parecidos a mano: la salida es elegirlo en el mapa. */
+  sinOtro: "No encuentro parecidos a mano. Elige otro en el mapa y lo comparamos.",
+  /** La pregunta que la barra deja hecha al volver del mapa con uno elegido. */
+  conElDelMapa: "Compáralo con el que elegí en el mapa",
   /** PARTE 4 (07-dic-2026, corrección A1 de Fabrizio): las opciones van en botones, cuatro como máximo, los más recientes primero. «¿Con
    *  cuál?» sale UNA vez: si la respuesta deja más de cuatro, los cuatro más recientes de esa comuna, sin volver a preguntar. */
   cual: "¿Con cuál? Estos son los más recientes.",
@@ -83,6 +95,52 @@ export interface CandidatoOtro {
   dormitorios?: number | null; metro?: string | null;
   /** Cuándo lo abrió (el informe o la elección en Mis deptos): los más recientes primero. */
   fecha?: string | null;
+  /** El veredicto de su informe (o del mapa, para los parecidos), para la tarjeta del carrusel. */
+  veredicto?: string | null;
+}
+
+/** «Elegir otro en el mapa» (E): el mapa sabe a qué depto vuelve y con qué nombre lo dice («Comparar con el de San Miguel»). */
+export function hrefElegirEnMapa(clave: string, nombre: string | null): string {
+  return `/explorar?comparar=${encodeURIComponent(clave)}${nombre ? `&de=${encodeURIComponent(nombre)}` : ""}`;
+}
+/** Lo que el mapa lee de su dirección al llegar desde «Elegir otro en el mapa»; null si no viene o no es válido. */
+export function leerComparar(comparar: string | null | undefined, de: string | null | undefined): { clave: string; nombre: string } | null {
+  if (!comparar || !/^(analisis|aviso):[0-9a-f-]{36}$/i.test(comparar)) return null;
+  const nombre = (de ?? "").trim().slice(0, 40);
+  return { clave: comparar, nombre: nombre || "tu depto" };
+}
+
+/** LA TARJETA DEL CARRUSEL (E): la foto (por el aviso), la calle o el metro, la tipología, el precio y el veredicto. */
+export interface TarjetaCarrusel { avisoId: string | null; lugar: string; tipo: string | null; precio: string | null; veredicto: string | null }
+export function tarjetaCarrusel(c: CandidatoOtro): TarjetaCarrusel {
+  const calle = palabraCalle(c.calle) ? c.calle!.split(",")[0].replace(/^departamento en /i, "").trim() : null;
+  const lugar = c.metro ? `Metro ${c.metro}` : calle ?? c.comuna?.trim() ?? "Otro depto";
+  const conComuna = c.comuna && !lugar.includes(c.comuna) ? `${lugar}, ${c.comuna}` : lugar;
+  return {
+    avisoId: c.avisoId,
+    lugar: conComuna,
+    tipo: c.dormitorios != null ? (c.dormitorios <= 0 ? "Estudio" : `${c.dormitorios}D`) : null,
+    precio: c.precioUF != null && c.precioUF > 0 ? `UF ${miles(Math.round(c.precioUF))}` : null,
+    veredicto: c.veredicto ?? null,
+  };
+}
+
+/** LOS TRES PARECIDOS DEL MAPA (E · archivo: «de la zona, del mismo tamaño y dentro de lo que le alcanza»). Del universo del mapa (los que
+ *  convienen): mismos dormitorios, la superficie a ±25 % si se sabe, bajo su tope si lo tiene; primero los de su comuna y, entre ellos,
+ *  los más cerca. Nunca el mismo depto ni uno que ya tiene abierto. Puro: el metro lo pone quien llama. */
+export interface PinParecido { id: string; comuna: string; lat: number; lng: number; dormitorios: number; precioUF: number; m2: number | null }
+export function parecidosDelMapa(actual: { avisoId: string | null; comuna: string | null; dormitorios: number | null; m2: number | null }, universo: readonly PinParecido[],
+  o: { topeUF?: number | null; excluir?: ReadonlySet<string>; n?: number; metroDe?: (id: string) => string | null } = {}): CandidatoOtro[] {
+  const yo = actual.avisoId ? universo.find((c) => c.id === actual.avisoId) ?? null : null;
+  const dorm = actual.dormitorios ?? yo?.dormitorios ?? null, m2 = actual.m2 ?? yo?.m2 ?? null;
+  const com = normal(actual.comuna ?? yo?.comuna ?? "");
+  const dist = (c: PinParecido) => (yo ? Math.hypot(c.lat - yo.lat, (c.lng - yo.lng) * Math.cos((yo.lat * Math.PI) / 180)) : 0);
+  const xs = universo.filter((c) => c.id !== actual.avisoId && !o.excluir?.has(c.id)
+    && (dorm == null || c.dormitorios === dorm)
+    && (m2 == null || c.m2 == null || Math.abs(c.m2 - m2) <= 0.25 * m2)
+    && (o.topeUF == null || c.precioUF <= o.topeUF));
+  xs.sort((a, b) => Number(normal(b.comuna) === com) - Number(normal(a.comuna) === com) || dist(a) - dist(b) || a.id.localeCompare(b.id));
+  return xs.slice(0, o.n ?? 3).map((c) => ({ ref: { aviso: c.id }, avisoId: c.id, comuna: c.comuna, calle: null, abierto: false, precioUF: c.precioUF, dormitorios: c.dormitorios, metro: o.metroDe?.(c.id) ?? null, veredicto: "COMPRAR" }));
 }
 
 /** EL TEXTO DEL BOTÓN (A1): la comuna, el metro o la calle, la tipología y el precio, para distinguirlos de un vistazo. */
@@ -137,7 +195,8 @@ export function elegirOtro(texto: string, actual: { avisoId: string | null; clav
     return { tipo: "botones", cs: pool.slice(0, 4), otro: false, texto: prev.botones || prev.pideOtro || pool.length > 4 ? CMP_COPY.deComuna(comuna, pool.length > 4) : CMP_COPY.cual };
   }
   if (prev.pideOtro) return ab.length ? { tipo: "botones", cs: ab.slice(0, 4), otro: false, texto: CMP_COPY.noEncuentro } : { tipo: "ninguno" };
-  if (ab.length === 1) return { tipo: "uno", c: ab[0] };
+  // E (archivo › «Pide comparar y tiene otros abiertos»): «¿Con cuál?» y el carrusel, también con uno solo; «el otro» con uno, ese.
+  if (ab.length === 1 && / el otro | la otra | ese otro /.test(T(texto))) return { tipo: "uno", c: ab[0] };
   if (!ab.length) return { tipo: "ninguno" };
   return { tipo: "botones", cs: ab.slice(0, 4), otro: ab.length > 4, texto: prev.botones ? CMP_COPY.deComuna(null, false) : CMP_COPY.cual };
 }

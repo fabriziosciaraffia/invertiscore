@@ -104,6 +104,8 @@ import { MenuCuentaFranco } from "@/components/chrome/HeaderFranco";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { hrefEntrar } from "@/lib/entrar/entrada";
 import { MI_PERFIL_COPY, URL_MI_PERFIL } from "@/lib/asesoria/mi-perfil";
+import { leerComparar } from "@/lib/franco-conversa/depto/comparar";
+import { hrefVuelta } from "@/lib/franco-conversa/depto/vuelta";
 
 /** El filtro de la asesoría como filtro activo de la barra (F22). */
 const FILTRO_PERFIL_COPY = { etiqueta: "Tu perfil", quitar: "Quitar el filtro de tu perfil" } as const;
@@ -270,6 +272,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const posthog = usePostHog();
   // La cuenta se refresca al volver del alta (Google o el enlace): el regalo recién otorgado tiene que estar en el saldo.
   const [cuentaViva, setCuentaViva] = useState<CuentaCliente | null>(inicial.cuenta);
+  // E (rediseño 08-dic-2026): llegó desde «Elegir otro en el mapa» de un depto. La tarjeta del pin lleva «Comparar con el de …», que vuelve
+  // a ese depto con la comparación hecha (la barra la deja preguntada). Se lee de la dirección una vez, en el navegador.
+  const [comparar, setComparar] = useState<{ clave: string; nombre: string } | null>(null);
+  useEffect(() => { const q = new URLSearchParams(window.location.search); setComparar(leerComparar(q.get("comparar"), q.get("de"))); }, []);
   const sinCuenta = cuentaViva == null;
   const cuenta = cuentaViva ?? CUENTA_VACIA;
   const [filtros, setFiltros] = useState(inicial.filtros);
@@ -1428,6 +1434,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               alInvertir={(p) => invertirCon(p)}
               notaVer={filtroAsesoria ? notaVer({ cuenta: !sinCuenta, creditos: creditosChat }) : null}
               abajo={filtroAsesoria ? aireAsesoria?.abajo ?? 0 : 0}
+              comparar={comparar && hrefVuelta(comparar.clave) ? { nombre: comparar.nombre, href: (id) => `${hrefVuelta(comparar.clave)}?comparar=${encodeURIComponent(id)}` } : null}
             />
           ) : vista === "mapa" && !filtroAsesoria?.barra && (
             // «VER LISTA» FLOTA ABAJO AL CENTRO (26-nov-2026, lámina 5d): botón negro con el ícono de lista. Es la vía del teclado y del
