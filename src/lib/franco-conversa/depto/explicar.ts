@@ -136,11 +136,9 @@ export function frRiesgo(d: D): string | null {
   const x = d.expl, com = comunaDe(d);
   switch (casoRiesgo(d)) {
     case "pone": return `Que pones ${pesosInforme(d.num.queda!)} todos los meses. El mes que quede vacío pones además el dividendo completo.`;
-    case "caro": {
-      const s = x!.sobreprecio!;
-      const de = `la mediana de los deptos${s.universo ? ` ${s.universo}` : ""}${com ? ` de ${com}` : " de su comuna"}`;
-      return `Que el metro cuadrado está ${miles(Math.round(s.pct))} % más caro que ${de}. Si tienes que vender pronto, puedes recuperar menos de lo que pagaste.`;
-    }
+    // EL 78 % (08-dic-2026, frase de Fabrizio): la cifra compara el precio por m² con la mediana de la comuna en el mismo universo, nunca
+    // con «los parecidos». La frase queda tal cual.
+    case "caro": return `Que está ${miles(Math.round(x!.sobreprecio!.pct))} % sobre lo normal en la comuna, comparando el precio por metro cuadrado. Si tienes que vender pronto, puedes recuperar menos de lo que pagaste.`;
     case "menor": {
       const p = x?.plusvalia;
       if (p && p.comunaPct < p.supuestoPct && com) return `${EXPLICAR_COPY.noVeoRiesgo}. Lo más débil es cuánto sube de valor: el informe supone ${pctFrase(p.supuestoPct)} al año y ${com} viene subiendo ${pctFrase(p.comunaPct)}. Si sube menos, ganas menos el día que vendas; lo que te queda al mes no cambia.`;
