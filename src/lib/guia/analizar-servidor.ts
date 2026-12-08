@@ -121,8 +121,9 @@ export async function cuerpoDelAviso(
     respuestasDeAviso(a, combo.piePct, o.tasa, arriendo.monto, { plazo: combo.plazoAnios, tasaMercado: cfg.tasa }),
     contextoDeSugerencias(arriendo, arr, vta, cfg),
   ) as unknown as AnalisisInput;
+  body.origenAviso = { avisoId: c.avisoId, antiguedad: antiguedad.origen, origenAnalysisId: o.analysisId ?? undefined, ...camposDeEdad(antiguedad) };
   // H (08-dic-2026): sin el enlace a la publicación cuando se prenda (publicacion-portada.ts › COMPRAS_SIN_ENLACE).
-  body.origenAviso = { avisoId: c.avisoId, antiguedad: antiguedad.origen, origenAnalysisId: o.analysisId ?? undefined, ...camposDeEdad(antiguedad), ...(COMPRAS_SIN_ENLACE ? { sinEnlace: true } : {}) };
+  if (COMPRAS_SIN_ENLACE) body.origenAviso.sinEnlace = true;
   return body;
 }
 

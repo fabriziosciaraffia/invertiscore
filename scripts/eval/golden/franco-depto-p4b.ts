@@ -432,7 +432,7 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
       if (!/const sinPortal = sinEnlaceDelInforme\((inputDataRaw|data\.input_data)\) \|\| await sinEnlaceAlPortal\(/.test(sinComentarios(leer(f)))) F(`16 · ${f} no esconde «Mandármelo por correo» en un informe sin enlace`);
     }
     if (!/if \(sinEnlaceDelInforme\(an\.input_data\)\) return NextResponse\.json\(\{ error: "sin_enlace" \}, \{ status: 403 \}\);/.test(sinComentarios(leer("src/app/api/lo-que-sigue/quiero-verlo/route.ts")))) F("16 · la ruta de «Mandármelo por correo» manda el enlace de un informe comprado sin él");
-    if (!/\.\.\.\(COMPRAS_SIN_ENLACE \? \{ sinEnlace: true \} : \{\}\)/.test(sinComentarios(leer("src/lib/guia/analizar-servidor.ts")))) F("16 · la compra de un depto del mapa no lleva la marca sin enlace (cuando se prende)");
+    if (!/if \(COMPRAS_SIN_ENLACE\) body\.origenAviso\.sinEnlace = true;/.test(sinComentarios(leer("src/lib/guia/analizar-servidor.ts")))) F("16 · la compra de un depto del mapa no lleva la marca sin enlace (cuando se prende)");
     // No se promete lo que no se entrega: con la marca prendida, ningún texto puede seguir prometiendo el enlace.
     const promete = [AVISO_ANALIZAR.incluye.fuerte, REGISTRO_COPY.cuerpoDepto.fuerte].some((t) => /enlace a la publicaci/.test(t));
     if (COMPRAS_SIN_ENLACE && promete) F("16 · la compra sale sin enlace y los textos todavía lo prometen (el reclamo del 26-oct-2026)");

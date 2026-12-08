@@ -23,10 +23,10 @@ async function datosOsm(): Promise<LugaresOsm> {
  *  dice uno solo). Solo lee: si el aviso no tiene su lugar guardado, lo calcula sin guardarlo. null sin coordenadas. */
 export async function cercaDeAviso(admin: SupabaseClient, id: string): Promise<{ metro: { nombre: string; m: number } | null; barrio: string | null; avenida: string | null } | null> {
   const [punto, guardado] = await Promise.all([
-    admin.from("scraped_properties").select("lat, lng").eq("id", id).maybeSingle(),
+    admin.from("scraped_properties").select("lat, lng").eq("id", id).order("id").limit(1),
     admin.from("aviso_lugar").select("barrio, avenida").eq("aviso_id", id).maybeSingle(),
   ]);
-  const p = punto.data as { lat: number | null; lng: number | null } | null;
+  const p = (punto.data?.[0] ?? null) as { lat: number | null; lng: number | null } | null;
   if (!p || p.lat == null || p.lng == null) return null;
   const lat = Number(p.lat), lng = Number(p.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;

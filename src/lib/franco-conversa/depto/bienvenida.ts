@@ -5,6 +5,8 @@
 // lo importan el servidor (responder.ts) y la hoja (BarraDepto.tsx). Lo fija el tier FRANCO-DEPTO.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { nombreVeredicto } from "./nombre-veredicto";
+import { esVeredicto } from "@/lib/veredicto-etiqueta";
 export const BIENVENIDA_COPY = {
   /** Abrió el informe y no firmó. */
   abierto: "Puedo explicarte este informe, simular cambios en el pie, el plazo o el precio, y compararlo con otros deptos.",
@@ -52,13 +54,12 @@ export const SELECTOR_SECCION: Record<SeccionCirculo, string> = {
   final: "#la-zona",
 };
 
-const VEREDICTO_FRASE: Record<string, string> = { COMPRAR: "Comprar", "AJUSTA SUPUESTOS": "Ajusta supuestos", "BUSCAR OTRA": "Buscar otra" };
 
 /** La frase con que el círculo se extiende y la pregunta que queda hecha al tocarla. */
 export function fraseCirculo(s: SeccionCirculo, veredicto: string | null): { frase: string; pregunta: string } | null {
   if (s === "pesa") {
-    if (!veredicto || !VEREDICTO_FRASE[veredicto]) return null;
-    return { frase: `¿Te explico por qué dice ${VEREDICTO_FRASE[veredicto]}?`, pregunta: `¿Por qué dice ${veredicto}?` };
+    if (!esVeredicto(veredicto)) return null;
+    return { frase: `¿Te explico por qué dice ${nombreVeredicto(veredicto)}?`, pregunta: `¿Por qué dice ${veredicto}?` };
   }
   if (s === "flujo") return { frase: "¿Probamos con otro pie o plazo?", pregunta: "¿Y si pongo más pie?" };
   return { frase: "¿Lo comparo con parecidos?", pregunta: BIENVENIDA_COPY.comparar };

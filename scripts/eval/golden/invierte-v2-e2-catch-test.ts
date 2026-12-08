@@ -862,8 +862,10 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
         if (!/from\(["']scraped_properties["']\)\s*\.select\("[^"]*\burl\b/.test(c) && !/\.select\("id, comuna, lat, lng, superficie_m2, dormitorios, banos, condicion, direccion, fecha_entrega, url,/.test(c)) continue;
         if (!SOLO_FICHA.has(f) && !/sinEnlaceAlPortal\(/.test(c)) F(`11g · ${f} lee el enlace de la publicación sin pasar por sinEnlaceAlPortal ni estar en la lista`);
       }
-      if (!/const sinPortal = await sinEnlaceAlPortal\(createServiceClient\(\), user\?\.id\);\s*const publicacion = sinPortal \? null :/.test(ltr)) F("11g · el informe de renta larga muestra el enlace a quien firmó");
-      if (!/const sinPortal = await sinEnlaceAlPortal\(createServiceClient\(\), user\?\.id\);\s*const publicacion = sinPortal \? null :/.test(codigo("src/app/analisis/renta-corta/[id]/informe-str.tsx"))) F("11g · el informe de renta corta muestra el enlace a quien firmó");
+      // ⚠ ACTA (08-dic-2026, rediseño H de Franco en el depto): un informe comprado sin el enlace (publicacion-portada.ts › sinEnlaceDelInforme)
+      // también apaga el enlace y «Mandármelo por correo»; se suma ANTES de la regla de quien firmó, que sigue intacta.
+      if (!/const sinPortal = (?:sinEnlaceDelInforme\(inputDataRaw\) \|\| )?await sinEnlaceAlPortal\(createServiceClient\(\), user\?\.id\);\s*const publicacion = sinPortal \? null :/.test(ltr)) F("11g · el informe de renta larga muestra el enlace a quien firmó");
+      if (!/const sinPortal = (?:sinEnlaceDelInforme\(data\.input_data\) \|\| )?await sinEnlaceAlPortal\(createServiceClient\(\), user\?\.id\);\s*const publicacion = sinPortal \? null :/.test(codigo("src/app/analisis/renta-corta/[id]/informe-str.tsx"))) F("11g · el informe de renta corta muestra el enlace a quien firmó");
       if (!/\{esDueno && !invierte && !sinPortal && \(/.test(codigo("src/components/guia/InformeDeAviso.tsx"))) F("11g · «Mandármelo por correo» (el enlace por correo) se ofrece a quien firmó");
       for (const f of ["src/app/analisis/[id]/results-client.tsx", "src/app/analisis/renta-corta/[id]/results-client.tsx"]) if (!/publicacion=\{publicacion\} sinPortal=\{sinPortal\} \/>/.test(codigo(f))) F(`11g · ${f} no le pasa sinPortal a InformeDeAviso`);
       if (!/publicacion = \(await sinEnlaceAlPortal\(admin, user\.id\)\) \? null : ficha\.url;/.test(codigo("src/app/api/semanal/analizar-str/route.ts"))) F("11g · el pop-up «no da» de renta corta muestra el enlace a quien firmó");

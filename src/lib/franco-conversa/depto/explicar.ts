@@ -17,6 +17,8 @@ import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { SOBREPRECIO_GATE_UMBRAL_PCT } from "@/lib/sobreprecio-hallazgo";
 import { pesosInforme, type DeptoAbierto } from "./depto-abierto";
 import { OFERTAR_COPY } from "./ofertar";
+import { nombreVeredicto as nombreDelArchivo } from "./nombre-veredicto";
+import { esVeredicto } from "@/lib/veredicto-etiqueta";
 
 /** El umbral del riesgo menor (ver arriba). */
 export const RIESGO_MENOR = { sobreprecioPct: SOBREPRECIO_GATE_UMBRAL_PCT, quedaMinima: 0 } as const;
@@ -24,7 +26,7 @@ export const RIESGO_MENOR = { sobreprecioPct: SOBREPRECIO_GATE_UMBRAL_PCT, queda
 /** «6,9 %» (desde «6,9%» o «6,9 %», o un número). */
 export const pctFrase = (x: string | number): string => (typeof x === "number" ? `${x.toFixed(1).replace(".", ",")} %` : x.replace(/\s?%$/, " %"));
 const pctEntero = (n: number) => (Number.isInteger(n) ? `${n} %` : pctFrase(n));
-const nombreVeredicto = (v: string) => (v === "COMPRAR" ? "Comprar" : v === "AJUSTA SUPUESTOS" ? "Ajusta supuestos" : v === "BUSCAR OTRA" ? "Buscar otra" : v);
+const nombreVeredicto = (v: string) => (esVeredicto(v) ? nombreDelArchivo(v) : v);
 
 export const EXPLICAR_COPY = {
   subeMenosSug: "¿Y si sube menos, cuánto cambia?",

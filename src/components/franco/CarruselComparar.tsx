@@ -10,8 +10,9 @@ import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { CMP_COPY } from "@/lib/franco-conversa/depto/comparar";
 import type { Opcion } from "@/lib/franco-conversa/base/estado";
 import type { VeredictoImagen } from "@/lib/explorar/calle";
+import { nombreVeredicto } from "@/lib/franco-conversa/depto/nombre-veredicto";
+import { esVeredicto } from "@/lib/veredicto-etiqueta";
 
-const VEREDICTO_TEXTO: Record<string, string> = { COMPRAR: "Comprar", "AJUSTA SUPUESTOS": "Ajusta supuestos", "BUSCAR OTRA": "Buscar otra" };
 const VEREDICTO_PIN: Record<string, VeredictoImagen> = { COMPRAR: "comprar", "AJUSTA SUPUESTOS": "ajustar", "BUSCAR OTRA": "no" };
 
 export function CarruselComparar({ opciones, otro, mapa, enviando, alElegir }: {
@@ -23,7 +24,7 @@ export function CarruselComparar({ opciones, otro, mapa, enviando, alElegir }: {
     <div className="fd-carrusel" data-franco-depto="carrusel" role="list">
       {opciones.map((o) => {
         const t = o.tarjeta!;
-        const v = t.veredicto ? VEREDICTO_TEXTO[t.veredicto] ?? null : null;
+        const v = esVeredicto(t.veredicto) ? nombreVeredicto(t.veredicto) : null;
         return (
           <div key={o.id} className="fd-tcar" role="listitem" data-franco-depto="tarjeta-carrusel">
             {t.avisoId ? <ImagenDepto avisoId={t.avisoId} tipo={tipos[t.avisoId]} clase="fd-tcar-img" carga="lazy" veredicto={t.veredicto ? VEREDICTO_PIN[t.veredicto] ?? "comprar" : "comprar"} /> : <div className="fd-tcar-img" aria-hidden="true" />}
