@@ -22,7 +22,7 @@ import { metroCercano } from "@/lib/explorar/lugar";
 import { cuota, piePctDe, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
 import { rangoCoherente, type Comando, type FiltroZona } from "./comandos";
 import { clasificar, type Clasificacion, type CriterioTres, type TemaDepto } from "./clasificar";
-import { clasificacionDeFicha } from "./lectura";
+import { clasificacionDeFicha, PIDE_EN_FRASE } from "./lectura";
 import type { Ficha } from "./ficha";
 import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma, type MotivoHojaCuenta } from "./estado";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./puertas";
@@ -30,7 +30,7 @@ import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type
 import { SUPUESTO_TEXTO } from "./supuestos";
 import { claveSugerencia, esSugerencia, sugerenciasDe, type EstadoSugerencias } from "./sugerencias";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
-import { alternativa, buscarLugar, cercanas, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, normal, cercanas, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
 
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
@@ -67,7 +67,7 @@ export class B {
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado"]);
+const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -1320,6 +1320,8 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     abrir(e, b, null);
     if (e.tope) { b.di(e.tope.tipo === "estimado" ? "tarjeta_estimado" : "tarjeta_afinado", datosTarjeta(e.tope)); b.acciones.push({ tipo: "tarjeta_tope", tope: e.tope.tipo, uf: e.tope.uf, supuestos: e.tope.supuestos.map((s) => SUPUESTO_TEXTO[s]) }); }
     pasoLibre(e, b, ctx, !!e.tope);
+    // Sin tope, si lo único que sale es la pregunta que ya estaba (prioridad cero, 09-dic-2026): dice para qué la necesita.
+    if (!e.tope && b.partes.every((x) => x.p === "guion" || x.p.startsWith("pedir_"))) b.partes.unshift({ p: "tope_falta", d: {} } as Parte);
     return;
   }
   // R5 · pidió ver un lugar o un filtro.
@@ -1377,6 +1379,9 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     if (pa) { retomar(e, b, ctx, pa); if (terminaEnPaso(b)) return; }
     if (e.infoSeguidas >= 2) { puntoMuerto(e, b, ctx, false); if (terminaEnPaso(b)) return; }
   }
+  // NUNCA SOLO LA PREGUNTA (prioridad cero del recorrido, 09-dic-2026): una frase que el código no atendió no se contesta repitiendo la
+  // pregunta del guion como si nada; Franco dice que no la entendió (o qué sabe hacer, si era un pedido) y la pregunta sigue.
+  if (e.modo === "guion" && !b.partes.length && !huboDatos) b.di("no_entendi", { pide: PIDE_EN_FRASE.test(normal(texto)) });
   if (e.modo === "guion") pasoGuion(e, b, ctx); else pasoLibre(e, b, ctx, cambioTope);
 }
 
@@ -1551,7 +1556,7 @@ function unaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B, trasDuda = 
   const recien = pa?.tipo === "dato" && e0.preguntoEn?.clave === pa.clave && e0.preguntoEn.turno === e0.turno;
   // Tras un dato fuera de turno («Anoto $25.000.000 como pie», 06-dic-2026) la pregunta pendiente sí se repite: si no, queda el acuse solo.
   if (!trasDuda && recien && pa0?.tipo === "dato" && pa?.tipo === "dato" && pa0.clave === pa.clave && ultima && !b.partes.some((x) => x.p === "duda" || x.p === "acuse_fuera_turno") && (b.opciones.length > 0 || b.campo != null)
-    && (ultima.p === "guion" || ultima.p === "pedir_renta" || ultima.p === "pedir_pie" || ultima.p === "pedir_edad" || ultima.p === "pedir_deudas") && b.partes.length > 1) { b.partes.pop(); b.partes = b.partes.filter((x) => x.p !== "intro_dos_datos"); }
+    && (ultima.p === "guion" || ultima.p === "pedir_renta" || ultima.p === "pedir_pie" || ultima.p === "pedir_edad" || ultima.p === "pedir_deudas") && b.partes.some((x) => x !== ultima && x.p !== "intro_dos_datos")) { b.partes.pop(); b.partes = b.partes.filter((x) => x.p !== "intro_dos_datos"); }
 }
 
 /** Lo que Franco dijo en los últimos turnos (`decidir` lo guarda al final de cada turno). */

@@ -330,6 +330,11 @@ export const PLANTILLAS = {
   // Lo que descuenta el flujo al mes del motor (`calcFlujoDesglose`, con las respuestas de `respuestasDeAviso`): sin administración.
   tema_gastos: p(false, () => "Lo que te queda al mes ya descuenta la cuota del crédito, las contribuciones, la mantención, un 5 % del año con el depto vacío (con sus gastos comunes) y el corretaje y los arreglos cuando cambia el arrendatario. No descuenta administración: supone que lo arriendas tú."),
   capacidades: p(true, () => CAPACIDADES),
+  /** «¿Hasta cuánto me alcanza?» con la pregunta del tope pendiente (prioridad cero, 09-dic-2026): para qué la necesita. */
+  tope_falta: p(true, () => "Para decirte hasta cuánto te alcanza necesito que me respondas eso primero.", () => "Con esa respuesta te digo hasta cuánto te alcanza."),
+  /** Lo que el código no atendió en medio del guion (prioridad cero, 09-dic-2026): nunca se contesta solo con la pregunta pendiente. */
+  no_entendi: p(false, (d) => (d.pide ? "Eso todavía no lo hago desde acá. Puedo mostrarte deptos cerca de un metro o en una comuna, filtrarlos por precio o dormitorios, o elegirte 3." : "No te entendí bien."),
+    (d) => (d.pide ? "Eso no lo sé hacer todavía. Te busco deptos cerca de un metro o en una comuna, los filtro por precio o dormitorios, o te elijo 3." : "No alcancé a entenderte.")),
   tema_conviene: p(false, () => "Que un depto convenga quiere decir que le doy Comprar con pie 20 % y crédito a 30 años: su nota de 1 a 100 llega a 70, o el arriendo lo paga solo sin estar caro para su zona. Y en ningún caso tiene señales graves, como perder mucha plata todos los meses."),
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
   /** Al mostrar una zona sin tope (06-dic-2026, decisión de Fabrizio). */

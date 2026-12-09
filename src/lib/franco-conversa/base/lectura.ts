@@ -18,11 +18,16 @@ const enRango = (k: keyof typeof RANGO, v: number) => v >= RANGO[k][0] && v <= R
 const mismos = (a?: number[], b?: number[] | null) => JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort());
 
 /** Un porqué o un juicio sobre un depto que la frase nombra («¿por qué vale tanto?», «¿cuál es el truco?», «¿es caro?»). */
+/** La frase PIDE un lugar o unos dormitorios (prioridad cero del recorrido, 09-dic-2026): solo entonces lo que leyeron las reglas suma
+ *  aunque la ficha no lo traiga. «Trabajo en Providencia» no mueve el mapa; «muéstrame en metro Los Leones» sí. */
+export const PIDE_EN_FRASE = /\b(muestra|muestrame|muestreme|mostrar|mostrame|ensena|ensename|busca|buscame|buscar|buscamos|ver|veo|verlos|quiero|dame|cerca|metro|estacion|hay)\b/;
 const PREGUNTA_SOBRE_UNO = /\b(por ?q(ue)?|x ?q|como se|caro|barat[oa]|truco|vale (tanto|la pena)|malo|conviene|q(ue)? onda)\b/;
 export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoConversacion, uf: number, texto: string): Clasificacion {
   // Escribió tal cual una de las opciones en pantalla: eso es un toque, y lo resuelven las reglas.
   if (reglas.opcion) return reglas;
   const c: Clasificacion = { ...reglas, datos: {} };
+  // El filtro es una copia: borrarle el techo a la ficha no se lo borra a las reglas (el bloque del mínimo y el máximo las lee abajo).
+  if (reglas.filtro) c.filtro = { ...reglas.filtro };
   delete c.confirmar; delete c.eco; delete c.corrige; delete c.ambiguo;
 
   // LOS DATOS: los que la ficha afirma, y nada más (la ficha manda sobre lo que las reglas creyeron ver).
@@ -94,6 +99,8 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
       const bl = buscarLugar(f.lugar);
       if (bl?.lugar) c.lugar = bl.lugar;
       else if (bl?.motivo === "fuera" || bl?.motivo === "otra_ciudad") c.lugarFuera = { nombre: bl.nombre!, motivo: bl.motivo };
+      // «Moneda» en la ficha y La Moneda en las reglas (la frase dice «metro moneda»): es la estación, no un barrio que no ubica.
+      else if (reglas.lugar) { c.lugar = reglas.lugar; if (reglas.otroLugar) c.otroLugar = reglas.otroLugar; }
       else { const b = buscarBarrio(f.lugar) ?? buscarBarrio(`barrio ${f.lugar}`); if (b) c.barrio = b; }
     }
     // «Santiago» en la ficha (punto 5): la comuna solo si la frase lo dice; toda la ciudad sale de la zona y lo suelto se pregunta.
@@ -101,11 +108,18 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
     if (stgo === "ciudad") { delete c.lugar; c.salirZona = true; }
     else if (stgo === "duda") { delete c.lugar; c.santiagoDuda = true; }
     if (c.lugar && actual && c.lugar.nombre === actual && !reglas.lugar) delete c.lugar;
+  } else if (PIDE_EN_FRASE.test(normal(texto))) {
+    // SIN LUGAR EN LA FICHA (prioridad cero, 09-dic-2026): con «¿Cómo recibes tus ingresos?» pendiente, el lector a veces no anota el lugar
+    // de «muéstrame en metro Los Leones» y el código repetía la pregunta. Si la frase pide y las reglas leyeron el lugar en ella, vale.
+    if (reglas.lugar && reglas.lugar.nombre !== actual) { c.lugar = reglas.lugar; if (reglas.otroLugar) c.otroLugar = reglas.otroLugar; }
+    else if (reglas.lugarFuera) c.lugarFuera = reglas.lugarFuera;
   }
   // «¿Por qué me sale 0?» sobre el lugar que ya mira (clasificar › T_CERO): el código lo contesta con ese lugar, aunque la ficha no lo nombre.
   if (reglas.preguntaZona === "cuantos" && !c.lugar && reglas.lugar && actual === reglas.lugar.nombre) c.lugar = reglas.lugar;
   // LOS DORMITORIOS: los que pide; los que ya están filtrados no se vuelven a aplicar.
-  if (f.dormitorios && !mismos(f.dormitorios, e.mirando.filtro.dormitorios)) c.filtro = { ...(c.filtro ?? {}), dormitorios: f.dormitorios };
+  // Sin dormitorios en la ficha, los que las reglas leyeron en una frase que pide (prioridad cero, igual que el lugar).
+  const dorm = f.dormitorios ?? (PIDE_EN_FRASE.test(normal(texto)) ? reglas.filtro?.dormitorios ?? null : null);
+  if (dorm && !mismos(dorm, e.mirando.filtro.dormitorios)) c.filtro = { ...(c.filtro ?? {}), dormitorios: dorm };
   else if (c.filtro) delete c.filtro.dormitorios;
   if (c.filtro && !Object.keys(c.filtro).filter((k) => (c.filtro as Record<string, unknown>)[k] != null).length) delete c.filtro;
 

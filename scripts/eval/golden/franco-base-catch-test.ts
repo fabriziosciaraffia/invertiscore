@@ -51,6 +51,7 @@ import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_F
 import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LARGO, recorteDuda, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { clasificar, leerRangoPrecio, TRES_RINDE } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
+import { matrizGuion } from "./franco-base-matriz";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { ESQUEMA_FICHA, MODELO_LECTOR, REGLAS_LECTOR, paramsLector } from "../../../src/lib/franco-conversa/base/prompt-lector";
 import { lineaMostrar, validarComando } from "../../../src/lib/franco-conversa/base/comandos";
@@ -2069,6 +2070,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         for (const r of rs.slice(iNo + 1)) if (!r.decision.nada || r.decision.opciones.some((o) => PUERTA.test(o.id))) F(`§20 · tras «${pasos[iNo].slice(5)}», el reloj vuelve a ofrecer algo (${ps20(r).join("+")})`);
       }
     }
+
+    // ── §30 · la matriz de pedidos en cada paso del guion (prioridad cero del recorrido, 09-dic-2026; franco-base-matriz.ts) ──
+    for (const m of matrizGuion(ctx)) F(m);
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }

@@ -116,6 +116,8 @@ export function buscarBarrio(texto: string): { barrio: string; estacion: Lugar |
   return d ? { desconocido: d[1].trim().split(" ").map((w) => (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ") } : null;
 }
 
+/** El artículo con que empieza el nombre de una estación (La Moneda, Los Leones, El Golf, Lo Vial). */
+const ARTICULO = /^(la|las|los|el|lo) /;
 const lugarEstacion = (e: EstacionAgrupada): Lugar => ({ tipo: "estacion", nombre: e.nombre, lat: e.lat, lng: e.lng, operando: e.operando });
 const lugarComuna = (c: { n: string; e: [number, number] }): Lugar => ({ tipo: "comuna", nombre: c.n, lat: c.e[0], lng: c.e[1] });
 
@@ -137,6 +139,11 @@ export function buscarLugar(texto: string): BusquedaLugar | null {
   }
   if (comuna) return { lugar: lugarComuna(comuna) };
   if (estacion) return { lugar: lugarEstacion(estacion) };
+  // SIN EL ARTÍCULO (09-dic-2026, prioridad cero del recorrido): «metro Moneda» es La Moneda y «metro leones» es Los Leones. Sin artículo
+  // el nombre solo vale detrás de «metro» o «estación» («con vista al bosque» no es El Bosque); entre dos que calzan, la que opera.
+  const corta = ESTACIONES.filter((e) => ARTICULO.test(normal(e.nombre)) && new RegExp(`(^|[^a-z0-9])(metro|estacion)( de| del)? ${escapar(normal(e.nombre).replace(ARTICULO, ""))}($|[^a-z0-9])`).test(q))
+    .sort((a, b) => Number(b.operando) - Number(a.operando) || a.nombre.length - b.nombre.length)[0];
+  if (corta) return { lugar: lugarEstacion(corta) };
   const fuera = COMUNAS_FUERA.find((c) => contiene(q, normal(c)));
   if (fuera) return { motivo: "fuera", nombre: fuera };
   const ciudad = CIUDADES_FUERA.find((c) => contiene(q, normal(c)));
