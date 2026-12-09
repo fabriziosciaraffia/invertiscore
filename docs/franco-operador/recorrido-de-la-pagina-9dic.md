@@ -55,3 +55,12 @@ Franco concluye cuál de dos deptos conviene más; pedir deudas y, más adelante
   3. Al tocar otro depto, su botón principal es «Comparar con este» («Ver este depto» pasa a secundario) y lleva directo a la comparación. La franja dice «Comparando con el de …».
 - Dentro de la comparación, «Agregar otro depto» suma un tercero de la misma forma (máximo tres). «Quitar» sigue en cada columna.
 - Salir con la X, cambiar de modalidad o cerrar la comparación con «Volver al mapa» termina el modo y limpia la selección.
+
+## La comparación y Franco se ven entre sí (9-dic, 14:20, tras la tercera prueba de Fabrizio)
+Fabrizio: «El comparar no queda en el chat, queda en una página exclusiva y se pierde si la cierro, no puedo preguntarle en el chat de eso.»
+- Toda comparación hecha en la página queda guardada en la conversación de Franco del mapa: un bloque con la misma tabla y la misma frase, y un botón «Abrir la comparación» que la vuelve a mostrar. Al revés igual: una comparación pedida en el chat abre la misma vista.
+- «Volver al mapa» cierra la vista y termina el modo, pero la comparación no se pierde: sigue en la conversación.
+- Franco sabe qué se está comparando (lo que era la tanda 4, adelantado para el nivel 1): con la comparación abierta, al tocar el círculo la conversación trae esa comparación al final y sugiere «¿Cuál me conviene?» y «¿Y el más barato?». «Cuál», «ese», «el otro», «el más barato», «el que rinde más» se responden por código con las cifras a la vista. Nunca «no puedo decir nada».
+- Pedir comparar por el chat: a «quiero comparar deptos», Franco responde «Toca el primer depto en el mapa.» y deja el mapa en modo comparar. Si nombra los deptos y se pueden resolver (por metro, calle o precio entre los que están a la vista o en la conversación), abre la comparación directo.
+- Franco deja el guion cuando le piden otra cosa: atiende el pedido y retoma su pregunta después, una sola vez. Nunca repite la pregunta pendiente como respuesta.
+- En el mapa, la conversación lee el perfil guardado: a quien ya tiene perfil no le pregunta de nuevo si es su primera inversión ni cómo recibe sus ingresos.
