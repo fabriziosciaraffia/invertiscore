@@ -116,6 +116,24 @@ revisiones de informes comprados que quedaron para el día siguiente por el tope
     se aparta. Detrás del modo lista.
 13. **La foto del informe** (`invierte-v2.css` › `.fr-informe-fotos`): en el computador, 450 × 300 (antes llegaba a 640 px de ancho y
     las flechas quedaban fuera de la foto). Solo se ve en los informes con fotos (punto 10).
+14. **La pasada de Claude sobre a1815666 (09-dic-2026).** Detrás del modo lista: ir al mapa y pedir parecidos por código (sin el modelo),
+    los parecidos sin repetir (`parecidosVistos` en el estado, validado en `conversar.ts`), el botón del mapa en lo que escribe el modelo
+    (`conBotonDelMapa`), el mapa eligiendo centrado en el depto con su pin «Tu depto» y el filtro de sus dormitorios (no toca la dirección
+    ni los filtros guardados), «Volver al de X» fijo en la cabecera de la hoja, lo que se escribe mientras elige lo contesta el depto de
+    origen (antes el guion del mapa, que pedía el líquido a quien ya tenía perfil), y el nombre del depto con la calle o el metro.
+    **⚠ Fuera del modo lista** (lo ve todo el que usa el mapa o compra):
+    - **El mapa en renta corta** dice el estado de renta corta: los informes salen de `semanal_str_analisis` (`informesStrDeExplorar`,
+      solo lectura, se suma a `cuentaPortal`). Antes, un depto comprado en renta larga salía con «Ya lo tienes» también en renta corta.
+    - **«Rinde X % al año»** en vez de «Cap rate bruto» en la tarjeta del mapa, su panel de filtros, «¿Cómo se calcula?», la hoja de
+      registro, Mi perfil, la comparación de guardados del dashboard y los parecidos de Invierte. El informe conserva el término de mercado.
+    - **Textos aprobados**: «No sabemos la antigüedad; Franco supuso 25 años.» (todo informe salido de un aviso sin año), «Ver todo lo que
+      Franco notó» (Invierte), «Ubicación aproximada», «Cambios del depto» y «Según quien lo vende» (la página del depto en Invierte) y el
+      preencabezado del correo de cambios, que ahora repite el asunto (o «Cambiaron N deptos que elegiste.»).
+    - **El visor de fotos**: en el computador, las flechas y el contador van sobre la foto (el marco toma su ancho, también vertical).
+    - Lo fija FRANCO-DEPTO §22 (p7), con una mutación en rojo por punto.
+15. **Compras de prueba verificadas (09-dic-2026, hechas por Claude con la cuenta de Fabrizio y su autorización):** renta larga
+    **ac67a922** (San Miguel, Ajustar) y renta corta **58cc1c26** (Santiago, Comprar). Las dos con `sinEnlace`, sin url, con fotos y la
+    revisión, sin enlace externo en la página, y la revisión se reusó sin costo.
 
 ## 5. Cómo se vuelve atrás
 De lo más rápido a lo más lento:
@@ -204,6 +222,16 @@ bfa601a4 test(franco-depto): §19-§21 de la pasada de Claude, la vuelta del map
 fc96d3c1 fix(compras): el semanal sin el import de PUBLICACION_PORTADA que quedó sin uso al sacar el enlace (lint del build)
 (este)   docs(franco-depto): la lista de commits del merge con el arreglo del lint
 ```
+Y los de la pasada de Claude sobre a1815666 (09-dic-2026, tercera tanda; sección 4, puntos 14 y 15):
+```
+3fdd0e33 feat(textos): los textos aprobados de la pasada de Claude, «Rinde X % al año» en vez de «Cap rate bruto» y el visor con flechas sobre la foto
+5b464b0a feat(explorar): los informes de renta corta de la cuenta, para que el mapa en renta corta diga su propio estado
+fa0fbfb9 feat(franco-depto): la pasada de Claude sobre a1815666 — el mapa y los parecidos por código, el mapa eligiendo centrado con «Tu depto», la vuelta fija y el nombre por calle o metro
+8740c5a5 test(franco-depto): §22 de la pasada de Claude sobre a1815666 (una mutación en rojo por punto) y las guardas al día con su acta
+(este)   docs(franco-depto): la matriz de «ir al mapa y pedir parecidos» y el documento de merge al día (compras verificadas)
+```
+**Ojo: `3fdd0e33` y `5b464b0a` cambian cosas fuera del modo lista** (sección 4, punto 14: textos, «Rinde», el visor y el mapa en renta corta).
+
 **Ojo: `26d8b883` y `1b66a815` cambian cosas fuera del modo lista de la asesoría** (sección 4, puntos 7 y 8).
 **Ojo: `aaf77c19` cambia algo fuera del modo lista** (sección 4, punto 10: las compras sin enlace), **`6d598579` trae la migración ya aplicada y el cron `franco-vencer`**, y **`f6d4e0fa` suma trabajo al cron `invierte-vigilar`** (sección 2).
 La corrección de esta lista va en un último commit de documentación, el que queda en la punta de la rama.

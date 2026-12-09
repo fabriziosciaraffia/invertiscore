@@ -79,6 +79,25 @@ abre su conversación de siempre, con lo que Franco recuerda.
 | Mapa | Volver a él | el depto donde quedó | Vuelve al hilo del depto. |
 | Mapa y depto | Escribir al equipo | correo | Sale de la app. |
 
+## Ir al mapa y pedir parecidos (pasada de Claude, 09-dic-2026)
+
+**Reglas generales.** Si Franco nombra otra parte de la página, va con el botón que lleva y trae (`conBotonDelMapa` lo agrega a lo que
+escribe el modelo). Franco nunca dice que no tiene deptos a la vista si el mapa tiene parecidos: esa frase se cambia por la del mapa.
+
+Las formas de pedir, todas por código (las fija FRANCO-DEPTO §22 · 1, `PIDE_MAPA` y `PIDE_PARECIDOS` en `franco-depto-p7.ts`):
+
+| Lo que pide | Formas | Respuesta |
+| --- | --- | --- |
+| Ir al mapa / otro depto | «Quiero elegir otro en el mapa», «llévame al mapa», «Busco otro en el mapa», «¿Puedo ver otros en el mapa?», «Volver al mapa», «elegir otro depto en el mapa», «Muéstrame el mapa» | «Elige otro en el mapa y lo comparamos con este.» + **Elegir otro en el mapa** |
+| Parecidos | «Muéstrame otros parecidos», «¿Hay algo parecido?», «dame más opciones», «Muéstrame deptos similares», «¿Tienes otros como este?», «compáralo con parecidos», «Muéstrame más parecidos» | «Te muestro tres parecidos del mapa.» + el carrusel con tres que no mostró antes + **Elegir otro en el mapa** |
+| Parecidos, sin más | La misma pregunta cuando ya mostró todos los que tiene a mano | «Ya te mostré los parecidos que tengo a mano. Elige otro en el mapa y lo comparamos.» + **Elegir otro en el mapa** |
+| No es ninguno de los dos | «¿En cuánto se arriendan los deptos parecidos?», «¿Cuánto rinde?», «¿Dónde queda?» | Sigue su camino de siempre. |
+
+**El mapa eligiendo.** Abre centrado en el depto, con su pin marcado «Tu depto» y el chip de sus dormitorios (se quita con la ✕; no va
+a la dirección ni a los filtros guardados). «Volver al de X» queda fijo en la cabecera de la hoja, abierta o plegada. Lo que se escribe
+ahí lo contesta la conversación del depto de origen, con su perfil guardado, nunca el guion del mapa. Plegada, la hoja dice «Elige uno
+para compararlo con el de X» (o la respuesta, si preguntó algo). El nombre es la calle o el metro; «tu depto» si coincide.
+
 ## Matriz de la vuelta (08-dic-2026, en local con la cuenta de QA, depto A = informe `e5e34d31…`, San Miguel)
 
 | Caso | Qué se hizo | Resultado |
