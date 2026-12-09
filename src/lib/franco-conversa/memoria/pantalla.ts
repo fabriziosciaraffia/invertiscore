@@ -54,3 +54,5 @@ export function guardadoDeServidor(local: GuardadoConversacion, m: MemoriaServid
     opciones: r.depto && hrefVuelta(r.depto) ? [{ id: OPC_VOLVER_DEPTO, texto: VUELTA_COPY.boton }] : x.opciones };
 }
 
+/** Mientras elige en el mapa para comparar, la hoja abre la conversación del depto sin la frase de retomar del mapa. */
+export const sinRetomar = (m: MemoriaServidor | null): MemoriaServidor | null => (m ? { ...m, retomar: null } : m);

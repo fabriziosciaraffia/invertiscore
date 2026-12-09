@@ -38,7 +38,9 @@ export const GUARDABLES: readonly KindSim[] = ["pie", "plazo", "tasa"];
 
 /** Los cambios acumulados, ya en valores absolutos. */
 export interface CambiosSim {
-  pie?: { uf: number; forma: "uf" | "pesos" } | { pct: number; forma: "pct" };
+  /** `clp` (detalles de F, 08-dic-2026, punto 10): el pie en pesos, si la persona lo dijo en pesos —el mismo monto que muestra la
+   *  simulación—, para que la frase de retomar lo diga en pesos y no en UF. */
+  pie?: { uf: number; forma: "uf" | "pesos"; clp?: number } | { pct: number; forma: "pct" };
   precio?: { uf: number; forma: "uf" | "pct" };
   plazo?: number;
   tasa?: { pct: number; pre: boolean };
@@ -322,7 +324,9 @@ export function aplicarPedido(s: SimDeptoEstado, p: Exclude<PedidoSim, { k: "pie
     case "pie": {
       k = "pie";
       const { uf, pct } = pieDelPedido(p, c, m);
-      c.pie = p.forma === "pct" ? { pct: Math.min(100, pct), forma: "pct" } : { uf, forma: p.forma } /* exacto: en pesos, 10 millones son 10 millones */;
+      c.pie = p.forma === "pct" ? { pct: Math.min(100, pct), forma: "pct" }
+        : p.forma === "pesos" ? { uf, forma: "pesos", clp: Math.round((uf * m.uf) / 1000) * 1000 /* el mismo redondeo que la tarjeta de la simulación */ }
+        : { uf, forma: p.forma } /* exacto: en pesos, 10 millones son 10 millones */;
       break;
     }
     case "precio": {
@@ -442,7 +446,7 @@ export function simValida(x: unknown): SimDeptoEstado | null {
   const cambios: CambiosSim = {};
   const pie = c.pie as Record<string, unknown> | undefined;
   if (pie && pie.forma === "pct" && fin(pie.pct, 0, 100)) cambios.pie = { pct: pie.pct as number, forma: "pct" };
-  else if (pie && (pie.forma === "uf" || pie.forma === "pesos") && fin(pie.uf, 0, 1e5)) cambios.pie = { uf: pie.uf as number, forma: pie.forma };
+  else if (pie && (pie.forma === "uf" || pie.forma === "pesos") && fin(pie.uf, 0, 1e5)) cambios.pie = { uf: pie.uf as number, forma: pie.forma, ...(pie.forma === "pesos" && fin(pie.clp, 0, 1e11) ? { clp: pie.clp as number } : {}) };
   const pr = c.precio as Record<string, unknown> | undefined;
   if (pr && (pr.forma === "uf" || pr.forma === "pct") && fin(pr.uf, 1, 1e5)) cambios.precio = { uf: pr.uf as number, forma: pr.forma };
   if (fin(c.plazo, PLAZO_MIN, PLAZO_MAX)) cambios.plazo = c.plazo as number;

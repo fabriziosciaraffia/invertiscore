@@ -6,6 +6,22 @@
 /** La conversación guardada en la pestaña (conversacion.tsx la usa desde aquí: este módulo no carga la conversación en el mapa). */
 export const CLAVE_CONVERSACION = "franco_conversacion";
 
+/** LO QUE FRANCO RECUERDA DE LA PERSONA EN ESTA PESTAÑA (Franco te lleva y te trae, 08-dic-2026): el estado más reciente, venga del mapa
+ *  o de un depto (cada lugar guarda su hilo aparte: conversacion.tsx › claveAlmacen). Lo leen la firma, el «abrio» y el lugar que se abre. */
+export const CLAVE_ESTADO_FRANCO = "franco_estado";
+export function leerEstadoFranco<E = unknown>(s: Pick<Storage, "getItem"> | null): { estado: E | null; at: number } | null {
+  if (!s) return null;
+  try {
+    const x = JSON.parse(s.getItem(CLAVE_ESTADO_FRANCO) ?? "null") as { estado?: E; at?: unknown } | null;
+    if (x?.estado) return { estado: x.estado, at: typeof x.at === "number" ? x.at : 0 };
+    // Las pestañas de antes de este cambio: la conversación del mapa.
+    const g = JSON.parse(s.getItem(CLAVE_CONVERSACION) ?? "null") as { estado?: E; at?: unknown } | null;
+    return g?.estado ? { estado: g.estado, at: typeof g.at === "number" ? g.at : 0 } : null;
+  } catch {
+    return null;
+  }
+}
+
 export const CLAVE_ABRIO = "franco_abrio";
 type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 
@@ -13,8 +29,7 @@ type Almacen = Pick<Storage, "getItem" | "setItem" | "removeItem"> | null;
 export function anotarAbrio(s: Almacen, id: string): boolean {
   if (!s || !id) return false;
   try {
-    const g = JSON.parse(s.getItem(CLAVE_CONVERSACION) ?? "null") as { estado?: unknown } | null;
-    if (!g?.estado) return false;
+    if (!leerEstadoFranco(s)?.estado) return false;
     s.setItem(CLAVE_ABRIO, JSON.stringify({ id, t: Date.now() }));
     return true;
   } catch {
@@ -46,8 +61,7 @@ export type SumadoAnotado = "si" | "ya" | "fuera" | "maximo" | "otro";
 export function anotarFirmo(s: Almacen, id: string, sumado: SumadoAnotado): boolean {
   if (!s || !id) return false;
   try {
-    const g = JSON.parse(s.getItem(CLAVE_CONVERSACION) ?? "null") as { estado?: unknown } | null;
-    if (!g?.estado) return false;
+    if (!leerEstadoFranco(s)?.estado) return false;
     s.setItem(CLAVE_FIRMO, JSON.stringify({ id, sumado, t: Date.now() }));
     return true;
   } catch {

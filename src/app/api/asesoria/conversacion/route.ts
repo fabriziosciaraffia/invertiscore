@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
-import { leerConversacion, leerHilo } from "@/lib/franco-conversa/memoria/memoria-servidor";
+import { leerConversacion, leerHilo, leerUltimaDeQuien, lugarDeClave, MAPA } from "@/lib/franco-conversa/memoria/memoria-servidor";
 import { debeRetomar, fraseRetomarMapa } from "@/lib/franco-conversa/memoria/recuerdo";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,10 +22,20 @@ export async function GET(request: Request) {
   const acceso = await accesoAsesoriaDe({ dispositivoHash: huella.dispositivo, userId: user?.id ?? null });
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const en = new URL(request.url).searchParams.get("en") ?? "mapa";
+  // FRANCO TE LLEVA Y TE TRAE (08-dic-2026): el hilo es el del lugar (el mapa o ese depto); la clave solo elige entre las conversaciones
+  // de quien pregunta (memoria-servidor.ts › deQuien), así que una clave ajena devuelve nada, nunca la de otro.
+  const lugar = en === "mapa" ? MAPA : lugarDeClave(en);
+  if (!lugar) return NextResponse.json({ error: "lugar" }, { status: 400 });
   const admin = createServiceClient();
-  const conv = await leerConversacion(admin, { userId: user?.id ?? null, disp: huella.dispositivo });
+  const quien = { userId: user?.id ?? null, disp: huella.dispositivo };
+  const [conv, ultima] = await Promise.all([leerConversacion(admin, quien, lugar), leerUltimaDeQuien(admin, quien)]);
   if (!conv) return NextResponse.json({ conversacion: null, retomar: null }, { headers: { "Cache-Control": "no-store" } });
   const hilo = await leerHilo(admin, conv);
-  const retomar = en === "mapa" && debeRetomar(conv.actualizadaAt) ? fraseRetomarMapa(conv.recuerdo.mapa) : null;
+  // Lo que Franco recuerda de la persona viene del lugar donde habló último (el perfil o el tope pueden haber cambiado en un depto).
+  const masNueva = ultima && ultima.id !== conv.id && Date.parse(ultima.actualizadaAt) > Date.parse(conv.actualizadaAt) ? ultima : null;
+  if (hilo && masNueva?.estado) hilo.estado = masNueva.estado;
+  // En el mapa, la frase de retomar sabe si lo último fue en un depto (su conversación es otra).
+  const rm = masNueva?.origen === "depto" && masNueva.recuerdo.mapa?.depto ? { ...conv.recuerdo.mapa, depto: masNueva.recuerdo.mapa.depto, enDepto: true } : conv.recuerdo.mapa;
+  const retomar = lugar.origen === "mapa" && debeRetomar(masNueva?.actualizadaAt ?? conv.actualizadaAt) ? fraseRetomarMapa(rm) : null;
   return NextResponse.json({ conversacion: hilo, retomar }, { headers: { "Cache-Control": "no-store" } });
 }

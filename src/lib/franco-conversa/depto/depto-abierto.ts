@@ -128,6 +128,15 @@ export interface TarjetaPublica {
    *  lleva «Invertir con Franco» (null si no se ofrece: sin acceso, fuera del mapa o ya en Mis deptos). Las pone la ruta. */
   notaVer?: string | null;
   invertir?: string | null;
+  /** LO QUE MUESTRA SU TARJETA DEL MAPA (pasada de Claude, 08-dic-2026, punto 2), para la comparación: nunca más que la tarjeta. Con
+   *  cuenta, el arriendo estimado, lo que rinde (cap rate), lo que queda al mes a 30 años y el veredicto; sin cuenta, solo el veredicto
+   *  (el resto va borroso en la tarjeta). `metro`: el nombre con que se titula su columna. Las pone la ruta (conversar › puertasDe). */
+  cuenta?: boolean;
+  metro?: string | null;
+  arriendo?: number | null;
+  rindePct?: number | null;
+  queda?: number | null;
+  veredicto?: string | null;
 }
 
 // ── FORMATOS (los de la pantalla) ────────────────────────────────────────────

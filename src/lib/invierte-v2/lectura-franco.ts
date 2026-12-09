@@ -95,6 +95,9 @@ export function normalizarNumero(t: string): string | null {
 
 export const LECTURA_COPY = {
   rotulo: "Lo que ve Franco",
+  /** El título de la sección en el informe y en Mis deptos (textos del enlace, aprobado por Fabrizio, 08-dic-2026). El resultado de
+   *  Invierte con Franco conserva «Lo que ve Franco» (`rotulo`). */
+  rotuloDepto: "Lo que Franco notó en el depto",
   alertaRotulo: "Lo que el puntaje no considera",
   // «Revisar» o «Grave» (20-nov-2026, Fabrizio): el chip dice el nivel con su nombre.
   alertaNivel: { revisar: "Revisar", grave: "Grave" } as Record<Exclude<NivelAlerta, "ninguna">, string>,

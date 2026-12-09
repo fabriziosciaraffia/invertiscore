@@ -21,13 +21,13 @@ import { olvidarMenu } from "@/lib/invierte-v2/menu-cliente";
 import { HOJA_FIRMA_COPY as H, URL_FIRMAR_DEPTO, validarFirmaChat, type EstadoFirmaChat, type SumadoChat } from "@/lib/invierte-v2/firma-chat";
 import { perfilDeConversacion, type PerfilConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
-import { CLAVE_CONVERSACION } from "./abrio";
+import { leerEstadoFranco } from "./abrio";
 
 /** LO QUE LA CONVERSACIÓN SABE (06-dic-2026): si el perfil todavía no está guardado, la firma lo guarda con esto en vez de mandar al
  *  perfil de dos pasos. Vive en la pestaña (sessionStorage), como la conversación. */
 export function perfilDeLaPestana(): PerfilConversacion | null {
   try {
-    const g = JSON.parse(window.sessionStorage.getItem(CLAVE_CONVERSACION) ?? "null") as { estado?: EstadoConversacion | null } | null;
+    const g = leerEstadoFranco<EstadoConversacion>(window.sessionStorage);
     return g?.estado ? perfilDeConversacion(g.estado) : null;
   } catch { return null; }
 }

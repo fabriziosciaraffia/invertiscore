@@ -317,7 +317,7 @@ export const PLANTILLAS = {
     d.solo ? `${d.ficha || d.dividendo ? "Está" : `${cap(d.ref)} está`} entre los que se pagan solos: el arriendo cubre el dividendo y los gastos.` : "",
     d.solo ? (d.flujoCuenta === "arriendo" ? "El arriendo y cuánto te sobra los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y cuánto te sobra los ves al crear tu cuenta, es gratis." : "Cuánto te sobra lo ves al crear tu cuenta, es gratis.") :
     d.flujoCuenta === "arriendo" ? "El arriendo y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta ? "Lo que te queda al mes lo ves al crear tu cuenta, es gratis." : "",
-    d.estado ? "El estado lo reviso cuando inviertes con Franco: ahí leo la publicación completa." : "",
+    d.estado ? "El estado lo veo cuando inviertes con Franco: reviso todas sus fotos y lo que dice quien lo vende, y te digo qué mirar en la visita." : "",
     d.razon ? `Lo escogí porque ${d.razon}.` : "",
   ].filter(Boolean).join(" ")),
   tema_comision: p(false, () => "Si inviertes con Franco en un usado, cobro 2 % del precio. En los nuevos varía según la inmobiliaria y no lo pagas tú."),
@@ -338,7 +338,7 @@ export const PLANTILLAS = {
   tres_ya: p(true, () => "Son los 3 de arriba: toca uno para verlo, o pregúntame por cualquiera."),
   tema_firma_costo: p(false, () => "Firmar la orden para invertir con Franco no cuesta nada y no gasta análisis. Si compras, cobro 2 % del precio en un usado."),
   tema_contado: p(false, () => "Por ahora calculo con crédito hipotecario; al contado todavía no. Tomo tu monto como pie, y puedo mostrarte los que convienen hasta el precio que me digas."),
-  tema_estado: p(false, () => "El estado de un depto lo reviso cuando inviertes con Franco: ahí leo la publicación completa."),
+  tema_estado: p(false, () => "El estado lo veo cuando inviertes con Franco: reviso todas sus fotos y lo que dice quien lo vende, y te digo qué mirar en la visita."),
   // UF a pesos con la UF del día (decidir › montosEnPesos): las UF que nombró o las que Franco acaba de decir.
   tema_pesos: p(false, (d) => {
     const ms = (d.montos ?? []) as Array<{ uf: number; clp: number }>;

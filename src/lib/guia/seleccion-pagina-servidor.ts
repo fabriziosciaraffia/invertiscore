@@ -20,7 +20,7 @@ import { clasePinDeItem } from "@/lib/casa/mapa-casa";
 import type { ClasePin } from "@/lib/explorar/colores-pin";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { resumenesDeInformes } from "@/lib/informe-propio-servidor";
-import { sinEnlaceAlPortal } from "@/lib/invierte-v2/portal-servidor";
+import { dondesDeAvisos } from "@/lib/guia/donde-aviso-servidor";
 import {
   condicionesDeAvisos, conCondicion, finanzasDeSeleccion, informesEnRentaCorta, noDanEnRentaCorta, seleccionDeEstaSemana, seleccionPorToken, seleccionViva, type ItemSemanal, type SeleccionPorToken,
 } from "@/lib/guia/semanal-servidor";
@@ -34,7 +34,8 @@ export interface BloquePagina {
   finanzas: { tasa: number | null; uf: number | null; arriendos: Record<string, number> };
   noDan: string[];
   /** El enlace a la publicación de los que no dieron (05-nov-2026): la tarjeta lo muestra junto a «Analizar igual». */
-  publicaciones?: Record<string, string>;
+  /** La calle o el sector y el metro de los que no dieron (08-dic-2026; antes, el enlace a la publicación). */
+  dondes?: Record<string, string>;
   informes: Record<string, string>;
   /** El resumen de cada informe de la persona que muestra la página (05-nov-2026, informe-propio.ts): la tarjeta de un ya
    *  analizado dice su informe, no la noche. Por id de informe. */
@@ -145,11 +146,12 @@ export async function cargarSeleccionPagina(admin: SupabaseClient, user: { id: s
   // LA TARJETA DE UN ANALIZADO DICE SU INFORME (05-nov-2026): el resumen de cada informe de la persona que la página muestra,
   // de los mapas y de los ítems que ya lo traen (lo visto como «analizado»).
   const idsDeInformes = (fs: typeof filas, mapa: Record<string, string>) => [...Object.values(mapa), ...fs.flatMap((f) => [f.item.informeId, f.reemplazo?.informeId])];
-  const [resumenes, publicaciones] = await Promise.all([
+  const comunaDe = (id: string) => filasCortas.flatMap((f) => [f.item, ...(f.reemplazo ? [f.reemplazo] : [])]).find((it) => it.avisoId === id)?.comuna ?? null;
+  const [resumenes, dondes] = await Promise.all([
     resumenesDeInformes(admin, userId, [...idsDeInformes(filas, informesLargos), ...idsDeInformes(filasCortas, informesCortos)]),
-    // «TE MOSTRAMOS LA PUBLICACIÓN IGUAL», también en la tarjeta (05-nov-2026): el enlace de los que no dieron.
-    // Quien firmó la orden de Invierte con Franco no ve el enlace al portal (19-nov-2026, portal-servidor.ts).
-    sinEnlaceAlPortal(admin, userId).then((sin) => (sin ? ({} as Record<string, string>) : publicacionesDeAvisos(admin, noDan))),
+    // LOS QUE NO DIERON, SIN EL ENLACE (textos del enlace, decisión de Fabrizio, 08-dic-2026): la calle o el sector y el metro, como el
+    // pop-up «no da» (donde-aviso-servidor.ts). Antes iba el enlace a la publicación (05-nov-2026).
+    dondesDeAvisos(admin, noDan.slice(0, 100).map((id) => ({ avisoId: id, comuna: comunaDe(id) }))),
   ]);
   const ingresosCortos: Record<string, number> = {};
   for (const f of filasCortas) for (const it of [f.item, ...(f.reemplazo ? [f.reemplazo] : [])]) if (it.ingresoMensual != null && it.ingresoMensual > 0) ingresosCortos[it.avisoId] = it.ingresoMensual;
@@ -165,18 +167,10 @@ export async function cargarSeleccionPagina(admin: SupabaseClient, user: { id: s
     largo: sel.conLargo ? { origenId: sel.origen_analysis_id, combinacion: sel.combinacion, filas: primero(filas), finanzas, noDan: [], informes: informesLargos, resumenes } : null,
     corto: sel.corto ? {
       origenId: sel.corto.origenId, combinacion: sel.corto.combinacion, filas: primero(filasCortas),
-      finanzas: { tasa: finanzasCorto?.tasa ?? null, uf: cfg.uf, arriendos: ingresosCortos }, noDan, publicaciones, informes: informesCortos, resumenes,
+      finanzas: { tasa: finanzasCorto?.tasa ?? null, uf: cfg.uf, arriendos: ingresosCortos }, noDan, dondes, informes: informesCortos, resumenes,
     } : null,
     cortoPrimero: sel.conLargo && sel.corto != null && bloqueDelDestacado(a, filas, filasCortas) === "corto",
   };
 }
 
-/** El enlace a la publicación de cada aviso (scraped_properties.url), para los que no dieron en renta corta. */
-export async function publicacionesDeAvisos(admin: SupabaseClient, ids: string[]): Promise<Record<string, string>> {
-  if (ids.length === 0) return {};
-  // Un lote acotado (CLAUDE.md › PostgREST corta en 1.000): los que no dieron de una selección son a lo más unos pocos.
-  const { data } = await admin.from("scraped_properties").select("id, url").in("id", ids.slice(0, 100)).order("id").limit(100);
-  const out: Record<string, string> = {};
-  for (const r of (data ?? []) as Array<{ id: string; url: string | null }>) if (r.url) out[r.id] = r.url;
-  return out;
-}
+

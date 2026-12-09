@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // LA HOJA DE REGISTRO SOBRE EL MAPA (29-oct-2026, estado D de docs/puerta-b-mockups/6-puerta-e.html, la puerta E). Sube sobre
 // el mapa, en el material de la tríada: «Te regalamos el análisis de este depto.», el depto en una línea, «Crea tu cuenta
-// gratis y recibe el informe completo, con el enlace a la publicación.», primero «Entrar con Google» y después el correo con
+// gratis…» con lo que trae el informe (abierto.ts › REGISTRO_COPY.cuerpoDepto; textos del enlace, 08-dic-2026), primero «Entrar con Google» y después el correo con
 // «Ver este depto» y «Sin contraseña: te mandamos un código.». Sin depto (Avísame, las cifras, pie y plazo) habla del regalo
 // sin línea de depto (abierto.ts › textosHoja).
 // LA MISMA ALTA RÁPIDA DE /deptos (deptos-cliente.tsx): lo elegido se guarda antes del código o de Google (/api/deptos/correo

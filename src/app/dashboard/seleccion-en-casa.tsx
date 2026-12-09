@@ -67,7 +67,7 @@ export function SeleccionEnCasa({ sel, autoAnalizar, primera, invierteV2 = false
       conTitulo={!sel.largo || sel.cortoPrimero}
       cierre={!sel.cortoPrimero}
       noDan={sel.corto.noDan}
-      publicaciones={sel.corto.publicaciones}
+      dondes={sel.corto.dondes}
       informes={sel.corto.informes}
       resumenes={sel.corto.resumenes}
     />

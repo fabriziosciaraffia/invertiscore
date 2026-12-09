@@ -418,7 +418,8 @@
 .wz-modal-compacto .av-tarjeta { padding: 10px 12px; gap: 2px; }
 .wz-modal-compacto .av-nombre { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wz-modal-compacto .av-linea { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wz-modal-compacto .av-incluye { font-size: 12.5px; padding-top: 6px; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Textos del enlace (08-dic-2026): la línea dice lo que trae el informe y se lee entera (dos líneas en el teléfono), sin puntos suspensivos. */
+.wz-modal-compacto .av-incluye { font-size: 12.5px; padding-top: 6px; margin-top: 4px; }
 /* Con la imagen a la izquierda (30-oct-2026) la tarjeta gris queda angosta y a 390 px sus líneas no caben en una: se envuelven
    en vez de cortarse (QA en WebKit 390: «flujo +$223.966 t…», «el enlace a la pu…»). Lo que no cambia de la regla del 24-oct
    es que ninguna línea se corta y que el pop-up cabe en 390 × 740 sin scroll (sonda popups-alto-webkit-sonda.ts). */

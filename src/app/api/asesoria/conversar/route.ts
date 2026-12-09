@@ -22,7 +22,7 @@ import { huellaPerfil, perfilDeConversacion } from "@/lib/franco-conversa/base/p
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
-import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
+import { pinFueraDelUniverso, datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
 import { claveSaludo, decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
@@ -36,7 +36,8 @@ import type { TarjetaPublica } from "@/lib/franco-conversa/depto/depto-abierto";
 import { avisoDeTarjeta, CMP_COPY, elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, pideParecidos, refiereAlPar, tarjetaCarrusel, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
 import { metroCercano } from "@/lib/explorar/lugar";
-import { leerConversacion, guardarTurno, type Quien } from "@/lib/franco-conversa/memoria/memoria-servidor";
+import { capRatePct } from "@/lib/explorar/explorar";
+import { leerConversacion, guardarTurno, lugarDeClave, MAPA, type ConversacionGuardada, type Lugar, type Quien } from "@/lib/franco-conversa/memoria/memoria-servidor";
 import { debeRetomar, recuerdoTras } from "@/lib/franco-conversa/memoria/recuerdo";
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
 import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
@@ -80,7 +81,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown; comparar?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown; comparar?: unknown; conv?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -96,17 +97,25 @@ export async function POST(request: Request) {
   // dispositivo), leída al empezar. Cada respuesta se guarda en segundo plano (`listo`), con todo pasado por sinDatos
   // (memoria/recuerdo.ts › filasDelTurno). En un depto, si volvió después de 6 horas, el recuerdo de ese depto llega a la bienvenida.
   const quien: Quien = { userId: user?.id ?? null, disp: huella.dispositivo };
-  const convP = leerConversacion(admin, quien);
+  // FRANCO TE LLEVA Y TE TRAE (08-dic-2026): cada lugar tiene su conversación —el mapa la suya, cada depto la suya—. El turno se guarda en
+  // la del lugar: un depto abierto y verificado (abajo), o el mapa; y, en el mapa, la del depto que mandó a elegir otro (`conv`, la clave
+  // del depto), solo si esa conversación ya es de quien pregunta: la clave elige entre las suyas, nunca abre la de otro.
+  const convs = new Map<string, Promise<ConversacionGuardada | null>>();
+  const convDe = (l: Lugar) => { const k = l.origen === "mapa" ? "mapa" : `${l.tipo}:${l.id}`; let x = convs.get(k); if (!x) { x = leerConversacion(admin, quien, l); convs.set(k, x); } return x; };
+  let lugar: Lugar = MAPA;
+  const lugarElegir = b.depto === undefined && typeof b.conv === "string" ? lugarDeClave(b.conv) : null;
+  void convDe(lugarElegir ?? MAPA);
+  if (lugarElegir && (await convDe(lugarElegir))) lugar = lugarElegir;
   const esPruebaP: Promise<boolean> = user ? Promise.resolve(supabase.rpc("es_test_account")).then((x) => x.data === true, () => false) : Promise.resolve(false);
   let costoTurno = 0, conModelo = false;
   const anotar = (f: Parameters<typeof anotarPregunta>[1]) => { costoTurno += Number(f.costo_usd ?? 0) || 0; if (f.paso === "conversar") conModelo = true; return anotarPregunta(admin, f); };
   let deptoTurno: { clave: string; claveEstado: string; nombre: string; veredicto: string | null } | null = null;
   const listo = (body: RespuestaConversar) => {
     waitUntil((async () => {
-      const conv = await convP;
+      const conv = await convDe(lugar);
       const salida = { mensajes: body.mensajes, opciones: body.opciones, sugerencias: body.sugerencias ?? [], campo: body.campo, enlaces: body.enlaces ?? [], enDepto: deptoTurno?.claveEstado ?? null, nada: body.nada };
       const recuerdo = recuerdoTras(conv?.recuerdo ?? { v: 1 }, { estado: body.estado, ev, mensajes: body.mensajes, depto: deptoTurno, tema: deptoTurno && ev.tipo === "dice" ? temaDepto(ev.texto) : null });
-      await guardarTurno(admin, { conv, quien, sesion, esPrueba: await esPruebaP,
+      await guardarTurno(admin, { conv, quien, sesion, lugar, esPrueba: await esPruebaP,
         datos: { ev, opcionesAntes: estado.opciones ?? [], estado: body.estado, salida, recuerdo, modelo: conModelo, costoUSD: costoTurno, ms: Date.now() - t0 } });
     })());
     return NextResponse.json(body);
@@ -157,7 +166,18 @@ export async function POST(request: Request) {
         user && enMapa ? accesoInvierteV2({ id: user.id, email: user.email ?? null }).catch(() => false) : Promise.resolve(false),
         user ? Promise.resolve(admin.from("inv_deptos").select("aviso_id").eq("user_id", user.id).eq("aviso_id", aviso).eq("estado", "elegido").limit(1)).then((x) => (x.data ?? []).length > 0, () => false) : Promise.resolve(false),
       ]);
-      return { ...t, notaVer: notaVer({ cuenta: !!user, creditos }), invertir: conAcceso && enMapa && !yaEn ? urlContacto(aviso, "explorar") : null };
+      // Lo que muestra su tarjeta del mapa (punto 2 de la pasada de Claude): el universo son los Comprar a 30 años, con su arriendo y su
+      // flujo a 30 (el plazo del mapa). Con cuenta, las cifras; sin cuenta, solo el veredicto. Nunca más que la tarjeta.
+      const pinT = base.universo.find((c) => c.id === aviso) ?? null;
+      // Fuera de los Comprar (un Ajustar o un No conviene elegido en el mapa): lo de su tarjeta, de la evaluación de la noche.
+      const fuera = pinT ? null : await pinFueraDelUniverso(admin, aviso).catch(() => null);
+      const punto = pinT ?? fuera;
+      const metro = punto && Number.isFinite(punto.lat) && Number.isFinite(punto.lng) ? metroCercano(punto.lat as number, punto.lng as number)?.nombre ?? null : null;
+      const tarjeta = pinT ? { veredicto: "COMPRAR", ...(user ? { arriendo: pinT.arriendo, rindePct: capRatePct(pinT.arriendo, pinT.precioUF, base.uf), queda: pinT.flujo[30] } : {}) }
+        : fuera ? { comuna: t.comuna ?? fuera.comuna, dormitorios: t.dormitorios ?? fuera.dormitorios, m2: t.m2 ?? fuera.m2, precioUF: t.precioUF ?? fuera.precioUF, ...(fuera.veredicto ? { veredicto: fuera.veredicto } : {}),
+          ...(user ? { arriendo: fuera.arriendo, rindePct: capRatePct(fuera.arriendo, fuera.precioUF, base.uf), queda: fuera.flujo30 } : {}) }
+        : {};
+      return { ...t, ...tarjeta, cuenta: !!user, metro, notaVer: notaVer({ cuenta: !!user, creditos }), invertir: conAcceso && enMapa && !yaEn ? urlContacto(aviso, "explorar") : null };
     };
     if (depto.tipo === "publica") depto = await puertasDe(depto);
     const motorSim = motor as MotorSim | null;
@@ -210,9 +230,10 @@ export async function POST(request: Request) {
       }
     }
     const huellaAntesDepto = huellaPerfil(perfilDeConversacion(estado));
+    if (depto.tipo === "abierto") lugar = lugarDeClave(claveSaludo(depto)) ?? MAPA;
     if (depto.tipo === "abierto") deptoTurno = { clave: claveSaludo(depto), claveEstado: depto.clave, nombre: (depto.comuna?.trim() || depto.lugar).slice(0, 60), veredicto: depto.veredicto ?? null };
     // F: volvió otro día (más de 6 horas desde el último turno): lo que el código recordó de ESTE depto.
-    const conv = ev.tipo === "en_depto" && depto.tipo === "abierto" ? await convP : null;
+    const conv = ev.tipo === "en_depto" && depto.tipo === "abierto" ? await convDe(lugar) : null;
     const retomar = conv && depto.tipo === "abierto" && debeRetomar(conv.actualizadaAt) ? conv.recuerdo.deptos?.[claveSaludo(depto)] ?? null : null;
     const r = decidirEnDepto(estado, ev, { depto, motor: motorSim, perfilGuardado: perfilTopeDeFila(fila), mercado: { tasaPct: base.tasaPct, uf: base.uf }, pedidos: lecturaSim?.pedidos ?? null, otro, retomar });
     // G2 (parte 4): el depto donde quedó la conversación, para «¿Seguimos con el de …?» al volver al mapa (una vez).

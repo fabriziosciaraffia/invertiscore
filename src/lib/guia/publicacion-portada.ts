@@ -31,7 +31,7 @@ export function avisoDelInforme(inputData: unknown): string | null {
  *  APAGADO hasta que Fabrizio apruebe los textos que hoy prometen el enlace (aviso antes de analizar, el mapa sin cuenta, la hoja de
  *  registro; inventario en docs/franco-operador/rediseno-depto-fase0.md › H): con la marca prendida y esos textos, la compra
  *  prometería un enlace que no entrega (el reclamo del 26-oct-2026). Se prende cambiando esta constante y esos textos juntos. */
-export const COMPRAS_SIN_ENLACE = false;
+export const COMPRAS_SIN_ENLACE = true; // PRENDIDO el 08-dic-2026, con los textos aprobados por Fabrizio (renta larga y renta corta).
 
 export function sinEnlaceDelInforme(inputData: unknown): boolean {
   return (inputData as { origenAviso?: { sinEnlace?: unknown } } | null | undefined)?.origenAviso?.sinEnlace === true;

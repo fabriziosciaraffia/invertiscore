@@ -18,13 +18,13 @@ export function LoQueVeFrancoDepto({ avisoId, lectura }: { avisoId: string; lect
   return (
     <section className="iv2-dp-vf" aria-labelledby="iv2-vf-t" data-inv2="lo-que-ve-franco">
       <div className="iv2-dp-vf-cab">
-        <h2 className="iv2-dp-vf-t" id="iv2-vf-t">{L.rotulo}</h2>
+        <h2 className="iv2-dp-vf-t" id="iv2-vf-t">{L.rotuloDepto}</h2>
         {alerta && <span className="iv2-lectura-chip" data-inv2="lectura-chip">{L.alertaNivel[alerta]}</span>}
       </div>
       <ul className="iv2-dp-vf-lineas" data-inv2="vf-lineas">{lectura.corta.map((t, i) => <li key={i}>{t}</li>)}</ul>
       <button type="button" className="iv2-enlace-azul iv2-dp-vf-ver" onClick={() => setAbierto(true)} data-inv2="ver-todo-franco">{VER_TODO}</button>
       {abierto && (
-        <VentanaDocumento nombre="lo-que-ve-franco" variante="lista" titulo={L.rotulo} alCerrar={() => setAbierto(false)} accion="Cerrar">
+        <VentanaDocumento nombre="lo-que-ve-franco" variante="lista" titulo={L.rotuloDepto} alCerrar={() => setAbierto(false)} accion="Cerrar">
           <LoQueVeFranco avisoId={avisoId} variante="detalles" inicial={lectura} />
         </VentanaDocumento>
       )}

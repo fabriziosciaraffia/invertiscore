@@ -14,6 +14,7 @@ import { VERSION_LECTURA, type LecturaFranco } from "@/lib/invierte-v2/lectura-f
 import { lecturaDe, leerLecturas } from "@/lib/invierte-v2/lectura-franco-servidor";
 import { chequearPublicacionInvierte } from "@/lib/invierte-v2/carril-servidor";
 import { fotosDe } from "@/lib/invierte-v2/fotos-servidor";
+import { avisoDelInforme } from "@/lib/guia/publicacion-portada";
 import { CLAVE_REVISIONES_COMPRA, DIAS_PENDIENTES, fechaSantiago, leerCuenta, tomarCupo } from "./revision-compra";
 
 const UUID = /^[0-9a-f-]{36}$/i;
@@ -58,8 +59,12 @@ export async function revisarAlComprar(admin: SupabaseClient, p: { avisoId: stri
 /** La mañana: las compras de los últimos días sin revisión vigente, de la más vieja a la más nueva, hasta que se acabe el cupo. */
 export async function completarPendientes(admin: SupabaseClient, ahora: Date = new Date()): Promise<{ revisadas: number; pendientes: number }> {
   const desde = new Date(ahora.getTime() - DIAS_PENDIENTES * 24 * 3600 * 1000).toISOString();
-  const { data } = await admin.from("guia_analisis").select("user_id, aviso_id, creado_at").not("analysis_id", "is", null).gte("creado_at", desde).order("creado_at").limit(200);
-  const filas = (data ?? []) as { user_id: string; aviso_id: string }[];
+  // RENTA CORTA TAMBIÉN (decisión de Fabrizio, 08-dic-2026): su compra vive en semanal_str_analisis, con la misma clave persona + aviso.
+  const [{ data }, { data: dataStr }] = await Promise.all([
+    admin.from("guia_analisis").select("user_id, aviso_id, creado_at").not("analysis_id", "is", null).gte("creado_at", desde).order("creado_at").limit(200),
+    admin.from("semanal_str_analisis").select("user_id, aviso_id, creado_at:reclamado_at").not("analysis_id", "is", null).gte("reclamado_at", desde).order("reclamado_at").limit(200),
+  ]);
+  const filas = ([...(data ?? []), ...(dataStr ?? [])] as { user_id: string; aviso_id: string; creado_at: string }[]).sort((a, b) => a.creado_at.localeCompare(b.creado_at));
   const avisos = filas.map((f) => f.aviso_id).filter((x, i, xs) => xs.indexOf(x) === i);
   const listas = await leerLecturas(admin, avisos);
   let revisadas = 0, pendientes = 0;
@@ -74,20 +79,40 @@ export async function completarPendientes(admin: SupabaseClient, ahora: Date = n
 
 /** ¿Esta persona compró el informe de este aviso? (con crédito o con la orden firmada: los dos pasan por guia_analisis). */
 export async function comproElInforme(admin: SupabaseClient, userId: string, avisoId: string): Promise<boolean> {
-  const { data } = await admin.from("guia_analisis").select("analysis_id").eq("user_id", userId).eq("aviso_id", avisoId).not("analysis_id", "is", null).limit(1);
-  return !!data?.length;
+  const [{ data }, { data: str }] = await Promise.all([
+    admin.from("guia_analisis").select("analysis_id").eq("user_id", userId).eq("aviso_id", avisoId).not("analysis_id", "is", null).limit(1),
+    admin.from("semanal_str_analisis").select("analysis_id").eq("user_id", userId).eq("aviso_id", avisoId).not("analysis_id", "is", null).limit(1),
+  ]);
+  return !!data?.length || !!str?.length;
 }
 
 export interface RevisionInforme { avisoId: string; fotos: number; lectura: LecturaFranco | null }
 
 /** Lo que el informe muestra arriba: solo si este informe salió de la compra de este aviso por esta persona. */
-export async function revisionDelInforme(admin: SupabaseClient, p: { avisoId: string | null; analysisId: string; userId: string }): Promise<RevisionInforme | null> {
+export async function revisionDelInforme(admin: SupabaseClient, p: { avisoId: string | null; analysisId: string; userId: string; renta?: "larga" | "corta" }): Promise<RevisionInforme | null> {
   if (!p.avisoId || !UUID.test(p.avisoId)) return null;
   try {
-    const { data } = await admin.from("guia_analisis").select("aviso_id").eq("user_id", p.userId).eq("aviso_id", p.avisoId).eq("analysis_id", p.analysisId).limit(1);
+    // Renta corta (08-dic-2026): su compra está en semanal_str_analisis, con la misma clave.
+    const tabla = p.renta === "corta" ? "semanal_str_analisis" : "guia_analisis";
+    const { data } = await admin.from(tabla).select("aviso_id").eq("user_id", p.userId).eq("aviso_id", p.avisoId).eq("analysis_id", p.analysisId).limit(1);
     if (!data?.length) return null;
     const [fotos, lecturas] = await Promise.all([fotosDe(admin, [p.avisoId]), leerLecturas(admin, [p.avisoId])]);
     return { avisoId: p.avisoId, fotos: fotos[p.avisoId] ?? 0, lectura: lecturas[p.avisoId] ?? null };
+  } catch {
+    return null;
+  }
+}
+
+/** EL AVISO DE UN INFORME, para que el informe y su página en Mis deptos sean UNA conversación (Franco te lleva y te trae, 08-dic-2026):
+ *  el `origenAviso` del análisis y, si no lo trae, su fila de `guia_analisis` (de la misma persona). Medido el 08-dic-2026: las 121 filas
+ *  de guia_analisis coinciden con su origenAviso, así que el respaldo hoy no cambia nada; está para un informe que entre por otro camino. */
+export async function avisoDelAnalisis(admin: SupabaseClient, x: { inputData: unknown; analysisId: string; userId: string | null }): Promise<string | null> {
+  const directo = avisoDelInforme(x.inputData);
+  if (directo || !x.userId) return directo;
+  try {
+    const { data } = await admin.from("guia_analisis").select("aviso_id").eq("user_id", x.userId).eq("analysis_id", x.analysisId).limit(1);
+    const id = (data?.[0] as { aviso_id?: unknown } | undefined)?.aviso_id;
+    return typeof id === "string" && id ? id : null;
   } catch {
     return null;
   }

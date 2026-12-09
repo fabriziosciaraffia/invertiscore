@@ -45,7 +45,8 @@ import {
 import { VISTA_COPY, comunasDelPerfil, lugarDelPerfil, resumenPerfil, type ModoVista } from "@/lib/asesoria/vista-perfil";
 import type { MarcasMapa } from "../mapa-explorar";
 import { TarjetaTres, TarjetaTresCompacta } from "./tres";
-import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, textoHasta, useConversacion } from "./conversacion";
+import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, OPC_VOLVER_ELEGIR, Puntos, textoHasta, useConversacion, type ElegirEnMapa } from "./conversacion";
+import { leerComparar } from "@/lib/franco-conversa/depto/comparar";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
@@ -141,6 +142,10 @@ export function Asesoria(p: {
   const hiloRef = useRef<HTMLDivElement>(null);
   const tapaRef = useRef<HTMLDivElement>(null);
   const [e, setE] = useState<EstadoAsesoria | null>(null);
+  // FRANCO TE LLEVA Y TE TRAE (08-dic-2026): llegó desde «Elegir otro en el mapa» de un depto (con su conversación, de menos de 6 horas).
+  // La hoja abre esa conversación —sus últimos turnos, «Elige uno para compararlo con el de X» y «Volver al de X»— y lo que pregunte acá
+  // mientras elige se guarda en ella. Si se va del mapa por su cuenta o vuelve otro día, el mapa abre la suya.
+  const [elegir, setElegir] = useState<ElegirEnMapa | null>(null);
   const [agregados, setAgregados] = useState<Agregados | null>(null);
   const [respuestas, setRespuestas] = useState<Record<number, RespuestaAporte>>({});
   const pedidas = useRef(new Set<number>());
@@ -239,6 +244,12 @@ export function Asesoria(p: {
       return;
     }
     const conDepto = q.searchParams.has("a");
+    const cmp = leerComparar(q.searchParams.get("comparar"), q.searchParams.get("de"), q.searchParams.get("conv"), q.searchParams.get("t"));
+    if (cmp?.conv && p.esPrueba) {
+      setElegir({ clave: cmp.clave, nombre: cmp.nombre, conv: cmp.conv });
+      setE(x ? { ...x, cerrada: false, sinFiltro: false, vista: "chat" } : { ...ESTADO_INICIAL, vista: "chat" });
+      return;
+    }
     setE(abrir ? (x ? { ...x, cerrada: false, sinFiltro: false, vista: "chat" } : { ...ESTADO_INICIAL, vista: "chat" }) : x && conDepto ? { ...x, cerrada: true } : x);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -252,6 +263,7 @@ export function Asesoria(p: {
   const router = useRouter();
   const cv = useConversacion({
     activa: conversa && e != null,
+    elegir,
     escribiendo: () => textoConversa.current.trim().length > 0,
     alAcciones: (acciones, estado, mensajes) => aplicarAcciones(acciones, estado, mensajes),
   });
@@ -970,6 +982,7 @@ export function Asesoria(p: {
     }
     if (o.id === "mis_deptos") { router.push("/invierte"); return; }
     // G2 (parte 4): «Volver a él», al depto donde quedó la conversación (su informe o su página en Mis deptos).
+    if (o.id === OPC_VOLVER_ELEGIR) { const h = elegir ? hrefVuelta(elegir.clave) : null; if (h) router.push(h); return; }
     if (o.id === OPC_VOLVER_DEPTO) { const h = cv.estado?.vueltaDepto ? hrefVuelta(cv.estado.vueltaDepto.clave) : null; if (h) router.push(h); return; }
     void enviarConversa(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id });
   };
@@ -1092,6 +1105,10 @@ export function Asesoria(p: {
 
   // ── EN EL TELÉFONO, PLEGADO (láminas 04, 06 y 07) ──
   if (!esPC && vista !== "chat") {
+    // CON LA TARJETA DE UN PIN ABIERTA, LA BARRA SE APARTA (08-dic-2026, revisión visual de «Elegir otro en el mapa» a 390): la barra
+    // va encima de la tarjeta y tapaba su acción («Comparar con el de …», «Ver este depto»). Como el botón flotante (`fab`), vuelve al
+    // cerrar la tarjeta.
+    if (p.tapado) return <>{pastillaFranco || pastilla}</>;
     let abajoPieza: React.ReactNode;
     if (e.eligiendo) {
       abajoPieza = (

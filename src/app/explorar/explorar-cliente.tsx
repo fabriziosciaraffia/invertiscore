@@ -312,7 +312,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // el puntaje y el flujo de hoy (la fila guardada también se actualiza en el servidor, para todos).
   const [hoyAqui, setHoyAqui] = useState<Record<string, { veredicto: string; score: number | null; flujo: number | null }>>({});
   const [noLlegan, setNoLlegan] = useState<string[]>([]);
-  const [noDa, setNoDa] = useState<{ it: PinMapa; porQue: string | null; publicacion: string | null; ocupado?: boolean } | null>(null);
+  const [noDa, setNoDa] = useState<{ it: PinMapa; porQue: string | null; donde: string | null; ocupado?: boolean } | null>(null);
   const [generando, setGenerando] = useState<string | null>(null);
   const [error, setError] = useState<{ avisoId: string; texto: string } | null>(null);
   // DESPUÉS DE «ANALIZAR» (03-nov-2026, lib/guia/informe-en-camino.ts): lo que pasa con el informe, en el mismo pop-up; el aviso
@@ -919,7 +919,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           await new Promise((ok) => setTimeout(ok, ESPERA_EN_CURSO_MS));
           continue;
         }
-        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; porQue?: string | null; publicacion?: string | null; negociado?: Negociacion & { p: number }; tope?: number; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null; flujo?: number | null } };
+        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; porQue?: string | null; donde?: string | null; negociado?: Negociacion & { p: number }; tope?: number; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null; flujo?: number | null } };
         if (res.ok && d.id) {
           const nuevo = d.id;
           setResumenesAqui((m) => ({ ...m, [nuevo]: { veredicto: d.veredicto ?? null, score: d.score ?? null, fecha: new Date().toISOString() } }));
@@ -941,7 +941,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró; el pop-up pregunta si lo analiza igual.
         if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { const ahora = { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, flujo: d.ahora.flujo ?? null }; setHoyAqui((m) => ({ ...m, [it.avisoId]: ahora })); setNoDa(null); setConfirmar({ it, sin: false, analizando: true }); setInforme(informeCambio(paso0, { veredicto: ahora.veredicto, score: ahora.score })); break; }
         // Renta corta medida fina que no da: no se cobró; se ofrece analizar igual.
-        if (res.ok && d.estado === "no-da") { setInforme(null); setConfirmar(null); setNoDa({ it, porQue: d.porQue ?? null, publicacion: d.publicacion ?? null }); break; }
+        if (res.ok && d.estado === "no-da") { setInforme(null); setConfirmar(null); setNoDa({ it, porQue: d.porQue ?? null, donde: d.donde ?? null }); break; }
         // EL PRECIO NEGOCIADO, VERIFICADO CON LOS DATOS DE HOY (02-nov-2026): no se cobró nada. Si se movió, el pop-up muestra el
         // nuevo y la persona confirma; si ya no llega dentro del tope, sale de la capa y el pop-up ofrece el precio publicado.
         if (res.status === 412 && d.error === "precio-movido" && d.negociado && esNegociado(it) && conCifrasNegociado(it)) {
@@ -1585,7 +1585,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       {noDa && (
         <PopupNoDa
           parecidos={0}
-          publicacion={noDa.publicacion}
+          donde={noDa.donde}
           porQue={noDa.porQue}
           analizarIgual={cuenta.saldo.tipo === "sin" ? null : { texto: textoAnalizarIgual(botonAnalizar(cuenta.saldo).split(" · ")[1] ?? null), ocupado: generando === noDa.it.avisoId, alTocar: () => void analizar(noDa.it, undefined, true) }}
           alCerrar={() => { if (!generando) setNoDa(null); }}

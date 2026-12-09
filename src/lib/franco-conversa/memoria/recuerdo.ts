@@ -1,6 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// FRANCO RECUERDA ENTRE VISITAS (rediseño de Franco en el depto, F, 08-dic-2026; decisiones de Fabrizio del mismo día). Una sola
-// conversación por persona —la del mapa y la de cada depto son la misma—, guardada turno a turno en `franco_conversaciones` y
+// FRANCO RECUERDA ENTRE VISITAS (rediseño de Franco en el depto, F, 08-dic-2026; decisiones de Fabrizio del mismo día). Una
+// conversación por persona y lugar —el mapa, y cada depto con la suya (B7, «un depto, una conversación», el mismo 08-dic-2026; antes la
+// del mapa y la de cada depto eran la misma)—, guardada turno a turno en `franco_conversaciones` y
 // `franco_turnos` (migración 20261208_franco_conversaciones_y_turnos). Este módulo es PURO: qué se guarda de cada turno, el recuerdo y la
 // frase con que Franco retoma. La lectura y la escritura en la base viven en memoria-servidor.ts.
 //  · NINGÚN TEXTO ESCRITO POR LA PERSONA ENTRA SIN PASAR POR sinDatos, tampoco dentro de los jsonb (evento, clasificación, estado,
@@ -117,7 +118,9 @@ const TEMA_EN_PALABRAS: Partial<Record<Exclude<TemaDepto, null>, (v: string | nu
 /** Un cambio simulado en palabras: «con UF 900 de pie», «a 25 años». */
 function cambioEnPalabras(k: KindSim, c: CambiosSim): string | null {
   switch (k) {
-    case "pie": return !c.pie ? null : c.pie.forma === "pct" ? `con ${String(c.pie.pct).replace(".", ",")} % de pie` : `con UF ${miles(c.pie.uf)} de pie`;
+    // En pesos si la persona lo dijo en pesos (punto 10 de los detalles de F), como la simulación.
+    case "pie": return !c.pie ? null : c.pie.forma === "pct" ? `con ${String(c.pie.pct).replace(".", ",")} % de pie`
+      : c.pie.forma === "pesos" && c.pie.clp != null ? `con $${miles(c.pie.clp)} de pie` : `con UF ${miles(c.pie.uf)} de pie`;
     case "precio": return c.precio ? `a UF ${miles(c.precio.uf)}` : null;
     case "plazo": return c.plazo ? `a ${c.plazo} años` : null;
     case "tasa": return c.tasa ? `con tasa de ${String(c.tasa.pct).replace(".", ",")} %` : null;

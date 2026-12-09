@@ -15,7 +15,9 @@ import {
   buildShortTermAnalysisRow, createSupabaseServer, ensureCreditCharged, guardPlausibilidad, markPremiumAndClaimPrepaid, prefetchMercadoStr,
 } from "@/lib/api-helpers/analisis-pipeline";
 import { createAnonPipelineClient } from "@/lib/api-helpers/anon-cap";
-import { sinEnlaceAlPortal } from "@/lib/invierte-v2/portal-servidor";
+import { dondeDeAviso } from "@/lib/guia/donde-aviso-servidor";
+import { revisarAlComprar } from "@/lib/franco-conversa/depto/revision-compra-servidor";
+import { COMPRAS_SIN_ENLACE } from "@/lib/guia/publicacion-portada";
 import { guardarPerfil, perfilDesdeStr } from "@/lib/lo-que-sigue/perfil";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { antiguedadDelAviso, camposDeEdad, fichaDelAviso, leerAvisoGuia, lecturaAnioDe, type LecturaAnio } from "@/lib/guia/analizar-servidor";
@@ -114,8 +116,8 @@ export async function POST(request: Request) {
     // La medición fina y la config con que se hizo: con ellas se reevalúan los parecidos si no da.
     let medida: { estimacion: Extract<AirbnbEstimateResponse, { success: true }>; cfg: { uf: number; tasa: number } } | null = null;
     let plausibleFallo: Response | null = null;
-    // Para el pop-up «no da»: el enlace de la ficha que se chequeó y el saldo con que se midió.
-    let publicacion: string | null = null;
+    // Para el pop-up «no da»: la comuna del aviso (para decir dónde queda) y el saldo con que se midió.
+    let comunaAviso: string | null = null;
     let saldoAlMedir: EstadoSaldo | null = null;
     const r = await analizarStrDeSemanal({
       igual: b.igual === true,
@@ -129,8 +131,6 @@ export async function POST(request: Request) {
         if (!ficha) return "sin-chequeo";
         const c = await chequearPublicacion(ficha, "clic", almacenPublicacion(admin), bajarFicha, { forzar: true });
         lecturaAnio = lecturaAnioDe(c.lectura);
-        // Quien firmó la orden de Invierte con Franco no ve el enlace al portal (19-nov-2026, portal-servidor.ts).
-        publicacion = (await sinEnlaceAlPortal(admin, user.id)) ? null : ficha.url;
         return c.estado;
       },
       async alDespublicar() {
@@ -142,6 +142,7 @@ export async function POST(request: Request) {
         if (saldo.tipo === "sin") return { ok: false, status: 402, error: "sin-creditos" };
         saldoAlMedir = saldo;
         const aviso = await leerAvisoGuia(admin, avisoId, o);
+        comunaAviso = aviso?.comuna ?? null;
         if (!aviso) return { ok: false, status: 404, error: "aviso" };
         const [cfg, ufValue] = await Promise.all([leerConfigGuia(admin), getUFValue()]);
         const antiguedad = await antiguedadDelAviso(admin, aviso, lecturaAnio);
@@ -154,6 +155,9 @@ export async function POST(request: Request) {
         if (!body) return { ok: false, status: 422, error: "sin-arriendo" };
         // De qué aviso salió (15-oct-2026): como en renta larga, el informe ofrece «Quiero verlo». Y la tasa elegida.
         body.origenAviso = { avisoId, antiguedad: antiguedad.origen, origenAnalysisId: o.analysisId ?? undefined, desde, ...(tasaElegida != null ? { tasaElegida, tasaMercado: cfg.tasa } : {}), ...camposDeEdad(antiguedad) };
+        // H EN RENTA CORTA (decisión de Fabrizio, 08-dic-2026): como renta larga, el informe comprado desde el mapa o el semanal sale sin el
+        // enlace a la publicación y trae en su lugar las fotos y lo que Franco notó en el depto (revisarAlComprar, abajo).
+        if (COMPRAS_SIN_ENLACE) (body.origenAviso as { sinEnlace?: boolean }).sinEnlace = true;
         if (Number.isFinite(body.piePct)) body.piePct = redondearPiePct(body.piePct);
         const plausible = guardPlausibilidad(desdeBodyStr(body, ufValue), { userId: user.id, ruta: RUTA });
         if (!plausible.ok) { plausibleFallo = plausible.response; return { ok: false, status: 422, error: "plausibilidad" }; }
@@ -223,6 +227,8 @@ export async function POST(request: Request) {
                 if (error || !data) throw new Error(`insert: ${error?.message ?? "sin fila"}`);
                 const id = data.id as string;
                 waitUntil(capturarAnalisisCreado({ userId: user.id, analysisId: id, modalidad: "str", via: desde }));
+                // LA REVISIÓN DEL DEPTO (08-dic-2026): la misma de renta larga, por aviso y con el mismo tope de 20 al día.
+                waitUntil(revisarAlComprar(admin, { avisoId, userId: user.id }).catch(() => "error"));
                 // EL PREMIO DEL REFERIDO (05-nov-2026): el primer análisis del invitado le da uno a quien invitó.
                 waitUntil(referidoTrasAnalisis(user.id));
                 if (desdeExplorar) waitUntil(capturarServidor(eventoExplorarAnaliza({ userId: user.id, analysisId: id, avisoId, comuna: aviso.comuna, precioUF: aviso.precioUF, m2: aviso.m2, piePct: combo.piePct, plazoAnios: combo.plazoAnios })).then(() => undefined).catch(() => undefined));
@@ -309,7 +315,9 @@ export async function POST(request: Request) {
       return salir(NextResponse.json({ error: "interno" }, { status: 500 }));
     }
     if (r.estado === "no-da") {
-      return salir(NextResponse.json({ estado: "no-da", alternativas: r.alternativas, publicacion, porQue: porQueNoDa(r.zona, r.fino), saldo: saldoAlMedir }));
+      // SIN EL ENLACE (textos del enlace, decisión de Fabrizio, 08-dic-2026): la calle o el sector y el metro (donde-aviso-servidor.ts).
+      const donde = await dondeDeAviso(admin, avisoId, comunaAviso).catch(() => null);
+      return salir(NextResponse.json({ estado: "no-da", alternativas: r.alternativas, donde, porQue: porQueNoDa(r.zona, r.fino), saldo: saldoAlMedir }));
     }
     // «cambio» no ocurre en renta corta: lo mostrado siempre es Comprar y el «no da» (antes del cobro) corta primero cuando la medición
     // fina no da Comprar; el cotejo de las piezas queda para el respaldo (guia/cobro-mostrado.ts).

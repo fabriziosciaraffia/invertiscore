@@ -87,9 +87,12 @@ function leerVisita(depto: RefDeptoBarra): VisitaCirculo {
 }
 function guardarVisita(depto: RefDeptoBarra, v: VisitaCirculo) { try { window.sessionStorage.setItem(claveVisita(depto), JSON.stringify(v)); } catch { /* sigue en memoria */ } }
 
-export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoHojaDepto }) {
+/** Lo que no es texto en el hilo (punto 4 de la pasada de Claude): al llegar, el hilo baja hasta dejarlo a la vista. */
+export const BLOQUES_NO_TEXTO = '[data-franco-sim="tarjeta"], [data-franco-cmp="tarjeta"], [data-franco-depto="carrusel"], [data-franco-depto="puertas"]';
+
+export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?: InfoHojaDepto; lugar?: string | null }) {
   const texto = useRef("");
-  const cv = useConversacion({ activa: true, depto, escribiendo: () => texto.current.trim().length > 0, alAcciones: () => {} });
+  const cv = useConversacion({ activa: true, depto, lugarDepto: lugar ?? null, escribiendo: () => texto.current.trim().length > 0, alAcciones: () => {} });
   const [abierta, setAbiertaRaw] = useState(false);
   const [lleno, setLleno] = useState(false);
   const raiz = useRef<HTMLDivElement>(null);
@@ -266,13 +269,15 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
   }, [depto, info?.veredicto]);
 
   // El hilo se queda abajo mientras la respuesta crece; si la última respuesta trae una tarjeta que no cabe entera, el hilo se para en
-  // su borde de arriba y el resto se lee bajando dentro del hilo.
+  // su borde de arriba y el resto se lee bajando dentro del hilo. PASADA DE CLAUDE (08-dic-2026, punto 4): lo mismo con todo bloque que no
+  // es texto —el carrusel, la tabla, las puertas—, también cuando aparece después del texto (el carrusel llega al terminar de escribirse
+  // la frase, y sus fotos cargan después): un MutationObserver vuelve a mirar cada vez que el hilo suma algo.
   useEffect(() => {
     const h = hilo.current;
     if (!abierta || !h) return;
     const bajar = () => {
       const yo = Array.from(h.querySelectorAll('[data-franco-depto="yo"]')).pop();
-      const t = Array.from(h.querySelectorAll('[data-franco-sim="tarjeta"], [data-franco-cmp="tarjeta"]')).pop();
+      const t = Array.from(h.querySelectorAll(BLOQUES_NO_TEXTO)).pop();
       const nueva = t && (!yo || (yo.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING));
       if (nueva) {
         const arribaT = t.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 8;
@@ -285,7 +290,12 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
     const ro = new ResizeObserver(bajar);
     ro.observe(h);
     for (const c of Array.from(h.children)) ro.observe(c);
-    return () => ro.disconnect();
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver((cambios) => {
+      for (const c of cambios) for (const n of Array.from(c.addedNodes)) if (n instanceof Element && n.parentElement === h) ro.observe(n);
+      bajar();
+    });
+    mo?.observe(h, { childList: true });
+    return () => { ro.disconnect(); mo?.disconnect(); };
   }, [abierta, cv.hilo.length]);
 
   const mandar = (t: string, guiado = false) => {
@@ -321,6 +331,9 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
   const enlacesVisibles = enlaceMapa ? enlaces.filter((e) => e !== enlaceMapa) : enlaces;
   // Lámina 13e: un depto sin abrir trae «Ver ese depto» e «Invertir con Franco» juntos (responder.ts › puertasTarjeta).
   const dosPuertas = enlacesVisibles.length === 2 && enlacesVisibles[0].tipo === "otro" && enlacesVisibles[1].tipo === "invertir";
+  // UN SOLO BOTÓN PRINCIPAL EN LA COMPARACIÓN (pasada de Claude, 08-dic-2026, punto 5): «Ver ese depto» en negro; «Invertir con Franco» y
+  // «Seguir con este», de borde.
+  const conVerEse = enlacesVisibles.some((x) => x.tipo === "otro");
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
@@ -381,7 +394,7 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
         ) : enlacesVisibles.length > 0 && (
           <div className="fd-enlaces" data-franco-depto="enlaces">
             {enlacesVisibles.map((e, i) => (
-              <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}>
+              <a key={e.tipo} href={e.href} className={e.tipo === "otro" || (i === 0 && e.tipo === "invertir" && !conVerEse) ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}>
                 <span>{e.texto}</span>{e.nota && <small>{e.nota}</small>}
               </a>
             ))}
@@ -393,7 +406,7 @@ export function BarraDepto({ depto, info }: { depto: RefDeptoBarra; info?: InfoH
         {opciones.length > 0 && !carrusel && (
           <div className="fd-opciones" data-franco-depto="opciones" data-eleccion={eleccion ? "1" : undefined}>
             {opciones.map((o, i) => (
-              <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
+              <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 && !conVerEse ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
             ))}
           </div>
         )}

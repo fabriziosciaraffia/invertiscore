@@ -16,7 +16,7 @@ import "@/components/invierte-v2/invierte-v2.css";
 export function RevisionInforme({ avisoId, fotos, lectura }: { avisoId: string; fotos: number; lectura: LecturaFranco | null }) {
   return (
     <section className="mb-6 flex flex-col gap-3" data-franco-revision={lectura ? "lista" : "pendiente"}>
-      {fotos > 0 && <FotosDepto avisoId={avisoId} n={fotos} clase="iv2-det-fotos" />}
+      {fotos > 0 && <FotosDepto avisoId={avisoId} n={fotos} clase="fr-informe-fotos" />}
       {lectura && lectura.corta?.length
         ? <LoQueVeFrancoDepto avisoId={avisoId} lectura={lectura} />
         : <p className="rounded-2xl border border-[var(--franco-border)] bg-[#E6EDF6] px-4 py-3 text-sm text-[#0F0F0F]" data-franco-revision-texto="pendiente">{REVISION_COPY.pendiente}</p>}

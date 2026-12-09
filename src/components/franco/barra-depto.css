@@ -98,7 +98,10 @@ button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
 .fd-carrusel { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 2px 12px 6px; scrollbar-width: none; }
 .fd-carrusel::-webkit-scrollbar { display: none; }
 .fd-tcar { flex: 0 0 176px; scroll-snap-align: start; display: flex; flex-direction: column; border: 1px solid #DDDDE1; border-radius: 16px; background: #FFFFFF; overflow: hidden; }
-.fd-tcar-img { display: block; width: 100%; height: 92px; object-fit: cover; background: #ECECEF; }
+.fd-tcar-img { position: relative; display: block; overflow: hidden; width: 100%; height: 92px; object-fit: cover; background: #ECECEF; }
+/* PASADA DE CLAUDE (08-dic-2026, punto 3): la foto a todo el ancho de la tarjeta (el <img> trae width 96 y quedaba a la mitad, con gris al lado) y la etiqueta «Vista de la calle» DENTRO de la foto, abajo a la izquierda (antes, sin caja relativa, se montaba sobre el chip). Self-contained: el informe no carga explorar.css. */
+.fd-tcar-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.fd-tcar-img .ex-img-etq { position: absolute; left: 6px; bottom: 6px; font-size: 10px; font-weight: 600; line-height: 14px; color: #FFFFFF; background: rgba(0, 0, 0, 0.5); border-radius: 4px; padding: 2px 5px; white-space: nowrap; }
 .fd-tcar-cuerpo { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 6px; flex: 1; min-width: 0; }
 .fd-tcar-chip { align-self: flex-start; margin-bottom: 2px; padding: 2px 8px; border-radius: 999px; background: #E6EDF6; color: #0F0F0F; font-size: 12px; font-weight: 600; line-height: 16px; }
 .fd-tcar-chip[data-veredicto="buscar"] { background: #F7E3E4; color: #C8323C; }

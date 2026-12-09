@@ -64,6 +64,8 @@ import { formatDireccionDisplay } from "@/lib/format-direccion";
 import { useRecienDentro } from "@/lib/lo-que-sigue/recien-dentro";
 import { DocumentoFrame, PortadaInforme } from "@/components/analysis/portada/PortadaInforme";
 import type { PublicacionPortada } from "@/lib/guia/publicacion-portada";
+import type { LecturaFranco } from "@/lib/invierte-v2/lectura-franco";
+import { RevisionInforme } from "@/components/franco/RevisionInforme";
 import type { InvierteInforme } from "@/lib/invierte/invierte-servidor";
 import { condicionDeInput, useComparablesCercanos } from "@/components/analysis/portada/useComparablesCercanos";
 import { tasaDePortada } from "@/lib/guia/tasa-portada";
@@ -84,6 +86,9 @@ interface STRResultsProps {
   publicacion: PublicacionPortada;
   /** Quien mira firmó la orden de Invierte con Franco (19-nov-2026, portal-servidor.ts): sin «Mandármelo por correo». */
   sinPortal?: boolean;
+  /** EL INFORME COMPRADO DESDE EL MAPA O EL SEMANAL (decisión de Fabrizio, 08-dic-2026): arriba, las fotos y lo que Franco notó en el depto,
+   *  como renta larga (revision-compra-servidor.ts › revisionDelInforme, solo a quien lo compró). */
+  revision?: { avisoId: string; fotos: number; lectura: LecturaFranco | null } | null;
   /** «Pronto: Invierte con Franco» (11-nov-2026): la franja de la portada, si va. */
   invierte?: InvierteInforme | null;
   results: ShortTermResult & { francoScore?: FrancoScoreSTR };
@@ -141,6 +146,7 @@ export function STRResultsClient({
   analysisId,
   publicacion,
   sinPortal = false,
+  revision = null,
   invierte = null,
   results,
   inputData,
@@ -352,6 +358,7 @@ export function STRResultsClient({
         {subordinatedHref && (
           <SubordinatedBanner href={subordinatedHref} modalidad="STR" />
         )}
+        {revision && <RevisionInforme avisoId={revision.avisoId} fotos={revision.fotos} lectura={revision.lectura} />}
 
 
         {/* Banner análisis incompleto — Commit E.0 (2026-05-13).

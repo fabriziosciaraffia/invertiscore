@@ -18,7 +18,7 @@ import { claveSugerencia, esSugerencia } from "@/lib/franco-conversa/base/sugere
 import { normal } from "@/lib/franco-conversa/base/zona";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
-import { pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
+import { conSignoInforme, pctInforme, pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
 import { YA_DICE } from "@/lib/explorar/lugar";
 import { fraseSiguiente, type SiguienteFranco } from "./siguiente";
 import { BIENVENIDA_COPY } from "./bienvenida";
@@ -223,7 +223,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     case "simular":
       return { texto: QUE_SE_SIMULA, enlaces: [] };
     case "comparar":
-      return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null) }] };
+      return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null, claveSaludo(d)) }] };
     case "arriendo":
       return { texto: frArriendo(d) ?? sinDato(d, "arriendo"), enlaces: [] };
     case "dividendo":
@@ -823,7 +823,7 @@ function dudaDepto(e: EstadoConversacion, d: DeptoAbierto, texto: string, conOtr
 
 function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<CtxDepto["otro"]>, texto: string, sugs: () => string[]): DecisionDepto {
   // E (archivo › «Comparar»): siempre al final, «Elegir otro en el mapa»; el que toque ahí vuelve a esta comparación.
-  const alMapa: EnlaceDepto = { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null) };
+  const alMapa: EnlaceDepto = { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null, claveSaludo(d)) };
   if (otro.tipo === "ninguno") return { estado: e, decision: decision(CMP_COPY.sinOtro, []), enlaces: [alMapa] };
   if (otro.tipo === "botones") {
     // A1: cuatro como máximo y «Otro» si quedan más; la conversación recuerda a qué depto lleva cada uno. E: cada uno es una tarjeta.
@@ -841,14 +841,23 @@ function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<Ctx
     // «Seguir con este». Si pidió comparar, la comparación usa su tarjeta (el precio y la comuna) y lo dice.
     const opciones = [OPC_SEGUIR];
     if (quiereComparar) {
-      const nb = o.comuna && (!d.comuna || normal(o.comuna) !== normal(d.comuna)) ? o.comuna : o.precioUF != null ? `UF ${miles(o.precioUF)}` : "ese";
+      // PASADA DE CLAUDE (08-dic-2026, punto 2): la columna del otro se titula con su metro (o su comuna), nunca con su precio; y la tabla
+      // suma lo que muestra su tarjeta del mapa —con cuenta, el arriendo, lo que rinde, lo que queda al mes y el veredicto; sin cuenta,
+      // solo el veredicto—, nunca más que la tarjeta.
+      const nb = o.metro ? `metro ${o.metro}` : o.comuna && (!d.comuna || normal(o.comuna) !== normal(d.comuna)) ? o.comuna : o.comuna ?? "ese";
+      const col = o.metro ? `Metro ${o.metro}` : CMP_COPY.elDe(nb);
+      const fin2 = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n);
       const filas = [
         { k: "Precio", a: d.precioUF != null ? `UF ${miles(d.precioUF)}` : "—", b: o.precioUF != null ? `UF ${miles(o.precioUF)}` : "—" },
         ...(o.dormitorios != null ? [{ k: "Dormitorios", a: d.dormitorios != null ? (d.dormitorios <= 0 ? "estudio" : `${d.dormitorios}D`) : "—", b: o.dormitorios <= 0 ? "estudio" : `${o.dormitorios}D` }] : []),
         ...(o.m2 != null ? [{ k: "Superficie", a: d.m2 != null ? `${miles(Math.round(d.m2))} m²` : "—", b: `${miles(o.m2)} m²` }] : []),
-        { k: "Comuna", a: d.comuna ?? "—", b: o.comuna ?? "—" },
+        ...(o.cuenta && fin2(o.arriendo) ? [{ k: "Arriendo", a: d.cifras.arriendo ?? "—", b: pesosInforme(o.arriendo) }] : []),
+        ...(o.cuenta && fin2(o.queda) ? [{ k: "Al mes", a: d.cifras.queda ?? "—", b: conSignoInforme(o.queda) }] : []),
+        ...(o.cuenta && fin2(o.rindePct) ? [{ k: "Rinde al año", a: d.cifras.rinde ? d.cifras.rinde.replace(/ ?%$/, " %") : "—", b: pctInforme(o.rindePct).replace(/ ?%$/, " %") }] : []),
+        ...(o.veredicto ? [{ k: "Veredicto", a: d.veredicto ?? "—", b: o.veredicto }] : []),
+        ...(o.metro ? [] : [{ k: "Comuna", a: d.comuna ?? "—", b: o.comuna ?? "—" }]),
       ].filter((f) => f.a !== "—" || f.b !== "—");
-      const cmp: TarjetaCmp = { titulo: CMP_COPY.titulo(nb), columnas: [CMP_COPY.este, CMP_COPY.elDe(nb)], filas };
+      const cmp: TarjetaCmp = { titulo: CMP_COPY.titulo(nb), columnas: [CMP_COPY.este, col], filas };
       return { estado: e, decision: decision(CMP_COPY.soloTarjeta, [], { opciones, cmp }), enlaces: puertasTarjeta(o) };
     }
     return { estado: e, decision: decision(respuestaTarjeta(o), [], { opciones }), enlaces: puertasTarjeta(o) };

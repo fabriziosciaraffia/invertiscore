@@ -68,7 +68,7 @@ export function DemoPopups({ estado }: { estado: EstadoDemoPopups }) {
         <PopupNoDa
           parecidos={estado === "nd2" ? 2 : 0}
           alCerrar={nada}
-          publicacion="https://ejemplo.cl/aviso/9bfe6906"
+          donde="Queda en el sector Barrio Italia, Providencia, a 450 m del metro Santa Isabel."
           porQue={porQueNoDa(ZONA_CASO, FINO_CASO)}
           analizarIgual={{ texto: textoAnalizarIgual("usa 1 de tus 3"), ocupado: false, alTocar: nada }}
         >

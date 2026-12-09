@@ -15,19 +15,19 @@ import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { NO_DA_DEPTO, continuacionNoDa } from "@/lib/guia/semanal-str";
-import { GUIA, PUBLICACION_PORTADA } from "@/lib/guia/copy";
+import { GUIA } from "@/lib/guia/copy";
 import { botonOcupado } from "@/lib/carga-global";
 import "@/components/formulario-v4/wizard-v4.css";
 
 export const POPUP_NO_DA = { titulo: "Renta corta", cerrar: "Cerrar" } as const;
 
-export function PopupNoDa({ parecidos, children, alCerrar, publicacion = null, porQue = null, analizarIgual = null }: {
+export function PopupNoDa({ parecidos, children, alCerrar, donde = null, porQue = null, analizarIgual = null }: {
   /** Cuántos parecidos se ofrecen (las tarjetas van en `children`). */
   parecidos: number;
   children?: ReactNode;
   alCerrar: () => void;
-  /** El enlace a la publicación del depto que no dio (el de la ficha recién chequeada). */
-  publicacion?: string | null;
+  /** Dónde queda (textos del enlace, 08-dic-2026): la calle o el sector y el metro, en lugar del enlace a la publicación. */
+  donde?: string | null;
   /** Por qué no da, en una línea (semanal-str.ts › porQueNoDa). */
   porQue?: string | null;
   /** «Analizar igual · usa 1 de tus N»: el informe completo aunque no dé, cobrando. `ocupado` mientras se genera. */
@@ -77,7 +77,7 @@ export function PopupNoDa({ parecidos, children, alCerrar, publicacion = null, p
               <X className="w-4 h-4" aria-hidden />
             </button>
           </div>
-          <CuerpoNoDa parecidos={parecidos} publicacion={publicacion} porQue={porQue} analizarIgual={analizarIgual}>{children}</CuerpoNoDa>
+          <CuerpoNoDa parecidos={parecidos} donde={donde} porQue={porQue} analizarIgual={analizarIgual}>{children}</CuerpoNoDa>
         </div>
         <div className="wz-modal-mb">
           <button ref={cerrarRef} type="button" onClick={cerrar} className="wz-btn2">{POPUP_NO_DA.cerrar}</button>
@@ -90,10 +90,10 @@ export function PopupNoDa({ parecidos, children, alCerrar, publicacion = null, p
 
 /** EL CUERPO DEL POP-UP, SIN EL PORTAL (27-oct-2026): lo que dice y ofrece. Aparte para que el tier NO-DA-PUBLICACION lo
  *  dibuje en el servidor con el caso real (el portal no dibuja nada sin `document`). */
-export function CuerpoNoDa({ parecidos, children, publicacion = null, porQue = null, analizarIgual = null }: {
+export function CuerpoNoDa({ parecidos, children, donde = null, porQue = null, analizarIgual = null }: {
   parecidos: number;
   children?: ReactNode;
-  publicacion?: string | null;
+  donde?: string | null;
   porQue?: string | null;
   analizarIgual?: { texto: string; ocupado: boolean; alTocar: () => void } | null;
 }) {
@@ -101,13 +101,9 @@ export function CuerpoNoDa({ parecidos, children, publicacion = null, porQue = n
     <>
       <p id="popup-no-da-msg" className="wz-modal-msg" data-popup="mensaje">{NO_DA_DEPTO}</p>
       {porQue && <p className="guia-pop-porque" data-popup="porque">{porQue}</p>}
-      {(publicacion || analizarIgual) && (
+      {donde && <p className="guia-pop-porque" data-popup="donde">{donde}</p>}
+      {analizarIgual && (
         <div className="guia-pop-salidas" data-popup="salidas">
-          {publicacion && (
-            <a href={publicacion} target="_blank" rel="noopener noreferrer" className="guia-ver-informe" data-popup="publicacion">
-              {PUBLICACION_PORTADA.enlace} ↗
-            </a>
-          )}
           {analizarIgual && (
             <button type="button" className="sel-btn guia-pop-igual" onClick={analizarIgual.alTocar} disabled={analizarIgual.ocupado} {...botonOcupado(analizarIgual.ocupado)} data-popup="analizar-igual">
               {analizarIgual.ocupado ? GUIA.analizando : analizarIgual.texto}

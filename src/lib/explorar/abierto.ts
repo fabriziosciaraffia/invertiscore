@@ -85,7 +85,8 @@ export interface PedidoRegistro {
 export const REGISTRO_COPY = {
   conDepto: "Accede gratis a todos los detalles de este depto.",
   sinDepto: "Te regalamos un crédito.",
-  cuerpoDepto: { antes: "Crea tu cuenta y revisa por qué es una buena inversión, con ", fuerte: "el enlace a la publicación", despues: "." },
+  // Textos del enlace (aprobados por Fabrizio, 08-dic-2026): lo que trae el informe, sin el enlace a la publicación.
+  cuerpoDepto: { antes: "Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y ", fuerte: "lo que Franco notó en el depto", despues: "." },
   // (05-nov-2026, guia/aviso-nuevos.ts) Lo que de verdad llega después de «Avísame».
   cuerpoAvisame: `Crea tu cuenta gratis y busca con estos filtros. ${AVISO_NUEVOS}`,
   cuerpoCifras: "Crea tu cuenta gratis y ve el flujo, el cap rate y el precio por m² de cada depto.",

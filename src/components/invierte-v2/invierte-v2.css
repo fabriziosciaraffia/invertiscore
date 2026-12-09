@@ -676,6 +676,12 @@
 .iv2-det-cabeza { display: flex; flex-direction: column; gap: 12px; margin: 0 auto 20px; max-width: 720px; font-family: var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif; }
 .iv2-det-fotos { height: 190px; }
 @media (min-width: 1024px) { .iv2-det-fotos { height: 360px; } }
+/* LA FOTO DEL INFORME COMPRADO (pasada de Claude, 08-dic-2026, punto 1): alto máximo y nunca más grande que su tamaño real. En el
+   computador ocupaba la primera pantalla entera y se veía borrosa (cover estiraba una foto de ~640 px a todo el ancho). scale-down: la
+   foto se achica si no cabe y, si cabe, queda de su tamaño, centrada sobre el gris. El orden del informe no cambia. */
+.fr-informe-fotos { height: 220px; }
+.fr-informe-fotos img { object-fit: scale-down; }
+@media (min-width: 768px) { .fr-informe-fotos { height: 300px; max-width: 450px; } }
 
 /* «Lo que ve Franco» (entrega 4; lámina 3.2 y 3.x): una tarjeta que explica, con fondo azul claro y sin borde. «Lo que el puntaje no
    considera», en ciruela claro (el rojo queda para sus cuatro usos), arriba en el elegido y en los detalles. */

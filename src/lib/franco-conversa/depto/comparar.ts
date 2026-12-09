@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { normal } from "@/lib/franco-conversa/base/zona";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
+import { HORAS_RETOMAR } from "@/lib/franco-conversa/memoria/constantes";
 import { pesosInforme, type DeptoAbierto, type RefDepto, type TarjetaPublica } from "./depto-abierto";
 
 export interface FilaCmp { k: string; a: string; b: string }
@@ -100,14 +101,23 @@ export interface CandidatoOtro {
 }
 
 /** «Elegir otro en el mapa» (E): el mapa sabe a qué depto vuelve y con qué nombre lo dice («Comparar con el de San Miguel»). */
-export function hrefElegirEnMapa(clave: string, nombre: string | null): string {
-  return `/explorar?comparar=${encodeURIComponent(clave)}${nombre ? `&de=${encodeURIComponent(nombre)}` : ""}`;
+/** FRANCO TE LLEVA Y TE TRAE (08-dic-2026): además, `conv` (la clave de la conversación del depto: el aviso si lo tiene) y `t` (cuándo
+ *  se mandó, en minutos). En el mapa, la hoja abre esa conversación —que el servidor solo entrega si es de quien pregunta— mientras elige;
+ *  pasadas las 6 horas (volvió otro día), el mapa abre la suya. */
+export function hrefElegirEnMapa(clave: string, nombre: string | null, conv?: string | null, ahora = Date.now()): string {
+  const c = conv && CLAVE_DEPTO.test(conv) ? conv : clave;
+  return `/explorar?comparar=${encodeURIComponent(clave)}${nombre ? `&de=${encodeURIComponent(nombre)}` : ""}&conv=${encodeURIComponent(c)}&t=${Math.floor(ahora / 60_000)}`;
 }
-/** Lo que el mapa lee de su dirección al llegar desde «Elegir otro en el mapa»; null si no viene o no es válido. */
-export function leerComparar(comparar: string | null | undefined, de: string | null | undefined): { clave: string; nombre: string } | null {
-  if (!comparar || !/^(analisis|aviso):[0-9a-f-]{36}$/i.test(comparar)) return null;
+const CLAVE_DEPTO = /^(analisis|aviso):[0-9a-f-]{36}$/i;
+/** Lo que el mapa lee de su dirección al llegar desde «Elegir otro en el mapa»; null si no viene o no es válido. `conv` es null si no
+ *  viene, no es válido o pasaron más de 6 horas (entonces el mapa abre su propia conversación). */
+export function leerComparar(comparar: string | null | undefined, de: string | null | undefined, conv?: string | null, t?: string | null, ahora = Date.now()):
+  { clave: string; nombre: string; conv: string | null } | null {
+  if (!comparar || !CLAVE_DEPTO.test(comparar)) return null;
   const nombre = (de ?? "").trim().slice(0, 40);
-  return { clave: comparar, nombre: nombre || "tu depto" };
+  const min = Number(t);
+  const fresco = Number.isFinite(min) && min > 0 && ahora / 60_000 - min <= HORAS_RETOMAR * 60 && ahora / 60_000 - min >= -5;
+  return { clave: comparar, nombre: nombre || "tu depto", conv: conv && CLAVE_DEPTO.test(conv) && fresco ? conv : null };
 }
 
 /** LA TARJETA DEL CARRUSEL (E): la foto (por el aviso), la calle o el metro, la tipología, el precio y el veredicto. */

@@ -23,7 +23,8 @@ import { esNavegadorDeOrigen } from "@/lib/navegador-origen";
 import { quienMiraElInforme } from "@/lib/lo-que-sigue/oferta-informe";
 import { emitirVistaInforme } from "@/lib/meta/vista-informe";
 import { leerOfertaPack } from "@/lib/lo-que-sigue/oferta-informe-servidor";
-import { publicacionDelInforme, sinEnlaceDelInforme } from "@/lib/guia/publicacion-portada";
+import { avisoDelInforme, publicacionDelInforme, sinEnlaceDelInforme } from "@/lib/guia/publicacion-portada";
+import { revisionDelInforme } from "@/lib/franco-conversa/depto/revision-compra-servidor";
 import { sinEnlaceAlPortal } from "@/lib/invierte-v2/portal-servidor";
 import { invierteDelInforme } from "@/lib/invierte/invierte-servidor";
 import { conFlujoV2 } from "@/lib/invierte-v2/informe";
@@ -315,11 +316,17 @@ export async function InformeStr({ id, demo = false }: { id: string; demo?: bool
   // H (08-dic-2026): un informe comprado sin el enlace tampoco lo manda por correo (publicacion-portada.ts › sinEnlaceDelInforme).
   const sinPortal = sinEnlaceDelInforme(data.input_data) || await sinEnlaceAlPortal(createServiceClient(), user?.id);
   const publicacion = sinPortal ? null : invierte && publicacionAviso ? { ...publicacionAviso, enFranja: true } : publicacionAviso;
+  // LAS FOTOS Y LA REVISIÓN DEL DEPTO (decisión de Fabrizio, 08-dic-2026): como renta larga, solo a quien compró este informe de un aviso.
+  const avisoStr = avisoDelInforme(data.input_data);
+  const revision = isOwner && user && avisoStr && !esDemo(data.id) && !modoDemo && !demo
+    ? await revisionDelInforme(createServiceClient(), { avisoId: avisoStr, analysisId: data.id, userId: user.id, renta: "corta" })
+    : null;
 
   const sharedProps = {
     analysisId: data.id,
     publicacion,
     sinPortal,
+    revision,
     invierte,
     results,
     inputData: data.input_data,

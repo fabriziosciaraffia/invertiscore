@@ -21,10 +21,10 @@ import { PUNTO_MUERTO_S_POR_DEFECTO } from "@/lib/franco-conversa/base/supuestos
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { EVENTOS_CON_PUNTOS, palabrasDe, planTurno, vistaEn, type PiezaTurno, type PlanTurno } from "@/lib/franco-conversa/base/ritmo";
 import { formatearMiles } from "@/lib/asesoria/celular";
-import { CLAVE_CONVERSACION } from "./abrio";
+import { CLAVE_CONVERSACION, CLAVE_ESTADO_FRANCO, leerEstadoFranco } from "./abrio";
 import { OPC_VOLVER_DEPTO, VUELTA_COPY, vueltaAlMapa } from "@/lib/franco-conversa/depto/vuelta";
 import { ESPERA_MEMORIA_MS, RUTA_MEMORIA } from "@/lib/franco-conversa/memoria/constantes";
-import { guardadoDeServidor, pideMemoria, type EnlaceBarra, type GuardadoConversacion, type MemoriaServidor, type MensajeHilo } from "@/lib/franco-conversa/memoria/pantalla";
+import { guardadoDeServidor, pideMemoria, sinRetomar, type EnlaceBarra, type GuardadoConversacion, type MemoriaServidor, type MensajeHilo } from "@/lib/franco-conversa/memoria/pantalla";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "@/components/franco/TarjetaSimulacion";
 import { TarjetaComparacion } from "@/components/franco/TarjetaComparacion";
@@ -84,20 +84,45 @@ export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | n
 
 const VACIO: Guardado = { estado: null, hilo: [], opciones: [{ id: "empezar", texto: CONVERSA_COPY.empezar }], campo: null, esperaMapa: false, puntoMuertoS: PUNTO_MUERTO_S_POR_DEFECTO, contacto: false, sugerencias: [] };
 
-function leer(): Guardado {
+/** FRANCO TE LLEVA Y TE TRAE (08-dic-2026): cada lugar guarda su hilo en la pestaña —el mapa en `franco_conversacion`, cada depto en
+ *  `franco_conversacion:<clave>`— y lo que Franco recuerda de la persona (el estado: perfil, tope) va aparte, compartido, y el lugar que
+ *  se abre toma el más reciente (abrio.ts › CLAVE_ESTADO_FRANCO). */
+export const claveAlmacen = (lugar: string | null): string => (lugar ? `${CLAVE_CONVERSACION}:${lugar}` : CLAVE_CONVERSACION);
+function leer(lugar: string | null): Guardado {
   try {
-    const x = JSON.parse(window.sessionStorage.getItem(CLAVE_CONVERSACION) ?? "null") as Guardado | null;
+    const x = JSON.parse(window.sessionStorage.getItem(claveAlmacen(lugar)) ?? "null") as Guardado | null;
     return x && Array.isArray(x.hilo) ? { ...VACIO, ...x, sugerencias: Array.isArray(x.sugerencias) ? x.sugerencias : [] } : VACIO;
   } catch { return VACIO; }
+}
+/** Lo que Franco recuerda de la persona, si es más nuevo que el de esta copia. */
+export function conEstadoCompartido(x: Guardado, compartido: { estado: EstadoConversacion | null; at: number } | null): Guardado {
+  return compartido?.estado && compartido.at > (x.at ?? 0) ? { ...x, estado: compartido.estado } : x;
+}
+/** «Elegir otro en el mapa» (Franco te lleva y te trae): la frase con que la hoja abre en el mapa y el botón de vuelta. */
+export const ELEGIR_COPY = {
+  frase: (nombre: string) => `Elige uno para compararlo con el de ${nombre}.`,
+  volver: (nombre: string) => `Volver al de ${nombre}`,
+} as const;
+export const OPC_VOLVER_ELEGIR = "volver_elegir";
+export interface ElegirEnMapa { clave: string; nombre: string; conv: string }
+/** La hoja del mapa mientras elige: el hilo del depto y, al final (una vez), la frase con «Volver al de X». */
+export function conFraseElegir(x: Guardado, el: ElegirEnMapa): Guardado {
+  const frase = ELEGIR_COPY.frase(el.nombre);
+  const u = x.hilo[x.hilo.length - 1];
+  const hilo = u && u.quien === "franco" && u.m.tipo === "texto" && u.m.texto === frase ? x.hilo
+    : [...x.hilo, { id: x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1), quien: "franco" as const, m: { tipo: "texto" as const, texto: frase } }];
+  return { ...x, hilo, opciones: [{ id: OPC_VOLVER_ELEGIR, texto: ELEGIR_COPY.volver(el.nombre) }], sugerencias: [], enlaces: [], campo: null, enDepto: null };
 }
 /** UNA SOLA CONVERSACIÓN (parte 1 del depto): lo que se dijo en otro lugar (el mapa u otro depto) se lee igual, pero sus sugerencias y
  *  enlaces eran de allá y no se muestran acá. Parte 2: el campo del monto tampoco (lo pidió allá), y los botones de una simulación
  *  («Sí, cámbialo») se quedan en su depto. */
-export function enEsteLugar(x: Guardado, clave: string | null): Guardado {
+export function enEsteLugar(x: Guardado, clave: string | null, o: { eligiendo?: boolean } = {}): Guardado {
   if ((x.enDepto ?? null) === clave) return x;
-  const opciones = x.enDepto ? x.opciones.filter((o) => !o.id.startsWith("sim_") && !o.id.startsWith("dep_")) : x.opciones;
-  // G2 (parte 4, 07-dic-2026): de vuelta en el mapa desde un depto, «¿Seguimos con el de …?» UNA vez, con el botón que vuelve a él.
-  const v = clave == null ? vueltaAlMapa(x.estado, x.enDepto) : null;
+  // De vuelta en el depto tras elegir en el mapa: los botones del mapa («Volver al de X», el guion) se quedan allá.
+  const opciones = clave != null && !x.enDepto ? [] : x.enDepto ? x.opciones.filter((o) => !o.id.startsWith("sim_") && !o.id.startsWith("dep_")) : x.opciones;
+  // G2 (parte 4, 07-dic-2026): de vuelta en el mapa desde un depto, «¿Seguimos con el de …?» UNA vez, con el botón que vuelve a él. No
+  // mientras elige para comparar: ahí la hoja dice «Elige uno…» con «Volver al de X».
+  const v = clave == null && !o.eligiendo ? vueltaAlMapa(x.estado, x.enDepto) : null;
   if (v) {
     const id = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1);
     return { ...x, estado: v.estado, hilo: [...x.hilo, { id, quien: "franco", m: { tipo: "texto", texto: v.texto } }], sugerencias: [], enlaces: [], campo: null,
@@ -126,8 +151,15 @@ interface TurnoEnCurso { ids: number[]; plan: PlanTurno; t0: number; completas: 
 
 export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[]) => void; escribiendo: () => boolean;
   /** Franco dentro del depto: el id del depto abierto. Sin él, la conversación del mapa. */
-  depto?: RefDeptoBarra | null }) {
+  depto?: RefDeptoBarra | null;
+  /** La clave de la conversación del depto (el aviso si lo tiene: el informe y Mis deptos comparten una). Sin ella, la del id. */
+  lugarDepto?: string | null;
+  /** En el mapa, eligiendo otro para comparar (Franco te lleva y te trae): la hoja muestra y guarda la conversación de ese depto. */
+  elegir?: ElegirEnMapa | null }) {
   const claveDepto = claveDeptoBarra(p.depto);
+  const eligiendo = !p.depto && p.elegir ? p.elegir : null;
+  const eligiendoSi = !!eligiendo;
+  const lugar = eligiendo?.conv ?? (claveDepto ? p.lugarDepto ?? claveDepto : null);
   const [listo, setListo] = useState(false);
   const [g, setG] = useState<Guardado>(VACIO);
   const [enviando, setEnviando] = useState(false);
@@ -147,25 +179,37 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     let vivo = true;
     const aplicar = (leido: Guardado, deServidor: boolean) => {
       if (!vivo) return;
-      const x = enEsteLugar(leido, claveDepto);
+      const conMemoria = conEstadoCompartido(leido, leerEstadoFranco(window.sessionStorage));
+      const enLugar = enEsteLugar(conMemoria, claveDepto, { eligiendo: !!eligiendo });
+      const x = eligiendo ? conFraseElegir(enLugar, eligiendo) : enLugar;
       setG(x);
       // La vuelta al mapa (G2) queda dicha aunque recargue: se guarda en el momento. Lo traído del servidor también queda en la copia.
-      if (deServidor || (x.estado?.vueltaDepto?.dicha && !leido.estado?.vueltaDepto?.dicha)) { try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify({ ...x, at: x.at ?? Date.now() })); } catch { /* sigue en memoria */ } }
+      if (deServidor || (x.estado?.vueltaDepto?.dicha && !leido.estado?.vueltaDepto?.dicha)) { try { window.sessionStorage.setItem(claveAlmacen(lugar), JSON.stringify({ ...x, at: x.at ?? Date.now() })); } catch { /* sigue en memoria */ } }
       idRef.current = x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1);
       setListo(true);
     };
-    const local = leer();
+    const local = leer(lugar);
     // F: sin copia en esta pestaña, o con una de más de 6 horas, la conversación guardada en el servidor (y, en el mapa, la frase de
     // retomar). Si no responde a tiempo, sigue con la copia (o vacía): la conversación nunca espera más que eso.
     if (!pideMemoria(local)) { aplicar(local, false); return () => { vivo = false; }; }
     const corte = new AbortController();
     const reloj = window.setTimeout(() => corte.abort(), ESPERA_MEMORIA_MS);
-    void fetch(`${RUTA_MEMORIA}?en=${encodeURIComponent(claveDepto ?? "mapa")}`, { signal: corte.signal, cache: "no-store" })
+    void fetch(`${RUTA_MEMORIA}?en=${encodeURIComponent(lugar ?? "mapa")}`, { signal: corte.signal, cache: "no-store" })
       .then((r) => (r.ok ? (r.json() as Promise<MemoriaServidor>) : null)).catch(() => null)
-      .then((m) => { window.clearTimeout(reloj); const x = guardadoDeServidor(local, m); aplicar(x, x !== local); });
+      .then((m) => { window.clearTimeout(reloj); const x = guardadoDeServidor(local, eligiendo ? sinRetomar(m) : m); aplicar(x, x !== local); });
     return () => { vivo = false; corte.abort(); window.clearTimeout(reloj); };
-  }, [p.activa, claveDepto]);
-  const guardar = useCallback((x: Guardado) => { const y = { ...x, at: Date.now() }; setG(y); try { window.sessionStorage.setItem(CLAVE_CONVERSACION, JSON.stringify(y)); } catch { /* sin almacenamiento: sigue en memoria */ } }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.activa, claveDepto, lugar]);
+  const lugarRef = useRef(lugar);
+  lugarRef.current = lugar;
+  const guardar = useCallback((x: Guardado) => {
+    const y = { ...x, at: Date.now() };
+    setG(y);
+    try {
+      window.sessionStorage.setItem(claveAlmacen(lugarRef.current), JSON.stringify(y));
+      if (y.estado) window.sessionStorage.setItem(CLAVE_ESTADO_FRANCO, JSON.stringify({ estado: y.estado, at: y.at }));
+    } catch { /* sin almacenamiento: sigue en memoria */ }
+  }, []);
 
   const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparar?: string }): Promise<boolean> => {
     const t0 = performance.now();
@@ -178,7 +222,8 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setEnviando(true);
     try {
       const depto = cbRef.current.depto ?? null;
-      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(extra?.comparar && depto ? { comparar: extra.comparar } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
+      const conv = !depto && cbRef.current.elegir ? cbRef.current.elegir.conv : null;
+      const cuerpo = JSON.stringify({ ...(conv ? { conv } : {}), estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(extra?.comparar && depto ? { comparar: extra.comparar } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
       let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
       for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
         setConPuntos(true);
@@ -216,7 +261,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   const s = g.puntoMuertoS;
   useEffect(() => {
     // Dentro del depto no corre el reloj quieto: Franco no propone nada por su cuenta ahí (parte 1).
-    if (!p.activa || !armado || enviando || !gRef.current.estado || claveDepto) return;
+    if (!p.activa || !armado || enviando || !gRef.current.estado || claveDepto || eligiendoSi) return;
     let restante = s * 1000, inicio = 0, t: number | undefined;
     const correr = () => { if (t != null || document.hidden) return; inicio = Date.now(); t = window.setTimeout(() => { t = undefined; setArmado(false); void enviar({ tipo: "quieto", s, escribiendo: cbRef.current.escribiendo() }); }, restante); };
     const pausar = () => { if (t == null) return; window.clearTimeout(t); t = undefined; restante = Math.max(0, restante - (Date.now() - inicio)); };
@@ -227,7 +272,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     document.addEventListener("visibilitychange", vis);
     correr();
     return () => { pausar(); for (const x of tipos) window.removeEventListener(x, reiniciar); document.removeEventListener("visibilitychange", vis); };
-  }, [p.activa, armado, enviando, s, enviar, claveDepto]);
+  }, [p.activa, armado, enviando, s, enviar, claveDepto, eligiendoSi]);
 
   // EL RELOJ DEL TURNO: corre mientras hay algo por mostrar y se apaga al terminar.
   useEffect(() => {
@@ -259,7 +304,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   const revelando = enviando || turno != null;
   /** «Empezar» de la bienvenida (punto 12): abre el chat y parte el guion de una, sin un segundo «Empezar». Solo si no hay conversación. */
   const empezarSiVacia = (extra?: { creditos?: number | null }) => {
-    const x = leer();
+    const x = leer(lugarRef.current);
     if (x.estado || x.hilo.length > 0) return;
     void enviar({ tipo: "empezar" }, extra);
   };

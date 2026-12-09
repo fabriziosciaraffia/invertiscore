@@ -81,7 +81,7 @@ const REINTENTOS_CREDITO = 4;
 
 export function SemanalLista({
   token, origenId, combinacion, filas, destacado, saldo, variante, inmediato = false, finanzas = { tasa: null, uf: null, arriendos: {} },
-  modalidad = "ltr", bloque = null, conTitulo = true, cierre = true, noDan = [], publicaciones = {}, informes = {}, resumenes = {}, ticket = false, cuentaCreadaAt = null, autoAnalizar = null, enCasa = false, aLaVista = null, desdeN = 1, invierteV2 = false,
+  modalidad = "ltr", bloque = null, conTitulo = true, cierre = true, noDan = [], dondes = {}, informes = {}, resumenes = {}, ticket = false, cuentaCreadaAt = null, autoAnalizar = null, enCasa = false, aLaVista = null, desdeN = 1, invierteV2 = false,
 }: {
   token: string;
   origenId: string | null;
@@ -105,7 +105,8 @@ export function SemanalLista({
   /** Renta corta: los que ya se midieron fino y no dieron (marcados, sin botón). */
   noDan?: string[];
   /** El enlace a la publicación de los que no dieron (05-nov-2026): la tarjeta lo muestra junto a «Analizar igual». */
-  publicaciones?: Record<string, string>;
+  /** La calle o el sector y el metro de los que no dieron (08-dic-2026; antes, el enlace a la publicación). */
+  dondes?: Record<string, string>;
   /** Los que ya analizó, por aviso, con su informe: en renta corta desde el 15-oct-2026, en renta larga desde el 21-oct-2026. */
   informes?: Record<string, string>;
   /** El resumen de cada informe de la persona, por id (05-nov-2026, lib/informe-propio.ts): la fila de un ya analizado dice
@@ -136,10 +137,10 @@ export function SemanalLista({
   // Renta corta: los que no dieron en esta visita, y el pop-up con sus parecidos.
   const [noDanAhora, setNoDanAhora] = useState<string[]>([]);
   // El enlace a la publicación de los que no dieron en esta visita (05-nov-2026): la tarjeta lo muestra.
-  const [publicacionesAhora, setPublicacionesAhora] = useState<Record<string, string>>({});
+  const [dondesAhora, setDondesAhora] = useState<Record<string, string>>({});
   // Desde el 27-oct-2026 el pop-up lleva también el enlace a la publicación, por qué no da y el uso de «Analizar igual»
   // (con el saldo con que midió el servidor, que tras un pago recién hecho puede ser más nuevo que el de la página).
-  const [popup, setPopup] = useState<{ it: ItemSemanal; parecidos: string[]; publicacion: string | null; porQue: string | null; uso: string | null } | null>(null);
+  const [popup, setPopup] = useState<{ it: ItemSemanal; parecidos: string[]; donde: string | null; porQue: string | null; uso: string | null } | null>(null);
   // «Analizar igual» en curso: el pop-up queda abierto con el botón girando hasta que abre el informe.
   const [analizandoIgual, setAnalizandoIgual] = useState(false);
   // Las tarjetas a la vista (24-oct-2026): las primeras `aLaVista`, y «Ver los N que faltan» para el resto.
@@ -219,7 +220,7 @@ export function SemanalLista({
           await new Promise((ok) => setTimeout(ok, ESPERA_EN_CURSO_MS));
           continue;
         }
-        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; alternativas?: string[]; publicacion?: string | null; porQue?: string | null; saldo?: EstadoSaldo | null; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null } };
+        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; alternativas?: string[]; donde?: string | null; porQue?: string | null; saldo?: EstadoSaldo | null; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null } };
         if (res.ok && d.id) {
           const nuevo = d.id;
           setResumenesAqui((m) => ({ ...m, [nuevo]: { veredicto: d.veredicto ?? null, score: d.score ?? null, fecha: new Date().toISOString() } }));
@@ -236,8 +237,8 @@ export function SemanalLista({
         // que sobreviven.
         if (res.ok && d.estado === "no-da") {
           setNoDanAhora((xs) => [...xs, it.avisoId]);
-          if (d.publicacion) setPublicacionesAhora((m) => ({ ...m, [it.avisoId]: d.publicacion as string }));
-          setPopup({ it, parecidos: d.alternativas ?? [], publicacion: d.publicacion ?? null, porQue: d.porQue ?? null, uso: usoDelSaldo(d.saldo ?? saldo) });
+          if (d.donde) setDondesAhora((m) => ({ ...m, [it.avisoId]: d.donde as string }));
+          setPopup({ it, parecidos: d.alternativas ?? [], donde: d.donde ?? null, porQue: d.porQue ?? null, uso: usoDelSaldo(d.saldo ?? saldo) });
           break;
         }
         // Lo que sigue cierra el pop-up de «Analizar igual» si estaba abierto: el informe no salió.
@@ -335,15 +336,15 @@ export function SemanalLista({
   // los de su informe (ChipInformePropio), no los de la noche.
   const nombre = (it: ItemSemanal) => [ojoDe(it), `UF ${miles(it.precioUF)}`].join(" · ");
   const acciones = (it: ItemSemanal): JSX.Element => {
-    // Renta corta: medido fino y no dio. «TE MOSTRAMOS LA PUBLICACIÓN IGUAL», TAMBIÉN EN LA TARJETA (05-nov-2026, auditoría de
-    // promesas parte 3): queda dicho, con el enlace a la publicación y «Analizar igual», como en el pop-up.
+    // Renta corta: medido fino y no dio. Queda dicho, con dónde queda y «Analizar igual», como en el pop-up. SIN EL ENLACE (textos del
+    // enlace, decisión de Fabrizio, 08-dic-2026): la calle o el sector y el metro, en lugar de «Ver la publicación».
     if (corta && noDa.has(it.avisoId)) {
-      const url = publicacionesAhora[it.avisoId] ?? publicaciones[it.avisoId] ?? null;
+      const donde = dondesAhora[it.avisoId] ?? dondes[it.avisoId] ?? null;
       return (
         <div data-semanal="no-da">
           <p className="sel-estado">{MARCA_NO_DA}</p>
+          {donde && <p className="sel-estado" data-semanal="donde">{donde}</p>}
           <div className="sel-no-da-acciones">
-            {url && <a href={url} target="_blank" rel="noopener noreferrer" className="sel-enlace" data-semanal="ver-publicacion">{PUBLICACION_PORTADA.enlace} ↗</a>}
             <button type="button" className="sel-btn sel-btn-chico" onClick={() => { setError(null); void analizar(it, false, undefined, true); }} disabled={!!generando} {...botonOcupado(generando === it.avisoId)} data-semanal="analizar-igual">
               {textoAnalizarIgual(usoDelSaldo(saldo))}
             </button>
@@ -475,7 +476,7 @@ export function SemanalLista({
         <PopupNoDa
           parecidos={parecidos.length}
           alCerrar={() => { if (!analizandoIgual) setPopup(null); }}
-          publicacion={popup.publicacion}
+          donde={popup.donde}
           porQue={popup.porQue}
           analizarIgual={{ texto: textoAnalizarIgual(popup.uso), ocupado: analizandoIgual, alTocar: () => void analizar(popup.it, false, undefined, true) }}
         >
