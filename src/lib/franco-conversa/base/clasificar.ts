@@ -13,6 +13,7 @@ import type { FiltroZona } from "./comandos";
 import type { ClaveDato, EstadoConversacion, Opcion } from "./estado";
 import { buscarBarrio, buscarLugar, normal, santiagoDe, type Lugar } from "./zona";
 import { miles } from "./plantillas";
+import { deptoPorPrecio, nombrarPorPrecio, precioNombrado } from "./depto-por-precio";
 
 export interface Clasificacion {
   /** Tocó (o escribió tal cual) una de las opciones en pantalla. */
@@ -336,7 +337,12 @@ export function leerRangoPrecio(texto: string, limpia: string): { minUF?: number
   if (out.minUF != null && out.maxUF != null && out.minUF >= out.maxUF) delete out.minUF;
   return out.minUF != null || out.maxUF != null ? out : null;
 }
-export function clasificar(texto: string, e: EstadoConversacion, uf: number, deptos: ReadonlyArray<{ id: string; nombres: string[] }> = []): Clasificacion {
+export function clasificar(texto0: string, e: EstadoConversacion, uf: number, deptos: ReadonlyArray<{ id: string; nombres: string[]; precioUF?: number }> = []): Clasificacion {
+  // UN DEPTO A LA VISTA NOMBRADO POR SU PRECIO (agregado a la cuarta prueba del recorrido, punto 8): «el de uf 1589» pasa a ser «el de
+  // <su nombre>», así lo lee como un depto y no como un monto (un pie de UF 1.589).
+  const pn = precioNombrado(texto0, true);
+  const porPrecio = pn ? deptoPorPrecio(pn.uf, deptos.filter((d): d is typeof d & { precioUF: number } => d.precioUF != null && d.nombres.length > 0)) : null;
+  const texto = pn && porPrecio ? nombrarPorPrecio(texto0, pn.trozo, porPrecio.nombres[0]) : texto0;
   const out: Clasificacion = { datos: {} };
   const todo = numerosEnPalabras(normal(texto).replace(/[¿¡]/g, ""));
   const sinPunt = todo.replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim();
@@ -358,7 +364,8 @@ export function clasificar(texto: string, e: EstadoConversacion, uf: number, dep
   // no el 1»), por su número con algo que saber («y el 1 cuánto me queda al mes?») o con «ese» y algo que saber. Lo contesta el código.
   {
     const td = temasDepto(sinPunt);
-    const porNombre = deptoPorNombre(sinPunt, deptos);
+    // Por su precio manda el depto del precio (dos de sus 3 pueden llamarse igual: el mismo metro).
+    const porNombre = porPrecio?.id ?? deptoPorNombre(sinPunt, deptos);
     const ntd = e.mirando.tres.length > 0 ? sinPunt.replace(/\bno (?:el|del) [123]\b/g, " ").match(N_TRES) : null;
     const hayDepto = e.mirando.tres.length > 0 || !!e.mirando.deptoAbierto || (e.preguntaAbierta?.tipo === "propuesta" && !!e.preguntaAbierta.id);
     // «¿Cuál tiene mejor flujo?» compara sus 3 (sobreTres), no pregunta por uno.

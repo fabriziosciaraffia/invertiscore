@@ -10,16 +10,17 @@ import { CRITERIO_MD } from "@/lib/franco-conversa/criterio-md";
 import { sinDatos } from "@/lib/franco-conversa/prompt";
 import { lineaPreciosVigentes } from "@/lib/franco-conversa/precios";
 import { anotarPregunta, topeCosto, topePreguntas } from "@/lib/franco-conversa/topes-servidor";
-import { decidir } from "@/lib/franco-conversa/base/decidir";
+import { decidir, type Ctx } from "@/lib/franco-conversa/base/decidir";
 import { armarRespuesta, creditosDe, despuesDeLaDuda, estadoValido, eventoValido, mensajesDe, type RespuestaConversar } from "@/lib/franco-conversa/base/conversar";
 import { ctxConversacion } from "@/lib/franco-conversa/conversar-servidor";
-import { DUDA_ERROR, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, perfilSabido, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
+import { DUDA_ERROR, DUDA_TOPE, fraseDeEntendido, LIMITE_DUDA_MS, perfilSabido, variableDuda } from "@/lib/franco-conversa/base/prompt-duda";
 import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
+import { soloSinRespuesta } from "@/lib/franco-conversa/base/sin-respuesta";
 import { leerFrase, type Lectura } from "@/lib/franco-conversa/lector";
 import { esSugerencia } from "@/lib/franco-conversa/base/sugerencias";
 import { waitUntil } from "@vercel/functions";
 import { huellaPerfil, perfilDeConversacion, sembrarDesdeFila } from "@/lib/franco-conversa/base/perfil-guardado";
-import { planComparar, respuestaComparar } from "@/lib/franco-conversa/base/comparar-mapa-charla";
+import { planComparar, quietoTrasComparar, respuestaComparar } from "@/lib/franco-conversa/base/comparar-mapa-charla";
 import { columnasDelServidor, pantallaCmpValida } from "@/lib/franco-conversa/comparar-mapa-servidor";
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
@@ -255,7 +256,7 @@ export async function POST(request: Request) {
     return listo({ ...armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: r.enlaces } satisfies RespuestaConversar);
   }
 
-  let ctx;
+  let ctx: Ctx;
   // Una sugerencia tocada (o escrita tal cual) tiene su guion en el código: no pasa por el lector, que la leía distinto (06-dic-2026:
   // «¿Cuánto rinden aquí?» tras «Solo quiero mirar» volvía «Dale, mira tranquilo.»).
   const escrita = ev.tipo === "dice" && !ev.guiado && !esSugerencia(ev.texto) && !!process.env.ANTHROPIC_API_KEY;
@@ -279,15 +280,20 @@ export async function POST(request: Request) {
   // A, B y C (tercera prueba): comparar en la conversación, TODO por código y antes del lector (no gasta modelo). La pantalla manda solo
   // los ids de la comparación abierta y sus condiciones; las cifras las lee el servidor (comparar-mapa-servidor.ts).
   const pantalla = pantallaCmpValida(b.pantalla);
-  const planC = planComparar(ev, estado, pantalla?.ids ?? null);
+  // Cuarta prueba, punto 2: mientras lo último del hilo es la comparación o una respuesta sobre ella, el reloj quieto no trae el guion.
+  const quietoCmp = quietoTrasComparar(ev, estado, ctx.puntoMuertoS);
+  if (quietoCmp) return listo(quietoCmp);
+  // Sus 3 con su precio: «el de UF 1.589» habla de uno de ellos si no está en la comparación (agregado a la cuarta prueba, punto 8).
+  const aLaVista = estado.mirando.tres.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => ({ id: c.id, precioUF: c.precioUF }));
+  const planC = planComparar(ev, estado, pantalla?.ids ?? null, aLaVista);
   if (planC) {
-    let cols: DeptoCmpMapa[] | null = null, plazo = pantalla?.plazo ?? PLAZO_POR_DEFECTO;
+    let cols: DeptoCmpMapa[] | null = null, plazo = pantalla?.plazo ?? PLAZO_POR_DEFECTO, pie = pantalla?.pie ?? 20;
     if (planC.tipo !== "pedir") {
-      const p = pantalla ?? { ids: planC.ids, pie: 20, plazo: PLAZO_POR_DEFECTO, negociar: 10, str: false };
-      try { const r = await columnasDelServidor(admin, p, { uf: ctx.uf, userId: user?.id ?? null }); if (r) { cols = r.cols; plazo = r.plazo; } }
+      const p = pantalla ?? { ids: planC.ids, pie: 20, plazo: PLAZO_POR_DEFECTO, negociar: 10, str: false, tasa: null };
+      try { const r = await columnasDelServidor(admin, p, { uf: ctx.uf, userId: user?.id ?? null }); if (r) { cols = r.cols; plazo = r.plazo; pie = r.pie; } }
       catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "comparar", userId: user?.id ?? null }); }
     }
-    return listo(respuestaComparar(planC, estado, cols, { str: pantalla?.str ?? false, pie: pantalla?.pie ?? 20, plazo, puntoMuertoS: ctx.puntoMuertoS }));
+    return listo(respuestaComparar(planC, estado, cols, { str: pantalla?.str ?? false, pie, plazo, puntoMuertoS: ctx.puntoMuertoS }));
   }
   // EL LECTOR: la ficha de la frase escrita, para que el código decida con ella. Sin ficha (falla, plazo, tope), leen las reglas.
   let lectura: Lectura | null = null;
@@ -343,7 +349,10 @@ export async function POST(request: Request) {
       if (res.respuesta) resp.mensajes = mensajesDe([{ p: "duda", pregunta: parteDuda.pregunta, sobre: null }, ...r2.decision.partes.filter((x) => x.p !== "duda")], r2.estado.turno, () => res.respuesta);
       return listo(resp);
     }
-    return listo(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => res.respuesta || DUDA_SIN_RESPUESTA, puntoMuertoS: ctx.puntoMuertoS, contacto: res.sinRespuesta }));
+    // «DEJÉ TU PREGUNTA ANOTADA» SALE SOLA (agregado a la cuarta prueba, punto 10): sin lo demás que traía el turno (otra pregunta, el
+    // respaldo, la pregunta del guion) ni sus botones. La pregunta pendiente del guion sigue en el estado y vuelve cuando la persona responda.
+    if (res.sinRespuesta || !res.respuesta) return listo(soloSinRespuesta(r.estado, r.decision, parteDuda, ctx.puntoMuertoS));
+    return listo(armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => res.respuesta, puntoMuertoS: ctx.puntoMuertoS }));
   } catch (e) {
     if (!corte.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda", userId: null });
     await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corte.signal.aborted ? "tiempo" : "error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });

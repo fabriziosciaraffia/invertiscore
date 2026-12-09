@@ -28,7 +28,7 @@ export function columnasComparar(pines: readonly PinMapa[], o: { uf: number | nu
   return pines.map((p) => {
     const clase = claseDePin(p);
     const neg = esNegociado(p) ? (p as PinNegociado).neg.p : null;
-    return { avisoId: p.avisoId, nombre: nombres[p.avisoId], dormitorios: p.dormitorios, precioUF: p.precioUF, arriendo: p.arriendo, rindePct: capRatePct(p.arriendo, p.precioUF, o.uf), flujo: o.flujo(p), clase, score: p.score, convieneDesdeUF: neg };
+    return { avisoId: p.avisoId, nombre: nombres[p.avisoId], dormitorios: p.dormitorios, m2: p.m2, banos: p.banos, precioUF: p.precioUF, arriendo: p.arriendo, rindePct: capRatePct(p.arriendo, p.precioUF, o.uf), flujo: o.flujo(p), clase, score: p.score, convieneDesdeUF: neg };
   });
 }
 

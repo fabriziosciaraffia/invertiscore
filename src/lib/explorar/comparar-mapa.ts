@@ -26,6 +26,9 @@ export interface DeptoCmpMapa {
   /** Cómo se nombra: el metro sin «Metro» («Los Leones»), el barrio o la avenida, o la comuna. */
   nombre: string;
   dormitorios: number | null;
+  /** La superficie y los baños de la tarjeta (los «¿por qué se arrienda más caro?» del chat; agregado a la cuarta prueba, punto 9). */
+  m2?: number | null;
+  banos?: number | null;
   precioUF: number;
   arriendo: number | null;
   rindePct: number | null;

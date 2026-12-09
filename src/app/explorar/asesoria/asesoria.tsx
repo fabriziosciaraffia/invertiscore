@@ -46,7 +46,7 @@ import {
 import { VISTA_COPY, comunasDelPerfil, lugarDelPerfil, resumenPerfil, type ModoVista } from "@/lib/asesoria/vista-perfil";
 import type { MarcasMapa } from "../mapa-explorar";
 import { TarjetaTres, TarjetaTresCompacta } from "./tres";
-import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, useConversacion } from "./conversacion";
+import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, bloqueCmpEnHilo, borrarCmpPendiente, guardarCmpPendiente, leerCmpPendiente, useConversacion, type ComparandoChat } from "./conversacion";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
@@ -134,7 +134,9 @@ export function Asesoria(p: {
   alBurbuja?: (visible: boolean) => void;
   /** COMPARAR (tercera prueba del recorrido, 09-dic-2026): la comparación abierta en el mapa (solo los ids y sus condiciones; las cifras
    *  las recalcula el servidor) y cómo abrirla desde la conversación (ids vacíos: el mapa espera el primer depto). */
-  comparando?: { ids: string[]; pie: number; plazo: number; negociar: number; str: boolean } | null;
+  comparando?: ComparandoChat | null;
+  /** El mapa está comparando (eligiendo deptos o con la comparación abierta): el reloj quieto no trae el guion (cuarta prueba, punto 2). */
+  comparandoActivo?: boolean;
   alComparar?: (ids: string[]) => void;
   alPlazoPerfil?: (plazo: number) => void;
   alFiltrar: (f: FiltroAsesoria | null) => void;
@@ -263,6 +265,7 @@ export function Asesoria(p: {
     escribiendo: () => textoConversa.current.trim().length > 0,
     alAcciones: (acciones, estado, mensajes) => aplicarAcciones(acciones, estado, mensajes),
     comparando: p.comparando ?? null,
+    pausaQuieto: !!p.comparandoActivo,
   });
   const capture = useCallback((ev: string, props: Record<string, string | number | boolean>) => { posthog?.capture(ev, props); }, [posthog]);
 
@@ -910,17 +913,33 @@ export function Asesoria(p: {
     void cv.enviar({ tipo: "abrio", id }, { creditos: p.sinCuenta ? null : p.creditos ?? null }).then((ok) => { if (ok) borrarAbrio(almacen(), id); abrioEnVuelo.current = null; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversa, cv.estado, cv.enviando, p.abrio, p.firmo]);
-  // A (tercera prueba del recorrido): la comparación que se abre en el mapa queda en la conversación. Una vez por comparación (la misma
-  // seguida no se repite: el servidor tampoco la repite), cuando la conversación ya existe y está libre.
-  const claveCmp = p.comparando && p.comparando.ids.length >= 2 ? `${p.comparando.ids.join(",")}|${p.comparando.pie}|${p.comparando.plazo}|${p.comparando.negociar}|${p.comparando.str}` : null;
+  // A (tercera prueba del recorrido): la comparación que se abre en el mapa queda en la conversación, una vez por comparación. Cuarta
+  // prueba: abrirla y volver no agrega nada (si sus deptos ya tienen bloque en el hilo, no se manda), y se guarda aunque la conversación
+  // no haya empezado: queda pendiente (también si recarga) y se manda apenas la conversación está lista.
+  const claveCmp = p.comparando && p.comparando.ids.length >= 2 ? `${p.comparando.ids.join(",")}|${p.comparando.pie}|${p.comparando.plazo}|${p.comparando.negociar}|${p.comparando.str}|${p.comparando.tasa ?? ""}` : null;
   const cmpVisto = useRef<string | null>(null);
-  useEffect(() => {
-    if (!claveCmp) { cmpVisto.current = null; return; }
-    if (claveCmp === cmpVisto.current || !conversa || !cv.estado || cv.enviando) return;
-    cmpVisto.current = claveCmp;
-    void cv.enviar({ tipo: "comparo" }, { creditos: p.sinCuenta ? null : p.creditos ?? null });
+  const mandarCmp = useCallback((c: ComparandoChat) => {
+    if (bloqueCmpEnHilo(cv.hilo, c.ids)) return;
+    void cv.enviar({ tipo: "comparo" }, { creditos: p.sinCuenta ? null : p.creditos ?? null, comparando: c });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conversa, cv.estado, cv.enviando, claveCmp]);
+  }, [cv.hilo, cv.enviar, p.sinCuenta, p.creditos]);
+  useEffect(() => {
+    if (!claveCmp || !p.comparando) { cmpVisto.current = null; return; }
+    if (claveCmp === cmpVisto.current || !conversa) return;
+    cmpVisto.current = claveCmp;
+    if (!cv.listo || cv.enviando) { guardarCmpPendiente(almacen(), p.comparando); return; }
+    mandarCmp(p.comparando);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversa, cv.listo, claveCmp]);
+  // La pendiente sale cuando la conversación está lista y libre (una vez: se borra al mandarla).
+  useEffect(() => {
+    if (!conversa || !cv.listo || cv.enviando) return;
+    const c = leerCmpPendiente(almacen());
+    if (!c) return;
+    borrarCmpPendiente(almacen());
+    mandarCmp(c);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversa, cv.listo, cv.enviando]);
   // Cerró la hoja de la cuenta sin crearla: una vez por cierre (el `t`), cuando la conversación está libre.
   const cerroVisto = useRef(0);
   useEffect(() => {
@@ -1021,7 +1040,9 @@ export function Asesoria(p: {
   // pregunta del guion, nada. Al volver a una pregunta de monto, el campo nace de nuevo en modo numérico (la llave cambia con cada vuelta).
   const ocultarOpciones = !alFondo;
   // LA CONVERSACIÓN (base, parte 2): las opciones de la decisión (la primera, la principal) y el campo libre.
-  const opsConversa = !cv.estado && cv.hilo.length === 0 ? [{ id: "empezar", texto: CONVERSA_COPY.empezar }] : cv.opciones;
+  // Cuarta prueba, punto 6: si la conversación empezó con una comparación (la persona todavía no dijo ni tocó nada), «Empezar» sigue ahí.
+  const sinGuionAun = !cv.hilo.some((x) => x.quien === "yo") && cv.opciones.length === 0 && !cv.campo;
+  const opsConversa = (!cv.estado && cv.hilo.length === 0) || (!!cv.estado && sinGuionAun) ? [{ id: "empezar", texto: CONVERSA_COPY.empezar }] : cv.opciones;
   const enviarConversa = (ev: Evento) => {
     desdeBarraRef.current = !esPC && vista !== "chat";
     return cv.enviar(ev, { creditos: p.sinCuenta ? null : p.creditos ?? null });
@@ -1047,7 +1068,7 @@ export function Asesoria(p: {
     if (o.id === "mis_deptos") { router.push("/invierte"); return; }
     // G2 (parte 4): «Volver a él», al depto donde quedó la conversación (su informe o su página en Mis deptos).
     if (o.id === OPC_VOLVER_DEPTO) { const h = cv.estado?.vueltaDepto ? hrefVuelta(cv.estado.vueltaDepto.clave) : null; if (h) router.push(h); return; }
-    void enviarConversa(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id });
+    void enviarConversa(o.id === "empezar" && (!cv.estado || sinGuionAun) ? { tipo: "empezar" } : { tipo: "toca", id: o.id });
   };
   const decirConversa = (t: string, guiado?: boolean) => { if (!cv.enviando) void enviarConversa({ tipo: "dice", texto: t, ...(guiado ? { guiado: true } : {}) }); };
   // Las opciones aparecen cuando termina el texto (punto 2); el campo del monto, también. Con opciones, el teclado no se abre solo.
@@ -1059,9 +1080,9 @@ export function Asesoria(p: {
   });
   const campoVisible = cv.revelando ? null : cv.campo;
   // Las sugerencias, solo cuando Franco no espera respuesta: sin opciones ni campo en pantalla (sugerencias.ts).
-  // Tras la comparación del mapa (tercera prueba del recorrido), sus dos preguntas salen aunque la pregunta del guion siga con sus botones.
-  const trasComparar = !!ultimoHilo && ultimoHilo.quien === "franco" && ultimoHilo.m.tipo === "comparacion_mapa";
-  const sugsVisibles = conversa && !cv.revelando && !cv.enviando && ((opsVisibles.length === 0 && !campoVisible) || trasComparar) ? cv.sugerencias : [];
+  // Con «Empezar» como única opción (la conversación empezó con una comparación), las preguntas de la comparación salen igual.
+  const soloEmpezar = opsVisibles.length > 0 && opsVisibles.every((o) => o.id === "empezar");
+  const sugsVisibles = conversa && !cv.revelando && !cv.enviando && ((opsVisibles.length === 0 || soloEmpezar) && !campoVisible) ? cv.sugerencias : [];
   const enfocarMonto = !cv.revelando && opsVisibles.length === 0 && !!campoVisible && !!MONTO_GUIADO[campoVisible];
   const compositorConversa = (
     <>

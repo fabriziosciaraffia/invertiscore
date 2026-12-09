@@ -3,9 +3,11 @@
 // los ids de lo que compara y las condiciones del mapa (el pie, el plazo, si la capa «Si negocias» está prendida y si es renta corta); las
 // cifras salen de la noche (`avisos_evaluados`), el lugar de la misma función que usa la tarjeta (lugar-servidor.ts) y el plazo del perfil
 // de inv_perfiles, nunca del navegador. Solo lee.
-// Lo que no cubre (dicho en el reporte): renta corta (sus cifras no están en `avisos_evaluados`) y un pie distinto de 20 % (la noche lo
-// evalúa con 20 %; con otro pie, la fila «Al mes» queda en «—»). En esos casos la conversación no guarda la tabla, pero responde con lo
-// que sabe (el precio y lo que rinde no dependen del pie).
+// LA MISMA CUENTA QUE LA VISTA (cuarta prueba, 09-dic-2026, puntos 4 y 5): con pie 20 % o 30 % a 30 años y la tasa del motor, las
+// columnas de la noche que lee el mapa (pie 30: las de pie 30; si no, las de 20; 20261125_explorar_mapa_todos); con otro pie, otro plazo,
+// otra tasa o en renta corta, la combinación que el mapa calculó y guardó en `avisos_evaluados.combos` (portal-servidor.ts ›
+// claveComboPortal; en renta corta trae el ingreso estimado por zona). Con el plazo del perfil, el flujo de la vista (flujo-plazo).
+// Nunca una raya por la combinación: si falta lo guardado, la columna sale con lo que hay y la conversación lo dice.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { capRatePct } from "@/lib/explorar/explorar";
@@ -13,11 +15,13 @@ import { nombresComparar, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa
 import { lugaresDeAvisos } from "@/lib/explorar/lugar-servidor";
 import { COLUMNA_FLUJO_PLAZO, plazoDelPerfil } from "@/lib/explorar/flujo-plazo-servidor";
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
+import { claveComboPortal } from "@/lib/explorar/portal-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 
 /** Lo que manda la pantalla de la comparación a la vista. */
 /** `negociar`: el descuento máximo de la capa «Si negocias» (5 o 10 %; la de entrada es 10). */
-export interface PantallaCmp { ids: string[]; pie: number; plazo: number; negociar: number; str: boolean }
+/** `tasa`: la tasa elegida en Filtros (null: la del motor). */
+export interface PantallaCmp { ids: string[]; pie: number; plazo: number; negociar: number; str: boolean; tasa?: number | null }
 
 const ID = /^[0-9a-f-]{36}$/i;
 /** El contexto de la pantalla, validado: dos o tres ids distintos y las condiciones con valores creíbles. null si no hay comparación. */
@@ -29,20 +33,27 @@ export function pantallaCmpValida(x: unknown): PantallaCmp | null {
   const pie = typeof o.pie === "number" && o.pie >= 0 && o.pie <= 100 ? o.pie : 20;
   const plazo = typeof o.plazo === "number" && [15, 20, 25, 30].includes(o.plazo) ? o.plazo : PLAZO_POR_DEFECTO;
   const negociar = typeof o.negociar === "number" && [5, 10].includes(o.negociar) ? o.negociar : 10;
-  return { ids, pie, plazo, negociar, str: o.str === true };
+  const tasa = typeof o.tasa === "number" && o.tasa > 0 && o.tasa <= 20 ? o.tasa : null;
+  return { ids, pie, plazo, negociar, str: o.str === true, tasa };
 }
 
-/** Las columnas de la comparación con las cifras de la noche, en el orden de la pantalla. null en renta corta o si falta algún depto. */
-export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null }): Promise<{ cols: DeptoCmpMapa[]; plazo: number } | null> {
-  if (p.str) return null;
-  // El plazo de la tarjeta: el del perfil si el mapa está en su plazo por defecto y el perfil tiene uno más corto (explorar-cliente).
-  const delPerfil = p.plazo === PLAZO_POR_DEFECTO && o.userId ? await plazoDelPerfil(admin, o.userId).catch(() => null) : null;
-  const plazo = delPerfil != null && delPerfil < PLAZO_POR_DEFECTO ? delPerfil : p.plazo;
-  const suf = plazo === 30 ? "" : `_${plazo}`;
-  const colFlujo = COLUMNA_FLUJO_PLAZO[plazo];
+/** De dónde salen las cifras de esta pantalla: las columnas de la noche (como el mapa) o la combinación guardada. Puro. */
+export function fuenteCifras(p: Pick<PantallaCmp, "pie" | "plazo" | "str" | "tasa">): { tipo: "noche"; suf: "20" | "30" } | { tipo: "combo"; clave: string } {
+  if (!p.str && (p.tasa ?? null) == null && p.plazo === PLAZO_POR_DEFECTO && (p.pie === 20 || p.pie === 30)) return { tipo: "noche", suf: p.pie === 30 ? "30" : "20" };
+  return { tipo: "combo", clave: claveComboPortal(p.str ? "str" : "ltr", p.pie, p.plazo, p.tasa ?? null) };
+}
+
+/** Las columnas de la comparación con las cifras que muestra la vista, en el orden de la pantalla. null si falta algún depto. */
+export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null }): Promise<{ cols: DeptoCmpMapa[]; plazo: number; pie: number } | null> {
+  const fuente = fuenteCifras(p);
+  // El plazo de la vista: el del perfil si el mapa está en su plazo por defecto y el perfil tiene uno más corto (explorar-cliente ›
+  // plazoCmpPerfil); ahí el flujo es el de ese plazo con pie 20 % (flujo-plazo).
+  const delPerfil = !p.str && p.plazo === PLAZO_POR_DEFECTO && o.userId ? await plazoDelPerfil(admin, o.userId).catch(() => null) : null;
+  const plazoPerfil = delPerfil != null && delPerfil < PLAZO_POR_DEFECTO ? delPerfil : null;
+  const sel = ["aviso_id", "precio_uf", "arriendo", "evaluado_at", ...(fuente.tipo === "noche" ? [`veredicto_${fuente.suf}`, `score_${fuente.suf}`, `flujo_${fuente.suf}`, `negociar_${fuente.suf}`] : ["combos"]), ...(plazoPerfil != null ? [COLUMNA_FLUJO_PLAZO[plazoPerfil]] : [])];
   const [{ data: ae, error: e1 }, { data: sp, error: e2 }, lugares] = await Promise.all([
-    admin.from("avisos_evaluados").select(`aviso_id, precio_uf, arriendo, veredicto_20${suf}, score_20${suf}, ${colFlujo}, negociar_20`).in("aviso_id", p.ids),
-    admin.from("scraped_properties").select("id, comuna, dormitorios").in("id", p.ids).order("id").limit(3),
+    admin.from("avisos_evaluados").select(sel.join(", ")).in("aviso_id", p.ids),
+    admin.from("scraped_properties").select("id, comuna, dormitorios, banos, superficie_m2").in("id", p.ids).order("id").limit(3),
     lugaresDeAvisos(admin, p.ids).catch(() => ({} as Record<string, string | null>)),
   ]);
   reportarFalloQuery(e1, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "evaluados", userId: o.userId });
@@ -55,18 +66,28 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   const cols = p.ids.map((id): DeptoCmpMapa => {
     const e = ev.get(id)!;
     const precioUF = Math.round(Number(e.precio_uf));
-    const monto = num((e.arriendo as { monto?: unknown } | null)?.monto);
+    // Lo que muestra la vista para este depto: veredicto, puntaje, flujo, el descuento a Comprar y (renta corta) el ingreso.
+    let v: unknown, score: number | null, flujo: number | null, neg: { p?: unknown; d?: unknown } | null, ingreso: number | null = null;
+    if (fuente.tipo === "noche") {
+      v = e[`veredicto_${fuente.suf}`]; score = num(e[`score_${fuente.suf}`]); flujo = num(e[`flujo_${fuente.suf}`]);
+      neg = (e[`negociar_${fuente.suf}`] as { p?: unknown; d?: unknown } | null) ?? null;
+    } else {
+      const c = ((e.combos as Record<string, unknown> | null) ?? {})[fuente.clave] as { v?: unknown; s?: unknown; f?: unknown; i?: unknown; n?: { p?: unknown; d?: unknown } | null } | undefined;
+      v = c?.v ?? null; score = num(c?.s); flujo = num(c?.f); neg = c?.n ?? null; ingreso = num(c?.i);
+    }
+    if (plazoPerfil != null) flujo = num(e[COLUMNA_FLUJO_PLAZO[plazoPerfil]]);
+    const monto = p.str ? ingreso : num((e.arriendo as { monto?: unknown } | null)?.monto);
     const arriendo = monto != null && monto > 0 ? monto : null;
-    const neg = (e.negociar_20 as { p?: unknown; d?: unknown } | null) ?? null;
-    const comprar = e[`veredicto_20${suf}`] === "COMPRAR";
+    const comprar = v === "COMPRAR";
     // La clase de la capa del mapa (capa-negociar.ts › claseDePin): Comprar; el que llega a Comprar con un descuento dentro del tope de
     // «Si negocias» es Ajustar (desde el precio negociado); los demás, No conviene.
-    const ajustar = !comprar && num(neg?.p) != null && num(neg?.d) != null && num(neg?.d)! <= p.negociar;
+    const ajustar = !comprar && v === "AJUSTA SUPUESTOS" && num(neg?.p) != null && num(neg?.d) != null && num(neg?.d)! <= p.negociar;
     return {
-      avisoId: id, nombre: nombres[id], dormitorios: num(av.get(id)!.dormitorios), precioUF, arriendo, rindePct: capRatePct(arriendo, precioUF, o.uf),
-      flujo: p.pie === 20 ? num(e[colFlujo]) : null, clase: comprar ? "comprar" : ajustar ? "ajustar" : "no", score: num(e[`score_20${suf}`]),
+      avisoId: id, nombre: nombres[id], dormitorios: num(av.get(id)!.dormitorios), m2: num(av.get(id)!.superficie_m2), banos: num(av.get(id)!.banos), precioUF, arriendo, rindePct: capRatePct(arriendo, precioUF, o.uf),
+      flujo, clase: comprar ? "comprar" : ajustar ? "ajustar" : "no", score,
       ...(ajustar ? { convieneDesdeUF: Math.round(Number(neg!.p)) } : {}),
     };
   });
-  return { cols, plazo };
+  // Las condiciones que dice la nota: las de la vista.
+  return { cols, plazo: plazoPerfil ?? p.plazo, pie: plazoPerfil != null ? 20 : p.pie };
 }

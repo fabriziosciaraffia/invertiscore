@@ -683,7 +683,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); setFueraTres\(false\); pliega = "tres"; if \(esPC\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar) || !/if \(pliega\) \{ cerrarTeclado\(\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: pliega! \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
     if (!/\{x\.id === idConTres && panelTres\}/.test(as) || !/\{!\(conversa && idConTres != null\) && panelTres\}/.test(as)) F("§8 · en el computador, los 3 no van después del mensaje que los trajo (lo que Franco dice después queda escondido arriba)");
     // ⚠ ACTA (09-dic-2026, el recorrido de la página, tanda 0): el modo de elegir otro en el mapa salió (lo reemplazan los tres parecidos de la lámina 15b); `enviar` ya no lleva `comparar`.
-    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> =>");
+    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparando?: ComparandoChat | null }): Promise<boolean> =>");
     if (!/const conTres = d\.acciones\.some\(\(a\) => a\.tipo === "tres"\);/.test(cliConv)) F("§8 · la pantalla no marca el mensaje que trajo los 3");
     if (!/const conCharla = prueba;\s*\n[^]*?const conversa = conCharla;/.test(as) || !/activa: conversa && e != null/.test(as)) F("§8 · la conversación no queda tras el interruptor de los dispositivos");
     // ── §8b · la hoja de cuenta tras «Sí, avísame» (pasada del 03-dic-2026, punto 5) ──
@@ -757,7 +757,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const tarjeta: MensajeHilo = { id: 3, quien: "franco", m: { tipo: "tarjeta", tope: "estimado", uf: 3000, texto: "x", supuestos: "" } };
       if (sinPreguntaPendiente([yo, fr(2, "¿Quieres ver el que yo miraría primero?")]).length !== 1) F("§9 · al volver de abrir un depto, la pregunta pendiente sigue en el hilo");
       if (sinPreguntaPendiente([yo, fr(2, "Estos son…", { conTres: true })]).length !== 2 || sinPreguntaPendiente([yo, tarjeta]).length !== 2 || sinPreguntaPendiente([yo]).length !== 1) F("§9 · al volver de abrir un depto se borra algo que no era la pregunta pendiente");
-      if (!/const base = ev\.tipo === "abrio" && nuevos\.length > 0 && \(antes\.estado\?\.preguntaAbierta != null \|\| antes\.opciones\.length > 0\) \? sinPreguntaPendiente\(conMio\.hilo\) : conMio\.hilo;\s*guardar\(\{ estado: d\.estado, hilo: \[\.\.\.base, \.\.\.nuevos\]/.test(cvT)) F("§9 · el mensaje del depto abierto se apila bajo la pregunta pendiente");
+      // ⚠ ACTA (09-dic-2026, cuarta prueba del recorrido, punto 3): entre los dos pasos, el bloque viejo de la comparación sale del hilo.
+      if (!/const base0 = ev\.tipo === "abrio" && nuevos\.length > 0 && \(antes\.estado\?\.preguntaAbierta != null \|\| antes\.opciones\.length > 0\) \? sinPreguntaPendiente\(conMio\.hilo\) : conMio\.hilo;\s*const base = sinBloquesViejos\(base0, nuevos\);\s*guardar\(\{ estado: d\.estado, hilo: \[\.\.\.base, \.\.\.nuevos\]/.test(cvT)) F("§9 · el mensaje del depto abierto se apila bajo la pregunta pendiente");
     }
     if (!/const panel = esPC && ultimoConTres \? h\.querySelector<HTMLElement>\('\[data-asesoria="tres-panel"\]'\) : null;\s*if \(panel\) tope = Math\.min\(tope, arribaDe\(panel, 12\)\);/.test(asT)) F("§9 · en el computador, al aparecer los 3 el hilo baja al final y el primero queda fuera de la vista");
     if (!/\{cv\.puntos && <Puntos \/>\}/.test(asT) || !/<MensajeConversa x=\{x\} palabras=\{v\.palabras\} alCompletar=\{\(\) => cv\.completar\(x\.id\)\}\s/.test(asT)) F("§9 · el hilo no muestra los puntos ni el tipeo");
@@ -1635,7 +1636,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       for (const t of ["empezar", "dice", "toca"]) if (!EVENTOS_CON_PUNTOS.has(t)) F(`§18 · «${t}» no muestra los puntos mientras espera`);
       for (const t of ["quieto", "mapa", "abre", "abrio", "firma", "cerro", "cuenta"]) if (EVENTOS_CON_PUNTOS.has(t)) F(`§18 · «${t}» muestra los puntos sin saber si viene un mensaje`);
       const convSrc = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
-      const env18 = cuerpoDe(convSrc, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> =>");
+      const env18 = cuerpoDe(convSrc, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparando?: ComparandoChat | null }): Promise<boolean> =>");
       if (!/setConPuntos\(EVENTOS_CON_PUNTOS\.has\(ev\.tipo\)\);\s*setEnviando\(true\);/.test(env18) || !/const puntos = \(enviando && conPuntos\) \|\| !!vista\?\.puntos;/.test(convSrc)) F("§18 · los puntos salen mientras espera aunque el evento pueda no traer mensaje");
       const emp = cuerpoDe(convSrc, "const empezarSiVacia = (extra?: { creditos?: number | null }) =>");
       // ⚠ ACTA (08-dic-2026, Franco te lleva y te trae): la copia en la pestaña es por lugar (`leer(lugarRef.current)`); la regla no cambia.
@@ -1927,10 +1928,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). Las barras plegadas salieron con su sugerencia: quedan
         // las del chat abierto (hasta tres).
         if (usos.filter((x) => x === "SUGERENCIAS_PLEGADO").length !== 0 || usos.filter((x) => x === "SUGERENCIAS_ABIERTO").length !== 1) F(`§25 · las sugerencias no están en el chat abierto (hasta tres): ${usos.join(",") || "ninguna"}`);
-        // ⚠ ACTA (09-dic-2026, tercera prueba del recorrido, punto B): la única excepción a «sin opciones ni campo» es lo que sigue a la comparación
-        // del mapa, cuyas dos preguntas («¿Cuál me conviene?», «¿Y el más barato?») salen aunque la pregunta del guion siga con sus botones.
-        if (!/const sugsVisibles = conversa && !cv\.revelando && !cv\.enviando && \(\(opsVisibles\.length === 0 && !campoVisible\) \|\| trasComparar\) \? cv\.sugerencias : \[\];/.test(asT)
-          || !/const trasComparar = !!ultimoHilo && ultimoHilo\.quien === "franco" && ultimoHilo\.m\.tipo === "comparacion_mapa";/.test(asT)) F("§25 · las sugerencias de la pantalla salen con opciones, con el campo o mientras Franco escribe");
+        // ⚠ ACTA (09-dic-2026, cuarta prueba del recorrido, punto 2; reemplaza la excepción de la tercera): tras la comparación el servidor ya
+        // no deja los botones del guion, así que la regla vuelve a ser «sin opciones ni campo»; la única opción que convive con las sugerencias
+        // es «Empezar» cuando la conversación empezó con una comparación (punto 6).
+        if (!/const soloEmpezar = opsVisibles\.length > 0 && opsVisibles\.every\(\(o\) => o\.id === "empezar"\);/.test(asT)
+          || !/const sugsVisibles = conversa && !cv\.revelando && !cv\.enviando && \(\(opsVisibles\.length === 0 \|\| soloEmpezar\) && !campoVisible\) \? cv\.sugerencias : \[\];/.test(asT)) F("§25 · las sugerencias de la pantalla salen con opciones, con el campo o mientras Franco escribe");
         if (SUGERENCIAS_PLEGADO !== 1 || SUGERENCIAS_ABIERTO !== 3) F("§25 · plegado una, abierto tres");
         // La ruta y el simulador: la sugerencia no pasa por el lector, la responde su guion (preview del 06-dic-2026: el lector leyó
         // «¿Cuánto rinden aquí?» como «solo mirar»).

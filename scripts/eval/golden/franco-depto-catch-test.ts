@@ -343,7 +343,11 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     if (iAcceso < 0 || iAcceso > iDepto) F("4 · el modo depto no está detrás del interruptor del chat (404 a los demás)");
     // Parte 2: el lector de la simulación (Haiku, ficha cerrada), detrás del tope de costo. Parte 3: la duda del depto, con SUS reglas, su
     // armador (un solo depto, sellado) y detrás del tope por dispositivo. Nada más llama al modelo, y nunca el lector del mapa.
-    const bloque = rutaSrc.slice(iDepto, rutaSrc.indexOf("let ctx;", iDepto));
+    // (Cuarta prueba del recorrido, 09-dic-2026: la ruta tipa `let ctx: Ctx;` porque la comparación lee los precios de sus 3 antes del
+    // lector. El borde se busca con o sin el tipo, y si no aparece el tier lo dice: un indexOf en −1 cortaba hasta el final del archivo.)
+    const finDepto = rutaSrc.slice(iDepto).search(/let ctx(?:: Ctx)?;/);
+    if (finDepto < 0) F("4 · no se encuentra el final del bloque del modo depto en la ruta");
+    const bloque = rutaSrc.slice(iDepto, iDepto + Math.max(finDepto, 0));
     if (/leerFrase|variableDuda\(|REGLAS_DUDA[^_]/.test(bloque)) F("4 · el bloque del modo depto llama al lector del mapa o arma la duda del mapa");
     if ((bloque.match(/new Anthropic\(/g) ?? []).length !== 2 || !/lecturaSim = await leerSimulacion\(\{ cliente: new Anthropic\(/.test(bloque)
       || !/const res = await contestarDuda\(\{ cliente: new Anthropic\([^]*?reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto\(variable, \{ decidir: decidirOk \}\), sinRespuesta: sinRespuestaDuda\(depto, r\.estado\) \}\);/.test(bloque)) F("4 · el modo depto llama al modelo por otro lado que el lector de la simulación y la duda del depto");
@@ -408,8 +412,9 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
     for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-volver", /\.fd-volver \{[^}]*min-height: 44px/], [".fd-frase", /\.fd-frase \{[^}]*min-height: 44px/], [".fd-fab", /^\.fd-fab \{[^}]*width: 60px; height: 60px;/m], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
     if (/font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("6 · la barra usa otra letra que Inter");
-    // (Tanda 0 del recorrido, 09-dic-2026: ya no hay modo de elegir en el mapa, así que la condición vuelve a ser solo el depto.)
-    if (!/enviando \|\| !gRef\.current\.estado \|\| claveDepto\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto");
+    // (Tanda 0 del recorrido, 09-dic-2026: ya no hay modo de elegir en el mapa, así que la condición vuelve a ser solo el depto. Cuarta prueba,
+    // el mismo día: también se pausa con la comparación abierta —`p.pausaQuieto`, lo fija FRANCO-BASE §31—; el depto sigue siendo condición.)
+    if (!/enviando \|\| !gRef\.current\.estado \|\| claveDepto(?: \|\| p\.pausaQuieto)?\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto");
   } catch (err) {
     F(`EXCEPCIÓN: ${(err as Error).stack?.slice(0, 400)}`);
   }

@@ -1,13 +1,20 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // COMPARAR EN LA CONVERSACIÓN DEL MAPA (el recorrido de la página, tercera prueba de Fabrizio, 09-dic-2026; puntos A, B y C). Puro, sin
 // modelo: todo por código.
-//  A · la comparación que se abre en el mapa queda en la conversación: la misma tabla y la misma frase de la vista
-//      (lib/explorar/comparar-mapa.ts › quienGana) más «Abrir la comparación». La misma comparación dos veces seguidas no se repite.
+//  A · la comparación que se abre en el mapa queda en la conversación: «Esta es la comparación de los deptos que elegiste.», la misma
+//      tabla de la vista y «Abrir la comparación» (cuarta prueba, punto 1: la frase de quién gana es la respuesta a «¿Cuál me conviene?»,
+//      no la entrada). La misma comparación no se repite; una que cambia reemplaza a la anterior en el hilo (la pantalla, punto 3).
+//  Cuarta prueba, punto 2: mientras lo último del hilo es la comparación o una respuesta sobre ella, el guion no se mete (sin su pregunta
+//      retomada, sin sus botones, sin el reloj quieto); vuelve cuando la persona toca «Empezar», responde o lo pide.
 //  B · con la comparación a la vista (los ids los manda la pantalla; las cifras las recalcula el servidor), Franco contesta «¿cuál?»,
 //      «¿y ese?», «¿y el otro?», «el más barato», «el que rinde más» y «¿cuál me conviene?». Nunca «no puedo decir nada»: si falta una
 //      cifra, dice lo que sabe.
 //  C · «Quiero comparar deptos» deja el mapa en el modo comparar («Toca el primer depto en el mapa.»); si nombra deptos que se pueden
 //      resolver (los 3 que mostró: «compara el 1 y el 2», «compara los tres»), abre la comparación de una.
+//  Agregado a la cuarta prueba (09-dic-2026, de la prueba de Fabrizio en su teléfono), puntos 8 y 9: un depto de la comparación se
+//      reconoce por su precio («el de uf 1589», «el de 1.589», «el de 1589 uf»; depto-por-precio.ts), y «¿por qué se arrienda más caro?»,
+//      «¿por qué rinde más?» y «¿por qué deja más al mes?» se contestan con lo que se ve en el mapa (tipología, superficie, precio y
+//      arriendo), nunca más; si eso no lo explica, lo dice y ofrece el informe.
 // Lo fija el tier FRANCO-BASE §31.
 // ─────────────────────────────────────────────────────────────────────────────
 import { COMPARAR_MAPA_COPY as K, quienGana, type DeptoCmpMapa } from "../../explorar/comparar-mapa";
@@ -16,6 +23,7 @@ import { frasesDe, MAX_FRASES, type MensajeFranco, type RespuestaConversar } fro
 import type { EstadoConversacion, Evento } from "./estado";
 import { textoDe, type Parte } from "./plantillas";
 import { normal } from "./zona";
+import { deptoPorPrecio, precioNombrado } from "./depto-por-precio";
 
 export const CMP_CHARLA_COPY = {
   /** C: el mapa queda esperando el primer depto. */
@@ -24,10 +32,20 @@ export const CMP_CHARLA_COPY = {
   abro: "Te los comparo.",
   /** Sin cuenta, comparar pide la cuenta (decisión 4 de la tanda 1). */
   sinCuenta: "Para comparar deptos necesitas una cuenta. Créala y te los comparo.",
+  /** La entrada del bloque de la comparación en el hilo (cuarta prueba, punto 1). */
+  entrada: "Esta es la comparación de los deptos que elegiste.",
+  /** Renta corta: la línea que va con sus cifras (punto 4). */
+  zonaStr: "El ingreso se estima por zona.",
   /** El botón bajo la tabla del hilo. */
   abrir: "Abrir la comparación",
   /** B: las sugerencias con la comparación a la vista. */
   sugerencias: ["¿Cuál me conviene?", "¿Y el más barato?"] as const,
+  /** Punto 9: cómo se estima el arriendo (o el ingreso, en renta corta), y dónde está el detalle. */
+  comoArriendo: "El arriendo se estima con lo que se arriendan los deptos parecidos de la zona; el detalle está en su informe.",
+  comoIngreso: "El ingreso se estima con lo que ganan los deptos parecidos de la zona en renta corta; el detalle está en su informe.",
+  /** Punto 9: lo que se ve en el mapa no lo explica. */
+  noSeExplica: "Con lo que se ve en el mapa no se explica:",
+  detalle: "El detalle está en su informe.",
 } as const;
 
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
@@ -80,8 +98,8 @@ export function tarjetaCmpMapa(cols: readonly DeptoCmpMapa[], o: { str: boolean;
       { k: "Al mes", v: cols.map((c) => alMes(c.flujo)), mejor: mejor(cols.map((c) => c.flujo)) },
       { k: K.veredicto, v: cols.map((c) => `${VEREDICTO[c.clase]}${c.score != null && c.clase !== "no" ? ` · ${c.score}` : ""}`), mejor: -1 },
     ],
-    texto: quienGana(cols),
-    nota: K.condiciones(o.pie, o.plazo),
+    texto: CMP_CHARLA_COPY.entrada,
+    nota: o.str ? `${K.condiciones(o.pie, o.plazo)} ${CMP_CHARLA_COPY.zonaStr}` : K.condiciones(o.pie, o.plazo),
     ids: cols.map((c) => c.avisoId),
   };
 }
@@ -106,10 +124,16 @@ export function ganadorDe(frase: string, cols: readonly DeptoCmpMapa[]): string 
 }
 
 // ── B · LAS PREGUNTAS SOBRE LA COMPARACIÓN ───────────────────────────────────
-export type PreguntaCmp = "barato" | "rinde" | "flujo" | "conviene" | "ese" | "otro";
+export type PreguntaCmp = "barato" | "rinde" | "flujo" | "conviene" | "ese" | "otro" | "por_arriendo" | "por_rinde" | "por_mes" | "ficha";
 /** La pregunta sobre la comparación a la vista, o null si la frase no habla de ella. */
 export function preguntaCmp(texto: string): PreguntaCmp | null {
   const n = normal(texto).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim();
+  // Punto 9: los porqués, antes que «rinde más» o «deja más» (la misma frase los nombra).
+  if (/\bpor ?que\b/.test(n)) {
+    if (/\b(arrienda\w*|arriendo|arriendan|renta corta|ingreso|gana mas)\b/.test(n) && !/\brinde\b/.test(n)) return "por_arriendo";
+    if (/\b(rinde|rinden|rentab\w*|cap rate)\b/.test(n)) return "por_rinde";
+    if (/\b(deja|dejan|sobra|sobran|queda|quedan|al mes|flujo|pongo menos|pone menos)\b/.test(n)) return "por_mes";
+  }
   if (/\b(mas barato|mas barata|menos caro|mas economico|cuesta menos|vale menos|precio mas bajo|el barato)\b/.test(n)) return "barato";
   if (/\b(rinde mas|rinden mas|mas rentable|mas rentabilidad|renta mas|el que mas rinde|mejor rentabilidad)\b/.test(n)) return "rinde";
   if (/\b(deja mas|sobra mas|sobran mas|queda mas|mejor flujo|pongo menos|pone menos)\b/.test(n)) return "flujo";
@@ -141,8 +165,12 @@ function enCifra(cols: readonly DeptoCmpMapa[], v: (d: DeptoCmpMapa) => number |
 }
 
 /** La respuesta por código y el depto que queda nombrado («ese»). */
-export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ultimo: string | null, str: boolean): { texto: string; ultimo: string | null } {
+export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ultimo: string | null, str: boolean, precio: number | null = null): { texto: string; ultimo: string | null } {
   const porId = (id: string | null) => cols.find((c) => c.avisoId === id) ?? null;
+  // Punto 8: el depto nombrado por su precio, y cómo se nombra en la respuesta («el de UF 1.589», como lo dijo la persona).
+  const ref = precio != null ? deptoPorPrecio(precio, cols) : null;
+  if (precio != null && !ref) return { texto: `En esta comparación no hay uno de UF ${miles(precio)}: están ${cols.map((d) => `${el(d)} (UF ${miles(d.precioUF)})`).join(", ").replace(/, ([^,]*)$/, " y $1")}.`, ultimo };
+  if (q === "por_arriendo" || q === "por_rinde" || q === "por_mes") return { ...porQueCmp(q, cols, ref, str), ultimo: (ref ?? null)?.avisoId ?? ultimo };
   const faltan = (sin: DeptoCmpMapa[], que: string) => (sin.length ? ` Del de ${sin.map((d) => d.nombre).join(" y del de ")} no tengo ${que}.` : "");
   switch (q) {
     case "barato": {
@@ -174,6 +202,10 @@ export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ulti
       const d = porId(ultimo) ?? porId(ganadorDe(quienGana(cols), cols)) ?? cols[0];
       return { texto: describir(d, str), ultimo: d.avisoId };
     }
+    case "ficha": {
+      const d = ref ?? porId(ultimo) ?? cols[0];
+      return { texto: describir(d, str), ultimo: d.avisoId };
+    }
     case "otro": {
       const base = porId(ultimo) ?? porId(ganadorDe(quienGana(cols), cols)) ?? cols[0];
       const otros = cols.filter((c) => c !== base);
@@ -183,18 +215,72 @@ export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ulti
   }
 }
 
+// ── PUNTO 9 · LOS PORQUÉS, CON LO QUE SE VE EN EL MAPA ──────────────────────
+const tipologia = (d: DeptoCmpMapa) => (d.dormitorios == null ? null : d.dormitorios <= 0 ? "estudio" : `${d.dormitorios} dormitorio${d.dormitorios === 1 ? "" : "s"}`);
+/** Lo que muestra la tarjeta y explica una diferencia: más superficie (3 m² o más contra cada otro) o más dormitorios. */
+function masGrande(d: DeptoCmpMapa, otros: readonly DeptoCmpMapa[]): string[] {
+  const out: string[] = [];
+  if (d.m2 != null && otros.every((o) => o.m2 != null && d.m2! - o.m2 >= 3)) out.push(`tiene ${miles(d.m2)} m² contra ${otros.map((o) => `${miles(o.m2!)} m²`).join(" y ")}`);
+  if (d.dormitorios != null && otros.every((o) => o.dormitorios != null && d.dormitorios! > o.dormitorios)) out.push(`es de ${tipologia(d)} contra ${otros.map((o) => tipologia(o)).join(" y ")}`);
+  return out;
+}
+/** Lo que se ve de los dos en tamaño, para decir que no lo explica («30 m² contra 32 m², los dos de 1 dormitorio»). */
+function tamanos(d: DeptoCmpMapa, otros: readonly DeptoCmpMapa[]): string {
+  const m2 = d.m2 != null && otros.every((o) => o.m2 != null) ? `${miles(d.m2)} m² contra ${otros.map((o) => `${miles(o.m2!)} m²`).join(" y ")}` : null;
+  const mismos = d.dormitorios != null && otros.every((o) => o.dormitorios === d.dormitorios);
+  const tip = mismos ? `${otros.length === 1 ? "los dos" : "todos"} de ${tipologia(d)}` : null;
+  return [m2, tip].filter(Boolean).join(", ") || "el mismo tipo de depto";
+}
+function porQueCmp(q: "por_arriendo" | "por_rinde" | "por_mes", cols: readonly DeptoCmpMapa[], ref: DeptoCmpMapa | null, str: boolean): { texto: string } {
+  const nom = (d: DeptoCmpMapa, may = false) => (d === ref ? `${may ? "El" : "el"} de UF ${miles(d.precioUF)}` : may ? El(d) : el(d));
+  const que = str ? "ingreso" : "arriendo";
+  const como = str ? CMP_CHARLA_COPY.comoIngreso : CMP_CHARLA_COPY.comoArriendo;
+  if (q === "por_arriendo") {
+    const con = cols.filter((c) => c.arriendo != null);
+    if (con.length < cols.length) return { texto: `No tengo el ${que} estimado de ${cols.filter((c) => c.arriendo == null).map((c) => nom(c)).join(" ni de ")}. ${CMP_CHARLA_COPY.detalle}` };
+    const d = ref ?? enCifra(cols, (c) => c.arriendo).g!;
+    const otros = cols.filter((c) => c !== d);
+    if (otros.some((o) => o.arriendo! >= d.arriendo!)) return { texto: `${nom(d, true)} no ${str ? "gana" : "se arrienda"} más: $${miles(d.arriendo!)} contra ${otros.map((o) => `$${miles(o.arriendo!)}`).join(" y ")}. ${como}` };
+    const por = masGrande(d, otros);
+    if (por.length) return { texto: `${nom(d, true)} ${por.join(" y ")}. ${como}` };
+    return { texto: `${CMP_CHARLA_COPY.noSeExplica} ${nom(d)} tiene ${tamanos(d, otros)}. ${como}` };
+  }
+  if (q === "por_rinde") {
+    if (cols.some((c) => c.rindePct == null)) return { texto: `No tengo el ${que} estimado de todos, así que no puedo decir por qué uno rinde más. ${CMP_CHARLA_COPY.detalle}` };
+    const d = ref ?? enCifra(cols, (c) => c.rindePct).g!;
+    const otros = cols.filter((c) => c !== d);
+    if (otros.some((o) => o.rindePct! >= d.rindePct!)) return { texto: `${nom(d, true)} no rinde más: ${pct(d.rindePct!)} al año contra ${otros.map((o) => pct(o.rindePct!)).join(" y ")}. ${CMP_CHARLA_COPY.detalle}` };
+    return { texto: `${nom(d, true)} rinde ${pct(d.rindePct!)} porque su ${que} pesa más sobre su precio: $${miles(d.arriendo!)} al mes por UF ${miles(d.precioUF)}, contra ${otros.map((o) => `$${miles(o.arriendo!)} por UF ${miles(o.precioUF)}`).join(" y ")}. ${CMP_CHARLA_COPY.detalle}` };
+  }
+  if (cols.some((c) => c.flujo == null)) return { texto: `No tengo lo que queda al mes de todos con estas condiciones. ${CMP_CHARLA_COPY.detalle}` };
+  const d = ref ?? enCifra(cols, (c) => c.flujo).g!;
+  const otros = cols.filter((c) => c !== d);
+  if (otros.some((o) => o.flujo! >= d.flujo!)) return { texto: `${nom(d, true)} no deja más al mes. ${CMP_CHARLA_COPY.detalle}` };
+  const razones: string[] = [];
+  if (otros.every((o) => d.precioUF < o.precioUF)) razones.push(`cuesta menos (UF ${miles(d.precioUF)} contra ${otros.map((o) => `UF ${miles(o.precioUF)}`).join(" y ")}), así que el dividendo es menor`);
+  if (d.arriendo != null && otros.every((o) => o.arriendo != null && d.arriendo! > o.arriendo)) razones.push(`${str ? "gana" : "se arrienda en"} $${miles(d.arriendo)} contra ${otros.map((o) => `$${miles(o.arriendo!)}`).join(" y ")}`);
+  if (razones.length) return { texto: `${nom(d, true)} deja más al mes porque ${razones.join(" y ")}. ${CMP_CHARLA_COPY.detalle}` };
+  return { texto: `${CMP_CHARLA_COPY.noSeExplica} ${nom(d)} no es más barato ni se arrienda más. ${CMP_CHARLA_COPY.detalle}` };
+}
+
 // ── LA RESPUESTA DE LA RUTA ──────────────────────────────────────────────────
 /** Lo que la ruta tiene que hacer con este evento: dejar la tabla (A), contestar sobre la comparación (B), pedir comparar (C) o nada. */
-export type PlanCmp = { tipo: "comparo"; ids: string[] } | { tipo: "pregunta"; q: PreguntaCmp; ids: string[] } | { tipo: "pedir"; ids: string[] } | null;
+export type PlanCmp = { tipo: "comparo"; ids: string[] } | { tipo: "pregunta"; q: PreguntaCmp; ids: string[]; precio?: number | null } | { tipo: "pedir"; ids: string[] } | null;
 
 /** `pantallaIds`: lo que la pantalla tiene abierto (null si no hay comparación a la vista). Sin pantalla, una pregunta se refiere a la
  *  última comparación SOLO si fue lo último que pasó en la conversación (el turno no avanzó desde entonces). */
-export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: readonly string[] | null): PlanCmp {
+export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: readonly string[] | null, aLaVista: ReadonlyArray<{ id: string; precioUF: number }> = []): PlanCmp {
   if (ev.tipo === "comparo") return pantallaIds && pantallaIds.length >= 2 ? { tipo: "comparo", ids: [...pantallaIds] } : null;
   if (ev.tipo !== "dice" || ev.guiado) return null;
-  const q = preguntaCmp(ev.texto);
-  const ids = pantallaIds && pantallaIds.length >= 2 ? [...pantallaIds] : e.cmpMapa && e.cmpMapa.turno === e.turno ? [...e.cmpMapa.ids] : null;
-  if (q && ids) return { tipo: "pregunta", q, ids };
+  // Punto 8: un depto nombrado por su precio. Puntos 8 y 9: con la comparación todavía en el hilo (no solo recién), un porqué o un precio
+  // hablan de ella, salvo que el precio sea el de uno de sus 3 que no está en la comparación (de ese habla `decidir`).
+  const pn = precioNombrado(ev.texto);
+  const q = preguntaCmp(ev.texto) ?? (pn ? "ficha" : null);
+  const porQue = q === "por_arriendo" || q === "por_rinde" || q === "por_mes";
+  const enHilo = !!e.cmpMapa && (pn != null || (porQue && e.cmpMapa.turno >= e.turno - 2));
+  const deOtro = pn != null && !!e.cmpMapa && aLaVista.some((x) => !e.cmpMapa!.ids.includes(x.id) && deptoPorPrecio(pn.uf, [x]));
+  const ids = pantallaIds && pantallaIds.length >= 2 ? [...pantallaIds] : e.cmpMapa && (e.cmpMapa.turno === e.turno || (enHilo && !deOtro)) ? [...e.cmpMapa.ids] : null;
+  if (q && ids) return { tipo: "pregunta", q, ids, ...(pn ? { precio: pn.uf } : {}) };
   if (pideComparar(ev.texto) && !q) return { tipo: "pedir", ids: idsNombrados(ev.texto, e) };
   return null;
 }
@@ -216,26 +302,34 @@ export function retomaGuion(e: EstadoConversacion): string | null {
 }
 export const RETOMA_GUION = "Sigamos con lo de antes.";
 
+/** El reloj quieto con la comparación como lo último del hilo (cuarta prueba, punto 2): no dice nada ni trae el guion. null si no aplica. */
+export function quietoTrasComparar(ev: Evento, e: EstadoConversacion, puntoMuertoS: number): RespuestaConversar | null {
+  if (ev.tipo !== "quieto" || !e.cmpMapa || e.cmpMapa.turno !== e.turno) return null;
+  return { estado: e, mensajes: [], opciones: [], campo: null, acciones: [], nada: true, puntoMuertoS, esperaMapa: false, sugerencias: [] };
+}
+
 /** La respuesta entera, por código. `cols`: las cifras del servidor (null en renta corta o si no se pudieron leer). */
 export function respuestaComparar(plan: Exclude<PlanCmp, null>, e0: EstadoConversacion, cols: readonly DeptoCmpMapa[] | null, o: { str: boolean; pie: number; plazo: number; puntoMuertoS: number }): RespuestaConversar {
   // Un turno que dice algo avanza el turno (como `decidir`); el que no dice nada deja el estado como estaba.
   const e: EstadoConversacion = { ...e0, turno: e0.turno + 1 };
   const pa = e.preguntaAbierta;
-  // Lo que estaba en pantalla sigue: los botones y el campo de la pregunta pendiente del guion.
+  // Pedir comparar deja lo que estaba en pantalla (los botones y el campo de la pregunta pendiente del guion); la comparación y lo que se
+  // responde sobre ella, no (cuarta prueba, punto 2): ahí van solo sus sugerencias.
   const sigue = { opciones: e.opciones, campo: pa?.tipo === "dato" && CAMPO_MONTO.has(pa.clave) ? (pa.clave as RespuestaConversar["campo"]) : null };
+  const sinGuion = { opciones: [] as RespuestaConversar["opciones"], campo: null };
   const base = { acciones: [] as RespuestaConversar["acciones"], nada: false, puntoMuertoS: o.puntoMuertoS, esperaMapa: false, sugerencias: [] as string[] };
   if (plan.tipo === "comparo") {
-    if (!cols || mismaComparacion(e, plan.ids)) return { estado: e0, mensajes: [], ...sigue, ...base, nada: true };
+    if (!cols || mismaComparacion(e, plan.ids)) return { estado: e0, mensajes: [], ...sinGuion, ...base, nada: true };
     const m = tarjetaCmpMapa(cols, o);
-    return { estado: { ...e, cmpMapa: { ids: m.ids, turno: e.turno, ultimo: ganadorDe(m.texto, cols) } }, mensajes: [m], ...sigue, ...base, sugerencias: [...CMP_CHARLA_COPY.sugerencias] };
+    return { estado: { ...e, cmpMapa: { ids: m.ids, turno: e.turno, ultimo: ganadorDe(quienGana(cols), cols) } }, mensajes: [m], ...sinGuion, ...base, sugerencias: [...CMP_CHARLA_COPY.sugerencias] };
   }
   if (plan.tipo === "pregunta") {
     const ultimo = e.cmpMapa && mismaComparacion(e, plan.ids) ? e.cmpMapa.ultimo : null;
-    const r = cols ? responderCmp(plan.q, cols, ultimo, o.str) : { texto: "En renta corta la frase de arriba de la comparación dice quién gana; el detalle de cada uno está en su informe.", ultimo };
-    const vuelta = retomaGuion(e);
-    const estado: EstadoConversacion = { ...e, cmpMapa: { ids: plan.ids, turno: e.turno, ultimo: r.ultimo && plan.ids.includes(r.ultimo) ? r.ultimo : null }, ...(vuelta && pa?.tipo === "dato" ? { guionRetomado: pa.clave } : {}) };
+    const r = cols ? responderCmp(plan.q, cols, ultimo, o.str, plan.precio ?? null) : { texto: "No pude leer las cifras de esta comparación recién; están en la comparación abierta y en el informe de cada uno.", ultimo };
+    const estado: EstadoConversacion = { ...e, cmpMapa: { ids: plan.ids, turno: e.turno, ultimo: r.ultimo && plan.ids.includes(r.ultimo) ? r.ultimo : null } };
     const otras = CMP_CHARLA_COPY.sugerencias.filter((s) => preguntaCmp(s) !== plan.q);
-    return { estado, mensajes: [...burbujas(r.texto), ...(vuelta ? burbujas(vuelta) : [])], ...sigue, ...base, sugerencias: [...otras] };
+    const texto = cols && o.str ? `${r.texto} ${CMP_CHARLA_COPY.zonaStr}` : r.texto;
+    return { estado, mensajes: burbujas(texto), ...sinGuion, ...base, sugerencias: [...otras] };
   }
   // C · pedir comparar.
   if (!e.cuenta) return { estado: e, mensajes: burbujas(CMP_CHARLA_COPY.sinCuenta), ...sigue, ...base, acciones: [{ tipo: "comparar", ids: [] }] };

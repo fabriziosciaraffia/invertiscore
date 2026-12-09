@@ -1135,8 +1135,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const plazoComparar = plazoCmpPerfil ?? filtros.plazo;
   /** La comparación abierta, para la conversación: solo los ids y las condiciones del mapa (las cifras las recalcula el servidor). */
   const comparandoChat = useMemo(() => (verComparar && pinesComparar.length >= 2
-    ? { ids: pinesComparar.map((p) => p.avisoId), pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str" }
-    : null), [verComparar, pinesComparar, filtros.pie, filtros.plazo, filtros.negociar, filtros.modalidad]);
+    ? { ids: pinesComparar.map((p) => p.avisoId), pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str", tasa: filtros.tasa ?? null }
+    : null), [verComparar, pinesComparar, filtros.pie, filtros.plazo, filtros.negociar, filtros.modalidad, filtros.tasa]);
   /** Desde la conversación: sin cuenta, la hoja de la cuenta; con dos o tres ids, la comparación; sin ids, el mapa espera el primero. */
   const compararDesdeFranco = (ids: string[]) => {
     if (sinCuenta) { pedirRegistro("comparar", null); return; }
@@ -1471,7 +1471,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               alInvertir={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto({ ...r, motivo: "invertir" }); } else invertirCon(r.pin); }}
               firmo={firmoAsesoria}
               cerroCuenta={cerroCuentaAsesoria}
-              comparando={comparandoChat}
+              comparando={comparandoChat} comparandoActivo={eligiendoCmp || verComparar}
               alComparar={compararDesdeFranco}
             />
           )}

@@ -79,6 +79,10 @@ export function sinPreguntaPendiente(hilo: readonly MensajeHilo[]): MensajeHilo[
 /** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): el depto abierto, SOLO su id (el servidor verifica que es de la persona). */
 export type RefDeptoBarra = { analisis: string } | { aviso: string };
 export type { EnlaceBarra, MensajeHilo, MemoriaServidor };
+
+// La comparación en el hilo (cuarta prueba): las funciones puras viven en lib (las prueba FRANCO-BASE §31 sin la pantalla).
+export { bloqueCmpEnHilo, borrarCmpPendiente, guardarCmpPendiente, leerCmpPendiente, sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
+import { sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
 type Guardado = GuardadoConversacion;
 export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | null => (!r ? null : "analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
 
@@ -145,7 +149,9 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   lugarDepto?: string | null;
   /** La comparación abierta en el mapa (tercera prueba del recorrido, 09-dic-2026): SOLO los ids y las condiciones; las cifras las
    *  recalcula el servidor. Viaja con cada evento de la conversación del mapa mientras está abierta. */
-  comparando?: { ids: string[]; pie: number; plazo: number; negociar: number; str: boolean } | null }) {
+  comparando?: ComparandoChat | null;
+  /** Mientras el mapa compara, el reloj quieto no corre (cuarta prueba, punto 2). */
+  pausaQuieto?: boolean }) {
   const claveDepto = claveDeptoBarra(p.depto);
   const lugar = claveDepto ? p.lugarDepto ?? claveDepto : null;
   const [listo, setListo] = useState(false);
@@ -198,7 +204,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     } catch { /* sin almacenamiento: sigue en memoria */ }
   }, []);
 
-  const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> => {
+  const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparando?: ComparandoChat | null }): Promise<boolean> => {
     const t0 = performance.now();
     setTurno(null);
     const antes = gRef.current;
@@ -209,7 +215,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setEnviando(true);
     try {
       const depto = cbRef.current.depto ?? null;
-      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}), ...(!depto && cbRef.current.comparando ? { pantalla: { comparando: cbRef.current.comparando } } : {}) });
+      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}), ...(!depto && (extra?.comparando ?? cbRef.current.comparando) ? { pantalla: { comparando: extra?.comparando ?? cbRef.current.comparando } } : {}) });
       let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
       for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
         setConPuntos(true);
@@ -224,7 +230,8 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       // «Nada» (movió el mapa, abrió una tarjeta, un punto muerto sin propuesta): quedan en pantalla las opciones y el campo de antes.
       const sigue = d.nada ? { opciones: antes.opciones, campo: antes.campo, sugerencias: antes.sugerencias } : { opciones: d.opciones, campo: d.campo, sugerencias: Array.isArray(d.sugerencias) ? d.sugerencias : [] };
       // Volvió de abrir un depto y Franco lo dice: la pregunta que había quedado pendiente se retira (punto 7).
-      const base = ev.tipo === "abrio" && nuevos.length > 0 && (antes.estado?.preguntaAbierta != null || antes.opciones.length > 0) ? sinPreguntaPendiente(conMio.hilo) : conMio.hilo;
+      const base0 = ev.tipo === "abrio" && nuevos.length > 0 && (antes.estado?.preguntaAbierta != null || antes.opciones.length > 0) ? sinPreguntaPendiente(conMio.hilo) : conMio.hilo;
+      const base = sinBloquesViejos(base0, nuevos);
       guardar({ estado: d.estado, hilo: [...base, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto, enlaces: d.nada ? antes.enlaces ?? [] : Array.isArray(d.enlaces) ? d.enlaces : [], enDepto: claveDeptoBarra(cbRef.current.depto) });
       if (nuevos.length) {
         setArmado(true);
@@ -247,7 +254,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   const s = g.puntoMuertoS;
   useEffect(() => {
     // Dentro del depto no corre el reloj quieto: Franco no propone nada por su cuenta ahí (parte 1).
-    if (!p.activa || !armado || enviando || !gRef.current.estado || claveDepto) return;
+    if (!p.activa || !armado || enviando || !gRef.current.estado || claveDepto || p.pausaQuieto) return;
     let restante = s * 1000, inicio = 0, t: number | undefined;
     const correr = () => { if (t != null || document.hidden) return; inicio = Date.now(); t = window.setTimeout(() => { t = undefined; setArmado(false); void enviar({ tipo: "quieto", s, escribiendo: cbRef.current.escribiendo() }); }, restante); };
     const pausar = () => { if (t == null) return; window.clearTimeout(t); t = undefined; restante = Math.max(0, restante - (Date.now() - inicio)); };
@@ -258,7 +265,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     document.addEventListener("visibilitychange", vis);
     correr();
     return () => { pausar(); for (const x of tipos) window.removeEventListener(x, reiniciar); document.removeEventListener("visibilitychange", vis); };
-  }, [p.activa, armado, enviando, s, enviar, claveDepto]);
+  }, [p.activa, armado, enviando, s, enviar, claveDepto, p.pausaQuieto]);
 
   // EL RELOJ DEL TURNO: corre mientras hay algo por mostrar y se apaga al terminar.
   useEffect(() => {

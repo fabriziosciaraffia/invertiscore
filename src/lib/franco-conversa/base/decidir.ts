@@ -66,9 +66,14 @@ export class B {
   salioPorPedido = false;
   /** Los datos de un tema que los necesita (el de pasar UF a pesos): `temas` los pone en su parte. */
   datosTema: Record<string, Record<string, unknown>> = {};
-  di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
+  /** Punto 7 (agregado a la cuarta prueba): Franco preguntó lo que le falta (de cuál depto habla); lo que abrió en ese momento. */
+  aclara: { pa: PreguntaAbierta | null; opciones: Opcion[]; campo: ClaveDato | null } | null = null;
+  aclaraPendiente = false;
+  di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); if (ACLARA.has(p) && !this.aclara) this.aclaraPendiente = true; }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
+/** Las partes que preguntan lo que le falta a Franco para responder: de cuál depto habla. */
+const ACLARA = new Set<string>(["tres_cual", "cual_depto"]);
 const PASO = new Set<string>(["cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
@@ -124,6 +129,27 @@ const filtroDelConteo = (f: FiltroZona) => ({ dorm: f.dormitorios?.length ? etiq
 const subir = (e: EstadoConversacion, p: Peldano) => { e.peldano = p; if (p > e.peldanoMax) e.peldanoMax = p; };
 function abrir(e: EstadoConversacion, b: B, pa: PreguntaAbierta | null, opciones: Opcion[] = [], campo: ClaveDato | null = null) {
   e.preguntaAbierta = pa; b.opciones = opciones; b.campo = campo;
+  if (b.aclaraPendiente) { b.aclara = { pa, opciones, campo }; b.aclaraPendiente = false; }
+}
+/** UNA SOLA RESPUESTA POR TURNO (agregado a la cuarta prueba del recorrido, punto 7; 09-dic-2026): Franco responde, pregunta lo que le
+ *  falta o dice que no sabe, nunca dos de esas. Si preguntó de cuál depto habla, no sale además la duda para el modelo («dejé tu pregunta
+ *  anotada»), ni la pregunta del guion, ni el respaldo: queda esa pregunta con sus botones. Lo fija FRANCO-BASE §31.
+ *  Estricta: tampoco sale una respuesta a otra cosa de la misma frase («¿cuánto se arrienda y qué comisión cobras?» con sus 3 a la vista
+ *  contestaba la comisión y preguntaba de cuál); lo que quedó sin contestar, la persona lo vuelve a preguntar tras elegir el depto. */
+const TRAS_ACLARA_FUERA = (p: string) => p === "duda" || p.startsWith("tema_") || p === "guion" || p === "guion_corto" || p === "retoma_guion" || p.startsWith("pedir_") || p === "donde_mapa" || p === "capacidades" || p === "retomar_corto" || p === "intro_dos_datos" || p === "ofrecer_alcance";
+export function soloLaAclaracion<T extends { p: string }>(partes: readonly T[]): T[] | null {
+  const i = partes.findIndex((x) => ACLARA.has(x.p));
+  if (i < 0) return null;
+  return partes.filter((x, k) => k <= i && (k === i || !TRAS_ACLARA_FUERA(x.p)));
+}
+export function unaSolaRespuesta(e: EstadoConversacion, e0: EstadoConversacion, b: Pick<B, "partes" | "opciones" | "campo" | "aclara">): void {
+  if (!b.aclara) return;
+  const solo = soloLaAclaracion(b.partes);
+  if (!solo) return;
+  // El retome que se saca no cuenta como hecho: la pregunta del guion vuelve cuando la persona responda.
+  if (b.partes.some((x) => x.p === "retoma_guion")) { e.guionRetomado = e0.guionRetomado; e.modo = "libre"; }
+  b.partes = solo;
+  e.preguntaAbierta = b.aclara.pa; b.opciones = b.aclara.opciones; b.campo = b.aclara.campo;
 }
 function setDato(e: EstadoConversacion, k: ClaveDato, valor: string | number, fuente: "dicho" | "opcion" | "accion") {
   e.perfil[k] = { valor, fuente, turno: e.turno };
@@ -1179,11 +1205,11 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
 
 /** Los deptos de los que la persona puede estar hablando por su nombre («el de Cumming», «ese de Manuel Montt»): sus 3, el abierto y el
  *  propuesto (clientes simulados, ronda 3: «ese de Manuel Montt» movía el mapa a la estación en vez de hablar del depto). */
-export function deptosEnPantalla(e: EstadoConversacion, ctx: Ctx): Array<{ id: string; nombres: string[] }> {
+export function deptosEnPantalla(e: EstadoConversacion, ctx: Ctx): Array<{ id: string; nombres: string[]; precioUF: number }> {
   const pa = e.preguntaAbierta;
   const ids = Array.from(new Set([...e.mirando.tres, ...(e.mirando.deptoAbierto ? [e.mirando.deptoAbierto] : []), ...(pa?.tipo === "propuesta" && pa.id ? [pa.id] : [])]));
   return ids.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c)
-    .map((c) => ({ id: c.id, nombres: Array.from(new Set([nombreDelDepto(c), metroCercano(c.lat, c.lng)?.nombre ?? ""].filter(Boolean))) }));
+    .map((c) => ({ id: c.id, nombres: Array.from(new Set([nombreDelDepto(c), metroCercano(c.lat, c.lng)?.nombre ?? ""].filter(Boolean))), precioUF: c.precioUF }));
 }
 /** UNA RENTA O UN PIE FUERA DE RANGO (05-dic-2026, pasada de Fabrizio, punto 9): renta bajo $200.000 o sobre $50.000.000 al mes, o un pie
  *  de menos de UF 10 o de más de UF 20.000. Franco confirma antes de anotar («¿Son $4.000.000 al mes, líquido?»). */
@@ -1748,6 +1774,7 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   unConteo(b, e.turno);
   noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));
   opcionesDelMensaje(e, b, ctx, e0.dichos ?? []);
+  unaSolaRespuesta(e, e0, b);
   // «¿Cuál me recomiendas?» ya no es una píldora (06-dic-2026): es una sugerencia, y solo sale si Franco tiene a quién recomendar. Lo fija el
   // tier FRANCO-BASE (§25).
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.
