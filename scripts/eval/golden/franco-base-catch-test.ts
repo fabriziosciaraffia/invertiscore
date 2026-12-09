@@ -52,6 +52,7 @@ import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, 
 import { clasificar, leerRangoPrecio, TRES_RINDE } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
 import { matrizGuion } from "./franco-base-matriz";
+import { compararCharla } from "./franco-base-comparar";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { ESQUEMA_FICHA, MODELO_LECTOR, REGLAS_LECTOR, paramsLector } from "../../../src/lib/franco-conversa/base/prompt-lector";
 import { lineaMostrar, validarComando } from "../../../src/lib/franco-conversa/base/comandos";
@@ -759,7 +760,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!/const base = ev\.tipo === "abrio" && nuevos\.length > 0 && \(antes\.estado\?\.preguntaAbierta != null \|\| antes\.opciones\.length > 0\) \? sinPreguntaPendiente\(conMio\.hilo\) : conMio\.hilo;\s*guardar\(\{ estado: d\.estado, hilo: \[\.\.\.base, \.\.\.nuevos\]/.test(cvT)) F("§9 · el mensaje del depto abierto se apila bajo la pregunta pendiente");
     }
     if (!/const panel = esPC && ultimoConTres \? h\.querySelector<HTMLElement>\('\[data-asesoria="tres-panel"\]'\) : null;\s*if \(panel\) tope = Math\.min\(tope, arribaDe\(panel, 12\)\);/.test(asT)) F("§9 · en el computador, al aparecer los 3 el hilo baja al final y el primero queda fuera de la vista");
-    if (!/\{cv\.puntos && <Puntos \/>\}/.test(asT) || !/<MensajeConversa x=\{x\} palabras=\{v\.palabras\} alCompletar=\{\(\) => cv\.completar\(x\.id\)\} \/>/.test(asT)) F("§9 · el hilo no muestra los puntos ni el tipeo");
+    if (!/\{cv\.puntos && <Puntos \/>\}/.test(asT) || !/<MensajeConversa x=\{x\} palabras=\{v\.palabras\} alCompletar=\{\(\) => cv\.completar\(x\.id\)\}\s/.test(asT)) F("§9 · el hilo no muestra los puntos ni el tipeo");
 
     // 9b · LA BARRA PLEGADA (punto 3): la respuesta corta se queda en la barra; la larga, o de varios mensajes, abre el chat.
     const ancho8 = (t: string) => t.length * 8;
@@ -772,7 +773,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/desdeBarraRef\.current = !esPC && vista !== "chat";/.test(asT)) F("§9 · la pantalla no anota que se escribió desde la barra plegada");
     // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). La barra de la conversación salió: plegada, la última respuesta de Franco
     // es la frase del círculo (mientras escribe, ninguna) y la respuesta completa se lee al abrir el chat.
-    if (!/: conversa \? \(cv\.puntos \? null : ultimoB && ultimoB\.m\.tipo === "texto" \? ultimoB\.m\.texto :/.test(asT) || /lineaConversa|barra-conversa/.test(asT)) F("§9 · plegada, el círculo no dice la respuesta de Franco (o sigue la barra)");
+    if (!/: conversa \? \(cv\.puntos \? null : ultimoB && \(ultimoB\.m\.tipo === "texto" \|\| ultimoB\.m\.tipo === "comparacion_mapa"\) \? ultimoB\.m\.texto :/.test(asT) || /lineaConversa|barra-conversa/.test(asT)) F("§9 · plegada, el círculo no dice la respuesta de Franco (o sigue la barra)");
 
     // 9c · LOS MONTOS GUIADOS (punto 1): teclado numérico, miles al escribir, «abc», y el código lee lo que manda el campo.
     for (const [k, pref] of [["renta", "$"], ["renta2", "$"], ["pie", "$"], ["deudas", "$"]] as const) if (!new RegExp(`\\b${k}: \\{ prefijo: "\\${pref}"[^}]*miles: true \\}`).test(cvT)) F(`§9 · ${k} no es un monto guiado con $ y miles`);
@@ -1926,7 +1927,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). Las barras plegadas salieron con su sugerencia: quedan
         // las del chat abierto (hasta tres).
         if (usos.filter((x) => x === "SUGERENCIAS_PLEGADO").length !== 0 || usos.filter((x) => x === "SUGERENCIAS_ABIERTO").length !== 1) F(`§25 · las sugerencias no están en el chat abierto (hasta tres): ${usos.join(",") || "ninguna"}`);
-        if (!/const sugsVisibles = conversa && !cv\.revelando && !cv\.enviando && opsVisibles\.length === 0 && !campoVisible \? cv\.sugerencias : \[\];/.test(asT)) F("§25 · las sugerencias de la pantalla salen con opciones, con el campo o mientras Franco escribe");
+        // ⚠ ACTA (09-dic-2026, tercera prueba del recorrido, punto B): la única excepción a «sin opciones ni campo» es lo que sigue a la comparación
+        // del mapa, cuyas dos preguntas («¿Cuál me conviene?», «¿Y el más barato?») salen aunque la pregunta del guion siga con sus botones.
+        if (!/const sugsVisibles = conversa && !cv\.revelando && !cv\.enviando && \(\(opsVisibles\.length === 0 && !campoVisible\) \|\| trasComparar\) \? cv\.sugerencias : \[\];/.test(asT)
+          || !/const trasComparar = !!ultimoHilo && ultimoHilo\.quien === "franco" && ultimoHilo\.m\.tipo === "comparacion_mapa";/.test(asT)) F("§25 · las sugerencias de la pantalla salen con opciones, con el campo o mientras Franco escribe");
         if (SUGERENCIAS_PLEGADO !== 1 || SUGERENCIAS_ABIERTO !== 3) F("§25 · plegado una, abierto tres");
         // La ruta y el simulador: la sugerencia no pasa por el lector, la responde su guion (preview del 06-dic-2026: el lector leyó
         // «¿Cuánto rinden aquí?» como «solo mirar»).
@@ -2073,6 +2077,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
 
     // ── §30 · la matriz de pedidos en cada paso del guion (prioridad cero del recorrido, 09-dic-2026; franco-base-matriz.ts) ──
     for (const m of matrizGuion(ctx)) F(m);
+    // ── §31 · comparar en la conversación del mapa, el guion que se retoma una vez y el perfil guardado (tercera prueba, franco-base-comparar.ts) ──
+    for (const m of compararCharla(ctx)) F(m);
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }

@@ -62,12 +62,14 @@ export class B {
   acciones: Comando[] = [];
   campo: ClaveDato | null = null;
   clasificacion: Clasificacion | null = null;
+  /** D (tercera prueba): este turno salió del guion por un pedido (no por un «no» al dato). */
+  salioPorPedido = false;
   /** Los datos de un tema que los necesita (el de pasar UF a pesos): `temas` los pone en su parte. */
   datosTema: Record<string, Record<string, unknown>> = {};
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
-const PASO = new Set<string>(["cual_depto", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
+const PASO = new Set<string>(["cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -1217,7 +1219,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   const pideAlgo = !!(c.lugar || c.filtro || c.pideTope || c.pideTres || c.lugarFuera);
   // En el guion, nombrar un lugar cuando la pregunta es «¿Dónde buscamos?» es la respuesta; cualquier otro pedido lo saca del guion.
   const respondeDonde = e.modo === "guion" && e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "donde" && !!c.lugar;
-  if (e.modo === "guion" && pideAlgo && !respondeDonde) e.modo = "libre";
+  if (e.modo === "guion" && pideAlgo && !respondeDonde) { e.modo = "libre"; b.salioPorPedido = true; }
   if (respondeDonde) setDato(e, "donde", c.lugar!.nombre, "dicho");
   const huboDatos = Object.keys(c.datos).length > 0;
   if (c.ambiguo) {
@@ -1559,6 +1561,24 @@ function unaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B, trasDuda = 
     && (ultima.p === "guion" || ultima.p === "pedir_renta" || ultima.p === "pedir_pie" || ultima.p === "pedir_edad" || ultima.p === "pedir_deudas") && b.partes.some((x) => x !== ultima && x.p !== "intro_dos_datos")) { b.partes.pop(); b.partes = b.partes.filter((x) => x.p !== "intro_dos_datos"); }
 }
 
+/** D · EL GUION SE RETOMA UNA VEZ (el recorrido de la página, tercera prueba, 09-dic-2026). Un pedido a mitad del guion («Muéstrame en
+ *  metro Los Leones» con «¿Cómo recibes tus ingresos?» pendiente) lo saca del guion y se atiende; después Franco retoma su pregunta UNA
+ *  vez, en vez de ofrecer otra cosa («¿Te digo cuáles te alcanzan?»). Si en vez de contestarla pide otra cosa, ya no la retoma: queda en el
+ *  modo libre, como antes. Nunca contesta SOLO con la pregunta pendiente (la matriz de §30 lo vigila). */
+function retomarGuionUnaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B, ev: Evento): void {
+  const pa0 = e0.preguntaAbierta;
+  if (ev.tipo !== "dice" || !b.salioPorPedido || e0.modo !== "guion" || e.modo !== "libre" || pa0?.tipo !== "dato" || e0.guionRetomado === pa0.clave || tiene(e, pa0.clave)) return;
+  // Algo se atendió (no solo la pregunta), y no quedó otra pregunta en curso (una duda para el modelo, un monto que confirmar, una propuesta).
+  const atendio = b.partes.some((x) => x.p !== "ofrecer_alcance" && x.p !== "guion" && x.p !== "guion_corto");
+  if (!atendio || b.partes.some((x) => x.p === "duda" || x.p === "guion" || x.p.startsWith("pedir_") || x.p === "aclarar_monto" || x.p.startsWith("confirmar_"))) return;
+  if (e.preguntaAbierta && e.preguntaAbierta.tipo !== "alcance" && e.preguntaAbierta.tipo !== "afinar") return;
+  b.partes = b.partes.filter((x) => x.p !== "ofrecer_alcance" && x.p !== "intro_dos_datos");
+  e.modo = "guion";
+  e.guionRetomado = pa0.clave;
+  b.di("retoma_guion", { clave: pa0.clave });
+  abrir(e, b, pa0, OPC_GUION[pa0.clave] ?? [], MONTOS.has(pa0.clave) ? pa0.clave : null);
+}
+
 /** Lo que Franco dijo en los últimos turnos (`decidir` lo guarda al final de cada turno). */
 const e0dichos = (e: EstadoConversacion): readonly string[] => e.dichos ?? [];
 /** La pregunta del guion dicha corta, para retomarla sin repetirla entera. */
@@ -1721,6 +1741,7 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
     case "cerro": if (!cerroCuenta(e, b, ev)) tocoPantalla = true; break;
   }
   cerrarTresSiCambioLaVista(e, e0, b);
+  retomarGuionUnaVez(e, e0, b, ev);
   // R8 · la red: una decisión que dijo algo y no terminó con un paso recibe el respaldo (el reloj quieto sin nada que decir sigue en nada).
   if ((b.partes.length > 0 || b.acciones.length > 0) && !terminaEnPaso(b)) respaldo(e, b, ctx);
   unaVez(e, e0, b, !!ctx.trasDuda);

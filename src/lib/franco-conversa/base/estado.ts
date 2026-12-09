@@ -142,6 +142,15 @@ export interface EstadoConversacion {
   /** G2 (parte 4): el último depto donde conversó (su clave, su nombre y si dejó algo simulado sin guardar). Al volver al mapa, Franco
    *  pregunta UNA vez «¿Seguimos con el de …?» (`dicha`). Lo simulado no cambia el mapa: vive en `simDepto`, no en el perfil ni el tope. */
   vueltaDepto?: { clave: string; nombre: string; simulado: boolean; dicha?: boolean } | null;
+  /** COMPARAR EN LA CONVERSACIÓN DEL MAPA (el recorrido de la página, tercera prueba, 09-dic-2026): la última comparación que quedó en el
+   *  hilo (sus ids, en el turno en que se dijo) y el depto que Franco nombró último («ese», «el otro»). La misma comparación seguida no se
+   *  repite (comparar-mapa-charla.ts). */
+  cmpMapa?: { ids: string[]; turno: number; ultimo: string | null } | null;
+  /** D (tercera prueba): la pregunta del guion que Franco ya retomó UNA vez después de atender otro pedido. Si la persona pide otra cosa
+   *  en vez de contestarla, no la vuelve a retomar (queda en el modo libre). */
+  guionRetomado?: string | null;
+  /** E (tercera prueba): ya leyó el perfil guardado de la cuenta (inv_perfiles) y completó lo que la conversación no sabía. */
+  perfilLeido?: boolean;
 }
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {
@@ -177,7 +186,10 @@ export type Evento =
   | { tipo: "cuenta" }
   /** La barra de Franco se montó dentro de un depto abierto (el informe o Mis deptos). El depto NO viaja en el evento: va aparte, como
    *  id, y el servidor verifica que es de la persona (depto/datos-servidor.ts › datosDelDepto). */
-  | { tipo: "en_depto" };
+  | { tipo: "en_depto" }
+  /** La comparación del mapa se abrió (o cambió): los ids van aparte, en el contexto de la pantalla, y las cifras las recalcula el
+   *  servidor (comparar-mapa-servidor.ts). Franco deja la tabla y la frase en la conversación. */
+  | { tipo: "comparo" };
 export const MOTIVOS_HOJA_CUENTA = ["ver", "aviso", "invertir"] as const;
 export type MotivoHojaCuenta = (typeof MOTIVOS_HOJA_CUENTA)[number];
 

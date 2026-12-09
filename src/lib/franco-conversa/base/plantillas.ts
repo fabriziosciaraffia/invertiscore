@@ -43,6 +43,8 @@ const zonaFrase = (e: string) => String(e ?? "").replace(/ que se pagan solos/, 
 const creditosTxt = (n: unknown): string =>
   typeof n !== "number" || !Number.isFinite(n) ? "" : n <= 0 ? " Ya no te quedan análisis: al tocarlo ves cómo conseguir más." : n === 1 ? " Te queda 1 análisis." : ` Te quedan ${miles(n)} análisis.`;
 const p = (paso: boolean, ...variantes: Array<(d: D) => string>): Plantilla => ({ paso, variantes });
+/** La pregunta del guion sin su explicación ni su «Para partir:» (para retomarla en dos frases como mucho). */
+const preguntaSola = (t: string): string => { const q = (t.match(/[^.?!]*\?/)?.[0] ?? t).trim().replace(/^Para partir:\s*/, ""); return q.charAt(0) === "¿" ? `¿${q.charAt(1).toUpperCase()}${q.slice(2)}` : q.charAt(0).toUpperCase() + q.slice(1); };
 
 /** Las preguntas del guion de quien toca «Empezar»: los textos de hoy (src/lib/asesoria/recorrido.ts › PREGUNTAS), sin variantes. */
 export const GUION_TEXTO = {
@@ -227,6 +229,9 @@ export const PLANTILLAS = {
   /** Tras una duda, cuando lo último abierto son opciones sin pregunta guardada (un barrio, un «no» con salida): solo una pregunta
    *  corta y las mismas opciones, nunca el mensaje entero de nuevo (detalle 1 del 03-dic-2026). */
   // Los botones que quedan pueden ser la cuenta o «Seguir mirando» (ronda 7: «¿Cuál de estas te muestro?» bajo «Crear mi cuenta»).
+  /** D (tercera prueba del recorrido, 09-dic-2026): después de atender otro pedido a mitad del guion, Franco retoma su pregunta UNA vez. */
+  // Una sola parte con la pregunta adentro: la pregunta sola se dijo el turno anterior y noRepetir la sacaría.
+  retoma_guion: p(true, (d) => `Sigamos con lo de antes. ${preguntaSola(GUION_TEXTO[d.clave as keyof typeof GUION_TEXTO])}`),
   retomar_corto: p(true, () => "¿Con cuál seguimos?", () => "¿Cómo seguimos?"),
   // No repetir el mismo texto en turnos seguidos (decidir › noRepetir): lo reconoce en una línea.
   ya_dicho: p(true, (d) => (d.pideCuenta && d.solo ? "Lo que sí te digo: está entre los que se pagan solos, el arriendo cubre el dividendo y los gastos. El número exacto es de cada depto: lo ves al crear tu cuenta, es gratis y el primero va de regalo." : d.pideCuenta ? "Ese número no te lo puedo dar sin cuenta: es de cada depto y se calcula con sus datos. Al crear tu cuenta lo ves, es gratis y el primero va de regalo." : d.conPaso ? "Eso es lo que tengo por ahora; si buscas otro dato, dime cuál." : "Eso es lo que tengo por ahora. ¿Qué dato te falta? Dímelo y te lo busco.")),

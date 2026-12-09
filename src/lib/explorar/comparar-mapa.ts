@@ -47,6 +47,8 @@ export const COMPARAR_MAPA_COPY = {
   comparar: "Comparar",
   compararConEste: "Comparar con este",
   franjaElegir: "Toca el depto con el que quieres compararlo",
+  /** Franco pidió comparar sin decir cuáles (tercera prueba del recorrido, 09-dic-2026): el mapa espera el primero. */
+  franjaPrimero: "Toca el primer depto que quieres comparar",
   /** «Comparando con el de Los Leones, UF 3.691» (lámina 14c). */
   franjaCon: (con: string) => `Comparando con ${con}`,
   salir: "Salir de comparar",

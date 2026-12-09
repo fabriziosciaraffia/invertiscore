@@ -21,7 +21,10 @@ export type MensajeFranco =
   /** FRANCO DENTRO DEL DEPTO, PARTE 2 (lámina 12b): la tarjeta de antes y después de una simulación, con la frase que va debajo. */
   | { tipo: "simulacion"; titulo: string; filas: FilaSim[]; chip: string | null; texto: string }
   /** PARTE 3: las mismas cifras de dos deptos lado a lado, por código, con la frase que va debajo. */
-  | { tipo: "comparacion"; titulo: string; columnas: [string, string]; filas: FilaCmp[]; texto: string };
+  | { tipo: "comparacion"; titulo: string; columnas: [string, string]; filas: FilaCmp[]; texto: string }
+  /** TERCERA PRUEBA DEL RECORRIDO (09-dic-2026): la comparación del mapa guardada en la conversación, con dos o tres columnas, las mismas
+   *  filas y la frase de la vista (comparar-mapa-charla.ts), y los ids para «Abrir la comparación». */
+  | { tipo: "comparacion_mapa"; columnas: string[]; filas: Array<{ k: string; v: string[]; mejor: number }>; texto: string; nota: string; ids: string[] };
 
 export interface RespuestaConversar {
   estado: EstadoConversacion;
@@ -125,7 +128,7 @@ export const creditosDe = (x: unknown): number | null => (typeof x === "number" 
 export function eventoValido(x: unknown): Evento | null {
   if (!esObj(x)) return null;
   switch (x.tipo) {
-    case "empezar": case "cuenta": case "en_depto": return { tipo: x.tipo };
+    case "empezar": case "cuenta": case "en_depto": case "comparo": return { tipo: x.tipo };
     case "firma": return { tipo: "firma", ...(esTxt(x.id, 80) && x.id ? { id: x.id } : {}), ...((SUMADOS as readonly unknown[]).includes(x.sumado) ? { sumado: x.sumado as SumadoFirma } : {}) };
     case "dice": return typeof x.texto === "string" && x.texto.trim().length > 0 ? { tipo: "dice", texto: x.texto.slice(0, MAX_TEXTO_EVENTO), ...(x.guiado === true ? { guiado: true } : {}) } : null;
     case "toca": return esTxt(x.id, 120) && x.id ? { tipo: "toca", id: x.id } : null;
@@ -182,6 +185,9 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   if (est.decisionDicha !== undefined && typeof est.decisionDicha !== "boolean") delete est.decisionDicha;
   if (est.decidirPedido !== undefined && typeof est.decidirPedido !== "boolean") delete est.decidirPedido;
   if (est.vueltaDepto != null) { const v = est.vueltaDepto as unknown as Record<string, unknown>; if (!(clv(v.clave) && esTxt(v.nombre, 60) && typeof v.simulado === "boolean" && (v.dicha === undefined || typeof v.dicha === "boolean"))) delete est.vueltaDepto; }
+  if (est.cmpMapa != null) { const c = est.cmpMapa as unknown as Record<string, unknown>; if (!(Array.isArray(c.ids) && c.ids.length >= 2 && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 40) && /^[0-9a-f-]{36}$/i.test(i)) && typeof c.turno === "number" && (c.ultimo === null || (esTxt(c.ultimo, 40) && (c.ids as string[]).includes(c.ultimo as string))))) delete est.cmpMapa; }
+  if (est.guionRetomado != null && !esTxt(est.guionRetomado, 20)) delete est.guionRetomado;
+  if (est.perfilLeido !== undefined && typeof est.perfilLeido !== "boolean") delete est.perfilLeido;
   if (est.perfilPend != null) {
     const pp = est.perfilPend as unknown as Record<string, unknown>;
     const v = pp.valores as Record<string, unknown> | undefined;

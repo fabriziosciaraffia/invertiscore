@@ -1106,8 +1106,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // limpian la selección. Sin cuenta, «Comparar» pide la cuenta (decisión 4). Se guarda por pestaña, para volver de un informe o del alta.
   const [marcados, setMarcados] = useState<string[]>([]);
   const [verComparar, setVerComparar] = useState(false);
-  /** Eligiendo con quién comparar: hay marcados y la comparación no está abierta. */
-  const eligiendoCmp = marcados.length > 0 && !verComparar;
+  /** «Quiero comparar deptos» en la conversación (tercera prueba del recorrido, 09-dic-2026): el mapa espera el PRIMER depto. */
+  const [armandoCmp, setArmandoCmp] = useState(false);
+  /** Eligiendo con quién comparar: hay marcados (o Franco pidió elegir el primero) y la comparación no está abierta. */
+  const eligiendoCmp = (marcados.length > 0 || armandoCmp) && !verComparar;
   // Se escribe recién cuando lo leído ya está en el estado: si no, la primera escritura guarda la lista vacía encima de la guardada
   // (pasó en la revisión visual: al recargar, la selección desaparecía).
   const [cmpLeida, setCmpLeida] = useState(false);
@@ -1120,7 +1122,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     if (!cmpLeida) return;
     try { window.sessionStorage.setItem(CLAVE_COMPARAR_MAPA, JSON.stringify({ m: filtros.modalidad, ids: marcados, ver: verComparar })); } catch { /* sin almacenamiento */ }
   }, [marcados, verComparar, filtros.modalidad, cmpLeida]);
-  const terminarComparar = () => { setMarcados([]); setVerComparar(false); };
+  const terminarComparar = () => { setMarcados([]); setVerComparar(false); setArmandoCmp(false); };
   const modalidadCmp = useRef(filtros.modalidad);
   useEffect(() => {
     if (modalidadCmp.current !== filtros.modalidad) { modalidadCmp.current = filtros.modalidad; terminarComparar(); }
@@ -1131,15 +1133,30 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const flujosCmp = useFlujoPlazo(verComparar ? marcados : [], plazoCmpPerfil);
   const flujoComparar = (p: PinMapa): number | null => (plazoCmpPerfil != null ? flujosCmp[p.avisoId] ?? null : p.flujo);
   const plazoComparar = plazoCmpPerfil ?? filtros.plazo;
+  /** La comparación abierta, para la conversación: solo los ids y las condiciones del mapa (las cifras las recalcula el servidor). */
+  const comparandoChat = useMemo(() => (verComparar && pinesComparar.length >= 2
+    ? { ids: pinesComparar.map((p) => p.avisoId), pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str" }
+    : null), [verComparar, pinesComparar, filtros.pie, filtros.plazo, filtros.negociar, filtros.modalidad]);
+  /** Desde la conversación: sin cuenta, la hoja de la cuenta; con dos o tres ids, la comparación; sin ids, el mapa espera el primero. */
+  const compararDesdeFranco = (ids: string[]) => {
+    if (sinCuenta) { pedirRegistro("comparar", null); return; }
+    const validos = Array.from(new Set(ids)).filter((id) => porId.has(id)).slice(0, COMPARAR_MAPA_MAX);
+    setSel(null);
+    if (validos.length >= 2) { setArmandoCmp(false); setMarcados(validos); setVerComparar(true); return; }
+    setMarcados([]); setVerComparar(false); setArmandoCmp(true);
+  };
   // 1 · «Comparar» en la tarjeta: se cierra y el depto queda marcado; 3 · «Comparar con este»: directo a la comparación.
   function empezarComparar(p: PinMapa) {
     if (sinCuenta) { pedirRegistro("comparar", p); return; }
+    setArmandoCmp(false);
     setMarcados([p.avisoId]);
     setVerComparar(false);
     setSel(null);
   }
   function compararConEste(p: PinMapa) {
     if (sinCuenta) { pedirRegistro("comparar", p); return; }
+    // Franco pidió elegir el primero: este es el primero (queda marcado y el mapa espera el segundo).
+    if (marcados.length === 0) { empezarComparar(p); return; }
     setMarcados((m) => sumarSeleccion(m, p.avisoId));
     setSel(null);
     setVerComparar(true);
@@ -1315,7 +1332,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const tarjeta = vista === "mapa" && sel && enCarrusel.some((p) => p.avisoId === sel);
   // La franja de arriba (láminas 14b y 14c): con la tarjeta de otro depto abierta, con quién se compara; si no, que toque otro.
   const nombresCmp = useNombresComparar(pinesComparar);
-  const franjaCmp = !eligiendoCmp ? null : tarjeta && sel && !marcados.includes(sel)
+  const franjaCmp = !eligiendoCmp ? null : marcados.length === 0 ? COMPARAR_MAPA_COPY.franjaPrimero : tarjeta && sel && !marcados.includes(sel)
     ? franjaComparando(pinesComparar.map((p) => ({ nombre: nombresCmp[p.avisoId], precioUF: p.precioUF })))
     : COMPARAR_MAPA_COPY.franjaElegir;
   // La hoja del compartido con el pin de hoy (con el precio negociado de hoy si se movió): el de `todos`.
@@ -1454,6 +1471,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               alInvertir={(r) => { if (sinCuenta) { void import("./asesoria/hoja-cuenta"); setCuentaDepto({ ...r, motivo: "invertir" }); } else invertirCon(r.pin); }}
               firmo={firmoAsesoria}
               cerroCuenta={cerroCuentaAsesoria}
+              comparando={comparandoChat}
+              alComparar={compararDesdeFranco}
             />
           )}
           {fallo && (
@@ -1482,7 +1501,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               // El flujo al plazo del perfil solo con el mapa en su plazo por defecto: si eligió otro en Filtros, vale ese (y lo dice).
               plazo={plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO ? plazoVivo : null}
               plazoMapa={filtros.plazo}
-              comparar={{ modo: eligiendoCmp && marcados.length < COMPARAR_MAPA_MAX ? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste }}
+              comparar={{ modo: eligiendoCmp && marcados.length > 0 && marcados.length < COMPARAR_MAPA_MAX ? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste }}
               sinCuenta={sinCuenta}
               recien={recien}
               inscritos={invierteV2 ? undefined : inscritos}

@@ -35,6 +35,23 @@ const EXPERIENCIAS = ["primera", "uno", "varios"] as const;
 const num = (x: unknown, min: number, max: number): number | undefined => (typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : undefined);
 const valor = (e: EstadoConversacion, k: keyof EstadoConversacion["perfil"]) => e.perfil[k]?.valor;
 
+/** E (el recorrido de la página, tercera prueba, 09-dic-2026): la conversación del mapa lee el perfil guardado de la cuenta y completa lo
+ *  que no sabe, para no volver a preguntar la primera inversión ni los ingresos (ni el pie, la edad o las deudas). Lo dicho en la
+ *  conversación manda: solo llena lo vacío. Una vez por conversación (`perfilLeido`). Muta `e`. */
+export function sembrarDesdeFila(e: EstadoConversacion, f: Record<string, unknown> | null): void {
+  e.perfilLeido = true;
+  if (!f) return;
+  const t = perfilTopeDeFila(f);
+  const poner = (k: keyof EstadoConversacion["perfil"], v: string | number | undefined) => { if (v == null || e.perfil[k]) return; e.perfil[k] = { valor: v, fuente: "accion", turno: e.turno }; };
+  poner("experiencia", (EXPERIENCIAS as readonly unknown[]).includes(f.experiencia) ? (f.experiencia as string) : undefined);
+  poner("renta", t.rentaCLP);
+  poner("tipoRenta", t.tipoRenta);
+  poner("pie", t.pieUF);
+  poner("edad", t.edad);
+  poner("deudas", t.deudasCLP);
+  if (t.renta2CLP != null) { poner("compra", "dos"); poner("renta2", t.renta2CLP); poner("tipoRenta2", t.tipoRenta2); }
+}
+
 /** Lo que la conversación sabe, listo para guardar. null si no sabe nada que sirva para un perfil (ni pie, ni renta, ni preaprobación). */
 export function perfilDeConversacion(e: EstadoConversacion): PerfilConversacion | null {
   const fin = valor(e, "financiamiento");

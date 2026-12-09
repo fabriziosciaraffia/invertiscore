@@ -27,7 +27,7 @@ import { ESPERA_MEMORIA_MS, RUTA_MEMORIA } from "@/lib/franco-conversa/memoria/c
 import { guardadoDeServidor, pideMemoria, type EnlaceBarra, type GuardadoConversacion, type MemoriaServidor, type MensajeHilo } from "@/lib/franco-conversa/memoria/pantalla";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "@/components/franco/TarjetaSimulacion";
-import { TarjetaComparacion } from "@/components/franco/TarjetaComparacion";
+import { TarjetaComparacion, TarjetaComparacionMapa } from "@/components/franco/TarjetaComparacion";
 
 export { CLAVE_CONVERSACION };
 export const RUTA_CONVERSAR = "/api/asesoria/conversar";
@@ -142,7 +142,10 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   /** Franco dentro del depto: el id del depto abierto. Sin él, la conversación del mapa. */
   depto?: RefDeptoBarra | null;
   /** La clave de la conversación del depto (el aviso si lo tiene: el informe y Mis deptos comparten una). Sin ella, la del id. */
-  lugarDepto?: string | null }) {
+  lugarDepto?: string | null;
+  /** La comparación abierta en el mapa (tercera prueba del recorrido, 09-dic-2026): SOLO los ids y las condiciones; las cifras las
+   *  recalcula el servidor. Viaja con cada evento de la conversación del mapa mientras está abierta. */
+  comparando?: { ids: string[]; pie: number; plazo: number; negociar: number; str: boolean } | null }) {
   const claveDepto = claveDeptoBarra(p.depto);
   const lugar = claveDepto ? p.lugarDepto ?? claveDepto : null;
   const [listo, setListo] = useState(false);
@@ -206,7 +209,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setEnviando(true);
     try {
       const depto = cbRef.current.depto ?? null;
-      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
+      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}), ...(!depto && cbRef.current.comparando ? { pantalla: { comparando: cbRef.current.comparando } } : {}) });
       let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
       for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
         setConPuntos(true);
@@ -324,7 +327,7 @@ export function TarjetaTope({ m }: { m: Extract<MensajeFranco, { tipo: "tarjeta"
   );
 }
 
-export function MensajeConversa({ x, palabras = null, alCompletar }: { x: MensajeHilo; palabras?: number | null; alCompletar?: () => void }) {
+export function MensajeConversa({ x, palabras = null, alCompletar, alAbrirComparacion }: { x: MensajeHilo; palabras?: number | null; alCompletar?: () => void; alAbrirComparacion?: (ids: string[]) => void }) {
   if (x.quien === "yo") return <p className="as-bu" data-asesoria="conversa-yo">{x.texto}</p>;
   if (x.quien === "error") return <p className="as-bf" data-asesoria="conversa-error">{x.texto}</p>;
   // La tarjeta no se tipea: entra con un movimiento suave (as-entra).
@@ -343,6 +346,13 @@ export function MensajeConversa({ x, palabras = null, alCompletar }: { x: Mensaj
     <div className="as-entra" data-asesoria="conversa-comparacion" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <TarjetaComparacion m={x.m} />
       <p className="as-bf" data-tipeando={aMedias ? "1" : undefined} onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>
+    </div>
+  );
+  // La comparación del mapa (tercera prueba del recorrido, 09-dic-2026): la tabla entra entera, la frase se escribe y el botón la reabre.
+  if (x.m.tipo === "comparacion_mapa") return (
+    <div className="as-entra" data-asesoria="conversa-comparacion-mapa" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <p className="as-bf" data-tipeando={aMedias ? "1" : undefined} onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>
+      <TarjetaComparacionMapa m={x.m} alAbrir={alAbrirComparacion} />
     </div>
   );
   return (

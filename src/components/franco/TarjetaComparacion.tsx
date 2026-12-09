@@ -27,3 +27,25 @@ export function TarjetaComparacion({ m }: { m: Extract<MensajeFranco, { tipo: "c
     </div>
   );
 }
+
+/** LA COMPARACIÓN DEL MAPA EN LA CONVERSACIÓN (tercera prueba del recorrido, 09-dic-2026): dos o tres columnas con las filas de la vista
+ *  de comparar, la mejor de cada fila marcada (en azul claro sobre el fondo oscuro) y las condiciones abajo. «Abrir la comparación» la
+ *  vuelve a abrir en el mapa. */
+export function TarjetaComparacionMapa({ m, alAbrir }: { m: Extract<MensajeFranco, { tipo: "comparacion_mapa" }>; alAbrir?: (ids: string[]) => void }) {
+  return (
+    <div className="fs-tarjeta fs-cmp" data-franco-cmp="tarjeta-mapa" data-n={m.columnas.length}>
+      <table className="fs-cmp-tabla">
+        <thead>
+          <tr><th scope="col"><span className="fs-cmp-oculto">Cifra</span></th>{m.columnas.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr>
+        </thead>
+        <tbody>
+          {m.filas.map((f) => (
+            <tr key={f.k} data-franco-cmp="fila"><th scope="row">{f.k}</th>{f.v.map((v, i) => <td key={i} data-mejor={f.mejor === i ? "1" : undefined}>{entera(v)}</td>)}</tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="fs-cmp-nota">{m.nota}</p>
+      {alAbrir && <button type="button" className="fs-cmp-abrir" onClick={() => alAbrir(m.ids)} data-franco-cmp="abrir">Abrir la comparación</button>}
+    </div>
+  );
+}

@@ -63,6 +63,7 @@ function textoMensaje(m: MensajeFranco): string {
   if (m.tipo === "texto") return m.texto;
   if (m.tipo === "tarjeta") return `[tarjeta: tope UF ${m.uf.toLocaleString("es-CL")}] ${m.texto}`;
   if (m.tipo === "simulacion") return `[tarjeta «${m.titulo}»: ${m.filas.map((f) => JSON.stringify(f)).join(" · ")}${m.chip ? ` · chip «${m.chip}»` : ""}] ${m.texto}`;
+  if (m.tipo === "comparacion_mapa") return `[comparación del mapa ${m.columnas.join(" vs ")}: ${m.filas.map((f) => JSON.stringify(f)).join(" · ")}] ${m.texto}`;
   return `[comparación «${m.titulo}» ${m.columnas.join(" vs ")}: ${m.filas.map((f) => JSON.stringify(f)).join(" · ")}] ${m.texto}`;
 }
 

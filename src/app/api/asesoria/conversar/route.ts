@@ -18,7 +18,11 @@ import { contestarDuda } from "@/lib/franco-conversa/turno-duda";
 import { leerFrase, type Lectura } from "@/lib/franco-conversa/lector";
 import { esSugerencia } from "@/lib/franco-conversa/base/sugerencias";
 import { waitUntil } from "@vercel/functions";
-import { huellaPerfil, perfilDeConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
+import { huellaPerfil, perfilDeConversacion, sembrarDesdeFila } from "@/lib/franco-conversa/base/perfil-guardado";
+import { planComparar, respuestaComparar } from "@/lib/franco-conversa/base/comparar-mapa-charla";
+import { columnasDelServidor, pantallaCmpValida } from "@/lib/franco-conversa/comparar-mapa-servidor";
+import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
+import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
@@ -78,7 +82,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown; pantalla?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -265,6 +269,26 @@ export async function POST(request: Request) {
 
   // Los análisis que le quedan (los manda la pantalla, que ya los muestra): solo para decirlo en «Toca Ver este depto» (punto 7).
   ctx = { ...ctx, creditos: creditosDe(b.creditos) };
+  // E (el recorrido de la página, tercera prueba, 09-dic-2026): con cuenta, la conversación del mapa lee una vez el perfil guardado
+  // (inv_perfiles) y completa lo que no sabe, para no volver a preguntar la primera inversión ni los ingresos. Va antes de la huella del
+  // perfil: lo que ya estaba guardado no se vuelve a guardar.
+  if (user && !estado.perfilLeido) {
+    const fila = await admin.from("inv_perfiles").select("*").eq("user_id", user.id).maybeSingle().then((r) => (r.data as Record<string, unknown> | null) ?? null, () => null);
+    sembrarDesdeFila(estado, fila);
+  }
+  // A, B y C (tercera prueba): comparar en la conversación, TODO por código y antes del lector (no gasta modelo). La pantalla manda solo
+  // los ids de la comparación abierta y sus condiciones; las cifras las lee el servidor (comparar-mapa-servidor.ts).
+  const pantalla = pantallaCmpValida(b.pantalla);
+  const planC = planComparar(ev, estado, pantalla?.ids ?? null);
+  if (planC) {
+    let cols: DeptoCmpMapa[] | null = null, plazo = pantalla?.plazo ?? PLAZO_POR_DEFECTO;
+    if (planC.tipo !== "pedir") {
+      const p = pantalla ?? { ids: planC.ids, pie: 20, plazo: PLAZO_POR_DEFECTO, negociar: 10, str: false };
+      try { const r = await columnasDelServidor(admin, p, { uf: ctx.uf, userId: user?.id ?? null }); if (r) { cols = r.cols; plazo = r.plazo; } }
+      catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "comparar", userId: user?.id ?? null }); }
+    }
+    return listo(respuestaComparar(planC, estado, cols, { str: pantalla?.str ?? false, pie: pantalla?.pie ?? 20, plazo, puntoMuertoS: ctx.puntoMuertoS }));
+  }
   // EL LECTOR: la ficha de la frase escrita, para que el código decida con ella. Sin ficha (falla, plazo, tope), leen las reglas.
   let lectura: Lectura | null = null;
   if (escrita && ev.tipo === "dice" && (await pasaLector)) {
