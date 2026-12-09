@@ -46,3 +46,12 @@ Franco concluye cuál de dos deptos conviene más; pedir deudas y, más adelante
 - En la conclusión mandan las cifras y el puntaje solo desempata. Todas las columnas con el mismo pie y plazo.
 - «Publicación» dentro del informe se queda por ahora: va con el rediseño del informe.
 - Rama nueva desde la punta de claude/franco-en-el-depto-p1 (opción A). Plan de ocho tandas y seis recorridos, aprobado.
+
+## Corrección del 9-dic a mediodía, tras la prueba de Fabrizio en su teléfono (reemplaza las láminas 14 y 14a anteriores)
+- En el mapa, Franco es el círculo, igual que en el informe (lámina 14): abajo a la derecha, se extiende de vez en cuando con una frase y la conversación completa se abre al tocarlo. La franja con la pregunta pendiente y sus botones ya no queda fija sobre el mapa. Vale para todos, con y sin cuenta.
+- Comparar en el mapa son tres toques (láminas 14a a 14d), sin botón «Comparar N» y sin «✓ En comparar»:
+  1. «Comparar» en la tarjeta de un depto: la tarjeta se cierra y el mapa queda con ese depto marcado.
+  2. Arriba, una franja: «Toca el depto con el que quieres compararlo», con una X para salir.
+  3. Al tocar otro depto, su botón principal es «Comparar con este» («Ver este depto» pasa a secundario) y lleva directo a la comparación. La franja dice «Comparando con el de …».
+- Dentro de la comparación, «Agregar otro depto» suma un tercero de la misma forma (máximo tres). «Quitar» sigue en cada columna.
+- Salir con la X, cambiar de modalidad o cerrar la comparación con «Volver al mapa» termina el modo y limpia la selección.

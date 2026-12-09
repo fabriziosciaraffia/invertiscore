@@ -299,6 +299,7 @@ Motivo: master avanza en paralelo. Una rama que no rebasa obliga a ritual manual
   - Si hay lámina: jerarquía, chips, tarjetas, fondos, botones y textos coinciden con la lámina.
   - Botones y casillas de **al menos 44 px de alto en celular**.
   - **Estados**: vacío, cargando, error, botón deshabilitado y botón mientras envía (que no se pueda apretar dos veces).
+  - **El mapa (`/explorar`), en sus estados reales** (decisión de Fabrizio, 09-dic-2026): sin cuenta recién llegado (con el pop-up de bienvenida y después de cerrarlo), con cuenta sin perfil, con cuenta con perfil, con la conversación de Franco abierta y cerrada, y con la tarjeta de un depto abierta. **En ninguno puede quedar un botón tapado.** Motivo: en la prueba de la tanda 1 en su teléfono, la franja fija de Franco tapaba «Comparar 2».
   - **Cerrar y volver**: con la ✕, con Escape y tocando afuera, y la página de atrás queda como estaba.
   - Con el **teclado del celular** abierto, el campo que se escribe y el botón siguen a la vista.
   - Los enlaces no sacan a la persona del flujo sin avisar.
