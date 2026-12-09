@@ -771,7 +771,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/desdeBarraRef\.current = !esPC && vista !== "chat";/.test(asT)) F("§9 · la pantalla no anota que se escribió desde la barra plegada");
     // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). La barra de la conversación salió: plegada, la última respuesta de Franco
     // es la frase del círculo (mientras escribe, ninguna) y la respuesta completa se lee al abrir el chat.
-    if (!/: conversa \? \(cv\.puntos \? null : ultimoB && ultimoB\.m\.tipo === "texto" \? ultimoB\.m\.texto :/.test(asT) || /lineaConversa|as-barra-linea/.test(asT)) F("§9 · plegada, el círculo no dice la respuesta de Franco (o sigue la barra)");
+    if (!/: conversa \? \(cv\.puntos \? null : ultimoB && ultimoB\.m\.tipo === "texto" \? ultimoB\.m\.texto :/.test(asT) || /lineaConversa|barra-conversa/.test(asT)) F("§9 · plegada, el círculo no dice la respuesta de Franco (o sigue la barra)");
 
     // 9c · LOS MONTOS GUIADOS (punto 1): teclado numérico, miles al escribir, «abc», y el código lee lo que manda el campo.
     for (const [k, pref] of [["renta", "$"], ["renta2", "$"], ["pie", "$"], ["deudas", "$"]] as const) if (!new RegExp(`\\b${k}: \\{ prefijo: "\\${pref}"[^}]*miles: true \\}`).test(cvT)) F(`§9 · ${k} no es un monto guiado con $ y miles`);
