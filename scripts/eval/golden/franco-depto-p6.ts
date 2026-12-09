@@ -18,7 +18,7 @@ import { pinFueraDelUniverso } from "../../../src/lib/franco-conversa/depto/dato
 import { decidirEnDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta } from "../../../src/lib/franco-conversa/base/conversar";
-import { hrefElegirEnMapa, leerComparar } from "../../../src/lib/franco-conversa/depto/comparar";
+import { CMP_COPY, hrefElegirEnMapa, leerComparar } from "../../../src/lib/franco-conversa/depto/comparar";
 import { guardarTurno, lugarDeClave } from "../../../src/lib/franco-conversa/memoria/memoria-servidor";
 import { AVISO_ANALIZAR } from "../../../src/lib/guia/aviso-analizar";
 import { REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
@@ -117,9 +117,11 @@ export async function runFrancoDeptoP6(F: (m: string) => void): Promise<void> {
     if (lugarDeClave(`aviso:${AVISO}`)?.origen !== "depto" || lugarDeClave("aviso:x") !== null || lugarDeClave(`otro:${AVISO}`) !== null) F("20 · B6 · lugarDeClave acepta una clave que no es de un depto");
     // La hoja en el mapa: la frase y «Volver al de X»; las dos vueltas al depto.
     const conv = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
-    if (!/frase: \(nombre: string\) => `Elige uno para compararlo con el de \$\{nombre\}\.`/.test(conv) || !/volver: \(nombre: string\) => `Volver al de \$\{nombre\}`/.test(conv)) F("20 · B6 · la hoja en el mapa no dice «Elige uno para compararlo con el de X» y «Volver al de X»");
+    // ⚠ ACTA (09-dic-2026, pasada sobre a1815666, puntos 3 y 5): los dos textos salen de CMP_COPY («tu depto» si el nombre coincide) y «Volver
+    // al de X» va fijo en la cabecera de la hoja (FRANCO-DEPTO §22 · 3), no como botón del hilo.
+    if (!/frase: \(nombre: string\) => CMP_COPY\.eligiendo\(nombre\),/.test(conv) || !/volver: \(nombre: string\) => CMP_COPY\.volverAlDe\(nombre\),/.test(conv) || CMP_COPY.eligiendo("Av. Matta") !== "Elige uno para compararlo con el de Av. Matta." || CMP_COPY.volverAlDe("Av. Matta") !== "Volver al de Av. Matta") F("20 · B6 · la hoja en el mapa no dice «Elige uno para compararlo con el de X» y «Volver al de X»");
     const as = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
-    if (!/if \(o\.id === OPC_VOLVER_ELEGIR\) \{ const h = elegir \? hrefVuelta\(elegir\.clave\) : null; if \(h\) router\.push\(h\); return; \}/.test(as)) F("20 · B6 · «Volver al de X» no vuelve al depto");
+    if (!/const volverDeElegir = \(\) => \{ const h = elegir \? hrefVuelta\(elegir\.clave\) : null; if \(h\) router\.push\(h\); \};/.test(as) || !/onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); alVolver\(\); \}\}/.test(as)) F("20 · B6 · «Volver al de X» no vuelve al depto");
 
     // En el teléfono, con la tarjeta de un pin abierta la barra de Franco se aparta: tapaba «Comparar con el de …» (revisión visual a 390).
     if (!/if \(!esPC && vista !== "chat"\) \{\s*if \(p\.tapado\) return <>\{pastillaFranco \|\| pastilla\}<\/>;/.test(as)) F("20 · B6 · en el teléfono la barra de Franco tapa la tarjeta del pin (y su «Comparar con el de …»)");

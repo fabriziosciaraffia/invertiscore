@@ -206,7 +206,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
       // ⚠ ACTA (27-nov-2026, tercera vuelta de la asesoría): la etiqueta del flujo lleva su plazo («a 30 años» sin perfil).
       ["el flujo «Te sobran al mes · a 30 años $142.264»", /<span>Te sobran al mes <span class="ex-cifra-plazo" data-explorar="flujo-plazo">a 30 años<\/span><\/span><b data-explorar="flujo">\$142\.264<\/b>/.test(una)],
       // ACTA 26-nov-2026 (ajuste de Fabrizio): antes fijaba la etiqueta «Cap rate»; ahora dice «Cap rate bruto» (el informe muestra el neto).
-      ["el cap rate bruto «5,8 %» y el arriendo «$865.000»", /<span>Cap rate bruto<\/span><b data-explorar="cap-rate">5,8 %<\/b>/.test(una) && /<span>Arriendo est\.<\/span><b data-explorar="arriendo">\$865\.000<\/b>/.test(una)],
+      ["lo que rinde «Rinde 5,8 % al año» (pasada de Claude, 09-dic-2026, punto 8) y el arriendo «$865.000»", /<span>Rinde<\/span><b data-explorar="cap-rate">5,8 % al año<\/b>/.test(una) && /<span>Arriendo est\.<\/span><b data-explorar="arriendo">\$865\.000<\/b>/.test(una)],
       ["«Ver este depto»", /data-explorar="analizar"[^>]*>\s*Ver este depto/.test(una)],
       ["el corazón", /data-explorar="corazon"/.test(una)],
       ["la imagen", /data-explorar="imagen"/.test(una) && /\/api\/explorar\/calle\//.test(una)],
@@ -598,7 +598,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // ── 11 · los guardados en el dashboard ──
   const dg = (id: string, o: Partial<gu.DeptoGuardado> = {}): gu.DeptoGuardado => ({ avisoId: id, comuna: "Providencia", m2: 79, tipologia: "2D2B", condicion: "usado", precioUF: 4591, veredicto: "COMPRAR", score: 84, flujo: 142264, arriendo: 865000, activo: true, informeId: null, ...o });
   const tab = gu.tablaComparacion([dg("a"), dg("b", { precioUF: 3000, flujo: -1000 })], UF);
-  if (tab.map((f) => f.dato).join() !== "Depto,Precio,UF por m²,Veredicto,Flujo mensual,Cap rate,Arriendo estimado" || tab[1].valores.join() !== "UF 4.591,UF 3.000" || tab[4].valores[1] !== "−$1.000") F(`11 · la tabla de «Comparar»: ${JSON.stringify(tab)}`);
+  if (tab.map((f) => f.dato).join() !== "Depto,Precio,UF por m²,Veredicto,Flujo mensual,Rinde al año,Arriendo estimado" || tab[1].valores.join() !== "UF 4.591,UF 3.000" || tab[4].valores[1] !== "−$1.000") F(`11 · la tabla de «Comparar»: ${JSON.stringify(tab)}`);
   if (gu.COMPARAR_MIN_GUARDADOS !== 2 || gu.COMPARAR_MAX_GUARDADOS !== 4 || gu.lineaGuardado(dg("x", { activo: false })) !== "Ya no está publicado") F("11 · los topes de «Comparar» o el aviso dado de baja");
   try {
     const { GuardadosCasa } = require(join(RAIZ, "src/app/dashboard/guardados-casa")) as typeof import("../../../src/app/dashboard/guardados-casa");

@@ -103,7 +103,7 @@ export async function runGuiaBusquedaTier(): Promise<{ hard: number }> {
     [INFORME_DE_AVISO.origen, "Este análisis sale de un aviso publicado."],
     // ⚠ ACTA (03-nov-2026, decisión de Fabrizio · goal «la edad del edificio», tier EDAD-EDIFICIO): la nota dice por qué se
     // supuso —la ficha se leyó y no trae el año, o no se pudo leer— y «lo más prudente» sale de la frase.
-    [INFORME_DE_AVISO.antiguedadSupuesta["no-dice"], "La publicación no dice la antigüedad; Franco supuso 25 años."],
+    [INFORME_DE_AVISO.antiguedadSupuesta["no-dice"], "No sabemos la antigüedad; Franco supuso 25 años."],
     [INFORME_DE_AVISO.antiguedadSupuesta["no-leida"], "No pudimos leer la antigüedad; Franco supuso 25 años."],
     // ⚠ ACTA (27-oct-2026, decisión de Fabrizio · tier PUBLICACION-PORTADA): el enlace a la publicación va en la portada y el
     // botón deja de ser «Quiero verlo»: es «Mandármelo por correo».

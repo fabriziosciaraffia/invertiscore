@@ -205,7 +205,7 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
   const tc = mt.textoComoSeCalcula(4.07, true);
   if (tc.intro !== "Cada noche Franco revisa los deptos usados en venta en Gran Santiago y calcula si convienen como inversión, con pie de 20 %, crédito a 30 años y tasa de 4,1 % (el promedio del Banco Central). Con tu cuenta gratis cambias eso en Filtros.") F(`11 · el texto de «¿Cómo se calcula?» no es el pedido: «${tc.intro}»`);
   if (tc.clases.map((k) => `${k.nombre}: ${k.texto}`).join(" | ") !== "Comprar: conviene al precio publicado. | Ajustar: conviene negociando hasta 10 % menos. La tarjeta dice desde qué precio. | No conviene: ni al precio publicado ni con 10 % menos.") F("11 · las tres líneas de los veredictos no son las pedidas");
-  if (`${tc.capRate.nombre}: ${tc.capRate.texto} ${tc.rentaCorta.nombre}: ${tc.rentaCorta.texto}` !== "Cap rate bruto: el arriendo de un año dividido por el precio. En los detalles del depto ves también el neto, que descuenta gastos. Renta corta: se estima por zona, no por depto.") F("11 · la línea del cap rate bruto y la renta corta no es la pedida");
+  if (`${tc.capRate.nombre}: ${tc.capRate.texto} ${tc.rentaCorta.nombre}: ${tc.rentaCorta.texto}` !== "Rinde al año: el arriendo de un año dividido por el precio. En los detalles del depto ves también lo que rinde después de gastos. Renta corta: se estima por zona, no por depto.") F("11 · la línea del cap rate bruto y la renta corta no es la pedida");
   const fuenteCalc = codigo("src/lib/explorar/mapa-todos.ts");
   if (!/con pie de \$\{PIE_POR_DEFECTO\} %, crédito a \$\{PLAZO_POR_DEFECTO\} años y \$\{t\}/.test(fuenteCalc) || !/hasta \$\{TOPE_NEGOCIAR_PCT\} % menos/.test(fuenteCalc)) F("11 · pie, plazo o el 10 % del texto están escritos a mano (no salen de las constantes del mapa)");
   if (!/const t = textoComoSeCalcula\(tasa\?\.tasa \?\? null, sinCuenta\);/.test(codigo("src/app/explorar/hoja-calculo.tsx"))) F("11 · la hoja no usa el texto con la tasa del motor");
@@ -273,10 +273,10 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
     const imgA = codigo("src/components/guia/ImagenDepto.tsx");
     if (!/onLoad=\{\(\) => setCargada\(src\)\}/.test(imgA) || !/if \(el\?\.complete && el\.naturalWidth > 0\) setCargada\(src\);/.test(imgA) || !/data-cargada=\{cargada === src \? "1" : undefined\}/.test(imgA)) F("7 · la imagen no avisa cuándo cargó (ni mira la que ya estaba en la caché)");
     if (!/\[data-explorar="imagen"\]:not\(\[data-cargada="1"\]\) img \{ opacity: 0; \}/.test(cssT) || !/\.ex-img \{[^}]*width: 96px; height: 96px;[^}]*background: color-mix\(in srgb, var\(--franco-text\) 12%, var\(--franco-card\)\); \}/.test(cssT)) F("7 · mientras carga la foto no hay un gris visible del mismo tamaño");
-    for (const [k, v] of [["precio", "UF 2.800"], ["arriendo", "\\$520\\.000"], ["cap-rate", "5,9 %"], ["flujo", "\\$20\\.457"]]) if (!new RegExp(`data-explorar="${k}"[^>]*>${v}<`).test(hC)) F(`7 · la franja no trae ${k} = ${v}`);
+    for (const [k, v] of [["precio", "UF 2.800"], ["arriendo", "\\$520\\.000"], ["cap-rate", "5,9 % al año"], ["flujo", "\\$20\\.457"]]) if (!new RegExp(`data-explorar="${k}"[^>]*>${v}<`).test(hC)) F(`7 · la franja no trae ${k} = ${v}`);
     if (!/data-explorar="analizar"[^>]*>Ver este depto</.test(hC)) F("7 · el botón principal no dice «Ver este depto»");
     // «Cap rate bruto» (26-nov-2026): la tarjeta dice el bruto con su nombre (el informe muestra el neto), con y sin cuenta.
-    if (!/<span>Cap rate bruto<\/span><b data-explorar="cap-rate">/.test(hC) || !/<span>Cap rate bruto<\/span><b class="ex-borroso"/.test(tarjeta(pin(), true))) F("7 · la tarjeta no dice «Cap rate bruto» (con y sin cuenta)");
+    if (!/<span>Rinde<\/span><b data-explorar="cap-rate">[^<]* al año<\/b>/.test(hC) || !/<span>Rinde<\/span><b class="ex-borroso"/.test(tarjeta(pin(), true))) F("7 · la tarjeta no dice «Rinde X % al año» (con y sin cuenta)");
     const hA = tarjeta({ ...pin({ veredicto: "AJUSTA SUPUESTOS", flujo: -45000 }), neg: { d: 3.2, p: 2810, s: 70, f: 1 } } as po.PinMapa);
     if (!/Conviene desde UF 2\.810 · 3,2 % menos/.test(hA)) F("7 · Ajustar no suma «Conviene desde UF X · N % menos»");
     // ⚠ ACTA (27-nov-2026, tercera vuelta de la asesoría): la etiqueta del flujo lleva su plazo («a 30 años» sin perfil, el del perfil con él).
@@ -303,13 +303,13 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
     for (const b of mt.BARRAS_PANEL) if (!new RegExp(`data-explorar="barra-${b}"`).test(h9)) F(`9 · falta la barra ${b}`);
     if ((h9.match(/<span style="height:\d+px"/g) ?? []).length !== 24 * 5) F("9 · las barras no dibujan su distribución (24 tramos cada una)");
     if (!/data-explorar="dormitorios"/.test(h9) || !/data-tipologia="2"/.test(h9)) F("9 · los dormitorios no van como botones");
-    if (!/data-explorar="barra-cap"[^>]*><legend class="ex-grupo-t">Cap rate bruto<\/legend>/.test(h9)) F("9 · la barra del cap rate no dice «Cap rate bruto»");
+    if (!/data-explorar="barra-cap"[^>]*><legend class="ex-grupo-t">Rinde al año<\/legend>/.test(h9)) F("9 · la barra del cap rate no dice «Rinde al año»");
     if (!/Con pie de <b>20 %<\/b>, crédito a <b>30 años<\/b> y tasa de <b>4,07 %<\/b>/.test(h9) || !/data-explorar="cambiar-supuestos"/.test(h9)) F("9 · los supuestos no van en una línea editable");
     if (!h9.includes(mt.PANEL_COPY.cortaPorZona) || !/data-explorar="renta-corta"/.test(h9)) F("9 · falta renta corta con «se estima por zona»");
     if (!/Ver 19\.056 deptos/.test(h9)) F("9 · el botón no dice «Ver N deptos»");
     const h8 = renderToStaticMarkup(createElement(modHoja.HojaFiltros, { ...props, alPedirRegistro: () => {} }));
     // ACTA 26-nov-2026 (cambio 5): antes cuatro «Crea tu cuenta gratis para filtrar por…»; ahora una sola línea.
-    if ((h8.match(/data-explorar="barras-con-cuenta"/g) ?? []).length !== 1 || !h8.includes("Con tu cuenta gratis filtras también por arriendo, cap rate, lo que te sobra y UF por m²") || /data-explorar="barra-[a-z0-9]+-cuenta"/.test(h8) || !/data-explorar="barra-precio-min"/.test(h8) || /data-explorar="barra-arriendo"/.test(h8)) F("8 · sin cuenta, el panel no deja solo precio (y dormitorios) con una sola línea que pide la cuenta");
+    if ((h8.match(/data-explorar="barras-con-cuenta"/g) ?? []).length !== 1 || !h8.includes("Con tu cuenta gratis filtras también por arriendo, lo que rinde al año, lo que te sobra y UF por m²") || /data-explorar="barra-[a-z0-9]+-cuenta"/.test(h8) || !/data-explorar="barra-precio-min"/.test(h8) || /data-explorar="barra-arriendo"/.test(h8)) F("8 · sin cuenta, el panel no deja solo precio (y dormitorios) con una sola línea que pide la cuenta");
   }
   const f9 = po.validarPortal({ rangos: { arriendo: [5, 23] }, cifra: "arriendo" });
   if (!po.pasaRangos({ tramos: [6, 0, 0], precioUF: 2000, m2: 50 }, f9.rangos) || po.pasaRangos({ tramos: [4, 0, 0], precioUF: 2000, m2: 50 }, f9.rangos)) F("9 · la barra del arriendo no filtra por tramo");

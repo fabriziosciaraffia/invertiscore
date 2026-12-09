@@ -210,7 +210,7 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
       "Comprar: conviene al precio publicado.",
       `Ajustar: conviene negociando hasta ${TOPE_NEGOCIAR_PCT} % menos. La tarjeta dice desde qué precio.`,
       `No conviene: ni al precio publicado ni con ${TOPE_NEGOCIAR_PCT} % menos.`,
-      "Cap rate bruto: el arriendo de un año dividido por el precio. En los detalles del depto ves también el neto, que descuenta gastos. Renta corta: se estima por zona, no por depto.",
+      "Rinde al año: el arriendo de un año dividido por el precio. En los detalles del depto ves también lo que rinde después de gastos. Renta corta: se estima por zona, no por depto.",
       "Cómo decide Franco: la metodología",
       "Entendido",
     ].join(" ");

@@ -39,6 +39,7 @@ import { runFrancoDeptoP4 } from "./franco-depto-p4";
 import { runFrancoDeptoP4b } from "./franco-depto-p4b";
 import { runFrancoDeptoP5 } from "./franco-depto-p5";
 import { runFrancoDeptoP6 } from "./franco-depto-p6";
+import { runFrancoDeptoP7 } from "./franco-depto-p7";
 import { runFrancoDeptoRediseno } from "./franco-depto-rediseno";
 import { calleDe, datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
@@ -363,6 +364,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     todos.push(...(await runFrancoDeptoP4b(F)));
     await runFrancoDeptoP5(F);
     await runFrancoDeptoP6(F);
+    // §22 · la pasada de Claude sobre a1815666 (09-dic-2026): ir al mapa y parecidos por código, el mapa eligiendo, la vuelta fija, los nombres.
+    await runFrancoDeptoP7(F);
     // §12 (rediseño, 08-dic-2026): el círculo, la hoja y la bienvenida, en franco-depto-rediseno.ts.
     todos.push(...(await runFrancoDeptoRediseno(F)));
     for (const t of [...todos, BIENVENIDA_COPY.abierto, BIENVENIDA_COPY.firmado]) {

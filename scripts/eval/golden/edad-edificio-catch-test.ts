@@ -10,7 +10,7 @@
 //   3 · LA EDAD DEL AVISO: la ficha leída al tocar, o la de otro aviso del edificio (la fuente es «edificio» solo si la dio OTRO
 //       aviso), con el año y la fuente guardados en `origenAviso`; sin año, por qué: la ficha se leyó y no lo dice, o no se pudo
 //       leer (tope, error, bloqueo o sin enlace). Las dos rutas de «Ver este depto» lo cablean.
-//   4 · LA NOTA DICE LA VERDAD: «La publicación no dice la antigüedad; Franco supuso 25 años.» o «No pudimos leer la antigüedad;
+//   4 · LA NOTA DICE LA VERDAD: «No sabemos la antigüedad; Franco supuso 25 años.» o «No pudimos leer la antigüedad;
 //       Franco supuso 25 años.», sin «lo más prudente»; los informes de antes leen «no dice» (los 44 tuvieron su ficha leída).
 // Verificado EN ROJO por mutación (acta al pie). Corre dentro del QUICK. 0 tokens, sin base.
 // Solo:  node --import tsx scripts/eval/golden/edad-edificio-catch-test.ts
@@ -198,7 +198,7 @@ export async function runEdadEdificioTier(): Promise<{ hard: number }> {
   if (!/cuerpoStrDeAviso\([^\n]*\{ antiguedadAnios: antiguedad\.anios,/.test(rutaStr)) F("3 · el cuerpo de renta corta no recibe la edad del aviso");
 
   // ── 4 · la nota dice la verdad ───────────────────────────────────────────────
-  const NO_DICE = "La publicación no dice la antigüedad; Franco supuso 25 años.";
+  const NO_DICE = "No sabemos la antigüedad; Franco supuso 25 años.";
   const NO_LEIDA = "No pudimos leer la antigüedad; Franco supuso 25 años.";
   if (INFORME_DE_AVISO.antiguedadSupuesta["no-dice"] !== NO_DICE) F("4 · la nota de la ficha sin año no es la aprobada");
   if (INFORME_DE_AVISO.antiguedadSupuesta["no-leida"] !== NO_LEIDA) F("4 · la nota de la ficha sin leer no es la aprobada");
@@ -210,7 +210,7 @@ export async function runEdadEdificioTier(): Promise<{ hard: number }> {
   try {
     const { InformeDeAviso } = require(join(RAIZ, "src/components/guia/InformeDeAviso")) as { InformeDeAviso: React.FC<Record<string, unknown>> };
     const dib = (supuesta: unknown) => texto(renderToStaticMarkup(createElement(InformeDeAviso, { analysisId: "x", veredicto: "COMPRAR", supuesta, esDueno: false })));
-    if (!dib("no-dice").includes(NO_DICE) || dib("no-dice").includes(NO_LEIDA)) F("4 · el informe con la ficha sin año no dice «La publicación no dice la antigüedad»");
+    if (!dib("no-dice").includes(NO_DICE) || dib("no-dice").includes(NO_LEIDA)) F("4 · el informe con la ficha sin año no dice «No sabemos la antigüedad»");
     if (!dib("no-leida").includes(NO_LEIDA) || dib("no-leida").includes(NO_DICE)) F("4 · el informe con la ficha sin leer no dice «No pudimos leer la antigüedad»");
     if (/supuso/.test(dib(null))) F("4 · el informe con el año conocido dice que lo supuso");
   } catch (e) {
