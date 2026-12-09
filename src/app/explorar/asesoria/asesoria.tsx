@@ -923,7 +923,9 @@ export function Asesoria(p: {
   const modoB = p.vista.modo ?? "perfil";
   const ofrecerB = enCierre && modoB !== "fuera" && !!calzan && calzan.length > 0 && tres == null;
   const ultimoB = conversa ? [...cv.hilo].reverse().find((x): x is Extract<typeof x, { quien: "franco" }> => x.quien === "franco" && x.m.tipo === "texto") : undefined;
-  const textoBurbuja: string | null = !e ? (visible === "nada" && !p.conPerfil ? CIRCULO_COPY.invita : null)
+  // Sin empezar (sin estado, o el pop-up de bienvenida cerrado sin partir) y sin perfil: la invitación de la lámina 14.
+  const sinEmpezar = !e || (e.cerrada && e.paso === "gancho");
+  const textoBurbuja: string | null = sinEmpezar ? (visible !== "entrada" && !p.conPerfil ? CIRCULO_COPY.invita : null)
     : visible === "chica" ? null
     : conversa ? (cv.puntos ? null : ultimoB && ultimoB.m.tipo === "texto" ? ultimoB.m.texto : vistaFranco ? `${lineaMostrar(vistaFranco.n, vistaFranco.etiqueta)} ${VISTA_FRANCO_COPY.pregunta}` : CONVERSA_COPY.inicio)
     : verTres ? VISTA_COPY.tresLinea
