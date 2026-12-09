@@ -130,7 +130,8 @@ export async function runFrancoDeptoP7(F: (m: string) => void, o: { mostrar?: bo
     const rc = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
     if (!/return !m \? null : m\[1\]\.toLowerCase\(\) === "analisis" \? \{ analisis: m\[2\] \} : \{ aviso: m\[2\] \};/.test(rc)) F("22 · 4 · refDeClave no arma la referencia del depto");
     const cv = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
-    if (!/const deptoEleg = eligiendo && ev\.tipo === "dice" \? refDeClave\(eligiendo\.clave\) : null;\s*const depto = depto0 \?\? deptoEleg;/.test(cv)) F("22 · 4 · mientras elige, lo que se escribe va al guion del mapa (el que pregunta el líquido)");
+    // (09-dic, acta: el toque en una opción de la hoja también va al depto; un parecido tocado caía al guion del mapa.)
+    if (!/const deptoEleg = eligiendo && \(ev\.tipo === "dice" \|\| ev\.tipo === "toca"\) \? refDeClave\(eligiendo\.clave\) : null;\s*const depto = depto0 \?\? deptoEleg;/.test(cv)) F("22 · 4 · mientras elige, lo que se escribe o se toca va al guion del mapa (el que pregunta el líquido)");
     if (!/\.\.\.\(depto \? \{ depto \} : \{\}\)/.test(cv) || !/enDepto: claveDeptoBarra\(cbRef\.current\.depto\)/.test(cv)) F("22 · 4 · el depto de origen no viaja en el pedido, o la hoja deja de estar eligiendo");
     const as = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
     if (!/if \(iF < 0 \|\| !tras\) return <p data-asesoria=\{dataAsesoria\} data-eligiendo="1">\{frase\}<\/p>;/.test(as)) F("22 · 4 · plegada, mientras elige, no dice «Elige uno para compararlo…»");

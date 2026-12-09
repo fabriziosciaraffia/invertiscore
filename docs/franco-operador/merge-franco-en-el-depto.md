@@ -140,6 +140,8 @@ revisiones de informes comprados que quedaron para el día siguiente por el tope
     del modo lista:** «Tócalo para verlo» (antes «Toca su tarjeta para verlo»), «Toca Ver este depto para verlo» (antes «…para abrirlo»)
     y la nota «1 crédito · lo compras al verlo» (antes «se compra al abrir»); más una línea de la instrucción de la duda del mapa. Lo fija
     el §23 del tier FRANCO-DEPTO.
+    De paso, la revisión en el preview encontró que, eligiendo en el mapa, tocar un parecido del carrusel lo contestaba el guion del mapa
+    («Para decirte cuáles te alcanzan…»): ahora el toque, como lo escrito, va al depto de origen (detrás del modo lista; §22 · 4).
 
 ## 5. Cómo se vuelve atrás
 De lo más rápido a lo más lento:
@@ -237,7 +239,8 @@ fa0fbfb9 feat(franco-depto): la pasada de Claude sobre a1815666 — el mapa y lo
 fd010c82 docs(franco-depto): la matriz de «ir al mapa y pedir parecidos» y el documento de merge al día (compras verificadas)
 ea010028 test(golden): el QUICK en verde tras la pasada sobre a1815666 — las compras sin enlace aparte en PUBLICACION-PORTADA y nueve guardas al día con su acta
 d22a5528 docs(franco-depto): la lista de commits del merge con el arreglo del QUICK
-(este)   fix(franco-depto): sin «abierto» ni «tarjeta» — «todavía no tienes el informe» y «lo que se ve en el mapa» (§23 y su documento)
+1d67709c fix(franco-depto): sin «abierto» ni «tarjeta» — «todavía no tienes el informe» y «lo que se ve en el mapa» (§23 y su documento)
+(este)   fix(franco-depto): eligiendo en el mapa, tocar un parecido lo contesta el depto de origen, no el guion del mapa
 ```
 **Ojo: el último cambia tres textos de la conversación del mapa, que ya está en master** (sección 4, punto 16).
 **Ojo: `3fdd0e33` y `5b464b0a` cambian cosas fuera del modo lista** (sección 4, punto 14: textos, «Rinde», el visor y el mapa en renta corta).

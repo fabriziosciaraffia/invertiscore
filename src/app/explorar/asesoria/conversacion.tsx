@@ -231,9 +231,11 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       const depto0 = cbRef.current.depto ?? null;
       // PASADA DE CLAUDE (09-dic-2026, punto 4): MIENTRAS ELIGE, lo que la persona escribe lo contesta la conversación del depto de origen
       // (su hilo, con el perfil guardado), nunca el guion del mapa, que preguntaba «¿Cuánto recibes al mes, líquido?» a quien ya tenía
-      // perfil. La hoja sigue en modo eligiendo: el depto va solo en el pedido, no en la barra.
+      // perfil. La hoja sigue en modo eligiendo: el depto va solo en el pedido, no en la barra. Y lo mismo un toque en sus opciones (09-dic,
+      // revisión del cambio de texto): las de la hoja las puso el depto —los parecidos del carrusel, «¿Con cuál?»—, y sin él un parecido
+      // tocado caía al guion del mapa («Para decirte cuáles te alcanzan me faltan tu renta y tu pie»).
       const eligiendo = !depto0 && cbRef.current.elegir ? cbRef.current.elegir : null;
-      const deptoEleg = eligiendo && ev.tipo === "dice" ? refDeClave(eligiendo.clave) : null;
+      const deptoEleg = eligiendo && (ev.tipo === "dice" || ev.tipo === "toca") ? refDeClave(eligiendo.clave) : null;
       const depto = depto0 ?? deptoEleg;
       const conv = !depto && eligiendo ? eligiendo.conv : null;
       const cuerpo = JSON.stringify({ ...(conv ? { conv } : {}), estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(extra?.comparar && depto ? { comparar: extra.comparar } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
