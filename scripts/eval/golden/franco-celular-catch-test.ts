@@ -503,7 +503,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (VP.VISTA_COPY?.tresLinea !== "Estos son tus 3 mejores. Toca uno para verlo, o pregúntame por cualquiera.") F("15.4 · en la 07 Franco no dice «Estos son tus 3 mejores…»");
     const bloqueTres = (ap.split('data-asesoria="tres"')[1] ?? "").split("abajoPieza = (")[0];
     // Acta v2.2 (punto 3): el asa sola no se veía ni se entendía; en la 07 vuelve al chat el botón «Volver al chat» de la cabecera plegada.
-    if (!/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(bloqueTres) || !/VISTA_COPY\.tresLinea/.test(bloqueTres)) F("15.4 · en la 07 no hay forma de volver al chat (sin «Volver al chat» ni la línea de Franco)");
+    // ⚠ ACTA (09-dic-2026, pasada sobre a1815666, punto 3): la cabecera plegada lleva además «Volver al de X» mientras elige.
+    if (!/<CabPlegada alAbrir=\{abrirChat\} volver=\{elegir \? \{ nombre: elegir\.nombre, alVolver: volverDeElegir \} : null\} \/>/.test(bloqueTres) || !/VISTA_COPY\.tresLinea/.test(bloqueTres)) F("15.4 · en la 07 no hay forma de volver al chat (sin «Volver al chat» ni la línea de Franco)");
     // Salvo que Franco haya mostrado el mapa sin ellos («Verlos todos en el mapa», 05-dic-2026: fueraTres, guarda 18w de FRANCO-BASE).
     if (!/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: tres && !fueraTres \? "tres" : "mapa" \}\)\);/.test(ap)) F("15.4 · desde el chat, «Ver el mapa» no vuelve a los 3 mejores");
     if (VP.VISTA_COPY?.ofrecerTres == null || !/VISTA_COPY\.ofrecerTres/.test(ap) || !/ofrecer \? <FilaOpciones ops=\{\[\{ id: "tres", texto: K\.cierre\.tres \}\]\}/.test(ap)) F("15.5 · al llegar al mapa con sus deptos Franco no ofrece de inmediato los 3 mejores");
@@ -571,7 +572,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // los 3 mejores y la del cierre. Lleva lo mismo que las otras —«Volver al chat» y tocar la barra lo abre— y su campo es CampoConversa,
     // no CampoDuda: la duda de esa barra la contesta la conversación. Las otras dos con campo (3 mejores y cierre) siguen exigiendo CampoDuda.
     const piezas20 = ap.split("abajoPieza = (").slice(1);
-    if (piezas20.length !== 4 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
+    if (piezas20.length !== 4 || piezas20.some((b) => !/<CabPlegada alAbrir=\{abrirChat\} volver=\{elegir \? \{ nombre: elegir\.nombre, alVolver: volverDeElegir \} : null\} \/>/.test(b.split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(b.split("abajoPieza")[0]))) F("20.1 · en alguna pantalla con el chat plegado (04, 06, 06b o 07) no está «Volver al chat» o tocar la barra no lo abre");
     if (!/const tocarBarra = \(ev: React\.MouseEvent\) => \{ if \(!\(ev\.target as HTMLElement\)\.closest\("button, input, a, form"\)\) abrirChat\(\); \};/.test(ap)) F("20.1 · tocar la barra plegada no abre el chat");
     if (piezas20.length === 4 && ([piezas20[1], piezas20[3]].some((b) => !/<CampoDuda ocupado=\{ocupado\} alPreguntar=\{\(q\) => void preguntar\(q\)\} alTocar=\{abrirChat\} \/>/.test(b.split("abajoPieza")[0]))
       || !/<CampoConversa campo=\{campoVisible\}/.test(piezas20[2].split("abajoPieza")[0])) || !/onFocus=\{alTocar\}/.test(ap)) F("20.1 · tocar el campo de la barra plegada no abre el chat");

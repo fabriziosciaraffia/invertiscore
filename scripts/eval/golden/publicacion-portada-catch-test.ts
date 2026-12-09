@@ -24,7 +24,7 @@ import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createClient } from "@supabase/supabase-js";
 import { PortadaInforme } from "../../../src/components/analysis/portada/PortadaInforme";
-import { avisoDelInforme, publicacionDelInforme, type PublicacionPortada } from "../../../src/lib/guia/publicacion-portada";
+import { avisoDelInforme, publicacionDelInforme, sinEnlaceDelInforme, type PublicacionPortada } from "../../../src/lib/guia/publicacion-portada";
 import { INFORME_DE_AVISO, PUBLICACION_PORTADA } from "../../../src/lib/guia/copy";
 
 // tsx compila el JSX de los componentes al React clásico: `React` tiene que existir en el ámbito global.
@@ -169,6 +169,9 @@ export async function runPublicacionPortadaTier(): Promise<{ hard: number }> {
     for (const [tipo, etiqueta] of [["long-term", "Renta larga"], ["short-term", "Renta corta"]] as const) {
       const { data, error } = await admin.from("analisis").select("id, input_data")
         .eq("tipo_analisis", tipo).not("input_data->origenAviso->>avisoId", "is", null)
+        // ⚠ ACTA (09-dic-2026): las compras sin enlace (08-dic-2026, `origenAviso.sinEnlace`) no llevan publicación por diseño: se miden
+        // aparte, abajo (la función devuelve null). Las primeras compras verificadas (ac67a922, 58cc1c26) pusieron este tier en rojo.
+        .is("input_data->origenAviso->sinEnlace", null)
         .order("created_at", { ascending: false }).limit(POR_MODALIDAD);
       if (error) { F(`1 · no se leyeron los informes de ${etiqueta.toLowerCase()}: ${error.message}`); continue; }
       let deEsta = 0;
@@ -189,6 +192,14 @@ export async function runPublicacionPortadaTier(): Promise<{ hard: number }> {
       }
       if (deEsta === 0) F(`1 · ningún informe de ${etiqueta.toLowerCase()} hecho desde un aviso con enlace: el tier no midió nada`);
       medidos += deEsta;
+    }
+    // Las compras sin enlace: ninguna devuelve publicación (la portada no la dibuja).
+    const { data: sinEnl } = await admin.from("analisis").select("id, input_data").eq("input_data->origenAviso->>sinEnlace", "true")
+      .order("created_at", { ascending: false }).limit(POR_MODALIDAD);
+    if (!sinEnl?.length) F("1 · no se encontró ninguna compra sin enlace: la regla de las compras sin enlace no se midió");
+    for (const fila of sinEnl ?? []) {
+      if (!sinEnlaceDelInforme(fila.input_data)) { F(`1 · ${String(fila.id).slice(0, 8)}: el filtro de las compras sin enlace trajo una con enlace`); continue; }
+      if (await publicacionDelInforme(admin, fila.input_data)) F(`1 · ${String(fila.id).slice(0, 8)}: una compra sin enlace devuelve la publicación`);
     }
     console.log(`  · medidos: ${medidos} informes reales de la selección (hasta ${POR_MODALIDAD} por modalidad)`);
   }
