@@ -1,0 +1,193 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL FORMATO DE UN CASO Y EL JUEZ POR CÓDIGO (banco de preguntas, fase 0, 09-dic-2026).
+// Un caso dice QUÉ tiene que pasar, no el texto exacto: la acción que toma Franco, las cifras que trae y de dónde, una sola respuesta,
+// sin el guion intercalado, sin palabras internas y, si corresponde, el botón que ofrece. El juez es código: cero modelo.
+// Las fallas graves (con una, no se entrega a Fabrizio): no entender un pedido claro, responder dos cosas a la vez, decir que no sabe
+// cuando la respuesta está a la vista, responder otra pregunta, leer la pregunta al revés y mostrar una cifra que no coincide con la pantalla.
+// ─────────────────────────────────────────────────────────────────────────────
+import type { Ficha } from "../../../src/lib/franco-conversa/base/ficha";
+import type { EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
+import type { PreguntaCmp } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
+import { quienGana, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { AL_MODELO, type SalidaTurno } from "./turno";
+
+export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta"] as const;
+export type Grave = (typeof GRAVES)[number];
+export type Categoria = Grave | "guion_intercalado" | "botones_del_guion" | "palabra_interna" | "falta_lo_esperado" | "sobra" | "boton";
+export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
+  no_entiende: "No entiende un pedido claro",
+  dos_cosas: "Responde dos cosas a la vez",
+  no_sabe_a_la_vista: "No sabe, con la respuesta a la vista",
+  responde_otra: "Responde otra pregunta",
+  al_reves: "Lee la pregunta al revés",
+  cifra_distinta: "Una cifra que no está en la pantalla",
+  guion_intercalado: "El guion se mete en la respuesta",
+  botones_del_guion: "Quedan los botones del guion sin su pregunta",
+  palabra_interna: "Palabra interna",
+  falta_lo_esperado: "Falta lo esperado",
+  sobra: "Dice algo que no debe",
+  boton: "Falta el botón",
+};
+
+/** Lo que tiene que hacer Franco con la frase. Una lista = cualquiera de esas vale. */
+export type Accion =
+  | "mapa"             // mueve o filtra el mapa (o dice que ahí no hay, con una alternativa)
+  | "comparar_pedir"   // deja el mapa eligiendo deptos para comparar (o pide la cuenta)
+  | "cmp"              // contesta sobre la comparación abierta, por código
+  | "modelo"           // la pregunta va a la duda (el código no la sabe)
+  | "dato"             // responde la pregunta del guion
+  | "aclara"           // pregunta de cuál depto habla
+  | `tema:${string}`   // la contesta el código con ese tema
+  | "codigo"           // cualquier respuesta por código
+  | "cualquiera";      // sin acción esperada: solo las reglas de siempre
+
+/** `por`: cómo se dice la falla; `pide`: cómo se dice lo esperado en el listado (si falta, se arma desde `por`). */
+export interface Chequeo { re: RegExp; cat?: Categoria; por?: string; pide?: string }
+export interface Espera {
+  accion: Accion | Accion[];
+  /** El lugar al que va el mapa. */
+  lugar?: string;
+  /** La pregunta de la comparación que tiene que reconocer. */
+  cmp?: PreguntaCmp | PreguntaCmp[];
+  /** La respuesta empieza con la frase de quién gana (la de la vista). */
+  quienGana?: boolean;
+  /** Lo que la respuesta tiene que decir (con su categoría si falta; por omisión, «falta lo esperado»). */
+  si?: Chequeo[];
+  /** Lo que la respuesta NO debe decir (por omisión, «sobra»). */
+  no?: Chequeo[];
+  /** Temas que no pueden contestar esta frase (si salen, «responde otra pregunta»). */
+  temaNo?: string[];
+  /** Un botón o una sugerencia que tiene que ofrecer. */
+  boton?: RegExp;
+}
+export interface Caso {
+  id: string;
+  texto: string;
+  /** De dónde sale: la prueba de Fabrizio, la pasada de Claude, franco_preguntas, franco_turnos, una variante o un caso nuevo. */
+  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio";
+  variante_de?: string;
+  /** Lo que escribe el lector simulado (la ficha que el lector real debería devolver; la capa con gasto mide si lo hace). */
+  lee?: Partial<Ficha>;
+  /** Frases que van antes, sin juzgar (el contexto de «¿y ese?»). */
+  antes?: string[];
+  espera: Espera;
+  nota?: string;
+}
+
+export interface Falla { cat: Categoria; detalle: string }
+
+// ── Familias de partes: para contar respuestas ──────────────────────────────
+const GUION = new Set(["guion", "guion_corto", "retoma_guion", "retomar_corto", "intro_dos_datos", "intro_afinar", "tarjeta_guion", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_pie_otro", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "reencauce"]);
+const MAPA = /^(mostrar|zona_|no_alcanza|acotar|pocos|retomar_alternativa|una_zona|fuera_|no_conozco_lugar|barrio|santiago_cual|pedir_estacion|cual_zona|filtro_|mapa_libre|vuelve_tres|toca_punto|elige_tu|nuevos_mostrados|sin_pie_nuevos|ofrecer_filtros|volver_mapa|seguir_mirando)/;
+const ACLARA = new Set(["tres_cual", "cual_depto"]);
+const OFERTA = new Set(["dos_puertas", "toca_ver", "hoja_cuenta", "cuenta_lista", "ofrecer_aviso"]);
+export function familia(p: string): string {
+  if (GUION.has(p)) return "guion";
+  if (p.startsWith("acuse_") || p.startsWith("confirmar_")) return "acuse";
+  if (MAPA.test(p)) return "mapa";
+  if (ACLARA.has(p)) return "aclara";
+  // Lo que se ofrece después de contestar (ver el depto, invertir con Franco): es el cierre de la misma respuesta, no otra.
+  if (OFERTA.has(p) || p.startsWith("puerta_") || p.startsWith("ofrece")) return "oferta";
+  if (p === "duda") return "duda";
+  if (p.startsWith("tema_")) return p;
+  if (p.startsWith("tres") || p.startsWith("explica_") || p === "dividendo_tres" || p === "compara_tres" || p === "el_mas_barato" || p === "recomienda" || p === "sin_recomendado" || p === "depto_datos") return "deptos";
+  return p;
+}
+
+const INTERNAS = /\b(abiert[oa]s?|tarjetas?|publicaci[oó]n(es)?|ficha|plantilla|lector|universo)\b/i;
+const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
+const pct1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Las cifras que muestra la pantalla de la comparación (y las que se derivan de ella: el valor por metro). */
+export function cifrasDePantalla(cols: readonly DeptoCmpMapa[], o: { pie: number; plazo: number }): Set<string> {
+  const s = new Set<string>([`${o.pie} %`, `${o.plazo}`]);
+  for (const c of cols) {
+    s.add(`UF ${miles(c.precioUF)}`);
+    if (c.convieneDesdeUF != null) s.add(`UF ${miles(c.convieneDesdeUF)}`);
+    if (c.arriendo != null) s.add(`$${miles(c.arriendo)}`);
+    if (c.flujo != null) s.add(`$${miles(c.flujo)}`);
+    if (c.rindePct != null) s.add(`${pct1(c.rindePct)} %`);
+    if (c.m2 != null) {
+      s.add(`${miles(c.m2)} m²`);
+      s.add(`UF ${miles(c.precioUF / c.m2)}`);
+      if (c.arriendo != null) s.add(`$${miles(Math.round(c.arriendo / c.m2 / 100) * 100)}`);
+    }
+    if (c.score != null) s.add(`${c.score}`);
+  }
+  return s;
+}
+/** Las cifras con unidad que dice un texto: «UF 3.201», «$603.000», «5,4 %», «30 m²». */
+export function cifrasDe(t: string): string[] {
+  const out: string[] = [];
+  for (const m of Array.from(t.matchAll(/UF\s?(\d[\d.]*)/g))) out.push(`UF ${m[1].replace(/\.$/, "")}`);
+  for (const m of Array.from(t.matchAll(/\$(\d[\d.]*)/g))) out.push(`$${m[1].replace(/\.$/, "")}`);
+  for (const m of Array.from(t.matchAll(/(\d+(?:,\d+)?)\s?%/g))) out.push(`${m[1]} %`);
+  for (const m of Array.from(t.matchAll(/(\d[\d.]*)\s?m²/g))) out.push(`${m[1]} m²`);
+  return out;
+}
+
+const lista = <T>(x: T | T[]): T[] => (Array.isArray(x) ? x : [x]);
+
+/** Juzga una salida contra lo esperado. `enGuion`: la situación tiene una pregunta del guion pendiente (puede volver al final, una vez).
+ *  `cols`: con la comparación a la vista, las cifras contra las que se verifica. */
+export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesGuion: string[]; antes: EstadoConversacion; cols?: readonly DeptoCmpMapa[]; pie?: number; plazo?: number; cuenta?: boolean }): Falla[] {
+  const F: Falla[] = [];
+  const texto = s.burbujas.join(" ");
+  const sinModelo = texto.replace(AL_MODELO, "");
+  const fams = s.partes.map(familia);
+  const respuestas = Array.from(new Set(fams.filter((f) => f !== "guion" && f !== "acuse" && f !== "oferta")));
+  // ¿Tomó la respuesta del guion? La pregunta pendiente cambió o el perfil sumó un dato.
+  const clave = (pa: EstadoConversacion["preguntaAbierta"]) => (pa && "clave" in pa ? `${pa.tipo}:${String(pa.clave)}` : pa?.tipo ?? "");
+  const avanzo = clave(o.antes.preguntaAbierta) !== clave(s.estado.preguntaAbierta) || Object.keys(s.estado.perfil).length > Object.keys(o.antes.perfil).length;
+  const e = c.espera;
+
+  // ── Universales ──
+  if (!s.burbujas.length && !s.bloques.length) F.push({ cat: "no_entiende", detalle: "no responde nada" });
+  else if (s.via !== "comparar" && fams.length && fams.every((f) => f === "guion") && !avanzo) F.push({ cat: "no_entiende", detalle: "responde solo con la misma pregunta del guion" });
+  if (respuestas.length > 1) F.push({ cat: "dos_cosas", detalle: `${respuestas.length} respuestas en un turno: ${s.partes.join(" + ")}` });
+  // El guion: con la comparación, nunca; a mitad del guion, solo su pregunta al final y una vez (regla D, 09-dic-2026).
+  const iGuion = fams.map((f, i) => (f === "guion" ? i : -1)).filter((i) => i >= 0);
+  if (!o.enGuion && iGuion.length) F.push({ cat: "guion_intercalado", detalle: `trae ${iGuion.map((i) => s.partes[i]).join(", ")}` });
+  // BANCO_GUION_ESTRICTO=1: una sola burbuja también a mitad del guion (la pregunta no vuelve en el mismo turno). Para medir la decisión.
+  if (o.enGuion && iGuion.length && respuestas.length && process.env.BANCO_GUION_ESTRICTO === "1") F.push({ cat: "guion_intercalado", detalle: `la pregunta del guion vuelve en el mismo turno: ${s.partes.join(" + ")}` });
+  else if (o.enGuion && iGuion.length && (iGuion.length > 1 || iGuion[0] !== fams.length - 1) && respuestas.length) F.push({ cat: "guion_intercalado", detalle: `el guion no va solo al final: ${s.partes.join(" + ")}` });
+  if (o.opcionesGuion.length && !iGuion.length && s.opciones.length && s.opciones.join("|") === o.opcionesGuion.join("|") && respuestas.length) F.push({ cat: "botones_del_guion", detalle: `quedan «${s.opciones.join(" · ")}» sin la pregunta` });
+  const interna = INTERNAS.exec(sinModelo);
+  if (interna) F.push({ cat: "palabra_interna", detalle: `dice «${interna[0]}»` });
+  // Las cifras de una respuesta sobre la comparación: las de la pantalla, las que se derivan de ella y las que dijo la persona.
+  if (o.cols && s.via === "comparar") {
+    const ok = cifrasDePantalla(o.cols, { pie: o.pie ?? 20, plazo: o.plazo ?? 30 });
+    const dichas = new Set(Array.from(c.texto.matchAll(/\d[\d.,]*/g)).map((m) => m[0].replace(/[.,]/g, "")));
+    const malas = cifrasDe(sinModelo).filter((x) => !ok.has(x) && !dichas.has(x.replace(/\D/g, "")));
+    if (malas.length) F.push({ cat: "cifra_distinta", detalle: `${malas.join(", ")} no está en la pantalla` });
+  }
+
+  // ── La acción ──
+  const acc = lista(e.accion);
+  const hace: Record<string, boolean> = {
+    mapa: s.via === "codigo" && fams.includes("mapa"),
+    comparar_pedir: s.plan?.tipo === "pedir",
+    cmp: s.via === "comparar" && s.plan?.tipo === "pregunta" && (!e.cmp || lista(e.cmp).includes(s.plan.q)),
+    modelo: s.via === "modelo",
+    dato: s.via === "codigo" && avanzo,
+    aclara: fams.includes("aclara"),
+    codigo: s.via === "codigo" || s.via === "comparar",
+    cualquiera: true,
+  };
+  const cumple = acc.some((a) => (a.startsWith("tema:") ? s.partes.includes(a.slice(5)) : hace[a]));
+  if (!cumple) {
+    const temas = s.partes.filter((p) => p.startsWith("tema_"));
+    const queHizo = s.via === "comparar" ? `contesta por la comparación (${s.partes.join("")})` : s.via === "modelo" ? "la manda al modelo" : s.partes.join(" + ") || "nada";
+    let cat: Categoria = "no_entiende";
+    if (acc.includes("cmp") && s.via === "modelo") cat = "no_sabe_a_la_vista";
+    else if (temas.length || (acc.includes("cmp") && s.via === "comparar") || (acc.includes("modelo") && s.via !== "modelo" && respuestas.length)) cat = "responde_otra";
+    F.push({ cat, detalle: `esperaba ${acc.join(" o ")}; ${queHizo}` });
+  }
+  if (e.lugar && hace.mapa && s.estado.mirando.lugar?.nombre !== e.lugar) F.push({ cat: "no_entiende", detalle: `el mapa va a ${s.estado.mirando.lugar?.nombre ?? "ningún lugar"}, no a ${e.lugar}` });
+  for (const t of e.temaNo ?? []) if (s.partes.includes(t)) F.push({ cat: "responde_otra", detalle: `contesta con ${t}: «${sinModelo.slice(0, 90)}»` });
+  if (e.quienGana && o.cols && !sinModelo.startsWith(quienGana(o.cols))) F.push({ cat: "falta_lo_esperado", detalle: "no empieza con la frase de quién gana" });
+  for (const x of e.si ?? []) if (!x.re.test(sinModelo)) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `no dice ${x.re}` });
+  for (const x of e.no ?? []) if (x.re.test(sinModelo)) F.push({ cat: x.cat ?? "sobra", detalle: x.por ?? `dice ${x.re}` });
+  if (e.boton && ![...s.opciones, ...s.sugerencias].some((b) => e.boton!.test(b))) F.push({ cat: "boton", detalle: `no ofrece ${e.boton}` });
+  return F;
+}
