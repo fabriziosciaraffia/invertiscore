@@ -376,9 +376,11 @@ export async function runPromesasTextosTier(): Promise<{ hard: number }> {
   {
     const sl = sinImports(sc("src/app/semanal/semanal-lista.tsx"));
     const noDa = sl.match(/if \(corta && noDa\.has\(it\.avisoId\)\) \{[\s\S]*?\n {4}\}\n/)?.[0] ?? "";
-    if (!/data-semanal="ver-publicacion"/.test(noDa) || !/href=\{url\}/.test(noDa)) F("6 · LA TARJETA «NO DA» NO CONSERVA EL ENLACE A LA PUBLICACIÓN");
+    // ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio): la tarjeta «no da» deja el enlace a la publicación y dice dónde
+    // queda (la calle o el sector y el metro), como el pop-up. La promesa «si no da, no gastas» sigue; «te mostramos la publicación» se fue.
+    if (/data-semanal="ver-publicacion"|href=\{url\}/.test(noDa) || !/\{donde && <p className="sel-estado" data-semanal="donde">\{donde\}<\/p>\}/.test(noDa)) F("6 · la tarjeta «no da» no dice dónde queda, o todavía lleva el enlace a la publicación");
     if (!/data-semanal="analizar-igual"/.test(noDa) || !/textoAnalizarIgual\(/.test(noDa)) F("6 · la tarjeta «no da» no conserva «Ver igual»");
-    if (!/publicaciones=/.test(sinImports(sc("src/app/dashboard/seleccion-en-casa.tsx")))) F("6 · la selección del dashboard no le pasa las publicaciones a la tarjeta «no da»");
+    if (!/dondes=\{sel\.corto\.dondes\}/.test(sinImports(sc("src/app/dashboard/seleccion-en-casa.tsx")))) F("6 · la selección del dashboard no le pasa a la tarjeta «no da» dónde queda");
   }
   if (!/no usas un crédito/.test(AVISO_ANALIZAR.incluyeCortaComprando.despues) || /no gastas/.test(AVISO_ANALIZAR.incluyeCortaComprando.despues)) F("6 · comprando, «si no da» no dice «no usas un crédito»");
   if (!/sin \? AVISO_ANALIZAR\.incluyeCortaComprando : AVISO_ANALIZAR\.incluyeCorta/.test(sinImports(sc("src/components/guia/AvisoAntesDeAnalizar.tsx")))) F("6 · el pop-up sin saldo no usa el texto de comprar («no gastas» al lado de «Comprar»)");

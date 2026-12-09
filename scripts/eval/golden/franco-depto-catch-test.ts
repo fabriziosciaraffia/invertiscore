@@ -38,6 +38,7 @@ import { runFrancoDeptoP3 } from "./franco-depto-p3";
 import { runFrancoDeptoP4 } from "./franco-depto-p4";
 import { runFrancoDeptoP4b } from "./franco-depto-p4b";
 import { runFrancoDeptoP5 } from "./franco-depto-p5";
+import { runFrancoDeptoP6 } from "./franco-depto-p6";
 import { runFrancoDeptoRediseno } from "./franco-depto-rediseno";
 import { calleDe, datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
@@ -361,6 +362,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     todos.push(...(await runFrancoDeptoP4(F)));
     todos.push(...(await runFrancoDeptoP4b(F)));
     await runFrancoDeptoP5(F);
+    await runFrancoDeptoP6(F);
     // §12 (rediseño, 08-dic-2026): el círculo, la hoja y la bienvenida, en franco-depto-rediseno.ts.
     todos.push(...(await runFrancoDeptoRediseno(F)));
     for (const t of [...todos, BIENVENIDA_COPY.abierto, BIENVENIDA_COPY.firmado]) {
@@ -374,7 +376,11 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     // ── §6 EL MONTAJE ──
     const inf = leer("src/app/analisis/[id]/informe-ltr.tsx"), pagB = leer("src/app/invierte/depto/[avisoId]/page.tsx"), va = leer("src/lib/franco-conversa/depto/barra-servidor.ts");
     if (!/const conBarraDepto = isOwner && !isDemo && !modoDemo && !demo && !!results\?\.metrics && \(await barraDeptoVa\(user\?\.id\)\);/.test(inf)) F("6 · el informe monta la barra sin exigir dueño, fuera del demo y el interruptor");
-    if (!/\{conBarraDepto && <BarraDeptoPerezosa depto=\{\{ analisis: analisis\.id \}\} info=\{\{ cabecera: cabeceraDepto\(\{ comuna: analisis\.comuna/.test(inf) || !/veredicto: veredictoInforme, volver: VOLVER_COPY\.informe \}\} \/>\}/.test(inf)) F("6 · el informe no monta la barra con el id del análisis");
+    // ⚠ ACTA (08-dic-2026, Franco te lleva y te trae, punto 7): entre el depto y la info va `lugar`, la conversación por aviso que el informe
+    // comparte con su página en Mis deptos. La regla (la barra con el id del análisis) no cambia; se exige además que el lugar sea el aviso.
+    if (!/const avisoBarra = conBarraDepto && user \? await avisoDelAnalisis\(createServiceClient\(\), \{ inputData: inputDataRaw, analysisId: analisis\.id, userId: user\.id \}\) : null;/.test(inf)
+      || !/<BarraDeptoPerezosa depto=\{\{ analisis: analisis\.id \}\} lugar=\{avisoBarra \? `aviso:\$\{avisoBarra\}` : null\} info=/.test(inf)) F("6 · el informe no abre la conversación del aviso (un depto, una conversación)");
+    if (!/\{conBarraDepto && <BarraDeptoPerezosa depto=\{\{ analisis: analisis\.id \}\} lugar=\{[^}]*\}[^}]*\} info=\{\{ cabecera: cabeceraDepto\(\{ comuna: analisis\.comuna/.test(inf) || !/veredicto: veredictoInforme, volver: VOLVER_COPY\.informe \}\} \/>\}/.test(inf)) F("6 · el informe no monta la barra con el id del análisis");
     if (!/const conBarra = p\.etapa !== "no_avanza" && \(await barraDeptoVa\(user\.id\)\);/.test(pagB) || !/\{conBarra && <BarraDeptoPerezosa depto=\{\{ aviso: p\.avisoId \}\} info=\{\{ cabecera: cabeceraDepto\(/.test(pagB) || !/volver: VOLVER_COPY\.depto \}\} \/>\}/.test(pagB)) F("6 · Mis deptos no monta la barra detrás del interruptor");
     if (!/return a\.habilitada && a\.prueba;/.test(va) || !/if \(!userId\) return false;/.test(va)) F("6 · la barra no usa el mismo interruptor del chat (habilitada y prueba, con sesión)");
     if (/BarraDepto/.test(leer("src/app/analisis/renta-corta/[id]/page.tsx"))) F("6 · la barra aparece en renta corta");
@@ -397,7 +403,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
     for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-volver", /\.fd-volver \{[^}]*min-height: 44px/], [".fd-frase", /\.fd-frase \{[^}]*min-height: 44px/], [".fd-fab", /^\.fd-fab \{[^}]*width: 60px; height: 60px;/m], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
     if (/font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("6 · la barra usa otra letra que Inter");
-    if (!/claveDepto\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto");
+    // ⚠ ACTA (08-dic-2026, punto 6): tampoco corre mientras se elige en el mapa para comparar (la conversación es la del depto).
+    if (!/claveDepto \|\| eligiendoSi\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto (o mientras se elige para comparar)");
   } catch (err) {
     F(`EXCEPCIÓN: ${(err as Error).stack?.slice(0, 400)}`);
   }

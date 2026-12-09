@@ -868,8 +868,10 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!/const sinPortal = (?:sinEnlaceDelInforme\(data\.input_data\) \|\| )?await sinEnlaceAlPortal\(createServiceClient\(\), user\?\.id\);\s*const publicacion = sinPortal \? null :/.test(codigo("src/app/analisis/renta-corta/[id]/informe-str.tsx"))) F("11g · el informe de renta corta muestra el enlace a quien firmó");
       if (!/\{esDueno && !invierte && !sinPortal && \(/.test(codigo("src/components/guia/InformeDeAviso.tsx"))) F("11g · «Mandármelo por correo» (el enlace por correo) se ofrece a quien firmó");
       for (const f of ["src/app/analisis/[id]/results-client.tsx", "src/app/analisis/renta-corta/[id]/results-client.tsx"]) if (!/publicacion=\{publicacion\} sinPortal=\{sinPortal\} \/>/.test(codigo(f))) F(`11g · ${f} no le pasa sinPortal a InformeDeAviso`);
-      if (!/publicacion = \(await sinEnlaceAlPortal\(admin, user\.id\)\) \? null : ficha\.url;/.test(codigo("src/app/api/semanal/analizar-str/route.ts"))) F("11g · el pop-up «no da» de renta corta muestra el enlace a quien firmó");
-      if (!/sinEnlaceAlPortal\(admin, userId\)\.then\(\(sin\) => \(sin \? \(\{\} as Record<string, string>\) : publicacionesDeAvisos\(admin, noDan\)\)\)/.test(codigo("src/lib/guia/seleccion-pagina-servidor.ts"))) F("11g · la selección muestra el enlace a quien firmó");
+      // ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio): el pop-up «no da» y la selección ya no le dan el enlace a NADIE
+      // (dicen dónde queda), así que tampoco a quien firmó. Se exige que ninguno de los dos lea la URL de la publicación.
+      if (/ficha\.url/.test(codigo("src/app/api/semanal/analizar-str/route.ts"))) F("11g · el pop-up «no da» de renta corta lleva el enlace a la publicación");
+      if (/publicacionesDeAvisos|select\("id, url"\)/.test(codigo("src/lib/guia/seleccion-pagina-servidor.ts"))) F("11g · la selección lleva el enlace a la publicación");
       const qv = codigo("src/app/api/lo-que-sigue/quiero-verlo/route.ts");
       if (!/if \(await sinEnlaceAlPortal\(admin, user\.id\)\) return NextResponse\.json\(\{ error: "firmo" \}, \{ status: 403 \}\);/.test(qv) || qv.indexOf("sinEnlaceAlPortal(admin, user.id)") > qv.indexOf("interes_avisos")) F("11g · «Quiero verlo» le manda el enlace por correo a quien firmó");
       if (!/return \(await ultimaOrdenDe\(admin, userId\)\.catch\(\(\) => true\)\) != null;/.test(codigo("src/lib/invierte-v2/portal-servidor.ts"))) F("11g · la regla del portal no es «tiene una orden» (o ante un error muestra el enlace)");

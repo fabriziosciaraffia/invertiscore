@@ -1628,7 +1628,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const env18 = cuerpoDe(convSrc, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparar?: string }): Promise<boolean> =>");
       if (!/setConPuntos\(EVENTOS_CON_PUNTOS\.has\(ev\.tipo\)\);\s*setEnviando\(true\);/.test(env18) || !/const puntos = \(enviando && conPuntos\) \|\| !!vista\?\.puntos;/.test(convSrc)) F("§18 · los puntos salen mientras espera aunque el evento pueda no traer mensaje");
       const emp = cuerpoDe(convSrc, "const empezarSiVacia = (extra?: { creditos?: number | null }) =>");
-      if (!/const x = leer\(\);\s*if \(x\.estado \|\| x\.hilo\.length > 0\) return;\s*void enviar\(\{ tipo: "empezar" \}, extra\);/.test(emp)) F("§18 · empezarSiVacia no parte el guion o pisa una conversación");
+      // ⚠ ACTA (08-dic-2026, Franco te lleva y te trae): la copia en la pestaña es por lugar (`leer(lugarRef.current)`); la regla no cambia.
+      if (!/const x = leer\(lugarRef\.current\);\s*if \(x\.estado \|\| x\.hilo\.length > 0\) return;\s*void enviar\(\{ tipo: "empezar" \}, extra\);/.test(emp)) F("§18 · empezarSiVacia no parte el guion o pisa una conversación");
       const iEnt = asSrc.indexOf('data-asesoria="empezar"');
       if (!/onClick=\{partirYEmpezar\}\s*$/.test(asSrc.slice(Math.max(0, iEnt - 60), iEnt)) || !/partir\(\); if \(conversa\) cv\.empezarSiVacia\(/.test(cuerpoDe(asSrc, "const partirYEmpezar = () =>"))) F("§18 · «Empezar» de la bienvenida no parte el guion de una");
     }

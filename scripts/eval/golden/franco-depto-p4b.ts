@@ -195,7 +195,7 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     const t = turno(nuevo(), { depto: firm, motor: motor0 }, "¿cuándo puedo ir a verlo?");
     if (t.r.duda || t.texto !== DUDA_COPY.visitaFirmado(false)) F(`11.7 · la visita (firmado, desde el informe) no dice dónde va a aparecer («${t.texto}»)`);
     if (!/«Lo que sigue»/.test(t.texto) || t.enlaces[0]?.texto !== DUDA_COPY.verLoQueSigue || !t.enlaces[0]?.href.endsWith(`/invierte/depto/${AVISO}#iv2-sigue-t`)) F("11.7 · la visita no trae el botón a «Lo que sigue»");
-    const md = turno(nuevo(), { depto: { ...firm, pantalla: "mis_deptos" }, motor: motor0 }, "¿cuándo es la visita?");
+    const md = turno(nuevo(), { depto: { ...firm, pantalla: "mis_deptos" as const }, motor: motor0 }, "¿cuándo es la visita?");
     if (md.texto !== DUDA_COPY.visitaFirmado(true)) F(`11.7 · en Mis deptos la visita no dice «en esta página» («${md.texto}»)`);
     const vista = leer("src/components/invierte-v2/VistaDepto.tsx");
     if (!/id="iv2-sigue-t"/.test(vista)) F("11.7 · el ancla de «Lo que sigue» no existe en la página del depto");
@@ -321,7 +321,9 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     const rb = decidirEnDepto(nuevo(), { tipo: "dice", texto: "compáralo con parecidos" }, ctxB);
     if (tb.texto !== CMP_COPY.parecidos || rb.decision.opciones.length !== 3 || rb.decision.opciones.some((o) => !o.tarjeta)) F(`14 · los parecidos no salen como tres tarjetas («${tb.texto}»)`);
     const mapa = tb.enlaces.find((x) => x.texto === CMP_COPY.elegirMapa);
-    if (!mapa || mapa.href !== hrefElegirEnMapa(d0.clave, d0.comuna ?? null) || !mapa.href.startsWith("/explorar?comparar=")) F("14 · el carrusel no termina en «Elegir otro en el mapa» con la vuelta a este depto");
+    // ⚠ ACTA (08-dic-2026, punto 6): el enlace lleva además la conversación del depto (`conv`) y la hora (`t`); se compara sin la hora.
+    const sinT = (h: string) => h.replace(/&t=\d+$/, "");
+    if (!mapa || sinT(mapa.href) !== sinT(hrefElegirEnMapa(d0.clave, d0.comuna ?? null, claveSaludo(d0))) || !mapa.href.startsWith("/explorar?comparar=") || !mapa.href.includes(`&conv=${encodeURIComponent(claveSaludo(d0))}`)) F("14 · el carrusel no termina en «Elegir otro en el mapa» con la vuelta a este depto y su conversación");
     // Sin abiertos ni parecidos: no dice que falta otro depto; ofrece elegirlo en el mapa.
     const tn = turno(nuevo(), { depto: d0, motor: motor0, otro: { tipo: "ninguno" } }, "compáralo");
     if (/necesito otro depto|falta otro/i.test(tn.texto) || !tn.enlaces.some((x) => x.texto === CMP_COPY.elegirMapa)) F(`14 · sin otro, responde que falta un depto o no ofrece el mapa («${tn.texto}»)`);

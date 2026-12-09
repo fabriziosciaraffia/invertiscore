@@ -118,30 +118,35 @@ export async function runNoDaPublicacionTier(): Promise<{ hard: number }> {
   const ruta = codigo("src/app/api/semanal/analizar-str/route.ts");
   if (!/const r = await analizarStrDeSemanal\(\{\s*igual: b\.igual === true,/.test(ruta)) F("4 · la ruta no pasa «Ver igual» (`igual`) al orquestador");
   const chequear = ruta.slice(ruta.indexOf("async chequear()"), ruta.indexOf("async alDespublicar()"));
-  /* ⚠ ACTA (19-nov-2026, láminas del 19-nov de Invierte con Franco): a quien firmó la orden el pop-up no le lleva el enlace (portal-servidor.ts). */
-  if (!/const c = await chequearPublicacion\(ficha,[^\n]*\n[\s\S]*?publicacion = (?:\(await sinEnlaceAlPortal\(admin, user\.id\)\) \? null : )?ficha\.url;/.test(chequear)) F("4 · la ruta no guarda el enlace de la ficha que chequea");
+  /* ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio): el «no da» ya no lleva el enlace a la publicación, a nadie. Dice
+     dónde queda —la calle o el sector y el metro (donde-aviso-servidor.ts)—. La red sigue: la ficha se chequea antes de medir, pero su
+     enlace no sale de la ruta. */
+  if (!/const c = await chequearPublicacion\(ficha,/.test(chequear) || /ficha\.url/.test(chequear)) F("4 · la ruta no chequea la ficha antes de medir, o guarda su enlace para el pop-up");
+  if (!/comunaAviso = aviso\?\.comuna \?\? null;/.test(ruta)) F("4 · la ruta no guarda la comuna del aviso para decir dónde queda");
   const iSin = ruta.indexOf('if (saldo.tipo === "sin") return { ok: false, status: 402, error: "sin-creditos" };'), iGuarda = ruta.indexOf("saldoAlMedir = saldo;");
   if (iSin < 0 || iGuarda < 0 || iGuarda < iSin) F("4 · la ruta no guarda el saldo con que mide");
-  if (!/estado: "no-da", alternativas: r\.alternativas, publicacion, porQue: porQueNoDa\(r\.zona, r\.fino\), saldo: saldoAlMedir/.test(ruta)) F("4 · el «no-da» de la ruta no trae el enlace, el porqué y el saldo");
+  if (!/const donde = await dondeDeAviso\(admin, avisoId, comunaAviso\)\.catch\(\(\) => null\);\s*return salir\(NextResponse\.json\(\{ estado: "no-da", alternativas: r\.alternativas, donde, porQue: porQueNoDa\(r\.zona, r\.fino\), saldo: saldoAlMedir/.test(ruta)
+    || /\bpublicacion\b/.test(ruta.slice(ruta.indexOf('if (r.estado === "no-da")')))) F("4 · el «no-da» de la ruta no trae dónde queda, el porqué y el saldo (o trae el enlace)");
   const lista = codigo("src/app/semanal/semanal-lista.tsx");
   if (!/body: JSON\.stringify\(\{ token, avisoId: it\.avisoId, \.\.\.\(igual \? \{ igual: true \} : \{\}\) \}\)/.test(lista)) F("4 · la lista no manda `igual` a la ruta de renta corta");
   const pop = atributosJsx(elementoJsx(lista, "PopupNoDa"));
-  if (pop.get("publicacion") !== "popup.publicacion" || pop.get("porQue") !== "popup.porQue") F("4 · la lista no le da al pop-up el enlace y el porqué que trajo la ruta");
+  if (pop.get("donde") !== "popup.donde" || pop.get("porQue") !== "popup.porQue" || pop.has("publicacion")) F("4 · la lista no le da al pop-up dónde queda y el porqué que trajo la ruta (o le da un enlace)");
   const igual = pop.get("analizarIgual") ?? "";
   if (!/texto: textoAnalizarIgual\(popup\.uso\)/.test(igual) || !/ocupado: analizandoIgual/.test(igual) || !/alTocar: \(\) => void analizar\(popup\.it, false, undefined, true\)/.test(igual)) F("4 · «Ver igual» no llama a analizar con `igual`, o no dice el uso, o no gira");
   const cuerpo = atributosJsx(elementoJsx(codigo("src/components/guia/PopupNoDa.tsx"), "CuerpoNoDa"));
-  if (cuerpo.get("publicacion") !== "publicacion" || cuerpo.get("porQue") !== "porQue" || cuerpo.get("analizarIgual") !== "analizarIgual") F("4 · el pop-up no le da a su cuerpo el enlace, el porqué y «Ver igual»");
+  if (cuerpo.get("donde") !== "donde" || cuerpo.get("porQue") !== "porQue" || cuerpo.get("analizarIgual") !== "analizarIgual" || cuerpo.has("publicacion")) F("4 · el pop-up no le da a su cuerpo dónde queda, el porqué y «Ver igual»");
 
   // ── 5 · el pop-up de antes, en renta corta ──
   const promesa = `${AVISO_ANALIZAR.incluyeCorta.antes}${AVISO_ANALIZAR.incluyeCorta.fuerte}${AVISO_ANALIZAR.incluyeCorta.despues}`;
-  if (promesa !== "Si da, los detalles incluyen el enlace a la publicación; si no da, no gastas y te mostramos la publicación igual.") F(`5 · la promesa de renta corta no es la pedida: «${promesa}»`);
-  if (`${AVISO_ANALIZAR.incluye.antes}${AVISO_ANALIZAR.incluye.fuerte}${AVISO_ANALIZAR.incluye.despues}` !== "Los detalles incluyen el enlace a la publicación.") F("5 · la de renta larga cambió");
+  // ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio, textuales): la promesa dice lo que trae el informe, sin el enlace.
+  if (promesa !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto; si no da, no gastas.") F(`5 · la promesa de renta corta no es la pedida: «${promesa}»`);
+  if (`${AVISO_ANALIZAR.incluye.antes}${AVISO_ANALIZAR.incluye.fuerte}${AVISO_ANALIZAR.incluye.despues}` !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto.") F("5 · la de renta larga cambió");
   const aviso = codigo("src/components/guia/AvisoAntesDeAnalizar.tsx");
   // ⚠ ACTA (05-nov-2026, goal de Fabrizio, auditoría de promesas parte 3: «"Si no da, no gastas" pasa a "no usas un crédito"
   // al comprar») · sin saldo, la persona está comprando y «no gastas» al lado de «Comprar» se leía como «no pagas»: el pop-up
   // dice la variante de comprar. Con saldo, la de siempre.
   const promesaComprando = `${AVISO_ANALIZAR.incluyeCortaComprando.antes}${AVISO_ANALIZAR.incluyeCortaComprando.fuerte}${AVISO_ANALIZAR.incluyeCortaComprando.despues}`;
-  if (promesaComprando !== "Si da, los detalles incluyen el enlace a la publicación; si no da, no usas un crédito y te mostramos la publicación igual.") F(`5 · comprando, la promesa de renta corta no es la pedida: «${promesaComprando}»`);
+  if (promesaComprando !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto; si no da, no usas un crédito.") F(`5 · comprando, la promesa de renta corta no es la pedida: «${promesaComprando}»`);
   if (!/const incluye = modalidad === "str" \? \(sin \? AVISO_ANALIZAR\.incluyeCortaComprando : AVISO_ANALIZAR\.incluyeCorta\) : AVISO_ANALIZAR\.incluye;/.test(aviso)
     || !/<span className=\{modalidad === "str" \? "av-incluye av-incluye-corta" : "av-incluye"\} data-aviso="incluye">\{incluye\.antes\}<b>\{incluye\.fuerte\}<\/b>\{incluye\.despues\}<\/span>/.test(aviso)) F("5 · el pop-up de antes no dice la promesa de renta corta en renta corta");
   if (!/\.wz-modal-compacto \.av-incluye-corta \{ white-space: normal; \}/.test(leer("src/components/formulario-v4/wizard-v4.css"))) F("5 · en el modo compacto la promesa de renta corta se corta con puntos suspensivos");
@@ -189,15 +194,16 @@ export async function runNoDaPublicacionTier(): Promise<{ hard: number }> {
       // 3 · el pop-up dibujado con el caso.
       const uso = textoAnalizarIgual(SEMANAL_PAGINA.usaUno(3));
       if (uso !== "Ver igual · usa 1 de tus 3") F(`3 · el botón no dice «Ver igual · usa 1 de tus 3»: «${uso}»`);
-      const html = renderToStaticMarkup(createElement(CuerpoNoDa, { parecidos: 0, publicacion: enlace, porQue, analizarIgual: { texto: uso, ocupado: false, alTocar: () => {} } }));
-      const a_ = html.match(/<a\b[^>]*data-popup="publicacion"[^>]*>[^<]*<\/a>/)?.[0] ?? "";
-      if (!a_.includes(`href="${escaparAtributo(enlace)}"`) || !a_.includes(PUBLICACION_PORTADA.enlace)) F("3 · el pop-up no lleva «Ver la publicación» con el enlace del aviso");
-      if (!/target="_blank"/.test(a_) || !/rel="[^"]*noopener/.test(a_)) F("3 · «Ver la publicación» no abre en otra pestaña con noopener");
+      // ⚠ ACTA (08-dic-2026, textos del enlace): en lugar de «Ver la publicación», dónde queda; ningún enlace en el pop-up.
+      const donde = "Queda en el sector Barrio Italia, Providencia, a 450 m del metro Santa Isabel.";
+      const html = renderToStaticMarkup(createElement(CuerpoNoDa, { parecidos: 0, donde, porQue, analizarIgual: { texto: uso, ocupado: false, alTocar: () => {} } }));
+      if (!html.includes(`data-popup="donde">${donde}<`)) F("3 · el pop-up no dice dónde queda");
+      if (/<a\b/.test(html) || html.includes(PUBLICACION_PORTADA.enlace) || html.includes(enlace)) F("3 · el pop-up todavía lleva un enlace a la publicación");
       const btn = html.match(/<button\b[^>]*data-popup="analizar-igual"[^>]*>([^<]*)<\/button>/)?.[1] ?? "";
       if (btn !== uso) F(`3 · el pop-up no ofrece «${uso}» («${btn}»)`);
-      const orden = [NO_DA_DEPTO, escaparAtributo(porQue).replace(/&quot;/g, '"'), 'data-popup="publicacion"', 'data-popup="analizar-igual"', NINGUNO_MAS].map((t) => html.indexOf(t));
-      if (orden.some((i) => i < 0) || orden.some((i, k) => k > 0 && i < orden[k - 1])) F(`3 · el pop-up no dice «no da», el porqué, el enlace, «Ver igual» y que no queda otro, en ese orden (${orden.join(",")})`);
-      const con = renderToStaticMarkup(createElement(CuerpoNoDa, { parecidos: 2, publicacion: enlace, porQue, analizarIgual: null }, createElement("p", { "data-x": "par" }, "parecido")));
+      const orden = [NO_DA_DEPTO, escaparAtributo(porQue).replace(/&quot;/g, '"'), 'data-popup="donde"', 'data-popup="analizar-igual"', NINGUNO_MAS].map((t) => html.indexOf(t));
+      if (orden.some((i) => i < 0) || orden.some((i, k) => k > 0 && i < orden[k - 1])) F(`3 · el pop-up no dice «no da», el porqué, dónde queda, «Ver igual» y que no queda otro, en ese orden (${orden.join(",")})`);
+      const con = renderToStaticMarkup(createElement(CuerpoNoDa, { parecidos: 2, donde, porQue, analizarIgual: null }, createElement("p", { "data-x": "par" }, "parecido")));
       if (!con.includes(PARECIDOS_DAN) || con.includes(NINGUNO_MAS) || con.indexOf(PARECIDOS_DAN) > con.indexOf('data-x="par"')) F("3 · con parecidos el pop-up no los presenta después de las salidas");
     }
   }

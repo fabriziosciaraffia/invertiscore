@@ -240,7 +240,8 @@ export async function runSemanalAjustesTier(): Promise<{ hard: number }> {
     // pop-up ofrecía: el enlace a la publicación y «Ver igual». (PROMESAS-TEXTOS §6 fija los dos dentro de esta rama.)
     const acciones = cuerpo(lista, "const acciones = (it: ItemSemanal): JSX.Element => {", "\n  };\n");
     const ramaNoDa = acciones.match(/if \(corta && noDa\.has\(it\.avisoId\)\) \{[\s\S]*?\n {4}\}\n/)?.[0] ?? "";
-    if (!/<div data-semanal="no-da">\s*<p className="sel-estado">\{MARCA_NO_DA\}<\/p>/.test(ramaNoDa) || !/data-semanal="ver-publicacion"/.test(ramaNoDa) || !/data-semanal="analizar-igual"/.test(ramaNoDa)) F("6 · la tarjeta que no dio no queda marcada, con la publicación y «Ver igual»");
+    // ⚠ ACTA (08-dic-2026, textos del enlace): en lugar del enlace, dónde queda (PROMESAS-TEXTOS §6 lo fija).
+    if (!/<div data-semanal="no-da">\s*<p className="sel-estado">\{MARCA_NO_DA\}<\/p>/.test(ramaNoDa) || !/data-semanal="donde"/.test(ramaNoDa) || !/data-semanal="analizar-igual"/.test(ramaNoDa)) F("6 · la tarjeta que no dio no queda marcada, con dónde queda y «Ver igual»");
     // También al volver: la página lee las que no dieron y no se cobraron.
     const noDan = cuerpo(srv, "export async function noDanEnRentaCorta(");
     if (!/\.from\("comparaciones_zona_str"\)\.select\("aviso_id"\)\s*\.eq\("user_id", userId\)\.in\("aviso_id", avisoIds\)\.neq\("fino_veredicto", "COMPRAR"\)\.eq\("cobrado", false\);/.test(noDan)) F("6 · al volver a la página no se sabe cuáles no dieron (o se marcan los cobrados)");
@@ -429,7 +430,7 @@ export async function runSemanalAjustesTier(): Promise<{ hard: number }> {
     if (!/const mediciones = await medicionesDePersona\(admin, userId\);/.test(prepStrFn) || !/return aplicarMedicion\(evaluarStrCon\(body, zona\.estimacion, cfg, c\.medianaComuna, asOf\), med\?\.m, med\?\.informe\);/.test(prepStrFn))
       F("10 · el armado (y el prechequeo) no aplican lo que la persona ya midió");
     if (!/\.\.\.\(ev\.informeId \? \{ informeId: ev\.informeId \} : \{\}\),/.test(srv)) F("10 · la selección no guarda el informe de lo ya analizado");
-    if (!/\.eq\("fino_veredicto", "COMPRAR"\)\.not\("analysis_id", "is", null\);/.test(cuerpo(srv, "export async function informesEnRentaCorta(")) || !/informesEnRentaCorta\(admin, userId, idsCortos\)/.test(pagina) || !/noDan, publicaciones, informes: informesCortos,/.test(pagina) ||!/informes=\{sel\.corto\.informes\}/.test(pagina))
+    if (!/\.eq\("fino_veredicto", "COMPRAR"\)\.not\("analysis_id", "is", null\);/.test(cuerpo(srv, "export async function informesEnRentaCorta(")) || !/informesEnRentaCorta\(admin, userId, idsCortos\)/.test(pagina) || !/noDan, dondes, informes: informesCortos,/.test(pagina) /* acta 08-dic-2026: `dondes` en lugar de `publicaciones` */ ||!/informes=\{sel\.corto\.informes\}/.test(pagina))
       F("10 · la página no sabe cuáles ya analizó");
     const acciones = cuerpo(lista, "const acciones = (it: ItemSemanal): JSX.Element => {", "\n  };\n");
     // ⚠ ACTA (19-oct-2026, «lo ya visto no ocupa lugar») · el informe sale de `informeDe`: en renta corta, el de la medición

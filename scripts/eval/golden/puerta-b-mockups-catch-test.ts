@@ -163,7 +163,9 @@ export async function runPuertaBMockupsTier(): Promise<{ hard: number }> {
       if (A.lineaVeredicto(base) !== "Comprar 88 al precio publicado · flujo +$88.363 te queda" || A.lineaVeredicto(peor) !== "Ajustar 71 al precio publicado · flujo −$45.120 de tu bolsillo" || A.lineaVeredicto(null) !== null || A.lineaVeredicto({ veredicto: null, score: null, flujo: null }) !== null) F("3 · la línea del veredicto no es «Comprar 88 al precio publicado · flujo +$88.363 te queda»");
       // ⚠ ACTA (24-oct-2026, goal «los pop-ups caben en 390 × 740», decisión de Fabrizio) · la línea del enlace es UNA
       // sola y corta en todos los pop-ups: «Los detalles incluyen el enlace a la publicación.» (la de D1 ocupaba tres líneas).
-      if (`${A.AVISO_ANALIZAR.incluye.antes}${A.AVISO_ANALIZAR.incluye.fuerte}${A.AVISO_ANALIZAR.incluye.despues}` !== "Los detalles incluyen el enlace a la publicación." || A.AVISO_ANALIZAR.incluye.fuerte !== "el enlace a la publicación") F("3 · la tarjeta gris no dice qué incluye el informe (en una línea corta)");
+      // ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio): la línea dice lo que trae el informe, sin el enlace; ya no cabe en
+      // una sola línea y se lee entera (el modo compacto dejó los puntos suspensivos). Que el pop-up siga cabiendo lo mide la revisión visual.
+      if (`${A.AVISO_ANALIZAR.incluye.antes}${A.AVISO_ANALIZAR.incluye.fuerte}${A.AVISO_ANALIZAR.incluye.despues}` !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto." || A.AVISO_ANALIZAR.incluye.fuerte !== "lo que Franco notó en el depto") F("3 · la tarjeta gris no dice qué incluye el informe");
       // NUNCA SE COBRA SIN EL VEREDICTO RECALCULADO.
       if (!A.bloqueaAnalizar({ sin: false, esBase: false, recalculando: true, evaluacion: null }) || !A.bloqueaAnalizar({ sin: false, esBase: false, recalculando: false, evaluacion: null })
         || A.bloqueaAnalizar({ sin: false, esBase: false, recalculando: false, evaluacion: peor }) || A.bloqueaAnalizar({ sin: false, esBase: true, recalculando: false, evaluacion: null }) || A.bloqueaAnalizar({ sin: true, esBase: false, recalculando: true, evaluacion: null }))
@@ -210,7 +212,7 @@ export async function runPuertaBMockupsTier(): Promise<{ hard: number }> {
         alAnalizar: () => {}, alCancelar: () => {}, cambio: { recalcular: async () => null, base },
       }));
       const th = textos(html);
-      if (!orden(html, ['data-modal="aviso-analizar"', "¿Ver este depto?", 'data-aviso="depto"', "Providencia · 2D1B · 46 m² · UF 3.275", 'data-aviso="veredicto"', "Comprar 88 al precio publicado · flujo +$88.363 te queda", "el enlace a la publicación", 'data-aviso="combo"', "Con pie de <b>20 %</b>, plazo de <b>25 años</b> y tasa de <b data-aviso=\"tasa-vista\">4,2 %</b>", "data-modal-cambiar", "Cambiar", 'data-aviso="derivados"', "Dividendo", "Retorno bruto", "Usa tu crédito de regalo.", ">Ver este depto<", ">Cancelar<"]))
+      if (!orden(html, ['data-modal="aviso-analizar"', "¿Ver este depto?", 'data-aviso="depto"', "Providencia · 2D1B · 46 m² · UF 3.275", 'data-aviso="veredicto"', "Comprar 88 al precio publicado · flujo +$88.363 te queda", "lo que Franco notó en el depto", 'data-aviso="combo"', "Con pie de <b>20 %</b>, plazo de <b>25 años</b> y tasa de <b data-aviso=\"tasa-vista\">4,2 %</b>", "data-modal-cambiar", "Cambiar", 'data-aviso="derivados"', "Dividendo", "Retorno bruto", "Usa tu crédito de regalo.", ">Ver este depto<", ">Cancelar<"]))
         F(`3 · D1 no se dibuja como el mockup: ${th.slice(0, 300)}`);
       if (/data-aviso="pie"|data-aviso="guardar"|Ver igual|Precio por m²|Renta larga|de tu perfil|disabled=""/.test(html)) F("3 · D1 muestra los selectores, la casilla, «Ver igual», lo del wizard o el botón bloqueado antes de tocar «Cambiar»");
       // Sin `cambio` (la guía, renta corta): la línea del pie y el plazo sin «Cambiar».

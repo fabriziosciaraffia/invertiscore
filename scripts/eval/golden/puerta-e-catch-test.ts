@@ -236,7 +236,9 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
       for (const [que, ok] of [
         ["«Accede gratis a todos los detalles de este depto.»", tc.includes("Accede gratis a todos los detalles de este depto.")],
         ["el depto en una línea", tc.includes("Providencia · 2D2B · 79 m² · Usado · UF 4.591")],
-        ["«el enlace a la publicación» en negrita", /con <strong>el enlace a la publicación<\/strong>\./.test(con)],
+        // ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio): lo que trae el informe, con la revisión en negrita.
+        ["lo que trae el informe, con «lo que Franco notó en el depto» en negrita", con.includes("Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y <strong>lo que Franco notó en el depto</strong>.")],
+        ["sin el enlace a la publicación", !/enlace a la publicaci/.test(con)],
         ["primero «Entrar con Google», después el correo", con.indexOf("Entrar con Google") > 0 && con.indexOf("Entrar con Google") < con.indexOf('data-explorar="registro-correo"')],
         ["el logo oficial de Google", /<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4"/.test(con)],
         ["«Ver este depto»", /data-explorar="registro-ver">Ver este depto</.test(con)],

@@ -179,7 +179,7 @@ export async function runTarjetaAnalizadaTier(): Promise<{ hard: number }> {
     const servidores: Array<[string, RegExp]> = [
       ["src/lib/explorar/portal-servidor.ts", /const resumenes = await resumenesDeInformes\(admin, user\.id, Object\.values\(analizados\)\);[\s\S]*?analizados, resumenes, guardados,/],
       // (05-nov-2026, auditoría de promesas parte 3) el resumen se lee junto con las publicaciones de los que no dieron.
-      ["src/lib/guia/seleccion-pagina-servidor.ts", /const \[resumenes, publicaciones\] = await Promise\.all\(\[\s*resumenesDeInformes\(admin, userId, \[\.\.\.idsDeInformes\(filas, informesLargos\), \.\.\.idsDeInformes\(filasCortas, informesCortos\)\]\),[\s\S]*?informes: informesLargos, resumenes \}[\s\S]*?informes: informesCortos, resumenes,/],
+      ["src/lib/guia/seleccion-pagina-servidor.ts", /const \[resumenes, dondes\] = await Promise\.all\(\[\s*resumenesDeInformes\(admin, userId, \[\.\.\.idsDeInformes\(filas, informesLargos\), \.\.\.idsDeInformes\(filasCortas, informesCortos\)\]\),[\s\S]*?informes: informesLargos, resumenes \}[\s\S]*?informes: informesCortos, resumenes,/],
       ["src/lib/explorar/guardados-servidor.ts", /const resumenes = await resumenesDeInformes\(admin, userId, ids\.map\(\(id\) => informes\[id\]\)[^;]*\);[\s\S]*?resumen: informes\[id\] \? resumenes\[informes\[id\]\] \?\? null : null,/],
     ];
     for (const [ruta, re] of servidores) if (!re.test(sc(ruta))) F(`4 · ${ruta} no lee el resumen de los informes o no lo entrega`);

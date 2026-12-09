@@ -12,6 +12,7 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, type DeptoAbierto, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
+import { aplicarPedido, simVacia } from "../../../src/lib/franco-conversa/depto/simular";
 import { claveSaludo, decidirEnDepto, puertasTarjeta, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, type MensajeFranco } from "../../../src/lib/franco-conversa/base/conversar";
@@ -67,7 +68,10 @@ export async function runFrancoDeptoP5(F: (m: string) => void): Promise<void> {
     // Lo que se escribe en la base sale SOLO de filasDelTurno (la limpieza): ni el evento, ni el estado, ni la salida crudos.
     const srv = sinComentarios(leer("src/lib/franco-conversa/memoria/memoria-servidor.ts"));
     const cuerpo = /export async function guardarTurno[^]*?\n\}\n/.exec(srv)?.[0] ?? "";
-    if (!/const filas = filasDelTurno\(\{ \.\.\.p\.datos, n: n0 \}\);/.test(cuerpo)) F("17.1 · guardarTurno no arma las filas con filasDelTurno");
+    // ⚠ ACTA (08-dic-2026): ante el choque de dos turnos seguidos, las filas se rearman con el n nuevo (`let filas`, dos llamadas);
+    // la regla sigue siendo que TODA fila sale de filasDelTurno sobre p.datos. El choque mismo lo prueba §20 (franco-depto-p6.ts).
+    const llamadas = cuerpo.match(/filasDelTurno\([^)]*\)/g) ?? [];
+    if (!/let filas = filasDelTurno\(\{ \.\.\.p\.datos, n: n0 \}\);/.test(cuerpo) || llamadas.some((x) => x !== "filasDelTurno({ ...p.datos, n: n0 })")) F("17.1 · guardarTurno no arma las filas con filasDelTurno");
     if (!/\.from\("franco_turnos"\)\.insert\(filas\.turnos\.map\(/.test(cuerpo)) F("17.1 · los turnos no se escriben desde las filas limpias");
     if ((cuerpo.match(/\.\.\.filas\.conversacion/g) ?? []).length !== 2) F("17.1 · la conversación no se escribe desde las filas limpias (alta y actualización)");
     if (/p\.datos\.(ev|estado|salida|recuerdo|clasificacion)/.test(cuerpo)) F("17.1 · guardarTurno escribe algo crudo de p.datos, sin pasar por la limpieza");
@@ -86,6 +90,17 @@ export async function runFrancoDeptoP5(F: (m: string) => void): Promise<void> {
     const sim = recuerdoTras({ v: 1 }, { estado: { ...e, simDepto: { clave: d0.clave, cambios: { pie: { uf: 900, forma: "uf" } }, frases: {}, orden: ["pie"] } }, ev: { tipo: "dice", texto: "¿y si pongo UF 900 de pie?" },
       mensajes: [{ tipo: "simulacion", titulo: "x", filas: [], chip: null, texto: "y" }], depto });
     if (fraseRetomarDepto(sim.deptos?.[k0]) !== "La última vez vimos este depto con UF 900 de pie. ¿Seguimos desde ahí?") F(`17.2 · tras simular, la frase de retomar no dice la simulación («${fraseRetomarDepto(sim.deptos?.[k0])}»)`);
+    // PUNTO 10 (detalles de F, 08-dic-2026): si el pie se dijo en pesos, la frase lo dice en pesos, con el redondeo de la simulación.
+    const simP = recuerdoTras({ v: 1 }, { estado: { ...e, simDepto: { clave: d0.clave, cambios: { pie: { uf: 250, forma: "pesos", clp: 9_850_000 } }, frases: {}, orden: ["pie"] } }, ev: { tipo: "dice", texto: "¿y si pongo 9.850.000 de pie?" },
+      mensajes: [{ tipo: "simulacion", titulo: "x", filas: [], chip: null, texto: "y" }], depto });
+    if (fraseRetomarDepto(simP.deptos?.[k0]) !== "La última vez vimos este depto con $9.850.000 de pie. ¿Seguimos desde ahí?") F(`17.2 · el pie en pesos vuelve en UF en la frase de retomar («${fraseRetomarDepto(simP.deptos?.[k0])}»)`);
+    // Y el estado lo guarda al simular: el monto en pesos de la tarjeta, no el que tecleó sin redondear.
+    {
+      const valor = 9_849_700, esperado = Math.round(valor / 1000) * 1000;
+      const s1 = aplicarPedido(simVacia(d0.clave), { k: "pie", modo: "total", valor, forma: "pesos" }, motor0);
+      const pie = s1.cambios.pie as { forma: string; clp?: number } | undefined;
+      if (pie?.forma !== "pesos" || pie.clp !== esperado) F(`17.2 · al simular el pie en pesos no se guarda el monto de la tarjeta (${JSON.stringify(pie)})`);
+    }
     const cmp = recuerdoTras(sim, { estado: e, ev: { tipo: "dice", texto: "compáralo" }, mensajes: [{ tipo: "comparacion", titulo: "x", columnas: ["Este", "El de Manuel Montt"], filas: [], texto: "z" }], depto });
     if (fraseRetomarDepto(cmp.deptos?.[k0]) !== "La última vez lo comparamos con el de Manuel Montt. ¿Seguimos desde ahí?") F("17.2 · tras comparar, la frase de retomar no dice con cuál");
     const tema = recuerdoTras(cmp, { estado: e, ev: { tipo: "dice", texto: "¿Por qué dice eso?" }, mensajes: [{ tipo: "texto", texto: "Porque…" }], depto, tema: "porque" });
@@ -123,7 +138,9 @@ export async function runFrancoDeptoP5(F: (m: string) => void): Promise<void> {
     const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
     if (!/const retomar = conv && depto\.tipo === "abierto" && debeRetomar\(conv\.actualizadaAt\) \? conv\.recuerdo\.deptos\?\.\[claveSaludo\(depto\)\] \?\? null : null;/.test(ruta) || !/pedidos: lecturaSim\?\.pedidos \?\? null, otro, retomar \}\);/.test(ruta)) F("17.3 · la ruta no pasa el recuerdo del depto a la bienvenida pasadas 6 horas");
     const get = sinComentarios(leer("src/app/api/asesoria/conversacion/route.ts"));
-    if (!/const retomar = en === "mapa" && debeRetomar\(conv\.actualizadaAt\) \? fraseRetomarMapa\(conv\.recuerdo\.mapa\) : null;/.test(get)) F("17.3 · la carga del mapa no trae la frase de retomar pasadas 6 horas");
+    // ⚠ ACTA (08-dic-2026, Franco te lleva y te trae): cada lugar tiene su conversación; la del mapa retoma con la más nueva de la persona
+    // (si habló último en un depto, la frase lo dice). La regla —pasadas 6 horas, solo en el mapa— es la misma.
+    if (!/const retomar = lugar\.origen === "mapa" && debeRetomar\(masNueva\?\.actualizadaAt \?\? conv\.actualizadaAt\) \? fraseRetomarMapa\(rm\) : null;/.test(get)) F("17.3 · la carga del mapa no trae la frase de retomar pasadas 6 horas");
     if (!/if \(!acceso\.habilitada \|\| !acceso\.prueba\) return NextResponse\.json\(\{ error: "no-existe" \}, \{ status: 404 \}\);/.test(get)) F("17.3 · la conversación guardada se entrega fuera de los dispositivos habilitados");
   }
 
