@@ -26,7 +26,7 @@ export async function runFrancoDeptoRediseno(F: (m: string) => void): Promise<st
       ["pesa", "AJUSTA SUPUESTOS", "¿Te explico por qué dice Ajusta supuestos?", "¿Por qué dice AJUSTA SUPUESTOS?"],
       ["pesa", "BUSCAR OTRA", "¿Te explico por qué dice Buscar otra?", "¿Por qué dice BUSCAR OTRA?"],
       ["flujo", "COMPRAR", "¿Probamos con otro pie o plazo?", "¿Y si pongo más pie?"],
-      ["final", "COMPRAR", "¿Lo comparo con parecidos?", "Compáralo con parecidos"],
+      ["final", "COMPRAR", "¿Lo comparo con otro?", "Compáralo con otro"],
     ];
     for (const [s, v, frase, pregunta] of esperado) {
       const f = fraseCirculo(s, v);
@@ -83,7 +83,7 @@ export async function runFrancoDeptoRediseno(F: (m: string) => void): Promise<st
     if (/simular/.test(bienvenidaDepto(abierto, false)) || /simular/.test(bienvenidaDepto(pausa, false))) F("12.4 · sin simulación posible, la bienvenida igual promete simular");
     for (const b of [bienvenidaDepto(abierto, true), bienvenidaDepto(pausa, true), bienvenidaDepto(abierto, false)]) { if (!esBienvenida(b)) F(`12.4 · «${b}» no se reconoce como bienvenida`); dichos.push(b); }
     if (esBienvenida("Porque el arriendo de un año equivale al 6,9 % de lo que cuesta.")) F("12.4 · una respuesta cualquiera pasa por bienvenida (llevaría etiquetas)");
-    if (tipoSugerencia("¿Por qué dice COMPRAR?") !== "EXPLICAR" || tipoSugerencia("¿Y si pongo más pie?") !== "SIMULAR" || tipoSugerencia("Compáralo con parecidos") !== "COMPARAR") F("12.4 · las etiquetas no son EXPLICAR, SIMULAR y COMPARAR");
+    if (tipoSugerencia("¿Por qué dice COMPRAR?") !== "EXPLICAR" || tipoSugerencia("¿Y si pongo más pie?") !== "SIMULAR" || tipoSugerencia("Compáralo con otro") !== "COMPARAR") F("12.4 · las etiquetas no son EXPLICAR, SIMULAR y COMPARAR");
     // Las etiquetas, solo bajo la bienvenida (lámina 13b; la 13c no las lleva).
     if (!/const conEtiquetas = !!ultimoFranco && ultimoFranco\.quien === "franco" && ultimoFranco\.m\.tipo === "texto" && esBienvenida\(ultimoFranco\.m\.texto\);/.test(tsx) || !/\{conEtiquetas && <small className="fd-etiqueta"/.test(tsx)) F("12.4 · las etiquetas salen fuera de la bienvenida");
   }

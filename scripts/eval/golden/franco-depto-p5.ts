@@ -13,7 +13,7 @@ import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-r
 import { deptoDelInforme, type DeptoAbierto, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { aplicarPedido, simVacia } from "../../../src/lib/franco-conversa/depto/simular";
-import { claveSaludo, decidirEnDepto, puertasTarjeta, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { claveSaludo, decidirEnDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { armarRespuesta, type MensajeFranco } from "../../../src/lib/franco-conversa/base/conversar";
 import { debeRetomar, filasDelTurno, fraseRetomarDepto, fraseRetomarMapa, limpio, recuerdoTras, RETOMAR_COPY, type Recuerdo } from "../../../src/lib/franco-conversa/memoria/recuerdo";
@@ -186,26 +186,13 @@ export async function runFrancoDeptoP5(F: (m: string) => void): Promise<void> {
     if (!/revoke all on public\.franco_turnos from anon, authenticated;/.test(mig) || !/alter table public\.franco_turnos enable row level security;/.test(mig)) F("17.5 · la migración no deja los turnos solo para el servidor");
   }
 
-  // ── §18 LAS DOS PUERTAS EN LA COMPARACIÓN CON UN DEPTO SIN ABRIR (lámina 13e) ──
+  // ── §18 LAS DOS PUERTAS SE RETIRAN (tanda 0 del recorrido de la página, 09-dic-2026) ──
+  // ⚠ ACTA: la lámina 13e (comparar con un depto sin abrir: «Ver ese depto» + «Invertir con Franco» lado a lado) queda reemplazada por la
+  // 15b. La barra ya no compara con un depto sin informe, así que las dos puertas, `puertasTarjeta` y `puertasDe` salen. Lo que queda por
+  // vigilar: la barra dibuja sus enlaces como una fila simple, con la acción principal primero (la primera de invertir), y nada de las puertas.
   {
-    const t: TarjetaPublica = { tipo: "publica", clave: `aviso:${AVISO}`, comuna: "Providencia", dormitorios: 1, m2: 40, precioUF: 2640 };
-    const dos = puertasTarjeta({ ...t, notaVer: notaVer({ cuenta: true, creditos: 3 }), invertir: "/invierte/x?desde=explorar" });
-    if (dos.length !== 2 || dos[0].texto !== CMP_COPY.verEse || dos[0].nota !== "1 crédito · te quedan 3" || dos[1].tipo !== "invertir" || dos[1].texto !== INVERTIR_CON_FRANCO || dos[1].nota !== NOTA_INVERTIR) F(`18 · un depto sin abrir no trae las dos puertas con sus rótulos (${JSON.stringify(dos)})`);
-    const una = puertasTarjeta({ ...t, notaVer: "1 crédito", invertir: null });
-    if (una.length !== 1 || una[0].tipo !== "otro") F("18 · sin acceso a invertir, igual ofrece «Invertir con Franco»");
-    // Por el responder: comparar con uno sin abrir trae las dos puertas bajo «Del otro te muestro lo que se ve en el mapa».
-    const ctx: CtxDepto = { depto: d0, motor: motor0, otro: { tipo: "uno", depto: { ...t, notaVer: "1 crédito · te quedan 3", invertir: "/invierte/x?desde=explorar" } } };
-    const r = decidirEnDepto(nuevo(), { tipo: "dice", texto: "compáralo con el de Providencia" }, ctx);
-    if (r.enlaces.map((e) => e.tipo).join(",") !== "otro,invertir") F(`18 · la comparación con uno sin abrir no trae «Ver ese depto» e «Invertir con Franco» (${r.enlaces.map((e) => e.texto).join(" · ")})`);
-    // La ruta: la tarjeta pública lleva la nota de créditos y la puerta de invertir solo con acceso, en el mapa y sin firmar.
-    const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
-    if (!/invertir: conAcceso && enMapa && !yaEn \? urlContacto\(aviso, "explorar"\) : null/.test(ruta) || !/notaVer: notaVer\(\{ cuenta: !!user, creditos \}\)/.test(ruta)) F("18 · la ruta no arma las dos puertas (créditos, acceso, en el mapa y sin firmar)");
-    if (!/depto: o\.tipo === "publica" \? await puertasDe\(o\) : o/.test(ruta)) F("18 · el otro depto sin abrir no pasa por las dos puertas");
-    // La barra: lado a lado, la primera llena, cada una con su rótulo debajo; botones de 48 px.
-    const barra = sinComentarios(leer("src/components/franco/BarraDepto.tsx"));
-    if (!/const dosPuertas = enlacesVisibles\.length === 2 && enlacesVisibles\[0\]\.tipo === "otro" && enlacesVisibles\[1\]\.tipo === "invertir";/.test(barra) || !/\{dosPuertas \? \(/.test(barra)) F("18 · la barra no dibuja las dos puertas juntas");
-    if (!/className=\{e\.tipo === "otro" \? "fd-puerta-boton fd-puerta-llena" : "fd-puerta-boton"\}/.test(barra) || !/\{e\.nota && <small data-franco-depto=\{`rotulo-\$\{e\.tipo\}`\}>\{e\.nota\}<\/small>\}/.test(barra)) F("18 · las puertas no siguen la lámina (la primera llena, el rótulo debajo)");
-    const css = leer("src/components/franco/barra-depto.css");
-    if (!/\.fd-puertas \{ display: flex; gap: 8px; \}/.test(css) || !/\.fd-puerta-boton \{[^}]*min-height: 48px;/.test(css) || !/\.fd-puerta \+ \.fd-puerta \{ flex: 1\.25; \}/.test(css)) F("18 · el CSS de las dos puertas no las pone lado a lado con botones de 48 px");
+    const barra = sinComentarios(leer("src/components/franco/BarraDepto.tsx")), css = leer("src/components/franco/barra-depto.css");
+    if (!/const enlacesVisibles = enlaces\.filter\(\(e\) => e\.tipo !== "parecido"\)/.test(barra) || !/enlacesVisibles\.map\(/.test(barra)) F("18 · la barra no dibuja sus enlaces (fuera de los parecidos)");
+    if (/dosPuertas|fd-puerta/.test(barra) || /\.fd-puerta/.test(css)) F("18 · quedan las dos puertas en la barra o en su CSS");
   }
 }

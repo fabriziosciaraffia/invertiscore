@@ -692,7 +692,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // sin fondo (MarcaF), también en la barra del mapa en el teléfono y en Mi perfil de inversión.
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): la marca va en el botón de Franco (28, blanca sobre negro) y en el encabezado de la hoja (22).
       // ⚠ ACTA (09-dic-2026, pasada sobre a1815666, punto 3): mientras elige, junto a la marca va «Volver al de X» en vez de «Franco».
-      if (!/<button type="button" className="as-raiz as-fab ph-no-capture"[^>]*>\s*<MarcaF tamano=\{28\} color="#FFFFFF" \/>/.test(comp) || !/<span className="as-f" aria-hidden="true"><MarcaF tamano=\{22\} color="currentColor" \/><\/span>\s*\{elegir \? <VolverElegir nombre=\{elegir\.nombre\} alVolver=\{volverDeElegir\} \/> : <p className="as-quien-n"/.test(comp)
+      // ⚠ ACTA (09-dic-2026, el recorrido de la página, tanda 0): el modo de elegir otro en el mapa salió (lo reemplazan los tres parecidos de la lámina 15b); junto a la marca vuelve a ir solo «Franco».
+      if (!/<button type="button" className="as-raiz as-fab ph-no-capture"[^>]*>\s*<MarcaF tamano=\{28\} color="#FFFFFF" \/>/.test(comp) || !/<span className="as-f" aria-hidden="true"><MarcaF tamano=\{22\} color="currentColor" \/><\/span>\s*<p className="as-quien-n" data-asesoria="encabezado">/.test(comp)
         || /src="\/icon\.png"/.test(comp) || />F<\/span>/.test(comp)) F("20 · la marca de Franco no es «f.» sin fondo");
       if (/icon\.png/.test(codigo("src/app/explorar/explorar-cliente.tsx")) || /icon\.png/.test(codigo("src/app/explorar/perfil/vista.tsx"))) F("20 · la barra del mapa o Mi perfil de inversión siguen con el ícono de fondo negro");
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): según la lámina, el degradado azul-ciruela va en la tarjeta del resultado (03) y la del cierre

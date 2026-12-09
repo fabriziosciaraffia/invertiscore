@@ -680,7 +680,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/const conTarjeta = acciones\.some\(\(c\) => c\.tipo === "tarjeta_tope"\);/.test(aplicar) || !/pliega = conTarjeta \|\| abrirParaLeer \? null : "mapa"/.test(aplicar) || !/else if \(abrirParaLeer \|\| conTarjeta\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "chat" \}\)\)/.test(aplicar)) F("§8 · en el teléfono, la tarjeta del tope queda escondida detrás del mapa");
     if (!/else if \(c\.tipo === "tres"\) \{ setTres\(c\.ids\); setActivo\(0\); setFueraTres\(false\); pliega = "tres"; if \(esPC\) cambiar\(\(x\) => \(\{ \.\.\.x, vista: "tres" \}\)\); \}/.test(aplicar) || !/if \(pliega\) \{ cerrarTeclado\(\); cambiar\(\(x\) => \(\{ \.\.\.x, vista: pliega! \}\)\); \}/.test(aplicar)) F("§8 · los 3 que pide Franco no pasan a la vista «tres» (en el computador no se ven en el panel)");
     if (!/\{x\.id === idConTres && panelTres\}/.test(as) || !/\{!\(conversa && idConTres != null\) && panelTres\}/.test(as)) F("§8 · en el computador, los 3 no van después del mensaje que los trajo (lo que Franco dice después queda escondido arriba)");
-    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparar?: string }): Promise<boolean> =>");
+    // ⚠ ACTA (09-dic-2026, el recorrido de la página, tanda 0): el modo de elegir otro en el mapa salió (lo reemplazan los tres parecidos de la lámina 15b); `enviar` ya no lleva `comparar`.
+    const cliConv = cuerpoDe(cli, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> =>");
     if (!/const conTres = d\.acciones\.some\(\(a\) => a\.tipo === "tres"\);/.test(cliConv)) F("§8 · la pantalla no marca el mensaje que trajo los 3");
     if (!/const conCharla = prueba;\s*\n[^]*?const conversa = conCharla;/.test(as) || !/activa: conversa && e != null/.test(as)) F("§8 · la conversación no queda tras el interruptor de los dispositivos");
     // ── §8b · la hoja de cuenta tras «Sí, avísame» (pasada del 03-dic-2026, punto 5) ──
@@ -1504,9 +1505,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // ⚠ ACTA (08-dic-2026, rediseño E de Franco en el depto): la tarjeta gana una rama antes, «Comparar con el de …» (la vuelta de «Elegir
       // otro en el mapa»), que reemplaza a las dos puertas y al botón de Invertir; por eso la rama es `) : dosPuertas ? (` y los botones
       // de abajo llevan `!comparar &&`. Lo que se fija de las dos puertas y de «Ya está en Mis deptos» no cambia.
-      const pinSrc = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx")), iDos = pinSrc.indexOf(") : dosPuertas ? (");
+      // ⚠ ACTA (09-dic-2026, el recorrido de la página, tanda 0): el modo de elegir otro en el mapa salió (lo reemplazan los tres parecidos de la lámina 15b); la rama vuelve a ser `{dosPuertas ? (` y los botones de abajo, sin `!comparar &&`.
+      const pinSrc = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx")), iDos = pinSrc.indexOf("{dosPuertas ? (");
       const dosPin = iDos < 0 ? "" : pinSrc.slice(iDos, pinSrc.indexOf(") : sinCuenta ? (", iDos));
-      if (!/const dosPuertas = !!notaVer && !!invierte && !informe/.test(pinSrc) || !/\{!comparar && invierte && !dosPuertas && !enMis && \(/.test(pinSrc)
+      if (!/const dosPuertas = !!notaVer && !!invierte && !informe/.test(pinSrc) || !/\{invierte && !dosPuertas && !enMis && \(/.test(pinSrc)
         || !/onClick=\{\(\) => alAnalizar\(p\)\}[^]*?<\/button>\s*<span className="ex-puerta-nota" data-explorar="nota-ver">\{notaVer\}<\/span>/.test(dosPin)
         || !/<BotonInvierte [^>]*alTocar=\{\(\) => alInvertir!\(p\)\} etiqueta=\{INVERTIR_CON_FRANCO\} \/>\s*<span className="ex-puerta-nota" data-explorar="nota-invertir">\{NOTA_INVERTIR\}<\/span>/.test(dosPin)) F("§18 · la tarjeta del mapa no lleva las dos puertas con sus notas");
       const cliSrc = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")), iTp = cliSrc.indexOf("<TarjetaPin");
@@ -1519,7 +1521,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         F("§18 · una tarjeta de los 3 ofrece «Invertir con Franco» por un depto que ya está en Mis deptos");
       if (!/const enMis = !!invierte && etiquetaInvertir\?\.\(p\) === INVERTIR_CON_FRANCO && !!misDeptos\?\.includes\(p\.avisoId\);/.test(pinSrc)
         || !/const yaEnMis = <a className="inv-boton" href=\{urlDepto\(p\.avisoId\)\}[^>]*>\{YA_EN_MIS_DEPTOS\}<\/a>;/.test(pinSrc)
-        || !/\{enMis \? yaEnMis : <>\s*<BotonInvierte /.test(dosPin) || !/\{!comparar && invierte && !dosPuertas && enMis && yaEnMis\}/.test(pinSrc))
+        || !/\{enMis \? yaEnMis : <>\s*<BotonInvierte /.test(dosPin) || !/\{invierte && !dosPuertas && enMis && yaEnMis\}/.test(pinSrc))
         F("§18 · la tarjeta del mapa ofrece «Invertir con Franco» por un depto que ya está en Mis deptos");
       const cliMis = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
       if ((cliMis.match(/misDeptos=\{misDeptosVivos\}/g) ?? []).length !== 2 || !/useState<string\[\]>\(misDeptos\)/.test(cliMis)
@@ -1625,7 +1627,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       for (const t of ["empezar", "dice", "toca"]) if (!EVENTOS_CON_PUNTOS.has(t)) F(`§18 · «${t}» no muestra los puntos mientras espera`);
       for (const t of ["quieto", "mapa", "abre", "abrio", "firma", "cerro", "cuenta"]) if (EVENTOS_CON_PUNTOS.has(t)) F(`§18 · «${t}» muestra los puntos sin saber si viene un mensaje`);
       const convSrc = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
-      const env18 = cuerpoDe(convSrc, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null; comparar?: string }): Promise<boolean> =>");
+      const env18 = cuerpoDe(convSrc, "const enviar = useCallback(async (ev: Evento, extra?: { creditos?: number | null }): Promise<boolean> =>");
       if (!/setConPuntos\(EVENTOS_CON_PUNTOS\.has\(ev\.tipo\)\);\s*setEnviando\(true\);/.test(env18) || !/const puntos = \(enviando && conPuntos\) \|\| !!vista\?\.puntos;/.test(convSrc)) F("§18 · los puntos salen mientras espera aunque el evento pueda no traer mensaje");
       const emp = cuerpoDe(convSrc, "const empezarSiVacia = (extra?: { creditos?: number | null }) =>");
       // ⚠ ACTA (08-dic-2026, Franco te lleva y te trae): la copia en la pestaña es por lugar (`leer(lugarRef.current)`); la regla no cambia.

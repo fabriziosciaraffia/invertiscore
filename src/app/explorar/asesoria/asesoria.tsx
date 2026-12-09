@@ -45,8 +45,7 @@ import {
 import { VISTA_COPY, comunasDelPerfil, lugarDelPerfil, resumenPerfil, type ModoVista } from "@/lib/asesoria/vista-perfil";
 import type { MarcasMapa } from "../mapa-explorar";
 import { TarjetaTres, TarjetaTresCompacta } from "./tres";
-import { CONVERSA_COPY, CampoConversa, ELEGIR_COPY, MONTO_GUIADO, MensajeConversa, OPC_VOLVER_ELEGIR, Puntos, textoHasta, useConversacion, type ElegirEnMapa } from "./conversacion";
-import { leerComparar } from "@/lib/franco-conversa/depto/comparar";
+import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, textoHasta, useConversacion } from "./conversacion";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
@@ -142,10 +141,6 @@ export function Asesoria(p: {
   const hiloRef = useRef<HTMLDivElement>(null);
   const tapaRef = useRef<HTMLDivElement>(null);
   const [e, setE] = useState<EstadoAsesoria | null>(null);
-  // FRANCO TE LLEVA Y TE TRAE (08-dic-2026): llegó desde «Elegir otro en el mapa» de un depto (con su conversación, de menos de 6 horas).
-  // La hoja abre esa conversación —sus últimos turnos, «Elige uno para compararlo con el de X» y «Volver al de X»— y lo que pregunte acá
-  // mientras elige se guarda en ella. Si se va del mapa por su cuenta o vuelve otro día, el mapa abre la suya.
-  const [elegir, setElegir] = useState<ElegirEnMapa | null>(null);
   const [agregados, setAgregados] = useState<Agregados | null>(null);
   const [respuestas, setRespuestas] = useState<Record<number, RespuestaAporte>>({});
   const pedidas = useRef(new Set<number>());
@@ -244,12 +239,6 @@ export function Asesoria(p: {
       return;
     }
     const conDepto = q.searchParams.has("a");
-    const cmp = leerComparar(q.searchParams.get("comparar"), q.searchParams.get("de"), q.searchParams.get("conv"), q.searchParams.get("t"));
-    if (cmp?.conv && p.esPrueba) {
-      setElegir({ clave: cmp.clave, nombre: cmp.nombre, conv: cmp.conv });
-      setE(x ? { ...x, cerrada: false, sinFiltro: false, vista: "chat" } : { ...ESTADO_INICIAL, vista: "chat" });
-      return;
-    }
     setE(abrir ? (x ? { ...x, cerrada: false, sinFiltro: false, vista: "chat" } : { ...ESTADO_INICIAL, vista: "chat" }) : x && conDepto ? { ...x, cerrada: true } : x);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -261,10 +250,8 @@ export function Asesoria(p: {
   // (/api/asesoria/conversar responde 404 a los demás). El guion de antes sigue igual para todos los otros.
   const conversa = conCharla;
   const router = useRouter();
-  const volverDeElegir = () => { const h = elegir ? hrefVuelta(elegir.clave) : null; if (h) router.push(h); };
   const cv = useConversacion({
     activa: conversa && e != null,
-    elegir,
     escribiendo: () => textoConversa.current.trim().length > 0,
     alAcciones: (acciones, estado, mensajes) => aplicarAcciones(acciones, estado, mensajes),
   });
@@ -983,7 +970,6 @@ export function Asesoria(p: {
     }
     if (o.id === "mis_deptos") { router.push("/invierte"); return; }
     // G2 (parte 4): «Volver a él», al depto donde quedó la conversación (su informe o su página en Mis deptos).
-    if (o.id === OPC_VOLVER_ELEGIR) { volverDeElegir(); return; }
     if (o.id === OPC_VOLVER_DEPTO) { const h = cv.estado?.vueltaDepto ? hrefVuelta(cv.estado.vueltaDepto.clave) : null; if (h) router.push(h); return; }
     void enviarConversa(o.id === "empezar" && !cv.estado ? { tipo: "empezar" } : { tipo: "toca", id: o.id });
   };
@@ -1099,14 +1085,6 @@ export function Asesoria(p: {
   // (la respuesta, con el mismo tipeo que en el chat). Si la respuesta no cabía, el chat ya se abrió: la barra no esconde nada.
   const lineaConversa = (dataAsesoria: string) => {
     if (cv.puntos) return <Puntos dataAsesoria={dataAsesoria} />;
-    // MIENTRAS ELIGE (pasada de Claude, 09-dic-2026, punto 4): plegada, la hoja dice «Elige uno para compararlo con el de X»; si la persona
-    // preguntó algo después, la respuesta (la del depto de origen).
-    if (elegir) {
-      const frase = ELEGIR_COPY.frase(elegir.nombre);
-      const iF = cv.hilo.findIndex((x) => x.quien === "franco" && x.m.tipo === "texto" && x.m.texto === frase);
-      const tras = cv.hilo.slice(iF + 1).reverse().find((x): x is Extract<typeof x, { quien: "franco" }> => x.quien === "franco" && x.m.tipo === "texto" && cv.verMensaje(x.id).visible);
-      if (iF < 0 || !tras) return <p data-asesoria={dataAsesoria} data-eligiendo="1">{frase}</p>;
-    }
     const ultimo = [...cv.hilo].reverse().find((x): x is Extract<typeof x, { quien: "franco" }> => x.quien === "franco" && x.m.tipo === "texto" && cv.verMensaje(x.id).visible);
     if (ultimo) { const v = cv.verMensaje(ultimo.id); return <p data-asesoria={dataAsesoria} data-tipeando={v.palabras != null ? "1" : undefined} onClick={v.palabras != null ? () => cv.completar(ultimo.id) : undefined}>{textoHasta(ultimo.m.texto, v.palabras)}</p>; }
     return <p data-asesoria={dataAsesoria}>{vistaFranco ? `${lineaMostrar(vistaFranco.n, vistaFranco.etiqueta)} ${VISTA_FRANCO_COPY.pregunta}` : CONVERSA_COPY.inicio}</p>;
@@ -1114,15 +1092,14 @@ export function Asesoria(p: {
 
   // ── EN EL TELÉFONO, PLEGADO (láminas 04, 06 y 07) ──
   if (!esPC && vista !== "chat") {
-    // CON LA TARJETA DE UN PIN ABIERTA, LA BARRA SE APARTA (08-dic-2026, revisión visual de «Elegir otro en el mapa» a 390): la barra
-    // va encima de la tarjeta y tapaba su acción («Comparar con el de …», «Ver este depto»). Como el botón flotante (`fab`), vuelve al
-    // cerrar la tarjeta.
+    // CON LA TARJETA DE UN PIN ABIERTA, LA BARRA SE APARTA (08-dic-2026, revisión visual a 390): la barra va encima de la tarjeta y tapaba
+    // su acción («Ver este depto», «+ Comparar»). Como el botón flotante (`fab`), vuelve al cerrar la tarjeta.
     if (p.tapado) return <>{pastillaFranco || pastilla}</>;
     let abajoPieza: React.ReactNode;
     if (e.eligiendo) {
       abajoPieza = (
         <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="plegado" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-          <CabPlegada alAbrir={abrirChat} volver={elegir ? { nombre: elegir.nombre, alVolver: volverDeElegir } : null} />
+          <CabPlegada alAbrir={abrirChat} />
           <Plegado e={e} alQuitar={alternarComuna} alListo={listoEligiendo} />
         </div>
       );
@@ -1137,7 +1114,7 @@ export function Asesoria(p: {
           {/* 07: Franco habla en la barra y el asa abre el chat, como en la 06 (punto 6). Con la conversación, lo último que dijo Franco
               (punto 3) y sus opciones, menos «Ver este depto»: ese botón ya está en la tarjeta (sinPuertasRepetidas). */}
           <div className="as-barra as-barra-tres" onClick={tocarBarra}>
-            <CabPlegada alAbrir={abrirChat} volver={elegir ? { nombre: elegir.nombre, alVolver: volverDeElegir } : null} />
+            <CabPlegada alAbrir={abrirChat} />
             <div className="as-barra-linea">{conversa ? lineaConversa("tres-linea") : <p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p>}</div>
             {conversa && opsVisibles.length > 0 && <FilaOpciones ops={opsVisibles} primeraNegra alElegir={tocarConversa} />}
             <Sugerencias lista={sugsVisibles} max={SUGERENCIAS_PLEGADO} alElegir={decirConversa} />
@@ -1150,7 +1127,7 @@ export function Asesoria(p: {
       // LA BARRA DE LA CONVERSACIÓN (lámina 10 de la e1): lo último que dijo Franco (su paso), sus opciones y el campo; el asa abre el chat.
       abajoPieza = (
         <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra-conversa" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-          <CabPlegada alAbrir={abrirChat} volver={elegir ? { nombre: elegir.nombre, alVolver: volverDeElegir } : null} />
+          <CabPlegada alAbrir={abrirChat} />
           <div className="as-barra-linea">{lineaConversa("conversa-linea")}</div>
           {opsVisibles.length > 0 && <FilaOpciones ops={opsVisibles} primeraNegra alElegir={tocarConversa} />}
           <Sugerencias lista={sugsVisibles} max={SUGERENCIAS_PLEGADO} alElegir={decirConversa} />
@@ -1164,7 +1141,7 @@ export function Asesoria(p: {
       const linea = enCierre ? (modo === "fuera" ? VISTA_COPY.fueraLinea : ofrecer ? VISTA_COPY.ofrecerTres : VISTA_COPY.tocaDepto) : pregunta?.texto ?? "";
       abajoPieza = (
         <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-          <CabPlegada alAbrir={abrirChat} volver={elegir ? { nombre: elegir.nombre, alVolver: volverDeElegir } : null} />
+          <CabPlegada alAbrir={abrirChat} />
           <div className="as-barra-linea"><p>{linea}</p></div>
           {enCierre && modo !== "fuera" && (ofrecer ? <FilaOpciones ops={[{ id: "tres", texto: K.cierre.tres }]} primeraNegra alElegir={() => void pedirTres()} />
             : tres && pinesTres.length ? <FilaOpciones ops={[{ id: "ver-tres", texto: VISTA_COPY.volverTres }]} primeraNegra={false} alElegir={() => { setFueraTres(false); cambiar((x) => ({ ...x, vista: "tres" })); }} /> : null)}
@@ -1183,7 +1160,7 @@ export function Asesoria(p: {
         <span className="as-asa-fija" aria-hidden="true" />
         <div className="as-cab">
           <span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
-          {elegir ? <VolverElegir nombre={elegir.nombre} alVolver={volverDeElegir} /> : <p className="as-quien-n" data-asesoria="encabezado">{K.franco}</p>}
+          <p className="as-quien-n" data-asesoria="encabezado">{K.franco}</p>
           <button type="button" className="as-ver-mapa" onClick={plegar} data-asesoria="ver-mapa">
             {K.verMapa}
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5l4 4 4-4" /></svg>
@@ -1426,21 +1403,11 @@ function Plegado({ e, alQuitar, alListo }: { e: EstadoAsesoria; alQuitar: (c: st
 
 /** LA CABECERA DEL CHAT PLEGADO (v2.2, punto 3; láminas 04, 06, 06b y 07): Franco y «Volver al chat», el mismo botón con texto y del
  *  mismo tamaño que «Ver el mapa» del chat abierto (44 px de alto). */
-/** LA VUELTA FIJA MIENTRAS ELIGE (pasada de Claude, 09-dic-2026, punto 3): «Volver al de X» en la cabecera de la hoja, abierta o plegada, en
- *  el lugar del nombre. Antes era un botón del hilo y se iba apenas la persona preguntaba algo. */
-function VolverElegir({ nombre, alVolver }: { nombre: string; alVolver: () => void }) {
-  return (
-    <button type="button" className="as-volver-elegir" onClick={(ev) => { ev.stopPropagation(); alVolver(); }} data-asesoria="volver-elegir">
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3L5 7l4 4" /></svg>
-      <span>{ELEGIR_COPY.volver(nombre)}</span>
-    </button>
-  );
-}
-function CabPlegada({ alAbrir, volver = null }: { alAbrir: () => void; volver?: { nombre: string; alVolver: () => void } | null }) {
+function CabPlegada({ alAbrir }: { alAbrir: () => void }) {
   return (
     <div className="as-cab as-cab-plegada">
       <span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
-      {volver ? <VolverElegir nombre={volver.nombre} alVolver={volver.alVolver} /> : <p className="as-quien-n">{K.franco}</p>}
+      <p className="as-quien-n">{K.franco}</p>
       <button type="button" className="as-ver-mapa" onClick={alAbrir} data-asesoria="volver-chat-boton">
         {K.volverChat}
         <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l4-4 4 4" /></svg>

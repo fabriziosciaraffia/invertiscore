@@ -23,8 +23,7 @@ export interface Dato { valor: string | number; fuente: Fuente; turno: number }
 
 /** Una opción en pantalla. `valor`: si es la respuesta afirmativa o negativa a lo que Franco propuso (para leer «ya» o «no» escritos). */
 export interface Opcion { id: string; texto: string; valor?: "si" | "no"; /** La nota bajo el botón (las dos puertas, lámina 07c): lo que cuesta. */ nota?: string;
-  /** E (08-dic-2026): la tarjeta del carrusel de comparar (depto/comparar.ts › TarjetaCarrusel); el botón dice «Comparar con este». */
-  tarjeta?: { avisoId: string | null; lugar: string; tipo: string | null; precio: string | null; veredicto: string | null } }
+ }
 
 export type PreguntaAbierta =
   | { tipo: "dato"; clave: ClaveDato }

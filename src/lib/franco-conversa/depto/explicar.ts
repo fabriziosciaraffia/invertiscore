@@ -30,7 +30,7 @@ const nombreVeredicto = (v: string) => (esVeredicto(v) ? nombreDelArchivo(v) : v
 
 export const EXPLICAR_COPY = {
   subeMenosSug: "¿Y si sube menos, cuánto cambia?",
-  parecidosSug: "Compáralo con parecidos",
+  parecidosSug: "Compáralo con otro",
   alcanzaSug: "¿Me alcanza?",
   ahoraSug: "¿Qué hago ahora?",
   gastosSug: "¿Qué gastos tiene?",

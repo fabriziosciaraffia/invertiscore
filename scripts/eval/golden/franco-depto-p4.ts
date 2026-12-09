@@ -436,7 +436,7 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     for (const p of ["left", "right", "top", "bottom"]) if (!prop(hojaCel, p) || prop(hojaCel, p) !== prop(fdCel, p)) F(`10.2 · la hoja del depto en el teléfono tiene ${p} «${prop(fdCel, p)}» y la del mapa «${prop(hojaCel, p)}»`);
     if (prop(fdCel, "padding-bottom") !== "var(--fd-teclado, 0px)" || !/h\.style\.setProperty\("--fd-teclado", `\$\{Math\.round\(tapa\)\}px`\)/.test(tsx)) F("10.2 · con el teclado del celular, la hoja no deja su lugar abajo (el campo queda tapado)");
     // §10.3 LAS OPCIONES PARA ELEGIR, TODAS IGUALES: de borde, una por línea, sin ninguna destacada.
-    if (!/const eleccion = opciones\.length > 0 && opciones\.every\(\(o\) => o\.id\.startsWith\("dep_cmp_"\)\);/.test(tsx) || !/className=\{eleccion \? "fd-opcion fd-eleccion" : i === 0 && !conVerEse \? "fd-opcion fd-opcion-principal" : "fd-opcion"\}/.test(tsx)) F("10.3 · en «¿Con cuál?» una opción sale destacada");
+    if (!/const eleccion = opciones\.length > 0 && opciones\.every\(\(o\) => o\.id\.startsWith\("dep_cmp_"\)\);/.test(tsx) || !/className=\{eleccion \? "fd-opcion fd-eleccion" : i === 0 \? "fd-opcion fd-opcion-principal" : "fd-opcion"\}/.test(tsx)) F("10.3 · en «¿Con cuál?» una opción sale destacada");
     // ⚠ ACTA (08-dic-2026, pasada A5): con «Ver ese depto» en negro, ninguna opción sale principal (un solo botón principal); ver §A5.
     const el = regla(css, ".fd-eleccion");
     if (prop(el, "background") !== "#FFFFFF" || prop(el, "width") !== "100%" || prop(el, "white-space") !== "normal" || !/\.fd-opciones\[data-eleccion\] \{ flex-direction: column;/.test(css)) F("10.3 · las opciones de «¿Con cuál?» no van de borde, una por línea, con el texto partido adentro");

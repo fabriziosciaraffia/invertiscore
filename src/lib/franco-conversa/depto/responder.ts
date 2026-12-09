@@ -18,13 +18,13 @@ import { claveSugerencia, esSugerencia } from "@/lib/franco-conversa/base/sugere
 import { normal } from "@/lib/franco-conversa/base/zona";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
-import { conSignoInforme, pctInforme, pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
+import { pesosInforme, type DeptoAbierto, type TarjetaPublica } from "./depto-abierto";
 import { YA_DICE } from "@/lib/explorar/lugar";
 import { fraseSiguiente, type SiguienteFranco } from "./siguiente";
 import { BIENVENIDA_COPY } from "./bienvenida";
 import { B4_COPY, TEXTO_ETAPA } from "@/lib/invierte-v2/b4";
 import { fraseOferta, OFERTAR_COPY } from "./ofertar";
-import { CMP_COPY, datosTarjeta, avisoDeTarjeta, hrefElegirEnMapa, nombraOtro, nombreDelDepto, pideJuicio, pideMapa, pideVerParecidos, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
+import { CMP_COPY, nombraOtro, nombreDelDepto, pideJuicio, pideVerParecidos, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp, type TarjetaParecido } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
@@ -58,11 +58,6 @@ export function sugerenciasBienvenida(d: Pick<DeptoAbierto, "veredicto"> & { cif
   const segunda = simula ? SUGERENCIA_PIE : d.cifras && d.cifras.queda == null ? null : SUGERENCIA_MES;
   return [explicar, ...(segunda ? [segunda] : []), BIENVENIDA_COPY.comparar];
 }
-/** Un depto que no es suyo: solo lo que se ve en el mapa. «Abierto», «ábrelo» y «su tarjeta» son palabras internas (09-dic-2026, Fabrizio:
- *  «"no lo tienes abierto" no se entiende»): a la persona se le dice «todavía no tienes el informe» y «lo que se ve en el mapa». */
-export const SOLO_TARJETA = "De ese todavía no tienes el informe, así que te muestro lo que se ve en el mapa";
-/** Lo mismo, cuando el mapa no trae ningún dato de ese depto. */
-export const SIN_DATOS_MAPA = "De ese todavía no tienes el informe, y en el mapa no tengo sus datos.";
 /** Sin datos fijos ni informe (Mis deptos): no se simula, y se dice UNA vez con lo que sí se responde (pasada de Chrome, falla 1). */
 export const SIN_MOTOR_COMPLETO = `${SIM_COPY.sinMotor} Sí puedo decirte cuánto te queda al mes o qué gastos tiene.`;
 export const SUGERENCIA_MES = "¿Cuánto me queda al mes?";
@@ -111,16 +106,16 @@ export function esDuda(texto: string): boolean {
 }
 
 /** Lo que la barra muestra además de los mensajes: un enlace (la puerta 2, Mis deptos o el mapa; nunca la publicación). */
-export interface EnlaceDepto { tipo: "invertir" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }
+export interface EnlaceDepto { tipo: "invertir" | "mis_deptos" | "mapa" | "otro" | "parecido"; texto: string; href: string; nota?: string;
+  /** LÁMINA 15b (tanda 0 del recorrido): un parecido del mapa, con su tarjeta y «Ver este depto». */ tarjeta?: TarjetaParecido }
 
-export type TemaDepto = "mapa" | "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
+export type TemaDepto = "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
 
 /** EL TEMA DE LA FRASE. El orden importa: lo de las partes 2 a 4 va primero («¿y si pongo más pie?» no es «cuánto necesito de pie»). */
 export function temaDepto(texto: string): TemaDepto {
   const t = ` ${normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `;
   // «¿Y si sube menos, cuánto cambia?» (lámina 13c): la plusvalía no se simula; lo responde el código con el escenario de venta.
-  // PASADA DE CLAUDE (09-dic-2026, punto 1): ir al mapa a elegir otro y pedir parecidos van por código, antes que todo lo demás.
-  if (pideMapa(texto)) return "mapa";
+  // Pedir parecidos o elegir otro en el mapa va por código, antes que todo lo demás: los tres parecidos de la lámina 15b (tanda 0).
   if (pideVerParecidos(texto)) return "comparar";
   if (/ (sube|suba|subiera|sube de valor) menos | si no sube | plusvalia (menor|mas baja) /.test(t)) return "sube_menos";
   if (/ y si | que pasa si | si (pongo|pago|bajo|subo|cambio|fuera|tuviera) | (mas|menos) pie | otro plazo | a \d+ anos | otra tasa | simul/.test(t)) return "simular";
@@ -156,7 +151,8 @@ export interface CtxDepto {
   pedidos?: PedidoSim[] | null;
   /** Parte 3: el otro depto que nombró, ya resuelto por el servidor entre sus abiertos y los del mapa que vio (nunca el universo):
    *  abierto (verificado por datosDelDepto) o solo su tarjeta. `varios`: los nombres para preguntar con cuál; `ninguno`: no hay otro. */
-  otro?: { tipo: "uno"; depto: DeptoAbierto | TarjetaPublica } | { tipo: "botones"; opciones: Array<{ clave: string; texto: string; tarjeta?: Opcion["tarjeta"] }>; otro: boolean; texto: string } | { tipo: "ninguno" } | null;
+  otro?: { tipo: "uno"; depto: DeptoAbierto | TarjetaPublica } | { tipo: "botones"; opciones: Array<{ clave: string; texto: string }>; otro: boolean; texto: string }
+    | { tipo: "parecidos"; tarjetas: TarjetaParecido[]; /** Lo que cuesta verlo (notaVer). */ nota?: string | null } | { tipo: "ninguno" } | null;
   /** F (08-dic-2026): lo que el código recordó de este depto, si volvió después de 6 horas (memoria/recuerdo.ts). Solo en `en_depto`. */
   retomar?: RecuerdoDepto | null;
 }
@@ -229,9 +225,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     case "simular":
       return { texto: QUE_SE_SIMULA, enlaces: [] };
     case "comparar":
-      return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) }] };
-    case "mapa":
-      return { texto: CMP_COPY.alMapa, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) }] };
+      return { texto: CMP_COPY.sinOtro, enlaces: [] };
     case "arriendo":
       return { texto: frArriendo(d) ?? sinDato(d, "arriendo"), enlaces: [] };
     case "dividendo":
@@ -305,12 +299,6 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       return { texto: "Puedes preguntarme más de este, o seguir mirando otros en el mapa.", enlaces: [{ tipo: "mapa", texto: "Seguir mirando", href: URL_MAPA }] };
     }
   }
-}
-
-/** Lo de la tarjeta de un depto que no es suyo: nunca una cifra del informe. */
-export function respuestaTarjeta(t: TarjetaPublica): string {
-  const datos = datosTarjeta(t);
-  return datos.length ? `${SOLO_TARJETA}: ${datos.join(", ")}.` : SIN_DATOS_MAPA;
 }
 
 function decision(texto: string | null, sugerencias: string[], extra?: { opciones?: Opcion[]; campo?: ClaveDato | null; sim?: TarjetaSim; cmp?: TarjetaCmp }): Decision {
@@ -568,8 +556,9 @@ function decidirEnDeptoBase(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): 
   const d = ctx.depto;
   const bienvenidaVigente = e.bienvenidaVigente ?? null;
   if (ev.tipo !== "en_depto") e.bienvenidaVigente = null;
+  // Un depto que no es suyo (la barra solo se monta en los suyos): no se dice nada de él, ni lo que se ve en el mapa (tanda 0).
   if (d.tipo === "publica") {
-    if (ev.tipo === "dice") return { estado: e, decision: decision(respuestaTarjeta(d), []), enlaces: puertasTarjeta(d) };
+    if (ev.tipo === "dice") return { estado: e, decision: decision(SIN_DEPTO, []), enlaces: [] };
     return { estado: e, decision: { ...decision(null, []), nada: true }, enlaces: [] };
   }
   const yaPreguntadas = new Set(e.preguntadas);
@@ -629,8 +618,6 @@ function decidirEnDeptoBase(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): 
     }
     if (ev.id === "sim_guardar_no") { if (e.simDepto) e.simDepto = { ...e.simDepto, ofrecido: [] }; return conTurno({ texto: SIM_COPY.noGuardado, sugsTrasSim: true }); }
     if (ev.id === "sim_prop" && e.simDepto?.clave === d.clave && e.simDepto.propuesta) return conTurno(simular(e, d, ctx, [e.simDepto.propuesta]));
-    // «Seguir con este» (lámina 12b): vuelve al depto abierto, con sus sugerencias.
-    if (ev.id === OPC_SEGUIR.id) return conTurno({ texto: CMP_COPY.seguimos, sugsTrasSim: false });
     // A1 (parte 4): un botón de «¿Con cuál?» (la ruta ya abrió ese depto, verificado) o «Otro» (pide la comuna o el precio).
     if (ev.id === OPC_CMP_OTRO && e.deptoCmp?.clave === d.clave) {
       e.deptoCmp = { ...e.deptoCmp, pideOtro: true };
@@ -783,9 +770,6 @@ function dosTemas(e: EstadoConversacion, d: DeptoAbierto, texto: string, simula:
   return { estado: e, decision: decision(textos.join(" "), unicos.length ? [] : sugs()), enlaces: unicos };
 }
 
-/** «Elegir otro en el mapa» de este depto: con su nombre (la calle o el metro, punto 5) y sus dormitorios (el filtro del mapa, punto 2). */
-export const hrefMapaDe = (d: DeptoAbierto): string => hrefElegirEnMapa(d.clave, nombreDelDepto(d), claveSaludo(d), Date.now(), { dorm: d.dormitorios ?? null });
-
 // ── G2 (parte 4): LA VUELTA AL MAPA ────────────────────────────────────────────
 /** El depto donde quedó la conversación: su nombre y si dejó algo simulado sin guardar. Si ya lo dijo para ESTE depto, no lo repite. */
 export function vueltaDe(d: DeptoAbierto, e: EstadoConversacion, antes: EstadoConversacion["vueltaDepto"] | null): NonNullable<EstadoConversacion["vueltaDepto"]> {
@@ -798,19 +782,8 @@ export function vueltaDe(d: DeptoAbierto, e: EstadoConversacion, antes: EstadoCo
 /** La clave del saludo: el aviso si lo hay (el informe y Mis deptos del mismo aviso son el mismo depto), si no la del depto. */
 export const claveSaludo = (d: Pick<DeptoAbierto, "avisoId" | "clave">): string => (d.avisoId ? `aviso:${d.avisoId}` : d.clave);
 
-/** «Seguir con este» (lámina 12b). La barra muestra las opciones `sim_` y `dep_`. */
-export const OPC_SEGUIR: Opcion = { id: "dep_seguir", texto: CMP_COPY.seguirConEste };
 /** A1 (parte 4): los botones de «¿Con cuál?» son `dep_cmp_0` a `dep_cmp_3`; el quinto, «Otro». */
 export const OPC_CMP_OTRO = "dep_cmp_otro";
-
-/** Las dos puertas de un depto que no tiene abierto (lámina 13e): «Ver ese depto» (su tarjeta en el mapa, con lo que cuesta abrirlo) e
- *  «Invertir con Franco» (sin costo: firmas la orden), cada una con su rótulo. «Seguir con este» va aparte (botón, en la decisión). */
-export function puertasTarjeta(t: TarjetaPublica): EnlaceDepto[] {
-  const id = avisoDeTarjeta(t);
-  if (!id) return [];
-  const ver: EnlaceDepto = { tipo: "otro", texto: CMP_COPY.verEse, href: `${URL_MAPA}?a=${encodeURIComponent(id)}`, ...(t.notaVer ? { nota: t.notaVer } : {}) };
-  return t.invertir ? [ver, { tipo: "invertir", texto: INVERTIR_CON_FRANCO, href: t.invertir, nota: NOTA_INVERTIR }] : [ver];
-}
 
 /** C8: las preguntas de lo que solo se ve en el depto o en su publicación. */
 const SOLO_SE_VE = /edificio|orientaci|luz natural|asolead|ruido|vecin|terminaciones|estado del depto|ascensor|estacionamiento|bodega|piscina|conserje|vista /;
@@ -832,67 +805,31 @@ function dudaDepto(e: EstadoConversacion, d: DeptoAbierto, texto: string, conOtr
   return { estado: e, decision: dec, enlaces, duda: { pregunta: texto, conOtro } };
 }
 
-/** LO QUE ESCRIBE EL MODELO, CON SU BOTÓN (pasada de Claude, 09-dic-2026, punto 1; regla general): si nombra el mapa, va «Elegir otro en
- *  el mapa», el botón que lleva y trae; y nunca dice que no tiene deptos a la vista (el mapa los tiene): esa frase se cambia por la del
- *  mapa, con su botón. Puro: lo aplica la ruta a la respuesta de la duda. */
-const NIEGA_DEPTOS = /no tengo (otros |m[aá]s )?(deptos|departamentos|opciones)|no (veo|tengo) (otros|m[aá]s) (deptos|departamentos)|(deptos|departamentos|opciones) a la vista/i;
-export function conBotonDelMapa(texto: string, d: DeptoAbierto, enlaces: readonly EnlaceDepto[]): { texto: string; enlaces: EnlaceDepto[] } {
-  const niega = NIEGA_DEPTOS.test(texto);
-  const t = niega ? CMP_COPY.alMapa : texto;
-  const yaEsta = enlaces.some((x) => x.tipo === "mapa");
-  if (yaEsta || !(niega || /\bmapa\b/i.test(t))) return { texto: t, enlaces: [...enlaces] };
-  return { texto: t, enlaces: [...enlaces, { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) }] };
-}
-
 function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<CtxDepto["otro"]>, texto: string, sugs: () => string[]): DecisionDepto {
-  // E (archivo › «Comparar»): siempre al final, «Elegir otro en el mapa»; el que toque ahí vuelve a esta comparación.
-  const alMapa: EnlaceDepto = { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) };
-  // Ya mostró parecidos en este depto y no quedan más: lo dice y la salida es el mapa (punto 1, 09-dic-2026).
+  // TANDA 0 DEL RECORRIDO (09-dic-2026): sin botón al mapa. Ya mostró parecidos en este depto y no quedan más: lo dice, sin salida al mapa.
   const yaVio = e.parecidosVistos?.clave === d.clave && e.parecidosVistos.ids.length > 0;
-  if (otro.tipo === "ninguno") return { estado: e, decision: decision(yaVio && pideVerParecidos(texto) ? CMP_COPY.sinMasParecidos : CMP_COPY.sinOtro, []), enlaces: [alMapa] };
+  const sinOtro = (): DecisionDepto => ({ estado: e, decision: decision(yaVio ? CMP_COPY.sinMasParecidos : CMP_COPY.sinOtro, sugs()), enlaces: [] });
+  if (otro.tipo === "ninguno") return sinOtro();
+  if (otro.tipo === "parecidos") {
+    // LÁMINA 15b: los tres parecidos del mapa, cada uno con «Ver este depto» (su pin en el mapa, con lo que cuesta verlo). Quedan anotados:
+    // «otros parecidos» trae los siguientes.
+    const antes = yaVio ? e.parecidosVistos!.ids : [];
+    const nuevos = otro.tarjetas.map((x) => `aviso:${x.avisoId}`).filter((k) => !antes.includes(k));
+    e.parecidosVistos = { clave: d.clave, ids: [...antes, ...nuevos].slice(-24) };
+    const enlaces: EnlaceDepto[] = otro.tarjetas.map((t) => ({ tipo: "parecido", texto: CMP_COPY.verEste, href: `${URL_MAPA}?a=${encodeURIComponent(t.avisoId)}`, ...(otro.nota ? { nota: otro.nota } : {}), tarjeta: t }));
+    return { estado: e, decision: decision(CMP_COPY.parecidos, []), enlaces };
+  }
   if (otro.tipo === "botones") {
-    // Los parecidos que muestra quedan anotados: «otros parecidos» no los repite.
-    if (otro.texto === CMP_COPY.parecidos) {
-      const antes = yaVio ? e.parecidosVistos!.ids : [];
-      const nuevos = otro.opciones.map((x) => x.clave).filter((k) => !antes.includes(k));
-      e.parecidosVistos = { clave: d.clave, ids: [...antes, ...nuevos].slice(-24) };
-    }
-    // A1: cuatro como máximo y «Otro» si quedan más; la conversación recuerda a qué depto lleva cada uno. E: cada uno es una tarjeta.
+    // A1: cuatro como máximo y «Otro» si quedan más; la conversación recuerda a qué depto lleva cada uno. Solo deptos con informe.
     e.deptoCmp = { clave: d.clave, otros: otro.opciones.slice(0, 4).map((x) => x.clave) };
-    const opciones: Opcion[] = [...otro.opciones.slice(0, 4).map((x, i) => ({ id: `dep_cmp_${i}`, texto: x.texto, ...(x.tarjeta ? { tarjeta: x.tarjeta } : {}) })), ...(otro.otro ? [{ id: OPC_CMP_OTRO, texto: CMP_COPY.otro }] : [])];
-    return { estado: e, decision: decision(otro.texto, [], { opciones }), enlaces: [alMapa] };
+    const opciones: Opcion[] = [...otro.opciones.slice(0, 4).map((x, i) => ({ id: `dep_cmp_${i}`, texto: x.texto })), ...(otro.otro ? [{ id: OPC_CMP_OTRO, texto: CMP_COPY.otro }] : [])];
+    return { estado: e, decision: decision(otro.texto, [], { opciones }), enlaces: [] };
   }
   const o = otro.depto;
+  if (o.tipo !== "abierto") return sinOtro();
   // A2: el par que se acaba de nombrar queda en la conversación; «¿cuál me recomiendas de los dos?» se refiere a él.
   const yaTarjeta = e.deptoPar?.clave === d.clave && e.deptoPar.otro === o.clave && !!e.deptoPar.tarjeta;
   e.deptoPar = { clave: d.clave, otro: o.clave, ...(yaTarjeta ? { tarjeta: true } : {}) };
-  const quiereComparar = temaDepto(texto) === "comparar" || pideJuicio(texto);
-  if (o.tipo === "publica") {
-    // SOLO SU TARJETA (lámina 12b): «Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta», con «Ver ese depto» y
-    // «Seguir con este». Si pidió comparar, la comparación usa su tarjeta (el precio y la comuna) y lo dice.
-    const opciones = [OPC_SEGUIR];
-    if (quiereComparar) {
-      // PASADA DE CLAUDE (08-dic-2026, punto 2): la columna del otro se titula con su metro (o su comuna), nunca con su precio; y la tabla
-      // suma lo que muestra su tarjeta del mapa —con cuenta, el arriendo, lo que rinde, lo que queda al mes y el veredicto; sin cuenta,
-      // solo el veredicto—, nunca más que la tarjeta.
-      const nb = o.metro ? `metro ${o.metro}` : o.comuna && (!d.comuna || normal(o.comuna) !== normal(d.comuna)) ? o.comuna : o.comuna ?? "ese";
-      const col = o.metro ? `Metro ${o.metro}` : CMP_COPY.elDe(nb);
-      const fin2 = (n: number | null | undefined): n is number => typeof n === "number" && Number.isFinite(n);
-      const filas = [
-        { k: "Precio", a: d.precioUF != null ? `UF ${miles(d.precioUF)}` : "—", b: o.precioUF != null ? `UF ${miles(o.precioUF)}` : "—" },
-        ...(o.dormitorios != null ? [{ k: "Dormitorios", a: d.dormitorios != null ? (d.dormitorios <= 0 ? "estudio" : `${d.dormitorios}D`) : "—", b: o.dormitorios <= 0 ? "estudio" : `${o.dormitorios}D` }] : []),
-        ...(o.m2 != null ? [{ k: "Superficie", a: d.m2 != null ? `${miles(Math.round(d.m2))} m²` : "—", b: `${miles(o.m2)} m²` }] : []),
-        ...(o.cuenta && fin2(o.arriendo) ? [{ k: "Arriendo", a: d.cifras.arriendo ?? "—", b: pesosInforme(o.arriendo) }] : []),
-        ...(o.cuenta && fin2(o.queda) ? [{ k: "Al mes", a: d.cifras.queda ?? "—", b: conSignoInforme(o.queda) }] : []),
-        ...(o.cuenta && fin2(o.rindePct) ? [{ k: "Rinde al año", a: d.cifras.rinde ? d.cifras.rinde.replace(/ ?%$/, " %") : "—", b: pctInforme(o.rindePct).replace(/ ?%$/, " %") }] : []),
-        ...(o.veredicto ? [{ k: "Veredicto", a: d.veredicto ?? "—", b: o.veredicto }] : []),
-        ...(o.metro ? [] : [{ k: "Comuna", a: d.comuna ?? "—", b: o.comuna ?? "—" }]),
-      ].filter((f) => f.a !== "—" || f.b !== "—");
-      const cmp: TarjetaCmp = { titulo: CMP_COPY.titulo(nb), columnas: [CMP_COPY.este, col], filas };
-      return { estado: e, decision: decision(CMP_COPY.soloTarjeta, [], { opciones, cmp }), enlaces: puertasTarjeta(o) };
-    }
-    return { estado: e, decision: decision(respuestaTarjeta(o), [], { opciones }), enlaces: puertasTarjeta(o) };
-  }
   // A4 (parte 4b): lo que no está en los datos de ninguno de los dos (qué tan rápido se arrienda), dicho, con lo que sí compara.
   const sd = parSinDato(texto);
   if (sd !== false) return { estado: e, decision: decision(`${DUDA_COPY.parSinDato(sd)} ${DUDA_COPY.parOfrece}`, sugs()), enlaces: [] };

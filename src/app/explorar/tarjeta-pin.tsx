@@ -44,7 +44,6 @@ import { SIN_REGALO_COPY, VER_PLANES, type MotivoSinRegalo } from "@/lib/regalo-
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
-import { CMP_COPY, nombreFrenteA } from "@/lib/franco-conversa/depto/comparar";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -172,7 +171,7 @@ function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, numb
   return flujos;
 }
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30 }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -207,9 +206,6 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   /** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación de Franco abierta, «Ver este depto» e «Invertir con
    *  Franco» van lado a lado, cada una con lo que cuesta debajo, como en el chat. Es la nota de «Ver este depto»; null = la tarjeta de siempre. */
   notaVer?: string | null;
-  /** E (rediseño 08-dic-2026): llegó desde «Elegir otro en el mapa» de un depto. La única acción es «Comparar con el de …», que vuelve a
-   *  ese depto con la comparación hecha; null = la tarjeta de siempre. */
-  comparar?: { nombre: string; href: (avisoId: string) => string; /** El aviso del depto de origen (punto 5): su tarjeta no compara. */ propio?: string | null } | null;
   /** Lo que tapa abajo la barra de Franco en el teléfono (05-dic-2026, revisión visual): la tarjeta se apoya encima, con sus botones a la vista. */
   abajo?: number;
   /** El alto de la tarjeta en pantalla (26-nov-2026): en el teléfono, el mapa se corre para que el pin elegido quede arriba de la hoja. */
@@ -415,11 +411,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                   )}
                 </div>
               </div>
-              {comparar && comparar.propio === p.avisoId ? (
-                <p className="ex-nota-propio" data-explorar="es-tu-depto">{CMP_COPY.esTuDepto}</p>
-              ) : comparar ? (
-                <a className="ex-cta ex-cta-enlace" href={comparar.href(p.avisoId)} data-explorar="comparar">{CMP_COPY.compararConElDe(nombreFrenteA(comparar.nombre, { avisoId: p.avisoId, metro: metros.get(p.avisoId)?.nombre ?? null }, comparar.propio ?? null))}</a>
-              ) : dosPuertas ? (
+              {dosPuertas ? (
                 <div className="ex-puertas" data-explorar="puertas">
                   <div className="ex-puerta">
                     <button type="button" className="ex-cta" onClick={() => alAnalizar(p)} disabled={!sinCuenta && !!generando} {...(sinCuenta ? {} : botonOcupado(generando === p.avisoId))} data-explorar={sinCuenta ? "registrate" : "analizar"}>
@@ -447,8 +439,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                 </button>
               )}
               {error?.avisoId === p.avisoId && <p className="ex-error" role="alert">{error.texto}</p>}
-              {!comparar && invierte && !dosPuertas && enMis && yaEnMis}
-              {!comparar && invierte && !dosPuertas && !enMis && (
+              {invierte && !dosPuertas && enMis && yaEnMis}
+              {invierte && !dosPuertas && !enMis && (
                 <BotonInvierte avisoId={p.avisoId} origen="explorar" veredicto={esNegociado(p) ? "AJUSTA SUPUESTOS" : p.veredicto} inscrito={!!inscritos?.has(p.avisoId)} sinCuenta={sinCuenta} alTocar={() => alInvertir!(p)} etiqueta={etiquetaInvertir?.(p)} />
               )}
               </div>

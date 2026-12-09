@@ -39,7 +39,8 @@ export interface RespuestaConversar {
   /** Las sugerencias de preguntas bajo el último mensaje de Franco (sugerencias.ts): hasta tres. */
   sugerencias: string[];
   /** Franco dentro del depto (parte 1): los enlaces bajo el mensaje («Invertir con Franco», Mis deptos, el mapa). */
-  enlaces?: Array<{ tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }>;
+  enlaces?: Array<{ tipo: "invertir" | "publicacion" | "mis_deptos" | "mapa" | "otro" | "parecido"; texto: string; href: string; nota?: string;
+    /** Lámina 15b (tanda 0 del recorrido): la tarjeta de un parecido del mapa. */ tarjeta?: { avisoId: string; lugar: string; dato: string; rinde: string | null } }>;
 }
 
 /** Las tres salen como la tarjeta destacada: el estimado, el afinado del modo libre y el resultado del guion (que también es afinado). */

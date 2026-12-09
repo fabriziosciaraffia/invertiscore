@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // A QUÉ OTRO DEPTO SE REFIERE (Franco dentro del depto, parte 3, 06-dic-2026). Los candidatos son SOLO los deptos que la persona tiene
-// abiertos (sus informes de renta larga que salieron de un aviso y sus deptos de Mis deptos) y los del mapa que ya vio en ESTA conversación
-// (los ids del estado: los 3, las tarjetas abiertas, el depto abierto y los 3 de antes). Nunca el universo entero: el universo solo pone la
-// comuna de un id que ya está en la lista. El elegido se abre con datosDelDepto, que verifica el dueño: si no es suyo, solo su tarjeta.
+// con informe (sus informes de renta larga que salieron de un aviso y sus deptos de Mis deptos). Tanda 0 del recorrido (09-dic-2026): los
+// del mapa que vio en la conversación ya no cuentan: en el informe no se compara con un depto sin informe. Nunca el universo entero: el
+// universo solo pone la comuna y el metro de un id que ya está en la lista. El elegido se abre con datosDelDepto, que verifica el dueño.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Candidato } from "@/lib/asesoria/aporte";
@@ -14,7 +14,7 @@ import type { CandidatoOtro } from "./comparar";
 // PARTE 4 (07-dic-2026, A1): cada candidato trae para su botón la tipología, el precio, el metro (si su aviso está en el mapa, con su
 // coordenada) y la fecha en que lo abrió (el informe o la elección en Mis deptos), para ordenarlos del más reciente al más antiguo.
 
-export async function candidatosOtro(admin: SupabaseClient, userId: string | null, e: EstadoConversacion, universo: readonly Candidato[]): Promise<CandidatoOtro[]> {
+export async function candidatosOtro(admin: SupabaseClient, userId: string | null, _e: EstadoConversacion, universo: readonly Candidato[]): Promise<CandidatoOtro[]> {
   const out: CandidatoOtro[] = [];
   const vistos = new Set<string>();
   const pin = (id: string) => universo.find((c) => c.id === id) ?? null;
@@ -51,14 +51,6 @@ export async function candidatosOtro(admin: SupabaseClient, userId: string | nul
         precioUF: d?.precioUF ?? p?.precioUF ?? null, dormitorios: d?.dormitorios ?? p?.dormitorios ?? null, metro: metroDe(f.aviso_id), fecha, veredicto: d?.veredicto ?? (p ? "COMPRAR" : null) };
       if (i >= 0) out[i] = c; else { out.push(c); vistos.add(f.aviso_id); }
     }
-  }
-  const m = e.mirando;
-  const ids = [...m.tres, ...m.tarjetasAbiertas, ...(m.deptoAbierto ? [m.deptoAbierto] : []), ...(m.tresAntes?.ids ?? [])];
-  for (const id of ids) {
-    if (!/^[0-9a-f-]{36}$/i.test(id) || vistos.has(id)) continue;
-    vistos.add(id);
-    const p = pin(id);
-    out.push({ ref: { aviso: id }, avisoId: id, comuna: comunaDe(id), calle: null, abierto: false, precioUF: p?.precioUF ?? null, dormitorios: p?.dormitorios ?? null, metro: metroDe(id), veredicto: p ? "COMPRAR" : null });
   }
   return out.slice(0, 40);
 }

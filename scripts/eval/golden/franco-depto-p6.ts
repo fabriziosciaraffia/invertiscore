@@ -12,13 +12,9 @@
 import { readFileSync } from "node:fs";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
-import { deptoDelInforme, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
+import { deptoDelInforme } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
-import { pinFueraDelUniverso } from "../../../src/lib/franco-conversa/depto/datos-servidor";
-import { decidirEnDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
-import { armarRespuesta } from "../../../src/lib/franco-conversa/base/conversar";
-import { CMP_COPY, hrefElegirEnMapa, leerComparar } from "../../../src/lib/franco-conversa/depto/comparar";
 import { guardarTurno, lugarDeClave } from "../../../src/lib/franco-conversa/memoria/memoria-servidor";
 import { AVISO_ANALIZAR } from "../../../src/lib/guia/aviso-analizar";
 import { REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
@@ -51,81 +47,38 @@ export async function runFrancoDeptoP6(F: (m: string) => void): Promise<void> {
     if (regla(css, ".fr-informe-fotos")?.trim() !== "height: 220px;" || !/\.fr-informe-fotos img \{ object-fit: scale-down; \}/.test(css) || !/@media \(min-width: 768px\) \{ \.fr-informe-fotos \{ height: 300px; max-width: 450px; \} \}/.test(css)) F("19 · A1 · la foto del informe no tiene alto máximo o se estira más allá de su tamaño");
     if (!/<FotosDepto avisoId=\{avisoId\} n=\{fotos\} clase="fr-informe-fotos" \/>/.test(sinComentarios(leer("src/components/franco/RevisionInforme.tsx")))) F("19 · A1 · el informe no usa la foto contenida");
 
-    // A2 · la comparación con uno sin abrir: la columna con su metro; con cuenta, arriendo, al mes, rinde y veredicto; sin cuenta, solo el veredicto.
-    const t: TarjetaPublica = { tipo: "publica", clave: `aviso:${OTRO}`, comuna: "Providencia", dormitorios: 1, m2: 40, precioUF: 3001, metro: "Manuel Montt", veredicto: "COMPRAR" };
-    const tabla = (x: TarjetaPublica) => {
-      const ctx: CtxDepto = { depto: d0, motor: motor0, otro: { tipo: "uno", depto: { ...x, notaVer: "1 crédito", invertir: null } } };
-      const r = decidirEnDepto(nuevo(), { tipo: "dice", texto: "compáralo con el de Providencia" }, ctx);
-      const m = armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => "", puntoMuertoS: 40 }).mensajes.find((y) => y.tipo === "comparacion") as { columnas?: string[]; filas?: { k: string; b: string }[] } | undefined;
-      return { cols: m?.columnas ?? [], filas: m?.filas ?? [] };
-    };
-    const con = tabla({ ...t, cuenta: true, arriendo: 520_000, rindePct: 5.4, queda: 31_000 });
-    const ks = con.filas.map((f) => f.k);
-    if (con.cols[1] !== "Metro Manuel Montt" || con.cols.some((c) => /UF/.test(c))) F(`19 · A2 · la columna del otro no se titula con su metro (${con.cols.join(" | ")})`);
-    for (const k of ["Arriendo", "Al mes", "Rinde al año", "Veredicto"]) if (!ks.includes(k)) F(`19 · A2 · con cuenta, la tabla no suma «${k}» de la tarjeta (${ks.join(", ")})`);
-    // Aunque la tarjeta traiga las cifras, sin cuenta no salen (la tabla nunca muestra más que la tarjeta sin cuenta).
-    const sin = tabla({ ...t, cuenta: false, arriendo: 520_000, rindePct: 5.4, queda: 31_000 });
-    const ksSin = sin.filas.map((f) => f.k);
-    if (ksSin.some((k) => ["Arriendo", "Al mes", "Rinde al año"].includes(k)) || !ksSin.includes("Veredicto")) F(`19 · A2 · sin cuenta, la tabla muestra más que la tarjeta (${ksSin.join(", ")})`);
-    const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
-    if (!/const tarjeta = pinT \? \{ veredicto: "COMPRAR", \.\.\.\(user \? \{ arriendo: pinT\.arriendo, rindePct: capRatePct\(pinT\.arriendo, pinT\.precioUF, base\.uf\), queda: pinT\.flujo\[30\] \} : \{\}\) \}/.test(ruta)
-      || !/return \{ \.\.\.t, \.\.\.tarjeta, cuenta: !!user, metro,/.test(ruta)) F("19 · A2 · la ruta no arma lo de la tarjeta (cifras solo con cuenta, y el metro)");
-    // Fuera de los Comprar (un Ajustar o un No conviene elegido en el mapa) la tarjeta sale de la evaluación de la noche, no vacía
-    // (revisión de «Elegir otro en el mapa», 08-dic-2026: la tabla salía «El de ese» con «—»).
-    if (!/const fuera = pinT \? null : await pinFueraDelUniverso\(admin, aviso\)/.test(ruta) || !/\.\.\.\(user \? \{ arriendo: fuera\.arriendo, rindePct: capRatePct\(fuera\.arriendo, fuera\.precioUF, base\.uf\), queda: fuera\.flujo30 \} : \{\}\)/.test(ruta)) F("19 · A2 · un depto que no es Comprar, elegido en el mapa, se compara con la tabla vacía");
-    {
-      const filas: Record<string, unknown> = {
-        scraped_properties: { comuna: "Providencia", lat: -33.43, lng: -70.61, superficie_m2: 41.6, dormitorios: 1, titulo: "Depto" },
-        avisos_evaluados: { precio_uf: "3850.61", comuna: "Providencia", arriendo: { n: 24, monto: 620000 }, veredicto_20: "AJUSTA SUPUESTOS", flujo_20: -98093, veredicto_30: "COMPRAR", flujo_30: 5000 },
-      };
-      const q = (t: string) => { const o: Record<string, unknown> = {}; for (const m of ["select", "eq", "order", "limit"]) o[m] = () => o; o.maybeSingle = () => Promise.resolve({ data: filas[t] ?? null, error: null }); return o; };
-      const pf = await pinFueraDelUniverso({ from: q } as never, OTRO);
-      if (!pf || pf.veredicto !== "AJUSTA SUPUESTOS" || pf.flujo30 !== -98093 || pf.arriendo !== 620000 || pf.precioUF !== 3851 || pf.m2 !== 42 || pf.dormitorios !== 1 || pf.comuna !== "Providencia") F(`19 · A2 · la tarjeta de un depto que no es Comprar no es la del mapa (pie 20 %, 30 años): ${JSON.stringify(pf)}`);
-    }
-
-    // A3 · la foto del carrusel a todo el ancho y la etiqueta DENTRO de la foto (antes se montaba sobre el veredicto).
-    if (!/position: relative;/.test(regla(cssBarra, ".fd-tcar-img") ?? "") || !/\.fd-tcar-img img \{ display: block; width: 100%; height: 100%; object-fit: cover; \}/.test(cssBarra) || !/\.fd-tcar-img \.ex-img-etq \{ position: absolute;/.test(cssBarra)) F("19 · A3 · la foto del carrusel no va a todo el ancho o la etiqueta se monta afuera");
+    // ⚠ ACTA (tanda 0 del recorrido, 09-dic-2026): A2 (la tabla con un depto sin abrir, titulada con su metro y con las cifras del pin solo con
+    // cuenta), la tarjeta de un Ajustar o un No conviene elegido en el mapa (`pinFueraDelUniverso`, que leía la evaluación de la noche) y A3
+    // (la foto del carrusel) salen con la comparación contra un depto sin informe. La tabla queda solo entre dos informes (FRANCO-DEPTO §8.7)
+    // y la foto de los parecidos la vigila §14.
 
     // A4 · al llegar un bloque que no es texto (carrusel, tabla, simulación, puertas), el hilo baja hasta dejarlo a la vista.
     const bnt = barra.match(/export const BLOQUES_NO_TEXTO = '([^']*)'/)?.[1] ?? "";
-    for (const sel of ['[data-franco-sim="tarjeta"]', '[data-franco-cmp="tarjeta"]', '[data-franco-depto="carrusel"]', '[data-franco-depto="puertas"]']) if (!bnt.includes(sel)) F(`19 · A4 · el hilo no baja hasta ${sel}`);
+    for (const sel of ['[data-franco-sim="tarjeta"]', '[data-franco-cmp="tarjeta"]', '[data-franco-depto="parecidos"]']) if (!bnt.includes(sel)) F(`19 · A4 · el hilo no baja hasta ${sel}`);
     if (!/const t = Array\.from\(h\.querySelectorAll\(BLOQUES_NO_TEXTO\)\)\.pop\(\);/.test(barra) || !/mo\?\.observe\(h, \{ childList: true \}\);/.test(barra) || !/bajar\(\);\s*\}\);/.test(barra)) F("19 · A4 · un bloque que llega después del texto no hace bajar el hilo");
 
-    // A5 · un solo botón principal: con «Ver ese depto», ese en negro; «Invertir con Franco» y las opciones, de borde.
-    if (!/const conVerEse = enlacesVisibles\.some\(\(x\) => x\.tipo === "otro"\);/.test(barra) || !/className=\{e\.tipo === "otro" \|\| \(i === 0 && e\.tipo === "invertir" && !conVerEse\) \? "fd-enlace fd-enlace-principal" : "fd-enlace"\}/.test(barra)
-      || !/i === 0 && !conVerEse \? "fd-opcion fd-opcion-principal"/.test(barra)) F("19 · A5 · la comparación tiene más de un botón principal");
+    // A5 · un solo botón principal entre los enlaces: el primero de invertir, en negro; los demás, de borde. (Tanda 0: sin «Ver ese depto».)
+    if (!/className=\{i === 0 && e\.tipo === "invertir" \? "fd-enlace fd-enlace-principal" : "fd-enlace"\}/.test(barra) || /conVerEse/.test(barra)) F("19 · A5 · los enlaces de la barra tienen más de un botón principal");
   }
 
-  // ── §20 FRANCO TE LLEVA Y TE TRAE ──
+  // ── §20 UNA CONVERSACIÓN POR LUGAR ──
+  // ⚠ ACTA (tanda 0 del recorrido, 09-dic-2026): «Franco te lleva y te trae» (B6: el enlace al mapa con la conversación y la hora, el mapa
+  // que la abre seis horas, la frase «Elige uno…» y «Volver al de X») sale con el modo de elegir en el mapa. Queda lo que no dependía de él:
+  // las conversaciones son de quien pregunta, un depto guarda en la suya, la barra se aparta de la tarjeta del pin y cada lugar carga su hilo.
   {
-    // B6 · el enlace lleva la conversación del depto y la hora; el mapa la lee solo fresca (6 horas) y válida.
-    const ahora = Date.UTC(2026, 11, 8, 15, 0);
-    const h = hrefElegirEnMapa(`analisis:${ANALISIS}`, "Ñuñoa", `aviso:${AVISO}`, ahora);
-    const q = new URL(`https://x${h}`).searchParams;
-    if (q.get("comparar") !== `analisis:${ANALISIS}` || q.get("conv") !== `aviso:${AVISO}` || q.get("de") !== "Ñuñoa" || !q.get("t")) F(`20 · B6 · el enlace al mapa no lleva el depto, su conversación y la hora (${h})`);
-    if (hrefElegirEnMapa(`analisis:${ANALISIS}`, null, "x' or 1=1", ahora).includes("1%3D1")) F("20 · B6 · el enlace acepta una conversación que no es la clave de un depto");
-    const lee = (minutos: number, conv = `aviso:${AVISO}`) => leerComparar(q.get("comparar"), q.get("de"), conv, String(Math.floor(ahora / 60_000)), ahora + minutos * 60_000);
-    if (lee(10)?.conv !== `aviso:${AVISO}` || lee(5 * 60)?.conv !== `aviso:${AVISO}`) F("20 · B6 · recién llegado, el mapa no abre la conversación del depto");
-    if (lee(6 * 60 + 1)?.conv !== null || lee(6 * 60 + 1)?.clave !== `analisis:${ANALISIS}`) F("20 · B6 · pasadas 6 horas, el mapa sigue en la conversación del depto (debe abrir la suya y seguir comparando)");
-    if (lee(10, "mapa")?.conv !== null) F("20 · B6 · el mapa acepta como conversación algo que no es un depto");
     // El servidor: la clave elige entre las conversaciones de quien pregunta (filtro por cuenta o dispositivo); si no es suya, el mapa.
     const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
-    if (!/const lugarElegir = b\.depto === undefined && typeof b\.conv === "string" \? lugarDeClave\(b\.conv\) : null;/.test(ruta) || !/if \(lugarElegir && \(await convDe\(lugarElegir\)\)\) lugar = lugarElegir;/.test(ruta)) F("20 · B6 · lo que se pregunta en el mapa no se guarda en la conversación del depto (o se guarda sin verificar que sea suya)");
+    if (/lugarElegir|b\.conv\b/.test(ruta) || !/let lugar: Lugar = MAPA;/.test(ruta)) F("20 · el mapa todavía guarda en la conversación de un depto que mandó a elegir");
     const mem = sinComentarios(leer("src/lib/franco-conversa/memoria/memoria-servidor.ts"));
     const leerConv = mem.slice(mem.indexOf("export async function leerConversacion("), mem.indexOf("export async function leerUltimaDeQuien("));
     if (!/consulta = deQuien\(consulta, q\);/.test(leerConv) || !/c\.or\(`user_id\.eq\.\$\{q\.userId\},and\(user_id\.is\.null,dispositivo_hash\.eq\.\$\{q\.disp\}\)`\)/.test(mem) || !/c\.is\("user_id", null\)\.eq\("dispositivo_hash", q\.disp!\)/.test(mem)) F("20 · B6 · leer una conversación no filtra por la persona o el dispositivo (se podría abrir la de otro)");
     if (lugarDeClave(`aviso:${AVISO}`)?.origen !== "depto" || lugarDeClave("aviso:x") !== null || lugarDeClave(`otro:${AVISO}`) !== null) F("20 · B6 · lugarDeClave acepta una clave que no es de un depto");
-    // La hoja en el mapa: la frase y «Volver al de X»; las dos vueltas al depto.
     const conv = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
-    // ⚠ ACTA (09-dic-2026, pasada sobre a1815666, puntos 3 y 5): los dos textos salen de CMP_COPY («tu depto» si el nombre coincide) y «Volver
-    // al de X» va fijo en la cabecera de la hoja (FRANCO-DEPTO §22 · 3), no como botón del hilo.
-    if (!/frase: \(nombre: string\) => CMP_COPY\.eligiendo\(nombre\),/.test(conv) || !/volver: \(nombre: string\) => CMP_COPY\.volverAlDe\(nombre\),/.test(conv) || CMP_COPY.eligiendo("Av. Matta") !== "Elige uno para compararlo con el de Av. Matta." || CMP_COPY.volverAlDe("Av. Matta") !== "Volver al de Av. Matta") F("20 · B6 · la hoja en el mapa no dice «Elige uno para compararlo con el de X» y «Volver al de X»");
     const as = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
-    if (!/const volverDeElegir = \(\) => \{ const h = elegir \? hrefVuelta\(elegir\.clave\) : null; if \(h\) router\.push\(h\); \};/.test(as) || !/onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); alVolver\(\); \}\}/.test(as)) F("20 · B6 · «Volver al de X» no vuelve al depto");
 
-    // En el teléfono, con la tarjeta de un pin abierta la barra de Franco se aparta: tapaba «Comparar con el de …» (revisión visual a 390).
-    if (!/if \(!esPC && vista !== "chat"\) \{\s*if \(p\.tapado\) return <>\{pastillaFranco \|\| pastilla\}<\/>;/.test(as)) F("20 · B6 · en el teléfono la barra de Franco tapa la tarjeta del pin (y su «Comparar con el de …»)");
-    if (!/tapado=\{!!tarjeta\}/.test(sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")))) F("20 · B6 · el mapa no le avisa a Franco que hay una tarjeta abierta");
+    // En el teléfono, con la tarjeta de un pin abierta la barra de Franco se aparta: tapaba su acción (revisión visual a 390).
+    if (!/if \(!esPC && vista !== "chat"\) \{\s*if \(p\.tapado\) return <>\{pastillaFranco \|\| pastilla\}<\/>;/.test(as)) F("20 · en el teléfono la barra de Franco tapa la tarjeta del pin");
+    if (!/tapado=\{!!tarjeta\}/.test(sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")))) F("20 · el mapa no le avisa a Franco que hay una tarjeta abierta");
 
     // B7 · un depto, una conversación: el informe la abre por su aviso (como Mis deptos) y el servidor guarda en la clave del depto.
     const inf = sinComentarios(leer("src/app/analisis/[id]/informe-ltr.tsx"));

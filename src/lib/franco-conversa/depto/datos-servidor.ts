@@ -33,7 +33,6 @@ import { siguienteDelDepto } from "@/lib/invierte-v2/lo-que-sigue-servidor";
 import type { SiguienteFranco } from "./siguiente";
 import { sellarVerificado, type DeptoVerificado } from "./verificado";
 import type { Candidato } from "@/lib/asesoria/aporte";
-import { esEstudio } from "@/lib/avisos/estudio";
 
 /** Quién pregunta (lo pone la ruta desde la sesión, nunca el navegador). */
 export interface QuienPregunta { id: string; email?: string | null }
@@ -61,30 +60,6 @@ export async function deptosAbiertosDe(admin: SupabaseClient, userId: string | n
 /** Lo del pin del mapa: lo único que se dice de un depto que no es suyo. */
 export function tarjetaPublicaDe(clave: string, pin: Pick<Candidato, "comuna" | "dormitorios" | "m2" | "precioUF"> | null | undefined): TarjetaPublica {
   return { tipo: "publica", clave, comuna: pin?.comuna ?? null, dormitorios: pin?.dormitorios ?? null, m2: pin?.m2 ?? null, precioUF: pin?.precioUF ?? null };
-}
-
-/** EL PIN DE UN DEPTO QUE NO ES «COMPRAR» (08-dic-2026, revisión de «Elegir otro en el mapa»): el universo de la conversación son los
- *  Comprar, pero en el mapa toda tarjeta (Ajustar, No conviene) ofrece «Comparar con el de …», y sin su pin la tabla salía vacía
- *  («El de ese», con «—»). Lo mismo que muestra su tarjeta del mapa: la evaluación de la noche a pie 20 % y 30 años (`veredicto_20`,
- *  `flujo_20`, el arriendo estimado) y, del aviso, la comuna, los dormitorios, los m² y el punto (solo lectura). null si no está. */
-export interface PinFuera { comuna: string; dormitorios: number; m2: number | null; precioUF: number; lat: number | null; lng: number | null; arriendo: number | null; flujo30: number | null; veredicto: string | null }
-export async function pinFueraDelUniverso(admin: SupabaseClient, avisoId: string): Promise<PinFuera | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(avisoId)) return null;
-  const [{ data: sp }, { data: ae }] = await Promise.all([
-    admin.from("scraped_properties").select("comuna, lat, lng, superficie_m2, dormitorios, titulo").eq("id", avisoId).order("id").limit(1).maybeSingle(),
-    admin.from("avisos_evaluados").select("precio_uf, comuna, arriendo, veredicto_20, flujo_20").eq("aviso_id", avisoId).maybeSingle(),
-  ]);
-  const f = sp as { comuna: string | null; lat: number | null; lng: number | null; superficie_m2: number | null; dormitorios: number | null; titulo: string | null } | null;
-  const e = ae as { precio_uf: unknown; comuna: string | null; arriendo: { monto?: unknown } | null; veredicto_20: string | null; flujo_20: unknown } | null;
-  const precio = Number(e?.precio_uf);
-  const comuna = e?.comuna ?? f?.comuna ?? null;
-  if (!e || !comuna || !(precio > 0)) return null;
-  const num = (v: unknown) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
-  const m2 = num(f?.superficie_m2);
-  return {
-    comuna, dormitorios: f && esEstudio(f.dormitorios, f.titulo) ? 0 : Number(f?.dormitorios) || 0, m2: m2 && m2 > 0 ? Math.round(m2) : null,
-    precioUF: Math.round(precio), lat: num(f?.lat), lng: num(f?.lng), arriendo: num(e.arriendo?.monto), flujo30: num(e.flujo_20), veredicto: e.veredicto_20 ?? null,
-  };
 }
 
 /** DÓNDE QUEDA (A2, 06-dic-2026): la dirección como la muestra el informe (calle y número, sin el código postal ni la región que trae

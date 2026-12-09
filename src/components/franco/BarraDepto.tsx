@@ -10,8 +10,11 @@
 // tiene una acción fija abajo (los detalles desde Invierte), la barra va encima de ella. Lo fija el tier FRANCO-DEPTO.
 // PARTE 2 (simular): la tarjeta de antes y después (lámina 12b), los botones de Franco («Sí, cámbialo», «Era solo una prueba», «Simular
 // con …») y el campo guiado del monto (la renta o el pie: teclado numérico, puntos de miles, $ o UF; «abc» para escribir otra cosa).
-// PARTE 3: la tarjeta de la comparación, el botón «Seguir con este» (opciones `dep_`) y, cuando la respuesta trae una tarjeta (simulación o
-// comparación), la barra se abre sola: plegada, una tarjeta no cabe entera (pasada de Chrome, falla 3).
+// PARTE 3: la tarjeta de la comparación (entre dos deptos con informe) y, cuando la respuesta trae una tarjeta (simulación o comparación),
+// la barra se abre sola: plegada, una tarjeta no cabe entera (pasada de Chrome, falla 3).
+// EL RECORRIDO DE LA PÁGINA, TANDA 0 (09-dic-2026): sin carrusel con tabla, sin «Elegir otro en el mapa», sin las dos puertas de un depto
+// sin informe y sin «Seguir con este»: la barra no ofrece nada que lleve al mapa a elegir. Con un solo informe, los tres parecidos de la
+// lámina 15b (ParecidosInforme), cada uno con «Ver este depto».
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useConversacion, textoHasta, SIN_AUTOLLENADO, CONVERSA_COPY, MONTO_GUIADO, textoDelMonto, type RefDeptoBarra } from "@/app/explorar/asesoria/conversacion";
@@ -20,8 +23,7 @@ import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { TarjetaSimulacion } from "./TarjetaSimulacion";
 import { TarjetaComparacion } from "./TarjetaComparacion";
-import { CarruselComparar } from "./CarruselComparar";
-import { CMP_COPY } from "@/lib/franco-conversa/depto/comparar";
+import { ParecidosInforme } from "./ParecidosInforme";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { esBienvenida, fraseCirculo, puedeMostrarFrase, tipoSugerencia, FRASE_REGLAS, SELECTOR_SECCION, VISITA_VACIA, VOLVER_COPY, type InfoHojaDepto, type SeccionCirculo, type VisitaCirculo } from "@/lib/franco-conversa/depto/bienvenida";
 import "./barra-depto.css";
@@ -88,7 +90,7 @@ function leerVisita(depto: RefDeptoBarra): VisitaCirculo {
 function guardarVisita(depto: RefDeptoBarra, v: VisitaCirculo) { try { window.sessionStorage.setItem(claveVisita(depto), JSON.stringify(v)); } catch { /* sigue en memoria */ } }
 
 /** Lo que no es texto en el hilo (punto 4 de la pasada de Claude): al llegar, el hilo baja hasta dejarlo a la vista. */
-export const BLOQUES_NO_TEXTO = '[data-franco-sim="tarjeta"], [data-franco-cmp="tarjeta"], [data-franco-depto="carrusel"], [data-franco-depto="puertas"]';
+export const BLOQUES_NO_TEXTO = '[data-franco-sim="tarjeta"], [data-franco-cmp="tarjeta"], [data-franco-depto="parecidos"]';
 
 export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?: InfoHojaDepto; lugar?: string | null }) {
   const texto = useRef("");
@@ -120,15 +122,7 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
     if (!listo || saludo.current) return;
     saludo.current = true;
     desde.current = hiloAhora.current.reduce((mx, m) => Math.max(mx, m.id + 1), 0);
-    // E: de vuelta del mapa con uno elegido (`?comparar=<aviso>`, la tarjeta del pin): tras el saludo, la comparación queda preguntada (la
-    // tarjeta de la comparación abre la hoja sola). La dirección se limpia para que recargar no la repita.
-    const q = new URLSearchParams(window.location.search).get("comparar");
-    const cmp = q && /^[0-9a-f-]{36}$/i.test(q) ? q : null;
-    if (cmp) { const u = new URL(window.location.href); u.searchParams.delete("comparar"); window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash); }
-    void (async () => {
-      await enviar({ tipo: "en_depto" });
-      if (cmp) await enviar({ tipo: "dice", texto: CMP_COPY.conElDelMapa }, { comparar: cmp });
-    })();
+    void enviar({ tipo: "en_depto" });
   }, [listo, enviar]);
 
   // UNA TARJETA ABRE LA HOJA: si llega una simulación o una comparación nueva (después de montarse), la hoja se abre sola.
@@ -270,7 +264,7 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
 
   // El hilo se queda abajo mientras la respuesta crece; si la última respuesta trae una tarjeta que no cabe entera, el hilo se para en
   // su borde de arriba y el resto se lee bajando dentro del hilo. PASADA DE CLAUDE (08-dic-2026, punto 4): lo mismo con todo bloque que no
-  // es texto —el carrusel, la tabla, las puertas—, también cuando aparece después del texto (el carrusel llega al terminar de escribirse
+  // es texto —los tres parecidos, la tabla—, también cuando aparece después del texto (los parecidos llegan al terminar de escribirse
   // la frase, y sus fotos cargan después): un MutationObserver vuelve a mirar cada vez que el hilo suma algo.
   useEffect(() => {
     const h = hilo.current;
@@ -324,16 +318,9 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
   const hiloVisible = cv.hilo.filter((m, i) => !(esBienvenidaM(m) && esBienvenidaM(cv.hilo[i + 1])));
   const opciones = cv.revelando ? [] : cv.opciones.filter((o) => o.id.startsWith("sim_") || o.id.startsWith("dep_"));
   const eleccion = opciones.length > 0 && opciones.every((o) => o.id.startsWith("dep_cmp_"));
-  // E: la elección de con cuál comparar va en un carrusel de tarjetas; «Elegir otro en el mapa» va al final del carrusel, no arriba.
-  const tarjetasCmp = eleccion ? opciones.filter((o) => o.tarjeta) : [];
-  const carrusel = tarjetasCmp.length > 0;
-  const enlaceMapa = carrusel ? enlaces.find((e) => e.tipo === "mapa" && e.texto === CMP_COPY.elegirMapa) ?? null : null;
-  const enlacesVisibles = enlaceMapa ? enlaces.filter((e) => e !== enlaceMapa) : enlaces;
-  // Lámina 13e: un depto sin abrir trae «Ver ese depto» e «Invertir con Franco» juntos (responder.ts › puertasTarjeta).
-  const dosPuertas = enlacesVisibles.length === 2 && enlacesVisibles[0].tipo === "otro" && enlacesVisibles[1].tipo === "invertir";
-  // UN SOLO BOTÓN PRINCIPAL EN LA COMPARACIÓN (pasada de Claude, 08-dic-2026, punto 5): «Ver ese depto» en negro; «Invertir con Franco» y
-  // «Seguir con este», de borde.
-  const conVerEse = enlacesVisibles.some((x) => x.tipo === "otro");
+  // Lámina 15b: los parecidos van en sus tarjetas; los demás enlaces, como siempre.
+  const parecidos = enlaces.filter((e) => e.tipo === "parecido" && e.tarjeta);
+  const enlacesVisibles = enlaces.filter((e) => e.tipo !== "parecido");
   const campoMonto: ClaveDato | null = !cv.revelando && cv.campo && MONTO_GUIADO[cv.campo] ? cv.campo : null;
 
   return (
@@ -380,33 +367,20 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
           return <p key={m.id} className="fd-franco" data-franco-depto="franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>;
         })}
         {cv.puntos && <p className="fd-puntos" role="status" aria-label={CONVERSA_COPY.escribiendo} data-franco-depto="escribiendo"><i /><i /><i /></p>}
-        {dosPuertas ? (
-          // LAS DOS PUERTAS DE UN DEPTO SIN ABRIR (lámina 13e): lado a lado, «Ver ese depto» lleno y «Invertir con Franco» con borde, cada una
-          // con su rótulo debajo (lo que cuesta abrirlo; sin costo, firmas la orden).
-          <div className="fd-puertas" data-franco-depto="puertas">
-            {enlacesVisibles.map((e) => (
-              <div key={e.tipo} className="fd-puerta">
-                <a href={e.href} className={e.tipo === "otro" ? "fd-puerta-boton fd-puerta-llena" : "fd-puerta-boton"} data-franco-depto={`enlace-${e.tipo}`}>{e.texto}</a>
-                {e.nota && <small data-franco-depto={`rotulo-${e.tipo}`}>{e.nota}</small>}
-              </div>
-            ))}
-          </div>
-        ) : enlacesVisibles.length > 0 && (
+        {enlacesVisibles.length > 0 && (
           <div className="fd-enlaces" data-franco-depto="enlaces">
             {enlacesVisibles.map((e, i) => (
-              <a key={e.tipo} href={e.href} className={e.tipo === "otro" || (i === 0 && e.tipo === "invertir" && !conVerEse) ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}>
+              <a key={e.tipo} href={e.href} className={i === 0 && e.tipo === "invertir" ? "fd-enlace fd-enlace-principal" : "fd-enlace"} data-franco-depto={`enlace-${e.tipo}`}>
                 <span>{e.texto}</span>{e.nota && <small>{e.nota}</small>}
               </a>
             ))}
           </div>
         )}
-        {carrusel && (
-          <CarruselComparar opciones={tarjetasCmp} otro={opciones.find((o) => !o.tarjeta) ?? null} mapa={enlaceMapa} enviando={cv.enviando} alElegir={(id) => void cv.enviar({ tipo: "toca", id })} />
-        )}
-        {opciones.length > 0 && !carrusel && (
+        {parecidos.length > 0 && <ParecidosInforme enlaces={parecidos} />}
+        {opciones.length > 0 && (
           <div className="fd-opciones" data-franco-depto="opciones" data-eleccion={eleccion ? "1" : undefined}>
             {opciones.map((o, i) => (
-              <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 && !conVerEse ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
+              <button key={o.id} type="button" className={eleccion ? "fd-opcion fd-eleccion" : i === 0 ? "fd-opcion fd-opcion-principal" : "fd-opcion"} disabled={cv.enviando} onClick={() => void cv.enviar({ tipo: "toca", id: o.id })} data-franco-depto={`opcion-${o.id}`}>{o.texto}</button>
             ))}
           </div>
         )}

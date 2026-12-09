@@ -22,7 +22,8 @@ export const BIENVENIDA_COPY = {
     noAvanza: "Este depto no avanzó.",
     enMisDeptos: "Este depto ya está en Mis deptos.",
   },
-  comparar: "Compáralo con parecidos",
+  /** Lámina 15b (tanda 0 del recorrido, 09-dic-2026): el chip dice «Compáralo con otro». */
+  comparar: "Compáralo con otro",
 } as const;
 
 export type TipoSugerencia = "EXPLICAR" | "SIMULAR" | "COMPARAR";
@@ -30,7 +31,7 @@ export type TipoSugerencia = "EXPLICAR" | "SIMULAR" | "COMPARAR";
 /** La etiqueta de una sugerencia de la bienvenida. */
 export function tipoSugerencia(s: string): TipoSugerencia {
   const t = s.toLowerCase();
-  if (/compar|parecid/.test(t)) return "COMPARAR";
+  if (/comp[aá]r|parecid/.test(t)) return "COMPARAR";
   if (/\b(y si|pongo|probamos|simula)\b|más pie|otro pie|plazo|tasa/.test(t)) return "SIMULAR";
   return "EXPLICAR";
 }
@@ -62,7 +63,7 @@ export function fraseCirculo(s: SeccionCirculo, veredicto: string | null): { fra
     return { frase: `¿Te explico por qué dice ${nombreVeredicto(veredicto)}?`, pregunta: `¿Por qué dice ${veredicto}?` };
   }
   if (s === "flujo") return { frase: "¿Probamos con otro pie o plazo?", pregunta: "¿Y si pongo más pie?" };
-  return { frase: "¿Lo comparo con parecidos?", pregunta: BIENVENIDA_COPY.comparar };
+  return { frase: "¿Lo comparo con otro?", pregunta: BIENVENIDA_COPY.comparar };
 }
 
 /** LAS REGLAS DE LA FRASE (archivo aprobado): como máximo dos veces por visita; nunca mientras escribe o hace scroll rápido; nunca más

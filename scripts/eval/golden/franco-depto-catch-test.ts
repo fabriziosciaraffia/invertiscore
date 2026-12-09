@@ -28,7 +28,7 @@ import { CuatroCifras } from "../../../src/components/invierte-v2/CuatroCifras";
 import { deptoDelInforme, deptoDeMisDeptos, refDeptoValida, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { BIENVENIDA_COPY, tipoSugerencia } from "../../../src/lib/franco-conversa/depto/bienvenida";
 import { EXPLICAR_COPY } from "../../../src/lib/franco-conversa/depto/explicar";
-import { decidirEnDepto, sugerenciasDepto, bienvenidaDepto, sugerenciasBienvenida, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, dichosDe, pieQueFalta, RIESGO_NADA, TODO_DICHO, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sugerenciasDepto, bienvenidaDepto, sugerenciasBienvenida, SIN_MOTOR_COMPLETO, SUGERENCIA_PIE, ALCANZA_COPY, DONDE_Y_PUNTAJE, dichosDe, pieQueFalta, RIESGO_NADA, SIN_DEPTO, TODO_DICHO, temaDepto, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
@@ -103,9 +103,9 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       // simular, y la segunda sugerencia es lo que queda al mes; nunca «¿Y si pongo más pie?».
       if (t0.texto !== BIENVENIDA_COPY.abiertoSinSimular) F(`1 · [${s.key}] la bienvenida sin motor no es «${BIENVENIDA_COPY.abiertoSinSimular}» («${t0.texto}»)`);
       if (bienvenidaDepto(d, true) !== "Puedo explicarte este informe, simular cambios en el pie, el plazo o el precio, y compararlo con otros deptos.") F(`1 · [${s.key}] la bienvenida de quien abrió el informe no es la del archivo («${bienvenidaDepto(d, true)}»)`);
-      const tres = [`¿Por qué dice ${d.veredicto}?`, "¿Cuánto me queda al mes?", "Compáralo con parecidos"];
+      const tres = [`¿Por qué dice ${d.veredicto}?`, "¿Cuánto me queda al mes?", "Compáralo con otro"];
       if (JSON.stringify(t0.sugerencias) !== JSON.stringify(tres) || t0.sugerencias.includes(SUGERENCIA_PIE)) F(`1 · [${s.key}] las sugerencias de la bienvenida sin motor no son una de cada tipo (${t0.sugerencias.join(" · ")})`);
-      if (JSON.stringify(sugerenciasBienvenida(d, true)) !== JSON.stringify([`¿Por qué dice ${d.veredicto}?`, SUGERENCIA_PIE, "Compáralo con parecidos"])) F(`1 · [${s.key}] las sugerencias de la bienvenida con motor no son las del archivo`);
+      if (JSON.stringify(sugerenciasBienvenida(d, true)) !== JSON.stringify([`¿Por qué dice ${d.veredicto}?`, SUGERENCIA_PIE, "Compáralo con otro"])) F(`1 · [${s.key}] las sugerencias de la bienvenida con motor no son las del archivo`);
       if (JSON.stringify(sugerenciasBienvenida(d, true).map(tipoSugerencia)) !== JSON.stringify(["EXPLICAR", "SIMULAR", "COMPARAR"])) F(`1 · [${s.key}] las etiquetas de la bienvenida no son EXPLICAR, SIMULAR y COMPARAR`);
       // Parte 4 (07-dic-2026): se suma «¿A qué precio conviene ofertar?», tercera; la del veredicto pasa a cuarta.
       if (sugerenciasDepto(d).length !== 4 || sugerenciasDepto(d)[2] !== "¿A qué precio conviene ofertar?" || !sugerenciasDepto(d)[3].includes(String(d.veredicto))) F(`1 · [${s.key}] las sugerencias no llevan ofertar tercera y el veredicto cuarta`);
@@ -278,7 +278,9 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
         if (hay) F(`2 · la respuesta sobre un depto ajeno trae el centinela «${hay}»`);
       }
       const t = turno(estadoInicial({ cuenta: true }), d, "¿Cuánto vale?");
-      if (!t.texto.startsWith("De ese todavía no tienes el informe, así que te muestro lo que se ve en el mapa") || !t.texto.includes("UF 3.100")) F(`2 · la tarjeta pública no dice lo del pin («${t.texto}»)`);
+      // Tanda 0 del recorrido (acta, 09-dic-2026): la barra ya no muestra la tarjeta del pin de un depto ajeno («De ese todavía no tienes el
+      // informe…»); dice que no lo encuentra. Lo que se vigila sigue igual: ni una cifra del otro.
+      if (t.texto !== SIN_DEPTO || t.texto.includes("UF 3.100")) F(`2 · un depto ajeno no responde que no lo encuentra («${t.texto}»)`);
     }
     // La segunda puerta de Mis deptos: el aviso está entre lo abierto de la persona (un análisis suyo salió de él), pero el depto
     // elegido en Mis deptos es de OTRA persona. Tiene que salir la tarjeta, nunca los datos del otro.
@@ -406,8 +408,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     if (!/SELECTOR_AVISO_COOKIES = '\[data-cookies="aviso"\]'/.test(barra) || !/setAbajo\(a \+ \(cookies\?\.offsetHeight \?\? 0\)\)/.test(barra)) F("6 · la barra queda debajo del aviso de cookies (lo tapa el aviso)");
     for (const [sel, re] of [[".fd-sugerencia", /\.fd-sugerencia \{[^}]*min-height: 44px/], [".fd-volver", /\.fd-volver \{[^}]*min-height: 44px/], [".fd-frase", /\.fd-frase \{[^}]*min-height: 44px/], [".fd-fab", /^\.fd-fab \{[^}]*width: 60px; height: 60px;/m], [".fd-enviar", /\.fd-enviar \{[^}]*height: 48px/], [".fd-campo", /\.fd-campo \{[^}]*height: 48px/], [".fd-enlace", /\.fd-enlace \{[^}]*min-height: 44px/]] as const) if (!re.test(css)) F(`6 · ${sel} mide menos de 44 px`);
     if (/font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("6 · la barra usa otra letra que Inter");
-    // ⚠ ACTA (08-dic-2026, punto 6): tampoco corre mientras se elige en el mapa para comparar (la conversación es la del depto).
-    if (!/claveDepto \|\| eligiendoSi\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto (o mientras se elige para comparar)");
+    // (Tanda 0 del recorrido, 09-dic-2026: ya no hay modo de elegir en el mapa, así que la condición vuelve a ser solo el depto.)
+    if (!/enviando \|\| !gRef\.current\.estado \|\| claveDepto\) return;/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("6 · el reloj quieto corre dentro del depto");
   } catch (err) {
     F(`EXCEPCIÓN: ${(err as Error).stack?.slice(0, 400)}`);
   }

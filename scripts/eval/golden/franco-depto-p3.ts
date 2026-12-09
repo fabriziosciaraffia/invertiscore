@@ -20,13 +20,13 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, deptoDeMisDeptos, deptoDeMisDeptosConInforme, type DeptoAbierto, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { BIENVENIDA_COPY } from "../../../src/lib/franco-conversa/depto/bienvenida";
-import { decidirEnDepto, sugerenciasDepto, SIN_MOTOR_COMPLETO, SOLO_TARJETA, SUGERENCIA_MES, SUGERENCIA_PIE, OPC_SEGUIR, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { decidirEnDepto, sugerenciasDepto, SIN_MOTOR_COMPLETO, SUGERENCIA_MES, SUGERENCIA_PIE, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
 import { datosDelDepto } from "../../../src/lib/franco-conversa/depto/datos-servidor";
 import { sellarVerificado, esVerificado, DeptoSinVerificar } from "../../../src/lib/franco-conversa/depto/verificado";
 import { variableDudaDepto, controlesDudaDepto, cifrasFuera, sensibilidadDe, REGLAS_DUDA_DEPTO, DUDA_DEPTO_SIN_RESPUESTA } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
-import { CMP_COPY, elegirOtro, resolverOtro, nombraOtro, pideJuicio, tarjetaComparacion, type CandidatoOtro } from "../../../src/lib/franco-conversa/depto/comparar";
+import { CMP_COPY, elegirOtro, nombraOtro, pideJuicio, tarjetaComparacion, type CandidatoOtro } from "../../../src/lib/franco-conversa/depto/comparar";
 import { fraseSiguiente, SIGUIENTE_COPY, type SiguienteFranco } from "../../../src/lib/franco-conversa/depto/siguiente";
 import { loQueSigue, type Etapa } from "../../../src/lib/invierte-v2/depto-flujo";
 import { cifrasConInforme } from "../../../src/lib/invierte-v2/informe-del-depto-servidor";
@@ -276,21 +276,18 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     const mio = sellarVerificado(informe(0));
     const otroAb = sellarVerificado(informe(1, { avisoId: AVISO_B, comuna: "Providencia", lugar: "Providencia" }));
     const tarjeta: TarjetaPublica = { tipo: "publica", clave: `aviso:${AVISO_AJENO}`, comuna: "Providencia", dormitorios: 2, m2: 55, precioUF: 3100 };
-    // Solo su tarjeta, con «Ver ese depto» y «Seguir con este».
+    // TANDA 0 DEL RECORRIDO (acta, 09-dic-2026): la barra ya no compara con un depto sin informe ni muestra su tarjeta con «Ver ese depto» y
+    // «Seguir con este» (sección A de la fase 0: lo del mapa se compara en el mapa, lámina 14a). Un otro sin informe no abre nada: Franco
+    // dice que para comparar con detalle hace falta el informe de otro depto, sin cifras del otro ni enlaces al mapa.
     const t = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "uno", depto: tarjeta } }, { dice: "¿y el de Providencia?" });
-    if (!t.texto.startsWith(SOLO_TARJETA) || t.texto !== `${SOLO_TARJETA}: UF 3.100, 2D, 55 m², Providencia.`) F(`8.7 · otro depto no abierto no dice solo su tarjeta («${t.texto}»)`);
-    if (t.enlaces.length !== 1 || t.enlaces[0].texto !== "Ver ese depto" || t.enlaces[0].href !== `/explorar?a=${AVISO_AJENO}`) F(`8.7 · otro depto no abierto no da «Ver ese depto» (${JSON.stringify(t.enlaces)})`);
-    if (t.opciones.length !== 1 || t.opciones[0].id !== OPC_SEGUIR.id || t.opciones[0].texto !== "Seguir con este") F(`8.7 · otro depto no abierto no da «Seguir con este» (${JSON.stringify(t.opciones)})`);
-    const ts = turno(t.e, { depto: mio, motor: motor0 }, { toca: OPC_SEGUIR.id });
-    if (ts.texto !== CMP_COPY.seguimos || !ts.sugerencias.length) F(`8.7 · «Seguir con este» no vuelve al depto con sus sugerencias («${ts.texto}»)`);
-    // Comparar con uno no abierto: la tarjeta, lo que dice el archivo aprobado (rediseño E, 08-dic-2026) y su puerta.
+    if (t.texto !== CMP_COPY.sinOtro || t.mensajes.some((m) => m.tipo === "comparacion") || t.enlaces.length || /UF 3\.100/.test(t.texto)) F(`8.7 · otro depto sin informe no dice que hace falta su informe, o muestra su tarjeta («${t.texto}», ${JSON.stringify(t.enlaces)})`);
     const tc = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "uno", depto: tarjeta } }, { dice: "compáralo con el de Providencia" });
-    const mc = tc.mensajes.find((m) => m.tipo === "comparacion");
-    if (!mc || mc.tipo !== "comparacion" || tc.texto !== CMP_COPY.soloTarjeta || !tc.enlaces.some((x) => x.texto === CMP_COPY.verEse) || mc.filas.some((f) => /Arriendo|Al mes|Rinde|Veredicto/.test(f.k))) F(`8.7 · comparar con uno no abierto no usa solo su tarjeta y no lo dice («${tc.texto}»)`);
-    // Lo de este depto que su pantalla también dice (dormitorios y superficie) va en su columna, no un «—».
-    const sd = seed(0).input as AnalisisInput;
-    const fd = mc?.tipo === "comparacion" ? mc.filas.find((f) => f.k === "Dormitorios") : undefined, fm = mc?.tipo === "comparacion" ? mc.filas.find((f) => f.k === "Superficie") : undefined;
-    if (!fd || fd.a !== (sd.dormitorios <= 0 ? "estudio" : `${sd.dormitorios}D`) || !fm || fm.a !== `${Math.round(sd.superficie).toLocaleString("es-CL")} m²`) F(`8.7 · comparar con una tarjeta deja vacíos los dormitorios o la superficie de este depto (${JSON.stringify([fd, fm])})`);
+    if (tc.mensajes.some((m) => m.tipo === "comparacion") || tc.texto !== CMP_COPY.sinOtro) F(`8.7 · comparar con uno sin informe todavía arma la tabla («${tc.texto}»)`);
+    const otroAb1 = sellarVerificado(informe(1, { avisoId: AVISO_B, comuna: "Providencia", lugar: "Providencia" }));
+    const t1 = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "uno", depto: otroAb1 } }, { dice: "compáralo con el de Providencia" });
+    const mc = t1.mensajes.find((m) => m.tipo === "comparacion");
+    // ⚠ ACTA (tanda 0): «lo de este depto que su pantalla también dice va en su columna» vigilaba la tabla contra una tarjeta, que sale.
+    void mc;
     // Comparar entre abiertos: las mismas cifras de cada pantalla, lado a lado, por código y sin modelo.
     const tab = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "uno", depto: otroAb } }, { dice: "compáralo con el de Providencia" });
     const m = tab.mensajes.find((x) => x.tipo === "comparacion");
@@ -313,13 +310,13 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     // A cuál se refiere: entre sus abiertos y los del mapa que vio; nunca el que tiene abierto.
     const cands: CandidatoOtro[] = [
       { ref: { aviso: AVISO_B }, avisoId: AVISO_B, comuna: "Providencia", calle: null, abierto: true },
-      { ref: { aviso: AVISO_AJENO }, avisoId: AVISO_AJENO, comuna: "La Florida", calle: null, abierto: false },
+      { ref: { aviso: AVISO_AJENO }, avisoId: AVISO_AJENO, comuna: "La Florida", calle: null, abierto: true },
       { ref: { analisis: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee" }, avisoId: AVISO, comuna: "Ñuñoa", calle: null, abierto: true },
       // El MISMO aviso por la otra puerta (Mis deptos): otra clave, mismo aviso. Tampoco es «el otro».
       { ref: { aviso: AVISO }, avisoId: AVISO, comuna: "Ñuñoa", calle: null, abierto: true },
     ];
     const act = { avisoId: AVISO, clave: mio.clave };
-    const r1 = resolverOtro("¿y el de Providencia?", act, cands), r2 = resolverOtro("¿y el de La Florida?", act, cands), r3 = resolverOtro("compáralo con el otro", act, cands), r4 = resolverOtro("¿y el de Ñuñoa?", act, cands);
+    const r1 = elegirOtro("¿y el de Providencia?", act, cands), r2 = elegirOtro("¿y el de La Florida?", act, cands), r3 = elegirOtro("compáralo con el de Providencia", act, cands), r4 = elegirOtro("¿y el de Ñuñoa?", act, cands);
     if (r1.tipo !== "uno" || r1.c.avisoId !== AVISO_B || r2.tipo !== "uno" || r2.c.avisoId !== AVISO_AJENO || r3.tipo !== "uno" || r3.c.avisoId !== AVISO_B || (r4.tipo === "uno" && r4.c.avisoId === AVISO)) F(`8.7 · a cuál se refiere no sale bien (${[r1, r2, r3, r4].map((x) => x.tipo === "uno" ? x.c.comuna : x.tipo).join(", ")})`);
     // Parte 4 (A1): con varios, botones (los de §9.1 en franco-depto-p4.ts), nunca la lista en texto.
     const tv = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "botones", texto: CMP_COPY.cual, otro: false, opciones: [{ clave: `aviso:${AVISO_B}`, texto: "Providencia · 2D · UF 3.100" }, { clave: `aviso:${AVISO_AJENO}`, texto: "La Florida · 1D · UF 2.000" }] } }, { dice: "compáralo con el otro" });
@@ -329,9 +326,10 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     const rp = elegirOtro("el de Estación Central de UF 1.250", act, mismos);
     if (rp.tipo !== "uno" || rp.c.precioUF !== 1250) F(`8.7 · «el de … de UF 1.250» no elige ese (${rp.tipo})`);
     const tn = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "ninguno" } }, { dice: "compáralo con otro" });
-    if (tn.texto !== CMP_COPY.sinOtro || tn.enlaces[0]?.tipo !== "mapa") F(`8.7 · sin otro abierto, comparar no da la salida al mapa («${tn.texto}»)`);
+    // ⚠ ACTA (tanda 0): sin otro informe ni parecidos, ya no ofrece elegir en el mapa: lo dice, sin enlaces.
+    if (tn.texto !== CMP_COPY.sinOtro || tn.enlaces.length) F(`8.7 · sin otro informe, comparar no lo dice o lleva al mapa («${tn.texto}», ${JSON.stringify(tn.enlaces)})`);
     const os = leer("src/lib/franco-conversa/depto/otro-servidor.ts");
-    if (/\.from\("(scraped_properties|avisos_evaluados)"\)/.test(os) || !/const ids = \[\.\.\.m\.tres, \.\.\.m\.tarjetasAbiertas,/.test(os) || /for \(const c of universo\)|universo\.(map|filter|slice)\(/.test(os)) F("8.7 · los candidatos del otro depto salen del universo (no de lo abierto y lo visto)");
+    if (/\.from\("(scraped_properties|avisos_evaluados)"\)/.test(os) || /e\.mirando|abierto: false/.test(os) || !/from\("guia_analisis"\)|from\("analisis"\)/.test(os) || /for \(const c of universo\)|universo\.(map|filter|slice)\(/.test(os)) F("8.7 · los candidatos del otro depto salen del universo (no de lo abierto y lo visto)");
   }
 
   // ── §8.8 LOS CONTROLES DE LA DUDA ──

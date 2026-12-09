@@ -22,18 +22,15 @@ import { huellaPerfil, perfilDeConversacion } from "@/lib/franco-conversa/base/p
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
-import { pinFueraDelUniverso, datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
-import { claveSaludo, conBotonDelMapa, decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
+import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
+import { claveSaludo, decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 import { perfilTope } from "@/lib/franco-conversa/base/decidir";
 import { getAvailableCredits } from "@/lib/credits-grant";
-import { accesoInvierteV2 } from "@/lib/invierte-v2/acceso-servidor";
-import { urlContacto } from "@/lib/invierte-v2/destino";
 import { notaVer } from "@/lib/franco-conversa/base/puertas";
-import type { TarjetaPublica } from "@/lib/franco-conversa/depto/depto-abierto";
-import { avisoDeTarjeta, CMP_COPY, elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, pideParecidos, refiereAlPar, tarjetaCarrusel, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
+import { elegirOtro, etiquetaOtro, nombraOtro, parecidosDelMapa, pideParecidos, refiereAlPar, tarjetaParecido, type CandidatoOtro } from "@/lib/franco-conversa/depto/comparar";
 import { candidatosOtro } from "@/lib/franco-conversa/depto/otro-servidor";
 import { metroCercano } from "@/lib/explorar/lugar";
 import { capRatePct } from "@/lib/explorar/explorar";
@@ -81,7 +78,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown; comparar?: unknown; conv?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -98,14 +95,12 @@ export async function POST(request: Request) {
   // (memoria/recuerdo.ts › filasDelTurno). En un depto, si volvió después de 6 horas, el recuerdo de ese depto llega a la bienvenida.
   const quien: Quien = { userId: user?.id ?? null, disp: huella.dispositivo };
   // FRANCO TE LLEVA Y TE TRAE (08-dic-2026): cada lugar tiene su conversación —el mapa la suya, cada depto la suya—. El turno se guarda en
-  // la del lugar: un depto abierto y verificado (abajo), o el mapa; y, en el mapa, la del depto que mandó a elegir otro (`conv`, la clave
-  // del depto), solo si esa conversación ya es de quien pregunta: la clave elige entre las suyas, nunca abre la de otro.
+  // la del lugar: un depto abierto y verificado (abajo), o el mapa. (Tanda 0 del recorrido: ya no hay modo de elegir en el mapa, así que
+  // el mapa siempre guarda en la suya.)
   const convs = new Map<string, Promise<ConversacionGuardada | null>>();
   const convDe = (l: Lugar) => { const k = l.origen === "mapa" ? "mapa" : `${l.tipo}:${l.id}`; let x = convs.get(k); if (!x) { x = leerConversacion(admin, quien, l); convs.set(k, x); } return x; };
   let lugar: Lugar = MAPA;
-  const lugarElegir = b.depto === undefined && typeof b.conv === "string" ? lugarDeClave(b.conv) : null;
-  void convDe(lugarElegir ?? MAPA);
-  if (lugarElegir && (await convDe(lugarElegir))) lugar = lugarElegir;
+  void convDe(MAPA);
   const esPruebaP: Promise<boolean> = user ? Promise.resolve(supabase.rpc("es_test_account")).then((x) => x.data === true, () => false) : Promise.resolve(false);
   let costoTurno = 0, conModelo = false;
   const anotar = (f: Parameters<typeof anotarPregunta>[1]) => { costoTurno += Number(f.costo_usd ?? 0) || 0; if (f.paso === "conversar") conModelo = true; return anotarPregunta(admin, f); };
@@ -154,39 +149,14 @@ export async function POST(request: Request) {
       const vacia = { partes: ev.tipo === "dice" ? [{ p: "depto" as const, d: { texto: SIN_DEPTO } }] : [], opciones: [], acciones: [], campo: null, nada: ev.tipo !== "dice", modelo: false, clasificacion: null, sugerencias: [] };
       return listo({ ...armarRespuesta({ estado, decision: vacia, duda: () => "", puntoMuertoS: base.puntoMuertoS }), enlaces: [] } satisfies RespuestaConversar);
     }
-    // LAS DOS PUERTAS DE UN DEPTO SIN ABRIR (lámina 13e, 08-dic-2026): «Ver ese depto» con lo que cuesta abrirlo (lo que le queda) e
-    // «Invertir con Franco» si lo puede firmar: con acceso al flujo nuevo, un depto del mapa (el universo son usados que convienen) y que
-    // no esté ya en sus deptos. Sin eso, solo «Ver ese depto».
-    const puertasDe = async (t: TarjetaPublica): Promise<TarjetaPublica> => {
-      const aviso = avisoDeTarjeta(t);
-      if (!aviso) return t;
-      const enMapa = base.universo.some((c) => c.id === aviso);
-      const [creditos, conAcceso, yaEn] = await Promise.all([
-        user ? getAvailableCredits(user.id, admin).catch(() => null) : Promise.resolve(null),
-        user && enMapa ? accesoInvierteV2({ id: user.id, email: user.email ?? null }).catch(() => false) : Promise.resolve(false),
-        user ? Promise.resolve(admin.from("inv_deptos").select("aviso_id").eq("user_id", user.id).eq("aviso_id", aviso).eq("estado", "elegido").limit(1)).then((x) => (x.data ?? []).length > 0, () => false) : Promise.resolve(false),
-      ]);
-      // Lo que muestra su tarjeta del mapa (punto 2 de la pasada de Claude): el universo son los Comprar a 30 años, con su arriendo y su
-      // flujo a 30 (el plazo del mapa). Con cuenta, las cifras; sin cuenta, solo el veredicto. Nunca más que la tarjeta.
-      const pinT = base.universo.find((c) => c.id === aviso) ?? null;
-      // Fuera de los Comprar (un Ajustar o un No conviene elegido en el mapa): lo de su tarjeta, de la evaluación de la noche.
-      const fuera = pinT ? null : await pinFueraDelUniverso(admin, aviso).catch(() => null);
-      const punto = pinT ?? fuera;
-      const metro = punto && Number.isFinite(punto.lat) && Number.isFinite(punto.lng) ? metroCercano(punto.lat as number, punto.lng as number)?.nombre ?? null : null;
-      const tarjeta = pinT ? { veredicto: "COMPRAR", ...(user ? { arriendo: pinT.arriendo, rindePct: capRatePct(pinT.arriendo, pinT.precioUF, base.uf), queda: pinT.flujo[30] } : {}) }
-        : fuera ? { comuna: t.comuna ?? fuera.comuna, dormitorios: t.dormitorios ?? fuera.dormitorios, m2: t.m2 ?? fuera.m2, precioUF: t.precioUF ?? fuera.precioUF, ...(fuera.veredicto ? { veredicto: fuera.veredicto } : {}),
-          ...(user ? { arriendo: fuera.arriendo, rindePct: capRatePct(fuera.arriendo, fuera.precioUF, base.uf), queda: fuera.flujo30 } : {}) }
-        : {};
-      return { ...t, ...tarjeta, cuenta: !!user, metro, notaVer: notaVer({ cuenta: !!user, creditos }), invertir: conAcceso && enMapa && !yaEn ? urlContacto(aviso, "explorar") : null };
-    };
-    if (depto.tipo === "publica") depto = await puertasDe(depto);
     const motorSim = motor as MotorSim | null;
     let lecturaSim: LecturaSim | null = null;
     if (escritaDepto && ev.tipo === "dice" && depto.tipo === "abierto" && motorSim && (await pasaLectorSim)) {
       lecturaSim = await leerSimulacion({ cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), texto: ev.texto, input: motorSim.input });
     }
     const fila = await perfilFila;
-    // OTRO DEPTO (parte 3): a cuál se refiere y, si es suyo, abierto con la misma verificación de dueño; si no, solo su tarjeta.
+    // OTRO DEPTO (parte 3): a cuál se refiere, entre sus deptos con informe, abierto con la misma verificación de dueño. Tanda 0 del
+    // recorrido (09-dic-2026): un depto sin informe no se compara en el informe; sin otro informe, los tres parecidos de la lámina 15b.
     // PARTE 4 (07-dic-2026): un botón de «¿Con cuál?» lleva al depto que la conversación guardó para él (A1); «los dos», «entre estos» o
     // «cuál» tras una comparación, al par que acaba de comparar (A2). Lo demás, entre sus abiertos y los que vio, con botones.
     let otro: CtxDepto["otro"] = null;
@@ -194,7 +164,7 @@ export async function POST(request: Request) {
     const quien = user ? { id: user.id, email: user.email ?? null } : null;
     const abrirOtro = async (ref: RefDepto) => {
       const o = await datosDelDepto(admin, quien, ref, { universo: base.universo, ufValue: base.uf });
-      otro = o ? { tipo: "uno", depto: o.tipo === "publica" ? await puertasDe(o) : o } : { tipo: "ninguno" };
+      otro = o && o.tipo === "abierto" ? { tipo: "uno", depto: o } : { tipo: "ninguno" };
       if (o && o.tipo === "abierto" && esVerificado(o)) otroAbierto = o;
     };
     const refDeClave = (k: string): RefDepto | null => { const m = /^(analisis|aviso):([0-9a-f-]{36})$/i.exec(k); return m ? refDeptoValida({ [m[1].toLowerCase()]: m[2] }) : null; };
@@ -205,11 +175,8 @@ export async function POST(request: Request) {
         const boton = ev.tipo === "toca" ? /^dep_cmp_(\d)$/.exec(ev.id) : null;
         const refBoton = boton && cmpPrev ? refDeClave(cmpPrev.otros[Number(boton[1])] ?? "") : null;
         const refPar = ev.tipo === "dice" && parPrev && refiereAlPar(ev.texto) ? refDeClave(parPrev.otro) : null;
-        // E: de vuelta del mapa con uno elegido («Comparar con el de …» en su tarjeta): ese, abierto si es suyo o su tarjeta si no.
-        const refMapa = ev.tipo === "dice" && typeof b.comparar === "string" && /^[0-9a-f-]{36}$/i.test(b.comparar) ? refDeptoValida({ aviso: b.comparar }) : null;
-        const opcionDe = (c: CandidatoOtro) => ({ clave: "analisis" in c.ref ? `analisis:${c.ref.analisis}` : `aviso:${c.ref.aviso}`, texto: etiquetaOtro(c), tarjeta: tarjetaCarrusel(c) });
-        if (refMapa) await abrirOtro(refMapa);
-        else if (refBoton) await abrirOtro(refBoton);
+        const opcionDe = (c: CandidatoOtro) => ({ clave: "analisis" in c.ref ? `analisis:${c.ref.analisis}` : `aviso:${c.ref.aviso}`, texto: etiquetaOtro(c) });
+        if (refBoton) await abrirOtro(refBoton);
         else if (refPar) await abrirOtro(refPar);
         else if (ev.tipo === "dice" && (nombraOtro(ev.texto) || temaDepto(ev.texto) === "comparar" || (!!cmpPrev?.pideOtro && temaDepto(ev.texto) == null))) {
           const cands = await candidatosOtro(admin, user?.id ?? null, estado, base.universo);
@@ -217,15 +184,17 @@ export async function POST(request: Request) {
           if (el.tipo === "uno") await abrirOtro(el.c.ref);
           else if (el.tipo === "botones") otro = { tipo: "botones", texto: el.texto, otro: el.otro, opciones: el.cs.map(opcionDe) };
           else {
-            // E (archivo › «Pide comparar y no tiene otro abierto»): tres parecidos del mapa, de su zona, de su tamaño y bajo su tope.
+            // LÁMINA 15b (tanda 0): tres parecidos del mapa, de su zona, de su tamaño y bajo su tope, con lo que rinde cada uno.
             const yaAbiertos = new Set(cands.filter((c) => c.abierto && c.avisoId).map((c) => c.avisoId!));
             const pin = (id: string) => base.universo.find((c) => c.id === id);
             const metroDe = (id: string) => { const p = pin(id); return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng)?.nombre ?? null : null; };
-            // Los que ya mostró en este depto no se repiten (punto 1, 09-dic-2026): «otros parecidos» trae los siguientes; sin más, el mapa.
+            // Los que ya mostró en este depto no se repiten: «otros parecidos» trae los siguientes; sin más, lo dice (sin botón al mapa).
             const vistos = estado.parecidosVistos?.clave === depto.clave ? estado.parecidosVistos.ids.map((k) => k.replace(/^aviso:/i, "")) : [];
             const excluir = new Set([...(pideParecidos(ev.texto) ? [] : Array.from(yaAbiertos)), ...vistos]);
-            const par = depto.tipo === "abierto" ? parecidosDelMapa({ avisoId: depto.avisoId, comuna: depto.comuna ?? null, dormitorios: depto.dormitorios ?? null, m2: depto.m2 ?? null }, base.universo, { topeUF: estado.tope?.uf ?? null, excluir, metroDe }) : [];
-            otro = par.length ? { tipo: "botones", texto: CMP_COPY.parecidos, otro: false, opciones: par.map(opcionDe) } : { tipo: "ninguno" };
+            const rindeDe = (p: { arriendo?: number | null; precioUF: number }) => (p.arriendo != null ? capRatePct(p.arriendo, p.precioUF, base.uf) : null);
+            const par = depto.tipo === "abierto" ? parecidosDelMapa({ avisoId: depto.avisoId, comuna: depto.comuna ?? null, dormitorios: depto.dormitorios ?? null, m2: depto.m2 ?? null }, base.universo, { topeUF: estado.tope?.uf ?? null, excluir, metroDe, rindeDe }) : [];
+            const creditos = par.length && user ? await getAvailableCredits(user.id, admin).catch(() => null) : null;
+            otro = par.length ? { tipo: "parecidos", tarjetas: par.filter((c): c is CandidatoOtro & { avisoId: string } => !!c.avisoId).map(tarjetaParecido), nota: notaVer({ cuenta: !!user, creditos }) } : { tipo: "ninguno" };
           }
         }
       } catch (e) {
@@ -270,10 +239,7 @@ export async function POST(request: Request) {
           plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: sinRespuestaDuda(depto, r.estado) });
         if (res.respuesta && DECISION_TUYA.test(res.respuesta)) r.estado.decisionDicha = true;
         await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: `depto:${res.clave}`, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? r.duda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
-        // Si nombra el mapa, va su botón; nunca «no tengo deptos a la vista» (punto 1, 09-dic-2026).
-        const cb = conBotonDelMapa(res.respuesta || sinRespuestaDuda(depto, r.estado), depto, r.enlaces);
-        r.enlaces = cb.enlaces;
-        return listo(conTexto(cb.texto));
+        return listo(conTexto(res.respuesta || sinRespuestaDuda(depto, r.estado)));
       } catch (e) {
         if (!corteD.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda-depto", userId: null });
         await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corteD.signal.aborted ? "depto:tiempo" : "depto:error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });

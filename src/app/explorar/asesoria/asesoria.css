@@ -302,6 +302,3 @@ a.as-puerta-b { display: inline-flex; align-items: center; justify-content: cent
 .as-tc-puertas .as-puerta-b { flex: 1; min-height: 44px; height: 44px; padding: 0 8px; border-radius: 22px; white-space: nowrap; }
 .as-tc-puertas .as-puerta-b + .as-puerta-b { flex: 1.25; }
 /* LA VUELTA FIJA MIENTRAS ELIGE (pasada de Claude, 09-dic-2026, punto 3): en el lugar del nombre, en la cabecera abierta y en la plegada. */
-.as-volver-elegir { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 700; text-align: left; cursor: pointer; }
-.as-volver-elegir span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.as-volver-elegir svg { flex: none; }
