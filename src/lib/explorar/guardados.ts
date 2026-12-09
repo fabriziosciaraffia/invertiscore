@@ -70,7 +70,7 @@ export function tablaComparacion(ds: readonly DeptoGuardado[], uf: number | null
     { dato: "UF por m²", valores: c((d) => { const x = d.precioUF ? ufPorM2(d.precioUF, d.m2) : null; return x != null ? `${miles(x)} UF` : null; }) },
     { dato: "Veredicto", valores: c((d) => (d.veredicto ? `${etiquetaVeredicto(d.veredicto, "frase")}${d.score != null ? ` · ${d.score}` : ""}` : null)) },
     { dato: "Flujo mensual", valores: c((d) => (d.flujo != null ? flujoTexto(d.flujo) : null)) },
-    { dato: "Cap rate", valores: c((d) => { const x = d.precioUF ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
+    { dato: "Rinde al año", valores: c((d) => { const x = d.precioUF ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
     { dato: "Arriendo estimado", valores: c((d) => (d.arriendo ? `$${miles(d.arriendo)}` : null)) },
   ];
 }

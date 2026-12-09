@@ -75,7 +75,8 @@ export const BARRA_COPY: Record<BarraPanel, string> = {
   arriendo: "Arriendo estimado",
   // «Cap rate BRUTO» (26-nov-2026, ajuste de Fabrizio): la tarjeta y el panel muestran el bruto (arriendo × 12 / precio) y la página
   // del informe el neto; con el nombre completo nadie ve dos cifras distintas y piensa que hay un error.
-  cap: "Cap rate bruto",
+  // PASADA DE CLAUDE (09-dic-2026, punto 8): «Rinde X % al año», no «Cap rate bruto» (el término de mercado queda en el informe).
+  cap: "Rinde al año",
   flujo: "Te sobran o pones al mes",
   ufm2: "UF por m²",
 };
@@ -155,7 +156,7 @@ export function textoComoSeCalcula(tasa: number | null, sinCuenta: boolean) {
       { clase: "ajustar" as const, nombre: "Ajustar", texto: `conviene negociando hasta ${TOPE_NEGOCIAR_PCT} % menos. La tarjeta dice desde qué precio.` },
       { clase: "no" as const, nombre: "No conviene", texto: `ni al precio publicado ni con ${TOPE_NEGOCIAR_PCT} % menos.` },
     ],
-    capRate: { nombre: "Cap rate bruto", texto: "el arriendo de un año dividido por el precio. En los detalles del depto ves también el neto, que descuenta gastos." },
+    capRate: { nombre: "Rinde al año", texto: "el arriendo de un año dividido por el precio. En los detalles del depto ves también lo que rinde después de gastos." },
     rentaCorta: { nombre: "Renta corta", texto: "se estima por zona, no por depto." },
     metodologia: { antes: "Cómo decide Franco: ", enlace: "la metodología", href: "/metodologia" },
     boton: "Entendido",
@@ -182,7 +183,9 @@ export const TARJETA_COPY = {
   arriendo: "Arriendo est.",
   arriendoLargo: "Arriendo estimado",
   /** El bruto (arriendo × 12 / precio), con su nombre: el informe muestra el neto (26-nov-2026). */
-  capRate: "Cap rate bruto",
+  // PASADA DE CLAUDE (09-dic-2026, punto 8): «Rinde X % al año», no «Cap rate bruto» (el término de mercado queda en el informe).
+  capRate: "Rinde",
+  alAnio: (pct: string) => `${pct} al año`,
   teSobran: "Te sobran al mes",
   pones: "Pones al mes",
   /** El plazo del flujo (tercera vuelta de la asesoría, 27-nov-2026): con perfil, el suyo; sin perfil, 30 años. */
@@ -253,7 +256,7 @@ export const PANEL_COPY = {
   minimo: "Mínimo",
   maximo: "Máximo",
   /** Sin cuenta, UNA línea para las cuatro barras de cifras (26-nov-2026; antes una por barra), que abre el registro. */
-  conCuenta: "Con tu cuenta gratis filtras también por arriendo, cap rate, lo que te sobra y UF por m²",
+  conCuenta: "Con tu cuenta gratis filtras también por arriendo, lo que rinde al año, lo que te sobra y UF por m²",
   ver: (n: number) => (n === 1 ? "Ver 1 depto" : `Ver ${miles(n)} deptos`),
   contando: "Ver deptos",
   ninguno: "Ninguno con estos filtros",

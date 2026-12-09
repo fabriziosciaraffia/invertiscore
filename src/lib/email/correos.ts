@@ -619,7 +619,7 @@ export function correoCambiosInvierte(p: { nombre: string | null; deptos: DeptoC
     subject: asunto,
     html: plantillaClara({
       titulo: asunto,
-      preencabezado: p.deptos.length === 1 ? "Cambió la publicación de un depto que elegiste." : "Cambió la publicación de deptos que elegiste.",
+      preencabezado: p.deptos.length === 1 ? asunto : `Cambiaron ${p.deptos.length} deptos que elegiste.`,
       titular: p.deptos.length === 1 ? "Cambió un depto que elegiste" : `Cambiaron ${p.deptos.length} deptos que elegiste`,
       parrafos,
       boton: { texto: BOTON_CAMBIOS, url: `${sitio}${URL_INVIERTE}` },

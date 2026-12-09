@@ -104,17 +104,26 @@ export function VisorFotos({ avisoId, n, inicio = 0, titulo = null, alCerrar, sr
       </div>
       <div className="iv2-visor-escena" data-fondo="1" onTouchStart={toqueIni} onTouchMove={toqueMueve} onTouchEnd={toqueFin}>
         {ninguna ? <p className="iv2-visor-ninguna">{VISOR_COPY.ninguna}</p> : (
-          // eslint-disable-next-line @next/next/no-img-element -- la sirve la ruta propia; completa, sin recortar (object-fit: contain)
+          // EL MARCO TOMA EL ANCHO DE LA FOTO (pasada de Claude, 09-dic-2026): en el computador, con una foto vertical, las flechas y el contador
+          // quedaban en los bordes de la pantalla, lejos de la foto. Van dentro del marco, que mide lo que mide la foto.
+          <span className="iv2-visor-marco" data-inv2="visor-marco">
+          {/* eslint-disable-next-line @next/next/no-img-element -- la sirve la ruta propia; completa, sin recortar (object-fit: contain) */}
           <img key={i} src={grande(i)} alt={VISOR_COPY.foto(c.k, c.total)} className="iv2-visor-img" data-inv2="visor-img" draggable={false}
             style={zoom.s > 1 ? { transform: `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.s})` } : undefined}
             onError={() => romper(i)} onLoad={(e) => { if (!fotoSana(e.currentTarget.naturalWidth)) romper(i); }}
             onDoubleClick={() => setZoom((z) => (z.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2, x: 0, y: 0 }))} />
+          {varias && (
+            <>
+              <button type="button" className="iv2-visor-flecha iv2-visor-ant" aria-label={VISOR_COPY.anterior} onClick={() => ir(-1)} data-inv2="visor-anterior">‹</button>
+              <button type="button" className="iv2-visor-flecha iv2-visor-sig" aria-label={VISOR_COPY.siguiente} onClick={() => ir(1)} data-inv2="visor-siguiente">›</button>
+              <span className="iv2-visor-cuenta-foto" aria-hidden="true" data-inv2="visor-cuenta-foto">{c.k} / {c.total}</span>
+            </>
+          )}
+          </span>
         )}
       </div>
       {varias && (
         <>
-          <button type="button" className="iv2-visor-flecha iv2-visor-ant" aria-label={VISOR_COPY.anterior} onClick={() => ir(-1)} data-inv2="visor-anterior">‹</button>
-          <button type="button" className="iv2-visor-flecha iv2-visor-sig" aria-label={VISOR_COPY.siguiente} onClick={() => ir(1)} data-inv2="visor-siguiente">›</button>
           <div className="iv2-visor-minis" data-inv2="visor-minis">
             {Array.from({ length: n }, (_, k) => k).filter((k) => !rotas.has(k)).map((k) => (
               <button key={k} type="button" className="iv2-visor-mini" aria-label={VISOR_COPY.foto(cuentaSana(k, n, rotas).k, c.total)} aria-current={k === i ? "true" : undefined} onClick={() => { setI(k); setZoom({ s: 1, x: 0, y: 0 }); }}>

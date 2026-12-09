@@ -1,7 +1,7 @@
 "use client";
 
 // «LO QUE VE FRANCO» EN LA PÁGINA DEL DEPTO (segunda vuelta del rediseño, 23-nov-2026, láminas 4.2): la tarjeta azul con las tres líneas
-// de la versión corta tal como están guardadas, y «Ver todo lo que ve Franco», que abre la versión completa en una ventana sin salir.
+// de la versión corta tal como están guardadas, y «Ver todo lo que Franco notó», que abre la versión completa en una ventana sin salir.
 // Solo con la lectura ya guardada (la trae el servidor): sin lectura no se dibuja, y abrir la página nunca pide una lectura nueva —la
 // ventana usa la misma lectura (`inicial`), así que LoQueVeFranco no consulta nada—. Es la única tarjeta con fondo azul de la página.
 import { useState } from "react";
@@ -9,7 +9,7 @@ import { LECTURA_COPY as L, alertaPrimero, type LecturaFranco } from "@/lib/invi
 import { VentanaDocumento } from "./VentanaDocumento";
 import { LoQueVeFranco } from "./LoQueVeFranco";
 
-export const VER_TODO = "Ver todo lo que ve Franco";
+export const VER_TODO = "Ver todo lo que Franco notó";
 
 export function LoQueVeFrancoDepto({ avisoId, lectura }: { avisoId: string; lectura: LecturaFranco | null }) {
   const [abierto, setAbierto] = useState(false);

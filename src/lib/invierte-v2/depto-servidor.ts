@@ -26,7 +26,7 @@ import { UMBRAL_MES_CLP } from "./detalles-modo";
 const T_DEPTOS = "inv_deptos";
 const T_UBIC = "inv_ubicaciones";
 
-/** ¿El cálculo con la ubicación confirmada cambió lo bastante para dejar una línea en «Cambios en la publicación»? (22-nov-2026,
+/** ¿El cálculo con la ubicación confirmada cambió lo bastante para dejar una línea en «Cambios del depto»? (22-nov-2026,
  *  Fabrizio): si cambia el veredicto, o lo que deja al mes cambia más que el umbral de los indicadores (UMBRAL_MES_CLP, $20.000).
  *  Las diferencias menores por los datos del día actualizan el número sin dejar línea. */
 export function cambioDeUbicacionRelevante(antes: { veredicto: string | null; flujoCLP: number | null } | null, despues: { veredicto: string | null; flujoCLP: number | null }): boolean {
@@ -134,7 +134,7 @@ export function validarUbicacion(b: { direccion?: unknown; numero?: unknown; lat
   return { ok: true, direccion, numero, lat: Math.round(lat * 1e7) / 1e7, lng: Math.round(lng * 1e7) / 1e7 };
 }
 
-/** CONFIRMAR LA UBICACIÓN (admin): guarda la dirección y el punto, rehace el análisis, deja la línea en «Cambios en la publicación» de
+/** CONFIRMAR LA UBICACIÓN (admin): guarda la dirección y el punto, rehace el análisis, deja la línea en «Cambios del depto» de
  *  quien lo tenga si los números cambiaron, rehace la lectura de Franco y avanza a cada persona que lo tiene en confirmando. */
 export async function confirmarUbicacion(admin: SupabaseClient, quien: { id: string; email: string | null }, avisoId: string, pedido: unknown): Promise<{ ok: true; ubicacion: Ubicacion } | { ok: false; error: ErrorUbicacion }> {
   const v = validarUbicacion((pedido ?? {}) as Record<string, unknown>);
@@ -238,7 +238,7 @@ export function reanalisisVencido(u: { analisis: Pick<AnalisisUbicacion, "precio
 }
 
 /** LA MAÑANA (cron invierte-vigilar): rehace los análisis con ubicación confirmada que vencieron. Si los números cambian, deja la línea en
- *  «Cambios en la publicación» de quien lo tiene; si el depto dejó de convenir y esperaba (sin preaprobación o listo), no avanza. */
+ *  «Cambios del depto» de quien lo tiene; si el depto dejó de convenir y esperaba (sin preaprobación o listo), no avanza. */
 export async function reanalizarVencidas(admin: SupabaseClient, ahora: Date = new Date()): Promise<{ revisados: number; rehechos: number; fallidos: number }> {
   const { data } = await admin.from(T_UBIC).select("aviso_id, lat, lng, analisis, analisis_precio_uf, analisis_motor_version, analisis_at").order("analisis_at", { ascending: true, nullsFirst: true }).limit(200);
   const filas = (data ?? []) as { aviso_id: string; lat: number; lng: number; analisis: AnalisisUbicacion | null; analisis_precio_uf: number | null; analisis_motor_version: string | null; analisis_at: string | null }[];

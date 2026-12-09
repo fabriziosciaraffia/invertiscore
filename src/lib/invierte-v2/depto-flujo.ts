@@ -51,7 +51,7 @@ export const DEPTO_COPY = {
   cabecera: "Tu depto",
   publicado: (uf: string) => `Publicado en UF ${uf}`,
   verDetalles: "Ver los detalles",
-  ubicacionAproximada: "Ubicación aproximada, según la publicación. Franco la va a confirmar con quien lo vende.",
+  ubicacionAproximada: "Ubicación aproximada. Franco la va a confirmar con quien lo vende.",
   loQueSigue: "Lo que sigue",
   // El tablero (rediseño del 23-nov-2026, láminas 4.2).
   volverInversion: "Mi inversión",
@@ -60,7 +60,7 @@ export const DEPTO_COPY = {
   alMes: "Al mes",
   arriendo: "Arriendo estimado",
   ubicacionConfirmada: "Ubicación confirmada",
-  ubicacionAprox: "Ubicación aproximada, según la publicación",
+  ubicacionAprox: "Ubicación aproximada",
   verMapa: "Ver mapa",
   verDetallesDepto: "Ver los detalles del depto",
   caminoT: "El camino de este depto",
@@ -69,7 +69,7 @@ export const DEPTO_COPY = {
   esperando: "Esperando respuesta",
   preguntado: (f: string) => `Preguntado el ${f}`,
   verMiOferta: "Ver mi oferta",
-  cambiosT: "Cambios en la publicación",
+  cambiosT: "Cambios del depto",
   preguntale: "Pregúntale a Franco por este depto",
   preguntaWhatsapp: (titulo: string) => `Hola, tengo una pregunta sobre ${titulo}.`,
   // No avanza (lámina 4.1-no-avanza): no se dice por qué ni se nombra a quien vende.
@@ -366,7 +366,7 @@ const QUIEN: Record<FuenteRespuesta, string> = {
   quien_vende: "Respondió quien lo vende",
   documento: "Según un documento de quien lo vende",
   visita: "Lo vio Franco en la visita",
-  publicacion: "Según la publicación",
+  publicacion: "Según quien lo vende",
 };
 export interface PreguntaDepto { id: string; pregunta: string; enviadaAt: string | null; respuesta: string | null; fuente: FuenteRespuesta | null; respondidaAt: string | null }
 

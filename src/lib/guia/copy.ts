@@ -69,7 +69,7 @@ export const INFORME_DE_AVISO = {
   // La nota de la antigüedad supuesta (03-nov-2026, goal «la edad del edificio»): dice por qué se supuso —la ficha se leyó y
   // no trae el año, o no se pudo leer—, sin «lo más prudente». Con el año conocido, no hay nota (guia/edad-edificio.ts).
   antiguedadSupuesta: {
-    "no-dice": "La publicación no dice la antigüedad; Franco supuso 25 años.",
+    "no-dice": "No sabemos la antigüedad; Franco supuso 25 años.",
     "no-leida": "No pudimos leer la antigüedad; Franco supuso 25 años.",
   } satisfies Record<SupuestaPor, string>,
   boton: "Mandármelo por correo",

@@ -79,7 +79,7 @@ export default async function SumarPage({ params, searchParams }: { params: { av
                   <div className="iv2-sumar-parecido-id">
                     <p className="iv2-sumar-parecido-t" data-inv2="titulo-depto">{fichas[o.avisoId]?.titulo ?? lineaDepto({ comuna: o.comuna, dormitorios: o.dormitorios, banos: o.banos, m2: o.m2 })}</p>
                     <p className="iv2-depto-s">{[lineaDepto({ dormitorios: o.dormitorios, banos: o.banos, m2: o.m2 }), `UF ${fmtUF(o.precioUF)}`].filter(Boolean).join(" · ")}</p>
-                    <p className="iv2-sumar-parecido-resumen">{[fichas[o.avisoId]?.capRatePct != null ? `Cap rate ${pctUno(fichas[o.avisoId]!.capRatePct!)}` : null, `${signoVeredicto("COMPRAR")} ${etiquetaVeredicto("COMPRAR", "frase")}${o.score != null ? ` · ${o.score}` : ""}`].filter(Boolean).join(" · ")}</p>
+                    <p className="iv2-sumar-parecido-resumen">{[fichas[o.avisoId]?.capRatePct != null ? `Rinde ${pctUno(fichas[o.avisoId]!.capRatePct!)} al año` : null, `${signoVeredicto("COMPRAR")} ${etiquetaVeredicto("COMPRAR", "frase")}${o.score != null ? ` · ${o.score}` : ""}`].filter(Boolean).join(" · ")}</p>
                   </div>
                   <SumarDepto avisoId={o.avisoId} etiqueta={S.sumarParecido} origen="mapa" activos={activos} variante="secundario" />
                 </li>

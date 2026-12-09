@@ -212,7 +212,7 @@ export const ASESORIA_COPY = {
     // Menos de 3 (punto 5): no se rellena; la palanca que más mueve, con la cifra.
     // De cuánto a cuánto y dónde (arreglos antes del merge, 30-nov-2026, §29.2).
     palancaPie: (p: number, desde: number, n: number, lugar: string) => `Con un pie de ${uf(p)}, pasas de ${miles(desde)} a ${miles(n)} ${n === 1 ? "depto" : "deptos"} ${lugar}.`,
-    cap: (c: number) => `Cap rate ${pct1(c * 100)} %`,
+    cap: (c: number) => `Rinde ${pct1(c * 100)} % al año`,
     ver: "Ver en el mapa",
     cargando: "Armando tu perfil…",
     error: "No pudimos armar tu perfil. Intenta de nuevo.",

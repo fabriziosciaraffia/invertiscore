@@ -1199,8 +1199,15 @@
 .iv2-visor-img { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; border-radius: 10px; user-select: none; transition: transform 0.05s linear; }
 .iv2-visor-ninguna { margin: 0; font-size: 14px; color: #D4D4D8; }
 .iv2-visor-flecha { position: absolute; top: 50%; margin-top: -22px; width: 44px; height: 44px; border: 0; border-radius: 999px; background: #FFFFFF; color: #141414; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.3); }
-.iv2-visor-ant { left: 16px; }
-.iv2-visor-sig { right: 16px; }
+.iv2-visor-ant { left: 12px; }
+.iv2-visor-sig { right: 12px; }
+/* El marco toma el ancho de la foto (pasada de Claude, 09-dic-2026): las flechas y el contador van sobre la foto, también vertical. El alto
+   de la foto se acota con la pantalla (lo que dejan la cabecera, las miniaturas y los márgenes), no con un porcentaje del marco. */
+.iv2-visor-marco { position: relative; display: inline-flex; max-width: 100%; max-height: 100%; }
+.iv2-visor-marco .iv2-visor-img { max-height: calc(100dvh - 190px); }
+.iv2-visor-cuenta-foto { position: absolute; top: 10px; right: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #FFFFFF; font-size: 12px; font-weight: 600; }
+/* En el computador el contador visible va sobre la foto; el de la cabecera queda para el lector de pantalla (avisa el cambio). */
+.iv2-visor-cab .iv2-visor-cuenta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .iv2-visor-minis { display: flex; gap: 8px; max-width: 980px; overflow-x: auto; padding: 2px; flex: none; }
 .iv2-visor-mini { flex: none; width: 76px; height: 54px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; background: #3F3F46; cursor: pointer; opacity: 0.6; }
 .iv2-visor-mini[aria-current="true"] { border-color: #FFFFFF; opacity: 1; }
@@ -1214,7 +1221,10 @@
   .iv2-visor-cab { padding: 0 16px; box-sizing: border-box; }
   .iv2-visor-escena { flex: none; height: auto; max-height: calc(100dvh - 160px); }
   .iv2-visor-img { width: 100%; max-height: calc(100dvh - 160px); border-radius: 0; }
-  .iv2-visor-flecha, .iv2-visor-minis { display: none; }
+  .iv2-visor-flecha, .iv2-visor-minis, .iv2-visor-cuenta-foto { display: none; }
+  .iv2-visor-cab .iv2-visor-cuenta { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .iv2-visor-marco { display: block; width: 100%; }
+  .iv2-visor-marco .iv2-visor-img { max-height: calc(100dvh - 160px); }
   .iv2-visor-puntos { display: flex; order: 3; }
   .iv2-visor-gesto { display: block; order: 4; }
 }

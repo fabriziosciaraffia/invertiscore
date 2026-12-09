@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // LO QUE EL INFORME COMPRADO MUESTRA ARRIBA (rediseño G, 08-dic-2026, archivo aprobado › «el informe comprado muestra las fotos y lo
 // que ve Franco»). Los mismos componentes de la página del depto en Mis deptos: las fotos con flechas y la tarjeta azul «Lo que ve
-// Franco» (tres líneas y «Ver todo lo que ve Franco»). Sin la revisión todavía (el tope del día la dejó para la mañana, o se está
+// Franco» (tres líneas y «Ver todo lo que Franco notó»). Sin la revisión todavía (el tope del día la dejó para la mañana, o se está
 // haciendo), la línea del archivo: «Todavía no reviso este depto en detalle. Te aviso aquí cuando lo tenga.». Nunca pide una revisión
 // desde el navegador: la trae el servidor (revision-compra-servidor.ts › revisionDelInforme) y solo a quien compró el informe.
 // ─────────────────────────────────────────────────────────────────────────────

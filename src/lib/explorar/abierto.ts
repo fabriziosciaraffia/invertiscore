@@ -89,7 +89,7 @@ export const REGISTRO_COPY = {
   cuerpoDepto: { antes: "Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y ", fuerte: "lo que Franco notó en el depto", despues: "." },
   // (05-nov-2026, guia/aviso-nuevos.ts) Lo que de verdad llega después de «Avísame».
   cuerpoAvisame: `Crea tu cuenta gratis y busca con estos filtros. ${AVISO_NUEVOS}`,
-  cuerpoCifras: "Crea tu cuenta gratis y ve el flujo, el cap rate y el precio por m² de cada depto.",
+  cuerpoCifras: "Crea tu cuenta gratis y ve el flujo, cuánto rinde al año y el precio por m² de cada depto.",
   cuerpoPiePlazo: "Crea tu cuenta gratis y elige tu pie y tu plazo.",
   // «Invierte con Franco» sin cuenta (11-nov-2026): la cuenta nueva trae su análisis de regalo, como por cualquier puerta.
   invierteTitulo: "Crea tu cuenta para inscribirte.",
@@ -250,7 +250,7 @@ export const ABIERTO_COPY = {
   cta: "Regístrate gratis para ver este depto",
   flujo: "Flujo",
   alMes: "al mes",
-  capRate: "Cap rate",
+  capRate: "Rinde al año",
   entrar: "Entrar",
 } as const;
 
