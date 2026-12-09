@@ -13,6 +13,8 @@
 //  7 · en renta corta, la tarjeta del mapa dice el estado de renta corta.
 //  8 · «Rinde X % al año», no «Cap rate bruto», en el mapa.
 //  · el visor de fotos: las flechas y el contador dentro del marco de la foto.
+// §23 (09-dic-2026, Fabrizio: «"no lo tienes abierto" no se entiende»): «abierto», «ábrelo», «abrirlo» y «su tarjeta» son palabras
+//      internas. De un depto sin informe se dice «todavía no tienes el informe», y lo que se muestra de él es «lo que se ve en el mapa».
 // ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
@@ -26,6 +28,10 @@ import { CMP_COPY, TU_DEPTO, leerComparar, nombreDelDepto, nombreFrenteA, pideMa
 import { INFORME_DE_AVISO } from "../../../src/lib/guia/copy";
 import { VER_TODO } from "../../../src/components/invierte-v2/LoQueVeFrancoDepto";
 import { TARJETA_COPY } from "../../../src/lib/explorar/mapa-todos";
+import { respuestaTarjeta, SIN_DEPTO } from "../../../src/lib/franco-conversa/depto/responder";
+import { REGLAS_DUDA_DEPTO } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
+import { notaVer } from "../../../src/lib/franco-conversa/base/puertas";
+import { SITUACION_COPY } from "../../../src/lib/franco-conversa/depto/situacion";
 import type { AnalisisInput, FullAnalysisResult } from "../../../src/lib/types";
 
 /** El texto de una decisión del depto (su primera parte). */
@@ -178,6 +184,32 @@ export async function runFrancoDeptoP7(F: (m: string) => void, o: { mostrar?: bo
     if (!/iv2-visor-img/.test(marco) || !/iv2-visor-flecha iv2-visor-ant/.test(marco) || !/iv2-visor-cuenta-foto/.test(marco)) F("22 · visor · las flechas o el contador quedan fuera del marco de la foto");
     const css = leer("src/components/invierte-v2/invierte-v2.css");
     if (!/\n\.iv2-visor-marco \{ position: relative; display: inline-flex;/.test(css) || !/\n\.iv2-visor-marco \.iv2-visor-img \{ max-height: calc\(100dvh - 190px\); \}/.test(css)) F("22 · visor · el marco no toma el ancho de la foto");
+  }
+
+  // ── §23 · SIN «ABIERTO» NI «TARJETA»: «TODAVÍA NO TIENES EL INFORME» Y «LO QUE SE VE EN EL MAPA» ──
+  {
+    const t1 = respuestaTarjeta({ tipo: "publica", clave: "aviso:x", comuna: "Ñuñoa", dormitorios: 2, m2: 50, precioUF: 3100 });
+    if (t1 !== "De ese todavía no tienes el informe, así que te muestro lo que se ve en el mapa: UF 3.100, 2D, 50 m², Ñuñoa.") F(`23 · 1 · un depto sin informe no se nombra «todavía no tienes el informe» («${t1}»)`);
+    const t0 = respuestaTarjeta({ tipo: "publica", clave: "aviso:x", comuna: null, dormitorios: null, m2: null, precioUF: null });
+    if (t0 !== "De ese todavía no tienes el informe, y en el mapa no tengo sus datos.") F(`23 · 1 · sin datos del mapa («${t0}»)`);
+    if (CMP_COPY.soloTarjeta !== "Del otro te muestro lo que se ve en el mapa, porque todavía no tienes su informe. Para saber por qué conviene y qué riesgos tiene, toca Ver ese depto.") F(`23 · 2 · la comparación con uno sin informe («${CMP_COPY.soloTarjeta}»)`);
+    // 3 · lo demás que Franco dice o muestra, y la instrucción del modelo: ninguna de las cuatro palabras (solo la regla que las prohíbe las nombra).
+    const prohib = /\b(abrir|abiert[oa]s?|[áa]brel[oa]s?|abrirl[oa]s?|tarjetas?)(?![\wáéíóúñ])/i;
+    const dichos: Array<[string, string]> = [["SIN_DEPTO", SIN_DEPTO], ["noEncuentro", CMP_COPY.noEncuentro], ["notaVer", notaVer({ cuenta: true, creditos: 0 })], ["acuerdoPrecio", SITUACION_COPY.acuerdoPrecio]];
+    for (const [k, v] of dichos) if (prohib.test(v)) F(`23 · 3 · ${k} sigue diciendo una palabra interna («${v}»)`);
+    const reglas = REGLAS_DUDA_DEPTO.split("\n");
+    const esLaRegla = (l: string) => l.startsWith("- Nunca dices «abierto»");
+    const regla = reglas.filter(esLaRegla);
+    if (regla.length !== 1 || !regla[0].includes("«todavía no tienes el informe»") || !regla[0].includes("«lo que se ve en el mapa»")) F("23 · 3 · la instrucción del modelo no le dice cómo nombrar un depto sin informe");
+    for (const l of reglas) if (!esLaRegla(l) && prohib.test(l)) F(`23 · 3 · la instrucción del modelo dice una palabra interna («${l.slice(0, 80)}»)`);
+    const pdd = sinComentarios(leer("src/lib/franco-conversa/depto/prompt-duda-depto.ts"));
+    if (/bloqueDepto\([^\n]*ABIERTO/.test(pdd)) F("23 · 3 · los bloques del modelo se titulan «ABIERTO»");
+    // Las plantillas del mapa y las frases fijas del depto: ningún literal en prosa (con un espacio) con esas palabras.
+    for (const f of ["src/lib/franco-conversa/base/plantillas.ts", "src/lib/franco-conversa/base/puertas.ts", "src/lib/franco-conversa/base/prompt-duda.ts", "src/lib/franco-conversa/depto/responder.ts", "src/lib/franco-conversa/depto/comparar.ts", "src/lib/franco-conversa/depto/situacion.ts", "src/lib/franco-conversa/depto/explicar.ts", "src/lib/franco-conversa/depto/dudas-codigo.ts"]) {
+      const lits = sinComentarios(leer(f)).match(/"[^"\n]* [^"\n]*"|`[^`\n]* [^`\n]*`/g) ?? [];
+      // (Lo que cae entre comillas de dos tipos distintos en una firma, como `Opcion["tarjeta"]`, es código, no prosa.)
+      for (const x of lits) if (prohib.test(x) && !/Array<|\?: /.test(x)) F(`23 · 3 · ${f} dice a la persona «${x.slice(0, 90)}»`);
+    }
   }
 }
 

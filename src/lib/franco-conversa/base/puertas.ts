@@ -29,6 +29,6 @@ export function notaVer(p: { cuenta: boolean; creditos: number | null | undefine
   if (!p.cuenta) return "1 crédito · el primero es gratis";
   const n = p.creditos;
   if (typeof n !== "number" || !Number.isFinite(n)) return "1 crédito";
-  if (n <= 0) return "1 crédito · se compra al abrir";
+  if (n <= 0) return "1 crédito · lo compras al verlo";
   return `1 crédito · te ${n === 1 ? "queda 1" : `quedan ${Math.round(n).toLocaleString("es-CL")}`}`;
 }

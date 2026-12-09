@@ -161,11 +161,11 @@ export const PLANTILLAS = {
   /** Más de 200: no recomienda; pregunta por zona o dormitorios para acotar. */
   acotar: p(true, (d) => (d.zona && d.dorm ? "Son muchos para elegir bien. ¿Lo acotamos por zona o por dormitorios?" : d.dorm ? "Son muchos para elegir bien. ¿Cuántos dormitorios buscas?" : "Son muchos para elegir bien. ¿En qué zona buscamos?")),
   /** Con 3 o menos, sus tarjetas: todos, sin recomendar ninguno. */
-  pocos: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}${d.n === 1 ? "Toca su tarjeta para verlo, o pregúntame lo que quieras." : `Te muestro ${d.n === 2 ? "los dos" : "los 3"}: toca uno para verlo, o pregúntame por cualquiera.`}`),
+  pocos: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}${d.n === 1 ? "Tócalo para verlo, o pregúntame lo que quieras." : `Te muestro ${d.n === 2 ? "los dos" : "los 3"}: toca uno para verlo, o pregúntame por cualquiera.`}`),
   /** 4 o 5: ya están todos en el mapa. */
   pocos_mapa: p(true, (d) => `${d.dicho ? "" : `${cap(zonaFrase(d.donde))} ${alc(d.n)}. `}Están todos en el mapa: toca uno y te cuento de ese.`),
   /** El respaldo con sus deptos a la vista: elige la persona. */
-  elige_tu: p(true, (d) => (d.uno ? (d.corto ? "¿Te cuento de ese?" : "Toca su tarjeta para verlo, o pregúntame lo que quieras.") : d.corto ? "¿Te cuento de alguno?" : "Toca uno para verlo, o pregúntame por cualquiera."), (d) => (d.uno ? "Toca su tarjeta para verlo, o pregúntame lo que quieras." : "Toca el que quieras ver, o pregúntame por cualquiera.")),
+  elige_tu: p(true, (d) => (d.uno ? (d.corto ? "¿Te cuento de ese?" : "Tócalo para verlo, o pregúntame lo que quieras.") : d.corto ? "¿Te cuento de alguno?" : "Toca uno para verlo, o pregúntame por cualquiera."), (d) => (d.uno ? "Tócalo para verlo, o pregúntame lo que quieras." : "Toca el que quieras ver, o pregúntame por cualquiera.")),
   /** El respaldo sin deptos a la vista, ya hecho el paso de la zona. */
   toca_punto: p(true, () => "Toca cualquier punto del mapa y te cuento de ese depto."),
   /** Sin un depto sobre la mesa (ajuste 10): a cuál se refiere. */
@@ -248,7 +248,7 @@ export const PLANTILLAS = {
   // La recomendación del punto muerto (segunda pasada, regla 2): una vez, con el criterio de los 3, sin sus puertas.
   proponer_4: p(true, (d) => `Si tuviera que elegir uno, miraría ${d.ref}: ${d.razon}. ¿Te cuento de ese?`, (d) => `Si me pides uno, yo miraría ${d.ref}: ${d.razon}. ¿Te cuento de ese?`),
   /** Abrir un depto gasta un análisis: siempre lo toca la persona (punto 7 del 04-dic-2026). Franco nunca dice «Te lo abro». */
-  toca_ver: p(true, (d) => `Toca Ver este depto para abrirlo.${creditosTxt(d.creditos)}`),
+  toca_ver: p(true, (d) => `Toca Ver este depto para verlo.${creditosTxt(d.creditos)}`),
   /** Lo que la tarjeta le muestra de uno de sus 3, y por qué lo eligió (punto 5): nunca «no tengo ese detalle». */
   // Dos frases (segunda pasada, ajuste 6): qué es y dónde está; y lo que se arrienda con por qué lo escogió.
   tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}${d.donde ? `, ${d.donde}` : ""}` : `${cap(d.ref)}${d.donde ? ` está ${d.donde}` : ""}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}; lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`}`),

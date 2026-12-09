@@ -35,7 +35,7 @@ import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCa
 /** A4 (06-dic-2026): lo que sí puede decir, junto a una frase que no responde (nunca queda sola). */
 export const PUEDO_DECIR = "Sí puedo decirte cuánto te queda al mes, qué gastos tiene o cuál es su mayor riesgo.";
 /** El depto ya no se encuentra (borrado, o ya no es suyo): la salida, el mapa. */
-export const SIN_DEPTO = "No encuentro ese depto. Puedes volver al mapa y abrirlo de nuevo.";
+export const SIN_DEPTO = "No encuentro ese depto. Puedes volver al mapa y buscarlo de nuevo.";
 /** LA BIENVENIDA (rediseño, 08-dic-2026; bienvenida.ts): lo que Franco hace, según la situación. Quien firmó oye primero la etapa. */
 export function bienvenidaDepto(d: Pick<DeptoAbierto, "firmado" | "siguiente">, simula: boolean): string {
   if (!d.firmado) return simula ? BIENVENIDA_COPY.abierto : BIENVENIDA_COPY.abiertoSinSimular;
@@ -58,8 +58,11 @@ export function sugerenciasBienvenida(d: Pick<DeptoAbierto, "veredicto"> & { cif
   const segunda = simula ? SUGERENCIA_PIE : d.cifras && d.cifras.queda == null ? null : SUGERENCIA_MES;
   return [explicar, ...(segunda ? [segunda] : []), BIENVENIDA_COPY.comparar];
 }
-/** Un depto que no es suyo: solo lo de su tarjeta. */
-export const SOLO_TARJETA = "Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta";
+/** Un depto que no es suyo: solo lo que se ve en el mapa. «Abierto», «ábrelo» y «su tarjeta» son palabras internas (09-dic-2026, Fabrizio:
+ *  «"no lo tienes abierto" no se entiende»): a la persona se le dice «todavía no tienes el informe» y «lo que se ve en el mapa». */
+export const SOLO_TARJETA = "De ese todavía no tienes el informe, así que te muestro lo que se ve en el mapa";
+/** Lo mismo, cuando el mapa no trae ningún dato de ese depto. */
+export const SIN_DATOS_MAPA = "De ese todavía no tienes el informe, y en el mapa no tengo sus datos.";
 /** Sin datos fijos ni informe (Mis deptos): no se simula, y se dice UNA vez con lo que sí se responde (pasada de Chrome, falla 1). */
 export const SIN_MOTOR_COMPLETO = `${SIM_COPY.sinMotor} Sí puedo decirte cuánto te queda al mes o qué gastos tiene.`;
 export const SUGERENCIA_MES = "¿Cuánto me queda al mes?";
@@ -307,7 +310,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
 /** Lo de la tarjeta de un depto que no es suyo: nunca una cifra del informe. */
 export function respuestaTarjeta(t: TarjetaPublica): string {
   const datos = datosTarjeta(t);
-  return datos.length ? `${SOLO_TARJETA}: ${datos.join(", ")}.` : `${SOLO_TARJETA}, y no la tengo.`;
+  return datos.length ? `${SOLO_TARJETA}: ${datos.join(", ")}.` : SIN_DATOS_MAPA;
 }
 
 function decision(texto: string | null, sugerencias: string[], extra?: { opciones?: Opcion[]; campo?: ClaveDato | null; sim?: TarjetaSim; cmp?: TarjetaCmp }): Decision {

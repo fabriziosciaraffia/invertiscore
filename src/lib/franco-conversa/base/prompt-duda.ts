@@ -119,7 +119,7 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   // Sin cuenta, lo que se ve y lo que no (src/lib/explorar/abierto.ts: el flujo, el arriendo y el rinde no viajan al navegador). Ronda 8
   // (fuera): «¿el mapa me muestra puntos y no puedo tocar ninguno?» recibía el tope de compra.
   // Solo si pregunta por eso (punto 3 del 04-dic-2026: la cuenta no se nombra sin que la pregunten).
-  if (!e.cuenta && /cuenta|registr|inscrib|gratis|sin pagar|\bver(lo|la|los|las)?\b|\bmapa\b|punto|tocar|toco|rinde|rentab|arriendo|cap rate|bruto|neto/i.test(p.pregunta)) sabe.push("- Ver los detalles de un depto pide una cuenta gratis (el primero va de regalo); mirar el mapa y conversar conmigo, no. Sin cuenta se ven el mapa, los filtros y la lista; al tocar un punto se ve la tarjeta del depto con su precio, pero lo que rinde, el arriendo y lo que queda al mes salen borrosos.");
+  if (!e.cuenta && /cuenta|registr|inscrib|gratis|sin pagar|\bver(lo|la|los|las)?\b|\bmapa\b|punto|tocar|toco|rinde|rentab|arriendo|cap rate|bruto|neto/i.test(p.pregunta)) sabe.push("- Ver los detalles de un depto pide una cuenta gratis (el primero va de regalo); mirar el mapa y conversar conmigo, no. Sin cuenta se ven el mapa, los filtros y la lista; al tocar un punto se ve en el mapa el precio del depto, pero lo que rinde, el arriendo y lo que queda al mes salen borrosos.");
   return [
     "LO QUE YA SABE FRANCO:", sabe.length ? sabe.join("\n") : "- Nada todavía.",
     p.precios ? `\nDATOS:\n${p.precios}` : "",

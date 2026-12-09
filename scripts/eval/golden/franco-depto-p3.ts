@@ -308,7 +308,7 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     const tj = turno(nuevo(), { depto: mio, motor: motor0, otro: { tipo: "uno", depto: otroAb } }, { dice: "¿cuál me recomiendas, este o el de Providencia?" });
     if (!tj.r.duda?.conOtro) F("8.7 · «cuál me recomiendas» entre dos abiertos no va al juicio del modelo");
     const vj = variableDudaDepto({ depto: mio, otro: otroAb, perfil: {}, pregunta: "¿cuál me recomiendas?" });
-    if (!vj.includes("EL OTRO DEPTO QUE TIENE ABIERTO") || !vj.includes(otroAb.cifras.arriendo!)) F("8.7 · el juicio no lleva el otro informe");
+    if (!vj.includes("EL OTRO DEPTO, DEL QUE TAMBIÉN TIENE INFORME") || !vj.includes(otroAb.cifras.arriendo!)) F("8.7 · el juicio no lleva el otro informe");
     if (pideJuicio("compáralo con el otro") || !pideJuicio("¿cuál me recomiendas?") || !nombraOtro("¿y el de Providencia?") || nombraOtro("¿es comparable con la zona?")) F("8.7 · comparar, juicio y «el de X» se confunden");
     // A cuál se refiere: entre sus abiertos y los del mapa que vio; nunca el que tiene abierto.
     const cands: CandidatoOtro[] = [

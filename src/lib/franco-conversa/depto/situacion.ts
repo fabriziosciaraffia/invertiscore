@@ -48,7 +48,7 @@ export const SITUACION_COPY = {
   /** Archivo › «La publicación cambió de precio»: lo dice antes de responder, una vez por depto, y con qué precio están las cifras. */
   precioCambio: (hoyUF: number, cifrasUF: number) => `Antes: hoy está publicado en UF ${miles(hoyUF)}, y las cifras del informe están hechas con UF ${miles(cifrasUF)}.`,
   /** Archivo › «Hay una oferta presentada o un acuerdo»: no simula el precio acordado como si siguiera abierto. */
-  acuerdoPrecio: "Con el acuerdo, el precio ya no está abierto. Puedo simular otro pie o plazo.",
+  acuerdoPrecio: "Con el acuerdo, el precio ya quedó fijo. Puedo simular otro pie o plazo.",
   /** Archivo › «El depto lo trajo de afuera»: explica y simula, pero no hay orden posible; compara con parecidos que sí se gestionan. */
   deAfueraAhora: "Este depto lo trajiste tú, así que no puedo gestionar su compra. Te muestro parecidos del mapa que sí puedo gestionar.",
 } as const;

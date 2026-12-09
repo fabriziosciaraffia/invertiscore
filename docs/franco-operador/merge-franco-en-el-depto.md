@@ -134,6 +134,12 @@ revisiones de informes comprados que quedaron para el día siguiente por el tope
 15. **Compras de prueba verificadas (09-dic-2026, hechas por Claude con la cuenta de Fabrizio y su autorización):** renta larga
     **ac67a922** (San Miguel, Ajustar) y renta corta **58cc1c26** (Santiago, Comprar). Las dos con `sinEnlace`, sin url, con fotos y la
     revisión, sin enlace externo en la página, y la revisión se reusó sin costo.
+16. **Sin «abierto» ni «tarjeta» (09-dic-2026, Fabrizio: «"no lo tienes abierto" no se entiende»).** De un depto sin informe Franco
+    dice «todavía no tienes el informe», y lo que muestra de él es «lo que se ve en el mapa»; la instrucción del modelo del depto lo dice
+    y ya no titula sus bloques «ABIERTO». **Tres de esos textos son de la conversación del mapa, que ya está en master, y cambian fuera
+    del modo lista:** «Tócalo para verlo» (antes «Toca su tarjeta para verlo»), «Toca Ver este depto para verlo» (antes «…para abrirlo»)
+    y la nota «1 crédito · lo compras al verlo» (antes «se compra al abrir»); más una línea de la instrucción de la duda del mapa. Lo fija
+    el §23 del tier FRANCO-DEPTO.
 
 ## 5. Cómo se vuelve atrás
 De lo más rápido a lo más lento:
@@ -230,8 +236,10 @@ fa0fbfb9 feat(franco-depto): la pasada de Claude sobre a1815666 — el mapa y lo
 8740c5a5 test(franco-depto): §22 de la pasada de Claude sobre a1815666 (una mutación en rojo por punto) y las guardas al día con su acta
 fd010c82 docs(franco-depto): la matriz de «ir al mapa y pedir parecidos» y el documento de merge al día (compras verificadas)
 ea010028 test(golden): el QUICK en verde tras la pasada sobre a1815666 — las compras sin enlace aparte en PUBLICACION-PORTADA y nueve guardas al día con su acta
-(este)   docs(franco-depto): la lista de commits del merge con el arreglo del QUICK
+d22a5528 docs(franco-depto): la lista de commits del merge con el arreglo del QUICK
+(este)   fix(franco-depto): sin «abierto» ni «tarjeta» — «todavía no tienes el informe» y «lo que se ve en el mapa» (§23 y su documento)
 ```
+**Ojo: el último cambia tres textos de la conversación del mapa, que ya está en master** (sección 4, punto 16).
 **Ojo: `3fdd0e33` y `5b464b0a` cambian cosas fuera del modo lista** (sección 4, punto 14: textos, «Rinde», el visor y el mapa en renta corta).
 
 **Ojo: `26d8b883` y `1b66a815` cambian cosas fuera del modo lista de la asesoría** (sección 4, puntos 7 y 8).

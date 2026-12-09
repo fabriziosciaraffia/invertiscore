@@ -40,7 +40,7 @@ export const CMP_COPY = {
   pinPropio: "Tu depto",
   volverAlDe: (x: string) => `Volver ${x === TU_DEPTO ? "a tu depto" : `al de ${x}`}`,
   /** Lo que se dice al comparar con uno del mapa que no tiene abierto: solo lo de su tarjeta, y por qué abrirlo. */
-  soloTarjeta: "Del otro te muestro lo de su tarjeta. Para saber por qué conviene y qué riesgos tiene, ábrelo.",
+  soloTarjeta: "Del otro te muestro lo que se ve en el mapa, porque todavía no tienes su informe. Para saber por qué conviene y qué riesgos tiene, toca Ver ese depto.",
   /** Ni otro abierto ni parecidos a mano: la salida es elegirlo en el mapa. */
   sinOtro: "No encuentro parecidos a mano. Elige otro en el mapa y lo comparamos.",
   /** PASADA DE CLAUDE (09-dic-2026, punto 1): ya mostró todos los parecidos que tiene a mano; la salida es el mapa, con su botón. */
@@ -53,7 +53,7 @@ export const CMP_COPY = {
    *  cuál?» sale UNA vez: si la respuesta deja más de cuatro, los cuatro más recientes de esa comuna, sin volver a preguntar. */
   cual: "¿Con cuál? Estos son los más recientes.",
   deComuna: (comuna: string | null, mas: boolean) => (comuna ? (mas ? `De ${comuna}, estos son los cuatro más recientes.` : `De ${comuna} tienes estos.`) : "Estos son los más recientes."),
-  noEncuentro: "No tengo otro abierto con eso. Estos son los más recientes.",
+  noEncuentro: "No tengo otro de tus informes con eso. Estos son los más recientes.",
   /** El quinto botón, cuando hay más de cuatro. */
   otro: "Otro",
   pideOtro: "Dime la comuna o el precio del otro.",

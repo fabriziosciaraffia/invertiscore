@@ -890,7 +890,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (INVERTIR_CON_FRANCO !== "Invertir con Franco" || VER_ESTE_DEPTO !== "Ver este depto" || NOTA_INVERTIR !== "Sin costo · firmas la orden") F("§10 · las puertas no se llaman como en la lámina 07c");
     const notas: Array<[Parameters<typeof notaVer>[0], string]> = [
       [{ cuenta: false, creditos: null }, "1 crédito · el primero es gratis"], [{ cuenta: true, creditos: 3 }, "1 crédito · te quedan 3"],
-      [{ cuenta: true, creditos: 1 }, "1 crédito · te queda 1"], [{ cuenta: true, creditos: 0 }, "1 crédito · se compra al abrir"], [{ cuenta: true, creditos: null }, "1 crédito"],
+      [{ cuenta: true, creditos: 1 }, "1 crédito · te queda 1"], [{ cuenta: true, creditos: 0 }, "1 crédito · lo compras al verlo"], [{ cuenta: true, creditos: null }, "1 crédito"],
     ];
     for (const [q, t] of notas) if (notaVer(q) !== t) F(`§10 · la nota de «Ver este depto» con ${JSON.stringify(q)} dice «${notaVer(q)}», no «${t}»`);
     // 10b · un solo nombre: la tarjeta del mapa y la franja dicen «Invertir con Franco», y nada que vea la persona dice lo de antes.

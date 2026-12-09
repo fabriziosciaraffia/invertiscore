@@ -193,7 +193,7 @@ export async function runFrancoDeptoP5(F: (m: string) => void): Promise<void> {
     if (dos.length !== 2 || dos[0].texto !== CMP_COPY.verEse || dos[0].nota !== "1 crédito · te quedan 3" || dos[1].tipo !== "invertir" || dos[1].texto !== INVERTIR_CON_FRANCO || dos[1].nota !== NOTA_INVERTIR) F(`18 · un depto sin abrir no trae las dos puertas con sus rótulos (${JSON.stringify(dos)})`);
     const una = puertasTarjeta({ ...t, notaVer: "1 crédito", invertir: null });
     if (una.length !== 1 || una[0].tipo !== "otro") F("18 · sin acceso a invertir, igual ofrece «Invertir con Franco»");
-    // Por el responder: comparar con uno sin abrir trae las dos puertas bajo «Del otro te muestro lo de su tarjeta».
+    // Por el responder: comparar con uno sin abrir trae las dos puertas bajo «Del otro te muestro lo que se ve en el mapa».
     const ctx: CtxDepto = { depto: d0, motor: motor0, otro: { tipo: "uno", depto: { ...t, notaVer: "1 crédito · te quedan 3", invertir: "/invierte/x?desde=explorar" } } };
     const r = decidirEnDepto(nuevo(), { tipo: "dice", texto: "compáralo con el de Providencia" }, ctx);
     if (r.enlaces.map((e) => e.tipo).join(",") !== "otro,invertir") F(`18 · la comparación con uno sin abrir no trae «Ver ese depto» e «Invertir con Franco» (${r.enlaces.map((e) => e.texto).join(" · ")})`);

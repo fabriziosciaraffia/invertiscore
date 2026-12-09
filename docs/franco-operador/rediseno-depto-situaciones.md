@@ -103,7 +103,7 @@ para compararlo con el de X» (o la respuesta, si preguntó algo). El nombre es 
 | Caso | Qué se hizo | Resultado |
 | --- | --- | --- |
 | Ir al mapa y elegir un Comprar | «Elegir otro en el mapa» → pin `5e724615…` → «Comparar con el de San Miguel» | Vuelve al informe, la hoja se abre sola y la comparación queda al final del hilo. |
-| Ir al mapa y elegir uno que no es Comprar | Mismo camino con `3877710d…` (Ajustar) | **Salía la tabla vacía** («El de ese», con «—»): el servidor solo buscaba entre los Comprar. Arreglado: la columna «Metro Pedro de Valdivia» con lo de su tarjeta (UF 3.851, 1D, 39 m², $620.000, −$98.093, 4,7 %, AJUSTA SUPUESTOS). |
+| Ir al mapa y elegir uno que no es Comprar | Mismo camino con `3877710d…` (Ajustar) | **Salía la tabla vacía** («El de ese», con «—»): el servidor solo buscaba entre los Comprar. Arreglado: la columna «Metro Pedro de Valdivia» con lo que se ve en el mapa (UF 3.851, 1D, 39 m², $620.000, −$98.093, 4,7 %, AJUSTA SUPUESTOS). |
 | Ir al mapa y no elegir | «Volver al de San Miguel» | Vuelve al informe sin comparar; el hilo sigue donde estaba. |
 | Preguntar en el mapa mientras elige | Una pregunta en la hoja | Queda en la conversación del depto, no en la del mapa (lo fija FRANCO-DEPTO §20; no lo repetí en pantalla). |
 | Teléfono, eligiendo | Tarjeta de un pin abierta a 390 × 844 | La barra de la asesoría tapaba «Comparar con el de …»: ahora se aparta mientras la tarjeta está abierta. |

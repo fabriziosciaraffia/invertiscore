@@ -278,7 +278,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
         if (hay) F(`2 · la respuesta sobre un depto ajeno trae el centinela «${hay}»`);
       }
       const t = turno(estadoInicial({ cuenta: true }), d, "¿Cuánto vale?");
-      if (!t.texto.startsWith("Ese no lo tienes abierto, así que solo te puedo decir lo de su tarjeta") || !t.texto.includes("UF 3.100")) F(`2 · la tarjeta pública no dice lo del pin («${t.texto}»)`);
+      if (!t.texto.startsWith("De ese todavía no tienes el informe, así que te muestro lo que se ve en el mapa") || !t.texto.includes("UF 3.100")) F(`2 · la tarjeta pública no dice lo del pin («${t.texto}»)`);
     }
     // La segunda puerta de Mis deptos: el aviso está entre lo abierto de la persona (un análisis suyo salió de él), pero el depto
     // elegido en Mis deptos es de OTRA persona. Tiene que salir la tarjeta, nunca los datos del otro.

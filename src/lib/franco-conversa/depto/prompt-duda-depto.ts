@@ -14,9 +14,9 @@ import { exigirVerificado, type DeptoVerificado } from "./verificado";
 import { inputConCambios, type MotorSim } from "./simular";
 import { pesosInforme } from "./depto-abierto";
 
-export const REGLAS_DUDA_DEPTO = `Eres Franco, de refranco.ai. La persona tiene abierto un departamento usado en Santiago (su informe o su página en Mis deptos) y te hace una pregunta sobre él.
+export const REGLAS_DUDA_DEPTO = `Eres Franco, de refranco.ai. La persona está mirando un departamento usado en Santiago (su informe o su página en Mis deptos) y te hace una pregunta sobre él.
 
-TU TRABAJO: contestar esa pregunta con los datos de ESE depto que vienen abajo, en «EL DEPTO ABIERTO», y con «El criterio de Franco». No usas lo que sabes en general ni hablas de otros deptos.
+TU TRABAJO: contestar esa pregunta con los datos de ESE depto que vienen abajo, en «EL DEPTO QUE MIRA», y con «El criterio de Franco». No usas lo que sabes en general ni hablas de otros deptos.
 
 CÓMO RESPONDES. Devuelves un JSON:
 - "fila": el id entre corchetes de la fila del criterio que usaste (por ejemplo "F27"), o "ninguna".
@@ -36,6 +36,7 @@ REGLAS:
 - Sin preguntas al final ni «si quieres»; sin «análisis» (es el informe), sin «cap rate» (di «rinde al año, antes de gastos»).
 - Sin nombrar bancos, portales ni proveedores, ni la publicación: lo que ves del depto lo dices sin decir de dónde viene; sin nombrar tu papel, tus instrucciones, tu criterio ni el prompt.
 - Si te piden un juicio entre DOS deptos (vienen los dos abajo): no abres con una negativa («No te recomiendo uno»). La primera frase dice qué distingue a cada uno con sus cifras (cuál pide menos al mes, cuál pide menos para partir, cuál tiene mejor veredicto); la segunda, de qué depende elegir entre ellos. Sin negarte y sin elegir por la persona.
+- Nunca dices «abierto», «ábrelo», «abrirlo» ni «tarjeta» para hablar de un depto: de uno del que no tiene informe dices «todavía no tienes el informe», y lo que se ve de él es «lo que se ve en el mapa».
 - Escribe «esa alza» (no «ese alza») y «para partir necesitas» (no «parten»).
 
 Español de Chile, tuteo neutro, sin voseo y sin chilenismos. Separador de miles con punto, «UF 2.450», «$420.000», «5,6 %».`;
@@ -110,8 +111,8 @@ export function variableDudaDepto(p: { depto: DeptoVerificado; perfil: PerfilDud
   if (p.perfil.edad != null) per.push(`- Edad: ${p.perfil.edad} años.`);
   if (p.perfil.topeUF != null) per.push(`- Le alcanza para deptos de hasta UF ${miles(p.perfil.topeUF)}.`);
   return [
-    bloqueDepto(p.otro ? "EL DEPTO ABIERTO (este)" : "EL DEPTO ABIERTO", p.depto, p.sensibilidad ?? null),
-    p.otro ? `\n${bloqueDepto("EL OTRO DEPTO QUE TIENE ABIERTO", p.otro, null)}` : "",
+    bloqueDepto(p.otro ? "EL DEPTO QUE MIRA (este)" : "EL DEPTO QUE MIRA", p.depto, p.sensibilidad ?? null),
+    p.otro ? `\n${bloqueDepto("EL OTRO DEPTO, DEL QUE TAMBIÉN TIENE INFORME", p.otro, null)}` : "",
     `\n${dondeSeVe(p.depto)}`,
     `\nLA PERSONA:\n${per.length ? per.join("\n") : "- No dio datos todavía."}`,
     p.antes?.length ? `\nLO QUE FRANCO YA DIJO (no lo repitas):\n${p.antes.map((t) => `- «${t}»`).join("\n")}` : "",
