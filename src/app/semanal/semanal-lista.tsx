@@ -40,7 +40,7 @@ import { cuandoVenceCorto } from "@/lib/lo-que-sigue/oferta-pack";
 import { RETORNO } from "@/lib/compra/compra";
 import { recalcularAviso } from "@/lib/explorar/recalcular-cliente";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
-import { GUIA, PUBLICACION_PORTADA } from "@/lib/guia/copy";
+import { GUIA } from "@/lib/guia/copy";
 import { MARCA_NEGOCIAR, MARCA_SIN_CONFIRMAR, MARCA_VISTO, SEMANAL_PAGINA, textoVence, type FilaPaginaSemanal } from "@/lib/guia/semanal";
 import { MARCA_NO_DA, MARCA_ZONA, MIDIENDO, MIDIENDO_TARDO, MIDIENDO_TOPE_MS, REINTENTAR, SEMANAL_STR, YA_ANALIZADO, textoAnalizarIgual } from "@/lib/guia/semanal-str";
 import { AvisoAntesDeAnalizar, type EleccionAnalizar } from "@/components/guia/AvisoAntesDeAnalizar";
