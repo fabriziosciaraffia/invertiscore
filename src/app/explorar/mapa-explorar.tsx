@@ -143,6 +143,9 @@ export interface MapaExplorarProps {
   /** Lo que tapa la hoja de la asesoría (abajo en el teléfono, a la derecha en el PC): el encuadre deja los pines en lo que se ve. */
   aire?: { abajo: number; derecha: number } | null;
   numerados?: readonly NumeradoMapa[] | null;
+  /** COMPARAR EN EL MAPA (corrección del 9-dic, lámina 14b): los deptos marcados para comparar, en negro con su check y un anillo,
+   *  encima de todo. Se tocan como cualquier pin. */
+  marcados?: readonly string[] | null;
   /** LA BASE DE LA CONVERSACIÓN (parte 2; dibujo de la e1, lámina 10): el lugar de la vista que armó Franco. Una estación lleva su
    *  círculo punteado en azul con un relleno tenue; una comuna, su borde azul. */
   zona?: ZonaMapa | null;
@@ -305,7 +308,7 @@ const AIRE_PIN_PX = 28;
 /** Cuántos movimientos del mapa se revisa que el pin elegido quede a la vista. */
 const INTENTOS_VISIBLE = 3;
 
-export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null, encuadrarEn = null, zona = null }: MapaExplorarProps) {
+export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null, encuadrarEn = null, zona = null, marcados = null }: MapaExplorarProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -325,6 +328,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
   const zonaRef = useRef(zona);
   zonaRef.current = zona;
   numeradosRef.current = numerados;
+  const marcadosRef = useRef(marcados);
+  marcadosRef.current = marcados;
   const conteosRef = useRef(marcas?.conteos ?? null);
   conteosRef.current = marcas?.conteos ?? null;
   const elegidasRef = useRef<ReadonlySet<string>>(new Set());
@@ -570,6 +575,27 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         pintar(ctx, dibujos.filter(esPuntoDeFondo), temaPin());
         if (dRefPintar) pintarReferencias(ctx, dRefPintar, esClaro(), refsRef.current.logo, "estaciones");
         pintar(ctx, dibujos.filter((d) => !esPuntoDeFondo(d)), temaPin());
+        // LOS MARCADOS PARA COMPARAR (lámina 14b): en la tinta de los grupos (GRUPO, los únicos colores propios del archivo), con su check y
+        // un anillo blanco y tinta, arriba de todo y tocables.
+        const marc = marcadosRef.current;
+        if (marc?.length) {
+          const extra: Dibujo[] = [];
+          for (const id of marc) {
+            const it = itemsRef.current.find((y) => y.id === id);
+            if (!it) continue;
+            const q = aP(it.lat, it.lng), t = `✓ ${it.texto}`;
+            ctx.font = FUENTE_PIN;
+            const wm = Math.ceil(ctx.measureText(t).width) + 20, hm = 30;
+            const x0 = q.x - wm / 2, y0 = q.y - hm / 2;
+            ctx.beginPath(); ctx.roundRect(x0 - 5, y0 - 5, wm + 10, hm + 10, (hm + 10) / 2); ctx.fillStyle = GRUPO.fondo; ctx.fill();
+            ctx.beginPath(); ctx.roundRect(x0 - 3, y0 - 3, wm + 6, hm + 6, (hm + 6) / 2); ctx.fillStyle = GRUPO.texto; ctx.fill();
+            ctx.beginPath(); ctx.roundRect(x0, y0, wm, hm, hm / 2); ctx.fillStyle = GRUPO.fondo; ctx.fill();
+            ctx.fillStyle = GRUPO.texto; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, q.x, q.y + 0.5);
+            extra.push({ tipo: "etiqueta", x: q.x, y: q.y, w: wm + 10, h: hm + 10, id: it.id, clase: it.clase, texto: t, elegido: false });
+          }
+          dibujosRef.current = [...dibujos, ...extra];
+          revisionRef.current?.setAttribute("data-marcados", extra.map((d) => (d.tipo === "etiqueta" ? d.id : "")).join(","));
+        } else revisionRef.current?.setAttribute("data-marcados", "");
         // Para la revisión sin mirar el canvas: dónde quedó el pin elegido (alto en píxeles del contenedor del mapa).
         const elegido = dibujos.find((d) => d.tipo !== "grupo" && d.elegido);
         revisionRef.current?.setAttribute("data-elegido-y", elegido ? String(Math.round(elegido.y - margen)) : ""); revisionRef.current?.setAttribute("data-zoom", String(zoom));
@@ -754,7 +780,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveZona]);
   useEffect(() => { if (mapRef.current) { if (!conZona) encuadrarRef.current(); dibujarRef.current(); } }, [encuadre, conZona]);
-  const claveNum = `${JSON.stringify(numerados ?? null)}|${JSON.stringify(marcas?.conteos ?? null)}|${(marcas?.comunas ?? []).join()}`;
+  const claveNum = `${(marcados ?? []).join()}|${JSON.stringify(numerados ?? null)}|${JSON.stringify(marcas?.conteos ?? null)}|${(marcas?.comunas ?? []).join()}`;
   useEffect(() => { dibujarRef.current(); }, [claveNum]);
   useEffect(() => { if (mapRef.current && focoRef.current) { encuadrarRef.current(); dibujarRef.current(); } }, [foco]);
   // Cambiaron los pines o el elegido: se redibuja; el elegido, si está fuera, se trae a la vista.

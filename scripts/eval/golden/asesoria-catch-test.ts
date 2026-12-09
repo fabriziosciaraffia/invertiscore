@@ -1038,7 +1038,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (trasLaLupa(false) !== "cierre" || trasLaLupa(true) !== "registro") F("29.7 · al terminar la lupa con sesión pide crear cuenta, o sin sesión no la pide");
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): la lupa salió del chat (FRANCO-CELULAR §5.1: no se pregunta), así que la mitad de trasLaLupa
       // se retira (la función sigue en la biblioteca y la de arriba la mide); el botón de Franco sigue partiendo la asesoría.
-      if (!/onClick=\{e \? retomar : partir\}/.test(comp) || !/const partir = \(\) => \{ cambiar\(\(\) => \(\{ \.\.\.ESTADO_INICIAL, vista: "chat" \}\)\); capture\(EVENTOS_ASESORIA\.abierta, propsBase\(prueba\)\); \};/.test(comp)) F("29.7 · el botón de Franco no parte la asesoría");
+      // ⚠ ACTA (09-dic-2026, lámina 14: Franco es el círculo): el botón y su frase llaman a abrirCirculo, que parte la asesoría sin estado.
+      if (!/onClick=\{abrirCirculo\}/.test(comp) || !/const abrirCirculo = \(\) => \{ setBurbuja\(null\); if \(!e\) partir\(\);/.test(comp) || !/const partir = \(\) => \{ cambiar\(\(\) => \(\{ \.\.\.ESTADO_INICIAL, vista: "chat" \}\)\); capture\(EVENTOS_ASESORIA\.abierta, propsBase\(prueba\)\); \};/.test(comp)) F("29.7 · el botón de Franco no parte la asesoría");
       // 2 · la palanca del pie dice de cuánto a cuánto y dónde.
       if (MI_PERFIL_COPY.masPie.c(27, 39, lugarPalanca("comunas", 2)) !== "pasas de 27 a 39 deptos en tus comunas") F("29.2 · la palanca del pie no dice «pasas de 27 a 39 deptos en tus comunas»");
       if (lugarPalanca("comunas", 0) !== "en Santiago" || lugarPalanca(null, 0) !== "en Santiago" || lugarPalanca("metro", 0) !== "cerca del metro") F("29.2 · la palanca no dice «en Santiago» sin comunas (o «cerca del metro»)");

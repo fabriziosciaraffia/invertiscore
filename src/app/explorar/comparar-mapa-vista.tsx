@@ -32,6 +32,13 @@ export function columnasComparar(pines: readonly PinMapa[], o: { uf: number | nu
   });
 }
 
+/** Los nombres de los marcados (para la franja de arriba, lámina 14c): los mismos que dirán las columnas. */
+export function useNombresComparar(pines: readonly PinMapa[]): Record<string, string> {
+  const metros = useMemo(() => new Map(pines.map((p) => [p.avisoId, Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng) : null])), [pines]);
+  const lugares = useLugares(pines.filter((p) => !metros.get(p.avisoId)).map((p) => p.avisoId));
+  return nombresComparar(pines.map((p) => { const m = metros.get(p.avisoId); return { avisoId: p.avisoId, lugar: m ? textoLugar(m, null) : lugares[p.avisoId] ?? null, comuna: p.comuna, tipologia: p.tipologia, precioUF: p.precioUF }; }));
+}
+
 /** La mejor de una fila (para el azul): la de mayor valor, o la de menor si `menor`; ninguna si empatan o falta alguna. */
 function mejor(vals: Array<number | null>, menor = false): number {
   if (vals.some((v) => v == null)) return -1;
@@ -40,7 +47,7 @@ function mejor(vals: Array<number | null>, menor = false): number {
   return xs.filter((v) => v === m).length === 1 ? xs.indexOf(m) : -1;
 }
 
-export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVer, alQuitar }: {
+export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVer, alQuitar, alAgregar }: {
   pines: readonly PinMapa[];
   uf: number | null;
   flujo: (p: PinMapa) => number | null;
@@ -51,6 +58,8 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
   alVolver: () => void;
   alVer: (p: PinMapa) => void;
   alQuitar: (avisoId: string) => void;
+  /** «Agregar otro depto» (lámina 14d): vuelve al mapa a elegir el tercero; null con tres. */
+  alAgregar: (() => void) | null;
 }) {
   const ids = pines.map((p) => p.avisoId);
   const tipos = useCalle(ids);
@@ -102,6 +111,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
           );
         })}
       </div>
+      {alAgregar && <button type="button" className="ex-cmp-sec" onClick={alAgregar} data-explorar="comparar-agregar-otro">{K.agregarOtro}</button>}
       <p className="ex-cmp-nota" data-explorar="comparar-nota">{K.condiciones(pie, plazo)} {K.nota}</p>
       {str && <p className="ex-cmp-nota" data-explorar="comparar-nota-str">{K.notaStr}</p>}
     </section>

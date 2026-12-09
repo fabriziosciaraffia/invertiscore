@@ -211,7 +211,9 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   abajo?: number;
   /** COMPARAR EN EL MAPA (el recorrido de la página, tanda 1, 09-dic-2026; lámina 14): «+ Comparar» de borde, después de las acciones.
    *  `tope` es el depto que no entró porque ya había tres. */
-  comparar?: { marcados: readonly string[]; tope: string | null; alTocar: (p: PinMapa) => void } | null;
+  /** COMPARAR EN EL MAPA (corrección del 9-dic, láminas 14a y 14c). `libre`: la tarjeta suma «Comparar» (al lado de «Invertir con
+   *  Franco»). `eligiendo`: en otro depto, el principal es «Comparar con este» y «Ver este depto» pasa a secundario. */
+  comparar?: { modo: "libre" | "eligiendo"; marcados: readonly string[]; alComparar: (p: PinMapa) => void; alCompararConEste: (p: PinMapa) => void } | null;
   /** El alto de la tarjeta en pantalla (26-nov-2026): en el teléfono, el mapa se corre para que el pin elegido quede arriba de la hoja. */
   alMedir?: (alto: number) => void;
   /** El plazo del perfil, si es menor que 30 y el mapa está en su plazo por defecto (tercera vuelta de la asesoría): el flujo se pide a
@@ -340,6 +342,9 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
           const dosPuertas = !!notaVer && !!invierte && !informe && !inscritos?.has(p.avisoId) && etiquetaInvertir?.(p) === INVERTIR_CON_FRANCO;
           const enMis = !!invierte && etiquetaInvertir?.(p) === INVERTIR_CON_FRANCO && !!misDeptos?.includes(p.avisoId);
           const yaEnMis = <a className="inv-boton" href={urlDepto(p.avisoId)} data-explorar="mis-deptos">{YA_EN_MIS_DEPTOS}</a>;
+          // Eligiendo con quién comparar, en un depto que no está marcado: «Comparar con este». Sin el modo, «Comparar».
+          const conEste = comparar?.modo === "eligiendo" && !comparar.marcados.includes(p.avisoId);
+          const botonComparar = comparar?.modo === "libre";
           return (
             <article key={p.avisoId} className="ex-tarjeta" data-explorar="tarjeta" data-aviso={p.avisoId} data-sel={p.avisoId === seleccionado ? "1" : undefined} data-recien={nueva ? "1" : undefined} aria-current={p.avisoId === seleccionado ? "true" : undefined}>
               <div className="ex-tarjeta-caja">
@@ -415,7 +420,15 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                   )}
                 </div>
               </div>
-              {dosPuertas ? (
+              {conEste ? (
+                // LÁMINA 14c: el segundo depto. «Comparar con este» lleva directo a la comparación; «Ver este depto», de borde.
+                <>
+                  <button type="button" className="ex-cta" onClick={() => comparar!.alCompararConEste(p)} data-explorar="comparar-con-este">{COMPARAR_MAPA_COPY.compararConEste}</button>
+                  {informe
+                    ? <EnlaceCarga href={`/analisis/${informe}`} className="ex-cmp-sec" data-explorar="ver-informe" onClick={() => alVerInforme?.(p.avisoId, informe)}>{YA_ANALIZADO.enlace}</EnlaceCarga>
+                    : <button type="button" className="ex-cmp-sec" onClick={() => alAnalizar(p)} disabled={!!generando} {...botonOcupado(generando === p.avisoId)} data-explorar="analizar">{generando === p.avisoId ? GUIA.analizando : TARJETA_COPY.verDepto}</button>}
+                </>
+              ) : dosPuertas ? (
                 <div className="ex-puertas" data-explorar="puertas">
                   <div className="ex-puerta">
                     <button type="button" className="ex-cta" onClick={() => alAnalizar(p)} disabled={!sinCuenta && !!generando} {...(sinCuenta ? {} : botonOcupado(generando === p.avisoId))} data-explorar={sinCuenta ? "registrate" : "analizar"}>
@@ -443,19 +456,16 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                 </button>
               )}
               {error?.avisoId === p.avisoId && <p className="ex-error" role="alert">{error.texto}</p>}
-              {invierte && !dosPuertas && enMis && yaEnMis}
-              {invierte && !dosPuertas && !enMis && (
-                <BotonInvierte avisoId={p.avisoId} origen="explorar" veredicto={esNegociado(p) ? "AJUSTA SUPUESTOS" : p.veredicto} inscrito={!!inscritos?.has(p.avisoId)} sinCuenta={sinCuenta} alTocar={() => alInvertir!(p)} etiqueta={etiquetaInvertir?.(p)} />
+              {/* LÁMINA 14a: «Invertir con Franco» y «Comparar» lado a lado, de borde, bajo «Ver este depto». */}
+              {!conEste && ((invierte && !dosPuertas) || botonComparar) && (
+                <div className="ex-cmp-fila" data-explorar="fila-acciones">
+                  {invierte && !dosPuertas && enMis && yaEnMis}
+                  {invierte && !dosPuertas && !enMis && (
+                    <BotonInvierte avisoId={p.avisoId} origen="explorar" veredicto={esNegociado(p) ? "AJUSTA SUPUESTOS" : p.veredicto} inscrito={!!inscritos?.has(p.avisoId)} sinCuenta={sinCuenta} alTocar={() => alInvertir!(p)} etiqueta={etiquetaInvertir?.(p)} />
+                  )}
+                  {botonComparar && <button type="button" className="ex-cmp-agregar" onClick={() => comparar!.alComparar(p)} data-explorar="comparar-agregar">{COMPARAR_MAPA_COPY.comparar}</button>}
+                </div>
               )}
-              {comparar && (() => {
-                const marcado = comparar.marcados.includes(p.avisoId);
-                return (
-                  <>
-                    <button type="button" className="ex-cmp-agregar" aria-pressed={marcado} onClick={() => comparar.alTocar(p)} data-explorar="comparar-agregar">{marcado ? `✓ ${COMPARAR_MAPA_COPY.marcado}` : COMPARAR_MAPA_COPY.agregar}</button>
-                    {comparar.tope === p.avisoId && <p className="ex-cmp-aviso" role="status" data-explorar="comparar-tope">{COMPARAR_MAPA_COPY.tope}</p>}
-                  </>
-                );
-              })()}
               </div>
             </article>
           );

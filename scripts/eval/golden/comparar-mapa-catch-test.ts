@@ -1,18 +1,27 @@
 // ──────────────────────────────────────────────────────────────────────────────────
-// TIER COMPARAR-MAPA · COMPARAR EN EL MAPA, NIVEL 1 (el recorrido de la página, tanda 1, 09-dic-2026; láminas 14 y 14a). Corre dentro
-// del QUICK. Puro y estático: no escribe en la base, no lee el mapa (ni gasta su cupo) ni llama al modelo. Cada bloque se verificó en
-// rojo mutando la línea que vigila (el reporte de la rama dice cuál).
+// TIER COMPARAR-MAPA · COMPARAR EN EL MAPA EN TRES TOQUES (el recorrido de la página, tanda 1 corregida el 9-dic-2026 a mediodía tras la
+// prueba de Fabrizio en su teléfono; láminas 14 a 14d). Corre dentro del QUICK. Puro y estático: no escribe en la base, no lee el mapa (ni
+// gasta su cupo) ni llama al modelo. Cada bloque se verificó en rojo mutando la línea que vigila (el reporte de la rama dice cuál).
+// ⚠ ACTA (09-dic-2026, corrección de la tanda 1): salieron la tira «Comparar N», el «+ Comparar» que marcaba de a uno con su
+// «✓ En comparar» y el aviso del tope. Comparar es un modo: «Comparar» en la tarjeta la cierra y deja el depto marcado; la franja de
+// arriba pide el otro; «Comparar con este» abre la comparación; «Agregar otro depto» suma el tercero. La X, cambiar de modalidad o
+// «Volver al mapa» terminan el modo y limpian la selección.
 //  1 · la frase de quién gana: el veredicto primero; con el mismo, lo que queda al mes y lo que rinde; parejos, el puntaje desempata;
-//      de distinto tamaño, manda lo que rinde (fase 0, sección B, y decisión 12). La de la lámina 14a, textual.
-//  2 · la selección: hasta tres, por pestaña y por modalidad (cambiar de modalidad la vacía: nunca renta corta contra renta larga).
-//  3 · la tarjeta del pin suma «+ Comparar» (de borde) y, sin cuenta, pide la cuenta (decisión 4).
-//  4 · la tira «Comparar N» aparece con dos o más, es la acción principal del mapa y, en el teléfono, no tapa ni el botón de Franco ni la
-//      tarjeta del depto.
+//      de distinto tamaño, manda lo que rinde (fase 0, sección B, y decisión 12). Con tres, la condición del Ajustar o del No conviene.
+//  2 · la selección: hasta tres, sin repetir, por pestaña y por modalidad, con la comparación abierta o no (cambiar de modalidad la vacía).
+//  3 · la tarjeta: «Comparar» de borde junto a «Invertir con Franco» (lámina 14a); eligiendo, «Comparar con este» es el principal y «Ver
+//      este depto» el secundario, sin Invertir (14c). Sin cuenta, los dos piden la cuenta (decisión 4).
+//  4 · el modo: «Comparar» cierra la tarjeta y marca el depto; la franja de arriba con su X (14b), «Comparando con el de …» con la
+//      tarjeta de otro abierta (14c); el pin marcado se distingue en el mapa; no hay franja roja; la X, la modalidad y «Volver al mapa»
+//      terminan el modo.
 //  5 · la vista: la foto de la calle con su rótulo (decisión 9), las mismas cifras que la tarjeta, la mejor en azul, «Ver este depto»
-//      vuelve al pin, la nota de lo que no se ve en el mapa y, en renta corta, la del ingreso por zona (decisión 5).
+//      vuelve al pin, «Agregar otro depto» hasta tres, la nota de lo que no se ve en el mapa y, en renta corta, la del ingreso (decisión 5).
+//  6 · Franco es el círculo (lámina 14): la franja fija salió; el círculo abajo a la derecha se extiende con una frase y abre la
+//      conversación; sigue a la vista sobre la comparación sin tapar «Agregar otro depto».
 // ──────────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
-import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, alternarSeleccion, leerSeleccion, nombresComparar, quienGana, quienGanaDos, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { CIRCULO_COPY, fraseCorta } from "../../../src/lib/asesoria/circulo";
 import { MOTIVOS_REGISTRO, textosHoja, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
 
 const leer = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -46,6 +55,10 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     if (tres !== "Por los números, el de Los Leones: te sobran $99.047 al mes y rinde 6,3 %, más que el de Pedro de Valdivia y el de Manquehue.") F(`1 · con tres, la frase del ganador («${tres}»)`);
     const sinGanador = quienGana([D({ nombre: "A", flujo: 90000, rindePct: 5 }), D({ nombre: "B", flujo: 10000, rindePct: 7 }), D({ nombre: "C", flujo: 40000, rindePct: 6 })]);
     if (sinGanador !== "Ninguno gana en todo: el de A deja más al mes y el de B rinde más (7,0 %).") F(`1 · con tres sin ganador («${sinGanador}»)`);
+    // La condición del Ajustar o del No conviene, con tres (corrección del 9-dic, punto C).
+    const conCond = quienGana([leones, D({ nombre: "Ñuble", clase: "ajustar", convieneDesdeUF: 2810, flujo: 20000, rindePct: 5.2 }), D({ nombre: "Irarrázaval", clase: "no", flujo: -30000, rindePct: 4.1 })]);
+    if (conCond !== "Por los números, el de Los Leones: te sobran $99.047 al mes y rinde 6,3 %, más que el de Ñuble y el de Irarrázaval. El de Ñuble conviene desde UF 2.810. El de Irarrázaval no conviene a ese precio.") F(`1 · con tres, la frase no dice la condición del Ajustar o del No conviene («${conCond}»)`);
+    if (!/El de A conviene solo con un precio menor\. El de B conviene desde UF 2\.500\./.test(quienGana([D({ nombre: "A", flujo: 90000, rindePct: 5, clase: "ajustar", convieneDesdeUF: null }), D({ nombre: "B", flujo: 10000, rindePct: 7, clase: "ajustar", convieneDesdeUF: 2500 }), D({ nombre: "C", flujo: 40000, rindePct: 6 })]))) F("1 · con tres sin ganador, la frase no dice la condición del Ajustar");
     if (quienGana([leones]) !== K.elegirOtro) F("1 · con uno solo, no pide otro");
     // Dos con el mismo nombre se distinguen por el precio.
     const n = nombresComparar([{ avisoId: "a", lugar: "Metro Los Leones", comuna: "Providencia", precioUF: 3691 }, { avisoId: "b", lugar: "Metro Los Leones", comuna: "Providencia", precioUF: 3201 }, { avisoId: "c", lugar: null, comuna: "Ñuñoa", precioUF: 2800 }]);
@@ -57,47 +70,71 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     const A = "11111111-2222-4333-8444-555555555555", B = "21111111-2222-4333-8444-555555555555", C = "31111111-2222-4333-8444-555555555555", E = "41111111-2222-4333-8444-555555555555";
     if (COMPARAR_MAPA_MAX !== 3) F("2 · el tope no es 3");
     let s: string[] = [];
-    for (const id of [A, B, C]) s = alternarSeleccion(s, id).ids;
-    const cuarto = alternarSeleccion(s, E);
-    if (s.join() !== [A, B, C].join() || !cuarto.tope || cuarto.ids.includes(E)) F("2 · el cuarto entra o no avisa el tope");
-    if (alternarSeleccion(s, B).ids.join() !== [A, C].join()) F("2 · tocar uno marcado no lo quita");
-    if (leerSeleccion(JSON.stringify({ m: "str", ids: [A, B] }), "ltr").length !== 0) F("2 · la selección de renta corta pasa a renta larga");
-    if (leerSeleccion(JSON.stringify({ m: "ltr", ids: [A, A, "x' or 1=1", B, C, E] }), "ltr").join() !== [A, B, C].join()) F("2 · la selección guardada no se limpia (repetidos, ids raros, tope)");
-    if (leerSeleccion("no es json", "ltr").length !== 0 || leerSeleccion(null, "ltr").length !== 0) F("2 · una selección rota no se descarta");
+    for (const id of [A, B, C, E]) s = sumarSeleccion(s, id);
+    if (s.join() !== [A, B, C].join()) F("2 · entra un cuarto depto");
+    if (sumarSeleccion([A, B], A).join() !== [A, B].join()) F("2 · un depto se suma dos veces");
+    if (leerSeleccion(JSON.stringify({ m: "str", ids: [A, B] }), "ltr").ids.length !== 0) F("2 · la selección de renta corta pasa a renta larga");
+    if (leerSeleccion(JSON.stringify({ m: "ltr", ids: [A, A, "x' or 1=1", B, C, E] }), "ltr").ids.join() !== [A, B, C].join()) F("2 · la selección guardada no se limpia (repetidos, ids raros, tope)");
+    if (leerSeleccion("no es json", "ltr").ids.length !== 0 || leerSeleccion(null, "ltr").ids.length !== 0) F("2 · una selección rota no se descarta");
+    // La comparación abierta se recuerda (volver de un informe la deja abierta), pero nunca con menos de dos.
+    if (!leerSeleccion(JSON.stringify({ m: "ltr", ids: [A, B], ver: true }), "ltr").ver || leerSeleccion(JSON.stringify({ m: "ltr", ids: [A], ver: true }), "ltr").ver) F("2 · la comparación abierta no se recuerda, o se abre con uno solo");
     const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
-    // Se guarda por pestaña (sessionStorage), con la modalidad; al cambiar de modalidad, se vacía.
-    if (!/window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA, JSON\.stringify\(\{ m: filtros\.modalidad, ids: marcados \}\)\)/.test(cli)) F("2 · la selección no se guarda por pestaña con su modalidad");
-    // La escritura espera a que lo leído esté en el estado (si no, guarda la lista vacía encima y la selección se pierde al recargar).
-    if (!/useEffect\(\(\) => \{\s*if \(!cmpLeida\) return;\s*try \{ window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA/.test(cli) || !/setMarcados\(leerSeleccion\(window\.sessionStorage\.getItem\(CLAVE_COMPARAR_MAPA\), filtros\.modalidad\)\);[^\n]*\n\s*setCmpLeida\(true\);/.test(cli)) F("2 · la selección se escribe antes de leerse (se pierde al recargar)");
-    if (!/const modalidadCmp = useRef\(filtros\.modalidad\);[^]*?if \(modalidadCmp\.current !== filtros\.modalidad\) \{ modalidadCmp\.current = filtros\.modalidad; setMarcados\(\[\]\); setVerComparar\(false\); \}/.test(cli)) F("2 · cambiar de modalidad no vacía la selección");
+    if (!/window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA, JSON\.stringify\(\{ m: filtros\.modalidad, ids: marcados, ver: verComparar \}\)\)/.test(cli)) F("2 · la selección no se guarda por pestaña con su modalidad");
+    if (!/useEffect\(\(\) => \{\s*if \(!cmpLeida\) return;\s*try \{ window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA/.test(cli) || !/const r = leerSeleccion\(window\.sessionStorage\.getItem\(CLAVE_COMPARAR_MAPA\), filtros\.modalidad\); setMarcados\(r\.ids\); setVerComparar\(r\.ver\);[^\n]*\n\s*setCmpLeida\(true\);/.test(cli)) F("2 · la selección se escribe antes de leerse (se pierde al recargar)");
   }
 
-  // ── 3 · «+ COMPARAR» EN LA TARJETA ──
+  // ── 3 · LA TARJETA ──
   {
     const pin = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx"));
-    if (!/<button type="button" className="ex-cmp-agregar" aria-pressed=\{marcado\} onClick=\{\(\) => comparar\.alTocar\(p\)\} data-explorar="comparar-agregar">\{marcado \? `✓ \$\{COMPARAR_MAPA_COPY\.marcado\}` : COMPARAR_MAPA_COPY\.agregar\}<\/button>/.test(pin)) F("3 · la tarjeta no lleva «+ Comparar» (o no dice que está marcado)");
-    if (!/clase !== "no" && comparar &&/.test(pin) && !/comparar && \(/.test(pin)) F("3 · «+ Comparar» no se dibuja en la tarjeta");
+    if (!/const conEste = comparar\?\.modo === "eligiendo" && !comparar\.marcados\.includes\(p\.avisoId\);/.test(pin) || !/const botonComparar = comparar\?\.modo === "libre";/.test(pin)) F("3 · la tarjeta no distingue el modo de elegir");
+    if (!/\{botonComparar && <button type="button" className="ex-cmp-agregar" onClick=\{\(\) => comparar!\.alComparar\(p\)\} data-explorar="comparar-agregar">\{COMPARAR_MAPA_COPY\.comparar\}<\/button>\}/.test(pin) || !/<div className="ex-cmp-fila" data-explorar="fila-acciones">/.test(pin)) F("3 · la tarjeta no lleva «Comparar» en la fila de borde (lámina 14a)");
+    if (K.comparar !== "Comparar" || K.compararConEste !== "Comparar con este") F("3 · los textos de los botones no son los de las láminas");
+    // Eligiendo (lámina 14c): «Comparar con este» es el principal (ex-cta) y «Ver este depto» el secundario; sin Invertir.
+    const rama = pin.split("{conEste ? (")[1]?.split(") : dosPuertas ?")[0] ?? "";
+    if (!/^\s*<>\s*<button type="button" className="ex-cta" onClick=\{\(\) => comparar!\.alCompararConEste\(p\)\} data-explorar="comparar-con-este">\{COMPARAR_MAPA_COPY\.compararConEste\}<\/button>/.test(rama) || !/className="ex-cmp-sec"/.test(rama) || /Invierte|invierte/.test(rama)) F("3 · eligiendo, «Comparar con este» no es el principal o «Ver este depto» no es el secundario (o queda Invertir)");
+    if (!/\{!conEste && \(\(invierte && !dosPuertas\) \|\| botonComparar\) && \(/.test(pin)) F("3 · eligiendo, la fila de Invertir y Comparar sigue");
     if (!MOTIVOS_REGISTRO.includes("comparar" as never)) F("3 · «comparar» no es un motivo de registro");
     const hoja = textosHoja({ motivo: "comparar" as never, pin: null });
     if (hoja.cuerpo !== REGISTRO_COPY.cuerpoComparar || !/compara/i.test(String(hoja.cuerpo))) F("3 · la hoja de registro no dice para qué es la cuenta al comparar");
     const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
-    if (!/if \(sinCuenta\) \{ pedirRegistro\("comparar", p\); return; \}/.test(cli)) F("3 · sin cuenta, «+ Comparar» no pide la cuenta");
-    if (!/if \(it && v\.motivo === "comparar"\) setMarcados\(\(m\) => \(m\.includes\(it\.avisoId\) \? m : alternarSeleccion\(m, it\.avisoId\)\.ids\)\);/.test(cli)) F("3 · de vuelta del alta, el depto tocado no queda marcado");
+    const empezar = cli.split("function empezarComparar(p: PinMapa) {")[1]?.split("\n  }")[0] ?? "";
+    const conEsteF = cli.split("function compararConEste(p: PinMapa) {")[1]?.split("\n  }")[0] ?? "";
+    if (!/^\s*if \(sinCuenta\) \{ pedirRegistro\("comparar", p\); return; \}/.test(empezar) || !/^\s*if \(sinCuenta\) \{ pedirRegistro\("comparar", p\); return; \}/.test(conEsteF)) F("3 · sin cuenta, comparar no pide la cuenta");
+    if (!/if \(it && v\.motivo === "comparar"\) \{ setMarcados\(\[it\.avisoId\]\); setVerComparar\(false\); setSel\(null\); \}/.test(cli)) F("3 · de vuelta del alta, el depto tocado no queda marcado");
   }
 
-  // ── 4 · LA TIRA ──
+  // ── 4 · EL MODO ──
   {
     const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
-    if (!/\{vista === "mapa" && pinesComparar\.length >= 2 && !verComparar && \(\s*<button type="button" className="ex-cmp-tira"/.test(cli) || !/\{COMPARAR_MAPA_COPY\.tira\(pinesComparar\.length\)\}/.test(cli)) F("4 · la tira no aparece con dos o más (o no dice cuántos)");
+    const empezar = cli.split("function empezarComparar(p: PinMapa) {")[1]?.split("\n  }")[0] ?? "";
+    const conEsteF = cli.split("function compararConEste(p: PinMapa) {")[1]?.split("\n  }")[0] ?? "";
+    // 1 · «Comparar» cierra la tarjeta y deja solo ese depto marcado; 3 · «Comparar con este» lo suma y abre la comparación.
+    if (!/setMarcados\(\[p\.avisoId\]\);\s*setVerComparar\(false\);\s*setSel\(null\);/.test(empezar)) F("4 · «Comparar» no cierra la tarjeta ni marca el depto");
+    if (!/setMarcados\(\(m\) => sumarSeleccion\(m, p\.avisoId\)\);\s*setSel\(null\);\s*setVerComparar\(true\);/.test(conEsteF)) F("4 · «Comparar con este» no lleva directo a la comparación");
+    if (!/const eligiendoCmp = marcados\.length > 0 && !verComparar;/.test(cli) || !/comparar=\{\{ modo: eligiendoCmp && marcados\.length < COMPARAR_MAPA_MAX \? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste \}\}/.test(cli)) F("4 · la tarjeta no sabe que se está eligiendo");
+    // 2 · la franja de arriba (14b) y, con la tarjeta de otro abierta, con quién se compara (14c).
+    if (!/const franjaCmp = !eligiendoCmp \? null : tarjeta && sel && !marcados\.includes\(sel\)\s*\? franjaComparando\(/.test(cli) || !/: COMPARAR_MAPA_COPY\.franjaElegir;/.test(cli)) F("4 · la franja no dice qué hacer o con quién se compara");
+    if (K.franjaElegir !== "Toca el depto con el que quieres compararlo") F("4 · la franja no dice «Toca el depto con el que quieres compararlo»");
+    if (franjaComparando([{ nombre: "Los Leones", precioUF: 3691 }]) !== "Comparando con el de Los Leones, UF 3.691" || franjaComparando([{ nombre: "Los Leones, UF 3.691", precioUF: 3691 }]) !== "Comparando con el de Los Leones, UF 3.691" || franjaComparando([{ nombre: "Macul", precioUF: 1 }, { nombre: "Santa Ana", precioUF: 2 }]) !== "Comparando con el de Macul y el de Santa Ana") F("4 · la franja de «Comparando con …» no es la de la lámina 14c");
+    if (!/\{vista === "mapa" && franjaCmp && \(\s*<div className="ex-cmp-franja" role="status" data-explorar="comparar-franja">\s*<p>\{franjaCmp\}<\/p>\s*<button type="button" className="ex-cmp-salir" onClick=\{terminarComparar\}/.test(cli)) F("4 · la franja de arriba no está o su X no termina el modo");
+    // Terminan el modo y limpian: la X, cambiar de modalidad y «Volver al mapa» (y ver un depto desde la comparación).
+    if (!/const terminarComparar = \(\) => \{ setMarcados\(\[\]\); setVerComparar\(false\); \};/.test(cli)) F("4 · terminar no limpia la selección");
+    if (!/if \(modalidadCmp\.current !== filtros\.modalidad\) \{ modalidadCmp\.current = filtros\.modalidad; terminarComparar\(\); \}/.test(cli)) F("4 · cambiar de modalidad no termina el modo");
+    if (!/alVolver=\{terminarComparar\}/.test(cli)) F("4 · «Volver al mapa» no termina el modo");
+    // Salieron la tira y el «✓ En comparar»: no hay franja roja.
+    if (/ex-cmp-tira|COMPARAR_MAPA_COPY\.tira|className="ex-cmp-agregar" aria-pressed/.test(cli + sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx"))) || "tira" in K || "marcado" in K) F("4 · sigue la tira «Comparar N» o el «✓ En comparar»");
     const css = leer("src/app/explorar/explorar.css");
-    const tira = css.match(/\n\.ex-cmp-tira \{([^}]*)\}/)?.[1] ?? "";
-    if (!/background: #C8323C;/.test(tira) || !/min-height: 48px;/.test(tira)) F("4 · la tira no es la acción principal (roja, 48 px)");
-    const movil = css.slice(css.indexOf("/* ── COMPARAR EN EL MAPA"));
-    if (!/@media \(max-width: 767px\) \{\s*\.ex-cmp-tira, \.ex\[data-fab="1"\] \.ex-cmp-tira \{ right: auto; left: 12px; max-width: calc\(100% - 92px\);/.test(movil)) F("4 · en el teléfono la tira puede montarse sobre la columna del botón de Franco");
-    if (!/\.ex\[data-tarjeta="1"\] \.ex-cmp-tira \{ display: none; \}/.test(movil)) F("4 · en el teléfono la tira tapa la tarjeta del depto");
-    if (!/\.ex\[data-fab="1"\] \.ex-cmp-tira \{ right: 88px; \}/.test(movil)) F("4 · en el PC la tira se monta sobre el botón de Franco");
-    // Con la barra de Franco plegada abajo, la tira sube lo que ella ocupa.
-    if (!/style=\{\{ \["--ex-cmp-abajo" as string\]: `\$\{filtroAsesoria \? aireAsesoria\?\.abajo \?\? 0 : 0\}px` \}\}/.test(cli)) F("4 · la tira no sube sobre la barra de Franco");
+    const franja = css.match(/\n\.ex-cmp-franja \{([^}]*)\}/)?.[1] ?? "";
+    const deComparar = [".ex-cmp-franja", ".ex-cmp-agregar", ".ex-cmp-sec", ".ex-cmp-salir"].map((sel) => css.match(new RegExp(`\\n\\${sel} \\{([^}]*)\\}`))?.[1] ?? "").join();
+    if (!/background: #14181F;/.test(franja) || /#C8323C|signal-red|chip-v-b/i.test(deComparar)) F("4 · la franja o los botones de comparar van en rojo");
+    if (!/\n\.ex-cmp-salir \{[^}]*width: 44px; height: 44px;/.test(css)) F("4 · la X de la franja mide menos de 44 px");
+    // La franja ocupa el lugar del contador (no lo tapa: lo oculta mientras se elige).
+    if (!/\.ex\[data-eligiendo-cmp="1"\] \.ex-contador \{ visibility: hidden; \}/.test(css) || !/data-eligiendo-cmp=\{franjaCmp \? "1" : undefined\}/.test(cli)) F("4 · la franja de comparar tapa el contador");
+    // El pin marcado se distingue en el mapa (14b): se le pasan los marcados, los pinta en tinta con check y anillo, y son tocables.
+    const mapa = sinComentarios(leer("src/app/explorar/mapa-explorar.tsx"));
+    if (!/marcados=\{marcados\}/.test(cli)) F("4 · el mapa no recibe los marcados");
+    const bloque = mapa.split("const marc = marcadosRef.current;")[1]?.split("} else revisionRef")[0] ?? "";
+    if (!/, t = `✓ \$\{it\.texto\}`;/.test(bloque) || (bloque.match(/ctx\.roundRect\(/g) ?? []).length !== 3 || !/dibujosRef\.current = \[\.\.\.dibujos, \.\.\.extra\];/.test(bloque) || !/const claveNum = `\$\{\(marcados \?\? \[\]\)\.join\(\)\}\|/.test(mapa)) F("4 · el pin marcado no se distingue en el mapa (check, anillo, tocable, y se redibuja al cambiar)");
   }
 
   // ── 5 · LA VISTA ──
@@ -114,7 +151,11 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     if (!/<CompararMapa pines=\{pinesComparar\} uf=\{uf\} flujo=\{flujoComparar\} str=\{filtros\.modalidad === "str"\} plazo=\{plazoComparar\}/.test(cli)) F("5 · la vista no recibe el flujo y el plazo de la tarjeta");
     if (!/const plazoCmpPerfil = plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros\.plazo === PLAZO_POR_DEFECTO \? plazoVivo : null;/.test(cli) || !/plazo=\{plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros\.plazo === PLAZO_POR_DEFECTO \? plazoVivo : null\}/.test(cli)
       || !/const flujoComparar = \(p: PinMapa\): number \| null => \(plazoCmpPerfil != null \? flujosCmp\[p\.avisoId\] \?\? null : p\.flujo\);/.test(cli)) F("5 · el flujo de la comparación no es el de la tarjeta");
-    if (!/alVer=\{\(p\) => \{ setVerComparar\(false\); setCarrusel\(cercanos\(visibles, p\.avisoId\)\.map\(\(x\) => x\.avisoId\)\); setSel\(p\.avisoId\); \}\}/.test(cli)) F("5 · «Ver este depto» no vuelve al pin");
+    if (!/alVer=\{\(p\) => \{ terminarComparar\(\); setCarrusel\(cercanos\(visibles, p\.avisoId\)\.map\(\(x\) => x\.avisoId\)\); setSel\(p\.avisoId\); \}\}/.test(cli)) F("5 · «Ver este depto» no vuelve al pin");
+    // «Agregar otro depto» (14d): vuelve a elegir, hasta tres; con tres no está.
+    if (!/alAgregar=\{marcados\.length < COMPARAR_MAPA_MAX \? \(\) => setVerComparar\(false\) : null\}/.test(cli) || !/\{alAgregar && <button type="button" className="ex-cmp-sec" onClick=\{alAgregar\} data-explorar="comparar-agregar-otro">\{K\.agregarOtro\}<\/button>\}/.test(v) || K.agregarOtro !== "Agregar otro depto") F("5 · falta «Agregar otro depto» (o sigue con tres)");
+    // «Quitar» sigue en cada columna; con menos de dos, la comparación se cierra y se sigue eligiendo.
+    if (!/alQuitar=\{\(id\) => \{ const resto = marcados\.filter\(\(x\) => x !== id\); setMarcados\(resto\); if \(resto\.length < 2\) setVerComparar\(false\); \}\}/.test(cli)) F("5 · «Quitar» no saca la columna");
     // Una sola letra, Inter: cada font-family del bloque es la de la app o hereda (la de `--font-body` es IBM Plex: la revisión visual la cazó).
     const fuentes = leer("src/app/explorar/explorar.css").slice(leer("src/app/explorar/explorar.css").indexOf("/* ── COMPARAR EN EL MAPA")).match(/font-family:[^;]*;/g) ?? [];
     if (!fuentes.length || fuentes.some((f) => f !== 'font-family: var(--font-ui), "Inter", system-ui, sans-serif;' && f !== "font-family: inherit;")) F("5 · la vista usa otra letra que Inter");
@@ -122,13 +163,35 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     if (!/\n\.ex-cmp-col \{[^}]*grid-row: span 6; grid-template-rows: subgrid;/.test(leer("src/app/explorar/explorar.css")) || !/<div className="ex-cmp-cols" style=\{\{ \["--ex-cmp-n" as string\]: cols\.length \}\}>/.test(v)) F("5 · las filas de las columnas no van alineadas");
     // Los botones miden 44 px como mínimo.
     const css = leer("src/app/explorar/explorar.css");
-    for (const sel of [".ex-cmp-agregar", ".ex-cmp-volver", ".ex-cmp-ver", ".ex-cmp-quitar"]) if (!new RegExp(`\\n\\${sel} \\{[^}]*min-height: 44px;`).test(css)) F(`5 · ${sel} mide menos de 44 px`);
+    for (const sel of [".ex-cmp-volver", ".ex-cmp-ver", ".ex-cmp-quitar"]) if (!new RegExp(`\\n\\${sel} \\{[^}]*min-height: 44px;`).test(css)) F(`5 · ${sel} mide menos de 44 px`);
+    for (const sel of [".ex-cmp-agregar", ".ex-cmp-sec"]) if (!new RegExp(`\\n\\${sel} \\{[^}]*min-height: 48px;`).test(css)) F(`5 · ${sel} mide menos de 48 px (láminas 14a y 14c)`);
+  }
+
+  // ── 6 · FRANCO ES EL CÍRCULO (lámina 14) ──
+  {
+    const ap = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+    const acss = leer("src/app/explorar/asesoria/asesoria.css");
+    // La franja fija salió: plegado, en el teléfono queda el círculo (salvo la 04 y la 07, que son tareas), y en el computador también.
+    if (!/\} else \{\n\s*abajoPieza = <>\{fab\}\{burbujaEl\}<\/>;/.test(ap) || /barra-conversa|lineaConversa|data-asesoria="barra"/.test(ap)) F("6 · plegado, sigue la franja de la conversación en el teléfono");
+    if (!/if \(esPC && !panelPC\) return <>\{pastillaFranco \|\| pastilla\}\{fab\}\{burbujaEl\}<\/>;/.test(ap) || !/const panelPC = esPC && \(vista === "chat" \|\| vista === "tres" \|\| !!e\?\.eligiendo\);/.test(ap)) F("6 · en el computador el panel no se cierra al círculo");
+    if (!/className="as-cerrar-pc" onClick=\{plegar\}/.test(ap) || !/\.as-ver-mapa \{ display: none; \}\n\s*\.as-cerrar-pc \{ display: inline-flex; \}/.test(acss)) F("6 · en el computador el panel no tiene su X");
+    if (!/if \(ev\.key === "Escape"\) plegarRef\.current\(\);/.test(ap)) F("6 · Escape no cierra la conversación");
+    // Se extiende con una frase (la primera oración), se recoge sola y abre la conversación; sin perfil, invita una vez por pestaña.
+    if (CIRCULO_COPY.invita !== "¿Te digo cuáles te alcanzan?" || !/!e \? \(visible === "nada" && !p\.conPerfil \? CIRCULO_COPY\.invita : null\)/.test(ap)) F("6 · sin perfil el círculo no invita (o invita a quien ya tiene perfil)");
+    if (fraseCorta("Te ayudo a encontrar un depto. Dime dónde buscar.") !== "Te ayudo a encontrar un depto." || fraseCorta("Cuesta UF 3.691 y rinde 6,3 %.") !== "Cuesta UF 3.691 y rinde 6,3 %.") F("6 · la frase del círculo no es la primera oración");
+    if (!/const t1 = window\.setTimeout\(\(\) => setBurbuja\(null\), \(invita \? CIRCULO_INVITA_MS : 0\) \+ CIRCULO_MS\);/.test(ap) || !/className="as-raiz as-burbuja ph-no-capture" onClick=\{abrirCirculo\}/.test(ap)) F("6 · la frase no se recoge sola o tocarla no abre la conversación");
+    if (!/\n\.as-burbuja-t \{ display: -webkit-box; -webkit-line-clamp: 3;/.test(acss)) F("6 · la frase del círculo no se corta a tres líneas");
+    // La franja de comparar no se monta con lo de abajo de Franco, y sobre la comparación el círculo sigue a la vista sin tapar.
+    const css = leer("src/app/explorar/explorar.css");
+    if (!/\.ex\[data-cmp="1"\] \.as-fab, \.ex\[data-cmp="1"\] \.as-burbuja, \.ex\[data-cmp="1"\] \.as-hoja \{ z-index: 42; \}/.test(css) || !/\.ex\[data-cmp="1"\] \.ex-cmp > \.ex-cmp-sec, \.ex\[data-cmp="1"\] \.ex-cmp-nota \{ margin-right: 72px; \}/.test(css) || !/\.ex\[data-cmp="1"\] \.as-burbuja \{ display: none; \}/.test(css)) F("6 · sobre la comparación el círculo de Franco no se ve, o tapa «Agregar otro depto»");
+    const fuentes = (acss.match(/\n\.as-burbuja[^{]*\{[^}]*\}/g) ?? []).join("").match(/font-family:[^;]*;/g) ?? [];
+    if (!fuentes.length || fuentes.some((f) => f !== 'font-family: var(--font-ui), "Inter", system-ui, sans-serif;')) F("6 · la frase del círculo usa otra letra que Inter");
   }
 }
 
 /** Para el runner del QUICK: imprime su encabezado y sus fallas, y devuelve cuántas. */
 export async function runCompararMapaTier(): Promise<{ hard: number }> {
-  console.log("\n─── TIER COMPARAR-MAPA (comparar en el mapa, nivel 1: la frase de quién gana, hasta tres por modalidad, «+ Comparar» con la cuenta, la tira sin tapar a Franco ni la tarjeta, la vista de la lámina 14a · 0 tokens) ───");
+  console.log("\n─── TIER COMPARAR-MAPA (comparar en tres toques: la frase de quién gana con su condición, hasta tres por modalidad, la tarjeta de las láminas 14a y 14c, la franja con su X, el pin marcado, «Agregar otro depto», y Franco como círculo · 0 tokens) ───");
   const fallas: string[] = [];
   await runCompararMapa((m) => fallas.push(m));
   for (const f of fallas) console.log(`  ✗ ${f}`);

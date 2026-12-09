@@ -34,6 +34,7 @@ import { cercaDelMetro, comunaEn } from "@/lib/asesoria/lugar";
 import { PARAM_ABRIR, PARAM_AJUSTE, MI_PERFIL_COPY } from "@/lib/asesoria/mi-perfil";
 import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
 import { MarcaF } from "@/components/chrome/MarcaF";
+import { CIRCULO_COPY, CIRCULO_INVITA_MS, CIRCULO_MS, CLAVE_INVITA, fraseCorta } from "@/lib/asesoria/circulo";
 import { useCalle } from "@/components/guia/ImagenDepto";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
@@ -45,13 +46,13 @@ import {
 import { VISTA_COPY, comunasDelPerfil, lugarDelPerfil, resumenPerfil, type ModoVista } from "@/lib/asesoria/vista-perfil";
 import type { MarcasMapa } from "../mapa-explorar";
 import { TarjetaTres, TarjetaTresCompacta } from "./tres";
-import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, textoHasta, useConversacion } from "./conversacion";
+import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, useConversacion } from "./conversacion";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
 import { INVERTIR_CON_FRANCO, notaVer, sinPuertasRepetidas } from "@/lib/franco-conversa/base/puertas";
 import { urlDepto } from "@/lib/invierte-v2/depto-flujo";
-import { SUGERENCIAS_ABIERTO, SUGERENCIAS_PLEGADO } from "@/lib/franco-conversa/base/sugerencias";
+import { SUGERENCIAS_ABIERTO } from "@/lib/franco-conversa/base/sugerencias";
 import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
@@ -104,6 +105,8 @@ export function Asesoria(p: {
   toque: { lat: number; lng: number; t: number } | null;
   /** La tarjeta de un depto está abierta: el botón de Franco se esconde. */
   tapado?: boolean;
+  /** Ya tiene su perfil de inversión guardado: el círculo no lo invita a armarlo (lámina 14, la invitación es para quien no lo tiene). */
+  conPerfil?: boolean;
   quitarFiltro?: number;
   /** Lo que se mira sobre el mapa: su perfil, dentro o fuera (vista-perfil.ts), y cuántos se ven así. */
   vista: { modo: ModoVista | null; n: number };
@@ -259,8 +262,10 @@ export function Asesoria(p: {
 
   const visible: "nada" | "entrada" | "chica" | "abierta" = e ? (e.cerrada ? "chica" : "abierta") : p.lista && p.sinCuenta ? "entrada" : "nada";
   const vista = e?.vista ?? "chat";
-  // En el computador el chat no se pliega: el panel queda siempre a la vista.
-  const chatAbierto = visible === "abierta" && (esPC || (vista === "chat" && !(e?.eligiendo && vista !== "chat")));
+  // FRANCO ES EL CÍRCULO (corrección del 9-dic, lámina 14): en el computador el panel está abierto con el chat, con los 3 que mostró o
+  // eligiendo comunas; plegado, queda el círculo, como en el teléfono.
+  const panelPC = esPC && (vista === "chat" || vista === "tres" || !!e?.eligiendo);
+  const chatAbierto = visible === "abierta" && (panelPC || (!esPC && vista === "chat" && !(e?.eligiendo && vista !== "chat")));
   useEffect(() => {
     if (visible === "entrada" && !entradaVista) { setEntradaVista(true); capture(EVENTOS_ASESORIA.burbujaVista, propsBase(prueba)); }
   }, [visible, entradaVista, capture, prueba]);
@@ -367,7 +372,8 @@ export function Asesoria(p: {
   const verTres = vista === "tres" && pinesTres.length > 0;
   const numerados = verTres ? pinesTres.map((x, i) => ({ id: x.avisoId, n: i + 1, activo: i === activo })) : null;
   const deMapa = e?.eligiendo ? alcanzan : calzan;
-  const barra = visible === "abierta" && (vista === "mapa" || vista === "tres");
+  // Lo que ocupa abajo sobre el mapa: solo la fila de los 3 o la barra de elegir comunas (la franja fija de la conversación ya no existe).
+  const barra = visible === "abierta" && vista !== "chat" && (verTres || !!e?.eligiendo);
   // LA VISTA DE FRANCO (base de la conversación) manda sobre el filtro mientras exista, o mientras se miran los 3 que mostró.
   const conVistaFranco = conversa && visible === "abierta" && !e?.eligiendo && (!!vistaFranco || verTres);
   const claveFiltro = conVistaFranco ? `franco|${vistaFranco?.n ?? "-"}|${vistaFranco?.ids[0] ?? ""}|${vistaFranco?.etiqueta ?? ""}|${JSON.stringify(numerados)}|${barra ? 1 : 0}`
@@ -377,7 +383,7 @@ export function Asesoria(p: {
     if (claveFiltro === "nada") { p.alFiltrar(null); return; }
     if (conVistaFranco) {
       const ids = new Set([...(vistaFranco?.ids ?? []), ...(verTres ? pinesTres.map((x) => x.avisoId) : [])]);
-      p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra: barra || !esPC, zona: vistaFranco?.lugar ?? null });
+      p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra, zona: vistaFranco?.lugar ?? null });
       return;
     }
     p.alFiltrar({
@@ -846,7 +852,8 @@ export function Asesoria(p: {
   const partirYEmpezar = () => { partir(); if (conversa) cv.empezarSiVacia({ creditos: p.sinCuenta ? null : p.creditos ?? null }); };
   const cerrarEntrada = () => { cambiar(() => ({ ...ESTADO_INICIAL, cerrada: true })); capture(EVENTOS_ASESORIA.cerrada, propsBase(prueba, { paso: "burbuja" })); };
   const retomar = () => { cambiar((x) => ({ ...x, cerrada: false, sinFiltro: false, vista: "chat" })); capture(EVENTOS_ASESORIA.retomada, propsBase(prueba, { paso: e?.paso ?? "gancho" })); };
-  const plegar = () => cambiar((x) => ({ ...x, vista: tres && !fueraTres ? "tres" : "mapa" }));
+  // En el computador, plegar deja el círculo (los 3 viven en el panel); en el teléfono, vuelve a los 3 si los estaba mirando.
+  const plegar = () => cambiar((x) => ({ ...x, vista: !esPC && tres && !fueraTres ? "tres" : "mapa" }));
   const abrirChat = () => cambiar((x) => ({ ...x, vista: "chat" }));
   // Con el chat plegado (v2.2, punto 3): tocar la barra fuera de sus botones y campos lo abre.
   const tocarBarra = (ev: React.MouseEvent) => { if (!(ev.target as HTMLElement).closest("button, input, a, form")) abrirChat(); };
@@ -906,10 +913,55 @@ export function Asesoria(p: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversa, cv.estado, cv.enviando, p.cerroCuenta]);
 
-  // EL BOTÓN DE FRANCO: redondo, abajo a la derecha, la entrada al chat cuando está cerrado.
+  // ── FRANCO ES EL CÍRCULO (corrección del 9-dic a mediodía, lámina 14) ──
+  // En el mapa, Franco es el botón redondo de abajo a la derecha, igual que en el informe: de vez en cuando se extiende con una frase (la
+  // última de Franco, la pregunta pendiente o, sin perfil, «¿Te digo cuáles te alcanzan?») y la conversación completa se abre al tocarlo.
+  // La franja fija con la pregunta, sus botones y el campo salió: ocupaba un cuarto de la pantalla y tapaba lo del mapa (la tira de
+  // comparar, en la prueba de Fabrizio en su teléfono). Quedan abajo solo la fila de los 3 y la barra de elegir comunas, que son tareas.
+  const plegadoAhora = visible !== "abierta" || (esPC ? !panelPC : vista !== "chat");
+  const preguntaB: PreguntaChat | null = e && k && !queCambiamos ? preguntaDe(k, e) : null;
+  const modoB = p.vista.modo ?? "perfil";
+  const ofrecerB = enCierre && modoB !== "fuera" && !!calzan && calzan.length > 0 && tres == null;
+  const ultimoB = conversa ? [...cv.hilo].reverse().find((x): x is Extract<typeof x, { quien: "franco" }> => x.quien === "franco" && x.m.tipo === "texto") : undefined;
+  const textoBurbuja: string | null = !e ? (visible === "nada" && !p.conPerfil ? CIRCULO_COPY.invita : null)
+    : visible === "chica" ? null
+    : conversa ? (cv.puntos ? null : ultimoB && ultimoB.m.tipo === "texto" ? ultimoB.m.texto : vistaFranco ? `${lineaMostrar(vistaFranco.n, vistaFranco.etiqueta)} ${VISTA_FRANCO_COPY.pregunta}` : CONVERSA_COPY.inicio)
+    : verTres ? VISTA_COPY.tresLinea
+    : enCierre ? (modoB === "fuera" ? VISTA_COPY.fueraLinea : ofrecerB ? VISTA_COPY.ofrecerTres : VISTA_COPY.tocaDepto) : preguntaB?.texto ?? null;
+  // Se extiende cuando la frase cambia y se recoge sola a los CIRCULO_MS; sin perfil, la invitación espera un poco y sale una vez por pestaña.
+  const [burbujaLarga, setBurbuja] = useState<string | null>(null);
+  const burbuja = burbujaLarga && fraseCorta(burbujaLarga);
+  useEffect(() => {
+    if (!plegadoAhora || p.tapado || !textoBurbuja) { setBurbuja(null); return; }
+    const invita = textoBurbuja === CIRCULO_COPY.invita;
+    if (invita) { try { if (window.sessionStorage.getItem(CLAVE_INVITA)) return; } catch { /* sin almacenamiento */ } }
+    const t0 = window.setTimeout(() => {
+      setBurbuja(textoBurbuja);
+      if (invita) { try { window.sessionStorage.setItem(CLAVE_INVITA, "1"); } catch { /* sin almacenamiento */ } }
+    }, invita ? CIRCULO_INVITA_MS : 0);
+    const t1 = window.setTimeout(() => setBurbuja(null), (invita ? CIRCULO_INVITA_MS : 0) + CIRCULO_MS);
+    return () => { window.clearTimeout(t0); window.clearTimeout(t1); };
+  }, [textoBurbuja, plegadoAhora, p.tapado]);
+  // Escape cierra la conversación abierta (queda el círculo). Un diálogo interno que lo atrapa antes (el cálculo) lo detiene.
+  const plegarRef = useRef<() => void>(() => {});
+  plegarRef.current = plegar;
+  useEffect(() => {
+    if (!chatAbierto) return;
+    const esc = (ev: KeyboardEvent) => { if (ev.key === "Escape") plegarRef.current(); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [chatAbierto]);
+  const abrirCirculo = () => { setBurbuja(null); if (!e) partir(); else if (visible === "chica") retomar(); else abrirChat(); };
+
+  // EL BOTÓN DE FRANCO: redondo, abajo a la derecha. Abre la conversación (o la empieza).
   const fab = !p.tapado && (
-    <button type="button" className="as-raiz as-fab ph-no-capture" onClick={e ? retomar : partir} aria-label={MI_PERFIL_COPY.abrirChat} data-asesoria="fab" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+    <button type="button" className="as-raiz as-fab ph-no-capture" onClick={abrirCirculo} aria-label={MI_PERFIL_COPY.abrirChat} data-asesoria="fab" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
       <MarcaF tamano={28} color="#FFFFFF" />
+    </button>
+  );
+  const burbujaEl = !p.tapado && burbuja && (
+    <button type="button" className="as-raiz as-burbuja ph-no-capture" onClick={abrirCirculo} data-asesoria="burbuja" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+      <span className="as-burbuja-t">{burbuja}</span>
     </button>
   );
   if (visible === "nada" || visible === "chica" || !e) {
@@ -932,7 +984,7 @@ export function Asesoria(p: {
         </div>
       );
     }
-    return fab || null;
+    return <>{fab}{burbujaEl}</>;
   }
 
   // ── LO QUE SE RESPONDE ABAJO: una forma por pregunta ──
@@ -1081,15 +1133,6 @@ export function Asesoria(p: {
     </div>
   );
 
-  // LA LÍNEA DE LA BARRA CON LA CONVERSACIÓN (punto 3): los tres puntos mientras Franco escribe y, después, su ÚLTIMO mensaje de texto
-  // (la respuesta, con el mismo tipeo que en el chat). Si la respuesta no cabía, el chat ya se abrió: la barra no esconde nada.
-  const lineaConversa = (dataAsesoria: string) => {
-    if (cv.puntos) return <Puntos dataAsesoria={dataAsesoria} />;
-    const ultimo = [...cv.hilo].reverse().find((x): x is Extract<typeof x, { quien: "franco" }> => x.quien === "franco" && x.m.tipo === "texto" && cv.verMensaje(x.id).visible);
-    if (ultimo) { const v = cv.verMensaje(ultimo.id); return <p data-asesoria={dataAsesoria} data-tipeando={v.palabras != null ? "1" : undefined} onClick={v.palabras != null ? () => cv.completar(ultimo.id) : undefined}>{textoHasta(ultimo.m.texto, v.palabras)}</p>; }
-    return <p data-asesoria={dataAsesoria}>{vistaFranco ? `${lineaMostrar(vistaFranco.n, vistaFranco.etiqueta)} ${VISTA_FRANCO_COPY.pregunta}` : CONVERSA_COPY.inicio}</p>;
-  };
-
   // ── EN EL TELÉFONO, PLEGADO (láminas 04, 06 y 07) ──
   if (!esPC && vista !== "chat") {
     // CON LA TARJETA DE UN PIN ABIERTA, LA BARRA SE APARTA (08-dic-2026, revisión visual a 390): la barra va encima de la tarjeta y tapaba
@@ -1097,6 +1140,7 @@ export function Asesoria(p: {
     if (p.tapado) return <>{pastillaFranco || pastilla}</>;
     let abajoPieza: React.ReactNode;
     if (e.eligiendo) {
+      // Eligiendo comunas en el mapa (lámina 04) es una tarea con su «Listo»: su barra se queda.
       abajoPieza = (
         <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="plegado" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
           <CabPlegada alAbrir={abrirChat} />
@@ -1104,53 +1148,25 @@ export function Asesoria(p: {
         </div>
       );
     } else if (verTres) {
+      // LOS 3 (lámina 07): la fila de tarjetas abajo y, encima, el círculo con su frase (la franja de la conversación salió).
       abajoPieza = (
         <div ref={tapaRef} className="as-raiz as-tres-abajo ph-no-capture" data-asesoria="tres" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
+          <div className="as-circulo-fila">{burbujaEl}{fab}</div>
           <div ref={filaTresRef} className="as-tres-fila" onScroll={alDeslizarTres}>
             {pinesTres.map((pin, i) => conversa
               ? <TarjetaTresCompacta key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} alInvertir={() => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO })} enMisDeptos={enMisDeptos(pin.avisoId)} />
               : <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} />)}
           </div>
-          {/* 07: Franco habla en la barra y el asa abre el chat, como en la 06 (punto 6). Con la conversación, lo último que dijo Franco
-              (punto 3) y sus opciones, menos «Ver este depto»: ese botón ya está en la tarjeta (sinPuertasRepetidas). */}
-          <div className="as-barra as-barra-tres" onClick={tocarBarra}>
-            <CabPlegada alAbrir={abrirChat} />
-            <div className="as-barra-linea">{conversa ? lineaConversa("tres-linea") : <p data-asesoria="tres-linea">{VISTA_COPY.tresLinea}</p>}</div>
-            {conversa && opsVisibles.length > 0 && <FilaOpciones ops={opsVisibles} primeraNegra alElegir={tocarConversa} />}
-            <Sugerencias lista={sugsVisibles} max={SUGERENCIAS_PLEGADO} alElegir={decirConversa} />
-            {conversa && <CampoConversa campo={campoVisible} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />}
-            {!conversa && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
-          </div>
-        </div>
-      );
-    } else if (conversa) {
-      // LA BARRA DE LA CONVERSACIÓN (lámina 10 de la e1): lo último que dijo Franco (su paso), sus opciones y el campo; el asa abre el chat.
-      abajoPieza = (
-        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra-conversa" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-          <CabPlegada alAbrir={abrirChat} />
-          <div className="as-barra-linea">{lineaConversa("conversa-linea")}</div>
-          {opsVisibles.length > 0 && <FilaOpciones ops={opsVisibles} primeraNegra alElegir={tocarConversa} />}
-          <Sugerencias lista={sugsVisibles} max={SUGERENCIAS_PLEGADO} alElegir={decirConversa} />
-          <CampoConversa campo={campoVisible} ocupado={cv.enviando} alEnviar={decirConversa} refTexto={textoConversa} />
         </div>
       );
     } else {
-      // Con el chat plegado: en el cierre, la línea de la vista y el campo (lámina 06); a mitad de una pregunta, la pregunta.
-      // Al llegar al mapa con sus deptos, Franco ofrece de inmediato los 3 mejores (punto 6); vistos, la barra deja volver a ellos.
-      const ofrecer = enCierre && modo !== "fuera" && !!calzan && calzan.length > 0 && tres == null;
-      const linea = enCierre ? (modo === "fuera" ? VISTA_COPY.fueraLinea : ofrecer ? VISTA_COPY.ofrecerTres : VISTA_COPY.tocaDepto) : pregunta?.texto ?? "";
-      abajoPieza = (
-        <div ref={tapaRef} className="as-raiz as-barra ph-no-capture" data-asesoria="barra" onClick={tocarBarra} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-          <CabPlegada alAbrir={abrirChat} />
-          <div className="as-barra-linea"><p>{linea}</p></div>
-          {enCierre && modo !== "fuera" && (ofrecer ? <FilaOpciones ops={[{ id: "tres", texto: K.cierre.tres }]} primeraNegra alElegir={() => void pedirTres()} />
-            : tres && pinesTres.length ? <FilaOpciones ops={[{ id: "ver-tres", texto: VISTA_COPY.volverTres }]} primeraNegra={false} alElegir={() => { setFueraTres(false); cambiar((x) => ({ ...x, vista: "tres" })); }} /> : null)}
-          {enCierre && conCharla && <CampoDuda ocupado={ocupado} alPreguntar={(q) => void preguntar(q)} alTocar={abrirChat} />}
-        </div>
-      );
+      abajoPieza = <>{fab}{burbujaEl}</>;
     }
     return <>{pastillaFranco || pastilla}{abajoPieza}</>;
   }
+
+  // En el computador, plegado: el círculo, como en el teléfono.
+  if (esPC && !panelPC) return <>{pastillaFranco || pastilla}{fab}{burbujaEl}</>;
 
   // ── 02 · EL CHAT (en el teléfono, la hoja de alto fijo; en el computador, el panel de 400 px) ──
   return (
@@ -1164,6 +1180,10 @@ export function Asesoria(p: {
           <button type="button" className="as-ver-mapa" onClick={plegar} data-asesoria="ver-mapa">
             {K.verMapa}
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5l4 4 4-4" /></svg>
+          </button>
+          {/* En el computador el panel ahora se cierra (queda el círculo, lámina 14): su X. */}
+          <button type="button" className="as-cerrar-pc" onClick={plegar} aria-label={CIRCULO_COPY.cerrar} data-asesoria="cerrar-panel">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
         {hilo}

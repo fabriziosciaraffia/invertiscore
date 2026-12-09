@@ -742,17 +742,31 @@
    la vista lado a lado. En el teléfono la tira va abajo a la izquierda, sin tocar la columna de botones redondos de la derecha (el de
    Franco, «Ver lista» y las capas), y se aparta mientras la tarjeta de un depto está abierta. En el PC, abajo a la derecha, al lado del
    botón de Franco: la tarjeta va abajo a la izquierda y «Ver lista» al centro. */
-.ex-cmp-agregar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1.5px solid var(--franco-text, #0F0F0F); border-radius: 999px; background: transparent; color: var(--franco-text, #0F0F0F); font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
-.ex-cmp-agregar[aria-pressed="true"] { border-color: #2B558F; color: #2B558F; background: rgba(43, 85, 143, 0.08); }
-.ex-cmp-agregar:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
-.ex-cmp-aviso { margin: 6px 0 0; font-size: 13px; color: var(--franco-text-muted, #6B6B72); }
-.ex-cmp-tira { position: absolute; z-index: 6; right: 16px; bottom: calc(20px + var(--ex-cmp-abajo, 0px)); display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: #C8323C; color: #FFFFFF; font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 15px; font-weight: 700; box-shadow: 0 6px 16px rgba(20, 20, 20, 0.25); cursor: pointer; white-space: nowrap; }
-.ex[data-fab="1"] .ex-cmp-tira { right: 88px; }
-.ex-cmp-tira:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 3px; }
-@media (max-width: 767px) {
-  .ex-cmp-tira, .ex[data-fab="1"] .ex-cmp-tira { right: auto; left: 12px; max-width: calc(100% - 92px); bottom: calc(16px + env(safe-area-inset-bottom) + var(--ex-cmp-abajo, 0px)); }
-  .ex[data-tarjeta="1"] .ex-cmp-tira { display: none; }
-}
+.ex-cmp-agregar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; padding: 0 16px; border: 1.5px solid var(--franco-text, #0F0F0F); border-radius: 999px; background: transparent; color: var(--franco-text, #0F0F0F); font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ex-cmp-agregar:focus-visible, .ex-cmp-sec:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
+/* LÁMINA 14a: «Invertir con Franco» y «Comparar» lado a lado, de borde, bajo «Ver este depto». */
+.ex-cmp-fila { display: flex; gap: 8px; margin-top: 8px; }
+.ex-cmp-fila > * { flex: 1; min-width: 0; }
+.ex-cmp-fila .inv-boton { margin-top: 0; min-height: 48px; height: 48px; width: auto; padding: 0 10px; font-family: var(--font-ui), "Inter", system-ui, sans-serif; }
+/* LÁMINA 14c y 14d: el secundario de borde («Ver este depto» eligiendo; «Agregar otro depto» en la comparación). */
+.ex-cmp-sec { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 8px; padding: 0 16px; border: 1.5px solid var(--franco-text, #0F0F0F); border-radius: 999px; background: transparent; color: var(--franco-text, #0F0F0F); font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer; }
+.ex-cmp-sec:disabled { opacity: 0.55; cursor: default; }
+.ex-cmp > .ex-cmp-sec { margin-top: 0; }
+/* LÁMINA 14d: el círculo de Franco sigue a la vista sobre la comparación (y su chat se abre encima). Lo de abajo le deja su lugar a la
+   derecha, para que el círculo no tape «Agregar otro depto» ni la nota. */
+.ex[data-cmp="1"] .as-fab, .ex[data-cmp="1"] .as-burbuja, .ex[data-cmp="1"] .as-hoja { z-index: 42; }
+.ex[data-cmp="1"] .ex-cmp { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+.ex[data-cmp="1"] .ex-cmp > .ex-cmp-sec, .ex[data-cmp="1"] .ex-cmp-nota { margin-right: 72px; }
+/* Sobre la comparación queda el círculo, sin su frase: no tapa los botones de las columnas. */
+.ex[data-cmp="1"] .as-burbuja { display: none; }
+/* Eligiendo con quién comparar (lámina 14b), la franja ocupa el lugar del contador: el contador se oculta y vuelve al salir. */
+.ex[data-eligiendo-cmp="1"] .ex-contador { visibility: hidden; }
+/* LA FRANJA DE COMPARAR (láminas 14b y 14c): arriba, negra, con la X para salir; encima del contador y de la pastilla de Franco. */
+.ex-cmp-franja { position: absolute; z-index: 32; left: 12px; right: 12px; top: 12px; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 16px; background: #14181F; color: #FFFFFF; box-shadow: 0 6px 18px rgba(20, 24, 31, 0.28); font-family: var(--font-ui), "Inter", system-ui, sans-serif; }
+.ex-cmp-franja p { flex: 1; margin: 0; font-size: 14px; font-weight: 600; line-height: 19px; }
+.ex-cmp-salir { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: #FFFFFF; cursor: pointer; }
+.ex-cmp-salir:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; }
+@media (min-width: 768px) { .ex-cmp-franja { left: 50%; right: auto; width: min(520px, calc(100% - 24px)); transform: translateX(-50%); } }
 .ex-cmp { position: absolute; inset: 0; z-index: 40; overflow-y: auto; background: var(--franco-card, #FFFFFF); padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; font-family: var(--font-ui), "Inter", system-ui, sans-serif; color: var(--franco-text, #0F0F0F); }
 .ex-cmp-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ex-cmp-titulo { margin: 0; font-size: 22px; font-weight: 700; outline: none; }

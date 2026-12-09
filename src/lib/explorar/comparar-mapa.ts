@@ -1,6 +1,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// COMPARAR EN EL MAPA, NIVEL 1 (el recorrido de la página, tanda 1, 09-dic-2026; láminas 14 y 14a). La persona marca hasta tres deptos
-// con «+ Comparar» en la tarjeta del pin; con dos o más, la tira «Comparar N» abre la comparación: una columna por depto con lo mismo que
+// COMPARAR EN EL MAPA, NIVEL 1 (el recorrido de la página, tanda 1, 09-dic-2026; CORREGIDA el mismo día a mediodía tras la prueba de
+// Fabrizio en su teléfono, láminas 14a a 14d). Tres toques: «Comparar» en la tarjeta de un depto la cierra y deja el depto marcado en el
+// mapa; arriba, la franja «Toca el depto con el que quieres compararlo» (con X para salir); al tocar otro, su botón principal es «Comparar
+// con este» y lleva directo a la comparación. Adentro, «Agregar otro depto» suma un tercero igual. Sin tira «Comparar N» ni «✓ En
+// comparar» (la tira la tapaba la franja de Franco y nadie la veía). La X, cambiar de modalidad o «Volver al mapa» terminan el modo y
+// limpian la selección. La comparación: una columna por depto con lo mismo que
 // dice su tarjeta (publicado, arriendo estimado, rinde al año, te sobran o pones al mes y el veredicto) y, arriba, UNA frase que dice
 // quién gana por los números. Todo con las cifras de la noche y las mismas condiciones en cada columna (pie 20 % y el plazo del perfil, o
 // 30 años; decisión 11). Lo que no se ve en el mapa (el estado, los riesgos, a qué precio ofertar) está en el informe de cada depto.
@@ -40,12 +44,15 @@ export const UMBRAL_RINDE_PT = 0.2;
 export const CLAVE_COMPARAR_MAPA = "franco_comparar_mapa";
 
 export const COMPARAR_MAPA_COPY = {
-  agregar: "+ Comparar",
-  marcado: "En comparar",
+  comparar: "Comparar",
+  compararConEste: "Comparar con este",
+  franjaElegir: "Toca el depto con el que quieres compararlo",
+  /** «Comparando con el de Los Leones, UF 3.691» (lámina 14c). */
+  franjaCon: (con: string) => `Comparando con ${con}`,
+  salir: "Salir de comparar",
+  agregarOtro: "Agregar otro depto",
   quitar: (nombre: string) => `Quitar el de ${nombre} de comparar`,
-  tira: (n: number) => `Comparar ${n}`,
-  tope: `Puedes comparar hasta ${COMPARAR_MAPA_MAX} deptos.`,
-  elegirOtro: "Marca otro depto para comparar.",
+  elegirOtro: "Toca otro depto para compararlo.",
   titulo: "Comparar",
   volver: "Volver al mapa",
   vaciar: "Vaciar",
@@ -140,13 +147,30 @@ export function quienGana(ds: readonly DeptoCmpMapa[]): string {
     const resto = ds.filter((b) => b !== g);
     const tamanos = new Set(ds.map((d) => d.dormitorios)).size > 1;
     const cifras = g.flujo != null && g.rindePct != null ? `: ${g.flujo >= 0 ? `te sobran $${miles(g.flujo)}` : `pones $${miles(g.flujo)}`} al mes y rinde ${pct(g.rindePct)}` : "";
-    return `Por los números, ${el(g)}${cifras}, más que ${el(resto[0])} y ${el(resto[1])}.${tamanos ? " Ojo: son de distinto tamaño." : ""}`;
+    return `Por los números, ${el(g)}${cifras}, más que ${el(resto[0])} y ${el(resto[1])}.${condiciones(ds)}${tamanos ? " Ojo: son de distinto tamaño." : ""}`;
   }
   const conF = ds.filter((d) => d.flujo != null), conR = ds.filter((d) => d.rindePct != null);
   if (!conF.length || !conR.length) return "Ninguno gana en todo: el informe de cada uno dice cuál te conviene más.";
   const mF = conF.reduce((x, y) => (y.flujo! > x.flujo! ? y : x)), mR = conR.reduce((x, y) => (y.rindePct! > x.rindePct! ? y : x));
-  if (mF === mR) return `Por los números, ${el(mF)} deja más al mes y rinde más, aunque no en todo le gana a los otros dos.`;
-  return `Ninguno gana en todo: ${el(mF)} deja más al mes y ${el(mR)} rinde más (${pct(mR.rindePct!)}).`;
+  if (mF === mR) return `Por los números, ${el(mF)} deja más al mes y rinde más, aunque no en todo le gana a los otros dos.${condiciones(ds)}`;
+  return `Ninguno gana en todo: ${el(mF)} deja más al mes y ${el(mR)} rinde más (${pct(mR.rindePct!)}).${condiciones(ds)}`;
+}
+
+/** Con tres, la condición de cada uno que no dice Comprar (los tres ajustes del 9-dic, punto C): un Ajustar, desde qué precio conviene;
+ *  un No conviene, que no conviene a ese precio. */
+function condiciones(ds: readonly DeptoCmpMapa[]): string {
+  const c = ds.filter((d) => d.clase !== "comprar").map((d) => (d.clase === "ajustar"
+    ? `${El(d)} conviene ${d.convieneDesdeUF != null ? `desde UF ${miles(d.convieneDesdeUF)}` : "solo con un precio menor"}.`
+    : `${El(d)} no conviene a ese precio.`));
+  return c.length ? ` ${c.join(" ")}` : "";
+}
+
+/** La franja con el modo abierto y la tarjeta de otro depto a la vista: «Comparando con el de Los Leones, UF 3.691» (lámina 14c); con
+ *  dos ya marcados, «Comparando con el de Los Leones y el de Ñuble». */
+export function franjaComparando(ds: ReadonlyArray<{ nombre: string; precioUF: number }>): string {
+  // Con uno, el precio (lámina 14c), salvo que el nombre ya lo traiga (dos del mismo lugar se distinguen por él).
+  if (ds.length === 1) return COMPARAR_MAPA_COPY.franjaCon(/, UF /.test(ds[0].nombre) ? `el de ${ds[0].nombre}` : `el de ${ds[0].nombre}, UF ${miles(ds[0].precioUF)}`);
+  return COMPARAR_MAPA_COPY.franjaCon(ds.map((d) => `el de ${d.nombre}`).join(" y "));
 }
 
 /** El nombre de un depto en la comparación: el metro sin «Metro», el lugar, o la comuna; dos iguales se distinguen con la tipología. */
@@ -161,18 +185,19 @@ export function nombresComparar(ds: ReadonlyArray<{ avisoId: string; lugar: stri
   return out;
 }
 
-/** La selección guardada: solo ids válidos, sin repetir, hasta el tope, y solo si es de la misma modalidad. */
-export function leerSeleccion(raw: string | null, modalidad: string): string[] {
+/** El modo guardado (por pestaña, para volver de un informe o del alta): los ids, y si se estaba eligiendo o mirando la comparación.
+ *  Solo ids válidos, sin repetir, hasta el tope, y solo si es de la misma modalidad; con uno solo, se está eligiendo. */
+export function leerSeleccion(raw: string | null, modalidad: string): { ids: string[]; ver: boolean } {
   try {
-    const x = raw ? (JSON.parse(raw) as { m?: unknown; ids?: unknown }) : null;
-    if (!x || x.m !== modalidad || !Array.isArray(x.ids)) return [];
-    return Array.from(new Set(x.ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))).slice(0, COMPARAR_MAPA_MAX);
-  } catch { return []; }
+    const x = raw ? (JSON.parse(raw) as { m?: unknown; ids?: unknown; ver?: unknown }) : null;
+    if (!x || x.m !== modalidad || !Array.isArray(x.ids)) return { ids: [], ver: false };
+    const ids = Array.from(new Set(x.ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))).slice(0, COMPARAR_MAPA_MAX);
+    return { ids, ver: x.ver === true && ids.length >= 2 };
+  } catch { return { ids: [], ver: false }; }
 }
 
-/** Marcar o desmarcar uno: al cuarto no entra (el tope se dice). */
-export function alternarSeleccion(ids: readonly string[], id: string): { ids: string[]; tope: boolean } {
-  if (ids.includes(id)) return { ids: ids.filter((x) => x !== id), tope: false };
-  if (ids.length >= COMPARAR_MAPA_MAX) return { ids: [...ids], tope: true };
-  return { ids: [...ids, id], tope: false };
+/** Sumar uno a la comparación: no se repite y al cuarto no entra. */
+export function sumarSeleccion(ids: readonly string[], id: string): string[] {
+  if (ids.includes(id) || ids.length >= COMPARAR_MAPA_MAX) return [...ids];
+  return [...ids, id];
 }

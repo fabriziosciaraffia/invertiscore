@@ -28,6 +28,18 @@
 .as-fab { position: absolute; z-index: 30; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom) + var(--as-abajo, 0px)); width: 56px; height: 56px; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: #141414; box-shadow: 0 8px 20px rgba(20, 20, 20, 0.3); cursor: pointer; }
 .as-fab:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 3px; }
 @media (min-width: 768px) { .as-fab { right: 16px; bottom: calc(16px + var(--as-abajo, 0px)); } }
+/* FRANCO ES EL CÍRCULO (corrección del 9-dic, lámina 14): de vez en cuando se extiende con una frase al lado del botón; tocarla abre la
+   conversación. Corta a tres líneas: lo largo se lee en el chat. */
+.as-burbuja { position: absolute; z-index: 30; right: 80px; bottom: calc(22px + env(safe-area-inset-bottom) + var(--as-abajo, 0px)); max-width: min(240px, calc(100% - 104px)); margin: 0; padding: 10px 14px; border: 0; border-radius: 18px 18px 4px 18px; background: var(--franco-card, #FFFFFF); color: var(--franco-text, #0F0F0F); box-shadow: 0 6px 18px rgba(20, 24, 31, 0.22); font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 500; line-height: 19px; text-align: left; cursor: pointer; animation: as-burbuja-entra 0.25s ease-out both; }
+/* El corte a tres líneas va en el texto, no en el botón: con el relleno del botón se asomaba una cuarta línea. */
+.as-burbuja-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+@keyframes as-burbuja-entra { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .as-burbuja { animation: none; } }
+@media (min-width: 768px) { .as-burbuja { right: 84px; bottom: calc(22px + var(--as-abajo, 0px)); max-width: 280px; } }
+/* Con los 3 abajo, el círculo y su frase van encima de la fila de tarjetas. */
+.as-circulo-fila { display: flex; justify-content: flex-end; align-items: flex-end; gap: 8px; padding: 0 12px; pointer-events: none; }
+.as-circulo-fila > * { pointer-events: auto; }
+.as-circulo-fila .as-fab, .as-circulo-fila .as-burbuja { position: static; }
 
 /* ── 01 · la entrada ── */
 .as-entrada-velo { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(20, 24, 31, 0.45); }
@@ -58,6 +70,8 @@
 .as-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px 10px 16px; border-bottom: 1px solid var(--franco-border, #DDDDE1); }
 .as-quien-n { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
 .as-ver-mapa { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.as-cerrar-pc { display: none; flex: none; width: 44px; height: 44px; margin-left: auto; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: var(--franco-text, #0F0F0F); cursor: pointer; }
+.as-cerrar-pc:focus-visible { outline: 2px solid var(--franco-text); outline-offset: -2px; }
 .as-hilo { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 10px; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .as-hilo > :first-child { margin-top: auto; }
 .as-hilo > * { flex-shrink: 0; }
@@ -237,6 +251,7 @@
 @media (min-width: 768px) {
   .as-hoja { left: auto; right: 16px; top: 128px; bottom: 16px; width: 400px; border-radius: 20px; box-shadow: 0 12px 32px rgba(20, 20, 20, 0.2); }
   .as-ver-mapa { display: none; }
+  .as-cerrar-pc { display: inline-flex; }
   .as-asa-fija { display: none; }
   .as-cab { padding-top: 12px; }
   .as-arriba { right: 432px; }

@@ -62,8 +62,8 @@ import {
 import type { RespuestaUniverso } from "@/lib/explorar/portal-servidor";
 import { conParteBase, conParteNo, conSello, urlUniverso } from "@/lib/explorar/url-noche";
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
-import { CompararMapa } from "./comparar-mapa-vista";
-import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, alternarSeleccion, leerSeleccion } from "@/lib/explorar/comparar-mapa";
+import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
+import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, franjaComparando, sumarSeleccion, leerSeleccion } from "@/lib/explorar/comparar-mapa";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import type { MotivoSinRegalo } from "@/lib/regalo-alta";
@@ -1099,28 +1099,31 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
 
   const porId = useMemo(() => new Map<string, PinMapa>(todos.map((p) => [p.avisoId, p])), [todos]);
 
-  // ── COMPARAR EN EL MAPA (el recorrido de la página, tanda 1, 09-dic-2026; láminas 14 y 14a) ──
-  // Hasta tres deptos marcados con «+ Comparar», guardados por pestaña con su modalidad: al volver de un depto siguen ahí, y cambiar de
-  // modalidad vacía la selección (nunca renta corta contra renta larga, decisión 5). Con dos o más, la tira «Comparar N» es la acción
-  // principal del mapa y abre la vista lado a lado. Sin cuenta, «+ Comparar» pide la cuenta (decisión 4).
+  // ── COMPARAR EN EL MAPA EN TRES TOQUES (el recorrido de la página, tanda 1 corregida el 9-dic a mediodía; láminas 14a a 14d) ──
+  // «Comparar» en la tarjeta la cierra y deja ese depto marcado (pin negro con check); arriba, la franja «Toca el depto con el que quieres
+  // compararlo» (X para salir); en otro depto, «Comparar con este» abre la comparación. Adentro, «Agregar otro depto» vuelve a elegir
+  // (hasta tres). La X, cambiar de modalidad (nunca renta corta contra renta larga, decisión 5) o «Volver al mapa» terminan el modo y
+  // limpian la selección. Sin cuenta, «Comparar» pide la cuenta (decisión 4). Se guarda por pestaña, para volver de un informe o del alta.
   const [marcados, setMarcados] = useState<string[]>([]);
   const [verComparar, setVerComparar] = useState(false);
-  const [topeCmp, setTopeCmp] = useState<string | null>(null);
+  /** Eligiendo con quién comparar: hay marcados y la comparación no está abierta. */
+  const eligiendoCmp = marcados.length > 0 && !verComparar;
   // Se escribe recién cuando lo leído ya está en el estado: si no, la primera escritura guarda la lista vacía encima de la guardada
   // (pasó en la revisión visual: al recargar, la selección desaparecía).
   const [cmpLeida, setCmpLeida] = useState(false);
   useEffect(() => {
-    try { setMarcados(leerSeleccion(window.sessionStorage.getItem(CLAVE_COMPARAR_MAPA), filtros.modalidad)); } catch { /* sin almacenamiento: empieza vacía */ }
+    try { const r = leerSeleccion(window.sessionStorage.getItem(CLAVE_COMPARAR_MAPA), filtros.modalidad); setMarcados(r.ids); setVerComparar(r.ver); } catch { /* sin almacenamiento: empieza vacía */ }
     setCmpLeida(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!cmpLeida) return;
-    try { window.sessionStorage.setItem(CLAVE_COMPARAR_MAPA, JSON.stringify({ m: filtros.modalidad, ids: marcados })); } catch { /* sin almacenamiento */ }
-  }, [marcados, filtros.modalidad, cmpLeida]);
+    try { window.sessionStorage.setItem(CLAVE_COMPARAR_MAPA, JSON.stringify({ m: filtros.modalidad, ids: marcados, ver: verComparar })); } catch { /* sin almacenamiento */ }
+  }, [marcados, verComparar, filtros.modalidad, cmpLeida]);
+  const terminarComparar = () => { setMarcados([]); setVerComparar(false); };
   const modalidadCmp = useRef(filtros.modalidad);
   useEffect(() => {
-    if (modalidadCmp.current !== filtros.modalidad) { modalidadCmp.current = filtros.modalidad; setMarcados([]); setVerComparar(false); }
+    if (modalidadCmp.current !== filtros.modalidad) { modalidadCmp.current = filtros.modalidad; terminarComparar(); }
   }, [filtros.modalidad]);
   const pinesComparar = useMemo(() => marcados.map((id) => porId.get(id)).filter((p): p is PinMapa => !!p), [marcados, porId]);
   // Las cifras de cada columna son las de su tarjeta: el flujo al plazo del perfil (si el mapa está en su plazo por defecto) o el del mapa.
@@ -1128,11 +1131,18 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const flujosCmp = useFlujoPlazo(verComparar ? marcados : [], plazoCmpPerfil);
   const flujoComparar = (p: PinMapa): number | null => (plazoCmpPerfil != null ? flujosCmp[p.avisoId] ?? null : p.flujo);
   const plazoComparar = plazoCmpPerfil ?? filtros.plazo;
-  function tocarComparar(p: PinMapa) {
+  // 1 · «Comparar» en la tarjeta: se cierra y el depto queda marcado; 3 · «Comparar con este»: directo a la comparación.
+  function empezarComparar(p: PinMapa) {
     if (sinCuenta) { pedirRegistro("comparar", p); return; }
-    const r = alternarSeleccion(marcados, p.avisoId);
-    setTopeCmp(r.tope ? p.avisoId : null);
-    setMarcados(r.ids);
+    setMarcados([p.avisoId]);
+    setVerComparar(false);
+    setSel(null);
+  }
+  function compararConEste(p: PinMapa) {
+    if (sinCuenta) { pedirRegistro("comparar", p); return; }
+    setMarcados((m) => sumarSeleccion(m, p.avisoId));
+    setSel(null);
+    setVerComparar(true);
   }
   // El mapa se centra en el depto compartido cuando el universo dice dónde está (o, si ya no está, donde estaba), una vez.
   const foco = useMemo(() => {
@@ -1283,7 +1293,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     if (it && (v.motivo === "analizar" || v.motivo === "guardar" || v.motivo === "invierte")) setRecien({ avisoId: it.avisoId, regalo: usaRegalo(cuenta.saldo), sinRegalo: cuenta.sinRegalo ?? null });
     if (v.motivo === "guardar" && it && !guardados.has(it.avisoId)) void alternarGuardado(it.avisoId, "tarjeta");
     if (v.motivo === "pie-plazo") setHojaFiltros(true);
-    if (it && v.motivo === "comparar") setMarcados((m) => (m.includes(it.avisoId) ? m : alternarSeleccion(m, it.avisoId).ids));
+    if (it && v.motivo === "comparar") { setMarcados([it.avisoId]); setVerComparar(false); setSel(null); }
     // «Avísame»: la cuenta nueva ya nació con estos filtros como búsqueda; si la cuenta ya existía, se confirma el reemplazo.
     if (v.motivo === "avisame") {
       const p = perfilDeFiltros(filtros);
@@ -1303,6 +1313,11 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const enCalculoAbajo = progreso == null && (calculando || total == null || nAjustar == null) ? enCalculo : null;
   const desglose = enCalculoAbajo == null && total != null && nAjustar != null ? desgloseBarra(total, nAjustar, capa ? filtros.negociar : null) : null;
   const tarjeta = vista === "mapa" && sel && enCarrusel.some((p) => p.avisoId === sel);
+  // La franja de arriba (láminas 14b y 14c): con la tarjeta de otro depto abierta, con quién se compara; si no, que toque otro.
+  const nombresCmp = useNombresComparar(pinesComparar);
+  const franjaCmp = !eligiendoCmp ? null : tarjeta && sel && !marcados.includes(sel)
+    ? franjaComparando(pinesComparar.map((p) => ({ nombre: nombresCmp[p.avisoId], precioUF: p.precioUF })))
+    : COMPARAR_MAPA_COPY.franjaElegir;
   // La hoja del compartido con el pin de hoy (con el precio negociado de hoy si se movió): el de `todos`.
   const pinComp = hojaComp?.tipo === "pin" ? porId.get(hojaComp.avisoId) ?? null : null;
   const casoComp: CasoCompartido | null = !hojaComp ? null : hojaComp.tipo === "caido" ? hojaComp : pinComp ? { tipo: "pin", pin: pinComp } : null;
@@ -1316,7 +1331,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
 
   return (
     <div className="ex" data-explorar="cliente" data-vista={vista} data-calculando={calculando ? "1" : undefined}
-      data-hoja={hojaAsesoria ? "1" : undefined} data-fab={asesoria.habilitada && vista === "mapa" ? "1" : undefined} data-tarjeta={tarjeta ? "1" : undefined}>
+      data-hoja={hojaAsesoria ? "1" : undefined} data-fab={asesoria.habilitada && vista === "mapa" ? "1" : undefined} data-tarjeta={tarjeta ? "1" : undefined} data-cmp={verComparar && pinesComparar.length >= 2 ? "1" : undefined} data-eligiendo-cmp={franjaCmp ? "1" : undefined}>
       {/* ── la fila de arriba: «Filtros» y, a la derecha y en texto, «¿Cómo se calcula?» (30-oct-2026) ── */}
       <ChipVeredictoTokens />
       {/* La barra de arriba (03-nov-2026, la pasada real de Fabrizio): «Filtros», el chip «Ver solo [✓ Comprar]» con su interruptor
@@ -1393,6 +1408,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               marcas={filtroAsesoria?.marcas ?? null}
               aire={filtroAsesoria ? aireAsesoria : null}
               numerados={filtroAsesoria?.numerados ?? null}
+              marcados={marcados}
               zona={filtroAsesoria?.zona ?? null}
               encuadrarEn={puntosEncuadre}
               onEstado={setMapa}
@@ -1420,6 +1436,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               lista={!compartido}
               toque={toqueMapa}
               tapado={!!tarjeta}
+              conPerfil={tienePerfil}
               quitarFiltro={quitarAsesoria}
               alBurbuja={setBurbujaAsesoria}
               alHoja={setHojaAsesoria}
@@ -1465,7 +1482,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               // El flujo al plazo del perfil solo con el mapa en su plazo por defecto: si eligió otro en Filtros, vale ese (y lo dice).
               plazo={plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO ? plazoVivo : null}
               plazoMapa={filtros.plazo}
-              comparar={{ marcados, tope: topeCmp, alTocar: tocarComparar }}
+              comparar={{ modo: eligiendoCmp && marcados.length < COMPARAR_MAPA_MAX ? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste }}
               sinCuenta={sinCuenta}
               recien={recien}
               inscritos={invierteV2 ? undefined : inscritos}
@@ -1483,13 +1500,14 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               {PORTAL_COPY.verLista}
             </button>
           )}
-          {/* LA TIRA «COMPARAR N» (tanda 1, lámina 14): con dos o más marcados, la acción principal del mapa. En el teléfono va abajo a la
-              izquierda (la columna de la derecha es de los botones redondos) y se aparta mientras la tarjeta de un depto está abierta. */}
-          {vista === "mapa" && pinesComparar.length >= 2 && !verComparar && (
-            <button type="button" className="ex-cmp-tira" data-explorar="comparar-tira" onClick={() => { setSel(null); setVerComparar(true); }}
-              style={{ ["--ex-cmp-abajo" as string]: `${filtroAsesoria ? aireAsesoria?.abajo ?? 0 : 0}px` }}>
-              {COMPARAR_MAPA_COPY.tira(pinesComparar.length)}
-            </button>
+          {/* LA FRANJA DE COMPARAR (láminas 14b y 14c): arriba, mientras se elige con quién comparar; la X termina el modo. */}
+          {vista === "mapa" && franjaCmp && (
+            <div className="ex-cmp-franja" role="status" data-explorar="comparar-franja">
+              <p>{franjaCmp}</p>
+              <button type="button" className="ex-cmp-salir" onClick={terminarComparar} aria-label={COMPARAR_MAPA_COPY.salir} data-explorar="comparar-salir">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              </button>
+            </div>
           )}
         </div>
 
@@ -1521,9 +1539,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         {/* ── comparar, lado a lado (tanda 1, lámina 14a) ── */}
         {verComparar && pinesComparar.length >= 2 && (
           <CompararMapa pines={pinesComparar} uf={uf} flujo={flujoComparar} str={filtros.modalidad === "str"} plazo={plazoComparar} pie={filtros.pie}
-            alVolver={() => setVerComparar(false)}
-            alVer={(p) => { setVerComparar(false); setCarrusel(cercanos(visibles, p.avisoId).map((x) => x.avisoId)); setSel(p.avisoId); }}
+            alVolver={terminarComparar}
+            alVer={(p) => { terminarComparar(); setCarrusel(cercanos(visibles, p.avisoId).map((x) => x.avisoId)); setSel(p.avisoId); }}
             alQuitar={(id) => { const resto = marcados.filter((x) => x !== id); setMarcados(resto); if (resto.length < 2) setVerComparar(false); }}
+            alAgregar={marcados.length < COMPARAR_MAPA_MAX ? () => setVerComparar(false) : null}
           />
         )}
       </div>
