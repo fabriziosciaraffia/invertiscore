@@ -66,8 +66,10 @@ export const BORROSO = { flujo: "+$000.000", capRate: "0,0 %", porM2: "00 UF/m²
 // «ver» (v2, 02-dic-2026, lámina 08): «Ver este depto» de los 3 mejores sin cuenta; al volver con cuenta se abre ese depto (su pop-up, con el
 // regalo de siempre).
 /** «invertir» (las dos puertas, 04-dic-2026): «Invertir con Franco» sin cuenta; al volver, la hoja de la firma de ese depto. */
-export type MotivoRegistro = "analizar" | "guardar" | "avisame" | "orden" | "flujo" | "pie-plazo" | "invierte" | "asesoria" | "ver" | "invertir";
-export const MOTIVOS_REGISTRO: readonly MotivoRegistro[] = ["analizar", "guardar", "avisame", "orden", "flujo", "pie-plazo", "invierte", "asesoria", "ver", "invertir"];
+export type MotivoRegistro = "analizar" | "guardar" | "avisame" | "orden" | "flujo" | "pie-plazo" | "invierte" | "asesoria" | "ver" | "invertir" | "comparar";
+// «comparar» (el recorrido de la página, tanda 1, 09-dic-2026; decisión 4): sin cuenta, «+ Comparar» pide la cuenta y, de vuelta, el depto
+// tocado queda marcado.
+export const MOTIVOS_REGISTRO: readonly MotivoRegistro[] = ["analizar", "guardar", "avisame", "orden", "flujo", "pie-plazo", "invierte", "asesoria", "ver", "invertir", "comparar"];
 export const esMotivoRegistro = (x: unknown): x is MotivoRegistro => typeof x === "string" && (MOTIVOS_REGISTRO as readonly string[]).includes(x);
 
 export interface PedidoRegistro {
@@ -91,6 +93,7 @@ export const REGISTRO_COPY = {
   cuerpoAvisame: `Crea tu cuenta gratis y busca con estos filtros. ${AVISO_NUEVOS}`,
   cuerpoCifras: "Crea tu cuenta gratis y ve el flujo, cuánto rinde al año y el precio por m² de cada depto.",
   cuerpoPiePlazo: "Crea tu cuenta gratis y elige tu pie y tu plazo.",
+  cuerpoComparar: "Crea tu cuenta gratis y compara hasta tres deptos lado a lado.",
   // «Invierte con Franco» sin cuenta (11-nov-2026): la cuenta nueva trae su análisis de regalo, como por cualquier puerta.
   invierteTitulo: "Crea tu cuenta para inscribirte.",
   // La asesoría (27-nov-2026; F21 de la segunda vuelta): el cierre crea la cuenta con el regalo de siempre. Los textos son los de
@@ -155,6 +158,9 @@ export function textosHoja(p: PedidoRegistro): { titulo: string; linea: string |
   }
   if (p.pin && (p.motivo === "analizar" || p.motivo === "guardar")) {
     return { titulo: REGISTRO_COPY.conDepto, linea: `${lineaDepto(p.pin)} · UF ${miles(p.pin.precioUF)}`, cuerpo: REGISTRO_COPY.cuerpoDepto, boton: REGISTRO_COPY.verDepto };
+  }
+  if (p.motivo === "comparar") {
+    return { titulo: REGISTRO_COPY.sinDepto, linea: p.pin ? `${lineaDepto(p.pin)} · UF ${miles(p.pin.precioUF)}` : null, cuerpo: REGISTRO_COPY.cuerpoComparar, boton: REGISTRO_COPY.crearCuenta };
   }
   const cuerpo = p.motivo === "avisame" ? REGISTRO_COPY.cuerpoAvisame : p.motivo === "pie-plazo" ? REGISTRO_COPY.cuerpoPiePlazo : REGISTRO_COPY.cuerpoCifras;
   return { titulo: REGISTRO_COPY.sinDepto, linea: null, cuerpo, boton: REGISTRO_COPY.crearCuenta };

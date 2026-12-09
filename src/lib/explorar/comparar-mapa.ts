@@ -1,0 +1,178 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// COMPARAR EN EL MAPA, NIVEL 1 (el recorrido de la página, tanda 1, 09-dic-2026; láminas 14 y 14a). La persona marca hasta tres deptos
+// con «+ Comparar» en la tarjeta del pin; con dos o más, la tira «Comparar N» abre la comparación: una columna por depto con lo mismo que
+// dice su tarjeta (publicado, arriendo estimado, rinde al año, te sobran o pones al mes y el veredicto) y, arriba, UNA frase que dice
+// quién gana por los números. Todo con las cifras de la noche y las mismas condiciones en cada columna (pie 20 % y el plazo del perfil, o
+// 30 años; decisión 11). Lo que no se ve en el mapa (el estado, los riesgos, a qué precio ofertar) está en el informe de cada depto.
+//
+// LAS REGLAS DE LA FRASE (fase 0, sección B, y decisión 12: las cifras deciden y el puntaje solo desempata):
+//  · primero el veredicto: un Comprar gana a un Ajustar (que conviene desde UF X) y a un No conviene;
+//  · con el mismo veredicto, deciden lo que queda al mes (más de $10.000 de diferencia) y lo que rinde (más de 0,2 puntos);
+//  · gana en las dos → «Por los números, el de X: …» (la frase de la lámina 14a);
+//  · cada uno gana en una → no hay ganador: se dice en qué gana cada uno;
+//  · parejos en las dos → el puntaje desempata, si difiere;
+//  · de distinto tamaño (otra tipología) → manda lo que rinde, y se dice que son de distinto tamaño.
+// Renta corta se compara igual (cambia el precio, así que cambian el rinde y el veredicto); abajo va la línea de que el ingreso se estima
+// por zona (decisión 5). Nunca renta corta contra renta larga: al cambiar la modalidad, la selección se vacía.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** Lo que una columna necesita de un depto del mapa. */
+export interface DeptoCmpMapa {
+  avisoId: string;
+  /** Cómo se nombra: el metro sin «Metro» («Los Leones»), el barrio o la avenida, o la comuna. */
+  nombre: string;
+  dormitorios: number | null;
+  precioUF: number;
+  arriendo: number | null;
+  rindePct: number | null;
+  /** Lo que queda al mes con pie 20 % al plazo de la comparación (negativo: lo que se pone). */
+  flujo: number | null;
+  clase: "comprar" | "ajustar" | "no";
+  score: number | null;
+  /** Un Ajustar: el precio desde el que conviene. */
+  convieneDesdeUF?: number | null;
+}
+
+export const COMPARAR_MAPA_MAX = 3;
+export const UMBRAL_FLUJO_CLP = 10_000;
+export const UMBRAL_RINDE_PT = 0.2;
+/** Dónde se guarda la selección (por pestaña): una lista de ids, con la modalidad en que se marcaron. */
+export const CLAVE_COMPARAR_MAPA = "franco_comparar_mapa";
+
+export const COMPARAR_MAPA_COPY = {
+  agregar: "+ Comparar",
+  marcado: "En comparar",
+  quitar: (nombre: string) => `Quitar el de ${nombre} de comparar`,
+  tira: (n: number) => `Comparar ${n}`,
+  tope: `Puedes comparar hasta ${COMPARAR_MAPA_MAX} deptos.`,
+  elegirOtro: "Marca otro depto para comparar.",
+  titulo: "Comparar",
+  volver: "Volver al mapa",
+  vaciar: "Vaciar",
+  foto: "Vista de la calle",
+  publicado: "Publicado",
+  arriendo: "Arriendo estimado",
+  ingreso: "Ingreso estimado",
+  rinde: "Rinde al año",
+  sobran: "Te sobran al mes",
+  pones: "Pones al mes",
+  veredicto: "Veredicto",
+  ver: "Ver este depto",
+  quitarColumna: "Quitar",
+  nota: "Esto es lo que se ve en el mapa. El estado, los riesgos y a qué precio ofertar están en el informe de cada depto.",
+  notaStr: "El ingreso se estima por zona; la medición fina está en el informe de cada depto.",
+  /** Las mismas condiciones en cada columna (decisión 11): las del mapa, con el plazo del perfil si lo tiene. */
+  condiciones: (pie: number, plazo: number) => `Todas con pie ${pie} % a ${plazo} años.`,
+} as const;
+
+const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
+const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+const el = (d: DeptoCmpMapa) => `el de ${d.nombre}`;
+const El = (d: DeptoCmpMapa) => `El de ${d.nombre}`;
+const RANGO: Record<DeptoCmpMapa["clase"], number> = { comprar: 0, ajustar: 1, no: 2 };
+
+/** «te sobran $99.047 al mes contra $5.392», con el verbo de cada signo. */
+function frasePlata(a: number, b: number): string {
+  if (a >= 0 && b >= 0) return `te sobran $${miles(a)} al mes contra $${miles(b)}`;
+  if (a < 0 && b < 0) return `pones $${miles(a)} al mes contra $${miles(b)}`;
+  return a >= 0 ? `te sobran $${miles(a)} al mes, y en el otro pones $${miles(b)}` : `pones $${miles(a)} al mes, y en el otro te sobran $${miles(b)}`;
+}
+
+/** Cómo le va a `a` contra `b` en una cifra: 1 gana, -1 pierde, 0 parejos o sin dato. */
+function lado(a: number | null, b: number | null, umbral: number): number {
+  if (a == null || b == null) return 0;
+  // Justo en el umbral es parejo: 6,2 − 6,0 da 0,2000000000000002 en coma flotante, y eso no es «más de 0,2».
+  const d = Math.round((a - b) * 1e6) / 1e6;
+  return d > umbral ? 1 : -d > umbral ? -1 : 0;
+}
+
+/** La frase de dos deptos. */
+export function quienGanaDos(a: DeptoCmpMapa, b: DeptoCmpMapa): string {
+  // 1 · El veredicto primero.
+  if (RANGO[a.clase] !== RANGO[b.clase]) {
+    const [g, p] = RANGO[a.clase] < RANGO[b.clase] ? [a, b] : [b, a];
+    const dice = g.clase === "comprar" ? "dice Comprar al precio publicado" : `conviene desde UF ${miles(g.convieneDesdeUF ?? g.precioUF)}`;
+    const otro = p.clase === "ajustar" ? (p.convieneDesdeUF != null ? `conviene desde UF ${miles(p.convieneDesdeUF)}` : "conviene solo con un precio menor") : "no conviene a ese precio";
+    return `${El(g)} ${dice}; ${el(p)} ${otro}.`;
+  }
+  // 2 · De distinto tamaño: manda lo que rinde.
+  if (a.dormitorios != null && b.dormitorios != null && a.dormitorios !== b.dormitorios) {
+    const r = lado(a.rindePct, b.rindePct, UMBRAL_RINDE_PT);
+    if (r === 0) return "Son de distinto tamaño y rinden parecido: el informe de cada uno dice cuál te conviene más.";
+    const [g, p] = r > 0 ? [a, b] : [b, a];
+    return `Son de distinto tamaño, así que manda lo que rinde: ${el(g)} rinde ${pct(g.rindePct!)} contra ${pct(p.rindePct!)}.`;
+  }
+  // 3 · El mismo veredicto y tamaño: lo que queda al mes y lo que rinde.
+  const f = lado(a.flujo, b.flujo, UMBRAL_FLUJO_CLP), r = lado(a.rindePct, b.rindePct, UMBRAL_RINDE_PT);
+  if (f !== 0 && r !== 0 && f === r) {
+    const [g, p] = f > 0 ? [a, b] : [b, a];
+    return `Por los números, ${el(g)}: ${frasePlata(g.flujo!, p.flujo!)}, y rinde ${pct(g.rindePct!)} contra ${pct(p.rindePct!)}.`;
+  }
+  if (f !== 0 && r !== 0) {
+    const [m, q] = f > 0 ? [a, b] : [b, a];
+    return `Cada uno gana en algo: ${el(m)} deja más al mes ($${miles(m.flujo! - q.flujo!)} de diferencia) y ${el(q)} rinde más (${pct(q.rindePct!)} contra ${pct(m.rindePct!)}).`;
+  }
+  if (f !== 0 || r !== 0) {
+    // Gana en una y empatan en la otra: gana, y se dice en qué.
+    const gA = f > 0 || r > 0;
+    const [g, p] = gA ? [a, b] : [b, a];
+    return f !== 0
+      ? `Por los números, ${el(g)}: ${frasePlata(g.flujo!, p.flujo!)}, y rinden parecido.`
+      : `Por los números, ${el(g)}: rinde ${pct(g.rindePct!)} contra ${pct(p.rindePct!)}, y al mes quedan parecidos.`;
+  }
+  // 4 · Parejos: el puntaje desempata.
+  if (a.score != null && b.score != null && a.score !== b.score) {
+    const [g, p] = a.score > b.score ? [a, b] : [b, a];
+    return `Por los números van parejos; el puntaje desempata a favor ${el(g).replace(/^el /, "del ")} (${g.score} contra ${p.score}).`;
+  }
+  return "Por los números van parejos: el informe de cada uno dice cuál te conviene más.";
+}
+
+/** La frase de la comparación (dos o tres deptos). Con tres: si uno le gana a los otros dos, ese; si no, en qué gana cada uno. */
+export function quienGana(ds: readonly DeptoCmpMapa[]): string {
+  if (ds.length < 2) return COMPARAR_MAPA_COPY.elegirOtro;
+  if (ds.length === 2) return quienGanaDos(ds[0], ds[1]);
+  const gana = (a: DeptoCmpMapa, b: DeptoCmpMapa) => RANGO[a.clase] < RANGO[b.clase]
+    || (RANGO[a.clase] === RANGO[b.clase] && lado(a.flujo, b.flujo, UMBRAL_FLUJO_CLP) >= 0 && lado(a.rindePct, b.rindePct, UMBRAL_RINDE_PT) >= 0
+      && (lado(a.flujo, b.flujo, UMBRAL_FLUJO_CLP) > 0 || lado(a.rindePct, b.rindePct, UMBRAL_RINDE_PT) > 0));
+  const g = ds.find((a) => ds.every((b) => b === a || gana(a, b)));
+  if (g) {
+    const resto = ds.filter((b) => b !== g);
+    const tamanos = new Set(ds.map((d) => d.dormitorios)).size > 1;
+    const cifras = g.flujo != null && g.rindePct != null ? `: ${g.flujo >= 0 ? `te sobran $${miles(g.flujo)}` : `pones $${miles(g.flujo)}`} al mes y rinde ${pct(g.rindePct)}` : "";
+    return `Por los números, ${el(g)}${cifras}, más que ${el(resto[0])} y ${el(resto[1])}.${tamanos ? " Ojo: son de distinto tamaño." : ""}`;
+  }
+  const conF = ds.filter((d) => d.flujo != null), conR = ds.filter((d) => d.rindePct != null);
+  if (!conF.length || !conR.length) return "Ninguno gana en todo: el informe de cada uno dice cuál te conviene más.";
+  const mF = conF.reduce((x, y) => (y.flujo! > x.flujo! ? y : x)), mR = conR.reduce((x, y) => (y.rindePct! > x.rindePct! ? y : x));
+  if (mF === mR) return `Por los números, ${el(mF)} deja más al mes y rinde más, aunque no en todo le gana a los otros dos.`;
+  return `Ninguno gana en todo: ${el(mF)} deja más al mes y ${el(mR)} rinde más (${pct(mR.rindePct!)}).`;
+}
+
+/** El nombre de un depto en la comparación: el metro sin «Metro», el lugar, o la comuna; dos iguales se distinguen con la tipología. */
+export function nombresComparar(ds: ReadonlyArray<{ avisoId: string; lugar: string | null; comuna: string; tipologia?: string | null; precioUF: number }>): Record<string, string> {
+  const base = Object.fromEntries(ds.map((d) => [d.avisoId, (d.lugar ?? "").replace(/^Metro /i, "").trim() || d.comuna]));
+  const out: Record<string, string> = {};
+  for (const d of ds) {
+    const n = base[d.avisoId];
+    const repetido = ds.some((x) => x.avisoId !== d.avisoId && base[x.avisoId] === n);
+    out[d.avisoId] = repetido ? `${n}, UF ${miles(d.precioUF)}` : n;
+  }
+  return out;
+}
+
+/** La selección guardada: solo ids válidos, sin repetir, hasta el tope, y solo si es de la misma modalidad. */
+export function leerSeleccion(raw: string | null, modalidad: string): string[] {
+  try {
+    const x = raw ? (JSON.parse(raw) as { m?: unknown; ids?: unknown }) : null;
+    if (!x || x.m !== modalidad || !Array.isArray(x.ids)) return [];
+    return Array.from(new Set(x.ids.filter((id): id is string => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)))).slice(0, COMPARAR_MAPA_MAX);
+  } catch { return []; }
+}
+
+/** Marcar o desmarcar uno: al cuarto no entra (el tope se dice). */
+export function alternarSeleccion(ids: readonly string[], id: string): { ids: string[]; tope: boolean } {
+  if (ids.includes(id)) return { ids: ids.filter((x) => x !== id), tope: false };
+  if (ids.length >= COMPARAR_MAPA_MAX) return { ids: [...ids], tope: true };
+  return { ids: [...ids, id], tope: false };
+}

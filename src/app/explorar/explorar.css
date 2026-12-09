@@ -737,3 +737,45 @@
   .ex-barra-logo { min-width: 32px; }
   .ex-entrar { padding: 0 12px; }
 }
+/* ── COMPARAR EN EL MAPA (el recorrido de la página, tanda 1, 09-dic-2026; láminas 14 y 14a) ──
+   «+ Comparar» en la tarjeta (de borde, como el secundario), la tira «Comparar N» (la acción principal del mapa con dos o más marcados) y
+   la vista lado a lado. En el teléfono la tira va abajo a la izquierda, sin tocar la columna de botones redondos de la derecha (el de
+   Franco, «Ver lista» y las capas), y se aparta mientras la tarjeta de un depto está abierta. En el PC, abajo a la derecha, al lado del
+   botón de Franco: la tarjeta va abajo a la izquierda y «Ver lista» al centro. */
+.ex-cmp-agregar { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; margin-top: 8px; padding: 0 16px; border: 1.5px solid var(--franco-text, #0F0F0F); border-radius: 999px; background: transparent; color: var(--franco-text, #0F0F0F); font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ex-cmp-agregar[aria-pressed="true"] { border-color: #2B558F; color: #2B558F; background: rgba(43, 85, 143, 0.08); }
+.ex-cmp-agregar:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
+.ex-cmp-aviso { margin: 6px 0 0; font-size: 13px; color: var(--franco-text-muted, #6B6B72); }
+.ex-cmp-tira { position: absolute; z-index: 6; right: 16px; bottom: calc(20px + var(--ex-cmp-abajo, 0px)); display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 0; border-radius: 999px; background: #C8323C; color: #FFFFFF; font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 15px; font-weight: 700; box-shadow: 0 6px 16px rgba(20, 20, 20, 0.25); cursor: pointer; white-space: nowrap; }
+.ex[data-fab="1"] .ex-cmp-tira { right: 88px; }
+.ex-cmp-tira:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 3px; }
+@media (max-width: 767px) {
+  .ex-cmp-tira, .ex[data-fab="1"] .ex-cmp-tira { right: auto; left: 12px; max-width: calc(100% - 92px); bottom: calc(16px + env(safe-area-inset-bottom) + var(--ex-cmp-abajo, 0px)); }
+  .ex[data-tarjeta="1"] .ex-cmp-tira { display: none; }
+}
+.ex-cmp { position: absolute; inset: 0; z-index: 40; overflow-y: auto; background: var(--franco-card, #FFFFFF); padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; font-family: var(--font-ui), "Inter", system-ui, sans-serif; color: var(--franco-text, #0F0F0F); }
+.ex-cmp-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ex-cmp-titulo { margin: 0; font-size: 22px; font-weight: 700; outline: none; }
+.ex-cmp-volver { min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #2B558F; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ex-cmp-frase { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(43, 85, 143, 0.09); font-size: 15px; line-height: 22px; }
+.ex-cmp-frase b { font-weight: 700; }
+/* Las filas de todas las columnas a la misma altura aunque un nombre ocupe dos líneas (subgrid: la foto, el nombre, la tipología, las cifras y los botones). */
+.ex-cmp-cols { display: grid; grid-template-columns: repeat(var(--ex-cmp-n, 2), minmax(0, 1fr)); column-gap: 12px; }
+.ex-cmp-col { min-width: 0; display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 0; align-content: start; }
+.ex-cmp-img { position: relative; display: block; height: 84px; border-radius: 12px; overflow: hidden; background: var(--franco-border, #DDDDE1); }
+.ex-cmp-img img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ex-cmp-nombre { margin: 8px 0 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.ex-cmp-tipo { margin: 0; padding-bottom: 4px; font-size: 12px; color: var(--franco-text-muted, #6B6B72); }
+.ex-cmp-filas { margin: 0; }
+.ex-cmp-filas > div { padding: 9px 0; border-bottom: 1px solid var(--franco-border, #DDDDE1); display: flex; flex-direction: column; gap: 1px; }
+.ex-cmp-filas dt { font-size: 11px; color: var(--franco-text-muted, #6B6B72); }
+.ex-cmp-filas dd { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.ex-cmp-filas dd[data-mejor="1"] { color: #2B558F; }
+.ex-cmp-filas dd[data-clase="no"] { color: #C8323C; }
+.ex-cmp-ver { margin-top: 12px; min-height: 44px; border-radius: 22px; border: 1.5px solid var(--franco-text, #0F0F0F); background: transparent; color: var(--franco-text, #0F0F0F); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ex-cmp-quitar { min-height: 44px; border: 0; background: transparent; color: var(--franco-text-muted, #6B6B72); font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ex-cmp-nota { margin: 0; font-size: 13px; line-height: 19px; color: var(--franco-text-muted, #6B6B72); }
+@media (min-width: 768px) {
+  .ex-cmp { left: 50%; right: auto; width: min(760px, 100%); transform: translateX(-50%); padding: 24px 24px 28px; box-shadow: 0 0 0 1px var(--franco-border, #DDDDE1); }
+  .ex-cmp-img { height: 120px; }
+}

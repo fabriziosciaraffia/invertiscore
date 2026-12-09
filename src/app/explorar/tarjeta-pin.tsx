@@ -44,6 +44,7 @@ import { SIN_REGALO_COPY, VER_PLANES, type MotivoSinRegalo } from "@/lib/regalo-
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
+import { COMPARAR_MAPA_COPY } from "@/lib/explorar/comparar-mapa";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -155,7 +156,7 @@ export const CIERRE_DESLIZAR_PX = 80;
 const esTelefonoAhora = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches;
 
 /** Los flujos de la tarjeta al plazo del perfil (solo si hay plazo menor que 30): undefined mientras llegan. */
-function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, number | null> {
+export function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, number | null> {
   const [flujos, setFlujos] = useState<Record<string, number | null>>({});
   const clave = plazo != null && plazo < 30 ? `${plazo}|${ids.join(",")}` : "";
   useEffect(() => {
@@ -171,7 +172,7 @@ function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, numb
   return flujos;
 }
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30 }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -208,6 +209,9 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   notaVer?: string | null;
   /** Lo que tapa abajo la barra de Franco en el teléfono (05-dic-2026, revisión visual): la tarjeta se apoya encima, con sus botones a la vista. */
   abajo?: number;
+  /** COMPARAR EN EL MAPA (el recorrido de la página, tanda 1, 09-dic-2026; lámina 14): «+ Comparar» de borde, después de las acciones.
+   *  `tope` es el depto que no entró porque ya había tres. */
+  comparar?: { marcados: readonly string[]; tope: string | null; alTocar: (p: PinMapa) => void } | null;
   /** El alto de la tarjeta en pantalla (26-nov-2026): en el teléfono, el mapa se corre para que el pin elegido quede arriba de la hoja. */
   alMedir?: (alto: number) => void;
   /** El plazo del perfil, si es menor que 30 y el mapa está en su plazo por defecto (tercera vuelta de la asesoría): el flujo se pide a
@@ -443,6 +447,15 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
               {invierte && !dosPuertas && !enMis && (
                 <BotonInvierte avisoId={p.avisoId} origen="explorar" veredicto={esNegociado(p) ? "AJUSTA SUPUESTOS" : p.veredicto} inscrito={!!inscritos?.has(p.avisoId)} sinCuenta={sinCuenta} alTocar={() => alInvertir!(p)} etiqueta={etiquetaInvertir?.(p)} />
               )}
+              {comparar && (() => {
+                const marcado = comparar.marcados.includes(p.avisoId);
+                return (
+                  <>
+                    <button type="button" className="ex-cmp-agregar" aria-pressed={marcado} onClick={() => comparar.alTocar(p)} data-explorar="comparar-agregar">{marcado ? `✓ ${COMPARAR_MAPA_COPY.marcado}` : COMPARAR_MAPA_COPY.agregar}</button>
+                    {comparar.tope === p.avisoId && <p className="ex-cmp-aviso" role="status" data-explorar="comparar-tope">{COMPARAR_MAPA_COPY.tope}</p>}
+                  </>
+                );
+              })()}
               </div>
             </article>
           );

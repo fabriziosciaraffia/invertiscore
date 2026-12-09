@@ -1,0 +1,109 @@
+"use client";
+
+// ─────────────────────────────────────────────────────────────────────────────
+// COMPARAR EN EL MAPA (el recorrido de la página, tanda 1, 09-dic-2026; lámina 14a). Los deptos marcados con «+ Comparar», lado a lado,
+// con lo mismo que dice su tarjeta y la frase de quién gana arriba (lib/explorar/comparar-mapa.ts › quienGana). La cifra mejor de cada
+// fila va en azul. «Ver este depto» vuelve al mapa con ese pin abierto, donde verlo cuesta lo de siempre. Abajo, lo que no se ve en el
+// mapa (y en renta corta, que el ingreso se estima por zona). Una sola acción principal en la pantalla: la frase manda, los botones son
+// de borde.
+// ─────────────────────────────────────────────────────────────────────────────
+import { useEffect, useMemo, useRef } from "react";
+import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
+import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
+import { capRatePct } from "@/lib/explorar/explorar";
+import { claseDePin, esNegociado, type PinNegociado } from "@/lib/explorar/capa-negociar";
+import type { PinMapa } from "@/lib/explorar/portal";
+import { COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
+import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
+import { useLugares } from "./tarjeta-pin";
+
+const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
+const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+// La etiqueta del veredicto sale de su único módulo (tier ETIQUETA); «No conviene» es la de la capa del mapa, no un veredicto.
+const VEREDICTO: Record<DeptoCmpMapa["clase"], string> = { comprar: etiquetaVeredicto("COMPRAR"), ajustar: etiquetaVeredicto("AJUSTA SUPUESTOS"), no: "No conviene" };
+
+/** De los pines marcados a las columnas, con las mismas condiciones en todas (los flujos ya vienen al plazo de la comparación). */
+export function columnasComparar(pines: readonly PinMapa[], o: { uf: number | null; flujo: (p: PinMapa) => number | null; lugar: (p: PinMapa) => string | null }): DeptoCmpMapa[] {
+  const nombres = nombresComparar(pines.map((p) => ({ avisoId: p.avisoId, lugar: o.lugar(p), comuna: p.comuna, tipologia: p.tipologia, precioUF: p.precioUF })));
+  return pines.map((p) => {
+    const clase = claseDePin(p);
+    const neg = esNegociado(p) ? (p as PinNegociado).neg.p : null;
+    return { avisoId: p.avisoId, nombre: nombres[p.avisoId], dormitorios: p.dormitorios, precioUF: p.precioUF, arriendo: p.arriendo, rindePct: capRatePct(p.arriendo, p.precioUF, o.uf), flujo: o.flujo(p), clase, score: p.score, convieneDesdeUF: neg };
+  });
+}
+
+/** La mejor de una fila (para el azul): la de mayor valor, o la de menor si `menor`; ninguna si empatan o falta alguna. */
+function mejor(vals: Array<number | null>, menor = false): number {
+  if (vals.some((v) => v == null)) return -1;
+  const xs = vals as number[];
+  const m = menor ? Math.min(...xs) : Math.max(...xs);
+  return xs.filter((v) => v === m).length === 1 ? xs.indexOf(m) : -1;
+}
+
+export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVer, alQuitar }: {
+  pines: readonly PinMapa[];
+  uf: number | null;
+  flujo: (p: PinMapa) => number | null;
+  /** En renta corta: el ingreso, y la línea de que se estima por zona. */
+  str: boolean;
+  plazo: number;
+  pie: number;
+  alVolver: () => void;
+  alVer: (p: PinMapa) => void;
+  alQuitar: (avisoId: string) => void;
+}) {
+  const ids = pines.map((p) => p.avisoId);
+  const tipos = useCalle(ids);
+  const metros = useMemo(() => new Map(pines.map((p) => [p.avisoId, Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng) : null])), [pines]);
+  const lugares = useLugares(pines.filter((p) => !metros.get(p.avisoId)).map((p) => p.avisoId));
+  const lugarDe = (p: PinMapa): string | null => { const m = metros.get(p.avisoId); return m ? textoLugar(m, null) : lugares[p.avisoId] ?? null; };
+  const cols = columnasComparar(pines, { uf, flujo, lugar: lugarDe });
+  const frase = quienGana(cols);
+  const corte = frase.indexOf(":");
+  const [fuerte, resto] = corte > 0 && corte < 60 ? [frase.slice(0, corte + 1), frase.slice(corte + 1)] : ["", frase];
+  const azulPrecio = mejor(cols.map((c) => c.precioUF), true), azulRinde = mejor(cols.map((c) => c.rindePct)), azulFlujo = mejor(cols.map((c) => c.flujo));
+  const raiz = useRef<HTMLElement>(null);
+  const volver = useRef(alVolver);
+  volver.current = alVolver;
+  // Escape vuelve al mapa; al abrir (una vez), el foco va al título: el lector de pantalla dice dónde está.
+  useEffect(() => {
+    raiz.current?.querySelector<HTMLElement>("h1")?.focus();
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") volver.current(); };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
+
+  return (
+    <section ref={raiz} className="ex-cmp" data-explorar="comparar" data-n={cols.length} aria-label={K.titulo}>
+      <div className="ex-cmp-cab">
+        <h1 className="ex-cmp-titulo" tabIndex={-1}>{K.titulo}</h1>
+        <button type="button" className="ex-cmp-volver" onClick={alVolver} data-explorar="comparar-volver">{K.volver}</button>
+      </div>
+      <p className="ex-cmp-frase" data-explorar="comparar-frase">{fuerte && <b>{fuerte}</b>}{resto}</p>
+      <div className="ex-cmp-cols" style={{ ["--ex-cmp-n" as string]: cols.length }}>
+        {cols.map((c, i) => {
+          const p = pines[i];
+          const neg = (c.flujo ?? 0) < 0;
+          return (
+            <div key={c.avisoId} className="ex-cmp-col" data-explorar="comparar-col" data-aviso={c.avisoId}>
+              <ImagenDepto avisoId={c.avisoId} tipo={tipos[c.avisoId]} clase="ex-cmp-img" veredicto={c.clase} />
+              <p className="ex-cmp-nombre" data-explorar="comparar-nombre">{c.nombre}</p>
+              <p className="ex-cmp-tipo">{[p.tipologia, `${miles(p.m2)} m²`].filter(Boolean).join(" · ")}</p>
+              <dl className="ex-cmp-filas">
+                <div><dt>{K.publicado}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-explorar="comparar-precio">UF {miles(c.precioUF)}</dd></div>
+                <div><dt>{str ? K.ingreso : K.arriendo}</dt><dd>{c.arriendo != null ? `$${miles(c.arriendo)}` : "—"}</dd></div>
+                <div><dt>{K.rinde}</dt><dd data-mejor={azulRinde === i ? "1" : undefined} data-explorar="comparar-rinde">{c.rindePct != null ? pct(c.rindePct) : "—"}</dd></div>
+                <div><dt>{neg ? K.pones : K.sobran}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-explorar="comparar-flujo">{c.flujo != null ? `${neg ? "−" : "+"}$${miles(c.flujo)}` : "—"}</dd></div>
+                <div><dt>{K.veredicto}</dt><dd data-explorar="comparar-veredicto" data-clase={c.clase}>{VEREDICTO[c.clase]}{c.score != null && c.clase !== "no" ? ` · ${c.score}` : ""}</dd></div>
+              </dl>
+              <button type="button" className="ex-cmp-ver" onClick={() => alVer(p)} data-explorar="comparar-ver">{K.ver}</button>
+              <button type="button" className="ex-cmp-quitar" onClick={() => alQuitar(c.avisoId)} aria-label={K.quitar(c.nombre)} data-explorar="comparar-quitar">{K.quitarColumna}</button>
+            </div>
+          );
+        })}
+      </div>
+      <p className="ex-cmp-nota" data-explorar="comparar-nota">{K.condiciones(pie, plazo)} {K.nota}</p>
+      {str && <p className="ex-cmp-nota" data-explorar="comparar-nota-str">{K.notaStr}</p>}
+    </section>
+  );
+}
