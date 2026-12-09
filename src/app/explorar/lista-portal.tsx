@@ -12,6 +12,7 @@
 // Cada fila lleva «Compartir» junto al corazón (02-nov-2026, con y sin cuenta).
 // ─────────────────────────────────────────────────────────────────────────────
 import { Fragment, useEffect, useRef, useState } from "react";
+import { useSinRecargar } from "@/components/hoja/arrastre";
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import { flujoTexto } from "@/lib/explorar/explorar";
 import { TARJETA_COPY } from "@/lib/explorar/mapa-todos";
@@ -59,6 +60,8 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
   /** Sin cuenta (29-oct-2026, la puerta E): el flujo va borroso, con un relleno fijo (no viaja al navegador). */
   sinCuenta?: boolean;
 }) {
+  // F (09-dic-2026): abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
+  useSinRecargar(true);
   const [hasta, setHasta] = useState(TANDA);
   const fin = useRef<HTMLDivElement>(null);
   useEffect(() => { setHasta(TANDA); }, [orden, pines.length, negociados.length]);

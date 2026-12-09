@@ -7,7 +7,7 @@
 // va a PostHog. Puro: el tier la prueba con un Map.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type PorDondeTicket = "velo" | "x" | "seguir" | "escape" | "si-seguir";
+export type PorDondeTicket = "velo" | "x" | "seguir" | "escape" | "si-seguir" | "arrastre";
 
 export interface EventoTicket {
   /** Epoch ms. */
@@ -50,7 +50,7 @@ export function anotarEvento(almacen: Almacen | null | undefined, analysisId: st
   }
 }
 
-const POR: Record<PorDondeTicket, string> = { velo: "el velo", x: "la X", seguir: "«Seguir leyendo»", escape: "Escape", "si-seguir": "«Sí, seguir leyendo»" };
+const POR: Record<PorDondeTicket, string> = { velo: "el velo", x: "la X", seguir: "«Seguir leyendo»", escape: "Escape", "si-seguir": "«Sí, seguir leyendo»", arrastre: "la barrita" };
 
 /** «14:03:27 · abierto (final)», en la hora de Chile. */
 export function lineaEvento(ev: EventoTicket, zona = "America/Santiago"): string {

@@ -20,6 +20,7 @@
 // ya tiene, el botón secundario «Invierte con Franco» (con y sin cuenta); inscrito, la etiqueta. «Analizar este» sigue primero.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useSinRecargar } from "@/components/hoja/arrastre";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
 import { urlDepto } from "@/lib/invierte-v2/depto-flujo";
@@ -221,6 +222,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   plazo?: number | null;
   plazoMapa?: number;
 }) {
+  // F (09-dic-2026): abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
+  useSinRecargar(true);
   const fila = useRef<HTMLDivElement>(null);
   // LA HOJA DE ABAJO, EN EL TELÉFONO (26-nov-2026, revisión de Fabrizio en el celular: la tarjeta flotaba en la mitad y costaba cerrarla).
   // Pegada al borde inferior y sube desde abajo (explorar.css); se cierra con la X de 44 px, tocando el mapa (explorar-cliente.tsx ›

@@ -18,6 +18,7 @@
 //   Vencido: no sube, no hay pestaña, y queda medido `pack_vencido`. Solo en el primer informe anónimo.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useArrastrarParaCerrar } from "@/components/hoja/arrastre";
 import { usePostHog } from "@/lib/posthog-react";
 import { fmtCLP } from "@/lib/pricing";
 import { TICKET_PACK } from "@/lib/lo-que-sigue/copy";
@@ -268,6 +269,11 @@ export function TicketPack({ ctx, createdAt, correoSesion = null, conSesion = fa
     anotar({ tipo: "cerrado", por });
   }
 
+  // F (09-dic-2026): arrastrar la barrita hacia abajo hace lo mismo que tocar el velo (del ticket a la despedida; de la despedida, cierra),
+  // y abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
+  const hojaTk = useRef<HTMLDivElement>(null);
+  const zonaArrastre = useArrastrarParaCerrar({ hoja: hojaTk, alCerrar: () => (cara === "ticket" ? despedirse("arrastre") : cerrarDelTodo("arrastre")), activo: abierto });
+
   async function pagar(e: FormEvent) {
     e.preventDefault();
     const c = (correoSesion ?? correo).trim().toLowerCase();
@@ -341,9 +347,9 @@ export function TicketPack({ ctx, createdAt, correoSesion = null, conSesion = fa
           else cerrarDelTodo("velo");
         }}
       >
-        <div className="lqs-hoja">
+        <div ref={hojaTk} className="lqs-hoja">
           <div className="lqs-franja" aria-hidden="true" />
-          <div className="lqs-asa" aria-hidden="true" />
+          <div className="lqs-asa hoja-asa-zona" aria-hidden="true" data-lqs="asa-ticket" {...zonaArrastre} />
           <div className="lqs-tk">
             <form className="lqs-cara" data-activa={cara === "ticket" ? "1" : "0"} onSubmit={pagar} noValidate>
               {/* Tercera pasada (08-oct-2026): el titular en una línea; debajo, más chico, el precio por

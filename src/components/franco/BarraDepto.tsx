@@ -17,6 +17,7 @@
 // lámina 15b (ParecidosInforme), cada uno con «Ver este depto».
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useArrastrarParaCerrar } from "@/components/hoja/arrastre";
 import { useConversacion, textoHasta, SIN_AUTOLLENADO, CONVERSA_COPY, MONTO_GUIADO, textoDelMonto, type RefDeptoBarra } from "@/app/explorar/asesoria/conversacion";
 import type { ClaveDato } from "@/lib/franco-conversa/base/estado";
 import { formatearMiles } from "@/lib/asesoria/celular";
@@ -112,6 +113,9 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
     visita.current = { ...visita.current, apagada: true };
     guardarVisita(depto, visita.current);
   };
+  // F (09-dic-2026): en el teléfono, arrastrar hacia abajo la barrita o la cabecera cierra la hoja (como «Ver el informe»), y mientras
+  // está abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
+  const zonaArrastre = useArrastrarParaCerrar({ hoja: raiz, alCerrar: () => setAbierta(false), activo: abierta });
 
   // Al montarse: `en_depto` (una vez por montaje). El servidor decide si saluda.
   const { listo, enviar } = cv;
@@ -338,7 +342,8 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
     {abierta && <div className="fd-fondo" aria-hidden="true" data-franco-depto="fondo" />}
     {abierta && (
     <div ref={raiz} className="fd-barra" data-abierta="1" role="dialog" aria-label={BARRA_DEPTO_COPY.region} data-franco-depto="barra" style={{ ["--fd-abajo" as string]: `${abajo}px` }}>
-      <div className="fd-cab">
+      <span className="fd-asa" aria-hidden="true" data-franco-depto="asa" {...zonaArrastre} />
+      <div className="fd-cab" {...zonaArrastre}>
         <span className="fd-quien" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
         <div className="fd-quien-t">
           <p className="fd-quien-n">{BARRA_DEPTO_COPY.titulo}</p>

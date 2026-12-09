@@ -30,6 +30,10 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
   font-family: var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif;
 }
 .fd-barra * { box-sizing: border-box; }
+/* La barrita (F, 09-dic-2026): 4 px a la vista y 20 × 76 px para el dedo; con la cabecera, arrastrarla hacia abajo cierra la hoja. En el
+   computador la hoja es un panel: sin barrita. */
+.fd-asa { position: relative; display: block; flex: none; width: 76px; height: 20px; margin: 0 auto -14px; }
+.fd-asa::before { content: ""; position: absolute; left: 20px; right: 20px; top: 8px; height: 4px; border-radius: 99px; background: #D5D9E0; }
 .fd-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 14px 16px 12px; border-bottom: 1px solid #E3E6EB; }
 .fd-quien { display: inline-flex; align-items: center; flex: none; }
 .fd-quien-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
@@ -37,7 +41,7 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 .fd-quien-d { margin: 0; font-size: 12px; line-height: 16px; color: #5B6472; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fd-volver { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #2B558F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 
-.fd-hilo { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
+.fd-hilo { position: relative; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }
 .fd-hilo > :first-child { margin-top: auto; }
 .fd-hilo > * { flex-shrink: 0; }
 .fd-franco { align-self: flex-start; max-width: 300px; margin: 0; padding: 12px 14px; border-radius: 18px 18px 18px 4px; background: #F4F5F7; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
@@ -114,6 +118,7 @@ button.fd-prefijo { background: #E3E6EB; cursor: pointer; }
   .fd-fab { width: 56px; height: 56px; border-radius: 999px; background: #141414; box-shadow: 0 8px 20px rgba(20, 20, 20, 0.3); }
   .fd-barra { left: auto; right: 16px; top: 128px; bottom: calc(16px + var(--fd-abajo, 0px)); width: 400px; border-radius: 20px; box-shadow: 0 12px 32px rgba(20, 20, 20, 0.2); }
   .fd-abajo { padding-bottom: 14px; }
+  .fd-asa { display: none; }
 }
 /* Notebooks bajos (1280 × 610, 1.210 × 615): con mouse, las sugerencias bajan a 32 px para dejarle alto al hilo (el mínimo de 44 px es del
    celular). La tarjeta que no cabe se lee bajando dentro del hilo. */

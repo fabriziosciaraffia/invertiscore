@@ -12,6 +12,7 @@
 // pendiente) y se vuelve a Explorar, al mismo pin, con lo que había tocado (abierto.ts › destinoDeVuelta).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useArrastrarParaCerrar } from "@/components/hoja/arrastre";
 import { usePostHog } from "@/lib/posthog-react";
 import { emitirAuthCompletada, marcarOAuthPendiente } from "@/lib/auth-analytics";
 import { IconoGoogle } from "@/components/entrar/IconoGoogle";
@@ -64,6 +65,9 @@ export function HojaRegistro({ pedido, filtros, orden, origen, alCerrar }: {
   const [falloEntrar, setFalloEntrar] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
   const campoCodigo = useRef<HTMLInputElement>(null);
+  // F (09-dic-2026): arrastrar la barrita o la cabecera hacia abajo cierra la hoja, y abierta no recarga la página (hoja/arrastre.ts).
+  const hojaReg = useRef<HTMLElement>(null);
+  const zonaArrastre = useArrastrarParaCerrar({ hoja: hojaReg, alCerrar, activo: !ocupado });
   const t = textosHoja(pedido);
   const vuelta = destinoDeVuelta({ filtros, orden, pedido });
   const detalle = detalleDeOrigen(origen);
@@ -163,8 +167,8 @@ export function HojaRegistro({ pedido, filtros, orden, origen, alCerrar }: {
 
   return (
     <div className="ex-registro-velo" data-explorar="registro" onClick={(e) => { if (e.target === e.currentTarget && !ocupado) alCerrar(); }}>
-      <section className="ex-registro ex-triada" role="dialog" aria-modal="true" aria-labelledby="ex-registro-t" data-motivo={pedido.motivo}>
-        <span className="ex-asa ex-asa-clara" aria-hidden="true" />
+      <section ref={hojaReg} className="ex-registro ex-triada" role="dialog" aria-modal="true" aria-labelledby="ex-registro-t" data-motivo={pedido.motivo}>
+        <span className="ex-asa ex-asa-clara hoja-asa-zona" aria-hidden="true" data-explorar="asa-registro" {...zonaArrastre} />
         {paso === "correo" ? (
           <>
             <div className="ex-registro-cab">

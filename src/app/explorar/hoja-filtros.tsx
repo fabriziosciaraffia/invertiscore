@@ -15,6 +15,7 @@
 // Abajo, «Ver N deptos», contado sobre lo cargado con las tres clases. NO TOCA EL PERFIL: lo elegido queda en la página y en la URL.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from "react";
+import { useSinRecargar } from "@/components/hoja/arrastre";
 import { TIPOLOGIAS_DEPTOS } from "@/lib/deptos/respuesta";
 import { PIES_EXPLORAR, PLAZOS_EXPLORAR } from "@/lib/explorar/explorar";
 import { FILTROS_GLOBALES, PORTAL_COPY, tasaTexto, validarPortal, type FiltrosPortal, type TasaDelMotor } from "@/lib/explorar/portal";
@@ -98,6 +99,8 @@ export function HojaFiltros({ filtros, tasa, contarTodos, distribucion, asegurar
   /** «explorar_tasa_slider»: soltó el slider en una tasa. */
   alMoverTasa?: (tasa: number) => void;
 }) {
+  // F (09-dic-2026): abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
+  useSinRecargar(true);
   const [b, setB] = useState<FiltrosPortal>(filtros);
   const [editando, setEditando] = useState(false);
   const [, setTick] = useState(0);

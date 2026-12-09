@@ -57,6 +57,7 @@ import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVis
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
 import { perfilDeConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
+import { useArrastrarParaCerrar } from "@/components/hoja/arrastre";
 
 /** LO QUE LA CONVERSACIÓN YA SABE viaja a la cuenta (06-dic-2026): el alta lo guarda en inv_perfiles (perfil-guardado.ts), sin los datos
  *  del guion de antes, que la conversación no llena. */
@@ -947,6 +948,9 @@ export function Asesoria(p: {
   // Escape cierra la conversación abierta (queda el círculo). Un diálogo interno que lo atrapa antes (el cálculo) lo detiene.
   const plegarRef = useRef<() => void>(() => {});
   plegarRef.current = plegar;
+  // F (09-dic-2026): en el teléfono, arrastrar hacia abajo la barrita o la cabecera de la hoja la cierra (queda el círculo), y mientras
+  // está abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
+  const zonaArrastre = useArrastrarParaCerrar({ hoja: hojaRef, alCerrar: () => plegarRef.current(), activo: chatAbierto && !esPC });
   useEffect(() => {
     if (!chatAbierto) return;
     const esc = (ev: KeyboardEvent) => { if (ev.key === "Escape") plegarRef.current(); };
@@ -1175,8 +1179,8 @@ export function Asesoria(p: {
     <>
       {pastillaFranco || pastilla}
       <section ref={(el) => { hojaRef.current = el; (tapaRef as React.MutableRefObject<HTMLElement | null>).current = el; }} className="as-raiz as-hoja ph-no-capture" data-asesoria="hoja" aria-label={K.franco} style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-        <span className="as-asa-fija" aria-hidden="true" />
-        <div className="as-cab">
+        <span className="as-asa-fija" aria-hidden="true" data-asesoria="asa" {...zonaArrastre} />
+        <div className="as-cab" {...zonaArrastre}>
           <span className="as-f" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
           <p className="as-quien-n" data-asesoria="encabezado">{K.franco}</p>
           <button type="button" className="as-ver-mapa" onClick={plegar} data-asesoria="ver-mapa">

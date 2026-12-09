@@ -220,6 +220,21 @@ body {
   overflow-x: clip;
 }
 
+/* Con una hoja abierta, tirar hacia abajo no recarga la página (F, 09-dic-2026; src/components/hoja/arrastre.ts › useSinRecargar). */
+html.hoja-abierta,
+html.hoja-abierta body {
+  overscroll-behavior-y: none;
+}
+/* La barrita de una hoja: 4 px a la vista, más área para el dedo (la barrita y la cabecera la arrastran). */
+.hoja-asa-zona {
+  position: relative;
+}
+.hoja-asa-zona::after {
+  content: "";
+  position: absolute;
+  inset: -10px -24px;
+}
+
 body {
   font-family: var(--font-body);
   background-color: var(--franco-bg);

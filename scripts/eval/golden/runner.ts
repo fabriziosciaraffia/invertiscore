@@ -197,6 +197,7 @@ import { runFrancoConversa } from "./franco-conversa-catch-test";
 import { runFrancoCelular } from "./franco-celular-catch-test";
 import { runFrancoBase } from "./franco-base-catch-test";
 import { runCompararMapaTier } from "./comparar-mapa-catch-test";
+import { runHojasArrastre } from "./hojas-arrastre-catch-test";
 import { runFrancoDepto } from "./franco-depto-catch-test";
 import { runPuentePerfil } from "./puente-perfil-catch-test";
 import { runInvierteV2E2 } from "./invierte-v2-e2-catch-test";
@@ -862,6 +863,8 @@ process.on("uncaughtException", corteDelQuick);
   totalHard += (await runFrancoDepto()).hard;
   // Tier COMPARAR-MAPA (09-dic-2026, el recorrido de la página, tanda 1; 0 tokens): comparar en el mapa, nivel 1 (láminas 14 y 14a).
   totalHard += cuenta(await runCompararMapaTier()).hard;
+  // Tier HOJAS-ARRASTRE (09-dic-2026, el recorrido de la página, pedido F; 0 tokens): la barrita de una hoja se arrastra y abierta no recarga la página.
+  totalHard += cuenta(await runHojasArrastre()).hard;
   // Tier PUENTE-PERFIL (02-dic-2026, 0 tokens): el chat e Invierte escriben el mismo perfil sin pisarse, la preaprobación aprobada manda,
   // «Cerca del metro» ≠ «Cerca de este» y /invierte adopta el perfil del chat.
   totalHard += (await runPuentePerfil()).hard;

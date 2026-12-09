@@ -66,7 +66,9 @@
   background: var(--as-fondo);
   box-shadow: 0 -8px 28px rgba(20, 20, 20, 0.18);
 }
-.as-asa-fija { display: block; flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 99px; background: var(--as-borde); }
+/* La barrita (F, 09-dic-2026): 4 px a la vista y 20 × 76 px para el dedo; con la cabecera, arrastrarla hacia abajo cierra la hoja. */
+.as-asa-fija { position: relative; display: block; flex: none; width: 76px; height: 20px; margin: 0 auto -8px; }
+.as-asa-fija::before { content: ""; position: absolute; left: 20px; right: 20px; top: 8px; height: 4px; border-radius: 99px; background: var(--as-borde); }
 .as-cab { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px 10px 16px; border-bottom: 1px solid var(--franco-border, #DDDDE1); }
 .as-quien-n { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
 .as-ver-mapa { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }

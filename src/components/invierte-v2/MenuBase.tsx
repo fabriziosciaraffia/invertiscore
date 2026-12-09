@@ -9,6 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useArrastrarParaCerrar } from "@/components/hoja/arrastre";
 import { MENU_COPY, URL_DOCUMENTOS, urlWhatsapp } from "@/lib/invierte-v2/base";
 import { URL_PERFIL } from "@/lib/invierte-v2/destino";
 import { PREGUNTAS_INVIERTE, TITULO_PREGUNTAS_INVIERTE } from "@/lib/invierte-v2/preguntas";
@@ -26,6 +27,8 @@ export function MenuBase({ nombre, perfilLinea, whatsapp }: { nombre: string | n
   const [preguntas, setPreguntas] = useState(false);
   const caja = useRef<HTMLElement>(null);
   const boton = useRef<HTMLButtonElement>(null);
+  // F (09-dic-2026): arrastrar la barrita o la cabecera hacia abajo cierra la hoja, y abierta no recarga la página (hoja/arrastre.ts).
+  const zonaArrastre = useArrastrarParaCerrar({ hoja: caja, alCerrar: () => cerrar(), activo: abierto && !preguntas });
 
   useEffect(() => {
     if (!abierto) return;
@@ -50,8 +53,8 @@ export function MenuBase({ nombre, perfilLinea, whatsapp }: { nombre: string | n
       {abierto && (
         <div className="inv-velo iv2-menu-velo" onClick={(e) => { if (e.target === e.currentTarget) cerrar(); }} data-inv2="hoja-menu">
           <section ref={caja} tabIndex={-1} className="iv2-menu" role="dialog" aria-modal="true" aria-labelledby="iv2-menu-t">
-            <span className="iv2-menu-asa" aria-hidden="true" />
-            <div className="iv2-menu-cab">
+            <span className="iv2-menu-asa hoja-asa-zona" aria-hidden="true" data-inv2="menu-asa" {...zonaArrastre} />
+            <div className="iv2-menu-cab" {...zonaArrastre}>
               <h2 className="iv2-menu-t" id="iv2-menu-t">{nombre ?? M.perfil}</h2>
               <button type="button" className="iv2-menu-cerrar" onClick={cerrar} data-inv2="menu-cerrar">{M.cerrar}</button>
             </div>

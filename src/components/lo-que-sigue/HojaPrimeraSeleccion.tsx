@@ -8,6 +8,7 @@
 // Abierta, el ticket del pack espera a que se cierre (20-oct-2026, `uso-banner.ts`): nunca le sube encima.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef } from "react";
+import { useArrastrarParaCerrar } from "@/components/hoja/arrastre";
 import { PRIMERA_SELECCION } from "@/lib/guia/del-dia";
 import { usoBanner } from "@/lib/lo-que-sigue/uso-banner";
 export { CLAVE_HOJA_VISTA, hojaYaVista, marcarHojaVista } from "@/lib/lo-que-sigue/hoja-primera-seleccion";
@@ -16,6 +17,9 @@ import "./lo-que-sigue.css";
 
 export function HojaPrimeraSeleccion({ abierta, alCerrar }: { abierta: boolean; alCerrar: () => void }) {
   const velo = useRef<HTMLDivElement>(null);
+  const hoja = useRef<HTMLDivElement>(null);
+  // F (09-dic-2026): arrastrar la barrita o la cabecera hacia abajo cierra la hoja, y abierta no recarga la página (hoja/arrastre.ts).
+  const zonaArrastre = useArrastrarParaCerrar({ hoja, alCerrar, activo: abierta });
   useEffect(() => {
     if (!abierta) return;
     usoBanner.hojaAbierta(true);
@@ -46,11 +50,11 @@ export function HojaPrimeraSeleccion({ abierta, alCerrar }: { abierta: boolean; 
       aria-label={PRIMERA_SELECCION.kicker}
       onClick={(e) => { if (e.target === e.currentTarget) alCerrar(); }}
     >
-      <div className="lqs-hoja lqs-hoja-ancha">
+      <div ref={hoja} className="lqs-hoja lqs-hoja-ancha">
         <div className="lqs-franja" aria-hidden="true" />
-        <div className="lqs-asa" aria-hidden="true" />
+        <div className="lqs-asa hoja-asa-zona" aria-hidden="true" data-lqs="asa" {...zonaArrastre} />
         <div className="lqs-ps">
-          <div className="lqs-ps-cab">
+          <div className="lqs-ps-cab" {...zonaArrastre}>
             <button type="button" className="lqs-x" onClick={alCerrar} aria-label={PRIMERA_SELECCION.cerrar}>✕</button>
           </div>
           {abierta && <PrimeraSeleccion />}

@@ -21,6 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { useSinRecargar } from "@/components/hoja/arrastre";
 import { createPortal } from "react-dom";
 import { pilaHojas } from "@/lib/hoja-pila";
 
@@ -750,6 +751,8 @@ export function Modal({
     };
   }, [abierto, esHoja]);
 
+  // F (09-dic-2026): abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
+  useSinRecargar(abierto);
   if (!abierto) return null;
   const nodo = (
     <div ref={overlayRef} className={`v-modal-overlay${esGlosa ? " v-glosa-overlay" : ""}${alto === "pantalla" ? " v-pantalla" : ""}`} role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && onClose()}>
