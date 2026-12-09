@@ -228,7 +228,9 @@ Y los de la pasada de Claude sobre a1815666 (09-dic-2026, tercera tanda; secció
 5b464b0a feat(explorar): los informes de renta corta de la cuenta, para que el mapa en renta corta diga su propio estado
 fa0fbfb9 feat(franco-depto): la pasada de Claude sobre a1815666 — el mapa y los parecidos por código, el mapa eligiendo centrado con «Tu depto», la vuelta fija y el nombre por calle o metro
 8740c5a5 test(franco-depto): §22 de la pasada de Claude sobre a1815666 (una mutación en rojo por punto) y las guardas al día con su acta
-(este)   docs(franco-depto): la matriz de «ir al mapa y pedir parecidos» y el documento de merge al día (compras verificadas)
+fd010c82 docs(franco-depto): la matriz de «ir al mapa y pedir parecidos» y el documento de merge al día (compras verificadas)
+ea010028 test(golden): el QUICK en verde tras la pasada sobre a1815666 — las compras sin enlace aparte en PUBLICACION-PORTADA y nueve guardas al día con su acta
+(este)   docs(franco-depto): la lista de commits del merge con el arreglo del QUICK
 ```
 **Ojo: `3fdd0e33` y `5b464b0a` cambian cosas fuera del modo lista** (sección 4, punto 14: textos, «Rinde», el visor y el mapa en renta corta).
 
