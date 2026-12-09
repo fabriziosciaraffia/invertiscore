@@ -124,6 +124,9 @@ export interface EstadoConversacion {
   /** PARTE 4 (07-dic-2026, A1): los botones de «¿Con cuál?» que mostró en el depto `clave` (las claves de los otros, en orden: el botón
    *  `dep_cmp_<i>` es `otros[i]`), y si la persona tocó «Otro» (lo siguiente que escriba es la comuna o el precio). */
   deptoCmp?: { clave: string; otros: string[]; pideOtro?: boolean } | null;
+  /** PASADA DE CLAUDE (09-dic-2026, punto 1): los parecidos del mapa que ya mostró en este depto (claves `aviso:<id>`, los últimos 24):
+   *  «muéstrame otros parecidos» trae los que no mostró y, sin más, «Elegir otro en el mapa». */
+  parecidosVistos?: { clave: string; ids: string[] } | null;
   /** A2: el par que acaba de comparar en el depto `clave`: «¿cuál me recomiendas de los dos?» se refiere a `otro`. */
   deptoPar?: { clave: string; otro: string; /** Parte 4b (A4): ya mostró la tarjeta del par; si la persona aclara, no la repite. */ tarjeta?: boolean } | null;
   /** PARTE 4b (07-dic-2026, A6): los temas del depto que ya respondió por código (mes, gastos, riesgo, arriendo, rinde…), con la clave del

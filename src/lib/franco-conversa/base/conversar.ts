@@ -170,6 +170,7 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   // vuelve a verificar datosDelDepto al abrirlo.
   const clv = (k: unknown) => esTxt(k, 80) && /^(analisis|aviso):[0-9a-f-]{36}$/i.test(k);
   if (est.deptoCmp != null) { const c = est.deptoCmp as unknown as Record<string, unknown>; if (!(esTxt(c.clave, 80) && Array.isArray(c.otros) && c.otros.length <= 4 && c.otros.every(clv) && (c.pideOtro === undefined || typeof c.pideOtro === "boolean"))) delete est.deptoCmp; }
+  if (est.parecidosVistos != null) { const v = est.parecidosVistos as unknown as Record<string, unknown>; if (!(esTxt(v.clave, 80) && Array.isArray(v.ids) && v.ids.length <= 24 && v.ids.every(clv))) delete est.parecidosVistos; }
   if (est.deptoPar != null) { const p = est.deptoPar as unknown as Record<string, unknown>; if (!(esTxt(p.clave, 80) && clv(p.otro) && (p.tarjeta === undefined || typeof p.tarjeta === "boolean"))) delete est.deptoPar; }
   if (est.temasDichos != null) { const t = est.temasDichos as unknown as Record<string, unknown>; if (!(esTxt(t.clave, 80) && Array.isArray(t.temas) && t.temas.length <= 16 && t.temas.every((k) => esTxt(k, 20)))) delete est.temasDichos; }
   if (est.deshacer != null) {

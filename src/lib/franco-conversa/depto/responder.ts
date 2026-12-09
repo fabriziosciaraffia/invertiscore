@@ -24,7 +24,7 @@ import { fraseSiguiente, type SiguienteFranco } from "./siguiente";
 import { BIENVENIDA_COPY } from "./bienvenida";
 import { B4_COPY, TEXTO_ETAPA } from "@/lib/invierte-v2/b4";
 import { fraseOferta, OFERTAR_COPY } from "./ofertar";
-import { CMP_COPY, datosTarjeta, avisoDeTarjeta, hrefElegirEnMapa, nombraOtro, pideJuicio, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
+import { CMP_COPY, datosTarjeta, avisoDeTarjeta, hrefElegirEnMapa, nombraOtro, nombreDelDepto, pideJuicio, pideMapa, pideVerParecidos, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
@@ -110,12 +110,15 @@ export function esDuda(texto: string): boolean {
 /** Lo que la barra muestra además de los mensajes: un enlace (la puerta 2, Mis deptos o el mapa; nunca la publicación). */
 export interface EnlaceDepto { tipo: "invertir" | "mis_deptos" | "mapa" | "otro"; texto: string; href: string; nota?: string }
 
-export type TemaDepto = "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
+export type TemaDepto = "mapa" | "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
 
 /** EL TEMA DE LA FRASE. El orden importa: lo de las partes 2 a 4 va primero («¿y si pongo más pie?» no es «cuánto necesito de pie»). */
 export function temaDepto(texto: string): TemaDepto {
   const t = ` ${normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `;
   // «¿Y si sube menos, cuánto cambia?» (lámina 13c): la plusvalía no se simula; lo responde el código con el escenario de venta.
+  // PASADA DE CLAUDE (09-dic-2026, punto 1): ir al mapa a elegir otro y pedir parecidos van por código, antes que todo lo demás.
+  if (pideMapa(texto)) return "mapa";
+  if (pideVerParecidos(texto)) return "comparar";
   if (/ (sube|suba|subiera|sube de valor) menos | si no sube | plusvalia (menor|mas baja) /.test(t)) return "sube_menos";
   if (/ y si | que pasa si | si (pongo|pago|bajo|subo|cambio|fuera|tuviera) | (mas|menos) pie | otro plazo | a \d+ anos | otra tasa | simul/.test(t)) return "simular";
   if (/ofert|ofrez|ofrec|negoci|rebaj|contraofert|regate| a que precio (compro|lo compro|conviene|cierro)| cuanto (ofrezco|ofrecer|le ofrezco)/.test(t)) return "ofertar";
@@ -223,7 +226,9 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
     case "simular":
       return { texto: QUE_SE_SIMULA, enlaces: [] };
     case "comparar":
-      return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null, claveSaludo(d)) }] };
+      return { texto: CMP_COPY.sinOtro, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) }] };
+    case "mapa":
+      return { texto: CMP_COPY.alMapa, enlaces: [{ tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) }] };
     case "arriendo":
       return { texto: frArriendo(d) ?? sinDato(d, "arriendo"), enlaces: [] };
     case "dividendo":
@@ -775,11 +780,14 @@ function dosTemas(e: EstadoConversacion, d: DeptoAbierto, texto: string, simula:
   return { estado: e, decision: decision(textos.join(" "), unicos.length ? [] : sugs()), enlaces: unicos };
 }
 
+/** «Elegir otro en el mapa» de este depto: con su nombre (la calle o el metro, punto 5) y sus dormitorios (el filtro del mapa, punto 2). */
+export const hrefMapaDe = (d: DeptoAbierto): string => hrefElegirEnMapa(d.clave, nombreDelDepto(d), claveSaludo(d), Date.now(), { dorm: d.dormitorios ?? null });
+
 // ── G2 (parte 4): LA VUELTA AL MAPA ────────────────────────────────────────────
 /** El depto donde quedó la conversación: su nombre y si dejó algo simulado sin guardar. Si ya lo dijo para ESTE depto, no lo repite. */
 export function vueltaDe(d: DeptoAbierto, e: EstadoConversacion, antes: EstadoConversacion["vueltaDepto"] | null): NonNullable<EstadoConversacion["vueltaDepto"]> {
   const simulado = e.simDepto?.clave === d.clave && e.simDepto.orden.length > 0;
-  const nombre = (d.comuna?.trim() || d.lugar).slice(0, 60);
+  const nombre = nombreDelDepto(d).slice(0, 60);
   return { clave: d.clave, nombre, simulado, dicha: antes?.clave === d.clave ? !!antes.dicha : false };
 }
 
@@ -821,11 +829,31 @@ function dudaDepto(e: EstadoConversacion, d: DeptoAbierto, texto: string, conOtr
   return { estado: e, decision: dec, enlaces, duda: { pregunta: texto, conOtro } };
 }
 
+/** LO QUE ESCRIBE EL MODELO, CON SU BOTÓN (pasada de Claude, 09-dic-2026, punto 1; regla general): si nombra el mapa, va «Elegir otro en
+ *  el mapa», el botón que lleva y trae; y nunca dice que no tiene deptos a la vista (el mapa los tiene): esa frase se cambia por la del
+ *  mapa, con su botón. Puro: lo aplica la ruta a la respuesta de la duda. */
+const NIEGA_DEPTOS = /no tengo (otros |m[aá]s )?(deptos|departamentos|opciones)|no (veo|tengo) (otros|m[aá]s) (deptos|departamentos)|(deptos|departamentos|opciones) a la vista/i;
+export function conBotonDelMapa(texto: string, d: DeptoAbierto, enlaces: readonly EnlaceDepto[]): { texto: string; enlaces: EnlaceDepto[] } {
+  const niega = NIEGA_DEPTOS.test(texto);
+  const t = niega ? CMP_COPY.alMapa : texto;
+  const yaEsta = enlaces.some((x) => x.tipo === "mapa");
+  if (yaEsta || !(niega || /\bmapa\b/i.test(t))) return { texto: t, enlaces: [...enlaces] };
+  return { texto: t, enlaces: [...enlaces, { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) }] };
+}
+
 function otroDepto(e: EstadoConversacion, d: DeptoAbierto, otro: NonNullable<CtxDepto["otro"]>, texto: string, sugs: () => string[]): DecisionDepto {
   // E (archivo › «Comparar»): siempre al final, «Elegir otro en el mapa»; el que toque ahí vuelve a esta comparación.
-  const alMapa: EnlaceDepto = { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefElegirEnMapa(d.clave, d.comuna ?? null, claveSaludo(d)) };
-  if (otro.tipo === "ninguno") return { estado: e, decision: decision(CMP_COPY.sinOtro, []), enlaces: [alMapa] };
+  const alMapa: EnlaceDepto = { tipo: "mapa", texto: CMP_COPY.elegirMapa, href: hrefMapaDe(d) };
+  // Ya mostró parecidos en este depto y no quedan más: lo dice y la salida es el mapa (punto 1, 09-dic-2026).
+  const yaVio = e.parecidosVistos?.clave === d.clave && e.parecidosVistos.ids.length > 0;
+  if (otro.tipo === "ninguno") return { estado: e, decision: decision(yaVio && pideVerParecidos(texto) ? CMP_COPY.sinMasParecidos : CMP_COPY.sinOtro, []), enlaces: [alMapa] };
   if (otro.tipo === "botones") {
+    // Los parecidos que muestra quedan anotados: «otros parecidos» no los repite.
+    if (otro.texto === CMP_COPY.parecidos) {
+      const antes = yaVio ? e.parecidosVistos!.ids : [];
+      const nuevos = otro.opciones.map((x) => x.clave).filter((k) => !antes.includes(k));
+      e.parecidosVistos = { clave: d.clave, ids: [...antes, ...nuevos].slice(-24) };
+    }
     // A1: cuatro como máximo y «Otro» si quedan más; la conversación recuerda a qué depto lleva cada uno. E: cada uno es una tarjeta.
     e.deptoCmp = { clave: d.clave, otros: otro.opciones.slice(0, 4).map((x) => x.clave) };
     const opciones: Opcion[] = [...otro.opciones.slice(0, 4).map((x, i) => ({ id: `dep_cmp_${i}`, texto: x.texto, ...(x.tarjeta ? { tarjeta: x.tarjeta } : {}) })), ...(otro.otro ? [{ id: OPC_CMP_OTRO, texto: CMP_COPY.otro }] : [])];

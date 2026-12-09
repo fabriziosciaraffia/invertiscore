@@ -737,3 +737,5 @@
   .ex-barra-logo { min-width: 32px; }
   .ex-entrar { padding: 0 12px; }
 }
+/* Mientras elige otro para comparar (punto 5, 09-dic-2026): la tarjeta del depto de origen no compara consigo mismo. */
+.ex-nota-propio { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--franco-text-muted, #6B6B72); }

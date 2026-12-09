@@ -104,7 +104,8 @@ import { MenuCuentaFranco } from "@/components/chrome/HeaderFranco";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { hrefEntrar } from "@/lib/entrar/entrada";
 import { MI_PERFIL_COPY, URL_MI_PERFIL } from "@/lib/asesoria/mi-perfil";
-import { leerComparar } from "@/lib/franco-conversa/depto/comparar";
+import { CMP_COPY, leerComparar } from "@/lib/franco-conversa/depto/comparar";
+import { TIPOLOGIAS_DEPTOS } from "@/lib/deptos/respuesta";
 import { hrefVuelta } from "@/lib/franco-conversa/depto/vuelta";
 
 /** El filtro de la asesoría como filtro activo de la barra (F22). */
@@ -142,6 +143,8 @@ const ESPERA_EN_CURSO_MS = 4000;
 /** Lo que el servidor sabe de la cuenta (portal-servidor.ts › CuentaPortal), sin nada que no se pueda mostrar. */
 export interface CuentaCliente {
   analizados: Record<string, string>;
+  /** aviso → informe de renta corta (punto 7, 09-dic-2026). Opcional: una cuenta guardada de antes no lo trae. */
+  analizadosStr?: Record<string, string>;
   /** El resumen de cada informe propio, por id (05-nov-2026, lib/informe-propio.ts). */
   resumenes: Record<string, ResumenInforme>;
   guardados: string[];
@@ -274,11 +277,24 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [cuentaViva, setCuentaViva] = useState<CuentaCliente | null>(inicial.cuenta);
   // E (rediseño 08-dic-2026): llegó desde «Elegir otro en el mapa» de un depto. La tarjeta del pin lleva «Comparar con el de …», que vuelve
   // a ese depto con la comparación hecha (la barra la deja preguntada). Se lee de la dirección una vez, en el navegador.
-  const [comparar, setComparar] = useState<{ clave: string; nombre: string } | null>(null);
-  useEffect(() => { const q = new URLSearchParams(window.location.search); setComparar(leerComparar(q.get("comparar"), q.get("de"))); }, []);
+  const [comparar, setComparar] = useState<{ clave: string; nombre: string; aviso: string | null; dorm: number | null } | null>(null);
   const sinCuenta = cuentaViva == null;
   const cuenta = cuentaViva ?? CUENTA_VACIA;
   const [filtros, setFiltros] = useState(inicial.filtros);
+  // PASADA DE CLAUDE (09-dic-2026, punto 2): MIENTRAS ELIGE, el mapa abre con el filtro de los dormitorios del depto puesto —un chip en la
+  // barra lo quita— y centrado en su pin, marcado «Tu depto». El filtro es de esta vista: no va a la dirección ni a los filtros guardados.
+  const [dormEleg, setDormEleg] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const c = leerComparar(q.get("comparar"), q.get("de"), q.get("conv"), q.get("t"), Date.now(), q.get("dorm"));
+    setComparar(c);
+    // El foco nace «usado» sin enlace compartido ni pin abierto: mientras elige, se centra en el depto de origen (una vez).
+    if (c?.aviso) setFocoUsado(false);
+    const tipo = c?.dorm != null ? TIPOLOGIAS_DEPTOS.find((t) => t.dorms.includes(c.dorm!))?.id ?? null : null;
+    if (tipo && !filtros.tipologias.length) { setFiltros((f) => validarPortal({ ...f, tipologias: [tipo] })); setDormEleg(tipo); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const quitarDormEleg = () => { setFiltros((f) => validarPortal({ ...f, tipologias: f.tipologias.filter((t) => t !== dormEleg) })); setDormEleg(null); };
   const [orden, setOrden] = useState(inicial.orden);
   const [universos, setUniversos] = useState<Record<string, Universo>>({});
   const universosRef = useRef(universos);
@@ -320,6 +336,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [informe, setInforme] = useState<PasoInforme | null>(null);
   const [listoSinAbrir, setListoSinAbrir] = useState<{ id: string; ruta: string; depto: string; t0: number } | null>(null);
   const [analizadosAqui, setAnalizadosAqui] = useState<Record<string, string>>({});
+  const [analizadosAquiStr, setAnalizadosAquiStr] = useState<Record<string, string>>({});
   // El resumen de los informes hechos en esta visita (05-nov-2026): lo que respondió la ruta al crearlo.
   const [resumenesAqui, setResumenesAqui] = useState<Record<string, ResumenInforme>>({});
   const ultimoAnalisis = useRef<{ it: PinMapa; eleccion?: EleccionAnalizar } | null>(null);
@@ -695,7 +712,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     : filtros === inicial.filtros && inicial.n != null && inicial.nAjustar != null && inicial.nNo != null ? { comprar: inicial.n, ajustar: inicial.nAjustar, no: inicial.nNo } : null;
   const calculando = !universo && (progreso != null || !universoDeLaNoche(filtros));
   // Los analizados de la cuenta y los de esta visita (un informe listo que no se abrió).
-  const analizadosVivos = useMemo(() => ({ ...cuenta.analizados, ...analizadosAqui }), [cuenta.analizados, analizadosAqui]);
+  // PASADA DE CLAUDE (09-dic-2026, punto 7): la tarjeta respeta la modalidad del mapa. En renta corta, los informes de renta corta (un depto
+  // comprado en renta larga sale con su botón para analizarlo en renta corta, sin «Ya lo tienes» ni el arriendo mensual de su informe).
+  const analizadosVivos = useMemo(() => filtros.modalidad === "str" ? { ...(cuenta.analizadosStr ?? {}), ...analizadosAquiStr } : { ...cuenta.analizados, ...analizadosAqui },
+    [filtros.modalidad, cuenta.analizados, cuenta.analizadosStr, analizadosAqui, analizadosAquiStr]);
   const resumenesVivos = useMemo(() => ({ ...(cuenta.resumenes ?? {}), ...resumenesAqui }), [cuenta.resumenes, resumenesAqui]);
   /** Cuántos darían unos filtros, sobre lo cargado (la hoja de filtros); null si hay que traer otro universo. */
   const contar = useCallback((f: FiltrosPortal): number | null => {
@@ -978,7 +998,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     const queda = informe ? alCerrarQueda(informe) : null;
     const it = confirmar?.it;
     if (queda && it && informe) {
-      setAnalizadosAqui((m) => ({ ...m, [it.avisoId]: queda.id }));
+      (filtros.modalidad === "str" ? setAnalizadosAquiStr : setAnalizadosAqui)((m) => ({ ...m, [it.avisoId]: queda.id }));
       setListoSinAbrir({ ...queda, t0: informe.t0 });
     }
     soltarCarga.current?.();
@@ -1098,14 +1118,16 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const porId = useMemo(() => new Map<string, PinMapa>(todos.map((p) => [p.avisoId, p])), [todos]);
   // El mapa se centra en el depto compartido cuando el universo dice dónde está (o, si ya no está, donde estaba), una vez.
   const foco = useMemo(() => {
-    // El depto compartido o, desde el 04-nov-2026, el pin abierto (al volver del informe, el mapa se centra en él).
-    const id = compartido?.avisoId ?? abrir;
+    // El depto compartido o, desde el 04-nov-2026, el pin abierto (al volver del informe, el mapa se centra en él); mientras elige, el depto
+    // de origen (punto 2, 09-dic-2026).
+    const id = compartido?.avisoId ?? abrir ?? comparar?.aviso ?? null;
     if (focoUsado || !id || !universo) return null;
     // El pin, entre los que convienen o en la capa «Si negocias».
-    const p = porId.get(id);
+    // Mientras elige, el depto de origen puede ser un Ajustar o un No conviene fuera de lo visible: se busca también en las capas.
+    const p = porId.get(id) ?? (comparar?.aviso === id ? [...universo, ...(universoNo ?? [])].find((x) => x.avisoId === id) : undefined);
     if (p) return { lat: p.lat, lng: p.lng };
     return compartido?.depto?.lat != null && compartido.depto.lng != null ? { lat: compartido.depto.lat, lng: compartido.depto.lng } : null;
-  }, [focoUsado, compartido, abrir, universo, porId]);
+  }, [focoUsado, compartido, abrir, universo, porId, comparar, universoNo]);
 
   // ── COMPARTIR (02-nov-2026) ──
   // EL ENLACE FIRMADO (03-nov-2026): un pedido trae la firma del servidor para ese aviso, el código de invitación de quien
@@ -1311,6 +1333,13 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></svg>
           <span className="ex-como2-t">{COMO_SE_CALCULA.enlace}</span>
         </button>
+        {/* MIENTRAS ELIGE (punto 2, 09-dic-2026): los dormitorios del depto, como filtro activo que se quita con la X. */}
+        {dormEleg && filtros.tipologias.includes(dormEleg) && (
+          <button type="button" className="ex-boton" data-activo="1" data-explorar="filtro-dorm" aria-label={`Quitar el filtro ${TIPOLOGIAS_DEPTOS.find((t) => t.id === dormEleg)?.nombre ?? ""}`} onClick={quitarDormEleg}>
+            {TIPOLOGIAS_DEPTOS.find((t) => t.id === dormEleg)?.chip}
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        )}
         {tienePerfil && asesoria.habilitada && <a className="ex-boton ex-boton-suave ex-solo-pc" href={URL_MI_PERFIL} data-explorar="mi-perfil">{MI_PERFIL_COPY.enMenu}</a>}
         <span className="ex-barra-cuenta ex-solo-movil">
           {sinCuenta ? <a className="ex-entrar" href={hrefEntrar("/explorar", "generico")} data-explorar="entrar">Entrar</a> : correo ? <MenuCuentaFranco email={correo} /> : null}
@@ -1359,6 +1388,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               onEstado={setMapa}
               foco={foco}
               onFoco={() => setFocoUsado(true)}
+              propio={comparar?.aviso ? { id: comparar.aviso, texto: CMP_COPY.pinPropio } : null}
               // En el teléfono la tarjeta es una hoja abajo: el pin elegido tiene que quedar visible arriba de ella (26-nov-2026).
               tapaAbajo={esTelefono && tarjeta ? altoTarjeta : 0}
             />
@@ -1434,7 +1464,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               alInvertir={(p) => invertirCon(p)}
               notaVer={filtroAsesoria ? notaVer({ cuenta: !sinCuenta, creditos: creditosChat }) : null}
               abajo={filtroAsesoria ? aireAsesoria?.abajo ?? 0 : 0}
-              comparar={comparar && hrefVuelta(comparar.clave) ? { nombre: comparar.nombre, href: (id) => `${hrefVuelta(comparar.clave)}?comparar=${encodeURIComponent(id)}` } : null}
+              comparar={comparar && hrefVuelta(comparar.clave) ? { nombre: comparar.nombre, propio: comparar.aviso, href: (id) => `${hrefVuelta(comparar.clave)}?comparar=${encodeURIComponent(id)}` } : null}
             />
           ) : vista === "mapa" && !filtroAsesoria?.barra && (
             // «VER LISTA» FLOTA ABAJO AL CENTRO (26-nov-2026, lámina 5d): botón negro con el ícono de lista. Es la vía del teclado y del

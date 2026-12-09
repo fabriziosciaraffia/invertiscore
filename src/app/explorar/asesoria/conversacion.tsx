@@ -13,6 +13,7 @@
 // LOS MONTOS (punto 1): con la renta, la otra renta, el pie, las deudas o la edad abiertos, el campo es el de la v2 (teclado numérico,
 // puntos de miles y «abc» para escribir otra cosa). Lo fija el tier FRANCO-BASE §9.
 // ─────────────────────────────────────────────────────────────────────────────
+import { CMP_COPY } from "@/lib/franco-conversa/depto/comparar";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Comando } from "@/lib/franco-conversa/base/comandos";
 import type { MensajeFranco, RespuestaConversar } from "@/lib/franco-conversa/base/conversar";
@@ -100,18 +101,24 @@ export function conEstadoCompartido(x: Guardado, compartido: { estado: EstadoCon
 }
 /** «Elegir otro en el mapa» (Franco te lleva y te trae): la frase con que la hoja abre en el mapa y el botón de vuelta. */
 export const ELEGIR_COPY = {
-  frase: (nombre: string) => `Elige uno para compararlo con el de ${nombre}.`,
-  volver: (nombre: string) => `Volver al de ${nombre}`,
+  frase: (nombre: string) => CMP_COPY.eligiendo(nombre),
+  volver: (nombre: string) => CMP_COPY.volverAlDe(nombre),
 } as const;
+/** La clave de un depto (`analisis:<id>` o `aviso:<id>`) como la referencia que lleva el cuerpo del pedido. */
+export function refDeClave(clave: string): RefDeptoBarra | null {
+  const m = /^(analisis|aviso):([0-9a-f-]{36})$/i.exec(clave);
+  return !m ? null : m[1].toLowerCase() === "analisis" ? { analisis: m[2] } : { aviso: m[2] };
+}
 export const OPC_VOLVER_ELEGIR = "volver_elegir";
 export interface ElegirEnMapa { clave: string; nombre: string; conv: string }
-/** La hoja del mapa mientras elige: el hilo del depto y, al final (una vez), la frase con «Volver al de X». */
+/** La hoja del mapa mientras elige: el hilo del depto y, al final (una vez), la frase. PASADA DE CLAUDE (09-dic-2026, punto 3): «Volver al
+ *  de X» ya no es un botón del hilo (se iba apenas la persona preguntaba algo): va fijo en la cabecera de la hoja, abierta o plegada. */
 export function conFraseElegir(x: Guardado, el: ElegirEnMapa): Guardado {
   const frase = ELEGIR_COPY.frase(el.nombre);
   const u = x.hilo[x.hilo.length - 1];
   const hilo = u && u.quien === "franco" && u.m.tipo === "texto" && u.m.texto === frase ? x.hilo
     : [...x.hilo, { id: x.hilo.reduce((n, m) => Math.max(n, m.id + 1), 1), quien: "franco" as const, m: { tipo: "texto" as const, texto: frase } }];
-  return { ...x, hilo, opciones: [{ id: OPC_VOLVER_ELEGIR, texto: ELEGIR_COPY.volver(el.nombre) }], sugerencias: [], enlaces: [], campo: null, enDepto: null };
+  return { ...x, hilo, opciones: [], sugerencias: [], enlaces: [], campo: null, enDepto: null };
 }
 /** UNA SOLA CONVERSACIÓN (parte 1 del depto): lo que se dijo en otro lugar (el mapa u otro depto) se lee igual, pero sus sugerencias y
  *  enlaces eran de allá y no se muestran acá. Parte 2: el campo del monto tampoco (lo pidió allá), y los botones de una simulación
@@ -221,8 +228,14 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setConPuntos(EVENTOS_CON_PUNTOS.has(ev.tipo));
     setEnviando(true);
     try {
-      const depto = cbRef.current.depto ?? null;
-      const conv = !depto && cbRef.current.elegir ? cbRef.current.elegir.conv : null;
+      const depto0 = cbRef.current.depto ?? null;
+      // PASADA DE CLAUDE (09-dic-2026, punto 4): MIENTRAS ELIGE, lo que la persona escribe lo contesta la conversación del depto de origen
+      // (su hilo, con el perfil guardado), nunca el guion del mapa, que preguntaba «¿Cuánto recibes al mes, líquido?» a quien ya tenía
+      // perfil. La hoja sigue en modo eligiendo: el depto va solo en el pedido, no en la barra.
+      const eligiendo = !depto0 && cbRef.current.elegir ? cbRef.current.elegir : null;
+      const deptoEleg = eligiendo && ev.tipo === "dice" ? refDeClave(eligiendo.clave) : null;
+      const depto = depto0 ?? deptoEleg;
+      const conv = !depto && eligiendo ? eligiendo.conv : null;
       const cuerpo = JSON.stringify({ ...(conv ? { conv } : {}), estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(extra?.comparar && depto ? { comparar: extra.comparar } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}) });
       let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
       for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
@@ -239,7 +252,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
       const sigue = d.nada ? { opciones: antes.opciones, campo: antes.campo, sugerencias: antes.sugerencias } : { opciones: d.opciones, campo: d.campo, sugerencias: Array.isArray(d.sugerencias) ? d.sugerencias : [] };
       // Volvió de abrir un depto y Franco lo dice: la pregunta que había quedado pendiente se retira (punto 7).
       const base = ev.tipo === "abrio" && nuevos.length > 0 && (antes.estado?.preguntaAbierta != null || antes.opciones.length > 0) ? sinPreguntaPendiente(conMio.hilo) : conMio.hilo;
-      guardar({ estado: d.estado, hilo: [...base, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto, enlaces: d.nada ? antes.enlaces ?? [] : Array.isArray(d.enlaces) ? d.enlaces : [], enDepto: claveDeptoBarra(cbRef.current.depto) });
+      guardar({ estado: d.estado, hilo: [...base, ...nuevos], ...sigue, esperaMapa: !!d.esperaMapa, puntoMuertoS: d.puntoMuertoS, contacto: !!d.contacto, enlaces: d.nada ? antes.enlaces ?? [] : Array.isArray(d.enlaces) ? d.enlaces.filter((x) => !(deptoEleg && x.tipo === "mapa")) : [], enDepto: claveDeptoBarra(cbRef.current.depto) });
       if (nuevos.length) {
         setArmado(true);
         const plan = planTurno(d.mensajes.map(piezaDe), { esperaMs: performance.now() - t0, modelo: d.mensajes.some((m) => m.tipo === "texto" && m.duda), quieto: sinMovimiento() });

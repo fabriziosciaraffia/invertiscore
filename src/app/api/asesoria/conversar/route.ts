@@ -23,7 +23,7 @@ import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
 import { pinFueraDelUniverso, datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
-import { claveSaludo, decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
+import { claveSaludo, conBotonDelMapa, decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
 import type { MotorSim } from "@/lib/franco-conversa/depto/simular";
 import { leerSimulacion, type LecturaSim } from "@/lib/franco-conversa/depto/lector-sim";
 import { perfilTopeDeFila } from "@/lib/franco-conversa/base/perfil-guardado";
@@ -221,7 +221,10 @@ export async function POST(request: Request) {
             const yaAbiertos = new Set(cands.filter((c) => c.abierto && c.avisoId).map((c) => c.avisoId!));
             const pin = (id: string) => base.universo.find((c) => c.id === id);
             const metroDe = (id: string) => { const p = pin(id); return p && Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng)?.nombre ?? null : null; };
-            const par = depto.tipo === "abierto" ? parecidosDelMapa({ avisoId: depto.avisoId, comuna: depto.comuna ?? null, dormitorios: depto.dormitorios ?? null, m2: depto.m2 ?? null }, base.universo, { topeUF: estado.tope?.uf ?? null, excluir: pideParecidos(ev.texto) ? undefined : yaAbiertos, metroDe }) : [];
+            // Los que ya mostró en este depto no se repiten (punto 1, 09-dic-2026): «otros parecidos» trae los siguientes; sin más, el mapa.
+            const vistos = estado.parecidosVistos?.clave === depto.clave ? estado.parecidosVistos.ids.map((k) => k.replace(/^aviso:/i, "")) : [];
+            const excluir = new Set([...(pideParecidos(ev.texto) ? [] : Array.from(yaAbiertos)), ...vistos]);
+            const par = depto.tipo === "abierto" ? parecidosDelMapa({ avisoId: depto.avisoId, comuna: depto.comuna ?? null, dormitorios: depto.dormitorios ?? null, m2: depto.m2 ?? null }, base.universo, { topeUF: estado.tope?.uf ?? null, excluir, metroDe }) : [];
             otro = par.length ? { tipo: "botones", texto: CMP_COPY.parecidos, otro: false, opciones: par.map(opcionDe) } : { tipo: "ninguno" };
           }
         }
@@ -267,7 +270,10 @@ export async function POST(request: Request) {
           plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: decidirOk }), sinRespuesta: sinRespuestaDuda(depto, r.estado) });
         if (res.respuesta && DECISION_TUYA.test(res.respuesta)) r.estado.decisionDicha = true;
         await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: `depto:${res.clave}`, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? r.duda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
-        return listo(conTexto(res.respuesta || sinRespuestaDuda(depto, r.estado)));
+        // Si nombra el mapa, va su botón; nunca «no tengo deptos a la vista» (punto 1, 09-dic-2026).
+        const cb = conBotonDelMapa(res.respuesta || sinRespuestaDuda(depto, r.estado), depto, r.enlaces);
+        r.enlaces = cb.enlaces;
+        return listo(conTexto(cb.texto));
       } catch (e) {
         if (!corteD.signal.aborted) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "duda-depto", userId: null });
         await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: corteD.signal.aborted ? "depto:tiempo" : "depto:error", sin_respuesta: false, pregunta: null, ms: Date.now() - t0, es_prueba: true });

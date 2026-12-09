@@ -146,6 +146,8 @@ export interface MapaExplorarProps {
   /** LA BASE DE LA CONVERSACIÓN (parte 2; dibujo de la e1, lámina 10): el lugar de la vista que armó Franco. Una estación lleva su
    *  círculo punteado en azul con un relleno tenue; una comuna, su borde azul. */
   zona?: ZonaMapa | null;
+  /** PASADA DE CLAUDE (09-dic-2026, punto 2): mientras elige otro para comparar, el pin del depto de origen con su rótulo («Tu depto»). */
+  propio?: { id: string; texto: string } | null;
 }
 export interface ZonaMapa { tipo: "estacion" | "comuna"; nombre: string; lat: number; lng: number; radioM: number | null }
 /** LA ZONA SIN DEPTOS SE ENCUADRA IGUAL (05-dic-2026, segunda pasada de Fabrizio, ajuste 8): con 0 deptos el mapa se alejaba a toda la
@@ -305,7 +307,7 @@ const AIRE_PIN_PX = 28;
 /** Cuántos movimientos del mapa se revisa que el pin elegido quede a la vista. */
 const INTENTOS_VISIBLE = 3;
 
-export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null, encuadrarEn = null, zona = null }: MapaExplorarProps) {
+export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null, encuadrarEn = null, zona = null, propio: propioPin = null }: MapaExplorarProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -324,6 +326,8 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
   encuadrarEnRef.current = encuadrarEn;
   const zonaRef = useRef(zona);
   zonaRef.current = zona;
+  const propioRef = useRef(propioPin);
+  propioRef.current = propioPin;
   numeradosRef.current = numerados;
   const conteosRef = useRef(marcas?.conteos ?? null);
   conteosRef.current = marcas?.conteos ?? null;
@@ -570,6 +574,20 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         pintar(ctx, dibujos.filter(esPuntoDeFondo), temaPin());
         if (dRefPintar) pintarReferencias(ctx, dRefPintar, esClaro(), refsRef.current.logo, "estaciones");
         pintar(ctx, dibujos.filter((d) => !esPuntoDeFondo(d)), temaPin());
+        // EL PIN DEL DEPTO DE ORIGEN (punto 2): un rótulo en tinta sobre su pin, con un anillo; arriba de todo.
+        const pr = propioRef.current;
+        const dp = pr ? dibujos.find((d) => d.tipo !== "grupo" && d.id === pr.id) : undefined;
+        if (pr && dp) {
+          ctx.beginPath(); ctx.arc(dp.x, dp.y, 11, 0, Math.PI * 2); ctx.lineWidth = 3; ctx.strokeStyle = GRUPO.fondo; ctx.stroke();
+          ctx.font = "700 13px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          const tw = ctx.measureText(pr.texto).width, bw = tw + 18, bh = 26, bx = dp.x - bw / 2, by = dp.y - 18 - bh;
+          ctx.fillStyle = GRUPO.fondo; ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, bw, bh, 13); else ctx.rect(bx, by, bw, bh);
+          ctx.fill();
+          ctx.beginPath(); ctx.moveTo(dp.x - 6, by + bh); ctx.lineTo(dp.x + 6, by + bh); ctx.lineTo(dp.x, by + bh + 7); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = GRUPO.texto; ctx.fillText(pr.texto, dp.x, by + bh / 2 + 0.5);
+        }
+        revisionRef.current?.setAttribute("data-propio", pr && dp ? `${pr.id}|${Math.round(dp.x - margen)}|${Math.round(dp.y - margen)}` : "");
         // Para la revisión sin mirar el canvas: dónde quedó el pin elegido (alto en píxeles del contenedor del mapa).
         const elegido = dibujos.find((d) => d.tipo !== "grupo" && d.elegido);
         revisionRef.current?.setAttribute("data-elegido-y", elegido ? String(Math.round(elegido.y - margen)) : ""); revisionRef.current?.setAttribute("data-zoom", String(zoom));
@@ -757,6 +775,7 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
   const claveNum = `${JSON.stringify(numerados ?? null)}|${JSON.stringify(marcas?.conteos ?? null)}|${(marcas?.comunas ?? []).join()}`;
   useEffect(() => { dibujarRef.current(); }, [claveNum]);
   useEffect(() => { if (mapRef.current && focoRef.current) { encuadrarRef.current(); dibujarRef.current(); } }, [foco]);
+  useEffect(() => { dibujarRef.current(); }, [propioPin?.id, propioPin?.texto]);
   // Cambiaron los pines o el elegido: se redibuja; el elegido, si está fuera, se trae a la vista.
   useEffect(() => {
     const map = mapRef.current;

@@ -32,12 +32,21 @@ export const CMP_COPY = {
   compararConEste: "Comparar con este",
   elegirMapa: "Elegir otro en el mapa",
   /** En la tarjeta del mapa, cuando la persona llegó desde «Elegir otro en el mapa»: vuelve al depto con la comparación hecha. */
-  compararConElDe: (x: string) => `Comparar con el de ${x}`,
-  eligiendo: (x: string) => `Elige uno para compararlo con el de ${x}.`,
+  compararConElDe: (x: string) => `Comparar con ${delDe(x)}`,
+  eligiendo: (x: string) => `Elige uno para compararlo con ${delDe(x)}.`,
+  /** En la tarjeta del pin del depto de origen, mientras elige: no se compara consigo mismo. */
+  esTuDepto: "Este es tu depto.",
+  /** El pin del depto de origen en el mapa mientras elige (punto 2). */
+  pinPropio: "Tu depto",
+  volverAlDe: (x: string) => `Volver ${x === TU_DEPTO ? "a tu depto" : `al de ${x}`}`,
   /** Lo que se dice al comparar con uno del mapa que no tiene abierto: solo lo de su tarjeta, y por qué abrirlo. */
   soloTarjeta: "Del otro te muestro lo de su tarjeta. Para saber por qué conviene y qué riesgos tiene, ábrelo.",
   /** Ni otro abierto ni parecidos a mano: la salida es elegirlo en el mapa. */
   sinOtro: "No encuentro parecidos a mano. Elige otro en el mapa y lo comparamos.",
+  /** PASADA DE CLAUDE (09-dic-2026, punto 1): ya mostró todos los parecidos que tiene a mano; la salida es el mapa, con su botón. */
+  sinMasParecidos: "Ya te mostré los parecidos que tengo a mano. Elige otro en el mapa y lo comparamos.",
+  /** «Quiero elegir otro en el mapa» (y sus variantes): el botón que lleva al mapa y trae de vuelta, nunca «ve al mapa» sin botón. */
+  alMapa: "Elige otro en el mapa y lo comparamos con este.",
   /** La pregunta que la barra deja hecha al volver del mapa con uno elegido. */
   conElDelMapa: "Compáralo con el que elegí en el mapa",
   /** PARTE 4 (07-dic-2026, corrección A1 de Fabrizio): las opciones van en botones, cuatro como máximo, los más recientes primero. «¿Con
@@ -104,20 +113,46 @@ export interface CandidatoOtro {
 /** FRANCO TE LLEVA Y TE TRAE (08-dic-2026): además, `conv` (la clave de la conversación del depto: el aviso si lo tiene) y `t` (cuándo
  *  se mandó, en minutos). En el mapa, la hoja abre esa conversación —que el servidor solo entrega si es de quien pregunta— mientras elige;
  *  pasadas las 6 horas (volvió otro día), el mapa abre la suya. */
-export function hrefElegirEnMapa(clave: string, nombre: string | null, conv?: string | null, ahora = Date.now()): string {
+/** PASADA DE CLAUDE (09-dic-2026, punto 2): `dorm`, los dormitorios del depto: el mapa abre con ese filtro puesto (y visible para
+ *  quitarlo), centrado en el depto (su aviso viene en `conv`). */
+export function hrefElegirEnMapa(clave: string, nombre: string | null, conv?: string | null, ahora = Date.now(), o: { dorm?: number | null } = {}): string {
   const c = conv && CLAVE_DEPTO.test(conv) ? conv : clave;
-  return `/explorar?comparar=${encodeURIComponent(clave)}${nombre ? `&de=${encodeURIComponent(nombre)}` : ""}&conv=${encodeURIComponent(c)}&t=${Math.floor(ahora / 60_000)}`;
+  const dorm = o.dorm != null && Number.isInteger(o.dorm) && o.dorm >= 0 && o.dorm <= 9 ? `&dorm=${o.dorm}` : "";
+  return `/explorar?comparar=${encodeURIComponent(clave)}${nombre ? `&de=${encodeURIComponent(nombre)}` : ""}&conv=${encodeURIComponent(c)}&t=${Math.floor(ahora / 60_000)}${dorm}`;
+}
+/** PASADA DE CLAUDE (09-dic-2026, punto 5): «tu depto», cuando el nombre (la calle o el metro) coincide con el del depto que se elige. */
+export const TU_DEPTO = "tu depto";
+const delDe = (x: string) => (x === TU_DEPTO ? TU_DEPTO : `el de ${x}`);
+/** EL NOMBRE DEL DEPTO en «Volver al de X» y «Comparar con el de X» (punto 5): la calle sin el número o, si no la hay o es muy larga, su
+ *  metro; la comuna solo si no hay ninguno de los dos (los parecidos suelen ser de la misma comuna, y «el de San Miguel» no distingue). */
+export function nombreDelDepto(d: { lugar?: string | null; conCalle?: boolean; comuna?: string | null; cerca?: { metro: { nombre: string } | null } | null; metro?: string | null }): string {
+  const calle = d.conCalle && d.lugar ? d.lugar.split(",")[0].replace(/\s+(n[°º.]?\s*)?\d+[a-z]?(\s.*)?$/i, "").replace(/^departamento en /i, "").trim() : "";
+  const metro = d.cerca?.metro?.nombre ?? d.metro ?? null;
+  if (calle && calle.length <= 28 && /[a-zñ]{3}/i.test(calle)) return calle;
+  if (metro) return `metro ${metro}`;
+  return calle || d.comuna?.trim() || TU_DEPTO;
+}
+/** En la tarjeta de un pin del mapa: si el pin es el mismo depto o queda en el mismo metro o calle que el nombre, «tu depto». */
+export function nombreFrenteA(nombre: string, pin: { avisoId: string; metro?: string | null; calle?: string | null }, propio: string | null): string {
+  const n = normal(nombre);
+  if (propio && pin.avisoId === propio) return TU_DEPTO;
+  if (pin.metro && n === normal(`metro ${pin.metro}`)) return TU_DEPTO;
+  if (pin.calle && n === normal(pin.calle.split(",")[0].replace(/\s+\d+.*$/, "").trim())) return TU_DEPTO;
+  return nombre;
 }
 const CLAVE_DEPTO = /^(analisis|aviso):[0-9a-f-]{36}$/i;
 /** Lo que el mapa lee de su dirección al llegar desde «Elegir otro en el mapa»; null si no viene o no es válido. `conv` es null si no
  *  viene, no es válido o pasaron más de 6 horas (entonces el mapa abre su propia conversación). */
-export function leerComparar(comparar: string | null | undefined, de: string | null | undefined, conv?: string | null, t?: string | null, ahora = Date.now()):
-  { clave: string; nombre: string; conv: string | null } | null {
+export function leerComparar(comparar: string | null | undefined, de: string | null | undefined, conv?: string | null, t?: string | null, ahora = Date.now(), dorm?: string | null):
+  { clave: string; nombre: string; conv: string | null; aviso: string | null; dorm: number | null } | null {
   if (!comparar || !CLAVE_DEPTO.test(comparar)) return null;
   const nombre = (de ?? "").trim().slice(0, 40);
   const min = Number(t);
   const fresco = Number.isFinite(min) && min > 0 && ahora / 60_000 - min <= HORAS_RETOMAR * 60 && ahora / 60_000 - min >= -5;
-  return { clave: comparar, nombre: nombre || "tu depto", conv: conv && CLAVE_DEPTO.test(conv) && fresco ? conv : null };
+  // El aviso del depto (para centrar el mapa en él y marcar su pin): el de `conv` o el de la clave.
+  const aviso = [conv, comparar].map((k) => (k && /^aviso:([0-9a-f-]{36})$/i.exec(k)?.[1]) || null).find(Boolean) ?? null;
+  const nd = Number(dorm);
+  return { clave: comparar, nombre: nombre || TU_DEPTO, conv: conv && CLAVE_DEPTO.test(conv) && fresco ? conv : null, aviso, dorm: dorm != null && dorm !== "" && Number.isInteger(nd) && nd >= 0 && nd <= 9 ? nd : null };
 }
 
 /** LA TARJETA DEL CARRUSEL (E): la foto (por el aviso), la calle o el metro, la tipología, el precio y el veredicto. */
@@ -140,7 +175,23 @@ export function tarjetaCarrusel(c: CandidatoOtro): TarjetaCarrusel {
  *  los más cerca. Nunca el mismo depto ni uno que ya tiene abierto. Puro: el metro lo pone quien llama. */
 export interface PinParecido { id: string; comuna: string; lat: number; lng: number; dormitorios: number; precioUF: number; m2: number | null }
 /** ¿Pide parecidos («compáralo con parecidos», «muéstrame otros parecidos»)? Entonces van los del mapa, aunque tenga otros abiertos. */
-export const pideParecidos = (texto: string): boolean => /parecid/.test(T(texto));
+export const pideParecidos = (texto: string): boolean => /parecid|similar/.test(T(texto));
+/** PASADA DE CLAUDE (09-dic-2026, punto 1): ¿pide ver parecidos u otras opciones? «muéstrame otros parecidos», «¿hay algo similar?»,
+ *  «dame más opciones», «compáralo con parecidos». No cuenta «deptos parecidos» dentro de otra pregunta («¿en cuánto se arriendan los
+ *  deptos parecidos?»): tiene que pedirlos. Va por código: el carrusel con los que no mostró, o el mapa. */
+export function pideVerParecidos(texto: string): boolean {
+  const t = T(texto);
+  if (/ (se arriend|arriendan|arriendo|rinde|cuesta|valen|precio de los) /.test(t) && !/ (muestra|dame|ensena|ver|busca|compara)/.test(t)) return false;
+  return / (muestra|muestrame|muestreme|ensename|dame|ver|veo|busca|buscame|compara|comparalo|comparar|hay|tienes|tienes algun|algun|alguno|otros|otras|mas) .{0,25}(parecid|similar)/.test(t)
+    || /(parecid|similar)\w* (a este|como este|al mio)/.test(t)
+    || / (mas|otras) opciones /.test(t) || / otros como este | algo (parecido|similar) /.test(t);
+}
+/** ¿Pide ir al mapa a elegir otro? «quiero elegir otro en el mapa», «llévame al mapa», «busco otro en el mapa», «volver al mapa». Va por
+ *  código: «Elegir otro en el mapa» (el botón que lleva y trae). */
+export function pideMapa(texto: string): boolean {
+  const t = T(texto);
+  return / mapa /.test(t) && / (elegir|elijo|escoger|escojo|buscar|busco|ver|veo|ir|voy|vamos|llevame|lleva|abre|abrir|volver|vuelvo|otro|otra|mostrar|muestrame|elige|escoge) /.test(t);
+}
 
 export function parecidosDelMapa(actual: { avisoId: string | null; comuna: string | null; dormitorios: number | null; m2: number | null }, universo: readonly PinParecido[],
   o: { topeUF?: number | null; excluir?: ReadonlySet<string>; n?: number; metroDe?: (id: string) => string | null } = {}): CandidatoOtro[] {

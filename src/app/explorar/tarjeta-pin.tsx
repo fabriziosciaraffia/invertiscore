@@ -44,7 +44,7 @@ import { SIN_REGALO_COPY, VER_PLANES, type MotivoSinRegalo } from "@/lib/regalo-
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
-import { CMP_COPY } from "@/lib/franco-conversa/depto/comparar";
+import { CMP_COPY, nombreFrenteA } from "@/lib/franco-conversa/depto/comparar";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -209,7 +209,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   notaVer?: string | null;
   /** E (rediseño 08-dic-2026): llegó desde «Elegir otro en el mapa» de un depto. La única acción es «Comparar con el de …», que vuelve a
    *  ese depto con la comparación hecha; null = la tarjeta de siempre. */
-  comparar?: { nombre: string; href: (avisoId: string) => string } | null;
+  comparar?: { nombre: string; href: (avisoId: string) => string; /** El aviso del depto de origen (punto 5): su tarjeta no compara. */ propio?: string | null } | null;
   /** Lo que tapa abajo la barra de Franco en el teléfono (05-dic-2026, revisión visual): la tarjeta se apoya encima, con sus botones a la vista. */
   abajo?: number;
   /** El alto de la tarjeta en pantalla (26-nov-2026): en el teléfono, el mapa se corre para que el pin elegido quede arriba de la hoja. */
@@ -401,7 +401,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                     ) : (
                       <>
                         <div className="ex-cifra"><span>{TARJETA_COPY.arriendo}</span><b data-explorar="arriendo">{p.arriendo != null ? `$${miles(p.arriendo)}` : "—"}</b></div>
-                        <div className="ex-cifra"><span>{TARJETA_COPY.capRate}</span><b data-explorar="cap-rate">{cap != null ? pctUno(cap) : "—"}</b></div>
+                        <div className="ex-cifra"><span>{TARJETA_COPY.capRate}</span><b data-explorar="cap-rate">{cap != null ? TARJETA_COPY.alAnio(pctUno(cap)) : "—"}</b></div>
                         {/* YA LO ANALIZÓ (05-nov-2026): el flujo es el de su informe, no el de la noche; la franja no lo repite. */}
                         {!analizadoAqui && <div className="ex-cifra"><span>{neg ? TARJETA_COPY.pones : TARJETA_COPY.teSobran} <span className="ex-cifra-plazo" data-explorar="flujo-plazo">{TARJETA_COPY.aPlazo(plazo != null && plazo < 30 ? plazo : plazoMapa)}</span></span><b data-explorar="flujo" className={neg ? "ex-neg" : undefined}>{flujoVisto === undefined ? "…" : flujoVisto != null ? `$${miles(Math.abs(flujoVisto))}` : "—"}</b></div>}
                       </>
@@ -415,8 +415,10 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                   )}
                 </div>
               </div>
-              {comparar ? (
-                <a className="ex-cta ex-cta-enlace" href={comparar.href(p.avisoId)} data-explorar="comparar">{CMP_COPY.compararConElDe(comparar.nombre)}</a>
+              {comparar && comparar.propio === p.avisoId ? (
+                <p className="ex-nota-propio" data-explorar="es-tu-depto">{CMP_COPY.esTuDepto}</p>
+              ) : comparar ? (
+                <a className="ex-cta ex-cta-enlace" href={comparar.href(p.avisoId)} data-explorar="comparar">{CMP_COPY.compararConElDe(nombreFrenteA(comparar.nombre, { avisoId: p.avisoId, metro: metros.get(p.avisoId)?.nombre ?? null }, comparar.propio ?? null))}</a>
               ) : dosPuertas ? (
                 <div className="ex-puertas" data-explorar="puertas">
                   <div className="ex-puerta">
