@@ -267,6 +267,17 @@ export async function informesDeExplorar(admin: SupabaseClient, userId: string):
   return out;
 }
 
+/** PASADA DE CLAUDE (09-dic-2026, punto 7): aviso → informe de RENTA CORTA, de los que ya analizó desde el mapa o el semanal
+ *  (`semanal_str_analisis`, solo los que tienen informe). El mapa en renta corta usa éstos, no los de renta larga. */
+export async function informesStrDeExplorar(admin: SupabaseClient, userId: string): Promise<Record<string, string>> {
+  const { data, error } = await admin.from("semanal_str_analisis").select("aviso_id, analysis_id")
+    .eq("user_id", userId).not("analysis_id", "is", null).order("reclamado_at", { ascending: true }).limit(1000);
+  reportarFalloQuery(error, { ruta: RUTA, operacion: "informes-str", userId });
+  const out: Record<string, string> = {};
+  for (const r of (data ?? []) as Array<{ aviso_id: string | null; analysis_id: string | null }>) if (r.aviso_id && r.analysis_id) out[r.aviso_id] = r.analysis_id;
+  return out;
+}
+
 /** Con qué filtros abre el mapa: el perfil de la cuenta, o la búsqueda por defecto si el perfil no alcanza. */
 export async function filtrosDeLaCuenta(admin: SupabaseClient, userId: string): Promise<{ filtros: FiltrosExplorar; desdePerfil: boolean }> {
   const pp = await leerPerfilBusqueda(admin, userId);

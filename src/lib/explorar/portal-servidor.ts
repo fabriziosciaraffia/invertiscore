@@ -35,7 +35,7 @@ import type { LlegadaExplorar } from "./puertas-landing";
 import { compactarNegociados, negociadoDeFila, type Negociacion, type NegociadosCompactos, type PinNegociado } from "./capa-negociar";
 import { comboVigente, VIDA_COMBO_MS, type ComboGuardado } from "./explorar";
 import { claseDeCodigo, claseDeVeredicto, tramosDe, VEREDICTO_DE_CLASE } from "./mapa-todos";
-import { filasParaSonda, guardarCombos, informesDeExplorar, type FilaUniverso } from "./servidor";
+import { filasParaSonda, guardarCombos, informesDeExplorar, informesStrDeExplorar, type FilaUniverso } from "./servidor";
 import { RecalculoEnEspera, type Turno, type TurnosRecalculo } from "./turnos-recalculo";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { motivoSinRegalo, type MotivoSinRegalo } from "@/lib/regalo-alta";
@@ -347,6 +347,8 @@ export async function analisisDesdeExplorar(admin: SupabaseClient, userId: strin
 export interface CuentaPortal {
   /** aviso → informe, de los que ya analizó (los pines azules). */
   analizados: Record<string, string>;
+  /** PASADA DE CLAUDE (09-dic-2026, punto 7): aviso → informe de renta corta. El mapa en renta corta dice el estado de renta corta. */
+  analizadosStr: Record<string, string>;
   /** El resumen de esos informes, por id (05-nov-2026, lib/informe-propio.ts): la tarjeta de un analizado dice SU informe. */
   resumenes: Record<string, ResumenInforme>;
   guardados: string[];
@@ -367,7 +369,7 @@ export interface CuentaPortal {
 }
 
 export async function cuentaPortal(admin: SupabaseClient, user: { id: string; created_at?: string | null }, ahora: Date = new Date()): Promise<CuentaPortal> {
-  const [analizados, guardados, datosSaldo, ticket, cfg, pp, explorarEnMes] = await Promise.all([
+  const [analizados, guardados, datosSaldo, ticket, cfg, pp, explorarEnMes, analizadosStr] = await Promise.all([
     informesDeExplorar(admin, user.id),
     guardadosDe(admin, user.id),
     leerSaldo(admin, user.id),
@@ -375,14 +377,15 @@ export async function cuentaPortal(admin: SupabaseClient, user: { id: string; cr
     leerConfigGuia(admin).catch(() => ({ uf: null, tasa: null })),
     leerPerfilBusqueda(admin, user.id),
     analisisDesdeExplorar(admin, user.id, ahora),
+    informesStrDeExplorar(admin, user.id),
   ]);
   const perfil = pp.perfil.modalidad === "str" ? pp.perfilStr ?? pp.perfil : pp.perfilLtr ?? pp.perfil;
   const tiene = perfil.comunas.length > 0 || perfil.dormitorios.length > 0 || perfil.precioMaxUf != null;
-  const resumenes = await resumenesDeInformes(admin, user.id, Object.values(analizados));
+  const resumenes = await resumenesDeInformes(admin, user.id, [...Object.values(analizados), ...Object.values(analizadosStr)]);
   const saldo = estadoSaldo(datosSaldo);
   const sinRegalo = saldo.tipo === "sin" ? motivoSinRegalo(null, (await admin.from("regalos_alta").select("motivo").eq("user_id", user.id).maybeSingle()).data?.motivo as string | null | undefined) : null;
   return {
-    analizados, resumenes, guardados, saldo, sinRegalo, suscrito: datosSaldo.suscripcion, ticket, cuentaCreadaAt: ticket ? (user.created_at ?? null) : null,
+    analizados, analizadosStr, resumenes, guardados, saldo, sinRegalo, suscrito: datosSaldo.suscripcion, ticket, cuentaCreadaAt: ticket ? (user.created_at ?? null) : null,
     finanzas: { uf: cfg.uf, tasa: cfg.tasa },
     miBusqueda: filtrosDeMiBusqueda(perfil),
     busquedaActual: tiene ? lineaBusqueda({ ...perfil, modalidad: perfil.modalidad }) : null,
