@@ -200,7 +200,9 @@ Y los de la pasada de Claude, la vuelta del mapa y las compras sin enlace (08-di
 ```
 aaf77c19 feat(franco-depto): la pasada de Claude, «Franco te lleva y te trae» y las compras sin enlace (textos aprobados)
 bfa601a4 test(franco-depto): §19-§21 de la pasada de Claude, la vuelta del mapa y las compras sin enlace, y guardas al día con su acta
-(este)   docs(franco-depto): la matriz de la vuelta y el documento de merge al día (compras sin enlace, migración ya aplicada, crons)
+99e234a2 docs(franco-depto): la matriz de la vuelta y el documento de merge al día (compras sin enlace, migración ya aplicada, crons)
+fc96d3c1 fix(compras): el semanal sin el import de PUBLICACION_PORTADA que quedó sin uso al sacar el enlace (lint del build)
+(este)   docs(franco-depto): la lista de commits del merge con el arreglo del lint
 ```
 **Ojo: `26d8b883` y `1b66a815` cambian cosas fuera del modo lista de la asesoría** (sección 4, puntos 7 y 8).
 **Ojo: `aaf77c19` cambia algo fuera del modo lista** (sección 4, punto 10: las compras sin enlace), **`6d598579` trae la migración ya aplicada y el cron `franco-vencer`**, y **`f6d4e0fa` suma trabajo al cron `invierte-vigilar`** (sección 2).
