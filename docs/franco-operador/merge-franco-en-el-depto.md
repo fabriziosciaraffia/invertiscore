@@ -1,4 +1,4 @@
-# Merge de `claude/franco-en-el-depto-p1` a master · preparación (07-dic-2026)
+# Merge de `claude/franco-en-el-depto-p1` a master · preparación (07-dic-2026; al día el 08-dic-2026)
 
 Nada de esto sube a master sin el OK de Fabrizio para estos commits exactos. Este documento dice qué cambia, qué tiene que existir en
 producción y cómo se vuelve atrás. El merge sale en **modo lista**: la barra de Franco dentro del depto solo la ven los dispositivos
@@ -21,10 +21,16 @@ habilitados en /admin/asesoria (y las cuentas de prueba), igual que el chat del 
 | Variable `ANTHROPIC_API_KEY` | en Production | La duda del depto (Sonnet) y el lector de la simulación | No |
 | Variable `ASESORIA_PREVIEW` | solo en Preview | Abre el chat en los previews | **No cargarla en Production** |
 
-**SQL pendiente: ninguno para el merge.** La rama no trae migraciones (`git diff origin/master...HEAD -- supabase/` vacío) y todo lo que
-lee ya existe. El único SQL de la rama son las filas de prueba de Mis deptos por etapa (`franco-en-el-depto-parte3-filas-prueba.sql`),
-que son datos de QA en la cuenta qa-puertac: el bloque A ya lo aplicó Claude; el bloque B (la pausa) lo aplica Claude cuando quiera. No
-condicionan el merge.
+**SQL pendiente: ninguno para el merge.** La rama trae una migración, `20261208_franco_conversaciones_y_turnos` (las tablas
+`franco_conversaciones` y `franco_turnos`, sus índices únicos por depto y la función `franco_conversaciones_vencer`), que **Claude ya
+aplicó en producción el 08-dic-2026** (versión `20261208210545` en `list_migrations`): el archivo va en la rama como registro. Lo demás
+que lee ya existía. Las filas de prueba de Mis deptos por etapa (`franco-en-el-depto-parte3-filas-prueba.sql`) son datos de QA en la
+cuenta qa-puertac y no condicionan el merge.
+
+**Crons que cambian con el merge** (`vercel.json`): uno **nuevo**, `franco-vencer` (09:15 UTC, todos los días), que borra las
+conversaciones cuyo último turno tiene más de 90 días, salvo las revisadas o marcadas como prueba; y `invierte-vigilar` suma las
+revisiones de informes comprados que quedaron para el día siguiente por el tope de 20 al día (`completarPendientes`). Los dos corren
+**fuera del modo lista**: el primero no borra nada hasta que una conversación cumpla 90 días (la más antigua es del 08-dic-2026).
 
 ## 3. Todo detrás del modo lista
 - La barra se dibuja en dos lugares, y en los dos detrás de `barraDeptoVa(user.id)`: el informe de renta larga (`informe-ltr.tsx`, solo
@@ -83,11 +89,41 @@ condicionan el merge.
    opcionales (`deptoPar.tarjeta`, `temasDichos`, `decidirPedido`), validados en `conversar.ts`; un estado guardado sin ellos sigue
    siendo válido.
 
+10. **⚠ LAS COMPRAS SIN ENLACE (08-dic-2026, textos aprobados por Fabrizio) CAMBIAN ALGO FUERA DEL MODO LISTA.** No dependen de la
+    asesoría: las ve todo el que compra un informe desde el mapa, el semanal o la guía.
+    - **Qué cambia:** `COMPRAS_SIN_ENLACE = true` (`publicacion-portada.ts`). Un informe comprado desde un aviso, de renta larga **y de
+      renta corta**, sale sin «Ver la publicación» y trae en su lugar las fotos y «Lo que Franco notó en el depto» (la revisión de la
+      compra, `revisarAlComprar`, por el carril de Invierte, con su tope de 60 por hora y 20 al día; nunca el cupo de 30 del mapa).
+    - **Los textos** que prometían el enlace dicen ahora lo que trae el informe: la línea del pop-up de analizar (`aviso-analizar.ts`, y la
+      de renta corta en sus dos casos), la hoja de registro del mapa (`abierto.ts`), el rótulo de la sección (`lectura-franco.ts` ›
+      `rotuloDepto`; el resultado de Invierte conserva «Lo que ve Franco») y la línea de `wizard-v4.css`, que ya no se corta con puntos.
+    - **El «no da»** (pop-up, semanal y la selección en casa) dice la calle o el sector y el metro (`donde-aviso-servidor.ts`, solo lectura
+      de `scraped_properties` y del metro cercano) en vez del enlace a la publicación.
+    - **Los informes antiguos conservan su enlace**: la marca `sinEnlace` va solo en lo que se compra desde ahora (`origenAviso`), y
+      `sinEnlaceDelInforme` lee esa marca, no la fecha. Verificado con dos informes antiguos de la cuenta de QA (siguen con «Ver la
+      publicación»).
+    - **Renta corta con fotos y revisión** (`informe-str.tsx`, `results-client.tsx`): como renta larga, solo al dueño del informe, fuera
+      del demo. La instrucción de la revisión es la misma de renta larga (ver «Lo no verificado» en el reporte).
+    - Lo fija FRANCO-DEPTO §21 (p6).
+11. **Una conversación por depto** (`memoria-servidor.ts`, `conversacion/route.ts`, `recuerdo.ts`, `abrio.ts`): cada depto guarda su
+    hilo aparte del mapa (antes era uno solo por persona). Usa los índices únicos `franco_conv_depto_cuenta` y `franco_conv_depto_disp`,
+    que ya existen en producción; **no hay SQL nuevo**. Dos turnos seguidos ya no se pierden: `guardarTurno` reintenta ante el choque de
+    número (23505) y relee el último. Una conversación que escribe una cuenta de prueba queda con `es_prueba = true`. Detrás del modo lista.
+12. **«Elegir otro en el mapa» y la vuelta** (`asesoria.tsx`, `explorar-cliente.tsx`, `conversar/route.ts`, `datos-servidor.ts`): la hoja
+    del mapa dice «Elige uno para compararlo con el de X», con «Volver al de X»; «Comparar con el de X» vuelve al depto con la comparación
+    al final. Un depto que no es Comprar (Ajustar, No conviene) se compara con lo que dice su tarjeta del mapa: la evaluación de la noche
+    a pie 20 % y 30 años (`pinFueraDelUniverso`, solo lectura). En el teléfono, con la tarjeta de un pin abierta, la barra de la asesoría
+    se aparta. Detrás del modo lista.
+13. **La foto del informe** (`invierte-v2.css` › `.fr-informe-fotos`): en el computador, 450 × 300 (antes llegaba a 640 px de ancho y
+    las flechas quedaban fuera de la foto). Solo se ve en los informes con fotos (punto 10).
+
 ## 5. Cómo se vuelve atrás
 De lo más rápido a lo más lento:
 1. **Sacar la barra sin deploy**: `config.asesoria_modo = 'apagada'` desde /admin/asesoria (tarda como mucho 60 s). Desaparecen la barra
    y el chat del mapa para los 12 dispositivos. **No deshace los puntos 1, 7 y 8 de la sección 4** (Mis deptos con la corrida del
    informe, el tope con preaprobación y la cabeza sin fotos): esos dependen de Invierte y de Mi perfil, no de la asesoría.
+   **Tampoco deshace el punto 10** (las compras sin enlace): para eso, `COMPRAS_SIN_ENLACE = false` en `publicacion-portada.ts` (un
+   commit y su deploy). Lo ya comprado sin enlace queda sin enlace; las compras siguientes vuelven a traerlo.
 2. **Volver al deployment anterior en Vercel** (promover el de **ee317a40**): instantáneo, no toca git, y deshace también la sección 4.
 3. **Revertir en git**: un `git revert` del rango en una rama, con su push a master avisado antes.
 La rama no escribe en la base salvo el perfil de la conversación (`inv_perfiles`, ya en master) cuando la persona dice «Sí, cámbialo»:
@@ -139,7 +175,35 @@ Y los de la ronda final de la parte 4b (frases A1-A8, el tope con preaprobación
 14170519 docs(franco-depto): la lista de commits del merge con los de la ronda final
 186152cb fix(franco-depto): en la duda, un monto negativo va en palabras («pondrías $186.485 al mes»), nunca con el signo metido en la frase
 ```
+Y los del rediseño del 08-dic-2026 (A-H, F, las dos puertas):
+```
+1d13652b docs(franco-depto): la lista de commits del merge con el control de los montos negativos
+dc8cd00e feat(franco-depto): el círculo con su frase, la hoja del mapa y la bienvenida con etiquetas (rediseño A y B)
+d9b09228 fix(franco-depto): la revisión visual de A y B — al recargar, las sugerencias de la bienvenida; la tipología en Mis deptos; una sola bienvenida
+843643f7 feat(franco-en-el-depto): C · las respuestas del archivo aprobado: el dato y qué significa, la razón en la misma frase, el riesgo por caso
+79663d87 feat(franco-en-el-depto): D · la situación es la fuente del paso
+69c9dc69 feat(franco-depto): comparar con carrusel — tres parecidos del mapa, «Elegir otro en el mapa» con la vuelta al depto, y el de afuera solo con su tarjeta (rediseño E)
+5e95d9fb fix(franco-depto): revisión visual de E — «Compáralo con parecidos» trae los del mapa, saludo al pasar de un depto a otro, la hoja no se corre por dentro
+f6d4e0fa feat(franco-depto): el informe comprado muestra las fotos y «Lo que ve Franco», con la revisión al comprar y su tope del día, y Franco no nombra la fuente (rediseño G)
+b35c73f1 feat(franco-depto): H · sin enlace a la publicación; «¿Dónde queda?» con la calle o el sector y el metro
+78083cba docs(franco-depto): la matriz por situación con E, G y H
+0e9deff7 fix(franco-depto): el QUICK en verde tras el rediseño — nombres del veredicto sin literales, lecturas acotadas y guardas con su acta
+5363c6fe fix(franco-depto): el riesgo del depto caro con la frase exacta del 78 %
+6373a965 feat(franco-depto): dos puertas al comparar con un depto sin abrir (lámina 13e)
+6d598579 feat(franco-depto): F · Franco recuerda entre visitas
+ae3da45d feat(gasto): la reserva de una llamada con fotos usa la entrada contada por la API
+dc852e70 test(franco-depto): §17 (F) y §18 (las dos puertas), y las actas del 78 % y de `listo`
+f310a6de docs(franco-depto): fase 0 de F, G y H con lo decidido y la tabla del enlace; la matriz con «vuelve otro día»
+3c171a3e fix(franco-depto): gates en verde — conversar declarada como llamadora del interruptor de Invierte y el tipo del conteo exacto del contador
+```
+Y los de la pasada de Claude, la vuelta del mapa y las compras sin enlace (08-dic-2026, segunda tanda):
+```
+aaf77c19 feat(franco-depto): la pasada de Claude, «Franco te lleva y te trae» y las compras sin enlace (textos aprobados)
+bfa601a4 test(franco-depto): §19-§21 de la pasada de Claude, la vuelta del mapa y las compras sin enlace, y guardas al día con su acta
+(este)   docs(franco-depto): la matriz de la vuelta y el documento de merge al día (compras sin enlace, migración ya aplicada, crons)
+```
 **Ojo: `26d8b883` y `1b66a815` cambian cosas fuera del modo lista de la asesoría** (sección 4, puntos 7 y 8).
+**Ojo: `aaf77c19` cambia algo fuera del modo lista** (sección 4, punto 10: las compras sin enlace), **`6d598579` trae la migración ya aplicada y el cron `franco-vencer`**, y **`f6d4e0fa` suma trabajo al cron `invierte-vigilar`** (sección 2).
 La corrección de esta lista va en un último commit de documentación, el que queda en la punta de la rama.
 
 **Ojo: `0d2f4fc7` cambia CLAUDE.md** (la revisión visual fija con la barra plegada). Va en la lista para que Fabrizio lo vea antes del

@@ -40,3 +40,54 @@ El tier FRANCO-DEPTO (§13 en `franco-depto-p4.ts`) fija cada paso con fixtures 
 | Pregunta dónde queda | La calle o el sector y el metro más cercano, sin enlace; la visita la coordina Franco (a quien firmó, «Ver «Lo que sigue»») | §1 y §16; capturas en `qa-depto/rediseno-h/` (A firmado, C sin firmar) | Hecho |
 | Pide el enlace o la publicación | No se entrega ni se nombra | §1 («¿Me pasas el link…?») y §16 | Hecho |
 | Compra nueva sin enlace en la portada | La portada sin «Ver la publicación» y sin «Mandármelo por correo» | §16 | Listo y APAGADO (`COMPRAS_SIN_ENLACE`) hasta aprobar los textos que prometen el enlace |
+
+## Franco te lleva y te trae (regla, decisión de Fabrizio, 08-dic-2026)
+
+Agregada al archivo aprobado (`franco-en-el-depto-situaciones-y-respuestas.md`) y copiada acá, que es su versión en el repo.
+
+**La regla.** Si Franco manda a la persona a otra parte, la misma conversación se abre allá, con una frase de lo que está haciendo y
+«Volver a…». Lo que haga allá queda en esa conversación, y al terminar vuelve con el resultado. Si se va por su cuenta, cada lugar
+abre su conversación de siempre, con lo que Franco recuerda.
+
+**Cómo está hecho.**
+- Cada lugar tiene su hilo: el mapa (`franco_conversaciones.origen = 'mapa'`) y cada depto (`origen = 'depto'`, clave `aviso:<id>`, o
+  `analisis:<id>` si el informe no salió de un aviso). Lo que Franco recuerda (el estado) se comparte: viene de la conversación más
+  reciente de la persona.
+- **Un depto, una conversación**: el informe y su página en Mis deptos usan la misma clave por aviso (`avisoDelAnalisis`: el
+  `origenAviso` del análisis y, de respaldo, su fila de `guia_analisis`; medido el 08-dic-2026, coinciden en 121 de 121). «Ver el
+  informe» y «Ver mi depto» abren el mismo hilo. Sin SQL: los índices únicos por depto ya existían.
+- **«Elegir otro en el mapa»** (el primer caso construido): el enlace lleva `comparar`, `de`, `conv` (la clave de la conversación del
+  depto) y `t`. En el mapa, la hoja abre con los últimos turnos del depto, «Elige uno para compararlo con el de X» y «Volver al de X»;
+  lo que pregunte ahí se guarda en la conversación del depto; «Comparar con el de X» vuelve al depto con todo el hilo y la comparación al
+  final; «Volver al de X» vuelve sin comparar. El modo vence a las 6 horas; si se va del mapa por su cuenta o vuelve otro día, el mapa
+  abre la suya. El servidor solo usa `conv` si esa conversación ya es de quien pregunta (cuenta o dispositivo): nunca se abre la de otro.
+
+**Dónde Franco manda a otra parte (inventario, sin construir salvo lo dicho).**
+
+| Desde | Botón | A dónde | Hoy |
+| --- | --- | --- | --- |
+| Depto | Elegir otro en el mapa | `/explorar?comparar=…` | **Construido** con la regla. |
+| Depto (informe) | Ver mi depto / Ver lo que sigue | `/invierte/depto/<aviso>` | Mismo hilo (un depto, una conversación); falta la frase y «Volver al informe». |
+| Depto | Invertir con Franco | la hoja de firma / el contacto | Sin conversación allá. |
+| Depto | Seguir mirando | `/explorar` | Abre la conversación del mapa (se fue por su cuenta). |
+| Depto | Dónde me alcanza | `/explorar?h=<tope>` | Abre la del mapa; el resultado (el mapa filtrado) no vuelve al depto. |
+| Depto (comparación) | Ver ese depto | `/explorar?a=<aviso>` | Abre la del mapa con el pin; no vuelve. |
+| Mapa | Ver este depto | la hoja del depto o el registro | Abre la del depto si existe. |
+| Mapa | Invertir con Franco | la hoja de firma | Sin conversación allá. |
+| Mapa | Crear mi cuenta | el registro | Vuelve al mapa con su conversación (adoptada). |
+| Mapa | Ver Mis deptos | `/invierte` | Sin frase de vuelta. |
+| Mapa | Volver a él | el depto donde quedó | Vuelve al hilo del depto. |
+| Mapa y depto | Escribir al equipo | correo | Sale de la app. |
+
+## Matriz de la vuelta (08-dic-2026, en local con la cuenta de QA, depto A = informe `e5e34d31…`, San Miguel)
+
+| Caso | Qué se hizo | Resultado |
+| --- | --- | --- |
+| Ir al mapa y elegir un Comprar | «Elegir otro en el mapa» → pin `5e724615…` → «Comparar con el de San Miguel» | Vuelve al informe, la hoja se abre sola y la comparación queda al final del hilo. |
+| Ir al mapa y elegir uno que no es Comprar | Mismo camino con `3877710d…` (Ajustar) | **Salía la tabla vacía** («El de ese», con «—»): el servidor solo buscaba entre los Comprar. Arreglado: la columna «Metro Pedro de Valdivia» con lo de su tarjeta (UF 3.851, 1D, 39 m², $620.000, −$98.093, 4,7 %, AJUSTA SUPUESTOS). |
+| Ir al mapa y no elegir | «Volver al de San Miguel» | Vuelve al informe sin comparar; el hilo sigue donde estaba. |
+| Preguntar en el mapa mientras elige | Una pregunta en la hoja | Queda en la conversación del depto, no en la del mapa (lo fija FRANCO-DEPTO §20; no lo repetí en pantalla). |
+| Teléfono, eligiendo | Tarjeta de un pin abierta a 390 × 844 | La barra de la asesoría tapaba «Comparar con el de …»: ahora se aparta mientras la tarjeta está abierta. |
+| Dos turnos seguidos | Dos mensajes rápidos en el depto | Se perdía el segundo (número de turno repetido); ahora quedan los dos. |
+| Volver otro día | Abrir el informe de nuevo | El hilo viene del servidor (C9). |
+| Renta corta | El informe de renta corta no tiene la barra | Lo que cambia ahí son las fotos y la revisión de las compras nuevas (sin enlace). **Sin verificar en pantalla**: no hay todavía una compra de renta corta hecha después del cambio, y hacerla relee la ficha con el cupo del mapa. |
