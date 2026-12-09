@@ -111,14 +111,19 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     // 1 · «Comparar» cierra la tarjeta y deja solo ese depto marcado; 3 · «Comparar con este» lo suma y abre la comparación.
     if (!/setMarcados\(\[p\.avisoId\]\);\s*setVerComparar\(false\);\s*setSel\(null\);/.test(empezar)) F("4 · «Comparar» no cierra la tarjeta ni marca el depto");
     if (!/setMarcados\(\(m\) => sumarSeleccion\(m, p\.avisoId\)\);\s*setSel\(null\);\s*setVerComparar\(true\);/.test(conEsteF)) F("4 · «Comparar con este» no lleva directo a la comparación");
-    if (!/const eligiendoCmp = marcados\.length > 0 && !verComparar;/.test(cli) || !/comparar=\{\{ modo: eligiendoCmp && marcados\.length < COMPARAR_MAPA_MAX \? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste \}\}/.test(cli)) F("4 · la tarjeta no sabe que se está eligiendo");
+    // ⚠ ACTA (09-dic-2026, tercera prueba del recorrido, punto C): «Quiero comparar deptos» deja el mapa eligiendo SIN depto marcado
+    // (`armandoCmp`); la tarjeta pasa a «eligiendo» recién con el primero marcado, antes ofrece «Comparar» como siempre.
+    if (!/const eligiendoCmp = \(marcados\.length > 0 \|\| armandoCmp\) && !verComparar;/.test(cli) || !/comparar=\{\{ modo: eligiendoCmp && marcados\.length > 0 && marcados\.length < COMPARAR_MAPA_MAX \? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste \}\}/.test(cli)) F("4 · la tarjeta no sabe que se está eligiendo");
     // 2 · la franja de arriba (14b) y, con la tarjeta de otro abierta, con quién se compara (14c).
-    if (!/const franjaCmp = !eligiendoCmp \? null : tarjeta && sel && !marcados\.includes\(sel\)\s*\? franjaComparando\(/.test(cli) || !/: COMPARAR_MAPA_COPY\.franjaElegir;/.test(cli)) F("4 · la franja no dice qué hacer o con quién se compara");
+    // ⚠ ACTA (09-dic-2026, punto C): sin ninguno marcado, la franja pide el primero (`franjaPrimero`).
+    if (K.franjaPrimero !== "Toca el primer depto que quieres comparar") F("4 · la franja sin marcados no pide el primero");
+    if (!/const franjaCmp = !eligiendoCmp \? null : marcados\.length === 0 \? COMPARAR_MAPA_COPY\.franjaPrimero : tarjeta && sel && !marcados\.includes\(sel\)\s*\? franjaComparando\(/.test(cli) || !/: COMPARAR_MAPA_COPY\.franjaElegir;/.test(cli)) F("4 · la franja no dice qué hacer o con quién se compara");
     if (K.franjaElegir !== "Toca el depto con el que quieres compararlo") F("4 · la franja no dice «Toca el depto con el que quieres compararlo»");
     if (franjaComparando([{ nombre: "Los Leones", precioUF: 3691 }]) !== "Comparando con el de Los Leones, UF 3.691" || franjaComparando([{ nombre: "Los Leones, UF 3.691", precioUF: 3691 }]) !== "Comparando con el de Los Leones, UF 3.691" || franjaComparando([{ nombre: "Macul", precioUF: 1 }, { nombre: "Santa Ana", precioUF: 2 }]) !== "Comparando con el de Macul y el de Santa Ana") F("4 · la franja de «Comparando con …» no es la de la lámina 14c");
     if (!/\{vista === "mapa" && franjaCmp && \(\s*<div className="ex-cmp-franja" role="status" data-explorar="comparar-franja">\s*<p>\{franjaCmp\}<\/p>\s*<button type="button" className="ex-cmp-salir" onClick=\{terminarComparar\}/.test(cli)) F("4 · la franja de arriba no está o su X no termina el modo");
     // Terminan el modo y limpian: la X, cambiar de modalidad y «Volver al mapa» (y ver un depto desde la comparación).
-    if (!/const terminarComparar = \(\) => \{ setMarcados\(\[\]\); setVerComparar\(false\); \};/.test(cli)) F("4 · terminar no limpia la selección");
+    // ⚠ ACTA (09-dic-2026, punto C): terminar también apaga el «armando» que deja Franco.
+    if (!/const terminarComparar = \(\) => \{ setMarcados\(\[\]\); setVerComparar\(false\); setArmandoCmp\(false\); \};/.test(cli)) F("4 · terminar no limpia la selección");
     if (!/if \(modalidadCmp\.current !== filtros\.modalidad\) \{ modalidadCmp\.current = filtros\.modalidad; terminarComparar\(\); \}/.test(cli)) F("4 · cambiar de modalidad no termina el modo");
     if (!/alVolver=\{terminarComparar\}/.test(cli)) F("4 · «Volver al mapa» no termina el modo");
     // Salieron la tira y el «✓ En comparar»: no hay franja roja.
