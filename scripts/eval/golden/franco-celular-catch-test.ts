@@ -506,7 +506,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // ⚠ ACTA (09-dic-2026, pasada sobre a1815666, punto 3): la cabecera plegada lleva además «Volver al de X» mientras elige.
     // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). La franja de la conversación salió; en la
     // 07 vuelve al chat el círculo de Franco, encima de la fila de los 3, con su frase «Estos son tus 3 mejores…» (verTres ⇒ tresLinea).
-    if (!/<div className="as-circulo-fila">\{burbujaEl\}\{fab\}<\/div>/.test(bloqueTres) || !/: verTres \? VISTA_COPY\.tresLinea\n/.test(ap)) F("15.4 · en la 07 no hay forma de volver al chat (sin el círculo de Franco ni su línea)");
+    if (!/<div className="as-circulo-fila">\{burbujaEl\}\{fab\}<\/div>/.test(bloqueTres) || !/: verTres \? VISTA_COPY\.tresLinea\r?\n/.test(ap)) F("15.4 · en la 07 no hay forma de volver al chat (sin el círculo de Franco ni su línea)");
     // Salvo que Franco haya mostrado el mapa sin ellos («Verlos todos en el mapa», 05-dic-2026: fueraTres, guarda 18w de FRANCO-BASE).
     // ⚠ ACTA (09-dic-2026, lámina 14): en el teléfono; en el computador los 3 viven en el panel y plegar deja el círculo.
     if (!/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: !esPC && tres && !fueraTres \? "tres" : "mapa" \}\)\);/.test(ap)) F("15.4 · desde el chat, «Ver el mapa» no vuelve a los 3 mejores");
@@ -582,7 +582,7 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // chat con abrirCirculo. Los campos de la barra (CampoDuda, CampoConversa) salieron con ella: se escribe en el chat abierto.
     const piezas20 = ap.split("abajoPieza = (").slice(1);
     if (piezas20.length !== 2 || !/<CabPlegada alAbrir=\{abrirChat\} \/>/.test(piezas20[0].split("abajoPieza")[0]) || !/onClick=\{tocarBarra\}/.test(piezas20[0].split("abajoPieza")[0]) || !/\{burbujaEl\}\{fab\}/.test(piezas20[1].split("abajoPieza")[0])) F("20.1 · en alguna pantalla con el chat plegado (04 o 07) no está «Volver al chat» o el círculo");
-    if (!/\} else \{\n\s*abajoPieza = <>\{fab\}\{burbujaEl\}<\/>;/.test(ap)) F("20.1 · plegado fuera de la 04 y la 07, no queda el círculo de Franco");
+    if (!/\} else \{\r?\n\s*abajoPieza = <>\{fab\}\{burbujaEl\}<\/>;/.test(ap)) F("20.1 · plegado fuera de la 04 y la 07, no queda el círculo de Franco");
     if (!/const tocarBarra = \(ev: React\.MouseEvent\) => \{ if \(!\(ev\.target as HTMLElement\)\.closest\("button, input, a, form"\)\) abrirChat\(\); \};/.test(ap)) F("20.1 · tocar la barra plegada no abre el chat");
     if (!/className="as-raiz as-fab ph-no-capture" onClick=\{abrirCirculo\}/.test(ap) || !/className="as-raiz as-burbuja ph-no-capture" onClick=\{abrirCirculo\}/.test(ap) || !/const abrirCirculo = \(\) => \{ setBurbuja\(null\); if \(!e\) partir\(\); else if \(visible === "chica"\) retomar\(\); else abrirChat\(\); \};/.test(ap)) F("20.1 · tocar el círculo o su frase no abre el chat");
     // ⚠ ACTA (04-dic-2026, prueba del teléfono, punto 2): el campo de la barra de la conversación es `campoVisible` (cv.campo cuando terminó

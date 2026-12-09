@@ -769,7 +769,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const aplicar9 = cuerpoDe(asT, "const aplicarAcciones = (");
     if (!/const abrirParaLeer = desdeBarra && mensajes\.length > 0 && !cabeLaRespuesta\(mensajes\);/.test(aplicar9) || !/const desdeBarra = !esPC && desdeBarraRef\.current;/.test(aplicar9)) F("§9 · la respuesta larga a lo escrito desde la barra no abre el chat");
     if (!/desdeBarraRef\.current = !esPC && vista !== "chat";/.test(asT)) F("§9 · la pantalla no anota que se escribió desde la barra plegada");
-    if (!/<div className="as-barra-linea">\{lineaConversa\("conversa-linea"\)\}<\/div>/.test(asT) || !/if \(cv\.puntos\) return <Puntos dataAsesoria=\{dataAsesoria\} \/>;/.test(asT)) F("§9 · la barra no muestra la respuesta (o los puntos) de Franco");
+    // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). La barra de la conversación salió: plegada, la última respuesta de Franco
+    // es la frase del círculo (mientras escribe, ninguna) y la respuesta completa se lee al abrir el chat.
+    if (!/: conversa \? \(cv\.puntos \? null : ultimoB && ultimoB\.m\.tipo === "texto" \? ultimoB\.m\.texto :/.test(asT) || /lineaConversa|as-barra-linea/.test(asT)) F("§9 · plegada, el círculo no dice la respuesta de Franco (o sigue la barra)");
 
     // 9c · LOS MONTOS GUIADOS (punto 1): teclado numérico, miles al escribir, «abc», y el código lee lo que manda el campo.
     for (const [k, pref] of [["renta", "$"], ["renta2", "$"], ["pie", "$"], ["deudas", "$"]] as const) if (!new RegExp(`\\b${k}: \\{ prefijo: "\\${pref}"[^}]*miles: true \\}`).test(cvT)) F(`§9 · ${k} no es un monto guiado con $ y miles`);
@@ -939,7 +941,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const compacta = asT.slice(asT.indexOf("? <TarjetaTresCompacta"), asT.indexOf("/>", asT.indexOf("? <TarjetaTresCompacta")));
       if (!/alInvertir=\{\(\) => tocarConversa\(\{ id: `avanzar:\$\{pin\.avisoId\}`, texto: INVERTIR_CON_FRANCO \}\)\}/.test(compacta)) F("§23 · en el teléfono, la tarjeta compacta de la conversación no lleva «Invertir con Franco» (lámina 11b)");
       const barraTres = asT.slice(asT.indexOf('className="as-barra as-barra-tres"'), asT.indexOf("</div>", asT.indexOf('className="as-barra as-barra-tres"') + 200) + 400);
-      if (!/<FilaOpciones ops=\{opsVisibles\} primeraNegra alElegir=\{tocarConversa\} \/>/.test(barraTres) || !/<FilaOpciones ops=\{opsVisibles\} primeraNegra alElegir=\{tocarConversa\} oculta=\{ocultarOpciones\} \/>/.test(asT) || /FilaOpciones ops=\{opsConversa/.test(asT)) F("§23 · una fila de opciones de la conversación no pasa por sinPuertasRepetidas");
+      // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). La barra de los 3 salió (la fila de opciones que llevaba
+      // también): las opciones de la conversación viven solo en el chat abierto, y siguen pasando por sinPuertasRepetidas.
+      if (asT.includes("as-barra-tres") || !/<FilaOpciones ops=\{opsVisibles\} primeraNegra alElegir=\{tocarConversa\} oculta=\{ocultarOpciones\} \/>/.test(asT) || /FilaOpciones ops=\{opsConversa/.test(asT)) F("§23 · una fila de opciones de la conversación no pasa por sinPuertasRepetidas");
     }
     if (!/\.as-puerta \+ \.as-puerta \{ flex: 1\.25; \}/.test(css) || !/\.as-puerta-b \{ min-height: 48px;/.test(css) || !/\.as-puerta-b\[data-negra="1"\] \{[^}]*background: var\(--as-tinta\);/.test(css)) F("§10 · las puertas no son las de la lámina 07c (1 : 1,25, 48 px, la primera llena)");
     // 10f · la hoja de la firma (lámina B): los cuatro campos obligatorios, la orden leída hasta el final antes de firmar, y cabe entera.
@@ -1506,7 +1510,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // otro en el mapa»), que reemplaza a las dos puertas y al botón de Invertir; por eso la rama es `) : dosPuertas ? (` y los botones
       // de abajo llevan `!comparar &&`. Lo que se fija de las dos puertas y de «Ya está en Mis deptos» no cambia.
       // ⚠ ACTA (09-dic-2026, el recorrido de la página, tanda 0): el modo de elegir otro en el mapa salió (lo reemplazan los tres parecidos de la lámina 15b); la rama vuelve a ser `{dosPuertas ? (` y los botones de abajo, sin `!comparar &&`.
-      const pinSrc = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx")), iDos = pinSrc.indexOf("{dosPuertas ? (");
+      // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). La rama de las dos puertas va después de la de «Comparar con este»
+      // (lámina 14c): `) : dosPuertas ? (`. Lo que se fija de las dos puertas y de «Ya está en Mis deptos» no cambia.
+      const pinSrc = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx")), iDos = pinSrc.indexOf(") : dosPuertas ? (");
       const dosPin = iDos < 0 ? "" : pinSrc.slice(iDos, pinSrc.indexOf(") : sinCuenta ? (", iDos));
       if (!/const dosPuertas = !!notaVer && !!invierte && !informe/.test(pinSrc) || !/\{invierte && !dosPuertas && !enMis && \(/.test(pinSrc)
         || !/onClick=\{\(\) => alAnalizar\(p\)\}[^]*?<\/button>\s*<span className="ex-puerta-nota" data-explorar="nota-ver">\{notaVer\}<\/span>/.test(dosPin)
@@ -1544,7 +1550,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // con los puntos sin poder tocarse. Mostrar sin «tres» saca la vista de los 3, y «Ver el mapa» no la reabre.
       const iAp = asSrc.indexOf("const aplicarAcciones ="), aplicar = iAp < 0 ? "" : asSrc.slice(iAp, asSrc.indexOf("const volverDeVistaFranco", iAp));
       if (!/if \(acciones\.some\(\(c\) => c\.tipo === "mostrar"\) && !acciones\.some\(\(c\) => c\.tipo === "tres"\) && \(tres\?\.length \?\? 0\) > 0\) \{\s*setFueraTres\(true\);\s*if \(pliega === "tres"\) pliega = "mapa";\s*cambiar\(\(x\) => \(x\.vista === "tres" \? \{ \.\.\.x, vista: "mapa" \} : x\)\);/.test(aplicar)
-        || !/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: tres && !fueraTres \? "tres" : "mapa" \}\)\);/.test(asSrc)) F("§18 · «Verlos todos en el mapa» deja la tira de los 3 encima del mapa");
+        || !/const plegar = \(\) => cambiar\(\(x\) => \(\{ \.\.\.x, vista: !esPC && tres && !fueraTres \? "tres" : "mapa" \}\)\);/.test(asSrc)) F("§18 · «Verlos todos en el mapa» deja la tira de los 3 encima del mapa");
       // 18o · sin pie y sin nuevos: no promete nuevos, dice con cuánto pie le alcanza un usado y, sin cuenta, ofrece avisarle (pide cuenta).
       const sinPie18 = (cuenta: boolean) => {
         const ctxSN = { ...ctx, nuevos: [] }; let eo = estadoInicial({ cuenta }); let opso: Array<{ id: string; texto: string }> = [];
@@ -1916,7 +1922,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const sugUI = asT.slice(asT.indexOf("function Sugerencias("), asT.indexOf("function FilaOpciones("));
         if (!/onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); alElegir\(t\); \}\}/.test(sugUI) || !/lista\.slice\(0, max\)/.test(sugUI) || !/className="as-sug"/.test(sugUI)) F("§25 · la línea de sugerencia no manda su texto, o no corta en el máximo");
         const usos = Array.from(asT.matchAll(/<Sugerencias lista=\{sugsVisibles\} max=\{(SUGERENCIAS_PLEGADO|SUGERENCIAS_ABIERTO)\} alElegir=\{decirConversa\} \/>/g)).map((m) => m[1]);
-        if (usos.filter((x) => x === "SUGERENCIAS_PLEGADO").length !== 2 || usos.filter((x) => x === "SUGERENCIAS_ABIERTO").length !== 1) F(`§25 · las sugerencias no están en la barra plegada (una, en la del mapa y en la de los 3) y en el chat abierto (hasta tres): ${usos.join(",") || "ninguna"}`);
+        // ⚠ ACTA (09-dic-2026, corrección de la tanda 1 a mediodía, lámina 14: Franco es el círculo). Las barras plegadas salieron con su sugerencia: quedan
+        // las del chat abierto (hasta tres).
+        if (usos.filter((x) => x === "SUGERENCIAS_PLEGADO").length !== 0 || usos.filter((x) => x === "SUGERENCIAS_ABIERTO").length !== 1) F(`§25 · las sugerencias no están en el chat abierto (hasta tres): ${usos.join(",") || "ninguna"}`);
         if (!/const sugsVisibles = conversa && !cv\.revelando && !cv\.enviando && opsVisibles\.length === 0 && !campoVisible \? cv\.sugerencias : \[\];/.test(asT)) F("§25 · las sugerencias de la pantalla salen con opciones, con el campo o mientras Franco escribe");
         if (SUGERENCIAS_PLEGADO !== 1 || SUGERENCIAS_ABIERTO !== 3) F("§25 · plegado una, abierto tres");
         // La ruta y el simulador: la sugerencia no pasa por el lector, la responde su guion (preview del 06-dic-2026: el lector leyó
