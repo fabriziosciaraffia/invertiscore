@@ -168,7 +168,10 @@ export function respuestaSola(e: EstadoConversacion, e0: EstadoConversacion, b: 
   if (pa0?.tipo !== "dato") return;
   // Si la persona dio o corrigió un dato (también uno que ya tenía: el pie de 0 a UF 300), el guion avanza: no es otra respuesta.
   const valores = (x: EstadoConversacion) => JSON.stringify(Object.entries(x.perfil).map(([k, v]) => [k, v?.valor]).sort());
-  if (valores(e) !== valores(e0) || tiene(e, pa0.clave) !== tiene(e0, pa0.clave)) return;
+  if (tiene(e, pa0.clave) !== tiene(e0, pa0.clave) || e.perfil[pa0.clave]?.valor !== e0.perfil[pa0.clave]?.valor) return;
+  // Un dato fuera de turno («tengo 80 palos para el pie» cuando se preguntaba el sueldo) junto a una duda o un tema (tanda 5, el «experto»):
+  // la respuesta va sola igual, con el acuse del dato. Sin duda ni tema, la pregunta pendiente se repite (06-dic-2026).
+  if (valores(e) !== valores(e0) && !b.partes.some((x) => x.p === "duda" || x.p.startsWith("tema_"))) return;
   if (!b.partes.some((x) => !NO_CONTESTA(x.p))) return;
   const delGuion = b.opciones.length > 0 && b.opciones.every((o) => /^[gt]:/.test(o.id) || o.id === "pie:otro" || o.id.startsWith("pie:UF:"));
   const conGuion = b.partes.some((x) => PARTE_GUION.has(x.p));
@@ -796,7 +799,8 @@ function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "di
   const corregidos: Array<{ n: string; v: string }> = [];
   for (const k of (c.corrige ?? []) as ClaveDato[]) {
     const v = k === "pie" ? d.pieUF : k === "renta" ? d.renta : k === "edad" ? d.edad : k === "deudas" ? d.deudasCLP : undefined;
-    if (v != null) corregidos.push({ n: `tu ${NOMBRE_DATO[k] ?? k}`, v: k === "pie" ? `UF ${miles(v)}` : k === "edad" ? `${v} años` : `$${miles(v)}` });
+    // El pie dicho en pesos se corrige en pesos (tanda 5), con la UF al lado.
+    if (v != null) corregidos.push({ n: `tu ${NOMBRE_DATO[k] ?? k}`, v: k === "pie" ? (c.pieCLP ? `$${miles(c.pieCLP)}, unas UF ${miles(v)}` : `UF ${miles(v)}`) : k === "edad" ? `${v} años` : `$${miles(v)}` });
   }
   const renta2Antes = valorDe<number>(e, "renta2");
   // También la primera vez que la dice, si viene en la misma frase que otra corrección (ronda 8: «ella gana 1,2, no 1,5. yo 2»).
@@ -809,7 +813,7 @@ function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "di
   if (d.preaprobadoUF != null) { setDato(e, "preaprobadoUF", d.preaprobadoUF, fuente); acuses.push(["acuse_preaprobado", { uf: d.preaprobadoUF }]); }
   if (d.renta2 != null) { setDato(e, "renta2", d.renta2, fuente); if (d.renta == null) acuses.push(["acuse_anotado"]); }
   if (d.renta != null) { setDato(e, "renta", d.renta, fuente); if (!corrige.has("renta")) acuses.push(e.modo === "guion" ? ["acuse_monto", { monto: `$${miles(d.renta)}` }] : ["acuse_anotado"]); }
-  if (d.pieUF != null) { setDato(e, "pie", d.pieUF, fuente); if (!corrige.has("pie") && (c.piePesos || e.modo === "libre")) acuses.push(c.piePesos ? ["acuse_pie_uf", { uf: d.pieUF }] : ["acuse_anotado"]); }
+  if (d.pieUF != null) { setDato(e, "pie", d.pieUF, fuente); if (!corrige.has("pie") && (c.piePesos || e.modo === "libre")) acuses.push(c.piePesos ? ["acuse_pie_uf", { uf: d.pieUF, clp: c.pieCLP ?? null }] : ["acuse_anotado"]); }
   if (d.edad != null) { setDato(e, "edad", d.edad, fuente); if (!corrige.has("edad")) acuses.push(["acuse_anotado"]); }
   if (d.deudasCLP != null) { setDato(e, "deudas", d.deudasCLP, fuente); if (!corrige.has("deudas")) acuses.push(d.deudasCLP === 0 ? ["acuse_sin_deudas"] : ["acuse_anotado"]); }
   // Un solo acuse por turno: la corrección manda, después el tipo de renta y el pie en UF; «Anotado» una vez.
@@ -819,7 +823,7 @@ function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "di
     const pesosDelTexto = (v: number) => (texto.match(/\d[\d.]*/g) ?? []).map((x) => Number(x.replace(/\./g, ""))).find((n) => n > 0 && Math.abs(n - v) <= v * 0.02);
     const txt = (k: (typeof fueraDeTurno)[number]): string => {
       const v = delTurno[k]!;
-      if (k === "pie") { const n = uf > 0 ? pesosDelTexto(v * uf) : undefined; return n ? `$${miles(n)}` : `UF ${miles(v)}`; }
+      if (k === "pie") { const n = c.pieCLP ?? (uf > 0 ? pesosDelTexto(v * uf) : undefined); return n ? `$${miles(n)}` : `UF ${miles(v)}`; }
       return k === "edad" ? `${v} años` : `$${miles(v)}`;
     };
     b.di("acuse_fuera_turno", { items: fueraDeTurno.map((k) => ({ v: txt(k), n: k === "deudas" ? "deudas al mes" : k })) });
@@ -1281,7 +1285,7 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
     if (a === "no") { aplicarDatos(e, b, { datos: { deudasCLP: 0 } }, "opcion"); abrir(e, b, null); const cambio = tarjetaSiCambia(e, b, ctx); sinAnotadoAntesDeTarjeta(b); pasoLibre(e, b, ctx, cambio); return; }
     b.di("pedir_deudas_monto"); abrir(e, b, { tipo: "dato", clave: "deudas" }, [], "deudas"); return;
   }
-  if (tipo === "pie") { aplicarDatos(e, b, { datos: { pieUF: a === "UF" ? Number(x) : Math.round(Number(x) / ctx.uf) }, piePesos: a === "$" }, "opcion"); abrir(e, b, null); const cambio = tarjetaSiCambia(e, b, ctx); sinAnotadoAntesDeTarjeta(b); pasoLibre(e, b, ctx, cambio); return; }
+  if (tipo === "pie") { aplicarDatos(e, b, { datos: { pieUF: a === "UF" ? Number(x) : Math.round(Number(x) / ctx.uf) }, piePesos: a === "$", ...(a === "$" ? { pieCLP: Number(x) } : {}) }, "opcion"); abrir(e, b, null); const cambio = tarjetaSiCambia(e, b, ctx); sinAnotadoAntesDeTarjeta(b); pasoLibre(e, b, ctx, cambio); return; }
   if (tipo === "tope") { e.noAlDato = false; subir(e, 1); abrir(e, b, null); pasoLibre(e, b, ctx, false); return; }
   // Una opción desconocida: se trata como «sí» si lo es.
   if (op?.valor) { siNo(e, b, ctx, op.valor === "si"); return; }

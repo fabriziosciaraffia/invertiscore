@@ -88,7 +88,9 @@ export const PLANTILLAS = {
   acuse_anotado: p(false, () => "Anotado.", () => "Listo, anotado."),
   acuse_preaprobado: p(false, (d) => `Anotado, preaprobación por UF ${miles(Number(d.uf))}.`),
   acuse_tipo_renta: p(false, (d) => `Anotado, ${d.tipo}.`, (d) => `Bien, ${d.tipo}.`),
-  acuse_pie_uf: p(false, (d) => (Number(d.uf) <= 0 ? "Anotado: sin pie por ahora." : `Tu pie: unas UF ${miles(d.uf)}.`), (d) => (Number(d.uf) <= 0 ? "Anotado: sin pie por ahora." : `Anotado tu pie: unas UF ${miles(d.uf)}.`)),
+  // Tanda 5: el pie dicho en pesos (palos, millones, lucas) se repite en pesos, con la UF al lado.
+  acuse_pie_uf: p(false, (d) => (Number(d.uf) <= 0 ? "Anotado: sin pie por ahora." : d.clp ? `Tu pie: $${miles(Number(d.clp))}, unas UF ${miles(d.uf)}.` : `Tu pie: unas UF ${miles(d.uf)}.`),
+    (d) => (Number(d.uf) <= 0 ? "Anotado: sin pie por ahora." : d.clp ? `Anotado tu pie: $${miles(Number(d.clp))}, unas UF ${miles(d.uf)}.` : `Anotado tu pie: unas UF ${miles(d.uf)}.`)),
   acuse_monto: p(false, (d) => `Anoto ${d.monto}.`),
   acuse_sin_deudas: p(false, () => "Bien, sin otras deudas."),
   acuse_experiencia: p(false, (d) => (d.primera ? "Bien, partimos de cero." : "Bien, ya sabes cómo es.")),

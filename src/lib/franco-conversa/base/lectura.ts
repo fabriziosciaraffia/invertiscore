@@ -36,7 +36,7 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
   for (const d of f.datos) {
     if (d.clave === "renta" && enRango("renta", pesos(d.valor, d.unidad))) c.datos.renta = pesos(d.valor, d.unidad);
     if (d.clave === "renta2" && enRango("renta2", pesos(d.valor, d.unidad))) c.datos.renta2 = pesos(d.valor, d.unidad);
-    if (d.clave === "pie" && enRango("pieUF", enUF(d.valor, d.unidad))) { c.datos.pieUF = enUF(d.valor, d.unidad); c.piePesos = d.unidad === "pesos" && d.valor > 0; }
+    if (d.clave === "pie" && enRango("pieUF", enUF(d.valor, d.unidad))) { c.datos.pieUF = enUF(d.valor, d.unidad); c.piePesos = d.unidad === "pesos" && d.valor > 0; if (c.piePesos) c.pieCLP = Math.round(d.valor); }
     if (d.clave === "deudas" && enRango("deudasCLP", pesos(d.valor, d.unidad))) c.datos.deudasCLP = pesos(d.valor, d.unidad);
     if (d.clave === "edad" && enRango("edad", Math.round(d.valor))) c.datos.edad = Math.round(d.valor);
     if (d.clave === "preaprobacion" && enRango("preaprobadoUF", enUF(d.valor, d.unidad))) c.datos.preaprobadoUF = enUF(d.valor, d.unidad);
@@ -48,7 +48,7 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
   if (f.intencion === "rechaza" && !f.datos.length && Object.keys(reglas.datos).length) {
     const fuera = new Set<string>([...(reglas.niega ?? []), ...(pa ? [pa] : [])]);
     const r = reglas.datos;
-    if (r.pieUF != null && !fuera.has("pie")) { c.datos.pieUF = r.pieUF; if (reglas.piePesos) c.piePesos = true; }
+    if (r.pieUF != null && !fuera.has("pie")) { c.datos.pieUF = r.pieUF; if (reglas.piePesos) { c.piePesos = true; if (reglas.pieCLP) c.pieCLP = reglas.pieCLP; } }
     if (r.renta != null && !fuera.has("renta")) c.datos.renta = r.renta;
     if (r.edad != null && !fuera.has("edad")) c.datos.edad = r.edad;
     if (r.deudasCLP != null && !fuera.has("deudas")) c.datos.deudasCLP = r.deudasCLP;
@@ -59,7 +59,7 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
   if (reglas.ahorroMes != null) {
     const a = reglas.ahorroMes, cerca = (x: number) => Math.abs(x - a) <= Math.max(2, a * 0.05);
     if (c.datos.renta != null && cerca(c.datos.renta)) delete c.datos.renta;
-    if (c.datos.pieUF != null && Math.abs(c.datos.pieUF - a / uf) <= Math.max(1, (a / uf) * 0.15)) { delete c.datos.pieUF; delete c.piePesos; }
+    if (c.datos.pieUF != null && Math.abs(c.datos.pieUF - a / uf) <= Math.max(1, (a / uf) * 0.15)) { delete c.datos.pieUF; delete c.piePesos; delete c.pieCLP; }
   }
   // La preaprobación se anota solo si la persona la afirma (ronda 12, apurado): «¿el banco presta 79 millones entonces?» es una
   // pregunta, y «ya ok, 75 millones entonces» repite la cifra que Franco acaba de decir. Ninguna de las dos es una preaprobación.

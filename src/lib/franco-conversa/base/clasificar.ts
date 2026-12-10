@@ -35,6 +35,8 @@ export interface Clasificacion {
   barrio?: NonNullable<ReturnType<typeof buscarBarrio>>;
   /** El pie se dijo en pesos (el acuse lo traduce a UF). */
   piePesos?: boolean;
+  /** El pie tal como lo dijo, en pesos (tanda 5: «80 palos» se anotaba como «unas UF 1.927»): el acuse lo repite en pesos. */
+  pieCLP?: number;
   /** Corrige un dato que ya había dado. */
   corrige?: ClaveDato[];
   ambiguo?: { clave: "pie"; opciones: [Opcion, Opcion]; /** Con el pie en cero ya dicho: se pregunta con ese contexto. */ pieCero?: boolean };
@@ -315,13 +317,13 @@ function deudasDe(m: Monto, uf: number): number {
   return m.n > 0 && m.n < 1000 ? Math.round(m.n * 1000) : Math.round(m.n);
 }
 /** El pie en UF, o las dos lecturas si son creíbles las dos. */
-function pieDe(m: Monto, uf: number): { uf: number; pesos: boolean } | { a: number; b: number } {
+function pieDe(m: Monto, uf: number): { uf: number; pesos: boolean; clp?: number } | { a: number; b: number } {
   if (m.uf) return { uf: Math.round(m.n), pesos: false };
-  if (!m.sinUnidad) return { uf: Math.round((m.n * m.mult) / uf), pesos: true };
-  if (m.n >= 1_000_000) return { uf: Math.round(m.n / uf), pesos: true };
+  if (!m.sinUnidad) return { uf: Math.round((m.n * m.mult) / uf), pesos: true, clp: Math.round(m.n * m.mult) };
+  if (m.n >= 1_000_000) return { uf: Math.round(m.n / uf), pesos: true, clp: Math.round(m.n) };
   const comoMillones = m.n <= 500, comoUF = m.n >= 100 && m.n <= 20_000;
   if (comoMillones && comoUF) return { a: Math.round(m.n * 1_000_000), b: Math.round(m.n) };
-  if (comoMillones) return { uf: Math.round((m.n * 1_000_000) / uf), pesos: true };
+  if (comoMillones) return { uf: Math.round((m.n * 1_000_000) / uf), pesos: true, clp: Math.round(m.n * 1_000_000) };
   return { uf: Math.round(m.n), pesos: false };
 }
 
@@ -349,9 +351,16 @@ function clausulas(t: string): string[] {
 
 /** Los montos dichos con palabras (pasada del 03-dic-2026): «un palo y medio» → «1,5 palos», «dos millones» → «2 millones», «medio palo»
  *  → «0,5 palos». Solo con palos o millones: «un depto» no es un número. */
+const CIENTOS: Record<string, number> = { cien: 100, ciento: 100, doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500, seiscientos: 600, setecientos: 700, ochocientos: 800, novecientos: 900 };
 const PALABRA_NUMERO: Record<string, number> = { un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
 export function numerosEnPalabras(t: string): string {
   return t
+    // «80M», «80mm», «1800k» (tanda 5): la letra pegada al número es la unidad. La «m» sola, salvo que la frase hable de tamaño (metros).
+    .replace(/\b(\d[\d.,]*)k\b/g, "$1 lucas")
+    .replace(/\b(\d[\d.,]*)m\b/g, (x, n: string) => (/\b(m2|metros?|dorm\w*|superficie|tamano|piezas?)\b/.test(t) ? x : `${n} millones`))
+    // «Un palo ochocientos», «dos palos quinientos», «un palo 200» (tanda 5): los cientos que siguen a los palos son miles.
+    .replace(/\b(un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+) (palos?|millon(?:es)?) (cien|ciento|doscientos|trescientos|cuatrocientos|quinientos|seiscientos|setecientos|ochocientos|novecientos|[1-9]\d{2})\b(?! (?:mil|lucas|uf))/g,
+      (_, n: string, u: string, c: string) => `${String((PALABRA_NUMERO[n] ?? Number(n)) + (CIENTOS[c] ?? Number(c)) / 1000).replace(".", ",")} ${u}`)
     .replace(/\bmedio (palo|millon)\b/g, "0,5 $1")
     .replace(/\b(un|uno|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|\d+) (palos?|millon(?:es)?)( y medio)?\b/g, (_, n: string, u: string, medio?: string) => {
       const v = (PALABRA_NUMERO[n] ?? Number(n)) + (medio ? 0.5 : 0);
@@ -674,9 +683,9 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
         // Ambiguo, pero Franco acaba de decir una de las dos lecturas: esa (Familia 4). Con el pie en cero ya dicho, no se pregunta «¿Son
         // $200.000.000 o UF 200?» sin contexto: el monto no es un pie.
         const pieCero = (e.perfil.pie as { valor?: number } | undefined)?.valor === 0 || out.datos.pieUF === 0;
-        const r = "a" in r0 ? (esEco(r0.b) ? { uf: r0.b, pesos: false } : esEco(r0.a) ? { uf: Math.round(r0.a / uf), pesos: true } : r0) : r0;
+        const r = "a" in r0 ? (esEco(r0.b) ? { uf: r0.b, pesos: false } : esEco(r0.a) ? { uf: Math.round(r0.a / uf), pesos: true, clp: r0.a } : r0) : r0;
         if ("a" in r) out.ambiguo = { clave: "pie", opciones: [{ id: `pie:$:${r.a}`, texto: `$${miles(r.a)}` }, { id: `pie:UF:${r.b}`, texto: `UF ${miles(r.b)}` }], ...(pieCero ? { pieCero: true } : {}) };
-        else { out.datos.pieUF = r.uf; out.piePesos = r.pesos; }
+        else { out.datos.pieUF = r.uf; out.piePesos = r.pesos; if (r.pesos && r.clp) out.pieCLP = r.clp; }
       }
       // UN MONTO SIN ETIQUETA NO PISA UN DATO YA DADO (Familia 4): «Entiendo UF 1.917 como tu pie, ¿es así?».
       if (porPista && !corrigiendo && (clave === "pie" || clave === "renta")) {
@@ -684,7 +693,7 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
         const nuevo = clave === "pie" ? out.datos.pieUF : out.datos.renta;
         if (typeof antes === "number" && antes > 0 && nuevo != null && Math.abs(nuevo - antes) > Math.max(1, antes * 0.005)) {
           out.confirmar = { clave, valor: nuevo };
-          if (clave === "pie") { delete out.datos.pieUF; delete out.piePesos; } else delete out.datos.renta;
+          if (clave === "pie") { delete out.datos.pieUF; delete out.piePesos; delete out.pieCLP; } else delete out.datos.renta;
           usada = true; continue;
         }
       }
