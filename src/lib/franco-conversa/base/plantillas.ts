@@ -334,6 +334,13 @@ export const PLANTILLAS = {
   ].filter(Boolean).join(" ")),
   // Tanda 4, punto C: sin «con el pie basta» (no es cierto) y sin volver a pedirla en el mismo turno.
   tema_sin_renta: p(false, () => "Para decirte hasta cuánto te alcanza necesito saber cuánto ganas: el banco presta según la renta, y con el pie solo no lo puedo calcular. Si prefieres no decirlo todavía, sigo con lo que falta y miras el mapa igual; me lo dices cuando quieras."),
+  // Tanda 4 (capa pagada, PC-41): lo que dio la persona y el tope que sale de ahí, sin que lo calcule el modelo.
+  tema_mis_datos: p(false, (d) => {
+    const xs = [d.renta != null ? `recibes $${miles(Number(d.renta))} líquidos al mes` : "", d.pie != null ? `tienes UF ${miles(Number(d.pie))} para el pie` : "",
+      d.edad != null ? `tienes ${d.edad} años` : "", d.deudas ? `pagas $${miles(Number(d.deudas))} al mes en deudas` : ""].filter(Boolean);
+    const lista = xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : xs[0] ?? "";
+    return `Calculo con lo que me dijiste: ${lista}.${d.tope != null ? ` Con eso te alcanza hasta UF ${miles(Number(d.tope))}${d.plazo ? `, a ${d.plazo} años` : ""}.` : ""} Si algo cambió, dímelo y lo corrijo.`;
+  }),
   tema_comision: p(false, () => "Si inviertes con Franco en un usado, cobro 2 % del precio. En los nuevos varía según la inmobiliaria y no lo pagas tú."),
   // Tanda 2 del banco (punto 6): lo que cuesta ver un depto, con los precios de donde ya viven (flow-products, planes, tres-analisis).
   tema_precio_ver: p(false, (d) => `Ver el detalle de un depto cuesta 1 crédito. Un crédito suelto vale ${fmtCLP(FLOW_PRODUCTS.single.amount)}; 3 cuestan ${fmtCLP(TRES_PRECIO_CLP)}, y el Plan Franco trae ${PLAN_ANALISIS_MES} al mes por ${fmtCLP(PLAN_PRECIO_CLP)}.${!d.cuenta ? " Al crear tu cuenta, el primero va de regalo." : typeof d.creditos === "number" ? (d.creditos > 0 ? ` Hoy te ${d.creditos === 1 ? "queda 1" : `quedan ${miles(d.creditos)}`}.` : " Hoy no te quedan: lo compras al verlo.") : ""}`),

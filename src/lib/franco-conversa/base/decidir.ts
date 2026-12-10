@@ -1325,6 +1325,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   const rango = fueraDeRango(c.datos, e);
   if (rango) { const datos = { ...c.datos }; delete datos[rango.clave === "pie" ? "pieUF" : rango.clave === "deudas" ? "deudasCLP" : "renta"]; c = { ...c, datos }; }
   if (c.temas?.includes("pesos")) b.datosTema.pesos = montosEnPesos(e, ctx.uf, texto);
+  if (c.temas?.includes("mis_datos")) { const pt = perfilTope(e); b.datosTema.mis_datos = { renta: pt.rentaCLP ?? null, pie: pt.pieUF ?? null, edad: pt.edad ?? null, deudas: pt.deudasCLP ?? null, tope: e.tope?.uf ?? null, plazo: e.tope?.plazo ?? null }; }
   if (c.temas?.includes("precio_ver")) b.datosTema.precio_ver = { cuenta: e.cuenta, creditos: typeof ctx.creditos === "number" ? ctx.creditos : null };
   b.clasificacion = c;
   if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }

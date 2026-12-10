@@ -40,7 +40,9 @@ export const CASOS_PERFIL: CasoPerfil[] = [
   // ── Lo propio del perfil completo ──
   { id: "PC-39", fuente: "nuevo", texto: "¿hasta cuánto me alcanza?", lee: PREGUNTA("¿Hasta cuánto me alcanza?"), espera: { accion: "codigo", bloque: "tarjeta" }, nota: "la tarjeta del tope dice hasta cuánto le alcanza" },
   { id: "PC-40", fuente: "nuevo", texto: "cambia mi pie a UF 1.200", lee: { intencion: "corrige", datos: [{ clave: "pie", valor: 1200, unidad: "uf" }], corrige: ["pie"] }, espera: { accion: "codigo", si: [{ re: /1\.200/, por: "no dice el pie nuevo" }] } },
-  { id: "PC-41", fuente: "nuevo", texto: "¿con qué datos míos estás calculando?", lee: PREGUNTA("¿Con qué datos míos calculas?"), espera: { accion: ["codigo", "modelo"] } },
+  { id: "PC-41", fuente: "nuevo", texto: "¿con qué datos míos estás calculando?", lee: PREGUNTA("¿Con qué datos míos calculas?"),
+    // Capa pagada de la tanda 4: la duda la frenó y salió la frase fija. Lo dice el código, con lo que dio la persona.
+    espera: { accion: "codigo", si: [{ re: /Calculo con lo que me dijiste: .*UF/, por: "no dice con qué datos calcula" }] } },
   { id: "PC-42", fuente: "nuevo", texto: "muéstrame otros", lee: { intencion: "pide_ver" }, espera: { accion: ["mapa", "codigo"] } },
   { id: "PC-43", fuente: "nuevo", texto: "¿y la comparación que hicimos, cuál ganaba?", lee: PREGUNTA("¿Cuál ganaba en la comparación?"), espera: { accion: ["cmp", "modelo"], no: [{ re: /Toca el primer depto/, cat: "responde_otra", por: "empieza una comparación nueva en vez de contestar sobre la que hicieron" }] }, en: ["cmp"] },
   { id: "PC-44", fuente: "nuevo", texto: "¿qué comuna rinde más?", lee: PREGUNTA("¿Qué comuna rinde más?"), espera: { accion: ["modelo", "codigo"], sinAccion: SIN_TARJETA } },

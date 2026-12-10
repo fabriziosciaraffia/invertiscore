@@ -93,7 +93,7 @@ export interface Clasificacion {
   duda?: { texto: string; sobre: ClaveDato | null };
 }
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2" | "recomienda";
-export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos" | "conviene" | "precio_ver" | "que_cuesta" | "sin_renta";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos" | "conviene" | "precio_ver" | "que_cuesta" | "sin_renta" | "mis_datos";
 export type TemaDepto = "dividendo" | "mes" | "arriendo" | "rinde" | "ficha" | "estado" | "porque";
 
 // ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
@@ -160,6 +160,8 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   if (T_COMISION.test(t) && !otro) out.push("comision");
   // «¿Por qué necesitas el sueldo, para qué lo usas?» pide el porqué y va a la duda con lo demás que pregunte (P21).
   if (T_SIN_RENTA.test(t) && !/\b(por ?que|para que)\b/.test(t) && !(e.perfil.renta as { valor?: number } | undefined)?.valor && !e.tope) out.push("sin_renta");
+  // «¿Con qué datos míos estás calculando?» (tanda 4, capa pagada: la duda lo frenó y salió la frase fija): lo dice el código, con lo que dio.
+  if (/\b(que|cuales) datos (mios|tienes|tuyos|mis)|\bcon que (datos|numeros|cifras)\b|\bque (sabes|tienes) de mi\b|\bmis datos\b/.test(t) && (e.perfil.renta?.valor != null || e.perfil.pie?.valor != null)) out.push("mis_datos");
   if (T_FIRMA.test(t) && (/firm/.test(t) || (e.mirando.firmados?.length ?? 0) > 0)) out.push("despues_firma");
   if (T_VACANCIA.test(t)) out.push("vacancia");
   if (T_CUENTA.test(t)) out.push("cuenta");
