@@ -147,7 +147,8 @@ function correrDepto(c: CasoDepto): Resultado {
     // El saludo primero (como cuando abre el informe), y la pregunta.
     const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: d, motor }).estado;
     const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: d, motor });
-    const resp = armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => AL_MODELO, puntoMuertoS: 40 });
+    // Dentro del depto la duda no es una parte de la decisión: la ruta la contesta aparte (r.duda) y su texto es la respuesta escrita.
+    const resp = armarRespuesta({ estado: r.estado, decision: r.duda ? { ...r.decision, partes: [{ p: "depto", d: { texto: AL_MODELO } }, ...r.decision.partes] } : r.decision, duda: () => AL_MODELO, puntoMuertoS: 40 });
     // La tarjeta de la simulación trae su texto («Lo calculé con el mismo motor del informe…») y sus filas: también es respuesta escrita.
     const burbujas = resp.mensajes.flatMap((m) => m.tipo === "texto" ? [(m as { texto: string }).texto]
       : m.tipo === "simulacion" ? [`[${(m as { titulo: string }).titulo}] ${(m as { filas: Array<{ k: string; antes: string; despues: string }> }).filas.map((f) => `${f.k} ${f.antes} → ${f.despues}`).join(" · ")} ${(m as { texto?: string }).texto ?? ""}`.trim()] : []);

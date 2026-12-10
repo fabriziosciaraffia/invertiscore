@@ -132,6 +132,10 @@ export const CASOS_DEPTO: CasoDepto[] = [
   C("DD-22c", "resultado", "por qué le pones esa nota?", PORQUE),
   // Con el informe en AJUSTA SUPUESTOS (con administración), «¿por qué dice comprar?» contestaba el porqué de AJUSTA sin decir que no dice COMPRAR.
   C("DD-24", "resultado", "por qué dice comprar?", { via: "codigo", si: [{ re: /No dice COMPRAR: dice AJUSTA SUPUESTOS/, por: "no aclara que el informe no dice COMPRAR" }] }, { en: ["informe_admin"] }),
+  // Capa pagada de la tanda 4: «¿el barrio es seguro?» contestaba los seguros del crédito, y «¿me conviene arrendarlo amoblado?», si
+  // conviene comprarlo. El informe de renta larga no calcula ni el barrio ni el amoblado: van al modelo, que dice que no lo sabe.
+  C("DD-25", "resultado", "¿el barrio es seguro?", { via: "modelo", no: [{ re: /seguros del crédito|desgravamen/, por: "contesta los seguros del crédito" }] }),
+  C("DD-26", "resultado", "¿me conviene arrendarlo amoblado?", { via: "modelo", no: [{ re: /^Para el largo plazo|^Sí, |^No, /, por: "contesta si conviene comprarlo" }] }),
   C("DD-23a", "resultado", "que pasa con mas pie?", MAS_PIE),
   C("DD-23b", "resultado", "y si pongo más pie?", MAS_PIE),
   C("DD-23c", "resultado", "con 30 % de pie cómo queda?", MAS_PIE),

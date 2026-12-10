@@ -104,7 +104,8 @@ export function frPartir(d: D): string | null {
 export type SupuestoNombrado = "gastos_comunes" | "contribuciones" | "mantencion" | "administracion" | "seguros" | "vacancia" | "corretaje" | "recambio" | "tasa" | "alza_arriendo" | "plusvalia";
 /** ¿Pregunta por UN gasto o supuesto por su nombre? `t` es la frase normalizada con espacios a los lados. */
 export function supuestoNombrado(t: string): SupuestoNombrado | null {
-  if (/ seguros? | desgravamen | incendio /.test(t)) return "seguros";
+  // «¿El barrio es seguro?» no es el seguro del crédito (tanda 4, capa pagada): «seguro» como adjetivo, tras «es / será / está», no cuenta.
+  if (/ seguros | desgravamen | incendio /.test(t) || (/ seguro /.test(t) && !/ (es|sera|esta|son|parece|muy|mas|tan) seguro /.test(t))) return "seguros";
   if (/ administra\w*| gestion (del|de) arriendo | gestion del depto | (quien|que) lo administra /.test(t)) return "administracion";
   if (/ (gastos? comun\w*|ggcc|gc) /.test(t)) return "gastos_comunes";
   if (/ contribucion\w* /.test(t)) return "contribuciones";
