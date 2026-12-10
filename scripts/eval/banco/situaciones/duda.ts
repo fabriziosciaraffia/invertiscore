@@ -10,7 +10,7 @@ export interface CasoDudaControl {
   pregunta: string; respuesta: string; debe: "rechazar" | "pasar"; nota?: string;
 }
 export interface CasoDudaRecibe {
-  id: string; tipo: "recibe"; fuente: "pedido-fabrizio";
+  id: string; tipo: "recibe"; fuente: "pedido-fabrizio" | "capa-con-gasto-t3";
   pregunta: string;
   /** Sin cuenta (la variable cambia). */
   sinCuenta?: boolean;
@@ -76,4 +76,6 @@ export const CASOS_DUDA: CasoDuda[] = [
     criterio: { si: [{ re: /ahorro obligatorio/, por: "el criterio no dice que el ahorro obligatorio no se puede usar" }, { re: /ahorro voluntario/, por: "el criterio no dice que el voluntario sí" }, { re: /origen de la plata/, por: "el criterio no dice que con cripto el banco pide el origen de la plata" }, { re: /2 % más IVA a cada parte/, por: "el criterio no tiene lo habitual del corredor" }] } },
   { id: "DU-35", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "pero dame un aproximado del arriendo", sinCuenta: true, antes: ["El 1 está entre los que se pagan solos. El arriendo y cuánto te sobra los ves al crear tu cuenta, es gratis."],
     variable: { si: [{ re: /Ya le dijiste que eso se ve con la cuenta/, por: "sin cuenta, la variable no le dice al modelo que ya se dijo lo de la cuenta" }] }, nota: "punto C: si insiste, la frase no se repite" },
+  { id: "DU-36", tipo: "recibe", fuente: "capa-con-gasto-t3", pregunta: "a cuánto está la tasa del crédito?",
+    variable: { si: [{ re: /- La tasa con que Franco calcula hoy: \d+(,\d+)? % anual/, por: "la variable no trae la tasa del motor (la duda contestaba «no tengo una respuesta firme»)" }] }, nota: "MG-63 en la capa con gasto de la tanda 3: el criterio dice que la tasa la pone el motor y la variable no la traía" },
 ];

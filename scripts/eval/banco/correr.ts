@@ -179,7 +179,7 @@ function correrDuda(c: CasoDuda, ctx: Ctx): Resultado {
     if (c.debe === "pasar" && pedidos.length) F.push({ cat: "falta_lo_esperado", detalle: `los controles la frenan: ${pedidos.join(" / ")}` });
   } else {
     const p = pasos(ctx, !c.sinCuenta).find((x) => x.clave === "tipoRenta")!;
-    const variable = variableDuda({ e: p.e, despues: "", pregunta: c.pregunta, antes: c.antes ?? [], uf: ctx.uf });
+    const variable = variableDuda({ e: p.e, despues: "", pregunta: c.pregunta, antes: c.antes ?? [], uf: ctx.uf, tasaPct: ctx.tasaPct });
     mostrado = `variable: «${variable.replace(/\n/g, " ⏎ ").slice(0, 600)}»`;
     for (const [donde, txt, ch] of [["la variable", variable, c.variable], ["el criterio", CRITERIO_MD, c.criterio]] as const) {
       for (const x of ch?.si ?? []) if (!x.re.test(txt)) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `${donde} no lleva ${x.re}` });

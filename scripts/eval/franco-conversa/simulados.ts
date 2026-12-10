@@ -129,7 +129,7 @@ async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: Esta
   } } };
   try {
     const res = await contestarDuda({ cliente: cliente as never, md: CRITERIO_MD, pregunta: parteDuda.pregunta, plazoMs: 30_000,
-      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, antes: ultimoFranco, escrito: p.ev.tipo === "dice" ? p.ev.texto : undefined }) });
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, tasaPct: p.ctx.tasaPct, antes: ultimoFranco, escrito: p.ev.tipo === "dice" ? p.ev.texto : undefined }) });
     const frase = fraseDeEntendido(res.entendido, perfilSabido(p.estado));
     if (frase) {
       const r2 = decidir(p.estado, { tipo: "dice", texto: frase }, { ...p.ctx, ficha: null });

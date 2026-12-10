@@ -89,7 +89,7 @@ async function main() {
     const parte = d.decision.partes.find((x): x is Extract<typeof x, { p: "duda" }> => x.p === "duda");
     if (!parte) return;
     const res = await contestarDuda({ cliente: envuelto(`duda:${c.id}`, 2) as never, md: CRITERIO_MD, pregunta: parte.pregunta, plazoMs: 45_000,
-      variable: variableDuda({ e: d.estado, despues: despuesDeLaDuda(d.decision.partes, d.estado.turno), pregunta: parte.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, antes: [], escrito: c.texto, comparacion: s.comparacionAlModelo }) });
+      variable: variableDuda({ e: d.estado, despues: despuesDeLaDuda(d.decision.partes, d.estado.turno), pregunta: parte.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, tasaPct: ctx.tasaPct, antes: [], escrito: c.texto, comparacion: s.comparacionAlModelo }) });
     const r = await llamar({ cliente, corrida, etiqueta: `juez:${c.id}`, params: {
       model: MODELO_JUEZ, max_tokens: 1200, thinking: { type: "between_tools" }, output_config: { format: { type: "json_schema", schema: ESQUEMA } },
       system: RUBRICA,

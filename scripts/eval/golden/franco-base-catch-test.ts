@@ -1146,7 +1146,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const r13d = decidir({ ...estadoInicial(), modo: "libre" }, { tipo: "dice", texto: "ya, y UF 450 son como cuanto en pesos?" }, ctx);
       if (!r13d.estado.ufDichas?.includes(450)) F("§13 · las UF que Franco dijo no quedan en el estado para «¿y eso en pesos?»");
       if (!/- La UF de hoy: \$[\d.]+ \(para pasar UF a pesos, se multiplica por ella\)\./.test(variableDuda({ e: e13, despues: "", pregunta: "x", uf: UF }))) F("§13 · la duda no recibe la UF de hoy");
-      if (!/variableDuda\(\{.*, uf: ctx\.uf(?:, antes: francoDe\(b\.franco\))?(?:, escrito: ev\.tipo === "dice" \? ev\.texto : undefined)?(?:, comparacion)? \}\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/variableDuda\(\{.*, uf: p\.ctx\.uf(?:, antes: ultimoFranco)?(?:, escrito: p\.ev\.tipo === "dice" \? p\.ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§13 · la ruta o el simulador no le pasan la UF de hoy a la duda");
+      // Acta (tanda 3, 10-dic-2026): la ruta y el simulador pasan también la tasa del motor (tasaPct) entre la UF y lo de antes; el guard
+      // la admite en ese lugar y sigue exigiendo la UF.
+      if (!/variableDuda\(\{.*, uf: ctx\.uf(?:, tasaPct: ctx\.tasaPct)?(?:, antes: francoDe\(b\.franco\))?(?:, escrito: ev\.tipo === "dice" \? ev\.texto : undefined)?(?:, comparacion)? \}\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/variableDuda\(\{.*, uf: p\.ctx\.uf(?:, tasaPct: p\.ctx\.tasaPct)?(?:, antes: ultimoFranco)?(?:, escrito: p\.ev\.tipo === "dice" \? p\.ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§13 · la ruta o el simulador no le pasan la UF de hoy a la duda");
     }
     // 14 · EL CONTEO CERCA DE UN METRO ES EL DEL MAPA (05-dic-2026; rondas 4 y 5: «cerca de Tobalaba convienen 4» con 3 en el mapa y
     // «convienen 12» con 0). Con tope, preguntar por una zona decía los que convienen sin tope. Barrido: lugares × topes × dormitorios.

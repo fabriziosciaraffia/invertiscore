@@ -93,7 +93,7 @@ export function fraseDeEntendido(x: Entendido | null | undefined, sabe: Partial<
 export const perfilSabido = (e: EstadoConversacion) => ({ renta: e.perfil.renta?.valor, pie: e.perfil.pie?.valor, edad: e.perfil.edad?.valor, deudas: e.perfil.deudas?.valor, tipoRenta: e.perfil.tipoRenta?.valor });
 
 /** Lo que el modelo necesita saber de esta conversación: lo que ya sabe Franco (sin nada de la cuenta) y lo que dice después. */
-export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; antes?: readonly string[]; escrito?: string; comparacion?: string | null }): string {
+export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; tasaPct?: number; antes?: readonly string[]; escrito?: string; comparacion?: string | null }): string {
   const e = p.e, v = (k: string) => e.perfil[k as keyof typeof e.perfil]?.valor;
   const sabe: string[] = [];
   if (v("renta") != null) sabe.push(`- Recibe al mes, líquido: $${miles(Number(v("renta")))}.`);
@@ -119,6 +119,9 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
     const g = GASTOS_COMPRA[CAMINO_DE_HOY];
     sabe.push(`- Los gastos de la compra en un usado: ${pctTexto(CAMINOS[CAMINO_DE_HOY].gastosPct)} % del precio, que son los trámites (${pctTexto(g.tramitesPct)} %) más la comisión de Franco con IVA (${pctTexto(g.comisionPct)} %). Es la cifra de la regla del pie. Los trámites solos van entre 1,1 % y 1,6 % del precio: ese rango no va junto a los gastos totales.`);
   }
+  // La tasa del motor (capa con gasto de la tanda 3, MG-63): el criterio dice que la tasa la pone el motor y la variable no la traía, así
+  // que «¿a cuánto está la tasa?» recibía «no tengo una respuesta firme». La cifra es la del motor, no una predicción.
+  if (p.tasaPct && p.tasaPct > 0 && /tasa|inter[eé]s|dividendo/i.test(p.pregunta)) sabe.push(`- La tasa con que Franco calcula hoy: ${pctTexto(p.tasaPct)} % anual; cada depto se prueba también con un punto más. La tasa final la fija el banco de cada persona.`);
   if (/contribuc|aval[uú]o|aval[uú]/i.test(p.pregunta)) sabe.push(`- Contribuciones: los primeros $${millonesTexto(PARAMETROS_CONTRIBUCIONES.EXENCION_GENERAL)} millones de avalúo fiscal no pagan (exención habitacional del SII, vigente el ${VIGENCIA_CONTRIBUCIONES}).`);
   if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
   if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
