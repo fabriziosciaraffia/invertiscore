@@ -132,7 +132,10 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
     if (c.invertir) c.invertir = { n };
     if (c.sobreTres && "n" in c.sobreTres) c.sobreTres = { n };
   }
-  if (f.intencion === "quiere_invertir" && !c.invertir) c.invertir = n != null ? { n } : {};
+  // «Quiero invertir en Ñuñoa» (capa con gasto del banco, tanda 2, MG-60): el lector real lo lee quiere_invertir, pero sin un depto y con un
+  // lugar (sin depto abierto ni una propuesta pendiente) es invertir en una zona: ver el mapa ahí, no «¿de cuál depto?».
+  const enZona = n == null && !!c.lugar && !e.mirando.deptoAbierto && e.preguntaAbierta?.tipo !== "propuesta";
+  if (f.intencion === "quiere_invertir" && !c.invertir && !enZona) c.invertir = n != null ? { n } : {};
   if (n != null && !c.sobreDepto && !c.invertir && !c.porQue && !(c.sobreTres && "criterio" in c.sobreTres)) c.sobreTres = { n };
 
   // SÍ, NO, DESPEDIDA: lo que hace la frase, si no viene con una pregunta (la pregunta se contesta primero y la propuesta sigue abierta).
