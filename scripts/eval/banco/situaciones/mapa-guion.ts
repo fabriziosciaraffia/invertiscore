@@ -86,4 +86,6 @@ export const CASOS_MAPA_GUION: CasoMapa[] = [
   { id: "MG-57", fuente: "pedido-fabrizio", texto: "¿Cuánto vale un crédito?", lee: PREGUNTA("¿Cuánto vale un crédito?"), espera: { accion: "tema:tema_precio_ver", si: [{ re: /\$9\.990/, por: "no da el precio de un crédito" }] } },
   { id: "MG-58", fuente: "variante", variante_de: "MG-30", texto: "cuanto cuesta un analisis", lee: PREGUNTA("cuanto cuesta un analisis"), espera: { accion: "tema:tema_precio_ver", si: [{ re: /\$9\.990/, por: "no da el precio de un crédito" }] } },
   { id: "MG-59", fuente: "variante", variante_de: "MG-30", texto: "y cuánto sale ver un informe?", lee: PREGUNTA("y cuánto sale ver un informe?"), espera: { accion: "tema:tema_precio_ver", si: [{ re: /1 crédito/ }] } },
+  // La capa con gasto (tanda 2): el lector REAL lee «Quiero invertir en Ñuñoa» como quiere_invertir (con el lugar), no pide_ver; Franco preguntaba de cuál depto.
+  { id: "MG-60", fuente: "variante", variante_de: "MG-09", texto: "Quiero invertir en Ñuñoa", lee: { ...PIDE_VER("Ñuñoa"), intencion: "quiere_invertir" }, espera: { accion: "mapa", lugar: "Ñuñoa" }, nota: "la lectura que hizo el lector real en la capa con gasto" },
 ];
