@@ -8,6 +8,7 @@
 // Nació por MG-54 y MG-56: la página mostraba MG-56 con OTROS 3 deptos (los que elegía Franco) y MG-54 con los de la persona, así que
 // parecían contradecirse; lo que sí estaba mal era la razón de MG-54 («el mejor puntaje de los que quedaban») y que no diera el porcentaje.
 // ─────────────────────────────────────────────────────────────────────────────
+import { arriendoDicho } from "../../../src/lib/explorar/comparar-mapa";
 import { cifrasDe, type Falla } from "./caso";
 
 /** Un depto del escenario, con cómo lo nombra una respuesta y sus cifras. */
@@ -97,7 +98,7 @@ export function revisar(esc: Escenario): { fallas: Falla[]; afirma: Afirmacion[]
     const ok = new Set<string>();
     for (const d of esc.datos) {
       ok.add(`UF ${miles(d.precio)}`);
-      if (d.arriendo != null) ok.add(`$${miles(d.arriendo)}`);
+      if (d.arriendo != null) ok.add(`$${miles(arriendoDicho(d.arriendo))}`); // a miles, como lo dice Franco (tanda 3)
       if (d.flujo != null) ok.add(`$${miles(d.flujo)}`);
       if (d.rinde != null) ok.add(`${pct1(d.rinde)} %`);
       if (d.m2 != null) {

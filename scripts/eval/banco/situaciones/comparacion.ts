@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // SITUACIÓN «COMPARACIÓN ABIERTA»: la persona abrió la comparación en el mapa (con el guion pendiente detrás) y pregunta. Los deptos son
 // fijos, del banco, no de la noche: el ejemplo de Fabrizio (UF 3.691 de 58 m² contra UF 3.201 de 30 m²) y un tercero para la de tres.
-//   A · Metro Ñuble        · 2 dorm · 58 m² · UF 3.691 · arriendo $806.200 ($13.900 por m²; UF 64 por m²) · rinde 6,3 % · −$95.000
+//   A · Metro Ñuble        · 2 dorm · 58 m² · UF 3.691 · arriendo $806.200, dicho $806.000 ($13.900 por m²; UF 64 por m²) · rinde 6,3 % · −$95.000
 //   B · Metro Irarrázaval  · 1 dorm · 30 m² · UF 3.201 · arriendo $603.000 ($20.100 por m²; UF 107 por m²) · rinde 5,4 % · −$180.000
 //   C · Metro Santa Isabel · 1 dorm · 41 m² · UF 2.650 · arriendo $520.000 ($12.700 por m²; UF 65 por m²) · rinde 5,9 % · −$120.000
 // Cada caso dice en qué comparación corre: la de dos (A y B), la de tres, en renta corta o con pie 30 %.
@@ -97,7 +97,7 @@ export const CASOS_COMPARACION: CasoCmp[] = [
   { id: "CP-35", fuente: "nuevo", en: ["dos"], texto: "por qué el de 3691 es más caro?", lee: PREG("por qué el de 3691 es más caro?"), espera: { accion: "cmp", si: [{ re: /58 m²/, por: "no dice que es más grande (58 m²)" }] } },
 
   // ── Un depto por su nombre ──
-  { id: "CP-36", fuente: "nuevo", en: ["dos"], texto: "cuanto se arrienda el de ñuble", lee: PREG("cuanto se arrienda el de ñuble"), espera: { accion: "cmp", si: [{ re: /\$806\.200/ }] } },
+  { id: "CP-36", fuente: "nuevo", en: ["dos"], texto: "cuanto se arrienda el de ñuble", lee: PREG("cuanto se arrienda el de ñuble"), espera: { accion: "cmp", si: [{ re: /\$806\.000/ }] }, nota: "tanda 3 (punto D): el arriendo a miles, como en la tarjeta (antes pedía $806.200)" },
   { id: "CP-37", fuente: "nuevo", en: ["dos"], texto: "cuánto pongo al mes en el de irarrázaval?", lee: PREG("cuánto pongo al mes en el de irarrázaval?"), espera: { accion: "cmp", si: [{ re: /\$180\.000/ }] } },
   { id: "CP-38", fuente: "franco_turnos", en: ["dos"], texto: "¿Y el de Irarrázaval qué tal es?", lee: PREG("¿Y el de Irarrázaval qué tal es?"), espera: { accion: "cmp", si: [{ re: /UF 3\.201/ }] }, nota: "como «¿Y el de Inés de Suárez qué tal es?»" },
 

@@ -13,13 +13,13 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { execSync } from "node:child_process";
-import { decidir, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
+import { decidir, dividendoDe, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { buscarLugar } from "../../../src/lib/franco-conversa/base/zona";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { ctxBanco } from "./universo";
 import { fichaDe, turno, type Pantalla, type SalidaTurno } from "./turno";
-import { GRAVES, juzgar, NOMBRE_CATEGORIA, textoAntes, type Antes, type Caso, type Categoria, type Falla } from "./caso";
+import { cifrasDe, GRAVES, juzgar, NOMBRE_CATEGORIA, textoAntes, type Antes, type Caso, type Categoria, type Falla } from "./caso";
 import { CASOS_MAPA_GUION, type CasoMapa } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION, COL_A, COL_B, COL_C, type CasoCmp, type Variante } from "./situaciones/comparacion";
 import { familia } from "./caso";
@@ -61,11 +61,16 @@ interface Corrida { donde: string; salida: SalidaTurno; fallas: Falla[]; esc?: E
 const milesB = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Los deptos de sus 3 como los nombra una respuesta («el 2», «el de UF 2.700») y sus cifras (tanda 2: el chequeo de coherencia). */
-function datosMapa(ids: readonly string[], ctx: Ctx, plazo: number): DatoDepto[] {
+function datosMapa(ids: readonly string[], ctx: Ctx, plazo: number, e?: EstadoConversacion): DatoDepto[] {
   return ids.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c).map((c, i) => {
     const cap = capRate(c, ctx.uf);
-    return { id: `el ${i + 1}`, refs: new RegExp(`\\bel ${i + 1}\\b|\\bel de UF ${escRe(milesB(c.precioUF))}\\b`), rinde: cap == null ? null : cap * 100, flujo: (c.flujo as Record<number, number | null>)[plazo] ?? null, precio: c.precioUF, m2: c.m2 ?? null, arriendo: c.arriendo ?? null, extra: Object.values(c.flujo).filter((f): f is number => f != null).map((f) => `${milesB(f)}`) };
+    return { id: `el ${i + 1}`, refs: new RegExp(`\\bel ${i + 1}\\b|\\bel de UF ${escRe(milesB(c.precioUF))}\\b`), rinde: cap == null ? null : cap * 100, flujo: (c.flujo as Record<number, number | null>)[plazo] ?? null, precio: c.precioUF, m2: c.m2 ?? null, arriendo: c.arriendo ?? null, extra: [...Object.values(c.flujo).filter((f): f is number => f != null).map((f) => `${milesB(f)}`), ...(e ? dividendoCifras(e, ctx, c) : [])] };
   });
+}
+/** El dividendo aproximado de un depto y las cifras de su base (el pie, la tasa del día): las dice Franco sin cuenta (tanda 3, punto C). */
+function dividendoCifras(e: EstadoConversacion, ctx: Ctx, c: Candidato): string[] {
+  const d = dividendoDe(e, ctx, c);
+  return [`$${milesB(d.clp)}`, ...cifrasDe(d.base)];
 }
 function datosCmp(cols: readonly DeptoCmpMapa[]): DatoDepto[] {
   return cols.map((c) => ({ id: `el de ${c.nombre}`, refs: new RegExp(`\\bel de ${escRe(c.nombre)}\\b|\\bel de UF ${escRe(milesB(c.precioUF))}\\b`), rinde: c.rindePct, flujo: c.flujo, precio: c.precioUF, m2: c.m2 ?? null, arriendo: c.arriendo }));
@@ -102,7 +107,7 @@ function correrMapa(c: CasoMapa, ctx: Ctx): Resultado {
         const s = turno(est, ev, ctx, { ficha: c.lee ? fichaDe(c.lee) : null });
         const donde = `${p.clave}${cuenta ? "" : " · sin cuenta"}${tres ? " · con sus 3" : ""}`;
         const ids = s.estado.mirando.tres.length ? s.estado.mirando.tres : est.mirando.tres;
-        const esc: Escenario = { clave: `mapa|${ids.join(",")}`, datos: datosMapa(ids, ctx, s.estado.tope?.plazo ?? 30), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: SOBRE_DEPTOS(s.partes) };
+        const esc: Escenario = { clave: `mapa|${ids.join(",")}`, datos: datosMapa(ids, ctx, s.estado.tope?.plazo ?? 30, s.estado), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: SOBRE_DEPTOS(s.partes) };
         const colsTres = c.espera.cifrasComoCmp && ids.length ? colsDeTres(ids, ctx, s.estado.tope?.plazo ?? 30) : undefined;
         corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: true, opcionesGuion, cuenta, antes: est, colsTres, plazo: s.estado.tope?.plazo ?? 30 }), esc });
         const s0 = turno(est, ev, ctx, { ficha: null });
