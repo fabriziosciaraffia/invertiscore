@@ -1,4 +1,29 @@
 {
- "commit": "be520541",
- "rojos": {}
+ "commit": "ac3f400a",
+ "rojos": {
+  "MG-38": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "PC-18": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "PC-30": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "PC-31": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "PC-32": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "PC-44": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ]
+ }
 }

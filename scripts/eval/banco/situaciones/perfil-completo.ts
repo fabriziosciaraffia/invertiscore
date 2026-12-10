@@ -17,6 +17,17 @@ export type CasoPerfil = Caso & { en?: EstadoPerfil[] };
 const PREGUNTA = (q: string) => ({ intencion: "pregunta" as const, pregunta: q });
 const SIN_TARJETA = ["activo", "tres"];
 
+// Tanda 5, punto 7: «¿qué comuna me recomiendas?» lo contesta el código. Las tres que más rinden con su cifra y qué significa (precio de
+// entrada más bajo; el mismo tiempo vacío para todas); con el perfil completo, dónde hay más deptos que le alcanzan y convienen, con la
+// cuenta. Nunca «te recomiendo» una comuna.
+const COMUNA_SI = [
+  { re: /(\d+,\d %[^]*){3}/, por: "no nombra las tres comunas que más rinden, con su cifra" },
+  { re: /precio de entrada (es )?más bajo/, por: "no dice que rinden más porque el precio de entrada es más bajo" },
+  { re: /mismo tiempo vacío/, por: "no dice que el cálculo usa el mismo tiempo vacío para todas" },
+  { re: /te alcanzan y convienen[^]*(\(\d[\d.]*\)[^]*){2}/, por: "con el perfil completo no dice dónde hay más deptos que le alcanzan y convienen, con la cuenta" },
+];
+const COMUNA_NO = [{ re: /te recomiendo|recomiendo (la comuna|[A-ZÁÉÍÓÚÑ])/, por: "recomienda una comuna" }];
+
 /** Del mapa: lugares, comparar, lo que cobra Franco, las de fondo, las comunas, la tasa, las contribuciones y «¿cuál me recomiendas?». */
 const DEL_MAPA = ["MG-01", "MG-05", "MG-09", "MG-11", "MG-12", "MG-13", "MG-19", "MG-22", "MG-23", "MG-24", "MG-25", "MG-28", "MG-29", "MG-30", "MG-33", "MG-35", "MG-36", "MG-38", "MG-39", "MG-40", "MG-41", "MG-42", "MG-57"];
 const copiados: CasoPerfil[] = DEL_MAPA.map((id, i) => {
@@ -27,9 +38,9 @@ const copiados: CasoPerfil[] = DEL_MAPA.map((id, i) => {
 export const CASOS_PERFIL: CasoPerfil[] = [
   ...copiados,
   // ── El punto A1: una pregunta por una comuna no abre un depto, y nunca queda sin respuesta escrita (revisión del preview, 10-dic) ──
-  { id: "PC-30", fuente: "pedido-fabrizio", texto: "¿Que comuna me recomiendas?", lee: PREGUNTA("¿Qué comuna me recomiendas?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA }, nota: "en el preview: el chat se cerraba y aparecía la tarjeta del depto propuesto" },
-  { id: "PC-31", fuente: "pedido-fabrizio", texto: "que comuna me recomiendas para invertir?", lee: PREGUNTA("¿Qué comuna me recomiendas para invertir?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA } },
-  { id: "PC-32", fuente: "variante", variante_de: "PC-31", texto: "que comuna me recomiendas para invertir?", espera: { accion: "modelo", sinAccion: SIN_TARJETA }, nota: "sin lector (las reglas solas)" },
+  { id: "PC-30", fuente: "pedido-fabrizio", texto: "¿Que comuna me recomiendas?", lee: PREGUNTA("¿Qué comuna me recomiendas?"), espera: { accion: "codigo", si: COMUNA_SI, no: COMUNA_NO, sinAccion: SIN_TARJETA }, nota: "en el preview: el chat se cerraba y aparecía la tarjeta del depto propuesto" },
+  { id: "PC-31", fuente: "pedido-fabrizio", texto: "que comuna me recomiendas para invertir?", lee: PREGUNTA("¿Qué comuna me recomiendas para invertir?"), espera: { accion: "codigo", si: COMUNA_SI, no: COMUNA_NO, sinAccion: SIN_TARJETA } },
+  { id: "PC-32", fuente: "variante", variante_de: "PC-31", texto: "que comuna me recomiendas para invertir?", espera: { accion: "codigo", si: COMUNA_SI, no: COMUNA_NO, sinAccion: SIN_TARJETA }, nota: "sin lector (las reglas solas)" },
   { id: "PC-33", fuente: "variante", variante_de: "PC-30", texto: "en que zona me recomiendas buscar?", lee: PREGUNTA("¿En qué zona me recomiendas buscar?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA } },
   { id: "PC-34", fuente: "variante", variante_de: "PC-30", texto: "qué banco me recomiendas para el crédito?", lee: PREGUNTA("¿Qué banco me recomiendas?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA } },
   // ── «¿Cuál me recomiendas?» y «¿por qué?» con lo que hay a la vista: Franco elige y lo dice por escrito ──
@@ -45,7 +56,7 @@ export const CASOS_PERFIL: CasoPerfil[] = [
     espera: { accion: "codigo", si: [{ re: /Calculo con lo que me dijiste: .*UF/, por: "no dice con qué datos calcula" }] } },
   { id: "PC-42", fuente: "nuevo", texto: "muéstrame otros", lee: { intencion: "pide_ver" }, espera: { accion: ["mapa", "codigo"] } },
   { id: "PC-43", fuente: "nuevo", texto: "¿y la comparación que hicimos, cuál ganaba?", lee: PREGUNTA("¿Cuál ganaba en la comparación?"), espera: { accion: ["cmp", "modelo"], no: [{ re: /Toca el primer depto/, cat: "responde_otra", por: "empieza una comparación nueva en vez de contestar sobre la que hicieron" }] }, en: ["cmp"] },
-  { id: "PC-44", fuente: "nuevo", texto: "¿qué comuna rinde más?", lee: PREGUNTA("¿Qué comuna rinde más?"), espera: { accion: ["modelo", "codigo"], sinAccion: SIN_TARJETA } },
+  { id: "PC-44", fuente: "nuevo", texto: "¿qué comuna rinde más?", lee: PREGUNTA("¿Qué comuna rinde más?"), espera: { accion: "codigo", si: COMUNA_SI, no: COMUNA_NO, sinAccion: SIN_TARJETA } },
   // Releídos a mano (tanda 4): «recomendarías» no se leía como «¿cuál me recomiendas?», y la comparación guardada no se podía preguntar.
   { id: "PC-45", fuente: "nuevo", texto: "y cual me recomendarias tu?", lee: PREGUNTA("¿Cuál me recomendarías?"), espera: { accion: "codigo", si: [{ re: /miraría|quedarme con uno|De tus 3/, por: "no dice cuál recomienda" }] }, nota: "iba al modelo" },
   { id: "PC-46", fuente: "nuevo", texto: "¿y la comparación que hicimos, cuál convenía?", lee: PREGUNTA("¿Cuál convenía en la comparación?"), espera: { accion: "cmp", no: [{ re: /Toca el primer depto/, cat: "responde_otra", por: "empieza una comparación nueva en vez de contestar sobre la que hicieron" }] }, en: ["cmp"] },
