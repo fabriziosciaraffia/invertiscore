@@ -56,7 +56,7 @@ function conTres(e: EstadoConversacion): EstadoConversacion {
 
 interface Corrida { donde: string; salida: SalidaTurno; fallas: Falla[]; esc?: Escenario }
 const milesB = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
-const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\interface Corrida { donde: string; salida: SalidaTurno; fallas: Falla[] }");
+const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Los deptos de sus 3 como los nombra una respuesta («el 2», «el de UF 2.700») y sus cifras (tanda 2: el chequeo de coherencia). */
 function datosMapa(ids: readonly string[], ctx: Ctx, plazo: number): DatoDepto[] {
   return ids.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c).map((c, i) => {

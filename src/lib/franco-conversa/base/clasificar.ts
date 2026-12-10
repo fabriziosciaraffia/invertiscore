@@ -90,7 +90,7 @@ export interface Clasificacion {
   duda?: { texto: string; sobre: ClaveDato | null };
 }
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2" | "recomienda";
-export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos" | "conviene";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos" | "conviene" | "precio_ver" | "que_cuesta";
 export type TemaDepto = "dividendo" | "mes" | "arriendo" | "rinde" | "ficha" | "estado" | "porque";
 
 // ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
@@ -141,9 +141,16 @@ function opcionConOtrasPalabras(t: string, e: EstadoConversacion): Opcion | null
   const hits = e.opciones.filter((o) => PALABRAS_OPCION[o.id]?.test(t));
   return hits.length === 1 ? hits[0] : null;
 }
+// LO QUE CUESTA VER UN DEPTO (tanda 2 del banco, punto 6, decisión de Fabrizio): un dato de la página, por código con el precio vigente.
+const T_PRECIO_VER = /\b(cuanto|que precio|precio)\b.*\b(cuesta|cuestan|vale|valen|sale|salen|cobran?)\b.*\b(ver|detalle|informe|informes|analisis|credito|creditos)\b|\b(cuanto|que) (cuesta|vale|sale)n? (un|el|cada|los) (credito|analisis|informe)s?\b|precio (de|del) (un |los |cada )?(credito|analisis|informe)/;
+// «¿Cuánto cuesta?» a secas, sin depto a la vista: pregunta qué cosa.
+const T_QUE_CUESTA = /^(y )?(cuanto (cuesta|vale|sale|cobran)|que precio tiene|cual es el precio)$/;
 function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   const out: TemaGeneral[] = [];
   const otro = cobraOtro(t);
+  // «Crédito» también es el hipotecario: con el banco, la tasa o el dividendo a la vista no es el precio de ver un depto (MG-28).
+  if (T_PRECIO_VER.test(t) && !/\b(bancos?|hipotecari\w*|dividendo|tasa|notari\w*|corredor\w*|pie)\b/.test(t)) return ["precio_ver"];
+  if (T_QUE_CUESTA.test(t.replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim()) && !e.mirando.tres.length && !e.mirando.deptoAbierto) return ["que_cuesta"];
   if (T_COMISION.test(t) && !otro) out.push("comision");
   if (T_FIRMA.test(t) && (/firm/.test(t) || (e.mirando.firmados?.length ?? 0) > 0)) out.push("despues_firma");
   if (T_VACANCIA.test(t)) out.push("vacancia");

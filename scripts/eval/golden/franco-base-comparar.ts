@@ -45,7 +45,7 @@ import { CMP_CHARLA_COPY, planComparar, preguntaCmp, quietoTrasComparar, respues
 import { fuenteCifras } from "../../../src/lib/franco-conversa/comparar-mapa-servidor";
 import { bloqueCmpEnHilo, sinBloquesViejos } from "../../../src/lib/franco-conversa/memoria/hilo-comparar";
 import type { MensajeHilo } from "../../../src/lib/franco-conversa/memoria/pantalla";
-import { quienGana, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { pasosDelGuion, PEDIDOS_LUGAR } from "./franco-base-matriz";
 
 const RAIZ = join(__dirname, "..", "..", "..");
@@ -125,8 +125,12 @@ export function compararCharla(ctx: Ctx): string[] {
       if (!t2.trim() || NO_PUEDO.test(t2)) F(`§31 B · «${t}» → respuesta vacía o «no puedo»: «${t2}»`);
       return t2;
     };
+    // ⚠ ACTA (10-dic-2026, tanda 2 del banco, punto 3, decisión de Fabrizio; reemplaza a «la frase de quién gana»): si uno gana en las tres
+    // cosas —lo que dice Franco del precio, lo que rinde y lo que pones al mes— Franco lo nombra con esas razones; nunca «dice Comprar».
+    // En COLS el de Metro Ñuble gana en las tres. Los divididos los fija el banco (CP-60 a 64).
+    const GANA = /^Te conviene el de Metro Ñuble: conviene al precio publicado, rinde 5,5 % contra 4,7 % y pones \$20\.000 contra \$70\.000 al mes\.$/;
     const conv = pide("¿Cuál me conviene?");
-    if (!conv.startsWith(quienGana(COLS))) F(`§31 B · «¿Cuál me conviene?» no dice la frase de quién gana: «${conv}»`);
+    if (!GANA.test(conv) || /dice Comprar/i.test(conv)) F(`§31 B · «¿Cuál me conviene?» no nombra al que gana en las tres con sus razones: «${conv}»`);
     // ⚠ ACTA (09-dic-2026, cuarta prueba, punto 2; reemplaza al retome de la tercera): lo que se responde sobre la comparación no trae la
     // pregunta del guion ni sus botones; van las sugerencias de la comparación.
     if (conv.includes(RETOMA_GUION)) F(`§31 · punto 2 · tras contestar sobre la comparación, se mete la pregunta del guion: «${conv}»`);
@@ -139,8 +143,10 @@ export function compararCharla(ctx: Ctx): string[] {
     if (!/^El de Metro Ñuble: UF 3\.100/.test(pide("¿y el otro?"))) F(`§31 B · «el otro» no habla del otro depto`);
     if (!/rinde m[aá]s es el de Metro Ñuble/.test(pide("¿Cuál rinde más?"))) F(`§31 B · «el que rinde más» no nombra al de mayor rinde`);
     if (!/rinde m[aá]s es el de Metro Ñuble/.test(pide("¿Y el que rinde más?"))) F(`§31 B · «¿Y el que rinde más?» no se contesta`);
-    if (!/deja m[aá]s al mes es el de Metro Ñuble/.test(pide("¿Cuál deja más al mes?"))) F(`§31 B · «el que deja más al mes» no nombra al de mejor flujo`);
-    if (!pide("cual").startsWith(quienGana(COLS))) F(`§31 B · «¿cuál?» solo no dice quién gana`);
+    // ⚠ ACTA (10-dic-2026, tanda 2, punto 4): «deja» solo con el flujo positivo; en COLS los dos ponen plata.
+    const dm = pide("¿Cuál deja más al mes?");
+    if (!/^En el que pones menos al mes es el de Metro Ñuble/.test(dm) || /\bdeja\b/.test(dm)) F(`§31 B · «el que deja más al mes» no nombra al de mejor flujo, o dice «deja» con los dos poniendo plata: «${dm}»`);
+    if (!GANA.test(pide("cual"))) F(`§31 B · «¿cuál?» solo no dice quién gana`);
     // Sin una cifra (el flujo con otro pie), dice lo que sabe.
     const sinFlujo = COLS.map((c) => ({ ...c, flujo: null }));
     if (!pide("¿Cuál deja más al mes?", [A, B], sinFlujo).trim()) F(`§31 B · sin el flujo, «deja más al mes» queda sin respuesta`);
@@ -356,11 +362,14 @@ export function compararCharla(ctx: Ctx): string[] {
   if (!/if \(bloqueCmpEnHilo\(cv\.hilo, c\.ids\)\) return;\s*void cv\.enviar\(\{ tipo: "comparo" \}/.test(aseF)) F(`§31 A · la pantalla no avisa «comparo» al abrir la comparación, o lo avisa aunque sus deptos ya tengan bloque (punto 3)`);
   if (!/if \(!cv\.listo \|\| cv\.enviando\) \{ guardarCmpPendiente\(almacen\(\), p\.comparando\); return; \}/.test(aseF) || !/const c = leerCmpPendiente\(almacen\(\)\);\s*if \(!c\) return;\s*borrarCmpPendiente\(almacen\(\)\);\s*mandarCmp\(c\);/.test(aseF)) F(`§31 · punto 6 · la comparación hecha antes de la conversación no queda pendiente o no se manda`);
   if (!/pausaQuieto: !!p\.comparandoActivo/.test(aseF)) F(`§31 · punto 2 · Asesoria no pausa el reloj quieto mientras se compara`);
-  if (!/c\.tipo === "comparar"\) \{ p\.alComparar\?\.\(c\.ids\)/.test(ase)) F(`§31 C · el comando «comparar» no llega al mapa`);
+  // ⚠ ACTA (10-dic-2026, tanda 2, punto 5): el comando lleva \`agregar\` (sumar a la comparación abierta).
+  if (!/c\.tipo === "comparar"\) \{ p\.alComparar\?\.\(c\.ids, c\.agregar === true\)/.test(ase)) F(`§31 C · el comando «comparar» no llega al mapa (con «agregar»)`);
   if (!/comparando: p\.comparando/.test(ase)) F(`§31 B · Asesoria no le pasa la comparación a la conversación`);
   const exp = leer("src/app/explorar/explorar-cliente.tsx");
   if (!/comparando=\{comparandoChat\} comparandoActivo=\{eligiendoCmp \|\| verComparar\}/.test(exp) || !/alComparar=\{compararDesdeFranco\}/.test(exp) || !/tasa: filtros\.tasa \?\? null/.test(exp)) F(`§31 · el mapa no conecta la comparación con Franco (con la tasa y el modo comparar)`);
-  const desde = cuerpoDe(exp, "const compararDesdeFranco = (ids: string[]) =>");
+  const desde = cuerpoDe(exp, "const compararDesdeFranco = (ids: string[], agregar = false) =>");
+  // «Compáralo con otro» con la comparación abierta: el mapa vuelve con los mismos marcados y la franja pide otro depto (tanda 2, punto 5).
+  if (!/if \(agregar && validos\.length >= 1 && validos\.length < COMPARAR_MAPA_MAX\) \{ setArmandoCmp\(false\); setMarcados\(validos\); setVerComparar\(false\); return; \}/.test(desde)) F(`§31 C · «agregar» no deja el mapa con los marcados esperando otro depto`);
   if (!/if \(sinCuenta\) \{ pedirRegistro\("comparar", null\); return; \}/.test(desde) || !/setArmandoCmp\(true\)/.test(desde)) F(`§31 C · desde Franco, sin cuenta no pide la cuenta o sin ids no deja el mapa eligiendo`);
   return fallas;
 }

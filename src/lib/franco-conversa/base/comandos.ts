@@ -42,7 +42,8 @@ export type Comando =
   | { tipo: "activo"; id: string }
   /** COMPARAR (tercera prueba, 09-dic-2026): sin ids, el mapa pasa al modo comparar y espera el primer depto; con dos o tres, abre la
    *  comparación de esos. Sin cuenta, la pantalla pide la cuenta. */
-  | { tipo: "comparar"; ids: string[] };
+  // `agregar` (tanda 2 del banco, punto 5): con la comparación abierta, el mapa vuelve con esos marcados y espera otro depto.
+  | { tipo: "comparar"; ids: string[]; agregar?: boolean };
 
 const esNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const esTxt = (x: unknown, max = 120): x is string => typeof x === "string" && x.length > 0 && x.length <= max;
@@ -68,7 +69,7 @@ export function validarComando(x: unknown): x is Comando {
     }
     case "volver": return true;
     case "activo": return esTxt(c.id, 80);
-    case "comparar": return Array.isArray(c.ids) && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 80));
+    case "comparar": return Array.isArray(c.ids) && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 80)) && (c.agregar == null || typeof c.agregar === "boolean");
     default: return false;
   }
 }

@@ -74,7 +74,7 @@
      "tres"
     ],
     "texto": [
-     "Estos son 3 de los 15: el 1 es el que más rinde por arriendo de los 3, el 2 es de los que menos te piden al mes y el 3 es de 1 dormitorio"
+     "Estos son 3 de los 15: el 1 es el que más rinde por arriendo de los 3, el 2 es de los que más te dejan al mes y el 3 es de 1 dormitorio"
     ]
    }
   },
@@ -127,7 +127,7 @@
      "avanzar:$tres:2"
     ],
     "texto": [
-     "El 2 es de los que menos te piden al mes."
+     "El 2 es de los que más te dejan al mes."
     ],
     "nota": "Familia 1 (04-dic-2026): esa propuesta ya se hizo en la conversación; no se repite, quedan sus botones."
    }

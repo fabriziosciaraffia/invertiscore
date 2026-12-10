@@ -1138,10 +1138,13 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     ? { ids: pinesComparar.map((p) => p.avisoId), pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str", tasa: filtros.tasa ?? null }
     : null), [verComparar, pinesComparar, filtros.pie, filtros.plazo, filtros.negociar, filtros.modalidad, filtros.tasa]);
   /** Desde la conversación: sin cuenta, la hoja de la cuenta; con dos o tres ids, la comparación; sin ids, el mapa espera el primero. */
-  const compararDesdeFranco = (ids: string[]) => {
+  const compararDesdeFranco = (ids: string[], agregar = false) => {
     if (sinCuenta) { pedirRegistro("comparar", null); return; }
     const validos = Array.from(new Set(ids)).filter((id) => porId.has(id)).slice(0, COMPARAR_MAPA_MAX);
     setSel(null);
+    // «Compáralo con otro» con la comparación abierta (tanda 2 del banco, punto 5): el mapa vuelve con los mismos marcados y la franja
+    // pide tocar otro depto (lo mismo que «Agregar otro depto» de la comparación).
+    if (agregar && validos.length >= 1 && validos.length < COMPARAR_MAPA_MAX) { setArmandoCmp(false); setMarcados(validos); setVerComparar(false); return; }
     if (validos.length >= 2) { setArmandoCmp(false); setMarcados(validos); setVerComparar(true); return; }
     setMarcados([]); setVerComparar(false); setArmandoCmp(true);
   };

@@ -10,6 +10,10 @@
 
 import { CAPACIDADES } from "./sugerencias";
 import { precioTxt } from "./comandos";
+import { FLOW_PRODUCTS } from "../../flow-products";
+import { PLAN_ANALISIS_MES, PLAN_PRECIO_CLP } from "../../planes";
+import { TRES_PRECIO_CLP } from "../../tres-analisis";
+import { fmtCLP } from "../../pricing";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type D = Record<string, any>;
@@ -257,7 +261,7 @@ export const PLANTILLAS = {
   toca_ver: p(true, (d) => `Toca Ver este depto para verlo.${creditosTxt(d.creditos)}`),
   /** Lo que la tarjeta le muestra de uno de sus 3, y por qué lo eligió (punto 5): nunca «no tengo ese detalle». */
   // Dos frases (segunda pasada, ajuste 6): qué es y dónde está; y lo que se arrienda con por qué lo escogió.
-  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}${d.donde ? `, ${d.donde}` : ""}` : `${cap(d.ref)}${d.donde ? ` está ${d.donde}` : ""}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}; lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`}`),
+  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}${d.donde ? `, ${d.donde}` : ""}` : `${cap(d.ref)}${d.donde ? ` está ${d.donde}` : ""}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}${d.cmp || d.razon ? ";" : "."}` : ""}${d.cmp ? (d.arriendo != null ? ` ${d.cmp}.` : `${cap(d.cmp)}.`) : d.razon ? (d.arriendo != null ? ` lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`) : ""}`.trimEnd()),
   /** Preguntó por un número que no está entre sus 3. */
   tres_cual: p(true, (d) => `Te mostré ${d.n === 1 ? "uno" : d.n === 2 ? "dos" : "tres"}. ¿De cuál te cuento?`),
   /** «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «Volver al mapa». */
@@ -327,6 +331,9 @@ export const PLANTILLAS = {
     d.razon ? `Lo escogí porque ${d.razon}.` : "",
   ].filter(Boolean).join(" ")),
   tema_comision: p(false, () => "Si inviertes con Franco en un usado, cobro 2 % del precio. En los nuevos varía según la inmobiliaria y no lo pagas tú."),
+  // Tanda 2 del banco (punto 6): lo que cuesta ver un depto, con los precios de donde ya viven (flow-products, planes, tres-analisis).
+  tema_precio_ver: p(false, (d) => `Ver el detalle de un depto cuesta 1 crédito. Un crédito suelto vale ${fmtCLP(FLOW_PRODUCTS.single.amount)}; 3 cuestan ${fmtCLP(TRES_PRECIO_CLP)}, y el Plan Franco trae ${PLAN_ANALISIS_MES} al mes por ${fmtCLP(PLAN_PRECIO_CLP)}.${!d.cuenta ? " Al crear tu cuenta, el primero va de regalo." : typeof d.creditos === "number" ? (d.creditos > 0 ? ` Hoy te ${d.creditos === 1 ? "queda 1" : `quedan ${miles(d.creditos)}`}.` : " Hoy no te quedan: lo compras al verlo.") : ""}`),
+  tema_que_cuesta: p(false, () => "¿Qué quieres saber: cuánto cuesta ver el detalle de un depto, o cuánto cuestan los deptos de una zona?"),
   tema_despues_firma: p(false, () => "Después de firmar, confirmo el depto con quien vende, te propongo la oferta, coordino la visita y te acompaño hasta la escritura. Todo lo ves en Mis deptos."),
   // Lo que el motor supone (verificado en el código, 05-dic-2026: `respuestasDeAviso` no fija la vacancia y `buildLtrPayload` pone 5 %;
   // `calcFlujoDesglose` cobra los gastos comunes solo en esos días). Antes decía «un mes vacío al año», que no era cierto.
