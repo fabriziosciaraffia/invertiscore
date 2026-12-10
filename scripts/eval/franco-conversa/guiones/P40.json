@@ -43,7 +43,8 @@
     ],
     "modelo": false,
     "texto": [
-     "El dividendo del 1 sería de unos $",
+     "El 1 cuesta UF ",
+     "y el dividendo sería de unos $",
      "entre los que se pagan solos: el arriendo cubre el dividendo y los gastos",
      "El arriendo y cuánto te sobra los ves al crear tu cuenta"
     ],
@@ -51,7 +52,8 @@
      "cuenta:ver:$tres:1",
      "ver:$tres:1",
      "avanzar:$tres:1"
-    ]
+    ],
+    "nota": "Tanda 3 (10-dic-2026, punto C de Fabrizio): sin cuenta, lo público va junto, el precio y el dividendo en una frase."
    }
   }
  ]

@@ -73,6 +73,8 @@ export interface EstadoConversacion {
   propuestas: Partial<Record<Peldano, "abierta" | "si" | "no">>;
   /** Dijo que no a dar sus datos («Prefiero mirar primero»): no se le vuelven a pedir hasta que los pida. */
   noAlDato: boolean;
+  /** Los datos que dijo que no dará todavía (tanda 3, punto D de Fabrizio): aunque después dé otro, ese no se vuelve a pedir hasta que lo dé. */
+  noDara?: ClaveDato[];
   afinarOfrecido: boolean;
   avisoOfrecido: null | "abierta" | "si" | "no";
   alternativasPropuestas: string[];

@@ -8,6 +8,7 @@
 // Lo fija el tier FRANCO-BASE.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { arriendoDicho } from "../../explorar/comparar-mapa";
 import { CAPACIDADES } from "./sugerencias";
 import { precioTxt } from "./comandos";
 import { FLOW_PRODUCTS } from "../../flow-products";
@@ -189,7 +190,6 @@ export const PLANTILLAS = {
   // Las opciones son del último mensaje y de su depto (05-dic-2026): tras una respuesta sobre otra cosa, la línea que vuelve a ese depto.
   /** «¿Por qué el 2?» después de mirar otra zona (ronda 12): vuelve a los 3 que había mostrado y lo explica. */
   vuelve_tres: p(false, (d) => `Vuelvo a los 3 ${d.donde}.`),
-  retomar_depto: p(true, (d) => (d.otraVez ? `Cuando quieras, seguimos con ${d.ref}.` : `¿Seguimos con ${d.ref}?`)),
   // Dos zonas lado a lado (05-dic-2026, punto 4): las cifras del código y la pregunta de cuál muestra.
   compara_zonas: p(false, (d) => {
     const zs = (d.zonas ?? []) as Array<{ donde: string; convienen: number; alcanzan: number | null; precio: number | null; rinde: number | null }>;
@@ -213,7 +213,7 @@ export const PLANTILLAS = {
   ofrecer_afinar: p(true, () => "¿Buscas algo en particular?", () => "¿Buscas algo en especial?"),
   ofrecer_filtros: p(true, () => "¿Filtro por otra cosa?"),
   filtro_mas_adelante: p(false, (d) => `Por ${d.que} todavía no puedo filtrar: ese detalle lo reviso cuando avanzas con un depto. Ahí leo su publicación completa y te lo confirmo.`),
-  donde_mapa: p(true, () => "Mueve el mapa a la zona que quieras y te digo cuántos te alcanzan ahí.", () => "Lleva el mapa a la zona que te guste y te digo cuántos te alcanzan."),
+  donde_mapa: p(true, (d) => `Mueve el mapa a la zona que quieras y te digo cuántos ${d.sinTope ? "convienen" : "te alcanzan"} ahí.`, (d) => `Lleva el mapa a la zona que te guste y te digo cuántos ${d.sinTope ? "convienen" : "te alcanzan"}.`),
   pedir_estacion: p(true, () => "¿Cerca de qué estación?"),
 
   // ── Lo que no hay ──
@@ -239,7 +239,7 @@ export const PLANTILLAS = {
   retoma_guion: p(true, (d) => `Sigamos con lo de antes. ${preguntaSola(GUION_TEXTO[d.clave as keyof typeof GUION_TEXTO])}`),
   retomar_corto: p(true, () => "¿Con cuál seguimos?", () => "¿Cómo seguimos?"),
   // No repetir el mismo texto en turnos seguidos (decidir › noRepetir): lo reconoce en una línea.
-  ya_dicho: p(true, (d) => (d.pideCuenta && d.solo ? "Lo que sí te digo: está entre los que se pagan solos, el arriendo cubre el dividendo y los gastos. El número exacto es de cada depto: lo ves al crear tu cuenta, es gratis y el primero va de regalo." : d.pideCuenta ? "Ese número no te lo puedo dar sin cuenta: es de cada depto y se calcula con sus datos. Al crear tu cuenta lo ves, es gratis y el primero va de regalo." : d.conPaso ? "Eso es lo que tengo por ahora; si buscas otro dato, dime cuál." : "Eso es lo que tengo por ahora. ¿Qué dato te falta? Dímelo y te lo busco.")),
+  ya_dicho: p(true, (d) => (d.pideCuenta && d.solo ? "Ese número es de cada depto y no te lo doy acá. Lo que sí te digo: está entre los que se pagan solos, el arriendo cubre el dividendo y los gastos." : d.pideCuenta ? "Ese número es de cada depto y no te lo doy acá: se calcula con sus datos." : d.conPaso ? "Eso es lo que tengo por ahora; si buscas otro dato, dime cuál." : "Eso es lo que tengo por ahora. ¿Qué dato te falta? Dímelo y te lo busco.")),
 
   // ── Proponer el peldaño siguiente ──
   proponer_2: p(true, (d) => `Con eso ${alc(d.n)} ${d.donde}. ${losMuestro(d.n)}`, (d) => `${cap(alc(d.n))} ${d.donde}. ${d.n === 1 ? "¿Te lo muestro en el mapa?" : "¿Te los muestro en el mapa?"}`),
@@ -261,7 +261,7 @@ export const PLANTILLAS = {
   toca_ver: p(true, (d) => `Toca Ver este depto para verlo.${creditosTxt(d.creditos)}`),
   /** Lo que la tarjeta le muestra de uno de sus 3, y por qué lo eligió (punto 5): nunca «no tengo ese detalle». */
   // Dos frases (segunda pasada, ajuste 6): qué es y dónde está; y lo que se arrienda con por qué lo escogió.
-  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}${d.donde ? `, ${d.donde}` : ""}` : `${cap(d.ref)}${d.donde ? ` está ${d.donde}` : ""}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(d.arriendo)}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}${d.cmp || d.razon ? ";" : "."}` : ""}${d.cmp ? (d.arriendo != null ? ` ${d.cmp}.` : `${cap(d.cmp)}.`) : d.razon ? (d.arriendo != null ? ` lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`) : ""}`.trimEnd()),
+  tres_detalle: p(true, (d) => `${d.lead ? `${d.lead}${d.donde ? `, ${d.donde}` : ""}` : `${cap(d.ref)}${d.donde ? ` está ${d.donde}` : ""}`}: ${d.tipologia}${d.m2 ? ` de ${miles(d.m2)} m²` : ""}, a UF ${miles(d.precio)}. ${d.arriendo != null ? `Se arrienda en unos $${miles(arriendoDicho(Number(d.arriendo)))}${d.flujo != null ? ` y ${d.flujo >= 0 ? `te deja $${miles(d.flujo)} al mes` : `pones $${miles(-d.flujo)} al mes`}` : ""}${d.cmp || d.razon ? ";" : "."}` : ""}${d.cmp ? (d.arriendo != null ? ` ${d.cmp}.` : `${cap(d.cmp)}.`) : d.razon ? (d.arriendo != null ? ` lo escogí porque ${d.razon}.` : `Lo escogí porque ${d.razon}.`) : ""}`.trimEnd()),
   /** Preguntó por un número que no está entre sus 3. */
   tres_cual: p(true, (d) => `Te mostré ${d.n === 1 ? "uno" : d.n === 2 ? "dos" : "tres"}. ¿De cuál te cuento?`),
   /** «Muéstrame todo», «saca la zona» (punto 4): lo mismo que «Volver al mapa». */
@@ -320,9 +320,11 @@ export const PLANTILLAS = {
    *  tasa del día), lo que le queda al mes SOLO si ya lo ve en la tarjeta, y el estado (lo revisa al invertir). */
   depto_datos: p(false, (d) => [
     d.ficha ? `${cap(d.ref)} es ${d.ficha}.` : "",
+    // Sin cuenta, lo público va junto (tanda 3, punto C de Fabrizio): el precio y el dividendo en una frase.
+    d.dividendo && d.precioUF ? `${cap(d.ref)} cuesta UF ${miles(Number(d.precioUF))} y el dividendo sería de unos $${miles(d.dividendo)} al mes, aproximado: ${d.base}.` :
     d.dividendo ? `El dividendo${d.ficha ? "" : ` ${String(d.ref).replace(/^el /, "del ")}`} sería de unos $${miles(d.dividendo)} al mes, aproximado: ${d.base}.` : "",
     d.flujo != null ? (d.flujo >= 0 ? `Te deja unos $${miles(d.flujo)} al mes a favor: el arriendo paga el dividendo y los gastos, y te sobra eso.` : `Pones unos $${miles(-d.flujo)} al mes de tu bolsillo: el arriendo no alcanza para el dividendo y los gastos.`) : "",
-    d.arriendo ? `El arriendo estimado es de unos $${miles(d.arriendo)} al mes.` : "",
+    d.arriendo ? `El arriendo estimado es de unos $${miles(arriendoDicho(Number(d.arriendo)))} al mes.` : "",
     d.rinde != null ? `${d.ficha || d.dividendo || d.arriendo ? "Rinde" : `${cap(d.ref)} rinde`} ${pct(d.rinde)} al año por arriendo, antes de gastos.` : "",
     d.solo ? `${d.ficha || d.dividendo ? "Está" : `${cap(d.ref)} está`} entre los que se pagan solos: el arriendo cubre el dividendo y los gastos.` : "",
     d.solo ? (d.flujoCuenta === "arriendo" ? "El arriendo y cuánto te sobra los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y cuánto te sobra los ves al crear tu cuenta, es gratis." : "Cuánto te sobra lo ves al crear tu cuenta, es gratis.") :

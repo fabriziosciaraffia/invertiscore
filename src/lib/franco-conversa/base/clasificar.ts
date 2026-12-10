@@ -166,7 +166,7 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
 const TD_DIVIDENDO = /\bdividendo/;
 const TD_MES = /\b(queda|quedaria|sale|saldria|cuesta|costaria|pago|pagaria|pagar|pondria|pongo|poner|deja|dejaria|pide|pediria)\b.*\b(al mes|mensual\w*)\b|de mi bolsillo|aporte mensual|\bflujo\b|\bcubre\b.*\bdividendo\b|\bdividendo\b.*\bcubre\b|\bse paga solo\b|\b(?:sale|salir|saldria|pongo|poner|pondria) plata\b|\bqueda plata\b/;
 // «¿Y el arriendo cuánto saldría?», «¿cuánto se arrienda?» (clientes simulados, ronda 4): el arriendo de un depto, con la cuenta.
-const TD_ARRIENDO = /\barriendo\b.*\b(cuanto|sale|saldria|daria|seria)\b|\b(cuanto|en cuanto) (se )?(arrienda|arrendaria)\b|cuanto (me )?(da|daria) de arriendo|cuanto arriendo|arriendo (saca|da|daria|genera)|cuanto (es|seria|sale|saldria) (el|su) arriendo/;
+const TD_ARRIENDO = /\barriendo\b.*\b(cuanto|sale|saldria|daria|seria)\b|\b(cuanto|en cuanto) (se )?(arrienda|arrendaria)\b|cuanto (me )?(da|daria) de arriendo|cuanto arriendo|arriendo (saca|da|daria|genera)|cuanto (es|seria|sale|saldria) (el|su) arriendo|\b(aproximado|aprox|mas o menos)\b.*\barriendo\b|\barriendo\b.*\b(aproximado|aprox|mas o menos)\b/;
 // «¿Cuánto rinde el 1?», «¿qué rentabilidad tiene?», «¿y el cap rate?»: lo que rinde ese depto, en bruto.
 const TD_RINDE = /\bcuanto rinde\b|\bque rinde\b|\brentabilidad\b|\bcap ?rate\b|\bretorno\b/;
 const TD_FICHA = /cuantos metros|\bm2\b|metros cuadrados|\btamano\b|que tan grande|cuantos dorm\w*|cuantas piezas|\bcomo es\b/;

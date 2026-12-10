@@ -1,6 +1,6 @@
 {
  "id": "R13a",
- "titulo": "Retomar el depto después de las dudas (ronda 12, preaprobado y callado): «¿Seguimos con el 1?», después «Cuando quieras, seguimos con el 1.», y a la tercera quedan sus botones sin volver a decirlo",
+ "titulo": "Después de las dudas, los botones del depto no quedan (tanda 3, 10-dic-2026; antes: ronda 12, «¿Seguimos con el 1?» y «Cuando quieras, seguimos con el 1.»): la respuesta va sola",
  "turnos": [
   {
    "hace": {
@@ -44,12 +44,13 @@
    },
    "espera": {
     "partes": [
-     "duda",
+     "duda"
+    ],
+    "no": [
      "retomar_depto"
     ],
-    "texto": [
-     "¿Seguimos con el 1?"
-    ]
+    "opciones": [],
+    "nota": "Tanda 3 (10-dic-2026, puntos A2 y A3 de Fabrizio): los botones de un depto salen solo en la respuesta que habla de él, y la respuesta va sola: ni «¿Seguimos con el 1?» ni «Cuando quieras, seguimos con el 1.»."
    }
   },
   {
@@ -58,12 +59,12 @@
    },
    "espera": {
     "partes": [
-     "duda",
+     "duda"
+    ],
+    "no": [
      "retomar_depto"
     ],
-    "texto": [
-     "Cuando quieras, seguimos con el 1."
-    ]
+    "opciones": []
    }
   },
   {
@@ -77,10 +78,7 @@
     "no": [
      "retomar_depto"
     ],
-    "opciones": [
-     "ver:$tres:1",
-     "avanzar:$tres:1"
-    ]
+    "opciones": []
    }
   }
  ]

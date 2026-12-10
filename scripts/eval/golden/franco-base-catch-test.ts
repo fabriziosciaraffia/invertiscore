@@ -208,7 +208,9 @@ export function invariantes(p: PasoCorrido): string[] {
   const d = p.decision, ps = ids(d);
   const noCalza = conteoQueNoCalza(d, p.despues.turno);
   if (noCalza) f.push(`el conteo no es el del mapa: ${noCalza}`);
-  if (!d.nada && !(terminaConPaso(d.partes[d.partes.length - 1]) || d.opciones.length > 0 || d.campo != null)) f.push(`termina sin paso: ${ps.join(" + ")}`);
+  // ⚠ ACTA (10-dic-2026, tanda 3): las sugerencias también son un paso acá, como ya lo eran en la regla de abajo (acta del 06-dic): sin
+  // ellas, la respuesta que va sola (vara estricta) no tenía cómo cerrar el turno.
+  if (!d.nada && !(terminaConPaso(d.partes[d.partes.length - 1]) || d.opciones.length > 0 || d.campo != null || (d.sugerencias?.length ?? 0) > 0)) f.push(`termina sin paso: ${ps.join(" + ")}`);
   if (d.nada && d.partes.length) f.push("«nada» con partes");
   const PIDE: Record<string, string> = { pedir_renta: "renta", pedir_pie: "pie", pedir_edad: "edad", pedir_deudas: "deudas", pedir_deudas_monto: "deudas", pedir_tipo_renta: "tipoRenta" };
   for (const x of ps) {
@@ -232,7 +234,10 @@ export function invariantes(p: PasoCorrido): string[] {
   // ⚠ ACTA (10-dic-2026, decisión 1 de Fabrizio del 09-dic: LA RESPUESTA VA SOLA; reemplaza la retoma tras la duda del 03-dic): a mitad del
   // guion, la respuesta del modelo va sola y el paso es el botón «Seguir con las preguntas», con la pregunta abierta detrás.
   const conSeguir = d.opciones.length === 1 && d.opciones[0].id === OPC_SEGUIR_GUION.id && p.despues.preguntaAbierta?.tipo === "dato";
-  if (ultimo === "duda" && !yaPropuesta && !conSeguir) f.push("la duda cierra el turno (falta el paso del estado)");
+  // ⚠ ACTA (10-dic-2026, tanda 3, puntos A2 y A3 de Fabrizio): fuera del guion la duda va sola, también con un depto pendiente; el paso son
+  // las sugerencias (líneas que se tocan). Antes cerraba con «¿Seguimos con el 1?» o con «Toca cualquier punto del mapa…».
+  const conSugerencias = (d.sugerencias?.length ?? 0) > 0 && p.despues.modo !== "guion";
+  if (ultimo === "duda" && !yaPropuesta && !conSeguir && !conSugerencias) f.push("la duda cierra el turno (falta el paso del estado)");
   if (ultimo === "duda" && ps.some((x) => ["guion", "guion_corto", "reencauce", "retoma_guion"].includes(x))) f.push("tras la duda vuelve la pregunta del guion en el mismo turno");
   // Tras una duda, solo las opciones o una pregunta corta (detalle 1 del 03-dic-2026): nunca un mensaje anterior entero de nuevo.
   if (ps[0] === "duda" && !ps.includes("reencauce")) {
@@ -1351,7 +1356,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const eV = base({ cuenta: false, mirando: { ...estadoInicial().mirando, deptoAbierto: dE.id, tarjetasAbiertas: [dE.id] } });
       const v1 = decidir(eV, { tipo: "dice", texto: "y cuanto es el arriendo de este depto?" }, ctx);
       const v2 = decidir(v1.estado, { tipo: "dice", texto: "y cuanto es el arriendo de este depto?" }, ctx);
-      if (!ps(v2).includes("ya_dicho") || !/sin cuenta/.test(txt(v2))) F(`§17 · insistir por el arriendo sin cuenta recibe un «ya dicho» que no dice por qué («${txt(v2)}»)`);
+      // ⚠ ACTA (10-dic-2026, tanda 3, punto C de Fabrizio): «si la persona insiste, no repite la frase». El «ya dicho» dice por qué (es de
+      // cada depto) sin volver a nombrar la cuenta, y el botón «Crear mi cuenta» queda. Antes se exigía «sin cuenta» en el texto.
+      if (!ps(v2).includes("ya_dicho") || !/de cada depto/.test(txt(v2)) || /sin cuenta|crear tu cuenta/.test(txt(v2))) F(`§17 · insistir por el arriendo sin cuenta: el «ya dicho» no dice por qué, o repite la frase de la cuenta («${txt(v2)}»)`);
+      else if (!v2.decision.opciones.some((o) => /^cuenta/.test(o.id))) F(`§17 · insistir por el arriendo sin cuenta deja sin el botón de la cuenta (${v2.decision.opciones.map((o) => o.id).join(", ")})`);
       // 17w · «¿y en Maipú?» con la ficha viendo una pregunta lo contesta el código (ronda 8, fuera).
       const fW = "bueno, y en ñuñoa?";
       const eW = base({});
@@ -1426,7 +1434,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!rTres.estado.mirando.tres.length || !rUno.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id))) F(`§18 · el escenario de 18a ya no muestra los 3 y un depto con sus puertas (${ps(rTres).join("+")} / ${ps(rUno).join("+")}): cambia los pasos`);
       else {
         if (!ps(rPesos).includes("tema_pesos")) F(`§18 · la frase de prueba de 18a ya no contesta pesos (${ps(rPesos).join("+")}): cambia la frase`);
-        else if (rPesos.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id)) && !ps(rPesos).includes("retomar_depto")) F(`§18 · tras «UF 200 en pesos» quedan los botones del depto sin una línea que lo nombre (${ps(rPesos).join("+")})`);
+        // ⚠ ACTA (10-dic-2026, tanda 3, punto A2): los botones del depto salen solo en la respuesta que habla de él. Antes quedaban con la
+        // línea «¿Seguimos con el 1?» (retomar_depto, retirada).
+        else if (rPesos.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id))) F(`§18 · tras «UF 200 en pesos» quedan los botones del depto (${ps(rPesos).join("+")})`);
+        else if (/[Ss]eguimos con/.test(textoDecision(rPesos.decision, rPesos.estado.turno))) F("§18 · tras «UF 200 en pesos» cierra con «seguimos con…»");
         if (rProv.estado.mirando.lugar?.nombre !== "Providencia" || rProv.estado.mirando.tres.length) F(`§18 · al cambiar de zona, la vista de los 3 no se cierra (lugar ${rProv.estado.mirando.lugar?.nombre}, tres ${rProv.estado.mirando.tres.length})`);
         const idProv = rProv.decision.opciones.map((o) => o.id).find((id) => OPCION_DE_DEPTO.test(id))?.replace(OPCION_DE_DEPTO, "");
         if (idProv && !enLugar(U.find((c) => c.id === idProv)!, rProv.estado.mirando.lugar!)) F(`§18 · tras cambiar a Providencia quedan los botones de un depto de otra zona (${idProv})`);
@@ -1960,12 +1971,16 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         if (/as-sug[^{]*\{[^}]*border-radius/.test(css)) F("§25 · la sugerencia va como píldora (con borde redondeado)");
         const sugD = sugerenciasDe({ estado: "zona_tope", vecina: null, hayRecomendado: false, preguntadas: [] });
         if (sugD.some((s) => s.includes("{vecina}") || s === "¿Cuál me recomiendas?")) F("§25 · sin vecina o sin a quién recomendar, la sugerencia sale igual");
-        // Dos sugerencias del depto seguidas: «¿Seguimos con…?» no se repite tal cual (preview del 06-dic-2026).
+        // Dos sugerencias del depto seguidas (preview del 06-dic-2026). ⚠ ACTA (10-dic-2026, tanda 3, puntos A2 y A3): ninguna de las dos
+        // respuestas deja los botones del depto ni cierra con «seguimos con…» (antes se pedía que «¿Seguimos con…?» no se repitiera tal cual).
         {
           const rr = recorrer([...RUTAS[3].pasos, "¿Qué pasa después de firmar?", "¿Cuánto cobra Franco?"]);
-          const [t1, t2] = rr.slice(-2).map((x) => x.decision.partes.filter((y) => y.p === "retomar_depto").map((y) => textoDe(y, x.estado.turno)).join(""));
-          if (t1 && t1 === t2) F(`§25 · dos sugerencias del depto seguidas repiten «${t1}» tal cual`);
-          if (!t1 && !t2) F("§25 · el recorrido de dos sugerencias del depto ya no retoma el depto (el chequeo de la repetición no mide)");
+          const antes = rr[rr.length - 3];
+          if (!antes?.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id))) F("§25 · el recorrido de dos sugerencias del depto ya no parte con los botones del depto (el chequeo no mide)");
+          for (const x of rr.slice(-2)) {
+            if (x.decision.opciones.some((o) => OPCION_DE_DEPTO.test(o.id))) F(`§25 · tras una sugerencia que no habla del depto quedan sus botones (${x.decision.partes.map((y) => y.p).join("+")})`);
+            if (/[Ss]eguimos con/.test(textoDecision(x.decision, x.estado.turno))) F("§25 · una sugerencia del depto cierra con «seguimos con…»");
+          }
         }
         // «No» a «¿Te muestro dónde te alcanzan en todo el mapa?» (sin pregunta abierta, con sus botones): no repite el mensaje, cierra con
         // una salida y quedan las sugerencias de sin pie (preview del 06-dic-2026).
@@ -1982,9 +1997,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         // Bajo una pregunta de Franco sin puertas no salen (ningún guion de hoy lo ejercita: fixture sobre la función pura, con su control).
         const ez = recorrer(RUTAS[0].pasos).pop()!.estado;
         const bCtl = new TurnoB(); bCtl.di("ya_dicho");
-        const bPreg = new TurnoB(); bPreg.di("retomar_depto", { ref: "el 2" });
+        const bPreg = new TurnoB(); bPreg.di("dos_puertas");
         if (!sugerenciasDelTurno(ez, bCtl, ctx).lista.length) F("§25 · el control del fixture (zona con tope, sin pregunta) no trae sugerencias: el fixture no mide");
-        else if (sugerenciasDelTurno(ez, bPreg, ctx).lista.length) F("§25 · las sugerencias salen bajo una pregunta de Franco («¿Seguimos con el 2?»)");
+        else if (sugerenciasDelTurno(ez, bPreg, ctx).lista.length) F("§25 · las sugerencias salen bajo una pregunta de Franco («¿Quieres verlo primero, o invertir en este con Franco?»)");
       }
       // 24 · EL DEPTO SIN LO QUE YA ESTÁ EN PANTALLA (06-dic-2026, encargo de Fabrizio, punto 3): mirando Ñuñoa no se dice «el 1, en Ñuñoa»,
       //      ni «cerca del metro Irarrázaval» mirando Irarrázaval. En la función y en cada turno de cada guion que habla de un depto.

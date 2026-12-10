@@ -76,7 +76,7 @@ export class B {
 }
 /** Las partes que preguntan lo que le falta a Franco para responder: de cuál depto habla. */
 const ACLARA = new Set<string>(["tres_cual", "cual_depto"]);
-const PASO = new Set<string>(["cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "retomar_depto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
+const PASO = new Set<string>(["cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -545,9 +545,10 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
     abrir(e, b, null, [...OPC_DONDE_ALCANZA, ...(filtro ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [])]);
     return;
   }
-  if (!e.noAlDato && !tiene(e, "renta")) { pedir(e, b, "renta"); return; }
-  if (!e.noAlDato && !tiene(e, "pie")) { pedir(e, b, "pie"); return; }
-  b.di("donde_mapa"); abrir(e, b, null, OPC_SALIDA);
+  if (!e.noAlDato && !tiene(e, "renta") && !noLoDara(e, "renta")) { pedir(e, b, "renta"); return; }
+  if (!e.noAlDato && !tiene(e, "pie") && !noLoDara(e, "pie")) { pedir(e, b, "pie"); return; }
+  // Sin tope no hay «cuántos te alcanzan» (tanda 3, punto D: el pie solo, con la renta que no dará todavía): cuántos convienen.
+  b.di("donde_mapa", { sinTope: !e.tope }); abrir(e, b, null, OPC_SALIDA);
 }
 /** ¿La decisión termina con un paso? Opciones, un campo, o el último mensaje es un paso (una pregunta o una instrucción). */
 const terminaEnPaso = (b: B) => b.opciones.length > 0 || b.campo != null || (b.partes.length > 0 && b.partes[b.partes.length - 1].p !== "duda" && PASO.has(b.partes[b.partes.length - 1].p));
@@ -613,6 +614,8 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
     if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { sinPie(e, b, ctx); return; }
     // Tras una duda va solo la pregunta (clientes simulados, 04-dic-2026): la conversación que parte con una duda recibía la respuesta y
     // además la introducción entera, 132 caracteres después de la duda.
+    // La renta que dijo que no daría todavía no se vuelve a pedir aunque dé el pie (tanda 3, punto D): el mapa queda libre.
+    if (noLoDara(e, "renta")) { abrir(e, b, null); return; }
     if (!tiene(e, "renta")) { if (!tiene(e, "pie") && !b.partes.some((x) => x.p === "duda")) b.di("intro_dos_datos"); pedir(e, b, "renta"); return; }
     if (pedirCompra(e, b)) return;
     pedir(e, b, "pie");
@@ -741,11 +744,14 @@ function pieMinimo(e: EstadoConversacion, ctx: Ctx): { uf: number; n: number; do
 // ── El guion de quien toca «Empezar» ─────────────────────────────────────────
 function siguienteGuion(e: EstadoConversacion): ClaveDato | null {
   for (const k of ORDEN_GUION) {
+    if (noLoDara(e, k)) continue;
     if ((k === "renta2" || k === "tipoRenta2") && valorDe(e, "compra") !== "dos") continue;
     if (!tiene(e, k)) return k;
   }
   return null;
 }
+/** Un dato que dijo que no dará todavía y que no ha dado (tanda 3, punto D). */
+const noLoDara = (e: EstadoConversacion, k: ClaveDato) => !tiene(e, k) && (e.noDara ?? []).includes(k);
 function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
   if (b.tienePaso()) return;
   const k = siguienteGuion(e);
@@ -773,7 +779,8 @@ function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "di
   const fueraDeTurno = pk && pk in delTurno && delTurno[pk as keyof typeof delTurno] == null
     ? (["renta", "pie", "edad", "deudas"] as const).filter((k) => delTurno[k] != null && !(c.corrige ?? []).includes(k)) : [];
   // Dar la renta o el pie después de «Solo quiero mirar» es pedirlo (06-dic-2026): Franco sigue con lo que falta.
-  if (d && (d.renta != null || d.pieUF != null)) e.noAlDato = false;
+  // Salvo el pie solo, si la renta es la que dijo que no daría todavía (tanda 3, punto D): sigue mirando sin que se la pidan.
+  if (d && (d.renta != null || (d.pieUF != null && !noLoDara(e, "renta")))) e.noAlDato = false;
   const acuses: Array<[IdPlantilla, Record<string, unknown>?]> = [];
   // Todas las correcciones del turno en un solo acuse (ronda 7, 05-dic-2026: «ella gana 1,2 no 1,5. yo gano 2» cambiaba las dos rentas y
   // Franco decía solo la suya; la persona volvía a preguntar por la de ella).
@@ -926,6 +933,7 @@ function siNo(e: EstadoConversacion, b: B, ctx: Ctx, si: boolean) {
   if (pa.tipo === "afinar") { abrir(e, b, null); if (si) pasoLibre(e, b, ctx, false); else pasoLibre(e, b, ctx, false); return; }
   if (pa.tipo === "dato" && !si) {
     e.noAlDato = true;
+    e.noDara = Array.from(new Set([...(e.noDara ?? []), pa.clave]));
     e.modo = "libre"; // ronda 12 (dice-no): fuera del guion salen las sugerencias; sin ellas, el turno quedaba sin nada que tocar
     // EL NO AL ESTIMADO (06-dic-2026, decisión de Fabrizio, ronda 13 cambia-tema): con el estimado no le alcanza nada en la zona y no quiere
     // dar la edad o las deudas para confirmarlo: «Dónde me alcanza», una vez, con lo que ya dijo. Lo fija el tier FRANCO-BASE §28.
@@ -1475,11 +1483,14 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     // dejaba «¿Cómo seguimos?» bajo botones ya contestados. Con datos nuevos sigue el paso.
     if (!pa && e.opciones.length > 0 && !huboDatos) { b.di("retomar_corto"); abrir(e, b, null, e.opciones); return; }
     if (pa) { retomar(e, b, ctx, pa); if (terminaEnPaso(b)) return; }
-    if (e.infoSeguidas >= 2) { puntoMuerto(e, b, ctx, false); if (terminaEnPaso(b)) return; }
+    // Tras una duda, la respuesta va sola (vara estricta; tanda 3: «¿y el banco?» después del notario traía «Si me pides uno, yo miraría el 3»).
+    if (e.infoSeguidas >= 2 && !b.partes.some((x) => x.p === "duda")) { puntoMuerto(e, b, ctx, false); if (terminaEnPaso(b)) return; }
   }
   // NUNCA SOLO LA PREGUNTA (prioridad cero del recorrido, 09-dic-2026): una frase que el código no atendió no se contesta repitiendo la
   // pregunta del guion como si nada; Franco dice que no la entendió (o qué sabe hacer, si era un pedido) y la pregunta sigue.
   if (e.modo === "guion" && !b.partes.length && !huboDatos) b.di("no_entendi", { pide: PIDE_EN_FRASE.test(normal(texto)) });
+  // Fuera del guion, una duda va sola (vara estricta, tanda 3): «¿cuánto cobra un notario?» no trae detrás «Mueve el mapa a la zona…».
+  if (e.modo !== "guion" && b.partes.some((x) => x.p === "duda") && !huboDatos && !pideAlgo && !cambioTope) return;
   if (e.modo === "guion") pasoGuion(e, b, ctx); else pasoLibre(e, b, ctx, cambioTope);
 }
 
@@ -1590,6 +1601,10 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
   const t = new Set<TemaDepto>(s.temas.length ? s.temas : ["ficha"]);
   // «¿Cuánto tendría que poner al mes?» sin cuenta (clientes simulados, ronda 4): el dividendo aproximado sí se dice; lo que queda, con la cuenta.
   if (t.has("mes") && !e.cuenta) t.add("dividendo");
+  // Sin cuenta, lo que pide la cuenta (el arriendo, lo que rinde) va con lo público: el precio y el dividendo (tanda 3, punto C de
+  // Fabrizio, 10-dic-2026: «nada del depto» que pida la cuenta, pero sí si se paga solo, el precio y el dividendo).
+  const publico = !e.cuenta && (t.has("arriendo") || t.has("rinde")) && !t.has("ficha");
+  if (publico) t.add("dividendo");
   const plazo = e.tope?.plazo ?? 30;
   const ref = e.mirando.tres.includes(c.id) ? refTres(cs, c.id, e.mirando.lugar) : nombreDistinto(c, e.mirando.lugar);
   const div = t.has("dividendo") ? dividendoDe(e, ctx, c) : null;
@@ -1598,7 +1613,7 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
   b.di("depto_datos", {
     ref,
     ficha: t.has("ficha") ? `de ${PLANTILLA_TIPO(c.dormitorios)}${c.m2 ? ` y ${miles(c.m2)} m²` : ""}, a UF ${miles(c.precioUF)}${dondeQueda(c, e.mirando.lugar, ref) ? `, ${dondeQueda(c, e.mirando.lugar, ref)}` : ""}` : null,
-    dividendo: div?.clp ?? null, base: div?.base ?? null,
+    dividendo: div?.clp ?? null, base: div?.base ?? null, precioUF: publico ? c.precioUF : null,
     flujo: t.has("mes") && e.cuenta && f != null ? f : null,
     arriendo: t.has("arriendo") && e.cuenta && c.arriendo ? c.arriendo : null,
     rinde: t.has("rinde") && e.cuenta && capRate(c, ctx.uf) != null ? Math.round(capRate(c, ctx.uf)! * 1000) / 10 : null,
@@ -1751,30 +1766,24 @@ function cerrarTresSiCambioLaVista(e: EstadoConversacion, e0: EstadoConversacion
   e.mirando.tres = []; e.mirando.porQue = {};
 }
 /** Las partes que hablan de un depto: las únicas que pueden llevar debajo los botones de ese depto. */
-const HABLA_DEL_DEPTO = new Set<string>(["retomar_depto", "dos_puertas", "recomienda", "proponer_4", "pocos", "elige_tu", "ofrece_invertir", "proponer_5", "explica_tres", "explica_tres_antes", "tres", "tres_ya", "tres_cual", "tres_detalle", "depto_datos", "el_mas_barato", "explica_uno", "toca_ver", "puerta_datos", "puerta_propuesta", "tras_firma", "cerro_cuenta", "avanzar_usado", "listo_mis_deptos", "hoja_cuenta", "ya_dicho", "consentimiento", "unidades"]);
+const HABLA_DEL_DEPTO = new Set<string>(["dos_puertas", "recomienda", "proponer_4", "pocos", "elige_tu", "ofrece_invertir", "proponer_5", "explica_tres", "explica_tres_antes", "tres", "tres_ya", "tres_cual", "tres_detalle", "depto_datos", "el_mas_barato", "explica_uno", "toca_ver", "puerta_datos", "puerta_propuesta", "tras_firma", "cerro_cuenta", "avanzar_usado", "listo_mis_deptos", "hoja_cuenta", "ya_dicho", "consentimiento", "unidades"]);
 /** Un botón de un depto: verlo, invertir, la cuenta para verlo o para firmarlo. */
 export const OPCION_DE_DEPTO = /^(?:ver|avanzar):|^cuenta:(?:ver|firma):/;
-/** LAS OPCIONES SON DEL ÚLTIMO MENSAJE Y DE SU DEPTO: si el mensaje no habla de ese depto («UF 200 en pesos», comparar comunas), sus
- *  botones no van solos. Pasaba al retomar la propuesta después de una duda o de un tema. Si el depto sigue en lo que mira, el mensaje
- *  termina nombrándolo («¿Seguimos con el 1?», el paso que pide R8); si ya no está (cambió de zona), los botones salen y la propuesta se
- *  cierra. */
-function opcionesDelMensaje(e: EstadoConversacion, b: B, ctx: Ctx, antes: readonly string[] = []): void {
+/** LAS OPCIONES SON DEL ÚLTIMO MENSAJE Y DE SU DEPTO: si el mensaje no habla de ese depto («UF 200 en pesos», el notario, la tasa), sus
+ *  botones no van. Salen solo en la respuesta que habla de ese depto (tanda 3, punto A2, decisión de Fabrizio del 10-dic-2026); antes, si el
+ *  depto seguía a la vista, el mensaje terminaba con «¿Seguimos con el 1?» o «Cuando quieras, seguimos con el 1.» y los botones quedaban:
+ *  era la vara estricta rota (la respuesta va sola, también con un depto pendiente; punto A3).
+ *  La propuesta se cierra: si quedara abierta, la pregunta siguiente la retomaría con otra recomendación. Lo fija el tier FRANCO-BASE §18. */
+function opcionesDelMensaje(e: EstadoConversacion, b: B): void {
   // «Te alcanza 1» habla de ese uno.
   const deUno = (x: Parte) => x.p.startsWith("mostrar") && (x as { d?: { n?: unknown } }).d?.n === 1;
   if (!b.opciones.some((o) => OPCION_DE_DEPTO.test(o.id)) || b.partes.some((x) => HABLA_DEL_DEPTO.has(x.p) || deUno(x))) return;
-  const id = b.opciones.map((o) => o.id.replace(OPCION_DE_DEPTO, "")).find((x) => ctx.universo.some((c) => c.id === x));
-  const sigue = !!id && (e.mirando.tres.includes(id) || e.mirando.deptoAbierto === id || verZona(e, ctx).mostrados.some((c) => c.id === id));
-  if (id && sigue) {
-    // Dicho tal cual en el turno anterior, va en su otra versión (preview del 06-dic-2026: dos sugerencias del depto seguidas daban
-    // «¿Seguimos con el de Estadio Nacional?» dos veces; esto corre después de noRepetir, que no lo alcanzaba a ver).
-    const d: Record<string, unknown> = { ref: refAbierto(e, ctx, id) };
-    if (antes.includes(textoDe({ p: "retomar_depto", d }, e.turno))) d.otraVez = true;
-    if (d.otraVez && antes.includes(textoDe({ p: "retomar_depto", d }, e.turno))) return;
-    b.di("retomar_depto", d);
-    return;
-  }
-  b.opciones = [];
+  b.opciones = b.opciones.filter((o) => !OPCION_DE_DEPTO.test(o.id));
   if (e.preguntaAbierta?.tipo === "propuesta" && e.preguntaAbierta.id) e.preguntaAbierta = null;
+  // A mitad del guion, la pregunta pendiente sigue abierta con su botón «Seguir con las preguntas» (sin él, la pregunta siguiente la
+  // volvía a decir en el mismo turno: «¿y el banco?» después del notario traía «Para partir: ¿es tu primera inversión?»).
+  const k = e.modo === "guion" && !e.preguntaAbierta ? siguienteGuion(e) : null;
+  if (k) { e.preguntaAbierta = { tipo: "dato", clave: k }; b.opciones = [OPC_SEGUIR_GUION]; }
 }
 
 /** EL PASO SIGUIENTE. No muta el estado de entrada. */
@@ -1862,11 +1871,12 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   cerrarTresSiCambioLaVista(e, e0, b);
   retomarGuionUnaVez(e, e0, b, ev);
   // R8 · la red: una decisión que dijo algo y no terminó con un paso recibe el respaldo (el reloj quieto sin nada que decir sigue en nada).
-  if ((b.partes.length > 0 || b.acciones.length > 0) && !terminaEnPaso(b)) respaldo(e, b, ctx);
+  // Una duda no lleva respaldo: la respuesta va sola (vara estricta, tanda 3; «¿cuánto cobra un notario?» traía «Mueve el mapa…»).
+  if ((b.partes.length > 0 || b.acciones.length > 0) && !terminaEnPaso(b) && !b.partes.some((x) => x.p === "duda")) respaldo(e, b, ctx);
   unaVez(e, e0, b, !!ctx.trasDuda);
   unConteo(b, e.turno);
   noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));
-  opcionesDelMensaje(e, b, ctx, e0.dichos ?? []);
+  opcionesDelMensaje(e, b);
   unaSolaRespuesta(e, e0, b);
   respuestaSola(e, e0, b);
   // «¿Cuál me recomiendas?» ya no es una píldora (06-dic-2026): es una sugerencia, y solo sale si Franco tiene a quién recomendar. Lo fija el

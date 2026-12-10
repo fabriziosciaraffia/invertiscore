@@ -13,7 +13,7 @@ import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
 import { capRatePct } from "@/lib/explorar/explorar";
 import { claseDePin, esNegociado, type PinNegociado } from "@/lib/explorar/capa-negociar";
 import type { PinMapa } from "@/lib/explorar/portal";
-import { COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
+import { arriendoDicho, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
 
@@ -100,7 +100,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
               <p className="ex-cmp-tipo">{[p.tipologia, `${miles(p.m2)} m²`].filter(Boolean).join(" · ")}</p>
               <dl className="ex-cmp-filas">
                 <div><dt>{K.publicado}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-explorar="comparar-precio">UF {miles(c.precioUF)}</dd></div>
-                <div><dt>{str ? K.ingreso : K.arriendo}</dt><dd>{c.arriendo != null ? `$${miles(c.arriendo)}` : "—"}</dd></div>
+                <div><dt>{str ? K.ingreso : K.arriendo}</dt><dd>{c.arriendo != null ? `$${miles(arriendoDicho(c.arriendo))}` : "—"}</dd></div>
                 <div><dt>{K.rinde}</dt><dd data-mejor={azulRinde === i ? "1" : undefined} data-explorar="comparar-rinde">{c.rindePct != null ? pct(c.rindePct) : "—"}</dd></div>
                 <div><dt>{neg ? K.pones : K.sobran}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-explorar="comparar-flujo">{c.flujo != null ? `${neg ? "−" : "+"}$${miles(c.flujo)}` : "—"}</dd></div>
                 <div><dt>{K.veredicto}</dt><dd data-explorar="comparar-veredicto" data-clase={c.clase}>{VEREDICTO[c.clase]}{c.score != null && c.clase !== "no" ? ` · ${c.score}` : ""}</dd></div>

@@ -341,7 +341,8 @@ export function compararCharla(ctx: Ctx): string[] {
   if (!/if \(res\.sinRespuesta \|\| !res\.respuesta\) return listo\(soloSinRespuesta\(r\.estado, r\.decision, parteDuda, ctx\.puntoMuertoS\)\);/.test(ruta) || /res\.respuesta \|\| DUDA_SIN_RESPUESTA/.test(ruta)) F(`§31 · punto 10 · la ruta no deja sola la respuesta sin respuesta`);
   if (!/const planC = planComparar\(ev, estado, pantalla\?\.ids \?\? null, aLaVista\);/.test(ruta)) F(`§31 · punto 8 · la ruta no le pasa a la comparación los precios de sus 3`);
   const dec = leer("src/lib/franco-conversa/base/decidir.ts");
-  if (!/opcionesDelMensaje\(e, b, ctx, e0\.dichos \?\? \[\]\);\s*unaSolaRespuesta\(e, e0, b\);/.test(dec)) F(`§31 · punto 7 · decidir no deja una sola respuesta al final del turno`);
+  // ⚠ ACTA (10-dic-2026, tanda 3): opcionesDelMensaje ya no recibe ctx ni lo dicho (no retoma el depto: quita sus botones).
+  if (!/opcionesDelMensaje\(e, b\);\s*unaSolaRespuesta\(e, e0, b\);/.test(dec)) F(`§31 · punto 7 · decidir no deja una sola respuesta al final del turno`);
   const iQuieto = ruta.indexOf("quietoTrasComparar(ev, estado, ctx.puntoMuertoS)");
   if (iQuieto < 0 || iQuieto > iLector || !/if \(quietoCmp\) return listo\(quietoCmp\);/.test(ruta)) F(`§31 · punto 2 · la ruta no calla el reloj quieto tras la comparación`);
   if (!/columnasDelServidor\(admin, p, /.test(ruta) || !/pantallaCmpValida\(b\.pantalla\)/.test(ruta)) F(`§31 · las cifras de la comparación no salen del servidor`);
