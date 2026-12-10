@@ -156,7 +156,7 @@ async function main() {
   }
 
   // Resumen por situación.
-  const md: string[] = [`# Banco · capa con gasto (tanda 2)`, ``, `Corrida «${corrida.nombre}» · gastado US$ ${gastado().toFixed(3)} de US$ ${tope}${cortado ? ` · CORTADA: ${cortado}` : ""}`, ``];
+  const md: string[] = [`# Banco · capa con gasto (${nombre})`, ``, `Corrida «${corrida.nombre}» · gastado US$ ${gastado().toFixed(3)} de US$ ${tope}${cortado ? ` · CORTADA: ${cortado}` : ""}`, ``];
   for (const sit of ["Mapa, a mitad del guion", "Comparación abierta"]) {
     const ls = lecturas.filter((x) => x.situacion === sit), ds = dudas.filter((x) => x.situacion === sit && x.juez);
     const igual = ls.filter((x) => x.simulado != null && x.simulado === x.real).length, conSim = ls.filter((x) => x.simulado != null).length;
