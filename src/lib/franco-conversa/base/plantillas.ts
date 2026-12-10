@@ -368,6 +368,18 @@ export const PLANTILLAS = {
   mapa_libre: p(true, (d) => (d.yaOfrecido ? "Listo, mira con calma." : "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices.")),
   tres_ya: p(true, () => "Son los 3 de arriba: toca uno para verlo, o pregúntame por cualquiera."),
   tema_firma_costo: p(false, () => "Firmar la orden para invertir con Franco no cuesta nada y no gasta análisis. Si compras, cobro 2 % del precio en un usado."),
+  /** «¿Qué comuna me recomiendas?» (tanda 5, punto 7): las tres que más rinden con su cifra y qué significa; con el perfil completo, dónde
+   *  hay más deptos que le alcanzan y convienen. Nunca «te recomiendo» una comuna. */
+  comuna_recomienda: p(true, (d) => {
+    const y = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+    const tres = (d.tres as Array<{ comuna: string; pct: string }> | undefined) ?? [];
+    const al = (d.alcanzan as Array<{ comuna: string; n: number }> | null | undefined) ?? null;
+    const rinde = `Las que más rinden hoy por arriendo son ${y(tres.map((x) => `${x.comuna} (${x.pct})`))}: la mediana de los deptos que convienen, al año y antes de gastos. Rinden más porque el precio de entrada es más bajo, y el cálculo usa el mismo tiempo vacío para todas las comunas.`;
+    const perfil = al == null ? "En todas hay deptos que convienen y otros que no: por eso miro depto por depto."
+      : al.length ? `Con tu perfil, donde más deptos te alcanzan y convienen es en ${y(al.map((x) => `${x.comuna} (${miles(x.n)})`))}.`
+      : "Con tu perfil, hoy no te alcanza ninguno de los que convienen.";
+    return `${rinde} ${perfil}`;
+  }),
   tema_contado: p(false, () => "Por ahora calculo con crédito hipotecario; al contado todavía no. Tomo tu monto como pie, y puedo mostrarte los que convienen hasta el precio que me digas."),
   tema_estado: p(false, () => "El estado lo veo cuando inviertes con Franco: reviso todas sus fotos y lo que dice quien lo vende, y te digo qué mirar en la visita."),
   // UF a pesos con la UF del día (decidir › montosEnPesos): las UF que nombró o las que Franco acaba de decir.

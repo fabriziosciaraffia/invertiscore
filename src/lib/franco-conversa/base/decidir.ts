@@ -27,6 +27,7 @@ import type { Ficha } from "./ficha";
 import { OPC_SEGUIR_GUION, tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma, type MotivoHojaCuenta } from "./estado";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./puertas";
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
+import { rindeComunas, type RindeComunas } from "../rinde-comunas";
 import { SUPUESTO_TEXTO } from "./supuestos";
 import { porQueCmp } from "./comparar-mapa-charla";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
@@ -42,7 +43,10 @@ export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: numb
   ficha?: Ficha | null;
   /** La segunda decisión de la ruta, con el dato que entendió la duda (ronda 12, apurado/pregunton): su respuesta va antes, así que la
    *  pregunta abierta no se trata como «recién hecha» y no se borra. */
-  trasDuda?: boolean }
+  trasDuda?: boolean;
+  /** Lo que rinde cada comuna, ya calculado (tanda 5, punto 7). Sin él se calcula sobre `universo` (en la ruta es el universo del día, el
+   *  mismo que recibe la duda); el banco pasa cifras de muestra porque su universo tiene dos comunas con mediana. */
+  rinde?: Pick<RindeComunas, "porComuna"> }
 export interface Decision {
   partes: Parte[];
   opciones: Opcion[];
@@ -78,7 +82,7 @@ export class B {
 }
 /** Las partes que preguntan lo que le falta a Franco para responder: de cuál depto habla. */
 const ACLARA = new Set<string>(["tres_cual", "cual_depto"]);
-const PASO = new Set<string>(["cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
+const PASO = new Set<string>(["comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -1382,6 +1386,8 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     abrir(e, b, { tipo: "confirmar", clave: c.confirmar.clave, valor: c.confirmar.valor }, SI_NO("Sí", "No"));
     return;
   }
+  // «¿QUÉ COMUNA ME RECOMIENDAS?» (tanda 5, punto 7): lo contesta el código, no la duda.
+  if (!pideAlgo && esComunaRecomienda(texto) && comunaRecomienda(e, b, ctx)) return;
   // Lo que Franco sabe de un depto (Familia 2): lo contesta el código con los datos de su tarjeta.
   if (c.porQueTres && porQueDeTres(e, b, ctx, c.porQueTres)) return;
   if (c.sobreDepto) { temas(b, c.temas); if (responderDepto(e, b, ctx, c.sobreDepto)) return; }
@@ -1816,6 +1822,35 @@ function opcionesDelMensaje(e: EstadoConversacion, b: B): void {
   // volvía a decir en el mismo turno: «¿y el banco?» después del notario traía «Para partir: ¿es tu primera inversión?»).
   const k = e.modo === "guion" && !e.preguntaAbierta ? siguienteGuion(e) : null;
   if (k) { e.preguntaAbierta = { tipo: "dato", clave: k }; b.opciones = [OPC_SEGUIR_GUION]; }
+}
+
+/** «¿Qué comuna me recomiendas?», «¿qué comuna rinde más?», «¿en qué comuna me conviene invertir?». No: cuánto subió (plusvalía por comuna,
+ *  apagada), «para arrendar rápido» (va a la duda) ni dos comunas nombradas (las compara compararZonas). */
+function esComunaRecomienda(texto: string): boolean {
+  const t = normal(texto);
+  return /\bcomunas?\b/.test(t) && /recomiend|recomendar|mejor para invertir|conviene mas|me conviene|rinde mas|mas rinde|mas rentable|es (la )?mejor|mejor comuna|cual comuna|que comuna/.test(t)
+    && !/subid|subio|plusval|rapido/.test(t);
+}
+/** Las tres que más rinden (la misma mediana que recibe la duda: rinde-comunas.ts) y, con el perfil completo (el tope), las tres comunas
+ *  con más deptos que le alcanzan y convienen (el mismo criterio que medirZona: Comprar al plazo del tope y precio bajo el tope). */
+function comunaRecomienda(e: EstadoConversacion, b: B, ctx: Ctx): boolean {
+  const r = ctx.rinde ?? rindeComunas(ctx.universo, ctx.uf);
+  const tres = Object.entries(r.porComuna).filter(([, v]) => v.capRatePct != null).sort((a, x) => x[1].capRatePct! - a[1].capRatePct!).slice(0, 3)
+    .map(([comuna, v]) => ({ comuna, pct: `${v.capRatePct!.toFixed(1).replace(".", ",")} %` }));
+  if (tres.length < 3) return false;
+  let alcanzan: Array<{ comuna: string; n: number }> | null = null;
+  // «Con el perfil completo» (tanda 5, punto 7): el guion terminado, no un tope a medias.
+  if (e.tope && siguienteGuion(e) == null) {
+    const n = new Map<string, number>();
+    for (const c of ctx.universo) if (c.comprar[e.tope.plazo] && c.precioUF <= e.tope.uf) n.set(c.comuna, (n.get(c.comuna) ?? 0) + 1);
+    alcanzan = Array.from(n).sort((a, x) => x[1] - a[1]).slice(0, 3).map(([comuna, k]) => ({ comuna, n: k }));
+  }
+  b.di("comuna_recomienda", { tres, alcanzan });
+  // Una respuesta sola (como la duda): sin «elige tú» ni «no te alcanza» detrás. A mitad del guion, la pregunta pendiente sigue abierta
+  // con «Seguir con las preguntas».
+  if (e.modo === "guion" && e.preguntaAbierta?.tipo === "dato") b.opciones = [OPC_SEGUIR_GUION];
+  else abrir(e, b, null);
+  return true;
 }
 
 /** EL PASO SIGUIENTE. No muta el estado de entrada. */

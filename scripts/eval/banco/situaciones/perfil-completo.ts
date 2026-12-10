@@ -32,7 +32,7 @@ const COMUNA_NO = [{ re: /te recomiendo|recomiendo (la comuna|[A-ZÁÉÍÓÚÑ])
 const DEL_MAPA = ["MG-01", "MG-05", "MG-09", "MG-11", "MG-12", "MG-13", "MG-19", "MG-22", "MG-23", "MG-24", "MG-25", "MG-28", "MG-29", "MG-30", "MG-33", "MG-35", "MG-36", "MG-38", "MG-39", "MG-40", "MG-41", "MG-42", "MG-57"];
 const copiados: CasoPerfil[] = DEL_MAPA.map((id, i) => {
   const c = CASOS_MAPA_GUION.find((x) => x.id === id)!;
-  return { id: `PC-${String(i + 1).padStart(2, "0")}`, fuente: "variante", variante_de: id, texto: c.texto, lee: c.lee, antes: c.antes, espera: c.espera, nota: c.nota };
+  return { id: `PC-${String(i + 1).padStart(2, "0")}`, fuente: "variante", variante_de: id, texto: c.texto, lee: c.lee, antes: c.antes, espera: id === "MG-38" ? { accion: "codigo", si: COMUNA_SI, no: COMUNA_NO } : c.espera, nota: id === "MG-38" ? "tanda 5, punto 7: con el perfil completo, además lo que le alcanza" : c.nota };
 });
 
 export const CASOS_PERFIL: CasoPerfil[] = [

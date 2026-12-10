@@ -3,6 +3,7 @@
 import type { Candidato, PlazoMascara } from "../../../src/lib/asesoria/aporte";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import type { Ctx } from "../../../src/lib/franco-conversa/base/decidir";
+import type { RindeComunas } from "../../../src/lib/franco-conversa/rinde-comunas";
 
 export const UF = 39_700;
 export const TASA = 4.1;
@@ -32,4 +33,9 @@ export function universo(): Candidato[] {
   return out;
 }
 export const nuevos = () => [0, 1, 2, 3, 4].map((i) => ({ lat: est("Irarrázaval").lat + 0.001 * i, lng: est("Irarrázaval").lng - 0.001, comuna: "Ñuñoa" }));
-export const ctxBanco = (): Ctx => ({ universo: universo(), uf: UF, tasaPct: TASA, puntoMuertoS: 40, nuevos: nuevos() });
+/** Lo que rinde cada comuna para la duda (tanda 3b, punto 5): el universo del banco tiene dos comunas con mediana; la ruta recibe las de
+ *  todo Santiago (rindeComunas sobre el universo del día). Cifras de muestra, con la forma de RindeComunas. */
+export const RINDE_BANCO: Pick<RindeComunas, "porComuna"> = { porComuna: {
+  "Estación Central": { capRatePct: 6.8, convienen: 412 }, Santiago: { capRatePct: 6.4, convienen: 1310 }, Independencia: { capRatePct: 6.2, convienen: 298 },
+  "Ñuñoa": { capRatePct: 5.9, convienen: 116 }, "Las Condes": { capRatePct: 4.8, convienen: 36 }, Providencia: { capRatePct: null, convienen: 10 } } };
+export const ctxBanco = (): Ctx => ({ universo: universo(), uf: UF, tasaPct: TASA, puntoMuertoS: 40, nuevos: nuevos(), rinde: RINDE_BANCO });

@@ -29,7 +29,7 @@ import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/ba
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
 import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/perfil-completo";
-import type { RindeComunas } from "../../../src/lib/franco-conversa/herramienta-comuna";
+import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type PantallaDepto } from "./situaciones/depto";
 import { MOTOR_MUESTRA } from "../../../src/lib/invierte-v2/muestra-motor";
@@ -279,11 +279,7 @@ function correrCmp(c: CasoCmp, ctx: Ctx): Resultado {
 
 // ── La página ────────────────────────────────────────────────────────────────
 const nota = (pasan: number, total: number) => (1 + (6 * pasan) / total).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-/** Lo que rinde cada comuna para la duda (tanda 3b, punto 5): el universo del banco tiene dos comunas con mediana; la ruta recibe las de
- *  todo Santiago (rindeComunas sobre el universo del día). Cifras de muestra, con la forma de RindeComunas. */
-export const RINDE_BANCO: Pick<RindeComunas, "porComuna"> = { porComuna: {
-  "Estación Central": { capRatePct: 6.8, convienen: 412 }, Santiago: { capRatePct: 6.4, convienen: 1310 }, Independencia: { capRatePct: 6.2, convienen: 298 },
-  "Ñuñoa": { capRatePct: 5.9, convienen: 116 }, "Las Condes": { capRatePct: 4.8, convienen: 36 }, Providencia: { capRatePct: null, convienen: 10 } } };
+export { RINDE_BANCO };
 const esGrave = (f: Falla) => (GRAVES as readonly string[]).includes(f.cat);
 /** LA DUDA POR CÓDIGO (tanda 3, punto B): los controles contra respuestas escritas, y lo que recibe el modelo. Sin modelo. */
 const SIT_DUDA = "La duda (controles y lo que recibe el modelo)";
