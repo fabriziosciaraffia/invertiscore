@@ -108,6 +108,8 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   if (v("deudas") != null) sabe.push(`- Otras deudas al mes: $${miles(Number(v("deudas")))}.`);
   if (v("tipoRenta") != null) sabe.push(`- Recibe sus ingresos: ${v("tipoRenta")}.`);
   if (e.tope) sabe.push(`- Le alcanza para deptos de hasta UF ${miles(e.tope.uf)} (${e.tope.tipo === "estimado" ? "estimado" : "afinado"}).`);
+  // Tanda 4, punto C (preguntón de la corrida 3b): la duda dijo «con el pie basta» y el turno siguiente pedía el sueldo. Sin la renta no hay tope.
+  else if (v("renta") == null) sabe.push("- Todavía no se sabe hasta cuánto le alcanza: para eso falta su renta (el banco presta según lo que gana); con el pie solo no se calcula. Sin la renta puede mirar el mapa igual.");
   // El crédito (clientes simulados, 04-dic-2026): Franco promete «veo cuánto te presta el banco» y la persona que pregunta por el monto
   // del crédito recibía «no tengo una respuesta firme». La cifra es del código —el tope menos su pie, al plazo del tope—, no del modelo.
   if (e.tope && v("pie") != null) sabe.push(`- Por un depto de ese tope, el banco le prestaría cerca de UF ${miles(e.tope.creditoUF ?? Math.max(0, e.tope.uf - Number(v("pie"))))}, a ${e.tope.plazo} años.`);

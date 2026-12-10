@@ -332,6 +332,8 @@ export const PLANTILLAS = {
     d.estado ? "El estado lo veo cuando inviertes con Franco: reviso todas sus fotos y lo que dice quien lo vende, y te digo qué mirar en la visita." : "",
     d.razon ? `Lo escogí porque ${d.razon}.` : "",
   ].filter(Boolean).join(" ")),
+  // Tanda 4, punto C: sin «con el pie basta» (no es cierto) y sin volver a pedirla en el mismo turno.
+  tema_sin_renta: p(false, () => "Para decirte hasta cuánto te alcanza necesito saber cuánto ganas: el banco presta según la renta, y con el pie solo no lo puedo calcular. Si prefieres no decirlo todavía, sigo con lo que falta y miras el mapa igual; me lo dices cuando quieras."),
   tema_comision: p(false, () => "Si inviertes con Franco en un usado, cobro 2 % del precio. En los nuevos varía según la inmobiliaria y no lo pagas tú."),
   // Tanda 2 del banco (punto 6): lo que cuesta ver un depto, con los precios de donde ya viven (flow-products, planes, tres-analisis).
   tema_precio_ver: p(false, (d) => `Ver el detalle de un depto cuesta 1 crédito. Un crédito suelto vale ${fmtCLP(FLOW_PRODUCTS.single.amount)}; 3 cuestan ${fmtCLP(TRES_PRECIO_CLP)}, y el Plan Franco trae ${PLAN_ANALISIS_MES} al mes por ${fmtCLP(PLAN_PRECIO_CLP)}.${!d.cuenta ? " Al crear tu cuenta, el primero va de regalo." : typeof d.creditos === "number" ? (d.creditos > 0 ? ` Hoy te ${d.creditos === 1 ? "queda 1" : `quedan ${miles(d.creditos)}`}.` : " Hoy no te quedan: lo compras al verlo.") : ""}`),

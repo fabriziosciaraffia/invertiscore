@@ -754,6 +754,8 @@ function siguienteGuion(e: EstadoConversacion): ClaveDato | null {
 }
 /** Un dato que dijo que no dará todavía y que no ha dado (tanda 3, punto D). */
 const noLoDara = (e: EstadoConversacion, k: ClaveDato) => !tiene(e, k) && (e.noDara ?? []).includes(k);
+/** Una frase que pregunta: con signo, o que empieza con una palabra de pregunta. */
+const ES_PREGUNTA = /\?|^(?:y |pero |oye |ya |ok )?(?:que|cual|cuales|como|cuanto|cuanta|cuantos|cuantas|donde|por ?que|cuando|quien|es|hay|puedo|se puede|conviene|me recomiendas)\b/;
 const TARJETA_PARTE = new Set<string>(["tarjeta_estimado", "tarjeta_afinado", "tarjeta_guion"]);
 function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
   if (b.tienePaso()) return;
@@ -1478,6 +1480,11 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.pideTres) { mostrarTres(e, b, ctx); return; }
   // Lo que el código sabe responder (Familia 2): comisión, después de firmar, vacancia, la cuenta, el estado. Sigue como una duda.
   const conTemas = temas(b, c.temas);
+  // Sin la renta (tanda 4, punto C): no se vuelve a pedir; el guion sigue con lo demás y la persona la da cuando quiera.
+  if (c.temas?.includes("sin_renta")) {
+    e.noDara = Array.from(new Set([...(e.noDara ?? []), "renta" as const]));
+    if (e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "renta") e.preguntaAbierta = null;
+  }
   // R4 · la duda: la contesta el modelo; «Volvamos a…» solo si era sobre la pregunta abierta.
   if (c.duda || conTemas) {
     if (c.duda) b.partes.push({ p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre });
@@ -1665,7 +1672,9 @@ export function clavePropuesta(parte: Parte, pa: PreguntaAbierta | null, e: Esta
     case "proponer_2": return `mapa:${claveVista(e)}`;
     case "proponer_3": return `tres:${claveVista(e)}`;
     case "proponer_4": return id ? `recomienda:${id}` : null;
-    case "recomienda": case "dos_puertas": return id ? `puertas:${id}` : null;
+    // «Yo miraría el de…» es la respuesta a «¿cuál me recomiendas?», no una oferta: se dice cada vez que lo pregunta (tanda 4, perfil completo:
+    // con el depto ya propuesto, la segunda vez quedaba sin texto). Las puertas sí, una vez.
+    case "dos_puertas": return id ? `puertas:${id}` : null;
     case "proponer_5": return id ? `invertir:${id}` : null;
     case "tras_firma": return "trasfirma";
     default: return null;
@@ -1900,6 +1909,12 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   // «¿Cuál me recomiendas?» ya no es una píldora (06-dic-2026): es una sugerencia, y solo sale si Franco tiene a quién recomendar. Lo fija el
   // tier FRANCO-BASE (§25).
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.
+  // UNA PREGUNTA NUNCA QUEDA SIN RESPUESTA ESCRITA (tanda 4, punto A1): si los filtros de no repetir dejaron el turno sin texto (un depto ya
+  // propuesto se vuelve a pedir), la pregunta va a la duda y no se abre ninguna tarjeta en silencio.
+  if (ev.tipo === "dice" && b.partes.length === 0 && ES_PREGUNTA.test(normal(ev.texto))) {
+    b.acciones = b.acciones.filter((a) => a.tipo !== "activo" && a.tipo !== "tres");
+    b.partes.push({ p: "duda", pregunta: ev.texto.trim(), sobre: null });
+  }
   if (ev.tipo === "dice" && b.partes.length === 0 && b.opciones.length > 0) b.di("retomar_corto");
   // SUGERENCIAS DE PREGUNTAS (06-dic-2026, encargo de Fabrizio; sugerencias.ts): la que tocó o escribió igual ya no vuelve a salir.
   if (ev.tipo === "dice" && esSugerencia(ev.texto)) e.preguntadas = Array.from(new Set([...(e.preguntadas ?? []), claveSugerencia(ev.texto)])).slice(-24);

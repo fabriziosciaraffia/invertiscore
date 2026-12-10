@@ -93,7 +93,7 @@ export interface Clasificacion {
   duda?: { texto: string; sobre: ClaveDato | null };
 }
 export type CriterioTres = "flujo" | "precio" | "rinde" | "m2" | "recomienda";
-export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos" | "conviene" | "precio_ver" | "que_cuesta";
+export type TemaGeneral = "comision" | "despues_firma" | "vacancia" | "cuenta" | "estado" | "contado" | "firma_costo" | "pesos" | "rinde" | "gastos" | "conviene" | "precio_ver" | "que_cuesta" | "sin_renta";
 export type TemaDepto = "dividendo" | "mes" | "arriendo" | "rinde" | "ficha" | "estado" | "porque";
 
 // ── LO QUE FRANCO SABE RESPONDER CON DATOS (Familia 2, 04-dic-2026, decisión de Fabrizio) ─────────────────────────────────────────
@@ -146,6 +146,9 @@ function opcionConOtrasPalabras(t: string, e: EstadoConversacion): Opcion | null
 }
 // LO QUE CUESTA VER UN DEPTO (tanda 2 del banco, punto 6, decisión de Fabrizio): un dato de la página, por código con el precio vigente.
 const T_PRECIO_VER = /\b(cuanto|que precio|precio)\b.*\b(cuesta|cuestan|vale|valen|sale|salen|cobran?)\b.*\b(ver|detalle|informe|informes|analisis|credito|creditos)\b|\b(cuanto|que) (cuesta|vale|sale)n? (un|el|cada|los) (credito|analisis|informe)s?\b|precio (de|del) (un |los |cada )?(credito|analisis|informe)/;
+// ¿HACE FALTA LA RENTA? (tanda 4, punto C: el preguntón de la corrida 3b). La duda contestaba «con el pie basta» y en el turno siguiente
+// el guion pedía el sueldo. El tope necesita la renta (el banco presta según lo que ganas): lo dice el código, y no la vuelve a pedir.
+const T_SIN_RENTA = /\b(necesitas|necesitai|hace falta|es necesario|tengo que (dar|decir)\w*|te tengo que (dar|decir)|pides?|piden|requiere\w*)\b[^.]{0,20}\b(mi |el |la )?(sueldo|renta|ingresos?)\b|\bcon (el|mi) pie (no mas|nomas|solo|basta\w*|alcanza\w*|sirve)\b|\bsolo con (el|mi) pie\b|\bsin (dar|darte|decir|decirte) (mi |el |la )?(sueldo|renta|ingresos?)\b/;
 // «¿Cuánto cuesta?» a secas, sin depto a la vista: pregunta qué cosa.
 const T_QUE_CUESTA = /^(y )?(cuanto (cuesta|vale|sale|cobran)|que precio tiene|cual es el precio)$/;
 function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
@@ -155,6 +158,8 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   if (T_PRECIO_VER.test(t) && !/\b(bancos?|hipotecari\w*|dividendo|tasa|notari\w*|corredor\w*|pie)\b/.test(t)) return ["precio_ver"];
   if (T_QUE_CUESTA.test(t.replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim()) && !e.mirando.tres.length && !e.mirando.deptoAbierto) return ["que_cuesta"];
   if (T_COMISION.test(t) && !otro) out.push("comision");
+  // «¿Por qué necesitas el sueldo, para qué lo usas?» pide el porqué y va a la duda con lo demás que pregunte (P21).
+  if (T_SIN_RENTA.test(t) && !/\b(por ?que|para que)\b/.test(t) && !(e.perfil.renta as { valor?: number } | undefined)?.valor && !e.tope) out.push("sin_renta");
   if (T_FIRMA.test(t) && (/firm/.test(t) || (e.mirando.firmados?.length ?? 0) > 0)) out.push("despues_firma");
   if (T_VACANCIA.test(t)) out.push("vacancia");
   if (T_CUENTA.test(t)) out.push("cuenta");
@@ -217,13 +222,16 @@ const POR_QUE_N = /^(?:y |pero |ok |ya |oye )?por ?que (?:el|ese|este) (?:numero
 const INVERTIR = /^(?:(?:ya|ok|bueno|entonces|dale|si) )?(?:quiero invertir(?: en (?:el|ese|este|esa|esta)(?: (?:depto|departamento|numero [123]|[123]|primero|segundo|tercero|uno|dos|tres))?)?|lo quiero|me lo quedo|me quedo con (?:el|ese|este)(?: [123]| depto| primero| segundo| tercero)?|lo compro|como lo compro|como (?:compro|puedo comprar) (?:ese|este|el [123])(?: depto)?|quiero comprarlo|quiero comprar (?:ese|este|el [123])(?: depto)?|gestionalo(?: tu)?|lo gestionas tu|quiero que lo gestiones|invierte por mi|quiero avanzar(?: con (?:este|ese|el [123]))?)(?: (?:por favor|porfa))?$/;
 const NUM_TRES: Record<string, number> = { 1: 1, 2: 2, 3: 3, uno: 1, dos: 2, tres: 3, primero: 1, segundo: 2, tercero: 3 };
 function criterioTres(t: string): CriterioTres | null {
-  if (!/\bcual\b|\bde (los|tus|mis) (3|tres)\b|recomienda|recomiendes/.test(t)) return null;
+  // UNA PREGUNTA POR UNA COMUNA NO PIDE UN DEPTO (tanda 4, punto A1, reproducido en el preview con el perfil completo): «¿qué comuna me
+  // recomiendas?» con un depto propuesto antes abría su tarjeta y no decía nada. Lo que se recomienda es una comuna, una zona o un banco.
+  if (/\b(comunas?|zonas?|barrios?|sector(es)?|bancos?)\b/.test(t)) return null;
+  if (!/\bcual\b|\bde (los|tus|mis) (3|tres)\b|recomienda|recomiendes|recomendar\w*/.test(t)) return null;
   if (/mejor flujo|mas flujo|flujo (mas alto|mejor)|pide menos|pongo menos|pone menos|menos (tengo que )?pon|se paga solo/.test(t)) return "flujo";
   if (/mas barato|menor precio|cuesta menos|vale menos|mas economico/.test(t)) return "precio";
   if (/rinde mas|mas rinde|mas rentable|mejor rentabilidad|mejor rinde|mejor arriendo|se arrienda mas/.test(t)) return "rinde";
   if (/mas grande|mas metros|mas m2|mas amplio|mas espacio/.test(t)) return "m2";
   // «¿Y cuál me recomiendas?» con los 3 en pantalla (clientes simulados, ronda 4): Franco elige uno; antes repetía las 3 tarjetas.
-  if (/recomienda|recomiendes|cual (elegirias|escogerias|te quedarias|comprarias|tomarias|eliges|escoges)|cual es (el )?mejor|cual (me )?conviene( mas)?$/.test(t)) return "recomienda";
+  if (/recomienda|recomiendes|recomendar\w*|cual (elegirias|escogerias|te quedarias|comprarias|tomarias|eliges|escoges)|cual es (el )?mejor|cual (me )?conviene( mas)?$/.test(t)) return "recomienda";
   return null;
 }
 
@@ -479,6 +487,8 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   // «¿Con cuánto pie me alcanza?» y «¿Dónde me alcanza?» (sugerencias de sin pie, 06-dic-2026).
   if (/\bcon cuanto (de )?pie\b|\bcuanto (de )?pie (necesito|me falta|hace falta|tendria que (tener|juntar)|debo juntar)\b/.test(sinPunt)) { out.pidePieMinimo = true; return out; }
   if (/\bdonde (si )?me alcanza|\ben (que|cual(es)?) (zona|comuna|parte|sector)s? (si )?me alcanza|\bdonde (si )?(hay|encuentro) (algo|deptos?) que me alcance/.test(sinPunt)) { out.dondeAlcanza = true; return out; }
+  // «Muéstrame los que me alcanzan solo con el pie» (tanda 4, punto C): sin la renta no hay tope; lo dice el código antes de pedirla otra vez.
+  if (T_SIN_RENTA.test(sinPunt) && !/\b(por ?que|para que)\b/.test(sinPunt) && !(e.perfil.renta as { valor?: number } | undefined)?.valor && !e.tope) { out.temas = ["sin_renta"]; return out; }
   if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|cuanto me presta(ria)?\b|cuanto (me )?prestaria|cuanto me da el banco|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
   if (/\b(los (3|tres)|cual(es)? mirarias|cual(es)? me recomiendas|recomiendame)\b/.test(sinPunt)) out.pideTres = true;
   if (TRES_RINDE.test(sinPunt)) {
@@ -690,6 +700,8 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
     if (!usada && /^((ya|ok|bueno|listo|dale) )*(me convenciste|entiendo|entendido|tiene sentido|ya veo|jaj\w*|jej\w*)( (jaj\w*|jej\w*))?$/.test(limpia)) continue;
     if (!usada && !/^(y|oye|ya|bueno|uf{2,}|mm+|eh+|pucha|a ver|mira|mejor|ok|perdon|me equivoque|en realidad|corrijo|mejor dicho|error|no)$/.test(limpia) && !esPregunta) out.duda = sumarDuda(out.duda, c0, limpia);
   }
+  // «…o con el pie basta? es que prefiero no darlo aún» (tanda 4, punto C): el resto dice que no quiere darla todavía; no es otra duda.
+  if (out.temas?.includes("sin_renta") && out.duda && /\b(prefiero|no quiero|no (lo |la )?(doy|dar|darlo|darla)|aun no|todavia no|despues|mas adelante|por ahora)\b/.test(normal(out.duda.texto))) delete out.duda;
   // «¿Y eso en pesos cuánto sería? el préstamo»: el resto corto sin pregunta es a qué se refiere la conversión, no otra duda.
   if (out.temas?.includes("pesos") && out.duda && !/\?/.test(out.duda.texto) && out.duda.texto.trim().split(/\s+/).length <= 4) delete out.duda;
   // «Ya ok, 1.917 UF entonces. Gracias»: con nada más que el acuse y el gracias, es un cierre.

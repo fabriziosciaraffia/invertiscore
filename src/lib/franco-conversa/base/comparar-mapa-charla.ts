@@ -486,13 +486,18 @@ export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: rea
   if (ev.tipo !== "dice" || ev.guiado) return null;
   // Punto 8: un depto nombrado por su precio. Puntos 8 y 9: con la comparación todavía en el hilo (no solo recién), un porqué o un precio
   // hablan de ella, salvo que el precio sea el de uno de sus 3 que no está en la comparación (de ese habla `decidir`).
-  const pn = precioNombrado(ev.texto);
+  // Un pie, una renta o un tope en UF no nombran un depto (tanda 4, perfil completo: «cambia mi pie a UF 1.200» con una comparación guardada
+  // contestaba sobre la comparación).
+  const pn = /\b(pie|renta|sueldo|deudas?|ahorro|ahorros|tope|presupuesto|preaprobad\w*)\b/.test(normal(ev.texto)) ? null : precioNombrado(ev.texto);
   // Un depto nombrado por su nombre («el de Irarrázaval», «el de Ñuble»), con los nombres que guardó la comparación.
   const iNom = pn == null && e.cmpMapa?.nombres ? nombradoPorNombre(ev.texto, e.cmpMapa.nombres) : -1;
   const refId = iNom >= 0 ? e.cmpMapa!.ids[iNom] : undefined;
-  const q = preguntaCmp(ev.texto) ?? (pn || refId ? "ficha" : null);
+  // LA COMPARACIÓN DE ANTES (tanda 4, perfil completo): «¿y la comparación que hicimos, cuál convenía?» habla de la guardada, aunque ya no
+  // esté en pantalla; sin una pregunta reconocible, la de cuál conviene. Antes empezaba una comparación nueva («Toca el primer depto»).
+  const deAntes = !!e.cmpMapa && /\b(la )?comparacion (que hicimos|de antes|anterior|que vimos|pasada|que hiciste)\b|\b(comparamos|comparaste)\b/.test(normal(ev.texto));
+  const q = preguntaCmp(ev.texto) ?? (pn || refId ? "ficha" : deAntes ? "conviene" : null);
   const porQue = !!q && q.startsWith("por_");
-  const enHilo = !!e.cmpMapa && (pn != null || refId != null || (porQue && e.cmpMapa.turno >= e.turno - 2));
+  const enHilo = !!e.cmpMapa && (deAntes || pn != null || refId != null || (porQue && e.cmpMapa.turno >= e.turno - 2));
   const deOtro = pn != null && !!e.cmpMapa && aLaVista.some((x) => !e.cmpMapa!.ids.includes(x.id) && deptoPorPrecio(pn.uf, [x]));
   const ids = pantallaIds && pantallaIds.length >= 2 ? [...pantallaIds] : e.cmpMapa && (e.cmpMapa.turno === e.turno || (enHilo && !deOtro)) ? [...e.cmpMapa.ids] : null;
   if (q && ids) return { tipo: "pregunta", q, ids, ...(pn ? { precio: pn.uf } : {}), ...(refId && ids.includes(refId) ? { refId } : {}) };
