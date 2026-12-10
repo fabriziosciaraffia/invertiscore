@@ -101,6 +101,8 @@ Devuelve SOLO el JSON.`;
 
 /** Lo que devolvió el modelo en cada duda de la conversación en curso (para diagnosticar; no lo ve la persona ni el juez). */
 let dudasCrudas: Array<{ pregunta: string; crudo: string }> = [];
+/** Lo que los controles frenaron en cada duda (tanda 4, pedido C de Fabrizio): el borrador, por qué no salió y lo que salió en su lugar. */
+let frenos: Array<{ pregunta: string; frenadas: Array<{ intento: number; texto: string; fallas: string[] }>; salio: string; fija: boolean }> = [];
 
 /** Lo que el lector hizo en cada frase escrita de la conversación (para el reporte: cuántas leyó, cuántas cayeron a las reglas, cuánto costó). */
 let lecturas: Array<Pick<Lectura, "motivo" | "ms" | "costoUSD">> = [];
@@ -131,6 +133,7 @@ async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: Esta
   try {
     const res = await contestarDuda({ cliente: cliente as never, md: CRITERIO_MD, pregunta: parteDuda.pregunta, plazoMs: 30_000,
       variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, tasaPct: p.ctx.tasaPct, rinde: rindeComunas(p.ctx.universo, p.ctx.uf), antes: ultimoFranco, escrito: p.ev.tipo === "dice" ? p.ev.texto : undefined }) });
+    if (res.frenadas.length) frenos.push({ pregunta: parteDuda.pregunta, frenadas: res.frenadas, salio: res.respuesta, fija: res.sinRespuesta });
     const frase = fraseDeEntendido(res.entendido, perfilSabido(p.estado));
     if (frase) {
       const r2 = decidir(p.estado, { tipo: "dice", texto: frase }, { ...p.ctx, ficha: null });
@@ -145,8 +148,9 @@ async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: Esta
   }
 }
 
-export async function conversar(p: { cliente: unknown; corrida: unknown; persona: Persona; ctx0: Ctx }): Promise<{ lineas: Linea[]; estado: EstadoConversacion; seFue: boolean; turnos: number; dudas: typeof dudasCrudas; lecturas: typeof lecturas }> {
+export async function conversar(p: { cliente: unknown; corrida: unknown; persona: Persona; ctx0: Ctx }): Promise<{ lineas: Linea[]; estado: EstadoConversacion; seFue: boolean; turnos: number; dudas: typeof dudasCrudas; lecturas: typeof lecturas; frenos: typeof frenos }> {
   dudasCrudas = [];
+  frenos = [];
   lecturas = [];
   ultimoFranco = [];
   let cuenta = p.persona.cuenta;
@@ -264,7 +268,7 @@ export async function conversar(p: { cliente: unknown; corrida: unknown; persona
     if (!op) { lineas.push({ quien: "pantalla", texto: "(ese botón no existe; no pasa nada)", turno }); continue; }
     await enviar(!estado && a.opcion === "empezar" ? { tipo: "empezar" } : { tipo: "toca", id: a.opcion }, turno);
   }
-  return { lineas, estado: (estado ?? estadoInicial()) as EstadoConversacion, seFue, turnos: turno, dudas: dudasCrudas, lecturas };
+  return { lineas, estado: (estado ?? estadoInicial()) as EstadoConversacion, seFue, turnos: turno, dudas: dudasCrudas, lecturas, frenos };
 }
 
 // ── El juez ──────────────────────────────────────────────────────────────────

@@ -13,7 +13,9 @@ const costo = (u: Anthropic.Usage) => ((u.input_tokens * PRECIO.in) + (u.output_
 
 const JSON_CORTADO = "Tu respuesta llegó incompleta: escríbela más corta, en el mismo JSON.";
 
-export interface ResultadoDuda { respuesta: string; entendido: Entendido | null; fila: string; clave: string; costoUSD: number; intentos: number; sinRespuesta: boolean; fallaron: string[] }
+export interface ResultadoDuda { respuesta: string; entendido: Entendido | null; fila: string; clave: string; costoUSD: number; intentos: number; sinRespuesta: boolean; fallaron: string[];
+  /** Lo que los controles frenaron, intento por intento (tanda 4: para saber qué le pasó a un cliente simulado que se fue). No llega a la persona. */
+  frenadas: Array<{ intento: number; texto: string; fallas: string[] }> }
 
 export async function contestarDuda(p: { cliente: Anthropic; md: string; variable: string; pregunta: string; signal?: AbortSignal; plazoMs: number; modelo?: string;
   /** Dentro del depto (parte 3, 06-dic-2026): sus reglas, sus controles (los del mapa más la cifra fuera de los datos) y su frase fija. */
@@ -26,6 +28,7 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
   let gastado = 0, intentos = 0, ultimaMs = 0;
   let json: { fila: string; respuesta: string; entendido: Entendido | null } = { fila: "ninguna", respuesta: "", entendido: null };
   let fallas: string[] = [];
+  const frenadas: ResultadoDuda["frenadas"] = [];
   for (;;) {
     intentos++;
     const t = Date.now();
@@ -52,6 +55,7 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
     try { json = JSON.parse(texto); } catch { rota = true; json = { fila: "ninguna", respuesta: "", entendido: null }; }
     json.respuesta = String(json.respuesta ?? "").trim();
     fallas = rota ? [JSON_CORTADO] : json.respuesta ? controles(json.respuesta, p.pregunta) : [];
+    if (fallas.length) frenadas.push({ intento: intentos, texto: json.respuesta || texto, fallas });
     if (!fallas.length || intentos > 1) break;
     if (Date.now() - inicio + ultimaMs > p.plazoMs) break;
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${fallas.join(" ")} Mismo formato JSON.` });
@@ -62,6 +66,6 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
   const respuesta = fallas.length ? fija : recorte || json.respuesta;
   return {
     respuesta, entendido: fallas.includes(JSON_CORTADO) ? null : json.entendido ?? null, fila: json.fila, clave: porId.get(json.fila)?.clave ?? json.fila, costoUSD: gastado, intentos,
-    sinRespuesta: respuesta === fija || /no tengo una respuesta firme/i.test(respuesta), fallaron: fallas,
+    sinRespuesta: respuesta === fija || /no tengo una respuesta firme/i.test(respuesta), fallaron: fallas, frenadas,
   };
 }

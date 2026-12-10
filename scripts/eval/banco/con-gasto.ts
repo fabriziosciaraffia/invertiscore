@@ -31,7 +31,14 @@ import { turno, type Pantalla } from "./turno";
 import { juzgar as juzgarCaso, type Caso } from "./caso";
 import { CASOS_MAPA_GUION } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION } from "./situaciones/comparacion";
-import { conTres, pantallaDe, pasos, turnoAntes } from "./correr";
+import { conTres, deptosBanco, estadosPerfil, pantallaDe, pasos, SIT_DEPTO, SIT_PERFIL, turnoAntes } from "./correr";
+import { CASOS_PERFIL } from "./situaciones/perfil-completo";
+import { CASOS_DEPTO_MODELO } from "./situaciones/depto";
+import { decidirEnDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { sellarVerificado } from "../../../src/lib/franco-conversa/depto/verificado";
+import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
+import { controlesDudaDepto, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "../../../src/lib/franco-conversa/depto/prompt-duda-depto";
+
 
 const MODELO_JUEZ = "claude-sonnet-5-5";
 const SIMULADOS = ["pregunton", "modismos", "barrio", "corrige", "experto", "mezcla"];
@@ -127,6 +134,33 @@ async function main() {
       await uno(c, "Comparación abierta", v, e, pant, { antes: e, enGuion: false, opcionesGuion: enGuion.opciones.map((x) => x.texto), cols: pant.cols as DeptoCmpMapa[], pie: pant.pie, plazo: pant.plazo, cuenta: true }, true);
     }
     avisar(`comparación lista: ${lecturas.length} lecturas, ${dudas.length} dudas`);
+    // Tanda 4 · el mapa con el perfil completo: cada caso en su primer estado, con cuenta.
+    const estP = estadosPerfil(ctx, true);
+    for (const c of CASOS_PERFIL) {
+      const p = estP.find((x) => x.clave === (c.en?.[0] ?? "perfil")) ?? estP[0];
+      await uno(c, SIT_PERFIL, p.clave, p.e, null, { enGuion: false, opcionesGuion: [], cuenta: true, antes: p.e }, true);
+    }
+    avisar(`perfil listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
+    // Tanda 4 · dentro del depto: lo que sigue yendo al modelo, con la variable, las reglas y los controles de la ruta. El juez ve las cifras.
+    const inf = deptosBanco()[0];
+    for (const c of CASOS_DEPTO_MODELO) {
+      const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: inf.d, motor: inf.motor }).estado;
+      const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: inf.d, motor: inf.motor });
+      if (!r.duda) { dudas.push({ caso: c.id, situacion: SIT_DEPTO, texto: c.texto, pregunta: c.texto, respuesta: "(lo contestó el código)", sinRespuesta: false, fallaron: [], juez: null }); continue; }
+      let sens = null;
+      try { sens = sensibilidadDe(inf.motor); } catch { sens = null; }
+      const variable = variableDudaDepto({ depto: sellarVerificado(inf.d), otro: null, sensibilidad: sens, pregunta: r.duda.pregunta, antes: [], perfil: { rentaCLP: null, pieUF: null, edad: null, topeUF: null } });
+      const res = await contestarDuda({ cliente: envuelto(`duda:${c.id}`, 2) as never, md: CRITERIO_MD, pregunta: r.duda.pregunta, plazoMs: 45_000, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: false }) });
+      const rj = await llamar({ cliente, corrida, etiqueta: `juez:${c.id}`, params: {
+        model: MODELO_JUEZ, max_tokens: 1200, thinking: { type: "between_tools" }, output_config: { format: { type: "json_schema", schema: ESQUEMA } },
+        system: `${RUBRICA}\nAquí Franco está dentro del informe de UN depto. Lo que sabe de ese depto es esto (si afirma una cifra que no está aquí, inventa):\n${variable}`,
+        messages: [{ role: "user", content: `Escribió la persona: «${c.texto}»\n\nRespondió Franco: «${res.respuesta || "(la frase fija de que no tiene una respuesta firme)"}»` }],
+      } }) as { content: Array<{ type: string; text?: string }> };
+      let juez: Juicio | null = null;
+      try { juez = JSON.parse(rj.content.filter((b) => b.type === "text").map((b) => b.text).join("")) as Juicio; } catch { juez = null; }
+      dudas.push({ caso: c.id, situacion: SIT_DEPTO, texto: c.texto, pregunta: r.duda.pregunta, respuesta: res.respuesta, sinRespuesta: res.sinRespuesta, fallaron: res.fallaron, juez });
+      avisar(`${c.id} → duda del depto nota ${juez?.nota ?? "?"}`);
+    }
   } catch (e) {
     if (e instanceof TopeExcedido) { cortado = e.message; console.log(`✗ TOPE: ${e.message}`); } else throw e;
   }
@@ -146,7 +180,7 @@ async function main() {
       try {
         const c = await conversar({ cliente, corrida, persona, ctx0 });
         const j = await juzgar({ cliente, corrida, persona, lineas: c.lineas });
-        sims.push({ persona: persona.id, nombre: persona.nombre, turnos: c.turnos, seFue: c.seFue, juicio: j, lineas: c.lineas });
+        sims.push({ persona: persona.id, nombre: persona.nombre, turnos: c.turnos, seFue: c.seFue, juicio: j, lineas: c.lineas, frenos: c.frenos });
         avisar(`simulado ${persona.id}: ${c.turnos} turnos · fallas ${j?.respuestas.filter((x) => x.si).map((x) => `${x.n}@t${x.turno}`).join(" ") || "ninguna"}`);
       } catch (e) {
         if (e instanceof TopeExcedido) { cortado = e.message; console.log(`✗ TOPE: ${e.message}`); break; }
@@ -158,7 +192,7 @@ async function main() {
 
   // Resumen por situación.
   const md: string[] = [`# Banco · capa con gasto (${nombre})`, ``, `Corrida «${corrida.nombre}» · gastado US$ ${gastado().toFixed(3)} de US$ ${tope}${cortado ? ` · CORTADA: ${cortado}` : ""}`, ``];
-  for (const sit of ["Mapa, a mitad del guion", "Comparación abierta"]) {
+  for (const sit of ["Mapa, a mitad del guion", "Comparación abierta", SIT_PERFIL, SIT_DEPTO]) {
     const ls = lecturas.filter((x) => x.situacion === sit), ds = dudas.filter((x) => x.situacion === sit && x.juez);
     const igual = ls.filter((x) => x.simulado != null && x.simulado === x.real).length, conSim = ls.filter((x) => x.simulado != null).length;
     const nota = ds.length ? ds.reduce((s, x) => s + x.juez!.nota, 0) / ds.length : null;
