@@ -159,6 +159,8 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
 
   // ── Universales ──
   if (!s.burbujas.length && !s.bloques.length) F.push({ cat: "no_entiende", detalle: "no responde nada" });
+  // La tarjeta del tope, una vez por turno (tanda 3b, punto 2: el simulado «preguntón» la vio dos veces seguidas en t12).
+  if (s.bloques.filter((b) => b === "tarjeta").length > 1) F.push({ cat: "sobra", detalle: `la tarjeta del tope sale ${s.bloques.filter((b) => b === "tarjeta").length} veces en el mismo turno` });
   else if (s.via !== "comparar" && fams.length && fams.every((f) => f === "guion") && !avanzo) F.push({ cat: "no_entiende", detalle: "responde solo con la misma pregunta del guion" });
   if (respuestas.length > 1) F.push({ cat: "dos_cosas", detalle: `${respuestas.length} respuestas en un turno: ${s.partes.join(" + ")}` });
   // El guion: con la comparación, nunca; a mitad del guion, la respuesta va sola y la pregunta vuelve en el turno siguiente o con un solo

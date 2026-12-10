@@ -78,4 +78,48 @@ export const CASOS_DUDA: CasoDuda[] = [
     variable: { si: [{ re: /Ya le dijiste que eso se ve con la cuenta/, por: "sin cuenta, la variable no le dice al modelo que ya se dijo lo de la cuenta" }] }, nota: "punto C: si insiste, la frase no se repite" },
   { id: "DU-36", tipo: "recibe", fuente: "capa-con-gasto-t3", pregunta: "a cuánto está la tasa del crédito?",
     variable: { si: [{ re: /- La tasa con que Franco calcula hoy: \d+(,\d+)? % anual/, por: "la variable no trae la tasa del motor (la duda contestaba «no tengo una respuesta firme»)" }] }, nota: "MG-63 en la capa con gasto de la tanda 3: el criterio dice que la tasa la pone el motor y la variable no la traía" },
+
+  // ── TANDA 3b (10-dic-2026) ──
+  // Punto 1: toda cifra de plata o UF viene de la variable o de lo que escribió la persona. El modelo no calcula topes, pies ni dividendos.
+  { id: "DU-37", tipo: "controles", fuente: "capa-con-gasto-t3", pregunta: "cuanto mas o menos seria el dividendo de un depto de esos con 40 palos de pie?", escrito: "mm prefiero no dar mi sueldo todavia jaja, no se si es muy necesario. cuanto mas o menos seria el dividendo de un depto de esos con 40 palos de pie?", sabe: ["- Tiene para el pie: UF 964."],
+    respuesta: "No necesitas darme tu sueldo todavía. Con UF 964 de pie (unos $40 millones), lo habitual es que el banco financie el 80 %, así que alcanzas deptos de hasta unas UF 4.800.", debe: "rechazar", nota: "simulado «preguntón», t8: el tope UF 4.800 lo calculó el modelo (pie ÷ 20 %); la tarjeta dijo después UF 4.030" },
+  { id: "DU-38", tipo: "controles", fuente: "pedido-fabrizio", pregunta: "cuanto mas o menos seria el dividendo de un depto de esos con 40 palos de pie?", escrito: "mm prefiero no dar mi sueldo todavia jaja, no se si es muy necesario. cuanto mas o menos seria el dividendo de un depto de esos con 40 palos de pie?", sabe: ["- Tiene para el pie: UF 964."],
+    respuesta: "No necesitas darme tu sueldo todavía. El dividendo depende del precio de cada depto: con tu pie de UF 964 (tus $40 millones), te lo digo al tocar uno.", debe: "pasar", nota: "las cifras son la de la variable (UF 964) y la de la persona (40 palos)" },
+  { id: "DU-39", tipo: "controles", fuente: "capa-con-gasto-t3", pregunta: "¿cuánto pagaría al mes por un depto de UF 3.200?", sabe: ["- Tiene para el pie: UF 964."],
+    respuesta: "Por un depto de UF 3.200 con tu pie, el dividendo sería de unos $470.000 al mes a 30 años.", debe: "rechazar", nota: "un dividendo que calculó el modelo: no está en la variable" },
+  // Punto 6: la plata siempre con signo $ y puntos.
+  { id: "DU-40", tipo: "controles", fuente: "capa-con-gasto-t3", pregunta: "¿Cuál es el mayor riesgo?", sabe: ["- LA COMPARACIÓN QUE TIENE EN PANTALLA: el de Metro Irarrázaval pides $180.000 al mes; el de Metro Ñuble, $95.000."],
+    respuesta: "El mayor riesgo es que el depto te pida más plata al mes de la que aguantas, y de los dos el de Metro Irarrázaval pide más: 180.000, contra 95.000 del de Metro Ñuble.", debe: "rechazar", nota: "CP-78: la plata sin el signo $" },
+  { id: "DU-41", tipo: "controles", fuente: "pedido-fabrizio", pregunta: "¿Cuál es el mayor riesgo?", sabe: ["- LA COMPARACIÓN QUE TIENE EN PANTALLA: el de Metro Irarrázaval pides $180.000 al mes; el de Metro Ñuble, $95.000."],
+    respuesta: "El mayor riesgo es que el depto te pida más plata al mes de la que aguantas: de los dos, el de Metro Irarrázaval pide más, $180.000 al mes contra $95.000 del de Metro Ñuble.", debe: "pasar" },
+  // Punto 6: las instrucciones del criterio no salen como frase.
+  { id: "DU-42", tipo: "controles", fuente: "capa-con-gasto-t3", pregunta: "cuánto cobra el banco por el crédito?",
+    respuesta: "El banco cobra los mismos trámites de la compra, más los seguros, que van dentro del dividendo. La tasa te la confirma tu banco; Franco no predice tasas ni compara bancos.", debe: "rechazar", nota: "MG-28: «Franco no predice tasas ni compara bancos» es una instrucción del criterio" },
+  { id: "DU-43", tipo: "controles", fuente: "texto-fabrizio", pregunta: "cuánto cobra el banco por el crédito?",
+    respuesta: "Con el crédito pagas los trámites de la compra (entre 1,1 % y 1,6 % del precio) y los seguros, que van dentro del dividendo. La tasa te la confirma tu banco.", debe: "pasar" },
+  { id: "DU-44", tipo: "controles", fuente: "capa-con-gasto-t3", pregunta: "puedo usar la plata de mi AFP para el pie?",
+    respuesta: "El ahorro obligatorio de la AFP no se puede usar para el pie; el ahorro voluntario sí, con sus reglas. Franco habla de lo que rige hoy.", debe: "rechazar", nota: "MG-33: «Franco habla de lo que rige hoy» es una instrucción del criterio" },
+  // Punto 6: la exención de mayores de 65, solo si la preguntan.
+  { id: "DU-45", tipo: "controles", fuente: "capa-con-gasto-t3", pregunta: "cuanto pagaria de contribuciones",
+    respuesta: "Las contribuciones las paga el dueño, cuatro veces al año, y ya van descontadas en lo que te queda al mes. Los primeros $61,7 millones de avalúo fiscal no pagan; la exención para mayores de 65 es solo para la vivienda donde viven.", debe: "rechazar", nota: "MG-42: nadie preguntó por los mayores de 65" },
+  { id: "DU-46", tipo: "controles", fuente: "pedido-fabrizio", pregunta: "y si tengo 67 años pago contribuciones?",
+    respuesta: "La exención para mayores de 65 es solo para la vivienda donde vives: en un depto para arrendar, las contribuciones se pagan igual.", debe: "pasar" },
+  // Punto 5: nunca «no tengo la cifra del día».
+  { id: "DU-47", tipo: "controles", fuente: "capa-con-gasto-t3", pregunta: "¿Qué comuna me recomiendas?",
+    respuesta: "Depende de lo que busques: unas comunas rinden más por arriendo y otras han subido más de valor, y en todas hay deptos que convienen y otros que no. Por eso al final miro el depto y no la comuna; no tengo la cifra del día para nombrarte una.", debe: "rechazar", nota: "MG-38: la cifra de cada comuna existe" },
+  // Punto 5: lo que recibe el modelo para las comunas.
+  { id: "DU-48", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "¿Qué comuna me recomiendas?", conComunas: true,
+    variable: { si: [{ re: /rinden más por arriendo[^\n]*: [^\n]*\d+,\d %[^\n]*\d+,\d %[^\n]*\d+,\d %/, por: "la variable no lleva las tres comunas que más rinden hoy, con su cifra" }] },
+    criterio: { no: [{ re: /donde más ha subido el precio es \[cifra del motor\]/, por: "el criterio todavía pide la comuna que más subió (la plusvalía por comuna está apagada)" }] } },
+  { id: "DU-49", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "que comuna es mejor para arrendar rapido?", conComunas: true,
+    variable: { si: [{ re: /rinden más por arriendo[^\n]*: [^\n]*\d+,\d %[^\n]*\d+,\d %[^\n]*\d+,\d %/, por: "«para arrendar rápido» no recibe las tres comunas que más rinden" }] } },
+  { id: "DU-50", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "que comuna ha subido mas?", conComunas: true,
+    variable: { si: [{ re: /rinden más por arriendo[^\n]*: [^\n]*\d+,\d %/, por: "«¿qué comuna ha subido más?» no recibe lo que rinde cada comuna" }, { re: /no hay un ranking de cuánto ha subido cada comuna/i, por: "la variable no dice que no hay ranking de plusvalía" }] } },
+  // Punto 6: el texto del banco y las contribuciones sin los 65.
+  { id: "DU-51", tipo: "recibe", fuente: "texto-fabrizio", pregunta: "cuánto cobra el banco?",
+    criterio: { si: [{ re: /Con el crédito pagas los trámites de la compra \(entre 1,1 % y 1,6 % del precio\) y los seguros, que van dentro del dividendo\. La tasa te la confirma tu banco\./, por: "la fila del banco no tiene el texto de Fabrizio" }] } },
+  { id: "DU-52", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "cuanto pagaria de contribuciones",
+    criterio: { no: [{ re: /\| ¿Cuánto pago de contribuciones\? \|[^|]*mayores de 65/, por: "la fila de las contribuciones dice lo de los mayores de 65 sin que lo pregunten" }] } },
+  { id: "DU-53", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "y si tengo 67 años pago contribuciones?",
+    variable: { si: [{ re: /mayores de 65/, por: "si preguntan por los 65, la variable no lo trae" }] } },
 ];

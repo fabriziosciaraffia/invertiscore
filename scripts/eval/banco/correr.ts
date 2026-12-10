@@ -28,6 +28,7 @@ import { capRate } from "../../../src/lib/asesoria/tres";
 import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
+import type { RindeComunas } from "../../../src/lib/franco-conversa/herramienta-comuna";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 
 const DIR = __dirname;
@@ -165,6 +166,11 @@ function correrCmp(c: CasoCmp, ctx: Ctx): Resultado {
 
 // ── La página ────────────────────────────────────────────────────────────────
 const nota = (pasan: number, total: number) => (1 + (6 * pasan) / total).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+/** Lo que rinde cada comuna para la duda (tanda 3b, punto 5): el universo del banco tiene dos comunas con mediana; la ruta recibe las de
+ *  todo Santiago (rindeComunas sobre el universo del día). Cifras de muestra, con la forma de RindeComunas. */
+export const RINDE_BANCO: Pick<RindeComunas, "porComuna"> = { porComuna: {
+  "Estación Central": { capRatePct: 6.8, convienen: 412 }, Santiago: { capRatePct: 6.4, convienen: 1310 }, Independencia: { capRatePct: 6.2, convienen: 298 },
+  "Ñuñoa": { capRatePct: 5.9, convienen: 116 }, "Las Condes": { capRatePct: 4.8, convienen: 36 }, Providencia: { capRatePct: null, convienen: 10 } } };
 const esGrave = (f: Falla) => (GRAVES as readonly string[]).includes(f.cat);
 /** LA DUDA POR CÓDIGO (tanda 3, punto B): los controles contra respuestas escritas, y lo que recibe el modelo. Sin modelo. */
 const SIT_DUDA = "La duda (controles y lo que recibe el modelo)";
@@ -173,13 +179,17 @@ function correrDuda(c: CasoDuda, ctx: Ctx): Resultado {
   const F: Falla[] = [];
   let mostrado: string;
   if (c.tipo === "controles") {
-    const pedidos = controlesDuda(c.respuesta, c.pregunta);
+    // Como la ruta (tanda 3b): los controles reciben la variable del modelo y el criterio. La variable es la del caso (lo que sabía Franco en
+    // esa conversación) o la del paso del guion para esa pregunta.
+    const p0 = pasos(ctx, true).find((x) => x.clave === "tipoRenta")!;
+    const variable = c.sabe ? `LO QUE YA SABE FRANCO:\n${c.sabe.join("\n")}\n\nLA DUDA DE LA PERSONA: «${c.pregunta}»${c.escrito ? `\n\nSU MENSAJE ENTERO: «${c.escrito}»` : ""}` : variableDuda({ e: p0.e, despues: "", pregunta: c.pregunta, uf: ctx.uf, tasaPct: ctx.tasaPct, escrito: c.escrito, rinde: RINDE_BANCO });
+    const pedidos = controlesDuda(c.respuesta, c.pregunta, { variable, md: CRITERIO_MD });
     mostrado = `«${c.respuesta}» → ${pedidos.length ? `vuelve con: ${pedidos.join(" / ")}` : "sale tal cual"}`;
     if (c.debe === "rechazar" && !pedidos.length) F.push({ cat: "sobra", detalle: "los controles la dejan salir (tenía que volver con un pedido)" });
     if (c.debe === "pasar" && pedidos.length) F.push({ cat: "falta_lo_esperado", detalle: `los controles la frenan: ${pedidos.join(" / ")}` });
   } else {
     const p = pasos(ctx, !c.sinCuenta).find((x) => x.clave === "tipoRenta")!;
-    const variable = variableDuda({ e: p.e, despues: "", pregunta: c.pregunta, antes: c.antes ?? [], uf: ctx.uf, tasaPct: ctx.tasaPct });
+    const variable = variableDuda({ e: p.e, despues: "", pregunta: c.pregunta, antes: c.antes ?? [], uf: ctx.uf, tasaPct: ctx.tasaPct, rinde: c.conComunas ? RINDE_BANCO : null });
     mostrado = `variable: «${variable.replace(/\n/g, " ⏎ ").slice(0, 600)}»`;
     for (const [donde, txt, ch] of [["la variable", variable, c.variable], ["el criterio", CRITERIO_MD, c.criterio]] as const) {
       for (const x of ch?.si ?? []) if (!x.re.test(txt)) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `${donde} no lleva ${x.re}` });

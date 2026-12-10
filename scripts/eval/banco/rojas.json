@@ -1,4 +1,62 @@
 {
- "commit": "1eb243f0",
- "rojos": {}
+ "commit": "129c1706",
+ "rojos": {
+  "MG-72": [
+   "falta_lo_esperado"
+  ],
+  "MG-73": [
+   "sobra"
+  ],
+  "MG-74": [
+   "sobra"
+  ],
+  "MG-75": [
+   "dos_cosas",
+   "falta_lo_esperado",
+   "sobra"
+  ],
+  "MG-76": [
+   "sobra"
+  ],
+  "DU-37": [
+   "sobra"
+  ],
+  "DU-39": [
+   "sobra"
+  ],
+  "DU-40": [
+   "sobra"
+  ],
+  "DU-42": [
+   "sobra"
+  ],
+  "DU-44": [
+   "sobra"
+  ],
+  "DU-45": [
+   "sobra"
+  ],
+  "DU-47": [
+   "sobra"
+  ],
+  "DU-48": [
+   "falta_lo_esperado",
+   "sobra"
+  ],
+  "DU-49": [
+   "falta_lo_esperado"
+  ],
+  "DU-50": [
+   "falta_lo_esperado"
+  ],
+  "DU-51": [
+   "falta_lo_esperado"
+  ],
+  "DU-52": [
+   "sobra"
+  ],
+  "DU-53": [
+   "falta_lo_esperado"
+  ]
+ }
 }
