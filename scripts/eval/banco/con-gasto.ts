@@ -26,6 +26,7 @@ import { lineaPreciosVigentes } from "../../../src/lib/franco-conversa/precios";
 import { leerFrase } from "../../../src/lib/franco-conversa/lector";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { ctxBanco } from "./universo";
+import { rindeComunas } from "../../../src/lib/franco-conversa/herramienta-comuna";
 import { turno, type Pantalla } from "./turno";
 import { juzgar as juzgarCaso, type Caso } from "./caso";
 import { CASOS_MAPA_GUION } from "./situaciones/mapa-guion";
@@ -89,7 +90,7 @@ async function main() {
     const parte = d.decision.partes.find((x): x is Extract<typeof x, { p: "duda" }> => x.p === "duda");
     if (!parte) return;
     const res = await contestarDuda({ cliente: envuelto(`duda:${c.id}`, 2) as never, md: CRITERIO_MD, pregunta: parte.pregunta, plazoMs: 45_000,
-      variable: variableDuda({ e: d.estado, despues: despuesDeLaDuda(d.decision.partes, d.estado.turno), pregunta: parte.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, tasaPct: ctx.tasaPct, antes: [], escrito: c.texto, comparacion: s.comparacionAlModelo }) });
+      variable: variableDuda({ e: d.estado, despues: despuesDeLaDuda(d.decision.partes, d.estado.turno), pregunta: parte.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, tasaPct: ctx.tasaPct, rinde: rindeComunas(ctx.universo, ctx.uf), antes: [], escrito: c.texto, comparacion: s.comparacionAlModelo }) });
     const r = await llamar({ cliente, corrida, etiqueta: `juez:${c.id}`, params: {
       model: MODELO_JUEZ, max_tokens: 1200, thinking: { type: "between_tools" }, output_config: { format: { type: "json_schema", schema: ESQUEMA } },
       system: RUBRICA,

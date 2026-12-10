@@ -43,6 +43,7 @@ import { leerConversacion, guardarTurno, lugarDeClave, MAPA, type ConversacionGu
 import { debeRetomar, recuerdoTras } from "@/lib/franco-conversa/memoria/recuerdo";
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
 import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
+import { rindeComunas } from "@/lib/franco-conversa/herramienta-comuna";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -343,7 +344,7 @@ export async function POST(request: Request) {
     const res = await contestarDuda({
       cliente: new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), md: CRITERIO_MD, pregunta: parteDuda.pregunta, signal: corte.signal,
       plazoMs: LIMITE_DUDA_MS - (Date.now() - t0) - 300,
-      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, tasaPct: ctx.tasaPct, antes: francoDe(b.franco), escrito: ev.tipo === "dice" ? ev.texto : undefined, comparacion }),
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, tasaPct: ctx.tasaPct, rinde: rindeComunas(ctx.universo, ctx.uf), antes: francoDe(b.franco), escrito: ev.tipo === "dice" ? ev.texto : undefined, comparacion }),
     });
     await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "conversar", fila: res.clave, sin_respuesta: res.sinRespuesta, pregunta: res.sinRespuesta ? parteDuda.pregunta : null, costo_usd: Math.round(res.costoUSD * 1e5) / 1e5, ms: Date.now() - t0, es_prueba: true });
     // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.

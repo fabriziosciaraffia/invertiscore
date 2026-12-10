@@ -28,6 +28,7 @@ import { lineaPreciosVigentes } from "../../../src/lib/franco-conversa/precios";
 import { ctxConversacion } from "../../../src/lib/franco-conversa/conversar-servidor";
 import { nombreDelDepto } from "../../../src/lib/franco-conversa/base/zona";
 import { universoRapido } from "../../../src/lib/franco-conversa/datos-servidor";
+import { rindeComunas } from "../../../src/lib/franco-conversa/herramienta-comuna";
 import { leerFrase, type Lectura } from "../../../src/lib/franco-conversa/lector";
 
 const MODELO = "claude-sonnet-5-5";
@@ -129,7 +130,7 @@ async function turnoFranco(p: { cliente: unknown; corrida: unknown; estado: Esta
   } } };
   try {
     const res = await contestarDuda({ cliente: cliente as never, md: CRITERIO_MD, pregunta: parteDuda.pregunta, plazoMs: 30_000,
-      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, tasaPct: p.ctx.tasaPct, antes: ultimoFranco, escrito: p.ev.tipo === "dice" ? p.ev.texto : undefined }) });
+      variable: variableDuda({ e: r.estado, despues: despuesDeLaDuda(r.decision.partes, r.estado.turno), pregunta: parteDuda.pregunta, precios: lineaPreciosVigentes(), uf: p.ctx.uf, tasaPct: p.ctx.tasaPct, rinde: rindeComunas(p.ctx.universo, p.ctx.uf), antes: ultimoFranco, escrito: p.ev.tipo === "dice" ? p.ev.texto : undefined }) });
     const frase = fraseDeEntendido(res.entendido, perfilSabido(p.estado));
     if (frase) {
       const r2 = decidir(p.estado, { tipo: "dice", texto: frase }, { ...p.ctx, ficha: null });
