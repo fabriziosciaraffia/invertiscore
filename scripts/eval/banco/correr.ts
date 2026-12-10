@@ -28,8 +28,20 @@ import { capRate } from "../../../src/lib/asesoria/tres";
 import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
+import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/perfil-completo";
 import type { RindeComunas } from "../../../src/lib/franco-conversa/herramienta-comuna";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
+import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type PantallaDepto } from "./situaciones/depto";
+import { MOTOR_MUESTRA } from "../../../src/lib/invierte-v2/muestra-motor";
+import { cifrasDeDepto } from "../../../src/lib/invierte-v2/cifras-motor";
+import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
+import { deptoDelInforme, deptoDeMisDeptos, type DeptoAbierto } from "../../../src/lib/franco-conversa/depto/depto-abierto";
+import { decidirEnDepto } from "../../../src/lib/franco-conversa/depto/responder";
+import { motorDelInforme, motorDeMisDeptos } from "../../../src/lib/franco-conversa/depto/motor-sim";
+import type { MotorSim } from "../../../src/lib/franco-conversa/depto/simular";
+import { armarRespuesta } from "../../../src/lib/franco-conversa/base/conversar";
+import { AL_MODELO } from "./turno";
+import type { AnalisisInput } from "../../../src/lib/types";
 
 const DIR = __dirname;
 const SALIDA = join(DIR, "salida");
@@ -56,6 +68,104 @@ export function pasos(ctx: Ctx, cuenta: boolean): Array<{ clave: string; e: Esta
 export function conTres(e: EstadoConversacion): EstadoConversacion {
   const lugar = buscarLugar("muéstrame en metro Los Leones")?.lugar ?? null;
   return { ...e, mirando: { ...e.mirando, lugar, lugarFuente: "persona", tres: ["ll-01", "ll-02", "ll-03"] } } as unknown as EstadoConversacion;
+}
+
+/** EL PERFIL COMPLETO (tanda 4, punto A): el guion entero contestado (renta 3.000.000, pie UF 1.000, sin deudas), mirando Ñuñoa; con sus 3,
+ *  con un depto propuesto y con una comparación de dos guardada en la conversación. */
+const RESPUESTA_PERFIL: Record<string, string> = { renta: "3.000.000", renta2: "1.000.000", edad: "35", pie: "UF 1.000", deudas: "0" };
+export function estadosPerfil(ctx: Ctx, cuenta: boolean): Array<{ clave: EstadoPerfil; e: EstadoConversacion }> {
+  let e = estadoInicial({ cuenta });
+  let r = decidir(e, { tipo: "empezar" }, ctx);
+  e = r.estado;
+  for (let i = 0; i < 20 && (e.modo === "guion" || e.preguntaAbierta?.tipo === "dato"); i++) {
+    const pa = e.preguntaAbierta, op = r.decision.opciones[0];
+    const ev: Evento = pa?.tipo === "dato" && RESPUESTA_PERFIL[pa.clave] ? { tipo: "dice", texto: RESPUESTA_PERFIL[pa.clave] } : op ? { tipo: "toca", id: op.id } : { tipo: "dice", texto: "Ñuñoa" };
+    r = decidir(e, ev, ctx); e = r.estado;
+  }
+  if (!e.tope) throw new Error("el perfil completo del banco quedó sin tope");
+  const perfil = decidir(e, { tipo: "dice", texto: "muéstrame en ñuñoa" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", lugar: "Ñuñoa" }) }).estado;
+  const conTresR = decidir(perfil, { tipo: "dice", texto: "muéstrame los 3" }, ctx);
+  const tres = conTresR.estado;
+  const propuesto = decidir(perfil, { tipo: "dice", texto: "cuál me recomiendas?" }, ctx).estado;
+  if (tres.mirando.tres.length < 2 || propuesto.preguntaAbierta?.tipo !== "propuesta") throw new Error("el perfil completo del banco no llegó a sus 3 o al depto propuesto");
+  const cmp = { ...tres, cmpMapa: { ids: tres.mirando.tres.slice(0, 2), turno: tres.turno - 3, ultimo: null } } as EstadoConversacion;
+  return [{ clave: "perfil", e: perfil }, { clave: "tres", e: tres }, { clave: "propuesto", e: propuesto }, { clave: "cmp", e: cmp }];
+}
+export const SIT_PERFIL = "El mapa con el perfil completo";
+function correrPerfil(c: CasoPerfil, ctx: Ctx): Resultado {
+  const corridas: Corrida[] = [];
+  const graves: Falla[] = [];
+  for (const cuenta of [true, false]) {
+    for (const { clave, e } of estadosPerfil(ctx, cuenta)) {
+      if (c.en && !c.en.includes(clave)) continue;
+      let est = e;
+      for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx);
+      const ev: Evento = { tipo: "dice", texto: c.texto };
+      const s = turno(est, ev, ctx, { ficha: c.lee ? fichaDe(c.lee) : null, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
+      const donde = `${clave}${cuenta ? "" : " · sin cuenta"}`;
+      const ids = s.estado.mirando.tres.length ? s.estado.mirando.tres : est.mirando.tres;
+      const esc: Escenario = { clave: `perfil|${ids.join(",")}`, datos: datosMapa(ids, ctx, s.estado.tope?.plazo ?? 30, s.estado), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: SOBRE_DEPTOS(s.partes) };
+      corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta, antes: est, plazo: s.estado.tope?.plazo ?? 30 }), esc });
+      const s0 = turno(est, ev, ctx, { ficha: null, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
+      graves.push(...juzgar(c, s0, { enGuion: false, opcionesGuion: [], cuenta, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${donde}: ${f.detalle}` })));
+    }
+  }
+  const fallas = unicas(corridas.flatMap((x) => x.fallas));
+  return { caso: c, situacion: SIT_PERFIL, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
+}
+
+// ── DENTRO DEL DEPTO (tanda 4, B) ───────────────────────────────────────────
+export const SIT_DEPTO = "Dentro del depto (informe de renta larga)";
+let deptos: Array<{ p: PantallaDepto; d: DeptoAbierto; x: LoQueMuestra; motor: MotorSim }> | null = null;
+/** Las tres pantallas sobre el depto de muestra del motor fijo: el informe sin administración, con 7 % y Mis deptos con datos fijos. */
+export function deptosBanco() {
+  if (deptos) return deptos;
+  const base = { ...(MOTOR_MUESTRA.cuerpo as unknown as AnalisisInput), precio: 3090 };
+  const conAdmin: AnalisisInput = { ...base, usaAdministrador: true, comisionAdministrador: 7 };
+  const correr = (input: AnalisisInput) => recomputeResultsForLegacy(input, MOTOR_MUESTRA.uf, MOTOR_MUESTRA.mediana as never, new Date(MOTOR_MUESTRA.asOf));
+  const informe = (input: AnalisisInput, id: string) => {
+    const results = correr(input);
+    const args = { analisisId: id, avisoId: null, lugar: String(input.comuna ?? ""), loQueVe: [], firmado: false, invertir: null };
+    // El motor de la simulación, como lo arma la ruta (datosDelDepto › motorDelInforme).
+    const motor = motorDelInforme({ input, results, ufFrozen: MOTOR_MUESTRA.uf, medianaComuna: MOTOR_MUESTRA.mediana, asOf: new Date(MOTOR_MUESTRA.asOf), args });
+    return { d: deptoDelInforme({ ...args, results, input, veredicto: results.veredicto ?? null }), x: loQueMuestra(results, input), motor };
+  };
+  const r0 = correr(base);
+  const cifras = cifrasDeDepto({ publicadoUF: 3090, arriendoNoche: null, flujoNoche: null, analisis: { arriendoCLP: MOTOR_MUESTRA.arriendoCLP, flujoCLP: null, motor: MOTOR_MUESTRA, comparables: 6 }, uf: MOTOR_MUESTRA.uf, comparables: null });
+  const mis = deptoDeMisDeptos({ avisoId: "22222222-3333-4444-8555-666666666666", cifras, veredicto: r0.veredicto ?? null, score: r0.score ?? null, lugar: "Providencia", loQueVe: [], motor: { results: r0, input: base } });
+  deptos = [
+    { p: "informe", ...informe(base, "11111111-2222-4333-8444-555555555555") },
+    { p: "informe_admin", ...informe(conAdmin, "11111111-2222-4333-8444-555555555556") },
+    { p: "mis_deptos", d: mis, x: loQueMuestra(r0, base), motor: motorDeMisDeptos({ input: base, results: r0, motor: MOTOR_MUESTRA as never, avisoId: "22222222-3333-4444-8555-666666666666", lugar: "Providencia", pocosComparables: false }) },
+  ];
+  return deptos;
+}
+function correrDepto(c: CasoDepto): Resultado {
+  const corridas: Corrida[] = [];
+  for (const { p, d, x, motor } of deptosBanco()) {
+    if (c.en && !c.en.includes(p)) continue;
+    // El saludo primero (como cuando abre el informe), y la pregunta.
+    const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: d, motor }).estado;
+    const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: d, motor });
+    const resp = armarRespuesta({ estado: r.estado, decision: r.decision, duda: () => AL_MODELO, puntoMuertoS: 40 });
+    // La tarjeta de la simulación trae su texto («Lo calculé con el mismo motor del informe…») y sus filas: también es respuesta escrita.
+    const burbujas = resp.mensajes.flatMap((m) => m.tipo === "texto" ? [(m as { texto: string }).texto]
+      : m.tipo === "simulacion" ? [`[${(m as { titulo: string }).titulo}] ${(m as { filas: Array<{ k: string; antes: string; despues: string }> }).filas.map((f) => `${f.k} ${f.antes} → ${f.despues}`).join(" · ")} ${(m as { texto?: string }).texto ?? ""}`.trim()] : []);
+    const via: SalidaTurno["via"] = r.duda ? "modelo" : burbujas.length ? "codigo" : "nada";
+    const salida = { via, partes: r.decision.partes.map((q) => q.p), plan: null as never, burbujas, bloques: [], opciones: resp.opciones?.map((o) => o.texto) ?? [], sugerencias: [], campo: null, acciones: [],
+      preguntaModelo: r.duda ? c.texto : null, comparacionAlModelo: null, estado: r.estado, r: resp } as unknown as SalidaTurno;
+    const F: Falla[] = [];
+    const texto = burbujas.join(" ");
+    const ed = c.esperaDepto;
+    if (!burbujas.length) F.push({ cat: "no_entiende", detalle: "una pregunta sin respuesta escrita" });
+    else if (ed.via === "codigo" && via === "modelo") F.push({ cat: "responde_otra", detalle: "esperaba la cifra del informe por código; la manda al modelo" });
+    for (const k of ed.cifras?.(x, p) ?? []) if (!texto.includes(k)) F.push({ cat: "cifra_distinta", detalle: `no dice ${k}, la cifra del informe` });
+    for (const s0 of ed.si ?? []) if (!s0.re.test(texto)) F.push({ cat: "falta_lo_esperado", detalle: s0.por });
+    for (const n of ed.no ?? []) if ((typeof n.re === "function" ? n.re(x) : n.re).test(texto)) F.push({ cat: "responde_otra", detalle: n.por });
+    corridas.push({ donde: p, salida, fallas: F });
+  }
+  const fallas = unicas(corridas.flatMap((k) => k.fallas));
+  return { caso: c, situacion: SIT_DEPTO, corridas, fallas, gravesSinLector: [], pasa: corridas.length > 0 && !fallas.length };
 }
 
 interface Corrida { donde: string; salida: SalidaTurno; fallas: Falla[]; esc?: Escenario }
@@ -277,7 +387,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

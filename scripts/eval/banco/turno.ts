@@ -41,7 +41,7 @@ export interface SalidaTurno {
 const FICHA_BASE: Ficha = { intencion: "otra", datos: [], tipo_renta: null, compra: null, corrige: [], lugar: null, dormitorios: null, depto: null, eco: false, al_contado: false, pregunta: null };
 export const fichaDe = (p: Partial<Ficha>): Ficha => ({ ...FICHA_BASE, ...p });
 
-export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla?: Pantalla | null; ficha?: Ficha | null } = {}): SalidaTurno {
+export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla?: Pantalla | null; ficha?: Ficha | null; colsServidor?: (ids: string[]) => DeptoCmpMapa[] } = {}): SalidaTurno {
   const pantalla = o.pantalla ?? null;
   const fin = (via: SalidaTurno["via"], partes: string[], plan: PlanCmp, r: RespuestaConversar, preguntaModelo: string | null): SalidaTurno => ({
     via, partes, plan, r, preguntaModelo, estado: r.estado,
@@ -57,7 +57,8 @@ export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla
   const plan = planComparar(ev, e, pantalla?.ids ?? null, aLaVista);
   if (plan) {
     // La ruta lee las cifras del servidor para los ids del plan; el banco las toma de la pantalla del caso (las mismas que la vista).
-    const cols = plan.tipo === "pedir" ? null : pantalla ? pantalla.cols.filter((c) => plan.ids.includes(c.avisoId)) : null;
+    // Sin la comparación en pantalla (una guardada en la conversación: tanda 4), la ruta lee del servidor las cifras de esos ids.
+    const cols = plan.tipo === "pedir" ? null : pantalla ? pantalla.cols.filter((c) => plan.ids.includes(c.avisoId)) : o.colsServidor ? o.colsServidor(plan.ids) : null;
     const r = respuestaComparar(plan, e, cols && cols.length ? cols : null, { str: pantalla?.str ?? false, pie: pantalla?.pie ?? 20, plazo: pantalla?.plazo ?? 30, puntoMuertoS: ctx.puntoMuertoS });
     return fin("comparar", [`cmp:${plan.tipo === "pregunta" ? plan.q : plan.tipo}`], plan, r, null);
   }

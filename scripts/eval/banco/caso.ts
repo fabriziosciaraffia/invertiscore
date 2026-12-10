@@ -70,6 +70,10 @@ export interface Espera {
   sinBoton?: RegExp;
   /** Lo que tiene que llevar el modelo con la comparación abierta (lineasComparacion; tanda 3, el mayor riesgo). */
   alModelo?: Chequeo[];
+  /** Un bloque que tiene que salir (la tarjeta del tope dice hasta cuánto le alcanza: tanda 4). */
+  bloque?: string;
+  /** Acciones de pantalla que NO pueden salir (tanda 4, A1: una pregunta por una comuna no activa la tarjeta de un depto). */
+  sinAccion?: string[];
   /** Cada cifra de la respuesta, igual que la mostraría la comparación de sus 3 (tanda 3, punto D: MG-52/53). */
   cifrasComoCmp?: boolean;
 }
@@ -80,7 +84,7 @@ export interface Caso {
   id: string;
   texto: string;
   /** De dónde sale: la prueba de Fabrizio, la pasada de Claude, franco_preguntas, franco_turnos, una variante o un caso nuevo. */
-  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "capa-con-gasto-t3" | "texto-fabrizio";
+  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "capa-con-gasto-t3" | "texto-fabrizio" | "preview-claude-t4" | "simulados-t3b";
   variante_de?: string;
   /** Lo que escribe el lector simulado (la ficha que el lector real debería devolver; la capa con gasto mide si lo hace). */
   lee?: Partial<Ficha>;
@@ -106,6 +110,10 @@ export function familia(p: string): string {
   // «¿Te los muestro?» después de la tarjeta del tope (proponer_2/3, tanda 3b, MG-75) es el cierre de esa respuesta, no otra.
   if (OFERTA.has(p) || p.startsWith("puerta_") || p.startsWith("ofrece") || /^proponer_\d$/.test(p)) return "oferta";
   if (p === "duda") return "duda";
+  // La línea de lo que Franco puede hacer (la primera vez que muestra un resultado) cierra la respuesta; no es otra (tanda 4).
+  if (p === "capacidades") return "oferta";
+  // La tarjeta del tope: con ella, cuántos le alcanzan donde mira es la misma respuesta (tanda 4, «¿hasta cuánto me alcanza?»).
+  if (p.startsWith("tarjeta_")) return "tope";
   if (p.startsWith("tema_")) return p;
   if (p.startsWith("tres") || p.startsWith("explica_") || p === "dividendo_tres" || p === "compara_tres" || p === "el_mas_barato" || p === "recomienda" || p === "sin_recomendado" || p === "depto_datos") return "deptos";
   return p;
@@ -143,6 +151,8 @@ export function cifrasDe(t: string): string[] {
   return out;
 }
 
+/** Una frase que pregunta (con signo o con palabra de pregunta al comienzo). */
+const ES_PREGUNTA_CASO = /\?|^\s*(?:y |pero |oye |ya )?(?:qu[eé]|cu[aá]l|cu[aá]les|c[oó]mo|cu[aá]nto|cu[aá]nta|d[oó]nde|por ?qu[eé]|se puede|puedo)\b/i;
 const lista = <T>(x: T | T[]): T[] => (Array.isArray(x) ? x : [x]);
 
 /** Juzga una salida contra lo esperado. `enGuion`: la situación tiene una pregunta del guion pendiente (puede volver al final, una vez).
@@ -152,7 +162,12 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   const texto = s.burbujas.join(" ");
   const sinModelo = texto.replace(AL_MODELO, "");
   const fams = s.partes.map(familia);
-  const respuestas = Array.from(new Set(fams.filter((f) => f !== "guion" && f !== "acuse" && f !== "oferta")));
+  const conTope = fams.includes("tope");
+  // Tras un tema que contesta el código, «Toca uno para verlo…» o la pregunta corta que retoma son el paso (FRANCO-BASE §25 y P32: un
+  // mensaje termina con un paso), no otra respuesta. Tras una duda, en cambio, la respuesta va sola (tanda 3).
+  const conTema = s.partes.some((p) => p.startsWith("tema_"));
+  if (conTema) fams.forEach((f, i) => { if (/^(elige_tu|retomar_corto|toca_punto)$/.test(s.partes[i])) fams[i] = "acuse"; });
+  const respuestas = Array.from(new Set(fams.filter((f, i) => f !== "guion" && f !== "acuse" && f !== "oferta" && !(conTope && /^(mostrar_alcanzan|no_alcanza|elige_tu|toca_punto)/.test(s.partes[i])))));
   // ¿Tomó la respuesta del guion? La pregunta pendiente cambió o el perfil sumó un dato.
   const clave = (pa: EstadoConversacion["preguntaAbierta"]) => (pa && "clave" in pa ? `${pa.tipo}:${String(pa.clave)}` : pa?.tipo ?? "");
   const avanzo = clave(o.antes.preguntaAbierta) !== clave(s.estado.preguntaAbierta) || Object.keys(s.estado.perfil).length > Object.keys(o.antes.perfil).length;
@@ -160,6 +175,8 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
 
   // ── Universales ──
   if (!s.burbujas.length && !s.bloques.length) F.push({ cat: "no_entiende", detalle: "no responde nada" });
+  // TODA PREGUNTA TERMINA CON UNA RESPUESTA ESCRITA EN EL CHAT (tanda 4, chequeo general): una tarjeta o una acción de pantalla no la contesta.
+  else if (ES_PREGUNTA_CASO.test(c.texto) && !s.burbujas.length) F.push({ cat: "no_entiende", detalle: `una pregunta sin respuesta escrita (solo ${[...s.bloques, ...s.acciones].join(", ") || "nada"})` });
   // La tarjeta del tope, una vez por turno (tanda 3b, punto 2: el simulado «preguntón» la vio dos veces seguidas en t12).
   if (s.bloques.filter((b) => b === "tarjeta").length > 1) F.push({ cat: "sobra", detalle: `la tarjeta del tope sale ${s.bloques.filter((b) => b === "tarjeta").length} veces en el mismo turno` });
   else if (s.via !== "comparar" && fams.length && fams.every((f) => f === "guion") && !avanzo) F.push({ cat: "no_entiende", detalle: "responde solo con la misma pregunta del guion" });
@@ -214,6 +231,9 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   for (const x of e.no ?? []) if (vale(x) && x.re.test(sinModelo)) F.push({ cat: x.cat ?? "sobra", detalle: x.por ?? `dice ${x.re}` });
   if (e.boton && ![...s.opciones, ...s.sugerencias].some((b) => e.boton!.test(b))) F.push({ cat: "boton", detalle: `no ofrece ${e.boton}` });
   if (e.botonSinCuenta && !o.cuenta && !s.opciones.some((b) => e.botonSinCuenta!.test(b))) F.push({ cat: "boton", detalle: `sin cuenta, no ofrece ${e.botonSinCuenta}` });
+  if (e.bloque && !s.bloques.includes(e.bloque)) F.push({ cat: "falta_lo_esperado", detalle: `no muestra ${e.bloque}` });
+  const prohibidas = (e.sinAccion ?? []).filter((a) => s.acciones.includes(a));
+  if (prohibidas.length) F.push({ cat: "responde_otra", detalle: `hace ${prohibidas.join(", ")} (abre un depto) ante «${c.texto}»` });
   const viejos = e.sinBoton ? s.opciones.filter((b) => e.sinBoton!.test(b)) : [];
   if (viejos.length) F.push({ cat: "boton_viejo", detalle: `quedan «${viejos.join(" · ")}» bajo «${sinModelo.slice(0, 70) || "la respuesta del modelo"}»` });
   for (const x of e.alModelo ?? []) if (!x.re.test(s.comparacionAlModelo ?? "")) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `el modelo no recibe ${x.re}` });

@@ -1,0 +1,50 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// SITUACIÓN «EL MAPA CON EL PERFIL COMPLETO» (tanda 4, punto A, 10-dic-2026). La persona ya contestó todo el guion (renta 3.000.000, pie
+// UF 1.000, sin deudas) y mira Ñuñoa. Cada caso corre en cuatro estados, con cuenta y sin cuenta:
+//   · perfil: el perfil completo, mirando Ñuñoa;
+//   · tres: además, sus 3 a la vista;
+//   · propuesto: Franco ya propuso un depto (como el de Parque Almagro, UF 1.327, en la revisión del preview) y sus puertas están abiertas;
+//   · cmp: sus 3 a la vista y una comparación de dos guardada en la conversación (la pantalla ya no la muestra).
+// Las preguntas de las otras situaciones que aplican se copian del mapa (`de`), con su misma espera; las propias de este estado van abajo.
+// Chequeo general (caso.ts): toda pregunta termina con una respuesta escrita en el chat.
+// ─────────────────────────────────────────────────────────────────────────────
+import type { Caso } from "../caso";
+import { CASOS_MAPA_GUION } from "./mapa-guion";
+
+export type EstadoPerfil = "perfil" | "tres" | "propuesto" | "cmp";
+export type CasoPerfil = Caso & { en?: EstadoPerfil[] };
+
+const PREGUNTA = (q: string) => ({ intencion: "pregunta" as const, pregunta: q });
+const SIN_TARJETA = ["activo", "tres"];
+
+/** Del mapa: lugares, comparar, lo que cobra Franco, las de fondo, las comunas, la tasa, las contribuciones y «¿cuál me recomiendas?». */
+const DEL_MAPA = ["MG-01", "MG-05", "MG-09", "MG-11", "MG-12", "MG-13", "MG-19", "MG-22", "MG-23", "MG-24", "MG-25", "MG-28", "MG-29", "MG-30", "MG-33", "MG-35", "MG-36", "MG-38", "MG-39", "MG-40", "MG-41", "MG-42", "MG-57"];
+const copiados: CasoPerfil[] = DEL_MAPA.map((id, i) => {
+  const c = CASOS_MAPA_GUION.find((x) => x.id === id)!;
+  return { id: `PC-${String(i + 1).padStart(2, "0")}`, fuente: "variante", variante_de: id, texto: c.texto, lee: c.lee, antes: c.antes, espera: c.espera, nota: c.nota };
+});
+
+export const CASOS_PERFIL: CasoPerfil[] = [
+  ...copiados,
+  // ── El punto A1: una pregunta por una comuna no abre un depto, y nunca queda sin respuesta escrita (revisión del preview, 10-dic) ──
+  { id: "PC-30", fuente: "pedido-fabrizio", texto: "¿Que comuna me recomiendas?", lee: PREGUNTA("¿Qué comuna me recomiendas?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA }, nota: "en el preview: el chat se cerraba y aparecía la tarjeta del depto propuesto" },
+  { id: "PC-31", fuente: "pedido-fabrizio", texto: "que comuna me recomiendas para invertir?", lee: PREGUNTA("¿Qué comuna me recomiendas para invertir?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA } },
+  { id: "PC-32", fuente: "variante", variante_de: "PC-31", texto: "que comuna me recomiendas para invertir?", espera: { accion: "modelo", sinAccion: SIN_TARJETA }, nota: "sin lector (las reglas solas)" },
+  { id: "PC-33", fuente: "variante", variante_de: "PC-30", texto: "en que zona me recomiendas buscar?", lee: PREGUNTA("¿En qué zona me recomiendas buscar?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA } },
+  { id: "PC-34", fuente: "variante", variante_de: "PC-30", texto: "qué banco me recomiendas para el crédito?", lee: PREGUNTA("¿Qué banco me recomiendas?"), espera: { accion: "modelo", sinAccion: SIN_TARJETA } },
+  // ── «¿Cuál me recomiendas?» y «¿por qué?» con lo que hay a la vista: Franco elige y lo dice por escrito ──
+  { id: "PC-35", fuente: "nuevo", texto: "¿Cuál me recomiendas?", lee: PREGUNTA("¿Cuál me recomiendas?"), espera: { accion: "codigo" } },
+  { id: "PC-36", fuente: "nuevo", texto: "y cual me recomendarias tu?", espera: { accion: ["codigo", "modelo"] }, nota: "sin lector" },
+  { id: "PC-37", fuente: "nuevo", texto: "¿por qué ese?", lee: PREGUNTA("¿Por qué ese?"), espera: { accion: ["codigo", "modelo", "aclara"] }, en: ["tres", "propuesto", "cmp"] },
+  { id: "PC-38", fuente: "nuevo", texto: "¿cuánto pagaría al mes por ese?", lee: PREGUNTA("¿Cuánto pagaría al mes por ese?"), espera: { accion: ["codigo", "aclara"], si: [{ re: /\$\d|cuál|Cuál/, por: "no dice cuánto pagaría al mes" }] }, en: ["propuesto"] },
+  // ── Lo propio del perfil completo ──
+  { id: "PC-39", fuente: "nuevo", texto: "¿hasta cuánto me alcanza?", lee: PREGUNTA("¿Hasta cuánto me alcanza?"), espera: { accion: "codigo", bloque: "tarjeta" }, nota: "la tarjeta del tope dice hasta cuánto le alcanza" },
+  { id: "PC-40", fuente: "nuevo", texto: "cambia mi pie a UF 1.200", lee: { intencion: "corrige", datos: [{ clave: "pie", valor: 1200, unidad: "uf" }], corrige: ["pie"] }, espera: { accion: "codigo", si: [{ re: /1\.200/, por: "no dice el pie nuevo" }] } },
+  { id: "PC-41", fuente: "nuevo", texto: "¿con qué datos míos estás calculando?", lee: PREGUNTA("¿Con qué datos míos calculas?"), espera: { accion: ["codigo", "modelo"] } },
+  { id: "PC-42", fuente: "nuevo", texto: "muéstrame otros", lee: { intencion: "pide_ver" }, espera: { accion: ["mapa", "codigo"] } },
+  { id: "PC-43", fuente: "nuevo", texto: "¿y la comparación que hicimos, cuál ganaba?", lee: PREGUNTA("¿Cuál ganaba en la comparación?"), espera: { accion: ["cmp", "modelo"], no: [{ re: /Toca el primer depto/, cat: "responde_otra", por: "empieza una comparación nueva en vez de contestar sobre la que hicieron" }] }, en: ["cmp"] },
+  { id: "PC-44", fuente: "nuevo", texto: "¿qué comuna rinde más?", lee: PREGUNTA("¿Qué comuna rinde más?"), espera: { accion: ["modelo", "codigo"], sinAccion: SIN_TARJETA } },
+  // Releídos a mano (tanda 4): «recomendarías» no se leía como «¿cuál me recomiendas?», y la comparación guardada no se podía preguntar.
+  { id: "PC-45", fuente: "nuevo", texto: "y cual me recomendarias tu?", lee: PREGUNTA("¿Cuál me recomendarías?"), espera: { accion: "codigo", si: [{ re: /miraría|quedarme con uno|De tus 3/, por: "no dice cuál recomienda" }] }, nota: "iba al modelo" },
+  { id: "PC-46", fuente: "nuevo", texto: "¿y la comparación que hicimos, cuál convenía?", lee: PREGUNTA("¿Cuál convenía en la comparación?"), espera: { accion: "cmp", no: [{ re: /Toca el primer depto/, cat: "responde_otra", por: "empieza una comparación nueva en vez de contestar sobre la que hicieron" }] }, en: ["cmp"] },
+];
