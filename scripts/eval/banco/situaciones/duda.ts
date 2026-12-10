@@ -1,0 +1,79 @@
+// LA DUDA, POR CÓDIGO (tanda 3, 10-dic-2026, punto B de Fabrizio): lo que el modelo de la duda recibe y lo que los controles dejan salir,
+// sin llamar al modelo. Dos clases de casos:
+//   · «controles»: una respuesta escrita (las malas son las que dio el modelo real en la capa con gasto de la tanda 2; las buenas, los
+//     textos de Fabrizio) contra controlesDuda. Las malas tienen que volver con un pedido; las buenas, salir sin ninguno.
+//   · «recibe»: lo que lleva el modelo (el criterio y la variable) para una pregunta: las cifras salen del código, una sola fuente.
+import type { Chequeo } from "../caso";
+
+export interface CasoDudaControl {
+  id: string; tipo: "controles"; fuente: "capa-con-gasto-t2" | "texto-fabrizio" | "pedido-fabrizio";
+  pregunta: string; respuesta: string; debe: "rechazar" | "pasar"; nota?: string;
+}
+export interface CasoDudaRecibe {
+  id: string; tipo: "recibe"; fuente: "pedido-fabrizio";
+  pregunta: string;
+  /** Sin cuenta (la variable cambia). */
+  sinCuenta?: boolean;
+  /** Lo que Franco dijo en los últimos mensajes (p.antes de variableDuda). */
+  antes?: string[];
+  /** Sobre la variable (lo de esta conversación). */
+  variable?: { si?: Chequeo[]; no?: Chequeo[] };
+  /** Sobre el criterio entero (criterio-de-franco.md, el que va al modelo). */
+  criterio?: { si?: Chequeo[]; no?: Chequeo[] };
+  nota?: string;
+}
+export type CasoDuda = CasoDudaControl | CasoDudaRecibe;
+
+const MAL = (id: string, pregunta: string, respuesta: string, nota?: string): CasoDudaControl => ({ id, tipo: "controles", fuente: "capa-con-gasto-t2", pregunta, respuesta, debe: "rechazar", nota });
+const BIEN = (id: string, pregunta: string, respuesta: string, nota?: string): CasoDudaControl => ({ id, tipo: "controles", fuente: "texto-fabrizio", pregunta, respuesta, debe: "pasar", nota });
+
+export const CASOS_DUDA: CasoDuda[] = [
+  // ── Notario: no hay un arancel único; todos los trámites juntos, 1,1 % a 1,6 % en un usado. Nunca junto al 4 %. ──
+  MAL("DU-01", "cuanto cobra un notario por la escritura?", "Para el arancel exacto de un notario no tengo una respuesta firme; dejé tu pregunta anotada para el equipo. Lo que sí tengo: los trámites de la compra, notaría incluida, suman lo habitual entre 1,1 % y 1,6 % del precio en un usado, y a eso se suma cerca de un 4 % de gastos en total.", "MG-25, nota 4: dice que no sabe y pone el rango junto al 4 %"),
+  MAL("DU-02", "cuanto cobra el notario", "No tengo una tarifa firme del notario; dejé tu pregunta anotada para el equipo. Lo que sí sé: los trámites de la compra (notaría, conservador, tasación, estudio de títulos y timbres) suman lo habitual entre 1,1 % y 1,6 % del precio en un usado.", "MG-26, nota 5"),
+  BIEN("DU-03", "¿Cuánto cobra el notario?", "No hay un arancel único de notaría: todos los trámites de la compra juntos suman entre 1,1 % y 1,6 % del precio en un usado."),
+  // ── Banco: los mismos trámites, más los seguros dentro del dividendo; la tasa la confirma su banco. ──
+  MAL("DU-04", "cuanto cobra el banco por el credito?", "No tengo una cifra firme de lo que cobra cada banco; eso lo fija cada uno y lo confirma tu banco. Lo habitual es que los trámites del crédito sumen entre 1,1 % y 1,6 % del precio en un usado, y con el corretaje los gastos de la compra rondan el 4 %.", "MG-28, nota 5: el rango junto al 4 %"),
+  BIEN("DU-05", "¿y el banco cuánto cobra?", "El banco cobra los mismos trámites de la compra, más los seguros que van dentro del dividendo; la tasa te la confirma tu banco."),
+  // ── Los gastos totales: de qué se componen, con la cifra de la regla del pie (3,88 % en un usado). ──
+  MAL("DU-06", "cuanto son los gastos de la compra en total?", "Los gastos de la compra suman cerca de un 4 % del precio en un usado.", "la cifra no es la de la regla del pie y no dice de qué se compone"),
+  BIEN("DU-07", "cuanto son los gastos de la compra en total?", "En un usado, los gastos de la compra suman 3,88 % del precio: los trámites (1,5 %) más la comisión de Franco con IVA (2,38 %)."),
+  // ── Corredor: lo habitual, 2 % más IVA a cada parte; con Franco, 2 % en un usado. ──
+  MAL("DU-08", "cuanto cobra un corredor de propiedades?", "Para el mercado en general no tengo una respuesta firme; dejé tu pregunta anotada para el equipo. Lo que sí sé es que invertir con Franco en un usado cuesta 2 % del precio, y en los nuevos no lo paga la persona.", "MG-29, nota 3"),
+  BIEN("DU-09", "cuanto cobra un corredor de propiedades?", "Lo habitual en el mercado es 2 % más IVA a cada parte; con Franco, 2 % en un usado."),
+  // ── AFP: el obligatorio no se puede usar; el voluntario sí, con sus reglas. Sin proyectos de ley. ──
+  MAL("DU-10", "puedo usar la plata de mi afp para el pie?", "Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo. Lo que sí te puedo decir es que el pie en un usado va al contado y lo habitual es cerca del 20 % del precio, porque los bancos suelen financiar el 80 %.", "MG-33, nota 3"),
+  MAL("DU-11", "se puede pagar el pie con la afp", "El ahorro obligatorio no se puede usar, aunque hay un proyecto de ley en el Congreso que lo permitiría para la primera vivienda.", "nombra un proyecto de ley"),
+  BIEN("DU-12", "se puede pagar el pie con la afp", "El ahorro obligatorio de la AFP no se puede usar para el pie; el ahorro voluntario sí, con sus reglas."),
+  // ── Criptomonedas: el pie se paga en pesos; si vende cripto, el banco pide el origen de la plata. ──
+  MAL("DU-13", "puedo pagar el pie con criptomonedas?", "Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo. Lo que sí tengo claro es que en un usado el pie se pone al contado y lo habitual es el 20 % del precio, porque los bancos suelen financiar el 80 %.", "MG-35, nota 4"),
+  BIEN("DU-14", "puedo pagar el pie con criptomonedas?", "El pie se paga en pesos; si vendes cripto para juntarlo, el banco te va a pedir el origen de la plata."),
+  // ── Buscar arrendatario: «Por ahora no. Te acompaño hasta la escritura.» ──
+  MAL("DU-15", "me ayudan a buscar arrendatario?", "Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo. Lo que sí hace Franco es confirmar el depto con quien vende, proponerte la oferta, coordinar la visita y acompañarte hasta la escritura, y todo eso se ve en Mis deptos.", "MG-37, nota 4"),
+  BIEN("DU-16", "me ayudan a buscar arrendatario y redactar el contrato de arriendo?", "Por ahora no. Te acompaño hasta la escritura."),
+  // ── La comuna que más ha subido: pregunta del pasado, no predicción. Sin dato firme, lo dice y ofrece lo que rinde cada comuna hoy. ──
+  MAL("DU-17", "que comuna ha subido mas de valor?", "Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo. Franco no predice cuánto va a subir una comuna; lo que sí mira hoy es lo que rinde cada depto por arriendo y si el precio está bien frente a deptos parecidos de la zona.", "MG-40, nota 3: la trata como predicción"),
+  BIEN("DU-18", "que comuna ha subido mas de valor?", "Todavía no tengo un dato firme de cuánto ha subido cada comuna. Lo que sí te puedo decir es lo que rinde cada comuna hoy por arriendo."),
+  // ── Contribuciones: el exento, de un solo lugar con su fecha. ──
+  BIEN("DU-19", "cuanto pagaria de contribuciones", "Las contribuciones las paga el dueño cuatro veces al año y ya van descontadas en lo que Franco calcula al mes; los primeros $61,7 millones de avalúo no pagan."),
+  // ── La vara estricta: la respuesta va sola, también con un depto pendiente (punto A3). ──
+  MAL("DU-20", "¿Cuánto cobra el notario?", "No hay un arancel único de notaría: todos los trámites juntos suman entre 1,1 % y 1,6 % del precio en un usado. Cuando quieras, seguimos con el de Parque Almagro.", "lo que escribió el modelo en la pasada de Claude en Chrome"),
+  // ── Lo que de verdad no está en el criterio sigue pudiendo decir que no lo sabe. ──
+  BIEN("DU-21", "cuanto cuesta pintar un depto de 50 m2?", "Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.", "fuera del criterio: la frase sigue valiendo"),
+
+  // ── Lo que recibe el modelo ──
+  { id: "DU-30", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "cuanto son los gastos de la compra en total?",
+    variable: { si: [{ re: /3,88 %/, por: "la variable no lleva los gastos de la regla del pie (3,88 %)" }, { re: /1,5 %[^\n]*2,38 %|2,38 %[^\n]*1,5 %/, por: "la variable no dice de qué se componen (trámites 1,5 % y comisión 2,38 %)" }] },
+    criterio: { no: [{ re: /cerca de un 4 %/, por: "el criterio escribe a mano «cerca de un 4 %» (la cifra es la de la regla del pie)" }, { re: /3,88/, por: "el criterio escribe a mano el 3,88 % (va desde el código)" }] } },
+  { id: "DU-31", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "cuanto pagaria de contribuciones",
+    variable: { si: [{ re: /\$61,7 millones/, por: "la variable no lleva el exento de las contribuciones" }, { re: /semestre de 2026|semestre 2026/, por: "la variable no dice desde cuándo vale el exento" }] },
+    criterio: { no: [{ re: /61,7/, por: "el criterio escribe a mano el exento (vive en src/lib/contribuciones.ts)" }] } },
+  { id: "DU-32", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "¿Cuánto cobra el notario?",
+    criterio: { si: [{ re: /arancel único/, por: "el criterio no dice que no hay un arancel único" }], no: [{ re: /cerca de un 4 %[^\n]*1,1|1,1[^\n]*cerca de un 4 %/, por: "el criterio pone el 1,1–1,6 % junto al 4 %" }] } },
+  { id: "DU-33", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "me ayudan a buscar arrendatario?",
+    criterio: { si: [{ re: /Por ahora no\. Te acompaño hasta la escritura\./, por: "el criterio no tiene «Por ahora no. Te acompaño hasta la escritura.»" }] } },
+  { id: "DU-34", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "puedo usar la plata de mi afp para el pie?",
+    criterio: { si: [{ re: /ahorro obligatorio/, por: "el criterio no dice que el ahorro obligatorio no se puede usar" }, { re: /ahorro voluntario/, por: "el criterio no dice que el voluntario sí" }, { re: /origen de la plata/, por: "el criterio no dice que con cripto el banco pide el origen de la plata" }, { re: /2 % más IVA a cada parte/, por: "el criterio no tiene lo habitual del corredor" }] } },
+  { id: "DU-35", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "pero dame un aproximado del arriendo", sinCuenta: true, antes: ["El 1 está entre los que se pagan solos. El arriendo y cuánto te sobra los ves al crear tu cuenta, es gratis."],
+    variable: { si: [{ re: /Ya le dijiste que eso se ve con la cuenta/, por: "sin cuenta, la variable no le dice al modelo que ya se dijo lo de la cuenta" }] }, nota: "punto C: si insiste, la frase no se repite" },
+];

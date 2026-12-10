@@ -8,12 +8,12 @@
 import type { Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import type { EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import type { PreguntaCmp } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
-import { quienGana, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { arriendoDicho, quienGana, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { AL_MODELO, type SalidaTurno } from "./turno";
 
 export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta", "contradice"] as const;
 export type Grave = (typeof GRAVES)[number];
-export type Categoria = Grave | "guion_intercalado" | "botones_del_guion" | "palabra_interna" | "falta_lo_esperado" | "sobra" | "boton";
+export type Categoria = Grave | "guion_intercalado" | "botones_del_guion" | "boton_viejo" | "palabra_interna" | "falta_lo_esperado" | "sobra" | "boton";
 export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
   no_entiende: "No entiende un pedido claro",
   dos_cosas: "Responde dos cosas a la vez",
@@ -24,6 +24,7 @@ export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
   contradice: "Afirma algo que no calza con los datos o con otra respuesta",
   guion_intercalado: "El guion se mete en la respuesta",
   botones_del_guion: "Quedan los botones del guion sin su pregunta",
+  boton_viejo: "Quedan botones que no son de esta respuesta",
   palabra_interna: "Palabra interna",
   falta_lo_esperado: "Falta lo esperado",
   sobra: "Dice algo que no debe",
@@ -62,17 +63,29 @@ export interface Espera {
   temaNo?: string[];
   /** Un botón o una sugerencia que tiene que ofrecer. */
   boton?: RegExp;
+  /** Un botón que tiene que ofrecer solo sin cuenta (crear la cuenta: tanda 3, punto C). */
+  botonSinCuenta?: RegExp;
+  /** Botones que NO pueden quedar (los de un depto anterior bajo otra respuesta, o «Seguir con las preguntas» tras «no te lo doy todavía»:
+   *  tanda 3, puntos A2 y D). */
+  sinBoton?: RegExp;
+  /** Lo que tiene que llevar el modelo con la comparación abierta (lineasComparacion; tanda 3, el mayor riesgo). */
+  alModelo?: Chequeo[];
+  /** Cada cifra de la respuesta, igual que la mostraría la comparación de sus 3 (tanda 3, punto D: MG-52/53). */
+  cifrasComoCmp?: boolean;
 }
+/** Una frase de antes: el texto solo (las reglas) o con la ficha que escribiría el lector. */
+export type Antes = string | { texto: string; lee?: Partial<Ficha> };
+export const textoAntes = (a: Antes): string => (typeof a === "string" ? a : a.texto);
 export interface Caso {
   id: string;
   texto: string;
   /** De dónde sale: la prueba de Fabrizio, la pasada de Claude, franco_preguntas, franco_turnos, una variante o un caso nuevo. */
-  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio";
+  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "texto-fabrizio";
   variante_de?: string;
   /** Lo que escribe el lector simulado (la ficha que el lector real debería devolver; la capa con gasto mide si lo hace). */
   lee?: Partial<Ficha>;
   /** Frases que van antes, sin juzgar (el contexto de «¿y ese?»). */
-  antes?: string[];
+  antes?: Antes[];
   espera: Espera;
   nota?: string;
 }
@@ -107,7 +120,7 @@ export function cifrasDePantalla(cols: readonly DeptoCmpMapa[], o: { pie: number
   for (const c of cols) {
     s.add(`UF ${miles(c.precioUF)}`);
     if (c.convieneDesdeUF != null) s.add(`UF ${miles(c.convieneDesdeUF)}`);
-    if (c.arriendo != null) s.add(`$${miles(c.arriendo)}`);
+    if (c.arriendo != null) s.add(`$${miles(arriendoDicho(c.arriendo))}`); // a miles, como lo dice la comparación (tanda 3)
     if (c.flujo != null) s.add(`$${miles(c.flujo)}`);
     if (c.rindePct != null) s.add(`${pct1(c.rindePct)} %`);
     if (c.m2 != null) {
@@ -133,7 +146,7 @@ const lista = <T>(x: T | T[]): T[] => (Array.isArray(x) ? x : [x]);
 
 /** Juzga una salida contra lo esperado. `enGuion`: la situación tiene una pregunta del guion pendiente (puede volver al final, una vez).
  *  `cols`: con la comparación a la vista, las cifras contra las que se verifica. */
-export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesGuion: string[]; antes: EstadoConversacion; cols?: readonly DeptoCmpMapa[]; pie?: number; plazo?: number; cuenta?: boolean }): Falla[] {
+export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesGuion: string[]; antes: EstadoConversacion; cols?: readonly DeptoCmpMapa[]; pie?: number; plazo?: number; cuenta?: boolean; colsTres?: readonly DeptoCmpMapa[] }): Falla[] {
   const F: Falla[] = [];
   const texto = s.burbujas.join(" ");
   const sinModelo = texto.replace(AL_MODELO, "");
@@ -197,5 +210,14 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   for (const x of e.si ?? []) if (vale(x) && !x.re.test(sinModelo)) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `no dice ${x.re}` });
   for (const x of e.no ?? []) if (vale(x) && x.re.test(sinModelo)) F.push({ cat: x.cat ?? "sobra", detalle: x.por ?? `dice ${x.re}` });
   if (e.boton && ![...s.opciones, ...s.sugerencias].some((b) => e.boton!.test(b))) F.push({ cat: "boton", detalle: `no ofrece ${e.boton}` });
+  if (e.botonSinCuenta && !o.cuenta && !s.opciones.some((b) => e.botonSinCuenta!.test(b))) F.push({ cat: "boton", detalle: `sin cuenta, no ofrece ${e.botonSinCuenta}` });
+  const viejos = e.sinBoton ? s.opciones.filter((b) => e.sinBoton!.test(b)) : [];
+  if (viejos.length) F.push({ cat: "boton_viejo", detalle: `quedan «${viejos.join(" · ")}» bajo «${sinModelo.slice(0, 70) || "la respuesta del modelo"}»` });
+  for (const x of e.alModelo ?? []) if (!x.re.test(s.comparacionAlModelo ?? "")) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `el modelo no recibe ${x.re}` });
+  if (e.cifrasComoCmp && o.colsTres?.length) {
+    const ok = cifrasDePantalla(o.colsTres, { pie: o.pie ?? 20, plazo: o.plazo ?? 30 });
+    const malas = cifrasDe(sinModelo).filter((x) => !ok.has(x));
+    if (malas.length) F.push({ cat: "cifra_distinta", detalle: `${malas.join(", ")} no es como lo muestra la comparación de esos 3` });
+  }
   return F;
 }

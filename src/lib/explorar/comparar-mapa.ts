@@ -21,6 +21,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Lo que una columna necesita de un depto del mapa. */
+/** EL ARRIENDO COMO SE DICE (tanda 3, punto D, 10-dic-2026): a miles, en la tarjeta de la comparación y en el chat (sus 3 y la
+ *  comparación), una sola regla. La base ya lo guarda a miles en casi todos los avisos (98 % de una muestra de 2.000); el resto se
+ *  redondea igual, para que el chat y la tarjeta digan la misma cifra. */
+export const arriendoDicho = (n: number): number => Math.round(n / 1000) * 1000;
+
 export interface DeptoCmpMapa {
   avisoId: string;
   /** Cómo se nombra: el metro sin «Metro» («Los Leones»), el barrio o la avenida, o la comuna. */

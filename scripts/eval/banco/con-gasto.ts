@@ -27,7 +27,7 @@ import { leerFrase } from "../../../src/lib/franco-conversa/lector";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { ctxBanco } from "./universo";
 import { turno, type Pantalla } from "./turno";
-import { juzgar as juzgarCaso, type Caso } from "./caso";
+import { juzgar as juzgarCaso, textoAntes, type Caso } from "./caso";
 import { CASOS_MAPA_GUION } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION } from "./situaciones/comparacion";
 import { conTres, pantallaDe, pasos } from "./correr";
@@ -106,7 +106,7 @@ async function main() {
         const ps = pasos(ctx, cuenta);
         const p = ps.find((x) => x.clave === (c.paso ?? "experiencia")) ?? ps[0];
         let e = c.tres === "solo" ? conTres(p.e) : p.e;
-        for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: a }, ctx).estado;
+        for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: textoAntes(a) }, ctx).estado;
         await uno(c, "Mapa, a mitad del guion", `${p.clave}${cuenta ? "" : " · sin cuenta"}${c.tres === "solo" ? " · con sus 3" : ""}`, e, null, { enGuion: true, opcionesGuion: e.opciones.map((x) => x.texto), cuenta, antes: e }, cuenta);
       }
     }
@@ -117,7 +117,7 @@ async function main() {
       const v = c.en[0];
       const pant = pantallaDe(v);
       let e = turno(enGuion, { tipo: "comparo" }, ctx, { pantalla: pant }).estado;
-      for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: a }, ctx, { pantalla: pant }).estado;
+      for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: textoAntes(a) }, ctx, { pantalla: pant }).estado;
       await uno(c, "Comparación abierta", v, e, pant, { antes: e, enGuion: false, opcionesGuion: enGuion.opciones.map((x) => x.texto), cols: pant.cols as DeptoCmpMapa[], pie: pant.pie, plazo: pant.plazo, cuenta: true }, true);
     }
     avisar(`comparación lista: ${lecturas.length} lecturas, ${dudas.length} dudas`);

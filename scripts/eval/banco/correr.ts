@@ -19,12 +19,15 @@ import { buscarLugar } from "../../../src/lib/franco-conversa/base/zona";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { ctxBanco } from "./universo";
 import { fichaDe, turno, type Pantalla, type SalidaTurno } from "./turno";
-import { GRAVES, juzgar, NOMBRE_CATEGORIA, type Caso, type Categoria, type Falla } from "./caso";
+import { GRAVES, juzgar, NOMBRE_CATEGORIA, textoAntes, type Antes, type Caso, type Categoria, type Falla } from "./caso";
 import { CASOS_MAPA_GUION, type CasoMapa } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION, COL_A, COL_B, COL_C, type CasoCmp, type Variante } from "./situaciones/comparacion";
 import { familia } from "./caso";
 import { cruzar, revisar, type DatoDepto, type Escenario } from "./coherencia";
 import { capRate } from "../../../src/lib/asesoria/tres";
+import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
+import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
+import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 
 const DIR = __dirname;
@@ -67,6 +70,15 @@ function datosMapa(ids: readonly string[], ctx: Ctx, plazo: number): DatoDepto[]
 function datosCmp(cols: readonly DeptoCmpMapa[]): DatoDepto[] {
   return cols.map((c) => ({ id: `el de ${c.nombre}`, refs: new RegExp(`\\bel de ${escRe(c.nombre)}\\b|\\bel de UF ${escRe(milesB(c.precioUF))}\\b`), rinde: c.rindePct, flujo: c.flujo, precio: c.precioUF, m2: c.m2 ?? null, arriendo: c.arriendo }));
 }
+/** Sus 3 como columnas de la comparación (las mismas cifras que mostraría la comparación de esos deptos: tanda 3, MG-52/53). */
+function colsDeTres(ids: readonly string[], ctx: Ctx, plazo: number): DeptoCmpMapa[] {
+  return ids.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c).map((x) => {
+    const cr = capRate(x, ctx.uf);
+    return { avisoId: x.id, nombre: x.id, dormitorios: x.dormitorios, m2: x.m2 ?? null, precioUF: x.precioUF, arriendo: x.arriendo ?? null, rindePct: cr == null ? null : Math.round(cr * 1000) / 10, flujo: (x.flujo as Record<number, number | null>)[plazo] ?? null, clase: "comprar", score: x.score ?? null } as DeptoCmpMapa;
+  });
+}
+/** Una frase de antes, con la ficha del lector si el caso la trae. */
+const turnoAntes = (e: EstadoConversacion, a: Antes, ctx: Ctx, pantalla?: Pantalla) => turno(e, { tipo: "dice", texto: textoAntes(a) }, ctx, { pantalla: pantalla ?? null, ficha: typeof a !== "string" && a.lee ? fichaDe(a.lee) : null }).estado;
 const SOBRE_DEPTOS = (partes: string[]) => partes.some((p) => familia(p) === "deptos" || p === "por_que_tres" || p === "proponer_4");
 interface Resultado { caso: Caso; situacion: string; corridas: Corrida[]; fallas: Falla[]; gravesSinLector: Falla[]; pasa: boolean }
 
@@ -83,14 +95,16 @@ function correrMapa(c: CasoMapa, ctx: Ctx): Resultado {
       if (c.tres) estados.push({ e: conTres(p.e), tres: true });
       for (const { e, tres } of estados) {
         let est = e;
-        for (const a of c.antes ?? []) est = turno(est, { tipo: "dice", texto: a }, ctx).estado;
-        const opcionesGuion = est.opciones.map((o) => o.texto);
+        for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx);
+        // Los botones del guion son los de la pregunta del paso, no los que dejó una frase de antes (los de un depto: tanda 3).
+        const opcionesGuion = e.opciones.map((o) => o.texto);
         const ev: Evento = { tipo: "dice", texto: c.texto };
         const s = turno(est, ev, ctx, { ficha: c.lee ? fichaDe(c.lee) : null });
         const donde = `${p.clave}${cuenta ? "" : " · sin cuenta"}${tres ? " · con sus 3" : ""}`;
         const ids = s.estado.mirando.tres.length ? s.estado.mirando.tres : est.mirando.tres;
         const esc: Escenario = { clave: `mapa|${ids.join(",")}`, datos: datosMapa(ids, ctx, s.estado.tope?.plazo ?? 30), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: SOBRE_DEPTOS(s.partes) };
-        corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: true, opcionesGuion, cuenta, antes: est }), esc });
+        const colsTres = c.espera.cifrasComoCmp && ids.length ? colsDeTres(ids, ctx, s.estado.tope?.plazo ?? 30) : undefined;
+        corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: true, opcionesGuion, cuenta, antes: est, colsTres, plazo: s.estado.tope?.plazo ?? 30 }), esc });
         const s0 = turno(est, ev, ctx, { ficha: null });
         graves.push(...juzgar(c, s0, { enGuion: true, opcionesGuion, cuenta, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${donde}: ${f.detalle}` })));
       }
@@ -100,11 +114,22 @@ function correrMapa(c: CasoMapa, ctx: Ctx): Resultado {
   return { caso: c, situacion: "Mapa, a mitad del guion", corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
 }
 
-const DONDE_CMP: Record<Variante, string> = { dos: "de dos", tres: "de tres", str: "renta corta", pie30: "pie 30 %", div2: "de dos, divididos", div3: "de tres, divididos", pos: "de dos, uno deja plata" };
+const DONDE_CMP: Record<Variante, string> = { dos: "de dos", tres: "de tres", str: "renta corta", pie30: "pie 30 %", div2: "de dos, divididos", div3: "de tres, divididos", pos: "de dos, uno deja plata",
+  e_v2: "de dos, empate en el veredicto", e_r2: "de dos, empate en lo que rinde", e_m2: "de dos, empate en el mes", e_v3: "de tres, empate en el veredicto", e_r3: "de tres, empate en lo que rinde", e_m3: "de tres, empate en el mes" };
 const AL_MODELO_RE = /‹va al modelo›/g;
 export function pantallaDe(v: Variante): Pantalla {
   // Tanda 2 (punto 3): comparaciones divididas, donde ninguno gana en las tres cosas. De dos: el de Ñuble conviene al precio publicado; el de
   // Irarrázaval rinde más y en él pones menos. De tres: cada uno gana en una. Y una donde uno deja plata al mes (punto 4).
+  // Tanda 3 (punto A1): empates. Un empate no cuenta en contra: si uno gana en todo lo que es distinto, Franco lo nombra. La de dos en el
+  // veredicto es la de La Moneda que vio Claude en Chrome (los dos Comprar; uno rinde 5,6 contra 5,3 y pide menos al mes).
+  const B_COMPRA: DeptoCmpMapa = { ...COL_B, clase: "comprar", convieneDesdeUF: undefined, score: 72 };
+  const C_COMPRA: DeptoCmpMapa = { ...COL_C, clase: "comprar", convieneDesdeUF: undefined, score: 71 };
+  if (v === "e_v2") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, rindePct: 5.6, flujo: -60_000 }, { ...B_COMPRA, rindePct: 5.3, flujo: -110_000 }], str: false, pie: 20, plazo: 30 };
+  if (v === "e_r2") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [COL_A, { ...COL_B, rindePct: 6.3 }], str: false, pie: 20, plazo: 30 };
+  if (v === "e_m2") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, flujo: -120_000 }, { ...COL_B, flujo: -120_000 }], str: false, pie: 20, plazo: 30 };
+  if (v === "e_v3") return { ids: [COL_A.avisoId, COL_B.avisoId, COL_C.avisoId], cols: [COL_A, B_COMPRA, C_COMPRA], str: false, pie: 20, plazo: 30 };
+  if (v === "e_r3") return { ids: [COL_A.avisoId, COL_B.avisoId, COL_C.avisoId], cols: [COL_A, { ...COL_B, rindePct: 6.3 }, COL_C], str: false, pie: 20, plazo: 30 };
+  if (v === "e_m3") return { ids: [COL_A.avisoId, COL_B.avisoId, COL_C.avisoId], cols: [COL_A, COL_B, { ...COL_C, flujo: -95_000 }], str: false, pie: 20, plazo: 30 };
   if (v === "div2") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, rindePct: 5.5, flujo: -150_000 }, { ...COL_B, rindePct: 6.1, flujo: -90_000 }], str: false, pie: 20, plazo: 30 };
   if (v === "div3") return { ids: [COL_A.avisoId, COL_B.avisoId, COL_C.avisoId], cols: [{ ...COL_A, rindePct: 5.5, flujo: -150_000 }, { ...COL_B, rindePct: 6.1, flujo: -130_000 }, { ...COL_C, rindePct: 5.9, flujo: -90_000 }], str: false, pie: 20, plazo: 30 };
   if (v === "pos") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, flujo: 25_000 }, COL_B], str: false, pie: 20, plazo: 30 };
@@ -121,7 +146,7 @@ function correrCmp(c: CasoCmp, ctx: Ctx): Resultado {
     const pant = pantallaDe(v);
     // La comparación queda en el hilo (evento «comparo»), con el guion pendiente detrás.
     let e = turno(enGuion, { tipo: "comparo" }, ctx, { pantalla: pant }).estado;
-    for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: a }, ctx, { pantalla: pant }).estado;
+    for (const a of c.antes ?? []) e = turnoAntes(e, a, ctx, pant);
     const ev: Evento = { tipo: "dice", texto: c.texto };
     const o = { antes: e, enGuion: false, opcionesGuion: enGuion.opciones.map((x) => x.texto), cols: pant.cols as DeptoCmpMapa[], pie: pant.pie, plazo: pant.plazo, cuenta: true };
     const s = turno(e, ev, ctx, { pantalla: pant, ficha: c.lee ? fichaDe(c.lee) : null });
@@ -136,6 +161,30 @@ function correrCmp(c: CasoCmp, ctx: Ctx): Resultado {
 // ── La página ────────────────────────────────────────────────────────────────
 const nota = (pasan: number, total: number) => (1 + (6 * pasan) / total).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const esGrave = (f: Falla) => (GRAVES as readonly string[]).includes(f.cat);
+/** LA DUDA POR CÓDIGO (tanda 3, punto B): los controles contra respuestas escritas, y lo que recibe el modelo. Sin modelo. */
+const SIT_DUDA = "La duda (controles y lo que recibe el modelo)";
+function correrDuda(c: CasoDuda, ctx: Ctx): Resultado {
+  const caso = { id: c.id, fuente: c.fuente, texto: c.pregunta, espera: { accion: "cualquiera" }, nota: c.nota } as Caso;
+  const F: Falla[] = [];
+  let mostrado: string;
+  if (c.tipo === "controles") {
+    const pedidos = controlesDuda(c.respuesta, c.pregunta);
+    mostrado = `«${c.respuesta}» → ${pedidos.length ? `vuelve con: ${pedidos.join(" / ")}` : "sale tal cual"}`;
+    if (c.debe === "rechazar" && !pedidos.length) F.push({ cat: "sobra", detalle: "los controles la dejan salir (tenía que volver con un pedido)" });
+    if (c.debe === "pasar" && pedidos.length) F.push({ cat: "falta_lo_esperado", detalle: `los controles la frenan: ${pedidos.join(" / ")}` });
+  } else {
+    const p = pasos(ctx, !c.sinCuenta).find((x) => x.clave === "tipoRenta")!;
+    const variable = variableDuda({ e: p.e, despues: "", pregunta: c.pregunta, antes: c.antes ?? [], uf: ctx.uf });
+    mostrado = `variable: «${variable.replace(/\n/g, " ⏎ ").slice(0, 600)}»`;
+    for (const [donde, txt, ch] of [["la variable", variable, c.variable], ["el criterio", CRITERIO_MD, c.criterio]] as const) {
+      for (const x of ch?.si ?? []) if (!x.re.test(txt)) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `${donde} no lleva ${x.re}` });
+      for (const x of ch?.no ?? []) if (x.re.test(txt)) F.push({ cat: x.cat ?? "sobra", detalle: x.por ?? `${donde} lleva ${x.re}` });
+    }
+  }
+  const salida = { via: "modelo", partes: [c.tipo], burbujas: [mostrado], bloques: [], opciones: [], sugerencias: [], campo: null, acciones: [] } as unknown as SalidaTurno;
+  return { caso, situacion: SIT_DUDA, corridas: [{ donde: c.tipo, salida, fallas: F }], fallas: F, gravesSinLector: [], pasa: !F.length };
+}
+
 function respuestaDe(r: Resultado): string {
   // La corrida que muestra la primera falla (o la primera, si pasa). Si corre con sus 3 y sin ellos, las dos (tanda 2: sin sus 3, Franco
   // elige OTROS 3, y la página mostraba solo esa; al lado de un caso con sus 3 parecía una contradicción).
@@ -180,7 +229,7 @@ function pagina(rs: Resultado[], sha: string): string {
     for (const r of xs) {
       L.push(`### ${r.caso.id} · «${r.caso.texto}»${r.fallas.some(esGrave) ? " · GRAVE" : ""}`, "");
       L.push(`- **Fuente:** ${r.caso.fuente}${r.caso.variante_de ? ` (variante de ${r.caso.variante_de})` : ""}${r.caso.nota ? ` — ${r.caso.nota}` : ""}`);
-      if (r.caso.antes?.length) L.push(`- **Antes:** ${r.caso.antes.map((a) => `«${a}»`).join(", ")}`);
+      if (r.caso.antes?.length) L.push(`- **Antes:** ${r.caso.antes.map((a) => `«${textoAntes(a)}»`).join(", ")}`);
       L.push(`- **Esperado:** ${esperadoDe(r.caso)}`);
       L.push(`- **Respondió Franco:** ${respuestaDe(r)}`);
       const fallanEn = r.corridas.filter((x) => x.fallas.length).map((x) => x.donde);
@@ -205,7 +254,7 @@ function pagina(rs: Resultado[], sha: string): string {
 
 /** `--listado`: los casos con su resultado esperado, en tablas de markdown (para el documento; sin correr nada). */
 function listado(): string {
-  const fila = (c: Caso & { paso?: string; tres?: string; en?: string[] }) => `| ${c.id} | «${c.texto.replace(/\|/g, "/")}»${c.antes?.length ? ` (después de ${c.antes.map((a) => `«${a}»`).join(", ")})` : ""} | ${c.fuente}${c.variante_de ? ` (de ${c.variante_de})` : ""} | ${c.paso ? `paso ${c.paso}` : c.tres === "solo" ? "con sus 3" : c.tres ? "todos los pasos, también con sus 3" : c.en ? c.en.join(", ") : "todos los pasos"} | ${esperadoDe(c).replace(/ Una sola respuesta, sin el guion intercalado, sin palabras internas\.$/, "").replace(/\|/g, "/")} |`;
+  const fila = (c: Caso & { paso?: string; tres?: string; en?: string[] }) => `| ${c.id} | «${c.texto.replace(/\|/g, "/")}»${c.antes?.length ? ` (después de ${c.antes.map((a) => `«${textoAntes(a)}»`).join(", ")})` : ""} | ${c.fuente}${c.variante_de ? ` (de ${c.variante_de})` : ""} | ${c.paso ? `paso ${c.paso}` : c.tres === "solo" ? "con sus 3" : c.tres ? "todos los pasos, también con sus 3" : c.en ? c.en.join(", ") : "todos los pasos"} | ${esperadoDe(c).replace(/ Una sola respuesta, sin el guion intercalado, sin palabras internas\.$/, "").replace(/\|/g, "/")} |`;
   const cab = "| Caso | Frase | Fuente | Dónde corre | Resultado esperado |\n|---|---|---|---|---|";
   return [`### Mapa, a mitad del guion (${CASOS_MAPA_GUION.length} casos)`, "", cab, ...CASOS_MAPA_GUION.map(fila), "", `### Comparación abierta (${CASOS_COMPARACION.length} casos)`, "", cab, ...CASOS_COMPARACION.map(fila), ""].join("\n");
 }
@@ -213,7 +262,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

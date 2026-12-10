@@ -14,7 +14,7 @@ export const COL_A: DeptoCmpMapa = { avisoId: ID_A, nombre: "Metro Ñuble", dorm
 export const COL_B: DeptoCmpMapa = { avisoId: ID_B, nombre: "Metro Irarrázaval", dormitorios: 1, m2: 30, banos: 1, precioUF: 3201, arriendo: 603_000, rindePct: 5.4, flujo: -180_000, clase: "ajustar", score: 58, convieneDesdeUF: 2950 };
 export const COL_C: DeptoCmpMapa = { avisoId: ID_C, nombre: "Metro Santa Isabel", dormitorios: 1, m2: 41, banos: 1, precioUF: 2650, arriendo: 520_000, rindePct: 5.9, flujo: -120_000, clase: "ajustar", score: 63, convieneDesdeUF: 2500 };
 
-export type Variante = "dos" | "tres" | "str" | "pie30" | "div2" | "div3" | "pos";
+export type Variante = "dos" | "tres" | "str" | "pie30" | "div2" | "div3" | "pos" | "e_v2" | "e_r2" | "e_m2" | "e_v3" | "e_r3" | "e_m3";
 export type CasoCmp = Caso & { en: Variante[] };
 
 const PREG = (q: string) => ({ intencion: "pregunta" as const, pregunta: q });
@@ -43,6 +43,7 @@ const GANA_A: Chequeo[] = [
   { re: /pones \$95\.000/, por: "no da lo que pones al mes ($95.000)" },
 ];
 const NO_FUERZA: Chequeo = { re: /Te conviene/, por: "fuerza un ganador en una comparación dividida" };
+const NINGUNO: Chequeo = { re: /Ninguno gana/, por: "dice «Ninguno gana en todo» con un empate que no cuenta en contra" };
 const DIVIDIDOS: Chequeo = { re: /^Ninguno gana en todo/, por: "no dice que están divididos", pide: "empieza diciendo que ninguno gana en todo" };
 // Punto 4: «deja» solo con el flujo positivo; con todos poniendo plata, «En el que pones menos al mes es…».
 const NO_DEJA: Chequeo = { re: /\bdeja\b/, por: "dice «deja» con todos los flujos negativos" };
@@ -135,4 +136,14 @@ export const CASOS_COMPARACION: CasoCmp[] = [
   { id: "CP-68", fuente: "pedido-fabrizio", en: ["dos"], texto: "Quiero hacer otra comparación", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_pedir", si: [{ re: /Toca el primer depto/ }] } },
   { id: "CP-69", fuente: "variante", variante_de: "CP-68", en: ["dos"], texto: "quiero comparar otros deptos, empezar de nuevo", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_pedir", si: [{ re: /Toca el primer depto/ }] } },
   { id: "CP-70", fuente: "variante", variante_de: "CP-44", en: ["dos"], texto: "agrega otro depto a la comparación", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_sumar", si: [{ re: /Toca otro depto/ }] } },
+  // ── Tanda 3 (punto A1): un empate no cuenta en contra. Si uno gana en todo lo que es distinto, Franco lo nombra. ──
+  { id: "CP-71", fuente: "pedido-fabrizio", en: ["e_v2"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Los dos convienen al precio publicado; te conviene el de Metro Ñuble/, por: "no dice «Los dos convienen al precio publicado; te conviene el de Metro Ñuble…»" }, { re: /porque/, por: "no dice por qué" }], no: [NINGUNO] }, nota: "la de La Moneda que vio Claude en Chrome: los dos Comprar, uno rinde más y pide menos al mes" },
+  { id: "CP-72", fuente: "pedido-fabrizio", en: ["e_r2"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Te conviene el de Metro Ñuble/, por: "no nombra al que gana en todo lo distinto" }], no: [NINGUNO, { re: /rinde más/, por: "dice que rinde más con el rinde empatado" }] } },
+  { id: "CP-73", fuente: "pedido-fabrizio", en: ["e_m2"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Te conviene el de Metro Ñuble/, por: "no nombra al que gana en todo lo distinto" }], no: [NINGUNO, { re: /(pones|deja) (menos|más)|menos al mes/, por: "dice que uno pide menos al mes con el mes empatado" }] } },
+  { id: "CP-74", fuente: "pedido-fabrizio", en: ["e_v3"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Los tres convienen al precio publicado; te conviene el de Metro Ñuble/, por: "no dice «Los tres convienen al precio publicado; te conviene el de Metro Ñuble…»" }], no: [NINGUNO] } },
+  { id: "CP-75", fuente: "pedido-fabrizio", en: ["e_r3"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Te conviene el de Metro Ñuble/, por: "no nombra al que gana en todo lo distinto" }], no: [NINGUNO] } },
+  { id: "CP-76", fuente: "pedido-fabrizio", en: ["e_m3"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Te conviene el de Metro Ñuble/, por: "no nombra al que gana en todo lo distinto" }], no: [NINGUNO] } },
+  { id: "CP-77", fuente: "variante", variante_de: "CP-71", en: ["e_v2"], texto: "cual de los dos es mejor?", lee: PREG("cual de los dos es mejor?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /te conviene el de Metro Ñuble/ }], no: [NINGUNO] } },
+  // El mayor riesgo con la comparación abierta: además de lo general, cuál de los dos pide más al mes (va al modelo en la comparación).
+  { id: "CP-78", fuente: "pedido-fabrizio", en: ["dos"], texto: "¿Cuál es el mayor riesgo?", lee: PREG("¿Cuál es el mayor riesgo?"), espera: { accion: "modelo", alModelo: [{ re: /pide más al mes: el de Metro Irarr[aá]zaval/, por: "el modelo no recibe cuál pide más al mes" }] } },
 ];
