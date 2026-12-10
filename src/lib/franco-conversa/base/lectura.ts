@@ -42,6 +42,19 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
     if (d.clave === "preaprobacion" && enRango("preaprobadoUF", enUF(d.valor, d.unidad))) c.datos.preaprobadoUF = enUF(d.valor, d.unidad);
     if (d.clave === "tope_precio" && enRango("maxUF", enUF(d.valor, d.unidad))) c.filtro = { ...(c.filtro ?? {}), maxUF: enUF(d.valor, d.unidad) };
   }
+  // UNA NEGATIVA Y UN DATO EN LA MISMA FRASE (tanda 3b, punto 3): el lector real lee «no te doy mi sueldo, pero tengo 40 millones de pie»
+  // como «rechaza», sin el pie. Si la frase niega y no trae datos en la ficha, los que leyeron las reglas valen (menos el que niega).
+  const pa = e.preguntaAbierta?.tipo === "dato" ? e.preguntaAbierta.clave : null;
+  if (f.intencion === "rechaza" && !f.datos.length && Object.keys(reglas.datos).length) {
+    const fuera = new Set<string>([...(reglas.niega ?? []), ...(pa ? [pa] : [])]);
+    const r = reglas.datos;
+    if (r.pieUF != null && !fuera.has("pie")) { c.datos.pieUF = r.pieUF; if (reglas.piePesos) c.piePesos = true; }
+    if (r.renta != null && !fuera.has("renta")) c.datos.renta = r.renta;
+    if (r.edad != null && !fuera.has("edad")) c.datos.edad = r.edad;
+    if (r.deudasCLP != null && !fuera.has("deudas")) c.datos.deudasCLP = r.deudasCLP;
+  }
+  // Y la negativa, aunque la frase traiga datos: la pregunta abierta es lo que no da (la ficha dice «rechaza» o las reglas lo leyeron).
+  if (f.intencion === "rechaza" && pa && Object.keys(c.datos).length && !(pa in c.datos)) c.niega = Array.from(new Set([...(c.niega ?? []), pa as never]));
   // Lo que aparta al mes (ronda 10, sin-pie): si el lector lo anotó como renta o como pie, no lo es.
   if (reglas.ahorroMes != null) {
     const a = reglas.ahorroMes, cerca = (x: number) => Math.abs(x - a) <= Math.max(2, a * 0.05);

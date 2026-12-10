@@ -1,23 +1,6 @@
 {
- "commit": "129c1706",
+ "commit": "7158fab1",
  "rojos": {
-  "MG-72": [
-   "falta_lo_esperado"
-  ],
-  "MG-73": [
-   "sobra"
-  ],
-  "MG-74": [
-   "sobra"
-  ],
-  "MG-75": [
-   "dos_cosas",
-   "falta_lo_esperado",
-   "sobra"
-  ],
-  "MG-76": [
-   "sobra"
-  ],
   "DU-37": [
    "sobra"
   ],
@@ -57,6 +40,9 @@
   ],
   "DU-53": [
    "falta_lo_esperado"
+  ],
+  "DU-54": [
+   "sobra"
   ]
  }
 }

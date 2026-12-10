@@ -47,6 +47,9 @@ export interface Clasificacion {
   preguntaZona?: "precio" | "rinde" | "cuantos";
   si?: boolean;
   no?: boolean;
+  /** Los datos que dice que no dará todavía (tanda 3b, punto 3): «no te doy mi sueldo, pero tengo 40 millones de pie» trae una negativa y un
+   *  dato; los dos se anotan. */
+  niega?: ClaveDato[];
   cierre?: boolean;
   /** «No me interesa ninguno» con los 3 a la vista: un no y un cierre (06-dic-2026). */
   ningunoTres?: boolean;
@@ -371,6 +374,16 @@ export function leerRangoPrecio(texto: string, limpia: string): { minUF?: number
   if (out.minUF != null && out.maxUF != null && out.minUF >= out.maxUF) delete out.minUF;
   return out.minUF != null || out.maxUF != null ? out : null;
 }
+/** «No te doy mi sueldo», «prefiero no decirte mi edad», «sin darte mis deudas»: los datos que la frase dice que no dará todavía. */
+const NIEGA = String.raw`\b(?:no te (?:doy|digo|voy a (?:dar|decir))|no (?:quiero|se si quiero) (?:dar|decir)(?:te)?|prefiero no (?:dar|decir)(?:te)?|sin (?:dar|decir)(?:te)?)\b(?: (?:todavia|aun|por ahora))?`;
+const NIEGA_DATO: Array<[ClaveDato, RegExp]> = [
+  ["renta", new RegExp(`${NIEGA} (?:mi |el |la )?(?:sueldo|renta|ingresos?|lo que gano|cuanto gano)\\b`)],
+  ["edad", new RegExp(`${NIEGA} (?:mi |la )?edad\\b`)],
+  ["deudas", new RegExp(`${NIEGA} (?:mis |las )?deudas?\\b`)],
+];
+export function datosQueNiega(sinPunt: string): ClaveDato[] {
+  return NIEGA_DATO.filter(([, re]) => re.test(sinPunt)).map(([k]) => k);
+}
 export function clasificar(texto0: string, e: EstadoConversacion, uf: number, deptos: ReadonlyArray<{ id: string; nombres: string[]; precioUF?: number }> = []): Clasificacion {
   // UN DEPTO A LA VISTA NOMBRADO POR SU PRECIO (agregado a la cuarta prueba del recorrido, punto 8): «el de uf 1589» pasa a ser «el de
   // <su nombre>», así lo lee como un depto y no como un monto (un pie de UF 1.589).
@@ -380,6 +393,8 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   const out: Clasificacion = { datos: {} };
   const todo = numerosEnPalabras(normal(texto).replace(/[¿¡]/g, ""));
   const sinPunt = todo.replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim();
+  const niega = datosQueNiega(sinPunt);
+  if (niega.length) out.niega = niega;
   // 1 · Una opción en pantalla, escrita tal cual («2 dormitorios», «Ver Los Leones», «No tengo»).
   const op = e.opciones.find((o) => normal(o.texto).replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim() === sinPunt);
   if (op) { out.opcion = op; return out; }

@@ -103,7 +103,8 @@ export function familia(p: string): string {
   if (MAPA.test(p)) return "mapa";
   if (ACLARA.has(p)) return "aclara";
   // Lo que se ofrece después de contestar (ver el depto, invertir con Franco): es el cierre de la misma respuesta, no otra.
-  if (OFERTA.has(p) || p.startsWith("puerta_") || p.startsWith("ofrece")) return "oferta";
+  // «¿Te los muestro?» después de la tarjeta del tope (proponer_2/3, tanda 3b, MG-75) es el cierre de esa respuesta, no otra.
+  if (OFERTA.has(p) || p.startsWith("puerta_") || p.startsWith("ofrece") || /^proponer_\d$/.test(p)) return "oferta";
   if (p === "duda") return "duda";
   if (p.startsWith("tema_")) return p;
   if (p.startsWith("tres") || p.startsWith("explica_") || p === "dividendo_tres" || p === "compara_tres" || p === "el_mas_barato" || p === "recomienda" || p === "sin_recomendado" || p === "depto_datos") return "deptos";

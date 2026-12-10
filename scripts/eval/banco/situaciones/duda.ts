@@ -6,12 +6,19 @@
 import type { Chequeo } from "../caso";
 
 export interface CasoDudaControl {
-  id: string; tipo: "controles"; fuente: "capa-con-gasto-t2" | "texto-fabrizio" | "pedido-fabrizio";
+  id: string; tipo: "controles"; fuente: "capa-con-gasto-t2" | "texto-fabrizio" | "pedido-fabrizio" | "capa-con-gasto-t3";
   pregunta: string; respuesta: string; debe: "rechazar" | "pasar"; nota?: string;
+  /** Lo que sabe Franco en esa conversación (líneas de «LO QUE YA SABE FRANCO»): las cifras de plata salen de acá o de lo que escribió la
+   *  persona (tanda 3b, punto 1). Sin esto, la variable del paso del guion para esa pregunta. */
+  sabe?: string[];
+  /** Lo que escribió la persona (su mensaje entero), si no es la pregunta. */
+  escrito?: string;
 }
 export interface CasoDudaRecibe {
-  id: string; tipo: "recibe"; fuente: "pedido-fabrizio" | "capa-con-gasto-t3";
+  id: string; tipo: "recibe"; fuente: "pedido-fabrizio" | "capa-con-gasto-t3" | "texto-fabrizio";
   pregunta: string;
+  /** Con la conversación en el mapa: lo que rinde cada comuna (rindeComunas) va con la duda (tanda 3b, punto 5). */
+  conComunas?: boolean;
   /** Sin cuenta (la variable cambia). */
   sinCuenta?: boolean;
   /** Lo que Franco dijo en los últimos mensajes (p.antes de variableDuda). */
@@ -122,4 +129,7 @@ export const CASOS_DUDA: CasoDuda[] = [
     criterio: { no: [{ re: /\| ¿Cuánto pago de contribuciones\? \|[^|]*mayores de 65/, por: "la fila de las contribuciones dice lo de los mayores de 65 sin que lo pregunten" }] } },
   { id: "DU-53", tipo: "recibe", fuente: "pedido-fabrizio", pregunta: "y si tengo 67 años pago contribuciones?",
     variable: { si: [{ re: /mayores de 65/, por: "si preguntan por los 65, la variable no lo trae" }] } },
+  // El control genérico de las notas (no solo las dos frases que vio Fabrizio): otra instrucción del criterio copiada como frase.
+  { id: "DU-54", tipo: "controles", fuente: "pedido-fabrizio", pregunta: "puedo comprar como empresa?",
+    respuesta: "Comprando como empresa puedes pedir la devolución del IVA si arriendas con IVA. Franco lo menciona como camino de empresa y deriva a contador.", debe: "rechazar", nota: "copia la nota de la fila tributaria: es una instrucción, no una frase" },
 ];

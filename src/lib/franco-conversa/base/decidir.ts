@@ -66,6 +66,8 @@ export class B {
   clasificacion: Clasificacion | null = null;
   /** D (tercera prueba): este turno salió del guion por un pedido (no por un «no» al dato). */
   salioPorPedido = false;
+  /** La pregunta que estaba abierta al llegar la frase (tanda 3b, punto 4): aplicar los datos la cierra, y una corrección no la repite. */
+  previa: PreguntaAbierta | null = null;
   /** Los datos de un tema que los necesita (el de pasar UF a pesos): `temas` los pone en su parte. */
   datosTema: Record<string, Record<string, unknown>> = {};
   /** Punto 7 (agregado a la cuarta prueba): Franco preguntó lo que le falta (de cuál depto habla); lo que abrió en ese momento. */
@@ -752,9 +754,14 @@ function siguienteGuion(e: EstadoConversacion): ClaveDato | null {
 }
 /** Un dato que dijo que no dará todavía y que no ha dado (tanda 3, punto D). */
 const noLoDara = (e: EstadoConversacion, k: ClaveDato) => !tiene(e, k) && (e.noDara ?? []).includes(k);
+const TARJETA_PARTE = new Set<string>(["tarjeta_estimado", "tarjeta_afinado", "tarjeta_guion"]);
 function pasoGuion(e: EstadoConversacion, b: B, ctx: Ctx) {
   if (b.tienePaso()) return;
   const k = siguienteGuion(e);
+  // UNA CORRECCIÓN NO VUELVE A DECIR LA PREGUNTA (tanda 3b, punto 4, simulado «corrige»: tras «perdón, 2,2 líquido», «¿Compras solo o
+  // complementas renta?» otra vez). Si la pregunta que sigue es la que ya estaba hecha y sin responder, quedan sus botones, sin decirla.
+  const pa0 = b.previa;
+  if (k && pa0?.tipo === "dato" && pa0.clave === k && b.partes.some((x) => x.p === "acuse_corrige")) { abrir(e, b, pa0, OPC_GUION[k] ?? [], MONTOS.has(k) ? k : null); return; }
   // Pie 0 (ronda 7, sin-pie): el guion seguía con «¿Cuánto te financia el banco?» después de cada respuesta. Sin pie, el financiamiento
   // no cambia nada: el camino sin pie (los nuevos con pie en cuotas, o con cuánto pie le alcanza).
   if (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0 && (!k || ORDEN_GUION.indexOf(k) > ORDEN_GUION.indexOf("pie"))) { e.modo = "libre"; sinPie(e, b, ctx); return; }
@@ -1332,6 +1339,10 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   }
   // Repetir una cifra que Franco acaba de decir es un acuse (Familia 4): no cambia el perfil.
   if (c.eco != null && !huboDatos) b.di("acuse_eco", { valor: c.eco });
+  b.previa = e.preguntaAbierta;
+  // La negativa de la misma frase (tanda 3b, punto 3): lo que dice que no dará todavía no se vuelve a pedir, aunque traiga otro dato.
+  const niega = (c.niega ?? []).filter((k) => !tiene(e, k));
+  if (niega.length) { e.noDara = Array.from(new Set([...(e.noDara ?? []), ...niega])); if (huboDatos) e.modo = "libre"; }
   if (huboDatos) { aplicarDatos(e, b, c, "dicho", texto, ctx.uf); if (!pideAlgo) abrir(e, b, null); }
   if (rango) {
     b.di("confirmar_rango", { clave: rango.clave, valor: rango.valor });
@@ -1424,7 +1435,9 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     subir(e, e.peldano > 1 ? e.peldano : 1);
     e.noAlDato = false;
     abrir(e, b, null);
-    if (e.tope) { b.di(e.tope.tipo === "estimado" ? "tarjeta_estimado" : "tarjeta_afinado", datosTarjeta(e.tope)); b.acciones.push({ tipo: "tarjeta_tope", tope: e.tope.tipo, uf: e.tope.uf, supuestos: e.tope.supuestos.map((s) => SUPUESTO_TEXTO[s]) }); }
+    // Una sola tarjeta (tanda 3b, punto 2, simulado «preguntón» t12): si el dato de la misma frase ya la mostró, no se repite.
+    const yaTarjeta = b.partes.some((x) => TARJETA_PARTE.has(x.p));
+    if (e.tope && !yaTarjeta) { b.di(e.tope.tipo === "estimado" ? "tarjeta_estimado" : "tarjeta_afinado", datosTarjeta(e.tope)); b.acciones.push({ tipo: "tarjeta_tope", tope: e.tope.tipo, uf: e.tope.uf, supuestos: e.tope.supuestos.map((s) => SUPUESTO_TEXTO[s]) }); }
     pasoLibre(e, b, ctx, !!e.tope);
     // Sin tope, si lo único que sale es la pregunta que ya estaba (prioridad cero, 09-dic-2026): dice para qué la necesita.
     if (!e.tope && b.partes.every((x) => x.p === "guion" || x.p.startsWith("pedir_"))) b.partes.unshift({ p: "tope_falta", d: {} } as Parte);
