@@ -203,6 +203,13 @@ async function main() {
     for (const d of dudas.filter((y) => y.situacion === sit)) md.push(`### ${d.caso} · «${d.texto}» · nota ${d.juez?.nota ?? "?"}`, ``, `> ${d.respuesta || "(la frase fija de que no sabe)"}`, ``, `Juez: ${d.juez?.comentario ?? "(sin juicio)"}${d.fallaron.length ? ` · controles que fallaron: ${d.fallaron.join(", ")}` : ""}`, ``);
   }
   if (sims.length) md.push(`## Usuarios simulados (mapa)`, ``, ...(sims as Array<{ persona: string; turnos: number; seFue: boolean; juicio: { respuestas: Array<{ n: number; si: boolean; turno: number; detalle: string }>; peldano: number } | null }>).map((s) => `- ${s.persona}: ${s.turnos} turnos${s.seFue ? " (se fue)" : ""} · peldaño ${s.juicio?.peldano ?? "?"} · ${s.juicio?.respuestas.filter((x) => x.si).map((x) => `P${x.n}@t${x.turno}: ${x.detalle}`).join(" | ") || "sin fallas"}`), ``);
+  // Tanda 4 (C): lo que los controles frenaron en cada simulado, para saber qué le pasó a quien se fue.
+  for (const s of sims as Array<{ persona: string; frenos?: Array<{ pregunta: string; frenadas: Array<{ intento: number; texto: string; fallas: string[] }>; salio: string; fija: boolean }> }>) {
+    const fs = (s.frenos ?? []).filter((f) => f.frenadas.length);
+    if (!fs.length) continue;
+    md.push(``, `### Frenos · ${s.persona}`, ``);
+    for (const f of fs) md.push(`- «${f.pregunta}» → ${f.fija ? "salió la frase fija" : "salió una respuesta"}; frenó ${f.frenadas.map((x) => `intento ${x.intento}: ${x.fallas.join(" / ")}`).join(" · ")}`);
+  }
   writeFileSync(join(salida, "resumen.md"), md.join("\n"));
   console.log(`total de la corrida: US$ ${gastado().toFixed(3)} · ${salida}`);
 }
