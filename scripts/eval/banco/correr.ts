@@ -49,7 +49,7 @@ export function pasos(ctx: Ctx, cuenta: boolean): Array<{ clave: string; e: Esta
   return out;
 }
 /** El mismo paso con sus 3 a la vista: Los Leones, UF 2.500, 2.700 y 2.900. */
-function conTres(e: EstadoConversacion): EstadoConversacion {
+export function conTres(e: EstadoConversacion): EstadoConversacion {
   const lugar = buscarLugar("muéstrame en metro Los Leones")?.lugar ?? null;
   return { ...e, mirando: { ...e.mirando, lugar, lugarFuente: "persona", tres: ["ll-01", "ll-02", "ll-03"] } } as unknown as EstadoConversacion;
 }
@@ -102,7 +102,7 @@ function correrMapa(c: CasoMapa, ctx: Ctx): Resultado {
 
 const DONDE_CMP: Record<Variante, string> = { dos: "de dos", tres: "de tres", str: "renta corta", pie30: "pie 30 %", div2: "de dos, divididos", div3: "de tres, divididos", pos: "de dos, uno deja plata" };
 const AL_MODELO_RE = /‹va al modelo›/g;
-function pantallaDe(v: Variante): Pantalla {
+export function pantallaDe(v: Variante): Pantalla {
   // Tanda 2 (punto 3): comparaciones divididas, donde ninguno gana en las tres cosas. De dos: el de Ñuble conviene al precio publicado; el de
   // Irarrázaval rinde más y en él pones menos. De tres: cada uno gana en una. Y una donde uno deja plata al mes (punto 4).
   if (v === "div2") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, rindePct: 5.5, flujo: -150_000 }, { ...COL_B, rindePct: 6.1, flujo: -90_000 }], str: false, pie: 20, plazo: 30 };

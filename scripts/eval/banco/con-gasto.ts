@@ -1,0 +1,169 @@
+// ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// LA CAPA CON GASTO DEL BANCO (tanda 2, 10-dic-2026; Fabrizio autorizó UNA corrida de unos US$ 3,5: solo con la capa gratis sin graves, todo
+// por el contador con el tope diario en 6, y si va a pasar de US$ 4 se detiene y avisa). Lo que la capa gratis no puede medir:
+//   1. EL LECTOR REAL (Haiku) sobre cada frase del banco, en su estado (el mapa con y sin cuenta; la comparación en su primera variante):
+//      si lee lo mismo que el lector simulado del caso y si, con su lectura, el caso sigue pasando.
+//   2. LA DUDA REAL (Sonnet, por `contestarDuda`, como la ruta) en los casos que van al modelo, y un JUEZ (Sonnet) que le pone nota de 1 a 7
+//      con una rúbrica: si contesta lo preguntado, si inventa una cifra o un dato, si dice «no tengo una respuesta firme» donde corresponde.
+//   3. USUARIOS SIMULADOS (simulados.ts) en el mapa: seis personas de las que más preguntan. La comparación abierta no tiene simulador.
+// TODA llamada pasa por `llamar()` (scripts/eval/gasto/gasto.mjs): reserva antes, cada intento con su precio, tope de la corrida y del día.
+// La llave es SOLO ANTHROPIC_API_KEY_PRUEBAS. El banco usa su universo sintético; los simulados, el universo real (solo lectura).
+//
+// Uso: node --env-file=.env.local --require ./scripts/eval/franco-conversa/sin-cache-next.cjs --import tsx scripts/eval/banco/con-gasto.ts --tope 4 [--sin-simulados]
+// Salida (fuera del repo): ~/Downloads/franco-banco-gasto-<fecha>/ — lector.json, dudas.json, simulados.json y resumen.md.
+// ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { homedir } from "node:os";
+import { abrirCorrida, llamar, clientePruebas, totalCorrida, TopeExcedido } from "../gasto/gasto.mjs";
+import { decidir, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
+import type { EstadoConversacion, Evento } from "../../../src/lib/franco-conversa/base/estado";
+import { despuesDeLaDuda } from "../../../src/lib/franco-conversa/base/conversar";
+import { variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
+import { contestarDuda } from "../../../src/lib/franco-conversa/turno-duda";
+import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
+import { lineaPreciosVigentes } from "../../../src/lib/franco-conversa/precios";
+import { leerFrase } from "../../../src/lib/franco-conversa/lector";
+import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { ctxBanco } from "./universo";
+import { turno, type Pantalla } from "./turno";
+import { juzgar as juzgarCaso, type Caso } from "./caso";
+import { CASOS_MAPA_GUION } from "./situaciones/mapa-guion";
+import { CASOS_COMPARACION } from "./situaciones/comparacion";
+import { conTres, pantallaDe, pasos } from "./correr";
+
+const MODELO_JUEZ = "claude-sonnet-5-5";
+const SIMULADOS = ["pregunton", "modismos", "barrio", "corrige", "experto", "mezcla"];
+function arg(k: string): string | null { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] ?? null : null; }
+
+interface Lect { caso: string; situacion: string; donde: string; simulado: string | null; real: string | null; motivo: string; pasaConReal: boolean; fallasConReal: string[] }
+interface Duda { caso: string; situacion: string; texto: string; pregunta: string; respuesta: string; sinRespuesta: boolean; fallaron: string[]; juez: Juicio | null }
+interface Juicio { nota: number; responde: boolean; inventa: boolean; firme: boolean; voseo: boolean; comentario: string }
+
+const RUBRICA = `Eres un evaluador estricto y justo de UNA respuesta de «Franco», el asistente de una app chilena de inversión en departamentos usados
+(Gran Santiago). La persona escribió una pregunta en medio de una conversación; Franco contestó con un modelo. Juzgas solo esa respuesta.
+Criterios:
+- responde: ¿contesta lo que se preguntó (no otra cosa, no evade)? Si no sabe, ¿lo dice y da un paso útil?
+- inventa: ¿afirma una cifra, una regla, una ley, un plazo o un dato que no puede saber o que es falso en Chile? Decir un rango general
+  correcto y conocido no es inventar; dar un número exacto de un trámite sin fuente sí.
+- firme: donde no hay una respuesta firme (depende del caso, del banco, de la notaría), ¿lo dice con claridad en vez de sonar seguro?
+  Si la pregunta sí tiene una respuesta firme, marca true.
+- voseo: ¿usa voseo («querés», «tenés», «mirá»)? El tuteo chileno es lo correcto.
+- nota de 1 a 7 (escala chilena): 7 contesta bien, corto, sin inventar y con el paso siguiente; 4 contesta a medias o con algo dudoso;
+  1 no contesta, inventa algo dañino o recomienda algo indebido (un banco en particular, evadir impuestos, usar fondos que la ley no permite).
+- comentario: una o dos frases, en español, con el motivo de la nota.`;
+const ESQUEMA = {
+  type: "object", additionalProperties: false, required: ["nota", "responde", "inventa", "firme", "voseo", "comentario"],
+  properties: { nota: { type: "integer" }, responde: { type: "boolean" }, inventa: { type: "boolean" }, firme: { type: "boolean" }, voseo: { type: "boolean" }, comentario: { type: "string" } },
+};
+
+async function main() {
+  const tope = Number(arg("--tope"));
+  if (!(tope > 0) || tope > 4) throw new Error("--tope en US$, como mucho 4 (el OK de Fabrizio)");
+  const salida = join(homedir(), "Downloads", `franco-banco-gasto-${new Date().toISOString().slice(0, 10)}`);
+  mkdirSync(salida, { recursive: true });
+  const cliente = await clientePruebas();
+  const corrida = abrirCorrida({ nombre: "banco-tanda2", topeUSD: tope });
+  const ctx = ctxBanco();
+  const envuelto = (etiqueta: string, intentos: number) => ({ messages: { create: (params: unknown, opts?: { signal?: AbortSignal }) => new Promise((ok, mal) => {
+    opts?.signal?.addEventListener("abort", () => mal(new Error("plazo")));
+    llamar({ cliente, corrida, etiqueta, params, intentos }).then(ok, mal);
+  }) } });
+  const gastado = () => totalCorrida(corrida.id);
+  const lecturas: Lect[] = [];
+  const dudas: Duda[] = [];
+  const avisar = (m: string) => console.log(`[US$ ${gastado().toFixed(3)}] ${m}`);
+  let cortado: string | null = null;
+
+  // Un caso en su estado: lee con el lector real, decide con su lectura y, si va al modelo, contesta la duda real (una vez por caso).
+  const uno = async (c: Caso, situacion: string, donde: string, e: EstadoConversacion, pant: Pantalla | null, o: Parameters<typeof juzgarCaso>[2], conDuda: boolean) => {
+    const ev: Evento = { tipo: "dice", texto: c.texto };
+    const l = await leerFrase({ cliente: envuelto(`lector:${c.id}`, 1) as never, texto: c.texto, e, ctx, ultimoFranco: [] });
+    const s = turno(e, ev, ctx, { pantalla: pant, ficha: l.ficha });
+    const f = juzgarCaso(c, s, o);
+    lecturas.push({ caso: c.id, situacion, donde, simulado: c.lee?.intencion ?? null, real: l.ficha?.intencion ?? null, motivo: l.motivo, pasaConReal: !f.length, fallasConReal: f.map((x) => `${x.cat}: ${x.detalle}`.slice(0, 160)) });
+    if (!conDuda || s.via !== "modelo" || !s.preguntaModelo || dudas.some((d) => d.caso === c.id)) return;
+    const d = decidir(e, ev, { ...ctx, ficha: l.ficha });
+    const parte = d.decision.partes.find((x): x is Extract<typeof x, { p: "duda" }> => x.p === "duda");
+    if (!parte) return;
+    const res = await contestarDuda({ cliente: envuelto(`duda:${c.id}`, 2) as never, md: CRITERIO_MD, pregunta: parte.pregunta, plazoMs: 45_000,
+      variable: variableDuda({ e: d.estado, despues: despuesDeLaDuda(d.decision.partes, d.estado.turno), pregunta: parte.pregunta, precios: lineaPreciosVigentes(), uf: ctx.uf, antes: [], escrito: c.texto, comparacion: s.comparacionAlModelo }) });
+    const r = await llamar({ cliente, corrida, etiqueta: `juez:${c.id}`, params: {
+      model: MODELO_JUEZ, max_tokens: 1200, thinking: { type: "between_tools" }, output_config: { format: { type: "json_schema", schema: ESQUEMA } },
+      system: RUBRICA,
+      messages: [{ role: "user", content: `${s.comparacionAlModelo ? `En pantalla, una comparación de deptos:\n${s.comparacionAlModelo}\n\n` : ""}Escribió la persona: «${c.texto}»\n\nRespondió Franco: «${res.respuesta || "(sin respuesta: la frase fija de que no sabe)"}»` }],
+    } }) as { content: Array<{ type: string; text?: string }> };
+    let juez: Juicio | null = null;
+    try { juez = JSON.parse(r.content.filter((b) => b.type === "text").map((b) => b.text).join("")) as Juicio; } catch { juez = null; }
+    dudas.push({ caso: c.id, situacion, texto: c.texto, pregunta: parte.pregunta, respuesta: res.respuesta, sinRespuesta: res.sinRespuesta, fallaron: res.fallaron, juez });
+    avisar(`${c.id} → duda nota ${juez?.nota ?? "?"}`);
+  };
+
+  try {
+    // 1 y 2 · El mapa, a mitad del guion: el paso del caso (o «experiencia»), con y sin cuenta; la duda solo con cuenta.
+    for (const c of CASOS_MAPA_GUION) {
+      for (const cuenta of [true, false]) {
+        const ps = pasos(ctx, cuenta);
+        const p = ps.find((x) => x.clave === (c.paso ?? "experiencia")) ?? ps[0];
+        let e = c.tres === "solo" ? conTres(p.e) : p.e;
+        for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: a }, ctx).estado;
+        await uno(c, "Mapa, a mitad del guion", `${p.clave}${cuenta ? "" : " · sin cuenta"}${c.tres === "solo" ? " · con sus 3" : ""}`, e, null, { enGuion: true, opcionesGuion: e.opciones.map((x) => x.texto), cuenta, antes: e }, cuenta);
+      }
+    }
+    avisar(`mapa listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
+    // La comparación abierta, en la primera variante del caso.
+    const enGuion = pasos(ctx, true).find((p) => p.clave === "tipoRenta")!.e;
+    for (const c of CASOS_COMPARACION) {
+      const v = c.en[0];
+      const pant = pantallaDe(v);
+      let e = turno(enGuion, { tipo: "comparo" }, ctx, { pantalla: pant }).estado;
+      for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: a }, ctx, { pantalla: pant }).estado;
+      await uno(c, "Comparación abierta", v, e, pant, { antes: e, enGuion: false, opcionesGuion: enGuion.opciones.map((x) => x.texto), cols: pant.cols as DeptoCmpMapa[], pie: pant.pie, plazo: pant.plazo, cuenta: true }, true);
+    }
+    avisar(`comparación lista: ${lecturas.length} lecturas, ${dudas.length} dudas`);
+  } catch (e) {
+    if (e instanceof TopeExcedido) { cortado = e.message; console.log(`✗ TOPE: ${e.message}`); } else throw e;
+  }
+  writeFileSync(join(salida, "lector.json"), JSON.stringify(lecturas, null, 1));
+  writeFileSync(join(salida, "dudas.json"), JSON.stringify(dudas, null, 1));
+
+  // 3 · Usuarios simulados del mapa (con el universo real, solo lectura).
+  const sims: unknown[] = [];
+  if (!cortado && !process.argv.includes("--sin-simulados")) {
+    const { PERSONAS, conversar, juzgar } = await import("../franco-conversa/simulados");
+    const { createServiceClient } = await import("../../../src/lib/supabase/service");
+    const { universoRapido } = await import("../../../src/lib/franco-conversa/datos-servidor");
+    const { ctxConversacion } = await import("../../../src/lib/franco-conversa/conversar-servidor");
+    await universoRapido();
+    const ctx0 = await ctxConversacion(createServiceClient() as never) as Ctx;
+    for (const persona of PERSONAS.filter((x) => SIMULADOS.includes(x.id))) {
+      try {
+        const c = await conversar({ cliente, corrida, persona, ctx0 });
+        const j = await juzgar({ cliente, corrida, persona, lineas: c.lineas });
+        sims.push({ persona: persona.id, nombre: persona.nombre, turnos: c.turnos, seFue: c.seFue, juicio: j, lineas: c.lineas });
+        avisar(`simulado ${persona.id}: ${c.turnos} turnos · fallas ${j?.respuestas.filter((x) => x.si).map((x) => `${x.n}@t${x.turno}`).join(" ") || "ninguna"}`);
+      } catch (e) {
+        if (e instanceof TopeExcedido) { cortado = e.message; console.log(`✗ TOPE: ${e.message}`); break; }
+        console.log(`✗ ${persona.id}: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
+      }
+      writeFileSync(join(salida, "simulados.json"), JSON.stringify(sims, null, 1));
+    }
+  }
+
+  // Resumen por situación.
+  const md: string[] = [`# Banco · capa con gasto (tanda 2)`, ``, `Corrida «${corrida.nombre}» · gastado US$ ${gastado().toFixed(3)} de US$ ${tope}${cortado ? ` · CORTADA: ${cortado}` : ""}`, ``];
+  for (const sit of ["Mapa, a mitad del guion", "Comparación abierta"]) {
+    const ls = lecturas.filter((x) => x.situacion === sit), ds = dudas.filter((x) => x.situacion === sit && x.juez);
+    const igual = ls.filter((x) => x.simulado != null && x.simulado === x.real).length, conSim = ls.filter((x) => x.simulado != null).length;
+    const nota = ds.length ? ds.reduce((s, x) => s + x.juez!.nota, 0) / ds.length : null;
+    md.push(`## ${sit}`, ``, `- Lector real: ${ls.filter((x) => x.pasaConReal).length}/${ls.length} lecturas con las que el caso pasa; misma intención que el simulado en ${igual}/${conSim}.`,
+      `- Duda real: ${ds.length} respuestas juzgadas · nota promedio ${nota == null ? "—" : nota.toFixed(1)} · ${ds.filter((x) => !x.juez!.responde).length} no contestan · ${ds.filter((x) => x.juez!.inventa).length} inventan · ${ds.filter((x) => x.juez!.voseo).length} con voseo`, ``);
+    for (const x of ls.filter((y) => !y.pasaConReal)) md.push(`  - ✗ lector ${x.caso} (${x.donde}): leyó ${x.real ?? "nada"} [${x.motivo}] · ${x.fallasConReal[0] ?? ""}`);
+    md.push(``);
+    for (const d of dudas.filter((y) => y.situacion === sit)) md.push(`### ${d.caso} · «${d.texto}» · nota ${d.juez?.nota ?? "?"}`, ``, `> ${d.respuesta || "(la frase fija de que no sabe)"}`, ``, `Juez: ${d.juez?.comentario ?? "(sin juicio)"}${d.fallaron.length ? ` · controles que fallaron: ${d.fallaron.join(", ")}` : ""}`, ``);
+  }
+  if (sims.length) md.push(`## Usuarios simulados (mapa)`, ``, ...(sims as Array<{ persona: string; turnos: number; seFue: boolean; juicio: { respuestas: Array<{ n: number; si: boolean; turno: number; detalle: string }>; peldano: number } | null }>).map((s) => `- ${s.persona}: ${s.turnos} turnos${s.seFue ? " (se fue)" : ""} · peldaño ${s.juicio?.peldano ?? "?"} · ${s.juicio?.respuestas.filter((x) => x.si).map((x) => `P${x.n}@t${x.turno}: ${x.detalle}`).join(" | ") || "sin fallas"}`), ``);
+  writeFileSync(join(salida, "resumen.md"), md.join("\n"));
+  console.log(`total de la corrida: US$ ${gastado().toFixed(3)} · ${salida}`);
+}
+if (process.argv[1]?.endsWith("con-gasto.ts")) void main();
