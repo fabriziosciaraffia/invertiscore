@@ -42,7 +42,9 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     // ── 1 · EL CRITERIO ──
     const filas = filasDelCriterio(MD);
     // ⚠ ACTA (01-dic-2026, entrega 2): 42 filas con «¿Y si no tengo pie?» (el mismo texto de Tus números).
-    if (filas.length !== 42) F(`1 · el criterio no tiene 42 filas de preguntas (${filas.length})`);
+    // ⚠ ACTA (10-dic-2026, tanda 3, punto B de Fabrizio): 51 filas, con nueve de «La plata» (notario, banco, gastos, corredor, AFP, cripto,
+    // arrendatario, la comuna que más ha subido y contribuciones).
+    if (filas.length !== 51) F(`1 · el criterio no tiene 51 filas de preguntas (${filas.length})`);
     if (filas.some((f, i) => f.id !== `F${String(i + 1).padStart(2, "0")}`)) F("1 · los ids no son neutros y correlativos (F01…)");
     const por = (clave: string) => filas.find((f) => f.clave === clave);
     if (por("partir-01")?.pregunta !== "¿Usado o nuevo?" || por("partir-01")?.devuelve !== "¿Prefieres que empiece a rentar pronto, o entrar con menos plata hoy?") F("1 · la fila «¿Usado o nuevo?» no está con su pregunta de vuelta");
@@ -296,7 +298,8 @@ export async function runFrancoConversa(): Promise<{ hard: number }> {
     if (!r123 || r123.intentos !== 2 || PROMESA.test(r123.respuesta)) F("12.3 · el turno no pide otra versión cuando promete una respuesta del equipo");
     if (!/Si tienes una cifra que responde, parte por ella/.test(REGLAS_FRANCO)) F("12 · el prompt deja abrir con «no tengo» teniendo la cifra");
     // Corrida 2 de la tercera vuelta: H09 «no los tengo separados» (el 1,1–1,6 % estaba solo en la columna de datos), F07 sin la frase y T08 con «el botón de la pantalla» del detalle.
-    if (!/los trámites solos, lo habitual es que sumen entre 1,1 % y 1,6 %/.test(CRITERIO_MD) || !/«Lo explica la política de privacidad, en refranco\.ai\/privacy\.»/.test(CRITERIO_MD)) F("12 · la fila de gastos o la de datos no dicen la cifra o la frase");
+    // ⚠ ACTA (10-dic-2026, tanda 3): el rango de los trámites vive en la fila del notario, solo; nunca junto a los gastos totales.
+    if (!/\| ¿Cuánto cobra el notario\? \| No hay un arancel único de notaría\. Todos los trámites de la compra juntos [^|]*entre 1,1 % y 1,6 % del precio en un usado\./.test(CRITERIO_MD) || /cerca de un 4 %/.test(CRITERIO_MD) || !/«Lo explica la política de privacidad, en refranco\.ai\/privacy\.»/.test(CRITERIO_MD)) F("12 · la fila de gastos o la de datos no dicen la cifra o la frase");
     if (!/Si la persona contesta tu pregunta de vuelta, tu primera frase dice qué cambia con esa respuesta/.test(REGLAS_FRANCO)) F("12 · contestar la pregunta de vuelta no abre con lo que cambia");
     if (!/Si pide ver los mejores deptos y hay deptos en pantalla, nombra los que convienen con su comuna, precio, rentabilidad y veredicto/.test(REGLAS_FRANCO)) F("12 · pedir los mejores deptos no los muestra (T08)");
     if (!/Si comparas deptos, cada cifra va junto al nombre de su depto/.test(REGLAS_FRANCO)) F("12 · comparar deptos deja cruzar las cifras (D05, corridas 8 y 7)");

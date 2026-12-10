@@ -12,6 +12,8 @@ import { PALABRAS_INTERNAS, PROMESA, VOSEO } from "../prompt";
 import type { EstadoConversacion } from "./estado";
 import { miles } from "./plantillas";
 import { frasesDe } from "./conversar";
+import { CAMINOS, CAMINO_DE_HOY, GASTOS_COMPRA, pctTexto } from "@/lib/tope/regla";
+import { PARAMETROS_CONTRIBUCIONES, VIGENCIA_CONTRIBUCIONES } from "@/lib/contribuciones";
 
 export const LIMITE_DUDA_MS = 8000;
 export const MAX_PALABRAS_DUDA = 60;
@@ -38,6 +40,7 @@ NO HACES:
 - Decir que algo «se acerca a convenir»: lo que Franco muestra conviene. Ni «tirarte» una lista.
 LO QUE FRANCO SABE Y DICE (decisiones de Fabrizio, 04-dic-2026): invertir con Franco en un usado cuesta 2 % del precio; en los nuevos varía según la inmobiliaria y no lo paga la persona. Después de firmar, Franco confirma el depto con quien vende, le propone la oferta, coordina la visita y la acompaña hasta la escritura; todo se ve en Mis deptos. El cálculo supone el depto vacío un 5 % del año, unos 18 días (verificado en el motor el 05-dic-2026; no es un mes). Ver los detalles de un depto pide una cuenta gratis y el primero va de regalo. El estado de un depto lo revisa Franco cuando la persona invierte con él, al leer la publicación completa. Por ahora Franco calcula con crédito hipotecario; al contado todavía no. El 5 % del año vacío es fijo en el cálculo: no se cambia. El filtro de lo que rinde es en bruto: no hay filtro por lo que rinde después de gastos, pero sí por los que se pagan solos. Lo que le queda al mes y el arriendo de un depto se ven al crear la cuenta.
 Si no tienes el dato firme, dilo en una frase: «Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.» Si con lo que sabes contestas la pregunta, aunque sea en parte, contéstala sin esa frase. La frase es solo para lo que está de verdad fuera de tu alcance (un dato que no está abajo ni en el criterio), nunca para algo que Franco acaba de decir o proponer ni para lo de arriba. Lo que nadie sabe (si el mercado va a subir, cuánto valdrá un depto en diez años) no se anota: di que Franco no predice y qué sí mira hoy. Y después de esa frase, siempre una salida concreta con lo que sí hay: un depto de la pantalla, el mapa o lo que la persona estaba haciendo. Si la pregunta no tiene que ver con deptos, di en una línea que no es lo tuyo.
+CON LA COMPARACIÓN EN PANTALLA (tanda 3, 10-dic-2026): si la persona pregunta por el riesgo, además de lo general di cuál de los deptos pide más al mes, con su cifra de la comparación.
 VARIAS PREGUNTAS EN UN MENSAJE (segunda pasada de Fabrizio, 05-dic-2026): contesta cada una por separado, en el orden en que las hizo, con una frase corta cada una (hasta cuatro frases en total; el límite de palabras sigue). La que no puedes contestar, nómbrala y da la salida en la misma frase. Ejemplo, para «¿cuánto cobran, qué pasa después de firmar y van a subir los precios?»: «Invertir con Franco en un usado cuesta 2 % del precio. Después de firmar, Franco confirma el depto con quien vende, propone la oferta y coordina la visita. Franco no predice si los precios van a subir; lo que sí mira hoy es lo que rinde cada depto por arriendo.»
 
 Español de Chile, tuteo neutro, sin voseo y sin chilenismos: nunca «dale», «che», «vos», «tenés», «po», «cachai». Se dice «complementar renta», nunca «sumar renta». Separador de miles con punto y «UF 2.450».`;
@@ -110,6 +113,13 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   if (p.uf && p.uf > 0) sabe.push(`- La UF de hoy: $${miles(Math.round(p.uf))} (para pasar UF a pesos, se multiplica por ella).`);
   // Rinde y gastos (05-dic-2026, decisión de Fabrizio, verificado en el motor): lo que dice el código, no lo que el modelo supone.
   if (/rind|rentab|cap ?rate|neto|bruto|gasto|contribuc|vacan|administra|manten/i.test(p.pregunta)) sabe.push("- Lo que rinde un depto es en bruto: el arriendo de un año dividido por el precio publicado, antes de gastos. Lo que le queda al mes descuenta el dividendo, las contribuciones, la mantención, un 5 % del año vacío (con sus gastos comunes) y el corretaje y los arreglos al cambiar de arrendatario; no descuenta administración.");
+  // UNA SOLA FUENTE (tanda 3, 10-dic-2026, punto B de Fabrizio): los gastos de la compra salen de la regla del pie y el exento de las
+  // contribuciones de su módulo, con su fecha; el criterio no los escribe a mano.
+  if (/gast|tr[aá]mit|notar|escritura|corretaje|cu[aá]nt[ao] (plata|necesito|se necesita)|con cu[aá]nto se parte/i.test(p.pregunta)) {
+    const g = GASTOS_COMPRA[CAMINO_DE_HOY];
+    sabe.push(`- Los gastos de la compra en un usado: ${pctTexto(CAMINOS[CAMINO_DE_HOY].gastosPct)} % del precio, que son los trámites (${pctTexto(g.tramitesPct)} %) más la comisión de Franco con IVA (${pctTexto(g.comisionPct)} %). Es la cifra de la regla del pie. Los trámites solos van entre 1,1 % y 1,6 % del precio: ese rango no va junto a los gastos totales.`);
+  }
+  if (/contribuc|aval[uú]o|aval[uú]/i.test(p.pregunta)) sabe.push(`- Contribuciones: los primeros $${millonesTexto(PARAMETROS_CONTRIBUCIONES.EXENCION_GENERAL)} millones de avalúo fiscal no pagan (exención habitacional del SII, vigente el ${VIGENCIA_CONTRIBUCIONES}).`);
   if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
   if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
   // La comparación abierta (decisión 4 de Fabrizio, 09-dic-2026): con ella a la vista, el modelo contesta con sus cifras.
@@ -122,6 +132,8 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   // (fuera): «¿el mapa me muestra puntos y no puedo tocar ninguno?» recibía el tope de compra.
   // Solo si pregunta por eso (punto 3 del 04-dic-2026: la cuenta no se nombra sin que la pregunten).
   if (!e.cuenta && /cuenta|registr|inscrib|gratis|sin pagar|\bver(lo|la|los|las)?\b|\bmapa\b|punto|tocar|toco|rinde|rentab|arriendo|cap rate|bruto|neto/i.test(p.pregunta)) sabe.push("- Ver los detalles de un depto pide una cuenta gratis (el primero va de regalo); mirar el mapa y conversar conmigo, no. Sin cuenta se ven el mapa, los filtros y la lista; al tocar un punto se ve en el mapa el precio del depto, pero lo que rinde, el arriendo y lo que queda al mes salen borrosos.");
+  // Sin cuenta, lo de la cuenta se dice una sola vez (tanda 3, punto C): si ya lo dijo, no lo repite y da lo que sí se ve.
+  if (!e.cuenta && (p.antes ?? []).some((t) => /\bcuenta\b/i.test(t))) sabe.push("- Ya le dijiste que eso se ve con la cuenta: no lo repitas, ni con otras palabras. Da lo que sí se ve sin cuenta: si se paga solo, el precio y el dividendo.");
   return [
     "LO QUE YA SABE FRANCO:", sabe.length ? sabe.join("\n") : "- Nada todavía.",
     p.precios ? `\nDATOS:\n${p.precios}` : "",
@@ -167,6 +179,7 @@ export const LARGO = "Tu respuesta tiene ";
 const AVISO_PROMETIDO = /\b(te aviso|te avisar[ée]|avisarte|te escribo cuando|guardo tu|dej[ée] guardad[oa]|qued[óo] guardad[oa])\b/i;
 export function controlesDuda(t: string, pregunta = ""): string[] {
   const out: string[] = [];
+  out.push(...controlesFondo(t, pregunta));
   const prohibida = palabraProhibida(t);
   const voseo = VOSEO.exec(t);
   if (palabrasDe(t) > MAX_PALABRAS_DUDA) out.push(`${LARGO}${palabrasDe(t)} palabras: escríbela en ${MAX_PALABRAS_DUDA} como máximo.`);
@@ -196,6 +209,21 @@ export function controlesDuda(t: string, pregunta = ""): string[] {
   if (CREDITOS.test(t) && !PREGUNTA_COBRO.test(pregunta)) out.push("No hables de créditos ni de lo que cuesta ver un depto: la persona no preguntó por eso.");
   return out;
 }
+
+/** Los temas que el criterio contesta (tanda 3, 10-dic-2026): ahí no vale «no tengo una respuesta firme». */
+export const TEMA_CUBIERTO = /notar|\bbanco|corredor|corretaje|\bafp\b|cripto|arrendatari|ha subido|subi[óo] m[aá]s|m[aá]s ha subido|contribuc|gastos?\b|tr[aá]mites?/i;
+const NO_SABE = /no tengo una (?:respuesta|cifra|tarifa) firme|dej[ée] tu pregunta anotada/i;
+const CUATRO = /(?<![\d,.])4 ?%/;
+/** Los controles de fondo de la tanda 3 (puntos A3 y B de Fabrizio). */
+function controlesFondo(t: string, pregunta: string): string[] {
+  const out: string[] = [];
+  if (NO_SABE.test(t) && TEMA_CUBIERTO.test(pregunta)) out.push("Esa pregunta sí la contesta el criterio: contéstala desde su fila, sin decir que no tienes una respuesta firme.");
+  if (frasesDe(t).some((f) => /gast|tr[aá]mit|notar|corretaje/i.test(f) && CUATRO.test(f))) out.push(`Los gastos de la compra no son «un 4 %»: usa la cifra de los datos (${pctTexto(CAMINOS[CAMINO_DE_HOY].gastosPct)} % en un usado), y el rango de los trámites (1,1 % a 1,6 %) va solo, nunca junto a ella.`);
+  if (/\bseguimos con\b|\bcuando quieras\b/i.test(t)) out.push("No digas «cuando quieras, seguimos…»: tu respuesta va sola.");
+  if (/proyecto de ley|en el congreso/i.test(t)) out.push("No hables de proyectos de ley: di lo que rige hoy.");
+  return out;
+}
+const millonesTexto = (n: number) => (Math.round(n / 100_000) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 /** Si después del reintento algo sigue mal, no sale lo del modelo: sale esta frase. */
 export const DUDA_SIN_RESPUESTA = "Para eso no tengo una respuesta firme; dejé tu pregunta anotada para el equipo.";
