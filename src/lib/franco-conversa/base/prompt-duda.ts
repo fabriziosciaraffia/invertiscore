@@ -90,7 +90,7 @@ export function fraseDeEntendido(x: Entendido | null | undefined, sabe: Partial<
 export const perfilSabido = (e: EstadoConversacion) => ({ renta: e.perfil.renta?.valor, pie: e.perfil.pie?.valor, edad: e.perfil.edad?.valor, deudas: e.perfil.deudas?.valor, tipoRenta: e.perfil.tipoRenta?.valor });
 
 /** Lo que el modelo necesita saber de esta conversación: lo que ya sabe Franco (sin nada de la cuenta) y lo que dice después. */
-export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; antes?: readonly string[]; escrito?: string }): string {
+export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; antes?: readonly string[]; escrito?: string; comparacion?: string | null }): string {
   const e = p.e, v = (k: string) => e.perfil[k as keyof typeof e.perfil]?.valor;
   const sabe: string[] = [];
   if (v("renta") != null) sabe.push(`- Recibe al mes, líquido: $${miles(Number(v("renta")))}.`);
@@ -112,6 +112,8 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   if (/rind|rentab|cap ?rate|neto|bruto|gasto|contribuc|vacan|administra|manten/i.test(p.pregunta)) sabe.push("- Lo que rinde un depto es en bruto: el arriendo de un año dividido por el precio publicado, antes de gastos. Lo que le queda al mes descuenta el dividendo, las contribuciones, la mantención, un 5 % del año vacío (con sus gastos comunes) y el corretaje y los arreglos al cambiar de arrendatario; no descuenta administración.");
   if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
   if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
+  // La comparación abierta (decisión 4 de Fabrizio, 09-dic-2026): con ella a la vista, el modelo contesta con sus cifras.
+  if (p.comparacion) sabe.push(`- LA COMPARACIÓN QUE TIENE EN PANTALLA (contesta con estas cifras; no digas que no las tienes):\n${p.comparacion}`);
   // Qué pide cuenta (clientes simulados, 04-dic-2026): «¿sin cuenta no se puede ver?» recibía «no tengo una respuesta firme» o un «no hace
   // falta registrarte» falso. Solo cuando no tiene cuenta y pregunta por eso.
   // Ronda 8 (experto, pregunton): la duda decía «sin cuenta ves el rendimiento bruto»; el código guarda lo que rinde cada depto, su

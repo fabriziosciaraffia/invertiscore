@@ -11,6 +11,7 @@
 import type { TipoRenta } from "@/lib/tope/regla";
 import type { FiltroZona } from "./comandos";
 import type { ClaveDato, EstadoConversacion, Opcion } from "./estado";
+import { preguntaCmp, type PorQue } from "./comparar-mapa-charla";
 import { buscarBarrio, buscarLugar, normal, santiagoDe, type Lugar } from "./zona";
 import { miles } from "./plantillas";
 import { deptoPorPrecio, nombrarPorPrecio, precioNombrado } from "./depto-por-precio";
@@ -59,6 +60,8 @@ export interface Clasificacion {
   porQue?: "uno" | "tres";
   /** «¿Por qué el 1?»: cuál de sus 3 (las dos puertas, lámina 07c). */
   porQueN?: number;
+  /** «¿Por qué el de UF 2.700 se arrienda más caro?» sobre sus 3: el porqué por metro (tanda contra el banco, 10-dic-2026). */
+  porQueTres?: { q: PorQue; id: string | null; porPrecio: boolean };
   /** «Quiero invertir en el 2», «lo quiero», «cómo lo compro» (las dos puertas, 04-dic-2026): la puerta 2, con su botón. */
   invertir?: { n?: number };
   /** «¿Por qué el 2?», «¿por qué ese?», «lo quiero» sin un depto sobre la mesa (segunda pasada de Fabrizio, ajuste 10): Franco pregunta a
@@ -119,9 +122,29 @@ const T_GASTOS = /\b(que|cuales) gastos\b|\b(incluye|considera|descuenta|contemp
 // «¿Cómo se calcula si un depto conviene?» (sugerencia del mapa sin zona, 06-dic-2026): qué quiere decir que convenga, con la frase
 // aprobada por Fabrizio el 30-oct-2026 (goal «convienen» explicado).
 const T_CONVIENE = /\bcomo (se calcula|calculas|sabes|decides|defines|se define|se decide) (si |que |cuando |cual(es)? )?(un depto |los deptos |algo |uno )?(conviene|convienen|convenga)\b|\bque (significa|quiere decir) (que )?(un depto )?(conviene|convenga|convienen)\b/;
+// DE QUIÉN SE HABLA (el recorrido de la página, tanda contra el banco, 10-dic-2026): «cuánto cobra» llevaba siempre a la comisión de Franco,
+// aunque preguntara por un notario, el banco o un corredor («¿cuánto cobra un notario por la escritura?» → «cobro 2 % del precio»). Si la
+// frase nombra a otro que cobra y no a Franco, no es la comisión ni el costo de la firma: va a la duda, que contesta desde el criterio o dice
+// que no tiene una respuesta firme. Lo fija el banco de preguntas (MG-25 a MG-29, CP-39).
+const OTRO_QUE_COBRA = /\b(notari\w*|banco\w*|corredor\w*|abogad\w*|conservador\w*|inmobiliaria\w*|tasador\w*|tasacion\w*|arquitect\w*|administrador\w*|administracion|gestor\w*|contador\w*|sii|municipalidad|arrendatario\w*|dueno\w*|vendedor\w*|el estado)\b/;
+const NOMBRA_A_FRANCO = /\bfranco\b|\b(tu|tus|ustedes|uds|te|cobras|cobran ustedes)\b/;
+/** La frase pregunta lo que cobra otro (un notario, el banco, un corredor), no Franco. */
+export const cobraOtro = (t: string): boolean => OTRO_QUE_COBRA.test(t) && !NOMBRA_A_FRANCO.test(t);
+/** Las palabras de cada botón de las preguntas que solo tienen botones (la experiencia). El botón tiene que estar en pantalla. */
+const PALABRAS_OPCION: Record<string, RegExp> = {
+  "g:experiencia:primera": /\b(primer[ao]?|primera vez|nunca|ninguno|ningun depto|no tengo (ninguno|deptos?|departamentos?|propiedades|nada)|recien (empiezo|parto)|nuevo en esto)\b/,
+  "g:experiencia:varios": /\b(varios|algunos|tengo (2|3|4|5|6|dos|tres|cuatro|cinco|mas de uno))\b/,
+  "g:experiencia:uno": /\b(ya tengo uno|tengo uno|tengo 1|uno solo|solo uno|tengo un (depto|departamento))\b/,
+};
+function opcionConOtrasPalabras(t: string, e: EstadoConversacion): Opcion | null {
+  if (e.preguntaAbierta?.tipo !== "dato" || e.preguntaAbierta.clave !== "experiencia") return null;
+  const hits = e.opciones.filter((o) => PALABRAS_OPCION[o.id]?.test(t));
+  return hits.length === 1 ? hits[0] : null;
+}
 function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   const out: TemaGeneral[] = [];
-  if (T_COMISION.test(t)) out.push("comision");
+  const otro = cobraOtro(t);
+  if (T_COMISION.test(t) && !otro) out.push("comision");
   if (T_FIRMA.test(t) && (/firm/.test(t) || (e.mirando.firmados?.length ?? 0) > 0)) out.push("despues_firma");
   if (T_VACANCIA.test(t)) out.push("vacancia");
   if (T_CUENTA.test(t)) out.push("cuenta");
@@ -130,7 +153,7 @@ function temasGenerales(t: string, e: EstadoConversacion): TemaGeneral[] {
   if (T_RINDE.test(t)) out.push("rinde");
   if (T_GASTOS.test(t)) out.push("gastos");
   if (T_CONVIENE.test(t)) out.push("conviene");
-  if (T_FIRMA_COSTO.test(t)) { out.push("firma_costo"); const i = out.indexOf("comision"); if (i >= 0) out.splice(i, 1); }
+  if (T_FIRMA_COSTO.test(t) && !otro) { out.push("firma_costo"); const i = out.indexOf("comision"); if (i >= 0) out.splice(i, 1); }
   return out;
 }
 const TD_DIVIDENDO = /\bdividendo/;
@@ -166,6 +189,10 @@ function deptoPorNombre(t: string, deptos: ReadonlyArray<{ id: string; nombres: 
 }
 
 /** «Muéstrame todo», «todos los que convienen en Santiago», «vuelve al mapa», «saca la zona». */
+// VER EL MAPA SIN UN LUGAR (el recorrido de la página, tanda contra el banco, 10-dic-2026): «llévame al mapa a ver otros» y «Muéstrame más en
+// el mapa» recibían «Eso todavía no lo hago»: SALIR_ZONA era una lista de frases fijas. Un pedido de ver (llévame, muéstrame, ver, abre) con
+// «el mapa», o ver «más» u «otros» sin decir de qué depto, es volver a todo el mapa. Lo fija el banco de preguntas (MG-17, MG-18).
+const PIDE_MAPA = /\b(llevame|lleva|llevar|ir|vamos|abre|abreme|abrir|mostrar|muestrame|muestra|muestreme|ver|veo|quiero ver|ensename|volver|vuelve|vuelvo)\b[^.?]{0,24}\b(el|al|en el|del) mapa\b|\b(muestrame|muestreme|mostrar|quiero ver|ensename|dame|ver|veamos)\b (mas|otros|otras)( (deptos|departamentos|opciones|alternativas))?\s*$/;
 const SALIR_ZONA = /\b(muestrame todo$|muestrame todos los que convienen$|muestrame todo el mapa|todos los que convienen|vuelve al mapa|volver al mapa|vuelvo al mapa|volvamos al mapa|sac(a|ar|ame) la zona|quit(a|ar|ame) la zona|sin zona|todo el mapa|todo santiago)\b/;
 /** «Muéstrame todos», «muéstrame todos los de ahí», «quiero verlos todos», «muéstramelos todos» (punto 3 del 04-dic-2026). */
 const VER_TODOS = /^(?:y |ya |ok |bueno |entonces )?(?:(?:muestrame|muestramelos|ensename|ensenamelos|quiero ver|quiero verlos|puedo ver|puedo verlos|ver|verlos|dejame ver|mejor muestrame|mejor muestramelos)(?: a)? todos(?: esos| ellos)?(?: los (?:de (?:ahi|aca|alli|esa zona|la zona|este lugar)|que hay(?: ahi)?|que me alcanzan))?(?: en el mapa)?|todos en el mapa|verlos todos en el mapa)(?: (?:por favor|porfa|porfavor))?$/;
@@ -349,6 +376,11 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   // 1 · Una opción en pantalla, escrita tal cual («2 dormitorios», «Ver Los Leones», «No tengo»).
   const op = e.opciones.find((o) => normal(o.texto).replace(/[.!?,;]+/g, " ").replace(/\s+/g, " ").trim() === sinPunt);
   if (op) { out.opcion = op; return out; }
+  // 1 bis · LA RESPUESTA A UNA PREGUNTA DE BOTONES, ESCRITA CON OTRAS PALABRAS (el recorrido de la página, tanda contra el banco, 10-dic-2026):
+  // «Es mi primera inversión» o «primera vez po» a «¿Es tu primera inversión?» recibían «No te entendí bien», porque una pregunta que solo
+  // tiene botones se tomaba solo con el texto exacto del botón. Lo fija el banco de preguntas (MG-47, MG-48).
+  const opEscrita = opcionConOtrasPalabras(sinPunt, e);
+  if (opEscrita) { out.opcion = opEscrita; return out; }
   // Lo que Franco acaba de proponer se explica (punto 1), y pedir verlos todos nunca va al modelo (punto 3).
   const algoPropuesto = e.mirando.tres.length > 0 || e.preguntaAbierta?.tipo === "propuesta" || !!e.mirando.deptoAbierto;
   const pq = sinPunt.match(POR_QUE);
@@ -362,6 +394,17 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   if (INVERTIR.test(sinPunt)) { out.cualDepto = { tipo: "invertir" }; return out; }
   // UNA PREGUNTA SOBRE UN DEPTO DE LA PANTALLA (Familia 2): por su nombre («el de Cumming»; antes que su número: «yo quería el de Cumming,
   // no el 1»), por su número con algo que saber («y el 1 cuánto me queda al mes?») o con «ese» y algo que saber. Lo contesta el código.
+  // EL PORQUÉ SOBRE SUS 3 (tanda contra el banco, 10-dic-2026): «¿por qué el de UF 2.700 se arrienda más caro?» recibía la ficha del depto.
+  // Es la misma pregunta que en la comparación, y se contesta igual: por tamaño y por metro, corrigiendo la premisa si no se cumple.
+  if (e.mirando.tres.length > 1) {
+    const pqc = preguntaCmp(texto);
+    if (pqc && pqc.startsWith("por_")) {
+      const ntd0 = sinPunt.match(N_TRES);
+      const id = porPrecio?.id ?? deptoPorNombre(sinPunt, deptos) ?? (ntd0 ? e.mirando.tres[NUM_TRES[ntd0[1].replace("numero ", "")] - 1] ?? null : null);
+      out.porQueTres = { q: pqc as PorQue, id, porPrecio: !!porPrecio };
+      return out;
+    }
+  }
   {
     const td = temasDepto(sinPunt);
     // Por su precio manda el depto del precio (dos de sus 3 pueden llamarse igual: el mismo metro).
@@ -409,7 +452,7 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   // «Solo quiero ver el mapa» (clientes simulados, ronda 5): es un no a lo que se preguntaba, aunque la frase sea larga.
   if (/\b(solo quiero (ver|mirar)|quiero (ver|mirar) (el mapa|nomas|no mas|solamente)|prefiero (ver|mirar) (el mapa|solo|nomas))\b/.test(sinPunt) && !montoEn(sinPunt) && !buscarLugar(sinPunt)) { out.no = true; return out; }
   // Salir de la zona (punto 4), con un filtro en la misma frase si lo trae («muéstrame todos los de 2 dormitorios»).
-  if (SALIR_ZONA.test(sinPunt)) out.salirZona = true;
+  if (SALIR_ZONA.test(sinPunt) || PIDE_MAPA.test(sinPunt)) out.salirZona = true;
 
   // «¿Con cuánto pie me alcanza?» y «¿Dónde me alcanza?» (sugerencias de sin pie, 06-dic-2026).
   if (/\bcon cuanto (de )?pie\b|\bcuanto (de )?pie (necesito|me falta|hace falta|tendria que (tener|juntar)|debo juntar)\b/.test(sinPunt)) { out.pidePieMinimo = true; return out; }

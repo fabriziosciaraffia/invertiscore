@@ -20,7 +20,7 @@
 import { COMPARAR_MAPA_COPY as K, quienGana, type DeptoCmpMapa } from "../../explorar/comparar-mapa";
 import { etiquetaVeredicto } from "../../veredicto-etiqueta";
 import { frasesDe, MAX_FRASES, type MensajeFranco, type RespuestaConversar } from "./conversar";
-import type { EstadoConversacion, Evento } from "./estado";
+import { OPC_SEGUIR_GUION, type EstadoConversacion, type Evento } from "./estado";
 import { textoDe, type Parte } from "./plantillas";
 import { normal } from "./zona";
 import { deptoPorPrecio, precioNombrado } from "./depto-por-precio";
@@ -41,8 +41,6 @@ export const CMP_CHARLA_COPY = {
   /** B: las sugerencias con la comparación a la vista. */
   sugerencias: ["¿Cuál me conviene?", "¿Y el más barato?"] as const,
   /** Punto 9: cómo se estima el arriendo (o el ingreso, en renta corta), y dónde está el detalle. */
-  comoArriendo: "El arriendo se estima con lo que se arriendan los deptos parecidos de la zona; el detalle está en su informe.",
-  comoIngreso: "El ingreso se estima con lo que ganan los deptos parecidos de la zona en renta corta; el detalle está en su informe.",
   /** Punto 9: lo que se ve en el mapa no lo explica. */
   noSeExplica: "Con lo que se ve en el mapa no se explica:",
   detalle: "El detalle está en su informe.",
@@ -56,7 +54,9 @@ const El = (d: DeptoCmpMapa) => `El de ${d.nombre}`;
 
 // ── C · «QUIERO COMPARAR» ────────────────────────────────────────────────────
 /** ¿Pide comparar deptos? «Quiero comparar deptos», «compara los tres», «¿puedo comparar dos?». */
-export const PIDE_COMPARAR = /\b(compar(ar|o|a|alos|arlos|ame|amelos|emos|en|acion|aciones)|comparalos|comparar los)\b/;
+// Cualquier forma del verbo («compáralo», «compáramelos», «comparemos»), no una lista de formas (CP-44 «Compáralo con otro» no se
+// reconocía). «Comparables» (los deptos con que se estima el arriendo) no es pedir comparar.
+export const PIDE_COMPARAR = /\bcompar(?!abl)\w*/;
 export const pideComparar = (texto: string): boolean => PIDE_COMPARAR.test(normal(texto));
 
 const ORDINAL: Record<string, number> = { "1": 0, uno: 0, primero: 0, primer: 0, "2": 1, dos: 1, segundo: 1, "3": 2, tres: 2, tercero: 2, tercer: 2 };
@@ -86,6 +86,24 @@ function mejor(vals: Array<number | null>, menor = false): number {
 }
 
 /** La comparación como mensaje del hilo: las columnas, las filas de la vista (con la mejor de cada una), la frase y las condiciones. */
+/** LA COMPARACIÓN PARA LA DUDA (decisión 4 de Fabrizio, 09-dic-2026): con la comparación abierta, lo que no contesta el código va al
+ *  modelo con las cifras de la comparación, para que no diga que no sabe con la respuesta a la vista. Las cifras son las del servidor
+ *  (comparar-mapa-servidor.ts), las mismas de la tarjeta. */
+export function lineasComparacion(cols: readonly DeptoCmpMapa[], o: { str: boolean; pie: number; plazo: number }): string {
+  const que = o.str ? "ingreso estimado al mes (renta corta)" : "arriendo estimado al mes";
+  const fila = (d: DeptoCmpMapa) => [
+    `- El de ${d.nombre}: UF ${miles(d.precioUF)}`,
+    d.dormitorios != null ? tipologia(d) : null,
+    d.m2 ? `${miles(d.m2)} m²` : null,
+    d.arriendo != null ? `${que} ${miles(d.arriendo)}` : null,
+    d.rindePct != null ? `rinde ${pct(d.rindePct)} al año antes de gastos` : null,
+    d.flujo != null ? (d.flujo >= 0 ? `le deja ${miles(d.flujo)} al mes` : `pone ${miles(-d.flujo)} al mes`) : null,
+    `veredicto de Franco: ${VEREDICTO[d.clase]}${d.clase === "ajustar" && d.convieneDesdeUF ? ` (conviene desde UF ${miles(d.convieneDesdeUF)})` : ""}`,
+    d.score != null ? `puntaje ${d.score}` : null,
+  ].filter(Boolean).join(", ") + ".";
+  return [`Está comparando ${cols.length} deptos, con pie ${o.pie} % a ${o.plazo} años:`, ...cols.map(fila)].join("\n");
+}
+
 export function tarjetaCmpMapa(cols: readonly DeptoCmpMapa[], o: { str: boolean; pie: number; plazo: number }): Extract<MensajeFranco, { tipo: "comparacion_mapa" }> {
   const alMes = (f: number | null) => (f == null ? "—" : `${f < 0 ? "−" : "+"}$${miles(f)}`);
   return {
@@ -124,25 +142,54 @@ export function ganadorDe(frase: string, cols: readonly DeptoCmpMapa[]): string 
 }
 
 // ── B · LAS PREGUNTAS SOBRE LA COMPARACIÓN ───────────────────────────────────
-export type PreguntaCmp = "barato" | "rinde" | "flujo" | "conviene" | "ese" | "otro" | "por_arriendo" | "por_rinde" | "por_mes" | "ficha";
+// CON SENTIDO (el recorrido de la página, tanda contra el banco, 10-dic-2026): cada pregunta existía solo en el sentido «más» (el más barato,
+// el que rinde más, por qué se arrienda más caro), así que «¿cuál rinde menos?», «¿cuál es el más caro?» o «¿por qué el de 3.201 rinde
+// menos?» se contestaban con la del sentido contrario o se leían al revés («no rinde más»). Ahora cada una trae su sentido: «menos» elige
+// al de menor cifra y el porqué explica al de menor cifra. Lo fija el banco de preguntas (scripts/eval/banco) y FRANCO-BASE §31.
+export type PreguntaCmp =
+  | "barato" | "caro" | "rinde" | "rinde_menos" | "flujo" | "flujo_menos" | "conviene" | "ese" | "otro" | "ficha"
+  | "por_arriendo" | "por_arriendo_menos" | "por_rinde" | "por_rinde_menos" | "por_mes" | "por_mes_menos" | "por_precio" | "por_precio_menos";
+const POR_QUE = /\b(por ?que|porq|xq|pq)\b/;
+const MENOS = /\b(menos|menor|mas baj[oa]|peor)\b/;
 /** La pregunta sobre la comparación a la vista, o null si la frase no habla de ella. */
 export function preguntaCmp(texto: string): PreguntaCmp | null {
   const n = normal(texto).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ").trim();
-  // Punto 9: los porqués, antes que «rinde más» o «deja más» (la misma frase los nombra).
-  if (/\bpor ?que\b/.test(n)) {
-    if (/\b(arrienda\w*|arriendo|arriendan|renta corta|ingreso|gana mas)\b/.test(n) && !/\brinde\b/.test(n)) return "por_arriendo";
-    if (/\b(rinde|rinden|rentab\w*|cap rate)\b/.test(n)) return "por_rinde";
-    if (/\b(deja|dejan|sobra|sobran|queda|quedan|al mes|flujo|pongo menos|pone menos)\b/.test(n)) return "por_mes";
+  // Lo que queda al mes: «pongo menos» es dejar más; «pongo más», dejar menos.
+  const mesMas = /\b(deja\w* mas|sobra\w* mas|queda\w* mas|mejor flujo|pongo menos|pone menos|ponga menos|pago menos|pondria menos)\b/.test(n);
+  const mesMenos = /\b(deja\w* menos|sobra\w* menos|queda\w* menos|peor flujo|pongo mas|pone mas|ponga mas|pago mas|pondria mas)\b/.test(n);
+  const caro = /\b(mas car[oa]s?|cuesta mas|vale mas|precio mas alto|mas plata)\b/.test(n);
+  const barato = /\b(mas barat[oa]s?|menos car[oa]|mas economic[oa]|cuesta menos|vale menos|precio mas bajo|el barato)\b/.test(n);
+  const arriendo = /\b(arrienda\w*|arriendo|arriendan|renta corta|ingreso|gana mas|gana menos)\b/.test(n);
+  const rinde = /\b(rinde\w*|rentab\w*|cap rate|renta mas|renta menos)\b/.test(n);
+  // Los porqués, antes que las otras (la misma frase las nombra).
+  if (POR_QUE.test(n)) {
+    if (arriendo && !rinde) return barato || (MENOS.test(n) && !caro) ? "por_arriendo_menos" : "por_arriendo";
+    if (rinde) return MENOS.test(n) ? "por_rinde_menos" : "por_rinde";
+    if (mesMenos) return "por_mes_menos";
+    if (mesMas || /\b(deja|dejan|sobra|sobran|queda|quedan|al mes|flujo)\b/.test(n)) return "por_mes";
+    if (caro) return "por_precio";
+    if (barato) return "por_precio_menos";
   }
-  if (/\b(mas barato|mas barata|menos caro|mas economico|cuesta menos|vale menos|precio mas bajo|el barato)\b/.test(n)) return "barato";
-  if (/\b(rinde mas|rinden mas|mas rentable|mas rentabilidad|renta mas|el que mas rinde|mejor rentabilidad)\b/.test(n)) return "rinde";
-  if (/\b(deja mas|sobra mas|sobran mas|queda mas|mejor flujo|pongo menos|pone menos)\b/.test(n)) return "flujo";
+  if (rinde && /\b(menos|peor|menor)\b/.test(n)) return "rinde_menos";
+  if (barato) return "barato";
+  if (caro) return "caro";
+  if (/\b(rinde\w* mas|mas rentable|mas rentabilidad|renta mas|el que mas rinde|mejor rentabilidad)\b/.test(n)) return "rinde";
+  if (mesMenos) return "flujo_menos";
+  if (mesMas) return "flujo";
   if (/\bel otro\b/.test(n)) return "otro";
   const palabras = n.split(" ").length;
   if (palabras <= 5 && /\b(ese|ese depto|ese mismo|este)\b/.test(n) && !/\bcual\b/.test(n)) return "ese";
-  if (/\b(cual|cuales|que) (me )?(conviene|convienen|recomiendas|elijo|compro|me quedo|es mejor|gana)\b|\bcual es el mejor\b|\bcual de (los|estos|esos)\b/.test(n)) return "conviene";
+  if (/\b(cual|cuales|que) (me )?(conviene|convienen|combiene|recomiendas|elijo|compro|me quedo|es mejor|gana)\b|\bcual es (el )?(mejor|mas atractiv\w*|mas convenient\w*)\b|\bcual de (los|estos|esos)\b|\bte tinca\b|\bmas atractiv\w*\b|\bmejor (opcion|negocio|inversion|para invertir)\b/.test(n)) return "conviene";
   if (palabras <= 3 && /^(y )?cual\b/.test(n)) return "conviene";
   return null;
+}
+/** El nombre del depto sin «Metro»/«Estación», sin tildes: «irarrazaval», «nuble», «santa isabel». */
+const nucleo = (nombre: string) => normal(nombre).replace(/^(metro|estacion|cerca de(l metro)?)\s+/, "").trim();
+/** El depto que la frase nombra por su nombre («el de irarrázaval», «el de ñuble»): el índice entre `nombres`, o -1. */
+export function nombradoPorNombre(texto: string, nombres: readonly string[]): number {
+  const t = ` ${normal(texto).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ")} `;
+  const hits = nombres.map((nm, i) => ({ i, k: nucleo(nm) })).filter((x) => x.k.length >= 3 && t.includes(` ${x.k} `));
+  return hits.length === 1 ? hits[0].i : -1;
 }
 
 /** Lo que dice la tarjeta de un depto, en una línea. */
@@ -163,36 +210,43 @@ function enCifra(cols: readonly DeptoCmpMapa[], v: (d: DeptoCmpMapa) => number |
   const empate = con.filter((d) => v(d) === v(g)).length > 1;
   return { g, resto: con.filter((d) => d !== g), sin, empate };
 }
+const y = (xs: string[]) => xs.join(" y ");
 
-/** La respuesta por código y el depto que queda nombrado («ese»). */
-export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ultimo: string | null, str: boolean, precio: number | null = null): { texto: string; ultimo: string | null } {
+/** La respuesta por código y el depto que queda nombrado («ese»). `refId`: el depto que la frase nombró por su nombre. */
+export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ultimo: string | null, str: boolean, precio: number | null = null, refId: string | null = null): { texto: string; ultimo: string | null } {
   const porId = (id: string | null) => cols.find((c) => c.avisoId === id) ?? null;
   // Punto 8: el depto nombrado por su precio, y cómo se nombra en la respuesta («el de UF 1.589», como lo dijo la persona).
-  const ref = precio != null ? deptoPorPrecio(precio, cols) : null;
+  const ref = precio != null ? deptoPorPrecio(precio, cols) : porId(refId);
   if (precio != null && !ref) return { texto: `En esta comparación no hay uno de UF ${miles(precio)}: están ${cols.map((d) => `${el(d)} (UF ${miles(d.precioUF)})`).join(", ").replace(/, ([^,]*)$/, " y $1")}.`, ultimo };
-  if (q === "por_arriendo" || q === "por_rinde" || q === "por_mes") return { ...porQueCmp(q, cols, ref, str), ultimo: (ref ?? null)?.avisoId ?? ultimo };
+  if (q.startsWith("por_")) return { ...porQueCmp(q as PorQue, cols, ref, str, precio != null), ultimo: ref?.avisoId ?? ultimo };
+  // Una pregunta de «cuál» con un depto nombrado («cuánto se arrienda el de Ñuble») habla de ese depto.
+  if (ref && q !== "conviene") return { texto: describir(ref, str), ultimo: ref.avisoId };
   const faltan = (sin: DeptoCmpMapa[], que: string) => (sin.length ? ` Del de ${sin.map((d) => d.nombre).join(" y del de ")} no tengo ${que}.` : "");
+  const que = `el ${str ? "ingreso" : "arriendo"} estimado`;
   switch (q) {
-    case "barato": {
-      const { g, resto, empate } = enCifra(cols, (d) => d.precioUF, true);
+    case "barato": case "caro": {
+      const menor = q === "barato";
+      const { g, resto, empate } = enCifra(cols, (d) => d.precioUF, menor);
       if (!g) return { texto: quienGana(cols), ultimo };
       if (empate) return { texto: `Cuestan lo mismo: UF ${miles(g.precioUF)}. ${quienGana(cols)}`, ultimo };
-      return { texto: `El más barato es ${el(g)}: UF ${miles(g.precioUF)}, contra ${resto.map((d) => `UF ${miles(d.precioUF)} ${el(d).replace(/^el /, "del ")}`).join(" y ")}.`, ultimo: g.avisoId };
+      return { texto: `El más ${menor ? "barato" : "caro"} es ${el(g)}: UF ${miles(g.precioUF)}, contra ${y(resto.map((d) => `UF ${miles(d.precioUF)} ${el(d).replace(/^el /, "del ")}`))}.`, ultimo: g.avisoId };
     }
-    case "rinde": {
-      const { g, resto, sin, empate } = enCifra(cols, (d) => d.rindePct);
-      if (!g) return { texto: `No tengo el ${str ? "ingreso" : "arriendo"} estimado de estos deptos, así que no sé cuál rinde más. ${quienGana(cols)}`, ultimo };
-      if (empate || !resto.length) return { texto: `${empate ? "Rinden lo mismo" : `${El(g)} rinde`}: ${pct(g.rindePct!)} al año.${faltan(sin, `el ${str ? "ingreso" : "arriendo"} estimado`)}`, ultimo: empate ? ultimo : g.avisoId };
-      return { texto: `El que rinde más es ${el(g)}: ${pct(g.rindePct!)} al año, contra ${resto.map((d) => pct(d.rindePct!)).join(" y ")}.${faltan(sin, `el ${str ? "ingreso" : "arriendo"} estimado`)}`, ultimo: g.avisoId };
+    case "rinde": case "rinde_menos": {
+      const menor = q === "rinde_menos";
+      const { g, resto, sin, empate } = enCifra(cols, (d) => d.rindePct, menor);
+      if (!g) return { texto: `No tengo ${que} de estos deptos, así que no sé cuál rinde ${menor ? "menos" : "más"}. ${quienGana(cols)}`, ultimo };
+      if (empate || !resto.length) return { texto: `${empate ? "Rinden lo mismo" : `${El(g)} rinde`}: ${pct(g.rindePct!)} al año.${faltan(sin, que)}`, ultimo: empate ? ultimo : g.avisoId };
+      return { texto: `El que rinde ${menor ? "menos" : "más"} es ${el(g)}: ${pct(g.rindePct!)} al año, contra ${y(resto.map((d) => pct(d.rindePct!)))}.${faltan(sin, que)}`, ultimo: g.avisoId };
     }
-    case "flujo": {
-      const { g, resto, sin, empate } = enCifra(cols, (d) => d.flujo);
+    case "flujo": case "flujo_menos": {
+      const menor = q === "flujo_menos";
+      const { g, resto, sin, empate } = enCifra(cols, (d) => d.flujo, menor);
       if (!g) return { texto: `No tengo lo que queda al mes con estas condiciones. ${quienGana(cols)}`, ultimo };
       const mes = (f: number) => (f >= 0 ? `te sobran $${miles(f)}` : `pones $${miles(f)}`);
       if (empate || !resto.length) return { texto: `${El(g)}: ${mes(g.flujo!)} al mes.${faltan(sin, "lo que queda al mes")}`, ultimo: g.avisoId };
       // «pones $45.000, contra $60.000 en el otro»: el verbo se repite solo si el signo cambia.
       const otro = (f: number) => ((f >= 0) === (g.flujo! >= 0) ? `$${miles(f)}` : mes(f));
-      return { texto: `El que deja más al mes es ${el(g)}: ${mes(g.flujo!)}, contra ${resto.map((d) => `${otro(d.flujo!)} ${el(d).replace(/^el /, "en el ")}`).join(" y ")}.${faltan(sin, "lo que queda al mes")}`, ultimo: g.avisoId };
+      return { texto: `El que deja ${menor ? "menos" : "más"} al mes es ${el(g)}: ${mes(g.flujo!)}, contra ${y(resto.map((d) => `${otro(d.flujo!)} ${el(d).replace(/^el /, "en el ")}`))}.${faltan(sin, "lo que queda al mes")}`, ultimo: g.avisoId };
     }
     case "conviene": {
       const frase = quienGana(cols);
@@ -213,59 +267,112 @@ export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ulti
       return { texto: `${otros.map((d) => describir(d, str)).join(" ")}`, ultimo: base.avisoId };
     }
   }
+  return { texto: quienGana(cols), ultimo };
 }
 
-// ── PUNTO 9 · LOS PORQUÉS, CON LO QUE SE VE EN EL MAPA ──────────────────────
+// ── PUNTO 9 · LOS PORQUÉS, CON LO QUE SE VE EN EL MAPA Y SU VALOR POR METRO ─────────────────────────────────────────────────────────
+// Decisión de Fabrizio (09-dic-2026): el porqué suma el valor por metro, en una frase, y solo con lo que muestra el mapa. «El de UF 3.691
+// tiene 58 m² contra 30 m². Por metro se arrienda más barato: $13.900 contra $20.100 por m².» y «El de UF 3.201 cuesta más por metro: UF 107
+// contra UF 64 por m². Su arriendo por metro también es más alto, pero no alcanza a compensar.» El arriendo por metro va redondeado a $100.
+export type PorQue = Extract<PreguntaCmp, `por_${string}`>;
 const tipologia = (d: DeptoCmpMapa) => (d.dormitorios == null ? null : d.dormitorios <= 0 ? "estudio" : `${d.dormitorios} dormitorio${d.dormitorios === 1 ? "" : "s"}`);
-/** Lo que muestra la tarjeta y explica una diferencia: más superficie (3 m² o más contra cada otro) o más dormitorios. */
-function masGrande(d: DeptoCmpMapa, otros: readonly DeptoCmpMapa[]): string[] {
+const arrM2 = (d: DeptoCmpMapa) => (d.arriendo != null && d.m2 ? Math.round(d.arriendo / d.m2 / 100) * 100 : null);
+const ufM2 = (d: DeptoCmpMapa) => (d.m2 ? Math.round(d.precioUF / d.m2) : null);
+/** Lo que muestra la tarjeta y explica una diferencia: más superficie (3 m² o más contra cada otro) o más dormitorios (o menos, con `chico`). */
+function porTamano(d: DeptoCmpMapa, otros: readonly DeptoCmpMapa[], chico = false): string[] {
   const out: string[] = [];
-  if (d.m2 != null && otros.every((o) => o.m2 != null && d.m2! - o.m2 >= 3)) out.push(`tiene ${miles(d.m2)} m² contra ${otros.map((o) => `${miles(o.m2!)} m²`).join(" y ")}`);
-  if (d.dormitorios != null && otros.every((o) => o.dormitorios != null && d.dormitorios! > o.dormitorios)) out.push(`es de ${tipologia(d)} contra ${otros.map((o) => tipologia(o)).join(" y ")}`);
+  const s = chico ? -1 : 1;
+  if (d.m2 != null && otros.every((o) => o.m2 != null && s * (d.m2! - o.m2) >= 3)) out.push(`tiene ${miles(d.m2)} m² contra ${y(otros.map((o) => `${miles(o.m2!)} m²`))}`);
+  if (d.dormitorios != null && otros.every((o) => o.dormitorios != null && s * (d.dormitorios! - o.dormitorios) > 0)) out.push(`es de ${tipologia(d)} contra ${y(Array.from(new Set(otros.map((o) => tipologia(o)!))))}`);
   return out;
 }
 /** Lo que se ve de los dos en tamaño, para decir que no lo explica («30 m² contra 32 m², los dos de 1 dormitorio»). */
 function tamanos(d: DeptoCmpMapa, otros: readonly DeptoCmpMapa[]): string {
-  const m2 = d.m2 != null && otros.every((o) => o.m2 != null) ? `${miles(d.m2)} m² contra ${otros.map((o) => `${miles(o.m2!)} m²`).join(" y ")}` : null;
+  const m2 = d.m2 != null && otros.every((o) => o.m2 != null) ? `${miles(d.m2)} m² contra ${y(otros.map((o) => `${miles(o.m2!)} m²`))}` : null;
   const mismos = d.dormitorios != null && otros.every((o) => o.dormitorios === d.dormitorios);
   const tip = mismos ? `${otros.length === 1 ? "los dos" : "todos"} de ${tipologia(d)}` : null;
   return [m2, tip].filter(Boolean).join(", ") || "el mismo tipo de depto";
 }
-function porQueCmp(q: "por_arriendo" | "por_rinde" | "por_mes", cols: readonly DeptoCmpMapa[], ref: DeptoCmpMapa | null, str: boolean): { texto: string } {
-  const nom = (d: DeptoCmpMapa, may = false) => (d === ref ? `${may ? "El" : "el"} de UF ${miles(d.precioUF)}` : may ? El(d) : el(d));
+/** «más» si d supera a todos, «menos» si queda bajo todos, null si queda entre medio o falta alguna. */
+function lado3(d: DeptoCmpMapa, otros: readonly DeptoCmpMapa[], v: (x: DeptoCmpMapa) => number | null): "mas" | "menos" | null {
+  const a = v(d);
+  if (a == null || otros.some((o) => v(o) == null)) return null;
+  if (otros.every((o) => a > v(o)!)) return "mas";
+  if (otros.every((o) => a < v(o)!)) return "menos";
+  return null;
+}
+/** La frase del arriendo por metro: «Por metro se arrienda más barato: $13.900 contra $20.100 por m².» */
+function fraseArrM2(d: DeptoCmpMapa, otros: readonly DeptoCmpMapa[], str: boolean): string | null {
+  if (arrM2(d) == null || otros.some((o) => arrM2(o) == null)) return null;
+  const l = lado3(d, otros, arrM2);
+  const verbo = str ? "gana" : "se arrienda";
+  const como = l === "mas" ? ` ${verbo} ${str ? "más" : "más caro"}` : l === "menos" ? ` ${verbo} ${str ? "menos" : "más barato"}` : "";
+  return `Por metro${como}: $${miles(arrM2(d)!)} contra ${y(otros.map((o) => `$${miles(arrM2(o)!)}`))} por m².`;
+}
+/** Los porqués por metro. `nombrar`: cómo se nombra cada depto cuando no es «el de <nombre>» (sus 3 del mapa: «el 2»). Lo usan la
+ *  comparación y el porqué sobre sus 3 (decidir › porQueDeTres, tanda contra el banco, 10-dic-2026). */
+export function porQueCmp(q: PorQue, cols: readonly DeptoCmpMapa[], ref: DeptoCmpMapa | null, str: boolean, porPrecio: boolean, nombrar?: (d: DeptoCmpMapa, may: boolean) => string): { texto: string } {
+  const nom = (d: DeptoCmpMapa, may = false) => (d === ref && porPrecio ? `${may ? "El" : "el"} de UF ${miles(d.precioUF)}` : nombrar ? nombrar(d, may) : may ? El(d) : el(d));
   const que = str ? "ingreso" : "arriendo";
-  const como = str ? CMP_CHARLA_COPY.comoIngreso : CMP_CHARLA_COPY.comoArriendo;
-  if (q === "por_arriendo") {
-    const con = cols.filter((c) => c.arriendo != null);
-    if (con.length < cols.length) return { texto: `No tengo el ${que} estimado de ${cols.filter((c) => c.arriendo == null).map((c) => nom(c)).join(" ni de ")}. ${CMP_CHARLA_COPY.detalle}` };
-    const d = ref ?? enCifra(cols, (c) => c.arriendo).g!;
+  const menos = q.endsWith("_menos");
+  const sentido = menos ? "menos" : "mas";
+  const elegir = (v: (c: DeptoCmpMapa) => number | null) => ref ?? enCifra(cols, v, menos).g!;
+  if (q === "por_arriendo" || q === "por_arriendo_menos") {
+    const sin = cols.filter((c) => c.arriendo == null);
+    if (sin.length) return { texto: `No tengo el ${que} estimado de ${sin.map((c) => nom(c)).join(" ni de ")}. ${CMP_CHARLA_COPY.detalle}` };
+    const d = elegir((c) => c.arriendo);
     const otros = cols.filter((c) => c !== d);
-    if (otros.some((o) => o.arriendo! >= d.arriendo!)) return { texto: `${nom(d, true)} no ${str ? "gana" : "se arrienda"} más: $${miles(d.arriendo!)} contra ${otros.map((o) => `$${miles(o.arriendo!)}`).join(" y ")}. ${como}` };
-    const por = masGrande(d, otros);
-    if (por.length) return { texto: `${nom(d, true)} ${por.join(" y ")}. ${como}` };
-    return { texto: `${CMP_CHARLA_COPY.noSeExplica} ${nom(d)} tiene ${tamanos(d, otros)}. ${como}` };
+    const verbo = str ? "gana" : "se arrienda";
+    // La premisa que no se cumple se corrige con las cifras, en el sentido que preguntó.
+    if (lado3(d, otros, (c) => c.arriendo) !== sentido) return { texto: `${nom(d, true)} no ${verbo} ${menos ? "menos" : "más"}: $${miles(d.arriendo!)} contra ${y(otros.map((o) => `$${miles(o.arriendo!)}`))}.` };
+    const por = porTamano(d, otros, menos);
+    // Con la misma superficie, el valor por metro no agrega nada: el detalle está en su informe.
+    const m2 = otros.every((o) => o.m2 === d.m2) ? null : fraseArrM2(d, otros, str);
+    const primera = por.length ? `${nom(d, true)} ${por.join(" y ")}.` : `${CMP_CHARLA_COPY.noSeExplica} ${nom(d)} tiene ${tamanos(d, otros)}.`;
+    return { texto: m2 ? `${primera} ${m2}` : `${primera} ${CMP_CHARLA_COPY.detalle}` };
   }
-  if (q === "por_rinde") {
-    if (cols.some((c) => c.rindePct == null)) return { texto: `No tengo el ${que} estimado de todos, así que no puedo decir por qué uno rinde más. ${CMP_CHARLA_COPY.detalle}` };
-    const d = ref ?? enCifra(cols, (c) => c.rindePct).g!;
+  if (q === "por_rinde" || q === "por_rinde_menos") {
+    if (cols.some((c) => c.rindePct == null)) return { texto: `No tengo el ${que} estimado de todos, así que no puedo decir por qué uno rinde ${menos ? "menos" : "más"}. ${CMP_CHARLA_COPY.detalle}` };
+    const d = elegir((c) => c.rindePct);
     const otros = cols.filter((c) => c !== d);
-    if (otros.some((o) => o.rindePct! >= d.rindePct!)) return { texto: `${nom(d, true)} no rinde más: ${pct(d.rindePct!)} al año contra ${otros.map((o) => pct(o.rindePct!)).join(" y ")}. ${CMP_CHARLA_COPY.detalle}` };
-    return { texto: `${nom(d, true)} rinde ${pct(d.rindePct!)} porque su ${que} pesa más sobre su precio: $${miles(d.arriendo!)} al mes por UF ${miles(d.precioUF)}, contra ${otros.map((o) => `$${miles(o.arriendo!)} por UF ${miles(o.precioUF)}`).join(" y ")}. ${CMP_CHARLA_COPY.detalle}` };
+    if (lado3(d, otros, (c) => c.rindePct) !== sentido) return { texto: `${nom(d, true)} no rinde ${menos ? "menos" : "más"}: ${pct(d.rindePct!)} al año contra ${y(otros.map((o) => pct(o.rindePct!)))}.` };
+    const lp = lado3(d, otros, ufM2), la = lado3(d, otros, arrM2);
+    if (lp == null || ufM2(d) == null) {
+      // Sin superficie: lo que pesa el arriendo sobre el precio, como antes.
+      return { texto: `${nom(d, true)} rinde ${pct(d.rindePct!)} porque su ${que} pesa ${menos ? "menos" : "más"} sobre su precio: $${miles(d.arriendo!)} al mes por UF ${miles(d.precioUF)}, contra ${y(otros.map((o) => `$${miles(o.arriendo!)} por UF ${miles(o.precioUF)}`))}.` };
+    }
+    const precio = `${nom(d, true)} cuesta ${lp === "mas" ? "más" : "menos"} por metro: UF ${miles(ufM2(d)!)} contra ${y(otros.map((o) => `UF ${miles(ufM2(o)!)}`))} por m².`;
+    const arr = arrM2(d) == null || la == null ? "" : la === lp
+      ? ` Su ${que} por metro también es más ${la === "mas" ? "alto" : "bajo"}, pero ${menos ? "no alcanza a compensar" : "no tanto como su precio"}.`
+      : ` Y su ${que} por metro es más ${la === "mas" ? "alto" : "bajo"}: $${miles(arrM2(d)!)} contra ${y(otros.map((o) => `$${miles(arrM2(o)!)}`))}.`;
+    // El precio por metro va en contra de lo que rinde: lo explica el arriendo por metro.
+    if (menos === (lp === "menos") && la != null && arrM2(d) != null) return { texto: `${nom(d, true)} se ${str ? "gana" : "arrienda"} ${la === "mas" ? "más" : "menos"} por metro: $${miles(arrM2(d)!)} contra ${y(otros.map((o) => `$${miles(arrM2(o)!)}`))} por m², y eso pesa más que su precio por metro (UF ${miles(ufM2(d)!)} contra ${y(otros.map((o) => `UF ${miles(ufM2(o)!)}`))}).` };
+    return { texto: `${precio}${arr}` };
+  }
+  if (q === "por_precio" || q === "por_precio_menos") {
+    const d = elegir((c) => c.precioUF);
+    const otros = cols.filter((c) => c !== d);
+    if (lado3(d, otros, (c) => c.precioUF) !== sentido) return { texto: `${nom(d, true)} no es más ${menos ? "barato" : "caro"}: UF ${miles(d.precioUF)} contra ${y(otros.map((o) => `UF ${miles(o.precioUF)}`))}.` };
+    const por = porTamano(d, otros, menos);
+    const lp = lado3(d, otros, ufM2);
+    const m2 = ufM2(d) != null && otros.every((o) => ufM2(o) != null) ? ` Por metro${lp === "mas" ? " cuesta más" : lp === "menos" ? " cuesta menos" : ""}: UF ${miles(ufM2(d)!)} contra ${y(otros.map((o) => `UF ${miles(ufM2(o)!)}`))} por m².` : "";
+    const primera = por.length ? `${nom(d, true)} ${por.join(" y ")}.` : `${CMP_CHARLA_COPY.noSeExplica} ${nom(d)} tiene ${tamanos(d, otros)}.`;
+    return { texto: `${primera}${m2}` };
   }
   if (cols.some((c) => c.flujo == null)) return { texto: `No tengo lo que queda al mes de todos con estas condiciones. ${CMP_CHARLA_COPY.detalle}` };
-  const d = ref ?? enCifra(cols, (c) => c.flujo).g!;
+  const d = elegir((c) => c.flujo);
   const otros = cols.filter((c) => c !== d);
-  if (otros.some((o) => o.flujo! >= d.flujo!)) return { texto: `${nom(d, true)} no deja más al mes. ${CMP_CHARLA_COPY.detalle}` };
+  if (lado3(d, otros, (c) => c.flujo) !== sentido) return { texto: `${nom(d, true)} no deja ${menos ? "menos" : "más"} al mes. ${CMP_CHARLA_COPY.detalle}` };
   const razones: string[] = [];
-  if (otros.every((o) => d.precioUF < o.precioUF)) razones.push(`cuesta menos (UF ${miles(d.precioUF)} contra ${otros.map((o) => `UF ${miles(o.precioUF)}`).join(" y ")}), así que el dividendo es menor`);
-  if (d.arriendo != null && otros.every((o) => o.arriendo != null && d.arriendo! > o.arriendo)) razones.push(`${str ? "gana" : "se arrienda en"} $${miles(d.arriendo)} contra ${otros.map((o) => `$${miles(o.arriendo!)}`).join(" y ")}`);
-  if (razones.length) return { texto: `${nom(d, true)} deja más al mes porque ${razones.join(" y ")}. ${CMP_CHARLA_COPY.detalle}` };
-  return { texto: `${CMP_CHARLA_COPY.noSeExplica} ${nom(d)} no es más barato ni se arrienda más. ${CMP_CHARLA_COPY.detalle}` };
+  if (lado3(d, otros, (c) => c.precioUF) === (menos ? "mas" : "menos")) razones.push(`cuesta ${menos ? "más" : "menos"} (UF ${miles(d.precioUF)} contra ${y(otros.map((o) => `UF ${miles(o.precioUF)}`))}), así que el dividendo es ${menos ? "mayor" : "menor"}`);
+  if (lado3(d, otros, (c) => c.arriendo) === sentido) razones.push(`${str ? "gana" : "se arrienda en"} $${miles(d.arriendo!)} contra ${y(otros.map((o) => `$${miles(o.arriendo!)}`))}`);
+  if (razones.length) return { texto: `${nom(d, true)} deja ${menos ? "menos" : "más"} al mes porque ${razones.join(" y ")}. ${CMP_CHARLA_COPY.detalle}` };
+  return { texto: `${CMP_CHARLA_COPY.noSeExplica} ${nom(d)} no es más ${menos ? "caro" : "barato"} ni se arrienda ${menos ? "menos" : "más"}. ${CMP_CHARLA_COPY.detalle}` };
 }
 
 // ── LA RESPUESTA DE LA RUTA ──────────────────────────────────────────────────
 /** Lo que la ruta tiene que hacer con este evento: dejar la tabla (A), contestar sobre la comparación (B), pedir comparar (C) o nada. */
-export type PlanCmp = { tipo: "comparo"; ids: string[] } | { tipo: "pregunta"; q: PreguntaCmp; ids: string[]; precio?: number | null } | { tipo: "pedir"; ids: string[] } | null;
+export type PlanCmp = { tipo: "comparo"; ids: string[] } | { tipo: "pregunta"; q: PreguntaCmp; ids: string[]; precio?: number | null; refId?: string } | { tipo: "pedir"; ids: string[] } | null;
 
 /** `pantallaIds`: lo que la pantalla tiene abierto (null si no hay comparación a la vista). Sin pantalla, una pregunta se refiere a la
  *  última comparación SOLO si fue lo último que pasó en la conversación (el turno no avanzó desde entonces). */
@@ -275,12 +382,15 @@ export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: rea
   // Punto 8: un depto nombrado por su precio. Puntos 8 y 9: con la comparación todavía en el hilo (no solo recién), un porqué o un precio
   // hablan de ella, salvo que el precio sea el de uno de sus 3 que no está en la comparación (de ese habla `decidir`).
   const pn = precioNombrado(ev.texto);
-  const q = preguntaCmp(ev.texto) ?? (pn ? "ficha" : null);
-  const porQue = q === "por_arriendo" || q === "por_rinde" || q === "por_mes";
-  const enHilo = !!e.cmpMapa && (pn != null || (porQue && e.cmpMapa.turno >= e.turno - 2));
+  // Un depto nombrado por su nombre («el de Irarrázaval», «el de Ñuble»), con los nombres que guardó la comparación.
+  const iNom = pn == null && e.cmpMapa?.nombres ? nombradoPorNombre(ev.texto, e.cmpMapa.nombres) : -1;
+  const refId = iNom >= 0 ? e.cmpMapa!.ids[iNom] : undefined;
+  const q = preguntaCmp(ev.texto) ?? (pn || refId ? "ficha" : null);
+  const porQue = !!q && q.startsWith("por_");
+  const enHilo = !!e.cmpMapa && (pn != null || refId != null || (porQue && e.cmpMapa.turno >= e.turno - 2));
   const deOtro = pn != null && !!e.cmpMapa && aLaVista.some((x) => !e.cmpMapa!.ids.includes(x.id) && deptoPorPrecio(pn.uf, [x]));
   const ids = pantallaIds && pantallaIds.length >= 2 ? [...pantallaIds] : e.cmpMapa && (e.cmpMapa.turno === e.turno || (enHilo && !deOtro)) ? [...e.cmpMapa.ids] : null;
-  if (q && ids) return { tipo: "pregunta", q, ids, ...(pn ? { precio: pn.uf } : {}) };
+  if (q && ids) return { tipo: "pregunta", q, ids, ...(pn ? { precio: pn.uf } : {}), ...(refId && ids.includes(refId) ? { refId } : {}) };
   if (pideComparar(ev.texto) && !q) return { tipo: "pedir", ids: idsNombrados(ev.texto, e) };
   return null;
 }
@@ -315,18 +425,20 @@ export function respuestaComparar(plan: Exclude<PlanCmp, null>, e0: EstadoConver
   const pa = e.preguntaAbierta;
   // Pedir comparar deja lo que estaba en pantalla (los botones y el campo de la pregunta pendiente del guion); la comparación y lo que se
   // responde sobre ella, no (cuarta prueba, punto 2): ahí van solo sus sugerencias.
-  const sigue = { opciones: e.opciones, campo: pa?.tipo === "dato" && CAMPO_MONTO.has(pa.clave) ? (pa.clave as RespuestaConversar["campo"]) : null };
+  // Vara estricta (09-dic-2026): a mitad del guion, en vez de los botones de la pregunta pendiente, uno solo para volver a ella.
+  const sigue = pa?.tipo === "dato" ? { opciones: [OPC_SEGUIR_GUION], campo: null } : { opciones: e.opciones, campo: null };
   const sinGuion = { opciones: [] as RespuestaConversar["opciones"], campo: null };
   const base = { acciones: [] as RespuestaConversar["acciones"], nada: false, puntoMuertoS: o.puntoMuertoS, esperaMapa: false, sugerencias: [] as string[] };
   if (plan.tipo === "comparo") {
     if (!cols || mismaComparacion(e, plan.ids)) return { estado: e0, mensajes: [], ...sinGuion, ...base, nada: true };
     const m = tarjetaCmpMapa(cols, o);
-    return { estado: { ...e, cmpMapa: { ids: m.ids, turno: e.turno, ultimo: ganadorDe(quienGana(cols), cols) } }, mensajes: [m], ...sinGuion, ...base, sugerencias: [...CMP_CHARLA_COPY.sugerencias] };
+    return { estado: { ...e, cmpMapa: { ids: m.ids, turno: e.turno, ultimo: ganadorDe(quienGana(cols), cols), nombres: cols.map((c) => c.nombre.slice(0, 60)) } }, mensajes: [m], ...sinGuion, ...base, sugerencias: [...CMP_CHARLA_COPY.sugerencias] };
   }
   if (plan.tipo === "pregunta") {
     const ultimo = e.cmpMapa && mismaComparacion(e, plan.ids) ? e.cmpMapa.ultimo : null;
-    const r = cols ? responderCmp(plan.q, cols, ultimo, o.str, plan.precio ?? null) : { texto: "No pude leer las cifras de esta comparación recién; están en la comparación abierta y en el informe de cada uno.", ultimo };
-    const estado: EstadoConversacion = { ...e, cmpMapa: { ids: plan.ids, turno: e.turno, ultimo: r.ultimo && plan.ids.includes(r.ultimo) ? r.ultimo : null } };
+    const r = cols ? responderCmp(plan.q, cols, ultimo, o.str, plan.precio ?? null, plan.refId ?? null) : { texto: "No pude leer las cifras de esta comparación recién; están en la comparación abierta y en el informe de cada uno.", ultimo };
+    const nombres = cols && cols.length === plan.ids.length ? cols.map((c) => c.nombre.slice(0, 60)) : e.cmpMapa?.nombres;
+    const estado: EstadoConversacion = { ...e, cmpMapa: { ids: plan.ids, turno: e.turno, ultimo: r.ultimo && plan.ids.includes(r.ultimo) ? r.ultimo : null, ...(nombres ? { nombres } : {}) } };
     const otras = CMP_CHARLA_COPY.sugerencias.filter((s) => preguntaCmp(s) !== plan.q);
     const texto = cols && o.str ? `${r.texto} ${CMP_CHARLA_COPY.zonaStr}` : r.texto;
     return { estado, mensajes: burbujas(texto), ...sinGuion, ...base, sugerencias: [...otras] };

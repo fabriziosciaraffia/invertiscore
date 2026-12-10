@@ -44,17 +44,21 @@
    },
    "espera": {
     "partes": [
-     "duda",
-     "reencauce"
+     "duda"
+    ],
+    "no": [
+     "reencauce",
+     "guion"
     ],
     "modelo": true,
+    "opciones": [
+     "seguir_guion"
+    ],
     "estado": {
      "perfil.tipoRenta": null,
      "preguntaAbierta.clave": "tipoRenta"
     },
-    "texto": [
-     "Volvamos a tus ingresos: ¿contrato, boletas o las dos?"
-    ]
+    "nota": "⚠ ACTA 10-dic-2026 (decisión 1 de Fabrizio, la respuesta va sola): la duda a mitad del guion va sola, con el botón «Seguir con las preguntas»; la pregunta queda abierta."
    }
   },
   {
@@ -63,12 +67,14 @@
    },
    "espera": {
     "partes": [
+     "acuse_tipo_renta",
      "guion"
     ],
     "campo": "renta",
     "estado": {
      "perfil.tipoRenta.valor": "contrato"
-    }
+    },
+    "nota": "⚠ ACTA 10-dic-2026: sin los botones a la vista (quedó «Seguir con las preguntas»), lo escrito se acusa: «Bien, con contrato.»"
    }
   },
   {

@@ -24,10 +24,12 @@ import { rangoCoherente, type Comando, type FiltroZona } from "./comandos";
 import { clasificar, type Clasificacion, type CriterioTres, type TemaDepto } from "./clasificar";
 import { clasificacionDeFicha, PIDE_EN_FRASE } from "./lectura";
 import type { Ficha } from "./ficha";
-import { tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma, type MotivoHojaCuenta } from "./estado";
+import { OPC_SEGUIR_GUION, tiene, valorDe, type ClaveDato, type EstadoConversacion, type Evento, type Opcion, type Peldano, type PreguntaAbierta, type SumadoFirma, type MotivoHojaCuenta } from "./estado";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./puertas";
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
 import { SUPUESTO_TEXTO } from "./supuestos";
+import { porQueCmp } from "./comparar-mapa-charla";
+import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { claveSugerencia, esSugerencia, sugerenciasDe, type EstadoSugerencias } from "./sugerencias";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
 import { alternativa, buscarLugar, normal, cercanas, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
@@ -151,6 +153,32 @@ export function unaSolaRespuesta(e: EstadoConversacion, e0: EstadoConversacion, 
   b.partes = solo;
   e.preguntaAbierta = b.aclara.pa; b.opciones = b.aclara.opciones; b.campo = b.aclara.campo;
 }
+/** Las partes que preguntan o retoman el guion. */
+const PARTE_GUION = new Set<string>(["guion", "guion_corto", "retoma_guion", "retomar_corto", "intro_dos_datos", "intro_afinar", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_pie_otro", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "reencauce"]);
+/** Las que no contestan nada: el acuse de un dato, su confirmación y lo que puede hacer Franco. */
+const NO_CONTESTA = (p: string) => PARTE_GUION.has(p) || p.startsWith("acuse_") || p.startsWith("confirmar_") || p === "capacidades";
+/** LA RESPUESTA VA SOLA (vara estricta, decisión de Fabrizio del 09-dic-2026). A mitad del guion, si el turno contestó otra cosa (un pedido
+ *  del mapa, una duda, un tema) y la persona no dio el dato que se le pedía, la pregunta del guion no vuelve en el mismo turno: salen sus
+ *  partes y sus botones, y queda uno solo, «Seguir con las preguntas». La pregunta sigue abierta: si la persona escribe el dato, se toma.
+ *  Si la respuesta dejó su propia pregunta con sus botones (otra zona, de cuál depto), esa manda. Lo fija el banco de preguntas. */
+export function respuestaSola(e: EstadoConversacion, e0: EstadoConversacion, b: Pick<B, "partes" | "opciones" | "campo">): void {
+  const pa0 = e0.preguntaAbierta;
+  if (pa0?.tipo !== "dato") return;
+  // Si la persona dio o corrigió un dato (también uno que ya tenía: el pie de 0 a UF 300), el guion avanza: no es otra respuesta.
+  const valores = (x: EstadoConversacion) => JSON.stringify(Object.entries(x.perfil).map(([k, v]) => [k, v?.valor]).sort());
+  if (valores(e) !== valores(e0) || tiene(e, pa0.clave) !== tiene(e0, pa0.clave)) return;
+  if (!b.partes.some((x) => !NO_CONTESTA(x.p))) return;
+  const delGuion = b.opciones.length > 0 && b.opciones.every((o) => /^[gt]:/.test(o.id) || o.id === "pie:otro" || o.id.startsWith("pie:UF:"));
+  const conGuion = b.partes.some((x) => PARTE_GUION.has(x.p));
+  if (!conGuion && !delGuion && !b.campo) return;
+  b.partes = b.partes.filter((x) => !PARTE_GUION.has(x.p));
+  const pa = e.preguntaAbierta;
+  if (b.opciones.length && !delGuion && pa?.tipo !== "dato") return;
+  e.preguntaAbierta = pa?.tipo === "dato" ? pa : pa0;
+  b.opciones = [OPC_SEGUIR_GUION];
+  b.campo = null;
+}
+
 function setDato(e: EstadoConversacion, k: ClaveDato, valor: string | number, fuente: "dicho" | "opcion" | "accion") {
   e.perfil[k] = { valor, fuente, turno: e.turno };
   if (k === "renta" || k === "pie" || k === "edad" || k === "deudas") e.ultimoDato = k;
@@ -1131,6 +1159,14 @@ function avanzar(e: EstadoConversacion, b: B, ctx: Ctx, depto: { id: string; nue
 function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   const [tipo, a, x] = id.split(":");
   if (id === "si" || id === "no") { siNo(e, b, ctx, id === "si"); return; }
+  // «Seguir con las preguntas» (vara estricta): vuelve la pregunta del guion que quedó pendiente, con sus botones.
+  if (id === OPC_SEGUIR_GUION.id) {
+    const pa = e.preguntaAbierta;
+    // Con el pie en cero (ya dijo que no tiene), no se le pregunta cuánto tiene hoy (ronda 8, sin-pie; §18).
+    if (pa?.tipo === "dato" && pa.clave === "pie" && tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) { b.di("sin_pie_despues"); abrir(e, b, pa, [], "pie"); return; }
+    if (pa?.tipo === "dato") { e.modo = "guion"; b.di("guion", { clave: pa.clave }); abrir(e, b, pa, OPC_GUION[pa.clave] ?? [], MONTOS.has(pa.clave) ? pa.clave : null); return; }
+    e.modo = "guion"; pasoGuion(e, b, ctx); return;
+  }
   const op = e.opciones.find((o) => o.id === id);
   if (tipo === "g" || tipo === "t") {
     const k = a as ClaveDato;
@@ -1288,6 +1324,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     return;
   }
   // Lo que Franco sabe de un depto (Familia 2): lo contesta el código con los datos de su tarjeta.
+  if (c.porQueTres && porQueDeTres(e, b, ctx, c.porQueTres)) return;
   if (c.sobreDepto) { temas(b, c.temas); if (responderDepto(e, b, ctx, c.sobreDepto)) return; }
   if (c.porQue && explicar(e, b, ctx, c.porQue, c.porQueN)) return;
   if (c.invertir && quiereInvertir(e, b, ctx, c.invertir.n)) return;
@@ -1482,6 +1519,24 @@ export function dividendoDe(e: EstadoConversacion, ctx: Ctx, c: Candidato): { cl
 /** UNA PREGUNTA SOBRE UN DEPTO (Familia 2): lo que dice su tarjeta, el dividendo aproximado, lo que le queda al mes solo si ya lo ve (con
  *  cuenta), y el estado (lo revisa al invertir). Termina con las dos puertas de ese depto (si ya las ofreció, quedan los botones). Devuelve
  *  false si no sabe de qué depto habla y no hay a quién preguntarle (entonces sigue como duda). */
+/** EL PORQUÉ SOBRE SUS 3 (tanda contra el banco, 10-dic-2026): el mismo porqué por metro de la comparación (comparar-mapa-charla ›
+ *  porQueCmp), con sus 3 nombrados por su número. Con un depto nombrado, sobre ese; sin nombre, sobre el que está en el extremo. */
+function porQueDeTres(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Clasificacion["porQueTres"]>): boolean {
+  const cs = susTres(e, ctx);
+  if (cs.length < 2) return false;
+  const plazo = e.tope?.plazo ?? 30;
+  const cols: DeptoCmpMapa[] = cs.map((x) => {
+    const cr = capRate(x, ctx.uf);
+    return { avisoId: x.id, nombre: nombreDelDepto(x), dormitorios: x.dormitorios, m2: x.m2, precioUF: x.precioUF, arriendo: x.arriendo, rindePct: cr == null ? null : Math.round(cr * 1000) / 10, flujo: x.flujo[plazo], clase: "comprar", score: x.score };
+  });
+  const ref = s.id ? cols.find((c) => c.avisoId === s.id) ?? null : null;
+  const nombrar = (d: DeptoCmpMapa, may: boolean) => `${may ? "El" : "el"} ${cols.indexOf(d) + 1}`;
+  const { texto } = porQueCmp(s.q, cols, ref, false, s.porPrecio, nombrar);
+  if (ref) b.acciones.push({ tipo: "activo", id: ref.avisoId });
+  b.di("por_que_tres", { texto });
+  abrir(e, b, null, cs.map((_, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` })));
+  return true;
+}
 function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Clasificacion["sobreDepto"]>): boolean {
   const cs = susTres(e, ctx);
   // El dividendo de sus 3 a la vez (ronda 11, pregunton): «¿y los otros 2 cuánto salen al mes?».
@@ -1598,6 +1653,11 @@ function retomarGuionUnaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B,
   const atendio = b.partes.some((x) => x.p !== "ofrecer_alcance" && x.p !== "guion" && x.p !== "guion_corto");
   if (!atendio || b.partes.some((x) => x.p === "duda" || x.p === "guion" || x.p.startsWith("pedir_") || x.p === "aclarar_monto" || x.p.startsWith("confirmar_"))) return;
   if (e.preguntaAbierta && e.preguntaAbierta.tipo !== "alcance" && e.preguntaAbierta.tipo !== "afinar") return;
+  // La respuesta que termina en su propia pregunta con sus botones («Cerca de Vicuña Mackenna hoy no hay ninguno que convenga. ¿Te muestro
+  // dónde más conviene?») la conserva: el guion no le pisa los botones (tanda contra el banco, 10-dic-2026). Con la vara estricta, la
+  // pregunta del guion ya no vuelve en el mismo turno (`respuestaSola`): esto solo deja la pregunta del guion abierta para su botón.
+  const ultima = b.partes.filter((x) => x.p !== "ofrecer_alcance" && x.p !== "intro_dos_datos").at(-1);
+  if (b.opciones.length && ultima && b.partes.at(-1)?.p !== "ofrecer_alcance" && /\?\s*$/.test(textoDe(ultima, e.turno))) return;
   b.partes = b.partes.filter((x) => x.p !== "ofrecer_alcance" && x.p !== "intro_dos_datos");
   e.modo = "guion";
   e.guionRetomado = pa0.clave;
@@ -1775,6 +1835,7 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));
   opcionesDelMensaje(e, b, ctx, e0.dichos ?? []);
   unaSolaRespuesta(e, e0, b);
+  respuestaSola(e, e0, b);
   // «¿Cuál me recomiendas?» ya no es una píldora (06-dic-2026): es una sugerencia, y solo sale si Franco tiene a quién recomendar. Lo fija el
   // tier FRANCO-BASE (§25).
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.

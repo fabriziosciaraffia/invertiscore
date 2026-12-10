@@ -145,13 +145,17 @@ export interface EstadoConversacion {
   /** COMPARAR EN LA CONVERSACIÓN DEL MAPA (el recorrido de la página, tercera prueba, 09-dic-2026): la última comparación que quedó en el
    *  hilo (sus ids, en el turno en que se dijo) y el depto que Franco nombró último («ese», «el otro»). La misma comparación seguida no se
    *  repite (comparar-mapa-charla.ts). */
-  cmpMapa?: { ids: string[]; turno: number; ultimo: string | null } | null;
+  cmpMapa?: { ids: string[]; turno: number; ultimo: string | null; nombres?: string[] } | null;
   /** D (tercera prueba): la pregunta del guion que Franco ya retomó UNA vez después de atender otro pedido. Si la persona pide otra cosa
    *  en vez de contestarla, no la vuelve a retomar (queda en el modo libre). */
   guionRetomado?: string | null;
   /** E (tercera prueba): ya leyó el perfil guardado de la cuenta (inv_perfiles) y completó lo que la conversación no sabía. */
   perfilLeido?: boolean;
 }
+
+/** LA RESPUESTA VA SOLA (vara estricta, decisión de Fabrizio del 09-dic-2026; reemplaza la regla D, que retomaba la pregunta del guion en
+ *  el mismo turno): a mitad del guion, lo que se contesta va solo y la pregunta pendiente vuelve con este botón o en el turno siguiente. */
+export const OPC_SEGUIR_GUION: Opcion = { id: "seguir_guion", texto: "Seguir con las preguntas" };
 
 export function estadoInicial(o: { cuenta?: boolean } = {}): EstadoConversacion {
   return {

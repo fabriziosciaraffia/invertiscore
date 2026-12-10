@@ -28,20 +28,20 @@
    },
    "espera": {
     "partes": [
-     "duda",
-     "guion"
+     "duda"
     ],
     "no": [
-     "reencauce"
+     "reencauce",
+     "guion"
     ],
     "modelo": true,
-    "campo": "renta",
+    "opciones": [
+     "seguir_guion"
+    ],
     "estado": {
      "preguntaAbierta.clave": "renta"
     },
-    "texto": [
-     "¿Cuánto recibes al mes, líquido?"
-    ]
+    "nota": "⚠ ACTA 10-dic-2026 (decisión 1 de Fabrizio, la respuesta va sola): la duda a mitad del guion va sola, con el botón «Seguir con las preguntas»; la pregunta queda abierta."
    }
   },
   {

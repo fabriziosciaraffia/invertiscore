@@ -11,8 +11,10 @@
 //      deja más al mes». Siempre una respuesta, nunca «no puedo»; sin cifras (renta corta), dice lo que sabe.
 //  C · «Quiero comparar deptos» deja el mapa eligiendo el primero; con los deptos nombrados (de los 3), abre la comparación; sin cuenta,
 //      pide la cuenta.
-//  D · un pedido a mitad del guion se atiende y la pregunta del guion se retoma UNA vez; el segundo pedido ya no la retoma (la comparación
-//      no la retoma: punto 2).
+//  D · ⚠ ACTA (10-dic-2026, decisión 1 de Fabrizio del 09-dic: LA RESPUESTA VA SOLA; reemplaza la regla D, que retomaba la pregunta UNA
+//      vez al final del turno): un pedido a mitad del guion se atiende solo. La pregunta del guion no vuelve en el mismo turno: queda
+//      abierta, con un solo botón «Seguir con las preguntas» que la trae de vuelta con sus botones; si la respuesta deja su propia
+//      pregunta con sus botones, esa manda. Ningún pedido trae el retome.
 //  E · la conversación del mapa lee el perfil guardado: no vuelve a preguntar la primera inversión ni los ingresos; lo dicho manda.
 //  Agregado a la cuarta prueba (09-dic-2026, de la prueba de Fabrizio en su teléfono: «Por qué el de uf 1589 se arrienda más caro?»
 //  recibió «Te mostré tres. ¿De cuál te cuento?», «dejé tu pregunta anotada» y «Mueve el mapa…», con los botones del guion):
@@ -20,6 +22,9 @@
 //   8 · un depto se reconoce por su precio («el de uf 1589», «el de 1.589», «el de UF 1.589», «el de 1589 uf»), con margen por redondeo,
 //       en la comparación y entre los deptos a la vista;
 //   9 · «¿por qué se arrienda más caro?», «¿por qué rinde más?», «¿por qué deja más al mes?» se contestan con lo que se ve en el mapa;
+//       ⚠ ACTA (10-dic-2026, decisión de Fabrizio del 09-dic: los porqués llevan el valor por metro): el arriendo, por tamaño y por metro
+//       (en pesos, redondeado a $100); lo que rinde, por el precio por metro (en UF entera) y el arriendo por metro; sin la línea de
+//       «cómo se estima», que ya no sale.
 //  10 · «dejé tu pregunta anotada» sale sola.
 // Más el cableado: la ruta decide comparar ANTES del lector y siembra el perfil ANTES de la huella; la pantalla manda solo ids y
 // condiciones, y el servidor lee las cifras de la noche.
@@ -31,7 +36,7 @@ import { clasificar } from "../../../src/lib/franco-conversa/base/clasificar";
 import { deptoPorPrecio, precioNombrado } from "../../../src/lib/franco-conversa/base/depto-por-precio";
 import { soloSinRespuesta } from "../../../src/lib/franco-conversa/base/sin-respuesta";
 import { DUDA_SIN_RESPUESTA } from "../../../src/lib/franco-conversa/base/prompt-duda";
-import { estadoInicial, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
+import { estadoInicial, OPC_SEGUIR_GUION, type EstadoConversacion } from "../../../src/lib/franco-conversa/base/estado";
 import { textoDe } from "../../../src/lib/franco-conversa/base/plantillas";
 import { sembrarDesdeFila } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { validarComando } from "../../../src/lib/franco-conversa/base/comandos";
@@ -170,25 +175,47 @@ export function compararCharla(ctx: Ctx): string[] {
   const ev = estadoValido({ ...enGuion, cmpMapa: { ids: [A, "x"], turno: 1, ultimo: null } }, true);
   if (ev.cmpMapa) F(`§31 · estadoValido deja pasar una comparación con ids que no son de deptos`);
 
-  // ── D · el guion se retoma una vez ──
+  // ── D · la respuesta va sola (acta del 10-dic-2026, decisión 1 de Fabrizio) ──
+  const GUION_P = new Set(["guion", "guion_corto", "retoma_guion", "retomar_corto", "reencauce", "intro_dos_datos", "intro_afinar"]);
+  let conBoton = 0, conPropia = 0;
   for (const { clave, e } of pasos) {
     if (["financiamiento", "deudas"].includes(clave)) continue;
     for (const ped of PEDIDOS_LUGAR.filter((x) => x.lugar)) {
       const r1 = decidir(e, { tipo: "dice", texto: ped.texto }, ctx);
       const ps = r1.decision.partes.map((x) => x.p);
-      if (!ps.includes("retoma_guion")) { F(`§31 D · ${clave} · «${ped.texto}» no retoma la pregunta del guion (${ps.join("+")})`); continue; }
-      if (ps.includes("ofrecer_alcance")) F(`§31 D · ${clave} · «${ped.texto}» retoma y además ofrece el alcance`);
-      if (r1.estado.preguntaAbierta?.tipo !== "dato" || r1.estado.preguntaAbierta.clave !== clave) F(`§31 D · ${clave} · tras retomar, la pregunta abierta no es la del guion`);
-      const t = r1.decision.partes.map((x) => textoDe(x, r1.estado.turno)).join(" ");
-      if (t.split(RETOMA_GUION).length !== 2) F(`§31 D · ${clave} · «${ped.texto}» dice el retome más de una vez`);
-      const r2 = decidir(r1.estado, { tipo: "dice", texto: "Muéstrame deptos en Ñuñoa" }, ctx);
-      if (r2.decision.partes.some((x) => x.p === "retoma_guion")) F(`§31 D · ${clave} · el segundo pedido vuelve a retomar la pregunta`);
-      break;
+      const t1 = r1.decision.partes.map((x) => textoDe(x, r1.estado.turno)).join(" ");
+      if (ps.some((p) => GUION_P.has(p))) F(`§31 D · ${clave} · «${ped.texto}» trae la pregunta del guion en el mismo turno (${ps.join("+")})`);
+      if (t1.includes(RETOMA_GUION)) F(`§31 D · ${clave} · «${ped.texto}» dice «${RETOMA_GUION}»`);
+      const ids = r1.decision.opciones.map((o) => o.id);
+      if (ids.some((id) => /^[gt]:/.test(id))) F(`§31 D · ${clave} · «${ped.texto}» deja los botones del guion sin su pregunta (${ids.join(", ")})`);
+      if (ids.length === 1 && ids[0] === OPC_SEGUIR_GUION.id) {
+        conBoton++;
+        if (r1.estado.preguntaAbierta?.tipo !== "dato" || r1.estado.preguntaAbierta.clave !== clave) F(`§31 D · ${clave} · con «Seguir con las preguntas», la pregunta abierta no es la del guion`);
+        if (r1.decision.campo) F(`§31 D · ${clave} · con «Seguir con las preguntas» queda el campo del guion abierto`);
+        // El botón trae la pregunta de vuelta, con sus botones o su campo.
+        const r2 = decidir(r1.estado, { tipo: "toca", id: OPC_SEGUIR_GUION.id }, ctx);
+        const ps2 = r2.decision.partes.map((x) => x.p);
+        if (!ps2.some((p) => GUION_P.has(p) || p.startsWith("pedir_"))) F(`§31 D · ${clave} · «Seguir con las preguntas» no trae la pregunta del guion (${ps2.join("+")})`);
+        if (r2.estado.preguntaAbierta?.tipo !== "dato" || r2.estado.preguntaAbierta.clave !== clave) F(`§31 D · ${clave} · «Seguir con las preguntas» abre otra pregunta, no la de ${clave}`);
+        if (!r2.decision.opciones.length && !r2.decision.campo) F(`§31 D · ${clave} · la pregunta que vuelve no trae sus botones ni su campo`);
+      } else if (ids.length) {
+        conPropia++;
+        if (!/\?\s*$/.test(t1)) F(`§31 D · ${clave} · «${ped.texto}» deja botones (${ids.join(", ")}) sin una pregunta que los pida: «${t1}»`);
+      } else F(`§31 D · ${clave} · «${ped.texto}» no deja ni «Seguir con las preguntas» ni su propia pregunta`);
+      // El segundo pedido tampoco trae la pregunta.
+      const r3 = decidir(r1.estado, { tipo: "dice", texto: "Muéstrame deptos en Ñuñoa" }, ctx);
+      if (r3.decision.partes.some((x) => GUION_P.has(x.p))) F(`§31 D · ${clave} · el segundo pedido trae la pregunta del guion`);
     }
   }
-  // Un «no» al dato no es un pedido: no se retoma (P39).
+  // Piso de cobertura: las dos ramas corren (el botón y la pregunta propia de la respuesta).
+  if (!conBoton) F("§31 D · ningún pedido termina con «Seguir con las preguntas»: la rama del botón no corrió");
+  if (!conPropia) F("§31 D · ningún pedido deja su propia pregunta: la rama de la pregunta propia no corrió");
+  // Un «no» al dato no es un pedido: no se retoma ni deja el botón (P39).
   const renta = pasos.find((p) => p.clave === "renta")?.e;
-  if (renta && decidir(renta, { tipo: "dice", texto: "no gracias, prefiero no decirlo" }, ctx).decision.partes.some((x) => x.p === "retoma_guion")) F(`§31 D · un «no» al dato se toma como pedido y retoma la pregunta`);
+  if (renta) {
+    const rn = decidir(renta, { tipo: "dice", texto: "no gracias, prefiero no decirlo" }, ctx);
+    if (rn.decision.partes.some((x) => x.p === "retoma_guion")) F(`§31 D · un «no» al dato se toma como pedido y retoma la pregunta`);
+  }
 
   // ── E · el perfil guardado ──
   const es = estadoInicial({ cuenta: true });
@@ -236,7 +263,7 @@ export function compararCharla(ctx: Ctx): string[] {
     else {
       const rr = respuestaComparar(pl, despues, COLS, O);
       const t = textos(rr);
-      if (!/^El de UF 3\.100 tiene 52 m² contra 30 m² y es de 2 dormitorios contra 1 dormitorio\./.test(t) || !t.includes(CMP_CHARLA_COPY.comoArriendo)) F(`§31 · punto 9 · el porqué del arriendo no dice lo que se ve (superficie, tipología) y cómo se estima: «${t}»`);
+      if (t !== "El de UF 3.100 tiene 52 m² contra 30 m² y es de 2 dormitorios contra 1 dormitorio. Por metro se arrienda más barato: $10.800 contra $13.300 por m².") F(`§31 · punto 9 · el porqué del arriendo no dice el tamaño y el arriendo por metro: «${t}»`);
       if (rr.opciones.length || rr.campo || /anotada|Mueve el mapa|¿De cuál/.test(t)) F(`§31 · punto 7 · el porqué trae otra respuesta, botones o el guion: «${t}»`);
     }
     // Un precio de uno de sus 3 que no está en la comparación: de ese habla `decidir`.
@@ -244,19 +271,23 @@ export function compararCharla(ctx: Ctx): string[] {
     // Lo que no se explica con lo que se ve, lo dice y ofrece el informe; la premisa falsa se corrige; el precio que no está, se dice.
     const iguales = COLS.map((c) => ({ ...c, m2: 40, dormitorios: 1 }));
     const ne = textos(respuestaComparar({ tipo: "pregunta", q: "por_arriendo", ids: [A, B], precio: 3100 }, despues, iguales, O));
-    if (!ne.startsWith(CMP_CHARLA_COPY.noSeExplica) || !/40 m² contra 40 m², los dos de 1 dormitorio/.test(ne) || !ne.includes("el detalle está en su informe")) F(`§31 · punto 9 · sin diferencia de tamaño, no dice que con el mapa no se explica: «${ne}»`);
+    // Con la misma superficie, el valor por metro no agrega nada: sin él, y con el informe.
+    if (!ne.startsWith(CMP_CHARLA_COPY.noSeExplica) || !/40 m² contra 40 m², los dos de 1 dormitorio/.test(ne) || !/el detalle está en su informe/i.test(ne) || /por m²/.test(ne)) F(`§31 · punto 9 · sin diferencia de tamaño, no dice que con el mapa no se explica: «${ne}»`);
     const falsa = textos(respuestaComparar({ tipo: "pregunta", q: "por_arriendo", ids: [A, B], precio: 2600 }, despues, COLS, O));
-    if (!/^El de UF 2\.600 no se arrienda más: \$400\.000 contra \$560\.000/.test(falsa)) F(`§31 · punto 9 · la premisa falsa no se corrige: «${falsa}»`);
+    if (falsa !== "El de UF 2.600 no se arrienda más: $400.000 contra $560.000.") F(`§31 · punto 9 · la premisa falsa no se corrige: «${falsa}»`);
     const nohay = textos(respuestaComparar({ tipo: "pregunta", q: "ficha", ids: [A, B], precio: 9999 }, despues, COLS, O));
     if (!/^En esta comparación no hay uno de UF 9\.999: están el de Metro Ñuble \(UF 3\.100\) y el de Metro Irarr/.test(nohay)) F(`§31 · punto 8 · un precio que no está en la comparación no se dice: «${nohay}»`);
     const ficha = textos(respuestaComparar(planComparar({ tipo: "dice", texto: "¿y el de 2.600?" }, despues, null)!, despues, COLS, O));
     if (!/^El de Metro Irarr[aá]zaval: UF 2\.600/.test(ficha)) F(`§31 · punto 8 · «¿y el de 2.600?» no habla del de UF 2.600: «${ficha}»`);
     const rinde = textos(respuestaComparar(planComparar({ tipo: "dice", texto: "¿por qué rinde más?" }, ec, [A, B])!, ec, COLS, O));
-    if (!/^El de Metro Ñuble rinde 5,5 % porque su arriendo pesa más sobre su precio: \$560\.000 al mes por UF 3\.100, contra \$400\.000 por UF 2\.600\./.test(rinde)) F(`§31 · punto 9 · «¿por qué rinde más?» no lo explica con arriendo y precio: «${rinde}»`);
+    if (rinde !== "El de Metro Ñuble cuesta menos por metro: UF 60 contra UF 87 por m². Su arriendo por metro también es más bajo, pero no tanto como su precio.") F(`§31 · punto 9 · «¿por qué rinde más?» no lo explica con el precio y el arriendo por metro: «${rinde}»`);
+    // Al revés: «¿por qué rinde menos?» habla del otro, en el sentido que preguntó (la causa común de más/menos leído al revés).
+    const rindeMenos = textos(respuestaComparar(planComparar({ tipo: "dice", texto: "¿por qué rinde menos?" }, ec, [A, B])!, ec, COLS, O));
+    if (rindeMenos !== "El de Metro Irarrázaval cuesta más por metro: UF 87 contra UF 60 por m². Su arriendo por metro también es más alto, pero no alcanza a compensar.") F(`§31 · punto 9 · «¿por qué rinde menos?» no habla del que rinde menos: «${rindeMenos}»`);
     const mes = textos(respuestaComparar(planComparar({ tipo: "dice", texto: "¿por qué uno deja más al mes?" }, ec, [A, B])!, ec, COLS, O));
     if (!/^El de Metro Ñuble deja más al mes porque se arrienda en \$560\.000 contra \$400\.000\./.test(mes)) F(`§31 · punto 9 · «¿por qué deja más al mes?» no lo explica con lo que se ve: «${mes}»`);
     const strq = textos(respuestaComparar({ tipo: "pregunta", q: "por_arriendo", ids: [A, B], precio: 3100 }, despues, COLS, { ...O, str: true }));
-    if (!strq.includes(CMP_CHARLA_COPY.comoIngreso) || !strq.includes(CMP_CHARLA_COPY.zonaStr)) F(`§31 · puntos 4 y 9 · en renta corta el porqué no habla del ingreso: «${strq}»`);
+    if (!/Por metro gana menos: \$10\.800 contra \$13\.300 por m²\./.test(strq) || !strq.includes(CMP_CHARLA_COPY.zonaStr)) F(`§31 · puntos 4 y 9 · en renta corta el porqué no habla del ingreso por metro: «${strq}»`);
   }
   // 7 · la secuencia exacta del teléfono: la pregunta de cuál, sola.
   const sec = soloLaAclaracion([{ p: "tres_cual" }, { p: "duda" }, { p: "donde_mapa" }]);

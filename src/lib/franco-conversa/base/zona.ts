@@ -113,7 +113,13 @@ export function buscarBarrio(texto: string): { barrio: string; estacion: Lugar |
     return { barrio: b.nombre, estacion: est ? lugarEstacion(est) : null, comuna: com ? lugarComuna(com) : null };
   }
   const d = q.match(/\b(?:barrio|sector|villa|poblacion)\s+([a-z][a-z ]{2,30}?)(?=$|[.,;!?]| y | con | que | para | donde )/);
-  return d ? { desconocido: d[1].trim().split(" ").map((w) => (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ") } : null;
+  if (!d || d.index == null) return null;
+  // EL NOMBRE COMO LO ESCRIBIÓ (tanda contra el banco, 10-dic-2026): se armaba desde la frase sin tildes, y «Vicuña» salía «Vicuna no lo
+  // ubico». `normal` no cambia el largo de la frase (cada letra con tilde queda en una), así que el mismo tramo se lee de la original.
+  const orig = (texto ?? "").toLowerCase().normalize("NFC");
+  const ini = d.index + d[0].indexOf(d[1]);
+  const tramo = orig.length === q.length ? orig.slice(ini, ini + d[1].length) : d[1];
+  return { desconocido: tramo.trim().split(" ").map((w) => (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ") };
 }
 
 /** El artículo con que empieza el nombre de una estación (La Moneda, Los Leones, El Golf, Lo Vial). */
@@ -144,6 +150,16 @@ export function buscarLugar(texto: string): BusquedaLugar | null {
   const corta = ESTACIONES.filter((e) => ARTICULO.test(normal(e.nombre)) && new RegExp(`(^|[^a-z0-9])(metro|estacion)( de| del)? ${escapar(normal(e.nombre).replace(ARTICULO, ""))}($|[^a-z0-9])`).test(q))
     .sort((a, b) => Number(b.operando) - Number(a.operando) || a.nombre.length - b.nombre.length)[0];
   if (corta) return { lugar: lugarEstacion(corta) };
+  // UN NOMBRE A MEDIAS (tanda contra el banco, 10-dic-2026): «Vicuña» es Vicuña Mackenna. Si lo que la persona escribió, quitando «metro»,
+  // «cerca de» y los artículos, es el comienzo de una sola estación o comuna (cinco letras o más), es esa.
+  const nucleo = q.replace(/[¿?¡!.,;:]/g, " ").replace(/\b(metro|estacion|cerca|de|del|la|el|los|las|en|al|por|sector|zona|quiero|ver|muestrame|y)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (nucleo.length >= 5 && nucleo.split(" ").length <= 2) {
+    const est = Array.from(new Map(ESTACIONES.filter((e) => normal(e.nombre).startsWith(`${nucleo} `)).map((e) => [e.nombre, e])).values());
+    const com = COMUNAS.comunas.filter((c) => normal(c.n).startsWith(`${nucleo} `));
+    if (est.length + com.length === 1) return { lugar: est.length ? lugarEstacion(est[0]) : lugarComuna(com[0]) };
+  }
+  // La playa o la costa: fuera de Santiago, como una ciudad.
+  if (/\b(la playa|playa|playas|la costa|el litoral|litoral central)\b/.test(q)) return { motivo: "otra_ciudad", nombre: "La costa" };
   const fuera = COMUNAS_FUERA.find((c) => contiene(q, normal(c)));
   if (fuera) return { motivo: "fuera", nombre: fuera };
   const ciudad = CIUDADES_FUERA.find((c) => contiene(q, normal(c)));

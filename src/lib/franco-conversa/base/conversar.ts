@@ -185,7 +185,7 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   if (est.decisionDicha !== undefined && typeof est.decisionDicha !== "boolean") delete est.decisionDicha;
   if (est.decidirPedido !== undefined && typeof est.decidirPedido !== "boolean") delete est.decidirPedido;
   if (est.vueltaDepto != null) { const v = est.vueltaDepto as unknown as Record<string, unknown>; if (!(clv(v.clave) && esTxt(v.nombre, 60) && typeof v.simulado === "boolean" && (v.dicha === undefined || typeof v.dicha === "boolean"))) delete est.vueltaDepto; }
-  if (est.cmpMapa != null) { const c = est.cmpMapa as unknown as Record<string, unknown>; if (!(Array.isArray(c.ids) && c.ids.length >= 2 && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 40) && /^[0-9a-f-]{36}$/i.test(i)) && typeof c.turno === "number" && (c.ultimo === null || (esTxt(c.ultimo, 40) && (c.ids as string[]).includes(c.ultimo as string))))) delete est.cmpMapa; }
+  if (est.cmpMapa != null) { const c = est.cmpMapa as unknown as Record<string, unknown>; if (!(Array.isArray(c.ids) && c.ids.length >= 2 && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 40) && /^[0-9a-f-]{36}$/i.test(i)) && typeof c.turno === "number" && (c.ultimo === null || (esTxt(c.ultimo, 40) && (c.ids as string[]).includes(c.ultimo as string))) && (c.nombres === undefined || (Array.isArray(c.nombres) && c.nombres.length === c.ids.length && c.nombres.every((x) => esTxt(x, 60)))))) delete est.cmpMapa; }
   if (est.guionRetomado != null && !esTxt(est.guionRetomado, 20)) delete est.guionRetomado;
   if (est.perfilLeido !== undefined && typeof est.perfilLeido !== "boolean") delete est.perfilLeido;
   if (est.perfilPend != null) {

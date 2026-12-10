@@ -34,7 +34,7 @@ import { distanciaM, M_POR_GRADO } from "../../../src/lib/asesoria/tres";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { creditoPorRentaRegla, topesDeCompra, piePctDe, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
 import { B as TurnoB, sugerenciasDelTurno, decidir, dividendoDe, clavePropuesta, claveDePregunta, OPCION_DE_DEPTO, type Ctx, type Decision } from "../../../src/lib/franco-conversa/base/decidir";
-import { estadoInicial, tiene, valorDe, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
+import { estadoInicial, OPC_SEGUIR_GUION, tiene, valorDe, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { miles, pct, PLANTILLAS, GUION_TEXTO, REENCAUCE_TEXTO, lineaSupuestos, resumenDeConversacion, textoDe, terminaConPaso, variante, type IdPlantilla } from "../../../src/lib/franco-conversa/base/plantillas";
 import { SUPUESTOS, SUPUESTO_TEXTO } from "../../../src/lib/franco-conversa/base/supuestos";
 import { palabraProhibida, RIOPLATENSES, VOSEO as VOSEO_DOCTRINA } from "../../../src/lib/franco-conversa/base/voz";
@@ -229,7 +229,11 @@ export function invariantes(p: PasoCorrido): string[] {
   // La duda puede cerrar el turno solo si quedan los botones de una propuesta que ya se hizo (Familia 1: no se repite, quedan sus botones).
   const kPa = p.despues.preguntaAbierta ? claveDePregunta(p.despues.preguntaAbierta, p.despues) : null;
   const yaPropuesta = d.opciones.length > 0 && !!kPa && !!p.antes.ofrecido?.[kPa];
-  if (ultimo === "duda" && !yaPropuesta) f.push("la duda cierra el turno (falta el paso del estado)");
+  // ⚠ ACTA (10-dic-2026, decisión 1 de Fabrizio del 09-dic: LA RESPUESTA VA SOLA; reemplaza la retoma tras la duda del 03-dic): a mitad del
+  // guion, la respuesta del modelo va sola y el paso es el botón «Seguir con las preguntas», con la pregunta abierta detrás.
+  const conSeguir = d.opciones.length === 1 && d.opciones[0].id === OPC_SEGUIR_GUION.id && p.despues.preguntaAbierta?.tipo === "dato";
+  if (ultimo === "duda" && !yaPropuesta && !conSeguir) f.push("la duda cierra el turno (falta el paso del estado)");
+  if (ultimo === "duda" && ps.some((x) => ["guion", "guion_corto", "reencauce", "retoma_guion"].includes(x))) f.push("tras la duda vuelve la pregunta del guion en el mismo turno");
   // Tras una duda, solo las opciones o una pregunta corta (detalle 1 del 03-dic-2026): nunca un mensaje anterior entero de nuevo.
   if (ps[0] === "duda" && !ps.includes("reencauce")) {
     const despues = d.partes.slice(1).map((x) => textoDe(x, p.despues.turno)).join(" ").trim();
@@ -547,7 +551,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     else {
       const ms = mensajesDe(conDuda.decision.partes, conDuda.despues.turno, (q) => `RESPUESTA A ${q}`);
       const iDuda = ms.findIndex((m) => m.tipo === "texto" && m.duda);
-      if (iDuda !== 0 || !ms.slice(iDuda + 1).some((m) => m.tipo === "texto" && /Volvamos/.test(m.texto))) F(`§8 · la respuesta del modelo no va primero, en su burbuja, antes del «Volvamos»: ${JSON.stringify(ms)}`);
+      // ⚠ ACTA (10-dic-2026, decisión 1 de Fabrizio): la respuesta del modelo va sola, en su burbuja; la pregunta vuelve con el botón.
+      if (iDuda !== 0 || ms.length !== 1 || conDuda.decision.opciones.map((o) => o.id).join() !== OPC_SEGUIR_GUION.id) F(`§8 · la respuesta del modelo no va sola, en su burbuja, con «Seguir con las preguntas»: ${JSON.stringify(ms)} · ${conDuda.decision.opciones.map((o) => o.texto).join(", ")}`);
       if (mensajesDe(conDuda.decision.partes, conDuda.despues.turno, () => "").some((m) => m.tipo === "texto" && m.duda)) F("§8 · una duda sin respuesta deja una burbuja vacía");
     }
     const sinModelo = pasosC1.every((x) => !x.decision.modelo);
@@ -1136,7 +1141,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const r13d = decidir({ ...estadoInicial(), modo: "libre" }, { tipo: "dice", texto: "ya, y UF 450 son como cuanto en pesos?" }, ctx);
       if (!r13d.estado.ufDichas?.includes(450)) F("§13 · las UF que Franco dijo no quedan en el estado para «¿y eso en pesos?»");
       if (!/- La UF de hoy: \$[\d.]+ \(para pasar UF a pesos, se multiplica por ella\)\./.test(variableDuda({ e: e13, despues: "", pregunta: "x", uf: UF }))) F("§13 · la duda no recibe la UF de hoy");
-      if (!/variableDuda\(\{.*, uf: ctx\.uf(?:, antes: francoDe\(b\.franco\))?(?:, escrito: ev\.tipo === "dice" \? ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/variableDuda\(\{.*, uf: p\.ctx\.uf(?:, antes: ultimoFranco)?(?:, escrito: p\.ev\.tipo === "dice" \? p\.ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§13 · la ruta o el simulador no le pasan la UF de hoy a la duda");
+      if (!/variableDuda\(\{.*, uf: ctx\.uf(?:, antes: francoDe\(b\.franco\))?(?:, escrito: ev\.tipo === "dice" \? ev\.texto : undefined)?(?:, comparacion)? \}\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/variableDuda\(\{.*, uf: p\.ctx\.uf(?:, antes: ultimoFranco)?(?:, escrito: p\.ev\.tipo === "dice" \? p\.ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§13 · la ruta o el simulador no le pasan la UF de hoy a la duda");
     }
     // 14 · EL CONTEO CERCA DE UN METRO ES EL DEL MAPA (05-dic-2026; rondas 4 y 5: «cerca de Tobalaba convienen 4» con 3 en el mapa y
     // «convienen 12» con 0). Con tope, preguntar por una zona decía los que convienen sin tope. Barrido: lugares × topes × dormitorios.
@@ -1322,7 +1327,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const dudasR8 = ["y el mercado va a subir el proximo año?", "y las tasas van a bajar el proximo año?", "y la inflacion va a subir el proximo año?"].map((t) => { const r = decidir(eR8, { tipo: "dice", texto: t }, ctx); eR8 = r.estado; return r; });
       const largaR8 = "¿Cuánto recibes al mes, líquido?";
       if (!dudasR8.every((r) => ps(r).includes("duda"))) F(`§17 · las frases de prueba de 17r ya no van a la duda (${dudasR8.map((r) => ps(r).join("+")).join(" / ")}): cambia las frases`);
-      else if (!txt(dudasR8[0]).includes(largaR8) || txt(dudasR8[1]).includes(largaR8) || !ps(dudasR8[1]).includes("guion_corto") || txt(dudasR8[2]).trim() !== "" || dudasR8[2].estado.preguntaAbierta?.tipo !== "dato") F(`§17 · la pregunta del guion tras varias dudas no se acorta o se pierde (${dudasR8.map((r) => `«${txt(r)}»`).join(" / ")})`);
+      // ⚠ ACTA (10-dic-2026, decisión 1 de Fabrizio): la pregunta ya no vuelve tras cada duda (ni larga ni corta): queda abierta, con
+      // «Seguir con las preguntas», y el botón la trae entera.
+      else if (dudasR8.some((r) => txt(r).trim() !== "" || r.decision.opciones.map((o) => o.id).join() !== OPC_SEGUIR_GUION.id || r.estado.preguntaAbierta?.tipo !== "dato")) F(`§17 · tras varias dudas la pregunta vuelve o se pierde (${dudasR8.map((r) => `«${txt(r)}» [${r.decision.opciones.map((o) => o.texto).join(", ")}]`).join(" / ")})`);
+      else {
+        const sigue = decidir(eR8, { tipo: "toca", id: OPC_SEGUIR_GUION.id }, ctx);
+        if (!txt(sigue).includes(largaR8)) F(`§17 · «Seguir con las preguntas» no trae la pregunta del guion («${txt(sigue)}»)`);
+      }
       // 17s · el dato del turno contestó la pregunta de los botones: no se retoman (ronda 8, preaprobado).
       let eS = estadoInicial();
       for (const t of ["hola, el banco me preaprobo un credito por UF 4.000. busco en ñuñoa", "tengo 45 millones de pie, en uf cuanto es eso?"]) { const r = decidir(eS, { tipo: "dice", texto: t }, ctx); eS = r.estado; if (t.startsWith("tengo")) { if (ps(r).includes("retomar_corto") || r.decision.opciones.some((o) => /UF 1\.200/.test(o.texto))) F(`§17 · tras dar el pie (con una duda), quedan los botones del pie ya contestado (${ps(r).join("+")})`); } }
@@ -1398,7 +1409,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const vEsc = variableDuda({ e: base({}), despues: "", pregunta: "no me respondes. un número", escrito: "no me respondes. te lo pido directo: cap rate neto en Ñuñoa. un número" });
       if (!/SU MENSAJE ENTERO[^\n]*«no me respondes\. te lo pido directo: cap rate neto en Ñuñoa\. un número»/.test(vEsc) || /SU MENSAJE ENTERO/.test(variableDuda({ e: base({}), despues: "", pregunta: "x", escrito: "x" }))) F("§17 · la duda no recibe el mensaje entero de la persona");
       const rutaEsc = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
-      if (!/variableDuda\(\{[^}]*escrito: ev\.tipo === "dice" \? ev\.texto : undefined \}\)/.test(rutaEsc)) F("§17 · la ruta no le pasa a la duda el mensaje entero");
+      if (!/variableDuda\(\{[^}]*escrito: ev\.tipo === "dice" \? ev\.texto : undefined(?:, comparacion)? \}\)/.test(rutaEsc)) F("§17 · la ruta no le pasa a la duda el mensaje entero");
       if (!/LO QUE FRANCO YA DIJO[^\n]*\n- «hola»/.test(variableDuda({ e: base({}), despues: "", pregunta: "x", antes: ["hola"] }))) F("§17 · la duda no recibe lo que Franco ya dijo");
       if (!/antes: francoDe\(b\.franco\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/antes: ultimoFranco/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§17 · la ruta o el simulador no le pasan a la duda lo que Franco ya dijo");
     }
@@ -1593,7 +1604,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const rRe = decidir(eRe, { tipo: "dice", texto: "y cómo junto el pie?" }, { ...ctxSN, ficha: { ...fq, datos: [], pregunta: "¿cómo junto el pie?" } } as never);
         const tRe = rRe.decision.partes.filter((x) => x.p === "reencauce").map((x) => textoDe(x, rRe.estado.turno)).join(" ");
         if (ps(rRe).includes("reencauce") && (/cuánto tienes hoy/.test(tRe) || !/Cuando juntes algo de pie/.test(tRe))) F(`§18 · con el pie en cero, «Volvamos» le pregunta cuánto tiene hoy («${tRe}»)`);
-        if (!ps(rRe).includes("reencauce")) F(`§18 · la duda sobre el pie ya no vuelve al pie: cambia el escenario de 18q (${ps(rRe).join("+")})`);
+        // ⚠ ACTA (10-dic-2026, decisión 1 de Fabrizio): la duda va sola, con «Seguir con las preguntas»; el botón, con el pie en cero, no le
+        // pregunta cuánto tiene hoy.
+        if (ps(rRe).includes("reencauce") || rRe.decision.opciones.map((o) => o.id).join() !== OPC_SEGUIR_GUION.id) F(`§18 · la duda sobre el pie no va sola con «Seguir con las preguntas» (${ps(rRe).join("+")})`);
+        else {
+          const sRe = decidir(rRe.estado, { tipo: "toca", id: OPC_SEGUIR_GUION.id }, ctxSN);
+          if (/cuánto tienes hoy/i.test(txt18(sRe)) || !ps(sRe).includes("sin_pie_despues")) F(`§18 · con el pie en cero, «Seguir con las preguntas» le pregunta cuánto tiene hoy («${txt18(sRe)}»)`);
+        }
       }
       // 18r · la comuna de Santiago se dice «Santiago Centro» (ronda 10): «En Santiago convienen…» suena a toda la ciudad.
       const tSc = txt18(guion18(["muéstrame santiago centro"])[0]);

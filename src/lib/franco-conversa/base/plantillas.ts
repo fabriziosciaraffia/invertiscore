@@ -213,7 +213,8 @@ export const PLANTILLAS = {
   pedir_estacion: p(true, () => "¿Cerca de qué estación?"),
 
   // ── Lo que no hay ──
-  fuera_otra_ciudad: p(true, (d) => `${d.nombre} no lo tengo: hoy busco solo en Santiago. ¿Te muestro alguna comuna o estación de acá?`),
+  // «La costa no la tengo», «La Serena no la tengo» (tanda contra el banco, 10-dic-2026: salía «La costa no lo tengo»).
+  fuera_otra_ciudad: p(true, (d) => `${d.nombre} ${/^(la|las) /i.test(String(d.nombre)) ? "no la tengo" : "no lo tengo"}: hoy busco solo en Santiago. ¿Te muestro alguna comuna o estación de acá?`),
   fuera_comuna: p(true, (d) => `${d.nombre} queda fuera de las comunas donde busco hoy. ¿Te muestro alguna comuna o estación cercana?`),
   no_conozco_lugar: p(true, (d) => `${d.nombre ? `${cap(d.nombre)} no lo ubico` : "Ese lugar no lo ubico"}: busco por estación de metro o por comuna. ¿Cerca de qué estación o en qué comuna queda?`),
   /** Un barrio conocido (corrección 2): el no primero y la salida, la estación más cercana y su comuna. */
@@ -369,6 +370,7 @@ export const PLANTILLAS = {
   depto_sim: p(false, (d) => String(d.texto ?? "")),
   /** Parte 3: la comparación lado a lado entre dos deptos abiertos (o con la tarjeta del otro). */
   depto_cmp: p(false, (d) => String(d.texto ?? "")),
+  por_que_tres: p(false, (d) => String(d.texto ?? "")),
 } as const satisfies Record<string, Plantilla>;
 
 export type IdPlantilla = keyof typeof PLANTILLAS;
