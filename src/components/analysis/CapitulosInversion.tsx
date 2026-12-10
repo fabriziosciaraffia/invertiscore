@@ -432,7 +432,7 @@ export function CapitulosInversion({
               {pieCuotas && <span data-obra-nueva="cierre-cuotas">{pinta(cierreCuotas(pieCuotas, money).map((s) => ({ t: s.t, b: s.monto, rojo: s.rojo })))}</span>}
               {pinta(cierre)}
             </VCierre>
-            <VFuente>Motor Franco · {ufFecha} · gastos y contribuciones declarados por ti · cada año a sus precios</VFuente>
+            <VFuente>Motor Franco · {ufFecha} · gastos y contribuciones declarados por ti · en pesos de hoy</VFuente>
           </>
         );
       })()}
