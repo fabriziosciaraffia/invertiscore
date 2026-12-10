@@ -631,7 +631,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     // Parte 3 de Franco en el depto (06-dic-2026): los controles se pueden cambiar (los del depto), pero los del mapa siguen por defecto y
     // siempre reciben la pregunta.
     const tdCtl = leer("src/lib/franco-conversa/turno-duda.ts");
-    if (!/controles = p\.controles \?\? controlesDuda/.test(tdCtl) || !/controles\(json\.respuesta, p\.pregunta\)/.test(tdCtl)) F("§8 · la duda no le pasa la pregunta a sus controles (los créditos sin preguntar no se frenan)");
+    // ACTA tanda 3b (10-dic-2026, punto 1 de Fabrizio): los del mapa reciben además la variable y el criterio, para frenar una cifra de plata
+    // que no viene de ellos y una nota del criterio copiada como frase. La guarda exige esa forma, no la de antes (`?? controlesDuda`).
+    if (!/controles = p\.controles \?\? \(\(t: string, q: string\) => controlesDuda\(t, q, \{ variable: p\.variable, md: p\.md \}\)\)/.test(tdCtl) || !/controles\(json\.respuesta, p\.pregunta\)/.test(tdCtl)) F("§8 · la duda no le pasa la pregunta, la variable y el criterio a sus controles (los créditos sin preguntar o una cifra calculada por el modelo no se frenan)");
     const v = variableDuda({ e: pasosC1[4].despues, despues: "¿Qué edad tienes?", pregunta: "¿da lo mismo?" });
     if (!/LO QUE FRANCO DICE DESPUÉS DE TI[^\n]*¿Qué edad tienes\?/.test(v) || !/Le alcanza para deptos de hasta UF/.test(v)) F("§8 · el modelo no sabe lo que Franco dice después ni el tope que ya dio");
     // 8e3 · varias preguntas en una frase van juntas a la duda (clientes simulados, 04-dic-2026: «¿Ñuñoa vs Providencia? ¿y por qué necesitas el
@@ -1054,7 +1056,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (!controlesDuda("Tu pie, que Franco ya tiene anotado, es de UF 1.085.", "¿cuánto es el pie?").length || !controlesDuda("Listo, corregí tu renta.", "¿y mi renta?").length) F("§11 · la duda puede decir que anotó o corrigió un dato");
       if (!controlesDuda("La renta es para saber cuánto te presta el banco. Volvamos a tu renta.", "¿para qué el sueldo?").length) F("§11 · la duda puede decir «Volvamos»");
       const tdS = sinComentarios(leer("src/lib/franco-conversa/turno-duda.ts"));
-      if (!/fallas\.length && fallas\.every\(\(f\) => f\.startsWith\(LARGO\)\) \? recorteDuda\(json\.respuesta, p\.pregunta\)/.test(tdS) || !/fija = p\.sinRespuesta \?\? DUDA_SIN_RESPUESTA/.test(tdS) || !/const respuesta = fallas\.length \? fija : recorte \|\| json\.respuesta;/.test(tdS)) F("§11 · la duda que solo falla por largo no se recorta antes de perderse");
+      // ACTA tanda 3b: el recorte corre con los mismos controles de la variable (un trozo recortado tampoco sale con una cifra calculada).
+      if (!/fallas\.length && fallas\.every\(\(f\) => f\.startsWith\(LARGO\)\) \? recorteDuda\(json\.respuesta, p\.pregunta, p\.controles \? \{\} : \{ variable: p\.variable, md: p\.md \}\)/.test(tdS) || !/fija = p\.sinRespuesta \?\? DUDA_SIN_RESPUESTA/.test(tdS) || !/const respuesta = fallas\.length \? fija : recorte \|\| json\.respuesta;/.test(tdS)) F("§11 · la duda que solo falla por largo no se recorta antes de perderse");
       // 11e-sexies · la segunda decisión, la del dato que entendió la duda, no borra la pregunta del guion (ronda 12: «q es el pie
       // exactamente?» y después «tengo UF 964 de pie» quedaban sin la pregunta siguiente). Sin la marca, se borra como «recién hecha».
       const e12d: EstadoConversacion = { ...conPerfil({ renta: 2_200_000 }), modo: "guion", preguntaAbierta: { tipo: "dato", clave: "pie" }, turno: 3, preguntoEn: { clave: "pie", turno: 3 } };
@@ -1145,7 +1148,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       // Lo que Franco dijo en UF queda para el turno siguiente; la duda conoce la UF de hoy.
       const r13d = decidir({ ...estadoInicial(), modo: "libre" }, { tipo: "dice", texto: "ya, y UF 450 son como cuanto en pesos?" }, ctx);
       if (!r13d.estado.ufDichas?.includes(450)) F("§13 · las UF que Franco dijo no quedan en el estado para «¿y eso en pesos?»");
-      if (!/- La UF de hoy: \$[\d.]+ \(para pasar UF a pesos, se multiplica por ella\)\./.test(variableDuda({ e: e13, despues: "", pregunta: "x", uf: UF }))) F("§13 · la duda no recibe la UF de hoy");
+      // ACTA tanda 3b (punto 1): la UF va sin «se multiplica por ella»; el modelo no hace cuentas (las UF en pesos las da el código, arriba).
+      const v13 = variableDuda({ e: e13, despues: "", pregunta: "x", uf: UF });
+      if (!/- La UF de hoy: \$[\d.]+\./.test(v13)) F("§13 · la duda no recibe la UF de hoy");
+      if (/se multiplica/.test(v13)) F("§13 · la variable de la duda le pide al modelo pasar UF a pesos (no hace cuentas: tanda 3b)");
       // Acta (tanda 3, 10-dic-2026): la ruta y el simulador pasan también la tasa del motor (tasaPct) entre la UF y lo de antes; el guard
       // la admite en ese lugar y sigue exigiendo la UF.
       if (!/variableDuda\(\{.*, uf: ctx\.uf(?:, tasaPct: ctx\.tasaPct)?(?:, antes: francoDe\(b\.franco\))?(?:, escrito: ev\.tipo === "dice" \? ev\.texto : undefined)?(?:, comparacion)? \}\)/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"))) || !/variableDuda\(\{.*, uf: p\.ctx\.uf(?:, tasaPct: p\.ctx\.tasaPct)?(?:, antes: ultimoFranco)?(?:, escrito: p\.ev\.tipo === "dice" \? p\.ev\.texto : undefined)? \}\)/.test(sinComentarios(leer("scripts/eval/franco-conversa/simulados.ts")))) F("§13 · la ruta o el simulador no le pasan la UF de hoy a la duda");

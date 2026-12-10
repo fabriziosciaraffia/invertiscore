@@ -14,6 +14,8 @@ import { miles } from "./plantillas";
 import { frasesDe } from "./conversar";
 import { CAMINOS, CAMINO_DE_HOY, GASTOS_COMPRA, pctTexto } from "@/lib/tope/regla";
 import { PARAMETROS_CONTRIBUCIONES, VIGENCIA_CONTRIBUCIONES } from "@/lib/contribuciones";
+import { apoyosDelCriterio, bloqueCriterio } from "../criterio";
+import type { RindeComunas } from "../herramienta-comuna";
 
 export const LIMITE_DUDA_MS = 8000;
 export const MAX_PALABRAS_DUDA = 60;
@@ -93,7 +95,7 @@ export function fraseDeEntendido(x: Entendido | null | undefined, sabe: Partial<
 export const perfilSabido = (e: EstadoConversacion) => ({ renta: e.perfil.renta?.valor, pie: e.perfil.pie?.valor, edad: e.perfil.edad?.valor, deudas: e.perfil.deudas?.valor, tipoRenta: e.perfil.tipoRenta?.valor });
 
 /** Lo que el modelo necesita saber de esta conversación: lo que ya sabe Franco (sin nada de la cuenta) y lo que dice después. */
-export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; tasaPct?: number; antes?: readonly string[]; escrito?: string; comparacion?: string | null }): string {
+export function variableDuda(p: { e: EstadoConversacion; despues: string; pregunta: string; zona?: string | null; precios?: string; uf?: number; tasaPct?: number; antes?: readonly string[]; escrito?: string; comparacion?: string | null; rinde?: Pick<RindeComunas, "porComuna"> | null }): string {
   const e = p.e, v = (k: string) => e.perfil[k as keyof typeof e.perfil]?.valor;
   const sabe: string[] = [];
   if (v("renta") != null) sabe.push(`- Recibe al mes, líquido: $${miles(Number(v("renta")))}.`);
@@ -110,7 +112,8 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   // del crédito recibía «no tengo una respuesta firme». La cifra es del código —el tope menos su pie, al plazo del tope—, no del modelo.
   if (e.tope && v("pie") != null) sabe.push(`- Por un depto de ese tope, el banco le prestaría cerca de UF ${miles(e.tope.creditoUF ?? Math.max(0, e.tope.uf - Number(v("pie"))))}, a ${e.tope.plazo} años.`);
   // La UF del día (05-dic-2026): sin ella, «¿y eso en pesos?» recibía «no tengo el valor de la UF de hoy».
-  if (p.uf && p.uf > 0) sabe.push(`- La UF de hoy: $${miles(Math.round(p.uf))} (para pasar UF a pesos, se multiplica por ella).`);
+  // Sin «se multiplica por ella» (tanda 3b, punto 1): el modelo no hace cuentas; las UF en pesos las da el código (tema «pesos»).
+  if (p.uf && p.uf > 0) sabe.push(`- La UF de hoy: $${miles(Math.round(p.uf))}.`);
   // Rinde y gastos (05-dic-2026, decisión de Fabrizio, verificado en el motor): lo que dice el código, no lo que el modelo supone.
   if (/rind|rentab|cap ?rate|neto|bruto|gasto|contribuc|vacan|administra|manten/i.test(p.pregunta)) sabe.push("- Lo que rinde un depto es en bruto: el arriendo de un año dividido por el precio publicado, antes de gastos. Lo que le queda al mes descuenta el dividendo, las contribuciones, la mantención, un 5 % del año vacío (con sus gastos comunes) y el corretaje y los arreglos al cambiar de arrendatario; no descuenta administración.");
   // UNA SOLA FUENTE (tanda 3, 10-dic-2026, punto B de Fabrizio): los gastos de la compra salen de la regla del pie y el exento de las
@@ -123,6 +126,15 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   // que «¿a cuánto está la tasa?» recibía «no tengo una respuesta firme». La cifra es la del motor, no una predicción.
   if (p.tasaPct && p.tasaPct > 0 && /tasa|inter[eé]s|dividendo/i.test(p.pregunta)) sabe.push(`- La tasa con que Franco calcula hoy: ${pctTexto(p.tasaPct)} % anual; cada depto se prueba también con un punto más. La tasa final la fija el banco de cada persona.`);
   if (/contribuc|aval[uú]o|aval[uú]/i.test(p.pregunta)) sabe.push(`- Contribuciones: los primeros $${millonesTexto(PARAMETROS_CONTRIBUCIONES.EXENCION_GENERAL)} millones de avalúo fiscal no pagan (exención habitacional del SII, vigente ${VIGENCIA_CONTRIBUCIONES}).`);
+  // Los mayores de 65, solo si los nombran (tanda 3b, punto 6): la fila de las contribuciones ya no lo dice.
+  if (PREGUNTA_65.test(p.pregunta)) sabe.push("- La exención de contribuciones para mayores de 65 años es solo para la vivienda donde viven: un depto para arrendar paga igual.");
+  // LO QUE RINDE CADA COMUNA (tanda 3b, punto 5, decisión de Fabrizio): las tres que más rinden hoy, con su cifra (rindeComunas, la mediana
+  // de los que convienen). La plusvalía por comuna sigue apagada: no hay ranking de cuánto subió cada una.
+  if (p.rinde && PREGUNTA_COMUNA.test(p.pregunta)) {
+    const tres = Object.entries(p.rinde.porComuna).filter(([, v]) => v.capRatePct != null).sort((a, b) => b[1].capRatePct! - a[1].capRatePct!).slice(0, 3);
+    if (tres.length) sabe.push(`- Las comunas que hoy rinden más por arriendo (la mediana de los deptos que convienen, al año, antes de gastos): ${listaY(tres.map(([c, v]) => `${c} ${pctTexto(v.capRatePct!)} %`))}. En todas hay deptos que convienen y deptos que no: al final se mira el depto.`);
+    if (/sub|plusval|valoriz/i.test(p.pregunta)) sabe.push("- No hay un ranking de cuánto ha subido cada comuna: es una pregunta del pasado y ese dato Franco no lo da hoy. Lo que sí hay es lo que rinde cada comuna, arriba.");
+  }
   if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
   if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
   // La comparación abierta (decisión 4 de Fabrizio, 09-dic-2026): con ella a la vista, el modelo contesta con sus cifras.
@@ -156,14 +168,14 @@ export const palabrasDe = (t: string): number => t.split(/\s+/).filter(Boolean).
 export const maxFrasesDuda = (pregunta: string): number => Math.min(4, Math.max(2, (pregunta.match(/\?/g) ?? []).length));
 /** Lo largo se recorta por frases, sin pedir otra versión al final (ronda 12: una respuesta buena de 64 palabras salía como «dejé tu
  *  pregunta anotada»). Vacío si recortada no queda nada que salga. */
-export function recorteDuda(t: string, pregunta = ""): string {
+export function recorteDuda(t: string, pregunta = "", o: OpcionesControl = {}): string {
   const max = maxFrasesDuda(pregunta), fuera: string[] = [];
   for (const f of frasesDe(t)) {
     if (fuera.length >= max || palabrasDe([...fuera, f].join(" ")) > MAX_PALABRAS_DUDA) break;
     fuera.push(f);
   }
   const r = fuera.join(" ");
-  return r && !controlesDuda(r, pregunta).length ? r : "";
+  return r && !controlesDuda(r, pregunta, o).length ? r : "";
 }
 const ANALISIS = /\ban[aá]lisis\b/i;
 // Los créditos de Franco (lo que cuesta ver un depto), no el crédito del banco (ronda 7, 05-dic-2026: «el resto lo presta el banco con el
@@ -180,9 +192,13 @@ const OFRECE = /\b(te (lo |los |las )?muestro|si quieres|quieres que)\b/i;
 /** El comienzo de los pedidos por largo: si después del reintento solo falla el largo, la respuesta se recorta en vez de perderse. */
 export const LARGO = "Tu respuesta tiene ";
 const AVISO_PROMETIDO = /\b(te aviso|te avisar[ée]|avisarte|te escribo cuando|guardo tu|dej[ée] guardad[oa]|qued[óo] guardad[oa])\b/i;
-export function controlesDuda(t: string, pregunta = ""): string[] {
+/** Con qué se controla la salida (tanda 3b): la variable que recibió el modelo y el criterio. Sin ellos (el depto, que tiene los suyos),
+ *  no corren los controles de las cifras de plata ni de las instrucciones del criterio. */
+export interface OpcionesControl { variable?: string; md?: string }
+export function controlesDuda(t: string, pregunta = "", o: OpcionesControl = {}): string[] {
   const out: string[] = [];
   out.push(...controlesFondo(t, pregunta));
+  out.push(...controlesFuentes(t, pregunta, o));
   const prohibida = palabraProhibida(t);
   const voseo = VOSEO.exec(t);
   if (palabrasDe(t) > MAX_PALABRAS_DUDA) out.push(`${LARGO}${palabrasDe(t)} palabras: escríbela en ${MAX_PALABRAS_DUDA} como máximo.`);
@@ -214,7 +230,7 @@ export function controlesDuda(t: string, pregunta = ""): string[] {
 }
 
 /** Los temas que el criterio contesta (tanda 3, 10-dic-2026): ahí no vale «no tengo una respuesta firme». */
-export const TEMA_CUBIERTO = /notar|\bbanco|corredor|corretaje|\bafp\b|cripto|arrendatari|ha subido|subi[óo] m[aá]s|m[aá]s ha subido|contribuc|gastos?\b|tr[aá]mites?/i;
+export const TEMA_CUBIERTO = /notar|\bbanco|corredor|corretaje|\bafp\b|cripto|arrendatari|ha subido|subi[óo] m[aá]s|m[aá]s ha subido|contribuc|gastos?\b|tr[aá]mites?|comuna/i;
 const NO_SABE = /no tengo una (?:respuesta|cifra|tarifa) firme|dej[ée] tu pregunta anotada/i;
 const CUATRO = /(?<![\d,.])4 ?%/;
 /** Los controles de fondo de la tanda 3 (puntos A3 y B de Fabrizio). */
@@ -224,6 +240,70 @@ function controlesFondo(t: string, pregunta: string): string[] {
   if (frasesDe(t).some((f) => /gast|tr[aá]mit|notar|corretaje/i.test(f) && CUATRO.test(f))) out.push(`Los gastos de la compra no son «un 4 %»: usa la cifra de los datos (${pctTexto(CAMINOS[CAMINO_DE_HOY].gastosPct)} % en un usado), y el rango de los trámites (1,1 % a 1,6 %) va solo, nunca junto a ella.`);
   if (/\bseguimos con\b|\bcuando quieras\b/i.test(t)) out.push("No digas «cuando quieras, seguimos…»: tu respuesta va sola.");
   if (/proyecto de ley|en el congreso/i.test(t)) out.push("No hables de proyectos de ley: di lo que rige hoy.");
+  if (/no tengo (?:la |esa )?cifra del d[ií]a/i.test(t)) out.push("No digas que no tienes la cifra del día: usa las cifras que vienen abajo o, si no hay, di lo que sí se mira.");
+  return out;
+}
+// ── TANDA 3b (10-dic-2026, Fabrizio) ─────────────────────────────────────────
+export const PREGUNTA_COMUNA = /comuna|\bbarrio|d[oó]nde (?:me conviene|conviene|compro|comprar|invierto|invertir)|arrend(?:ar|o|a) (?:m[aá]s )?r[aá]pido|ha subido|subi[oó] m[aá]s|m[aá]s ha subido|plusval/i;
+export const PREGUNTA_65 = /\b(?:6[5-9]|[7-9]\d)\b|adulto mayor|tercera edad|jubilad/i;
+const listaY = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+const ESCALA: Record<string, number> = { millones: 1e6, "millón": 1e6, millon: 1e6, palos: 1e6, palo: 1e6, mil: 1e3, lucas: 1e3, luca: 1e3 };
+const NUM = String.raw`(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?`;
+const valorDe = (ent: string, dec?: string, esc?: string) => (Number(ent.replace(/\./g, "")) + (dec ? Number(`0.${dec}`) : 0)) * (esc ? ESCALA[esc.toLowerCase()] ?? 1 : 1);
+/** Las cifras de plata y de UF de un texto, con su valor (en pesos o en UF). */
+export function plataDe(t: string): Array<{ txt: string; valor: number }> {
+  const re = new RegExp(String.raw`\$\s?${NUM}(?:\s?(millones|millón|mil)\b)?|\bUF\s?${NUM}|\b${NUM}\s?(millones|millón|palos?|lucas)\b|\b${NUM}\s?UF\b`, "gi");
+  return Array.from(t.matchAll(re), (m) => {
+    const v = m[1] != null ? valorDe(m[1], m[2], m[3]) : m[4] != null ? valorDe(m[4], m[5]) : m[6] != null ? valorDe(m[6], m[7], m[8]) : valorDe(m[9], m[10]);
+    return { txt: m[0], valor: v };
+  });
+}
+/** Todos los números de un texto, con y sin su escala («40 palos» son 40 y 40.000.000). */
+function numerosDe(t: string): Set<number> {
+  const out = new Set<number>();
+  for (const m of Array.from(t.matchAll(new RegExp(String.raw`${NUM}(?:\s?(millones|millón|millon|palos?|lucas?|mil)\b)?`, "gi")))) {
+    out.add(Math.round(valorDe(m[1], m[2]) * 100) / 100);
+    if (m[3]) out.add(Math.round(valorDe(m[1], m[2], m[3]) * 100) / 100);
+  }
+  return out;
+}
+/** Las cifras de plata o UF que no vienen de la variable ni del criterio (la variable trae lo que escribió la persona). */
+export function plataFuera(t: string, fuentes: string): string[] {
+  const base = numerosDe(fuentes);
+  return plataDe(t).filter((x) => !base.has(Math.round(x.valor * 100) / 100)).map((x) => x.txt.trim());
+}
+/** Plata sin signo o sin puntos: «180.000» suelto o «$180000». */
+const SIN_SIGNO = /(?<![$\d.,]|\$\s|UF\s|UF)\b\d{1,3}(?:\.\d{3})+\b(?![.,]?\d)(?!\s?(?:UF|avisos|deptos|departamentos|ventas|arriendos|personas|m2|m²|habitantes|d[ií]as|a[nñ]os))/i;
+const SIN_PUNTOS = /\$\s?\d{4,}/;
+const PALABRAS = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9ñ ]/g, " ").split(/\s+/).filter(Boolean);
+/** Lo que hace de un trozo de nota una instrucción y no un hecho: habla de Franco, del código, del criterio o de una decisión. Los hechos de
+ *  una nota (las UF 8.000 de la ganancia, los mayores de 65) sí se pueden decir. */
+const META = /\b(?:franco|fabrizio|codigo|criterio|motor|decision|verificado|instruccion\w*)\b/;
+/** ¿El texto copia una instrucción del criterio (cinco palabras seguidas de una nota de «Se apoya en» que no están también en lo que Franco
+ *  sí dice —las respuestas del criterio, la variable—)? Devuelve el trozo. */
+export function instruccionCopiada(t: string, apoyos: readonly string[], permitido = ""): string | null {
+  const dicho = ` ${PALABRAS(t).join(" ")} `, ok = ` ${PALABRAS(permitido).join(" ")} `;
+  for (const a of apoyos) {
+    const aw = PALABRAS(a);
+    for (let i = 0; i + 5 <= aw.length; i++) { const g = aw.slice(i, i + 5).join(" "); if (META.test(g) && dicho.includes(` ${g} `) && !ok.includes(` ${g} `)) return g; }
+  }
+  return null;
+}
+/** Los controles que miran de dónde salen las cifras y las frases (tanda 3b, puntos 1 y 6). */
+function controlesFuentes(t: string, pregunta: string, o: OpcionesControl): string[] {
+  const out: string[] = [];
+  if (o.variable != null) {
+    const fuera = plataFuera(t, `${o.variable}\n${o.md ? bloqueCriterio(o.md) : ""}`);
+    if (fuera.length) out.push(`Estas cifras no están en lo que sabes: ${fuera.join(", ")}. No calcules topes, pies ni dividendos: usa solo las cifras escritas abajo, o no des ninguna.`);
+  }
+  if (o.md) {
+    const apoyos = apoyosDelCriterio(o.md);
+    const g = instruccionCopiada(t, apoyos, `${o.variable ?? ""}\n${apoyos.reduce((m, a) => m.split(a).join(" "), o.md)}`);
+    if (g) out.push(`«${g}» es una nota del criterio para ti, no una frase para la persona: contesta solo con lo que dice Franco.`);
+  }
+  if (/\bFranco (?:habla de lo que rige|no predice tasas|no compara bancos|no nombra bancos)/i.test(t)) out.push("No digas cómo trabaja Franco («Franco no predice…», «Franco habla de…»): contesta la pregunta y nada más.");
+  if (SIN_SIGNO.test(t) || SIN_PUNTOS.test(t)) out.push("La plata va con signo $ y puntos de miles: «$180.000».");
+  if (/mayores de 65|\b65 a[nñ]os/i.test(t) && !PREGUNTA_65.test(pregunta)) out.push("No hables de la exención de los mayores de 65: la persona no preguntó por eso.");
   return out;
 }
 const millonesTexto = (n: number) => (Math.round(n / 100_000) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });

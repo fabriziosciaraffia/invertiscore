@@ -18,7 +18,8 @@ export interface ResultadoDuda { respuesta: string; entendido: Entendido | null;
 export async function contestarDuda(p: { cliente: Anthropic; md: string; variable: string; pregunta: string; signal?: AbortSignal; plazoMs: number; modelo?: string;
   /** Dentro del depto (parte 3, 06-dic-2026): sus reglas, sus controles (los del mapa más la cifra fuera de los datos) y su frase fija. */
   reglas?: string; controles?: (t: string, pregunta: string) => string[]; sinRespuesta?: string }): Promise<ResultadoDuda> {
-  const reglas = p.reglas ?? REGLAS_DUDA, controles = p.controles ?? controlesDuda, fija = p.sinRespuesta ?? DUDA_SIN_RESPUESTA;
+  // Los del mapa miran además de dónde salen las cifras de plata y si copia una nota del criterio (tanda 3b): con la variable y el criterio.
+  const reglas = p.reglas ?? REGLAS_DUDA, controles = p.controles ?? ((t: string, q: string) => controlesDuda(t, q, { variable: p.variable, md: p.md })), fija = p.sinRespuesta ?? DUDA_SIN_RESPUESTA;
   const porId = new Map(filasDelCriterio(p.md).map((f) => [f.id, f]));
   const mensajes: Anthropic.MessageParam[] = [{ role: "user", content: p.pregunta }];
   const inicio = Date.now();
@@ -56,7 +57,7 @@ export async function contestarDuda(p: { cliente: Anthropic; md: string; variabl
     mensajes.push({ role: "assistant", content: texto }, { role: "user", content: `${fallas.join(" ")} Mismo formato JSON.` });
   }
   // Si lo único que falla es el largo, se recorta por frases (ronda 12): mejor dos frases buenas que «dejé tu pregunta anotada».
-  const recorte = fallas.length && fallas.every((f) => f.startsWith(LARGO)) ? recorteDuda(json.respuesta, p.pregunta) : "";
+  const recorte = fallas.length && fallas.every((f) => f.startsWith(LARGO)) ? recorteDuda(json.respuesta, p.pregunta, p.controles ? {} : { variable: p.variable, md: p.md }) : "";
   if (recorte) fallas = [];
   const respuesta = fallas.length ? fija : recorte || json.respuesta;
   return {

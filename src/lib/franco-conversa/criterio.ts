@@ -50,6 +50,21 @@ export function filasDelCriterio(md: string): Fila[] {
   return out;
 }
 
+/** Las notas de «Se apoya en» de cada fila (tanda 3b, punto 6): son para el modelo, no frases para la persona; un control por código frena
+ *  la respuesta que copia una. */
+export function apoyosDelCriterio(md: string): string[] {
+  const out: string[] = [];
+  let seccion: string | null = null;
+  for (const l of md.split(/\r?\n/)) {
+    const h = /^#{2,3}\s+(.+)$/.exec(l);
+    if (h) { seccion = SECCIONES[h[1].trim()] ?? null; continue; }
+    if (!seccion || !l.startsWith("| ") || l.startsWith("| ---")) continue;
+    const c = celdas(l);
+    if (c[0] !== "Pregunta" && c.length >= 4 && c[2] && c[2] !== "—") out.push(c[2]);
+  }
+  return out;
+}
+
 // ── LA COMISIÓN ──────────────────────────────────────────────────────────────
 const RE_MONTO = /\s*Si preguntan cuánto: «([^»]+)»/;
 /** El monto de la comisión, tal como lo escribe el criterio (null si la fila cambió y no se encuentra). */
