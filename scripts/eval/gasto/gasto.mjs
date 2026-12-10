@@ -26,6 +26,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, rmdirSync, statSyn
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { execSync } from "node:child_process";
 
 /** US$ por millón de tokens (precios de lista; escritura de caché de 5 minutos = 1,25 × la entrada). Un modelo que no está acá no se llama. */
 export const PRECIOS = {
@@ -45,9 +46,24 @@ export class TopeExcedido extends Error {
 
 export function dirGasto() { return process.env.FRANCO_GASTO_DIR || join(homedir(), ".franco-gasto"); }
 export function rutaBitacora() { return join(dirGasto(), "gasto.jsonl"); }
+/** EL TOPE DEL DÍA ES UNO PARA TODOS LOS WORKTREES (10-dic-2026, encargo de Fabrizio: «el tope de US$ 6 lo pone Claude en el .env.local
+ *  principal»). La bitácora ya es común; el tope también: si el proceso no lo trae (un worktree cuyo .env.local no lo tiene), se lee del
+ *  .env.local del checkout principal (el padre del git-common-dir). Antes, un worktree sin la variable leía los 10 por defecto. Solo se lee
+ *  esa variable, nunca otra del archivo. */
+function topeDelPrincipal() {
+  try {
+    const comun = execSync("git rev-parse --path-format=absolute --git-common-dir", { cwd: fileURLToPath(new URL(".", import.meta.url)), stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+    const env = join(comun, "..", ".env.local");
+    if (!existsSync(env)) return null;
+    const m = readFileSync(env, "utf8").match(/^FRANCO_GASTO_TOPE_DIA\s*=\s*["']?([\d.]+)["']?\s*$/m);
+    return m ? Number(m[1]) : null;
+  } catch { return null; }
+}
 export function topeDia() {
   const v = Number(process.env.FRANCO_GASTO_TOPE_DIA);
-  return Number.isFinite(v) && v > 0 ? v : TOPE_DIA_POR_DEFECTO_USD;
+  if (Number.isFinite(v) && v > 0) return v;
+  const p = topeDelPrincipal();
+  return p != null && Number.isFinite(p) && p > 0 ? p : TOPE_DIA_POR_DEFECTO_USD;
 }
 /** El día en Santiago (YYYY-MM-DD). */
 export function diaDe(fecha = new Date()) {
