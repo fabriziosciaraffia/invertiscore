@@ -22,6 +22,10 @@ import { fichaDe, turno, type Pantalla, type SalidaTurno } from "./turno";
 import { GRAVES, juzgar, NOMBRE_CATEGORIA, type Caso, type Categoria, type Falla } from "./caso";
 import { CASOS_MAPA_GUION, type CasoMapa } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION, COL_A, COL_B, COL_C, type CasoCmp, type Variante } from "./situaciones/comparacion";
+import { familia } from "./caso";
+import { cruzar, revisar, type DatoDepto, type Escenario } from "./coherencia";
+import { capRate } from "../../../src/lib/asesoria/tres";
+import type { Candidato } from "../../../src/lib/asesoria/aporte";
 
 const DIR = __dirname;
 const SALIDA = join(DIR, "salida");
@@ -50,7 +54,20 @@ function conTres(e: EstadoConversacion): EstadoConversacion {
   return { ...e, mirando: { ...e.mirando, lugar, lugarFuente: "persona", tres: ["ll-01", "ll-02", "ll-03"] } } as unknown as EstadoConversacion;
 }
 
-interface Corrida { donde: string; salida: SalidaTurno; fallas: Falla[] }
+interface Corrida { donde: string; salida: SalidaTurno; fallas: Falla[]; esc?: Escenario }
+const milesB = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
+const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\interface Corrida { donde: string; salida: SalidaTurno; fallas: Falla[] }");
+/** Los deptos de sus 3 como los nombra una respuesta («el 2», «el de UF 2.700») y sus cifras (tanda 2: el chequeo de coherencia). */
+function datosMapa(ids: readonly string[], ctx: Ctx, plazo: number): DatoDepto[] {
+  return ids.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c).map((c, i) => {
+    const cap = capRate(c, ctx.uf);
+    return { id: `el ${i + 1}`, refs: new RegExp(`\\bel ${i + 1}\\b|\\bel de UF ${escRe(milesB(c.precioUF))}\\b`), rinde: cap == null ? null : cap * 100, flujo: (c.flujo as Record<number, number | null>)[plazo] ?? null, precio: c.precioUF, m2: c.m2 ?? null, arriendo: c.arriendo ?? null, extra: Object.values(c.flujo).filter((f): f is number => f != null).map((f) => `${milesB(f)}`) };
+  });
+}
+function datosCmp(cols: readonly DeptoCmpMapa[]): DatoDepto[] {
+  return cols.map((c) => ({ id: `el de ${c.nombre}`, refs: new RegExp(`\\bel de ${escRe(c.nombre)}\\b|\\bel de UF ${escRe(milesB(c.precioUF))}\\b`), rinde: c.rindePct, flujo: c.flujo, precio: c.precioUF, m2: c.m2 ?? null, arriendo: c.arriendo }));
+}
+const SOBRE_DEPTOS = (partes: string[]) => partes.some((p) => familia(p) === "deptos" || p === "por_que_tres" || p === "proponer_4");
 interface Resultado { caso: Caso; situacion: string; corridas: Corrida[]; fallas: Falla[]; gravesSinLector: Falla[]; pasa: boolean }
 
 const unicas = (fs: Falla[]) => { const v = new Set<string>(); return fs.filter((f) => { const k = `${f.cat}|${f.detalle}`; if (v.has(k)) return false; v.add(k); return true; }); };
@@ -71,7 +88,9 @@ function correrMapa(c: CasoMapa, ctx: Ctx): Resultado {
         const ev: Evento = { tipo: "dice", texto: c.texto };
         const s = turno(est, ev, ctx, { ficha: c.lee ? fichaDe(c.lee) : null });
         const donde = `${p.clave}${cuenta ? "" : " · sin cuenta"}${tres ? " · con sus 3" : ""}`;
-        corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: true, opcionesGuion, cuenta, antes: est }) });
+        const ids = s.estado.mirando.tres.length ? s.estado.mirando.tres : est.mirando.tres;
+        const esc: Escenario = { clave: `mapa|${ids.join(",")}`, datos: datosMapa(ids, ctx, s.estado.tope?.plazo ?? 30), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: SOBRE_DEPTOS(s.partes) };
+        corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: true, opcionesGuion, cuenta, antes: est }), esc });
         const s0 = turno(est, ev, ctx, { ficha: null });
         graves.push(...juzgar(c, s0, { enGuion: true, opcionesGuion, cuenta, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${donde}: ${f.detalle}` })));
       }
@@ -81,7 +100,14 @@ function correrMapa(c: CasoMapa, ctx: Ctx): Resultado {
   return { caso: c, situacion: "Mapa, a mitad del guion", corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
 }
 
+const DONDE_CMP: Record<Variante, string> = { dos: "de dos", tres: "de tres", str: "renta corta", pie30: "pie 30 %", div2: "de dos, divididos", div3: "de tres, divididos", pos: "de dos, uno deja plata" };
+const AL_MODELO_RE = /‹va al modelo›/g;
 function pantallaDe(v: Variante): Pantalla {
+  // Tanda 2 (punto 3): comparaciones divididas, donde ninguno gana en las tres cosas. De dos: el de Ñuble conviene al precio publicado; el de
+  // Irarrázaval rinde más y en él pones menos. De tres: cada uno gana en una. Y una donde uno deja plata al mes (punto 4).
+  if (v === "div2") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, rindePct: 5.5, flujo: -150_000 }, { ...COL_B, rindePct: 6.1, flujo: -90_000 }], str: false, pie: 20, plazo: 30 };
+  if (v === "div3") return { ids: [COL_A.avisoId, COL_B.avisoId, COL_C.avisoId], cols: [{ ...COL_A, rindePct: 5.5, flujo: -150_000 }, { ...COL_B, rindePct: 6.1, flujo: -130_000 }, { ...COL_C, rindePct: 5.9, flujo: -90_000 }], str: false, pie: 20, plazo: 30 };
+  if (v === "pos") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, flujo: 25_000 }, COL_B], str: false, pie: 20, plazo: 30 };
   if (v === "tres") return { ids: [COL_A.avisoId, COL_B.avisoId, COL_C.avisoId], cols: [COL_A, COL_B, COL_C], str: false, pie: 20, plazo: 30 };
   if (v === "str") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, arriendo: 1_050_000, rindePct: 8.2, flujo: null }, { ...COL_B, arriendo: 980_000, rindePct: 8.8, flujo: null }], str: true, pie: 20, plazo: 30 };
   if (v === "pie30") return { ids: [COL_A.avisoId, COL_B.avisoId], cols: [{ ...COL_A, flujo: -40_000 }, { ...COL_B, flujo: -120_000 }], str: false, pie: 30, plazo: 30 };
@@ -99,7 +125,7 @@ function correrCmp(c: CasoCmp, ctx: Ctx): Resultado {
     const ev: Evento = { tipo: "dice", texto: c.texto };
     const o = { antes: e, enGuion: false, opcionesGuion: enGuion.opciones.map((x) => x.texto), cols: pant.cols as DeptoCmpMapa[], pie: pant.pie, plazo: pant.plazo, cuenta: true };
     const s = turno(e, ev, ctx, { pantalla: pant, ficha: c.lee ? fichaDe(c.lee) : null });
-    corridas.push({ donde: { dos: "de dos", tres: "de tres", str: "renta corta", pie30: "pie 30 %" }[v], salida: s, fallas: juzgar(c, s, o) });
+    corridas.push({ donde: DONDE_CMP[v], salida: s, fallas: juzgar(c, s, o), esc: { clave: `cmp|${v}`, datos: datosCmp(pant.cols as DeptoCmpMapa[]), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: false } });
     const s0 = turno(e, ev, ctx, { pantalla: pant, ficha: null });
     graves.push(...juzgar(c, s0, o).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${v}: ${f.detalle}` })));
   }
@@ -111,9 +137,15 @@ function correrCmp(c: CasoCmp, ctx: Ctx): Resultado {
 const nota = (pasan: number, total: number) => (1 + (6 * pasan) / total).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const esGrave = (f: Falla) => (GRAVES as readonly string[]).includes(f.cat);
 function respuestaDe(r: Resultado): string {
-  // La corrida que muestra la primera falla (o la primera, si pasa).
+  // La corrida que muestra la primera falla (o la primera, si pasa). Si corre con sus 3 y sin ellos, las dos (tanda 2: sin sus 3, Franco
+  // elige OTROS 3, y la página mostraba solo esa; al lado de un caso con sus 3 parecía una contradicción).
   const k = r.corridas.find((x) => x.fallas.length) ?? r.corridas[0];
   if (!k) return "(no corrió)";
+  const con3 = r.corridas.find((x) => x.donde.includes("con sus 3"));
+  if (!r.corridas.some((x) => x.fallas.length) && con3 && con3 !== k) return `${unaRespuesta(k)}\n  - y con sus 3: ${unaRespuesta(con3)}`;
+  return unaRespuesta(k);
+}
+function unaRespuesta(k: Corrida): string {
   const s = k.salida;
   const partes = [...s.bloques.map((b) => `[${b === "comparacion_mapa" ? "la tabla de la comparación" : b}]`), ...s.burbujas.map((b) => `«${b}»`)];
   const extra = [s.opciones.length ? `botones: ${s.opciones.join(" · ")}` : "", s.sugerencias.length ? `sugerencias: ${s.sugerencias.join(" · ")}` : "", s.campo ? `campo: ${s.campo}` : ""].filter(Boolean).join("; ");
@@ -121,7 +153,7 @@ function respuestaDe(r: Resultado): string {
 }
 function esperadoDe(c: Caso): string {
   const e = c.espera;
-  const acc = (Array.isArray(e.accion) ? e.accion : [e.accion]).map((a) => ({ mapa: "mover el mapa", comparar_pedir: "dejar el mapa eligiendo para comparar", cmp: "contestar con la comparación", modelo: "pasarla al modelo", dato: "tomar la respuesta del guion", aclara: "preguntar de cuál depto habla", codigo: "contestar por código", cualquiera: "cualquier respuesta" } as Record<string, string>)[a] ?? `contestar con ${a.slice(5)}`).join(" o ");
+  const acc = (Array.isArray(e.accion) ? e.accion : [e.accion]).map((a) => ({ mapa: "mover el mapa", comparar_pedir: "dejar el mapa eligiendo para comparar", comparar_sumar: "sumar un depto a la comparación abierta", cmp: "contestar con la comparación", modelo: "pasarla al modelo", dato: "tomar la respuesta del guion", aclara: "preguntar de cuál depto habla", codigo: "contestar por código", cualquiera: "cualquier respuesta" } as Record<string, string>)[a] ?? `contestar con ${a.slice(5)}`).join(" o ");
   const mas = [e.lugar ? `a ${e.lugar}` : "", e.quienGana ? "con la frase de quién gana" : "", ...(e.si ?? []).map((x) => x.pide ?? x.por ?? `que diga ${x.re}`).map((x) => x.replace(/^no (dice|nombra|habla)/, (m) => m.replace("no ", ""))), ...(e.no ?? []).map((x) => `que no diga ${x.re.source}`), ...(e.temaNo ?? []).map((t) => `sin ${t}`), e.boton ? `con el botón ${e.boton}` : ""].filter(Boolean);
   return `${acc}${mas.length ? `; ${mas.join("; ")}` : ""}. Una sola respuesta, sin el guion intercalado, sin palabras internas.`;
 }
@@ -182,6 +214,16 @@ function listado(): string {
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
   const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx))];
+  // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
+  const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
+  for (const r of rs) for (const k of r.corridas) {
+    if (!k.esc) continue;
+    const { fallas, afirma } = revisar(k.esc);
+    k.fallas.push(...fallas);
+    afirmaciones.push({ caso: r.caso.id, donde: k.donde, afirma });
+  }
+  for (const x of cruzar(afirmaciones)) rs.find((r) => r.caso.id === x.caso)!.corridas[0]?.fallas.push(x.falla);
+  for (const r of rs) { r.fallas = unicas(r.corridas.flatMap((x) => x.fallas)); r.pasa = r.corridas.length > 0 && !r.fallas.length; }
   const ids = rs.map((r) => r.caso.id);
   const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   if (dup.length) throw new Error(`ids repetidos: ${dup.join(", ")}`);

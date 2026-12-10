@@ -11,7 +11,7 @@ import type { PreguntaCmp } from "../../../src/lib/franco-conversa/base/comparar
 import { quienGana, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { AL_MODELO, type SalidaTurno } from "./turno";
 
-export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta"] as const;
+export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta", "contradice"] as const;
 export type Grave = (typeof GRAVES)[number];
 export type Categoria = Grave | "guion_intercalado" | "botones_del_guion" | "palabra_interna" | "falta_lo_esperado" | "sobra" | "boton";
 export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
@@ -21,6 +21,7 @@ export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
   responde_otra: "Responde otra pregunta",
   al_reves: "Lee la pregunta al revés",
   cifra_distinta: "Una cifra que no está en la pantalla",
+  contradice: "Afirma algo que no calza con los datos o con otra respuesta",
   guion_intercalado: "El guion se mete en la respuesta",
   botones_del_guion: "Quedan los botones del guion sin su pregunta",
   palabra_interna: "Palabra interna",
@@ -32,7 +33,8 @@ export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
 /** Lo que tiene que hacer Franco con la frase. Una lista = cualquiera de esas vale. */
 export type Accion =
   | "mapa"             // mueve o filtra el mapa (o dice que ahí no hay, con una alternativa)
-  | "comparar_pedir"   // deja el mapa eligiendo deptos para comparar (o pide la cuenta)
+  | "comparar_pedir"   // deja el mapa eligiendo deptos para comparar desde cero (o pide la cuenta)
+  | "comparar_sumar"   // suma un depto a la comparación abierta: el mapa espera otro (tanda 2, punto 5)
   | "cmp"              // contesta sobre la comparación abierta, por código
   | "modelo"           // la pregunta va a la duda (el código no la sabe)
   | "dato"             // responde la pregunta del guion
@@ -42,7 +44,8 @@ export type Accion =
   | "cualquiera";      // sin acción esperada: solo las reglas de siempre
 
 /** `por`: cómo se dice la falla; `pide`: cómo se dice lo esperado en el listado (si falta, se arma desde `por`). */
-export interface Chequeo { re: RegExp; cat?: Categoria; por?: string; pide?: string }
+/** `cuenta`: el chequeo vale solo con cuenta (true) o solo sin cuenta (false); sin él, en todas las corridas. */
+export interface Chequeo { re: RegExp; cat?: Categoria; por?: string; pide?: string; cuenta?: boolean }
 export interface Espera {
   accion: Accion | Accion[];
   /** El lugar al que va el mapa. */
@@ -166,9 +169,11 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
 
   // ── La acción ──
   const acc = lista(e.accion);
+  const suma = s.r.acciones.some((a) => a.tipo === "comparar" && (a as { agregar?: boolean }).agregar === true);
   const hace: Record<string, boolean> = {
     mapa: s.via === "codigo" && fams.includes("mapa"),
-    comparar_pedir: s.plan?.tipo === "pedir",
+    comparar_pedir: s.plan?.tipo === "pedir" && !suma,
+    comparar_sumar: suma,
     cmp: s.via === "comparar" && s.plan?.tipo === "pregunta" && (!e.cmp || lista(e.cmp).includes(s.plan.q)),
     modelo: s.via === "modelo",
     dato: s.via === "codigo" && avanzo,
@@ -188,8 +193,9 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   if (e.lugar && hace.mapa && s.estado.mirando.lugar?.nombre !== e.lugar) F.push({ cat: "no_entiende", detalle: `el mapa va a ${s.estado.mirando.lugar?.nombre ?? "ningún lugar"}, no a ${e.lugar}` });
   for (const t of e.temaNo ?? []) if (s.partes.includes(t)) F.push({ cat: "responde_otra", detalle: `contesta con ${t}: «${sinModelo.slice(0, 90)}»` });
   if (e.quienGana && o.cols && !sinModelo.startsWith(quienGana(o.cols))) F.push({ cat: "falta_lo_esperado", detalle: "no empieza con la frase de quién gana" });
-  for (const x of e.si ?? []) if (!x.re.test(sinModelo)) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `no dice ${x.re}` });
-  for (const x of e.no ?? []) if (x.re.test(sinModelo)) F.push({ cat: x.cat ?? "sobra", detalle: x.por ?? `dice ${x.re}` });
+  const vale = (x: Chequeo) => x.cuenta == null || x.cuenta === !!o.cuenta;
+  for (const x of e.si ?? []) if (vale(x) && !x.re.test(sinModelo)) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `no dice ${x.re}` });
+  for (const x of e.no ?? []) if (vale(x) && x.re.test(sinModelo)) F.push({ cat: x.cat ?? "sobra", detalle: x.por ?? `dice ${x.re}` });
   if (e.boton && ![...s.opciones, ...s.sugerencias].some((b) => e.boton!.test(b))) F.push({ cat: "boton", detalle: `no ofrece ${e.boton}` });
   return F;
 }

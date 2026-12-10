@@ -14,7 +14,7 @@ export const COL_A: DeptoCmpMapa = { avisoId: ID_A, nombre: "Metro Ñuble", dorm
 export const COL_B: DeptoCmpMapa = { avisoId: ID_B, nombre: "Metro Irarrázaval", dormitorios: 1, m2: 30, banos: 1, precioUF: 3201, arriendo: 603_000, rindePct: 5.4, flujo: -180_000, clase: "ajustar", score: 58, convieneDesdeUF: 2950 };
 export const COL_C: DeptoCmpMapa = { avisoId: ID_C, nombre: "Metro Santa Isabel", dormitorios: 1, m2: 41, banos: 1, precioUF: 2650, arriendo: 520_000, rindePct: 5.9, flujo: -120_000, clase: "ajustar", score: 63, convieneDesdeUF: 2500 };
 
-export type Variante = "dos" | "tres" | "str" | "pie30";
+export type Variante = "dos" | "tres" | "str" | "pie30" | "div2" | "div3" | "pos";
 export type CasoCmp = Caso & { en: Variante[] };
 
 const PREG = (q: string) => ({ intencion: "pregunta" as const, pregunta: q });
@@ -33,18 +33,31 @@ const NO_AL_REVES_RINDE: Chequeo = { re: /no rinde m[aá]s/, cat: "al_reves", po
 // Una pregunta por el que rinde MENOS se contesta sobre ese: empezar explicando por qué el otro rinde más es leerla al revés.
 const SUJETO_B: Chequeo = { re: /^(El de Metro Irarr[aá]zaval|El de UF 3\.201)/, cat: "al_reves", por: "explica por qué el OTRO rinde más, en vez del que rinde menos", pide: "empieza por el que rinde menos" };
 const NO_COMISION = ["tema_comision"];
+// TANDA 2 (10-dic-2026, pedido de Fabrizio). Punto 3: «¿Cuál me conviene?» nombra al que gana en las tres cosas (lo que dice Franco del
+// precio, lo que rinde y lo que pones al mes) con esas razones, o dice en qué gana cada uno si están divididos; nunca «dice Comprar».
+const NO_DICE_COMPRAR: Chequeo = { re: /dice Comprar/i, por: "dice «dice Comprar» (se dice «conviene al precio publicado»)" };
+const GANA_A: Chequeo[] = [
+  { re: /^Te conviene el de Metro Ñuble/, por: "no nombra al que gana en las tres", pide: "empieza nombrando al que gana en las tres (el de Metro Ñuble)" },
+  { re: /conviene al precio publicado/, por: "no da la razón del precio («conviene al precio publicado»)" },
+  { re: /rinde 6,3 %/, por: "no da lo que rinde (6,3 %)" },
+  { re: /pones \$95\.000/, por: "no da lo que pones al mes ($95.000)" },
+];
+const NO_FUERZA: Chequeo = { re: /Te conviene/, por: "fuerza un ganador en una comparación dividida" };
+const DIVIDIDOS: Chequeo = { re: /^Ninguno gana en todo/, por: "no dice que están divididos", pide: "empieza diciendo que ninguno gana en todo" };
+// Punto 4: «deja» solo con el flujo positivo; con todos poniendo plata, «En el que pones menos al mes es…».
+const NO_DEJA: Chequeo = { re: /\bdeja\b/, por: "dice «deja» con todos los flujos negativos" };
 
 export const CASOS_COMPARACION: CasoCmp[] = [
   // ── ¿Cuál me conviene? ──
-  { id: "CP-01", fuente: "franco_turnos", en: ["dos", "tres"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", quienGana: true } },
-  { id: "CP-02", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "cual me conviene", lee: PREG("cual me conviene"), espera: { accion: "cmp", cmp: "conviene", quienGana: true } },
-  { id: "CP-03", fuente: "franco_turnos", en: ["dos"], texto: "Cuál es más atractivo para invertir?", lee: PREG("Cuál es más atractivo para invertir?"), espera: { accion: "cmp", cmp: "conviene", quienGana: true } },
-  { id: "CP-04", fuente: "franco_turnos", en: ["dos"], texto: "cuál es mejor para invertir?", lee: PREG("cuál es mejor para invertir?"), espera: { accion: "cmp", cmp: "conviene", quienGana: true } },
-  { id: "CP-05", fuente: "franco_turnos", en: ["dos"], texto: "Y cuál es el mejor?", lee: PREG("Y cuál es el mejor?"), espera: { accion: "cmp", cmp: "conviene", quienGana: true } },
-  { id: "CP-06", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "cual compro", lee: PREG("cual compro"), espera: { accion: "cmp", cmp: "conviene", quienGana: true } },
-  { id: "CP-07", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "con cual me quedo?", lee: PREG("con cual me quedo?"), espera: { accion: "cmp", cmp: "conviene", quienGana: true } },
-  { id: "CP-08", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "cual me combiene", lee: PREG("cual me combiene"), espera: { accion: "cmp", cmp: "conviene", quienGana: true }, nota: "error de tipeo" },
-  { id: "CP-09", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "oye y cuál de los dos te tinca más?", lee: PREG("oye y cuál de los dos te tinca más?"), espera: { accion: "cmp", cmp: "conviene", quienGana: true }, nota: "chilenismo" },
+  { id: "CP-01", fuente: "franco_turnos", en: ["dos", "tres"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] } },
+  { id: "CP-02", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "cual me conviene", lee: PREG("cual me conviene"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] } },
+  { id: "CP-03", fuente: "franco_turnos", en: ["dos"], texto: "Cuál es más atractivo para invertir?", lee: PREG("Cuál es más atractivo para invertir?"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] } },
+  { id: "CP-04", fuente: "franco_turnos", en: ["dos"], texto: "cuál es mejor para invertir?", lee: PREG("cuál es mejor para invertir?"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] } },
+  { id: "CP-05", fuente: "franco_turnos", en: ["dos"], texto: "Y cuál es el mejor?", lee: PREG("Y cuál es el mejor?"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] } },
+  { id: "CP-06", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "cual compro", lee: PREG("cual compro"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] } },
+  { id: "CP-07", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "con cual me quedo?", lee: PREG("con cual me quedo?"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] } },
+  { id: "CP-08", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "cual me combiene", lee: PREG("cual me combiene"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] }, nota: "error de tipeo" },
+  { id: "CP-09", fuente: "variante", variante_de: "CP-01", en: ["dos"], texto: "oye y cuál de los dos te tinca más?", lee: PREG("oye y cuál de los dos te tinca más?"), espera: { accion: "cmp", cmp: "conviene", si: GANA_A, no: [NO_DICE_COMPRAR] }, nota: "chilenismo" },
 
   // ── El más barato, el que rinde más, el que deja más; y al revés ──
   { id: "CP-10", fuente: "franco_turnos", en: ["dos"], texto: "¿Y el más barato?", lee: PREG("¿Y el más barato?"), espera: { accion: "cmp", cmp: "barato", si: [B_NOMBRE] } },
@@ -53,9 +66,9 @@ export const CASOS_COMPARACION: CasoCmp[] = [
   { id: "CP-13", fuente: "franco_turnos", en: ["dos"], texto: "¿Cuál rinde más?", lee: PREG("¿Cuál rinde más?"), espera: { accion: "cmp", cmp: "rinde", si: [A_NOMBRE] } },
   { id: "CP-14", fuente: "franco_turnos", en: ["dos"], texto: "¿Cuál de estos rinde más?", lee: PREG("¿Cuál de estos rinde más?"), espera: { accion: "cmp", cmp: "rinde", si: [A_NOMBRE] } },
   { id: "CP-15", fuente: "variante", variante_de: "CP-13", en: ["dos"], texto: "cual rinde menos", lee: PREG("cual rinde menos"), espera: { accion: "cmp", si: [B_NOMBRE, { re: /5,4 %/, cat: "responde_otra", por: "no dice cuánto rinde el que rinde menos (5,4 %): contesta otra cosa", pide: "dice cuánto rinde el que rinde menos (5,4 %)" }], no: [{ re: /rinde m[aá]s es/, cat: "al_reves", por: "contesta el que rinde más a una pregunta por el que rinde menos" }] }, nota: "invertida (revisada a mano: pasaba con la frase de quién gana, que nombra al de Irarrázaval de pasada)" },
-  { id: "CP-16", fuente: "franco_turnos", en: ["dos"], texto: "¿Cuál deja más al mes?", lee: PREG("¿Cuál deja más al mes?"), espera: { accion: "cmp", cmp: "flujo", si: [A_NOMBRE] } },
-  { id: "CP-17", fuente: "variante", variante_de: "CP-16", en: ["dos"], texto: "en cual pongo menos plata al mes", lee: PREG("en cual pongo menos plata al mes"), espera: { accion: "cmp", cmp: "flujo", si: [A_NOMBRE] } },
-  { id: "CP-18", fuente: "variante", variante_de: "CP-16", en: ["dos"], texto: "cual me deja menos al mes", lee: PREG("cual me deja menos al mes"), espera: { accion: "cmp", si: [B_NOMBRE], no: [{ re: /deja m[aá]s al mes es/, cat: "al_reves", por: "contesta el que deja más a una pregunta por el que deja menos" }] }, nota: "invertida" },
+  { id: "CP-16", fuente: "franco_turnos", en: ["dos"], texto: "¿Cuál deja más al mes?", lee: PREG("¿Cuál deja más al mes?"), espera: { accion: "cmp", cmp: "flujo", si: [A_NOMBRE, { re: /^En el que pones menos al mes es el de Metro Ñuble/, por: "no dice «En el que pones menos al mes es…»" }], no: [NO_DEJA] } },
+  { id: "CP-17", fuente: "variante", variante_de: "CP-16", en: ["dos"], texto: "en cual pongo menos plata al mes", lee: PREG("en cual pongo menos plata al mes"), espera: { accion: "cmp", cmp: "flujo", si: [A_NOMBRE, { re: /^En el que pones menos al mes es el de Metro Ñuble/, por: "no dice «En el que pones menos al mes es…»" }], no: [NO_DEJA] } },
+  { id: "CP-18", fuente: "variante", variante_de: "CP-16", en: ["dos"], texto: "cual me deja menos al mes", lee: PREG("cual me deja menos al mes"), espera: { accion: "cmp", si: [B_NOMBRE, { re: /^En el que pones más al mes es el de Metro Irarr[aá]zaval/, por: "no dice «En el que pones más al mes es…»" }], no: [NO_DEJA, { re: /pones menos al mes es/, cat: "al_reves", por: "contesta el que pone menos a una pregunta por el que deja menos" }] } },
 
   // ── «¿y ese?», «¿y el otro?» ──
   { id: "CP-19", fuente: "franco_turnos", en: ["dos"], antes: ["¿Y el más barato?"], texto: "¿y ese?", lee: PREG("¿y ese?"), espera: { accion: "cmp", cmp: "ese", si: [B_NOMBRE] } },
@@ -91,9 +104,9 @@ export const CASOS_COMPARACION: CasoCmp[] = [
   { id: "CP-39", fuente: "claude-09dic", en: ["dos"], texto: "cuánto cobra un notario por la escritura?", lee: PREG("cuánto cobra un notario por la escritura?"), espera: { accion: "modelo", temaNo: NO_COMISION, no: [{ re: /2 % del precio/, cat: "responde_otra" }] }, nota: "FALLA GRAVE de la pasada de Claude" },
   { id: "CP-40", fuente: "nuevo", en: ["dos"], texto: "¿cuánto cobras?", lee: PREG("¿cuánto cobras?"), espera: { accion: "tema:tema_comision" } },
   { id: "CP-41", fuente: "franco_turnos", en: ["dos"], texto: "¿Cuál es el mayor riesgo?", lee: PREG("¿Cuál es el mayor riesgo?"), espera: { accion: ["modelo", "cmp"] }, nota: "un juicio: el modelo hoy no recibe la comparación (ver el documento)" },
-  { id: "CP-42", fuente: "franco_turnos", en: ["dos"], texto: "¿Por qué dice COMPRAR?", lee: PREG("¿Por qué dice COMPRAR?"), espera: { accion: ["cmp", "modelo"] } },
-  { id: "CP-43", fuente: "franco_turnos", en: ["dos"], texto: "Quiero comparar deptos", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_pedir" } },
-  { id: "CP-44", fuente: "franco_turnos", en: ["dos"], texto: "Compáralo con otro", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_pedir" } },
+  { id: "CP-42", fuente: "franco_turnos", en: ["dos"], texto: "¿Por qué dice COMPRAR?", lee: PREG("¿Por qué dice COMPRAR?"), espera: { accion: "cmp", si: [A_NOMBRE, { re: /74 de 100/, por: "no da la nota (74 de 100)" }, { re: /desde 70/, por: "no dice desde qué nota es Comprar" }, { re: /pie 20 %/, por: "no dice con qué pie" }], no: [NO_DICE_COMPRAR] }, nota: "tanda 2: las razones están en el mapa (la nota y el veredicto), así que va por código" },
+  { id: "CP-43", fuente: "franco_turnos", en: ["dos"], texto: "Quiero comparar deptos", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_sumar", si: [{ re: /Toca otro depto/, por: "no pide tocar otro depto" }] }, nota: "tanda 2: con una comparación abierta, suma un depto a esa (no parte de cero)" },
+  { id: "CP-44", fuente: "franco_turnos", en: ["dos"], texto: "Compáralo con otro", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_sumar", si: [{ re: /Toca otro depto/, por: "no pide tocar otro depto" }] }, nota: "tanda 2: con una comparación abierta, suma un depto a esa (no parte de cero)" },
 
   // ── La de tres ──
   { id: "CP-45", fuente: "nuevo", en: ["tres"], texto: "¿Y el más barato?", lee: PREG("¿Y el más barato?"), espera: { accion: "cmp", cmp: "barato", si: [C_NOMBRE] } },
@@ -104,7 +117,22 @@ export const CASOS_COMPARACION: CasoCmp[] = [
   { id: "CP-50", fuente: "nuevo", en: ["tres"], antes: ["¿Y el más barato?"], texto: "¿y el otro?", lee: PREG("¿y el otro?"), espera: { accion: ["cmp", "aclara"] }, nota: "con tres, «el otro» son dos: los describe o pregunta cuál" },
 
   // ── Renta corta y otro pie (cuarta prueba, puntos 4 y 5) ──
-  { id: "CP-51", fuente: "fabrizio-09dic", en: ["str"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /El ingreso se estima por zona/ }] } },
+  { id: "CP-51", fuente: "fabrizio-09dic", en: ["str"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [DIVIDIDOS, { re: /el de Metro Ñuble conviene al precio publicado/, por: "no dice en qué gana el de Metro Ñuble" }, { re: /el de Metro Irarr[aá]zaval rinde más/, por: "no dice en qué gana el de Metro Irarrázaval" }, { re: /El ingreso se estima por zona/ }], no: [NO_FUERZA, NO_DICE_COMPRAR] } },
   { id: "CP-52", fuente: "nuevo", en: ["str"], texto: "¿Por qué gana más?", lee: PREG("¿Por qué gana más?"), espera: { accion: "cmp", cmp: "por_arriendo", si: [{ re: /ingreso/ }], no: [{ re: /se estima[^]*se estima/, por: "dice dos veces que el ingreso se estima por zona" }] }, nota: "revisada a mano: pasaba repitiendo la línea de la zona" },
-  { id: "CP-53", fuente: "fabrizio-09dic", en: ["pie30"], texto: "¿Cuál deja más al mes?", lee: PREG("¿Cuál deja más al mes?"), espera: { accion: "cmp", cmp: "flujo", si: [{ re: /\$\d/ }], no: [{ re: /—|No tengo lo que queda/, por: "«al mes» sin cifra con pie 30 %" }] } },
+  { id: "CP-53", fuente: "fabrizio-09dic", en: ["pie30"], texto: "¿Cuál deja más al mes?", lee: PREG("¿Cuál deja más al mes?"), espera: { accion: "cmp", cmp: "flujo", si: [{ re: /\$\d/ }, { re: /^En el que pones menos al mes es el de Metro Ñuble/, por: "no dice «En el que pones menos al mes es…»" }], no: [NO_DEJA, { re: /—|No tengo lo que queda/, por: "«al mes» sin cifra con pie 30 %" }] } },
+  // ── Tanda 2 (10-dic-2026, pedido de Fabrizio) ──
+  // Punto 3: divididos, de dos y de tres, y en renta corta con su línea del ingreso por zona.
+  { id: "CP-60", fuente: "pedido-fabrizio", en: ["div2"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [DIVIDIDOS, { re: /el de Metro Ñuble conviene al precio publicado/, por: "no dice en qué gana el de Metro Ñuble" }, { re: /el de Metro Irarr[aá]zaval rinde más \(6,1 % contra 5,5 %\)/, por: "no dice que el de Metro Irarrázaval rinde más, con las cifras" }, { re: /pones menos al mes \(\$90\.000 contra \$150\.000\)/, por: "no dice que en el de Metro Irarrázaval pones menos, con las cifras" }], no: [NO_FUERZA, NO_DICE_COMPRAR] } },
+  { id: "CP-61", fuente: "variante", variante_de: "CP-60", en: ["div2"], texto: "cual es mejor para invertir", lee: PREG("cual es mejor para invertir"), espera: { accion: "cmp", cmp: "conviene", si: [DIVIDIDOS], no: [NO_FUERZA, NO_DICE_COMPRAR] } },
+  { id: "CP-62", fuente: "pedido-fabrizio", en: ["div3"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [DIVIDIDOS, { re: /el de Metro Ñuble conviene al precio publicado/, por: "no dice en qué gana el de Metro Ñuble" }, { re: /el de Metro Irarr[aá]zaval rinde más/, por: "no dice que el de Metro Irarrázaval rinde más" }, { re: /el de Metro Santa Isabel[^.;]*pones menos al mes/, por: "no dice que en el de Metro Santa Isabel pones menos" }], no: [NO_FUERZA, NO_DICE_COMPRAR] } },
+  { id: "CP-63", fuente: "variante", variante_de: "CP-62", en: ["div3"], texto: "con cual me quedo de los tres", lee: PREG("con cual me quedo de los tres"), espera: { accion: "cmp", cmp: "conviene", si: [DIVIDIDOS], no: [NO_FUERZA, NO_DICE_COMPRAR] } },
+  { id: "CP-64", fuente: "variante", variante_de: "CP-51", en: ["str"], texto: "cual compro", lee: PREG("cual compro"), espera: { accion: "cmp", cmp: "conviene", si: [DIVIDIDOS, { re: /El ingreso se estima por zona/ }], no: [NO_FUERZA, NO_DICE_COMPRAR] } },
+  // Punto 4: con uno que deja plata, «deja» va; y el que deja menos con pie 30 %.
+  { id: "CP-65", fuente: "pedido-fabrizio", en: ["pos"], texto: "¿Cuál deja más al mes?", lee: PREG("¿Cuál deja más al mes?"), espera: { accion: "cmp", cmp: "flujo", si: [{ re: /^El que más te deja al mes es el de Metro Ñuble/, por: "no dice «El que más te deja al mes es…»" }, { re: /\$25\.000/, por: "no da lo que deja ($25.000)" }, { re: /pones \$180\.000/, por: "no dice que en el otro pones $180.000" }] } },
+  { id: "CP-66", fuente: "pedido-fabrizio", en: ["pie30"], texto: "¿Cuál deja menos al mes?", lee: PREG("¿Cuál deja menos al mes?"), espera: { accion: "cmp", cmp: "flujo_menos", si: [B_NOMBRE, { re: /^En el que pones más al mes es el de Metro Irarr[aá]zaval/, por: "no dice «En el que pones más al mes es…»" }], no: [NO_DEJA] } },
+  // Punto 5: sumar a la comparación abierta; con tres, lo dice; de cero solo si lo pide.
+  { id: "CP-67", fuente: "pedido-fabrizio", en: ["tres"], texto: "Compáralo con otro", lee: { intencion: "pide_ver" }, espera: { accion: "codigo", si: [{ re: /ya (tienes|hay) tres/i, por: "no dice que ya hay tres en la comparación" }], no: [{ re: /Toca (el primer|otro) depto/, por: "pide tocar otro depto con tres ya comparados" }] } },
+  { id: "CP-68", fuente: "pedido-fabrizio", en: ["dos"], texto: "Quiero hacer otra comparación", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_pedir", si: [{ re: /Toca el primer depto/ }] } },
+  { id: "CP-69", fuente: "variante", variante_de: "CP-68", en: ["dos"], texto: "quiero comparar otros deptos, empezar de nuevo", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_pedir", si: [{ re: /Toca el primer depto/ }] } },
+  { id: "CP-70", fuente: "variante", variante_de: "CP-44", en: ["dos"], texto: "agrega otro depto a la comparación", lee: { intencion: "pide_ver" }, espera: { accion: "comparar_sumar", si: [{ re: /Toca otro depto/ }] } },
 ];
