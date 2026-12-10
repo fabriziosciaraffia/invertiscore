@@ -70,8 +70,8 @@ export function frMes(d: D): string | null {
   const q = d.num.queda, a = d.cifras.arriendo, div = d.cifras.dividendo, g = d.cifras.gastos;
   if (q == null || !a || !div || !g) return null;
   return q >= 0
-    ? `Te quedan ${pesosInforme(q)} al mes: el arriendo de ${a} paga el dividendo de ${div} y ${g.total} de gastos.`
-    : `Pones ${pesosInforme(q)} al mes de tu bolsillo: el arriendo de ${a} no alcanza para el dividendo de ${div} más ${g.total} de gastos.`;
+    ? `Te quedan ${pesosInforme(q)} al mes: el arriendo de ${a} paga el dividendo de ${div}${g.cuotaPie ? `, la cuota del pie de ${g.cuotaPie}` : ""} y ${g.total} de gastos.`
+    : `Pones ${pesosInforme(q)} al mes de tu bolsillo: el arriendo de ${a} no alcanza para el dividendo de ${div}${g.cuotaPie ? `, la cuota del pie de ${g.cuotaPie}` : ""} más ${g.total} de gastos.`;
 }
 export function frRinde(d: D): string | null {
   if (!d.cifras.rinde) return null;
@@ -85,9 +85,12 @@ const conArticulo = (k: string) => ARTICULO[k] ?? k;
 export function frGastos(d: D): string | null {
   const g = d.cifras.gastos;
   if (!g || !g.filas.length) return null;
-  const [a, b] = g.filas;
-  const pesa = b ? `Lo que más pesa son ${conArticulo(a.k)} (${a.v}) y ${conArticulo(b.k)} (${b.v}).` : `Lo que más pesa es ${conArticulo(a.k)} (${a.v}).`;
-  return `Aparte del dividendo son ${g.total} al mes. ${pesa}`;
+  // Tanda 5, decisión 1: el total es lo del depto (con la vacancia); el dividendo y la cuota del pie son financiamiento y van aparte,
+  // nombrados. El informe no tiene una fila de total: Franco dice de qué se compone, de lo que más pesa a lo que menos.
+  const partes = g.filas.map((r) => `${conArticulo(r.k)} (${r.v})`);
+  const lista = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}` : partes[0];
+  const aparte = g.cuotaPie ? `Aparte del dividendo y de la cuota del pie (${g.cuotaPie}), son` : "Aparte del dividendo, son";
+  return `${aparte} ${g.total} al mes: ${lista}.`;
 }
 export function frPartir(d: D): string | null {
   const p = d.cifras.partir;

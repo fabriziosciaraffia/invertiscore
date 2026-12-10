@@ -1,65 +1,11 @@
 {
- "commit": "4f68512d",
+ "commit": "3fbd8f10",
  "rojos": {
-  "MG-81": [
-   "falta_lo_esperado",
-   "guion_intercalado"
-  ],
-  "MG-82": [
-   "falta_lo_esperado"
-  ],
-  "MG-83": [
-   "falta_lo_esperado"
-  ],
-  "MG-84": [
-   "falta_lo_esperado",
-   "no_entiende"
-  ],
-  "MG-85": [
-   "falta_lo_esperado"
-  ],
-  "MG-86": [
-   "falta_lo_esperado"
-  ],
-  "MG-87": [
-   "falta_lo_esperado",
-   "no_entiende"
-  ],
-  "MG-88": [
-   "falta_lo_esperado"
-  ],
-  "MG-89": [
-   "falta_lo_esperado"
-  ],
-  "MG-91": [
-   "falta_lo_esperado"
-  ],
   "PC-47": [
    "sobra"
   ],
   "PC-48": [
    "sobra"
-  ],
-  "DD-07a": [
-   "cifra_distinta"
-  ],
-  "DD-07b": [
-   "cifra_distinta"
-  ],
-  "DD-07c": [
-   "cifra_distinta"
-  ],
-  "DD-07d": [
-   "cifra_distinta",
-   "falta_lo_esperado"
-  ],
-  "DD-23a": [
-   "boton",
-   "falta_lo_esperado"
-  ],
-  "DD-23b": [
-   "boton",
-   "falta_lo_esperado"
   ]
  }
 }

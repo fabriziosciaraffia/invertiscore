@@ -64,10 +64,11 @@ export interface DeptoAbierto {
     /** «5,6%» (informe) o «5,6 %» (Mis deptos): el cap rate bruto. Franco lo dice «Rinde X % al año, antes de gastos». */
     rinde: string | null;
     partir: { total: string; pie: string; gastosCompra: string; puestaAPunto: string | null } | null;
-    gastos: { total: string; filas: GastoMes[] } | null;
+    /** Los gastos del depto (con la vacancia) y, aparte, la cuota del crédito del pie: es financiamiento, como el dividendo (tanda 5). */
+    gastos: { total: string; filas: GastoMes[]; cuotaPie: string | null } | null;
   };
   /** Los números crudos (para la comparación con la pantalla). */
-  num: { arriendo: number | null; dividendo: number | null; queda: number | null; rindePct: number | null; partir: number | null; gastosTotal: number | null };
+  num: { arriendo: number | null; dividendo: number | null; queda: number | null; rindePct: number | null; partir: number | null; gastosTotal: number | null; cuotaPie?: number | null };
   /** Lo que más pesa a favor y en contra, de los hallazgos del motor, ya en frase («lo que rinde: 5,6 % al año…»). */
   aFavor: string | null;
   enContra: string | null;
@@ -182,7 +183,8 @@ export function desgloseDelInforme(results: Pick<FullAnalysisResult, "metrics">,
   });
 }
 
-/** Las filas de gastos de «Tu flujo mensual», sin la cuota del crédito (esa es el dividendo): las mayores a 0, de mayor a menor. */
+/** Las filas de gastos de «Tu flujo mensual», sin la cuota del crédito (esa es el dividendo) ni la del crédito del pie (financiamiento,
+ *  tanda 5: va aparte y nombrada): las mayores a 0, de mayor a menor. */
 export function gastosDelInforme(d: ReturnType<typeof calcFlujoDesglose>): GastoMes[] {
   return [
     { k: "gastos comunes", n: d.ggccVacancia },
@@ -192,7 +194,6 @@ export function gastosDelInforme(d: ReturnType<typeof calcFlujoDesglose>): Gasto
     { k: "la comisión por arrendarlo", n: d.corretajeProrrata },
     { k: "el cambio de arrendatario", n: d.recambio },
     { k: "gestión del arriendo", n: d.administracion },
-    { k: "cuota del crédito del pie", n: d.cuotaCreditoPie ?? 0 },
   ].filter((r) => r.n > 0).sort((a, b) => b.n - a.n).map((r) => ({ ...r, v: pesosInforme(r.n) }));
 }
 
@@ -277,6 +278,7 @@ function delMotor(results: FullAnalysisResult, input: AnalisisInput) {
   const d = desgloseDelInforme(results, input);
   const filas = gastosDelInforme(d);
   const total = filas.reduce((s, r) => s + r.n, 0);
+  const cuotaPie = d.cuotaCreditoPie ?? 0;
   const vac = Number(input.vacanciaMeses);
   const supuestos: SupuestosDepto = {
     gastosComunes: fin(m?.gastos) ? m.gastos : null, gastosComunesVacancia: d.ggccVacancia,
@@ -285,7 +287,7 @@ function delMotor(results: FullAnalysisResult, input: AnalisisInput) {
     corretaje: d.corretajeProrrata, recambio: d.recambio,
     administracionPct: input.usaAdministrador ? Number(input.comisionAdministrador ?? 7) : null, administracion: d.administracion,
   };
-  return { m, d, filas, total, partir: partirDe(m), supuestos };
+  return { m, d, filas, total, cuotaPie, partir: partirDe(m), supuestos };
 }
 
 /** EL DEPTO DESDE EL INFORME (pantalla A). */
@@ -293,7 +295,7 @@ export function deptoDelInforme(x: {
   analisisId: string; avisoId: string | null; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string;
   loQueVe: readonly string[]; firmado: boolean; invertir: string | null; conCalle?: boolean;
 }): DeptoAbierto {
-  const { m, d, filas, total, partir, supuestos } = delMotor(x.results, x.input);
+  const { m, d, filas, total, cuotaPie, partir, supuestos } = delMotor(x.results, x.input);
   const h = frasesDeHallazgos(m, (n) => pctInforme(n).replace(/%$/, " %"));
   const queda = fin(m?.flujoNetoMensual) ? m.flujoNetoMensual : null;
   const score = fin(x.results.score) ? Math.round(x.results.score) : null;
@@ -307,9 +309,9 @@ export function deptoDelInforme(x: {
       queda: queda != null ? conSignoInforme(queda) : null, quedaNeg: (queda ?? 0) < 0,
       rinde: fin(m?.rentabilidadBruta) ? pctInforme(m.rentabilidadBruta) : null,
       partir: partir ? { total: partir.total, pie: partir.pie, gastosCompra: partir.gastosCompra, puestaAPunto: partir.puestaAPunto } : null,
-      gastos: filas.length ? { total: pesosInforme(total), filas } : null,
+      gastos: filas.length ? { total: pesosInforme(total), filas, cuotaPie: cuotaPie > 0 ? pesosInforme(cuotaPie) : null } : null,
     },
-    num: { arriendo: m?.ingresoMensual ?? null, dividendo: d.dividendo > 0 ? d.dividendo : null, queda, rindePct: m?.rentabilidadBruta ?? null, partir: partir?.n ?? null, gastosTotal: filas.length ? total : null },
+    num: { arriendo: m?.ingresoMensual ?? null, dividendo: d.dividendo > 0 ? d.dividendo : null, queda, rindePct: m?.rentabilidadBruta ?? null, partir: partir?.n ?? null, gastosTotal: filas.length ? total : null, cuotaPie },
     aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], firmado: x.firmado, invertir: x.firmado ? null : x.invertir,
     expl: explDelMotor(x.results, x.input), supuestos,
   };
@@ -345,9 +347,9 @@ export function deptoDeMisDeptos(x: {
       queda: c.flujoCLP != null ? conSignoInforme(c.flujoCLP) : null, quedaNeg: (c.flujoCLP ?? 0) < 0,
       rinde: c.capRatePct != null ? pctCifra(c.capRatePct) : null,
       partir: mo?.partir ? { total: mo.partir.total, pie: mo.partir.pie, gastosCompra: mo.partir.gastosCompra, puestaAPunto: mo.partir.puestaAPunto } : null,
-      gastos: mo && mo.filas.length ? { total: pesosInforme(mo.total), filas: mo.filas } : null,
+      gastos: mo && mo.filas.length ? { total: pesosInforme(mo.total), filas: mo.filas, cuotaPie: mo.cuotaPie > 0 ? pesosInforme(mo.cuotaPie) : null } : null,
     },
-    num: { arriendo: c.arriendoCLP, dividendo: mo && mo.d.dividendo > 0 ? mo.d.dividendo : null, queda: c.flujoCLP, rindePct: c.capRatePct, partir: mo?.partir?.n ?? null, gastosTotal: mo && mo.filas.length ? mo.total : null },
+    num: { arriendo: c.arriendoCLP, dividendo: mo && mo.d.dividendo > 0 ? mo.d.dividendo : null, queda: c.flujoCLP, rindePct: c.capRatePct, partir: mo?.partir?.n ?? null, gastosTotal: mo && mo.filas.length ? mo.total : null, cuotaPie: mo?.cuotaPie ?? null },
     aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], firmado: true, invertir: null, fuente: x.motor ? "datos_fijos" : "ficha",
     expl: x.motor ? explDelMotor(x.motor.results, x.motor.input) : null, supuestos: mo?.supuestos ?? null,
   };

@@ -30,7 +30,7 @@ import { pideDecidir } from "./prompt-duda-depto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
 import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras, frSupuesto, supuestoNombrado } from "./explicar";
 import { fraseRetomarDepto, type RecuerdoDepto } from "@/lib/franco-conversa/memoria/recuerdo";
-import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
+import { aplicarPedido, casoRaro, piePctActual, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
 
 /** A4 (06-dic-2026): lo que sí puede decir, junto a una frase que no responde (nunca queda sola). */
 export const PUEDO_DECIR = "Sí puedo decirte cuánto te queda al mes, qué gastos tiene o cuál es su mayor riesgo.";
@@ -401,7 +401,10 @@ function simular(e: EstadoConversacion, d: DeptoAbierto, ctx: CtxDepto, pedidos:
   if (!reales.length) {
     // «¿Y si pongo más pie?» sin cifra: el pie de hoy y el campo guiado del pie (en pesos o en UF).
     e.deptoPide = { clave: d.clave, dato: "sim_pie" };
-    return { texto: SIM_COPY.pidePie(pieDeHoy(s, m)), campo: "pie" };
+    // Dos botones sobre el pie de hoy (25 % y 30 % con el 20 % habitual); el campo sigue abierto para escribir otro.
+    const hoy = piePctActual(s?.cambios ?? {}, m);
+    const opciones = [25, 30, 35, 40, 50].filter((p) => p > hoy + 0.5).slice(0, 2).map((p) => ({ id: `sim_pie_${p}`, texto: `${p} %` }));
+    return { texto: SIM_COPY.pidePie(pieDeHoy(s, m)), campo: "pie", opciones };
   }
   // Con un acuerdo, el precio ya no está abierto (archivo › «Hay una oferta presentada o un acuerdo»): no se simula como si siguiera.
   if (reales.some((p) => p.k === "precio") && situacionDe(d).cambios.includes("acuerdo")) return { texto: SITUACION_COPY.acuerdoPrecio, sugsTrasSim: false };
@@ -631,6 +634,7 @@ function decidirEnDeptoBase(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): 
     }
     if (ev.id === "sim_guardar_no") { if (e.simDepto) e.simDepto = { ...e.simDepto, ofrecido: [] }; return conTurno({ texto: SIM_COPY.noGuardado, sugsTrasSim: true }); }
     if (ev.id === "sim_prop" && e.simDepto?.clave === d.clave && e.simDepto.propuesta) return conTurno(simular(e, d, ctx, [e.simDepto.propuesta]));
+    { const mp = /^sim_pie_(\d+)$/.exec(ev.id); if (mp) { e.deptoPide = null; return conTurno(simular(e, d, ctx, [{ k: "pie", modo: "total", valor: Number(mp[1]), forma: "pct" }])); } }
     // A1 (parte 4): un botón de «¿Con cuál?» (la ruta ya abrió ese depto, verificado) o «Otro» (pide la comuna o el precio).
     if (ev.id === OPC_CMP_OTRO && e.deptoCmp?.clave === d.clave) {
       e.deptoCmp = { ...e.deptoCmp, pideOtro: true };

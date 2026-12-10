@@ -66,7 +66,7 @@ export interface EsperaDepto {
 export type CasoDepto = Caso & { esperaDepto: EsperaDepto; en?: PantallaDepto[]; grupo: "gasto" | "supuesto" | "resultado" };
 
 const NO_ARRIENDO = { re: (x: LoQueMuestra) => new RegExp(`^El informe estima ${pesos(x.arriendo).replace(/[.$]/g, "\\$&")}`), por: "contesta el arriendo (otra pregunta)" };
-const NO_TOTAL = { re: /^Aparte del dividendo son/, por: "contesta el total de gastos, no el que pidió" };
+const NO_TOTAL = { re: /^Aparte del dividendo/, por: "contesta el total de gastos, no el que pidió" };
 const C = (id: string, grupo: CasoDepto["grupo"], texto: string, esperaDepto: EsperaDepto, extra: Partial<CasoDepto> = {}): CasoDepto =>
   ({ id, fuente: id.endsWith("a") ? "preview-claude-t4" : "nuevo", texto, espera: { accion: "codigo" }, esperaDepto, grupo, ...extra } as CasoDepto);
 

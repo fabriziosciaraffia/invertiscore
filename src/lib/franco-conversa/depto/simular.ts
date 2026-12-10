@@ -113,7 +113,8 @@ export const SIM_COPY = {
   arriendoSinComparables: (base: string) => `No tengo suficientes arriendos de deptos parecidos cerca para decir cuánto se paga en la zona. El informe estima ${base} para este.`,
   tasaFuera: (pedida: string, hoy: string) => `Una tasa de ${pedida} está fuera de lo que dan los bancos. El informe usa ${hoy}.`,
   arriendoDepto: (base: string) => `Lo estimo en ${base} con deptos parecidos.`,
-  pidePie: (pie: string) => `Hoy el pie es ${pie}. ¿Cuánto pie quieres probar en total?`,
+  // Tanda 5, decisión 6: sin monto, dos botones (25 % y 30 %) y la persona puede escribir otro.
+  pidePie: (pie: string) => `Hoy el pie es ${pie}. ¿Lo pruebo con uno de estos o con otro monto que escribas?`,
   sinMotor: "Para este depto todavía no puedo simular: me faltan sus datos fijos.",
   volverOriginal: "Vuelve al original",
   /** Lo pedido (o lo propuesto) es lo que ya se ve: no hay tarjeta vacía ni botón que no cambia nada. */
@@ -197,7 +198,7 @@ export function leerPedidos(texto: string): PedidoSim[] {
 export interface CasoRaro { texto: string; propuesta: PedidoSim | null; boton: string | null }
 
 const precioDe = (c: CambiosSim, m: MotorSim) => c.precio?.uf ?? m.input.precio;
-const piePctActual = (c: CambiosSim, m: MotorSim) => {
+export const piePctActual = (c: CambiosSim, m: MotorSim) => {
   const precio = precioDe(c, m);
   if (!c.pie) return m.input.piePct;
   return c.pie.forma === "pct" ? c.pie.pct : (c.pie.uf / precio) * 100;

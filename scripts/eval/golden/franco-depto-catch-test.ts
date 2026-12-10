@@ -148,7 +148,12 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const tg = turno(e, d, "¿Qué gastos tiene?"); e = tg.e; todos.push(tg.texto);
       // Los gastos en palabras fáciles (parte 2b): nada de vacancia, corretaje ni recambio.
       if (/vacanc|corretaje|recambio/i.test(tg.texto)) F(`1 · [${s.key}] los gastos dicen una palabra de planilla («${tg.texto}»)`);
-      if (!d.cifras.gastos || !tg.texto.startsWith(`Aparte del dividendo son ${d.cifras.gastos.total} al mes. Lo que más pesa`) || !tg.texto.includes(`(${d.cifras.gastos.filas[0].v})`) || / son (mantención|contribuciones|gastos comunes) /.test(tg.texto)) F(`1 · [${s.key}] los gastos no dicen el total y lo que más pesa («${tg.texto}»)`);
+      // ACTA (tanda 5, decisión 1 de Fabrizio, 10-dic-2026): antes fijaba «Aparte del dividendo son $T al mes. Lo que más pesa…» con las dos
+      // filas mayores. Ahora el informe no tiene fila de total, así que Franco dice de qué se compone: el total del depto y CADA fila con su
+      // cifra; la cuota del pie (financiamiento) va aparte y nombrada. La regla que queda: el total y todas las filas, nunca un total suelto.
+      const gg = d.cifras.gastos;
+      const aparte = gg?.cuotaPie ? `Aparte del dividendo y de la cuota del pie (${gg.cuotaPie}), son ${gg.total} al mes: ` : `Aparte del dividendo, son ${gg?.total} al mes: `;
+      if (!gg || !tg.texto.startsWith(aparte) || gg.filas.some((f) => !tg.texto.includes(`(${f.v})`)) || / son (mantención|contribuciones|gastos comunes) /.test(tg.texto)) F(`1 · [${s.key}] los gastos no dicen el total y de qué se compone («${tg.texto}»)`);
       const tr = turno(e, d, "¿Cuál es el mayor riesgo?"); e = tr.e; todos.push(tr.texto);
       // EL RIESGO POR CASO (umbral del riesgo menor, explicar.ts): pone plata al mes, o el precio pasa en más de 10 % la mediana de su comuna;
       // si ninguno, «No veo un riesgo grande». Calculado aquí desde el motor.
@@ -310,7 +315,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const cs = r.metrics.capitalCashOnCash!;
       if (Math.round(d.num.partir!) !== Math.round(cs.pieCLP + cs.gastosCompraCLP + Math.max(0, cs.capexCLP))) F(`3 · [${s.key}] lo de partir no suma lo del modal`);
       // La cuota y los gastos cierran con lo que queda (lo que dibuja la fila «Te queda»).
-      if (Math.abs(d.num.arriendo! - d.num.dividendo! - d.num.gastosTotal! - d.num.queda!) > 2) F(`3 · [${s.key}] arriendo − dividendo − gastos ≠ lo que queda (${d.num.arriendo} − ${d.num.dividendo} − ${d.num.gastosTotal} ≠ ${d.num.queda})`);
+      // La cuota del pie va aparte del total de gastos (tanda 5): la identidad la resta por separado.
+      if (Math.abs(d.num.arriendo! - d.num.dividendo! - d.num.gastosTotal! - (d.num.cuotaPie ?? 0) - d.num.queda!) > 2) F(`3 · [${s.key}] arriendo − dividendo − gastos ≠ lo que queda (${d.num.arriendo} − ${d.num.dividendo} − ${d.num.gastosTotal} ≠ ${d.num.queda})`);
     }
     // Los argumentos de «Tu flujo mensual», leídos del informe: los mismos que usa Franco.
     const cap = leer("src/components/analysis/CapitulosInversion.tsx");
