@@ -122,6 +122,8 @@ export interface EstadoConversacion {
   simDepto?: SimDeptoEstado | null;
   /** El monto que Franco pidió en el depto con el campo guiado: la renta o el pie para «¿Me alcanza?», o el pie para simular. */
   deptoPide?: { clave: string; dato: "renta" | "pie" | "sim_pie" } | null;
+  /** Tanda 5: el turno en que Franco preguntó «Te mostré tres. ¿De cuál te cuento?». A la segunda no se repite. */
+  cualEn?: number;
   /** PARTE 4 (07-dic-2026, A1): los botones de «¿Con cuál?» que mostró en el depto `clave` (las claves de los otros, en orden: el botón
    *  `dep_cmp_<i>` es `otros[i]`), y si la persona tocó «Otro» (lo siguiente que escriba es la comuna o el precio). */
   deptoCmp?: { clave: string; otros: string[]; pideOtro?: boolean } | null;

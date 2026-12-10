@@ -1914,6 +1914,18 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   // «¿Cuál me recomiendas?» ya no es una píldora (06-dic-2026): es una sugerencia, y solo sale si Franco tiene a quién recomendar. Lo fija el
   // tier FRANCO-BASE (§25).
   // Lo que dijo la persona no queda sin respuesta: si todo lo que había era una propuesta ya hecha, una pregunta corta con sus botones.
+  // «TE MOSTRÉ TRES. ¿DE CUÁL TE CUENTO?» NO SE REPITE (tanda 5, simulado «experto»: pidió el cap rate neto y el arriendo de los 3, insistió
+  // «dame los 3 de una vez» y Franco repitió la pregunta hasta que se fue). Si la persona pide los tres, o Franco ya lo preguntó el turno
+  // anterior, la pregunta va a la duda (con sus 3 en contexto) en vez de volver a preguntar de cuál.
+  if (ev.tipo === "dice" && b.partes.some((x) => x.p === "tres_cual")) {
+    const losTres = /\b(los (3|tres)|cada uno|de una vez|todos|uno x uno|uno por uno)\b/.test(normal(ev.texto));
+    if (losTres || e0.cualEn === e0.turno) {
+      b.partes = b.partes.filter((x) => x.p !== "tres_cual");
+      b.opciones = b.opciones.filter((o) => !o.id.startsWith("tres:hablar:"));
+      if (!b.partes.some((x) => x.p === "duda")) b.partes.push({ p: "duda", pregunta: ev.texto.trim(), sobre: null });
+      delete e.cualEn;
+    } else e.cualEn = e.turno;
+  }
   // UNA PREGUNTA NUNCA QUEDA SIN RESPUESTA ESCRITA (tanda 4, punto A1): si los filtros de no repetir dejaron el turno sin texto (un depto ya
   // propuesto se vuelve a pedir), la pregunta va a la duda y no se abre ninguna tarjeta en silencio.
   if (ev.tipo === "dice" && b.partes.length === 0 && ES_PREGUNTA.test(normal(ev.texto))) {
