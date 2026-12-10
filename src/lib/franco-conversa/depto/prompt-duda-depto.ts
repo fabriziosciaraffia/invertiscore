@@ -8,6 +8,7 @@
 // si no sabe, lo dice y ofrece lo que sí puede; nada de asesoría de inversión; no predice tasas ni precios, trabaja con lo que el informe
 // ya calcula. Invertir con Franco no lo nombra el modelo: lo ofrece el código, una vez por depto. Puro.
 // ─────────────────────────────────────────────────────────────────────────────
+import { frSupuesto } from "./explicar";
 import { controlesDuda, MAX_PALABRAS_DUDA } from "@/lib/franco-conversa/base/prompt-duda";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { exigirVerificado, type DeptoVerificado } from "./verificado";
@@ -91,7 +92,10 @@ function bloqueDepto(rotulo: string, d: DeptoVerificado, s: SensibilidadDepto | 
   if (c.partir) l.push(`- Para partir: ${c.partir.total} (pie ${c.partir.pie}, gastos de compra ${c.partir.gastosCompra}${c.partir.puestaAPunto ? `, puesta a punto ${c.partir.puestaAPunto}` : ""}).`);
   if (d.aFavor) l.push(`- Lo que más pesa a favor: ${d.aFavor}.`);
   if (d.enContra) l.push(`- Lo que más pesa en contra: ${d.enContra}.`);
-  l.push("- El cálculo supone el depto vacío un 5 % del año, unos 18 días, con sus gastos comunes; ese supuesto es fijo.");
+  // Tanda 4 (B): los supuestos con las cifras del informe (las mismas frases que dice el código, explicar.ts › frSupuesto); sin ellos, el de antes.
+  const sup = d.supuestos ? (["vacancia", "gastos_comunes", "contribuciones", "administracion", "seguros", "alza_arriendo", "plusvalia"] as const).map((k) => frSupuesto(d, k)).filter((x): x is string => !!x) : [];
+  if (sup.length) for (const x of sup) l.push(`- ${x}`);
+  else l.push("- El cálculo supone el depto vacío un 5 % del año, unos 18 días, con sus gastos comunes; ese supuesto es fijo.");
   if (s) {
     l.push(`- El crédito: tasa ${s.tasaHoy}, a ${s.plazo}, con pie de ${s.pie}.`);
     if (s.dividendoMas1) l.push(`- Si la tasa fuera ${s.tasaMas1} (un punto más), el dividendo sería ${s.dividendoMas1}${s.quedaMas1 ? ` y lo del mes quedaría en ${s.quedaMas1}` : ""}.`);

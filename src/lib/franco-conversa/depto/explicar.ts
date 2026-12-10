@@ -19,6 +19,8 @@ import { pesosInforme, type DeptoAbierto } from "./depto-abierto";
 import { OFERTAR_COPY } from "./ofertar";
 import { nombreVeredicto as nombreDelArchivo } from "./nombre-veredicto";
 import { esVeredicto } from "@/lib/veredicto-etiqueta";
+import { ARRIENDO_REAL } from "@/lib/analysis";
+import { PLUSVALIA_PROYECCION_ANUAL } from "@/lib/plusvalia-proyeccion";
 
 /** El umbral del riesgo menor (ver arriba). */
 export const RIESGO_MENOR = { sobreprecioPct: SOBREPRECIO_GATE_UMBRAL_PCT, quedaMinima: 0 } as const;
@@ -92,6 +94,70 @@ export function frPartir(d: D): string | null {
   if (!p) return null;
   const pie = d.expl?.pieUF != null ? `UF ${miles(d.expl.pieUF)}` : p.pie;
   return p.puestaAPunto ? `${p.total}: el pie de ${pie}, los gastos de la compra y la puesta a punto.` : `${p.total}: el pie de ${pie} más los gastos de la compra.`;
+}
+
+// ── CADA GASTO Y CADA SUPUESTO, POR SU NOMBRE (tanda 4, B; regla de Fabrizio) ──────────────────────────────────────────────────────
+// «Todo lo que el informe muestra o usa para calcular, Franco lo responde con la misma cifra y desde la misma fuente»: las filas de «Tu
+// flujo mensual», sus subtítulos y el modal «Ver cómo se calcula» (DeptoAbierto.supuestos, del mismo motor). Lo que el motor no considera,
+// Franco lo dice así: «El cálculo no incluye…». Antes: «¿cuánto consideras de administración del arriendo?» contestaba el arriendo
+// ($977.000) y «¿cuánto consideras de gastos comunes?», el total de gastos.
+export type SupuestoNombrado = "gastos_comunes" | "contribuciones" | "mantencion" | "administracion" | "seguros" | "vacancia" | "corretaje" | "recambio" | "tasa" | "alza_arriendo" | "plusvalia";
+/** ¿Pregunta por UN gasto o supuesto por su nombre? `t` es la frase normalizada con espacios a los lados. */
+export function supuestoNombrado(t: string): SupuestoNombrado | null {
+  if (/ seguros? | desgravamen | incendio /.test(t)) return "seguros";
+  if (/ administra\w*| gestion (del|de) arriendo | gestion del depto | (quien|que) lo administra /.test(t)) return "administracion";
+  if (/ (gastos? comun\w*|ggcc|gc) /.test(t)) return "gastos_comunes";
+  if (/ contribucion\w* /.test(t)) return "contribuciones";
+  if (/ mantenci\w*| mantener | reparacion\w* /.test(t)) return "mantencion";
+  if (/ vacanc\w*| (meses?|dias?) (vacio|vacia|desocupad\w*|sin arrendar|sin arrendatario)| vacio al ano | desocupad\w* /.test(t)) return "vacancia";
+  if (/ corretaje | corredor | comision (por|para|de) arrendar\w*| conseguir arrendatario /.test(t)) return "corretaje";
+  if (/ recambio | cambio de arrendatario | pintura | limpieza /.test(t)) return "recambio";
+  if (/ (que|cual|cuanta|con que) tasa | la tasa | tasa de interes | interes del credito /.test(t) && !/ (otra|si|baja|bajan|sube|suben|subiera|bajara)( la| las)? tasas? /.test(t)) return "tasa";
+  if (/ (alza|sube|subir|reajust\w*|aumenta\w*|crece\w*) (del |el |de )?arriendo| arriendo (sube|subira|se reajusta|crece|aumenta)/.test(t)) return "alza_arriendo";
+  if (/ plusvalia | (sube|subira|sube de|gana) (de )?valor | valoriza\w* | cuanto (sube|vale) (el depto )?(en|a) (10|diez) /.test(t)) return "plusvalia";
+  return null;
+}
+/** Como la pantalla (pct1 del informe: toFixed(1)), sin el «,0» y con el espacio de Franco. */
+const pctCalc = (n: number) => `${n.toFixed(1).replace(".", ",").replace(/,0$/, "")} %`;
+const mesesTxt = (n: number) => `${n.toString().replace(".", ",")} ${n === 1 ? "mes" : "meses"}`;
+export const SUPUESTO_COPY = {
+  ggcc: (completos: string | null, vac: string) => completos
+    ? `Los gastos comunes son ${completos} al mes. Los paga el arrendatario, así que el cálculo te carga solo los meses que queda vacío: ${vac} al mes.`
+    : `El cálculo te carga ${vac} al mes de gastos comunes: los de los meses que queda vacío; el resto lo paga el arrendatario.`,
+  contribuciones: (trim: string, mes: string) => `Las contribuciones son ${trim} al trimestre; en el cálculo, ${mes} al mes.`,
+  sinContribuciones: "El cálculo no le pone contribuciones a este depto.",
+  mantencion: (v: string) => `El cálculo aparta ${v} al mes para mantención y reparaciones.`,
+  administracion: (v: string, pct: number) => `El cálculo considera ${v} al mes de gestión del arriendo: ${pctCalc(pct)} del arriendo, los meses que está arrendado.`,
+  sinAdministracion: (corretaje: string | null) => `El cálculo no incluye la administración del arriendo: supone que lo administras tú.${corretaje ? ` Sí incluye el corretaje para conseguir arrendatario: ${corretaje} al mes, prorrateado.` : ""}`,
+  seguros: "El cálculo no incluye los seguros del crédito (desgravamen e incendio): el dividendo es solo capital e interés.",
+  vacancia: (meses: string, v: string, pct: string) => `El cálculo supone ${meses} vacío al año, el ${pct} del año: son ${v} al mes menos de arriendo, prorrateado.`,
+  corretaje: (v: string) => `El cálculo considera medio mes de arriendo cada 2 años para el corretaje, la comisión por conseguir arrendatario: ${v} al mes.`,
+  recambio: (v: string) => `El cálculo considera medio mes de arriendo cada 2 años para el cambio de arrendatario (pintura, limpieza y arreglos menores): ${v} al mes.`,
+  tasa: (t: string, pie: string, plazo: number) => `La tasa es ${t}, con ${pie} de pie a ${plazo} años.`,
+  alzaArriendo: () => `El cálculo sube el arriendo ${pctCalc(ARRIENDO_REAL * 100)} al año por sobre la inflación; los gastos y el dividendo quedan fijos en UF.`,
+  plusvalia: (comuna: string | null) => `Para los próximos años el informe supone que sube ${pctCalc(PLUSVALIA_PROYECCION_ANUAL * 100)} al año, igual para todas las comunas${comuna ? `; ${comuna}` : ""}.`,
+} as const;
+/** La respuesta a un gasto o supuesto por su nombre. null = no está en los datos de esta pantalla (Mis deptos sin motor). */
+export function frSupuesto(d: Pick<DeptoAbierto, "supuestos" | "expl">, k: SupuestoNombrado): string | null {
+  const s = d.supuestos;
+  if (k === "seguros") return SUPUESTO_COPY.seguros;
+  if (k === "alza_arriendo") return SUPUESTO_COPY.alzaArriendo();
+  if (k === "plusvalia") {
+    const p = d.expl?.plusvalia;
+    return SUPUESTO_COPY.plusvalia(p ? `en ${d.expl?.comuna ?? "la comuna"} viene subiendo ${pctCalc(p.comunaPct)} al año` : null);
+  }
+  if (k === "tasa") { const c = d.expl?.credito; return c ? SUPUESTO_COPY.tasa(pctCalc(c.tasaPct), pctEntero(c.piePct), c.plazo) : null; }
+  if (!s) return null;
+  switch (k) {
+    case "gastos_comunes": return SUPUESTO_COPY.ggcc(s.gastosComunes != null && s.gastosComunes > 0 ? pesosInforme(s.gastosComunes) : null, pesosInforme(s.gastosComunesVacancia));
+    case "contribuciones": return s.contribucionesMes > 0 && s.contribucionesTrimestre != null ? SUPUESTO_COPY.contribuciones(pesosInforme(s.contribucionesTrimestre), pesosInforme(s.contribucionesMes)) : SUPUESTO_COPY.sinContribuciones;
+    case "mantencion": return SUPUESTO_COPY.mantencion(pesosInforme(s.mantencion));
+    case "administracion": return s.administracionPct != null && s.administracion > 0 ? SUPUESTO_COPY.administracion(pesosInforme(s.administracion), s.administracionPct) : SUPUESTO_COPY.sinAdministracion(s.corretaje > 0 ? pesosInforme(s.corretaje) : null);
+    case "vacancia": return s.vacanciaMeses != null ? SUPUESTO_COPY.vacancia(mesesTxt(s.vacanciaMeses), pesosInforme(s.vacancia), pctCalc((s.vacanciaMeses / 12) * 100)) : null;
+    case "corretaje": return SUPUESTO_COPY.corretaje(pesosInforme(s.corretaje));
+    case "recambio": return SUPUESTO_COPY.recambio(pesosInforme(s.recambio));
+  }
+  return null;
 }
 
 // ── EL PORQUÉ ───────────────────────────────────────────────────────────────

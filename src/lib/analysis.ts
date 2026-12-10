@@ -86,7 +86,8 @@ const INFLACION_UF = INFLACION_PROYECCION_ANUAL; // UF tracks inflation ~3%/yr �
 // La proyección va en PESOS DE HOY (29-sep-2026, plusvalia-proyeccion.ts): cada término crece solo
 // lo que supera a la inflación. El arriendo 3,5% nominal es ≈0,49% real; gastos 3% nominal, 0% real;
 // la cuota, fija en UF, 0% real.
-const ARRIENDO_REAL = crecimientoReal(ARRIENDO_INFLACION);
+/** Lo que el arriendo sube por sobre la inflación cada año (≈0,5 %). Exportado para que Franco lo diga con la misma cifra (tanda 4, B). */
+export const ARRIENDO_REAL = crecimientoReal(ARRIENDO_INFLACION);
 const GGCC_REAL = crecimientoReal(GGCC_INFLACION);
 const DIVIDENDO_REAL = crecimientoReal(INFLACION_UF);
 const COMISION_VENTA = 0.02;

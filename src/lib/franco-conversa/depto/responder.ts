@@ -28,7 +28,7 @@ import { CMP_COPY, nombraOtro, nombreDelDepto, pideJuicio, pideVerParecidos, ref
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
-import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras } from "./explicar";
+import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras, frSupuesto, supuestoNombrado } from "./explicar";
 import { fraseRetomarDepto, type RecuerdoDepto } from "@/lib/franco-conversa/memoria/recuerdo";
 import { aplicarPedido, casoRaro, PIE_BANCOS_PCT, guardablesDelTurno, inputConCambios, leerPedidos, mismoCalculo, pieDeHoy, queGuardar, SIM_COPY, simVacia, tarjetaSim, valoresAGuardar, type KindSim, type MotorSim, type PedidoSim, type SimDeptoEstado, type TarjetaSim } from "./simular";
 
@@ -109,7 +109,7 @@ export function esDuda(texto: string): boolean {
 export interface EnlaceDepto { tipo: "invertir" | "mis_deptos" | "mapa" | "otro" | "parecido"; texto: string; href: string; nota?: string;
   /** LÁMINA 15b (tanda 0 del recorrido): un parecido del mapa, con su tarjeta y «Ver este depto». */ tarjeta?: TarjetaParecido }
 
-export type TemaDepto = "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | null;
+export type TemaDepto = "sube_menos" | "simular" | "ofertar" | "comparar" | "porque" | "riesgo" | "partir" | "gastos" | "rinde" | "dividendo" | "arriendo" | "mes" | "lo_que_ve" | "alcanza" | "donde" | "ahora" | "puntaje" | "supuesto" | null;
 
 /** EL TEMA DE LA FRASE. El orden importa: lo de las partes 2 a 4 va primero («¿y si pongo más pie?» no es «cuánto necesito de pie»). */
 export function temaDepto(texto: string): TemaDepto {
@@ -118,6 +118,9 @@ export function temaDepto(texto: string): TemaDepto {
   // Pedir parecidos o elegir otro en el mapa va por código, antes que todo lo demás: los tres parecidos de la lámina 15b (tanda 0).
   if (pideVerParecidos(texto)) return "comparar";
   if (/ (sube|suba|subiera|sube de valor) menos | si no sube | plusvalia (menor|mas baja) /.test(t)) return "sube_menos";
+  // Un supuesto del cálculo por su nombre, aunque empiece con «y si» (tanda 4, B: «y si lo administra un corredor, ¿está considerado?»
+  // iba a simular). Sin cifras: «¿y si pongo 30 % de pie?» sigue siendo simular.
+  if (supuestoNombrado(t) && !/\d/.test(t) && !/ que pasa si | (pongo|pago|bajo|subo|cambio) /.test(t)) return "supuesto";
   if (/ y si | que pasa si | si (pongo|pago|bajo|subo|cambio|fuera|tuviera) | (mas|menos) pie | otro plazo | a \d+ anos | otra tasa | simul/.test(t)) return "simular";
   if (/ofert|ofrez|ofrec|negoci|rebaj|contraofert|regate| a que precio (compro|lo compro|conviene|cierro)| cuanto (ofrezco|ofrecer|le ofrezco)/.test(t)) return "ofertar";
   if (/compar| el otro | otro depto | otros deptos | cual es mejor | mejor que | vs /.test(t)) return "comparar";
@@ -125,6 +128,8 @@ export function temaDepto(texto: string): TemaDepto {
   // La tarjeta de la simulación no lleva el puntaje (decisión de Fabrizio, 06-dic-2026): si lo pregunta, Franco lo dice.
   if (/puntaje|score|que nota|cuanto saca|de 100/.test(t)) return "puntaje";
   if (/riesgo|peligro|debil|lo malo|en contra|problema|preocup/.test(t)) return "riesgo";
+  // Un gasto o un supuesto por su nombre (tanda 4, B): antes de «gastos» (el total) y de «arriendo» («administración del arriendo»).
+  if (supuestoNombrado(t)) return "supuesto";
   if (/partir|para empezar|necesito para|cuanto necesito|plata (inicial|de entrada)|inversion inicial|cuanto pongo|dia 1| el pie /.test(t)) return "partir";
   if (/gasto|contribuc|mantenc|vacanc|comunes|costos/.test(t)) return "gastos";
   if (/rind|rentab|cap rate|retorno|porcentaje/.test(t)) return "rinde";
@@ -199,7 +204,7 @@ export function sinRespuestaDuda(d: Pick<DeptoAbierto, "cifras" | "clave">, e: P
 const sinMotor = (d: Pick<DeptoAbierto, "cifras">) => [SIM_COPY.sinMotor, loQueSi(d, null, 2, false) || loQueSi(d, null, 1)].join(" ");
 
 /** La respuesta de un tema, sobre el depto abierto. Devuelve el texto y, si va, un enlace. */
-export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, e: EstadoConversacion): { texto: string; enlaces: EnlaceDepto[]; ofrecio?: true; sugs?: string[] } {
+export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, e: EstadoConversacion, textoTema?: string): { texto: string; enlaces: EnlaceDepto[]; ofrecio?: true; sugs?: string[] } {
   const c = d.cifras;
   const dichos = dichosDe(e, d);
   const sinDato = (dd: Pick<DeptoAbierto, "cifras">, tema: string) => sinDatoBase(dd, tema, dichos);
@@ -244,6 +249,10 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       return { texto: frPartir(d) ?? sinDato(d, "partir"), enlaces: [] };
     case "gastos":
       return { texto: frGastos(d) ?? sinDato(d, "gastos"), enlaces: [] };
+    case "supuesto": {
+      const k = supuestoNombrado(` ${normal(textoTema ?? "").replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `);
+      return { texto: (k && frSupuesto(d, k)) || frGastos(d) || sinDato(d, "gastos"), enlaces: [] };
+    }
     case "riesgo":
       // Rediseño (08-dic-2026): el riesgo según el caso (explicar.ts › casoRiesgo; el umbral del riesgo menor). Sin lo que queda al mes, lo
       // que más pesa en contra en el motor.
@@ -252,8 +261,12 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       return { texto: frSubeMenos(d) ?? sinDato(d, "sube_menos"), enlaces: [] };
     case "porque": {
       if (!d.veredicto) return { texto: sinDato(d, "porque"), enlaces: [] };
+      // «¿Por qué dice comprar?» en un informe que dice otra cosa (tanda 4, B): primero lo que dice, y después el porqué.
+      const tq = ` ${normal(textoTema ?? "")} `;
+      const nombra = /\bbuscar otra\b/.test(tq) ? "BUSCAR OTRA" : /\bajust/.test(tq) ? "AJUSTA SUPUESTOS" : /\bcomprar\b/.test(tq) ? "COMPRAR" : null;
+      const corrige = nombra && nombra !== d.veredicto ? `No dice ${nombra}: dice ${d.veredicto}. ` : "";
       const fp = frPorque(d);
-      if (fp) return { texto: fp, enlaces: [] };
+      if (fp) return { texto: `${corrige}${fp}`, enlaces: [] };
       const nota = d.score != null ? ` con ${d.score} de 100` : "";
       return { texto: `Dice ${d.veredicto}${nota}.`, enlaces: [] };
     }
@@ -686,7 +699,7 @@ function decidirEnDeptoBase(e0: EstadoConversacion, ev: Evento, ctx: CtxDepto): 
     const sim = ctx.motor.correr(inputConCambios(e.simDepto.cambios, ctx.motor)).score;
     if (sim != null && d.score != null) return conTurno({ texto: DONDE_Y_PUNTAJE.puntajeSim(sim, d.score), sugsTrasSim: true });
   }
-  const r = respuestaDepto(tema, d, e);
+  const r = respuestaDepto(tema, d, e, ev.texto);
   if (r.ofrecio && d.avisoId) e.ofrecido![`invertir:${d.avisoId}`] = "abierta";
   anotarDicho(e, d, tema);
   return { estado: e, decision: decision(r.texto, r.sugs ?? (r.enlaces.length ? [] : tras(tema))), enlaces: r.enlaces };
@@ -732,7 +745,7 @@ function dudaPorCodigo(e: EstadoConversacion, d: DeptoAbierto, texto: string, si
 }
 
 /** A3: los temas de un mensaje con dos preguntas, en orden, hasta dos. Solo los que el código responde con una cifra o una frase fija. */
-const TEMAS_DOS = ["arriendo", "rinde", "mes", "gastos", "dividendo", "partir", "riesgo", "puntaje", "donde", "simular", "visita"] as const;
+const TEMAS_DOS = ["arriendo", "rinde", "mes", "gastos", "dividendo", "partir", "riesgo", "puntaje", "donde", "simular", "visita", "supuesto"] as const;
 type TemaDos = (typeof TEMAS_DOS)[number];
 /** Lo que dice cuando una de las dos no tiene dato: corta, para que la otra respuesta no quede perdida. */
 export const NO_TENGO_UNO: Record<string, string> = {
@@ -760,8 +773,9 @@ function dosTemas(e: EstadoConversacion, d: DeptoAbierto, texto: string, simula:
   for (const t of ts) {
     if (t === "visita") { const v = respuestaVisita(d); textos.push(v.texto); enlaces.push(...v.enlaces); continue; }
     if (t === "simular") { textos.push(simula ? QUE_SE_SIMULA : SIM_COPY.sinMotor); continue; }
-    const r = respuestaDepto(t, d, e);
-    textos.push(r.texto.startsWith(SIN_DATO) ? NO_TENGO_UNO[t] ?? SIN_DATO : r.texto);
+    // Un supuesto por su nombre (tanda 4) se contesta con su pedazo de la frase; sin el dato, como los gastos.
+    const r = t === "supuesto" ? respuestaDepto(t, d, e, pedazos(texto).find((p) => temaDepto(p) === "supuesto")) : respuestaDepto(t, d, e);
+    textos.push(r.texto.startsWith(SIN_DATO) ? NO_TENGO_UNO[t === "supuesto" ? "gastos" : t] ?? SIN_DATO : r.texto);
     enlaces.push(...r.enlaces);
     if (!r.texto.startsWith(SIN_DATO)) anotarDicho(e, d, t);
   }

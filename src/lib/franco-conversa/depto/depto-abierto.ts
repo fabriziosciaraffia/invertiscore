@@ -91,8 +91,25 @@ export interface DeptoAbierto {
   /** REDISEÑO (08-dic-2026, archivo aprobado › «Explicar el informe»): las cifras con que Franco explica cada número —de dónde sale el
    *  arriendo, con qué crédito el dividendo, contra qué se compara lo que rinde y el precio—. Del mismo motor que las cifras; sin motor, ausente. */
   expl?: ExplDepto | null;
+  /** TANDA 4 (B): cada gasto y supuesto con la cifra de «Tu flujo mensual» y del modal «Ver cómo se calcula». Del mismo motor que las
+   *  cifras; sin motor, ausente. */
+  supuestos?: SupuestosDepto | null;
   /** «Hasta UF X sigue conviniendo» del capítulo III, también para quien firmó (su `oferta` es el rango): lo dice en pausa. */
   limiteInforme?: number | null;
+}
+
+/** TANDA 4 (B, «dentro del depto»): lo que el informe muestra de cada gasto y supuesto, con las cifras de sus filas. En pesos al mes salvo
+ *  que diga otra cosa. `administracionPct` null = el cálculo no la incluye (la fila «Gestión del arriendo» no se dibuja). */
+export interface SupuestosDepto {
+  /** La fila «Gastos comunes»: completos (su sub, «$X completos») y lo que entra al flujo (solo los meses vacíos). */
+  gastosComunes: number | null; gastosComunesVacancia: number;
+  /** «Contribuciones»: al trimestre (su sub) y al mes (la fila). */
+  contribucionesTrimestre: number | null; contribucionesMes: number;
+  mantencion: number;
+  /** «Vacancia»: meses al año (su sub) y el arriendo que se pierde al mes (la fila). */
+  vacanciaMeses: number | null; vacancia: number;
+  corretaje: number; recambio: number;
+  administracionPct: number | null; administracion: number;
 }
 
 /** Lo que explica las cifras (explDelMotor). Cada campo es null cuando el informe no lo tiene. */
@@ -260,7 +277,15 @@ function delMotor(results: FullAnalysisResult, input: AnalisisInput) {
   const d = desgloseDelInforme(results, input);
   const filas = gastosDelInforme(d);
   const total = filas.reduce((s, r) => s + r.n, 0);
-  return { m, d, filas, total, partir: partirDe(m) };
+  const vac = Number(input.vacanciaMeses);
+  const supuestos: SupuestosDepto = {
+    gastosComunes: fin(m?.gastos) ? m.gastos : null, gastosComunesVacancia: d.ggccVacancia,
+    contribucionesTrimestre: fin(m?.contribuciones) ? m.contribuciones : null, contribucionesMes: d.contribucionesMes,
+    mantencion: Math.round(d.mantencion), vacanciaMeses: fin(vac) ? vac : null, vacancia: d.vacanciaProrrata,
+    corretaje: d.corretajeProrrata, recambio: d.recambio,
+    administracionPct: input.usaAdministrador ? Number(input.comisionAdministrador ?? 7) : null, administracion: d.administracion,
+  };
+  return { m, d, filas, total, partir: partirDe(m), supuestos };
 }
 
 /** EL DEPTO DESDE EL INFORME (pantalla A). */
@@ -268,7 +293,7 @@ export function deptoDelInforme(x: {
   analisisId: string; avisoId: string | null; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string;
   loQueVe: readonly string[]; firmado: boolean; invertir: string | null; conCalle?: boolean;
 }): DeptoAbierto {
-  const { m, d, filas, total, partir } = delMotor(x.results, x.input);
+  const { m, d, filas, total, partir, supuestos } = delMotor(x.results, x.input);
   const h = frasesDeHallazgos(m, (n) => pctInforme(n).replace(/%$/, " %"));
   const queda = fin(m?.flujoNetoMensual) ? m.flujoNetoMensual : null;
   const score = fin(x.results.score) ? Math.round(x.results.score) : null;
@@ -286,7 +311,7 @@ export function deptoDelInforme(x: {
     },
     num: { arriendo: m?.ingresoMensual ?? null, dividendo: d.dividendo > 0 ? d.dividendo : null, queda, rindePct: m?.rentabilidadBruta ?? null, partir: partir?.n ?? null, gastosTotal: filas.length ? total : null },
     aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], firmado: x.firmado, invertir: x.firmado ? null : x.invertir,
-    expl: explDelMotor(x.results, x.input),
+    expl: explDelMotor(x.results, x.input), supuestos,
   };
 }
 
@@ -324,6 +349,6 @@ export function deptoDeMisDeptos(x: {
     },
     num: { arriendo: c.arriendoCLP, dividendo: mo && mo.d.dividendo > 0 ? mo.d.dividendo : null, queda: c.flujoCLP, rindePct: c.capRatePct, partir: mo?.partir?.n ?? null, gastosTotal: mo && mo.filas.length ? mo.total : null },
     aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], firmado: true, invertir: null, fuente: x.motor ? "datos_fijos" : "ficha",
-    expl: x.motor ? explDelMotor(x.motor.results, x.motor.input) : null,
+    expl: x.motor ? explDelMotor(x.motor.results, x.motor.input) : null, supuestos: mo?.supuestos ?? null,
   };
 }

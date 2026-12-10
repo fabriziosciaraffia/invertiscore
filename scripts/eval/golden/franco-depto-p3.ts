@@ -20,6 +20,7 @@ import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
 import { deptoDelInforme, deptoDeMisDeptos, deptoDeMisDeptosConInforme, type DeptoAbierto, type TarjetaPublica } from "../../../src/lib/franco-conversa/depto/depto-abierto";
 import { BIENVENIDA_COPY } from "../../../src/lib/franco-conversa/depto/bienvenida";
+import { frSupuesto } from "../../../src/lib/franco-conversa/depto/explicar";
 import { decidirEnDepto, sugerenciasDepto, SIN_MOTOR_COMPLETO, SUGERENCIA_MES, SUGERENCIA_PIE, esDuda, claveSaludo, type CtxDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { motorDelInforme } from "../../../src/lib/franco-conversa/depto/motor-sim";
 import { SIM_COPY } from "../../../src/lib/franco-conversa/depto/simular";
@@ -261,7 +262,10 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     // El prompt: el depto abierto con lo de «Lo que ve Franco», lo que no sabe, la tasa +1 y tres meses vacío, calculados por el motor.
     const s = sensibilidadDe(motor0);
     const v = variableDudaDepto({ depto: mio, perfil: { rentaCLP: 2_500_000 }, pregunta: "¿qué pasa si sube la tasa?", sensibilidad: s });
-    for (const x of [mio.cifras.arriendo, mio.cifras.dividendo, s.dividendoMas1, s.tresMeses, "Edificio de 2012 con conserjería.", "Recibe al mes, líquido: $2.500.000", "5 % del año"]) if (x && !v.includes(x)) F(`8.6 · el prompt de la duda no trae «${x}»`);
+    for (const x of [mio.cifras.arriendo, mio.cifras.dividendo, s.dividendoMas1, s.tresMeses, "Edificio de 2012 con conserjería.", "Recibe al mes, líquido: $2.500.000",
+      // ⚠ ACTA (10-dic-2026, banco tanda 4, B): el prompt ya no lleva el «5 % del año» fijo, sino los supuestos del informe con las mismas
+      // frases que dice el código (frSupuesto). La regla: la vacancia que recibe el modelo es la del informe, no una constante.
+      frSupuesto(mio, "vacancia") ?? "5 % del año", frSupuesto(mio, "seguros")]) if (x && !v.includes(x)) F(`8.6 · el prompt de la duda no trae «${x}»`);
     const corrida = motor0.correr({ ...motor0.input, tasaInteres: motor0.input.tasaInteres + 1 });
     if (s.dividendoMas1 !== corrida.depto.cifras.dividendo) F(`8.6 · el dividendo con la tasa un punto más alta no es el del motor (${s.dividendoMas1} vs ${corrida.depto.cifras.dividendo})`);
     const vSin = variableDudaDepto({ depto: sellarVerificado(informe(0, { loQueVe: [] })), perfil: {}, pregunta: "¿el edificio es bueno?" });

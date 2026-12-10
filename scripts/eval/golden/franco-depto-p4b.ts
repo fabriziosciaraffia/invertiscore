@@ -123,7 +123,9 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     const ip = Math.max(t2.texto.indexOf(": el pie de UF"), t2.texto.indexOf("Para partir necesitas")), iv = t2.texto.indexOf("La visita la coordino yo");
     if (ip < 0 || iv < 0 || ip > iv) F(`11.3 · «partir y cuándo verlo» no responde las dos en orden («${t2.texto}»)`);
     // La de sin-datos (t6): no tiene los gastos, lo dice y responde la otra.
-    const sinG = depto({ cifras: { ...d0.cifras, gastos: null } });
+    // ⚠ ACTA (10-dic-2026, banco tanda 4, B): los gastos comunes ahora salen también de los supuestos del informe (frSupuesto); un depto
+    // «sin gastos» es uno sin las dos fuentes.
+    const sinG = depto({ cifras: { ...d0.cifras, gastos: null }, supuestos: undefined });
     const t3 = turno(nuevo(), { depto: sinG, motor: motor0 }, "¿cuánto son los gastos comunes o más pie?");
     if (!t3.texto.startsWith(NO_TENGO_UNO.gastos) || !t3.texto.includes(QUE_SE_SIMULA)) F(`11.3 · sin un dato, no lo dice y responde la otra («${t3.texto}»)`);
     // Una sola pregunta no se parte.
