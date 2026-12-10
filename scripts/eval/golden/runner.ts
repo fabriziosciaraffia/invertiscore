@@ -197,6 +197,7 @@ import { runFrancoConversa } from "./franco-conversa-catch-test";
 import { runFrancoCelular } from "./franco-celular-catch-test";
 import { runFrancoBase } from "./franco-base-catch-test";
 import { runCompararMapaTier } from "./comparar-mapa-catch-test";
+import { runBanco } from "./banco-catch-test";
 import { runHojasArrastre } from "./hojas-arrastre-catch-test";
 import { runFrancoDepto } from "./franco-depto-catch-test";
 import { runPuentePerfil } from "./puente-perfil-catch-test";
@@ -863,6 +864,9 @@ process.on("uncaughtException", corteDelQuick);
   totalHard += (await runFrancoDepto()).hard;
   // Tier COMPARAR-MAPA (09-dic-2026, el recorrido de la página, tanda 1; 0 tokens): comparar en el mapa, nivel 1 (láminas 14 y 14a).
   totalHard += cuenta(await runCompararMapaTier()).hard;
+  // Tier BANCO (10-dic-2026, el recorrido de la página, tanda contra el banco; 0 tokens): el banco de preguntas, capa gratis — nada cambia
+  // contra rojas.json, cero fallas graves en las dos situaciones, y la ruta le pasa a la duda las cifras de la comparación.
+  totalHard += cuenta(await runBanco()).hard;
   // Tier HOJAS-ARRASTRE (09-dic-2026, el recorrido de la página, pedido F; 0 tokens): la barrita de una hoja se arrastra y abierta no recarga la página.
   totalHard += cuenta(await runHojasArrastre()).hard;
   // Tier PUENTE-PERFIL (02-dic-2026, 0 tokens): el chat e Invierte escriben el mismo perfil sin pisarse, la preaprobación aprobada manda,

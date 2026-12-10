@@ -178,22 +178,36 @@ function listado(): string {
   return [`### Mapa, a mitad del guion (${CASOS_MAPA_GUION.length} casos)`, "", cab, ...CASOS_MAPA_GUION.map(fila), "", `### Comparación abierta (${CASOS_COMPARACION.length} casos)`, "", cab, ...CASOS_COMPARACION.map(fila), ""].join("\n");
 }
 
-function main() {
-  if (process.argv.includes("--listado")) { console.log(listado()); return; }
+/** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
+export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
   const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx))];
   const ids = rs.map((r) => r.caso.id);
   const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   if (dup.length) throw new Error(`ids repetidos: ${dup.join(", ")}`);
+  const rojos: Record<string, string[]> = Object.fromEntries(rs.filter((r) => !r.pasa).map((r) => [r.caso.id, Array.from(new Set(r.fallas.map((f) => f.cat))).sort()]));
+  const rojasAnotadas = existsSync(ROJAS) ? (JSON.parse(readFileSync(ROJAS, "utf8")) as { rojos: Record<string, string[]> }).rojos : {};
+  return { rs, rojos, rojasAnotadas };
+}
+/** Lo que cambió contra rojas.json: fallas nuevas y fallas que ya no salen (las dos ponen rojo: el banco no afloja). */
+export function contraRojas(rojos: Record<string, string[]>, ant: Record<string, string[]>): { nuevos: string[]; arreglados: string[] } {
+  const nuevos = Object.entries(rojos).flatMap(([id, cs]) => cs.filter((c) => !(ant[id] ?? []).includes(c)).map((c) => `${id} (${c})`));
+  const arreglados = Object.entries(ant).flatMap(([id, cs]) => cs.filter((c) => !(rojos[id] ?? []).includes(c)).map((c) => `${id} (${c})`));
+  return { nuevos, arreglados };
+}
+export { esGrave, nota };
+
+function main() {
+  if (process.argv.includes("--listado")) { console.log(listado()); return; }
+  const { rs, rojos, rojasAnotadas } = correrBanco();
   let sha = "sin-git";
   try { sha = execSync("git rev-parse --short HEAD", { cwd: DIR }).toString().trim() + (execSync("git status --porcelain -- src", { cwd: DIR }).toString().trim() ? " (con cambios en src)" : ""); } catch { /* sin git */ }
   mkdirSync(SALIDA, { recursive: true });
   if (!existsSync(join(SALIDA, ".gitignore"))) writeFileSync(join(SALIDA, ".gitignore"), "*\n");
   writeFileSync(join(SALIDA, "banco.md"), pagina(rs, sha));
   writeFileSync(join(SALIDA, "banco.json"), JSON.stringify(rs.map((r) => ({ id: r.caso.id, situacion: r.situacion, pasa: r.pasa, fallas: r.fallas, gravesSinLector: r.gravesSinLector.length, corridas: r.corridas.length })), null, 1));
-  // Los rojos de hoy, con los TIPOS de falla de cada caso: un caso ya rojo que suma otro tipo de falla también es un rojo nuevo
-  // (con la lista por caso, romper «Quiero comparar» quedaba tapado porque ese caso ya estaba rojo por los botones del guion).
-  const rojos: Record<string, string[]> = Object.fromEntries(rs.filter((r) => !r.pasa).map((r) => [r.caso.id, Array.from(new Set(r.fallas.map((f) => f.cat))).sort()]));
+  // Los rojos de hoy van con los TIPOS de falla de cada caso (correrBanco): un caso ya rojo que suma otro tipo de falla también es un
+  // rojo nuevo (con la lista por caso, romper «Quiero comparar» quedaba tapado porque ese caso ya estaba rojo por los botones del guion).
   for (const sit of Array.from(new Set(rs.map((r) => r.situacion)))) {
     const xs = rs.filter((r) => r.situacion === sit);
     const p = xs.filter((r) => r.pasa).length;
@@ -202,13 +216,11 @@ function main() {
   console.log(`Página: ${join(SALIDA, "banco.md")}`);
   if (process.argv.includes("--anotar")) { writeFileSync(ROJAS, JSON.stringify({ commit: sha, rojos }, null, 1) + "\n"); console.log(`rojas.json: ${Object.keys(rojos).length} casos`); }
   if (process.argv.includes("--gate")) {
-    const ant = existsSync(ROJAS) ? (JSON.parse(readFileSync(ROJAS, "utf8")) as { rojos: Record<string, string[]> }).rojos : {};
-    const nuevos = Object.entries(rojos).flatMap(([id, cs]) => cs.filter((c) => !(ant[id] ?? []).includes(c)).map((c) => `${id} (${c})`));
-    const arreglados = Object.entries(ant).flatMap(([id, cs]) => cs.filter((c) => !(rojos[id] ?? []).includes(c)).map((c) => `${id} (${c})`));
+    const { nuevos, arreglados } = contraRojas(rojos, rojasAnotadas);
     if (nuevos.length) console.log(`⛔ fallas nuevas (no están en rojas.json): ${nuevos.join(", ")}`);
     if (arreglados.length) console.log(`⛔ fallas que ya no están y siguen en rojas.json (sácalas de la lista): ${arreglados.join(", ")}`);
     if (nuevos.length || arreglados.length) process.exit(1);
     console.log(`Banco: igual que rojas.json (${Object.keys(rojos).length} casos rojos conocidos).`);
   }
 }
-main();
+if (require.main === module) main();

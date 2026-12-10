@@ -10,7 +10,7 @@ import { decidir, type Ctx } from "../../../src/lib/franco-conversa/base/decidir
 import { armarRespuesta, type RespuestaConversar } from "../../../src/lib/franco-conversa/base/conversar";
 import type { EstadoConversacion, Evento } from "../../../src/lib/franco-conversa/base/estado";
 import type { Ficha } from "../../../src/lib/franco-conversa/base/ficha";
-import { planComparar, quietoTrasComparar, respuestaComparar, type PlanCmp } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
+import { lineasComparacion, planComparar, quietoTrasComparar, respuestaComparar, type PlanCmp } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 
 export const AL_MODELO = "‹va al modelo›";
@@ -32,6 +32,8 @@ export interface SalidaTurno {
   acciones: string[];
   /** La pregunta que iría al modelo, si va. */
   preguntaModelo: string | null;
+  /** Con la comparación abierta, lo que la ruta le pasa al modelo de la duda (lineasComparacion); null si no va o no la lleva. */
+  comparacionAlModelo: string | null;
   estado: EstadoConversacion;
   r: RespuestaConversar;
 }
@@ -43,6 +45,8 @@ export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla
   const pantalla = o.pantalla ?? null;
   const fin = (via: SalidaTurno["via"], partes: string[], plan: PlanCmp, r: RespuestaConversar, preguntaModelo: string | null): SalidaTurno => ({
     via, partes, plan, r, preguntaModelo, estado: r.estado,
+    // Como la ruta: con la comparación abierta (la pantalla la manda), sus cifras van con la duda.
+    comparacionAlModelo: via === "modelo" && pantalla?.cols.length ? lineasComparacion(pantalla.cols, { str: pantalla.str, pie: pantalla.pie, plazo: pantalla.plazo }) : null,
     burbujas: r.mensajes.filter((m) => m.tipo === "texto").map((m) => (m as { texto: string }).texto),
     bloques: r.mensajes.filter((m) => m.tipo !== "texto").map((m) => m.tipo),
     opciones: r.opciones.map((x) => x.texto), sugerencias: r.sugerencias ?? [], campo: r.campo ?? null, acciones: r.acciones.map((a) => a.tipo),

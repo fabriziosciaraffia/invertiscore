@@ -145,12 +145,11 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   if (!s.burbujas.length && !s.bloques.length) F.push({ cat: "no_entiende", detalle: "no responde nada" });
   else if (s.via !== "comparar" && fams.length && fams.every((f) => f === "guion") && !avanzo) F.push({ cat: "no_entiende", detalle: "responde solo con la misma pregunta del guion" });
   if (respuestas.length > 1) F.push({ cat: "dos_cosas", detalle: `${respuestas.length} respuestas en un turno: ${s.partes.join(" + ")}` });
-  // El guion: con la comparación, nunca; a mitad del guion, solo su pregunta al final y una vez (regla D, 09-dic-2026).
+  // El guion: con la comparación, nunca; a mitad del guion, la respuesta va sola y la pregunta vuelve en el turno siguiente o con un solo
+  // botón «Seguir con las preguntas» (vara estricta, decisión de Fabrizio del 09-dic-2026; reemplaza la regla D, que la retomaba al final).
   const iGuion = fams.map((f, i) => (f === "guion" ? i : -1)).filter((i) => i >= 0);
   if (!o.enGuion && iGuion.length) F.push({ cat: "guion_intercalado", detalle: `trae ${iGuion.map((i) => s.partes[i]).join(", ")}` });
-  // BANCO_GUION_ESTRICTO=1: una sola burbuja también a mitad del guion (la pregunta no vuelve en el mismo turno). Para medir la decisión.
-  if (o.enGuion && iGuion.length && respuestas.length && process.env.BANCO_GUION_ESTRICTO === "1") F.push({ cat: "guion_intercalado", detalle: `la pregunta del guion vuelve en el mismo turno: ${s.partes.join(" + ")}` });
-  else if (o.enGuion && iGuion.length && (iGuion.length > 1 || iGuion[0] !== fams.length - 1) && respuestas.length) F.push({ cat: "guion_intercalado", detalle: `el guion no va solo al final: ${s.partes.join(" + ")}` });
+  if (o.enGuion && iGuion.length && respuestas.length) F.push({ cat: "guion_intercalado", detalle: `la pregunta del guion vuelve en el mismo turno: ${s.partes.join(" + ")}` });
   if (o.opcionesGuion.length && !iGuion.length && s.opciones.length && s.opciones.join("|") === o.opcionesGuion.join("|") && respuestas.length) F.push({ cat: "botones_del_guion", detalle: `quedan «${s.opciones.join(" · ")}» sin la pregunta` });
   const interna = INTERNAS.exec(sinModelo);
   if (interna) F.push({ cat: "palabra_interna", detalle: `dice «${interna[0]}»` });
@@ -161,6 +160,9 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
     const malas = cifrasDe(sinModelo).filter((x) => !ok.has(x) && !dichas.has(x.replace(/\D/g, "")));
     if (malas.length) F.push({ cat: "cifra_distinta", detalle: `${malas.join(", ")} no está en la pantalla` });
   }
+
+  // Con la comparación a la vista, lo que va al modelo lleva sus cifras (decisión 4 de Fabrizio, 09-dic-2026).
+  if (o.cols && s.via === "modelo" && !s.comparacionAlModelo) F.push({ cat: "no_sabe_a_la_vista", detalle: "va al modelo sin las cifras de la comparación" });
 
   // ── La acción ──
   const acc = lista(e.accion);
