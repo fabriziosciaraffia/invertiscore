@@ -136,6 +136,7 @@ export function deptosBanco() {
   deptos = [
     { p: "informe", ...informe(base, "11111111-2222-4333-8444-555555555555") },
     { p: "informe_admin", ...informe(conAdmin, "11111111-2222-4333-8444-555555555556") },
+    { p: "informe_pie", ...informe({ ...base, cuotaCreditoPie: 150000 } as AnalisisInput, "11111111-2222-4333-8444-555555555557") },
     { p: "mis_deptos", d: mis, x: loQueMuestra(r0, base), motor: motorDeMisDeptos({ input: base, results: r0, motor: MOTOR_MUESTRA as never, avisoId: "22222222-3333-4444-8555-666666666666", lugar: "Providencia", pocosComparables: false }) },
   ];
   return deptos;
@@ -143,7 +144,7 @@ export function deptosBanco() {
 function correrDepto(c: CasoDepto): Resultado {
   const corridas: Corrida[] = [];
   for (const { p, d, x, motor } of deptosBanco()) {
-    if (c.en && !c.en.includes(p)) continue;
+    if (c.en ? !c.en.includes(p) : p === "informe_pie") continue;
     // El saludo primero (como cuando abre el informe), y la pregunta.
     const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: d, motor }).estado;
     const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: d, motor });
@@ -162,6 +163,7 @@ function correrDepto(c: CasoDepto): Resultado {
     else if (ed.via === "codigo" && via === "modelo") F.push({ cat: "responde_otra", detalle: "esperaba la cifra del informe por código; la manda al modelo" });
     for (const k of ed.cifras?.(x, p) ?? []) if (!texto.includes(k)) F.push({ cat: "cifra_distinta", detalle: `no dice ${k}, la cifra del informe` });
     for (const s0 of ed.si ?? []) if (!s0.re.test(texto)) F.push({ cat: "falta_lo_esperado", detalle: s0.por });
+    for (const bt of ed.botones ?? []) if (!(salida.opciones as string[]).some((o) => bt.test(o))) F.push({ cat: "boton", detalle: `falta el botón ${bt.source}` });
     for (const n of ed.no ?? []) if ((typeof n.re === "function" ? n.re(x) : n.re).test(texto)) F.push({ cat: "responde_otra", detalle: n.por });
     corridas.push({ donde: p, salida, fallas: F });
   }

@@ -18,7 +18,8 @@ import { calcFlujoDesglose } from "../../../../src/lib/analysis";
 import type { AnalisisInput, FullAnalysisResult } from "../../../../src/lib/types";
 
 /** Las tres pantallas donde corre cada caso. */
-export type PantallaDepto = "informe" | "informe_admin" | "mis_deptos";
+/** «informe_pie» (tanda 5): el informe con el pie en cuotas (cuota del crédito del pie de $150.000). Solo corre en los casos que lo piden. */
+export type PantallaDepto = "informe" | "informe_admin" | "mis_deptos" | "informe_pie";
 
 /** Lo que el informe muestra, en pesos al mes salvo que diga otra cosa, leído como lo lee la pantalla (no de DeptoAbierto). */
 export interface LoQueMuestra {
@@ -28,6 +29,8 @@ export interface LoQueMuestra {
   tasaPct: number; piePct: number; plazo: number; veredicto: string | null;
   /** «Cap rate bruto» de Los números (LosNumeros › pct1). */
   rindePct: number;
+  /** La fila «Cuota del crédito del pie» (0 si no hay). */
+  cuotaPie: number;
 }
 export function loQueMuestra(results: FullAnalysisResult, input: AnalisisInput): LoQueMuestra {
   const m = results.metrics;
@@ -40,6 +43,7 @@ export function loQueMuestra(results: FullAnalysisResult, input: AnalisisInput):
     adminPct: input.usaAdministrador ? Number(input.comisionAdministrador ?? 7) : null,
     tasaPct: Number(input.tasaInteres), piePct: Number(input.piePct), plazo: Number(input.plazoCredito), veredicto: results.veredicto ?? null,
     rindePct: m.rentabilidadBruta,
+    cuotaPie: d.cuotaCreditoPie ?? 0,
   };
 }
 
@@ -54,6 +58,8 @@ export interface EsperaDepto {
   cifras?: (x: LoQueMuestra, p: PantallaDepto) => string[];
   /** Lo que tiene que decir (una frase o palabra). */
   si?: Array<{ re: RegExp; por: string }>;
+  /** Botones que tienen que salir bajo la respuesta (tanda 5: «¿qué pasa con más pie?» → 25 % y 30 %). */
+  botones?: RegExp[];
   /** Lo que no puede decir: contestar otra pregunta, una cifra que no es la pedida. */
   no?: Array<{ re: RegExp | ((x: LoQueMuestra) => RegExp); por: string }>;
 }
@@ -72,7 +78,12 @@ const ADMIN: EsperaDepto = { via: "codigo", cifras: (x, p) => (p === "informe_ad
   si: [{ re: /no incluye la administración|gestión del arriendo/, por: "no dice si el cálculo incluye la administración del arriendo" }], no: [NO_TOTAL, NO_ARRIENDO] };
 const SEGUROS: EsperaDepto = { via: "codigo", si: [{ re: /no incluye los seguros/, por: "no dice que el cálculo no incluye los seguros" }], no: [NO_TOTAL, NO_ARRIENDO] };
 const CORRETAJE: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(x.corretaje)], si: [{ re: /medio mes de arriendo cada 2 años/, por: "no dice cómo se calcula" }], no: [NO_TOTAL, NO_ARRIENDO] };
-const TOTAL: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(x.ggccVacancia + x.contribMes + x.mantencion + x.vacancia + x.corretaje + x.recambio + x.administracion)] };
+// Tanda 5, decisión 1: el total suma lo que es del depto, con la vacancia; la cuota del pie es financiamiento y va aparte, nombrada. El
+// informe no tiene una fila de total: Franco dice de qué se compone (cada fila con su cifra).
+const filasDelDepto = (x: LoQueMuestra) => [x.ggccVacancia, x.contribMes, x.mantencion, x.vacancia, x.corretaje, x.recambio, x.administracion].filter((n) => n > 0);
+const TOTAL: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(filasDelDepto(x).reduce((s, n) => s + n, 0)), ...filasDelDepto(x).map(pesos), ...(x.cuotaPie > 0 ? [pesos(x.cuotaPie)] : [])],
+  si: [{ re: /dividendo/, por: "no dice que el dividendo va aparte" }] };
+const TOTAL_PIE: EsperaDepto = { ...TOTAL, si: [{ re: /dividendo y de la cuota del pie/, por: "no nombra aparte la cuota del pie (es financiamiento)" }] };
 
 // ── LOS SUPUESTOS ────────────────────────────────────────────────────────────
 const VAC: EsperaDepto = { via: "codigo", cifras: (x) => [`${String(x.vacanciaMeses).replace(".", ",")} mes`, pesos(x.vacancia)], no: [NO_TOTAL, NO_ARRIENDO] };
@@ -86,6 +97,8 @@ const DE_DONDE_ARRIENDO: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(x.
 // El porqué es el del archivo aprobado («Explicar el informe», 08-dic-2026): la razón con la cifra de lo que rinde, sin repetir el veredicto.
 const PORQUE: EsperaDepto = { via: "codigo", cifras: (x) => [x.veredicto === "COMPRAR" ? pct(x.rindePct) : pesos(x.queda)], si: [{ re: /Porque/, por: "no da la razón" }] };
 const MAS_PIE: EsperaDepto = { via: "codigo", si: [{ re: /pie/, por: "no habla del pie" }] };
+// Tanda 5, decisión 6: sin monto, Franco ofrece dos botones (25 % y 30 %) y la persona puede escribir otro.
+const MAS_PIE_SIN_MONTO: EsperaDepto = { ...MAS_PIE, botones: [/^25 %$/, /^30 %$/], si: [{ re: /pie/, por: "no habla del pie" }, { re: /otro/, por: "no dice que puede escribir otro monto" }] };
 
 export const CASOS_DEPTO: CasoDepto[] = [
   C("DD-01a", "gasto", "cuanto consideras de gastos comunes?", GGCC, { nota: "Claude en Chrome, 10-dic: contestaba el total ($200.734) y los dos que más pesan" }),
@@ -109,6 +122,7 @@ export const CASOS_DEPTO: CasoDepto[] = [
   C("DD-07a", "gasto", "¿qué gastos tiene?", TOTAL),
   C("DD-07b", "gasto", "cuanto son los gastos al mes?", TOTAL),
   C("DD-07c", "gasto", "que costos considera el informe?", TOTAL),
+  C("DD-07d", "gasto", "cuánto son los gastos del mes?", TOTAL_PIE, { en: ["informe_pie"], nota: "tanda 5: con el pie en cuotas, la cuota va aparte del total" }),
   C("DD-10a", "supuesto", "cuantos meses vacio supones al año?", VAC, { nota: "Claude en Chrome, 10-dic: bien" }),
   C("DD-10b", "supuesto", "qué vacancia consideras?", VAC),
   C("DD-10c", "supuesto", "cuánto tiempo supones que queda desocupado?", VAC),
@@ -136,8 +150,8 @@ export const CASOS_DEPTO: CasoDepto[] = [
   // conviene comprarlo. El informe de renta larga no calcula ni el barrio ni el amoblado: van al modelo, que dice que no lo sabe.
   C("DD-25", "resultado", "¿el barrio es seguro?", { via: "modelo", no: [{ re: /seguros del crédito|desgravamen/, por: "contesta los seguros del crédito" }] }),
   C("DD-26", "resultado", "¿me conviene arrendarlo amoblado?", { via: "modelo", no: [{ re: /^Para el largo plazo|^Sí, |^No, /, por: "contesta si conviene comprarlo" }] }),
-  C("DD-23a", "resultado", "que pasa con mas pie?", MAS_PIE),
-  C("DD-23b", "resultado", "y si pongo más pie?", MAS_PIE),
+  C("DD-23a", "resultado", "que pasa con mas pie?", MAS_PIE_SIN_MONTO),
+  C("DD-23b", "resultado", "y si pongo más pie?", MAS_PIE_SIN_MONTO),
   C("DD-23c", "resultado", "con 30 % de pie cómo queda?", MAS_PIE),
 ];
 
