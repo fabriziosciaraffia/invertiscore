@@ -1610,6 +1610,10 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
   const div = t.has("dividendo") ? dividendoDe(e, ctx, c) : null;
   const f = c.flujo[plazo];
   if (cs.some((x) => x.id === c.id)) b.acciones.push({ tipo: "activo", id: c.id });
+  // La frase de la cuenta, UNA vez por conversación (tanda 3, punto C; simulado «mezcla» de la capa con gasto: salía en cada depto que
+  // preguntaba). Después queda el botón «Crear mi cuenta» y lo público (el precio, el dividendo, si se paga solo). Se mira por depto: si
+  // insiste por el MISMO depto, la parte sale igual y la toma «ya dicho» («Ese número es de cada depto…», MG-66).
+  const cuentaYaDicha = Object.keys(e.ofrecido ?? {}).some((k) => k.startsWith("cuenta:dicha:") && k !== `cuenta:dicha:${c.id}`);
   b.di("depto_datos", {
     ref,
     ficha: t.has("ficha") ? `de ${PLANTILLA_TIPO(c.dormitorios)}${c.m2 ? ` y ${miles(c.m2)} m²` : ""}, a UF ${miles(c.precioUF)}${dondeQueda(c, e.mirando.lugar, ref) ? `, ${dondeQueda(c, e.mirando.lugar, ref)}` : ""}` : null,
@@ -1617,12 +1621,13 @@ function responderDepto(e: EstadoConversacion, b: B, ctx: Ctx, s: NonNullable<Cl
     flujo: t.has("mes") && e.cuenta && f != null ? f : null,
     arriendo: t.has("arriendo") && e.cuenta && c.arriendo ? c.arriendo : null,
     rinde: t.has("rinde") && e.cuenta && capRate(c, ctx.uf) != null ? Math.round(capRate(c, ctx.uf)! * 1000) / 10 : null,
-    flujoCuenta: (t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta ? (t.has("arriendo") ? "arriendo" : t.has("rinde") ? "rinde" : "mes") : null,
+    flujoCuenta: (t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta && !cuentaYaDicha ? (t.has("arriendo") ? "arriendo" : t.has("rinde") ? "rinde" : "mes") : null,
     // SE PAGA SOLO, SIN CUENTA (06-dic-2026, decisión de Fabrizio, ronda 13 mezcla): el filtro es público, así que se dice; el número, con la cuenta.
     solo: (t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta && f != null && f >= 0,
     estado: t.has("estado"),
     razon: t.has("porque") ? (cs.length > 1 && e.mirando.tres.includes(c.id) ? razonTres(e, ctx, cs, c) : (razonesEntre(e, ctx, verZona(e, ctx).mostrados, c)[0] ?? `cuesta UF ${miles(c.precioUF)}`)) : null,
   });
+  if ((t.has("mes") || t.has("arriendo") || t.has("rinde")) && !e.cuenta) e.ofrecido = { ...(e.ofrecido ?? {}), [`cuenta:dicha:${c.id}`]: "si" };
   subir(e, Math.max(3, e.peldano) as Peldano);
   const firmado = e.mirando.firmados?.includes(c.id);
   // Ronda 9 (preaprobado, mezcla): tras «Seguir mirando», el botón «Crear mi cuenta» volvía en la respuesta siguiente. El texto dice cómo

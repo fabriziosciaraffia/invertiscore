@@ -327,7 +327,7 @@ export const PLANTILLAS = {
     d.arriendo ? `El arriendo estimado es de unos $${miles(arriendoDicho(Number(d.arriendo)))} al mes.` : "",
     d.rinde != null ? `${d.ficha || d.dividendo || d.arriendo ? "Rinde" : `${cap(d.ref)} rinde`} ${pct(d.rinde)} al año por arriendo, antes de gastos.` : "",
     d.solo ? `${d.ficha || d.dividendo ? "Está" : `${cap(d.ref)} está`} entre los que se pagan solos: el arriendo cubre el dividendo y los gastos.` : "",
-    d.solo ? (d.flujoCuenta === "arriendo" ? "El arriendo y cuánto te sobra los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y cuánto te sobra los ves al crear tu cuenta, es gratis." : "Cuánto te sobra lo ves al crear tu cuenta, es gratis.") :
+    d.solo ? (d.flujoCuenta === "arriendo" ? "El arriendo y cuánto te sobra los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y cuánto te sobra los ves al crear tu cuenta, es gratis." : d.flujoCuenta ? "Cuánto te sobra lo ves al crear tu cuenta, es gratis." : "") :
     d.flujoCuenta === "arriendo" ? "El arriendo y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta === "rinde" ? "Lo que rinde y lo que te queda al mes los ves al crear tu cuenta, es gratis." : d.flujoCuenta ? "Lo que te queda al mes lo ves al crear tu cuenta, es gratis." : "",
     d.estado ? "El estado lo veo cuando inviertes con Franco: reviso todas sus fotos y lo que dice quien lo vende, y te digo qué mirar en la visita." : "",
     d.razon ? `Lo escogí porque ${d.razon}.` : "",

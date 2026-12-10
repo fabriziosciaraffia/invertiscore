@@ -80,7 +80,7 @@ export interface Caso {
   id: string;
   texto: string;
   /** De dónde sale: la prueba de Fabrizio, la pasada de Claude, franco_preguntas, franco_turnos, una variante o un caso nuevo. */
-  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "texto-fabrizio";
+  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "capa-con-gasto-t3" | "texto-fabrizio";
   variante_de?: string;
   /** Lo que escribe el lector simulado (la ficha que el lector real debería devolver; la capa con gasto mide si lo hace). */
   lee?: Partial<Ficha>;
