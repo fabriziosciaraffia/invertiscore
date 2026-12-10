@@ -9,7 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { GFK_SERIE, PLUSVALIA_ESTIMADO } from "@/lib/plusvalia-estimado.gen";
 import { STR_UNIVERSO_V2 } from "@/lib/engines/str-universo-santiago.gen";
-import { capRate, CAP_RATE_MAX_MEDIANAS, universoDe, type PerfilTres } from "@/lib/asesoria/tres";
+import { universoDe, type PerfilTres } from "@/lib/asesoria/tres";
 import type { Candidato } from "@/lib/asesoria/aporte";
 
 // ── PLUSVALÍA ────────────────────────────────────────────────────────────────
