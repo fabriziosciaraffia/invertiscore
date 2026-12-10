@@ -83,7 +83,7 @@ function colsDeTres(ids: readonly string[], ctx: Ctx, plazo: number): DeptoCmpMa
   });
 }
 /** Una frase de antes, con la ficha del lector si el caso la trae. */
-const turnoAntes = (e: EstadoConversacion, a: Antes, ctx: Ctx, pantalla?: Pantalla) => turno(e, { tipo: "dice", texto: textoAntes(a) }, ctx, { pantalla: pantalla ?? null, ficha: typeof a !== "string" && a.lee ? fichaDe(a.lee) : null }).estado;
+export const turnoAntes = (e: EstadoConversacion, a: Antes, ctx: Ctx, pantalla?: Pantalla) => turno(e, { tipo: "dice", texto: textoAntes(a) }, ctx, { pantalla: pantalla ?? null, ficha: typeof a !== "string" && a.lee ? fichaDe(a.lee) : null }).estado;
 const SOBRE_DEPTOS = (partes: string[]) => partes.some((p) => familia(p) === "deptos" || p === "por_que_tres" || p === "proponer_4");
 interface Resultado { caso: Caso; situacion: string; corridas: Corrida[]; fallas: Falla[]; gravesSinLector: Falla[]; pasa: boolean }
 

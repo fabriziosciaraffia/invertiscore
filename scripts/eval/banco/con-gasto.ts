@@ -9,7 +9,7 @@
 // TODA llamada pasa por `llamar()` (scripts/eval/gasto/gasto.mjs): reserva antes, cada intento con su precio, tope de la corrida y del día.
 // La llave es SOLO ANTHROPIC_API_KEY_PRUEBAS. El banco usa su universo sintético; los simulados, el universo real (solo lectura).
 //
-// Uso: node --env-file=.env.local --require ./scripts/eval/franco-conversa/sin-cache-next.cjs --import tsx scripts/eval/banco/con-gasto.ts --tope 4 [--sin-simulados]
+// Uso: node --env-file=.env.local --require ./scripts/eval/franco-conversa/sin-cache-next.cjs --import tsx scripts/eval/banco/con-gasto.ts --tope 4 [--nombre banco-tanda3] [--sin-simulados]
 // Salida (fuera del repo): ~/Downloads/franco-banco-gasto-<fecha>/ — lector.json, dudas.json, simulados.json y resumen.md.
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -27,10 +27,10 @@ import { leerFrase } from "../../../src/lib/franco-conversa/lector";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { ctxBanco } from "./universo";
 import { turno, type Pantalla } from "./turno";
-import { juzgar as juzgarCaso, textoAntes, type Caso } from "./caso";
+import { juzgar as juzgarCaso, type Caso } from "./caso";
 import { CASOS_MAPA_GUION } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION } from "./situaciones/comparacion";
-import { conTres, pantallaDe, pasos } from "./correr";
+import { conTres, pantallaDe, pasos, turnoAntes } from "./correr";
 
 const MODELO_JUEZ = "claude-sonnet-5-5";
 const SIMULADOS = ["pregunton", "modismos", "barrio", "corrige", "experto", "mezcla"];
@@ -60,10 +60,12 @@ const ESQUEMA = {
 async function main() {
   const tope = Number(arg("--tope"));
   if (!(tope > 0) || tope > 4) throw new Error("--tope en US$, como mucho 4 (el OK de Fabrizio)");
-  const salida = join(homedir(), "Downloads", `franco-banco-gasto-${new Date().toISOString().slice(0, 10)}`);
+  // --nombre (tanda 3): cada corrida con su nombre en el contador y su carpeta, para no pisar la de otra tanda del mismo día.
+  const nombre = arg("--nombre") ?? "banco-tanda2";
+  const salida = join(homedir(), "Downloads", `franco-banco-gasto-${new Date().toISOString().slice(0, 10)}-${nombre}`);
   mkdirSync(salida, { recursive: true });
   const cliente = await clientePruebas();
-  const corrida = abrirCorrida({ nombre: "banco-tanda2", topeUSD: tope });
+  const corrida = abrirCorrida({ nombre, topeUSD: tope });
   const ctx = ctxBanco();
   const envuelto = (etiqueta: string, intentos: number) => ({ messages: { create: (params: unknown, opts?: { signal?: AbortSignal }) => new Promise((ok, mal) => {
     opts?.signal?.addEventListener("abort", () => mal(new Error("plazo")));
@@ -105,9 +107,12 @@ async function main() {
       for (const cuenta of [true, false]) {
         const ps = pasos(ctx, cuenta);
         const p = ps.find((x) => x.clave === (c.paso ?? "experiencia")) ?? ps[0];
-        let e = c.tres === "solo" ? conTres(p.e) : p.e;
-        for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: textoAntes(a) }, ctx).estado;
-        await uno(c, "Mapa, a mitad del guion", `${p.clave}${cuenta ? "" : " · sin cuenta"}${c.tres === "solo" ? " · con sus 3" : ""}`, e, null, { enGuion: true, opcionesGuion: e.opciones.map((x) => x.texto), cuenta, antes: e }, cuenta);
+        // Como la capa gratis (correr.ts, tanda 3): las frases de antes con la ficha del caso, y los botones del guion son los de la
+        // pregunta del paso, no los que dejó una frase de antes. Sin esto la capa con gasto de la tanda 3 dio cuatro fallas falsas.
+        const e0 = c.tres === "solo" ? conTres(p.e) : p.e;
+        let e = e0;
+        for (const a of c.antes ?? []) e = turnoAntes(e, a, ctx);
+        await uno(c, "Mapa, a mitad del guion", `${p.clave}${cuenta ? "" : " · sin cuenta"}${c.tres === "solo" ? " · con sus 3" : ""}`, e, null, { enGuion: true, opcionesGuion: e0.opciones.map((x) => x.texto), cuenta, antes: e }, cuenta);
       }
     }
     avisar(`mapa listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
@@ -117,7 +122,7 @@ async function main() {
       const v = c.en[0];
       const pant = pantallaDe(v);
       let e = turno(enGuion, { tipo: "comparo" }, ctx, { pantalla: pant }).estado;
-      for (const a of c.antes ?? []) e = turno(e, { tipo: "dice", texto: textoAntes(a) }, ctx, { pantalla: pant }).estado;
+      for (const a of c.antes ?? []) e = turnoAntes(e, a, ctx, pant);
       await uno(c, "Comparación abierta", v, e, pant, { antes: e, enGuion: false, opcionesGuion: enGuion.opciones.map((x) => x.texto), cols: pant.cols as DeptoCmpMapa[], pie: pant.pie, plazo: pant.plazo, cuenta: true }, true);
     }
     avisar(`comparación lista: ${lecturas.length} lecturas, ${dudas.length} dudas`);
