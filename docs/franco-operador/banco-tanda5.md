@@ -103,6 +103,24 @@ La primera vez, ante una pregunta que no dice de cuál, Franco todavía pregunta
 
 ---
 
+## Punto 7 · «¿Qué comuna me recomiendas?» (`c5af9b5e` en rojo, `aae47985` el arreglo)
+
+**Antes:** la pregunta iba al modelo (la duda), con lo que rinde cada comuna en el contexto. Con el perfil completo y tres deptos a la vista, a veces abría la tarjeta del depto propuesto en vez de responder.
+
+**Después:** la responde el código, con la misma mediana que recibía la duda (cap rate bruto de los deptos que convienen, por comuna; `rinde-comunas.ts`). Textos tal como salen en el banco (cifras de muestra):
+
+- A mitad del guion (MG-38), con «Seguir con las preguntas»:
+  «Las que más rinden hoy por arriendo son Estación Central (6,8 %), Santiago (6,4 %) y Independencia (6,2 %): la mediana de los deptos que convienen, al año y antes de gastos. Rinden más porque el precio de entrada es más bajo, y el cálculo usa el mismo tiempo vacío para todas las comunas. En todas hay deptos que convienen y otros que no: por eso miro depto por depto.»
+- Con el perfil completo (PC-30, PC-31, PC-32, PC-44 y PC-18): la misma primera parte y después
+  «Con tu perfil, donde más deptos te alcanzan y convienen es en Las Condes (22), Ñuñoa (15) y Providencia (10).»
+  (y si no le alcanza ninguno: «Con tu perfil, hoy no te alcanza ninguno de los que convienen.»)
+
+«Perfil completo» es el guion terminado y con tope; un tope a medias no cuenta. La cuenta usa el criterio del mapa: veredicto Comprar al plazo del tope y precio bajo el tope. Nunca dice «te recomiendo» una comuna. No entra por acá lo que pregunta cuánto subió una comuna (la plusvalía por comuna sigue apagada), «para arrendar rápido» (va a la duda) ni dos comunas nombradas (las compara el comparador).
+
+Mutaciones: sin la llamada, 5 casos rojos; sin la parte del perfil, 5 casos rojos. Banco 301/301, FRANCO-BASE, FRANCO-DEPTO, FRANCO-CONVERSA, FRANCO-CELULAR y BANCO en verde.
+
+**No verificado:** las cifras reales del día (el banco usa cifras de muestra porque su universo tiene solo dos comunas con mediana) y la pantalla del chat con este texto en el navegador. La frase «En todas hay deptos que convienen y otros que no: por eso miro depto por depto.» la agregué yo para el caso sin perfil; si sobra, sale.
+
 ## Lo no verificado
 
 - **El lector real (la capa con gasto) no corrió:** la tanda era sin gasto de API. Las formas de decir plata y «los 3» se probaron con las reglas y con el lector simulado. No sé si el lector real devuelve «80M» o «un palo ochocientos» con el valor correcto.
