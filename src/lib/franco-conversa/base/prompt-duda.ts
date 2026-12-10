@@ -122,7 +122,7 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   // La tasa del motor (capa con gasto de la tanda 3, MG-63): el criterio dice que la tasa la pone el motor y la variable no la traía, así
   // que «¿a cuánto está la tasa?» recibía «no tengo una respuesta firme». La cifra es la del motor, no una predicción.
   if (p.tasaPct && p.tasaPct > 0 && /tasa|inter[eé]s|dividendo/i.test(p.pregunta)) sabe.push(`- La tasa con que Franco calcula hoy: ${pctTexto(p.tasaPct)} % anual; cada depto se prueba también con un punto más. La tasa final la fija el banco de cada persona.`);
-  if (/contribuc|aval[uú]o|aval[uú]/i.test(p.pregunta)) sabe.push(`- Contribuciones: los primeros $${millonesTexto(PARAMETROS_CONTRIBUCIONES.EXENCION_GENERAL)} millones de avalúo fiscal no pagan (exención habitacional del SII, vigente el ${VIGENCIA_CONTRIBUCIONES}).`);
+  if (/contribuc|aval[uú]o|aval[uú]/i.test(p.pregunta)) sabe.push(`- Contribuciones: los primeros $${millonesTexto(PARAMETROS_CONTRIBUCIONES.EXENCION_GENERAL)} millones de avalúo fiscal no pagan (exención habitacional del SII, vigente ${VIGENCIA_CONTRIBUCIONES}).`);
   if (e.mirando.lugar) sabe.push(`- Está mirando: ${e.mirando.lugar.nombre}.`);
   if (p.zona) sabe.push(`- En lo que mira: ${p.zona}`);
   // La comparación abierta (decisión 4 de Fabrizio, 09-dic-2026): con ella a la vista, el modelo contesta con sus cifras.

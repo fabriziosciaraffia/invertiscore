@@ -29,7 +29,7 @@ const TASA_2 = 0.01042;               // 1,042% anual sobre ese monto
 const SOBRETASA_TRAMO_2 = 0.00025;    // 0,025% sobre el tramo de la tasa mayor
 
 /** Desde cuándo valen los parámetros de arriba (el chat lo dice junto al exento; tanda 3, 10-dic-2026). */
-export const VIGENCIA_CONTRIBUCIONES = "2º semestre de 2026 (desde el 1 de julio)";
+export const VIGENCIA_CONTRIBUCIONES = "el 2º semestre de 2026, desde el 1 de julio";
 
 /** Los parámetros vigentes, para que el golden recalcule el caso a mano. */
 export const PARAMETROS_CONTRIBUCIONES = { RATIO_AVALUO_COMERCIAL, EXENCION_GENERAL, CAMBIO_TASA, TASA_1, TASA_2, SOBRETASA_TRAMO_2 } as const;
