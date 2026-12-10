@@ -395,7 +395,6 @@ export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: rea
   return null;
 }
 
-const CAMPO_MONTO = new Set<string>(["renta", "renta2", "edad", "pie", "deudas"]);
 /** Los textos en burbujas de dos frases como mucho (la regla de conversar.ts). */
 function burbujas(t: string): MensajeFranco[] {
   const fs = frasesDe(t);
