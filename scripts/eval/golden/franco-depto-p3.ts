@@ -344,7 +344,9 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     }
     if (cifrasFuera("Te quedan $12.345 al mes.", "le queda $12.345 al mes").length || !cifrasFuera("UF 3.333", "UF 3.000").length) F("8.8 · `cifrasFuera` no compara las cifras con los datos");
     const td = leer("src/lib/franco-conversa/turno-duda.ts");
-    if (!/const reglas = p\.reglas \?\? REGLAS_DUDA, controles = p\.controles \?\? controlesDuda, fija = p\.sinRespuesta \?\? DUDA_SIN_RESPUESTA;/.test(td) || !/json\.respuesta \? controles\(json\.respuesta, p\.pregunta\)/.test(td) || !/text: `\$\{reglas\}\\n\\n<criterio>/.test(td)) F("8.8 · contestarDuda no usa las reglas y los controles del depto que recibe");
+    // ACTA tanda 3b (10-dic-2026): los controles por defecto (los del mapa) reciben además la variable y el criterio; los del depto siguen
+    // entrando por p.controles. La guarda exige esa forma.
+    if (!/const reglas = p\.reglas \?\? REGLAS_DUDA, controles = p\.controles \?\? \(\(t: string, q: string\) => controlesDuda\(t, q, \{ variable: p\.variable, md: p\.md \}\)\), fija = p\.sinRespuesta \?\? DUDA_SIN_RESPUESTA;/.test(td) || !/json\.respuesta \? controles\(json\.respuesta, p\.pregunta\)/.test(td) || !/text: `\$\{reglas\}\\n\\n<criterio>/.test(td)) F("8.8 · contestarDuda no usa las reglas y los controles del depto que recibe");
   }
 
   // ── §8.9 LA BARRA ──
