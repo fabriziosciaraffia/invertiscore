@@ -7,7 +7,7 @@
 // mapa (y en renta corta, que el ingreso se estima por zona). Una sola acción principal en la pantalla: la frase manda, los botones son
 // de borde.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
 import { capRatePct } from "@/lib/explorar/explorar";
@@ -17,8 +17,7 @@ import { arriendoDicho, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, typ
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
 import { useCodigos } from "./use-codigos";
-import { NombreConCodigo } from "@/components/franco/NombreConCodigo";
-import { sinCortarCodigo } from "@/lib/explorar/codigo";
+import { formaCabecera, partirNombre, sinCortarCodigo } from "@/lib/explorar/codigo";
 // La frase de la comparación sin el código partido ni el «%» solo en el último renglón (a 360 px «5,4 %» quedaba «5,4» / «%.»).
 const sinCortarFrase = (t: string) => sinCortarCodigo(t).replace(/(\d) %/g, "$1\u00a0%");
 
@@ -89,9 +88,34 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
   }, []);
+  // LA CABECERA DE LAS COLUMNAS (el identificador, 12-dic-2026): el nombre arriba y el código en su propio renglón, a la misma altura en
+  // todas las columnas (es una fila más del subgrid). En notebook y escritorio, «Nombre · F-…» en una línea si cabe en todas; se vuelve a
+  // medir cuando cambia el ancho.
+  const [forma, setForma] = useState<"linea" | "apilado">("apilado");
+  const claveNombres = cols.map((c) => c.nombre).join("|");
+  useLayoutEffect(() => {
+    const el = raiz.current;
+    if (!el) return;
+    const medir = () => {
+      const medidas = Array.from(el.querySelectorAll<HTMLElement>('[data-explorar="comparar-nombre"]')).map((p) => {
+        const s = document.createElement("span");
+        s.textContent = p.textContent;
+        s.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0";
+        p.appendChild(s);
+        const lleno = s.getBoundingClientRect().width;
+        s.remove();
+        return { lleno, caja: p.clientWidth };
+      });
+      setForma(formaCabecera(medidas, window.innerWidth));
+    };
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [claveNombres]);
 
   return (
-    <section ref={raiz} className="ex-cmp" data-explorar="comparar" data-n={cols.length} aria-label={K.titulo}>
+    <section ref={raiz} className="ex-cmp" data-explorar="comparar" data-n={cols.length} data-forma={forma} aria-label={K.titulo}>
       <div className="ex-cmp-cab">
         <h1 className="ex-cmp-titulo" tabIndex={-1}>{K.titulo}</h1>
         <button type="button" className="ex-cmp-volver" onClick={alVolver} data-explorar="comparar-volver">{K.volver}</button>
@@ -101,10 +125,12 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
         {cols.map((c, i) => {
           const p = pines[i];
           const neg = (c.flujo ?? 0) < 0;
+          const partes = partirNombre(c.nombre);
           return (
             <div key={c.avisoId} className="ex-cmp-col" data-explorar="comparar-col" data-aviso={c.avisoId}>
               <ImagenDepto avisoId={c.avisoId} tipo={tipos[c.avisoId]} clase="ex-cmp-img" veredicto={c.clase} />
-              <p className="ex-cmp-nombre" data-explorar="comparar-nombre"><NombreConCodigo nombre={c.nombre} /></p>
+              <p className="ex-cmp-nombre" data-explorar="comparar-nombre">{partes.nombre}{partes.codigo && <span className="ex-cmp-cod-linea f-codigo"> · {partes.codigo}</span>}</p>
+              <p className="ex-cmp-cod f-codigo" data-explorar="comparar-codigo">{partes.codigo ?? ""}</p>
               <p className="ex-cmp-tipo">{[p.tipologia, `${miles(p.m2)} m²`].filter(Boolean).join(" · ")}</p>
               <dl className="ex-cmp-filas">
                 <div><dt>{K.publicado}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-explorar="comparar-precio">UF {miles(c.precioUF)}</dd></div>

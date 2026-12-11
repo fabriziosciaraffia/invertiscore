@@ -4,7 +4,7 @@
 // 360: la etiqueta se corta en dos líneas si hace falta, las cifras nunca (sin saltos de línea dentro de una cifra). Mismo fondo que la
 // tarjeta de la simulación (lámina 12b). Inter; nada en rojo. La usan la barra del depto y la conversación del mapa. Lo fija FRANCO-DEPTO.
 // ─────────────────────────────────────────────────────────────────────────────
-import { NombreConCodigo } from "./NombreConCodigo";
+import { partirNombre } from "@/lib/explorar/codigo";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import "./tarjeta-sim.css";
 
@@ -37,7 +37,18 @@ export function TarjetaComparacionMapa({ m, alAbrir }: { m: Extract<MensajeFranc
     <div className="fs-tarjeta fs-cmp" data-franco-cmp="tarjeta-mapa" data-n={m.columnas.length}>
       <table className="fs-cmp-tabla">
         <thead>
-          <tr><th scope="col"><span className="fs-cmp-oculto">Cifra</span></th>{m.columnas.map((c, i) => <th key={i} scope="col"><NombreConCodigo nombre={c} /></th>)}</tr>
+          {/* El nombre arriba y el código en su propio renglón, a la misma altura en todas las columnas (el identificador, 12-dic-2026): la
+              fila de los códigos es otra fila de la tabla. El lector de pantalla oye el código con el nombre; la fila visible se le oculta. */}
+          <tr>
+            <th scope="col"><span className="fs-cmp-oculto">Cifra</span></th>
+            {m.columnas.map((c, i) => { const p = partirNombre(c); return <th key={i} scope="col">{p.nombre}{p.codigo && <span className="fs-cmp-oculto">, {p.codigo}</span>}</th>; })}
+          </tr>
+          {m.columnas.some((c) => partirNombre(c).codigo) && (
+            <tr className="fs-cmp-codigos" aria-hidden="true">
+              <td />
+              {m.columnas.map((c, i) => <td key={i} className="f-codigo" data-franco-cmp="codigo">{partirNombre(c).codigo ?? ""}</td>)}
+            </tr>
+          )}
         </thead>
         <tbody>
           {m.filas.map((f) => (

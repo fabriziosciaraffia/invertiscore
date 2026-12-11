@@ -34,6 +34,7 @@ import { mensajesDe } from "../../../src/lib/franco-conversa/base/conversar";
 import { sinBloquesViejos } from "../../../src/lib/franco-conversa/memoria/hilo-comparar";
 import type { MensajeHilo } from "../../../src/lib/franco-conversa/memoria/pantalla";
 import { accionIncumplida, planCompararDesdeFranco } from "../../../src/lib/explorar/accion-pantalla";
+import { formaCabecera, partirNombre } from "../../../src/lib/explorar/codigo";
 
 const leer = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const sinComentarios = (s: string) => s.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
@@ -206,7 +207,8 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     const fuentes = leer("src/app/explorar/explorar.css").slice(leer("src/app/explorar/explorar.css").indexOf("/* ── COMPARAR EN EL MAPA")).match(/font-family:[^;]*;/g) ?? [];
     if (!fuentes.length || fuentes.some((f) => f !== 'font-family: var(--font-ui), "Inter", system-ui, sans-serif;' && f !== "font-family: inherit;")) F("5 · la vista usa otra letra que Inter");
     // Las filas alineadas entre columnas (con tres, un nombre de dos líneas descuadraba todo lo de abajo; revisión visual a 390).
-    if (!/\n\.ex-cmp-col \{[^}]*grid-row: span 6; grid-template-rows: subgrid;/.test(leer("src/app/explorar/explorar.css")) || !/<div className="ex-cmp-cols" style=\{\{ \["--ex-cmp-n" as string\]: cols\.length \}\}>/.test(v)) F("5 · las filas de las columnas no van alineadas");
+    // ⚠ ACTA (12-dic-2026, el identificador): el código es una fila más del subgrid (§9), así que son siete.
+    if (!/\n\.ex-cmp-col \{[^}]*grid-row: span 7; grid-template-rows: subgrid;/.test(leer("src/app/explorar/explorar.css")) || !/<div className="ex-cmp-cols" style=\{\{ \["--ex-cmp-n" as string\]: cols\.length \}\}>/.test(v)) F("5 · las filas de las columnas no van alineadas");
     // Los botones miden 44 px como mínimo.
     const css = leer("src/app/explorar/explorar.css");
     for (const sel of [".ex-cmp-volver", ".ex-cmp-ver", ".ex-cmp-quitar"]) if (!new RegExp(`\\n\\${sel} \\{[^}]*min-height: 44px;`).test(css)) F(`5 · ${sel} mide menos de 44 px`);
@@ -242,6 +244,36 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
 /** 8 · LO QUE FRANCO ANUNCIA, LA PANTALLA LO HACE (el identificador, 11-dic-2026; accion-pantalla.ts). En el preview, «compara el F-70397 con
  *  el F-74054» con el mapa en un solo depto dijo «Te los comparo.» y la pantalla quedó pidiendo tocar el primero: compararDesdeFranco se
  *  quedaba con los ids que tenía a la vista (`porId`). Ahora el plan pide al servidor lo que falta, y si no llega la conversación lo dice. */
+/** §9 · LA CABECERA DE LAS COLUMNAS (el identificador, 12-dic-2026): el nombre arriba, el código en su propio renglón y sin el punto,
+ *  alineado entre columnas; en notebook y escritorio, una línea solo si cabe en todas. Y en el teléfono ningún botón del mapa queda
+ *  encima de la comparación. Fija la función y lo que la cablea en la vista, en el chat y en el CSS. */
+export function runCabeceraCodigo(F: (m: string) => void): void {
+  const pn = partirNombre;
+  if (typeof pn !== "function") { F("9 · falta partirNombre (el nombre y el código por separado)"); return; }
+  const a = pn("Pedro de Valdivia · F-19063");
+  if (a.nombre !== "Pedro de Valdivia" || a.codigo !== "F-19063") F(`9 · partirNombre no separa el código sin el punto (${JSON.stringify(a)})`);
+  const b = pn("Los Leones");
+  if (b.nombre !== "Los Leones" || b.codigo !== null) F("9 · partirNombre inventa un código");
+  const fc = formaCabecera;
+  if (typeof fc !== "function") { F("9 · falta formaCabecera"); return; }
+  if (fc([{ lleno: 100, caja: 200 }, { lleno: 100, caja: 200 }], 390) !== "apilado") F("9 · en el teléfono el código no va en su propio renglón aunque quepa");
+  if (fc([{ lleno: 100, caja: 200 }, { lleno: 150, caja: 200 }], 1366) !== "linea") F("9 · en notebook, si cabe en todas, no va en una línea");
+  if (fc([{ lleno: 100, caja: 200 }, { lleno: 201, caja: 200 }], 1366) !== "apilado") F("9 · en notebook, si en una no cabe, las otras no pasan a la forma del teléfono");
+  if (fc([], 1366) !== "apilado") F("9 · sin columnas medidas debería quedar en la forma del teléfono");
+  const v = sinComentarios(leer("src/app/explorar/comparar-mapa-vista.tsx"));
+  if (!/<section ref=\{raiz\} className="ex-cmp" data-explorar="comparar" data-n=\{cols\.length\} data-forma=\{forma\}/.test(v)) F("9 · la vista no lleva la forma de la cabecera");
+  if (!/<p className="ex-cmp-cod f-codigo" data-explorar="comparar-codigo">\{partes\.codigo \?\? ""\}<\/p>/.test(v)) F("9 · el código no tiene su propio renglón en la vista");
+  if (!/setForma\(formaCabecera\(medidas, window\.innerWidth\)\)/.test(v) || !/new ResizeObserver\(medir\)/.test(v)) F("9 · la vista no mide si el nombre cabe en una línea (ni vuelve a medir al cambiar el ancho)");
+  const css = leer("src/app/explorar/explorar.css");
+  if (!/\n\.ex-cmp-col \{[^}]*grid-row: span 7; grid-template-rows: subgrid;/.test(css)) F("9 · el código no es una fila del subgrid (las columnas no quedan alineadas)");
+  if (!/\.ex-cmp\[data-forma="apilado"\] \.ex-cmp-cod-linea \{ display: none; \}/.test(css) || !/\.ex-cmp\[data-forma="linea"\] \.ex-cmp-cod \{ display: none; \}/.test(css)) F("9 · las dos formas de la cabecera no se excluyen");
+  if (!/\.ex\[data-cmp="1"\] \.ex-ver-lista, \.ex\[data-cmp="1"\] \.as-flotante, \.ex\[data-cmp="1"\] \.ex-capa-movil \{ display: none; \}/.test(css)) F("9 · un botón del mapa queda encima de la comparación");
+  const t = sinComentarios(leer("src/components/franco/TarjetaComparacion.tsx"));
+  if (!/<tr className="fs-cmp-codigos" aria-hidden="true">/.test(t) || !/<td key=\{i\} className="f-codigo" data-franco-cmp="codigo">\{partirNombre\(c\)\.codigo \?\? ""\}<\/td>/.test(t)) F("9 · en el chat el código no tiene su propio renglón");
+  const tcss = leer("src/components/franco/tarjeta-sim.css");
+  if (!/\.fs-cmp-tabla thead th \{[^}]*vertical-align: top;/.test(tcss)) F("9 · en el chat el nombre no va arriba");
+}
+
 export function runAccionCumplida(F: (m: string) => void): void {
   const tiene = (xs: string[]) => (id: string) => xs.includes(id);
   const p1 = planCompararDesdeFranco(["a", "b"], { agregar: false, tiene: tiene(["a"]), max: 3 });
@@ -267,7 +299,8 @@ export function runAccionCumplida(F: (m: string) => void): void {
   if (!/const sinCortarFrase = \(t: string\) => sinCortarCodigo\(t\)\.replace\(\/\(\\d\) %\/g, "\$1\\u00a0%"\);/.test(vistaCmp) || !/data-explorar="comparar-frase">\{fuerte && <b>\{sinCortarFrase\(fuerte\)\}<\/b>\}\{sinCortarFrase\(resto\)\}<\/p>/.test(vistaCmp)) F("8c · la frase de la comparación puede dejar el «%» solo o partir el código");
   // 8b · El código en la tabla oscura del chat se lee (el gris de las páginas claras no se veía sobre el fondo oscuro).
   const css = leer("src/components/franco/tarjeta-sim.css").replace(/\/\*[^]*?\*\//g, "");
-  if (!/\.fs-cmp-tabla thead th \.f-codigo \{ color: inherit; opacity: \.7; \}/.test(css)) F("8b · el código queda gris sobre la tabla oscura del chat");
+  // ⚠ ACTA (12-dic-2026): el código pasó a su propia fila de la tabla (§9); el color tenue sobre el fondo oscuro sigue.
+  if (!/\.fs-cmp-tabla \.fs-cmp-codigos td \{[^}]*color: inherit; opacity: \.7;/.test(css)) F("8b · el código queda gris sobre la tabla oscura del chat");
   const ases = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
   if (!/Promise\.resolve\(p\.alComparar\?\.\(c\.ids, c\.agregar === true\)\)\.then\(\(ok\) => \{ if \(ok === false\) cv\.decirLocal\(CONVERSA_COPY\.noAbriComparar\); \}\)/.test(ases)) F("8 · si la pantalla no pudo abrir la comparación, la conversación no lo dice");
 }
@@ -323,6 +356,7 @@ export async function runCompararMapaTier(): Promise<{ hard: number }> {
   await runCompararMapa((m) => fallas.push(m));
   runDosComunas((m) => fallas.push(m));
   runAccionCumplida((m) => fallas.push(m));
+  runCabeceraCodigo((m) => fallas.push(m));
   for (const f of fallas) console.log(`  ✗ ${f}`);
   console.log(fallas.length ? `  ${fallas.length} falla(s) dura(s)` : "  ✓ COMPARAR-MAPA en orden");
   return { hard: fallas.length };
@@ -333,6 +367,8 @@ if (process.argv[1]?.endsWith("comparar-mapa-catch-test.ts")) {
   void runCompararMapa((m) => fallas.push(m), { mostrar: process.argv.includes("--mostrar") }).then(() => {
     runDosComunas((m) => fallas.push(m));
     runAccionCumplida((m) => fallas.push(m));
+    runCabeceraCodigo((m) => fallas.push(m));
+  runCabeceraCodigo((m) => fallas.push(m));
     for (const f of fallas) console.log(`  ✗ ${f}`);
     console.log(fallas.length ? `  ${fallas.length} falla(s)` : "  ✓ COMPARAR-MAPA en orden");
     process.exit(fallas.length ? 1 : 0);

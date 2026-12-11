@@ -20,9 +20,11 @@
    etiqueta ~80, dos cifras de hasta ~100 cada una («UF 12.345», «−$1.234.567», «AJUSTA SUPUESTOS» parte en dos palabras). */
 .fs-cmp-tabla { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; table-layout: auto; }
 .fs-cmp-tabla th, .fs-cmp-tabla td { padding: 4px 0; vertical-align: baseline; }
-.fs-cmp-tabla thead th { font-size: 12px; font-weight: 700; opacity: .85; text-align: right; padding-bottom: 6px; padding-left: 12px; overflow-wrap: anywhere; }
-/* El código (F-48213) en la tabla oscura del chat: el blanco de la cabecera, más tenue, no el gris de las páginas claras (el identificador). */
-.fs-cmp-tabla thead th .f-codigo { color: inherit; opacity: .7; }
+.fs-cmp-tabla thead th { font-size: 12px; font-weight: 700; opacity: .85; text-align: right; vertical-align: top; padding-bottom: 6px; padding-left: 12px; overflow-wrap: anywhere; }
+/* El código (F-48213) en su propio renglón, debajo del nombre (el identificador, 12-dic-2026), en el blanco de la cabecera más tenue: el gris
+   de las páginas claras no se lee sobre el fondo oscuro. Con la fila de códigos, el nombre se pega a ella. */
+.fs-cmp-tabla thead tr:not(.fs-cmp-codigos):has(+ .fs-cmp-codigos) th { padding-bottom: 0; }
+.fs-cmp-tabla .fs-cmp-codigos td { font-size: 12px; font-weight: 400; color: inherit; opacity: .7; padding-top: 0; padding-bottom: 6px; vertical-align: top; }
 .fs-cmp-tabla tbody th { text-align: left; font-weight: 400; opacity: .9; padding-right: 8px; }
 .fs-cmp-tabla td { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; padding-left: 12px; }
 .fs-cmp-tabla tbody tr + tr th, .fs-cmp-tabla tbody tr + tr td { border-top: 1px solid rgba(255, 255, 255, .18); }

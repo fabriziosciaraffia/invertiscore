@@ -3,6 +3,8 @@
 // docs/franco-operador/identificador-fase0.md · migración 20261213_codigos_deptos.
 // · Se escribe «F-» más los dígitos y va SIEMPRE junto al lugar: «La Moneda · F-48213» en una línea o una columna, «el de La Moneda
 //   (F-48213)» en lo que dice Franco. Discreto, al final de la línea, en el gris de las cifras secundarias, sin chip.
+// · En la cabecera de una comparación (la vista y el chat) el código va en su propio renglón, debajo del nombre y sin el punto
+//   (12-dic-2026; partirNombre, formaCabecera).
 // · La palabra «código» no se nombra (propuesta 5).
 // · Un depto sin código (los avisos que la noche sumó y el cron todavía no numera, o uno nuevo) se muestra igual, sin él.
 // Este módulo es puro (lo usan la pantalla, el servidor y el banco).
@@ -40,4 +42,19 @@ export function codigosEnTexto(texto: string): number[] {
  *  compara o va al modelo sigue con el guion de siempre. */
 export function sinCortarCodigo(t: string): string {
   return t.replace(/\b([Ff])-(\d{5,6})(?!\d)/g, "$1\u2011$2");
+}
+
+/** El nombre de una columna de comparación y su código por separado, sin el punto («Los Leones · F-70397» → «Los Leones» + «F-70397»).
+ *  La cabecera de la vista y del chat los dibuja en renglones distintos (el identificador, 12-dic-2026). */
+export function partirNombre(nombre: string): { nombre: string; codigo: string | null } {
+  const m = nombre.match(/^(.*?) · (F-\d{5,6})$/);
+  return m ? { nombre: m[1], codigo: m[2] } : { nombre, codigo: null };
+}
+
+/** Cómo se acomoda la cabecera de las columnas: en el teléfono (menos de 768 px) el código va siempre en su propio renglón; en notebook y
+ *  escritorio, «Nombre · F-…» en una línea solo si cabe en TODAS las columnas (`lleno` = ancho de la línea entera, `caja` = el de la
+ *  columna); si en una no cabe, todas pasan a la forma del teléfono, para que los códigos queden a la misma altura. */
+export function formaCabecera(medidas: ReadonlyArray<{ lleno: number; caja: number }>, anchoVentana: number): "linea" | "apilado" {
+  if (anchoVentana < 768 || !medidas.length) return "apilado";
+  return medidas.every((m) => m.lleno <= m.caja) ? "linea" : "apilado";
 }
