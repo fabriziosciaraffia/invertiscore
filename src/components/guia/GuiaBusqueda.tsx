@@ -84,6 +84,9 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
   const [resumenesAqui, setResumenesAqui] = useState<Record<string, ResumenInforme>>({});
   const ultimoAnalisis = useRef<Item | null>(null);
   const soltarCarga = useRef<(() => void) | null>(null);
+  // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
+  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
+  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
   const precarga = rutaPrecarga(analysisId);
 
   useEffect(() => {
@@ -119,9 +122,6 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
     }
   }
 
-  // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
-  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
-  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
   async function analizar(it: Item, sesion = conSesion, aceptoCambio = false) {
     if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     if (generando || !r || !r.disponible || !r.combinacion) return;
