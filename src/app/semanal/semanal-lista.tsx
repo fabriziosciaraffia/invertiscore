@@ -34,7 +34,7 @@ import { Loader2 } from "lucide-react";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { botonOcupado, claveActual, iniciarCarga } from "@/lib/carga-global";
 import { compraDeLaSeleccion, comprasDelDepto, nombreDelDepto, ticketConSaldoDelDepto, type AutoAnalizar } from "@/lib/guia/compra-desde-depto";
-import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
+import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoPrevio, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
 import { InformeListoAviso } from "@/components/guia/InformeEnCamino";
 import { cuandoVenceCorto } from "@/lib/lo-que-sigue/oferta-pack";
 import { RETORNO } from "@/lib/compra/compra";
@@ -172,8 +172,8 @@ export function SemanalLista({
   // `eleccion` (23-oct-2026, mockup D2): el pie y el plazo que cambió en el pop-up, y si quedan como su perfil.
   // `igual` (27-oct-2026): «Analizar igual» desde el pop-up «no da» de renta corta; el pop-up queda abierto, girando.
   // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
-  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
-  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
+  const aceptados = useRef<Set<AvisoPrevio>>(new Set());
+  const avisoVisto = useRef<AvisoPrevio | null>(null);
   async function analizar(it: ItemSemanal, recienPagado = false, eleccion?: EleccionAnalizar, igual = false, aceptoCambio = false) {
     if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     // Sin informe de origen (16-oct-2026, la puerta B) se analiza igual: la ruta valida la selección por el token.

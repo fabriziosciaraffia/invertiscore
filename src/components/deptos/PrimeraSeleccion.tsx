@@ -32,7 +32,7 @@ import { lineaDepto } from "@/lib/guia/linea-depto";
 import { botonOcupado, claveActual, iniciarCarga } from "@/lib/carga-global";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { comprasDeExplorar, comprasDelDepto, lineaTicketConSaldo, nombreDelDepto, ticketConSaldoDelDepto } from "@/lib/guia/compra-desde-depto";
-import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
+import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoPrevio, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
 import { InformeListoAviso } from "@/components/guia/InformeEnCamino";
 import { cuandoVenceCorto } from "@/lib/lo-que-sigue/oferta-pack";
 import { recalcularAviso } from "@/lib/explorar/recalcular-cliente";
@@ -136,8 +136,8 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
 
   // `eleccion` (23-oct-2026, mockup D2): el pie y el plazo que cambió en el pop-up, y si quedan como su perfil.
   // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
-  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
-  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
+  const aceptados = useRef<Set<AvisoPrevio>>(new Set());
+  const avisoVisto = useRef<AvisoPrevio | null>(null);
   async function analizar(it: PrimerDepto, eleccion?: EleccionAnalizar, aceptoCambio = false) {
     if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     // Con su fila del día, por el token; sin ella, como respaldo (28-oct-2026, comoAnalizarPrimero).

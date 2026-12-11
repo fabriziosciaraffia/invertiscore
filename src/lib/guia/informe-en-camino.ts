@@ -128,8 +128,8 @@ export function informePrecioBajo(p: PasoInforme): PasoInforme {
 
 /** Lo que la persona ya aceptó analizar igual, para mandarlo en el cuerpo del pedido. Los dos avisos se acumulan: aceptar el del
  *  precio no acepta un cambio de veredicto que venga después, ni al revés. */
-export type AvisoAntesDeCobrar = "cambio" | "precio-bajo";
-export function aceptosDelPedido(aceptados: ReadonlySet<AvisoAntesDeCobrar>): { aceptoCambio?: true; aceptoPrecioBajo?: true } {
+export type AvisoPrevio = "cambio" | "precio-bajo";
+export function aceptosDelPedido(aceptados: ReadonlySet<AvisoPrevio>): { aceptoCambio?: true; aceptoPrecioBajo?: true } {
   return { ...(aceptados.has("cambio") ? { aceptoCambio: true as const } : {}), ...(aceptados.has("precio-bajo") ? { aceptoPrecioBajo: true as const } : {}) };
 }
 

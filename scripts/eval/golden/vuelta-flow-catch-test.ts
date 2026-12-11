@@ -118,7 +118,8 @@ export function runVueltaFlowTier(): { hard: number } {
   if (!/async function generarDepto\(depto: DeptoDelPago, aceptoCambio = false\)/.test(ret)) F("3 · la pantalla no tiene generarDepto");
   const iGen = ret.indexOf("async function generarDepto(");
   const gen = iGen < 0 ? "" : ret.slice(iGen, ret.indexOf("\n  useEffect(() => {", iGen));
-  if (!/fetch\("\/api\/lo-que-sigue\/guia\/analizar", \{[\s\S]*?body: JSON\.stringify\(\{ origenId: depto\.origenId, avisoId: depto\.avisoId, semanal: depto\.token, \.\.\.\(aceptoCambio \? \{ aceptoCambio: true \} : \{\}\) \}\)/.test(gen)) F("3 · generarDepto no pide el informe del depto con su selección");
+  // ⚠ ACTA (11-dic-2026, avisos mal publicados) · lo aceptado viaja con `...aceptosDelPedido(aceptados.current)`: el aviso del precio bajo y el del cambio se acumulan, y un sí al del precio no es un sí al cambio (lo prueba PB-01 en el banco y PRECIO-BAJO-BORDES).
+  if (!/fetch\("\/api\/lo-que-sigue\/guia\/analizar", \{[\s\S]*?body: JSON\.stringify\(\{ origenId: depto\.origenId, avisoId: depto\.avisoId, semanal: depto\.token, \.\.\.aceptosDelPedido\(aceptados\.current\) \}\)/.test(gen)) F("3 · generarDepto no pide el informe del depto con su selección");
   if (!/if \(res\.status === 409\) \{ await esperar\(ESPERA_GENERAR_MS\); continue; \}/.test(gen)) F("3 · generarDepto no espera un informe en curso");
   if (!/if \(res\.ok && d\.id\) \{ setInforme\(informeListo\(paso0, \{ id: d\.id, ruta: `\/analisis\/\$\{d\.id\}`/.test(gen) || !/try \{ if \(reemplazar\) router\.replace\(paso\.ruta\); else router\.push\(paso\.ruta\); \}/.test(codigo("src/components/guia/InformeEnCamino.tsx"))) F("3 · generarDepto no abre el informe generado");
   if (!/if \(d\.error === "sin-creditos" && sinCredito\+\+ < REINTENTOS_CREDITO_RETORNO\) \{ await esperar\(ESPERA_GENERAR_MS\); continue; \}/.test(gen)) F("3 · generarDepto no espera el crédito que el webhook otorga aparte");

@@ -234,9 +234,13 @@ export async function runCobroMostradoTier(): Promise<{ hard: number }> {
     for (const [nombre, f] of SUPERFICIES) {
       const src = codigo(f);
       if (!/if \(res\.ok && d\.estado === "cambio" && d\.ahora\?\.veredicto\) \{[^\n]*setInforme\(informeCambio\(paso0, \{ veredicto: (?:d\.ahora\.veredicto, score: d\.ahora\.score \?\? null|ahora\.veredicto, score: ahora\.score) \}/.test(src) || /status === 412 && d\.error === "cambio"/.test(src)) F(`4 · ${nombre}: el aviso de cambio no aparece (no lee la respuesta «cambio»)`);
-      if (!/\.\.\.\(aceptoCambio \? \{ aceptoCambio: true \} : \{\}\)/.test(src)) F(`4 · ${nombre}: «Analizarlo igual» no manda aceptoCambio`);
+      // ⚠ ACTA (11-dic-2026, avisos mal publicados) · lo aceptado viaja con `...aceptosDelPedido(aceptados.current)`: el aviso del precio bajo y el del cambio se acumulan, y un sí al del precio no es un sí al cambio (lo prueba PB-01 en el banco y PRECIO-BAJO-BORDES).
+      if (!/\.\.\.aceptosDelPedido\(aceptados\.current\)/.test(src)) F(`4 · ${nombre}: «Analizarlo igual» no manda aceptoCambio`);
+      if (!/d\.estado === "cambio" && d\.ahora\?\.veredicto\) \{ avisoVisto\.current = "cambio";/.test(src)) F(`4 · ${nombre}: el aviso de cambio no queda anotado como visto (el siguiente pedido no lo acepta)`);
       if (!/devuelto: d\.devuelto \?\? null/.test(src)) F(`4 · ${nombre}: no le pasa al pop-up si el cobro se devolvió`);
     }
+    // Lo que viaja (11-dic-2026): el cambio aceptado es `aceptoCambio: true`; el precio aceptado no lo es (ni al revés).
+    if (JSON.stringify(ie.aceptosDelPedido(new Set(["cambio"]))) !== '{"aceptoCambio":true}' || JSON.stringify(ie.aceptosDelPedido(new Set(["precio-bajo"]))) !== '{"aceptoPrecioBajo":true}' || JSON.stringify(ie.aceptosDelPedido(new Set())) !== "{}") F("4 · aceptosDelPedido no manda aceptoCambio solo cuando se aceptó el cambio");
     if (!/informeCambio\(paso0, \{ veredicto: d\.ahora\.veredicto, score: d\.ahora\.score \?\? null \}, true\)/.test(codigo("src/app/payments/return/page.tsx")) || !/informeCambio\(paso0, \{ veredicto: d\.ahora\.veredicto, score: d\.ahora\.score \?\? null \}, recienPagado\)/.test(codigo("src/app/semanal/semanal-lista.tsx"))) F("4 · punto 7: la vuelta del pago no dice que el crédito comprado queda en la cuenta");
   }
 
@@ -311,7 +315,8 @@ export async function runCobroMostradoTier(): Promise<{ hard: number }> {
     if (iTemp < 0 || iOrq < 0 || iTemp > iOrq || !/const ufTemprana = getUFValue\(\)\.catch\(\(\) => null\);/.test(ruta)) F("9 · los comparables y la UF no arrancan en paralelo con la lectura de la ficha");
     if (!/const sugLeidas = precioNegociado \? null : await sugTemprana;/.test(ruta) || !/\{ uf: ufValue, tasa: cfg\.tasa \}, sugLeidas \?\? undefined\);/.test(ruta)) F("9 · el informe vuelve a leer los comparables en vez de usar los adelantados");
     const comp = codigo("src/components/guia/InformeEnCamino.tsx");
-    if ((comp.match(/onClick=\{igual\} disabled=\{enviando\} \{\.\.\.botonOcupado\(enviando\)\}/g) ?? []).length !== 2 || (comp.match(/const igual = \(\) => \{ if \(enviando \|\| !alAnalizarIgual\) return; setEnviando\(true\); alAnalizarIgual\(\); \};/g) ?? []).length !== 2) F("9 · «Analizarlo igual» se puede tocar dos veces (o no queda ocupado)");
+    // ⚠ ACTA (11-dic-2026, avisos mal publicados) · la vuelta del pago suma un tercer «Analizarlo igual» (el del precio muy bajo): TODO botón con `onClick={igual}` va deshabilitado y ocupado mientras envía, y están al menos los tres (el pop-up y los dos de la vuelta).
+    if ((comp.match(/onClick=\{igual\} disabled=\{enviando\} \{\.\.\.botonOcupado\(enviando\)\}/g) ?? []).length !== (comp.match(/onClick=\{igual\}/g) ?? []).length || (comp.match(/onClick=\{igual\}/g) ?? []).length < 3 || (comp.match(/const igual = \(\) => \{ if \(enviando \|\| !alAnalizarIgual\) return; setEnviando\(true\); alAnalizarIgual\(\); \};/g) ?? []).length !== 2) F("9 · «Analizarlo igual» se puede tocar dos veces (o no queda ocupado)");
     if (!/@media \(max-width: 767px\) \{ button\.wz-disco \{ width: 44px; height: 44px; \} \}/.test(leer("src/components/formulario-v4/wizard-v4.css"))) F("9 · la X de los pop-ups no llega a 44 px en celular");
   }
 

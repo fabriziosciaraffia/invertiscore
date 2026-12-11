@@ -23,7 +23,7 @@ import { PRODUCTO_TRES, TRES_COPY, volverSeguro } from "@/lib/tres-analisis";
 import { PLANO, UI_PLANO } from "@/components/plano/plano";
 import { RETORNO, botonTrasPagar, rutaReintentar, vueltaAnalizaSola } from "@/lib/compra/compra";
 import { CONFIRMANDO_TOPE_MS, DEMORA_PAGO, PAGO_SIN_CONFIRMAR, RETORNO_SUSCRIPCION, estadoRetornoSuscripcion } from "@/lib/subscriptions/suscripcion";
-import { ABRIR_INFORME_TRAS_MS, INFORME_COPY, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
+import { ABRIR_INFORME_TRAS_MS, INFORME_COPY, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoPrevio, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
 import { InformeEnLaVuelta } from "@/components/guia/InformeEnCamino";
 
 /** Generando el informe del depto pagado: cuánto se espera entre intentos y cuántas veces se espera el crédito. */
@@ -95,8 +95,8 @@ function PaymentReturnContent() {
   const abrirDestino = (href: string) => { setDestino(href); router.push(href); };
 
   // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
-  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
-  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
+  const aceptados = useRef<Set<AvisoPrevio>>(new Set());
+  const avisoVisto = useRef<AvisoPrevio | null>(null);
   async function generarDepto(depto: DeptoDelPago, aceptoCambio = false) {
     if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     const esperar = (ms: number) => new Promise((ok) => setTimeout(ok, ms));

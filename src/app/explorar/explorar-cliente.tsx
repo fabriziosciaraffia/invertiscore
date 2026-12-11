@@ -46,7 +46,7 @@ import { cuandoLaPaginaEsteQuieta } from "@/lib/pagina-quieta";
 import { loadGoogleMaps } from "@/lib/loadGoogleMaps";
 import { usePostHog } from "@/lib/posthog-react";
 import { comprasDeExplorar, lineaTicketConSaldo, nombreDelDepto } from "@/lib/guia/compra-desde-depto";
-import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type PasoInforme, type VeredictoVisto } from "@/lib/guia/informe-en-camino";
+import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoPrevio, informeFallo, informeGenerando, informeListo, type PasoInforme, type VeredictoVisto } from "@/lib/guia/informe-en-camino";
 import { InformeListoAviso } from "@/components/guia/InformeEnCamino";
 import { cuandoVenceCorto } from "@/lib/lo-que-sigue/oferta-pack";
 import type { EleccionAnalizar } from "@/components/guia/AvisoAntesDeAnalizar";
@@ -911,8 +911,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   }
 
   // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
-  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
-  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
+  const aceptados = useRef<Set<AvisoPrevio>>(new Set());
+  const avisoVisto = useRef<AvisoPrevio | null>(null);
   async function analizar(it: PinMapa, eleccion?: EleccionAnalizar, igual = false, aceptoCambio = false) {
     if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     if (generando) return;

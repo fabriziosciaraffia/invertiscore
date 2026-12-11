@@ -39,7 +39,7 @@ import { usoDesdeSaldo } from "@/lib/guia/aviso-analizar";
 import { rutaTres } from "@/lib/tres-analisis";
 import { YA_ANALIZADO } from "@/lib/guia/semanal-str";
 import { nombreDelDepto } from "@/lib/guia/compra-desde-depto";
-import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
+import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoPrevio, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
 import { InformeListoAviso } from "./InformeEnCamino";
 import type { EstadoSaldo } from "@/lib/casa-saldo";
 import { ChipInformePropio } from "./ChipInformePropio";
@@ -85,8 +85,8 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
   const ultimoAnalisis = useRef<Item | null>(null);
   const soltarCarga = useRef<(() => void) | null>(null);
   // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
-  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
-  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
+  const aceptados = useRef<Set<AvisoPrevio>>(new Set());
+  const avisoVisto = useRef<AvisoPrevio | null>(null);
   const precarga = rutaPrecarga(analysisId);
 
   useEffect(() => {
