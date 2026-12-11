@@ -353,7 +353,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 86 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 87 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -394,7 +394,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n, donde, dicho: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · ${k} con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 86) F(`§2 · hay ${gs.length} guiones; son 86 (si sumas uno, súmalo acá y en el encabezado)`);
+    // ACTA (tanda 7): 87 con T7a (comparar a secas, «Dos comunas» y «los N» con otra cifra).
+    if (gs.length !== 87) F(`§2 · hay ${gs.length} guiones; son 87 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34", "K35", "P41", "P42", "P43", "P44", "P45", "P46"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -1748,7 +1749,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       //      que maneja la pantalla (abrir el depto, la cuenta, Mis deptos, empezar). Y cada tipo de chip que el código ofrece aparece
       //      ofrecido en algún guion (un guion por chip).
       {
-        const PANTALLA = /^(ver:|cuenta:|mis_deptos$|empezar$)/;
+        // ACTA (tanda 7, punto 1): «Dos deptos» (cmp:deptos) lo contesta la ruta (planComparar, antes de decidir) con el modo comparar, como
+        // los chips de la pantalla; decidir no lo ve. Lo fija el banco (CZ-07).
+        const PANTALLA = /^(ver:|cuenta:|mis_deptos$|empezar$|cmp:deptos$)/;
         const ofrecidos = new Set<string>(); const malos22 = new Set<string>(); let tocados = 0;
         const firma = (d: Decision, turno: number) => `${d.partes.map((x) => x.p).join("+")}|${d.acciones.map((x) => JSON.stringify(x)).join(",")}|${d.opciones.map((o) => o.id).join(",")}|${textoDecision(d, turno)}`;
         for (const g of guiones()) {
@@ -2144,7 +2147,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 86 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 87 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

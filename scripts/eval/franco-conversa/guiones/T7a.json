@@ -1,0 +1,15 @@
+{
+  "id": "T7a",
+  "titulo": "Tanda 7 (segunda prueba de Fabrizio en el iPhone, 11-dic-2026): «comparar» a secas con una zona a la vista pregunta qué compara; «Dos comunas» pone la zona al lado de una cercana; «muéstrame los N» con una cifra que no dijo Franco no inventa un grupo y ofrece los dos.",
+  "turnos": [
+    { "hace": { "dice": "Muéstrame Ñuñoa" }, "previo": true },
+    { "hace": { "dice": "3 millones" }, "previo": true },
+    { "hace": { "toca": "g:compra:solo" }, "previo": true },
+    { "hace": { "dice": "30 millones" }, "previo": true },
+    { "hace": { "dice": "comparar" }, "espera": { "partes": ["que_comparar"], "opciones": ["cmp:deptos", "cmp:zonas"], "modelo": false, "no": ["duda"] } },
+    { "hace": { "toca": "cmp:zonas" }, "espera": { "partes": ["con_cual_zona"], "modelo": false, "texto": ["¿Con cuál comparo Ñuñoa?"] } },
+    { "hace": { "toca": "cmpz:Providencia" }, "espera": { "partes": ["compara_zonas", "cual_zona"], "opciones": ["lugar:Ñuñoa", "lugar:Providencia"], "modelo": false } },
+    { "hace": { "dice": "muéstrame los 999" }, "espera": { "partes": ["los_n_otra"], "opciones": ["lente:fuera", "lente:dentro"], "modelo": false, "texto": ["no tengo un grupo de 999"] } },
+    { "hace": { "toca": "lente:fuera" }, "espera": { "partes": ["lente_fuera"], "acciones": ["mostrar"], "modelo": false } }
+  ]
+}

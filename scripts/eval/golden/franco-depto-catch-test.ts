@@ -20,7 +20,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Acta (tanda 6b, 11-dic-2026, punto 5 de Fabrizio): la sugerencia que explica el veredicto se arma con preguntaPorQue (la etiqueta de la
 // pantalla en minúsculas, «¿Por qué dice ajustar?»), nunca con el valor guardado («¿Por qué dice AJUSTA SUPUESTOS?»).
-import { preguntaPorQue } from "../../../src/lib/franco-conversa/depto/nombre-veredicto";
+import { preguntaPorQue, veredictoEnPregunta } from "../../../src/lib/franco-conversa/depto/nombre-veredicto";
+import { DUDA_COPY } from "../../../src/lib/franco-conversa/depto/dudas-codigo";
 import { readFileSync } from "node:fs";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -106,6 +107,8 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       // simular, y la segunda sugerencia es lo que queda al mes; nunca «¿Y si pongo más pie?».
       if (t0.texto !== BIENVENIDA_COPY.abiertoSinSimular) F(`1 · [${s.key}] la bienvenida sin motor no es «${BIENVENIDA_COPY.abiertoSinSimular}» («${t0.texto}»)`);
       if (bienvenidaDepto(d, true) !== "Puedo explicarte este informe, simular cambios en el pie, el plazo o el precio, y compararlo con otros deptos.") F(`1 · [${s.key}] la bienvenida de quien abrió el informe no es la del archivo («${bienvenidaDepto(d, true)}»)`);
+      // TANDA 7, PUNTO 7: la frase del veredicto por código usa el nombre de la pantalla (comprar, ajustar, buscar otro), nunca el guardado.
+      if (d.veredicto && (/\b(AJUSTA SUPUESTOS|BUSCAR OTRA|COMPRAR)\b/.test(DUDA_COPY.veredicto(d.veredicto, d.score ?? null)) || !DUDA_COPY.veredicto(d.veredicto, null).includes(`dice ${veredictoEnPregunta(d.veredicto)}`))) F(`1 · [${s.key}] «El informe dice…» no usa el nombre de la pantalla («${DUDA_COPY.veredicto(d.veredicto, null)}»)`);
       const tres = [preguntaPorQue(String(d.veredicto)), "¿Cuánto me queda al mes?", "Compáralo con otro"];
       if (JSON.stringify(t0.sugerencias) !== JSON.stringify(tres) || t0.sugerencias.includes(SUGERENCIA_PIE)) F(`1 · [${s.key}] las sugerencias de la bienvenida sin motor no son una de cada tipo (${t0.sugerencias.join(" · ")})`);
       if (JSON.stringify(sugerenciasBienvenida(d, true)) !== JSON.stringify([preguntaPorQue(String(d.veredicto)), SUGERENCIA_PIE, "Compáralo con otro"])) F(`1 · [${s.key}] las sugerencias de la bienvenida con motor no son las del archivo`);

@@ -170,7 +170,13 @@ export const CASOS_DEPTO: CasoDepto[] = [
   C("DD-22b", "resultado", "por qué ese veredicto?", PORQUE),
   C("DD-22c", "resultado", "por qué le pones esa nota?", PORQUE),
   // Con el informe en AJUSTA SUPUESTOS (con administración), «¿por qué dice comprar?» contestaba el porqué de AJUSTA sin decir que no dice COMPRAR.
-  C("DD-24", "resultado", "por qué dice comprar?", { via: "codigo", si: [{ re: /No dice COMPRAR: dice AJUSTA SUPUESTOS/, por: "no aclara que el informe no dice COMPRAR" }] }, { en: ["informe_admin"] }),
+  // ACTA (tanda 7, punto 7): el veredicto se dice con el nombre de la pantalla en todo el chat, así que la aclaración es «No dice comprar:
+  // dice ajustar» y ya no «No dice COMPRAR: dice AJUSTA SUPUESTOS». La regla del caso (aclara que no dice lo que preguntó) es la misma.
+  C("DD-24", "resultado", "por qué dice comprar?", { via: "codigo", si: [{ re: /No dice comprar: dice ajustar/, por: "no aclara que el informe no dice comprar" }] }, { en: ["informe_admin"] }),
+  // Punto 7 (tanda 7, segunda prueba de Fabrizio): «Dice AJUSTA SUPUESTOS». Toda respuesta del chat usa el nombre de la pantalla (comprar,
+  // ajustar, buscar otro); el chequeo general de correr.ts lo vigila en todos los casos, y estos lo piden en las preguntas del veredicto.
+  C("VD-02", "resultado", "¿me conviene comprarlo?", { via: "codigo", no: [{ re: /\b(AJUSTA SUPUESTOS|BUSCAR OTRA|COMPRAR)\b/, por: "dice el veredicto con el nombre guardado" }] }, { fuente: "iphone-11dic" }),
+  C("VD-03", "resultado", "por qué dice buscar otro?", { via: "codigo", si: [{ re: /\bdice (comprar|ajustar|buscar otro)\b|^Porque/, por: "no dice el veredicto con el nombre de la pantalla" }] }, { fuente: "iphone-11dic", en: ["informe_admin"] }),
   // Capa pagada de la tanda 4: «¿el barrio es seguro?» contestaba los seguros del crédito, y «¿me conviene arrendarlo amoblado?», si
   // conviene comprarlo. El informe de renta larga no calcula ni el barrio ni el amoblado: van al modelo, que dice que no lo sabe.
   C("DD-25", "resultado", "¿el barrio es seguro?", { via: "modelo", no: [{ re: /seguros del crédito|desgravamen/, por: "contesta los seguros del crédito" }] }),

@@ -22,7 +22,7 @@ import { fichaDe, turno, type Pantalla, type SalidaTurno } from "./turno";
 import { cifrasDe, GRAVES, juzgar, NOMBRE_CATEGORIA, textoAntes, type Antes, type Caso, type Categoria, type Falla } from "./caso";
 import { CASOS_MAPA_GUION, type CasoMapa } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION, COL_A, COL_B, COL_C, type CasoCmp, type Variante } from "./situaciones/comparacion";
-import { familia } from "./caso";
+import { familia, VEREDICTO_GUARDADO } from "./caso";
 import { cruzar, revisar, type DatoDepto, type Escenario } from "./coherencia";
 import { capRate } from "../../../src/lib/asesoria/tres";
 import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
@@ -229,6 +229,8 @@ function correrDepto(c: CasoDepto): Resultado {
     const texto = burbujas.join(" ");
     const ed = c.esperaDepto;
     if (!burbujas.length) F.push({ cat: "no_entiende", detalle: "una pregunta sin respuesta escrita" });
+    // EL VEREDICTO CON EL NOMBRE DE LA PANTALLA, EN TODO EL CHAT (tanda 7, punto 7: «Dice AJUSTA SUPUESTOS»).
+    if (VEREDICTO_GUARDADO.test(texto)) F.push({ cat: "palabra_interna", detalle: "dice el veredicto con el nombre guardado, no con el de la pantalla (comprar, ajustar, buscar otro)" });
     else if (ed.via === "codigo" && via === "modelo") F.push({ cat: "responde_otra", detalle: "esperaba la cifra del informe por código; la manda al modelo" });
     for (const k of ed.cifras?.(x, p) ?? []) if (!texto.includes(k)) F.push({ cat: "cifra_distinta", detalle: `no dice ${k}, la cifra del informe` });
     for (const s0 of ed.si ?? []) if (!s0.re.test(texto)) F.push({ cat: "falta_lo_esperado", detalle: s0.por });

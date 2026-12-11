@@ -135,6 +135,36 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     if (!/\n\.ex-cmp-salir \{[^}]*width: 44px; height: 44px;/.test(css)) F("4 · la X de la franja mide menos de 44 px");
     // La franja ocupa el lugar del contador (no lo tapa: lo oculta mientras se elige).
     if (!/\.ex\[data-eligiendo-cmp="1"\] \.ex-contador \{ visibility: hidden; \}/.test(css) || !/data-eligiendo-cmp=\{franjaCmp \? "1" : undefined\}/.test(cli)) F("4 · la franja de comparar tapa el contador");
+    // TANDA 7, PUNTO 2: el aviso de comparar no tapa el cartel del lugar. Con la franja, el cartel (y la pastilla de Franco) bajan debajo de
+    // ella —su borde de arriba queda más abajo que el de abajo de la franja, con 12 px de aire— y se pliegan a su título.
+    {
+      const topArriba = Number(css.match(/\n\.ex\[data-eligiendo-cmp="1"\] \.as-arriba \{ top: (\d+)px; \}/)?.[1] ?? NaN);
+      // El alto de la franja es el mayor entre su min-height y la X (44 px) más el relleno de arriba y de abajo (medido: 56 px en 390 × 844).
+      const pad = (franja.match(/padding: (\d+)px (\d+)px (\d+)px/) ?? []).slice(1).map(Number);
+      const altoFranja = Math.max(Number(franja.match(/min-height: (\d+)px;/)?.[1] ?? NaN), 44 + (pad[0] ?? NaN) + (pad[2] ?? NaN)), topFranja = Number(franja.match(/ top: (\d+)px;/)?.[1] ?? NaN);
+      if (!(topArriba >= topFranja + altoFranja + 12)) F(`4 · el aviso de comparar tapa el cartel del lugar (tanda 7, punto 2): el cartel queda a ${topArriba} px y la franja termina en ${topFranja + altoFranja} px`);
+      if (!/\n\.ex\[data-eligiendo-cmp="1"\] \.as-cartel-s, \.ex\[data-eligiendo-cmp="1"\] \.as-cartel-b \{ display: none; \}/.test(css)) F("4 · con el aviso de comparar, el cartel no se pliega a su título (tanda 7, punto 2)");
+      // En el computador la franja no se mete bajo el panel de Franco (400 px a la derecha, a 16 px del borde): con el panel abierto, su borde
+      // derecho (centro + la mitad del ancho) queda a la izquierda del panel. Medido a 1210 × 615: antes la ✕ quedaba bajo el panel.
+      {
+        const m = css.match(/\.ex:has\(\.as-hoja\) \.ex-cmp-franja \{ left: calc\(\(100% - (\d+)px\) \/ 2\); width: min\((\d+)px, calc\(100% - (\d+)px\)\); \}/);
+        const hp = leer("src/app/explorar/asesoria/asesoria.css").match(/\.as-hoja \{ left: auto; right: (\d+)px;[^}]*width: (\d+)px;/);
+        const panel = hp ? Number(hp[1]) + Number(hp[2]) : NaN;
+        const ok = (W: number) => !m ? false : (W - Number(m[1])) / 2 + Math.min(Number(m[2]), W - Number(m[3])) / 2 <= W - panel - 12;
+        if (!m || !Number.isFinite(panel) || ![768, 1024, 1210, 1280, 1366, 1920].every(ok)) F("4 · en el computador, la franja de comparar queda bajo el panel de Franco (tanda 7)");
+      }
+    }
+    // TANDA 7, PUNTO 3: el modo comparar no se queda puesto. Un pedido de la persona (escrito o tocado) cuya respuesta no es comparar —ni el
+    // comando «comparar» ni una respuesta sobre la comparación— lo apaga.
+    {
+      const ases = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+      const conv = sinComentarios(leer("src/app/explorar/asesoria/conversacion.tsx"));
+      const ap = ases.split("const aplicarAcciones = ")[1]?.split("\n  };")[0] ?? "";
+      if (!ap) F("4 · no encuentro aplicarAcciones en la asesoría (el extractor no corrió)");
+      else if (!/const pedido = ev\?\.tipo === "dice" \|\| ev\?\.tipo === "toca";/.test(ap) || !/const sobreComparar = acciones\.some\(\(c\) => c\.tipo === "comparar"\) \|\| \(estado\.cmpMapa != null && estado\.cmpMapa\.turno === estado\.turno\);/.test(ap) || !/if \(pedido && !sobreComparar && p\.comparandoActivo\) p\.alTerminarComparar\?\.\(\);/.test(ap)) F("4 · un pedido que no es comparar no apaga el modo comparar (tanda 7, punto 3)");
+      if (!/cbRef\.current\.alAcciones\(d\.acciones, d\.estado, d\.mensajes, ev\);/.test(conv) || !/alAcciones: \(acciones, estado, mensajes, ev\) => aplicarAcciones\(acciones, estado, mensajes, ev\)/.test(ases)) F("4 · la asesoría no sabe qué pedido trajo la respuesta (tanda 7, punto 3)");
+      if (!/alTerminarComparar=\{terminarComparar\}/.test(cli)) F("4 · la página no le pasa a Franco cómo terminar el modo comparar (tanda 7, punto 3)");
+    }
     // El pin marcado se distingue en el mapa (14b): se le pasan los marcados, los pinta en tinta con check y anillo, y son tocables.
     const mapa = sinComentarios(leer("src/app/explorar/mapa-explorar.tsx"));
     if (!/marcados=\{marcados\}/.test(cli)) F("4 · el mapa no recibe los marcados");

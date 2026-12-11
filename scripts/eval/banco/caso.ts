@@ -92,7 +92,7 @@ export interface Caso {
   id: string;
   texto: string;
   /** De dónde sale: la prueba de Fabrizio, la pasada de Claude, franco_preguntas, franco_turnos, una variante o un caso nuevo. */
-  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "capa-con-gasto-t3" | "simulados-t4" | "iphone-10dic" | "texto-fabrizio" | "preview-claude-t4" | "simulados-t3b";
+  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "capa-con-gasto-t3" | "simulados-t4" | "iphone-10dic" | "iphone-11dic" | "texto-fabrizio" | "preview-claude-t4" | "simulados-t3b";
   variante_de?: string;
   /** Lo que escribe el lector simulado (la ficha que el lector real debería devolver; la capa con gasto mide si lo hace). */
   lee?: Partial<Ficha>;
@@ -127,6 +127,8 @@ export function familia(p: string): string {
   return p;
 }
 
+/** El valor guardado del veredicto escrito en una respuesta (tanda 7, punto 7). */
+export const VEREDICTO_GUARDADO = /\b(AJUSTA SUPUESTOS|BUSCAR OTRA|COMPRAR)\b/;
 const INTERNAS = /\b(abiert[oa]s?|tarjetas?|publicaci[oó]n(es)?|ficha|plantilla|lector|universo)\b/i;
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const pct1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -190,6 +192,8 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   if (!s.burbujas.length && !s.bloques.length) F.push({ cat: "no_entiende", detalle: "no responde nada" });
   // TODA PREGUNTA TERMINA CON UNA RESPUESTA ESCRITA EN EL CHAT (tanda 4, chequeo general): una tarjeta o una acción de pantalla no la contesta.
   else if (ES_PREGUNTA_CASO.test(c.texto) && !s.burbujas.length) F.push({ cat: "no_entiende", detalle: `una pregunta sin respuesta escrita (solo ${[...s.bloques, ...s.acciones].join(", ") || "nada"})` });
+  // EL VEREDICTO CON EL NOMBRE DE LA PANTALLA (tanda 7, punto 7): comprar, ajustar o buscar otro, nunca el valor guardado.
+  if (VEREDICTO_GUARDADO.test(s.burbujas.join(" "))) F.push({ cat: "palabra_interna", detalle: "dice el veredicto con el nombre guardado, no con el de la pantalla" });
   // La tarjeta del tope, una vez por turno (tanda 3b, punto 2: el simulado «preguntón» la vio dos veces seguidas en t12).
   if (s.bloques.filter((b) => b === "tarjeta").length > 1) F.push({ cat: "sobra", detalle: `la tarjeta del tope sale ${s.bloques.filter((b) => b === "tarjeta").length} veces en el mismo turno` });
   else if (s.via !== "comparar" && fams.length && fams.every((f) => f === "guion") && !avanzo) F.push({ cat: "no_entiende", detalle: "responde solo con la misma pregunta del guion" });
