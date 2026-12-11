@@ -11,7 +11,7 @@ import type { PreguntaCmp } from "../../../src/lib/franco-conversa/base/comparar
 import { arriendoDicho, quienGana, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { AL_MODELO, type SalidaTurno } from "./turno";
 
-export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta", "contradice", "mapa_vacio", "accion_incumplida"] as const;
+export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta", "contradice", "mapa_vacio", "accion_incumplida", "sugerencia_incumplida"] as const;
 export type Grave = (typeof GRAVES)[number];
 export type Categoria = Grave | "guion_intercalado" | "botones_del_guion" | "boton_viejo" | "palabra_interna" | "falta_lo_esperado" | "sobra" | "boton";
 export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
@@ -24,6 +24,7 @@ export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
   contradice: "Afirma algo que no calza con los datos o con otra respuesta",
   mapa_vacio: "El mapa queda en cero por el perfil sin decir el motivo",
   accion_incumplida: "Anuncia algo que la pantalla no puede hacer",
+  sugerencia_incumplida: "Una sugerencia de Franco no hace lo que promete",
   guion_intercalado: "El guion se mete en la respuesta",
   botones_del_guion: "Quedan los botones del guion sin su pregunta",
   boton_viejo: "Quedan botones que no son de esta respuesta",
@@ -51,6 +52,8 @@ export type Accion =
 export interface Chequeo { re: RegExp; cat?: Categoria; por?: string; pide?: string; cuenta?: boolean }
 export interface Espera {
   accion: Accion | Accion[];
+  /** Que el turno ofrezca al menos una sugerencia (el barrido del punto 2: sin sugerencias, el chequeo de que funcionan no prueba nada). */
+  sugiere?: boolean;
   /** El lugar al que va el mapa. */
   lugar?: string;
   /** La pregunta de la comparación que tiene que reconocer. */
@@ -300,6 +303,7 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
     const a = s.r.acciones.find((x) => x.tipo === "comparar") as { ids: string[] } | undefined;
     if (!a || a.ids.join("|") !== e.comparaIds.join("|")) F.push({ cat: "responde_otra", detalle: `no abre la comparación de ${e.comparaIds.join(" y ")} (${a ? a.ids.join(", ") || "elegir" : "sin orden de comparar"})` });
   }
+  if (e.sugiere && !s.sugerencias.length) F.push({ cat: "falta_lo_esperado", detalle: "no ofrece ninguna sugerencia" });
   if (e.mapaZonas) {
     const m = s.r.acciones.find((a) => a.tipo === "mostrar") as (Extract<SalidaTurno["r"]["acciones"][number], { tipo: "mostrar" }> & { zonas?: Array<{ nombre: string }> }) | undefined;
     const z = (m?.zonas ?? []).map((x) => x.nombre).join("|");

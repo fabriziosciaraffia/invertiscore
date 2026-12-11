@@ -39,6 +39,9 @@ export const EXPLICA_INVERTIR = "Yo gestiono la compra para que cierres en las m
 const filtroConteo = (d: D, conDorm: boolean): string =>
   `${conDorm && d.dorm ? ` ${d.dorm}` : ""}${d.solos ? (conDorm ? (d.n === 1 ? " que se paga solo" : " que se pagan solos") : (d.n === 1 ? " y se paga solo" : " y se pagan solos")) : ""}${d.rindeMin ? `${conDorm || !d.solos ? (d.n === 1 ? " que rinde" : " que rinden") : (d.n === 1 ? " y rinde" : " y rinden")} más de ${String(d.rindeMin).replace(".", ",")} %` : ""}${precioTxt({ minUF: (d.minUF as number | null) ?? undefined, maxUF: (d.maxUF as number | null) ?? undefined })}`;
 const conv = (n: number) => (n === 1 ? "conviene 1" : `convienen ${miles(n)}`);
+/** «¿Cuánto rinden aquí?» con menos de MIN_RINDE_ZONA deptos con rinde (12-dic-2026): no hay cifra típica, y se dice. Va en minúscula para
+ *  sumarse a la frase del precio; sola, con mayúscula. */
+export const POCOS_RINDE = "son muy pocos para decir cuánto rinde el típico";
 const losMuestro = (n: number) => (n === 1 ? "¿Te lo muestro?" : "¿Te los muestro?");
 /** «que se pagan solos» → «que se paga solo» cuando es uno. */
 const etiq = (e: string, n: number) => (n === 1 ? String(e ?? "").replace("que se pagan solos", "que se paga solo").replace("que rinden más de", "que rinde más de") : String(e ?? ""));
@@ -149,12 +152,18 @@ export const PLANTILLAS = {
   mostrar_zona: p(false, (d) => `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.`, (d) => `${cap(d.donde)} hay ${miles(d.n)}${d.dorm ? ` ${d.dorm}` : ""} que ${d.n === 1 ? "conviene" : "convienen"}${filtroConteo(d, false)}.`),
   // Con tope (`alcanzan`), el número es el del mapa: los que le alcanzan; con ninguno, solo el precio típico de la zona.
   mostrar_zona_precio: p(false, (d) => {
-    const precio = `${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo, antes de gastos.` : d.precio != null ? "." : ""}`;
+    // Sin rinde de los que le alcanzan (12-dic-2026, punto 3): el de los que convienen, marcado, o que son muy pocos; en la misma frase del
+    // precio, para no pasar de dos frases.
+    const sinRinde = d.rinde == null && d.rindeConv != null ? `; los que convienen aquí rinden ${pct(d.rindeConv)} al año por arriendo, antes de gastos` : d.rinde == null && d.pocosRinde ? `; ${POCOS_RINDE}` : "";
+    const precio = `${d.precio != null ? ` El depto típico cuesta UF ${miles(d.precio)}` : ""}${d.precio != null && d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo, antes de gastos.` : d.precio != null ? `${sinRinde}.` : ""}`;
     const tipico = `el depto típico cuesta UF ${miles(d.precio)}${d.rinde != null ? ` y rinde ${pct(d.rinde)} al año por arriendo, antes de gastos` : ""}`;
     if (d.alcanzan && d.soloPrecio) return `${cap(d.lugar)}, ${tipico}.`;
-    if (d.alcanzan && d.n > 0) return `${cap(zonaFrase(d.donde))} ${alc(d.n)}.${precio}`;
-    if (d.alcanzan) return `${cap(zonaFrase(d.donde))} no te alcanza ninguno de los que convienen${d.precio != null ? `: ${tipico}` : ""}.`;
-    return `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.${precio}`;
+    // Los que le alcanzan no llegan a un rinde típico (punto 3, 12-dic-2026): el rinde es el de los que convienen, y lo dice.
+    // Y si preguntó cuánto rinden y no hay con qué decirlo (menos de MIN_RINDE_ZONA con rinde), lo dice: la pregunta no queda sin respuesta.
+    const sobreConv = d.precio != null || d.rinde != null ? "" : d.rindeConv != null ? ` Los que convienen aquí rinden ${pct(d.rindeConv)} al año por arriendo, antes de gastos.` : d.pocosRinde ? ` ${cap(POCOS_RINDE)}.` : "";
+    if (d.alcanzan && d.n > 0) return `${cap(zonaFrase(d.donde))} ${alc(d.n)}.${precio}${sobreConv}`;
+    if (d.alcanzan) return `${cap(zonaFrase(d.donde))} no te alcanza ninguno de los que convienen${d.precio != null ? `: ${tipico}` : ""}.${sobreConv}`;
+    return `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.${precio}${d.precio == null && d.rinde == null && d.pocosRinde ? ` ${cap(POCOS_RINDE)}.` : ""}`;
   }),
   mostrar_filtrado: p(false, (d) => `${d.n === 1 ? "Queda" : "Quedan"} ${miles(d.n)} ${etiq(d.etiqueta, d.n)}.`),
   // Con los que no le alcanzan en gris (tanda 6, lámina 17b): cuántos convienen, cuántos le alcanzan y que el resto se ve en gris.

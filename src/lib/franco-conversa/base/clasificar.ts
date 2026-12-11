@@ -290,11 +290,16 @@ function lugaresComparados(sinPunt: string, conO = false, actual: Lugar | null =
   }
   return null;
 }
-/** «Las Condes o La Reina», sin signo de pregunta (12-dic-2026): la frase es solo dos lugares separados por «o». */
+/** «Las Condes o La Reina», sin signo de pregunta (12-dic-2026): la frase es SOLO dos lugares separados por «o», cada lado el nombre entero
+ *  (con «en», «metro» o «estación» delante, a lo más). «busco en Providencia o Ñuñoa» es una búsqueda, no una comparación (guion P34). */
 function dosLugaresConO(sinPunt: string): boolean {
-  const m = sinPunt.replace(/[¿?¡!.,;]/g, " ").replace(/\s+/g, " ").trim().match(/^(?:y |ya |entonces )?(.+?) o (.+)$/);
+  const m = sinPunt.replace(/[¿?¡!.,;]/g, " ").replace(/\s+/g, " ").trim().match(/^(?:(?:y|ya|entonces) )?(.+?) o (.+)$/);
   if (!m) return false;
-  return [m[1], m[2]].every((t) => t.split(" ").length <= 5 && !!buscarLugar(t)?.lugar);
+  const soloElNombre = (t: string) => {
+    const l = buscarLugar(t)?.lugar;
+    return !!l && [t, t.replace(/^(?:en (?:el )?)?(?:metro |estacion )?/, "")].includes(normal(l.nombre));
+  };
+  return soloElNombre(m[1]) && soloElNombre(m[2]);
 }
 /** Varias preguntas en una frase van juntas a la duda (antes quedaba solo la última). */
 /** Un saludo suelto («hola», «buenas tardes», «hola Franco»). No es una pregunta: con datos en la misma frase, Franco decía «Para eso no

@@ -32,6 +32,7 @@ import { sembrarDesdeFila } from "../../../src/lib/franco-conversa/base/perfil-g
 import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/perfil-completo";
 import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/perfil-lente";
 import { ctxTope, ctxZonas } from "./universo";
+import { revisarSugerencias } from "./sugerencias";
 import { CASOS_ZONAS, type CasoZonas, type EstadoZonas } from "./situaciones/zonas";
 import { CASOS_CODIGOS, CODIGOS_BANCO, CODIGOS_FUERA, CODIGO_SIN_PINES, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
 import type { CodigoResuelto } from "../../../src/lib/franco-conversa/base/codigos-charla";
@@ -123,7 +124,7 @@ function correrPerfil(c: CasoPerfil, ctx: Ctx): Resultado {
       const donde = `${clave}${cuenta ? "" : " · sin cuenta"}`;
       const ids = s.estado.mirando.tres.length ? s.estado.mirando.tres : est.mirando.tres;
       const esc: Escenario = { clave: `perfil|${ids.join(",")}`, datos: datosMapa(ids, ctx, s.estado.tope?.plazo ?? 30, s.estado), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: SOBRE_DEPTOS(s.partes) };
-      corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta, antes: est, plazo: s.estado.tope?.plazo ?? 30 }), esc });
+      corridas.push({ donde, salida: s, fallas: [...juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta, antes: est, plazo: s.estado.tope?.plazo ?? 30 }), ...revisarSugerencias(s, (t) => turno(s.estado, { tipo: "dice", texto: t }, ctx, { ficha: null, colsServidor: (ids) => colsDeTres(ids, ctx, s.estado.tope?.plazo ?? 30) }))], esc });
       const s0 = turno(est, ev, ctx, { ficha: null, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
       graves.push(...juzgar(c, s0, { enGuion: false, opcionesGuion: [], cuenta, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${donde}: ${f.detalle}` })));
     }
@@ -162,7 +163,7 @@ function correrZonas(c: CasoZonas, ctx: Ctx): Resultado {
     const leida = c.leePor && clave in c.leePor ? c.leePor[clave] : c.lee;
     const o = { pantalla: pantalla ?? null, colsServidor: (ids: string[]) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) };
     const s = turno(est, ev, ctx, { ...o, ficha: leida ? fichaDe(leida) : null });
-    corridas.push({ donde: clave, salida: s, fallas: juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 }) });
+    corridas.push({ donde: clave, salida: s, fallas: [...juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 }), ...revisarSugerencias(s, (t) => turno(s.estado, { tipo: "dice", texto: t }, ctx, { ...o, ficha: null }))] });
     const s0 = turno(est, ev, ctx, { ...o, ficha: null });
     graves.push(...juzgar(c, s0, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
   }
@@ -242,7 +243,7 @@ function correrCodigos(c: CasoCodigos, ctx: Ctx): Resultado {
     const j = { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: 30, cols: pantalla?.cols, colsTres: clave === "t" ? colsCodigos(est.mirando.tres, ctx, sin) : undefined };
     // LO QUE FRANCO ANUNCIA, LA PANTALLA LO HACE (revisión del paso 3): con lo que la pantalla tiene cargado y lo que el servidor le puede dar.
     const incumple = (x: typeof s): Falla[] => accionIncumplida(x.burbujas.join(" "), x.r.acciones as Array<{ tipo: string; ids?: string[]; agregar?: boolean }>, { tiene: (id) => tiene.has(id), cargable: (id) => ctx.universo.some((u) => u.id === id), max: COMPARAR_MAPA_MAX }).map((d) => ({ cat: "accion_incumplida" as const, detalle: d }));
-    corridas.push({ donde: clave, salida: s, fallas: [...juzgar(c, s, j), ...incumple(s)] });
+    corridas.push({ donde: clave, salida: s, fallas: [...juzgar(c, s, j), ...incumple(s), ...revisarSugerencias(s, (t) => turno(s.estado, { tipo: "dice", texto: t }, ctx, { ...o, ficha: null }))] });
     const s0 = turno(est, ev, ctx, { ...o, ficha: null });
     graves.push(...incumple(s0).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
     graves.push(...juzgar(c, s0, j).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
@@ -289,7 +290,7 @@ function correrLente(c: CasoLente, ctx: Ctx): Resultado {
     const leida = c.leePor && clave in c.leePor ? c.leePor[clave] : c.lee;
     const ficha = leida ? fichaDe(leida) : null;
     const s = turno(est, ev, ctx, { ficha, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
-    const fallas = juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 });
+    const fallas = [...juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 }), ...revisarSugerencias(s, (t) => turno(s.estado, { tipo: "dice", texto: t }, ctx, { ficha: null, colsServidor: (ids) => colsDeTres(ids, ctx, s.estado.tope?.plazo ?? 30) }))];
     // LA MISMA PREGUNTA EN EL MISMO ESTADO DA LA MISMA RESPUESTA (tanda 6, chequeo general; B1: Manuel Montt y después Salvador).
     if (c.repetir) {
       const s2 = turno(s.estado, ev, ctx, { ficha, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
@@ -423,7 +424,7 @@ function correrMapa(c: CasoMapa, ctx: Ctx): Resultado {
         const ids = s.estado.mirando.tres.length ? s.estado.mirando.tres : est.mirando.tres;
         const esc: Escenario = { clave: `mapa|${ids.join(",")}`, datos: datosMapa(ids, ctx, s.estado.tope?.plazo ?? 30, s.estado), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: SOBRE_DEPTOS(s.partes) };
         const colsTres = c.espera.cifrasComoCmp && ids.length ? colsDeTres(ids, ctx, s.estado.tope?.plazo ?? 30) : undefined;
-        corridas.push({ donde, salida: s, fallas: juzgar(c, s, { enGuion: true, opcionesGuion, cuenta, antes: est, colsTres, plazo: s.estado.tope?.plazo ?? 30 }), esc });
+        corridas.push({ donde, salida: s, fallas: [...juzgar(c, s, { enGuion: true, opcionesGuion, cuenta, antes: est, colsTres, plazo: s.estado.tope?.plazo ?? 30 }), ...revisarSugerencias(s, (t) => turno(s.estado, { tipo: "dice", texto: t }, ctx, { ficha: null }))], esc });
         const s0 = turno(est, ev, ctx, { ficha: null });
         graves.push(...juzgar(c, s0, { enGuion: true, opcionesGuion, cuenta, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${donde}: ${f.detalle}` })));
       }
@@ -469,7 +470,7 @@ function correrCmp(c: CasoCmp, ctx: Ctx): Resultado {
     const ev: Evento = { tipo: "dice", texto: c.texto };
     const o = { antes: e, enGuion: false, opcionesGuion: enGuion.opciones.map((x) => x.texto), cols: pant.cols as DeptoCmpMapa[], pie: pant.pie, plazo: pant.plazo, cuenta: true };
     const s = turno(e, ev, ctx, { pantalla: pant, ficha: c.lee ? fichaDe(c.lee) : null });
-    corridas.push({ donde: DONDE_CMP[v], salida: s, fallas: juzgar(c, s, o), esc: { clave: `cmp|${v}`, datos: datosCmp(pant.cols as DeptoCmpMapa[]), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: false } });
+    corridas.push({ donde: DONDE_CMP[v], salida: s, fallas: [...juzgar(c, s, o), ...revisarSugerencias(s, (t) => turno(s.estado, { tipo: "dice", texto: t }, ctx, { pantalla: pant, ficha: null }))], esc: { clave: `cmp|${v}`, datos: datosCmp(pant.cols as DeptoCmpMapa[]), texto: s.burbujas.join(" ").replace(AL_MODELO_RE, ""), persona: c.texto, sobreDeptos: false } });
     const s0 = turno(e, ev, ctx, { pantalla: pant, ficha: null });
     graves.push(...juzgar(c, s0, o).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${v}: ${f.detalle}` })));
   }
@@ -596,6 +597,12 @@ export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]
     afirmaciones.push({ caso: r.caso.id, donde: k.donde, afirma });
   }
   for (const x of cruzar(afirmaciones)) rs.find((r) => r.caso.id === x.caso)!.corridas[0]?.fallas.push(x.falla);
+  // EL BARRIDO DE SUGERENCIAS NO PUEDE PASAR VACÍO (12-dic-2026, punto 2): si las comunas dejan de ofrecer sugerencias, el chequeo de que
+  // funcionan quedaría verde sin haber tocado ninguna. Piso: la mitad de las comunas con alguna, y alguna «Compárala con».
+  const sg = rs.filter((r) => /^SG-/.test(r.caso.id));
+  const sugs = sg.flatMap((r) => r.corridas.flatMap((k) => k.salida.sugerencias as string[]));
+  const conSug = sg.filter((r) => r.corridas.some((k) => (k.salida.sugerencias as string[]).length)).length;
+  if (sg.length && (conSug * 2 < sg.length || !sugs.some((t) => /^Compárala con /.test(t)))) sg[0].corridas[0]?.fallas.push({ cat: "falta_lo_esperado", detalle: `el barrido de sugerencias tocó pocas: ${conSug} de ${sg.length} comunas con alguna${sugs.some((t) => /^Compárala con /.test(t)) ? "" : ", y ninguna «Compárala con»"}` });
   for (const r of rs) { r.fallas = unicas(r.corridas.flatMap((x) => x.fallas)); r.pasa = r.corridas.length > 0 && !r.fallas.length; }
   const ids = rs.map((r) => r.caso.id);
   const dup = ids.filter((x, i) => ids.indexOf(x) !== i);

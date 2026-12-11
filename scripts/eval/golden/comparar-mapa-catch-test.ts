@@ -29,7 +29,9 @@ import { readFileSync } from "node:fs";
 import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { CIRCULO_COPY, fraseCorta } from "../../../src/lib/asesoria/circulo";
 import { MOTIVOS_REGISTRO, textosHoja, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
-import { conclusionZonas, idAbrirZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } from "../../../src/lib/franco-conversa/base/comparar-zonas";
+import { conclusionZonas, idAbrirZonas, respuestaZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } from "../../../src/lib/franco-conversa/base/comparar-zonas";
+import { tipicoConRespaldo } from "../../../src/lib/franco-conversa/base/decidir";
+import { PLANTILLAS, POCOS_RINDE } from "../../../src/lib/franco-conversa/base/plantillas";
 import { mensajesDe } from "../../../src/lib/franco-conversa/base/conversar";
 import { sinBloquesViejos } from "../../../src/lib/franco-conversa/memoria/hilo-comparar";
 import type { MensajeHilo } from "../../../src/lib/franco-conversa/memoria/pantalla";
@@ -349,6 +351,43 @@ export function runDosComunas(F: (m: string) => void): void {
   if (!/\n\.as-cartel-x \{[^}]*width: 44px; height: 44px;/.test(leer("src/app/explorar/asesoria/asesoria.css"))) F("7 · la X del cartel mide menos de 44 px");
 }
 
+/** §10 · UNA RAYA SOLA NO EXPLICA NADA (12-dic-2026, punto 3 de Fabrizio: Las Condes contra Vitacura con tope UF 4.140, «Rinde al año» con
+ *  raya en las dos y el precio de Vitacura también). La regla: con tope, el precio típico es el de los que le alcanzan si son al menos 3, y
+ *  el rinde si al menos 8 tienen rinde; si no llegan, la cifra es la de los que convienen y el pie lo dice. Dos cifras de bases distintas no
+ *  se destacan ni se declaran ganadoras. Y «¿Cuánto rinden aquí?» nunca calla: el rinde de los que convienen, o que son muy pocos. */
+export function runRespaldoZonas(F: (m: string) => void): void {
+  // La regla, sobre la función que arma las cifras de cada zona.
+  const vit = tipicoConRespaldo({ leAlcanzan: 0, tipicoAlcanzan: { precioUF: null, rindePct: null }, precioMedianoUF: 5200, rindePct: 4.1 });
+  const lc = tipicoConRespaldo({ leAlcanzan: 7, tipicoAlcanzan: { precioUF: 3137, rindePct: null }, precioMedianoUF: 4300, rindePct: 5.4 });
+  const sinTope = tipicoConRespaldo({ leAlcanzan: null, tipicoAlcanzan: null, precioMedianoUF: 4300, rindePct: 5.4 });
+  if (vit.precio !== 5200 || vit.rinde !== 4.1 || !vit.deConvienen.precio || !vit.deConvienen.rinde) F(`10 · sin ninguno que le alcance, las cifras no son las de los que convienen (${JSON.stringify(vit)})`);
+  if (lc.precio !== 3137 || lc.deConvienen.precio || lc.rinde !== 5.4 || !lc.deConvienen.rinde) F(`10 · con 7 que le alcanzan, el precio no es el de ellos o el rinde no cae a los que convienen (${JSON.stringify(lc)})`);
+  if (sinTope.deConvienen.precio || sinTope.deConvienen.rinde) F("10 · sin tope, las cifras se marcan como de los que convienen (ya lo son, sin pie)");
+  // El cableado: la comparación de zonas arma sus columnas con esa función.
+  const dec = sinComentarios(leer("src/lib/franco-conversa/base/decidir.ts"));
+  const cz = dec.match(/function compararZonas\([^]*?\n\}/)?.[0] ?? "";
+  if (!/alcanzan: medidas\[i\]\.leAlcanzan, \.\.\.tipicoConRespaldo\(medidas\[i\]\) \}\)/.test(cz)) F("10 · la comparación de zonas no arma sus cifras con tipicoConRespaldo");
+  // La tabla y su pie.
+  const Z = (o: Partial<ZonaCmp> & { nombre: string }): ZonaCmp => ({ tipo: "comuna", convienen: 30, alcanzan: 7, precio: 3137, rinde: 5.4, ...o });
+  const a = Z({ nombre: "Las Condes", convienen: 36, deConvienen: { precio: false, rinde: true } });
+  const b = Z({ nombre: "Vitacura", convienen: 12, alcanzan: 0, precio: 5200, rinde: 4.1, deConvienen: { precio: true, rinde: true } });
+  const t = tablaZonas([a, b], 4140);
+  if (t.filas.some((f) => f.v.includes("—"))) F(`10 · la tabla todavía muestra una raya con cifras de los que convienen (${JSON.stringify(t.filas)})`);
+  const espPie = "Con tu perfil: llegas hasta UF 4.140. En Las Condes te alcanzan 7, muy pocos para saber cuánto rinde el típico: esa cifra es de los que convienen. En Vitacura no te alcanza ninguno: las cifras son de los que convienen.";
+  if (t.nota !== espPie) F(`10 · el pie no dice de dónde salen las cifras: «${t.nota}» (esperado «${espPie}»)`);
+  if (t.filas.find((f) => f.k === "Precio típico")?.mejor !== -1) F("10 · se destaca el precio de una zona contra el de otra que sale de otros deptos");
+  if (t.filas.find((f) => f.k === "Rinde al año")?.mejor !== 0) F("10 · dos rindes de la misma base (los que convienen) no se destacan");
+  if (/cuesta (un poco )?menos/.test(conclusionZonas([a, b], true))) F("10 · la conclusión declara más barata a una zona con precios de bases distintas");
+  if (!/no salen de los mismos deptos/.test(respuestaZonas("precio", [a, b], true)) || /cuesta menos en/.test(respuestaZonas("precio", [a, b], true))) F("10 · «¿y el precio?» compara precios de bases distintas sin decirlo");
+  if (tablaZonas([Z({ nombre: "A" }), Z({ nombre: "B" })], 4140).nota !== "Con tu perfil: llegas hasta UF 4.140.") F("10 · sin respaldo, el pie dice algo más que el tope");
+  // «¿Cuánto rinden aquí?» en la zona: el de los que convienen, marcado, o que son muy pocos.
+  const conv = PLANTILLAS.mostrar_zona_precio.variantes[0]({ alcanzan: true, donde: "Providencia", lugar: "en Providencia", n: 7, precio: 2700, rinde: null, rindeConv: 5.5 } as never);
+  const pocos = PLANTILLAS.mostrar_zona_precio.variantes[0]({ alcanzan: true, donde: "Ñuñoa", lugar: "en Ñuñoa", n: 5, precio: 2510, rinde: null, rindeConv: null, pocosRinde: true } as never);
+  if (!/los que convienen aquí rinden 5,5 % al año/i.test(conv)) F(`10 · la zona no da el rinde de los que convienen cuando los que alcanzan no llegan («${conv}»)`);
+  if (!pocos.toLowerCase().includes(POCOS_RINDE)) F(`10 · «¿Cuánto rinden aquí?» sin cifra no dice que son muy pocos («${pocos}»)`);
+  if (!/pocosRinde: o\.pregunta === "rinde" && tipicoDe\(z\)\.rinde == null && z\.rindePct == null/.test(dec)) F("10 · decidir no avisa a la plantilla cuando pregunta el rinde y no hay");
+}
+
 /** Para el runner del QUICK: imprime su encabezado y sus fallas, y devuelve cuántas. */
 export async function runCompararMapaTier(): Promise<{ hard: number }> {
   console.log("\n─── TIER COMPARAR-MAPA (comparar en tres toques: la frase de quién gana con su condición, hasta tres por modalidad, la tarjeta de las láminas 14a y 14c, la franja con su X, el pin marcado, «Agregar otro depto», y Franco como círculo · 0 tokens) ───");
@@ -357,6 +396,7 @@ export async function runCompararMapaTier(): Promise<{ hard: number }> {
   runDosComunas((m) => fallas.push(m));
   runAccionCumplida((m) => fallas.push(m));
   runCabeceraCodigo((m) => fallas.push(m));
+  runRespaldoZonas((m) => fallas.push(m));
   for (const f of fallas) console.log(`  ✗ ${f}`);
   console.log(fallas.length ? `  ${fallas.length} falla(s) dura(s)` : "  ✓ COMPARAR-MAPA en orden");
   return { hard: fallas.length };
@@ -368,7 +408,7 @@ if (process.argv[1]?.endsWith("comparar-mapa-catch-test.ts")) {
     runDosComunas((m) => fallas.push(m));
     runAccionCumplida((m) => fallas.push(m));
     runCabeceraCodigo((m) => fallas.push(m));
-  runCabeceraCodigo((m) => fallas.push(m));
+    runRespaldoZonas((m) => fallas.push(m));
     for (const f of fallas) console.log(`  ✗ ${f}`);
     console.log(fallas.length ? `  ${fallas.length} falla(s)` : "  ✓ COMPARAR-MAPA en orden");
     process.exit(fallas.length ? 1 : 0);

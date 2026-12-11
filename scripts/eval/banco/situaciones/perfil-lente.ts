@@ -14,7 +14,8 @@ import type { Caso } from "../caso";
 import type { Ficha } from "../../../../src/lib/franco-conversa/base/ficha";
 import { CASOS_PERFIL } from "./perfil-completo";
 import { LECTURAS_REALES_LENTE } from "./perfil-lente-lecturas";
-import { nombresDeLugares } from "../../../../src/lib/franco-conversa/base/zona";
+import { COMUNAS_FUERA, nombresDeLugares } from "../../../../src/lib/franco-conversa/base/zona";
+import { sugerenciasDe } from "../../../../src/lib/franco-conversa/base/sugerencias";
 
 export type EstadoLente = "lente" | "leones" | "filtrado";
 /** `leePor` (tanda 6b, punto 2 de Fabrizio: «una falla que apareció con el lector real no se cierra sin el lector real»): la lectura real
@@ -134,7 +135,37 @@ const propios: CasoLente[] = [
   { id: "CZ-13", fuente: T12, texto: "compárala con Estación Central", antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: ["Ñuñoa", "Estación Central"] }, nota: "punto 1: «estación» también se borraba del nombre" },
   { id: "CZ-14", fuente: T12, texto: "Compárala con Vitacura", antes: ["muéstrame Las Condes"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: ["Las Condes", "Vitacura"] }, nota: "punto 1: el control, sin artículo (funcionaba)" },
   ...barridoLugares(),
+  ...barridoSugerencias(),
+  ...barridoVecinas(),
 ];
+
+/** LA SUGERENCIA DE LA VECINA CON CADA COMUNA Y ESTACIÓN (12-dic-2026, punto 2): el texto sale del mismo generador que usa Franco
+ *  (sugerencias.ts › sugerenciasDe, con la vecina puesta), así que si la sugerencia cambia de forma, el barrido la sigue. Mirando Ñuñoa
+ *  (o Providencia, si la vecina es Ñuñoa), tocarla compara las dos zonas. Con el lector simulado. */
+function barridoVecinas(): CasoLente[] {
+  const fuera = new Set<string>(COMUNAS_FUERA);
+  const { comunas, estaciones } = nombresDeLugares();
+  const lugares = Array.from(new Set([...comunas.filter((n) => !fuera.has(n)), ...estaciones]));
+  return lugares.flatMap((y, i) => {
+    const base = y === "Ñuñoa" ? "Providencia" : "Ñuñoa";
+    const sug = sugerenciasDe({ estado: "zona_tope", vecina: y, hayRecomendado: false, preguntadas: [] }).find((t) => t.includes(y));
+    if (!sug) return [];
+    return [{ id: `SV-${String(i + 1).padStart(3, "0")}`, fuente: T12, texto: sug, antes: [`muéstrame ${base}`], en: ["lente"] as EstadoLente[], espera: { accion: "codigo" as const, sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: [base, y] }, nota: `punto 2: la sugerencia «${sug}», tocada` }];
+  });
+}
+
+/** LAS SUGERENCIAS DE CADA COMUNA (12-dic-2026, punto 2): «muéstrame X» con el perfil, para toda comuna con cobertura. Cada sugerencia que
+ *  sale («Compárala con <vecina>», «¿Cuánto rinden aquí?», «¿Dónde me alcanza?»…) se manda tal cual en el turno siguiente y tiene que dar lo
+ *  que promete (sugerencias.ts › revisarSugerencias, que corre en todos los casos del banco). Con el lector simulado. */
+function barridoSugerencias(): CasoLente[] {
+  const fuera = new Set<string>(COMUNAS_FUERA);
+  // Con un tope alto (UF 3.130, como el de Fabrizio) y después de «no por ahora», que es cuando Franco deja de esperar respuesta y sugiere.
+  return nombresDeLugares().comunas.filter((n) => !fuera.has(n)).map((n, i) => ({
+    id: `SG-${String(i + 1).padStart(2, "0")}`, fuente: T12, texto: "no por ahora", lee: { intencion: "rechaza" as const },
+    antes: ["mi pie es UF 1.300", `¿cuánto cuestan en ${n === "Santiago" ? "Santiago Centro" : n}?`], en: ["lente"] as EstadoLente[], espera: { accion: ["codigo", "nada"] as Caso["espera"]["accion"] },
+    nota: `punto 2: las sugerencias de ${n}, tocadas`,
+  }));
+}
 
 /** EL BARRIDO DE LOS LUGARES POR NOMBRE (12-dic-2026, punto 1): toda comuna y estación cuyo nombre empieza con artículo, «San», «Santa»,
  *  «Estación» o «Pedro», en las tres formas —«compárala con X» (mirando Ñuñoa), «compara Ñuñoa con X» y «Ñuñoa o X»—: compara las dos

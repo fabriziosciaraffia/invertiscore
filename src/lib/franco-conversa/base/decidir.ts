@@ -251,8 +251,8 @@ function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasific
   // 12» con 0). Con tope, el mapa muestra los que le alcanzan (`comandoMostrar` › `ids`); al preguntar por la zona, Franco decía todos los
   // que convienen ahí, sin tope. Ahora dice los mismos que el mapa, también cuando no le alcanza ninguno (el mapa muestra 0 y la persona
   // preguntaba «¿no hay nada?»). Si el paso de después ya dice el conteo, aquí va solo el precio típico (`unConteo`).
-  else if (o.pregunta && z.leAlcanzan != null) b.di("mostrar_zona_precio", { alcanzan: true, donde: etiquetaZona(z.lugar, z.filtro), lugar: donde, n: z.leAlcanzan, precio: tipicoDe(z).precio, rinde: tipicoDe(z).rinde });
-  else if (o.pregunta) b.di("mostrar_zona_precio", { donde, n: z.convienen, precio: z.precioMedianoUF, rinde: z.rindePct, ...filtroDelConteo(z.filtro) });
+  else if (o.pregunta && z.leAlcanzan != null) b.di("mostrar_zona_precio", { alcanzan: true, donde: etiquetaZona(z.lugar, z.filtro), lugar: donde, n: z.leAlcanzan, precio: tipicoDe(z).precio, rinde: tipicoDe(z).rinde, rindeConv: tipicoDe(z).rinde == null ? z.rindePct : null, pocosRinde: o.pregunta === "rinde" && tipicoDe(z).rinde == null && z.rindePct == null && z.convienen > 0 });
+  else if (o.pregunta) b.di("mostrar_zona_precio", { donde, n: z.convienen, precio: z.precioMedianoUF, rinde: z.rindePct, pocosRinde: o.pregunta === "rinde" && z.rindePct == null && z.convienen > 0, ...filtroDelConteo(z.filtro) });
   else if (e.mirando.sinLente && z.leAlcanzan != null) b.di("lente_fuera", { donde: etiquetaZona(z.lugar, z.filtro), n: z.convienen, alcanzan: z.leAlcanzan });
   else if (z.leAlcanzan != null && z.leAlcanzan > 0) b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n: z.leAlcanzan, convienen: z.convienen });
   else if (z.leAlcanzan != null) { /* le alcanzan 0: lo dice el paso (R7) */ }
@@ -504,7 +504,15 @@ function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): vo
 }
 /** El depto típico que se dice (tanda 6b, punto 4): con tope, el de los que le alcanzan (null si no hay suficientes); sin tope, el de los
  *  que convienen. Una respuesta que habla de los que le alcanzan nunca dice el típico de los que convienen. */
-const tipicoDe = (z: Zona) => (z.leAlcanzan != null ? { precio: z.tipicoAlcanzan?.precioUF ?? null, rinde: z.tipicoAlcanzan?.rindePct ?? null } : { precio: z.precioMedianoUF, rinde: z.rindePct });
+const tipicoDe = (z: Pick<Zona, "leAlcanzan" | "tipicoAlcanzan" | "precioMedianoUF" | "rindePct">) => (z.leAlcanzan != null ? { precio: z.tipicoAlcanzan?.precioUF ?? null, rinde: z.tipicoAlcanzan?.rindePct ?? null } : { precio: z.precioMedianoUF, rinde: z.rindePct });
+/** UNA RAYA SOLA NO EXPLICA NADA (12-dic-2026, punto 3 de Fabrizio: en Las Condes contra Vitacura, «Rinde al año» con raya en las dos).
+ *  La regla: con tope, el precio típico es el de los que le alcanzan si son al menos MIN_TIPICO (3), y el rinde si al menos MIN_RINDE_ZONA
+ *  (8) tienen rinde. Si no llegan, la cifra es la de los que convienen, marcada para que el pie y la respuesta lo digan. */
+export const tipicoConRespaldo = (z: Pick<Zona, "leAlcanzan" | "tipicoAlcanzan" | "precioMedianoUF" | "rindePct">) => {
+  const t = tipicoDe(z);
+  const precio = t.precio ?? z.precioMedianoUF, rinde = t.rinde ?? z.rindePct;
+  return { precio, rinde, deConvienen: { precio: z.leAlcanzan != null && t.precio == null && precio != null, rinde: z.leAlcanzan != null && t.rinde == null && rinde != null } };
+};
 const claveVista = (e: EstadoConversacion) => JSON.stringify([e.mirando.lugar?.nombre ?? null, e.mirando.filtro, e.tope?.uf ?? null]);
 /** COMPARAR DOS ZONAS (05-dic-2026, pasada de Fabrizio, punto 4): «¿Ñuñoa o Providencia?» lo contesta el código con las cifras de las dos
  *  —cuántos convienen, cuánto cuesta y rinde el típico, y cuántos le alcanzan si hay tope— y pregunta cuál muestra, con un botón por zona.
@@ -517,7 +525,7 @@ function compararZonas(e: EstadoConversacion, b: B, ctx: Ctx, todas: readonly Lu
   const ls = todas.slice(0, 2);
   const f = { ...e.mirando.filtro, ...filtro };
   const medidas = ls.map((l) => medirZona(ctx.universo, l, perfilZona(e), f, ctx.uf));
-  const zs = ls.map((l, i) => ({ nombre: l.nombre, tipo: l.tipo, convienen: medidas[i].convienen, alcanzan: medidas[i].leAlcanzan, precio: tipicoDe(medidas[i]).precio, rinde: tipicoDe(medidas[i]).rinde })) as [ZonaCmp, ZonaCmp];
+  const zs = ls.map((l, i) => ({ nombre: l.nombre, tipo: l.tipo, convienen: medidas[i].convienen, alcanzan: medidas[i].leAlcanzan, ...tipicoConRespaldo(medidas[i]) })) as [ZonaCmp, ZonaCmp];
   const conTope = zs.every((z) => z.alcanzan != null);
   const comunas = ls.every((l) => l.tipo === "comuna");
   if (todas.length > 2) b.di("zonas_tres", { texto: ZONAS_COPY.tres(ls[0].nombre, ls[1].nombre) });

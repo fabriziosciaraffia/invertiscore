@@ -541,9 +541,12 @@ const SIN_COMPARAR = /\b(?:y|ya|bueno|oye|quiero|puedes|podrias|compar\w*|la|lo|
 // quedaba en «reina», que no es un lugar. Primero se busca con el nombre entero (solo sin las palabras de pedir); el barrido de antes queda
 // detrás, para «compáralo con la zona de Macul». Lo fija el banco (CZ-1x y el barrido de todos los lugares con artículo).
 const SIN_PEDIR = /\b(?:y|ya|bueno|oye|quiero|puedes|podrias|compar\w*|con|contra|zona|zonas|comuna|comunas)\b/g;
+/** El pedido solo al comienzo («y compárala con», «quiero comparar con la comuna de»): lo que queda es el nombre entero, también con su
+ *  «y» adentro («Puente Cal y Canto», 12-dic-2026: SIN_PEDIR borraba la «y» como si uniera dos cosas). */
+const PEDIDO_AL_COMIENZO = /^\s*(?:(?:y|ya|bueno|oye)\s+)?(?:(?:quiero|puedes|podrias)\s+)?compar\w*\s+(?:(?:con|contra|a)\s+)?(?:(?:la\s+)?(?:zona|comuna)\s+(?:de\s+)?)?/;
 function nombraUnLugar(texto: string): boolean {
   const base = normal(texto).replace(/[¿?¡!.,;]/g, " ");
-  return [SIN_PEDIR, SIN_COMPARAR].some((re) => {
+  return [PEDIDO_AL_COMIENZO, SIN_PEDIR, SIN_COMPARAR].some((re) => {
     const resto = base.replace(re, " ").replace(/\s+/g, " ").trim();
     return resto.length >= 3 && !!buscarLugar(resto)?.lugar;
   });

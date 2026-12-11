@@ -14,7 +14,12 @@ import { miles, pct } from "./plantillas";
 import { normal } from "./zona";
 
 /** Las cifras de una zona en la comparación (las mismas que medirZona; con tope, el típico es el de los que le alcanzan). */
-export interface ZonaCmp { nombre: string; tipo: "comuna" | "estacion"; convienen: number; alcanzan: number | null; precio: number | null; rinde: number | null }
+export interface ZonaCmp {
+  nombre: string; tipo: "comuna" | "estacion"; convienen: number; alcanzan: number | null; precio: number | null; rinde: number | null;
+  /** UNA RAYA SOLA NO EXPLICA NADA (12-dic-2026, punto 3 de Fabrizio): con tope, el precio típico sale de los que le alcanzan si son al menos
+   *  MIN_TIPICO, y el rinde si al menos MIN_RINDE_ZONA tienen rinde. Si no llegan, la cifra es la de los que convienen y el pie lo dice. */
+  deConvienen?: { precio: boolean; rinde: boolean };
+}
 
 /** Un precio típico que se separa menos que esto (en proporción) es un empate: UF 2.390 contra UF 2.410 no es «más barata». */
 export const EMPATE_PRECIO = 0.02;
@@ -31,6 +36,14 @@ export const ZONAS_COPY = {
   salir: "Salir de la comparación",
   tres: (a: string, b: string) => `Comparo las dos primeras: ${a} y ${b}.`,
   pie: (uf: number) => `Con tu perfil: llegas hasta UF ${miles(uf)}.`,
+  /** El pie de una columna cuyas cifras son las de los que convienen (punto 3). */
+  respaldo: (z: { nombre: string; alcanzan: number | null }, precio: boolean, rinde: boolean) => {
+    const donde = `En ${z.nombre}`;
+    if (!z.alcanzan) return `${donde} no te alcanza ninguno: las cifras son de los que convienen.`;
+    const pocos = z.alcanzan === 1 ? "te alcanza 1" : `te alcanzan ${miles(z.alcanzan)}`;
+    if (precio && rinde) return `${donde} ${pocos}, muy pocos para cifras típicas: las cifras son de los que convienen.`;
+    return precio ? `${donde} ${pocos}, muy pocos para saber cuánto cuesta el típico: esa cifra es de los que convienen.` : `${donde} ${pocos}, muy pocos para saber cuánto rinde el típico: esa cifra es de los que convienen.`;
+  },
   filas: { convienen: "Convienen", alcanzan: "Te alcanzan", precio: "Precio típico", rinde: "Rinde al año" },
 } as const;
 
@@ -45,6 +58,15 @@ function ganaPrecio(a: number | null, b: number | null): number {
   if (a == null || b == null || Math.abs(a - b) / Math.min(a, b) < EMPATE_PRECIO) return -1;
   return a < b ? 0 : 1;
 }
+/** Dos cifras se comparan solo si salen de lo mismo: las dos de los que le alcanzan, o las dos de los que convienen. */
+const mismaBase = (zs: readonly [ZonaCmp, ZonaCmp], k: "precio" | "rinde") => !!zs[0].deConvienen?.[k] === !!zs[1].deConvienen?.[k];
+const deConv = (z: ZonaCmp, k: "precio" | "rinde") => (z.deConvienen?.[k] ? " (de los que convienen)" : "");
+/** El pie de la tabla: el tope y, por columna, de dónde salen sus cifras cuando no son de los que le alcanzan. */
+export function notaZonas(zs: readonly ZonaCmp[], topeUF: number | null): string {
+  if (topeUF == null) return "";
+  const respaldos = zs.filter((z) => z.deConvienen?.precio || z.deConvienen?.rinde).map((z) => ZONAS_COPY.respaldo(z, !!z.deConvienen?.precio, !!z.deConvienen?.rinde));
+  return [ZONAS_COPY.pie(topeUF), ...respaldos].join(" ");
+}
 const todasLeAlcanzan = (z: ZonaCmp) => z.alcanzan != null && z.convienen > 0 && z.alcanzan === z.convienen;
 const donde = (z: ZonaCmp) => (z.tipo === "estacion" ? `cerca de ${z.nombre}` : `en ${z.nombre}`);
 
@@ -58,10 +80,10 @@ export function tablaZonas(zs: readonly [ZonaCmp, ZonaCmp], topeUF: number | nul
     filas: [
       { k: ZONAS_COPY.filas.convienen, v: [miles(a.convienen), miles(b.convienen)], mejor: -1 },
       ...(conTope ? [{ k: ZONAS_COPY.filas.alcanzan, v: [miles(a.alcanzan ?? 0), miles(b.alcanzan ?? 0)], mejor: -1 }] : []),
-      { k: ZONAS_COPY.filas.precio, v: [uf(a.precio), uf(b.precio)], mejor: ganaPrecio(a.precio, b.precio) },
-      { k: ZONAS_COPY.filas.rinde, v: [a.rinde == null ? "—" : pct(a.rinde), b.rinde == null ? "—" : pct(b.rinde)], mejor: ganaRinde(a.rinde, b.rinde) },
+      { k: ZONAS_COPY.filas.precio, v: [uf(a.precio), uf(b.precio)], mejor: mismaBase(zs, "precio") ? ganaPrecio(a.precio, b.precio) : -1 },
+      { k: ZONAS_COPY.filas.rinde, v: [a.rinde == null ? "—" : pct(a.rinde), b.rinde == null ? "—" : pct(b.rinde)], mejor: mismaBase(zs, "rinde") ? ganaRinde(a.rinde, b.rinde) : -1 },
     ],
-    nota: conTope ? ZONAS_COPY.pie(topeUF) : "",
+    nota: notaZonas(zs, topeUF),
   };
 }
 
@@ -76,13 +98,13 @@ export function conclusionZonas(zs: readonly [ZonaCmp, ZonaCmp], conTope: boolea
   }
   // Cada victoria con su zona: con nombre («el típico cuesta menos en Macul») y sin él («el típico cuesta menos»), para no repetirla.
   const gana: Array<{ i: number; con: string; sin: string }> = [];
-  const gr = ganaRinde(a.rinde, b.rinde);
+  const gr = mismaBase(zs, "rinde") ? ganaRinde(a.rinde, b.rinde) : -1;
   if (gr >= 0) {
     const w = zs[gr], l = zs[1 - gr];
     const poco = Math.abs(r1(w.rinde!) - r1(l.rinde!)) <= POCO_RINDE ? "un poco " : "";
     gana.push({ i: gr, con: `rinde ${poco}más ${w.nombre}`, sin: `rinde ${poco}más` });
   }
-  const gp = ganaPrecio(a.precio, b.precio);
+  const gp = mismaBase(zs, "precio") ? ganaPrecio(a.precio, b.precio) : -1;
   if (gp >= 0) {
     const w = zs[gp], l = zs[1 - gp];
     const poco = (l.precio! - w.precio!) / w.precio! <= POCO_PRECIO ? "un poco " : "";
@@ -121,6 +143,7 @@ export function respuestaZonas(q: PreguntaZonas, zs: readonly [ZonaCmp, ZonaCmp]
   if (q === "general") return conclusionZonas(zs, conTope);
   if (q === "rinde") {
     if (a.rinde == null || b.rinde == null) return "No tengo el rinde de las dos con suficientes deptos para compararlo.";
+    if (!mismaBase(zs, "rinde")) return `${pct(a.rinde)} al año ${donde(a)}${deConv(a, "rinde")} y ${pct(b.rinde)} ${donde(b)}${deConv(b, "rinde")}: no salen de los mismos deptos, así que no digo cuál rinde más.`;
     const g = ganaRinde(a.rinde, b.rinde);
     if (g < 0) return `Rinden lo mismo: ${pct(a.rinde)} al año ${donde(a)} y ${pct(b.rinde)} ${donde(b)}.`;
     const w = zs[g], l = zs[1 - g];
@@ -128,6 +151,7 @@ export function respuestaZonas(q: PreguntaZonas, zs: readonly [ZonaCmp, ZonaCmp]
   }
   if (q === "precio") {
     if (a.precio == null || b.precio == null) return "No hay suficientes deptos en las dos para decir un precio típico de cada una.";
+    if (!mismaBase(zs, "precio")) return `El típico cuesta UF ${miles(a.precio)} ${donde(a)}${deConv(a, "precio")} y UF ${miles(b.precio)} ${donde(b)}${deConv(b, "precio")}: no salen de los mismos deptos, así que no digo cuál es más barata.`;
     const g = ganaPrecio(a.precio, b.precio);
     if (g < 0) return Math.round(a.precio) === Math.round(b.precio) ? `El típico cuesta lo mismo en las dos: UF ${miles(a.precio)}.` : `El típico cuesta casi lo mismo: UF ${miles(a.precio)} ${donde(a)} y UF ${miles(b.precio)} ${donde(b)}.`;
     const w = zs[g], l = zs[1 - g];
