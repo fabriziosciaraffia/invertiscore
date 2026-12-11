@@ -81,12 +81,31 @@ const CORRETAJE: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(x.corretaj
 // Tanda 5, decisión 1: el total suma lo que es del depto, con la vacancia; la cuota del pie es financiamiento y va aparte, nombrada. El
 // informe no tiene una fila de total: Franco dice de qué se compone (cada fila con su cifra).
 const filasDelDepto = (x: LoQueMuestra) => [x.ggccVacancia, x.contribMes, x.mantencion, x.vacancia, x.corretaje, x.recambio, x.administracion].filter((n) => n > 0);
-const TOTAL: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(filasDelDepto(x).reduce((s, n) => s + n, 0)), ...filasDelDepto(x).map(pesos), ...(x.cuotaPie > 0 ? [pesos(x.cuotaPie)] : [])],
-  si: [{ re: /dividendo/, por: "no dice que el dividendo va aparte" }] };
-const TOTAL_PIE: EsperaDepto = { ...TOTAL, si: [{ re: /dividendo y de la cuota del pie/, por: "no nombra aparte la cuota del pie (es financiamiento)" }] };
+// TANDA 6, E2 (prueba de Fabrizio en el informe de San Miguel, 10-dic-2026: tuvo que preguntar dos veces más): agrupado y con el porqué.
+// Cuatro grupos —Contribuciones; Tiempo vacío (el arriendo que no entra + los gastos comunes de esos días, con «supongo N días al año sin
+// arrendatario»); Cambiar de arrendatario (la comisión del corredor + la pintura y limpieza); Mantención—, cada uno con su suma y de qué se
+// compone. El total sigue calzando con el informe.
+const GRUPOS = [
+  { re: /Contribuciones: \$/, por: "no agrupa las contribuciones" },
+  { re: /Tiempo vacío: \$/, por: "no agrupa el tiempo vacío" },
+  { re: /[Ss]upongo \d+ días al año sin arrendatario/, por: "no dice cuántos días al año supone sin arrendatario" },
+  { re: /Cambiar de arrendatario: \$/, por: "no agrupa el cambio de arrendatario" },
+  { re: /Mantención: \$/, por: "no agrupa la mantención" },
+];
+const sumasGrupos = (x: LoQueMuestra) => [pesos(x.vacancia + x.ggccVacancia), pesos(x.corretaje + x.recambio)];
+const TOTAL: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(filasDelDepto(x).reduce((s, n) => s + n, 0)), ...filasDelDepto(x).map(pesos), ...sumasGrupos(x), ...(x.cuotaPie > 0 ? [pesos(x.cuotaPie)] : [])],
+  si: [{ re: /dividendo/, por: "no dice que el dividendo va aparte" }, ...GRUPOS] };
+const TOTAL_PIE: EsperaDepto = { ...TOTAL, si: [{ re: /dividendo y de la cuota del pie/, por: "no nombra aparte la cuota del pie (es financiamiento)" }, ...GRUPOS] };
+// E2, uno solo: qué es, cuánto es y de dónde sale, en una respuesta.
+const QUE_ES_CORRETAJE: EsperaDepto = { ...CORRETAJE, si: [...(CORRETAJE.si ?? []), { re: /corredor/, por: "no dice qué es (lo que cobra el corredor)" }] };
+const RECAMBIO: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(x.recambio)],
+  si: [{ re: /pintura/, por: "no dice qué es (pintura, limpieza y arreglos)" }, { re: /medio mes de arriendo cada 2 años/, por: "no dice de dónde sale" }, { re: /comisión/, por: "no dice que es aparte de la comisión del corredor" }], no: [NO_TOTAL, NO_ARRIENDO] };
 
 // ── LOS SUPUESTOS ────────────────────────────────────────────────────────────
 const VAC: EsperaDepto = { via: "codigo", cifras: (x) => [`${String(x.vacanciaMeses).replace(".", ",")} mes`, pesos(x.vacancia)], no: [NO_TOTAL, NO_ARRIENDO] };
+// E2: «¿por qué cuenta días vacío?» dice por qué, cuántos días y lo que cuesta (el arriendo que no entra y los gastos comunes de esos días).
+const VAC_PORQUE: EsperaDepto = { via: "codigo", cifras: (x) => [pesos(x.vacancia), pesos(x.ggccVacancia)],
+  si: [{ re: /\d+ días al año/, por: "no dice cuántos días al año" }, { re: /entre un arrendatario y otro/i, por: "no dice por qué" }], no: [NO_TOTAL, NO_ARRIENDO] };
 const TASA: EsperaDepto = { via: "codigo", cifras: (x) => [pct(x.tasaPct), `${x.plazo} años`], no: [NO_TOTAL] };
 const ALZA: EsperaDepto = { via: "codigo", cifras: () => ["0,5 %"], si: [{ re: /inflación/, por: "no dice que es por sobre la inflación" }], no: [NO_ARRIENDO] };
 const PLUS: EsperaDepto = { via: "codigo", cifras: () => ["3 %"], si: [{ re: /próximos años/, por: "no dice que es lo que supone para los próximos años" }] };
@@ -123,6 +142,12 @@ export const CASOS_DEPTO: CasoDepto[] = [
   C("DD-07b", "gasto", "cuanto son los gastos al mes?", TOTAL),
   C("DD-07c", "gasto", "que costos considera el informe?", TOTAL),
   C("DD-07d", "gasto", "cuánto son los gastos del mes?", TOTAL_PIE, { en: ["informe_pie"], nota: "tanda 5: con el pie en cuotas, la cuota va aparte del total" }),
+  C("DD-07e", "gasto", "¿qué gastos tiene al mes?", TOTAL, { fuente: "iphone-10dic", nota: "San Miguel, 10-dic: la lista plana se entendió mal; preguntó dos veces más" }),
+  C("DD-08a", "gasto", "¿qué es la comisión por arrendarlo?", QUE_ES_CORRETAJE, { fuente: "iphone-10dic" }),
+  C("DD-08b", "gasto", "¿qué es el cambio de arrendatario?", RECAMBIO, { fuente: "iphone-10dic" }),
+  C("DD-08c", "gasto", "y el cambio de arrendatario de donde sale?", RECAMBIO, { fuente: "iphone-10dic" }),
+  C("DD-10d", "supuesto", "¿por qué cuenta días vacío?", VAC_PORQUE, { fuente: "iphone-10dic" }),
+  C("DD-10e", "supuesto", "por que supones que queda vacio?", VAC_PORQUE, { fuente: "iphone-10dic" }),
   C("DD-10a", "supuesto", "cuantos meses vacio supones al año?", VAC, { nota: "Claude en Chrome, 10-dic: bien" }),
   C("DD-10b", "supuesto", "qué vacancia consideras?", VAC),
   C("DD-10c", "supuesto", "cuánto tiempo supones que queda desocupado?", VAC),

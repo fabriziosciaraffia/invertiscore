@@ -152,8 +152,14 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       // filas mayores. Ahora el informe no tiene fila de total, así que Franco dice de qué se compone: el total del depto y CADA fila con su
       // cifra; la cuota del pie (financiamiento) va aparte y nombrada. La regla que queda: el total y todas las filas, nunca un total suelto.
       const gg = d.cifras.gastos;
-      const aparte = gg?.cuotaPie ? `Aparte del dividendo y de la cuota del pie (${gg.cuotaPie}), son ${gg.total} al mes: ` : `Aparte del dividendo, son ${gg?.total} al mes: `;
-      if (!gg || !tg.texto.startsWith(aparte) || gg.filas.some((f) => !tg.texto.includes(`(${f.v})`)) || / son (mantención|contribuciones|gastos comunes) /.test(tg.texto)) F(`1 · [${s.key}] los gastos no dicen el total y de qué se compone («${tg.texto}»)`);
+      // ACTA (tanda 6, E2, 10-dic-2026, prueba de Fabrizio en San Miguel): la lista plana se entendió mal. Ahora van en grupos, con su suma
+      // y de qué se compone (Contribuciones; Tiempo vacío con los días supuestos; Cambiar de arrendatario; Mantención). La regla sigue: el
+      // total y TODAS las filas del informe con su cifra, más la suma de cada grupo; nunca un total suelto.
+      const aparte = gg?.cuotaPie ? `Aparte del dividendo y de la cuota del pie (${gg.cuotaPie}), son ${gg.total} al mes:\n` : `Aparte del dividendo, son ${gg?.total} al mes:\n`;
+      const sp = d.supuestos;
+      const grupos = sp ? [sp.vacancia + sp.gastosComunesVacancia, sp.corretaje + sp.recambio].filter((n) => n > 0).map(pesos) : [];
+      if (!gg || !sp || !tg.texto.startsWith(aparte) || gg.filas.some((f) => !tg.texto.includes(f.v)) || grupos.some((g) => !tg.texto.includes(g))
+        || !/· Tiempo vacío: \$[\d.]+\. Supongo \d+ días al año sin arrendatario/.test(tg.texto) || !/· Cambiar de arrendatario: \$/.test(tg.texto)) F(`1 · [${s.key}] los gastos no dicen el total, los grupos y de qué se compone cada uno («${tg.texto}»)`);
       const tr = turno(e, d, "¿Cuál es el mayor riesgo?"); e = tr.e; todos.push(tr.texto);
       // EL RIESGO POR CASO (umbral del riesgo menor, explicar.ts): pone plata al mes, o el precio pasa en más de 10 % la mediana de su comuna;
       // si ninguno, «No veo un riesgo grande». Calculado aquí desde el motor.
