@@ -9,6 +9,8 @@
 // TODA llamada pasa por `llamar()` (scripts/eval/gasto/gasto.mjs): reserva antes, cada intento con su precio, tope de la corrida y del día.
 // La llave es SOLO ANTHROPIC_API_KEY_PRUEBAS. El banco usa su universo sintético; los simulados, el universo real (solo lectura).
 //
+// --solo-lente (tanda 6b, punto 2): solo «el mapa con un perfil que deja fuera deptos», que incluye la oferta pendiente (los casos en
+//   «leones»), con el lector real y lo último que dijo Franco (como la ruta); su lectura completa queda en lector.json para el banco.
 // Uso: node --env-file=.env.local --require ./scripts/eval/franco-conversa/sin-cache-next.cjs --import tsx scripts/eval/banco/con-gasto.ts --tope 4 [--nombre banco-tanda3] [--sin-simulados]
 // Salida (fuera del repo): ~/Downloads/franco-banco-gasto-<fecha>/ — lector.json, dudas.json, simulados.json y resumen.md.
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -31,7 +33,12 @@ import { turno, type Pantalla } from "./turno";
 import { juzgar as juzgarCaso, type Caso } from "./caso";
 import { CASOS_MAPA_GUION } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION } from "./situaciones/comparacion";
-import { conTres, deptosBanco, estadosPerfil, pantallaDe, pasos, SIT_DEPTO, SIT_PERFIL, turnoAntes } from "./correr";
+import { colsDeTres, conTres, deptosBanco, estadosLente, estadosPerfil, francoDeEstadoLente, pantallaDe, pasos, SIT_DEPTO, SIT_LENTE, SIT_PERFIL, turnoAntes } from "./correr";
+import { CASOS_LENTE } from "./situaciones/perfil-lente";
+import { ctxTope } from "./universo";
+import { textoAntes } from "./caso";
+import { fichaDe } from "./turno";
+import type { Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { CASOS_PERFIL } from "./situaciones/perfil-completo";
 import { CASOS_DEPTO_MODELO } from "./situaciones/depto";
 import { decidirEnDepto } from "../../../src/lib/franco-conversa/depto/responder";
@@ -44,7 +51,7 @@ const MODELO_JUEZ = "claude-sonnet-5-5";
 const SIMULADOS = ["pregunton", "modismos", "barrio", "corrige", "experto", "mezcla"];
 function arg(k: string): string | null { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] ?? null : null; }
 
-interface Lect { caso: string; situacion: string; donde: string; simulado: string | null; real: string | null; motivo: string; pasaConReal: boolean; fallasConReal: string[] }
+interface Lect { caso: string; situacion: string; donde: string; simulado: string | null; real: string | null; motivo: string; pasaConReal: boolean; fallasConReal: string[]; fichaReal?: Ficha | null; respuesta?: string[] }
 interface Duda { caso: string; situacion: string; texto: string; pregunta: string; respuesta: string; sinRespuesta: boolean; fallaron: string[]; juez: Juicio | null }
 interface Juicio { nota: number; responde: boolean; inventa: boolean; firme: boolean; voseo: boolean; comentario: string }
 
@@ -110,8 +117,31 @@ async function main() {
   };
 
   try {
+    // Tanda 6b · el lente y la oferta pendiente, completos: cada caso en cada uno de sus estados, con las frases de antes como en la capa
+    // gratis y, para el lector, lo último que dijo Franco (en «leones», la oferta de la estación cercana).
+    const soloLente = process.argv.includes("--solo-lente");
+    if (soloLente) {
+      const ctxT = ctxTope();
+      for (const c of CASOS_LENTE) {
+        for (const { clave, e } of estadosLente(ctxT)) {
+          if (!c.en.includes(clave)) continue;
+          let est = e;
+          let franco = francoDeEstadoLente(ctxT, clave);
+          for (const a of c.antes ?? []) {
+            const sa = turno(est, { tipo: "dice", texto: textoAntes(a) }, ctxT, { ficha: typeof a !== "string" && a.lee ? fichaDe(a.lee) : null });
+            est = sa.estado; franco = sa.burbujas;
+          }
+          const ev: Evento = { tipo: "dice", texto: c.texto };
+          const l = await leerFrase({ cliente: envuelto(`lector:${c.id}:${clave}`, 1) as never, texto: c.texto, e: est, ctx: ctxT, ultimoFranco: franco });
+          const sl = turno(est, ev, ctxT, { ficha: l.ficha, colsServidor: (ids) => colsDeTres(ids, ctxT, est.tope?.plazo ?? 30) });
+          const f = juzgarCaso(c, sl, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 });
+          lecturas.push({ caso: c.id, situacion: SIT_LENTE, donde: clave, simulado: (c.leePor && clave in c.leePor ? c.leePor[clave] : c.lee)?.intencion ?? null, real: l.ficha?.intencion ?? null, motivo: l.motivo, pasaConReal: !f.length, fallasConReal: f.map((x) => `${x.cat}: ${x.detalle}`.slice(0, 160)), fichaReal: l.ficha, respuesta: sl.burbujas });
+          avisar(`${c.id} (${clave}) → ${l.ficha?.intencion ?? "sin ficha"}${l.ficha?.lugar ? ` · lugar ${l.ficha.lugar}` : ""} · ${f.length ? "✗ " + f[0].cat : "pasa"}`);
+        }
+      }
+    }
     // 1 y 2 · El mapa, a mitad del guion: el paso del caso (o «experiencia»), con y sin cuenta; la duda solo con cuenta.
-    for (const c of CASOS_MAPA_GUION) {
+    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_MAPA_GUION) {
       for (const cuenta of [true, false]) {
         const ps = pasos(ctx, cuenta);
         const p = ps.find((x) => x.clave === (c.paso ?? "experiencia")) ?? ps[0];
@@ -126,7 +156,7 @@ async function main() {
     avisar(`mapa listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // La comparación abierta, en la primera variante del caso.
     const enGuion = pasos(ctx, true).find((p) => p.clave === "tipoRenta")!.e;
-    for (const c of CASOS_COMPARACION) {
+    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_COMPARACION) {
       const v = c.en[0];
       const pant = pantallaDe(v);
       let e = turno(enGuion, { tipo: "comparo" }, ctx, { pantalla: pant }).estado;
@@ -136,14 +166,14 @@ async function main() {
     avisar(`comparación lista: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // Tanda 4 · el mapa con el perfil completo: cada caso en su primer estado, con cuenta.
     const estP = estadosPerfil(ctx, true);
-    for (const c of CASOS_PERFIL) {
+    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_PERFIL) {
       const p = estP.find((x) => x.clave === (c.en?.[0] ?? "perfil")) ?? estP[0];
       await uno(c, SIT_PERFIL, p.clave, p.e, null, { enGuion: false, opcionesGuion: [], cuenta: true, antes: p.e }, true);
     }
     avisar(`perfil listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // Tanda 4 · dentro del depto: lo que sigue yendo al modelo, con la variable, las reglas y los controles de la ruta. El juez ve las cifras.
     const inf = deptosBanco()[0];
-    for (const c of CASOS_DEPTO_MODELO) {
+    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_DEPTO_MODELO) {
       const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: inf.d, motor: inf.motor }).estado;
       const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: inf.d, motor: inf.motor });
       if (!r.duda) { dudas.push({ caso: c.id, situacion: SIT_DEPTO, texto: c.texto, pregunta: c.texto, respuesta: "(lo contestó el código)", sinRespuesta: false, fallaron: [], juez: null }); continue; }
@@ -169,7 +199,7 @@ async function main() {
 
   // 3 · Usuarios simulados del mapa (con el universo real, solo lectura).
   const sims: unknown[] = [];
-  if (!cortado && !process.argv.includes("--sin-simulados")) {
+  if (!cortado && !process.argv.includes("--sin-simulados") && !process.argv.includes("--solo-lente")) {
     const { PERSONAS, conversar, juzgar } = await import("../franco-conversa/simulados");
     const { createServiceClient } = await import("../../../src/lib/supabase/service");
     const { universoRapido } = await import("../../../src/lib/franco-conversa/datos-servidor");
@@ -192,7 +222,7 @@ async function main() {
 
   // Resumen por situación.
   const md: string[] = [`# Banco · capa con gasto (${nombre})`, ``, `Corrida «${corrida.nombre}» · gastado US$ ${gastado().toFixed(3)} de US$ ${tope}${cortado ? ` · CORTADA: ${cortado}` : ""}`, ``];
-  for (const sit of ["Mapa, a mitad del guion", "Comparación abierta", SIT_PERFIL, SIT_DEPTO]) {
+  for (const sit of ["Mapa, a mitad del guion", "Comparación abierta", SIT_PERFIL, SIT_LENTE, SIT_DEPTO]) {
     const ls = lecturas.filter((x) => x.situacion === sit), ds = dudas.filter((x) => x.situacion === sit && x.juez);
     const igual = ls.filter((x) => x.simulado != null && x.simulado === x.real).length, conSim = ls.filter((x) => x.simulado != null).length;
     const nota = ds.length ? ds.reduce((s, x) => s + x.juez!.nota, 0) / ds.length : null;

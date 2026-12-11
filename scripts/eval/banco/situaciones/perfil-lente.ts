@@ -11,10 +11,14 @@
 // en el mismo estado da la misma respuesta (los casos con `repetir`: los lugares que nombra no cambian).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Caso } from "../caso";
+import type { Ficha } from "../../../../src/lib/franco-conversa/base/ficha";
 import { CASOS_PERFIL } from "./perfil-completo";
+import { LECTURAS_REALES_LENTE } from "./perfil-lente-lecturas";
 
 export type EstadoLente = "lente" | "leones" | "filtrado";
-export type CasoLente = Caso & { en: EstadoLente[]; repetir?: boolean };
+/** `leePor` (tanda 6b, punto 2 de Fabrizio: «una falla que apareció con el lector real no se cierra sin el lector real»): la lectura real
+ *  de la frase en cada estado, guardada de la corrida pagada, cuando el lector no lee lo mismo en todos. Manda sobre `lee`. */
+export type CasoLente = Caso & { en: EstadoLente[]; repetir?: boolean; leePor?: Partial<Record<EstadoLente, Partial<Ficha> | null>> };
 
 const PREGUNTA = (q: string) => ({ intencion: "pregunta" as const, pregunta: q });
 const VER = (lugar: string) => ({ intencion: "pide_ver" as const, lugar });
@@ -22,6 +26,8 @@ const F = "iphone-10dic" as const;
 const OFERTA = "Inés de Suárez";
 const TOPE = { re: /llegas hasta UF 1\.590/, por: "no dice hasta dónde llega con su perfil" };
 const QUEDAN = { re: /\d/, por: "no dice cuántos quedan" };
+/** Con tope UF 1.590, un «típico» de más de UF 1.590 es el de los que convienen, no el de los que le alcanzan. */
+const TIPICO_SOBRE_TOPE = { re: /t[ií]pico cuesta UF (?:1\.(?:59[1-9]|6\d\d|[7-9]\d\d)|[2-9]\.\d{3}|\d{2,}\.\d{3})/, por: "el depto típico es el de los que convienen, no el de los que le alcanzan" };
 const TODOS_SI = [{ re: /tu perfil (sigue|queda) guardado/i, por: "no dice que el perfil sigue guardado" }, QUEDAN];
 
 const propios: CasoLente[] = [
@@ -57,6 +63,25 @@ const propios: CasoLente[] = [
   { id: "LF-27", fuente: F, texto: "muéstramelo", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
   { id: "LF-29", fuente: F, texto: "a ver, déjame pensarlo un rato", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: ["codigo", "modelo"], noVa: OFERTA }, nota: "B2: una frase larga que el lector lee como «acepta» no es un sí corto" },
   { id: "LF-30", fuente: "nuevo", texto: "cambia mi pie a UF 600", antes: ["muéstrame en metro San Pablo"], en: ["lente"], espera: { accion: "codigo", no: [{ re: /convienen 0|ninguno te alcanza/, por: "culpa al perfil en un lugar donde hoy no conviene ninguno" }], si: [{ re: /no hay ninguno que convenga/, por: "no dice que ahí hoy no conviene ninguno" }] }, nota: "revisión visual del 10-dic: tras cambiar el pie en San Pablo, «convienen 0, pero con tu perfil… ninguno te alcanza»" },
+  // B2 CON EL LECTOR REAL (tanda 6b, grave, dos veces en el preview): el lector copia a la ficha el lugar que Franco ofreció («Franco le
+  // ofreció buscar en …» va en su contexto) aunque la frase nombre otro. La única ficha que reproduce la respuesta del preview palabra por
+  // palabra es esa; la corrida pagada de la tanda guarda la lectura real de cada caso y reemplaza estas.
+  { id: "LF-31", fuente: F, texto: "Muéstrame en metro moneda", lee: { intencion: "acepta", lugar: OFERTA }, en: ["leones"], espera: { accion: "mapa", lugar: "La Moneda", noVa: OFERTA }, nota: "B2 con el lector real: la ficha trae el lugar ofrecido y la frase nombra otro" },
+  { id: "LF-32", fuente: F, texto: "Muestrame en metro moneda", lee: { intencion: "pide_ver", lugar: OFERTA }, en: ["leones"], espera: { accion: "mapa", lugar: "La Moneda", noVa: OFERTA }, nota: "B2, sin tilde y la ficha como pedido" },
+  { id: "LF-33", fuente: F, texto: "muéstrame en metro moneda", lee: { intencion: "acepta", lugar: "Moneda" }, en: ["leones"], espera: { accion: "mapa", lugar: "La Moneda", noVa: OFERTA }, nota: "B2: «moneda» sin «La»" },
+  { id: "LF-34", fuente: F, texto: "mejor muéstrame en metro Santa Lucía", lee: { intencion: "acepta", lugar: OFERTA }, en: ["leones"], espera: { accion: "mapa", lugar: "Santa Lucía", noVa: OFERTA }, nota: "B2 con el lector real, otra estación" },
+  { id: "LF-35", fuente: F, texto: "y en Ñuñoa qué hay?", lee: { intencion: "pregunta", lugar: "Ñuñoa", pregunta: "¿qué hay en Ñuñoa?" }, en: ["leones"], espera: { accion: "mapa", lugar: "Ñuñoa", noVa: OFERTA }, nota: "en el preview funcionaba: que siga" },
+  { id: "LF-36", fuente: F, texto: "ya, muéstramelos", lee: { intencion: "acepta", lugar: OFERTA }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA }, nota: "la afirmación corta con el lugar ofrecido en la ficha sigue aceptando" },
+  // «TODOS EN COLOR» VALE SOLO DONDE SE PIDIÓ (tanda 6b, punto 3, la revisión en Chrome): al cambiar de lugar o limpiar vuelve el lente.
+  { id: "LF-37", fuente: F, texto: "muéstrame en metro Los Leones", lee: VER("Los Leones"), antes: ["muéstrame en metro La Moneda", "los que no me alcanzan también"], en: ["lente"], espera: { accion: "mapa", lugar: "Los Leones", mostrar: { grises: true }, no: [{ re: /te alcancen o no/, por: "sigue con todos en color en otro lugar" }] }, nota: "punto 3: otro lugar, vuelve el lente" },
+  { id: "LF-38", fuente: F, texto: "limpia los filtros", antes: ["muéstrame en metro La Moneda", "los que no me alcanzan también"], en: ["lente"], espera: { accion: "codigo", si: [{ re: /te alcanzan? \d/, por: "tras limpiar no vuelve a decir cuántos le alcanzan (sigue sin el lente)" }] }, nota: "punto 3: limpiar vuelve al lente" },
+  { id: "LF-39", fuente: F, texto: "muéstrame en metro La Moneda", lee: VER("La Moneda"), antes: ["muéstrame en metro La Moneda", "los que no me alcanzan también", "limpia los filtros"], en: ["lente"], espera: { accion: "mapa", lugar: "La Moneda", mostrar: { grises: true } }, nota: "punto 3: después de limpiar, el mismo lugar vuelve con el lente" },
+  { id: "LF-40", fuente: F, texto: "sin mi perfil, en Ñuñoa", lee: VER("Ñuñoa"), antes: ["muéstrame en metro La Moneda"], en: ["lente"], espera: { accion: "codigo", mostrar: { todos: true }, si: [{ re: /en Ñuñoa/, por: "no aplica «todos» en el lugar que nombra" }] }, nota: "punto 3: «todos» con un lugar vale para ese lugar" },
+  // EL DEPTO TÍPICO ES EL DE LOS QUE LE ALCANZAN (tanda 6b, punto 4: «En Ñuñoa te alcanzan 28… El depto típico cuesta UF 3.196» con tope
+  // UF 2.740). Si la respuesta habla de los que le alcanzan, el típico es el de esos; si no hay de esos, no se dice.
+  { id: "LF-41", fuente: F, texto: "¿cuánto cuestan cerca del metro La Moneda?", lee: { ...PREGUNTA("¿cuánto cuestan cerca del metro La Moneda?"), lugar: "La Moneda" }, en: ["lente"], espera: { accion: ["codigo", "mapa"], no: [TIPICO_SOBRE_TOPE] }, nota: "punto 4: el típico de los que le alcanzan, no el de todos" },
+  { id: "LF-42", fuente: F, texto: "y en Ñuñoa qué hay?", lee: { ...PREGUNTA("¿qué hay en Ñuñoa?"), lugar: "Ñuñoa" }, en: ["lente"], espera: { accion: ["codigo", "mapa"], no: [{ re: /t[ií]pico/i, por: "dice el depto típico de los que convienen cuando no le alcanza ninguno" }, { re: /no te alcanza ninguno[^]*ninguno te alcanza/, por: "dice dos veces que no le alcanza ninguno" }] }, nota: "punto 4: sin los que le alcanzan, el típico no se dice" },
+  { id: "LF-43", fuente: F, texto: "¿Ñuñoa o Santiago Centro?", en: ["lente"], espera: { accion: "codigo", no: [TIPICO_SOBRE_TOPE] }, nota: "punto 4: al comparar zonas con tope, el típico de los que le alcanzan" },
   { id: "LF-28", fuente: F, texto: "ya, muéstramelo porfa", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
 ];
 
@@ -65,4 +90,5 @@ const cruzados: CasoLente[] = CASOS_PERFIL.filter((c) => c.fuente === "variante"
   ...c, id: `LO-${String(i + 1).padStart(2, "0")}`, variante_de: c.id, en: ["leones"] as EstadoLente[], espera: { ...c.espera, noVa: OFERTA },
 }));
 
-export const CASOS_LENTE: CasoLente[] = [...propios, ...cruzados];
+// Cada caso corre con la lectura real de su frase en cada estado (perfil-lente-lecturas.ts, tanda 6b); el `lee` queda como lo que se esperaba.
+export const CASOS_LENTE: CasoLente[] = [...propios, ...cruzados].map((c) => ({ ...c, leePor: LECTURAS_REALES_LENTE[c.id] ?? c.leePor }));

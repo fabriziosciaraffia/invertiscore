@@ -142,6 +142,15 @@ export function estadosLente(ctx: Ctx): Array<{ clave: EstadoLente; e: EstadoCon
   filtrado = decidir(filtrado, { tipo: "dice", texto: "solo de 1 dormitorio" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", dormitorios: [1] }) }).estado;
   return [{ clave: "lente", e }, { clave: "leones", e: leones }, { clave: "filtrado", e: filtrado }];
 }
+/** Lo último que Franco dijo en cada estado del lente (tanda 6b, para la corrida pagada): el lector de la ruta lo recibe (`ultimoFranco`),
+ *  y la oferta de Los Leones está en esas burbujas. Se recalcula con `turno` solo para tener el texto; el estado sigue siendo el de arriba. */
+export function francoDeEstadoLente(ctx: Ctx, clave: EstadoLente): string[] {
+  const e = estadosLente(ctx)[0].e;
+  if (clave === "lente") return [];
+  if (clave === "leones") return turno(e, { tipo: "dice", texto: "muéstrame en metro Los Leones" }, ctx, { ficha: fichaDe({ intencion: "pide_ver", lugar: "Los Leones" }) }).burbujas;
+  const m = turno(e, { tipo: "dice", texto: "muéstrame en metro La Moneda" }, ctx, { ficha: fichaDe({ intencion: "pide_ver", lugar: "La Moneda" }) }).estado;
+  return turno(m, { tipo: "dice", texto: "solo de 1 dormitorio" }, ctx, { ficha: fichaDe({ intencion: "pide_ver", dormitorios: [1] }) }).burbujas;
+}
 /** Los lugares que nombra una respuesta (para «la misma pregunta, la misma respuesta»). */
 const LUGARES_RE = new RegExp(`\\b(${[...new Set(METRO_STATIONS.map((x) => x.name))].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "g");
 const lugaresDe = (t: string) => Array.from(new Set(t.match(LUGARES_RE) ?? [])).sort().join(", ");
@@ -153,7 +162,8 @@ function correrLente(c: CasoLente, ctx: Ctx): Resultado {
     let est = e;
     for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx);
     const ev: Evento = { tipo: "dice", texto: c.texto };
-    const ficha = c.lee ? fichaDe(c.lee) : null;
+    const leida = c.leePor && clave in c.leePor ? c.leePor[clave] : c.lee;
+    const ficha = leida ? fichaDe(leida) : null;
     const s = turno(est, ev, ctx, { ficha, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
     const fallas = juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 });
     // LA MISMA PREGUNTA EN EL MISMO ESTADO DA LA MISMA RESPUESTA (tanda 6, chequeo general; B1: Manuel Montt y después Salvador).
@@ -171,6 +181,8 @@ function correrLente(c: CasoLente, ctx: Ctx): Resultado {
 }
 
 // ── DENTRO DEL DEPTO (tanda 4, B) ───────────────────────────────────────────
+/** El valor guardado del veredicto (o cualquier veredicto en mayúsculas) dentro de una sugerencia o un botón. */
+const ROTULO_VEREDICTO = /\b(COMPRAR|AJUSTA SUPUESTOS|AJUSTAR|BUSCAR OTRA|BUSCAR OTRO)\b|Ajusta supuestos/;
 export const SIT_DEPTO = "Dentro del depto (informe de renta larga)";
 let deptos: Array<{ p: PantallaDepto; d: DeptoAbierto; x: LoQueMuestra; motor: MotorSim }> | null = null;
 /** Las tres pantallas sobre el depto de muestra del motor fijo: el informe sin administración, con 7 % y Mis deptos con datos fijos. */
@@ -202,7 +214,8 @@ function correrDepto(c: CasoDepto): Resultado {
   for (const { p, d, x, motor } of deptosBanco()) {
     if (c.en ? !c.en.includes(p) : p === "informe_pie") continue;
     // El saludo primero (como cuando abre el informe), y la pregunta.
-    const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: d, motor }).estado;
+    const r0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: d, motor });
+    const e0 = r0.estado;
     const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: d, motor });
     // Dentro del depto la duda no es una parte de la decisión: la ruta la contesta aparte (r.duda) y su texto es la respuesta escrita.
     const resp = armarRespuesta({ estado: r.estado, decision: r.duda ? { ...r.decision, partes: [{ p: "depto", d: { texto: AL_MODELO } }, ...r.decision.partes] } : r.decision, duda: () => AL_MODELO, puntoMuertoS: 40 });
@@ -210,7 +223,7 @@ function correrDepto(c: CasoDepto): Resultado {
     const burbujas = resp.mensajes.flatMap((m) => m.tipo === "texto" ? [(m as { texto: string }).texto]
       : m.tipo === "simulacion" ? [`[${(m as { titulo: string }).titulo}] ${(m as { filas: Array<{ k: string; antes: string; despues: string }> }).filas.map((f) => `${f.k} ${f.antes} → ${f.despues}`).join(" · ")} ${(m as { texto?: string }).texto ?? ""}`.trim()] : []);
     const via: SalidaTurno["via"] = r.duda ? "modelo" : burbujas.length ? "codigo" : "nada";
-    const salida = { via, partes: r.decision.partes.map((q) => q.p), plan: null as never, burbujas, bloques: [], opciones: resp.opciones?.map((o) => o.texto) ?? [], sugerencias: [], campo: null, acciones: [],
+    const salida = { via, partes: r.decision.partes.map((q) => q.p), plan: null as never, burbujas, bloques: [], opciones: resp.opciones?.map((o) => o.texto) ?? [], sugerencias: resp.sugerencias ?? [], campo: null, acciones: [],
       preguntaModelo: r.duda ? c.texto : null, comparacionAlModelo: null, estado: r.estado, r: resp } as unknown as SalidaTurno;
     const F: Falla[] = [];
     const texto = burbujas.join(" ");
@@ -221,6 +234,11 @@ function correrDepto(c: CasoDepto): Resultado {
     for (const s0 of ed.si ?? []) if (!s0.re.test(texto)) F.push({ cat: "falta_lo_esperado", detalle: s0.por });
     for (const bt of ed.botones ?? []) if (!(salida.opciones as string[]).some((o) => bt.test(o))) F.push({ cat: "boton", detalle: `falta el botón ${bt.source}` });
     for (const n of ed.no ?? []) if ((typeof n.re === "function" ? n.re(x) : n.re).test(texto)) F.push({ cat: "responde_otra", detalle: n.por });
+    // LAS SUGERENCIAS Y LOS BOTONES SIN EL RÓTULO INTERNO DEL VEREDICTO (tanda 6b, punto 5: «¿Por qué dice AJUSTA SUPUESTOS?»): lo que la
+    // persona toca habla como la pantalla, no con el valor guardado. También las del saludo.
+    const saludo = armarRespuesta({ estado: e0, decision: r0.decision, duda: () => "", puntoMuertoS: 40 });
+    const tocables = [...(salida.sugerencias as string[]), ...(salida.opciones as string[]), ...(saludo.sugerencias ?? []), ...(saludo.opciones ?? []).map((o) => o.texto)];
+    for (const t of tocables) { const m = ROTULO_VEREDICTO.exec(t); if (m) F.push({ cat: "palabra_interna", detalle: `«${t}» lleva el rótulo interno «${m[0]}»` }); }
     corridas.push({ donde: p, salida, fallas: F });
   }
   const fallas = unicas(corridas.flatMap((k) => k.fallas));
@@ -246,7 +264,7 @@ function datosCmp(cols: readonly DeptoCmpMapa[]): DatoDepto[] {
   return cols.map((c) => ({ id: `el de ${c.nombre}`, refs: new RegExp(`\\bel de ${escRe(c.nombre)}\\b|\\bel de UF ${escRe(milesB(c.precioUF))}\\b`), rinde: c.rindePct, flujo: c.flujo, precio: c.precioUF, m2: c.m2 ?? null, arriendo: c.arriendo }));
 }
 /** Sus 3 como columnas de la comparación (las mismas cifras que mostraría la comparación de esos deptos: tanda 3, MG-52/53). */
-function colsDeTres(ids: readonly string[], ctx: Ctx, plazo: number): DeptoCmpMapa[] {
+export function colsDeTres(ids: readonly string[], ctx: Ctx, plazo: number): DeptoCmpMapa[] {
   return ids.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c).map((x) => {
     const cr = capRate(x, ctx.uf);
     return { avisoId: x.id, nombre: x.id, dormitorios: x.dormitorios, m2: x.m2 ?? null, precioUF: x.precioUF, arriendo: x.arriendo ?? null, rindePct: cr == null ? null : Math.round(cr * 1000) / 10, flujo: (x.flujo as Record<number, number | null>)[plazo] ?? null, clase: "comprar", score: x.score ?? null } as DeptoCmpMapa;
