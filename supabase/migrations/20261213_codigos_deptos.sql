@@ -25,6 +25,12 @@
 --     función no cambió).
 -- Plan (regla del 02-nov-2026): asignar_codigos_deptos recorre los avisos de a uno y cada consulta interior va por
 --   deptos_codigos_clave / deptos_avisos_codigo y la clave primaria de scraped_properties; force_custom_plan por la regla.
+--   Medido por Claude el 11-dic-2026, ya aplicada, con EXPLAIN (ANALYZE, BUFFERS) del paso de republicado: Index Scan por
+--   deptos_codigos_clave, deptos_avisos_codigo y scraped_properties_pkey, 0,2 ms.
+-- Aplicada por Claude el 11-dic-2026 (13:10) desde 7e23042f: las nueve funciones calzan con el repo (md5). Carga: 19.812 códigos
+--   para 19.812 avisos, pendientes 0, codigos_con_dos_activos() vacía, todos de cinco dígitos, ningún par seguido (los primeros
+--   3.000 en 3 s; los 16.812 restantes en 40 s). Los cuatro disparadores probados (borrar, cambiar la clave, renumerar, segundo
+--   aviso activo) y aviso_de_codigo (existe y publicado; un código inexistente no devuelve fila).
 
 -- ── Tablas ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 create table public.deptos_codigos (

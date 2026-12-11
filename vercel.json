@@ -62,6 +62,10 @@
       "schedule": "20 4,8 * * *"
     },
     {
+      "path": "/api/cron/codigos-deptos",
+      "schedule": "50 4,8 * * *"
+    },
+    {
       "path": "/api/cron/activo-avisos",
       "schedule": "10,25,40,55 5 * * *"
     },

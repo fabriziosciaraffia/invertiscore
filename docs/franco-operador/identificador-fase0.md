@@ -3,7 +3,24 @@
 > Pedido por Fabrizio el 8-dic-2026; encargado como parte 2 del recorrido de la página el 9-dic-2026. **No se construye nada hasta
 > que Fabrizio apruebe este documento.** Todo lo medido abajo salió de consultas de solo lectura del 9-dic-2026; ninguna escribe.
 
-## Decisiones pendientes (para Fabrizio)
+> **Estado (11-dic-2026):** aprobado, con la decisión 1 cambiada (abajo). La migración `20261213_codigos_deptos.sql` está aplicada y la
+> carga hecha (19.812 códigos para 19.812 avisos). El código se ve en las pantallas y Franco lo entiende desde la rama
+> `claude/recorrido-p1`; el cron `codigos-deptos` (04:50 y 08:50 UTC) parte con el merge.
+
+## Decisiones de Fabrizio (11-dic-2026)
+
+- **Decisión 1, cambiada: un código por aviso activo.** Dos avisos activos nunca comparten código, aunque tengan el mismo edificio,
+  superficie, dormitorios, baños y precio. Motivo: los grupos medidos (8 avisos de 50 m² en un edificio de Estación Central) eran
+  unidades distintas, y un código repetido en dos pines anula el identificador. Es además lo reversible: un código no se separa nunca,
+  dos se pueden fusionar después (`fusionar_codigos_deptos`, la única vía para que dos activos queden en un código). Lo sostienen el
+  disparador `deptos_avisos_un_activo` y el control `codigos_con_dos_activos()`, que el cron revisa en cada corrida. La propuesta del
+  3 % de abajo queda descartada.
+- **Decisión 2:** sin excepción en el tier BANCO: la rama no sube hasta que el banco y el QUICK pasen enteros.
+- **Decisión 3:** la asignación va en su propio cron (`/api/cron/codigos-deptos`), activo desde el merge.
+- Las propuestas 2 a 6 de abajo quedan como estaban (180 días, solo usados evaluados, el absorbido responde, sin la palabra
+  «código», informes a mano sin código).
+
+## Decisiones pendientes (para Fabrizio) — texto original del 9-dic-2026
 
 1. **Dos avisos activos del mismo edificio, con la misma superficie, dormitorios y baños, y precios distintos: ¿son el mismo depto o dos?**
    Hoy hay **1.392 grupos así (3.316 avisos)**. En 497 el precio es idéntico, en 686 difiere menos de 3 % y en 345 difiere más de 10 %.

@@ -11,12 +11,8 @@ import { capturarFallaDeCron } from "@/lib/observabilidad";
 // codigos_con_dos_activos: si un código quedó con dos avisos activos (un aviso de baja que volvió a activarse), la corrida falla y
 // lo dice.
 //
-// ⚠ NO ESTÁ ACTIVA: no figura en vercel.json. Se activa cuando Claude haya aplicado el SQL y hecho la carga inicial, agregando a
-// vercel.json › crons:
-//     { "path": "/api/cron/codigos-deptos", "schedule": "50 4,8 * * *" }
-// (después de cada pasada de evaluar-avisos, 4:20 y 8:20 UTC, que corta antes de los 800 s), y sus entradas en CRONS_VIGILADOS
-// (src/lib/cron-heartbeat.ts) y CRONS_VARIAS_AL_DIA (src/lib/cron-alertas.ts), que los tiers CRONS y ALERTAS-CRONS exigen para
-// todo cron del calendario.
+// En vercel.json desde el 11-dic-2026 («50 4,8 * * *»: media hora después de cada pasada de evaluar-avisos, 4:20 y 8:20 UTC), vigilado
+// (CRONS_VIGILADOS) y en el resumen del día (CRONS_VARIAS_AL_DIA). Parte con el merge; hasta entonces Claude corre la asignación a mano.
 // Auth: Vercel Cron, `Authorization: Bearer ${CRON_SECRET}`.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -33,7 +29,7 @@ export async function GET(request: Request) {
   if (request.headers.get("authorization") !== `Bearer ${secreto}`) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const admin = createServiceClient();
-  await latirCron(admin, NOMBRE);
+  await latirCron(admin, "codigos-deptos");
   try {
     let nuevos = 0, republicados = 0, pendientes: number | null = null;
     for (let i = 0; i < VUELTAS; i++) {

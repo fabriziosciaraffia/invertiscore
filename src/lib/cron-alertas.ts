@@ -58,6 +58,7 @@ export const CRONS_VARIAS_AL_DIA: ReadonlySet<string> = new Set([
   "scrape-unidades-nuevas", // 02, 08, 14 y 20 UTC
   "reconcile-subscriptions", // cada hora
   "evaluar-avisos", // 04:20 y 08:20
+  "codigos-deptos", // 04:50 y 08:50, después de cada pasada de evaluar-avisos (el identificador de deptos, 11-dic-2026)
   "vigilar-crons", // cada 6 horas
   "semanal-prechequeo", // 03:35 a 08:35, de lunes a sábado
   "semanal-armar", // el domingo, de 11 a 23

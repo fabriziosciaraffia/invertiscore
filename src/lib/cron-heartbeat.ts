@@ -117,6 +117,9 @@ export const CRONS_VIGILADOS: CronVigilado[] = [
   { nombre: "evaluar-avisos", label: "Avisos evaluados con el motor", intervaloHoras: 24, desde: "2026-09-29T22:00:00Z",
     cadenciaDesde: "2026-10-01T14:27:00Z",
     frescura: { que: "avisos evaluados", maxHoras: 48, leer: ultimo("avisos_evaluados", "evaluado_at") } },
+  // Los códigos de depto (el identificador, 11-dic-2026): 04:50 y 08:50 UTC, después de cada pasada de evaluar-avisos. `desde` es la
+  // primera noche tras el merge: si el merge llega después, se corre esta fecha a la del deploy (si no, la vigilancia lo da por atrasado).
+  { nombre: "codigos-deptos", label: "Códigos de depto (F-48213)", intervaloHoras: 24, desde: "2026-12-12T04:50:00Z" },
   // La regla del activo en paralelo (02-dic-2026): cada día a las 05:10 UTC, después de evaluar-avisos. Cálculo sin mostrar.
   { nombre: "activo-avisos", label: "Regla del activo en paralelo (g de empate)", intervaloHoras: 24, desde: "2026-12-03T05:10:00Z" },
   { nombre: "sentry-metrics", label: "Métricas de Sentry", intervaloHoras: 24,
