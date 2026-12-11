@@ -215,6 +215,11 @@ export const PLANTILLAS = {
   con_cual_zona: p(true, (d) => `¿Con cuál comparo ${d.donde}?`),
   cuales_zonas: p(true, () => "¿Qué dos comunas comparo? Dímelas, por ejemplo «Ñuñoa y Macul»."),
   cual_zona: p(true, () => "¿Cuál te muestro?", () => "¿Cuál de las dos te muestro?"),
+  // Dos comunas lado a lado (tanda 8, lámina 18): los textos los arma comparar-zonas.ts; la tabla sale como el bloque «comparacion_mapa».
+  zonas_tres: p(false, (d) => String(d.texto ?? "")),
+  zonas_tabla: p(false, (d) => String(d.texto ?? "")),
+  zonas_conclusion: p(true, (d) => String(d.texto ?? "")),
+  zonas_resp: p(true, (d) => String(d.texto ?? "")),
   // `ref`: lo que lo distingue en la vista (zona › nombreDistinto; regla 4 de la segunda pasada): nunca «el de Las Condes» en Las Condes.
   el_mas_barato: p(true, (d) => `El más barato de los ${miles(Number(d.n))} ${d.donde} es ${d.ref}${d.m2 ? `, de ${miles(Number(d.m2))} m²` : ""}, a UF ${miles(Number(d.precio))}. ${PREGUNTA_PUERTAS}`),
   dos_puertas: p(true, (d) => (d.larga ? `${PREGUNTA_PUERTAS} ${EXPLICA_INVERTIR}` : PREGUNTA_PUERTAS)),

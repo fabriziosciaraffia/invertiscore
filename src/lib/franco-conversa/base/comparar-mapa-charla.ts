@@ -31,7 +31,8 @@ export const CMP_CHARLA_COPY = {
   /** C: con los deptos nombrados, la comparación se abre de una (la tabla llega en el turno siguiente, con el evento «comparo»). */
   abro: "Te los comparo.",
   /** Con la comparación abierta, «compáralo con otro» suma uno (tanda 2 del banco, punto 5). */
-  sumar: "Toca otro depto en el mapa y lo sumo a la comparación.",
+  // Agregado de Fabrizio a la tanda 8 (punto B): dicho completo, para que se entienda de dónde viene.
+  sumar: "Ya estás comparando dos. Toca otro depto en el mapa y lo sumo.",
   /** …y con tres ya comparados, lo dice. */
   lleno: "Ya tienes tres en la comparación, que es lo máximo. Quita uno para sumar otro, o pídeme otra comparación para empezar de nuevo.",
   /** Sin cuenta, comparar pide la cuenta (decisión 4 de la tanda 1). */
@@ -552,19 +553,27 @@ export const RETOMA_GUION = "Sigamos con lo de antes.";
 
 /** El reloj quieto con la comparación como lo último del hilo (cuarta prueba, punto 2): no dice nada ni trae el guion. null si no aplica. */
 export function quietoTrasComparar(ev: Evento, e: EstadoConversacion, puntoMuertoS: number): RespuestaConversar | null {
-  if (ev.tipo !== "quieto" || !e.cmpMapa || e.cmpMapa.turno !== e.turno) return null;
+  // También con la comparación de dos comunas como lo último (tanda 8): el reloj no la cierra.
+  if (ev.tipo !== "quieto" || !((e.cmpMapa && e.cmpMapa.turno === e.turno) || (e.cmpZonas && e.cmpZonas.turno === e.turno))) return null;
   return { estado: e, mensajes: [], opciones: [], campo: null, acciones: [], nada: true, puntoMuertoS, esperaMapa: false, sugerencias: [] };
 }
 
 /** La respuesta entera, por código. `cols`: las cifras del servidor (null en renta corta o si no se pudieron leer). */
 export function respuestaComparar(plan: Exclude<PlanCmp, null>, e0: EstadoConversacion, cols: readonly DeptoCmpMapa[] | null, o: { str: boolean; pie: number; plazo: number; puntoMuertoS: number }): RespuestaConversar {
+  // Lo que queda en pantalla es lo que va en el estado (tanda 8, B2): si no, el turno siguiente leía como «en pantalla» los botones de antes.
+  const r = respuestaComparar0(plan, e0, cols, o);
+  return r.nada ? r : { ...r, estado: { ...r.estado, opciones: r.opciones } };
+}
+function respuestaComparar0(plan: Exclude<PlanCmp, null>, e0: EstadoConversacion, cols: readonly DeptoCmpMapa[] | null, o: { str: boolean; pie: number; plazo: number; puntoMuertoS: number }): RespuestaConversar {
   // Un turno que dice algo avanza el turno (como `decidir`); el que no dice nada deja el estado como estaba.
   const e: EstadoConversacion = { ...e0, turno: e0.turno + 1 };
   const pa = e.preguntaAbierta;
   // Pedir comparar deja lo que estaba en pantalla (los botones y el campo de la pregunta pendiente del guion); la comparación y lo que se
   // responde sobre ella, no (cuarta prueba, punto 2): ahí van solo sus sugerencias.
   // Vara estricta (09-dic-2026): a mitad del guion, en vez de los botones de la pregunta pendiente, uno solo para volver a ella.
-  const sigue = pa?.tipo === "dato" ? { opciones: [OPC_SEGUIR_GUION], campo: null } : { opciones: e.opciones, campo: null };
+  // UNA RESPUESTA SIN BOTONES PROPIOS NO ARRASTRA LOS DEL TURNO ANTERIOR (tanda 8, punto B2: tras «Comparar» quedaban «Ver Santiago» y «Ver
+  // Providencia»; tras «compara dos deptos», «Muéstrame los 3»): pedir comparar va sin los botones de antes.
+  const sigue = pa?.tipo === "dato" ? { opciones: [OPC_SEGUIR_GUION], campo: null } : { opciones: [] as RespuestaConversar["opciones"], campo: null };
   const sinGuion = { opciones: [] as RespuestaConversar["opciones"], campo: null };
   const base = { acciones: [] as RespuestaConversar["acciones"], nada: false, puntoMuertoS: o.puntoMuertoS, esperaMapa: false, sugerencias: [] as string[] };
   if (plan.tipo === "comparo") {

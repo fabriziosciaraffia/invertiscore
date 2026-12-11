@@ -281,7 +281,8 @@ function lugaresComparados(sinPunt: string, conO = false, actual: Lugar | null =
   if (!COMPARA.test(sinPunt) && !(conO && /\bo\b/.test(sinPunt))) return null;
   const ls = sinPunt.split(/\b(?:y|o|vs|versus|contra|con)\b/).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
   const distintos = ls.filter((l, i) => ls.findIndex((x) => x.nombre === l.nombre) === i);
-  return distintos.length >= 2 ? distintos.slice(0, 2) : null;
+  // Hasta tres: con tres, Franco compara los dos primeros y lo dice (tanda 8, punto A7).
+  return distintos.length >= 2 ? distintos.slice(0, 3) : null;
 }
 /** Varias preguntas en una frase van juntas a la duda (antes quedaba solo la última). */
 /** Un saludo suelto («hola», «buenas tardes», «hola Franco»). No es una pregunta: con datos en la misma frase, Franco decía «Para eso no
@@ -505,7 +506,9 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   // DOS ZONAS QUE COMPARA (punto 4, 05-dic-2026): antes que sus 3 («¿Providencia o Ñuñoa, cuál conviene?» no es el criterio de los 3).
   {
     // La frase sigue: otra pregunta en ella («y las contribuciones cuánto son») va a la duda; lo que compara, no.
-    const cz = /\?/.test(todo) || PREGUNTA.test(sinPunt) || COMPARA_CON.test(sinPunt) ? lugaresComparados(sinPunt, true, e.mirando.lugar) : null;
+    // «La Florida, Macul y Ñuñoa»: la coma separa lugares como la «y» (tanda 8, punto A7).
+    const conComas = todo.replace(/[,;]+/g, " y ").replace(/[.!?]+/g, " ").replace(/\s+/g, " ").trim();
+    const cz = /\?/.test(todo) || PREGUNTA.test(sinPunt) || COMPARA_CON.test(sinPunt) ? lugaresComparados(conComas, true, e.mirando.lugar) : null;
     if (cz) out.comparaZonas = cz;
   }
   if (!out.comparaZonas && A_SECAS_CMP.test(sinPunt) && e.mirando.lugar && !e.mirando.deptoAbierto && !e.mirando.tres.length) { out.queComparar = true; return out; }

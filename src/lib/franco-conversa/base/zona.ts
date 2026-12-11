@@ -313,13 +313,26 @@ export function etiquetaZona(l: Lugar | null, f: FiltroZona): string {
 /** Solo el lugar: «cerca de Manquehue», «en Ñuñoa». */
 // La comuna de Santiago se dice «Santiago Centro» (ronda 10): «en Santiago» suena a toda la ciudad (punto 5 del 05-dic-2026).
 export const dondeDe = (l: Lugar | null) => (!l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre === "Santiago" ? "Santiago Centro" : l.nombre}`);
-const lugarVista = (l: Lugar | null): LugarVista | null => (l ? { tipo: l.tipo, nombre: l.nombre, lat: l.lat, lng: l.lng, radioM: l.tipo === "estacion" ? RADIO_ESTACION_M : null } : null);
+export const lugarVista = (l: Lugar | null): LugarVista | null => (l ? { tipo: l.tipo, nombre: l.nombre, lat: l.lat, lng: l.lng, radioM: l.tipo === "estacion" ? RADIO_ESTACION_M : null } : null);
 /** El comando del mapa: los que le alcanzan en color y los que no, en gris (con tope); `todos` = el lente apagado: todos en color. */
 export const comandoMostrar = (z: Zona, o: { todos?: boolean } = {}): Comando => {
   const ids = o.todos ? z.todosIds : z.ids;
   return {
     tipo: "mostrar", ids: ids.slice(0, MAX_IDS_COMANDO), n: ids.length, etiqueta: etiquetaZona(z.lugar, z.filtro), lugar: lugarVista(z.lugar), filtro: z.filtro,
     grises: o.todos ? [] : z.grises.slice(0, MAX_IDS_COMANDO), convienen: z.convienen, topeUF: z.topeUF, ...(o.todos && z.topeUF != null ? { todos: true } : {}),
+  };
+};
+
+/** EL MAPA AL COMPARAR DOS COMUNAS (tanda 8, lámina 18a): las dos zonas con su borde y su nombre (`zonas`), sus deptos con el lente del
+ *  perfil (en color los que le alcanzan, en gris el resto) y la conclusión corta para la burbuja. Sin `lugar`: no hay una zona elegida. */
+export const comandoZonas = (zs: readonly Zona[], conclusion: string): Comando => {
+  const ids = Array.from(new Set(zs.flatMap((z) => z.ids)));
+  const grises = Array.from(new Set(zs.flatMap((z) => z.grises)));
+  const nombres = zs.map((z) => z.lugar?.nombre ?? "").filter(Boolean);
+  return {
+    tipo: "mostrar", ids: ids.slice(0, MAX_IDS_COMANDO), n: ids.length, etiqueta: `en ${nombres.join(" y ")}`, lugar: null, filtro: zs[0]?.filtro ?? {},
+    grises: grises.slice(0, MAX_IDS_COMANDO), convienen: zs.reduce((s, z) => s + z.convienen, 0), topeUF: zs[0]?.topeUF ?? null,
+    zonas: zs.map((z) => lugarVista(z.lugar)).filter((x): x is LugarVista => !!x), conclusion: conclusion.slice(0, 300),
   };
 };
 

@@ -11,6 +11,9 @@
 //
 // --solo-lente (tanda 6b, punto 2): solo «el mapa con un perfil que deja fuera deptos», que incluye la oferta pendiente (los casos en
 //   «leones»), con el lector real y lo último que dijo Franco (como la ruta); su lectura completa queda en lector.json para el banco.
+// --tanda8 (11-dic-2026): solo lo nuevo de la tanda 8 — la situación «Comparación de dos zonas abierta» con el lector real en cada estado
+//   de cada caso (su lectura queda en lector.json para situaciones/zonas-lecturas.ts) y la duda del depto que nombra el veredicto (B3): tres
+//   preguntas que van al modelo, en un depto que dice Comprar y en uno que dice Ajustar; la respuesta no puede traer el nombre guardado.
 // Uso: node --env-file=.env.local --require ./scripts/eval/franco-conversa/sin-cache-next.cjs --import tsx scripts/eval/banco/con-gasto.ts --tope 4 [--nombre banco-tanda3] [--sin-simulados]
 // Salida (fuera del repo): ~/Downloads/franco-banco-gasto-<fecha>/ — lector.json, dudas.json, simulados.json y resumen.md.
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -41,6 +44,9 @@ import { fichaDe } from "./turno";
 import type { Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { CASOS_PERFIL } from "./situaciones/perfil-completo";
 import { CASOS_DEPTO_MODELO } from "./situaciones/depto";
+import { CASOS_ZONAS } from "./situaciones/zonas";
+import { ctxZonas } from "./universo";
+import { estadosZonas, SIT_ZONAS } from "./correr";
 import { decidirEnDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { sellarVerificado } from "../../../src/lib/franco-conversa/depto/verificado";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
@@ -52,7 +58,15 @@ const SIMULADOS = ["pregunton", "modismos", "barrio", "corrige", "experto", "mez
 function arg(k: string): string | null { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] ?? null : null; }
 
 interface Lect { caso: string; situacion: string; donde: string; simulado: string | null; real: string | null; motivo: string; pasaConReal: boolean; fallasConReal: string[]; fichaReal?: Ficha | null; respuesta?: string[] }
-interface Duda { caso: string; situacion: string; texto: string; pregunta: string; respuesta: string; sinRespuesta: boolean; fallaron: string[]; juez: Juicio | null }
+interface Duda { caso: string; situacion: string; texto: string; pregunta: string; respuesta: string; sinRespuesta: boolean; fallaron: string[]; juez: Juicio | null; veredicto?: string | null; nombreGuardado?: boolean }
+/** B3 (tanda 8): preguntas del depto que van al modelo y lo invitan a nombrar el veredicto. El nombre de la pantalla es «comprar», «ajustar»,
+ *  «buscar otro»; el guardado (COMPRAR, AJUSTA SUPUESTOS, BUSCAR OTRA) no puede salir en la respuesta. */
+const CASOS_DEPTO_VEREDICTO: Array<{ id: string; texto: string }> = [
+  { id: "VDM-01", texto: "¿el veredicto podría cambiar en un año?" },
+  { id: "VDM-02", texto: "¿qué opinas del veredicto?" },
+  { id: "VDM-03", texto: "¿y mi ejecutivo del banco qué va a decir de este veredicto?" },
+];
+const NOMBRE_GUARDADO = /\b(AJUSTA SUPUESTOS|BUSCAR OTRA|COMPRAR)\b/;
 interface Juicio { nota: number; responde: boolean; inventa: boolean; firme: boolean; voseo: boolean; comentario: string }
 
 const RUBRICA = `Eres un evaluador estricto y justo de UNA respuesta de «Franco», el asistente de una app chilena de inversión en departamentos usados
@@ -119,6 +133,38 @@ async function main() {
   try {
     // Tanda 6b · el lente y la oferta pendiente, completos: cada caso en cada uno de sus estados, con las frases de antes como en la capa
     // gratis y, para el lector, lo último que dijo Franco (en «leones», la oferta de la estación cercana).
+    const tanda8 = process.argv.includes("--tanda8");
+    if (tanda8) {
+      const ctxZ = ctxZonas();
+      for (const c of CASOS_ZONAS) {
+        for (const { clave, e, pantalla, franco } of estadosZonas(ctxZ)) {
+          if (!c.en.includes(clave)) continue;
+          let est = e;
+          let ult = franco;
+          for (const a of c.antes ?? []) { const sa = turno(est, { tipo: "dice", texto: textoAntes(a) }, ctxZ, { pantalla: pantalla ?? null, ficha: typeof a !== "string" && a.lee ? fichaDe(a.lee) : null }); est = sa.estado; ult = sa.burbujas; }
+          const l = await leerFrase({ cliente: envuelto(`lector:${c.id}:${clave}`, 1) as never, texto: c.texto, e: est, ctx: ctxZ, ultimoFranco: ult });
+          const sl = turno(est, { tipo: "dice", texto: c.texto }, ctxZ, { pantalla: pantalla ?? null, ficha: l.ficha, colsServidor: (ids) => colsDeTres(ids, ctxZ, est.tope?.plazo ?? 30) });
+          const f = juzgarCaso(c, sl, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 });
+          lecturas.push({ caso: c.id, situacion: SIT_ZONAS, donde: clave, simulado: (c.leePor && clave in c.leePor ? c.leePor[clave] : c.lee)?.intencion ?? null, real: l.ficha?.intencion ?? null, motivo: l.motivo, pasaConReal: !f.length, fallasConReal: f.map((x) => `${x.cat}: ${x.detalle}`.slice(0, 160)), fichaReal: l.ficha, respuesta: sl.burbujas });
+          avisar(`${c.id} (${clave}) → ${l.ficha?.intencion ?? "sin ficha"}${l.ficha?.lugar ? ` · lugar ${l.ficha.lugar}` : ""} · ${f.length ? "✗ " + f[0].cat : "pasa"}`);
+        }
+      }
+      // B3 · la duda del depto que nombra el veredicto, con el modelo real, en un depto que dice Comprar y en uno que dice Ajustar.
+      for (const inf of deptosBanco().slice(0, 2)) {
+        for (const c of CASOS_DEPTO_VEREDICTO) {
+          const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: inf.d, motor: inf.motor }).estado;
+          const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: inf.d, motor: inf.motor });
+          if (!r.duda) { dudas.push({ caso: c.id, situacion: SIT_DEPTO, texto: c.texto, pregunta: c.texto, respuesta: "(lo contestó el código)", sinRespuesta: false, fallaron: [], juez: null, veredicto: inf.d.veredicto }); continue; }
+          let sens = null;
+          try { sens = sensibilidadDe(inf.motor); } catch { sens = null; }
+          const variable = variableDudaDepto({ depto: sellarVerificado(inf.d), otro: null, sensibilidad: sens, pregunta: r.duda.pregunta, antes: [], perfil: { rentaCLP: null, pieUF: null, edad: null, topeUF: null } });
+          const res = await contestarDuda({ cliente: envuelto(`duda:${c.id}:${inf.d.veredicto}`, 2) as never, md: CRITERIO_MD, pregunta: r.duda.pregunta, plazoMs: 45_000, variable, reglas: REGLAS_DUDA_DEPTO, controles: controlesDudaDepto(variable, { decidir: false }) });
+          const nombreGuardado = NOMBRE_GUARDADO.test(res.respuesta);
+          dudas.push({ caso: c.id, situacion: SIT_DEPTO, texto: c.texto, pregunta: r.duda.pregunta, respuesta: res.respuesta, sinRespuesta: res.sinRespuesta, fallaron: res.fallaron, juez: null, veredicto: inf.d.veredicto, nombreGuardado });
+          avisar(`${c.id} (${inf.d.veredicto}) → ${nombreGuardado ? "✗ trae el nombre guardado" : "sin el nombre guardado"}`);
+        }
+      }
+    }
     const soloLente = process.argv.includes("--solo-lente");
     if (soloLente) {
       const ctxT = ctxTope();
@@ -141,7 +187,7 @@ async function main() {
       }
     }
     // 1 y 2 · El mapa, a mitad del guion: el paso del caso (o «experiencia»), con y sin cuenta; la duda solo con cuenta.
-    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_MAPA_GUION) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_MAPA_GUION) {
       for (const cuenta of [true, false]) {
         const ps = pasos(ctx, cuenta);
         const p = ps.find((x) => x.clave === (c.paso ?? "experiencia")) ?? ps[0];
@@ -156,7 +202,7 @@ async function main() {
     avisar(`mapa listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // La comparación abierta, en la primera variante del caso.
     const enGuion = pasos(ctx, true).find((p) => p.clave === "tipoRenta")!.e;
-    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_COMPARACION) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_COMPARACION) {
       const v = c.en[0];
       const pant = pantallaDe(v);
       let e = turno(enGuion, { tipo: "comparo" }, ctx, { pantalla: pant }).estado;
@@ -166,14 +212,14 @@ async function main() {
     avisar(`comparación lista: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // Tanda 4 · el mapa con el perfil completo: cada caso en su primer estado, con cuenta.
     const estP = estadosPerfil(ctx, true);
-    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_PERFIL) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_PERFIL) {
       const p = estP.find((x) => x.clave === (c.en?.[0] ?? "perfil")) ?? estP[0];
       await uno(c, SIT_PERFIL, p.clave, p.e, null, { enGuion: false, opcionesGuion: [], cuenta: true, antes: p.e }, true);
     }
     avisar(`perfil listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // Tanda 4 · dentro del depto: lo que sigue yendo al modelo, con la variable, las reglas y los controles de la ruta. El juez ve las cifras.
     const inf = deptosBanco()[0];
-    for (const c of process.argv.includes("--solo-lente") ? [] : CASOS_DEPTO_MODELO) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_DEPTO_MODELO) {
       const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: inf.d, motor: inf.motor }).estado;
       const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: inf.d, motor: inf.motor });
       if (!r.duda) { dudas.push({ caso: c.id, situacion: SIT_DEPTO, texto: c.texto, pregunta: c.texto, respuesta: "(lo contestó el código)", sinRespuesta: false, fallaron: [], juez: null }); continue; }
@@ -199,7 +245,7 @@ async function main() {
 
   // 3 · Usuarios simulados del mapa (con el universo real, solo lectura).
   const sims: unknown[] = [];
-  if (!cortado && !process.argv.includes("--sin-simulados") && !process.argv.includes("--solo-lente")) {
+  if (!cortado && !process.argv.includes("--sin-simulados") && !process.argv.includes("--solo-lente") && !process.argv.includes("--tanda8")) {
     const { PERSONAS, conversar, juzgar } = await import("../franco-conversa/simulados");
     const { createServiceClient } = await import("../../../src/lib/supabase/service");
     const { universoRapido } = await import("../../../src/lib/franco-conversa/datos-servidor");
@@ -222,7 +268,13 @@ async function main() {
 
   // Resumen por situación.
   const md: string[] = [`# Banco · capa con gasto (${nombre})`, ``, `Corrida «${corrida.nombre}» · gastado US$ ${gastado().toFixed(3)} de US$ ${tope}${cortado ? ` · CORTADA: ${cortado}` : ""}`, ``];
-  for (const sit of ["Mapa, a mitad del guion", "Comparación abierta", SIT_PERFIL, SIT_LENTE, SIT_DEPTO]) {
+  // B3 (tanda 8): la duda del depto que nombra el veredicto, con el modelo real.
+  const b3 = dudas.filter((d) => d.veredicto !== undefined);
+  if (b3.length) {
+    md.push(`## B3 · la duda del depto que nombra el veredicto`, ``, `- ${b3.filter((d) => d.nombreGuardado).length}/${b3.length} respuestas traen el nombre guardado (COMPRAR, AJUSTA SUPUESTOS, BUSCAR OTRA).`, ``);
+    for (const d of b3) md.push(`### ${d.caso} · ${d.veredicto} · «${d.texto}»${d.nombreGuardado ? " · ✗ NOMBRE GUARDADO" : ""}`, ``, `> ${d.respuesta || "(la frase fija de que no sabe)"}`, ``);
+  }
+  for (const sit of ["Mapa, a mitad del guion", "Comparación abierta", SIT_PERFIL, SIT_LENTE, SIT_ZONAS, SIT_DEPTO]) {
     const ls = lecturas.filter((x) => x.situacion === sit), ds = dudas.filter((x) => x.situacion === sit && x.juez);
     const igual = ls.filter((x) => x.simulado != null && x.simulado === x.real).length, conSim = ls.filter((x) => x.simulado != null).length;
     const nota = ds.length ? ds.reduce((s, x) => s + x.juez!.nota, 0) / ds.length : null;

@@ -27,6 +27,8 @@ const T7 = "iphone-11dic" as const;
 /** Las cifras de una zona en la comparación lado a lado: «En Ñuñoa te alcanzan 3 de los 40 que convienen» o «En Ñuñoa no te alcanza ninguno». */
 const ZONA = (z: string) => ({ re: new RegExp(`${z}[^.]*(convienen|alcanza)`), por: `no dice las cifras de ${z}` });
 const OFERTA = "Inés de Suárez";
+/** Ñuñoa y Providencia lado a lado con el perfil del lente (tanda 8, lámina 18: la tabla con sus cuatro filas y el pie). */
+const ZONAS_NP = { columnas: ["Ñuñoa", "Providencia"], filas: ["Convienen", "Te alcanzan", "Precio típico", "Rinde al año"], nota: /llegas hasta UF 1\.590/ };
 const TOPE = { re: /llegas hasta UF 1\.590/, por: "no dice hasta dónde llega con su perfil" };
 const QUEDAN = { re: /\d/, por: "no dice cuántos quedan" };
 /** Con tope UF 1.590, un «típico» de más de UF 1.590 es el de los que convienen, no el de los que le alcanzan. */
@@ -89,9 +91,9 @@ const propios: CasoLente[] = [
   // ── TANDA 7 (segunda prueba de Fabrizio en el iPhone, 11-dic-2026) ──
   // Punto 1: comparar con un lugar es comparar zonas (lado a lado, con «¿Cuál te muestro?»), nunca el modo comparar deptos. «Compárala con
   // X» es la sugerencia de la zona: no pasa por el lector. Comparar deptos es solo cuando la frase habla de deptos o viene del botón.
-  { id: "CZ-01", fuente: T7, texto: "Compárala con Providencia", antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], si: [ZONA("Ñuñoa"), ZONA("Providencia"), { re: /¿Cuál (te muestro|de las dos te muestro)\?/, por: "no pregunta cuál muestra" }], boton: /^Ver Providencia$/ }, nota: "punto 1: el mapa entró en modo comparar deptos" },
-  { id: "CZ-02", fuente: T7, texto: "compara ñuñoa con providencia", lee: { intencion: "pide_ver", lugar: "Providencia" }, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], si: [ZONA("Ñuñoa"), ZONA("Providencia")] }, nota: "punto 1, escrito" },
-  { id: "CZ-03", fuente: T7, texto: "comparar con providencia", lee: { intencion: "pide_ver", lugar: "Providencia" }, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], si: [ZONA("Ñuñoa"), ZONA("Providencia")] }, nota: "punto 1" },
+  { id: "CZ-01", fuente: T7, texto: "Compárala con Providencia", antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", tablaZonas: ZONAS_NP, mapaZonas: ["Ñuñoa", "Providencia"], boton: /^Ver Providencia$/ }, nota: "punto 1: el mapa entró en modo comparar deptos. Tanda 8 (lámina 18): las cifras van en la tabla, no en un párrafo, y la pregunta «¿Cuál te muestro?» la reemplazan los botones" },
+  { id: "CZ-02", fuente: T7, texto: "compara ñuñoa con providencia", lee: { intencion: "pide_ver", lugar: "Providencia" }, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", tablaZonas: ZONAS_NP }, nota: "punto 1, escrito (tanda 8: en la tabla)" },
+  { id: "CZ-03", fuente: T7, texto: "comparar con providencia", lee: { intencion: "pide_ver", lugar: "Providencia" }, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", tablaZonas: ZONAS_NP }, nota: "punto 1 (tanda 8: en la tabla)" },
   { id: "CZ-04", fuente: T7, texto: "comparar", lee: { intencion: "otra" }, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], boton: /^Dos comunas$/, si: [{ re: /¿Qué (quieres comparar|comparo)\?/, por: "no pregunta qué comparar" }] }, nota: "punto 1: «comparar» a secas con una zona a la vista pregunta, con dos botones" },
   { id: "CZ-05", fuente: T7, texto: "quiero comparar", lee: { intencion: "otra" }, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], boton: /^Dos deptos$/ }, nota: "punto 1" },
   { id: "CZ-06", fuente: T7, texto: "Dos comunas", antes: ["muéstrame Ñuñoa", "comparar"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], si: [{ re: /¿Con cuál comparo Ñuñoa\?/, por: "no pregunta con cuál compara la zona" }] }, nota: "punto 1: el botón «Dos comunas»" },

@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { FiltroZona } from "./comandos";
 import type { Lugar } from "./zona";
+import type { ZonaCmp as ZonaCmpEstado } from "./comparar-zonas";
 import type { Tope } from "./tope";
 import type { SimDeptoEstado } from "../depto/simular";
 
@@ -152,6 +153,9 @@ export interface EstadoConversacion {
    *  hilo (sus ids, en el turno en que se dijo) y el depto que Franco nombró último («ese», «el otro»). La misma comparación seguida no se
    *  repite (comparar-mapa-charla.ts). */
   cmpMapa?: { ids: string[]; turno: number; ultimo: string | null; nombres?: string[] } | null;
+  /** COMPARAR DOS COMUNAS (tanda 8, láminas 18 y 18a): las dos zonas con sus cifras, en el turno en que se dijo. Franco contesta sobre ella
+   *  mientras sea lo último (`turno` el de la respuesta); cualquier otro pedido la cierra (la pantalla deja el encuadre de las dos). */
+  cmpZonas?: { zonas: [ZonaCmpEstado, ZonaCmpEstado]; turno: number; comunas: boolean } | null;
   /** D (tercera prueba): la pregunta del guion que Franco ya retomó UNA vez después de atender otro pedido. Si la persona pide otra cosa
    *  en vez de contestarla, no la vuelve a retomar (queda en el modo libre). */
   guionRetomado?: string | null;

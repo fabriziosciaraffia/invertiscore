@@ -24,7 +24,9 @@ export type MensajeFranco =
   | { tipo: "comparacion"; titulo: string; columnas: [string, string]; filas: FilaCmp[]; texto: string }
   /** TERCERA PRUEBA DEL RECORRIDO (09-dic-2026): la comparación del mapa guardada en la conversación, con dos o tres columnas, las mismas
    *  filas y la frase de la vista (comparar-mapa-charla.ts), y los ids para «Abrir la comparación». */
-  | { tipo: "comparacion_mapa"; columnas: string[]; filas: Array<{ k: string; v: string[]; mejor: number }>; texto: string; nota: string; ids: string[] };
+  // `zonas` (tanda 8, lámina 18): la comparación de dos comunas, en el mismo bloque; sin ids de deptos, y «Abrir la comparación» vuelve a
+  // encuadrar las dos en el mapa.
+  | { tipo: "comparacion_mapa"; columnas: string[]; filas: Array<{ k: string; v: string[]; mejor: number }>; texto: string; nota: string; ids: string[]; zonas?: Array<{ tipo: "comuna" | "estacion"; nombre: string }> };
 
 export interface RespuestaConversar {
   estado: EstadoConversacion;
@@ -87,6 +89,12 @@ export function mensajesDe(partes: readonly Parte[], turno: number, duda: (pregu
       cerrar();
       const d = (parte.d ?? {}) as { titulo?: string; columnas?: [string, string]; filas?: FilaCmp[] };
       out.push({ tipo: "comparacion", titulo: String(d.titulo ?? ""), columnas: Array.isArray(d.columnas) && d.columnas.length === 2 ? [String(d.columnas[0]), String(d.columnas[1])] : ["", ""], filas: Array.isArray(d.filas) ? d.filas : [], texto: textoDe(parte, turno) });
+      continue;
+    }
+    if (parte.p === "zonas_tabla") {
+      cerrar();
+      const d = (parte.d ?? {}) as { columnas?: string[]; filas?: Array<{ k: string; v: string[]; mejor: number }>; nota?: string; zonas?: Array<{ tipo: "comuna" | "estacion"; nombre: string }> };
+      out.push({ tipo: "comparacion_mapa", columnas: Array.isArray(d.columnas) ? d.columnas : [], filas: Array.isArray(d.filas) ? d.filas : [], texto: textoDe(parte, turno), nota: String(d.nota ?? ""), ids: [], zonas: Array.isArray(d.zonas) ? d.zonas : [] });
       continue;
     }
     if (TARJETAS.has(parte.p)) {
@@ -186,6 +194,12 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   if (est.decidirPedido !== undefined && typeof est.decidirPedido !== "boolean") delete est.decidirPedido;
   if (est.vueltaDepto != null) { const v = est.vueltaDepto as unknown as Record<string, unknown>; if (!(clv(v.clave) && esTxt(v.nombre, 60) && typeof v.simulado === "boolean" && (v.dicha === undefined || typeof v.dicha === "boolean"))) delete est.vueltaDepto; }
   if (est.cmpMapa != null) { const c = est.cmpMapa as unknown as Record<string, unknown>; if (!(Array.isArray(c.ids) && c.ids.length >= 2 && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 40) && /^[0-9a-f-]{36}$/i.test(i)) && typeof c.turno === "number" && (c.ultimo === null || (esTxt(c.ultimo, 40) && (c.ids as string[]).includes(c.ultimo as string))) && (c.nombres === undefined || (Array.isArray(c.nombres) && c.nombres.length === c.ids.length && c.nombres.every((x) => esTxt(x, 60)))))) delete est.cmpMapa; }
+  if (est.cmpZonas != null) {
+    const c = est.cmpZonas as unknown as Record<string, unknown>;
+    const nulNum = (x: unknown) => x === null || (typeof x === "number" && Number.isFinite(x));
+    const zona = (z: unknown) => { const o = z as Record<string, unknown> | null; return !!o && esTxt(o.nombre, 60) && (o.tipo === "comuna" || o.tipo === "estacion") && typeof o.convienen === "number" && nulNum(o.alcanzan) && nulNum(o.precio) && nulNum(o.rinde); };
+    if (!(Array.isArray(c.zonas) && c.zonas.length === 2 && c.zonas.every(zona) && typeof c.turno === "number" && typeof c.comunas === "boolean")) delete est.cmpZonas;
+  }
   if (est.guionRetomado != null && !esTxt(est.guionRetomado, 20)) delete est.guionRetomado;
   if (est.perfilLeido !== undefined && typeof est.perfilLeido !== "boolean") delete est.perfilLeido;
   if (est.perfilPend != null) {

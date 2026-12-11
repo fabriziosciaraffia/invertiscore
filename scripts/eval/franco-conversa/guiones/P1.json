@@ -82,13 +82,10 @@
    },
    "espera": {
     "partes": [
-     "duda",
-     "retomar_corto"
+     "duda"
     ],
     "modelo": true,
-    "opciones": [
-     "seguir"
-    ],
+    "opciones": [],
     "no_texto": [
      "te alcanza 1"
     ],

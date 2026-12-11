@@ -30,10 +30,11 @@ import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type
 import { rindeComunas, type RindeComunas } from "../rinde-comunas";
 import { SUPUESTO_TEXTO } from "./supuestos";
 import { OPC_DOS_COMUNAS, OPC_DOS_DEPTOS, porQueCmp } from "./comparar-mapa-charla";
+import { conclusionZonas, OPC_ABRIR_ZONAS, preguntaZonas, respuestaZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } from "./comparar-zonas";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { claveSugerencia, esSugerencia, sugerenciasDe, type EstadoSugerencias } from "./sugerencias";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
-import { alternativa, buscarLugar, normal, cercanas, comandoMostrar, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
+import { alternativa, buscarLugar, normal, cercanas, comandoMostrar, comandoZonas, distanciaSimple, DORM_TXT, dondeDe, dormitoriosParaAfinar, enLugar, etiquetaZona, medirZona, nDe, nombreDelDepto, nombreDistinto, dondeQueda, RADIO_ESTACION_M, rindeParecido, UMBRAL_POCOS, UMBRAL_TRES, type Lugar, type PerfilZona, type Zona } from "./zona";
 
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
@@ -79,12 +80,14 @@ export class B {
   aclaraPendiente = false;
   /** Tanda 6, B2: la frase traía contenido propio y descartó la oferta de sí o no; si era una pregunta, la respuesta va sola. */
   descarto = false;
+  /** La respuesta va sola (tanda 8, B2): no retoma los botones de antes, y la red del respaldo tampoco le agrega un paso. */
+  sola = false;
   di(p: IdPlantilla, d?: Record<string, unknown>) { this.partes.push({ p, d }); if (ACLARA.has(p) && !this.aclara) this.aclaraPendiente = true; }
   tienePaso(): boolean { return this.opciones.length > 0 || this.campo != null || this.partes.some((x) => x.p !== "duda" && PASO.has(x.p)); }
 }
 /** Las partes que preguntan lo que le falta a Franco para responder: de cuál depto habla. */
 const ACLARA = new Set<string>(["tres_cual", "cual_depto"]);
-const PASO = new Set<string>(["que_comparar", "con_cual_zona", "cuales_zonas", "los_n", "los_n_otra", "cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
+const PASO = new Set<string>(["zonas_conclusion", "zonas_resp", "que_comparar", "con_cual_zona", "cuales_zonas", "los_n", "los_n_otra", "cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -496,17 +499,43 @@ const claveVista = (e: EstadoConversacion) => JSON.stringify([e.mirando.lugar?.n
 /** COMPARAR DOS ZONAS (05-dic-2026, pasada de Fabrizio, punto 4): «¿Ñuñoa o Providencia?» lo contesta el código con las cifras de las dos
  *  —cuántos convienen, cuánto cuesta y rinde el típico, y cuántos le alcanzan si hay tope— y pregunta cuál muestra, con un botón por zona.
  *  El mapa no se mueve: elige la persona. Nunca «no tengo cifras a mano». */
-function compararZonas(e: EstadoConversacion, b: B, ctx: Ctx, ls: readonly Lugar[], filtro: FiltroZona, duda: { texto: string; sobre: ClaveDato | null } | null): void {
+// TANDA 8 (11-dic-2026, láminas 18 y 18a): en el chat, tres piezas —la frase corta, la tabla (el mismo bloque de la comparación de deptos)
+// y la conclusión, que dice en qué gana cada una sin elegir—, con «Ver A» y «Ver B»; el mapa encuadra las dos con su borde y su nombre, con
+// el lente del perfil (comandoZonas). Máximo dos: con tres lugares compara los dos primeros y lo dice. La comparación queda en el estado
+// (`cmpZonas`) y Franco contesta sobre ella (sobreZonas). Lo fijan el banco (CZ2-*) y FRANCO-BASE.
+function compararZonas(e: EstadoConversacion, b: B, ctx: Ctx, todas: readonly Lugar[], filtro: FiltroZona, duda: { texto: string; sobre: ClaveDato | null } | null, reabrir = false): void {
+  const ls = todas.slice(0, 2);
   const f = { ...e.mirando.filtro, ...filtro };
-  const zonas = ls.map((l) => {
-    const z = medirZona(ctx.universo, l, perfilZona(e), f, ctx.uf);
-    return { donde: dondeDe(l), convienen: z.convienen, alcanzan: z.leAlcanzan, precio: tipicoDe(z).precio, rinde: tipicoDe(z).rinde };
-  });
-  b.di("compara_zonas", { zonas, dorm: f.dormitorios?.length === 1 ? f.dormitorios[0] : null });
-  // Otra pregunta en la misma frase: su respuesta va entre las cifras y la pregunta corta de cuál muestra.
+  const medidas = ls.map((l) => medirZona(ctx.universo, l, perfilZona(e), f, ctx.uf));
+  const zs = ls.map((l, i) => ({ nombre: l.nombre, tipo: l.tipo, convienen: medidas[i].convienen, alcanzan: medidas[i].leAlcanzan, precio: tipicoDe(medidas[i]).precio, rinde: tipicoDe(medidas[i]).rinde })) as [ZonaCmp, ZonaCmp];
+  const conTope = zs.every((z) => z.alcanzan != null);
+  const comunas = ls.every((l) => l.tipo === "comuna");
+  if (todas.length > 2) b.di("zonas_tres", { texto: ZONAS_COPY.tres(ls[0].nombre, ls[1].nombre) });
+  const dorm = f.dormitorios?.length === 1 ? f.dormitorios[0] : null;
+  const frase = ZONAS_COPY.frase(comunas).replace(/\.$/, dorm != null ? `, con ${dorm === 0 ? "estudios" : dorm === 1 ? "1 dormitorio" : `${dorm} dormitorios`}.` : ".");
+  b.di("zonas_tabla", { texto: frase, ...tablaZonas(zs, conTope ? e.tope?.uf ?? null : null), zonas: ls.map((l) => ({ tipo: l.tipo, nombre: l.nombre })) });
+  // Otra pregunta en la misma frase: su respuesta va entre la tabla y la conclusión.
   if (duda) b.partes.push({ p: "duda", pregunta: duda.texto, sobre: duda.sobre });
-  b.di("cual_zona");
+  const conclusion = conclusionZonas(zs, conTope);
+  // Reabrir desde el bloque guardado en el hilo: solo el mapa y sus botones, sin repetir la tabla en el chat.
+  if (reabrir) { b.partes = []; b.sola = true; } else b.di("zonas_conclusion", { texto: conclusion });
+  b.acciones.push(comandoZonas(medidas, conclusion));
+  e.cmpZonas = { zonas: zs, turno: e.turno, comunas };
   abrir(e, b, null, ls.map((l) => ({ id: `lugar:${l.nombre}`, texto: `Ver ${l.nombre}` })));
+}
+/** SOBRE LA COMPARACIÓN DE COMUNAS ABIERTA (tanda 8, punto A6): «¿cuál rinde más?», «¿en cuál me alcanzan más?», «¿y el precio?» los
+ *  contesta el código con las cifras de la tabla, y la comparación sigue abierta. Una frase que nombra otro lugar, o trae un dato, no es
+ *  sobre ella (la cierra). `reabrir`: el botón «Abrir la comparación» del bloque guardado en el hilo vuelve a encuadrar las dos. */
+function sobreZonas(e: EstadoConversacion, b: B, c: Clasificacion, texto: string): boolean {
+  const cz = e.cmpZonas;
+  if (!cz || cz.turno !== e.turno - 1 || c.comparaZonas) return false;
+  const q = preguntaZonas(texto);
+  // Una frase que nombra un lugar («en Ñuñoa cuánto cuestan?») habla de ese lugar, no de la comparación: va allá.
+  if (!q || !!c.lugar || Object.keys(c.datos).length > 0) return false;
+  b.di("zonas_resp", { texto: respuestaZonas(q, cz.zonas, cz.zonas.every((z) => z.alcanzan != null)) });
+  e.cmpZonas = { ...cz, turno: e.turno };
+  abrir(e, b, null, cz.zonas.map((z) => ({ id: `lugar:${z.nombre}`, texto: `Ver ${z.nombre}` })));
+  return true;
 }
 /** «COMPÁRAME LOS TRES» (sugerencia de sus 3, 06-dic-2026): lado a lado con lo que dicen sus tarjetas (tamaño y precio) y el dividendo
  *  aproximado de cada uno; termina preguntando de cuál cuenta más, con sus números. Lo que rechazó no sale. Lo fija el tier FRANCO-BASE (§25). */
@@ -1317,6 +1346,11 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
     abrir(e, b, null, vecinas.map((l) => ({ id: `cmpz:${l.nombre}`, texto: l.nombre })));
     return;
   }
+  // «Abrir la comparación» en el bloque de dos comunas guardado en el hilo (tanda 8): vuelve a encuadrar las dos en el mapa.
+  if (tipo === OPC_ABRIR_ZONAS) {
+    const ls = id.slice(OPC_ABRIR_ZONAS.length + 1).split("|").map((z) => buscarLugar(z.startsWith("e~") ? `metro ${z.slice(2)}` : z.slice(2))?.lugar).filter((l): l is Lugar => !!l);
+    if (ls.length === 2) { compararZonas(e, b, ctx, ls, {}, null, true); return; }
+  }
   if (tipo === "cmpz") {
     const actual = e.mirando.lugar;
     const otro = buscarLugar(id.slice(5))?.lugar;
@@ -1431,6 +1465,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.temas?.includes("mis_datos")) { const pt = perfilTope(e); b.datosTema.mis_datos = { renta: pt.rentaCLP ?? null, pie: pt.pieUF ?? null, edad: pt.edad ?? null, deudas: pt.deudasCLP ?? null, tope: e.tope?.uf ?? null, plazo: e.tope?.plazo ?? null }; }
   if (c.temas?.includes("precio_ver")) b.datosTema.precio_ver = { cuenta: e.cuenta, creditos: typeof ctx.creditos === "number" ? ctx.creditos : null };
   b.clasificacion = c;
+  if (sobreZonas(e, b, c, texto)) return;
   if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }
   // «Comparar» a secas con una zona a la vista (tanda 7, punto 1): qué compara, con dos botones.
   if (c.queComparar) { b.di("que_comparar"); abrir(e, b, null, [{ ...OPC_DOS_DEPTOS }, { ...OPC_DOS_COMUNAS }]); return; }
@@ -1619,7 +1654,10 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     // Y la pregunta que sigue a esa (MG-62: «¿y el banco cuánto cobra?» después del notario): sin oferta ni botones en pantalla, la
     // respuesta también va sola; el guion no se mete en el turno.
     if (c.duda && !pa && !huboDatos && e.modo === "guion" && !e.opciones.length) return;
-    if (!pa && e.opciones.length > 0 && !huboDatos) { b.di("retomar_corto"); abrir(e, b, null, e.opciones); return; }
+    // UNA RESPUESTA SIN BOTONES PROPIOS NO ARRASTRA LOS DEL TURNO ANTERIOR (tanda 8, punto B2: tras «¿qué perfil tengo guardado?» seguían
+    // «Ver Macul» y «Ver Ñuñoa»). Antes, lo último que quedó en pantalla volvía con «¿Con cuál seguimos?»: ahora la respuesta va sola. El
+    // banco lo vigila en todas las situaciones (caso.ts › «arrastra los botones del turno anterior»).
+    if (!pa && e.opciones.length > 0 && !huboDatos) { b.sola = true; return; }
     if (pa) { retomar(e, b, ctx, pa); if (terminaEnPaso(b)) return; }
     // Tras una duda, la respuesta va sola (vara estricta; tanda 3: «¿y el banco?» después del notario traía «Si me pides uno, yo miraría el 3»).
     if (e.infoSeguidas >= 2 && !b.partes.some((x) => x.p === "duda")) { puntoMuerto(e, b, ctx, false); if (terminaEnPaso(b)) return; }
@@ -1663,7 +1701,8 @@ function noRepetir(b: B, turno: number, antes: readonly string[], sinCuenta = fa
   const esPaso = (x: Parte) => x.p !== "duda" && PASO.has(x.p);
   // Lo que describe el mapa que se acaba de mostrar se dice aunque sea igual: es la respuesta a lo que pidió. Si el mapa no cambió, no
   // y lo que pidió va a la duda (ronda 9, fuera: «En Maipú te alcanzan 53… El depto típico cuesta UF 1.664» abrió tres turnos seguidos sobre el mismo mapa).
-  const repetida = (x: Parte) => x.p !== "duda" && (!x.p.startsWith("mostrar") || (!vistaNueva && conDuda)) && !x.p.startsWith("acuse") && !esPaso(x) && ya.has(textoDe(x, turno));
+  // La comparación de dos comunas (tanda 8) se dice entera cada vez: su frase corta es la misma para todas las comparaciones.
+  const repetida = (x: Parte) => x.p !== "duda" && !x.p.startsWith("zonas_") && (!x.p.startsWith("mostrar") || (!vistaNueva && conDuda)) && !x.p.startsWith("acuse") && !esPaso(x) && ya.has(textoDe(x, turno));
   const habia = b.partes.filter((x) => x.p === "duda" || !esPaso(x));
   if (!habia.some(repetida)) return;
   const quitadas = b.partes.filter(repetida);
@@ -2061,7 +2100,7 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   retomarGuionUnaVez(e, e0, b, ev);
   // R8 · la red: una decisión que dijo algo y no terminó con un paso recibe el respaldo (el reloj quieto sin nada que decir sigue en nada).
   // Una duda no lleva respaldo: la respuesta va sola (vara estricta, tanda 3; «¿cuánto cobra un notario?» traía «Mueve el mapa…»).
-  if ((b.partes.length > 0 || b.acciones.length > 0) && !terminaEnPaso(b) && !b.partes.some((x) => x.p === "duda") && !(b.descarto && b.partes.some((x) => x.p.startsWith("tema_")))) respaldo(e, b, ctx);
+  if ((b.partes.length > 0 || b.acciones.length > 0) && !terminaEnPaso(b) && !b.partes.some((x) => x.p === "duda") && !(b.descarto && b.partes.some((x) => x.p.startsWith("tema_"))) && !b.sola) respaldo(e, b, ctx);
   unaVez(e, e0, b, !!ctx.trasDuda);
   unConteo(b, e.turno);
   noRepetir(b, e.turno, e0.dichos ?? [], !e.cuenta, claveVista(e) !== claveVista(e0));

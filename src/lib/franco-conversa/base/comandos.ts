@@ -29,7 +29,8 @@ export type Comando =
   /** Mostrar en el mapa estos deptos (los que le alcanzan en la zona, o los que convienen si todavía no hay tope). */
   // Con tope (tanda 6, el perfil es un lente): `grises` = los que convienen y no le alcanzan (el mapa los pinta en gris, con su precio);
   // `convienen` y `topeUF`, para el cartel; `todos` = pidió verlos todos: todos en color, con «Solo los que me alcanzan» para volver.
-  | { tipo: "mostrar"; ids: string[]; n: number; etiqueta: string; lugar: LugarVista | null; filtro?: FiltroZona; grises?: string[]; convienen?: number; topeUF?: number | null; todos?: boolean }
+  // `zonas` (tanda 8, lámina 18a): comparando dos comunas, el mapa encuadra las dos con su borde y su nombre; `conclusion`, para la burbuja.
+  | { tipo: "mostrar"; ids: string[]; n: number; etiqueta: string; lugar: LugarVista | null; filtro?: FiltroZona; grises?: string[]; convienen?: number; topeUF?: number | null; todos?: boolean; zonas?: LugarVista[]; conclusion?: string }
   /** Los 3 que Franco miraría primero, numerados en el mapa. */
   | { tipo: "tres"; ids: string[] }
   /** La tarjeta destacada del tope. */
@@ -51,6 +52,7 @@ export type Comando =
 
 const esNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
 const esTxt = (x: unknown, max = 120): x is string => typeof x === "string" && x.length > 0 && x.length <= max;
+const esLugar = (x: unknown): boolean => { const l = x as Record<string, unknown> | null; return !!l && (l.tipo === "estacion" || l.tipo === "comuna") && esTxt(l.nombre, 60) && esNum(l.lat) && esNum(l.lng); };
 
 /** ¿Es un comando que la pantalla puede aplicar? Todo lo que llega del servidor pasa por acá. */
 export function validarComando(x: unknown): x is Comando {
@@ -66,6 +68,8 @@ export function validarComando(x: unknown): x is Comando {
       if (c.convienen != null && !esNum(c.convienen)) return false;
       if (c.topeUF != null && !esNum(c.topeUF)) return false;
       if (c.todos != null && typeof c.todos !== "boolean") return false;
+      if (c.zonas != null && (!Array.isArray(c.zonas) || c.zonas.length !== 2 || !c.zonas.every((z) => esLugar(z)))) return false;
+      if (c.conclusion != null && !esTxt(c.conclusion, 300)) return false;
       return true;
     }
     case "tres": return Array.isArray(c.ids) && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 80));

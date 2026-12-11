@@ -1,6 +1,6 @@
 {
  "id": "P21",
- "titulo": "Comparar dos comunas es una duda, no «muéstrame la última» (clientes simulados, 04-dic-2026: el preguntón se fue porque «¿entre Ñuñoa y Providencia cuál conviene más?» movía el mapa a Providencia y su pregunta quedaba sin respuesta) · Desde el 05-dic-2026 (pasada de Fabrizio, punto 4) la comparación la contesta el código con las cifras de las dos zonas y «¿Cuál te muestro?» con un botón por zona; otra pregunta en la misma frase sigue a la duda. El mapa no se mueve. En t2 la misma comparación no se repite (noRepetir): solo la otra pregunta y «¿Cuál te muestro?».",
+ "titulo": "Comparar dos comunas es una duda, no «muéstrame la última» (clientes simulados, 04-dic-2026: el preguntón se fue porque «¿entre Ñuñoa y Providencia cuál conviene más?» movía el mapa a Providencia y su pregunta quedaba sin respuesta) · Desde el 05-dic-2026 (pasada de Fabrizio, punto 4) la comparación la contesta el código con las cifras de las dos zonas y «¿Cuál te muestro?» con un botón por zona; otra pregunta en la misma frase sigue a la duda. Desde la tanda 8 (11-dic-2026, láminas 18 y 18a): la frase corta, la tabla y la conclusión, con «Ver A» y «Ver B»; el mapa encuadra las dos zonas sin elegir una (el estado no cambia de lugar), y la comparación se dice entera cada vez (t2), con la otra pregunta entre la tabla y la conclusión. «En Ñuñoa cuánto cuestan?» nombra un lugar: va allá (t4).",
  "turnos": [
   {
    "hace": {
@@ -8,17 +8,17 @@
    },
    "espera": {
     "modelo": true,
-    "acciones": [],
-    "no": [
+    "acciones": [
      "mostrar"
     ],
+    "no": [],
     "estado": {
      "mirando.lugar": null
     },
     "partes": [
-     "compara_zonas",
+     "zonas_tabla",
      "duda",
-     "cual_zona"
+     "zonas_conclusion"
     ]
    }
   },
@@ -28,16 +28,17 @@
    },
    "espera": {
     "modelo": true,
-    "acciones": [],
-    "no": [
+    "acciones": [
      "mostrar"
     ],
+    "no": [],
     "estado": {
      "mirando.lugar": null
     },
     "partes": [
+     "zonas_tabla",
      "duda",
-     "cual_zona"
+     "zonas_conclusion"
     ]
    }
   },
@@ -47,16 +48,16 @@
    },
    "espera": {
     "modelo": false,
-    "acciones": [],
-    "no": [
+    "acciones": [
      "mostrar"
     ],
+    "no": [],
     "estado": {
      "mirando.lugar": null
     },
     "partes": [
-     "compara_zonas",
-     "cual_zona"
+     "zonas_tabla",
+     "zonas_conclusion"
     ]
    }
   },

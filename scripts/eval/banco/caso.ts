@@ -84,6 +84,13 @@ export interface Espera {
   limpio?: boolean;
   /** El mapa NO puede ir a este lugar (tanda 6, B2: una frase con contenido propio no acepta la oferta pendiente). */
   noVa?: string;
+  /** LA TABLA DE DOS COMUNAS (tanda 8, lámina 18): el bloque «comparacion_mapa» con estas columnas y filas, la nota al pie (null = sin
+   *  pie) y, si se pide, la celda destacada de una fila (-1 = ninguna). */
+  tablaZonas?: { columnas: string[]; filas: string[]; nota: RegExp | null; mejor?: Record<string, number> };
+  /** El mapa encuadra estas dos zonas (el comando «mostrar» con `zonas`; lámina 18a). */
+  mapaZonas?: string[];
+  /** La respuesta sigue sobre la comparación de comunas (true) o la cierra (false): `cmpZonas.turno` es el de esta respuesta o no. */
+  zonasAbierta?: boolean;
 }
 /** Una frase de antes: el texto solo (las reglas) o con la ficha que escribiría el lector. */
 export type Antes = string | { texto: string; lee?: Partial<Ficha> };
@@ -123,6 +130,8 @@ export function familia(p: string): string {
   // La tarjeta del tope: con ella, cuántos le alcanzan donde mira es la misma respuesta (tanda 4, «¿hasta cuánto me alcanza?»).
   if (p.startsWith("tarjeta_")) return "tope";
   if (p.startsWith("tema_")) return p;
+  // Las tres piezas de comparar dos comunas (tanda 8: la frase, la tabla y la conclusión) son UNA respuesta.
+  if (p.startsWith("zonas_")) return "zonas";
   if (p.startsWith("tres") || p.startsWith("explica_") || p === "dividendo_tres" || p === "compara_tres" || p === "el_mas_barato" || p === "recomienda" || p === "sin_recomendado" || p === "depto_datos") return "deptos";
   return p;
 }
@@ -254,6 +263,32 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   const viejos = e.sinBoton ? s.opciones.filter((b) => e.sinBoton!.test(b)) : [];
   if (viejos.length) F.push({ cat: "boton_viejo", detalle: `quedan «${viejos.join(" · ")}» bajo «${sinModelo.slice(0, 70) || "la respuesta del modelo"}»` });
   for (const x of e.alModelo ?? []) if (!x.re.test(s.comparacionAlModelo ?? "")) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `el modelo no recibe ${x.re}` });
+  // UNA RESPUESTA SIN BOTONES PROPIOS NO ARRASTRA LOS DEL TURNO ANTERIOR (tanda 8, punto B2, chequeo general): tras «¿qué perfil tengo
+  // guardado?» seguían «Ver Macul» y «Ver Ñuñoa», y tras «Comparar», «Ver Santiago» y «Ver Providencia». Arrastrar es dejar los mismos
+  // botones de antes bajo una respuesta que no los ofrece: la del modelo, la de pedir comparar o la que solo retoma lo de antes.
+  const antesTxt = (o.antes.opciones ?? []).map((x) => x.texto);
+  const mismos = s.opciones.length > 0 && s.opciones.length === antesTxt.length && s.opciones.every((b) => antesTxt.includes(b)) && !(s.opciones.length === 1 && /Seguir con las preguntas/.test(s.opciones[0]));
+  if (mismos && (s.via === "modelo" || s.partes.includes("retomar_corto") || s.plan?.tipo === "pedir")) F.push({ cat: "boton_viejo", detalle: `arrastra los botones del turno anterior: «${s.opciones.join(" · ")}»` });
+  // LA COMPARACIÓN DE DOS COMUNAS (tanda 8).
+  if (e.tablaZonas) {
+    const t = s.r.mensajes.find((m) => m.tipo === "comparacion_mapa") as Extract<SalidaTurno["r"]["mensajes"][number], { tipo: "comparacion_mapa" }> | undefined;
+    if (!t) F.push({ cat: "falta_lo_esperado", detalle: "no muestra la tabla de las dos comunas" });
+    else {
+      if (t.columnas.join("|") !== e.tablaZonas.columnas.join("|")) F.push({ cat: "falta_lo_esperado", detalle: `la tabla tiene las columnas «${t.columnas.join(" · ")}», no «${e.tablaZonas.columnas.join(" · ")}»` });
+      if (t.filas.map((f) => f.k).join("|") !== e.tablaZonas.filas.join("|")) F.push({ cat: "falta_lo_esperado", detalle: `la tabla tiene las filas «${t.filas.map((f) => f.k).join(" · ")}»` });
+      if (e.tablaZonas.nota === null ? t.nota !== "" : !e.tablaZonas.nota.test(t.nota)) F.push({ cat: "falta_lo_esperado", detalle: `el pie dice «${t.nota}»` });
+      for (const [k, m] of Object.entries(e.tablaZonas.mejor ?? {})) { const f = t.filas.find((x) => x.k === k); if (!f || f.mejor !== m) F.push({ cat: "falta_lo_esperado", detalle: `en «${k}» destaca la columna ${f?.mejor ?? "(sin fila)"}, no ${m}` }); }
+    }
+  }
+  if (e.mapaZonas) {
+    const m = s.r.acciones.find((a) => a.tipo === "mostrar") as (Extract<SalidaTurno["r"]["acciones"][number], { tipo: "mostrar" }> & { zonas?: Array<{ nombre: string }> }) | undefined;
+    const z = (m?.zonas ?? []).map((x) => x.nombre).join("|");
+    if (z !== e.mapaZonas.join("|")) F.push({ cat: "falta_lo_esperado", detalle: `el mapa no encuadra ${e.mapaZonas.join(" y ")} (${z || "sin zonas"})` });
+  }
+  if (e.zonasAbierta != null) {
+    const abierta = (s.estado as { cmpZonas?: { turno: number } | null }).cmpZonas?.turno === s.estado.turno;
+    if (abierta !== e.zonasAbierta) F.push({ cat: e.zonasAbierta ? "responde_otra" : "sobra", detalle: e.zonasAbierta ? "la respuesta no queda sobre la comparación de comunas" : "la comparación de comunas sigue abierta tras otro pedido" });
+  }
   // EL MAPA NUNCA QUEDA EN CERO POR EL PERFIL SIN DECIR EL MOTIVO (tanda 6, chequeo general): un «mostrar» sin ninguno que le alcance y
   // sin los grises, con tope, deja el círculo vacío.
   type Mostrar = { tipo: "mostrar"; ids: string[]; grises?: string[]; todos?: boolean; convienen?: number; lugar: unknown };

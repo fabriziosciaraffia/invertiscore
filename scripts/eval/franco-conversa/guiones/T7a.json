@@ -8,7 +8,7 @@
     { "hace": { "dice": "30 millones" }, "previo": true },
     { "hace": { "dice": "comparar" }, "espera": { "partes": ["que_comparar"], "opciones": ["cmp:deptos", "cmp:zonas"], "modelo": false, "no": ["duda"] } },
     { "hace": { "toca": "cmp:zonas" }, "espera": { "partes": ["con_cual_zona"], "modelo": false, "texto": ["¿Con cuál comparo Ñuñoa?"] } },
-    { "hace": { "toca": "cmpz:Providencia" }, "espera": { "partes": ["compara_zonas", "cual_zona"], "opciones": ["lugar:Ñuñoa", "lugar:Providencia"], "modelo": false } },
+    { "hace": { "toca": "cmpz:Providencia" }, "espera": { "partes": ["zonas_tabla", "zonas_conclusion"], "acciones": ["mostrar"], "opciones": ["lugar:Ñuñoa", "lugar:Providencia"], "modelo": false } },
     { "hace": { "dice": "muéstrame los 999" }, "espera": { "partes": ["los_n_otra"], "opciones": ["lente:fuera", "lente:dentro"], "modelo": false, "texto": ["no tengo un grupo de 999"] } },
     { "hace": { "toca": "lente:fuera" }, "espera": { "partes": ["lente_fuera"], "acciones": ["mostrar"], "modelo": false } }
   ]

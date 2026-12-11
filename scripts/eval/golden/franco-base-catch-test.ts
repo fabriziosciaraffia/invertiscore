@@ -47,7 +47,7 @@ import { cajaDeZona } from "../../../src/app/explorar/mapa-explorar";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { plazoDeEdad } from "../../../src/lib/asesoria/capacidad";
 import { PLUSVALIA_PROYECCION_ANUAL } from "../../../src/lib/plusvalia-proyeccion";
-import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_FRASES, MAX_TEXTO_EVENTO } from "../../../src/lib/franco-conversa/base/conversar";
+import { armarRespuesta, estadoValido, eventoValido, frasesDe, mensajesDe, MAX_FRASES, MAX_TEXTO_EVENTO, type MensajeFranco } from "../../../src/lib/franco-conversa/base/conversar";
 import { controlesDuda, CREDITOS, DUDA_ERROR, ESQUEMA_DUDA, DUDA_SIN_RESPUESTA, DUDA_TOPE, fraseDeEntendido, LARGO, recorteDuda, REGLAS_DUDA, variableDuda, type Entendido } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { clasificar, leerRangoPrecio, TRES_RINDE } from "../../../src/lib/franco-conversa/base/clasificar";
 import { clasificacionDeFicha } from "../../../src/lib/franco-conversa/base/lectura";
@@ -55,7 +55,7 @@ import { matrizGuion } from "./franco-base-matriz";
 import { compararCharla } from "./franco-base-comparar";
 import { validarFicha, type Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { ESQUEMA_FICHA, MODELO_LECTOR, REGLAS_LECTOR, paramsLector } from "../../../src/lib/franco-conversa/base/prompt-lector";
-import { lineaMostrar, validarComando } from "../../../src/lib/franco-conversa/base/comandos";
+import { lineaMostrar, validarComando, type Comando } from "../../../src/lib/franco-conversa/base/comandos";
 import { PUNTO_MUERTO_S_POR_DEFECTO, puntoMuertoS } from "../../../src/lib/franco-conversa/base/supuestos";
 import { VOSEO as VOSEO_CHAT } from "../../../src/lib/franco-conversa/prompt";
 import { EVENTOS_CON_PUNTOS, RITMO, planTurno, vistaEn, cabeEnBarra, lineasDe, duracionMensaje, type PiezaTurno } from "../../../src/lib/franco-conversa/base/ritmo";
@@ -1497,12 +1497,17 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const fichaSal = { intencion: "da_datos", datos: [], tipo_renta: null, compra: null, corrige: [], lugar: null, dormitorios: null, depto: null, eco: false, al_contado: false, pregunta: "hola" } as unknown as Ficha;
       if (clasificacionDeFicha(fichaSal, { datos: {}, duda: { texto: "hola", sobre: null } }, estadoInicial(), UF, "hola").duda) F("§18 · la ficha con «hola» como pregunta manda a la duda");
       if (!/ni un saludo como «hola», ni lo que quiere o busca/.test(REGLAS_LECTOR)) F("§18 · el lector no sabe que un saludo o lo que busca no es una pregunta");
-      // 18g · comparar dos zonas lo contesta el código: las cifras de las dos y «¿Cuál te muestro?» con un botón por zona; el mapa no se mueve.
+      // 18g · comparar dos zonas lo contesta el código: las cifras de las dos y un botón por zona. TANDA 8 (11-dic-2026, láminas 18 y 18a,
+      // decisión de Fabrizio): ya no es un párrafo con «¿Cuál te muestro?» ni deja el mapa quieto. Son tres piezas —la frase corta, la tabla
+      // (el mismo bloque «comparacion_mapa» de los deptos) y la conclusión— y el mapa encuadra las dos zonas (el comando «mostrar» con
+      // `zonas`), sin elegir una: el estado no cambia de lugar.
       const rCmp = decidir(estadoInicial(), { tipo: "dice", texto: "¿Ñuñoa o Providencia?" }, ctx);
-      const tCmp = rCmp.decision.partes.map((x) => textoDe(x, rCmp.estado.turno)).join(" ");
       const zN = medirZona(U, buscarLugar("Ñuñoa")!.lugar!, null, {}, UF);
-      if (!ps(rCmp).includes("compara_zonas") || rCmp.decision.modelo || rCmp.estado.mirando.lugar) F(`§18 · «¿Ñuñoa o Providencia?» no lo contesta el código o mueve el mapa (${ps(rCmp).join("+")})`);
-      else if (!tCmp.includes(`En Ñuñoa convienen ${miles(zN.convienen)}`) || !/En Providencia convienen/.test(tCmp) || !/¿Cuál (de las dos )?te muestro\?/.test(tCmp) || rCmp.decision.opciones.map((o) => o.id).join() !== "lugar:Ñuñoa,lugar:Providencia") F(`§18 · la comparación no trae las cifras de las dos zonas o sus botones («${tCmp}»)`);
+      const tabla = mensajesDe(rCmp.decision.partes, rCmp.estado.turno, () => "").find((m) => m.tipo === "comparacion_mapa") as Extract<MensajeFranco, { tipo: "comparacion_mapa" }> | undefined;
+      const mZonas = rCmp.decision.acciones.find((a) => a.tipo === "mostrar") as Extract<Comando, { tipo: "mostrar" }> | undefined;
+      if (ps(rCmp).join("+") !== "zonas_tabla+zonas_conclusion" || rCmp.decision.modelo || rCmp.estado.mirando.lugar) F(`§18 · «¿Ñuñoa o Providencia?» no lo contesta el código en tres piezas o elige una zona (${ps(rCmp).join("+")})`);
+      else if (!tabla || tabla.columnas.join() !== "Ñuñoa,Providencia" || tabla.filas[0]?.v[0] !== miles(zN.convienen) || tabla.texto !== "Estas son las dos comunas, lado a lado." || rCmp.decision.opciones.map((o) => o.id).join() !== "lugar:Ñuñoa,lugar:Providencia") F("§18 · la comparación no trae la tabla de las dos zonas o sus botones");
+      else if (mZonas?.zonas?.map((z) => z.nombre).join() !== "Ñuñoa,Providencia" || mZonas.lugar !== null) F("§18 · al comparar dos zonas el mapa no encuadra las dos");
       // 18h · «Santiago»: todo Santiago es la ciudad; Santiago Centro, la comuna; suelto, la pregunta con dos botones. «Muéstrame todos» quita los dormitorios.
       for (const t of ["Todos los que convienen en Santiago", "muéstrame todo Santiago", "quiero ver Santiago entero"]) { const r = decidir(base18({ mirando: { ...estadoInicial().mirando, lugar: buscarLugar("Ñuñoa")!.lugar! } }), { tipo: "dice", texto: t }, ctx); if (r.estado.mirando.lugar) F(`§18 · «${t}» queda en ${r.estado.mirando.lugar.nombre}, no en toda la ciudad`); }
       if (decidir(estadoInicial(), { tipo: "dice", texto: "muéstrame Santiago Centro" }, ctx).estado.mirando.lugar?.nombre !== "Santiago") F("§18 · «Santiago Centro» no es la comuna de Santiago");
@@ -1940,7 +1945,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         const rinde = recorrer([...RUTAS[0].pasos, "¿Cuánto rinden aquí?"]).pop()!;
         if (!rinde.decision.partes.some((x) => x.p === "mostrar_zona_precio") || !/rinde [\d,]+ % al año/.test(textoDecision(rinde.decision, rinde.estado.turno))) F("§25 · «¿Cuánto rinden aquí?» no dice lo que rinde la zona que se mira");
         const cmp = recorrer([...RUTAS[0].pasos, "Compárala con Providencia"]).pop()!;
-        const zs = (cmp.decision.partes.find((x) => x.p === "compara_zonas") as { d?: { zonas?: Array<{ donde: string }> } } | undefined)?.d?.zonas?.map((z) => z.donde).join(" y ");
+        // Tanda 8: la comparación sale en la tabla (`zonas_tabla`, con los nombres de las dos zonas).
+        const zs = (cmp.decision.partes.find((x) => x.p === "zonas_tabla") as { d?: { zonas?: Array<{ nombre: string }> } } | undefined)?.d?.zonas?.map((z) => z.nombre).join(" y ");
         if (!zs || !/Ñuñoa/.test(zs) || !/Providencia/.test(zs)) F(`§25 · «Compárala con Providencia» no compara la zona en pantalla con Providencia (${cmp.decision.partes.map((x) => x.p).join("+")})`);
         const c3 = recorrer([...RUTAS[2].pasos, "Compárame los tres"]).pop()!;
         const filas = (c3.decision.partes.find((x) => x.p === "compara_tres") as { d?: { filas?: Array<{ n: number; precio: number }> } } | undefined)?.d?.filas ?? [];

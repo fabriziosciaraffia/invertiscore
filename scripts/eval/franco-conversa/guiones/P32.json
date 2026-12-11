@@ -54,8 +54,7 @@
    },
    "espera": {
     "partes": [
-     "tema_despues_firma",
-     "retomar_corto"
+     "tema_despues_firma"
     ],
     "modelo": false,
     "texto": [
@@ -71,7 +70,7 @@
    "espera": {
     "partes": [
      "tema_vacancia",
-     "retomar_corto"
+     "elige_tu"
     ],
     "modelo": false,
     "texto": [
@@ -85,8 +84,7 @@
    },
    "espera": {
     "partes": [
-     "tema_cuenta",
-     "retomar_corto"
+     "tema_cuenta"
     ],
     "modelo": false,
     "texto": [

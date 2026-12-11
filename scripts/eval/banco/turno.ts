@@ -47,7 +47,8 @@ export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla
     via, partes, plan, r, preguntaModelo, estado: r.estado,
     // Como la ruta: con la comparación abierta (la pantalla la manda), sus cifras van con la duda.
     comparacionAlModelo: via === "modelo" && pantalla?.cols.length ? lineasComparacion(pantalla.cols, { str: pantalla.str, pie: pantalla.pie, plazo: pantalla.plazo }) : null,
-    burbujas: r.mensajes.filter((m) => m.tipo === "texto").map((m) => (m as { texto: string }).texto),
+    // La frase que va sobre la tabla de la comparación también se lee en el chat (tanda 8: «Estas son las dos comunas, lado a lado.»).
+    burbujas: r.mensajes.filter((m) => m.tipo === "texto" || m.tipo === "comparacion_mapa").map((m) => (m as { texto: string }).texto),
     bloques: r.mensajes.filter((m) => m.tipo !== "texto").map((m) => m.tipo),
     opciones: r.opciones.map((x) => x.texto), sugerencias: r.sugerencias ?? [], campo: r.campo ?? null, acciones: r.acciones.map((a) => a.tipo),
   });

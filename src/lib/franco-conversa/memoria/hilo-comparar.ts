@@ -10,6 +10,7 @@ import type { MensajeHilo } from "./pantalla";
 /** Lo que la pantalla manda de la comparación abierta: SOLO los ids y las condiciones (las cifras las recalcula el servidor). */
 export interface ComparandoChat { ids: string[]; pie: number; plazo: number; negociar: number; str: boolean; tasa?: number | null }
 const mismoConjunto = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+const claveZonas = (zs: ReadonlyArray<{ tipo: string; nombre: string }>) => zs.map((z) => `${z.tipo}~${z.nombre}`).sort().join("|");
 /** ¿Estos deptos ya tienen su bloque en el hilo? (abrir la comparación y volver no agrega nada). */
 export function bloqueCmpEnHilo(hilo: readonly MensajeHilo[], ids: readonly string[]): boolean {
   return hilo.some((x) => x.quien === "franco" && x.m.tipo === "comparacion_mapa" && mismoConjunto(x.m.ids, ids));
@@ -17,8 +18,10 @@ export function bloqueCmpEnHilo(hilo: readonly MensajeHilo[], ids: readonly stri
 /** Un solo bloque por comparación: el nuevo reemplaza a los anteriores que comparten algún depto (sumar o quitar uno), y queda al final. */
 export function sinBloquesViejos(hilo: readonly MensajeHilo[], nuevos: readonly MensajeHilo[]): MensajeHilo[] {
   const ids = nuevos.flatMap((x) => (x.quien === "franco" && x.m.tipo === "comparacion_mapa" ? x.m.ids : []));
-  if (!ids.length) return [...hilo];
-  return hilo.filter((x) => !(x.quien === "franco" && x.m.tipo === "comparacion_mapa" && x.m.ids.some((i) => ids.includes(i))));
+  // Las dos comunas (tanda 8): el bloque nuevo de las mismas dos zonas reemplaza al de antes.
+  const zonas = nuevos.flatMap((x) => (x.quien === "franco" && x.m.tipo === "comparacion_mapa" && x.m.zonas?.length ? [claveZonas(x.m.zonas)] : []));
+  if (!ids.length && !zonas.length) return [...hilo];
+  return hilo.filter((x) => !(x.quien === "franco" && x.m.tipo === "comparacion_mapa" && (x.m.ids.some((i) => ids.includes(i)) || (x.m.zonas?.length && zonas.includes(claveZonas(x.m.zonas))))));
 }
 /** La comparación hecha antes de que la conversación estuviera lista: queda en la pestaña hasta mandarla. */
 export const CLAVE_CMP_PENDIENTE = "franco_cmp_pendiente";

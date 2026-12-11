@@ -46,6 +46,24 @@ export function universoTope(): Candidato[] {
   return out;
 }
 export const ctxTope = (): Ctx => ({ ...ctxBanco(), universo: universoTope() });
+/** EL UNIVERSO DE COMPARAR DOS COMUNAS (tanda 8, láminas 18 y 18a): el del perfil que deja fuera más cuatro comunas baratas, nueve deptos
+ *  cada una (el rinde de una zona pide MIN_RINDE_ZONA = 8). La Florida y Macul como en la lámina: los mismos precios (el típico empata) y
+ *  rinden 5,7 % y 5,6 % (La Florida rinde un poco más); San Miguel y San Joaquín, idénticas (empatan en todo). Con tope UF 1.590 les
+ *  alcanzan todos. Solo lo usa la situación «comparación de dos zonas abierta». */
+export function universoZonas(): Candidato[] {
+  const out = universoTope();
+  const precios = [1380, 1400, 1420, 1450, 1480, 1500, 1520, 1550, 1580];
+  const comuna = (nombre: string, clave: string, base: string, cap: number) => {
+    const s = est(base);
+    precios.forEach((p, i) => out.push(depto(`${clave}-${i + 1}`, nombre, s.lat - 0.004 + (i % 3) * 0.003, s.lng - 0.004 + Math.floor(i / 3) * 0.003, 1 + (i % 2), p, cap, true, 66)));
+  };
+  comuna("La Florida", "lf", "Bellavista de La Florida", 0.057);
+  comuna("Macul", "mc", "Macul", 0.056);
+  comuna("San Miguel", "sm", "San Miguel", 0.06);
+  comuna("San Joaquín", "sj", "San Joaquín", 0.06);
+  return out;
+}
+export const ctxZonas = (): Ctx => ({ ...ctxBanco(), universo: universoZonas() });
 export const nuevos = () => [0, 1, 2, 3, 4].map((i) => ({ lat: est("Irarrázaval").lat + 0.001 * i, lng: est("Irarrázaval").lng - 0.001, comuna: "Ñuñoa" }));
 /** Lo que rinde cada comuna para la duda (tanda 3b, punto 5): el universo del banco tiene dos comunas con mediana; la ruta recibe las de
  *  todo Santiago (rindeComunas sobre el universo del día). Cifras de muestra, con la forma de RindeComunas. */

@@ -31,7 +31,8 @@ import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
 import { sembrarDesdeFila } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/perfil-completo";
 import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/perfil-lente";
-import { ctxTope } from "./universo";
+import { ctxTope, ctxZonas } from "./universo";
+import { CASOS_ZONAS, type CasoZonas, type EstadoZonas } from "./situaciones/zonas";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
@@ -125,6 +126,44 @@ function correrPerfil(c: CasoPerfil, ctx: Ctx): Resultado {
   }
   const fallas = unicas(corridas.flatMap((x) => x.fallas));
   return { caso: c, situacion: SIT_PERFIL, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
+}
+
+// ── COMPARACIÓN DE DOS ZONAS ABIERTA (tanda 8, láminas 18 y 18a) ─────────────
+export const SIT_ZONAS = "Comparación de dos zonas abierta";
+/** Los cinco estados (situaciones/zonas.ts): con el perfil del lente (tope UF 1.590) o sin él, sin comparar o con La Florida y Macul lado a
+ *  lado, y con una comparación de dos deptos abierta encima de la de comunas (`pantalla`). Con cuenta. */
+export function estadosZonas(ctx: Ctx): Array<{ clave: EstadoZonas; e: EstadoConversacion; pantalla?: Pantalla; franco: string[] }> {
+  let p0 = estadoInicial({ cuenta: true });
+  sembrarDesdeFila(p0, { experiencia: "primera", renta_liquida_clp: 1_500_000, tipo_renta: "contrato", pie_uf: 380, rango_edad: "hasta_39", otras_cuotas_clp: 0 });
+  p0 = decidir(p0, { tipo: "dice", texto: "mi pie es UF 380" }, ctx).estado;
+  if (!p0.tope || p0.tope.uf !== 1590) throw new Error(`el perfil de zonas quedó con tope ${p0.tope?.uf ?? "ninguno"}, no UF 1.590`);
+  const s0 = estadoInicial({ cuenta: true });
+  const comparar = (e: EstadoConversacion) => turno(e, { tipo: "dice", texto: "compara La Florida con Macul" }, ctx);
+  const tp = comparar(p0), ts = comparar(s0);
+  const p = tp.estado, s = ts.estado;
+  const ids = ctx.universo.filter((c) => c.comuna === "La Florida").slice(0, 2).map((c) => c.id);
+  const pantalla: Pantalla = { ids, cols: colsDeTres(ids, ctx, 30), str: false, pie: 20, plazo: 30 };
+  const tpd = turno(p, { tipo: "comparo" }, ctx, { pantalla });
+  // `franco`: lo último que dijo Franco en ese estado (para el lector real de la corrida con gasto, como la ruta).
+  return [{ clave: "p0", e: p0, franco: [] }, { clave: "s0", e: s0, franco: [] }, { clave: "p", e: p, franco: tp.burbujas }, { clave: "s", e: s, franco: ts.burbujas }, { clave: "pd", e: tpd.estado, pantalla, franco: tpd.burbujas }];
+}
+function correrZonas(c: CasoZonas, ctx: Ctx): Resultado {
+  const corridas: Corrida[] = [];
+  const graves: Falla[] = [];
+  for (const { clave, e, pantalla } of estadosZonas(ctx)) {
+    if (!c.en.includes(clave)) continue;
+    let est = e;
+    for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx, pantalla);
+    const ev: Evento = { tipo: "dice", texto: c.texto };
+    const leida = c.leePor && clave in c.leePor ? c.leePor[clave] : c.lee;
+    const o = { pantalla: pantalla ?? null, colsServidor: (ids: string[]) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) };
+    const s = turno(est, ev, ctx, { ...o, ficha: leida ? fichaDe(leida) : null });
+    corridas.push({ donde: clave, salida: s, fallas: juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 }) });
+    const s0 = turno(est, ev, ctx, { ...o, ficha: null });
+    graves.push(...juzgar(c, s0, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
+  }
+  const fallas = unicas(corridas.flatMap((x) => x.fallas));
+  return { caso: c, situacion: SIT_ZONAS, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
 }
 
 // ── EL MAPA CON UN PERFIL QUE DEJA FUERA DEPTOS (tanda 6) ───────────────────
@@ -462,7 +501,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

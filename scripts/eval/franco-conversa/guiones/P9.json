@@ -65,13 +65,10 @@
    "espera": {
     "partes": [
      "duda",
-     "retomar_corto"
+     "capacidades"
     ],
     "modelo": true,
-    "opciones": [
-     "lugar:Santa Isabel",
-     "lugar:Providencia"
-    ],
+    "opciones": [],
     "no": [
      "no_alcanza_alternativa",
      "reencauce"
