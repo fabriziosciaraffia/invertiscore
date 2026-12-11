@@ -1074,3 +1074,6 @@ button[aria-busy="true"][data-solo-icono]::after { margin-left: 0; }
 button[aria-busy="true"][data-solo-icono] > svg { display: none; }
 @keyframes franco-gira { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::after, [data-gira][aria-busy="true"]::after { animation-duration: 2s; } }
+/* EL IDENTIFICADOR DE DEPTOS (F-48213, 11-dic-2026; lib/explorar/codigo.ts): al final del nombre o de la línea, en el gris de las
+   cifras secundarias, sin chip (components/franco/NombreConCodigo.tsx). */
+.f-codigo { color: var(--franco-text-muted); font-weight: 400; white-space: nowrap; }

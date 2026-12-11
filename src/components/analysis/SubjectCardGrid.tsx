@@ -68,9 +68,12 @@ export function SubjectCardGrid({
   alternativaComunas = null,
   reanalisisOrigen = null,
   publicacion,
+  codigoDepto = null,
 }: {
   /** El enlace a la publicación para la portada (27-oct-2026, publicacion-portada.ts). Obligatoria: la lee el servidor. */
   publicacion: PublicacionPortada;
+  /** El código del depto (el identificador, 11-dic-2026): solo si el informe salió de un aviso que lo tiene; un informe hecho a mano, sin él. */
+  codigoDepto?: number | null;
   /** El re-análisis al precio recomendado (21-oct-2026): el id de este informe, solo para su dueño (lo usa el pop-up). */
   reanalisisOrigen?: string | null;
   /** «Lo que sigue»: lo que va después de la card de Franco (lo monta HeroLTR). */
@@ -275,6 +278,7 @@ export function SubjectCardGrid({
           cuotas={cuotasPortada}
           ficha={fichaPortada}
           publicacion={publicacion}
+          codigo={codigoDepto}
           tasaElegida={tasaDePortada(inputData)}
           precioNegociado={negociadoDePortada(inputData)}
           lineaCambio={lineaCambioPortada(inputData)}

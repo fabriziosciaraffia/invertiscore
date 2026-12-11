@@ -87,11 +87,14 @@ export function PremiumResults({
   medianaResolvedAt,
   alternativaComunas = null,
   publicacion,
+  codigoDepto = null,
   sinPortal = false,
   invierte = null,
 }: {
   /** El enlace a la publicación para la portada (27-oct-2026, publicacion-portada.ts): lo lee `informe-ltr.tsx`. */
   publicacion: PublicacionPortada;
+  /** El código del depto (el identificador, 11-dic-2026): solo si el informe salió de un aviso que lo tiene; un informe hecho a mano, sin él. */
+  codigoDepto?: number | null;
   /** Quien mira firmó la orden de Invierte con Franco (19-nov-2026, portal-servidor.ts): sin «Mandármelo por correo». */
   sinPortal?: boolean;
   /** «Pronto: Invierte con Franco» (11-nov-2026): la franja de la portada, si va (invierte-servidor.ts). */
@@ -670,6 +673,7 @@ export function PremiumResults({
             medianaResolvedAt={medianaResolvedAt}
             alternativaComunas={alternativaComunas}
             publicacion={publicacion}
+            codigoDepto={codigoDepto}
           />
         </>
       )}

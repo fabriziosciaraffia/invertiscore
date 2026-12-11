@@ -15,6 +15,7 @@
 // Nomenclatura regla 25: "dictamen" jamás en strings de UI.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { esCodigo, textoCodigo } from "@/lib/explorar/codigo";
 import { useState, type ReactNode } from "react";
 import { CSS_CHIP_VEREDICTO } from "@/components/analysis/shared/ChipVeredicto";
 import { MapaThumbnail, type Comparable } from "@/components/formulario-v3/MapaThumbnail";
@@ -82,6 +83,7 @@ export function PortadaInforme({
   cuotas,
   ficha,
   publicacion,
+  codigo = null,
   tasaElegida = null,
   precioNegociado = null,
   lineaCambio = null,
@@ -108,6 +110,8 @@ export function PortadaInforme({
   /** El enlace a la publicación del aviso del que salió el informe (27-oct-2026, publicacion-portada.ts), junto a
    *  «Ficha del depto». OBLIGATORIA: null solo si el informe no salió de un aviso. */
   publicacion: PublicacionPortada;
+  /** El código del depto (el identificador, 11-dic-2026): solo si el informe salió de un aviso que lo tiene; un informe hecho a mano, sin él. */
+  codigo?: number | null;
   /** La tasa elegida (30-oct-2026, tasa-portada.ts): una línea chica bajo el veredicto; con la de hoy, nada. */
   tasaElegida?: TasaPortada;
   /** El precio negociado (02-nov-2026, precio-negociado-portada.ts): el informe de «Analizar a UF 2.950» lo dice bajo el
@@ -146,6 +150,8 @@ export function PortadaInforme({
           <span className="doc-hero-eyebrow-l">
             <b>{direccion || comuna}</b>
             {direccion && comuna && <><i>·</i>{comuna}</>}
+            {/* El código al final de la línea, con el gris de la línea (la portada es oscura: el gris claro de la app no se leería; el identificador, 11-dic-2026). */}
+            {esCodigo(codigo) && <><i>·</i><span className="doc-hero-codigo" data-codigo="1">{textoCodigo(codigo)}</span></>}
           </span>
           {/* LA MODALIDAD PESA: negrita y un punto más que el eyebrow (§3). */}
           <span className="doc-hero-modalidad">{modalidadLabel}</span>

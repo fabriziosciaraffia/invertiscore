@@ -5,6 +5,8 @@
 // borrosa y FIJA (un rectángulo, sin cifras: la ruta de los 3 mejores solo devuelve los id). Con cuenta, las cifras del depto.
 // «Ver este depto»: sin cuenta abre la hoja de la cuenta (lámina 08); con cuenta, el depto. Lo fija el tier FRANCO-CELULAR §9.6.
 // ─────────────────────────────────────────────────────────────────────────────
+import { useCodigos } from "../use-codigos";
+import { conCodigo } from "@/lib/explorar/codigo";
 import { ImagenDepto } from "@/components/guia/ImagenDepto";
 import { metroCercano } from "@/lib/explorar/lugar";
 import type { PinMapa } from "@/lib/explorar/portal";
@@ -13,16 +15,17 @@ import { CHAT_COPY as K } from "@/lib/asesoria/recorrido";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
 
 /** «Metro Irarrázaval · 2D1B · 52 m² · Usado». */
-export function detalleTres(pin: PinMapa): string {
+/** Con su código al final (el identificador, 11-dic-2026): «Metro Mirador · 3D1B · 58 m² · Usado · F-48213». */
+export function detalleTres(pin: PinMapa, codigo?: number | null): string {
   const metro = metroCercano(pin.lat, pin.lng);
   const cond = pin.condicion === "nuevo" ? "Nuevo" : pin.condicion === "usado" ? "Usado" : null;
-  return [metro ? `Metro ${metro.nombre}` : null, pin.tipologia, pin.m2 > 0 ? `${miles(pin.m2)} m²` : null, cond].filter(Boolean).join(" · ");
+  return conCodigo([metro ? `Metro ${metro.nombre}` : null, pin.tipologia, pin.m2 > 0 ? `${miles(pin.m2)} m²` : null, cond].filter(Boolean).join(" · "), codigo);
 }
 
 /** «Metro Mirador · 3D1B · 58 m²» (lámina 07b): la tarjeta compacta no dice usado ni nuevo. */
-export function detalleCompacto(pin: PinMapa): string {
+export function detalleCompacto(pin: PinMapa, codigo?: number | null): string {
   const metro = metroCercano(pin.lat, pin.lng);
-  return [metro ? `Metro ${metro.nombre}` : null, pin.tipologia, pin.m2 > 0 ? `${miles(pin.m2)} m²` : null].filter(Boolean).join(" · ");
+  return conCodigo([metro ? `Metro ${metro.nombre}` : null, pin.tipologia, pin.m2 > 0 ? `${miles(pin.m2)} m²` : null].filter(Boolean).join(" · "), codigo);
 }
 
 /** LOS 3 EN EL TELÉFONO, COMPACTOS (prueba de Fabrizio, 04-dic-2026, punto 8; lámina 07b): la foto de 76 px a la izquierda llenando su
@@ -31,6 +34,7 @@ export function detalleCompacto(pin: PinMapa): string {
 /** En el teléfono con la conversación (06-dic-2026, lámina 11b): las dos puertas lado a lado, «Ver este depto» negra e «Invertir con Franco»
  *  con borde, un poco más ancha (`alInvertir`). Sin ella, el botón de siempre. */
 export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void; enMisDeptos?: string }) {
+  const codigos = useCodigos([p.pin.avisoId]);
   const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
   return (
     <article className="as-tc" data-asesoria="tres-tarjeta" data-compacta="1" data-n={p.n} data-activa={p.activa ? "1" : undefined} onClick={p.alTocar}>
@@ -41,7 +45,7 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
         </div>
         <div className="as-tc-datos">
           <div className="as-tc-l1"><b>{p.pin.comuna}</b><b>UF {miles(p.pin.precioUF)}</b></div>
-          <p className="as-tc-l2">{detalleCompacto(p.pin)}</p>
+          <p className="as-tc-l2">{detalleCompacto(p.pin, codigos[p.pin.avisoId])}</p>
           {p.sinCuenta ? <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><i className="as-borroso" aria-hidden="true" /></p>
             : conCifras ? <p className="as-tc-l3"><span>Arriendo ${miles(p.pin.arriendo!)} ·</span><b data-neg={p.pin.flujo! < 0 ? "1" : undefined}>Flujo {p.pin.flujo! < 0 ? "−" : "+"}${miles(Math.abs(p.pin.flujo!))}</b></p>
             : <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><b>—</b></p>}
@@ -62,6 +66,7 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
 /** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación, la tarjeta del panel lleva «Ver este depto» e «Invertir
  *  con Franco» lado a lado, cada una con lo que cuesta debajo, como en el chat (`alInvertir` + `notaVer`). Sin ellas, el botón de siempre. */
 export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void; notaVer?: string; enMisDeptos?: string }) {
+  const codigos = useCodigos([p.pin.avisoId]);
   const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
   return (
     <article className="as-tres-card" data-asesoria="tres-tarjeta" data-n={p.n} data-activa={p.activa ? "1" : undefined} onClick={p.alTocar}>
@@ -71,7 +76,7 @@ export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; ac
       </div>
       <div className="as-tres-cuerpo">
         <div className="as-tres-l1"><b>{p.pin.comuna}</b><b>UF {miles(p.pin.precioUF)}</b></div>
-        <p className="as-tres-l2">{detalleTres(p.pin)}</p>
+        <p className="as-tres-l2">{detalleTres(p.pin, codigos[p.pin.avisoId])}</p>
         <div className="as-tres-flujo">
           <span>{K.tarjeta.flujo}</span>
           {p.sinCuenta ? <i className="as-borroso" aria-hidden="true" /> : conCifras ? <b>{K.tarjeta.conValores(p.pin.arriendo!, p.pin.flujo!)}</b> : <b>—</b>}

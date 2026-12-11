@@ -32,6 +32,7 @@ import { sinEnlaceAlPortal } from "@/lib/invierte-v2/portal-servidor";
 import { abiertoDesdeInvierte } from "@/lib/invierte-v2/detalles-modo";
 import { modoDetalles } from "@/lib/invierte-v2/detalles-modo-servidor";
 import { avisoDelInforme } from "@/lib/guia/publicacion-portada";
+import { codigosDeAvisos } from "@/lib/explorar/codigo-servidor";
 import { AccionDetalles, BarraDetalles, CabeceraDetalles, CabezaDeDetalles } from "@/components/invierte-v2/DetallesInvierte";
 import { informeBloqueado, rutaPagoBloqueado } from "@/lib/informe-bloqueado";
 import { InformeBloqueado } from "@/components/analysis/InformeBloqueado";
@@ -226,6 +227,9 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
   // y el chip arriba, la acción abajo en vez de la franja «Invierte con Franco» (detalles-modo.ts). El informe no cambia.
   const firmoInvierte = isOwner && !isDemo && user ? await muestraMiInversion(user) : false;
   const avisoInforme = avisoDelInforme(inputDataRaw);
+  // EL IDENTIFICADOR (F-70397, 11-dic-2026): el informe que salió de un aviso con código lo dice al final de la línea del lugar y en la
+  // cabecera de la hoja de Franco. Un informe hecho a mano no tiene aviso, y no lleva código.
+  const codigoInforme = avisoInforme ? (await codigosDeAvisos(createServiceClient(), [avisoInforme]).catch(() => ({} as Record<string, number>)))[avisoInforme] ?? null : null;
   const modoInvierte = user && avisoInforme && abiertoDesdeInvierte({ desde, esDueno: isOwner, firmo: firmoInvierte })
     ? await modoDetalles(createServiceClient(), user.id, avisoInforme, createServiceClient()).catch(() => null)
     : null;
@@ -446,6 +450,7 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
           medianaResolvedAt={medianaResolvedAt}
           alternativaComunas={alternativaComunas}
           publicacion={publicacion}
+          codigoDepto={codigoInforme}
           invierte={modoInvierte ? null : invierte}
           sinPortal={sinPortal}
         />
@@ -473,7 +478,7 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
       {/* El pie del informe (08-oct-2026): el wordmark y el aviso, igual que en renta corta. Hasta acá
           renta larga terminaba sin pie y sin el aviso de que el análisis es informativo. */}
       <AppFooter variant="informe" />
-      {conBarraDepto && <BarraDeptoPerezosa depto={{ analisis: analisis.id }} lugar={avisoBarra ? `aviso:${avisoBarra}` : null} info={{ cabecera: cabeceraDepto({ comuna: analisis.comuna ?? inputDataRaw?.comuna ?? null, dormitorios: inputDataRaw?.dormitorios ?? null, banos: inputDataRaw?.banos ?? null, precioUF: analisis.precio ?? inputDataRaw?.precio ?? null }), veredicto: veredictoInforme, volver: VOLVER_COPY.informe }} />}
+      {conBarraDepto && <BarraDeptoPerezosa depto={{ analisis: analisis.id }} lugar={avisoBarra ? `aviso:${avisoBarra}` : null} info={{ cabecera: cabeceraDepto({ comuna: analisis.comuna ?? inputDataRaw?.comuna ?? null, dormitorios: inputDataRaw?.dormitorios ?? null, banos: inputDataRaw?.banos ?? null, precioUF: analisis.precio ?? inputDataRaw?.precio ?? null, codigo: codigoInforme }), veredicto: veredictoInforme, volver: VOLVER_COPY.informe }} />}
     </div>
   );
 }

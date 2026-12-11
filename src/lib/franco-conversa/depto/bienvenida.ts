@@ -7,6 +7,7 @@
 
 import { preguntaPorQue, veredictoEnPregunta } from "./nombre-veredicto";
 import { esVeredicto } from "@/lib/veredicto-etiqueta";
+import { esCodigo, textoCodigo } from "@/lib/explorar/codigo";
 export const BIENVENIDA_COPY = {
   /** Abrió el informe y no firmó. */
   abierto: "Puedo explicarte este informe, simular cambios en el pie, el plazo o el precio, y compararlo con otros deptos.",
@@ -81,12 +82,13 @@ export function puedeMostrarFrase(v: VisitaCirculo, s: SeccionCirculo, ahora: { 
 
 // ── LA CABECERA DE LA HOJA ───────────────────────────────────────────────────
 /** «Providencia · 1D1B · UF 2.773» (lámina 13b): de qué depto se habla. Lo que falta se omite. */
-export function cabeceraDepto(x: { comuna?: string | null; dormitorios?: number | null; banos?: number | null; precioUF?: number | null }): string | null {
+/** Con el código del depto al final (el identificador, 11-dic-2026): «San Miguel · 4D3B · UF 6.501 · F-70397». */
+export function cabeceraDepto(x: { comuna?: string | null; dormitorios?: number | null; banos?: number | null; precioUF?: number | null; codigo?: number | null }): string | null {
   const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
   const d = n(x.dormitorios), b = n(x.banos), p = n(x.precioUF);
   const tipo = d === null && b === null ? null : `${d === null ? "" : d === 0 ? "Studio" : `${Math.round(d)}D`}${b === null ? "" : `${Math.round(b)}B`}`;
   const uf = p && p > 0 ? `UF ${Math.round(p).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}` : null;
-  const partes = [x.comuna?.trim() || null, tipo, uf].filter((s): s is string => !!s);
+  const partes = [x.comuna?.trim() || null, tipo, uf, esCodigo(x.codigo) ? textoCodigo(x.codigo) : null].filter((s): s is string => !!s);
   return partes.length ? partes.join(" · ") : null;
 }
 

@@ -29,6 +29,9 @@ import { MarcaF } from "@/components/chrome/MarcaF";
 import { esBienvenida, fraseCirculo, puedeMostrarFrase, tipoSugerencia, FRASE_REGLAS, SELECTOR_SECCION, VISITA_VACIA, VOLVER_COPY, type InfoHojaDepto, type SeccionCirculo, type VisitaCirculo } from "@/lib/franco-conversa/depto/bienvenida";
 import "./barra-depto.css";
 
+/** «San Miguel · 4D3B · UF 6.501 · F-70397» → [«San Miguel · 4D3B · UF 6.501», « · F-70397»]; sin código, la línea entera. */
+const partirCodigo = (t: string): string[] => { const m = t.match(/^(.*?)( · F-\d{5,6})$/); return m ? [m[1], m[2]] : [t]; };
+
 export const BARRA_DEPTO_COPY = {
   region: "Franco, sobre este depto",
   abrir: "Ver la conversación",
@@ -354,7 +357,8 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
         <span className="fd-quien" aria-hidden="true"><MarcaF tamano={22} color="currentColor" /></span>
         <div className="fd-quien-t">
           <p className="fd-quien-n">{BARRA_DEPTO_COPY.titulo}</p>
-          {info?.cabecera && <p className="fd-quien-d" data-franco-depto="cabecera">{info.cabecera}</p>}
+          {/* El código (F-70397) no se parte: si la línea no cabe, pasa al segundo renglón (el identificador, 11-dic-2026). */}
+          {info?.cabecera && <p className="fd-quien-d" data-franco-depto="cabecera">{partirCodigo(info.cabecera).map((t, i) => <span key={i} className={i ? "fd-quien-cod" : undefined}>{t}</span>)}</p>}
         </div>
         <button type="button" className="fd-volver" onClick={() => setAbierta(false)} data-franco-depto="volver">{info?.volver ?? VOLVER_COPY.informe}</button>
       </div>

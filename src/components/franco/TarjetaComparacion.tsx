@@ -4,6 +4,7 @@
 // 360: la etiqueta se corta en dos líneas si hace falta, las cifras nunca (sin saltos de línea dentro de una cifra). Mismo fondo que la
 // tarjeta de la simulación (lámina 12b). Inter; nada en rojo. La usan la barra del depto y la conversación del mapa. Lo fija FRANCO-DEPTO.
 // ─────────────────────────────────────────────────────────────────────────────
+import { NombreConCodigo } from "./NombreConCodigo";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import "./tarjeta-sim.css";
 
@@ -36,7 +37,7 @@ export function TarjetaComparacionMapa({ m, alAbrir }: { m: Extract<MensajeFranc
     <div className="fs-tarjeta fs-cmp" data-franco-cmp="tarjeta-mapa" data-n={m.columnas.length}>
       <table className="fs-cmp-tabla">
         <thead>
-          <tr><th scope="col"><span className="fs-cmp-oculto">Cifra</span></th>{m.columnas.map((c, i) => <th key={i} scope="col">{c}</th>)}</tr>
+          <tr><th scope="col"><span className="fs-cmp-oculto">Cifra</span></th>{m.columnas.map((c, i) => <th key={i} scope="col"><NombreConCodigo nombre={c} /></th>)}</tr>
         </thead>
         <tbody>
           {m.filas.map((f) => (

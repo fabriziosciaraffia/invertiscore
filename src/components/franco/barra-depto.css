@@ -40,7 +40,10 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 .fd-quien { display: inline-flex; align-items: center; flex: none; }
 .fd-quien-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
 .fd-quien-n { margin: 0; font-size: 16px; line-height: 20px; font-weight: 700; }
-.fd-quien-d { margin: 0; font-size: 12px; line-height: 16px; color: #5B6472; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fd-quien-d { margin: 0; font-size: 12px; line-height: 16px; color: #5B6472; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* Con el código (F-70397, el identificador, 11-dic-2026) la línea no cabe en un teléfono: pasa a un segundo renglón, y el código nunca se
+   parte (antes era un solo renglón con «…»). */
+.fd-quien-cod { white-space: nowrap; }
 .fd-volver { flex: none; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: #2B558F; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 
 .fd-hilo { position: relative; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding: 16px; overflow-y: auto; overscroll-behavior: contain; }

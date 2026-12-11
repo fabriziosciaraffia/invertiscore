@@ -16,6 +16,8 @@ import type { PinMapa } from "@/lib/explorar/portal";
 import { arriendoDicho, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
+import { useCodigos } from "./use-codigos";
+import { NombreConCodigo } from "@/components/franco/NombreConCodigo";
 
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
@@ -23,8 +25,9 @@ const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", 
 const VEREDICTO: Record<DeptoCmpMapa["clase"], string> = { comprar: etiquetaVeredicto("COMPRAR"), ajustar: etiquetaVeredicto("AJUSTA SUPUESTOS"), no: "No conviene" };
 
 /** De los pines marcados a las columnas, con las mismas condiciones en todas (los flujos ya vienen al plazo de la comparación). */
-export function columnasComparar(pines: readonly PinMapa[], o: { uf: number | null; flujo: (p: PinMapa) => number | null; lugar: (p: PinMapa) => string | null }): DeptoCmpMapa[] {
-  const nombres = nombresComparar(pines.map((p) => ({ avisoId: p.avisoId, lugar: o.lugar(p), comuna: p.comuna, tipologia: p.tipologia, precioUF: p.precioUF })));
+export function columnasComparar(pines: readonly PinMapa[], o: { uf: number | null; flujo: (p: PinMapa) => number | null; lugar: (p: PinMapa) => string | null; codigos?: Readonly<Record<string, number>> }): DeptoCmpMapa[] {
+  // Con el código de cada uno (el identificador, 11-dic-2026): «La Moneda · F-48213».
+  const nombres = nombresComparar(pines.map((p) => ({ avisoId: p.avisoId, lugar: o.lugar(p), comuna: p.comuna, tipologia: p.tipologia, precioUF: p.precioUF, codigo: o.codigos?.[p.avisoId] ?? null })));
   return pines.map((p) => {
     const clase = claseDePin(p);
     const neg = esNegociado(p) ? (p as PinNegociado).neg.p : null;
@@ -36,7 +39,8 @@ export function columnasComparar(pines: readonly PinMapa[], o: { uf: number | nu
 export function useNombresComparar(pines: readonly PinMapa[]): Record<string, string> {
   const metros = useMemo(() => new Map(pines.map((p) => [p.avisoId, Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng) : null])), [pines]);
   const lugares = useLugares(pines.filter((p) => !metros.get(p.avisoId)).map((p) => p.avisoId));
-  return nombresComparar(pines.map((p) => { const m = metros.get(p.avisoId); return { avisoId: p.avisoId, lugar: m ? textoLugar(m, null) : lugares[p.avisoId] ?? null, comuna: p.comuna, tipologia: p.tipologia, precioUF: p.precioUF }; }));
+  const codigos = useCodigos(pines.map((p) => p.avisoId));
+  return nombresComparar(pines.map((p) => { const m = metros.get(p.avisoId); return { avisoId: p.avisoId, lugar: m ? textoLugar(m, null) : lugares[p.avisoId] ?? null, comuna: p.comuna, tipologia: p.tipologia, precioUF: p.precioUF, codigo: codigos[p.avisoId] ?? null }; }));
 }
 
 /** La mejor de una fila (para el azul): la de mayor valor, o la de menor si `menor`; ninguna si empatan o falta alguna. */
@@ -66,7 +70,8 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
   const metros = useMemo(() => new Map(pines.map((p) => [p.avisoId, Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng) : null])), [pines]);
   const lugares = useLugares(pines.filter((p) => !metros.get(p.avisoId)).map((p) => p.avisoId));
   const lugarDe = (p: PinMapa): string | null => { const m = metros.get(p.avisoId); return m ? textoLugar(m, null) : lugares[p.avisoId] ?? null; };
-  const cols = columnasComparar(pines, { uf, flujo, lugar: lugarDe });
+  const codigos = useCodigos(ids);
+  const cols = columnasComparar(pines, { uf, flujo, lugar: lugarDe, codigos });
   const frase = quienGana(cols);
   const corte = frase.indexOf(":");
   const [fuerte, resto] = corte > 0 && corte < 60 ? [frase.slice(0, corte + 1), frase.slice(corte + 1)] : ["", frase];
@@ -96,7 +101,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
           return (
             <div key={c.avisoId} className="ex-cmp-col" data-explorar="comparar-col" data-aviso={c.avisoId}>
               <ImagenDepto avisoId={c.avisoId} tipo={tipos[c.avisoId]} clase="ex-cmp-img" veredicto={c.clase} />
-              <p className="ex-cmp-nombre" data-explorar="comparar-nombre">{c.nombre}</p>
+              <p className="ex-cmp-nombre" data-explorar="comparar-nombre"><NombreConCodigo nombre={c.nombre} /></p>
               <p className="ex-cmp-tipo">{[p.tipologia, `${miles(p.m2)} m²`].filter(Boolean).join(" · ")}</p>
               <dl className="ex-cmp-filas">
                 <div><dt>{K.publicado}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-explorar="comparar-precio">UF {miles(c.precioUF)}</dd></div>
