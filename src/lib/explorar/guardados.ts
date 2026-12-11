@@ -30,7 +30,7 @@ export interface DeptoGuardado {
   /** Lo que dice ese informe (05-nov-2026, lib/informe-propio.ts): la fila de un analizado lo dice a él, no a la noche. */
   resumen?: ResumenInforme | null;
   /** EL PRECIO POR REVISAR (11-dic-2026, decisión de Fabrizio; avisos/precio-bajo-radio.ts): el aviso lleva la marca de precio bajo el
-   *  radio (salió del mapa). La fila dice «Precio por revisar» en vez del veredicto, y sin el flujo, que sale del mismo precio. */
+   *  radio (salió del mapa). La fila dice «Precio por revisar» en vez del veredicto, y sin el flujo ni el rinde, que salen del mismo precio. */
   porRevisar?: true;
 }
 
@@ -96,7 +96,7 @@ export function tablaComparacion(ds: readonly DeptoGuardado[], uf: number | null
     { dato: "UF por m²", valores: c((d) => { const x = d.precioUF ? ufPorM2(d.precioUF, d.m2) : null; return x != null ? `${miles(x)} UF` : null; }) },
     { dato: "Veredicto", valores: c((d) => d.porRevisar ? PRECIO_BAJO_RADIO_COPY.porRevisar : (d.veredicto ? `${etiquetaVeredicto(d.veredicto, "frase")}${d.score != null ? ` · ${d.score}` : ""}` : null)) },
     { dato: "Flujo mensual", valores: c((d) => (d.flujo != null && !d.porRevisar ? flujoTexto(d.flujo) : null)) },
-    { dato: "Rinde al año", valores: c((d) => { const x = d.precioUF ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
+    { dato: "Rinde al año", valores: c((d) => { const x = d.precioUF && !d.porRevisar ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
     { dato: "Arriendo estimado", valores: c((d) => (d.arriendo ? `$${miles(d.arriendo)}` : null)) },
   ];
 }

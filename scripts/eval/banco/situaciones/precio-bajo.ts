@@ -5,7 +5,7 @@
 //   · b (ID-23 e ID-24, en situaciones/codigos.ts): su código F se contesta «Ese depto ya no está en el mapa.», como un dado de baja;
 //   · c (PB-01): «Analizar este» lo deja analizar, pero antes de gastar el crédito avisa «El precio de este aviso es muy bajo para su
 //     zona. Puede estar mal publicado.», con un solo botón principal; aceptado, cobra normal;
-//   · d (PB-02): en los guardados del dashboard dice «Precio por revisar» en vez del veredicto (y sin el flujo, que sale del mismo precio).
+//   · d (PB-02): en los guardados del dashboard dice «Precio por revisar» en vez del veredicto (y sin el flujo ni el rinde, que salen del mismo precio; el rinde lo cazó la revisión visual y entró en rojo).
 // El depto de los casos: UF 900 por 45 m² donde las 24 ventas del radio van a UF 70 el m² (el corte es UF 1.890), con un Comprar · 85
 // de la noche (lo que la marca deja de afirmar). PB-02 entró EN ROJO con la fila de hoy; PB-01 se verificó en rojo sacando el aviso
 // del orquestador (analizar-una-vez.ts), que se escribió antes que el caso.

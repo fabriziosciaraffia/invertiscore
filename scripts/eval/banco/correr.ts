@@ -342,6 +342,9 @@ function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
   if (v[0] !== PRECIO_BAJO_RADIO_COPY.porRevisar) fallas.push({ cat: "sobra", detalle: `la comparación de los guardados le da «${v[0] ?? "—"}» al marcado` });
   const fl = tabla.find((f) => f.dato === "Flujo mensual")?.valores ?? [];
   if (fl[0] !== "—") fallas.push({ cat: "sobra", detalle: `la comparación le da un flujo al marcado (${fl[0]}), sacado del precio mal publicado` });
+  // El rinde sale del mismo precio (arriendo sobre precio): con UF 900 un 520.000 al mes da un rinde inflado (lo cazó la revisión visual).
+  const rd = tabla.find((f) => f.dato === "Rinde al año")?.valores ?? [];
+  if (rd[0] !== "—" || rd[1] === "—") fallas.push({ cat: "sobra", detalle: `la comparación le da un rinde al marcado (${rd[0]}), sacado del precio mal publicado, o se lo quita al sano (${rd[1]})` });
   // Piso de cobertura: el que no lleva la marca sigue con su veredicto (una regla que borre todos los veredictos también «pasaría»).
   if (!/^Comprar · 85/.test(lineaGuardado(sano)) || !/^Comprar · 85/.test(v[1] ?? "")) fallas.push({ cat: "falta_lo_esperado", detalle: `el guardado sin la marca perdió su veredicto («${lineaGuardado(sano)}»)` });
   return resultadoPB(CASOS_PRECIO_BAJO[1], ctx, linea, fallas);
