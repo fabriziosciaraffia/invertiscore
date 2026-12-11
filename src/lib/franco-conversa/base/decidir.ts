@@ -505,13 +505,14 @@ function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): vo
 /** El depto típico que se dice (tanda 6b, punto 4): con tope, el de los que le alcanzan (null si no hay suficientes); sin tope, el de los
  *  que convienen. Una respuesta que habla de los que le alcanzan nunca dice el típico de los que convienen. */
 const tipicoDe = (z: Pick<Zona, "leAlcanzan" | "tipicoAlcanzan" | "precioMedianoUF" | "rindePct">) => (z.leAlcanzan != null ? { precio: z.tipicoAlcanzan?.precioUF ?? null, rinde: z.tipicoAlcanzan?.rindePct ?? null } : { precio: z.precioMedianoUF, rinde: z.rindePct });
-/** UNA RAYA SOLA NO EXPLICA NADA (12-dic-2026, punto 3 de Fabrizio: en Las Condes contra Vitacura, «Rinde al año» con raya en las dos).
- *  La regla: con tope, el precio típico es el de los que le alcanzan si son al menos MIN_TIPICO (3), y el rinde si al menos MIN_RINDE_ZONA
- *  (8) tienen rinde. Si no llegan, la cifra es la de los que convienen, marcada para que el pie y la respuesta lo digan. */
+/** UNA COLUMNA, UN GRUPO (13-dic-2026, decisión de Fabrizio; el 12-dic cada cifra caía por su cuenta y Las Condes mostraba el precio de los 7
+ *  que le alcanzan con el rinde de los que convienen). Con tope, las dos cifras son de los que le alcanzan si llegan al mínimo para las dos
+ *  (MIN_TIPICO para el precio, MIN_RINDE_ZONA con rinde); si no, las dos son de los que convienen, marcadas para que el pie y la respuesta
+ *  lo digan. Si ni los que convienen alcanzan para una cifra, queda la raya y el pie dice por qué. */
 export const tipicoConRespaldo = (z: Pick<Zona, "leAlcanzan" | "tipicoAlcanzan" | "precioMedianoUF" | "rindePct">) => {
   const t = tipicoDe(z);
-  const precio = t.precio ?? z.precioMedianoUF, rinde = t.rinde ?? z.rindePct;
-  return { precio, rinde, deConvienen: { precio: z.leAlcanzan != null && t.precio == null && precio != null, rinde: z.leAlcanzan != null && t.rinde == null && rinde != null } };
+  const deConvienen = z.leAlcanzan != null && (t.precio == null || t.rinde == null);
+  return deConvienen ? { precio: z.precioMedianoUF, rinde: z.rindePct, deConvienen } : { precio: t.precio, rinde: t.rinde, deConvienen };
 };
 const claveVista = (e: EstadoConversacion) => JSON.stringify([e.mirando.lugar?.nombre ?? null, e.mirando.filtro, e.tope?.uf ?? null]);
 /** COMPARAR DOS ZONAS (05-dic-2026, pasada de Fabrizio, punto 4): «¿Ñuñoa o Providencia?» lo contesta el código con las cifras de las dos

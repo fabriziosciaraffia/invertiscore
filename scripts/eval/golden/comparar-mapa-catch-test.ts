@@ -366,25 +366,37 @@ export function runRespaldoZonas(F: (m: string) => void): void {
   const vit = tipicoConRespaldo({ leAlcanzan: 0, tipicoAlcanzan: { precioUF: null, rindePct: null }, precioMedianoUF: 5200, rindePct: 4.1 });
   const lc = tipicoConRespaldo({ leAlcanzan: 7, tipicoAlcanzan: { precioUF: 3137, rindePct: null }, precioMedianoUF: 4300, rindePct: 5.4 });
   const sinTope = tipicoConRespaldo({ leAlcanzan: null, tipicoAlcanzan: null, precioMedianoUF: 4300, rindePct: 5.4 });
-  if (vit.precio !== 5200 || vit.rinde !== 4.1 || !vit.deConvienen.precio || !vit.deConvienen.rinde) F(`10 · sin ninguno que le alcance, las cifras no son las de los que convienen (${JSON.stringify(vit)})`);
-  if (lc.precio !== 3137 || lc.deConvienen.precio || lc.rinde !== 5.4 || !lc.deConvienen.rinde) F(`10 · con 7 que le alcanzan, el precio no es el de ellos o el rinde no cae a los que convienen (${JSON.stringify(lc)})`);
-  if (sinTope.deConvienen.precio || sinTope.deConvienen.rinde) F("10 · sin tope, las cifras se marcan como de los que convienen (ya lo son, sin pie)");
+  // ⚠ ACTA 13-dic-2026 (decisión de Fabrizio: «cada columna usa un solo grupo»): el 12-dic Las Condes mostraba el precio de los 7 que le
+  // alcanzan con el rinde de los que convienen. Ahora, si los que le alcanzan no dan las dos cifras, toda la columna es de los que convienen.
+  const ok = tipicoConRespaldo({ leAlcanzan: 20, tipicoAlcanzan: { precioUF: 2900, rindePct: 5.8 }, precioMedianoUF: 4300, rindePct: 5.4 });
+  if (vit.precio !== 5200 || vit.rinde !== 4.1 || !vit.deConvienen) F(`10 · sin ninguno que le alcance, la columna no es de los que convienen (${JSON.stringify(vit)})`);
+  if (lc.precio !== 4300 || lc.rinde !== 5.4 || !lc.deConvienen) F(`10 · con 7 que le alcanzan y sin su rinde, la columna mezcla grupos (${JSON.stringify(lc)})`);
+  if (ok.precio !== 2900 || ok.rinde !== 5.8 || ok.deConvienen) F(`10 · con las dos cifras de los que le alcanzan, la columna no es la de ellos (${JSON.stringify(ok)})`);
+  if (sinTope.deConvienen) F("10 · sin tope, la columna se marca como de los que convienen (ya lo es, sin pie)");
   // El cableado: la comparación de zonas arma sus columnas con esa función.
   const dec = sinComentarios(leer("src/lib/franco-conversa/base/decidir.ts"));
   const cz = dec.match(/function compararZonas\([^]*?\n\}/)?.[0] ?? "";
   if (!/alcanzan: medidas\[i\]\.leAlcanzan, \.\.\.tipicoConRespaldo\(medidas\[i\]\) \}\)/.test(cz)) F("10 · la comparación de zonas no arma sus cifras con tipicoConRespaldo");
   // La tabla y su pie.
   const Z = (o: Partial<ZonaCmp> & { nombre: string }): ZonaCmp => ({ tipo: "comuna", convienen: 30, alcanzan: 7, precio: 3137, rinde: 5.4, ...o });
-  const a = Z({ nombre: "Las Condes", convienen: 36, deConvienen: { precio: false, rinde: true } });
-  const b = Z({ nombre: "Vitacura", convienen: 12, alcanzan: 0, precio: 5200, rinde: 4.1, deConvienen: { precio: true, rinde: true } });
+  const a = Z({ nombre: "Las Condes", convienen: 36, precio: 4300, deConvienen: true });
+  const b = Z({ nombre: "Vitacura", convienen: 12, alcanzan: 0, precio: 5200, rinde: 4.1, deConvienen: true });
+  const c = Z({ nombre: "Ñuñoa", convienen: 40, alcanzan: 20, precio: 2900, rinde: 5.8 });
   const t = tablaZonas([a, b], 4140);
   if (t.filas.some((f) => f.v.includes("—"))) F(`10 · la tabla todavía muestra una raya con cifras de los que convienen (${JSON.stringify(t.filas)})`);
-  const espPie = "Con tu perfil: llegas hasta UF 4.140. En Las Condes te alcanzan 7, muy pocos para saber cuánto rinde el típico: esa cifra es de los que convienen. En Vitacura no te alcanza ninguno: las cifras son de los que convienen.";
-  if (t.nota !== espPie) F(`10 · el pie no dice de dónde salen las cifras: «${t.nota}» (esperado «${espPie}»)`);
-  if (t.filas.find((f) => f.k === "Precio típico")?.mejor !== -1) F("10 · se destaca el precio de una zona contra el de otra que sale de otros deptos");
-  if (t.filas.find((f) => f.k === "Rinde al año")?.mejor !== 0) F("10 · dos rindes de la misma base (los que convienen) no se destacan");
-  if (/cuesta (un poco )?menos/.test(conclusionZonas([a, b], true))) F("10 · la conclusión declara más barata a una zona con precios de bases distintas");
-  if (!/no salen de los mismos deptos/.test(respuestaZonas("precio", [a, b], true)) || /cuesta menos en/.test(respuestaZonas("precio", [a, b], true))) F("10 · «¿y el precio?» compara precios de bases distintas sin decirlo");
+  // El pie: la línea del perfil y UNA frase corta para las columnas de los que convienen (una para las dos si son las dos).
+  const pies: Array<[string, string, string]> = [
+    ["las dos columnas", t.nota, "Con tu perfil: llegas hasta UF 4.140. Las Condes y Vitacura: cifras de los que convienen, porque te alcanzan pocos."],
+    ["una columna", tablaZonas([a, c], 4140).nota, "Con tu perfil: llegas hasta UF 4.140. Las Condes: cifras de los que convienen, porque te alcanzan pocos."],
+    ["ninguno le alcanza", tablaZonas([c, b], 4140).nota, "Con tu perfil: llegas hasta UF 4.140. Vitacura: cifras de los que convienen, porque no te alcanza ninguno."],
+  ];
+  for (const [k, v, esp] of pies) if (v !== esp) F(`10 · el pie, ${k}: «${v}» (esperado «${esp}»)`);
+  // Dos columnas del mismo grupo se comparan; de grupos distintos, no se destacan ni se declara ganadora.
+  if (t.filas.find((f) => f.k === "Precio típico")?.mejor !== 0 || t.filas.find((f) => f.k === "Rinde al año")?.mejor !== 0) F("10 · dos columnas de los que convienen no se destacan entre sí");
+  const mixta = tablaZonas([a, c], 4140);
+  if (mixta.filas.some((f) => f.mejor !== -1)) F("10 · se destaca una cifra de una columna contra otra que sale de otro grupo");
+  if (/cuesta (un poco )?menos|rinde (un poco )?más/.test(conclusionZonas([a, c], true))) F("10 · la conclusión declara ganadora a una zona contra otra de otro grupo");
+  if (!/no salen de los mismos deptos/.test(respuestaZonas("precio", [a, c], true)) || /cuesta menos en/.test(respuestaZonas("precio", [a, c], true))) F("10 · «¿y el precio?» compara columnas de grupos distintos sin decirlo");
   if (tablaZonas([Z({ nombre: "A" }), Z({ nombre: "B" })], 4140).nota !== "Con tu perfil: llegas hasta UF 4.140.") F("10 · sin respaldo, el pie dice algo más que el tope");
   // La raya que queda (ni los que convienen alcanzan), también sin perfil: La Reina con 7 que convienen y rinde sin cifra (revisión en el navegador).
   const reina = tablaZonas([Z({ nombre: "Las Condes", alcanzan: null, convienen: 203 }), Z({ nombre: "La Reina", alcanzan: null, convienen: 7, rinde: null })], null);
