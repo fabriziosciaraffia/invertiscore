@@ -316,10 +316,10 @@ export async function runFrancoDeptoSim(F: (m: string) => void): Promise<string[
     for (const [n, x] of [["10 % más", tA], ["100 mil más", tC]] as const) if (!x.texto.endsWith(` ${deDonde}`)) F(`7.1 · [arriendo ${n}] la simulación sube el arriendo y no dice «${deDonde}» («${x.texto}»)`);
     for (const [n, x] of [["5 % menos", tB], ["50 mil menos", tD], ["10 % menos", tE]] as const) if (x.texto.includes("lo estima en")) F(`7.1 · [arriendo ${n}] la simulación baja el arriendo y dice de dónde sale el de la pantalla`);
   }
-  raro("precio sobre el publicado", "¿y si lo compro en UF 2.900?", `Eso es más de lo que piden: está publicado en ${uf(precio0)}. ${SIM_COPY.igualInforme}`, null);
+  raro("precio sobre el publicado", "¿y si lo compro en UF 2.900?", `Eso es más que el precio publicado: está en ${uf(precio0)}. ${SIM_COPY.igualInforme}`, null);
   {
     const e = turno(nuevo(), base.ctx, { dice: "¿y si me rebajan 5 %?" }).e;
-    const t = raro("precio sobre el publicado, tras una rebaja", "¿y si lo compro en UF 2.900?", `Eso es más de lo que piden: está publicado en ${uf(precio0)}.`, `Simular con ${uf(precio0)}`, base.ctx, e);
+    const t = raro("precio sobre el publicado, tras una rebaja", "¿y si lo compro en UF 2.900?", `Eso es más que el precio publicado: está en ${uf(precio0)}.`, `Simular con ${uf(precio0)}`, base.ctx, e);
     const tp = turno(t.e, base.ctx, { toca: "sim_prop" });
     if (tp.sim || tp.texto !== SIM_COPY.vuelveBase) F(`7.2 · [vuelve al publicado] no dice que queda en las cifras del informe («${tp.texto}»)`);
   }

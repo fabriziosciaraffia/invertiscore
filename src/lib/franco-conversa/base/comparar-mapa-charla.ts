@@ -107,10 +107,10 @@ export function lineasComparacion(cols: readonly DeptoCmpMapa[], o: { str: boole
     `veredicto de Franco: ${VEREDICTO[d.clase]}${d.clase === "ajustar" && d.convieneDesdeUF ? ` (conviene desde UF ${miles(d.convieneDesdeUF)})` : ""}`,
     d.score != null ? `puntaje ${d.score}` : null,
   ].filter(Boolean).join(", ") + ".";
-  // El que pide más al mes (tanda 3, 10-dic-2026, punto B): con una pregunta de riesgo, el modelo lo nombra además de lo general. Solo si
+  // En el que más pones al mes (tanda 3, 10-dic-2026, punto B; «pide» no, regla de vocabulario del 11-dic-2026): con una pregunta de riesgo, el modelo lo nombra además de lo general. Solo si
   // alguno pone plata y no empatan.
   const peor = mejor(cols.map((d) => d.flujo), true);
-  const pide = peor >= 0 && (cols[peor].flujo ?? 0) < 0 ? `El que pide más al mes: el de ${nombreEnProsa(cols[peor].nombre)} (pone ${miles(-(cols[peor].flujo ?? 0))} al mes).` : null;
+  const pide = peor >= 0 && (cols[peor].flujo ?? 0) < 0 ? `En el que más pones al mes: el de ${nombreEnProsa(cols[peor].nombre)} (pones ${miles(-(cols[peor].flujo ?? 0))} al mes).` : null;
   return [`Está comparando ${cols.length} deptos, con pie ${o.pie} % a ${o.plazo} años:`, ...cols.map(fila), ...(pide ? [pide] : [])].join("\n");
 }
 

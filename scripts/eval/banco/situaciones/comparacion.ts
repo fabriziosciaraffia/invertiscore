@@ -144,6 +144,6 @@ export const CASOS_COMPARACION: CasoCmp[] = [
   { id: "CP-75", fuente: "pedido-fabrizio", en: ["e_r3"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Te conviene el de Metro Ñuble/, por: "no nombra al que gana en todo lo distinto" }], no: [NINGUNO] } },
   { id: "CP-76", fuente: "pedido-fabrizio", en: ["e_m3"], texto: "¿Cuál me conviene?", lee: PREG("¿Cuál me conviene?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /^Te conviene el de Metro Ñuble/, por: "no nombra al que gana en todo lo distinto" }], no: [NINGUNO] } },
   { id: "CP-77", fuente: "variante", variante_de: "CP-71", en: ["e_v2"], texto: "cual de los dos es mejor?", lee: PREG("cual de los dos es mejor?"), espera: { accion: "cmp", cmp: "conviene", si: [{ re: /te conviene el de Metro Ñuble/ }], no: [NINGUNO] } },
-  // El mayor riesgo con la comparación abierta: además de lo general, cuál de los dos pide más al mes (va al modelo en la comparación).
-  { id: "CP-78", fuente: "pedido-fabrizio", en: ["dos"], texto: "¿Cuál es el mayor riesgo?", lee: PREG("¿Cuál es el mayor riesgo?"), espera: { accion: "modelo", alModelo: [{ re: /pide más al mes: el de Metro Irarr[aá]zaval/, por: "el modelo no recibe cuál pide más al mes" }] } },
+  // El mayor riesgo con la comparación abierta: además de lo general, en cuál de los dos pone más al mes (va al modelo en la comparación; «pide» no, regla de vocabulario del 11-dic-2026).
+  { id: "CP-78", fuente: "pedido-fabrizio", en: ["dos"], texto: "¿Cuál es el mayor riesgo?", lee: PREG("¿Cuál es el mayor riesgo?"), espera: { accion: "modelo", alModelo: [{ re: /más pones al mes: el de Metro Irarr[aá]zaval/, por: "el modelo no recibe en cuál pone más al mes" }] } },
 ];

@@ -211,7 +211,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   /** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación de Franco abierta, «Ver este depto» e «Invertir con
    *  Franco» van lado a lado, cada una con lo que cuesta debajo, como en el chat. Es la nota de «Ver este depto»; null = la tarjeta de siempre. */
   notaVer?: string | null;
-  /** EL GRIS DEL PERFIL (tanda 6, lámina 17a): por qué no le alcanza («Pide UF X para partir y tú tienes UF Y.»); null = le alcanza. */
+  /** EL GRIS DEL PERFIL (tanda 6, lámina 17a): por qué no le alcanza («Necesitas UF X para partir y tú tienes UF Y.»); null = le alcanza. */
   noTeAlcanza?: (p: PinMapa) => string | null;
   /** Lo que tapa abajo la barra de Franco en el teléfono (05-dic-2026, revisión visual): la tarjeta se apoya encima, con sus botones a la vista. */
   abajo?: number;

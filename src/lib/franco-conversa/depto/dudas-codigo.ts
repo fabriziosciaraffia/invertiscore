@@ -120,7 +120,7 @@ export function respuestaPar(tema: TemaPar, a: DeptoAbierto, b: DeptoAbierto): s
     case "arriendo": return `Este se arrienda en ${v(a.cifras.arriendo)}; el de ${nb}, en ${v(b.cifras.arriendo)}.`;
     case "rinde": return `Este rinde ${v(pctTxt(a.cifras.rinde))} al año; el de ${nb}, ${v(pctTxt(b.cifras.rinde))}.`;
     case "mes": return `Con este ${quedaFrase(a.num.queda)} al mes; con el de ${nb}, ${quedaFrase(b.num.queda)}.`;
-    case "partir": return `Para partir, este pide ${v(a.cifras.partir?.total)}; el de ${nb}, ${v(b.cifras.partir?.total)}.`;
+    case "partir": return `Para partir, con este necesitas ${v(a.cifras.partir?.total)}; con el de ${nb}, ${v(b.cifras.partir?.total)}.`;
     case "dividendo": return `Este tiene un dividendo de ${v(a.cifras.dividendo)}; el de ${nb}, de ${v(b.cifras.dividendo)}.`;
     case "gastos": return `Este tiene ${v(a.cifras.gastos?.total)} al mes en gastos; el de ${nb}, ${v(b.cifras.gastos?.total)}.`;
     case "puntaje": return `Este saca ${a.score != null ? `${a.score} de 100` : DUDA_COPY.parNoTengo}; el de ${nb}, ${b.score != null ? `${b.score} de 100` : DUDA_COPY.parNoTengo}.`;

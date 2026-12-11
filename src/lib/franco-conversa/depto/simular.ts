@@ -284,7 +284,7 @@ export function casoRaro(p: PedidoSim, c: CambiosSim, m: MotorSim, persona: Pers
     }
     case "precio": {
       const nuevo = p.modo === "total" ? p.uf : m.publicadoUF * (1 - p.pct / 100);
-      if (nuevo > m.publicadoUF + 0.5) return { texto: `Eso es más de lo que piden: está publicado en ${ufTxt(m.publicadoUF)}.`, propuesta: { k: "precio", modo: "total", uf: m.publicadoUF }, boton: `Simular con ${ufTxt(m.publicadoUF)}` };
+      if (nuevo > m.publicadoUF + 0.5) return { texto: `Eso es más que el precio publicado: está en ${ufTxt(m.publicadoUF)}.`, propuesta: { k: "precio", modo: "total", uf: m.publicadoUF }, boton: `Simular con ${ufTxt(m.publicadoUF)}` };
       if (nuevo < m.publicadoUF * (1 - REBAJA_MAX_PCT / 100) - 0.5) return { texto: `Una rebaja de más del ${REBAJA_MAX_PCT} % no es realista para este depto.`, propuesta: { k: "precio", modo: "rebaja", pct: REBAJA_MAX_PCT }, boton: `Simular con ${REBAJA_MAX_PCT} % de rebaja` };
       return null;
     }

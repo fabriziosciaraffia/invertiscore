@@ -120,7 +120,7 @@ export const CARTEL_COPY = { soloAlcanzan: "Solo los que me alcanzan", verGrises
 /** LA LÍNEA DE LA TARJETA DE UN GRIS (tanda 6, lámina 17a): por qué no le alcanza, con lo que pide y lo que tiene. */
 export function lineaNoAlcanza(o: { precioUF: number; pideUF: number; pieUF: number | null; topeUF: number }): string {
   const m = (x: number) => Math.round(x).toLocaleString("es-CL");
-  if (o.pieUF != null && o.pideUF > o.pieUF) return `Pide UF ${m(o.pideUF)} para partir y tú tienes UF ${m(o.pieUF)}.`;
+  if (o.pieUF != null && o.pideUF > o.pieUF) return `Necesitas UF ${m(o.pideUF)} para partir y tú tienes UF ${m(o.pieUF)}.`;
   return `Cuesta UF ${m(o.precioUF)} y con tu perfil llegas hasta UF ${m(o.topeUF)}.`;
 }
 export const NO_ALCANZA_COPY = { fuerte: "Con tu perfil no te alcanza." } as const;
