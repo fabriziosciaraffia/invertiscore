@@ -1,4 +1,42 @@
 {
- "commit": "3a3e1d62",
- "rojos": {}
+ "commit": "07f4bc0a",
+ "rojos": {
+  "ID-01": [
+   "falta_lo_esperado"
+  ],
+  "ID-02": [
+   "falta_lo_esperado",
+   "sobra"
+  ],
+  "ID-03": [
+   "falta_lo_esperado"
+  ],
+  "ID-04": [
+   "falta_lo_esperado",
+   "no_entiende",
+   "no_sabe_a_la_vista"
+  ],
+  "ID-05": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "ID-06": [
+   "responde_otra"
+  ],
+  "ID-07": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "ID-08": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "ID-09": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "ID-10": [
+   "falta_lo_esperado"
+  ]
+ }
 }

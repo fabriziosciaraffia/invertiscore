@@ -91,6 +91,12 @@ export interface Espera {
   mapaZonas?: string[];
   /** La respuesta sigue sobre la comparación de comunas (true) o la cierra (false): `cmpZonas.turno` es el de esta respuesta o no. */
   zonasAbierta?: boolean;
+  /** EL IDENTIFICADOR DE DEPTOS (F-48213): las columnas de la tabla de la comparación, en orden, cada una contra su patrón, y los avisos
+   *  que compara. */
+  columnasCon?: RegExp[];
+  idsTabla?: string[];
+  /** La pantalla recibe la orden de comparar estos avisos (el comando «comparar»). */
+  comparaIds?: string[];
 }
 /** Una frase de antes: el texto solo (las reglas) o con la ficha que escribiría el lector. */
 export type Antes = string | { texto: string; lee?: Partial<Ficha> };
@@ -279,6 +285,19 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
       if (e.tablaZonas.nota === null ? t.nota !== "" : !e.tablaZonas.nota.test(t.nota)) F.push({ cat: "falta_lo_esperado", detalle: `el pie dice «${t.nota}»` });
       for (const [k, m] of Object.entries(e.tablaZonas.mejor ?? {})) { const f = t.filas.find((x) => x.k === k); if (!f || f.mejor !== m) F.push({ cat: "falta_lo_esperado", detalle: `en «${k}» destaca la columna ${f?.mejor ?? "(sin fila)"}, no ${m}` }); }
     }
+  }
+  // EL IDENTIFICADOR DE DEPTOS: la tabla de la comparación lleva el lugar y el código de cada depto.
+  if (e.columnasCon || e.idsTabla) {
+    const t = s.r.mensajes.find((m) => m.tipo === "comparacion_mapa") as Extract<SalidaTurno["r"]["mensajes"][number], { tipo: "comparacion_mapa" }> | undefined;
+    if (!t) F.push({ cat: "falta_lo_esperado", detalle: "no muestra la tabla de la comparación" });
+    else {
+      if (e.columnasCon && (t.columnas.length !== e.columnasCon.length || t.columnas.some((x, i) => !e.columnasCon![i].test(x)))) F.push({ cat: "falta_lo_esperado", detalle: `las columnas dicen «${t.columnas.join(" · ")}», no ${e.columnasCon.map(String).join(" · ")}` });
+      if (e.idsTabla && t.ids.join("|") !== e.idsTabla.join("|")) F.push({ cat: "responde_otra", detalle: `compara ${t.ids.join(", ")}, no ${e.idsTabla.join(", ")}` });
+    }
+  }
+  if (e.comparaIds) {
+    const a = s.r.acciones.find((x) => x.tipo === "comparar") as { ids: string[] } | undefined;
+    if (!a || a.ids.join("|") !== e.comparaIds.join("|")) F.push({ cat: "responde_otra", detalle: `no abre la comparación de ${e.comparaIds.join(" y ")} (${a ? a.ids.join(", ") || "elegir" : "sin orden de comparar"})` });
   }
   if (e.mapaZonas) {
     const m = s.r.acciones.find((a) => a.tipo === "mostrar") as (Extract<SalidaTurno["r"]["acciones"][number], { tipo: "mostrar" }> & { zonas?: Array<{ nombre: string }> }) | undefined;

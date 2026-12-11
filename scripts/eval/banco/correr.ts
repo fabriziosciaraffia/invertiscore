@@ -16,7 +16,7 @@ import { execSync } from "node:child_process";
 import { decidir, dividendoDe, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { buscarLugar } from "../../../src/lib/franco-conversa/base/zona";
-import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { nombresComparar, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { ctxBanco } from "./universo";
 import { fichaDe, turno, type Pantalla, type SalidaTurno } from "./turno";
 import { cifrasDe, GRAVES, juzgar, NOMBRE_CATEGORIA, textoAntes, type Antes, type Caso, type Categoria, type Falla } from "./caso";
@@ -33,6 +33,7 @@ import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/
 import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/perfil-lente";
 import { ctxTope, ctxZonas } from "./universo";
 import { CASOS_ZONAS, type CasoZonas, type EstadoZonas } from "./situaciones/zonas";
+import { CASOS_CODIGOS, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
@@ -164,6 +165,45 @@ function correrZonas(c: CasoZonas, ctx: Ctx): Resultado {
   }
   const fallas = unicas(corridas.flatMap((x) => x.fallas));
   return { caso: c, situacion: SIT_ZONAS, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
+}
+
+// ── EL IDENTIFICADOR DE DEPTOS (F-48213; fase 0 aprobada el 09-dic-2026) ──────
+export const SIT_CODIGOS = "El identificador de deptos";
+/** Los tres estados (situaciones/codigos.ts), con cuenta y sobre universoTope: el mapa en La Moneda, sus 3 a la vista (tres deptos de La
+ *  Moneda) y la comparación de los dos primeros abierta en la pantalla. */
+export function estadosCodigos(ctx: Ctx): Array<{ clave: EstadoCodigos; e: EstadoConversacion; pantalla?: Pantalla }> {
+  const m = decidir(estadoInicial({ cuenta: true }), { tipo: "dice", texto: "muéstrame en metro La Moneda" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", lugar: "La Moneda" }) }).estado;
+  const t = { ...m, mirando: { ...m.mirando, tres: ["lm-1", "lm-2", "lm-3"] } } as EstadoConversacion;
+  const ids = ["lm-1", "lm-2"];
+  const pantalla: Pantalla = { ids, cols: colsCodigos(ids, ctx), str: false, pie: 20, plazo: 30 };
+  const c = turno(t, { tipo: "comparo" }, ctx, { pantalla }).estado;
+  return [{ clave: "m", e: m }, { clave: "t", e: t, pantalla }, { clave: "c", e: c, pantalla }];
+}
+/** Las columnas con el nombre que les pone el servidor (comparar-mapa-servidor.ts › nombresComparar, con el metro de cada depto), no el
+ *  id que usan las otras situaciones: acá el nombre es lo que se juzga. */
+function colsCodigos(ids: readonly string[], ctx: Ctx): DeptoCmpMapa[] {
+  const cols = colsDeTres(ids, ctx, 30);
+  const nombres = nombresComparar(cols.map((x) => ({ avisoId: x.avisoId, lugar: x.avisoId.startsWith("lm-") ? "Metro La Moneda" : null, comuna: ctx.universo.find((u) => u.id === x.avisoId)?.comuna ?? "", precioUF: x.precioUF })));
+  return cols.map((x) => ({ ...x, nombre: nombres[x.avisoId] }));
+}
+function correrCodigos(c: CasoCodigos, ctx: Ctx): Resultado {
+  const corridas: Corrida[] = [];
+  const graves: Falla[] = [];
+  for (const { clave, e, pantalla } of estadosCodigos(ctx)) {
+    if (!c.en.includes(clave)) continue;
+    let est = e;
+    for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx, clave === "c" ? pantalla : undefined);
+    const ev: Evento = c.comparo ? { tipo: "comparo" } : { tipo: "dice", texto: c.texto };
+    // La pantalla tiene la comparación abierta solo en «c» (o en el evento que la abre); en «t» sus cifras solo sirven para abrirla.
+    const o = { pantalla: clave === "c" || c.comparo ? pantalla ?? null : null, colsServidor: (ids: string[]) => colsCodigos(ids, ctx) };
+    const s = turno(est, ev, ctx, { ...o, ficha: c.lee ? fichaDe(c.lee) : null });
+    const j = { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: 30, cols: pantalla?.cols, colsTres: clave === "t" ? colsCodigos(est.mirando.tres, ctx) : undefined };
+    corridas.push({ donde: clave, salida: s, fallas: juzgar(c, s, j) });
+    const s0 = turno(est, ev, ctx, { ...o, ficha: null });
+    graves.push(...juzgar(c, s0, j).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
+  }
+  const fallas = unicas(corridas.flatMap((x) => x.fallas));
+  return { caso: c, situacion: SIT_CODIGOS, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
 }
 
 // ── EL MAPA CON UN PERFIL QUE DEJA FUERA DEPTOS (tanda 6) ───────────────────
@@ -501,7 +541,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {
