@@ -30,6 +30,9 @@ import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
 import { sembrarDesdeFila } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/perfil-completo";
+import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/perfil-lente";
+import { ctxTope } from "./universo";
+import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type PantallaDepto } from "./situaciones/depto";
@@ -122,6 +125,49 @@ function correrPerfil(c: CasoPerfil, ctx: Ctx): Resultado {
   }
   const fallas = unicas(corridas.flatMap((x) => x.fallas));
   return { caso: c, situacion: SIT_PERFIL, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
+}
+
+// ── EL MAPA CON UN PERFIL QUE DEJA FUERA DEPTOS (tanda 6) ───────────────────
+export const SIT_LENTE = "El mapa con un perfil que deja fuera deptos";
+/** Los tres estados (situaciones/perfil-lente.ts): el perfil guardado con tope bajo, Los Leones con la oferta pendiente, y La Moneda con
+ *  el filtro de 1 dormitorio. Con cuenta: el perfil guardado solo existe con cuenta. */
+export function estadosLente(ctx: Ctx): Array<{ clave: EstadoLente; e: EstadoConversacion }> {
+  let e = estadoInicial({ cuenta: true });
+  sembrarDesdeFila(e, { experiencia: "primera", renta_liquida_clp: 1_500_000, tipo_renta: "contrato", pie_uf: 380, rango_edad: "hasta_39", otras_cuotas_clp: 0 });
+  e = decidir(e, { tipo: "dice", texto: "mi pie es UF 380" }, ctx).estado;
+  if (!e.tope || e.tope.uf !== 1590) throw new Error(`el perfil del lente quedó con tope ${e.tope?.uf ?? "ninguno"}, no UF 1.590`);
+  const leones = decidir(e, { tipo: "dice", texto: "muéstrame en metro Los Leones" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", lugar: "Los Leones" }) }).estado;
+  if (leones.preguntaAbierta?.tipo !== "alternativa") throw new Error("Los Leones no dejó la oferta de la estación cercana pendiente");
+  let filtrado = decidir(e, { tipo: "dice", texto: "muéstrame en metro La Moneda" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", lugar: "La Moneda" }) }).estado;
+  filtrado = decidir(filtrado, { tipo: "dice", texto: "solo de 1 dormitorio" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", dormitorios: [1] }) }).estado;
+  return [{ clave: "lente", e }, { clave: "leones", e: leones }, { clave: "filtrado", e: filtrado }];
+}
+/** Los lugares que nombra una respuesta (para «la misma pregunta, la misma respuesta»). */
+const LUGARES_RE = new RegExp(`\\b(${[...new Set(METRO_STATIONS.map((x) => x.name))].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "g");
+const lugaresDe = (t: string) => Array.from(new Set(t.match(LUGARES_RE) ?? [])).sort().join(", ");
+function correrLente(c: CasoLente, ctx: Ctx): Resultado {
+  const corridas: Corrida[] = [];
+  const graves: Falla[] = [];
+  for (const { clave, e } of estadosLente(ctx)) {
+    if (!c.en.includes(clave)) continue;
+    let est = e;
+    for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx);
+    const ev: Evento = { tipo: "dice", texto: c.texto };
+    const ficha = c.lee ? fichaDe(c.lee) : null;
+    const s = turno(est, ev, ctx, { ficha, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
+    const fallas = juzgar(c, s, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 });
+    // LA MISMA PREGUNTA EN EL MISMO ESTADO DA LA MISMA RESPUESTA (tanda 6, chequeo general; B1: Manuel Montt y después Salvador).
+    if (c.repetir) {
+      const s2 = turno(s.estado, ev, ctx, { ficha, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
+      const a = lugaresDe(s.burbujas.join(" ")), b2 = lugaresDe(s2.burbujas.join(" "));
+      if (a !== b2) fallas.push({ cat: "contradice", detalle: `la misma pregunta otra vez nombra otros lugares: «${a}» y después «${b2}»` });
+    }
+    corridas.push({ donde: clave, salida: s, fallas });
+    const s0 = turno(est, ev, ctx, { ficha: null, colsServidor: (ids) => colsDeTres(ids, ctx, est.tope?.plazo ?? 30) });
+    graves.push(...juzgar(c, s0, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est }).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
+  }
+  const fallas = unicas(corridas.flatMap((x) => x.fallas));
+  return { caso: c, situacion: SIT_LENTE, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
 }
 
 // ── DENTRO DEL DEPTO (tanda 4, B) ───────────────────────────────────────────
@@ -396,7 +442,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

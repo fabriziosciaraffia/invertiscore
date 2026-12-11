@@ -1,4 +1,196 @@
 {
- "commit": "c08bff1b",
- "rojos": {}
+ "commit": "b26ee1f3",
+ "rojos": {
+  "MG-01": [
+   "mapa_vacio"
+  ],
+  "MG-02": [
+   "mapa_vacio"
+  ],
+  "MG-03": [
+   "mapa_vacio"
+  ],
+  "MG-04": [
+   "mapa_vacio"
+  ],
+  "MG-05": [
+   "mapa_vacio"
+  ],
+  "MG-06": [
+   "mapa_vacio"
+  ],
+  "MG-07": [
+   "mapa_vacio"
+  ],
+  "MG-08": [
+   "mapa_vacio"
+  ],
+  "MG-09": [
+   "mapa_vacio"
+  ],
+  "MG-10": [
+   "mapa_vacio"
+  ],
+  "MG-12": [
+   "mapa_vacio"
+  ],
+  "MG-13": [
+   "mapa_vacio"
+  ],
+  "MG-14": [
+   "mapa_vacio"
+  ],
+  "MG-15": [
+   "mapa_vacio"
+  ],
+  "MG-60": [
+   "mapa_vacio"
+  ],
+  "PC-01": [
+   "mapa_vacio"
+  ],
+  "LF-01": [
+   "boton",
+   "contradice",
+   "falta_lo_esperado",
+   "mapa_vacio"
+  ],
+  "LF-02": [
+   "falta_lo_esperado",
+   "mapa_vacio"
+  ],
+  "LF-03": [
+   "falta_lo_esperado",
+   "mapa_vacio",
+   "sobra"
+  ],
+  "LF-04": [
+   "falta_lo_esperado"
+  ],
+  "LF-06": [
+   "contradice",
+   "falta_lo_esperado",
+   "no_entiende",
+   "sobra"
+  ],
+  "LF-07": [
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "LF-08": [
+   "falta_lo_esperado",
+   "guion_intercalado",
+   "no_entiende"
+  ],
+  "LF-09": [
+   "guion_intercalado",
+   "no_entiende"
+  ],
+  "LF-10": [
+   "boton",
+   "falta_lo_esperado",
+   "mapa_vacio",
+   "no_entiende"
+  ],
+  "LF-11": [
+   "dos_cosas",
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "LF-12": [
+   "dos_cosas",
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "LF-13": [
+   "dos_cosas",
+   "falta_lo_esperado",
+   "no_entiende"
+  ],
+  "LF-14": [
+   "falta_lo_esperado"
+  ],
+  "LF-20": [
+   "al_reves",
+   "no_entiende"
+  ],
+  "LF-21": [
+   "al_reves",
+   "no_entiende"
+  ],
+  "LF-22": [
+   "boton_viejo",
+   "dos_cosas"
+  ],
+  "LF-23": [
+   "al_reves",
+   "no_entiende"
+  ],
+  "LF-24": [
+   "al_reves"
+  ],
+  "LO-02": [
+   "mapa_vacio"
+  ],
+  "LO-03": [
+   "mapa_vacio"
+  ],
+  "LO-05": [
+   "mapa_vacio"
+  ],
+  "LO-06": [
+   "mapa_vacio"
+  ],
+  "LO-09": [
+   "dos_cosas"
+  ],
+  "LO-10": [
+   "dos_cosas"
+  ],
+  "LO-11": [
+   "dos_cosas"
+  ],
+  "LO-12": [
+   "dos_cosas"
+  ],
+  "LO-13": [
+   "dos_cosas"
+  ],
+  "LO-14": [
+   "dos_cosas"
+  ],
+  "LO-15": [
+   "dos_cosas"
+  ],
+  "LO-16": [
+   "dos_cosas"
+  ],
+  "LO-17": [
+   "dos_cosas"
+  ],
+  "LO-19": [
+   "dos_cosas"
+  ],
+  "LO-20": [
+   "dos_cosas"
+  ],
+  "LO-21": [
+   "dos_cosas"
+  ],
+  "LO-22": [
+   "dos_cosas"
+  ],
+  "LO-23": [
+   "dos_cosas"
+  ],
+  "LO-25": [
+   "dos_cosas"
+  ],
+  "LO-26": [
+   "dos_cosas"
+  ],
+  "LO-28": [
+   "dos_cosas"
+  ]
+ }
 }

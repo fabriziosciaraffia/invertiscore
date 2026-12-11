@@ -11,7 +11,7 @@ import type { PreguntaCmp } from "../../../src/lib/franco-conversa/base/comparar
 import { arriendoDicho, quienGana, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { AL_MODELO, type SalidaTurno } from "./turno";
 
-export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta", "contradice"] as const;
+export const GRAVES = ["no_entiende", "dos_cosas", "no_sabe_a_la_vista", "responde_otra", "al_reves", "cifra_distinta", "contradice", "mapa_vacio"] as const;
 export type Grave = (typeof GRAVES)[number];
 export type Categoria = Grave | "guion_intercalado" | "botones_del_guion" | "boton_viejo" | "palabra_interna" | "falta_lo_esperado" | "sobra" | "boton";
 export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
@@ -22,6 +22,7 @@ export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
   al_reves: "Lee la pregunta al revés",
   cifra_distinta: "Una cifra que no está en la pantalla",
   contradice: "Afirma algo que no calza con los datos o con otra respuesta",
+  mapa_vacio: "El mapa queda en cero por el perfil sin decir el motivo",
   guion_intercalado: "El guion se mete en la respuesta",
   botones_del_guion: "Quedan los botones del guion sin su pregunta",
   boton_viejo: "Quedan botones que no son de esta respuesta",
@@ -76,6 +77,13 @@ export interface Espera {
   sinAccion?: string[];
   /** Cada cifra de la respuesta, igual que la mostraría la comparación de sus 3 (tanda 3, punto D: MG-52/53). */
   cifrasComoCmp?: boolean;
+  /** El comando «mostrar» que sale (tanda 6, el perfil es un lente): con grises (los que convienen y no le alcanzan), con el lente
+   *  apagado (todos en color) o sin lugar (todo Santiago). */
+  mostrar?: { grises?: boolean; todos?: boolean; sinLugar?: boolean };
+  /** Después de la frase no queda lugar ni filtro (tanda 6: «limpia los filtros»). */
+  limpio?: boolean;
+  /** El mapa NO puede ir a este lugar (tanda 6, B2: una frase con contenido propio no acepta la oferta pendiente). */
+  noVa?: string;
 }
 /** Una frase de antes: el texto solo (las reglas) o con la ficha que escribiría el lector. */
 export type Antes = string | { texto: string; lee?: Partial<Ficha> };
@@ -84,7 +92,7 @@ export interface Caso {
   id: string;
   texto: string;
   /** De dónde sale: la prueba de Fabrizio, la pasada de Claude, franco_preguntas, franco_turnos, una variante o un caso nuevo. */
-  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "capa-con-gasto-t3" | "simulados-t4" | "texto-fabrizio" | "preview-claude-t4" | "simulados-t3b";
+  fuente: "fabrizio-08dic" | "fabrizio-09dic" | "claude-09dic" | "franco_preguntas" | "franco_turnos" | "variante" | "nuevo" | "pedido-fabrizio" | "capa-con-gasto-t2" | "capa-con-gasto-t3" | "simulados-t4" | "iphone-10dic" | "texto-fabrizio" | "preview-claude-t4" | "simulados-t3b";
   variante_de?: string;
   /** Lo que escribe el lector simulado (la ficha que el lector real debería devolver; la capa con gasto mide si lo hace). */
   lee?: Partial<Ficha>;
@@ -237,6 +245,23 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   const viejos = e.sinBoton ? s.opciones.filter((b) => e.sinBoton!.test(b)) : [];
   if (viejos.length) F.push({ cat: "boton_viejo", detalle: `quedan «${viejos.join(" · ")}» bajo «${sinModelo.slice(0, 70) || "la respuesta del modelo"}»` });
   for (const x of e.alModelo ?? []) if (!x.re.test(s.comparacionAlModelo ?? "")) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `el modelo no recibe ${x.re}` });
+  // EL MAPA NUNCA QUEDA EN CERO POR EL PERFIL SIN DECIR EL MOTIVO (tanda 6, chequeo general): un «mostrar» sin ninguno que le alcance y
+  // sin los grises, con tope, deja el círculo vacío.
+  type Mostrar = { tipo: "mostrar"; ids: string[]; grises?: string[]; todos?: boolean; lugar: unknown };
+  const mostrares = s.r.acciones.filter((a) => a.tipo === "mostrar") as unknown as Mostrar[];
+  if (s.estado.tope && mostrares.some((m) => !m.ids.length && !(m.grises?.length) && !m.todos) && !/llegas hasta UF/.test(sinModelo)) F.push({ cat: "mapa_vacio", detalle: "el mapa queda sin deptos y sin los que no le alcanzan, sin el motivo" });
+  if (e.mostrar) {
+    const m = mostrares[mostrares.length - 1];
+    if (!m) F.push({ cat: "falta_lo_esperado", detalle: "no mueve el mapa" });
+    else {
+      if (e.mostrar.grises === true && !(m.grises?.length)) F.push({ cat: "falta_lo_esperado", detalle: "el mapa no muestra en gris los que convienen y no le alcanzan" });
+      if (e.mostrar.grises === false && m.grises?.length) F.push({ cat: "sobra", detalle: `el mapa trae ${m.grises.length} en gris` });
+      if (e.mostrar.todos === true && !m.todos) F.push({ cat: "no_entiende", detalle: "no apaga el lente del perfil (todos en color)" });
+      if (e.mostrar.sinLugar === true && m.lugar) F.push({ cat: "no_entiende", detalle: "el mapa sigue en un lugar" });
+    }
+  }
+  if (e.limpio && (s.estado.mirando.lugar || Object.values(s.estado.mirando.filtro ?? {}).some((v) => v != null && !(Array.isArray(v) && !v.length)))) F.push({ cat: "no_entiende", detalle: `quedan ${s.estado.mirando.lugar ? `el lugar ${s.estado.mirando.lugar.nombre}` : ""} ${JSON.stringify(s.estado.mirando.filtro)}` });
+  if (e.noVa && s.estado.mirando.lugar?.nombre === e.noVa) F.push({ cat: "al_reves", detalle: `toma la frase como un sí a la oferta y va a ${e.noVa}` });
   if (e.cifrasComoCmp && o.colsTres?.length) {
     const ok = cifrasDePantalla(o.colsTres, { pie: o.pie ?? 20, plazo: o.plazo ?? 30 });
     const malas = cifrasDe(sinModelo).filter((x) => !ok.has(x));

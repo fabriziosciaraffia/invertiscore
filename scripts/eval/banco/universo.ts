@@ -32,6 +32,20 @@ export function universo(): Candidato[] {
   }
   return out;
 }
+/** EL UNIVERSO DEL PERFIL QUE DEJA FUERA (tanda 6): el de siempre más deptos baratos en Santiago centro, para un tope bajo (UF 1.590):
+ *  cerca de Santa Lucía le alcanzan todos, cerca de La Moneda algunos, cerca de Inés de Suárez uno, y cerca de Los Leones ninguno. Solo lo
+ *  usa la situación «el mapa con un perfil que deja fuera deptos»: las otras siguen con su universo. */
+export function universoTope(): Candidato[] {
+  const out = universo();
+  const sl = est("Santa Lucía");
+  [1180, 1250, 1320, 1390, 1440, 1500, 1540, 1580].forEach((p, i) => out.push(depto(`sl-${i + 1}`, "Santiago", sl.lat - 0.0008 + (Math.floor(i / 4) * 0.0016), sl.lng + 0.0012 + (i % 4) * 0.0005, 1, p, 0.062 + (i % 3) * 0.002, true, 70 + i)));
+  const lm = est("La Moneda");
+  [1310, 1450, 1560, 1880, 2150, 2420].forEach((p, i) => out.push(depto(`lm-${i + 1}`, "Santiago", lm.lat - 0.0006 + (Math.floor(i / 3) * 0.0012), lm.lng - 0.0016 - (i % 3) * 0.0005, i < 3 ? 1 : 2, p, 0.06 + (i % 3) * 0.002, i < 3, 66 + i)));
+  const is = est("Inés de Suárez");
+  [1520, 2600, 2750].forEach((p, i) => out.push(depto(`is-${i + 1}`, "Providencia", is.lat + 0.0012 + i * 0.0004, is.lng - 0.0004, i === 0 ? 1 : 2, p, 0.058, i === 0, 68 + i)));
+  return out;
+}
+export const ctxTope = (): Ctx => ({ ...ctxBanco(), universo: universoTope() });
 export const nuevos = () => [0, 1, 2, 3, 4].map((i) => ({ lat: est("Irarrázaval").lat + 0.001 * i, lng: est("Irarrázaval").lng - 0.001, comuna: "Ñuñoa" }));
 /** Lo que rinde cada comuna para la duda (tanda 3b, punto 5): el universo del banco tiene dos comunas con mediana; la ruta recibe las de
  *  todo Santiago (rindeComunas sobre el universo del día). Cifras de muestra, con la forma de RindeComunas. */
