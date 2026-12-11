@@ -121,6 +121,25 @@ Mutaciones: sin la llamada, 5 casos rojos; sin la parte del perfil, 5 casos rojo
 
 **No verificado:** las cifras reales del día (el banco usa cifras de muestra porque su universo tiene solo dos comunas con mediana) y la pantalla del chat con este texto en el navegador. La frase «En todas hay deptos que convienen y otros que no: por eso miro depto por depto.» la agregué yo para el caso sin perfil; si sobra, sale.
 
+## Punto 7 bis · El perfil guardado con tope (`c08bff1b` en rojo, el arreglo después)
+
+**Qué pasó en el preview:** con una cuenta que tiene perfil guardado, «¿Qué comuna me recomiendas?» salió con la versión sin perfil, aunque Franco ya había dicho cuántos le alcanzaban.
+
+**Por qué:** la condición era «guion terminado y con tope». El perfil guardado entra a la conversación una vez (`sembrarDesdeFila`) con experiencia, renta, tipo de renta, pie, edad y deudas, pero sin financiamiento, preaprobación ni dónde busca. Para la conversación faltaban preguntas, así que nunca contaba como terminado. Además, justo después de sembrar el perfil, la conversación todavía no tiene el tope calculado: lo calcula recién cuando la persona da un dato.
+
+**Ahora:** si hay tope, la respuesta lleva la parte del perfil. Vale el tope que ya tiene la conversación o, si no lo tiene, el que sale de lo que sabe (la misma regla de la tarjeta). Ya no importa si las preguntas están terminadas. Sin tope sale la versión de siempre, con «En todas hay deptos que convienen y otros que no: por eso miro depto por depto.».
+
+**Casos (estado nuevo «guardado» del banco, solo con cuenta):**
+- PC-50: el perfil guardado recién sembrado, sin el tope calculado todavía.
+- PC-51: el mismo perfil, con el tope ya calculado (UF 4.180) y las preguntas sin terminar, como la cuenta del preview.
+
+Los dos salieron en rojo con el código anterior. Ahora responden:
+«Las que más rinden hoy por arriendo son Estación Central (6,8 %), Santiago (6,4 %) y Independencia (6,2 %): la mediana de los deptos que convienen, al año y antes de gastos. Rinden más porque el precio de entrada es más bajo, y el cálculo usa el mismo tiempo vacío para todas las comunas. Con tu perfil, donde más deptos te alcanzan y convienen es en Las Condes (22), Ñuñoa (15) y Providencia (10).» (cifras de muestra del banco).
+
+Mutaciones: con la condición vieja, 2 rojos (PC-50 y PC-51); sin calcular el tope cuando falta, 1 rojo (PC-50).
+
+**No verificado:** no lo probé con una cuenta de prueba real en el preview. El estado se reprodujo en el banco con la misma función que usa la ruta (`sembrarDesdeFila`) y una fila de perfil de muestra. A mitad del guion, si la conversación ya tiene tope (MG-38 en los pasos de financiamiento y deudas), ahora también lleva la parte del perfil.
+
 ## Lo no verificado
 
 - **El lector real (la capa con gasto) no corrió:** la tanda era sin gasto de API. Las formas de decir plata y «los 3» se probaron con las reglas y con el lector simulado. No sé si el lector real devuelve «80M» o «un palo ochocientos» con el valor correcto.

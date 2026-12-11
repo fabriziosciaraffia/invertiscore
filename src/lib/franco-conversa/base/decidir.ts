@@ -1831,7 +1831,8 @@ function esComunaRecomienda(texto: string): boolean {
   return /\bcomunas?\b/.test(t) && /recomiend|recomendar|mejor para invertir|conviene mas|me conviene|rinde mas|mas rinde|mas rentable|es (la )?mejor|mejor comuna|cual comuna|que comuna/.test(t)
     && !/subid|subio|plusval|rapido/.test(t);
 }
-/** Las tres que más rinden (la misma mediana que recibe la duda: rinde-comunas.ts) y, con el perfil completo (el tope), las tres comunas
+/** Las tres que más rinden (la misma mediana que recibe la duda: rinde-comunas.ts) y, con tope (el de la conversación o el que sale de lo
+ *  que sabe, también del perfil guardado), las tres comunas
  *  con más deptos que le alcanzan y convienen (el mismo criterio que medirZona: Comprar al plazo del tope y precio bajo el tope). */
 function comunaRecomienda(e: EstadoConversacion, b: B, ctx: Ctx): boolean {
   const r = ctx.rinde ?? rindeComunas(ctx.universo, ctx.uf);
@@ -1839,10 +1840,13 @@ function comunaRecomienda(e: EstadoConversacion, b: B, ctx: Ctx): boolean {
     .map(([comuna, v]) => ({ comuna, pct: `${v.capRatePct!.toFixed(1).replace(".", ",")} %` }));
   if (tres.length < 3) return false;
   let alcanzan: Array<{ comuna: string; n: number }> | null = null;
-  // «Con el perfil completo» (tanda 5, punto 7): el guion terminado, no un tope a medias.
-  if (e.tope && siguienteGuion(e) == null) {
+  // CON TOPE, LA PARTE DEL PERFIL (tanda 5, punto 7 bis, decisión de Fabrizio): el perfil guardado no viene con el guion marcado como
+  // terminado (inv_perfiles no trae financiamiento, preaprobación ni dónde), y a veces la conversación todavía no calculó el tope. Si con
+  // lo que sabe hay tope, la respuesta lo lleva.
+  const tope = e.tope ?? calcularTope(perfilTope(e), ctx);
+  if (tope) {
     const n = new Map<string, number>();
-    for (const c of ctx.universo) if (c.comprar[e.tope.plazo] && c.precioUF <= e.tope.uf) n.set(c.comuna, (n.get(c.comuna) ?? 0) + 1);
+    for (const c of ctx.universo) if (c.comprar[tope.plazo] && c.precioUF <= tope.uf) n.set(c.comuna, (n.get(c.comuna) ?? 0) + 1);
     alcanzan = Array.from(n).sort((a, x) => x[1] - a[1]).slice(0, 3).map(([comuna, k]) => ({ comuna, n: k }));
   }
   b.di("comuna_recomienda", { tres, alcanzan });
