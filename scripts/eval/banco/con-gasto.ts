@@ -50,6 +50,8 @@ import { CASOS_DEPTO_MODELO } from "./situaciones/depto";
 import { CASOS_ZONAS } from "./situaciones/zonas";
 import { ctxZonas } from "./universo";
 import { estadosZonas, SIT_ZONAS, estadosCodigos, resolverBanco, codigosBanco } from "./correr";
+import { accionIncumplida } from "../../../src/lib/explorar/accion-pantalla";
+import { COMPARAR_MAPA_MAX } from "../../../src/lib/explorar/comparar-mapa";
 import { decidirEnDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { sellarVerificado } from "../../../src/lib/franco-conversa/depto/verificado";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
@@ -97,7 +99,8 @@ async function main() {
   const salida = join(homedir(), "Downloads", `franco-banco-gasto-${new Date().toISOString().slice(0, 10)}-${nombre}`);
   mkdirSync(salida, { recursive: true });
   const cliente = await clientePruebas();
-  const corrida = abrirCorrida({ nombre, topeUSD: tope });
+  // --seco no abre corrida en el contador (no llama a nadie): prueba el script antes de la corrida pagada (regla de Fabrizio, 11-dic-2026).
+  const corrida = process.argv.includes("--seco") ? { id: `seco·${process.pid}`, nombre, topeUSD: tope } : abrirCorrida({ nombre, topeUSD: tope });
   const ctx = ctxBanco();
   const envuelto = (etiqueta: string, intentos: number) => ({ messages: { create: (params: unknown, opts?: { signal?: AbortSignal }) => new Promise((ok, mal) => {
     opts?.signal?.addEventListener("abort", () => mal(new Error("plazo")));
@@ -169,19 +172,27 @@ async function main() {
       }
     }
     if (process.argv.includes("--codigos")) {
-      const FRASES = ["¿y el F-48213?", "compara el F-48213 con el F-51907", "muestrame el f48213"];
+      // Revisión del paso 3 (11-dic-2026): las tres frases de Fabrizio y las de los estados de uso real, con el juez «lo que Franco anuncia,
+      // la pantalla lo hace» (accion-pantalla.ts). «muéstrame en Providencia» con la comparación abierta no trae código: ahí el lector
+      // real sí decide. --seco: el mismo recorrido sin lector (ficha null) y sin gastar, para probar el script antes de la corrida pagada.
+      const seco = process.argv.includes("--seco");
+      const FRASES: Array<[string, string]> = [
+        ["m", "¿y el F-48213?"], ["m", "compara el F-48213 con el F-51907"], ["m", "muestrame el f48213"],
+        ["t", "¿y el F-48213?"], ["t", "compara el F-48213 con el F-51907"], ["t", "muestrame el f48213"],
+        ["u", "compara el F-48213 con el F-51907"], ["l", "compara el F-48213 con el F-83521"], ["g", "muéstrame el F-26408"],
+        ["c", "suma el F-30562"], ["d", "muéstrame en Providencia"], ["d", "¿y el de Providencia?"],
+      ];
       // El mismo universo que la capa gratis le da a esta situación (correr.ts › correrCodigos, con ctxTope).
       const ctx = ctxTope();
-      for (const { clave, e, pantalla } of estadosCodigos(ctx)) {
-        if (clave === "c") continue;
-        for (const texto of FRASES) {
-          const l = await leerFrase({ cliente: envuelto(`lector:codigo:${clave}:${texto}`, 1) as never, texto, e, ctx, ultimoFranco: [] });
-          const conCodigo = turno(e, { tipo: "dice", texto }, ctx, { pantalla: null, ficha: l.ficha, resolver: resolverBanco(ctx), codigos: codigosBanco(), colsServidor: (ids) => colsDeTres(ids, ctx, 30) });
-          const soloLector = turno(e, { tipo: "dice", texto }, ctx, { pantalla: null, ficha: l.ficha, colsServidor: (ids) => colsDeTres(ids, ctx, 30) });
-          lecturas.push({ caso: texto, situacion: "El identificador de deptos", donde: clave, simulado: null, real: l.ficha?.intencion ?? null, motivo: l.motivo, pasaConReal: conCodigo.partes.length === 1 && conCodigo.partes[0] === "codigo", fallasConReal: [], fichaReal: l.ficha, respuesta: [...conCodigo.burbujas, `‹acciones: ${conCodigo.acciones.join(", ") || "ninguna"} · bloques: ${conCodigo.bloques.join(", ") || "ninguno"}›`, `‹sin la capa del código, con solo el lector: ${soloLector.via} · ${soloLector.burbujas.join(" ").slice(0, 200) || "(al modelo)"}›`] });
-          avisar(`«${texto}» (${clave}) → lector ${l.ficha?.intencion ?? "sin ficha"} [${l.motivo}] · responde «${conCodigo.burbujas.join(" ")}»`);
-        }
-        void pantalla;
+      const estados = estadosCodigos(ctx);
+      for (const [clave, texto] of FRASES) {
+        const st = estados.find((x) => x.clave === clave)!;
+        const pant = clave === "c" || clave === "d" ? st.pantalla ?? null : null;
+        const l = seco ? { ficha: null, motivo: "seco" } : await leerFrase({ cliente: envuelto(`lector:codigo:${clave}:${texto}`, 1) as never, texto, e: st.e, ctx, ultimoFranco: [] });
+        const conCodigo = turno(st.e, { tipo: "dice", texto }, ctx, { pantalla: pant, ficha: l.ficha, resolver: resolverBanco(ctx), codigos: codigosBanco(), colsServidor: (ids) => colsDeTres(ids, ctx, 30) });
+        const incumple = accionIncumplida(conCodigo.burbujas.join(" "), conCodigo.r.acciones as Array<{ tipo: string; ids?: string[]; agregar?: boolean }>, { tiene: (id) => st.tiene.has(id), cargable: (id) => ctx.universo.some((u) => u.id === id), max: COMPARAR_MAPA_MAX });
+        lecturas.push({ caso: texto, situacion: "El identificador de deptos", donde: clave, simulado: null, real: l.ficha?.intencion ?? null, motivo: l.motivo, pasaConReal: incumple.length === 0, fallasConReal: incumple, respuesta: conCodigo.burbujas.join(" "), acciones: conCodigo.acciones } as unknown as Lect);
+        avisar(`«${texto}» (${clave}) → lector ${l.ficha?.intencion ?? "sin ficha"} [${l.motivo}] · ${conCodigo.via} · responde «${conCodigo.burbujas.join(" ")}» · ${conCodigo.acciones.join(",") || "sin orden"}${incumple.length ? ` · INCUMPLE: ${incumple.join("; ")}` : ""}`);
       }
     }
     const soloLente = process.argv.includes("--solo-lente");
