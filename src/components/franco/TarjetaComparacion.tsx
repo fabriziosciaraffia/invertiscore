@@ -9,13 +9,15 @@ import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import "./tarjeta-sim.css";
 
 /** Una cifra no se corta: sus espacios pasan a ser duros. Un veredicto («AJUSTA SUPUESTOS») sí puede partir en dos líneas. */
-const entera = (s: string) => (/\d/.test(s) ? s.replace(/ /g, "\u00a0") : s);
+// El signo pegado a la cifra (12-dic-2026: «−» quedaba solo en una línea a 360 con tres columnas): entre «−» y «$» no hay espacio que
+// endurecer, así que va una unión invisible (U+2060).
+const entera = (s: string) => (/\d/.test(s) ? s.replace(/ /g, "\u00a0").replace(/([−+])(?=\$)/g, "$1\u2060") : s);
 
 export function TarjetaComparacion({ m }: { m: Extract<MensajeFranco, { tipo: "comparacion" }> }) {
   return (
     <div className="fs-tarjeta fs-cmp" data-franco-cmp="tarjeta">
       <div className="fs-cab"><span className="fs-titulo" data-franco-cmp="titulo">{m.titulo}</span></div>
-      <table className="fs-cmp-tabla">
+      <table className="fs-cmp-tabla" lang="es">
         <thead>
           <tr><th scope="col"><span className="fs-cmp-oculto">Cifra</span></th><th scope="col">{m.columnas[0]}</th><th scope="col">{m.columnas[1]}</th></tr>
         </thead>
@@ -35,7 +37,7 @@ export function TarjetaComparacion({ m }: { m: Extract<MensajeFranco, { tipo: "c
 export function TarjetaComparacionMapa({ m, alAbrir }: { m: Extract<MensajeFranco, { tipo: "comparacion_mapa" }>; alAbrir?: (ids: string[], zonas?: Extract<MensajeFranco, { tipo: "comparacion_mapa" }>["zonas"]) => void }) {
   return (
     <div className="fs-tarjeta fs-cmp" data-franco-cmp="tarjeta-mapa" data-n={m.columnas.length}>
-      <table className="fs-cmp-tabla">
+      <table className="fs-cmp-tabla" lang="es">
         <thead>
           {/* El nombre arriba y el código en su propio renglón, a la misma altura en todas las columnas (el identificador, 12-dic-2026): la
               fila de los códigos es otra fila de la tabla. El lector de pantalla oye el código con el nombre; la fila visible se le oculta. */}

@@ -20,7 +20,7 @@
    etiqueta ~80, dos cifras de hasta ~100 cada una («UF 12.345», «−$1.234.567», «AJUSTA SUPUESTOS» parte en dos palabras). */
 .fs-cmp-tabla { width: 100%; border-collapse: collapse; font-size: 13px; line-height: 18px; table-layout: auto; }
 .fs-cmp-tabla th, .fs-cmp-tabla td { padding: 4px 0; vertical-align: baseline; }
-.fs-cmp-tabla thead th { font-size: 12px; font-weight: 700; opacity: .85; text-align: right; vertical-align: top; padding-bottom: 6px; padding-left: 12px; overflow-wrap: anywhere; }
+.fs-cmp-tabla thead th { font-size: 12px; font-weight: 700; opacity: .85; text-align: right; vertical-align: top; padding-bottom: 6px; padding-left: 12px; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
 /* El código (F-48213) en su propio renglón, debajo del nombre (el identificador, 12-dic-2026), en el blanco de la cabecera más tenue: el gris
    de las páginas claras no se lee sobre el fondo oscuro. Con la fila de códigos, el nombre se pega a ella. */
 .fs-cmp-tabla thead tr:not(.fs-cmp-codigos):has(+ .fs-cmp-codigos) th { padding-bottom: 0; }
@@ -30,7 +30,10 @@
 .fs-cmp-tabla tbody tr + tr th, .fs-cmp-tabla tbody tr + tr td { border-top: 1px solid rgba(255, 255, 255, .18); }
 /* La comparación del mapa (tercera prueba, 09-dic-2026): con tres columnas, más apretada; la mejor de cada fila en azul claro. */
 .fs-cmp[data-n="3"] .fs-cmp-tabla { font-size: 12px; }
-.fs-cmp[data-n="3"] .fs-cmp-tabla thead th, .fs-cmp[data-n="3"] .fs-cmp-tabla td { padding-left: 8px; }
+.fs-cmp[data-n="3"] .fs-cmp-tabla thead th, .fs-cmp[data-n="3"] .fs-cmp-tabla td { padding-left: 6px; }
+/* Tres columnas a 360: «Universidad» entera, sin pasarse del borde de la tarjeta (12-dic-2026). */
+.fs-cmp[data-n="3"] .fs-cmp-tabla thead tr:first-child th { font-size: 11px; }
+.fs-cmp[data-n="3"] .fs-cmp-tabla tbody th { padding-right: 4px; }
 .fs-cmp-tabla td[data-mejor="1"] { color: #A9C7EE; }
 .fs-cmp-nota { margin: 8px 0 0; font-size: 12px; line-height: 16px; opacity: .8; }
 .fs-cmp-abrir { margin-top: 10px; min-height: 44px; width: 100%; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .45); background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }

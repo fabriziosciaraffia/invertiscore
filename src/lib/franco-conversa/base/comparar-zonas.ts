@@ -44,6 +44,13 @@ export const ZONAS_COPY = {
     if (precio && rinde) return `${donde} ${pocos}, muy pocos para cifras típicas: las cifras son de los que convienen.`;
     return precio ? `${donde} ${pocos}, muy pocos para saber cuánto cuesta el típico: esa cifra es de los que convienen.` : `${donde} ${pocos}, muy pocos para saber cuánto rinde el típico: esa cifra es de los que convienen.`;
   },
+  /** La raya que queda (ni los que convienen alcanzan para la cifra): por qué. Mismo punto 3, también sin perfil. */
+  sinCifra: (z: { nombre: string; convienen: number }, precio: boolean, rinde: boolean) => {
+    if (!z.convienen) return `En ${z.nombre} hoy no conviene ninguno.`;
+    const conv = z.convienen === 1 ? "conviene 1" : `convienen ${miles(z.convienen)}`;
+    const que = precio && rinde ? "para cifras típicas" : precio ? "para saber cuánto cuesta el típico" : "para saber cuánto rinde el típico";
+    return `En ${z.nombre} ${conv}, muy pocos ${que}.`;
+  },
   filas: { convienen: "Convienen", alcanzan: "Te alcanzan", precio: "Precio típico", rinde: "Rinde al año" },
 } as const;
 
@@ -63,9 +70,9 @@ const mismaBase = (zs: readonly [ZonaCmp, ZonaCmp], k: "precio" | "rinde") => !!
 const deConv = (z: ZonaCmp, k: "precio" | "rinde") => (z.deConvienen?.[k] ? " (de los que convienen)" : "");
 /** El pie de la tabla: el tope y, por columna, de dónde salen sus cifras cuando no son de los que le alcanzan. */
 export function notaZonas(zs: readonly ZonaCmp[], topeUF: number | null): string {
-  if (topeUF == null) return "";
-  const respaldos = zs.filter((z) => z.deConvienen?.precio || z.deConvienen?.rinde).map((z) => ZONAS_COPY.respaldo(z, !!z.deConvienen?.precio, !!z.deConvienen?.rinde));
-  return [ZONAS_COPY.pie(topeUF), ...respaldos].join(" ");
+  const respaldos = topeUF == null ? [] : zs.filter((z) => z.deConvienen?.precio || z.deConvienen?.rinde).map((z) => ZONAS_COPY.respaldo(z, !!z.deConvienen?.precio, !!z.deConvienen?.rinde));
+  const rayas = zs.filter((z) => z.precio == null || z.rinde == null).map((z) => ZONAS_COPY.sinCifra(z, z.precio == null, z.rinde == null));
+  return [...(topeUF == null ? [] : [ZONAS_COPY.pie(topeUF)]), ...respaldos, ...rayas].join(" ");
 }
 const todasLeAlcanzan = (z: ZonaCmp) => z.alcanzan != null && z.convienen > 0 && z.alcanzan === z.convienen;
 const donde = (z: ZonaCmp) => (z.tipo === "estacion" ? `cerca de ${z.nombre}` : `en ${z.nombre}`);

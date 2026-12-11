@@ -274,6 +274,12 @@ export function runCabeceraCodigo(F: (m: string) => void): void {
   if (!/<tr className="fs-cmp-codigos" aria-hidden="true">/.test(t) || !/<td key=\{i\} className="f-codigo" data-franco-cmp="codigo">\{partirNombre\(c\)\.codigo \?\? ""\}<\/td>/.test(t)) F("9 · en el chat el código no tiene su propio renglón");
   const tcss = leer("src/components/franco/tarjeta-sim.css");
   if (!/\.fs-cmp-tabla thead th \{[^}]*vertical-align: top;/.test(tcss)) F("9 · en el chat el nombre no va arriba");
+  // Tres columnas a 360 (12-dic-2026, revisión en el navegador): «Universidad» se partía en «Universid / ad» y el «−» de «−$135.975» quedaba
+  // solo en una línea. El nombre no se corta en cualquier letra, la tabla de tres achica letra y márgenes para caber, y el signo va unido.
+  const th = tcss.match(/\.fs-cmp-tabla thead th \{[^}]*\}/)?.[0] ?? "";
+  if (!th || /overflow-wrap: anywhere/.test(th) || !/hyphens: auto/.test(th) || !/<table className="fs-cmp-tabla" lang="es">/.test(t)) F("9 · en el chat el nombre se corta en cualquier letra (o sin guiones en español)");
+  if (!/\.fs-cmp\[data-n="3"\] \.fs-cmp-tabla thead tr:first-child th \{ font-size: 11px; \}/.test(tcss) || !/\.fs-cmp\[data-n="3"\] \.fs-cmp-tabla tbody th \{ padding-right: 4px; \}/.test(tcss) || !/\.fs-cmp\[data-n="3"\] \.fs-cmp-tabla thead th, \.fs-cmp\[data-n="3"\] \.fs-cmp-tabla td \{ padding-left: 6px; \}/.test(tcss)) F("9 · la tabla de tres columnas no achica letra y márgenes para caber a 360");
+  if (!/const entera = \(s: string\) => \(\/\\d\/\.test\(s\) \? s\.replace\(\/ \/g, "\\u00a0"\)\.replace\(\/\(\[−\+\]\)\(\?=\\\$\)\/g, "\$1\\u2060"\) : s\);/.test(t)) F("9 · en el chat el signo de una cifra puede quedar solo en una línea");
 }
 
 export function runAccionCumplida(F: (m: string) => void): void {
@@ -380,6 +386,9 @@ export function runRespaldoZonas(F: (m: string) => void): void {
   if (/cuesta (un poco )?menos/.test(conclusionZonas([a, b], true))) F("10 · la conclusión declara más barata a una zona con precios de bases distintas");
   if (!/no salen de los mismos deptos/.test(respuestaZonas("precio", [a, b], true)) || /cuesta menos en/.test(respuestaZonas("precio", [a, b], true))) F("10 · «¿y el precio?» compara precios de bases distintas sin decirlo");
   if (tablaZonas([Z({ nombre: "A" }), Z({ nombre: "B" })], 4140).nota !== "Con tu perfil: llegas hasta UF 4.140.") F("10 · sin respaldo, el pie dice algo más que el tope");
+  // La raya que queda (ni los que convienen alcanzan), también sin perfil: La Reina con 7 que convienen y rinde sin cifra (revisión en el navegador).
+  const reina = tablaZonas([Z({ nombre: "Las Condes", alcanzan: null, convienen: 203 }), Z({ nombre: "La Reina", alcanzan: null, convienen: 7, rinde: null })], null);
+  if (reina.nota !== "En La Reina convienen 7, muy pocos para saber cuánto rinde el típico.") F(`10 · una raya sin perfil no dice por qué («${reina.nota}»)`);
   // «¿Cuánto rinden aquí?» en la zona: el de los que convienen, marcado, o que son muy pocos.
   const conv = PLANTILLAS.mostrar_zona_precio.variantes[0]({ alcanzan: true, donde: "Providencia", lugar: "en Providencia", n: 7, precio: 2700, rinde: null, rindeConv: 5.5 } as never);
   const pocos = PLANTILLAS.mostrar_zona_precio.variantes[0]({ alcanzan: true, donde: "Ñuñoa", lugar: "en Ñuñoa", n: 5, precio: 2510, rinde: null, rindeConv: null, pocosRinde: true } as never);
