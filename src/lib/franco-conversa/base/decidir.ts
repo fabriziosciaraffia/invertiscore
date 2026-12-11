@@ -689,7 +689,7 @@ function lente(e: EstadoConversacion, b: B, ctx: Ctx, fuera: boolean): void {
   abrir(e, b, null);
 }
 /** «Cambiar mi perfil» (tanda 6, A5): lo que tiene guardado y qué cambia; el dato nuevo recalcula el tope y mueve el mapa. */
-function cambiarPerfil(e: EstadoConversacion, b: B, _ctx: Ctx): void {
+function cambiarPerfil(e: EstadoConversacion, b: B): void {
   const pt = perfilTope(e);
   b.di("perfil_hoy", { pie: pt.pieUF ?? null, renta: pt.rentaCLP ?? null });
   abrir(e, b, null, [{ id: "cambiar:pie", texto: "El pie" }, { id: "cambiar:renta", texto: "La renta" }]);
@@ -1276,7 +1276,7 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
     if (e.modo === "guion") pasoGuion(e, b, ctx); else pasoLibre(e, b, ctx, cambio);
     return;
   }
-  if (id === OPC_CAMBIAR_PERFIL.id) { cambiarPerfil(e, b, ctx); return; }
+  if (id === OPC_CAMBIAR_PERFIL.id) { cambiarPerfil(e, b); return; }
   if (id === "lente:dentro") { lente(e, b, ctx, false); return; }
   if (id === "cambiar:pie" || id === "cambiar:renta") { const k = a as "pie" | "renta"; b.di("cambiar_dato", { clave: k }); abrir(e, b, { tipo: "dato", clave: k }, [], k); return; }
   if (id === "filtro:quitar") { e.mirando.filtro = {}; e.mirando.filtroFuente = "opcion"; abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
@@ -1389,7 +1389,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   b.clasificacion = c;
   if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }
   if (c.quitarFiltros) { limpiarFiltros(e, b, ctx); return; }
-  if (c.cambiarPerfil) { cambiarPerfil(e, b, ctx); return; }
+  if (c.cambiarPerfil) { cambiarPerfil(e, b); return; }
   if (c.lente) { lente(e, b, ctx, c.lente === "fuera"); return; }
   const pideAlgo = !!(c.lugar || c.filtro || c.pideTope || c.pideTres || c.lugarFuera);
   // En el guion, nombrar un lugar cuando la pregunta es «¿Dónde buscamos?» es la respuesta; cualquier otro pedido lo saca del guion.

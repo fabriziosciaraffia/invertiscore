@@ -34,7 +34,7 @@ import { cercaDelMetro, comunaEn } from "@/lib/asesoria/lugar";
 import { PARAM_ABRIR, PARAM_AJUSTE, MI_PERFIL_COPY } from "@/lib/asesoria/mi-perfil";
 import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
 import { MarcaF } from "@/components/chrome/MarcaF";
-import { CIRCULO_COPY, CIRCULO_INVITA_MS, CIRCULO_MS, CLAVE_INVITA, fraseCorta } from "@/lib/asesoria/circulo";
+import { CIRCULO_COPY, CIRCULO_INVITA_MS, CIRCULO_MS, CLAVE_INVITA, fraseBurbuja, fraseCorta } from "@/lib/asesoria/circulo";
 import { useCalle } from "@/components/guia/ImagenDepto";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
@@ -53,7 +53,7 @@ import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
 import { INVERTIR_CON_FRANCO, notaVer, sinPuertasRepetidas } from "@/lib/franco-conversa/base/puertas";
 import { urlDepto } from "@/lib/invierte-v2/depto-flujo";
 import { SUGERENCIAS_ABIERTO } from "@/lib/franco-conversa/base/sugerencias";
-import { VISTA_FRANCO_COPY, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
+import { VISTA_FRANCO_COPY, cartelVista, chipVista, lineaMostrar, type Comando, type LugarVista } from "@/lib/franco-conversa/base/comandos";
 import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
 import { resumenDeConversacion } from "@/lib/franco-conversa/base/plantillas";
 import { perfilDeConversacion } from "@/lib/franco-conversa/base/perfil-guardado";
@@ -78,6 +78,9 @@ export interface FiltroAsesoria {
   encuadreEn?: Set<string> | null;
   /** La base de la conversación (parte 2): el lugar de la vista que armó Franco (el círculo de la estación o el borde de la comuna). */
   zona?: LugarVista | null;
+  /** EL PERFIL ES UN LENTE (tanda 6): los que convienen y no le alcanzan, en gris; y su tope y su pie, para la línea de la tarjeta. */
+  grises?: Set<string> | null;
+  tope?: { uf: number; pieUF: number | null } | null;
 }
 
 interface Agregados { tasa: number; uf: number }
@@ -140,6 +143,8 @@ export function Asesoria(p: {
   alComparar?: (ids: string[], agregar?: boolean) => void;
   alPlazoPerfil?: (plazo: number) => void;
   alFiltrar: (f: FiltroAsesoria | null) => void;
+  /** «Limpia los filtros» (tanda 6): el mapa vuelve a todo Santiago, sin los filtros del menú. */
+  alLimpiar?: () => void;
   alTapar?: (a: { abajo: number; derecha: number } | null) => void;
   alHoja?: (abierta: boolean) => void;
   alPerfilListo?: () => void;
@@ -170,6 +175,8 @@ export function Asesoria(p: {
   const [activo, setActivo] = useState(0);
   // LA BASE DE LA CONVERSACIÓN (parte 2): la vista que armó Franco sobre el mapa (mostrar no cambia su perfil) y lo que está escribiendo.
   const [vistaFranco, setVistaFranco] = useState<Extract<Comando, { tipo: "mostrar" }> | null>(null);
+  /** «Solo los que me alcanzan» del cartel (lámina 17b): esconde los grises de esta vista; una vista nueva los vuelve a mostrar. */
+  const [sinGrises, setSinGrises] = useState(false);
   const textoConversa = useRef("");
   const [esPC, setEsPC] = useState(false);
   const [entradaVista, setEntradaVista] = useState(false);
@@ -385,14 +392,17 @@ export function Asesoria(p: {
   const barra = visible === "abierta" && vista !== "chat" && (verTres || !!e?.eligiendo);
   // LA VISTA DE FRANCO (base de la conversación) manda sobre el filtro mientras exista, o mientras se miran los 3 que mostró.
   const conVistaFranco = conversa && visible === "abierta" && !e?.eligiendo && (!!vistaFranco || verTres);
-  const claveFiltro = conVistaFranco ? `franco|${vistaFranco?.n ?? "-"}|${vistaFranco?.ids[0] ?? ""}|${vistaFranco?.etiqueta ?? ""}|${JSON.stringify(numerados)}|${barra ? 1 : 0}`
+  const grisesVista = vistaFranco?.grises?.length && !sinGrises ? vistaFranco.grises : null;
+  const pieGuardado = conversa && typeof cv.estado?.perfil.pie?.valor === "number" ? (cv.estado.perfil.pie.valor as number) : null;
+  const claveFiltro = conVistaFranco ? `franco|${vistaFranco?.n ?? "-"}|${vistaFranco?.ids[0] ?? ""}|${vistaFranco?.etiqueta ?? ""}|${grisesVista?.length ?? 0}|${vistaFranco?.topeUF ?? "-"}|${pieGuardado ?? "-"}|${JSON.stringify(numerados)}|${barra ? 1 : 0}`
     : visible !== "abierta" && visible !== "chica" ? "nada" : filtroQuitado || !conResultado || (visible === "chica" && !enCierre) ? "nada"
     : `${visible}|${deMapa ? deMapa.length : "-"}|${deMapa?.[0]?.avisoId ?? ""}|${JSON.stringify(marcas)}|${enCierre ? comunasDelPerfil(e?.donde).join() : "-"}|${JSON.stringify(numerados)}|${barra ? 1 : 0}`;
   useEffect(() => {
     if (claveFiltro === "nada") { p.alFiltrar(null); return; }
     if (conVistaFranco) {
       const ids = new Set([...(vistaFranco?.ids ?? []), ...(verTres ? pinesTres.map((x) => x.avisoId) : [])]);
-      p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra, zona: vistaFranco?.lugar ?? null });
+      p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra, zona: vistaFranco?.lugar ?? null, grises: grisesVista ? new Set(grisesVista) : null,
+        tope: vistaFranco?.topeUF != null ? { uf: vistaFranco.topeUF, pieUF: pieGuardado } : null });
       return;
     }
     p.alFiltrar({
@@ -485,13 +495,22 @@ export function Asesoria(p: {
     if (!vv || !hoja || !chatAbierto) return;
     // Al abrir o cerrar el teclado, la conversación no salta (punto 10): queda anclada por abajo a lo que se veía —con el teclado
     // abierto, lo último de Franco sigue justo encima del campo; al cerrarlo, la misma vista, con más espacio arriba—.
+    const quitarTeclado = () => { for (const v of ["--as-teclado", "--as-hoja-top", "--as-hoja-h"]) hoja.style.removeProperty(v); hoja.classList.remove("as-con-teclado"); };
     const hilo0 = hiloRef.current;
     let desdeAbajo = hilo0 ? hilo0.scrollHeight - hilo0.clientHeight - hilo0.scrollTop : 0;
     const anotar = () => { const h = hiloRef.current; if (h) desdeAbajo = Math.max(0, h.scrollHeight - h.clientHeight - h.scrollTop); };
+    // EL TECLADO DEL IPHONE (tanda 6, B3): Safari no achica la página al abrir el teclado: la DESPLAZA (vv.offsetTop) y achica solo lo
+    // que se ve. La hoja (fixed, top 76 px) quedaba con su parte de arriba fuera de la pantalla y se veía solo el campo, con «el borde de
+    // una burbuja». Ahora la hoja se ajusta a lo que se ve: arriba donde empieza la vista (más un margen) y abajo donde termina.
     const ajustar = () => {
+      const abierto = window.innerHeight - vv.height > TECLADO_MIN_PX;
       const tapa = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      if (tapa > TECLADO_MIN_PX) hoja.style.setProperty("--as-teclado", `${Math.round(tapa)}px`);
-      else hoja.style.removeProperty("--as-teclado");
+      if (abierto) {
+        hoja.style.setProperty("--as-teclado", `${Math.round(tapa)}px`);
+        hoja.style.setProperty("--as-hoja-top", `${Math.round(vv.offsetTop + HOJA_TOP_TECLADO_PX)}px`);
+        hoja.style.setProperty("--as-hoja-h", `${Math.round(vv.height - HOJA_TOP_TECLADO_PX)}px`);
+        hoja.classList.add("as-con-teclado");
+      } else { quitarTeclado(); }
       const hilo = hiloRef.current;
       if (hilo) hilo.scrollTop = Math.max(0, hilo.scrollHeight - hilo.clientHeight - desdeAbajo);
     };
@@ -499,7 +518,7 @@ export function Asesoria(p: {
     ajustar();
     vv.addEventListener("resize", ajustar);
     vv.addEventListener("scroll", ajustar);
-    return () => { vv.removeEventListener("resize", ajustar); vv.removeEventListener("scroll", ajustar); hilo0?.removeEventListener("scroll", anotar); hoja.style.removeProperty("--as-teclado"); };
+    return () => { vv.removeEventListener("resize", ajustar); vv.removeEventListener("scroll", ajustar); hilo0?.removeEventListener("scroll", anotar); quitarTeclado(); };
   }, [chatAbierto]);
 
   // ── EL HILO ──
@@ -748,7 +767,9 @@ export function Asesoria(p: {
     const abrirParaLeer = desdeBarra && mensajes.length > 0 && !cabeLaRespuesta(mensajes);
     let pliega: "mapa" | "tres" | null = null;
     for (const c of acciones) {
-      if (c.tipo === "mostrar") { setVistaFranco(c); if (!esPC) pliega = conTarjeta || abrirParaLeer ? null : "mapa"; }
+      if (c.tipo === "mostrar") { setVistaFranco(c); setSinGrises(false); if (!esPC) pliega = conTarjeta || abrirParaLeer ? null : "mapa"; }
+      // «Limpia los filtros» (tanda 6): sin la vista de Franco y sin los filtros del menú, todo Santiago.
+      else if (c.tipo === "limpiar") { setVistaFranco(null); p.alLimpiar?.(); if (!esPC) pliega = abrirParaLeer ? null : "mapa"; }
       // Los 3 se ven en la vista «tres»: en el teléfono, las tarjetas sobre el mapa, y la respuesta ENTERA en la barra de encima (las
       // tarjetas son la respuesta: abrir el chat las taparía); en el computador, dentro del panel (como pedirTres).
       else if (c.tipo === "tres") { setTres(c.ids); setActivo(0); setFueraTres(false); pliega = "tres"; if (esPC) cambiar((x) => ({ ...x, vista: "tres" })); }
@@ -970,7 +991,8 @@ export function Asesoria(p: {
     : enCierre ? (modoB === "fuera" ? VISTA_COPY.fueraLinea : ofrecerB ? VISTA_COPY.ofrecerTres : VISTA_COPY.tocaDepto) : preguntaB?.texto ?? null;
   // Se extiende cuando la frase cambia y se recoge sola a los CIRCULO_MS; sin perfil, la invitación espera un poco y sale una vez por pestaña.
   const [burbujaLarga, setBurbuja] = useState<string | null>(null);
-  const burbuja = burbujaLarga && fraseCorta(burbujaLarga);
+  // Con la conversación, la burbuja corta y entera (tanda 6, B4): el motivo lo dice el cartel.
+  const burbuja = burbujaLarga && (conversa ? fraseBurbuja(burbujaLarga) : fraseCorta(burbujaLarga));
   useEffect(() => {
     if (!plegadoAhora || p.tapado || !textoBurbuja) { setBurbuja(null); return; }
     const invita = textoBurbuja === CIRCULO_COPY.invita;
@@ -1147,10 +1169,20 @@ export function Asesoria(p: {
   const n = nCalzan ?? 0;
   const modo = p.vista.modo ?? "perfil";
   // LA VISTA DE FRANCO (lámina 10 de la e1): «13 deptos cerca de Manuel Montt» y «← Volver al mapa».
+  const cartel = vistaFranco ? cartelVista(vistaFranco, sinGrises) : null;
   const pastillaFranco = conversa && vistaFranco && !e.eligiendo && !verTres && (esPC || vista !== "chat") && (
     <div className="as-raiz as-arriba ph-no-capture" data-asesoria="vista-franco">
       <div className="as-arriba-col">
-        <p className="as-pastilla"><b>{chipVista(vistaFranco.n, vistaFranco.etiqueta).fuerte}</b> <span>{chipVista(vistaFranco.n, vistaFranco.etiqueta).resto}</span></p>
+        {cartel ? (
+          // EL CARTEL CON EL PERFIL (tanda 6, láminas 17 y 17b): cuántos convienen, por qué hay grises y, si le alcanzan algunos, el botón.
+          <div className="as-cartel" data-asesoria="cartel-perfil">
+            <p className="as-cartel-t">{cartel.titulo}</p>
+            <p className="as-cartel-s">{cartel.texto}</p>
+            {cartel.boton && <button type="button" className="as-cartel-b" onClick={() => setSinGrises((x) => !x)} data-asesoria="solo-alcanzan">{cartel.boton}</button>}
+          </div>
+        ) : (
+          <p className="as-pastilla"><b>{chipVista(vistaFranco.n, vistaFranco.etiqueta).fuerte}</b> <span>{chipVista(vistaFranco.n, vistaFranco.etiqueta).resto}</span></p>
+        )}
         <button type="button" className="as-flotante as-volver-franco" onClick={volverDeVistaFranco} data-asesoria="volver-de-franco">{VISTA_FRANCO_COPY.volver}</button>
       </div>
     </div>
@@ -1513,3 +1545,5 @@ function Tipeo({ texto, alAvanzar, alTerminar }: { texto: string; alAvanzar: () 
 function plazoDeMascara(x: number): PlazoMascara { return ([30, 25, 20, 15] as const).find((y) => y <= x) ?? 15; }
 /** Desde cuántos px tapados por abajo se considera que el teclado está abierto. */
 const TECLADO_MIN_PX = 120;
+/** Con el teclado abierto, el margen de la hoja sobre lo que se ve (tanda 6, B3): más chico que los 76 px de siempre, para que quepa la conversación. */
+const HOJA_TOP_TECLADO_PX = 12;

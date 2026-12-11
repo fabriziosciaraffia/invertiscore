@@ -17,6 +17,19 @@ export const CIRCULO_INVITA_MS = 3000;
 export const CLAVE_INVITA = "franco_circulo_invita";
 
 /** La frase del círculo: la primera oración de lo último que dijo Franco (lo demás se lee al abrir la conversación). */
+/** LA BURBUJA SOBRE EL MAPA, CORTA Y ENTERA (tanda 6, B4: «Cerca de Los Leones no te alcanza ninguno; cerca de Salvador, a 3
+ *  estaciones, te…»). La primera frase; si es larga y trae «; » (el motivo, que ahora dice el cartel, y lo que sigue), lo que va después;
+ *  y la pregunta que la sigue, si cabe. Nunca corta una frase. */
+export const BURBUJA_MAX = 96;
+export function fraseBurbuja(texto: string): string {
+  const t = texto.trim();
+  const frases = t.match(/[^.?!]+[.?!]+(?=\s|$)/g)?.map((x) => x.trim()) ?? [t];
+  let f = frases[0] ?? t;
+  if (f.length > BURBUJA_MAX && f.includes("; ")) { const r = f.slice(f.lastIndexOf("; ") + 2); f = r.charAt(0).toUpperCase() + r.slice(1); }
+  const sig = frases[1];
+  if (sig && /\?$/.test(sig) && `${f} ${sig}`.length <= BURBUJA_MAX) f = `${f} ${sig}`;
+  return f;
+}
 export function fraseCorta(texto: string): string {
   const t = texto.trim();
   const m = t.match(/^.+?[.?!](?=\s|$)/);

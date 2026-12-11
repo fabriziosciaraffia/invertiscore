@@ -203,17 +203,24 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
     const h = raiz.current;
     if (!vv || !h || !abierta) return;
+    // El teclado del iPhone (tanda 6, B3; como el chat del mapa): Safari desplaza la página y achica lo que se ve; la hoja se coloca en el
+    // rectángulo visible —arriba donde empieza, más 12 px, y con su alto— para que la conversación no quede reducida a una rendija.
+    const quitar = () => { for (const v of ["--fd-teclado", "--as-hoja-top", "--as-hoja-h"]) h.style.removeProperty(v); h.classList.remove("as-con-teclado"); };
     const ajustar = () => {
       const tapa = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-      if (tapa > TECLADO_MIN_PX) h.style.setProperty("--fd-teclado", `${Math.round(tapa)}px`);
-      else h.style.removeProperty("--fd-teclado");
+      if (window.innerHeight - vv.height > TECLADO_MIN_PX) {
+        h.style.setProperty("--fd-teclado", `${Math.round(tapa)}px`);
+        h.style.setProperty("--as-hoja-top", `${Math.round(vv.offsetTop + 12)}px`);
+        h.style.setProperty("--as-hoja-h", `${Math.round(vv.height - 12)}px`);
+        h.classList.add("as-con-teclado");
+      } else quitar();
       const hl = hilo.current;
       if (hl) hl.scrollTop = hl.scrollHeight;
     };
     ajustar();
     vv.addEventListener("resize", ajustar);
     vv.addEventListener("scroll", ajustar);
-    return () => { vv.removeEventListener("resize", ajustar); vv.removeEventListener("scroll", ajustar); h.style.removeProperty("--fd-teclado"); };
+    return () => { vv.removeEventListener("resize", ajustar); vv.removeEventListener("scroll", ajustar); quitar(); };
   }, [abierta]);
 
   // LA FRASE DEL CÍRCULO (lámina 13a; bienvenida.ts › FRASE_REGLAS): al llegar a una sección del informe, el círculo se extiende con su

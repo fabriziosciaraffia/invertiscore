@@ -32,7 +32,8 @@
    conversación. Corta a tres líneas: lo largo se lee en el chat. */
 .as-burbuja { position: absolute; z-index: 30; right: 80px; bottom: calc(22px + env(safe-area-inset-bottom) + var(--as-abajo, 0px)); max-width: min(240px, calc(100% - 104px)); margin: 0; padding: 10px 14px; border: 0; border-radius: 18px 18px 4px 18px; background: var(--franco-card, #FFFFFF); color: var(--franco-text, #0F0F0F); box-shadow: 0 6px 18px rgba(20, 24, 31, 0.22); font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-size: 14px; font-weight: 500; line-height: 19px; text-align: left; cursor: pointer; animation: as-burbuja-entra 0.25s ease-out both; }
 /* El corte a tres líneas va en el texto, no en el botón: con el relleno del botón se asomaba una cuarta línea. */
-.as-burbuja-t { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+/* Sin cortar la frase (tanda 6, B4): la burbuja ya llega corta (fraseBurbuja); el tope de cinco líneas es solo la red. */
+.as-burbuja-t { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 @keyframes as-burbuja-entra { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .as-burbuja { animation: none; } }
 @media (min-width: 768px) { .as-burbuja { right: 84px; bottom: calc(22px + var(--as-abajo, 0px)); max-width: 280px; } }
@@ -56,7 +57,8 @@
   z-index: 39;
   left: 0;
   right: 0;
-  top: 76px;
+  /* Con el teclado abierto, arriba donde empieza lo que se ve (tanda 6, B3: Safari desplaza la página; asesoria.tsx › ajustar). */
+  top: var(--as-hoja-top, 76px);
   bottom: 0;
   display: flex;
   flex-direction: column;
@@ -66,6 +68,9 @@
   background: var(--as-fondo);
   box-shadow: 0 -8px 28px rgba(20, 20, 20, 0.18);
 }
+/* CON EL TECLADO (tanda 6, B3): la hoja ocupa el rectángulo visible, arriba donde empieza (más 12 px) y con su alto; el teclado ya no
+   tapa nada, así que sin el relleno de abajo. asesoria.tsx › ajustar. */
+.as-hoja.as-con-teclado { bottom: auto; height: var(--as-hoja-h); padding-bottom: 0; }
 /* La barrita (F, 09-dic-2026): 4 px a la vista y 20 × 76 px para el dedo; con la cabecera, arrastrarla hacia abajo cierra la hoja. */
 .as-asa-fija { position: relative; display: block; flex: none; width: 76px; height: 20px; margin: 0 auto -8px; }
 .as-asa-fija::before { content: ""; position: absolute; left: 20px; right: 20px; top: 8px; height: 4px; border-radius: 99px; background: var(--as-borde); }
@@ -171,6 +176,11 @@
 .as-arriba-col { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .as-pastilla { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--as-fondo); box-shadow: 0 4px 14px rgba(20, 20, 20, 0.16); font-size: 15px; line-height: 20px; }
 .as-pastilla b { font-weight: 700; }
+/* EL CARTEL CON EL PERFIL (tanda 6, láminas 17 y 17b): tarjeta blanca, título, por qué hay grises y, si le alcanzan algunos, el botón de borde. */
+.as-cartel { display: flex; flex-direction: column; gap: 6px; max-width: 340px; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--as-fondo); box-shadow: 0 4px 14px rgba(20, 20, 20, 0.16); }
+.as-cartel-t { margin: 0; font-size: 16px; font-weight: 700; line-height: 21px; color: var(--as-tinta); }
+.as-cartel-s { margin: 0; font-size: 14px; line-height: 19px; color: var(--franco-text-muted, #6B6B72); }
+.as-cartel-b { align-self: flex-start; min-height: 44px; margin-top: 4px; padding: 0 16px; border: 1.5px solid var(--as-tinta); border-radius: 22px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .as-flotante { flex: none; min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--as-fondo); color: var(--as-tinta); box-shadow: 0 4px 14px rgba(20, 20, 20, 0.16); font-family: inherit; font-size: 15px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .as-flotante[data-negro="1"] { background: var(--as-tinta); color: var(--as-fondo); }
 
@@ -308,6 +318,11 @@ a.as-puerta-b { display: inline-flex; align-items: center; justify-content: cent
 /* SUGERENCIAS DE PREGUNTAS (06-dic-2026; láminas 11, 11b y 11c): líneas de texto azul con flecha bajo el último mensaje de Franco, nunca
    píldoras. 44 px de alto, separadas por una línea fina; con el chat plegado, una. */
 .as-sugs { display: flex; flex-direction: column; padding: 0 4px; }
+/* AIRE ANTES DEL CAMPO (tanda 6, E3: Fabrizio tocó una sin querer al ir a escribir): en la hoja, 16 px más bajo la última sugerencia y una
+   línea fina sobre el campo; entre la última y el campo quedan unos 40 px. */
+.as-hoja .as-sugs { margin-bottom: 16px; }
+.as-hoja .as-abajo { padding-top: 12px; border-top: 1px solid #E3E6EB; }
+[data-theme="dark"] .as-hoja .as-abajo { border-top-color: var(--as-borde); }
 .as-sug { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--as-azul); font-family: inherit; font-size: 15px; font-weight: 600; line-height: 20px; text-align: left; cursor: pointer; }
 .as-sug + .as-sug { border-top: 1px solid #E3E6EB; }
 [data-theme="dark"] .as-sug + .as-sug { border-top-color: var(--as-borde); }

@@ -371,7 +371,14 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (!tresTsx || !/p\.sinCuenta \? <i className="as-borroso" aria-hidden="true" \/>/.test(tresTsx)) F("9.6 · sin cuenta la tarjeta de los 3 dibuja cifras en vez del borroso fijo");
 
     // ── 10 · EL ALTO FIJO DEL CHAT (láminas 02 y 02b): la hoja no cambia de alto; con el teclado solo se achican los mensajes ──
-    if (!/\.as-hoja \{[^}]*position: fixed;[^}]*top: 76px;[^}]*bottom: 0;/.test(css)) F("10 · la hoja del chat no es fija con su borde arriba a 76 px");
+    // ACTA (tanda 6, B3, 10-dic-2026): el borde de arriba sigue a 76 px sin teclado (el respaldo de la variable); con el teclado del iPhone
+    // la hoja se coloca en el rectángulo visible (arriba = offsetTop + 12, alto = el visible − 12), porque Safari desplaza la página.
+    if (!/\.as-hoja \{[^}]*position: fixed;[^}]*top: var\(--as-hoja-top, 76px\);[^}]*bottom: 0;/.test(css)) F("10 · la hoja del chat no es fija con su borde arriba a 76 px");
+    if (!/\.as-hoja\.as-con-teclado \{ bottom: auto; height: var\(--as-hoja-h\); padding-bottom: 0; \}/.test(css)) F("10 · con el teclado, la hoja no toma el alto de lo que se ve");
+    {
+      const tsxT = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+      if (!/setProperty\("--as-hoja-top", `\$\{Math\.round\(vv\.offsetTop \+ HOJA_TOP_TECLADO_PX\)\}px`\)/.test(tsxT) || !/setProperty\("--as-hoja-h", `\$\{Math\.round\(vv\.height - HOJA_TOP_TECLADO_PX\)\}px`\)/.test(tsxT)) F("10 · con el teclado, la hoja no se coloca en el rectángulo visible (offsetTop y alto del visualViewport)");
+    }
     if (!/\.as-hoja \{[^}]*padding-bottom: var\(--as-teclado, 0px\);/.test(css)) F("10 · con el teclado la hoja no deja lugar abajo (el campo quedaría tapado)");
     if (!/\.as-hilo \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;/.test(css) || !/\.as-hilo > :first-child \{ margin-top: auto; \}/.test(css)) F("10 · los mensajes no son lo único que se achica");
     if (/\.as-hoja\[data-[^\]]*\][^{]*\{[^}]*\b(top|height|max-height|min-height)\s*:/.test(css)) F("10 · el alto de la hoja cambia según la pregunta o el modo");

@@ -95,6 +95,31 @@ export function chipVista(n: number, etiqueta: string): { fuerte: string; resto:
   return { fuerte: `${n.toLocaleString("es-CL")} ${n === 1 ? "depto" : "deptos"}`, resto: etiqueta };
 }
 
+/** EL CARTEL DE LA VISTA CON EL PERFIL (tanda 6, láminas 17 y 17b): cuántos convienen, cuántos le alcanzan y por qué hay grises.
+ *  null = la pastilla de siempre (sin tope o sin ninguno fuera). */
+export function cartelVista(c: { n: number; etiqueta: string; grises?: string[]; convienen?: number; topeUF?: number | null; todos?: boolean }, sinGrises = false):
+  { titulo: string; texto: string; boton: string | null } | null {
+  if (c.topeUF == null) return null;
+  const g = c.grises?.length ?? 0;
+  const conv = c.convienen ?? c.n + g;
+  const titulo = `${c.etiqueta.charAt(0).toUpperCase()}${c.etiqueta.slice(1)} ${conv === 1 ? "conviene 1" : `convienen ${conv.toLocaleString("es-CL")}`}`;
+  const uf = `UF ${Math.round(c.topeUF).toLocaleString("es-CL")}`;
+  if (c.todos) return { titulo, texto: "Todos en color, te alcancen o no. Tu perfil sigue guardado.", boton: null };
+  if (!g) return null;
+  if (!c.n) return { titulo, texto: `Con tu perfil llegas hasta ${uf} y ninguno te alcanza. Se ven en gris.`, boton: null };
+  const alc = c.n === 1 ? "Te alcanza 1." : `Te alcanzan ${c.n.toLocaleString("es-CL")}.`;
+  if (sinGrises) return { titulo, texto: `${alc} Escondí los otros ${g === 1 ? "1" : g.toLocaleString("es-CL")}.`, boton: CARTEL_COPY.verGrises };
+  return { titulo, texto: `${alc} ${g === 1 ? "El otro se ve en gris." : `Los otros ${g.toLocaleString("es-CL")} se ven en gris.`}`, boton: CARTEL_COPY.soloAlcanzan };
+}
+export const CARTEL_COPY = { soloAlcanzan: "Solo los que me alcanzan", verGrises: "Ver también los que no me alcanzan" } as const;
+/** LA LÍNEA DE LA TARJETA DE UN GRIS (tanda 6, lámina 17a): por qué no le alcanza, con lo que pide y lo que tiene. */
+export function lineaNoAlcanza(o: { precioUF: number; pideUF: number; pieUF: number | null; topeUF: number }): string {
+  const m = (x: number) => Math.round(x).toLocaleString("es-CL");
+  if (o.pieUF != null && o.pideUF > o.pieUF) return `Pide UF ${m(o.pideUF)} para partir y tú tienes UF ${m(o.pieUF)}.`;
+  return `Cuesta UF ${m(o.precioUF)} y con tu perfil llegas hasta UF ${m(o.topeUF)}.`;
+}
+export const NO_ALCANZA_COPY = { fuerte: "Con tu perfil no te alcanza." } as const;
+
 export const VISTA_FRANCO_COPY = {
   /** Sale de la vista que armó Franco: el mapa vuelve a todo. */
   volver: "← Volver al mapa",

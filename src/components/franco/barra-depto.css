@@ -22,7 +22,7 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 .fd-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(20, 24, 31, 0.28); }
 /* LA HOJA (láminas 13b y 13c). */
 .fd-barra {
-  position: fixed; z-index: 61; left: 0; right: 0; top: 76px; bottom: 0;
+  position: fixed; z-index: 61; left: 0; right: 0; top: var(--as-hoja-top, 76px); bottom: 0;
   box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; overflow: clip;
   padding-bottom: var(--fd-teclado, 0px);
   background: #FFFFFF; color: #14181F;
@@ -30,6 +30,8 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
   font-family: var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif;
 }
 .fd-barra * { box-sizing: border-box; }
+/* Con el teclado (tanda 6, B3): en el rectángulo visible, como la hoja del mapa (BarraDepto › ajustar). */
+.fd-barra.as-con-teclado { bottom: auto; height: var(--as-hoja-h); padding-bottom: 0; }
 /* La barrita (F, 09-dic-2026): 4 px a la vista y 20 × 76 px para el dedo; con la cabecera, arrastrarla hacia abajo cierra la hoja. En el
    computador la hoja es un panel: sin barrita. */
 .fd-asa { position: relative; display: block; flex: none; width: 76px; height: 20px; margin: 0 auto -14px; }
@@ -53,7 +55,8 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 @keyframes fd-punto { 0%, 80%, 100% { opacity: .35; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .fd-puntos i { animation: none; } }
 
-.fd-sugerencias { display: flex; flex-direction: column; }
+/* Aire antes del campo (tanda 6, E3): 16 px más bajo la última sugerencia y una línea fina sobre el campo (.fd-abajo). */
+.fd-sugerencias { display: flex; flex-direction: column; margin-bottom: 16px; }
 .fd-sugerencia { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 600; color: #2B558F; text-align: left; cursor: pointer; }
 .fd-sugerencia span { overflow-wrap: anywhere; }
 .fd-sugerencia:disabled { opacity: .5; cursor: default; }
@@ -69,6 +72,8 @@ body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
 /* Las dos puertas de un depto sin abrir (lámina 13e): lado a lado, el rótulo debajo de cada botón. */
 
 .fd-abajo { flex: none; padding: 10px 12px calc(18px + env(safe-area-inset-bottom, 0px) + var(--fd-abajo, 0px)); }
+/* La línea fina sobre el campo (tanda 6, E3), aparte para no tocar el descuento del aviso de cookies. */
+.fd-abajo { padding-top: 12px; border-top: 1px solid #E3E6EB; }
 .fd-compositor { display: flex; align-items: center; gap: 10px; }
 .fd-campo { flex: 1 1 auto; min-width: 0; height: 48px; border-radius: 24px; border: 1px solid #C9CED6; padding: 0 16px; font: inherit; font-size: 16px; background: #F4F5F7; color: #0F0F0F; }
 .fd-campo:focus { outline: 2px solid #2B558F; outline-offset: 1px; }

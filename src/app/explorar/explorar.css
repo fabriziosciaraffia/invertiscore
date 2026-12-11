@@ -793,3 +793,6 @@
   .ex-cmp { left: 50%; right: auto; width: min(760px, 100%); transform: translateX(-50%); padding: 24px 24px 28px; box-shadow: 0 0 0 1px var(--franco-border, #DDDDE1); }
   .ex-cmp-img { height: 120px; }
 }
+/* EL GRIS DEL PERFIL (tanda 6, lámina 17a): por qué no le alcanza, en un bloque gris claro entre la franja y los botones. */
+.ex-no-alcanza { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--franco-bg, #F4F5F7); color: var(--franco-text, #14181F); font-size: 13px; line-height: 18px; }
+.ex-no-alcanza b { font-weight: 700; }

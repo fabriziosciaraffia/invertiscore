@@ -46,6 +46,7 @@ import type { ResumenInforme } from "@/lib/informe-propio";
 import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
 import { COMPARAR_MAPA_COPY } from "@/lib/explorar/comparar-mapa";
+import { NO_ALCANZA_COPY } from "@/lib/franco-conversa/base/comandos";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -173,7 +174,7 @@ export function useFlujoPlazo(ids: string[], plazo: number | null): Record<strin
   return flujos;
 }
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, noTeAlcanza, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -208,6 +209,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   /** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación de Franco abierta, «Ver este depto» e «Invertir con
    *  Franco» van lado a lado, cada una con lo que cuesta debajo, como en el chat. Es la nota de «Ver este depto»; null = la tarjeta de siempre. */
   notaVer?: string | null;
+  /** EL GRIS DEL PERFIL (tanda 6, lámina 17a): por qué no le alcanza («Pide UF X para partir y tú tienes UF Y.»); null = le alcanza. */
+  noTeAlcanza?: (p: PinMapa) => string | null;
   /** Lo que tapa abajo la barra de Franco en el teléfono (05-dic-2026, revisión visual): la tarjeta se apoya encima, con sus botones a la vista. */
   abajo?: number;
   /** COMPARAR EN EL MAPA (el recorrido de la página, tanda 1, 09-dic-2026; lámina 14): «+ Comparar» de borde, después de las acciones.
@@ -423,6 +426,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                   )}
                 </div>
               </div>
+              {/* EL GRIS DEL PERFIL (tanda 6, lámina 17a): la línea de por qué no le alcanza; se puede ver y comparar igual. */}
+              {noTeAlcanza?.(p) && <p className="ex-no-alcanza" data-explorar="no-alcanza"><b>{NO_ALCANZA_COPY.fuerte}</b> {noTeAlcanza(p)}</p>}
               {conEste ? (
                 // LÁMINA 14c: el segundo depto. «Comparar con este» lleva directo a la comparación; «Ver este depto», de borde.
                 <>

@@ -55,6 +55,7 @@ const propios: CasoLente[] = [
   { id: "LF-25", fuente: F, texto: "sí", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA }, nota: "B2: «sí» acepta" },
   { id: "LF-26", fuente: F, texto: "dale", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
   { id: "LF-27", fuente: F, texto: "muéstramelo", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
+  { id: "LF-29", fuente: F, texto: "a ver, déjame pensarlo un rato", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: ["codigo", "modelo"], noVa: OFERTA }, nota: "B2: una frase larga que el lector lee como «acepta» no es un sí corto" },
   { id: "LF-28", fuente: F, texto: "ya, muéstramelo porfa", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
 ];
 

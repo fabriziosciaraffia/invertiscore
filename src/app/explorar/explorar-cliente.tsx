@@ -55,11 +55,13 @@ import { botonAnalizar, type Recalculo } from "@/lib/explorar/explorar";
 import { textoAnalizarIgual } from "@/lib/guia/semanal-str";
 import {
   cercanos, claveUniverso, COMO_SE_CALCULA, comunasACalcular, descompactar, desgloseBarra, EVENTOS_PORTAL, etiquetaFiltros, filtrar, filtrosCambiados, lineaPlan, propsDeTasa,
-  esVistaGlobal, lineaBusqueda, ordenar, perfilDeFiltros, PORTAL_COPY, propsDeFiltros, textoRecalculo, universoDeLaNoche, urlDePortal, validarPortal,
+  esVistaGlobal, FILTROS_GLOBALES, lineaBusqueda, ordenar, perfilDeFiltros, PORTAL_COPY, propsDeFiltros, textoRecalculo, universoDeLaNoche, urlDePortal, validarPortal,
   type FiltrosPortal, type OrdenPortal, type PinMapa, type TasaDelMotor,
 } from "@/lib/explorar/portal";
 // Solo el tipo (se borra al compilar): la forma de GET /api/explorar, la misma que arma la ruta.
 import type { RespuestaUniverso } from "@/lib/explorar/portal-servidor";
+import { lineaNoAlcanza } from "@/lib/franco-conversa/base/comandos";
+import { pieNecesarioUF } from "@/lib/tope/regla";
 import { conParteBase, conParteNo, conSello, urlUniverso } from "@/lib/explorar/url-noche";
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
@@ -672,7 +674,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     // v2 (lámina 06/06b): sin filtros del mapa, su perfil sobre el universo entero; con filtros dentro del perfil, los suyos que
     // los cumplen; fuera del perfil, el mapa de siempre con esos filtros (el perfil no cambia).
     const ids = filtroAsesoria?.ids;
-    if (ids && !filtroAsesoria?.perfil) return comprarBase.filter((p) => ids.has(p.avisoId));
+    // Con el perfil como lente (tanda 6): también los que convienen y no le alcanzan, en gris.
+    const grises = filtroAsesoria?.grises;
+    if (ids && !filtroAsesoria?.perfil) return comprarBase.filter((p) => ids.has(p.avisoId) || !!grises?.has(p.avisoId));
     if (ids && modoVista === "perfil") return comprarBase.filter((p) => ids.has(p.avisoId));
     if (ids && modoVista === "dentro") return visibles.filter((p) => ids.has(p.avisoId));
     return [...(seVe("comprar") ? visibles : []), ...(seVe("ajustar") ? visiblesNeg : []), ...(seVe("no") ? visiblesNo : [])];
@@ -683,8 +687,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
    *  puntaje (el que decide quién conserva la cifra si dos chocan). */
   const items = useMemo((): ItemCapa[] => todos.map((p) => {
     const clase = claseDePin(p);
-    return { id: p.avisoId, lat: p.lat, lng: p.lng, clase, texto: textoCifraPin(p, clase, filtros.cifra, uf, sinCuenta), puntaje: clase === "no" ? null : p.score };
-  }), [todos, filtros.cifra, uf, sinCuenta]);
+    // El gris del perfil (lámina 17): con su precio, debajo de los que le alcanzan.
+    const gris = !!filtroAsesoria?.grises?.has(p.avisoId);
+    return { id: p.avisoId, lat: p.lat, lng: p.lng, clase: gris ? "gris" : clase, texto: gris ? `UF ${Math.round(p.precioUF).toLocaleString("es-CL")}` : textoCifraPin(p, clase, filtros.cifra, uf, sinCuenta), puntaje: gris ? null : clase === "no" ? null : p.score };
+  }), [todos, filtros.cifra, uf, sinCuenta, filtroAsesoria?.grises]);
   // Antes de que llegue el universo, el número que contó el servidor (solo para los filtros con que se entró).
   const total = universo ? visibles.length : filtros === inicial.filtros ? inicial.n : null;
   /** EL CONTADOR (25-nov-2026): las tres clases con los filtros (apagar un chip no cambia la cuenta). Antes de que llegue el universo,
@@ -1464,6 +1470,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               alCuentaDeChat={setCuentaDeChat}
               alPlazoPerfil={setPlazoVivo}
               alFiltrar={setFiltroAsesoria}
+              alLimpiar={() => aplicar({ ...FILTROS_GLOBALES, ocultar: filtros.ocultar }, "limpiar")}
               alTapar={setAireAsesoria}
               vista={{ modo: modoVista, n: modoVista === "fuera" ? visibles.length : todos.length }}
               alVolverPerfil={() => aplicar(sinCuenta ? filtrosAbiertos(BASE_ASESORIA) : { ...BASE_ASESORIA, pie: filtros.pie, plazo: filtros.plazo, tasa: filtros.tasa }, "limpiar")}
@@ -1512,6 +1519,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               etiquetaInvertir={(p) => (destinoBoton({ acceso: invierteV2, condicion: p.condicion }) === "v2" ? INVERTIR_CON_FRANCO : undefined)}
               alInvertir={(p) => invertirCon(p)}
               notaVer={filtroAsesoria ? notaVer({ cuenta: !sinCuenta, creditos: creditosChat }) : null}
+              noTeAlcanza={(p) => (filtroAsesoria?.grises?.has(p.avisoId) && filtroAsesoria.tope
+                ? lineaNoAlcanza({ precioUF: p.precioUF, pideUF: pieNecesarioUF(p.precioUF), pieUF: filtroAsesoria.tope.pieUF, topeUF: filtroAsesoria.tope.uf }) : null)}
               abajo={filtroAsesoria ? aireAsesoria?.abajo ?? 0 : 0}
             />
           ) : vista === "mapa" && !filtroAsesoria?.barra && (

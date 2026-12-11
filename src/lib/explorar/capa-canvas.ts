@@ -30,12 +30,14 @@ export const PADDING_ETIQUETA = 9;
 export const HOLGURA_TOQUE = 6;
 
 /** Un depto para la capa. `puntaje`: el que decide quién conserva la cifra (null = el último). */
-export interface ItemCapa { id: string; lat: number; lng: number; clase: ClaseMapa; texto: string; puntaje: number | null }
+/** La clase de un pin del canvas: la del veredicto, o «gris» (tanda 6: conviene y no le alcanza con su perfil). */
+export type ClaseCapa = ClaseMapa | "gris";
+export interface ItemCapa { id: string; lat: number; lng: number; clase: ClaseCapa; texto: string; puntaje: number | null }
 
 export type Dibujo =
   | { tipo: "grupo"; x: number; y: number; n: number; ids: string[]; lat: number; lng: number; texto: string; r: number }
-  | { tipo: "punto"; x: number; y: number; id: string; clase: ClaseMapa; elegido: boolean; r?: number }
-  | { tipo: "etiqueta"; x: number; y: number; w: number; h: number; id: string; clase: ClaseMapa; texto: string; elegido: boolean };
+  | { tipo: "punto"; x: number; y: number; id: string; clase: ClaseCapa; elegido: boolean; r?: number }
+  | { tipo: "etiqueta"; x: number; y: number; w: number; h: number; id: string; clase: ClaseCapa; texto: string; elegido: boolean };
 
 /** La proyección lineal de lo que se ve: un punto del mundo a zoom 0 (`proyectar(lat, lng, 0)`) cae en
  *  (ax · (x − mx) + dx, ay · (y − my) + dy) píxeles. Es la misma cuenta que el `aPixel` del mapa, escrita como números para no pasar
@@ -103,7 +105,7 @@ export function componerCapa(items: readonly ItemCapa[], o: { zoom: number; eleg
       else poner(e);
     });
     // Los puntos, con los rojos abajo; las etiquetas encima.
-    puntos.sort((a, b) => rangoClase((b as { clase: ClaseMapa }).clase) - rangoClase((a as { clase: ClaseMapa }).clase));
+    puntos.sort((a, b) => rangoClase((b as { clase: ClaseCapa }).clase) - rangoClase((a as { clase: ClaseCapa }).clase));
     out.push(...puntos, ...puestas.filter((e) => !e.elegido));
   }
   if (sel) {
@@ -123,7 +125,8 @@ export function cajaRecortada(items: ReadonlyArray<{ lat: number; lng: number }>
 }
 
 /** El orden de las clases: Comprar, Ajustar, No conviene. */
-const rangoClase = (c: ClaseMapa) => (c === "comprar" ? 0 : c === "ajustar" ? 1 : 2);
+// El gris va debajo de todo (tanda 6): los que le alcanzan quedan arriba.
+const rangoClase = (c: ClaseCapa) => (c === "comprar" ? 0 : c === "ajustar" ? 1 : c === "no" ? 2 : 3);
 
 // LO QUE NO CAMBIA AL MOVER EL MAPA, CALCULADO UNA VEZ (03-dic-2026, la fluidez del mapa): el orden de los deptos (antes se ordenaban
 // los ~8 mil visibles con localeCompare en cada dibujo) y las celdas de lejos (fijas al mundo). Se guardan por lista de deptos: una lista
