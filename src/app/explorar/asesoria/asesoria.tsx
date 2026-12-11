@@ -400,7 +400,8 @@ export function Asesoria(p: {
   useEffect(() => {
     if (claveFiltro === "nada") { p.alFiltrar(null); return; }
     if (conVistaFranco) {
-      const ids = new Set([...(vistaFranco?.ids ?? []), ...(verTres ? pinesTres.map((x) => x.avisoId) : [])]);
+      // El perfil como lente (tanda 6, lámina 17): los grises van en `ids` para que el mapa los dibuje (y se puedan tocar); `grises` los marca.
+      const ids = new Set([...(vistaFranco?.ids ?? []), ...(verTres ? pinesTres.map((x) => x.avisoId) : []), ...(grisesVista ?? [])]);
       p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra, zona: vistaFranco?.lugar ?? null, grises: grisesVista ? new Set(grisesVista) : null,
         tope: vistaFranco?.topeUF != null ? { uf: vistaFranco.topeUF, pieUF: pieGuardado } : null });
       return;

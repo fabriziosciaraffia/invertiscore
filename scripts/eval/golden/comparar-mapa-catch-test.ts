@@ -185,7 +185,10 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     if (CIRCULO_COPY.invita !== "¿Te digo cuáles te alcanzan?" || !/const sinEmpezar = !e \|\| \(e\.cerrada && e\.paso === "gancho"\);/.test(ap) || !/sinEmpezar \? \(visible !== "entrada" && !p\.conPerfil \? CIRCULO_COPY\.invita : null\)/.test(ap)) F("6 · sin perfil el círculo no invita (o invita a quien ya tiene perfil)");
     if (fraseCorta("Te ayudo a encontrar un depto. Dime dónde buscar.") !== "Te ayudo a encontrar un depto." || fraseCorta("Cuesta UF 3.691 y rinde 6,3 %.") !== "Cuesta UF 3.691 y rinde 6,3 %.") F("6 · la frase del círculo no es la primera oración");
     if (!/const t1 = window\.setTimeout\(\(\) => setBurbuja\(null\), \(invita \? CIRCULO_INVITA_MS : 0\) \+ CIRCULO_MS\);/.test(ap) || !/className="as-raiz as-burbuja ph-no-capture" onClick=\{abrirCirculo\}/.test(ap)) F("6 · la frase no se recoge sola o tocarla no abre la conversación");
-    if (!/\n\.as-burbuja-t \{ display: -webkit-box; -webkit-line-clamp: 3;/.test(acss)) F("6 · la frase del círculo no se corta a tres líneas");
+    // ⚠ ACTA 10-dic-2026 (tanda 6, B4, decisión de Fabrizio: «la burbuja tiene que quedar corta y entera»): el corte a tres líneas dejaba
+    // la frase con «…». Ahora la frase la acorta fraseBurbuja (una frase, a lo más BURBUJA_MAX caracteres, unas cuatro líneas; lo fija
+    // FRANCO-CELULAR §10) y el corte de CSS queda en cinco líneas, solo como red.
+    if (!/\n\.as-burbuja-t \{ display: -webkit-box; -webkit-line-clamp: 5;/.test(acss) || !/fraseBurbuja\(/.test(ap)) F("6 · la frase del círculo no se corta a cinco líneas o no la acorta fraseBurbuja");
     // La franja de comparar no se monta con lo de abajo de Franco, y sobre la comparación el círculo sigue a la vista sin tapar.
     const css = leer("src/app/explorar/explorar.css");
     if (!/\.ex\[data-cmp="1"\] \.as-fab, \.ex\[data-cmp="1"\] \.as-burbuja, \.ex\[data-cmp="1"\] \.as-hoja \{ z-index: 42; \}/.test(css) || !/\.ex\[data-cmp="1"\] \.ex-cmp > \.ex-cmp-sec, \.ex\[data-cmp="1"\] \.ex-cmp-nota \{ margin-right: 72px; \}/.test(css) || !/\.ex\[data-cmp="1"\] \.as-burbuja \{ display: none; \}/.test(css)) F("6 · sobre la comparación el círculo de Franco no se ve, o tapa «Agregar otro depto»");

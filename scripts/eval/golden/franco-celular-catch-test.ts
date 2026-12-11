@@ -394,6 +394,11 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
       if (cA?.texto !== "Te alcanzan 13. Los otros 51 se ven en gris." || cA.boton !== CARTEL_COPY.soloAlcanzan) F(`10 · el cartel de «algunos» no es el de la lámina 17b (${JSON.stringify(cA)})`);
       if (cT?.boton !== CARTEL_COPY.soloAlcanzan || !cT.lente) F(`10 · con «todos en color» el cartel no trae la forma de volver (${JSON.stringify(cT)})`);
       if (cartelVista({ n: 30, etiqueta: "cerca de Tobalaba", grises: [], convienen: 30, topeUF: null })) F("10 · sin perfil sale el cartel (debe ser la pastilla de siempre)");
+      // Los grises llegan al mapa (en local Google no dibuja pines, así que esto no lo ve la revisión visual): la vista de Franco los suma a
+      // `ids` (así `todos` los dibuja y la tarjeta los encuentra) y la capa los marca con la clase «gris» y su precio.
+      const apG = leer("src/app/explorar/asesoria/asesoria.tsx"), cliG = leer("src/app/explorar/explorar-cliente.tsx");
+      if (!/const ids = new Set\(\[\.\.\.\(vistaFranco\?\.ids \?\? \[\]\), [^\n]*\.\.\.\(grisesVista \?\? \[\]\)\]\);/.test(apG)) F("10 · los grises no van en los ids del mapa (no se dibujan ni se pueden tocar)");
+      if (!/filtroAsesoria\?\.grises\?\.has\(it\.id\)\s*(?:\/\/[^\n]*\n\s*)*\? \{ \.\.\.it, clase: "gris" as const, texto: textoCifraPin\(todos\[i\], claseDePin\(todos\[i\]\), filtros\.cifra, uf, true\)/.test(cliG)) F("10 · la capa no marca los grises con su clase y su precio");
     }
     if (!/\.as-hoja \{[^}]*padding-bottom: var\(--as-teclado, 0px\);/.test(css)) F("10 · con el teclado la hoja no deja lugar abajo (el campo quedaría tapado)");
     if (!/\.as-hilo \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;/.test(css) || !/\.as-hilo > :first-child \{ margin-top: auto; \}/.test(css)) F("10 · los mensajes no son lo único que se achica");

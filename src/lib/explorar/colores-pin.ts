@@ -50,9 +50,9 @@ export const MARCA_ANALIZADO = "✓";
 /** EL GRIS DEL PERFIL (tanda 6, láminas 17 y 17b, 10-dic-2026): los que convienen y no le alcanzan con su perfil. Blanco con el borde y
  *  el texto grises: se ven, con su precio, sin competir con los suyos. Solo en /explorar, con la vista de Franco. No es una clase de
  *  veredicto (no va en ClasePin): el veredicto del depto es el mismo, lo que cambia es si le alcanza. */
-export const COLOR_GRIS: Readonly<Record<TemaPin, { fondo: string; texto: string; borde: string; punto: string }>> = {
-  claro: { fondo: "#FFFFFF", texto: "#5B6472", borde: "#B8BEC7", punto: "#A3AAB4" },
-  oscuro: { fondo: "#24272C", texto: "#C5CAD1", borde: "#5B6472", punto: "#6B717A" },
+export const COLOR_GRIS: Readonly<Record<TemaPin, { fondo: string; texto: string; borde: string; punto: string; elegido: string }>> = {
+  claro: { fondo: "#FFFFFF", texto: "#5B6472", borde: "#B8BEC7", punto: "#A3AAB4", elegido: "#14181F" },
+  oscuro: { fondo: "#24272C", texto: "#C5CAD1", borde: "#5B6472", punto: "#6B717A", elegido: "#FFFFFF" },
 };
 
 export const colorPin = (clase: ClasePin, tema: TemaPin): { fondo: string; texto: string } => COLORES_PIN[tema][clase];

@@ -674,9 +674,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     // v2 (lámina 06/06b): sin filtros del mapa, su perfil sobre el universo entero; con filtros dentro del perfil, los suyos que
     // los cumplen; fuera del perfil, el mapa de siempre con esos filtros (el perfil no cambia).
     const ids = filtroAsesoria?.ids;
-    // Con el perfil como lente (tanda 6): también los que convienen y no le alcanzan, en gris.
-    const grises = filtroAsesoria?.grises;
-    if (ids && !filtroAsesoria?.perfil) return comprarBase.filter((p) => ids.has(p.avisoId) || !!grises?.has(p.avisoId));
+    if (ids && !filtroAsesoria?.perfil) return comprarBase.filter((p) => ids.has(p.avisoId));
     if (ids && modoVista === "perfil") return comprarBase.filter((p) => ids.has(p.avisoId));
     if (ids && modoVista === "dentro") return visibles.filter((p) => ids.has(p.avisoId));
     return [...(seVe("comprar") ? visibles : []), ...(seVe("ajustar") ? visiblesNeg : []), ...(seVe("no") ? visiblesNo : [])];
@@ -687,10 +685,12 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
    *  puntaje (el que decide quién conserva la cifra si dos chocan). */
   const items = useMemo((): ItemCapa[] => todos.map((p) => {
     const clase = claseDePin(p);
-    // El gris del perfil (lámina 17): con su precio, debajo de los que le alcanzan.
-    const gris = !!filtroAsesoria?.grises?.has(p.avisoId);
-    return { id: p.avisoId, lat: p.lat, lng: p.lng, clase: gris ? "gris" : clase, texto: gris ? `UF ${Math.round(p.precioUF).toLocaleString("es-CL")}` : textoCifraPin(p, clase, filtros.cifra, uf, sinCuenta), puntaje: gris ? null : clase === "no" ? null : p.score };
-  }), [todos, filtros.cifra, uf, sinCuenta, filtroAsesoria?.grises]);
+    return { id: p.avisoId, lat: p.lat, lng: p.lng, clase, texto: textoCifraPin(p, clase, filtros.cifra, uf, sinCuenta), puntaje: clase === "no" ? null : p.score };
+  }).map((it, i) => (filtroAsesoria?.grises?.has(it.id)
+    // El gris del perfil (tanda 6, lámina 17; los trae `ids` con la vista de Franco): con su precio (la cifra de sin cuenta), debajo de
+    // los que le alcanzan.
+    ? { ...it, clase: "gris" as const, texto: textoCifraPin(todos[i], claseDePin(todos[i]), filtros.cifra, uf, true), puntaje: null }
+    : it)), [todos, filtros.cifra, uf, sinCuenta, filtroAsesoria?.grises]);
   // Antes de que llegue el universo, el número que contó el servidor (solo para los filtros con que se entró).
   const total = universo ? visibles.length : filtros === inicial.filtros ? inicial.n : null;
   /** EL CONTADOR (25-nov-2026): las tres clases con los filtros (apagar un chip no cambia la cuenta). Antes de que llegue el universo,

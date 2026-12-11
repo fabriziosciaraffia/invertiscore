@@ -270,7 +270,7 @@ function pintar(ctx: CanvasRenderingContext2D, dibujos: readonly Dibujo[], tema:
     } else {
       // El gris del perfil (lámina 17): blanco con borde y texto grises; elegido, el borde en tinta (lámina 17a).
       const gris = d.clase === "gris" ? COLOR_GRIS[tema] : null;
-      const c = gris ?? colorPin(d.clase as Exclude<typeof d.clase, "gris">, tema);
+      const c = d.clase === "gris" ? COLOR_GRIS[tema] : colorPin(d.clase, tema);
       const anillo = d.elegido && !gris ? ANILLO_ELEGIDO_PX : 0;
       const w = d.w + anillo * 2, h = d.h + anillo * 2, x = d.x - w / 2, y = d.y - h / 2, r = h / 2;
       ctx.shadowColor = "rgba(20,20,20,0.25)"; ctx.shadowBlur = d.elegido ? 10 : 6; ctx.shadowOffsetY = 2;
@@ -281,7 +281,7 @@ function pintar(ctx: CanvasRenderingContext2D, dibujos: readonly Dibujo[], tema:
       ctx.shadowColor = "transparent"; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
       if (gris) {
         ctx.beginPath(); ctx.roundRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, r - 0.75);
-        ctx.lineWidth = d.elegido ? 2 : 1.5; ctx.strokeStyle = d.elegido ? (tema === "claro" ? "#14181F" : "#FFFFFF") : gris.borde; ctx.stroke();
+        ctx.lineWidth = d.elegido ? 2 : 1.5; ctx.strokeStyle = d.elegido ? gris.elegido : gris.borde; ctx.stroke();
       }
       if (d.elegido && !gris) {
         ctx.beginPath();
@@ -289,7 +289,7 @@ function pintar(ctx: CanvasRenderingContext2D, dibujos: readonly Dibujo[], tema:
         ctx.fillStyle = c.fondo;
         ctx.fill();
       }
-      ctx.fillStyle = gris && d.elegido ? (tema === "claro" ? "#14181F" : "#FFFFFF") : c.texto;
+      ctx.fillStyle = gris && d.elegido ? gris.elegido : c.texto;
       ctx.font = FUENTE_PIN;
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(d.texto, d.x, d.y + 0.5);
