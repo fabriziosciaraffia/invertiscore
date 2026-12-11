@@ -364,13 +364,17 @@ export function compararCharla(ctx: Ctx): string[] {
   if (!/if \(!cv\.listo \|\| cv\.enviando\) \{ guardarCmpPendiente\(almacen\(\), p\.comparando\); return; \}/.test(aseF) || !/const c = leerCmpPendiente\(almacen\(\)\);\s*if \(!c\) return;\s*borrarCmpPendiente\(almacen\(\)\);\s*mandarCmp\(c\);/.test(aseF)) F(`§31 · punto 6 · la comparación hecha antes de la conversación no queda pendiente o no se manda`);
   if (!/pausaQuieto: !!p\.comparandoActivo/.test(aseF)) F(`§31 · punto 2 · Asesoria no pausa el reloj quieto mientras se compara`);
   // ⚠ ACTA (10-dic-2026, tanda 2, punto 5): el comando lleva \`agregar\` (sumar a la comparación abierta).
-  if (!/c\.tipo === "comparar"\) \{ p\.alComparar\?\.\(c\.ids, c\.agregar === true\)/.test(ase)) F(`§31 C · el comando «comparar» no llega al mapa (con «agregar»)`);
+  // ⚠ ACTA (11-dic-2026, el identificador, revisión del paso 3): la pantalla responde si pudo; si no, la conversación lo dice (§8 de
+  // COMPARAR-MAPA fija el aviso). El comando sigue llegando con sus ids y «agregar».
+  if (!/c\.tipo === "comparar"\) \{[^]{0,300}p\.alComparar\?\.\(c\.ids, c\.agregar === true\)/.test(ase)) F(`§31 C · el comando «comparar» no llega al mapa (con «agregar»)`);
   if (!/comparando: p\.comparando/.test(ase)) F(`§31 B · Asesoria no le pasa la comparación a la conversación`);
   const exp = leer("src/app/explorar/explorar-cliente.tsx");
   if (!/comparando=\{comparandoChat\} comparandoActivo=\{eligiendoCmp \|\| verComparar\}/.test(exp) || !/alComparar=\{compararDesdeFranco\}/.test(exp) || !/tasa: filtros\.tasa \?\? null/.test(exp)) F(`§31 · el mapa no conecta la comparación con Franco (con la tasa y el modo comparar)`);
-  const desde = cuerpoDe(exp, "const compararDesdeFranco = (ids: string[], agregar = false) =>");
+  // ⚠ ACTA (11-dic-2026, el identificador, revisión del paso 3): compararDesdeFranco es asíncrona (trae del servidor los deptos que la
+  // pantalla no tiene) y decide con planCompararDesdeFranco; las mismas tres salidas, ahora sobre `plan`.
+  const desde = cuerpoDe(exp, "const compararDesdeFranco = async (ids: string[], agregar = false): Promise<boolean> =>");
   // «Compáralo con otro» con la comparación abierta: el mapa vuelve con los mismos marcados y la franja pide otro depto (tanda 2, punto 5).
-  if (!/if \(agregar && validos\.length >= 1 && validos\.length < COMPARAR_MAPA_MAX\) \{ setArmandoCmp\(false\); setMarcados\(validos\); setVerComparar\(false\); return; \}/.test(desde)) F(`§31 C · «agregar» no deja el mapa con los marcados esperando otro depto`);
-  if (!/if \(sinCuenta\) \{ pedirRegistro\("comparar", null\); return; \}/.test(desde) || !/setArmandoCmp\(true\)/.test(desde)) F(`§31 C · desde Franco, sin cuenta no pide la cuenta o sin ids no deja el mapa eligiendo`);
+  if (!/if \(agregar && plan\.ids\.length < COMPARAR_MAPA_MAX\) \{ setArmandoCmp\(false\); setMarcados\(plan\.ids\); setVerComparar\(false\); return true; \}/.test(desde)) F(`§31 C · «agregar» no deja el mapa con los marcados esperando otro depto`);
+  if (!/if \(sinCuenta\) \{ pedirRegistro\("comparar", null\); return true; \}/.test(desde) || !/if \(plan\.tipo === "elegir"\) \{ setMarcados\(\[\]\); setVerComparar\(false\); setArmandoCmp\(true\); return true; \}/.test(desde)) F(`§31 C · desde Franco, sin cuenta no pide la cuenta o sin ids no deja el mapa eligiendo`);
   return fallas;
 }
