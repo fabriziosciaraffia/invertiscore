@@ -144,7 +144,8 @@ export function Asesoria(p: {
   comparando?: ComparandoChat | null;
   /** El mapa está comparando (eligiendo deptos o con la comparación abierta): el reloj quieto no trae el guion (cuarta prueba, punto 2). */
   comparandoActivo?: boolean;
-  alComparar?: (ids: string[], agregar?: boolean) => void;
+  /** Devuelve false (o una promesa de false) si la pantalla no pudo abrir la comparación: la conversación lo dice (accion-pantalla.ts). */
+  alComparar?: (ids: string[], agregar?: boolean) => void | boolean | Promise<boolean>;
   /** Apaga el modo comparar (la franja, los marcados y la comparación abierta): lo usa un pedido que no es comparar (tanda 7, punto 3). */
   alTerminarComparar?: () => void;
   alPlazoPerfil?: (plazo: number) => void;
@@ -795,7 +796,11 @@ export function Asesoria(p: {
       // Uno de sus 3 queda activo, con su «Ver este depto» a la vista (abrirlo lo toca la persona, punto 7).
       else if (c.tipo === "activo") { const i = estado.mirando.tres.indexOf(c.id); if (i >= 0) mostrarTarjeta(i); }
       // «Quiero comparar deptos» (C): el mapa pasa al modo comparar (o abre la comparación de los nombrados) y la hoja se pliega.
-      else if (c.tipo === "comparar") { p.alComparar?.(c.ids, c.agregar === true); if (!esPC) pliega = "mapa"; }
+      else if (c.tipo === "comparar") {
+        // Lo que Franco anunció, la pantalla lo hace; si no pudo (un depto que no llegó), lo dice en la conversación (el identificador, punto 1).
+        void Promise.resolve(p.alComparar?.(c.ids, c.agregar === true)).then((ok) => { if (ok === false) cv.decirLocal(CONVERSA_COPY.noAbriComparar); });
+        if (!esPC) pliega = "mapa";
+      }
       // «Invertir con Franco» tocado (las dos puertas): la pantalla abre la hoja (la cuenta primero, si no hay).
       else if (c.tipo === "hoja" && c.hoja === "firma" && c.id) {
         const pin = p.comprar.find((x) => x.avisoId === c.id);

@@ -16,7 +16,7 @@ import { execSync } from "node:child_process";
 import { decidir, dividendoDe, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { buscarLugar } from "../../../src/lib/franco-conversa/base/zona";
-import { nombresComparar, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { COMPARAR_MAPA_MAX, nombresComparar, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { ctxBanco } from "./universo";
 import { fichaDe, turno, type Pantalla, type SalidaTurno } from "./turno";
 import { cifrasDe, GRAVES, juzgar, NOMBRE_CATEGORIA, textoAntes, type Antes, type Caso, type Categoria, type Falla } from "./caso";
@@ -33,9 +33,10 @@ import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/
 import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/perfil-lente";
 import { ctxTope, ctxZonas } from "./universo";
 import { CASOS_ZONAS, type CasoZonas, type EstadoZonas } from "./situaciones/zonas";
-import { CASOS_CODIGOS, CODIGOS_BANCO, CODIGOS_FUERA, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
+import { CASOS_CODIGOS, CODIGOS_BANCO, CODIGOS_FUERA, CODIGO_SIN_PINES, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
 import type { CodigoResuelto } from "../../../src/lib/franco-conversa/base/codigos-charla";
 import { metroCercano } from "../../../src/lib/explorar/lugar";
+import { accionIncumplida } from "../../../src/lib/explorar/accion-pantalla";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
@@ -173,13 +174,26 @@ function correrZonas(c: CasoZonas, ctx: Ctx): Resultado {
 export const SIT_CODIGOS = "El identificador de deptos";
 /** Los tres estados (situaciones/codigos.ts), con cuenta y sobre universoTope: el mapa en La Moneda, sus 3 a la vista (tres deptos de La
  *  Moneda) y la comparación de los dos primeros abierta en la pantalla. */
-export function estadosCodigos(ctx: Ctx, sin: readonly string[] = []): Array<{ clave: EstadoCodigos; e: EstadoConversacion; pantalla?: Pantalla }> {
+export function estadosCodigos(ctx: Ctx, sin: readonly string[] = []): Array<{ clave: EstadoCodigos; e: EstadoConversacion; pantalla?: Pantalla; tiene: ReadonlySet<string> }> {
   const m = decidir(estadoInicial({ cuenta: true }), { tipo: "dice", texto: "muéstrame en metro La Moneda" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", lugar: "La Moneda" }) }).estado;
   const t = { ...m, mirando: { ...m.mirando, tres: ["lm-1", "lm-2", "lm-3"] } } as EstadoConversacion;
   const ids = ["lm-1", "lm-2"];
   const pantalla: Pantalla = { ids, cols: colsCodigos(ids, ctx, sin), str: false, pie: 20, plazo: 30 };
   const c = turno(t, { tipo: "comparo" }, ctx, { pantalla }).estado;
-  return [{ clave: "m", e: m }, { clave: "t", e: t, pantalla }, { clave: "c", e: c, pantalla }];
+  // Lo que la pantalla tiene cargado en cada estado (los pines de la vista): el juez accion_incumplida mira si puede cumplir lo anunciado.
+  const deLM = new Set(ctx.universo.filter((x) => x.id.startsWith("lm-")).map((x) => x.id));
+  const u = turno(m, { tipo: "dice", texto: "muéstrame el F-48213" }, ctx, { resolver: resolverBanco(ctx, sin), codigos: codigosBanco(sin) }).estado;
+  // d: la comparación de uno de La Moneda con uno de Providencia (nombres únicos: «Providencia · F-83521» es también un lugar).
+  const idsD = ["lm-1", "is-1"];
+  const pantallaD: Pantalla = { ids: idsD, cols: colsCodigos(idsD, ctx, sin), str: false, pie: 20, plazo: 30 };
+  const d = turno(t, { tipo: "comparo" }, ctx, { pantalla: pantallaD }).estado;
+  return [
+    { clave: "m", e: m, tiene: deLM }, { clave: "t", e: t, pantalla, tiene: deLM }, { clave: "c", e: c, pantalla, tiene: deLM },
+    { clave: "u", e: u, tiene: new Set(["lm-1"]) },
+    { clave: "l", e: m, tiene: new Set(ctx.universo.filter((x) => x.id.startsWith("sl-")).map((x) => x.id)) },
+    { clave: "g", e: m, tiene: new Set(["lm-1", "lm-2", "lm-3"]) },
+    { clave: "d", e: d, pantalla: pantallaD, tiene: new Set([...Array.from(deLM), "is-1"]) },
+  ];
 }
 /** Los códigos de muestra, sin los de `sin` (un depto que todavía no tiene: la noche lo sumó y el cron no lo numeró). */
 export function codigosBanco(sin: readonly string[] = []): Record<string, number> {
@@ -206,6 +220,7 @@ export function resolverBanco(ctx: Ctx, sin: readonly string[] = []): (nums: num
   return (nums) => nums.map((n): CodigoResuelto => {
     const a = CODIGOS_FUERA.absorbidos[n];
     if (a != null) return existe(n, a, n) ?? { pedido: n, tipo: "no_existe" };
+    if (n === CODIGO_SIN_PINES.codigo) return { pedido: n, tipo: "existe", codigo: n, avisoId: CODIGO_SIN_PINES.avisoId, lugar: CODIGO_SIN_PINES.lugar, precioUF: CODIGO_SIN_PINES.precioUF, fusionadoDe: null };
     const np = CODIGOS_FUERA.noPublicados[n];
     if (np) return { pedido: n, tipo: "no_publicado", codigo: n, lugar: np.lugar };
     return existe(n, n, null) ?? { pedido: n, tipo: "no_existe" };
@@ -215,17 +230,21 @@ function correrCodigos(c: CasoCodigos, ctx: Ctx): Resultado {
   const corridas: Corrida[] = [];
   const graves: Falla[] = [];
   const sin = c.sinCodigo ?? [];
-  for (const { clave, e, pantalla } of estadosCodigos(ctx, sin)) {
+  for (const { clave, e, pantalla, tiene } of estadosCodigos(ctx, sin)) {
     if (!c.en.includes(clave)) continue;
     let est = e;
-    for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx, clave === "c" ? pantalla : undefined);
+    const conPantalla = clave === "c" || clave === "d";
+    for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx, conPantalla ? pantalla : undefined);
     const ev: Evento = c.comparo ? { tipo: "comparo" } : { tipo: "dice", texto: c.texto };
     // La pantalla tiene la comparación abierta solo en «c» (o en el evento que la abre); en «t» sus cifras solo sirven para abrirla.
-    const o = { pantalla: clave === "c" || c.comparo ? pantalla ?? null : null, colsServidor: (ids: string[]) => colsCodigos(ids, ctx, sin), resolver: resolverBanco(ctx, sin), codigos: codigosBanco(sin) };
+    const o = { pantalla: conPantalla || c.comparo ? pantalla ?? null : null, colsServidor: (ids: string[]) => colsCodigos(ids, ctx, sin), resolver: resolverBanco(ctx, sin), codigos: codigosBanco(sin) };
     const s = turno(est, ev, ctx, { ...o, ficha: c.lee ? fichaDe(c.lee) : null });
     const j = { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: 30, cols: pantalla?.cols, colsTres: clave === "t" ? colsCodigos(est.mirando.tres, ctx, sin) : undefined };
-    corridas.push({ donde: clave, salida: s, fallas: juzgar(c, s, j) });
+    // LO QUE FRANCO ANUNCIA, LA PANTALLA LO HACE (revisión del paso 3): con lo que la pantalla tiene cargado y lo que el servidor le puede dar.
+    const incumple = (x: typeof s): Falla[] => accionIncumplida(x.burbujas.join(" "), x.r.acciones as Array<{ tipo: string; ids?: string[]; agregar?: boolean }>, { tiene: (id) => tiene.has(id), cargable: (id) => ctx.universo.some((u) => u.id === id), max: COMPARAR_MAPA_MAX }).map((d) => ({ cat: "accion_incumplida" as const, detalle: d }));
+    corridas.push({ donde: clave, salida: s, fallas: [...juzgar(c, s, j), ...incumple(s)] });
     const s0 = turno(est, ev, ctx, { ...o, ficha: null });
+    graves.push(...incumple(s0).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
     graves.push(...juzgar(c, s0, j).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
   }
   const fallas = unicas(corridas.flatMap((x) => x.fallas));

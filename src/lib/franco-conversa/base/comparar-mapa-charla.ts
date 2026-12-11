@@ -198,9 +198,17 @@ export function preguntaCmp(texto: string): PreguntaCmp | null {
 /** El nombre del depto sin «Metro»/«Estación», sin tildes: «irarrazaval», «nuble», «santa isabel». */
 const nucleo = (nombre: string) => normal(nombre.replace(/ · F-\d{5,6}$/, "")).replace(/^(metro|estacion|cerca de(l metro)?)\s+/, "").trim();
 /** El depto que la frase nombra por su nombre («el de irarrázaval», «el de ñuble»): el índice entre `nombres`, o -1. */
+/** ¿La frase pide el LUGAR y no el depto? («muéstrame en metro Parque Bustamante», «llévame a Providencia», «cerca de Los Leones»). El
+ *  identificador, revisión del paso 3 (11-dic-2026): con una comparación abierta, el nombre de una columna que es también un lugar
+ *  contestaba la ficha de ese depto en vez de mover el mapa. «el de Parque Bustamante» y «el que está en …» siguen nombrando al depto. */
+function comoLugar(t: string, k: string): boolean {
+  const n = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp(` (el|la|los|las|del) de ${n} `).test(t) || new RegExp(` (que esta|que queda|ubicado|ubicada) (en|cerca de) ${n} `).test(t)) return false;
+  return new RegExp(` (en|cerca de|cerca del|por|hacia|a|al|metro|estacion)( el| la)?( metro| estacion)? ${n} `).test(t);
+}
 export function nombradoPorNombre(texto: string, nombres: readonly string[]): number {
   const t = ` ${normal(texto).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ")} `;
-  const hits = nombres.map((nm, i) => ({ i, k: nucleo(nm) })).filter((x) => x.k.length >= 3 && t.includes(` ${x.k} `));
+  const hits = nombres.map((nm, i) => ({ i, k: nucleo(nm) })).filter((x) => x.k.length >= 3 && t.includes(` ${x.k} `) && !comoLugar(t, x.k));
   return hits.length === 1 ? hits[0].i : -1;
 }
 

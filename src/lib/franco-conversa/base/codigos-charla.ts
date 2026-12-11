@@ -35,10 +35,17 @@ export const CODIGO_COPY = {
   teLosMuestro: "Te los muestro en el mapa.",
   /** Comparar con uno que no está: lo dice y no abre la comparación. */
   sinComparar: "Así no te los puedo comparar.",
+  /** Publicado, pero el servidor no lo puede traer a la pantalla (sin evaluar o sin ficha): lo dice; nunca «Te los comparo» sin tabla. */
+  sinTraer: (pedido: number) => `No pude traer el ${textoCodigo(pedido)} recién.`,
+  sinTraerMapa: "No lo pude traer al mapa recién.",
+  /** «suma el F-30562» con la comparación abierta. */
+  sumo: (c: number, lugar: string | null, precio: number | null) => `Sumo el ${textoCodigo(c)}${lugar ? `, ${lugar}` : ""}${precio ? `, UF ${miles(precio)}` : ""}.`,
 } as const;
 
 /** ¿La frase pide comparar? («compara el F-48213 con el F-51907», «F-48213 vs F-51907»). */
 const PIDE_COMPARAR = /\b(compar\w*|vs|versus|contra|lado a lado)\b/;
+/** ¿Pide sumarlo a la comparación abierta? («suma el F-30562», «agrega el F-30562 a la comparación»). */
+const PIDE_SUMAR = /\b(sum\w*|agreg\w*|añad\w*|anad\w*|mete\w*|incluy\w*)\b/;
 
 /** Lo que se dice de un código. */
 function fraseDe(r: CodigoResuelto): string {
@@ -56,15 +63,36 @@ function burbujas(t: string): MensajeFranco[] {
 
 /** La respuesta a una frase con códigos, o null si la frase no trae ninguno (sigue el camino de siempre). `resueltos`: en el orden en que
  *  la persona los escribió (los que dio codigosEnTexto). */
-export function respuestaCodigo(ev: Evento, e0: EstadoConversacion, resueltos: readonly CodigoResuelto[], o: { puntoMuertoS: number }): RespuestaConversar | null {
+/** `abiertos`: los ids de la comparación abierta en la pantalla (null si no hay). `cargable`: si el servidor puede traer el pin de ese depto
+ *  (pinesDelServidor); sin él, se dan todos por cargables. Lo que Franco anuncia, la pantalla lo tiene que poder hacer (accion-pantalla.ts). */
+export function respuestaCodigo(ev: Evento, e0: EstadoConversacion, resueltos: readonly CodigoResuelto[], o: { puntoMuertoS: number; abiertos?: readonly string[] | null; cargable?: (avisoId: string) => boolean }): RespuestaConversar | null {
   if (ev.tipo !== "dice" || ev.guiado || !resueltos.length) return null;
   const e: EstadoConversacion = { ...e0, turno: e0.turno + 1 };
   const base = { campo: null, nada: false, puntoMuertoS: o.puntoMuertoS, esperaMapa: false, sugerencias: [] as string[] };
   // Como pedir comparar: a mitad del guion, un botón para volver a la pregunta pendiente; si no, sin los botones de antes.
   const opciones = e.preguntaAbierta?.tipo === "dato" ? [OPC_SEGUIR_GUION] : [];
   const vivos = resueltos.filter((r): r is Extract<CodigoResuelto, { tipo: "existe" }> => r.tipo === "existe");
+  const cargable = o.cargable ?? (() => true);
+  const sinTraer = vivos.filter((r) => !cargable(r.avisoId));
+  const abiertos = o.abiertos && o.abiertos.length >= 2 ? o.abiertos : null;
+  // Sumar por código a la comparación abierta: «Sumo el F-30562, La Moneda, UF 1.560.» y la comparación con los tres (la pantalla trae el
+  // pin si no lo tiene). Llena (tres), lo dice; uno que no está, lo dice. Sin comparación abierta, «suma» lo muestra en el mapa (abajo).
+  if (abiertos && resueltos.length === 1 && PIDE_SUMAR.test(normal(ev.texto))) {
+    const r = resueltos[0];
+    if (r.tipo !== "existe") return { estado: { ...e, opciones }, mensajes: burbujas(`${fraseDe(r)} ${CODIGO_COPY.sinComparar}`), opciones, acciones: [], ...base };
+    if (!cargable(r.avisoId)) return { estado: { ...e, opciones }, mensajes: burbujas(`${CODIGO_COPY.sinTraer(r.pedido)} ${CODIGO_COPY.sinComparar}`), opciones, acciones: [], ...base };
+    if (abiertos.includes(r.avisoId)) return { estado: { ...e, opciones }, mensajes: burbujas(`${fraseDe(r)} Ya está en la comparación.`), opciones, acciones: [], ...base };
+    if (abiertos.length >= COMPARAR_MAPA_MAX) return respuestaComparar({ tipo: "pedir", ids: [], abiertos: [...abiertos] }, e0, null, { str: false, pie: 20, plazo: 30, puntoMuertoS: o.puntoMuertoS });
+    const ids = [...abiertos, r.avisoId];
+    const rc = respuestaComparar({ tipo: "pedir", ids }, e0, null, { str: false, pie: 20, plazo: 30, puntoMuertoS: o.puntoMuertoS });
+    return { ...rc, mensajes: burbujas(CODIGO_COPY.sumo(r.codigo, r.lugar, r.precioUF)) };
+  }
   // Comparar por código: con todos publicados, la comparación de esos (como «compáralos»); si falta alguno, lo dice y no abre nada.
   if (resueltos.length >= 2 && PIDE_COMPARAR.test(normal(ev.texto))) {
+    if (vivos.length === resueltos.length && sinTraer.length) {
+      const texto = `${sinTraer.map((r) => CODIGO_COPY.sinTraer(r.pedido)).join(" ")} ${CODIGO_COPY.sinComparar}`;
+      return { estado: { ...e, opciones }, mensajes: burbujas(texto), opciones, acciones: [], ...base };
+    }
     if (vivos.length === resueltos.length) {
       const ids = Array.from(new Set(vivos.map((r) => r.avisoId))).slice(0, COMPARAR_MAPA_MAX);
       if (ids.length >= 2) return respuestaComparar({ tipo: "pedir", ids }, e0, null, { str: false, pie: 20, plazo: 30, puntoMuertoS: o.puntoMuertoS });
@@ -75,8 +103,9 @@ export function respuestaCodigo(ev: Evento, e0: EstadoConversacion, resueltos: r
   }
   const texto = resueltos.map(fraseDe).join(" ");
   if (!vivos.length) return { estado: { ...e, opciones }, mensajes: burbujas(texto), opciones, acciones: [], ...base };
-  // El mapa muestra los que existen; con uno, centrado en su metro o su comuna.
-  const ids = Array.from(new Set(vivos.map((r) => r.avisoId)));
+  // El mapa muestra los que existen (y puede traer); con uno, centrado en su metro o su comuna. Los que no puede traer, lo dice.
+  const ids = Array.from(new Set(vivos.filter((r) => cargable(r.avisoId)).map((r) => r.avisoId)));
+  if (!ids.length) return { estado: { ...e, opciones }, mensajes: burbujas(`${texto} ${CODIGO_COPY.sinTraerMapa}`), opciones, acciones: [], ...base };
   const lugar = ids.length === 1 && vivos[0].lugar ? lugarVista(buscarLugar(vivos[0].lugar)?.lugar ?? null) : null;
   const etiqueta = ids.length === 1 && vivos[0].lugar ? `en ${vivos[0].lugar}` : "que nombraste";
   return {

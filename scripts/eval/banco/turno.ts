@@ -59,7 +59,8 @@ export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla
   // Como la ruta: una frase con un código se resuelve por código, antes de comparar y del lector (el identificador, 11-dic-2026).
   const pedidos = ev.tipo === "dice" && !ev.guiado ? codigosEnTexto(ev.texto) : [];
   if (pedidos.length && o.resolver) {
-    const rc = respuestaCodigo(ev, e, o.resolver(pedidos), { puntoMuertoS: ctx.puntoMuertoS });
+    // Como la ruta: lo que la pantalla puede traer (el servidor arma el pin de los deptos evaluados: acá, los del universo) y la comparación abierta.
+    const rc = respuestaCodigo(ev, e, o.resolver(pedidos), { puntoMuertoS: ctx.puntoMuertoS, abiertos: pantalla?.ids ?? null, cargable: (id) => ctx.universo.some((u) => u.id === id) });
     if (rc) return fin("codigo", ["codigo"], null, rc, null);
   }
   // Y los códigos de sus 3 van en el contexto de decidir.

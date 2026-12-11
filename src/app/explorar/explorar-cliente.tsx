@@ -67,6 +67,7 @@ import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
 import { sinCortarCodigo } from "@/lib/explorar/codigo";
 import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, franjaComparando, sumarSeleccion, leerSeleccion } from "@/lib/explorar/comparar-mapa";
+import { planCompararDesdeFranco } from "@/lib/explorar/accion-pantalla";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import type { MotivoSinRegalo } from "@/lib/regalo-alta";
@@ -670,18 +671,31 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const seVe = (c: ClaseMapa) => !filtros.ocultar.includes(c);
   /** Los que se ven, de las tres clases, para la tarjeta (se desliza entre los cercanos) y la lista. */
   const modoVista = filtroAsesoria?.ids && filtroAsesoria.perfil ? vistaPerfil({ filtros, comunasPerfil: filtroAsesoria.perfil.comunas }) : null;
+  // LO QUE FRANCO ANUNCIA, LA PANTALLA LO HACE (el identificador, 11-dic-2026, punto 1; accion-pantalla.ts): los pines que la pantalla
+  // conoce aunque no estén a la vista —los del universo sin filtros, los No conviene, la capa «Si negocias» y los que trajo del servidor
+  // para una orden de Franco (`sueltos`)—. Con ellos se comparan y se muestran los deptos que Franco nombra por su código, estén en otra
+  // comuna, fuera del lugar del mapa o fuera del lente del perfil.
+  const [sueltos, setSueltos] = useState<Record<string, PinMapa>>({});
+  const conocidos = useMemo(() => {
+    const m = new Map<string, PinMapa>();
+    for (const p of [...(negociadosDelPie ?? []), ...(universoNo ?? []), ...(universo ?? []), ...Object.values(sueltos), ...comprarBase]) if (!caidos.includes(p.avisoId)) m.set(p.avisoId, p);
+    return m;
+  }, [negociadosDelPie, universoNo, universo, sueltos, comprarBase, caidos]);
   const todos = useMemo((): PinMapa[] => {
     // LA ASESORÍA (27-nov-2026): con su filtro puesto, el mapa muestra solo los Comprar que calzan con la persona.
     // v2 (lámina 06/06b): sin filtros del mapa, su perfil sobre el universo entero; con filtros dentro del perfil, los suyos que
     // los cumplen; fuera del perfil, el mapa de siempre con esos filtros (el perfil no cambia).
     const ids = filtroAsesoria?.ids;
-    if (ids && !filtroAsesoria?.perfil) return comprarBase.filter((p) => ids.has(p.avisoId));
+    // Los que nombra Franco salen de los Comprar de la vista global y, si no están ahí (un No conviene, otra modalidad, uno que trajo del
+    // servidor), de los que la pantalla conoce: «Te lo muestro en el mapa» no deja el mapa vacío.
+    const deIds = (xs: ReadonlySet<string>) => { const delPerfil = comprarBase.filter((p) => xs.has(p.avisoId)); if (delPerfil.length === xs.size) return delPerfil; const ya = new Set(delPerfil.map((p) => p.avisoId)); return [...delPerfil, ...Array.from(xs).filter((id) => !ya.has(id)).map((id) => conocidos.get(id)).filter((p): p is PinMapa => !!p)]; };
+    if (ids && !filtroAsesoria?.perfil) return deIds(ids);
     if (ids && modoVista === "perfil") return comprarBase.filter((p) => ids.has(p.avisoId));
     if (ids && modoVista === "dentro") return visibles.filter((p) => ids.has(p.avisoId));
     return [...(seVe("comprar") ? visibles : []), ...(seVe("ajustar") ? visiblesNeg : []), ...(seVe("no") ? visiblesNo : [])];
   },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [visibles, visiblesNeg, visiblesNo, filtros.ocultar, filtroAsesoria, comprarBase, modoVista]);
+    [visibles, visiblesNeg, visiblesNo, filtros.ocultar, filtroAsesoria, comprarBase, modoVista, conocidos]);
   /** LOS PINES DEL CANVAS (25-nov-2026, capa-canvas.ts): cada uno con su clase, su cifra (el precio, o la barra que se movió) y su
    *  puntaje (el que decide quién conserva la cifra si dos chocan). */
   const items = useMemo((): ItemCapa[] => todos.map((p) => {
@@ -1134,7 +1148,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   useEffect(() => {
     if (modalidadCmp.current !== filtros.modalidad) { modalidadCmp.current = filtros.modalidad; terminarComparar(); }
   }, [filtros.modalidad]);
-  const pinesComparar = useMemo(() => marcados.map((id) => porId.get(id)).filter((p): p is PinMapa => !!p), [marcados, porId]);
+  const pinesComparar = useMemo(() => marcados.map((id) => porId.get(id) ?? conocidos.get(id)).filter((p): p is PinMapa => !!p), [marcados, porId, conocidos]);
   // Las cifras de cada columna son las de su tarjeta: el flujo al plazo del perfil (si el mapa está en su plazo por defecto) o el del mapa.
   const plazoCmpPerfil = plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO ? plazoVivo : null;
   const flujosCmp = useFlujoPlazo(verComparar ? marcados : [], plazoCmpPerfil);
@@ -1144,17 +1158,41 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const comparandoChat = useMemo(() => (verComparar && pinesComparar.length >= 2
     ? { ids: pinesComparar.map((p) => p.avisoId), pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str", tasa: filtros.tasa ?? null }
     : null), [verComparar, pinesComparar, filtros.pie, filtros.plazo, filtros.negociar, filtros.modalidad, filtros.tasa]);
-  /** Desde la conversación: sin cuenta, la hoja de la cuenta; con dos o tres ids, la comparación; sin ids, el mapa espera el primero. */
-  const compararDesdeFranco = (ids: string[], agregar = false) => {
-    if (sinCuenta) { pedirRegistro("comparar", null); return; }
-    const validos = Array.from(new Set(ids)).filter((id) => porId.has(id)).slice(0, COMPARAR_MAPA_MAX);
+  /** Desde la conversación: sin cuenta, la hoja de la cuenta; con dos o tres ids, la comparación; sin ids, el mapa espera el primero.
+   *  Lo que Franco anunció, se hace (accion-pantalla.ts › planCompararDesdeFranco): si falta un pin, se pide al servidor y se abre con él.
+   *  Devuelve false si no pudo (la conversación lo dice; nunca «Te los comparo» con el mapa pidiendo tocar el primero). */
+  const tienePin = (id: string) => porId.has(id) || conocidos.has(id);
+  const traerPines = async (ids: readonly string[]): Promise<boolean> => {
+    const r = await fetch("/api/explorar/pines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comparando: { ids, pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str", tasa: filtros.tasa ?? null } }) })
+      .then((x) => (x.ok ? (x.json() as Promise<{ pines?: PinMapa[] }>) : null)).catch(() => null);
+    const pines = (r?.pines ?? []).filter((p) => ids.includes(p.avisoId));
+    if (pines.length !== ids.length) return false;
+    setSueltos((m) => ({ ...m, ...Object.fromEntries(pines.map((p) => [p.avisoId, p])) }));
+    return true;
+  };
+  const compararDesdeFranco = async (ids: string[], agregar = false): Promise<boolean> => {
+    if (sinCuenta) { pedirRegistro("comparar", null); return true; }
+    const plan = planCompararDesdeFranco(ids, { agregar, tiene: tienePin, max: COMPARAR_MAPA_MAX });
     setSel(null);
+    if (plan.tipo === "elegir") { setMarcados([]); setVerComparar(false); setArmandoCmp(true); return true; }
+    if (plan.tipo === "cargar" && !(await traerPines(plan.faltan))) return false;
     // «Compáralo con otro» con la comparación abierta (tanda 2 del banco, punto 5): el mapa vuelve con los mismos marcados y la franja
     // pide tocar otro depto (lo mismo que «Agregar otro depto» de la comparación).
-    if (agregar && validos.length >= 1 && validos.length < COMPARAR_MAPA_MAX) { setArmandoCmp(false); setMarcados(validos); setVerComparar(false); return; }
-    if (validos.length >= 2) { setArmandoCmp(false); setMarcados(validos); setVerComparar(true); return; }
-    setMarcados([]); setVerComparar(false); setArmandoCmp(true);
+    if (agregar && plan.ids.length < COMPARAR_MAPA_MAX) { setArmandoCmp(false); setMarcados(plan.ids); setVerComparar(false); return true; }
+    setArmandoCmp(false); setMarcados(plan.ids); setVerComparar(true);
+    return true;
   };
+  // «Te lo muestro en el mapa» de un depto que la pantalla no conoce (otra modalidad, no evaluado en este universo): se trae del servidor.
+  const pedidosSueltos = useRef(new Set<string>());
+  useEffect(() => {
+    const ids = filtroAsesoria?.ids;
+    if (!ids || ids.size > COMPARAR_MAPA_MAX || !universo) return;
+    const faltan = Array.from(ids).filter((id) => !conocidos.has(id) && !pedidosSueltos.current.has(id));
+    if (!faltan.length) return;
+    faltan.forEach((id) => pedidosSueltos.current.add(id));
+    void traerPines(faltan);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filtroAsesoria?.ids, conocidos, universo]);
   // 1 · «Comparar» en la tarjeta: se cierra y el depto queda marcado; 3 · «Comparar con este»: directo a la comparación.
   function empezarComparar(p: PinMapa) {
     if (sinCuenta) { pedirRegistro("comparar", p); return; }

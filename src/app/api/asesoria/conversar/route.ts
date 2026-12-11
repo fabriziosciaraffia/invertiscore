@@ -24,7 +24,7 @@ import { lineasComparacion, planComparar, quietoTrasComparar, respuestaComparar 
 import { codigosEnTexto } from "@/lib/explorar/codigo";
 import { codigosDeAvisos, resolverCodigos } from "@/lib/explorar/codigo-servidor";
 import { respuestaCodigo } from "@/lib/franco-conversa/base/codigos-charla";
-import { columnasDelServidor, pantallaCmpValida } from "@/lib/franco-conversa/comparar-mapa-servidor";
+import { avisosCargables, columnasDelServidor, pantallaCmpValida } from "@/lib/franco-conversa/comparar-mapa-servidor";
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
@@ -292,7 +292,12 @@ export async function POST(request: Request) {
   const pedidos = ev.tipo === "dice" && !ev.guiado ? codigosEnTexto(ev.texto) : [];
   if (pedidos.length) {
     try {
-      const rc = respuestaCodigo(ev, estado, await resolverCodigos(admin, pedidos), { puntoMuertoS: ctx.puntoMuertoS });
+      // Lo que Franco anuncia, la pantalla lo puede hacer (revisión del paso 3): antes de «Te los comparo.» o «Te lo muestro en el mapa.»,
+      // si el servidor puede traer el pin de cada uno; y con la comparación abierta, «suma el F-…» la agranda.
+      const resueltos = await resolverCodigos(admin, pedidos);
+      const vivos = resueltos.flatMap((r) => (r.tipo === "existe" ? [r.avisoId] : []));
+      const cargables = vivos.length ? await avisosCargables(admin, vivos) : new Set<string>();
+      const rc = respuestaCodigo(ev, estado, resueltos, { puntoMuertoS: ctx.puntoMuertoS, abiertos: pantalla?.ids ?? null, cargable: (id) => cargables.has(id) });
       if (rc) return listo(rc);
     } catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "codigo", userId: user?.id ?? null }); }
   }

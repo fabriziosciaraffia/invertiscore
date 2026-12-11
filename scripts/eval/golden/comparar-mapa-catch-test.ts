@@ -22,6 +22,8 @@
 //      que ganan destacadas y el pie del perfil; la conclusión nombra en qué gana cada una sin elegir; el mapa encuadra las dos con su
 //      borde y su nombre; el cartel «A y B · Comparando dos comunas» con su X vuelve a lo anterior; un pedido que no es de la comparación
 //      la cierra; «Abrir la comparación» la reabre y el bloque nuevo de las mismas zonas reemplaza al de antes.
+//  8 · LO QUE FRANCO ANUNCIA, LA PANTALLA LO HACE (el identificador, 11-dic-2026): comparar o mostrar un depto que la pantalla no tiene a
+//      la vista lo trae del servidor; si no llega, la conversación lo dice (runAccionCumplida).
 // ──────────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
 import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
@@ -31,6 +33,7 @@ import { conclusionZonas, idAbrirZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } f
 import { mensajesDe } from "../../../src/lib/franco-conversa/base/conversar";
 import { sinBloquesViejos } from "../../../src/lib/franco-conversa/memoria/hilo-comparar";
 import type { MensajeHilo } from "../../../src/lib/franco-conversa/memoria/pantalla";
+import { accionIncumplida, planCompararDesdeFranco } from "../../../src/lib/explorar/accion-pantalla";
 
 const leer = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const sinComentarios = (s: string) => s.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
@@ -236,6 +239,33 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
 }
 
 /** 7 · DOS COMUNAS (tanda 8). Aparte para leerse sola en el reporte de la rama. */
+/** 8 · LO QUE FRANCO ANUNCIA, LA PANTALLA LO HACE (el identificador, 11-dic-2026; accion-pantalla.ts). En el preview, «compara el F-70397 con
+ *  el F-74054» con el mapa en un solo depto dijo «Te los comparo.» y la pantalla quedó pidiendo tocar el primero: compararDesdeFranco se
+ *  quedaba con los ids que tenía a la vista (`porId`). Ahora el plan pide al servidor lo que falta, y si no llega la conversación lo dice. */
+export function runAccionCumplida(F: (m: string) => void): void {
+  const tiene = (xs: string[]) => (id: string) => xs.includes(id);
+  const p1 = planCompararDesdeFranco(["a", "b"], { agregar: false, tiene: tiene(["a"]), max: 3 });
+  if (p1.tipo !== "cargar" || p1.faltan.join() !== "b" || p1.ids.join() !== "a,b") F("8 · con un depto fuera de la vista, la pantalla no lo trae (pide tocar el primero)");
+  const p2 = planCompararDesdeFranco(["a", "b"], { agregar: false, tiene: tiene([]), max: 3 });
+  if (p2.tipo !== "cargar" || p2.faltan.length !== 2) F("8 · sin ninguno a la vista, la pantalla no los trae");
+  if (planCompararDesdeFranco(["a", "b"], { agregar: false, tiene: tiene(["a", "b"]), max: 3 }).tipo !== "abrir") F("8 · con los dos a la vista no abre de una");
+  if (planCompararDesdeFranco([], { agregar: false, tiene: tiene([]), max: 3 }).tipo !== "elegir") F("8 · sin ids no espera el primero");
+  // El juez del banco: «Te los comparo.» con una orden que la pantalla no puede cumplir es una falla.
+  if (!accionIncumplida("Te los comparo.", [{ tipo: "comparar", ids: ["a", "b"] }], { tiene: tiene([]), cargable: () => false, max: 3 }).length) F("8 · el juez no ve «Te los comparo» con deptos que no se pueden cargar");
+  if (accionIncumplida("Te los comparo.", [{ tipo: "comparar", ids: ["a", "b"] }], { tiene: tiene(["a"]), cargable: () => true, max: 3 }).length) F("8 · el juez marca una comparación que la pantalla sí puede abrir");
+  if (!accionIncumplida("El F-48213, La Moneda. Te lo muestro en el mapa.", [], { tiene: tiene([]), cargable: () => true, max: 3 }).length) F("8 · el juez no ve «Te lo muestro» sin la orden de mostrar");
+  const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
+  const cmp = cli.slice(cli.indexOf("const compararDesdeFranco"), cli.indexOf("function empezarComparar"));
+  if (!cmp.includes("planCompararDesdeFranco(ids, { agregar, tiene: tienePin, max: COMPARAR_MAPA_MAX })") || !/if \(plan\.tipo === "cargar" && !\(await traerPines\(plan\.faltan\)\)\) return false;/.test(cmp)) F("8 · la comparación de Franco no trae del servidor los deptos que la pantalla no tiene");
+  if (/\.filter\(\(\w+\) => porId\.has\(\w+\)\)/.test(cmp)) F("8 · la comparación de Franco vuelve a quedarse solo con los deptos a la vista");
+  if (!/const tienePin = \(id: string\) => porId\.has\(id\) \|\| conocidos\.has\(id\);/.test(cli)) F("8 · la pantalla no cuenta los pines que conoce fuera de la vista");
+  if (!/fetch\("\/api\/explorar\/pines"/.test(cli) || !/setSueltos\(\(m\) => \(\{ \.\.\.m, \.\.\.Object\.fromEntries\(pines\.map/.test(cli)) F("8 · los pines traídos no quedan en la pantalla");
+  if (!/const pinesComparar = useMemo\(\(\) => marcados\.map\(\(id\) => porId\.get\(id\) \?\? conocidos\.get\(id\)\)/.test(cli)) F("8 · la comparación no dibuja los deptos traídos");
+  if (!/if \(ids && !filtroAsesoria\?\.perfil\) return deIds\(ids\);/.test(cli) || !/\.map\(\(id\) => conocidos\.get\(id\)\)/.test(cli)) F("8 · «Te lo muestro en el mapa» deja el mapa vacío con un depto que no es Comprar");
+  const ases = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+  if (!/Promise\.resolve\(p\.alComparar\?\.\(c\.ids, c\.agregar === true\)\)\.then\(\(ok\) => \{ if \(ok === false\) cv\.decirLocal\(CONVERSA_COPY\.noAbriComparar\); \}\)/.test(ases)) F("8 · si la pantalla no pudo abrir la comparación, la conversación no lo dice");
+}
+
 export function runDosComunas(F: (m: string) => void): void {
   const Z = (o: Partial<ZonaCmp> & { nombre: string }): ZonaCmp => ({ tipo: "comuna", convienen: 9, alcanzan: 9, precio: 2390, rinde: 5.7, ...o });
   const flo = Z({ nombre: "La Florida", convienen: 168, alcanzan: 168, rinde: 5.7 }), mac = Z({ nombre: "Macul", convienen: 91, alcanzan: 91, rinde: 5.6 });
@@ -286,6 +316,7 @@ export async function runCompararMapaTier(): Promise<{ hard: number }> {
   const fallas: string[] = [];
   await runCompararMapa((m) => fallas.push(m));
   runDosComunas((m) => fallas.push(m));
+  runAccionCumplida((m) => fallas.push(m));
   for (const f of fallas) console.log(`  ✗ ${f}`);
   console.log(fallas.length ? `  ${fallas.length} falla(s) dura(s)` : "  ✓ COMPARAR-MAPA en orden");
   return { hard: fallas.length };
@@ -295,6 +326,7 @@ if (process.argv[1]?.endsWith("comparar-mapa-catch-test.ts")) {
   const fallas: string[] = [];
   void runCompararMapa((m) => fallas.push(m), { mostrar: process.argv.includes("--mostrar") }).then(() => {
     runDosComunas((m) => fallas.push(m));
+    runAccionCumplida((m) => fallas.push(m));
     for (const f of fallas) console.log(`  ✗ ${f}`);
     console.log(fallas.length ? `  ${fallas.length} falla(s)` : "  ✓ COMPARAR-MAPA en orden");
     process.exit(fallas.length ? 1 : 0);

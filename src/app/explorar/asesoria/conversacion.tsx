@@ -41,6 +41,8 @@ export function reintentaConversar(status: number, intento: number): boolean { r
 export const CONVERSA_COPY = {
   inicio: "Te ayudo a encontrar un depto usado que convenga como inversión. Dime dónde quieres buscar, o toca Empezar y te hago unas preguntas.",
   empezar: "Empezar",
+  /** La pantalla no pudo abrir la comparación que Franco anunció (un depto no llegó): lo dice (el identificador, 11-dic-2026). */
+  noAbriComparar: "No pude abrir la comparación recién: uno de los deptos no llegó. Pídemela otra vez.",
   escribiendo: "Franco está escribiendo…",
   error: "No pude responder recién. Intenta de nuevo.",
   campo: "Escríbele a Franco",
@@ -301,7 +303,12 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     if (x.estado || x.hilo.length > 0) return;
     void enviar({ tipo: "empezar" }, extra);
   };
-  return { ...g, enviando, enviar, puntos, revelando, verMensaje, completar, empezarSiVacia, listo };
+  /** Una línea de Franco que dice la pantalla, sin pasar por el servidor: lo que anunció no se pudo hacer (accion-pantalla.ts). */
+  const decirLocal = (texto: string) => {
+    const x = gRef.current;
+    guardar({ ...x, hilo: [...x.hilo, { id: idRef.current++, quien: "franco", m: { tipo: "texto", texto } }] });
+  };
+  return { ...g, enviando, enviar, puntos, revelando, verMensaje, completar, empezarSiVacia, listo, decirLocal };
 }
 
 /** Los tres puntos de «Franco está escribiendo…» (con «reducir movimiento», quietos). */

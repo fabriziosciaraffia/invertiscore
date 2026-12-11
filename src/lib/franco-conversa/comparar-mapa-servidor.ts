@@ -25,12 +25,12 @@ import { reportarFalloQuery } from "@/lib/observabilidad";
 export interface PantallaCmp { ids: string[]; pie: number; plazo: number; negociar: number; str: boolean; tasa?: number | null }
 
 const ID = /^[0-9a-f-]{36}$/i;
-/** El contexto de la pantalla, validado: dos o tres ids distintos y las condiciones con valores creíbles. null si no hay comparación. */
-export function pantallaCmpValida(x: unknown): PantallaCmp | null {
+/** El contexto de la pantalla, validado: dos o tres ids distintos (`min`: los pines sueltos piden uno, pinesDelServidor) y las condiciones con valores creíbles. null si no hay comparación. */
+export function pantallaCmpValida(x: unknown, min = 2): PantallaCmp | null {
   const o = x && typeof x === "object" ? ((x as Record<string, unknown>).comparando as Record<string, unknown> | null | undefined) : null;
   if (!o || typeof o !== "object" || !Array.isArray(o.ids)) return null;
   const ids = Array.from(new Set(o.ids.filter((i): i is string => typeof i === "string" && ID.test(i)))).slice(0, 3);
-  if (ids.length < 2) return null;
+  if (ids.length < min) return null;
   const pie = typeof o.pie === "number" && o.pie >= 0 && o.pie <= 100 ? o.pie : 20;
   const plazo = typeof o.plazo === "number" && [15, 20, 25, 30].includes(o.plazo) ? o.plazo : PLAZO_POR_DEFECTO;
   const negociar = typeof o.negociar === "number" && [5, 10].includes(o.negociar) ? o.negociar : 10;
@@ -93,4 +93,47 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   });
   // Las condiciones que dice la nota: las de la vista.
   return { cols, plazo: plazoPerfil ?? p.plazo, pie: plazoPerfil != null ? 20 : p.pie };
+}
+
+/** LOS PINES DE UNA COMPARACIÓN QUE LA PANTALLA NO TIENE (el identificador, 11-dic-2026, punto 1): «compara el F-70397 con el F-74054» con
+ *  el mapa en un solo depto decía «Te los comparo.» y la tabla no se abría, porque la pantalla solo comparaba lo que tenía cargado (los
+ *  pines a la vista). Con las mismas cifras de la vista (columnasDelServidor) y la ubicación del aviso, un pin por id en el orden pedido;
+ *  null si falta alguno (la conversación lo dice; la pantalla no abre una comparación a medias). Solo lee. */
+export async function pinesDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null }): Promise<import("@/lib/explorar/portal").PinMapa[] | null> {
+  const [r, { data: sp, error }] = await Promise.all([
+    columnasDelServidor(admin, p, o),
+    admin.from("scraped_properties").select("id, lat, lng, comuna").in("id", p.ids).order("id").limit(3),
+  ]);
+  reportarFalloQuery(error, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "ubicacion", userId: o.userId });
+  if (!r || r.cols.length !== p.ids.length) return null;
+  const ub = new Map(((sp ?? []) as Array<{ id: string; lat: unknown; lng: unknown; comuna: unknown }>).map((x) => [String(x.id), x]));
+  const num = (v: unknown) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  return r.cols.map((c) => {
+    const u = ub.get(c.avisoId);
+    const dorm = c.dormitorios ?? 0;
+    const base = {
+      avisoId: c.avisoId, comuna: String(u?.comuna ?? ""), lat: num(u?.lat) ?? 0, lng: num(u?.lng) ?? 0, m2: Math.round(c.m2 ?? 0), dormitorios: dorm, banos: c.banos ?? null,
+      tipologia: dorm ? `${dorm}D${c.banos ?? ""}${c.banos != null ? "B" : ""}` : null, precioUF: c.precioUF,
+      veredicto: c.clase === "comprar" ? "COMPRAR" : c.clase === "ajustar" ? "AJUSTA SUPUESTOS" : "BUSCAR OTRA",
+      score: c.score, flujo: c.flujo, arriendo: c.arriendo, alta: null,
+    };
+    if (c.clase === "ajustar" && c.convieneDesdeUF) {
+      const d = Math.max(1, Math.round((1 - c.convieneDesdeUF / c.precioUF) * 100));
+      return { ...base, neg: { d, p: c.convieneDesdeUF, s: null, f: null } };
+    }
+    return base;
+  });
+}
+
+/** Cuáles de estos avisos puede traer la pantalla (los que pinesDelServidor arma: evaluados y con su ficha). La conversación lo pregunta
+ *  antes de anunciar «Te los comparo.» o «Te lo muestro en el mapa.» (codigos-charla.ts › respuestaCodigo). Hasta 3 ids. Solo lee. */
+export async function avisosCargables(admin: SupabaseClient, ids: readonly string[]): Promise<Set<string>> {
+  const pedidos = Array.from(new Set(ids)).slice(0, 3);
+  if (!pedidos.length) return new Set();
+  const [{ data: ae }, { data: sp }] = await Promise.all([
+    admin.from("avisos_evaluados").select("aviso_id").in("aviso_id", pedidos),
+    admin.from("scraped_properties").select("id").in("id", pedidos).order("id").limit(3),
+  ]);
+  const ev = new Set(((ae ?? []) as Array<{ aviso_id: string }>).map((r) => String(r.aviso_id)));
+  return new Set(((sp ?? []) as Array<{ id: string }>).map((r) => String(r.id)).filter((id) => ev.has(id)));
 }
