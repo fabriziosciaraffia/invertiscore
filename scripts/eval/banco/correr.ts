@@ -28,6 +28,7 @@ import { capRate } from "../../../src/lib/asesoria/tres";
 import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
+import { sembrarDesdeFila } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/perfil-completo";
 import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
@@ -89,7 +90,16 @@ export function estadosPerfil(ctx: Ctx, cuenta: boolean): Array<{ clave: EstadoP
   const propuesto = decidir(perfil, { tipo: "dice", texto: "cuál me recomiendas?" }, ctx).estado;
   if (tres.mirando.tres.length < 2 || propuesto.preguntaAbierta?.tipo !== "propuesta") throw new Error("el perfil completo del banco no llegó a sus 3 o al depto propuesto");
   const cmp = { ...tres, cmpMapa: { ids: tres.mirando.tres.slice(0, 2), turno: tres.turno - 3, ultimo: null } } as EstadoConversacion;
-  return [{ clave: "perfil", e: perfil }, { clave: "tres", e: tres }, { clave: "propuesto", e: propuesto }, { clave: "cmp", e: cmp }];
+  const estados: Array<{ clave: EstadoPerfil; e: EstadoConversacion }> = [{ clave: "perfil", e: perfil }, { clave: "tres", e: tres }, { clave: "propuesto", e: propuesto }, { clave: "cmp", e: cmp }];
+  // El perfil guardado (tanda 5, punto 7 bis): como la ruta con sesión, sembrado de inv_perfiles una vez, y mirando Ñuñoa.
+  if (cuenta) {
+    let g = estadoInicial({ cuenta });
+    sembrarDesdeFila(g, { experiencia: "primera", renta_liquida_clp: 3_000_000, tipo_renta: "contrato", pie_uf: 1000, rango_edad: "hasta_39", otras_cuotas_clp: 0 });
+    g = decidir(g, { tipo: "empezar" }, ctx).estado;
+    g = decidir(g, { tipo: "dice", texto: "muéstrame en ñuñoa" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", lugar: "Ñuñoa" }) }).estado;
+    estados.push({ clave: "guardado", e: g });
+  }
+  return estados;
 }
 export const SIT_PERFIL = "El mapa con el perfil completo";
 function correrPerfil(c: CasoPerfil, ctx: Ctx): Resultado {
@@ -97,7 +107,7 @@ function correrPerfil(c: CasoPerfil, ctx: Ctx): Resultado {
   const graves: Falla[] = [];
   for (const cuenta of [true, false]) {
     for (const { clave, e } of estadosPerfil(ctx, cuenta)) {
-      if (c.en && !c.en.includes(clave)) continue;
+      if (c.en ? !c.en.includes(clave) : clave === "guardado") continue;
       let est = e;
       for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx);
       const ev: Evento = { tipo: "dice", texto: c.texto };

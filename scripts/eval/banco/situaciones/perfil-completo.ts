@@ -11,7 +11,10 @@
 import type { Caso } from "../caso";
 import { CASOS_MAPA_GUION } from "./mapa-guion";
 
-export type EstadoPerfil = "perfil" | "tres" | "propuesto" | "cmp";
+// · guardado (tanda 5, punto 7 bis): una cuenta con el perfil guardado (inv_perfiles: renta, pie, edad, deudas y experiencia) que abre el
+//   mapa y mira Ñuñoa. La conversación lo siembra (sembrarDesdeFila) sin financiamiento, preaprobación ni dónde: para el guion, faltan
+//   preguntas. Solo corre en los casos que lo piden (`en`), y solo con cuenta.
+export type EstadoPerfil = "perfil" | "tres" | "propuesto" | "cmp" | "guardado";
 export type CasoPerfil = Caso & { en?: EstadoPerfil[] };
 
 const PREGUNTA = (q: string) => ({ intencion: "pregunta" as const, pregunta: q });
@@ -66,4 +69,6 @@ export const CASOS_PERFIL: CasoPerfil[] = [
   { id: "PC-47", fuente: "simulados-t4", en: ["tres"], texto: "no po, te pregunte de los 3 cual tiene mejor cap rate neto y a cuanto arriendan cada uno. dame los 3 de una vez, no uno x uno", antes: [{ texto: "ya, pero esos rinden en bruto. de los 3 cual tiene mejor cap rate neto con tus supuestos? y a cuanto arriendan cada uno" }], lee: PREGUNTA("¿Cuál de los 3 tiene mejor cap rate neto y a cuánto arriendan?"), espera: { accion: ["modelo", "codigo"], no: [{ re: /¿De cuál te cuento\?/, por: "repite «¿De cuál te cuento?» después de que la persona pidió los 3" }] } },
   { id: "PC-48", fuente: "variante", variante_de: "PC-47", en: ["tres"], texto: "los tres po, a cuanto arrienda cada uno", antes: [{ texto: "¿y a cuánto se arriendan?" }], lee: PREGUNTA("¿A cuánto arrienda cada uno?"), espera: { accion: ["modelo", "codigo"], no: [{ re: /¿De cuál te cuento\?/, por: "repite «¿De cuál te cuento?»" }] } },
   { id: "PC-49", fuente: "variante", variante_de: "PC-47", en: ["tres"], texto: "te pregunté a cuánto se arrienda", antes: [{ texto: "a cuanto se arrienda?" }], lee: PREGUNTA("¿A cuánto se arriendan?"), espera: { accion: ["modelo", "codigo"], no: [{ re: /¿De cuál te cuento\?/, por: "repite «¿De cuál te cuento?» (la segunda vez)" }] }, nota: "sin «los tres» en la frase: solo la repetición" },
+  { id: "PC-50", fuente: "pedido-fabrizio", texto: "¿Que comuna me recomiendas?", lee: PREGUNTA("¿Qué comuna me recomiendas?"), en: ["guardado"], espera: { accion: "codigo", si: COMUNA_SI, no: COMUNA_NO, sinAccion: SIN_TARJETA }, nota: "tanda 5, punto 7 bis: en el preview, con el perfil guardado y tope, salió la versión sin perfil (la conversación no estaba marcada como terminada)" },
+  { id: "PC-51", fuente: "pedido-fabrizio", texto: "¿Que comuna me recomiendas?", antes: ["mi pie es UF 1.000"], lee: PREGUNTA("¿Qué comuna me recomiendas?"), en: ["guardado"], espera: { accion: "codigo", si: COMUNA_SI, no: COMUNA_NO, sinAccion: SIN_TARJETA }, nota: "tanda 5, punto 7 bis: el mismo perfil guardado, con el tope ya calculado (Franco ya dijo cuántos le alcanzan) y el guion sin marcar como terminado" },
 ];
