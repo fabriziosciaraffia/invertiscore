@@ -14,6 +14,7 @@
 // --tanda8 (11-dic-2026): solo lo nuevo de la tanda 8 — la situación «Comparación de dos zonas abierta» con el lector real en cada estado
 //   de cada caso (su lectura queda en lector.json para situaciones/zonas-lecturas.ts) y la duda del depto que nombra el veredicto (B3): tres
 //   preguntas que van al modelo, en un depto que dice Comprar y en uno que dice Ajustar; la respuesta no puede traer el nombre guardado.
+// --solo-lente --casos <regex> [--seco] (13-dic-2026): solo esos casos del lente; --seco sin lector y sin gastar.
 // --codigos (11-dic-2026, paso 3 del identificador): solo las tres frases del identificador que pidió Fabrizio, con el lector real en el
 //   mapa («m») y con sus 3 a la vista («t»). La ruta resuelve el código ANTES del lector (conversar/route.ts), así que la respuesta que
 //   sale es la del código; la lectura real se guarda para saber qué haría el lector si el código no se reconociera.
@@ -198,7 +199,11 @@ async function main() {
     const soloLente = process.argv.includes("--solo-lente");
     if (soloLente) {
       const ctxT = ctxTope();
-      for (const c of CASOS_LENTE) {
+      // --casos <regex> (13-dic-2026): solo los casos cuyo id calza (la tanda «el identificador y las comunas»: CZ-10..14, LA, LP, SG, SV).
+      // --seco: el mismo recorrido sin lector (ficha null) y sin gastar, para probar el script antes de la corrida pagada.
+      const filtro = arg("--casos") ? new RegExp(arg("--casos")!) : null;
+      const secoL = process.argv.includes("--seco");
+      for (const c of CASOS_LENTE.filter((x) => !filtro || filtro.test(x.id))) {
         for (const { clave, e } of estadosLente(ctxT)) {
           if (!c.en.includes(clave)) continue;
           let est = e;
@@ -208,7 +213,7 @@ async function main() {
             est = sa.estado; franco = sa.burbujas;
           }
           const ev: Evento = { tipo: "dice", texto: c.texto };
-          const l = await leerFrase({ cliente: envuelto(`lector:${c.id}:${clave}`, 1) as never, texto: c.texto, e: est, ctx: ctxT, ultimoFranco: franco });
+          const l = secoL ? { ficha: null, motivo: "seco" } : await leerFrase({ cliente: envuelto(`lector:${c.id}:${clave}`, 1) as never, texto: c.texto, e: est, ctx: ctxT, ultimoFranco: franco });
           const sl = turno(est, ev, ctxT, { ficha: l.ficha, colsServidor: (ids) => colsDeTres(ids, ctxT, est.tope?.plazo ?? 30) });
           const f = juzgarCaso(c, sl, { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: est.tope?.plazo ?? 30 });
           lecturas.push({ caso: c.id, situacion: SIT_LENTE, donde: clave, simulado: (c.leePor && clave in c.leePor ? c.leePor[clave] : c.lee)?.intencion ?? null, real: l.ficha?.intencion ?? null, motivo: l.motivo, pasaConReal: !f.length, fallasConReal: f.map((x) => `${x.cat}: ${x.detalle}`.slice(0, 160)), fichaReal: l.ficha, respuesta: sl.burbujas });
