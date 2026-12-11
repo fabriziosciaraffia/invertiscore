@@ -12,6 +12,8 @@ import type { EstadoConversacion, Evento } from "../../../src/lib/franco-convers
 import type { Ficha } from "../../../src/lib/franco-conversa/base/ficha";
 import { lineasComparacion, planComparar, quietoTrasComparar, respuestaComparar, type PlanCmp } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { codigosEnTexto } from "../../../src/lib/explorar/codigo";
+import { respuestaCodigo, type CodigoResuelto } from "../../../src/lib/franco-conversa/base/codigos-charla";
 
 export const AL_MODELO = "‹va al modelo›";
 
@@ -41,7 +43,7 @@ export interface SalidaTurno {
 const FICHA_BASE: Ficha = { intencion: "otra", datos: [], tipo_renta: null, compra: null, corrige: [], lugar: null, dormitorios: null, depto: null, eco: false, al_contado: false, pregunta: null };
 export const fichaDe = (p: Partial<Ficha>): Ficha => ({ ...FICHA_BASE, ...p });
 
-export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla?: Pantalla | null; ficha?: Ficha | null; colsServidor?: (ids: string[]) => DeptoCmpMapa[] } = {}): SalidaTurno {
+export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla?: Pantalla | null; ficha?: Ficha | null; colsServidor?: (ids: string[]) => DeptoCmpMapa[]; resolver?: (nums: number[]) => CodigoResuelto[]; codigos?: Readonly<Record<string, number>> } = {}): SalidaTurno {
   const pantalla = o.pantalla ?? null;
   const fin = (via: SalidaTurno["via"], partes: string[], plan: PlanCmp, r: RespuestaConversar, preguntaModelo: string | null): SalidaTurno => ({
     via, partes, plan, r, preguntaModelo, estado: r.estado,
@@ -54,6 +56,14 @@ export function turno(e: EstadoConversacion, ev: Evento, ctx: Ctx, o: { pantalla
   });
   const quieto = quietoTrasComparar(ev, e, ctx.puntoMuertoS);
   if (quieto) return fin("nada", [], null, quieto, null);
+  // Como la ruta: una frase con un código se resuelve por código, antes de comparar y del lector (el identificador, 11-dic-2026).
+  const pedidos = ev.tipo === "dice" && !ev.guiado ? codigosEnTexto(ev.texto) : [];
+  if (pedidos.length && o.resolver) {
+    const rc = respuestaCodigo(ev, e, o.resolver(pedidos), { puntoMuertoS: ctx.puntoMuertoS });
+    if (rc) return fin("codigo", ["codigo"], null, rc, null);
+  }
+  // Y los códigos de sus 3 van en el contexto de decidir.
+  if (o.codigos && e.mirando.tres.length) ctx = { ...ctx, codigos: o.codigos };
   const aLaVista = e.mirando.tres.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => ({ id: c.id, precioUF: c.precioUF }));
   const plan = planComparar(ev, e, pantalla?.ids ?? null, aLaVista);
   if (plan) {

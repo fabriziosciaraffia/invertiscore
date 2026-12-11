@@ -21,6 +21,9 @@ import { esSugerencia } from "@/lib/franco-conversa/base/sugerencias";
 import { waitUntil } from "@vercel/functions";
 import { huellaPerfil, perfilDeConversacion, sembrarDesdeFila } from "@/lib/franco-conversa/base/perfil-guardado";
 import { lineasComparacion, planComparar, quietoTrasComparar, respuestaComparar } from "@/lib/franco-conversa/base/comparar-mapa-charla";
+import { codigosEnTexto } from "@/lib/explorar/codigo";
+import { codigosDeAvisos, resolverCodigos } from "@/lib/explorar/codigo-servidor";
+import { respuestaCodigo } from "@/lib/franco-conversa/base/codigos-charla";
 import { columnasDelServidor, pantallaCmpValida } from "@/lib/franco-conversa/comparar-mapa-servidor";
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
@@ -284,6 +287,17 @@ export async function POST(request: Request) {
   // Cuarta prueba, punto 2: mientras lo último del hilo es la comparación o una respuesta sobre ella, el reloj quieto no trae el guion.
   const quietoCmp = quietoTrasComparar(ev, estado, ctx.puntoMuertoS);
   if (quietoCmp) return listo(quietoCmp);
+  // EL IDENTIFICADOR (F-48213, 11-dic-2026): una frase con un código se resuelve por código, antes de comparar y del lector («¿y el
+  // F-48213?», «compara el F-48213 con el F-51907»). Si la lectura falla, sigue el camino de siempre.
+  const pedidos = ev.tipo === "dice" && !ev.guiado ? codigosEnTexto(ev.texto) : [];
+  if (pedidos.length) {
+    try {
+      const rc = respuestaCodigo(ev, estado, await resolverCodigos(admin, pedidos), { puntoMuertoS: ctx.puntoMuertoS });
+      if (rc) return listo(rc);
+    } catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "codigo", userId: user?.id ?? null }); }
+  }
+  // Los códigos de sus 3, para nombrarlos con el suyo («el 1, el de La Moneda (F-48213)»). Sin ellos, como siempre.
+  if (estado.mirando.tres.length) ctx = { ...ctx, codigos: await codigosDeAvisos(admin, estado.mirando.tres).catch(() => ({})) };
   // Sus 3 con su precio: «el de UF 1.589» habla de uno de ellos si no está en la comparación (agregado a la cuarta prueba, punto 8).
   const aLaVista = estado.mirando.tres.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => ({ id: c.id, precioUF: c.precioUF }));
   const planC = planComparar(ev, estado, pantalla?.ids ?? null, aLaVista);

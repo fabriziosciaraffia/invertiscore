@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { capRatePct } from "@/lib/explorar/explorar";
 import { nombresComparar, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { lugaresDeAvisos } from "@/lib/explorar/lugar-servidor";
+import { codigosDeAvisos } from "@/lib/explorar/codigo-servidor";
 import { COLUMNA_FLUJO_PLAZO, plazoDelPerfil } from "@/lib/explorar/flujo-plazo-servidor";
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { claveComboPortal } from "@/lib/explorar/portal-servidor";
@@ -56,13 +57,15 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
     admin.from("scraped_properties").select("id, comuna, dormitorios, banos, superficie_m2").in("id", p.ids).order("id").limit(3),
     lugaresDeAvisos(admin, p.ids).catch(() => ({} as Record<string, string | null>)),
   ]);
+  // El código de cada uno (el identificador, 11-dic-2026): la columna dice «La Moneda · F-48213». Sin él, el nombre de siempre.
+  const codigos = await codigosDeAvisos(admin, p.ids).catch(() => ({} as Record<string, number>));
   reportarFalloQuery(e1, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "evaluados", userId: o.userId });
   reportarFalloQuery(e2, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "avisos", userId: o.userId });
   const ev = new Map(((ae ?? []) as unknown as Array<Record<string, unknown>>).map((r) => [String(r.aviso_id), r]));
   const av = new Map(((sp ?? []) as Array<Record<string, unknown>>).map((r) => [String(r.id), r]));
   if (!p.ids.every((id) => ev.has(id) && av.has(id))) return null;
   const num = (v: unknown) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
-  const nombres = nombresComparar(p.ids.map((id) => ({ avisoId: id, lugar: lugares[id] ?? null, comuna: String(av.get(id)!.comuna ?? ""), precioUF: Math.round(Number(ev.get(id)!.precio_uf)) })));
+  const nombres = nombresComparar(p.ids.map((id) => ({ avisoId: id, lugar: lugares[id] ?? null, comuna: String(av.get(id)!.comuna ?? ""), precioUF: Math.round(Number(ev.get(id)!.precio_uf)), codigo: codigos[id] ?? null })));
   const cols = p.ids.map((id): DeptoCmpMapa => {
     const e = ev.get(id)!;
     const precioUF = Math.round(Number(e.precio_uf));

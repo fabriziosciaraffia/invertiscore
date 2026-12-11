@@ -17,6 +17,7 @@
 //      arriendo), nunca más; si eso no lo explica, lo dice y ofrece el informe.
 // Lo fija el tier FRANCO-BASE §31.
 // ─────────────────────────────────────────────────────────────────────────────
+import { nombreEnProsa } from "../../explorar/codigo";
 import { arriendoDicho, COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, quienGana, type DeptoCmpMapa } from "../../explorar/comparar-mapa";
 import { etiquetaVeredicto } from "../../veredicto-etiqueta";
 import { frasesDe, MAX_FRASES, type MensajeFranco, type RespuestaConversar } from "./conversar";
@@ -54,8 +55,8 @@ export const CMP_CHARLA_COPY = {
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const VEREDICTO: Record<DeptoCmpMapa["clase"], string> = { comprar: etiquetaVeredicto("COMPRAR"), ajustar: etiquetaVeredicto("AJUSTA SUPUESTOS"), no: "No conviene" };
-const el = (d: DeptoCmpMapa) => `el de ${d.nombre}`;
-const El = (d: DeptoCmpMapa) => `El de ${d.nombre}`;
+const el = (d: DeptoCmpMapa) => `el de ${nombreEnProsa(d.nombre)}`;
+const El = (d: DeptoCmpMapa) => `El de ${nombreEnProsa(d.nombre)}`;
 
 // ── C · «QUIERO COMPARAR» ────────────────────────────────────────────────────
 /** ¿Pide comparar deptos? «Quiero comparar deptos», «compara los tres», «¿puedo comparar dos?». */
@@ -97,7 +98,7 @@ function mejor(vals: Array<number | null>, menor = false): number {
 export function lineasComparacion(cols: readonly DeptoCmpMapa[], o: { str: boolean; pie: number; plazo: number }): string {
   const que = o.str ? "ingreso estimado al mes (renta corta)" : "arriendo estimado al mes";
   const fila = (d: DeptoCmpMapa) => [
-    `- El de ${d.nombre}: UF ${miles(d.precioUF)}`,
+    `- El de ${nombreEnProsa(d.nombre)}: UF ${miles(d.precioUF)}`,
     d.dormitorios != null ? tipologia(d) : null,
     d.m2 ? `${miles(d.m2)} m²` : null,
     d.arriendo != null ? `${que} ${miles(arriendoDicho(d.arriendo))}` : null,
@@ -109,7 +110,7 @@ export function lineasComparacion(cols: readonly DeptoCmpMapa[], o: { str: boole
   // El que pide más al mes (tanda 3, 10-dic-2026, punto B): con una pregunta de riesgo, el modelo lo nombra además de lo general. Solo si
   // alguno pone plata y no empatan.
   const peor = mejor(cols.map((d) => d.flujo), true);
-  const pide = peor >= 0 && (cols[peor].flujo ?? 0) < 0 ? `El que pide más al mes: el de ${cols[peor].nombre} (pone ${miles(-(cols[peor].flujo ?? 0))} al mes).` : null;
+  const pide = peor >= 0 && (cols[peor].flujo ?? 0) < 0 ? `El que pide más al mes: el de ${nombreEnProsa(cols[peor].nombre)} (pone ${miles(-(cols[peor].flujo ?? 0))} al mes).` : null;
   return [`Está comparando ${cols.length} deptos, con pie ${o.pie} % a ${o.plazo} años:`, ...cols.map(fila), ...(pide ? [pide] : [])].join("\n");
 }
 
@@ -144,7 +145,7 @@ export function ganadorDe(frase: string, cols: readonly DeptoCmpMapa[]): string 
   const f = frase.toLowerCase();
   let mejorI = Infinity, id: string | null = null;
   for (const c of cols) {
-    const i = f.indexOf(`el de ${c.nombre.toLowerCase()}`);
+    const i = f.indexOf(`el de ${nombreEnProsa(c.nombre).toLowerCase()}`);
     if (i >= 0 && i < mejorI) { mejorI = i; id = c.avisoId; }
   }
   return id;
@@ -195,7 +196,7 @@ export function preguntaCmp(texto: string): PreguntaCmp | null {
   return null;
 }
 /** El nombre del depto sin «Metro»/«Estación», sin tildes: «irarrazaval», «nuble», «santa isabel». */
-const nucleo = (nombre: string) => normal(nombre).replace(/^(metro|estacion|cerca de(l metro)?)\s+/, "").trim();
+const nucleo = (nombre: string) => normal(nombre.replace(/ · F-\d{5,6}$/, "")).replace(/^(metro|estacion|cerca de(l metro)?)\s+/, "").trim();
 /** El depto que la frase nombra por su nombre («el de irarrázaval», «el de ñuble»): el índice entre `nombres`, o -1. */
 export function nombradoPorNombre(texto: string, nombres: readonly string[]): number {
   const t = ` ${normal(texto).replace(/[¿?¡!.,]/g, " ").replace(/\s+/g, " ")} `;
@@ -314,7 +315,7 @@ export function responderCmp(q: PreguntaCmp, cols: readonly DeptoCmpMapa[], ulti
   if (q.startsWith("por_")) return { ...porQueCmp(q as PorQue, cols, ref, str, precio != null), ultimo: ref?.avisoId ?? ultimo };
   // Una pregunta de «cuál» con un depto nombrado («cuánto se arrienda el de Ñuble») habla de ese depto.
   if (ref && q !== "conviene") return { texto: describir(ref, str), ultimo: ref.avisoId };
-  const faltan = (sin: DeptoCmpMapa[], que: string) => (sin.length ? ` Del de ${sin.map((d) => d.nombre).join(" y del de ")} no tengo ${que}.` : "");
+  const faltan = (sin: DeptoCmpMapa[], que: string) => (sin.length ? ` Del de ${sin.map((d) => nombreEnProsa(d.nombre)).join(" y del de ")} no tengo ${que}.` : "");
   const que = `el ${str ? "ingreso" : "arriendo"} estimado`;
   switch (q) {
     case "barato": case "caro": {

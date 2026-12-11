@@ -11,13 +11,15 @@
 // Universo: universo.ts › universoTope (seis deptos cerca de La Moneda) con los códigos de abajo. Estados, con cuenta:
 //   · m: el mapa en La Moneda;   · t: lo mismo con sus 3 a la vista (tres deptos de La Moneda);
 //   · c: la comparación de los dos primeros abierta en la pantalla.
-// Los casos entran EN ROJO (11-dic-2026): el código todavía no existe en el producto (paso 3, con el SQL aplicado).
+// Los casos entraron EN ROJO (11-dic-2026) y pasan desde el paso 3 (el código en las pantallas y en lo que dice Franco, 11-dic-2026).
+// ID-12 e ID-13: un depto sin código se muestra igual, con el nombre de hoy.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Caso } from "../caso";
 
 export type EstadoCodigos = "m" | "t" | "c";
 /** `comparo`: lo que se juzga es la tabla que sale al abrir la comparación de los dos primeros (el evento de la pantalla), no la frase. */
-export type CasoCodigos = Caso & { en: EstadoCodigos[]; comparo?: boolean };
+/** `sinCodigo`: deptos que todavía no tienen código (la noche los sumó y el cron codigos-deptos no los numeró): se muestran sin él. */
+export type CasoCodigos = Caso & { en: EstadoCodigos[]; comparo?: boolean; sinCodigo?: string[] };
 
 /** Los códigos del banco: los deptos de La Moneda (universoTope › lm-*), uno absorbido y uno de un depto ya no publicado. */
 export const CODIGOS_BANCO: Record<string, number> = { "lm-1": 48213, "lm-2": 51907, "lm-3": 30562, "lm-4": 77140, "lm-5": 62019, "lm-6": 15378 };
@@ -46,5 +48,8 @@ export const CASOS_CODIGOS: CasoCodigos[] = [
   { id: "ID-09", fuente: N, texto: "¿y el F-61234?", en: ["m"], espera: { accion: "codigo", si: [{ re: /El F-61234 \(La Moneda\) ya no está publicado\./, por: "un depto despublicado no dice que ya no está publicado" }], no: [SIN_PALABRA] }, nota: "depto que ya no está publicado" },
   { id: "ID-10", fuente: N, texto: "compara el F-48213 con el F-61234", en: ["m"], espera: { accion: "codigo", si: [{ re: /El F-61234 \(La Moneda\) ya no está publicado\./, por: "comparar con uno despublicado no lo dice" }], no: [SIN_PALABRA, { re: /^Te los comparo/, por: "abre una comparación con un depto que ya no está publicado" }] }, nota: "comparar con uno que ya no está" },
   // Sin la F no es un código.
+  // Un depto sin código todavía (los avisos nuevos de cada noche hasta que corre el cron): se muestra igual, con el nombre de hoy.
+  { id: "ID-12", fuente: N, texto: "(abre la comparación del 1 y el 2; el 2 sin código)", comparo: true, en: ["t"], sinCodigo: ["lm-2"], espera: { accion: "codigo", bloque: "comparacion_mapa", idsTabla: ["lm-1", "lm-2"], columnasCon: [/^La Moneda · F-48213$/, /^La Moneda, UF 1\.450$/], no: [SIN_PALABRA] }, nota: "el que no tiene código se distingue por su precio, como antes" },
+  { id: "ID-13", fuente: N, texto: "¿cuál es el más barato?", en: ["t"], sinCodigo: ["lm-1"], espera: { accion: "codigo", si: [{ re: /De tus 3, el más barato es el 1, en Santiago/, por: "sin código no lo nombra como siempre" }], no: [SIN_PALABRA, { re: /F-\d/, por: "inventa un código para un depto que no tiene" }] }, nota: "en sus 3, el más barato sin código" },
   { id: "ID-11", fuente: N, texto: "tengo 48213 de pie", en: ["m"], espera: { accion: "cualquiera", no: [{ re: /F-48213/, por: "toma un número sin la F como código" }] }, nota: "un número sin F puede ser un monto" },
 ];

@@ -19,6 +19,7 @@
 import type { Candidato } from "@/lib/asesoria/aporte";
 import { capRate, elegirTres, RINDE_MAX_TRES_POR_DEFECTO, type PorQue } from "@/lib/asesoria/tres";
 import { metroCercano } from "@/lib/explorar/lugar";
+import { esCodigo, textoCodigo } from "@/lib/explorar/codigo";
 import { cuota, piePctDe, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
 import { rangoCoherente, type Comando, type FiltroZona } from "./comandos";
 import { clasificar, type Clasificacion, type CriterioTres, type TemaDepto } from "./clasificar";
@@ -47,7 +48,10 @@ export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: numb
   trasDuda?: boolean;
   /** Lo que rinde cada comuna, ya calculado (tanda 5, punto 7). Sin él se calcula sobre `universo` (en la ruta es el universo del día, el
    *  mismo que recibe la duda); el banco pasa cifras de muestra porque su universo tiene dos comunas con mediana. */
-  rinde?: Pick<RindeComunas, "porComuna"> }
+  rinde?: Pick<RindeComunas, "porComuna">;
+  /** EL IDENTIFICADOR (F-48213, 11-dic-2026): el código de los deptos que la persona tiene a la vista (sus 3), que la ruta lee antes de
+   *  decidir (explorar/codigo-servidor.ts). Sin él, o sin el de un depto, Franco lo nombra como siempre. */
+  codigos?: Readonly<Record<string, number>> }
 export interface Decision {
   partes: Parte[];
   opciones: Opcion[];
@@ -346,6 +350,12 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
 const susTres = (e: EstadoConversacion, ctx: Ctx): Candidato[] => e.mirando.tres.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is Candidato => !!c);
 /** CÓMO SE NOMBRA UNO DE SUS 3 (segunda pasada de Fabrizio, 05-dic-2026, regla 4; antes, «el de Manquehue» si el metro no se repetía): por
  *  su número, que es lo que la persona ve en la tarjeta. Con una sola tarjeta, por lo que lo distingue (`nombreDistinto`). */
+/** Un depto con su código, como lo dice Franco: «el de La Moneda (F-48213)» (el metro a menos de 1 km, o la comuna). null sin código. */
+export function nombreConCodigo(c: Pick<Candidato, "id" | "lat" | "lng" | "comuna">, ctx: Pick<Ctx, "codigos">): string | null {
+  const n = ctx.codigos?.[c.id];
+  if (!esCodigo(n)) return null;
+  return `el de ${metroCercano(c.lat, c.lng)?.nombre ?? c.comuna} (${textoCodigo(n)})`;
+}
 export function refTres(cs: readonly Candidato[], id: string, lugar: Lugar | null = null): string {
   const i = cs.findIndex((c) => c.id === id);
   if (i < 0) return "ese depto";
@@ -1168,7 +1178,7 @@ function hablarDeTres(e: EstadoConversacion, b: B, ctx: Ctx, s: { n: number } | 
   const visible = e.cuenta;
   b.acciones.push({ tipo: "activo", id: c.id });
   b.di("tres_detalle", {
-    lead, ref: "n" in s ? `el ${s.n}` : refTres(cs, c.id, e.mirando.lugar), donde: dondeQueda(c, e.mirando.lugar, `${lead ?? ""} ${"n" in s ? "" : refTres(cs, c.id, e.mirando.lugar)}`),
+    lead, ref: "n" in s ? `el ${s.n}` : refTres(cs, c.id, e.mirando.lugar), conCodigo: nombreConCodigo(c, ctx), donde: dondeQueda(c, e.mirando.lugar, `${lead ?? ""} ${"n" in s ? "" : refTres(cs, c.id, e.mirando.lugar)}`),
     tipologia: PLANTILLA_TIPO(c.dormitorios), m2: c.m2, precio: c.precioUF,
     arriendo: visible ? c.arriendo : null, flujo: visible ? c.flujo[plazo] ?? null : null, razon: sinRazon ? null : razonDada ?? razonTres(e, ctx, cs, c), cmp: cmpDada,
   });

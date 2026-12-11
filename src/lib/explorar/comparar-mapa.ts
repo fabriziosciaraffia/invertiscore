@@ -20,6 +20,8 @@
 // por zona (decisión 5). Nunca renta corta contra renta larga: al cambiar la modalidad, la selección se vacía.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { conCodigo, esCodigo, nombreEnProsa } from "./codigo";
+
 /** Lo que una columna necesita de un depto del mapa. */
 /** EL ARRIENDO COMO SE DICE (tanda 3, punto D, 10-dic-2026): a miles, en la tarjeta de la comparación y en el chat (sus 3 y la
  *  comparación), una sola regla. La base ya lo guarda a miles en casi todos los avisos (98 % de una muestra de 2.000); el resto se
@@ -84,8 +86,9 @@ export const COMPARAR_MAPA_COPY = {
 
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
-const el = (d: DeptoCmpMapa) => `el de ${d.nombre}`;
-const El = (d: DeptoCmpMapa) => `El de ${d.nombre}`;
+// Con código, la columna dice «La Moneda · F-48213» y la frase «el de La Moneda (F-48213)» (lib/explorar/codigo.ts).
+const el = (d: DeptoCmpMapa) => `el de ${nombreEnProsa(d.nombre)}`;
+const El = (d: DeptoCmpMapa) => `El de ${nombreEnProsa(d.nombre)}`;
 const RANGO: Record<DeptoCmpMapa["clase"], number> = { comprar: 0, ajustar: 1, no: 2 };
 
 /** «te sobran $99.047 al mes contra $5.392», con el verbo de cada signo. */
@@ -179,16 +182,20 @@ function condiciones(ds: readonly DeptoCmpMapa[]): string {
  *  dos ya marcados, «Comparando con el de Los Leones y el de Ñuble». */
 export function franjaComparando(ds: ReadonlyArray<{ nombre: string; precioUF: number }>): string {
   // Con uno, el precio (lámina 14c), salvo que el nombre ya lo traiga (dos del mismo lugar se distinguen por él).
-  if (ds.length === 1) return COMPARAR_MAPA_COPY.franjaCon(/, UF /.test(ds[0].nombre) ? `el de ${ds[0].nombre}` : `el de ${ds[0].nombre}, UF ${miles(ds[0].precioUF)}`);
-  return COMPARAR_MAPA_COPY.franjaCon(ds.map((d) => `el de ${d.nombre}`).join(" y "));
+  // Con el código al lado, el código lo distingue y no hace falta el precio.
+  if (ds.length === 1) return COMPARAR_MAPA_COPY.franjaCon(/, UF | · F-\d/.test(ds[0].nombre) ? `el de ${nombreEnProsa(ds[0].nombre)}` : `el de ${ds[0].nombre}, UF ${miles(ds[0].precioUF)}`);
+  return COMPARAR_MAPA_COPY.franjaCon(ds.map((d) => `el de ${nombreEnProsa(d.nombre)}`).join(" y "));
 }
 
-/** El nombre de un depto en la comparación: el metro sin «Metro», el lugar, o la comuna; dos iguales se distinguen con la tipología. */
-export function nombresComparar(ds: ReadonlyArray<{ avisoId: string; lugar: string | null; comuna: string; tipologia?: string | null; precioUF: number }>): Record<string, string> {
+/** El nombre de un depto en la comparación: el metro sin «Metro», el lugar, o la comuna, y su código al lado («La Moneda · F-48213»;
+ *  el identificador, 11-dic-2026). El código los distingue: dos del mismo lugar ya no se desempatan con el precio. Uno sin código (la
+ *  noche lo sumó y todavía no tiene) sigue como antes: si se repite el nombre, con su precio («La Moneda, UF 1.450»). */
+export function nombresComparar(ds: ReadonlyArray<{ avisoId: string; lugar: string | null; comuna: string; tipologia?: string | null; precioUF: number; codigo?: number | null }>): Record<string, string> {
   const base = Object.fromEntries(ds.map((d) => [d.avisoId, (d.lugar ?? "").replace(/^Metro /i, "").trim() || d.comuna]));
   const out: Record<string, string> = {};
   for (const d of ds) {
     const n = base[d.avisoId];
+    if (esCodigo(d.codigo)) { out[d.avisoId] = conCodigo(n, d.codigo); continue; }
     const repetido = ds.some((x) => x.avisoId !== d.avisoId && base[x.avisoId] === n);
     out[d.avisoId] = repetido ? `${n}, UF ${miles(d.precioUF)}` : n;
   }

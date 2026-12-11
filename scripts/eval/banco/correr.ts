@@ -33,7 +33,9 @@ import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/
 import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/perfil-lente";
 import { ctxTope, ctxZonas } from "./universo";
 import { CASOS_ZONAS, type CasoZonas, type EstadoZonas } from "./situaciones/zonas";
-import { CASOS_CODIGOS, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
+import { CASOS_CODIGOS, CODIGOS_BANCO, CODIGOS_FUERA, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
+import type { CodigoResuelto } from "../../../src/lib/franco-conversa/base/codigos-charla";
+import { metroCercano } from "../../../src/lib/explorar/lugar";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
@@ -171,33 +173,57 @@ function correrZonas(c: CasoZonas, ctx: Ctx): Resultado {
 export const SIT_CODIGOS = "El identificador de deptos";
 /** Los tres estados (situaciones/codigos.ts), con cuenta y sobre universoTope: el mapa en La Moneda, sus 3 a la vista (tres deptos de La
  *  Moneda) y la comparación de los dos primeros abierta en la pantalla. */
-export function estadosCodigos(ctx: Ctx): Array<{ clave: EstadoCodigos; e: EstadoConversacion; pantalla?: Pantalla }> {
+export function estadosCodigos(ctx: Ctx, sin: readonly string[] = []): Array<{ clave: EstadoCodigos; e: EstadoConversacion; pantalla?: Pantalla }> {
   const m = decidir(estadoInicial({ cuenta: true }), { tipo: "dice", texto: "muéstrame en metro La Moneda" }, { ...ctx, ficha: fichaDe({ intencion: "pide_ver", lugar: "La Moneda" }) }).estado;
   const t = { ...m, mirando: { ...m.mirando, tres: ["lm-1", "lm-2", "lm-3"] } } as EstadoConversacion;
   const ids = ["lm-1", "lm-2"];
-  const pantalla: Pantalla = { ids, cols: colsCodigos(ids, ctx), str: false, pie: 20, plazo: 30 };
+  const pantalla: Pantalla = { ids, cols: colsCodigos(ids, ctx, sin), str: false, pie: 20, plazo: 30 };
   const c = turno(t, { tipo: "comparo" }, ctx, { pantalla }).estado;
   return [{ clave: "m", e: m }, { clave: "t", e: t, pantalla }, { clave: "c", e: c, pantalla }];
 }
-/** Las columnas con el nombre que les pone el servidor (comparar-mapa-servidor.ts › nombresComparar, con el metro de cada depto), no el
- *  id que usan las otras situaciones: acá el nombre es lo que se juzga. */
-function colsCodigos(ids: readonly string[], ctx: Ctx): DeptoCmpMapa[] {
+/** Los códigos de muestra, sin los de `sin` (un depto que todavía no tiene: la noche lo sumó y el cron no lo numeró). */
+function codigosBanco(sin: readonly string[]): Record<string, number> {
+  return Object.fromEntries(Object.entries(CODIGOS_BANCO).filter(([id]) => !sin.includes(id)));
+}
+/** Las columnas con el nombre que les pone el servidor (comparar-mapa-servidor.ts › nombresComparar, con el metro y el código de cada
+ *  depto), no el id que usan las otras situaciones: acá el nombre es lo que se juzga. */
+function colsCodigos(ids: readonly string[], ctx: Ctx, sin: readonly string[] = []): DeptoCmpMapa[] {
+  const cods = codigosBanco(sin);
   const cols = colsDeTres(ids, ctx, 30);
-  const nombres = nombresComparar(cols.map((x) => ({ avisoId: x.avisoId, lugar: x.avisoId.startsWith("lm-") ? "Metro La Moneda" : null, comuna: ctx.universo.find((u) => u.id === x.avisoId)?.comuna ?? "", precioUF: x.precioUF })));
+  const nombres = nombresComparar(cols.map((x) => ({ avisoId: x.avisoId, lugar: x.avisoId.startsWith("lm-") ? "Metro La Moneda" : null, comuna: ctx.universo.find((u) => u.id === x.avisoId)?.comuna ?? "", precioUF: x.precioUF, codigo: cods[x.avisoId] ?? null })));
   return cols.map((x) => ({ ...x, nombre: nombres[x.avisoId] }));
+}
+/** Lo que el servidor resolvería con aviso_de_codigo (explorar/codigo-servidor.ts › resolverCodigos), sobre los códigos de muestra. */
+function resolverBanco(ctx: Ctx, sin: readonly string[] = []): (nums: number[]) => CodigoResuelto[] {
+  const cods = codigosBanco(sin);
+  const porCodigo = new Map(Object.entries(cods).map(([id, n]) => [n, id]));
+  const existe = (pedido: number, codigo: number, fusionadoDe: number | null): CodigoResuelto | null => {
+    const id = porCodigo.get(codigo);
+    const c = id ? ctx.universo.find((u) => u.id === id) : null;
+    if (!id || !c) return null;
+    return { pedido, tipo: "existe", codigo, avisoId: id, lugar: metroCercano(c.lat, c.lng)?.nombre ?? c.comuna, precioUF: c.precioUF, fusionadoDe };
+  };
+  return (nums) => nums.map((n): CodigoResuelto => {
+    const a = CODIGOS_FUERA.absorbidos[n];
+    if (a != null) return existe(n, a, n) ?? { pedido: n, tipo: "no_existe" };
+    const np = CODIGOS_FUERA.noPublicados[n];
+    if (np) return { pedido: n, tipo: "no_publicado", codigo: n, lugar: np.lugar };
+    return existe(n, n, null) ?? { pedido: n, tipo: "no_existe" };
+  });
 }
 function correrCodigos(c: CasoCodigos, ctx: Ctx): Resultado {
   const corridas: Corrida[] = [];
   const graves: Falla[] = [];
-  for (const { clave, e, pantalla } of estadosCodigos(ctx)) {
+  const sin = c.sinCodigo ?? [];
+  for (const { clave, e, pantalla } of estadosCodigos(ctx, sin)) {
     if (!c.en.includes(clave)) continue;
     let est = e;
     for (const a of c.antes ?? []) est = turnoAntes(est, a, ctx, clave === "c" ? pantalla : undefined);
     const ev: Evento = c.comparo ? { tipo: "comparo" } : { tipo: "dice", texto: c.texto };
     // La pantalla tiene la comparación abierta solo en «c» (o en el evento que la abre); en «t» sus cifras solo sirven para abrirla.
-    const o = { pantalla: clave === "c" || c.comparo ? pantalla ?? null : null, colsServidor: (ids: string[]) => colsCodigos(ids, ctx) };
+    const o = { pantalla: clave === "c" || c.comparo ? pantalla ?? null : null, colsServidor: (ids: string[]) => colsCodigos(ids, ctx, sin), resolver: resolverBanco(ctx, sin), codigos: codigosBanco(sin) };
     const s = turno(est, ev, ctx, { ...o, ficha: c.lee ? fichaDe(c.lee) : null });
-    const j = { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: 30, cols: pantalla?.cols, colsTres: clave === "t" ? colsCodigos(est.mirando.tres, ctx) : undefined };
+    const j = { enGuion: false, opcionesGuion: [], cuenta: true, antes: est, plazo: 30, cols: pantalla?.cols, colsTres: clave === "t" ? colsCodigos(est.mirando.tres, ctx, sin) : undefined };
     corridas.push({ donde: clave, salida: s, fallas: juzgar(c, s, j) });
     const s0 = turno(est, ev, ctx, { ...o, ficha: null });
     graves.push(...juzgar(c, s0, j).filter((f) => (GRAVES as readonly string[]).includes(f.cat)).map((f) => ({ ...f, detalle: `${clave}: ${f.detalle}` })));
