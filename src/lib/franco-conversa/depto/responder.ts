@@ -27,7 +27,7 @@ import { fraseOferta, OFERTAR_COPY } from "./ofertar";
 import { CMP_COPY, nombraOtro, nombreDelDepto, pideJuicio, pideVerParecidos, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp, type TarjetaParecido } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
-import { preguntaPorQue } from "./nombre-veredicto";
+import { preguntaPorQue, veredictoEnPregunta } from "./nombre-veredicto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
 import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras, frSupuesto, supuestoNombrado } from "./explicar";
 import { fraseRetomarDepto, type RecuerdoDepto } from "@/lib/franco-conversa/memoria/recuerdo";
@@ -265,11 +265,12 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       // «¿Por qué dice comprar?» en un informe que dice otra cosa (tanda 4, B): primero lo que dice, y después el porqué.
       const tq = ` ${normal(textoTema ?? "")} `;
       const nombra = /\bbuscar otr[oa]\b/.test(tq) ? "BUSCAR OTRA" : /\bajust/.test(tq) ? "AJUSTA SUPUESTOS" : /\bcomprar\b/.test(tq) ? "COMPRAR" : null;
-      const corrige = nombra && nombra !== d.veredicto ? `No dice ${nombra}: dice ${d.veredicto}. ` : "";
+      // EL NOMBRE DE LA PANTALLA (tanda 7, punto 7: «Dice AJUSTA SUPUESTOS»): comprar, ajustar o buscar otro, nunca el valor guardado.
+      const corrige = nombra && nombra !== d.veredicto ? `No dice ${veredictoEnPregunta(nombra)}: dice ${veredictoEnPregunta(d.veredicto)}. ` : "";
       const fp = frPorque(d);
       if (fp) return { texto: `${corrige}${fp}`, enlaces: [] };
       const nota = d.score != null ? ` con ${d.score} de 100` : "";
-      return { texto: `Dice ${d.veredicto}${nota}.`, enlaces: [] };
+      return { texto: `Dice ${veredictoEnPregunta(d.veredicto)}${nota}.`, enlaces: [] };
     }
     case "lo_que_ve":
       // Franco no nombra la fuente ni entrega la publicación (archivo aprobado › «Reglas»): dice lo que ve, o que todavía no lo revisa.

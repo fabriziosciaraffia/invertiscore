@@ -9,6 +9,7 @@
 // ya calcula. Invertir con Franco no lo nombra el modelo: lo ofrece el código, una vez por depto. Puro.
 // ─────────────────────────────────────────────────────────────────────────────
 import { frSupuesto } from "./explicar";
+import { veredictoEnPregunta } from "./nombre-veredicto";
 import { controlesDuda, MAX_PALABRAS_DUDA } from "@/lib/franco-conversa/base/prompt-duda";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { exigirVerificado, type DeptoVerificado } from "./verificado";
@@ -83,7 +84,8 @@ function bloqueDepto(rotulo: string, d: DeptoVerificado, s: SensibilidadDepto | 
   // A3 (parte 4): el precio es el de las cifras; si el publicado de hoy es otro, también.
   const pub = d.publicadoUF != null && d.precioUF != null && Math.round(d.publicadoUF) !== Math.round(d.precioUF) ? `; hoy se publica en UF ${miles(Math.round(d.publicadoUF))}` : "";
   l.push(`${rotulo}: ${d.lugar}${d.precioUF != null ? `, con precio UF ${miles(Math.round(d.precioUF))} (el de las cifras)${pub}` : ""}.`);
-  if (d.veredicto) l.push(`- Veredicto del informe: ${d.veredicto}${d.score != null ? `, ${d.score} de 100` : ""}.`);
+  // El nombre que muestra la pantalla (tanda 7, punto 7): el modelo lo repite tal cual, así que nunca recibe el valor guardado.
+  if (d.veredicto) l.push(`- Veredicto del informe, como lo muestra la pantalla: «${veredictoEnPregunta(d.veredicto)}»${d.score != null ? `, ${d.score} de 100` : ""}.`);
   if (c.arriendo) l.push(`- Se arrienda en ${c.arriendo} al mes (estimado con deptos parecidos de la zona).`);
   if (c.dividendo) l.push(`- Dividendo: ${c.dividendo} al mes.`);
   if (c.gastos) l.push(`- Gastos del mes, además del dividendo: ${c.gastos.total} (${c.gastos.filas.map((f) => `${f.k} ${f.v}`).join(", ")}).`);

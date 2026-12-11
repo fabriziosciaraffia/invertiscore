@@ -12,13 +12,14 @@
 import { normal } from "@/lib/franco-conversa/base/zona";
 import { pesosInforme, type DeptoAbierto } from "./depto-abierto";
 import { nombreDe } from "./comparar";
+import { veredictoEnPregunta } from "./nombre-veredicto";
 
 const plano = (texto: string) => ` ${normal(texto).replace(/[¿?¡!.,;:]/g, " ").replace(/\s+/g, " ")} `;
 const pctTxt = (r: string | null | undefined) => (r ? r.replace(/\s?%$/, " %") : null);
 
 export const DUDA_COPY = {
   /** A1: la primera frase es el veredicto. */
-  veredicto: (v: string, score: number | null) => `El informe dice ${v}${score != null ? `, con ${score} de 100` : ""}.`,
+  veredicto: (v: string, score: number | null) => `El informe dice ${veredictoEnPregunta(v)}${score != null ? `, con ${score} de 100` : ""}.`,
   pesos: (a: string | null, c: string | null) => (a && c ? `A favor pesa ${a}; en contra, ${c}.` : a ? `Lo que más pesa a favor es ${a}.` : c ? `Lo que más pesa en contra es ${c}.` : null),
   /** A5: la segunda vez, en simple (una frase, con una cifra como mucho) y de qué depende. */
   simple: {
