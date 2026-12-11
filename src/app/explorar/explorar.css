@@ -761,12 +761,19 @@
 .ex[data-cmp="1"] .as-burbuja { display: none; }
 /* Eligiendo con quién comparar (lámina 14b), la franja ocupa el lugar del contador: el contador se oculta y vuelve al salir. */
 .ex[data-eligiendo-cmp="1"] .ex-contador { visibility: hidden; }
+/* EL AVISO DE COMPARAR NO TAPA EL CARTEL (tanda 7, punto 2): con la franja arriba, el cartel del lugar (y la pastilla de Franco) bajan
+   debajo de ella y se pliegan a su título. Nunca se superponen. */
+.ex[data-eligiendo-cmp="1"] .as-arriba { top: 80px; }
+.ex[data-eligiendo-cmp="1"] .as-cartel-s, .ex[data-eligiendo-cmp="1"] .as-cartel-b { display: none; }
 /* LA FRANJA DE COMPARAR (láminas 14b y 14c): arriba, negra, con la X para salir; encima del contador y de la pastilla de Franco. */
 .ex-cmp-franja { position: absolute; z-index: 32; left: 12px; right: 12px; top: 12px; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 16px; border-radius: 16px; background: #14181F; color: #FFFFFF; box-shadow: 0 6px 18px rgba(20, 24, 31, 0.28); font-family: var(--font-ui), "Inter", system-ui, sans-serif; }
 .ex-cmp-franja p { flex: 1; margin: 0; font-size: 14px; font-weight: 600; line-height: 19px; }
 .ex-cmp-salir { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: transparent; color: #FFFFFF; cursor: pointer; }
 .ex-cmp-salir:focus-visible { outline: 2px solid #FFFFFF; outline-offset: -4px; }
 @media (min-width: 768px) { .ex-cmp-franja { left: 50%; right: auto; width: min(520px, calc(100% - 24px)); transform: translateX(-50%); } }
+/* Tanda 7: en el computador, con el panel de Franco abierto (400 px a la derecha; en el computador `.as-hoja` existe solo abierto), la franja se centra en el mapa que queda a la vista y
+   su ✕ no queda bajo el panel. */
+@media (min-width: 768px) { .ex:has(.as-hoja) .ex-cmp-franja { left: calc((100% - 432px) / 2); width: min(520px, calc(100% - 456px)); } }
 .ex-cmp { position: absolute; inset: 0; z-index: 40; overflow-y: auto; background: var(--franco-card, #FFFFFF); padding: 18px 16px calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; font-family: var(--font-ui), "Inter", system-ui, sans-serif; color: var(--franco-text, #0F0F0F); }
 .ex-cmp-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ex-cmp-titulo { margin: 0; font-size: 22px; font-weight: 700; outline: none; }

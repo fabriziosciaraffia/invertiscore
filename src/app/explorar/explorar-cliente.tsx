@@ -1483,6 +1483,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               cerroCuenta={cerroCuentaAsesoria}
               comparando={comparandoChat} comparandoActivo={eligiendoCmp || verComparar}
               alComparar={compararDesdeFranco}
+              alTerminarComparar={terminarComparar}
             />
           )}
           {fallo && (

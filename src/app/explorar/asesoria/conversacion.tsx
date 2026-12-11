@@ -142,7 +142,7 @@ function ultimoDeFranco(hilo: MensajeHilo[]): string[] {
 
 interface TurnoEnCurso { ids: number[]; plan: PlanTurno; t0: number; completas: Set<number> }
 
-export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[]) => void; escribiendo: () => boolean;
+export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[], estado: EstadoConversacion, nuevos: MensajeFranco[], ev?: Evento) => void; escribiendo: () => boolean;
   /** Franco dentro del depto: el id del depto abierto. Sin él, la conversación del mapa. */
   depto?: RefDeptoBarra | null;
   /** La clave de la conversación del depto (el aviso si lo tiene: el informe y Mis deptos comparten una). Sin ella, la del id. */
@@ -239,7 +239,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
         setTurno({ ids: nuevos.map((x) => x.id), plan, t0, completas: new Set() });
         setAhora(performance.now() - t0);
       }
-      cbRef.current.alAcciones(d.acciones, d.estado, d.mensajes);
+      cbRef.current.alAcciones(d.acciones, d.estado, d.mensajes, ev);
       return true;
     } catch {
       // Sin respuesta: la última decisión sigue en pantalla (sus opciones y su campo), con el aviso. Nunca un paso inventado.

@@ -141,6 +141,8 @@ export function Asesoria(p: {
   /** El mapa está comparando (eligiendo deptos o con la comparación abierta): el reloj quieto no trae el guion (cuarta prueba, punto 2). */
   comparandoActivo?: boolean;
   alComparar?: (ids: string[], agregar?: boolean) => void;
+  /** Apaga el modo comparar (la franja, los marcados y la comparación abierta): lo usa un pedido que no es comparar (tanda 7, punto 3). */
+  alTerminarComparar?: () => void;
   alPlazoPerfil?: (plazo: number) => void;
   alFiltrar: (f: FiltroAsesoria | null) => void;
   /** «Limpia los filtros» (tanda 6): el mapa vuelve a todo Santiago, sin los filtros del menú. */
@@ -270,7 +272,7 @@ export function Asesoria(p: {
   const cv = useConversacion({
     activa: conversa && e != null,
     escribiendo: () => textoConversa.current.trim().length > 0,
-    alAcciones: (acciones, estado, mensajes) => aplicarAcciones(acciones, estado, mensajes),
+    alAcciones: (acciones, estado, mensajes, ev) => aplicarAcciones(acciones, estado, mensajes, ev),
     comparando: p.comparando ?? null,
     pausaQuieto: !!p.comparandoActivo,
   });
@@ -760,7 +762,13 @@ export function Asesoria(p: {
   };
   // EL TECLADO DEL TELÉFONO (punto 10): se cierra al tocar una opción, cuando Franco muestra opciones y cuando el chat se pliega al mapa.
   const cerrarTeclado = () => { const a = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null; if (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA")) a.blur(); };
-  const aplicarAcciones = (acciones: readonly Comando[], estado: EstadoConversacion, mensajes: readonly MensajeFranco[] = []) => {
+  const aplicarAcciones = (acciones: readonly Comando[], estado: EstadoConversacion, mensajes: readonly MensajeFranco[] = [], ev?: Evento) => {
+    // EL MODO COMPARAR NO SE QUEDA PUESTO (tanda 7, punto 3): un pedido de la persona (escrito o tocado) que no es comparar —un lugar, un
+    // filtro, una pregunta— lo apaga. Comparar es lo que trae el comando «comparar» o lo que contesta sobre la comparación (el turno la
+    // dejó como lo último: `cmpMapa.turno` es el de esta respuesta).
+    const pedido = ev?.tipo === "dice" || ev?.tipo === "toca";
+    const sobreComparar = acciones.some((c) => c.tipo === "comparar") || (estado.cmpMapa != null && estado.cmpMapa.turno === estado.turno);
+    if (pedido && !sobreComparar && p.comparandoActivo) p.alTerminarComparar?.();
     // La tarjeta del tope se ve: si vino en esta respuesta, en el teléfono la hoja queda en el chat (el mapa ya cambió detrás y queda a
     // un toque, «Ver el mapa»); si no, mostrar baja la hoja a la barra para que se vea el mapa.
     const conTarjeta = acciones.some((c) => c.tipo === "tarjeta_tope");
