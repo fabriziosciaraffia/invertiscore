@@ -213,6 +213,7 @@ import { runCuentasPruebaTier } from "./cuentas-prueba-catch-test";
 import { runDeptosConteoTier } from "./deptos-conteo-catch-test";
 import { runNuevoUsadoTier } from "./nuevo-usado-catch-test";
 import { runRegionTier } from "./region-catch-test";
+import { runPrecioBajoRadioTier } from "./precio-bajo-radio-catch-test";
 import { runRespaldoMapaTier } from "./respaldo-mapa-catch-test";
 import { runSemanalSinMinimoTier } from "./semanal-sin-minimo-catch-test";
 import { runPlanesTier } from "./planes-catch-test";
@@ -912,6 +913,10 @@ process.on("uncaughtException", corteDelQuick);
   totalHard += cuenta(await runNuevoUsadoTier()).hard;
   // Tier REGION (28-oct-2026, 0 tokens): las funciones de Node corren en gru1, al lado de la base (sa-east-1). ──
   totalHard += cuenta(runRegionTier()).hard;
+  // Tier PRECIO-BAJO-RADIO (11-dic-2026, 0 tokens): toda función SQL que esconde el arriendo sospechoso esconde también el aviso con
+  // el precio/m² bajo 0,6× el de las ventas de su radio (10 o más), con el corte del espejo; la vista interna, cerrada. Verificado en
+  // rojo con 13 mutaciones (precio-bajo-radio-mutaciones.ts). ──
+  totalHard += cuenta(await runPrecioBajoRadioTier()).hard;
   // Tier RESPALDO-MAPA (28-oct-2026, 0 tokens): toda tarjeta del dashboard tiene «Ver este depto», también las del respaldo de la
   // noche, y el mapa dibuja el bloque que tenga la persona (renta larga, corta o las dos), numerado como las tarjetas. ──
   totalHard += cuenta(await runRespaldoMapaTier()).hard;
