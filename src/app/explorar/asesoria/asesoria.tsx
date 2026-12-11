@@ -1446,7 +1446,7 @@ function CampoMonto({ pregunta, ocupado, alMonto, alDuda }: { pregunta: Pregunta
 const sinCortePct = (t: string) => sinCortarCodigo(t).replace(/(\d) %/g, "$1 %");
 
 function MensajeSuelto({ x, cuerpo, enCurso, alOpcion }: { x: Extra; cuerpo: React.ReactNode; enCurso: boolean; alOpcion: (q: string) => void }) {
-  if (x.quien === "yo") return <p className="as-bu">{x.texto}</p>;
+  if (x.quien === "yo") return <p className="as-bu">{sinCortarCodigo(x.texto)}</p>;
   return (
     <div className="as-charla-par" data-asesoria="charla">
       <p className="as-bf" data-asesoria={x.estado === "listo" ? "charla-respuesta" : x.estado === "error" ? "charla-error" : x.estado === "escribiendo" ? "charla-escribiendo" : "franco-dice"}>{x.texto ? cuerpo : C.charla.escribiendo}</p>

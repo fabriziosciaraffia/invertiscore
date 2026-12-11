@@ -365,7 +365,7 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
       </div>
       <div ref={hilo} className="fd-hilo" data-franco-depto="hilo">
         {hiloVisible.map((m) => {
-          if (m.quien === "yo") return <p key={m.id} className="fd-yo" data-franco-depto="yo">{m.texto}</p>;
+          if (m.quien === "yo") return <p key={m.id} className="fd-yo" data-franco-depto="yo">{sinCortarCodigo(m.texto)}</p>;
           if (m.quien === "error") return <p key={m.id} className="fd-franco" data-franco-depto="error">{m.texto}</p>;
           const v = cv.verMensaje(m.id);
           if (!v.visible) return null;

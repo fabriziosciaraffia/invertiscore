@@ -85,6 +85,7 @@ export type { EnlaceBarra, MensajeHilo, MemoriaServidor };
 // La comparación en el hilo (cuarta prueba): las funciones puras viven en lib (las prueba FRANCO-BASE §31 sin la pantalla).
 export { bloqueCmpEnHilo, borrarCmpPendiente, guardarCmpPendiente, leerCmpPendiente, sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
 import { sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
+import { sinCortarCodigo } from "@/lib/explorar/codigo";
 type Guardado = GuardadoConversacion;
 export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | null => (!r ? null : "analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
 
@@ -342,7 +343,7 @@ export function TarjetaTope({ m }: { m: Extract<MensajeFranco, { tipo: "tarjeta"
 }
 
 export function MensajeConversa({ x, palabras = null, alCompletar, alAbrirComparacion }: { x: MensajeHilo; palabras?: number | null; alCompletar?: () => void; alAbrirComparacion?: (ids: string[], zonas?: Extract<MensajeFranco, { tipo: "comparacion_mapa" }>["zonas"]) => void }) {
-  if (x.quien === "yo") return <p className="as-bu" data-asesoria="conversa-yo">{x.texto}</p>;
+  if (x.quien === "yo") return <p className="as-bu" data-asesoria="conversa-yo">{sinCortarCodigo(x.texto)}</p>;
   if (x.quien === "error") return <p className="as-bf" data-asesoria="conversa-error">{x.texto}</p>;
   // La tarjeta no se tipea: entra con un movimiento suave (as-entra).
   if (x.m.tipo === "tarjeta") return <div className="as-entra" data-asesoria="conversa-tarjeta"><TarjetaTope m={x.m} /></div>;
