@@ -205,7 +205,7 @@ export const PLANTILLAS = {
 
       // Una frase por zona (segunda pasada, ajuste 6: dos frases por mensaje como máximo).
       const tip = z.precio != null ? `; el típico cuesta UF ${miles(z.precio)}${z.rinde != null ? ` y rinde ${pct(z.rinde)} al año por arriendo, antes de gastos` : ""}` : "";
-      return `${D}${dorm} ${z.alcanzan != null ? `te alcanzan ${miles(z.alcanzan)} de los ${miles(z.convienen)} que convienen` : `convienen ${miles(z.convienen)}`}${tip}.`;
+      return `${D}${dorm} ${z.alcanzan === 0 ? `no te alcanza ninguno de los ${miles(z.convienen)} que convienen` : z.alcanzan != null ? `te alcanzan ${miles(z.alcanzan)} de los ${miles(z.convienen)} que convienen` : `convienen ${miles(z.convienen)}`}${tip}.`;
     };
     return zs.map(una).join(" ");
   }),

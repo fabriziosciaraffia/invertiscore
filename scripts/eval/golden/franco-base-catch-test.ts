@@ -1179,10 +1179,19 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
             if (malo) F(`§14 · ${lugar}, tope ${topeUF ?? "no"}, ${JSON.stringify(filtro)}: el conteo no es el del mapa (${malo})`);
             const pz = r.decision.partes.find((x) => x.p === "mostrar_zona_precio");
             const pd = (pz && "d" in pz ? pz.d : undefined) as Record<string, unknown> | undefined;
-            if (pd?.alcanzan) { if (Number(pd.n) > 0) conTope++; else conCero++; }
+            // Acta (tanda 6b, 11-dic-2026, punto 4 de Fabrizio): sin ninguno que le alcance, la respuesta a la zona ya no repite «no te alcanza
+            // ninguno» cuando el paso de después lo dice (decidir › unConteo la quita: no hay típico de esos que decir). El caso «con ninguno» se
+            // cuenta por el paso que lo dice, no solo por la parte de la zona.
+            const cero = (!!pd?.alcanzan && Number(pd.n) === 0) || (!!topeUF && r.decision.partes.some((x) => x.p === "no_alcanza_alternativa" || x.p === "no_alcanza" || x.p === "no_alcanza_estimado"));
+            if (pd?.alcanzan && Number(pd.n) > 0) conTope++;
+            if (cero) conCero++;
             const todo = r.decision.partes.filter((x) => x.p !== "duda").map((x) => textoDe(x, r.estado.turno)).join(" ");
+            // El depto típico es el de los que le alcanzan (punto 4): nunca sobre el tope, y sin ninguno que le alcance, no se dice.
+            const tip = /t[ií]pico cuesta UF (\d[\d.]*)/.exec(todo);
+            if (topeUF && tip && Number(tip[1].replace(/\./g, "")) > topeUF) F(`§14 · ${lugar}, tope ${topeUF}: el típico (UF ${tip[1]}) es el de los que convienen, no el de los que le alcanzan`);
+            if (cero && tip) F(`§14 · ${lugar}, tope ${topeUF}: sin ninguno que le alcance, dice el depto típico («${todo}»)`);
             if (pd?.alcanzan && (todo.match(/\b(?:te )?alcanzan? \d[\d.]* de los que convienen/gi) ?? []).length > 1) F(`§14 · ${lugar}, tope ${topeUF}: el conteo sale dos veces en el mismo turno («${todo}»)`);
-            if (pd?.alcanzan && Number(pd.n) === 0 && !/no te alcanza|ninguno que te alcance/.test(todo)) F(`§14 · ${lugar}, tope ${topeUF}: el mapa muestra 0 y Franco no dice que no le alcanza ninguno`);
+            if (cero && !/no te alcanza|ninguno que te alcance|ninguno te alcanza/.test(todo)) F(`§14 · ${lugar}, tope ${topeUF}: el mapa muestra 0 y Franco no dice que no le alcanza ninguno`);
             if (pz && pd?.alcanzan && Number(pd.n) === 0 && /\b(convienen?|te alcanzan?) \d/.test(textoDe(pz, r.estado.turno))) F(`§14 · ${lugar}: sin ninguno que le alcance, Franco igual dice un conteo`);
           }
         }
@@ -1409,7 +1418,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       {
         let eA = estadoInicial();
         const fA = "y no hay otros deptos mas baratos o algo asi? el mapa no me muestra nada";
-        const pasosA: Array<[string, Ficha | null]> = [["Muéstrame Ñuñoa", null], ["gano 2.000.000 y tengo 20 millones de pie", null], [fA, ficha({ pregunta: "no hay otros más baratos" })], [fA, ficha({ pregunta: "no hay otros más baratos" })]];
+        // Acta (tanda 6b, 11-dic-2026, punto 4): con 2.000.000 y 20 millones le alcanza 1 en Ñuñoa, y el típico de uno no se dice; sin el
+        // típico, la línea de la zona es la misma del turno anterior y no se repite (bien). La frase de prueba necesita varios que le alcancen.
+        const pasosA: Array<[string, Ficha | null]> = [["Muéstrame Ñuñoa", null], ["gano 3.000.000 y tengo 40 millones de pie", null], [fA, ficha({ pregunta: "no hay otros más baratos" })], [fA, ficha({ pregunta: "no hay otros más baratos" })]];
         const rsA = pasosA.map(([t, fi]) => { const r = decidir(eA, { tipo: "dice", texto: t }, { ...ctx, ficha: fi } as Ctx); eA = r.estado; if (t.startsWith("gano")) eA = { ...eA, modo: "libre", preguntaAbierta: null }; return r; });
         const m3 = ps(rsA[2]).filter((x) => x.startsWith("mostrar")), m4 = ps(rsA[3]).filter((x) => x.startsWith("mostrar"));
         if (!m3.length || !ps(rsA[2]).includes("duda")) F(`§17 · la frase de prueba de 17aa ya no describe el mapa con una duda (${ps(rsA[2]).join("+")}): cambia la frase`);

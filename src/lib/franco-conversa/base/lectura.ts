@@ -21,6 +21,14 @@ const mismos = (a?: number[], b?: number[] | null) => JSON.stringify([...(a ?? [
 /** La frase PIDE un lugar o unos dormitorios (prioridad cero del recorrido, 09-dic-2026): solo entonces lo que leyeron las reglas suma
  *  aunque la ficha no lo traiga. «Trabajo en Providencia» no mueve el mapa; «muéstrame en metro Los Leones» sí. */
 export const PIDE_EN_FRASE = /\b(muestra|muestrame|muestreme|mostrar|mostrame|ensena|ensename|busca|buscame|buscar|buscamos|ver|veo|verlos|quiero|dame|cerca|metro|estacion|hay)\b/;
+/** La frase nombra el lugar (tanda 6b, B2 con el lector real): alguna palabra con peso del nombre está en la frase. «moneda» nombra La
+ *  Moneda; «muéstrame en metro moneda» no nombra Pedro de Valdivia. */
+const SIN_PESO = new Set(["de", "del", "la", "las", "los", "el", "metro", "estacion", "san", "santa", "santo", "parque", "plaza", "barrio"]);
+export function nombraLugar(texto: string, nombre: string): boolean {
+  const t = ` ${normal(texto).replace(/[^a-z0-9]+/g, " ")} `;
+  const pal = normal(nombre).replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w.length >= 3 && !SIN_PESO.has(w));
+  return pal.length ? pal.some((w) => t.includes(` ${w} `)) : t.includes(` ${normal(nombre)} `);
+}
 const PREGUNTA_SOBRE_UNO = /\b(por ?q(ue)?|x ?q|como se|caro|barat[oa]|truco|vale (tanto|la pena)|malo|conviene|q(ue)? onda)\b/;
 export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoConversacion, uf: number, texto: string): Clasificacion {
   // Escribió tal cual una de las opciones en pantalla: eso es un toque, y lo resuelven las reglas.
@@ -105,16 +113,27 @@ export function clasificacionDeFicha(f: Ficha, reglas: Clasificacion, e: EstadoC
   // EL LUGAR: el que la ficha nombra (el que ya mira no se vuelve a aplicar); sin lugar en la ficha, no se mueve el mapa.
   const actual = e.mirando.lugar?.nombre ?? null;
   delete c.lugar; delete c.lugarFuera; delete c.barrio; delete c.otroLugar;
-  if (f.lugar) {
-    const nf = normal(f.lugar);
+  // EL LUGAR DE LA FICHA TIENE QUE ESTAR EN LA FRASE (tanda 6b, grave, dos veces en el preview con el lector real): con «Franco le ofreció
+  // buscar en Pedro de Valdivia» en su contexto, el lector anotaba ese lugar para «Muéstrame en metro moneda», y el código lo tomaba como
+  // un sí a la oferta. Si la frase no lo nombra, mandan las reglas cuando leyeron un lugar en ella; si es el ofrecido o el que ya mira, es
+  // contexto copiado y no cuenta; si no, vale (el lector entiende «stgo» o un barrio mal escrito mejor que las reglas).
+  const pendiente = e.preguntaAbierta && "lugar" in e.preguntaAbierta ? (e.preguntaAbierta as { lugar?: string }).lugar ?? null : null;
+  let lugarFicha = f.lugar;
+  if (lugarFicha && !nombraLugar(texto, lugarFicha)) {
+    if (reglas.lugar) lugarFicha = reglas.lugar.nombre;
+    else if (reglas.lugarFuera) lugarFicha = reglas.lugarFuera.nombre;
+    else if ([pendiente, actual].some((x) => x && normal(x) === normal(lugarFicha!))) lugarFicha = null;
+  }
+  if (lugarFicha) {
+    const nf = normal(lugarFicha);
     if (reglas.lugar && nf.includes(normal(reglas.lugar.nombre))) { c.lugar = reglas.lugar; if (reglas.otroLugar) c.otroLugar = reglas.otroLugar; }
     else {
-      const bl = buscarLugar(f.lugar);
+      const bl = buscarLugar(lugarFicha);
       if (bl?.lugar) c.lugar = bl.lugar;
       else if (bl?.motivo === "fuera" || bl?.motivo === "otra_ciudad") c.lugarFuera = { nombre: bl.nombre!, motivo: bl.motivo };
       // «Moneda» en la ficha y La Moneda en las reglas (la frase dice «metro moneda»): es la estación, no un barrio que no ubica.
       else if (reglas.lugar) { c.lugar = reglas.lugar; if (reglas.otroLugar) c.otroLugar = reglas.otroLugar; }
-      else { const b = buscarBarrio(f.lugar) ?? buscarBarrio(`barrio ${f.lugar}`); if (b) c.barrio = b; }
+      else { const b = buscarBarrio(lugarFicha) ?? buscarBarrio(`barrio ${lugarFicha}`); if (b) c.barrio = b; }
     }
     // «Santiago» en la ficha (punto 5): la comuna solo si la frase lo dice; toda la ciudad sale de la zona y lo suelto se pregunta.
     const stgo = c.lugar?.tipo === "comuna" && c.lugar.nombre === "Santiago" ? santiagoDe(texto) : null;

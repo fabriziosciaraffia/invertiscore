@@ -242,7 +242,7 @@ function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasific
   // 12» con 0). Con tope, el mapa muestra los que le alcanzan (`comandoMostrar` › `ids`); al preguntar por la zona, Franco decía todos los
   // que convienen ahí, sin tope. Ahora dice los mismos que el mapa, también cuando no le alcanza ninguno (el mapa muestra 0 y la persona
   // preguntaba «¿no hay nada?»). Si el paso de después ya dice el conteo, aquí va solo el precio típico (`unConteo`).
-  else if (o.pregunta && z.leAlcanzan != null) b.di("mostrar_zona_precio", { alcanzan: true, donde: etiquetaZona(z.lugar, z.filtro), lugar: donde, n: z.leAlcanzan, precio: z.precioMedianoUF, rinde: z.rindePct });
+  else if (o.pregunta && z.leAlcanzan != null) b.di("mostrar_zona_precio", { alcanzan: true, donde: etiquetaZona(z.lugar, z.filtro), lugar: donde, n: z.leAlcanzan, precio: tipicoDe(z).precio, rinde: tipicoDe(z).rinde });
   else if (o.pregunta) b.di("mostrar_zona_precio", { donde, n: z.convienen, precio: z.precioMedianoUF, rinde: z.rindePct, ...filtroDelConteo(z.filtro) });
   else if (e.mirando.sinLente && z.leAlcanzan != null) b.di("lente_fuera", { donde: etiquetaZona(z.lugar, z.filtro), n: z.convienen, alcanzan: z.leAlcanzan });
   else if (z.leAlcanzan != null && z.leAlcanzan > 0) b.di("mostrar_alcanzan", { donde: etiquetaZona(z.lugar, z.filtro), n: z.leAlcanzan, convienen: z.convienen });
@@ -485,6 +485,9 @@ function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): vo
   // Sin tope y sin zona (ronda 12, dice-no): el reloj ofrece dónde mirar, una vez por vista, en vez de quedarse callado.
   else if (!e.tope && !e.mirando.lugar && e.respaldo !== k) { e.respaldo = k; b.di("donde_mapa"); abrir(e, b, null, [{ id: "pedir_estacion", texto: "Cerca del metro" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }]); }
 }
+/** El depto típico que se dice (tanda 6b, punto 4): con tope, el de los que le alcanzan (null si no hay suficientes); sin tope, el de los
+ *  que convienen. Una respuesta que habla de los que le alcanzan nunca dice el típico de los que convienen. */
+const tipicoDe = (z: Zona) => (z.leAlcanzan != null ? { precio: z.tipicoAlcanzan?.precioUF ?? null, rinde: z.tipicoAlcanzan?.rindePct ?? null } : { precio: z.precioMedianoUF, rinde: z.rindePct });
 const claveVista = (e: EstadoConversacion) => JSON.stringify([e.mirando.lugar?.nombre ?? null, e.mirando.filtro, e.tope?.uf ?? null]);
 /** COMPARAR DOS ZONAS (05-dic-2026, pasada de Fabrizio, punto 4): «¿Ñuñoa o Providencia?» lo contesta el código con las cifras de las dos
  *  —cuántos convienen, cuánto cuesta y rinde el típico, y cuántos le alcanzan si hay tope— y pregunta cuál muestra, con un botón por zona.
@@ -493,7 +496,7 @@ function compararZonas(e: EstadoConversacion, b: B, ctx: Ctx, ls: readonly Lugar
   const f = { ...e.mirando.filtro, ...filtro };
   const zonas = ls.map((l) => {
     const z = medirZona(ctx.universo, l, perfilZona(e), f, ctx.uf);
-    return { donde: dondeDe(l), convienen: z.convienen, alcanzan: z.leAlcanzan, precio: z.precioMedianoUF, rinde: z.rindePct };
+    return { donde: dondeDe(l), convienen: z.convienen, alcanzan: z.leAlcanzan, precio: tipicoDe(z).precio, rinde: tipicoDe(z).rinde };
   });
   b.di("compara_zonas", { zonas, dorm: f.dormitorios?.length === 1 ? f.dormitorios[0] : null });
   // Otra pregunta en la misma frase: su respuesta va entre las cifras y la pregunta corta de cuál muestra.
@@ -667,9 +670,10 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
   noAlcanzaAqui(e, b, ctx, { ...z, lugar: z.lugar });
 }
 /** «Limpia (todos) los filtros» (tanda 6, B1 y A6): sin lugar ni filtros (también los del menú: el comando `limpiar`), todo Santiago;
- *  una línea de qué hizo y cuántos quedan. El perfil y el lente quedan como estaban. */
+ *  una línea de qué hizo y cuántos quedan. El perfil queda; «todos en color» no (tanda 6b, punto 3): vuelve el lente del perfil. */
 function limpiarFiltros(e: EstadoConversacion, b: B, ctx: Ctx): void {
   irALugar(e, null, "dicho");
+  delete e.mirando.sinLente;
   e.mirando.filtro = {}; e.mirando.filtroFuente = null;
   abrir(e, b, null);
   b.acciones.push({ tipo: "limpiar" });
@@ -886,16 +890,19 @@ function sinAnotadoAntesDeTarjeta(b: B) {
  *  (05-dic-2026, punto 2). Un nombre suelto (un botón, una alternativa) desde una estación es la estación de ese nombre, si existe. */
 function irALugar(e: EstadoConversacion, lugar: string | Lugar | null, fuente: "dicho" | "opcion" | "accion"): boolean {
   e.mirando.invertirPendiente = null; // cambió de lugar: el depto que quería ya no es lo que mira
-  if (lugar == null) { e.mirando.lugar = null; e.mirando.lugarFuente = fuente; return true; }
+  // «Todos en color» vale solo donde se pidió (tanda 6b, punto 3): en otro lugar vuelve el lente del perfil.
+  const antes = e.mirando.lugar?.nombre ?? null;
+  const sinLenteSiCambia = () => { if ((e.mirando.lugar?.nombre ?? null) !== antes) delete e.mirando.sinLente; };
+  if (lugar == null) { e.mirando.lugar = null; e.mirando.lugarFuente = fuente; sinLenteSiCambia(); return true; }
   if (typeof lugar !== "string") {
-    e.mirando.lugar = lugar; e.mirando.lugarFuente = fuente;
+    e.mirando.lugar = lugar; e.mirando.lugarFuente = fuente; sinLenteSiCambia();
     if (lugar.tipo === "estacion" && e.mirando.filtro.cercaMetro) { const f = { ...e.mirando.filtro }; delete f.cercaMetro; e.mirando.filtro = f; }
     return true;
   }
   const comoEstacion = e.mirando.lugar?.tipo === "estacion" ? buscarLugar(`metro ${lugar}`)?.lugar : null;
   const r = comoEstacion?.tipo === "estacion" && comoEstacion.nombre === lugar ? { lugar: comoEstacion } : buscarLugar(lugar);
   if (!r?.lugar) return false;
-  e.mirando.lugar = r.lugar; e.mirando.lugarFuente = fuente;
+  e.mirando.lugar = r.lugar; e.mirando.lugarFuente = fuente; sinLenteSiCambia();
   if (r.lugar.tipo === "estacion" && e.mirando.filtro.cercaMetro) { const f = { ...e.mirando.filtro }; delete f.cercaMetro; e.mirando.filtro = f; }
   return true;
 }
@@ -1393,7 +1400,8 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }
   if (c.quitarFiltros) { limpiarFiltros(e, b, ctx); return; }
   if (c.cambiarPerfil) { cambiarPerfil(e, b); return; }
-  if (c.lente) { lente(e, b, ctx, c.lente === "fuera"); return; }
+  // «Sin mi perfil, en Ñuñoa»: primero el lugar, después el lente (que vale para ese lugar).
+  if (c.lente) { if (c.lugar) irALugar(e, c.lugar, "dicho"); lente(e, b, ctx, c.lente === "fuera"); return; }
   const pideAlgo = !!(c.lugar || c.filtro || c.pideTope || c.pideTres || c.lugarFuera);
   // En el guion, nombrar un lugar cuando la pregunta es «¿Dónde buscamos?» es la respuesta; cualquier otro pedido lo saca del guion.
   const respondeDonde = e.modo === "guion" && e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "donde" && !!c.lugar;
@@ -1600,8 +1608,11 @@ function unConteo(b: B, turno: number) {
   if (i < 0) return;
   const x = b.partes[i] as { p: IdPlantilla; d: Record<string, unknown> };
   const n = Number(x.d.n);
-  const otra = n > 0 ? new RegExp(`\\balcanzan? ${miles(n).replace(/\./g, "\\.")}\\b`, "i") : /\bno te alcanza\b|ninguno que te alcance/i;
-  if (b.partes.slice(i + 1).some((y) => y.p !== "duda" && otra.test(textoDe(y, turno))) && x.d.precio != null) b.partes[i] = { p: x.p, d: { ...x.d, soloPrecio: true } };
+  const otra = n > 0 ? new RegExp(`\\balcanzan? ${miles(n).replace(/\./g, "\\.")}\\b`, "i") : /\bno te alcanza\b|ninguno que te alcance|ninguno te alcanza/i;
+  if (!b.partes.slice(i + 1).some((y) => y.p !== "duda" && otra.test(textoDe(y, turno)))) return;
+  // Lo dice el paso de después: aquí queda el precio típico, o nada si no hay típico que decir (punto 4: «no te alcanza ninguno» dos veces).
+  if (x.d.precio != null) b.partes[i] = { p: x.p, d: { ...x.d, soloPrecio: true } };
+  else b.partes.splice(i, 1);
 }
 /** NO REPETIR EL MISMO TEXTO EN TURNOS SEGUIDOS (05-dic-2026, encargo de Fabrizio; ronda 6: «El 1 es de 2 dormitorios y 60 m²…» dos
  *  veces seguidas a quien preguntaba otra cosa). Lo que ya dijo tal cual en su turno anterior no se vuelve a decir; la pregunta del paso sí

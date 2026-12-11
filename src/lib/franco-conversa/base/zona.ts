@@ -192,6 +192,9 @@ export interface Zona {
   leAlcanzan: number | null;
   rindePct: number | null;
   precioMedianoUF: number | null;
+  /** EL TÍPICO DE LOS QUE LE ALCANZAN (tanda 6b, punto 4): con tope, el precio y el rinde medianos de esos (null sin tope). El precio pide
+   *  al menos MIN_TIPICO deptos y el rinde MIN_RINDE_ZONA: con menos, «el típico» no es de nadie y no se dice. */
+  tipicoAlcanzan: { precioUF: number | null; rindePct: number | null } | null;
   /** Los que se muestran: los que le alcanzan, o los que convienen sin tope. SOLO para el comando del mapa. */
   ids: string[];
   porDormitorios: Record<number, number>;
@@ -203,6 +206,7 @@ export interface Zona {
   todosIds: string[];
   topeUF: number | null;
 }
+export const MIN_TIPICO = 3;
 const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 export const dormDe = (c: Pick<Candidato, "dormitorios">) => Math.min(Math.max(0, Math.round(c.dormitorios)), 4);
 
@@ -219,12 +223,17 @@ export function medirZona(universo: readonly Candidato[], lugar: Lugar | null, p
   const alcanzan = perfil ? enZona.filter((c) => c.comprar[perfil.plazo] && c.precioUF <= perfil.topeUF) : null;
   const mostrados = alcanzan ?? enZona;
   const caps = enZona.map((c) => capRate(c, uf)).filter((k): k is number => k != null && k <= CAP_RATE_MAX_MEDIANAS);
+  const capsAlc = alcanzan ? alcanzan.map((c) => capRate(c, uf)).filter((k): k is number => k != null && k <= CAP_RATE_MAX_MEDIANAS) : [];
   const porDormitorios: Record<number, number> = {};
   for (const c of mostrados) porDormitorios[dormDe(c)] = (porDormitorios[dormDe(c)] ?? 0) + 1;
   return {
     lugar, filtro, convienen: enZona.length, leAlcanzan: alcanzan ? alcanzan.length : null,
     rindePct: caps.length >= MIN_RINDE_ZONA ? Math.round(mediana(caps) * 1000) / 10 : null,
     precioMedianoUF: enZona.length ? Math.round(mediana(enZona.map((c) => c.precioUF))) : null,
+    tipicoAlcanzan: alcanzan ? {
+      precioUF: alcanzan.length >= MIN_TIPICO ? Math.round(mediana(alcanzan.map((c) => c.precioUF))) : null,
+      rindePct: alcanzan.length >= MIN_TIPICO && capsAlc.length >= MIN_RINDE_ZONA ? Math.round(mediana(capsAlc) * 1000) / 10 : null,
+    } : null,
     ids: mostrados.map((c) => c.id), porDormitorios, sePaganSolos: mostrados.filter((c) => (c.flujo[plazo] ?? -1) >= 0).length, mostrados,
     grises: alcanzan ? enZona.filter((c) => !alcanzan.includes(c)).map((c) => c.id) : [], todosIds: enZona.map((c) => c.id), topeUF: perfil?.topeUF ?? null,
   };
