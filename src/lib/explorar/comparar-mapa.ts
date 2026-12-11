@@ -28,6 +28,20 @@ import { conCodigo, esCodigo, nombreEnProsa } from "./codigo";
  *  redondea igual, para que el chat y la tarjeta digan la misma cifra. */
 export const arriendoDicho = (n: number): number => Math.round(n / 1000) * 1000;
 
+/** LAS CIFRAS DEL «NO CONVIENE» EN LA COMPARACIÓN (13-dic-2026, decisión de Fabrizio): el mapa trae los No conviene sin cifras (solo sus
+ *  tramos, decisión del 25-nov) y la vista los dibujaba con rayas, mientras el chat daba su arriendo, su rinde y su flujo leídos en el
+ *  servidor (comparar-mapa-servidor.ts › columnasDelServidor). Ahora la vista pide esas mismas cifras al servidor, SOLO para los deptos de
+ *  la comparación y solo con cuenta (/api/explorar/pines las borra sin sesión), y las usa en las columnas No conviene. La tarjeta del
+ *  mapa no cambia: sigue sin cifras. Comprar y Ajustar quedan con las de su tarjeta. Puro: lo prueba el banco (la vista y el chat dicen lo
+ *  mismo). */
+export type CifrasServidor = Readonly<Record<string, { arriendo: number | null; flujo: number | null }>>;
+export function conCifrasDelServidor<P extends { avisoId: string; arriendo: number | null; flujo: number | null }>(pines: readonly P[], esNo: (p: P) => boolean, servidor: CifrasServidor | null): P[] {
+  return pines.map((p) => {
+    const s = servidor?.[p.avisoId];
+    return s && esNo(p) ? { ...p, arriendo: s.arriendo, flujo: s.flujo } : p;
+  });
+}
+
 export interface DeptoCmpMapa {
   avisoId: string;
   /** Cómo se nombra: el metro sin «Metro» («Los Leones»), el barrio o la avenida, o la comuna. */

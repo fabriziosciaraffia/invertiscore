@@ -10,10 +10,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
-import { capRatePct } from "@/lib/explorar/explorar";
-import { claseDePin, esNegociado, type PinNegociado } from "@/lib/explorar/capa-negociar";
 import type { PinMapa } from "@/lib/explorar/portal";
 import { arriendoDicho, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
+import { columnasComparar } from "@/lib/explorar/comparar-mapa-columnas";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
 import { useCodigos } from "./use-codigos";
@@ -25,17 +24,6 @@ const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 // La etiqueta del veredicto sale de su único módulo (tier ETIQUETA); «No conviene» es la de la capa del mapa, no un veredicto.
 const VEREDICTO: Record<DeptoCmpMapa["clase"], string> = { comprar: etiquetaVeredicto("COMPRAR"), ajustar: etiquetaVeredicto("AJUSTA SUPUESTOS"), no: "No conviene" };
-
-/** De los pines marcados a las columnas, con las mismas condiciones en todas (los flujos ya vienen al plazo de la comparación). */
-export function columnasComparar(pines: readonly PinMapa[], o: { uf: number | null; flujo: (p: PinMapa) => number | null; lugar: (p: PinMapa) => string | null; codigos?: Readonly<Record<string, number>> }): DeptoCmpMapa[] {
-  // Con el código de cada uno (el identificador, 11-dic-2026): «La Moneda · F-48213».
-  const nombres = nombresComparar(pines.map((p) => ({ avisoId: p.avisoId, lugar: o.lugar(p), comuna: p.comuna, tipologia: p.tipologia, precioUF: p.precioUF, codigo: o.codigos?.[p.avisoId] ?? null })));
-  return pines.map((p) => {
-    const clase = claseDePin(p);
-    const neg = esNegociado(p) ? (p as PinNegociado).neg.p : null;
-    return { avisoId: p.avisoId, nombre: nombres[p.avisoId], dormitorios: p.dormitorios, m2: p.m2, banos: p.banos, precioUF: p.precioUF, arriendo: p.arriendo, rindePct: capRatePct(p.arriendo, p.precioUF, o.uf), flujo: o.flujo(p), clase, score: p.score, convieneDesdeUF: neg };
-  });
-}
 
 /** Los nombres de los marcados (para la franja de arriba, lámina 14c): los mismos que dirán las columnas. */
 export function useNombresComparar(pines: readonly PinMapa[]): Record<string, string> {

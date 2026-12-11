@@ -66,7 +66,7 @@ import { conParteBase, conParteNo, conSello, urlUniverso } from "@/lib/explorar/
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
 import { sinCortarCodigo } from "@/lib/explorar/codigo";
-import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, franjaComparando, sumarSeleccion, leerSeleccion } from "@/lib/explorar/comparar-mapa";
+import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, conCifrasDelServidor, franjaComparando, sumarSeleccion, leerSeleccion, type CifrasServidor } from "@/lib/explorar/comparar-mapa";
 import { planCompararDesdeFranco } from "@/lib/explorar/accion-pantalla";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
 import type { ResumenInforme } from "@/lib/informe-propio";
@@ -114,6 +114,9 @@ import { MI_PERFIL_COPY, URL_MI_PERFIL } from "@/lib/asesoria/mi-perfil";
 /** El filtro de la asesoría como filtro activo de la barra (F22). */
 const FILTRO_PERFIL_COPY = { etiqueta: "Tu perfil", quitar: "Quitar el filtro de tu perfil" } as const;
 import "@/components/invierte/invierte.css";
+
+/** La clase No conviene de un pin de la comparación (para pedir sus cifras al servidor). */
+const esNoCmp = (p: PinMapa) => claseDePin(p) === "no";
 
 const MapaExplorar = dynamic(() => import("./mapa-explorar"), { ssr: false, loading: () => null });
 // Lo que no hace falta para el primer pintado entra cuando se abre (LCP en el teléfono).
@@ -250,6 +253,7 @@ const agregarCapa = (cs: Record<string, CapaCalculada>, clave: string, comuna: s
 
 // El mapa quieto del primer pintado (el LCP) NO va acá: es una capa de la página (page.tsx), una sola imagen y antes del header
 // en el HTML. El cliente avisa cuándo el mapa real dibujó sus teselas (`data-mapa`) y la capa se desvanece (explorar.css).
+
 export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false }: {
   inicial: InicialPortal;
   abrir?: string | null;
@@ -1158,6 +1162,24 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const comparandoChat = useMemo(() => (verComparar && pinesComparar.length >= 2
     ? { ids: pinesComparar.map((p) => p.avisoId), pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str", tasa: filtros.tasa ?? null }
     : null), [verComparar, pinesComparar, filtros.pie, filtros.plazo, filtros.negociar, filtros.modalidad, filtros.tasa]);
+  // Las cifras de los No conviene de la comparación (13-dic-2026, decisión de Fabrizio): las mismas que lee el chat, pedidas al servidor
+  // solo para estos deptos y solo con cuenta (comparar-mapa.ts › conCifrasDelServidor). Guardadas con las condiciones que las pidieron:
+  // si cambia el pie, el plazo o la selección, no se usan hasta que lleguen las nuevas.
+  const [cifrasNo, setCifrasNo] = useState<{ clave: string; cifras: CifrasServidor } | null>(null);
+  const claveCifrasNo = comparandoChat && !sinCuenta && pinesComparar.some((p) => claseDePin(p) === "no") ? JSON.stringify(comparandoChat) : null;
+  useEffect(() => {
+    if (!claveCifrasNo) return;
+    let vivo = true;
+    fetch("/api/explorar/pines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comparando: JSON.parse(claveCifrasNo) }) })
+      .then((x) => (x.ok ? (x.json() as Promise<{ pines?: PinMapa[] }>) : null))
+      .then((r) => { if (vivo && r?.pines) setCifrasNo({ clave: claveCifrasNo, cifras: Object.fromEntries(r.pines.map((p) => [p.avisoId, { arriendo: p.arriendo, flujo: p.flujo }])) }); })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [claveCifrasNo]);
+  const cifrasNoVigentes = cifrasNo && cifrasNo.clave === claveCifrasNo ? cifrasNo.cifras : null;
+  const pinesVistaCmp = useMemo(() => conCifrasDelServidor(pinesComparar, esNoCmp, cifrasNoVigentes), [pinesComparar, cifrasNoVigentes]);
+  // El flujo de un No conviene con sus cifras del servidor es el de esas cifras (ya al plazo del perfil, como en el chat).
+  const flujoVistaCmp = (p: PinMapa): number | null => (esNoCmp(p) && cifrasNoVigentes?.[p.avisoId] ? p.flujo : flujoComparar(p));
   /** Desde la conversación: sin cuenta, la hoja de la cuenta; con dos o tres ids, la comparación; sin ids, el mapa espera el primero.
    *  Lo que Franco anunció, se hace (accion-pantalla.ts › planCompararDesdeFranco): si falta un pin, se pide al servidor y se abre con él.
    *  Devuelve false si no pudo (la conversación lo dice; nunca «Te los comparo» con el mapa pidiendo tocar el primero). */
@@ -1610,7 +1632,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         )}
         {/* ── comparar, lado a lado (tanda 1, lámina 14a) ── */}
         {verComparar && pinesComparar.length >= 2 && (
-          <CompararMapa pines={pinesComparar} uf={uf} flujo={flujoComparar} str={filtros.modalidad === "str"} plazo={plazoComparar} pie={filtros.pie}
+          <CompararMapa pines={pinesVistaCmp} uf={uf} flujo={flujoVistaCmp} str={filtros.modalidad === "str"} plazo={plazoComparar} pie={filtros.pie}
             alVolver={terminarComparar}
             alVer={(p) => { terminarComparar(); setCarrusel(cercanos(visibles, p.avisoId).map((x) => x.avisoId)); setSel(p.avisoId); }}
             alQuitar={(id) => { const resto = marcados.filter((x) => x !== id); setMarcados(resto); if (resto.length < 2) setVerComparar(false); }}

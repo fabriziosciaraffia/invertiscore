@@ -16,7 +16,11 @@ import { execSync } from "node:child_process";
 import { decidir, dividendoDe, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { buscarLugar } from "../../../src/lib/franco-conversa/base/zona";
-import { COMPARAR_MAPA_MAX, nombresComparar, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { COMPARAR_MAPA_COPY as K_CMP, COMPARAR_MAPA_MAX, conCifrasDelServidor, nombresComparar, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { tarjetaCmpMapa } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
+import { columnasComparar } from "../../../src/lib/explorar/comparar-mapa-columnas";
+import { claseDePin } from "../../../src/lib/explorar/capa-negociar";
+import type { PinMapa } from "../../../src/lib/explorar/portal";
 import { ctxBanco } from "./universo";
 import { fichaDe, turno, type Pantalla, type SalidaTurno } from "./turno";
 import { cifrasDe, GRAVES, juzgar, NOMBRE_CATEGORIA, textoAntes, type Antes, type Caso, type Categoria, type Falla } from "./caso";
@@ -250,6 +254,43 @@ function correrCodigos(c: CasoCodigos, ctx: Ctx): Resultado {
   }
   const fallas = unicas(corridas.flatMap((x) => x.fallas));
   return { caso: c, situacion: SIT_CODIGOS, corridas, fallas, gravesSinLector: unicas(graves), pasa: corridas.length > 0 && !fallas.length };
+}
+
+// ── LA VISTA Y EL CHAT DICEN LO MISMO DE UN NO CONVIENE (13-dic-2026, decisión de Fabrizio) ──────────────
+// En la comparación, un No conviene mostraba rayas en la vista (el mapa lo trae sin cifras, decisión del 25-nov) mientras el chat daba su
+// arriendo, su rinde y su flujo, leídos en el servidor. Ahora la vista pide esas mismas cifras (/api/explorar/pines → columnasDelServidor)
+// y las pone en sus columnas No conviene (comparar-mapa.ts › conCifrasDelServidor). El caso arma la comparación de la prueba de Claude —un
+// Comprar de La Moneda y un No conviene como el F-79373 «Universidad de Santiago» (UF 2.300, $265.000, −$135.975)—: el chat con las
+// columnas del servidor y la vista con los pines del mapa más lo que devuelve el servidor, por la MISMA función que dibuja la vista
+// (comparar-mapa-columnas.ts › columnasComparar). Arriendo, rinde y lo del mes tienen que decir lo mismo en las dos, columna por columna.
+// El banco no tiene No conviene en su universo (todos sus deptos convienen): el del caso es sintético, con las cifras del aviso real.
+const CASO_VISTA_CHAT: Caso = { id: "VC-01", fuente: "pedido-fabrizio", texto: "(la comparación abierta con un No conviene: lo que dice la vista contra lo que dice el chat)", espera: { accion: "cualquiera" }, nota: "13-dic-2026: la vista pide al servidor las cifras de los No conviene de la comparación" };
+function correrVistaChat(ctx: Ctx): Resultado {
+  const [comprar] = colsDeTres(["lm-1"], ctx, 30);
+  const no: DeptoCmpMapa = { avisoId: "vc-no-1", nombre: "vc-no-1", dormitorios: 2, m2: 48, banos: 1, precioUF: 2300, arriendo: 265_000, rindePct: null, flujo: -135_975, clase: "no", score: 41 };
+  no.rindePct = Math.round(((no.arriendo! * 12) / (no.precioUF * ctx.uf)) * 1000) / 10;
+  const chatCols = [comprar, no];
+  // El chat: la comparación abierta con las columnas del servidor, por el mismo camino que la ruta.
+  const t = estadosCodigos(ctx).find((x) => x.clave === "t")!.e;
+  const pantalla: Pantalla = { ids: chatCols.map((c) => c.avisoId), cols: chatCols, str: false, pie: 20, plazo: 30 };
+  const s = turno(t, { tipo: "comparo" }, ctx, { pantalla });
+  // La vista: los pines como los trae el mapa (el No conviene sin cifras) y lo que el servidor devuelve para la comparación.
+  const pin = (c: DeptoCmpMapa, veredicto: string, conCifras: boolean): PinMapa => ({ avisoId: c.avisoId, comuna: "Santiago", lat: -33.44, lng: -70.65, m2: c.m2 ?? 0, dormitorios: c.dormitorios ?? 0, banos: c.banos ?? null, tipologia: null, precioUF: c.precioUF, veredicto, score: c.score, flujo: conCifras ? c.flujo : null, arriendo: conCifras ? c.arriendo : null, alta: null });
+  const pines = [pin(comprar, "COMPRAR", true), pin(no, "BUSCAR OTRA", false)];
+  const servidor = Object.fromEntries(chatCols.map((c) => [c.avisoId, { arriendo: c.arriendo, flujo: c.flujo }]));
+  const vistaCols = columnasComparar(conCifrasDelServidor(pines, (p) => claseDePin(p) === "no", servidor), { uf: ctx.uf, flujo: (p) => p.flujo, lugar: () => null });
+  const fallas: Falla[] = [];
+  const msg = s.r.mensajes.find((m) => m.tipo === "comparacion_mapa") as Extract<(typeof s.r.mensajes)[number], { tipo: "comparacion_mapa" }> | undefined;
+  if (!msg) fallas.push({ cat: "falta_lo_esperado", detalle: "el chat no abrió la tabla de la comparación" });
+  const enVista = tarjetaCmpMapa(vistaCols, { str: false, pie: 20, plazo: 30 });
+  for (const k of [K_CMP.arriendo, K_CMP.rinde, "Al mes"]) {
+    const a = msg?.filas.find((f) => f.k === k)?.v ?? [], b = enVista.filas.find((f) => f.k === k)?.v ?? [];
+    // Piso de cobertura: la fila existe en las dos y el No conviene tiene cifra (una raya en las dos también «coincidiría»).
+    if (a.length !== 2 || b.length !== 2) { fallas.push({ cat: "falta_lo_esperado", detalle: `falta la fila «${k}» (chat ${a.length}, vista ${b.length})` }); continue; }
+    if (b[1] === "—") fallas.push({ cat: "cifra_distinta", detalle: `«${k}» del No conviene: la vista muestra una raya y el chat dice ${a[1]}` });
+    a.forEach((v, i) => { if (v !== b[i]) fallas.push({ cat: "cifra_distinta", detalle: `«${k}» de la columna ${i + 1}: el chat dice ${v} y la vista ${b[i]}` }); });
+  }
+  return { caso: CASO_VISTA_CHAT, situacion: SIT_CODIGOS, corridas: [{ donde: "c", salida: s, fallas }], fallas: unicas(fallas), gravesSinLector: unicas(fallas.filter((f) => (GRAVES as readonly string[]).includes(f.cat))), pasa: !fallas.length };
 }
 
 // ── EL MAPA CON UN PERFIL QUE DEJA FUERA DEPTOS (tanda 6) ───────────────────
@@ -587,7 +628,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

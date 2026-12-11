@@ -26,7 +26,7 @@
 //      la vista lo trae del servidor; si no llega, la conversación lo dice (runAccionCumplida).
 // ──────────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
-import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, conCifrasDelServidor, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { CIRCULO_COPY, fraseCorta } from "../../../src/lib/asesoria/circulo";
 import { MOTIVOS_REGISTRO, textosHoja, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
 import { conclusionZonas, idAbrirZonas, respuestaZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } from "../../../src/lib/franco-conversa/base/comparar-zonas";
@@ -197,7 +197,10 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     if (!/\.ex-cmp-filas dd\[data-mejor="1"\] \{ color: #2B558F; \}/.test(leer("src/app/explorar/explorar.css"))) F("5 · el azul de la mejor cifra no es el de la tríada");
     // Las cifras son las de la tarjeta: el mismo flujo (al plazo del perfil o el del mapa) y el mismo rinde.
     const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
-    if (!/<CompararMapa pines=\{pinesComparar\} uf=\{uf\} flujo=\{flujoComparar\} str=\{filtros\.modalidad === "str"\} plazo=\{plazoComparar\}/.test(cli)) F("5 · la vista no recibe el flujo y el plazo de la tarjeta");
+    // ⚠ ACTA 13-dic-2026: la vista recibe los pines con las cifras de los No conviene pedidas al servidor (§11); el flujo de los demás
+    // sigue siendo el de su tarjeta (flujoComparar), y el plazo, el de la tarjeta.
+    if (!/<CompararMapa pines=\{pinesVistaCmp\} uf=\{uf\} flujo=\{flujoVistaCmp\} str=\{filtros\.modalidad === "str"\} plazo=\{plazoComparar\}/.test(cli)
+      || !cli.includes("const flujoVistaCmp = (p: PinMapa): number | null => (esNoCmp(p) && cifrasNoVigentes?.[p.avisoId] ? p.flujo : flujoComparar(p));")) F("5 · la vista no recibe el flujo y el plazo de la tarjeta");
     if (!/const plazoCmpPerfil = plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros\.plazo === PLAZO_POR_DEFECTO \? plazoVivo : null;/.test(cli) || !/plazo=\{plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros\.plazo === PLAZO_POR_DEFECTO \? plazoVivo : null\}/.test(cli)
       || !/const flujoComparar = \(p: PinMapa\): number \| null => \(plazoCmpPerfil != null \? flujosCmp\[p\.avisoId\] \?\? null : p\.flujo\);/.test(cli)) F("5 · el flujo de la comparación no es el de la tarjeta");
     if (!/alVer=\{\(p\) => \{ terminarComparar\(\); setCarrusel\(cercanos\(visibles, p\.avisoId\)\.map\(\(x\) => x\.avisoId\)\); setSel\(p\.avisoId\); \}\}/.test(cli)) F("5 · «Ver este depto» no vuelve al pin");
@@ -409,6 +412,28 @@ export function runRespaldoZonas(F: (m: string) => void): void {
   if (!/pocosRinde: o\.pregunta === "rinde" && tipicoDe\(z\)\.rinde == null && z\.rindePct == null/.test(dec)) F("10 · decidir no avisa a la plantilla cuando pregunta el rinde y no hay");
 }
 
+/** §11 · LAS CIFRAS DEL NO CONVIENE EN LA VISTA (13-dic-2026, decisión de Fabrizio): la vista pide al servidor las cifras de los No conviene
+ *  de la comparación (las mismas del chat), solo con cuenta, y solo las usa en esas columnas; la tarjeta del mapa sigue sin cifras. Que la
+ *  vista y el chat digan lo mismo lo prueba el banco (VC-01); acá, la regla de la función y que la pantalla la use. */
+function runCifrasNo(F: (m: string) => void): void {
+  const p = (avisoId: string, veredicto: string) => ({ avisoId, veredicto, arriendo: null as number | null, flujo: null as number | null });
+  const srv = { a: { arriendo: 700_000, flujo: 20_000 }, b: { arriendo: 265_000, flujo: -135_975 } };
+  const [a, b, c] = conCifrasDelServidor([p("a", "COMPRAR"), p("b", "BUSCAR OTRA"), p("c", "BUSCAR OTRA")], (x) => x.veredicto !== "COMPRAR", srv);
+  if (b.arriendo !== 265_000 || b.flujo !== -135_975) F("11 · el No conviene de la comparación no toma las cifras del servidor");
+  if (a.arriendo !== null || a.flujo !== null) F("11 · un Comprar cambia sus cifras por las del servidor (solo los No conviene las piden)");
+  if (c.arriendo !== null) F("11 · un No conviene sin respuesta del servidor inventa cifras");
+  if (conCifrasDelServidor([p("b", "BUSCAR OTRA")], () => true, null)[0].arriendo !== null) F("11 · sin respuesta del servidor (o sin cuenta) aparecen cifras");
+  const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
+  if (!cli.includes("<CompararMapa pines={pinesVistaCmp} uf={uf} flujo={flujoVistaCmp}")) F("11 · la vista de comparar no recibe los pines con las cifras del servidor");
+  if (!cli.includes("const pinesVistaCmp = useMemo(() => conCifrasDelServidor(pinesComparar, esNoCmp, cifrasNoVigentes)")) F("11 · los pines de la vista no pasan por conCifrasDelServidor");
+  if (!cli.includes('const claveCifrasNo = comparandoChat && !sinCuenta && pinesComparar.some((p) => claseDePin(p) === "no")')) F("11 · las cifras se piden sin cuenta o sin un No conviene en la comparación");
+  const ef = cli.slice(cli.indexOf("useEffect(() => {\n    if (!claveCifrasNo) return;"), cli.indexOf("const cifrasNoVigentes"));
+  if (!ef.includes('fetch("/api/explorar/pines"') || !ef.includes("comparando: JSON.parse(claveCifrasNo)")) F("11 · la vista no pide las cifras a la ruta de los pines con las condiciones de la comparación");
+  if (!cli.includes("const cifrasNoVigentes = cifrasNo && cifrasNo.clave === claveCifrasNo ? cifrasNo.cifras : null;")) F("11 · se usan cifras pedidas con otras condiciones (otro pie, otro plazo u otra selección)");
+  const ruta = sinComentarios(leer("src/app/api/explorar/pines/route.ts"));
+  if (!ruta.includes("user ? pines : pines.map((x) => ({ ...x, flujo: null, arriendo: null }))")) F("11 · la ruta de los pines entrega cifras sin sesión");
+}
+
 /** Para el runner del QUICK: imprime su encabezado y sus fallas, y devuelve cuántas. */
 export async function runCompararMapaTier(): Promise<{ hard: number }> {
   console.log("\n─── TIER COMPARAR-MAPA (comparar en tres toques: la frase de quién gana con su condición, hasta tres por modalidad, la tarjeta de las láminas 14a y 14c, la franja con su X, el pin marcado, «Agregar otro depto», y Franco como círculo · 0 tokens) ───");
@@ -418,6 +443,7 @@ export async function runCompararMapaTier(): Promise<{ hard: number }> {
   runAccionCumplida((m) => fallas.push(m));
   runCabeceraCodigo((m) => fallas.push(m));
   runRespaldoZonas((m) => fallas.push(m));
+  runCifrasNo((m) => fallas.push(m));
   for (const f of fallas) console.log(`  ✗ ${f}`);
   console.log(fallas.length ? `  ${fallas.length} falla(s) dura(s)` : "  ✓ COMPARAR-MAPA en orden");
   return { hard: fallas.length };
@@ -430,6 +456,7 @@ if (process.argv[1]?.endsWith("comparar-mapa-catch-test.ts")) {
     runAccionCumplida((m) => fallas.push(m));
     runCabeceraCodigo((m) => fallas.push(m));
     runRespaldoZonas((m) => fallas.push(m));
+    runCifrasNo((m) => fallas.push(m));
     for (const f of fallas) console.log(`  ✗ ${f}`);
     console.log(fallas.length ? `  ${fallas.length} falla(s)` : "  ✓ COMPARAR-MAPA en orden");
     process.exit(fallas.length ? 1 : 0);
