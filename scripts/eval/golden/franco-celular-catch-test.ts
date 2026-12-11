@@ -14,6 +14,7 @@ import * as Turno from "../../../src/lib/franco-conversa/turno";
 import * as Perfil from "../../../src/lib/asesoria/perfil";
 import * as Precios from "../../../src/lib/franco-conversa/precios";
 import { BURBUJA_MAX, fraseBurbuja } from "../../../src/lib/asesoria/circulo";
+import { sinCortarCodigo } from "../../../src/lib/explorar/codigo";
 import { CARTEL_COPY, cartelVista } from "../../../src/lib/franco-conversa/base/comandos";
 
 const RAIZ = join(__dirname, "../../..");
@@ -579,7 +580,9 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     if (/\.as-barra-tres \{[^}]*flex-direction: row/.test(css178) || !/\.as-barra-tres \{ position: static; \}/.test(css178)) F("17.9 · la barra de los 3 mejores va en fila y aprieta la línea de Franco");
     // 17.10 · El «%» no queda solo al inicio de una línea: en el guion y en las respuestas de Franco, espacio que no se corta.
     // Acta v2.2 (punto 1): el texto pasa por sinCortePct dentro de escrito(), mientras se escribe y ya escrito.
-    if (!/const sinCortePct = \(t: string\) => t\.replace\(\/\(\\d\) %\/g, "\$1 %"\);/.test(ap) || !/const escrito = \(key: string, t: string\) => \(tipeando\?\.key === key \? <Tipeo texto=\{sinCortePct\(t\)\}[^;]*: sinCortePct\(t\)\);/.test(ap)) F("17.10 · el «%» se corta de su número en el chat");
+    if (!/const sinCortePct = \(t: string\) => sinCortarCodigo\(t\)\.replace\(\/\(\\d\) %\/g, "\$1 %"\);/.test(ap) || !/const escrito = \(key: string, t: string\) => \(tipeando\?\.key === key \? <Tipeo texto=\{sinCortePct\(t\)\}[^;]*: sinCortePct\(t\)\);/.test(ap)) F("17.10 · el «%» se corta de su número en el chat");
+    // El identificador (11-dic-2026): sinCortePct pasa además por sinCortarCodigo, y el guion de «F-48213» tampoco se corta en el chat.
+    if (!/import \{ sinCortarCodigo \} from "@\/lib\/explorar\/codigo";/.test(ap) || sinCortarCodigo("el de La Moneda (F-48213)") !== "el de La Moneda (F\u201148213)" || sinCortarCodigo("UF 48.213") !== "UF 48.213") F("17.10b · el código se puede partir en su guion en el chat");
     // ── 18 · PREGUNTAS QUE PIDEN CAMBIAR LA BÚSQUEDA (punto 12) ──
     const Est18 = await import("../../../src/lib/franco-conversa/estaciones") as unknown as Record<string, any>;
     const m18 = Est18.estacionesNombradas?.("mejor muéstrame deptos cercanos a estación Matta línea 3") ?? [];

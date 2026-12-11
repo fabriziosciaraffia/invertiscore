@@ -1343,7 +1343,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // La franja de arriba (láminas 14b y 14c): con la tarjeta de otro depto abierta, con quién se compara; si no, que toque otro.
   const nombresCmp = useNombresComparar(pinesComparar);
   const franjaCmp = !eligiendoCmp ? null : marcados.length === 0 ? COMPARAR_MAPA_COPY.franjaPrimero : tarjeta && sel && !marcados.includes(sel)
-    ? sinCortarCodigo(franjaComparando(pinesComparar.map((p) => ({ nombre: nombresCmp[p.avisoId], precioUF: p.precioUF }))))
+    ? franjaComparando(pinesComparar.map((p) => ({ nombre: nombresCmp[p.avisoId], precioUF: p.precioUF })))
     : COMPARAR_MAPA_COPY.franjaElegir;
   // La hoja del compartido con el pin de hoy (con el precio negociado de hoy si se movió): el de `todos`.
   const pinComp = hojaComp?.tipo === "pin" ? porId.get(hojaComp.avisoId) ?? null : null;
@@ -1537,7 +1537,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           {/* LA FRANJA DE COMPARAR (láminas 14b y 14c): arriba, mientras se elige con quién comparar; la X termina el modo. */}
           {vista === "mapa" && franjaCmp && (
             <div className="ex-cmp-franja" role="status" data-explorar="comparar-franja">
-              <p>{franjaCmp}</p>
+              <p>{sinCortarCodigo(franjaCmp)}</p>
               <button type="button" className="ex-cmp-salir" onClick={terminarComparar} aria-label={COMPARAR_MAPA_COPY.salir} data-explorar="comparar-salir">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               </button>
