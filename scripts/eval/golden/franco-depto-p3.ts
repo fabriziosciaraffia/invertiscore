@@ -360,7 +360,10 @@ export async function runFrancoDeptoP3(F: (m: string) => void): Promise<string[]
     if (!/m\.id >= desde\.current!/.test(barra)) F("8.9 · una tarjeta de antes (otra página) abriría la barra al montarse");
     if (!/o\.id\.startsWith\("sim_"\) \|\| o\.id\.startsWith\("dep_"\)/.test(barra)) F("8.9 · la barra no muestra «Seguir con este»");
     if (!/if \(m\.m\.tipo === "comparacion"\) return \(/.test(barra) || !/if \(x\.m\.tipo === "comparacion"\) return \(/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("8.9 · la comparación no se dibuja en la barra o en la conversación del mapa");
-    if (!/const entera = \(s: string\) => \(\/\\d\/\.test\(s\) \? s\.replace\(\/ \/g, "\\u00a0"\) : s\);/.test(cmp) || !/<td>\{entera\(f\.a\)\}<\/td><td>\{entera\(f\.b\)\}<\/td>/.test(cmp)) F("8.9 · las cifras de la comparación se pueden cortar (sin espacios duros)");
+    // ⚠ ACTA 12-dic-2026 (revisión a 360 con tres columnas: el «−» de «−$135.975» quedaba solo en una línea): `entera` ahora además une el
+    // signo a la cifra (U+2060). La regla sigue: los espacios de una cifra son duros; ya no se fija la línea entera, que COMPARAR-MAPA §9
+    // vigila con el signo.
+    if (!/const entera = \(s: string\) => \(\/\\d\/\.test\(s\) \? s\.replace\(\/ \/g, "\\u00a0"\)[^;\n]*: s\);/.test(cmp) || !/<td>\{entera\(f\.a\)\}<\/td><td>\{entera\(f\.b\)\}<\/td>/.test(cmp)) F("8.9 · las cifras de la comparación se pueden cortar (sin espacios duros)");
     if (!/\.fs-cmp-tabla \{ width: 100%;/.test(css) || /font-family:[^;]*(Mono|(?<!sans-)serif)/i.test(css)) F("8.9 · la tabla de la comparación no ocupa el ancho de la tarjeta o usa otra letra");
     // Notebooks bajos (1280 × 610, 1.210 × 615): las sugerencias bajan a 32 px (con mouse) y las filas se juntan. PARTE 4b: el panel ya no
     // gana margen (es el del mapa, de alto fijo, §10); la tarjeta que no cabe se lee bajando dentro del hilo, parada en su borde de arriba.
