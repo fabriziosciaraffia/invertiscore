@@ -210,6 +210,10 @@ export const PLANTILLAS = {
     return zs.map(una).join(" ");
   }),
   santiago_cual: p(true, () => "¿Toda la ciudad o la comuna de Santiago, el centro?", () => "¿Te muestro toda la ciudad o solo la comuna de Santiago?"),
+  // «Comparar» a secas con una zona a la vista (tanda 7, punto 1): los botones «Dos deptos» y «Dos comunas».
+  que_comparar: p(true, () => "¿Qué quieres comparar?", () => "¿Qué comparo?"),
+  con_cual_zona: p(true, (d) => `¿Con cuál comparo ${d.donde}?`),
+  cuales_zonas: p(true, () => "¿Qué dos comunas comparo? Dímelas, por ejemplo «Ñuñoa y Macul»."),
   cual_zona: p(true, () => "¿Cuál te muestro?", () => "¿Cuál de las dos te muestro?"),
   // `ref`: lo que lo distingue en la vista (zona › nombreDistinto; regla 4 de la segunda pasada): nunca «el de Las Condes» en Las Condes.
   el_mas_barato: p(true, (d) => `El más barato de los ${miles(Number(d.n))} ${d.donde} es ${d.ref}${d.m2 ? `, de ${miles(Number(d.m2))} m²` : ""}, a UF ${miles(Number(d.precio))}. ${PREGUNTA_PUERTAS}`),
@@ -238,6 +242,9 @@ export const PLANTILLAS = {
   filtros_limpios: p(true, (d) => `Listo: quité el lugar y los filtros. En todo Santiago ${conv(d.n)}${d.alcanzan != null ? ` y ${d.alcanzan === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.alcanzan)}`}` : ""}.`),
   /** El lente apagado (tanda 6, A6): todos en color, el perfil guardado y la forma de volver (el botón). */
   lente_fuera: p(true, (d) => `Te muestro todos los que convienen ${d.donde}, te alcancen o no: ${miles(d.n)}${d.alcanzan ? `, y ${d.alcanzan === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.alcanzan)}`}` : ""}. Tu perfil sigue guardado.`),
+  // «Muéstrame los 30» (tanda 7, punto 5): sin perfil, todos; con otra cifra, las dos cuentas que tiene.
+  los_n: p(true, (d) => (d.n === 1 ? `Te muestro el que conviene ${d.donde}. Tócalo para verlo.` : `Te muestro los ${miles(d.n)} que convienen ${d.donde}. Toca el que quieras ver.`)),
+  los_n_otra: p(true, (d) => `${cap(zonaFrase(d.donde))} convienen ${miles(d.convienen)}${d.alcanzan != null ? ` y te ${d.alcanzan === 1 ? "alcanza 1" : `alcanzan ${miles(d.alcanzan)}`}` : ""}; no tengo un grupo de ${miles(d.n)}.${d.alcanzan != null ? " ¿Cuáles te muestro?" : ""}`),
   lente_dentro: p(true, (d) => `Listo, vuelvo a tu perfil: ${d.donde} ${d.n === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.n)}`}${d.convienen > d.n ? ` de los ${miles(d.convienen)} que convienen` : ""}.`),
   lente_sin_perfil: p(true, () => "Ya ves todos los que convienen: sin tu perfil no separo los que te alcanzan."),
   /** «Cambiar mi perfil» (tanda 6, A5): lo que tiene guardado y qué cambia. */

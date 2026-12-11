@@ -29,7 +29,7 @@ import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./p
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
 import { rindeComunas, type RindeComunas } from "../rinde-comunas";
 import { SUPUESTO_TEXTO } from "./supuestos";
-import { porQueCmp } from "./comparar-mapa-charla";
+import { OPC_DOS_COMUNAS, OPC_DOS_DEPTOS, porQueCmp } from "./comparar-mapa-charla";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { claveSugerencia, esSugerencia, sugerenciasDe, type EstadoSugerencias } from "./sugerencias";
 import { calcularTope, pieParaPreaprobado, plazoMascara, type PerfilTope, type Tope } from "./tope";
@@ -84,7 +84,7 @@ export class B {
 }
 /** Las partes que preguntan lo que le falta a Franco para responder: de cuál depto habla. */
 const ACLARA = new Set<string>(["tres_cual", "cual_depto"]);
-const PASO = new Set<string>(["cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
+const PASO = new Set<string>(["que_comparar", "con_cual_zona", "cuales_zonas", "los_n", "los_n_otra", "cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -237,7 +237,9 @@ function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasific
   subir(e, Math.max(2, e.peldano) as Peldano);
   b.acciones.push(comandoMostrar(z, { todos: !!e.mirando.sinLente }));
   const donde = dondeDe(z.lugar) + (z.filtro.cercaMetro && z.lugar?.tipo !== "estacion" ? " cerca del metro" : "");
-  if (o.alternativa) b.di("mostrar_alcanzan_alt", { n: nDe(z) });
+  // «Te muestro los 0.» (tanda 7, al probar el punto 6): la estación ofrecida sin un perfil puede no tener ninguno que le alcance; ahí no
+  // se dice «te muestro», y la línea que sigue (no le alcanza ninguno, con la más cercana donde sí) lo explica.
+  if (o.alternativa && nDe(z) > 0) b.di("mostrar_alcanzan_alt", { n: nDe(z) });
   // EL NÚMERO DEL MENSAJE ES EL DEL MAPA (05-dic-2026, encargo de Fabrizio: «cerca de Tobalaba convienen 4» con 3 en el mapa, y «convienen
   // 12» con 0). Con tope, el mapa muestra los que le alcanzan (`comandoMostrar` › `ids`); al preguntar por la zona, Franco decía todos los
   // que convienen ahí, sin tope. Ahora dice los mismos que el mapa, también cuando no le alcanza ninguno (el mapa muestra 0 y la persona
@@ -458,6 +460,8 @@ function mostrarPocos(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona): boolean {
   subir(e, 3);
   e.propuestas[3] = "si";
   b.acciones.push({ tipo: "tres", ids });
+  // «Te muestro los 2. Te muestro los dos: toca uno…» (tanda 7, punto 6): al aceptar la oferta, la línea de pocos ya dice que los muestra.
+  b.partes = b.partes.filter((x) => x.p !== "mostrar_alcanzan_alt");
   b.di("pocos", { n: ids.length, dicho, donde: etiquetaZona(z.lugar, z.filtro) });
   const quitar: Opcion[] = Object.keys(z.filtro).length ? [{ id: "filtro:quitar", texto: "Quitar el filtro" }] : [];
   abrir(e, b, null, [...(ids.length === 1 ? [{ id: "tres:hablar:1", texto: "Cuéntame de ese" }] : []), ...quitar]);
@@ -686,11 +690,23 @@ function lente(e: EstadoConversacion, b: B, ctx: Ctx, fuera: boolean): void {
   if (!e.tope) { delete e.mirando.sinLente; abrir(e, b, null); b.di("lente_sin_perfil"); return; }
   if (fuera) e.mirando.sinLente = true; else delete e.mirando.sinLente;
   const z = verZona(e, ctx);
+  // Donde hoy no conviene ninguno, «todos» no tiene a quién mostrar: la zona vacía, con su alternativa (tanda 7, «todos en Tobalaba»).
+  if (fuera && z.convienen === 0) { mostrar(e, b, ctx); return; }
   b.acciones.push(comandoMostrar(z, { todos: fuera }));
   const donde = etiquetaZona(z.lugar, z.filtro);
   if (fuera) { b.di("lente_fuera", { donde, n: z.convienen, alcanzan: z.leAlcanzan ?? 0 }); abrir(e, b, null, [{ id: "lente:dentro", texto: "Solo los que me alcanzan" }]); return; }
   b.di("lente_dentro", { donde, n: z.leAlcanzan ?? 0, convienen: z.convienen });
   abrir(e, b, null);
+}
+/** «MUÉSTRAME LOS 30» (tanda 7, punto 5, grave: no había respuesta escrita, solo «Seguir mirando»). Si la cuenta es la de los que convienen
+ *  aquí, es pedirlos todos: en color (sin el lente) y con su línea; si es la de los que le alcanzan, es el lente; otra cifra, Franco dice
+ *  las dos cuentas que tiene y no inventa un grupo. */
+function verLosN(e: EstadoConversacion, b: B, ctx: Ctx, n: number): void {
+  const z = verZona(e, ctx);
+  if (n === z.convienen) { if (e.tope) lente(e, b, ctx, true); else { b.acciones.push(comandoMostrar(z)); b.di("los_n", { n, donde: etiquetaZona(z.lugar, z.filtro) }); abrir(e, b, null); } return; }
+  if (e.tope && z.leAlcanzan != null && n === z.leAlcanzan) { lente(e, b, ctx, false); return; }
+  b.di("los_n_otra", { n, convienen: z.convienen, alcanzan: e.tope ? z.leAlcanzan ?? 0 : null, donde: etiquetaZona(z.lugar, z.filtro) });
+  abrir(e, b, null, e.tope ? [{ id: "lente:fuera", texto: "Todos los que convienen" }, { id: "lente:dentro", texto: "Solo los que me alcanzan" }] : []);
 }
 /** «Cambiar mi perfil» (tanda 6, A5): lo que tiene guardado y qué cambia; el dato nuevo recalcula el tope y mueve el mapa. */
 function cambiarPerfil(e: EstadoConversacion, b: B): void {
@@ -1228,6 +1244,9 @@ function explicar(e: EstadoConversacion, b: B, ctx: Ctx, que: "uno" | "tres", n?
  *  se niega, y no pasa por el modelo. */
 /** «Muéstrame todos» dicho (punto 5, 05-dic-2026): quita el filtro de dormitorios; si los quiere, los repite («todos los de 2 dormitorios»). */
 function verTodos(e: EstadoConversacion, b: B, ctx: Ctx) {
+  // «TODOS» ES EL GRUPO QUE SIGUE (tanda 7, punto 5): con 3 de los 15 que le alcanzan a la vista, son los 15 (P16); si ya están a la vista
+  // todos los que le alcanzan, son todos los que convienen, en color («todos esos» tras «convienen 6 y te alcanzan 3»).
+  if (e.tope && !e.mirando.filtro.dormitorios) { const z = verZona(e, ctx); if (z.leAlcanzan != null && e.mirando.tres.length >= z.leAlcanzan && z.convienen > z.leAlcanzan) { lente(e, b, ctx, true); return; } }
   if (e.mirando.filtro.dormitorios) { const { dormitorios: _sin, ...resto } = e.mirando.filtro; void _sin; e.mirando.filtro = resto; e.mirando.filtroFuente = "dicho"; }
   opcion(e, b, ctx, "tres:mapa");
 }
@@ -1288,6 +1307,21 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   }
   if (id === OPC_CAMBIAR_PERFIL.id) { cambiarPerfil(e, b); return; }
   if (id === "lente:dentro") { lente(e, b, ctx, false); return; }
+  if (id === "lente:fuera") { lente(e, b, ctx, true); return; }
+  // «Dos comunas» (tanda 7, punto 1): con cuál compara la zona que mira, con las más cercanas como botones; tocar una las pone lado a lado.
+  if (id === OPC_DOS_COMUNAS.id) {
+    const actual = e.mirando.lugar;
+    const vecinas = actual ? cercanas(actual).slice(0, 3) : [];
+    if (!actual || !vecinas.length) { b.di("cuales_zonas"); abrir(e, b, null); return; }
+    b.di("con_cual_zona", { donde: actual.nombre });
+    abrir(e, b, null, vecinas.map((l) => ({ id: `cmpz:${l.nombre}`, texto: l.nombre })));
+    return;
+  }
+  if (tipo === "cmpz") {
+    const actual = e.mirando.lugar;
+    const otro = buscarLugar(id.slice(5))?.lugar;
+    if (actual && otro && otro.nombre !== actual.nombre) { compararZonas(e, b, ctx, [actual, otro], {}, null); return; }
+  }
   if (id === "cambiar:pie" || id === "cambiar:renta") { const k = a as "pie" | "renta"; b.di("cambiar_dato", { clave: k }); abrir(e, b, { tipo: "dato", clave: k }, [], k); return; }
   if (id === "filtro:quitar") { e.mirando.filtro = {}; e.mirando.filtroFuente = "opcion"; abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
   if (tipo === "donde_alcanza") { irALugar(e, null, "opcion"); abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
@@ -1398,10 +1432,13 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.temas?.includes("precio_ver")) b.datosTema.precio_ver = { cuenta: e.cuenta, creditos: typeof ctx.creditos === "number" ? ctx.creditos : null };
   b.clasificacion = c;
   if (c.opcion) { opcion(e, b, ctx, c.opcion.id); return; }
+  // «Comparar» a secas con una zona a la vista (tanda 7, punto 1): qué compara, con dos botones.
+  if (c.queComparar) { b.di("que_comparar"); abrir(e, b, null, [{ ...OPC_DOS_DEPTOS }, { ...OPC_DOS_COMUNAS }]); return; }
   if (c.quitarFiltros) { limpiarFiltros(e, b, ctx); return; }
   if (c.cambiarPerfil) { cambiarPerfil(e, b); return; }
   // «Sin mi perfil, en Ñuñoa»: primero el lugar, después el lente (que vale para ese lugar).
   if (c.lente) { if (c.lugar) irALugar(e, c.lugar, "dicho"); lente(e, b, ctx, c.lente === "fuera"); return; }
+  if (c.verLosN != null) { verLosN(e, b, ctx, c.verLosN); return; }
   const pideAlgo = !!(c.lugar || c.filtro || c.pideTope || c.pideTres || c.lugarFuera);
   // En el guion, nombrar un lugar cuando la pregunta es «¿Dónde buscamos?» es la respuesta; cualquier otro pedido lo saca del guion.
   const respondeDonde = e.modo === "guion" && e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "donde" && !!c.lugar;
@@ -2048,7 +2085,9 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
   }
   // UNA PREGUNTA NUNCA QUEDA SIN RESPUESTA ESCRITA (tanda 4, punto A1): si los filtros de no repetir dejaron el turno sin texto (un depto ya
   // propuesto se vuelve a pedir), la pregunta va a la duda y no se abre ninguna tarjeta en silencio.
-  if (ev.tipo === "dice" && b.partes.length === 0 && ES_PREGUNTA.test(normal(ev.texto))) {
+  // Y NINGUNA FRASE ESCRITA TERMINA EN SILENCIO (tanda 7, punto 5, grave: «Muéstrame los 30» no era una pregunta y quedó sin respuesta, con
+  // el «Seguir mirando» de antes): sin botones que retomar, lo que no supo leer el código va a la duda, que lo contesta con el contexto.
+  if (ev.tipo === "dice" && b.partes.length === 0 && (ES_PREGUNTA.test(normal(ev.texto)) || b.opciones.length === 0)) {
     b.acciones = b.acciones.filter((a) => a.tipo !== "activo" && a.tipo !== "tres");
     b.partes.push({ p: "duda", pregunta: ev.texto.trim(), sobre: null });
   }

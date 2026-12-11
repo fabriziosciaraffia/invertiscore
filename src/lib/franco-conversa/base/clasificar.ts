@@ -95,6 +95,10 @@ export interface Clasificacion {
   recomienda?: true;
   /** «¿Ñuñoa o Providencia?»: dos zonas que compara. Lo contesta el código con las cifras de las dos (punto 4, 05-dic-2026). */
   comparaZonas?: Lugar[];
+  /** «Comparar» a secas con una zona a la vista y sin depto (tanda 7, punto 1): Franco pregunta qué compara, dos deptos o dos comunas. */
+  queComparar?: true;
+  /** «Muéstrame los 30», «quiero ver los 30» (tanda 7, punto 5): una cuenta; si es la que Franco acaba de decir, es pedir esos. */
+  verLosN?: number;
   /** Lo que puede apartar al mes para juntar el pie («si aparto 300 lucas al mes, ¿cuánto me demoro?»), en pesos: no es renta ni pie. */
   ahorroMes?: number;
   /** «Muéstrame Santiago» suelto: ¿toda la ciudad o la comuna? Franco pregunta con dos botones (punto 5, 05-dic-2026). */
@@ -224,8 +228,11 @@ const SALIR_ZONA = /\b(muestrame todo$|muestrame todos los que convienen$|muestr
 const QUITAR_FILTROS = /^(?:ya |ok |bueno |oye |porfa |por favor )?(?:limpia|limpiar|limpiame|limpies|quita|quitar|quitame|quites|saca|sacar|sacame|borra|borrar|borrame|elimina|eliminar|resetea|resetear|reinicia)(?: (?:todos|todo))?(?: (?:los|el|mis|tus))? filtros?(?: (?:del mapa|del menu|porfa|por favor|todos|po))*$|^sin (?:ningun )?filtros?$|^(?:ver |muestrame )?todo santiago sin filtros$/;
 const CAMBIAR_PERFIL = /^(?:quiero |puedo |necesito )?(?:cambiar|modificar|editar|actualizar|corregir|cambia|cambiemos) (?:mi|el) perfil$/;
 const LENTE_FUERA = /\b(?:sin (?:mi|el) perfil|ignora (?:mi|el) perfil|aunque no me alcance[n]?|(?:tambien )?los que no me alcanzan(?: tambien)?|todos en color|todos aunque no me alcancen|muestrame todos los que convienen aunque)\b/;
+const TODOS_EN = /^(?:y |ya |ok |bueno |entonces |pero )?(?:muestrame|muestramelos|ensename|ensenamelos|quiero ver|quiero verlos|puedo ver|ver|verlos|dejame ver|mejor muestrame)(?: a)? (?:todos|todas|todo)(?: los deptos?| los departamentos?| los que (?:convienen|hay))? (?:en|de|del|cerca de|cerca del|por|alrededor de) (.+)$/;
+const VER_LOS_N = /^(?:y |ya |ok |bueno |entonces |pero )?(?:muestrame|muestramelos|ensename|ensenamelos|quiero ver|quiero verlos|puedo ver|ver|verlos|dejame ver|mejor muestrame|dame)(?: a)? (?:los|las|esos|esas|estos|estas)(?: todos)? (\d{1,4}|dos|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince|dieciseis|diecisiete|dieciocho|diecinueve|veinte|treinta|cuarenta|cincuenta)(?: deptos?| departamentos?| que convienen)?(?: en el mapa)?$/;
+const CUENTA_EN_PALABRAS: Record<string, number> = { dos: 2, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, treinta: 30, cuarenta: 40, cincuenta: 50 };
 const LENTE_DENTRO = /^(?:muestrame |ver |dejame )?solo (?:los|lo) que me alcanza[n]?$/;
-const VER_TODOS = /^(?:y |ya |ok |bueno |entonces )?(?:(?:muestrame|muestramelos|ensename|ensenamelos|quiero ver|quiero verlos|puedo ver|puedo verlos|ver|verlos|dejame ver|mejor muestrame|mejor muestramelos)(?: a)? todos(?: esos| ellos)?(?: los (?:de (?:ahi|aca|alli|esa zona|la zona|este lugar)|que hay(?: ahi)?|que me alcanzan))?(?: en el mapa)?|todos en el mapa|verlos todos en el mapa)(?: (?:por favor|porfa|porfavor))?$/;
+const VER_TODOS = /^(?:y |ya |ok |bueno |entonces )?(?:todos esos|todos ellos|esos todos|(?:muestrame|muestramelos|ensename|ensenamelos|quiero ver|quiero verlos|puedo ver|puedo verlos|ver|verlos|dejame ver|mejor muestrame|mejor muestramelos)(?: a)? todos(?: esos| ellos)?(?: los (?:de (?:ahi|aca|alli|esa zona|la zona|este lugar)|que hay(?: ahi)?|que me alcanzan))?(?: en el mapa)?|todos en el mapa|verlos todos en el mapa)(?: (?:por favor|porfa|porfavor))?$/;
 /** «¿Por qué ese?», «¿por qué esos 3?», «¿por qué lo eliges?», «¿por qué me recomiendas ese?» (punto 1 del 04-dic-2026). */
 const POR_QUE = /^(?:y |pero |ok |ya |oye )?(?:por ?que|como|en que te basas para) (?:(?:me )?(?:lo |los |la |las )?(?:eliges|elegiste|escogiste|escoges|recomiendas|recomendaste|propones|propusiste|sugieres|sugeriste|mostraste|muestras|elegiste a)(?: (?:ese|este|esos|estos|esa|esas)(?: 3| tres)?)?|(?:ese|este|esa|esos|estos|esas)(?: 3| tres)?(?: depto| departamento|s)?(?: y no (?:otro|otros|el otro|los otros))?)(?: depto| departamento)?$/;
 /** «El 1», «del 2», «el tercero»: uno de sus 3 por su número, sin una unidad detrás («el 2 dormitorios» no). */
@@ -263,6 +270,7 @@ const COMPARA_RESTO = /^(?:\s|\b(?:y|o|u|pero|ya|entre|vs|versus|cual|cuales|con
 /** Los dos lugares que compara, en el orden en que los dijo; null si no compara. «¿Ñuñoa o Providencia?» sin palabra de comparación
  *  también compara (05-dic-2026, pasada de Fabrizio, punto 4): dos lugares unidos por «o» en una pregunta. */
 const COMPARA_TRES = /compar\w*\b.*\b(los (3|tres|dos|2)|estos|esos|ellos|cada uno|entre si)\b|^compar\w*(melos|los)$/;
+const A_SECAS_CMP = /^(?:y |ya |bueno |oye )?(?:quiero |puedo |podemos |me gustaria |vamos a )?compar\w*$/;
 const COMPARA_CON = /^(?:y |ya |bueno |oye )?compar\w*\s*(?:la |lo |las |los )?(?:con|contra|a)?\s*/;
 function lugaresComparados(sinPunt: string, conO = false, actual: Lugar | null = null): Lugar[] | null {
   // «Compárala con Providencia» (sugerencia de la zona, 06-dic-2026): un solo lugar más la zona que se mira.
@@ -271,7 +279,7 @@ function lugaresComparados(sinPunt: string, conO = false, actual: Lugar | null =
     if (otro && otro.nombre !== actual.nombre) return [actual, otro];
   }
   if (!COMPARA.test(sinPunt) && !(conO && /\bo\b/.test(sinPunt))) return null;
-  const ls = sinPunt.split(/\b(?:y|o|vs|versus|contra)\b/).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
+  const ls = sinPunt.split(/\b(?:y|o|vs|versus|contra|con)\b/).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
   const distintos = ls.filter((l, i) => ls.findIndex((x) => x.nombre === l.nombre) === i);
   return distintos.length >= 2 ? distintos.slice(0, 2) : null;
 }
@@ -446,6 +454,20 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   if (QUITAR_FILTROS.test(sinPunt)) { out.quitarFiltros = true; return out; }
   if (CAMBIAR_PERFIL.test(sinPunt)) { out.cambiarPerfil = true; return out; }
   if (LENTE_DENTRO.test(sinPunt)) { out.lente = "dentro"; return out; }
+  // «MUÉSTRAME TODOS EN TOBALABA» (tanda 7, punto 4): con un lugar en la misma frase, va al lugar y sin el lente (todos en color). Antes la
+  // frase no calzaba con «ver todos» (anclada al final) y salía como «muéstrame Tobalaba», con los grises.
+  {
+    const te = sinPunt.match(TODOS_EN);
+    const l = te ? buscarLugar(te[1])?.lugar : null;
+    if (l && e.tope) { out.lugar = l; out.lente = "fuera"; return out; }
+  }
+  // «Muéstrame los 30», «quiero ver esos 30» (tanda 7, punto 5, grave: no tenía respuesta escrita). `decidir` lo compara con lo que acaba
+  // de decir. «Los 3» son sus 3 (pideTres), no una cuenta.
+  {
+    const ln = sinPunt.match(VER_LOS_N);
+    const nn = ln ? (CUENTA_EN_PALABRAS[ln[1]] ?? Number(ln[1])) : null;
+    if (nn != null && nn !== 3) { out.verLosN = nn; return out; }
+  }
   if (LENTE_FUERA.test(sinPunt) || (e.tope && !e.mirando.tres.length && VER_TODOS.test(sinPunt))) { out.lente = "fuera"; return out; }
   if (VER_TODOS.test(sinPunt)) { out.verTodos = true; return out; }
   if (algoPropuesto && INVERTIR.test(sinPunt)) { const n = sinPunt.match(/\b(?:el|numero) ([123]|uno|dos|tres|primero|segundo|tercero)\b/); out.invertir = n ? { n: NUM_TRES[n[1]] } : {}; return out; }
@@ -486,6 +508,7 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
     const cz = /\?/.test(todo) || PREGUNTA.test(sinPunt) || COMPARA_CON.test(sinPunt) ? lugaresComparados(sinPunt, true, e.mirando.lugar) : null;
     if (cz) out.comparaZonas = cz;
   }
+  if (!out.comparaZonas && A_SECAS_CMP.test(sinPunt) && e.mirando.lugar && !e.mirando.deptoAbierto && !e.mirando.tres.length) { out.queComparar = true; return out; }
   // Uno de sus 3 (punto 5): solo con los 3 en pantalla. Antes que el sí («ya, y el 2?»), que «los 3» («cuál de los 3 es más barato») y que la duda.
   if (e.mirando.tres.length > 1 && !out.comparaZonas && COMPARA_TRES.test(sinPunt)) { out.comparaTres = true; return out; }
   if (e.mirando.tres.length > 0 && !out.comparaZonas) {

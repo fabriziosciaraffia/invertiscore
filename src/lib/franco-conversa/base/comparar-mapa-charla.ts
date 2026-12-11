@@ -22,7 +22,7 @@ import { etiquetaVeredicto } from "../../veredicto-etiqueta";
 import { frasesDe, MAX_FRASES, type MensajeFranco, type RespuestaConversar } from "./conversar";
 import { OPC_SEGUIR_GUION, type EstadoConversacion, type Evento } from "./estado";
 import { textoDe, type Parte } from "./plantillas";
-import { normal } from "./zona";
+import { buscarLugar, normal } from "./zona";
 import { deptoPorPrecio, precioNombrado } from "./depto-por-precio";
 
 export const CMP_CHARLA_COPY = {
@@ -483,6 +483,8 @@ const DE_CERO = /\b(otra comparacion|nueva comparacion|de nuevo|desde cero|empez
  *  última comparación SOLO si fue lo último que pasó en la conversación (el turno no avanzó desde entonces). */
 export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: readonly string[] | null, aLaVista: ReadonlyArray<{ id: string; precioUF: number }> = []): PlanCmp {
   if (ev.tipo === "comparo") return pantallaIds && pantallaIds.length >= 2 ? { tipo: "comparo", ids: [...pantallaIds] } : null;
+  // «Dos deptos» a la pregunta de qué comparar (tanda 7, punto 1): el mapa espera el primero.
+  if ((ev.tipo === "toca" && ev.id === OPC_DOS_DEPTOS.id) || (ev.tipo === "dice" && e.opciones.some((o) => o.id === OPC_DOS_DEPTOS.id) && normal(ev.texto).replace(/[.!?¡¿]/g, "").trim() === normal(OPC_DOS_DEPTOS.texto))) return { tipo: "pedir", ids: [] };
   if (ev.tipo !== "dice" || ev.guiado) return null;
   // Punto 8: un depto nombrado por su precio. Puntos 8 y 9: con la comparación todavía en el hilo (no solo recién), un porqué o un precio
   // hablan de ella, salvo que el precio sea el de uno de sus 3 que no está en la comparación (de ese habla `decidir`).
@@ -501,6 +503,11 @@ export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: rea
   const deOtro = pn != null && !!e.cmpMapa && aLaVista.some((x) => !e.cmpMapa!.ids.includes(x.id) && deptoPorPrecio(pn.uf, [x]));
   const ids = pantallaIds && pantallaIds.length >= 2 ? [...pantallaIds] : e.cmpMapa && (e.cmpMapa.turno === e.turno || (enHilo && !deOtro)) ? [...e.cmpMapa.ids] : null;
   if (q && ids) return { tipo: "pregunta", q, ids, ...(pn ? { precio: pn.uf } : {}), ...(refId && ids.includes(refId) ? { refId } : {}) };
+  // COMPARAR CON UN LUGAR ES COMPARAR ZONAS (tanda 7, punto 1: «Muéstrame la Florida» → «Compárala con Macul» dejaba el mapa esperando el
+  // primer depto). Una frase que nombra una comuna o una estación y no habla de deptos la contesta `decidir` (las dos zonas lado a lado);
+  // «comparar» a secas con una zona a la vista y sin depto pregunta qué comparar (dos deptos o dos comunas). Comparar deptos es solo cuando
+  // la frase habla de deptos, dice «este» con un depto a la vista o viene del botón. Lo fija el banco (CZ-*).
+  if (pideComparar(ev.texto) && !q && !hablaDeDeptos(ev.texto, e) && (nombraUnLugar(ev.texto) || (aSecas(ev.texto) && !!e.mirando.lugar && !e.mirando.deptoAbierto && !e.mirando.tres.length && !pantallaIds?.length))) return null;
   if (pideComparar(ev.texto) && !q) {
     // Con una comparación abierta, «compáralo con otro» suma a esa; de cero solo si lo pide (tanda 2 del banco, punto 5).
     const abiertos = pantallaIds && pantallaIds.length >= 2 ? [...pantallaIds] : e.cmpMapa && e.cmpMapa.turno === e.turno ? [...e.cmpMapa.ids] : null;
@@ -508,6 +515,24 @@ export function planComparar(ev: Evento, e: EstadoConversacion, pantallaIds: rea
   }
   return null;
 }
+
+/** La pregunta de «comparar» a secas (tanda 7, punto 1): dos deptos o dos comunas. Las dos opciones las usa `decidir`. */
+export const OPC_DOS_DEPTOS = { id: "cmp:deptos", texto: "Dos deptos" } as const;
+export const OPC_DOS_COMUNAS = { id: "cmp:zonas", texto: "Dos comunas" } as const;
+/** La frase habla de deptos: los nombra, dice «este»/«ese» o «el de…», o nombra uno de la comparación guardada. */
+const DE_DEPTOS = /\b(deptos?|departamentos?|propiedad(es)?|el de|los de|este|ese|estos|esos|esta|esa|uno|otro|otra|dos (deptos|departamentos))\b/;
+function hablaDeDeptos(texto: string, e: EstadoConversacion): boolean {
+  return DE_DEPTOS.test(normal(texto)) || idsNombrados(texto, e).length > 0;
+}
+/** Lo que queda de la frase sin las palabras de comparar nombra una comuna o una estación («compárala con Macul», «comparar con Tobalaba»). */
+const SIN_COMPARAR = /\b(?:y|ya|bueno|oye|quiero|puedes|podrias|compar\w*|la|lo|las|los|con|contra|a|al|el|zona|zonas|comuna|comunas|metro|estacion)\b/g;
+function nombraUnLugar(texto: string): boolean {
+  const resto = normal(texto).replace(/[¿?¡!.,;]/g, " ").replace(SIN_COMPARAR, " ").replace(/\s+/g, " ").trim();
+  return resto.length >= 3 && !!buscarLugar(resto)?.lugar;
+}
+/** «Comparar», «quiero comparar», «comparemos»: sin decir qué. */
+const A_SECAS = /^(?:y |ya |bueno |oye )?(?:quiero |puedo |podemos |me gustaria |vamos a )?compar\w*$/;
+const aSecas = (texto: string) => A_SECAS.test(normal(texto).replace(/[¿?¡!.,;]/g, " ").replace(/\s+/g, " ").trim());
 
 /** Los textos en burbujas de dos frases como mucho (la regla de conversar.ts). */
 function burbujas(t: string): MensajeFranco[] {
