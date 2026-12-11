@@ -5,7 +5,7 @@
 // lo importan el servidor (responder.ts) y la hoja (BarraDepto.tsx). Lo fija el tier FRANCO-DEPTO.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { nombreVeredicto } from "./nombre-veredicto";
+import { preguntaPorQue, veredictoEnPregunta } from "./nombre-veredicto";
 import { esVeredicto } from "@/lib/veredicto-etiqueta";
 export const BIENVENIDA_COPY = {
   /** Abrió el informe y no firmó. */
@@ -60,7 +60,7 @@ export const SELECTOR_SECCION: Record<SeccionCirculo, string> = {
 export function fraseCirculo(s: SeccionCirculo, veredicto: string | null): { frase: string; pregunta: string } | null {
   if (s === "pesa") {
     if (!esVeredicto(veredicto)) return null;
-    return { frase: `¿Te explico por qué dice ${nombreVeredicto(veredicto)}?`, pregunta: `¿Por qué dice ${veredicto}?` };
+    return { frase: `¿Te explico por qué dice ${veredictoEnPregunta(veredicto)}?`, pregunta: preguntaPorQue(veredicto) };
   }
   if (s === "flujo") return { frase: "¿Probamos con otro pie o plazo?", pregunta: "¿Y si pongo más pie?" };
   return { frase: "¿Lo comparo con otro?", pregunta: BIENVENIDA_COPY.comparar };

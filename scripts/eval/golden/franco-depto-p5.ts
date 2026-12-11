@@ -104,7 +104,8 @@ export async function runFrancoDeptoP5(F: (m: string) => void): Promise<void> {
     const cmp = recuerdoTras(sim, { estado: e, ev: { tipo: "dice", texto: "compáralo" }, mensajes: [{ tipo: "comparacion", titulo: "x", columnas: ["Este", "El de Manuel Montt"], filas: [], texto: "z" }], depto });
     if (fraseRetomarDepto(cmp.deptos?.[k0]) !== "La última vez lo comparamos con el de Manuel Montt. ¿Seguimos desde ahí?") F("17.2 · tras comparar, la frase de retomar no dice con cuál");
     const tema = recuerdoTras(cmp, { estado: e, ev: { tipo: "dice", texto: "¿Por qué dice eso?" }, mensajes: [{ tipo: "texto", texto: "Porque…" }], depto, tema: "porque" });
-    if (fraseRetomarDepto(tema.deptos?.[k0]) !== "La última vez te conté por qué dice Comprar. ¿Seguimos desde ahí?") F(`17.2 · tras un tema, la frase no lo dice («${fraseRetomarDepto(tema.deptos?.[k0])}»)`);
+    // Acta (tanda 6b, 11-dic-2026, punto 5): «por qué dice comprar», con la etiqueta de la pantalla en minúsculas.
+    if (fraseRetomarDepto(tema.deptos?.[k0]) !== "La última vez te conté por qué dice comprar. ¿Seguimos desde ahí?") F(`17.2 · tras un tema, la frase no lo dice («${fraseRetomarDepto(tema.deptos?.[k0])}»)`);
     // Lo que contestó el modelo no se recuerda como tema (el recuerdo es del código).
     const duda = recuerdoTras({ v: 1 }, { estado: e, ev: { tipo: "dice", texto: "¿cuál es su mayor riesgo, en tu opinión?" }, mensajes: [{ tipo: "texto", texto: "x", duda: true }], depto, tema: "riesgo" });
     if (duda.deptos?.[k0]) F("17.2 · una respuesta del modelo queda en el recuerdo");

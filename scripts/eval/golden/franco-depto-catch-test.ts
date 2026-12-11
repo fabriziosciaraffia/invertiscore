@@ -18,6 +18,9 @@
 //      (reserva su alto abajo y va encima de la acción fija) y sus botones miden 44 px o más.
 // Verificado en rojo por mutación (acta del 06-dic-2026 en docs/franco-operador/franco-en-el-depto-parte1.md).
 // ─────────────────────────────────────────────────────────────────────────────
+// Acta (tanda 6b, 11-dic-2026, punto 5 de Fabrizio): la sugerencia que explica el veredicto se arma con preguntaPorQue (la etiqueta de la
+// pantalla en minúsculas, «¿Por qué dice ajustar?»), nunca con el valor guardado («¿Por qué dice AJUSTA SUPUESTOS?»).
+import { preguntaPorQue } from "../../../src/lib/franco-conversa/depto/nombre-veredicto";
 import { readFileSync } from "node:fs";
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -103,12 +106,12 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       // simular, y la segunda sugerencia es lo que queda al mes; nunca «¿Y si pongo más pie?».
       if (t0.texto !== BIENVENIDA_COPY.abiertoSinSimular) F(`1 · [${s.key}] la bienvenida sin motor no es «${BIENVENIDA_COPY.abiertoSinSimular}» («${t0.texto}»)`);
       if (bienvenidaDepto(d, true) !== "Puedo explicarte este informe, simular cambios en el pie, el plazo o el precio, y compararlo con otros deptos.") F(`1 · [${s.key}] la bienvenida de quien abrió el informe no es la del archivo («${bienvenidaDepto(d, true)}»)`);
-      const tres = [`¿Por qué dice ${d.veredicto}?`, "¿Cuánto me queda al mes?", "Compáralo con otro"];
+      const tres = [preguntaPorQue(String(d.veredicto)), "¿Cuánto me queda al mes?", "Compáralo con otro"];
       if (JSON.stringify(t0.sugerencias) !== JSON.stringify(tres) || t0.sugerencias.includes(SUGERENCIA_PIE)) F(`1 · [${s.key}] las sugerencias de la bienvenida sin motor no son una de cada tipo (${t0.sugerencias.join(" · ")})`);
-      if (JSON.stringify(sugerenciasBienvenida(d, true)) !== JSON.stringify([`¿Por qué dice ${d.veredicto}?`, SUGERENCIA_PIE, "Compáralo con otro"])) F(`1 · [${s.key}] las sugerencias de la bienvenida con motor no son las del archivo`);
+      if (JSON.stringify(sugerenciasBienvenida(d, true)) !== JSON.stringify([preguntaPorQue(String(d.veredicto)), SUGERENCIA_PIE, "Compáralo con otro"])) F(`1 · [${s.key}] las sugerencias de la bienvenida con motor no son las del archivo`);
       if (JSON.stringify(sugerenciasBienvenida(d, true).map(tipoSugerencia)) !== JSON.stringify(["EXPLICAR", "SIMULAR", "COMPARAR"])) F(`1 · [${s.key}] las etiquetas de la bienvenida no son EXPLICAR, SIMULAR y COMPARAR`);
       // Parte 4 (07-dic-2026): se suma «¿A qué precio conviene ofertar?», tercera; la del veredicto pasa a cuarta.
-      if (sugerenciasDepto(d).length !== 4 || sugerenciasDepto(d)[2] !== "¿A qué precio conviene ofertar?" || !sugerenciasDepto(d)[3].includes(String(d.veredicto))) F(`1 · [${s.key}] las sugerencias no llevan ofertar tercera y el veredicto cuarta`);
+      if (sugerenciasDepto(d).length !== 4 || sugerenciasDepto(d)[2] !== "¿A qué precio conviene ofertar?" || sugerenciasDepto(d)[3] !== preguntaPorQue(String(d.veredicto))) F(`1 · [${s.key}] las sugerencias no llevan ofertar tercera y el veredicto cuarta`);
       const t0b = turno(e, d, null);
       if (t0b.texto !== "") F(`1 · [${s.key}] el saludo se repite al volver al mismo depto`);
       // Recargar con la bienvenida como última respuesta: vuelven SUS tres sugerencias (las etiquetas van bajo ella), no otras. Tras
@@ -169,7 +172,7 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
       const okR = caso === null ? /^Que (pones|está \d)/.test(tr.texto) : caso === "pone" ? tr.texto.startsWith(`Que pones ${pesos(flujo)} todos los meses.`) : caso === "caro" ? tr.texto.startsWith(`Que está ${Math.round(desv!)} % sobre lo normal en la comuna, comparando el precio por metro cuadrado.`) : tr.texto.startsWith("No veo un riesgo grande en este");
       if (!okR) F(`1 · [${s.key}] el riesgo no es el del caso (${caso ?? "pone y caro"}) («${tr.texto}»)`);
       if (/parecidos de la zona/.test(tr.texto)) F(`1 · [${s.key}] el riesgo compara contra «los parecidos de la zona», que no es lo que mide el motor («${tr.texto}»)`);
-      const tp = turno(e, d, `¿Por qué dice ${d.veredicto}?`); e = tp.e; todos.push(tp.texto);
+      const tp = turno(e, d, preguntaPorQue(String(d.veredicto))); e = tp.e; todos.push(tp.texto);
       // La razón en la misma frase, desde «Porque…» (archivo aprobado); nunca el puntaje solo.
       const okP = !tp.texto.startsWith("Porque ") ? false : d.veredicto === "AJUSTA SUPUESTOS" && flujo < 0 ? tp.texto.startsWith(`Porque al precio publicado no cierra: pones ${pesos(flujo)} al mes.`) : d.veredicto === "BUSCAR OTRA" && capH && m.rentabilidadBruta < capH.valor.capRefPct ? tp.texto.startsWith("Porque está caro para lo que se arrienda: rinde ") : true;
       if (!okP) F(`1 · [${s.key}] «por qué» no da la razón del archivo («${tp.texto}»)`);

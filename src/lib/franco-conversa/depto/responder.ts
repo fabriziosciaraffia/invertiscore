@@ -27,6 +27,7 @@ import { fraseOferta, OFERTAR_COPY } from "./ofertar";
 import { CMP_COPY, nombraOtro, nombreDelDepto, pideJuicio, pideVerParecidos, refiereAlPar, refierePar, tarjetaComparacion, type TarjetaCmp, type TarjetaParecido } from "./comparar";
 import { DUDA_COPY, parSinDato, pedazos, preguntaConviene, preguntaFuturo, preguntaVisita, respuestaConviene, respuestaDecidirSimple, respuestaFuturo, respuestaPar, respuestaVisita, TEMAS_PAR } from "./dudas-codigo";
 import { pideDecidir } from "./prompt-duda-depto";
+import { preguntaPorQue } from "./nombre-veredicto";
 import { ofreceInvertir, pasoParecidos, precioCambio, situacionDe, SITUACION_COPY } from "./situacion";
 import { EXPLICAR_COPY, frArriendo, frConviene, frDividendo, frGastos, frMes, frPartir, frPorque, frRiesgo, frRinde, frSubeMenos, sugerenciasTras, frSupuesto, supuestoNombrado } from "./explicar";
 import { fraseRetomarDepto, type RecuerdoDepto } from "@/lib/franco-conversa/memoria/recuerdo";
@@ -54,7 +55,7 @@ export function etapaBienvenida(s: SiguienteFranco | null): string {
 /** Las tres sugerencias de la bienvenida, una de cada tipo (explicar, simular, comparar). Sin simulación posible, la segunda es lo que
  *  queda al mes (si se sabe); sin veredicto, la primera es el arriendo. */
 export function sugerenciasBienvenida(d: Pick<DeptoAbierto, "veredicto"> & { cifras?: Pick<DeptoAbierto["cifras"], "queda"> }, simula: boolean): string[] {
-  const explicar = d.veredicto ? `¿Por qué dice ${d.veredicto}?` : "¿Cuánto se arrienda?";
+  const explicar = d.veredicto ? preguntaPorQue(d.veredicto) : "¿Cuánto se arrienda?";
   const segunda = simula ? SUGERENCIA_PIE : d.cifras && d.cifras.queda == null ? null : SUGERENCIA_MES;
   return [explicar, ...(segunda ? [segunda] : []), BIENVENIDA_COPY.comparar];
 }
@@ -72,7 +73,7 @@ export function sugerenciasDepto(d: Pick<DeptoAbierto, "veredicto"> & { cifras?:
   // «¿A qué precio conviene ofertar?», tercera (la del veredicto sale cuando se pregunta una de las otras).
   // Parte 4b: sin lo que queda al mes (Mis deptos sin informe ni datos fijos), tampoco se ofrece preguntarlo.
   const mes = simula ? [SUGERENCIA_PIE] : d.cifras && d.cifras.queda == null ? [] : [SUGERENCIA_MES];
-  return ["¿Cuál es el mayor riesgo?", ...mes, OFERTAR_COPY.sugerencia, ...(d.veredicto ? [`¿Por qué dice ${d.veredicto}?`] : [])];
+  return ["¿Cuál es el mayor riesgo?", ...mes, OFERTAR_COPY.sugerencia, ...(d.veredicto ? [preguntaPorQue(d.veredicto)] : [])];
 }
 /** Un toque de sugerencia del depto, con cualquiera de los tres veredictos: la ruta no lo manda al lector (lo responden las reglas, a
  *  costo cero). `esSugerencia` solo conoce las del mapa; sin esto cada toque de «¿Y si pongo más pie?» pagaba una lectura de Haiku
@@ -263,7 +264,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       if (!d.veredicto) return { texto: sinDato(d, "porque"), enlaces: [] };
       // «¿Por qué dice comprar?» en un informe que dice otra cosa (tanda 4, B): primero lo que dice, y después el porqué.
       const tq = ` ${normal(textoTema ?? "")} `;
-      const nombra = /\bbuscar otra\b/.test(tq) ? "BUSCAR OTRA" : /\bajust/.test(tq) ? "AJUSTA SUPUESTOS" : /\bcomprar\b/.test(tq) ? "COMPRAR" : null;
+      const nombra = /\bbuscar otr[oa]\b/.test(tq) ? "BUSCAR OTRA" : /\bajust/.test(tq) ? "AJUSTA SUPUESTOS" : /\bcomprar\b/.test(tq) ? "COMPRAR" : null;
       const corrige = nombra && nombra !== d.veredicto ? `No dice ${nombra}: dice ${d.veredicto}. ` : "";
       const fp = frPorque(d);
       if (fp) return { texto: `${corrige}${fp}`, enlaces: [] };

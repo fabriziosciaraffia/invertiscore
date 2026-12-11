@@ -17,7 +17,7 @@ import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { SOBREPRECIO_GATE_UMBRAL_PCT } from "@/lib/sobreprecio-hallazgo";
 import { pesosInforme, type DeptoAbierto } from "./depto-abierto";
 import { OFERTAR_COPY } from "./ofertar";
-import { nombreVeredicto as nombreDelArchivo } from "./nombre-veredicto";
+import { nombreVeredicto as nombreDelArchivo, preguntaPorQue } from "./nombre-veredicto";
 import { esVeredicto } from "@/lib/veredicto-etiqueta";
 import { ARRIENDO_REAL } from "@/lib/analysis";
 import { PLUSVALIA_PROYECCION_ANUAL } from "@/lib/plusvalia-proyeccion";
@@ -281,7 +281,7 @@ export const nombreDelVeredicto = nombreVeredicto;
  *  reporte del rediseño. `simula`: sin motor no se ofrece simular. */
 export function sugerenciasTras(tema: string, d: D, simula: boolean): string[] {
   const v = d.veredicto;
-  const porque = v ? `¿Por qué dice ${v}?` : null;
+  const porque = v ? preguntaPorQue(v) : null;
   const pie = simula ? "¿Y si pongo más pie?" : null;
   const ofertar = OFERTAR_COPY.sugerencia;
   const mes = "¿Cuánto me queda al mes?";

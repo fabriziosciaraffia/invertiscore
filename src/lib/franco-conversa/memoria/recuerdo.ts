@@ -17,7 +17,7 @@ import type { EstadoConversacion, Evento, Opcion, ClaveDato } from "@/lib/franco
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { CambiosSim, KindSim } from "@/lib/franco-conversa/depto/simular";
 import type { TemaDepto } from "@/lib/franco-conversa/depto/responder";
-import { nombreVeredicto } from "@/lib/franco-conversa/depto/nombre-veredicto";
+import { veredictoEnPregunta } from "@/lib/franco-conversa/depto/nombre-veredicto";
 
 import { HORAS_RETOMAR } from "./constantes";
 export { HORAS_RETOMAR };
@@ -106,7 +106,7 @@ const TEMA_EN_PALABRAS: Partial<Record<Exclude<TemaDepto, null>, (v: string | nu
   rinde: () => "cuánto rinde",
   gastos: () => "qué gastos tiene",
   riesgo: () => "cuál es su mayor riesgo",
-  porque: (v) => (v ? `por qué dice ${nombreVeredicto(v)}` : "por qué dice lo que dice"),
+  porque: (v) => (v ? `por qué dice ${veredictoEnPregunta(v)}` : "por qué dice lo que dice"),
   ofertar: () => "a qué precio conviene ofertar",
   partir: () => "cuánto necesitas para partir",
   alcanza: () => "si te alcanza",

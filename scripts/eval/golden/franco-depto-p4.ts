@@ -13,6 +13,9 @@
 //   §10 PARTE 4b: el panel del computador es el del mapa (botón redondo cerrado, tamaño fijo abierto, se corre el contenido y no la
 //        cabecera); las opciones de «¿Con cuál?» todas iguales; el rango del arriendo sale de los comparables del informe, sin «simulo».
 // ─────────────────────────────────────────────────────────────────────────────
+// Acta (tanda 6b, 11-dic-2026, punto 5 de Fabrizio): la sugerencia que explica el veredicto se arma con preguntaPorQue (la etiqueta de la
+// pantalla en minúsculas, «¿Por qué dice ajustar?»), nunca con el valor guardado («¿Por qué dice AJUSTA SUPUESTOS?»).
+import { preguntaPorQue } from "../../../src/lib/franco-conversa/depto/nombre-veredicto";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { GOLDEN_SEEDS, GOLDEN_UF, GOLDEN_ASOF } from "./seeds";
@@ -293,7 +296,7 @@ export async function runFrancoDeptoP4(F: (m: string) => void): Promise<string[]
     const casos: Array<[string, string[]]> = [
       ["¿Cuánto es el dividendo?", ["¿Y si pongo más pie?", "¿Cuánto me queda al mes?"]],
       ["¿Cuánto se arrienda?", ["¿Cuánto me queda al mes?", "¿Cuánto rinde?"]],
-      ["¿Cuánto rinde?", [`¿Por qué dice ${v}?`, "¿Cuánto me queda al mes?"]],
+      ["¿Cuánto rinde?", [preguntaPorQue(String(v)), "¿Cuánto me queda al mes?"]],
     ];
     for (const [q, esp] of casos) {
       const t = turno(nuevo(), ctx, { dice: q });
