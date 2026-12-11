@@ -167,3 +167,7 @@ Playwright a 390 × 844, 360 × 740, 1366 × 768 y 1210 × 615. Capturas en `qa-
 - Mutaciones en rojo y restauradas: M1 a M5 (B1, B2, grises, lente), M6 (gastos planos), M7 (la hoja sin el alto de lo visible con el
   teclado), la burbuja con el corte viejo, LF-30 sin la zona vacía y el cartel de «todos» sin botón.
 - tsc, lint entero y `typecheck:scripts` limpios.
+- El primer QUICK en el árbol limpio salió con 9 fallas duras en siete tiers del mapa (EXPLORAR-PASADA, -TODOS, -NEGOCIAR, -PORTAL,
+  -RECORRIDO, PUERTA-E y COMPARAR-MAPA): el cambio de los grises reescribía líneas que esas guardas fijan. Se rehízo sin tocarlas (los
+  grises van en los `ids` de la vista de Franco y la capa los marca después; los colores del gris viven en colores-pin). La única regla
+  que cambió es la de la burbuja a tres líneas (COMPARAR-MAPA §6), reescrita con acta por B4. QUICK después: 0 fallas duras.
