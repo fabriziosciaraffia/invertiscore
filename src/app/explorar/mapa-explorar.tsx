@@ -149,6 +149,9 @@ export interface MapaExplorarProps {
   /** LA BASE DE LA CONVERSACIÓN (parte 2; dibujo de la e1, lámina 10): el lugar de la vista que armó Franco. Una estación lleva su
    *  círculo punteado en azul con un relleno tenue; una comuna, su borde azul. */
   zona?: ZonaMapa | null;
+  /** COMPARAR DOS COMUNAS (tanda 8, lámina 18a): las dos zonas juntas, cada una con su borde (el círculo, si es una estación) y un chip
+   *  azul con su nombre; el mapa las encuadra a las dos. */
+  zonas?: readonly ZonaMapa[] | null;
 }
 export interface ZonaMapa { tipo: "estacion" | "comuna"; nombre: string; lat: number; lng: number; radioM: number | null }
 /** LA ZONA SIN DEPTOS SE ENCUADRA IGUAL (05-dic-2026, segunda pasada de Fabrizio, ajuste 8): con 0 deptos el mapa se alejaba a toda la
@@ -314,7 +317,7 @@ const AIRE_PIN_PX = 28;
 /** Cuántos movimientos del mapa se revisa que el pin elegido quede a la vista. */
 const INTENTOS_VISIBLE = 3;
 
-export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null, encuadrarEn = null, zona = null, marcados = null }: MapaExplorarProps) {
+export default function MapaExplorar({ items, seleccionado, encuadre, conZona, onSeleccionar, onTocarMapa, onMovido, onEstado, foco = null, onFoco, tapaAbajo = 0, onTocarPunto, marcas = null, aire = null, numerados = null, encuadrarEn = null, zona = null, zonas = null, marcados = null }: MapaExplorarProps) {
   const divRef = useRef<HTMLDivElement>(null);
   const lienzoRef = useRef<HTMLCanvasElement | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -785,6 +788,51 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
     return () => { vivo = false; limpiar(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claveZona]);
+  // LAS DOS ZONAS QUE SE COMPARAN (tanda 8, lámina 18a): el borde de cada una como la zona de Franco, un chip con su nombre arriba de su
+  // caja, y el encuadre de las dos juntas (con el borde de las comunas, cuando llega).
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const zonasObjRef = useRef<any[]>([]);
+  const claveZonas = (zonas ?? []).map((z) => `${z.tipo}|${z.nombre}|${z.lat}|${z.lng}|${z.radioM ?? ""}`).join(";");
+  useEffect(() => {
+    let vivo = true;
+    const limpiar = () => { for (const o of zonasObjRef.current) o.setMap(null); zonasObjRef.current = []; };
+    limpiar();
+    revisionRef.current?.setAttribute("data-zonas", (zonas ?? []).map((z) => `${z.tipo}|${z.nombre}`).join(";"));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const g = (window as any).google, map = mapRef.current;
+    if (!zonas?.length || !g?.maps || !map) return () => { vivo = false; };
+    const c = ESTILO_MARCAS.elegida;
+    void cargarReferencias().then((refs) => {
+      if (!vivo) return;
+      let caja: { s: number; w: number; n: number; e: number } | null = null;
+      for (const z of zonas) {
+        const co = z.tipo === "comuna" ? refs.comunas?.comunas.find((x) => x.n === z.nombre) : undefined;
+        if (z.tipo === "estacion" && z.radioM) {
+          const pts = puntosCirculo(z.lat, z.lng, z.radioM);
+          zonasObjRef.current.push(new g.maps.Polygon({ map, paths: pts, clickable: false, zIndex: 3, strokeColor: c.trazo, strokeWeight: 2.5, strokeOpacity: 1, fillColor: c.relleno, fillOpacity: 0.08 }));
+        } else if (co) {
+          const anillo = (plano: readonly number[]) => { const pts = []; for (let i = 0; i + 1 < plano.length; i += 2) pts.push({ lat: plano[i], lng: plano[i + 1] }); return pts; };
+          zonasObjRef.current.push(new g.maps.Polygon({ map, paths: co.a.map(anillo), clickable: false, zIndex: 3, strokeColor: c.trazo, strokeWeight: 2.5, strokeOpacity: 1, fillColor: c.relleno, fillOpacity: 0.08 }));
+        }
+        const k = cajaDeZona(z, co?.a ?? null);
+        caja = caja ? { s: Math.min(caja.s, k.s), w: Math.min(caja.w, k.w), n: Math.max(caja.n, k.n), e: Math.max(caja.e, k.e) } : k;
+        // El chip con el nombre, arriba de la caja de la zona (lámina 18a): azul, letra blanca, Inter 12 px en negrita.
+        const ancho = Math.round(z.nombre.length * 7.2 + 22);
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="26"><rect width="${ancho}" height="26" rx="13" fill="${c.trazo}"/><text x="${ancho / 2}" y="17.5" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">${z.nombre.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text></svg>`;
+        zonasObjRef.current.push(new g.maps.Marker({
+          map, position: { lat: k.n, lng: (k.w + k.e) / 2 }, clickable: false, zIndex: 900, title: z.nombre,
+          icon: { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, anchor: new g.maps.Point(ancho / 2, 0), scaledSize: new g.maps.Size(ancho, 26) },
+        }));
+      }
+      if (caja) {
+        propio.current = true;
+        map.fitBounds(new g.maps.LatLngBounds({ lat: caja.s, lng: caja.w }, { lat: caja.n, lng: caja.e }), margenDeEncuadre(aireRef.current));
+        revisionRef.current?.setAttribute("data-encuadre", `zonas:${zonas.map((z) => z.nombre).join(";")}|${JSON.stringify(margenDeEncuadre(aireRef.current))}`);
+      }
+    });
+    return () => { vivo = false; limpiar(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [claveZonas]);
   useEffect(() => { if (mapRef.current) { if (!conZona) encuadrarRef.current(); dibujarRef.current(); } }, [encuadre, conZona]);
   const claveNum = `${(marcados ?? []).join()}|${JSON.stringify(numerados ?? null)}|${JSON.stringify(marcas?.conteos ?? null)}|${(marcas?.comunas ?? []).join()}`;
   useEffect(() => { dibujarRef.current(); }, [claveNum]);

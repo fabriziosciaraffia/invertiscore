@@ -178,6 +178,9 @@
 .as-pastilla b { font-weight: 700; }
 /* EL CARTEL CON EL PERFIL (tanda 6, láminas 17 y 17b): tarjeta blanca, título, por qué hay grises y, si le alcanzan algunos, el botón de borde. */
 .as-cartel { display: flex; flex-direction: column; gap: 6px; max-width: 340px; margin: 0; padding: 12px 14px; border-radius: 16px; background: var(--as-fondo); box-shadow: 0 4px 14px rgba(20, 20, 20, 0.16); }
+.as-cartel-zonas { flex-direction: row; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; }
+.as-cartel-zonas-txt { flex: 1; min-width: 0; }
+.as-cartel-x { flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: var(--franco-bg, #F6F6F7); color: var(--as-tinta); font-family: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
 .as-cartel-t { margin: 0; font-size: 16px; font-weight: 700; line-height: 21px; color: var(--as-tinta); }
 .as-cartel-s { margin: 0; font-size: 14px; line-height: 19px; color: var(--franco-text-muted, #6B6B72); }
 .as-cartel-b { align-self: flex-start; min-height: 44px; margin-top: 4px; padding: 0 16px; border: 1.5px solid var(--as-tinta); border-radius: 22px; background: var(--as-fondo); color: var(--as-tinta); font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }

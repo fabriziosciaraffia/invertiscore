@@ -48,6 +48,7 @@ import type { MarcasMapa } from "../mapa-explorar";
 import { TarjetaTres, TarjetaTresCompacta } from "./tres";
 import { CONVERSA_COPY, CampoConversa, MONTO_GUIADO, MensajeConversa, Puntos, bloqueCmpEnHilo, borrarCmpPendiente, guardarCmpPendiente, leerCmpPendiente, useConversacion, type ComparandoChat } from "./conversacion";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
+import { idAbrirZonas, ZONAS_COPY } from "@/lib/franco-conversa/base/comparar-zonas";
 import type { Evento } from "@/lib/franco-conversa/base/estado";
 import { cabeEnBarra } from "@/lib/franco-conversa/base/ritmo";
 import { INVERTIR_CON_FRANCO, notaVer, sinPuertasRepetidas } from "@/lib/franco-conversa/base/puertas";
@@ -78,6 +79,8 @@ export interface FiltroAsesoria {
   encuadreEn?: Set<string> | null;
   /** La base de la conversación (parte 2): el lugar de la vista que armó Franco (el círculo de la estación o el borde de la comuna). */
   zona?: LugarVista | null;
+  /** COMPARAR DOS COMUNAS (tanda 8, lámina 18a): las dos zonas, cada una con su borde y su nombre. */
+  zonas?: LugarVista[] | null;
   /** EL PERFIL ES UN LENTE (tanda 6): los que convienen y no le alcanzan, en gris; y su tope y su pie, para la línea de la tarjeta. */
   grises?: Set<string> | null;
   tope?: { uf: number; pieUF: number | null } | null;
@@ -404,7 +407,7 @@ export function Asesoria(p: {
     if (conVistaFranco) {
       // El perfil como lente (tanda 6, lámina 17): los grises van en `ids` para que el mapa los dibuje (y se puedan tocar); `grises` los marca.
       const ids = new Set([...(vistaFranco?.ids ?? []), ...(verTres ? pinesTres.map((x) => x.avisoId) : []), ...(grisesVista ?? [])]);
-      p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra, zona: vistaFranco?.lugar ?? null, grises: grisesVista ? new Set(grisesVista) : null,
+      p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra, zona: vistaFranco?.lugar ?? null, zonas: vistaFranco?.zonas ?? null, grises: grisesVista ? new Set(grisesVista) : null,
         tope: vistaFranco?.topeUF != null ? { uf: vistaFranco.topeUF, pieUF: pieGuardado } : null });
       return;
     }
@@ -769,6 +772,10 @@ export function Asesoria(p: {
     const pedido = ev?.tipo === "dice" || ev?.tipo === "toca";
     const sobreComparar = acciones.some((c) => c.tipo === "comparar") || (estado.cmpMapa != null && estado.cmpMapa.turno === estado.turno);
     if (pedido && !sobreComparar && p.comparandoActivo) p.alTerminarComparar?.();
+    // COMPARAR DOS COMUNAS (tanda 8, punto A8): igual que el modo comparar deptos, un pedido que no es de esta comparación la cierra en el
+    // mapa y vuelve a lo de antes, salvo que el pedido traiga su propia vista.
+    const sobreZonas = estado.cmpZonas != null && estado.cmpZonas.turno === estado.turno;
+    if (pedido && !sobreZonas && vistaFranco?.zonas && !acciones.some((c) => c.tipo === "mostrar" || c.tipo === "limpiar" || c.tipo === "volver")) salirDeZonas();
     // La tarjeta del tope se ve: si vino en esta respuesta, en el teléfono la hoja queda en el chat (el mapa ya cambió detrás y queda a
     // un toque, «Ver el mapa»); si no, mostrar baja la hoja a la barra para que se vea el mapa.
     const conTarjeta = acciones.some((c) => c.tipo === "tarjeta_tope");
@@ -776,7 +783,7 @@ export function Asesoria(p: {
     const abrirParaLeer = desdeBarra && mensajes.length > 0 && !cabeLaRespuesta(mensajes);
     let pliega: "mapa" | "tres" | null = null;
     for (const c of acciones) {
-      if (c.tipo === "mostrar") { setVistaFranco(c); setSinGrises(false); if (!esPC) pliega = conTarjeta || abrirParaLeer ? null : "mapa"; }
+      if (c.tipo === "mostrar") { if (c.zonas && !vistaFranco?.zonas) antesDeZonas.current = vistaFranco; setVistaFranco(c); setSinGrises(false); if (!esPC) pliega = conTarjeta || abrirParaLeer ? null : "mapa"; }
       // «Limpia los filtros» (tanda 6): sin la vista de Franco y sin los filtros del menú, todo Santiago.
       else if (c.tipo === "limpiar") { setVistaFranco(null); p.alLimpiar?.(); if (!esPC) pliega = abrirParaLeer ? null : "mapa"; }
       // Los 3 se ven en la vista «tres»: en el teléfono, las tarjetas sobre el mapa, y la respuesta ENTERA en la barra de encima (las
@@ -816,6 +823,9 @@ export function Asesoria(p: {
     else if (abrirParaLeer || conTarjeta) cambiar((x) => ({ ...x, vista: "chat" }));
   };
   const volverDeVistaFranco = () => setVistaFranco(null);
+  // La X del cartel de las dos comunas (lámina 18a) sale de la comparación y vuelve a lo que el mapa mostraba antes.
+  const antesDeZonas = useRef<Extract<Comando, { tipo: "mostrar" }> | null>(null);
+  const salirDeZonas = () => { setVistaFranco(antesDeZonas.current); antesDeZonas.current = null; };
 
   // ── FRANCO CONVERSA: «Pregúntale a Franco». UN SOLO HILO, UN TURNO A LA VEZ (punto 1): mientras la duda está abierta el guion espera
   // (sin opciones ni campo del monto: solo el campo neutro). Se cierra cuando la respuesta llega entera, no termina en una pregunta
@@ -1148,7 +1158,11 @@ export function Asesoria(p: {
             return (
               <Fragment key={x.id}>
                 <MensajeConversa x={x} palabras={v.palabras} alCompletar={() => cv.completar(x.id)}
-                  alAbrirComparacion={p.alComparar ? (ids) => { p.alComparar!(ids); if (!esPC) plegar(); } : undefined} />
+                  alAbrirComparacion={(ids, zonas) => {
+                    // El bloque de dos comunas (tanda 8) vuelve a encuadrarlas en el mapa; el de deptos abre su comparación.
+                    if (zonas?.length === 2) { tocarConversa({ id: idAbrirZonas(zonas), texto: "Abrir la comparación" }); return; }
+                    if (p.alComparar) { p.alComparar(ids); if (!esPC) plegar(); }
+                  }} />
                 {/* En el computador, los 3 van justo después del mensaje de Franco que los trajo: lo que se dice después queda abajo. */}
                 {x.id === idConTres && panelTres}
               </Fragment>
@@ -1182,7 +1196,16 @@ export function Asesoria(p: {
   const pastillaFranco = conversa && vistaFranco && !e.eligiendo && !verTres && (esPC || vista !== "chat") && (
     <div className="as-raiz as-arriba ph-no-capture" data-asesoria="vista-franco">
       <div className="as-arriba-col">
-        {cartel ? (
+        {vistaFranco.zonas ? (
+          // COMPARAR DOS COMUNAS (tanda 8, lámina 18a): los dos nombres, «Comparando dos comunas» y la X que sale y vuelve a lo anterior.
+          <div className="as-cartel as-cartel-zonas" data-asesoria="cartel-zonas">
+            <div className="as-cartel-zonas-txt">
+              <p className="as-cartel-t">{vistaFranco.zonas.map((z) => z.nombre).join(" y ")}</p>
+              <p className="as-cartel-s">{ZONAS_COPY.cartel(vistaFranco.zonas.every((z) => z.tipo === "comuna"))}</p>
+            </div>
+            <button type="button" className="as-cartel-x" aria-label={ZONAS_COPY.salir} onClick={salirDeZonas} data-asesoria="salir-zonas">×</button>
+          </div>
+        ) : cartel ? (
           // EL CARTEL CON EL PERFIL (tanda 6, láminas 17 y 17b): cuántos convienen, por qué hay grises y, si le alcanzan algunos, el botón.
           <div className="as-cartel" data-asesoria="cartel-perfil">
             <p className="as-cartel-t">{cartel.titulo}</p>
@@ -1192,7 +1215,7 @@ export function Asesoria(p: {
         ) : (
           <p className="as-pastilla"><b>{chipVista(vistaFranco.n, vistaFranco.etiqueta).fuerte}</b> <span>{chipVista(vistaFranco.n, vistaFranco.etiqueta).resto}</span></p>
         )}
-        <button type="button" className="as-flotante as-volver-franco" onClick={volverDeVistaFranco} data-asesoria="volver-de-franco">{VISTA_FRANCO_COPY.volver}</button>
+        {!vistaFranco.zonas && <button type="button" className="as-flotante as-volver-franco" onClick={volverDeVistaFranco} data-asesoria="volver-de-franco">{VISTA_FRANCO_COPY.volver}</button>}
       </div>
     </div>
   );

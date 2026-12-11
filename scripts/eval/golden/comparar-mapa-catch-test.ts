@@ -18,11 +18,19 @@
 //      vuelve al pin, «Agregar otro depto» hasta tres, la nota de lo que no se ve en el mapa y, en renta corta, la del ingreso (decisión 5).
 //  6 · Franco es el círculo (lámina 14): la franja fija salió; el círculo abajo a la derecha se extiende con una frase y abre la
 //      conversación; sigue a la vista sobre la comparación sin tapar «Agregar otro depto».
+//  7 · DOS COMUNAS (tanda 8, 11-dic-2026, láminas 18 y 18a): la tabla es el mismo bloque de los deptos (comparacion_mapa), con las cifras
+//      que ganan destacadas y el pie del perfil; la conclusión nombra en qué gana cada una sin elegir; el mapa encuadra las dos con su
+//      borde y su nombre; el cartel «A y B · Comparando dos comunas» con su X vuelve a lo anterior; un pedido que no es de la comparación
+//      la cierra; «Abrir la comparación» la reabre y el bloque nuevo de las mismas zonas reemplaza al de antes.
 // ──────────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
 import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { CIRCULO_COPY, fraseCorta } from "../../../src/lib/asesoria/circulo";
 import { MOTIVOS_REGISTRO, textosHoja, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
+import { conclusionZonas, idAbrirZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } from "../../../src/lib/franco-conversa/base/comparar-zonas";
+import { mensajesDe } from "../../../src/lib/franco-conversa/base/conversar";
+import { sinBloquesViejos } from "../../../src/lib/franco-conversa/memoria/hilo-comparar";
+import type { MensajeHilo } from "../../../src/lib/franco-conversa/memoria/pantalla";
 
 const leer = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
 const sinComentarios = (s: string) => s.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
@@ -227,11 +235,57 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
   }
 }
 
+/** 7 · DOS COMUNAS (tanda 8). Aparte para leerse sola en el reporte de la rama. */
+export function runDosComunas(F: (m: string) => void): void {
+  const Z = (o: Partial<ZonaCmp> & { nombre: string }): ZonaCmp => ({ tipo: "comuna", convienen: 9, alcanzan: 9, precio: 2390, rinde: 5.7, ...o });
+  const flo = Z({ nombre: "La Florida", convienen: 168, alcanzan: 168, rinde: 5.7 }), mac = Z({ nombre: "Macul", convienen: 91, alcanzan: 91, rinde: 5.6 });
+  // La conclusión (lámina 18): nombra a la que gana en lo distinto; empate no cuenta; divididas, en qué gana cada una; nunca elige.
+  const casos: Array<[string, string, string]> = [
+    ["la de la lámina", conclusionZonas([flo, mac], true), "Rinde un poco más La Florida, y en las dos te alcanzan todos los que convienen."],
+    ["el orden no cambia a la que gana", conclusionZonas([mac, flo], true), "Rinde un poco más La Florida, y en las dos te alcanzan todos los que convienen."],
+    ["la misma gana en dos cosas, nombrada una vez", conclusionZonas([Z({ nombre: "Ñuñoa", rinde: 6.4, precio: 2400 }), Z({ nombre: "Macul", rinde: 5.2, precio: 3100 })], false), "Rinde más Ñuñoa, y ahí el típico cuesta menos."],
+    ["parejas", conclusionZonas([Z({ nombre: "San Miguel", rinde: 6 }), Z({ nombre: "San Joaquín", rinde: 6 })], false), "Están parejas: rinden y cuestan casi lo mismo."],
+  ];
+  for (const [k, v, esp] of casos) if (v !== esp) F(`7 · conclusión, ${k}: «${v}» (esperada «${esp}»)`);
+  const div = conclusionZonas([Z({ nombre: "Ñuñoa", rinde: 5.2, precio: 2400 }), Z({ nombre: "Macul", rinde: 6.1, precio: 3100 })], false);
+  if (!/Macul/.test(div) || !/Ñuñoa/.test(div) || !/rinde/i.test(div) || !/cuesta/i.test(div)) F(`7 · divididas, la conclusión no dice en qué gana cada una («${div}»)`);
+  for (const t of [...casos.map((c) => c[1]), div]) if (/recomiend|te conviene más|elige|quédate/i.test(t)) F(`7 · la conclusión elige comuna («${t}»)`);
+  // La tabla: el mismo bloque de los deptos. Destaca el rinde que gana y el típico más bajo; los conteos no. Pie y «Te alcanzan» solo con perfil.
+  const t1 = tablaZonas([flo, mac], 4140), t0 = tablaZonas([flo, mac], null);
+  if (t1.filas.map((f) => f.k).join() !== "Convienen,Te alcanzan,Precio típico,Rinde al año" || t1.nota !== "Con tu perfil: llegas hasta UF 4.140.") F("7 · con perfil, la tabla no trae sus cuatro filas o su pie");
+  if (t0.filas.map((f) => f.k).join() !== "Convienen,Precio típico,Rinde al año" || t0.nota !== "") F("7 · sin perfil, la tabla trae «Te alcanzan» o el pie");
+  if (t1.filas.find((f) => f.k === "Rinde al año")?.mejor !== 0 || t1.filas.filter((f) => f.k !== "Rinde al año" && f.k !== "Precio típico").some((f) => f.mejor !== -1)) F("7 · la tabla no destaca el rinde que gana, o destaca un conteo");
+  if (tablaZonas([Z({ nombre: "A", precio: 3000 }), Z({ nombre: "B", precio: 2500 })], null).filas.find((f) => f.k === "Precio típico")?.mejor !== 1 || t1.filas.find((f) => f.k === "Precio típico")?.mejor !== -1) F("7 · el típico más bajo no va destacado, o un empate de precio se destaca");
+  const ms = mensajesDe([{ p: "zonas_tabla", d: { texto: ZONAS_COPY.frase(true), ...t1, zonas: [{ tipo: "comuna", nombre: "La Florida" }, { tipo: "comuna", nombre: "Macul" }] } }] as never, 1, () => "");
+  if (ms.length !== 1 || ms[0].tipo !== "comparacion_mapa" || (ms[0] as { texto: string }).texto !== "Estas son las dos comunas, lado a lado.") F("7 · la tabla de comunas no sale como el bloque comparacion_mapa de los deptos");
+  // El hilo: el bloque nuevo de las mismas dos zonas reemplaza al de antes; el de otras zonas y el de deptos se quedan.
+  const bloque = (zonas: string[] | null, ids: string[] = []): MensajeHilo => ({ quien: "franco", m: { tipo: "comparacion_mapa", columnas: [], filas: [], texto: "", nota: "", ids, ...(zonas ? { zonas: zonas.map((n) => ({ tipo: "comuna" as const, nombre: n })) } : {}) } } as unknown as MensajeHilo);
+  const hilo = [bloque(["La Florida", "Macul"]), bloque(["Ñuñoa", "Providencia"]), bloque(null, ["a", "b"])];
+  const queda = sinBloquesViejos(hilo, [bloque(["Macul", "La Florida"])]);
+  if (queda.length !== 2 || queda.some((x) => x === hilo[0])) F("7 · el bloque nuevo de las mismas zonas no reemplaza al de antes (o se lleva otros)");
+  if (idAbrirZonas([{ tipo: "comuna", nombre: "La Florida" }, { tipo: "estacion", nombre: "Manquehue" }]) !== "cmpz-abrir:c~La Florida|e~Manquehue") F("7 · el toque de «Abrir la comparación» no lleva las dos zonas");
+  // La pantalla: el cartel con su X, que vuelve a lo anterior; un pedido que no es de la comparación la cierra; el mapa recibe las zonas.
+  if (ZONAS_COPY.cartel(true) !== "Comparando dos comunas" || ZONAS_COPY.salir !== "Salir de la comparación") F("7 · el cartel no dice «Comparando dos comunas» o su X otra cosa");
+  const ap = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+  const cartelZ = ap.match(/\{vistaFranco\.zonas \? \([^]*?\) : cartel \? \(/)?.[0] ?? "";
+  if (!/<p className="as-cartel-t">\{vistaFranco\.zonas\.map\(\(z\) => z\.nombre\)\.join\(" y "\)\}<\/p>/.test(cartelZ) || !/ZONAS_COPY\.cartel\(/.test(cartelZ) || !/className="as-cartel-x" aria-label=\{ZONAS_COPY\.salir\} onClick=\{salirDeZonas\}/.test(cartelZ)) F("7 · el cartel de las dos comunas no tiene sus nombres, su subtítulo o su X");
+  if (!/const salirDeZonas = \(\) => \{ setVistaFranco\(antesDeZonas\.current\); antesDeZonas\.current = null; \};/.test(ap) || !/if \(c\.zonas && !vistaFranco\?\.zonas\) antesDeZonas\.current = vistaFranco; setVistaFranco\(c\);/.test(ap)) F("7 · la X no vuelve a lo que el mapa mostraba antes");
+  if (!/const sobreZonas = estado\.cmpZonas != null && estado\.cmpZonas\.turno === estado\.turno;\n\s*if \(pedido && !sobreZonas && vistaFranco\?\.zonas && !acciones\.some\(\(c\) => c\.tipo === "mostrar" \|\| c\.tipo === "limpiar" \|\| c\.tipo === "volver"\)\) salirDeZonas\(\);/.test(ap)) F("7 · un pedido que no es de la comparación no la cierra");
+  if (!/\{!vistaFranco\.zonas && <button type="button" className="as-flotante as-volver-franco"/.test(ap)) F("7 · el cartel de las comunas trae además «Volver al mapa»");
+  if (!/zona: vistaFranco\?\.lugar \?\? null, zonas: vistaFranco\?\.zonas \?\? null,/.test(ap) || !/zonas=\{filtroAsesoria\?\.zonas \?\? null\}/.test(leer("src/app/explorar/explorar-cliente.tsx"))) F("7 · las dos zonas no llegan al mapa");
+  if (!/if \(zonas\?\.length === 2\) \{ tocarConversa\(\{ id: idAbrirZonas\(zonas\)/.test(ap) || !/onClick=\{\(\) => alAbrir\(m\.ids, m\.zonas\)\}/.test(leer("src/components/franco/TarjetaComparacion.tsx"))) F("7 · «Abrir la comparación» de las comunas no vuelve a encuadrarlas");
+  const mapa = sinComentarios(leer("src/app/explorar/mapa-explorar.tsx"));
+  const efecto = mapa.match(/const zonasObjRef = [^]*?\}, \[claveZonas\]\);/)?.[0] ?? "";
+  if (!efecto || !/for \(const z of zonas\)/.test(efecto) || !/caja = caja \? \{ s: Math\.min\(caja\.s, k\.s\)/.test(efecto) || !/map\.fitBounds\(new g\.maps\.LatLngBounds\(\{ lat: caja\.s, lng: caja\.w \}, \{ lat: caja\.n, lng: caja\.e \}\)/.test(efecto) || !/new g\.maps\.Marker\(\{\n?\s*map, position: \{ lat: k\.n,/.test(efecto) || (efecto.match(/new g\.maps\.Polygon\(/g) ?? []).length !== 2) F("7 · el mapa no dibuja el borde y el nombre de cada zona, o no las encuadra juntas");
+  if (!/\n\.as-cartel-x \{[^}]*width: 44px; height: 44px;/.test(leer("src/app/explorar/asesoria/asesoria.css"))) F("7 · la X del cartel mide menos de 44 px");
+}
+
 /** Para el runner del QUICK: imprime su encabezado y sus fallas, y devuelve cuántas. */
 export async function runCompararMapaTier(): Promise<{ hard: number }> {
   console.log("\n─── TIER COMPARAR-MAPA (comparar en tres toques: la frase de quién gana con su condición, hasta tres por modalidad, la tarjeta de las láminas 14a y 14c, la franja con su X, el pin marcado, «Agregar otro depto», y Franco como círculo · 0 tokens) ───");
   const fallas: string[] = [];
   await runCompararMapa((m) => fallas.push(m));
+  runDosComunas((m) => fallas.push(m));
   for (const f of fallas) console.log(`  ✗ ${f}`);
   console.log(fallas.length ? `  ${fallas.length} falla(s) dura(s)` : "  ✓ COMPARAR-MAPA en orden");
   return { hard: fallas.length };
@@ -240,6 +294,7 @@ export async function runCompararMapaTier(): Promise<{ hard: number }> {
 if (process.argv[1]?.endsWith("comparar-mapa-catch-test.ts")) {
   const fallas: string[] = [];
   void runCompararMapa((m) => fallas.push(m), { mostrar: process.argv.includes("--mostrar") }).then(() => {
+    runDosComunas((m) => fallas.push(m));
     for (const f of fallas) console.log(`  ✗ ${f}`);
     console.log(fallas.length ? `  ${fallas.length} falla(s)` : "  ✓ COMPARAR-MAPA en orden");
     process.exit(fallas.length ? 1 : 0);

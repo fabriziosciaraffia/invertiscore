@@ -1436,6 +1436,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               numerados={filtroAsesoria?.numerados ?? null}
               marcados={marcados}
               zona={filtroAsesoria?.zona ?? null}
+              zonas={filtroAsesoria?.zonas ?? null}
               encuadrarEn={puntosEncuadre}
               onEstado={setMapa}
               foco={foco}
