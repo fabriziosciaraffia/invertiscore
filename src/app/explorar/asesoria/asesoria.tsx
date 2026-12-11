@@ -1178,7 +1178,7 @@ export function Asesoria(p: {
           <div className="as-cartel" data-asesoria="cartel-perfil">
             <p className="as-cartel-t">{cartel.titulo}</p>
             <p className="as-cartel-s">{cartel.texto}</p>
-            {cartel.boton && <button type="button" className="as-cartel-b" onClick={() => setSinGrises((x) => !x)} data-asesoria="solo-alcanzan">{cartel.boton}</button>}
+            {cartel.boton && <button type="button" className="as-cartel-b" onClick={() => (cartel.lente ? tocarConversa({ id: "lente:dentro", texto: cartel.boton! }) : setSinGrises((x) => !x))} data-asesoria="solo-alcanzan">{cartel.boton}</button>}
           </div>
         ) : (
           <p className="as-pastilla"><b>{chipVista(vistaFranco.n, vistaFranco.etiqueta).fuerte}</b> <span>{chipVista(vistaFranco.n, vistaFranco.etiqueta).resto}</span></p>

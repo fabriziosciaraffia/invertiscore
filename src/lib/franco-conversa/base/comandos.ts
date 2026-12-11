@@ -98,13 +98,14 @@ export function chipVista(n: number, etiqueta: string): { fuerte: string; resto:
 /** EL CARTEL DE LA VISTA CON EL PERFIL (tanda 6, láminas 17 y 17b): cuántos convienen, cuántos le alcanzan y por qué hay grises.
  *  null = la pastilla de siempre (sin tope o sin ninguno fuera). */
 export function cartelVista(c: { n: number; etiqueta: string; grises?: string[]; convienen?: number; topeUF?: number | null; todos?: boolean }, sinGrises = false):
-  { titulo: string; texto: string; boton: string | null } | null {
+  { titulo: string; texto: string; boton: string | null; lente?: true } | null {
   if (c.topeUF == null) return null;
   const g = c.grises?.length ?? 0;
   const conv = c.convienen ?? c.n + g;
   const titulo = `${c.etiqueta.charAt(0).toUpperCase()}${c.etiqueta.slice(1)} ${conv === 1 ? "conviene 1" : `convienen ${conv.toLocaleString("es-CL")}`}`;
   const uf = `UF ${Math.round(c.topeUF).toLocaleString("es-CL")}`;
-  if (c.todos) return { titulo, texto: "Todos en color, te alcancen o no. Tu perfil sigue guardado.", boton: null };
+  // «Muéstrame todos» (A6): la forma de volver va también en el cartel, no solo en el chat (revisión visual del 10-dic-2026).
+  if (c.todos) return { titulo, texto: "Todos en color, te alcancen o no. Tu perfil sigue guardado.", boton: CARTEL_COPY.soloAlcanzan, lente: true };
   if (!g) return null;
   if (!c.n) return { titulo, texto: `Con tu perfil llegas hasta ${uf} y ninguno te alcanza. Se ven en gris.`, boton: null };
   const alc = c.n === 1 ? "Te alcanza 1." : `Te alcanzan ${c.n.toLocaleString("es-CL")}.`;
