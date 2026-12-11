@@ -7,18 +7,22 @@
 -- Decisiones (09-dic-2026):
 --   · «F-» más cinco dígitos al azar (10000–99999), sin orden ni datos adentro. Seis dígitos pasado el 80 % de los de cinco.
 --   · Fijo y sin reutilizar: un código no se borra ni cambia de número (disparador), y un absorbido sigue respondiendo.
---   · Mismo depto si otro aviso activo de la misma clave (edificio + m² + dormitorios + baños) difiere en precio 3 % o menos.
+--   · DOS AVISOS ACTIVOS AL MISMO TIEMPO NUNCA COMPARTEN CÓDIGO (decisión 1 de Fabrizio, 11-dic-2026; cambia la propuesta 1 de la
+--     fase 0). Cada aviso del mapa tiene el suyo: los grupos medidos (8 avisos de 50 m² en un edificio de Estación Central) eran
+--     unidades distintas, y un código repetido en dos pines anula el identificador. Es además lo reversible: un código no se separa
+--     nunca, dos se pueden fusionar después (fusionar_codigos_deptos, la única vía para que dos activos queden en un código).
 --   · Un aviso igual dado de baja hace 180 días o menos: es el mismo depto republicado y conserva el código.
 --   · Solo los usados que evalúa la noche (avisos_evaluados con condicion = 'usado').
 --
 -- Medición (11-dic-2026), la carga entera simulada en tablas temporales con estas mismas funciones en pg_temp, sobre los
 -- datos de hoy (nada escrito en la base):
---   · 19.812 usados evaluados → 19.485 códigos. 327 avisos quedan en el código de otro aviso activo (278 códigos con más
---     de un aviso: 247 pares, 21 de tres, 7 de cuatro, 1 de cinco y 2 de ocho). Republicados: 0 (en la carga no hay
---     códigos de baja todavía; la regla de los 180 días empieza a contar desde que existe el código).
---   · Todos de cinco dígitos, ningún par de números seguidos. La carga entera tarda ~50 s en una sola llamada.
---   · El disparador bloquea renumerar, borrar, cambiar la clave y deshacer una fusión; aviso_de_codigo resuelve el
---     absorbido a su sobreviviente, marca publicado = false un código sin aviso activo y no devuelve fila si no existe.
+--   · 19.812 usados evaluados → 19.812 códigos, uno por aviso; ningún código con dos avisos; codigos_con_dos_activos() vacía;
+--     pendientes = 0 al terminar. Republicados: 0 (en la carga no hay códigos de baja todavía; los 180 días cuentan desde hoy).
+--   · Todos de cinco dígitos, ningún par de números seguidos. La carga entera tarda ~40 s en una sola llamada.
+--   · Disparadores: bloquean renumerar, borrar, cambiar la clave, deshacer una fusión y meter un segundo aviso activo en un
+--     código; la fusión pasa (deja dos avisos en el sobreviviente). aviso_de_codigo resuelve el absorbido a su sobreviviente,
+--     marca publicado = false un código sin aviso activo y no devuelve fila si no existe (medido en la versión anterior; esa
+--     función no cambió).
 -- Plan (regla del 02-nov-2026): asignar_codigos_deptos recorre los avisos de a uno y cada consulta interior va por
 --   deptos_codigos_clave / deptos_avisos_codigo y la clave primaria de scraped_properties; force_custom_plan por la regla.
 
@@ -94,51 +98,41 @@ begin
   end loop;
 end $$;
 
+-- ── Los avisos que tienen que recibir código (una sola definición: la recorre la asignación y la cuenta `pendientes`) ──
+create or replace function public.avisos_sin_codigo()
+returns table (id uuid, comuna text, lat5 numeric, lng5 numeric, m2 integer, dormitorios integer, banos integer, created_at timestamp)
+language sql stable set search_path = public, pg_temp as $$
+  select sp.id, sp.comuna, round(sp.lat, 5), round(sp.lng, 5), round(sp.superficie_m2)::integer, sp.dormitorios, sp.banos, sp.created_at
+  from avisos_evaluados ae
+  join scraped_properties sp on sp.id = ae.aviso_id
+  where ae.condicion = 'usado' and sp.is_active and sp.type = 'venta'
+    and sp.lat is not null and sp.lng is not null and sp.superficie_m2 is not null and sp.comuna is not null
+    and ae.precio_uf is not null
+    and not exists (select 1 from deptos_avisos da where da.aviso_id = sp.id)
+$$;
+
 -- ── La asignación (cada noche, y la primera carga en tandas) ───────────────────────────────────────────────────────────
 -- Lee avisos_evaluados y scraped_properties; escribe solo en deptos_codigos y deptos_avisos. Una corrida a la vez.
-create or replace function public.asignar_codigos_deptos(limite integer default 1000, ventana_dias integer default 180, tolerancia numeric default 0.03)
-returns table (nuevos integer, republicados integer, mismo_depto integer, pendientes integer)
+create or replace function public.asignar_codigos_deptos(limite integer default 1000, ventana_dias integer default 180)
+returns table (nuevos integer, republicados integer, pendientes integer)
 language plpgsql set search_path = public, pg_temp set plan_cache_mode = force_custom_plan as $$
 #variable_conflict use_variable
 declare
   a record;
   cod integer;
-  n_nuevo integer := 0; n_rep integer := 0; n_mismo integer := 0;
+  n_nuevo integer := 0; n_rep integer := 0;
 begin
   if not pg_try_advisory_xact_lock(hashtext('asignar_codigos_deptos')) then
-    nuevos := 0; republicados := 0; mismo_depto := 0; pendientes := null; return next; return;
+    nuevos := 0; republicados := 0; pendientes := null; return next; return;
   end if;
   for a in
-    select sp.id, sp.comuna, round(sp.lat, 5) as lat5, round(sp.lng, 5) as lng5, round(sp.superficie_m2)::integer as m2,
-           sp.dormitorios, sp.banos, ae.precio_uf
-    from avisos_evaluados ae
-    join scraped_properties sp on sp.id = ae.aviso_id
-    where ae.condicion = 'usado' and sp.is_active and sp.type = 'venta'
-      and sp.lat is not null and sp.lng is not null and sp.superficie_m2 is not null and sp.comuna is not null
-      and ae.precio_uf is not null
-      and not exists (select 1 from deptos_avisos da where da.aviso_id = sp.id)
-    order by sp.created_at, sp.id
+    select x.id, x.comuna, x.lat5, x.lng5, x.m2, x.dormitorios, x.banos from avisos_sin_codigo() x
+    order by x.created_at, x.id
     limit limite
   loop
-    -- 1 · El mismo depto en otro aviso activo, con precio parecido (propuesta 1: 3 %). Con el nuevo, el más caro y el más
-    --     barato del código no pueden separarse más de 3 %: sin esto se encadenan (UF 2.617 → 2.650 → 2.700 → 2.745 terminaban en
-    --     un solo código con 4,9 % de punta a punta; medido el 11-dic-2026, 14 códigos así).
-    select dc.codigo into cod
-    from deptos_codigos dc
-    join deptos_avisos da2 on da2.codigo = dc.codigo
-    join scraped_properties s2 on s2.id = da2.aviso_id and s2.is_active
-    join avisos_evaluados e2 on e2.aviso_id = s2.id
-    where dc.fusionado_en is null and dc.comuna = a.comuna and dc.lat5 = a.lat5 and dc.lng5 = a.lng5 and dc.m2 = a.m2
-      and dc.dormitorios is not distinct from a.dormitorios and dc.banos is not distinct from a.banos
-    group by dc.codigo, dc.creado_at
-    having greatest(max(e2.precio_uf), a.precio_uf) - least(min(e2.precio_uf), a.precio_uf) <= tolerancia * least(min(e2.precio_uf), a.precio_uf)
-    order by max(abs(e2.precio_uf - a.precio_uf)), dc.creado_at limit 1;
-    if cod is not null then
-      insert into deptos_avisos (aviso_id, codigo, motivo) values (a.id, cod, 'otro_aviso_mismo_depto');
-      n_mismo := n_mismo + 1; continue;
-    end if;
-    -- 2 · Republicado (propuesta 2: 180 días): un código de la misma clave sin ningún aviso activo, visto por última vez
-    --     dentro de la ventana. Si hay varios, el visto más recientemente.
+    -- 1 · Republicado (propuesta 2: 180 días): un código de la misma clave sin ningún aviso activo, visto por última vez
+    --     dentro de la ventana. Si hay varios, el visto más recientemente. Como el código no tiene ningún activo, el aviso nuevo
+    --     queda solo en él: la regla de un activo por código se cumple.
     select dc.codigo into cod
     from deptos_codigos dc
     join lateral (select max(s4.scraped_at) as visto, bool_or(s4.is_active) as activo
@@ -151,20 +145,51 @@ begin
       insert into deptos_avisos (aviso_id, codigo, motivo) values (a.id, cod, 'republicado');
       n_rep := n_rep + 1; continue;
     end if;
-    -- 3 · Depto nuevo: código nuevo.
+    -- 2 · Depto nuevo: código nuevo.
     cod := nuevo_codigo_depto();
     insert into deptos_codigos (codigo, comuna, lat5, lng5, m2, dormitorios, banos)
       values (cod, a.comuna, a.lat5, a.lng5, a.m2, a.dormitorios, a.banos);
     insert into deptos_avisos (aviso_id, codigo, motivo) values (a.id, cod, 'nuevo');
     n_nuevo := n_nuevo + 1;
   end loop;
-  nuevos := n_nuevo; republicados := n_rep; mismo_depto := n_mismo;
-  select count(*) into pendientes
-  from avisos_evaluados ae join scraped_properties sp on sp.id = ae.aviso_id
-  where ae.condicion = 'usado' and sp.is_active and sp.lat is not null and sp.superficie_m2 is not null
-    and not exists (select 1 from deptos_avisos da where da.aviso_id = sp.id);
+  nuevos := n_nuevo; republicados := n_rep;
+  -- Las mismas condiciones del recorrido (avisos_sin_codigo): llega a 0 cuando la carga termina.
+  select count(*) into pendientes from avisos_sin_codigo();
   return next;
 end $$;
+
+-- ── Un código, un aviso activo (decisión 1) ─────────────────────────────────────────────────────────────────────────────
+-- Una restricción no puede mirar scraped_properties (CHECK y EXCLUDE solo ven la fila), así que la garantía va en dos capas:
+--   (a) el disparador de abajo rechaza, al entrar un aviso a un código, que ese código ya tenga otro aviso activo; vale para la
+--       asignación y para cualquier escritura a mano. Exentos: la fusión (motivo 'fusion') y 'manual', las únicas vías decididas.
+--       Lee scraped_properties, no la escribe ni le toma un lock más allá de la lectura.
+--   (b) lo que (a) no ve: un aviso dado de baja que vuelve a activarse (is_active cambia en scraped_properties, que no se toca)
+--       puede dejar dos activos en un código sin que nada escriba en deptos_avisos. Para eso, codigos_con_dos_activos() lista los
+--       códigos con dos o más activos que no vienen de una fusión: la corre el cron después de asignar (y falla la corrida si
+--       devuelve algo) y la puede correr Claude a mano.
+create or replace function public.deptos_avisos_un_activo() returns trigger
+language plpgsql set search_path = public, pg_temp as $$
+begin
+  if new.motivo in ('fusion', 'manual') then return new; end if;
+  if exists (select 1 from deptos_avisos d join scraped_properties sp on sp.id = d.aviso_id
+             where d.codigo = new.codigo and d.aviso_id <> new.aviso_id and sp.is_active) then
+    raise exception 'el F-% ya tiene un aviso activo: dos activos solo comparten código por fusión', new.codigo;
+  end if;
+  return new;
+end $$;
+create trigger deptos_avisos_un_activo before insert or update of codigo on public.deptos_avisos
+  for each row execute function public.deptos_avisos_un_activo();
+
+create or replace function public.codigos_con_dos_activos()
+returns table (codigo integer, activos integer, avisos uuid[])
+language sql stable set search_path = public, pg_temp as $$
+  select d.codigo, count(*)::integer, array_agg(d.aviso_id order by d.aviso_id)
+  from deptos_avisos d join scraped_properties sp on sp.id = d.aviso_id
+  where sp.is_active
+  group by d.codigo
+  -- Los que entraron por fusión o a mano están decididos; dos activos que entraron por la asignación, no.
+  having count(*) filter (where d.motivo not in ('fusion', 'manual')) > 1
+$$;
 
 -- ── Fusionar: se descubrió que dos códigos eran el mismo depto (propuesta 4) ───────────────────────────────────────────
 -- Sobrevive el que se indica (normalmente el más antiguo); el absorbido queda apuntando a él y sigue respondiendo.
@@ -178,7 +203,7 @@ begin
   end if;
   update deptos_codigos set fusionado_en = sobreviviente where codigo = absorbido and fusionado_en is null;
   if not found then raise exception 'el F-% no existe o ya estaba fusionado', absorbido; end if;
-  -- Los avisos del absorbido pasan al sobreviviente. Si otro código ya apuntaba al absorbido, sigue apuntándole (el
+  -- Los avisos del absorbido pasan al sobreviviente (motivo 'fusion': el disparador de un activo por código los deja pasar). Si otro código ya apuntaba al absorbido, sigue apuntándole (el
   -- disparador no deja mover una fusión): aviso_de_codigo sigue la cadena.
   update deptos_avisos set codigo = sobreviviente, motivo = 'fusion' where codigo = absorbido;
 end $$;
@@ -209,7 +234,10 @@ begin
   end if;
 end $$;
 
-revoke all on function public.asignar_codigos_deptos(integer, integer, numeric) from public, anon, authenticated;
+revoke all on function public.asignar_codigos_deptos(integer, integer) from public, anon, authenticated;
+revoke all on function public.avisos_sin_codigo() from public, anon, authenticated;
+revoke all on function public.deptos_avisos_un_activo() from public, anon, authenticated;
+revoke all on function public.codigos_con_dos_activos() from public, anon, authenticated;
 revoke all on function public.nuevo_codigo_depto() from public, anon, authenticated;
 revoke all on function public.fusionar_codigos_deptos(integer, integer) from public, anon, authenticated;
 revoke all on function public.aviso_de_codigo(integer) from public, anon, authenticated;
@@ -218,6 +246,7 @@ revoke all on function public.deptos_codigos_sin_truncate() from public, anon, a
 
 -- ── La carga inicial ───────────────────────────────────────────────────────────────────────────────────────────────────
 -- Se corre aparte, después de aplicar, en tandas hasta que `pendientes` llegue a 0 (cada llamada es una transacción):
---   select * from public.asignar_codigos_deptos(25000);   -- una vez, desde el editor SQL (sin el corte de 8 s de PostgREST)
--- Medido en la simulación: 19.812 avisos en 48 s (~2,4 ms por aviso). Por eso el valor por defecto es 1.000 (≈ 2,5 s): la
+--   select * from public.asignar_codigos_deptos(5000);   -- ×4, desde el editor SQL (sin el corte de 8 s de PostgREST)
+--   select * from public.codigos_con_dos_activos();       -- control: tiene que salir vacía
+-- Medido en la simulación: 19.812 avisos en 40 s (~2 ms por aviso). Por eso el valor por defecto es 1.000 (≈ 2,5 s): la
 -- llamada de cada noche por PostgREST queda lejos de los 8 s de statement_timeout del service role.
