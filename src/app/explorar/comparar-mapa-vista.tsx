@@ -18,6 +18,7 @@ import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
 import { useCodigos } from "./use-codigos";
 import { NombreConCodigo } from "@/components/franco/NombreConCodigo";
+import { sinCortarCodigo } from "@/lib/explorar/codigo";
 
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
@@ -93,7 +94,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
         <h1 className="ex-cmp-titulo" tabIndex={-1}>{K.titulo}</h1>
         <button type="button" className="ex-cmp-volver" onClick={alVolver} data-explorar="comparar-volver">{K.volver}</button>
       </div>
-      <p className="ex-cmp-frase" data-explorar="comparar-frase">{fuerte && <b>{fuerte}</b>}{resto}</p>
+      <p className="ex-cmp-frase" data-explorar="comparar-frase">{fuerte && <b>{sinCortarCodigo(fuerte)}</b>}{sinCortarCodigo(resto)}</p>
       <div className="ex-cmp-cols" style={{ ["--ex-cmp-n" as string]: cols.length }}>
         {cols.map((c, i) => {
           const p = pines[i];

@@ -13,6 +13,7 @@
 //   · En el computador: un panel de 400 px de alto fijo, sin «Ver el mapa»; los 3 mejores dentro del panel.
 // Todo con `ph-no-capture` y eventos sin montos (eventos.ts).
 // ─────────────────────────────────────────────────────────────────────────────
+import { sinCortarCodigo } from "@/lib/explorar/codigo";
 import { hrefVuelta, OPC_VOLVER_DEPTO } from "@/lib/franco-conversa/depto/vuelta";
 import "./asesoria.css";
 import { borrarAbrio, borrarFirmo, leerAbrio, leerFirmo } from "./abrio";
@@ -1435,8 +1436,9 @@ function CampoMonto({ pregunta, ocupado, alMonto, alDuda }: { pregunta: Pregunta
 }
 
 /** Un mensaje suelto: lo que escribió la persona o lo que dijo Franco (con las opciones de una pregunta ambigua y el botón del equipo). */
-/** El «%» nunca queda solo al inicio de una línea (v2.1, 02-dic-2026: «80 / %» en el teléfono): espacio que no se corta. */
-const sinCortePct = (t: string) => t.replace(/(\d) %/g, "$1 %");
+/** El «%» nunca queda solo al inicio de una línea (v2.1, 02-dic-2026: «80 / %» en el teléfono): espacio que no se corta. Y el código
+ *  (F-48213) tampoco se parte en su guion (el identificador, 11-dic-2026). */
+const sinCortePct = (t: string) => sinCortarCodigo(t).replace(/(\d) %/g, "$1 %");
 
 function MensajeSuelto({ x, cuerpo, enCurso, alOpcion }: { x: Extra; cuerpo: React.ReactNode; enCurso: boolean; alOpcion: (q: string) => void }) {
   if (x.quien === "yo") return <p className="as-bu">{x.texto}</p>;

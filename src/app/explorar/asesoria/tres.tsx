@@ -6,7 +6,7 @@
 // «Ver este depto»: sin cuenta abre la hoja de la cuenta (lámina 08); con cuenta, el depto. Lo fija el tier FRANCO-CELULAR §9.6.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCodigos } from "../use-codigos";
-import { conCodigo } from "@/lib/explorar/codigo";
+import { conCodigo, sinCortarCodigo } from "@/lib/explorar/codigo";
 import { ImagenDepto } from "@/components/guia/ImagenDepto";
 import { metroCercano } from "@/lib/explorar/lugar";
 import type { PinMapa } from "@/lib/explorar/portal";
@@ -45,7 +45,7 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
         </div>
         <div className="as-tc-datos">
           <div className="as-tc-l1"><b>{p.pin.comuna}</b><b>UF {miles(p.pin.precioUF)}</b></div>
-          <p className="as-tc-l2">{detalleCompacto(p.pin, codigos[p.pin.avisoId])}</p>
+          <p className="as-tc-l2">{sinCortarCodigo(detalleCompacto(p.pin, codigos[p.pin.avisoId]))}</p>
           {p.sinCuenta ? <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><i className="as-borroso" aria-hidden="true" /></p>
             : conCifras ? <p className="as-tc-l3"><span>Arriendo ${miles(p.pin.arriendo!)} ·</span><b data-neg={p.pin.flujo! < 0 ? "1" : undefined}>Flujo {p.pin.flujo! < 0 ? "−" : "+"}${miles(Math.abs(p.pin.flujo!))}</b></p>
             : <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><b>—</b></p>}
@@ -76,7 +76,7 @@ export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; ac
       </div>
       <div className="as-tres-cuerpo">
         <div className="as-tres-l1"><b>{p.pin.comuna}</b><b>UF {miles(p.pin.precioUF)}</b></div>
-        <p className="as-tres-l2">{detalleTres(p.pin, codigos[p.pin.avisoId])}</p>
+        <p className="as-tres-l2">{sinCortarCodigo(detalleTres(p.pin, codigos[p.pin.avisoId]))}</p>
         <div className="as-tres-flujo">
           <span>{K.tarjeta.flujo}</span>
           {p.sinCuenta ? <i className="as-borroso" aria-hidden="true" /> : conCifras ? <b>{K.tarjeta.conValores(p.pin.arriendo!, p.pin.flujo!)}</b> : <b>—</b>}

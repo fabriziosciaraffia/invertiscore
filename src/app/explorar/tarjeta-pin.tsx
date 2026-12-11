@@ -20,7 +20,7 @@
 // ya tiene, el botón secundario «Invierte con Franco» (con y sin cuenta); inscrito, la etiqueta. «Analizar este» sigue primero.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCodigos } from "./use-codigos";
-import { conCodigo } from "@/lib/explorar/codigo";
+import { conCodigo, sinCortarCodigo } from "@/lib/explorar/codigo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSinRecargar } from "@/components/hoja/arrastre";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
@@ -379,7 +379,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                           su propia línea (explorar.css › .ex-linea-lugar); mientras el barrio llega del servidor, un espacio gris de su tamaño. */}
                       {(() => {
                         const lugar = lugarDe(p.avisoId);
-                        const resto = conCodigo([p.tipologia, `${miles(p.m2)} m²`].filter(Boolean).join(" · "), codigos[p.avisoId]);
+                        const resto = sinCortarCodigo(conCodigo([p.tipologia, `${miles(p.m2)} m²`].filter(Boolean).join(" · "), codigos[p.avisoId]));
                         return (
                           <span className="ex-ojo ex-linea-lugar" data-explorar="linea">
                             {lugar === undefined ? <span className="ex-lugar ex-lugar-carga" aria-hidden="true" data-explorar="lugar-carga" /> : lugar ? <span className="ex-lugar" data-explorar="lugar">{lugar}</span> : null}

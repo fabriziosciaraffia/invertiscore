@@ -27,7 +27,7 @@ import { useLectura } from "./LoQueVeFranco";
 import { LupaFotos } from "./VisorFotos";
 import { CuatroCifras } from "./CuatroCifras";
 import { useCodigos } from "@/app/explorar/use-codigos";
-import { conCodigo } from "@/lib/explorar/codigo";
+import { conCodigo, sinCortarCodigo } from "@/lib/explorar/codigo";
 import type { CifrasDepto } from "@/lib/invierte-v2/cifras";
 
 /** La portada: la primera foto que cargue, sin flechas (la tarjeta entera es un botón). Sin fotos, nada. Con `lupa` (segunda vuelta,
@@ -114,7 +114,7 @@ export function TarjetaBase({ avisoId, datos, ficha, numeroConfirmado = null, al
           <span className="iv2-td-id">
             <span className="iv2-td-t" data-inv2="titulo-depto">{dir.t}</span>
             {/* Su código al final de la línea, bajo el nombre (el identificador, 11-dic-2026); sin él, la línea como estaba. */}
-            <span className="iv2-depto-s">{conCodigo([metro, lineaDepto(datos)].filter(Boolean).join(" · "), codigos[avisoId])}{alcanza ? "" : ` · ${B.fueraDeAlcance}`}</span>
+            <span className="iv2-depto-s">{sinCortarCodigo(conCodigo([metro, lineaDepto(datos)].filter(Boolean).join(" · "), codigos[avisoId]))}{alcanza ? "" : ` · ${B.fueraDeAlcance}`}</span>
             {datos.veredicto && <span className="iv2-td-chip"><ChipVeredicto v={datos.veredicto as Veredicto} puntaje={datos.veredicto === "COMPRAR" ? datos.score ?? null : null} /></span>}
           </span>
         </span>
@@ -149,7 +149,7 @@ export function TarjetaOtra({ avisoId, datos, ficha, acciones }: { avisoId: stri
         <FotoPortada avisoId={avisoId} n={ficha?.fotos ?? 0} clase="iv2-otra-mini-foto" lupa titulo={titulo} />
         <div className="iv2-otra-mini-id">
           <p className="iv2-otra-mini-t" data-inv2="titulo-depto">{titulo}</p>
-          <p className="iv2-depto-s">{conCodigo(lineaDepto(datos), codigos[avisoId])}</p>
+          <p className="iv2-depto-s">{sinCortarCodigo(conCodigo(lineaDepto(datos), codigos[avisoId]))}</p>
           <p className="iv2-otra-mini-resumen" data-inv2="otra-resumen">{resumen}</p>
         </div>
       </div>

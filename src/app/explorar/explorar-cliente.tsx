@@ -65,6 +65,7 @@ import { pieNecesarioUF } from "@/lib/tope/regla";
 import { conParteBase, conParteNo, conSello, urlUniverso } from "@/lib/explorar/url-noche";
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
+import { sinCortarCodigo } from "@/lib/explorar/codigo";
 import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, franjaComparando, sumarSeleccion, leerSeleccion } from "@/lib/explorar/comparar-mapa";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
 import type { ResumenInforme } from "@/lib/informe-propio";
@@ -1342,7 +1343,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // La franja de arriba (láminas 14b y 14c): con la tarjeta de otro depto abierta, con quién se compara; si no, que toque otro.
   const nombresCmp = useNombresComparar(pinesComparar);
   const franjaCmp = !eligiendoCmp ? null : marcados.length === 0 ? COMPARAR_MAPA_COPY.franjaPrimero : tarjeta && sel && !marcados.includes(sel)
-    ? franjaComparando(pinesComparar.map((p) => ({ nombre: nombresCmp[p.avisoId], precioUF: p.precioUF })))
+    ? sinCortarCodigo(franjaComparando(pinesComparar.map((p) => ({ nombre: nombresCmp[p.avisoId], precioUF: p.precioUF }))))
     : COMPARAR_MAPA_COPY.franjaElegir;
   // La hoja del compartido con el pin de hoy (con el precio negociado de hoy si se movió): el de `todos`.
   const pinComp = hojaComp?.tipo === "pin" ? porId.get(hojaComp.avisoId) ?? null : null;

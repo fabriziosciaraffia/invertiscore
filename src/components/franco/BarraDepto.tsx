@@ -28,6 +28,7 @@ import { ParecidosInforme } from "./ParecidosInforme";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { esBienvenida, fraseCirculo, puedeMostrarFrase, tipoSugerencia, FRASE_REGLAS, SELECTOR_SECCION, VISITA_VACIA, VOLVER_COPY, type InfoHojaDepto, type SeccionCirculo, type VisitaCirculo } from "@/lib/franco-conversa/depto/bienvenida";
 import "./barra-depto.css";
+import { sinCortarCodigo } from "@/lib/explorar/codigo";
 
 /** «San Miguel · 4D3B · UF 6.501 · F-70397» → [«San Miguel · 4D3B · UF 6.501», « · F-70397»]; sin código, la línea entera. */
 const partirCodigo = (t: string): string[] => { const m = t.match(/^(.*?)( · F-\d{5,6})$/); return m ? [m[1], m[2]] : [t]; };
@@ -371,16 +372,16 @@ export function BarraDepto({ depto, info, lugar }: { depto: RefDeptoBarra; info?
           if (m.m.tipo === "simulacion") return (
             <div key={m.id} className="fd-sim" data-franco-depto="simulacion">
               <TarjetaSimulacion m={m.m} />
-              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>
+              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(sinCortarCodigo(m.m.texto).replace(/(\d) %/g, "$1 %"), v.palabras)}</p>
             </div>
           );
           if (m.m.tipo === "comparacion") return (
             <div key={m.id} className="fd-sim" data-franco-depto="comparacion">
               <TarjetaComparacion m={m.m} />
-              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>
+              <p className="fd-franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(sinCortarCodigo(m.m.texto).replace(/(\d) %/g, "$1 %"), v.palabras)}</p>
             </div>
           );
-          return <p key={m.id} className="fd-franco" data-franco-depto="franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(m.m.texto.replace(/(\d) %/g, "$1 %"), v.palabras)}</p>;
+          return <p key={m.id} className="fd-franco" data-franco-depto="franco" onClick={v.palabras != null ? () => cv.completar(m.id) : undefined}>{textoHasta(sinCortarCodigo(m.m.texto).replace(/(\d) %/g, "$1 %"), v.palabras)}</p>;
         })}
         {cv.puntos && <p className="fd-puntos" role="status" aria-label={CONVERSA_COPY.escribiendo} data-franco-depto="escribiendo"><i /><i /><i /></p>}
         {enlacesVisibles.length > 0 && (

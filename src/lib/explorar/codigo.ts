@@ -34,3 +34,10 @@ export function codigosEnTexto(texto: string): number[] {
   }
   return out;
 }
+
+/** Para DIBUJAR un texto con códigos: el guion de «F-48213» pasa a uno que no se corta (U+2011), para que el código nunca quede partido
+ *  entre dos renglones («F-» / «42309», medido en la frase de la comparación a 390 px). Solo en la pantalla: el texto que se guarda, se
+ *  compara o va al modelo sigue con el guion de siempre. */
+export function sinCortarCodigo(t: string): string {
+  return t.replace(/\bF-(\d{5,6})(?!\d)/g, "F\u2011$1");
+}
