@@ -37,12 +37,17 @@ export const SUGERENCIAS_ABIERTO = 3;
 /** La forma con que se recuerda lo que la persona ya preguntó (sin tildes, signos ni mayúsculas). */
 export const claveSugerencia = (t: string): string => normal(t).replace(/[¿?¡!.,;:]/g, "").replace(/\s+/g, " ").trim();
 
+/** LA COMUNA DE SANTIAGO SE DICE «SANTIAGO CENTRO» TAMBIÉN EN LA SUGERENCIA (13-dic-2026, corrida pagada «banco-comunas»): mirando Ñuñoa,
+ *  Franco sugería «Compárala con Santiago», el lector real la leía como pide_ver · lugar «Santiago» (copia el nombre tal como está escrito,
+ *  21 de 22 veces en la corrida) y Franco preguntaba «¿Toda la ciudad o la comuna de Santiago?» en vez de comparar. Lo mismo que `dondeDe`. */
+const vecinaDicha = (v: string | null): string => (v === "Santiago" ? "Santiago Centro" : v ?? "");
+
 export function sugerenciasDe(x: { estado: EstadoSugerencias | null; vecina: string | null; hayRecomendado: boolean; preguntadas: readonly string[] }): string[] {
   if (!x.estado) return [];
   const ya = new Set(x.preguntadas);
   return SUGERENCIAS[x.estado]
     .filter((s) => (s.includes("{vecina}") ? !!x.vecina : true) && (s !== "¿Cuál me recomiendas?" || x.hayRecomendado))
-    .map((s) => s.replace("{vecina}", x.vecina ?? ""))
+    .map((s) => s.replace("{vecina}", vecinaDicha(x.vecina)))
     .filter((s) => !ya.has(claveSugerencia(s)))
     .slice(0, SUGERENCIAS_ABIERTO);
 }

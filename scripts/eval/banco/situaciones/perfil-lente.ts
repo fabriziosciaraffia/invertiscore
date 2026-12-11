@@ -150,7 +150,10 @@ function barridoVecinas(): CasoLente[] {
     const base = y === "Ñuñoa" ? "Providencia" : "Ñuñoa";
     const sug = sugerenciasDe({ estado: "zona_tope", vecina: y, hayRecomendado: false, preguntadas: [] }).find((t) => t.includes(y));
     if (!sug) return [];
-    return [{ id: `SV-${String(i + 1).padStart(3, "0")}`, fuente: T12, texto: sug, antes: [`muéstrame ${base}`], en: ["lente"] as EstadoLente[], espera: { accion: "codigo" as const, sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: [base, y] }, nota: `punto 2: la sugerencia «${sug}», tocada` }];
+    // La comuna de Santiago (13-dic-2026): su lectura es la del lector real tal como lee estas sugerencias —pide_ver con el lugar copiado
+    // del texto (21 de 22 en «banco-comunas»)—, así que si la sugerencia vuelve a decir «Santiago» suelto, el caso cae en la duda y sale rojo.
+    const leePor = y === "Santiago" ? { lente: { intencion: "pide_ver" as const, lugar: sug.replace(/^.*\bcon /, "").replace(/[?.!]+$/, "") } } : undefined;
+    return [{ id: `SV-${String(i + 1).padStart(3, "0")}`, fuente: T12, texto: sug, antes: [`muéstrame ${base}`], en: ["lente"] as EstadoLente[], espera: { accion: "codigo" as const, sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: [base, y] }, nota: `punto 2: la sugerencia «${sug}», tocada`, ...(leePor ? { leePor } : {}) }];
   });
 }
 
