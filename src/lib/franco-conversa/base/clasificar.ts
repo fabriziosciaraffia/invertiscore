@@ -272,17 +272,29 @@ const COMPARA_RESTO = /^(?:\s|\b(?:y|o|u|pero|ya|entre|vs|versus|cual|cuales|con
 const COMPARA_TRES = /compar\w*\b.*\b(los (3|tres|dos|2)|estos|esos|ellos|cada uno|entre si)\b|^compar\w*(melos|los)$/;
 const A_SECAS_CMP = /^(?:y |ya |bueno |oye )?(?:quiero |puedo |podemos |me gustaria |vamos a )?compar\w*$/;
 const COMPARA_CON = /^(?:y |ya |bueno |oye )?compar\w*\s*(?:la |lo |las |los )?(?:con|contra|a)?\s*/;
+const COMPARA_CON_ENTERO = /^(?:y |ya |bueno |oye )?compar\w*\s*(?:con|contra|a)?\s*/;
 function lugaresComparados(sinPunt: string, conO = false, actual: Lugar | null = null): Lugar[] | null {
-  // «Compárala con Providencia» (sugerencia de la zona, 06-dic-2026): un solo lugar más la zona que se mira.
+  // LOS DOS LUGARES DE LA FRASE MANDAN SOBRE LA ZONA A LA VISTA (12-dic-2026, prueba de Fabrizio): «compara Las Condes con La Reina»
+  // mirando Ñuñoa comparaba Ñuñoa con La Reina, porque el atajo de abajo se comía «las » y se quedaba con el último lugar.
+  if (COMPARA.test(sinPunt) || COMPARA_CON.test(sinPunt) || (conO && /\bo\b/.test(sinPunt))) {
+    const ls = sinPunt.split(/\b(?:y|o|vs|versus|contra|con)\b/).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
+    const distintos = ls.filter((l, i) => ls.findIndex((x) => x.nombre === l.nombre) === i);
+    // Hasta tres: con tres, Franco compara los dos primeros y lo dice (tanda 8, punto A7).
+    if (distintos.length >= 2) return distintos.slice(0, 3);
+  }
+  // «Compárala con Providencia» (sugerencia de la zona, 06-dic-2026): un solo lugar más la zona que se mira. El nombre entero primero
+  // («compara las condes» no es «condes»).
   if (actual && COMPARA_CON.test(sinPunt)) {
-    const otro = buscarLugar(sinPunt.replace(COMPARA_CON, ""))?.lugar;
+    const otro = buscarLugar(sinPunt.replace(COMPARA_CON_ENTERO, ""))?.lugar ?? buscarLugar(sinPunt.replace(COMPARA_CON, ""))?.lugar;
     if (otro && otro.nombre !== actual.nombre) return [actual, otro];
   }
-  if (!COMPARA.test(sinPunt) && !(conO && /\bo\b/.test(sinPunt))) return null;
-  const ls = sinPunt.split(/\b(?:y|o|vs|versus|contra|con)\b/).map((t) => buscarLugar(t.trim())?.lugar).filter((l): l is Lugar => !!l);
-  const distintos = ls.filter((l, i) => ls.findIndex((x) => x.nombre === l.nombre) === i);
-  // Hasta tres: con tres, Franco compara los dos primeros y lo dice (tanda 8, punto A7).
-  return distintos.length >= 2 ? distintos.slice(0, 3) : null;
+  return null;
+}
+/** «Las Condes o La Reina», sin signo de pregunta (12-dic-2026): la frase es solo dos lugares separados por «o». */
+function dosLugaresConO(sinPunt: string): boolean {
+  const m = sinPunt.replace(/[¿?¡!.,;]/g, " ").replace(/\s+/g, " ").trim().match(/^(?:y |ya |entonces )?(.+?) o (.+)$/);
+  if (!m) return false;
+  return [m[1], m[2]].every((t) => t.split(" ").length <= 5 && !!buscarLugar(t)?.lugar);
 }
 /** Varias preguntas en una frase van juntas a la duda (antes quedaba solo la última). */
 /** Un saludo suelto («hola», «buenas tardes», «hola Franco»). No es una pregunta: con datos en la misma frase, Franco decía «Para eso no
@@ -508,7 +520,7 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
     // La frase sigue: otra pregunta en ella («y las contribuciones cuánto son») va a la duda; lo que compara, no.
     // «La Florida, Macul y Ñuñoa»: la coma separa lugares como la «y» (tanda 8, punto A7).
     const conComas = todo.replace(/[,;]+/g, " y ").replace(/[.!?]+/g, " ").replace(/\s+/g, " ").trim();
-    const cz = /\?/.test(todo) || PREGUNTA.test(sinPunt) || COMPARA_CON.test(sinPunt) ? lugaresComparados(conComas, true, e.mirando.lugar) : null;
+    const cz = /\?/.test(todo) || PREGUNTA.test(sinPunt) || COMPARA_CON.test(sinPunt) || dosLugaresConO(sinPunt) ? lugaresComparados(conComas, true, e.mirando.lugar) : null;
     if (cz) out.comparaZonas = cz;
   }
   if (!out.comparaZonas && A_SECAS_CMP.test(sinPunt) && e.mirando.lugar && !e.mirando.deptoAbierto && !e.mirando.tres.length) { out.queComparar = true; return out; }

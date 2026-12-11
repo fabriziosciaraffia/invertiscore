@@ -122,6 +122,9 @@ export function buscarBarrio(texto: string): { barrio: string; estacion: Lugar |
   return { desconocido: tramo.trim().split(" ").map((w) => (w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w)).join(" ") };
 }
 
+/** Los nombres de las comunas que cubre el mapa y de las estaciones que operan (para el banco: el barrido de los lugares por nombre). */
+export const nombresDeLugares = (): { comunas: string[]; estaciones: string[] } => ({ comunas: COMUNAS.comunas.map((c) => c.n), estaciones: ESTACIONES.filter((e) => e.operando).map((e) => e.nombre) });
+
 /** El artículo con que empieza el nombre de una estación (La Moneda, Los Leones, El Golf, Lo Vial). */
 const ARTICULO = /^(la|las|los|el|lo) /;
 const lugarEstacion = (e: EstacionAgrupada): Lugar => ({ tipo: "estacion", nombre: e.nombre, lat: e.lat, lng: e.lng, operando: e.operando });

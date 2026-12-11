@@ -536,9 +536,17 @@ function hablaDeDeptos(texto: string, e: EstadoConversacion): boolean {
 }
 /** Lo que queda de la frase sin las palabras de comparar nombra una comuna o una estación («compárala con Macul», «comparar con Tobalaba»). */
 const SIN_COMPARAR = /\b(?:y|ya|bueno|oye|quiero|puedes|podrias|compar\w*|la|lo|las|los|con|contra|a|al|el|zona|zonas|comuna|comunas|metro|estacion)\b/g;
+// LOS ARTÍCULOS SON PARTE DEL NOMBRE (12-dic-2026, prueba de Fabrizio: «Muéstrame Las Condes» → «Compárala con La Reina» dejaba el mapa
+// esperando el primer depto). SIN_COMPARAR borra «la», «las», «lo», «el» y «estación» en toda la frase, también dentro del nombre: «La Reina»
+// quedaba en «reina», que no es un lugar. Primero se busca con el nombre entero (solo sin las palabras de pedir); el barrido de antes queda
+// detrás, para «compáralo con la zona de Macul». Lo fija el banco (CZ-1x y el barrido de todos los lugares con artículo).
+const SIN_PEDIR = /\b(?:y|ya|bueno|oye|quiero|puedes|podrias|compar\w*|con|contra|zona|zonas|comuna|comunas)\b/g;
 function nombraUnLugar(texto: string): boolean {
-  const resto = normal(texto).replace(/[¿?¡!.,;]/g, " ").replace(SIN_COMPARAR, " ").replace(/\s+/g, " ").trim();
-  return resto.length >= 3 && !!buscarLugar(resto)?.lugar;
+  const base = normal(texto).replace(/[¿?¡!.,;]/g, " ");
+  return [SIN_PEDIR, SIN_COMPARAR].some((re) => {
+    const resto = base.replace(re, " ").replace(/\s+/g, " ").trim();
+    return resto.length >= 3 && !!buscarLugar(resto)?.lugar;
+  });
 }
 /** «Comparar», «quiero comparar», «comparemos»: sin decir qué. */
 const A_SECAS = /^(?:y |ya |bueno |oye )?(?:quiero |puedo |podemos |me gustaria |vamos a )?compar\w*$/;

@@ -14,6 +14,7 @@ import type { Caso } from "../caso";
 import type { Ficha } from "../../../../src/lib/franco-conversa/base/ficha";
 import { CASOS_PERFIL } from "./perfil-completo";
 import { LECTURAS_REALES_LENTE } from "./perfil-lente-lecturas";
+import { nombresDeLugares } from "../../../../src/lib/franco-conversa/base/zona";
 
 export type EstadoLente = "lente" | "leones" | "filtrado";
 /** `leePor` (tanda 6b, punto 2 de Fabrizio: «una falla que apareció con el lector real no se cierra sin el lector real»): la lectura real
@@ -24,6 +25,7 @@ const PREGUNTA = (q: string) => ({ intencion: "pregunta" as const, pregunta: q }
 const VER = (lugar: string) => ({ intencion: "pide_ver" as const, lugar });
 const F = "iphone-10dic" as const;
 const T7 = "iphone-11dic" as const;
+const T12 = "iphone-12dic" as const;
 /** Las cifras de una zona en la comparación lado a lado: «En Ñuñoa te alcanzan 3 de los 40 que convienen» o «En Ñuñoa no te alcanza ninguno». */
 const ZONA = (z: string) => ({ re: new RegExp(`${z}[^.]*(convienen|alcanza)`), por: `no dice las cifras de ${z}` });
 const OFERTA = "Inés de Suárez";
@@ -123,7 +125,42 @@ const propios: CasoLente[] = [
   { id: "RP-01", fuente: T7, texto: "sí, muéstramelos", lee: { intencion: "acepta" }, antes: ["muéstrame en metro Manuel Montt"], en: ["lente"], espera: { accion: ["codigo", "mapa"], lugar: "Baquedano", no: [{ re: /Te muestro (los |el )?(\d+|dos|tres)\.? Te muestro/, por: "dice dos veces «Te muestro»" }] }, nota: "punto 6: «Te muestro los 2. Te muestro los dos: toca uno…»" },
   { id: "RP-02", fuente: T7, texto: "sí", lee: { intencion: "acepta" }, antes: ["muéstrame en metro Manuel Montt"], en: ["lente"], espera: { accion: ["codigo", "mapa"], lugar: "Baquedano", no: [{ re: /Te muestro (los |el )?(\d+|dos|tres)\.? Te muestro/, por: "dice dos veces «Te muestro»" }] }, nota: "punto 6" },
   { id: "RP-03", fuente: T7, texto: "sí, muéstramelos", lee: { intencion: "acepta" }, antes: ["muéstrame en metro Salvador"], en: ["lente"], espera: { accion: ["codigo", "mapa"], no: [{ re: /Te muestro los 0/, por: "dice «Te muestro los 0»" }] }, nota: "al probar el punto 6: la estación ofrecida sin ninguno que le alcance" },
+  // ── LUGARES CON ARTÍCULO (12-dic-2026, prueba de Fabrizio y de Claude en Chrome sobre 51d269e2) ──
+  // «Muéstrame Las Condes» → «Compárala con La Reina» (la sugerencia que el mismo Franco puso) dejaba el mapa esperando el primer depto:
+  // el artículo se borraba del nombre. «compara A con B» mirando otra zona comparaba la zona a la vista; «A o B» sin «?» no comparaba.
+  { id: "CZ-10", fuente: T12, texto: "Compárala con La Reina", antes: ["muéstrame Las Condes"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: ["Las Condes", "La Reina"] }, nota: "punto 1: «Toca el primer depto en el mapa.»" },
+  { id: "CZ-11", fuente: T12, texto: "compara Las Condes con La Reina", antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: ["Las Condes", "La Reina"] }, nota: "punto 1: comparaba Ñuñoa con La Reina" },
+  { id: "CZ-12", fuente: T12, texto: "Las Condes o La Reina", antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: ["Las Condes", "La Reina"] }, nota: "punto 1: «X o Y» sin signo de pregunta no comparaba" },
+  { id: "CZ-13", fuente: T12, texto: "compárala con Estación Central", antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: ["Ñuñoa", "Estación Central"] }, nota: "punto 1: «estación» también se borraba del nombre" },
+  { id: "CZ-14", fuente: T12, texto: "Compárala con Vitacura", antes: ["muéstrame Las Condes"], en: ["lente"], espera: { accion: "codigo", sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: ["Las Condes", "Vitacura"] }, nota: "punto 1: el control, sin artículo (funcionaba)" },
+  ...barridoLugares(),
 ];
+
+/** EL BARRIDO DE LOS LUGARES POR NOMBRE (12-dic-2026, punto 1): toda comuna y estación cuyo nombre empieza con artículo, «San», «Santa»,
+ *  «Estación» o «Pedro», en las tres formas —«compárala con X» (mirando Ñuñoa), «compara Ñuñoa con X» y «Ñuñoa o X»—: compara las dos
+ *  zonas, nunca el modo comparar deptos. Más pares en que los dos llevan artículo. Se arma de la lista de lugares del código, así que un
+ *  lugar nuevo entra solo. Estos casos van con el lector simulado (sin lectura real guardada). */
+function barridoLugares(): CasoLente[] {
+  const { comunas, estaciones } = nombresDeLugares();
+  const sinT = (x: string) => x.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const nombres = Array.from(new Set([...comunas, ...estaciones])).filter((n) => /^(la|las|los|el|lo|san|santa|estacion|pedro) /.test(sinT(n)) && sinT(n) !== "nunoa");
+  const espera = (zs: string[]) => ({ accion: "codigo" as const, sinAccion: ["comparar"], bloque: "comparacion_mapa", mapaZonas: zs });
+  const casos: CasoLente[] = [];
+  nombres.forEach((n, i) => {
+    const k = String(i + 1).padStart(2, "0");
+    casos.push({ id: `LA-${k}a`, fuente: T12, texto: `compárala con ${n}`, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: espera(["Ñuñoa", n]), nota: "barrido: la sugerencia de la zona" });
+    casos.push({ id: `LA-${k}b`, fuente: T12, texto: `compara Ñuñoa con ${n}`, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: espera(["Ñuñoa", n]), nota: "barrido: dos lugares escritos" });
+    casos.push({ id: `LA-${k}c`, fuente: T12, texto: `Ñuñoa o ${n}`, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: espera(["Ñuñoa", n]), nota: "barrido: «X o Y»" });
+  });
+  const pares: Array<[string, string]> = [["Las Condes", "La Reina"], ["La Florida", "La Cisterna"], ["Lo Barnechea", "Las Condes"], ["Estación Central", "San Miguel"], ["La Reina", "Los Leones"], ["San Joaquín", "La Florida"], ["Santa Isabel", "La Moneda"], ["El Golf", "Los Dominicos"], ["Pedro de Valdivia", "El Llano"]];
+  pares.forEach(([a, b], i) => {
+    const k = String(i + 1).padStart(2, "0");
+    casos.push({ id: `LP-${k}a`, fuente: T12, texto: `Compárala con ${b}`, antes: [`muéstrame ${a}`], en: ["lente"], espera: espera([a, b]), nota: "barrido de pares: la sugerencia" });
+    casos.push({ id: `LP-${k}b`, fuente: T12, texto: `compara ${a} con ${b}`, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: espera([a, b]), nota: "barrido de pares: mirando otra zona" });
+    casos.push({ id: `LP-${k}c`, fuente: T12, texto: `${a} o ${b}`, antes: ["muéstrame Ñuñoa"], en: ["lente"], espera: espera([a, b]), nota: "barrido de pares: «X o Y»" });
+  });
+  return casos;
+}
 
 /** C: la oferta pendiente cruzada con los pedidos del mapa (los mismos que el perfil completo copia del mapa): ninguno es un sí. */
 const cruzados: CasoLente[] = CASOS_PERFIL.filter((c) => c.fuente === "variante" && !/In[eé]s de Su[aá]rez/i.test(c.texto)).map((c, i) => ({
