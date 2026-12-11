@@ -182,7 +182,7 @@ export function estadosCodigos(ctx: Ctx, sin: readonly string[] = []): Array<{ c
   return [{ clave: "m", e: m }, { clave: "t", e: t, pantalla }, { clave: "c", e: c, pantalla }];
 }
 /** Los códigos de muestra, sin los de `sin` (un depto que todavía no tiene: la noche lo sumó y el cron no lo numeró). */
-function codigosBanco(sin: readonly string[]): Record<string, number> {
+export function codigosBanco(sin: readonly string[] = []): Record<string, number> {
   return Object.fromEntries(Object.entries(CODIGOS_BANCO).filter(([id]) => !sin.includes(id)));
 }
 /** Las columnas con el nombre que les pone el servidor (comparar-mapa-servidor.ts › nombresComparar, con el metro y el código de cada
@@ -194,7 +194,7 @@ function colsCodigos(ids: readonly string[], ctx: Ctx, sin: readonly string[] = 
   return cols.map((x) => ({ ...x, nombre: nombres[x.avisoId] }));
 }
 /** Lo que el servidor resolvería con aviso_de_codigo (explorar/codigo-servidor.ts › resolverCodigos), sobre los códigos de muestra. */
-function resolverBanco(ctx: Ctx, sin: readonly string[] = []): (nums: number[]) => CodigoResuelto[] {
+export function resolverBanco(ctx: Ctx, sin: readonly string[] = []): (nums: number[]) => CodigoResuelto[] {
   const cods = codigosBanco(sin);
   const porCodigo = new Map(Object.entries(cods).map(([id, n]) => [n, id]));
   const existe = (pedido: number, codigo: number, fusionadoDe: number | null): CodigoResuelto | null => {

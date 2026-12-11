@@ -14,6 +14,9 @@
 // --tanda8 (11-dic-2026): solo lo nuevo de la tanda 8 — la situación «Comparación de dos zonas abierta» con el lector real en cada estado
 //   de cada caso (su lectura queda en lector.json para situaciones/zonas-lecturas.ts) y la duda del depto que nombra el veredicto (B3): tres
 //   preguntas que van al modelo, en un depto que dice Comprar y en uno que dice Ajustar; la respuesta no puede traer el nombre guardado.
+// --codigos (11-dic-2026, paso 3 del identificador): solo las tres frases del identificador que pidió Fabrizio, con el lector real en el
+//   mapa («m») y con sus 3 a la vista («t»). La ruta resuelve el código ANTES del lector (conversar/route.ts), así que la respuesta que
+//   sale es la del código; la lectura real se guarda para saber qué haría el lector si el código no se reconociera.
 // Uso: node --env-file=.env.local --require ./scripts/eval/franco-conversa/sin-cache-next.cjs --import tsx scripts/eval/banco/con-gasto.ts --tope 4 [--nombre banco-tanda3] [--sin-simulados]
 // Salida (fuera del repo): ~/Downloads/franco-banco-gasto-<fecha>/ — lector.json, dudas.json, simulados.json y resumen.md.
 // ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -46,7 +49,7 @@ import { CASOS_PERFIL } from "./situaciones/perfil-completo";
 import { CASOS_DEPTO_MODELO } from "./situaciones/depto";
 import { CASOS_ZONAS } from "./situaciones/zonas";
 import { ctxZonas } from "./universo";
-import { estadosZonas, SIT_ZONAS } from "./correr";
+import { estadosZonas, SIT_ZONAS, estadosCodigos, resolverBanco, codigosBanco } from "./correr";
 import { decidirEnDepto } from "../../../src/lib/franco-conversa/depto/responder";
 import { sellarVerificado } from "../../../src/lib/franco-conversa/depto/verificado";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
@@ -165,6 +168,22 @@ async function main() {
         }
       }
     }
+    if (process.argv.includes("--codigos")) {
+      const FRASES = ["¿y el F-48213?", "compara el F-48213 con el F-51907", "muestrame el f48213"];
+      // El mismo universo que la capa gratis le da a esta situación (correr.ts › correrCodigos, con ctxTope).
+      const ctx = ctxTope();
+      for (const { clave, e, pantalla } of estadosCodigos(ctx)) {
+        if (clave === "c") continue;
+        for (const texto of FRASES) {
+          const l = await leerFrase({ cliente: envuelto(`lector:codigo:${clave}:${texto}`, 1) as never, texto, e, ctx, ultimoFranco: [] });
+          const conCodigo = turno(e, { tipo: "dice", texto }, ctx, { pantalla: null, ficha: l.ficha, resolver: resolverBanco(ctx), codigos: codigosBanco(), colsServidor: (ids) => colsDeTres(ids, ctx, 30) });
+          const soloLector = turno(e, { tipo: "dice", texto }, ctx, { pantalla: null, ficha: l.ficha, colsServidor: (ids) => colsDeTres(ids, ctx, 30) });
+          lecturas.push({ caso: texto, situacion: "El identificador de deptos", donde: clave, simulado: null, real: l.ficha?.intencion ?? null, motivo: l.motivo, pasaConReal: conCodigo.partes.length === 1 && conCodigo.partes[0] === "codigo", fallasConReal: [], fichaReal: l.ficha, respuesta: [...conCodigo.burbujas, `‹acciones: ${conCodigo.acciones.join(", ") || "ninguna"} · bloques: ${conCodigo.bloques.join(", ") || "ninguno"}›`, `‹sin la capa del código, con solo el lector: ${soloLector.via} · ${soloLector.burbujas.join(" ").slice(0, 200) || "(al modelo)"}›`] });
+          avisar(`«${texto}» (${clave}) → lector ${l.ficha?.intencion ?? "sin ficha"} [${l.motivo}] · responde «${conCodigo.burbujas.join(" ")}»`);
+        }
+        void pantalla;
+      }
+    }
     const soloLente = process.argv.includes("--solo-lente");
     if (soloLente) {
       const ctxT = ctxTope();
@@ -187,7 +206,7 @@ async function main() {
       }
     }
     // 1 y 2 · El mapa, a mitad del guion: el paso del caso (o «experiencia»), con y sin cuenta; la duda solo con cuenta.
-    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_MAPA_GUION) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8") || process.argv.includes("--codigos")) ? [] : CASOS_MAPA_GUION) {
       for (const cuenta of [true, false]) {
         const ps = pasos(ctx, cuenta);
         const p = ps.find((x) => x.clave === (c.paso ?? "experiencia")) ?? ps[0];
@@ -202,7 +221,7 @@ async function main() {
     avisar(`mapa listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // La comparación abierta, en la primera variante del caso.
     const enGuion = pasos(ctx, true).find((p) => p.clave === "tipoRenta")!.e;
-    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_COMPARACION) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8") || process.argv.includes("--codigos")) ? [] : CASOS_COMPARACION) {
       const v = c.en[0];
       const pant = pantallaDe(v);
       let e = turno(enGuion, { tipo: "comparo" }, ctx, { pantalla: pant }).estado;
@@ -212,14 +231,14 @@ async function main() {
     avisar(`comparación lista: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // Tanda 4 · el mapa con el perfil completo: cada caso en su primer estado, con cuenta.
     const estP = estadosPerfil(ctx, true);
-    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_PERFIL) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8") || process.argv.includes("--codigos")) ? [] : CASOS_PERFIL) {
       const p = estP.find((x) => x.clave === (c.en?.[0] ?? "perfil")) ?? estP[0];
       await uno(c, SIT_PERFIL, p.clave, p.e, null, { enGuion: false, opcionesGuion: [], cuenta: true, antes: p.e }, true);
     }
     avisar(`perfil listo: ${lecturas.length} lecturas, ${dudas.length} dudas`);
     // Tanda 4 · dentro del depto: lo que sigue yendo al modelo, con la variable, las reglas y los controles de la ruta. El juez ve las cifras.
     const inf = deptosBanco()[0];
-    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8")) ? [] : CASOS_DEPTO_MODELO) {
+    for (const c of (process.argv.includes("--solo-lente") || process.argv.includes("--tanda8") || process.argv.includes("--codigos")) ? [] : CASOS_DEPTO_MODELO) {
       const e0 = decidirEnDepto(estadoInicial({ cuenta: true }), { tipo: "en_depto" }, { depto: inf.d, motor: inf.motor }).estado;
       const r = decidirEnDepto(e0, { tipo: "dice", texto: c.texto }, { depto: inf.d, motor: inf.motor });
       if (!r.duda) { dudas.push({ caso: c.id, situacion: SIT_DEPTO, texto: c.texto, pregunta: c.texto, respuesta: "(lo contestó el código)", sinRespuesta: false, fallaron: [], juez: null }); continue; }
@@ -245,7 +264,7 @@ async function main() {
 
   // 3 · Usuarios simulados del mapa (con el universo real, solo lectura).
   const sims: unknown[] = [];
-  if (!cortado && !process.argv.includes("--sin-simulados") && !process.argv.includes("--solo-lente") && !process.argv.includes("--tanda8")) {
+  if (!cortado && !process.argv.includes("--sin-simulados") && !process.argv.includes("--solo-lente") && !process.argv.includes("--tanda8") && !process.argv.includes("--codigos")) {
     const { PERSONAS, conversar, juzgar } = await import("../franco-conversa/simulados");
     const { createServiceClient } = await import("../../../src/lib/supabase/service");
     const { universoRapido } = await import("../../../src/lib/franco-conversa/datos-servidor");
