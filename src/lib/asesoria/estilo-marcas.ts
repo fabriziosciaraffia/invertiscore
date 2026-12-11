@@ -18,3 +18,12 @@ export const ESTILO_NUMERADOS = {
   /** Las comunas que todavía no elige (lámina 04, v2.1): el número en gris, en el lugar de su nombre. */
   etiquetaOtra: "#5B6472",
 } as const;
+
+/** COMPARAR DOS COMUNAS (tanda 8, lámina 18a): el chip con el nombre de cada zona, azul con la letra blanca (Inter 12 px en negrita), como
+ *  imagen para el marcador de Google. Devuelve la imagen y su ancho. */
+export function chipZona(nombre: string): { url: string; ancho: number; alto: number } {
+  const ancho = Math.round(nombre.length * 7.2 + 22), alto = 26;
+  const txt = nombre.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="${alto}"><rect width="${ancho}" height="${alto}" rx="13" fill="${ESTILO_MARCAS.elegida.trazo}"/><text x="${ancho / 2}" y="17.5" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="${ESTILO_NUMERADOS.numero}">${txt}</text></svg>`;
+  return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, ancho, alto };
+}

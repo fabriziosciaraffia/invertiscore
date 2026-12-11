@@ -19,7 +19,7 @@ import { loadGoogleMaps } from "@/lib/loadGoogleMaps";
 import { CAPA_MAPA_COPY, CAPAS_MAPA, guardarCapaMapa, leerCapaMapa, opcionesDeCapa, type CapaMapa } from "@/lib/explorar/capa-mapa";
 import type { Caja } from "@/lib/explorar/portal";
 import { cajaRecortada, componerCapa, RADIO_PUNTO, tocado, type Dibujo, type ItemCapa } from "@/lib/explorar/capa-canvas";
-import { ESTILO_MARCAS, ESTILO_NUMERADOS } from "@/lib/asesoria/estilo-marcas";
+import { chipZona, ESTILO_MARCAS, ESTILO_NUMERADOS } from "@/lib/asesoria/estilo-marcas";
 import { M_POR_GRADO } from "@/lib/asesoria/tres";
 import { cargarReferencias, componerReferencias, ESTILO_REFERENCIAS, LINEA_EN_NOMBRE, numeroDeLinea, textoSobreLinea, type DibujoReferencias, type Referencias } from "@/lib/explorar/capas-referencia";
 import { dibujarEstacion } from "@/lib/explorar/marcador-estacion";
@@ -816,12 +816,11 @@ export default function MapaExplorar({ items, seleccionado, encuadre, conZona, o
         }
         const k = cajaDeZona(z, co?.a ?? null);
         caja = caja ? { s: Math.min(caja.s, k.s), w: Math.min(caja.w, k.w), n: Math.max(caja.n, k.n), e: Math.max(caja.e, k.e) } : k;
-        // El chip con el nombre, arriba de la caja de la zona (lámina 18a): azul, letra blanca, Inter 12 px en negrita.
-        const ancho = Math.round(z.nombre.length * 7.2 + 22);
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${ancho}" height="26"><rect width="${ancho}" height="26" rx="13" fill="${c.trazo}"/><text x="${ancho / 2}" y="17.5" text-anchor="middle" font-family="Inter, system-ui, sans-serif" font-size="12" font-weight="700" fill="#FFFFFF">${z.nombre.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</text></svg>`;
+        // El chip con el nombre, arriba de la caja de la zona (lámina 18a); lo dibuja estilo-marcas, donde viven los colores del mapa.
+        const chip = chipZona(z.nombre);
         zonasObjRef.current.push(new g.maps.Marker({
           map, position: { lat: k.n, lng: (k.w + k.e) / 2 }, clickable: false, zIndex: 900, title: z.nombre,
-          icon: { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`, anchor: new g.maps.Point(ancho / 2, 0), scaledSize: new g.maps.Size(ancho, 26) },
+          icon: { url: chip.url, anchor: new g.maps.Point(chip.ancho / 2, 0), scaledSize: new g.maps.Size(chip.ancho, chip.alto) },
         }));
       }
       if (caja) {
