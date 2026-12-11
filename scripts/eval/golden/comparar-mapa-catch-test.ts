@@ -262,6 +262,9 @@ export function runAccionCumplida(F: (m: string) => void): void {
   if (!/fetch\("\/api\/explorar\/pines"/.test(cli) || !/setSueltos\(\(m\) => \(\{ \.\.\.m, \.\.\.Object\.fromEntries\(pines\.map/.test(cli)) F("8 · los pines traídos no quedan en la pantalla");
   if (!/const pinesComparar = useMemo\(\(\) => marcados\.map\(\(id\) => porId\.get\(id\) \?\? conocidos\.get\(id\)\)/.test(cli)) F("8 · la comparación no dibuja los deptos traídos");
   if (!/if \(ids && !filtroAsesoria\?\.perfil\) return deIds\(ids\);/.test(cli) || !/\.map\(\(id\) => conocidos\.get\(id\)\)/.test(cli)) F("8 · «Te lo muestro en el mapa» deja el mapa vacío con un depto que no es Comprar");
+  // 8b · El código en la tabla oscura del chat se lee (el gris de las páginas claras no se veía sobre el fondo oscuro).
+  const css = leer("src/components/franco/tarjeta-sim.css").replace(/\/\*[^]*?\*\//g, "");
+  if (!/\.fs-cmp-tabla thead th \.f-codigo \{ color: inherit; opacity: \.7; \}/.test(css)) F("8b · el código queda gris sobre la tabla oscura del chat");
   const ases = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
   if (!/Promise\.resolve\(p\.alComparar\?\.\(c\.ids, c\.agregar === true\)\)\.then\(\(ok\) => \{ if \(ok === false\) cv\.decirLocal\(CONVERSA_COPY\.noAbriComparar\); \}\)/.test(ases)) F("8 · si la pantalla no pudo abrir la comparación, la conversación no lo dice");
 }
