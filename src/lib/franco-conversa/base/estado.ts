@@ -65,6 +65,8 @@ export interface EstadoConversacion {
     firmados?: string[];
     /** Tocó «Invertir con Franco» sin el perfil (las dos puertas): Franco pidió los datos y, con el tope, sigue con ESE depto. */
     invertirPendiente?: { id: string; nuevo: boolean } | null;
+    /** Pidió ver todos, le alcancen o no (tanda 6: «muéstrame todos», «sin mi perfil»): el perfil sigue guardado, el mapa sin el lente. */
+    sinLente?: true;
   };
   preguntaAbierta: PreguntaAbierta | null;
   /** Las opciones que están en pantalla (para leer lo que la persona escribe como si las tocara). */

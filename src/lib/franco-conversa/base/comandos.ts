@@ -27,7 +27,9 @@ export const MAX_IDS_COMANDO = 3000;
 
 export type Comando =
   /** Mostrar en el mapa estos deptos (los que le alcanzan en la zona, o los que convienen si todavía no hay tope). */
-  | { tipo: "mostrar"; ids: string[]; n: number; etiqueta: string; lugar: LugarVista | null; filtro?: FiltroZona }
+  // Con tope (tanda 6, el perfil es un lente): `grises` = los que convienen y no le alcanzan (el mapa los pinta en gris, con su precio);
+  // `convienen` y `topeUF`, para el cartel; `todos` = pidió verlos todos: todos en color, con «Solo los que me alcanzan» para volver.
+  | { tipo: "mostrar"; ids: string[]; n: number; etiqueta: string; lugar: LugarVista | null; filtro?: FiltroZona; grises?: string[]; convienen?: number; topeUF?: number | null; todos?: boolean }
   /** Los 3 que Franco miraría primero, numerados en el mapa. */
   | { tipo: "tres"; ids: string[] }
   /** La tarjeta destacada del tope. */
@@ -38,6 +40,8 @@ export type Comando =
   | { tipo: "mostrar_nuevos"; lugar: LugarVista | null; n: number }
   /** Salir de la vista de Franco: lo mismo que el botón «Volver al mapa» («muéstrame todo», «saca la zona»; 04-dic-2026). */
   | { tipo: "volver" }
+  /** «Limpia los filtros» (tanda 6): sin lugar y sin los filtros del menú, todo Santiago. */
+  | { tipo: "limpiar" }
   /** Dejar activa una de sus 3 tarjetas, con su «Ver este depto» a la vista (abrirla la toca la persona; 04-dic-2026). */
   | { tipo: "activo"; id: string }
   /** COMPARAR (tercera prueba, 09-dic-2026): sin ids, el mapa pasa al modo comparar y espera el primer depto; con dos o tres, abre la
@@ -58,6 +62,10 @@ export function validarComando(x: unknown): x is Comando {
       if (!esNum(c.n) || !esTxt(c.etiqueta)) return false;
       const l = c.lugar as Record<string, unknown> | null | undefined;
       if (l != null && (!(l.tipo === "estacion" || l.tipo === "comuna") || !esTxt(l.nombre, 60) || !esNum(l.lat) || !esNum(l.lng))) return false;
+      if (c.grises != null && (!Array.isArray(c.grises) || c.grises.length > MAX_IDS_COMANDO || !c.grises.every((i) => esTxt(i, 80)))) return false;
+      if (c.convienen != null && !esNum(c.convienen)) return false;
+      if (c.topeUF != null && !esNum(c.topeUF)) return false;
+      if (c.todos != null && typeof c.todos !== "boolean") return false;
       return true;
     }
     case "tres": return Array.isArray(c.ids) && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 80));
@@ -68,6 +76,7 @@ export function validarComando(x: unknown): x is Comando {
       return esNum(c.n) && (l == null || ((l.tipo === "estacion" || l.tipo === "comuna") && esTxt(l.nombre, 60) && esNum(l.lat) && esNum(l.lng)));
     }
     case "volver": return true;
+    case "limpiar": return true;
     case "activo": return esTxt(c.id, 80);
     case "comparar": return Array.isArray(c.ids) && c.ids.length <= 3 && c.ids.every((i) => esTxt(i, 80)) && (c.agregar == null || typeof c.agregar === "boolean");
     default: return false;

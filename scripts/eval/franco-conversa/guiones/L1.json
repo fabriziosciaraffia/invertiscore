@@ -1,0 +1,54 @@
+{
+ "id": "L1",
+ "titulo": "El perfil es un lente, no una jaula (tanda 6, la prueba de Fabrizio en el iPhone, 10-dic-2026): sin ninguno que le alcance, «Cambiar mi perfil» dice lo que tiene guardado y pregunta qué cambia; el pie nuevo recalcula y mueve el mapa; «muéstrame todos» los muestra en color sin borrar el perfil, y «Solo los que me alcanzan» vuelve al lente.",
+ "turnos": [
+  { "hace": { "dice": "Muéstrame Las Condes" }, "previo": true },
+  { "hace": { "toca": "dorm:2" }, "previo": true },
+  { "hace": { "dice": "3 millones" }, "previo": true },
+  { "hace": { "toca": "g:compra:solo" }, "previo": true },
+  { "hace": { "dice": "30 millones" }, "previo": true },
+  { "hace": { "dice": "34" }, "previo": true },
+  { "hace": { "toca": "deudas:no" }, "previo": true },
+  {
+   "hace": { "toca": "cambiar_perfil" },
+   "espera": {
+    "partes": ["perfil_hoy"],
+    "opciones": ["cambiar:pie", "cambiar:renta"],
+    "texto": ["Hoy tengo: pie UF", "y renta $3.000.000. ¿Qué cambio?"]
+   }
+  },
+  {
+   "hace": { "toca": "cambiar:pie" },
+   "espera": { "partes": ["cambiar_dato"], "texto": ["¿Cuánto pie tienes ahora?"] }
+  },
+  {
+   "hace": { "dice": "80 millones" },
+   "espera": { "acciones": ["tarjeta_tope", "mostrar"] }
+  },
+  {
+   "hace": { "dice": "muéstrame todos" },
+   "espera": {
+    "partes": ["lente_fuera"],
+    "opciones": ["lente:dentro"],
+    "acciones": ["mostrar"],
+    "texto": ["te alcancen o no", "Tu perfil sigue guardado."]
+   }
+  },
+  {
+   "hace": { "toca": "lente:dentro" },
+   "espera": {
+    "partes": ["lente_dentro", "capacidades"],
+    "acciones": ["mostrar"],
+    "texto": ["Listo, vuelvo a tu perfil"]
+   }
+  },
+  {
+   "hace": { "toca": "cambiar_perfil" },
+   "previo": true
+  },
+  {
+   "hace": { "toca": "cambiar:renta" },
+   "espera": { "partes": ["cambiar_dato"], "texto": ["¿Cuánto recibes ahora al mes, líquido?"] }
+  }
+ ]
+}

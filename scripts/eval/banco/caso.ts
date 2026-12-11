@@ -247,9 +247,9 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   for (const x of e.alModelo ?? []) if (!x.re.test(s.comparacionAlModelo ?? "")) F.push({ cat: x.cat ?? "falta_lo_esperado", detalle: x.por ?? `el modelo no recibe ${x.re}` });
   // EL MAPA NUNCA QUEDA EN CERO POR EL PERFIL SIN DECIR EL MOTIVO (tanda 6, chequeo general): un «mostrar» sin ninguno que le alcance y
   // sin los grises, con tope, deja el círculo vacío.
-  type Mostrar = { tipo: "mostrar"; ids: string[]; grises?: string[]; todos?: boolean; lugar: unknown };
+  type Mostrar = { tipo: "mostrar"; ids: string[]; grises?: string[]; todos?: boolean; convienen?: number; lugar: unknown };
   const mostrares = s.r.acciones.filter((a) => a.tipo === "mostrar") as unknown as Mostrar[];
-  if (s.estado.tope && mostrares.some((m) => !m.ids.length && !(m.grises?.length) && !m.todos) && !/llegas hasta UF/.test(sinModelo)) F.push({ cat: "mapa_vacio", detalle: "el mapa queda sin deptos y sin los que no le alcanzan, sin el motivo" });
+  if (s.estado.tope && mostrares.some((m) => !m.ids.length && !(m.grises?.length) && !m.todos && (m.convienen == null || m.convienen > 0)) && !/llegas hasta UF/.test(sinModelo)) F.push({ cat: "mapa_vacio", detalle: "el mapa queda sin deptos y sin los que no le alcanzan, sin el motivo" });
   if (e.mostrar) {
     const m = mostrares[mostrares.length - 1];
     if (!m) F.push({ cat: "falta_lo_esperado", detalle: "no mueve el mapa" });
@@ -260,6 +260,7 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
       if (e.mostrar.sinLugar === true && m.lugar) F.push({ cat: "no_entiende", detalle: "el mapa sigue en un lugar" });
     }
   }
+  if (e.limpio && !s.r.acciones.some((x) => x.tipo === "limpiar")) F.push({ cat: "no_entiende", detalle: "no limpia los filtros del menú (falta el comando limpiar)" });
   if (e.limpio && (s.estado.mirando.lugar || Object.values(s.estado.mirando.filtro ?? {}).some((v) => v != null && !(Array.isArray(v) && !v.length)))) F.push({ cat: "no_entiende", detalle: `quedan ${s.estado.mirando.lugar ? `el lugar ${s.estado.mirando.lugar.nombre}` : ""} ${JSON.stringify(s.estado.mirando.filtro)}` });
   if (e.noVa && s.estado.mirando.lugar?.nombre === e.noVa) F.push({ cat: "al_reves", detalle: `toma la frase como un sí a la oferta y va a ${e.noVa}` });
   if (e.cifrasComoCmp && o.colsTres?.length) {

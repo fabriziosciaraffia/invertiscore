@@ -48,8 +48,8 @@
      "no_alcanza"
     ],
     "opciones": [
-     "donde_alcanza",
-     "elegir_mapa"
+     "cambiar_perfil",
+     "donde_alcanza"
     ],
     "texto": [
      "cerca no hay otra zona donde te alcance",

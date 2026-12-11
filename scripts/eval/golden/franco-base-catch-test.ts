@@ -195,7 +195,13 @@ export function conteoQueNoCalza(d: Decision, turno: number): string | null {
   for (const x of d.partes) {
     if (!CONTEOS_ZONA.has(x.p)) continue;
     const t = textoDe(x, turno);
-    for (const k of Array.from(t.matchAll(/\b(?:te alcanzan?|convienen?|hay) (\d[\d.]*)/g))) if (Number(k[1].replace(/\./g, "")) !== m.n) return `«${t}» con ${m.n} en el mapa`;
+    // ⚠ ACTA (tanda 6, 10-dic-2026, el perfil es un lente): con los que no le alcanzan en gris, «convienen N» dice los de la zona (los del
+    // mapa, en color y en gris: `convienen` del comando) y «te alcanzan M» los de color (`n`).
+    for (const k of Array.from(t.matchAll(/\b(te alcanzan?|convienen?|hay) (\d[\d.]*)/g))) {
+      const v = Number(k[2].replace(/\./g, ""));
+      if (v === m.n || (/^convien/.test(k[1]) && m.grises?.length && v === m.convienen)) continue;
+      return `«${t}» con ${m.n} en el mapa`;
+    }
   }
   return null;
 }
@@ -347,7 +353,7 @@ function CONVERSA_COPY_TEXTOS(): Record<string, string> {
 }
 
 export async function runFrancoBase(): Promise<{ hard: number }> {
-  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 85 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
+  console.log("\n─── TIER FRANCO-BASE (la conversación la lleva el código: 86 guiones, invariantes, supuestos, variantes y voz · 0 tokens) ───");
   const fallas: string[] = [];
   const F = (m: string) => fallas.push(m);
   try {
@@ -388,7 +394,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const t = v({ n, donde, dicho: false });
       if (/,\s*,|,\s*[.?]/.test(t)) F(`§2 · ${k} con puntuación doble: «${t}»`);
     }
-    if (gs.length !== 85) F(`§2 · hay ${gs.length} guiones; son 85 (si sumas uno, súmalo acá y en el encabezado)`);
+    if (gs.length !== 86) F(`§2 · hay ${gs.length} guiones; son 86 (si sumas uno, súmalo acá y en el encabezado)`);
     const esperados = ["C1", "C2", "C3", "C4", "C5", "C5b", "C6", "K01", "K03", "K04", "K05", "K07", "K10", "K10b", "K10c", "K14", "K20", "KJ", "KJb", "P1", "P2", "P2b", "P3", "P3b", "P4", "P5", "P5b", "P6", "P7", "P8", "P9", "P10", "P11", "P11b", "K30", "K31", "K32", "K33", "K34", "K35", "P41", "P42", "P43", "P44", "P45", "P46"];
     const hay = gs.map((g) => g.id).sort();
     for (const id of esperados) if (!hay.includes(id)) F(`§2 · falta el guion ${id}`);
@@ -2127,7 +2133,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }
   for (const m of fallas) console.log(`  ✗ ${m}`);
-  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 85 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
+  console.log(fallas.length ? `  FRANCO-BASE: ${fallas.length} fallas duras` : "  ✓ FRANCO-BASE: los 86 guiones, los invariantes, una vez por propuesta, los supuestos, las variantes, la voz, la pantalla del teléfono y las dos puertas");
   return { hard: fallas.length };
 }
 

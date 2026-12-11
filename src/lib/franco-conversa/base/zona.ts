@@ -197,6 +197,11 @@ export interface Zona {
   porDormitorios: Record<number, number>;
   sePaganSolos: number;
   mostrados: Candidato[];
+  /** EL PERFIL ES UN LENTE, NO UNA JAULA (tanda 6, 10-dic-2026): los que convienen en la zona y no le alcanzan, que el mapa muestra en
+   *  gris (vacío sin tope). Y todos los que convienen, para cuando pide verlos todos en color. */
+  grises: string[];
+  todosIds: string[];
+  topeUF: number | null;
 }
 const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b); const k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 export const dormDe = (c: Pick<Candidato, "dormitorios">) => Math.min(Math.max(0, Math.round(c.dormitorios)), 4);
@@ -221,6 +226,7 @@ export function medirZona(universo: readonly Candidato[], lugar: Lugar | null, p
     rindePct: caps.length >= MIN_RINDE_ZONA ? Math.round(mediana(caps) * 1000) / 10 : null,
     precioMedianoUF: enZona.length ? Math.round(mediana(enZona.map((c) => c.precioUF))) : null,
     ids: mostrados.map((c) => c.id), porDormitorios, sePaganSolos: mostrados.filter((c) => (c.flujo[plazo] ?? -1) >= 0).length, mostrados,
+    grises: alcanzan ? enZona.filter((c) => !alcanzan.includes(c)).map((c) => c.id) : [], todosIds: enZona.map((c) => c.id), topeUF: perfil?.topeUF ?? null,
   };
 }
 
@@ -299,7 +305,14 @@ export function etiquetaZona(l: Lugar | null, f: FiltroZona): string {
 // La comuna de Santiago se dice «Santiago Centro» (ronda 10): «en Santiago» suena a toda la ciudad (punto 5 del 05-dic-2026).
 export const dondeDe = (l: Lugar | null) => (!l ? "en todo el mapa" : l.tipo === "estacion" ? `cerca de ${l.nombre}` : `en ${l.nombre === "Santiago" ? "Santiago Centro" : l.nombre}`);
 const lugarVista = (l: Lugar | null): LugarVista | null => (l ? { tipo: l.tipo, nombre: l.nombre, lat: l.lat, lng: l.lng, radioM: l.tipo === "estacion" ? RADIO_ESTACION_M : null } : null);
-export const comandoMostrar = (z: Zona): Comando => ({ tipo: "mostrar", ids: z.ids.slice(0, MAX_IDS_COMANDO), n: z.ids.length, etiqueta: etiquetaZona(z.lugar, z.filtro), lugar: lugarVista(z.lugar), filtro: z.filtro });
+/** El comando del mapa: los que le alcanzan en color y los que no, en gris (con tope); `todos` = el lente apagado: todos en color. */
+export const comandoMostrar = (z: Zona, o: { todos?: boolean } = {}): Comando => {
+  const ids = o.todos ? z.todosIds : z.ids;
+  return {
+    tipo: "mostrar", ids: ids.slice(0, MAX_IDS_COMANDO), n: ids.length, etiqueta: etiquetaZona(z.lugar, z.filtro), lugar: lugarVista(z.lugar), filtro: z.filtro,
+    grises: o.todos ? [] : z.grises.slice(0, MAX_IDS_COMANDO), convienen: z.convienen, topeUF: z.topeUF, ...(o.todos && z.topeUF != null ? { todos: true } : {}),
+  };
+};
 
 /** LOS DORMITORIOS QUE SE OFRECEN (decisión de Fabrizio, 03-dic-2026; antes, los dos tipos más numerosos): con tope, todos los tipos
  *  que le alcanzan; sin tope, 1 y 2 dormitorios cuando existen en la zona, y si no, los tipos que haya. De menor a mayor; vacío si queda

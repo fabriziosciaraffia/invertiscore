@@ -74,6 +74,13 @@ export interface Clasificacion {
   cualDepto?: { tipo: "n" | "porque" | "invertir"; n?: number };
   /** «Muéstrame todos», «quiero verlos todos» (punto 3): lo mismo que el botón «Verlos todos en el mapa». */
   verTodos?: boolean;
+  /** «Limpia (todos) los filtros», «quita los filtros» (tanda 6, B1): sin lugar ni filtros, todo Santiago. */
+  quitarFiltros?: true;
+  /** El lente del perfil (tanda 6): «muéstrame todos», «sin mi perfil», «los que no me alcanzan también» = fuera (todos en color, el
+   *  perfil sigue guardado); «solo los que me alcanzan» = dentro. */
+  lente?: "fuera" | "dentro";
+  /** «Cambiar mi perfil» (tanda 6, A5): Franco dice lo que tiene guardado y pregunta qué cambia. */
+  cambiarPerfil?: true;
   /** Pregunta por uno de sus 3 («háblame del 1», «y el 2 qué tal») o por cuál gana en algo («cuál tiene mejor flujo»; punto 5). */
   sobreTres?: { n: number } | { criterio: CriterioTres };
   /** «¿Cuál es el más barato de esos 53?» sin sus 3 en pantalla: el más barato de lo que muestra el mapa (ronda 7, 05-dic-2026). */
@@ -214,6 +221,10 @@ function deptoPorNombre(t: string, deptos: ReadonlyArray<{ id: string; nombres: 
 const PIDE_MAPA = /\b(llevame|lleva|llevar|ir|vamos|abre|abreme|abrir|mostrar|muestrame|muestra|muestreme|ver|veo|quiero ver|ensename|volver|vuelve|vuelvo)\b[^.?]{0,24}\b(el|al|en el|del) mapa\b|\b(muestrame|muestreme|mostrar|quiero ver|ensename|dame|ver|veamos)\b (mas|otros|otras)( (deptos|departamentos|opciones|alternativas))?\s*$/;
 const SALIR_ZONA = /\b(muestrame todo$|muestrame todos los que convienen$|muestrame todo el mapa|todos los que convienen|vuelve al mapa|volver al mapa|vuelvo al mapa|volvamos al mapa|sac(a|ar|ame) la zona|quit(a|ar|ame) la zona|sin zona|todo el mapa|todo santiago)\b/;
 /** «Muéstrame todos», «muéstrame todos los de ahí», «quiero verlos todos», «muéstramelos todos» (punto 3 del 04-dic-2026). */
+const QUITAR_FILTROS = /^(?:ya |ok |bueno |oye |porfa |por favor )?(?:limpia|limpiar|limpiame|limpies|quita|quitar|quitame|quites|saca|sacar|sacame|borra|borrar|borrame|elimina|eliminar|resetea|resetear|reinicia)(?: (?:todos|todo))?(?: (?:los|el|mis|tus))? filtros?(?: (?:del mapa|del menu|porfa|por favor|todos|po))*$|^sin (?:ningun )?filtros?$|^(?:ver |muestrame )?todo santiago sin filtros$/;
+const CAMBIAR_PERFIL = /^(?:quiero |puedo |necesito )?(?:cambiar|modificar|editar|actualizar|corregir|cambia|cambiemos) (?:mi|el) perfil$/;
+const LENTE_FUERA = /\b(?:sin (?:mi|el) perfil|ignora (?:mi|el) perfil|aunque no me alcance[n]?|(?:tambien )?los que no me alcanzan(?: tambien)?|todos en color|todos aunque no me alcancen|muestrame todos los que convienen aunque)\b/;
+const LENTE_DENTRO = /^(?:muestrame |ver |dejame )?solo (?:los|lo) que me alcanza[n]?$/;
 const VER_TODOS = /^(?:y |ya |ok |bueno |entonces )?(?:(?:muestrame|muestramelos|ensename|ensenamelos|quiero ver|quiero verlos|puedo ver|puedo verlos|ver|verlos|dejame ver|mejor muestrame|mejor muestramelos)(?: a)? todos(?: esos| ellos)?(?: los (?:de (?:ahi|aca|alli|esa zona|la zona|este lugar)|que hay(?: ahi)?|que me alcanzan))?(?: en el mapa)?|todos en el mapa|verlos todos en el mapa)(?: (?:por favor|porfa|porfavor))?$/;
 /** «¿Por qué ese?», «¿por qué esos 3?», «¿por qué lo eliges?», «¿por qué me recomiendas ese?» (punto 1 del 04-dic-2026). */
 const POR_QUE = /^(?:y |pero |ok |ya |oye )?(?:por ?que|como|en que te basas para) (?:(?:me )?(?:lo |los |la |las )?(?:eliges|elegiste|escogiste|escoges|recomiendas|recomendaste|propones|propusiste|sugieres|sugeriste|mostraste|muestras|elegiste a)(?: (?:ese|este|esos|estos|esa|esas)(?: 3| tres)?)?|(?:ese|este|esa|esos|estos|esas)(?: 3| tres)?(?: depto| departamento|s)?(?: y no (?:otro|otros|el otro|los otros))?)(?: depto| departamento)?$/;
@@ -430,6 +441,12 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   if (pqn && e.mirando.tres.length > 0) { out.porQue = "uno"; out.porQueN = NUM_TRES[pqn[1]]; out.duda = { texto: texto.trim(), sobre: null }; return out; }
   if (pqn) { out.cualDepto = { tipo: "n", n: NUM_TRES[pqn[1]] }; return out; }
   if (pq && !/\b(esos|estos|esas|los|tres|3)\b/.test(sinPunt)) { out.cualDepto = { tipo: "porque" }; return out; }
+  // EL PERFIL ES UN LENTE (tanda 6): limpiar los filtros, ver todos sin el perfil, cambiar el perfil. Antes que «ver todos» (punto 3):
+  // con tope y sin sus 3 a la vista, «muéstrame todos» es apagar el lente.
+  if (QUITAR_FILTROS.test(sinPunt)) { out.quitarFiltros = true; return out; }
+  if (CAMBIAR_PERFIL.test(sinPunt)) { out.cambiarPerfil = true; return out; }
+  if (LENTE_DENTRO.test(sinPunt)) { out.lente = "dentro"; return out; }
+  if (LENTE_FUERA.test(sinPunt) || (e.tope && !e.mirando.tres.length && VER_TODOS.test(sinPunt))) { out.lente = "fuera"; return out; }
   if (VER_TODOS.test(sinPunt)) { out.verTodos = true; return out; }
   if (algoPropuesto && INVERTIR.test(sinPunt)) { const n = sinPunt.match(/\b(?:el|numero) ([123]|uno|dos|tres|primero|segundo|tercero)\b/); out.invertir = n ? { n: NUM_TRES[n[1]] } : {}; return out; }
   if (INVERTIR.test(sinPunt)) { out.cualDepto = { tipo: "invertir" }; return out; }

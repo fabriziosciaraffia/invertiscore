@@ -34,9 +34,9 @@ const propios: CasoLente[] = [
   // A4: le alcanzan todos (y sin perfil no hay grises: lo cubre el resto del banco, que no tiene grises).
   { id: "LF-05", fuente: F, texto: "muéstrame en metro Santa Lucía", lee: VER("Santa Lucía"), en: ["lente"], espera: { accion: "mapa", lugar: "Santa Lucía", mostrar: { grises: false }, no: [{ re: /gris/, por: "habla de grises sin ninguno" }] }, nota: "le alcanzan todos" },
   // A6 y B1: limpiar los filtros.
-  { id: "LF-06", fuente: F, texto: "Limpia todos los filtros", lee: { intencion: "pide_ver" }, en: ["filtrado", "leones"], repetir: true, espera: { accion: "codigo", limpio: true, mostrar: { sinLugar: true }, si: [{ re: /todo Santiago/, por: "no dice que vuelve a todo Santiago" }, QUEDAN], no: [{ re: /Los Leones|La Moneda|Manuel Montt|Salvador/, por: "contesta con el lugar de antes" }] }, nota: "B1, GRAVE: recibió la respuesta de Los Leones" },
-  { id: "LF-07", fuente: F, texto: "Limpia los filtros", lee: { intencion: "otra" }, en: ["filtrado", "leones"], espera: { accion: "codigo", limpio: true, mostrar: { sinLugar: true }, si: [{ re: /todo Santiago/, por: "no dice que vuelve a todo Santiago" }] }, nota: "B1, GRAVE" },
-  { id: "LF-08", fuente: F, texto: "quita los filtros", en: ["filtrado"], espera: { accion: "codigo", limpio: true, mostrar: { sinLugar: true } }, nota: "A6" },
+  { id: "LF-06", fuente: F, texto: "Limpia todos los filtros", lee: { intencion: "pide_ver" }, en: ["filtrado", "leones"], repetir: true, espera: { accion: "codigo", limpio: true, si: [{ re: /todo Santiago/, por: "no dice que vuelve a todo Santiago" }, QUEDAN], no: [{ re: /Los Leones|La Moneda|Manuel Montt|Salvador/, por: "contesta con el lugar de antes" }] }, nota: "B1, GRAVE: recibió la respuesta de Los Leones" },
+  { id: "LF-07", fuente: F, texto: "Limpia los filtros", lee: { intencion: "otra" }, en: ["filtrado", "leones"], espera: { accion: "codigo", limpio: true, si: [{ re: /todo Santiago/, por: "no dice que vuelve a todo Santiago" }] }, nota: "B1, GRAVE" },
+  { id: "LF-08", fuente: F, texto: "quita los filtros", en: ["filtrado"], espera: { accion: "codigo", limpio: true }, nota: "A6" },
   { id: "LF-09", fuente: F, texto: "limpia los filtros porfa", en: ["filtrado"], espera: { accion: "codigo", limpio: true }, nota: "A6" },
   // A6: ver todos, sin el lente.
   { id: "LF-10", fuente: F, texto: "muéstrame todos", lee: { intencion: "pide_ver" }, en: ["lente", "leones"], espera: { accion: "codigo", mostrar: { todos: true }, si: TODOS_SI, boton: /^Solo los que me alcanzan$/ }, nota: "A6: todos en color, sin borrar el perfil, con la forma de volver" },
@@ -44,7 +44,7 @@ const propios: CasoLente[] = [
   { id: "LF-12", fuente: F, texto: "los que no me alcanzan también", en: ["leones"], espera: { accion: "codigo", mostrar: { todos: true }, si: TODOS_SI }, nota: "A6" },
   // A5 y A6: cambiar el perfil.
   { id: "LF-13", fuente: F, texto: "Cambiar mi perfil", en: ["leones"], espera: { accion: "codigo", si: [{ re: /Hoy tengo: pie UF 380 y renta \$1\.500\.000\. ¿Qué cambio\?/, por: "no dice lo que tiene guardado" }] }, nota: "A5: el botón «Cambiar mi perfil»" },
-  { id: "LF-14", fuente: F, texto: "cambia mi pie a UF 600", en: ["leones"], espera: { accion: "codigo", si: [{ re: /UF 600/, por: "no acusa el pie nuevo" }, { re: /llegas hasta UF/, por: "no dice el tope nuevo" }, QUEDAN] }, nota: "A6: toma el dato, recalcula y actualiza el mapa" },
+  { id: "LF-14", fuente: F, texto: "cambia mi pie a UF 600", en: ["leones"], espera: { accion: "codigo", mostrar: { grises: true }, si: [{ re: /UF 600/, por: "no acusa el pie nuevo" }, { re: /llegas hasta UF/, por: "no dice el tope nuevo" }, QUEDAN] }, nota: "A6: toma el dato, recalcula y actualiza el mapa" },
   // B2, GRAVE: con la oferta pendiente, una frase con contenido propio no es un sí.
   { id: "LF-20", fuente: F, texto: "Muéstrame en metro moneda", lee: { intencion: "acepta", lugar: "La Moneda" }, en: ["leones"], espera: { accion: "mapa", lugar: "La Moneda", noVa: OFERTA }, nota: "B2: lo tomó como un sí y mostró Inés de Suárez" },
   { id: "LF-21", fuente: F, texto: "Muéstrame en metro moneda", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: "La Moneda", noVa: OFERTA }, nota: "B2, el lector sin el lugar" },

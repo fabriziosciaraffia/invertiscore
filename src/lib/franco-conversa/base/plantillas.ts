@@ -157,7 +157,10 @@ export const PLANTILLAS = {
     return `${cap(d.donde)} ${conv(d.n)}${filtroConteo(d, true)}.${precio}`;
   }),
   mostrar_filtrado: p(false, (d) => `${d.n === 1 ? "Queda" : "Quedan"} ${miles(d.n)} ${etiq(d.etiqueta, d.n)}.`),
-  mostrar_alcanzan: p(false, (d) => `${cap(zonaFrase(d.donde))} ${alc(d.n)}.`),
+  // Con los que no le alcanzan en gris (tanda 6, lámina 17b): cuántos convienen, cuántos le alcanzan y que el resto se ve en gris.
+  mostrar_alcanzan: p(false, (d) => (d.convienen != null && d.convienen > d.n
+    ? `${cap(zonaFrase(d.donde))} ${conv(d.convienen)} y ${d.n === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.n)}`}. ${d.convienen - d.n === 1 ? "El otro se ve en gris" : `Los otros ${miles(d.convienen - d.n)} se ven en gris`}.`
+    : `${cap(zonaFrase(d.donde))} ${alc(d.n)}.`)),
   mostrar_alcanzan_alt: p(false, (d) => (d.n === 1 ? "Te lo muestro." : `Te muestro los ${miles(d.n)}.`)),
   /** Pocos que le alcanzan y no hay 3 que proponer (corrección 1): abrir el que Franco miraría, o quitar el filtro. Nunca un punto muerto. */
   // Nunca «¿Te lo abro?»: abrir un depto gasta un análisis y lo toca la persona (punto 7 del 04-dic-2026).
@@ -227,8 +230,20 @@ export const PLANTILLAS = {
   barrio: p(true, (d) => `Busco por estación de metro o por comuna, no por barrio: ${d.barrio} queda ${lista([d.estacion ? `cerca de ${d.estacion}` : "", d.comuna ? `en ${d.comuna}` : ""].filter(Boolean))}. ¿Te muestro ${d.estacion && d.comuna ? "alguna" : d.estacion ? "esa estación" : "esa comuna"}?`),
   zona_vacia_alternativa: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga; ${d.vecina}${d.distancia ? `, ${d.distancia},` : ""} ${conv(d.n)}. ${losMuestro(d.n)}`),
   zona_vacia: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ¿Te muestro dónde más conviene?`),
-  no_alcanza_alternativa: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno; ${d.vecina}, ${d.distancia}, ${alc(d.n)}${d.parecido ? (d.n === 1 ? " y rinde parecido" : " y rinden parecido") : ""}. ${losMuestro(d.n)}`),
-  no_alcanza: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} no te alcanza ninguno, y cerca no hay otra zona donde te alcance. ¿Te muestro dónde te alcanzan en todo el mapa?`),
+  // EL MOTIVO, CON EL TOPE (tanda 6, lámina 17): cuántos convienen, hasta dónde llega con su perfil y que ninguno le alcanza; después la
+  // estación más cercana donde sí, en su propia frase (la burbuja del mapa muestra esa: corta y entera).
+  no_alcanza_alternativa: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} ${conv(d.convienen)}, pero con tu perfil llegas hasta UF ${miles(d.tope)} y ninguno te alcanza; ${d.vecina}, ${d.distancia}, ${d.n === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.n)}`}${d.parecido ? (d.n === 1 ? " y rinde parecido" : " y rinden parecido") : ""}. ${losMuestro(d.n)}`),
+  no_alcanza: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} ${conv(d.convienen)}, pero con tu perfil llegas hasta UF ${miles(d.tope)} y ninguno te alcanza, y cerca no hay otra zona donde te alcance. ¿Te muestro dónde te alcanzan en todo el mapa?`),
+  /** «Limpia los filtros» (tanda 6, B1): qué hizo y cuántos quedan. */
+  filtros_limpios: p(true, (d) => `Listo: quité el lugar y los filtros. En todo Santiago ${conv(d.n)}${d.alcanzan != null ? ` y ${d.alcanzan === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.alcanzan)}`}` : ""}.`),
+  /** El lente apagado (tanda 6, A6): todos en color, el perfil guardado y la forma de volver (el botón). */
+  lente_fuera: p(true, (d) => `Te muestro todos los que convienen ${d.donde}, te alcancen o no: ${miles(d.n)}${d.alcanzan ? `, y ${d.alcanzan === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.alcanzan)}`}` : ""}. Tu perfil sigue guardado.`),
+  lente_dentro: p(true, (d) => `Listo, vuelvo a tu perfil: ${d.donde} ${d.n === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.n)}`}${d.convienen > d.n ? ` de los ${miles(d.convienen)} que convienen` : ""}.`),
+  lente_sin_perfil: p(true, () => "Ya ves todos los que convienen: sin tu perfil no separo los que te alcanzan."),
+  /** «Cambiar mi perfil» (tanda 6, A5): lo que tiene guardado y qué cambia. */
+  /** El dato que cambia desde «Cambiar mi perfil» (ya lo tiene: no es pedirlo de nuevo). */
+  cambiar_dato: p(true, (d) => (d.clave === "renta" ? "¿Cuánto recibes ahora al mes, líquido?" : "¿Cuánto pie tienes ahora?")),
+  perfil_hoy: p(true, (d) => `Hoy tengo: ${d.pie != null ? `pie UF ${miles(d.pie)}` : "sin pie"} y ${d.renta != null ? `renta $${miles(d.renta)}` : "sin renta"}. ¿Qué cambio?`),
   /** Sin ninguno con el tope estimado, antes de pedir los datos que faltan (segunda pasada, ajuste 9). */
   no_alcanza_estimado: p(false, (d) => `${cap(zonaFrase(d.etiqueta))}, con el estimado no veo ninguno que te alcance. Para confirmarlo necesito ${d.faltan === 1 ? "un dato más" : d.faltan === 3 ? "tres datos más" : "dos datos más"}.`),
   /** Retomar la propuesta abierta después de contestar una duda (corrección 4), sin «Volvamos». */

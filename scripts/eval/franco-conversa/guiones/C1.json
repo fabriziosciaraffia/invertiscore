@@ -143,18 +143,19 @@
      "no_alcanza_alternativa"
     ],
     "opciones": [
-     "lugar:Los Leones",
-     "no"
+     "cambiar_perfil",
+     "lugar:Los Leones"
     ],
     "acciones": [
-     "tarjeta_tope"
+     "tarjeta_tope",
+     "mostrar"
     ],
     "estado": {
      "tope.tipo": "afinado",
      "perfil.deudas.valor": 0
     },
     "texto": [
-     "De 2 dormitorios cerca de Manquehue no te alcanza ninguno; cerca de Los Leones, a 5 estaciones, te alcanzan 4 de los que convienen y rinden parecido."
+     "De 2 dormitorios cerca de Manquehue convienen 14, pero con tu perfil llegas hasta UF 3.160 y ninguno te alcanza; cerca de Los Leones, a 5 estaciones, te alcanzan 4 y rinden parecido."
     ],
     "supuestos": [
      "con contrato",

@@ -48,11 +48,11 @@
      "no_alcanza_alternativa"
     ],
     "opciones": [
-     "lugar:Providencia",
-     "no"
+     "cambiar_perfil",
+     "lugar:Providencia"
     ],
     "texto": [
-     "De 2 dormitorios en Las Condes no te alcanza ninguno; en Providencia, la comuna de al lado, te alcanzan 4 de los que convienen y rinden parecido."
+     "De 2 dormitorios en Las Condes convienen 14, pero con tu perfil llegas hasta UF 3.160 y ninguno te alcanza; en Providencia, la comuna de al lado, te alcanzan 4 y rinden parecido."
     ]
    }
   },
