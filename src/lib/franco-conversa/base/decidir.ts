@@ -696,6 +696,9 @@ function cambiarPerfil(e: EstadoConversacion, b: B): void {
 }
 /** La zona más cercana donde sí le alcanza (corrección 3), con la distancia en simple; «rinde parecido» solo si es cierto. */
 function noAlcanzaAqui(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona & { lugar: Lugar }): void {
+  // Donde hoy no conviene ninguno, el motivo no es el perfil (revisión visual del 10-dic-2026: tras «cambia mi pie a…» en San Pablo decía
+  // «convienen 0, pero con tu perfil… ninguno te alcanza»): la zona vacía, con su estación cercana.
+  if (z.convienen === 0) { mostrar(e, b, ctx); return; }
   // El mapa con el tope de ahora (tanda 6, A6: «cambia mi pie a…» recalcula y actualiza el mapa): los grises con el tope nuevo.
   if (!b.acciones.some((x) => x.tipo === "mostrar")) b.acciones.push(comandoMostrar(z, { todos: !!e.mirando.sinLente }));
   // LA MISMA ZONA Y EL MISMO PERFIL, LA MISMA ESTACIÓN (tanda 6, B1, grave: «cerca de Manuel Montt» y después «cerca de Salvador»): la más

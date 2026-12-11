@@ -175,7 +175,9 @@ export function juzgar(c: Caso, s: SalidaTurno, o: { enGuion: boolean; opcionesG
   // mensaje termina con un paso), no otra respuesta. Tras una duda, en cambio, la respuesta va sola (tanda 3).
   const conTema = s.partes.some((p) => p.startsWith("tema_"));
   if (conTema) fams.forEach((f, i) => { if (/^(elige_tu|retomar_corto|toca_punto)$/.test(s.partes[i])) fams[i] = "acuse"; });
-  const respuestas = Array.from(new Set(fams.filter((f, i) => f !== "guion" && f !== "acuse" && f !== "oferta" && !(conTope && /^(mostrar_alcanzan|no_alcanza|elige_tu|toca_punto)/.test(s.partes[i])))));
+  // ACTA (tanda 6, 10-dic-2026): tras la tarjeta del tope, la línea del mapa puede ser la de la zona vacía (en un lugar donde hoy no conviene
+  // ninguno, el motivo no es el perfil: LF-30); es la misma actualización del mapa que «te alcanzan N», no otra respuesta.
+  const respuestas = Array.from(new Set(fams.filter((f, i) => f !== "guion" && f !== "acuse" && f !== "oferta" && !(conTope && /^(mostrar_alcanzan|no_alcanza|zona_vacia|elige_tu|toca_punto)/.test(s.partes[i])))));
   // ¿Tomó la respuesta del guion? La pregunta pendiente cambió o el perfil sumó un dato.
   const clave = (pa: EstadoConversacion["preguntaAbierta"]) => (pa && "clave" in pa ? `${pa.tipo}:${String(pa.clave)}` : pa?.tipo ?? "");
   const avanzo = clave(o.antes.preguntaAbierta) !== clave(s.estado.preguntaAbierta) || Object.keys(s.estado.perfil).length > Object.keys(o.antes.perfil).length;

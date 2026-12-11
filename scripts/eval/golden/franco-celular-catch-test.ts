@@ -13,6 +13,7 @@ import * as Prompt from "../../../src/lib/franco-conversa/prompt";
 import * as Turno from "../../../src/lib/franco-conversa/turno";
 import * as Perfil from "../../../src/lib/asesoria/perfil";
 import * as Precios from "../../../src/lib/franco-conversa/precios";
+import { BURBUJA_MAX, fraseBurbuja } from "../../../src/lib/asesoria/circulo";
 
 const RAIZ = join(__dirname, "../../..");
 const leer = (p: string) => (existsSync(join(RAIZ, p)) ? readFileSync(join(RAIZ, p), "utf8") : "");
@@ -378,6 +379,12 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     {
       const tsxT = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
       if (!/setProperty\("--as-hoja-top", `\$\{Math\.round\(vv\.offsetTop \+ HOJA_TOP_TECLADO_PX\)\}px`\)/.test(tsxT) || !/setProperty\("--as-hoja-h", `\$\{Math\.round\(vv\.height - HOJA_TOP_TECLADO_PX\)\}px`\)/.test(tsxT)) F("10 · con el teclado, la hoja no se coloca en el rectángulo visible (offsetTop y alto del visualViewport)");
+      // B4 (tanda 6, 10-dic-2026): la burbuja sobre el mapa es corta y entera. Con el motivo largo dice lo que sigue al «; » y la pregunta;
+      // nunca corta en el punto de miles («UF 1.590»: en el teléfono salió «590 y ninguno te alcanza; …»).
+      const bL = fraseBurbuja("Cerca de Tobalaba convienen 30, pero con tu perfil llegas hasta UF 1.590 y ninguno te alcanza; cerca de Baquedano, a 5 estaciones, te alcanzan 4 y rinden parecido. ¿Te los muestro?");
+      if (bL !== "Cerca de Baquedano, a 5 estaciones, te alcanzan 4 y rinden parecido. ¿Te los muestro?" || bL.length > BURBUJA_MAX) F(`10 · la burbuja con el motivo largo no queda corta y entera («${bL}»)`);
+      const bC = fraseBurbuja("Con tu perfil llegas hasta UF 1.590. ¿Te muestro dónde sí?");
+      if (bC !== "Con tu perfil llegas hasta UF 1.590. ¿Te muestro dónde sí?") F(`10 · la burbuja corta en el punto de miles («${bC}»)`);
     }
     if (!/\.as-hoja \{[^}]*padding-bottom: var\(--as-teclado, 0px\);/.test(css)) F("10 · con el teclado la hoja no deja lugar abajo (el campo quedaría tapado)");
     if (!/\.as-hilo \{[^}]*flex: 1 1 auto;[^}]*min-height: 0;[^}]*overflow-y: auto;/.test(css) || !/\.as-hilo > :first-child \{ margin-top: auto; \}/.test(css)) F("10 · los mensajes no son lo único que se achica");

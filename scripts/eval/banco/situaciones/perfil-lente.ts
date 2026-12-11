@@ -56,6 +56,7 @@ const propios: CasoLente[] = [
   { id: "LF-26", fuente: F, texto: "dale", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
   { id: "LF-27", fuente: F, texto: "muéstramelo", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
   { id: "LF-29", fuente: F, texto: "a ver, déjame pensarlo un rato", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: ["codigo", "modelo"], noVa: OFERTA }, nota: "B2: una frase larga que el lector lee como «acepta» no es un sí corto" },
+  { id: "LF-30", fuente: "nuevo", texto: "cambia mi pie a UF 600", antes: ["muéstrame en metro San Pablo"], en: ["lente"], espera: { accion: "codigo", no: [{ re: /convienen 0|ninguno te alcanza/, por: "culpa al perfil en un lugar donde hoy no conviene ninguno" }], si: [{ re: /no hay ninguno que convenga/, por: "no dice que ahí hoy no conviene ninguno" }] }, nota: "revisión visual del 10-dic: tras cambiar el pie en San Pablo, «convienen 0, pero con tu perfil… ninguno te alcanza»" },
   { id: "LF-28", fuente: F, texto: "ya, muéstramelo porfa", lee: { intencion: "acepta" }, en: ["leones"], espera: { accion: "mapa", lugar: OFERTA } },
 ];
 

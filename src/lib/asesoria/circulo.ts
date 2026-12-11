@@ -23,7 +23,8 @@ export const CLAVE_INVITA = "franco_circulo_invita";
 export const BURBUJA_MAX = 96;
 export function fraseBurbuja(texto: string): string {
   const t = texto.trim();
-  const frases = t.match(/[^.?!]+[.?!]+(?=\s|$)/g)?.map((x) => x.trim()) ?? [t];
+  // Corta donde termina una frase (el signo y un espacio), no en el punto de miles («UF 1.590»).
+  const frases = t.split(/(?<=[.?!])\s+/).map((x) => x.trim()).filter(Boolean);
   let f = frases[0] ?? t;
   if (f.length > BURBUJA_MAX && f.includes("; ")) { const r = f.slice(f.lastIndexOf("; ") + 2); f = r.charAt(0).toUpperCase() + r.slice(1); }
   const sig = frases[1];
