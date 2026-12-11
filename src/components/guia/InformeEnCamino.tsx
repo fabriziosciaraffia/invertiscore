@@ -157,6 +157,8 @@ export function PopupInforme({ paso, ahora, saldo = null, lugar = "mapa", alCerr
   const conAbrir = muestraAbrir(paso, ahora);
   // «Analizarlo igual» queda presionado y ocupado desde el toque: no se puede tocar dos veces (23-nov-2026).
   const [enviando, setEnviando] = useState(false);
+  // Un aviso tras otro (el del precio y después el del cambio): el botón del nuevo aviso vuelve a estar libre.
+  useEffect(() => { setEnviando(false); }, [paso.paso]);
   const igual = () => { if (enviando || !alAnalizarIgual) return; setEnviando(true); alAnalizarIgual(); };
   const enCurso = paso.paso === "generando" || paso.paso === "listo";
   const fallo = paso.paso === "fallo";
@@ -195,6 +197,10 @@ export function PopupInforme({ paso, ahora, saldo = null, lugar = "mapa", alCerr
               {paso.pagado && <p className="ie-texto" data-informe="cambio-queda">{INFORME_COPY.cambioPagado}</p>}
             </>
           )}
+          {/* EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró nada; la persona decide. */}
+          {paso.paso === "precio-bajo" && (
+            <h2 id="informe-en-camino-titulo" className="ie-titulo" role="alert" data-informe="precio-bajo">{INFORME_COPY.precioBajo}</h2>
+          )}
           {fallo && (
             <>
               <h2 id="informe-en-camino-titulo" className="ie-titulo" role="alert" data-informe="fallo-titulo">{textoFallo(paso.motivo, lugar).titulo}</h2>
@@ -204,7 +210,7 @@ export function PopupInforme({ paso, ahora, saldo = null, lugar = "mapa", alCerr
             </>
           )}
         </div>
-        {paso.paso === "cambio" && (
+        {(paso.paso === "cambio" || paso.paso === "precio-bajo") && (
           <div className="wz-modal-mb">
             {/* La acción que cobra es la principal (el rojo es para la acción principal); «Volver» no gasta nada. */}
             {alAnalizarIgual && <button ref={refPrimario} type="button" className="wz-cta wz-cta-modal" onClick={igual} disabled={enviando} {...botonOcupado(enviando)} data-informe="analizar-igual">{INFORME_COPY.analizarIgual}</button>}
@@ -268,6 +274,7 @@ export function VueltaInforme({ paso, ahora, saldo = null, alReintentar = null, 
 }) {
   const conAbrir = muestraAbrir(paso, ahora);
   const [enviando, setEnviando] = useState(false);
+  useEffect(() => { setEnviando(false); }, [paso.paso]);
   const igual = () => { if (enviando || !alAnalizarIgual) return; setEnviando(true); alAnalizarIgual(); };
   // La vuelta del pago es de un depto de la selección.
   const fallo = paso.paso === "fallo" ? textoFallo(paso.motivo, "seleccion") : null;
@@ -292,6 +299,16 @@ export function VueltaInforme({ paso, ahora, saldo = null, alReintentar = null, 
         </>
       )}
       {/* VEREDICTO CAMBIADO CON EL PAGO HECHO (23-nov-2026, punto 7): el crédito comprado queda en la cuenta y la persona decide. */}
+      {/* EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): lo mismo, con su aviso. */}
+      {paso.paso === "precio-bajo" && (
+        <>
+          <p className="mt-2 text-[15px] font-semibold leading-[1.45] text-[var(--franco-text)]" role="alert" data-informe="precio-bajo">{INFORME_COPY.precioBajo}</p>
+          <div className={`${PLANO.seccion} flex flex-col gap-3`}>
+            {alAnalizarIgual && <button type="button" className={PLANO.principal} onClick={igual} disabled={enviando} {...botonOcupado(enviando)} data-informe="analizar-igual">{INFORME_COPY.analizarIgual}</button>}
+            <EnlaceCarga href="/dashboard" className={alAnalizarIgual ? PLANO.secundario : PLANO.principal} onClick={alElegirOtro} data-informe="cambio-otro">{INFORME_COPY.elegirOtro}</EnlaceCarga>
+          </div>
+        </>
+      )}
       {paso.paso === "cambio" && (
         <>
           <p className="mt-2 text-[15px] font-semibold leading-[1.45] text-[var(--franco-text)]" role="alert" data-informe="cambio"><AvisoCambio v={paso.ahora.veredicto} /></p>

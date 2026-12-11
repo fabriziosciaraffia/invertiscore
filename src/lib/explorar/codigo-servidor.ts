@@ -4,12 +4,13 @@
 // · codigosDeAvisos: el número de cada aviso (la tarjeta, sus 3, la comparación, Mis deptos, el informe). Un aviso sin fila no tiene
 //   código todavía (la noche lo sumó y el cron codigos-deptos aún no corre): queda fuera del resultado y la pantalla lo muestra sin él.
 // · resolverCodigos: lo que la persona escribe en el chat («¿y el F-48213?»), por aviso_de_codigo (sigue la fusión y dice si sigue
-//   publicado). Lo que se dice con eso lo arma franco-conversa/base/codigos-charla.ts.
+//   publicado). Lo que se dice con eso lo arma franco-conversa/base/codigos-charla.ts. Un aviso publicado con la marca de precio bajo el
+//   radio (11-dic-2026; avisos/precio-bajo-radio.ts) sale como no publicado: «Ese depto ya no está en el mapa.» (codigoConMarca).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { esCodigo } from "@/lib/explorar/codigo";
 import { metroCercano } from "@/lib/explorar/lugar";
-import type { CodigoResuelto } from "@/lib/franco-conversa/base/codigos-charla";
+import { codigoConMarca, type CodigoResuelto } from "@/lib/franco-conversa/base/codigos-charla";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** Cuántos avisos por pedido (la tarjeta del mapa pide de a lo que se ve, como el lugar). */
@@ -44,15 +45,16 @@ export async function resolverCodigos(admin: SupabaseClient, nums: readonly numb
     const [{ data: sp }, { data: ae }] = avisoId
       ? await Promise.all([
           // Una fila por su id: va con orden y tope explícitos (tier LECTURA-PAGINADA).
-          admin.from("scraped_properties").select("lat, lng, comuna").eq("id", avisoId).order("id").limit(1).maybeSingle(),
-          admin.from("avisos_evaluados").select("precio_uf").eq("aviso_id", avisoId).maybeSingle(),
+          admin.from("scraped_properties").select("lat, lng, comuna, superficie_m2").eq("id", avisoId).order("id").limit(1).maybeSingle(),
+          admin.from("avisos_evaluados").select("precio_uf, venta").eq("aviso_id", avisoId).maybeSingle(),
         ])
       : [{ data: null }, { data: null }];
-    const s = (sp ?? null) as { lat?: unknown; lng?: unknown; comuna?: unknown } | null;
+    const s = (sp ?? null) as { lat?: unknown; lng?: unknown; comuna?: unknown; superficie_m2?: unknown } | null;
     const lugar = s ? lugarDelDepto(s.lat, s.lng, s.comuna) : null;
     const precio = Number((ae as { precio_uf?: unknown } | null)?.precio_uf);
     const precioUF = Number.isFinite(precio) && precio > 0 ? Math.round(precio) : null;
     if (!r.publicado || !avisoId) return { pedido, tipo: "no_publicado", codigo: r.codigo, lugar };
-    return { pedido, tipo: "existe", codigo: r.codigo, avisoId, lugar, precioUF, fusionadoDe: r.fusionado_de ?? null };
+    const venta = ((ae as { venta?: unknown } | null)?.venta ?? null) as { precioM2UF?: number | null; n?: number | null } | null;
+    return codigoConMarca({ pedido, tipo: "existe", codigo: r.codigo, avisoId, lugar, precioUF, fusionadoDe: r.fusionado_de ?? null }, { precioUF: Number.isFinite(precio) ? precio : null, m2: Number(s?.superficie_m2) || null, venta });
   }));
 }

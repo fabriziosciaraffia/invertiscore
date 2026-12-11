@@ -46,7 +46,7 @@ import { cuandoLaPaginaEsteQuieta } from "@/lib/pagina-quieta";
 import { loadGoogleMaps } from "@/lib/loadGoogleMaps";
 import { usePostHog } from "@/lib/posthog-react";
 import { comprasDeExplorar, lineaTicketConSaldo, nombreDelDepto } from "@/lib/guia/compra-desde-depto";
-import { alCerrarQueda, informeCambio, informeFallo, informeGenerando, informeListo, type PasoInforme, type VeredictoVisto } from "@/lib/guia/informe-en-camino";
+import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type PasoInforme, type VeredictoVisto } from "@/lib/guia/informe-en-camino";
 import { InformeListoAviso } from "@/components/guia/InformeEnCamino";
 import { cuandoVenceCorto } from "@/lib/lo-que-sigue/oferta-pack";
 import type { EleccionAnalizar } from "@/components/guia/AvisoAntesDeAnalizar";
@@ -910,7 +910,11 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     if (plan) posthog?.capture(EVENTOS_PORTAL.planVisto, { hechos: cuenta.explorarEnMes, aviso_id: it.avisoId, sin_saldo: cuenta.saldo.tipo === "sin" });
   }
 
+  // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
+  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
+  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
   async function analizar(it: PinMapa, eleccion?: EleccionAnalizar, igual = false, aceptoCambio = false) {
+    if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     if (generando) return;
     const combinacion = eleccion?.combinacion ?? { piePct: filtros.pie, plazoAnios: filtros.plazo, tasaPct: filtros.tasa };
     // La tasa (30-oct-2026): la del pop-up si la tocó; si no, la de Filtros. null = la de hoy.
@@ -939,7 +943,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           method: "POST",
           headers: { "Content-Type": "application/json" },
           // Un negociado (02-nov-2026): el precio negociado y el tope elegido; la ruta lo acepta con el piso del tope.
-          body: JSON.stringify({ avisoId: it.avisoId, piePct: combinacion.piePct, plazoAnios: combinacion.plazoAnios, tasaPct, explorar: true, ...(!corta && esNegociado(it) && conCifrasNegociado(it) && filtros.negociar != null ? { precioNegociadoUF: it.neg.p, topeNegociar: filtros.negociar } : {}), ...(igual ? { igual: true } : {}), ...(aceptoCambio ? { aceptoCambio: true } : {}) }),
+          body: JSON.stringify({ avisoId: it.avisoId, piePct: combinacion.piePct, plazoAnios: combinacion.plazoAnios, tasaPct, explorar: true, ...(!corta && esNegociado(it) && conCifrasNegociado(it) && filtros.negociar != null ? { precioNegociadoUF: it.neg.p, topeNegociar: filtros.negociar } : {}), ...(igual ? { igual: true } : {}), ...aceptosDelPedido(aceptados.current) }),
         });
         if (res.status === 409) {
           if (intento === 7) { fallar("error"); break; }
@@ -966,7 +970,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           return;
         }
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró; el pop-up pregunta si lo analiza igual.
-        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { const ahora = { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, flujo: d.ahora.flujo ?? null }; setHoyAqui((m) => ({ ...m, [it.avisoId]: ahora })); setNoDa(null); setConfirmar({ it, sin: false, analizando: true }); setInforme(informeCambio(paso0, { veredicto: ahora.veredicto, score: ahora.score })); break; }
+        // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró; el pop-up avisa y la persona decide.
+        if (res.ok && d.estado === "precio-bajo") { avisoVisto.current = "precio-bajo"; setNoDa(null); setConfirmar({ it, sin: false, analizando: true }); setInforme(informePrecioBajo(paso0)); break; }
+        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; const ahora = { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, flujo: d.ahora.flujo ?? null }; setHoyAqui((m) => ({ ...m, [it.avisoId]: ahora })); setNoDa(null); setConfirmar({ it, sin: false, analizando: true }); setInforme(informeCambio(paso0, { veredicto: ahora.veredicto, score: ahora.score })); break; }
         // Renta corta medida fina que no da: no se cobró; se ofrece analizar igual.
         if (res.ok && d.estado === "no-da") { setInforme(null); setConfirmar(null); setNoDa({ it, porQue: d.porQue ?? null, donde: d.donde ?? null }); break; }
         // EL PRECIO NEGOCIADO, VERIFICADO CON LOS DATOS DE HOY (02-nov-2026): no se cobró nada. Si se movió, el pop-up muestra el

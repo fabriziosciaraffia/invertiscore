@@ -39,7 +39,7 @@ import { usoDesdeSaldo } from "@/lib/guia/aviso-analizar";
 import { rutaTres } from "@/lib/tres-analisis";
 import { YA_ANALIZADO } from "@/lib/guia/semanal-str";
 import { nombreDelDepto } from "@/lib/guia/compra-desde-depto";
-import { alCerrarQueda, informeCambio, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
+import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
 import { InformeListoAviso } from "./InformeEnCamino";
 import type { EstadoSaldo } from "@/lib/casa-saldo";
 import { ChipInformePropio } from "./ChipInformePropio";
@@ -119,7 +119,11 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
     }
   }
 
+  // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
+  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
+  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
   async function analizar(it: Item, sesion = conSesion, aceptoCambio = false) {
+    if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     if (generando || !r || !r.disponible || !r.combinacion) return;
     if (!muestra) capturarLqs(posthog, EVENTOS_LQS.guiaAnalizarClick, ctx, { aviso_id: it.avisoId, score: it.score, estado: r.estado, con_sesion: sesion });
     // Sin cuenta: el código se pide en la misma tarjeta; al entrar, sale el aviso antes de analizar.
@@ -144,7 +148,7 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
         const res = await fetch("/api/lo-que-sigue/guia/analizar", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ origenId: analysisId, avisoId: it.avisoId, piePct: r.combinacion.piePct, plazoAnios: r.combinacion.plazoAnios, ...(aceptoCambio ? { aceptoCambio: true } : {}) }),
+          body: JSON.stringify({ origenId: analysisId, avisoId: it.avisoId, piePct: r.combinacion.piePct, plazoAnios: r.combinacion.plazoAnios, ...aceptosDelPedido(aceptados.current) }),
         });
         if (res.status === 409) {
           // Ocho vueltas «en curso» sin informe: se dice que falló, sin volver a cobrar (el candado lo impide).
@@ -166,7 +170,9 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
         // La sesión se fue: el código en la tarjeta, y al entrar vuelve el aviso.
         if (res.status === 401) { setInforme(null); setConfirmar(null); setConSesion(false); setGenerando(null); setRegistrando(it.avisoId); break; }
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró; el pop-up pregunta si lo analiza igual.
-        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null })); break; }
+        // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró; el pop-up avisa y la persona decide.
+        if (res.ok && d.estado === "precio-bajo") { avisoVisto.current = "precio-bajo"; setConfirmar({ it, sin: false }); setInforme(informePrecioBajo(paso0)); break; }
+        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null })); break; }
         // Se dio de baja recién: el pop-up lo dice y, al cerrarlo, la guía se arma de nuevo sin él.
         if (res.status === 410 && d.error === "despublicado") { fallar("despublicado"); break; }
         // Sin análisis: el aviso con el pack, no el callejón (13-oct-2026).

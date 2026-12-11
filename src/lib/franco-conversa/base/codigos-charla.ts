@@ -6,12 +6,16 @@
 // · existe: «El F-48213, La Moneda, UF 1.310.» y el mapa lo muestra (confirma con el lugar y el precio antes de cualquier cosa);
 // · absorbido (dos códigos eran el mismo depto): «El F-23456 ahora es el F-48213, La Moneda, UF 1.310.»;
 // · ya no publicado: «El F-61234 (La Moneda) ya no está publicado.»;
+// · fuera del mapa por su precio (11-dic-2026, decisión de Fabrizio; avisos/precio-bajo-radio.ts): un aviso publicado con la marca de
+//   precio bajo el radio se contesta como un dado de baja, «Ese depto ya no está en el mapa.» (con otro código al lado, «El F-70707 ya
+//   no está en el mapa.»), sin estado nuevo: codigoConMarca lo pasa a no publicado;
 // · no existe: «No encuentro el F-99999. Revisa el número.»;
 // · comparar dos o tres códigos publicados abre la comparación de esos (la misma orden que «compáralos»); si alguno no está, lo dice y
 //   no abre nada.
 // La palabra «código» no se dice (propuesta 5). Sin la F no es un código (codigosEnTexto).
 // ─────────────────────────────────────────────────────────────────────────────
 import { textoCodigo } from "../../explorar/codigo";
+import { precioBajoRadio, PRECIO_BAJO_RADIO_COPY, type VentaRadio } from "../../avisos/precio-bajo-radio";
 import { COMPARAR_MAPA_MAX } from "../../explorar/comparar-mapa";
 import { frasesDe, MAX_FRASES, type MensajeFranco, type RespuestaConversar } from "./conversar";
 import { OPC_SEGUIR_GUION, type EstadoConversacion, type Evento } from "./estado";
@@ -21,7 +25,8 @@ import { buscarLugar, lugarVista, normal } from "./zona";
 /** Lo que es un código escrito. `lugar`: el metro a menos de 1 km sin «Metro», o la comuna. */
 export type CodigoResuelto =
   | { pedido: number; tipo: "existe"; codigo: number; avisoId: string; lugar: string | null; precioUF: number | null; fusionadoDe: number | null }
-  | { pedido: number; tipo: "no_publicado"; codigo: number; lugar: string | null }
+  /** `fueraDelMapa`: publicado, pero con la marca de precio bajo el radio (salió del mapa): se dice como un dado de baja. */
+  | { pedido: number; tipo: "no_publicado"; codigo: number; lugar: string | null; fueraDelMapa?: true }
   | { pedido: number; tipo: "no_existe" };
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
@@ -30,6 +35,8 @@ export const CODIGO_COPY = {
   existe: (c: number, lugar: string | null, precio: number | null) => `El ${textoCodigo(c)}${lugar ? `, ${lugar}` : ""}${precio ? `, UF ${miles(precio)}` : ""}.`,
   absorbido: (pedido: number, c: number, lugar: string | null, precio: number | null) => `El ${textoCodigo(pedido)} ahora es el ${textoCodigo(c)}${lugar ? `, ${lugar}` : ""}${precio ? `, UF ${miles(precio)}` : ""}.`,
   noPublicado: (pedido: number, lugar: string | null) => `El ${textoCodigo(pedido)}${lugar ? ` (${lugar})` : ""} ya no está publicado.`,
+  /** Fuera del mapa por su precio (11-dic-2026): solo, la frase de Fabrizio; con otros códigos al lado, con el suyo. */
+  fueraDelMapa: (pedido: number, solo: boolean) => (solo ? PRECIO_BAJO_RADIO_COPY.fueraDelMapa : `El ${textoCodigo(pedido)} ya no está en el mapa.`),
   noExiste: (pedido: number) => `No encuentro el ${textoCodigo(pedido)}. Revisa el número.`,
   teLoMuestro: "Te lo muestro en el mapa.",
   teLosMuestro: "Te los muestro en el mapa.",
@@ -47,9 +54,18 @@ const PIDE_COMPARAR = /\b(compar\w*|vs|versus|contra|lado a lado)\b/;
 /** ¿Pide sumarlo a la comparación abierta? («suma el F-30562», «agrega el F-30562 a la comparación»). */
 const PIDE_SUMAR = /\b(sum\w*|agreg\w*|añad\w*|anad\w*|mete\w*|incluy\w*)\b/;
 
-/** Lo que se dice de un código. */
-function fraseDe(r: CodigoResuelto): string {
+/** EL AVISO FUERA DEL MAPA POR SU PRECIO (11-dic-2026): un código publicado cuyo aviso lleva la marca de precio bajo el radio (las
+ *  cifras de la noche: precio, m² y las ventas del radio) pasa a no publicado, como un dado de baja. Lo usan el servidor
+ *  (codigo-servidor.ts › resolverCodigos) y el banco. */
+export function codigoConMarca(r: CodigoResuelto, cifras: { precioUF: number | null; m2: number | null; venta: VentaRadio | null } | null): CodigoResuelto {
+  if (r.tipo !== "existe" || !cifras || !precioBajoRadio(cifras.precioUF, cifras.m2, cifras.venta)) return r;
+  return { pedido: r.pedido, tipo: "no_publicado", codigo: r.codigo, lugar: r.lugar, fueraDelMapa: true };
+}
+
+/** Lo que se dice de un código. `solo`: es el único código de la frase. */
+function fraseDe(r: CodigoResuelto, solo = false): string {
   if (r.tipo === "no_existe") return CODIGO_COPY.noExiste(r.pedido);
+  if (r.tipo === "no_publicado" && r.fueraDelMapa) return CODIGO_COPY.fueraDelMapa(r.pedido, solo);
   if (r.tipo === "no_publicado") return CODIGO_COPY.noPublicado(r.pedido, r.lugar);
   return r.pedido !== r.codigo ? CODIGO_COPY.absorbido(r.pedido, r.codigo, r.lugar, r.precioUF) : CODIGO_COPY.existe(r.codigo, r.lugar, r.precioUF);
 }
@@ -79,7 +95,7 @@ export function respuestaCodigo(ev: Evento, e0: EstadoConversacion, resueltos: r
   // pin si no lo tiene). Llena (tres), lo dice; uno que no está, lo dice. Sin comparación abierta, «suma» lo muestra en el mapa (abajo).
   if (abiertos && resueltos.length === 1 && PIDE_SUMAR.test(normal(ev.texto))) {
     const r = resueltos[0];
-    if (r.tipo !== "existe") return { estado: { ...e, opciones }, mensajes: burbujas(`${fraseDe(r)} ${CODIGO_COPY.sinComparar}`), opciones, acciones: [], ...base };
+    if (r.tipo !== "existe") return { estado: { ...e, opciones }, mensajes: burbujas(`${fraseDe(r, true)} ${CODIGO_COPY.sinComparar}`), opciones, acciones: [], ...base };
     if (!cargable(r.avisoId)) return { estado: { ...e, opciones }, mensajes: burbujas(`${CODIGO_COPY.sinTraer(r.pedido)} ${CODIGO_COPY.sinComparar}`), opciones, acciones: [], ...base };
     if (abiertos.includes(r.avisoId)) return { estado: { ...e, opciones }, mensajes: burbujas(`${fraseDe(r)} Ya está en la comparación.`), opciones, acciones: [], ...base };
     if (abiertos.length >= COMPARAR_MAPA_MAX) return respuestaComparar({ tipo: "pedir", ids: [], abiertos: [...abiertos] }, e0, null, { str: false, pie: 20, plazo: 30, puntoMuertoS: o.puntoMuertoS });
@@ -98,10 +114,10 @@ export function respuestaCodigo(ev: Evento, e0: EstadoConversacion, resueltos: r
       if (ids.length >= 2) return respuestaComparar({ tipo: "pedir", ids }, e0, null, { str: false, pie: 20, plazo: 30, puntoMuertoS: o.puntoMuertoS });
     }
     const faltan = resueltos.filter((r) => r.tipo !== "existe");
-    const texto = `${faltan.map(fraseDe).join(" ")} ${CODIGO_COPY.sinComparar}`;
+    const texto = `${faltan.map((r) => fraseDe(r)).join(" ")} ${CODIGO_COPY.sinComparar}`;
     return { estado: { ...e, opciones }, mensajes: burbujas(texto), opciones, acciones: [], ...base };
   }
-  const texto = resueltos.map(fraseDe).join(" ");
+  const texto = resueltos.map((r) => fraseDe(r, resueltos.length === 1)).join(" ");
   if (!vivos.length) return { estado: { ...e, opciones }, mensajes: burbujas(texto), opciones, acciones: [], ...base };
   // El mapa muestra los que existen (y puede traer); con uno, centrado en su metro o su comuna. Los que no puede traer, lo dice.
   const ids = Array.from(new Set(vivos.filter((r) => cargable(r.avisoId)).map((r) => r.avisoId)));

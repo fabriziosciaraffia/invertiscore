@@ -15,6 +15,9 @@
 // ID-12 e ID-13: un depto sin código se muestra igual, con el nombre de hoy.
 // ID-14 a ID-19 (11-dic-2026, revisión del paso 3 en el preview): lo que Franco anuncia, la pantalla lo puede hacer, en los estados de uso
 // real; entraron en rojo con la pantalla que solo comparaba lo que tenía cargado.
+// ID-23 e ID-24 (11-dic-2026, decisión de Fabrizio, avisos mal publicados caso b): el código de un aviso con la marca de precio bajo el
+// radio (fuera del mapa) se contesta «Ese depto ya no está en el mapa.», igual que un aviso dado de baja, sin estado nuevo. Entraron en
+// rojo con el resolvedor de hoy, que lo daba por publicado.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Caso } from "../caso";
 
@@ -33,6 +36,9 @@ export type CasoCodigos = Caso & { en: EstadoCodigos[]; comparo?: boolean; sinCo
 export const CODIGOS_BANCO: Record<string, number> = { "lm-1": 48213, "lm-2": 51907, "lm-3": 30562, "lm-4": 77140, "lm-5": 62019, "lm-6": 15378, "is-1": 83521, "nu-01": 26408 };
 /** Un depto con código y publicado que el servidor no puede traer (sin evaluar o sin ficha): Franco lo dice, no anuncia lo que no puede. */
 export const CODIGO_SIN_PINES = { codigo: 44444, avisoId: "zz-1", lugar: "Ñuñoa", precioUF: 3000 } as const;
+/** Un depto publicado con la marca de precio bajo el radio (avisos/precio-bajo-radio.ts): UF 900 por 45 m² donde las 24 ventas del radio
+ *  van a UF 70 el m² (el corte es UF 1.890). El servidor lo resuelve con sus cifras de la noche. */
+export const CODIGO_MARCADO = { codigo: 70707, avisoId: "mk-1", lugar: "La Moneda", precioUF: 900, m2: 45, venta: { precioM2UF: 70, n: 24 } } as const;
 /** F-23456 era el mismo depto que F-48213 (se fusionó); F-61234 fue un depto de La Moneda que ya no está publicado (último precio UF 1.327). */
 export const CODIGOS_FUERA: { absorbidos: Record<number, number>; noPublicados: Record<number, { lugar: string; precioUF: number }> } = {
   absorbidos: { 23456: 48213 },
@@ -64,6 +70,9 @@ export const CASOS_CODIGOS: CasoCodigos[] = [
   { id: "ID-17", fuente: N, texto: "muéstrame el F-26408", en: ["m", "g"], espera: { accion: "codigo", si: [{ re: /El F-26408, [^,]+, UF [\d.]+\. Te lo muestro en el mapa\./, por: "no confirma y muestra un depto de otra comuna" }], no: [SIN_PALABRA] }, nota: "otra comuna, fuera del lente del perfil" },
   { id: "ID-18", fuente: N, texto: "compara el F-48213 con el F-44444", en: ["m"], espera: { accion: "codigo", si: [{ re: /No pude traer el F-44444 recién\. Así no te los puedo comparar\./, por: "comparar con uno que no se puede cargar no lo dice" }], no: [SIN_PALABRA, { re: /Te los comparo/, por: "anuncia comparar sin poder abrir la tabla" }] }, nota: "un código publicado que el servidor no puede traer" },
   { id: "ID-19", fuente: N, texto: "suma el F-15378", en: ["u"], espera: { accion: "codigo", si: [{ re: /El F-15378, La Moneda, UF 2\.420\. Te lo muestro en el mapa\./, por: "sin comparación abierta, «suma» muestra el depto" }], no: [SIN_PALABRA, { re: /Sumo/, por: "dice que suma sin una comparación abierta" }] }, nota: "«suma» sin comparación abierta: lo muestra" },
+  // El código de un aviso mal publicado (precio bajo el radio, fuera del mapa): como un dado de baja.
+  { id: "ID-23", fuente: N, texto: "¿y el F-70707?", en: ["m", "t"], espera: { accion: "codigo", si: [{ re: /^Ese depto ya no está en el mapa\./, por: "un aviso fuera del mapa por su precio no dice que ya no está en el mapa" }], no: [SIN_PALABRA, { re: /UF \d/, por: "da el precio de un aviso fuera del mapa" }, { re: /Te lo muestro/, por: "muestra en el mapa un aviso que salió del mapa" }] }, nota: "aviso con la marca de precio bajo el radio" },
+  { id: "ID-24", fuente: N, texto: "compara el F-48213 con el F-70707", en: ["m", "c"], espera: { accion: "codigo", si: [{ re: /El F-70707 ya no está en el mapa\. Así no te los puedo comparar\./, por: "comparar con uno fuera del mapa por su precio no lo dice" }], no: [SIN_PALABRA, { re: /Te los comparo/, por: "compara un aviso que salió del mapa" }] }, nota: "comparar con un aviso marcado" },
   // Con una comparación abierta, pedir un lugar que también es el nombre de una columna mueve el mapa (revisión del paso 3 en local:
   // «muéstrame en metro Parque Bustamante» contestó la ficha del depto de Parque Bustamante). «el de Providencia» sí habla del depto.
   { id: "ID-20", fuente: N, texto: "muéstrame en Providencia", en: ["d"], espera: { accion: "mapa", lugar: "Providencia", no: [{ re: /UF \d[\d.]*, arriendo estimado/, por: "contesta la ficha del depto en vez de mover el mapa" }] }, nota: "un lugar que es el nombre de una columna" },

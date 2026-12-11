@@ -7,7 +7,8 @@ import { reportarFalloQuery } from "@/lib/observabilidad";
 import { tipologiaDe } from "@/lib/lo-que-sigue/perfil";
 import { condicionDe } from "@/lib/guia/linea-depto";
 import { informesDeExplorar } from "./servidor";
-import type { DeptoGuardado } from "./guardados";
+import { guardadoDeFilas, type DeptoGuardado } from "./guardados";
+import type { VentaRadio } from "@/lib/avisos/precio-bajo-radio";
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { resumenesDeInformes } from "@/lib/informe-propio-servidor";
 
@@ -25,7 +26,7 @@ export async function guardadosParaCasa(admin: SupabaseClient, userId: string): 
   if (ids.length === 0) return [];
   const [{ data: sp, error: e1 }, { data: ae, error: e2 }, informes] = await Promise.all([
     admin.from("scraped_properties").select("id, comuna, superficie_m2, dormitorios, banos, condicion, is_active").in("id", ids).order("id").limit(60),
-    admin.from("avisos_evaluados").select(`aviso_id, precio_uf, ${COLS.v}, ${COLS.s}, ${COLS.f}, arriendo`).in("aviso_id", ids),
+    admin.from("avisos_evaluados").select(`aviso_id, precio_uf, ${COLS.v}, ${COLS.s}, ${COLS.f}, arriendo, venta`).in("aviso_id", ids),
     informesDeExplorar(admin, userId),
   ]);
   reportarFalloQuery(e1, { ruta: RUTA, operacion: "avisos", userId });
@@ -41,14 +42,11 @@ export async function guardadosParaCasa(admin: SupabaseClient, userId: string): 
     const e = evals.get(id);
     const cond = condicionDe(a.condicion);
     const arriendo = num((e?.arriendo as { monto?: unknown } | null | undefined)?.monto);
-    return [{
+    return [guardadoDeFilas({
       avisoId: id, comuna: String(a.comuna ?? ""), m2: Math.round(Number(a.superficie_m2) || 0), tipologia: tipologiaDe(a.dormitorios, a.banos),
-      ...(cond ? { condicion: cond } : {}),
-      precioUF: num(e?.precio_uf) != null ? Math.round(Number(e!.precio_uf)) : null,
-      veredicto: (e?.[COLS.v] as string | null) ?? null, score: num(e?.[COLS.s]), flujo: num(e?.[COLS.f]),
-      arriendo: arriendo != null && arriendo > 0 ? arriendo : null,
-      activo: a.is_active === true, informeId: informes[id] ?? null,
+      condicion: cond, activo: a.is_active === true, informeId: informes[id] ?? null,
       resumen: informes[id] ? resumenes[informes[id]] ?? null : null,
-    }];
+      evaluacion: e ? { precioUF: num(e.precio_uf), veredicto: (e[COLS.v] as string | null) ?? null, score: num(e[COLS.s]), flujo: num(e[COLS.f]), arriendo, venta: (e.venta ?? null) as VentaRadio | null } : null,
+    })];
   });
 }

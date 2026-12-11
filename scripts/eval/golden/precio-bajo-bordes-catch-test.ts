@@ -1,0 +1,82 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// TIER PRECIO-BAJO-BORDES (11-dic-2026, decisiones de Fabrizio sobre docs/motor/avisos-mal-publicados-diseno.md; 0 tokens).
+// El aviso con la marca de precio bajo el radio sale del mapa por SQL (el tier PRECIO-BAJO-RADIO vigila las funciones). Lo que queda
+// fuera de esas funciones, y lo que fija este tier:
+//   b · su código F se contesta «Ese depto ya no está en el mapa.», como un dado de baja (codigos-charla.ts › codigoConMarca, que
+//       resolverCodigos aplica con las cifras de la noche);
+//   c · «Analizar este» avisa antes de gastar el crédito (analizar-una-vez.ts › avisarPrecioBajo, ANTES de cobrar y DESPUÉS de abrir uno
+//       ya creado), la ruta le pasa la marca al orquestador y responde `estado: "precio-bajo"`, y las cinco pantallas que analizan lo
+//       muestran (informePrecioBajo) y piden «Analizarlo igual» con aceptosDelPedido (el del precio no acepta un cambio de veredicto);
+//   d · en los guardados, «Precio por revisar» en vez del veredicto: la lectura trae `venta` y la fila no ofrece «Ver en el mapa».
+// Que digan lo correcto con datos lo prueba el banco (ID-23, ID-24, PB-01 y PB-02); acá, que el código de la app use esas piezas.
+// Verificado en rojo por mutación (11-dic-2026): cada chequeo de abajo cae al revertir la línea que vigila.
+// ─────────────────────────────────────────────────────────────────────────────
+import { readFileSync } from "node:fs";
+import { codigoConMarca, CODIGO_COPY } from "../../../src/lib/franco-conversa/base/codigos-charla";
+import { PRECIO_BAJO_RADIO_COPY } from "../../../src/lib/avisos/precio-bajo-radio";
+
+const leer = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+const sinComentarios = (s: string) => s.replace(/\/\*[^]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+const fuente = (p: string) => sinComentarios(leer(p));
+
+/** Las pantallas que llaman a la ruta de «Analizar este» y ya manejan el aviso de cambio. */
+export const PANTALLAS_ANALIZAR = [
+  "src/app/explorar/explorar-cliente.tsx",
+  "src/components/guia/GuiaBusqueda.tsx",
+  "src/components/deptos/PrimeraSeleccion.tsx",
+  "src/app/semanal/semanal-lista.tsx",
+  "src/app/payments/return/page.tsx",
+] as const;
+
+export function runPrecioBajoBordes(F: (m: string) => void): void {
+  // b · el código F.
+  const existe = { pedido: 70707, tipo: "existe" as const, codigo: 70707, avisoId: "mk-1", lugar: "La Moneda", precioUF: 900, fusionadoDe: null };
+  const venta = { precioM2UF: 70, n: 24 };
+  const r1 = codigoConMarca(existe, { precioUF: 900, m2: 45, venta });
+  if (r1.tipo !== "no_publicado" || !r1.fueraDelMapa) F("b · un código con la marca de precio bajo el radio sigue como publicado");
+  if (codigoConMarca(existe, { precioUF: 1950, m2: 45, venta }).tipo !== "existe") F("b · un código sobre el corte deja de estar publicado");
+  if (codigoConMarca(existe, { precioUF: 900, m2: 45, venta: { precioM2UF: 70, n: 9 } }).tipo !== "existe") F("b · la marca se aplica con menos de 10 ventas en el radio");
+  if (CODIGO_COPY.fueraDelMapa(70707, true) !== PRECIO_BAJO_RADIO_COPY.fueraDelMapa || PRECIO_BAJO_RADIO_COPY.fueraDelMapa !== "Ese depto ya no está en el mapa.") F("b · la frase no es «Ese depto ya no está en el mapa.»");
+  const cod = fuente("src/lib/explorar/codigo-servidor.ts");
+  if (!cod.includes("return codigoConMarca({ pedido, tipo: \"existe\"")) F("b · resolverCodigos no aplica la marca al código publicado");
+  if (!cod.includes(".select(\"lat, lng, comuna, superficie_m2\")") || !cod.includes(".select(\"precio_uf, venta\")")) F("b · resolverCodigos no lee los m² ni las ventas del radio");
+
+  // c · «Analizar este».
+  const auv = fuente("src/lib/guia/analizar-una-vez.ts");
+  const iYa = auv.indexOf("return { estado: \"ya-creado\", id: r.analysisId };"), iAv = auv.indexOf("if (avisarPrecioBajo({ cobrado, precioBajo: p.precioBajo })) {"), iCob = auv.indexOf("const c = await p.cobrar();");
+  if (iAv < 0 || iCob < 0 || iAv > iCob) F("c · el orquestador cobra sin mirar antes la marca de precio bajo");
+  if (iYa < 0 || iAv < iYa) F("c · el aviso del precio frena abrir un informe ya creado");
+  if (!/return !p\.cobrado && !!p\.precioBajo && !p\.precioBajo\.acepto;/.test(auv)) F("c · avisarPrecioBajo no exige marca, no aceptado y sin cobro hecho");
+  const ruta = fuente("src/app/api/lo-que-sigue/guia/analizar/route.ts");
+  if (!ruta.includes("precioBajo: precioBajoRadio(aviso.precioUF, aviso.m2, aviso.venta) ? { acepto: b.aceptoPrecioBajo === true || modoInvierte } : null,")) F("c · la ruta no le pasa la marca al orquestador");
+  if (!ruta.includes("if (r.estado === \"precio-bajo\") return salir(NextResponse.json({ estado: \"precio-bajo\" }));")) F("c · la ruta no responde el aviso del precio");
+  for (const p of PANTALLAS_ANALIZAR) {
+    const s = fuente(p);
+    if (!/d\.estado === "precio-bajo"\) \{ avisoVisto\.current = "precio-bajo";[^\n]*setInforme\(informePrecioBajo\(paso0\)\)/.test(s)) F(`c · ${p} no muestra el aviso del precio`);
+    if (!s.includes("...aceptosDelPedido(aceptados.current)") || s.includes("aceptoCambio ? { aceptoCambio: true }")) F(`c · ${p} no pide «Analizarlo igual» con los avisos aceptados`);
+    if (!s.includes("if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);")) F(`c · ${p} no acumula lo que aceptó`);
+  }
+  const iec = fuente("src/components/guia/InformeEnCamino.tsx");
+  if ((iec.match(/\{INFORME_COPY\.precioBajo\}/g) ?? []).length < 2) F("c · el pop-up o la vuelta del pago no dicen el aviso del precio");
+  if (!iec.includes("{(paso.paso === \"cambio\" || paso.paso === \"precio-bajo\") && (")) F("c · el aviso del precio no trae «Analizarlo igual»");
+
+  // d · los guardados.
+  const gs = fuente("src/lib/explorar/guardados-servidor.ts");
+  if (!gs.includes("${COLS.f}, arriendo, venta`") || !gs.includes("venta: (e.venta ?? null) as VentaRadio | null")) F("d · la lectura de los guardados no trae las ventas del radio");
+  const gc = fuente("src/app/dashboard/guardados-casa.tsx");
+  if (!gc.includes("d.activo && !d.porRevisar ? <EnlaceCarga href={hrefEnMapa(d.avisoId)}")) F("d · un guardado con el precio por revisar ofrece «Ver en el mapa», donde ya no está");
+}
+
+/** Para el runner del QUICK: imprime su encabezado y sus fallas, y devuelve cuántas. */
+export async function runPrecioBajoBordesTier(): Promise<{ hard: number }> {
+  console.log("\n─── TIER PRECIO-BAJO-BORDES (el aviso mal publicado fuera del mapa: su código, «Analizar este» y los guardados) ───");
+  const fallas: string[] = [];
+  runPrecioBajoBordes((m) => fallas.push(m));
+  for (const f of fallas) console.log(`  ✗ ${f}`);
+  console.log(fallas.length ? `  ${fallas.length} falla(s) dura(s)` : "  ✓ PRECIO-BAJO-BORDES en orden");
+  return { hard: fallas.length };
+}
+
+if (process.argv[1]?.endsWith("precio-bajo-bordes-catch-test.ts")) {
+  void runPrecioBajoBordesTier().then((r) => process.exit(r.hard ? 1 : 0));
+}

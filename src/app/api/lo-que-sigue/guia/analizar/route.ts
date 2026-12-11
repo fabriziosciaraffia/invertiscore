@@ -44,6 +44,7 @@ import { avisoDeCandidato } from "@/lib/guia/guia-servidor";
 import { reevaluarYGuardarFila } from "@/lib/avisos/fila-evaluada";
 import { mostradoDeGuia, mostradoDePantalla, mostradoDelCorreo } from "@/lib/guia/mostrado-servidor";
 import { devolverCobroPorCambio } from "@/lib/guia/cobro-mostrado-servidor";
+import { precioBajoRadio } from "@/lib/avisos/precio-bajo-radio";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Analizar este» (30-sep-2026): el informe de un aviso de la guía, sin wizard, con un crédito del
@@ -74,6 +75,9 @@ import { devolverCobroPorCambio } from "@/lib/guia/cobro-mostrado-servidor";
 // o la sonda de la pantalla con la misma combinación), la ruta responde normal (200) con `estado: "cambio"`, sin cobrar ni mandar a pagar; con
 // `aceptoCambio: true` sigue, cobra y el informe queda marcado (`origenAviso.cambioAvisado`). Si igual se crea distinto sin aviso, el
 // crédito vuelve solo (`origenAviso.cobroDevuelto`, `devuelto: true` en la respuesta). El precio negociado tiene su propia verificación.
+// EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026, decisión de Fabrizio; avisos/precio-bajo-radio.ts): un aviso con la marca de precio
+// bajo el radio (fuera del mapa) se deja analizar, pero antes de gastar el crédito la ruta responde normal (200) con
+// `estado: "precio-bajo"`; con `aceptoPrecioBajo: true` sigue y cobra. Invierte con Franco no avisa (la orden firmada cubre el análisis).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const maxDuration = 60;
@@ -85,7 +89,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "sin-sesion" }, { status: 401 });
 
-  const b = (await request.json().catch(() => ({}))) as { origenId?: string | null; avisoId?: string; piePct?: number; plazoAnios?: number; tasaPct?: unknown; semanal?: string; explorar?: boolean; respaldo?: boolean; precioNegociadoUF?: unknown; topeNegociar?: unknown; invierte?: boolean; origenInvierte?: string; aceptoCambio?: boolean };
+  const b = (await request.json().catch(() => ({}))) as { origenId?: string | null; avisoId?: string; piePct?: number; plazoAnios?: number; tasaPct?: unknown; semanal?: string; explorar?: boolean; respaldo?: boolean; precioNegociadoUF?: unknown; topeNegociar?: unknown; invierte?: boolean; origenInvierte?: string; aceptoCambio?: boolean; aceptoPrecioBajo?: boolean };
   // LA TASA ELEGIDA (30-oct-2026): la del pop-up (null = la de hoy); una que no es de la lista no se acepta.
   if (b.tasaPct != null && tasaElegidaDe(b.tasaPct) == null) return NextResponse.json({ error: "tasa" }, { status: 400 });
   const sinOrigen = typeof b.semanal === "string" && b.origenId == null;
@@ -372,6 +376,8 @@ export async function POST(request: Request) {
           },
           // LO MOSTRADO CONTRA HOY (23-nov-2026, cobro-mostrado.ts): el cotejo que el orquestador mira antes de cobrar.
           cotejo,
+          // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): con la marca, se avisa antes de cobrar (salvo que ya lo aceptó).
+          precioBajo: precioBajoRadio(aviso.precioUF, aviso.m2, aviso.venta) ? { acepto: b.aceptoPrecioBajo === true || modoInvierte } : null,
           // EL RESPALDO (23-nov-2026): el informe salió distinto a lo mostrado sin aviso → crédito nuevo `devolucion_cobro`, la marca
           // en el informe (la portada la dice) y la fila del admin.
           async devolverPorCambio(id: string, _d, marca: MarcaCambio) {
@@ -392,6 +398,8 @@ export async function POST(request: Request) {
     if (r.estado === "en-curso") return salir(NextResponse.json({ error: "en-curso" }, { status: 409 }));
     // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026): no se reclamó ni se cobró; el pop-up pregunta si lo analiza igual. Respuesta normal
     // (200) con su estado, no un error (Fabrizio: un 412 dejaba un error en la consola del navegador).
+    // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se reclamó ni se cobró; el pop-up avisa y la persona decide.
+    if (r.estado === "precio-bajo") return salir(NextResponse.json({ estado: "precio-bajo" }));
     if (r.estado === "cambio") return salir(NextResponse.json({ estado: "cambio", mostrado: { veredicto: r.mostrado.veredicto, score: r.mostrado.score }, ahora: { ...r.hoy, flujo: flujoHoy } }));
     // No salió y el crédito volvió (04-nov-2026): el pop-up dice que falló, sin cobro.
     if (r.estado === "fallo") {

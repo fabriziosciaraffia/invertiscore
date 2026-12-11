@@ -38,8 +38,13 @@ import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/per
 import { ctxTope, ctxZonas } from "./universo";
 import { revisarSugerencias } from "./sugerencias";
 import { CASOS_ZONAS, type CasoZonas, type EstadoZonas } from "./situaciones/zonas";
-import { CASOS_CODIGOS, CODIGOS_BANCO, CODIGOS_FUERA, CODIGO_SIN_PINES, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
-import type { CodigoResuelto } from "../../../src/lib/franco-conversa/base/codigos-charla";
+import { CASOS_CODIGOS, CODIGOS_BANCO, CODIGOS_FUERA, CODIGO_MARCADO, CODIGO_SIN_PINES, type CasoCodigos, type EstadoCodigos } from "./situaciones/codigos";
+import { codigoConMarca, type CodigoResuelto } from "../../../src/lib/franco-conversa/base/codigos-charla";
+import { AVISO_MARCADO, AVISO_SANO, CASOS_PRECIO_BAJO, SIT_PRECIO_BAJO } from "./situaciones/precio-bajo";
+import { precioBajoRadio, PRECIO_BAJO_RADIO_COPY } from "../../../src/lib/avisos/precio-bajo-radio";
+import { avisarPrecioBajo } from "../../../src/lib/guia/analizar-una-vez";
+import { aceptosDelPedido, INFORME_COPY, informeGenerando, informePrecioBajo } from "../../../src/lib/guia/informe-en-camino";
+import { guardadoDeFilas, lineaGuardado, tablaComparacion } from "../../../src/lib/explorar/guardados";
 import { metroCercano } from "../../../src/lib/explorar/lugar";
 import { accionIncumplida } from "../../../src/lib/explorar/accion-pantalla";
 import { METRO_STATIONS } from "../../../src/lib/metro-stations";
@@ -225,6 +230,9 @@ export function resolverBanco(ctx: Ctx, sin: readonly string[] = []): (nums: num
   return (nums) => nums.map((n): CodigoResuelto => {
     const a = CODIGOS_FUERA.absorbidos[n];
     if (a != null) return existe(n, a, n) ?? { pedido: n, tipo: "no_existe" };
+    // El aviso con la marca de precio bajo el radio: aviso_de_codigo lo da por publicado y la marca (con las cifras de la noche) lo
+    // pasa a no publicado, como el servidor (codigo-servidor.ts › resolverCodigos).
+    if (n === CODIGO_MARCADO.codigo) return codigoConMarca({ pedido: n, tipo: "existe", codigo: n, avisoId: CODIGO_MARCADO.avisoId, lugar: CODIGO_MARCADO.lugar, precioUF: CODIGO_MARCADO.precioUF, fusionadoDe: null }, CODIGO_MARCADO);
     if (n === CODIGO_SIN_PINES.codigo) return { pedido: n, tipo: "existe", codigo: n, avisoId: CODIGO_SIN_PINES.avisoId, lugar: CODIGO_SIN_PINES.lugar, precioUF: CODIGO_SIN_PINES.precioUF, fusionadoDe: null };
     const np = CODIGOS_FUERA.noPublicados[n];
     if (np) return { pedido: n, tipo: "no_publicado", codigo: n, lugar: np.lugar };
@@ -291,6 +299,52 @@ function correrVistaChat(ctx: Ctx): Resultado {
     a.forEach((v, i) => { if (v !== b[i]) fallas.push({ cat: "cifra_distinta", detalle: `«${k}» de la columna ${i + 1}: el chat dice ${v} y la vista ${b[i]}` }); });
   }
   return { caso: CASO_VISTA_CHAT, situacion: SIT_CODIGOS, corridas: [{ donde: "c", salida: s, fallas }], fallas: unicas(fallas), gravesSinLector: unicas(fallas.filter((f) => (GRAVES as readonly string[]).includes(f.cat))), pasa: !fallas.length };
+}
+
+// ── LOS AVISOS MAL PUBLICADOS: «ANALIZAR ESTE» Y LOS GUARDADOS (11-dic-2026; situaciones/precio-bajo.ts) ─────────────
+// No son turnos de la conversación: la salida que se guarda es la de un turno neutro con lo que la pantalla diría, para la página.
+function salidaPantalla(ctx: Ctx, texto: string): SalidaTurno {
+  const m = estadosCodigos(ctx).find((x) => x.clave === "m")!.e;
+  return { ...turno(m, { tipo: "dice", texto: "hola" }, ctx), via: "nada", burbujas: [texto] };
+}
+function resultadoPB(caso: Caso, ctx: Ctx, texto: string, fallas: Falla[]): Resultado {
+  const f = unicas(fallas);
+  return { caso, situacion: SIT_PRECIO_BAJO, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, texto), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
+}
+/** PB-01 (caso c): «Analizar este» de un aviso marcado avisa antes de gastar el crédito, con la frase de Fabrizio; aceptado, cobra. */
+function correrPrecioBajoAnalizar(ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const marca = precioBajoRadio(AVISO_MARCADO.precioUF, AVISO_MARCADO.m2, AVISO_MARCADO.venta);
+  if (!marca) fallas.push({ cat: "falta_lo_esperado", detalle: "el aviso del caso no lleva la marca (UF 900 por 45 m² con las ventas a UF 70 el m²)" });
+  if (precioBajoRadio(AVISO_SANO.precioUF, AVISO_SANO.m2, AVISO_SANO.venta)) fallas.push({ cat: "sobra", detalle: "un aviso sobre el corte (UF 1.950) lleva la marca" });
+  // Lo que la ruta le pasa al orquestador (guia/analizar › precioBajo) y lo que decide antes de cobrar.
+  const piezas = (acepto: boolean) => (marca ? { acepto } : null);
+  if (!avisarPrecioBajo({ cobrado: false, precioBajo: piezas(false) })) fallas.push({ cat: "falta_lo_esperado", detalle: "«Analizar este» cobra un aviso marcado sin avisar antes" });
+  if (avisarPrecioBajo({ cobrado: false, precioBajo: piezas(true) })) fallas.push({ cat: "sobra", detalle: "aceptado el aviso, vuelve a avisar en vez de analizar" });
+  if (avisarPrecioBajo({ cobrado: true, precioBajo: piezas(false) })) fallas.push({ cat: "sobra", detalle: "avisa con el crédito ya gastado en otra solicitud" });
+  if (avisarPrecioBajo({ cobrado: false, precioBajo: null })) fallas.push({ cat: "sobra", detalle: "avisa sin la marca" });
+  // El texto y el pedido de «Analizarlo igual»: el del precio no acepta un cambio de veredicto que venga después.
+  if (INFORME_COPY.precioBajo !== "El precio de este aviso es muy bajo para su zona. Puede estar mal publicado.") fallas.push({ cat: "falta_lo_esperado", detalle: `el aviso no dice la frase de Fabrizio («${INFORME_COPY.precioBajo}»)` });
+  const pedido = aceptosDelPedido(new Set(["precio-bajo"]));
+  if (pedido.aceptoPrecioBajo !== true || "aceptoCambio" in pedido) fallas.push({ cat: "sobra", detalle: "aceptar el aviso del precio no se pide como tal (o acepta también un cambio de veredicto)" });
+  if (informePrecioBajo(informeGenerando("La Moneda · F-70707", null)).paso !== "precio-bajo") fallas.push({ cat: "falta_lo_esperado", detalle: "el pop-up no pasa al aviso del precio" });
+  return resultadoPB(CASOS_PRECIO_BAJO[0], ctx, INFORME_COPY.precioBajo, fallas);
+}
+/** PB-02 (caso d): en los guardados, el aviso marcado dice «Precio por revisar» en vez del veredicto, en la fila y en la comparación. */
+function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const fila = (a: typeof AVISO_MARCADO | typeof AVISO_SANO) => guardadoDeFilas({ avisoId: "mk-1", comuna: "Santiago", m2: a.m2, tipologia: "1D1B", activo: true, informeId: null, resumen: null, evaluacion: { precioUF: a.precioUF, veredicto: a.veredicto, score: a.score, flujo: a.flujo, arriendo: a.arriendo, venta: a.venta } });
+  const marcado = fila(AVISO_MARCADO), sano = fila(AVISO_SANO);
+  const linea = lineaGuardado(marcado);
+  if (linea !== PRECIO_BAJO_RADIO_COPY.porRevisar) fallas.push({ cat: linea.includes("Comprar") ? "sobra" : "falta_lo_esperado", detalle: `la fila del guardado marcado dice «${linea}», no «Precio por revisar»` });
+  const tabla = tablaComparacion([marcado, sano], ctx.uf);
+  const v = tabla.find((f) => f.dato === "Veredicto")?.valores ?? [];
+  if (v[0] !== PRECIO_BAJO_RADIO_COPY.porRevisar) fallas.push({ cat: "sobra", detalle: `la comparación de los guardados le da «${v[0] ?? "—"}» al marcado` });
+  const fl = tabla.find((f) => f.dato === "Flujo mensual")?.valores ?? [];
+  if (fl[0] !== "—") fallas.push({ cat: "sobra", detalle: `la comparación le da un flujo al marcado (${fl[0]}), sacado del precio mal publicado` });
+  // Piso de cobertura: el que no lleva la marca sigue con su veredicto (una regla que borre todos los veredictos también «pasaría»).
+  if (!/^Comprar · 85/.test(lineaGuardado(sano)) || !/^Comprar · 85/.test(v[1] ?? "")) fallas.push({ cat: "falta_lo_esperado", detalle: `el guardado sin la marca perdió su veredicto («${lineaGuardado(sano)}»)` });
+  return resultadoPB(CASOS_PRECIO_BAJO[1], ctx, linea, fallas);
 }
 
 // ── EL MAPA CON UN PERFIL QUE DEJA FUERA DEPTOS (tanda 6) ───────────────────
@@ -628,7 +682,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoGuardados(ctxTope()), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

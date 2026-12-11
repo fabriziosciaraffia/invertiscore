@@ -322,6 +322,7 @@ export async function POST(request: Request) {
     // «cambio» no ocurre en renta corta: lo mostrado siempre es Comprar y el «no da» (antes del cobro) corta primero cuando la medición
     // fina no da Comprar; el cotejo de las piezas queda para el respaldo (guia/cobro-mostrado.ts).
     if (r.estado === "cambio") return salir(NextResponse.json({ error: "interno" }, { status: 500 }));
+    if (r.estado === "precio-bajo") return salir(NextResponse.json({ error: "interno" }, { status: 500 }));
     return salir(NextResponse.json({ id: r.id, estado: r.estado, devuelto: r.estado === "creado" && r.devuelto === true }));
   } catch (e) {
     captureApiError(e, { ruta: RUTA, operacion: "analizar-aviso-str", userId: user.id, extra: { avisoId } });

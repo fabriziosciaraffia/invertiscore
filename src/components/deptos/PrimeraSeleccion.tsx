@@ -32,7 +32,7 @@ import { lineaDepto } from "@/lib/guia/linea-depto";
 import { botonOcupado, claveActual, iniciarCarga } from "@/lib/carga-global";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { comprasDeExplorar, comprasDelDepto, lineaTicketConSaldo, nombreDelDepto, ticketConSaldoDelDepto } from "@/lib/guia/compra-desde-depto";
-import { alCerrarQueda, informeCambio, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
+import { alCerrarQueda, aceptosDelPedido, informeCambio, informePrecioBajo, type AvisoAntesDeCobrar, informeFallo, informeGenerando, informeListo, type MotivoFallo, type PasoInforme } from "@/lib/guia/informe-en-camino";
 import { InformeListoAviso } from "@/components/guia/InformeEnCamino";
 import { cuandoVenceCorto } from "@/lib/lo-que-sigue/oferta-pack";
 import { recalcularAviso } from "@/lib/explorar/recalcular-cliente";
@@ -135,7 +135,11 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
   }
 
   // `eleccion` (23-oct-2026, mockup D2): el pie y el plazo que cambió en el pop-up, y si quedan como su perfil.
+  // Los avisos antes de cobrar que ya aceptó (11-dic-2026): el del precio muy bajo para su zona y el del cambio se acumulan.
+  const aceptados = useRef<Set<AvisoAntesDeCobrar>>(new Set());
+  const avisoVisto = useRef<AvisoAntesDeCobrar | null>(null);
   async function analizar(it: PrimerDepto, eleccion?: EleccionAnalizar, aceptoCambio = false) {
+    if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
     // Con su fila del día, por el token; sin ella, como respaldo (28-oct-2026, comoAnalizarPrimero).
     const como = datos ? comoAnalizarPrimero(datos, it) : null;
     if (!datos?.combinacion || !como || generando) return;
@@ -162,8 +166,8 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(como === "seleccion"
-            ? { origenId: datos.origenId, avisoId: it.avisoId, piePct: combo.piePct, plazoAnios: combo.plazoAnios, tasaPct: combo.tasaPct ?? null, semanal: datos.token, ...(aceptoCambio ? { aceptoCambio: true } : {}) }
-            : { origenId: null, avisoId: it.avisoId, piePct: combo.piePct, plazoAnios: combo.plazoAnios, tasaPct: combo.tasaPct ?? null, respaldo: true, ...(aceptoCambio ? { aceptoCambio: true } : {}) }),
+            ? { origenId: datos.origenId, avisoId: it.avisoId, piePct: combo.piePct, plazoAnios: combo.plazoAnios, tasaPct: combo.tasaPct ?? null, semanal: datos.token, ...aceptosDelPedido(aceptados.current) }
+            : { origenId: null, avisoId: it.avisoId, piePct: combo.piePct, plazoAnios: combo.plazoAnios, tasaPct: combo.tasaPct ?? null, respaldo: true, ...aceptosDelPedido(aceptados.current) }),
         });
         if (res.status === 409) {
           if (intento === 7) { fallar("error"); break; }
@@ -181,7 +185,9 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
           return;
         }
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró; el pop-up pregunta si lo analiza igual.
-        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null })); break; }
+        // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró; el pop-up avisa y la persona decide.
+        if (res.ok && d.estado === "precio-bajo") { avisoVisto.current = "precio-bajo"; setConfirmar({ it, sin: false }); setInforme(informePrecioBajo(paso0)); break; }
+        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null })); break; }
         // Se dio de baja recién, o la cola ya rearmó la selección sin este: el pop-up lo dice y, al cerrarlo, se relee la lista.
         if (res.status === 410 && d.error === "despublicado") { fallar("despublicado"); break; }
         if (d.error === "combinacion") { fallar("fuera"); break; }

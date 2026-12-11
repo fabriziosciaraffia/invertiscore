@@ -50,7 +50,7 @@ export function GuardadosCasa({ inicial, uf }: { inicial: DeptoGuardado[]; uf: n
                 <span className="ca-guardado-acciones">
                   {d.informeId
                     ? <EnlaceCarga href={`/analisis/${d.informeId}`}>{C.verInforme}</EnlaceCarga>
-                    : d.activo ? <EnlaceCarga href={hrefEnMapa(d.avisoId)} data-casa="guardado-mapa">{C.verEnMapa}</EnlaceCarga> : null}
+                    : d.activo && !d.porRevisar ? <EnlaceCarga href={hrefEnMapa(d.avisoId)} data-casa="guardado-mapa">{C.verEnMapa}</EnlaceCarga> : null}
                   <button type="button" className="ca-guardado-quitar" onClick={() => void quitar(d.avisoId)}>{C.quitar}</button>
                 </span>
               </div>

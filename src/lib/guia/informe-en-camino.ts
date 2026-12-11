@@ -22,6 +22,7 @@
 // pagar); y si igual se creó distinto sin aviso, el crédito volvió solo y el paso «distinto» dice «No te cobramos este análisis…».
 // Lo decide el servidor (`devuelto` en la respuesta), no la comparación del navegador.
 import { COBRO_MOSTRADO_COPY } from "./cobro-mostrado";
+import { PRECIO_BAJO_RADIO_COPY } from "@/lib/avisos/precio-bajo-radio";
 
 /** Desde «Analizar», cuánto hasta que aparece «Abrir informe» (con el informe listo). */
 export const ABRIR_INFORME_TRAS_MS = 10_000;
@@ -43,6 +44,9 @@ export type PasoInforme =
   /** Antes de cobrar, el veredicto de hoy es otro que el mostrado: no se cobró. `pagado`: la vuelta del pago (el crédito comprado
    *  queda en la cuenta). */
   | (Base & { paso: "cambio"; ahora: VeredictoVisto; pagado: boolean })
+  /** Antes de cobrar, el aviso tiene un precio muy bajo para su zona (11-dic-2026, avisos/precio-bajo-radio.ts): no se cobró; la
+   *  persona decide si lo analiza igual. */
+  | (Base & { paso: "precio-bajo" })
   | (Base & { paso: "fallo"; motivo: MotivoFallo });
 /** Dónde se analizó, para decir de dónde se saca el que se dio de baja: el mapa de Explorar, la selección (el dashboard, «Estás
  *  dentro», el semanal y la vuelta del pago de un depto) o la lista de la guía. */
@@ -84,6 +88,8 @@ export const INFORME_COPY = {
   /** Antes de cobrar (23-nov-2026): «Este depto cambió desde que te lo mostramos: ahora sale Ajustar. ¿Quieres analizarlo igual?» */
   cambio: (ahora: VeredictoVisto) => COBRO_MOSTRADO_COPY.cambio(ahora.veredicto),
   cambioPagado: COBRO_MOSTRADO_COPY.pagadoQueda,
+  /** Antes de cobrar (11-dic-2026, decisión de Fabrizio): el aviso con la marca de precio bajo el radio. */
+  precioBajo: PRECIO_BAJO_RADIO_COPY.avisoAnalizar,
   analizarIgual: COBRO_MOSTRADO_COPY.analizarIgual,
   usarAca: COBRO_MOSTRADO_COPY.usarAca,
   volver: COBRO_MOSTRADO_COPY.volver,
@@ -112,6 +118,19 @@ export function informeListo(p: PasoInforme, r: { id: string; ruta: string; vere
 /** Antes de cobrar, cambió el veredicto (`estado: "cambio"`, respuesta normal): no se cobró; la persona decide si lo analiza igual. */
 export function informeCambio(p: PasoInforme, ahora: VeredictoVisto, pagado = false): PasoInforme {
   return { paso: "cambio", depto: p.depto, t0: p.t0, esperado: p.esperado, ahora, pagado };
+}
+
+/** Antes de cobrar, el aviso tiene un precio muy bajo para su zona (`estado: "precio-bajo"`, respuesta normal): no se cobró; la
+ *  persona decide si lo analiza igual (`aceptoPrecioBajo`). */
+export function informePrecioBajo(p: PasoInforme): PasoInforme {
+  return { paso: "precio-bajo", depto: p.depto, t0: p.t0, esperado: p.esperado };
+}
+
+/** Lo que la persona ya aceptó analizar igual, para mandarlo en el cuerpo del pedido. Los dos avisos se acumulan: aceptar el del
+ *  precio no acepta un cambio de veredicto que venga después, ni al revés. */
+export type AvisoAntesDeCobrar = "cambio" | "precio-bajo";
+export function aceptosDelPedido(aceptados: ReadonlySet<AvisoAntesDeCobrar>): { aceptoCambio?: true; aceptoPrecioBajo?: true } {
+  return { ...(aceptados.has("cambio") ? { aceptoCambio: true as const } : {}), ...(aceptados.has("precio-bajo") ? { aceptoPrecioBajo: true as const } : {}) };
 }
 
 /** El análisis no salió (no se cobró): con el motivo, para decirlo con palabras. */

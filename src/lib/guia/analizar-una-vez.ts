@@ -41,6 +41,9 @@ export interface PiezasAnalizar {
   /** LO MOSTRADO CONTRA HOY (23-nov-2026, cobro-mostrado.ts): lo que la persona vio, reconstruido en el servidor, el veredicto de
    *  hoy con el mismo cuerpo que se va a crear, y si ya dijo que sigue tras el aviso. Sin cotejo, nada cambia. */
   cotejo?: { mostrado: Mostrado | null; hoy: VeredictoHoy | null; aceptoCambio: boolean } | null;
+  /** EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026, decisión de Fabrizio; avisos/precio-bajo-radio.ts): el aviso lleva la marca de
+   *  precio bajo el radio. Antes de gastar el crédito se avisa; `acepto`: la persona ya dijo que lo analiza igual. Sin marca, null. */
+  precioBajo?: { acepto: boolean } | null;
   /** EL RESPALDO: el informe salió distinto a lo mostrado sin aviso. Devuelve el crédito (`devolucion_cobro`), marca el informe y
    *  deja la fila del admin. true si lo devolvió. */
   devolverPorCambio?(id: string, d: Devolucion, marca: MarcaCambio): Promise<boolean>;
@@ -50,6 +53,8 @@ export type ResultadoAnalizar =
   | { estado: "creado" | "ya-creado"; id: string; devuelto?: boolean }
   /** Antes de cobrar, el veredicto de hoy es otro que el mostrado: no se reclamó ni se cobró (cobro-mostrado.ts). */
   | { estado: "cambio"; mostrado: Mostrado; hoy: VeredictoHoy }
+  /** Antes de cobrar, el aviso tiene un precio muy bajo para su zona (puede estar mal publicado): no se reclamó ni se cobró. */
+  | { estado: "precio-bajo" }
   | { estado: "en-curso" }
   | { estado: "sin-cobro"; status: number; error: string }
   /** La creación falló: el crédito volvió y la fila quedó suelta. `error` va a Sentry. */
@@ -73,6 +78,12 @@ export async function analizarAvisoDeGuia(p: {
   return analizarUnaVez(prep.piezas);
 }
 
+/** EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): ¿se avisa antes de cobrar? Solo con la marca, sin que la persona lo haya aceptado y
+ *  sin un cobro ya hecho en otra solicitud (ese ya se gastó). Pura: la usan el orquestador y el banco. */
+export function avisarPrecioBajo(p: { cobrado: boolean; precioBajo?: { acepto: boolean } | null }): boolean {
+  return !p.cobrado && !!p.precioBajo && !p.precioBajo.acepto;
+}
+
 export async function analizarUnaVez(p: PiezasAnalizar): Promise<ResultadoAnalizar> {
   const r = await p.reclamar();
   let cobrado = false;
@@ -86,6 +97,12 @@ export async function analizarUnaVez(p: PiezasAnalizar): Promise<ResultadoAnaliz
     mode = r.chargeMode;
     // Cobrado en otra solicitud: de ese cobro solo quedó el modo.
     if (cobrado) devolucion = devolucionDesdeModo(mode);
+  }
+  // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): antes de gastar el crédito, el aviso marcado se avisa y la persona decide. Un
+  // informe ya creado se abre sin aviso (arriba), y una fila ya cobrada en otra solicitud no se frena (ya se gastó).
+  if (avisarPrecioBajo({ cobrado, precioBajo: p.precioBajo })) {
+    await p.soltar();
+    return { estado: "precio-bajo" };
   }
   // ANTES DE COBRAR (23-nov-2026): si lo mostrado vigente tiene otro veredicto que el de hoy y la persona no dijo que sigue, se
   // suelta la fila y se avisa. Sin cobrar y sin mandar a pagar: «sin-creditos» recién lo dice `cobrar`. Una fila ya cobrada en otra
