@@ -43,7 +43,8 @@ export async function resolverCodigos(admin: SupabaseClient, nums: readonly numb
     const avisoId = r.aviso_id;
     const [{ data: sp }, { data: ae }] = avisoId
       ? await Promise.all([
-          admin.from("scraped_properties").select("lat, lng, comuna").eq("id", avisoId).maybeSingle(),
+          // Una fila por su id: va con orden y tope explícitos (tier LECTURA-PAGINADA).
+          admin.from("scraped_properties").select("lat, lng, comuna").eq("id", avisoId).order("id").limit(1).maybeSingle(),
           admin.from("avisos_evaluados").select("precio_uf").eq("aviso_id", avisoId).maybeSingle(),
         ])
       : [{ data: null }, { data: null }];
