@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
 import { codigoConMarca, CODIGO_COPY } from "../../../src/lib/franco-conversa/base/codigos-charla";
+import { textoBurbujaFranco } from "../../../src/lib/explorar/codigo";
 import { PRECIO_BAJO_RADIO_COPY } from "../../../src/lib/avisos/precio-bajo-radio";
 
 const leer = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -45,6 +46,16 @@ export function runPrecioBajoBordes(F: (m: string) => void): void {
   const cod = fuente("src/lib/explorar/codigo-servidor.ts");
   if (!cod.includes("return codigoConMarca({ pedido, tipo: \"existe\"")) F("b · resolverCodigos no aplica la marca al código publicado");
   if (!cod.includes(".select(\"lat, lng, comuna, superficie_m2\")") || !cod.includes(".select(\"precio_uf, venta\")")) F("b · resolverCodigos no lee los m² ni las ventas del radio");
+
+  // b · y el código de esas frases (y de cualquier respuesta de Franco) no se parte en su guion (12-dic-2026): las burbujas de las tres
+  // conversaciones lo dibujan con el guion que no se corta. El barrido sobre todas las respuestas del banco lo hace el banco.
+  if (/\bF-\d{5}/.test(textoBurbujaFranco("El F-10711 ya no está en el mapa. El F-11123 ya no está en el mapa.")) || textoBurbujaFranco("rinde 5 %") !== "rinde 5\u00a0%") F("b · textoBurbujaFranco deja el código con un guion que se corta (o suelta el %)");
+  const conv = fuente("src/app/explorar/asesoria/conversacion.tsx");
+  if (!conv.includes("const texto = textoBurbujaFranco(x.m.texto);")) F("b · el chat del mapa dibuja lo que dice Franco sin textoBurbujaFranco");
+  const ase = fuente("src/app/explorar/asesoria/asesoria.tsx");
+  if (!ase.includes('<span className="as-burbuja-t">{textoBurbujaFranco(burbuja)}</span>')) F("b · la frase junto al círculo de Franco se dibuja sin textoBurbujaFranco");
+  if (!ase.includes("const sinCortePct = (t: string) => sinCortarCodigo(t)")) F("b · lo que Franco escribe en la asesoría no pasa por sinCortarCodigo");
+  if ((fuente("src/components/franco/BarraDepto.tsx").match(/textoHasta\(sinCortarCodigo\(m\.m\.texto\)/g) ?? []).length < 3) F("b · la barra del depto dibuja alguna respuesta de Franco sin sinCortarCodigo");
 
   // c · «Analizar este».
   const auv = fuente("src/lib/guia/analizar-una-vez.ts");

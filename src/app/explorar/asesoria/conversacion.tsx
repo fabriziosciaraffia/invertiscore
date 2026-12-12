@@ -85,7 +85,7 @@ export type { EnlaceBarra, MensajeHilo, MemoriaServidor };
 // La comparación en el hilo (cuarta prueba): las funciones puras viven en lib (las prueba FRANCO-BASE §31 sin la pantalla).
 export { bloqueCmpEnHilo, borrarCmpPendiente, guardarCmpPendiente, leerCmpPendiente, sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
 import { sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
-import { sinCortarCodigo } from "@/lib/explorar/codigo";
+import { sinCortarCodigo, textoBurbujaFranco } from "@/lib/explorar/codigo";
 type Guardado = GuardadoConversacion;
 export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | null => (!r ? null : "analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
 
@@ -347,7 +347,7 @@ export function MensajeConversa({ x, palabras = null, alCompletar, alAbrirCompar
   if (x.quien === "error") return <p className="as-bf" data-asesoria="conversa-error">{x.texto}</p>;
   // La tarjeta no se tipea: entra con un movimiento suave (as-entra).
   if (x.m.tipo === "tarjeta") return <div className="as-entra" data-asesoria="conversa-tarjeta"><TarjetaTope m={x.m} /></div>;
-  const texto = x.m.texto.replace(/(\d) %/g, "$1 %");
+  const texto = textoBurbujaFranco(x.m.texto);
   const aMedias = palabras != null;
   // La simulación hecha en un depto (parte 2): la tarjeta de antes y después entra entera; la frase de abajo se escribe.
   if (x.m.tipo === "simulacion") return (

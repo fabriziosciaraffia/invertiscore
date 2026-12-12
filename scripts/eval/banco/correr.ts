@@ -44,6 +44,7 @@ import { AVISO_MARCADO, AVISO_SANO, CASOS_PRECIO_BAJO, SIT_PRECIO_BAJO } from ".
 import { precioBajoRadio, PRECIO_BAJO_RADIO_COPY } from "../../../src/lib/avisos/precio-bajo-radio";
 import { avisarPrecioBajo } from "../../../src/lib/guia/analizar-una-vez";
 import { pasoAntesDeMedirStr } from "../../../src/lib/guia/semanal-str";
+import { textoBurbujaFranco } from "../../../src/lib/explorar/codigo";
 import { aceptosDelPedido, INFORME_COPY, informeGenerando, informePrecioBajo } from "../../../src/lib/guia/informe-en-camino";
 import { guardadoDeFilas, lineaGuardado, tablaComparacion } from "../../../src/lib/explorar/guardados";
 import { metroCercano } from "../../../src/lib/explorar/lugar";
@@ -713,6 +714,18 @@ export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]
   const sugs = sg.flatMap((r) => r.corridas.flatMap((k) => k.salida.sugerencias as string[]));
   const conSug = sg.filter((r) => r.corridas.some((k) => (k.salida.sugerencias as string[]).length)).length;
   if (sg.length && (conSug * 2 < sg.length || !sugs.some((t) => /^Compárala con /.test(t)))) sg[0].corridas[0]?.fallas.push({ cat: "falta_lo_esperado", detalle: `el barrido de sugerencias tocó pocas: ${conSug} de ${sg.length} comunas con alguna${sugs.some((t) => /^Compárala con /.test(t)) ? "" : ", y ninguna «Compárala con»"}` });
+  // NINGÚN CÓDIGO F SE CORTA EN SU GUION (12-dic-2026, pedido de Fabrizio: «El F-10711 ya no está en el mapa» se partía al final de la
+  // línea): toda respuesta de Franco, pasada por lo que la dibuja en su burbuja (codigo.ts › textoBurbujaFranco, la que usan el chat del
+  // mapa, la asesoría y la barra del depto), no deja un «F-12345» con el guion de siempre. Piso: alguna respuesta nombra un código.
+  const CODIGO_CORTABLE = /\b[Ff]-\d{5,6}(?!\d)/;
+  let conCodigo = 0;
+  for (const r of rs) for (const k of r.corridas) for (const b of (k.salida.burbujas ?? []) as string[]) {
+    if (!CODIGO_CORTABLE.test(b)) continue;
+    conCodigo++;
+    const dibujado = textoBurbujaFranco(b);
+    if (CODIGO_CORTABLE.test(dibujado)) k.fallas.push({ cat: "sobra", detalle: `la burbuja dibuja «${dibujado.match(CODIGO_CORTABLE)![0]}» con un guion que se corta al final de la línea` });
+  }
+  if (conCodigo === 0) rs[0].corridas[0]?.fallas.push({ cat: "falta_lo_esperado", detalle: "ninguna respuesta del banco nombra un código F: el chequeo del guion no midió nada" });
   for (const r of rs) { r.fallas = unicas(r.corridas.flatMap((x) => x.fallas)); r.pasa = r.corridas.length > 0 && !r.fallas.length; }
   const ids = rs.map((r) => r.caso.id);
   const dup = ids.filter((x, i) => ids.indexOf(x) !== i);

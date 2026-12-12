@@ -13,7 +13,7 @@
 //   · En el computador: un panel de 400 px de alto fijo, sin «Ver el mapa»; los 3 mejores dentro del panel.
 // Todo con `ph-no-capture` y eventos sin montos (eventos.ts).
 // ─────────────────────────────────────────────────────────────────────────────
-import { sinCortarCodigo } from "@/lib/explorar/codigo";
+import { sinCortarCodigo, textoBurbujaFranco } from "@/lib/explorar/codigo";
 import { hrefVuelta, OPC_VOLVER_DEPTO } from "@/lib/franco-conversa/depto/vuelta";
 import "./asesoria.css";
 import { borrarAbrio, borrarFirmo, leerAbrio, leerFirmo } from "./abrio";
@@ -1051,7 +1051,7 @@ export function Asesoria(p: {
   );
   const burbujaEl = !p.tapado && burbuja && (
     <button type="button" className="as-raiz as-burbuja ph-no-capture" onClick={abrirCirculo} data-asesoria="burbuja" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-      <span className="as-burbuja-t">{burbuja}</span>
+      <span className="as-burbuja-t">{textoBurbujaFranco(burbuja)}</span>
     </button>
   );
   if (visible === "nada" || visible === "chica" || !e) {

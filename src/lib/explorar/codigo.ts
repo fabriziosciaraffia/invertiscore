@@ -44,6 +44,13 @@ export function sinCortarCodigo(t: string): string {
   return t.replace(/\b([Ff])-(\d{5,6})(?!\d)/g, "$1\u2011$2");
 }
 
+/** Lo que Franco dice, tal como se dibuja en su burbuja (12-dic-2026, pedido de Fabrizio): el código con el guion que no se corta
+ *  (sinCortarCodigo) y el «%» pegado a su número. La usan las tres conversaciones (el chat del mapa, la asesoría y la barra del depto);
+ *  el banco revisa con ella que ninguna respuesta deje un código que se parta. Solo en la pantalla: lo guardado sigue con el guion de siempre. */
+export function textoBurbujaFranco(t: string): string {
+  return sinCortarCodigo(t).replace(/(\d) %/g, "$1\u00a0%");
+}
+
 /** El nombre de una columna de comparación y su código por separado, sin el punto («Los Leones · F-70397» → «Los Leones» + «F-70397»).
  *  La cabecera de la vista y del chat los dibuja en renglones distintos (el identificador, 12-dic-2026). */
 export function partirNombre(nombre: string): { nombre: string; codigo: string | null } {
