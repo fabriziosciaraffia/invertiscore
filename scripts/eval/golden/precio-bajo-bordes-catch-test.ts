@@ -83,6 +83,11 @@ export function runPrecioBajoBordes(F: (m: string) => void): void {
   const iec = fuente("src/components/guia/InformeEnCamino.tsx");
   if ((iec.match(/\{INFORME_COPY\.precioBajo\}/g) ?? []).length < 2) F("c · el pop-up o la vuelta del pago no dicen el aviso del precio");
   if (!iec.includes("{(paso.paso === \"cambio\" || paso.paso === \"precio-bajo\") && (")) F("c · el aviso del precio no trae «Analizarlo igual»");
+  // El principal del aviso del precio, en tinta (12-dic-2026): en el pop-up, la variante .wz-cta-tinta; en la vuelta del pago, PLANO.principal.
+  if (!iec.includes("className={paso.paso === \"precio-bajo\" ? \"wz-cta wz-cta-modal wz-cta-tinta\" : \"wz-cta wz-cta-modal\"} onClick={igual}")) F("c · «Analizarlo igual» del aviso del precio no va en tinta en el pop-up");
+  if (!/\.wz-cta\.wz-cta-tinta:not\(:disabled\) \{ background: var\(--tx\); color: var\(--page\); \}/.test(leer("src/components/formulario-v4/wizard-v4.css"))) F("c · falta la regla que pone en tinta el principal del aviso del precio");
+  const vuelta = iec.slice(iec.indexOf("{paso.paso === \"precio-bajo\" && (\n        <>"));
+  if (!/^[^]*?<button type="button" className=\{PLANO\.principal\} onClick=\{igual\}/.test(vuelta.slice(0, 900)) || !/principal: "[^"]*bg-\[var\(--franco-text\)\]/.test(leer("src/components/plano/plano.ts"))) F("c · «Analizarlo igual» de la vuelta del pago no va en tinta");
 
   // d · los guardados.
   const gs = fuente("src/lib/explorar/guardados-servidor.ts");
