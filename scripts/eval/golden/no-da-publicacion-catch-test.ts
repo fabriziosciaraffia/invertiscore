@@ -128,7 +128,9 @@ export async function runNoDaPublicacionTier(): Promise<{ hard: number }> {
   if (!/const donde = await dondeDeAviso\(admin, avisoId, comunaAviso\)\.catch\(\(\) => null\);\s*return salir\(NextResponse\.json\(\{ estado: "no-da", alternativas: r\.alternativas, donde, porQue: porQueNoDa\(r\.zona, r\.fino\), saldo: saldoAlMedir/.test(ruta)
     || /\bpublicacion\b/.test(ruta.slice(ruta.indexOf('if (r.estado === "no-da")')))) F("4 · el «no-da» de la ruta no trae dónde queda, el porqué y el saldo (o trae el enlace)");
   const lista = codigo("src/app/semanal/semanal-lista.tsx");
-  if (!/body: JSON\.stringify\(\{ token, avisoId: it\.avisoId, \.\.\.\(igual \? \{ igual: true \} : \{\}\) \}\)/.test(lista)) F("4 · la lista no manda `igual` a la ruta de renta corta");
+  // Acta (12-dic-2026, el aviso del precio en renta corta): el pedido suma lo ya aceptado (aceptosDelPedido) después de `igual`; el
+  // chequeo exige las dos piezas en ese orden. Sigue rojo si `igual` se cae (M13).
+  if (!/body: JSON\.stringify\(\{ token, avisoId: it\.avisoId, \.\.\.\(igual \? \{ igual: true \} : \{\}\), \.\.\.aceptosDelPedido\(aceptados\.current\) \}\)/.test(lista)) F("4 · la lista no manda `igual` a la ruta de renta corta");
   const pop = atributosJsx(elementoJsx(lista, "PopupNoDa"));
   if (pop.get("donde") !== "popup.donde" || pop.get("porQue") !== "popup.porQue" || pop.has("publicacion")) F("4 · la lista no le da al pop-up dónde queda y el porqué que trajo la ruta (o le da un enlace)");
   const igual = pop.get("analizarIgual") ?? "";

@@ -582,7 +582,8 @@ export async function runFrancoCelular(): Promise<{ hard: number }> {
     // Acta v2.2 (punto 1): el texto pasa por sinCortePct dentro de escrito(), mientras se escribe y ya escrito.
     if (!/const sinCortePct = \(t: string\) => sinCortarCodigo\(t\)\.replace\(\/\(\\d\) %\/g, "\$1 %"\);/.test(ap) || !/const escrito = \(key: string, t: string\) => \(tipeando\?\.key === key \? <Tipeo texto=\{sinCortePct\(t\)\}[^;]*: sinCortePct\(t\)\);/.test(ap)) F("17.10 · el «%» se corta de su número en el chat");
     // El identificador (11-dic-2026): sinCortePct pasa además por sinCortarCodigo, y el guion de «F-48213» tampoco se corta en el chat.
-    if (!/import \{ sinCortarCodigo \} from "@\/lib\/explorar\/codigo";/.test(ap) || sinCortarCodigo("el de La Moneda (F-48213)") !== "el de La Moneda (F\u201148213)" || sinCortarCodigo("UF 48.213") !== "UF 48.213") F("17.10b · el código se puede partir en su guion en el chat");
+    // Acta (12-dic-2026): el mismo import trae además textoBurbujaFranco (la frase junto al círculo); se exige sinCortarCodigo en él.
+    if (!/import \{ sinCortarCodigo, textoBurbujaFranco \} from "@\/lib\/explorar\/codigo";/.test(ap) || sinCortarCodigo("el de La Moneda (F-48213)") !== "el de La Moneda (F\u201148213)" || sinCortarCodigo("UF 48.213") !== "UF 48.213") F("17.10b · el código se puede partir en su guion en el chat");
     // Y en la burbuja de la persona (revisión del paso 3 en el preview: «F-» y «74054» en dos renglones), también escrito en minúscula.
     const cvs = leer("src/app/explorar/asesoria/conversacion.tsx");
     if (!/data-asesoria="conversa-yo">\{sinCortarCodigo\(x\.texto\)\}/.test(cvs) || !/<p className="as-bu">\{sinCortarCodigo\(x\.texto\)\}<\/p>/.test(ap) || sinCortarCodigo("muéstrame el f-74054") !== "muéstrame el f\u201174054") F("17.10c · el código se parte en su guion en la burbuja de la persona");
