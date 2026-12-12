@@ -130,17 +130,17 @@ export async function runVentanaLecturaTier(): Promise<{ hard: number }> {
   // §6 la línea
   {
     const pag = sinComentarios(leer("src/app/explorar/page.tsx"));
-    if ((pag.match(/lineaVigente\(\),/g) ?? []).length !== 2) F("§6 /explorar no calcula la línea en sus dos caminos (con y sin cuenta)");
-    if ((pag.match(/sello: noche\?\.sello \?\? null, lectura \}/g) ?? []).length !== 2) F("§6 /explorar no le pasa la línea al mapa en los dos caminos");
+    if ((pag.match(/const lecturaEnCamino = lineaVigente\(\);/g) ?? []).length !== 2 || (pag.match(/const lectura = await lecturaEnCamino;/g) ?? []).length !== 2) F("§6 /explorar no calcula la línea en sus dos caminos (con y sin cuenta)");
+    if ((pag.match(/ lectura=\{lectura\}/g) ?? []).length !== 2) F("§6 /explorar no le pasa la línea al mapa en los dos caminos");
     const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
-    if (!/<Contador lectura=\{inicial\.lectura \?\? null\}/.test(cli)) F("§6 el mapa no le pasa la línea al contador");
+    if (!/lectura = null \}: \{/.test(cli) || !/<Contador conteo=\{conteo\}[^\n]* lectura=\{lectura\} \/>/.test(cli)) F("§6 el mapa no le pasa la línea al contador");
     const cont = sinComentarios(leer("src/app/explorar/contador.tsx"));
-    const iLinea = cont.indexOf('{lectura && <p className="ex-contador-lectura"');
+    const iLinea = cont.indexOf('{lectura && <p className="ex-lectura-avisos"');
     const iPlegada = cont.indexOf("{!plegada && (");
     if (iLinea < 0) F("§6 el contador no dibuja la línea");
     else if (iPlegada < 0 || iLinea > iPlegada) F("§6 la línea quedó dentro de lo que se esconde al plegar el contador");
     const dep = sinComentarios(leer("src/app/deptos/page.tsx"));
-    if (!/lineaVigente\(\)\]\)/.test(dep) || !/\{lectura && <p [^>]*data-deptos="lectura">\{lectura\}<\/p>\}/.test(dep)) F("§6 /deptos no dibuja la línea");
+    if (!/const lecturaEnCamino = lineaVigente\(\);\n\s*const portada = await portadaDeptos\([^\n]*\n\s*const lectura = await lecturaEnCamino;/.test(dep) || !/\{lectura && <p [^>]*data-deptos="lectura">\{lectura\}<\/p>\}/.test(dep)) F("§6 /deptos no dibuja la línea");
   }
 
   if (fallas.length) {

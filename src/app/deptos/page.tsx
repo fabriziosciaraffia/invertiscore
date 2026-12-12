@@ -48,7 +48,9 @@ export default async function DeptosPage({ searchParams }: { searchParams?: Reco
   // Lo que se ve al entrar, desde el servidor (17-oct-2026): la frase con las cifras de la noche y el número de la búsqueda
   // por defecto, así el número y el correo están desde el primer segundo.
   // Desde «Ver los deptos de [comuna]» de las páginas de comuna (20-oct-2026): la búsqueda arranca con esa comuna.
-  const [portada, lectura] = await Promise.all([portadaDeptos(comunaDeLaUrl(searchParams?.comuna)), lineaVigente()]);
+  const lecturaEnCamino = lineaVigente();
+  const portada = await portadaDeptos(comunaDeLaUrl(searchParams?.comuna));
+  const lectura = await lecturaEnCamino;
   return (
     <div className="min-h-screen bg-[var(--franco-bg)] text-[var(--franco-text)]">
       <PrecargaMaterialLiso />

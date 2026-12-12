@@ -739,5 +739,5 @@
 }
 
 /* La lectura atrasada (12-dic-2026, ventana-lectura.ts): una línea bajo el número, también con el contador plegado. */
-.ex-contador-lectura { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--franco-text-secondary); }
-.ex-contador:not([data-plegada="1"]) .ex-contador-lectura { margin-bottom: 8px; }
+.ex-lectura-avisos { margin: 2px 0 0; font-size: 12px; line-height: 1.4; color: var(--franco-text-secondary); }
+.ex-contador:not([data-plegada="1"]) .ex-lectura-avisos { margin-bottom: 8px; }
