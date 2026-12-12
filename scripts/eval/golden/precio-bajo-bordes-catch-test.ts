@@ -7,8 +7,11 @@
 //   c · «Analizar este» avisa antes de gastar el crédito (analizar-una-vez.ts › avisarPrecioBajo, ANTES de cobrar y DESPUÉS de abrir uno
 //       ya creado), la ruta le pasa la marca al orquestador y responde `estado: "precio-bajo"`, y las cinco pantallas que analizan lo
 //       muestran (informePrecioBajo) y piden «Analizarlo igual» con aceptosDelPedido (el del precio no acepta un cambio de veredicto);
+//       En renta corta (12-dic-2026, pedido de Fabrizio): el mismo aviso ANTES de medir y de cobrar (semanal-str.ts ›
+//       pasoAntesDeMedirStr), la ruta analizar-str le pasa la marca y responde lo mismo, y sus dos pantallas piden con lo aceptado;
+//       «Analizar igual» del «no da» conserva el aviso del precio ya aceptado.
 //   d · en los guardados, «Precio por revisar» en vez del veredicto: la lectura trae `venta` y la fila no ofrece «Ver en el mapa».
-// Que digan lo correcto con datos lo prueba el banco (ID-23, ID-24, PB-01 y PB-02); acá, que el código de la app use esas piezas.
+// Que digan lo correcto con datos lo prueba el banco (ID-23, ID-24, PB-01, PB-02 y PB-03); acá, que el código de la app use esas piezas.
 // Verificado en rojo por mutación (11-dic-2026): cada chequeo de abajo cae al revertir la línea que vigila.
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
@@ -27,6 +30,8 @@ export const PANTALLAS_ANALIZAR = [
   "src/app/semanal/semanal-lista.tsx",
   "src/app/payments/return/page.tsx",
 ] as const;
+/** Las dos que además analizan renta corta (/api/semanal/analizar-str), con su «no da» y su «Analizar igual». */
+export const PANTALLAS_STR: readonly string[] = ["src/app/explorar/explorar-cliente.tsx", "src/app/semanal/semanal-lista.tsx"];
 
 export function runPrecioBajoBordes(F: (m: string) => void): void {
   // b · el código F.
@@ -54,7 +59,26 @@ export function runPrecioBajoBordes(F: (m: string) => void): void {
     const s = fuente(p);
     if (!/d\.estado === "precio-bajo"\) \{ avisoVisto\.current = "precio-bajo";[^\n]*setInforme\(informePrecioBajo\(paso0\)\)/.test(s)) F(`c · ${p} no muestra el aviso del precio`);
     if (!s.includes("...aceptosDelPedido(aceptados.current)") || s.includes("aceptoCambio ? { aceptoCambio: true }")) F(`c · ${p} no pide «Analizarlo igual» con los avisos aceptados`);
-    if (!s.includes("if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);")) F(`c · ${p} no acumula lo que aceptó`);
+    const conStr = PANTALLAS_STR.includes(p);
+    const acumula = conStr
+      ? "if (!aceptoCambio && !igual) aceptados.current = new Set(); else if (aceptoCambio && avisoVisto.current) aceptados.current.add(avisoVisto.current);"
+      : "if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);";
+    if (!s.includes(acumula)) F(`c · ${p} no acumula lo que aceptó${conStr ? " (o «Analizar igual» de renta corta olvida el aviso del precio ya aceptado)" : ""}`);
+  }
+  // c · en renta corta (12-dic-2026): antes de medir y de cobrar, con el mismo aviso; las dos pantallas que analizan renta corta lo piden.
+  const sstr = fuente("src/lib/guia/semanal-str.ts");
+  if (!/return avisarPrecioBajo\(\{ cobrado: false, precioBajo: p\.precioBajo \}\) \? "precio-bajo" : "medir";/.test(sstr)) F("c · pasoAntesDeMedirStr no decide con avisarPrecioBajo");
+  const iPaso = sstr.indexOf("if (pasoAntesDeMedirStr({ precioBajo: p.precioBajo ? await p.precioBajo() : null }) === \"precio-bajo\") return { estado: \"precio-bajo\" };");
+  const iPrep = sstr.indexOf("const prep = await p.preparar();"), iYaStr = sstr.indexOf("if (ya) return { estado: \"ya-creado\", id: ya };");
+  if (iPaso < 0 || iPrep < 0 || iPaso > iPrep) F("c · en renta corta se mide (y se cobra) sin mirar antes la marca de precio bajo");
+  if (iYaStr < 0 || iPaso < iYaStr) F("c · en renta corta el aviso del precio frena abrir un informe ya creado");
+  const rstr = fuente("src/app/api/semanal/analizar-str/route.ts");
+  if (!rstr.includes("return precioBajoRadio(precio, m2, (ev?.venta ?? null) as { precioM2UF?: number | null; n?: number | null } | null) ? { acepto: b.aceptoPrecioBajo === true } : null;")) F("c · la ruta de renta corta no le pasa la marca al orquestador");
+  if (!rstr.includes("if (r.estado === \"precio-bajo\") return salir(NextResponse.json({ estado: \"precio-bajo\" }));")) F("c · la ruta de renta corta no responde el aviso del precio");
+  for (const p of PANTALLAS_STR) {
+    const s = fuente(p);
+    const iF = s.indexOf("\"/api/semanal/analizar-str\"");
+    if (iF < 0 || !s.slice(iF, iF + 600).includes("...aceptosDelPedido(aceptados.current)")) F(`c · ${p} no le pide a renta corta con los avisos aceptados`);
   }
   const iec = fuente("src/components/guia/InformeEnCamino.tsx");
   if ((iec.match(/\{INFORME_COPY\.precioBajo\}/g) ?? []).length < 2) F("c · el pop-up o la vuelta del pago no dicen el aviso del precio");

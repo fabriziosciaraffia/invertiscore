@@ -175,7 +175,8 @@ export function SemanalLista({
   const aceptados = useRef<Set<AvisoPrevio>>(new Set());
   const avisoVisto = useRef<AvisoPrevio | null>(null);
   async function analizar(it: ItemSemanal, recienPagado = false, eleccion?: EleccionAnalizar, igual = false, aceptoCambio = false) {
-    if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
+    // «Analizar igual» del «no da» de renta corta (`igual`) conserva lo ya aceptado: el aviso del precio no se repite tras medir.
+    if (!aceptoCambio && !igual) aceptados.current = new Set(); else if (aceptoCambio && avisoVisto.current) aceptados.current.add(avisoVisto.current);
     // Sin informe de origen (16-oct-2026, la puerta B) se analiza igual: la ruta valida la selección por el token.
     if (generando || !combinacion) return;
     const conCombo = eleccion?.combinacion ?? combinacion;
@@ -210,7 +211,7 @@ export function SemanalLista({
           ? await fetch("/api/semanal/analizar-str", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ token, avisoId: it.avisoId, ...(igual ? { igual: true } : {}) }),
+              body: JSON.stringify({ token, avisoId: it.avisoId, ...(igual ? { igual: true } : {}), ...aceptosDelPedido(aceptados.current) }),
               signal: control.signal,
             })
           : await fetch("/api/lo-que-sigue/guia/analizar", {

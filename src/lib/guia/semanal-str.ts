@@ -17,7 +17,7 @@
 //     (`comparaciones_zona_str`, con `cambio` = el veredicto cambió respecto del que vio) para revisarla en un mes.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { EstadoPublicacion } from "./publicacion";
-import { analizarUnaVez, type PiezasAnalizar, type ResultadoAnalizar } from "./analizar-una-vez";
+import { analizarUnaVez, avisarPrecioBajo, type PiezasAnalizar, type ResultadoAnalizar } from "./analizar-una-vez";
 import { TIEMPO_ANALISIS } from "@/lib/stats";
 
 /** La marca de un depto del bloque de renta corta: se estimó con la tarifa y la ocupación típicas de su zona. */
@@ -213,6 +213,13 @@ export interface MedicionPreparada {
   piezas: PiezasAnalizar;
 }
 
+/** EL PRECIO MUY BAJO PARA SU ZONA EN RENTA CORTA (12-dic-2026, pedido de Fabrizio; avisos/precio-bajo-radio.ts): «Analizar este» en un
+ *  aviso marcado avisa como en renta larga, con el mismo texto, y ANTES de medir —la medición fina se paga al proveedor— y de cobrar.
+ *  Aceptado, mide y sigue. Nada está cobrado todavía en este punto (se cobra después de medir), por eso `cobrado: false`. Pura. */
+export function pasoAntesDeMedirStr(p: { precioBajo?: { acepto: boolean } | null }): "precio-bajo" | "medir" {
+  return avisarPrecioBajo({ cobrado: false, precioBajo: p.precioBajo }) ? "precio-bajo" : "medir";
+}
+
 export type ResultadoAnalizarStr =
   | ResultadoAnalizar
   | { estado: "despublicado" }
@@ -235,6 +242,8 @@ export async function analizarStrDeSemanal(p: {
   yaCreado(): Promise<string | null>;
   chequear(): Promise<EstadoPublicacion>;
   alDespublicar(): Promise<void>;
+  /** La marca del precio bajo el radio de este aviso (null sin marca) y si la persona ya la aceptó. Se lee antes de medir. */
+  precioBajo?(): Promise<{ acepto: boolean } | null>;
   preparar(): Promise<{ ok: true; m: MedicionPreparada } | { ok: false; status: number; error: string }>;
   registrar(c: ComparacionStr): Promise<void>;
   alternativas(): Promise<string[]>;
@@ -245,6 +254,8 @@ export async function analizarStrDeSemanal(p: {
     await p.alDespublicar();
     return { estado: "despublicado" };
   }
+  // El precio muy bajo para su zona: antes de medir y de cobrar (pasoAntesDeMedirStr). Un informe ya creado se abre sin aviso (arriba).
+  if (pasoAntesDeMedirStr({ precioBajo: p.precioBajo ? await p.precioBajo() : null }) === "precio-bajo") return { estado: "precio-bajo" };
   const prep = await p.preparar();
   if (!prep.ok) return { estado: "sin-preparar", status: prep.status, error: prep.error };
   const { m } = prep;

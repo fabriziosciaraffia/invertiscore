@@ -43,6 +43,7 @@ import { codigoConMarca, type CodigoResuelto } from "../../../src/lib/franco-con
 import { AVISO_MARCADO, AVISO_SANO, CASOS_PRECIO_BAJO, SIT_PRECIO_BAJO } from "./situaciones/precio-bajo";
 import { precioBajoRadio, PRECIO_BAJO_RADIO_COPY } from "../../../src/lib/avisos/precio-bajo-radio";
 import { avisarPrecioBajo } from "../../../src/lib/guia/analizar-una-vez";
+import { pasoAntesDeMedirStr } from "../../../src/lib/guia/semanal-str";
 import { aceptosDelPedido, INFORME_COPY, informeGenerando, informePrecioBajo } from "../../../src/lib/guia/informe-en-camino";
 import { guardadoDeFilas, lineaGuardado, tablaComparacion } from "../../../src/lib/explorar/guardados";
 import { metroCercano } from "../../../src/lib/explorar/lugar";
@@ -330,6 +331,17 @@ function correrPrecioBajoAnalizar(ctx: Ctx): Resultado {
   if (informePrecioBajo(informeGenerando("La Moneda · F-70707", null)).paso !== "precio-bajo") fallas.push({ cat: "falta_lo_esperado", detalle: "el pop-up no pasa al aviso del precio" });
   return resultadoPB(CASOS_PRECIO_BAJO[0], ctx, INFORME_COPY.precioBajo, fallas);
 }
+/** PB-03 (caso c en renta corta, 12-dic-2026): «Analizar este» en renta corta avisa igual que en renta larga, y antes de medir (la
+ *  medición fina se paga al proveedor) y de cobrar; aceptado, mide y sigue; sin la marca, mide sin avisar. */
+function correrPrecioBajoAnalizarStr(ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const marca = precioBajoRadio(AVISO_MARCADO.precioUF, AVISO_MARCADO.m2, AVISO_MARCADO.venta);
+  const pieza = (acepto: boolean) => (marca ? { acepto } : null);
+  if (pasoAntesDeMedirStr({ precioBajo: pieza(false) }) !== "precio-bajo") fallas.push({ cat: "falta_lo_esperado", detalle: "«Analizar este» en renta corta mide y cobra un aviso marcado sin avisar antes" });
+  if (pasoAntesDeMedirStr({ precioBajo: pieza(true) }) !== "medir") fallas.push({ cat: "sobra", detalle: "en renta corta, aceptado el aviso, vuelve a avisar en vez de medir" });
+  if (pasoAntesDeMedirStr({ precioBajo: null }) !== "medir") fallas.push({ cat: "sobra", detalle: "en renta corta avisa sin la marca" });
+  return resultadoPB(CASOS_PRECIO_BAJO.find((c) => c.id === "PB-03")!, ctx, INFORME_COPY.precioBajo, fallas);
+}
 /** PB-02 (caso d): en los guardados, el aviso marcado dice «Precio por revisar» en vez del veredicto, en la fila y en la comparación. */
 function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
   const fallas: Falla[] = [];
@@ -347,7 +359,7 @@ function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
   if (rd[0] !== "—" || rd[1] === "—") fallas.push({ cat: "sobra", detalle: `la comparación le da un rinde al marcado (${rd[0]}), sacado del precio mal publicado, o se lo quita al sano (${rd[1]})` });
   // Piso de cobertura: el que no lleva la marca sigue con su veredicto (una regla que borre todos los veredictos también «pasaría»).
   if (!/^Comprar · 85/.test(lineaGuardado(sano)) || !/^Comprar · 85/.test(v[1] ?? "")) fallas.push({ cat: "falta_lo_esperado", detalle: `el guardado sin la marca perdió su veredicto («${lineaGuardado(sano)}»)` });
-  return resultadoPB(CASOS_PRECIO_BAJO[1], ctx, linea, fallas);
+  return resultadoPB(CASOS_PRECIO_BAJO.find((c) => c.id === "PB-02")!, ctx, linea, fallas);
 }
 
 // ── EL MAPA CON UN PERFIL QUE DEJA FUERA DEPTOS (tanda 6) ───────────────────
@@ -685,7 +697,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoGuardados(ctxTope()), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

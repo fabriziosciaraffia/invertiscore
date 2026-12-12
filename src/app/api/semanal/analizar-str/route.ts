@@ -38,6 +38,7 @@ import { eventoExplorarAnaliza } from "@/lib/explorar/servidor";
 import { devolverCobro } from "@/lib/access";
 import type { MarcaCambio } from "@/lib/guia/cobro-mostrado";
 import { devolverCobroPorCambio } from "@/lib/guia/cobro-mostrado-servidor";
+import { precioBajoRadio } from "@/lib/avisos/precio-bajo-radio";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Analizar este» en un depto de la selección de RENTA CORTA (14-oct-2026, decisión de Fabrizio). El bloque de renta
@@ -60,6 +61,8 @@ import { devolverCobroPorCambio } from "@/lib/guia/cobro-mostrado-servidor";
 // origen sintético con la tasa de mercado. Todo lo demás es igual: la ficha se relee, se mide fino, no se cobra si no da
 // (salvo «Analizar igual») y la comparación queda registrada sin selección. Sin parecidos: Explorar ya muestra los demás.
 // El informe dice «Desde Explorar» (`origenAviso.desde`) y deja «explorar_analiza».
+// EL PRECIO MUY BAJO PARA SU ZONA (12-dic-2026, pedido de Fabrizio): un aviso con la marca de precio bajo el radio responde «precio-bajo»
+// antes de medir y de cobrar, como renta larga; con `aceptoPrecioBajo: true` («Analizarlo igual» en ese aviso) sigue normal.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const maxDuration = 60;
@@ -74,7 +77,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "sin-sesion" }, { status: 401 });
 
-  const b = (await request.json().catch(() => ({}))) as { token?: string; avisoId?: string; igual?: unknown; explorar?: unknown; piePct?: unknown; plazoAnios?: unknown; tasaPct?: unknown };
+  const b = (await request.json().catch(() => ({}))) as { token?: string; avisoId?: string; igual?: unknown; explorar?: unknown; piePct?: unknown; plazoAnios?: unknown; tasaPct?: unknown; aceptoPrecioBajo?: unknown };
   // LA TASA ELEGIDA (30-oct-2026): la de Filtros, si viene de Explorar (null = la de hoy).
   if (b.tasaPct != null && tasaElegidaDe(b.tasaPct) == null) return NextResponse.json({ error: "tasa" }, { status: 400 });
   const desdeExplorar = b.explorar === true && b.token == null;
@@ -135,6 +138,14 @@ export async function POST(request: Request) {
       },
       async alDespublicar() {
         // La página lo marca como caído y trae el siguiente (seleccionViva).
+      },
+      async precioBajo() {
+        const [{ data: sp }, { data: ev }] = await Promise.all([
+          admin.from("scraped_properties").select("superficie_m2").eq("id", avisoId).order("id").limit(1),
+          admin.from("avisos_evaluados").select("precio_uf, venta").eq("aviso_id", avisoId).maybeSingle(),
+        ]);
+        const m2 = Number(sp?.[0]?.superficie_m2), precio = Number(ev?.precio_uf);
+        return precioBajoRadio(precio, m2, (ev?.venta ?? null) as { precioM2UF?: number | null; n?: number | null } | null) ? { acepto: b.aceptoPrecioBajo === true } : null;
       },
       async preparar() {
         // Sin análisis disponibles no se mide: la consulta al proveedor se pagaría para nada.
@@ -322,7 +333,7 @@ export async function POST(request: Request) {
     // «cambio» no ocurre en renta corta: lo mostrado siempre es Comprar y el «no da» (antes del cobro) corta primero cuando la medición
     // fina no da Comprar; el cotejo de las piezas queda para el respaldo (guia/cobro-mostrado.ts).
     if (r.estado === "cambio") return salir(NextResponse.json({ error: "interno" }, { status: 500 }));
-    if (r.estado === "precio-bajo") return salir(NextResponse.json({ error: "interno" }, { status: 500 }));
+    if (r.estado === "precio-bajo") return salir(NextResponse.json({ estado: "precio-bajo" }));
     return salir(NextResponse.json({ id: r.id, estado: r.estado, devuelto: r.estado === "creado" && r.devuelto === true }));
   } catch (e) {
     captureApiError(e, { ruta: RUTA, operacion: "analizar-aviso-str", userId: user.id, extra: { avisoId } });

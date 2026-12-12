@@ -914,7 +914,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const aceptados = useRef<Set<AvisoPrevio>>(new Set());
   const avisoVisto = useRef<AvisoPrevio | null>(null);
   async function analizar(it: PinMapa, eleccion?: EleccionAnalizar, igual = false, aceptoCambio = false) {
-    if (!aceptoCambio) aceptados.current = new Set(); else if (avisoVisto.current) aceptados.current.add(avisoVisto.current);
+    // «Analizar igual» del «no da» de renta corta (`igual`) conserva lo ya aceptado: el aviso del precio no se repite tras medir.
+    if (!aceptoCambio && !igual) aceptados.current = new Set(); else if (aceptoCambio && avisoVisto.current) aceptados.current.add(avisoVisto.current);
     if (generando) return;
     const combinacion = eleccion?.combinacion ?? { piePct: filtros.pie, plazoAnios: filtros.plazo, tasaPct: filtros.tasa };
     // La tasa (30-oct-2026): la del pop-up si la tocó; si no, la de Filtros. null = la de hoy.
