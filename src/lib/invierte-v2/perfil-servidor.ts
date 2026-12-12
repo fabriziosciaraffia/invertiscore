@@ -9,12 +9,12 @@
 //     orden, qué deptos le presentó Franco (se conserva seis años).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { TipoRenta } from "@/lib/tope/regla";
+import { desdeVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { findNearestStation } from "@/lib/metro-stations";
 import { fichasDe } from "./ficha-depto-servidor";
 import type { CifrasDepto } from "./cifras";
 import { capRatePct } from "@/lib/explorar/explorar";
-import { VENTANA_SEMANAL_DIAS } from "@/lib/guia/semanal";
 import { hastaCuanto, comunasPrecargadas, ayudaPie, type PedidoPerfil, type Tope, type Objetivo, type Preocupacion, type Donde } from "./perfil";
 import { casoDe, etiquetar, vsParecidos, type Caso, type Etiqueta, type OpcionDepto } from "./opciones";
 import { MAX_RECOMENDADOS, cuantasPedir, esNivel, nivelDelBloque, type NivelAlt } from "./alternativas";
@@ -180,7 +180,7 @@ async function cambioDelPerfil(admin: SupabaseClient, userId: string, previo: Pe
 // ── LAS OPCIONES ─────────────────────────────────────────────────────────────
 export interface FilaCandidato { id: string; comuna: string; lat: number | null; lng: number | null; superficie_m2: number | null; dormitorios: number | null; banos: number | null; condicion: string | null; precio_uf: number; arriendo: { monto?: number } | null; venta: { precioM2UF?: number; n?: number } | null; score_cron: number | null; flujo: number | null }
 
-const desde = () => new Date(Date.now() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+const desde = (admin: SupabaseClient) => desdeVigente(admin);
 
 export function aOpcion(f: FilaCandidato, topeUF: number, esEntrada: boolean, veredicto: string | null): OpcionDepto {
   const est = f.lat != null && f.lng != null ? findNearestStation(Number(f.lat), Number(f.lng), "active") : null;
@@ -193,7 +193,7 @@ export function aOpcion(f: FilaCandidato, topeUF: number, esEntrada: boolean, ve
 }
 
 async function candidatos(admin: SupabaseClient, comunas: string[], ufMax: number): Promise<FilaCandidato[]> {
-  const { data, error } = await admin.rpc("deptos_candidatos", { comunas, dorms: TODOS_DORMS, uf_min: 0, uf_max: ufMax, desde: desde(), pie: 20, max_filas: 40, plazo: 30 });
+  const { data, error } = await admin.rpc("deptos_candidatos", { comunas, dorms: TODOS_DORMS, uf_min: 0, uf_max: ufMax, desde: await desde(admin), pie: 20, max_filas: 40, plazo: 30 });
   if (error) throw new Error(`opciones: ${error.message}`);
   return ((data ?? []) as FilaCandidato[]).filter((f) => (f.condicion ?? "usado") === "usado");
 }

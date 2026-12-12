@@ -4,6 +4,7 @@
 // Sin consultas en vivo por aviso: todo sale de la evaluación de la noche, con el plazo por defecto (deptos/estandar.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import { randomBytes } from "node:crypto";
+import { desdeVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { comunasVecinas } from "@/lib/comunas-vecinas";
@@ -11,13 +12,13 @@ import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { PLAZO_DEPTOS } from "./estandar";
 import { tipologiaDe } from "@/lib/lo-que-sigue/perfil";
 import { condicionDe, type CondicionDepto } from "@/lib/guia/linea-depto";
-import { MEMORIA_SEMANAL_MS, VENTANA_SEMANAL_DIAS } from "@/lib/guia/semanal";
+import { MEMORIA_SEMANAL_MS } from "@/lib/guia/semanal";
 import { CLAVE_GOOGLE, ELECCIONES_POR_DEFECTO, PREFIJO_GOOGLE, RANGOS_UF, respuestaDeptos, TIPOLOGIAS_DEPTOS, tipoDeAlta, validarElecciones, type ConteoComuna, type EleccionesDeptos, type RangoUf, type RespuestaDeptos, type TipologiaDeptos, type Validacion } from "./respuesta";
 
 const RUTA = "lib/deptos";
 type Ok = Extract<Validacion, { ok: true }>;
 
-const desdeVentana = (ahora: Date) => new Date(ahora.getTime() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+const desdeVentana = (admin: SupabaseClient, ahora: Date) => desdeVigente(admin, ahora);
 
 /** La respuesta al instante: sus comunas y, por si da cero, las vecinas, leídas del conteo guardado (conteoDeptos). */
 export async function responderDeptos(admin: SupabaseClient, v: Ok, ahora: Date = new Date()): Promise<RespuestaDeptos> {
@@ -65,7 +66,7 @@ export function conteoGuardado(valor: string | null | undefined): PorComuna | nu
 
 /** La RPC, para estas comunas: las que no trae quedan en cero (así se sabe que se contaron). */
 async function contarEnVivo(admin: SupabaseClient, comunas: string[], dorms: number[], rango: { min: number | null; max: number }, ahora: Date): Promise<PorComuna> {
-  const { data, error } = await admin.rpc("deptos_conteo", { comunas, dorms, uf_min: rango.min ?? 0, uf_max: rango.max, desde: desdeVentana(ahora), plazo: PLAZO_DEPTOS });
+  const { data, error } = await admin.rpc("deptos_conteo", { comunas, dorms, uf_min: rango.min ?? 0, uf_max: rango.max, desde: await desdeVentana(admin, ahora), plazo: PLAZO_DEPTOS });
   if (error) throw new Error(`deptos_conteo: ${error.message}`);
   const out: PorComuna = Object.fromEntries(comunas.map((c) => [c, [0, 0, 0] as [number, number, number]]));
   for (const f of (data ?? []) as Array<{ comuna: string; total: number; comprar_20: number; comprar_30: number }>) {
@@ -138,7 +139,7 @@ export async function guardarConteosDeLaNoche(admin: SupabaseClient, ahora: Date
 export async function rangoConMasPublicados(admin: SupabaseClient, comuna: string, dorms: number[], ahora: Date = new Date()): Promise<string> {
   const conteos = await Promise.all(
     RANGOS_UF.map(async (r) => {
-      const { data, error } = await admin.rpc("deptos_conteo", { comunas: [comuna], dorms, uf_min: r.min ?? 0, uf_max: r.max, desde: desdeVentana(ahora), plazo: PLAZO_DEPTOS });
+      const { data, error } = await admin.rpc("deptos_conteo", { comunas: [comuna], dorms, uf_min: r.min ?? 0, uf_max: r.max, desde: await desdeVentana(admin, ahora), plazo: PLAZO_DEPTOS });
       reportarFalloQuery(error, { ruta: RUTA, operacion: "rango-de-la-comuna" });
       const total = ((data ?? []) as Array<{ total: number }>).reduce((s, f) => s + (Number(f.total) || 0), 0);
       return { id: r.id, total };
@@ -172,7 +173,7 @@ export const CLAVE_RESUMEN_NOCHE = "deptos_resumen_noche";
 
 export async function calcularResumenDeLaNoche(admin: SupabaseClient, ahora: Date = new Date()): Promise<ResumenNoche | null> {
   const { data, error } = await admin.rpc("deptos_conteo", {
-    comunas: [...COMUNAS_DISPONIBLES], dorms: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], uf_min: 0, uf_max: 1e9, desde: desdeVentana(ahora), plazo: PLAZO_DEPTOS,
+    comunas: [...COMUNAS_DISPONIBLES], dorms: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], uf_min: 0, uf_max: 1e9, desde: await desdeVentana(admin, ahora), plazo: PLAZO_DEPTOS,
   });
   reportarFalloQuery(error, { ruta: RUTA, operacion: "resumen-noche" });
   if (error || !data) return null;
@@ -253,7 +254,7 @@ export async function primerosDeptos(
   cuantos: number = MAX_PRIMEROS,
 ): Promise<PrimerDepto[]> {
   const { data, error } = await admin.rpc("deptos_candidatos", {
-    comunas: p.comunas, dorms: p.dorms, uf_min: p.ufMin, uf_max: p.ufMax, desde: desdeVentana(ahora), pie: p.pie >= 30 ? 30 : 20, max_filas: 40, plazo: p.plazo >= 30 ? 30 : 25,
+    comunas: p.comunas, dorms: p.dorms, uf_min: p.ufMin, uf_max: p.ufMax, desde: await desdeVentana(admin, ahora), pie: p.pie >= 30 ? 30 : 20, max_filas: 40, plazo: p.plazo >= 30 ? 30 : 25,
   });
   reportarFalloQuery(error, { ruta: RUTA, operacion: "primeros" });
   const filas = (data ?? []) as Array<{

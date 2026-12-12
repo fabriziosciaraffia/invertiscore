@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { lineaVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import { redirect } from "next/navigation";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { huellaDeCabeceras } from "@/lib/regalo-alta-servidor";
@@ -47,7 +48,7 @@ export default async function DeptosPage({ searchParams }: { searchParams?: Reco
   // Lo que se ve al entrar, desde el servidor (17-oct-2026): la frase con las cifras de la noche y el número de la búsqueda
   // por defecto, así el número y el correo están desde el primer segundo.
   // Desde «Ver los deptos de [comuna]» de las páginas de comuna (20-oct-2026): la búsqueda arranca con esa comuna.
-  const portada = await portadaDeptos(comunaDeLaUrl(searchParams?.comuna));
+  const [portada, lectura] = await Promise.all([portadaDeptos(comunaDeLaUrl(searchParams?.comuna)), lineaVigente()]);
   return (
     <div className="min-h-screen bg-[var(--franco-bg)] text-[var(--franco-text)]">
       <PrecargaMaterialLiso />
@@ -61,6 +62,8 @@ export default async function DeptosPage({ searchParams }: { searchParams?: Reco
             <EnlaceCarga href={hrefAnalizar("pricing")} className="font-semibold text-[var(--franco-text)] underline underline-offset-2">{DEPTOS_COPY.desdePlanes.enlace}</EnlaceCarga>
           </p>
         )}
+        {/* La lectura atrasada (12-dic-2026, ventana-lectura.ts): una línea, solo mientras la lectura lleve más de 48 horas sin escribir. */}
+        {lectura && <p className="mb-3 text-[13px] leading-[1.4] text-[var(--franco-text-secondary)]" style={{ fontFamily: "var(--font-ui), Inter, sans-serif" }} data-deptos="lectura">{lectura}</p>}
         <DeptosCliente sesion={sesion} portada={portada} />
       </main>
       {/* El pie de los informes (16-oct-2026): el wordmark y el aviso, sin enlaces que saquen de la página. */}

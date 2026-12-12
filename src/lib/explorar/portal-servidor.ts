@@ -15,9 +15,9 @@
 //     nada acá cobra.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { desdeVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
-import { VENTANA_SEMANAL_DIAS } from "@/lib/guia/semanal";
 import { candidatoDeFila, comunaDeAviso, type FilaRpc } from "@/lib/guia/semanal-candidatos";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { sondaDeCandidato } from "@/lib/avisos/estandar-deptos";
@@ -46,7 +46,7 @@ import {
 } from "./portal";
 
 const RUTA = "lib/explorar/portal";
-const desdeVentana = (ahora: Date) => new Date(ahora.getTime() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+const desdeVentana = (admin: SupabaseClient, ahora: Date) => desdeVigente(admin, ahora);
 /** Todos los dormitorios (la vista global no filtra por tipología en el servidor). */
 const TODOS_LOS_DORMS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -58,7 +58,7 @@ type FilaMapa = [string, string, number, number, number, number, number | null, 
  *  mismo número en la landing, /deptos y el contador del mapa (decisión 3). A 25 años, la función de antes. */
 export async function universoDeLaNoche(admin: SupabaseClient, pie: number, plazo: number, ahora: Date = new Date()): Promise<PinMapa[]> {
   if (plazo >= 30) return (await todosDeLaNoche(admin, pie, ahora)).pines;
-  const { data, error } = await admin.rpc("explorar_mapa", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: desdeVentana(ahora), pie: pie >= 30 ? 30 : 20, plazo: 25 });
+  const { data, error } = await admin.rpc("explorar_mapa", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: await desdeVentana(admin, ahora), pie: pie >= 30 ? 30 : 20, plazo: 25 });
   if (error) throw new Error(`explorar_mapa: ${error.message}`);
   const filas = (Array.isArray(data) ? data : []) as FilaMapa[];
   return filas.map(([id, comuna, lat, lng, m2, dormitorios, banos, precio, score, flujo, arriendo, condicion, alta]) => pinDeFila({ id, comuna, lat, lng, m2, dormitorios, banos, precio, score, flujo, arriendo, condicion, alta }));
@@ -84,7 +84,7 @@ export async function todosDeLaNoche(admin: SupabaseClient, pie: number, ahora: 
   const comunas = [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso);
   const p = pie >= 30 ? 30 : 20;
   const [r, conPuntaje] = await Promise.all([
-    admin.rpc("explorar_mapa_todos", { comunas, desde: desdeVentana(ahora), pie: p }),
+    admin.rpc("explorar_mapa_todos", { comunas, desde: await desdeVentana(admin, ahora), pie: p }),
     negociablesDeLaNoche(admin, p, ahora).catch(() => [] as PinNegociado[]),
   ]);
   if (r.error) throw new Error(`explorar_mapa_todos: ${r.error.message}`);
@@ -106,7 +106,7 @@ export async function todosDeLaNoche(admin: SupabaseClient, pie: number, ahora: 
 /** Todo Gran Santiago, los que dan Ajustar con ese pie (a 30 años) y llegan a Comprar con un descuento que la noche guardó
  *  (RPC explorar_negociar, hasta el tope de la noche). El tope elegido se aplica en el navegador. Un pedido. */
 export async function negociablesDeLaNoche(admin: SupabaseClient, pie: number, ahora: Date = new Date()): Promise<PinNegociado[]> {
-  const { data, error } = await admin.rpc("explorar_negociar", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: desdeVentana(ahora), pie: pie >= 30 ? 30 : 20 });
+  const { data, error } = await admin.rpc("explorar_negociar", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: await desdeVentana(admin, ahora), pie: pie >= 30 ? 30 : 20 });
   if (error) throw new Error(`explorar_negociar: ${error.message}`);
   return (Array.isArray(data) ? (data as unknown[][]) : []).map(negociadoDeFila);
 }
@@ -214,7 +214,7 @@ export async function universoYCapaCalculados(
   let cfgTramos: number | null = deps.cfg?.uf ?? null;
   const turnos = deps.turnos;
   const tU = Date.now();
-  const { data, error } = await admin.rpc("explorar_universo_liviano", { comunas: q.comunas.map(comunaDeAviso), dorms: TODOS_LOS_DORMS, uf_min: 0, uf_max: 1e9, desde: desdeVentana(ahora), clave });
+  const { data, error } = await admin.rpc("explorar_universo_liviano", { comunas: q.comunas.map(comunaDeAviso), dorms: TODOS_LOS_DORMS, uf_min: 0, uf_max: 1e9, desde: await desdeVentana(admin, ahora), clave });
   turnos?.notar(Date.now() - tU, error);
   if (error) throw new Error(`explorar_universo_liviano: ${error.message}`);
   const filas = (Array.isArray(data) ? data : []) as Array<FilaUniverso & { condicion?: string | null; alta?: number | null }>;

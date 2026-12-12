@@ -10,10 +10,11 @@
 // (explorarCerradoPara): sin saldo se explora todo.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { desdeVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { conTope } from "./turnos-recalculo";
 import { tipologiaDe } from "@/lib/lo-que-sigue/perfil";
-import { MEMORIA_SEMANAL_MS, VENTANA_SEMANAL_DIAS } from "@/lib/guia/semanal";
+import { MEMORIA_SEMANAL_MS } from "@/lib/guia/semanal";
 import { comunaDeAviso } from "@/lib/guia/semanal-candidatos";
 import { condicionDe } from "@/lib/guia/linea-depto";
 import { PAGINA_POSTGREST } from "@/lib/comuna-stats";
@@ -35,7 +36,7 @@ export const PAGINA_PINES = 1000;
 /** Un tope de cordura: ocho comunas con todo no llegan ni a la mitad. */
 const TOPE_PINES = 20000;
 
-const desdeVentana = (ahora: Date) => new Date(ahora.getTime() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+const desdeVentana = (admin: SupabaseClient, ahora: Date) => desdeVigente(admin, ahora);
 
 type FilaPin = {
   id: string; comuna: string; lat: number; lng: number; superficie_m2: number; dormitorios: number; banos: number | null;
@@ -43,8 +44,8 @@ type FilaPin = {
   pub_estado: string | null; pub_at: string | null;
 };
 
-function parametros(f: FiltrosExplorar, ahora: Date) {
-  return { comunas: f.comunas.map(comunaDeAviso), dorms: dormsDe(f.tipologias), uf_min: f.ufMin, uf_max: f.ufMax, desde: desdeVentana(ahora), pie: f.pie, plazo: f.plazo };
+async function parametros(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date) {
+  return { comunas: f.comunas.map(comunaDeAviso), dorms: dormsDe(f.tipologias), uf_min: f.ufMin, uf_max: f.ufMax, desde: await desdeVentana(admin, ahora), pie: f.pie, plazo: f.plazo };
 }
 
 /** Cuánto costó una lectura: cuántos avisos se calcularon en el momento y los milisegundos. Lo llena pinesExplorar. */
@@ -83,7 +84,7 @@ export async function avisosNoUsados(admin: SupabaseClient, ahora: Date): Promis
     const out = new Map<string, unknown>();
     for (let desde = 0; ; desde += PAGINA_POSTGREST) {
       const { data, error } = await admin.from("scraped_properties").select("id, condicion")
-        .eq("is_active", true).eq("type", "venta").gte("scraped_at", desdeVentana(ahora)).or("condicion.is.null,condicion.neq.usado")
+        .eq("is_active", true).eq("type", "venta").gte("scraped_at", await desdeVentana(admin, ahora)).or("condicion.is.null,condicion.neq.usado")
         .order("id").range(desde, desde + PAGINA_POSTGREST - 1);
       if (error) { reportarFalloQuery(error, { ruta: RUTA, operacion: "no-usados" }); return null; }
       for (const r of (data ?? []) as Array<{ id: string; condicion: unknown }>) out.set(r.id, r.condicion);
@@ -104,7 +105,7 @@ export function conCondicionDePines(pines: PinExplorar[], noUsados: ReadonlyMap<
 }
 
 async function pinesDeLaNoche(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date): Promise<PinExplorar[]> {
-  const params = parametros(f, ahora);
+  const params = await parametros(admin, f, ahora);
   const filas: FilaPin[] = [];
   for (let desde = 0; desde < TOPE_PINES; desde += PAGINA_PINES) {
     const { data, error } = await admin.rpc("explorar_pines", params).range(desde, desde + PAGINA_PINES - 1);
@@ -152,7 +153,7 @@ async function conCorte<T>(q: PromiseLike<T>, ms: number): Promise<T> {
 /** El universo de unos filtros (den lo que den), liviano, con lo guardado para esa combinación: UN solo pedido (la RPC
  *  devuelve un jsonb, no filas, así el tope de mil de PostgREST no corta; medido el 24-oct-2026: de a páginas, 2,5 s). */
 export async function universoExplorar(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date = new Date()): Promise<FilaUniverso[]> {
-  const params = { ...parametros(f, ahora), pie: undefined, plazo: undefined, clave: claveCombo(f) };
+  const params = { ...(await parametros(admin, f, ahora)), pie: undefined, plazo: undefined, clave: claveCombo(f) };
   const { data, error } = await admin.rpc("explorar_universo_liviano", params);
   if (error) throw new Error(`explorar_universo_liviano: ${error.message}`);
   return Array.isArray(data) ? (data as FilaUniverso[]) : [];
@@ -251,7 +252,7 @@ export async function pinesCalculados(admin: SupabaseClient, f: FiltrosExplorar,
 /** Cuántos convienen con una búsqueda (el botón del dashboard), con la combinación de la NOCHE más cercana: contar con
  *  otra obligaría a calcular toda la comuna al abrir el dashboard. 0 si falla. */
 export async function conteoExplorar(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date = new Date()): Promise<number> {
-  const { data, error } = await admin.rpc("explorar_conteo", parametros({ ...f, pie: pieDeLaNoche(f.pie), plazo: plazoDeLaNoche(f.plazo) }, ahora));
+  const { data, error } = await admin.rpc("explorar_conteo", await parametros(admin, { ...f, pie: pieDeLaNoche(f.pie), plazo: plazoDeLaNoche(f.plazo) }, ahora));
   reportarFalloQuery(error, { ruta: RUTA, operacion: "conteo" });
   return error ? 0 : Number(data) || 0;
 }

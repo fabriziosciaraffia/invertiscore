@@ -174,6 +174,8 @@ export interface InicialPortal {
   nNo?: number | null;
   /** El sello de la noche que contó estas cifras (03-nov-2026, portal-cache.ts › nocheExplorar); null si no se leyó la noche. */
   sello: string | null;
+  /** «Avisos actualizados al 8 de diciembre.» cuando la lectura lleva más de 48 horas sin escribir (ventana-lectura.ts); null si no. */
+  lectura?: string | null;
 }
 
 /** Un pedido de la noche o de la capa, con el sello de la noche que contó la página (la API lee esa misma). */
@@ -1361,7 +1363,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           {vista === "mapa" && !filtroAsesoria && !burbujaAsesoria && !hojaAsesoria && (
             // CON LA TARJETA DE UN DEPTO ABIERTA, EN EL TELÉFONO (26-nov-2026): el contador se pliega solo, sin tocar lo que eligió la persona;
             // al cerrarla vuelve como estaba. «Ver lista» no va mientras la tarjeta está abierta (abajo).
-            <Contador conteo={conteo} ocultar={filtros.ocultar} calculando={progreso == null && conteo == null ? enCalculo : null} alAlternar={alternarClase} plegarPorTarjeta={!!tarjeta && esTelefono} />
+            <Contador lectura={inicial.lectura ?? null} conteo={conteo} ocultar={filtros.ocultar} calculando={progreso == null && conteo == null ? enCalculo : null} alAlternar={alternarClase} plegarPorTarjeta={!!tarjeta && esTelefono} />
           )}
           {asesoria.habilitada && vista === "mapa" && (
             <Asesoria

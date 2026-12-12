@@ -21,7 +21,9 @@ import { PORTAL_COPY } from "@/lib/explorar/portal";
 export const CLAVE_CONTADOR_PLEGADO = "franco_contador_plegado";
 const MEDIA_TELEFONO = "(max-width: 767px)";
 
-export function Contador({ conteo, ocultar, calculando = null, alAlternar, plegarPorTarjeta = false }: {
+export function Contador({ conteo, ocultar, calculando = null, alAlternar, plegarPorTarjeta = false, lectura = null }: {
+  /** La línea de la lectura atrasada (ventana-lectura.ts): se ve también plegada. null: no hay nada que decir. */
+  lectura?: string | null;
   /** null mientras llega el universo. */
   conteo: ConteoClases | null;
   ocultar: readonly ClaseMapa[];
@@ -62,6 +64,7 @@ export function Contador({ conteo, ocultar, calculando = null, alAlternar, plega
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={plegada ? "M6 9l6 6 6-6" : "M6 15l6-6 6 6"} /></svg>
         </button>
       </div>
+      {lectura && <p className="ex-contador-lectura" data-explorar="contador-lectura">{lectura}</p>}
       {!plegada && (
         <>
           <div className="ex-proporcion" role="img" aria-label={conteo ? CLASES_MAPA.map((c) => textoChipClase(c, conteo[c])).join(", ") : PORTAL_COPY.calculando} data-explorar="contador-proporcion">
