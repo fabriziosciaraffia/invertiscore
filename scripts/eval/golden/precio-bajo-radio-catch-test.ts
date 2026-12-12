@@ -23,6 +23,10 @@
 //       al siguiente y no lo ocupe un precio mal escrito.
 //   7 · LA LISTA INTERNA NO SE ABRE: la vista avisos_precio_bajo_radio va con security_invoker, revoke a anon y authenticated, y el mismo
 //       predicado.
+//   8 · LAS ALTERNATIVAS DE INVIERTE CON FRANCO, CON LA MISMA REGLA (12-dic-2026; migración 20261215_alternativas_precio_bajo_radio,
+//       aplicada por Claude el 12-dic-2026): `invierte_alternativas` no filtra el arriendo sospechoso, así que §1 no la ve. Su última
+//       definición trae el predicado con SUS alias (ev, c_sp), armado con las mismas dos constantes del espejo, una sola vez, con
+//       `is not true`, y ya no trae el corte viejo (0,65 del precio/m², sin mínimo de ventas).
 //
 // ACTA DE MUTACIONES (11-dic-2026): `node --import tsx scripts/eval/golden/precio-bajo-radio-mutaciones.ts` copia las migraciones y el
 // espejo a una carpeta temporal, aplica cada mutación ahí y exige el rojo esperado. No edita el repo ni asigna exports (tsx los emite
@@ -51,6 +55,11 @@ export const EXCEPCIONES: Record<string, string> = {
 /** El predicado exacto, armado con las constantes del espejo. */
 export function predicado(factor: number, minN: number): string {
   return `and (coalesce((ae.venta->>'n')::numeric, 0) >= ${minN} and (ae.venta->>'precioM2UF')::numeric > 0 and sp.superficie_m2 > 0 and ae.precio_uf < ${factor} * (ae.venta->>'precioM2UF')::numeric * sp.superficie_m2) is not true`;
+}
+
+/** El mismo predicado con los alias de invierte_alternativas (ev = avisos_evaluados, c_sp = scraped_properties). */
+export function predicadoAlternativas(factor: number, minN: number): string {
+  return `and (coalesce((ev.venta->>'n')::numeric, 0) >= ${minN} and (ev.venta->>'precioM2UF')::numeric > 0 and c_sp.superficie_m2 > 0 and ev.precio_uf < ${factor} * (ev.venta->>'precioM2UF')::numeric * c_sp.superficie_m2) is not true`;
 }
 
 type Def = { nombre: string; nargs: number; archivo: string; cuerpo: string };
@@ -221,6 +230,17 @@ export async function runPrecioBajoRadioTier(raiz: string = RAIZ, silencioso = f
       if (!/revoke\s+all\s+on\s+public\.avisos_precio_bajo_radio\s+from\s+anon\s*,\s*authenticated\s*;/i.test(v)) F(`7 · la vista (${ult.a}) no revoca a anon y authenticated`);
       if (!v.includes(`coalesce((ae.venta->>'n')::numeric, 0) >= ${minN}`) || !v.includes(`ae.precio_uf < ${factor} * (ae.venta->>'precioM2UF')::numeric * sp.superficie_m2`)) F(`4 · la vista (${ult.a}) no usa el corte del espejo (${factor} con ${minN})`);
     }
+
+    // 8 · las alternativas de Invierte con Franco: el mismo corte con sus alias.
+    const alt = defs.get("invierte_alternativas/7");
+    if (!alt) F("8 · no encontré la definición vigente de invierte_alternativas con 7 argumentos");
+    else {
+      const c = sinComentarios(alt.cuerpo);
+      const PA = predicadoAlternativas(factor, minN);
+      const veces = c.split(PA).length - 1;
+      if (veces !== 1) F(`8 · invierte_alternativas/7 (${alt.archivo}) trae el predicado del precio bajo el radio ${veces} veces (tiene que ser 1, con ${factor} y ${minN} y los alias ev, c_sp)`);
+      if (/ev\.precio_uf\s*\/\s*c_sp\.superficie_m2\s*</.test(c)) F(`8 · invierte_alternativas/7 (${alt.archivo}) sigue con el corte viejo del precio/m² (0,65 sin mínimo de ventas)`);
+    }
   } catch (e) {
     F(`no corrió: ${(e as Error).message}`);
   }
@@ -228,7 +248,7 @@ export async function runPrecioBajoRadioTier(raiz: string = RAIZ, silencioso = f
     log(`  ✗ PRECIO-BAJO-RADIO · ${fallas.length} falla(s):`);
     for (const x of fallas) log(`     · ${x}`);
   } else {
-    log("  ✓ VERDE — las trece funciones que esconden el arriendo sospechoso esconden también el precio bajo el radio (0,6 con 10 ventas), la vista interna está cerrada y el espejo coincide");
+    log("  ✓ VERDE — las trece funciones que esconden el arriendo sospechoso esconden también el precio bajo el radio (0,6 con 10 ventas), las alternativas de Invierte con Franco usan el mismo corte, la vista interna está cerrada y el espejo coincide");
   }
   return { hard: fallas.length, fallas };
 }

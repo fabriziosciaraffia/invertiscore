@@ -1,5 +1,6 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- ⛔ PENDIENTE: NO APLICADA. PARA QUE LA REVISE Y LA APLIQUE CLAUDE A PEDIDO DE FABRIZIO; no la aplica el agente.
+-- APLICADA POR CLAUDE EL 12-DIC-2026 en producción, a pedido de Fabrizio (generada desde la definición viva cambiando solo esta
+-- condición; el cuerpo en el catálogo es byte a byte el de este archivo). El agente no la aplicó.
 -- INVIERTE CON FRANCO · LAS ALTERNATIVAS CON LA MISMA REGLA DEL PRECIO BAJO EL RADIO (11-dic-2026, decisión de Fabrizio: «se alinean a la
 -- misma regla: 0,6 con 10 ventas o más»). Hasta hoy `invierte_alternativas` dejaba fuera el aviso con precio/m² bajo 0,65× el del radio,
 -- sin mínimo de comparables (20261127_alternativas_pin_sospechoso). Ahora usa el corte del mapa (20261214_avisos_precio_bajo_radio y
@@ -16,7 +17,7 @@
 --   la condición de hoy: 46 ms · 12.905 páginas · 611 filas; la nueva: 39 ms · 12.905 páginas · 623 filas. El MISMO plan (Bitmap Heap
 --   Scan + Index Scan de avisos_evaluados); la condición sigue como filtro del Index Scan. Ya es plpgsql con force_custom_plan.
 --
--- AL APLICAR: crear la versión nueva como pg_temp.invierte_alternativas, comparar contra la de hoy con 3 o 4 deptos elegidos reales de
+-- CÓMO SE VERIFICÓ AL APLICAR (lo pedía este encabezado): crear la versión nueva como pg_temp.invierte_alternativas, comparar contra la de hoy con 3 o 4 deptos elegidos reales de
 -- inv_deptos (de cuentas de prueba) y los tres modos: lo que la nueva agrega tiene que ser solo avisos con razón entre 0,6 y 0,65 o con
 -- menos de 10 ventas; lo que saca, nada (o lo que el cupo de p_max desplaza). Mismo plan y mismas páginas con EXPLAIN.
 -- ─────────────────────────────────────────────────────────────────────────────

@@ -7,12 +7,15 @@
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runPrecioBajoRadioTier, predicado } from "./precio-bajo-radio-catch-test";
+import { runPrecioBajoRadioTier, predicado, predicadoAlternativas } from "./precio-bajo-radio-catch-test";
 
 const RAIZ = join(__dirname, "..", "..", "..");
 const MIG = "supabase/migrations/20261214_avisos_precio_bajo_radio.sql";
 const ESPEJO = "src/lib/avisos/precio-bajo-radio.ts";
 const P = predicado(0.6, 10);
+const MIG_ALT = "supabase/migrations/20261215_alternativas_precio_bajo_radio.sql";
+const PA = predicadoAlternativas(0.6, 10);
+const VIEJO_ALT = "and not (coalesce((ev.venta->>'precioM2UF')::numeric, 0) > 0 and ev.precio_uf / c_sp.superficie_m2 < 0.65 * (ev.venta->>'precioM2UF')::numeric)";
 
 /** Aplica `fn` solo al texto de una función de la migración (desde su CREATE hasta el siguiente). */
 function enFuncion(s: string, nombre: string, fn: (t: string) => string): string {
@@ -84,6 +87,17 @@ const MUTACIONES: Mutacion[] = [
     n: "M13", que: "una llamada de src a deptos_conteo sin plazo (la sobrecarga vieja)", espera: /^1 · deptos_conteo\/5 queda fuera/,
     hacer: (r) => writeFileSync(join(r, "src/lib/mutacion-precio-bajo-radio.ts"), 'export const x = (admin: any) => admin.rpc("deptos_conteo", { comunas: [], dorms: [] });\n'),
   },
+  { n: "M14", que: "0.6 → 0.65 en invierte_alternativas", espera: /^8 · invierte_alternativas\/7 \(20261215_/, hacer: (r) => editar(r, MIG_ALT, reemplazo("ev.precio_uf < 0.6 *", "ev.precio_uf < 0.65 *")) },
+  {
+    n: "M15", que: "una migración posterior vuelve invierte_alternativas al corte viejo (0,65 sin mínimo)", espera: /^8 · invierte_alternativas\/7 \(20261299_mutacion\.sql\) sigue con el corte viejo/,
+    hacer: (r) => {
+      const s = readFileSync(join(r, MIG_ALT), "utf8").replace(/\r\n/g, "\n");
+      const ini = s.indexOf("create or replace function public.invierte_alternativas(");
+      if (ini < 0 || !s.includes(PA)) throw new Error("no está invierte_alternativas con el predicado");
+      writeFileSync(join(r, "supabase/migrations/20261299_mutacion.sql"), s.slice(ini).replace(PA, VIEJO_ALT));
+    },
+  },
+  { n: "M16", que: ">= 10 → >= 5 en invierte_alternativas", espera: /^8 · invierte_alternativas\/7/, hacer: (r) => editar(r, MIG_ALT, reemplazo("0) >= 10 and (ev.venta", "0) >= 5 and (ev.venta")) },
 ];
 
 function copia(): string {
