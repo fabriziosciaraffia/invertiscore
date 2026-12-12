@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
 import type { PinMapa } from "@/lib/explorar/portal";
-import { arriendoDicho, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
+import { arriendoDicho, cifraAlMes, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { columnasComparar } from "@/lib/explorar/comparar-mapa-columnas";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
@@ -112,7 +112,6 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
       <div className="ex-cmp-cols" style={{ ["--ex-cmp-n" as string]: cols.length }}>
         {cols.map((c, i) => {
           const p = pines[i];
-          const neg = (c.flujo ?? 0) < 0;
           const partes = partirNombre(c.nombre);
           return (
             <div key={c.avisoId} className="ex-cmp-col" data-explorar="comparar-col" data-aviso={c.avisoId}>
@@ -124,7 +123,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
                 <div><dt>{K.publicado}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-explorar="comparar-precio">UF {miles(c.precioUF)}</dd></div>
                 <div><dt>{str ? K.ingreso : K.arriendo}</dt><dd>{c.arriendo != null ? `$${miles(arriendoDicho(c.arriendo))}` : "—"}</dd></div>
                 <div><dt>{K.rinde}</dt><dd data-mejor={azulRinde === i ? "1" : undefined} data-explorar="comparar-rinde">{c.rindePct != null ? pct(c.rindePct) : "—"}</dd></div>
-                <div><dt>{neg ? K.pones : K.sobran}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-explorar="comparar-flujo">{c.flujo != null ? `${neg ? "−" : "+"}$${miles(c.flujo)}` : "—"}</dd></div>
+                <div><dt>{cifraAlMes(c.flujo).et}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-explorar="comparar-flujo">{cifraAlMes(c.flujo).v}</dd></div>
                 <div><dt>{K.veredicto}</dt><dd data-explorar="comparar-veredicto" data-clase={c.clase}>{VEREDICTO[c.clase]}{c.score != null && c.clase !== "no" ? ` · ${c.score}` : ""}</dd></div>
               </dl>
               <button type="button" className="ex-cmp-ver" onClick={() => alVer(p)} data-explorar="comparar-ver">{K.ver}</button>

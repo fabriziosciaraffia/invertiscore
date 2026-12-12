@@ -26,7 +26,7 @@
 //      la vista lo trae del servidor; si no llega, la conversación lo dice (runAccionCumplida).
 // ──────────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
-import { COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, conCifrasDelServidor, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { cifraAlMes, COMPARAR_MAPA_COPY as K, COMPARAR_MAPA_MAX, conCifrasDelServidor, franjaComparando, leerSeleccion, nombresComparar, quienGana, quienGanaDos, sumarSeleccion, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { CIRCULO_COPY, fraseCorta } from "../../../src/lib/asesoria/circulo";
 import { MOTIVOS_REGISTRO, textosHoja, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
 import { conclusionZonas, idAbrirZonas, respuestaZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } from "../../../src/lib/franco-conversa/base/comparar-zonas";
@@ -435,6 +435,19 @@ function runCifrasNo(F: (m: string) => void): void {
 }
 
 /** Para el runner del QUICK: imprime su encabezado y sus fallas, y devuelve cuántas. */
+/** «PONES AL MES» SIN SIGNO (12-dic-2026, pedido de Fabrizio: se vio «Pones al mes −$135.975» con el F-79373). Con «Pones» el signo
+ *  sobra; «Te sobran al mes» sigue con su +. La vista usa cifraAlMes en la celda y el rótulo; la tarjeta del mapa ya iba sin signo. */
+export function runPonesSinSigno(F: (m: string) => void): void {
+  const pones = cifraAlMes(-135975), sobran = cifraAlMes(99047), cero = cifraAlMes(0), nada = cifraAlMes(null);
+  if (pones.et !== "Pones al mes" || pones.v !== "$135.975") F(`9 · «Pones al mes» con −135.975 dice «${pones.et} ${pones.v}» (va sin signo: «$135.975»)`);
+  if (sobran.et !== "Te sobran al mes" || sobran.v !== "+$99.047") F(`9 · «Te sobran al mes» con 99.047 dice «${sobran.et} ${sobran.v}» (sigue con su +)`);
+  if (cero.et !== "Te sobran al mes" || cero.v !== "+$0" || nada.v !== "—") F(`9 · el cero o el sin dato cambian de forma («${cero.et} ${cero.v}», «${nada.v}»)`);
+  const vista = leer("src/app/explorar/comparar-mapa-vista.tsx");
+  if (!vista.includes("<dt>{cifraAlMes(c.flujo).et}</dt>") || !vista.includes("data-explorar=\"comparar-flujo\">{cifraAlMes(c.flujo).v}</dd>")) F("9 · la celda de la comparación no usa cifraAlMes (rótulo y cifra)");
+  const tarjeta = leer("src/app/explorar/tarjeta-pin.tsx");
+  if (!tarjeta.includes("{neg ? TARJETA_COPY.pones : TARJETA_COPY.teSobran}") || !tarjeta.includes("`$${miles(Math.abs(flujoVisto))}`")) F("9 · la tarjeta del mapa dejó de decir «Pones al mes» con la cifra sin signo");
+}
+
 export async function runCompararMapaTier(): Promise<{ hard: number }> {
   console.log("\n─── TIER COMPARAR-MAPA (comparar en tres toques: la frase de quién gana con su condición, hasta tres por modalidad, la tarjeta de las láminas 14a y 14c, la franja con su X, el pin marcado, «Agregar otro depto», y Franco como círculo · 0 tokens) ───");
   const fallas: string[] = [];
@@ -444,6 +457,7 @@ export async function runCompararMapaTier(): Promise<{ hard: number }> {
   runCabeceraCodigo((m) => fallas.push(m));
   runRespaldoZonas((m) => fallas.push(m));
   runCifrasNo((m) => fallas.push(m));
+  runPonesSinSigno((m) => fallas.push(m));
   for (const f of fallas) console.log(`  ✗ ${f}`);
   console.log(fallas.length ? `  ${fallas.length} falla(s) dura(s)` : "  ✓ COMPARAR-MAPA en orden");
   return { hard: fallas.length };
@@ -457,6 +471,7 @@ if (process.argv[1]?.endsWith("comparar-mapa-catch-test.ts")) {
     runCabeceraCodigo((m) => fallas.push(m));
     runRespaldoZonas((m) => fallas.push(m));
     runCifrasNo((m) => fallas.push(m));
+    runPonesSinSigno((m) => fallas.push(m));
     for (const f of fallas) console.log(`  ✗ ${f}`);
     console.log(fallas.length ? `  ${fallas.length} falla(s)` : "  ✓ COMPARAR-MAPA en orden");
     process.exit(fallas.length ? 1 : 0);

@@ -105,6 +105,13 @@ const el = (d: DeptoCmpMapa) => `el de ${nombreEnProsa(d.nombre)}`;
 const El = (d: DeptoCmpMapa) => `El de ${nombreEnProsa(d.nombre)}`;
 const RANGO: Record<DeptoCmpMapa["clase"], number> = { comprar: 0, ajustar: 1, no: 2 };
 
+/** La cuarta celda de cada columna (12-dic-2026, pedido de Fabrizio): «Pones al mes» con la cifra SIN signo —el rótulo ya dice que la
+ *  pones—, «Te sobran al mes» con su +. Sin flujo, «—» bajo «Te sobran al mes». */
+export function cifraAlMes(flujo: number | null): { et: string; v: string } {
+  if (flujo == null || !Number.isFinite(flujo)) return { et: COMPARAR_MAPA_COPY.sobran, v: "—" };
+  return flujo < 0 ? { et: COMPARAR_MAPA_COPY.pones, v: `$${miles(flujo)}` } : { et: COMPARAR_MAPA_COPY.sobran, v: `+$${miles(flujo)}` };
+}
+
 /** «te sobran $99.047 al mes contra $5.392», con el verbo de cada signo. */
 function frasePlata(a: number, b: number): string {
   if (a >= 0 && b >= 0) return `te sobran $${miles(a)} al mes contra $${miles(b)}`;
