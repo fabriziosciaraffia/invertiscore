@@ -43,7 +43,7 @@ import { convienenEnSeleccion } from "@/lib/explorar/puerta-correos";
 import { puertaExplorarCorreo } from "@/lib/explorar/puerta-correos-servidor";
 import { evaluadorVivoCompartido } from "./vivo";
 import {
-  DESCUENTO_NEGOCIABLE, DIAS_VIGENCIA_REGALO, LECTURAS_POR_CORRIDA_SEMANAL, filasDePagina, rechequearAvisos, siguienteReemplazo, type FilaPaginaSemanal, MAX_CANDIDATOS_SEMANAL, MEMORIA_SEMANAL_MS, correspondeReactivacion, DIAS_ENTRE_REACTIVACIONES, queEnviarSemanal, VENTANA_SEMANAL_DIAS, elegirSemanal, esPrimerSemanal, rangoSemanal, prechequearConPresupuesto, siguienteYEstado, varianteDe, REGLA_CORTA, REGLA_LARGA, semanaDelEnvio,
+  DESCUENTO_NEGOCIABLE, DIAS_VIGENCIA_REGALO, LECTURAS_POR_CORRIDA_SEMANAL, filasDePagina, rechequearAvisos, siguienteReemplazo, type FilaPaginaSemanal, MAX_CANDIDATOS_SEMANAL, MEMORIA_SEMANAL_MS, correspondeReactivacion, DIAS_ENTRE_REACTIVACIONES, queEnviarSemanal, VENTANA_CANDIDATOS_DIAS, VENTANA_SEMANAL_DIAS, elegirSemanal, esPrimerSemanal, rangoSemanal, prechequearConPresupuesto, siguienteYEstado, varianteDe, REGLA_CORTA, REGLA_LARGA, semanaDelEnvio,
   MINIMO_SEMANAL, TOPE_SIN_CONFIRMAR, parametroDeAjuste, ordenFijo, verificadaEnVivo,
   type ProgresoPrechequeo, type RespaldoSemanal, type Visto,
 } from "./semanal";
@@ -152,7 +152,7 @@ export async function prepararSeleccion(
   const combo: Combinacion = { piePct: perfil.piePct ?? o.piePct, plazoAnios: perfil.plazoAnios ?? o.plazoAnios, ...(perfil.tasaPct != null ? { tasaPct: perfil.tasaPct } : {}) };
   const tasa = perfil.tasaPct ?? cfg.tasa;
 
-  const desde = new Date(Date.now() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+  const desde = new Date(Date.now() - VENTANA_CANDIDATOS_DIAS * 864e5).toISOString().replace("Z", "");
   // Lo que ya se le avisó al momento no se repite en el semanal (05-oct-2026), ni lo de su correo del día (16-oct-2026:
   // el lunes siguiente va solo si hay nuevos).
   const avisados = opts.nuevosDesde || opts.delDia ? new Set<string>()

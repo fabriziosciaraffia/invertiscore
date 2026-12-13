@@ -30,6 +30,13 @@ export const TOPE_SEMANAL = 5;
 /** Cuántos candidatos (los de mejor puntaje en la evaluación del cron) se recalculan con sus números. */
 export const MAX_CANDIDATOS_SEMANAL = 40;
 export const VENTANA_SEMANAL_DIAS = 7;
+/**
+ * LA VENTANA DE LOS CANDIDATOS (14-dic-2026, decisión de Fabrizio): 10 días, solo para buscar los deptos que pueden entrar al
+ * correo (semanal_candidatos, en semanal-servidor.ts y semanal-str-servidor.ts). Con el lector por páginas abiertas cada aviso
+ * se lee una vez por semana, y con 7 días justos un aviso leído el lunes temprano quedaba fuera del correo del lunes siguiente.
+ * La memoria del semanal (MEMORIA_SEMANAL_MS) y el correo del día reciente (delDiaReciente) siguen en VENTANA_SEMANAL_DIAS.
+ */
+export const VENTANA_CANDIDATOS_DIAS = 10;
 /** La reactivación (16-oct-2026): 4 semanas sin analizar, y como mucho una cada 90 días. */
 export const DIAS_SIN_ANALIZAR_REACTIVACION = 28;
 export const DIAS_ENTRE_REACTIVACIONES = 90;

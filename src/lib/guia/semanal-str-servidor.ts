@@ -28,7 +28,7 @@ import { avisoDeCandidato, contextoDeFila, leerOrigenGuia, origenSintetico, type
 import { leerAvisoGuia } from "./analizar-servidor";
 import { candidatoDeFila, comunaDeAviso, type Candidato, type FilaRpc } from "./semanal-candidatos";
 import { MIN_RESPUESTAS_ZONA, aplicarMedicion, respuestaTipica, type LadoMedicion, type MedicionFina } from "./semanal-str";
-import { VENTANA_SEMANAL_DIAS, rangoSemanal, type RespaldoSemanal, type Visto } from "./semanal";
+import { VENTANA_CANDIDATOS_DIAS, rangoSemanal, type RespaldoSemanal, type Visto } from "./semanal";
 import { vistosDePersona, type Vistos } from "./vistos-servidor";
 import type { Combinacion, Evaluado } from "./seleccion";
 
@@ -272,7 +272,7 @@ export async function prepararSeleccionStr(
   // LA TASA (30-oct-2026): la elegida en su perfil; sin ella, la del motor —no la de su último informe—.
   const combo: Combinacion = { piePct: perfil.piePct ?? o.piePct, plazoAnios: perfil.plazoAnios ?? o.plazoAnios, ...(perfil.tasaPct != null ? { tasaPct: perfil.tasaPct } : {}) };
   const conTasa: OrigenStr = { ...o, tasa: perfil.tasaPct ?? cfg.tasa };
-  const desde = new Date(Date.now() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+  const desde = new Date(Date.now() - VENTANA_CANDIDATOS_DIAS * 864e5).toISOString().replace("Z", "");
   // LA ZONA, UNA VEZ POR COMUNA EN ESTA PREPARACIÓN, CON UN REINTENTO (02-nov-2026, decisión de Fabrizio): zonasDeComuna
   // rechaza si la lectura falla y no lo recuerda. Acá se reintenta una vez en la misma corrida; si vuelve a fallar, la comuna
   // queda en `zonasFallidas` (el bloque se marca pendiente y no se muestra) y no aporta deptos. Se pide una sola vez por
