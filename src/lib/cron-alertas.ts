@@ -68,6 +68,7 @@ export const CRONS_VARIAS_AL_DIA: ReadonlySet<string> = new Set([
   "relleno-publicadores", // cada 10 minutos (el relleno de publicadores por Decodo, 12-nov-2026)
   "invierte-vigilar", // 09, 10 y 11 UTC (los cambios de los deptos elegidos de Invierte con Franco, 18-nov-2026)
   "activo-avisos", // 05:10, 05:25, 05:40 y 05:55 UTC, hasta vaciar la cola (la regla del activo, 03-dic-2026)
+  "lector-noche", // cada 10 minutos de 01:00 a 02:50 UTC (el lector por páginas abiertas, 14-dic-2026)
 ]);
 
 /**

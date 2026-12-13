@@ -142,6 +142,9 @@ export const CRONS_VIGILADOS: CronVigilado[] = [
   // El relleno de publicadores (12-nov-2026): cada 10 minutos, por Decodo, hasta 200 fichas por hora, con fusible.
   { nombre: "relleno-publicadores", label: "Relleno de publicadores por Decodo (cada 10 minutos)", intervaloHoras: 1, desde: "2026-11-13T00:05:00Z" },
   // La vigilancia de los deptos elegidos de Invierte con Franco (entrega 2, 18-nov-2026): a las 9, 10 y 11 UTC; el correo, a las 11.
+  // El lector por páginas abiertas (14-dic-2026): cada 10 minutos de 01:00 a 02:50 UTC, la noche del calendario que toca. Su
+  // frescura (los usados leídos) la vigilan las alertas de la lectura (avisos/alertas-lectura.ts, C3 y C5), no la regla general.
+  { nombre: "lector-noche", label: "Lector por páginas abiertas (noches, cada 10 minutos)", intervaloHoras: 24, desde: "2026-12-15T01:00:00Z" },
   { nombre: "invierte-vigilar", label: "Invierte con Franco: los cambios de los deptos elegidos (mañanas)", intervaloHoras: 24, desde: "2026-11-20T09:15:00Z" },
   // Pases de datos (/api/data/*). Cadencias de vercel.json al 04-sep-2026.
   // Unidades de obra nueva (02-oct-2026): cruza los deptos disponibles de la ficha nueva, sin precio. Lo que

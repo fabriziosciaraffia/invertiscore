@@ -336,3 +336,31 @@ avisos) no saltaría.
 - 1 está guardado como UF × 1.000 y se corrige;
 - 13 no se tocan porque el listado mismo es raro: UF 60.090 a 69.980, sobre el tope de UF 60.000 de la noche; UF 5,1 o UF 4; o
   $171.000 millones. Esos siguen fuera de la evaluación como hoy.
+
+## 10. El encendido (14-dic-2026, decisión de Fabrizio)
+
+El cron `/api/cron/lector-noche` corre cada 10 minutos de 01:00 a 02:50 UTC (`*/10 1-2 * * *`, 12 corridas), lee hasta 6
+rutas de la noche que toca con 8 s entre página y página, y escribe con `src/lib/avisos/lector-abierto/escribir.ts`. La noche 1
+es la del lunes 14-dic en Chile (el 15-dic UTC); antes no lee nada. Reglas del primer encendido, sin excepciones:
+
+- sin bajas: la primera pasada completa (7 noches) solo anota las faltas (`BAJAS_ENCENDIDAS = false`);
+- la reactivación apagada (`REACTIVAR_ENCENDIDO = false`): los inactivos que reaparecen se cuentan;
+- venta conocida: la fecha, y el precio solo si cambió en UF y el cambio es de 30 % o menos (o corrige uno guardado en dólares o
+  en UF como pesos); lo que pasa del 30 % queda en `lecturas_lector.resumen.revisar`;
+- arriendo conocido: solo la fecha; venta nueva: con número y superficie; arriendo nuevo: el «$» con `precio_aproximado`, o la
+  UF por la UF del día; número 0: nunca; historial: una fila por aviso y por día;
+- ante el primer 403, 429, captcha o desafío se detiene sin escribir nada de esa corrida, deja el fusible de 24 horas
+  (`config.lector_abierto_fusible`) y avisa una vez. No cambia IP, proxy ni cabeceras.
+
+**Para apagarlo sin deploy** (el cron sigue corriendo pero no lee nada):
+
+```sql
+insert into config (key, value) values ('lector_abierto_encendido', 'apagado')
+on conflict (key) do update set value = excluded.value, updated_at = now();
+```
+
+Para volver a encenderlo: `delete from config where key = 'lector_abierto_encendido';` (sin la fila, encendido). Para quitar un
+fusible antes de las 24 horas: `delete from config where key = 'lector_abierto_fusible';`.
+
+Cada corrida que lee deja su fila en `lecturas_lector` (estado ok, control o error, con el resumen: cuentas, distintas de 200,
+la lista para revisar). Lo fija el tier LECTOR-NOCHE.
