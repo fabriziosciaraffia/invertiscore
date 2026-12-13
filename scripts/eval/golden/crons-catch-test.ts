@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { fallidosTolerados, fetchUnidadesProyecto, PREFIJO_VISTA_UNIDADES, TOLERANCIA_FALLA_PROYECTOS } from "../../../src/lib/services/scraper/toctoc-unidades";
 import { conteoUnidades, CORRIDAS_POR_DIA } from "../../../src/lib/services/scraper/unidades-presupuesto";
 import { cerrarCron, correoDeAlertas, motivoDeFalla, resultadoCron, statusCron, FUENTE_ALERTA, FUENTE_RESULTADO } from "../../../src/lib/cron-resultado";
-import { anteriorAlCodigo, CRONS_VIGILADOS, escrituraVencida, estaAtrasado, leerLatidos } from "../../../src/lib/cron-heartbeat";
+import { anteriorAlCodigo, CRONS_PAUSADOS, CRONS_VIGILADOS, escrituraVencida, estaAtrasado, leerLatidos } from "../../../src/lib/cron-heartbeat";
 import { fetchBCCH, INTENTOS_BCCH } from "../../../src/lib/bcch";
 
 const RAIZ = join(__dirname, "..", "..", "..");
@@ -208,7 +208,8 @@ export async function runCronsTier(): Promise<{ hard: number }> {
     const falsos = sanos.filter((e) => e.enRojo).map((e) => `${e.nombre}: ${e.motivo}`);
     if (falsos.length) F(`2 · crons sanos en rojo: ${falsos.join(" · ")}`);
     for (const n of ["scrape-nuevos", "scrape-unidades-nuevas", "backfill-toctoc", "update-market", "sentry-metrics", "meta-ads", "evaluar-avisos"]) {
-      if (!CRONS_VIGILADOS.find((c) => c.nombre === n)?.frescura) F(`2 · ${n} escribe en cada corrida y no tiene frescura vigilada`);
+      // Los pausados el 13-dic-2026 (CRONS_PAUSADOS) conservan su entrada con la frescura, para volver enteros.
+      if (!(CRONS_VIGILADOS.find((c) => c.nombre === n) ?? CRONS_PAUSADOS.find((c) => c.nombre === n))?.frescura) F(`2 · ${n} escribe en cada corrida y no tiene frescura vigilada`);
     }
   }
   // ── 2 · el pase de unidades vuelve (02-oct-2026, congelado ese mismo día): vigilado, y su frescura mide la
@@ -284,7 +285,7 @@ export async function runCronsTier(): Promise<{ hard: number }> {
     if (estaAtrasado(diario, 88, cambio + 4.3 * 3600e3)) F("3 · un cron que cambió de ritmo figura atrasado por la corrida que se esperó con el ritmo viejo");
     if (!estaAtrasado(diario, 49, cambio + 61 * 3600e3)) F("3 · con el ritmo nuevo, saltarse dos corridas no figura atrasado");
     if (escrituraVencida(diario, "2026-09-28T03:00:00Z", 48, cambio + 4.3 * 3600e3) || !escrituraVencida(diario, "2026-10-02T03:00:00Z", 48, Date.parse("2026-10-04T04:00:00Z"))) F("3 · la frescura no cuenta desde el cambio de ritmo");
-    for (const n of ["backfill-toctoc", "evaluar-avisos"]) if (CRONS_VIGILADOS.find((c) => c.nombre === n)?.cadenciaDesde !== "2026-10-01T14:27:00Z") F(`3 · ${n} no cuenta su ritmo desde el deploy que lo pasó a diario`);
+    for (const n of ["backfill-toctoc", "evaluar-avisos"]) if ((CRONS_VIGILADOS.find((c) => c.nombre === n) ?? CRONS_PAUSADOS.find((c) => c.nombre === n))?.cadenciaDesde !== "2026-10-01T14:27:00Z") F(`3 · ${n} no cuenta su ritmo desde el deploy que lo pasó a diario`);
     if (!/sinEscribir = escrituraVencida\(cron, ultimaEscritura, cron\.frescura\.maxHoras\);/.test(sinComentarios(leer("src/lib/cron-heartbeat.ts")))) F("3 · el panel mide la frescura sin el cambio de ritmo");
     // Lo anterior al código vigente no alerta (02-oct-2026): la corrida de las 14:00 con el GraphQL retirado
     // volvió a avisar a las 18:45, después del deploy del pase nuevo, por la frescura de una marca que el

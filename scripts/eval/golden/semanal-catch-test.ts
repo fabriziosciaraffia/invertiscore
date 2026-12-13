@@ -42,7 +42,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  DESCUENTO_NEGOCIABLE, DIAS_VIGENCIA_REGALO, MARCA_NEGOCIAR, MEMORIA_SEMANAL_MS, prechequearConPresupuesto, siguienteYEstado,
+  DESCUENTO_NEGOCIABLE, DIAS_VIGENCIA_REGALO, MARCA_NEGOCIAR, MEMORIA_SEMANAL_MS, VENTANA_CANDIDATOS_DIAS, VENTANA_SEMANAL_DIAS, prechequearConPresupuesto, siguienteYEstado,
   DIAS_VISTO, MARCA_VISTO, REGLA_CORTA, REGLA_LARGA, queEnviarSemanal, vistosDeFilas,
   FRESCO_DOMINGO_MS, MAX_CHEQUEOS_REEMPLAZO, esUltimaCorridaArmar, SEMANAL_PAGINA, filasDePagina, rechequearAvisos, siguienteReemplazo, RUTA_SUELTO_SEMANAL, rutaSueltoSemanal, textoVence, TOPE_SEMANAL, correspondeReactivacion, elegirSemanal, esPrimerSemanal, rangoSemanal, semanaDelEnvio, varianteDe,
 } from "../../../src/lib/guia/semanal";
@@ -177,7 +177,8 @@ export async function runSemanalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA (16-oct-2026, goal «la puerta B») · la regla sabe del correo del día: con él en la semana, el lunes va solo
   // si hay nuevos («nada» descarta); sin bloques, como sin deptos.
   // ⚠ ACTA (19-oct-2026, «lo ya visto no ocupa lugar») · la regla recibe además cuántos son NUEVOS: lo visto no cuenta como nuevo después del correo del día (SEMANAL §15).
-  if (!/const que = queEnviarSemanal\(conLargo \|\| conCorto \? deptos\.length \+ deptosCortos\.length : 0, \{ delDiaReciente: delDia\.enviado, nuevos: conLargo \|\| conCorto \? nuevos : 0 \}\);\s*if \(que === "nada"\) return descartar\(\);\s*if \(que === "vacio"\) return enviarSinSeleccion\(admin, fila, sitio\);/.test(srv)) F("5 · el envío no pasa por la regla de qué mandar (queEnviarSemanal)");
+  // ⚠ ACTA (13-dic-2026, decisión de Fabrizio) · sin deptos no sale nada: el envío ya no llama al correo corto (SEMANAL-SIN-SILENCIO §2).
+  if (!/const que = queEnviarSemanal\(conLargo \|\| conCorto \? deptos\.length \+ deptosCortos\.length : 0, \{ delDiaReciente: delDia\.enviado, nuevos: conLargo \|\| conCorto \? nuevos : 0 \}\);\s*if \(que === "nada"\) return descartar\(\);/.test(srv)) F("5 · el envío no pasa por la regla de qué mandar (queEnviarSemanal)");
   if (!/pb\?\.semanal_baja_at\) return descartar\(\);/.test(srv)) F("5 · se le manda a quien se dio de baja");
 
   // 6 · el clic y el análisis
@@ -321,6 +322,23 @@ export async function runSemanalTier(): Promise<{ hard: number }> {
   // 12 · el prechequeo
   {
     if (MEMORIA_SEMANAL_MS !== 7 * 864e5) F("12 · un chequeo no vale la semana del armado");
+    // ⚠ ACTA (14-dic-2026, decisión de Fabrizio): con el lector por páginas abiertas cada aviso se lee una vez por semana; los
+    // CANDIDATOS del correo se buscan en 10 días (VENTANA_CANDIDATOS_DIAS), y solo ellos: la memoria del semanal y el correo del
+    // día reciente siguen en los 7 días de VENTANA_SEMANAL_DIAS. Mutaciones en rojo: la ventana a 7 · renta larga con 7 · renta
+    // corta con 7 · el correo del día con 10 · la memoria con 10.
+    if (VENTANA_CANDIDATOS_DIAS !== 10 || VENTANA_SEMANAL_DIAS !== 7) F(`12 · la ventana de los candidatos es ${VENTANA_CANDIDATOS_DIAS} días (y la del semanal ${VENTANA_SEMANAL_DIAS}): tienen que ser 10 y 7`);
+    {
+      const fuenteV = sinComentarios(leer("src/lib/guia/semanal.ts"));
+      if (!/export const MEMORIA_SEMANAL_MS = VENTANA_SEMANAL_DIAS \* 864e5;/.test(fuenteV)) F("12 · la memoria del semanal dejó de ser la semana");
+      const ltr = sinComentarios(leer("src/lib/guia/semanal-servidor.ts"));
+      const str = sinComentarios(leer("src/lib/guia/semanal-str-servidor.ts"));
+      const re = /const desde = new Date\(Date\.now\(\) - VENTANA_CANDIDATOS_DIAS \* 864e5\)\.toISOString\(\)\.replace\("Z", ""\);/;
+      if (!re.test(ltr) || /Date\.now\(\) - VENTANA_SEMANAL_DIAS/.test(ltr)) F("12 · renta larga no busca los candidatos en 10 días");
+      if (!re.test(str) || /VENTANA_SEMANAL_DIAS \* 864e5/.test(str)) F("12 · renta corta no busca los candidatos en 10 días");
+      if (!/export async function delDiaReciente[\s\S]{0,250}const desde = new Date\(ahora\.getTime\(\) - VENTANA_SEMANAL_DIAS \* 864e5\)\.toISOString\(\);/.test(ltr)) F("12 · el correo del día reciente dejó de mirar 7 días");
+      // Y el `desde` de 10 días es el que llega a semanal_candidatos (no otro).
+      if (!/admin\.rpc\("semanal_candidatos", \{[^}]*\bdesde,/.test(ltr)) F("12 · semanal_candidatos no recibe el desde de los candidatos");
+    }
     const ahora = new Date("2026-10-11T15:00:00Z");
     const almacen = (diasAtras: number) => ({ publicacion: async () => ({ estado: "publicado" as const, chequeadoAt: new Date(ahora.getTime() - diasAtras * 864e5) }) }) as unknown as AlmacenPublicacion;
     const aviso = { id: "x", url: "https://x/y", edificio: "e" };
