@@ -1,0 +1,16 @@
+// /dev/regla-comprar (tanda 3 de la regla de Comprar, 13-dic-2026): la tarjeta del mapa, la lista, la comparación y Guardados CON LA REGLA
+// ENCENDIDA, con datos armados. Es el camino para revisarlas sin la fila config.regla_comprar (que no existe) y sin tocar producción: no
+// lee la base ni escribe nada. Un caso por URL, `?caso=`: dentro · siete · gris · gris-todos · sobra · ajustar · ajustar-sin · no · comparar
+// · lista · guardados · apagada (la tarjeta de hoy, para comparar). Las cifras son de muestra, no de un aviso real.
+// Gate en el servidor: dev y previews de Vercel sí; producción, 404 (como /dev/guardados).
+import { notFound } from "next/navigation";
+import { DemoRegla } from "./demo";
+import "@/app/explorar/explorar.css";
+import "@/app/dashboard/casa.css";
+
+export const dynamic = "force-dynamic";
+
+export default function ReglaComprarDemo({ searchParams }: { searchParams: { caso?: string } }) {
+  if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
+  return <DemoRegla caso={searchParams.caso ?? "dentro"} />;
+}

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // TIER REGLA-COMPRAR (13-dic-2026, tanda 2 de la regla nueva de Comprar; docs/motor/regla-comprar-diseno.md §A y §G). 0 tokens, sin base.
-// Esta tanda fija tres propiedades del diseño (las demás llegan con sus tandas):
+// Las tandas 2 y 3 fijan ocho propiedades del diseño (las demás llegan con sus tandas):
 //   1 · EL LECTOR. Sin fila, con JSON roto, con «Encendida», con un error de lectura o del estado: apagada. `true` solo con
 //       `encendida`, o con `prueba` y una cuenta de test_accounts; `prueba` sin persona es apagada. Sin variable de entorno que lo fuerce,
 //       y la fila se guarda 60 segundos.
@@ -9,7 +9,12 @@
 //   11 · LAS CACHÉS suman `regla` a la clave solo si es true: apagado, la clave y el pedido son los de antes (noche de Explorar, sus No
 //       conviene, universo de la asesoría, enlace compartido, portada de /deptos, conteos de Franco). Y las lecturas de la base del
 //       mapa mandan el mismo pedido de antes con la regla apagada (la «foto» de lo que reciben las funciones, con un admin de mentira).
-// Verificado en rojo con mutaciones (acta: docs/motor/regla-comprar-tanda-1-2.md).
+//   5 · NINGÚN PUNTAJE junto al veredicto con la regla (chip, lista, tarjeta, comparación, Guardados, la sonda); apagada, la tarjeta de hoy.
+//   6 · EL GRIS POR APORTE con la frase exacta de la lámina 19a; sin perfil, con el aporte libre o con «Muéstrame todos», en color.
+//   7 · «Pones al mes» SIN signo y «Te sobran al mes» con el «+».
+//   8 · EL PRECIO OBJETIVO solo con rebaja de 15 % o menos (también chica), redondeado como precioRecomendadoUF.
+//   9 · NINGÚN «pide» ni «piden» en el texto nuevo (lo que un depto cuesta se dice desde la persona).
+// Verificado en rojo con mutaciones (actas: docs/motor/regla-comprar-tanda-1-2.md y docs/motor/regla-comprar-tanda-3.md).
 // Solo:  node --import tsx scripts/eval/golden/regla-comprar-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
@@ -20,6 +25,10 @@ import { CLAVE_CONVIENEN_MAPA, CLAVE_CONVIENEN_MAPA_REGLA, claveConvienen } from
 import { conRegla, negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche } from "../../../src/lib/explorar/portal-servidor";
 import { nocheExplorar } from "../../../src/lib/explorar/portal-cache";
 import { sinComentarios } from "./lectura-paginada-catch-test";
+import { cifraMesRegla, ETIQUETA_REGLA, grisPorAporte, precioObjetivoUF, quienGanaRegla, REGLA_TARJETA_COPY, rindeBrutoRegla, TITULAR_SE_PAGA_PROPUESTO, titularComprar, type DeptoCmpRegla } from "../../../src/lib/regla-comprar/tarjeta";
+import { guardadoDeFilas, grisGuardado, lineaGuardado, tablaComparacion, type FilasGuardado } from "../../../src/lib/explorar/guardados";
+import { precioRecomendadoUF } from "../../../src/lib/reanalisis";
+import { clasesDeLaRegla } from "../../../src/lib/regla-comprar/mapa";
 
 const RAIZ = join(__dirname, "..", "..", "..");
 const codigo = (p: string) => sinComentarios(readFileSync(join(RAIZ, p), "utf8"));
@@ -133,8 +142,94 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   await todosDeLaNoche(adm, 20, ahora, true); await universoDeLaNoche(adm, 30, 25, ahora, true);
   if (rpcs.length !== 3 || rpcs.some(([, a]) => a.regla !== true)) F(`11 · encendida, alguna función no recibe regla = true: ${JSON.stringify(rpcs.map(([f, a]) => [f, a.regla]))}`);
 
+  // ── 5 · ningún puntaje junto al veredicto con la regla ──
+  if (ETIQUETA_REGLA.COMPRAR !== "Comprar" || ETIQUETA_REGLA["AJUSTA SUPUESTOS"] !== "Ajustar" || ETIQUETA_REGLA["BUSCAR OTRA"] !== "No conviene") F("5 · las etiquetas no son «Comprar», «Ajustar» y «No conviene»");
+  const tarjeta = codigo("src/app/explorar/tarjeta-pin.tsx");
+  const cuerpo = (src: string, inicio: string) => { const i = src.indexOf(inicio); if (i < 0) return ""; const j = src.indexOf("\nexport ", i + inicio.length); return src.slice(i, j < 0 ? undefined : j); };
+  const chip = cuerpo(tarjeta, "export function ChipRegla(");
+  if (!chip || /puntaje|score|·/.test(chip.replace(/signoVeredicto\(v\)/, ""))) F("5 · el chip de la regla dibuja un puntaje (o no existe)");
+  if (!/\{regla \? <ChipRegla v=\{p\.veredicto as Veredicto\} \/> : <ChipVeredicto v=\{p\.veredicto as Veredicto\} puntaje=\{p\.score\} \/>\}/.test(tarjeta)) F("5 · VeredictoDelPin no cambia al chip sin puntaje con la regla (o apagado perdió el de hoy)");
+  if (!/\) : regla \? \(\s*<span data-explorar=\{clase === "no" \? "no-conviene" : "veredicto-regla"\}><ChipRegla v=/.test(tarjeta)) F("5 · la tarjeta no dibuja el chip de la regla con la regla encendida");
+  if (!/<ChipVeredicto v=\{\(clase === "ajustar" \? "AJUSTA SUPUESTOS" : "COMPRAR"\) as Veredicto\} puntaje=\{sinCuenta \? null : p\.score\} \/>/.test(tarjeta)) F("5 · apagada, la tarjeta perdió el chip de hoy con su puntaje");
+  if (!/regla = null \}: \{/.test(tarjeta)) F("5 · la tarjeta no nace con la regla apagada (null) por defecto");
+  if (!/\{regla \? VEREDICTO_REGLA\[c\.clase\] : <>\{VEREDICTO\[c\.clase\]\}\{c\.score != null && c\.clase !== "no" \? ` · \$\{c\.score\}` : ""\}<\/>\}/.test(codigo("src/app/explorar/comparar-mapa-vista.tsx"))) F("5 · la fila «Veredicto» de la comparación lleva puntaje con la regla");
+  if (!/return NextResponse\.json\(\{ veredicto: nivel, score: null, flujo: s\.flujo, cuota: s\.cuota \}/.test(codigo("src/app/api/explorar/recalcular/route.ts"))) F("5 · la sonda con la regla no deja el veredicto del nivel (o devuelve un puntaje)");
+  if (!/flujo, clase: nivel === "COMPRAR" \? "comprar" : objetivo != null \? "ajustar" : "no", score: null,/.test(codigo("src/lib/franco-conversa/comparar-mapa-servidor.ts"))) F("5 · los pines del servidor con la regla llevan puntaje");
+  const filas = (o: Partial<FilasGuardado["evaluacion"]> & { regla?: FilasGuardado["regla"] }): FilasGuardado => ({
+    avisoId: "a1", comuna: "Ñuñoa", m2: 52, tipologia: "2D2B", activo: true, informeId: null, resumen: null, regla: o.regla ?? null,
+    evaluacion: { precioUF: 3250, veredicto: "COMPRAR", score: 84, flujo: -78000, arriendo: 620000, venta: null, ...o },
+  });
+  const gHoy = guardadoDeFilas(filas({}));
+  const gRegla = guardadoDeFilas(filas({ nivel: "Comprar", regla: { aporte: 100000 } }));
+  if (!/84/.test(lineaGuardado(gHoy))) F(`5 · apagada, la línea de Guardados perdió el puntaje de hoy: «${lineaGuardado(gHoy)}»`);
+  if (/84/.test(lineaGuardado(gRegla)) || gRegla.score !== null || lineaGuardado(gRegla) !== "Comprar · Pones al mes $78.000") F(`5 · con la regla, la línea de Guardados no es «Comprar · Pones al mes $78.000»: «${lineaGuardado(gRegla)}»`);
+  const vRegla = tablaComparacion([gRegla, gRegla], 39000).find((f) => f.dato === "Veredicto")?.valores ?? [];
+  if (vRegla.some((v) => v !== "Comprar")) F(`5 · la comparación de Guardados con la regla lleva puntaje: ${JSON.stringify(vRegla)}`);
+
+  // ── 6 · el gris por aporte ──
+  const grises: Array<[Parameters<typeof grisPorAporte>[0], boolean]> = [
+    [{ comprar: true, flujo: -120000, aporte: 100000 }, true], [{ comprar: true, flujo: -100000, aporte: 100000 }, false], [{ comprar: true, flujo: -100001, aporte: 100000 }, true],
+    [{ comprar: true, flujo: -78000, aporte: 100000 }, false], [{ comprar: true, flujo: 50000, aporte: 0 }, false], [{ comprar: true, flujo: -1, aporte: 0 }, true],
+    [{ comprar: true, flujo: -120000, aporte: null }, false], [{ comprar: true, flujo: -120000, aporte: 100000, todos: true }, false],
+    [{ comprar: false, flujo: -900000, aporte: 100000 }, false], [{ comprar: true, flujo: null, aporte: 100000 }, false],
+  ];
+  for (const [c, e] of grises) if (grisPorAporte(c) !== e) F(`6 · grisPorAporte(${JSON.stringify(c)}) da ${!e}`);
+  const tGris = titularComprar({ flujo: -120000, aporte: 100000 });
+  if (tGris?.titular !== "Tendrías que poner más de lo que quieres al mes." || tGris.linea !== "Tu perfil dice hasta $100.000." || tGris.gris !== true) F(`6 · la razón del gris no es la de la lámina 19a: ${JSON.stringify(tGris)}`);
+  const tDentro = titularComprar({ flujo: -78000, aporte: 100000 });
+  if (tDentro?.titular !== "Conviene y pones plata al mes." || tDentro.linea !== "Está dentro de lo que pondrías: hasta $100.000." || tDentro.gris) F(`6 · el titular de un Comprar dentro no es el de la lámina 19: ${JSON.stringify(tDentro)}`);
+  if (titularComprar({ flujo: -120000, aporte: null }) !== null) F("6 · sin perfil, la tarjeta lleva titular de perfil");
+  if (titularComprar({ flujo: -120000, aporte: 100000, todos: true })?.gris !== false) F("6 · con «Muéstrame todos», la tarjeta va en gris");
+  if (titularComprar({ flujo: 0, aporte: 100000 }) !== null || titularComprar({ flujo: 40000, aporte: 100000 }) !== null) F("6 · un Comprar que se paga solo muestra un titular sin aprobar");
+  if (JSON.stringify(Object.values(TITULAR_SE_PAGA_PROPUESTO)).length === 0 || /TITULAR_SE_PAGA_PROPUESTO/.test(tarjeta)) F("6 · el titular propuesto para el que se paga solo llegó a la pantalla sin aprobar");
+  if (JSON.stringify(grisGuardado(guardadoDeFilas(filas({ nivel: "Comprar", flujo: -150000, regla: { aporte: 100000 } })))) !== JSON.stringify({ titular: "Tendrías que poner más de lo que quieres al mes.", linea: "Tu perfil dice hasta $100.000." })) F("6 · un guardado que pasa el aporte no va en gris con su razón");
+  if (grisGuardado(guardadoDeFilas(filas({ nivel: "Comprar", flujo: -150000, regla: { aporte: null } }))) !== null || grisGuardado(gHoy) !== null) F("6 · un guardado sin perfil (o con la regla apagada) va en gris");
+  const cliente = codigo("src/app/explorar/explorar-cliente.tsx");
+  if (!/if \(!reglaMapa \|\| reglaMapa\.aporte == null \|\| sinCuenta \|\| !p \|\| filtroAsesoria\?\.todos\) return false;/.test(cliente)
+    || !/return grisPorAporte\(\{ comprar: claseDePin\(p\) === "comprar", flujo: p\.flujo, aporte: reglaMapa\.aporte \}\);/.test(cliente)
+    || !/\.map\(\(it, i\) => \(filtroAsesoria\?\.grises\?\.has\(it\.id\) \|\| \(it\.clase === "comprar" && esGrisAporte\(todos\[i\]\)\)/.test(cliente))
+    F("6 · los pines no van en gris por aporte con la misma regla (o van en gris sin perfil, sin regla o con «Muéstrame todos»)");
+  if (!/const tit = regla && clase === "comprar" && !sinCuenta && !analizadoAqui \? titularComprar\(\{ flujo: flujoVisto, aporte: regla\.aporte, todos: regla\.todos \}\) : null;/.test(tarjeta)) F("6 · la tarjeta no arma el titular con el aporte del perfil y «Muéstrame todos»");
+
+  // ── 7 · «Pones al mes» sin signo, «Te sobran» con «+» ──
+  const m7: Array<[number, string, string]> = [[-78000, "Pones al mes", "$78.000"], [-1234567, "Pones al mes", "$1.234.567"], [79081, "Te sobran al mes", "+$79.081"], [0, "Te sobran al mes", "+$0"]];
+  for (const [f, et, tx] of m7) { const c = cifraMesRegla(f); if (c?.etiqueta !== et || c.texto !== tx) F(`7 · el mes de ${f} dice «${c?.etiqueta} ${c?.texto}», no «${et} ${tx}»`); }
+  if (cifraMesRegla(null) !== null) F("7 · sin flujo, la celda inventa una cifra");
+  if (REGLA_TARJETA_COPY.publicado !== "Publicado" || REGLA_TARJETA_COPY.arriendo !== "Arriendo estimado" || REGLA_TARJETA_COPY.rinde !== "Rinde al año (bruto)") F("7 · los nombres de las celdas no son los de la lámina 19");
+  if (rindeBrutoRegla(620000, 3250, 39500) !== "5,8 %") F(`7 · «Rinde al año (bruto)» no es el arriendo de un año sobre el precio: ${rindeBrutoRegla(620000, 3250, 39500)}`);
+  const franjaRegla = tarjeta.slice(tarjeta.indexOf('data-regla="1" data-n='), tarjeta.indexOf('data-regla="1" data-n=') + 3000);
+  // La secuencia entera de rótulos de la franja (sin cuenta, borrosa; con cuenta, con cifras): las dos ramas en el orden de la lámina.
+  const rotulos = (franjaRegla.slice(0, franjaRegla.indexOf("</div>\n                  ) : (") > 0 ? franjaRegla.indexOf("</div>\n                  ) : (") : undefined).match(/REGLA_TARJETA_COPY\.(publicado|arriendo|rinde|pones)/g) ?? []).join(",");
+  if (rotulos !== "REGLA_TARJETA_COPY.publicado,REGLA_TARJETA_COPY.arriendo,REGLA_TARJETA_COPY.rinde,REGLA_TARJETA_COPY.pones,REGLA_TARJETA_COPY.arriendo,REGLA_TARJETA_COPY.rinde,REGLA_TARJETA_COPY.pones")
+    F(`7 · las cuatro celdas de la regla no van en el orden de la lámina: ${rotulos}`);
+  if (!/\{flujoVisto === undefined \? "…" : cifraRegla\?\.texto \?\? "—"\}/.test(franjaRegla) || /Math\.abs/.test(franjaRegla)) F("7 · la cuarta celda de la regla no usa cifraMesRegla");
+
+  // ── 8 · el precio objetivo solo con rebaja de 15 % o menos ──
+  const m8: Array<[number, number | null, number | null]> = [[3250, 5.8, precioRecomendadoUF(3250, 5.8)], [3250, 15, precioRecomendadoUF(3250, 15)], [3250, 0.3, precioRecomendadoUF(3250, 0.3)], [3250, 15.1, null], [3250, 40, null], [3250, null, null], [3250, 0, null]];
+  for (const [p, d, e] of m8) if (precioObjetivoUF(p, d) !== e) F(`8 · precioObjetivoUF(${p}, ${d}) da ${precioObjetivoUF(p, d)}, no ${e}`);
+  if (REGLA_TARJETA_COPY.convieneDesde(3062) !== "Conviene desde UF 3.062") F("8 · el texto no es «Conviene desde UF X»");
+  const gAj = guardadoDeFilas(filas({ veredicto: "AJUSTA SUPUESTOS", nivel: "Ajustar", rebajaPct: 5.8, regla: { aporte: 100000 } }));
+  const gAjSin = guardadoDeFilas(filas({ veredicto: "AJUSTA SUPUESTOS", nivel: "Ajustar", rebajaPct: null, regla: { aporte: 100000 } }));
+  if (lineaGuardado(gAj) !== `Ajustar · Conviene desde UF ${precioRecomendadoUF(3250, 5.8).toLocaleString("es-CL")} · Pones al mes $78.000` || /Conviene desde/.test(lineaGuardado(gAjSin))) F(`8 · Guardados no dice el precio objetivo solo con rebaja de 15 % o menos: «${lineaGuardado(gAj)}» / «${lineaGuardado(gAjSin)}»`);
+  const cl = clasesDeLaRegla({ pines: [{ avisoId: "c" }], negociados: [{ avisoId: "a", neg: { d: 5.8, p: 3062 } }], noConviene: [{ avisoId: "n" }] } as never);
+  if (cl.get("c")?.clase !== "comprar" || cl.get("a")?.clase !== "ajustar" || cl.get("n")?.clase !== "no") F(`8 · las clases de la noche con la regla no salen de sus tres listas: ${JSON.stringify([...cl])}`);
+  if (!/const objetivo = conCifrasNegociado\(p\) \? precioObjetivoUF\(p\.precioUF, p\.neg\.d\) : null;\s*if \(objetivo == null && conCifrasNegociado\(p\)\) return null;/.test(tarjeta)) F("8 · la tarjeta muestra un precio objetivo sin pasar por el tope de 15 %");
+
+  // ── 9 · sin «pide» ni «piden» en el texto nuevo ──
+  const frases = [
+    quienGanaRegla([{ nombre: "Ñuñoa", clase: "comprar", flujo: -50000, precioUF: 3000 }, { nombre: "Macul", clase: "comprar", flujo: -90000, precioUF: 3100 }] as DeptoCmpRegla[]),
+    quienGanaRegla([{ nombre: "Ñuñoa", clase: "comprar", flujo: -50000, precioUF: 3000 }, { nombre: "Macul", clase: "ajustar", flujo: -20000, precioUF: 3100, convieneDesdeUF: 2900 }] as DeptoCmpRegla[]),
+    quienGanaRegla([{ nombre: "Ñuñoa", clase: "ajustar", flujo: -50000, precioUF: 3000 }, { nombre: "Macul", clase: "no", flujo: null, precioUF: 3100 }] as DeptoCmpRegla[]),
+    quienGanaRegla([{ nombre: "Ñuñoa", clase: "comprar", flujo: -50000, precioUF: 3000 }, { nombre: "Macul", clase: "comprar", flujo: -52000, precioUF: 3100 }] as DeptoCmpRegla[]),
+  ];
+  if (!/con el que pones menos al mes/.test(frases[0]) || !/^El de Ñuñoa/.test(frases[0])) F(`9 · la frase a igual nivel no es «con el que pones menos al mes»: «${frases[0]}»`);
+  if (!/^El de Ñuñoa dice Comprar/.test(frases[1])) F(`9 · en la comparación no gana primero el nivel: «${frases[1]}»`);
+  const nuevos = [codigo("src/lib/regla-comprar/tarjeta.ts"), codigo("src/lib/regla-comprar/mapa.ts"), ...frases, lineaGuardado(gRegla), lineaGuardado(gAj),
+    ...[tGris, tDentro].flatMap((t) => (t ? [t.titular, t.linea] : [])), ...Object.values(TITULAR_SE_PAGA_PROPUESTO)];
+  for (const s of nuevos) if (/\bpiden?\b/i.test(s)) F(`9 · texto nuevo con «pide»: «${s.match(/.{0,40}\bpiden?\b.{0,40}/i)?.[0]}»`);
+
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
-  else console.log("  ✓ VERDE — apagada sin fila o con error, «prueba» solo para cuentas de prueba, la landing lee el número de la regla solo encendida para todos, y apagado cada caché y cada pedido son los de antes");
+  else console.log("  ✓ VERDE — apagada sin fila o con error, «prueba» solo para cuentas de prueba, la landing lee el número de la regla solo encendida para todos, apagado cada caché y cada pedido son los de antes, y con la regla: sin puntaje, el gris por aporte, «Pones al mes» sin signo, el precio objetivo hasta 15 % y sin «pide»");
   return { hard: fallas.length };
 }
 
