@@ -240,7 +240,7 @@ export async function runLectorNocheTier(): Promise<{ hard: number }> {
     if ((r.cuentas.bajasQueDaria as number) !== 0) F("§5 la pasada da bajas");
     const fuentes = ["src/lib/avisos/lector-abierto/escribir.ts", "src/lib/avisos/lector-abierto/escribir-servidor.ts", "src/app/api/cron/lector-noche/route.ts"].map((f) => sinComentarios(leer(f))).join("\n");
     if (/is_active\s*[:=]\s*false|reactivacionesDeLaNoche|\.update\(\s*\{[^}]*is_active/.test(fuentes)) F("§5 la corrida pone o quita is_active");
-    if (/from\("scraped_properties"\)\.(update|delete)\(/.test(fuentes)) F("§5 la corrida actualiza o borra scraped_properties fuera de las funciones del lector");
+    if (/from\(.scraped_properties.\)\.(update|delete)\(/.test(fuentes)) F("§5 la corrida actualiza o borra scraped_properties fuera de las funciones del lector");
   }
 
   // §6 la noche completa
@@ -268,7 +268,7 @@ export async function runLectorNocheTier(): Promise<{ hard: number }> {
     if (!/r\.estado === "control"\s*\?\s*\{ procesados: [^}]*fallidos: 1 \}/.test(ruta)) F("§7 un control no cierra la corrida como fallida");
     const srv = sinComentarios(leer("src/lib/avisos/lector-abierto/escribir-servidor.ts"));
     for (const fn of ["lector_marcar_leidos", "lector_precios_venta", "lector_historial", "lector_filas_por_numero"]) if (!srv.includes(`sb.rpc("${fn}"`)) F(`§7 no escribe por ${fn}`);
-    if (!/from\("scraped_properties"\)\.upsert\(t, \{ onConflict: "source,source_id", ignoreDuplicates: true \}\)/.test(srv)) F("§7 los nuevos no ignoran los que ya están");
+    if (!/from\(.scraped_properties.\)\.upsert\(t, \{ onConflict: .source,source_id., ignoreDuplicates: true \}\)/.test(srv)) F("§7 los nuevos no ignoran los que ya están");
     if (/PROXY_URL|DECODO/.test(srv + ruta + sinComentarios(leer("src/lib/avisos/lector-abierto/escribir.ts")))) F("§7 el lector usa un proxy");
     // La ruta leída va al final: después del historial, antes de los vistos (la FK).
     const iHist = srv.indexOf('sb.rpc("lector_historial"'), iRutas = srv.indexOf('from("lectura_rutas").upsert('), iVistos = srv.indexOf('from("lectura_avisos_vistos").upsert(');
