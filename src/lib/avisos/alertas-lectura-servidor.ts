@@ -11,7 +11,7 @@ import {
   type AvisoLectura, type EstadoAlertasLectura, type SinEntrada,
 } from "./alertas-lectura";
 
-async function leerEstado(sb: SupabaseClient): Promise<EstadoAlertasLectura> {
+async function leerEstadoAlertasLectura(sb: SupabaseClient): Promise<EstadoAlertasLectura> {
   const { data, error } = await sb.from("config").select("value").eq("key", CLAVE_ESTADO_ALERTAS).maybeSingle();
   if (error) throw new Error(`config ${CLAVE_ESTADO_ALERTAS}: ${error.message}`);
   const v = (data as { value?: string } | null)?.value;
@@ -19,14 +19,14 @@ async function leerEstado(sb: SupabaseClient): Promise<EstadoAlertasLectura> {
 }
 
 /** Las fechas por grupo de rutas que deja el lector (C5). Sin la clave, ninguna: el lector todavía no corre. */
-async function leerGrupos(sb: SupabaseClient): Promise<Array<{ grupo: string; ultima: Date | null }>> {
+async function leerGruposLectura(sb: SupabaseClient): Promise<Array<{ grupo: string; ultima: Date | null }>> {
   const { data, error } = await sb.from("config").select("value").eq("key", CLAVE_GRUPOS_LEIDOS).maybeSingle();
   if (error) throw new Error(`config ${CLAVE_GRUPOS_LEIDOS}: ${error.message}`);
   const v = (data as { value?: string } | null)?.value;
   try { return gruposDe(v ? JSON.parse(v) : null); } catch { return []; }
 }
 
-async function guardarEstado(sb: SupabaseClient, e: EstadoAlertasLectura): Promise<void> {
+async function guardarEstadoAlertasLectura(sb: SupabaseClient, e: EstadoAlertasLectura): Promise<void> {
   const at = new Date().toISOString();
   const { error } = await sb.from("config").upsert({ key: CLAVE_ESTADO_ALERTAS, value: JSON.stringify(e), updated_at: at }, { onConflict: "key" });
   if (error) throw new Error(`config ${CLAVE_ESTADO_ALERTAS}: ${error.message}`);
@@ -34,8 +34,8 @@ async function guardarEstado(sb: SupabaseClient, e: EstadoAlertasLectura): Promi
 
 /** Primero se guarda el estado y después se avisa: un correo que falla no se repite en la vigilancia siguiente del mismo día,
  *  pero queda en el registro de la llamada; uno que se manda sin estado guardado se repetiría cada 6 horas. */
-async function aplicar(sb: SupabaseClient, antes: EstadoAlertasLectura, despues: EstadoAlertasLectura, avisos: AvisoLectura[]): Promise<AvisoLectura[]> {
-  if (JSON.stringify(antes) !== JSON.stringify(despues)) await guardarEstado(sb, despues);
+async function aplicarAlertasLectura(sb: SupabaseClient, antes: EstadoAlertasLectura, despues: EstadoAlertasLectura, avisos: AvisoLectura[]): Promise<AvisoLectura[]> {
+  if (JSON.stringify(antes) !== JSON.stringify(despues)) await guardarEstadoAlertasLectura(sb, despues);
   for (const a of avisos) await avisar(sb, NOMBRE_ALERTAS_LECTURA, a);
   return avisos;
 }
@@ -44,9 +44,9 @@ async function aplicar(sb: SupabaseClient, antes: EstadoAlertasLectura, despues:
 export async function alertarEntradaDelLector(sb: SupabaseClient, sin: SinEntrada | null, ahora = new Date()): Promise<AvisoLectura[]> {
   if (!sin) return [];
   try {
-    const e = await leerEstado(sb);
+    const e = await leerEstadoAlertasLectura(sb);
     const r = alEntrarLector(e, sin, ahora);
-    return await aplicar(sb, e, r.estado, r.aviso ? [r.aviso] : []);
+    return await aplicarAlertasLectura(sb, e, r.estado, r.aviso ? [r.aviso] : []);
   } catch (err) {
     console.error(`[alertas-lectura] no se pudo avisar la entrada: ${err instanceof Error ? err.message : err}`);
     return [];
@@ -57,10 +57,10 @@ export async function alertarEntradaDelLector(sb: SupabaseClient, sin: SinEntrad
 export async function vigilarLectura(sb: SupabaseClient, ahora = new Date()): Promise<AvisoLectura[]> {
   try {
     const ultima = await leerUltimaLectura(sb);
-    const grupos = await leerGrupos(sb);
-    const e = await leerEstado(sb);
+    const grupos = await leerGruposLectura(sb);
+    const e = await leerEstadoAlertasLectura(sb);
     const r = alVigilarLectura(e, ultima, ahora, grupos);
-    return await aplicar(sb, e, r.estado, r.avisos);
+    return await aplicarAlertasLectura(sb, e, r.estado, r.avisos);
   } catch (err) {
     console.error(`[alertas-lectura] no se pudo vigilar la lectura: ${err instanceof Error ? err.message : err}`);
     return [];

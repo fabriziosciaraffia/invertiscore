@@ -7,6 +7,7 @@ import { guardarEstadoCron, leerEstadosCron } from "@/lib/cron-estado";
 import { guardarMetrica } from "@/lib/metrics-daily";
 import { almacenSupabase, vaciarColaVencida } from "@/lib/agentes-navegador";
 import { vigilarLectura } from "@/lib/avisos/alertas-lectura-servidor";
+import { createServiceClient } from "@/lib/supabase/service";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La vigilancia de los crons (29-sep-2026; reglas de las alertas desde el 15-oct-2026, cron-alertas.ts). Cada 6 horas
@@ -81,7 +82,8 @@ export async function GET(request: Request) {
     if (rFicha.estado.alertas.join("|") !== eFicha.alertas.join("|")) await guardarEstadoCron(sb, FICHA, rFicha.estado);
     for (const a of rFicha.inmediatos) { await avisar(sb, FICHA, a); alertas++; }
     // La lectura de avisos (C2 y C3): su estado vive en `config`; nunca lanza.
-    const avisosLectura = await vigilarLectura(sb, ahora);
+    // Con el constructor de service role en línea: lee y escribe `config` (CONFIG-PUBLICA §6).
+    const avisosLectura = await vigilarLectura(createServiceClient(), ahora);
     alertas += avisosLectura.length;
     // El resumen del día (a lo más uno): la marca va siempre, para que la vigilancia siguiente no lo repita.
     let colaSinAgente: { enviados: number; fallidos: number } | null = null;

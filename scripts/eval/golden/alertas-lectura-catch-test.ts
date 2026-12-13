@@ -114,17 +114,17 @@ export async function runAlertasLecturaTier(): Promise<{ hard: number }> {
   // §5 el cableado
   {
     const vig = sinComentarios(leer("src/app/api/cron/vigilar-crons/route.ts"));
-    if (!/const avisosLectura = await vigilarLectura\(sb, ahora\);\n\s*alertas \+= avisosLectura\.length;/.test(vig)) F("§5 vigilar-crons no vigila la lectura de avisos");
+    if (!/const avisosLectura = await vigilarLectura\(createServiceClient\(\), ahora\);\n\s*alertas \+= avisosLectura\.length;/.test(vig)) F("§5 vigilar-crons no vigila la lectura de avisos");
     const iVig = vig.indexOf("await vigilarLectura(");
     const iCierre = vig.indexOf("return cerrarCron(sb, NOMBRE, { procesados");
     if (iVig < 0 || iCierre < 0 || iVig > iCierre) F("§5 la vigilancia de la lectura no corre antes de cerrar la corrida");
     const srv = sinComentarios(leer("src/lib/avisos/alertas-lectura-servidor.ts"));
-    const m = srv.match(/async function aplicar\([^)]*\)[^{]*\{([\s\S]*?)\n\}/);
+    const m = srv.match(/async function aplicarAlertasLectura\([^)]*\)[^{]*\{([\s\S]*?)\n\}/);
     const cuerpo = m?.[1] ?? "";
-    const iG = cuerpo.indexOf("await guardarEstado(sb, despues)"), iA = cuerpo.indexOf("await avisar(sb, NOMBRE_ALERTAS_LECTURA, a)");
+    const iG = cuerpo.indexOf("await guardarEstadoAlertasLectura(sb, despues)"), iA = cuerpo.indexOf("await avisar(sb, NOMBRE_ALERTAS_LECTURA, a)");
     if (iG < 0 || iA < 0 || iG > iA) F("§5 el servidor avisa antes de guardar el estado (repetiría el correo cada 6 horas)");
     if (!/const r = alVigilarLectura\(e, ultima, ahora, grupos\);/.test(srv) || !/const ultima = await leerUltimaLectura\(sb\);/.test(srv)) F("§5 la vigilancia no decide con la última lectura de la base");
-    if (!/const grupos = await leerGrupos\(sb\);/.test(srv) || !/\.eq\("key", CLAVE_GRUPOS_LEIDOS\)/.test(srv)) F("§5 la vigilancia no lee las fechas por grupo del lector");
+    if (!/const grupos = await leerGruposLectura\(sb\);/.test(srv) || !/\.eq\("key", CLAVE_GRUPOS_LEIDOS\)/.test(srv)) F("§5 la vigilancia no lee las fechas por grupo del lector");
   }
 
   if (fallas.length) {
