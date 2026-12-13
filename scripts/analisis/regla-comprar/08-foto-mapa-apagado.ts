@@ -5,7 +5,7 @@
 // Uso: node --env-file=.env.local --import tsx scripts/analisis/regla-comprar/08-foto-mapa-apagado.ts
 // ─────────────────────────────────────────────────────────────────────────────
 import { createHash } from "node:crypto";
-import { createClient } from "@supabase/supabase-js";
+import { createServiceClient } from "../../../src/lib/supabase/service";
 import { leerEstadoRegla, reglaEncendida } from "../../../src/lib/regla-comprar/interruptor";
 import { negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche } from "../../../src/lib/explorar/portal-servidor";
 import { desdeVigente } from "../../../src/lib/avisos/ventana-lectura-servidor";
@@ -15,7 +15,7 @@ import { comunaDeAviso } from "../../../src/lib/guia/semanal-candidatos";
 const md5 = (x: unknown) => createHash("md5").update(JSON.stringify(x)).digest("hex");
 
 async function main() {
-  const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  const sb = createServiceClient();
   const fila = await sb.from("config").select("key").eq("key", "regla_comprar").maybeSingle();
   const estado = await leerEstadoRegla(sb);
   const regla = await reglaEncendida(sb, null, async () => estado);

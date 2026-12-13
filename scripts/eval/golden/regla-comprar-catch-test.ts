@@ -121,7 +121,10 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   // La «foto» del pedido a la base: apagada, cada función recibe las mismas claves de siempre, sin `regla`.
   const rpcs: Array<[string, Record<string, unknown>]> = [];
   const adm = adminDeMentira({ rpcs });
-  const ahora = new Date(Date.UTC(2026, 11, 13, 12));
+  // Una fecha del pasado a propósito: desdeVigente recuerda la última lectura 5 minutos en el módulo, y esa memoria vence solo si el
+  // `ahora` siguiente queda más de 5 minutos DESPUÉS. Con una fecha futura, el tier VENTANA-LECTURA (que corre más tarde en el QUICK con
+  // el 12-dic) heredaba la lectura vacía de este admin de mentira y salía rojo.
+  const ahora = new Date(Date.UTC(2000, 0, 1));
   await todosDeLaNoche(adm, 20, ahora); await universoDeLaNoche(adm, 30, 25, ahora); await negociablesDeLaNoche(adm, 20, ahora);
   const foto = rpcs.map(([fn, a]) => `${fn}(${Object.keys(a).join(",")})`).sort().join(" ");
   if (foto !== "explorar_mapa(comunas,desde,pie,plazo) explorar_mapa_todos(comunas,desde,pie) explorar_negociar(comunas,desde,pie) explorar_negociar(comunas,desde,pie)")

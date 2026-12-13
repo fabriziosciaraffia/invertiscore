@@ -112,7 +112,8 @@ const VEINTICINCO_PERMITIDO: Record<string, { patron: RegExp; razon: string }> =
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 10): universoDeLaNoche (servidor) a 30 años sale de explorar_mapa_todos;
   // la rama de explorar_mapa quedó SOLO para el plazo de 25 años elegido (pie 20/30 a 25), así que ese 25 es la opción elegida, no
   // un supuesto por defecto. La guarda que manda los 30 años a la otra rama la exige §4 aparte.
-  "src/lib/explorar/portal-servidor.ts": { patron: /await admin\.rpc\("explorar_mapa", \{ comunas: [^\n]*pie: pie >= 30 \? 30 : 20, plazo: 25 \}\);/, razon: "la rama de los 25 años elegidos de universoDeLaNoche (a 30 años va explorar_mapa_todos)" },
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma `...conRegla(regla)` / `regla` (nada con la regla apagada; tier REGLA-COMPRAR §11). La regla de esta línea no cambia.
+  "src/lib/explorar/portal-servidor.ts": { patron: /await admin\.rpc\("explorar_mapa", \{ comunas: [^\n]*pie: pie >= 30 \? 30 : 20, plazo: 25, \.\.\.conRegla\(regla\) \}\);/, razon: "la rama de los 25 años elegidos de universoDeLaNoche (a 30 años va explorar_mapa_todos)" },
 };
 const VEINTICINCO = /25 años|plazo de 25|plazoAnios: 25|plazo_anios: 25|plazoCredito: "25"|\|\| 25\b|\?\? 25\b|plazo: 25\b|plazo = 25\b|"25"/;
 
@@ -131,7 +132,8 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
   if (!/export const PLAZO_DEPTOS = PLAZO_POR_DEFECTO;/.test(codigo("src/lib/deptos/estandar.ts")) || !/plazo: PLAZO_POR_DEFECTO/.test(codigo("src/lib/explorar/portal.ts"))) F("1 · el plazo de /deptos o de la vista global es un literal, no la constante");
   // ⚠ ACTA (02-nov-2026, goal de los cortes por statement_timeout, tier CONVIENEN-UNO §3) · el número de todo el sitio ya no lo
   // cuenta convienenHoy (retirado) desde la caché: lo cuenta el cron sobre la vista global (con su plazo) y lo guarda en config.
-  if (!/n = cuantosConvienen\(compactar\(await universoDeLaNoche\(admin, FILTROS_GLOBALES\.pie, FILTROS_GLOBALES\.plazo, ahora\)\)\);/.test(codigo("src/lib/explorar/convienen-guardado.ts"))) F("1 · el número de todo el sitio no cuenta la vista global (con su plazo)");
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma `...conRegla(regla)` / `regla` (nada con la regla apagada; tier REGLA-COMPRAR §11). La regla de esta línea no cambia.
+  if (!/n = cuantosConvienen\(compactar\(await universoDeLaNoche\(admin, FILTROS_GLOBALES\.pie, FILTROS_GLOBALES\.plazo, ahora, regla\)\)\);/.test(codigo("src/lib/explorar/convienen-guardado.ts"))) F("1 · el número de todo el sitio no cuenta la vista global (con su plazo)");
   // El conteo de /deptos: con el plazo en cada llamada y en la clave (un conteo a 25 años nunca se sirve como de 30).
   for (const p of ["src/lib/deptos/servidor.ts", "src/lib/casa/sin-oferta-servidor.ts"]) {
     const c = codigo(p);
@@ -181,7 +183,8 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
   }
   for (const [f, ok] of Object.entries(VEINTICINCO_PERMITIDO)) if (!ok.patron.test(codigo(f))) F(`4 · la excepción de ${f} ya no existe (sácala de la lista: ${ok.razon})`);
   // La excepción de portal-servidor.ts solo vale si el plazo por defecto (30) NO llega a esa rama.
-  if (!/if \(plazo >= 30\) return \(await todosDeLaNoche\(admin, pie, ahora\)\)\.pines;\s*const \{ data, error \} = await admin\.rpc\("explorar_mapa",/.test(codigo("src/lib/explorar/portal-servidor.ts"))) F("4 · el plazo por defecto (30 años) llega a la rama de explorar_mapa con 25");
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma `...conRegla(regla)` / `regla` (nada con la regla apagada; tier REGLA-COMPRAR §11). La regla de esta línea no cambia.
+  if (!/if \(plazo >= 30\) return \(await todosDeLaNoche\(admin, pie, ahora, regla\)\)\.pines;\s*const \{ data, error \} = await admin\.rpc\("explorar_mapa",/.test(codigo("src/lib/explorar/portal-servidor.ts"))) F("4 · el plazo por defecto (30 años) llega a la rama de explorar_mapa con 25");
   if (/25 años/.test(JSON.stringify([po.COMO_SE_CALCULA.estandar, ...po.COMO_SE_CALCULA.perfil(4.07)]) + po.PORTAL_COPY.tasaFija(4.07))) F("4 · «¿Cómo se calcula?» dice 25 años");
 
   // ── 5 · LA BARRA, ABAJO Y LA LISTA ──

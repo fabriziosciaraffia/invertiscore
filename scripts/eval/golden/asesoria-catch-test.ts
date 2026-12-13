@@ -426,7 +426,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const srvA = codigo("src/lib/asesoria/servidor.ts");
       // ⚠ ACTA 12-dic-2026 (la lectura de avisos se cae, ventana-lectura.ts): antes exigía los 7 días fijos (VENTANA_SEMANAL_DIAS * 864e5);
       // ahora la ventana es la vigente del mapa, que se ancla en la última lectura si pasan 48 horas sin leer. La regla —el mismo universo que el mapa— no cambia.
-      if (!/admin\.rpc\("asesoria_candidatos", \{ p_comunas: comunas, p_desde: desde, p_tope: null \}\)/.test(srvA) || !/const comunas = \[\.\.\.\(COMUNAS_DISPONIBLES as readonly string\[\]\)\]\.map\(comunaDeAviso\);/.test(srvA) || !/const desde = await desdeVigente\(admin\);/.test(srvA)) F("12 · el universo de la asesoría no es el del mapa (comunas o ventana)");
+      // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma `p_regla` solo si es true (apagada, el pedido de antes). La regla —el mismo universo que el mapa— no cambia.
+      if (!/admin\.rpc\("asesoria_candidatos", \{ p_comunas: comunas, p_desde: desde, p_tope: null, \.\.\.\(regla === true \? \{ p_regla: true \} : \{\}\) \}\)/.test(srvA) || !/const comunas = \[\.\.\.\(COMUNAS_DISPONIBLES as readonly string\[\]\)\]\.map\(comunaDeAviso\);/.test(srvA) || !/const desde = await desdeVigente\(admin\);/.test(srvA)) F("12 · el universo de la asesoría no es el del mapa (comunas o ventana)");
       // ⚠ ACTA (01-dic-2026, Franco en celular): en la plata al mes cada monto dice «…» hasta que llega su respuesta (respuestas[m] ? … : null).
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): sin la bandeja; `calzan` es null hasta que llega la respuesta de SU aporte, y el cierre dice «…».
       if (!/const r = respuestas\[aporteElegido\];\s*return r \? enSuLugar\.filter\(\(x\) => idsDelPlazo\(r, plazo\)\.has\(x\.avisoId\)\) : null;/.test(comp)
