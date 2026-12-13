@@ -1,3 +1,6 @@
+-- ⚠ APLICADO EL 13-DIC-2026 (lo aplicó Claude) Y LLEVADO A supabase/migrations/20261216_regla_comprar_*.sql: esos archivos son la
+--   fuente, iguales carácter por carácter a pg_get_functiondef de la base. Este archivo queda como la PROPUESTA del diseño: su 2.9 a
+--   2.11 estaba atrás de la base (invierte_alternativas ya tenía v_desde y ventana_avisos_desde) y lleva comentarios «-- REGLA».
 -- ─────────────────────────────────────────────────────────────────────────────
 -- LA REGLA NUEVA DE COMPRAR · SQL PROPUESTO (13-dic-2026; docs/motor/regla-comprar-diseno.md §B y §C).
 -- PROPUESTA PARA REVISAR: NO ESTÁ EN supabase/migrations A PROPÓSITO. La revisa y la aplica Claude, por partes (§H, tanda 0).
