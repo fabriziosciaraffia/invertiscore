@@ -524,12 +524,18 @@ export function esUltimaCorridaArmar(ahora: Date = new Date()): boolean {
  *   · sin ninguno (sin coincidencias, pendiente vacía, o todos se despublicaron) → el correo corto «Esta semana no
  *     apareció ninguno…», con el enlace a su perfil.
  * Hasta hoy, con menos de tres no había correo, y la pendiente del domingo nunca salía.
+ *
+ * SIN CANDIDATOS NO SE ENVÍA NADA (13-dic-2026, decisión de Fabrizio; deroga el correo corto del 13-oct). Mientras la
+ * lectura de avisos se reemplaza (el lector por páginas abiertas), la ventana de 7 días del semanal queda vacía para
+ * todos y el correo corto habría salido a cada persona diciendo «no apareció ninguno», o «anoche había N publicados…»
+ * contando con la ventana de 21 días: falso dos veces. La regla vale siempre, no solo esas semanas: sin un depto
+ * vigente, la fila se descarta y nadie recibe un correo vacío. `enviarSinSeleccion` y `correoSemanalVacio` se conservan.
  */
-export function queEnviarSemanal(deptosVigentes: number, opts: { delDiaReciente?: boolean; nuevos?: number } = {}): "seleccion" | "vacio" | "nada" {
+export function queEnviarSemanal(deptosVigentes: number, opts: { delDiaReciente?: boolean; nuevos?: number } = {}): "seleccion" | "nada" {
   // EL CORREO DEL DÍA ES EL SEMANAL DE ESA SEMANA (16-oct-2026): el lunes siguiente va solo si hay nuevos. Lo ya visto
   // (19-oct-2026: «Ya te lo mandamos», «Ya lo analizaste») no cuenta como nuevo.
   if (opts.delDiaReciente && (opts.nuevos ?? deptosVigentes) === 0) return "nada";
-  return deptosVigentes >= 1 ? "seleccion" : "vacio";
+  return deptosVigentes >= 1 ? "seleccion" : "nada";
 }
 
 /** El reintento del lunes temprano (13-oct-2026): las selecciones que el domingo quedaron pendientes se vuelven a

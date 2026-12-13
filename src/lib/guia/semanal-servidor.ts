@@ -899,8 +899,8 @@ export async function enviarSeleccion(admin: SupabaseClient, filaLeida: FilaSele
   const delDia = await delDiaReciente(admin, fila.user_id);
   const nuevos = [...deptos, ...deptosCortos].filter((d) => !d.visto).length;
   const que = queEnviarSemanal(conLargo || conCorto ? deptos.length + deptosCortos.length : 0, { delDiaReciente: delDia.enviado, nuevos: conLargo || conCorto ? nuevos : 0 });
+  // Sin ningún depto no sale nada (13-dic-2026, decisión de Fabrizio): ni el correo corto.
   if (que === "nada") return descartar();
-  if (que === "vacio") return enviarSinSeleccion(admin, fila, sitio);
   // Los números del primer bloque que tenga (el de renta larga, si existe) van arriba del correo.
   const combo = (conLargo ? fila.combinacion : fila.combinacion_str)!;
   const [{ data: u }, { data: pb }, { data: ultimo }, { count: enviadasAntes, error: eAntes }] = await Promise.all([

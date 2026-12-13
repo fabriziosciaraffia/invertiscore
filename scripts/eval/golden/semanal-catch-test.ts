@@ -177,7 +177,8 @@ export async function runSemanalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA (16-oct-2026, goal «la puerta B») · la regla sabe del correo del día: con él en la semana, el lunes va solo
   // si hay nuevos («nada» descarta); sin bloques, como sin deptos.
   // ⚠ ACTA (19-oct-2026, «lo ya visto no ocupa lugar») · la regla recibe además cuántos son NUEVOS: lo visto no cuenta como nuevo después del correo del día (SEMANAL §15).
-  if (!/const que = queEnviarSemanal\(conLargo \|\| conCorto \? deptos\.length \+ deptosCortos\.length : 0, \{ delDiaReciente: delDia\.enviado, nuevos: conLargo \|\| conCorto \? nuevos : 0 \}\);\s*if \(que === "nada"\) return descartar\(\);\s*if \(que === "vacio"\) return enviarSinSeleccion\(admin, fila, sitio\);/.test(srv)) F("5 · el envío no pasa por la regla de qué mandar (queEnviarSemanal)");
+  // ⚠ ACTA (13-dic-2026, decisión de Fabrizio) · sin deptos no sale nada: el envío ya no llama al correo corto (SEMANAL-SIN-SILENCIO §2).
+  if (!/const que = queEnviarSemanal\(conLargo \|\| conCorto \? deptos\.length \+ deptosCortos\.length : 0, \{ delDiaReciente: delDia\.enviado, nuevos: conLargo \|\| conCorto \? nuevos : 0 \}\);\s*if \(que === "nada"\) return descartar\(\);/.test(srv)) F("5 · el envío no pasa por la regla de qué mandar (queEnviarSemanal)");
   if (!/pb\?\.semanal_baja_at\) return descartar\(\);/.test(srv)) F("5 · se le manda a quien se dio de baja");
 
   // 6 · el clic y el análisis

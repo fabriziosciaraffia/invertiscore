@@ -54,13 +54,17 @@ export async function runSemanalSinSilencioTier(): Promise<{ hard: number }> {
 
   // ── 2 · la pendiente no pierde la semana ────────────────────────────────────
   if (queEnviarSemanal(1) !== "seleccion" || queEnviarSemanal(2) !== "seleccion" || queEnviarSemanal(5) !== "seleccion") F("2 · con uno o dos confirmados no sale la selección (se pierde la semana)");
-  if (queEnviarSemanal(0) !== "vacio") F("2 · sin ningún depto no sale el correo corto");
+  // ⚠ ACTA (13-dic-2026, decisión de Fabrizio) · SIN CANDIDATOS NO SE ENVÍA NADA: deroga el correo corto del 13-oct. Mientras
+  // se reemplaza la lectura de avisos, la ventana de 7 días queda vacía y el correo corto habría salido a todos, y su
+  // «anoche había N publicados» contaba con la ventana de 21 días. Antes se exigía "vacio"; ahora se exige que no salga nada
+  // y que el envío ya no llame al correo corto.
+  if (queEnviarSemanal(0) !== "nada" || queEnviarSemanal(0, { delDiaReciente: false }) !== "nada") F("2 · sin ningún depto sale un correo (debe descartarse)");
   const srv = sinComentarios(leer("src/lib/guia/semanal-servidor.ts"));
   const enviar = srv.slice(srv.indexOf("export async function enviarSeleccion"), srv.indexOf("export async function enviarSinSeleccion"));
   // ⚠ ACTA (16-oct-2026, goal «la puerta B») · descarta sin mandar SOLO si esa semana ya salió su correo del día (que es
   // el semanal de esa semana) y no hay nuevos; sin él, el correo corto como siempre (PUERTA-B §4).
   // ⚠ ACTA (19-oct-2026, «lo ya visto no ocupa lugar») · la regla recibe además cuántos son NUEVOS: lo visto no cuenta como nuevo después del correo del día (SEMANAL §15).
-  if (!/const que = queEnviarSemanal\(conLargo \|\| conCorto \? deptos\.length \+ deptosCortos\.length : 0, \{ delDiaReciente: delDia\.enviado, nuevos: conLargo \|\| conCorto \? nuevos : 0 \}\);\s*if \(que === "nada"\) return descartar\(\);\s*if \(que === "vacio"\) return enviarSinSeleccion\(admin, fila, sitio\);/.test(enviar) || /MINIMO_SEMANAL/.test(enviar) || queEnviarSemanal(0, { delDiaReciente: false }) !== "vacio")
+  if (!/const que = queEnviarSemanal\(conLargo \|\| conCorto \? deptos\.length \+ deptosCortos\.length : 0, \{ delDiaReciente: delDia\.enviado, nuevos: conLargo \|\| conCorto \? nuevos : 0 \}\);\s*if \(que === "nada"\) return descartar\(\);/.test(enviar) || /MINIMO_SEMANAL/.test(enviar) || /enviarSinSeleccion\(/.test(enviar))
     F("2 · el envío exige tres deptos o descarta sin mandar nada");
   if (!/update\(\{ estado: fila\.estado, enviada_at: null \}\)/.test(enviar)) F("2 · si Resend falla, la fila no vuelve a su estado (la pendiente pasaría a armada)");
   const rutaEnviar = sinComentarios(leer("src/app/api/cron/semanal-enviar/route.ts"));
