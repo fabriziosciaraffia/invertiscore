@@ -65,6 +65,7 @@ import { runCopySinIaTier } from "./copy-sin-ia-catch-test";
 import { runCifraComparablesTier } from "./cifra-comparables-catch-test";
 import { runLecturaPaginadaTier } from "./lectura-paginada-catch-test";
 import { runActivoAvisosTier } from "./activo-avisos-catch-test";
+import { runReglaComprarTier } from "./regla-comprar-catch-test";
 import { runPieCeroTier } from "./pie-cero-catch-test";
 import { runMatrizExtremosTier } from "./matriz-extremos-catch-test";
 import { runDemoPublicoTier } from "./demo-publico-catch-test";
@@ -474,8 +475,12 @@ process.on("uncaughtException", corteDelQuick);
   // cadena de cada llamada, no los casos. Verificado en rojo con 13 mutaciones.
   totalHard += cuenta(runLecturaPaginadaTier()).hard;
   // Tier ACTIVO-AVISOS (02-dic-2026, 0 tokens, sin base): la regla del activo en paralelo — freno gradual, niveles, g de empate,
-  // rebaja ≤ 15 % y el cron que escribe solo sus columnas. Verificado en rojo con 8 mutaciones.
+  // rebaja ≤ 15 % y el cron que escribe solo sus columnas. Verificado en rojo con 8 mutaciones, y su §7 (lo que guarda para la regla de Comprar, 13-dic-2026) con 11 más.
   totalHard += cuenta(runActivoAvisosTier()).hard;
+  // Tier REGLA-COMPRAR (13-dic-2026, 0 tokens, sin base): el interruptor de la regla nueva de Comprar —apagado sin fila o con error,
+  // «prueba» solo para cuentas de prueba—, la landing lee el número de la regla solo encendida para todos, y apagado cada caché y
+  // cada pedido a la base son los de antes. Verificado en rojo con 17 mutaciones.
+  totalHard += cuenta(await runReglaComprarTier()).hard;
   // Tier PIE-CERO (25-sep-2026, 0 tokens, sin base): sin pie la dimensión de capital es el flujo
   // y el gate 2 aplica su brazo de flujo; ningún Buscar otro llega a Comprar con pie y plazo sin
   // descuento. Verificado en rojo con 13 mutaciones.

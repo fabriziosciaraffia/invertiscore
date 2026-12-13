@@ -204,8 +204,9 @@ export async function runConvienenUnoTier(): Promise<{ hard: number }> {
   if (!/if \(n == null && !error\) captureApiWarning\(/.test(codigo("src/lib/explorar/convienen-guardado.ts"))) F("3 · sin número guardado, la portada no lo reporta");
   const vivo = codigo("src/lib/landing-vivo.ts");
   // La landing lee las dos filas de la noche en un pedido, el número de la del mapa, y sin él lo reporta. No calcula el universo.
-  if (!/\.from\("config"\)\.select\("key, value"\)\.in\("key", \[CLAVE_RESUMEN_NOCHE, CLAVE_CONVIENEN_MAPA\]\)/.test(vivo)
-    || !/const convienen = convienenMapaGuardado\(valor\(CLAVE_CONVIENEN_MAPA\)\);\s*if \(convienen == null\) aviso\("convienen", /.test(vivo)
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma el interruptor —`...argRegla(regla)` en la caché, `regla` en la lectura, `claveConvienen(regla)` en la landing—; apagado, la llamada, la clave y la fila leída son las de antes (tier REGLA-COMPRAR §10 y §11). La regla de esta línea no cambia.
+  if (!/reglaEncendida\(sb, null\)\.then\(\(regla\) => sb\.from\("config"\)\.select\("key, value"\)\.in\("key", \[CLAVE_RESUMEN_NOCHE, claveConvienen\(regla\)\]\)/.test(vivo)
+    || !/const convienen = convienenMapaGuardado\(valor\(clave\)\);\s*if \(convienen == null\) aviso\("convienen", /.test(vivo)
     || !/convienen: noche\.convienen,/.test(vivo)) F("3 · el título de la landing no sale del número del mapa guardado (o su falta no se reporta)");
   if (/universoDeLaNoche|descompactar|cuantosConvienen|explorar_mapa/.test(vivo)) F("3 · la landing calcula el universo para decir el número");
   const por = codigo("src/lib/deptos/portada.ts");

@@ -20,6 +20,12 @@ const RUTA = "lib/explorar/convienen-guardado";
  *  dibujan: durante el día pueden diferir en unos pocos deptos del guardado (aceptado por Fabrizio, 02-nov-2026). Antes del
  *  30-oct el dashboard y /deptos leían el `convienen` del resumen de la noche (`deptos_conteo`, otro universo). */
 export const CLAVE_CONVIENEN_MAPA = "explorar_convienen_mapa";
+/** EL MISMO NÚMERO CON LA REGLA DE COMPRAR (13-dic-2026, tanda 2): los Comprar del nivel del activo sobre el mismo universo. Se guarda
+ *  cada mañana, siempre, aunque el interruptor esté apagado (lo escribe activo-avisos al dejar la cola en cero: depende del nivel que
+ *  ese cron calcula), así encender o apagar no espera a la noche. La landing lee uno u otro según el interruptor sin persona. */
+export const CLAVE_CONVIENEN_MAPA_REGLA = "explorar_convienen_mapa_regla";
+/** La fila que corresponde al interruptor. */
+export const claveConvienen = (regla: boolean): string => (regla === true ? CLAVE_CONVIENEN_MAPA_REGLA : CLAVE_CONVIENEN_MAPA);
 
 /** Lo guardado en `config`, o null si no hay o no se lee. */
 export function convienenMapaGuardado(valor: string | null | undefined): number | null {
@@ -34,10 +40,10 @@ export function convienenMapaGuardado(valor: string | null | undefined): number 
 
 /** Lo cuenta y lo guarda (lo llama el cron de la evaluación al terminar). Sin número —la consulta falló o el mapa salió
  *  vacío— no escribe: queda el anterior, y la falla queda en Sentry. */
-export async function guardarConvienenMapa(admin: SupabaseClient, ahora: Date = new Date()): Promise<number | null> {
+export async function guardarConvienenMapa(admin: SupabaseClient, ahora: Date = new Date(), regla = false): Promise<number | null> {
   let n: number | null;
   try {
-    n = cuantosConvienen(compactar(await universoDeLaNoche(admin, FILTROS_GLOBALES.pie, FILTROS_GLOBALES.plazo, ahora)));
+    n = cuantosConvienen(compactar(await universoDeLaNoche(admin, FILTROS_GLOBALES.pie, FILTROS_GLOBALES.plazo, ahora, regla)));
   } catch (e) {
     captureApiWarning(e, { ruta: RUTA, operacion: "contar-convienen-mapa" });
     return null;
@@ -47,7 +53,7 @@ export async function guardarConvienenMapa(admin: SupabaseClient, ahora: Date = 
     return null;
   }
   const { error } = await admin.from("config").upsert(
-    { key: CLAVE_CONVIENEN_MAPA, value: JSON.stringify({ convienenMapa: n, calculadoAt: ahora.toISOString() }), updated_at: ahora.toISOString().replace("Z", "") },
+    { key: claveConvienen(regla), value: JSON.stringify({ convienenMapa: n, calculadoAt: ahora.toISOString() }), updated_at: ahora.toISOString().replace("Z", "") },
     { onConflict: "key" },
   );
   reportarFalloQuery(error, { ruta: RUTA, operacion: "guardar-convienen-mapa" });

@@ -7,6 +7,7 @@ import { arriendoDeFila, calcularActivo, filaActivo, filaSinNivel, tirPlataPropi
 import { capsMemo, filaCapCelda, usadosPorComuna } from "@/lib/activo/caps-celda";
 import { avisoYCandidato, COLS_FILA_ACTIVO, radioDeFila, type FilaCompleta } from "@/lib/activo/fila-activo";
 import { cierreDeCorrida, filaDelDia, ordenarCola, type FilaComparacion, type FilaDia } from "@/lib/activo/cola-activo";
+import { guardarConvienenMapa } from "@/lib/explorar/convienen-guardado";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LA REGLA DEL ACTIVO EN PARALELO (02-dic-2026; aprobada por Fabrizio). Cada día a las 05:10 UTC, después de evaluar-avisos (04:20)
@@ -185,12 +186,16 @@ export async function GET(request: Request) {
       if (error) captureApiWarning(error, { ruta: RUTA, operacion: "nivel-noche" }); else nivelNoche = Number(data);
     }
   }
+  // Y el número de «convienen» con la regla (13-dic-2026, tanda 2; explorar/convienen-guardado.ts): con el nivel de hoy completo, se
+  // cuenta sobre el mismo universo que el número de siempre y se guarda en su propia fila, aunque el interruptor esté apagado. Si
+  // falla queda el anterior y la corrida no cambia de resultado.
+  const convienenRegla = !dry && comparacion && cola === 0 ? await guardarConvienenMapa(sb, ahora, true).catch(() => null) : null;
 
   // Con cola, la corrida es parcial (o fallo si no avanzó) y dice cuántos quedaron: la vigía la ve en rojo, no en verde.
   const cierre = cierreDeCorrida(exitosos, fallidos, dry ? 0 : cola);
   return cerrarCron(sb, "activo-avisos", cierre.conteo,
     { dry, pendientes: pendientes.length, cola, sinCalculo, nivelViejo: comparacion?.nivel_viejo ?? null, ...(cierre.error ? { error: cierre.error } : {}),
-      cambianContraElMapa: comparacion?.cambian ?? null, capsGuardadas, nivelNoche, tasa: cfg.tasa, uf: cfg.uf, ms: Date.now() - t0,
+      cambianContraElMapa: comparacion?.cambian ?? null, capsGuardadas, nivelNoche, convienenRegla, tasa: cfg.tasa, uf: cfg.uf, ms: Date.now() - t0,
       ...(dry ? { muestra, celdas: celdas.slice(0, 10), celdasTotal: celdas.length } : {}) }, { registrar: !dry });
 }
 

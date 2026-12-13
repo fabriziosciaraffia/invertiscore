@@ -6,6 +6,7 @@
 // Las cifras de UN depto (la corrida única) no entran todavía: tarda ~2 s y el chat no sabe qué depto mira la persona.
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
+import { argRegla } from "@/lib/regla-comprar/interruptor";
 import { createServiceClient } from "@/lib/supabase/service";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { universoAsesoria } from "@/lib/asesoria/servidor";
@@ -30,7 +31,10 @@ function tarjetaValida(t: unknown): { n: number; lugar: string | null } | null {
 const pct = (x: number) => `${String(Math.round(x * 10) / 10).replace(".", ",")} %`;
 const PLAZO_LENTO_MS = 1500;
 
-const conteosCache = unstable_cache(async () => conteosDelDia(createServiceClient()), ["franco-conteos-v1"], { revalidate: 3600 });
+// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la clave suma `regla` solo si es true (regla-comprar/interruptor.ts › argRegla). Los conteos con la
+// regla llegan con Franco (tanda 4): hasta entonces el argumento solo separa la entrada.
+const conteosCache = unstable_cache(async (regla?: true) => { void regla; return conteosDelDia(createServiceClient()); }, ["franco-conteos-v1"], { revalidate: 3600 });
+const conteosDe = (regla = false) => conteosCache(...argRegla(regla));
 const brechaCache = unstable_cache(async (uf: number) => brechaPorComuna(await leerAvisosBrecha(createServiceClient(), uf)), ["franco-brecha-v1"], { revalidate: 86_400 });
 
 /** Lo que llega antes del plazo, o null (y lo demás sigue llenando la caché). */
@@ -78,7 +82,7 @@ export interface PedidoDatos { numeros?: unknown; aporte?: unknown; aporteLibre?
 
 export async function datosParaFranco(p: PedidoDatos): Promise<{ herramientas: string; perfil: string; perfilDatos: PerfilConversa }> {
   const admin = createServiceClient();
-  const [cfg, univ, conteos] = await Promise.all([leerConfigGuia(admin), aTiempo(universoRapido(), PLAZO_UNIVERSO_MS), aTiempo(conteosCache())]);
+  const [cfg, univ, conteos] = await Promise.all([leerConfigGuia(admin), aTiempo(universoRapido(), PLAZO_UNIVERSO_MS), aTiempo(conteosDe())]);
   const universo = univ ?? [];
   const brecha = await aTiempo(brechaRapida(cfg.uf));
   const rinde = rindeComunas(universo, cfg.uf);

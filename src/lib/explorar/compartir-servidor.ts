@@ -15,6 +15,7 @@
 // mirando con otro pie u otro plazo).
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
+import { argRegla } from "@/lib/regla-comprar/interruptor";
 import { ventanaVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reportarFalloQuery } from "@/lib/observabilidad";
@@ -113,12 +114,14 @@ function negociadoDe(x: unknown): NegociadoCompartido | null {
  *  la página que abre el enlace de un negociado y el texto de quien comparte con otro pie, a veces varias veces seguidas por
  *  el mismo enlace —la verificación de un negociado lee comparables: se hace una vez por aviso y tope—. Una falla no se
  *  guarda. */
+// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la clave suma `regla` solo si es true (regla-comprar/interruptor.ts › argRegla). La ficha con la regla
+// se arma en su tanda (el enlace compartido, tanda 5): hasta entonces el argumento solo separa la entrada.
 const fichaCacheada = unstable_cache(
-  async (avisoId: string, modalidad: ModalidadPortal, tope: number | null): Promise<FichaCompartida | null> => fichaCompartida(createServiceClient(), avisoId, modalidad, { veredicto: true, tope }),
+  async (avisoId: string, modalidad: ModalidadPortal, tope: number | null, regla?: true): Promise<FichaCompartida | null> => { void regla; return fichaCompartida(createServiceClient(), avisoId, modalidad, { veredicto: true, tope }); },
   ["explorar-compartido-v2"],
   { revalidate: 600 },
 );
-export function fichaCompartidaCacheada(avisoId: string, modalidad: ModalidadPortal, tope: number | null = null): Promise<FichaCompartida | null> {
+export function fichaCompartidaCacheada(avisoId: string, modalidad: ModalidadPortal, tope: number | null = null, regla = false): Promise<FichaCompartida | null> {
   const m = modalidad === "str" ? "str" : "ltr";
-  return esAvisoId(avisoId) ? fichaCacheada(avisoId.toLowerCase(), m, m === "ltr" && esTopeNegociar(tope) ? Number(tope) : null) : Promise.resolve(null);
+  return esAvisoId(avisoId) ? fichaCacheada(avisoId.toLowerCase(), m, m === "ltr" && esTopeNegociar(tope) ? Number(tope) : null, ...argRegla(regla)) : Promise.resolve(null);
 }

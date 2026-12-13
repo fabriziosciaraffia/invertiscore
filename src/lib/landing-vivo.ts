@@ -49,7 +49,8 @@ import { capRateNetoLtrPct } from "@/lib/cap-rate-hallazgo";
 import { resolverArriendoReferencia, type ArriendoReferencia } from "@/lib/arriendo-referencia";
 import { titularMotor } from "@/lib/titular-motor";
 import { estadoRecomendacion, type EstadoRecomendacion } from "@/lib/lo-que-haria-yo";
-import { CLAVE_CONVIENEN_MAPA, convienenMapaGuardado } from "@/lib/explorar/convienen-guardado";
+import { claveConvienen, convienenMapaGuardado } from "@/lib/explorar/convienen-guardado";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import { CLAVE_RESUMEN_NOCHE, resumenGuardado } from "@/lib/deptos/servidor";
 import { metricaValorONull, type AIAnalysisV2, type AnalisisInput, type FullAnalysisResult, type Hallazgo, type HallazgoDistanciaVeredicto, type MixPalancas, type Veredicto } from "@/lib/types";
 import RESPALDO from "./landing-respaldo.json";
@@ -373,12 +374,14 @@ export async function leerDatosLanding(): Promise<DatosLanding> {
     // filas de `config` que escribe el cron de la evaluación; se leen en un solo pedido. La landing no calcula el universo:
     // cada regeneración llamaba a explorar_mapa dos veces y la revalidación se cortaba por timeout sin llegar a Sentry. Sin
     // número guardado, el título sale sin cifra y la falta queda en Sentry.
-    Promise.resolve(sb.from("config").select("key, value").in("key", [CLAVE_RESUMEN_NOCHE, CLAVE_CONVIENEN_MAPA]))
-      .then(({ data, error }) => {
+    // LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la landing no tiene persona, así que lee el número de la regla solo con el interruptor
+    // encendido para todos (en «prueba» sigue el de siempre). Apagada, el pedido es el de antes.
+    reglaEncendida(sb, null).then((regla) => sb.from("config").select("key, value").in("key", [CLAVE_RESUMEN_NOCHE, claveConvienen(regla)]).then((r) => ({ ...r, clave: claveConvienen(regla) })))
+      .then(({ data, error, clave }) => {
         if (error) throw error;
         const valor = (key: string) => ((data ?? []) as Array<{ key: string; value: string | null }>).find((f) => f.key === key)?.value;
-        const convienen = convienenMapaGuardado(valor(CLAVE_CONVIENEN_MAPA));
-        if (convienen == null) aviso("convienen", new Error(`sin el número del mapa guardado (config ${CLAVE_CONVIENEN_MAPA})`));
+        const convienen = convienenMapaGuardado(valor(clave));
+        if (convienen == null) aviso("convienen", new Error(`sin el número del mapa guardado (config ${clave})`));
         return { convienen, revisados: resumenGuardado(valor(CLAVE_RESUMEN_NOCHE))?.revisados ?? null };
       })
       .catch((e) => { aviso("noche", e); return { convienen: null, revisados: null }; }),

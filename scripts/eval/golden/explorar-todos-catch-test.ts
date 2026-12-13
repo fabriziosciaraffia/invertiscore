@@ -84,7 +84,8 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
   const guardado = codigo("src/lib/explorar/convienen-guardado.ts");
   if (!/cuantosConvienen\(compactar\(await universoDeLaNoche\(/.test(guardado)) F("3 · el número guardado (landing y /deptos) ya no sale de cuantosConvienen sobre universoDeLaNoche");
   const serv = codigo("src/lib/explorar/portal-servidor.ts");
-  if (!/if \(plazo >= 30\) return \(await todosDeLaNoche\(admin, pie, ahora\)\)\.pines;/.test(serv)) F("3 · universoDeLaNoche a 30 años no sale de los Comprar de explorar_mapa_todos: el contador y la landing podrían diferir");
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma el interruptor —`...argRegla(regla)` en la caché, `regla` en la lectura, `claveConvienen(regla)` en la landing—; apagado, la llamada, la clave y la fila leída son las de antes (tier REGLA-COMPRAR §10 y §11). La regla de esta línea no cambia.
+  if (!/if \(plazo >= 30\) return \(await todosDeLaNoche\(admin, pie, ahora, regla\)\)\.pines;/.test(serv)) F("3 · universoDeLaNoche a 30 años no sale de los Comprar de explorar_mapa_todos: el contador y la landing podrían diferir");
 
   // ── 4 · la barra: Usados (Proyectos escondido) y Filtros; sin «Ver solo Comprar» ──
   const cli = codigo("src/app/explorar/explorar-cliente.tsx");
@@ -476,7 +477,7 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
       const partes: string[] = [];
       if (pcx) await pcx.nocheExplorar(20, 30, null, { vigente: async () => 7, leerToken: () => null, token: () => "S7", deSello: async (n: number, _pie: number, _plazo: number, parte?: string) => { partes.push(parte ?? "(nada)"); return { n, universo: { comunas: [], filas: [] }, negociados: null, noConviene: null }; } }, "no");
       const srcPc = codigo("src/lib/explorar/portal-cache.ts");
-      if (partes.join() !== "no" || !/parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\)/.test(srcPc) || !/parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie\)/.test(srcPc)) F(`16 · una parte lee las dos entradas de la caché (o no le llega a la lectura: ${partes.join()})`); }
+      if (partes.join() !== "no" || !/parte !== "no" \? nocheDeSello\(n, pie, plazo, \.\.\.argRegla\(regla\)\) : Promise\.resolve\(null\)/.test(srcPc) || !/parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie, \.\.\.argRegla\(regla\)\)/.test(srcPc)) F(`16 · una parte lee las dos entradas de la caché (o no le llega a la lectura: ${partes.join()})`); }
     // El navegador: los No conviene quedan PENDIENTES (no «cero») hasta su parte; se piden después del primer dibujo, con el mismo sello,
     // y el encuadre no depende de ellos (no mueve el mapa al llegar).
     if (!/no: d\.noConviene \? noDe\(d\.noConviene\) : undefined/.test(cli) || !/return universo && u && u\.no \? u\.no : null;/.test(cli)) F("16 · mientras llega la segunda parte, el contador diría «No conviene · 0» (pendiente confundido con vacío)");

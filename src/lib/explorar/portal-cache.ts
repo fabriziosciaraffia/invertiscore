@@ -11,6 +11,9 @@
 // Un `unstable_cache` dentro de otro se saltea la caché (Next 14.2, unstable-cache.js: `fetchCache: "force-no-store"` en el
 // callback), así que el puntero no deja lista la noche: el primer pedido de cada sello la lee (~0,6-1 s medidos, en el Suspense).
 // Una falla del universo no se guarda; la de la capa se reintenta una vez y, si sigue, la noche sale sin capa (el mapa no cae).
+// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la noche con la regla es OTRA entrada. El booleano va como último argumento SOLO si es
+// true (`...argRegla(regla)`): apagada, la llamada —y con ella la clave de unstable_cache, que sale de los argumentos— es la de antes,
+// así que desplegar no invalida nada y la noche con regla y la sin regla conviven sin pisarse.
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -19,6 +22,7 @@ import { negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche, type Respuesta
 import { capaDeLaNoche, compactarNegociados, sinCifrasNegociados, type NegociadosCompactos } from "./capa-negociar";
 import { sinCifras as universoSinCifras } from "./abierto";
 import { selloDeHora, selloDeToken, tokenDeSello, VIDA_SELLO_S } from "./sello-noche";
+import { argRegla } from "@/lib/regla-comprar/interruptor";
 
 /** La noche de un sello, como se guarda: el número del sello y lo leído junto. */
 // `noConviene` (25-nov-2026, el mapa con todos los deptos): los No conviene de la noche, sin cifras (solo tramos). Null a 25 años.
@@ -30,17 +34,18 @@ export interface NocheExplorar { sello: string | null; universo: UniversoCompact
 const capaDe = (pie: number, plazo: number) => capaDeLaNoche({ modalidad: "ltr", pie, plazo, tasa: null } as Parameters<typeof capaDeLaNoche>[0]);
 
 const nocheDeSello = unstable_cache(
-  async (n: number, pie: number, plazo: number): Promise<NocheGuardada> => {
+  async (n: number, pie: number, plazo: number, regla?: true): Promise<NocheGuardada> => {
     const admin = createServiceClient();
+    const r = regla === true;
     // A 30 AÑOS (25-nov-2026, explorar_mapa_todos): los Comprar y los Ajustar con su «Conviene desde UF X». Los No conviene van en su
     // PROPIA entrada (noConvieneDeSello): las tres clases juntas pesan 2,25 MB y unstable_cache no guarda más de 2 MB (medido el 25-nov).
     if (plazo >= 30) {
-      const t = await todosDeLaNoche(admin, pie);
+      const t = await todosDeLaNoche(admin, pie, new Date(), r);
       return { n, universo: compactar(t.pines), negociados: compactarNegociados(t.negociados) };
     }
-    const leerCapa = () => negociablesDeLaNoche(admin, pie);
+    const leerCapa = () => negociablesDeLaNoche(admin, pie, new Date(), r);
     const [u, neg] = await Promise.all([
-      universoDeLaNoche(admin, pie, plazo),
+      universoDeLaNoche(admin, pie, plazo, new Date(), r),
       capaDe(pie, plazo) ? leerCapa().catch(leerCapa).catch(() => null) : Promise.resolve(null),
     ]);
     return { n, universo: compactar(u), negociados: neg ? compactarNegociados(neg) : null };
@@ -52,7 +57,7 @@ const nocheDeSello = unstable_cache(
 
 /** LOS NO CONVIENE DE LA NOCHE, aparte (25-nov-2026): ~1,3 MB, bajo el tope de 2 MB de unstable_cache. Mismo sello y misma vida. */
 const noConvieneDeSello = unstable_cache(
-  async (n: number, pie: number): Promise<UniversoCompacto> => { void n; return compactar((await todosDeLaNoche(createServiceClient(), pie)).noConviene); },
+  async (n: number, pie: number, regla?: true): Promise<UniversoCompacto> => { void n; return compactar((await todosDeLaNoche(createServiceClient(), pie, new Date(), regla === true)).noConviene); },
   ["explorar-noche-no-v1"],
   { revalidate: VIDA_SELLO_S * 2 },
 );
@@ -61,10 +66,10 @@ const noConvieneDeSello = unstable_cache(
 export type ParteNoche = "todo" | "base" | "no";
 const UNIVERSO_VACIO: UniversoCompacto = { comunas: [], filas: [] };
 /** La noche de un sello: las dos entradas, en paralelo, o la que pida la parte. Sin los No conviene (si fallan), el mapa sigue con dos. */
-const nocheCompleta = async (n: number, pie: number, plazo: number, parte: ParteNoche = "todo"): Promise<NocheGuardada> => {
+const nocheCompleta = async (n: number, pie: number, plazo: number, parte: ParteNoche = "todo", regla = false): Promise<NocheGuardada> => {
   const [g, no] = await Promise.all([
-    parte !== "no" ? nocheDeSello(n, pie, plazo) : Promise.resolve(null),
-    parte !== "base" && plazo >= 30 ? noConvieneDeSello(n, pie).catch(() => null) : Promise.resolve(null),
+    parte !== "no" ? nocheDeSello(n, pie, plazo, ...argRegla(regla)) : Promise.resolve(null),
+    parte !== "base" && plazo >= 30 ? noConvieneDeSello(n, pie, ...argRegla(regla)).catch(() => null) : Promise.resolve(null),
   ]);
   return { n, universo: g?.universo ?? UNIVERSO_VACIO, negociados: g?.negociados ?? null, noConviene: no };
 };
@@ -74,7 +79,7 @@ const selloVigenteCache = unstable_cache(async (): Promise<number> => selloDeHor
 /** De dónde sale la noche (el tier EXPLORAR-PASADA las reemplaza para probar la regla sin la base ni Next). */
 export interface FuentesNoche {
   vigente: () => Promise<number>;
-  deSello: (n: number, pie: number, plazo: number, parte?: ParteNoche) => Promise<NocheGuardada>;
+  deSello: (n: number, pie: number, plazo: number, parte?: ParteNoche, regla?: boolean) => Promise<NocheGuardada>;
   token: (n: number) => string | null;
   leerToken: (t: string) => number | null;
 }
@@ -86,9 +91,9 @@ const FUENTES: FuentesNoche = {
 };
 
 /** LA NOCHE DE EXPLORAR: la del sello que trae el pedido si vale (el de la página que lo hizo), o la del vigente. */
-export async function nocheExplorar(pie: number, plazo: number, sello: string | null = null, f: FuentesNoche = FUENTES, parte: ParteNoche = "todo"): Promise<NocheExplorar> {
+export async function nocheExplorar(pie: number, plazo: number, sello: string | null = null, f: FuentesNoche = FUENTES, parte: ParteNoche = "todo", regla = false): Promise<NocheExplorar> {
   const n = (sello ? f.leerToken(sello) : null) ?? (await f.vigente());
-  const g = await f.deSello(n, pie >= 30 ? 30 : 20, plazo >= 30 ? 30 : 25, parte);
+  const g = regla ? await f.deSello(n, pie >= 30 ? 30 : 20, plazo >= 30 ? 30 : 25, parte, true) : await f.deSello(n, pie >= 30 ? 30 : 20, plazo >= 30 ? 30 : 25, parte);
   return { sello: f.token(g.n), universo: g.universo, negociados: g.negociados, noConviene: g.noConviene ?? null };
 }
 

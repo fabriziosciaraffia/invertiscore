@@ -5,6 +5,7 @@
 // (cuenta o dispositivo) y por IP, en hash; si el conteo falla, no se responde.
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
+import { argRegla } from "@/lib/regla-comprar/interruptor";
 import { desdeVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import { createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -28,13 +29,14 @@ export const TOPE_APORTE_IP = 60;
 export const TANDA_M2 = 200;
 export const TANDAS_A_LA_VEZ = 6;
 
-async function leerUniverso(): Promise<FilaCandidato[]> {
+async function leerUniverso(regla?: true): Promise<FilaCandidato[]> {
   const admin = createServiceClient();
   // EL MISMO UNIVERSO QUE EL MAPA (paseo del 27-nov-2026: la fórmula decía 4.512 y 4.553 en la misma pantalla): las comunas
   // disponibles y la misma ventana que explorar_mapa_todos (portal-servidor.ts › todosDeLaNoche).
   const comunas = [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso);
   const desde = await desdeVigente(admin);
-  const { data, error } = await admin.rpc("asesoria_candidatos", { p_comunas: comunas, p_desde: desde, p_tope: null });
+  // LA REGLA DE COMPRAR (13-dic-2026, tanda 2): `p_regla` solo si es true; apagada, el pedido es el de antes.
+  const { data, error } = await admin.rpc("asesoria_candidatos", { p_comunas: comunas, p_desde: desde, p_tope: null, ...(regla === true ? { p_regla: true } : {}) });
   if (error) throw new Error(`asesoria_candidatos: ${error.message}`);
   const filas = (Array.isArray(data) ? data : []) as FilaCandidato[];
   // LOS m² Y LOS COMPARABLES DEL ARRIENDO (tercera y cuarta vuelta, 27-nov-2026): la función no los trae y las reglas de confianza del
@@ -60,10 +62,11 @@ async function leerUniverso(): Promise<FilaCandidato[]> {
   return filas.map((f) => [...f.slice(0, 15), m2De.get(f[0]) ?? null, nDe.get(f[0]) ?? null] as unknown as FilaCandidato);
 }
 
+// La clave sale de los argumentos: sin regla, la de antes; con regla, otra entrada (regla-comprar/interruptor.ts › argRegla).
 const universoCacheado = unstable_cache(leerUniverso, ["asesoria-universo-v4"], { revalidate: 600 });
 
-export async function universoAsesoria(): Promise<Candidato[]> {
-  return (await universoCacheado()).map(candidatoDeFila);
+export async function universoAsesoria(regla = false): Promise<Candidato[]> {
+  return (await universoCacheado(...argRegla(regla))).map(candidatoDeFila);
 }
 
 /** Los agregados del anónimo: el cap rate medio de los Comprar por comuna (con al menos 20) y la distribución del slider. */

@@ -83,8 +83,9 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
     // ⚠ ACTA (02-nov-2026, goal de los cortes por statement_timeout) · la landing lee el número que el cron contó sobre el
     // universo de la vista global y guardó (CLAVE_CONVIENEN_MAPA, tier CONVIENEN-UNO §3): el mismo pie y el mismo plazo que
     // Explorar sin cuenta.
-    if (!/convienenMapaGuardado\(valor\(CLAVE_CONVIENEN_MAPA\)\)/.test(codigo("src/lib/landing-vivo.ts"))
-      || !/universoDeLaNoche\(admin, FILTROS_GLOBALES\.pie, FILTROS_GLOBALES\.plazo, ahora\)/.test(codigo("src/lib/explorar/convienen-guardado.ts"))
+    // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma el interruptor —`...argRegla(regla)` en la caché, `regla` en la lectura, `claveConvienen(regla)` en la landing—; apagado, la llamada, la clave y la fila leída son las de antes (tier REGLA-COMPRAR §10 y §11). La regla de esta línea no cambia.
+    if (!/convienenMapaGuardado\(valor\(clave\)\)/.test(codigo("src/lib/landing-vivo.ts"))
+      || !/universoDeLaNoche\(admin, FILTROS_GLOBALES\.pie, FILTROS_GLOBALES\.plazo, ahora, regla\)/.test(codigo("src/lib/explorar/convienen-guardado.ts"))
       || po.FILTROS_GLOBALES.pie !== ab.PIE_ABIERTO || po.FILTROS_GLOBALES.plazo !== ab.PLAZO_ABIERTO) F("1 · el número de la landing no sale del mismo universo que Explorar sin cuenta");
     // La landing es liviana: el hero no arrastra Explorar.
     if (/explorar\/abierto|explorar\/portal/.test(codigo("src/components/landing-v14/Entrada.tsx") + codigo("src/components/landing-v14/HeroMapa.tsx")) || /^import (?!type)[^\n]*from "\.\/portal"/m.test(leer("src/lib/explorar/puertas-landing.ts"))) F("1 · el hero de la landing importa Explorar entero (pesa antes del primer pintado)");

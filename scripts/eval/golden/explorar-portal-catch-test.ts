@@ -502,8 +502,9 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 11): antes fijaba UNA entrada («explorar-noche-v2»); ahora la noche va
   // en dos entradas de unstable_cache —nocheDeSello sin los No conviene y noConvieneDeSello— porque juntas pasaban de 2 MB. Las dos
   // con la vida del sello, y nocheCompleta las lee juntas.
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma el interruptor —`...argRegla(regla)` en la caché, `regla` en la lectura, `claveConvienen(regla)` en la landing—; apagado, la llamada, la clave y la fila leída son las de antes (tier REGLA-COMPRAR §10 y §11). La regla de esta línea no cambia.
   if (!/const nocheDeSello = unstable_cache\([\s\S]*?\["explorar-noche-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc) || !/const noConvieneDeSello = unstable_cache\([\s\S]*?\["explorar-noche-no-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc)
-    || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie\)/.test(cacheSrc) || !/export const VENTANA_SELLO_S = 600;/.test(codigo("src/lib/explorar/sello-noche.ts"))) F("7 · el universo de la noche no queda en caché diez minutos (en sus dos entradas)");
+    || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo, \.\.\.argRegla\(regla\)\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie, \.\.\.argRegla\(regla\)\)/.test(cacheSrc) || !/export const VENTANA_SELLO_S = 600;/.test(codigo("src/lib/explorar/sello-noche.ts"))) F("7 · el universo de la noche no queda en caché diez minutos (en sus dos entradas)");
   // LA FORMA DE LA RESPUESTA (28-oct-2026, cazado en el QA: la noche esparcía el universo en la raíz y pisaba su tabla de
   // comunas; el navegador leía `universo` y el mapa decía «0 convienen»). Las dos ramas arman RespuestaUniverso y el
   // navegador lee eso; y lo compacto ida y vuelta por JSON da los mismos pines.

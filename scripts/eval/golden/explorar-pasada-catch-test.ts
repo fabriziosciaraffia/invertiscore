@@ -646,13 +646,14 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     }
     // Lo que no se prueba con fuentes de mentira: una sola entrada por sello, y el sello que viaja en cada pedido.
     const cache = codigo("src/lib/explorar/portal-cache.ts");
+    // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 2): la llamada suma el interruptor —`...argRegla(regla)` en la caché, `regla` en la lectura, `claveConvienen(regla)` en la landing—; apagado, la llamada, la clave y la fila leída son las de antes (tier REGLA-COMPRAR §10 y §11). La regla de esta línea no cambia.
     const llaves = Array.from(cache.matchAll(/\["(explorar-[\w-]+)"\]/g)).map((m) => m[1]).sort().join();
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 11): antes fijaba UNA entrada de la noche («explorar-noche-v2»); ahora
     // son dos —nocheDeSello sin los No conviene y noConvieneDeSello— porque juntas pasaban de los 2 MB de unstable_cache. Las dos
     // se leen con el MISMO sello (`n`) en nocheCompleta, así que la regla de una sola edad sigue.
-    if (!/^explorar-noche-no-v\d+,explorar-noche-v\d+,explorar-sello-v1,explorar-tasa-motor-v2$/.test(llaves) || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie\)/.test(cache)) F(`9 · la noche no vive en sus dos entradas leídas con el mismo sello (llaves de caché: ${llaves})`);
+    if (!/^explorar-noche-no-v\d+,explorar-noche-v\d+,explorar-sello-v1,explorar-tasa-motor-v2$/.test(llaves) || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo, \.\.\.argRegla\(regla\)\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie, \.\.\.argRegla\(regla\)\)/.test(cache)) F(`9 · la noche no vive en sus dos entradas leídas con el mismo sello (llaves de caché: ${llaves})`);
     // ⚠ ACTA 26-nov-2026 (entrega 2 › A, el pedido partido): la noche viaja en dos partes —sin `parte`, ✓ Comprar y − Ajustar; con `parte=no`, los No conviene—; la regla de esta línea no cambia, solo la forma de la llamada (lleva `parte`).
-    if (!/async \(n: number, pie: number, plazo: number\): Promise<NocheGuardada> =>/.test(cache) || !/\{ revalidate: VIDA_SELLO_S \* 2 \}/.test(cache)) F("9 · la entrada de la noche no es por sello, o se vuelve a leer mientras su sello vale");
+    if (!/async \(n: number, pie: number, plazo: number, regla\?: true\): Promise<NocheGuardada> =>/.test(cache) || !/\{ revalidate: VIDA_SELLO_S \* 2 \}/.test(cache)) F("9 · la entrada de la noche no es por sello, o se vuelve a leer mientras su sello vale");
     const pag = codigo("src/app/explorar/page.tsx");
     if ((pag.match(/nocheExplorar\(/g) ?? []).length !== 2 || /universoDeLaNoche\w*\(\w|negociabl/i.test(pag.replace(/universoDeLaNoche\(filtros\)/g, "")) || (pag.match(/sello: noche\?\.sello \?\? null/g) ?? []).length !== 2) F("9 · la página no lee la noche una sola vez por rama, o no le pasa su sello al navegador");
     const cli9 = codigo("src/app/explorar/explorar-cliente.tsx");

@@ -50,15 +50,19 @@ const desdeVentana = (admin: SupabaseClient, ahora: Date) => desdeVigente(admin,
 /** Todos los dormitorios (la vista global no filtra por tipología en el servidor). */
 const TODOS_LOS_DORMS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
+/** LA REGLA DE COMPRAR (13-dic-2026, tanda 2): el argumento `regla` va a la función de la base SOLO si es true. Apagada, el pedido
+ *  es byte a byte el de antes (las funciones tienen `regla boolean default false`; migraciones 20261216_regla_comprar_*). */
+export const conRegla = (regla: boolean): { regla?: true } => (regla === true ? { regla: true } : {});
+
 // ── EL UNIVERSO DE LA NOCHE ──────────────────────────────────────────────────
 type FilaMapa = [string, string, number, number, number, number, number | null, number, number | null, number | null, number | null, string | null, number | null];
 
 /** Todo Gran Santiago, solo los Comprar con ese pie y ese plazo de la noche, por puntaje. Un pedido. A 30 AÑOS (25-nov-2026), los
  *  Comprar de explorar_mapa_todos: solo usados, el mismo universo que dibuja el mapa con todos los deptos, así «convienen» es el
  *  mismo número en la landing, /deptos y el contador del mapa (decisión 3). A 25 años, la función de antes. */
-export async function universoDeLaNoche(admin: SupabaseClient, pie: number, plazo: number, ahora: Date = new Date()): Promise<PinMapa[]> {
-  if (plazo >= 30) return (await todosDeLaNoche(admin, pie, ahora)).pines;
-  const { data, error } = await admin.rpc("explorar_mapa", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: await desdeVentana(admin, ahora), pie: pie >= 30 ? 30 : 20, plazo: 25 });
+export async function universoDeLaNoche(admin: SupabaseClient, pie: number, plazo: number, ahora: Date = new Date(), regla = false): Promise<PinMapa[]> {
+  if (plazo >= 30) return (await todosDeLaNoche(admin, pie, ahora, regla)).pines;
+  const { data, error } = await admin.rpc("explorar_mapa", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: await desdeVentana(admin, ahora), pie: pie >= 30 ? 30 : 20, plazo: 25, ...conRegla(regla) });
   if (error) throw new Error(`explorar_mapa: ${error.message}`);
   const filas = (Array.isArray(data) ? data : []) as FilaMapa[];
   return filas.map(([id, comuna, lat, lng, m2, dormitorios, banos, precio, score, flujo, arriendo, condicion, alta]) => pinDeFila({ id, comuna, lat, lng, m2, dormitorios, banos, precio, score, flujo, arriendo, condicion, alta }));
@@ -80,12 +84,12 @@ export const pinNoConviene = (p: PinMapa): PinMapa => ({ ...p, veredicto: VEREDI
 /** Todo Gran Santiago con ese pie, a 30 años, las tres clases en UN pedido (explorar_mapa_todos). El puntaje y el flujo al precio
  *  con descuento de cada Ajustar salen de explorar_negociar, en paralelo (el pop-up dice «✓ Comprar · 71»); si esa lectura falla,
  *  el Ajustar sigue, sin ellos. */
-export async function todosDeLaNoche(admin: SupabaseClient, pie: number, ahora: Date = new Date()): Promise<TodosDelMapa> {
+export async function todosDeLaNoche(admin: SupabaseClient, pie: number, ahora: Date = new Date(), regla = false): Promise<TodosDelMapa> {
   const comunas = [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso);
   const p = pie >= 30 ? 30 : 20;
   const [r, conPuntaje] = await Promise.all([
-    admin.rpc("explorar_mapa_todos", { comunas, desde: await desdeVentana(admin, ahora), pie: p }),
-    negociablesDeLaNoche(admin, p, ahora).catch(() => [] as PinNegociado[]),
+    admin.rpc("explorar_mapa_todos", { comunas, desde: await desdeVentana(admin, ahora), pie: p, ...conRegla(regla) }),
+    negociablesDeLaNoche(admin, p, ahora, regla).catch(() => [] as PinNegociado[]),
   ]);
   if (r.error) throw new Error(`explorar_mapa_todos: ${r.error.message}`);
   const neg = new Map(conPuntaje.map((x) => [x.avisoId, x.neg]));
@@ -105,8 +109,8 @@ export async function todosDeLaNoche(admin: SupabaseClient, pie: number, ahora: 
 // ── LOS QUE CONVIENEN SI NEGOCIAS (02-nov-2026, capa-negociar.ts) ──────────
 /** Todo Gran Santiago, los que dan Ajustar con ese pie (a 30 años) y llegan a Comprar con un descuento que la noche guardó
  *  (RPC explorar_negociar, hasta el tope de la noche). El tope elegido se aplica en el navegador. Un pedido. */
-export async function negociablesDeLaNoche(admin: SupabaseClient, pie: number, ahora: Date = new Date()): Promise<PinNegociado[]> {
-  const { data, error } = await admin.rpc("explorar_negociar", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: await desdeVentana(admin, ahora), pie: pie >= 30 ? 30 : 20 });
+export async function negociablesDeLaNoche(admin: SupabaseClient, pie: number, ahora: Date = new Date(), regla = false): Promise<PinNegociado[]> {
+  const { data, error } = await admin.rpc("explorar_negociar", { comunas: [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso), desde: await desdeVentana(admin, ahora), pie: pie >= 30 ? 30 : 20, ...conRegla(regla) });
   if (error) throw new Error(`explorar_negociar: ${error.message}`);
   return (Array.isArray(data) ? (data as unknown[][]) : []).map(negociadoDeFila);
 }

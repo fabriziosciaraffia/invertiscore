@@ -22,6 +22,7 @@
 // vivo en cada regeneración de esta caché (un `unstable_cache` dentro de otro se salta su propia caché).
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
+import { argRegla } from "@/lib/regla-comprar/interruptor";
 import { createServiceClient } from "@/lib/supabase/service";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { leerConvienenMapa } from "@/lib/explorar/convienen-guardado";
@@ -60,8 +61,11 @@ export function comunaDeLaUrl(texto: string | string[] | null | undefined): stri
   return (COMUNAS_DISPONIBLES as readonly string[]).find((c) => plano(c) === p) ?? null;
 }
 
+// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la clave suma `regla` solo si es true (regla-comprar/interruptor.ts › argRegla). /deptos con la regla
+// llega en su tanda (tanda 5): hasta entonces el argumento solo separa la entrada.
 const cacheada = unstable_cache(
-  async (comuna: string): Promise<PortadaDeptos> => {
+  async (comuna: string, regla?: true): Promise<PortadaDeptos> => {
+    void regla;
     const admin = createServiceClient();
     // Sin comuna: la frase de la noche y nada más; el número llega cuando la persona elige.
     if (!comuna) {
@@ -82,9 +86,9 @@ const cacheada = unstable_cache(
   { revalidate: 600 },
 );
 
-export async function portadaDeptos(comuna: string | null = null): Promise<PortadaDeptos> {
+export async function portadaDeptos(comuna: string | null = null, regla = false): Promise<PortadaDeptos> {
   try {
-    return await cacheada(comuna ?? "");
+    return await cacheada(comuna ?? "", ...argRegla(regla));
   } catch {
     return { noche: null, inicial: null, comunas: comuna ? [comuna] : [], rango: ELECCIONES_POR_DEFECTO.rango };
   }
