@@ -5,6 +5,7 @@ import { parseNumeroBCCH, esUFPlausible, esTasaPlausible } from "@/lib/uf";
 import { capturarFallaDeCron } from "@/lib/observabilidad";
 import { cerrarCron } from "@/lib/cron-resultado";
 import { fetchBCCH } from "@/lib/bcch";
+import { rellenarUfDiaria } from "@/lib/uf-diaria";
 
 const RUTA = "POST /api/data/update-market";
 
@@ -131,13 +132,19 @@ export async function POST(request: Request) {
     });
   }
 
+  // 3. La UF de cada día (`uf_diaria`, 14-dic-2026): la fila de hoy y los días que falten desde el último guardado, con la misma
+  // serie del BCCh. Idempotente y aparte: no cambia lo que se escribe en `config`. La leen la conversión de la noche y el lector.
+  const ufDiaria = await rellenarUfDiaria(supabase);
+  results.uf_diaria = { value: ufDiaria.rellenadas, date: ufDiaria.hasta, error: ufDiaria.error, source: "banco_central" };
+  if (ufDiaria.error) capturarFallaDeCron(new Error(ufDiaria.error), { ruta: RUTA, operacion: "rellenar-uf-diaria", extra: { desde: ufDiaria.desde, hasta: ufDiaria.hasta } });
+
   // El `success: true` era incondicional: devolvía éxito con `results.uf = { error }`
   // adentro. Ahora success dice lo que hizo — escribió los dos valores o no.
   const tasaOk = results.tasa?.value != null && !results.tasa.error;
   const ufOk = results.uf?.value != null && !results.uf.error;
   const escritos = (tasaOk ? 1 : 0) + (ufOk ? 1 : 0);
   // Los motivos viajan en `errors`: es lo que cerrarCron pone en el correo de la alerta.
-  const errors = [results.tasa?.error, results.uf?.error].filter((e): e is string => !!e);
+  const errors = [results.tasa?.error, results.uf?.error, results.uf_diaria?.error].filter((e): e is string => !!e);
   // Credenciales que faltan o que el BCCh rechaza (Codigo -5): necesita a una persona, avisa en el acto y una vez
   // (15-oct-2026, cron-alertas.ts). Cualquier otra falla del BCCh es transitoria y la corrida siguiente se pone al día.
   const credenciales = errors.some((e) => /sin credenciales|BCCh Codigo -5:/.test(e));
