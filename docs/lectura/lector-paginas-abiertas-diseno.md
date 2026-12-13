@@ -212,9 +212,35 @@ Antes de aplicarlo: el `EXPLAIN (ANALYZE, BUFFERS)` de la búsqueda por número 
 encabezado. Los inserts de nuevos van con `upsert(..., { onConflict: 'source,source_id', ignoreDuplicates: true })`. Las bajas
 van por `update … set is_active = false where id = any(...)`, después del freno.
 
-## 9. Resultados del simulacro
+## 9. Resultados del simulacro (13-dic-2026)
 
-Ver §9 en el reporte del 13-dic-2026 (también en `qa-lectura/simulacro/*/resumen.json`, sin versionar):
+Dos medidas con el mismo planificador. Las cifras de detalle están en `qa-lectura/simulacro/*/` (sin versionar).
 
-- la corrida en seco completa (1.247 páginas) pasada por el planificador, que es lo que escribiría una semana entera;
-- una noche en vivo (noche 1, 55 rutas).
+| | Noche 1 en vivo (55 rutas) | Semana entera (la corrida en seco, 1.247 páginas) |
+|---|---:|---:|
+| Páginas · respuestas distintas de 200 · controles | 55 · 0 · 0 | 1.247 · 0 · 0 |
+| MB por la red · descomprimidos | 18,8 · 99,7 | — · 1.964 |
+| Duración (con 8 s de pausa) | 10,3 min (3,4 s por página en promedio; máx. 9,9 s) | — |
+| Avisos con número vistos | 2.171 | 17.320 |
+| Filas que reciben la fecha (venta · arriendo) | 1.852 (1.562 · 290) | 13.960 (11.306 · 2.654) |
+| Ventas que reciben el precio (distinto del guardado) | 1.500 | 10.080 |
+| … cambio de hasta 1 % · de 1 a 10 % · de más de 10 % | 1.268 · 191 · 15 | 8.808 · 1.016 · 179 |
+| … corrige un precio guardado en dólares o en UF como pesos | 26 | 77 |
+| Precio raro en el listado (solo fecha) | 13 | 112 |
+| Nuevos que entrarían (venta usada) | 66 | 598 |
+| Fuera: sin número · nuevo sin superficie · nuevo de arriendo · obra nueva | 974 · 32 · 80 · 4 | 6.709 · 454 · 862 · 25 |
+| Inactivos que se ven publicados (no se les escribe) | 137 | 1.409 |
+| Superficie · dormitorios · baños · ubicación que difieren (no se escriben) | 16 · 9 · 10 · 23 | 119 · 40 · 38 · 136 |
+
+**Bajas**: de las 380 rutas, 272 se leen enteras y **solo 18 cumplen además no traer avisos sin número**, con 46 avisos en
+total. Contra la corrida en seco como pasada anterior, la noche 1 no anotó ninguna falta: sus 2 rutas aptas trajeron todo lo
+que tenían. En la práctica, casi todo lo que deja de publicarse sale por los 21 días, no por la baja. El freno del 3 % (1.001
+avisos) no saltaría.
+
+**Los 90 en dólares** (`qa-lectura/precios-dolares-90.tsv`, uno por uno con el precio guardado y el que escribiría):
+
+- 58 están guardados en dólares como pesos y se corrigen al «$» del listado;
+- 18 están guardados en UF como pesos (UF 51.400 a 60.000, deptos de 330 a 495 m²) y también se corrigen;
+- 1 está guardado como UF × 1.000 y se corrige;
+- 13 no se tocan porque el listado mismo es raro: UF 60.090 a 69.980, sobre el tope de UF 60.000 de la noche; UF 5,1 o UF 4; o
+  $171.000 millones. Esos siguen fuera de la evaluación como hoy.
