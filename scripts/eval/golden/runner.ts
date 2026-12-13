@@ -159,6 +159,7 @@ import { runAlertasLecturaTier } from "./alertas-lectura-catch-test";
 import { runLectorPruebaTier } from "./lector-prueba-catch-test";
 import { runLectorAbiertoTier } from "./lector-abierto-catch-test";
 import { runLectorNocheTier } from "./lector-noche-catch-test";
+import { runUfDiariaTier } from "./uf-diaria-catch-test";
 import { runMedicionMetaTier } from "./medicion-meta-catch-test";
 import { runConsentimientoTier } from "./consentimiento-catch-test";
 import { runComunasDisenoTier } from "./comunas-diseno-catch-test";
@@ -745,6 +746,8 @@ process.on("uncaughtException", corteDelQuick);
   totalHard += cuenta(await runLectorAbiertoTier()).hard;
   // LECTOR-NOCHE (14-dic-2026): el lector encendido — la noche, el interruptor, el fusible, el control que detiene sin escribir, sin bajas ni reactivación, y el cableado del cron.
   totalHard += cuenta(await runLectorNocheTier()).hard;
+  // UF-DIARIA (14-dic-2026): update-market escribe la UF del día en uf_diaria y rellena los días que falten, sin pisar.
+  totalHard += cuenta(await runUfDiariaTier()).hard;
   // Tier MEDICION-META (15-oct-2026, 0 tokens, sin red ni base): Meta y PostHog saben qué pasó — deduplicación por el
   // espejo, la cola del pixel, las cuentas de prueba fuera y la atribución por puerta. ──
   totalHard += cuenta(await runMedicionMetaTier()).hard;
