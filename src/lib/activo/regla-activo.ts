@@ -37,9 +37,14 @@ const ARRIENDO_REAL = crecimientoReal(0.035);
 export type NivelActivo = "Comprar" | "Ajustar" | "No conviene";
 export type Testigo = "precio" | "ingreso" | "radio" | "menor: precio" | "menor: ingreso" | "menor: radio" | "sin valor";
 
-/** Las columnas que escribe el cron en avisos_evaluados: ninguna otra. */
+/** Las columnas que escribe el cron en avisos_evaluados: ninguna otra. Las siete del final (13-dic-2026, regla de Comprar, tanda 1):
+ *  la TIR del depto con g 3 y 5 %, la de la plata propia con pie 20 % a 30 años (g 1, 3 y 5 %) y la tasa y la UF con que se calculó
+ *  el nivel, para que el informe recalcule con los mismos insumos (docs/motor/regla-comprar-diseno.md §C y §E). */
 export const COLUMNAS_ACTIVO = ["g_empate", "tir_sin_deuda_g1", "valor_medio_uf", "valor_medio_testigo", "g_pesimista", "g_normal",
-  "nivel_activo", "rebaja_comprar_pct", "rebaja_sobre_15", "activo_version", "activo_at"] as const;
+  "nivel_activo", "rebaja_comprar_pct", "rebaja_sobre_15", "activo_version", "activo_at",
+  "tir_sin_deuda_g3", "tir_sin_deuda_g5", "tir_pie20_g1", "tir_pie20_g3", "tir_pie20_g5", "activo_tasa", "activo_uf"] as const;
+/** Pie y plazo de «De tu plata» sin perfil: el financiamiento por defecto del sitio (pie 20 %, 30 años; CLAUDE.md). */
+export const PIE_PLATA = 20, PLAZO_PLATA = 30;
 export type FilaActivo = { [K in (typeof COLUMNAS_ACTIVO)[number]]: unknown };
 
 /** El freno gradual de una comuna, en puntos (≤ 0). */
@@ -122,10 +127,15 @@ export interface Insumos {
 /** El motor sin deuda con un precio dado (null si la fila no tiene contexto). La superficie va con un decimal: con dos, el
  *  wizard la lee como 0 (DEC.superficie = 1; el defecto que el anexo corrigió en memoria con conSuperficieDosDecimales). */
 export function corridaSinDeuda(x: Insumos, precioUF: number): Corrida | null {
+  return corridaConPie(x, precioUF, 100);
+}
+
+/** El motor con un pie dado (100 = sin deuda) y el plazo del financiamiento por defecto. */
+export function corridaConPie(x: Insumos, precioUF: number, pie: number, plazo = PLAZO_PLATA): Corrida | null {
   const ctx = contextoDeFila({ ...x.candidato, precioUF }, x.cfg);
   if (!ctx) return null;
   const aviso = { ...x.aviso, precioUF, m2: Math.round(x.aviso.m2 * 10) / 10 };
-  const respuestas = respuestasDeAviso(aviso, 100, x.cfg.tasa, x.arriendoMensual);
+  const respuestas = respuestasDeAviso(aviso, pie, x.cfg.tasa, x.arriendoMensual, { plazo });
   const body = payloadDeAviso(respuestas, ctx);
   const res = runAnalysis(body as never, x.cfg.uf, (x.candidato.medianaComuna ?? undefined) as never, x.asOf);
   return { input: body as unknown as AnalisisInput, res };
@@ -134,6 +144,21 @@ export function corridaSinDeuda(x: Insumos, precioUF: number): Corrida | null {
 export interface ResultadoActivo {
   gEmpate: number | null; tirSinDeudaG1: number | null; valorMedioUF: number | null; testigo: Testigo;
   gPes: number; gNormal: number; nivel: NivelActivo; rebajaPct: number | null; rebajaSobre15: boolean | null;
+  /** La TIR del depto (sin crédito) con g 3 y 5 % (la de 1 % es tirSinDeudaG1). */
+  tirSinDeudaG3: number | null; tirSinDeudaG5: number | null;
+}
+
+/** Las tres TIR de «De tu plata» (g 1, 3 y 5 %). */
+export interface TirPlata { g1: number | null; g3: number | null; g5: number | null }
+
+const dos = (t: number | null) => (t == null ? null : Math.round(t * 100) / 100);
+
+/** La TIR de la plata propia con un pie y un plazo, sobre el MISMO valor del medio que decidió el nivel, con g 1, 3 y 5 %. */
+export function tirPlataPropia(x: Insumos, baseUF: number | null, pie = PIE_PLATA, plazo = PLAZO_PLATA): TirPlata {
+  const c = baseUF == null ? null : corridaConPie(x, x.aviso.precioUF, pie, plazo);
+  if (!c || baseUF == null) return { g1: null, g3: null, g5: null };
+  const t = (g: number) => dos(tirConG(c, x.cfg.uf, x.asOf, g, baseUF, x.aviso.condicion));
+  return { g1: t(0.01), g3: t(0.03), g5: t(0.05) };
 }
 
 /** El cálculo completo de un aviso. */
@@ -167,28 +192,36 @@ export function calcularActivo(x: Insumos): ResultadoActivo | null {
       rebajaSobre15 = false;
     }
   }
-  const t1 = tir(0.01);
   return {
-    gEmpate, tirSinDeudaG1: t1 == null ? null : Math.round(t1 * 100) / 100, valorMedioUF: e0.base == null ? null : Math.round(e0.base),
+    gEmpate, tirSinDeudaG1: dos(tir(0.01)), valorMedioUF: e0.base == null ? null : Math.round(e0.base),
     testigo: e0.testigo, gPes: Math.round(gPes * 100) / 100, gNormal: Math.round(gNormal * 100) / 100, nivel, rebajaPct, rebajaSobre15,
+    tirSinDeudaG3: dos(tir(0.03)), tirSinDeudaG5: dos(tir(0.05)),
   };
 }
 
+/** Los insumos de mercado con que se calculó: la tasa (dos decimales, como la columna) y la UF. */
+export const insumosDe = (cfg: { uf: number; tasa: number }) => ({ activo_tasa: Math.round(cfg.tasa * 100) / 100, activo_uf: Math.round(cfg.uf * 100) / 100 });
+
 /** La fila que se escribe (solo las columnas propias). */
-export function filaActivo(r: ResultadoActivo, ahora: Date): FilaActivo {
+export function filaActivo(r: ResultadoActivo, plata: TirPlata, cfg: { uf: number; tasa: number }, ahora: Date): FilaActivo {
   return {
     g_empate: r.gEmpate, tir_sin_deuda_g1: r.tirSinDeudaG1, valor_medio_uf: r.valorMedioUF, valor_medio_testigo: r.testigo,
     g_pesimista: r.gPes, g_normal: r.gNormal, nivel_activo: r.nivel, rebaja_comprar_pct: r.rebajaPct, rebaja_sobre_15: r.rebajaSobre15,
     activo_version: VERSION_ACTIVO, activo_at: ahora.toISOString(),
+    tir_sin_deuda_g3: r.tirSinDeudaG3, tir_sin_deuda_g5: r.tirSinDeudaG5, tir_pie20_g1: plata.g1, tir_pie20_g3: plata.g3, tir_pie20_g5: plata.g5,
+    ...insumosDe(cfg),
   };
 }
 
 /** Un aviso que la regla no puede calcular (sin arriendo guardado, sin superficie, sin contexto): se marca revisado —versión y hora—
- *  con las demás columnas vacías, para que salga de la cola y no quede con un nivel de una evaluación anterior (03-dic-2026). */
-export function filaSinNivel(ahora: Date): FilaActivo {
+ *  con las demás columnas vacías, para que salga de la cola y no quede con un nivel de una evaluación anterior (03-dic-2026). Lleva la
+ *  tasa y la UF de la corrida: sin ellas, la cola por tasa (cola-activo.ts › enCola) lo volvería a meter cada noche. */
+export function filaSinNivel(cfg: { uf: number; tasa: number }, ahora: Date): FilaActivo {
   return {
     g_empate: null, tir_sin_deuda_g1: null, valor_medio_uf: null, valor_medio_testigo: null, g_pesimista: null, g_normal: null,
     nivel_activo: null, rebaja_comprar_pct: null, rebaja_sobre_15: null, activo_version: VERSION_ACTIVO, activo_at: ahora.toISOString(),
+    tir_sin_deuda_g3: null, tir_sin_deuda_g5: null, tir_pie20_g1: null, tir_pie20_g3: null, tir_pie20_g5: null,
+    ...insumosDe(cfg),
   };
 }
 

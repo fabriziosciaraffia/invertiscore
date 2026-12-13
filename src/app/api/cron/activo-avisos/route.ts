@@ -3,8 +3,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { captureApiWarning } from "@/lib/observabilidad";
 import { cerrarCron } from "@/lib/cron-resultado";
 import { latirCron } from "@/lib/cron-heartbeat";
-import { arriendoDeFila, calcularActivo, filaActivo, filaSinNivel, VERSION_ACTIVO } from "@/lib/activo/regla-activo";
-import { capsMemo, usadosPorComuna } from "@/lib/activo/caps-celda";
+import { arriendoDeFila, calcularActivo, filaActivo, filaSinNivel, tirPlataPropia, VERSION_ACTIVO } from "@/lib/activo/regla-activo";
+import { capsMemo, filaCapCelda, usadosPorComuna } from "@/lib/activo/caps-celda";
 import { avisoYCandidato, COLS_FILA_ACTIVO, radioDeFila, type FilaCompleta } from "@/lib/activo/fila-activo";
 import { cierreDeCorrida, filaDelDia, ordenarCola, type FilaComparacion, type FilaDia } from "@/lib/activo/cola-activo";
 
@@ -24,6 +24,15 @@ import { cierreDeCorrida, filaDelDia, ordenarCola, type FilaComparacion, type Fi
 // cálculo; el aviso que no se puede calcular (sin arriendo guardado, sin superficie) se marca revisado sin nivel y sale de la cola.
 // La corrida que termina con cola es «parcial» con cuántos quedaron (lib/activo/cola-activo.ts › cierreDeCorrida), y la fila del día
 // guarda cuántos avisos tenían nivel viejo al escribirla y las transiciones de usados y de nuevos por separado.
+// LO QUE FALTABA GUARDAR (13-dic-2026, regla de Comprar, tanda 1; docs/motor/regla-comprar-diseno.md §C):
+//  · siete columnas más por aviso: la TIR del depto con g 3 y 5 %, la de la plata propia con pie 20 % a 30 años (g 1, 3 y 5 %) y la
+//    tasa y la UF con que se calculó el nivel (regla-activo.ts › filaActivo);
+//  · el cap de cada celda que usó la corrida, en activo_caps_celda, para que el informe use el mismo cap que la noche;
+//  · el nivel de cada aviso de la noche en activo_nivel_noche (guardar_nivel_noche, 30 días), en la corrida que deja la cola en cero;
+//  · a la cola entran también los avisos calculados con otra tasa que la de hoy (cola-activo.ts › enCola);
+//  · corre DESPUÉS de update-market (10:00 UTC), con la tasa y la UF del día, OCHO veces (cada 15 minutos de 10:10 a 11:55): medido el
+//    13-dic-2026, una corrida de Vercel calcula ~1.900 avisos en sus 10 minutos, y cuando cambia la tasa (la primera noche, por la
+//    columna nueva, y cada vez que el Banco Central publica otra) entran los ~21.000; con cuatro corridas eran tres noches y media.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const maxDuration = 800;
@@ -53,7 +62,7 @@ async function paginar<T>(consulta: (desde: number, hasta: number) => PromiseLik
 /** Los avisos de venta ACTIVOS con evaluación: la cola sale de acá y la fila del día también. */
 async function leerDia(sb: SupabaseClient): Promise<FilaDia[]> {
   return paginar<FilaDia>((a, b) =>
-    sb.from("avisos_evaluados").select("aviso_id, evaluado_at, activo_at, activo_version, condicion, veredicto_20, nivel_activo, scraped_properties!inner(id)")
+    sb.from("avisos_evaluados").select("aviso_id, evaluado_at, activo_at, activo_version, activo_tasa, condicion, veredicto_20, nivel_activo, scraped_properties!inner(id)")
       .eq("scraped_properties.type", "venta").eq("scraped_properties.is_active", true)
       .order("aviso_id", { ascending: true }).range(a, b) as unknown as PromiseLike<{ data: FilaDia[] | null; error: { message: string } | null }>);
 }
@@ -76,7 +85,7 @@ export async function GET(request: Request) {
   if (!dry) await latirCron(sb, "activo-avisos");
 
   // Sin las columnas o las tablas (el SQL lo aplica Claude), no hay nada que hacer: se cierra sin trabajo y sin escribir.
-  const sonda = await sb.from("avisos_evaluados").select("aviso_id, g_empate, nivel_activo, activo_version").limit(1);
+  const sonda = await sb.from("avisos_evaluados").select("aviso_id, g_empate, nivel_activo, activo_version, activo_tasa, tir_pie20_g1").limit(1);
   const freno = await sb.from("sii_freno_comuna").select("comuna, freno_pct");
   const comp = await sb.from("activo_comparacion_diaria").select("fecha").limit(1);
   if (sonda.error || freno.error || comp.error) {
@@ -86,10 +95,10 @@ export async function GET(request: Request) {
 
   let cfg: { uf: number; tasa: number };
   let pendientes: string[];
-  let capDe: (comuna: string, dorms: number) => number | null;
+  let capDe: ReturnType<typeof capsMemo>;
   try {
     cfg = await leerConfig(sb);
-    pendientes = ordenarCola(await leerDia(sb), VERSION_ACTIVO).map((f) => f.aviso_id);
+    pendientes = ordenarCola(await leerDia(sb), VERSION_ACTIVO, cfg.tasa).map((f) => f.aviso_id);
     capDe = capsMemo(await usadosPorComuna(sb), cfg.uf);
   } catch (e) {
     captureApiWarning(e, { ruta: RUTA, operacion: "leer" });
@@ -123,13 +132,15 @@ export async function GET(request: Request) {
       try {
         const arriendo = arriendoDeFila(f.arriendo);
         const { aviso, candidato } = avisoYCandidato(f);
-        const r = !arriendo || !(aviso.m2 > 0) ? null : calcularActivo({
+        const x = !arriendo || !(aviso.m2 > 0) ? null : {
           candidato, aviso, arriendoMensual: arriendo, capCelda: capDe(f.comuna, aviso.dormitorios), radioUF: await radioDeFila(f, aviso, cfg.uf), cfg,
           frenoPct: frenoPorComuna.get(normalizar(f.comuna)) ?? 0, asOf: ahora,
-        });
+        };
+        const r = x ? calcularActivo(x) : null;
         // Sin cálculo posible: se marca revisado, sin nivel, y sale de la cola (si no, la cola nunca llega a cero).
         if (!r) sinCalculo++;
-        const fila = r ? filaActivo(r, ahora) : filaSinNivel(ahora);
+        const plata = r ? tirPlataPropia(x!, r.valorMedioUF) : null;
+        const fila = r ? filaActivo(r, plata!, cfg, ahora) : filaSinNivel(cfg, ahora);
         if (dry) { muestra.push({ aviso_id: f.aviso_id, ...fila }); exitosos++; continue; }
         const { error } = await sb.from("avisos_evaluados").update(fila).eq("aviso_id", f.aviso_id);
         if (error) { fallidos++; captureApiWarning(error, { ruta: RUTA, operacion: "update" }); } else exitosos++;
@@ -140,6 +151,14 @@ export async function GET(request: Request) {
     }
   }));
 
+  // Las celdas del cap que usó esta corrida (13-dic-2026): el informe las lee para recalcular con el mismo cap que la noche.
+  const celdas = capDe.celdas().map((c) => filaCapCelda(c, VERSION_ACTIVO, ahora));
+  let capsGuardadas = 0;
+  if (!dry && celdas.length) {
+    const { error } = await sb.from("activo_caps_celda").upsert(celdas, { onConflict: "comuna,dormitorios" });
+    if (error) captureApiWarning(error, { ruta: RUTA, operacion: "caps-celda" }); else capsGuardadas = celdas.length;
+  }
+
   // La fila del día contra el veredicto del mapa (pie 20 %), leída DESPUÉS de escribir: la cola que quedó y cuántos avisos tienen
   // todavía un nivel viejo salen de la misma lectura. La escribe cada corrida; la última de la noche es la que queda.
   let comparacion: FilaComparacion | null = null;
@@ -147,7 +166,7 @@ export async function GET(request: Request) {
   let cola = Math.max(0, pendientes.length - exitosos);
   if (!dry) {
     try {
-      comparacion = filaDelDia(await leerDia(sb), VERSION_ACTIVO, new Date());
+      comparacion = filaDelDia(await leerDia(sb), VERSION_ACTIVO, new Date(), cfg.tasa);
       cola = comparacion.cola;
       await escribirFilaDelDia(sb, comparacion);
     } catch (e) {
@@ -155,11 +174,24 @@ export async function GET(request: Request) {
     }
   }
 
+  // El nivel de la noche (13-dic-2026, 30 días): lo guarda la corrida que deja la cola en cero. Si una corrida anterior ya lo guardó
+  // hoy y esta no calculó nada, no se repite (la función es idempotente por fecha y aviso, pero son ~21.000 filas).
+  let nivelNoche: number | null = null;
+  if (!dry && comparacion && cola === 0) {
+    const fecha = ahora.toISOString().slice(0, 10);
+    const ya = await sb.from("activo_nivel_noche").select("aviso_id", { count: "exact", head: true }).eq("fecha", fecha);
+    if (exitosos > 0 || ya.error || !(ya.count && ya.count > 0)) {
+      const { data, error } = await sb.rpc("guardar_nivel_noche", { p_fecha: fecha });
+      if (error) captureApiWarning(error, { ruta: RUTA, operacion: "nivel-noche" }); else nivelNoche = Number(data);
+    }
+  }
+
   // Con cola, la corrida es parcial (o fallo si no avanzó) y dice cuántos quedaron: la vigía la ve en rojo, no en verde.
   const cierre = cierreDeCorrida(exitosos, fallidos, dry ? 0 : cola);
   return cerrarCron(sb, "activo-avisos", cierre.conteo,
     { dry, pendientes: pendientes.length, cola, sinCalculo, nivelViejo: comparacion?.nivel_viejo ?? null, ...(cierre.error ? { error: cierre.error } : {}),
-      cambianContraElMapa: comparacion?.cambian ?? null, ms: Date.now() - t0, ...(dry ? { muestra } : {}) }, { registrar: !dry });
+      cambianContraElMapa: comparacion?.cambian ?? null, capsGuardadas, nivelNoche, tasa: cfg.tasa, uf: cfg.uf, ms: Date.now() - t0,
+      ...(dry ? { muestra, celdas: celdas.slice(0, 10), celdasTotal: celdas.length } : {}) }, { registrar: !dry });
 }
 
 /** La fila del día. Sin las columnas nuevas (nivel_viejo, cola, transiciones por usados y nuevos: SQL del 03-dic-2026 que aplica
