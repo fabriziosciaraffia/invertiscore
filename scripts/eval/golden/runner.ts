@@ -155,6 +155,7 @@ import { runAvisosTier } from "./avisos-catch-test";
 import { runCronsTier } from "./crons-catch-test";
 import { runAlertasCronsTier } from "./alertas-crons-catch-test";
 import { runVentanaLecturaTier } from "./ventana-lectura-catch-test";
+import { runAlertasLecturaTier } from "./alertas-lectura-catch-test";
 import { runMedicionMetaTier } from "./medicion-meta-catch-test";
 import { runConsentimientoTier } from "./consentimiento-catch-test";
 import { runComunasDisenoTier } from "./comunas-diseno-catch-test";
@@ -730,6 +731,9 @@ process.on("uncaughtException", corteDelQuick);
   // Tier VENTANA-LECTURA (12-dic-2026, 0 tokens, sin red ni base): con más de 48 horas sin leer avisos, la ventana de 7 días se ancla en
   // la última lectura (con la línea «Avisos actualizados al …» y tope de 21 días) y vuelve sola a 7 días cuando la lectura vuelve. ──
   totalHard += cuenta(await runVentanaLecturaTier()).hard;
+  // Tier ALERTAS-LECTURA (13-dic-2026, 0 tokens, sin red ni base): la lectura de avisos caída avisa una vez por día, 48 horas
+  // antes del tope de la ventana, y la dirección de salud responde 200/503 con solo {ok}. ──
+  totalHard += cuenta(await runAlertasLecturaTier()).hard;
   // Tier MEDICION-META (15-oct-2026, 0 tokens, sin red ni base): Meta y PostHog saben qué pasó — deduplicación por el
   // espejo, la cola del pixel, las cuentas de prueba fuera y la atribución por puerta. ──
   totalHard += cuenta(await runMedicionMetaTier()).hard;
