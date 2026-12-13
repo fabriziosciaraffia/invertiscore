@@ -12,6 +12,7 @@ Cada cifra lleva su marca:
 - `02-medir.py` calcula A, B, C, D y F.
 - `02b-controles.py` corre los controles.
 - `03-efecto.ts` calcula E con la misma cadena del cron `activo-avisos`, sin escribir.
+- `04-paquete.py` (segunda vuelta) arma el precio del paquete desde los archivos de origen locales.
 
 **Insumos** [V]:
 - 827.825 ventas limpias, de las que 380.094 son reventas.
@@ -24,7 +25,267 @@ La última escritura es del **14-oct-2026** y la última inscripción del **21-o
 
 ---
 
-## Resumen
+## Segunda vuelta (14-dic-2026): el paquete con estacionamiento y bodega
+
+**Qué cambia respecto de la primera vuelta:**
+- **Ventas que se venden con estacionamiento o bodega:** ya no se comparan por el monto del depto solo, sino por el precio del **paquete**: el depto más los estacionamientos y bodegas de la misma escritura.
+- **Ventas cuyo monto ya los incluía:** vuelven a la base y a la prueba, en vez de quedar excluidas.
+
+Las secciones C, D y E de más abajo son las de la **primera vuelta** y se dejan como estaban, para comparar. Donde esta sección las contradice, **manda esta**.
+
+**Scripts nuevos o cambiados:**
+- `04-paquete.py` arma el paquete.
+- `02-medir.py` y `02b-controles.py` aceptan el modo (`depto`, que es la primera vuelta; `paquete`; `limpia`).
+- `03-efecto.ts` acepta el modo.
+- `01-bajar.py` ahora baja también el título del aviso.
+
+### Resumen de la segunda vuelta
+
+1. **La brecha entre publicado y cerrado se partió en dos** (precio total, mismo edificio, a igual superficie) [V]:
+   - **Corrección del monto del depto:** la primera vuelta reportó +19 %, pero con un error: solo contó las ventas pactadas en UF. Con todas, el monto del depto da **+23,5 %**.
+   - **Estacionamiento y bodega:** con el paquete, la brecha queda en **+17,1 %**. O sea, **~6 puntos eran estacionamiento y bodega, y ~17 son diferencia real** entre lo publicado y lo cerrado.
+   - **Donde los dos lados traen estacionamiento:** el aviso que lo dice contra el paquete con estacionamiento da **+12,1 %**, pero con poca muestra (113 edificios).
+   - **Por m²:** el precio publicado sobre el valor de ventas baja de +25,5 % a **+19,4 %**.
+2. **El valor de ventas contra el radio de avisos:** la mediana pasa de −12,8 % a **−8,8 %** [V].
+3. **El método de ventas erra lo mismo o menos, y el radio, bastante menos** [V]:
+   - **Ventas:** 14,4 % → **14,3 %**, ahora con 21.055 ventas de prueba en vez de 19.647.
+   - **Radio de avisos sin corregir:** su error contra las mismas ventas baja de 31,8 % a **25,9 %** (sesgo de +30 % a **+23,5 %**). Parte de lo que parecía sesgo era el estacionamiento.
+   - **Las ventas siguen errando la mitad:** 12,5 %. Con el sesgo del radio corregido fuera de muestra, **15,9 % contra 12,3 %**.
+4. **Efecto en la regla de Comprar con el valor del paquete:** los Comprar pasan de **622 hoy a 465** (−25 %), en vez de los 419 de la primera vuelta. Cambian de nivel **386 de 3.645 (10,6 %)** [V].
+5. **El aviso no dice si trae estacionamiento** [V]:
+   - **Campos:** `estacionamientos` y `bodegas` vienen **vacíos en los 19.792** avisos usados.
+   - **Título:** solo **2.068 (10 %)** lo nombran, y 6 dicen «sin estacionamiento».
+   - **Lo que no se puede saber:** si el aviso incluye estacionamiento, en el otro 90 %. Por eso la comparación a) no se puede hacer limpia del lado del aviso.
+
+### 1. El precio del paquete: de dónde sale y en cuántas ventas se pudo [V]
+
+**La fuente del monto:** los montos de los estacionamientos y bodegas **no están en las tablas cargadas**, porque `sii_ventas_deptos` guarda solo los deptos. Salen de los **archivos de origen**, que están en el equipo y no en la base:
+- el archivo de ventas de la RM, con todas las unidades de cada escritura: 3.970.081 filas;
+- el catastro de roles, que dice el destino de cada unidad (Z estacionamiento, L bodega).
+
+La escritura se identifica con la misma llave del cargador: comuna, manzana, fecha de escritura y fecha de inscripción.
+
+**Reventas de los últimos 24 meses (escritura desde el 14-oct-2024), por grupo:**
+
+| Grupo | Ventas | Monto del depto (mediana) | Paquete (mediana) | UF/m² depto → paquete | Alza mediana |
+|---|---:|---:|---:|---:|---:|
+| 1 · sin estacionamiento ni bodega | 21.548 | UF 1.472 | UF 1.472 | 33,7 → 33,7 | 0 % |
+| 2 · con estacionamiento o bodega aparte | 15.812 | UF 4.150 | UF 4.528 | 65,9 → 71,5 | **+8,0 %** |
+| 3 · el monto ya los incluye | 2.721 | UF 4.400 | UF 4.400 | 67,6 → 67,6 | 0 % |
+
+Tus conteos (19.695, 14.506 y 2.447) son algo menores porque usan otra ventana. La proporción es la misma.
+
+Nota: el UF/m² del grupo 2 es el doble que el del 1, pero **no por el estacionamiento**: son deptos de comunas más caras (Las Condes, Providencia, Ñuñoa). Lo que el estacionamiento aporta dentro del grupo es el +8 %.
+
+**Cómo se armó el grupo 2:**
+
+| Cómo | Ventas (24 m) | Alza mediana |
+|---|---:|---:|
+| **Reconstruido** con los montos de la misma escritura (un solo depto en la escritura, todas las unidades con monto, hasta 3 estacionamientos y 3 bodegas, ninguna con más de la mitad del monto del depto) | **14.479 (92 %)** | +8,1 % |
+| Estimado: más de un depto en la escritura (se reparten las unidades entre los deptos y se valoran a precio suelto) | 1.091 | +5,7 % |
+| Estimado: montos en cero o repetidos | 147 | +10,6 % |
+| Estimado: más de 3 unidades | 95 | +8,1 % |
+
+En todas las fechas: 79.935 reconstruidas y 7.619 estimadas.
+
+**En las reconstruidas:**
+- 8.917 llevan 1 estacionamiento, 2.050 llevan 2 y 3.221 solo bodega.
+- 10.002 llevan 1 bodega.
+- Lo que suman los estacionamientos y bodegas: **UF 390** en mediana.
+
+**Control:** cuando la escritura trae un solo estacionamiento, su monto (mediana **UF 350**, 3.463 ventas) se parece al de los estacionamientos vendidos sueltos en la misma comuna (UF 375). El reconstruido no está inflado ni en cero.
+
+### 2. El precio suelto de un estacionamiento y de una bodega, por comuna [V]
+
+**Cómo se midió:** escrituras de una sola unidad (un estacionamiento o una bodega), con monto, en los últimos 24 meses. Se usa para las 1.333 ventas que no se pudieron reconstruir; la comuna con menos de 20 ventas usa la cifra de la RM.
+
+**RM:** estacionamiento **UF 338** (3.459 ventas) y bodega **UF 77** (1.964 ventas).
+
+| Comuna | Estacionamiento (UF) | Ventas | Bodega (UF) | Ventas |
+|---|---:|---:|---:|---:|
+| Ñuñoa | 375 | 729 | 76 | 254 |
+| Santiago Centro | 342 | 490 | 92 | 323 |
+| Las Condes | 392 | 402 | 140 | 99 |
+| Providencia | 375 | 295 | 102 | 67 |
+| La Florida | 340 | 240 | 70 | 239 |
+| Macul | 350 | 168 | 70 | 129 |
+| Cerrillos | 300 | 146 | 50 | 74 |
+| Vitacura | 369 | 139 | 150 | 29 |
+| San Miguel | 300 | 132 | 73 | 58 |
+| Lo Barnechea | 370 | 105 | 136 | 70 |
+| Santiago Oeste | 295 | 83 | 90 | 46 |
+| Santiago Sur | 282 | 76 | 100 | 114 |
+| Independencia | 248 | 67 | 90 | 45 |
+| La Cisterna | 340 | 63 | 68 | 71 |
+| Estación Central | 216 | 49 | 51 | 58 |
+| Maipú | 295 | 46 | 88 | 16 (usa RM) |
+
+Las demás comunas tienen menos de 40 ventas sueltas de estacionamiento; la tabla completa está en `paquete.json`.
+
+### 3. El lado del aviso [V]
+
+- **Campos estructurados:** `scraped_properties.estacionamientos` y `bodegas` están vacíos en los **19.792** avisos usados. El listado no los trae.
+- **Título:** se leyó con un patrón que reconoce «estacionamiento», «estac.», «+E», «1 est», «2D 2B 1E» y la bodega. Deja fuera «Estación Central» y «Estac. Central», que son la comuna.
+  - **2.068** dicen que trae estacionamiento.
+  - **6** dicen «sin estacionamiento».
+  - **1.385** nombran bodega.
+  - **17.718 no dicen nada.**
+- **Entre los 3.644 avisos unidos:** 450 lo nombran, 3.192 no dicen nada y 2 dicen «sin».
+
+Que el aviso calle **no significa que no traiga** estacionamiento. No se supuso nada: «no dice» queda como su propia categoría.
+
+### 4. Las tres comparaciones
+
+**a) El aviso que no dice estacionamiento contra la venta sin estacionamiento.** Base y prueba solo con el grupo 1 (modo `limpia`):
+- **Brecha publicado/cierre, precio total, mismo edificio** [V]: **+33,1 %**, y **+29,2 %** a igual superficie (234 edificios, 1.191 avisos, 2.956 ventas).
+- **Error del método de ventas** [V]: **16,5 %** de mediana, 33 % dentro del 10 % y 57 % dentro del 20 % (11.499 ventas). Con el mismo edificio, 13,9 %.
+- **Error del radio de avisos** contra esas mismas ventas [V]: **34,9 %**, sesgo +32,9 % (1.237 ventas). Con su sesgo corregido fuera de muestra, 18,0 % contra 14,0 % de las ventas (580).
+- **Lectura** [I]: esta comparación **no es limpia del lado del aviso**. El 90 % de los avisos no dice si trae estacionamiento, y en edificios con estacionamiento probablemente lo incluye. Por eso da la brecha más alta: compara avisos que en buena parte traen estacionamiento contra deptos que se vendieron sin él. Además, el depto que se vende sin estacionamiento en un edificio que lo tiene suele ser el más barato del edificio.
+
+**b) El aviso que dice estacionamiento contra el paquete reconstruido.** Ventas de los grupos 2 y 3 con el paquete:
+- **Brecha publicado/cierre, precio total** [V]: **+20,0 %**, y **+12,1 %** a igual superficie (113 edificios, 174 avisos, 917 ventas). La muestra es chica.
+- **Error del método de ventas** con el paquete [V]:
+  - grupo 2: **11,9 %** (8.148 ventas), y 10,6 % con el mismo edificio;
+  - grupo 3: **14,0 %** (1.408 ventas).
+- **Error del radio de avisos** contra el paquete [V]:
+  - grupo 2: **19,4 %**, sesgo +16,1 % (1.034 ventas), contra 11,0 % de las ventas;
+  - grupo 3: **20,0 %** (204 ventas), contra 12,4 %.
+
+**c) Todo junto, con el paquete** (modo `paquete`):
+- **Brecha publicado/cierre, precio total** [V]: **+22,4 %**, y **+17,1 %** a igual superficie (507 edificios, 2.215 avisos, 6.291 ventas).
+- **Por m²**, entre los 3.644 avisos unidos: publicado sobre valor de ventas, mediana **+19,4 %**.
+  - El aviso que nombra el estacionamiento: +22,7 % (450).
+  - El que no dice nada: +19,1 % (3.192).
+- **Error del método de ventas** [V]: **14,3 %**, 38 % dentro del 10 % y 62 % dentro del 20 %, sesgo +0,3 % (21.055 ventas). Por nivel:
+  - N1 12,4 % (14.493);
+  - N2 15,9 % (1.211);
+  - N3 20,9 % (5.305).
+- **Error del radio de avisos** contra las mismas ventas [V]: **25,9 %**, 20 % dentro del 10 % y 40 % dentro del 20 %, sesgo **+23,5 %** (2.475 ventas), contra **12,5 %** de las ventas.
+
+  | Comuna | Radio: error · sesgo | Ventas: error · sesgo |
+  |---|---|---|
+  | Santiago Centro (1.141) | 25,6 % · +23 % | 13,3 % · +2 % |
+  | Santiago Oeste (213) | 33,9 % · +26 % | 13,6 % · +1 % |
+  | Santiago Sur (288) | 37,5 % · +38 % | 14,3 % · +5 % |
+  | Ñuñoa (833) | 22,5 % · +21 % | 10,8 % · +1 % |
+
+- **Fuera de muestra con el sesgo corregido** [V]: se calibró en abr–jun (factores 1,22 a 1,39 en Santiago y 1,22 en Ñuñoa) y se probó en jul–oct, con 1.119 ventas. El radio erra **15,9 %** y las ventas **12,3 %**.
+
+**Valor de ventas contra el radio, por comuna** (C, con el paquete) [V]:
+
+| Comuna | Avisos | Mediana | p10 | p90 | > 10 % | > 20 % |
+|---|---:|---:|---:|---:|---:|---:|
+| Santiago | 2.377 | −9,3 % | −27,9 % | +18,2 % | 1.532 | 713 |
+| Ñuñoa | 1.041 | −6,2 % | −25,5 % | +10,5 % | 519 | 230 |
+| Estación Central | 120 | −21,0 % | −41,8 % | −7,6 % | 106 | 70 |
+| Independencia | 49 | −10,5 % | −31,8 % | +10,4 % | 42 | 21 |
+| Quinta Normal | 35 | +14,8 % | −22,1 % | +25,0 % | 32 | 16 |
+| **Total** | **3.644** | **−8,8 %** | **−28,2 %** | **+16,7 %** | **2.244 (62 %)** | **1.060 (29 %)** |
+
+En la primera vuelta el total era −12,8 %, con 68 % de los avisos a más de 10 % y 35 % a más de 20 %.
+
+**Error del método de ventas por comuna con el paquete** [V]:
+- Casi igual a la primera vuelta, con diferencias de un punto o menos.
+- **Las que erran menos:** Lo Barnechea 10,2 %, Las Condes 10,7 %, Ñuñoa 11,2 %, Quilicura 11,2 %, Vitacura 11,3 % y Maipú 11,4 %.
+- **Las que erran más:** Puente Alto 23,9 %, Estación Central 21,4 % y Quinta Normal 20,5 %.
+
+### 5. Efecto en la regla nueva de Comprar con el valor del paquete
+
+**Cómo se midió:** sobre los mismos **3.645 avisos unidos**, con la misma cadena del cron (cap, freno, tasa 4,14 % y UF de hoy). El radio se reemplazó por el valor del paquete × m². Con el paquete, el valor de ventas sube **+4,0 %** en mediana por aviso respecto de la primera vuelta [V].
+
+| Hoy → con el paquete | Avisos | Primera vuelta (monto del depto) |
+|---|---:|---:|
+| Comprar → Comprar | 434 | 403 |
+| **Comprar → Ajustar** | **188** | 219 |
+| Ajustar → Comprar | 31 | 16 |
+| Ajustar → Ajustar | 1.542 | 1.547 |
+| Ajustar → No conviene | 61 | 71 |
+| No conviene → Ajustar | 106 | 54 |
+| No conviene → No conviene | 1.283 | 1.335 |
+| **Cambian de nivel** | **386 (10,6 %)** | 360 (9,9 %) |
+
+**Comprar:** hoy son **622**; con el paquete quedarían **465** (−157, −25 %). Con el monto del depto quedaban 419.
+
+**Los cambios van en las dos direcciones:**
+- **Hacia abajo:** 249.
+- **Hacia arriba:** 137, sobre todo No conviene → Ajustar.
+
+**Testigo del valor del medio:** el radio lo era en 1.254 avisos y con el paquete lo es en 760.
+
+**Por comuna:** Santiago 248 de 2.378, Ñuñoa 128 de 1.041 y el resto 10 de 226.
+
+**Por nivel de la cascada:** N1 300 de 2.649, N2 83 de 937 y N3 3 de 59.
+
+**Por lo que dice el título:**
+- los que nombran estacionamiento: 41 de 450;
+- los que no dicen nada: 345 de 3.193.
+
+**Precio bajo** (0,6 con 10 o más ventas): sin cambio. Son 14 hoy y 8 con el paquete, los mismos 8 que en la primera vuelta [V].
+
+### 6. Cuánto de la brecha era estacionamiento y bodega [V con I donde se dice]
+
+**Por precio total, mismo edificio** (507 edificios con 5 o más reventas en 24 meses):
+
+| | Bruta | A igual superficie |
+|---|---:|---:|
+| Publicado contra el monto del depto, todas las ventas (la base corregida de la primera vuelta) | +28,5 % | +23,5 % |
+| Publicado contra el paquete (c) | **+22,4 %** | **+17,1 %** |
+| **Lo que era estacionamiento y bodega** | **~6 puntos** | **~6 puntos** |
+| El aviso que nombra estacionamiento contra el paquete con estacionamiento (b; 113 edificios) | +20,0 % | +12,1 % |
+
+**Por m², en los avisos unidos:**
+
+| Publicado sobre el valor de ventas | Mediana |
+|---|---:|
+| Primera vuelta | +25,5 % |
+| Con el paquete | **+19,4 %** |
+| **Lo que era estacionamiento y bodega** | **~6 puntos** |
+
+**Conclusión:**
+- De la brecha de ~20-25 % que reporté, **unos 6 puntos eran estacionamiento y bodega**.
+- **Queda una diferencia real de ~17-19 %** entre lo publicado y lo cerrado en el mismo edificio.
+- Donde se puede comparar paquete con paquete (b), la brecha baja a ~12 %, pero con poca muestra [I].
+- Una parte de lo que queda puede ser todavía estacionamiento: el 90 % de los avisos no dice si lo trae, y en los edificios caros casi siempre lo trae [I].
+
+**La corrección de la primera vuelta:** dije «~19-23 % sobre el cierre». Esa cifra salía de las ventas pactadas en UF y dejaba fuera las pactadas en pesos (`monto_uf` vacío). Con todas las ventas, el monto del depto da +28,5 % bruto y +23,5 % a igual superficie [V].
+
+### 7. Geocodificación: precio verificado y un problema de condiciones
+
+**Precio** [V, leído el 13-dic-2026 en la página oficial de precios de Google Maps Platform]:
+- **SKU:** «Geocoding», categoría Essentials.
+- **Gratis:** **10.000 llamadas al mes**. El crédito de US$200 mensual ya no existe; lo reemplazaron estas llamadas gratis por SKU.
+- **Sobre eso:** **US$5,00 por cada 1.000** hasta 100.000, US$4,00 de 100.001 a 500.000, y menos de ahí en adelante.
+- **Límite por minuto:** no se publica uno numérico.
+
+**Consultas** [V para los edificios; I para las llamadas por edificio]:
+- **Llamadas por edificio:** **1,8**. Es lo medido en Santiago y Ñuñoa: 7.575 llamadas para 4.216 edificios. En Ñuñoa fueron 1,53 y en Santiago 2,08.
+
+| Alcance | Edificios sin punto | Llamadas (≈ 1,8 por edificio) | En un mes | Repartido en meses |
+|---|---:|---:|---|---|
+| Las siete comunas con más avisos (Providencia 2.319, Las Condes 1.796, La Florida 928, Vitacura 690, San Miguel 606, Estación Central 563, Independencia 259) | 7.161 | ≈ 12.900 | ≈ US$15 | US$0 en dos meses |
+| Todas | 16.346 | ≈ 29.400 | ≈ US$97 | US$0 en tres meses |
+
+**Clave y cuenta:**
+- **La clave** sería `GOOGLE_GEOCODING_KEY_SII`, la misma de Ñuñoa y Santiago. Está solo en el `.env.local` del worktree `invertiscore-sii`, no en el principal ni en Vercel.
+- **La cuenta:** desde aquí no se ve a qué proyecto de Google Cloud ni a qué cuenta de facturación pertenece. Hay que mirarlo en la consola de Google Cloud.
+- **El cupo de diciembre:** se ocuparon 7.575 de las 10.000 gratis (registro del 01 y 02-dic). Quedan ~2.400 este mes.
+
+**⚠️ El problema de condiciones** [V, en la página de políticas de la API de geocodificación]:
+- **Coordenadas:** Google permite guardar la latitud y longitud que entrega solo como **caché temporal de hasta 30 días corridos**, y después hay que borrarlas.
+- **Identificador de lugar:** sí se puede guardar sin límite.
+- **Lo que pasa hoy:** los 3.634 puntos de `sii_edificios` salieron de esa API el 01 y 02-dic y se guardaron como coordenadas, sin el identificador. Según esa regla, vencerían alrededor del **31-dic-2026**.
+- **Antes de ubicar más edificios con Google, hay que decidir el camino:**
+  1. guardar el identificador de lugar y pedir la coordenada cuando haga falta;
+  2. renovar la caché cada 30 días;
+  3. o usar una fuente que permita guardarla, como OpenStreetMap, cuya licencia lo permite citando la fuente, aunque tiene menos números de calle.
+
+  La lectura de los términos la tiene que validar alguien con criterio legal. Yo no la doy por cerrada.
+
+---
+
+## Resumen (primera vuelta, 13-dic-2026)
+
+> Lo que cambia con el paquete está en la sección anterior: la brecha publicado/cierre (punto 2), el error del radio (punto 1) y el efecto (punto 5).
 
 1. **Con ventas reales se erra menos que con el radio de avisos, y por mucho.** Lo medido en las mismas 2.271 ventas de Santiago y Ñuñoa (abr–oct 2026) [V]:
 
@@ -173,7 +434,7 @@ Pares por comuna (las que tienen índice propio):
 
 ---
 
-## C · Contra el valor de hoy (radio de avisos)
+## C · Contra el valor de hoy (radio de avisos) — primera vuelta; con el paquete, ver «Segunda vuelta» §4
 
 ### Diferencia ventas / radio − 1, por comuna [V]
 
@@ -197,7 +458,7 @@ Solo con el mismo edificio (N1): mediana −12,6 %, con 1.735 de 2.532 a más de
 
 ---
 
-## D · La prueba: error contra ventas reales
+## D · La prueba: error contra ventas reales — primera vuelta; con el paquete, ver «Segunda vuelta» §4
 
 **Prueba** [V]: las **19.657 reventas limpias** inscritas entre el 21-oct-2025 y el 21-oct-2026, sin estacionamiento dentro del monto.
 
@@ -271,7 +532,7 @@ Con el mismo edificio (N1), en las comunas grandes:
 
 ---
 
-## E · Efecto en los veredictos (sin cambiar nada)
+## E · Efecto en los veredictos (sin cambiar nada) — primera vuelta; con el paquete, ver «Segunda vuelta» §5
 
 Sobre los **3.645 avisos unidos**, con la misma cadena del cron `activo-avisos` corrida dos veces en el mismo momento:
 - **Insumos comunes:** el cap de la celda en vivo, el freno de la comuna, la tasa de hoy (4,14 %) y la UF de hoy.

@@ -9,6 +9,10 @@ import numpy as np
 import pandas as pd
 
 C = sys.argv[1]
+# MODO (segunda vuelta, 14-dic-2026): «depto» = la primera vuelta (el monto del depto, sin las ventas cuyo monto incluye estacionamiento);
+# «paquete» = todas las reventas con el precio del paquete (04-paquete.py); «limpia» = solo las reventas sin estacionamiento ni bodega.
+MODO = sys.argv[2] if len(sys.argv) > 2 else "depto"
+SUF = "" if MODO == "depto" else "-" + MODO
 rd = lambda n: pd.read_pickle(os.path.join(C, n + ".pkl"))
 HOY = pd.Timestamp("2026-12-14")
 OUT = {}
@@ -99,7 +103,17 @@ def pares_de(df):
     return pd.DataFrame({"comuna_cod": b.comuna_cod.values[m], "q1": a.trim.values[m], "q2": b.trim.values[m], "lr": lr[m], "t2": b.t.values[m],
                          "ins2": b.fecha_inscripcion.values[m]})
 vv = v[~v.monto_incluye_estac_bodega.fillna(False).astype(bool)]
-PARES = pares_de(vv)
+PARES = pares_de(vv)  # el índice es el mismo en los tres modos: mide cuánto cambia el precio, no qué incluye
+# El grupo de cada reventa y el precio del paquete (04-paquete.py).
+PQ = rd("paquete")[["clave", "g", "uf_paq"]]
+v = v.merge(PQ, on="clave", how="left")
+if MODO == "paquete":
+    base = v[(v.clase == "reventa") & v.uf_paq.notna()].copy()
+    base["uf_m2"] = base.uf_paq / base.sup_m2
+elif MODO == "limpia":
+    base = v[(v.clase == "reventa") & (v.g == 1)].copy()
+else:
+    base = v[(v.clase == "reventa") & ~v.monto_incluye_estac_bodega.fillna(False).astype(bool)].copy()
 def bmn(p, qmax):
     p = p[(p.q2 <= qmax)]
     if len(p) < 30: return None
@@ -142,7 +156,7 @@ OUT["indice"] = {
 # ── la cascada ──────────────────────────────────────────────────────────────
 def banda_sup(s):
     return "<40" if s < 40 else "40-55" if s < 55 else "55-75" if s < 75 else "75-100" if s < 100 else "100+"
-R = vv[vv.clase == "reventa"].copy()
+R = base
 R["tramo"] = R.edificio_clave.map(E.tramo).fillna("s/a")
 R["calidad"] = R.edificio_clave.map(E.calidad)
 R["banda"] = R.sup_m2.map(banda_sup)
@@ -193,6 +207,19 @@ av = pd.concat([av.drop(columns=["scraped_properties"]).reset_index(drop=True), 
 av["lat"] = pd.to_numeric(av.sp_lat, errors="coerce"); av["lng"] = pd.to_numeric(av.sp_lng, errors="coerce")
 av["m2"] = pd.to_numeric(av.sp_superficie_m2, errors="coerce")
 av["cods"] = av.sp_comuna.map(cods_de_comuna)
+# Lo que dice el aviso del estacionamiento: los campos estacionamientos/bodegas vienen vacíos; solo el título lo dice, a veces.
+def sin_tildes(t):
+    return unicodedata.normalize("NFKD", str(t or "")).encode("ascii", "ignore").decode().upper()
+def estac_titulo(t):
+    t = re.sub(r"\bESTAC(ION)?\.? ?CENTRAL", "", sin_tildes(t))  # «Estac. Central» es la comuna
+    if re.search(r"\bSIN ESTAC", t): return "sin"
+    if re.search(r"ESTACIONAMI|\bESTAC\b|\bESTACS\b|\b\d+ ?EST\b|\+ ?E\b|\bE ?\+|\bC/E\b|\bESTC\b|\d ?D\W+\d ?B\W+\d ?E\b", t): return "con"
+    return "no dice"
+av["estac"] = av.sp_titulo.map(estac_titulo) if "sp_titulo" in av else "no dice"
+av["bodega_tit"] = av.sp_titulo.map(lambda t: bool(re.search(r"\bBODEGA|\bBOD\b", sin_tildes(t)))) if "sp_titulo" in av else False
+OUT["aviso_estac"] = {"avisos": int(len(av)), "campo_estacionamientos_con_dato": int(pd.to_numeric(av.get("sp_estacionamientos"), errors="coerce").notna().sum()) if "sp_estacionamientos" in av else 0,
+                      "campo_bodegas_con_dato": int(pd.to_numeric(av.get("sp_bodegas"), errors="coerce").notna().sum()) if "sp_bodegas" in av else 0,
+                      "titulo": {k: int(n) for k, n in av.estac.value_counts().items()}, "titulo_bodega": int(av.bodega_tit.sum())}
 av["radio_m2"] = av.venta.map(lambda x: (x or {}).get("precioM2UF") if (x or {}).get("fuente") == "radio" else None)
 av["radio_n"] = av.venta.map(lambda x: (x or {}).get("n") or 0)
 av["precio_uf"] = pd.to_numeric(av.precio_uf, errors="coerce")
@@ -251,7 +278,7 @@ for _, r in U.iterrows():
     niv, n, x = valor(r.unido, cod, r.m2, HOY, HOY, IDX_HOY)
     filas.append({"aviso_id": r.aviso_id, "comuna": r.sp_comuna, "cod": cod, "ed": r.unido, "m2": float(r.m2), "precio_uf": float(r.precio_uf),
                   "nivel": niv, "n": int(n), "ventas_m2": x, "radio_m2": r.radio_m2, "radio_n": int(r.radio_n),
-                  "nivel_activo": r.nivel_activo, "testigo": r.valor_medio_testigo, "valor_medio_uf": r.valor_medio_uf})
+                  "nivel_activo": r.nivel_activo, "testigo": r.valor_medio_testigo, "valor_medio_uf": r.valor_medio_uf, "estac": r.estac})
 B = pd.DataFrame(filas)
 OUT["B"] = {"avisos_unidos": int(len(B)),
             "por_nivel": {k: {"avisos": int((B.nivel == k).sum()), "ventas_mediana": r1(B[B.nivel == k].n.median(), 0), "ventas_p10": r1(B[B.nivel == k].n.quantile(.1), 0)} for k in ["N1", "N2", "N3", "N4", "sin"]},
@@ -267,6 +294,8 @@ def resumen(d, col="dif"):
             "mas_10": int((np.abs(x) > 10).sum()), "mas_20": int((np.abs(x) > 20).sum())}
 OUT["C"] = {"ventas_vs_radio": {**{c: resumen(g) for c, g in Bc.groupby("comuna")}, "total": resumen(Bc)},
             "ventas_vs_radio_N1": resumen(Bc[Bc.nivel == "N1"]) if (Bc.nivel == "N1").any() else None,
+            "ventas_vs_radio_por_titulo": {k: resumen(g) for k, g in Bc.groupby("estac") if len(g) >= 5},
+            "publicado_vs_ventas_por_titulo": {k: resumen(g, "dif_publicado") for k, g in Bc.groupby("estac") if len(g) >= 5},
             "publicado_vs_ventas": {**{c: resumen(g, "dif_publicado") for c, g in Bc.groupby("comuna")}, "total": resumen(Bc, "dif_publicado")}}
 
 # ── D · la prueba: error contra ventas reales (últimos 12 meses) ────────────
@@ -278,7 +307,7 @@ for _, s in test.iterrows():
     niv, n, x = valor(s.edificio_clave, int(s.comuna_cod), float(s.sup_m2), s.t, s.t, IDX_D, excluir=s.clave)
     if x is None: err.append((s.clave, int(s.comuna_cod), niv, 0, None)); continue
     err.append((s.clave, int(s.comuna_cod), niv, n, x / s.uf_m2 - 1))
-D = pd.DataFrame(err, columns=["clave", "cod", "nivel", "n", "e"])
+D = pd.DataFrame(err, columns=["clave", "cod", "nivel", "n", "e"]).merge(PQ[["clave", "g"]], on="clave", how="left")
 D["comuna"] = D.cod.map(lambda c: RM.get(c, str(c)))
 def err_res(d):
     e = d.e.dropna().abs() * 100
@@ -288,8 +317,11 @@ OUT["D"] = {"prueba": {"desde_inscripcion": str(TEST_DESDE.date()), "hasta": str
                        "sin_monto_que_incluye_estac": "excluidas de la prueba y de la base"},
             "total": err_res(D), "por_nivel": {k: err_res(g) for k, g in D.groupby("nivel")},
             "por_comuna": {c: err_res(g) for c, g in D.groupby("comuna") if len(g) >= 30},
-            "por_comuna_nivel": {f"{c} · {k}": err_res(g) for (c, k), g in D.groupby(["comuna", "nivel"]) if len(g) >= 30}}
-D.to_pickle(os.path.join(C, "D_ventas.pkl"))
+            "por_comuna_nivel": {f"{c} · {k}": err_res(g) for (c, k), g in D.groupby(["comuna", "nivel"]) if len(g) >= 30},
+            "por_grupo": {str(int(k)): err_res(g) for k, g in D.groupby("g")},
+            "por_grupo_nivel": {f"{int(a)} · {k}": err_res(g) for (a, k), g in D.groupby(["g", "nivel"]) if len(g) >= 30}}
+OUT["D"]["prueba"]["modo"] = MODO
+D.to_pickle(os.path.join(C, f"D_ventas{SUF}.pkl"))
 
 # ── D bis · el método de hoy (radio de avisos) contra las mismas ventas ─────
 try:
@@ -333,10 +365,10 @@ try:
             if len(ppm) >= 5 and (best is None or len(ppm) > best[0]): best = (len(ppm), float(np.median(ppm)), rad)
             if best and best[0] >= 20: break
         filas.append({"clave": s.clave, "cod": int(s.comuna_cod), "radio": best[1] if best else None, "n": best[0] if best else 0, "real": float(s.uf_m2)})
-    Dh = pd.DataFrame(filas).merge(D[["clave", "e", "nivel"]], on="clave", how="left")
+    Dh = pd.DataFrame(filas).merge(D[["clave", "e", "nivel", "g"]], on="clave", how="left")
     Dh["e_radio"] = Dh.radio / Dh.real - 1
     Dh["comuna"] = Dh.cod.map(lambda c: RM.get(c, str(c)))
-    Dh.to_pickle(os.path.join(C, "D_hoy.pkl"))
+    Dh.to_pickle(os.path.join(C, f"D_hoy{SUF}.pkl"))
     both = Dh[Dh.e_radio.notna() & Dh.e.notna()]
     def lado(d, col):
         e = d[col].abs() * 100
@@ -345,13 +377,14 @@ try:
                     "ventas": int(len(sub)), "con_los_dos_valores": int(len(both)),
                     "radio_de_avisos": lado(both, "e_radio"), "ventas_reales": lado(both, "e"),
                     "por_comuna": {c: {"radio": lado(g, "e_radio"), "ventas": lado(g, "e")} for c, g in both.groupby("comuna") if len(g) >= 20},
-                    "por_nivel_ventas": {k: {"radio": lado(g, "e_radio"), "ventas": lado(g, "e")} for k, g in both.groupby("nivel") if len(g) >= 20}}
+                    "por_nivel_ventas": {k: {"radio": lado(g, "e_radio"), "ventas": lado(g, "e")} for k, g in both.groupby("nivel") if len(g) >= 20},
+                    "por_grupo": {str(int(k)): {"radio": lado(g, "e_radio"), "ventas": lado(g, "e")} for k, g in both.groupby("g") if len(g) >= 20}}
 except FileNotFoundError as ex:
     OUT["D_hoy"] = {"error": f"sin caché de listados: {ex}"}
 
 # ── F · el error por comuna y nivel para el rango ───────────────────────────
 OUT["F"] = {f"{k}": {"p50_abs": r1(g.e.dropna().abs().quantile(.5) * 100), "p80_abs": r1(g.e.dropna().abs().quantile(.8) * 100), "ventas": int(g.e.notna().sum())}
             for k, g in D.groupby("nivel")}
-json.dump(OUT, open(os.path.join(C, "resultados.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1, default=str)
-B.to_json(os.path.join(C, "valores-avisos.json"), orient="records", force_ascii=False)
+json.dump(OUT, open(os.path.join(C, f"resultados{SUF}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1, default=str)
+B.to_json(os.path.join(C, f"valores-avisos{SUF}.json"), orient="records", force_ascii=False)
 print(json.dumps(OUT, ensure_ascii=False, indent=1, default=str)[:6000])

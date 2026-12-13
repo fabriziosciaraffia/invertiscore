@@ -69,7 +69,7 @@ if "deptos" in que:
 if "avisos" in que:
     sel = ("aviso_id,precio_uf,comuna,condicion,antiguedad_anios,antiguedad_origen,venta,evaluado_at,veredicto_20,veredicto_30,"
            "valor_medio_uf,valor_medio_testigo,g_empate,g_pesimista,g_normal,nivel_activo,"
-           "scraped_properties!inner(lat,lng,direccion,comuna,superficie_m2,dormitorios,is_active)")
+           "scraped_properties!inner(lat,lng,direccion,comuna,superficie_m2,dormitorios,is_active,titulo,estacionamientos,bodegas)")
     guardar("avisos", keyset("avisos_evaluados", sel, "aviso_id", {"condicion": "eq.usado"}))
 
 if "listados" in que:
