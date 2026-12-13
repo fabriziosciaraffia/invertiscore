@@ -19,14 +19,15 @@ const RUTA = "lib/explorar/guardados";
 /** Cuántos se muestran (los más recientes): la lectura por id va en la URL y no puede ser larga. */
 export const MAX_GUARDADOS_CASA = 60;
 
-export async function guardadosParaCasa(admin: SupabaseClient, userId: string): Promise<DeptoGuardado[]> {
+/** `regla` (tanda 3 de la regla de Comprar): si vale para la persona, con el aporte de su perfil; sin él, la lectura de siempre. */
+export async function guardadosParaCasa(admin: SupabaseClient, userId: string, regla: { aporte: number | null } | null = null): Promise<DeptoGuardado[]> {
   const { data: g, error } = await admin.from("explorar_guardados").select("aviso_id, creado_at").eq("user_id", userId).order("creado_at", { ascending: false }).limit(MAX_GUARDADOS_CASA);
   reportarFalloQuery(error, { ruta: RUTA, operacion: "guardados", userId });
   const ids = ((g ?? []) as Array<{ aviso_id: string }>).map((r) => r.aviso_id);
   if (ids.length === 0) return [];
   const [{ data: sp, error: e1 }, { data: ae, error: e2 }, informes] = await Promise.all([
     admin.from("scraped_properties").select("id, comuna, superficie_m2, dormitorios, banos, condicion, is_active").in("id", ids).order("id").limit(60),
-    admin.from("avisos_evaluados").select(`aviso_id, precio_uf, ${COLS.v}, ${COLS.s}, ${COLS.f}, arriendo, venta`).in("aviso_id", ids),
+    admin.from("avisos_evaluados").select(`aviso_id, precio_uf, ${COLS.v}, ${COLS.s}, ${COLS.f}, arriendo, venta${regla ? ", nivel_activo, rebaja_comprar_pct" : ""}`).in("aviso_id", ids),
     informesDeExplorar(admin, userId),
   ]);
   reportarFalloQuery(e1, { ruta: RUTA, operacion: "avisos", userId });
@@ -46,7 +47,9 @@ export async function guardadosParaCasa(admin: SupabaseClient, userId: string): 
       avisoId: id, comuna: String(a.comuna ?? ""), m2: Math.round(Number(a.superficie_m2) || 0), tipologia: tipologiaDe(a.dormitorios, a.banos),
       condicion: cond, activo: a.is_active === true, informeId: informes[id] ?? null,
       resumen: informes[id] ? resumenes[informes[id]] ?? null : null,
-      evaluacion: e ? { precioUF: num(e.precio_uf), veredicto: (e[COLS.v] as string | null) ?? null, score: num(e[COLS.s]), flujo: num(e[COLS.f]), arriendo, venta: (e.venta ?? null) as VentaRadio | null } : null,
+      evaluacion: e ? { precioUF: num(e.precio_uf), veredicto: (e[COLS.v] as string | null) ?? null, score: num(e[COLS.s]), flujo: num(e[COLS.f]), arriendo, venta: (e.venta ?? null) as VentaRadio | null,
+        ...(regla ? { nivel: (e.nivel_activo as string | null) ?? null, rebajaPct: num(e.rebaja_comprar_pct) } : {}) } : null,
+      ...(regla ? { regla } : {}),
     })];
   });
 }

@@ -49,6 +49,8 @@ import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
 import { COMPARAR_MAPA_COPY } from "@/lib/explorar/comparar-mapa";
 import { NO_ALCANZA_COPY } from "@/lib/franco-conversa/base/comandos";
+import { cifraMesRegla, ETIQUETA_REGLA, precioObjetivoUF, REGLA_TARJETA_COPY, rindeBrutoRegla, titularComprar } from "@/lib/regla-comprar/tarjeta";
+import { signoVeredicto } from "@/lib/veredicto-etiqueta";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -88,21 +90,41 @@ export function Borroso({ texto }: { texto: string }) {
   return <b className="ex-borroso" aria-hidden="true" data-explorar="borroso">{texto}</b>;
 }
 
+/** EL CHIP DE LA REGLA DE COMPRAR (tanda 3, lámina 19): «Comprar», «Ajustar» o «No conviene», con el color de siempre y SIN puntaje. */
+export function ChipRegla({ v }: { v: Veredicto }) {
+  const clase = v === "COMPRAR" ? "c" : v === "AJUSTA SUPUESTOS" ? "a" : "b";
+  return <span className={`chip-v ${clase}`} data-veredicto={v} data-regla="1">{signoVeredicto(v)} {ETIQUETA_REGLA[v]}</span>;
+}
+
+/** Lo que la tarjeta necesita de la regla (tanda 3): el aporte del perfil (null: sin perfil o libre, sin grises) y si se pidió ver todos. */
+export interface ReglaTarjeta { aporte: number | null; todos: boolean }
+
 /** «Comprar · 84»: el veredicto (el color de la tríada) y el puntaje, en texto (la etiqueta accesible de la fila). */
 export const veredictoConPuntaje = (p: Pick<PinMapa, "veredicto" | "score">): string => `${etiquetaVeredicto(p.veredicto, "frase")}${p.score != null ? ` · ${p.score}` : ""}`;
 
-/** EL VEREDICTO DE UN DEPTO (02-nov-2026): el chip de la casa con su puntaje y, para los que convienen, «al precio publicado». */
-export function VeredictoDelPin({ p }: { p: PinMapa }) {
+/** EL VEREDICTO DE UN DEPTO (02-nov-2026): el chip de la casa con su puntaje y, para los que convienen, «al precio publicado».
+ *  Con la regla (tanda 3), el chip de la regla, sin puntaje. */
+export function VeredictoDelPin({ p, regla = false }: { p: PinMapa; regla?: boolean }) {
   return (
     <>
-      <ChipVeredicto v={p.veredicto as Veredicto} puntaje={p.score} /> <span className="ex-publicado" data-explorar="al-precio-publicado">{AL_PRECIO_PUBLICADO}</span>
+      {regla ? <ChipRegla v={p.veredicto as Veredicto} /> : <ChipVeredicto v={p.veredicto as Veredicto} puntaje={p.score} />} <span className="ex-publicado" data-explorar="al-precio-publicado">{AL_PRECIO_PUBLICADO}</span>
     </>
   );
 }
 
 /** LOS DOS VEREDICTOS DE UN NEGOCIADO (02-nov-2026, mockup 8, estado C): al precio publicado da Ajustar; si consigue el precio
  *  negociado, Comprar con su puntaje. Los dos, chips de la casa. */
-export function VeredictosNegociado({ p }: { p: PinNegociado }) {
+export function VeredictosNegociado({ p, regla = false }: { p: PinNegociado; regla?: boolean }) {
+  // CON LA REGLA (tanda 3): el chip «Ajustar» y «Conviene desde UF X», sin puntaje ni el descuento.
+  if (regla) {
+    const objetivo = conCifrasNegociado(p) ? precioObjetivoUF(p.precioUF, p.neg.d) : null;
+    return (
+      <>
+        <span className="ex-linea2 ex-dos-v" data-explorar="veredicto-publicado"><ChipRegla v="AJUSTA SUPUESTOS" /></span>
+        <span className="ex-linea2 ex-conviene-desde" data-explorar="conviene-desde">{objetivo != null ? REGLA_TARJETA_COPY.convieneDesde(objetivo) : <>{REGLA_TARJETA_COPY.convieneDesde(0).split(" UF")[0]} <Borroso texto={NEGOCIAR_COPY.borroso.precio} /></>}</span>
+      </>
+    );
+  }
   // Sin cuenta el precio negociado no viaja: el precio y el descuento van borrosos, como el flujo del resto.
   const siConsigues = conCifrasNegociado(p) ? NEGOCIAR_COPY.siConsigues(p.neg.p, p.neg.d) : null;
   return (
@@ -176,7 +198,7 @@ export function useFlujoPlazo(ids: string[], plazo: number | null): Record<strin
   return flujos;
 }
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, noTeAlcanza, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, noTeAlcanza, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null, regla = null }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -226,6 +248,9 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
    *  ese plazo. `plazoMapa`: el del filtro del mapa, el que vale sin perfil. */
   plazo?: number | null;
   plazoMapa?: number;
+  /** LA REGLA DE COMPRAR (tanda 3, láminas 19 y 19a): null = la tarjeta de siempre. Con ella: el chip sin puntaje, el titular de un Comprar
+   *  con perfil, las cuatro celdas con sus nombres de la lámina y el gris por aporte (regla-comprar/tarjeta.ts). */
+  regla?: ReglaTarjeta | null;
 }) {
   // F (09-dic-2026): abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
   useSinRecargar(true);
@@ -355,8 +380,11 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
           // Eligiendo con quién comparar, en un depto que no está marcado: «Comparar con este». Sin el modo, «Comparar».
           const conEste = comparar?.modo === "eligiendo" && !comparar.marcados.includes(p.avisoId);
           const botonComparar = comparar?.modo === "libre";
+          // LA REGLA (tanda 3): el titular de un Comprar con perfil y si va en gris (pone al mes más de lo que dice su perfil). Sin cuenta, nada.
+          const tit = regla && clase === "comprar" && !sinCuenta && !analizadoAqui ? titularComprar({ flujo: flujoVisto, aporte: regla.aporte, todos: regla.todos }) : null;
+          const cifraRegla = regla ? cifraMesRegla(flujoVisto) : null;
           return (
-            <article key={p.avisoId} className="ex-tarjeta" data-explorar="tarjeta" data-aviso={p.avisoId} data-sel={p.avisoId === seleccionado ? "1" : undefined} data-recien={nueva ? "1" : undefined} aria-current={p.avisoId === seleccionado ? "true" : undefined}>
+            <article key={p.avisoId} className="ex-tarjeta" data-explorar="tarjeta" data-aviso={p.avisoId} data-sel={p.avisoId === seleccionado ? "1" : undefined} data-recien={nueva ? "1" : undefined} data-gris-aporte={tit?.gris ? "1" : undefined} aria-current={p.avisoId === seleccionado ? "true" : undefined}>
               <div className="ex-tarjeta-caja">
               {nueva && (
                 <p className="ex-recien" role="status" data-explorar="recien">
@@ -397,14 +425,36 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                     {informe && !sinCuenta && resumenes[informe] ? (
                       // YA LO ANALIZÓ (05-nov-2026, lib/informe-propio.ts): lo que dice SU informe, no la noche.
                       <span data-explorar="informe-propio"><ChipInformePropio resumen={resumenes[informe]} noche={{ veredicto: p.veredicto, score: p.score }} /></span>
+                    ) : regla ? (
+                      <span data-explorar={clase === "no" ? "no-conviene" : "veredicto-regla"}><ChipRegla v={clase === "no" ? "BUSCAR OTRA" : clase === "ajustar" ? "AJUSTA SUPUESTOS" : "COMPRAR"} /></span>
                     ) : clase === "no" ? (
                       <span className="chip-v b" data-veredicto="BUSCAR OTRA" data-explorar="no-conviene">{TARJETA_COPY.noConviene}</span>
                     ) : (
                       <ChipVeredicto v={(clase === "ajustar" ? "AJUSTA SUPUESTOS" : "COMPRAR") as Veredicto} puntaje={sinCuenta ? null : p.score} />
                     )}
                   </span>
-                  {/* LA FRANJA DE CUATRO CIFRAS (lámina 7): publicado, arriendo estimado, cap rate y te sobran o pones al mes. No conviene
-                      muestra solo el publicado (sus cifras quedan dentro del depto). Sin cuenta, solo el publicado se ve nítido. */}
+                  {/* EL TITULAR DE LA REGLA (láminas 19 y 19a): un Comprar dentro de lo que pondría, o que pasa lo que pondría (en gris). */}
+                  {tit && <p className="ex-regla-titular" data-explorar="regla-titular" data-gris={tit.gris ? "1" : undefined}><b>{tit.titular}</b> <span data-explorar="regla-linea">{tit.linea}</span></p>}
+                  {regla ? (
+                    // LAS CUATRO CELDAS DE LA REGLA (lámina 19), en este orden: Publicado · Arriendo estimado · Rinde al año (bruto) · Pones al mes
+                    // (sin signo) o Te sobran al mes (con «+»). No conviene, solo el publicado; sin cuenta, el resto borroso.
+                    <div className="ex-franja" data-explorar="franja" data-regla="1" data-n={clase === "no" ? 1 : analizadoAqui ? 3 : 4}>
+                      <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.publicado}</span><b data-explorar="precio">UF {miles(p.precioUF)}</b></div>
+                      {clase !== "no" && (sinCuenta ? (
+                        <>
+                          <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.arriendo}</span><Borroso texto={BORROSO.flujo} /></div>
+                          <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.rinde}</span><Borroso texto={BORROSO.capRate} /></div>
+                          <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.pones}</span><Borroso texto={BORROSO.flujo} /></div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.arriendo}</span><b data-explorar="arriendo">{p.arriendo != null ? `$${miles(p.arriendo)}` : "—"}</b></div>
+                          <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.rinde}</span><b data-explorar="cap-rate">{rindeBrutoRegla(p.arriendo, p.precioUF, uf) ?? "—"}</b></div>
+                          {!analizadoAqui && <div className="ex-cifra"><span data-explorar="flujo-etiqueta">{cifraRegla?.etiqueta ?? REGLA_TARJETA_COPY.pones}</span><b data-explorar="flujo" className={cifraRegla?.pones ? "ex-neg" : undefined}>{flujoVisto === undefined ? "…" : cifraRegla?.texto ?? "—"}</b></div>}
+                        </>
+                      ))}
+                    </div>
+                  ) : (
                   <div className="ex-franja" data-explorar="franja" data-n={clase === "no" ? 1 : analizadoAqui ? 3 : 4}>
                     <div className="ex-cifra"><span>{TARJETA_COPY.publicado}</span><b data-explorar="precio">UF {miles(p.precioUF)}</b></div>
                     {clase !== "no" && (sinCuenta ? (
@@ -422,8 +472,15 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                       </>
                     ))}
                   </div>
+                  )}
+                  {/* CON LA REGLA (tanda 3): un Ajustar con rebaja de 15 % o menos dice «Conviene desde UF X»; con más, no dice precio. */}
+                  {regla && esNegociado(p) && (() => {
+                    const objetivo = conCifrasNegociado(p) ? precioObjetivoUF(p.precioUF, p.neg.d) : null;
+                    if (objetivo == null && conCifrasNegociado(p)) return null;
+                    return <span className="ex-conviene-desde" data-explorar="conviene-desde">{objetivo != null ? REGLA_TARJETA_COPY.convieneDesde(objetivo) : <>{REGLA_TARJETA_COPY.convieneDesde(0).split(" UF")[0]} <Borroso texto={NEGOCIAR_COPY.borroso.precio} /></>}</span>;
+                  })()}
                   {/* AJUSTAR SUMA «Conviene desde UF X · N % menos» (decisión 7). Sin cuenta, el precio y el descuento van difuminados. */}
-                  {esNegociado(p) && (
+                  {!regla && esNegociado(p) && (
                     <span className="ex-conviene-desde" data-explorar="conviene-desde">
                       {conCifrasNegociado(p) ? TARJETA_COPY.convieneDesde(p.neg.p, p.neg.d) : <>{TARJETA_COPY.convieneDesde(0, 0).split(" UF")[0]} <Borroso texto={NEGOCIAR_COPY.borroso.precio} /> <Borroso texto={NEGOCIAR_COPY.borroso.descuento} /></>}
                     </span>

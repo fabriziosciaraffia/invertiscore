@@ -810,3 +810,16 @@
 /* EL GRIS DEL PERFIL (tanda 6, lámina 17a): por qué no le alcanza, en un bloque gris claro entre la franja y los botones. */
 .ex-no-alcanza { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--franco-bg, #F4F5F7); color: var(--franco-text, #14181F); font-size: 13px; line-height: 18px; }
 .ex-no-alcanza b { font-weight: 700; }
+/* LA REGLA DE COMPRAR (tanda 3, láminas 19 y 19a): el titular de un Comprar con perfil y su segunda línea, entre el chip y la franja. Un
+   Comprar que pasa lo que la persona pondría va en gris: la razón sobre fondo gris claro, el chip neutro, las cifras y la foto apagadas. */
+.ex-regla-titular { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--franco-text); }
+.ex-regla-titular b { display: block; font-weight: 700; }
+.ex-regla-titular span { color: var(--franco-text-secondary); }
+.ex-regla-titular[data-gris="1"] { padding: 8px 10px; border-radius: 10px; background: var(--franco-bg); }
+.ex-tarjeta[data-gris-aporte="1"] .chip-v { background: var(--franco-bg); color: var(--franco-text-muted); border-color: var(--franco-border); }
+.ex-tarjeta[data-gris-aporte="1"] .ex-cifra > b,
+.ex-tarjeta[data-gris-aporte="1"] .ex-cifra > b.ex-neg { color: var(--franco-text-muted); }
+.ex-tarjeta[data-gris-aporte="1"] .ex-img { filter: grayscale(1); opacity: 0.85; }
+/* Los rótulos de la regla son más largos que los de hoy («Rinde al año (bruto)»): si no caben, bajan a una segunda línea en vez de
+   salirse de la celda (medido en 360 × 740: 102 px de rótulo en 88 px útiles). */
+.ex-franja[data-regla] .ex-cifra > span { white-space: normal; overflow-wrap: anywhere; line-height: 14px; }

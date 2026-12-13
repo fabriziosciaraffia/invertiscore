@@ -39,6 +39,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { grisPorAporte } from "@/lib/regla-comprar/tarjeta";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { claveActual, iniciarCarga } from "@/lib/carga-global";
@@ -254,7 +255,7 @@ const agregarCapa = (cs: Record<string, CapaCalculada>, clave: string, comuna: s
 // El mapa quieto del primer pintado (el LCP) NO va acá: es una capa de la página (page.tsx), una sola imagen y antes del header
 // en el HTML. El cliente avisa cuándo el mapa real dibujó sus teselas (`data-mapa`) y la capa se desvanece (explorar.css).
 
-export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false }: {
+export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false, regla = null }: {
   inicial: InicialPortal;
   abrir?: string | null;
   autoAnalizar?: string | null;
@@ -277,6 +278,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   plazoPerfil?: number | null;
   /** Tiene Mi perfil de inversión (asesoría e2): la barra del mapa lo enlaza. */
   perfilInversion?: boolean;
+  /** LA REGLA DE COMPRAR (tanda 3, 13-dic-2026), decidida en el servidor (interruptor.ts): null = el mapa de siempre. `aporte`: lo que
+   *  la persona dijo que pondría al mes (null sin perfil o libre: sin grises); `grisesPlazo`: con un plazo del perfil menor que 30, los
+   *  Comprar en que se pone más que el aporte a ese plazo (perfil-servidor.ts). */
+  regla?: { aporte: number | null; grisesPlazo: string[] | null } | null;
 }) {
   const router = useRouter();
   const posthog = usePostHog();
@@ -685,6 +690,18 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     for (const p of [...(negociadosDelPie ?? []), ...(universoNo ?? []), ...(universo ?? []), ...Object.values(sueltos), ...comprarBase]) if (!caidos.includes(p.avisoId)) m.set(p.avisoId, p);
     return m;
   }, [negociadosDelPie, universoNo, universo, sueltos, comprarBase, caidos]);
+  // EL GRIS POR APORTE (regla de Comprar, tanda 3; regla-comprar/tarjeta.ts › grisPorAporte): con perfil, un Comprar en que se pone al
+  // mes más de lo que dijo. Con la lista del servidor si la tarjeta muestra el plazo del perfil (la misma cifra), si no con el flujo del
+  // pin. Sin regla, sin perfil, sin cuenta o con «Muéstrame todos»: ninguno.
+  // Solo en renta larga: la regla es del arriendo tradicional; en renta corta, el mapa de siempre.
+  const reglaMapa = regla && filtros.modalidad !== "str" ? regla : null;
+  const grisesPlazoSet = useMemo(() => (regla?.grisesPlazo ? new Set(regla.grisesPlazo) : null), [regla?.grisesPlazo]);
+  const conPlazoPerfil = plazoVivo != null && plazoVivo === plazoPerfil && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO;
+  const esGrisAporte = useCallback((p: PinMapa | undefined): boolean => {
+    if (!reglaMapa || reglaMapa.aporte == null || sinCuenta || !p || filtroAsesoria?.todos) return false;
+    if (conPlazoPerfil && grisesPlazoSet) return grisesPlazoSet.has(p.avisoId);
+    return grisPorAporte({ comprar: claseDePin(p) === "comprar", flujo: p.flujo, aporte: reglaMapa.aporte });
+  }, [reglaMapa, sinCuenta, filtroAsesoria?.todos, conPlazoPerfil, grisesPlazoSet]);
   const todos = useMemo((): PinMapa[] => {
     // LA ASESORÍA (27-nov-2026): con su filtro puesto, el mapa muestra solo los Comprar que calzan con la persona.
     // v2 (lámina 06/06b): sin filtros del mapa, su perfil sobre el universo entero; con filtros dentro del perfil, los suyos que
@@ -705,11 +722,13 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const items = useMemo((): ItemCapa[] => todos.map((p) => {
     const clase = claseDePin(p);
     return { id: p.avisoId, lat: p.lat, lng: p.lng, clase, texto: textoCifraPin(p, clase, filtros.cifra, uf, sinCuenta), puntaje: clase === "no" ? null : p.score };
-  }).map((it, i) => (filtroAsesoria?.grises?.has(it.id)
+  }).map((it, i) => (filtroAsesoria?.grises?.has(it.id) || (it.clase === "comprar" && esGrisAporte(todos[i]))
     // El gris del perfil (tanda 6, lámina 17; los trae `ids` con la vista de Franco): con su precio (la cifra de sin cuenta), debajo de
-    // los que le alcanzan.
+    // los que le alcanzan. Con la regla de Comprar (tanda 3), también el gris por aporte.
     ? { ...it, clase: "gris" as const, texto: textoCifraPin(todos[i], claseDePin(todos[i]), filtros.cifra, uf, true), puntaje: null }
-    : it)), [todos, filtros.cifra, uf, sinCuenta, filtroAsesoria?.grises]);
+    : it)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [todos, filtros.cifra, uf, sinCuenta, filtroAsesoria?.grises, esGrisAporte]);
   // Antes de que llegue el universo, el número que contó el servidor (solo para los filtros con que se entró).
   const total = universo ? visibles.length : filtros === inicial.filtros ? inicial.n : null;
   /** EL CONTADOR (25-nov-2026): las tres clases con los filtros (apagar un chip no cambia la cuenta). Antes de que llegue el universo,
@@ -1581,6 +1600,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               // El flujo al plazo del perfil solo con el mapa en su plazo por defecto: si eligió otro en Filtros, vale ese (y lo dice).
               plazo={plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO ? plazoVivo : null}
               plazoMapa={filtros.plazo}
+              regla={reglaMapa ? { aporte: reglaMapa.aporte, todos: !!filtroAsesoria?.todos } : null}
               comparar={{ modo: eligiendoCmp && marcados.length > 0 && marcados.length < COMPARAR_MAPA_MAX ? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste }}
               sinCuenta={sinCuenta}
               recien={recien}
@@ -1631,6 +1651,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
             alAbrir={abrirDesdeLista}
             alGuardar={(id) => void alternarGuardado(id, "lista")}
             alCompartir={(p) => void compartir(p, "lista")}
+            regla={!!reglaMapa}
             alPrepararCompartir={prepararCompartir}
             alAvisame={alAvisame}
             alCerrar={() => setVista("mapa")}
@@ -1639,7 +1660,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         )}
         {/* ── comparar, lado a lado (tanda 1, lámina 14a) ── */}
         {verComparar && pinesComparar.length >= 2 && (
-          <CompararMapa pines={pinesVistaCmp} uf={uf} flujo={flujoVistaCmp} str={filtros.modalidad === "str"} plazo={plazoComparar} pie={filtros.pie}
+          <CompararMapa pines={pinesVistaCmp} uf={uf} flujo={flujoVistaCmp} str={filtros.modalidad === "str"} plazo={plazoComparar} pie={filtros.pie} regla={!!reglaMapa}
             alVolver={terminarComparar}
             alVer={(p) => { terminarComparar(); setCarrusel(cercanos(visibles, p.avisoId).map((x) => x.avisoId)); setSel(p.avisoId); }}
             alQuitar={(id) => { const resto = marcados.filter((x) => x !== id); setMarcados(resto); if (resto.length < 2) setVerComparar(false); }}
@@ -1735,7 +1756,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         <AvisoAntesDeAnalizar
           depto={{ comuna: confirmar.it.comuna, tipologia: confirmar.it.tipologia, m2: confirmar.it.m2, precioUF: confirmar.it.precioUF, condicion: confirmar.it.condicion }}
           veredictoImagen={claseDePin(confirmar.it)}
-          negociado={filtros.modalidad === "ltr" && esNegociado(confirmar.it) && conCifrasNegociado(confirmar.it) ? { precioUF: confirmar.it.neg.p, descuentoPct: confirmar.it.neg.d, score: confirmar.it.neg.s } : null}
+          negociado={filtros.modalidad === "ltr" && esNegociado(confirmar.it) && conCifrasNegociado(confirmar.it) ? { precioUF: confirmar.it.neg.p, descuentoPct: confirmar.it.neg.d, score: reglaMapa ? null : confirmar.it.neg.s } : null}
           modalidad={filtros.modalidad}
           combinacion={{ piePct: filtros.pie, plazoAnios: filtros.plazo, tasaPct: filtros.tasa }}
           finanzas={{ tasa: cuenta.finanzas.tasa, uf: cuenta.finanzas.uf, arriendo: confirmar.it.arriendo }}
@@ -1747,7 +1768,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           analizando={!!confirmar.analizando}
           movido={confirmar.movido ?? null}
           planLinea={plan}
-          cambio={filtros.modalidad === "str" || esNegociado(confirmar.it) ? null : { recalcular: (combo) => recalcular(confirmar.it.avisoId, combo), base: { veredicto: confirmar.it.veredicto, score: confirmar.it.score, flujo: confirmar.it.flujo } }}
+          cambio={filtros.modalidad === "str" || esNegociado(confirmar.it) ? null : { recalcular: (combo) => recalcular(confirmar.it.avisoId, combo), base: { veredicto: confirmar.it.veredicto, score: reglaMapa ? null : confirmar.it.score, flujo: confirmar.it.flujo } }}
           alAnalizar={(eleccion) => void analizar(confirmar.it, eleccion)}
           alCancelar={() => { if (!confirmar.analizando) setConfirmar(null); }}
           informe={informe}

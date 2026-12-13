@@ -17,12 +17,13 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/service";
-import { claveUniverso, compactar, type TasaDelMotor, type UniversoCompacto } from "./portal";
+import { claveUniverso, compactar, descompactar, type TasaDelMotor, type UniversoCompacto } from "./portal";
 import { negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche, type RespuestaUniverso } from "./portal-servidor";
-import { capaDeLaNoche, compactarNegociados, sinCifrasNegociados, type NegociadosCompactos } from "./capa-negociar";
+import { capaDeLaNoche, compactarNegociados, descompactarNegociados, sinCifrasNegociados, type NegociadosCompactos } from "./capa-negociar";
 import { sinCifras as universoSinCifras } from "./abierto";
 import { selloDeHora, selloDeToken, tokenDeSello, VIDA_SELLO_S } from "./sello-noche";
 import { argRegla } from "@/lib/regla-comprar/interruptor";
+import { clasesDeLaRegla, type ClaseRegla } from "@/lib/regla-comprar/mapa";
 
 /** La noche de un sello, como se guarda: el número del sello y lo leído junto. */
 // `noConviene` (25-nov-2026, el mapa con todos los deptos): los No conviene de la noche, sin cifras (solo tramos). Null a 25 años.
@@ -106,13 +107,15 @@ export async function respuestaDeLaNoche(
   plazo: number,
   // `parte` (26-nov-2026, el pedido partido): `base` los ✓ Comprar y los − Ajustar; `no`, solo los No conviene; `todo` (por defecto,
   // el pedido sin `parte` del código de antes) las tres clases juntas.
-  o: { sinCifras?: boolean; sello?: string | null; parte?: ParteNoche } = {},
+  // `regla` (tanda 3 de la regla de Comprar, 13-dic-2026): la noche con la regla, solo si es true para quien pide; apagada, la lectura
+  // es la de antes, con los mismos cuatro argumentos.
+  o: { sinCifras?: boolean; sello?: string | null; parte?: ParteNoche; regla?: boolean } = {},
   /** La lectura (el tier EXPLORAR-PASADA la reemplaza para probar el armado sin la base). */
-  leer: (pie: number, plazo: number, sello: string | null, parte: ParteNoche) => Promise<NocheExplorar> = (p, z, s, parte) => nocheExplorar(p, z, s, FUENTES, parte),
+  leer: (pie: number, plazo: number, sello: string | null, parte: ParteNoche, regla?: boolean) => Promise<NocheExplorar> = (p, z, s, parte, regla) => (regla === true ? nocheExplorar(p, z, s, FUENTES, parte, true) : nocheExplorar(p, z, s, FUENTES, parte)),
 ): Promise<RespuestaUniverso> {
   const q = { modalidad: "ltr" as const, pie, plazo, tasa: null };
   const parte = o.parte ?? "todo";
-  const noche = await leer(pie, plazo, o.sello ?? null, parte);
+  const noche = o.regla === true ? await leer(pie, plazo, o.sello ?? null, parte, true) : await leer(pie, plazo, o.sello ?? null, parte);
   if (parte === "no") {
     // La segunda parte: solo los No conviene (sin cifras ni tramos sin cuenta), con el mismo sello. El universo va vacío.
     return {
@@ -130,6 +133,13 @@ export async function respuestaDeLaNoche(
     ...(parte === "todo" && noche.noConviene ? { noConviene: o.sinCifras ? universoSinCifras(noche.noConviene) : noche.noConviene } : {}),
     sello: noche.sello, calculados: 0, ms: 0,
   };
+}
+
+/** LA CLASE DE CADA USADO CON LA REGLA (tanda 3, 13-dic-2026): de la noche con la regla (la misma entrada guardada que lee el mapa,
+ *  con el pie de la noche más cercano y a 30 años), para las combinaciones que el mapa calcula en el momento (regla-comprar/mapa.ts). */
+export async function clasesReglaDeLaNoche(pie: number): Promise<Map<string, ClaseRegla>> {
+  const n = await nocheExplorar(pie >= 30 ? 30 : 20, 30, null, FUENTES, "todo", true);
+  return clasesDeLaRegla({ pines: descompactar(n.universo), negociados: descompactarNegociados(n.negociados), noConviene: descompactar(n.noConviene ?? null) });
 }
 
 const tasaCacheada = unstable_cache(

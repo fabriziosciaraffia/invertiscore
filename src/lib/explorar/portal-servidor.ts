@@ -37,6 +37,7 @@ import { comboVigente, VIDA_COMBO_MS, type ComboGuardado } from "./explorar";
 import { claseDeCodigo, claseDeVeredicto, tramosDe, VEREDICTO_DE_CLASE } from "./mapa-todos";
 import { filasParaSonda, guardarCombos, informesDeExplorar, informesStrDeExplorar, type FilaUniverso } from "./servidor";
 import { RecalculoEnEspera, type Turno, type TurnosRecalculo } from "./turnos-recalculo";
+import type { ClaseRegla } from "@/lib/regla-comprar/mapa";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { motivoSinRegalo, type MotivoSinRegalo } from "@/lib/regalo-alta";
 import { resumenesDeInformes } from "@/lib/informe-propio-servidor";
@@ -140,6 +141,10 @@ export interface DepsPortal {
   /** LOS − AJUSTAR CON OTRA COMBINACIÓN (04-nov-2026, la pasada de Fabrizio: con otra tasa el mapa quedaba solo con azules y parecía
    *  un error): en renta larga, además de los ✓ Comprar, el descuento de cada Ajustar, con el mismo tope de la noche. */
   conCapa?: boolean;
+  /** LA REGLA DE COMPRAR (tanda 3, 13-dic-2026; regla-comprar/mapa.ts): la clase de cada usado según la noche con la regla. Con ella, la
+   *  clase NO sale de lo calculado (el nivel no depende del pie, el plazo ni la tasa): lo calculado aporta lo que se pone al mes. Un aviso
+   *  que no está en la noche con la regla queda como lo calculó la combinación. Sin ella (la regla apagada), como antes. */
+  clasesRegla?: ReadonlyMap<string, ClaseRegla> | null;
   /** EL TOPE Y EL FUSIBLE (04-nov-2026, después de la caída de la base del 04-nov; turnos-recalculo.ts): si hay algo que calcular,
    *  antes se toma uno de los dos turnos del sitio («ocupado» si no hay; «pausado» si la base viene lenta), cada pedido a la base
    *  se mide, y el turno se suelta cuando terminó el GUARDADO, que ya no va en segundo plano: la comuna responde después de
@@ -295,6 +300,14 @@ export async function universoYCapaCalculados(
       const precio = Number(r.precio_uf);
       const tramos = tramosDe({ arriendo: arriendo != null && arriendo > 0 ? arriendo : null, flujo: c.f ?? null, precioUF: Math.round(precio) }, cfgTramos);
       const base = { id: r.id, comuna: r.comuna, lat: r.lat, lng: r.lng, m2: r.superficie_m2, dormitorios: r.dormitorios, banos: r.banos, precio: r.precio_uf, score: c.s ?? null, flujo: c.f ?? null, arriendo, condicion: r.condicion ?? null, alta: r.alta ?? null, tramos };
+      const cr = q.modalidad === "ltr" ? deps.clasesRegla?.get(r.id) : undefined;
+      if (cr) {
+        // Con la regla: la clase de la noche con la regla; el Ajustar, con su precio objetivo y sin puntaje ni flujo negociado.
+        if (cr.clase === "comprar") pines.push({ ...pinDeFila(base), veredicto: VEREDICTO_DE_CLASE.comprar });
+        else if (cr.clase === "ajustar") negociados.push({ ...pinDeFila(base), veredicto: VEREDICTO_DE_CLASE.ajustar, neg: { d: cr.d, p: cr.p, s: null, f: null } });
+        else noConviene.push(pinNoConviene(pinDeFila(base)));
+        continue;
+      }
       const clase = claseDeVeredicto(c.v, !!(conCapa && c.n));
       if (clase === "comprar") pines.push(pinDeFila(base));
       else if (clase === "ajustar" && c.n) negociados.push({ ...pinDeFila(base), veredicto: VEREDICTO_DE_CLASE.ajustar, neg: { d: c.n.d, p: c.n.p, s: c.n.s, f: c.n.f } });

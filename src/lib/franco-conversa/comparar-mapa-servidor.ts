@@ -18,6 +18,7 @@ import { COLUMNA_FLUJO_PLAZO, plazoDelPerfil } from "@/lib/explorar/flujo-plazo-
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { claveComboPortal } from "@/lib/explorar/portal-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
+import { precioObjetivoUF, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
 
 /** Lo que manda la pantalla de la comparación a la vista. */
 /** `negociar`: el descuento máximo de la capa «Si negocias» (5 o 10 %; la de entrada es 10). */
@@ -45,13 +46,15 @@ export function fuenteCifras(p: Pick<PantallaCmp, "pie" | "plazo" | "str" | "tas
 }
 
 /** Las columnas de la comparación con las cifras que muestra la vista, en el orden de la pantalla. null si falta algún depto. */
-export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null }): Promise<{ cols: DeptoCmpMapa[]; plazo: number; pie: number } | null> {
+export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null; regla?: boolean }): Promise<{ cols: DeptoCmpMapa[]; plazo: number; pie: number } | null> {
   const fuente = fuenteCifras(p);
+  // LA REGLA DE COMPRAR (tanda 3, lugar 3): en renta larga, la clase sale del nivel de la noche y el precio objetivo de su rebaja; sin puntaje.
+  const regla = o.regla === true && !p.str;
   // El plazo de la vista: el del perfil si el mapa está en su plazo por defecto y el perfil tiene uno más corto (explorar-cliente ›
   // plazoCmpPerfil); ahí el flujo es el de ese plazo con pie 20 % (flujo-plazo).
   const delPerfil = !p.str && p.plazo === PLAZO_POR_DEFECTO && o.userId ? await plazoDelPerfil(admin, o.userId).catch(() => null) : null;
   const plazoPerfil = delPerfil != null && delPerfil < PLAZO_POR_DEFECTO ? delPerfil : null;
-  const sel = ["aviso_id", "precio_uf", "arriendo", "evaluado_at", ...(fuente.tipo === "noche" ? [`veredicto_${fuente.suf}`, `score_${fuente.suf}`, `flujo_${fuente.suf}`, `negociar_${fuente.suf}`] : ["combos"]), ...(plazoPerfil != null ? [COLUMNA_FLUJO_PLAZO[plazoPerfil]] : [])];
+  const sel = ["aviso_id", "precio_uf", "arriendo", "evaluado_at", ...(fuente.tipo === "noche" ? [`veredicto_${fuente.suf}`, `score_${fuente.suf}`, `flujo_${fuente.suf}`, `negociar_${fuente.suf}`] : ["combos"]), ...(plazoPerfil != null ? [COLUMNA_FLUJO_PLAZO[plazoPerfil]] : []), ...(regla ? ["nivel_activo", "rebaja_comprar_pct"] : [])];
   const [{ data: ae, error: e1 }, { data: sp, error: e2 }, lugares] = await Promise.all([
     admin.from("avisos_evaluados").select(sel.join(", ")).in("aviso_id", p.ids),
     admin.from("scraped_properties").select("id, comuna, dormitorios, banos, superficie_m2").in("id", p.ids).order("id").limit(3),
@@ -81,6 +84,22 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
     if (plazoPerfil != null) flujo = num(e[COLUMNA_FLUJO_PLAZO[plazoPerfil]]);
     const monto = p.str ? ingreso : num((e.arriendo as { monto?: unknown } | null)?.monto);
     const arriendo = monto != null && monto > 0 ? monto : null;
+    if (regla) {
+      // Con la regla: el nivel del aviso (un nuevo sin nivel sigue con el veredicto de hoy, pregunta 1 del diseño). Un Ajustar con rebaja de
+      // 15 % o menos es Ajustar desde su precio objetivo; uno con más cae con los No conviene, como en el mapa (explorar_mapa_todos).
+      const nivel = veredictoDeNivel(e.nivel_activo);
+      if (nivel) {
+        const rebaja = num(e.rebaja_comprar_pct);
+        const objetivo = nivel === "AJUSTA SUPUESTOS" ? precioObjetivoUF(precioUF, rebaja) : null;
+        const monto = num((e.arriendo as { monto?: unknown } | null)?.monto);
+        const arriendo = monto != null && monto > 0 ? monto : null;
+        return {
+          avisoId: id, nombre: nombres[id], dormitorios: num(av.get(id)!.dormitorios), m2: num(av.get(id)!.superficie_m2), banos: num(av.get(id)!.banos), precioUF, arriendo, rindePct: capRatePct(arriendo, precioUF, o.uf),
+          flujo, clase: nivel === "COMPRAR" ? "comprar" : objetivo != null ? "ajustar" : "no", score: null,
+          ...(objetivo != null ? { convieneDesdeUF: objetivo, rebajaPct: rebaja } : {}),
+        };
+      }
+    }
     const comprar = v === "COMPRAR";
     // La clase de la capa del mapa (capa-negociar.ts › claseDePin): Comprar; el que llega a Comprar con un descuento dentro del tope de
     // «Si negocias» es Ajustar (desde el precio negociado); los demás, No conviene.
@@ -99,7 +118,7 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
  *  el mapa en un solo depto decía «Te los comparo.» y la tabla no se abría, porque la pantalla solo comparaba lo que tenía cargado (los
  *  pines a la vista). Con las mismas cifras de la vista (columnasDelServidor) y la ubicación del aviso, un pin por id en el orden pedido;
  *  null si falta alguno (la conversación lo dice; la pantalla no abre una comparación a medias). Solo lee. */
-export async function pinesDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null }): Promise<import("@/lib/explorar/portal").PinMapa[] | null> {
+export async function pinesDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null; regla?: boolean }): Promise<import("@/lib/explorar/portal").PinMapa[] | null> {
   const [r, { data: sp, error }] = await Promise.all([
     columnasDelServidor(admin, p, o),
     admin.from("scraped_properties").select("id, lat, lng, comuna").in("id", p.ids).order("id").limit(3),
@@ -118,7 +137,7 @@ export async function pinesDelServidor(admin: SupabaseClient, p: PantallaCmp, o:
       score: c.score, flujo: c.flujo, arriendo: c.arriendo, alta: null,
     };
     if (c.clase === "ajustar" && c.convieneDesdeUF) {
-      const d = Math.max(1, Math.round((1 - c.convieneDesdeUF / c.precioUF) * 100));
+      const d = c.rebajaPct ?? Math.max(1, Math.round((1 - c.convieneDesdeUF / c.precioUF) * 100));
       return { ...base, neg: { d, p: c.convieneDesdeUF, s: null, f: null } };
     }
     return base;

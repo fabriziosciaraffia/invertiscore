@@ -20,7 +20,8 @@ import { ORDENES, PORTAL_COPY, type DesgloseBarra, type OrdenPortal, type PinMap
 import { BORROSO } from "@/lib/explorar/abierto";
 import { claseDePin, esNegociado, NEGOCIAR_COPY, type PinNegociado } from "@/lib/explorar/capa-negociar";
 import { LineasDesglose } from "./desglose";
-import { Borroso, BotonCompartir, Corazon, ImagenDepto, VeredictoDelPin, VeredictosNegociado } from "./tarjeta-pin";
+import { Borroso, BotonCompartir, ChipRegla, Corazon, ImagenDepto, VeredictoDelPin, VeredictosNegociado } from "./tarjeta-pin";
+import { cifraMesRegla } from "@/lib/regla-comprar/tarjeta";
 import { ChipInformePropio } from "@/components/guia/ChipInformePropio";
 import type { ResumenInforme } from "@/lib/informe-propio";
 
@@ -29,7 +30,7 @@ const TANDA = 30;
 const CIERRE_DESLIZANDO_PX = 90;
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
-export function ListaPortal({ pines, negociados = [], noConviene = [], tope = null, desglose, calculando, orden, analizados, resumenes = {}, guardados, alOrden, alAbrir, alGuardar, alCompartir, alPrepararCompartir, alAvisame, alCerrar, sinCuenta = false }: {
+export function ListaPortal({ pines, negociados = [], noConviene = [], tope = null, desglose, calculando, orden, analizados, resumenes = {}, guardados, alOrden, alAbrir, alGuardar, alCompartir, alPrepararCompartir, alAvisame, alCerrar, sinCuenta = false, regla = false }: {
   pines: PinMapa[];
   /** Los − Ajustar (vacía si la capa no se ve): van después de los que convienen. */
   negociados?: PinNegociado[];
@@ -59,6 +60,8 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
   alCerrar: () => void;
   /** Sin cuenta (29-oct-2026, la puerta E): el flujo va borroso, con un relleno fijo (no viaja al navegador). */
   sinCuenta?: boolean;
+  /** LA REGLA DE COMPRAR (tanda 3): los chips sin puntaje, «No conviene» y lo del mes como en la tarjeta. */
+  regla?: boolean;
 }) {
   // F (09-dic-2026): abierta, tirar hacia abajo no recarga la página (src/components/hoja/arrastre.ts).
   useSinRecargar(true);
@@ -140,8 +143,13 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
                               ? <ChipInformePropio resumen={resumenes[analizados[p.avisoId]]} noche={{ veredicto: p.veredicto, score: p.score }} enColumna={false} />
                               : <b className="ex-ver">{PORTAL_COPY.analizado}</b>}
                           </span>
-                        ) : negociado ? <VeredictosNegociado p={p} /> : p.veredicto === "BUSCAR OTRA" ? (
-                          <span className="ex-linea2"><span className="chip-v b" data-veredicto="BUSCAR OTRA" data-explorar="no-conviene">{TARJETA_COPY.noConviene}</span></span>
+                        ) : negociado ? <VeredictosNegociado p={p} regla={regla} /> : p.veredicto === "BUSCAR OTRA" ? (
+                          <span className="ex-linea2">{regla ? <span data-explorar="no-conviene"><ChipRegla v="BUSCAR OTRA" /></span> : <span className="chip-v b" data-veredicto="BUSCAR OTRA" data-explorar="no-conviene">{TARJETA_COPY.noConviene}</span>}</span>
+                        ) : regla ? (
+                          <span className="ex-linea2">
+                            <VeredictoDelPin p={p} regla />
+                            {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : (() => { const c = cifraMesRegla(p.flujo); return c && <> · {c.etiqueta} <b className={c.pones ? "ex-neg" : undefined}>{c.texto}</b></>; })()}
+                          </span>
                         ) : (
                           <span className="ex-linea2">
                             <VeredictoDelPin p={p} />

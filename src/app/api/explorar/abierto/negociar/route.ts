@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { captureApiError } from "@/lib/observabilidad";
 import { nocheExplorar } from "@/lib/explorar/portal-cache";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { createServiceClient } from "@/lib/supabase/service";
 import { sinCifrasNegociados } from "@/lib/explorar/capa-negociar";
 import { PIE_ABIERTO, PLAZO_ABIERTO } from "@/lib/explorar/abierto";
 
@@ -15,7 +17,9 @@ const CACHE = "public, max-age=300, s-maxage=600, stale-while-revalidate=600";
 
 export async function GET(request: Request) {
   try {
-    const noche = await nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO, new URL(request.url).searchParams.get("s"));
+    // La capa con la regla (lugar 18) solo si está encendida para todos: sin sesión no hay cuenta de prueba.
+    const s = new URL(request.url).searchParams.get("s");
+    const noche = (await reglaEncendida(createServiceClient(), null)) ? await nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO, s, undefined, "todo", true) : await nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO, s);
     // La capa se leyó con el universo y falló dos veces: el navegador sigue sin ella (con este sello no hay otra).
     if (!noche.negociados) return NextResponse.json({ error: "capa" }, { status: 503, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ pie: PIE_ABIERTO, negociados: sinCifrasNegociados(noche.negociados), sello: noche.sello }, { headers: { "Cache-Control": CACHE } });

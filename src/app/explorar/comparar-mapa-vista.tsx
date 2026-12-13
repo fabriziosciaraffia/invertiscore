@@ -11,7 +11,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
 import type { PinMapa } from "@/lib/explorar/portal";
-import { arriendoDicho, cifraAlMes, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
+import { arriendoDicho, cifraAlMes, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, quienGanaConRegla, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
+import { ETIQUETA_REGLA } from "@/lib/regla-comprar/tarjeta";
 import { columnasComparar } from "@/lib/explorar/comparar-mapa-columnas";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
@@ -24,6 +25,8 @@ const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 // La etiqueta del veredicto sale de su único módulo (tier ETIQUETA); «No conviene» es la de la capa del mapa, no un veredicto.
 const VEREDICTO: Record<DeptoCmpMapa["clase"], string> = { comprar: etiquetaVeredicto("COMPRAR"), ajustar: etiquetaVeredicto("AJUSTA SUPUESTOS"), no: "No conviene" };
+// Con la regla de Comprar (tanda 3, lámina 19): las tres etiquetas de la regla.
+const VEREDICTO_REGLA: Record<DeptoCmpMapa["clase"], string> = { comprar: ETIQUETA_REGLA.COMPRAR, ajustar: ETIQUETA_REGLA["AJUSTA SUPUESTOS"], no: ETIQUETA_REGLA["BUSCAR OTRA"] };
 
 /** Los nombres de los marcados (para la franja de arriba, lámina 14c): los mismos que dirán las columnas. */
 export function useNombresComparar(pines: readonly PinMapa[]): Record<string, string> {
@@ -41,7 +44,7 @@ function mejor(vals: Array<number | null>, menor = false): number {
   return xs.filter((v) => v === m).length === 1 ? xs.indexOf(m) : -1;
 }
 
-export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVer, alQuitar, alAgregar }: {
+export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVer, alQuitar, alAgregar, regla = false }: {
   pines: readonly PinMapa[];
   uf: number | null;
   flujo: (p: PinMapa) => number | null;
@@ -54,6 +57,8 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
   alQuitar: (avisoId: string) => void;
   /** «Agregar otro depto» (lámina 14d): vuelve al mapa a elegir el tercero; null con tres. */
   alAgregar: (() => void) | null;
+  /** LA REGLA DE COMPRAR (tanda 3): la fila «Veredicto» sin puntaje y la frase por nivel y lo que se pone al mes. */
+  regla?: boolean;
 }) {
   const ids = pines.map((p) => p.avisoId);
   const tipos = useCalle(ids);
@@ -62,7 +67,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
   const lugarDe = (p: PinMapa): string | null => { const m = metros.get(p.avisoId); return m ? textoLugar(m, null) : lugares[p.avisoId] ?? null; };
   const codigos = useCodigos(ids);
   const cols = columnasComparar(pines, { uf, flujo, lugar: lugarDe, codigos });
-  const frase = quienGana(cols);
+  const frase = regla ? quienGanaConRegla(cols) : quienGana(cols);
   const corte = frase.indexOf(":");
   const [fuerte, resto] = corte > 0 && corte < 60 ? [frase.slice(0, corte + 1), frase.slice(corte + 1)] : ["", frase];
   const azulPrecio = mejor(cols.map((c) => c.precioUF), true), azulRinde = mejor(cols.map((c) => c.rindePct)), azulFlujo = mejor(cols.map((c) => c.flujo));
@@ -124,7 +129,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
                 <div><dt>{str ? K.ingreso : K.arriendo}</dt><dd>{c.arriendo != null ? `$${miles(arriendoDicho(c.arriendo))}` : "—"}</dd></div>
                 <div><dt>{K.rinde}</dt><dd data-mejor={azulRinde === i ? "1" : undefined} data-explorar="comparar-rinde">{c.rindePct != null ? pct(c.rindePct) : "—"}</dd></div>
                 <div><dt>{cifraAlMes(c.flujo).et}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-explorar="comparar-flujo">{cifraAlMes(c.flujo).v}</dd></div>
-                <div><dt>{K.veredicto}</dt><dd data-explorar="comparar-veredicto" data-clase={c.clase}>{VEREDICTO[c.clase]}{c.score != null && c.clase !== "no" ? ` · ${c.score}` : ""}</dd></div>
+                <div><dt>{K.veredicto}</dt><dd data-explorar="comparar-veredicto" data-clase={c.clase}>{regla ? VEREDICTO_REGLA[c.clase] : <>{VEREDICTO[c.clase]}{c.score != null && c.clase !== "no" ? ` · ${c.score}` : ""}</>}</dd></div>
               </dl>
               <button type="button" className="ex-cmp-ver" onClick={() => alVer(p)} data-explorar="comparar-ver">{K.ver}</button>
               <button type="button" className="ex-cmp-quitar" onClick={() => alQuitar(c.avisoId)} aria-label={K.quitar(c.nombre)} data-explorar="comparar-quitar">{K.quitarColumna}</button>

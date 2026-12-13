@@ -6,6 +6,7 @@ import { PIE_ABIERTO, PLAZO_ABIERTO, sinCifras } from "@/lib/explorar/abierto";
 import { respuestaUniverso, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
 import { sinCifrasNegociados } from "@/lib/explorar/capa-negociar";
 import { respuestaDeLaNoche } from "@/lib/explorar/portal-cache";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import { parteDelPedido } from "@/lib/explorar/url-noche";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -33,7 +34,9 @@ export async function GET(request: Request) {
     if (modalidad === "ltr") {
       // La noche del sello de la página que pide (`s`): el CDN la guarda por URL, así que cada sello es una entrada aparte.
       // EL PEDIDO PARTIDO (26-nov-2026): sin `parte`, ✓ Comprar y − Ajustar; con `parte=no`, los No conviene. Cada uno, su entrada del CDN.
-      return NextResponse.json(await respuestaDeLaNoche(PIE_ABIERTO, PLAZO_ABIERTO, { sinCifras: true, sello: sp.get("s"), parte: parteDelPedido(sp) }), { headers: { "Cache-Control": CACHE } });
+      // Sin sesión (lugar 19): la regla sin persona —en «prueba» sigue apagada; solo «encendida» la muestra a todos—.
+      const regla = await reglaEncendida(createServiceClient(), null);
+      return NextResponse.json(await respuestaDeLaNoche(PIE_ABIERTO, PLAZO_ABIERTO, { sinCifras: true, sello: sp.get("s"), parte: parteDelPedido(sp), ...(regla ? { regla: true } : {}) }), { headers: { "Cache-Control": CACHE } });
     }
     const comuna = (sp.get("c") ?? "").trim();
     if (!COMUNAS_OK.has(comuna)) return NextResponse.json({ error: "comunas" }, { status: 400 });

@@ -85,6 +85,8 @@ export interface FiltroAsesoria {
   /** EL PERFIL ES UN LENTE (tanda 6): los que convienen y no le alcanzan, en gris; y su tope y su pie, para la línea de la tarjeta. */
   grises?: Set<string> | null;
   tope?: { uf: number; pieUF: number | null } | null;
+  /** «Muéstrame todos» (la vista de Franco con `todos`): con la regla de Comprar (tanda 3), sin el gris por aporte, todos en color. */
+  todos?: boolean;
 }
 
 interface Agregados { tasa: number; uf: number }
@@ -410,7 +412,7 @@ export function Asesoria(p: {
       // El perfil como lente (tanda 6, lámina 17): los grises van en `ids` para que el mapa los dibuje (y se puedan tocar); `grises` los marca.
       const ids = new Set([...(vistaFranco?.ids ?? []), ...(verTres ? pinesTres.map((x) => x.avisoId) : []), ...(grisesVista ?? [])]);
       p.alFiltrar({ ids, marcas: null, perfil: null, numerados, barra, zona: vistaFranco?.lugar ?? null, zonas: vistaFranco?.zonas ?? null, grises: grisesVista ? new Set(grisesVista) : null,
-        tope: vistaFranco?.topeUF != null ? { uf: vistaFranco.topeUF, pieUF: pieGuardado } : null });
+        tope: vistaFranco?.topeUF != null ? { uf: vistaFranco.topeUF, pieUF: pieGuardado } : null, ...(vistaFranco?.todos ? { todos: true } : {}) });
       return;
     }
     p.alFiltrar({

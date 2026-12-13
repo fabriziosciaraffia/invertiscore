@@ -40,6 +40,8 @@ import { accesoInvierteV2 } from "@/lib/invierte-v2/acceso-servidor";
 import { ultimaOrdenDe } from "@/lib/invierte-v2/servidor";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { huellaDeCabeceras } from "@/lib/regalo-alta-servidor";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { aporteDelPerfil, grisesAlPlazoDelPerfil } from "@/lib/regla-comprar/perfil-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // /explorar COMO PORTAL (28-oct-2026, mockup docs/puerta-b-mockups/5b-explorar-portal.html; reemplaza el del 23-oct).
@@ -173,8 +175,10 @@ async function ExplorarAbierto({ consulta }: { consulta: string }) {
   // UNA SOLA LECTURA DE LA NOCHE (02-nov-2026; con la capa y un sello desde el 03-nov, portal-cache.ts › nocheExplorar): el mapa
   // abierto, la bienvenida y la barra cuentan la misma noche (pie 20 % y 30 años), y el sello baja al navegador para que la API
   // le traiga esa misma.
+  // La regla sin persona (lugar 19): en «prueba» sigue apagada; solo «encendida» la muestra sin sesión.
+  const reglaAbierta = await reglaEncendida(createServiceClient(), null);
   const [noche, tasa, compartido, invierteV2, asesoria] = await Promise.all([
-    nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO).catch(() => null),
+    (reglaAbierta ? nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO, null, undefined, "todo", true) : nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO)).catch(() => null),
     tasaDelMotor(),
     compartidoDe(sp, topeDelEnlaceEnUrl(sp), false),
     // Invierte con Franco, comprador (18-nov-2026): sin sesión, solo con el modo «todos». Por pedido, fuera de todo caché.
@@ -187,7 +191,7 @@ async function ExplorarAbierto({ consulta }: { consulta: string }) {
   // los − Ajustar con los filtros de la URL; 0 si la capa no se ve con ellos.
   const { n, convienen, negociadosGlobal, nAjustar, nNo } = cifrasDeLaNoche(noche, filtros);
   if (filtros.modalidad === "ltr") precargarNoche(filtros, true, noche?.sello);
-  return <ExplorarCliente inicial={{ filtros, orden, n, cuenta: null, tasa, convienen, negociadosGlobal, nAjustar, nNo, sello: noche?.sello ?? null }} abrir={compartido?.avisoId ?? sp.get("a")} compartido={compartido} origen={origenDeLlegada(sp.get("desde"))} invierteV2={invierteV2} asesoria={asesoria} />;
+  return <ExplorarCliente inicial={{ filtros, orden, n, cuenta: null, tasa, convienen, negociadosGlobal, nAjustar, nNo, sello: noche?.sello ?? null }} abrir={compartido?.avisoId ?? sp.get("a")} compartido={compartido} origen={origenDeLlegada(sp.get("desde"))} invierteV2={invierteV2} asesoria={asesoria} {...(reglaAbierta ? { regla: { aporte: null, grisesPlazo: null } } : {})} />;
 }
 
 /** La cuenta y el número: lo que el esqueleto no espera. */
@@ -196,10 +200,12 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
   // LA VISTA GLOBAL SIN FILTROS DEL PERFIL: lo que diga la URL, y si no dice nada, la de anoche.
   const { filtros, orden } = portalDeUrl(sp);
   const admin = createServiceClient();
+  // LA REGLA DE COMPRAR (tanda 3, 13-dic-2026): si vale para esta persona (interruptor.ts). Apagada, la página es la de antes.
+  const regla = await reglaEncendida(admin, user.id);
   const [cuenta, noche, tasa, compartido, invierteV2, asesoria] = await Promise.all([
     cuentaPortal(admin, user),
     // Una sola noche, con su sello (portal-cache.ts › nocheExplorar): el universo y la capa juntos, la misma que bajará la API.
-    universoDeLaNoche(filtros) ? nocheExplorar(filtros.pie, filtros.plazo).catch(() => null) : Promise.resolve(null),
+    universoDeLaNoche(filtros) ? (regla ? nocheExplorar(filtros.pie, filtros.plazo, null, undefined, "todo", true) : nocheExplorar(filtros.pie, filtros.plazo)).catch(() => null) : Promise.resolve(null),
     tasaDelMotor(),
     compartidoDe(sp, topeDelEnlaceEnUrl(sp), true),
     // Invierte con Franco, comprador (18-nov-2026): el interruptor de ESTA persona, por pedido y fuera de todo caché.
@@ -221,6 +227,10 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
   // EL PLAZO DEL PERFIL (tercera vuelta de la asesoría, 27-nov-2026): la tarjeta del mapa muestra el flujo a su plazo y lo dice.
   const plazoPerfil = user ? await plazoDelPerfil(admin, user.id) : null;
   const perfilInversion = asesoria.habilitada ? await tienePerfilInversion(admin, user.id).catch(() => false) : false;
+  // Con la regla: el aporte del perfil (el gris de los Comprar en que se pone más) y, con un plazo del perfil menor que 30, la lista de
+  // los grises a ese plazo (la misma cifra que muestra la tarjeta).
+  const aporte = regla ? await aporteDelPerfil(admin, user.id).catch(() => null) : null;
+  const grisesPlazo = regla && aporte != null && plazoPerfil != null && plazoPerfil < 30 ? await grisesAlPlazoDelPerfil(admin, plazoPerfil, aporte).catch(() => null) : null;
   return (
     <ExplorarCliente
       inicial={{ filtros, orden, n, cuenta, tasa, convienen: null, negociadosGlobal: null, nAjustar, nNo, sello: noche?.sello ?? null }}
@@ -234,6 +244,7 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
       asesoria={asesoria}
       plazoPerfil={plazoPerfil}
       perfilInversion={perfilInversion}
+      {...(regla ? { regla: { aporte, grisesPlazo } } : {})}
     />
   );
 }

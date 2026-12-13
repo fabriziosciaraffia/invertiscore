@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { captureApiError } from "@/lib/observabilidad";
 import { pantallaCmpValida, pinesDelServidor } from "@/lib/franco-conversa/comparar-mapa-servidor";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/explorar/pines { ids, pie, plazo, negociar, str, tasa } (el identificador, 11-dic-2026, punto 1): los pines de una
@@ -18,7 +19,10 @@ export async function POST(request: Request) {
   const p = pantallaCmpValida(await request.json().catch(() => null), 1);
   if (!p || p.ids.length === 0) return NextResponse.json({ error: "datos" }, { status: 400 });
   try {
-    const pines = await pinesDelServidor(createServiceClient(), p, { uf: 0, userId: user?.id ?? null });
+    const admin = createServiceClient();
+    // La regla de Comprar (tanda 3): la de la persona; sin sesión, la regla sin persona.
+    const regla = await reglaEncendida(admin, user?.id ?? null);
+    const pines = await pinesDelServidor(admin, p, { uf: 0, userId: user?.id ?? null, ...(regla ? { regla: true } : {}) });
     if (!pines) return NextResponse.json({ error: "falta" }, { status: 404 });
     return NextResponse.json({ pines: user ? pines : pines.map((x) => ({ ...x, flujo: null, arriendo: null })) });
   } catch (e) {

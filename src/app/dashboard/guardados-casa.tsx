@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { lineaDepto } from "@/lib/guia/linea-depto";
-import { COMPARAR_MAX_GUARDADOS, COMPARAR_MIN_GUARDADOS, GUARDADOS_COPY, hrefEnMapa, lineaGuardado, tablaComparacion, type DeptoGuardado } from "@/lib/explorar/guardados";
+import { COMPARAR_MAX_GUARDADOS, COMPARAR_MIN_GUARDADOS, GUARDADOS_COPY, grisGuardado, hrefEnMapa, lineaGuardado, tablaComparacion, type DeptoGuardado } from "@/lib/explorar/guardados";
 import { FilaPlegada } from "./casa";
 import { ChipInformePropio } from "@/components/guia/ChipInformePropio";
 
@@ -35,8 +35,8 @@ export function GuardadosCasa({ inicial, uf }: { inicial: DeptoGuardado[]; uf: n
     <FilaPlegada id="guardados" titulo={C.titulo} n={items.length} sub={C.sub} marca="guardados">
       <div className="ca-guardados" data-casa="guardados-cuerpo">
         <ul className="ca-guardados-lista">
-          {items.map((d) => (
-            <li key={d.avisoId} className="ca-guardado" data-casa="guardado" data-aviso={d.avisoId} data-activo={d.activo ? "1" : undefined}>
+          {items.map((d) => { const gris = grisGuardado(d); return (
+            <li key={d.avisoId} className="ca-guardado" data-casa="guardado" data-aviso={d.avisoId} data-activo={d.activo ? "1" : undefined} data-gris-aporte={gris ? "1" : undefined}>
               <label className="ca-guardado-marca">
                 <input type="checkbox" checked={marcados.includes(d.avisoId)} disabled={!d.activo || (!marcados.includes(d.avisoId) && marcados.length >= COMPARAR_MAX_GUARDADOS)} onChange={() => marcar(d.avisoId)} aria-label={`Comparar ${lineaDepto(d)}`} />
               </label>
@@ -47,6 +47,8 @@ export function GuardadosCasa({ inicial, uf }: { inicial: DeptoGuardado[]; uf: n
                 {d.informeId && d.activo ? (
                   d.resumen && <span className="ca-guardado-linea" data-casa="informe-propio"><ChipInformePropio resumen={d.resumen} noche={{ veredicto: d.veredicto, score: d.score }} enColumna={false} /></span>
                 ) : <span className="ca-guardado-linea">{lineaGuardado(d)}</span>}
+                {/* EL GRIS POR APORTE (regla de Comprar, tanda 3, lámina 19a): por qué va en gris. */}
+                {gris && <span className="ca-guardado-gris" data-casa="guardado-gris"><b>{gris.titular}</b> {gris.linea}</span>}
                 <span className="ca-guardado-acciones">
                   {d.informeId
                     ? <EnlaceCarga href={`/analisis/${d.informeId}`}>{C.verInforme}</EnlaceCarga>
@@ -55,7 +57,7 @@ export function GuardadosCasa({ inicial, uf }: { inicial: DeptoGuardado[]; uf: n
                 </span>
               </div>
             </li>
-          ))}
+          ); })}
         </ul>
         <div className="ca-guardados-pie">
           <span className="ca-guardados-ayuda">{C.marca}</span>

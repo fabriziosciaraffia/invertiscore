@@ -5,7 +5,8 @@ import { captureApiError } from "@/lib/observabilidad";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { PLAZO_POR_DEFECTO, tasaElegidaDe } from "@/lib/deptos/estandar";
 import { PIES_EXPLORAR, PLAZOS_EXPLORAR } from "@/lib/explorar/explorar";
-import { nocheExplorar } from "@/lib/explorar/portal-cache";
+import { clasesReglaDeLaNoche, nocheExplorar } from "@/lib/explorar/portal-cache";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import { universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
 import { compactarNegociados, PIES_NEGOCIAR } from "@/lib/explorar/capa-negociar";
 import { almacenDeConfig, esRecalculoEnEspera, TurnosRecalculo } from "@/lib/explorar/turnos-recalculo";
@@ -33,6 +34,8 @@ export async function GET(request: Request) {
   const plazo = Number(sp.get("z") ?? PLAZO_POR_DEFECTO);
   const tasa = tasaElegidaDe(sp.get("ta"));
   if (sp.get("ta") != null && tasa == null) return NextResponse.json({ error: "tasa" }, { status: 400 });
+  // LA CAPA CON LA REGLA (tanda 3, lugar 18): los Ajustar con rebaja de 15 % o menos, con su precio objetivo; solo si vale para la persona.
+  const regla = await reglaEncendida(createServiceClient(), user.id).catch(() => false);
   // La capa calculada, de a una comuna.
   if (plazo !== PLAZO_POR_DEFECTO || tasa != null || !(PIES_NEGOCIAR as readonly number[]).includes(pie)) {
     if (!(PIES_EXPLORAR as readonly number[]).includes(pie) || !(PLAZOS_EXPLORAR as readonly number[]).includes(plazo)) return NextResponse.json({ error: "combinacion" }, { status: 400 });
@@ -43,7 +46,8 @@ export async function GET(request: Request) {
       // El mismo tope y el mismo fusible que el universo calculado (turnos-recalculo.ts, 04-nov-2026).
       const admin = createServiceClient();
       const turnos = new TurnosRecalculo(almacenDeConfig(admin));
-      const { negociados } = await universoYCapaCalculados(admin, { modalidad: "ltr", pie, plazo, tasa, comunas }, new Date(), cuenta, { conCapa: true, turnos, quien: user.id });
+      const clasesRegla = regla ? await clasesReglaDeLaNoche(pie) : null;
+      const { negociados } = await universoYCapaCalculados(admin, { modalidad: "ltr", pie, plazo, tasa, comunas }, new Date(), cuenta, { conCapa: true, turnos, quien: user.id, ...(clasesRegla ? { clasesRegla } : {}) });
       return NextResponse.json({ pie, plazo, tasa, comunas, negociados: compactarNegociados(negociados), calculados: cuenta.calculados, ms: cuenta.ms }, { headers: { "Cache-Control": "private, max-age=300" } });
     } catch (e) {
       if (esRecalculoEnEspera(e)) return NextResponse.json({ error: e.motivo }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "3" } });
@@ -52,7 +56,7 @@ export async function GET(request: Request) {
     }
   }
   try {
-    const noche = await nocheExplorar(pie, 30, sp.get("s"));
+    const noche = regla ? await nocheExplorar(pie, 30, sp.get("s"), undefined, "todo", true) : await nocheExplorar(pie, 30, sp.get("s"));
     // La capa se leyó con el universo y falló dos veces: el navegador sigue sin ella (con este sello no hay otra).
     if (!noche.negociados) return NextResponse.json({ error: "capa" }, { status: 503, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ pie, negociados: noche.negociados, sello: noche.sello }, { headers: { "Cache-Control": "private, max-age=300" } });

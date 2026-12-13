@@ -21,6 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { conCodigo, esCodigo, nombreEnProsa } from "./codigo";
+import { quienGanaRegla } from "@/lib/regla-comprar/tarjeta";
 
 /** Lo que una columna necesita de un depto del mapa. */
 /** EL ARRIENDO COMO SE DICE (tanda 3, punto D, 10-dic-2026): a miles, en la tarjeta de la comparación y en el chat (sus 3 y la
@@ -59,6 +60,8 @@ export interface DeptoCmpMapa {
   score: number | null;
   /** Un Ajustar: el precio desde el que conviene. */
   convieneDesdeUF?: number | null;
+  /** Con la regla de Comprar (tanda 3): la rebaja a Comprar de un Ajustar, la de la noche (`rebaja_comprar_pct`). */
+  rebajaPct?: number | null;
 }
 
 export const COMPARAR_MAPA_MAX = 3;
@@ -188,6 +191,12 @@ export function quienGana(ds: readonly DeptoCmpMapa[]): string {
   const mF = conF.reduce((x, y) => (y.flujo! > x.flujo! ? y : x)), mR = conR.reduce((x, y) => (y.rindePct! > x.rindePct! ? y : x));
   if (mF === mR) return `Por los números, ${el(mF)} deja más al mes y rinde más, aunque no en todo le gana a los otros dos.${condiciones(ds)}`;
   return `Ninguno gana en todo: ${el(mF)} deja más al mes y ${el(mR)} rinde más (${pct(mR.rindePct!)}).${condiciones(ds)}`;
+}
+
+/** LA FRASE CON LA REGLA DE COMPRAR (tanda 3, 13-dic-2026; regla-comprar/tarjeta.ts › quienGanaRegla): gana primero el nivel y después
+ *  lo que se pone al mes («con el que pones menos al mes»), sin puntaje. Los nombres, como en la frase de siempre. */
+export function quienGanaConRegla(ds: readonly DeptoCmpMapa[]): string {
+  return quienGanaRegla(ds.map((d) => ({ nombre: nombreEnProsa(d.nombre), clase: d.clase, flujo: d.flujo, precioUF: d.precioUF, convieneDesdeUF: d.convieneDesdeUF ?? null })));
 }
 
 /** Con tres, la condición de cada uno que no dice Comprar (los tres ajustes del 9-dic, punto C): un Ajustar, desde qué precio conviene;

@@ -185,3 +185,8 @@
 .ca-comparar th { text-align: left; font-weight: 500; color: var(--franco-text-secondary); padding: 8px 10px 8px 0; white-space: nowrap; vertical-align: top; }
 .ca-comparar td { padding: 8px 10px; border-left: 1px solid var(--franco-border); min-width: 120px; vertical-align: top; }
 .ca-comparar tr + tr th, .ca-comparar tr + tr td { border-top: 1px solid var(--franco-border); }
+/* LA REGLA DE COMPRAR (tanda 3, lámina 19a): un guardado que pide poner al mes más de lo que dice el perfil va en gris, con su razón. */
+.ca-guardado[data-gris-aporte="1"] .ca-guardado-precio,
+.ca-guardado[data-gris-aporte="1"] .ca-guardado-linea { color: var(--franco-text-muted); }
+.ca-guardado-gris { margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: var(--franco-bg); color: var(--franco-text); font-size: 13px; line-height: 18px; }
+.ca-guardado-gris b { font-weight: 700; }

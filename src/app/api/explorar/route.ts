@@ -7,7 +7,8 @@ import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO, tasaElegidaDe } from "@/lib/deptos/
 import { PIES_EXPLORAR, PLAZOS_EXPLORAR } from "@/lib/explorar/explorar";
 import { universoDeLaNoche as esDeLaNoche } from "@/lib/explorar/portal";
 import { respuestaUniverso, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
-import { respuestaDeLaNoche } from "@/lib/explorar/portal-cache";
+import { clasesReglaDeLaNoche, respuestaDeLaNoche } from "@/lib/explorar/portal-cache";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import { parteDelPedido } from "@/lib/explorar/url-noche";
 import { almacenDeConfig, esRecalculoEnEspera, TurnosRecalculo } from "@/lib/explorar/turnos-recalculo";
 
@@ -44,11 +45,14 @@ export async function GET(request: Request) {
   if (sp.get("ta") != null && tasa == null) return NextResponse.json({ error: "tasa" }, { status: 400 });
   const q = { modalidad, pie, plazo, tasa } as const;
   try {
+    // LA REGLA DE COMPRAR (tanda 3, 13-dic-2026): solo en renta larga y solo si vale para esta persona (interruptor.ts). Apagada, el
+    // pedido y la respuesta son los de antes.
+    const regla = modalidad === "ltr" ? await reglaEncendida(createServiceClient(), user.id) : false;
     if (esDeLaNoche(q)) {
       // La misma forma que lo calculado (RespuestaUniverso): el universo va en `universo`, con su propia tabla de comunas.
       // La noche del sello de la página que pide (`s`), la misma que contó el primer pintado (portal-cache.ts › nocheExplorar).
       // EL PEDIDO PARTIDO (26-nov-2026): sin `parte`, ✓ Comprar y − Ajustar; con `parte=no`, los No conviene.
-      return NextResponse.json(await respuestaDeLaNoche(pie, plazo, { sello: sp.get("s"), parte: parteDelPedido(sp) }), { headers: { "Cache-Control": "private, max-age=300" } });
+      return NextResponse.json(await respuestaDeLaNoche(pie, plazo, { sello: sp.get("s"), parte: parteDelPedido(sp), ...(regla ? { regla: true } : {}) }), { headers: { "Cache-Control": "private, max-age=300" } });
     }
     const comunas = Array.from(new Set((sp.get("c") ?? "").split(",").map((x) => x.trim()).filter((c) => COMUNAS_OK.has(c))));
     if (comunas.length === 0 || comunas.length > MAX_COMUNAS_POR_PEDIDO) return NextResponse.json({ error: "comunas" }, { status: 400 });
@@ -59,7 +63,9 @@ export async function GET(request: Request) {
     // Desde el 25-nov-2026 también en renta corta: todo Ajustar que se ve trae su «Conviene desde UF X» (decisiones 2 y 10).
     const conCapa = true;
     const turnos = new TurnosRecalculo(almacenDeConfig(admin));
-    const { pines, negociados, noConviene } = await universoYCapaCalculados(admin, { ...q, comunas }, new Date(), cuenta, { conCapa, turnos, quien: user.id });
+    // Con la regla, la clase de cada usado sale de la noche con la regla (no depende de la combinación): lo calculado da lo que se pone al mes.
+    const clasesRegla = regla ? await clasesReglaDeLaNoche(pie) : null;
+    const { pines, negociados, noConviene } = await universoYCapaCalculados(admin, { ...q, comunas }, new Date(), cuenta, { conCapa, turnos, quien: user.id, ...(clasesRegla ? { clasesRegla } : {}) });
     return NextResponse.json(respuestaUniverso(pines, { ...q, comunas }, cuenta, negociados, noConviene), { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (e) {
     if (esRecalculoEnEspera(e)) return NextResponse.json({ error: e.motivo }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "3" } });
