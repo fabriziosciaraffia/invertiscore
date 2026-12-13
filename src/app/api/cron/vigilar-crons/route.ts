@@ -18,8 +18,8 @@ import { vigilarLectura } from "@/lib/avisos/alertas-lectura-servidor";
 //     armado por la primera vigilancia del día siguiente; y en ese mismo resumen los de CRONS_AL_RESUMEN (prosa-comunas,
 //     semanal), desde su primera corrida fallida;
 //   · la lectura de fichas, si pasa un día sin una lectura buena mientras hay bloqueos;
-//   · la lectura de AVISOS (13-dic-2026, alertas-lectura.ts): con más de 48 horas sin escribir, un aviso por día, y uno propio
-//     48 horas antes de que la ventana alargada llegue a su tope.
+//   · la lectura de AVISOS (13-dic-2026, alertas-lectura.ts): una noche sin lectura (más de 30 horas), un aviso por día; un
+//     grupo de rutas con más de 8 días sin leer, un aviso por día; y uno propio 48 horas antes de que lo leído salga del mapa.
 // Sus propias fallas no esperan el resumen que arma ella: dos seguidas avisan al cerrar (cron-alertas.ts › esperaResumen).
 // Cada episodio avisa una vez: lo ya avisado queda en el estado del cron hasta que se resuelve. Lo resuelto solo queda
 // en el registro y en el panel.

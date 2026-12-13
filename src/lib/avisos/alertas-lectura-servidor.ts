@@ -7,7 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { avisar } from "@/lib/cron-resultado";
 import { leerUltimaLectura } from "./ventana-lectura-servidor";
 import {
-  alEntrarLector, alVigilarLectura, CLAVE_ESTADO_ALERTAS, estadoDe, NOMBRE_ALERTAS_LECTURA,
+  alEntrarLector, alVigilarLectura, CLAVE_ESTADO_ALERTAS, CLAVE_GRUPOS_LEIDOS, estadoDe, gruposDe, NOMBRE_ALERTAS_LECTURA,
   type AvisoLectura, type EstadoAlertasLectura, type SinEntrada,
 } from "./alertas-lectura";
 
@@ -16,6 +16,14 @@ async function leerEstado(sb: SupabaseClient): Promise<EstadoAlertasLectura> {
   if (error) throw new Error(`config ${CLAVE_ESTADO_ALERTAS}: ${error.message}`);
   const v = (data as { value?: string } | null)?.value;
   try { return estadoDe(v ? JSON.parse(v) : null); } catch { return estadoDe(null); }
+}
+
+/** Las fechas por grupo de rutas que deja el lector (C5). Sin la clave, ninguna: el lector todavía no corre. */
+async function leerGrupos(sb: SupabaseClient): Promise<Array<{ grupo: string; ultima: Date | null }>> {
+  const { data, error } = await sb.from("config").select("value").eq("key", CLAVE_GRUPOS_LEIDOS).maybeSingle();
+  if (error) throw new Error(`config ${CLAVE_GRUPOS_LEIDOS}: ${error.message}`);
+  const v = (data as { value?: string } | null)?.value;
+  try { return gruposDe(v ? JSON.parse(v) : null); } catch { return []; }
 }
 
 async function guardarEstado(sb: SupabaseClient, e: EstadoAlertasLectura): Promise<void> {
@@ -45,12 +53,13 @@ export async function alertarEntradaDelLector(sb: SupabaseClient, sin: SinEntrad
   }
 }
 
-/** C2 y C3 · La vigilancia: con la última lectura de la base. Devuelve lo avisado. */
+/** C3, C5 y C2 · La vigilancia: con la última lectura de la base y las fechas por grupo. Devuelve lo avisado. */
 export async function vigilarLectura(sb: SupabaseClient, ahora = new Date()): Promise<AvisoLectura[]> {
   try {
     const ultima = await leerUltimaLectura(sb);
+    const grupos = await leerGrupos(sb);
     const e = await leerEstado(sb);
-    const r = alVigilarLectura(e, ultima, ahora);
+    const r = alVigilarLectura(e, ultima, ahora, grupos);
     return await aplicar(sb, e, r.estado, r.avisos);
   } catch (err) {
     console.error(`[alertas-lectura] no se pudo vigilar la lectura: ${err instanceof Error ? err.message : err}`);

@@ -24,7 +24,8 @@ import { DIAS_ATRASO_PASE, estadoPase, leerCheckpointBackfill } from "@/lib/admi
 import { leerLecturasFicha, pastillaFichas } from "@/lib/admin-fichas";
 import { pagosSinAcreditar } from "@/lib/pagos/sin-acreditar";
 import { ventanaVigente } from "@/lib/avisos/ventana-lectura-servidor";
-import { diasAlargada, lineaDeLectura, type VentanaLectura } from "@/lib/avisos/ventana-lectura";
+import { diasSinLeer, lineaDeLectura, salidaDeLoLeido, type VentanaLectura } from "@/lib/avisos/ventana-lectura";
+import { HORAS_NOCHE_SIN_LECTURA } from "@/lib/avisos/alertas-lectura";
 import { AdminActions } from "../admin-actions";
 import { RetryButton } from "../retry-button";
 import { TestToggle } from "../test-toggle";
@@ -163,10 +164,13 @@ export default async function AdminOperacionPage({
   const lastScrapedAt = propsLastScraped.data?.scraped_at as string | undefined;
 
   // ─── LECTURA DE AVISOS (13-dic-2026) ───
-  // La línea «Avisos actualizados al …» salió de las pantallas públicas (decisión de Fabrizio): vive solo acá, con la fecha
-  // de la última lectura y los días que lleva alargada la ventana. El mecanismo no cambió (ventana-lectura.ts).
+  // La línea «Avisos actualizados al …» no va a las pantallas públicas (decisión de Fabrizio): vive solo acá, con la fecha de
+  // la última lectura, los días sin leer y cuándo sale del mapa lo leído ese día (la ventana es de 21 días por aviso, ventana-lectura.ts).
   const lineaLectura = ventanaLectura ? lineaDeLectura(ventanaLectura) : null;
-  const diasVentanaAlargada = ventanaLectura ? diasAlargada(ventanaLectura) : 0;
+  const ultimaLecturaAvisos = ventanaLectura?.ultimaLectura ?? null;
+  const diasSinLeerAvisos = diasSinLeer(ultimaLecturaAvisos);
+  const salidaLeidoAvisos = salidaDeLoLeido(ultimaLecturaAvisos);
+  const lecturaAtrasada = !!ultimaLecturaAvisos && Date.now() - ultimaLecturaAvisos.getTime() > HORAS_NOCHE_SIN_LECTURA * 3600e3;
 
   // ─── ERRORES (Sentry) ───
   // "0 errores" y "sin dato" NO son lo mismo, y la pastilla tiene que
@@ -266,12 +270,10 @@ export default async function AdminOperacionPage({
     },
     {
       label: "Lectura de avisos",
-      value: !ventanaLectura?.ultimaLectura
+      value: !ultimaLecturaAvisos
         ? "sin dato"
-        : ventanaLectura.alargada
-        ? `${fmtDateShort(ventanaLectura.ultimaLectura.toISOString())} · ventana alargada ${fmtNumber(diasVentanaAlargada)} ${diasVentanaAlargada === 1 ? "día" : "días"}${ventanaLectura.enTope ? " · en el tope" : ""}`
-        : `${fmtDateShort(ventanaLectura.ultimaLectura.toISOString())} · ventana de 7 días`,
-      estado: !ventanaLectura?.ultimaLectura ? "warn" : ventanaLectura.alargada ? "error" : "ok",
+        : `${fmtDateShort(ultimaLecturaAvisos.toISOString())} · ${fmtRelative(ultimaLecturaAvisos.toISOString())}`,
+      estado: !ultimaLecturaAvisos ? "warn" : lecturaAtrasada ? "error" : "ok",
     },
     {
       label: "Cron: UF/Tasa",
@@ -502,17 +504,17 @@ export default async function AdminOperacionPage({
           </div>
         )}
 
-        {/* La lectura de avisos atrasada (13-dic-2026): la línea que el público ya no ve, con desde cuándo. */}
-        {lineaLectura && ventanaLectura && (
-          <div className="mt-3 rounded-xl border p-4" style={{ borderColor: "rgba(200,50,60,.35)" }} data-admin="lectura-avisos">
-            <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-[var(--signal-red)]">
-              La ventana de los avisos está alargada
+        {/* La lectura de avisos (13-dic-2026): la línea que el público no ve, con los días sin leer y cuándo sale lo leído. */}
+        {lineaLectura && ultimaLecturaAvisos && (
+          <div className="mt-3 rounded-xl border p-4" style={{ borderColor: lecturaAtrasada ? "rgba(200,50,60,.35)" : "var(--franco-border)" }} data-admin="lectura-avisos">
+            <div className={`mb-2 font-body text-[11px] font-semibold uppercase tracking-wider ${lecturaAtrasada ? "text-[var(--signal-red)]" : "text-[var(--franco-text-muted)]"}`}>
+              {lecturaAtrasada ? "La lectura de avisos está atrasada" : "Lectura de avisos"}
             </div>
             <p className="font-body text-[13px] leading-relaxed text-[var(--franco-text-secondary)]">
               <b className="font-medium text-[var(--franco-text)]" data-admin="lectura-avisos-linea">{lineaLectura}</b>{" "}
-              La ventana lleva <b className="font-medium text-[var(--franco-text)]" data-admin="lectura-avisos-dias">{fmtNumber(diasVentanaAlargada)} {diasVentanaAlargada === 1 ? "día" : "días"}</b> alargada:
-              el mapa y /deptos muestran lo leído hasta esa fecha
-              {ventanaLectura.enTope ? ", y ya llegó al tope de 21 días: lo leído antes del tope dejó de verse." : ", hasta 21 días hacia atrás. El público no ve esta línea."}
+              <span data-admin="lectura-avisos-dias">{diasSinLeerAvisos === 0 ? "Hoy." : `Hace ${fmtNumber(diasSinLeerAvisos ?? 0)} ${diasSinLeerAvisos === 1 ? "día" : "días"}.`}</span>{" "}
+              Cada aviso se muestra hasta 21 días desde su última lectura: si no se vuelve a leer nada, lo leído ese día sale del mapa
+              y de /deptos el <b className="font-medium text-[var(--franco-text)]" data-admin="lectura-avisos-salida">{salidaLeidoAvisos ? fmtDateShort(salidaLeidoAvisos.toISOString()) : "—"}</b>. El público no ve esta línea.
             </p>
           </div>
         )}

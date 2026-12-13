@@ -728,11 +728,11 @@ process.on("uncaughtException", corteDelQuick);
   // Tier ALERTAS-CRONS (15-oct-2026, 0 tokens, sin red ni base): avisar solo cuando hace falta una persona; una
   // corrida fallida seguida de una buena no avisa; una acción, una vez; los de varias corridas, un resumen al día. ──
   totalHard += cuenta(await runAlertasCronsTier()).hard;
-  // Tier VENTANA-LECTURA (12-dic-2026, 0 tokens, sin red ni base): con más de 48 horas sin leer avisos, la ventana de 7 días se ancla en
-  // la última lectura (con la línea «Avisos actualizados al …» y tope de 21 días) y vuelve sola a 7 días cuando la lectura vuelve. ──
+  // Tier VENTANA-LECTURA (12-dic-2026; regla nueva el 13-dic-2026, 0 tokens, sin red ni base): cada aviso se muestra hasta 21 días
+  // desde su última lectura, sin ancla global; la línea «Avisos actualizados al …» solo en /admin/operacion. ──
   totalHard += cuenta(await runVentanaLecturaTier()).hard;
-  // Tier ALERTAS-LECTURA (13-dic-2026, 0 tokens, sin red ni base): la lectura de avisos caída avisa una vez por día, 48 horas
-  // antes del tope de la ventana, y la dirección de salud responde 200/503 con solo {ok}. ──
+  // Tier ALERTAS-LECTURA (13-dic-2026, 0 tokens, sin red ni base): una noche sin lectura y un grupo de rutas con más de 8 días sin
+  // leer avisan una vez por día, 48 horas antes de que lo leído salga del mapa, y la salud responde 200/503 con solo {ok}. ──
   totalHard += cuenta(await runAlertasLecturaTier()).hard;
   // Tier MEDICION-META (15-oct-2026, 0 tokens, sin red ni base): Meta y PostHog saben qué pasó — deduplicación por el
   // espejo, la cola del pixel, las cuentas de prueba fuera y la atribución por puerta. ──

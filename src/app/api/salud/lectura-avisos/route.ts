@@ -5,10 +5,11 @@ import { saludDeLectura } from "@/lib/avisos/alertas-lectura";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LA SALUD DE LA LECTURA DE AVISOS, PARA UN VIGILANTE EXTERNO (12-dic-2026, Parte C4 del arreglo de la lectura). Responde 200
-// con la lectura al día (48 horas o menos desde la última) y 503 si está más vieja, sin lectura, o si no se pudo leer la base.
+// con la lectura al día (30 horas o menos desde la última: no faltó ninguna noche del calendario semanal, 13-dic-2026) y 503
+// si está más vieja, sin lectura, o si no se pudo leer la base.
 // Dice SOLO {ok}: la fecha de la última lectura es un dato de adentro (13-dic-2026, decisión de Fabrizio: vive en
 // /admin/operacion, no a la vista del público), y al vigilante le basta el código. Sin caché: cada pedido mira la base (una consulta,
-// ~35 ms). El vigilante no se configura acá. Lo prueba el tier ALERTAS-LECTURA.
+// ~56 ms). El vigilante no se configura acá. Lo prueba el tier ALERTAS-LECTURA.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const dynamic = "force-dynamic";

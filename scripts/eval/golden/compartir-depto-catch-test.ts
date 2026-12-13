@@ -352,7 +352,9 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
     {
       const ahora = new Date("2026-11-02T15:00:00Z");
       const fresco = { is_active: true, type: "venta", scraped_at: "2026-11-02T03:00:00" };
-      if (!estaPublicado(fresco, null, ahora) || estaPublicado({ ...fresco, is_active: false }, null, ahora) || estaPublicado({ ...fresco, scraped_at: "2026-10-20T03:00:00" }, null, ahora) || estaPublicado(fresco, "despublicado", ahora) || estaPublicado({ ...fresco, type: "arriendo" }, null, ahora)) F("5 · «publicado» no es la regla del mapa (activo, de venta, visto esta semana, no despublicado)");
+      // ⚠ ACTA 13-dic-2026 (ventana-lectura.ts, decisión de Fabrizio): la ventana pasó a 21 días por aviso. Antes un aviso visto hace
+      // 13 días (20-oct) ya no estaba publicado; ahora sí, y el que no lo está es el visto hace 22 días (11-oct).
+      if (!estaPublicado(fresco, null, ahora) || estaPublicado({ ...fresco, is_active: false }, null, ahora) || !estaPublicado({ ...fresco, scraped_at: "2026-10-20T03:00:00" }, null, ahora) || estaPublicado({ ...fresco, scraped_at: "2026-10-11T03:00:00" }, null, ahora) || estaPublicado(fresco, "despublicado", ahora) || estaPublicado({ ...fresco, type: "arriendo" }, null, ahora)) F("5 · «publicado» no es la regla del mapa (activo, de venta, visto en los últimos 21 días, no despublicado)");
       const db = baseFalsa(OPCIONES_BASE);
       await db.from("scraped_properties").insert({ id: AVISO, comuna: "Providencia", lat: -33.43, lng: -70.61, superficie_m2: 79, dormitorios: 2, banos: 2, condicion: null, is_active: false, type: "venta", scraped_at: "2026-11-02T03:00:00", titulo: "" });
       db.tabla("avisos_evaluados").push({ aviso_id: AVISO, precio_uf: 4591 });
