@@ -10,8 +10,8 @@ import { cierreDeCorrida, filaDelDia, ordenarCola, type FilaComparacion, type Fi
 import { guardarConvienenMapa } from "@/lib/explorar/convienen-guardado";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LA REGLA DEL ACTIVO EN PARALELO (02-dic-2026; aprobada por Fabrizio). Cada día a las 05:10 UTC, después de evaluar-avisos (04:20)
-// y antes de la obra nueva (06:30): a cada aviso de venta activo con evaluación y sin el cálculo de esta versión (o reevaluado
+// LA REGLA DEL ACTIVO EN PARALELO (02-dic-2026; aprobada por Fabrizio). Cada día desde las 10:10 UTC, después de update-market (la tasa
+// y la UF del día; hasta el 13-dic-2026 corría a las 05:10, después de evaluar-avisos): a cada aviso de venta activo con evaluación y sin el cálculo de esta versión (o reevaluado
 // después de él), el g de empate, el nivel (Comprar / Ajustar / No conviene) con el freno gradual de su comuna y, para los Ajustar,
 // la rebaja a Comprar solo si es de 15 % o menos (lib/activo/regla-activo.ts).
 // CÁLCULO SIN MOSTRAR: nada cambia en el mapa ni en el informe. Escribe SOLO las columnas propias de avisos_evaluados
@@ -20,7 +20,7 @@ import { guardarConvienenMapa } from "@/lib/explorar/convienen-guardado";
 // Si las columnas o las tablas todavía no existen (el SQL lo aplica Claude), cierra sin trabajo y sin escribir nada.
 // `?dry=1` calcula un puñado y no escribe.
 // LA COLA (03-dic-2026, arreglo de capacidad; la regla no cambia): la primera noche cortó por presupuesto con 3.476 avisos en cola y
-// cerró «ok». Ahora corre 12 avisos en paralelo y cuatro veces por noche (05:10, 05:25, 05:40 y 05:55 UTC; vercel.json), cada una
+// cerró «ok». Ahora corre 12 avisos en paralelo y ocho veces al día (cada 15 minutos de 10:10 a 11:55 UTC; vercel.json), cada una
 // con su presupuesto; la que encuentra la cola vacía no hace nada. Primero los que la noche reevaluó, después los que nunca tuvieron
 // cálculo; el aviso que no se puede calcular (sin arriendo guardado, sin superficie) se marca revisado sin nivel y sale de la cola.
 // La corrida que termina con cola es «parcial» con cuántos quedaron (lib/activo/cola-activo.ts › cierreDeCorrida), y la fila del día
