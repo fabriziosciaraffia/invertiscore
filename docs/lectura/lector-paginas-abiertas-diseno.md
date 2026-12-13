@@ -301,25 +301,28 @@ Los nuevos entran por el cliente de service role con `upsert(filas, { onConflict
 reactivación (segunda etapa) iría por una función hermana de `lector_marcar_leidos` que además escriba `is_active = true`,
 solo sobre las filas que el planificador devuelve y después del freno al revés; no se propone el SQL hasta esa etapa.
 
-## 9. Resultados del simulacro (13-dic-2026)
+## 9. Resultados del simulacro (13-dic-2026, con A–D)
 
-Dos medidas con el mismo planificador. Las cifras de detalle están en `qa-lectura/simulacro/*/` (sin versionar).
+Las mismas dos medidas, rehechas con el planificador nuevo. Nada se escribió en `scraped_properties`. Detalle en
+`qa-lectura/simulacro/*/` (sin versionar) y la lista de los cambios de más de 10 % en `cambios-mas-de-10-semana-13-dic.tsv`.
 
-| | Noche 1 en vivo (55 rutas) | Semana entera (la corrida en seco, 1.247 páginas) |
+| | Noche 1 en vivo (55 rutas, IP residencial) | Semana entera (1.248 páginas guardadas) |
 |---|---:|---:|
-| Páginas · respuestas distintas de 200 · controles | 55 · 0 · 0 | 1.247 · 0 · 0 |
-| MB por la red · descomprimidos | 18,8 · 99,7 | — · 1.964 |
-| Duración (con 8 s de pausa) | 10,3 min (3,4 s por página en promedio; máx. 9,9 s) | — |
-| Avisos con número vistos | 2.171 | 17.320 |
+| Páginas · respuestas distintas de 200 · controles | 55 · 0 · 0 | 1.248 · 0 · 0 |
+| MB por la red · descomprimidos | 18,8 · 99,8 | — · 1.964 |
+| Duración (8 s de pausa) | 12,2 min | — |
+| Avisos con número vistos (= filas de historial) | 2.172 (0,24 MB) | 17.320 (2,6 MB) |
 | Filas que reciben la fecha (venta · arriendo) | 1.852 (1.562 · 290) | 13.960 (11.306 · 2.654) |
-| Ventas que reciben el precio (distinto del guardado) | 1.500 | 10.080 |
-| … cambio de hasta 1 % · de 1 a 10 % · de más de 10 % | 1.268 · 191 · 15 | 8.808 · 1.016 · 179 |
-| … corrige un precio guardado en dólares o en UF como pesos | 26 | 77 |
+| Ventas: el precio se escribe | 258 | 1.359 |
+| … de ellas, correcciones (dólares, UF como pesos) | 26 | 77 |
+| … cambio hasta 1 % · 1 a 10 % · 10 a 30 % | 23 · 196 · 13 | 90 · 1.023 · 169 |
+| Ventas: solo se movió la UF, no se escribe (B) | 1.242 | 8.711 |
+| Ventas: más de 30 %, a revisar (C) | 0 | 10 |
 | Precio raro en el listado (solo fecha) | 13 | 112 |
-| Nuevos que entrarían (venta usada) | 66 | 598 |
-| Fuera: sin número · nuevo sin superficie · nuevo de arriendo · obra nueva | 974 · 32 · 80 · 4 | 6.709 · 454 · 862 · 25 |
-| Inactivos que se ven publicados (no se les escribe) | 137 | 1.409 |
-| Superficie · dormitorios · baños · ubicación que difieren (no se escriben) | 16 · 9 · 10 · 23 | 119 · 40 · 38 · 136 |
+| Nuevos: venta · arriendo (aproximado) | 66 · 79 | 598 · 856 |
+| Fuera: sin número · sin superficie · arriendo sin precio · obra nueva | 976 · 33 · 1 · 4 | 6.709 · 454 · 6 · 25 |
+| Inactivos que siguen publicados (reactivables, no se escriben) | 140 filas | 1.469 filas (1.409 números) |
+| Freno al revés de la reactivación (3 % ≈ 1.000) | no salta | saltaría si fuera una sola noche |
 
 **Bajas**: de las 380 rutas, 272 se leen enteras y **solo 18 cumplen además no traer avisos sin número**, con 46 avisos en
 total. Contra la corrida en seco como pasada anterior, la noche 1 no anotó ninguna falta: sus 2 rutas aptas trajeron todo lo
