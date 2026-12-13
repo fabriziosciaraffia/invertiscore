@@ -6,14 +6,6 @@
       "schedule": "0 2,8,14,20 * * *"
     },
     {
-      "path": "/api/data/scrape-nuevos",
-      "schedule": "30 6 * * *"
-    },
-    {
-      "path": "/api/data/backfill-toctoc",
-      "schedule": "0 3 * * *"
-    },
-    {
       "path": "/api/data/update-market",
       "schedule": "0 10 * * *"
     },

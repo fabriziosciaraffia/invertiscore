@@ -144,8 +144,6 @@ export const CRONS_VIGILADOS: CronVigilado[] = [
   // La vigilancia de los deptos elegidos de Invierte con Franco (entrega 2, 18-nov-2026): a las 9, 10 y 11 UTC; el correo, a las 11.
   { nombre: "invierte-vigilar", label: "Invierte con Franco: los cambios de los deptos elegidos (mañanas)", intervaloHoras: 24, desde: "2026-11-20T09:15:00Z" },
   // Pases de datos (/api/data/*). Cadencias de vercel.json al 04-sep-2026.
-  { nombre: "scrape-nuevos", label: "Obra nueva (diario)", intervaloHoras: 24,
-    frescura: { que: "proyectos de obra nueva", maxHoras: 48, leer: async (sb) => fechaDe(await sb.from("scraped_properties").select("scraped_at").eq("type", "venta").eq("condicion", "nuevo").or("source_id.is.null,source_id.not.like.%#%").not("scraped_at", "is", null).order("scraped_at", { ascending: false }).limit(1).maybeSingle(), "scraped_at") } },
   // Unidades de obra nueva (02-oct-2026): cruza los deptos disponibles de la ficha nueva, sin precio. Lo que
   // escribe en cada corrida es la marca de vista (seen_pass_id «unidades@<instante>», el mismo prefijo que
   // PREFIJO_VISTA_UNIDADES), no scraped_at: ese queda como la fecha del precio.
@@ -154,9 +152,22 @@ export const CRONS_VIGILADOS: CronVigilado[] = [
     frescura: { que: "unidades vistas", maxHoras: 48, leer: async (sb) => (fechaDe(await sb.from("scraped_properties").select("seen_pass_id").like("seen_pass_id", "unidades@%").order("seen_pass_id", { ascending: false }).limit(1).maybeSingle(), "seen_pass_id") ?? "").replace(/^unidades@/, "") || null } },
   { nombre: "update-market", label: "UF y tasa (diario)", intervaloHoras: 24,
     frescura: { que: "UF", maxHoras: 48, leer: ultimo("config", "updated_at", (q) => q.eq("key", "uf_value")) } },
+];
+
+/**
+ * Los pases PAUSADOS (13-dic-2026, decisión de Fabrizio): fuera de `vercel.json`, con el código conservado. El pase
+ * diario de usados (backfill-toctoc) leía el listado por el GetProps; lo reemplaza el lector por páginas abiertas
+ * (docs/lectura/lector-paginas-abiertas-diseno.md), que se enciende aparte. La obra nueva diaria (scrape-nuevos) se
+ * pausa con él. No se vigilan —un cron que no está programado no «se atrasa»—: la falta de lectura la avisan las
+ * alertas de la lectura de avisos (avisos/alertas-lectura.ts). Si uno vuelve a `vercel.json`, vuelve a
+ * CRONS_VIGILADOS con esta misma entrada (sin `pausadoDesde`).
+ */
+export const CRONS_PAUSADOS: Array<CronVigilado & { pausadoDesde: string }> = [
+  { nombre: "scrape-nuevos", pausadoDesde: "2026-12-13", label: "Obra nueva (diario)", intervaloHoras: 24,
+    frescura: { que: "proyectos de obra nueva", maxHoras: 48, leer: async (sb) => fechaDe(await sb.from("scraped_properties").select("scraped_at").eq("type", "venta").eq("condicion", "nuevo").or("source_id.is.null,source_id.not.like.%#%").not("scraped_at", "is", null).order("scraped_at", { ascending: false }).limit(1).maybeSingle(), "scraped_at") } },
   // El pase diario (01-oct-2026; antes semanal) además deja su checkpoint en `config`
   // (admin-backfill-toctoc): acá solo late, allá se lee QUÉ hizo. Los dos conviven.
-  { nombre: "backfill-toctoc", label: "Pase diario TocToc", intervaloHoras: 24, cadenciaDesde: "2026-10-01T14:27:00Z",
+  { nombre: "backfill-toctoc", pausadoDesde: "2026-12-13", label: "Pase diario TocToc", intervaloHoras: 24, cadenciaDesde: "2026-10-01T14:27:00Z",
     frescura: { que: "avisos usados", maxHoras: 48, leer: async (sb) => fechaDe(await sb.from("scraped_properties").select("scraped_at").eq("type", "venta").eq("condicion", "usado").not("scraped_at", "is", null).order("scraped_at", { ascending: false }).limit(1).maybeSingle(), "scraped_at") } },
 ];
 
