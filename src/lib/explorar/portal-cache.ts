@@ -108,14 +108,14 @@ export async function respuestaDeLaNoche(
   // `parte` (26-nov-2026, el pedido partido): `base` los ✓ Comprar y los − Ajustar; `no`, solo los No conviene; `todo` (por defecto,
   // el pedido sin `parte` del código de antes) las tres clases juntas.
   // `regla` (tanda 3 de la regla de Comprar, 13-dic-2026): la noche con la regla, solo si es true para quien pide; apagada, la lectura
-  // es la de antes, con los mismos cuatro argumentos.
+  // es la de antes: nocheExplorar con la regla en false lee la entrada de la noche con los mismos cuatro argumentos de siempre.
   o: { sinCifras?: boolean; sello?: string | null; parte?: ParteNoche; regla?: boolean } = {},
   /** La lectura (el tier EXPLORAR-PASADA la reemplaza para probar el armado sin la base). */
-  leer: (pie: number, plazo: number, sello: string | null, parte: ParteNoche, regla?: boolean) => Promise<NocheExplorar> = (p, z, s, parte, regla) => (regla === true ? nocheExplorar(p, z, s, FUENTES, parte, true) : nocheExplorar(p, z, s, FUENTES, parte)),
+  leer: (pie: number, plazo: number, sello: string | null, parte: ParteNoche, regla?: boolean) => Promise<NocheExplorar> = (p, z, s, parte, regla = false) => nocheExplorar(p, z, s, FUENTES, parte, regla),
 ): Promise<RespuestaUniverso> {
   const q = { modalidad: "ltr" as const, pie, plazo, tasa: null };
   const parte = o.parte ?? "todo";
-  const noche = o.regla === true ? await leer(pie, plazo, o.sello ?? null, parte, true) : await leer(pie, plazo, o.sello ?? null, parte);
+  const noche = await leer(pie, plazo, o.sello ?? null, parte, o.regla === true);
   if (parte === "no") {
     // La segunda parte: solo los No conviene (sin cifras ni tramos sin cuenta), con el mismo sello. El universo va vacío.
     return {

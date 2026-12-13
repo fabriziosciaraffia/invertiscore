@@ -178,7 +178,7 @@ async function ExplorarAbierto({ consulta }: { consulta: string }) {
   // La regla sin persona (lugar 19): en «prueba» sigue apagada; solo «encendida» la muestra sin sesión.
   const reglaAbierta = await reglaEncendida(createServiceClient(), null);
   const [noche, tasa, compartido, invierteV2, asesoria] = await Promise.all([
-    (reglaAbierta ? nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO, null, undefined, "todo", true) : nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO)).catch(() => null),
+    nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO, null, undefined, "todo", reglaAbierta).catch(() => null),
     tasaDelMotor(),
     compartidoDe(sp, topeDelEnlaceEnUrl(sp), false),
     // Invierte con Franco, comprador (18-nov-2026): sin sesión, solo con el modo «todos». Por pedido, fuera de todo caché.
@@ -205,7 +205,7 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
   const [cuenta, noche, tasa, compartido, invierteV2, asesoria] = await Promise.all([
     cuentaPortal(admin, user),
     // Una sola noche, con su sello (portal-cache.ts › nocheExplorar): el universo y la capa juntos, la misma que bajará la API.
-    universoDeLaNoche(filtros) ? (regla ? nocheExplorar(filtros.pie, filtros.plazo, null, undefined, "todo", true) : nocheExplorar(filtros.pie, filtros.plazo)).catch(() => null) : Promise.resolve(null),
+    universoDeLaNoche(filtros) ? nocheExplorar(filtros.pie, filtros.plazo, null, undefined, "todo", regla).catch(() => null) : Promise.resolve(null),
     tasaDelMotor(),
     compartidoDe(sp, topeDelEnlaceEnUrl(sp), true),
     // Invierte con Franco, comprador (18-nov-2026): el interruptor de ESTA persona, por pedido y fuera de todo caché.

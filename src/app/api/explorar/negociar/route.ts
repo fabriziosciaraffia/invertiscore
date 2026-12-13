@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     }
   }
   try {
-    const noche = regla ? await nocheExplorar(pie, 30, sp.get("s"), undefined, "todo", true) : await nocheExplorar(pie, 30, sp.get("s"));
+    const noche = await nocheExplorar(pie, 30, sp.get("s"), undefined, "todo", regla);
     // La capa se leyó con el universo y falló dos veces: el navegador sigue sin ella (con este sello no hay otra).
     if (!noche.negociados) return NextResponse.json({ error: "capa" }, { status: 503, headers: { "Cache-Control": "no-store" } });
     return NextResponse.json({ pie, negociados: noche.negociados, sello: noche.sello }, { headers: { "Cache-Control": "private, max-age=300" } });

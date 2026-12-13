@@ -3,7 +3,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { captureApiError } from "@/lib/observabilidad";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { PIE_ABIERTO, PLAZO_ABIERTO, sinCifras } from "@/lib/explorar/abierto";
-import { respuestaUniverso, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
+import { conRegla, respuestaUniverso, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
 import { sinCifrasNegociados } from "@/lib/explorar/capa-negociar";
 import { respuestaDeLaNoche } from "@/lib/explorar/portal-cache";
 import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
@@ -36,7 +36,7 @@ export async function GET(request: Request) {
       // EL PEDIDO PARTIDO (26-nov-2026): sin `parte`, ✓ Comprar y − Ajustar; con `parte=no`, los No conviene. Cada uno, su entrada del CDN.
       // Sin sesión (lugar 19): la regla sin persona —en «prueba» sigue apagada; solo «encendida» la muestra a todos—.
       const regla = await reglaEncendida(createServiceClient(), null);
-      return NextResponse.json(await respuestaDeLaNoche(PIE_ABIERTO, PLAZO_ABIERTO, { sinCifras: true, sello: sp.get("s"), parte: parteDelPedido(sp), ...(regla ? { regla: true } : {}) }), { headers: { "Cache-Control": CACHE } });
+      return NextResponse.json(await respuestaDeLaNoche(PIE_ABIERTO, PLAZO_ABIERTO, { sinCifras: true, sello: sp.get("s"), parte: parteDelPedido(sp), ...conRegla(regla) }), { headers: { "Cache-Control": CACHE } });
     }
     const comuna = (sp.get("c") ?? "").trim();
     if (!COMUNAS_OK.has(comuna)) return NextResponse.json({ error: "comunas" }, { status: 400 });

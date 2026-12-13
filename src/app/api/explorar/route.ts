@@ -6,7 +6,7 @@ import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO, tasaElegidaDe } from "@/lib/deptos/estandar";
 import { PIES_EXPLORAR, PLAZOS_EXPLORAR } from "@/lib/explorar/explorar";
 import { universoDeLaNoche as esDeLaNoche } from "@/lib/explorar/portal";
-import { respuestaUniverso, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
+import { conRegla, respuestaUniverso, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
 import { clasesReglaDeLaNoche, respuestaDeLaNoche } from "@/lib/explorar/portal-cache";
 import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import { parteDelPedido } from "@/lib/explorar/url-noche";
@@ -52,7 +52,7 @@ export async function GET(request: Request) {
       // La misma forma que lo calculado (RespuestaUniverso): el universo va en `universo`, con su propia tabla de comunas.
       // La noche del sello de la página que pide (`s`), la misma que contó el primer pintado (portal-cache.ts › nocheExplorar).
       // EL PEDIDO PARTIDO (26-nov-2026): sin `parte`, ✓ Comprar y − Ajustar; con `parte=no`, los No conviene.
-      return NextResponse.json(await respuestaDeLaNoche(pie, plazo, { sello: sp.get("s"), parte: parteDelPedido(sp), ...(regla ? { regla: true } : {}) }), { headers: { "Cache-Control": "private, max-age=300" } });
+      return NextResponse.json(await respuestaDeLaNoche(pie, plazo, { sello: sp.get("s"), parte: parteDelPedido(sp), ...conRegla(regla) }), { headers: { "Cache-Control": "private, max-age=300" } });
     }
     const comunas = Array.from(new Set((sp.get("c") ?? "").split(",").map((x) => x.trim()).filter((c) => COMUNAS_OK.has(c))));
     if (comunas.length === 0 || comunas.length > MAX_COMUNAS_POR_PEDIDO) return NextResponse.json({ error: "comunas" }, { status: 400 });

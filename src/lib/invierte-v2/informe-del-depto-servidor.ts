@@ -45,7 +45,7 @@ export function cifrasConInforme(base: CifrasDepto, results: FullAnalysisResult)
 }
 
 /** La UF guardada (respaldo de un informe sin UF propia). */
-export async function ufGuardada(admin: SupabaseClient): Promise<number> {
+export async function ufDeLaConfig(admin: SupabaseClient): Promise<number> {
   const { data } = await admin.from("config").select("value").eq("key", "uf_value").maybeSingle();
   const uf = Number(data?.value);
   return Number.isFinite(uf) && uf > 0 ? uf : 0;
@@ -55,7 +55,7 @@ export async function ufGuardada(admin: SupabaseClient): Promise<number> {
 export async function fichasConInforme<T extends { cifras: CifrasDepto; capRatePct: number | null }>(admin: SupabaseClient, userId: string, fichas: Record<string, T>, avisoIds: readonly string[]): Promise<Record<string, InformeDelDepto>> {
   const ids = avisoIds.filter((id) => fichas[id]);
   if (!ids.length) return {};
-  const uf = await ufGuardada(admin);
+  const uf = await ufDeLaConfig(admin);
   const out: Record<string, InformeDelDepto> = {};
   await Promise.all(ids.map(async (id) => {
     const inf = await informeDelDepto(admin, userId, id, uf).catch(() => null);
