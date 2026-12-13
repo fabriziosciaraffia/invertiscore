@@ -169,7 +169,9 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
   // «Ver lista» (el camino del teclado y del lector de pantalla) lleva lo mismo que el mapa: las tres clases, sin las apagadas.
   if (!/noConviene=\{seVe\("no"\) \? ordenar\(visiblesNo, "precio", uf\) : \[\]\}/.test(cli) || !/pines=\{seVe\("comprar"\) \? visibles : \[\]\}/.test(cli)) F("5 · «Ver lista» no lleva los No conviene o no respeta los chips apagados");
   const lista = codigo("src/app/explorar/lista-portal.tsx");
-  if (!/const filas: PinMapa\[\] = \[\.\.\.pines, \.\.\.negociados, \.\.\.noConviene\];/.test(lista) || !/p\.veredicto === "BUSCAR OTRA" \? \(\s*<span className="ex-linea2"><span className="chip-v b"[^>]*>\{TARJETA_COPY\.noConviene\}/.test(lista)) F("5 · la lista no dibuja los No conviene con «No conviene a este precio»");
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): con la regla, el No conviene es el chip de la regla («No conviene», sin puntaje);
+  // apagada, el de siempre con «No conviene a este precio».
+  if (!/const filas: PinMapa\[\] = \[\.\.\.pines, \.\.\.negociados, \.\.\.noConviene\];/.test(lista) || !/p\.veredicto === "BUSCAR OTRA" \? \(\s*<span className="ex-linea2">\{regla \? <span data-explorar="no-conviene"><ChipRegla v="BUSCAR OTRA" \/><\/span> : <span className="chip-v b"[^>]*>\{TARJETA_COPY\.noConviene\}/.test(lista)) F("5 · la lista no dibuja los No conviene con «No conviene a este precio»");
   const css = leer("src/app/explorar/explorar.css");
   if (!/\.ex-contador-chips \{[^}]*flex-wrap: nowrap;[^}]*overflow-x: auto;/.test(css)) F("5 · en el teléfono los chips no van en una fila que se desliza");
 

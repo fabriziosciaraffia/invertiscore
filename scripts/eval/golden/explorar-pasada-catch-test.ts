@@ -277,8 +277,9 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     const deSello = cuerpo(codigo("src/lib/explorar/portal-cache.ts"), "const nocheDeSello = unstable_cache(");
     if (!/capaDe\(pie, plazo\) \? leerCapa\(\)\.catch\(leerCapa\)\.catch\(\(\) => null\) : Promise\.resolve\(null\),/.test(deSello)) F("3 · la noche lee los − Ajustar a 25 años, o una falla de la capa tumba la noche (sin el reintento)");
     // ⚠ ACTA 26-nov-2026 (entrega 2 › A, el pedido partido): la noche viaja en dos partes —sin `parte`, ✓ Comprar y − Ajustar; con `parte=no`, los No conviene—; la regla de esta línea no cambia, solo la forma de la llamada (lleva `parte`).
-    if (!/return NextResponse\.json\(await respuestaDeLaNoche\(pie, plazo, \{ sello: sp\.get\("s"\), parte: parteDelPedido\(sp\) \}\)/.test(codigo("src/app/api/explorar/route.ts"))) F("3 · /api/explorar no manda la capa en el pedido de la noche (o sin el sello del pedido)");
-    if (!/return NextResponse\.json\(await respuestaDeLaNoche\(PIE_ABIERTO, PLAZO_ABIERTO, \{ sinCifras: true, sello: sp\.get\("s"\), parte: parteDelPedido\(sp\) \}\)/.test(codigo("src/app/api/explorar/abierto/route.ts"))) F("3 · sin cuenta, el pedido de la noche no trae la capa sin cifras (o sin el sello del pedido)");
+    // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): la llamada suma la regla —`...conRegla(regla)`, el `regla` de nocheExplorar o las clases de la regla en una combinación calculada—; con la regla apagada el pedido es el de antes (lo fija REGLA-COMPRAR §11 y la foto 09). La regla de esta línea no cambia: solo la forma exacta de la llamada.
+    if (!/return NextResponse\.json\(await respuestaDeLaNoche\(pie, plazo, \{ sello: sp\.get\("s"\), parte: parteDelPedido\(sp\), \.\.\.conRegla\(regla\) \}\)/.test(codigo("src/app/api/explorar/route.ts"))) F("3 · /api/explorar no manda la capa en el pedido de la noche (o sin el sello del pedido)");
+    if (!/return NextResponse\.json\(await respuestaDeLaNoche\(PIE_ABIERTO, PLAZO_ABIERTO, \{ sinCifras: true, sello: sp\.get\("s"\), parte: parteDelPedido\(sp\), \.\.\.conRegla\(regla\) \}\)/.test(codigo("src/app/api/explorar/abierto/route.ts"))) F("3 · sin cuenta, el pedido de la noche no trae la capa sin cifras (o sin el sello del pedido)");
     if (/negociab|negociad/i.test(codigo("src/lib/explorar/convienen-guardado.ts"))) F("3 · el número guardado de «convienen» mira a los negociados");
     // El navegador: la capa sale del mismo pedido y un solo lugar decide qué se ve.
     const asegurar = cuerpo(cliente, "const asegurar = useCallback(");
@@ -661,7 +662,7 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     const asegN = cuerpo(cli9, "const asegurarNegociados = useCallback(");
     // ⚠ ACTA 26-nov-2026 (entrega 2 › A): el pedido de la noche pide su primera parte (`conParteBase`); el sello va igual.
     if (!/const selloRef = useRef\(inicial\.sello\);/.test(cli9) || !/await fetch\(conSello\(conParteBase\(base\), selloRef\.current\)/.test(aseg) || !/fetch\(conSello\([^;]*selloRef\.current\)/.test(asegN) || !/if \(d\.sello\) selloRef\.current = d\.sello;/.test(aseg)) F("9 · el navegador no manda el sello de la página en el pedido de la noche o de la capa");
-    if (!/nocheExplorar\(pie, 30, sp\.get\("s"\)\)/.test(codigo("src/app/api/explorar/negociar/route.ts")) || !/nocheExplorar\(PIE_ABIERTO, PLAZO_ABIERTO, new URL\(request\.url\)\.searchParams\.get\("s"\)\)/.test(codigo("src/app/api/explorar/abierto/negociar/route.ts"))) F("9 · la capa aparte no sale de la noche del sello del pedido");
+    if (!/nocheExplorar\(pie, 30, sp\.get\("s"\), undefined, "todo", regla\)/.test(codigo("src/app/api/explorar/negociar/route.ts")) || !/nocheExplorar\(PIE_ABIERTO, PLAZO_ABIERTO, new URL\(request\.url\)\.searchParams\.get\("s"\), undefined, "todo", regla\)/.test(codigo("src/app/api/explorar/abierto/negociar/route.ts"))) F("9 · la capa aparte no sale de la noche del sello del pedido");
     if (/universoDeLaNocheCacheado|negociablesCacheados/.test(archivosDe("src").map((f) => codigo(f)).join("\n"))) F("9 · alguien sigue leyendo el universo o la capa por fuera de la noche con sello");
   }
 

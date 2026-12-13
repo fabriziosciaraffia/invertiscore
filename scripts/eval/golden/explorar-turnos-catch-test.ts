@@ -183,7 +183,8 @@ export async function runExplorarTurnosTier(): Promise<{ hard: number }> {
     for (const ruta of ["src/app/api/explorar/route.ts", "src/app/api/explorar/negociar/route.ts"]) {
       const r = codigo(ruta);
       if (!/if \(esRecalculoEnEspera\(e\)\) return NextResponse\.json\(\{ error: e\.motivo \}, \{ status: 503, headers: \{ "Cache-Control": "no-store", "Retry-After": "3" \} \}\);/.test(r)
-        || !/const turnos = new TurnosRecalculo\(almacenDeConfig\(admin\)\);/.test(r) || !/turnos, quien: user\.id \}\)/.test(r)) F(`2 · ${ruta} no pasa por los turnos o no responde «ocupado»/«pausado» con 503`);
+        // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): la llamada suma la regla —`...conRegla(regla)`, el `regla` de nocheExplorar o las clases de la regla en una combinación calculada—; con la regla apagada el pedido es el de antes (lo fija REGLA-COMPRAR §11 y la foto 09). La regla de esta línea no cambia: solo la forma exacta de la llamada.
+        || !/const turnos = new TurnosRecalculo\(almacenDeConfig\(admin\)\);/.test(r) || !/turnos, quien: user\.id, \.\.\.\(clasesRegla \? \{ clasesRegla \} : \{\}\) \}\)/.test(r)) F(`2 · ${ruta} no pasa por los turnos o no responde «ocupado»/«pausado» con 503`);
     }
     // Los turnos en `config`: la escritura condicionada (cambia solo si sigue valiendo lo leído).
     const turnosSrc = codigo("src/lib/explorar/turnos-recalculo.ts");

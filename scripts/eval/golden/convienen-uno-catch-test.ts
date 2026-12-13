@@ -227,7 +227,8 @@ export async function runConvienenUnoTier(): Promise<{ hard: number }> {
   // sello) y la cuenta cifrasDeLaNoche (cifras-noche.ts): «convienen» es cuantosConvienen del universo de esa noche, y la del mapa
   // solo si los filtros son de la noche. La regla de una sola lectura sigue: UNA llamada, la primera del Promise.all.
   const cifrasSrc = codigo("src/lib/explorar/cifras-noche.ts");
-  if (!/const \[noche(?:, \w+)*\] = await Promise\.all\(\[\s*nocheExplorar\(PIE_ABIERTO, PLAZO_ABIERTO\)\.catch\(\(\) => null\),/.test(abierta)
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): la llamada suma la regla —`...conRegla(regla)`, el `regla` de nocheExplorar o las clases de la regla en una combinación calculada—; con la regla apagada el pedido es el de antes (lo fija REGLA-COMPRAR §11 y la foto 09). La regla de esta línea no cambia: solo la forma exacta de la llamada.
+  if (!/const \[noche(?:, \w+)*\] = await Promise\.all\(\[\s*nocheExplorar\(PIE_ABIERTO, PLAZO_ABIERTO, null, undefined, "todo", reglaAbierta\)\.catch\(\(\) => null\),/.test(abierta)
     || (abierta.match(/nocheExplorar\(/g) ?? []).length !== 1
     || !/const deLaNoche = !!noche && universoDeLaNoche\(filtros\);/.test(cifrasSrc) || !/convienen: noche \? cuantosConvienen\(noche\.universo\) : null,/.test(cifrasSrc)
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 3): antes fijaba la desestructuración sin `nNo`; ahora la página

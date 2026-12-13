@@ -56,6 +56,14 @@ idénticas (`/api/explorar/pines` todavía no está en master). La foto de las f
 sale idéntica. Las rutas con sesión no se fotografiaron (no hay cuenta de prueba en este camino): las cubre la propiedad 11, que exige
 el mismo pedido de antes con la regla apagada.
 
+## El QUICK y las guardas que leen la forma de las llamadas
+
+El primer QUICK completo sobre la rama con master salió con 21 fallas duras. Ninguna era un cambio de lo que se ve con la regla apagada: eran guardas que fijan la forma exacta de una llamada (`respuestaDeLaNoche(…, { …, parte: parteDelPedido(sp) })`, `nocheExplorar(pie, 30, sp.get("s"))`, `{ conCapa, turnos, quien: user.id }`) y la tanda les sumó la regla.
+
+- **Código:** las llamadas a la noche pasaron de `regla ? nocheExplorar(…, true) : nocheExplorar(…)` a una sola llamada con `regla` como argumento, y las respuestas usan `...conRegla(regla)` (que no agrega nada apagada). Mismo pedido y misma clave de caché que antes con la regla apagada: `argRegla` sigue decidiendo la clave.
+- **Guardas reescritas (18), cada una con su acta del 13-dic-2026 y verificada en rojo rompiendo lo que vigila, no la forma:** EXPLORAR §10 (dos), EXPLORAR-PORTAL §7, PUERTA-E §2, CONVIENEN-UNO §3, EXPLORAR-NEGOCIAR §1 (la ventana del chip llega a la franja de siempre pasando por la de la regla), FRANCO-CELULAR §10, COMPARAR-MAPA §5, PRECIO-BAJO-BORDES §d, EXPLORAR-PASADA §3 y §9, EXPLORAR-PASADA-0411 §1 (dos), EXPLORAR-TURNOS §2 (dos rutas), EXPLORAR-TODOS §5, PUERTA-B-DASHBOARD §2. Las mutaciones: sacar el sello, prender las cifras sin cuenta, calcular sin turnos o sin capa, ignorar el sello en la caché, quitar los grises de Franco, la frase apagada, las ventas de los guardados, «No conviene a este precio» y los guardados de la casa. Las 18 dan rojo.
+- **CONFIG-PUBLICA §6:** no era de la tanda. La rama trae `ufGuardada(admin)` de Invierte con Franco (115d9dd1, lee `config`) y master trajo otra `ufGuardada(f, …)` pura en el lector abierto; el censo, que va por nombre, tomó la segunda por la primera. La de Invierte (un solo llamador, en su archivo) pasó a llamarse `ufDeLaConfig`; el censo la encuentra y da rojo si recibe un cliente de sesión.
+
 ## Revisión visual
 
 `/dev/regla-comprar?caso=…` (404 en producción; visible en dev y en el preview), con datos armados y sin leer la base:

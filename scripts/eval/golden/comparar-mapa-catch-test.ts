@@ -190,7 +190,9 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
   {
     const v = sinComentarios(leer("src/app/explorar/comparar-mapa-vista.tsx"));
     if (!/<ImagenDepto avisoId=\{c\.avisoId\} tipo=\{tipos\[c\.avisoId\]\} clase="ex-cmp-img"/.test(v)) F("5 · la foto no es la de la calle (ImagenDepto, con su rótulo)");
-    if (!/const frase = quienGana\(cols\);/.test(v) || !/<p className="ex-cmp-frase" data-explorar="comparar-frase">/.test(v)) F("5 · la vista no dice quién gana arriba");
+    // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): con la regla, la frase la arma quienGanaConRegla (nivel y lo que se pone al mes);
+    // apagada, la de siempre. La frase sigue arriba.
+    if (!/const frase = regla \? quienGanaConRegla\(cols\) : quienGana\(cols\);/.test(v) || !/<p className="ex-cmp-frase" data-explorar="comparar-frase">/.test(v)) F("5 · la vista no dice quién gana arriba");
     if (!/\{K\.condiciones\(pie, plazo\)\} \{K\.nota\}/.test(v) || K.nota !== "Esto es lo que se ve en el mapa. El estado, los riesgos y a qué precio ofertar están en el informe de cada depto.") F("5 · la nota de lo que no se ve en el mapa");
     if (!/\{str && <p className="ex-cmp-nota" data-explorar="comparar-nota-str">\{K\.notaStr\}<\/p>\}/.test(v) || K.notaStr !== "El ingreso se estima por zona; la medición fina está en el informe de cada depto.") F("5 · en renta corta no va la línea del ingreso por zona");
     if (!/data-mejor=\{azulRinde === i \? "1" : undefined\}/.test(v) || !/data-mejor=\{azulFlujo === i \? "1" : undefined\}/.test(v) || !/data-mejor=\{azulPrecio === i \? "1" : undefined\}/.test(v)) F("5 · la mejor cifra de cada fila no va en azul");

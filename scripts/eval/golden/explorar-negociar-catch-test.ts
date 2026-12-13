@@ -214,8 +214,11 @@ export async function runExplorarNegociarTier(): Promise<{ hard: number }> {
         // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 7): en la tarjeta del pin el chip (`sinCuenta ? null : p.score`) va
         // seguido de la franja que abre con TARJETA_COPY.publicado; se acepta ese caso solo en tarjeta-pin.tsx y solo si la franja es
         // lo que sigue al chip en el código (el render lo mide arriba).
-        const sigue = codigo(p).slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 900);
-        const franja = p === "src/app/explorar/tarjeta-pin.tsx" && m[1] === "sinCuenta ? null : p.score" && /^\s*\)\}\s*<\/span>\s*<div className="ex-franja" data-explorar="franja"[^>]*>\s*<div className="ex-cifra"><span>\{TARJETA_COPY\.publicado\}<\/span>/.test(sigue);
+        // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): entre el chip y la franja de siempre van el titular de la regla y la franja de la
+        // regla (`{regla ? (…) : (`), que no lleva puntaje; con la regla apagada lo que sigue al chip es la franja de siempre, que abre con
+        // TARJETA_COPY.publicado. La ventana crece para alcanzar esa franja.
+        const sigue = codigo(p).slice((m.index ?? 0) + m[0].length, (m.index ?? 0) + m[0].length + 4000);
+        const franja = p === "src/app/explorar/tarjeta-pin.tsx" && m[1] === "sinCuenta ? null : p.score" && /^\s*\)\}\s*<\/span>\s*\{tit && <p className="ex-regla-titular"[^\n]*\n\s*\{regla \? \(\s*<div className="ex-franja" data-explorar="franja" data-regla="1"[^]*?\) : \(\s*<div className="ex-franja" data-explorar="franja"[^>]*>\s*<div className="ex-cifra"><span>\{TARJETA_COPY\.publicado\}<\/span>/.test(sigue);
         const ok = franja || ((m[1] === "p.score" || m[1] === "enTarjeta.score ?? null") && /\{AL_PRECIO_PUBLICADO\}/.test(linea)) || (/neg\.s|negociado\.score/.test(m[1]) && /\{siConsigues\.antes\}|\{NEGOCIAR_COPY\.consigues\}/.test(linea));
         if (!ok) F(`1 · ${p}: un chip con número («puntaje={${m[1]}}») sin «al precio publicado» ni «Si consigues» al lado`);
       }

@@ -102,7 +102,8 @@ export function runPrecioBajoBordes(F: (m: string) => void): void {
 
   // d · los guardados.
   const gs = fuente("src/lib/explorar/guardados-servidor.ts");
-  if (!gs.includes("${COLS.f}, arriendo, venta`") || !gs.includes("venta: (e.venta ?? null) as VentaRadio | null")) F("d · la lectura de los guardados no trae las ventas del radio");
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): con la regla, la lectura suma el nivel y la rebaja; apagada, la de siempre.
+  if (!gs.includes("${COLS.f}, arriendo, venta${regla ? \", nivel_activo, rebaja_comprar_pct\" : \"\"}`") || !gs.includes("venta: (e.venta ?? null) as VentaRadio | null")) F("d · la lectura de los guardados no trae las ventas del radio");
   const gc = fuente("src/app/dashboard/guardados-casa.tsx");
   if (!gc.includes("d.activo && !d.porRevisar ? <EnlaceCarga href={hrefEnMapa(d.avisoId)}")) F("d · un guardado con el precio por revisar ofrece «Ver en el mapa», donde ya no está");
 }

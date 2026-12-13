@@ -329,7 +329,8 @@ export async function runExplorarTier(): Promise<{ hard: number }> {
   // ⚠ ACTA (03-nov-2026, «una sola caché, con una sola edad») · la noche se lee con nocheExplorar (el universo y la capa juntos, por
   // sello); la regla es la misma: solo si la combinación es de la noche, y nada calculado en el SSR.
   const pagX = codigo("src/app/explorar/page.tsx");
-  if (!/universoDeLaNoche\(filtros\) \? nocheExplorar\(filtros\.pie, filtros\.plazo\)\.catch\(\(\) => null\) : Promise\.resolve\(null\)/.test(pagX) || /universoCalculado|pinesCalculados/.test(pagX)) F("10 · la página calcula una combinación nueva en el SSR (tardaría segundos antes del primer byte)");
+  // ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 3): la llamada suma la regla —`...conRegla(regla)`, el `regla` de nocheExplorar o las clases de la regla en una combinación calculada—; con la regla apagada el pedido es el de antes (lo fija REGLA-COMPRAR §11 y la foto 09). La regla de esta línea no cambia: solo la forma exacta de la llamada.
+  if (!/universoDeLaNoche\(filtros\) \? nocheExplorar\(filtros\.pie, filtros\.plazo, null, undefined, "todo", regla\)\.catch\(\(\) => null\) : Promise\.resolve\(null\)/.test(pagX) || /universoCalculado|pinesCalculados/.test(pagX)) F("10 · la página calcula una combinación nueva en el SSR (tardaría segundos antes del primer byte)");
   if (!/if \(!universoDeLaNoche\(inicial\.filtros\)\) void asegurar\(inicial\.filtros\);/.test(cli)) F("10 · con una combinación nueva el navegador no pide los pines enseguida");
   // ⚠ ACTA (30-oct-2026, goal «la tasa editable en Filtros») · con una tasa elegida dice «Calculando con tu tasa…»; sin ella, como siempre.
   // ⚠ ACTA (04-nov-2026, la pasada de Fabrizio por /explorar, tier EXPLORAR-PASADA-0411) · el avance por comunas va en el pop-up del recálculo («Franco está recalculando con tu tasa de 5 %» y
@@ -361,7 +362,7 @@ export async function runExplorarTier(): Promise<{ hard: number }> {
   // cuando terminó el guardado de la anterior, y el turno no se suelta con escrituras todavía en vuelo. Y el navegador pide DE A
   // UNA comuna (eran 2), por la cola de cola-recalculo.ts.
   if (!/if \(nuevos\.length\) await guardarCombos\(admin, clave, nuevos, \{ notar, seguir: turnos \? \(\) => !turnos\.abierto\(\) : undefined \}\);/.test(portalSrv) || /deps\.diferir/.test(portalSrv)
-    || !/universoYCapaCalculados\(admin, \{ \.\.\.q, comunas \}, new Date\(\), cuenta, \{ conCapa, turnos, quien: user\.id \}\)/.test(codigo("src/app/api/explorar/route.ts")))
+    || !/universoYCapaCalculados\(admin, \{ \.\.\.q, comunas \}, new Date\(\), cuenta, \{ conCapa, turnos, quien: user\.id, \.\.\.\(clasesRegla \? \{ clasesRegla \} : \{\}\) \}\)/.test(codigo("src/app/api/explorar/route.ts")))
     F("10 · lo calculado no se guarda dentro del turno (o la ruta no pasa los turnos)");
   const cliX = codigo("src/app/explorar/explorar-cliente.tsx");
   if ((cliX.match(/await recalcularEnCola</g) ?? []).length !== 2 || /COMUNAS_A_LA_VEZ|trabajador/.test(cliX)) F("10 · el navegador pide más de una comuna a la vez (o no por la cola)");
