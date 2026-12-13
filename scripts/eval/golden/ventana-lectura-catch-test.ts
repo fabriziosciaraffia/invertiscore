@@ -2,8 +2,9 @@
 // Tier VENTANA-LECTURA (12-dic-2026, 0 tokens) — la ventana de los avisos se protege sola si la lectura se cae.
 //
 // Decisión de Fabrizio (12-dic-2026): «un aviso por correo es lo mismo que nada». Con más de 48 horas sin leer, la ventana de
-// 7 días se ancla en la última lectura (se ve lo del día en que se leyó, con la línea «Avisos actualizados al …»), con tope de
-// 21 días hacia atrás; cuando la lectura vuelve, la ventana vuelve sola a 7 días y la línea desaparece (ventana-lectura.ts).
+// 7 días se ancla en la última lectura (se ve lo del día en que se leyó), con tope de 21 días hacia atrás; cuando la lectura
+// vuelve, la ventana vuelve sola a 7 días (ventana-lectura.ts). La línea «Avisos actualizados al …» NO va a la vista del público
+// (13-dic-2026, decisión de Fabrizio): se ve solo en /admin/operacion, con los días que lleva alargada la ventana.
 //
 //   §1 la ida: 4 días sin leer → anclada en la última lectura, con la línea.
 //   §2 el borde: 47 horas sin leer → la ventana de siempre, sin línea.
@@ -12,13 +13,19 @@
 //   §4 el tope: 20 días sin leer → 21 días hacia atrás, enTope; y la fecha del tope es la última lectura + 14 días.
 //   §5 el cableado: las seis lecturas (mapa, /deptos, asesoría, «casa», compartir y el perfil de Invierte) piden la ventana
 //      vigente; ninguna calcula los 7 días por su cuenta. La evaluación nocturna NO se toca (sigue con su ventana fija).
-//   §6 la línea: el mapa la recibe del servidor y la dibuja también con el contador plegado; /deptos la dibuja arriba.
+//   §6 la línea, solo por dentro (13-dic-2026): ninguna pantalla pública ni de usuario la arma ni la dibuja (ningún archivo de
+//      src/ fuera de /admin nombra lineaDeLectura, diasAlargada ni el texto, y el servidor ya no ofrece lineaVigente); /admin/
+//      operacion la arma de la ventana vigente y la dibuja con la fecha y los días alargada; diasAlargada cuenta bien.
 //
 // ACTA DE MUTACIONES (12-dic-2026): ver el final del reporte de la rama claude/lectura-avisos; cada una dejó el tier en ROJO.
+// ACTA §6 (13-dic-2026, rama claude/sin-linea-avisos), cada una en ROJO: (a) volver a dibujar la línea en el contador del mapa;
+// (b) volver a dibujarla en /deptos; (c) devolver lineaVigente al servidor; (d) sacar el bloque de /admin/operacion; (e) armar
+// la línea en /admin con otra cosa que la ventana vigente; (f) diasAlargada sin el redondeo hacia arriba; (g) el texto suelto
+// en una pantalla pública sin la función.
 // Solo:  node --env-file=.env.local --import tsx scripts/eval/golden/ventana-lectura-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
 import * as V from "../../../src/lib/avisos/ventana-lectura";
 import { ventanaVigente } from "../../../src/lib/avisos/ventana-lectura-servidor";
 
@@ -127,26 +134,51 @@ export async function runVentanaLecturaTier(): Promise<{ hard: number }> {
     const noche = sinComentarios(leer("src/app/api/cron/evaluar-avisos/route.ts"));
     if (/ventana-lectura/.test(noche)) F("§5 la evaluación nocturna usa la ventana alargada: no se toca");
   }
-  // §6 la línea
+  // §6 la línea, solo por dentro
   {
-    const pag = sinComentarios(leer("src/app/explorar/page.tsx"));
-    if ((pag.match(/const lecturaEnCamino = lineaVigente\(\);/g) ?? []).length !== 2 || (pag.match(/const lectura = await lecturaEnCamino;/g) ?? []).length !== 2) F("§6 /explorar no calcula la línea en sus dos caminos (con y sin cuenta)");
-    if ((pag.match(/ lectura=\{lectura\}/g) ?? []).length !== 2) F("§6 /explorar no le pasa la línea al mapa en los dos caminos");
-    const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
-    if (!/lectura = null \}: \{/.test(cli) || !/<Contador conteo=\{conteo\}[^\n]* lectura=\{lectura\} \/>/.test(cli)) F("§6 el mapa no le pasa la línea al contador");
-    const cont = sinComentarios(leer("src/app/explorar/contador.tsx"));
-    const iLinea = cont.indexOf('{lectura && <p className="ex-lectura-avisos"');
-    const iPlegada = cont.indexOf("{!plegada && (");
-    if (iLinea < 0) F("§6 el contador no dibuja la línea");
-    else if (iPlegada < 0 || iLinea > iPlegada) F("§6 la línea quedó dentro de lo que se esconde al plegar el contador");
-    const dep = sinComentarios(leer("src/app/deptos/page.tsx"));
-    if (!/const lecturaEnCamino = lineaVigente\(\);\n\s*const portada = await portadaDeptos\([^\n]*\n\s*const lectura = await lecturaEnCamino;/.test(dep) || !/\{lectura && <p [^>]*data-deptos="lectura">\{lectura\}<\/p>\}/.test(dep)) F("§6 /deptos no dibuja la línea");
+    // Lo público y de usuario: todo src/ menos /admin, las rutas de /api/admin y el propio módulo de la regla.
+    const archivos: string[] = [];
+    const recorrer = (d: string) => {
+      for (const e of readdirSync(join(RAIZ, d))) {
+        const r = `${d}/${e}`;
+        if (statSync(join(RAIZ, r)).isDirectory()) recorrer(r);
+        else if (/\.(tsx?|css)$/.test(e)) archivos.push(r);
+      }
+    };
+    recorrer("src");
+    const publicos = archivos.filter((f) => !f.startsWith("src/app/admin/") && !f.startsWith("src/app/api/admin/") && f !== "src/lib/avisos/ventana-lectura.ts");
+    if (publicos.length < 200) F(`§6 el recorrido de src/ encontró solo ${publicos.length} archivos (¿se movió la raíz?)`);
+    for (const f of publicos) {
+      const t = sinComentarios(leer(f));
+      if (/\b(lineaDeLectura|diasAlargada|lineaVigente)\b/.test(t)) F(`§6 ${relative(RAIZ, join(RAIZ, f))} arma la línea de la lectura fuera de /admin`);
+      if (/Avisos actualizados al/.test(t)) F(`§6 ${f} escribe «Avisos actualizados al» fuera de /admin`);
+      if (/ex-lectura-avisos|data-deptos="lectura"|data-explorar="contador-lectura"/.test(t)) F(`§6 ${f} conserva la marca de la línea pública`);
+    }
+    const srv = sinComentarios(leer("src/lib/avisos/ventana-lectura-servidor.ts"));
+    if (/export async function lineaVigente/.test(srv)) F("§6 el servidor sigue ofreciendo lineaVigente a las páginas");
+    // /admin/operacion la arma de la ventana vigente y la dibuja con la fecha y los días.
+    const adm = sinComentarios(leer("src/app/admin/operacion/page.tsx"));
+    if (!/ventanaVigente\(sb\)\.catch\(/.test(adm)) F("§6 /admin/operacion no lee la ventana vigente");
+    if (!/const lineaLectura = ventanaLectura \? lineaDeLectura\(ventanaLectura\) : null;/.test(adm)) F("§6 /admin/operacion no arma la línea de la ventana vigente");
+    if (!/const diasVentanaAlargada = ventanaLectura \? diasAlargada\(ventanaLectura\) : 0;/.test(adm)) F("§6 /admin/operacion no cuenta los días alargada");
+    if (!/\{lineaLectura && ventanaLectura && \(\n\s*<div [^\n]*data-admin="lectura-avisos">/.test(adm)) F("§6 /admin/operacion no dibuja el bloque de la lectura");
+    if (!/data-admin="lectura-avisos-linea">\{lineaLectura\}<\/b>/.test(adm)) F("§6 /admin/operacion no dibuja la línea");
+    if (!/data-admin="lectura-avisos-dias">\{fmtNumber\(diasVentanaAlargada\)\}/.test(adm)) F("§6 /admin/operacion no dibuja los días alargada");
+    if (!/label: "Lectura de avisos",\n\s*value: !ventanaLectura\?\.ultimaLectura[\s\S]{0,400}ventana alargada \$\{fmtNumber\(diasVentanaAlargada\)\}/.test(adm)) F("§6 la pastilla «Lectura de avisos» no dice la fecha y los días alargada");
+    // diasAlargada: los días desde las 48 horas sin leer, hacia arriba; 0 sin alargar.
+    const d = (h: number) => V.diasAlargada(V.ventanaDeLectura(ultima, new Date(ultima.getTime() + h * H)), new Date(ultima.getTime() + h * H));
+    if (d(47) !== 0) F(`§6 con 47 horas sin leer diasAlargada da ${d(47)}`);
+    if (d(49) !== 1) F(`§6 con 49 horas sin leer diasAlargada da ${d(49)}`);
+    if (d(72) !== 1) F(`§6 con 72 horas sin leer diasAlargada da ${d(72)}`);
+    if (d(73) !== 2) F(`§6 con 73 horas sin leer diasAlargada da ${d(73)}`);
+    const hoy = new Date("2026-12-12T20:00:00Z");
+    if (V.diasAlargada(V.ventanaDeLectura(ultima, hoy), hoy) !== 3) F("§6 el 12-dic con la última lectura del 08-dic no da 3 días alargada");
   }
 
   if (fallas.length) {
     console.log(`  ✗ VENTANA-LECTURA · ${fallas.length} falla(s):`);
     for (const f of fallas) console.log(`    · ${f}`);
-  } else console.log("  ✓ VENTANA-LECTURA · la ida, el borde, la vuelta, el tope, el cableado y la línea");
+  } else console.log("  ✓ VENTANA-LECTURA · la ida, el borde, la vuelta, el tope, el cableado y la línea solo en /admin");
   return { hard: fallas.length };
 }
 

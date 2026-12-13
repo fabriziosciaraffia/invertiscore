@@ -2,7 +2,7 @@
 // más reciente de los usados en venta activos —lo que escribe la lectura de cada noche—: ~35 ms, recordado 5 minutos por
 // instancia. Si no se puede leer, la ventana es la de siempre (7 días): la protección nunca rompe una página.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { desdeParaConsulta, fechaDeLectura, lineaDeLectura, ventanaDeLectura, type VentanaLectura } from "./ventana-lectura";
+import { desdeParaConsulta, fechaDeLectura, ventanaDeLectura, type VentanaLectura } from "./ventana-lectura";
 
 const MEMORIA_MS = 5 * 60_000;
 let memoria: { en: number; ultima: Date | null } | null = null;
@@ -29,14 +29,4 @@ export async function ventanaVigente(admin: SupabaseClient, ahora: Date = new Da
 /** El `desde` vigente, como lo comparan las RPC. */
 export async function desdeVigente(admin: SupabaseClient, ahora: Date = new Date()): Promise<string> {
   return desdeParaConsulta(await ventanaVigente(admin, ahora));
-}
-
-/** La línea visible de la ventana vigente, o null. Nunca lanza: sin poder leer, no hay línea. */
-export async function lineaVigente(ahora: Date = new Date()): Promise<string | null> {
-  try {
-    const { createServiceClient } = await import("@/lib/supabase/service");
-    return lineaDeLectura(await ventanaVigente(createServiceClient(), ahora));
-  } catch {
-    return null;
-  }
 }

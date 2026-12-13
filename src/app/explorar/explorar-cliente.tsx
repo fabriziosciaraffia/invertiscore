@@ -242,7 +242,7 @@ const agregarCapa = (cs: Record<string, CapaCalculada>, clave: string, comuna: s
 
 // El mapa quieto del primer pintado (el LCP) NO va acá: es una capa de la página (page.tsx), una sola imagen y antes del header
 // en el HTML. El cliente avisa cuándo el mapa real dibujó sus teselas (`data-mapa`) y la capa se desvanece (explorar.css).
-export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false, lectura = null }: {
+export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false }: {
   inicial: InicialPortal;
   abrir?: string | null;
   autoAnalizar?: string | null;
@@ -265,8 +265,6 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   plazoPerfil?: number | null;
   /** Tiene Mi perfil de inversión (asesoría e2): la barra del mapa lo enlaza. */
   perfilInversion?: boolean;
-  /** «Avisos actualizados al 8 de diciembre.» cuando la lectura lleva más de 48 horas sin escribir (12-dic-2026, ventana-lectura.ts); null si no. */
-  lectura?: string | null;
 }) {
   const router = useRouter();
   const posthog = usePostHog();
@@ -1363,7 +1361,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           {vista === "mapa" && !filtroAsesoria && !burbujaAsesoria && !hojaAsesoria && (
             // CON LA TARJETA DE UN DEPTO ABIERTA, EN EL TELÉFONO (26-nov-2026): el contador se pliega solo, sin tocar lo que eligió la persona;
             // al cerrarla vuelve como estaba. «Ver lista» no va mientras la tarjeta está abierta (abajo).
-            <Contador conteo={conteo} ocultar={filtros.ocultar} calculando={progreso == null && conteo == null ? enCalculo : null} alAlternar={alternarClase} plegarPorTarjeta={!!tarjeta && esTelefono} lectura={lectura} />
+            <Contador conteo={conteo} ocultar={filtros.ocultar} calculando={progreso == null && conteo == null ? enCalculo : null} alAlternar={alternarClase} plegarPorTarjeta={!!tarjeta && esTelefono} />
           )}
           {asesoria.habilitada && vista === "mapa" && (
             <Asesoria

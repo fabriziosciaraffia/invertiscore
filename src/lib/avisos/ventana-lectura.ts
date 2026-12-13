@@ -8,7 +8,8 @@
 // La regla:
 //   · Con la última lectura de hace 48 horas o menos, la ventana es la de siempre: 7 días hacia atrás desde ahora.
 //   · Con más de 48 horas sin leer, la ventana se ancla en la ÚLTIMA LECTURA: 7 días hacia atrás desde ella. Se ve lo
-//     mismo que se veía el día de la última lectura, y la página dice «Avisos actualizados al <fecha>».
+//     mismo que se veía el día de la última lectura. La línea «Avisos actualizados al <fecha>» se ve SOLO en
+//     /admin/operacion, con los días que lleva alargada (13-dic-2026, decisión de Fabrizio: no va a la vista del público).
 //   · Con un tope: la ventana nunca pasa de TOPE_VENTANA_DIAS hacia atrás desde ahora. Al llegar ahí deja de alargarse,
 //     los avisos leídos antes del tope salen y, como la lectura los trae todos juntos, la página queda sin avisos. Dos
 //     semanas sin leer es más de lo que dura publicado un usado barato: mostrarlos sería mostrar vendidos.
@@ -49,6 +50,12 @@ export function ventanaDeLectura(ultimaLectura: Date | null, ahora: Date = new D
   return { desde: new Date(Math.max(anclada, tope)), ultimaLectura, alargada: true, enTope: anclada < tope };
 }
 
+/** Cuántos días lleva alargada la ventana (desde las 48 horas sin leer), redondeado hacia arriba; 0 si no lo está. */
+export function diasAlargada(v: Pick<VentanaLectura, "alargada" | "ultimaLectura">, ahora: Date = new Date()): number {
+  if (!v.alargada || !v.ultimaLectura) return 0;
+  return Math.max(1, Math.ceil((ahora.getTime() - v.ultimaLectura.getTime() - HORAS_SIN_LEER_PARA_ALARGAR * 3600e3) / DIA_MS));
+}
+
 /** Cuándo la ventana llega al tope si la lectura no vuelve: la última lectura + 14 días. null sin última lectura. */
 export function topeDeLaVentana(ultimaLectura: Date | null): Date | null {
   if (!ultimaLectura) return null;
@@ -70,7 +77,7 @@ export function fechaDeLectura(raw: string | null | undefined): Date | null {
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
-/** La línea visible, o null si la ventana es la de siempre. La fecha, en la hora de Chile. */
+/** La línea de /admin/operacion (nunca de una pantalla pública), o null si la ventana es la de siempre. La fecha, en la hora de Chile. */
 export function lineaDeLectura(v: Pick<VentanaLectura, "alargada" | "ultimaLectura">): string | null {
   if (!v.alargada || !v.ultimaLectura) return null;
   const partes = new Intl.DateTimeFormat("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "numeric" }).formatToParts(v.ultimaLectura);

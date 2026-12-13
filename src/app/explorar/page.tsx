@@ -1,6 +1,5 @@
 /// <reference types="react-dom/canary" />
 import { plazoDelPerfil } from "@/lib/explorar/flujo-plazo-servidor";
-import { lineaVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import { tienePerfilInversion } from "@/lib/asesoria/mi-perfil-servidor";
 import { Suspense } from "react";
 import { preload } from "react-dom";
@@ -174,7 +173,6 @@ async function ExplorarAbierto({ consulta }: { consulta: string }) {
   // UNA SOLA LECTURA DE LA NOCHE (02-nov-2026; con la capa y un sello desde el 03-nov, portal-cache.ts › nocheExplorar): el mapa
   // abierto, la bienvenida y la barra cuentan la misma noche (pie 20 % y 30 años), y el sello baja al navegador para que la API
   // le traiga esa misma.
-  const lecturaEnCamino = lineaVigente();
   const [noche, tasa, compartido, invierteV2, asesoria] = await Promise.all([
     nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO).catch(() => null),
     tasaDelMotor(),
@@ -184,13 +182,12 @@ async function ExplorarAbierto({ consulta }: { consulta: string }) {
     // La asesoría en el mapa (27-nov-2026): el interruptor de ESTE dispositivo, por pedido y fuera de todo caché.
     accesoAsesoriaDe({ dispositivoHash: huellaDeCabeceras(headers()).dispositivo, userId: null }),
   ]);
-  const lectura = await lecturaEnCamino;
   // La bienvenida dice el número de todo el sitio, aunque la URL traiga filtros; el del mapa es el filtrado. Y, aparte, cuántos
   // más llegan negociando (03-nov-2026), en la vista global: nunca sumados a los que convienen. La barra del primer pintado:
   // los − Ajustar con los filtros de la URL; 0 si la capa no se ve con ellos.
   const { n, convienen, negociadosGlobal, nAjustar, nNo } = cifrasDeLaNoche(noche, filtros);
   if (filtros.modalidad === "ltr") precargarNoche(filtros, true, noche?.sello);
-  return <ExplorarCliente inicial={{ filtros, orden, n, cuenta: null, tasa, convienen, negociadosGlobal, nAjustar, nNo, sello: noche?.sello ?? null }} abrir={compartido?.avisoId ?? sp.get("a")} compartido={compartido} origen={origenDeLlegada(sp.get("desde"))} invierteV2={invierteV2} asesoria={asesoria} lectura={lectura} />;
+  return <ExplorarCliente inicial={{ filtros, orden, n, cuenta: null, tasa, convienen, negociadosGlobal, nAjustar, nNo, sello: noche?.sello ?? null }} abrir={compartido?.avisoId ?? sp.get("a")} compartido={compartido} origen={origenDeLlegada(sp.get("desde"))} invierteV2={invierteV2} asesoria={asesoria} />;
 }
 
 /** La cuenta y el número: lo que el esqueleto no espera. */
@@ -199,7 +196,6 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
   // LA VISTA GLOBAL SIN FILTROS DEL PERFIL: lo que diga la URL, y si no dice nada, la de anoche.
   const { filtros, orden } = portalDeUrl(sp);
   const admin = createServiceClient();
-  const lecturaEnCamino = lineaVigente();
   const [cuenta, noche, tasa, compartido, invierteV2, asesoria] = await Promise.all([
     cuentaPortal(admin, user),
     // Una sola noche, con su sello (portal-cache.ts › nocheExplorar): el universo y la capa juntos, la misma que bajará la API.
@@ -211,7 +207,6 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
     // La asesoría (27-nov-2026): con cuenta solo termina la que se empezó sin ella (el perfil) o la de una cuenta de prueba.
     accesoAsesoriaDe({ dispositivoHash: huellaDeCabeceras(headers()).dispositivo, userId: user.id }),
   ]);
-  const lectura = await lecturaEnCamino;
   // La barra del primer pintado (03-nov-2026): los − Ajustar con estos filtros; 0 si la capa no se ve con ellos.
   const { n, nAjustar, nNo } = cifrasDeLaNoche(noche, filtros);
   if (universoDeLaNoche(filtros)) precargarNoche(filtros, false, noche?.sello);
@@ -239,7 +234,6 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
       asesoria={asesoria}
       plazoPerfil={plazoPerfil}
       perfilInversion={perfilInversion}
-      lectura={lectura}
     />
   );
 }

@@ -23,6 +23,8 @@ import { COMUNAS_ROSTER } from "@/lib/data/comunas-roster";
 import { DIAS_ATRASO_PASE, estadoPase, leerCheckpointBackfill } from "@/lib/admin-backfill-toctoc";
 import { leerLecturasFicha, pastillaFichas } from "@/lib/admin-fichas";
 import { pagosSinAcreditar } from "@/lib/pagos/sin-acreditar";
+import { ventanaVigente } from "@/lib/avisos/ventana-lectura-servidor";
+import { diasAlargada, lineaDeLectura, type VentanaLectura } from "@/lib/avisos/ventana-lectura";
 import { AdminActions } from "../admin-actions";
 import { RetryButton } from "../retry-button";
 import { TestToggle } from "../test-toggle";
@@ -108,6 +110,7 @@ export default async function AdminOperacionPage({
     checkpointBackfill,
     lecturasFicha,
     sinAcreditar,
+    ventanaLectura,
   ] = await Promise.all([
     sb.from("analisis").select("*", { count: "exact", head: true }),
     sb.from("scraped_properties").select("*", { count: "exact", head: true }).eq("is_active", true),
@@ -137,6 +140,8 @@ export default async function AdminOperacionPage({
     leerLecturasFicha(sb),
     // Los pagos sin acreditar (04-nov-2026): pagados en Flow y sin su lote. null = no se pudo leer (se dice).
     pagosSinAcreditar(sb, DIAS_SIN_ACREDITAR).catch(() => null),
+    // La ventana de los avisos (12-dic-2026, ventana-lectura.ts): la misma que usan el mapa y /deptos. null = no se pudo leer.
+    ventanaVigente(sb).catch((): VentanaLectura | null => null),
   ]);
   const sinAcreditarVista = sinAcreditar == null ? null : includeTest ? sinAcreditar : sinAcreditar.filter((p) => !testUserIds.includes(p.user_id ?? ""));
 
@@ -156,6 +161,12 @@ export default async function AdminOperacionPage({
   const diasSinActualizar = diasDesde(marketUpdatedAt);
 
   const lastScrapedAt = propsLastScraped.data?.scraped_at as string | undefined;
+
+  // ─── LECTURA DE AVISOS (13-dic-2026) ───
+  // La línea «Avisos actualizados al …» salió de las pantallas públicas (decisión de Fabrizio): vive solo acá, con la fecha
+  // de la última lectura y los días que lleva alargada la ventana. El mecanismo no cambió (ventana-lectura.ts).
+  const lineaLectura = ventanaLectura ? lineaDeLectura(ventanaLectura) : null;
+  const diasVentanaAlargada = ventanaLectura ? diasAlargada(ventanaLectura) : 0;
 
   // ─── ERRORES (Sentry) ───
   // "0 errores" y "sin dato" NO son lo mismo, y la pastilla tiene que
@@ -252,6 +263,15 @@ export default async function AdminOperacionPage({
       label: "Cron: Scraping",
       value: fmtRelative(lastScrapedAt),
       estado: isStale(lastScrapedAt, 48) ? "error" : "ok",
+    },
+    {
+      label: "Lectura de avisos",
+      value: !ventanaLectura?.ultimaLectura
+        ? "sin dato"
+        : ventanaLectura.alargada
+        ? `${fmtDateShort(ventanaLectura.ultimaLectura.toISOString())} · ventana alargada ${fmtNumber(diasVentanaAlargada)} ${diasVentanaAlargada === 1 ? "día" : "días"}${ventanaLectura.enTope ? " · en el tope" : ""}`
+        : `${fmtDateShort(ventanaLectura.ultimaLectura.toISOString())} · ventana de 7 días`,
+      estado: !ventanaLectura?.ultimaLectura ? "warn" : ventanaLectura.alargada ? "error" : "ok",
     },
     {
       label: "Cron: UF/Tasa",
@@ -478,6 +498,21 @@ export default async function AdminOperacionPage({
               )}{" "}
               Los análisis no usan este valor —toman la UF de mindicador.cl al momento de calcular—, así que no hay
               informes afectados.
+            </p>
+          </div>
+        )}
+
+        {/* La lectura de avisos atrasada (13-dic-2026): la línea que el público ya no ve, con desde cuándo. */}
+        {lineaLectura && ventanaLectura && (
+          <div className="mt-3 rounded-xl border p-4" style={{ borderColor: "rgba(200,50,60,.35)" }} data-admin="lectura-avisos">
+            <div className="mb-2 font-mono text-[10px] uppercase tracking-wider text-[var(--signal-red)]">
+              La ventana de los avisos está alargada
+            </div>
+            <p className="font-body text-[13px] leading-relaxed text-[var(--franco-text-secondary)]">
+              <b className="font-medium text-[var(--franco-text)]" data-admin="lectura-avisos-linea">{lineaLectura}</b>{" "}
+              La ventana lleva <b className="font-medium text-[var(--franco-text)]" data-admin="lectura-avisos-dias">{fmtNumber(diasVentanaAlargada)} {diasVentanaAlargada === 1 ? "día" : "días"}</b> alargada:
+              el mapa y /deptos muestran lo leído hasta esa fecha
+              {ventanaLectura.enTope ? ", y ya llegó al tope de 21 días: lo leído antes del tope dejó de verse." : ", hasta 21 días hacia atrás. El público no ve esta línea."}
             </p>
           </div>
         )}
