@@ -156,6 +156,7 @@ import { runCronsTier } from "./crons-catch-test";
 import { runAlertasCronsTier } from "./alertas-crons-catch-test";
 import { runVentanaLecturaTier } from "./ventana-lectura-catch-test";
 import { runAlertasLecturaTier } from "./alertas-lectura-catch-test";
+import { runLectorPruebaTier } from "./lector-prueba-catch-test";
 import { runMedicionMetaTier } from "./medicion-meta-catch-test";
 import { runConsentimientoTier } from "./consentimiento-catch-test";
 import { runComunasDisenoTier } from "./comunas-diseno-catch-test";
@@ -734,6 +735,9 @@ process.on("uncaughtException", corteDelQuick);
   // Tier ALERTAS-LECTURA (13-dic-2026, 0 tokens, sin red ni base): una noche sin lectura y un grupo de rutas con más de 8 días sin
   // leer avisan una vez por día, 48 horas antes de que lo leído salga del mapa, y la salud responde 200/503 con solo {ok}. ──
   totalHard += cuenta(await runAlertasLecturaTier()).hard;
+  // Tier LECTOR-PRUEBA (13-dic-2026, 0 tokens, sin red ni base): la prueba desde Vercel del lector por páginas abiertas —solo en
+  // seco, una página después del robots.txt, una fila en lecturas_lector y nada en scraped_properties; un control la detiene. ──
+  totalHard += cuenta(await runLectorPruebaTier()).hard;
   // Tier MEDICION-META (15-oct-2026, 0 tokens, sin red ni base): Meta y PostHog saben qué pasó — deduplicación por el
   // espejo, la cola del pixel, las cuentas de prueba fuera y la atribución por puerta. ──
   totalHard += cuenta(await runMedicionMetaTier()).hard;
