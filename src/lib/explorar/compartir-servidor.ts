@@ -15,6 +15,7 @@
 // mirando con otro pie u otro plazo).
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
+import { ventanaVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -42,9 +43,10 @@ const universoReal: UniversoEstandar = async (modalidad, comuna) =>
 
 type FilaAviso = { id: string; comuna: string | null; lat: number | null; lng: number | null; superficie_m2: number | null; dormitorios: number | null; banos: number | null; condicion: string | null; is_active: boolean | null; type: string | null; scraped_at: string | null; titulo: string | null };
 
-/** ¿Lo publicado según el listado? La misma regla del mapa. */
-export function estaPublicado(f: Pick<FilaAviso, "is_active" | "type" | "scraped_at">, estadoFicha: string | null | undefined, ahora: Date = new Date()): boolean {
-  const desde = ahora.getTime() - VENTANA_SEMANAL_DIAS * 864e5;
+/** ¿Lo publicado según el listado? La misma regla del mapa, con la misma ventana: `desdeMs` es la vigente (ventana-lectura.ts;
+ *  con la lectura caída se ancla en la última lectura). Sin ella, los 7 días de siempre. */
+export function estaPublicado(f: Pick<FilaAviso, "is_active" | "type" | "scraped_at">, estadoFicha: string | null | undefined, ahora: Date = new Date(), desdeMs?: number): boolean {
+  const desde = desdeMs ?? ahora.getTime() - VENTANA_SEMANAL_DIAS * 864e5;
   const visto = f.scraped_at ? Date.parse(`${f.scraped_at.replace(" ", "T")}${/[zZ]|[+-]\d\d:?\d\d$/.test(f.scraped_at) ? "" : "Z"}`) : NaN;
   return f.is_active === true && f.type === "venta" && Number.isFinite(visto) && visto >= desde && estadoFicha !== "despublicado";
 }
@@ -79,7 +81,8 @@ export async function fichaCompartida(
   // El tope de la capa solo existe en arriendo tradicional (capa-negociar.ts › capaNegociarDisponible).
   const tope = modalidad === "ltr" && esTopeNegociar(o.tope) ? Number(o.tope) : null;
   const base = { avisoId, modalidad, tope };
-  if (!estaPublicado(fila, (pa as { estado?: string | null } | null)?.estado ?? null, o.ahora)) return { ...base, estado: "despublicado", depto, score: null };
+  const ventana = await ventanaVigente(admin, o.ahora ?? new Date());
+  if (!estaPublicado(fila, (pa as { estado?: string | null } | null)?.estado ?? null, o.ahora, ventana.desde.getTime())) return { ...base, estado: "despublicado", depto, score: null };
   if (!o.veredicto) return { ...base, estado: "comprar", depto, score: null };
   const pines = await (o.universo ?? universoReal)(modalidad, fila.comuna);
   const pin = pines.find((p) => p.avisoId === avisoId);

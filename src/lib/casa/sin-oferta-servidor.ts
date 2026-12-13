@@ -6,9 +6,10 @@
 // Una falla no muestra aviso (lo dice Sentry): mejor nada que un «no hay» sin verificar.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { desdeVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import { comunasVecinas } from "@/lib/comunas-vecinas";
 import { comunaDeAviso } from "@/lib/guia/semanal-candidatos";
-import { rangoSemanal, VENTANA_SEMANAL_DIAS } from "@/lib/guia/semanal";
+import { rangoSemanal } from "@/lib/guia/semanal";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import type { ConteoComuna } from "@/lib/deptos/respuesta";
 import { PLAZO_DEPTOS } from "@/lib/deptos/estandar";
@@ -26,7 +27,7 @@ export async function contarSinOferta(admin: SupabaseClient, userId: string, per
   if (!rango) return null;
   const comunas = Array.from(new Set(perfil.comunas.map(comunaDeAviso)));
   const vecinas = comunasVecinas(comunas).filter((c) => !comunas.includes(c));
-  const desde = new Date(ahora.getTime() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+  const desde = await desdeVigente(admin, ahora);
   const abajo = chipDeAbajo(rango);
   const [suyo, deAbajo] = await Promise.all([
     admin.rpc("deptos_conteo", { comunas: [...comunas, ...vecinas], dorms: perfil.dormitorios, uf_min: rango.ufMin, uf_max: rango.ufMax, desde, plazo: PLAZO_DEPTOS }),

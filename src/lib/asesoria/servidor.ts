@@ -5,6 +5,7 @@
 // (cuenta o dispositivo) y por IP, en hash; si el conteo falla, no se responde.
 // ─────────────────────────────────────────────────────────────────────────────
 import { unstable_cache } from "next/cache";
+import { desdeVigente } from "@/lib/avisos/ventana-lectura-servidor";
 import { createHash } from "crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -12,7 +13,6 @@ import { candidatoDeFila, distribucion, type Candidato, type FilaCandidato, type
 import { CLAVE_RINDE_MAX_TRES, rindeMaxTresDe, rindePorComuna } from "./tres";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { comunaDeAviso } from "@/lib/guia/semanal-candidatos";
-import { VENTANA_SEMANAL_DIAS } from "@/lib/guia/semanal";
 
 /** El tope de rentabilidad de los 3 mejores, desde config (tres.ts › rindeMaxTresDe; ausente o ilegible, 7 %). Un error de lectura
  *  no tumba la selección: cae al de por defecto. */
@@ -33,7 +33,7 @@ async function leerUniverso(): Promise<FilaCandidato[]> {
   // EL MISMO UNIVERSO QUE EL MAPA (paseo del 27-nov-2026: la fórmula decía 4.512 y 4.553 en la misma pantalla): las comunas
   // disponibles y la misma ventana que explorar_mapa_todos (portal-servidor.ts › todosDeLaNoche).
   const comunas = [...(COMUNAS_DISPONIBLES as readonly string[])].map(comunaDeAviso);
-  const desde = new Date(Date.now() - VENTANA_SEMANAL_DIAS * 864e5).toISOString().replace("Z", "");
+  const desde = await desdeVigente(admin);
   const { data, error } = await admin.rpc("asesoria_candidatos", { p_comunas: comunas, p_desde: desde, p_tope: null });
   if (error) throw new Error(`asesoria_candidatos: ${error.message}`);
   const filas = (Array.isArray(data) ? data : []) as FilaCandidato[];
