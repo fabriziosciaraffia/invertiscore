@@ -45,7 +45,7 @@ export function DemoRegla({ caso }: { caso: string }) {
       filas(4, { veredicto: "AJUSTA SUPUESTOS", nivel: "Ajustar", rebajaPct: null, flujo: -210_000 }, { comuna: "San Miguel" }),
       filas(5, { veredicto: "BUSCAR OTRA", nivel: "No conviene", flujo: null, arriendo: null }, { comuna: "Estación Central" }),
     ].map(guardadoDeFilas);
-    return <main style={{ minHeight: "100dvh", padding: 16, maxWidth: 720, margin: "0 auto" }} data-demo-regla="guardados"><GuardadosCasa inicial={g} uf={UF} /></main>;
+    return <main style={{ minHeight: "100dvh", padding: 16, maxWidth: 720, margin: "0 auto", fontFamily: "var(--font-ui), Inter, 'Helvetica Neue', Arial, sans-serif" }} data-demo-regla="guardados"><GuardadosCasa inicial={g} uf={UF} /></main>;
   }
   if (caso === "comparar") {
     const cmp = [PINES.dentro, PINES.ajustar];
