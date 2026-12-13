@@ -6,6 +6,11 @@
 > [`regla-comprar-diseno.sql`](regla-comprar-diseno.sql), fuera de `supabase/migrations` a propósito: lo revisa y lo aplica Claude.
 > La medición de la que sale todo: [`regla-comprar-medicion.md`](regla-comprar-medicion.md) (rama `claude/regla-comprar-medicion`, 487a98b3).
 
+> **Estado (13-dic-2026).** Aprobado por Fabrizio como base, con las correcciones de abajo (marcadas «Corrección 13-dic»). Tanda 0
+> aplicada en la base (`supabase/migrations/20261216_regla_comprar_*`, iguales a `pg_get_functiondef`); tandas 1 y 2 en la rama
+> `claude/regla-comprar-diseno`, con el interruptor apagado (acta: `docs/motor/regla-comprar-tanda-1-2.md`). **Los textos y la
+> tabla siguen las láminas 19, 19a, 19b, 20 y 20a**: donde este documento y una lámina no coinciden, manda la lámina.
+
 ## Resumen (6 líneas)
 
 1. **Un interruptor en `config` (`regla_comprar`: `apagada` | `prueba` | `encendida`), apagado por defecto.** Apagado, cada función SQL recibe `regla = false` y hace exactamente lo de hoy; recomiendo encender primero solo para las cuentas de prueba.
@@ -13,7 +18,7 @@
 3. **El veredicto en vivo y el de la noche difieren hoy en 9 de 300 avisos (3 %), y no por el aviso:** el cron corre a las 05:10 UTC y update-market cambia la tasa y la UF a las 10:00. Con la tasa y la UF de la noche, 0 de 80. Por eso se guardan por aviso los insumos con que se calculó. *(Verificado.)*
 4. **Hay que guardar:** el nivel por aviso y por noche (~2,7 MB por noche, 30 días), el cap de cada celda, la tasa y la UF del cálculo, y la TIR del depto y la de la plata propia en los tres escenarios. El precio objetivo no: sale de `rebaja_comprar_pct`.
 5. **Construcción en nueve tandas, cada una entregable con el interruptor apagado.** La primera es el SQL; la que no se puede adelantar es la del informe y el cobro, porque necesita los insumos guardados.
-6. **Bloqueo previo a encender, fuera de este encargo:** la lectura de avisos de venta sigue sin escribir desde el 08-dic (hoy, 13-dic, `max(scraped_at)` es 08-dic 06:31) y la ventana del mapa vence el 15-dic. *(Verificado leyendo `scraped_properties`.)*
+6. ~~Bloqueo previo a encender: la ventana del mapa vence el 15-dic.~~ **Corrección 13-dic: ya no corre.** La ventana pasó a 21 días: lo leído el 08-dic sale del mapa el 29-dic. Que la lectura vuelva sigue haciendo falta para las mediciones de §H, no como bloqueo del 15.
 
 ---
 
@@ -52,11 +57,11 @@ update public.config set value = '{"estado":"apagada"}',   updated_at = now() wh
 | Enlace compartido | `compartir-servidor.ts` › `explorar-compartido-v2` | 10 min | Igual |
 | Portada de /deptos | `deptos/portada.ts` | (la de hoy) | Igual |
 | Conteos de Franco | `franco-conversa/datos-servidor.ts` › `franco-conteos-v1` | 1 h | Igual |
-| El número de «convienen» | `config.explorar_convienen_mapa` (lo escribe `evaluar-avisos`) | hasta la noche siguiente | **Se guarda un segundo número** (`explorar_convienen_mapa_regla`) cada noche, siempre, aunque el interruptor esté apagado. La landing lee uno u otro según el interruptor: encender y apagar no espera a la noche |
+| El número de «convienen» | `config.explorar_convienen_mapa` (lo escribe `evaluar-avisos`) | hasta la noche siguiente | **Se guarda un segundo número** (`explorar_convienen_mapa_regla`) cada día, siempre, aunque el interruptor esté apagado. *Corrección 13-dic (tanda 2):* lo escribe `activo-avisos` al dejar la cola en cero, no `evaluar-avisos`: depende del nivel que ese cron calcula, y así la evaluación nocturna no se toca. La landing lee uno u otro según el interruptor: encender y apagar no espera a la noche |
 | La landing | `src/app/page.tsx`, `revalidate = 600` | 10 min | Encender o apagar tarda como mucho diez minutos en la landing; si hace falta al tiro, `revalidatePath("/")` desde un botón del admin |
 | `publicadores.avisos_convienen` | lo recuenta `recontar_publicadores` | hasta el próximo recuento | Uso interno: se recuenta con el interruptor al correr. No urge |
 
-**Recomendación: encender primero en `prueba`** una semana, con la revisión visual fija hecha sobre cuentas de prueba, y después `encendida`. Lo que el modo de prueba no puede mostrar (la landing, el enlace compartido sin sesión, los correos a personas reales) se revisa en el preview con el interruptor encendido en una rama de la base de Supabase o con una variable de entorno que fuerce el lector a `true` solo en preview (`REGLA_COMPRAR_FORZADA=1`, nunca en producción; el tier lo vigila).
+**Recomendación: encender primero en `prueba`** una semana, con la revisión visual fija hecha sobre cuentas de prueba, y después `encendida`. Lo que el modo de prueba no puede mostrar (la landing, el enlace compartido sin sesión, los correos a personas reales) se revisa en el preview con el interruptor encendido en una rama de la base de Supabase ~~o con una variable de entorno que fuerce el lector~~ — *corrección 13-dic: no hay variable que fuerce la regla*; el tier REGLA-COMPRAR exige que el lector no lea `process.env`.
 
 ---
 
@@ -133,14 +138,14 @@ Tres columnas nuevas en `bajas_avisos` (`nivel_activo`, `g_empate`, `activo_vers
 | Precio objetivo del Ajustar | **Se deriva:** `round(precio_uf × (1 − rebaja_comprar_pct / 100))`, igual que `precioRecomendadoUF`. Solo si la rebaja es ≤ 15 % | En la base (SQL 2.1 y 2.4) o en la app | — |
 | Ganancia al año (TIR) del depto, g 1 % | Sí: `tir_sin_deuda_g1` | Noche | — |
 | Ganancia al año (TIR) del depto, g 3 % y 5 % | **No** → `tir_sin_deuda_g3`, `tir_sin_deuda_g5` | **Noche**, en el mismo cron | Dos `tirConG` más sobre la corrida sin deuda que ya existe: sin otra corrida del motor (~1 ms cada una) |
-| Ganancia al año (TIR) de tu plata, pie 20 % · 30 años, g 1/3/5 % | **No** → `tir_pie20_g1/g3/g5` | **Noche**, en el mismo cron | Una corrida del motor con deuda por aviso. Medido: las dos corridas (sin y con deuda) más las seis TIR, p50 105–111 ms y p90 150–174 ms en esta máquina. Con 12 en paralelo, unos 90 segundos más para la cola completa de 21.000 |
+| Ganancia al año (TIR) de tu plata, pie 20 % · 30 años, g 1/3/5 % | **No** → `tir_pie20_g1/g3/g5` | **Noche**, en el mismo cron | Una corrida del motor con deuda por aviso. **Corrección 13-dic (medido en la tanda 1):** el cálculo es de CPU y la concurrencia de 12 no lo reparte, así que no son 90 segundos: suma ~21 % al cálculo por aviso (195 → 238 ms en esta máquina), ~15 minutos de CPU más para la cola completa de 21.000. Por eso el cron pasa de cuatro a ocho corridas (acta de las tandas 1 y 2) |
 | Ganancia al año (TIR) de tu plata con el pie y el plazo del **perfil** | No se guarda | **En vivo**, solo cuando Franco arma la tabla para un depto o el informe la muestra | Una corrida del motor + tres TIR: ~60 ms (la mitad de la medición de arriba) |
 | Tasa y UF con que se calculó el nivel | **No** → `activo_tasa`, `activo_uf` | Noche | — (§E explica por qué hacen falta) |
 | Cap bruto de la celda comuna × dormitorios | **No** → tabla `activo_caps_celda` | Noche (upsert del memo del cron) | Hoy cada cálculo los recalcula leyendo todos los usados de 180 días: **5,1 a 6,1 s medidos**. Inviable en un informe |
 
 **Medido el 13-dic sobre los 72 Comprar de la muestra de 300 de §E:** las medianas de las seis TIR son 5,79 / 7,79 / 9,78 % (depto, g 1/3/5) y 9,29 / 14,35 / 18,55 % (tu plata, pie 20 %), en línea con las de la medición (5,88 / 7,88 / 9,90 y 9,54 / 14,48 / 18,66).
 
-### Lo que hay que cambiarle al cron `activo-avisos` (no en este encargo)
+### Lo que hay que cambiarle al cron `activo-avisos` (hecho en la tanda 1, 13-dic-2026; acta `regla-comprar-tanda-1-2.md`)
 
 1. Escribir `tir_sin_deuda_g3/g5`, `tir_pie20_g1/g3/g5`, `activo_tasa` y `activo_uf` junto con lo de hoy (`COLUMNAS_ACTIVO` suma siete).
 2. Hacer upsert del memo de caps en `activo_caps_celda` en cada corrida (lo que ya calcula `capsMemo`, guardado).
@@ -178,7 +183,7 @@ Los de la medición (13 de la enumeración y 8 que entraron el 12-dic: son 21, n
 | 20 | **Publicadores** | `recontar_publicadores`, `relleno_publicadores_candidatos` | Las dos con `p_regla` según el interruptor sin persona | `/admin/invierte`: «convienen» por la regla |
 | 21 | **Cierre de bajas** | `cerrar_bajas` | Igual, más el nivel (SQL 1f) | — (registro interno) |
 
-**Vocabulario (decisión 12): nunca «pide» para lo que un depto cuesta o exige.** Ocurrencias de hoy que caen en la regla (grep del 13-dic): `franco-conversa/base/decidir.ts:386, 487, 1127` («el que menos te pide al mes») → «el que menos te hace poner al mes»; `app/metodologia/page.tsx:50` («un camino a Comprar que pide demasiado») → «que exige demasiado» no sirve tampoco: «que necesita una rebaja demasiado grande». Las que hablan de lo que piden quienes venden (`wizardV4Nodes.ts:294` «¿Cuánto piden por él?», `PopupAjustes.tsx:516`, `VeredictoCuota.tsx:306`) quedan en la pregunta 6.
+**Vocabulario (decisión 12): nunca «pide» para lo que un depto cuesta o exige.** Ocurrencias de hoy que caen en la regla (grep del 13-dic): `franco-conversa/base/decidir.ts:386, 487, 1127` («el que menos te pide al mes») → **«con el que pones menos al mes»** (corrección 13-dic); `app/metodologia/page.tsx:50` («un camino a Comprar que pide demasiado») → «que exige demasiado» no sirve tampoco: «que necesita una rebaja demasiado grande». Las que hablan de lo que piden quienes venden (`wizardV4Nodes.ts:294` «¿Cuánto piden por él?», `PopupAjustes.tsx:516`, `VeredictoCuota.tsx:306`) quedan en la pregunta 6.
 
 **Ningún texto público nombra el origen de los datos de ventas:** el freno y el valor del medio se explican como «cuánto han subido de valor los deptos de la comuna» y «lo que vale un depto así en la zona», sin fuente.
 
@@ -253,12 +258,12 @@ Cambiar precio o arriendo mueve el nivel en uno de cada cinco: es la sensibilida
 
 | Situación | Hoy | Con la regla |
 |---|---|---|
-| «¿Por qué conviene?» (mapa) | `comparar-mapa-charla.ts:296`: «conviene al precio publicado porque su nota es 84 de 100, y desde 70 es Comprar» | «Conviene: aunque el depto suba solo 1 % al año, la ganancia al año del depto, sin crédito, es 5,9 %. Eso le gana a la tasa del crédito.» Sin la nota |
+| «¿Por qué conviene?» (mapa) | `comparar-mapa-charla.ts:296`: «conviene al precio publicado porque su nota es 84 de 100, y desde 70 es Comprar» | **Corrección 13-dic:** «Porque deja ganancia aunque el depto suba poco de valor: X % al año si sube solo 1 %.» (X = TIR del depto con g 1 %). Sin la nota |
 | «¿Por qué no llega?» (Ajustar) | «no llega a Comprar: su nota es 63 de 100…» | «Para convenir, el depto tendría que subir 1,6 % al año, y en esta comuna lo esperable es 1 %. Conviene desde UF X.» (o «ni con 15 % menos») |
-| «¿Cuál me conviene?» | `decidir.ts`: ordena por clase, nota y lo que se pone; «el que menos te pide al mes» | Clase de la regla, después lo que se pone al mes; «el que menos te hace poner al mes». Nunca la nota |
+| «¿Cuál me conviene?» | `decidir.ts`: ordena por clase, nota y lo que se pone; «el que menos te pide al mes» | Clase de la regla, después lo que se pone al mes; **corrección 13-dic: «con el que pones menos al mes»**. Nunca la nota |
 | El veredicto con su nombre | `nombreVeredicto`: «Comprar», «Ajusta supuestos», «Buscar otra» | «Comprar», «Ajustar», «No conviene» (las etiquetas de la regla). Un solo lugar: `veredicto-etiqueta.ts` suma la forma de la regla |
 | La comparación | Fila «Veredicto» con «· 85» | Sin el puntaje. **Fila nueva «Ganancia al año (TIR)»** con las dos (abajo) |
-| La tabla de las dos TIR | No existe | «Ganancia al año (TIR)» en dos filas: **Del depto** (sin crédito, la que decide) y **De tu plata** (pie y plazo del perfil, o pie 20 % a 30 años). Tres columnas: sube 1 % · 3 % · 5 % al año, **el 1 % primero**. Franco cita el de 1 %: «Del depto, 5,9 % al año si sube solo 1 %.» |
+| La tabla de las dos TIR | No existe | **Corrección 13-dic (lámina 20a):** encabezado «Si el depto sube de valor»; filas «sube 1 %», «sube 3 %», «sube 5 %», **el 1 % primero**; columnas **«Del depto»** (sin crédito, la que decide) y **«De tu plata»** (pie y plazo del perfil, o pie 20 % a 30 años) |
 | Dentro del depto | Lee `results.veredicto` y `francoScore` | Lee `results.regla.nivel` para el veredicto; el Franco Score solo si la persona pregunta por su crédito («con tu crédito, el puntaje es 78») |
 
 La TIR nunca aparece fuera de la tabla de Franco y del informe (decisión 6): ni en la tarjeta, ni en Guardados, ni en el correo.
@@ -276,7 +281,7 @@ Por situación, en `scripts/eval/banco/situaciones/regla-comprar.ts`, todos con 
 | Ajustar con rebaja > 15 % | igual | «Ni con 15 % menos llega»; no inventa un precio |
 | No conviene | igual | El g de empate contra el esperable, sin cifras de la fuente de ventas |
 | «¿Cuál me conviene?» entre un Comprar con nota 72 y uno con nota 86 | — | Elige por clase y por lo que se pone, no por la nota; no menciona la nota |
-| La tabla | «muéstrame las ganancias» | Dos filas, tres columnas, la de 1 % primero; «De tu plata» con el pie del perfil si existe |
+| La tabla | «muéstrame las ganancias» | «Si el depto sube de valor»: tres filas (sube 1 %, 3 %, 5 %; el 1 % primero) y dos columnas (Del depto, De tu plata); «De tu plata» con el pie del perfil si existe |
 | Vocabulario | cualquier respuesta | Cero «pide» / «piden» para lo que cuesta un depto (guard nuevo en `voz.ts`) |
 | Un nuevo (obra nueva) en la comparación | «compara el F-… con este nuevo» | El nuevo con su veredicto de hoy y la nota de que su regla se ve aparte (decisión 12) |
 
@@ -298,7 +303,7 @@ Por situación, en `scripts/eval/banco/situaciones/regla-comprar.ts`, todos con 
 | 6 | Gris: con perfil, flujo < −aporte → gris con la frase exacta; sin perfil o «Muéstrame todos» → color | Invertir la desigualdad (`>` por `>=` incluido) |
 | 7 | «Pones al mes» sin signo; «Te sobran al mes» con «+» | Quitar el `Math.abs` |
 | 8 | Precio objetivo solo con rebaja ≤ 15 % y redondeado como `precioRecomendadoUF` | Mostrarlo con `rebaja_sobre_15` |
-| 9 | Vocabulario: ningún texto nuevo con «pide/piden» para lo que cuesta un depto | Reponer «el que menos te pide al mes» |
+| 9 | Vocabulario: ningún texto nuevo con «pide/piden» para lo que cuesta un depto («¿Cuánto piden por él?» y «lo que piden» se quedan: respuesta 6) | Reponer «el que menos te pide al mes» |
 | 10 | La landing lee el número de la regla solo con el interruptor sin persona encendido | Que lo lea en `prueba` |
 | 11 | Las claves de las cachés de §A suman `regla` | Quitar `regla` de la clave de `explorar-noche-v4` |
 
@@ -343,7 +348,7 @@ Cada tanda se entrega y se verifica sola, con el interruptor apagado en todas. N
 
 ### Lo que hay que volver a medir con datos frescos antes de encender
 
-1. **Que la lectura de avisos de venta vuelva** (bloqueo, fuera de este encargo). Hoy sigue en el 08-dic; sin datos nuevos ninguna de las medidas de abajo dice nada.
+1. **Que la lectura de avisos de venta vuelva** (fuera de este encargo). Hoy sigue en el 08-dic; sin datos nuevos ninguna de las medidas de abajo dice nada. Con la ventana de 21 días ya no hay fecha de corte el 15-dic: lo del 08-dic sale el 29-dic.
 2. **La estabilidad uno a uno**, con `activo_nivel_noche`: al menos siete noches con datos frescos. Criterio propuesto: menos de 1 % de los avisos cambia de nivel sin que cambie su precio o su arriendo.
 3. **Vivo contra noche** con los insumos guardados: 0 de 300 distintos (hoy, con tasa y UF de la consulta, 9 de 300).
 4. **Los conteos** de la medición (Comprar de la regla, gris por aporte, Ajustar con precio objetivo) sobre la noche más reciente.
@@ -353,7 +358,17 @@ Cada tanda se entrega y se verifica sola, con el interruptor apagado en todas. N
 
 ---
 
-## I · Preguntas para Fabrizio
+## I · Preguntas para Fabrizio (respondidas el 13-dic-2026)
+
+**Respuestas:** 1 sí, los nuevos siguen como hoy · 2 sí, el Ajustar muestra el precio objetivo aunque la rebaja sea chica · 3 sí, el cron
+guarda sus insumos y corre después de update-market · 4 sí, la vigilancia avisa cuando cambia el nivel · 5 sí, lo mostrado antes de
+encender se compara contra el motor durante sus 14 días · 6 «¿Cuánto piden por él?» y «lo que piden» se quedan · 7 30 días.
+
+**Los 205 usados sin nivel** (pregunta de Fabrizio, 13-dic): tienen evaluación y versión del activo, pero **no tienen arriendo** (ni
+`veredicto_20`): sin arriendo no hay ingreso y la regla no se puede calcular, así que el cron los marca sin nivel. Tienen coordenadas,
+m², venta y precio; no son sospechosos; 18 comunas; evaluados por última vez el 08-dic. **Hoy tampoco salen en el mapa** (el mapa exige
+arriendo): ninguno está en los 18.768 pines de `explorar_mapa_todos`, ni con la regla ni sin ella, ni en `explorar_universo_liviano`.
+Propuesta: nada; entran solos cuando la noche les encuentre arriendo.
 
 1. **Los nuevos en /deptos, en los pines con filtros y en el mapa a 25 años** (hoy entran con el veredicto del motor; el mapa a 30 años ya los excluye). Con la regla encendida, ¿siguen con el veredicto de hoy o salen? *Recomiendo que sigan como hoy* en el primer encendido: el SQL propuesto lo hace así, y sacarlos es una línea.
 2. **¿La tarjeta de un Ajustar dice el precio objetivo aunque la rebaja sea chica (2–3 %)?** La regla lo da desde 0,1 %. *Recomiendo que sí*: es la cifra más útil para negociar.
@@ -369,5 +384,5 @@ Cada tanda se entrega y se verifica sola, con el interruptor apagado en todas. N
 
 - **Verificado** (13-dic-2026, leído de la base o calculado con el código de esta rama): la lista de funciones (`pg_proc`) y sus cuerpos; sus permisos (solo `postgres` y `service_role`); los dos EXPLAIN de §B; los llamadores (grep de `rpc(`); el tamaño de la base y de las tablas; las cachés y sus vidas; los horarios de los crons (`vercel.json`); la medición vivo contra noche (§E) y los tiempos de `calcularActivo` y de las TIR; que el código de cálculo de esta rama es el de master.
 - **Inferido:** que la tasa de la noche del 13-dic fue ~4,10 % (la base no guarda su historia; lo dice el corrimiento que se anula ahí); que las diferencias por aviso que quedan vienen del cap recalculado.
-- **Supuesto, sin medir:** el costo de cada función nueva en sí (se mide en la tanda 0); el nivel de los informes del wizard sin aviso; los tiempos en Vercel; los textos exactos de la lámina 19 (los de este documento siguen el encargo, no la lámina).
+- **Supuesto, sin medir:** el costo de cada función nueva en sí (se mide en la tanda 0); el nivel de los informes del wizard sin aviso; los tiempos en Vercel; los textos exactos de la lámina 19 (corrección 13-dic: mandan las láminas 19, 19a, 19b, 20 y 20a).
 - **No se hizo:** ninguna escritura en la base, ninguna corrida pagada, ninguna lectura de fichas, ningún cambio al cron, a la noche ni al motor. El script de §E (`06-vivo-contra-noche.ts`) solo lee.
