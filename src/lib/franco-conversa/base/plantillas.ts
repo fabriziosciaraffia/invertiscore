@@ -400,6 +400,8 @@ export const PLANTILLAS = {
   no_entendi: p(false, (d) => (d.pide ? "Eso todavía no lo hago desde acá. Puedo mostrarte deptos cerca de un metro o en una comuna, filtrarlos por precio o dormitorios, o elegirte 3." : "No te entendí bien."),
     (d) => (d.pide ? "Eso no lo sé hacer todavía. Te busco deptos cerca de un metro o en una comuna, los filtro por precio o dormitorios, o te elijo 3." : "No alcancé a entenderte.")),
   tema_conviene: p(false, () => "Que un depto convenga quiere decir que le doy Comprar con pie 20 % y crédito a 30 años: su nota de 1 a 100 llega a 70, o el arriendo lo paga solo sin estar caro para su zona. Y en ningún caso tiene señales graves, como perder mucha plata todos los meses."),
+  /** Con la regla de Comprar (tanda 4): qué es convenir, sin la nota ni el crédito. TEXTO NUEVO, para la revisión de Fabrizio. */
+  tema_conviene_regla: p(false, () => "Que un depto convenga quiere decir que deja ganancia aunque suba poco de valor: si sube solo lo que se espera en su comuna, gana al año más que la tasa del crédito y medio punto. No depende de tu pie ni de tu plazo."),
   tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
   /** Al mostrar una zona sin tope (06-dic-2026, decisión de Fabrizio). */
   ofrecer_alcance: p(true, () => "¿Te digo cuáles te alcanzan?"),

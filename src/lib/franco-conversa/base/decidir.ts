@@ -51,7 +51,10 @@ export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: numb
   rinde?: Pick<RindeComunas, "porComuna">;
   /** EL IDENTIFICADOR (F-48213, 11-dic-2026): el código de los deptos que la persona tiene a la vista (sus 3), que la ruta lee antes de
    *  decidir (explorar/codigo-servidor.ts). Sin él, o sin el de un depto, Franco lo nombra como siempre. */
-  codigos?: Readonly<Record<string, number>> }
+  codigos?: Readonly<Record<string, number>>;
+  /** LA REGLA DE COMPRAR (tanda 4, 14-dic-2026): presente solo si vale para la persona. El universo ya es el de la regla (lo arma la ruta);
+   *  acá cambia el vocabulario: «con el que pones menos al mes» y nunca el puntaje. Ausente, todo como hoy. */
+  regla?: boolean }
 export interface Decision {
   partes: Parte[];
   opciones: Opcion[];
@@ -383,7 +386,7 @@ export function razonesEntre(e: EstadoConversacion, ctx: Ctx, cs: readonly Candi
   const maxRBajo = Math.max(...cs.filter(bajoTope).map((x) => capRate(x, ctx.uf) ?? 0));
   if (varios && bajoTope(c) && (cap ?? -1) === maxRBajo) r.push(`es el que más rinde por arriendo${e.cuenta && cap != null ? ` (${pct(Math.round(cap * 1000) / 10)} al año, antes de gastos)` : ""}`);
   if (f != null && f >= 0) r.push(`se paga solo${e.cuenta ? ` (te deja $${miles(f)} al mes)` : ""}`);
-  else if (varios && f != null && f === maxF) r.push(`es el que menos te pide al mes${e.cuenta ? ` ($${miles(-f)})` : ""}`);
+  else if (varios && f != null && f === maxF) r.push(ctx.regla ? `es con el que pones menos al mes${e.cuenta ? ` ($${miles(-f)})` : ""}` : `es el que menos te pide al mes${e.cuenta ? ` ($${miles(-f)})` : ""}`);
   if (varios && c.precioUF === minP && r.length < 2) r.push(`es el más barato (UF ${miles(c.precioUF)})`);
   return r.slice(0, 2);
 }
@@ -481,13 +484,13 @@ function mostrarPocos(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona): boolean {
   return true;
 }
 /** La razón corta con que Franco ofrece «los 3» antes de mostrarlos: «el que más rinde», «el que menos te pide al mes», «uno en Macul». */
-function razonCorta(pq: PorQue, c: Candidato, cs: readonly Candidato[], plazo: NonNullable<EstadoConversacion["tope"]>["plazo"] | 30 = 30): string {
+export function razonCorta(pq: PorQue, c: Candidato, cs: readonly Candidato[], plazo: NonNullable<EstadoConversacion["tope"]>["plazo"] | 30 = 30, regla = false): string {
   if (pq === "rinde") return "el que más rinde por arriendo";
-  // «Pide» solo con el flujo negativo (tanda 2 del banco, punto 4): si deja plata, «el que más te deja al mes».
-  if (pq === "pide_menos") return (c.flujo[plazo] ?? -1) >= 0 ? "el que más te deja al mes" : "el que menos te pide al mes";
+  // «Pide» solo con el flujo negativo (tanda 2 del banco, punto 4): si deja plata, «el que más te deja al mes». Con la regla, nunca «pide».
+  if (pq === "pide_menos") return (c.flujo[plazo] ?? -1) >= 0 ? "el que más te deja al mes" : regla ? "con el que pones menos al mes" : "el que menos te pide al mes";
   if (pq === "distinto") return cs.filter((x) => x.id !== c.id).every((x) => x.comuna !== c.comuna) ? `uno en ${c.comuna}` : c.dormitorios <= 0 ? "un estudio" : `uno de ${PLANTILLA_TIPO(c.dormitorios)}`;
   if (pq === "previo") return "uno que ya miraste";
-  return "otro con buen puntaje";
+  return regla ? "otro que conviene" : "otro con buen puntaje";
 }
 
 // ── R6: el punto muerto ──────────────────────────────────────────────────────
@@ -1111,7 +1114,7 @@ function tocaVer(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
 }
 /** La razón de `elegirTres`, en palabras (punto 5). «distinto» dice en qué es distinto. Lo que dice se mide entre SUS 3, no se copia de
  *  la etiqueta: «pide_menos» es el que menos pide de los que quedaban después del primero, y puede no ser el que menos pide de los 3. */
-function razonTres(e: EstadoConversacion, ctx: Ctx, cs: readonly Candidato[], c: Candidato): string | null {
+export function razonTres(e: EstadoConversacion, ctx: Ctx, cs: readonly Candidato[], c: Candidato): string | null {
   const pq: PorQue | undefined = e.mirando.porQue?.[c.id];
   const otros = cs.filter((x) => x.id !== c.id);
   const plazo = e.tope?.plazo ?? 30;
@@ -1124,11 +1127,16 @@ function razonTres(e: EstadoConversacion, ctx: Ctx, cs: readonly Candidato[], c:
   // La cifra solo con cuenta: sin cuenta, la tarjeta la muestra borrosa.
   const cifra = e.cuenta && f != null ? (f >= 0 ? ` (te deja $${miles(f)} al mes)` : ` (pones $${miles(-f)} al mes)`) : "";
   // «Deja» solo con el flujo positivo y «pide» solo con el negativo (tanda 2 del banco, punto 4): «de los que menos te piden (te deja $25.000)» se contradecía.
-  if (pq === "pide_menos") { const unico = otros.every((x) => (x.flujo[plazo] ?? -Infinity) < (f ?? -Infinity)); const deja = f != null && f >= 0; return `${unico ? (deja ? `es el que más te deja al mes de ${n}` : `es el que menos te pide al mes de ${n}`) : deja ? "es de los que más te dejan al mes" : "es de los que menos te piden al mes"}${e.cuenta && f != null ? ` ($${miles(Math.abs(f))} al mes)` : ""}`; }
+  if (pq === "pide_menos") {
+    const unico = otros.every((x) => (x.flujo[plazo] ?? -Infinity) < (f ?? -Infinity)); const deja = f != null && f >= 0;
+    // Con la regla (tanda 4, corrección del 13-dic): «con el que pones menos al mes», nunca «pide».
+    const pones = ctx.regla ? (unico ? `es con el que pones menos al mes de ${n}` : "es de aquellos con los que pones menos al mes") : unico ? `es el que menos te pide al mes de ${n}` : "es de los que menos te piden al mes";
+    return `${unico ? (deja ? `es el que más te deja al mes de ${n}` : pones) : deja ? "es de los que más te dejan al mes" : pones}${e.cuenta && f != null ? ` ($${miles(Math.abs(f))} al mes)` : ""}`;
+  }
   if (pq === "distinto" && otros.length) return otros.every((x) => x.comuna !== c.comuna) ? `está en ${c.comuna}, otra comuna que los otros${otros.length === 2 ? " dos" : ""}` : `es de ${PLANTILLA_TIPO(c.dormitorios)}, otro tamaño que los otros`;
   if (pq === "previo") return "ya lo habías mirado";
   if (cs.length === 1) return "es el que mejor calza con lo que buscas";
-  if (pq === "otro") return "tiene el mejor puntaje de los que quedaban";
+  if (pq === "otro") return ctx.regla ? "es otro de los que convienen" : "tiene el mejor puntaje de los que quedaban";
   // Sus 3 sin la razón con que se eligieron (los dejó la persona, no `elegirTres`): una razón que se cumpla entre sus 3, o ninguna. Antes
   // decía «el mejor puntaje de los que quedaban» de cualquiera, también del que más rinde (tanda 2 del banco, MG-54).
   if (otros.length && otros.every((x) => (capRate(x, ctx.uf) ?? -1) < (cap ?? -1))) return `es el que más rinde por arriendo de ${n}${cifraRinde}`;
@@ -1247,7 +1255,7 @@ function explicar(e: EstadoConversacion, b: B, ctx: Ctx, que: "uno" | "tres", n?
   if (peldano === 3) {
     const z = verZona(e, ctx), el = elegidosDe(e, ctx);
     if (el.length < UMBRAL_POCOS) return false;
-    b.di("explica_tres_antes", { n: nDe(z), alcanzan: z.leAlcanzan != null, razones: el.map((x) => razonCorta(x.porQue, x.c, el.map((y) => y.c), e.tope?.plazo ?? 30)) });
+    b.di("explica_tres_antes", { n: nDe(z), alcanzan: z.leAlcanzan != null, razones: el.map((x) => razonCorta(x.porQue, x.c, el.map((y) => y.c), e.tope?.plazo ?? 30, !!ctx.regla)) });
     abrir(e, b, pa, ops);
     return true;
   }
@@ -1546,7 +1554,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (!pideAlgo && esComunaRecomienda(texto) && comunaRecomienda(e, b, ctx)) return;
   // Lo que Franco sabe de un depto (Familia 2): lo contesta el código con los datos de su tarjeta.
   if (c.porQueTres && porQueDeTres(e, b, ctx, c.porQueTres)) return;
-  if (c.sobreDepto) { temas(b, c.temas); if (responderDepto(e, b, ctx, c.sobreDepto)) return; }
+  if (c.sobreDepto) { temas(b, ctx, c.temas); if (responderDepto(e, b, ctx, c.sobreDepto)) return; }
   if (c.porQue && explicar(e, b, ctx, c.porQue, c.porQueN)) return;
   if (c.invertir && quiereInvertir(e, b, ctx, c.invertir.n)) return;
   if (c.verTodos) { verTodos(e, b, ctx); return; }
@@ -1561,7 +1569,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.recomienda) { recomendar(e, b, ctx); return; }
   // Lo que aparta al mes (ronda 10, sin-pie): en cuántos meses junta el pie con que le alcanza algo, con la UF de hoy.
   if (c.ahorroMes != null && c.ahorroMes > 0) {
-    temas(b, c.temas);
+    temas(b, ctx, c.temas);
     const m = tiene(e, "renta") ? pieMinimo(e, ctx) : null;
     const tiene0 = Math.max(0, valorDe<number>(e, "pie") ?? 0);
     if (m && m.uf > tiene0) {
@@ -1573,7 +1581,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     return;
   }
   if (c.santiagoDuda && !c.lugar) { b.di("santiago_cual"); abrir(e, b, null, [{ id: "ciudad", texto: "Toda la ciudad" }, { id: "lugar:Santiago", texto: "Santiago Centro" }]); return; }
-  if (c.comparaTres) { temas(b, c.temas); compararTres(e, b, ctx); return; }
+  if (c.comparaTres) { temas(b, ctx, c.temas); compararTres(e, b, ctx); return; }
   if (c.pidePieMinimo) { conCuantoPie(e, b, ctx); return; }
   if (c.dondeAlcanza) {
     // Sin tope todavía: lo mismo que «¿cuánto me alcanza?» (los datos que faltan).
@@ -1582,7 +1590,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     return;
   }
   if (c.comparaZonas) {
-    temas(b, c.temas);
+    temas(b, ctx, c.temas);
     compararZonas(e, b, ctx, c.comparaZonas, c.filtro ?? {}, c.duda ?? null);
     return;
   }
@@ -1622,7 +1630,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     if (hay && c.lugar && c.otroLugar) b.di("una_zona", { a: c.lugar.nombre, b: c.otroLugar });
     // Lo que preguntó en la misma frase no se pierde (clientes simulados, ronda 3: «¿qué vacancia asumes?» junto a «Santiago centro»).
     // Con el piso de rinde, qué es «rinde» (en bruto, antes de gastos).
-    temas(b, hay && c.filtro?.rindeMin != null ? Array.from(new Set([...(c.temas ?? []), "rinde" as const])) : c.temas);
+    temas(b, ctx, hay && c.filtro?.rindeMin != null ? Array.from(new Set([...(c.temas ?? []), "rinde" as const])) : c.temas);
     if (hay && c.duda) b.partes.push({ p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre });
     // R2 · un filtro que no existe: en qué paso lo va a tener, y los que sí hay.
     if (hay && c.sinDato) { b.di("filtro_mas_adelante", { que: c.sinDato }); b.di("ofrecer_filtros"); abrir(e, b, { tipo: "afinar" }, OPC_FILTROS); return; }
@@ -1638,7 +1646,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     // «Son los 3 de arriba» tiene que ser cierto: si los sacó de la vista («Verlos todos en el mapa», 05-dic-2026), la pantalla los
     // vuelve a poner. Solo entonces: el comando también cuelga las tarjetas del mensaje, y con los 3 a la vista eso las repetía (ronda 4).
     if (e.propuestas[3] === "no") { e.propuestas[3] = "si"; b.acciones.push({ tipo: "tres", ids: e.mirando.tres }); }
-    temas(b, c.temas);
+    temas(b, ctx, c.temas);
     if (c.duda) b.partes.push({ p: "duda", pregunta: c.duda.texto, sobre: c.duda.sobre });
     abrir(e, b, null, e.mirando.tres.map((_, i) => ({ id: `tres:hablar:${i + 1}`, texto: `El ${i + 1}` })));
     return;
@@ -1646,7 +1654,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.tresRinde) { mostrarTresRinde(e, b, ctx); return; }
   if (c.pideTres) { mostrarTres(e, b, ctx); return; }
   // Lo que el código sabe responder (Familia 2): comisión, después de firmar, vacancia, la cuenta, el estado. Sigue como una duda.
-  const conTemas = temas(b, c.temas);
+  const conTemas = temas(b, ctx, c.temas);
   // Sin la renta (tanda 4, punto C): no se vuelve a pedir; el guion sigue con lo demás y la persona la da cuando quiera.
   if (c.temas?.includes("sin_renta")) {
     e.noDara = Array.from(new Set([...(e.noDara ?? []), "renta" as const]));
@@ -1690,9 +1698,11 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
 }
 
 /** Las respuestas fijas del código (Familia 2). Devuelve si dijo alguna. */
-function temas(b: B, ts: Clasificacion["temas"]): boolean {
+function temas(b: B, ctx: Ctx, ts: Clasificacion["temas"]): boolean {
   if (!ts?.length) return false;
-  for (const t of ts) if (!b.partes.some((x) => x.p === `tema_${t}`)) b.di(`tema_${t}` as IdPlantilla, b.datosTema[t]);
+  // Con la regla (tanda 4), «qué es convenir» se explica con la regla, no con la nota de 1 a 100.
+  const id = (t: string) => (ctx.regla && t === "conviene" ? "tema_conviene_regla" : `tema_${t}`);
+  for (const t of ts) if (!b.partes.some((x) => x.p === id(t))) b.di(id(t) as IdPlantilla, b.datosTema[t]);
   return true;
 }
 /** El conteo de la zona una sola vez (05-dic-2026): la respuesta a «¿cuánto cuestan cerca de X?» con tope dice «te alcanzan N» y el paso de

@@ -44,3 +44,13 @@ export function palabraProhibida(texto: string): { palabra: string; grupo: "vose
   for (const p of FRASES_FRANCO) if (hay(p)) return { palabra: p, grupo: "frase" };
   return null;
 }
+
+/** CON LA REGLA DE COMPRAR (tanda 4, corrección de Fabrizio del 13-dic-2026): lo que un depto cuesta al mes no se «pide», se «pone»
+ *  («con el que pones menos al mes», nunca «el que menos te pide al mes»). Aparte de `palabraProhibida`: sin la regla, la conversación
+ *  queda como en master, y «los usados piden el pie al contado» no habla del mes. Devuelve el trozo que lo dice, o null. Lo fija el tier
+ *  REGLA-COMPRAR §11 sobre todo lo que la conversación dice con la regla. */
+export function pideAlMes(texto: string): string | null {
+  const t = sinTildes(texto);
+  const m = t.match(/\b(?:menos|mas) (?:te |le |nos )?piden?\b|\b(?:te|le|nos) piden?\b[^.;]{0,40}\bal mes\b|\bpiden? (?:menos|mas)?\s*al mes\b|\bpiden? \$/);
+  return m ? m[0] : null;
+}

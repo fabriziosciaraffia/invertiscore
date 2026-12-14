@@ -47,17 +47,22 @@ async function aTiempo<T>(p: Promise<T>, ms = PLAZO_LENTO_MS): Promise<T | null>
  *  llegó, el chat espera a lo más PLAZO_UNIVERSO_MS y responde sin esas cifras (dicen NO DISPONIBLE, no un cero). */
 export const PLAZO_UNIVERSO_MS = 2500;
 const VIDA_UNIVERSO_MS = 600_000;
-let universoMemo: { t: number; u: Candidato[] } | null = null;
-let universoEnCurso: Promise<Candidato[]> | null = null;
-export function universoRapido(): Promise<Candidato[]> {
-  const fresco = universoMemo && Date.now() - universoMemo.t < VIDA_UNIVERSO_MS;
-  if (!fresco && !universoEnCurso) {
-    universoEnCurso = universoAsesoria()
-      .then((u) => { universoMemo = { t: Date.now(), u }; return u; })
-      .finally(() => { universoEnCurso = null; });
-    universoEnCurso.catch(() => undefined);
+// Con la regla de Comprar (tanda 4), otra memoria: la de la regla nunca la ve quien no la tiene, ni al revés (la caché de datos, igual:
+// servidor.ts › universoAsesoria con argRegla).
+const universoMemo: Record<"hoy" | "regla", { t: number; u: Candidato[] } | null> = { hoy: null, regla: null };
+const universoEnCurso: Record<"hoy" | "regla", Promise<Candidato[]> | null> = { hoy: null, regla: null };
+export function universoRapido(regla = false): Promise<Candidato[]> {
+  const k = regla ? "regla" : "hoy";
+  const memo = universoMemo[k];
+  const fresco = memo && Date.now() - memo.t < VIDA_UNIVERSO_MS;
+  if (!fresco && !universoEnCurso[k]) {
+    const p = universoAsesoria(regla)
+      .then((u) => { universoMemo[k] = { t: Date.now(), u }; return u; })
+      .finally(() => { universoEnCurso[k] = null; });
+    universoEnCurso[k] = p;
+    p.catch(() => undefined);
   }
-  return universoMemo ? Promise.resolve(universoMemo.u) : universoEnCurso!;
+  return memo ? Promise.resolve(memo.u) : universoEnCurso[k]!;
 }
 
 /** La brecha nuevo/usado, igual que el universo: en memoria (una hora), porque su caché de datos tampoco siempre la guarda. */

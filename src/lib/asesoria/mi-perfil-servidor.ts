@@ -10,6 +10,7 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { accesoAsesoriaDe } from "./acceso-servidor";
 import { universoAsesoria } from "./servidor";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import { capRate } from "./tres";
 import { cercaDelMetro } from "./lugar";
 import { tarjetasDelPerfil, type TarjetaDepto } from "./tarjetas";
@@ -64,7 +65,9 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const admin = createServiceClient();
   const { data: f } = await admin.from("inv_perfiles").select(COLUMNAS).eq("user_id", p.userId).maybeSingle();
   if (!f?.tipo_perfil || f.tope_uf == null) return null;
-  const [cfg, universo, pre] = await Promise.all([leerConfigGuia(admin), universoAsesoria(), leerPreaprobacion(admin, p.userId)]);
+  // Con la regla de Comprar (tanda 4): el universo de la regla, el mismo con que se eligieron sus 3 al guardar.
+  const regla = await reglaEncendida(admin, p.userId).catch(() => false);
+  const [cfg, universo, pre] = await Promise.all([leerConfigGuia(admin), universoAsesoria(regla), leerPreaprobacion(admin, p.userId)]);
   const plazo = (Number(f.plazo_anios) || 30) as PlazoMascara;
   const chips = chipsDePerfil(f);
   const tipoRenta = (f.tipo_renta ?? "contrato") as TipoRenta;

@@ -47,6 +47,7 @@ import { debeRetomar, recuerdoTras } from "@/lib/franco-conversa/memoria/recuerd
 import { esVerificado, type DeptoVerificado } from "@/lib/franco-conversa/depto/verificado";
 import { controlesDudaDepto, DECISION_TUYA, DUDA_DEPTO_ERROR, DUDA_DEPTO_TOPE, pideDecidir, REGLAS_DUDA_DEPTO, sensibilidadDe, variableDudaDepto } from "@/lib/franco-conversa/depto/prompt-duda-depto";
 import { rindeComunas } from "@/lib/franco-conversa/herramienta-comuna";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /api/asesoria/conversar (base de la conversación, parte 2, 03-dic-2026). La conversación con Franco en la asesoría: SOLO para los
@@ -265,8 +266,11 @@ export async function POST(request: Request) {
   // «¿Cuánto rinden aquí?» tras «Solo quiero mirar» volvía «Dale, mira tranquilo.»).
   const escrita = ev.tipo === "dice" && !ev.guiado && !esSugerencia(ev.texto) && !!process.env.ANTHROPIC_API_KEY;
   const pasaLector = escrita ? topeCosto(admin, sesion).catch(() => false) : Promise.resolve(false);
+  // LA REGLA DE COMPRAR (tanda 4): si vale para esta persona (interruptor.ts), sus 3 salen del universo de la regla y Franco habla con su
+  // vocabulario. Dentro del depto todavía no (lugar 5, tanda 7): esa rama, arriba, sigue con el contexto de hoy.
+  const reglaPersona = await reglaEncendida(admin, user?.id ?? null).catch(() => false);
   try {
-    ctx = await ctxConversacion(admin);
+    ctx = await ctxConversacion(admin, reglaPersona);
   } catch (e) {
     captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "contexto", userId: null });
     return NextResponse.json({ error: "no-disponible" }, { status: 503 });
@@ -305,12 +309,15 @@ export async function POST(request: Request) {
   if (estado.mirando.tres.length) ctx = { ...ctx, codigos: await codigosDeAvisos(admin, estado.mirando.tres).catch(() => ({})) };
   // Sus 3 con su precio: «el de UF 1.589» habla de uno de ellos si no está en la comparación (agregado a la cuarta prueba, punto 8).
   const aLaVista = estado.mirando.tres.map((id) => ctx.universo.find((c) => c.id === id)).filter((c): c is NonNullable<typeof c> => !!c).map((c) => ({ id: c.id, precioUF: c.precioUF }));
-  const planC = planComparar(ev, estado, pantalla?.ids ?? null, aLaVista);
+  // LA REGLA DE COMPRAR EN LA COMPARACIÓN (tanda 4): solo en renta larga y solo si vale para esta persona (interruptor.ts); apagada, las
+  // preguntas, las cifras y los textos son los de hoy. Con la tabla pedida, las ganancias se calculan en vivo (activo/vivo-servidor.ts).
+  const reglaCmp = !(pantalla?.str ?? false) && reglaPersona;
+  const planC = planComparar(ev, estado, pantalla?.ids ?? null, aLaVista, reglaCmp);
   if (planC) {
     let cols: DeptoCmpMapa[] | null = null, plazo = pantalla?.plazo ?? PLAZO_POR_DEFECTO, pie = pantalla?.pie ?? 20;
     if (planC.tipo !== "pedir") {
       const p = pantalla ?? { ids: planC.ids, pie: 20, plazo: PLAZO_POR_DEFECTO, negociar: 10, str: false, tasa: null };
-      try { const r = await columnasDelServidor(admin, p, { uf: ctx.uf, userId: user?.id ?? null }); if (r) { cols = r.cols; plazo = r.plazo; pie = r.pie; } }
+      try { const r = await columnasDelServidor(admin, p, { uf: ctx.uf, userId: user?.id ?? null, regla: reglaCmp, ganancias: reglaCmp && planC.tipo === "pregunta" && planC.q === "ganancias" }); if (r) { cols = r.cols; plazo = r.plazo; pie = r.pie; } }
       catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "comparar", userId: user?.id ?? null }); }
     }
     return listo(respuestaComparar(planC, estado, cols, { str: pantalla?.str ?? false, pie, plazo, puntoMuertoS: ctx.puntoMuertoS }));
@@ -354,7 +361,7 @@ export async function POST(request: Request) {
   // LA COMPARACIÓN PARA LA DUDA (decisión 4 de Fabrizio, 09-dic-2026): con la comparación abierta, sus cifras van al modelo.
   let comparacion: string | null = null;
   if (pantalla) {
-    try { const rc = await columnasDelServidor(admin, pantalla, { uf: ctx.uf, userId: user?.id ?? null }); if (rc?.cols.length) comparacion = lineasComparacion(rc.cols, { str: pantalla.str, pie: rc.pie, plazo: rc.plazo }); }
+    try { const rc = await columnasDelServidor(admin, pantalla, { uf: ctx.uf, userId: user?.id ?? null, regla: reglaCmp }); if (rc?.cols.length) comparacion = lineasComparacion(rc.cols, { str: pantalla.str, pie: rc.pie, plazo: rc.plazo }); }
     catch (e) { captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "comparar-duda", userId: user?.id ?? null }); }
   }
   const corte = new AbortController();
