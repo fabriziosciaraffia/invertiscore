@@ -19,6 +19,7 @@ import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { claveComboPortal } from "@/lib/explorar/portal-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { precioObjetivoUF, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
+import { avisoVivo, finDelPerfil, gananciasVivo } from "@/lib/activo/vivo-servidor";
 
 /** Lo que manda la pantalla de la comparación a la vista. */
 /** `negociar`: el descuento máximo de la capa «Si negocias» (5 o 10 %; la de entrada es 10). */
@@ -46,7 +47,7 @@ export function fuenteCifras(p: Pick<PantallaCmp, "pie" | "plazo" | "str" | "tas
 }
 
 /** Las columnas de la comparación con las cifras que muestra la vista, en el orden de la pantalla. null si falta algún depto. */
-export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null; regla?: boolean }): Promise<{ cols: DeptoCmpMapa[]; plazo: number; pie: number } | null> {
+export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp, o: { uf: number; userId: string | null; regla?: boolean; ganancias?: boolean }): Promise<{ cols: DeptoCmpMapa[]; plazo: number; pie: number } | null> {
   const fuente = fuenteCifras(p);
   // LA REGLA DE COMPRAR (tanda 3, lugar 3): en renta larga, la clase sale del nivel de la noche y el precio objetivo de su rebaja; sin puntaje.
   const regla = o.regla === true && !p.str;
@@ -54,7 +55,7 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   // plazoCmpPerfil); ahí el flujo es el de ese plazo con pie 20 % (flujo-plazo).
   const delPerfil = !p.str && p.plazo === PLAZO_POR_DEFECTO && o.userId ? await plazoDelPerfil(admin, o.userId).catch(() => null) : null;
   const plazoPerfil = delPerfil != null && delPerfil < PLAZO_POR_DEFECTO ? delPerfil : null;
-  const sel = ["aviso_id", "precio_uf", "arriendo", "evaluado_at", ...(fuente.tipo === "noche" ? [`veredicto_${fuente.suf}`, `score_${fuente.suf}`, `flujo_${fuente.suf}`, `negociar_${fuente.suf}`] : ["combos"]), ...(plazoPerfil != null ? [COLUMNA_FLUJO_PLAZO[plazoPerfil]] : []), ...(regla ? ["nivel_activo", "rebaja_comprar_pct"] : [])];
+  const sel = ["aviso_id", "precio_uf", "arriendo", "evaluado_at", ...(fuente.tipo === "noche" ? [`veredicto_${fuente.suf}`, `score_${fuente.suf}`, `flujo_${fuente.suf}`, `negociar_${fuente.suf}`] : ["combos"]), ...(plazoPerfil != null ? [COLUMNA_FLUJO_PLAZO[plazoPerfil]] : []), ...(regla ? ["nivel_activo", "rebaja_comprar_pct", "rebaja_sobre_15", "g_empate", "g_pesimista", "tir_sin_deuda_g1", "comuna"] : [])];
   const [{ data: ae, error: e1 }, { data: sp, error: e2 }, lugares] = await Promise.all([
     admin.from("avisos_evaluados").select(sel.join(", ")).in("aviso_id", p.ids),
     admin.from("scraped_properties").select("id, comuna, dormitorios, banos, superficie_m2").in("id", p.ids).order("id").limit(3),
@@ -62,6 +63,20 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   ]);
   // El código de cada uno (el identificador, 11-dic-2026): la columna dice «La Moneda · F-48213». Sin él, el nombre de siempre.
   const codigos = await codigosDeAvisos(admin, p.ids).catch(() => ({} as Record<string, number>));
+  // LA REGLA, TANDA 4 (Franco): qué comunas tienen el freno del SII (sin él, el esperable es el 1 % base) y, si se pidió la tabla, las
+  // ganancias en vivo con el pie y el plazo del perfil (activo/vivo-servidor.ts), de a los tres a la vez.
+  const frenos = regla ? new Set(((await admin.from("sii_freno_comuna").select("comuna")).data ?? []).map((r: { comuna: string }) => normalComuna(r.comuna))) : null;
+  const ganancias: Record<string, NonNullable<NonNullable<DeptoCmpMapa["regla"]>["ganancias"]> | null> = {};
+  if (regla && o.ganancias) {
+    const fin = await finDelPerfil(admin, o.userId).catch(() => null);
+    await Promise.all(p.ids.map(async (id) => {
+      try {
+        const a = fin ? await avisoVivo(admin, id) : null;
+        const g = a && fin ? gananciasVivo(a, fin) : null;
+        ganancias[id] = g ? { depto: g.depto, plata: g.plata, flujo: g.flujo, piePct: g.fin.piePct, plazo: g.fin.plazo, delPerfil: g.fin.delPerfil } : null;
+      } catch (e) { reportarFalloQuery(e as never, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "ganancias", userId: o.userId }); ganancias[id] = null; }
+    }));
+  }
   reportarFalloQuery(e1, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "evaluados", userId: o.userId });
   reportarFalloQuery(e2, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "avisos", userId: o.userId });
   const ev = new Map(((ae ?? []) as unknown as Array<Record<string, unknown>>).map((r) => [String(r.aviso_id), r]));
@@ -97,6 +112,11 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
           avisoId: id, nombre: nombres[id], dormitorios: num(av.get(id)!.dormitorios), m2: num(av.get(id)!.superficie_m2), banos: num(av.get(id)!.banos), precioUF, arriendo, rindePct: capRatePct(arriendo, precioUF, o.uf),
           flujo, clase: nivel === "COMPRAR" ? "comprar" : objetivo != null ? "ajustar" : "no", score: null,
           ...(objetivo != null ? { convieneDesdeUF: objetivo, rebajaPct: rebaja } : {}),
+          regla: {
+            tirG1: num(e.tir_sin_deuda_g1), gEmpate: num(e.g_empate), gEsperable: num(e.g_pesimista),
+            frenoConDato: !!frenos?.has(normalComuna(String(e.comuna ?? ""))), sobre15: nivel === "AJUSTA SUPUESTOS" && objetivo == null,
+            ...(o.ganancias ? { ganancias: ganancias[id] ?? null } : {}),
+          },
         };
       }
     }
@@ -156,3 +176,6 @@ export async function avisosCargables(admin: SupabaseClient, ids: readonly strin
   const ev = new Set(((ae ?? []) as Array<{ aviso_id: string }>).map((r) => String(r.aviso_id)));
   return new Set(((sp ?? []) as Array<{ id: string }>).map((r) => String(r.id)).filter((id) => ev.has(id)));
 }
+
+/** La comuna sin tildes ni mayúsculas, para cruzar `avisos_evaluados.comuna` con `sii_freno_comuna` (como el cron activo-avisos). */
+const normalComuna = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();

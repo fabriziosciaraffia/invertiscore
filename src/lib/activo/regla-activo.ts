@@ -155,7 +155,22 @@ const dos = (t: number | null) => (t == null ? null : Math.round(t * 100) / 100)
 
 /** La TIR de la plata propia con un pie y un plazo, sobre el MISMO valor del medio que decidió el nivel, con g 1, 3 y 5 %. */
 export function tirPlataPropia(x: Insumos, baseUF: number | null, pie = PIE_PLATA, plazo = PLAZO_PLATA): TirPlata {
+  return plataYFlujo(x, baseUF, pie, plazo).tir;
+}
+
+/** LA MISMA CORRIDA, CON LO QUE SE PONE AL MES (tanda 4, 14-dic-2026): la tabla de Franco dice la TIR de tu plata y, de esa misma
+ *  corrida del motor, lo que pones al mes, para que las dos cifras sean coherentes. El cron usa solo la TIR (tirPlataPropia). */
+export function plataYFlujo(x: Insumos, baseUF: number | null, pie = PIE_PLATA, plazo = PLAZO_PLATA): { tir: TirPlata; flujo: number | null } {
   const c = baseUF == null ? null : corridaConPie(x, x.aviso.precioUF, pie, plazo);
+  if (!c || baseUF == null) return { tir: { g1: null, g3: null, g5: null }, flujo: null };
+  const t = (g: number) => dos(tirConG(c, x.cfg.uf, x.asOf, g, baseUF, x.aviso.condicion));
+  const f = (c.res.metrics as { flujoNetoMensual?: number }).flujoNetoMensual;
+  return { tir: { g1: t(0.01), g3: t(0.03), g5: t(0.05) }, flujo: typeof f === "number" && Number.isFinite(f) ? Math.round(f) : null };
+}
+
+/** Las tres TIR del depto sin crédito (la columna «Del depto»), sobre el valor del medio. */
+export function tirDelDepto(x: Insumos, baseUF: number | null): TirPlata {
+  const c = baseUF == null ? null : corridaSinDeuda(x, x.aviso.precioUF);
   if (!c || baseUF == null) return { g1: null, g3: null, g5: null };
   const t = (g: number) => dos(tirConG(c, x.cfg.uf, x.asOf, g, baseUF, x.aviso.condicion));
   return { g1: t(0.01), g3: t(0.03), g5: t(0.05) };

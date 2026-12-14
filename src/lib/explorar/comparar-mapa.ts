@@ -62,7 +62,26 @@ export interface DeptoCmpMapa {
   convieneDesdeUF?: number | null;
   /** Con la regla de Comprar (tanda 3): la rebaja a Comprar de un Ajustar, la de la noche (`rebaja_comprar_pct`). */
   rebajaPct?: number | null;
+  /** Con la regla de Comprar (tanda 4, Franco): lo que la noche guardó para explicar el nivel y, si se pidió, la tabla en vivo. */
+  regla?: ReglaCmp;
 }
+
+/** Lo que Franco usa para explicar el nivel de la regla (tanda 4, 14-dic-2026). */
+export interface ReglaCmp {
+  /** La ganancia al año del depto sin crédito si sube 1 % (`tir_sin_deuda_g1`). */
+  tirG1: number | null;
+  /** Lo que el depto tendría que subir al año para convenir (`g_empate`, %); null si no se alcanza. */
+  gEmpate: number | null;
+  /** Lo esperable de la comuna (`g_pesimista` = 1 % + el freno del SII de la comuna). */
+  gEsperable: number | null;
+  /** La comuna tiene el freno del SII (`sii_freno_comuna`); sin él, el esperable es el 1 % base. */
+  frenoConDato: boolean;
+  /** Un Ajustar cuya rebaja a Comprar pasa del 15 %. */
+  sobre15: boolean;
+  /** La tabla «Si el depto sube de valor», en vivo (activo/vivo-servidor.ts), solo cuando se pide. */
+  ganancias?: { depto: TresTir; plata: TresTir; flujo: number | null; piePct: number; plazo: number; delPerfil: boolean } | null;
+}
+export interface TresTir { g1: number | null; g3: number | null; g5: number | null }
 
 export const COMPARAR_MAPA_MAX = 3;
 export const UMBRAL_FLUJO_CLP = 10_000;
