@@ -12,7 +12,7 @@ import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { metroCercano, textoLugar } from "@/lib/explorar/lugar";
 import type { PinMapa } from "@/lib/explorar/portal";
 import { arriendoDicho, cifraAlMes, COMPARAR_MAPA_COPY as K, nombresComparar, quienGana, quienGanaConRegla, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
-import { ETIQUETA_REGLA } from "@/lib/regla-comprar/tarjeta";
+import { cifraMesRegla, ETIQUETA_REGLA, REGLA_TARJETA_COPY } from "@/lib/regla-comprar/tarjeta";
 import { columnasComparar } from "@/lib/explorar/comparar-mapa-columnas";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { useLugares } from "./tarjeta-pin";
@@ -127,8 +127,9 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
               <dl className="ex-cmp-filas">
                 <div><dt>{K.publicado}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-explorar="comparar-precio">UF {miles(c.precioUF)}</dd></div>
                 <div><dt>{str ? K.ingreso : K.arriendo}</dt><dd>{c.arriendo != null ? `$${miles(arriendoDicho(c.arriendo))}` : "—"}</dd></div>
-                <div><dt>{K.rinde}</dt><dd data-mejor={azulRinde === i ? "1" : undefined} data-explorar="comparar-rinde">{c.rindePct != null ? pct(c.rindePct) : "—"}</dd></div>
-                <div><dt>{cifraAlMes(c.flujo).et}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-explorar="comparar-flujo">{cifraAlMes(c.flujo).v}</dd></div>
+                <div><dt>{regla ? REGLA_TARJETA_COPY.rinde : K.rinde}</dt><dd data-mejor={azulRinde === i ? "1" : undefined} data-explorar="comparar-rinde">{c.rindePct != null ? pct(c.rindePct) : "—"}</dd></div>
+                {(() => { const m = regla ? cifraMesRegla(c.flujo) : null; const x = regla ? { et: m?.etiqueta ?? REGLA_TARJETA_COPY.sobran, v: m?.texto ?? "—" } : cifraAlMes(c.flujo);
+                  return <div><dt>{x.et}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-explorar="comparar-flujo">{x.v}</dd></div>; })()}
                 <div><dt>{K.veredicto}</dt><dd data-explorar="comparar-veredicto" data-clase={c.clase}>{regla ? VEREDICTO_REGLA[c.clase] : <>{VEREDICTO[c.clase]}{c.score != null && c.clase !== "no" ? ` · ${c.score}` : ""}</>}</dd></div>
               </dl>
               <button type="button" className="ex-cmp-ver" onClick={() => alVer(p)} data-explorar="comparar-ver">{K.ver}</button>

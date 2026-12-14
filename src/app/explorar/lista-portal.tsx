@@ -148,7 +148,7 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
                         ) : regla ? (
                           <span className="ex-linea2">
                             <VeredictoDelPin p={p} regla />
-                            {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : (() => { const c = cifraMesRegla(p.flujo); return c && <> · {c.etiqueta} <b className={c.pones ? "ex-neg" : undefined}>{c.texto}</b></>; })()}
+                            {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : (() => { const c = cifraMesRegla(p.flujo); return c && <> · {c.etiqueta} <b>{c.texto}</b></>; })()}
                           </span>
                         ) : (
                           <span className="ex-linea2">

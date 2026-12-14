@@ -51,13 +51,14 @@ export interface FilasGuardado {
 export function guardadoDeFilas(f: FilasGuardado): DeptoGuardado {
   const e = f.evaluacion;
   // Con la regla: el nivel de la noche (un nuevo sin nivel sigue con el veredicto de hoy) y sin puntaje.
-  const nivel = f.regla ? veredictoDeNivel(e?.nivel) : null;
-  if (f.regla && e && nivel) {
+  const nivelNoche = f.regla ? veredictoDeNivel(e?.nivel) : null;
+  if (f.regla && e && nivelNoche) {
     const precio = e.precioUF != null ? Math.round(e.precioUF) : null;
-    return {
-      ...guardadoDeFilas({ ...f, regla: null }), veredicto: nivel, score: null,
-      regla: { aporte: f.regla.aporte, objetivoUF: nivel === "AJUSTA SUPUESTOS" && precio != null ? precioObjetivoUF(precio, e.rebajaPct) : null },
-    };
+    const objetivoUF = nivelNoche === "AJUSTA SUPUESTOS" && precio != null ? precioObjetivoUF(precio, e.rebajaPct) : null;
+    // UN AJUSTAR SIN PRECIO OBJETIVO ES «No conviene» (revisión del 14-dic-2026, punto 7): la rebaja a Comprar pasa del 15 % y el mapa,
+    // la lista y la comparación ya lo muestran así (explorar_mapa_todos › v = 2). Guardados dice lo mismo: un nivel en todas partes.
+    const nivel = nivelNoche === "AJUSTA SUPUESTOS" && objetivoUF == null ? "BUSCAR OTRA" : nivelNoche;
+    return { ...guardadoDeFilas({ ...f, regla: null }), veredicto: nivel, score: null, regla: { aporte: f.regla.aporte, objetivoUF } };
   }
   return {
     avisoId: f.avisoId, comuna: f.comuna, m2: f.m2, tipologia: f.tipologia,
@@ -126,8 +127,8 @@ export function tablaComparacion(ds: readonly DeptoGuardado[], uf: number | null
     { dato: "Precio", valores: c((d) => (d.precioUF ? `UF ${miles(d.precioUF)}` : null)) },
     { dato: "UF por m²", valores: c((d) => { const x = d.precioUF ? ufPorM2(d.precioUF, d.m2) : null; return x != null ? `${miles(x)} UF` : null; }) },
     { dato: "Veredicto", valores: c((d) => d.porRevisar ? PRECIO_BAJO_RADIO_COPY.porRevisar : d.regla ? etiquetaRegla(d.veredicto) : (d.veredicto ? `${etiquetaVeredicto(d.veredicto, "frase")}${d.score != null ? ` · ${d.score}` : ""}` : null)) },
-    { dato: "Flujo mensual", valores: c((d) => (d.flujo != null && !d.porRevisar ? flujoTexto(d.flujo) : null)) },
-    { dato: "Rinde al año", valores: c((d) => { const x = d.precioUF && !d.porRevisar ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
+    { dato: "Flujo mensual", valores: c((d) => (d.flujo != null && !d.porRevisar ? (d.regla ? cifraMesRegla(d.flujo)?.texto ?? null : flujoTexto(d.flujo)) : null)) },
+    { dato: ds.some((d) => d.regla) ? REGLA_TARJETA_COPY.rinde : "Rinde al año", valores: c((d) => { const x = d.precioUF && !d.porRevisar ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
     { dato: "Arriendo estimado", valores: c((d) => (d.arriendo ? `$${miles(d.arriendo)}` : null)) },
   ];
 }

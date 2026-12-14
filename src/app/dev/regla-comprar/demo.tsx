@@ -23,7 +23,10 @@ const PINES: Record<string, PinMapa> = {
   gris: base(3, { comuna: "Providencia", lat: -33.4263, lng: -70.6143, flujo: -152_000, precioUF: 3_890, arriendo: 690_000 }),
   sobra: base(4, { comuna: "Santiago", lat: -33.4430, lng: -70.6510, flujo: 79_081, precioUF: 2_350, arriendo: 560_000 }),
   ajustar: { ...base(5, { comuna: "Macul", lat: -33.4897, lng: -70.5993, precioUF: 3_180, veredicto: "AJUSTA SUPUESTOS", score: 71, flujo: -132_000 }), neg: { d: 5.8, p: 2996, s: null, f: null } } as PinNegociado,
-  "ajustar-sin": { ...base(6, { comuna: "San Miguel", veredicto: "AJUSTA SUPUESTOS", score: 58, flujo: -210_000 }), neg: { d: 22.4, p: 2522, s: null, f: null } } as PinNegociado,
+  // UN AJUSTAR CON REBAJA DE MÁS DE 15 % (revisión del 14-dic-2026, puntos 6 y 7): el mapa lo entrega como No conviene, sin cifras
+  // (explorar_mapa_todos › v = 2), y así lo muestran la tarjeta, la lista, la comparación y Guardados. La tarjeta «Ajustar» sin precio no
+  // existe con datos reales: este caso muestra lo que la persona ve de verdad.
+  "ajustar-sin": base(6, { comuna: "San Miguel", veredicto: "BUSCAR OTRA", score: null, flujo: null, arriendo: null }),
   no: base(7, { comuna: "Estación Central", veredicto: "BUSCAR OTRA", score: 41, flujo: null, arriendo: null, precioUF: 2_980 }),
 };
 PINES["gris-todos"] = PINES.gris;
@@ -34,16 +37,21 @@ const filas = (n: number, o: Partial<NonNullable<FilasGuardado["evaluacion"]>>, 
   evaluacion: { precioUF: 3250, veredicto: "COMPRAR", score: 84, flujo: -78_000, arriendo: 620_000, venta: null, nivel: "Comprar", rebajaPct: null, ...o }, ...extra,
 });
 
+/** Guardados con los MISMOS deptos de la tarjeta y de Comparar (revisión del 14-dic-2026): precio, arriendo, flujo y rebaja salen del pin. */
+const guardadoDePin = (n: number, p: PinMapa, nivel: string, rebajaPct: number | null) => filas(n,
+  { precioUF: p.precioUF, veredicto: p.veredicto, score: p.score, flujo: p.flujo, arriendo: p.arriendo, nivel, rebajaPct } as never,
+  { comuna: p.comuna, m2: p.m2, tipologia: p.tipologia });
+
 export function DemoRegla({ caso }: { caso: string }) {
   const [abierta, setAbierta] = useState(true);
   const nada = () => {};
   if (caso === "guardados") {
     const g = [
-      filas(1, {}),
-      filas(2, { comuna: "Providencia", precioUF: 3890, flujo: -152_000, arriendo: 690_000 } as never, { comuna: "Providencia" }),
-      filas(3, { veredicto: "AJUSTA SUPUESTOS", nivel: "Ajustar", rebajaPct: 5.8, flujo: -132_000 }, { comuna: "Macul" }),
-      filas(4, { veredicto: "AJUSTA SUPUESTOS", nivel: "Ajustar", rebajaPct: null, flujo: -210_000 }, { comuna: "San Miguel" }),
-      filas(5, { veredicto: "BUSCAR OTRA", nivel: "No conviene", flujo: null, arriendo: null }, { comuna: "Estación Central" }),
+      guardadoDePin(1, PINES.dentro, "Comprar", null),
+      guardadoDePin(2, PINES.gris, "Comprar", null),
+      guardadoDePin(3, PINES.ajustar, "Ajustar", (PINES.ajustar as PinNegociado).neg.d),
+      guardadoDePin(4, { ...PINES["ajustar-sin"], veredicto: "AJUSTA SUPUESTOS", flujo: -210_000, arriendo: 620_000 }, "Ajustar", null),
+      guardadoDePin(5, PINES.no, "No conviene", null),
     ].map(guardadoDeFilas);
     return <main style={{ minHeight: "100dvh", padding: 16, maxWidth: 720, margin: "0 auto", fontFamily: "var(--font-ui), Inter, 'Helvetica Neue', Arial, sans-serif" }} data-demo-regla="guardados"><GuardadosCasa inicial={g} uf={UF} /></main>;
   }

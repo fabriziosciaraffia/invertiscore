@@ -823,3 +823,7 @@
 /* Los rótulos de la regla son más largos que los de hoy («Rinde al año (bruto)»): si no caben, bajan a una segunda línea en vez de
    salirse de la celda (medido en 360 × 740: 102 px de rótulo en 88 px útiles). */
 .ex-franja[data-regla] .ex-cifra > span { white-space: normal; overflow-wrap: anywhere; line-height: 14px; }
+/* Las cifras de una misma fila, a la misma altura (revisión del 14-dic-2026): las celdas de la fila se estiran a la más alta y la
+   cifra baja al pie de la suya, aunque el rótulo de la vecina ocupe dos líneas. */
+.ex-franja[data-regla] { align-items: stretch; }
+.ex-franja[data-regla] .ex-cifra { justify-content: space-between; }

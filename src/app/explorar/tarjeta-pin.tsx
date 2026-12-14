@@ -434,7 +434,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                     )}
                   </span>
                   {/* EL TITULAR DE LA REGLA (láminas 19 y 19a): un Comprar dentro de lo que pondría, o que pasa lo que pondría (en gris). */}
-                  {tit && <p className="ex-regla-titular" data-explorar="regla-titular" data-gris={tit.gris ? "1" : undefined}><b>{tit.titular}</b> <span data-explorar="regla-linea">{tit.linea}</span></p>}
+                  {tit && <p className="ex-regla-titular" data-explorar="regla-titular" data-gris={tit.gris ? "1" : undefined}><b>{tit.titular}</b> {tit.linea && <span data-explorar="regla-linea">{tit.linea}</span>}</p>}
                   {regla ? (
                     // LAS CUATRO CELDAS DE LA REGLA (lámina 19), en este orden: Publicado · Arriendo estimado · Rinde al año (bruto) · Pones al mes
                     // (sin signo) o Te sobran al mes (con «+»). No conviene, solo el publicado; sin cuenta, el resto borroso.
@@ -450,7 +450,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                         <>
                           <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.arriendo}</span><b data-explorar="arriendo">{p.arriendo != null ? `$${miles(p.arriendo)}` : "—"}</b></div>
                           <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.rinde}</span><b data-explorar="cap-rate">{rindeBrutoRegla(p.arriendo, p.precioUF, uf) ?? "—"}</b></div>
-                          {!analizadoAqui && <div className="ex-cifra"><span data-explorar="flujo-etiqueta">{cifraRegla?.etiqueta ?? REGLA_TARJETA_COPY.pones}</span><b data-explorar="flujo" className={cifraRegla?.pones ? "ex-neg" : undefined}>{flujoVisto === undefined ? "…" : cifraRegla?.texto ?? "—"}</b></div>}
+                          {!analizadoAqui && <div className="ex-cifra"><span data-explorar="flujo-etiqueta">{cifraRegla?.etiqueta ?? REGLA_TARJETA_COPY.pones}</span><b data-explorar="flujo">{flujoVisto === undefined ? "…" : cifraRegla?.texto ?? "—"}</b></div>}
                         </>
                       ))}
                     </div>

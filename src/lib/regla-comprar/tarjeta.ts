@@ -4,7 +4,8 @@
 // apagada, cada pantalla usa el código de antes sin pasar por este archivo.
 // LOS TEXTOS SON LOS DE LAS LÁMINAS 19 Y 19a (mandan sobre el documento del diseño). Reglas:
 //   · las etiquetas son «Comprar», «Ajustar» y «No conviene», sin puntaje al lado en todo lo que es mapa;
-//   · «Pones al mes» va SIN signo; cuando el depto deja plata, «Te sobran al mes» con el «+»;
+//   · «Pones al mes» va SIN signo; cuando el depto deja plata, «Te sobran al mes» con el «+». Las dos, redondeadas a miles y en el color
+//     normal del texto, nunca en rojo, en ningún nivel (revisión del 14-dic-2026: el rojo está reservado);
 //   · «Rinde al año (bruto)» es el arriendo de un año sobre el precio (la cifra de antes, con el nombre nuevo);
 //   · el GRIS POR APORTE: con perfil, un Comprar en que se pone al mes más de lo que la persona dijo que pondría; sin perfil (o con el
 //     aporte libre) no hay grises, y con «Muéstrame todos» todos van en color;
@@ -17,6 +18,8 @@ import { precioRecomendadoUF } from "@/lib/reanalisis";
 import type { Veredicto } from "@/lib/types";
 
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
+/** Las cifras de cada mes van redondeadas a miles (corrección 4 de la revisión del 14-dic-2026): «$79.081» se dice «$79.000». */
+export const milesMes = (n: number) => (Math.round(Math.abs(n) / 1000) * 1000).toLocaleString("es-CL");
 const pctUno = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 
 /** El nivel guardado por el cron (`avisos_evaluados.nivel_activo`) como el veredicto que persiste el sitio. null si no tiene nivel. */
@@ -44,16 +47,17 @@ export const REGLA_TARJETA_COPY = {
   convieneDesde: (uf: number) => `Conviene desde UF ${miles(uf)}`,
 } as const;
 
-/** PROPUESTA, SIN APROBAR (va al reporte de la tanda 3; NO se muestra en pantalla hasta que Fabrizio la apruebe): el titular de un Comprar
- *  que se paga solo o deja plata, con el mismo tono —corto y desde la persona—. Mientras no esté aprobada, esa tarjeta va sin titular. */
-export const TITULAR_SE_PAGA_PROPUESTO = { cero: "Conviene y no pones plata al mes.", sobra: "Conviene y te sobra plata al mes." } as const;
+/** El titular de un Comprar que se paga solo o deja plata (aprobado en la revisión del 14-dic-2026). Lleva el titular sin segunda
+ *  línea: no hay aporte que comparar. Solo con perfil, como los otros dos. */
+export const TITULAR_SE_PAGA = { cero: "Conviene y no pones plata al mes.", sobra: "Conviene y te sobra plata al mes." } as const;
 
-/** La cuarta celda: «Pones al mes $78.000» (sin signo: el rótulo ya dice que la pones) o «Te sobran al mes +$79.081». Sin flujo, null. */
+/** La cuarta celda: «Pones al mes $78.000» (sin signo: el rótulo ya dice que la pones) o «Te sobran al mes +$79.000», a miles. Lo que
+ *  redondea a $0 es «Te sobran al mes $0»: ni se pone ni sobra. Sin flujo, null. */
 export function cifraMesRegla(flujo: number | null | undefined): { etiqueta: string; texto: string; pones: boolean } | null {
   if (flujo == null || !Number.isFinite(flujo)) return null;
-  return flujo < 0
-    ? { etiqueta: REGLA_TARJETA_COPY.pones, texto: `$${miles(flujo)}`, pones: true }
-    : { etiqueta: REGLA_TARJETA_COPY.sobran, texto: `+$${miles(flujo)}`, pones: false };
+  const r = Math.round(flujo / 1000) * 1000;
+  if (r < 0) return { etiqueta: REGLA_TARJETA_COPY.pones, texto: `$${milesMes(r)}`, pones: true };
+  return { etiqueta: REGLA_TARJETA_COPY.sobran, texto: r === 0 ? "$0" : `+$${milesMes(r)}`, pones: false };
 }
 
 /** «Rinde al año (bruto)»: el arriendo de un año sobre el precio, «5,8 %». null sin arriendo, precio o UF. */
@@ -69,12 +73,14 @@ export function grisPorAporte(p: { comprar: boolean; flujo: number | null | unde
   return p.flujo < -p.aporte;
 }
 
-/** El titular y la segunda línea de un Comprar con perfil. null sin perfil, sin flujo o si se paga solo (su titular está por aprobar). */
+/** El titular y la segunda línea de un Comprar con perfil. null sin perfil o sin flujo. El que se paga solo (pone $0 al mes, a miles) o
+ *  deja plata lleva su titular sin segunda línea (`linea` vacía). */
 export function titularComprar(p: { flujo: number | null | undefined; aporte: number | null | undefined; todos?: boolean }): { titular: string; linea: string; gris: boolean } | null {
   if (p.aporte == null || !Number.isFinite(p.aporte) || p.flujo == null || !Number.isFinite(p.flujo)) return null;
   if (p.flujo < -p.aporte) return { titular: REGLA_TARJETA_COPY.gris.titular, linea: REGLA_TARJETA_COPY.gris.linea(p.aporte), gris: !p.todos };
-  if (p.flujo < 0) return { titular: REGLA_TARJETA_COPY.dentro.titular, linea: REGLA_TARJETA_COPY.dentro.linea(p.aporte), gris: false };
-  return null;
+  const r = Math.round(p.flujo / 1000) * 1000;
+  if (r < 0) return { titular: REGLA_TARJETA_COPY.dentro.titular, linea: REGLA_TARJETA_COPY.dentro.linea(p.aporte), gris: false };
+  return { titular: r === 0 ? TITULAR_SE_PAGA.cero : TITULAR_SE_PAGA.sobra, linea: "", gris: false };
 }
 
 /** EL PRECIO OBJETIVO de un Ajustar: solo con rebaja de 15 % o menos (también si es chica), redondeado como el botón del re-análisis
@@ -93,10 +99,17 @@ export const UMBRAL_MES_REGLA = 10_000;
 
 const elR = (d: DeptoCmpRegla) => `el de ${d.nombre}`;
 const ElR = (d: DeptoCmpRegla) => `El de ${d.nombre}`;
-const alMes = (f: number) => (f < 0 ? `pones $${miles(f)} al mes` : `te sobran $${miles(f)} al mes`);
-const condicionRegla = (d: DeptoCmpRegla): string => (d.clase === "comprar" ? "dice Comprar al precio publicado"
+const alMes = (f: number) => (f < 0 ? `pones $${milesMes(f)} al mes` : `te sobran $${milesMes(f)} al mes`);
+/** Lo que dice la frase de cada depto: un depto no «dice» (revisión del 14-dic-2026): «conviene al precio publicado», «conviene desde
+ *  UF 2.996», «no conviene a ese precio». */
+const condicionRegla = (d: DeptoCmpRegla): string => (d.clase === "comprar" ? "conviene al precio publicado"
   : d.clase === "ajustar" ? (d.convieneDesdeUF != null ? `conviene desde UF ${miles(d.convieneDesdeUF)}` : "conviene solo con un precio bastante menor")
   : "no conviene a ese precio");
+/** Después del primero, un «conviene» que repite el del primero se calla: «el de Macul, desde UF 2.996». */
+const condicionSegunda = (g: DeptoCmpRegla, b: DeptoCmpRegla): string => {
+  const c = condicionRegla(b);
+  return condicionRegla(g).startsWith("conviene ") && c.startsWith("conviene ") ? `, ${c.slice("conviene ".length)}` : ` ${c}`;
+};
 
 /** ¿`a` le gana a `b`? Primero el nivel; con el mismo nivel, el que deja más (o con el que pones menos) al mes, por más del umbral. */
 export function ganaRegla(a: DeptoCmpRegla, b: DeptoCmpRegla): boolean {
@@ -116,6 +129,6 @@ export function quienGanaRegla(ds: readonly DeptoCmpRegla[]): string {
     const otros = resto.map((b) => (b.flujo != null ? `${alMes(b.flujo)} en ${elR(b)}` : elR(b))).join(" y ");
     return `${ElR(g)}, con el que pones menos al mes: ${g.flujo != null ? alMes(g.flujo) : ""}, contra ${otros}.`.replace(": , contra", ", contra");
   }
-  const demas = resto.map((b) => `${elR(b)} ${condicionRegla(b)}`).join(", y ");
+  const demas = resto.map((b) => `${elR(b)}${condicionSegunda(g, b)}`).join("; ");
   return `${ElR(g)} ${condicionRegla(g)}; ${demas}.`;
 }
