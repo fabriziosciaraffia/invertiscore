@@ -5,6 +5,9 @@ interruptor**: sin la fila `config.regla_comprar`, como hoy, Franco dice lo mism
 5 (Franco dentro del depto) pasa a la tanda 7, por decisión de Fabrizio: la ruta dentro del depto sigue con `ctxConversacion(admin)`, sin
 la regla.
 
+**Las correcciones del 14-dic (al final) mandan sobre lo de abajo** donde no coinciden: «¿Cuál me conviene?», la línea y las
+condiciones de la tabla, el texto de «qué es convenir» y la página de prueba.
+
 ## Qué dice Franco con la regla
 
 - **«¿Por qué conviene / no conviene…?»** (`comparar-mapa-charla.ts › porQueRegla`):
@@ -88,3 +91,35 @@ la regla.
 
 `/dev/regla-comprar?caso=franco` (sin perfil), `?caso=franco-perfil` (pie 10 % a 20 años) y `?caso=franco-apagada` (las mismas preguntas,
 como hoy). Usa las funciones reales con deptos de muestra, sin base, sin modelo y sin sesión. Capturas en `capturas-tanda-4/`.
+
+## Correcciones del 14-dic (revisión de Claude sobre las capturas)
+
+1. **«¿Cuál me conviene?» elige** (`comparar-mapa-charla.ts › eligeRegla`): primero cuál, después por qué.
+   - Niveles distintos: «Te conviene el de Metro Ñuble (F‑48213): conviene al precio publicado. El de Metro Irarrázaval (F‑51907),
+     solo desde UF 2.950.» (o «no conviene a ese precio», o «no conviene ni con 15 % menos»).
+   - Mismo nivel: gana con el que pones menos al mes, y lo dice: «Los dos convienen al precio publicado. Te conviene el de …, con el
+     que pones menos al mes: $60.000, contra $140.000 en el de …».
+   - Ninguno conviene: lo dice sin elegir. «Ninguno de los dos conviene al precio publicado. El de X, solo desde UF Y.», o «Ninguno de
+     los dos conviene a su precio, ni con 15 % menos.».
+   - Banco: RC-10 (Ajustar + No conviene), RC-11 (dos No conviene sin precio objetivo) y RC-12 (Comprar + No conviene).
+2. **Una sola condición por conversación.** La tabla «Si el depto sube de valor» usa el pie y el plazo de la tarjeta de comparación que
+   tiene arriba (`condVista` en `comparar-mapa-servidor.ts`: el plazo del perfil si el mapa lo aplica, si no el de la pantalla; el pie de
+   la pantalla) y el mes es la cifra de la tarjeta (`cifraMesRegla(d.flujo)`). Ya no lee el perfil por su cuenta: `finDelPerfil` y
+   `finDeFila` salieron de `vivo-servidor.ts`. El caso «pie 10 % del perfil» de la entrega anterior ya no existe.
+3. **Texto de «qué es convenir»** (`tema_conviene_regla`), el de Claude, tal cual: «Un depto conviene cuando deja ganancia aunque suba
+   poco de valor. La prueba: si sube solo lo esperable en su comuna, tiene que ganar al año más que la tasa del crédito más medio punto.
+   No depende de tu pie ni de tu plazo.»
+4. **La línea va antes de la tabla**: «Lo que ganaría al año el de X, con pie P % a N años: pones $Y al mes.», en su burbuja, y después
+   la tabla (sin texto debajo; `conversacion.tsx` no dibuja una burbuja vacía).
+
+Pruebas: tier REGLA-COMPRAR §11 reescrito (la línea primero, igual a la tarjeta en pie, plazo y mes; el texto exacto; el servidor con
+`condVista`; sin burbuja vacía) y **13 mutaciones más, todas en rojo**: un Comprar que no elige, ninguno que elige a la fuerza (dos), el
+mismo nivel que elige el que pone más, «solo desde» perdido, volver a la frase de la vista, la línea después de la tabla, el plazo fijo
+en 30, el mes de otra cifra, el servidor con el pie del perfil, el texto viejo y la burbuja vacía.
+
+Página de prueba (reemplaza la de arriba): `?caso=franco` (pie 20 % a 30 años), `?caso=franco-20` (perfil a 20 años: la tarjeta y la
+tabla dicen 20 años y $131.000), `?caso=franco-mismo`, `?caso=franco-ninguno` y `?caso=franco-apagada`. Capturas a 360 × 740 en
+`capturas-tanda-4/`.
+
+**Hallazgo, sin tocar:** la frase de la vista de comparación (tanda 3, `quienGanaRegla`) dice «pones $60.000 al mes, contra pones
+$140.000 al mes en el de …»: el «pones» se repite.
