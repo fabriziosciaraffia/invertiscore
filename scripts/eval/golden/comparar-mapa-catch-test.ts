@@ -445,7 +445,12 @@ export function runPonesSinSigno(F: (m: string) => void): void {
   if (sobran.et !== "Te sobran al mes" || sobran.v !== "+$99.047") F(`9 · «Te sobran al mes» con 99.047 dice «${sobran.et} ${sobran.v}» (sigue con su +)`);
   if (cero.et !== "Te sobran al mes" || cero.v !== "+$0" || nada.v !== "—") F(`9 · el cero o el sin dato cambian de forma («${cero.et} ${cero.v}», «${nada.v}»)`);
   const vista = leer("src/app/explorar/comparar-mapa-vista.tsx");
-  if (!vista.includes("<dt>{cifraAlMes(c.flujo).et}</dt>") || !vista.includes("data-explorar=\"comparar-flujo\">{cifraAlMes(c.flujo).v}</dd>")) F("9 · la celda de la comparación no usa cifraAlMes (rótulo y cifra)");
+  // ⚠ ACTA 14-dic-2026 (revisión de la tanda 3 de la regla de Comprar): la celda elige su forma en una sola variable — con la regla,
+  // cifraMesRegla (a miles); sin ella, cifraAlMes entera, rótulo y cifra, como hasta hoy. Se exige la rama apagada tal cual y que la
+  // celda dibuje esa variable, no otra.
+  if (!vista.includes(": cifraAlMes(c.flujo);") || !vista.includes("<dt>{x.et}</dt>") || !vista.includes("data-explorar=\"comparar-flujo\">{x.v}</dd>")
+    || !/const x = regla \? \{ et: m\?\.etiqueta \?\? REGLA_TARJETA_COPY\.sobran, v: m\?\.texto \?\? "—" \} : cifraAlMes\(c\.flujo\);/.test(vista))
+    F("9 · la celda de la comparación no usa cifraAlMes (rótulo y cifra) con la regla apagada");
   const tarjeta = leer("src/app/explorar/tarjeta-pin.tsx");
   if (!tarjeta.includes("{neg ? TARJETA_COPY.pones : TARJETA_COPY.teSobran}") || !tarjeta.includes("`$${miles(Math.abs(flujoVisto))}`")) F("9 · la tarjeta del mapa dejó de decir «Pones al mes» con la cifra sin signo");
 }
