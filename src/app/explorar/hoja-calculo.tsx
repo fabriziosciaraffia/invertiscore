@@ -13,11 +13,13 @@ import { useEffect, useRef } from "react";
 import { COMO_SE_CALCULA, type TasaDelMotor } from "@/lib/explorar/portal";
 import { textoComoSeCalcula } from "@/lib/explorar/mapa-todos";
 
-export function HojaCalculo({ tasa, elegida = null, sinCuenta, alCerrar }: {
+export function HojaCalculo({ tasa, elegida = null, sinCuenta, regla = false, alCerrar }: {
   tasa: TasaDelMotor | null;
   /** La tasa elegida en Filtros (30-oct-2026); null = la de hoy. */
   elegida?: number | null;
   sinCuenta: boolean;
+  /** Con la regla de Comprar (15-dic-2026): Ajustar llega hasta 15 % menos, como la capa. */
+  regla?: boolean;
   alCerrar: () => void;
 }) {
   const boton = useRef<HTMLButtonElement>(null);
@@ -32,7 +34,7 @@ export function HojaCalculo({ tasa, elegida = null, sinCuenta, alCerrar }: {
   }, []);
   const c = COMO_SE_CALCULA;
   // EL TEXTO DEL 26-NOV-2026 (lámina 5d): pie, plazo, tasa y el 10 % de la misma fuente que usa el mapa (mapa-todos.ts › textoComoSeCalcula).
-  const t = textoComoSeCalcula(tasa?.tasa ?? null, sinCuenta);
+  const t = textoComoSeCalcula(tasa?.tasa ?? null, sinCuenta, regla);
   return (
     <div className="ex-calculo-velo" data-explorar="calculo" onClick={(e) => { if (e.target === e.currentTarget) alCerrar(); }}>
       <section className="ex-calculo" role="dialog" aria-modal="true" aria-labelledby="ex-calculo-t">

@@ -388,7 +388,9 @@ export async function runExplorarNegociarTier(): Promise<{ hard: number }> {
     const sin = eventoAnalisisCreado({ userId: "u", analysisId: "a", modalidad: "ltr", via: "explorar" }).properties as Record<string, unknown>;
     if (ev.precio_negociado !== true || ev.descuento_pct !== 4.2 || "precio_negociado" in sin) F(`5 · analisis_creado no lleva la marca del precio negociado: ${JSON.stringify(ev)}`);
     // El navegador manda el precio y el tope solo para un negociado con cifras.
-    if (!/esNegociado\(it\) && conCifrasNegociado\(it\) && filtros\.negociar != null \? \{ precioNegociadoUF: it\.neg\.p, topeNegociar: filtros\.negociar \}/.test(cuerpo(cliente, "async function analizar("))) F("5 · «Ver este depto a UF X» no manda el precio negociado y el tope");
+    // ⚠ ACTA 15-dic-2026 (regla de Comprar, corrección de la tanda 4): el tope va por topeDelInforme —el elegido, o el que alcanza su
+    // descuento—, y un Ajustar de la regla con rebaja de 10 a 15 % se analiza al publicado (la ruta acepta hasta 10 %). Sin la regla, igual.
+    if (!/esNegociado\(it\) && conCifrasNegociado\(it\) && filtros\.negociar != null && topeDelInforme\(filtros\.negociar, it\.neg\.d\) != null \? \{ precioNegociadoUF: it\.neg\.p, topeNegociar: topeDelInforme\(filtros\.negociar, it\.neg\.d\) \}/.test(cuerpo(cliente, "async function analizar("))) F("5 · «Ver este depto a UF X» no manda el precio negociado y el tope");
     // El pop-up y la tarjeta: los dos veredictos y el botón.
     const pop = texto(hPopN);
     if (!/Al precio publicado − Ajustar/.test(pop) || !/Si consigues UF 2\.950 \(−4,2 %\) ✓ Comprar · 71/.test(pop)) F(`5 · el pop-up del negociado no dice los dos veredictos: «${pop.slice(0, 200)}»`);

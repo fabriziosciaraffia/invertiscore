@@ -21,7 +21,7 @@ import { BORROSO } from "@/lib/explorar/abierto";
 import { claseDePin, esNegociado, NEGOCIAR_COPY, type PinNegociado } from "@/lib/explorar/capa-negociar";
 import { LineasDesglose } from "./desglose";
 import { Borroso, BotonCompartir, ChipRegla, Corazon, ImagenDepto, VeredictoDelPin, VeredictosNegociado } from "./tarjeta-pin";
-import { cifraMesRegla } from "@/lib/regla-comprar/tarjeta";
+import { cifraMesRegla, conPlazo } from "@/lib/regla-comprar/tarjeta";
 import { ChipInformePropio } from "@/components/guia/ChipInformePropio";
 import type { ResumenInforme } from "@/lib/informe-propio";
 
@@ -30,7 +30,7 @@ const TANDA = 30;
 const CIERRE_DESLIZANDO_PX = 90;
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
-export function ListaPortal({ pines, negociados = [], noConviene = [], tope = null, desglose, calculando, orden, analizados, resumenes = {}, guardados, alOrden, alAbrir, alGuardar, alCompartir, alPrepararCompartir, alAvisame, alCerrar, sinCuenta = false, regla = false }: {
+export function ListaPortal({ pines, negociados = [], noConviene = [], tope = null, desglose, calculando, orden, analizados, resumenes = {}, guardados, alOrden, alAbrir, alGuardar, alCompartir, alPrepararCompartir, alAvisame, alCerrar, sinCuenta = false, regla = false, plazo = null }: {
   pines: PinMapa[];
   /** Los − Ajustar (vacía si la capa no se ve): van después de los que convienen. */
   negociados?: PinNegociado[];
@@ -56,6 +56,8 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
   alCompartir: (p: PinMapa) => void;
   alPrepararCompartir?: (p: PinMapa) => void;
   alAvisame: () => void;
+  /** El plazo de las cifras de la lista (el del mapa): con la regla, si no es 30, el rótulo lo dice (15-dic-2026, tarjeta.ts › conPlazo). */
+  plazo?: number | null;
   /** Cierra la lista: la X, el botón «Mapa», deslizar hacia abajo, Escape o tocar fuera (en el teléfono). */
   alCerrar: () => void;
   /** Sin cuenta (29-oct-2026, la puerta E): el flujo va borroso, con un relleno fijo (no viaja al navegador). */
@@ -148,7 +150,7 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
                         ) : regla ? (
                           <span className="ex-linea2">
                             <VeredictoDelPin p={p} regla />
-                            {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : (() => { const c = cifraMesRegla(p.flujo); return c && <> · {c.etiqueta} <b>{c.texto}</b></>; })()}
+                            {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : (() => { const c = cifraMesRegla(p.flujo); return c && <> · {conPlazo(c.etiqueta, plazo)} <b>{c.texto}</b></>; })()}
                           </span>
                         ) : (
                           <span className="ex-linea2">

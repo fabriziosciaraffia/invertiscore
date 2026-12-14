@@ -74,6 +74,18 @@ export function GuardadosCasa({ inicial, uf }: { inicial: DeptoGuardado[]; uf: n
                 </tbody>
               </table>
             </div>
+            {/* EN EL CELULAR (15-dic-2026, propuesta aprobada): bajo 480 px, una tarjeta por depto, una debajo de otra, con los mismos datos
+                de la tabla —con 3 deptos las columnas se cortaban—. La tabla y las tarjetas salen de la misma `tablaComparacion`. */}
+            <ul className="ca-comparar-tarjetas" data-casa="guardados-tarjetas">
+              {elegidos.map((d, i) => (
+                <li key={d.avisoId} className="ca-comparar-tarjeta" data-casa="guardados-tarjeta">
+                  <b className="ca-comparar-tarjeta-t">{tabla[0].valores[i]}</b>
+                  <dl>
+                    {tabla.slice(1).map((f) => <div key={f.dato}><dt>{f.dato}</dt><dd>{f.valores[i]}</dd></div>)}
+                  </dl>
+                </li>
+              ))}
+            </ul>
             <button type="button" className="ca-guardado-quitar" onClick={() => setComparando(false)}>{C.cerrarComparacion}</button>
           </div>
         )}

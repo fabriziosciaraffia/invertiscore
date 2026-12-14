@@ -31,9 +31,13 @@ import { CLAVE_CONVIENEN_MAPA, CLAVE_CONVIENEN_MAPA_REGLA, claveConvienen } from
 import { conRegla, negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche } from "../../../src/lib/explorar/portal-servidor";
 import { nocheExplorar } from "../../../src/lib/explorar/portal-cache";
 import { sinComentarios } from "./lectura-paginada-catch-test";
-import { cifraMesRegla, ETIQUETA_REGLA, grisPorAporte, precioObjetivoUF, quienGanaRegla, REGLA_TARJETA_COPY, rindeBrutoRegla, TITULAR_SE_PAGA, titularComprar, type DeptoCmpRegla } from "../../../src/lib/regla-comprar/tarjeta";
+import { celdaMesRegla, cifraMesRegla, conPlazo, ETIQUETA_REGLA, REBAJA_MAX_OBJETIVO_PCT, grisPorAporte, precioObjetivoUF, quienGanaRegla, REGLA_TARJETA_COPY, rindeBrutoRegla, TITULAR_SE_PAGA, titularComprar, type DeptoCmpRegla } from "../../../src/lib/regla-comprar/tarjeta";
 import { guardadoDeFilas, grisGuardado, lineaGuardado, tablaComparacion, type FilasGuardado } from "../../../src/lib/explorar/guardados";
 import { precioRecomendadoUF } from "../../../src/lib/reanalisis";
+import { compactarNegociados, negociadoDeFila, negociadosVisibles, topeDelInforme, topeVisible } from "../../../src/lib/explorar/capa-negociar";
+import { compactar, FILTROS_GLOBALES } from "../../../src/lib/explorar/portal";
+import { cifrasDeLaNoche } from "../../../src/lib/explorar/cifras-noche";
+import { textoComoSeCalcula } from "../../../src/lib/explorar/mapa-todos";
 import { clasesDeLaRegla } from "../../../src/lib/regla-comprar/mapa";
 import { planComparar, preguntaCmp, respuestaComparar, tarjetaCmpMapa } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
@@ -273,13 +277,14 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   // 1 · «Pones al mes» nunca en rojo con la regla: ni en la tarjeta, ni en la lista, ni en la comparación, ni en Guardados.
   if (/ex-neg/.test(franjaRegla.slice(0, franjaRegla.indexOf(") : ("))) || /cifraRegla\?\.pones \?/.test(tarjeta)) F("10 · la cuarta celda de la regla va en rojo");
   const lista = codigo("src/app/explorar/lista-portal.tsx");
-  if (!/\{c\.etiqueta\} <b>\{c\.texto\}<\/b>/.test(lista)) F("10 · «Pones al mes» de la lista va en rojo (o no usa cifraMesRegla)");
+  // (15-dic-2026: el rótulo lleva el plazo si no es 30, §12) Sigue sin rojo: la etiqueta y la cifra, sin `ex-neg`.
+  if (!/\{conPlazo\(c\.etiqueta, plazo\)\} <b>\{c\.texto\}<\/b>/.test(lista)) F("10 · «Pones al mes» de la lista va en rojo (o no usa cifraMesRegla)");
   // 2 · «Rinde al año (bruto)» también en la comparación y en Guardados, con la regla
   const cmpVista = codigo("src/app/explorar/comparar-mapa-vista.tsx");
   if (!/<dt>\{regla \? REGLA_TARJETA_COPY\.rinde : K\.rinde\}<\/dt>/.test(cmpVista)) F("10 · la comparación con la regla no dice «Rinde al año (bruto)»");
   if (!/const m = regla \? cifraMesRegla\(c\.flujo\) : null;/.test(cmpVista)) F("10 · la comparación con la regla no redondea lo del mes a miles (cifraMesRegla)");
   const tablaG = tablaComparacion([gRegla], 39500);
-  if (!tablaG.some((f) => f.dato === "Rinde al año (bruto)") || tablaG.find((f) => f.dato === "Flujo mensual")?.valores[0] !== cifraMesRegla(gRegla.flujo)?.texto) F(`10 · la tabla de Guardados con la regla no dice «Rinde al año (bruto)» o no redondea el mes: ${JSON.stringify(tablaG)}`);
+  if (!tablaG.some((f) => f.dato === "Rinde al año (bruto)") || tablaG.find((f) => f.dato === "Al mes")?.valores[0] !== celdaMesRegla(gRegla.flujo)) F(`10 · la tabla de Guardados con la regla no dice «Rinde al año (bruto)» o no redondea el mes: ${JSON.stringify(tablaG)}`);
   // 3 · las cifras de una fila, a la misma altura
   const css = codigo("src/app/explorar/explorar.css");
   if (!/\.ex-franja\[data-regla\] \.ex-cifra \{ justify-content: space-between; \}/.test(css) || !/\.ex-franja\[data-regla\] \{ align-items: stretch; \}/.test(css)) F("10 · las cifras de la franja de la regla no quedan alineadas en la fila");
@@ -382,6 +387,54 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   if (!/const \{ tir, flujo \} = plataYFlujo\(a\.x, a\.baseUF, fin\.piePct, fin\.plazo\);/.test(vivoSrc)) F("11 · «De tu plata» no sale de la misma corrida que el cron (plataYFlujo)");
   const ra = codigo("src/lib/activo/regla-activo.ts");
   if (!/export function tirPlataPropia\([^)]*\): TirPlata \{\s*return plataYFlujo\(x, baseUF, pie, plazo\)\.tir;/.test(ra)) F("11 · el cron y la tabla no usan la misma función (tirPlataPropia ≠ plataYFlujo)");
+
+  // ── 12 · CORRECCIONES DEL 15-DIC-2026 (tras la tanda 4) ──
+  // (a) AJUSTAR HASTA 15 %: con la regla, la capa llega a la rebaja de la regla (15 %) en el mapa, la lista, la barra y el total —con el
+  // tope viejo de 10 %, 2.538 Ajustar con rebaja de 10 a 15 % no se veían ni se contaban—. Apagada, el descuento máximo de siempre.
+  {
+    const ahora = new Date();
+    const alta = Math.floor(ahora.getTime() / 1000) - 3600;
+    const neg = (id: string, d: number) => negociadoDeFila([id, "Ñuñoa", -33.45, -70.6, 50, 2, 1, 3000, null, -50000, 600000, "usado", alta, d, Math.round(3000 * (1 - d / 100)), null, null]);
+    const capa = [neg("00000000-0000-4000-8000-000000000004", 4), neg("00000000-0000-4000-8000-000000000008", 8), neg("00000000-0000-4000-8000-000000000012", 12), neg("00000000-0000-4000-8000-000000000015", 15)];
+    const sinR = negociadosVisibles(capa, FILTROS_GLOBALES, new Set(), ahora).length, conR = negociadosVisibles(capa, FILTROS_GLOBALES, new Set(), ahora, true).length;
+    if (sinR !== 2) F(`12 · apagada, la capa no es la de siempre (hasta ${FILTROS_GLOBALES.negociar} %): ${sinR} de 4`);
+    if (conR !== 4) F(`12 · con la regla, la capa no llega a los Ajustar con rebaja de hasta 15 %: ${conR} de 4`);
+    if (topeVisible(FILTROS_GLOBALES, true) !== REBAJA_MAX_OBJETIVO_PCT || topeVisible(FILTROS_GLOBALES, false) !== FILTROS_GLOBALES.negociar || topeVisible({ ...FILTROS_GLOBALES, modalidad: "str" }, true) !== FILTROS_GLOBALES.negociar) F("12 · topeVisible no es 15 con la regla en renta larga y el de los filtros en los demás casos");
+    const noche = { universo: compactar([]), negociados: compactarNegociados(capa) };
+    const c0 = cifrasDeLaNoche(noche, FILTROS_GLOBALES, ahora), c1 = cifrasDeLaNoche(noche, FILTROS_GLOBALES, ahora, true);
+    if (c0.nAjustar !== 2 || c0.negociadosGlobal !== 2 || c1.nAjustar !== 4 || c1.negociadosGlobal !== 4) F(`12 · el conteo del servidor no sigue el tope de la regla: apagada ${c0.nAjustar}/${c0.negociadosGlobal}, con la regla ${c1.nAjustar}/${c1.negociadosGlobal}`);
+    const pagina = codigo("src/app/explorar/page.tsx");
+    if (!/cifrasDeLaNoche\(noche, filtros, undefined, reglaAbierta\)/.test(pagina) || !/cifrasDeLaNoche\(noche, filtros, undefined, regla\)/.test(pagina)) F("12 · la página no le pasa la regla al conteo del primer pintado");
+    const cli = codigo("src/app/explorar/explorar-cliente.tsx");
+    // Cada llamada a negociadosVisibles (fuera del import) va con la regla, en su misma línea.
+    const llamadas = cli.split("\n").filter((l) => /negociadosVisibles\(/.test(l));
+    const sinRegla = llamadas.filter((l) => !/, undefined, conRegla\)/.test(l)).length;
+    if (!/const conRegla = !!regla;/.test(cli) || sinRegla !== 0 || llamadas.length < 3) F(`12 · alguna capa del cliente no le pasa la regla a negociadosVisibles (${sinRegla} sin ella)`);
+    if (!/desgloseBarra\(total, nAjustar, capa \? topeVisible\(filtros, conRegla\) : null\)/.test(cli) || !/tope=\{capa \? topeVisible\(filtros, conRegla\) : null\}/.test(cli)) F("12 · la barra o la lista dicen el tope de los filtros con la regla");
+    if (!/regla=\{conRegla && filtros\.modalidad !== "str"\}/.test(cli) || !/hasta 15 % menos/.test(textoComoSeCalcula(4.1, false, true).clases[1].texto) || !/hasta 10 % menos/.test(textoComoSeCalcula(4.1, false).clases[1].texto)) F("12 · «¿Cómo se calcula?» no dice 15 % con la regla y 10 % sin ella");
+    // Ver detalles de un Ajustar con rebaja de 10 a 15 %: al precio publicado (la ruta del informe negociado llega a 10 %); los demás, como hoy.
+    if (topeDelInforme(10, 12) !== null || topeDelInforme(10, 7) !== 10 || topeDelInforme(5, 7) !== 10 || topeDelInforme(5, 4) !== 5) F("12 · topeDelInforme no lleva al publicado los de 10 a 15 % o cambia el tope de los demás");
+    if (!/topeNegociar: topeDelInforme\(filtros\.negociar, it\.neg\.d\)/.test(cli) || !/conCifrasNegociado\(confirmar\.it\) && topeDelInforme\(filtros\.negociar, confirmar\.it\.neg\.d\) != null/.test(cli)) F("12 · el pedido del informe o el pop-up no usan topeDelInforme");
+  }
+  // (b) EL PLAZO EN EL RÓTULO: «Pones al mes · 20 años» si no es 30; a 30, como está. En la tarjeta (con el plazo del perfil o el del mapa) y la lista.
+  if (conPlazo(REGLA_TARJETA_COPY.pones, 20) !== "Pones al mes · 20 años" || conPlazo(REGLA_TARJETA_COPY.sobran, 25) !== "Te sobran al mes · 25 años" || conPlazo(REGLA_TARJETA_COPY.pones, 30) !== "Pones al mes" || conPlazo(REGLA_TARJETA_COPY.pones, null) !== "Pones al mes") F("12 · conPlazo no dice el plazo distinto de 30 o lo dice a 30");
+  if (!/data-explorar="flujo-etiqueta">\{conPlazo\(cifraRegla\?\.etiqueta \?\? REGLA_TARJETA_COPY\.pones, plazo != null && plazo < 30 \? plazo : plazoMapa\)\}/.test(codigo("src/app/explorar/tarjeta-pin.tsx"))) F("12 · la tarjeta con la regla no dice el plazo en el rótulo");
+  if (!/\{conPlazo\(c\.etiqueta, plazo\)\} <b>\{c\.texto\}<\/b>/.test(codigo("src/app/explorar/lista-portal.tsx")) || !/plazo=\{filtros\.plazo\}/.test(codigo("src/app/explorar/explorar-cliente.tsx"))) F("12 · la lista con la regla no dice el plazo del mapa en el rótulo");
+  // (c) LA COMPARACIÓN DE GUARDADOS: «Al mes» con el verbo en cada celda y sin signo; en el celular, una tarjeta por depto.
+  if (celdaMesRegla(-268000) !== "Pones $268.000" || celdaMesRegla(41000) !== "Te sobran $41.000" || celdaMesRegla(null) !== null) F(`12 · la celda «Al mes» no lleva su verbo sin signo: «${celdaMesRegla(-268000)}», «${celdaMesRegla(41000)}»`);
+  {
+    const base = { comuna: "Ñuñoa", m2: 50, tipologia: "2D1B", activo: true, informeId: null, resumen: null };
+    const gA = guardadoDeFilas({ ...base, avisoId: "a", evaluacion: { precioUF: 3000, veredicto: "COMPRAR", score: 80, flujo: -268000, arriendo: 600000, nivel: "Comprar" }, regla: { aporte: null } });
+    const gB = guardadoDeFilas({ ...base, avisoId: "b", evaluacion: { precioUF: 2500, veredicto: "COMPRAR", score: 80, flujo: 41000, arriendo: 600000, nivel: "Comprar" }, regla: { aporte: null } });
+    const conR = tablaComparacion([gA, gB], 41542).find((f) => /mes/i.test(f.dato));
+    if (conR?.dato !== "Al mes" || conR.valores.join("|") !== "Pones $268.000|Te sobran $41.000") F(`12 · Guardados con la regla no dice «Al mes» con el verbo: ${JSON.stringify(conR)}`);
+    const hA = guardadoDeFilas({ ...base, avisoId: "a", evaluacion: { precioUF: 3000, veredicto: "COMPRAR", score: 80, flujo: -268000, arriendo: 600000 } });
+    if (!tablaComparacion([hA, hA], 41542).some((f) => f.dato === "Flujo mensual")) F("12 · apagada, la comparación de Guardados cambió de rótulo");
+  }
+  if (!/className="ca-comparar-tarjetas"[^]*?tabla\.slice\(1\)\.map/.test(codigo("src/app/dashboard/guardados-casa.tsx"))) F("12 · Guardados no dibuja una tarjeta por depto para el celular");
+  { const css = readFileSync(join(RAIZ, "src/app/dashboard/casa.css"), "utf8").replace(/\/\*[^]*?\*\//g, "");
+    const m = css.match(/@media \(max-width: 479px\) \{([^]*?)\n\}/);
+    if (!/^\.ca-comparar-tarjetas \{ display: none; \}/m.test(css) || !m || !/\.ca-comparar-scroll \{ display: none; \}/.test(m[1]) || !/\.ca-comparar-tarjetas \{ display: flex;/.test(m[1])) F("12 · bajo 480 px la tabla de Guardados no cambia por las tarjetas"); }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
   else console.log("  ✓ VERDE — apagada sin fila o con error, «prueba» solo para cuentas de prueba, la landing lee el número de la regla solo encendida para todos, apagado cada caché y cada pedido son los de antes, y con la regla: sin puntaje, el gris por aporte, «Pones al mes» sin signo, el precio objetivo hasta 15 % y sin «pide»");

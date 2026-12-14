@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { TOPE_NEGOCIAR_PCT } from "@/lib/avisos/negociar-tope";
+import { REBAJA_MAX_OBJETIVO_PCT } from "@/lib/regla-comprar/tarjeta";
 
 /** Las tres clases del mapa, en el orden de la base (campo 8 de explorar_mapa_todos). */
 export type ClaseMapa = "comprar" | "ajustar" | "no";
@@ -146,15 +147,17 @@ export function proporcionClases(c: ConteoClases): Record<ClaseMapa, number> {
 /** «¿CÓMO SE CALCULA?» (26-nov-2026, lámina 5d, texto de Claude y Fabrizio). Pie, plazo y el tope del descuento salen de las mismas
  *  constantes que usa el mapa (deptos/estandar.ts, avisos/negociar-tope.ts) y la tasa, de la del motor (config.tasa_hipotecaria): nunca
  *  escritos a mano. `sinCuenta`: «Con tu cuenta gratis cambias eso en Filtros.»; con cuenta, «Cambias eso en Filtros.». */
-export function textoComoSeCalcula(tasa: number | null, sinCuenta: boolean) {
+export function textoComoSeCalcula(tasa: number | null, sinCuenta: boolean, regla = false) {
+  // Con la regla (15-dic-2026), el tope de Ajustar es el de la regla, 15 % (regla-comprar/tarjeta.ts › REBAJA_MAX_OBJETIVO_PCT): el mismo de la capa.
+  const tope = regla ? REBAJA_MAX_OBJETIVO_PCT : TOPE_NEGOCIAR_PCT;
   const t = tasa != null && tasa > 0 ? `tasa de ${tasa.toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} % (el promedio del Banco Central)` : "la tasa promedio del Banco Central";
   return {
     titulo: "¿Cómo se calcula?",
     intro: `Cada noche Franco revisa los deptos usados en venta en Gran Santiago y calcula si convienen como inversión, con pie de ${PIE_POR_DEFECTO} %, crédito a ${PLAZO_POR_DEFECTO} años y ${t}. ${sinCuenta ? "Con tu cuenta gratis cambias eso en Filtros." : "Cambias eso en Filtros."}`,
     clases: [
       { clase: "comprar" as const, nombre: "Comprar", texto: "conviene al precio publicado." },
-      { clase: "ajustar" as const, nombre: "Ajustar", texto: `conviene negociando hasta ${TOPE_NEGOCIAR_PCT} % menos. La tarjeta dice desde qué precio.` },
-      { clase: "no" as const, nombre: "No conviene", texto: `ni al precio publicado ni con ${TOPE_NEGOCIAR_PCT} % menos.` },
+      { clase: "ajustar" as const, nombre: "Ajustar", texto: `conviene negociando hasta ${tope} % menos. La tarjeta dice desde qué precio.` },
+      { clase: "no" as const, nombre: "No conviene", texto: `ni al precio publicado ni con ${tope} % menos.` },
     ],
     capRate: { nombre: "Rinde al año", texto: "el arriendo de un año dividido por el precio. En los detalles del depto ves también lo que rinde después de gastos." },
     rentaCorta: { nombre: "Renta corta", texto: "se estima por zona, no por depto." },

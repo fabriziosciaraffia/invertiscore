@@ -284,7 +284,8 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     // El navegador: la capa sale del mismo pedido y un solo lugar decide qué se ve.
     const asegurar = cuerpo(cliente, "const asegurar = useCallback(");
     if (!/if \(conCapa && d\.negociados\) \{[\s\S]*?setNegociados\(/.test(asegurar)) F("3 · el navegador no toma la capa del pedido del universo");
-    if (!/const capa = capaVisible\(filtros\);/.test(cliente) || !/negociadosVisibles\(negociadosDelPie, filtros, idsComprar\)/.test(cliente)) F("3 · el navegador no decide las dos clases con capaVisible y negociadosVisibles");
+    // ⚠ ACTA 15-dic-2026 (regla de Comprar): la capa recibe la regla —con ella llega a 15 %— (REGLA-COMPRAR §12). La regla de la línea no cambia.
+    if (!/const capa = capaVisible\(filtros\);/.test(cliente) || !/negociadosVisibles\(negociadosDelPie, filtros, idsComprar, undefined, conRegla\)/.test(cliente)) F("3 · el navegador no decide las dos clases con capaVisible y negociadosVisibles");
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 6): antes el mapa recibía los − Ajustar aparte (`negociados=`); ahora
     // recibe una sola lista de pines del canvas (`items`), armada sobre `todos`, que suma los − Ajustar visibles a los ✓ Comprar.
     if (!/items=\{items\}/.test(elementoDesde(cliente, cliente.indexOf("<MapaExplorar"))) || !/\.\.\.\(seVe\("ajustar"\) \? visiblesNeg : \[\]\)/.test(cliente) || !/const items = useMemo\(\(\): ItemCapa\[\] => todos\.map\(/.test(cliente)) F("3 · el mapa no recibe los − Ajustar");
@@ -308,7 +309,8 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     const abierta = cuerpo(codigo("src/app/explorar/page.tsx"), "async function ExplorarAbierto(");
     if (!/convienen: noche \? cuantosConvienen\(noche\.universo\) : null,/.test(cifras) || /\bconvienen\s*(?:=|:)[^,;}]*negociad/i.test(cifras + abierta)
       // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 3): la desestructuración lleva además `nNo` (el chip No conviene).
-      || !/const \{ n, convienen, negociadosGlobal, nAjustar, nNo \} = cifrasDeLaNoche\(noche, filtros\);/.test(abierta)) F("3 · la página suma los negociados al número de «convienen»");
+      // ⚠ ACTA 15-dic-2026 (regla de Comprar): el conteo recibe la regla —con ella, la capa llega a 15 %—; apagada, el de antes.
+      || !/const \{ n, convienen, negociadosGlobal, nAjustar, nNo \} = cifrasDeLaNoche\(noche, filtros, undefined, reglaAbierta\);/.test(abierta)) F("3 · la página suma los negociados al número de «convienen»");
     // Filtros: «Descuento máximo para − Ajustar» con 5 % y 10 %, y el botón con las dos cuentas y sus chips.
     if (modFil) {
       const fil = (contarNegociados: () => number) => dibujar(createElement(modFil.HojaFiltros, { filtros: g, tasa: { tasa: 4.07 }, contarTodos: () => 6802 + contarNegociados(), distribucion: () => null, alMoverTasa: NADA, asegurar: NADA, alAplicar: NADA, alCerrar: NADA, alPedirRegistro: null }));
@@ -372,7 +374,8 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 5): antes fijaba que la barra de abajo era el desglose (BarraAbajo); esa
     // barra ya no se monta: el contador flota arriba con los tres chips. desglose.tsx sigue para la cabecera de la lista (abajo).
     if (/<BarraAbajo\b/.test(cliente) || !/<Contador conteo=\{conteo\}/.test(cliente)) F("4 · vuelve la barra de abajo (o falta el contador)");
-    if (!/desgloseBarra\(total, nAjustar, capa \? filtros\.negociar : null\)/.test(cliente) || !/const nAjustar = !capa \? 0 : negociadosDelPie \? visiblesNeg\.length :/.test(cliente) || !/const total = universo \? visibles\.length :/.test(cliente)) F("4 · el desglose no cuenta lo que se ve en el mapa");
+    // ⚠ ACTA 15-dic-2026 (regla de Comprar): el tope del desglose es topeVisible —con la regla, 15 %; apagada, el de los filtros—.
+    if (!/desgloseBarra\(total, nAjustar, capa \? topeVisible\(filtros, conRegla\) : null\)/.test(cliente) || !/const nAjustar = !capa \? 0 : negociadosDelPie \? visiblesNeg\.length :/.test(cliente) || !/const total = universo \? visibles\.length :/.test(cliente)) F("4 · el desglose no cuenta lo que se ve en el mapa");
     if (/ex-pildora/.test(cliente) || reglas.some((r) => r.sel.some((s) => /\.ex-pildora/.test(s)))) F("4 · la píldora negra del PC sigue");
     if (reglas.some((r) => r.sel.includes(".ex-hoja") && /display\s*:\s*none/.test(r.decl))) F("4 · una regla esconde la barra de abajo (en el PC o en el teléfono)");
     const ver = reglas.find((r) => r.medio == null && r.sel.includes(".ex-hoja-ver"));

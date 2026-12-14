@@ -11,7 +11,7 @@ import { urlDePortal, FILTROS_GLOBALES } from "./portal";
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { precioBajoRadio, PRECIO_BAJO_RADIO_COPY, type VentaRadio } from "@/lib/avisos/precio-bajo-radio";
-import { cifraMesRegla, etiquetaRegla, grisPorAporte, precioObjetivoUF, REGLA_TARJETA_COPY, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
+import { celdaMesRegla, cifraMesRegla, etiquetaRegla, grisPorAporte, precioObjetivoUF, REGLA_TARJETA_COPY, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
 
 export interface DeptoGuardado {
   avisoId: string;
@@ -86,6 +86,8 @@ export const GUARDADOS_COPY = {
   quitar: "Quitar",
   yaNo: "Ya no está publicado",
   cerrarComparacion: "Cerrar la comparación",
+  /** La fila de lo que se pone al mes en la comparación, con la regla (15-dic-2026). */
+  alMes: "Al mes",
 } as const;
 
 /** El depto en el mapa de Explorar: la vista global con su tarjeta abierta. */
@@ -127,7 +129,11 @@ export function tablaComparacion(ds: readonly DeptoGuardado[], uf: number | null
     { dato: "Precio", valores: c((d) => (d.precioUF ? `UF ${miles(d.precioUF)}` : null)) },
     { dato: "UF por m²", valores: c((d) => { const x = d.precioUF ? ufPorM2(d.precioUF, d.m2) : null; return x != null ? `${miles(x)} UF` : null; }) },
     { dato: "Veredicto", valores: c((d) => d.porRevisar ? PRECIO_BAJO_RADIO_COPY.porRevisar : d.regla ? etiquetaRegla(d.veredicto) : (d.veredicto ? `${etiquetaVeredicto(d.veredicto, "frase")}${d.score != null ? ` · ${d.score}` : ""}` : null)) },
-    { dato: "Flujo mensual", valores: c((d) => (d.flujo != null && !d.porRevisar ? (d.regla ? cifraMesRegla(d.flujo)?.texto ?? null : flujoTexto(d.flujo)) : null)) },
+    // CON LA REGLA (15-dic-2026, propuesta aprobada): «Al mes», y cada celda con su verbo y sin signo —«Pones $268.000», «Te sobran
+    // $41.000»—: en una misma fila uno pone y a otro le sobra. Sin la regla, la fila de siempre.
+    ds.some((d) => d.regla)
+      ? { dato: GUARDADOS_COPY.alMes, valores: c((d) => (d.flujo != null && !d.porRevisar ? (d.regla ? celdaMesRegla(d.flujo) : flujoTexto(d.flujo)) : null)) }
+      : { dato: "Flujo mensual", valores: c((d) => (d.flujo != null && !d.porRevisar ? flujoTexto(d.flujo) : null)) },
     { dato: ds.some((d) => d.regla) ? REGLA_TARJETA_COPY.rinde : "Rinde al año", valores: c((d) => { const x = d.precioUF && !d.porRevisar ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
     { dato: "Arriendo estimado", valores: c((d) => (d.arriendo ? `$${miles(d.arriendo)}` : null)) },
   ];

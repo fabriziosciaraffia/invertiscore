@@ -189,7 +189,7 @@ async function ExplorarAbierto({ consulta }: { consulta: string }) {
   // La bienvenida dice el número de todo el sitio, aunque la URL traiga filtros; el del mapa es el filtrado. Y, aparte, cuántos
   // más llegan negociando (03-nov-2026), en la vista global: nunca sumados a los que convienen. La barra del primer pintado:
   // los − Ajustar con los filtros de la URL; 0 si la capa no se ve con ellos.
-  const { n, convienen, negociadosGlobal, nAjustar, nNo } = cifrasDeLaNoche(noche, filtros);
+  const { n, convienen, negociadosGlobal, nAjustar, nNo } = cifrasDeLaNoche(noche, filtros, undefined, reglaAbierta);
   if (filtros.modalidad === "ltr") precargarNoche(filtros, true, noche?.sello);
   return <ExplorarCliente inicial={{ filtros, orden, n, cuenta: null, tasa, convienen, negociadosGlobal, nAjustar, nNo, sello: noche?.sello ?? null }} abrir={compartido?.avisoId ?? sp.get("a")} compartido={compartido} origen={origenDeLlegada(sp.get("desde"))} invierteV2={invierteV2} asesoria={asesoria} {...(reglaAbierta ? { regla: { aporte: null, grisesPlazo: null } } : {})} />;
 }
@@ -214,7 +214,7 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
     accesoAsesoriaDe({ dispositivoHash: huellaDeCabeceras(headers()).dispositivo, userId: user.id }),
   ]);
   // La barra del primer pintado (03-nov-2026): los − Ajustar con estos filtros; 0 si la capa no se ve con ellos.
-  const { n, nAjustar, nNo } = cifrasDeLaNoche(noche, filtros);
+  const { n, nAjustar, nNo } = cifrasDeLaNoche(noche, filtros, undefined, regla);
   if (universoDeLaNoche(filtros)) precargarNoche(filtros, false, noche?.sello);
   void capturarServidor(eventoPortalVista({ userId: user.id, filtros, orden, n, robot: robotDeVisita(headers().get("user-agent"), headers()), llegada: llegadaDeExplorar(sp.get("desde")) })).catch(() => false);
   const a = compartido?.avisoId ?? sp.get("a");

@@ -49,7 +49,7 @@ import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
 import { COMPARAR_MAPA_COPY } from "@/lib/explorar/comparar-mapa";
 import { NO_ALCANZA_COPY } from "@/lib/franco-conversa/base/comandos";
-import { cifraMesRegla, ETIQUETA_REGLA, precioObjetivoUF, REGLA_TARJETA_COPY, rindeBrutoRegla, titularComprar } from "@/lib/regla-comprar/tarjeta";
+import { cifraMesRegla, conPlazo, ETIQUETA_REGLA, precioObjetivoUF, REGLA_TARJETA_COPY, rindeBrutoRegla, titularComprar } from "@/lib/regla-comprar/tarjeta";
 import { signoVeredicto } from "@/lib/veredicto-etiqueta";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
@@ -451,7 +451,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                         <>
                           <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.arriendo}</span><b data-explorar="arriendo">{p.arriendo != null ? `$${miles(p.arriendo)}` : "—"}</b></div>
                           <div className="ex-cifra"><span>{REGLA_TARJETA_COPY.rinde}</span><b data-explorar="cap-rate">{rindeBrutoRegla(p.arriendo, p.precioUF, uf) ?? "—"}</b></div>
-                          {!analizadoAqui && <div className="ex-cifra"><span data-explorar="flujo-etiqueta">{cifraRegla?.etiqueta ?? REGLA_TARJETA_COPY.pones}</span><b data-explorar="flujo">{flujoVisto === undefined ? "…" : cifraRegla?.texto ?? "—"}</b></div>}
+                          {!analizadoAqui && <div className="ex-cifra"><span data-explorar="flujo-etiqueta">{conPlazo(cifraRegla?.etiqueta ?? REGLA_TARJETA_COPY.pones, plazo != null && plazo < 30 ? plazo : plazoMapa)}</span><b data-explorar="flujo">{flujoVisto === undefined ? "…" : cifraRegla?.texto ?? "—"}</b></div>}
                         </>
                       ))}
                     </div>

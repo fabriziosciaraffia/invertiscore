@@ -16,6 +16,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { precioRecomendadoUF } from "@/lib/reanalisis";
 import type { Veredicto } from "@/lib/types";
+import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
 /** Las cifras de cada mes van redondeadas a miles (corrección 4 de la revisión del 14-dic-2026): «$79.081» se dice «$79.000». */
@@ -58,6 +59,20 @@ export function cifraMesRegla(flujo: number | null | undefined): { etiqueta: str
   const r = Math.round(flujo / 1000) * 1000;
   if (r < 0) return { etiqueta: REGLA_TARJETA_COPY.pones, texto: `$${milesMes(r)}`, pones: true };
   return { etiqueta: REGLA_TARJETA_COPY.sobran, texto: r === 0 ? "$0" : `+$${milesMes(r)}`, pones: false };
+}
+
+/** EL PLAZO EN EL RÓTULO (15-dic-2026, corrección de la tanda 4): con un plazo que no es el de por defecto, el rótulo lo dice —«Pones al
+ *  mes · 20 años», «Te sobran al mes · 20 años»—; a 30 años queda como está. Lo usan la tarjeta y la lista; Guardados es siempre a 30
+ *  (su subtítulo lo dice). Sin plazo conocido, como está. */
+export const conPlazo = (etiqueta: string, plazo: number | null | undefined): string =>
+  plazo != null && Number.isFinite(plazo) && plazo !== PLAZO_POR_DEFECTO ? `${etiqueta} · ${plazo} años` : etiqueta;
+
+/** LA CELDA «AL MES» DE LA COMPARACIÓN DE GUARDADOS (15-dic-2026, propuesta aprobada): cada celda con su verbo y sin signo, porque en
+ *  una misma fila uno pone y a otro le sobra: «Pones $268.000», «Te sobran $41.000». Sin flujo, null. */
+export function celdaMesRegla(flujo: number | null | undefined): string | null {
+  const c = cifraMesRegla(flujo);
+  if (!c) return null;
+  return c.pones ? `Pones ${c.texto}` : `Te sobran ${c.texto.replace(/^\+/, "")}`;
 }
 
 /** «Rinde al año (bruto)»: el arriendo de un año sobre el precio, «5,8 %». null sin arriendo, precio o UF. */

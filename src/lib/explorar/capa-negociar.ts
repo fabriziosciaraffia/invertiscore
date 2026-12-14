@@ -23,6 +23,7 @@
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { pasaFiltros, pinDeFila, TOPE_NEGOCIAR_DE_ENTRADA, TOPES_NEGOCIAR, type FiltrosPortal, type PinMapa, type TopeNegociar } from "./portal";
 import { TOPE_NEGOCIAR_PCT } from "@/lib/avisos/negociar-tope";
+import { REBAJA_MAX_OBJETIVO_PCT } from "@/lib/regla-comprar/tarjeta";
 import { NEGOCIADO_COPY } from "@/lib/precio-publicado";
 import type { ClaseMapa } from "./mapa-todos";
 
@@ -107,9 +108,21 @@ export const capaVisible = (f: Pick<FiltrosPortal, "modalidad" | "pie" | "plazo"
 /** LAS DOS CLASES DEL MAPA (03-nov-2026): los − Ajustar que se ven con unos filtros —los de la capa que pasan los filtros y el
  *  descuento máximo, sin los que ya son ✓ Comprar—, o ninguno si la capa no se ve. Lo usan el mapa, la barra, la lista, Filtros y
  *  la bienvenida: un solo lugar decide si se ven. */
-export function negociadosVisibles(pines: readonly PinNegociado[] | null | undefined, f: FiltrosPortal, comprar: ReadonlySet<string> = new Set(), ahora: Date = new Date()): PinNegociado[] {
-  return pines && capaVisible(f) ? filtrarNegociados(pines, f, f.negociar, comprar, ahora) : [];
+export function negociadosVisibles(pines: readonly PinNegociado[] | null | undefined, f: FiltrosPortal, comprar: ReadonlySet<string> = new Set(), ahora: Date = new Date(), regla = false): PinNegociado[] {
+  return pines && capaVisible(f) ? filtrarNegociados(pines, f, topeVisible(f, regla), comprar, ahora) : [];
 }
+
+/** EL TOPE DE LA CAPA (15-dic-2026, corrección de la tanda 4): sin la regla, el descuento máximo de los filtros (5 o 10 %). CON LA REGLA,
+ *  el de la regla —todo Ajustar con rebaja de 15 % o menos (regla-comprar/tarjeta.ts › REBAJA_MAX_OBJETIVO_PCT)—: con el tope viejo de
+ *  10 %, los 2.538 Ajustar con rebaja de 10 a 15 % no se veían ni se contaban. Solo en renta larga: en renta corta la regla no corre. */
+export const topeVisible = (f: Pick<FiltrosPortal, "negociar" | "modalidad">, regla = false): number =>
+  regla && f.modalidad !== "str" ? REBAJA_MAX_OBJETIVO_PCT : f.negociar;
+
+/** EL TOPE CON QUE SE PIDE EL INFORME AL PRECIO NEGOCIADO (15-dic-2026): el elegido, o el que alcanza su descuento si es mayor (como
+ *  compartir.ts › topeDelEnlace). La ruta del informe acepta hasta 10 % (TOPE_NEGOCIAR_PCT); un Ajustar de la regla con rebaja de 10 a
+ *  15 % —que con la regla ya se ve— se analiza al precio publicado: null. Sin la regla, todo descuento visible cabe y nada cambia. */
+export const topeDelInforme = (elegido: number, d: number): TopeNegociar | null =>
+  d <= TOPE_NEGOCIAR_PCT ? (Math.max(elegido, topeQueAlcanza(d)) as TopeNegociar) : null;
 
 /** Cómo viaja la capa: las comunas una vez y cada depto como un arreglo corto (como el universo de la noche). */
 export interface NegociadosCompactos {
@@ -157,7 +170,7 @@ export function sinCifrasNegociados(u: NegociadosCompactos): NegociadosCompactos
 
 /** Los de la capa que pasan los filtros y el tope. «Solo con flujo positivo» mira el flujo AL PRECIO NEGOCIADO (es al que
  *  conviene). Los que también están en «convienen» (no debería pasar: la noche los da Ajustar) se dejan fuera. */
-export function filtrarNegociados(pines: readonly PinNegociado[], f: FiltrosPortal, tope: TopeNegociar, comprar: ReadonlySet<string> = new Set(), ahora: Date = new Date()): PinNegociado[] {
+export function filtrarNegociados(pines: readonly PinNegociado[], f: FiltrosPortal, tope: number, comprar: ReadonlySet<string> = new Set(), ahora: Date = new Date()): PinNegociado[] {
   return pines.filter((p) => p.neg.d <= tope && !comprar.has(p.avisoId) && pasaFiltros({ ...p, flujo: p.neg.f }, f, ahora));
 }
 

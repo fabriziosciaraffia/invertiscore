@@ -73,7 +73,7 @@ import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto"
 import type { ResumenInforme } from "@/lib/informe-propio";
 import type { MotivoSinRegalo } from "@/lib/regalo-alta";
 import {
-  capaDeLaNoche, capaVisible, claseDePin, conCifrasNegociado, descompactarNegociados, esNegociado, EVENTO_NEGOCIAR, EVENTO_SOLO_COMPRAR, negociadosVisibles, ordenarNegociados, propsNegociar,
+  capaDeLaNoche, capaVisible, claseDePin, conCifrasNegociado, descompactarNegociados, esNegociado, EVENTO_NEGOCIAR, EVENTO_SOLO_COMPRAR, negociadosVisibles, ordenarNegociados, propsNegociar, topeDelInforme, topeVisible,
   propsSoloComprar, type Negociacion, type NegociadosCompactos, type PinNegociado,
 } from "@/lib/explorar/capa-negociar";
 import { NEGOCIADO_COPY } from "@/lib/precio-publicado";
@@ -659,14 +659,17 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // LAS DOS CLASES (03-nov-2026): de entrada, los ✓ Comprar y, aparte, los − Ajustar de la noche con este pie que pasan los filtros
   // y el descuento máximo, sin los que ya convienen; «Ver solo ✓ Comprar» deja la primera (capa-negociar.ts › negociadosVisibles).
   const capa = capaVisible(filtros);
+  // CON LA REGLA (15-dic-2026, corrección de la tanda 4): la capa llega hasta la rebaja de la regla, 15 % (capa-negociar.ts › topeVisible),
+  // en el mapa, la lista, la barra, el total y los conteos de Filtros. Sin la regla, el descuento máximo de siempre.
+  const conRegla = !!regla;
   // La de la noche (por pie) o, con otra combinación, la calculada (por comuna; si alguna falló, lo que llegó).
   // Sin cuenta, la capa de la noche solo con la combinación de la noche (25-nov-2026: en renta corta, la calculada por comuna).
   const negociadosDelPie = capaDeLaNoche(filtros) ? negociados[sinCuenta ? PIE_ABIERTO : filtros.pie]
     : capaCalculadaPara(filtros, capasCalc) ?? (progreso == null && fallidasAqui.length > 0 ? capaCalculadaPara(filtros, capasCalc, true) : null);
   const idsComprar = useMemo(() => new Set((universo ?? []).map((p) => p.avisoId)), [universo]);
   const visiblesNeg = useMemo(
-    () => ordenarNegociados(negociadosVisibles(negociadosDelPie, filtros, idsComprar).filter((p) => !caidos.includes(p.avisoId) && !noLlegan.includes(p.avisoId)).map((p) => (movidos[p.avisoId] ? { ...p, neg: movidos[p.avisoId] } : p))),
-    [negociadosDelPie, filtros, idsComprar, caidos, movidos, noLlegan],
+    () => ordenarNegociados(negociadosVisibles(negociadosDelPie, filtros, idsComprar, undefined, conRegla).filter((p) => !caidos.includes(p.avisoId) && !noLlegan.includes(p.avisoId)).map((p) => (movidos[p.avisoId] ? { ...p, neg: movidos[p.avisoId] } : p))),
+    [negociadosDelPie, filtros, idsComprar, caidos, movidos, noLlegan, conRegla],
   );
   // LOS NO CONVIENE (25-nov-2026, el mapa con todos los deptos): los del mismo universo que pasan los filtros (sus barras miran los
   // tramos; sus cifras no viajan).
@@ -755,8 +758,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     const ns = capaDeLaNoche(f) ? negociadosRef.current[sinCuentaRef.current ? PIE_ABIERTO : f.pie] : capaCalculadaPara(f, capasCalcRef.current);
     if (!ns) return null;
     const u = universoPara(f, universosRef.current);
-    return negociadosVisibles(ns, f, new Set((u ?? []).map((p) => p.avisoId))).filter((p) => !caidos.includes(p.avisoId)).length;
-  }, [universoPara, capaCalculadaPara, caidos]);
+    return negociadosVisibles(ns, f, new Set((u ?? []).map((p) => p.avisoId)), undefined, conRegla).filter((p) => !caidos.includes(p.avisoId)).length;
+  }, [universoPara, capaCalculadaPara, caidos, conRegla]);
 
   /** Los No conviene que darían unos filtros, sobre lo cargado; null si falta su universo. */
   const contarNo = useCallback((f: FiltrosPortal): number | null => {
@@ -788,9 +791,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     const sinEsta = validarPortal(barra === "precio" ? { ...f, ufMin: null, ufMax: null } : { ...f, rangos: { ...f.rangos, [barra]: undefined } });
     const no = universosRef.current[claveUniverso(f)]?.no ?? [];
     const ns = capaDeLaNoche(f) ? negociadosRef.current[sinCuentaRef.current ? PIE_ABIERTO : f.pie] : capaCalculadaPara(f, capasCalcRef.current);
-    const negs = negociadosVisibles(ns ?? [], sinEsta, new Set(u.map((p) => p.avisoId)));
+    const negs = negociadosVisibles(ns ?? [], sinEsta, new Set(u.map((p) => p.avisoId)), undefined, conRegla);
     return histograma([...filtrar(u, sinEsta), ...negs, ...filtrar(no, sinEsta)].filter((p) => !caidos.includes(p.avisoId)), barra);
-  }, [universoPara, capaCalculadaPara, caidos]);
+  }, [universoPara, capaCalculadaPara, caidos, conRegla]);
 
   // ── los cambios ──
   const ponerEnUrl = (f: FiltrosPortal, o: OrdenPortal) => {
@@ -963,7 +966,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           method: "POST",
           headers: { "Content-Type": "application/json" },
           // Un negociado (02-nov-2026): el precio negociado y el tope elegido; la ruta lo acepta con el piso del tope.
-          body: JSON.stringify({ avisoId: it.avisoId, piePct: combinacion.piePct, plazoAnios: combinacion.plazoAnios, tasaPct, explorar: true, ...(!corta && esNegociado(it) && conCifrasNegociado(it) && filtros.negociar != null ? { precioNegociadoUF: it.neg.p, topeNegociar: filtros.negociar } : {}), ...(igual ? { igual: true } : {}), ...aceptosDelPedido(aceptados.current) }),
+          body: JSON.stringify({ avisoId: it.avisoId, piePct: combinacion.piePct, plazoAnios: combinacion.plazoAnios, tasaPct, explorar: true, ...(!corta && esNegociado(it) && conCifrasNegociado(it) && filtros.negociar != null && topeDelInforme(filtros.negociar, it.neg.d) != null ? { precioNegociadoUF: it.neg.p, topeNegociar: topeDelInforme(filtros.negociar, it.neg.d) } : {}), ...(igual ? { igual: true } : {}), ...aceptosDelPedido(aceptados.current) }),
         });
         if (res.status === 409) {
           if (intento === 7) { fallar("error"); break; }
@@ -1424,7 +1427,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // servidor con los filtros con que se entró; si la capa no llegó, sin ella. Mientras falte alguno, el avance.
   const nAjustar = !capa ? 0 : negociadosDelPie ? visiblesNeg.length : filtros === inicial.filtros && inicial.nAjustar != null ? inicial.nAjustar : capaFallo ? 0 : null;
   const enCalculoAbajo = progreso == null && (calculando || total == null || nAjustar == null) ? enCalculo : null;
-  const desglose = enCalculoAbajo == null && total != null && nAjustar != null ? desgloseBarra(total, nAjustar, capa ? filtros.negociar : null) : null;
+  const desglose = enCalculoAbajo == null && total != null && nAjustar != null ? desgloseBarra(total, nAjustar, capa ? topeVisible(filtros, conRegla) : null) : null;
   const tarjeta = vista === "mapa" && sel && enCarrusel.some((p) => p.avisoId === sel);
   // La franja de arriba (láminas 14b y 14c): con la tarjeta de otro depto abierta, con quién se compara; si no, que toque otro.
   const nombresCmp = useNombresComparar(pinesComparar);
@@ -1639,7 +1642,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
             pines={seVe("comprar") ? visibles : []}
             negociados={seVe("ajustar") ? visiblesNeg : []}
             noConviene={seVe("no") ? ordenar(visiblesNo, "precio", uf) : []}
-            tope={capa ? filtros.negociar : null}
+            tope={capa ? topeVisible(filtros, conRegla) : null}
+            plazo={filtros.plazo}
             desglose={desglose}
             calculando={enCalculoAbajo}
             orden={orden}
@@ -1750,13 +1754,13 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       {/* UNA SOLA CIFRA (arreglos antes del merge, 30-nov-2026): en la vista global, la bienvenida dice el número del contador del mapa (el
           universo que se dibuja); con filtros en la dirección, el de todo el sitio que contó el servidor. */}
       {bienvenida && total != null && <Bienvenida n={esVistaGlobal(filtros) && conteo ? conteo.comprar : inicial.convienen ?? inicial.n ?? total} negociados={inicial.negociadosGlobal} alCerrar={() => setBienvenida(false)} />}
-      {calculo && <HojaCalculo tasa={inicial.tasa} elegida={filtros.tasa} sinCuenta={sinCuenta} alCerrar={() => setCalculo(false)} />}
+      {calculo && <HojaCalculo tasa={inicial.tasa} elegida={filtros.tasa} sinCuenta={sinCuenta} regla={conRegla && filtros.modalidad !== "str"} alCerrar={() => setCalculo(false)} />}
 
       {confirmar && (
         <AvisoAntesDeAnalizar
           depto={{ comuna: confirmar.it.comuna, tipologia: confirmar.it.tipologia, m2: confirmar.it.m2, precioUF: confirmar.it.precioUF, condicion: confirmar.it.condicion }}
           veredictoImagen={claseDePin(confirmar.it)}
-          negociado={filtros.modalidad === "ltr" && esNegociado(confirmar.it) && conCifrasNegociado(confirmar.it) ? { precioUF: confirmar.it.neg.p, descuentoPct: confirmar.it.neg.d, score: reglaMapa ? null : confirmar.it.neg.s } : null}
+          negociado={filtros.modalidad === "ltr" && esNegociado(confirmar.it) && conCifrasNegociado(confirmar.it) && topeDelInforme(filtros.negociar, confirmar.it.neg.d) != null ? { precioUF: confirmar.it.neg.p, descuentoPct: confirmar.it.neg.d, score: reglaMapa ? null : confirmar.it.neg.s } : null}
           modalidad={filtros.modalidad}
           combinacion={{ piePct: filtros.pie, plazoAnios: filtros.plazo, tasaPct: filtros.tasa }}
           finanzas={{ tasa: cuenta.finanzas.tasa, uf: cuenta.finanzas.uf, arriendo: confirmar.it.arriendo }}
