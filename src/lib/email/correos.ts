@@ -229,7 +229,21 @@ export function correoAlertaPagoFallido(p: { estado: "Rechazado" | "Anulado"; pr
  * Alerta interna de un cron (29-sep-2026): a hola@ cuando una corrida falla en todo o en parte, o
  * cuando la vigilancia ve que un cron dejó de correr o de escribir lo que escribía.
  */
-export function correoAlertaCron(p: { cron: string; problema: string; detalle: string[] }): Correo {
+export function correoAlertaCron(p: { cron: string; problema: string; detalle: string[]; resuelto?: boolean }): Correo {
+  // El correo de una falla que se resolvió (14-dic-2026, alertas-lectura.ts): un solo correo, con su asunto propio.
+  if (p.resuelto) {
+    return {
+      subject: `Resuelto: ${p.cron}`,
+      html: plantillaClara({
+        titulo: "Resuelto",
+        preencabezado: `${p.cron} · ${p.problema}`,
+        titular: `Se resolvió lo avisado de ${escaparHtml(p.cron)}`,
+        parrafos: [],
+        detalle: { filas: [{ etiqueta: "Cron", valor: escaparHtml(p.cron) }, { etiqueta: "Qué pasó", valor: escaparHtml(p.problema) }] },
+        legal: "Aviso interno de Franco.",
+      }),
+    };
+  }
   const filas = [
     { etiqueta: "Cron", valor: escaparHtml(p.cron) },
     { etiqueta: "Qué pasó", valor: escaparHtml(p.problema) },

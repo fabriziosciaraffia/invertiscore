@@ -137,14 +137,16 @@ export function accionDe(extra: Record<string, unknown>): Accion | null {
  */
 export async function avisar(sb: SupabaseClient, nombre: string, a: Aviso, extra: Record<string, unknown> = {}): Promise<void> {
   const hoy = new Date().toISOString().slice(0, 10);
+  // `resuelto` (14-dic-2026, alertas-lectura.ts): el correo de una falla que se resolvió, con su propio asunto.
+  const { resuelto, ...resto } = extra;
   await guardarMetrica(sb, { fecha: hoy, fuente: FUENTE_ALERTA, metrica: `${nombre}:${a.clave}`, valor: 1 });
-  await correoDeAlertas.enviar({ cron: nombre, problema: a.texto, detalle: detalleDe(extra) });
+  await correoDeAlertas.enviar({ cron: nombre, problema: a.texto, detalle: detalleDe(resto), ...(resuelto === true ? { resuelto: true } : {}) });
 }
 
 /** Quién manda el correo de una alerta. Un objeto y no una función suelta: los tiers lo reemplazan por un contador
  *  (asignarle a un export no hace nada en este repo) y así ninguna prueba le escribe a hola@. */
 export const correoDeAlertas = {
-  async enviar(p: { cron: string; problema: string; detalle: string[] }): Promise<void> {
+  async enviar(p: { cron: string; problema: string; detalle: string[]; resuelto?: boolean }): Promise<void> {
     const { sendAlertaCronInterna } = await import("@/lib/email");
     await sendAlertaCronInterna(p);
   },
