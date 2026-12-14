@@ -73,7 +73,28 @@ horizontal, sin rótulos cortados y con Inter. En 360 × 740 «Rinde al año (br
 rótulos de la franja de la regla bajan a una segunda línea (`explorar.css`). Para repetirlo en Chrome: abrir el preview de la rama en
 esas URL y cambiar el tamaño de la ventana.
 
-## Pendiente de decidir (no está en pantalla)
+## Revisión de Fabrizio (14-dic-2026): aprobado y corregido
 
-- Titular de un Comprar que se paga solo o deja plata, propuesto: «Conviene y no pones plata al mes.» / «Conviene y te sobra plata al
-  mes.» (`TITULAR_SE_PAGA_PROPUESTO`). Mientras no se apruebe, esa tarjeta va sin titular.
+Aprobado: los titulares «Conviene y no pones plata al mes.» / «Conviene y te sobra plata al mes.» (`TITULAR_SE_PAGA`, ya en
+pantalla, sin segunda línea), el Comprar sin perfil sin titular, la lista sin gris y la celda «Te sobran al mes».
+
+Correcciones (tier REGLA-COMPRAR §6, §7, §9 y §10, con 13 mutaciones en rojo):
+
+1. «Pones al mes» nunca en rojo con la regla: ni en la tarjeta, ni en la lista (`ex-neg` fuera), ni en la comparación, ni en Guardados.
+2. «Rinde al año (bruto)» también en la comparación y en la tabla de Guardados, **con la regla encendida**. Con la regla apagada sigue
+   «Rinde al año», para que apagada sea idéntica a master: cambiarlo en toda la app es una decisión aparte.
+3. Las cifras de una fila quedan a la misma altura cuando un rótulo baja a dos líneas (`.ex-franja[data-regla]`: la celda se estira y
+   la cifra va al pie). Medido: 0 px de diferencia en las seis medidas.
+4. Todo lo del mes, a miles (`milesMes`, `cifraMesRegla`): «+$79.081» se dice «+$79.000»; lo que redondea a cero es «$0» y el
+   titular «no pones plata».
+5. La frase de la comparación: «El de Chile España conviene al precio publicado; el de Macul, desde UF 2.996.» Un depto no «dice».
+6. y 7. Un Ajustar con rebaja de más de 15 % es «No conviene» en todas partes: el mapa y la lista (`explorar_mapa_todos` › v = 2), la
+   capa Negociar (lo excluye), la comparación (`comparar-mapa-servidor.ts`: sin precio objetivo, clase «no») y ahora también
+   Guardados (`guardadoDeFilas`, que lo mostraba «Ajustar» sin precio). La tarjeta «Ajustar» sin precio no existe con datos reales
+   en los usados: el caso `ajustar-sin` de `/dev/regla-comprar` muestra lo que se ve de verdad. El informe todavía no aplica la regla
+   (tanda 7).
+8. El mismo depto con las mismas cifras en la tarjeta, la comparación y Guardados: en la página de prueba, Guardados sale de los mismos
+   pines (`guardadoDePin`).
+
+Capturas en `docs/motor/capturas-tanda-3/` (360 × 740 los doce casos, Guardados abierto, comparar en 390 × 844, y la tarjeta ancha a
+1366 × 650).
