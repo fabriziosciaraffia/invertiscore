@@ -25,7 +25,7 @@ import { OPC_SEGUIR_GUION, type EstadoConversacion, type Evento } from "./estado
 import { textoDe, type Parte } from "./plantillas";
 import { buscarLugar, normal } from "./zona";
 import { deptoPorPrecio, precioNombrado } from "./depto-por-precio";
-import { cifraMesRegla, milesMes, quienGanaRegla, REGLA_TARJETA_COPY } from "../../regla-comprar/tarjeta";
+import { cifraMesRegla, milesMes, REGLA_TARJETA_COPY } from "../../regla-comprar/tarjeta";
 
 export const CMP_CHARLA_COPY = {
   /** C: el mapa queda esperando el primer depto. */
@@ -274,12 +274,8 @@ const conComas = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0
  *  precio publicado; te conviene el de… porque…». Las razones son solo las cosas en que es el único mejor. */
 function respuestaConviene(cols: readonly DeptoCmpMapa[], ultimo: string | null): { texto: string; ultimo: string | null } {
   // CON LA REGLA (tanda 4, diseño §F): el nivel y, a igual nivel, con el que pones menos al mes; nunca la nota ni lo que rinde. La misma
-  // frase que la vista de comparar (tarjeta.ts › quienGanaRegla).
-  if (cols.some((d) => d.regla)) {
-    const ds = cols.map((d) => ({ nombre: nombreEnProsa(d.nombre), clase: d.clase, flujo: d.flujo, precioUF: d.precioUF, convieneDesdeUF: d.convieneDesdeUF ?? null }));
-    const texto = quienGanaRegla(ds);
-    return { texto, ultimo: ganadorDe(texto, cols) ?? ultimo };
-  }
+  // Franco elige (corrección A1, 14-dic-2026): eligeRegla, abajo.
+  if (cols.some((d) => d.regla)) return eligeRegla(cols, ultimo);
   const conMes = cols.every((d) => d.flujo != null);
   const gV = unicoMejor(cols, (d) => -RANGO_V[d.clase]);
   const gR = unicoMejor(cols, (d) => d.rindePct);
@@ -376,23 +372,58 @@ export function porQueRegla(d: DeptoCmpMapa): string {
   if (r.sobre15) return `${El(d)} no llega a Comprar: ${sube}. ${REGLA_CHARLA_COPY.sobre15}`;
   return `${El(d)} no conviene a ese precio: ${sube}.`;
 }
-/** LA TABLA «SI EL DEPTO SUBE DE VALOR» (lámina 20a): la ganancia al año del depto sin crédito y la de tu plata con el pie y el plazo de tu
- *  perfil (sin perfil, pie 20 % a 30 años, y lo dice), y lo que pones al mes con ese pie y ese plazo: la cifra del mapa cuando la noche la
- *  guarda (activo/vivo-servidor.ts › gananciasVivo). null sin las cifras. */
-export function tablaGanancias(d: DeptoCmpMapa): Extract<MensajeFranco, { tipo: "comparacion" }> | null {
+/** «¿CUÁL ME CONVIENE?» CON LA REGLA (corrección A1 de la tanda 4, 14-dic-2026): Franco ELIGE, como con la regla apagada; primero cuál y
+ *  después por qué. Gana el que conviene al precio publicado; entre varios que convienen, «con el que pones menos al mes». Si ninguno
+ *  conviene al precio publicado, lo dice y no elige a la fuerza (los que convienen con un precio menor dicen desde cuánto). Con lo del mes
+ *  igual entre los que convienen, tampoco elige. Nunca la nota. */
+export function eligeRegla(cols: readonly DeptoCmpMapa[], ultimo: string | null): { texto: string; ultimo: string | null } {
+  const mes = (d: DeptoCmpMapa) => {
+    const m = cifraMesRegla(d.flujo);
+    return !m ? null : m.pones ? `pones ${m.texto} al mes` : m.texto === "$0" ? "no pones plata al mes" : `te sobran $${milesMes(d.flujo!)} al mes`;
+  };
+  const otro = (d: DeptoCmpMapa) => d.clase === "ajustar" && d.convieneDesdeUF != null ? `${El(d)}, solo desde UF ${miles(d.convieneDesdeUF)}.`
+    : d.regla?.sobre15 ? `${El(d)} no conviene ni con 15 % menos.` : `${El(d)} no conviene a ese precio.`;
+  const conv = cols.filter((d) => d.clase === "comprar");
+  if (!conv.length) {
+    const todos = cols.length === 2 ? "Ninguno de los dos" : `Ninguno de los ${cols.length}`;
+    const conPrecio = cols.filter((d) => d.clase === "ajustar" && d.convieneDesdeUF != null);
+    if (!conPrecio.length) return { texto: `${todos} conviene a su precio, ni con 15 % menos.`, ultimo };
+    return { texto: `${todos} conviene al precio publicado. ${cols.map(otro).join(" ")}`, ultimo };
+  }
+  const resto = cols.filter((d) => d.clase !== "comprar");
+  const fin = resto.length ? ` ${resto.map(otro).join(" ")}` : "";
+  if (conv.length === 1) return { texto: `Te conviene ${el(conv[0])}: conviene al precio publicado.${fin}`, ultimo: conv[0].avisoId };
+  // Varios que convienen: el que pide menos plata al mes (el flujo más alto). Sin la cifra de alguno, o empatados arriba, no elige.
+  const f = (d: DeptoCmpMapa) => d.flujo ?? Number.NEGATIVE_INFINITY;
+  const g = conv.reduce((a, b) => (f(b) > f(a) ? b : a));
+  const ambos = conv.length === 2 ? "Los dos" : `Los ${conv.length}`;
+  if (conv.some((d) => d.flujo == null) || conv.filter((d) => f(d) === f(g)).length > 1) {
+    return { texto: `${ambos} convienen al precio publicado y al mes quedan iguales: ${conv.map((d) => `${mes(d) ?? "sin la cifra"} en ${el(d)}`).join(", ")}.${fin}`, ultimo };
+  }
+  const contra = conv.filter((d) => d !== g).map((d) => `${d.flujo! < 0 ? `$${milesMes(d.flujo!)}` : mes(d)} en ${el(d)}`).join(" y ");
+  const porque = g.flujo! < 0 ? `con el que pones menos al mes: $${milesMes(g.flujo!)}, contra ${contra}` : `con el que te queda más al mes: ${mes(g)}, contra ${contra}`;
+  return { texto: `${ambos} convienen al precio publicado. Te conviene ${el(g)}, ${porque}.${fin}`, ultimo: g.avisoId };
+}
+/** LA TABLA «SI EL DEPTO SUBE DE VALOR» (lámina 20a; corrección A2 y A4 de la tanda 4, 14-dic-2026): la ganancia al año del depto sin
+ *  crédito y la de tu plata, con LA MISMA CONDICIÓN que la tarjeta de comparación que tiene arriba (el pie y el plazo de la vista: una sola
+ *  condición por conversación), y lo que pones al mes es la cifra de esa tarjeta. La línea que dice qué se está mirando va ANTES de la
+ *  tabla. null sin las cifras. */
+export function tablaGanancias(d: DeptoCmpMapa, cond: { pie: number; plazo: number }): { linea: string; tabla: Extract<MensajeFranco, { tipo: "comparacion" }> } | null {
   const g = d.regla?.ganancias;
   if (!g) return null;
   const v = (x: number | null) => (x == null ? "—" : pct(x));
   const ks = ["g1", "g3", "g5"] as const;
-  const fin = g.delPerfil ? `Con tu pie de ${g.piePct} % a ${g.plazo} años` : `Sin perfil, con pie ${g.piePct} % a ${g.plazo} años`;
-  const m = cifraMesRegla(g.flujo);
-  const mes = !m ? "" : m.pones ? ` pones ${m.texto} al mes` : m.texto === "$0" ? " no pones plata al mes" : ` te sobran $${milesMes(g.flujo!)} al mes`;
+  const m = cifraMesRegla(d.flujo);
+  const mes = !m ? "" : m.pones ? `: pones ${m.texto} al mes` : m.texto === "$0" ? ": no pones plata al mes" : `: te sobran $${milesMes(d.flujo!)} al mes`;
   return {
-    tipo: "comparacion",
-    titulo: REGLA_CHARLA_COPY.tituloTabla,
-    columnas: [...REGLA_CHARLA_COPY.columnas],
-    filas: REGLA_CHARLA_COPY.filas.map((k, i) => ({ k, a: v(g.depto[ks[i]]), b: v(g.plata[ks[i]]) })),
-    texto: `Lo que ganaría al año ${el(d)}. ${fin}${mes ? `,${mes}` : ""}.`,
+    linea: `Lo que ganaría al año ${el(d)}, con pie ${cond.pie} % a ${cond.plazo} años${mes}.`,
+    tabla: {
+      tipo: "comparacion",
+      titulo: REGLA_CHARLA_COPY.tituloTabla,
+      columnas: [...REGLA_CHARLA_COPY.columnas],
+      filas: REGLA_CHARLA_COPY.filas.map((k, i) => ({ k, a: v(g.depto[ks[i]]), b: v(g.plata[ks[i]]) })),
+      texto: "",
+    },
   };
 }
 
@@ -704,10 +735,10 @@ function respuestaComparar0(plan: Exclude<PlanCmp, null>, e0: EstadoConversacion
     if (plan.q === "ganancias" && cols) {
       const porId = (id: string | null) => cols.find((c) => c.avisoId === id) ?? null;
       const d = (plan.precio != null ? deptoPorPrecio(plan.precio, cols) : null) ?? porId(plan.refId ?? null) ?? porId(ultimo) ?? porId(ganadorDe(respuestaConviene(cols, null).texto, cols)) ?? cols[0];
-      const t = tablaGanancias(d);
+      const t = tablaGanancias(d, { pie: o.pie, plazo: o.plazo });
       if (t) {
         const otras = CMP_CHARLA_COPY.sugerencias.filter((s) => preguntaCmp(s) !== plan.q);
-        return { estado: { ...e, cmpMapa: { ids: plan.ids, turno: e.turno, ultimo: d.avisoId, ...(e.cmpMapa?.nombres ? { nombres: e.cmpMapa.nombres } : {}) } }, mensajes: [t], ...sinGuion, ...base, sugerencias: [...otras] };
+        return { estado: { ...e, cmpMapa: { ids: plan.ids, turno: e.turno, ultimo: d.avisoId, ...(e.cmpMapa?.nombres ? { nombres: e.cmpMapa.nombres } : {}) } }, mensajes: [...burbujas(t.linea), t.tabla], ...sinGuion, ...base, sugerencias: [...otras] };
       }
     }
     const r = cols ? responderCmp(plan.q, cols, ultimo, o.str, plan.precio ?? null, plan.refId ?? null, { pie: o.pie, plazo: o.plazo }) : { texto: "No pude leer las cifras de esta comparación recién; están en la comparación abierta y en el informe de cada uno.", ultimo };

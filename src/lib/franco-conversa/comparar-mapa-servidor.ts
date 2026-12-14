@@ -19,7 +19,7 @@ import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { claveComboPortal } from "@/lib/explorar/portal-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { precioObjetivoUF, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
-import { avisoVivo, finDelPerfil, gananciasVivo } from "@/lib/activo/vivo-servidor";
+import { avisoVivo, gananciasVivo } from "@/lib/activo/vivo-servidor";
 
 /** Lo que manda la pantalla de la comparación a la vista. */
 /** `negociar`: el descuento máximo de la capa «Si negocias» (5 o 10 %; la de entrada es 10). */
@@ -55,6 +55,8 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   // plazoCmpPerfil); ahí el flujo es el de ese plazo con pie 20 % (flujo-plazo).
   const delPerfil = !p.str && p.plazo === PLAZO_POR_DEFECTO && o.userId ? await plazoDelPerfil(admin, o.userId).catch(() => null) : null;
   const plazoPerfil = delPerfil != null && delPerfil < PLAZO_POR_DEFECTO ? delPerfil : null;
+  // Las condiciones que dice la nota: las de la vista.
+  const condVista = { plazo: plazoPerfil ?? p.plazo, pie: plazoPerfil != null ? 20 : p.pie };
   const sel = ["aviso_id", "precio_uf", "arriendo", "evaluado_at", ...(fuente.tipo === "noche" ? [`veredicto_${fuente.suf}`, `score_${fuente.suf}`, `flujo_${fuente.suf}`, `negociar_${fuente.suf}`] : ["combos"]), ...(plazoPerfil != null ? [COLUMNA_FLUJO_PLAZO[plazoPerfil]] : []), ...(regla ? ["nivel_activo", "rebaja_comprar_pct", "rebaja_sobre_15", "g_empate", "g_pesimista", "tir_sin_deuda_g1", "comuna"] : [])];
   const [{ data: ae, error: e1 }, { data: sp, error: e2 }, lugares] = await Promise.all([
     admin.from("avisos_evaluados").select(sel.join(", ")).in("aviso_id", p.ids),
@@ -64,16 +66,17 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   // El código de cada uno (el identificador, 11-dic-2026): la columna dice «La Moneda · F-48213». Sin él, el nombre de siempre.
   const codigos = await codigosDeAvisos(admin, p.ids).catch(() => ({} as Record<string, number>));
   // LA REGLA, TANDA 4 (Franco): qué comunas tienen el freno del SII (sin él, el esperable es el 1 % base) y, si se pidió la tabla, las
-  // ganancias en vivo con el pie y el plazo del perfil (activo/vivo-servidor.ts), de a los tres a la vez.
+  // ganancias en vivo (activo/vivo-servidor.ts), de a los tres a la vez, con EL PIE Y EL PLAZO DE LA VISTA: los mismos que dice la tarjeta
+  // de comparación (corrección A2, 14-dic-2026: una sola condición por conversación). Lo del mes es el flujo de la columna.
   const frenos = regla ? new Set(((await admin.from("sii_freno_comuna").select("comuna")).data ?? []).map((r: { comuna: string }) => normalComuna(r.comuna))) : null;
   const ganancias: Record<string, NonNullable<NonNullable<DeptoCmpMapa["regla"]>["ganancias"]> | null> = {};
   if (regla && o.ganancias) {
-    const fin = await finDelPerfil(admin, o.userId).catch(() => null);
+    const fin = { piePct: condVista.pie, plazo: condVista.plazo };
     await Promise.all(p.ids.map(async (id) => {
       try {
-        const a = fin ? await avisoVivo(admin, id) : null;
-        const g = a && fin ? gananciasVivo(a, fin) : null;
-        ganancias[id] = g ? { depto: g.depto, plata: g.plata, flujo: g.flujo, piePct: g.fin.piePct, plazo: g.fin.plazo, delPerfil: g.fin.delPerfil } : null;
+        const a = await avisoVivo(admin, id);
+        const g = a ? gananciasVivo(a, fin) : null;
+        ganancias[id] = g ? { depto: g.depto, plata: g.plata } : null;
       } catch (e) { reportarFalloQuery(e as never, { ruta: "lib/franco-conversa/comparar-mapa", operacion: "ganancias", userId: o.userId }); ganancias[id] = null; }
     }));
   }
@@ -130,8 +133,7 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
       ...(ajustar ? { convieneDesdeUF: Math.round(Number(neg!.p)) } : {}),
     };
   });
-  // Las condiciones que dice la nota: las de la vista.
-  return { cols, plazo: plazoPerfil ?? p.plazo, pie: plazoPerfil != null ? 20 : p.pie };
+  return { cols, ...condVista };
 }
 
 /** LOS PINES DE UNA COMPARACIÓN QUE LA PANTALLA NO TIENE (el identificador, 11-dic-2026, punto 1): «compara el F-70397 con el F-74054» con

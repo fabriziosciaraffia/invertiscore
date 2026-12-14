@@ -360,7 +360,8 @@ export function MensajeConversa({ x, palabras = null, alCompletar, alAbrirCompar
   if (x.m.tipo === "comparacion") return (
     <div className="as-entra" data-asesoria="conversa-comparacion" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <TarjetaComparacion m={x.m} />
-      <p className="as-bf" data-tipeando={aMedias ? "1" : undefined} onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p>
+      {/* La tabla de las ganancias (regla, tanda 4) va sin texto debajo: su línea la dice Franco antes. */}
+      {texto ? <p className="as-bf" data-tipeando={aMedias ? "1" : undefined} onClick={aMedias ? alCompletar : undefined}>{textoHasta(texto, palabras)}</p> : null}
     </div>
   );
   // La comparación del mapa (tercera prueba del recorrido, 09-dic-2026): la tabla entra entera, la frase se escribe y el botón la reabre.

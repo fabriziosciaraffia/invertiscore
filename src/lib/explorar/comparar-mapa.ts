@@ -79,7 +79,8 @@ export interface ReglaCmp {
   /** Un Ajustar cuya rebaja a Comprar pasa del 15 %. */
   sobre15: boolean;
   /** La tabla «Si el depto sube de valor», en vivo (activo/vivo-servidor.ts), solo cuando se pide. */
-  ganancias?: { depto: TresTir; plata: TresTir; flujo: number | null; piePct: number; plazo: number; delPerfil: boolean } | null;
+  /** Con el pie y el plazo de la vista (los de la tarjeta de comparación); lo del mes es el `flujo` de la columna. */
+  ganancias?: { depto: TresTir; plata: TresTir } | null;
 }
 export interface TresTir { g1: number | null; g3: number | null; g5: number | null }
 

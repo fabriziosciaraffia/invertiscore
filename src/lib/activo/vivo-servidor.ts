@@ -8,8 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avisoYCandidato, COLS_FILA_ACTIVO, type FilaCompleta } from "./fila-activo";
-import { arriendoDeFila, PIE_PLATA, PLAZO_PLATA, plataYFlujo, tirDelDepto, type Insumos, type TirPlata } from "./regla-activo";
-import { FINANCIAMIENTOS, piePctDe, type Financiamiento } from "@/lib/tope/regla";
+import { arriendoDeFila, plataYFlujo, tirDelDepto, type Insumos, type TirPlata } from "./regla-activo";
 import { COLUMNA_FLUJO_PLAZO } from "@/lib/explorar/flujo-plazo-servidor";
 
 /** LA COLUMNA DE LA NOCHE CON ESE PIE Y ESE PLAZO, la misma que lee el mapa para «Pones al mes»: pie 20 % a 30/25/20/15 años
@@ -20,9 +19,9 @@ export function columnaFlujo(piePct: number, plazo: number): string | null {
 }
 const COLS_FLUJO = "flujo_10, flujo_15, flujo_20, flujo_30, flujo_20_25, flujo_20_20, flujo_20_15";
 
-/** El pie (%) y el plazo con que se calcula «De tu plata». `delPerfil`: false = el de por defecto (pie 20 % a 30 años). */
-export interface FinVivo { piePct: number; plazo: number; delPerfil: boolean }
-export const FIN_SIN_PERFIL: FinVivo = { piePct: PIE_PLATA, plazo: PLAZO_PLATA, delPerfil: false };
+/** El pie (%) y el plazo con que se calcula «De tu plata»: los de la vista que la muestra (en la conversación, los de la tarjeta de
+ *  comparación; corrección A2 de la tanda 4, 14-dic-2026). */
+export interface FinVivo { piePct: number; plazo: number }
 
 /** Lo que el aviso guardó de la noche y lo que hace falta para correr el motor con ello. */
 export interface AvisoVivo {
@@ -92,23 +91,3 @@ export function gananciasVivo(a: AvisoVivo, fin: FinVivo): GananciasVivo {
   return { depto, plata: tir, flujo: noche ?? flujo, flujoVivo: flujo, fin };
 }
 
-/** El pie y el plazo del perfil de la persona: el pie de su financiamiento (80/85/90 % → pie 20/15/10 %) y su plazo. Sin perfil, sin
- *  sesión o con un dato que no se entiende: pie 20 % a 30 años, marcado como no del perfil. */
-export async function finDelPerfil(admin: SupabaseClient, userId: string | null): Promise<FinVivo> {
-  if (!userId) return FIN_SIN_PERFIL;
-  const { data, error } = await admin.from("inv_perfiles").select("plazo_anios, tope_supuestos").eq("user_id", userId).maybeSingle();
-  if (error || !data) return FIN_SIN_PERFIL;
-  return finDeFila(data as { plazo_anios?: unknown; tope_supuestos?: unknown });
-}
-
-/** Puro: el pie y el plazo de una fila de inv_perfiles. Hace falta al menos uno de los dos para decir «tu perfil». */
-export function finDeFila(f: { plazo_anios?: unknown; tope_supuestos?: unknown }): FinVivo {
-  const sup = (f.tope_supuestos ?? {}) as { financiamiento?: unknown };
-  const fin = Number(sup.financiamiento);
-  const pie = (FINANCIAMIENTOS as readonly number[]).includes(fin) ? piePctDe(fin as Financiamiento) : null;
-  // El plazo, el mismo que usa el mapa para «Pones al mes» (flujo-plazo-servidor.ts › plazoDelPerfil): `plazo_anios`, de los que guarda la noche.
-  const p = num(f.plazo_anios);
-  const plazo = p != null && COLUMNA_FLUJO_PLAZO[p] ? p : null;
-  if (pie == null && plazo == null) return FIN_SIN_PERFIL;
-  return { piePct: pie ?? PIE_PLATA, plazo: plazo ?? PLAZO_PLATA, delPerfil: true };
-}
