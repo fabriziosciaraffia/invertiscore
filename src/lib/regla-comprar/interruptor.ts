@@ -20,6 +20,11 @@ export type EstadoRegla = "apagada" | "prueba" | "encendida";
  *  no invalida nada— y `true` si está encendida, otra entrada. La clave de unstable_cache sale de los argumentos. */
 export const argRegla = (regla: boolean): [] | [true] => (regla === true ? [true] : []);
 
+/** EL CANDADO HASTA LA TANDA 7 (14-dic-2026, pedido de Fabrizio): el informe no aplica la regla hasta la tanda 7, así que «encendida»
+ *  NO llega a las personas antes de eso: se lee como «prueba» (solo cuentas de test_accounts con sesión). Así el mapa y el informe nunca
+ *  dicen cosas distintas a alguien de afuera, aunque la fila diga «encendida». Lo cambia a true la tanda 7, con aviso a Fabrizio. */
+export const ENCENDIDA_PARA_TODOS = false;
+
 /** Cuánto se guarda la lectura de la fila (segundos). */
 export const VIDA_INTERRUPTOR_S = 60;
 
@@ -68,7 +73,8 @@ async function esCuentaDePrueba(admin: SupabaseClient, userId: string): Promise<
 
 /** EL LECTOR: si la regla vale para esta persona (`userId`) o, con null, para lo que no tiene persona. */
 export async function reglaEncendida(admin: SupabaseClient, userId: string | null, estado: () => Promise<EstadoRegla> = estadoRegla): Promise<boolean> {
-  const e: EstadoRegla = await estado().catch(() => "apagada" as const);
+  const leido: EstadoRegla = await estado().catch(() => "apagada" as const);
+  const e: EstadoRegla = leido === "encendida" && !ENCENDIDA_PARA_TODOS ? "prueba" : leido;
   if (e !== "prueba") return decidirRegla(e, null);
   return decidirRegla(e, userId ? await esCuentaDePrueba(admin, userId).catch(() => false) : null);
 }

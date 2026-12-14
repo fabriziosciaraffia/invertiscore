@@ -20,7 +20,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { argRegla, CLAVE_REGLA_COMPRAR, decidirRegla, estadoDeValor, leerEstadoRegla, reglaEncendida, VIDA_INTERRUPTOR_S, type EstadoRegla } from "../../../src/lib/regla-comprar/interruptor";
+import { argRegla, CLAVE_REGLA_COMPRAR, decidirRegla, ENCENDIDA_PARA_TODOS, estadoDeValor, leerEstadoRegla, reglaEncendida, VIDA_INTERRUPTOR_S, type EstadoRegla } from "../../../src/lib/regla-comprar/interruptor";
 import { CLAVE_CONVIENEN_MAPA, CLAVE_CONVIENEN_MAPA_REGLA, claveConvienen } from "../../../src/lib/explorar/convienen-guardado";
 import { conRegla, negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche } from "../../../src/lib/explorar/portal-servidor";
 import { nocheExplorar } from "../../../src/lib/explorar/portal-cache";
@@ -78,8 +78,11 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   const tabla: Array<[EstadoRegla | "error", string | null, boolean, Parameters<typeof adminDeMentira>[0]?]> = [
     ["apagada", null, false], ["apagada", "qa", false], ["apagada", "persona", false],
     ["prueba", null, false], ["prueba", "persona", false], ["prueba", "qa", true], ["prueba", "qa", false, { pruebas: ["qa"], errorPruebas: true }],
-    ["encendida", null, true], ["encendida", "persona", true], ["error", "qa", false], ["error", null, false],
+    // ⚠ ACTA 14-dic-2026: con el candado hasta la tanda 7, «encendida» vale como «prueba»: sin persona y para una persona real, apagada.
+    ["encendida", null, false], ["encendida", "persona", false], ["encendida", "qa", true], ["error", "qa", false], ["error", null, false],
   ];
+  if (ENCENDIDA_PARA_TODOS !== false) F("1 · el candado hasta la tanda 7 está abierto: «encendida» llega a las personas antes de que el informe aplique la regla");
+  if (!/const e: EstadoRegla = leido === "encendida" && !ENCENDIDA_PARA_TODOS \? "prueba" : leido;/.test(codigo("src/lib/regla-comprar/interruptor.ts"))) F("1 · el lector no pasa «encendida» por el candado de la tanda 7");
   for (const [e, u, esperado, o] of tabla) if ((await vale(e, u, o)) !== esperado) F(`1 · ${e} con ${u ?? "sin persona"}${o?.errorPruebas ? " (falla test_accounts)" : ""} da ${!esperado}, no ${esperado}`);
   if (decidirRegla("prueba", null) || !decidirRegla("prueba", true) || decidirRegla("prueba", false) || decidirRegla("apagada", true) || !decidirRegla("encendida", null)) F("1 · decidirRegla no sigue la tabla de §A");
   const fuenteLector = codigo("src/lib/regla-comprar/interruptor.ts");

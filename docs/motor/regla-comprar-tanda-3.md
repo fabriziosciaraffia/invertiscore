@@ -98,3 +98,17 @@ Correcciones (tier REGLA-COMPRAR §6, §7, §9 y §10, con 13 mutaciones en rojo
 
 Capturas en `docs/motor/capturas-tanda-3/` (360 × 740 los doce casos, Guardados abierto, comparar en 390 × 844, y la tarjeta ancha a
 1366 × 650).
+
+## Tanda 3 aprobada (14-dic-2026) y lo que queda antes de encender
+
+- **«(bruto)»** solo con la regla encendida (decisión de Fabrizio): con la regla apagada la app queda idéntica a master.
+- **Orden de merge**: esta rama trae adentro el trabajo del recorrido (`claude/recorrido-p1` y las ramas que mergeó); por eso el rebase
+  sobre master choca en `cron-heartbeat.ts`. No se resuelve acá: **la regla va a master después del recorrido**, y recién entonces se
+  rebasa, con aviso a Fabrizio.
+- **El estado «prueba»** (`interruptor.ts`): la fila `config.regla_comprar = {"estado":"prueba"}` cambia la pantalla solo a las cuentas
+  de `test_accounts` con sesión, y solo donde corre el código de esta rama (el preview, detrás del inicio de sesión de Vercel, y el
+  servidor local): master no lee la fila. Lo que no tiene persona (crons, landing, conteos, enlace compartido sin sesión) sigue apagado.
+  La fila la escribe Claude; la revisión con sesión usa solo qa-puertac y qa-invierte.
+- **El candado hasta la tanda 7** (`ENCENDIDA_PARA_TODOS = false`): el informe no aplica la regla hasta la tanda 7, así que la fila con
+  «encendida» se lee como «prueba». Nadie de afuera ve la regla en el mapa mientras el informe dice otra cosa. Tier REGLA-COMPRAR §1,
+  con 3 mutaciones en rojo. Lo abre la tanda 7, con aviso.
