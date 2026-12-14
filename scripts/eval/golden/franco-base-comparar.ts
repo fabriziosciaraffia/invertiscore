@@ -339,7 +339,9 @@ export function compararCharla(ctx: Ctx): string[] {
   if (iPlan < 0 || iLector < 0 || iPlan > iLector) F(`§31 · la ruta no decide comparar antes del lector (gastaría modelo)`);
   if (!/if \(planC\) \{[^]*?return listo\(respuestaComparar\(planC, estado, cols, \{ str: pantalla\?\.str \?\? false, pie, plazo,/.test(ruta) || !/if \(r\) \{ cols = r\.cols; plazo = r\.plazo; pie = r\.pie; \}/.test(ruta)) F(`§31 · la ruta no contesta comparar con respuestaComparar y las condiciones de la vista`);
   if (!/if \(res\.sinRespuesta \|\| !res\.respuesta\) return listo\(soloSinRespuesta\(r\.estado, r\.decision, parteDuda, ctx\.puntoMuertoS\)\);/.test(ruta) || /res\.respuesta \|\| DUDA_SIN_RESPUESTA/.test(ruta)) F(`§31 · punto 10 · la ruta no deja sola la respuesta sin respuesta`);
-  if (!/const planC = planComparar\(ev, estado, pantalla\?\.ids \?\? null, aLaVista\);/.test(ruta)) F(`§31 · punto 8 · la ruta no le pasa a la comparación los precios de sus 3`);
+  // ⚠ ACTA 14-dic-2026 (tanda 4 de la regla de Comprar): la ruta pasa además si la regla vale para la persona (`reglaCmp`); los precios de
+  // sus 3 siguen yendo en `aLaVista`, que es lo que este punto fija.
+  if (!/const planC = planComparar\(ev, estado, pantalla\?\.ids \?\? null, aLaVista, reglaCmp\);/.test(ruta)) F(`§31 · punto 8 · la ruta no le pasa a la comparación los precios de sus 3`);
   const dec = leer("src/lib/franco-conversa/base/decidir.ts");
   // ⚠ ACTA (10-dic-2026, tanda 3): opcionesDelMensaje ya no recibe ctx ni lo dicho (no retoma el depto: quita sus botones).
   if (!/opcionesDelMensaje\(e, b\);\s*unaSolaRespuesta\(e, e0, b\);/.test(dec)) F(`§31 · punto 7 · decidir no deja una sola respuesta al final del turno`);

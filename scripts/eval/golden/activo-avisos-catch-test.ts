@@ -139,7 +139,12 @@ export function runActivoAvisosTier(): { hard: number } {
   const diaTasa = filaDelDia([{ ...alDia, activo_tasa: 4.1 }], V, new Date(t(7)), 4.14);
   if (diaTasa.cola !== 1 || diaTasa.nivel_viejo !== 1) F("7 · la fila del día no cuenta como cola el nivel calculado con otra tasa");
   if (PIE_PLATA !== 20 || PLAZO_PLATA !== 30) F(`7 · «De tu plata» sin perfil va con pie ${PIE_PLATA} y ${PLAZO_PLATA} años, no 20 % y 30`);
-  const tirPlata = /export function tirPlataPropia\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  // ⚠ ACTA 14-dic-2026 (tanda 4 de la regla de Comprar): la corrida de «De tu plata» se mudó a `plataYFlujo`, que devuelve además lo que
+  // se pone al mes de esa misma corrida (la tabla de Franco), y `tirPlataPropia` la envuelve (`return plataYFlujo(…).tir`). La regla que se
+  // fija es la misma —el motor con el pie y el plazo, sobre el valor del medio, con g 1, 3 y 5 %—, leída en el cuerpo de `plataYFlujo`; y que
+  // el cron siga pasando por esa función lo fija REGLA-COMPRAR §11.
+  const tirPlata = /export function plataYFlujo\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  if (!/export function tirPlataPropia\([^)]*\): TirPlata \{\s*return plataYFlujo\(x, baseUF, pie, plazo\)\.tir;/.test(regla)) F("7 · tirPlataPropia no pasa por la corrida de plataYFlujo");
   if (!/corridaConPie\(x, x\.aviso\.precioUF, pie, plazo\)/.test(tirPlata) || !/tirConG\(c, x\.cfg\.uf, x\.asOf, g, baseUF, x\.aviso\.condicion\)/.test(tirPlata)
     || !/g1: t\(0\.01\), g3: t\(0\.03\), g5: t\(0\.05\)/.test(tirPlata)) F("7 · la TIR de la plata propia no corre el motor con el pie y el plazo, sobre el valor del medio, con g 1, 3 y 5 %");
   const conPie = /export function corridaConPie\([^]*?\n\}/.exec(regla)?.[0] ?? "";

@@ -14,6 +14,12 @@
 //   7 · «Pones al mes» SIN signo y «Te sobran al mes» con el «+».
 //   8 · EL PRECIO OBJETIVO solo con rebaja de 15 % o menos (también chica), redondeado como precioRecomendadoUF.
 //   9 · NINGÚN «pide» ni «piden» en el texto nuevo (lo que un depto cuesta se dice desde la persona).
+//   11 · FRANCO CON LA REGLA (tanda 4): los casos del banco sin modelo (scripts/eval/banco/situaciones/regla-comprar.ts) — el porqué de
+//       Comprar con la ganancia con 1 %, el de Ajustar y No conviene contra lo esperable de la comuna (o «Franco supone 1 %» sin el dato),
+//       «Ni con 15 % menos», «¿cuál me conviene?» por nivel y por lo que se pone al mes (nunca la nota), la tabla «Si el depto sube de
+//       valor» (1 %, 3 %, 5 %; Del depto y De tu plata; el pie y el plazo del perfil o «Sin perfil»), sus 3 con «pones», el tema «qué es
+//       convenir» sin la nota, cero «pide» al mes (voz.ts › pideAlMes) y, apagada, la conversación de hoy. Y «De tu plata» en vivo: el pie y
+//       el plazo del perfil, el «Pones al mes» de la columna de la noche que lee el mapa, la misma función para el informe.
 // Verificado en rojo con mutaciones (actas: docs/motor/regla-comprar-tanda-1-2.md y docs/motor/regla-comprar-tanda-3.md).
 // Solo:  node --import tsx scripts/eval/golden/regla-comprar-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,6 +35,18 @@ import { cifraMesRegla, ETIQUETA_REGLA, grisPorAporte, precioObjetivoUF, quienGa
 import { guardadoDeFilas, grisGuardado, lineaGuardado, tablaComparacion, type FilasGuardado } from "../../../src/lib/explorar/guardados";
 import { precioRecomendadoUF } from "../../../src/lib/reanalisis";
 import { clasesDeLaRegla } from "../../../src/lib/regla-comprar/mapa";
+import { planComparar, preguntaCmp, respuestaComparar, tarjetaCmpMapa } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
+import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
+import { decidir, razonCorta, razonTres, razonesEntre } from "../../../src/lib/franco-conversa/base/decidir";
+import { textoDe } from "../../../src/lib/franco-conversa/base/plantillas";
+import { pideAlMes } from "../../../src/lib/franco-conversa/base/voz";
+import { columnaFlujo, FIN_SIN_PERFIL, finDeFila } from "../../../src/lib/activo/vivo-servidor";
+import { COLUMNA_FLUJO_PLAZO } from "../../../src/lib/explorar/flujo-plazo-servidor";
+import { CASOS_REGLA, R_A, R_B } from "../banco/situaciones/regla-comprar";
+import { COL_A, COL_B } from "../banco/situaciones/comparacion";
+import { ctxBanco } from "../banco/universo";
+import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import type { MensajeFranco } from "../../../src/lib/franco-conversa/base/conversar";
 
 const RAIZ = join(__dirname, "..", "..", "..");
 const codigo = (p: string) => sinComentarios(readFileSync(join(RAIZ, p), "utf8"));
@@ -258,6 +276,87 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   // 7 · un Ajustar sin precio objetivo (rebaja de más de 15 %) es «No conviene» también en Guardados, como en el mapa
   if (gAjSin.veredicto !== "BUSCAR OTRA" || lineaGuardado(gAjSin) !== "No conviene") F(`10 · un Ajustar con rebaja de más de 15 % en Guardados no es «No conviene»: ${gAjSin.veredicto} / «${lineaGuardado(gAjSin)}»`);
   if (gAj.veredicto !== "AJUSTA SUPUESTOS") F("10 · un Ajustar con rebaja de 15 % o menos dejó de ser Ajustar en Guardados");
+
+  // ── 11 · FRANCO CON LA REGLA (tanda 4) ──
+  const OPC = { str: false, pie: 20, plazo: 30, puntoMuertoS: 0 };
+  const charla = (cols: DeptoCmpMapa[], texto: string, regla: boolean) => {
+    const e = estadoInicial({ cuenta: true });
+    const ids = cols.map((d) => d.avisoId);
+    // La comparación ya abierta en el hilo (con sus nombres, para «el de Ñuble»), como queda tras el evento «comparo».
+    e.cmpMapa = { ids, turno: e.turno, ultimo: null, nombres: cols.map((d) => d.nombre) };
+    const plan = planComparar({ tipo: "dice", texto }, e, ids, [], regla);
+    return { plan, r: plan ? respuestaComparar(plan, e, cols, OPC) : null };
+  };
+  const textoMsjs = (ms: readonly MensajeFranco[]) => ms.map((m) => ("texto" in m ? m.texto : "")).join(" ");
+  const dichos: string[] = [];
+  for (const c of CASOS_REGLA) {
+    const { plan, r } = charla(c.cols, c.texto, true);
+    if (!plan || !r) { F(`11 · ${c.id} «${c.texto}» no se contesta sobre la comparación`); continue; }
+    if (c.tabla) {
+      const t = r.mensajes[0];
+      const g = c.cols[0].regla!.ganancias!;
+      if (r.mensajes.length !== 1 || t?.tipo !== "comparacion") { F(`11 · ${c.id} «${c.texto}» no responde con la tabla: ${JSON.stringify(r.mensajes)}`); continue; }
+      if (t.titulo !== "Si el depto sube de valor" || t.columnas.join("|") !== "Del depto|De tu plata") F(`11 · ${c.id} la tabla no es la de la lámina 20a: «${t.titulo}» ${t.columnas.join("|")}`);
+      if (t.filas.map((f) => f.k).join("|") !== "sube 1 %|sube 3 %|sube 5 %") F(`11 · ${c.id} las filas no van 1 %, 3 %, 5 % (el 1 % primero): ${t.filas.map((f) => f.k).join("|")}`);
+      const p1 = (x: number | null) => (x == null ? "—" : `${(Math.round(x * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1 })} %`);
+      if (t.filas.map((f) => `${f.a}/${f.b}`).join("|") !== [g.depto.g1, g.depto.g3, g.depto.g5].map((x, i) => `${p1(x)}/${p1([g.plata.g1, g.plata.g3, g.plata.g5][i])}`).join("|")) F(`11 · ${c.id} las cifras no son las de cada columna: ${JSON.stringify(t.filas)}`);
+      const pon = (Math.round(-(g.flujo ?? 0) / 1000) * 1000).toLocaleString("es-CL");
+      const linea = g.delPerfil ? `Con tu pie de ${g.piePct} % a ${g.plazo} años, pones $${pon} al mes.` : `Sin perfil, con pie 20 % a 30 años, pones $${pon} al mes.`;
+      if (!t.texto.endsWith(linea)) F(`11 · ${c.id} la línea del pie y el plazo no es «${linea}»: «${t.texto}»`);
+      dichos.push(t.texto, t.titulo, ...t.filas.map((f) => f.k));
+      continue;
+    }
+    const txt = textoMsjs(r.mensajes);
+    dichos.push(txt);
+    for (const re of c.si) if (!re.test(txt) && !r.mensajes.some((m) => "texto" in m && re.test(m.texto))) F(`11 · ${c.id} (${c.nota}) no dice ${re}: «${txt}»`);
+    for (const re of c.no) if (re.test(txt)) F(`11 · ${c.id} (${c.nota}) dice ${re}: «${txt}»`);
+  }
+  // Con la regla la tarjeta del hilo: «Rinde al año (bruto)», lo del mes sin signo y el veredicto sin puntaje.
+  const tj = tarjetaCmpMapa([R_A, R_B], OPC);
+  const kTj = tj.filas.map((f) => f.k).join("|");
+  if (kTj !== "Publicado|Arriendo estimado|Rinde al año (bruto)|Pones al mes|Veredicto" || tj.filas[3].v.join("|") !== "$95.000|$180.000" || tj.filas[4].v.join("|") !== "Comprar|Ajustar") F(`11 · la tarjeta del hilo con la regla no es la de la vista: ${JSON.stringify(tj.filas)}`);
+  // Sus 3 con la regla: «pones», nunca «pide» ni el puntaje; el tema «qué es convenir», sin la nota. Y apagado, el texto de hoy.
+  for (const regla of [true, false]) {
+    const ctx = { ...ctxBanco(), ...(regla ? { regla: true } : {}) };
+    const cs = ctx.universo.filter((x) => (x.flujo[30] ?? 0) < 0).slice(0, 3);
+    const e = estadoInicial({ cuenta: true });
+    e.mirando = { ...e.mirando, tres: cs.map((x) => x.id), porQue: { [cs[0].id]: "pide_menos", [cs[1].id]: "otro" } };
+    const maxF = cs.reduce((a, b) => ((b.flujo[30] ?? -1e9) > (a.flujo[30] ?? -1e9) ? b : a));
+    const tres = [razonTres(e, ctx, cs, cs[0]) ?? "", razonTres(e, ctx, cs, cs[1]) ?? "", razonCorta("pide_menos", cs[0], cs, 30, regla), razonCorta("otro", cs[0], cs, 30, regla), ...razonesEntre(e, ctx, cs, maxF)];
+    const tv = decidir(estadoInicial({ cuenta: true }), { tipo: "dice", texto: "¿Cómo se calcula si un depto conviene?" }, ctx);
+    const tema = tv.decision.partes.map((x) => textoDe(x, tv.estado.turno)).join(" ");
+    if (regla) {
+      dichos.push(...tres, tema);
+      if (!/pones menos al mes/.test(tres[0]) || !/pones menos al mes/.test(tres[2]) || !/pones menos al mes/.test(tres[4] ?? "")) F(`11 · sus 3 con la regla no dicen «pones menos al mes»: ${JSON.stringify(tres)}`);
+      if (tres.some((s) => /puntaje|\bnota\b/.test(s))) F(`11 · sus 3 con la regla hablan del puntaje: ${JSON.stringify(tres)}`);
+      if (!tv.decision.partes.some((x) => x.p === "tema_conviene_regla") || /nota|de 1 a 100|pie 20/.test(tema)) F(`11 · «qué es convenir» con la regla no es el de la regla: «${tema.slice(0, 160)}»`);
+    } else {
+      if (tres[0] !== "es de los que menos te piden al mes ($160.000 al mes)" || tres[1] !== "tiene el mejor puntaje de los que quedaban" || tres[2] !== "el que menos te pide al mes" || tres[3] !== "otro con buen puntaje") F(`11 · apagada, sus 3 cambiaron de texto: ${JSON.stringify(tres)}`);
+      if (!tv.decision.partes.some((x) => x.p === "tema_conviene")) F("11 · apagada, «qué es convenir» dejó de ser el de hoy");
+    }
+  }
+  for (const s of dichos) { const p = pideAlMes(s); if (p) F(`11 · con la regla Franco dice «${p}» de lo que cuesta un depto al mes: «${s.slice(0, 140)}»`); }
+  if (!pideAlMes("es el que menos te pide al mes") || pideAlMes("los usados piden el pie al contado")) F("11 · pideAlMes no distingue «te pide al mes» de «piden el pie al contado»");
+  // Apagada: «muéstrame las ganancias» no es una pregunta de la comparación, «¿por qué conviene…?» se lee como hoy y la tarjeta lleva el puntaje.
+  if (preguntaCmp("muéstrame las ganancias") !== null || preguntaCmp("¿por qué conviene el de Ñuble?") !== "conviene" || preguntaCmp("¿por qué no llega?") !== null) F("11 · apagada, el clasificador de la comparación cambió");
+  if (preguntaCmp("muéstrame las ganancias", true) !== "ganancias" || preguntaCmp("¿por qué conviene el de Ñuble?", true) !== "conviene_por") F("11 · con la regla, el clasificador no reconoce la tabla o el porqué");
+  const tjHoy = tarjetaCmpMapa([COL_A, COL_B], OPC);
+  if (tjHoy.filas[4].v.join("|") !== "Comprar · 74|Ajustar · 58" || tjHoy.filas[3].v.join("|") !== "−$95.000|−$180.000") F(`11 · apagada, la tarjeta del hilo cambió: ${JSON.stringify(tjHoy.filas)}`);
+  const hoy = charla([COL_A, COL_B], "muéstrame las ganancias", false);
+  if (hoy.plan?.tipo === "pregunta" && hoy.plan.q === "ganancias") F("11 · apagada, «muéstrame las ganancias» arma la tabla de la regla");
+  // «De tu plata» en vivo: el pie de su financiamiento (80/85/90 % → 20/15/10 %) y el plazo que usa el mapa; sin perfil, 20 % a 30 años.
+  const fp = finDeFila({ plazo_anios: 25, tope_supuestos: { financiamiento: 90 } });
+  if (fp.piePct !== 10 || fp.plazo !== 25 || !fp.delPerfil) F(`11 · el pie y el plazo del perfil no salen de su financiamiento y su plazo: ${JSON.stringify(fp)}`);
+  if (JSON.stringify(finDeFila({})) !== JSON.stringify(FIN_SIN_PERFIL) || FIN_SIN_PERFIL.piePct !== 20 || FIN_SIN_PERFIL.plazo !== 30 || FIN_SIN_PERFIL.delPerfil) F("11 · sin perfil no es pie 20 % a 30 años");
+  if (finDeFila({ plazo_anios: 22, tope_supuestos: { financiamiento: 77 } }).delPerfil) F("11 · un perfil con datos que el mapa no usa se toma como del perfil");
+  // «Pones al mes» coherente con el mapa: con pie 20 % la columna del plazo que lee el mapa (flujo-plazo-servidor.ts), y la noche manda.
+  for (const p of [30, 25, 20, 15]) if (columnaFlujo(20, p) !== COLUMNA_FLUJO_PLAZO[p]) F(`11 · con pie 20 % a ${p} años la tabla no lee la columna del mapa`);
+  if (columnaFlujo(10, 30) !== "flujo_10" || columnaFlujo(10, 25) !== null) F("11 · la columna de la noche con otro pie no es la que guarda la noche");
+  const vivoSrc = codigo("src/lib/activo/vivo-servidor.ts");
+  if (!/return \{ depto, plata: tir, flujo: noche \?\? flujo, flujoVivo: flujo, fin \};/.test(vivoSrc)) F("11 · la tabla no dice el «Pones al mes» de la noche cuando lo tiene");
+  if (!/const \{ tir, flujo \} = plataYFlujo\(a\.x, a\.baseUF, fin\.piePct, fin\.plazo\);/.test(vivoSrc)) F("11 · «De tu plata» no sale de la misma corrida que el cron (plataYFlujo)");
+  const ra = codigo("src/lib/activo/regla-activo.ts");
+  if (!/export function tirPlataPropia\([^)]*\): TirPlata \{\s*return plataYFlujo\(x, baseUF, pie, plazo\)\.tir;/.test(ra)) F("11 · el cron y la tabla no usan la misma función (tirPlataPropia ≠ plataYFlujo)");
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
   else console.log("  ✓ VERDE — apagada sin fila o con error, «prueba» solo para cuentas de prueba, la landing lee el número de la regla solo encendida para todos, apagado cada caché y cada pedido son los de antes, y con la regla: sin puntaje, el gris por aporte, «Pones al mes» sin signo, el precio objetivo hasta 15 % y sin «pide»");
