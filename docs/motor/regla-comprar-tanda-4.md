@@ -123,3 +123,19 @@ tabla dicen 20 años y $131.000), `?caso=franco-mismo`, `?caso=franco-ninguno` y
 
 **Hallazgo, sin tocar:** la frase de la vista de comparación (tanda 3, `quienGanaRegla`) dice «pones $60.000 al mes, contra pones
 $140.000 al mes en el de …»: el «pones» se repite.
+
+## Retoques del 14-dic, noche (tanda aprobada por Claude con tres retoques)
+
+- **Franco en primera persona**: «supongo 1 % al año, porque no tengo ventas reales de esta comuna». Barrido de la tercera persona en los
+  textos de la rama: era el único. Fuera de la rama quedan tres que no son la voz de Franco hablando con la persona (el criterio en
+  `criterio-de-franco.md`, el contexto del prompt en `prompt-duda.ts` y el tooltip de los números en `portal.ts`).
+- **«Ninguno» en un globo**: «Ninguno de los dos conviene al precio publicado: el de X, solo desde UF A, y el de Y, solo desde UF B.»
+- **«contra $X»**: «pones $60.000 al mes, contra $140.000 en el de…». Si los signos son distintos, cada cifra lleva su verbo.
+- **El 400 de `/api/explorar/flujo-plazo`**: comparar llamaba con la lista vacía cuando la persona tiene un plazo menor que 30. Sin ids
+  ya no se pide nada.
+- Tier REGLA-COMPRAR §9, §9b y §11, verificados en rojo por mutación (seis mutaciones).
+- Capturas: `t4-franco-ninguno`, `t4-comparar-mismo` (página de prueba) y `t4-perfil-plazo20-*` (qa-puertac con el perfil hecho en la
+  app: 20 años; el estudio de 22 m² dice «Pones al mes $2.000», a 30 años «Te sobran $41.000»).
+- **El perfil de prueba desde la app**: el plazo sale de la edad en pasos de 5 años, así que 22 no se puede guardar desde la app. Si
+  llegara a la base, `plazoDelPerfil` lo descarta y el mapa queda a 30 años sin decirlo. La conversación de Franco no pregunta el aporte
+  ni el tipo de perfil: los deja pendientes, así que el gris por aporte no se puede armar desde la app de hoy.
