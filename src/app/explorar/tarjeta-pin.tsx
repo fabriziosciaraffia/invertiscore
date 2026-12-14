@@ -184,7 +184,8 @@ const esTelefonoAhora = () => typeof window !== "undefined" && typeof window.mat
 /** Los flujos de la tarjeta al plazo del perfil (solo si hay plazo menor que 30): undefined mientras llegan. */
 export function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, number | null> {
   const [flujos, setFlujos] = useState<Record<string, number | null>>({});
-  const clave = plazo != null && plazo < 30 ? `${plazo}|${ids.join(",")}` : "";
+  // Sin ids no se pide nada (14-dic-2026): comparar pasa [] cuando no compara, y la ruta responde 400 a una lista vacía.
+  const clave = plazo != null && plazo < 30 && ids.length > 0 ? `${plazo}|${ids.join(",")}` : "";
   useEffect(() => {
     if (!clave) return;
     let vivo = true;

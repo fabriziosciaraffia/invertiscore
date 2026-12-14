@@ -263,6 +263,12 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     ...[tGris, tDentro].flatMap((t) => (t ? [t.titular, t.linea] : [])), ...Object.values(TITULAR_SE_PAGA)];
   for (const s of nuevos) if (/\bpiden?\b/i.test(s)) F(`9 · texto nuevo con «pide»: «${s.match(/.{0,40}\bpiden?\b.{0,40}/i)?.[0]}»`);
 
+  // ── 9b · el flujo al plazo del perfil no se pide sin ids (14-dic-2026: comparar pasa [] y la ruta responde 400 en la consola) ──
+  {
+    const hook = codigo("src/app/explorar/tarjeta-pin.tsx").match(/export function useFlujoPlazo[^]*?\r?\n}\r?\n/)?.[0] ?? "";
+    if (!hook || !/const clave = [^;\n]*ids\.length > 0[^;\n]*;/.test(hook) || !/if \(!clave\) return;/.test(hook)) F("9b · useFlujoPlazo pide el flujo al plazo con la lista de ids vacía (400 en la consola)");
+  }
+
   // ── 10 · LA REVISIÓN DEL 14-DIC-2026 (tanda 3, correcciones 1 a 8) ──
   // 1 · «Pones al mes» nunca en rojo con la regla: ni en la tarjeta, ni en la lista, ni en la comparación, ni en Guardados.
   if (/ex-neg/.test(franjaRegla.slice(0, franjaRegla.indexOf(") : ("))) || /cifraRegla\?\.pones \?/.test(tarjeta)) F("10 · la cuarta celda de la regla va en rojo");
