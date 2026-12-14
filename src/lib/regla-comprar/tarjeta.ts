@@ -126,7 +126,10 @@ export function quienGanaRegla(ds: readonly DeptoCmpRegla[]): string {
   const resto = ds.filter((b) => b !== g);
   const mismoNivel = resto.every((b) => b.clase === g.clase);
   if (mismoNivel) {
-    const otros = resto.map((b) => (b.flujo != null ? `${alMes(b.flujo)} en ${elR(b)}` : elR(b))).join(" y ");
+    // «pones $60.000 al mes, contra $140.000» (retoque A3, 14-dic-2026): con el mismo signo que el primero, la cifra sola; con el otro
+    // signo, el verbo, para que no se lea igual.
+    const mismoSigno = (b: DeptoCmpRegla) => g.flujo != null && b.flujo != null && (b.flujo < 0) === (g.flujo < 0);
+    const otros = resto.map((b) => (b.flujo == null ? elR(b) : mismoSigno(b) ? `$${milesMes(b.flujo)} en ${elR(b)}` : `${alMes(b.flujo)} en ${elR(b)}`)).join(" y ");
     return `${ElR(g)}, con el que pones menos al mes: ${g.flujo != null ? alMes(g.flujo) : ""}, contra ${otros}.`.replace(": , contra", ", contra");
   }
   const demas = resto.map((b) => `${elR(b)}${condicionSegunda(g, b)}`).join("; ");

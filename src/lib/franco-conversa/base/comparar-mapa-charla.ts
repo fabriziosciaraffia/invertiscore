@@ -345,7 +345,8 @@ function porQueVeredicto(cols: readonly DeptoCmpMapa[], ref: DeptoCmpMapa | null
 /** Lo que se espera que suba el depto en su comuna: el 1 % base más el freno de las ventas reales del SII (`g_pesimista`). Sin ventas de
  *  la comuna (sin fila en `sii_freno_comuna`), Franco dice que supone el 1 %. */
 export const REGLA_CHARLA_COPY = {
-  sinDatoComuna: "Franco supone 1 % al año, porque no tiene ventas reales de esta comuna",
+  // Franco habla en primera persona (retoque A1, 14-dic-2026): «supongo», no «Franco supone».
+  sinDatoComuna: "supongo 1 % al año, porque no tengo ventas reales de esta comuna",
   esperable: (g: string) => `en esta comuna lo esperable es ${g}`,
   sobre15: "Ni con 15 % menos llega.",
   ni25: "no convendría ni subiendo 25 % al año",
@@ -388,7 +389,10 @@ export function eligeRegla(cols: readonly DeptoCmpMapa[], ultimo: string | null)
     const todos = cols.length === 2 ? "Ninguno de los dos" : `Ninguno de los ${cols.length}`;
     const conPrecio = cols.filter((d) => d.clase === "ajustar" && d.convieneDesdeUF != null);
     if (!conPrecio.length) return { texto: `${todos} conviene a su precio, ni con 15 % menos.`, ultimo };
-    return { texto: `${todos} conviene al precio publicado. ${cols.map(otro).join(" ")}`, ultimo };
+    // UNA SOLA FRASE (retoque A2, 14-dic-2026): «ninguno» y lo de cada uno van en un globo, no partidos en dos.
+    const cada = (d: DeptoCmpMapa) => otro(d).replace(/^El/, "el").replace(/\.$/, "");
+    const lista = cols.map(cada);
+    return { texto: `${todos} conviene al precio publicado: ${lista.length > 2 ? `${lista.slice(0, -1).join(", ")} y ${lista[lista.length - 1]}` : lista.join(", y ")}.`, ultimo };
   }
   const resto = cols.filter((d) => d.clase !== "comprar");
   const fin = resto.length ? ` ${resto.map(otro).join(" ")}` : "";

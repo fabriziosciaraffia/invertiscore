@@ -6,7 +6,7 @@
 //   B · Metro Irarrázaval  · Ajustar      · tendría que subir 1,6 %, lo esperable en su comuna 0,9 % · conviene desde UF 2.950
 //   C · Metro Santa Isabel · No conviene  · un Ajustar con más de 15 % de rebaja (tendría que subir 2,4 %)
 //   D · Metro Franklin     · No conviene  · tendría que subir 4,3 %
-//   E · Padre Hurtado      · Ajustar      · su comuna sin ventas reales del SII: Franco supone 1 %
+//   E · Padre Hurtado      · Ajustar      · su comuna sin ventas reales del SII: «supongo 1 %» (Franco en primera persona)
 //   F · Metro Ñuble (bis)  · Comprar      · el mismo con nota 86 en vez de 72: «¿cuál me conviene?» no mira la nota
 // «¿Cuál me conviene?» ELIGE (corrección A1, 14-dic-2026): niveles distintos (RC-07), mismo nivel (RC-06) y ninguno conviene (RC-10, RC-11).
 // La tabla usa el pie y el plazo de la tarjeta de comparación (corrección A2): RC-08 a 30 años y RC-09 con la vista a 20 años.
@@ -37,12 +37,12 @@ export const CASOS_REGLA: CasoRegla[] = [
   { id: "RC-02", cols: [R_A, R_B], texto: "¿Por qué no conviene el de Irarrázaval?", si: [/tendría que subir 1,6 % al año, y en esta comuna lo esperable es 0,9 %/, /Conviene desde UF 2\.950\./], no: SIN_NOTA, nota: "Ajustar con precio objetivo" },
   { id: "RC-03", cols: [R_A, R_C], texto: "¿por qué no llega el de Santa Isabel?", si: [/tendría que subir 2,4 % al año/, /Ni con 15 % menos llega\./], no: [...SIN_NOTA, /Conviene desde/], nota: "Ajustar con rebaja sobre 15 %: no inventa un precio" },
   { id: "RC-04", cols: [R_A, R_D], texto: "por que no conviene el de Franklin", si: [/^El de Metro Franklin no conviene a ese precio: para convenir, el depto tendría que subir 4,3 % al año, y en esta comuna lo esperable es 0,9 %\.$/], no: SIN_NOTA, nota: "No conviene: el g de empate contra lo esperable" },
-  { id: "RC-05", cols: [R_A, R_E], texto: "¿por qué no conviene el de Padre Hurtado?", si: [/tendría que subir 1,4 % al año; Franco supone 1 % al año, porque no tiene ventas reales de esta comuna\./], no: [...SIN_NOTA, /lo esperable es/], nota: "Comuna sin el dato del SII" },
+  { id: "RC-05", cols: [R_A, R_E], texto: "¿por qué no conviene el de Padre Hurtado?", si: [/tendría que subir 1,4 % al año; supongo 1 % al año, porque no tengo ventas reales de esta comuna\./], no: [...SIN_NOTA, /lo esperable es/], nota: "Comuna sin el dato del SII" },
   { id: "RC-06", cols: [R_F72, R_F86], texto: "¿Cuál me conviene?", si: [/^Los dos convienen al precio publicado\. Te conviene el de Metro Ñuble, con el que pones menos al mes: \$60\.000, contra \$140\.000 en el de Metro Los Leones\.$/], no: [...SIN_NOTA, /Te conviene el de Metro Los Leones/], nota: "Dos Comprar: elige por lo que se pone al mes, no por la nota (86 contra 72)" },
   { id: "RC-07", cols: [R_A, R_B], texto: "¿Cuál me conviene?", si: [/^Te conviene el de Metro Ñuble: conviene al precio publicado\. El de Metro Irarrázaval, solo desde UF 2\.950\.$/], no: SIN_NOTA, nota: "Niveles distintos: elige primero, después por qué" },
   { id: "RC-08", cols: [R_A, R_B], texto: "muéstrame las ganancias", si: [], no: [], tabla: true, cond: { pie: 20, plazo: 30 }, nota: "La tabla, con la condición de la tarjeta (30 años)" },
   { id: "RC-09", cols: [{ ...R_A, flujo: -131_000, regla: { ...R_A.regla!, ganancias: GAN_20 } }, R_B], texto: "¿cuánto gana si sube de valor?", si: [], no: [], tabla: true, cond: { pie: 20, plazo: 20 }, nota: "La tabla, con la vista a 20 años" },
-  { id: "RC-10", cols: [R_B, R_E], texto: "¿Cuál me conviene?", si: [/^Ninguno de los dos conviene al precio publicado\. El de Metro Irarrázaval, solo desde UF 2\.950\. El de Padre Hurtado, solo desde UF 2\.210\.$/], no: [...SIN_NOTA, /Te conviene/], nota: "Ninguno conviene al precio publicado: no elige a la fuerza" },
+  { id: "RC-10", cols: [R_B, R_E], texto: "¿Cuál me conviene?", si: [/^Ninguno de los dos conviene al precio publicado: el de Metro Irarrázaval, solo desde UF 2\.950, y el de Padre Hurtado, solo desde UF 2\.210\.$/], no: [...SIN_NOTA, /Te conviene/], nota: "Ninguno conviene al precio publicado: no elige a la fuerza" },
   { id: "RC-11", cols: [R_C, R_D], texto: "cual me conviene", si: [/^Ninguno de los dos conviene a su precio, ni con 15 % menos\.$/], no: [...SIN_NOTA, /Te conviene/], nota: "Ninguno conviene ni con rebaja" },
   { id: "RC-12", cols: [R_A, R_D], texto: "¿cuál me conviene más?", si: [/^Te conviene el de Metro Ñuble: conviene al precio publicado\. El de Metro Franklin no conviene a ese precio\.$/], no: SIN_NOTA, nota: "Comprar contra No conviene" },
 ];

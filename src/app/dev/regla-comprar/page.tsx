@@ -1,6 +1,6 @@
 // /dev/regla-comprar (tanda 3 de la regla de Comprar, 13-dic-2026): la tarjeta del mapa, la lista, la comparación y Guardados CON LA REGLA
 // ENCENDIDA, con datos armados. Es el camino para revisarlas sin la fila config.regla_comprar (que no existe) y sin tocar producción: no
-// lee la base ni escribe nada. Un caso por URL, `?caso=`: dentro · siete · gris · gris-todos · sobra · ajustar · ajustar-sin · no · comparar
+// lee la base ni escribe nada. Un caso por URL, `?caso=`: dentro · siete · gris · gris-todos · sobra · ajustar · ajustar-sin · no · comparar · comparar-mismo
 // · lista · guardados · apagada (la tarjeta de hoy, para comparar). Tanda 4 (Franco): franco · franco-20 · franco-mismo · franco-ninguno · franco-apagada. Las cifras
 // son de muestra, no de un aviso real.
 // Gate en el servidor: dev y previews de Vercel sí; producción, 404 (como /dev/guardados).

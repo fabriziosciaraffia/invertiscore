@@ -251,6 +251,10 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     quienGanaRegla([{ nombre: "Ñuñoa", clase: "comprar", flujo: -50000, precioUF: 3000 }, { nombre: "Macul", clase: "comprar", flujo: -52000, precioUF: 3100 }] as DeptoCmpRegla[]),
   ];
   if (!/con el que pones menos al mes/.test(frases[0]) || !/^El de Ñuñoa/.test(frases[0])) F(`9 · la frase a igual nivel no es «con el que pones menos al mes»: «${frases[0]}»`);
+  // ⚠ RETOQUE A3 (14-dic-2026): «pones $50.000 al mes, contra $90.000», sin repetir «pones»; con signos distintos, cada uno con su verbo.
+  if (frases[0] !== "El de Ñuñoa, con el que pones menos al mes: pones $50.000 al mes, contra $90.000 en el de Macul.") F(`9 · la frase a igual nivel repite el verbo o cambió: «${frases[0]}»`);
+  const signos = quienGanaRegla([{ nombre: "Ñuñoa", clase: "comprar", flujo: 30000, precioUF: 3000 }, { nombre: "Macul", clase: "comprar", flujo: -40000, precioUF: 3100 }] as DeptoCmpRegla[]);
+  if (!/te sobran \$30\.000 al mes, contra pones \$40\.000 al mes en el de Macul/.test(signos)) F(`9 · con signos distintos la frase no dice el verbo de cada uno: «${signos}»`);
   // ⚠ ACTA 14-dic-2026: un depto no «dice»: «El de X conviene al precio publicado; el de Y, desde UF Z.»
   if (frases[1] !== "El de Ñuñoa conviene al precio publicado; el de Macul, desde UF 2.900.") F(`9 · en la comparación no gana primero el nivel (o la frase no es la aprobada): «${frases[1]}»`);
   if (frases[2] !== "El de Ñuñoa conviene solo con un precio bastante menor; el de Macul no conviene a ese precio.") F(`9 · la frase entre un Ajustar y un No conviene es «${frases[2]}»`);
@@ -314,6 +318,9 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     }
     const txt = textoMsjs(r.mensajes);
     dichos.push(txt);
+    // ⚠ RETOQUES A1 y A2 (14-dic-2026): Franco habla en primera persona, y «¿cuál me conviene?» va en UN globo (el «ninguno» salía en dos).
+    if (/\bFranco (?:supone|no tiene|cree|calcula|usa|estima|mira)\b/.test(txt)) F(`11 · ${c.id} Franco se nombra en tercera persona: «${txt}»`);
+    if (/cu[aá]l me conviene/i.test(c.texto) && r.mensajes.filter((m) => m.tipo === "texto").length !== 1) F(`11 · ${c.id} «${c.texto}» no va en un solo globo: ${JSON.stringify(r.mensajes)}`);
     for (const re of c.si) if (!re.test(txt) && !r.mensajes.some((m) => "texto" in m && re.test(m.texto))) F(`11 · ${c.id} (${c.nota}) no dice ${re}: «${txt}»`);
     for (const re of c.no) if (re.test(txt)) F(`11 · ${c.id} (${c.nota}) dice ${re}: «${txt}»`);
   }

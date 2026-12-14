@@ -55,8 +55,9 @@ export function DemoRegla({ caso }: { caso: string }) {
     ].map(guardadoDeFilas);
     return <main style={{ minHeight: "100dvh", padding: 16, maxWidth: 720, margin: "0 auto", fontFamily: "var(--font-ui), Inter, 'Helvetica Neue', Arial, sans-serif" }} data-demo-regla="guardados"><GuardadosCasa inicial={g} uf={UF} /></main>;
   }
-  if (caso === "comparar") {
-    const cmp = [PINES.dentro, PINES.ajustar];
+  if (caso === "comparar" || caso === "comparar-mismo") {
+    // comparar-mismo (retoque A3, 14-dic-2026): dos Comprar, «pones $X al mes, contra $Y».
+    const cmp = caso === "comparar-mismo" ? [PINES.dentro, PINES.gris] : [PINES.dentro, PINES.ajustar];
     return (
       <div className="ex-pagina" data-explorar="pagina"><span aria-hidden="true" /><div className="ex" data-explorar="cliente" data-demo-regla="comparar"><div className="ex-cuerpo"><div className="ex-mapa-wrap" style={{ background: "var(--franco-bg)" }} />
         <CompararMapa pines={cmp} uf={UF} flujo={(p) => p.flujo} str={false} plazo={30} pie={20} regla alVolver={nada} alVer={nada} alQuitar={nada} alAgregar={nada} />
