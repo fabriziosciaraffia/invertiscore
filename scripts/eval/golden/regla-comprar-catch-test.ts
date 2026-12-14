@@ -40,7 +40,7 @@ import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { decidir, razonCorta, razonTres, razonesEntre } from "../../../src/lib/franco-conversa/base/decidir";
 import { textoDe } from "../../../src/lib/franco-conversa/base/plantillas";
 import { pideAlMes } from "../../../src/lib/franco-conversa/base/voz";
-import { columnaFlujo, FIN_SIN_PERFIL, finDeFila } from "../../../src/lib/activo/vivo-servidor";
+import { columnaFlujo } from "../../../src/lib/activo/vivo-servidor";
 import { COLUMNA_FLUJO_PLAZO } from "../../../src/lib/explorar/flujo-plazo-servidor";
 import { CASOS_REGLA, R_A, R_B } from "../banco/situaciones/regla-comprar";
 import { COL_A, COL_B } from "../banco/situaciones/comparacion";
@@ -279,31 +279,37 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
 
   // ── 11 · FRANCO CON LA REGLA (tanda 4) ──
   const OPC = { str: false, pie: 20, plazo: 30, puntoMuertoS: 0 };
-  const charla = (cols: DeptoCmpMapa[], texto: string, regla: boolean) => {
+  const charla = (cols: DeptoCmpMapa[], texto: string, regla: boolean, cond: { pie: number; plazo: number } = OPC) => {
     const e = estadoInicial({ cuenta: true });
     const ids = cols.map((d) => d.avisoId);
     // La comparación ya abierta en el hilo (con sus nombres, para «el de Ñuble»), como queda tras el evento «comparo».
     e.cmpMapa = { ids, turno: e.turno, ultimo: null, nombres: cols.map((d) => d.nombre) };
     const plan = planComparar({ tipo: "dice", texto }, e, ids, [], regla);
-    return { plan, r: plan ? respuestaComparar(plan, e, cols, OPC) : null };
+    return { plan, r: plan ? respuestaComparar(plan, e, cols, { ...OPC, ...cond }) : null };
   };
   const textoMsjs = (ms: readonly MensajeFranco[]) => ms.map((m) => ("texto" in m ? m.texto : "")).join(" ");
   const dichos: string[] = [];
   for (const c of CASOS_REGLA) {
-    const { plan, r } = charla(c.cols, c.texto, true);
+    const { plan, r } = charla(c.cols, c.texto, true, c.cond);
     if (!plan || !r) { F(`11 · ${c.id} «${c.texto}» no se contesta sobre la comparación`); continue; }
     if (c.tabla) {
-      const t = r.mensajes[0];
+      // Corrección A4 (14-dic-2026): primero la línea que dice qué se mira, después la tabla, sin texto debajo.
+      const [l0, t] = r.mensajes;
       const g = c.cols[0].regla!.ganancias!;
-      if (r.mensajes.length !== 1 || t?.tipo !== "comparacion") { F(`11 · ${c.id} «${c.texto}» no responde con la tabla: ${JSON.stringify(r.mensajes)}`); continue; }
+      if (r.mensajes.length !== 2 || l0?.tipo !== "texto" || t?.tipo !== "comparacion" || t.texto !== "") { F(`11 · ${c.id} «${c.texto}» no responde con la línea y después la tabla: ${JSON.stringify(r.mensajes)}`); continue; }
       if (t.titulo !== "Si el depto sube de valor" || t.columnas.join("|") !== "Del depto|De tu plata") F(`11 · ${c.id} la tabla no es la de la lámina 20a: «${t.titulo}» ${t.columnas.join("|")}`);
       if (t.filas.map((f) => f.k).join("|") !== "sube 1 %|sube 3 %|sube 5 %") F(`11 · ${c.id} las filas no van 1 %, 3 %, 5 % (el 1 % primero): ${t.filas.map((f) => f.k).join("|")}`);
       const p1 = (x: number | null) => (x == null ? "—" : `${(Math.round(x * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1 })} %`);
       if (t.filas.map((f) => `${f.a}/${f.b}`).join("|") !== [g.depto.g1, g.depto.g3, g.depto.g5].map((x, i) => `${p1(x)}/${p1([g.plata.g1, g.plata.g3, g.plata.g5][i])}`).join("|")) F(`11 · ${c.id} las cifras no son las de cada columna: ${JSON.stringify(t.filas)}`);
-      const pon = (Math.round(-(g.flujo ?? 0) / 1000) * 1000).toLocaleString("es-CL");
-      const linea = g.delPerfil ? `Con tu pie de ${g.piePct} % a ${g.plazo} años, pones $${pon} al mes.` : `Sin perfil, con pie 20 % a 30 años, pones $${pon} al mes.`;
-      if (!t.texto.endsWith(linea)) F(`11 · ${c.id} la línea del pie y el plazo no es «${linea}»: «${t.texto}»`);
-      dichos.push(t.texto, t.titulo, ...t.filas.map((f) => f.k));
+      // Corrección A2: una sola condición por conversación — el pie y el plazo de la tarjeta de comparación, y lo del mes es su cifra.
+      const cond = c.cond ?? OPC;
+      const pon = (Math.round(-(c.cols[0].flujo ?? 0) / 1000) * 1000).toLocaleString("es-CL");
+      const linea = `Lo que ganaría al año el de ${c.cols[0].nombre}, con pie ${cond.pie} % a ${cond.plazo} años: pones $${pon} al mes.`;
+      const tjC = tarjetaCmpMapa(c.cols, { str: false, ...cond });
+      const mesTarjeta = tjC.filas.find((f) => f.k === "Pones al mes")?.v[0];
+      if (!("texto" in l0) || l0.texto !== linea) F(`11 · ${c.id} la línea no es «${linea}»: «${"texto" in l0 ? l0.texto : ""}»`);
+      if (mesTarjeta !== `$${pon}` || !tjC.nota?.includes(`pie ${cond.pie} % a ${cond.plazo} años`)) F(`11 · ${c.id} la tabla y la tarjeta de arriba no dicen la misma condición: ${mesTarjeta} · ${tjC.nota}`);
+      dichos.push("texto" in l0 ? l0.texto : "", t.titulo, ...t.filas.map((f) => f.k));
       continue;
     }
     const txt = textoMsjs(r.mensajes);
@@ -344,16 +350,22 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   if (tjHoy.filas[4].v.join("|") !== "Comprar · 74|Ajustar · 58" || tjHoy.filas[3].v.join("|") !== "−$95.000|−$180.000") F(`11 · apagada, la tarjeta del hilo cambió: ${JSON.stringify(tjHoy.filas)}`);
   const hoy = charla([COL_A, COL_B], "muéstrame las ganancias", false);
   if (hoy.plan?.tipo === "pregunta" && hoy.plan.q === "ganancias") F("11 · apagada, «muéstrame las ganancias» arma la tabla de la regla");
-  // «De tu plata» en vivo: el pie de su financiamiento (80/85/90 % → 20/15/10 %) y el plazo que usa el mapa; sin perfil, 20 % a 30 años.
-  const fp = finDeFila({ plazo_anios: 25, tope_supuestos: { financiamiento: 90 } });
-  if (fp.piePct !== 10 || fp.plazo !== 25 || !fp.delPerfil) F(`11 · el pie y el plazo del perfil no salen de su financiamiento y su plazo: ${JSON.stringify(fp)}`);
-  if (JSON.stringify(finDeFila({})) !== JSON.stringify(FIN_SIN_PERFIL) || FIN_SIN_PERFIL.piePct !== 20 || FIN_SIN_PERFIL.plazo !== 30 || FIN_SIN_PERFIL.delPerfil) F("11 · sin perfil no es pie 20 % a 30 años");
-  if (finDeFila({ plazo_anios: 22, tope_supuestos: { financiamiento: 77 } }).delPerfil) F("11 · un perfil con datos que el mapa no usa se toma como del perfil");
+  // El texto de «qué es convenir», el de la corrección A3 (14-dic-2026), tal cual.
+  const TEMA_A3 = "Un depto conviene cuando deja ganancia aunque suba poco de valor. La prueba: si sube solo lo esperable en su comuna, tiene que ganar al año más que la tasa del crédito más medio punto. No depende de tu pie ni de tu plazo.";
+  { const tv = decidir(estadoInicial({ cuenta: true }), { tipo: "dice", texto: "¿Cómo se calcula si un depto conviene?" }, { ...ctxBanco(), regla: true });
+    const tema = tv.decision.partes.filter((x) => x.p === "tema_conviene_regla").map((x) => textoDe(x, tv.estado.turno)).join(" ");
+    if (tema !== TEMA_A3) F(`11 · «qué es convenir» no es el texto de la corrección A3: «${tema}»`); }
+  // La tabla va sin burbuja debajo (su línea va antes): la conversación no dibuja un texto vacío.
+  if (!/<TarjetaComparacion m=\{x\.m\} \/>[^<]{0,40}\{texto \? <p className="as-bf"/.test(codigo("src/app/explorar/asesoria/conversacion.tsx"))) F("11 · la comparación en la conversación dibuja una burbuja vacía bajo la tabla");
+  // «De tu plata» en vivo, con el pie y el plazo de la vista (corrección A2): el servidor los toma de la tarjeta, no del perfil.
+  const srvCmp = codigo("src/lib/franco-conversa/comparar-mapa-servidor.ts");
+  if (!/const fin = \{ piePct: condVista\.pie, plazo: condVista\.plazo \};/.test(srvCmp) || !/return \{ cols, \.\.\.condVista \};/.test(srvCmp)) F("11 · la tabla no se calcula con el pie y el plazo que dice la tarjeta de comparación");
+  if (/finDelPerfil|inv_perfiles/.test(codigo("src/lib/activo/vivo-servidor.ts"))) F("11 · «De tu plata» vuelve a leer el pie del perfil (dos condiciones en una conversación)");
   // «Pones al mes» coherente con el mapa: con pie 20 % la columna del plazo que lee el mapa (flujo-plazo-servidor.ts), y la noche manda.
   for (const p of [30, 25, 20, 15]) if (columnaFlujo(20, p) !== COLUMNA_FLUJO_PLAZO[p]) F(`11 · con pie 20 % a ${p} años la tabla no lee la columna del mapa`);
   if (columnaFlujo(10, 30) !== "flujo_10" || columnaFlujo(10, 25) !== null) F("11 · la columna de la noche con otro pie no es la que guarda la noche");
   const vivoSrc = codigo("src/lib/activo/vivo-servidor.ts");
-  if (!/return \{ depto, plata: tir, flujo: noche \?\? flujo, flujoVivo: flujo, fin \};/.test(vivoSrc)) F("11 · la tabla no dice el «Pones al mes» de la noche cuando lo tiene");
+  if (!/return \{ depto, plata: tir, flujo: noche \?\? flujo, flujoVivo: flujo, fin \};/.test(vivoSrc)) F("11 · gananciasVivo (el informe, tanda 7) no dice el «Pones al mes» de la noche cuando lo tiene");
   if (!/const \{ tir, flujo \} = plataYFlujo\(a\.x, a\.baseUF, fin\.piePct, fin\.plazo\);/.test(vivoSrc)) F("11 · «De tu plata» no sale de la misma corrida que el cron (plataYFlujo)");
   const ra = codigo("src/lib/activo/regla-activo.ts");
   if (!/export function tirPlataPropia\([^)]*\): TirPlata \{\s*return plataYFlujo\(x, baseUF, pie, plazo\)\.tir;/.test(ra)) F("11 · el cron y la tabla no usan la misma función (tirPlataPropia ≠ plataYFlujo)");
