@@ -66,7 +66,7 @@ export function CompararMapa({ pines, uf, flujo, str, plazo, pie, alVolver, alVe
   const lugares = useLugares(pines.filter((p) => !metros.get(p.avisoId)).map((p) => p.avisoId));
   const lugarDe = (p: PinMapa): string | null => { const m = metros.get(p.avisoId); return m ? textoLugar(m, null) : lugares[p.avisoId] ?? null; };
   const codigos = useCodigos(ids);
-  const cols = columnasComparar(pines, { uf, flujo, lugar: lugarDe, codigos });
+  const cols = columnasComparar(pines, { uf, flujo, lugar: lugarDe, codigos, regla });
   const frase = regla ? quienGanaConRegla(cols) : quienGana(cols);
   const corte = frase.indexOf(":");
   const [fuerte, resto] = corte > 0 && corte < 60 ? [frase.slice(0, corte + 1), frase.slice(corte + 1)] : ["", frase];

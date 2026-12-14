@@ -50,6 +50,8 @@ import { CASOS_REGLA, R_A, R_B } from "../banco/situaciones/regla-comprar";
 import { COL_A, COL_B } from "../banco/situaciones/comparacion";
 import { ctxBanco } from "../banco/universo";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
+import { columnasComparar } from "../../../src/lib/explorar/comparar-mapa-columnas";
+import type { PinMapa } from "../../../src/lib/explorar/portal";
 import type { MensajeFranco } from "../../../src/lib/franco-conversa/base/conversar";
 
 const RAIZ = join(__dirname, "..", "..", "..");
@@ -435,6 +437,16 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   { const css = readFileSync(join(RAIZ, "src/app/dashboard/casa.css"), "utf8").replace(/\/\*[^]*?\*\//g, "");
     const m = css.match(/@media \(max-width: 479px\) \{([^]*?)\n\}/);
     if (!/^\.ca-comparar-tarjetas \{ display: none; \}/m.test(css) || !m || !/\.ca-comparar-scroll \{ display: none; \}/.test(m[1]) || !/\.ca-comparar-tarjetas \{ display: flex;/.test(m[1])) F("12 · bajo 480 px la tabla de Guardados no cambia por las tarjetas"); }
+
+  // (d) LA COMPARACIÓN DEL MAPA dice el mismo «conviene desde» que la tarjeta, la lista y Guardados (revisión del 15-dic-2026: la noche
+  //     guardó 2.592, calculado con el precio exacto 3.000,52, y la tarjeta dice 2.593 con el redondeado). Apagada, el de la noche.
+  {
+    const pin = { avisoId: "x", comuna: "Ñuñoa", lat: NaN, lng: NaN, m2: 34, dormitorios: 1, banos: 1, precioUF: 3001, score: null, flujo: -124000, arriendo: 420000, tipologia: "1D1B", veredicto: "AJUSTA SUPUESTOS", neg: { d: 13.6, p: 2592, s: null, f: null } } as unknown as PinMapa;
+    const con = columnasComparar([pin], { uf: 41542, flujo: (p) => p.flujo, lugar: () => null, regla: true })[0];
+    const sin = columnasComparar([pin], { uf: 41542, flujo: (p) => p.flujo, lugar: () => null })[0];
+    if (con?.convieneDesdeUF !== precioObjetivoUF(3001, 13.6) || con?.convieneDesdeUF !== 2593 || sin?.convieneDesdeUF !== 2592) F(`12 · la comparación del mapa no dice el «conviene desde» de la tarjeta con la regla, o cambió apagada: ${con?.convieneDesdeUF} / ${sin?.convieneDesdeUF}`);
+    if (!/columnasComparar\(pines, \{ uf, flujo, lugar: lugarDe, codigos, regla \}\)/.test(codigo("src/app/explorar/comparar-mapa-vista.tsx"))) F("12 · la vista de comparar no le pasa la regla a las columnas");
+  }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
   else console.log("  ✓ VERDE — apagada sin fila o con error, «prueba» solo para cuentas de prueba, la landing lee el número de la regla solo encendida para todos, apagado cada caché y cada pedido son los de antes, y con la regla: sin puntaje, el gris por aporte, «Pones al mes» sin signo, el precio objetivo hasta 15 % y sin «pide»");
