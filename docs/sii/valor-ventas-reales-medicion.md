@@ -25,6 +25,371 @@ La última escritura es del **14-oct-2026** y la última inscripción del **21-o
 
 ---
 
+## Tercera vuelta (14-dic-2026): el atajo por comuna y una ubicación que se pueda guardar
+
+Solo lectura, como las anteriores: no se escribió nada en la base, no se tocó `scraped_properties` ni la evaluación de la noche, y no se hizo **ninguna consulta de geocodificación a Google**. Todo se mide con el precio del **paquete** (segunda vuelta).
+
+**Scripts nuevos:**
+- `05-atajo.py`: la brecha por comuna, el error del radio corregido, la estabilidad y el rezago.
+- `06-efecto-atajo.ts`: el efecto en los veredictos, con la cadena del cron `activo-avisos`, sin escribir.
+- `07-ubicar.py`: el camino de los avisos y la muestra de Nominatim.
+- `01-bajar.py` ahora baja también el inventario de avisos (`scraped_properties`, solo lectura) para reconstruir lo que estaba publicado cada día.
+
+### Resumen de la tercera vuelta
+
+1. **La brecha entre publicado y cerrado por comuna:** mediana **+22,6 %** sobre los 22.822 usados en venta activos [V]. Va de **+3,3 %** (Vitacura) a **+81,3 %** (Recoleta), con 30 comunas medidas que cubren 22.700 de esos avisos (99,5 %).
+2. **El atajo por comuna no necesita el puente de edificios** [V]. Con la corrección por comuna y tipología, el error contra ventas reales queda en **16,2 %**, contra 15,9 % con la corrección por edificio. Son 0,3 puntos peor, y la diferencia se midió solo donde hay edificios: Santiago y Ñuñoa, 1.119 ventas.
+3. **El radio corregido mejora en las 19 comunas con 30 o más ventas de prueba, y no empeora en ninguna** [V]. En total, el error pasa de **24,5 % a 17,8 %**, con el sesgo de +20,8 % a **+0,1 %**; las ventas reales erran 13,2 %. **Donde casi no mejora:** Las Condes, Lo Barnechea, Vitacura, Macul, Providencia y San Miguel. **Donde queda sesgado:** La Florida (+20 %) y Recoleta (−12 %).
+4. **Efecto en los veredictos, sobre los 19.585 usados con nivel** [V]: si el valor del medio se divide por la brecha de su comuna y tipología, **cambian de nivel 1.665 (8,5 %)**. Los **Comprar pasan de 4.095 a 3.191 (−22 %)**: 919 bajan a Ajustar y 15 suben. La regla de **precio bajo** pasa de **91 a 32**.
+5. **La actualización:** mensual, con una ventana de 6 meses de escrituras y un desfase de **3 meses, no 6**: a los 3 meses ya se conoce el 98 % de las ventas y la mediana no se mueve [V].
+6. **La ubicación de los edificios sin Google: el SII calza por rol, exacto, pero no hay vía de descarga.**
+   - **La llave:** el visor «SII Mapas» identifica cada predio por comuna, manzana y predio, la misma llave de `sii_edificios` [V].
+   - **La precisión:** en 20 edificios consultados a mano, el punto del SII queda a **11 m** (mediana) del que tenemos [V]. En 2 de los 20, **nuestro punto de Google estaba mal**: a 537 m y a 8,4 km.
+   - **Lo que falta:** para obtener la cartografía hay que pedirla por transparencia; hay un borrador listo para revisar.
+   - **Los otros caminos:** Nominatim (OSM) ubica con el número exacto ~45 % de los edificios sin punto; los avisos, el 4,8 %.
+
+### 1. La brecha por comuna, con el paquete [V]
+
+**Cómo se mide:**
+- **Celda:** comuna × tipología. La tipología es una banda de superficie: <40, 40-55, 55-75, 75-100 y 100+ m².
+- **Brecha de la celda:** el UF/m² mediano de los avisos usados que estuvieron publicados entre abril y septiembre de 2026, dividido por el UF/m² mediano del **paquete** de las reventas escrituradas en la misma ventana y conocidas hasta el 21-oct-2026.
+- **Mínimo:** una celda cuenta si tiene **15 o más avisos y 15 o más ventas**.
+- **Brecha de la comuna:** la media geométrica de sus celdas, pesada por los avisos activos.
+- **Intervalo:** 90 %, por bootstrap con 300 repeticiones.
+
+| Comuna | Brecha | IC 90 % | Celdas | Ventas | Avisos |
+|---|---|---|---|---|---|
+| Santiago | +19,9 % | 18,5–21,6 | 5 | 1.875 | 8.839 |
+| Las Condes | +9,4 % | 7,8–11,4 | 5 | 1.046 | 3.901 |
+| Ñuñoa | +15,3 % | 13,4–17,4 | 5 | 970 | 3.643 |
+| San Miguel | +9,7 % | 7,4–12,6 | 5 | 389 | 2.600 |
+| Estación Central | +34,6 % | 29,9–38,9 | 3 | 290 | 2.455 |
+| Providencia | +13,7 % | 10,9–16,4 | 5 | 816 | 2.258 |
+| La Florida | +29,0 % | 22,2–39,1 | 4 | 409 | 1.889 |
+| Vitacura | +3,3 % | 0,6–5,7 | 3 | 328 | 1.749 |
+| Independencia | +34,6 % | 29,4–43,1 | 3 | 204 | 1.655 |
+| Macul | +22,7 % | 16,6–33,3 | 4 | 219 | 1.292 |
+| La Cisterna | +14,3 % | 6,3–20,9 | 3 | 167 | 1.159 |
+| Lo Barnechea | +4,0 % | −1,5–7,8 | 4 | 242 | 1.145 |
+| Quinta Normal | +31,0 % | 20,1–34,4 | 2 | 164 | 707 |
+| Maipú | +25,0 % | 19,6–31,7 | 2 | 235 | 587 |
+| Recoleta | +81,3 % | 57,7–123,2 | 3 | 133 | 558 |
+| San Joaquín | +38,0 % | 16,6–54,8 | 3 | 75 | 413 |
+| Puente Alto | +14,5 % | 1,9–23,1 | 2 | 119 | 291 |
+| Huechuraba | +7,8 % | 3,4–13,0 | 2 | 59 | 277 |
+| Peñalolén | +10,6 % | 0,7–19,5 | 2 | 67 | 250 |
+| Pudahuel | +36,4 % | 26,9–44,3 | 2 | 111 | 229 |
+| La Reina | +18,2 % | 9,2–29,3 | 2 | 44 | 173 |
+| San Bernardo | +27,6 % | 23,3–42,2 | 3 | 219 | 171 |
+| Quilicura | +59,9 % | 52,0–65,8 | 2 | 220 | 158 |
+| Conchalí | +38,9 % | 26,5–49,0 | 2 | 75 | 153 |
+| Cerrillos | +28,8 % | 19,9–47,9 | 2 | 80 | 119 |
+| Renca | +49,7 % | 37,4–63,4 | 2 | 69 | 91 |
+| Lo Prado | +25,3 % | 21,2–43,6 | 2 | 75 | 69 |
+| El Bosque | +22,5 % | 15,0–33,4 | 2 | 56 | 62 |
+| La Granja | +9,8 % | −4,9–50,0 | 1 | 18 | 28 |
+| Cerro Navia | +18,6 % | 12,9–31,6 | 1 | 18 | 25 |
+
+**Cómo leerla:**
+- **Intervalo angosto, menos de ±3 puntos:** solo Santiago, Las Condes, Ñuñoa, San Miguel, Providencia y Vitacura.
+- **Intervalo ancho:** Recoleta, San Joaquín, La Granja y Puente Alto lo tienen de más de 20 puntos. Ahí la brecha es una referencia, no un número fino.
+- **La Granja y Cerro Navia:** se miden con una sola celda de 18 ventas, por debajo del mínimo del total. Las dejaría con la brecha de la región [I].
+- **Los 122 avisos activos de comunas sin ninguna celda:** también irían con la brecha de la región, +22,6 % [I].
+
+**Las comunas sin edificios con punto: cómo se estima sin el puente.** El atajo no usa el puente aviso-edificio: solo necesita los avisos de la comuna con su superficie y las ventas de la comuna con su paquete. Por eso se calcula igual en las 30 comunas, tengan o no edificios con punto (hoy solo Santiago y Ñuñoa los tienen).
+
+**Cuánto peor es que el método por edificio.** Se midió donde se pueden comparar los dos: 1.119 ventas escrituradas entre julio y octubre en edificios con punto, con el radio de 2 km reconstruido y la corrección calibrada entre abril y junio [V].
+
+| Método | Error mediano | Dentro de ±10 % | Dentro de ±20 % | Sesgo |
+|---|---|---|---|---|
+| Radio sin corregir | 25,5 % | 20,6 % | 40,6 % | +22,5 % |
+| Corregido por edificio | 15,9 % | 32,9 % | 60,3 % | −1,2 % |
+| **Corregido por comuna y tipología** | **16,2 %** | 34,8 % | 59,0 % | 0,0 % |
+| Ventas reales del edificio | 12,3 % | 41,6 % | 70,5 % | +1,6 % |
+
+- **Por comuna:** en Santiago, 16,0 % por edificio contra 16,3 % por comuna (las ventas, 13,3 %). En Ñuñoa, 15,4 % contra 16,2 % (las ventas, 10,7 %).
+- **Si además el radio es de toda la comuna**, en vez de 2 km, el corregido sube a **17,0 %** [V]. Lo que se pierde está sobre todo en el radio, no en la corrección.
+
+### 2. El error del radio corregido contra ventas reales, por comuna [V]
+
+**La prueba:** 4.151 reventas escrituradas entre julio y octubre de 2026, con la corrección calibrada en abril-junio y fuera de muestra. De esas, 3.558 tienen un radio y un valor de ventas con qué comparar. El radio es el UF/m² mediano de los avisos publicados el día de la escritura, en la misma comuna y tipología, con 5 o más avisos.
+
+**Por qué no son 12 meses:** el inventario de avisos empieza a mediados de marzo de 2026. Antes no hay radio que reconstruir, así que la prueba de 12 meses que se pidió no se puede hacer.
+
+| Comuna | Radio sin corregir | Radio corregido | Ventas reales |
+|---|---|---|---|
+| **Total (3.558)** | **24,5 %** (sesgo +20,8 %) | **17,8 %** (sesgo +0,1 %) | **13,2 %** |
+| Cerrillos | 58,3 % | 20,1 % | 14,6 % |
+| Estación Central | 46,5 % | 21,7 % | 22,6 % |
+| Independencia | 49,3 % | 23,6 % | 17,5 % |
+| La Florida | 43,0 % | 31,4 % (sesgo +20,4 %) | 14,0 % |
+| Las Condes | 15,5 % | 14,5 % | 11,7 % |
+| Lo Barnechea | 11,9 % | 11,6 % | 8,4 % |
+| Macul | 26,5 % | 25,2 % | 16,1 % |
+| Maipú | 48,8 % | 21,1 % | 12,3 % |
+| Peñalolén | 15,7 % | 9,9 % | 9,1 % |
+| Providencia | 19,1 % | 17,8 % | 14,7 % |
+| Pudahuel | 36,6 % | 18,8 % | 16,1 % |
+| Puente Alto | 38,9 % | 18,0 % | 20,8 % |
+| Quilicura | 26,1 % | 10,0 % | 11,5 % |
+| Quinta Normal | 31,6 % | 20,9 % | 19,0 % |
+| Recoleta | 50,5 % | 38,5 % (sesgo −11,6 %) | 16,4 % |
+| San Miguel | 24,4 % | 23,4 % (sesgo −14,1 %) | 17,8 % |
+| Santiago | 26,9 % | 17,0 % | 13,3 % |
+| Vitacura | 13,0 % | 12,9 % | 11,4 % |
+| Ñuñoa | 21,1 % | 17,7 % | 10,9 % |
+
+**Dónde mejora y dónde no:**
+- **Mejora mucho**, de 10 a 38 puntos: donde la brecha es grande. Son Cerrillos, Estación Central, Independencia, Maipú, Pudahuel, Puente Alto, Quilicura, Quinta Normal y Santiago.
+- **Casi no mejora**, menos de 2 puntos: donde la brecha es chica. Son Las Condes, Lo Barnechea, Vitacura, Macul, Providencia y San Miguel. Ahí el error del radio no es sesgo sino dispersión, y una división no la arregla.
+- **Queda sesgada:**
+  - **La Florida:** sigue sobrevalorando 20 %. Su brecha subió 24 puntos entre el segundo y el tercer trimestre, y la calibración de abril-junio quedó corta.
+  - **Recoleta y San Miguel:** pasan a subvalorar 12 % y 14 %. Lo más probable es que la brecha de calibración fuera mayor que la de la prueba [I]: en Recoleta bajó 11 puntos entre trimestres; en San Miguel, solo 3.
+  - **Lo que muestran:** las tres son las que más se mueven, y por eso la ventana importa (§4).
+- **Donde el radio corregido le gana a las ventas:** Estación Central, Puente Alto y Quilicura. Son comunas con poca venta por edificio, donde el valor de ventas también es ruidoso.
+
+### 3. Efecto en los veredictos (sin cambiar nada)
+
+**La prueba:** los 19.790 usados de `avisos_evaluados`, recalculados con la misma cadena del cron `activo-avisos`: cap de la celda en vivo, freno de la comuna, y tasa y UF de hoy. Se calculan dos veces cada uno:
+- con el radio que guardó la noche;
+- con el radio dividido por el factor de su comuna y tipología (o el de su comuna, si la celda no llega al mínimo).
+
+No se escribió nada. Quedan fuera 205 sin arriendo o sin superficie. De los 19.585 con nivel, 19.576 tienen factor; los 9 sin factor son de Padre Hurtado y Lampa, y quedan igual.
+
+**Los niveles** [V]:
+
+| Nivel | Hoy | Con el atajo |
+|---|---|---|
+| Comprar | 4.095 | **3.191** |
+| Ajustar | 8.657 | 8.912 |
+| No conviene | 6.833 | 7.482 |
+
+**Cambian de nivel 1.665 (8,5 %):**
+- Comprar → Ajustar: 919;
+- Ajustar → No conviene: 690;
+- No conviene → Ajustar: 41;
+- Ajustar → Comprar: 15.
+
+**Comprar:** de los 4.095 de hoy **se mantienen 3.176**; suman 15 nuevos.
+
+**Precio bajo** (precio < 0,6 × UF/m² del radio × m², con 10 o más comparables): pasa de **91 a 32**. Se mantienen 31 y suma 1.
+
+**Por comuna** [V]:
+
+| Comuna | Usados | Cambian | Comprar hoy → con atajo | Precio bajo hoy → con atajo |
+|---|---|---|---|---|
+| Santiago | 5.011 | 483 | 967 → 622 | 16 → 2 |
+| Las Condes | 2.382 | 232 | 330 → 263 | 7 → 6 |
+| Ñuñoa | 1.990 | 161 | 264 → 132 | 11 → 2 |
+| Estación Central | 1.443 | 67 | 467 → 409 | 4 → 0 |
+| San Miguel | 1.168 | 109 | 218 → 174 | 2 → 1 |
+| Providencia | 1.158 | 142 | 224 → 128 | 5 → 3 |
+| Vitacura | 1.112 | 58 | 224 → 209 | 10 → 10 |
+| La Florida | 848 | 71 | 191 → 143 | 6 → 1 |
+| Independencia | 823 | 58 | 262 → 243 | 2 → 0 |
+| Lo Barnechea | 669 | 41 | 128 → 114 | 1 → 0 |
+| Macul | 560 | 31 | 74 → 57 | 3 → 0 |
+| La Cisterna | 504 | 52 | 128 → 119 | 5 → 0 |
+| Quinta Normal | 385 | 10 | 155 → 152 | 0 → 0 |
+| Recoleta | 270 | 27 | 81 → 71 | 0 → 0 |
+| San Joaquín | 197 | 22 | 57 → 47 | 3 → 0 |
+| Maipú | 179 | 21 | 78 → 76 | 5 → 0 |
+| Huechuraba | 175 | 9 | 13 → 11 | 0 → 0 |
+| La Reina | 146 | 12 | 14 → 9 | 2 → 1 |
+| Peñalolén | 135 | 18 | 25 → 24 | 3 → 2 |
+| San Bernardo | 93 | 9 | 36 → 36 | 3 → 4 |
+| Puente Alto | 76 | 8 | 39 → 36 | 1 → 0 |
+| Pudahuel | 67 | 5 | 29 → 29 | 0 → 0 |
+| Conchalí | 62 | 9 | 29 → 28 | 1 → 0 |
+| Cerrillos | 50 | 5 | 17 → 15 | 0 → 0 |
+| Quilicura | 40 | 1 | 22 → 22 | 0 → 0 |
+| Renca | 31 | 4 | 17 → 16 | 1 → 0 |
+| Otras (Padre Hurtado, El Bosque, Lampa) | 11 | 0 | 6 → 6 | 0 → 0 |
+
+**Cómo leerla:**
+- **Dónde más cae Comprar:** Ñuñoa (−50 %), Providencia (−43 %) y Santiago (−36 %).
+- **Por qué allí y no donde la brecha es mayor [I]:** son comunas de brecha moderada pero con muchos Comprar justo en el borde. Donde la brecha es más grande, como Estación Central, Independencia y Quinta Normal, los Comprar tienen más holgura y caen poco.
+- **Cómo se compara con las vueltas anteriores:** la primera y la segunda medían solo los 3.645 avisos unidos a un edificio (Comprar 622 → 465 con el paquete). Esta mide **todos** los usados. Las dos dan una caída del mismo orden: −25 % y −22 %.
+- **Lo que no es esta medición:** no es la regla final. El radio corregido erra 17,8 % contra 13,2 % de las ventas (§2), así que el atajo sirve mientras no haya ventas por edificio, no como reemplazo de ellas.
+
+### 4. Cómo se actualizaría la brecha [V salvo donde se indica]
+
+**El rezago, medido en 2025.** Para cada trimestre de 2025 se calculó qué parte de las ventas ya estaba inscrita 1, 2, 3 y 6 meses después del fin del trimestre. También se calculó cuánto se mueve la mediana del UF/m² con lo que llega después:
+- **A +1 mes:** se conoce el 82-89 % de las ventas y la mediana se mueve **1,1 % o menos**.
+- **A +2 meses:** el 92-96 %.
+- **A +3 meses:** el 98 %, y la mediana se mueve **~0 %**.
+- **A +6 meses:** el 99 %.
+
+**Por qué no 6 meses de desfase:** esperar 6 meses no cambia la cifra y la deja vieja. Tres meses alcanzan.
+
+**La estabilidad entre trimestres.** La brecha de cada comuna se movió 4,3 puntos (mediana) entre el segundo y el tercer trimestre de 2026, pero con saltos grandes donde hay poca muestra:
+- Quilicura: −48 puntos;
+- Cerrillos: +27 puntos;
+- La Florida: +24 puntos;
+- Lo Prado: +15 puntos;
+- La Cisterna: +13 puntos.
+
+**La propuesta [I]:**
+1. **Frecuencia:** recalcular **una vez al mes**.
+2. **Ventana:** **6 meses** de escrituras, que terminen **3 meses antes** del día del cálculo, contra los avisos publicados en esos mismos 6 meses. Hoy (dic-2026) sería jun-sep de 2026, con lo que el F2890 traiga hasta octubre.
+3. **Ventana corta y comunas chicas:** una ventana de 6 meses suaviza los saltos de un trimestre. Aun así, en las comunas con menos de 3 celdas o un intervalo de más de 20 puntos, la brecha se **mezcla con la de la región** en proporción a su muestra, en vez de usarse sola.
+4. **Las que no llegan al mínimo:** van con la de la región.
+5. **Un freno:** si la brecha de una comuna se mueve más de 10 puntos de un mes a otro, se mantiene la anterior y queda marcada para revisión.
+6. **La dependencia que hay que resolver:** que el F2890 llegue a tiempo. La última inscripción en la base es del 21-oct-2026, así que hoy el desfase real ya es de casi 2 meses solo por la carga.
+
+---
+
+## Tercera vuelta · Parte 2: ubicar los edificios con una fuente que se pueda guardar
+
+**El punto de partida [V]:**
+- **Edificios:** 19.980, de los que **3.634** tienen punto y **16.346** no.
+- **De dónde salen los 3.634:** todos los dio el geocoder de Google (`geo_origen = 'geocoder'`). Se pidieron el 01-dic y se guardaron el **02-dic-2026**, sin place_id.
+- **Lo que no se hizo:** no se borró ni se cambió ninguno.
+
+### 1. La cartografía del SII
+
+**La llave calza: el cruce sería exacto y no haría falta geocodificar direcciones** [V]:
+- **La búsqueda del visor:** «SII Mapas» (www4.sii.cl/mapasui) busca por **comuna, manzana y predio**.
+- **Lo que devuelve:** la ficha del predio (rol, dirección, destino, avalúo) y un punto con su latitud y longitud.
+- **Los bienes comunes:** el mapa rotula los predios de bien común con números 900xx. Por ejemplo, en la manzana 148 de Santiago se ve el 90056, el mismo de nuestra llave `BC13101-148-90056`.
+- **Cómo cruzaría:** nuestros edificios ya traen comuna, manzana y predio del bien común, y sus deptos traen sus roles. Con la capa de predios del SII, cada edificio tendría su punto por llave, sin pasar por la dirección.
+- **Lo que no se probó:** si «Buscar Rol» devuelve punto para un rol de bien común (900xx). En la muestra se buscó el rol de un depto del edificio.
+
+**La precisión: muestra a mano de 20 edificios** [V]. Se eligieron al azar entre los 3.634 con punto, con `random_state = 5`. Se consultaron uno por uno en el visor, sin programas, y se comparó el punto del SII con el nuestro:
+
+| Medida | Valor |
+|---|---|
+| Distancia mediana | **11 m** |
+| p90 | **39 m** |
+| A 30 m o menos | 16 de 20 |
+| A 50 m o menos | 18 de 20 |
+| Más de 100 m | 2 de 20: **537 m** (Portugal 968, Santiago Sur) y **8,4 km** (Av. Diego Portales 2667, Santiago Oeste) |
+
+- **Los 18 cercanos:** las diferencias de 3 a 39 m son las de un punto dentro del mismo predio. El SII da un punto interior del predio; Google, la puerta.
+- **Los 2 lejanos son errores de nuestro punto, no del SII** [V]:
+  - **Diego Portales 2667:** el SII lo pone en la calle Diego Portales del barrio Yungay, que es donde dice su ficha. Google lo puso en otra comuna.
+  - **Portugal 968:** Google lo puso medio kilómetro al norte.
+  - **Lo que sugiere [I]:** con n = 20, alrededor de **1 de cada 10 de los 3.634 podría estar mal ubicado por más de 100 m**. Hay que medirlo con más casos antes de usarlos para el puente.
+
+**Las vías formales** (lo que dicen las fuentes; sin conclusión legal):
+- **Descarga pública:** **no existe** para la geometría.
+  - **El «Detalle Catastral»:** el SII publica, con clave, el archivo de roles con comuna, manzana, predio, dirección, avalúo, destino, superficie y «Rol Padre», **sin coordenadas** ([estructura](https://www.sii.cl/bbrr/descargas/estructura_detalle_catastral.pdf)).
+  - **El visor:** muestra la geometría, pero no la ofrece para descargar.
+- **Los servicios WMS y WMTS («Bienes Raíces – polígonos»):**
+  - **A quién se autorizan:** **solo a municipalidades**, por oficio, a funcionarios con nombre y para su propia comuna ([interoperabilidad](https://www.sii.cl/sitios_de_interes/interoperabilidad_cartografia_municipalidades.pdf)).
+  - **Cómo es la autorización:** por resolución. Por ejemplo, la Res. Ex. 171 del 3-dic-2026, para Viña del Mar, **prohíbe copiar, publicar o vender** y obliga a citar «SII Mapas» ([reso171](https://www.sii.cl/normativa_legislacion/resoluciones/2026/reso171.pdf)).
+  - **Uso:** no se usaron.
+- **Ley de Transparencia:** es la vía que queda. Los precedentes son mixtos:
+  - **C575-09** (transferencias del F2890): el Consejo acogió, pero la **Corte de Apelaciones acogió el reclamo del SII** por «interés legítimo» ([jj2684](https://www.sii.cl/normativa_legislacion/jurisprudencia_judicial/fallos_consejo/2011/jj2684.htm)).
+  - **A296-09:** acogió el catastro completo sin propietarios ([jj2730](https://www.sii.cl/normativa_legislacion/jurisprudencia_judicial/fallos_consejo/2011/jj2730.htm)).
+  - **C577-11 y C639-11:** acogieron la planimetría de la Región Metropolitana ([C577-11](https://extranet.consejotransparencia.cl/Web_SCW/Archivos/C577-11/C577-11_decision_web.pdf)).
+  - **C3955-17:** rechazó el shapefile porque no existía; hasta 2014 había solo manzanas ([C3955-17](https://extranet.consejotransparencia.cl/Web_SCW/Archivos/C3955-17/DecisionWeb_C3955-17.pdf)).
+  - **C1924-21:** acogió los atributos, pero **rechazó la cartografía**. Una parte de la capa es de CIREN (convenio de 2011, art. 21 N°2) y armarla tomaba unos 78 días (art. 21 N°1 c). Dijo además que procesar lo ya publicado es carga del solicitante ([C1924-21](https://extranet.consejotransparencia.cl/Web_SCW/Archivos/C1924-21/DecisionWeb_C1924-21.pdf)).
+  - **No verificados:** el Oficio ORD 188/2025 a la SMA, que entregaría centroides WGS-84 por predio, y la Res. Ex. N°32, sobre la venta del catastro.
+- **El borrador de la solicitud:** está en `docs/sii/borrador-solicitud-transparencia-cartografia.md`.
+  - **Qué pide primero:** **un punto por rol** (comuna, manzana, predio, latitud y longitud, en CSV).
+  - **En subsidio:** la capa de polígonos sin la parte de terceros y, si no, el centroide por manzana.
+  - **Cómo se defiende de antemano:** anticipa las objeciones de CIREN y de carga de trabajo, y acepta entregas parciales.
+- **El aviso del visor** (aceptado para consultarlo a mano):
+  - **Sobre la información:** es «referencial» y «no acredita» límites ni delimitaciones de predios.
+  - **Sobre el uso:** el SII no se responsabiliza por su uso «para fines diversos» de la Ley 17.235.
+  - **Sobre la cita:** si se cita, hay que indicar «www.sii.cl, Cartografía Digital SII Mapas».
+  - **El aviso no dice** si se puede guardar o reutilizar.
+
+**De dónde sacan sus coordenadas otros servicios** (lo que ellos declaran):
+- **Data Inmobiliaria:** declara como fuentes SII, CBR y Tesorería. La prensa le atribuye «9,5 millones de roles georreferenciados». Sus términos prohíben la extracción y la reventa ([términos](https://datainmobiliaria.cl/terminos)). No dice de dónde salen las coordenadas.
+- **Propiteq (Transsa):**
+  - **Su mapa** (propiteq.com/servicios/mapa-predio) dibuja polígonos por predio sobre OpenFreeMap y OpenStreetMap. No declara la fuente de los polígonos.
+  - **Sus capas:** su blog del 10-nov-2026 nombra «Catastro SII: roles, superficies, destinos, avalúos», «Predios», CBR y planes reguladores ([blog](https://www.propiteq.com/blog/productos-propiteq/lanzamiento-propiteq-intelligence)).
+  - **Sus preguntas frecuentes:** dicen que recopila datos «de diversas fuentes como el SII» y que tiene «datos propios levantados desde propiteq como la ubicación específica» ([ayuda](https://www.propiteq.com/ayuda)).
+  - **Sus términos:** prohíben el uso comercial y la extracción ([términos](https://www.propiteq.com/terminos-y-condiciones)).
+  - **En la prensa** (Meganoticias, 23-12-2025): su gerente habla de «tecnologías geoespaciales de código abierto».
+  - **Lo que no está publicado:** ningún texto dice de dónde vienen los polígonos. Que vengan de la cartografía del SII es una inferencia, no un dato. Su mapa no se consultó con programas.
+- **Inciti:** declara SII, CBR, DOM y planes reguladores. Su mapa acredita «© OpenStreetMap · OpenFreeMap».
+- **HousePricing:** dice «georreferencia», sin fuente.
+- **Un caso de advertencia, no una fuente:** el proyecto catastral.cl (GitHub) vectorizó las imágenes del WMS del SII con ~9,5 millones de consultas por 70 túneles VPN.
+
+### 2. OpenStreetMap y Nominatim
+
+**Las condiciones** (lo que dicen; sin conclusión legal):
+- **Política de uso del servicio público** ([Nominatim](https://operations.osmfoundation.org/policies/nominatim/)):
+  - como máximo **1 consulta por segundo**;
+  - un User-Agent que identifique la aplicación;
+  - guardar en caché los resultados;
+  - **prohíbe las consultas sistemáticas**: desaconseja el uso masivo y pide para eso una instalación propia.
+- **Licencia de los datos: ODbL**, con atribución obligatoria ([copyright](https://www.openstreetmap.org/copyright)).
+  - **Guardar:** la guía de geocodificación dice que los resultados **pueden guardarse, de forma permanente o temporal** ([guía](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Geocoding_-_Guideline)).
+  - **El límite:** si se geocodifica de forma sistemática toda una ciudad, el resultado puede ser una **base de datos derivada**, sujeta a compartir igual ([FAQ](https://osmfoundation.org/wiki/Licence/Licence_and_Legal_FAQ)).
+
+**La muestra** [V]: 200 consultas estructuradas (calle, número, comuna), de a una por segundo, con User-Agent propio y caché. Son 100 edificios con punto y 100 sin punto.
+
+| | Con punto (para medir precisión) | Sin punto |
+|---|---|---|
+| Con algún resultado | 80 de 100 | 73 de 100 |
+| Con el número exacto (`building` o `place` con número) | 63 de 100 | 45 de 100 |
+| Precisión, todos los resultados | mediana 20 m, **p90 970 m**; 60 % a ≤30 m | — |
+| Precisión, solo con el número exacto | **mediana 15 m, p90 50 m**; 73 % a ≤30 m, 94 % a ≤100 m | — |
+
+- **Sin el número exacto**, Nominatim devuelve la calle o el barrio, y esos son los que hacen el p90 de casi un kilómetro.
+- **Solo vale con el número exacto**, y llega a ~45 % de los sin punto [I]: ~7.400 de 16.346.
+
+### 3. Los avisos mismos [V]
+
+**El método:**
+- **Fuente:** 97.335 avisos con pin.
+- **El cruce:** se busca calle y número en el título o la dirección, y se cruza con las direcciones de los edificios y sus deptos, por comuna y número más una palabra de la calle.
+- **Cuándo se acepta:** solo si calza **un único** edificio.
+- **El punto del edificio:** la mediana de los pines de sus avisos.
+
+**Lo que da:**
+- **Avisos que calzan:** 4.399 (3.441 por título, 958 por dirección).
+- **Edificios ubicados:** 1.329. De ellos, 537 ya tenían punto y **792 no**.
+- **Cobertura de los 16.346 sin punto:** **4,8 %**. Más en San Miguel (94), La Florida (87), Estación Central (78) y La Cisterna (67).
+- **Precisión contra los 537 con punto:** **mediana 14 m, p90 380 m**; 74 % a ≤30 m y 87 % a ≤100 m.
+
+**La misma manzana no se puede usar:** el pin del aviso no trae manzana ni rol. Saber en qué manzana cae un pin requiere justamente la cartografía de predios que no tenemos.
+
+### 4. Los caminos, uno al lado del otro
+
+| Camino | Cubre de los 16.346 | Precisión contra los 3.634 | Tiempo | Condiciones | ¿Reemplaza los 3.634? |
+|---|---|---|---|---|---|
+| **SII por rol** (vía formal) | **~100 %**, por llave exacta [I] | mediana **11 m**, p90 39 m (n = 20, a mano) [V] | Transparencia: 20 días hábiles más 10 de prórroga; puede negarse (C1924-21) [S] | Sin descarga pública; WMS solo para municipios; aviso del visor: «referencial» | **Sí**, y corrige los mal ubicados [I] |
+| SII por el visor, a mano | 20 de 16.346 | igual | ~1 min por edificio: unas 270 horas [I] | Una extracción con programa, no autorizada, **no se hace** | No a esta escala |
+| **Nominatim** (OSM) | ~45 % con número exacto [I], ~73 % con algo [V] | con número: mediana 15 m, p90 50 m [V]; sin número, inútil | Público: 16.346 consultas = 4,5 horas a 1 por segundo, pero **la política lo prohíbe** por sistemático; con instalación propia, un día [I] | ODbL: atribución; guardar está permitido; base derivada si es sistemático | Solo el 63 % con número [V] |
+| **Avisos** | 4,8 % (792) [V] | mediana 14 m, p90 380 m [V] | minutos, en local [V] | Son pines del listado, ya guardados en `scraped_properties` | Parcial: 537 se cruzan |
+| Google (lo de hoy) | — (no se consultó) | es la referencia, pero 2 de 20 errados >100 m [V] | — | Latitud y longitud en caché **hasta 30 días**; place_id sin plazo ([políticas](https://developers.google.com/maps/documentation/geocoding/policies)) | — |
+
+**El orden que propondría [I]:**
+1. **Enviar la solicitud por transparencia**, una vez revisada: es lo único que da todos los edificios con la precisión del predio.
+2. **Mientras tanto, no reemplazar nada.**
+3. **Si la solicitud se rechaza:** combinar Nominatim en instalación propia, solo los resultados con número exacto (previa revisión de la ODbL), con los avisos. Juntos llegarían a ~50 % de los sin punto.
+
+### 5. Los 3.634 de hoy [V]
+
+- **Origen:** el geocoder de Google, en una sola corrida. Se pidieron el 01-dic y se guardaron el 02-dic-2026.
+- **Lo que no tienen:** place_id.
+- **Lo que no se hizo:** no se borró ni se cambió ninguno.
+
+**Qué camino los podría reemplazar [I]:**
+- **El SII por rol:** todos, y es el único que además corrige los mal ubicados.
+- **Nominatim:** ~63 %.
+- **Los avisos:** 537.
+
+### 6. Lo que tiene que mirar un abogado (sin conclusión legal)
+
+1. **Google:** si los 3.634 puntos pueden seguir guardados pasados los 30 días que la política permite para latitud y longitud en caché. Se guardaron el 02-dic, así que el plazo vence el **01-ene-2027** [I]. ¿Se borran, se refrescan o se cambian por otra fuente?
+2. **El SII:**
+   - en nombre de quién va la solicitud;
+   - si conviene declarar el uso;
+   - si lo entregado por transparencia puede reutilizarse en un producto;
+   - cómo pesa el fallo de la Corte en C575-09 y la objeción de CIREN de C1924-21;
+   - conseguir el ORD 188/2025 y la Res. Ex. N°32.
+3. **El aviso del visor:** si «referencial» y «fines diversos» limitan algo más que la responsabilidad del SII.
+4. **OSM:** si guardar puntos de Nominatim en la tabla de edificios, de forma sistemática, la vuelve una base de datos derivada de la ODbL, y qué obligaría eso (atribución, compartir igual). También si una instalación propia de Nominatim cambia la respuesta.
+5. **Los pines de los avisos:** si su uso para ubicar edificios entra en las condiciones con que hoy se guardan.
+
+---
+
 ## Segunda vuelta (14-dic-2026): el paquete con estacionamiento y bodega
 
 **Qué cambia respecto de la primera vuelta:**

@@ -72,6 +72,12 @@ if "avisos" in que:
            "scraped_properties!inner(lat,lng,direccion,comuna,superficie_m2,dormitorios,is_active,titulo,estacionamientos,bodegas)")
     guardar("avisos", keyset("avisos_evaluados", sel, "aviso_id", {"condicion": "eq.usado"}))
 
+if "inventario" in que:
+    # Tercera vuelta: todo el inventario (venta y arriendo, usados y nuevos), para el atajo por comuna y para ubicar edificios con
+    # las direcciones de los propios avisos. Solo lectura.
+    guardar("inventario", keyset("scraped_properties", "id,type,condicion,comuna,lat,lng,superficie_m2,dormitorios,precio,moneda,created_at,"
+                                 "scraped_at,is_active,direccion,titulo", "id"))
+
 if "listados" in que:
     # Los avisos usados en venta de las comunas con edificios ubicados (vivos y dados de baja), con su ventana de vida: para
     # reconstruir el «radio de avisos» de la fecha de cada venta (D, método de hoy).
