@@ -6,7 +6,8 @@ import { latirCron } from "@/lib/cron-heartbeat";
 import { arriendoDeFila, calcularActivo, filaActivo, filaSinNivel, tirPlataPropia, VERSION_ACTIVO } from "@/lib/activo/regla-activo";
 import { capsMemo, filaCapCelda, usadosPorComuna } from "@/lib/activo/caps-celda";
 import { avisoYCandidato, COLS_FILA_ACTIVO, radioDeFila, type FilaCompleta } from "@/lib/activo/fila-activo";
-import { cierreDeCorrida, filaDelDia, ordenarCola, type FilaComparacion, type FilaDia } from "@/lib/activo/cola-activo";
+import { cierreDeCorrida, esUltimaDelDia, filaDelDia, ordenarCola, type FilaComparacion, type FilaCorrida, type FilaDia } from "@/lib/activo/cola-activo";
+import { resultadoCron } from "@/lib/cron-resultado";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LA REGLA DEL ACTIVO EN PARALELO (02-dic-2026; aprobada por Fabrizio). Cada día a las 05:10 UTC, después de evaluar-avisos (04:20)
@@ -33,6 +34,17 @@ import { cierreDeCorrida, filaDelDia, ordenarCola, type FilaComparacion, type Fi
 //  · corre DESPUÉS de update-market (10:00 UTC), con la tasa y la UF del día, OCHO veces (cada 15 minutos de 10:10 a 11:55): medido el
 //    13-dic-2026, una corrida de Vercel calcula ~1.900 avisos en sus 10 minutos, y cuando cambia la tasa (la primera noche, por la
 //    columna nueva, y cada vez que el Banco Central publica otra) entran los ~21.000; con cuatro corridas eran tres noches y media.
+// LA CAPACIDAD, EL CIERRE Y EL REGISTRO (14-dic-2026, decisión de Fabrizio tras la primera mañana: 8 corridas calcularon 15.725 de
+// 21.169 y quedaron 5.444):
+//  · DOCE corridas, cada 15 minutos de 10:10 a 12:55 UTC (~1.950 avisos cada una, ~23.400 por mañana): un recálculo completo por
+//    tasa nueva cabe en un día y el nivel de la noche se guarda ese mismo día. La hora de las 12 no choca con update-market (10:00),
+//    con evaluar-avisos (04:20 y 08:20) ni con el lector (01:00 a 02:50);
+//  · la corrida que encuentra la cola vacía y el nivel de la noche ya guardado hoy termina de inmediato, sin leer los usados;
+//  · una corrida que para por su límite de 10 minutos con cola NO es una falla (cierra «ok» con una nota). Falla es un error de la
+//    corrida, una corrida que no avanzó, o que la ÚLTIMA del día (12:55) termine con cola: esa avisa en el acto (cola-activo.ts ›
+//    cierreDeCorrida);
+//  · una fila por corrida en activo_corridas (inicio, fin, avisos, fallidos reales, cola que dejó), porque el resultado del día se
+//    sobrescribe en cada corrida. Sin la tabla (el SQL lo aplica Claude), la corrida sigue igual y no la escribe.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const maxDuration = 800;
@@ -93,16 +105,42 @@ export async function GET(request: Request) {
   }
   const frenoPorComuna = new Map((freno.data ?? []).map((r: { comuna: string; freno_pct: number | string }) => [normalizar(r.comuna), Number(r.freno_pct)]));
 
+  const inicio = new Date(t0);
+  const ultima = esUltimaDelDia(inicio);
+  const falloAlLeer = async (e: unknown) => {
+    captureApiWarning(e, { ruta: RUTA, operacion: "leer" });
+    const error = `leer: ${String(e).slice(0, 200)}`;
+    if (!dry) await registrarCorrida(sb, { inicio: inicio.toISOString(), fin: new Date().toISOString(), avisos: 0, fallidos: 0, sin_calculo: 0,
+      pendientes: 0, cola: null, ultima, resultado: "fallo", motivo: error, termino: "error" });
+    return cerrarCron(sb, "activo-avisos", { procesados: 0, exitosos: 0, fallidos: 1 }, { error }, { registrar: !dry });
+  };
+
   let cfg: { uf: number; tasa: number };
   let pendientes: string[];
-  let capDe: ReturnType<typeof capsMemo>;
   try {
     cfg = await leerConfig(sb);
     pendientes = ordenarCola(await leerDia(sb), VERSION_ACTIVO, cfg.tasa).map((f) => f.aviso_id);
+  } catch (e) {
+    return falloAlLeer(e);
+  }
+
+  // La cola vacía con el nivel de la noche ya guardado hoy (14-dic-2026): no queda nada que hacer, se termina de inmediato. Sin el
+  // nivel guardado (la cola amaneció vacía, o la corrida que la vació no alcanzó a guardarlo) sigue hasta guardarlo.
+  if (!dry && pendientes.length === 0) {
+    const ya = await sb.from("activo_nivel_noche").select("aviso_id", { count: "exact", head: true }).eq("fecha", inicio.toISOString().slice(0, 10));
+    if (!ya.error && ya.count && ya.count > 0) {
+      await registrarCorrida(sb, { inicio: inicio.toISOString(), fin: new Date().toISOString(), avisos: 0, fallidos: 0, sin_calculo: 0,
+        pendientes: 0, cola: 0, ultima, resultado: "ok", motivo: null, termino: "nada-que-hacer" });
+      return cerrarCron(sb, "activo-avisos", { procesados: 0, exitosos: 0, fallidos: 0 },
+        { pendientes: 0, cola: 0, colaVacia: true, tasa: cfg.tasa, uf: cfg.uf, ms: Date.now() - t0 });
+    }
+  }
+
+  let capDe: ReturnType<typeof capsMemo>;
+  try {
     capDe = capsMemo(await usadosPorComuna(sb), cfg.uf);
   } catch (e) {
-    captureApiWarning(e, { ruta: RUTA, operacion: "leer" });
-    return cerrarCron(sb, "activo-avisos", { procesados: 0, exitosos: 0, fallidos: 1 }, { error: `leer: ${String(e).slice(0, 200)}` }, { registrar: !dry });
+    return falloAlLeer(e);
   }
 
   const aTrabajar = dry ? pendientes.slice(0, TOPE_DRY) : pendientes;
@@ -186,12 +224,24 @@ export async function GET(request: Request) {
     }
   }
 
-  // Con cola, la corrida es parcial (o fallo si no avanzó) y dice cuántos quedaron: la vigía la ve en rojo, no en verde.
-  const cierre = cierreDeCorrida(exitosos, fallidos, dry ? 0 : cola);
+  // Con cola, la corrida que paró por su límite cierra ok con una nota; la última del día (o la que no avanzó) es falla y dice cuántos
+  // quedaron, y la última además declara la acción que avisa en el acto.
+  const cierre = cierreDeCorrida(exitosos, fallidos, dry ? 0 : cola, ultima);
+  if (!dry) await registrarCorrida(sb, { inicio: inicio.toISOString(), fin: new Date().toISOString(), avisos: exitosos, fallidos, sin_calculo: sinCalculo,
+    pendientes: pendientes.length, cola, ultima, resultado: resultadoCron(cierre.conteo), motivo: cierre.error ?? cierre.nota ?? null,
+    termino: cola === 0 ? (pendientes.length ? "cola-vacia" : "nada-que-hacer") : Date.now() - t0 >= PRESUPUESTO_MS ? "presupuesto" : "error" });
   return cerrarCron(sb, "activo-avisos", cierre.conteo,
     { dry, pendientes: pendientes.length, cola, sinCalculo, nivelViejo: comparacion?.nivel_viejo ?? null, ...(cierre.error ? { error: cierre.error } : {}),
+      ...(cierre.nota ? { nota: cierre.nota } : {}), ...(cierre.accion ? { accion: cierre.accion } : {}),
       cambianContraElMapa: comparacion?.cambian ?? null, capsGuardadas, nivelNoche, tasa: cfg.tasa, uf: cfg.uf, ms: Date.now() - t0,
       ...(dry ? { muestra, celdas: celdas.slice(0, 10), celdasTotal: celdas.length } : {}) }, { registrar: !dry });
+}
+
+/** Una fila por corrida en activo_corridas (14-dic-2026). Sin la tabla (PGRST205 / 42P01: el SQL lo aplica Claude) no se avisa
+ *  nada; cualquier otro error va a Sentry. Nunca corta la corrida. */
+async function registrarCorrida(sb: SupabaseClient, fila: FilaCorrida): Promise<void> {
+  const { error } = await sb.from("activo_corridas").insert(fila);
+  if (error && error.code !== "PGRST205" && error.code !== "42P01") captureApiWarning(error, { ruta: RUTA, operacion: "registro" });
 }
 
 /** La fila del día. Sin las columnas nuevas (nivel_viejo, cola, transiciones por usados y nuevos: SQL del 03-dic-2026 que aplica
