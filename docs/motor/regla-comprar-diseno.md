@@ -345,6 +345,7 @@ Cada tanda se entrega y se verifica sola, con el interruptor apagado en todas. N
 | **6 · Semanal, inmediato, guía, Invierte** | Lugares 8, 9, 10, 11, sin correos reales | El correo en `/dev`; `gate:invierte-b4` | 2 |
 | **7 · Informe y cobro** | Lugares 12, 13; `results.regla`; mostrado con marca de regla | COBRO-MOSTRADO ampliado; Golden con el interruptor encendido (GS-3, GS-PC1, GS-2); medir los informes del wizard | 1 (insumos guardados), 6 (el ítem guarda el nivel) |
 | **8 · Publicadores y bajas** | Lugares 20, 21 | `/admin/invierte` con la cifra nueva | 0 |
+| **9 · Lo que pones al mes con la tasa** (15-dic-2026, aprobada por Fabrizio como tanda propia) | Recalcular «pones al mes» con la tasa elegida: el mapa, los filtros, los tramos y los grises leen la misma cifra, así que se cambia en todos a la vez | Los tramos y los grises con la tasa por defecto, idénticos a hoy; con otra tasa, la tarjeta, la lista, los filtros y el gris dicen la misma cifra | 3, 4. **Antes de encender** |
 
 ### Lo que hay que volver a medir con datos frescos antes de encender
 
@@ -355,6 +356,8 @@ Cada tanda se entrega y se verifica sola, con el interruptor apagado en todas. N
 5. **El tiempo de `calcularActivo` en Vercel** (aquí: p90 ~0,5 s, máximo 1,6 s), con informes de cuentas de prueba.
 6. **Los informes del wizard sin aviso** (§E): que el nivel en vivo sea comparable.
 7. **Golden QUICK completo** sobre la rama con el interruptor apagado (debe ser igual a master) y con él encendido (solo cambian GS-3 y GS-PC1).
+8. **La tanda 9** (lo que pones al mes con la tasa) entregada y revisada.
+9. **El gris por aporte necesita los pasos Mi perfil y Afinar del recorrido** (condición del 15-dic-2026, acta de la tanda 4): la conversación de hoy no pregunta el aporte ni el tipo de perfil, así que desde la app nadie puede llegar al gris. No se enciende el gris hasta que esos pasos existan.
 
 ---
 

@@ -139,3 +139,46 @@ $140.000 al mes en el de …»: el «pones» se repite.
 - **El perfil de prueba desde la app**: el plazo sale de la edad en pasos de 5 años, así que 22 no se puede guardar desde la app. Si
   llegara a la base, `plazoDelPerfil` lo descarta y el mapa queda a 30 años sin decirlo. La conversación de Franco no pregunta el aporte
   ni el tipo de perfil: los deja pendientes, así que el gris por aporte no se puede armar desde la app de hoy.
+
+## Correcciones del 15-dic (tanda 4 aprobada por Fabrizio; antes de la tanda 5)
+
+- **Ajustar de 10 a 15 %, de vuelta en el mapa.** La capa del mapa filtraba los Ajustar con el tope viejo de «Si negocias» (10 %):
+  con la regla, los 2.538 con rebaja de 10 a 15 % no se veían ni se contaban. Ahora, con la regla y en renta larga, el tope es el de
+  la regla (`topeVisible` → `REBAJA_MAX_OBJETIVO_PCT`, 15 %) en el mapa, la lista, el contador, la barra del desglose y «¿Cómo se
+  calcula?». Apagada, el tope elegido de siempre (5 o 10). Medido con qa-puertac: **«3.814 de 18.662 convienen»** = 3.814 Comprar +
+  6.173 Ajustar con rebaja + 8.675 No conviene (incluye los Ajustar con rebaja de más de 15 %, que el mapa muestra como No conviene).
+- **Los 32 entre 3.846 y 3.814 cerrados:** son los Comprar de **San Bernardo** (32 Comprar, 19 Ajustar, 37 No conviene). La noche evalúa
+  esa comuna, pero no está en `COMUNAS_DISPONIBLES`, la lista con que el mapa la pide. La suma de la tabla (18.750) menos San Bernardo (88)
+  da los 18.662 del mapa.
+- **«Ver detalles» de un Ajustar de 10 a 15 %:** el informe con precio negociado solo acepta hasta 10 % (`esTopeNegociar`), así que esos
+  se analizan al precio publicado (`topeDelInforme`). Los de hasta 10 %, como antes.
+- **La comparación del mapa decía un UF menos** («desde UF 2.592» contra «UF 2.593» de la tarjeta, la lista y Guardados): la noche
+  guarda el precio negociado calculado con el precio exacto (3.000,52 × 0,864) y la tarjeta con el redondeado (3.001 × 0,864). Con la
+  regla, la comparación usa la misma función que los otros tres lugares (`precioObjetivoUF`). Apagada, como antes.
+- **Guardados en el celular:** bajo 480 px, una tarjeta por depto; la fila «Al mes» con el verbo en cada celda, sin signo («Pones
+  $124.000», «Te sobran $15.000»). Sobre 480 px, la tabla de siempre.
+- **El plazo en el rótulo:** con un plazo distinto de 30, «Pones al mes · 20 años» (o «Te sobran al mes · 20 años») en la tarjeta y la
+  lista (`conPlazo`). La tarjeta usa el plazo del perfil; la lista, el del mapa, que con el perfil de qa-puertac sigue a 30 años: ahí la
+  lista dice «Te sobran al mes +$15.000» y la tarjeta del mismo depto «Pones al mes · 20 años $74.000». Guardados va siempre a 30 años,
+  así que no lleva el sufijo.
+- **Hallazgo, sin tocar: la primera carga con el interruptor recién cambiado.** La página y la API leen el interruptor por separado,
+  cada una con su caché de 60 segundos. En el árbol de prueba la página leyó una entrada vieja («apagada») y la API la vigente: el mapa
+  mostró por un momento «3.814 de 16.134», los datos de la regla contados con el tope de 10 %. Desde la segunda carga, 18.662. Pasa solo
+  en el minuto después de cambiar la fila de `config` (o con un caché local viejo). Vale la pena que la página le pase a la API lo que
+  leyó, en la tanda que encienda.
+- **Hallazgo, de la tanda 5:** el dashboard de qa-puertac dice «Ver los 4.200 de Santiago en el mapa», el número sin la regla. Es el
+  lugar 16 (dashboard), que va en la tanda 5.
+
+### Condición antes de encender (15-dic-2026, decisión de Fabrizio)
+
+- **El gris por aporte no se puede activar desde la app de hoy:** la conversación no pregunta el aporte ni el tipo de perfil. Depende de
+  los pasos **Mi perfil** y **Afinar** del recorrido. No se enciende el gris hasta que existan. Anotado también en el diseño (§H).
+- **Recalcular «pones al mes» con la tasa** queda como tanda propia antes de encender (diseño §H, tanda 9), porque el mapa, los filtros,
+  los tramos y los grises leen la misma cifra.
+
+### Pruebas
+
+- Tier REGLA-COMPRAR §12: (a) la capa a 15 % con la regla y el tope elegido sin ella, el contador, la barra y «¿Cómo se calcula?»;
+  (b) `conPlazo` en la tarjeta y la lista; (c) Guardados con «Al mes», el verbo y las tarjetas bajo 480 px; (d) la comparación del mapa
+  con el mismo «conviene desde» que la tarjeta. Verificados en rojo con 17 mutaciones.
+- EXPLORAR-NEGOCIAR §5 y EXPLORAR-PASADA §3 y §4 reescritos con su acta: fijaban las líneas del tope de 10 %.
