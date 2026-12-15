@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { createServiceClientSinCache } from "@/lib/supabase/service";
 import { cerrarCron, CORRIDA_FALLIDA } from "@/lib/cron-resultado";
 import { latirCron } from "@/lib/cron-heartbeat";
 import { capturarFallaDeCron } from "@/lib/observabilidad";
@@ -17,6 +17,9 @@ import { depsCorrida, registrarBitacora } from "@/lib/avisos/lector-abierto/escr
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
+// Ninguna lectura de la base sale de la caché de datos de Next (15-dic-2026): con `force-dynamic` y solo GET, Next 14.2
+// guardaba para siempre cada GET de supabase-js, y la noche 1 repitió doce veces las mismas 6 rutas. Lo fija el tier LECTOR-NOCHE §8.
+export const fetchCache = "force-no-store";
 const NOMBRE = "lector-noche";
 
 export async function GET(request: Request) {
@@ -24,7 +27,7 @@ export async function GET(request: Request) {
   if (!secreto) return NextResponse.json({ error: "Server misconfigured" }, { status: 500 });
   if (request.headers.get("authorization") !== `Bearer ${secreto}`) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const sb = createServiceClient();
+  const sb = createServiceClientSinCache();
   await latirCron(sb, "lector-noche");
   const inicio = new Date();
   try {
@@ -34,8 +37,11 @@ export async function GET(request: Request) {
       noche: r.noche, rutas: r.rutas, paginas: r.paginas, bytesRed: r.bytesRed, control: r.control,
       estado: r.estado === "control" ? "control" : "ok", resumen: { ...r },
     });
-    // Un control es una corrida fallida (va al resumen del día; el aviso inmediato ya salió por alertas-lectura).
-    const conteo = r.estado === "control"
+    // La guarda del estado deja su fila como error (sin rutas): la vigilancia no da por resuelto el aviso mientras siga así.
+    if (r.estado === "incoherente") await registrarBitacora(sb, inicio, { noche: r.noche, rutas: 0, paginas: 0, bytesRed: 0, control: r.control, estado: "error", resumen: { ...r } });
+    // Un control, o un estado que no cuadra, es una corrida fallida (va al resumen del día; el aviso inmediato ya salió por
+    // alertas-lectura).
+    const conteo = r.estado === "control" || r.estado === "incoherente"
       ? { procesados: Math.max(1, r.paginas), exitosos: 0, fallidos: 1 }
       : { procesados: Math.max(1, r.paginas), exitosos: Math.max(1, r.paginas), fallidos: 0 };
     return cerrarCron(sb, NOMBRE, conteo, {
@@ -43,6 +49,7 @@ export async function GET(request: Request) {
       escrito: r.escrito, distintasDe200: r.distintasDe200.length, sinRespuesta: r.sinRespuesta.length,
       revisar: r.revisar.length, nocheCompleta: r.nocheCompleta,
       ...(r.estado === "control" ? { error: `el lector se detuvo ante un control: ${r.control}` } : {}),
+      ...(r.estado === "incoherente" ? { error: `el lector se detuvo sin pedir nada: ${r.control}` } : {}),
     });
   } catch (e) {
     capturarFallaDeCron(e, { ruta: `GET /api/cron/${NOMBRE}`, operacion: "corrida" });

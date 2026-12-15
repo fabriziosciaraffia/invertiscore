@@ -12,13 +12,21 @@
 //   §5 sin bajas (solo faltas) y sin reactivación: nada de la corrida pone ni quita `is_active`;
 //   §6 la noche completa se marca para la alerta del grupo atrasado (C5);
 //   §7 el cableado: el cron programado de 01:00 a 02:50 UTC cada 10 minutos, vigilado, en los de varias corridas al día; la
-//      base solo por las funciones del lector, la ruta leída al final, y la migración del repo igual a la base.
+//      base solo por las funciones del lector, la ruta leída al final, y la migración del repo igual a la base;
+//   §8 la noche avanza (15-dic-2026, tras la noche 1: doce corridas leyeron las mismas 6 rutas porque Next 14.2 guardaba en su
+//      caché de datos cada GET de supabase-js y cada corrida veía la lectura vacía de las 01:00): una noche entera de corridas
+//      seguidas lee cada ruta una sola vez y termina; con la noche completa no pide nada al portal (ni el robots); si lo que
+//      ve la corrida está viejo (la bitácora dice más rutas leídas que la base) se detiene sin pedir nada y avisa; y el
+//      cableado: la ruta sin caché de datos (`fetchCache = "force-no-store"`) y la base por el cliente sin caché.
 //
 // Mutaciones verificadas en rojo (14-dic-2026, cada una revertida): N-a el interruptor ignorado · N-b el fusible ignorado ·
 // N-c un control que no detiene · N-d un control que igual escribe · N-e sin fusible tras un control · N-f más de 6 rutas por
 // corrida · N-g la noche corrida en un día · N-h sin pausa entre páginas · N-i las bajas encendidas · N-j la reactivación
 // encendida · N-k el tope del 30 % apagado · N-l la ruta marcada leída antes de escribir · N-m el cron fuera de vercel.json ·
 // N-n antes del inicio lee.
+// Mutaciones verificadas en rojo (15-dic-2026, cada una revertida): N-o sin la guarda del estado · N-p la guarda sin avisar ·
+// N-q con la noche completa pide el robots · N-r la ruta sin `fetchCache` · N-s la ruta con el cliente de siempre · N-t el
+// cliente sin caché sin `no-store` · N-u las rutas leídas sin filtrar por la noche (relee todo).
 //
 // Solo:  node --env-file=.env.local --import tsx scripts/eval/golden/lector-noche-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
@@ -56,6 +64,8 @@ const UF: Record<string, number> = { "2026-12-08": 41495.04, "2026-12-14": 41530
 interface Doble {
   deps: DepsCorrida;
   leidas: string[];
+  robots: number;
+  estados: string[];
   esperas: number[];
   escrito: EscrituraCorrida[];
   fusible: string[];
@@ -68,12 +78,14 @@ function doble(o: {
   interruptor?: string | null;
   fusible?: string | null;
   yaLeidas?: string[];
+  /** Cuántas rutas dice la bitácora de esta noche; por defecto, las ya leídas. */
+  bitacora?: number;
   paginas?: Record<string, PaginaListado | Error>;
   robots?: string[] | Error;
   filas?: Array<P.FilaBase & { numero: number }>;
   antes?: Map<string, P.EstadoAviso & { visto_at: string }>;
 } = {}): Doble {
-  const d: Doble = { leidas: [], esperas: [], escrito: [], fusible: [], alertas: [], grupos: [], deps: null as unknown as DepsCorrida };
+  const d: Doble = { leidas: [], robots: 0, estados: [], esperas: [], escrito: [], fusible: [], alertas: [], grupos: [], deps: null as unknown as DepsCorrida };
   d.deps = {
     ahora: () => o.ahora ?? NOCHE1,
     interruptor: async () => o.interruptor ?? null,
@@ -81,7 +93,8 @@ function doble(o: {
     ponerFusible: async (m) => { d.fusible.push(m); },
     rutasDeLaNoche: (n) => CAL.find((c) => c.noche === n)?.rutas ?? [],
     rutasLeidasDesde: async () => new Set(o.yaLeidas ?? []),
-    robots: async () => { if (o.robots instanceof Error) throw o.robots; return o.robots ?? []; },
+    rutasEnBitacoraDesde: async () => o.bitacora ?? (o.yaLeidas ?? []).length,
+    robots: async () => { d.robots++; if (o.robots instanceof Error) throw o.robots; return o.robots ?? []; },
     leer: async (ruta) => {
       d.leidas.push(ruta);
       const p = o.paginas?.[ruta];
@@ -94,6 +107,7 @@ function doble(o: {
     vistosDeRutas: async () => o.antes ?? new Map(),
     escribir: async (w) => { d.escrito.push(w); return { fecha: w.leidos.length }; },
     alertarControl: async (m) => { d.alertas.push(m); },
+    alertarEstado: async (m) => { d.estados.push(m); },
     marcarGrupo: async (n) => { d.grupos.push(n); },
   };
   return d;
@@ -265,7 +279,7 @@ export async function runLectorNocheTier(): Promise<{ hard: number }> {
     if (!CRONS_VARIAS_AL_DIA.has("lector-noche")) F("§7 el cron no está entre los de varias corridas al día");
     const ruta = sinComentarios(leer("src/app/api/cron/lector-noche/route.ts"));
     if (!/correrLector\(depsCorrida\(sb\)\)/.test(ruta) || !/latirCron\(sb, "lector-noche"\)/.test(ruta)) F("§7 la ruta no corre el lector con la base");
-    if (!/r\.estado === "control"\s*\?\s*\{ procesados: [^}]*fallidos: 1 \}/.test(ruta)) F("§7 un control no cierra la corrida como fallida");
+    if (!/r\.estado === "control"(?: \|\| r\.estado === "incoherente")?\s*\?\s*\{ procesados: [^}]*fallidos: 1 \}/.test(ruta)) F("§7 un control no cierra la corrida como fallida");
     const srv = sinComentarios(leer("src/lib/avisos/lector-abierto/escribir-servidor.ts"));
     for (const fn of ["lector_marcar_leidos", "lector_precios_venta", "lector_historial", "lector_filas_por_numero"]) if (!srv.includes(`sb.rpc("${fn}"`)) F(`§7 no escribe por ${fn}`);
     if (!/from\(.scraped_properties.\)\.upsert\(t, \{ onConflict: .source,source_id., ignoreDuplicates: true \}\)/.test(srv)) F("§7 los nuevos no ignoran los que ya están");
@@ -279,11 +293,74 @@ export async function runLectorNocheTier(): Promise<{ hard: number }> {
     if (!/idx_scraped_numero_fuente/.test(m2) || !/function public\.lector_filas_por_numero/.test(m2) || !/function public\.lector_historial/.test(m2) || !/precio_aproximado boolean not null default false/.test(m2)) F("§7 falta la segunda migración del lector");
   }
 
+  // §8 la noche avanza
+  {
+    // Una base de mentira con estado: lo que escribe una corrida lo ve la siguiente (como debe ser), y la bitácora suma lo
+    // que la ruta del cron registra. `viejo` congela lo que se ve de lectura_rutas en la primera lectura (lo que pasó la noche 1).
+    const nocheEntera = async (o: { viejo?: boolean; corridas?: number; inicio?: Date; base?: Array<{ ruta: string; at: Date }> } = {}) => {
+      const leidasBase: Array<{ ruta: string; at: Date }> = o.base ?? [];
+      let bitacora = 0;
+      let foto: Set<string> | null = null;
+      const pedidas: string[] = [];
+      const estados: string[] = [];
+      let robots = 0;
+      const resultados: string[] = [];
+      for (let i = 0; i < (o.corridas ?? 12); i++) {
+        const t = new Date((o.inicio ?? NOCHE1).getTime() + i * 10 * 60_000);
+        const d = doble({ ahora: t });
+        d.deps.rutasLeidasDesde = async (desde) => {
+          const s = new Set(leidasBase.filter((x) => x.at >= desde).map((x) => x.ruta));
+          if (!o.viejo) return s;
+          foto ??= s;
+          return new Set(foto);
+        };
+        d.deps.rutasEnBitacoraDesde = async () => bitacora;
+        d.deps.escribir = async (w) => { for (const r of w.rutas) leidasBase.push({ ruta: r.ruta, at: t }); return {}; };
+        const r = await correrLector(d.deps);
+        if (r.estado === "ok") bitacora += r.rutas;
+        pedidas.push(...d.leidas);
+        estados.push(...d.estados);
+        robots += d.robots;
+        resultados.push(r.estado);
+      }
+      return { pedidas, estados, robots, resultados, leidasBase };
+    };
+    const n = await nocheEntera();
+    const repetidas = n.pedidas.filter((r, i) => n.pedidas.indexOf(r) !== i);
+    if (repetidas.length) F(`§8 una corrida relee rutas ya leídas esta noche (${repetidas.length}: ${repetidas.slice(0, 2).join(", ")})`);
+    if (new Set(n.pedidas).size !== N1.length || N1.some((r) => !n.pedidas.includes(r))) F(`§8 la noche no completa sus rutas (${new Set(n.pedidas).size} de ${N1.length})`);
+    const corridasQueLeen = Math.ceil(N1.length / N.RUTAS_POR_CORRIDA);
+    if (n.resultados.slice(0, corridasQueLeen).some((e) => e !== "ok") || n.resultados.slice(corridasQueLeen).some((e) => e !== "noche-completa")) F(`§8 la noche no avanza de 6 en 6 hasta completarse (${n.resultados.join(",")})`);
+    if (n.robots !== corridasQueLeen) F(`§8 con la noche completa se pide el robots (${n.robots} pedidos para ${corridasQueLeen} corridas que leen)`);
+    // Una semana después, sobre la misma base, la noche 1 vuelve a leer todas sus rutas (lo leído vale solo esa noche).
+    const s2 = await nocheEntera({ inicio: new Date(NOCHE1.getTime() + 7 * 86_400_000), base: n.leidasBase });
+    if (new Set(s2.pedidas).size !== N1.length || s2.pedidas.length !== N1.length) F(`§8 la semana siguiente la noche 1 no vuelve a leer sus rutas una vez cada una (${s2.pedidas.length} de ${N1.length})`);
+    // Lo que pasó la noche 1: cada corrida ve la lectura vieja. La guarda detiene la segunda sin pedir nada al portal.
+    const v = await nocheEntera({ viejo: true });
+    if (v.pedidas.length !== N.RUTAS_POR_CORRIDA) F(`§8 con lo que se ve viejo se vuelve a pedir al portal (${v.pedidas.length} páginas en 12 corridas)`);
+    if (v.resultados.slice(1).some((e) => e !== "incoherente")) F(`§8 con lo que se ve viejo la corrida no se detiene (${v.resultados.join(",")})`);
+    if (v.robots !== 1) F(`§8 con lo que se ve viejo se pide el robots (${v.robots})`);
+    if (v.estados.length !== 11 || !/bitácora[^]*6 rutas[^]*muestra 0/.test(v.estados[0] ?? "")) F(`§8 la guarda del estado no avisa (${v.estados.length}: ${v.estados[0] ?? "—"})`);
+    // La guarda no salta cuando todo cuadra, ni con la bitácora en cero.
+    if (N.estadoIncoherente(6, 6) || N.estadoIncoherente(0, 0) || N.estadoIncoherente(12, 6) || !N.estadoIncoherente(6, 12)) F("§8 la guarda del estado salta cuando todo cuadra o no salta cuando no");
+    // El cableado: la ruta sin caché de datos y la base por el cliente sin caché.
+    const ruta = sinComentarios(leer("src/app/api/cron/lector-noche/route.ts"));
+    if (!/^export const fetchCache = "force-no-store";$/m.test(ruta)) F("§8 la ruta del lector no apaga la caché de datos de Next (fetchCache)");
+    if (!/const sb = createServiceClientSinCache\(\);/.test(ruta) || /createServiceClient\(\)/.test(ruta)) F("§8 la ruta del lector no usa el cliente sin caché");
+    for (const p of ["src/app/api/cron/lector-abierto/route.ts", "src/app/api/salud/lectura-avisos/route.ts"]) if (!/^export const fetchCache = "force-no-store";$/m.test(sinComentarios(leer(p)))) F(`§8 ${p} no apaga la caché de datos de Next`);
+    const svc = sinComentarios(leer("src/lib/supabase/service.ts"));
+    const sinCache = svc.slice(svc.indexOf("export function createServiceClientSinCache"), svc.indexOf("export function createServiceClient(): "));
+    if (!/global: \{ fetch: \(input, init\) => fetch\(input, \{ \.\.\.init, cache: "no-store" \}\) \}/.test(sinCache)) F("§8 el cliente sin caché no pide cada fetch con no-store");
+    const srv = sinComentarios(leer("src/lib/avisos/lector-abierto/escribir-servidor.ts"));
+    if (!/from\("lecturas_lector"\)\.select\("rutas"\)\.eq\("seco", false\)\.eq\("estado", "ok"\)\.gte\("inicio", desde\.toISOString\(\)\)/.test(srv)) F("§8 la bitácora de la guarda no es la de esta noche sin las en seco");
+    if (!/r\.estado === "control" \|\| r\.estado === "incoherente"\s*\?\s*\{ procesados: [^}]*fallidos: 1 \}/.test(ruta)) F("§8 una corrida detenida por la guarda no cierra como fallida");
+  }
+
   if (fallas.length) {
     for (const f of fallas) console.log(`  ✗ ${f}`);
     return { hard: fallas.length };
   }
-  console.log("  ✓ LECTOR-NOCHE · la noche, el interruptor, el fusible, el control que detiene sin escribir, lo que escribe, sin bajas ni reactivación y el cableado");
+  console.log("  ✓ LECTOR-NOCHE · la noche, el interruptor, el fusible, el control que detiene sin escribir, lo que escribe, sin bajas ni reactivación, el cableado y la noche que avanza sin releer");
   return { hard: 0 };
 }
 

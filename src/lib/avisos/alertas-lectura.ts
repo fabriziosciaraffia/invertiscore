@@ -78,7 +78,7 @@ export interface AvisoLectura {
 
 /** Por qué el lector no pudo leer. */
 export interface SinEntrada {
-  codigo: "sin-respuesta" | "estado-http" | "control";
+  codigo: "sin-respuesta" | "estado-http" | "control" | "estado";
   detalle: string;
 }
 
@@ -200,10 +200,13 @@ export function alEntrarLector(e: EstadoAlertasLectura, sin: SinEntrada | null, 
   if (!sin) return { estado: e, aviso: null };
   const r = pasoDeEpisodio(e.parado, true, ahora);
   const estado = { ...e, parado: r.ep };
-  if (r.paso === "nuevo") return { estado, aviso: { nombre: NOMBRE_ALERTAS_LECTOR, clave: "parado", texto: `El lector de cada noche se detuvo: ${sin.detalle}. No escribió nada y el fusible no deja pedir nada por 24 horas; la noche siguiente lo intenta una vez. Cada aviso sigue en el mapa hasta 21 días desde su última lectura.` } };
+  const despues = sin.codigo === "estado"
+    ? "No pidió nada al portal ni escribió nada; cada corrida siguiente vuelve a revisar antes de pedir."
+    : "No escribió nada y el fusible no deja pedir nada por 24 horas; la noche siguiente lo intenta una vez.";
+  if (r.paso === "nuevo") return { estado, aviso: { nombre: NOMBRE_ALERTAS_LECTOR, clave: "parado", texto: `El lector de cada noche se detuvo: ${sin.detalle}. ${despues} Cada aviso sigue en el mapa hasta 21 días desde su última lectura.` } };
   if (r.paso === "repite") {
     const desde = fecha(r.ep!.desde);
-    return { estado, aviso: { nombre: NOMBRE_ALERTAS_LECTOR, clave: "parado", texto: `El lector de cada noche sigue detenido${desde ? `: lleva ${dias(Math.max(1, diasEntre(desde, ahora)))}, desde el ${fechaCorta(desde)}` : ""}. Volvió a encontrar un control: ${sin.detalle}.` } };
+    return { estado, aviso: { nombre: NOMBRE_ALERTAS_LECTOR, clave: "parado", texto: `El lector de cada noche sigue detenido${desde ? `: lleva ${dias(Math.max(1, diasEntre(desde, ahora)))}, desde el ${fechaCorta(desde)}` : ""}. ${sin.codigo === "estado" ? "Volvió a encontrar el estado sin cuadrar" : "Volvió a encontrar un control"}: ${sin.detalle}.` } };
   }
   return { estado, aviso: null };
 }

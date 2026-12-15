@@ -45,6 +45,12 @@ export function depsCorrida(sb: SupabaseClient): DepsCorrida {
       return new Set(((data ?? []) as Array<{ ruta: string }>).map((x) => x.ruta));
     },
 
+    async rutasEnBitacoraDesde(desde) {
+      const { data, error } = await sb.from("lecturas_lector").select("rutas").eq("seco", false).eq("estado", "ok").gte("inicio", desde.toISOString()).limit(1000);
+      if (error) throw new Error(`lecturas_lector: ${error.message}`);
+      return ((data ?? []) as Array<{ rutas: number | null }>).reduce((s, x) => s + Number(x.rutas ?? 0), 0);
+    },
+
     robots: leerRobots,
     leer: leerPagina,
     esperar: (ms) => new Promise((ok) => setTimeout(ok, ms)),
@@ -120,6 +126,10 @@ export function depsCorrida(sb: SupabaseClient): DepsCorrida {
 
     async alertarControl(detalle, status) {
       await alertarEntradaDelLector(sb, { codigo: "control", detalle: `la fuente respondió con un control o un bloqueo (${status ?? "?"}): ${detalle}` });
+    },
+
+    async alertarEstado(detalle) {
+      await alertarEntradaDelLector(sb, { codigo: "estado", detalle });
     },
 
     async marcarGrupo(noche, ahora) {

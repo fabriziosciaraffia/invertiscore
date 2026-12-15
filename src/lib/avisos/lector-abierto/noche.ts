@@ -48,6 +48,18 @@ export function rutasPorLeer(rutasDeLaNoche: string[], leidasEstaNoche: Set<stri
   return rutasDeLaNoche.filter((r) => !leidasEstaNoche.has(r)).slice(0, tope);
 }
 
+/**
+ * LA GUARDA DEL ESTADO (15-dic-2026, tras la noche 1: doce corridas leyeron las mismas 6 rutas porque cada una veía una lectura
+ * vieja y vacía de `lectura_rutas`). Las corridas de esta noche dicen en su bitácora (`lecturas_lector`, una fila por
+ * corrida, nunca de la caché) cuántas rutas leyeron; si eso pasa de las que `lectura_rutas` muestra leídas esta noche, lo
+ * que la corrida ve está viejo y leería de nuevo lo ya leído. Entonces no pide nada al portal y avisa. Normalmente las dos
+ * cifras coinciden (cada ruta leída queda en las dos), y la bitácora nunca cuenta de más salvo que se relea.
+ */
+export function estadoIncoherente(leidasEstaNoche: number, rutasEnBitacora: number): string | null {
+  if (rutasEnBitacora <= leidasEstaNoche) return null;
+  return `la bitácora de esta noche dice ${rutasEnBitacora} rutas leídas y la base muestra ${leidasEstaNoche}: lo que ve la corrida está viejo y volvería a leer lo ya leído`;
+}
+
 /** ¿El interruptor dice apagado? Sin fila (null), encendido. */
 export function apagado(valor: string | null | undefined): boolean {
   if (valor == null) return false;

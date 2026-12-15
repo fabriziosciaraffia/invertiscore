@@ -18,6 +18,8 @@ import { Control, leerPagina, leerRobots, permitida, TOPE_POR_PAGINA } from "@/l
 
 export const maxDuration = 60;
 export const dynamic = "force-dynamic";
+// Sin la caché de datos de Next (15-dic-2026; ver lector-noche).
+export const fetchCache = "force-no-store";
 
 const RUTA_POR_DEFECTO = "/venta/departamento/metropolitana/las-condes/1-dormitorio";
 const RUTAS = new Map<string, number>((calendario as Array<{ noche: number; rutas: string[] }>).flatMap((n) => n.rutas.map((r) => [r, n.noche] as [string, number])));
