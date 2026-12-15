@@ -42,6 +42,8 @@ import { condicionDe, type CondicionDepto } from "./linea-depto";
 import { convienenEnSeleccion } from "@/lib/explorar/puerta-correos";
 import { puertaExplorarCorreo } from "@/lib/explorar/puerta-correos-servidor";
 import { evaluadorVivoCompartido } from "./vivo";
+import { veredictoParaElegir, type MarcaRegla } from "@/lib/regla-comprar/correos";
+import { nivelesPorId, reglaEnLosMensajes, type NivelDeHoy } from "@/lib/regla-comprar/nivel-servidor";
 import {
   DESCUENTO_NEGOCIABLE, DIAS_VIGENCIA_REGALO, LECTURAS_POR_CORRIDA_SEMANAL, filasDePagina, rechequearAvisos, siguienteReemplazo, type FilaPaginaSemanal, MAX_CANDIDATOS_SEMANAL, MEMORIA_SEMANAL_MS, correspondeReactivacion, DIAS_ENTRE_REACTIVACIONES, queEnviarSemanal, VENTANA_CANDIDATOS_DIAS, VENTANA_SEMANAL_DIAS, elegirSemanal, esPrimerSemanal, rangoSemanal, prechequearConPresupuesto, siguienteYEstado, varianteDe, REGLA_CORTA, REGLA_LARGA, semanaDelEnvio,
   MINIMO_SEMANAL, TOPE_SIN_CONFIRMAR, parametroDeAjuste, ordenFijo, verificadaEnVivo,
@@ -51,7 +53,7 @@ import {
 const RUTA = "lib/guia/semanal";
 
 /** Lo que guarda la selección y muestra el correo: sin enlace al aviso, sin textos del aviso. */
-export interface ItemSemanal {
+export interface ItemSemanal extends MarcaRegla {
   avisoId: string;
   comuna: string;
   tipologia: string | null;
@@ -128,7 +130,9 @@ export async function prepararSeleccion(
   // `delDia` (16-oct-2026): el correo del día de una cuenta recién nacida; no excluye lo del correo del día.
   // `vistos` (19-oct-2026): lo ya visto, leído una vez para los dos bloques; sin él se lee acá (el aviso inmediato y el
   // correo del día no lo usan: lo suyo es lo nuevo).
-  opts: { nuevosDesde?: string; perfilLeido?: PerfilDeLaPersona; delDia?: boolean; vistos?: Vistos } = {},
+  // `regla` (tanda 6, 15-dic-2026): la regla nueva de Comprar. Sin decir, la de los mensajes (nivel-servidor.ts › reglaEnLosMensajes):
+  // con el interruptor en «prueba» o con el candado puesto es false, y la selección se elige exactamente como hoy.
+  opts: { nuevosDesde?: string; perfilLeido?: PerfilDeLaPersona; delDia?: boolean; vistos?: Vistos; regla?: boolean } = {},
 ): Promise<Preparada> {
   const pp = opts.perfilLeido ?? await leerPerfilBusqueda(admin, userId);
   if (pp.semanalBajaAt && !opts.nuevosDesde) return { tipo: "baja" };
@@ -168,8 +172,13 @@ export async function prepararSeleccion(
           comunas, dorms: perfil.dormitorios, uf_min: rango.ufMin, uf_max: rango.ufMax, desde, max_filas: MAX_CANDIDATOS_SEMANAL, plazo: combo.plazoAnios,
         });
     if (error) throw new Error(`${opts.nuevosDesde ? "inmediato" : "semanal"}_candidatos: ${error.message}`);
-    return ((data ?? []) as FilaRpc[]).map(candidatoDeFila).filter((c) => !avisados.has(c.avisoId));
+    const cs = ((data ?? []) as FilaRpc[]).map(candidatoDeFila).filter((c) => !avisados.has(c.avisoId));
+    if (niveles) for (const [id, n] of Array.from(await nivelesPorId(admin, cs.map((c) => c.avisoId)))) niveles.set(id, n);
+    return cs;
   };
+  // CON LA REGLA (tanda 6): el nivel de la noche de cada candidato, leído por id junto con los candidatos.
+  const regla = opts.regla ?? await reglaEnLosMensajes();
+  const niveles: Map<string, NivelDeHoy> | null = regla ? new Map() : null;
   const propias = perfil.comunas.map(comunaDeAviso);
   const candidatos = await leerCandidatos(propias);
   // LO YA VISTO NO OCUPA LUGAR (19-oct-2026): lo mandado en las últimas 4 semanas y lo analizado no compite con lo nuevo.
@@ -193,19 +202,33 @@ export async function prepararSeleccion(
     memo.set(clave, r);
     return r;
   };
+  // CON LA REGLA (tanda 6, decisión de Fabrizio del 15-dic-2026): el veredicto con que se elige es el NIVEL de la noche (Comprar; un
+  // Ajustar solo con precio objetivo, hasta 15 % de rebaja); el puntaje y lo que se pone al mes siguen saliendo del motor con los números
+  // de la persona: el puntaje solo ordena (no se muestra) y el flujo es su «Pones al mes». El tramo «negociar» es el Ajustar con precio
+  // objetivo (no el motor a 10 % menos), y no hay confirmación en vivo del nivel: el nivel es el de la noche.
+  const conNivel = (c: Candidato, ev: Evaluado | null): (Evaluado & MarcaRegla) | null => {
+    const n = niveles?.get(c.avisoId);
+    if (!ev || !n) return null;
+    return { ...ev, veredicto: veredictoParaElegir(n.nivel, n.rebajaPct), regla: "activo", nivel: n.nivel, rebajaPct: n.rebajaPct };
+  };
+  const evaluarRegla = async (c: Candidato) => conNivel(c, await evaluarA(c, 1));
+  const conDescuentoRegla = async (c: Candidato): Promise<Evaluado | null> => {
+    const ev = await evaluarRegla(c);
+    return ev?.veredicto === "AJUSTA SUPUESTOS" ? { ...ev, veredicto: "COMPRAR" } : ev && { ...ev, veredicto: "BUSCAR OTRA" };
+  };
   let vecinas: Promise<Candidato[]> | null = null;
   return {
     tipo: "lista",
     p: {
       perfil, origen: o, combo, candidatos,
-      evaluar: (c) => evaluarA(c, 1),
+      evaluar: (c) => (regla ? evaluarRegla(c) : evaluarA(c, 1)),
       visto: (c) => vistos.get(c.avisoId)?.visto ?? null,
       informeVisto: (id) => vistos.get(id)?.informeLargo,
       // La tasa de la persona en el origen, como «Analizar este» (`conTasa`).
-      confirmar: (c, ev) => evaluadorVivoCompartido(admin, cfg).confirmar(c, ev, { origen: { ...o, tasa }, combo }),
+      confirmar: (c, ev) => (regla ? Promise.resolve(ev) : evaluadorVivoCompartido(admin, cfg).confirmar(c, ev, { origen: { ...o, tasa }, combo })),
       respaldo: {
         vecinas: () => (vecinas ??= leerCandidatos(comunasVecinas(propias))),
-        evaluarConDescuento: (c) => evaluarA(c, 1 - DESCUENTO_NEGOCIABLE),
+        evaluarConDescuento: (c) => (regla ? conDescuentoRegla(c) : evaluarA(c, 1 - DESCUENTO_NEGOCIABLE)),
       },
     },
   };
@@ -422,11 +445,17 @@ export async function guardarAvancePrechequeo(
   });
 }
 
+/** La marca de un depto elegido (tanda 6): «activo» con su nivel y su rebaja, o «motor». */
+export const marcaDe = (ev: Evaluado & MarcaRegla): MarcaRegla =>
+  ev.regla === "activo" ? { regla: "activo", nivel: ev.nivel ?? null, rebajaPct: ev.rebajaPct ?? null } : { regla: "motor" };
+
 /** Un candidato elegido, como lo guarda la selección y lo muestra el correo. En renta corta, con el ingreso de la zona. */
-export function itemDe(c: Candidato, ev: Evaluado & { ingresoMensual?: number | null; informeId?: string }): ItemSemanal {
+export function itemDe(c: Candidato, ev: Evaluado & MarcaRegla & { ingresoMensual?: number | null; informeId?: string }): ItemSemanal {
   return {
     avisoId: c.avisoId, comuna: c.comuna, tipologia: tipologiaDe(c.dormitorios, c.banos), m2: Math.round(c.m2), precioUF: Math.round(c.precioUF),
     veredicto: ev.veredicto, score: ev.score, flujo: ev.flujo,
+    // LA MARCA (tanda 6): con qué regla salió. Con la nueva, además el nivel y la rebaja («Conviene desde UF X»).
+    ...marcaDe(ev),
     ...(c.condicionAviso ? { condicion: c.condicionAviso } : {}),
     ...(ev.ingresoMensual !== undefined ? { ingresoMensual: ev.ingresoMensual } : {}),
     ...(ev.informeId ? { informeId: ev.informeId } : {}),
@@ -1046,7 +1075,7 @@ export async function enviarSinSeleccion(admin: SupabaseClient, fila: FilaSelecc
  * (`contarSinOferta`): una superficie no puede ofrecer lo que la otra no.
  */
 export async function verdadDelVacio(admin: SupabaseClient, userId: string): Promise<{
-  casi: Array<{ comuna: string; tipologia: string | null; m2: number; precioUF: number; score: number | null; flujo: number | null; condicion?: CondicionDepto }>;
+  casi: Array<MarcaRegla & { comuna: string; tipologia: string | null; m2: number; precioUF: number; score: number | null; flujo: number | null; condicion?: CondicionDepto }>;
   salidas: SalidaSinOferta[];
   /** Cuántos había publicados como los que busca (la respuesta de /deptos); null si no se pudo contar. */
   revisados: number | null;
@@ -1061,7 +1090,7 @@ export async function verdadDelVacio(admin: SupabaseClient, userId: string): Pro
     const evs = await Promise.all(pool.map((c) => prep.p.evaluar(c).catch(() => null)));
     casi = pool.map((c, i) => ({ c, ev: evs[i] })).filter((x) => x.ev?.veredicto === "AJUSTA SUPUESTOS")
       .sort((a, b) => (b.ev!.score ?? -1) - (a.ev!.score ?? -1)).slice(0, MAX_CASI)
-      .map(({ c, ev }) => ({ comuna: c.comuna, tipologia: tipologiaDe(c.dormitorios, c.banos), m2: Math.round(c.m2), precioUF: Math.round(c.precioUF), score: ev!.score, flujo: ev!.flujo, ...(c.condicionAviso ? { condicion: c.condicionAviso } : {}) }));
+      .map(({ c, ev }) => ({ comuna: c.comuna, tipologia: tipologiaDe(c.dormitorios, c.banos), m2: Math.round(c.m2), precioUF: Math.round(c.precioUF), score: ev!.score, flujo: ev!.flujo, ...marcaDe(ev!), ...(c.condicionAviso ? { condicion: c.condicionAviso } : {}) }));
   }
   const cuenta = await contarSinOferta(admin, userId, perfil);
   return { casi, salidas: cuenta?.aviso?.salidas ?? [], revisados: cuenta?.revisados ?? null };

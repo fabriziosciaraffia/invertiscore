@@ -22,6 +22,7 @@ import { bloqueOfertaCifras } from "./cifras-motor";
 import { visitaParaRonda } from "./visita-lectura";
 import type { VisitaResumen } from "./visita";
 import type { BloqueCifrasOferta } from "./cifras";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 export interface PaginaDepto {
   avisoId: string;
@@ -78,7 +79,7 @@ export async function leerPaginaDepto(admin: SupabaseClient, userId: string, avi
   const datos = numerosDe(vigenteSobre((f.datos ?? {}) as DatosDepto, f.vigente as Partial<Vigente> | null), u);
   let alternativa: PaginaDepto["alternativa"] = null;
   if (etapa === "no_avanza" && alt) {
-    const e = await filaEntrada(admin, alt);
+    const e = await filaEntrada(admin, alt, await reglaEncendida(admin, userId).catch(() => false));
     if (e) {
       const o = aOpcion(e.fila, perfil?.topeUF ?? 0, false, e.veredicto);
       alternativa = { avisoId: alt, datos: { precioUF: o.precioUF, veredicto: o.veredicto, score: o.score, flujoCLP: o.flujoCLP, comuna: o.comuna, m2: o.m2, dormitorios: o.dormitorios, banos: o.banos }, ficha: null, alcanza: o.alcanza };

@@ -6,6 +6,7 @@ import { perfilActualizado } from "@/lib/invierte-v2/base-servidor";
 import { METADATA_FLUJO, sesionYAcceso } from "@/lib/invierte-v2/paginas";
 import { MarcoInvierte } from "@/components/invierte-v2/MarcoInvierte";
 import { VistaActualizado } from "@/components/invierte-v2/VistaActualizado";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 // PERFIL ACTUALIZADO (entrega 2, 19-nov-2026; lámina 3.3-perfil-editado). Después de cambiar pie, renta, comunas o
 // preaprobación, quien ya había elegido deptos llega acá: se recalcula todo, Franco dice lo que cambió, qué deptos entran y cuáles
@@ -18,11 +19,12 @@ export const metadata = METADATA_FLUJO;
 export default async function PerfilActualizadoPage() {
   const { user, acceso } = await sesionYAcceso();
   if (!user || !acceso) notFound();
-  const r = await perfilActualizado(createServiceClient(), { id: user.id, email: user.email ?? null });
+  const admin = createServiceClient();
+  const [r, sinPuntaje] = await Promise.all([perfilActualizado(admin, { id: user.id, email: user.email ?? null }), reglaEncendida(admin, user.id).catch(() => false)]);
   if (!r) redirect(URL_BASE);
   return (
     <MarcoInvierte volver={null} pantalla="perfil-actualizado" layout="formulario" cabecera={ACTUALIZADO_COPY.cabecera} pc={{ sesionEmail: user.email ?? null, invierte: true }} miInversion>
-      <VistaActualizado r={r} />
+      <VistaActualizado r={r} sinPuntaje={sinPuntaje} />
     </MarcoInvierte>
   );
 }

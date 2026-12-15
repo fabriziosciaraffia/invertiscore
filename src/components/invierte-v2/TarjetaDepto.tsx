@@ -29,6 +29,7 @@ import { CuatroCifras } from "./CuatroCifras";
 import { useCodigos } from "@/app/explorar/use-codigos";
 import { conCodigo, sinCortarCodigo } from "@/lib/explorar/codigo";
 import type { CifrasDepto } from "@/lib/invierte-v2/cifras";
+import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
 
 /** La portada: la primera foto que cargue, sin flechas (la tarjeta entera es un botón). Sin fotos, nada. Con `lupa` (segunda vuelta,
  *  23-nov; solo donde la portada NO está dentro de un enlace), la lupa en la esquina abre el visor con todas las fotos del depto. En la
@@ -115,7 +116,7 @@ export function TarjetaBase({ avisoId, datos, ficha, numeroConfirmado = null, al
             <span className="iv2-td-t" data-inv2="titulo-depto">{dir.t}</span>
             {/* Su código al final de la línea, bajo el nombre (el identificador, 11-dic-2026); sin él, la línea como estaba. */}
             <span className="iv2-depto-s">{sinCortarCodigo(conCodigo([metro, lineaDepto(datos)].filter(Boolean).join(" · "), codigos[avisoId]))}{alcanza ? "" : ` · ${B.fueraDeAlcance}`}</span>
-            {datos.veredicto && <span className="iv2-td-chip"><ChipVeredicto v={datos.veredicto as Veredicto} puntaje={datos.veredicto === "COMPRAR" ? datos.score ?? null : null} /></span>}
+            {datos.veredicto && <span className="iv2-td-chip"><ChipInvierte v={datos.veredicto as Veredicto} score={datos.score} /></span>}
           </span>
         </span>
         <Sintesis l={l} />

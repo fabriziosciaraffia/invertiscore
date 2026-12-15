@@ -16,7 +16,7 @@ import { sendInmediatoEmail, sendPreguntaYaEmail } from "@/lib/email";
 import { textoBusca } from "@/lib/email/correo-semanal";
 import { correoInmediato, correoPreguntaYa } from "@/lib/email/correo-inmediato";
 import { RUTA_SUELTO_INMEDIATO, diaDelAviso, elegirInmediato, estadoYa, mandaSeleccionDiaria, ventanaNuevosHoras, type HorizonteCompra } from "./inmediato";
-import { avisadosAlMomento, prepararSeleccion, publicadoConPresupuesto, type ItemSemanal, type PresupuestoFichas } from "./semanal-servidor";
+import { avisadosAlMomento, marcaDe, prepararSeleccion, publicadoConPresupuesto, type ItemSemanal, type PresupuestoFichas } from "./semanal-servidor";
 import { prepararSeleccionStr, type PreparacionStr } from "./semanal-str-servidor";
 import { vistosDePersona } from "./vistos-servidor";
 import { diaRelativo } from "./del-dia";
@@ -160,7 +160,7 @@ export async function avisarPersona(
 
   const items: ItemSemanal[] = elegidos.map(({ c, ev }) => ({
     avisoId: c.avisoId, comuna: c.comuna, tipologia: tipologiaDe(c.dormitorios, c.banos), m2: Math.round(c.m2), precioUF: Math.round(c.precioUF),
-    veredicto: ev.veredicto, score: ev.score, flujo: ev.flujo, ...(deVecinas ? { tramo: "vecina" as const } : {}),
+    veredicto: ev.veredicto, score: ev.score, flujo: ev.flujo, ...marcaDe(ev), ...(deVecinas ? { tramo: "vecina" as const } : {}),
   }));
   const fila = { user_id: userId, dia, items, aviso_ids: items.map((i) => i.avisoId), combinacion: combo, perfil, origen_analysis_id: origen.analysisId, modalidad, enviado_at: new Date().toISOString() };
   // Se toma la fila del día ANTES de mandar: dos corridas no mandan dos correos el mismo día.

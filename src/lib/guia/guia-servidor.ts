@@ -32,6 +32,9 @@ import { MAX_LECTURAS_GUIA, chequearPublicacion, type EstadoPublicacion } from "
 import { almacenPublicacion, bajarFicha } from "./ficha-servidor";
 import { claveEdificio } from "./ficha-anio";
 import { PIE_DEPTOS, PLAZO_DEPTOS } from "@/lib/deptos/estandar";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { reglaDeLoGuardado, veredictoParaElegir, type MarcaRegla, type ReglaMarca } from "@/lib/regla-comprar/correos";
+import { nivelesPorId } from "@/lib/regla-comprar/nivel-servidor";
 
 export interface OrigenGuia {
   /** El informe de origen; null en el origen SINTÉTICO de quien no tiene informes (origenSintetico). */
@@ -195,8 +198,12 @@ export function contextoDeFila(c: CandidatoGuia, cfg: { uf: number; tasa: number
 }
 
 /** La guía para un informe de origen. `enVivo` cuenta los candidatos sin mediana guardada (filas viejas). */
-export async function guiaPara(admin: SupabaseClient, o: OrigenGuia, cfg: { uf: number; tasa: number }): Promise<ResultadoGuia<CandidatoGuia> & { enVivo: number; lecturas: number }> {
+export async function guiaPara(admin: SupabaseClient, o: OrigenGuia, cfg: { uf: number; tasa: number }, regla = false): Promise<ResultadoGuia<CandidatoGuia> & { enVivo: number; lecturas: number }> {
   const candidatos = await candidatosGuia(admin, o);
+  // CON LA REGLA (tanda 6, 15-dic-2026): conviene el que es Comprar en la noche (la guía muestra solo los que convienen); el puntaje del
+  // motor con los números de la persona solo ordena, sin mostrarse. La regla no mira el pie ni el plazo: con la regla, las combinaciones
+  // de más pie o más plazo dan los mismos niveles, así que la guía no sale «ajustada».
+  const niveles = regla ? await nivelesPorId(admin, candidatos.map((c) => c.avisoId)) : null;
   const asOf = new Date();
   const enVivo = new Map<string, Promise<unknown>>();
   const evaluar = async (c: CandidatoGuia, combo: Combinacion): Promise<Evaluado | null> => {
@@ -213,6 +220,11 @@ export async function guiaPara(admin: SupabaseClient, o: OrigenGuia, cfg: { uf: 
       mediana = await enVivo.get(c.avisoId);
     }
     const s = sondaConPatch(body as never, cfg.uf, mediana as never, asOf, {});
+    if (niveles) {
+      const n = niveles.get(c.avisoId);
+      if (!n) return null;
+      return { veredicto: veredictoParaElegir(n.nivel, n.rebajaPct), score: s.score != null ? Math.round(s.score) : null, flujo: s.metricas?.flujoMensual != null ? Math.round(s.metricas.flujoMensual) : null };
+    }
     return {
       veredicto: s.veredicto,
       score: s.score != null ? Math.round(s.score) : null,
@@ -237,9 +249,11 @@ export async function guiaPara(admin: SupabaseClient, o: OrigenGuia, cfg: { uf: 
 
 /** Lo que la pantalla muestra y nada más: sin enlace al aviso ni textos del aviso. La tasa, la UF y el arriendo
  *  evaluado de cada depto (13-oct-2026) son para el aviso antes de gastar, que se muestra como el pop-up del wizard. */
-export function respuestaGuia(o: OrigenGuia, g: ResultadoGuia<CandidatoGuia>, uf: number | null = null) {
+export function respuestaGuia(o: OrigenGuia, g: ResultadoGuia<CandidatoGuia>, uf: number | null = null, regla: ReglaMarca = "motor") {
   return {
     disponible: true as const,
+    // LA MARCA (tanda 6): con qué regla se armó la guía, y cada depto con la suya. Una guía guardada sin marca es de la regla vieja.
+    regla,
     estado: g.estado,
     tasa: o.tasa,
     uf,
@@ -257,7 +271,8 @@ export function respuestaGuia(o: OrigenGuia, g: ResultadoGuia<CandidatoGuia>, uf
       score: ev.score,
       flujo: ev.flujo,
       arriendo: c.arriendo?.monto ?? null,
-    })),
+      regla,
+    } as { avisoId: string; comuna: string; tipologia: string | null; m2: number; precioUF: number; distancia: string; veredicto: string | null; score: number | null; flujo: number | null; arriendo: number | null } & MarcaRegla)),
   };
 }
 export type RespuestaGuiaServidor = ReturnType<typeof respuestaGuia> | { disponible: false };
@@ -272,20 +287,30 @@ export async function calcularYGuardarGuia(admin: SupabaseClient, analysisId: st
   const o = await leerOrigenGuia(admin, analysisId);
   if (!o) return { disponible: false };
   const cfg = await leerConfigGuia(admin);
-  const g = await guiaPara(admin, o, cfg);
+  const regla = await reglaDeLaGuia(admin, o.userId);
+  const g = await guiaPara(admin, o, cfg, regla);
   // Sin ningún publicado y con avisos que no se pudieron chequear, no se sabe: sin guía, y sin guardar.
   if (g.estado === "ninguno" && g.sinChequeo > 0) return { disponible: false };
-  const resultado = respuestaGuia(o, g, cfg.uf);
+  const resultado = respuestaGuia(o, g, cfg.uf, regla ? "activo" : "motor");
   const { error } = await admin.from("guias_calculadas").upsert({ analysis_id: analysisId, resultado, calculada_at: new Date().toISOString(), ms: Date.now() - t0 }, { onConflict: "analysis_id" });
   if (error) console.error("[guia] no se guardó:", error.message);
   return resultado;
 }
 
-/** La guía guardada del informe, si está vigente. */
+/** La regla de la guía (tanda 6): la del dueño del informe. Con el interruptor en «prueba», solo para las cuentas de prueba. La guía no
+ *  manda correos: se ve en la pantalla de la persona. */
+export async function reglaDeLaGuia(admin: SupabaseClient, userId: string | null): Promise<boolean> {
+  return userId ? reglaEncendida(admin, userId).catch(() => false) : false;
+}
+
+/** La guía guardada del informe, si está vigente y si se armó con la regla que hoy vale para su dueño (tanda 6: si no, se arma de nuevo). */
 export async function guiaGuardada(admin: SupabaseClient, analysisId: string): Promise<RespuestaGuiaServidor | null> {
   const { data } = await admin.from("guias_calculadas").select("resultado, calculada_at").eq("analysis_id", analysisId).maybeSingle();
   if (!data || Date.now() - new Date(data.calculada_at as string).getTime() > VIGENCIA_GUIA_MS) return null;
   const resultado = data.resultado as RespuestaGuiaServidor;
+  const { data: duenio } = await admin.from("analisis").select("user_id").eq("id", analysisId).maybeSingle();
+  const hoy: ReglaMarca = (await reglaDeLaGuia(admin, (duenio?.user_id as string | null) ?? null)) ? "activo" : "motor";
+  if (reglaDeLoGuardado(resultado as { regla?: unknown }) !== hoy) return null;
   // Si uno de sus avisos se despublicó después (lo vio otra guía o un clic), o salió del listado (el pase
   // diario lo dio de baja y cerrar_bajas lo sacó de avisos_evaluados), se arma de nuevo.
   const ids = resultado.disponible ? resultado.items.map((it) => it.avisoId) : [];

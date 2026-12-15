@@ -19,6 +19,7 @@ import { puedeRecibirCopia } from "./copias-servidor";
 import { chequearPublicacionInvierte } from "./carril-servidor";
 import { leidaFresca } from "./carril";
 import { detectarCambios, vigenteTras, type DeptoConCambios, type TipoCambio, type Vigente } from "./cambios";
+import { reglaEnLosMensajes } from "@/lib/regla-comprar/nivel-servidor";
 
 const RUTA = "lib/invierte-v2/vigilancia";
 
@@ -42,7 +43,7 @@ export function vigenteDe(f: Pick<FilaElegido, "vigente" | "datos" | "alcanza">)
   return { precioUF: d.precioUF ?? null, publicado: true, veredicto: d.veredicto ?? null, flujoCLP: d.flujoCLP ?? null, alcanza: f.alcanza, publicadorId: null };
 }
 
-export async function vigilarElegidos(admin: SupabaseClient, opts: { ahora?: Date; leer?: boolean } = {}): Promise<{ precios: unknown; deptos: number; leidos: number; cambios: number; tareas: number; error?: string }> {
+export async function vigilarElegidos(admin: SupabaseClient, opts: { ahora?: Date; leer?: boolean; regla?: boolean } = {}): Promise<{ precios: unknown; deptos: number; leidos: number; cambios: number; tareas: number; error?: string }> {
   const ahora = opts.ahora ?? new Date();
   const fecha = diaChile(ahora);
   // 1. El historial en UF.
@@ -84,16 +85,19 @@ export async function vigilarElegidos(admin: SupabaseClient, opts: { ahora?: Dat
   }
 
   // 3. Lo de hoy: el último precio en UF (solo cambios reales), el veredicto y el flujo de la noche, quién publica, y el tope.
+  // EL NIVEL, SOLO CON LA REGLA ENCENDIDA PARA LOS MENSAJES (tanda 6, 15-dic-2026): con el interruptor en «prueba» o con el candado
+  // puesto, `reglaEnLosMensajes` es false sin leer nada y la vigilancia sigue exactamente como hoy.
+  const conNivel = opts.regla ?? (await reglaEnLosMensajes());
   const [pu, ev, ap, pf] = await Promise.all([
     admin.from("precios_uf").select("property_id, precio_uf, visto_en").in("property_id", avisos).order("visto_en", { ascending: false }),
-    admin.from("avisos_evaluados").select("aviso_id, veredicto_20, flujo_20").in("aviso_id", avisos),
+    admin.from("avisos_evaluados").select(conNivel ? "aviso_id, veredicto_20, flujo_20, nivel_activo" : "aviso_id, veredicto_20, flujo_20").in("aviso_id", avisos),
     admin.from("avisos_publicador").select("aviso_id, publicador_id").in("aviso_id", avisos),
     admin.from("inv_perfiles").select("user_id, tope_uf").in("user_id", Array.from(new Set(filas.map((f) => f.user_id)))),
   ]);
   reportarFalloQuery(pu.error, { ruta: RUTA, operacion: "precios-uf" });
   const precio = new Map<string, number>();
   for (const r of (pu.data ?? []) as Array<{ property_id: string; precio_uf: number }>) if (!precio.has(r.property_id)) precio.set(r.property_id, Number(r.precio_uf));
-  const evaluado = new Map(((ev.data ?? []) as Array<{ aviso_id: string; veredicto_20: string | null; flujo_20: number | null }>).map((r) => [r.aviso_id, r]));
+  const evaluado = new Map(((ev.data ?? []) as unknown as Array<{ aviso_id: string; veredicto_20: string | null; flujo_20: number | null; nivel_activo?: string | null }>).map((r) => [r.aviso_id, r]));
   const publicador = new Map(((ap.data ?? []) as Array<{ aviso_id: string; publicador_id: number | null }>).map((r) => [r.aviso_id, r.publicador_id]));
   const tope = new Map(((pf.data ?? []) as Array<{ user_id: string; tope_uf: number | null }>).map((r) => [r.user_id, r.tope_uf == null ? null : Number(r.tope_uf)]));
 
@@ -111,6 +115,7 @@ export async function vigilarElegidos(admin: SupabaseClient, opts: { ahora?: Dat
       flujoCLP: e?.flujo_20 ?? null,
       alcanza: p != null && t != null ? p <= t + 0.5 : null,
       publicadorId: publicador.get(f.aviso_id) ?? null,
+      ...(conNivel ? { nivel: e?.nivel_activo ?? null } : {}),
     };
     const cs = detectarCambios(v, hoy);
     const nuevo = vigenteTras(v, hoy);

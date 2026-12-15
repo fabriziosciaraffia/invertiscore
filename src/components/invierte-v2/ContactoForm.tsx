@@ -16,6 +16,7 @@ import { CLAVE_PENDIENTE_V2, FLUJO_COPY, validarContacto } from "@/lib/invierte-
 import { IndicadorPasos } from "./IndicadorPasos";
 import { URL_INVIERTE, urlFirma } from "@/lib/invierte-v2/destino";
 import { lineaDeptoAsesoria, type DeptoAsesoria } from "@/lib/invierte-v2/asesoria";
+import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
 
 const H = INVIERTE_COPY.hoja;
 const C = FLUJO_COPY.contacto;
@@ -30,7 +31,7 @@ export interface DeptoFlujo {
 
 /** `conChip`: siempre, «solo-pc» (la firma: la lámina del PC lo lleva y la del celular no) o nunca. */
 export function LineaDeptoFlujo({ depto, conChip = true }: { depto: DeptoFlujo; conChip?: boolean | "solo-pc" }) {
-  const chip = conChip && depto.veredicto ? <ChipVeredicto v={depto.veredicto as Veredicto} puntaje={depto.veredicto === "COMPRAR" ? depto.score : null} /> : null;
+  const chip = conChip && depto.veredicto ? <ChipInvierte v={depto.veredicto as Veredicto} score={depto.score} /> : null;
   return (
     <p className="iv2-chip-linea" data-inv2="depto">
       <span>{depto.linea}{depto.precioUF != null ? ` · UF ${Math.round(depto.precioUF).toLocaleString("es-CL")}` : ""}</span>

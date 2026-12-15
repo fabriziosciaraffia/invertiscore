@@ -50,6 +50,8 @@ import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto"
 import type { ResumenInforme } from "@/lib/informe-propio";
 import type { PrimerDepto } from "@/lib/deptos/servidor";
 import "@/app/deptos/deptos.css";
+import { CeldasRegla } from "@/components/regla-comprar/CeldasRegla";
+import { reglaDeLoGuardado } from "@/lib/regla-comprar/correos";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 const ESPERA_MS = 4000;
@@ -303,6 +305,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
                     {informe ? (
                       resumen && <div className="sel-dos" data-primera="informe-propio"><ChipInformePropio resumen={resumen} noche={{ veredicto: it.veredicto, score: it.score }} /></div>
                     ) : (
+                    reglaDeLoGuardado(it) === "activo" ? <CeldasRegla it={it as typeof it & { rebajaPct?: number | null }} cls={{ dos: "sel-dos", k: "sel-k", v: "sel-v", mes: "sel-flujo" }} /> : (
                     <div className="sel-dos">
                       <div>
                         <span className="sel-k">{GUIA.veredicto}</span>
@@ -317,7 +320,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
                         )}
                       </div>
                     </div>
-                    )}
+                    ))}
                     {error?.avisoId === it.avisoId && <p className="sel-error" role="alert">{error.texto}</p>}
                     {informe ? (
                       <p className="sel-ya" data-primera="ya-analizado">

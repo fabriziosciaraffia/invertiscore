@@ -33,6 +33,7 @@ import { AccionOferta } from "./AccionesOferta";
 import { AccionVisita } from "./AccionesVisita";
 import { CIFRAS_COPY } from "@/lib/invierte-v2/cifras";
 import { VISITA_COPY } from "@/lib/invierte-v2/visita";
+import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
 
 
 function Cabeza({ p }: { p: PaginaDepto }) {
@@ -53,7 +54,7 @@ function Cabeza({ p }: { p: PaginaDepto }) {
             <h1 className="iv2-dp-t" id="iv2-t" data-inv2="titulo-depto">{p.direccion ?? p.tituloConNumero}</h1>
             <p className="iv2-dp-sub">{sub}</p>
           </div>
-          {v && <ChipVeredicto v={v} puntaje={v === "COMPRAR" ? p.datos.score ?? null : null} />}
+          {v && <ChipInvierte v={v} score={p.datos.score} />}
         </div>
         {p.ficha && <CuatroCifras c={p.ficha.cifras} variante="ficha" />}
         {p.bloqueOferta && (
@@ -239,7 +240,7 @@ function NoAvanza({ p }: { p: PaginaDepto }) {
             <div className="iv2-dp-alt-id">
               <p className="iv2-dp-alt-t" data-inv2="titulo-depto">{a.ficha?.titulo ?? lineaDepto(a.datos)}</p>
               <p className="iv2-depto-s">{lineaDepto(a.datos)}</p>
-              {a.datos.veredicto && <span><ChipVeredicto v={a.datos.veredicto as Veredicto} puntaje={a.datos.veredicto === "COMPRAR" ? a.datos.score ?? null : null} /></span>}
+              {a.datos.veredicto && <span><ChipInvierte v={a.datos.veredicto as Veredicto} score={a.datos.score} /></span>}
               <p className="iv2-depto-s">{a.datos.precioUF ? `UF ${fmtUF(a.datos.precioUF)}` : ""}</p>
             </div>
           </div>

@@ -12,6 +12,7 @@
 // Puro: lo usan la vigilancia de la noche, la base y el correo (el tier INVIERTE-V2-E2 lo prueba).
 // ─────────────────────────────────────────────────────────────────────────────
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
+import { veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
 
 export const UMBRAL_LINEA_PCT = 0.5;
 export const UMBRAL_CORREO_PCT = 2;
@@ -26,9 +27,11 @@ export interface Vigente {
   flujoCLP: number | null;
   alcanza: boolean;
   publicadorId: number | null;
+  /** El nivel de la regla nueva (tanda 6, 15-dic-2026): solo existe desde que la regla está encendida para los mensajes. */
+  nivel?: string | null;
 }
 
-export type TipoCambio = "precio_baja" | "precio_sube" | "despublicado" | "republicado" | "veredicto" | "al_mes" | "publicador" | "ubicacion";
+export type TipoCambio = "precio_baja" | "precio_sube" | "despublicado" | "republicado" | "veredicto" | "nivel" | "al_mes" | "publicador" | "ubicacion";
 
 export interface Cambio {
   tipo: TipoCambio;
@@ -43,7 +46,7 @@ export interface Cambio {
 const pct = (a: number, b: number) => (b / a - 1) * 100;
 
 /** Los cambios entre lo que la persona sabe y lo de hoy. `hoy.precioUF`/`veredicto`/`flujoCLP` null = no se sabe (no cambia). */
-export function detectarCambios(v: Vigente, hoy: { precioUF: number | null; publicado: boolean | null; veredicto: string | null; flujoCLP: number | null; alcanza: boolean | null; publicadorId: number | null }): Cambio[] {
+export function detectarCambios(v: Vigente, hoy: { precioUF: number | null; publicado: boolean | null; veredicto: string | null; flujoCLP: number | null; alcanza: boolean | null; publicadorId: number | null; nivel?: string | null }): Cambio[] {
   const out: Cambio[] = [];
   // La publicación.
   let volvio = false;
@@ -67,7 +70,12 @@ export function detectarCambios(v: Vigente, hoy: { precioUF: number | null; publ
   }
   // El veredicto y lo que deja al mes: solo por ese cambio de la publicación.
   if (cambioPrecio || volvio) {
-    if (hoy.veredicto && v.veredicto && hoy.veredicto !== v.veredicto) {
+    // CON LA REGLA ENCENDIDA PARA LOS MENSAJES (tanda 6): avisa el cambio de NIVEL (Comprar, Ajustar, No conviene), no el del veredicto
+    // del motor. `hoy.nivel` llega solo con la regla encendida (vigilancia-servidor.ts); apagada, no llega y todo sigue como hoy. La
+    // primera noche con la regla, lo que la persona sabe no tiene nivel: se anota sin avisar (no se compara un nivel con un veredicto).
+    if (hoy.nivel !== undefined) {
+      if (hoy.nivel && v.nivel && hoy.nivel !== v.nivel) out.push({ tipo: "nivel", antes: { nivel: v.nivel }, despues: { nivel: hoy.nivel }, enBase: true, relevante: true });
+    } else if (hoy.veredicto && v.veredicto && hoy.veredicto !== v.veredicto) {
       out.push({ tipo: "veredicto", antes: { veredicto: v.veredicto }, despues: { veredicto: hoy.veredicto }, enBase: true, relevante: true });
     }
     if (hoy.flujoCLP != null && v.flujoCLP != null) {
@@ -94,6 +102,7 @@ export function vigenteTras(v: Vigente, hoy: Parameters<typeof detectarCambios>[
     flujoCLP: hoy.flujoCLP ?? v.flujoCLP,
     alcanza: hoy.alcanza ?? v.alcanza,
     publicadorId: hoy.publicadorId ?? v.publicadorId,
+    ...(hoy.nivel !== undefined || v.nivel !== undefined ? { nivel: hoy.nivel ?? v.nivel ?? null } : {}),
   };
 }
 
@@ -137,6 +146,13 @@ export function veredictoEnPrecio(antes: string, despues: string): string {
   return antes === "COMPRAR" ? `y ya no conviene (${d})` : `y ya no conviene ni negociando (${d})`;
 }
 
+/** Un cambio de nivel (tanda 6) visto como el cambio de veredicto que le corresponde (Comprar → Comprar, Ajustar → Ajusta supuestos,
+ *  No conviene → Buscar otra), para decirlo con las mismas frases. Los demás cambios pasan como están. */
+export function comoVeredicto<C extends { tipo: TipoCambio; antes: Record<string, unknown>; despues: Record<string, unknown> }>(c: C): C {
+  if (c.tipo !== "nivel") return c;
+  return { ...c, tipo: "veredicto", antes: { veredicto: veredictoDeNivel(c.antes.nivel) }, despues: { veredicto: veredictoDeNivel(c.despues.nivel) } };
+}
+
 /** La línea del depto en la base («Bajó UF 150 el 20 de noviembre»). Null para lo que no va en la base. */
 /** La fila del tablero (rediseño del 23-nov-2026): el título y, debajo, la fecha y el detalle. «Bajó UF 80» · «12 nov · de UF 3.170 a
  *  UF 3.090». */
@@ -166,6 +182,8 @@ export function lineaCambio(c: { tipo: TipoCambio; antes: Record<string, unknown
     case "despublicado": return `Dejó de estar publicado el ${f}`;
     case "republicado": return `Volvió a publicarse el ${f}`;
     case "veredicto": return textoVeredicto(String(c.antes.veredicto ?? ""), String(c.despues.veredicto ?? ""));
+    // El cambio de nivel (tanda 6) se dice con las mismas frases, con el veredicto que corresponde a cada nivel.
+    case "nivel": return lineaCambio(comoVeredicto(c), fecha);
     case "al_mes": {
       const b = num(c.despues, "flujoCLP");
       if (b == null) return null;
@@ -209,7 +227,8 @@ export function parrafoDepto(d: DeptoConCambios): string {
   const vuelta = d.cambios.find((c) => c.tipo === "republicado");
   if (fuera) partes.push(`${quien} dejó de estar publicado el ${fechaCorta(fuera.fecha)}. Lo dejamos marcado en tu base y Franco va a revisar si se vendió.`);
   else if (vuelta) partes.push(`${quien} volvió a publicarse el ${fechaCorta(vuelta.fecha)}.`);
-  const v = d.cambios.find((c) => c.tipo === "veredicto");
+  const vc = d.cambios.find((c) => c.tipo === "veredicto" || c.tipo === "nivel");
+  const v = vc && { ...vc, ...comoVeredicto(vc) };
   if (p) {
     const b = num(p.despues, "precioUF");
     const linea = (lineaCambio(p, p.fecha) ?? "").replace(/^B/, "b").replace(/^S/, "s");

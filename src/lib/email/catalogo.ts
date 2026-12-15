@@ -86,6 +86,18 @@ export const CATALOGO_CORREOS: EntradaCatalogo[] = [
       { comuna: "Ñuñoa", tipologia: "2D2B", m2: 61, precioUF: 4450, veredicto: "COMPRAR", score: 75, flujo: 5000, url: `${SITIO}/semanal`, visto: "analizado" },
     ] });
   } },
+  // LA REGLA NUEVA EN EL SEMANAL (tanda 6, 15-dic-2026): cómo se verá cuando la regla se encienda para todos. Hoy no sale a nadie (con el
+  // interruptor en «prueba» los correos salen como siempre); la muestra es para revisarlo en /dev/correos, sin enviar nada.
+  { id: "semanal_regla", tipo: "semanal", nombre: "Correo semanal · con la regla nueva (muestra, no se envía)", cuando: "Todavía nunca: solo cuando la regla de Comprar se encienda para todos. Cada depto con su nivel, sin puntaje: «Pones al mes» sin rojo y redondeado a miles, y en un Ajustar, «Conviene desde UF X» en ciruela", render: () => {
+    const m = SEMANAL_MUESTRA("tarjetas", { saldo: 1, conRegalo: false });
+    const [a, b, c, d] = m.deptos;
+    return correoSemanal({ ...m, invitar: INVITAR_MUESTRA, deptos: [
+      { ...a, score: 82, regla: "activo", nivel: "Comprar", rebajaPct: null },
+      { ...c, score: 77, regla: "activo", nivel: "Comprar", rebajaPct: null },
+      { ...b, veredicto: "AJUSTA SUPUESTOS", score: 71, flujo: -132400, regla: "activo", nivel: "Ajustar", rebajaPct: 8.2 },
+      { ...d, veredicto: "AJUSTA SUPUESTOS", score: 68, flujo: -98700, regla: "activo", nivel: "Ajustar", rebajaPct: 13.9 },
+    ] });
+  } },
   { id: "semanal_vacio", tipo: "semanal", nombre: "Correo semanal · sin deptos esta semana", cuando: "Los lunes, a quien no le quedó ningún depto confirmado (13-oct-2026): el correo corto con el enlace a su perfil (el primero se presenta)", render: () => correoSemanalVacio({ nombre: "Camila", presentacion: true, urlPerfil: `${SITIO}/dashboard#perfil`, urlBaja: `${SITIO}/semanal/baja`, invitar: INVITAR_MUESTRA, explorar: PUERTA_MUESTRA(0, "semanal_vacio", true),
     // Las salidas del 27-oct-2026 (casa/sin-oferta.ts), de mayor a menor, cada una con su ajuste en un toque.
     salidas: { linea: "Hasta UF 3.000, 810 sí. Con pie 30 %, 7. En Providencia, 4.", botones: [

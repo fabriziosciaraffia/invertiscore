@@ -11,6 +11,7 @@ import { seleccionPorToken, type ItemSemanal } from "./semanal-servidor";
 import { sondaDeCandidato } from "@/lib/avisos/estandar-deptos";
 import type { CandidatoGuia } from "./guia-servidor";
 import type { Mostrado } from "./cobro-mostrado";
+import { reglaDeLoGuardado } from "@/lib/regla-comprar/correos";
 
 /** El ítem del correo para este aviso, con la fecha de envío. null si el token no es de esta persona o no trae el aviso. */
 export async function mostradoDelCorreo(admin: SupabaseClient, token: string, userId: string, avisoId: string): Promise<Mostrado | null> {
@@ -18,6 +19,9 @@ export async function mostradoDelCorreo(admin: SupabaseClient, token: string, us
   if (!sel || sel.user_id !== userId || !sel.enviadaAt) return null;
   const it = ((sel.items ?? []) as ItemSemanal[]).find((i) => i.avisoId === avisoId);
   if (!it || !it.veredicto) return null;
+  // Un depto que salió con la regla nueva (tanda 6) dice un NIVEL: hasta que el cobro compare nivel con nivel (tanda 7), no se compara
+  // contra el veredicto del motor (diseño §E: «lo que no puede pasar»). Lo sin marca es de la regla vieja y sigue como hoy.
+  if (reglaDeLoGuardado(it) === "activo") return null;
   return { veredicto: it.veredicto, score: typeof it.score === "number" ? it.score : null, at: sel.enviadaAt, fuente: "correo" };
 }
 
@@ -35,7 +39,9 @@ export function mostradoDePantalla(c: CandidatoGuia, combo: { piePct: number; pl
  */
 export async function mostradoDeGuia(admin: SupabaseClient, analysisId: string, avisoId: string, combo: { piePct: number; plazoAnios: number }): Promise<Mostrado | null> {
   const { data } = await admin.from("guias_calculadas").select("resultado, calculada_at").eq("analysis_id", analysisId).maybeSingle();
-  const r = data?.resultado as { disponible?: boolean; combinacion?: { piePct?: number; plazoAnios?: number } | null; items?: Array<{ avisoId: string; veredicto: string | null; score: number | null }> } | undefined;
+  const r = data?.resultado as { disponible?: boolean; regla?: unknown; combinacion?: { piePct?: number; plazoAnios?: number } | null; items?: Array<{ avisoId: string; veredicto: string | null; score: number | null }> } | undefined;
+  // La guía armada con la regla nueva (tanda 6) dice niveles: hasta la tanda 7 no se compara contra el motor (como el correo, arriba).
+  if (reglaDeLoGuardado(r) === "activo") return null;
   if (!data || !r?.disponible || !r.combinacion || r.combinacion.piePct !== combo.piePct || r.combinacion.plazoAnios !== combo.plazoAnios) return null;
   const it = (r.items ?? []).find((i) => i.avisoId === avisoId);
   if (!it?.veredicto) return null;

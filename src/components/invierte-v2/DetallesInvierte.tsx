@@ -17,6 +17,7 @@ import type { Veredicto } from "@/lib/types";
 import { SumarDepto } from "./SumarDepto";
 import "@/components/invierte/invierte.css";
 import "./invierte-v2.css";
+import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
 
 const D = DETALLES_COPY;
 
@@ -51,7 +52,7 @@ export function CabezaDeDetalles({ modo }: { modo: ModoDetalles }) {
         {c.nombre && (
           <div className="iv2-res-fila">
             <span className="iv2-res-nombre">{c.nombre}</span>
-            {c.veredicto && <ChipVeredicto v={c.veredicto as Veredicto} puntaje={c.veredicto === "COMPRAR" ? c.score : null} />}
+            {c.veredicto && <ChipInvierte v={c.veredicto as Veredicto} score={c.score} />}
           </div>
         )}
       </DetallesCabezaCliente>

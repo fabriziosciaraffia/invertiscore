@@ -1707,7 +1707,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       )}
 
       {contactoV2 && (
-        <HojaContacto depto={deptoInvierteDePin(contactoV2)} origen="explorar" sinSesion={sinCuenta} alCerrar={() => setContactoV2(null)} />
+        <HojaContacto depto={reglaMapa ? { ...deptoInvierteDePin(contactoV2), score: null } : deptoInvierteDePin(contactoV2)} origen="explorar" sinSesion={sinCuenta} alCerrar={() => setContactoV2(null)} />
       )}
       {invierte && (
         <HojaInvierte

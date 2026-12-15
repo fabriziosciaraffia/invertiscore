@@ -160,7 +160,8 @@ export async function runTarjetaAnalizadaTier(): Promise<{ hard: number }> {
   try {
     const g = sc("src/components/guia/GuiaBusqueda.tsx");
     if (!/const informePropio = informesAqui\[it\.avisoId\] \?\? null;\s*const resumen = informePropio \? resumenesAqui\[informePropio\] : undefined;/.test(g)) F("3 · la guía no busca el informe propio de la tarjeta");
-    if (!/\{informePropio \? \(\s*resumen && <div className="guia-dos" data-guia="informe-propio"><ChipInformePropio resumen=\{resumen\} noche=\{\{ veredicto: it\.veredicto, score: it\.score \}\} \/><\/div>\s*\) : \(\s*<div className="guia-dos">\s*<div>\s*<div className="guia-k">\{GUIA\.veredicto\}<\/div>/.test(g)) F("3 · la tarjeta analizada de la guía no va al chip del informe, o la noche no queda en la otra rama");
+    // ⚠ ACTA (15-dic-2026, tanda 6 de la regla de Comprar, decisión de Fabrizio) · entre el chip del informe y la noche, la rama de la regla nueva (CeldasRegla, sin puntaje); la noche de siempre sigue en la última rama.
+    if (!/\{informePropio \? \(\s*resumen && <div className="guia-dos" data-guia="informe-propio"><ChipInformePropio resumen=\{resumen\} noche=\{\{ veredicto: it\.veredicto, score: it\.score \}\} \/><\/div>\s*\) : reglaDeLoGuardado\(it\) === "activo" \? \(\s*<CeldasRegla [^\n]*\/>\s*\) : \(\s*<div className="guia-dos">\s*<div>\s*<div className="guia-k">\{GUIA\.veredicto\}<\/div>/.test(g)) F("3 · la tarjeta analizada de la guía no va al chip del informe, o la noche no queda en la otra rama");
     if ((g.match(/className="guia-ver"/g) ?? []).length !== 1) F("3 · la guía dibuja el veredicto de la noche en más de un lugar");
   } catch (e) {
     F(`3 · no se pudo leer la guía: ${(e as Error).message}`);

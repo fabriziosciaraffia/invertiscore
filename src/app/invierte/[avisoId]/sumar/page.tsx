@@ -15,6 +15,7 @@ import { FotoPortada } from "@/components/invierte-v2/TarjetaDepto";
 import { fichasDe } from "@/lib/invierte-v2/ficha-depto-servidor";
 import { pctUno } from "@/lib/explorar/explorar";
 import { etiquetaVeredicto, signoVeredicto } from "@/lib/veredicto-etiqueta";
+import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
 
 // SÚMALO A TUS OPCIONES (entrega 2, 19-nov-2026; lámina 3.3-sumar-otro-depto). Lo que abre «Invierte con Franco» en el mapa
 // cuando la persona ya firmó: se salta el contacto y la firma (su orden cubre todos sus deptos). No hay botón para «solo verlo»:
@@ -65,7 +66,7 @@ export default async function SumarPage({ params, searchParams }: { params: { av
           <div className="iv2-sumar-depto-id">
             <p className="iv2-sumar-depto-t" data-inv2="titulo-depto">{fd?.titulo ?? depto.linea}</p>
             <p className="iv2-depto-s">{depto.linea}</p>
-            <p className="iv2-sumar-depto-precio"><span>UF {fmtUF(precioUF)}</span>{depto.veredicto && <ChipVeredicto v={depto.veredicto as Veredicto} puntaje={depto.veredicto === "COMPRAR" ? depto.score ?? null : null} />}</p>
+            <p className="iv2-sumar-depto-precio"><span>UF {fmtUF(precioUF)}</span>{depto.veredicto && <ChipInvierte v={depto.veredicto as Veredicto} score={depto.score} />}</p>
           </div>
         </div>
         <p className="iv2-sumar-ex" data-inv2={rango === "poco_sobre" ? "poco-sobre" : "fuera-de-rango"}>{rango === "poco_sobre" ? S.pocoSobreLinea(precioUF, topeUF) : S.fueraLinea(precioUF, topeUF, firme)}</p>
@@ -103,7 +104,7 @@ export default async function SumarPage({ params, searchParams }: { params: { av
         <h1 className="iv2-titulo-res" id="iv2-t">{S.titulo}</h1>
         <p className="iv2-chip-linea" data-inv2="sumar-depto">
           <span>{depto.linea}{depto.precioUF ? ` · UF ${fmtUF(depto.precioUF)}` : ""}</span>
-          {depto.veredicto && <ChipVeredicto v={depto.veredicto as Veredicto} puntaje={depto.veredicto === "COMPRAR" ? depto.score ?? null : null} />}
+          {depto.veredicto && <ChipInvierte v={depto.veredicto as Veredicto} score={depto.score} />}
         </p>
       </div>
       {v.estado === "ya" ? (

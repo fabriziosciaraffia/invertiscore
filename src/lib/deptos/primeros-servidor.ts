@@ -147,6 +147,8 @@ export async function primerosDeLaCuenta(admin: SupabaseClient, userId: string, 
     origenId = pp.soloManual ? null : ((await origenDePersona(admin, userId))?.analysisId ?? null);
     const comoItems: ItemSemanal[] = elegidos.map((d) => ({
       avisoId: d.avisoId, comuna: d.comuna, tipologia: d.tipologia, m2: d.m2, precioUF: d.precioUF, veredicto: d.veredicto, score: d.score, flujo: d.flujo,
+      // LA MARCA (tanda 6): los de la noche salen con el veredicto del motor; con ellos sale el correo del día.
+      regla: "motor" as const,
       ...(d.condicion ? { condicion: d.condicion } : {}),
       ...(deLaNoche.length === 0 ? { tramo: "vecina" as const } : {}),
     }));

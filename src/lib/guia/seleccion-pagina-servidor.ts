@@ -13,6 +13,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { estadoSaldo, leerSaldo, type EstadoSaldo } from "@/lib/casa-saldo";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { nivelesPorId } from "@/lib/regla-comprar/nivel-servidor";
+import { itemConNivelDeHoy } from "@/lib/regla-comprar/correos";
 import { ticketDeCuentaDisponible } from "@/lib/lo-que-sigue/ticket-cuenta-servidor";
 import { bloqueDelDestacado, type FilaPaginaSemanal } from "@/lib/guia/semanal";
 import { resumenSeleccion, type ResumenBloque } from "@/lib/guia/seleccion-casa";
@@ -58,6 +61,12 @@ export interface SeleccionPagina {
   corto: BloquePagina | null;
   /** El depto clicado está en el bloque de renta corta: ese va primero. */
   cortoPrimero: boolean;
+}
+
+/** Las filas con el nivel de hoy de cada depto y de su reemplazo (tanda 6). */
+async function conNivelDeHoy<F extends { item: ItemSemanal; reemplazo: ItemSemanal | null }>(admin: SupabaseClient, filas: F[]): Promise<F[]> {
+  const niveles = await nivelesPorId(admin, filas.flatMap((f) => [f.item.avisoId, ...(f.reemplazo ? [f.reemplazo.avisoId] : [])]));
+  return filas.map((f) => ({ ...f, item: itemConNivelDeHoy(f.item, niveles.get(f.item.avisoId)), reemplazo: f.reemplazo && itemConNivelDeHoy(f.reemplazo, niveles.get(f.reemplazo.avisoId)) }));
 }
 
 /** ¿Hay deptos que mostrar? La selección es de quien entró y tiene alguna fila en alguno de sus bloques. */
@@ -153,6 +162,9 @@ export async function cargarSeleccionPagina(admin: SupabaseClient, user: { id: s
     // pop-up «no da» (donde-aviso-servidor.ts). Antes iba el enlace a la publicación (05-nov-2026).
     dondesDeAvisos(admin, noDan.slice(0, 100).map((id) => ({ avisoId: id, comuna: comunaDe(id) }))),
   ]);
+  // CON LA REGLA PARA LA PERSONA (tanda 6, punto 5): la selección de renta larga se muestra con el nivel de hoy de cada depto, sin puntaje
+  // (regla-comprar/correos.ts › itemConNivelDeHoy). La renta corta no tiene nivel: queda como está.
+  const filasLargas = sel.conLargo && (await reglaEncendida(admin, userId).catch(() => false)) ? await conNivelDeHoy(admin, filas) : filas;
   const ingresosCortos: Record<string, number> = {};
   for (const f of filasCortas) for (const it of [f.item, ...(f.reemplazo ? [f.reemplazo] : [])]) if (it.ingresoMensual != null && it.ingresoMensual > 0) ingresosCortos[it.avisoId] = it.ingresoMensual;
   return {
@@ -164,7 +176,7 @@ export async function cargarSeleccionPagina(admin: SupabaseClient, user: { id: s
     ticket,
     cuentaCreadaAt: ticket ? (user.created_at ?? null) : null,
     destacado: a,
-    largo: sel.conLargo ? { origenId: sel.origen_analysis_id, combinacion: sel.combinacion, filas: primero(filas), finanzas, noDan: [], informes: informesLargos, resumenes } : null,
+    largo: sel.conLargo ? { origenId: sel.origen_analysis_id, combinacion: sel.combinacion, filas: primero(filasLargas), finanzas, noDan: [], informes: informesLargos, resumenes } : null,
     corto: sel.corto ? {
       origenId: sel.corto.origenId, combinacion: sel.corto.combinacion, filas: primero(filasCortas),
       finanzas: { tasa: finanzasCorto?.tasa ?? null, uf: cfg.uf, arriendos: ingresosCortos }, noDan, dondes, informes: informesCortos, resumenes,

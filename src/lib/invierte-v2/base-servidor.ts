@@ -25,6 +25,7 @@ import { fichasConInforme } from "./informe-del-depto-servidor";
 import { etapaDe, ordenBase, type Etapa, type OfertaBase } from "./depto-flujo";
 import { ETAPAS_CON_ACUERDO } from "./b4";
 import { leerUbicaciones, numerosDe } from "./depto-servidor";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 const T_DEPTOS = "inv_deptos";
 
@@ -44,7 +45,7 @@ export function lineasDeCambios(cs: FilaCambio[]): Map<string, string[]> {
   for (const c of cs) {
     if (out.has(c.aviso_id) || !PRINCIPALES.includes(c.tipo)) continue;
     const mismoDia = cs.filter((x) => x.aviso_id === c.aviso_id && x.fecha === c.fecha);
-    const orden = [...mismoDia.filter((x) => PRINCIPALES.includes(x.tipo)), ...mismoDia.filter((x) => x.tipo === "veredicto"), ...mismoDia.filter((x) => x.tipo === "al_mes")];
+    const orden = [...mismoDia.filter((x) => PRINCIPALES.includes(x.tipo)), ...mismoDia.filter((x) => x.tipo === "veredicto" || x.tipo === "nivel"), ...mismoDia.filter((x) => x.tipo === "al_mes")];
     out.set(c.aviso_id, orden.map((x) => lineaCambio(x, x.fecha)).filter((x): x is string => !!x));
   }
   return out;
@@ -162,12 +163,12 @@ export type ResultadoSumar =
 export interface VistaSumar { estado: "sin-orden" | "sin-perfil" | "depto" | "ya" | "listo"; datos?: DatosDepto; alcanza?: boolean; perfil?: PerfilInv; orden?: OrdenInv; activos?: { avisoId: string; datos: DatosDepto }[] }
 
 export async function vistaSumar(admin: SupabaseClient, userId: string, avisoId: string): Promise<VistaSumar> {
-  const [orden, perfil] = await Promise.all([ultimaOrdenDe(admin, userId), leerPerfilInv(admin, userId)]);
+  const [orden, perfil, regla] = await Promise.all([ultimaOrdenDe(admin, userId), leerPerfilInv(admin, userId), reglaEncendida(admin, userId).catch(() => false)]);
   if (!orden) return { estado: "sin-orden" };
   if (!perfil) return { estado: "sin-perfil", orden };
   const [{ data: filas }, ent] = await Promise.all([
     admin.from(T_DEPTOS).select("aviso_id, estado, datos").eq("user_id", userId).eq("estado", "elegido"),
-    filaEntrada(admin, avisoId),
+    filaEntrada(admin, avisoId, regla),
   ]);
   if (!ent || (ent.fila.condicion ?? "usado") !== "usado") return { estado: "depto", orden, perfil };
   // La misma regla de entrada del botón (etapa 3, 21-nov-2026): un Comprar o un Ajusta supuestos negociable.

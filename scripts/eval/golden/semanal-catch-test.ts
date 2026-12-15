@@ -274,7 +274,8 @@ export async function runSemanalTier(): Promise<{ hard: number }> {
     // e · sin respaldo (como antes) no cambia nada.
     const e = await elegirSemanal([mk("p1", 9), mk("p2", 8)], evR, async () => "publicado" as const);
     if (e.estado !== "armada" || e.items.length === 0 || e.items[0].c.avisoId !== "p1") F(`10 · sin respaldo, un Comprar confirmado no arma correo (${e.estado}, ${e.items.length})`);
-    if (DESCUENTO_NEGOCIABLE !== 0.1 || !/evaluarConDescuento: \(c\) => evaluarA\(c, 1 - DESCUENTO_NEGOCIABLE\)/.test(srv) || !/vecinas: \(\) => \(vecinas \?\?= leerCandidatos\(comunasVecinas\(propias\)\)\)/.test(srv)) F("10 · el servidor no arma el respaldo con las vecinas y el 10% de descuento");
+    // ⚠ ACTA (15-dic-2026, tanda 6 de la regla de Comprar, decisión de Fabrizio) · con la regla encendida para los mensajes, el tramo «negociar» es el Ajustar con precio objetivo hasta 15 % (conDescuentoRegla); sin ella, el 10 % de siempre. El predicado viejo pedía la llamada sin la rama.
+    if (DESCUENTO_NEGOCIABLE !== 0.1 || !/evaluarConDescuento: \(c\) => \(regla \? conDescuentoRegla\(c\) : evaluarA\(c, 1 - DESCUENTO_NEGOCIABLE\)\)/.test(srv) || !/vecinas: \(\) => \(vecinas \?\?= leerCandidatos\(comunasVecinas\(propias\)\)\)/.test(srv)) F("10 · el servidor no arma el respaldo con las vecinas y el 10% de descuento");
     if (!/const cc = factorPrecio === 1 \? c : \{ \.\.\.c, precioUF: c\.precioUF \* factorPrecio \};/.test(srv)) F("10 · la evaluación con descuento no baja el precio");
     if (!/\.\.\.\(tramo === "vecina" \|\| tramo === "negociar" \? \{ tramo \} : \{\}\)/.test(srv)) F("10 · la selección no guarda de dónde salió cada depto");
     // las vecinas
@@ -292,7 +293,8 @@ export async function runSemanalTier(): Promise<{ hard: number }> {
     if (!hNeg.includes(SEMANAL.vecinas) || hProp.includes(SEMANAL.vecinas)) F("10 · no se dice que se sumaron comunas vecinas (o se dice sin que las haya)");
     const lista = sinComentarios(leer("src/app/semanal/semanal-lista.tsx"));
     // ⚠ ACTA (24-oct-2026, goal «Puerta B, parte 2», mockup 3b-dashboard.html) · las tarjetas son las .sel-* del mockup; la marca va en .sel-estado.
-    if (!/\{it\.tramo === "negociar" && <p className="sel-estado" data-semanal="negociar">\{MARCA_NEGOCIAR\}<\/p>\}/.test(lista)) F("10 · /semanal no marca el Ajustar negociable");
+    // ⚠ ACTA (15-dic-2026, tanda 6 de la regla de Comprar, decisión de Fabrizio) · un depto marcado con la regla nueva dice su «Conviene desde UF X» (CeldasRegla) en vez de la marca de negociar; lo de siempre la sigue mostrando.
+    if (!/\{it\.tramo === "negociar" && reglaDeLoGuardado\(it\) !== "activo" && <p className="sel-estado" data-semanal="negociar">\{MARCA_NEGOCIAR\}<\/p>\}/.test(lista)) F("10 · /semanal no marca el Ajustar negociable");
     for (const t of [SEMANAL.vecinas, MARCA_NEGOCIAR, SEMANAL.intro(3, base.busca, "20", 30, 2)]) if (VOSEO.test(t) || /oportunidad|portafolio|exclusiv/i.test(t)) F(`10 · voseo o palabra vedada: «${t}»`);
   }
 

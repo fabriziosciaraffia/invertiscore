@@ -5,6 +5,9 @@ import { captureApiError } from "@/lib/observabilidad";
 import { capturarServidor, uuidDeterminista } from "@/lib/posthog-servidor";
 import { esPuerta } from "@/lib/atribucion-puerta";
 import { primerosDeLaCuenta } from "@/lib/deptos/primeros-servidor";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { nivelesPorId } from "@/lib/regla-comprar/nivel-servidor";
+import { itemConNivelDeHoy } from "@/lib/regla-comprar/correos";
 import { ticketDeCuentaDisponible } from "@/lib/lo-que-sigue/ticket-cuenta-servidor";
 import { datosMapaCasa } from "@/lib/casa/mapa-casa-servidor";
 import { clasePinDeItem, MAPA_CASA_PC, MAPA_DENTRO_PC } from "@/lib/casa/mapa-casa";
@@ -27,7 +30,10 @@ export async function GET(request: Request) {
   const admin = createServiceClient();
   try {
     // El ticket de la cuenta nueva (21-oct-2026, lib/guia/compra-desde-depto.ts): el precio del pack en el aviso sin saldo.
-    const [r, ticket] = await Promise.all([primerosDeLaCuenta(admin, user.id), ticketDeCuentaDisponible(admin, user)]);
+    const [leidos, ticket, regla] = await Promise.all([primerosDeLaCuenta(admin, user.id), ticketDeCuentaDisponible(admin, user), reglaEncendida(admin, user.id).catch(() => false)]);
+    // CON LA REGLA PARA LA PERSONA (tanda 6, punto 5): cada depto con su nivel de hoy, sin puntaje (lo guardado no cambia).
+    const niveles = regla && leidos.items.length > 0 ? await nivelesPorId(admin, leidos.items.map((i) => i.avisoId)) : null;
+    const r = niveles ? { ...leidos, items: leidos.items.map((i) => itemConNivelDeHoy(i, niveles.get(i.avisoId))) } : leidos;
     const sp = new URL(request.url).searchParams;
     const candidata = sp.get("puerta");
     // «Estás dentro» (24-oct-2026, `mapa=1`): el mapa quieto de la selección, solo los pines rojos numerados. La casa

@@ -639,6 +639,93 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (!/<td key={i} className="f-codigo" data-franco-cmp="codigo">/.test(codigo("src/components/franco/TarjetaComparacion.tsx"))) F("17 · el código de la tabla del chat no va en una celda .f-codigo");
   }
 
+  // ── §18 · LA REGLA EN EL SEMANAL, EL INMEDIATO, LA GUÍA, LA SELECCIÓN DEL INICIO E INVIERTE (tanda 6, 15-dic-2026). Acta: lo que manda
+  //    un mensaje usa la regla SOLO encendida para todos (regla-comprar/correos.ts › reglaEnLosMensajesDe); con el interruptor en
+  //    «prueba» o con el candado, el semanal, el del día y el inmediato salen BYTE A BYTE como hoy, y la vigilancia de Invierte sigue
+  //    comparando veredictos. Las pantallas de la persona (la guía, la selección ya armada, Invierte) usan `reglaEncendida`. Cada depto
+  //    lleva la marca de su regla; lo guardado sin marca es de la regla vieja y el cobro (mostrado) no lo cruza con un nivel.
+  {
+    const { reglaEnLosMensajesDe, veredictoParaElegir, reglaDeLoGuardado, itemConNivelDeHoy, lineaRegla } = await import("../../../src/lib/regla-comprar/correos");
+    const { reglaEnLosMensajes } = await import("../../../src/lib/regla-comprar/nivel-servidor");
+    const { correoSemanal, tarjetaSemanal } = await import("../../../src/lib/email/correo-semanal");
+    const { detectarCambios, vigenteTras, lineaCambio } = await import("../../../src/lib/invierte-v2/cambios");
+    const { puntajeDelChip } = await import("../../../src/components/invierte-v2/PuntajeInvierte");
+    // (a) los mensajes no se prenden en «prueba» ni con el candado
+    if (reglaEnLosMensajesDe("prueba", true) || reglaEnLosMensajesDe("prueba", false) || reglaEnLosMensajesDe("encendida", false) || reglaEnLosMensajesDe("apagada", true)) F("18 · la regla de los mensajes se prende sin estar encendida para todos");
+    if (!reglaEnLosMensajesDe("encendida", true)) F("18 · encendida para todos, los mensajes no usan la regla");
+    // con el candado puesto (ENCENDIDA_PARA_TODOS = false), ni siquiera lee el interruptor
+    let leyo = false;
+    const conCandado = await reglaEnLosMensajes(async () => { leyo = true; return "encendida" as EstadoRegla; });
+    if (!ENCENDIDA_PARA_TODOS && (conCandado || leyo)) F(`18 · con el candado, reglaEnLosMensajes dio ${conCandado} y ${leyo ? "leyó" : "no leyó"} el interruptor`);
+    // (b) los correos de hoy, byte a byte: sin marca y con la marca «motor», el mismo HTML
+    const base = { comuna: "Ñuñoa", tipologia: "2D1B", m2: 52, precioUF: 3980, veredicto: "COMPRAR", score: 79, flujo: -21000, url: "https://refranco.ai/semanal" };
+    const datos = (deptos: unknown[]) => ({ variante: "tarjetas" as const, nombre: "Camila", busca: "2 dormitorios, Ñuñoa", piePct: 20, plazoAnios: 30, deptos: deptos as never, saldo: 1, conRegalo: false, urlBoton: "https://refranco.ai/semanal", urlTres: "https://refranco.ai/checkout", urlBaja: "https://refranco.ai/semanal/baja" });
+    const sinMarca = correoSemanal(datos([base])).html;
+    if (correoSemanal(datos([{ ...base, regla: "motor" }])).html !== sinMarca) F("18 · el semanal con la marca «motor» no es el de hoy");
+    if (tarjetaSemanal({ ...base, regla: "motor" } as never) !== tarjetaSemanal(base as never)) F("18 · la tarjeta del inmediato con la marca «motor» no es la de hoy");
+    if (!/· 79/.test(tarjetaSemanal(base as never)) && !/79</.test(tarjetaSemanal(base as never))) F("18 · la tarjeta de hoy ya no dice su puntaje (la muestra no mide)");
+    // (c) con la regla, la tarjeta del correo: sin puntaje, «Pones al mes» sin rojo y a miles, «Conviene desde» en ciruela
+    const aj = tarjetaSemanal({ ...base, veredicto: "AJUSTA SUPUESTOS", score: 71, flujo: -132400, regla: "activo", nivel: "Ajustar", rebajaPct: 8.2 } as never);
+    const nivelTxt = /data-regla="nivel"[^>]*>([^<]*)</.exec(aj)?.[1] ?? "";
+    if (!nivelTxt || /\d/.test(nivelTxt)) F(`18 · con la regla, la etiqueta del correo es «${nivelTxt}» (sin puntaje)`);
+    if (/\b71\b/.test(aj)) F("18 · con la regla, el puntaje aparece en la tarjeta del correo");
+    const mes = /data-regla="mes"[^>]*>([^<]*)</.exec(aj);
+    if (!mes || mes[1] !== "$132.000") F(`18 · «Pones al mes» del correo es «${mes?.[1]}» (sin signo, a miles)`);
+    const etiquetaMes = /<[^>]*style="([^"]*)"[^>]*data-regla="mes"/.exec(aj)?.[1] ?? /data-regla="mes"[^>]*style="([^"]*)"/.exec(aj)?.[1] ?? "";
+    if (/#C8323C/i.test(etiquetaMes)) F("18 · «Pones al mes» va en rojo en el correo");
+    const cd = /<[^>]*data-regla="conviene-desde"[^>]*>([^<]*)</.exec(aj);
+    if (!cd || cd[1] !== `Conviene desde UF ${Math.round(3980 * (1 - 0.082)).toLocaleString("es-CL")}`) F(`18 · el Ajustar del correo dice «${cd?.[1]}»`);
+    if (!/data-regla="conviene-desde"[^>]*#6E4560|#6E4560[^>]*data-regla="conviene-desde"/i.test(aj)) F("18 · «Conviene desde» del correo no va en ciruela");
+    if (/\bpide\b/i.test(aj)) F("18 · la tarjeta del correo dice «pide»");
+    // (d) el nivel como veredicto para elegir, con el borde de 15 %
+    const casos: Array<[unknown, number | null, string | null]> = [["Comprar", null, "COMPRAR"], ["Ajustar", 15, "AJUSTA SUPUESTOS"], ["Ajustar", 15.01, "BUSCAR OTRA"], ["Ajustar", 0.4, "AJUSTA SUPUESTOS"], ["Ajustar", null, "BUSCAR OTRA"], ["No conviene", 3, "BUSCAR OTRA"], [null, null, null]];
+    for (const [n, r, v] of casos) if (veredictoParaElegir(n, r) !== v) F(`18 · veredictoParaElegir(${n}, ${r}) = ${veredictoParaElegir(n, r)}, debía ${v}`);
+    if (reglaDeLoGuardado({}) !== "motor" || reglaDeLoGuardado(null) !== "motor" || reglaDeLoGuardado({ regla: "activo" }) !== "activo") F("18 · lo guardado sin marca no se lee como regla vieja");
+    // (e) la selección del inicio con el nivel de hoy: sin puntaje; lo que hoy no es Comprar ni Ajustar ≤ 15 % queda como se guardó
+    const it: { avisoId: string; veredicto: string | null; score: number | null; flujo: number; precioUF: number; regla?: "activo" | "motor" } = { avisoId: "x", veredicto: "COMPRAR", score: 80, flujo: -50000, precioUF: 3000 };
+    const hoyC = itemConNivelDeHoy(it, { nivel: "Comprar", rebajaPct: null });
+    if (hoyC.score !== null || hoyC.veredicto !== "COMPRAR" || hoyC.regla !== "activo") F("18 · un Comprar de la selección no queda sin puntaje y marcado");
+    const hoyA = itemConNivelDeHoy(it, { nivel: "Ajustar", rebajaPct: 10 });
+    if (hoyA.veredicto !== "AJUSTA SUPUESTOS" || lineaRegla(hoyA).convieneDesde !== "Conviene desde UF 2.700") F(`18 · un Ajustar de la selección dice «${lineaRegla(hoyA).convieneDesde}»`);
+    if (itemConNivelDeHoy(it, { nivel: "No conviene", rebajaPct: null }) !== it || itemConNivelDeHoy(it, { nivel: "Ajustar", rebajaPct: 22 }) !== it) F("18 · un depto que hoy no conviene cambió en la selección (espera la decisión de Fabrizio)");
+    // (f) la vigilancia de Invierte: sin la regla, el cambio de veredicto como hoy; con la regla, el de nivel, y la primera noche, sin aviso
+    const v0 = { precioUF: 3000, publicado: true, veredicto: "COMPRAR", flujoCLP: 10000, alcanza: true, publicadorId: null };
+    const hoyV = { precioUF: 2900, publicado: true, veredicto: "AJUSTA SUPUESTOS", flujoCLP: 10000, alcanza: true, publicadorId: null };
+    const tipos = (c: { tipo: string }[]) => c.map((x) => x.tipo).sort().join(",");
+    if (tipos(detectarCambios(v0, hoyV)) !== "precio_baja,veredicto") F(`18 · apagada, la vigilancia cambió: ${tipos(detectarCambios(v0, hoyV))}`);
+    if (tipos(detectarCambios(v0, { ...hoyV, nivel: "Ajustar" })) !== "precio_baja") F("18 · la primera noche con la regla, la vigilancia avisa un nivel contra un veredicto");
+    const v1 = vigenteTras(v0, { ...hoyV, nivel: "Comprar" });
+    if (v1.nivel !== "Comprar") F("18 · la vigilancia no guarda el nivel que la persona ya sabe");
+    const conNivel = detectarCambios(v1, { ...hoyV, precioUF: 2800, veredicto: "COMPRAR", nivel: "Ajustar" });
+    if (tipos(conNivel) !== "nivel,precio_baja") F(`18 · con la regla, la vigilancia no avisa el cambio de nivel: ${tipos(conNivel)}`);
+    const ln = conNivel.find((c) => c.tipo === "nivel");
+    if (!ln || !/conviene si negocias/.test(lineaCambio(ln, "2026-12-15") ?? "")) F(`18 · el cambio de nivel se dice «${ln && lineaCambio(ln, "2026-12-15")}»`);
+    if (vigenteTras(v0, hoyV).nivel !== undefined) F("18 · apagada, lo que la persona sabe ganó un nivel");
+    // (g) sin puntaje en los chips de Invierte con la regla
+    if (puntajeDelChip("COMPRAR", 84, true) !== null || puntajeDelChip("COMPRAR", 84, false) !== 84 || puntajeDelChip("AJUSTA SUPUESTOS", 70, false) !== null) F("18 · el chip de Invierte no saca el puntaje con la regla");
+    // (h) el cableado: cada servidor lee lo que dice leer
+    const sem = codigo("src/lib/guia/semanal-servidor.ts");
+    if (!/opts\.regla \?\? \(?await reglaEnLosMensajes\(\)/.test(sem) || /reglaEncendida|reglaDelPedido/.test(sem)) F("18 · el semanal no decide la regla por reglaEnLosMensajes (o la decide por persona)");
+    if (/reglaEncendida|reglaDelPedido/.test(codigo("src/lib/guia/inmediato-servidor.ts"))) F("18 · el inmediato decide la regla por persona");
+    const vig = codigo("src/lib/invierte-v2/vigilancia-servidor.ts");
+    if (!/const conNivel = opts\.regla \?\? \(await reglaEnLosMensajes\(\)\)/.test(vig) || !/\.\.\.\(conNivel \? \{ nivel: e\?\.nivel_activo \?\? null \} : \{\}\)/.test(vig)) F("18 · la vigilancia no lee el nivel solo con la regla de los mensajes");
+    const ns = codigo("src/lib/regla-comprar/nivel-servidor.ts");
+    if (!/if \(!ENCENDIDA_PARA_TODOS\) return false;/.test(ns)) F("18 · reglaEnLosMensajes no corta con el candado antes de leer");
+    const mo = codigo("src/lib/guia/mostrado-servidor.ts");
+    if ((mo.match(/reglaDeLoGuardado\([^)]*\) === "activo"\) return null/g) ?? []).length !== 2) F("18 · el cobro no deja fuera lo marcado con la regla nueva (en el correo y en la guía)");
+    const gs = codigo("src/lib/guia/guia-servidor.ts");
+    if (!/if \(reglaDeLoGuardado\(resultado as \{ regla\?: unknown \}\) !== hoy\) return null;/.test(gs)) F("18 · la guía guardada con otra regla no se rearma");
+    if (!/const g = await guiaPara\(admin, o, cfg, regla\);/.test(gs) || !/respuestaGuia\(o, g, cfg\.uf, regla \? "activo" : "motor"\)/.test(gs)) F("18 · la guía no se arma ni se marca con la regla de su dueño");
+    const lay = codigo("src/app/invierte/layout.tsx");
+    if (!/<PuntajeInvierte sinPuntaje=\{sinPuntaje\}>/.test(lay) || !/reglaEncendida\(createServiceClient\(\), user\.id\)/.test(lay)) F("18 · /invierte no dice a sus chips si va sin puntaje");
+    for (const p of ["ContactoForm", "DetallesInvierte", "ResultadoOpciones", "TarjetaDepto", "VistaDepto"]) if (/puntaje=/.test(codigo(`src/components/invierte-v2/${p}.tsx`))) F(`18 · ${p} dibuja el chip con puntaje sin pasar por ChipInvierte`);
+    if (/puntaje=/.test(codigo("src/app/invierte/[avisoId]/sumar/page.tsx"))) F("18 · sumar dibuja el chip con puntaje sin pasar por ChipInvierte");
+    if (!/!sinPuntaje && d\.datos\.score != null/.test(codigo("src/components/invierte-v2/VistaActualizado.tsx"))) F("18 · el perfil actualizado dice el puntaje con la regla");
+    const pf = codigo("src/lib/invierte-v2/perfil-servidor.ts");
+    if (!/\.\.\.\(regla \? \{ regla: true \} : \{\}\)/.test(pf) || !/\.\.\.\(p\.regla \? \{ p_regla: true \} : \{\}\)/.test(pf)) F("18 · las opciones de Invierte no piden los candidatos y las alternativas con la regla");
+    for (const [f, re] of [["src/lib/guia/seleccion-pagina-servidor.ts", /reglaEncendida\(admin, userId\)[^;]*\? await conNivelDeHoy\(admin, filas\)/], ["src/app/api/deptos/primeros/route.ts", /items: leidos\.items\.map\(\(i\) => itemConNivelDeHoy\(i, niveles\.get\(i\.avisoId\)\)\)/]] as const) if (!re.test(codigo(f))) F(`18 · ${f} no muestra la selección con el nivel de hoy`);
+  }
+
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
   else console.log("  ✓ VERDE — apagada sin fila o con error, «prueba» solo para cuentas de prueba, la landing lee el número de la regla solo encendida para todos, apagado cada caché y cada pedido son los de antes, y con la regla: sin puntaje, el gris por aporte, «Pones al mes» sin signo, el precio objetivo hasta 15 % y sin «pide»");
   return { hard: fallas.length };

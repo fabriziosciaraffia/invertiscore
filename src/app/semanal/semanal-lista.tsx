@@ -62,6 +62,8 @@ import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
 import { destinoBoton } from "@/lib/invierte-v2/destino";
 import { useInscritos } from "@/components/invierte/inscritos";
+import { CeldasRegla } from "@/components/regla-comprar/CeldasRegla";
+import { reglaDeLoGuardado } from "@/lib/regla-comprar/correos";
 
 const HojaInvierte = dynamic(() => import("@/components/invierte/HojaInvierte").then((m) => m.HojaInvierte), { ssr: false, loading: () => null });
 // Invierte con Franco, comprador (18-nov-2026): la hoja de contacto del flujo nuevo, solo con acceso y un usado.
@@ -411,11 +413,12 @@ export function SemanalLista({
         <div className="sel-ojo">{n != null && <PinTarjeta n={n} clase={clasePinDeItem(it)} />}{ojoDe(it)}</div>
         <div className="sel-precio">UF {miles(it.precioUF)}</div>
         {corta && <p className="sel-estado" data-semanal="zona">{MARCA_ZONA}</p>}
-        {it.tramo === "negociar" && <p className="sel-estado" data-semanal="negociar">{MARCA_NEGOCIAR}</p>}
+        {it.tramo === "negociar" && reglaDeLoGuardado(it) !== "activo" && <p className="sel-estado" data-semanal="negociar">{MARCA_NEGOCIAR}</p>}
         {/* El relleno (20-oct-2026): lo vio anoche publicado en el portal, sin ficha leída; «Analizar este» la relee antes de cobrar. */}
         {it.sinConfirmar && <p className="sel-estado" data-semanal="sin-confirmar">{MARCA_SIN_CONFIRMAR}</p>}
         {/* Lo ya visto (19-oct-2026), marcado («Ya lo analizaste» ya es la fila compacta). */}
         {it.visto && it.visto !== "analizado" && <p className="sel-estado" data-semanal="visto">{MARCA_VISTO[it.visto]}</p>}
+        {reglaDeLoGuardado(it) === "activo" ? <CeldasRegla it={it} cls={{ dos: "sel-dos", k: "sel-k", v: "sel-v", mes: "sel-flujo" }} /> : (
         <div className="sel-dos">
           <div>
             <span className="sel-k">{GUIA.veredicto}</span>
@@ -430,6 +433,7 @@ export function SemanalLista({
             )}
           </div>
         </div>
+        )}
         {acciones(it)}
         {error?.avisoId === it.avisoId && <p className="sel-error" role="alert">{error.texto}</p>}
         {!(corta && noDa.has(it.avisoId)) && puedeInvertir({ condicion: it.condicion, veredicto: it.veredicto, negociable: it.tramo === "negociar" }) && (
@@ -505,7 +509,7 @@ export function SemanalLista({
           rutaCompra={comprarSeleccion.href}
           analizando={!!confirmar.analizando}
           // El pop-up recalcula (23-oct-2026, D2): solo en renta larga, con el token de la selección.
-          cambio={corta || !confirmar.it.veredicto ? null : { recalcular: (combo) => recalcularAviso(confirmar.it.avisoId, combo), base: { veredicto: confirmar.it.veredicto, score: confirmar.it.score, flujo: confirmar.it.flujo } }}
+          cambio={corta || !confirmar.it.veredicto ? null : { recalcular: (combo) => recalcularAviso(confirmar.it.avisoId, combo), base: { veredicto: confirmar.it.veredicto, score: reglaDeLoGuardado(confirmar.it) === "activo" ? null : confirmar.it.score, flujo: confirmar.it.flujo } }}
           // Renta corta: el aviso se cierra y la tarjeta mide. Renta larga: queda abierto, cargando, hasta el informe.
           alAnalizar={(eleccion) => { const it = confirmar.it; if (corta) setConfirmar(null); void analizar(it, false, corta ? undefined : eleccion); }}
           alCancelar={() => { if (!confirmar.analizando) setConfirmar(null); }}

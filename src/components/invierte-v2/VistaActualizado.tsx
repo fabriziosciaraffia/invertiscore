@@ -11,7 +11,8 @@ import { etiquetaVeredicto, signoVeredicto } from "@/lib/veredicto-etiqueta";
 
 const A = ACTUALIZADO_COPY;
 
-export function VistaActualizado({ r }: { r: PerfilActualizado }) {
+/** `sinPuntaje` (tanda 6): con la regla nueva para la persona, el veredicto va sin el número, como en los chips del flujo. */
+export function VistaActualizado({ r, sinPuntaje = false }: { r: PerfilActualizado; sinPuntaje?: boolean }) {
   const frase = fraseCambioPerfil(r.cambio.antes, r.cambio.despues);
   const titulo = r.entran.length ? A.masDeptos(r.entran.length) : r.fuera.length ? A.menosDeptos(r.fuera.length) : A.sinNuevos;
   const lista = [...r.entran.map((d) => ({ ...d, entra: true })), ...r.fuera.map((d) => ({ ...d, entra: false }))];
@@ -31,7 +32,7 @@ export function VistaActualizado({ r }: { r: PerfilActualizado }) {
               <li key={d.avisoId} className="iv2-otra" data-inv2={d.entra ? "entra" : "fuera"}>
                 <div className="iv2-depto-id">
                   <p className="iv2-depto-t">{lineaDepto(d.datos)}</p>
-                  <p className="iv2-depto-s">{[d.datos.precioUF ? `UF ${fmtUF(d.datos.precioUF)}` : null, d.datos.veredicto ? `${signoVeredicto(d.datos.veredicto)} ${etiquetaVeredicto(d.datos.veredicto, "frase")}${d.datos.score != null && d.datos.veredicto === "COMPRAR" ? ` · ${d.datos.score}` : ""}` : null].filter(Boolean).join(" · ")}</p>
+                  <p className="iv2-depto-s">{[d.datos.precioUF ? `UF ${fmtUF(d.datos.precioUF)}` : null, d.datos.veredicto ? `${signoVeredicto(d.datos.veredicto)} ${etiquetaVeredicto(d.datos.veredicto, "frase")}${!sinPuntaje && d.datos.score != null && d.datos.veredicto === "COMPRAR" ? ` · ${d.datos.score}` : ""}` : null].filter(Boolean).join(" · ")}</p>
                 </div>
                 <span className={d.entra ? "iv2-estado" : "iv2-estado-gris"}>{d.entra ? A.entra : A.fuera}</span>
               </li>

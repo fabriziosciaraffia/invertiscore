@@ -26,6 +26,7 @@ import { TRES_COPY } from "@/lib/tres-analisis";
 import { cuandoSeVio, DEL_DIA } from "@/lib/guia/del-dia";
 import { REFERIDO_COPY } from "@/lib/referido";
 import { lineaDepto, type CondicionDepto } from "@/lib/guia/linea-depto";
+import { lineaRegla, reglaDeLoGuardado, type MarcaRegla } from "@/lib/regla-comprar/correos";
 import { PUERTA_EXPLORAR, type PuertaExplorarCorreo } from "@/lib/explorar/puerta-correos";
 import { FUENTE_TITULO, FUENTE_UI, LEGAL, LINEA, PAPEL, ROJO, TINTA, TINTA_2, TINTA_3, escaparHtml, wordmarkClaro } from "./plantilla-clara";
 
@@ -75,7 +76,7 @@ export const SEMANAL = {
   baja: "Dejar de recibirlos",
 } as const;
 
-export interface DeptoCorreo {
+export interface DeptoCorreo extends MarcaRegla {
   comuna: string;
   tipologia: string | null;
   m2: number;
@@ -197,8 +198,21 @@ const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 const pct = (n: number) => String(Math.round(n * 10) / 10).replace(".", ",");
 const flujoTexto = (f: number) => `${f < 0 ? "−" : "+"}$${miles(Math.abs(f))}`;
 
+/** CON LA REGLA NUEVA (tanda 6, 15-dic-2026): solo un depto que salió marcado «activo». La etiqueta sin puntaje, «Pones al mes $X» sin signo,
+ *  a miles y en tinta (nunca en rojo) o «Te sobran al mes +$X», y en un Ajustar, «Conviene desde UF X» en ciruela en lugar de la marca
+ *  «Conviene si lo negocias». Lo marcado «motor» o sin marca se dibuja exactamente como antes (tarjeta de abajo). */
+function lineaReglaCorreo(d: DeptoCorreo, color: string): { veredicto: string; objetivo: string } {
+  const l = lineaRegla(d);
+  const mes = l.mes ? `<td valign="middle" style="padding: 0 0 0 14px; font-family: ${FUENTE_UI}; font-size: 15px;"><span style="color: ${TINTA_3};">${escaparHtml(l.mes.etiqueta)}</span> <span style="font-weight: 600; color: ${TINTA};" data-regla="mes">${escaparHtml(l.mes.texto)}</span></td>` : "";
+  return {
+    veredicto: `<td valign="middle" style="font-family: ${FUENTE_UI}; font-size: 15px; font-weight: 700; color: ${color};" data-regla="nivel">${escaparHtml(l.etiqueta)}</td>${mes}`,
+    objetivo: l.convieneDesde ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600; color: ${COLOR_VEREDICTO["AJUSTA SUPUESTOS"]};" data-regla="conviene-desde">${escaparHtml(l.convieneDesde)}</td></tr>` : "",
+  };
+}
+
 function tarjeta(d: DeptoCorreo): string {
   const color = (d.veredicto && COLOR_VEREDICTO[d.veredicto]) || TINTA;
+  const conRegla = reglaDeLoGuardado(d) === "activo" ? lineaReglaCorreo(d, color) : null;
   const v = d.veredicto ? etiquetaVeredicto(d.veredicto, "frase") : "—";
   // La línea del depto, con «· Usado» o «· Nuevo» si el aviso lo dice, del mismo tamaño y color (28-oct-2026, linea-depto.ts).
   const ojo = escaparHtml(lineaDepto(d));
@@ -210,15 +224,15 @@ function tarjeta(d: DeptoCorreo): string {
     <tr><td style="padding: 16px 18px 6px 18px; font-family: ${FUENTE_UI}; font-size: 13px; color: ${TINTA_3};">${ojo}</td></tr>
     <tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 28px; line-height: 1.1; font-weight: 700; color: ${TINTA};"><a href="${d.url}" style="color: ${TINTA}; text-decoration: none;">UF ${miles(d.precioUF)}</a></td></tr>
     ${d.zona ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; font-weight: 600; color: ${TINTA_2};" data-marca="zona">${escaparHtml(MARCA_ZONA)}</td></tr>` : ""}
-    ${d.tramo === "negociar" ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600; color: ${TINTA};">${escaparHtml(SEMANAL.negociar)}</td></tr>` : ""}
+    ${conRegla ? conRegla.objetivo : d.tramo === "negociar" ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600; color: ${TINTA};">${escaparHtml(SEMANAL.negociar)}</td></tr>` : ""}
     ${d.visto ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; font-weight: 600; color: ${TINTA_2};" data-marca="visto">${escaparHtml(MARCA_VISTO[d.visto])}</td></tr>` : ""}
     ${d.sinConfirmar ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; font-weight: 600; color: ${TINTA_2};" data-marca="sin-confirmar">${escaparHtml(MARCA_SIN_CONFIRMAR)}</td></tr>` : ""}
     ${d.vistoAt && !d.sinConfirmar ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; color: ${TINTA_2};" data-marca="visto-publicado">${escaparHtml(SEMANAL.vistoPublicado(cuandoSeVio(d.vistoAt)))}</td></tr>` : ""}
     <tr><td style="padding: 0 18px 14px 18px; font-family: ${FUENTE_UI}; font-size: 15px; line-height: 1.5;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
         <td valign="middle" style="padding: 0 8px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="10" height="10" bgcolor="${color}" style="width: 10px; height: 10px; background: ${color}; border-radius: 3px; font-size: 0; line-height: 0;">&nbsp;</td></tr></table></td>
-        <td valign="middle" style="font-family: ${FUENTE_UI}; font-size: 15px; font-weight: 700; color: ${color};">${escaparHtml(v)}${d.score != null ? ` <span style="font-weight: 500; color: ${TINTA_3};">${d.score}</span>` : ""}</td>
-        ${flujo ? `<td valign="middle" style="padding: 0 0 0 14px; font-family: ${FUENTE_UI}; font-size: 15px;">${flujo}</td>` : ""}
+        ${conRegla ? conRegla.veredicto : `<td valign="middle" style="font-family: ${FUENTE_UI}; font-size: 15px; font-weight: 700; color: ${color};">${escaparHtml(v)}${d.score != null ? ` <span style="font-weight: 500; color: ${TINTA_3};">${d.score}</span>` : ""}</td>
+        ${flujo ? `<td valign="middle" style="padding: 0 0 0 14px; font-family: ${FUENTE_UI}; font-size: 15px;">${flujo}</td>` : ""}`}
       </tr></table>
     </td></tr>
     <tr><td style="padding: 12px 18px 14px 18px; border-top: 1px solid ${LINEA}; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600;"><a href="${d.url}" style="color: ${TINTA}; text-decoration: underline;">${SEMANAL.verDepto}</a></td></tr>
@@ -382,7 +396,7 @@ export function textoBusca(p: { dormitorios: number[]; comunas: string[]; precio
  * Sin regalo, sin tarjetas y sin botón de compra. El primero de la persona se presenta igual que el otro.
  */
 // EL DEL DÍA VACÍO (16-oct-2026): con `delDia`, «Te aviso cuando aparezca uno», con el regalo si lo tiene.
-export interface CasiCorreo {
+export interface CasiCorreo extends MarcaRegla {
   comuna: string;
   tipologia: string | null;
   m2: number;
@@ -425,7 +439,12 @@ export function correoSemanalVacio(d: {
     filas.push(parrafo(escaparHtml(SEMANAL_VACIO.casi(casi.length))));
     for (const c of casi) {
       const ojo = lineaDepto(c);
-      filas.push(`<tr><td style="padding: 0 0 8px 0; font-family: ${FUENTE_UI}; font-size: 14px; line-height: 1.5; color: ${TINTA};" data-casi="1"><b>UF ${miles(c.precioUF)}</b> · ${escaparHtml(ojo)}${c.score != null ? ` · <span style="color: ${TINTA_3};">${escaparHtml(etiquetaVeredicto("AJUSTA SUPUESTOS", "frase"))} ${c.score}</span>` : ""}</td></tr>`);
+      // Con la regla (tanda 6): «Ajustar · Conviene desde UF X», sin puntaje, el precio objetivo en ciruela.
+      const lr = reglaDeLoGuardado(c) === "activo" ? lineaRegla({ veredicto: "AJUSTA SUPUESTOS", flujo: c.flujo, precioUF: c.precioUF, rebajaPct: c.rebajaPct }) : null;
+      const cola = lr
+        ? ` · <span style="color: ${TINTA_3};" data-regla="nivel">${escaparHtml(lr.etiqueta)}</span>${lr.convieneDesde ? ` · <span style="font-weight: 600; color: ${COLOR_VEREDICTO["AJUSTA SUPUESTOS"]};" data-regla="conviene-desde">${escaparHtml(lr.convieneDesde)}</span>` : ""}`
+        : c.score != null ? ` · <span style="color: ${TINTA_3};">${escaparHtml(etiquetaVeredicto("AJUSTA SUPUESTOS", "frase"))} ${c.score}</span>` : "";
+      filas.push(`<tr><td style="padding: 0 0 8px 0; font-family: ${FUENTE_UI}; font-size: 14px; line-height: 1.5; color: ${TINTA};" data-casi="1"><b>UF ${miles(c.precioUF)}</b> · ${escaparHtml(ojo)}${cola}</td></tr>`);
     }
   }
   // Un botón de contorno por salida, uno bajo el otro (en el correo, lado a lado se corta en el teléfono).

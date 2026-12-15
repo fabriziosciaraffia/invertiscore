@@ -28,6 +28,7 @@ import { modoAlternativas } from "@/lib/invierte-v2/puente-perfil";
 import { ALTERNATIVAS_COPY as A, indicadorAlternativa, lineaPrecioDistancia, nivelDelBloque, nivelDelTitulo, subtituloAlternativas, type NivelAlt } from "@/lib/invierte-v2/alternativas";
 import { olvidarMenu } from "@/lib/invierte-v2/menu-cliente";
 import { pctUno } from "@/lib/explorar/explorar";
+import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
 import {
   MAX_ACTIVOS, RESULTADO_COPY as R, comunasEnFrase, estaCerca, fmtCLP, fmtUF, lecturaDeFranco, pieDe, porQueNoAlcanza,
   textoAlMes, textoMetro, textoVsParecidos, type Caso, type Etiqueta, type OpcionDepto,
@@ -63,7 +64,7 @@ export interface PropsResultado {
 const nombreDepto = (o: OpcionDepto) => [o.comuna, o.dormitorios != null ? `${o.dormitorios}D${o.banos ?? 1}B` : null, o.m2 ? `${Math.round(o.m2)} m²` : null].filter(Boolean).join(" · "); // «62 m²» no se parte en dos renglones
 
 function Chip({ o }: { o: OpcionDepto }) {
-  return o.veredicto ? <ChipVeredicto v={o.veredicto as Veredicto} puntaje={o.veredicto === "COMPRAR" ? o.score : null} /> : null;
+  return o.veredicto ? <ChipInvierte v={o.veredicto as Veredicto} score={o.score} /> : null;
 }
 
 export function ResultadoOpciones(p: PropsResultado) {

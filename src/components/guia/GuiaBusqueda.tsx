@@ -46,6 +46,8 @@ import { ChipInformePropio } from "./ChipInformePropio";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import "./guia.css";
+import { CeldasRegla } from "@/components/regla-comprar/CeldasRegla";
+import { reglaDeLoGuardado } from "@/lib/regla-comprar/correos";
 
 type Item = { avisoId: string; comuna: string; tipologia: string | null; m2: number; precioUF: number; distancia: string; veredicto: string | null; score: number | null; flujo: number | null; arriendo?: number | null };
 export type RespuestaGuia = Respuesta;
@@ -264,6 +266,8 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
                   <div className="guia-precio">UF {miles(it.precioUF)}</div>
                   {informePropio ? (
                     resumen && <div className="guia-dos" data-guia="informe-propio"><ChipInformePropio resumen={resumen} noche={{ veredicto: it.veredicto, score: it.score }} /></div>
+                  ) : reglaDeLoGuardado(it) === "activo" ? (
+                    <CeldasRegla it={it as typeof it & { rebajaPct?: number | null }} cls={{ dos: "guia-dos", k: "guia-k", v: "guia-ver", mes: "guia-flujo" }} />
                   ) : (
                   <div className="guia-dos">
                     <div>

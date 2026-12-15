@@ -24,6 +24,9 @@ import { leerLecturas } from "./lectura-franco-servidor";
 import { anotar, esCuentaTest, leerPersona, ultimaOrdenDe, type ContextoPedido } from "./servidor";
 import type { PerfilComparable } from "./base";
 import { modoAlternativas, supuestosDeInvierte } from "./puente-perfil";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import type { NivelActivo } from "@/lib/activo/regla-activo";
+import { veredictoParaElegir } from "@/lib/regla-comprar/correos";
 
 const T_PERFILES = "inv_perfiles";
 const T_DEPTOS = "inv_deptos";
@@ -192,30 +195,35 @@ export function aOpcion(f: FilaCandidato, topeUF: number, esEntrada: boolean, ve
   };
 }
 
-async function candidatos(admin: SupabaseClient, comunas: string[], ufMax: number): Promise<FilaCandidato[]> {
-  const { data, error } = await admin.rpc("deptos_candidatos", { comunas, dorms: TODOS_DORMS, uf_min: 0, uf_max: ufMax, desde: await desde(admin), pie: 20, max_filas: 40, plazo: 30 });
+async function candidatos(admin: SupabaseClient, comunas: string[], ufMax: number, regla = false): Promise<FilaCandidato[]> {
+  // CON LA REGLA PARA LA PERSONA (tanda 6): los que convienen por nivel (`regla` de deptos_candidatos, migración 20261216). Sin la regla, la
+  // misma llamada de siempre, sin el parámetro.
+  const { data, error } = await admin.rpc("deptos_candidatos", { comunas, dorms: TODOS_DORMS, uf_min: 0, uf_max: ufMax, desde: await desde(admin), pie: 20, max_filas: 40, plazo: 30, ...(regla ? { regla: true } : {}) });
   if (error) throw new Error(`opciones: ${error.message}`);
   return ((data ?? []) as FilaCandidato[]).filter((f) => (f.condicion ?? "usado") === "usado");
 }
 
 /** El depto de entrada con los mismos campos (aunque no dé Comprar o no le alcance). */
-export async function filaEntrada(admin: SupabaseClient, avisoId: string): Promise<{ fila: FilaCandidato; veredicto: string | null; negociable: boolean } | null> {
+export async function filaEntrada(admin: SupabaseClient, avisoId: string, regla = false): Promise<{ fila: FilaCandidato; veredicto: string | null; negociable: boolean } | null> {
   const [{ data: sp }, { data: ae }] = await Promise.all([
     admin.from("scraped_properties").select("id, comuna, lat, lng, superficie_m2, dormitorios, banos, condicion").eq("id", avisoId).order("id").limit(1).maybeSingle(),
-    admin.from("avisos_evaluados").select("precio_uf, arriendo, venta, score_20, flujo_20, veredicto_20, negociar_20").eq("aviso_id", avisoId).maybeSingle(),
+    admin.from("avisos_evaluados").select("precio_uf, arriendo, venta, score_20, flujo_20, veredicto_20, negociar_20, nivel_activo, rebaja_comprar_pct").eq("aviso_id", avisoId).maybeSingle(),
   ]);
   if (!sp || !ae?.precio_uf) return null;
+  // CON LA REGLA PARA LA PERSONA (tanda 6): el veredicto es el del nivel (Comprar; Ajustar con precio objetivo hasta 15 %; si no, Buscar
+  // otra), y «negociable» es ese Ajustar. El puntaje queda para ordenar; los chips del flujo no lo muestran (PuntajeInvierte.tsx).
+  const vRegla = regla ? veredictoParaElegir((ae.nivel_activo as NivelActivo | null) ?? null, ae.rebaja_comprar_pct == null ? null : Number(ae.rebaja_comprar_pct)) : null;
   return {
     fila: { id: sp.id as string, comuna: sp.comuna as string, lat: sp.lat as number | null, lng: sp.lng as number | null, superficie_m2: sp.superficie_m2 as number | null, dormitorios: sp.dormitorios as number | null, banos: sp.banos as number | null, condicion: (sp.condicion as string | null) ?? "usado", precio_uf: Number(ae.precio_uf), arriendo: ae.arriendo as FilaCandidato["arriendo"], venta: ae.venta as FilaCandidato["venta"], score_cron: (ae.score_20 as number | null) ?? null, flujo: (ae.flujo_20 as number | null) ?? null },
-    veredicto: (ae.veredicto_20 as string | null) ?? null,
-    negociable: ae.negociar_20 != null,
+    veredicto: regla ? vRegla : (ae.veredicto_20 as string | null) ?? null,
+    negociable: regla ? vRegla === "AJUSTA SUPUESTOS" : ae.negociar_20 != null,
   };
 }
 
 /** El depto más barato que conviene en sus comunas, sin tope: para decir cuánto le falta (caso 2). Por tramos de precio. */
-async function masBarato(admin: SupabaseClient, comunas: string[], desdeUF: number): Promise<number | null> {
+async function masBarato(admin: SupabaseClient, comunas: string[], desdeUF: number, regla = false): Promise<number | null> {
   for (const techo of [desdeUF * 1.3, desdeUF * 1.8, desdeUF * 3, 100000]) {
-    const filas = await candidatos(admin, comunas, Math.max(techo, 1));
+    const filas = await candidatos(admin, comunas, Math.max(techo, 1), regla);
     if (filas.length) return Math.min(...filas.map((f) => Number(f.precio_uf)));
   }
   return null;
@@ -244,9 +252,9 @@ export interface ResultadoOpciones {
 interface FilaDepto { aviso_id: string; estado: string; origen: string; alcanza: boolean | null; datos: Record<string, unknown> | null; created_at: string | null }
 
 /** Las alternativas nuevas de la función `invierte_alternativas` (aplicada por Claude el 19-nov-2026), con el nivel que usó. */
-async function pedirAlternativas(admin: SupabaseClient, p: { aviso: string; modo: Donde; tope: number; excluir: string[]; cuantas: number }): Promise<{ filas: { avisoId: string; distanciaM: number | null }[]; nivel: NivelAlt }> {
+async function pedirAlternativas(admin: SupabaseClient, p: { aviso: string; modo: Donde; tope: number; excluir: string[]; cuantas: number; regla?: boolean }): Promise<{ filas: { avisoId: string; distanciaM: number | null }[]; nivel: NivelAlt }> {
   // «metro» (el «Cerca del metro» del chat) no lo conoce la función: se busca alrededor del depto, como «cerca» (puente-perfil.ts).
-  const { data, error } = await admin.rpc("invierte_alternativas", { p_aviso: p.aviso, p_modo: modoAlternativas(p.modo), p_tope: p.tope, p_comunas: null, p_excluir: p.excluir, p_max: p.cuantas });
+  const { data, error } = await admin.rpc("invierte_alternativas", { p_aviso: p.aviso, p_modo: modoAlternativas(p.modo), p_tope: p.tope, p_comunas: null, p_excluir: p.excluir, p_max: p.cuantas, ...(p.regla ? { p_regla: true } : {}) });
   if (error) throw new Error(`alternativas: ${error.message}`);
   const rows = (data ?? []) as { aviso_id: string | null; distancia_m: number | null; nivel: string }[];
   const nivel = esNivel(rows[0]?.nivel) ? (rows[0].nivel as NivelAlt) : "solo_elegido";
@@ -260,12 +268,13 @@ const esUuid = (x: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
  *  alternativa con alerta grave no se ofrece. Solo lee. */
 export async function parecidosQueAlcanzan(admin: SupabaseClient, userId: string, avisoId: string, topeUF: number): Promise<(OpcionDepto & { distanciaM: number | null })[]> {
   if (!esUuid(avisoId) || !(topeUF > 0)) return [];
+  const regla = await reglaEncendida(admin, userId).catch(() => false);
   const { data: base } = await admin.from(T_DEPTOS).select("aviso_id").eq("user_id", userId).in("estado", ["elegido", "opcion"]);
   const excluir = Array.from(new Set([...(base ?? []).map((f) => f.aviso_id as string), avisoId])).filter(esUuid);
-  const pedidas = await pedirAlternativas(admin, { aviso: avisoId, modo: "cerca", tope: topeUF, excluir, cuantas: MAX_RECOMENDADOS * 2 }).catch(() => ({ filas: [] as { avisoId: string; distanciaM: number | null }[], nivel: "solo_elegido" as NivelAlt }));
+  const pedidas = await pedirAlternativas(admin, { aviso: avisoId, modo: "cerca", tope: topeUF, excluir, cuantas: MAX_RECOMENDADOS * 2, regla }).catch(() => ({ filas: [] as { avisoId: string; distanciaM: number | null }[], nivel: "solo_elegido" as NivelAlt }));
   const lecturas = await leerLecturas(admin, pedidas.filas.map((r) => r.avisoId));
   const filas = pedidas.filas.filter((r) => recomendable(lecturas[r.avisoId])).slice(0, MAX_RECOMENDADOS);
-  const out = await Promise.all(filas.map(async (r) => { const e = await filaEntrada(admin, r.avisoId); return e ? { ...aOpcion(e.fila, topeUF, false, e.veredicto), distanciaM: r.distanciaM } : null; }));
+  const out = await Promise.all(filas.map(async (r) => { const e = await filaEntrada(admin, r.avisoId, regla); return e ? { ...aOpcion(e.fila, topeUF, false, e.veredicto), distanciaM: r.distanciaM } : null; }));
   return out.filter((o): o is OpcionDepto & { distanciaM: number | null } => !!o && o.alcanza && o.veredicto === "COMPRAR");
 }
 
@@ -276,12 +285,12 @@ export async function parecidosQueAlcanzan(admin: SupabaseClient, userId: string
  * alcanza o no está) se descarta y libera su cupo.
  */
 export async function calcularOpciones(admin: SupabaseClient, user: { id: string; email: string | null }): Promise<ResultadoOpciones | null> {
-  const [perfil, persona, orden] = await Promise.all([leerPerfilInv(admin, user.id), leerPersona(admin, user.id), ultimaOrdenDe(admin, user.id)]);
+  const [perfil, persona, orden, regla] = await Promise.all([leerPerfilInv(admin, user.id), leerPersona(admin, user.id), ultimaOrdenDe(admin, user.id), reglaEncendida(admin, user.id).catch(() => false)]);
   if (!perfil || !orden) return null;
   const tope = perfil.topeUF ?? 0;
   const avisoEntrada = persona?.avisoOrigen ?? orden.avisoId;
   const [ent, { data: previosData }] = await Promise.all([
-    avisoEntrada ? filaEntrada(admin, avisoEntrada) : Promise.resolve(null),
+    avisoEntrada ? filaEntrada(admin, avisoEntrada, regla) : Promise.resolve(null),
     admin.from(T_DEPTOS).select("aviso_id, estado, origen, alcanza, datos, created_at").eq("user_id", user.id),
   ]);
   const previos = (previosData ?? []) as FilaDepto[];
@@ -290,7 +299,7 @@ export async function calcularOpciones(admin: SupabaseClient, user: { id: string
 
   // 1 · Las de Franco que ya estaban: las elegidas cuentan siempre; las opciones se revalidan con los datos de hoy.
   const deFrancoPrev = previos.filter((f) => f.origen === "franco" && (f.estado === "opcion" || f.estado === "elegido")).sort((a, b) => String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")));
-  const filasPrev = await Promise.all(deFrancoPrev.map(async (f) => ({ f, e: await filaEntrada(admin, f.aviso_id) })));
+  const filasPrev = await Promise.all(deFrancoPrev.map(async (f) => ({ f, e: await filaEntrada(admin, f.aviso_id, regla) })));
   const lecturasPrev = await leerLecturas(admin, deFrancoPrev.map((f) => f.aviso_id));
   const elegidasFranco = filasPrev.filter((x) => x.f.estado === "elegido");
   const opcionesValidas: typeof filasPrev = [];
@@ -313,11 +322,11 @@ export async function calcularOpciones(admin: SupabaseClient, user: { id: string
   const cuantas = Math.min(cuantasPedir(elegidasFranco.length + opcionesValidas.length), buscarTodas ? MAX_RECOMENDADOS : descartar.length);
   const excluir = Array.from(new Set([...previos.filter((f) => f.estado === "elegido" || f.estado === "opcion").map((f) => f.aviso_id), ...(avisoEntrada ? [avisoEntrada] : [])])).filter(esUuid);
   const pedidas = cuantas > 0 && avisoEntrada && esUuid(avisoEntrada) && tope > 0
-    ? await pedirAlternativas(admin, { aviso: avisoEntrada, modo: perfil.donde, tope, excluir, cuantas: cuantas + MAX_RECOMENDADOS })
+    ? await pedirAlternativas(admin, { aviso: avisoEntrada, modo: perfil.donde, tope, excluir, cuantas: cuantas + MAX_RECOMENDADOS, regla })
     : { filas: [], nivel: "solo_elegido" as NivelAlt };
   // Se piden de más por si alguna ya tiene alerta grave: esas no se recomiendan, y se toman las siguientes hasta el cupo.
   const lecturasNuevas = await leerLecturas(admin, pedidas.filas.map((r) => r.avisoId));
-  const nuevasE = (await Promise.all(pedidas.filas.filter((r) => recomendable(lecturasNuevas[r.avisoId])).slice(0, cuantas).map(async (r) => ({ r, e: await filaEntrada(admin, r.avisoId) })))).filter((x) => !!x.e);
+  const nuevasE = (await Promise.all(pedidas.filas.filter((r) => recomendable(lecturasNuevas[r.avisoId])).slice(0, cuantas).map(async (r) => ({ r, e: await filaEntrada(admin, r.avisoId, regla) })))).filter((x) => !!x.e);
   // La primera búsqueda se hizo: desde ahora la lista queda fija (hasta que edite el perfil).
   if (buscarTodas && perfil.topeSupuestos?.buscarAlternativas === true) {
     await admin.from(T_PERFILES).update({ tope_supuestos: { ...perfil.topeSupuestos, buscarAlternativas: false } }).eq("user_id", user.id);
@@ -338,7 +347,7 @@ export async function calcularOpciones(admin: SupabaseClient, user: { id: string
   const niveles = Object.fromEntries(deFranco.map((x) => [x.o.avisoId, x.nivel]));
   const etiquetas = Object.fromEntries(etiquetar(opciones));
   const caso = casoDe(opciones);
-  const masBaratoUF = caso === "caso2" ? await masBarato(admin, entrada?.comuna ? [entrada.comuna] : perfil.comunas, Math.max(tope, 500)) : null;
+  const masBaratoUF = caso === "caso2" ? await masBarato(admin, entrada?.comuna ? [entrada.comuna] : perfil.comunas, Math.max(tope, 500), regla) : null;
 
   // 4 · Persistir: lo nuevo entra como opción de Franco (con su nivel y su distancia); el de entrada y lo que ya estaba se actualiza.
   const yaEstaban = new Map(previos.map((p) => [p.aviso_id, p]));

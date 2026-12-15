@@ -82,7 +82,8 @@ export async function runCorreoVivoTier(): Promise<{ hard: number }> {
   // ══ §3 · EL CABLEADO ════════════════════════════════════════════════════════
   {
     const srv = codigo("src/lib/guia/semanal-servidor.ts");
-    if (!/confirmar: \(c, ev\) => evaluadorVivoCompartido\(admin, cfg\)\.confirmar\(c, ev, \{ origen: \{ \.\.\.o, tasa \}, combo \}\),/.test(srv)) F("3 · la preparación no confirma con el evaluador compartido y la tasa de la persona");
+    // ⚠ ACTA (15-dic-2026, tanda 6 de la regla de Comprar, decisión de Fabrizio) · con la regla encendida para los mensajes no hay confirmación en vivo (el nivel es de la noche): `confirmar` devuelve la evaluación como viene. Sin la regla, la confirmación de siempre.
+    if (!/confirmar: \(c, ev\) => \(regla \? Promise\.resolve\(ev\) : evaluadorVivoCompartido\(admin, cfg\)\.confirmar\(c, ev, \{ origen: \{ \.\.\.o, tasa \}, combo \}\)\),/.test(srv)) F("3 · la preparación no confirma con el evaluador compartido y la tasa de la persona");
     if (!/const g = await elegirSemanal\(candidatos, evaluar, publicado, respaldo, REGLA_LARGA, visto, prep\.p\.confirmar\);/.test(srv)) F("3 · el armado del semanal (renta larga) no confirma en vivo");
     if (!/elegirInmediato\(prep\.candidatos, fuera, prep\.evaluar, deps\.publicado, prep\.confirmar\)/.test(codigo("src/lib/guia/inmediato-servidor.ts"))) F("3 · el inmediato no confirma en vivo");
     if (!/elegirSemanal\(prep\.p\.candidatos, prep\.p\.evaluar, publicado, prep\.p\.respaldo, REGLA_DEL_DIA, undefined, prep\.p\.confirmar\)/.test(codigo("src/lib/guia/del-dia-servidor.ts"))) F("3 · el correo del día no confirma en vivo");
