@@ -21,6 +21,9 @@ import { reportarFalloQuery } from "@/lib/observabilidad";
 import { precioObjetivoUF, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
 import { avisoVivo, gananciasVivo } from "@/lib/activo/vivo-servidor";
 
+/** Un nivel de la regla leído de la base: solo los tres valores; cualquier otra cosa, null. */
+const nivelDeTexto = (v: unknown): "Comprar" | "Ajustar" | "No conviene" | null => (v === "Comprar" || v === "Ajustar" || v === "No conviene" ? v : null);
+
 /** Lo que manda la pantalla de la comparación a la vista. */
 /** `negociar`: el descuento máximo de la capa «Si negocias» (5 o 10 %; la de entrada es 10). */
 /** `tasa`: la tasa elegida en Filtros (null: la del motor). */
@@ -68,6 +71,13 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   // LA REGLA, TANDA 4 (Franco): qué comunas tienen el freno del SII (sin él, el esperable es el 1 % base) y, si se pidió la tabla, las
   // ganancias en vivo (activo/vivo-servidor.ts), de a los tres a la vez, con EL PIE Y EL PLAZO DE LA VISTA: los mismos que dice la tarjeta
   // de comparación (corrección A2, 14-dic-2026: una sola condición por conversación). Lo del mes es el flujo de la columna.
+  // EL MARGEN (15-dic-2026): el nivel sin margen va en su propia lectura y una falla no corta nada. Hasta que se aplique la migración del
+  // margen (20261217_regla_comprar_margen.sql) la columna no existe: Franco explica el nivel como antes.
+  const sinMargen = new Map<string, string | null>();
+  if (regla) {
+    const { data, error } = await admin.from("avisos_evaluados").select("aviso_id, nivel_sin_margen").in("aviso_id", p.ids);
+    if (!error) for (const r of (data ?? []) as unknown as Array<{ aviso_id: string; nivel_sin_margen: string | null }>) sinMargen.set(String(r.aviso_id), r.nivel_sin_margen ?? null);
+  }
   const frenos = regla ? new Set(((await admin.from("sii_freno_comuna").select("comuna")).data ?? []).map((r: { comuna: string }) => normalComuna(r.comuna))) : null;
   const ganancias: Record<string, NonNullable<NonNullable<DeptoCmpMapa["regla"]>["ganancias"]> | null> = {};
   if (regla && o.ganancias) {
@@ -118,6 +128,7 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
           regla: {
             tirG1: num(e.tir_sin_deuda_g1), gEmpate: num(e.g_empate), gEsperable: num(e.g_pesimista),
             frenoConDato: !!frenos?.has(normalComuna(String(e.comuna ?? ""))), sobre15: nivel === "AJUSTA SUPUESTOS" && objetivo == null,
+            nivelSinMargen: nivelDeTexto(sinMargen.get(id)),
             ...(o.ganancias ? { ganancias: ganancias[id] ?? null } : {}),
           },
         };

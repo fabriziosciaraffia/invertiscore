@@ -78,6 +78,9 @@ export interface ReglaCmp {
   frenoConDato: boolean;
   /** Un Ajustar cuya rebaja a Comprar pasa del 15 %. */
   sobre15: boolean;
+  /** El nivel con el arriendo estimado, sin el margen de seguridad (`nivel_sin_margen`, 15-dic-2026). null sin la columna o sin dato: Franco
+   *  no dice nada del margen. */
+  nivelSinMargen?: "Comprar" | "Ajustar" | "No conviene" | null;
   /** La tabla «Si el depto sube de valor», en vivo (activo/vivo-servidor.ts), solo cuando se pide. */
   /** Con el pie y el plazo de la vista (los de la tarjeta de comparación); lo del mes es el `flujo` de la columna. */
   ganancias?: { depto: TresTir; plata: TresTir } | null;

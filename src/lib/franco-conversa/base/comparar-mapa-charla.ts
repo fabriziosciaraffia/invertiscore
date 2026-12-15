@@ -25,7 +25,7 @@ import { OPC_SEGUIR_GUION, type EstadoConversacion, type Evento } from "./estado
 import { textoDe, type Parte } from "./plantillas";
 import { buscarLugar, normal } from "./zona";
 import { deptoPorPrecio, precioNombrado } from "./depto-por-precio";
-import { cifraMesRegla, milesMes, REGLA_TARJETA_COPY } from "../../regla-comprar/tarjeta";
+import { cifraMesRegla, MARGEN_COPY, milesMes, REGLA_TARJETA_COPY } from "../../regla-comprar/tarjeta";
 
 export const CMP_CHARLA_COPY = {
   /** C: el mapa queda esperando el primer depto. */
@@ -360,17 +360,25 @@ const dosG = (a: number, b: number): [string, string] => {
   return pct(a) === pct(b) && a !== b ? [p2(a), p2(b)] : [pct(a), pct(b)];
 };
 /** El porqué del nivel de un depto con la regla: Comprar por su ganancia con 1 %; Ajustar y No conviene, lo que tendría que subir contra lo
- *  esperable de la comuna. Sin la nota y sin el crédito (la regla no lo mira). */
+ *  esperable de la comuna. Sin la nota y sin el crédito (la regla no lo mira).
+ *  EL MARGEN (15-dic-2026, textos aprobados por Fabrizio): el Ajustar que sin el margen sería Comprar «conviene por poco», con su precio con
+ *  holgura; si además le sobra plata al mes, lo dice primero (es justo el depto por el que la persona pregunta). El Ajustar sin precio
+ *  objetivo que sin el margen convenía dice que con holgura tendría que bajar más de 15 %. Nunca de dónde sale el 10 %. */
 export function porQueRegla(d: DeptoCmpMapa): string {
   const r = d.regla;
   if (!r) return `${El(d)} ${precioDice(d)}.`;
+  if (d.clase === "ajustar" && r.nivelSinMargen === "Comprar" && d.convieneDesdeUF != null) {
+    const holgura = MARGEN_COPY.conHolgura(miles(d.convieneDesdeUF));
+    if (d.flujo != null && d.flujo > 0) return `Con ${el(d)} te sobran $${milesMes(d.flujo)} al mes, pero ${MARGEN_COPY.porPoco} ${holgura}`;
+    return `${El(d)} ${MARGEN_COPY.porPoco} ${holgura}`;
+  }
   if (d.clase === "comprar") return r.tirG1 != null ? `${El(d)} conviene al precio publicado porque deja ganancia aunque el depto suba poco de valor: ${pct(r.tirG1)} al año si sube solo 1 %.` : `${El(d)} conviene al precio publicado. ${CMP_CHARLA_COPY.detalle}`;
   let sube: string;
   if (r.gEmpate == null) sube = REGLA_CHARLA_COPY.ni25;
   else if (r.frenoConDato && r.gEsperable != null) { const [ge, gp] = dosG(r.gEmpate, r.gEsperable); sube = `para convenir, el depto tendría que subir ${ge} al año, y ${REGLA_CHARLA_COPY.esperable(gp)}`; }
   else sube = `para convenir, el depto tendría que subir ${pct(r.gEmpate)} al año; ${REGLA_CHARLA_COPY.sinDatoComuna}`;
   if (d.clase === "ajustar") return `${El(d)} no llega a Comprar: ${sube}.${d.convieneDesdeUF != null ? ` Conviene desde UF ${miles(d.convieneDesdeUF)}.` : ""}`;
-  if (r.sobre15) return `${El(d)} no llega a Comprar: ${sube}. ${REGLA_CHARLA_COPY.sobre15}`;
+  if (r.sobre15) return `${El(d)} no llega a Comprar: ${sube}. ${r.nivelSinMargen === "Comprar" || r.nivelSinMargen === "Ajustar" ? MARGEN_COPY.sobre15 : REGLA_CHARLA_COPY.sobre15}`;
   return `${El(d)} no conviene a ese precio: ${sube}.`;
 }
 /** «¿CUÁL ME CONVIENE?» CON LA REGLA (corrección A1 de la tanda 4, 14-dic-2026): Franco ELIGE, como con la regla apagada; primero cuál y

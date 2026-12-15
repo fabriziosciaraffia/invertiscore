@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { TOPE_NEGOCIAR_PCT } from "@/lib/avisos/negociar-tope";
-import { REBAJA_MAX_OBJETIVO_PCT } from "@/lib/regla-comprar/tarjeta";
+import { MARGEN_COPY, REBAJA_MAX_OBJETIVO_PCT } from "@/lib/regla-comprar/tarjeta";
 
 /** Las tres clases del mapa, en el orden de la base (campo 8 de explorar_mapa_todos). */
 export type ClaseMapa = "comprar" | "ajustar" | "no";
@@ -155,7 +155,8 @@ export function textoComoSeCalcula(tasa: number | null, sinCuenta: boolean, regl
     titulo: "¿Cómo se calcula?",
     intro: `Cada noche Franco revisa los deptos usados en venta en Gran Santiago y calcula si convienen como inversión, con pie de ${PIE_POR_DEFECTO} %, crédito a ${PLAZO_POR_DEFECTO} años y ${t}. ${sinCuenta ? "Con tu cuenta gratis cambias eso en Filtros." : "Cambias eso en Filtros."}`,
     clases: [
-      { clase: "comprar" as const, nombre: "Comprar", texto: "conviene al precio publicado." },
+      // Con la regla, el margen en el arriendo (15-dic-2026, aprobado por Fabrizio): la misma frase que «Qué es convenir».
+      { clase: "comprar" as const, nombre: "Comprar", texto: regla ? MARGEN_COPY.comoSeCalcula : "conviene al precio publicado." },
       { clase: "ajustar" as const, nombre: "Ajustar", texto: `conviene negociando hasta ${tope} % menos. La tarjeta dice desde qué precio.` },
       { clase: "no" as const, nombre: "No conviene", texto: `ni al precio publicado ni con ${tope} % menos.` },
     ],

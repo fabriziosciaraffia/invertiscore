@@ -32,7 +32,7 @@ import { CLAVE_CONVIENEN_MAPA, CLAVE_CONVIENEN_MAPA_REGLA, claveConvienen } from
 import { conRegla, negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche } from "../../../src/lib/explorar/portal-servidor";
 import { nocheExplorar } from "../../../src/lib/explorar/portal-cache";
 import { sinComentarios } from "./lectura-paginada-catch-test";
-import { celdaMesRegla, cifraMesRegla, conPlazo, ETIQUETA_REGLA, REBAJA_MAX_OBJETIVO_PCT, grisPorAporte, precioObjetivoUF, quienGanaRegla, REGLA_TARJETA_COPY, rindeBrutoRegla, TITULAR_SE_PAGA, titularComprar, type DeptoCmpRegla } from "../../../src/lib/regla-comprar/tarjeta";
+import { celdaMesRegla, cifraMesRegla, conPlazo, ETIQUETA_REGLA, REBAJA_MAX_OBJETIVO_PCT, grisPorAporte, precioObjetivoUF, quienGanaRegla, REGLA_TARJETA_COPY, rindeBrutoRegla, TITULAR_SE_PAGA, titularComprar, MARGEN_ARRIENDO_TEXTO_PCT, MARGEN_COPY, type DeptoCmpRegla } from "../../../src/lib/regla-comprar/tarjeta";
 import { GUARDADOS_COPY, guardadoDeFilas, grisGuardado, lineaGuardado, tablaComparacion, type FilasGuardado } from "../../../src/lib/explorar/guardados";
 import { precioRecomendadoUF } from "../../../src/lib/reanalisis";
 import { compactarNegociados, negociadoDeFila, negociadosVisibles, topeDelInforme, topeVisible } from "../../../src/lib/explorar/capa-negociar";
@@ -40,14 +40,15 @@ import { compactar, FILTROS_GLOBALES } from "../../../src/lib/explorar/portal";
 import { cifrasDeLaNoche } from "../../../src/lib/explorar/cifras-noche";
 import { textoComoSeCalcula } from "../../../src/lib/explorar/mapa-todos";
 import { clasesDeLaRegla } from "../../../src/lib/regla-comprar/mapa";
-import { planComparar, preguntaCmp, respuestaComparar, tarjetaCmpMapa } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
+import { planComparar, porQueRegla, preguntaCmp, respuestaComparar, tarjetaCmpMapa } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { decidir, razonCorta, razonTres, razonesEntre } from "../../../src/lib/franco-conversa/base/decidir";
 import { textoDe } from "../../../src/lib/franco-conversa/base/plantillas";
 import { pideAlMes } from "../../../src/lib/franco-conversa/base/voz";
 import { columnaFlujo } from "../../../src/lib/activo/vivo-servidor";
 import { COLUMNA_FLUJO_PLAZO } from "../../../src/lib/explorar/flujo-plazo-servidor";
-import { CASOS_REGLA, R_A, R_B } from "../banco/situaciones/regla-comprar";
+import { CASOS_REGLA, R_A, R_B, R_G, R_H, R_I } from "../banco/situaciones/regla-comprar";
+import * as ReglaActivo from "../../../src/lib/activo/regla-activo";
 import { COL_A, COL_B } from "../banco/situaciones/comparacion";
 import { ctxBanco } from "../banco/universo";
 import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
@@ -378,7 +379,9 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   const hoy = charla([COL_A, COL_B], "muéstrame las ganancias", false);
   if (hoy.plan?.tipo === "pregunta" && hoy.plan.q === "ganancias") F("11 · apagada, «muéstrame las ganancias» arma la tabla de la regla");
   // El texto de «qué es convenir», el de la corrección A3 (14-dic-2026), tal cual.
-  const TEMA_A3 = "Un depto conviene cuando deja ganancia aunque suba poco de valor. La prueba: si sube solo lo esperable en su comuna, tiene que ganar al año más que la tasa del crédito más medio punto. No depende de tu pie ni de tu plazo.";
+  // ⚠ ACTA 15-dic-2026 (el margen en el arriendo, texto aprobado por Fabrizio): suma una frase al final, «Y tiene que seguir conviniendo
+  // aunque el arriendo salga 10 % más bajo.». El resto del texto de la A3 no cambia.
+  const TEMA_A3 = "Un depto conviene cuando deja ganancia aunque suba poco de valor. La prueba: si sube solo lo esperable en su comuna, tiene que ganar al año más que la tasa del crédito más medio punto. No depende de tu pie ni de tu plazo. Y tiene que seguir conviniendo aunque el arriendo salga 10 % más bajo.";
   { const tv = decidir(estadoInicial({ cuenta: true }), { tipo: "dice", texto: "¿Cómo se calcula si un depto conviene?" }, { ...ctxBanco(), regla: true });
     const tema = tv.decision.partes.filter((x) => x.p === "tema_conviene_regla").map((x) => textoDe(x, tv.estado.turno)).join(" ");
     if (tema !== TEMA_A3) F(`11 · «qué es convenir» no es el texto de la corrección A3: «${tema}»`); }
@@ -557,6 +560,34 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const caido = codigo("src/app/explorar/compartido-caido.tsx");
     if (!/regla=\{regla\} \/>/.test(codigo("src/app/explorar/compartido-hoja.tsx").slice(codigo("src/app/explorar/compartido-hoja.tsx").indexOf("<CompartidoCaido"))) || !/regla \? etiquetaRegla\(p\.veredicto\) \?\? veredictoConPuntaje\(p\) : veredictoConPuntaje\(p\)/.test(caido) || !/const m = cifraMesRegla\(p\.flujo\);/.test(caido)) F("15f · los parecidos del enlace caído llevan el puntaje con la regla");
     if (!/<VeredictoDelPin p=\{p\} regla=\{regla\} \/>/.test(codigo("src/app/explorar/compartido-hoja.tsx")) || !/<VeredictosNegociado p=\{p\} regla=\{regla\} \/>/.test(codigo("src/app/explorar/compartido-hoja.tsx"))) F("15f · la hoja del enlace compartido no dibuja la regla");
+  }
+
+  // 16 · EL MARGEN EN EL ARRIENDO (15-dic-2026, textos aprobados por Fabrizio): «conviene por poco» solo cuando el depto es Comprar sin margen
+  //      y Ajustar con él, con su precio con holgura; si le sobra plata, lo dice primero; el que convenía y con el margen pasa del 15 % lo
+  //      dice; sin el nivel sin margen (la columna sin migrar), el texto de antes. La frase de «Qué es convenir» y de «¿Cómo se calcula?»; el
+  //      número de los textos es el del cálculo; el nivel sin margen se lee aparte y una falla no corta. Los casos del banco son RC-13 a RC-15.
+  {
+    if (MARGEN_ARRIENDO_TEXTO_PCT !== 10) F(`16 · los textos dicen un margen de ${MARGEN_ARRIENDO_TEXTO_PCT} %, no 10 %`);
+    const delCalculo = (ReglaActivo as Record<string, unknown>).MARGEN_ARRIENDO_PCT;
+    if (delCalculo !== undefined && delCalculo !== MARGEN_ARRIENDO_TEXTO_PCT) F(`16 · el margen de los textos (${MARGEN_ARRIENDO_TEXTO_PCT}) no es el del cálculo (${String(delCalculo)})`);
+    const porPoco = porQueRegla(R_G), sobra = porQueRegla(R_H), sobre = porQueRegla(R_I);
+    if (porPoco !== "El de Metro Zapadores conviene por poco: si el arriendo sale algo más bajo, deja de convenir. Con holgura, conviene desde UF 7.300.") F(`16 · el «conviene por poco» dice «${porPoco}»`);
+    if (sobra !== "Con el de Metro Manquehue te sobran $170.000 al mes, pero conviene por poco: si el arriendo sale algo más bajo, deja de convenir. Con holgura, conviene desde UF 16.345.") F(`16 · el que le sobra plata dice «${sobra}»`);
+    if (!/Para convenir con holgura tendría que bajar más de 15 %\.$/.test(sobre) || /Ni con 15 %/.test(sobre)) F(`16 · el que con el margen pasa del 15 % dice «${sobre}»`);
+    // sin el nivel sin margen (la columna sin migrar, o un aviso que era Ajustar), el porqué de antes
+    const antes = porQueRegla({ ...R_G, regla: { ...R_G.regla!, nivelSinMargen: null } }), deAjustar = porQueRegla({ ...R_G, regla: { ...R_G.regla!, nivelSinMargen: "Ajustar" } });
+    for (const [t, q] of [[antes, "sin el nivel sin margen"], [deAjustar, "si sin margen ya era Ajustar"]] as const)
+      if (/por poco/.test(t) || !/^El de Metro Zapadores no llega a Comprar: .* Conviene desde UF 7\.300\.$/.test(t)) F(`16 · ${q}, el porqué es «${t}»`);
+    if (/Para convenir con holgura/.test(porQueRegla({ ...R_I, regla: { ...R_I.regla!, nivelSinMargen: null } }))) F("16 · sin el nivel sin margen, el que pasa del 15 % habla de holgura");
+    // ningún texto del margen con «pide», asesoría, ni el origen del 10 % (los avisos publicados contra lo pagado)
+    const textos = [MARGEN_COPY.porPoco, MARGEN_COPY.conHolgura("7.300"), MARGEN_COPY.sobre15, MARGEN_COPY.queEsConvenir, MARGEN_COPY.comoSeCalcula, porPoco, sobra, sobre].join(" ");
+    if (/\bpiden?\b|asesor[ií]a|publicad[oa]s? (y|contra) (lo )?pagad|brecha|estudio|margen/i.test(textos.replace("al precio publicado", ""))) F(`16 · un texto del margen dice de dónde sale o usa una palabra prohibida: «${textos}»`);
+    const como = textoComoSeCalcula(4.1, false, true), comoHoy = textoComoSeCalcula(4.1, false);
+    if (como.clases[0].texto !== "conviene al precio publicado, aunque el arriendo salga 10 % más bajo." || comoHoy.clases[0].texto !== "conviene al precio publicado.") F(`16 · «¿Cómo se calcula?» dice «${como.clases[0].texto}» con la regla y «${comoHoy.clases[0].texto}» sin ella`);
+    // el servidor lee el nivel sin margen aparte, sin cortar si la columna no está
+    const srv = codigo("src/lib/franco-conversa/comparar-mapa-servidor.ts");
+    if (!/const \{ data, error \} = await admin\.from\("avisos_evaluados"\)\.select\("aviso_id, nivel_sin_margen"\)\.in\("aviso_id", p\.ids\);\s*if \(!error\)/.test(srv) || !/nivelSinMargen: nivelDeTexto\(sinMargen\.get\(id\)\),/.test(srv)) F("16 · la comparación no lee el nivel sin margen aparte (o una falla la corta)");
+    if (/"nivel_sin_margen"/.test(/const sel = \[[^\n]*/.exec(srv)?.[0] ?? "")) F("16 · el nivel sin margen va en la lectura principal: sin la migración, la comparación entera fallaría");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

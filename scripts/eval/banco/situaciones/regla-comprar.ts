@@ -28,6 +28,11 @@ export const R_E: DeptoCmpMapa = { avisoId: "eeeeeeee-5555-4555-8555-55555555555
 export const R_F72: DeptoCmpMapa = { ...R_A, score: null, flujo: -60_000 };
 export const R_F86: DeptoCmpMapa = { ...R_A, avisoId: "ffffffff-6666-4666-8666-666666666666", nombre: "Metro Los Leones", score: null, flujo: -140_000 };
 export const NOTAS_F = { [R_F72.avisoId]: 72, [R_F86.avisoId]: 86 } as const;
+/** EL MARGEN EN EL ARRIENDO (15-dic-2026): G y H son Comprar sin el margen y Ajustar con él («conviene por poco»); a H le sobra plata al mes
+ *  (el caso de Las Condes de la FASE 0); I convenía sin el margen y con él tendría que bajar más de 15 %. */
+export const R_G: DeptoCmpMapa = { avisoId: "99999999-7777-4777-8777-777777777777", nombre: "Metro Zapadores", dormitorios: 2, m2: 55, banos: 2, precioUF: 7491, arriendo: 1_150_000, rindePct: 4.4, flujo: -420_000, clase: "ajustar", score: null, convieneDesdeUF: 7300, rebajaPct: 2.5, regla: r({ tirG1: 4.9, gEmpate: 1.1, gEsperable: 1, nivelSinMargen: "Comprar" }) };
+export const R_H: DeptoCmpMapa = { avisoId: "88888888-8888-4888-8888-888888888888", nombre: "Metro Manquehue", dormitorios: 3, m2: 120, banos: 3, precioUF: 16781, arriendo: 3_616_000, rindePct: 6.5, flujo: 169_544, clase: "ajustar", score: null, convieneDesdeUF: 16345, rebajaPct: 2.6, regla: r({ tirG1: 5.2, gEmpate: 1.31, gEsperable: 1, nivelSinMargen: "Comprar" }) };
+export const R_I: DeptoCmpMapa = { avisoId: "77777777-9999-4999-8999-999999999999", nombre: "Metro Rojas Magallanes", dormitorios: 2, m2: 50, banos: 1, precioUF: 2900, arriendo: 470_000, rindePct: 5.0, flujo: -150_000, clase: "no", score: null, regla: r({ tirG1: 3.6, gEmpate: 2.2, sobre15: true, nivelSinMargen: "Ajustar" }) };
 
 export interface CasoRegla { id: string; cols: DeptoCmpMapa[]; texto: string; si: RegExp[]; no: RegExp[]; tabla?: boolean; nota?: string; cond?: { pie: number; plazo: number } }
 const SIN_NOTA = [/\bnota\b/i, /\bpuntaje\b/i, /de 100\b/, /\bpiden?\b/];
@@ -45,4 +50,7 @@ export const CASOS_REGLA: CasoRegla[] = [
   { id: "RC-10", cols: [R_B, R_E], texto: "¿Cuál me conviene?", si: [/^Ninguno de los dos conviene al precio publicado: el de Metro Irarrázaval, solo desde UF 2\.950, y el de Padre Hurtado, solo desde UF 2\.210\.$/], no: [...SIN_NOTA, /Te conviene/], nota: "Ninguno conviene al precio publicado: no elige a la fuerza" },
   { id: "RC-11", cols: [R_C, R_D], texto: "cual me conviene", si: [/^Ninguno de los dos conviene a su precio, ni con 15 % menos\.$/], no: [...SIN_NOTA, /Te conviene/], nota: "Ninguno conviene ni con rebaja" },
   { id: "RC-12", cols: [R_A, R_D], texto: "¿cuál me conviene más?", si: [/^Te conviene el de Metro Ñuble: conviene al precio publicado\. El de Metro Franklin no conviene a ese precio\.$/], no: SIN_NOTA, nota: "Comprar contra No conviene" },
+  { id: "RC-13", cols: [R_A, R_G], texto: "¿por qué no conviene el de Zapadores?", si: [/^El de Metro Zapadores conviene por poco: si el arriendo sale algo más bajo, deja de convenir\. Con holgura, conviene desde UF 7\.300\.$/], no: [...SIN_NOTA, /10 %/, /margen/i, /asesor[ií]a/i], nota: "El margen: conviene por poco, con su precio con holgura" },
+  { id: "RC-14", cols: [R_A, R_H], texto: "¿por qué no conviene el de Manquehue si me sobra plata?", si: [/^Con el de Metro Manquehue te sobran \$170\.000 al mes, pero conviene por poco: si el arriendo sale algo más bajo, deja de convenir\. Con holgura, conviene desde UF 16\.345\.$/], no: [...SIN_NOTA, /10 %/, /margen/i], nota: "El margen: le sobra plata y queda en Ajustar" },
+  { id: "RC-15", cols: [R_A, R_I], texto: "¿por qué no conviene el de Rojas Magallanes?", si: [/tendría que subir 2,2 % al año/, /Para convenir con holgura tendría que bajar más de 15 %\.$/], no: [...SIN_NOTA, /Conviene desde/, /Ni con 15 % menos/], nota: "El margen: convenía sin él y con él pasa del 15 %" },
 ];

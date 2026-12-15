@@ -33,6 +33,18 @@ export const etiquetaRegla = (v: string | null | undefined): string | null => (v
 
 /** El tope de la rebaja con que se muestra el precio objetivo (el mismo del cron: regla-activo.ts › REBAJA_MAX_OBJETIVO, en %). */
 export const REBAJA_MAX_OBJETIVO_PCT = 15;
+/** El margen de seguridad en el arriendo (15-dic-2026, decisión de Fabrizio): un depto es Comprar si sigue conviniendo con el arriendo
+ *  este % más bajo que el estimado. El cálculo vive en activo/regla-activo.ts › MARGEN_ARRIENDO_PCT (rama del margen); este es el número que
+ *  dicen los textos. Cuando las dos ramas se junten, el tier REGLA-COMPRAR exige que sean iguales. */
+export const MARGEN_ARRIENDO_TEXTO_PCT = 10;
+/** Lo que dice Franco cuando el depto conviene sin margen y no con él (textos aprobados el 15-dic-2026). Sin «pide», sin el origen del 10 %. */
+export const MARGEN_COPY = {
+  porPoco: "conviene por poco: si el arriendo sale algo más bajo, deja de convenir.",
+  conHolgura: (uf: string) => `Con holgura, conviene desde UF ${uf}.`,
+  sobre15: "Para convenir con holgura tendría que bajar más de 15 %.",
+  queEsConvenir: `Y tiene que seguir conviniendo aunque el arriendo salga ${MARGEN_ARRIENDO_TEXTO_PCT} % más bajo.`,
+  comoSeCalcula: `conviene al precio publicado, aunque el arriendo salga ${MARGEN_ARRIENDO_TEXTO_PCT} % más bajo.`,
+} as const;
 
 export const REGLA_TARJETA_COPY = {
   publicado: "Publicado",
