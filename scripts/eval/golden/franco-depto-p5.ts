@@ -141,7 +141,12 @@ export async function runFrancoDeptoP5(F: (m: string) => void): Promise<void> {
     const get = sinComentarios(leer("src/app/api/asesoria/conversacion/route.ts"));
     // ⚠ ACTA (08-dic-2026, Franco te lleva y te trae): cada lugar tiene su conversación; la del mapa retoma con la más nueva de la persona
     // (si habló último en un depto, la frase lo dice). La regla —pasadas 6 horas, solo en el mapa— es la misma.
-    if (!/const retomar = lugar\.origen === "mapa" && debeRetomar\(masNueva\?\.actualizadaAt \?\? conv\.actualizadaAt\) \? fraseRetomarMapa\(rm\) : null;/.test(get)) F("17.3 · la carga del mapa no trae la frase de retomar pasadas 6 horas");
+    // ⚠ ACTA (15-dic-2026, aprobación del paso 5, punto 4): el saludo usa el tope de hoy (`topeDeHoy`, la misma cuenta que Mi perfil),
+    // así que la condición se nombra (`toca`) y la frase sale del recuerdo con el tope recalculado (`rmHoy`). La regla no cambia:
+    // pasadas 6 horas, solo en el mapa; sin cuenta, el tope guardado.
+    if (!/const toca = lugar\.origen === "mapa" && debeRetomar\(masNueva\?\.actualizadaAt \?\? conv\.actualizadaAt\);/.test(get)
+      || !/const rmHoy = toca && user && rm\?\.tope \? \{ \.\.\.rm, tope: await topeDeHoy\(admin, user\.id\) \} : rm;/.test(get)
+      || !/const retomar = toca \? fraseRetomarMapa\(rmHoy\) : null;/.test(get)) F("17.3 · la carga del mapa no trae la frase de retomar pasadas 6 horas");
     if (!/if \(!acceso\.habilitada \|\| !acceso\.prueba\) return NextResponse\.json\(\{ error: "no-existe" \}, \{ status: 404 \}\);/.test(get)) F("17.3 · la conversación guardada se entrega fuera de los dispositivos habilitados");
   }
 
