@@ -210,7 +210,7 @@ Además, el chip del pop-up con la regla dice «Comprar / Ajustar / No conviene�
    - El chip se queda visible al cambiar el pie o el plazo; mientras recalcula no dice cifra.
    - **Reporte, sin cambiar:** el botón «Ver este depto» está en producción desde el **17-nov-2026** (3c241db3, a master en 72d2c51c). El botón principal del pop-up es rojo desde que el aviso usa el modal del asistente, el **13-oct-2026** (6a859f42, a master en b951c53b); el rojo del modal es del 27-sep-2026 (ceebbe81). El texto «lo que Franco notó en el depto» **no está en producción**: vino en aaf77c19 (08-dic-2026, «Franco en el depto») y vive en esta rama, en `recorrido-p1` y en `franco-en-el-depto-p1`. En producción el pop-up dice «Los detalles incluyen el enlace a la publicación.»
 
-Guardas: §19 (d) y (g) reescritas con su acta; nuevas (l) Inter, una línea, sin la frase del motor, la caja del Score y el «%» pegado; (m) lo esperable por comuna; (n) los casos de prueba reales. **23 mutaciones, todas en rojo.**
+Guardas: §19 (d) y (g) reescritas con su acta; nuevas (l) Inter, una línea, sin la frase del motor, la caja del Score y el «%» pegado; (m) lo esperable por comuna; (n) los casos de prueba reales. Reescritas con acta además: REGLA-GOLDEN 2 (con No conviene la segunda capa no lleva el Score) y PUERTA-B-MOCKUPS 3 (los derivados pasan por la regla). **25 mutaciones, todas en rojo.**
 
 ## Punto 9 · lo que todavía sale del motor dentro de un informe con la regla (solo lectura)
 

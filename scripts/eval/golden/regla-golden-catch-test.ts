@@ -60,7 +60,10 @@ export async function runReglaGoldenTier(): Promise<{ hard: number }> {
       const p = portadaRegla(regla, { flujo: motor.metrics.flujoNetoMensual, score: Math.round(motor.score), comuna: inp.comuna, codigo: null });
       const chip = { Comprar: "✓ COMPRAR", Ajustar: "− AJUSTAR", "No conviene": "✕ NO CONVIENE" }[visible];
       if (p.chip !== chip || p.nivel !== visible) F(`${s.key} · 2 · la portada dice «${p.chip}» con el nivel ${visible}`);
-      if (p.capa.score !== `${Math.round(motor.score)} de 100`) F(`${s.key} · 2 · la segunda capa no lleva el Franco Score del motor («${p.capa.score}»)`);
+      // ⚠ ACTA (15-dic-2026, revisión de la tanda 7 por Claude en Chrome) · con nivel No conviene la portada no muestra la caja del Franco
+      // Score (queda solo la TIR de tu plata); en Comprar y Ajustar sigue siendo el puntaje del motor. Antes se exigía en los tres niveles.
+      const scoreEsperado = visible === "No conviene" ? null : `${Math.round(motor.score)} de 100`;
+      if (p.capa.score !== scoreEsperado) F(`${s.key} · 2 · la segunda capa dice «${p.capa.score}» con el nivel ${visible}, debía «${scoreEsperado}»`);
       if (p.filas.length !== 3) F(`${s.key} · 2 · la portada no lleva tres filas (${p.filas.length})`);
       if (/#C8323C|signal-red|rojo/i.test(JSON.stringify(p))) F(`${s.key} · 2 · la portada lleva rojo`);
       // 3 · la regla, no la cifra

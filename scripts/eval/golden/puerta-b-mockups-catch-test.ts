@@ -187,7 +187,10 @@ export async function runPuertaBMockupsTier(): Promise<{ hard: number }> {
       // accesible (`aria-label={linea}`), en el mismo lugar del cuerpo.
       if (!orden(av, ['className="av-tarjeta"', 'data-aviso="depto">{resumen.direccion}', 'data-aviso="veredicto" aria-label={linea}>', 'data-aviso="incluye">{incluye.antes}', 'data-aviso="pie"', 'data-aviso="plazo"', 'data-aviso="cambio" data-empeora={da.empeora ? "1" : undefined}', 'data-aviso="combo"', "{c.antes}<b>{c.pie}</b>{c.medio}<b>{c.plazo}</b>", "data-modal-cambiar", 'data-aviso="derivados"', 'data-aviso="guardar" data-modal-guardar']))
         F("3 · el cuerpo del pop-up no es el del mockup (tarjeta gris, pie y plazo con «Cambiar», selectores, el cambio, los derivados, la casilla)");
-      if (!/const derivados = resumen\.derivados\.filter\(\(x\) => x\.label === "Dividendo" \|\| x\.label === "Retorno bruto"\);/.test(av)) F("3 · el pop-up muestra más que el dividendo y el retorno bruto");
+      // ⚠ ACTA (15-dic-2026, revisión de la tanda 7) · con la regla, los dos mismos derivados pasan por POPUP_REGLA.derivado («Rinde al año
+      // (bruto)» y el dividendo a miles): el filtro sigue dejando solo el dividendo y el retorno bruto, y lo único que se agrega es ese
+      // `.map` condicionado a la regla. Antes la línea terminaba en el filtro.
+      if (!/const derivados = resumen\.derivados\.filter\(\(x\) => x\.label === "Dividendo" \|\| x\.label === "Retorno bruto"\)(\.map\(\(x\) => \(regla \? POPUP_REGLA\.derivado\(x\) : x\)\))?;/.test(av)) F("3 · el pop-up muestra más que el dividendo y el retorno bruto");
       const cssW = leer("src/components/formulario-v4/wizard-v4.css");
       if (!/\.av-cambio\[data-empeora="1"\] \{[^}]*var\(--wz-rojo\)/.test(cssW) || /\.av-cambio \{[^}]*wz-rojo/.test(cssW) || /\.av-cambio b \{[^}]*wz-rojo/.test(cssW)) F("3 · la tarjeta del cambio va en rojo aunque no empeore (o no va en rojo cuando empeora)");
       // La ruta de analizar acepta la combinación elegida solo con el token de la selección (las listas del pop-up).
