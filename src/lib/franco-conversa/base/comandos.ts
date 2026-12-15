@@ -111,16 +111,19 @@ export function cartelVista(c: { n: number; etiqueta: string; grises?: string[];
   // «Muéstrame todos» (A6): la forma de volver va también en el cartel, no solo en el chat (revisión visual del 10-dic-2026).
   if (c.todos) return { titulo, texto: "Todos en color, te alcancen o no. Tu perfil sigue guardado.", boton: CARTEL_COPY.soloAlcanzan, lente: true };
   if (!g) return null;
-  if (!c.n) return { titulo, texto: `Con tu perfil llegas hasta ${uf} y ninguno te alcanza. Se ven en gris.`, boton: null };
+  // Con el tope en cero (las deudas no dejan espacio para un dividendo) no se dice «llegas hasta UF 0» (decisión de Fabrizio al aprobar
+  // el paso 5, 15-dic-2026): se dice como Mi perfil, sin cifra.
+  if (!c.n) return { titulo, texto: c.topeUF <= 0 ? CARTEL_COPY.sinCredito : `Con tu perfil llegas hasta ${uf} y ninguno te alcanza. Se ven en gris.`, boton: null };
   const alc = c.n === 1 ? "Te alcanza 1." : `Te alcanzan ${c.n.toLocaleString("es-CL")}.`;
   if (sinGrises) return { titulo, texto: `${alc} Escondí los otros ${g === 1 ? "1" : g.toLocaleString("es-CL")}.`, boton: CARTEL_COPY.verGrises };
   return { titulo, texto: `${alc} ${g === 1 ? "El otro se ve en gris." : `Los otros ${g.toLocaleString("es-CL")} se ven en gris.`}`, boton: CARTEL_COPY.soloAlcanzan };
 }
-export const CARTEL_COPY = { soloAlcanzan: "Solo los que me alcanzan", verGrises: "Ver también los que no me alcanzan" } as const;
+export const CARTEL_COPY = { soloAlcanzan: "Solo los que me alcanzan", verGrises: "Ver también los que no me alcanzan", sinCredito: "Con tu perfil de hoy no te alcanza para un crédito. Se ven en gris.", sinCreditoUno: "Hoy no te alcanza para un crédito." } as const;
 /** LA LÍNEA DE LA TARJETA DE UN GRIS (tanda 6, lámina 17a): por qué no le alcanza, con lo que pide y lo que tiene. */
 export function lineaNoAlcanza(o: { precioUF: number; pideUF: number; pieUF: number | null; topeUF: number }): string {
   const m = (x: number) => Math.round(x).toLocaleString("es-CL");
   if (o.pieUF != null && o.pideUF > o.pieUF) return `Necesitas UF ${m(o.pideUF)} para partir y tú tienes UF ${m(o.pieUF)}.`;
+  if (!(o.topeUF > 0)) return `Cuesta UF ${m(o.precioUF)}. ${CARTEL_COPY.sinCreditoUno}`;
   return `Cuesta UF ${m(o.precioUF)} y con tu perfil llegas hasta UF ${m(o.topeUF)}.`;
 }
 export const NO_ALCANZA_COPY = { fuerte: "Con tu perfil no te alcanza." } as const;

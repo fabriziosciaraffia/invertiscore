@@ -73,7 +73,8 @@ export const PERFIL_PAGINA = {
   // Lo que las láminas no dibujan (propuesta, va en el reporte).
   sinTope: { t: "Todavía no sé hasta cuánto te alcanza", c: "Cuéntale a Franco lo que recibes al mes y cuánto tienes para el pie." },
   // El tope en cero por las deudas (revisión con sesión del 15-dic-2026): no es que falten datos.
-  sinCredito: { t: "Con tus deudas de hoy, el banco no te presta", c: "Lo que pagas al mes en deudas no deja espacio para un dividendo. Revísalo en «Tus deudas y cuotas»." },
+  // Textos de Fabrizio al aprobar el paso 5 (15-dic-2026); el botón negro, en este estado, abre la hoja de deudas.
+  sinCredito: { t: "Con tus deudas de hoy, no te alcanza para un crédito", c: "Lo que pagas al mes en deudas no deja espacio para un dividendo. Revísalo en «Tus deudas y cuotas».", boton: "Revisar mis deudas" },
   sinPie: { t: "Con tu pie de hoy todavía no alcanza para un usado.", c: "Si juntas pie, cuéntaselo a Franco y lo recalculo." },
   contarle: "Contarle a Franco",
   // ── Lámina 16a ──
@@ -93,7 +94,7 @@ export const PERFIL_PAGINA = {
     t: (dormitorios: number, comuna: string) => `Un ${tipologiaCorta(dormitorios)} en ${comuna}`,
     c: (pct: number) => `Rinde ${pct1(pct)} % al año, menos que tu crédito.`,
   },
-  banco: "Lo que te va a pedir el banco",
+  banco: "Lo que vas a necesitar para el banco",
   bancoTexto: (t: TipoRenta) => `${DOCS[t]} No los necesitas todavía: te aviso cuando toque.`,
   actualiza: "Se actualiza cuando cambian los deptos o la tasa.",
   // ── Lámina 16b ──
@@ -137,7 +138,7 @@ export const PERFIL_PAGINA = {
   afinar: {
     k: "Afinar mi perfil (opcional)",
     nota: "Los documentos solo hacen falta cuando inviertes con Franco y toca ir al banco.",
-    efecto: (e: { k: "baja" | "sube" | "igual" | "cero"; topeUF: number }) => (e.k === "cero" ? "Con esto, hoy el banco no te presta" : e.k === "baja" ? `Tu tope baja a ${uf(e.topeUF)}` : e.k === "sube" ? `Tu tope sube a ${uf(e.topeUF)}` : "Tu tope no cambia"),
+    efecto: (e: { k: "baja" | "sube" | "igual" | "cero"; topeUF: number; desdeUF: number }) => (e.k === "cero" ? "Con esto, hoy no te alcanza para un crédito" : e.k === "baja" ? `Tu tope baja de ${uf(e.desdeUF)} a ${uf(e.topeUF)}` : e.k === "sube" ? `Tu tope sube de ${uf(e.desdeUF)} a ${uf(e.topeUF)}` : "Tu tope no cambia"),
     guardar: "Guardar",
     error: "No se pudo guardar. Prueba de nuevo.",
     deudas: {

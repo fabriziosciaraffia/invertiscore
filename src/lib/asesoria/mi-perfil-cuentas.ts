@@ -186,9 +186,10 @@ export function pedidoMiPerfil(x: unknown): PedidoMiPerfil | null {
 // ── AFINAR MI PERFIL (paso 5, lámina 16b, 15-dic-2026) ───────────────────────
 // Tres tarjetas: deudas, complementar renta y edad (la antigüedad laboral quedó fuera: ninguna regla la usa). Decisiones de Fabrizio:
 //   · la línea chica no promete: antes de responder dice qué dato es y para qué sirve; después, el efecto real con su cifra, medido con
-//     la MISMA cuenta que dio el tope de hoy (`topeCon`), con el dato contra sin él: «Tu tope baja a UF X», «sube a UF X» o «no cambia»;
+//     la MISMA cuenta que dio el tope de hoy (`topeCon`), con el dato contra sin él: «Tu tope baja de UF X a UF Y», «sube de UF X a UF Y»
+//     o «no cambia» (el «de dónde» lo pidió Fabrizio al aprobar el paso 5, 15-dic-2026: `desdeUF` es el tope sin el dato);
 //   · la edad es la exacta, y el plazo sale de ella; con solo el rango (perfiles de antes), la que supone la regla y lo dice.
-export type EfectoAfinar = { k: "baja" | "sube" | "igual" | "cero"; topeUF: number };
+export type EfectoAfinar = { k: "baja" | "sube" | "igual" | "cero"; topeUF: number; desdeUF: number };
 export interface Afinar {
   deudas: { valor: number | null; efecto: EfectoAfinar | null };
   renta2: { valor: { rentaCLP: number; tipo: TipoRenta | null } | "solo" | null; efecto: EfectoAfinar | null };
@@ -198,9 +199,9 @@ export interface Afinar {
 /** El efecto de un dato: el tope con él contra el tope sin él (null si alguno no se puede calcular). «cero»: con el dato el banco no presta
  *  y sin él sí (revisión con sesión del 15-dic-2026: con $1.200.000 de deudas la tarjeta volvía a la línea neutra, como si no supiera). */
 export function efectoDe(con: number | null, sin: number | null): EfectoAfinar | null {
-  if (con != null && con <= 0 && sin != null && sin > 0) return { k: "cero", topeUF: 0 };
+  if (con != null && con <= 0 && sin != null && sin > 0) return { k: "cero", topeUF: 0, desdeUF: sin };
   if (con == null || sin == null || !(con > 0) || !(sin > 0)) return null;
-  return { k: con < sin ? "baja" : con > sin ? "sube" : "igual", topeUF: con };
+  return { k: con < sin ? "baja" : con > sin ? "sube" : "igual", topeUF: con, desdeUF: sin };
 }
 const RANGO_A_EDAD: Record<string, number> = { hasta_39: 39, "40_49": 49, "50_54": 54, "55_mas": 59 };
 /** Lo que dicen las tres tarjetas. `pt`: lo que la conversación sabría de la fila (perfilTopeSembrado); `topeCon`: la cuenta del tope de

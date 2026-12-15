@@ -71,6 +71,32 @@ async function banosDeAvisos(admin: SupabaseClient, ids: string[]): Promise<Reco
   return out;
 }
 
+/** LA CUENTA DEL TOPE DE HOY, una sola para Mi perfil y para el saludo del chat (decisión de Fabrizio al aprobar el paso 5,
+ *  15-dic-2026: «La última vez vimos que puedes comprar hasta UF X» usa el tope calculado en el momento, el mismo de la página). */
+function cuentaDelTope(fila: Record<string, unknown>, cfg: { tasa: number; uf: number }, pre: Awaited<ReturnType<typeof leerPreaprobacion>>) {
+  const m = { tasaPct: cfg.tasa, uf: cfg.uf };
+  // Lo mismo que la conversación sabría de esta fila (la misma cifra que el mapa y Franco).
+  const pt = perfilTopeSembrado(fila);
+  // inv_documentos manda sobre lo que dijo en el chat (etapa 1 bis, 02-dic-2026).
+  const aprob = aprobadaVigente(pre.doc, hoyChile());
+  // CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (parte 4b de Franco en el depto, 07-dic-2026): la MISMA cuenta que la base de Invierte.
+  // Con más pie (UF 100 en «Lo que mejora»), la MISMA cuenta que dio el tope de hoy.
+  // Afinar (paso 5): el efecto de cada dato sale de esta MISMA cuenta, con el dato contra sin él.
+  const topeDe = (p: PerfilTope): number | null => (aprob ? topeConAprobada(perfilParaAprobada(p), aprob, m) : topeDeConversacion(p, m));
+  const topeCon = (pieUF: number): number | null => topeDe({ ...pt, pieUF });
+  const topeUF = pt.pieUF == null || pt.pieUF === 0 ? null : topeCon(pt.pieUF);
+  return { m, pt, aprob, topeDe, topeCon, topeUF };
+}
+
+/** El tope de hoy de una cuenta, con la misma cuenta que Mi perfil (null sin fila o sin tope). */
+export async function topeDeHoy(admin: SupabaseClient, userId: string): Promise<number | null> {
+  const { data: f } = await admin.from("inv_perfiles").select("*").eq("user_id", userId).maybeSingle();
+  if (!f) return null;
+  const [cfg, pre] = await Promise.all([leerConfigGuia(admin), leerPreaprobacion(admin, userId)]);
+  const t = cuentaDelTope(f as Record<string, unknown>, cfg, pre).topeUF;
+  return t != null && t > 0 ? t : null;
+}
+
 export async function miPerfilDe(p: { userId: string; dispositivoHash: string | null }): Promise<MiPerfil | null> {
   const acceso = await accesoAsesoriaDe({ dispositivoHash: p.dispositivoHash, userId: p.userId });
   if (!acceso.habilitada) return null;
@@ -78,24 +104,14 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const { data: f } = await admin.from("inv_perfiles").select("*").eq("user_id", p.userId).maybeSingle();
   if (!f) return null;
   const [cfg, universo, pre, rindeMaxTres] = await Promise.all([leerConfigGuia(admin), universoRapido(), leerPreaprobacion(admin, p.userId), leerRindeMaxTres(admin)]);
-  const m = { tasaPct: cfg.tasa, uf: cfg.uf };
   const fila = f as Record<string, unknown>;
-  // Lo mismo que la conversación sabría de esta fila (la misma cifra que el mapa y Franco).
-  const pt = perfilTopeSembrado(fila);
+  const { m, pt, aprob, topeDe, topeCon, topeUF } = cuentaDelTope(fila, cfg, pre);
   const tipoRenta = TIPOS.includes(f.tipo_renta as TipoRenta) ? (f.tipo_renta as TipoRenta) : null;
   const aporte = f.aporte_mensual_clp == null ? null : Number(f.aporte_mensual_clp);
-  // inv_documentos manda sobre lo que dijo en el chat (etapa 1 bis, 02-dic-2026).
-  const aprob = aprobadaVigente(pre.doc, hoyChile());
   const dicho = (["tengo", "tramite", "no"].includes(f.preaprobado as string) ? f.preaprobado : "no") as "tengo" | "tramite" | "no";
   const preaprobado = preaprobadoSegunDocumentos({ aprobada: !!aprob, enRevision: pre.estado === "en_revision" || pre.otra?.estado === "en_revision" }, dicho) as MiPerfil["preaprobado"];
-  // CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (parte 4b de Franco en el depto, 07-dic-2026): la MISMA cuenta que la base de Invierte.
-  // Con más pie (UF 100 en «Lo que mejora»), la MISMA cuenta que dio el tope de hoy.
-  // Afinar (paso 5): el efecto de cada dato sale de esta MISMA cuenta, con el dato contra sin él.
-  const topeDe = (p: PerfilTope): number | null => (aprob ? topeConAprobada(perfilParaAprobada(p), aprob, m) : topeDeConversacion(p, m));
-  const topeCon = (pieUF: number): number | null => topeDe({ ...pt, pieUF });
   const base = { afinar: afinarDe(fila, pt, topeDe), aprobada: !!aprob, aporte, tipoRenta, rentaCLP: pt.rentaCLP != null ? pt.rentaCLP + (pt.renta2CLP ?? 0) : null, pieUF: pt.pieUF ?? null, preaprobado, tasaPct: cfg.tasa, tipoPerfil: tipoPerfilVisible(fila), tres: [], noConviene: [], mejoras: [] } satisfies Partial<MiPerfil>;
   if (pt.pieUF === 0) return { ...base, estado: "sin_pie", tope: null, dentro: null, urlAlcanzan: null };
-  const topeUF = pt.pieUF == null ? null : topeCon(pt.pieUF);
   // sin_credito: el tope da cero por las deudas y sin ellas no (la cuenta de la tarjeta de deudas dice «cero»).
   if (topeUF != null && topeUF <= 0 && base.afinar.deudas.efecto?.k === "cero") return { ...base, estado: "sin_credito", tope: null, dentro: null, urlAlcanzan: null };
   if (topeUF == null || topeUF <= 0) return { ...base, estado: "sin_tope", tope: null, dentro: null, urlAlcanzan: null };

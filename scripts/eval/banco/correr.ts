@@ -560,7 +560,8 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     // La página afina las deudas un rato después de que la conversación sembró la fila.
     const f2 = guardarFila(f1, { comunas: [], donde: null, deudasCLP: 500_000 }, m, ["deudas"], new Date(Date.now() + 60_000));
     const { a, tope } = pagina(f2);
-    if (a.deudas.efecto?.k !== "baja" || !lineas.some((l) => l.includes(`Tu tope baja a UF ${tope?.toLocaleString("es-CL")}`))) falta(`las deudas que bajan el tope no dicen «Tu tope baja a UF X» (${JSON.stringify(a.deudas)})`);
+    // «de dónde» (Fabrizio, 15-dic-2026): el tope sin las deudas es el que Franco decía antes de que se afinaran.
+    if (a.deudas.efecto?.k !== "baja" || !lineas.some((l) => l.includes(`Tu tope baja de UF ${antes.uf?.toLocaleString("es-CL")} a UF ${tope?.toLocaleString("es-CL")}`))) falta(`las deudas que bajan el tope no dicen «Tu tope baja de UF X a UF Y» (${JSON.stringify(a.deudas)}, Franco antes UF ${antes.uf})`);
     if (antes.uf === tope) falta("el caso no ejercita un cambio de tope (Franco ya decía la cifra nueva)");
     // El turno siguiente de Franco, como la ruta: vuelve a sembrar lo afinado y recalcula el tope.
     const e2 = antes.burbujas.length ? turno(e, { tipo: "dice", texto: "ok" }, ctx).estado : e;
@@ -582,7 +583,7 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     if (!p) { falta("la conversación no tiene un perfil que guardar"); return; }
     const f1 = guardarFila(null, p, m);
     const { a, tope } = pagina(f1);
-    if (!lineas.some((l) => l.startsWith("Complementar renta · $1.000.000 con contrato · Tu tope sube a UF"))) falta(`la página no dice la renta que complementa ni que el tope sube (${JSON.stringify(a.renta2)})`);
+    if (!lineas.some((l) => l.startsWith("Complementar renta · $1.000.000 con contrato · Tu tope sube de UF") && l.endsWith(`a UF ${tope?.toLocaleString("es-CL")}`))) falta(`la página no dice la renta que complementa ni que el tope sube (${JSON.stringify(a.renta2)})`);
     if (tope !== e.tope?.uf) falta(`la página dice UF ${tope} y Franco UF ${e.tope?.uf}`);
     // «Compro solo» en la página: borra la segunda renta, y Franco lo sabe en su turno siguiente.
     sembrarDesdeFila(e, f1);
@@ -602,7 +603,7 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     if (!p) { falta("la conversación no tiene un perfil que guardar"); return; }
     const f1 = guardarFila(null, p, m);
     const { a, tope, pt } = pagina(f1);
-    if (a.edad.valor !== 54 || !lineas.some((l) => l.startsWith(`${A.edad.tV(54)} · Tu tope baja a UF ${tope?.toLocaleString("es-CL")}`))) falta(`la página no dice la edad o que el tope baja (${JSON.stringify(a.edad)})`);
+    if (a.edad.valor !== 54 || !lineas.some((l) => l.startsWith(`${A.edad.tV(54)} · Tu tope baja de UF`) && l.endsWith(`a UF ${tope?.toLocaleString("es-CL")}`))) falta(`la página no dice la edad o que el tope baja (${JSON.stringify(a.edad)})`);
     const c = tope != null ? cuentasDelTope(pt, tope, m) : null;
     lineas.push(c ? `${PERFIL_PAGINA.credito} ${PERFIL_PAGINA.creditoV(c.plazoAnios, m.tasaPct)}` : "(sin tope)");
     if (c?.plazoAnios !== 20) falta(`con 54 años el crédito no queda a 20 años (${c?.plazoAnios})`);

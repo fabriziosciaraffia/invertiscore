@@ -365,10 +365,13 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
           )}
         </section>
 
-        {/* El ÚNICO botón negro de la pantalla. Con cero deptos dentro del tope no lleva a una lista vacía: lleva a Franco. */}
-        {m.estado === "con_tope" && m.urlAlcanzan && m.dentro !== 0
-          ? <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>
-          : <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="contarle">{P.contarle}</a>}
+        {/* El ÚNICO botón negro de la pantalla. Con cero deptos dentro del tope no lleva a una lista vacía: lleva a Franco. Sin crédito por
+            las deudas, abre la hoja de deudas (decisión de Fabrizio al aprobar el paso 5, 15-dic-2026). */}
+        {m.estado === "sin_credito"
+          ? <button type="button" className="mp-principal" onClick={() => setHoja("deudas")} data-mi-perfil="revisar-deudas">{P.sinCredito.boton}</button>
+          : m.estado === "con_tope" && m.urlAlcanzan && m.dentro !== 0
+            ? <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>
+            : <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="contarle">{P.contarle}</a>}
 
         {t && (
           <div className="mp-razones" data-mi-perfil="razones">

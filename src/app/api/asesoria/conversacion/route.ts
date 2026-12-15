@@ -5,6 +5,7 @@ import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { leerConversacion, leerHilo, leerUltimaDeQuien, lugarDeClave, MAPA } from "@/lib/franco-conversa/memoria/memoria-servidor";
 import { debeRetomar, fraseRetomarMapa } from "@/lib/franco-conversa/memoria/recuerdo";
+import { topeDeHoy } from "@/lib/asesoria/mi-perfil-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // GET /api/asesoria/conversacion?en=mapa|<clave del depto> (F · Franco recuerda entre visitas, 08-dic-2026). La conversación guardada de
@@ -36,6 +37,10 @@ export async function GET(request: Request) {
   if (hilo && masNueva?.estado) hilo.estado = masNueva.estado;
   // En el mapa, la frase de retomar sabe si lo último fue en un depto (su conversación es otra).
   const rm = masNueva?.origen === "depto" && masNueva.recuerdo.mapa?.depto ? { ...conv.recuerdo.mapa, depto: masNueva.recuerdo.mapa.depto, enDepto: true } : conv.recuerdo.mapa;
-  const retomar = lugar.origen === "mapa" && debeRetomar(masNueva?.actualizadaAt ?? conv.actualizadaAt) ? fraseRetomarMapa(rm) : null;
+  // El tope del saludo es el de HOY, el mismo de Mi perfil (decisión de Fabrizio al aprobar el paso 5, 15-dic-2026): el guardado en el
+  // recuerdo es el de otro día, con otro mercado («UF 3.760» contra «UF 3.750»). Sin cuenta no hay página con qué discrepar: queda el guardado.
+  const toca = lugar.origen === "mapa" && debeRetomar(masNueva?.actualizadaAt ?? conv.actualizadaAt);
+  const rmHoy = toca && user && rm?.tope ? { ...rm, tope: await topeDeHoy(admin, user.id) } : rm;
+  const retomar = toca ? fraseRetomarMapa(rmHoy) : null;
   return NextResponse.json({ conversacion: hilo, retomar }, { headers: { "Cache-Control": "no-store" } });
 }
