@@ -296,7 +296,8 @@ export default async function DashboardPage({
                 {/* Comparar (30-sep-2026; desde el 16-dic-2026 a la comparación de Mis deptos): con dos deptos comparables. */}
                 {enlaceComparar && (
                   <p className="mt-2 text-right">
-                    <EnlaceCarga href={enlaceComparar} className="text-[14px] font-semibold text-[var(--franco-text)] underline underline-offset-4" data-lqs="comparar-entrada">
+                    {/* El área de toque mide 44 px sin mover el texto (17-dic-2026): un ::before transparente que sale 14 px arriba y abajo. */}
+                    <EnlaceCarga href={enlaceComparar} className="relative text-[14px] font-semibold before:absolute before:inset-x-0 before:-inset-y-[14px] before:content-[''] text-[var(--franco-text)] underline underline-offset-4" data-lqs="comparar-entrada">
                       {COMPARAR.boton}
                     </EnlaceCarga>
                   </p>

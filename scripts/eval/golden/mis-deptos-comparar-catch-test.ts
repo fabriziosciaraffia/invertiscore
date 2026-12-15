@@ -143,6 +143,11 @@ export function runMisDeptosComparar(F: (m: string) => void): void {
   const e = enlaceCompararCasa(mixta);
   if (!e || !e.startsWith("/mis-deptos?comparar=") || filasAComparar(mixta, idsCompararMis(e.split("=")[1])).length !== 2 || e.includes(infId(2))) F("12 · el enlace del inicio no abre dos deptos comparables de una modalidad");
   if (enlaceCompararCasa(filasMisDeptos([inf(1), inf(2, {}, { modalidad: "corta" })], [])) !== null) F("12 · sin dos comparables hay enlace");
+  // El área de toque (17-dic-2026, revisión de Claude en Chrome: el enlace medía 17 px de alto): un ::before transparente que sale 14 px
+  // arriba y abajo da 17 + 28 = 45 px sin mover el texto. El enlace es `relative` (si no, el ::before se ancla en otra caja).
+  const entrada = casa.match(/<EnlaceCarga href=\{enlaceComparar\} className="([^"]*)"[^>]*data-lqs="comparar-entrada">/)?.[1] ?? "";
+  const clases = new Set(entrada.split(/\s+/));
+  if (!entrada || !clases.has("relative") || !clases.has("text-[14px]") || !clases.has("before:absolute") || !clases.has("before:inset-x-0") || !clases.has("before:-inset-y-[14px]") || !clases.has("before:content-['']")) F("12 · el enlace «Comparar» del inicio no tiene su área de toque de 44 px");
 
   // ── 9 · LO QUE SE LEE ──
   const textos = JSON.stringify(COMPARAR_MIS_COPY) + vista;
