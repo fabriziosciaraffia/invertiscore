@@ -875,7 +875,7 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
       if (/Ajustar/i.test(JSON.stringify(p)) || /Busca otro|No lo compres/.test(JSON.stringify(p))) F(`19 · ${n}: nombra «Ajustar», «Busca otro» o «No lo compres»`);
       if (p.cifra !== cifra || p.cifraNota !== nota) F(`19 · ${n}: la cifra grande es «${p.cifra}» / «${p.cifraNota}», debía «${cifra}» / «${nota}»`);
       if (p.filas.length !== 3 || p.filas[2].texto !== "El arriendo no cubre la cuota: pones plata cada mes." || p.filas[2].cifra !== "$78.000") F(`19 · ${n}: lo del mes no es la tercera fila (${JSON.stringify(p.filas)})`);
-      const deArriba = (p.cifra.match(/\d+(,\d+)? %/g) ?? []).concat((p.cifraNota ?? "").match(/\d+(,\d+)? %(?= al año)/g) ?? []);
+      const deArriba: string[] = [...(p.cifra.match(/\d+(,\d+)? %/g) ?? []), ...((p.cifraNota ?? "").match(/\d+(,\d+)? %(?= al año)/g) ?? [])];
       for (const f of p.filas) if (deArriba.some((x) => f.cifra === x || f.texto.includes(x))) F(`19 · ${n}: una fila repite la cifra de arriba («${f.texto}» ${f.cifra})`);
       if (p.capa.score !== null || p.capa.tir == null) F(`19 · ${n}: la portada muestra la caja del Franco Score («${p.capa.score}») o pierde la TIR`);
     }
