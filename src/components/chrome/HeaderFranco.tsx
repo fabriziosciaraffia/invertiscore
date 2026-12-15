@@ -49,6 +49,7 @@ import { marcarPuertaCandidata } from "@/lib/atribucion-puerta";
 import { cuandoLaPaginaEsteQuieta } from "@/lib/pagina-quieta";
 import { consultarMenu, entradaMenu, esEstadoMenu, guardarMenu, leerMenuGuardado, olvidarMenu, type EstadoMenu } from "@/lib/invierte-v2/menu-cliente";
 import { EVENTO_MENU_PERFIL, consultarPerfilInversion, guardarPerfil, leerPerfilGuardado, olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
+import { MIS_DEPTOS_COPY, URL_MIS_DEPTOS } from "@/lib/mis-deptos/mis-deptos";
 import { MI_PERFIL_COPY, URL_MI_PERFIL } from "@/lib/asesoria/mi-perfil";
 import "./header-franco.css";
 
@@ -180,6 +181,25 @@ function usePerfilInversion(email: string | null): boolean {
   return tiene;
 }
 
+/** «Mis deptos» en el menú (15-dic-2026): lo decide el servidor con la misma puerta de la página (/api/mis-deptos/menu). Una consulta
+ *  por correo y por carga de página; sin respuesta, no va. */
+const misDeptosVistos = new Map<string, Promise<boolean>>();
+function useMisDeptos(email: string | null): boolean {
+  const [ve, setVe] = useState(false);
+  useEffect(() => {
+    if (!email) { setVe(false); return; }
+    let vivo = true;
+    let p = misDeptosVistos.get(email);
+    if (!p) {
+      p = fetch("/api/mis-deptos/menu", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d: { ve?: unknown } | null) => d?.ve === true).catch(() => false);
+      misDeptosVistos.set(email, p);
+    }
+    void p.then((x) => { if (vivo) setVe(x); });
+    return () => { vivo = false; };
+  }, [email]);
+  return ve;
+}
+
 function useRutaActual(): string {
   const pathname = usePathname();
   const [ruta, setRuta] = useState<string | null>(null);
@@ -209,6 +229,7 @@ function BotonTema({ className = "" }: { className?: string }) {
 }
 
 function MenuCuenta({ email, entrada = null, perfil = false }: { email: string; entrada?: { texto: string; href: string } | null; perfil?: boolean }) {
+  const misDeptos = useMisDeptos(email);
   const [abierto, setAbierto] = useState(false);
   const [tema, setTemaActual] = useState<Theme>("light");
   const ref = useRef<HTMLDivElement>(null);
@@ -243,6 +264,7 @@ function MenuCuenta({ email, entrada = null, perfil = false }: { email: string; 
           <div className="hf-menu-mail">{email}</div>
           {/* En celular, la entrada de Invierte va primera en el menú (lámina menu-mi-inversion del 19-nov-2026). */}
           {entrada && <EnlaceCarga href={entrada.href} role="menuitem" onClick={() => setAbierto(false)} data-hf="mi-inversion-menu">{entrada.texto}</EnlaceCarga>}
+          {misDeptos && <EnlaceCarga href={URL_MIS_DEPTOS} role="menuitem" onClick={() => setAbierto(false)} data-hf="mis-deptos">{MIS_DEPTOS_COPY.titulo}</EnlaceCarga>}
           {perfil && <EnlaceCarga href={URL_MI_PERFIL} role="menuitem" onClick={() => setAbierto(false)} data-hf="mi-perfil-inversion">{MI_PERFIL_COPY.enMenu}</EnlaceCarga>}
           <EnlaceCarga href="/dashboard" role="menuitem" onClick={() => setAbierto(false)}>Dashboard</EnlaceCarga>
           {/* A 390 «Nuevo análisis» no va en la barra: va acá. Desde 768 está en la barra como enlace. */}
