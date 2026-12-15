@@ -17,6 +17,18 @@
 //     y, si alcanza, bisección de 6 pasos.
 // Las funciones son las de scripts/analisis/motor-nuevos (anexos 6 a 9) llevadas acá sin cambios de cálculo; el control
 // (scripts/analisis/motor-nuevos/40-control-activo.ts) exige que reproduzcan el g de empate del anexo 8 con los mismos insumos.
+//
+// EL MARGEN DE SEGURIDAD EN EL ARRIENDO (15-dic-2026, decisión de Fabrizio; FASE 0 en docs/motor/regla-comprar-margen-fase0.md,
+// acta en docs/motor/regla-comprar-margen.md). Para ser Comprar, el depto tiene que seguir conviniendo con el arriendo
+// MARGEN_ARRIENDO_PCT más bajo que el estimado. Es una exigencia de holgura, no una corrección del arriendo:
+//   · el arriendo × 0,9 entra a TODO lo que decide (variante A): el flujo de la TIR y el valor por ingreso, y con ellos el valor del
+//     medio de esa corrida, el g de empate, el nivel y la rebaja a Comprar;
+//   · las cifras de pantalla (valor del medio, TIR del depto con g 1, 3 y 5 %, «De tu plata») siguen con el arriendo estimado;
+//   · el nivel y el g de empate SIN margen se guardan aparte (nivel_sin_margen, g_empate_sin_margen) para el «conviene por poco»;
+//   · una rebaja objetivo de menos de REBAJA_MIN_AJUSTAR_PCT cuenta como Comprar (decisión de Fabrizio, 15-dic-2026): con el margen,
+//     «Conviene desde UF 7.476» para un depto de UF 7.491 no le dice nada a nadie.
+// Los nuevos no pasan por acá: el cron calcula su nivel, pero el mapa con la regla filtra los usados y los nuevos siguen con su
+// veredicto de la noche.
 // ─────────────────────────────────────────────────────────────────────────────
 import { payloadDeAviso, respuestasDeAviso, type AvisoParaEvaluar, type FilaEvaluacion } from "@/lib/avisos/evaluar-aviso";
 import { contextoDeFila, type CandidatoGuia } from "@/lib/guia/guia-servidor";
@@ -25,7 +37,13 @@ import { GASTOS_COMPRA } from "@/lib/tope/regla";
 import { crecimientoReal } from "@/lib/plusvalia-proyeccion";
 import type { AnalisisInput, YearProjection } from "@/lib/types";
 
-export const VERSION_ACTIVO = "activo-2026-12-02";
+/** La versión del cálculo: al cambiar, la cola toma todos los avisos. «activo-2026-12-15» = con el margen en el arriendo; las 7
+ *  noches de activo_nivel_noche que piden el encendido se cuentan desde la primera noche con esta versión. */
+export const VERSION_ACTIVO = "activo-2026-12-15";
+/** El margen de seguridad en el arriendo, en %: el nivel se decide con el arriendo estimado × (1 − margen). */
+export const MARGEN_ARRIENDO_PCT = 10;
+/** Una rebaja objetivo de menos de esto (en %) cuenta como Comprar: 0,9 es Comprar, 1,0 es Ajustar. */
+export const REBAJA_MIN_AJUSTAR_PCT = 1;
 export const HORIZONTE = 10;
 export const MARGEN_C2 = 0.5;
 export const G_PESIMISTA = 1, G_NORMAL = 3;
@@ -42,7 +60,9 @@ export type Testigo = "precio" | "ingreso" | "radio" | "menor: precio" | "menor:
  *  el nivel, para que el informe recalcule con los mismos insumos (docs/motor/regla-comprar-diseno.md §C y §E). */
 export const COLUMNAS_ACTIVO = ["g_empate", "tir_sin_deuda_g1", "valor_medio_uf", "valor_medio_testigo", "g_pesimista", "g_normal",
   "nivel_activo", "rebaja_comprar_pct", "rebaja_sobre_15", "activo_version", "activo_at",
-  "tir_sin_deuda_g3", "tir_sin_deuda_g5", "tir_pie20_g1", "tir_pie20_g3", "tir_pie20_g5", "activo_tasa", "activo_uf"] as const;
+  "tir_sin_deuda_g3", "tir_sin_deuda_g5", "tir_pie20_g1", "tir_pie20_g3", "tir_pie20_g5", "activo_tasa", "activo_uf",
+  // El margen (15-dic-2026): nivel_activo, g_empate y la rebaja son CON margen; estas tres dicen lo de sin margen y el margen usado.
+  "nivel_sin_margen", "g_empate_sin_margen", "margen_arriendo_pct"] as const;
 /** Pie y plazo de «De tu plata» sin perfil: el financiamiento por defecto del sitio (pie 20 %, 30 años; CLAUDE.md). */
 export const PIE_PLATA = 20, PLAZO_PLATA = 30;
 export type FilaActivo = { [K in (typeof COLUMNAS_ACTIVO)[number]]: unknown };
@@ -142,10 +162,15 @@ export function corridaConPie(x: Insumos, precioUF: number, pie: number, plazo =
 }
 
 export interface ResultadoActivo {
+  /** El g de empate, el nivel y la rebaja: CON el margen en el arriendo (lo que decide). */
   gEmpate: number | null; tirSinDeudaG1: number | null; valorMedioUF: number | null; testigo: Testigo;
   gPes: number; gNormal: number; nivel: NivelActivo; rebajaPct: number | null; rebajaSobre15: boolean | null;
-  /** La TIR del depto (sin crédito) con g 3 y 5 % (la de 1 % es tirSinDeudaG1). */
+  /** La TIR del depto (sin crédito) con g 3 y 5 % (la de 1 % es tirSinDeudaG1). Como el valor del medio: SIN margen (pantalla). */
   tirSinDeudaG3: number | null; tirSinDeudaG5: number | null;
+  /** El nivel y el g de empate con el arriendo estimado, sin margen (15-dic-2026): para el «conviene por poco». */
+  nivelSinMargen: NivelActivo; gEmpateSinMargen: number | null;
+  /** El margen con que se decidió, en %. */
+  margenPct: number;
 }
 
 /** Las tres TIR de «De tu plata» (g 1, 3 y 5 %). */
@@ -153,7 +178,7 @@ export interface TirPlata { g1: number | null; g3: number | null; g5: number | n
 
 const dos = (t: number | null) => (t == null ? null : Math.round(t * 100) / 100);
 
-/** La TIR de la plata propia con un pie y un plazo, sobre el MISMO valor del medio que decidió el nivel, con g 1, 3 y 5 %. */
+/** La TIR de la plata propia con un pie y un plazo, sobre el MISMO valor del medio que muestra la pantalla, con g 1, 3 y 5 %. */
 export function tirPlataPropia(x: Insumos, baseUF: number | null, pie = PIE_PLATA, plazo = PLAZO_PLATA): TirPlata {
   const c = baseUF == null ? null : corridaConPie(x, x.aviso.precioUF, pie, plazo);
   if (!c || baseUF == null) return { g1: null, g3: null, g5: null };
@@ -161,26 +186,40 @@ export function tirPlataPropia(x: Insumos, baseUF: number | null, pie = PIE_PLAT
   return { g1: t(0.01), g3: t(0.03), g5: t(0.05) };
 }
 
-/** El cálculo completo de un aviso. */
-export function calcularActivo(x: Insumos): ResultadoActivo | null {
+/** Los insumos con el arriendo bajado en el margen: lo único que cambia es el arriendo, y con él el flujo y el valor por ingreso. */
+export function conMargen(x: Insumos, margenPct = MARGEN_ARRIENDO_PCT): Insumos {
+  return { ...x, arriendoMensual: Math.round(x.arriendoMensual * (1 - margenPct / 100)) };
+}
+
+/** Una rebaja objetivo de menos de REBAJA_MIN_AJUSTAR_PCT cuenta como Comprar (15-dic-2026): el Ajustar pasa a Comprar sin rebaja. */
+export function conRebajaMinima(nivel: NivelActivo, rebajaPct: number | null, rebajaSobre15: boolean | null):
+  { nivel: NivelActivo; rebajaPct: number | null; rebajaSobre15: boolean | null } {
+  if (nivel === "Ajustar" && rebajaPct != null && rebajaPct < REBAJA_MIN_AJUSTAR_PCT) return { nivel: "Comprar", rebajaPct: null, rebajaSobre15: null };
+  return { nivel, rebajaPct, rebajaSobre15 };
+}
+
+/** El valor del medio de un precio con unos insumos: la corrida sin deuda, el valor por ingreso y la mediana. */
+function evaluarCon(x: Insumos, precioUF: number) {
+  const c = corridaSinDeuda(x, precioUF);
+  if (!c) return null;
+  const ingresoUF = x.capCelda != null ? (c.res.metrics.ingresoMensual * 12) / (x.capCelda / 100) / x.cfg.uf : null;
+  const { base, testigo } = valorBase(precioUF, ingresoUF, x.radioUF);
+  return { c, base, testigo };
+}
+
+/** El g de empate y el nivel de unos insumos y, para un Ajustar, la rebaja a Comprar si es de 15 % o menos. */
+function decidir(x: Insumos, conRebaja: boolean) {
   const umbral = x.cfg.tasa + MARGEN_C2;
   const gPes = G_PESIMISTA + x.frenoPct, gNormal = G_NORMAL + x.frenoPct;
-  const evaluar = (precioUF: number) => {
-    const c = corridaSinDeuda(x, precioUF);
-    if (!c) return null;
-    const ingresoUF = x.capCelda != null ? (c.res.metrics.ingresoMensual * 12) / (x.capCelda / 100) / x.cfg.uf : null;
-    const { base, testigo } = valorBase(precioUF, ingresoUF, x.radioUF);
-    return { c, base, testigo };
-  };
-  const e0 = evaluar(x.aviso.precioUF);
+  const e0 = evaluarCon(x, x.aviso.precioUF);
   if (!e0) return null;
   const tir = (g: number) => (e0.base == null ? null : tirConG(e0.c, x.cfg.uf, x.asOf, g, e0.base, x.aviso.condicion));
   const gEmpate = e0.base == null ? null : gDeEmpate(tir, umbral);
   const nivel = nivelActivo(gEmpate, gPes, gNormal);
   let rebajaPct: number | null = null, rebajaSobre15: boolean | null = null;
-  if (nivel === "Ajustar") {
+  if (conRebaja && nivel === "Ajustar") {
     const tirRebajada = (r: number) => {
-      const e = evaluar(x.aviso.precioUF * (1 - r));
+      const e = evaluarCon(x, x.aviso.precioUF * (1 - r));
       return e && e.base != null ? tirConG(e.c, x.cfg.uf, x.asOf, gPes / 100, e.base, x.aviso.condicion) : null;
     };
     const tMax = tirRebajada(REBAJA_MAX_OBJETIVO);
@@ -192,10 +231,21 @@ export function calcularActivo(x: Insumos): ResultadoActivo | null {
       rebajaSobre15 = false;
     }
   }
+  return { e0, tir, gEmpate, nivel, rebajaPct, rebajaSobre15, gPes, gNormal };
+}
+
+/** El cálculo completo de un aviso: lo que decide, con el margen en el arriendo; lo que se muestra, con el arriendo estimado. */
+export function calcularActivo(x: Insumos): ResultadoActivo | null {
+  const sin = decidir(x, false);
+  if (!sin) return null;
+  const con = decidir(conMargen(x), true);
+  if (!con) return null;
+  const { nivel, rebajaPct, rebajaSobre15 } = conRebajaMinima(con.nivel, con.rebajaPct, con.rebajaSobre15);
   return {
-    gEmpate, tirSinDeudaG1: dos(tir(0.01)), valorMedioUF: e0.base == null ? null : Math.round(e0.base),
-    testigo: e0.testigo, gPes: Math.round(gPes * 100) / 100, gNormal: Math.round(gNormal * 100) / 100, nivel, rebajaPct, rebajaSobre15,
-    tirSinDeudaG3: dos(tir(0.03)), tirSinDeudaG5: dos(tir(0.05)),
+    gEmpate: con.gEmpate, tirSinDeudaG1: dos(sin.tir(0.01)), valorMedioUF: sin.e0.base == null ? null : Math.round(sin.e0.base),
+    testigo: sin.e0.testigo, gPes: Math.round(sin.gPes * 100) / 100, gNormal: Math.round(sin.gNormal * 100) / 100, nivel, rebajaPct, rebajaSobre15,
+    tirSinDeudaG3: dos(sin.tir(0.03)), tirSinDeudaG5: dos(sin.tir(0.05)),
+    nivelSinMargen: sin.nivel, gEmpateSinMargen: sin.gEmpate, margenPct: MARGEN_ARRIENDO_PCT,
   };
 }
 
@@ -210,6 +260,7 @@ export function filaActivo(r: ResultadoActivo, plata: TirPlata, cfg: { uf: numbe
     activo_version: VERSION_ACTIVO, activo_at: ahora.toISOString(),
     tir_sin_deuda_g3: r.tirSinDeudaG3, tir_sin_deuda_g5: r.tirSinDeudaG5, tir_pie20_g1: plata.g1, tir_pie20_g3: plata.g3, tir_pie20_g5: plata.g5,
     ...insumosDe(cfg),
+    nivel_sin_margen: r.nivelSinMargen, g_empate_sin_margen: r.gEmpateSinMargen, margen_arriendo_pct: r.margenPct,
   };
 }
 
@@ -222,6 +273,7 @@ export function filaSinNivel(cfg: { uf: number; tasa: number }, ahora: Date): Fi
     nivel_activo: null, rebaja_comprar_pct: null, rebaja_sobre_15: null, activo_version: VERSION_ACTIVO, activo_at: ahora.toISOString(),
     tir_sin_deuda_g3: null, tir_sin_deuda_g5: null, tir_pie20_g1: null, tir_pie20_g3: null, tir_pie20_g5: null,
     ...insumosDe(cfg),
+    nivel_sin_margen: null, g_empate_sin_margen: null, margen_arriendo_pct: null,
   };
 }
 
