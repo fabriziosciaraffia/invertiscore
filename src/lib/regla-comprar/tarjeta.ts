@@ -41,7 +41,7 @@ export const MARGEN_ARRIENDO_TEXTO_PCT = 10;
 export const MARGEN_COPY = {
   porPoco: "conviene por poco: si el arriendo sale algo más bajo, deja de convenir.",
   conHolgura: (uf: string) => `Con holgura, conviene desde UF ${uf}.`,
-  sobre15: "Para convenir con holgura tendría que bajar más de 15 %.",
+  sobre15: "Para convenir con holgura, el precio tendría que bajar más de 15 %.",
   queEsConvenir: `Y tiene que seguir conviniendo aunque el arriendo salga ${MARGEN_ARRIENDO_TEXTO_PCT} % más bajo.`,
   comoSeCalcula: `conviene al precio publicado, aunque el arriendo salga ${MARGEN_ARRIENDO_TEXTO_PCT} % más bajo.`,
 } as const;

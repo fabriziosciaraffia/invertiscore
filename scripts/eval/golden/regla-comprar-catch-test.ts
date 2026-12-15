@@ -24,6 +24,10 @@
 // Solo:  node --import tsx scripts/eval/golden/regla-comprar-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
+import React, { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { HojaCompartida } from "../../../src/app/explorar/compartido-hoja";
+import { CompartidoCaido } from "../../../src/app/explorar/compartido-caido";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { argRegla, CLAVE_REGLA_COMPRAR, decidirRegla, ENCENDIDA_PARA_TODOS, estadoDeValor, leerEstadoRegla, reglaDelPedido, reglaEncendida, reglaPedidaDe, VIDA_INTERRUPTOR_S, type EstadoRegla } from "../../../src/lib/regla-comprar/interruptor";
@@ -62,6 +66,9 @@ import { avisoSinOferta, SIN_OFERTA } from "../../../src/lib/casa/sin-oferta";
 import { COMPARTIR_COPY, esTopeDelEnlace, textoCompartir, topeDelEnlace, veredictoDelPin } from "../../../src/lib/explorar/compartir";
 
 const RAIZ = join(__dirname, "..", "..", "..");
+// Las piezas de §17 se dibujan en Node: su JSX necesita React global (como cap-rate-neto y chip-veredicto).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+(globalThis as any).React = React;
 const codigo = (p: string) => sinComentarios(readFileSync(join(RAIZ, p), "utf8"));
 
 /** Un admin de mentira: la fila de `config` que se le pida, las cuentas de prueba, y anota cada `rpc` con sus argumentos. */
@@ -381,7 +388,9 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   // El texto de «qué es convenir», el de la corrección A3 (14-dic-2026), tal cual.
   // ⚠ ACTA 15-dic-2026 (el margen en el arriendo, texto aprobado por Fabrizio): suma una frase al final, «Y tiene que seguir conviniendo
   // aunque el arriendo salga 10 % más bajo.». El resto del texto de la A3 no cambia.
-  const TEMA_A3 = "Un depto conviene cuando deja ganancia aunque suba poco de valor. La prueba: si sube solo lo esperable en su comuna, tiene que ganar al año más que la tasa del crédito más medio punto. No depende de tu pie ni de tu plazo. Y tiene que seguir conviniendo aunque el arriendo salga 10 % más bajo.";
+  // ⚠ ACTA 15-dic-2026 (revisión de la tanda 5, orden aprobado por Fabrizio): la frase del margen va DESPUÉS de la prueba y ANTES de
+  // «No depende de tu pie ni de tu plazo.», que cierra.
+  const TEMA_A3 = "Un depto conviene cuando deja ganancia aunque suba poco de valor. La prueba: si sube solo lo esperable en su comuna, tiene que ganar al año más que la tasa del crédito más medio punto. Y tiene que seguir conviniendo aunque el arriendo salga 10 % más bajo. No depende de tu pie ni de tu plazo.";
   { const tv = decidir(estadoInicial({ cuenta: true }), { tipo: "dice", texto: "¿Cómo se calcula si un depto conviene?" }, { ...ctxBanco(), regla: true });
     const tema = tv.decision.partes.filter((x) => x.p === "tema_conviene_regla").map((x) => textoDe(x, tv.estado.turno)).join(" ");
     if (tema !== TEMA_A3) F(`11 · «qué es convenir» no es el texto de la corrección A3: «${tema}»`); }
@@ -573,7 +582,8 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const porPoco = porQueRegla(R_G), sobra = porQueRegla(R_H), sobre = porQueRegla(R_I);
     if (porPoco !== "El de Metro Zapadores conviene por poco: si el arriendo sale algo más bajo, deja de convenir. Con holgura, conviene desde UF 7.300.") F(`16 · el «conviene por poco» dice «${porPoco}»`);
     if (sobra !== "Con el de Metro Manquehue te sobran $170.000 al mes, pero conviene por poco: si el arriendo sale algo más bajo, deja de convenir. Con holgura, conviene desde UF 16.345.") F(`16 · el que le sobra plata dice «${sobra}»`);
-    if (!/Para convenir con holgura tendría que bajar más de 15 %\.$/.test(sobre) || /Ni con 15 %/.test(sobre)) F(`16 · el que con el margen pasa del 15 % dice «${sobre}»`);
+    // ⚠ ACTA 15-dic-2026 (revisión de la tanda 5): «Para convenir con holgura, el precio tendría que bajar más de 15 %.»
+    if (!/Para convenir con holgura, el precio tendría que bajar más de 15 %\.$/.test(sobre) || /Ni con 15 %/.test(sobre)) F(`16 · el que con el margen pasa del 15 % dice «${sobre}»`);
     // sin el nivel sin margen (la columna sin migrar, o un aviso que era Ajustar), el porqué de antes
     const antes = porQueRegla({ ...R_G, regla: { ...R_G.regla!, nivelSinMargen: null } }), deAjustar = porQueRegla({ ...R_G, regla: { ...R_G.regla!, nivelSinMargen: "Ajustar" } });
     for (const [t, q] of [[antes, "sin el nivel sin margen"], [deAjustar, "si sin margen ya era Ajustar"]] as const)
@@ -588,6 +598,45 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const srv = codigo("src/lib/franco-conversa/comparar-mapa-servidor.ts");
     if (!/const \{ data, error \} = await admin\.from\("avisos_evaluados"\)\.select\("aviso_id, nivel_sin_margen"\)\.in\("aviso_id", p\.ids\);\s*if \(!error\)/.test(srv) || !/nivelSinMargen: nivelDeTexto\(sinMargen\.get\(id\)\),/.test(srv)) F("16 · la comparación no lee el nivel sin margen aparte (o una falla la corta)");
     if (/"nivel_sin_margen"/.test(/const sel = \[[^\n]*/.exec(srv)?.[0] ?? "")) F("16 · el nivel sin margen va en la lectura principal: sin la migración, la comparación entera fallaría");
+  }
+
+  // 17 · LA REVISIÓN DE LA TANDA 5 (15-dic-2026, Claude en el preview): (1) con la regla, el botón del enlace compartido dice «Ver el depto»
+  // sin precio en todos los niveles; (2) el enlace caído titula «Mira estos parecidos:», pone los Comprar primero y cada Ajustar dice su
+  // «Conviene desde UF X» en ciruela; (3) el código F- va sin cifras tabulares (con ellas, Inter se ve monoespaciada); (4) el orden de
+  // «Qué es convenir» lo fija TEMA_A3 en §11. Se dibujan las piezas de verdad (renderToStaticMarkup), no se lee su fuente.
+  {
+    const base17 = (n: number, o: Partial<PinMapa>): PinMapa => ({ avisoId: `00000000-0000-4000-8000-0000000017${String(n).padStart(2, "0")}`, comuna: "Macul", lat: -33.49, lng: -70.6, m2: 52, dormitorios: 2, banos: 2, tipologia: "2D2B", precioUF: 3180, veredicto: "COMPRAR", score: 80, flujo: -90_000, arriendo: 620_000, condicion: "usado", alta: null, ...o });
+    const AJ = { ...base17(1, { veredicto: "AJUSTA SUPUESTOS", score: 71 }), neg: { d: 5.8, p: 2996, s: null, f: null } } as PinMapa;
+    const CO = base17(2, { comuna: "Ñuñoa", precioUF: 3250 });
+    const nada = () => undefined;
+    const hoja = (pin: PinMapa, regla: boolean) => renderToStaticMarkup(createElement(HojaCompartida, { caso: { tipo: "pin", pin }, regla, tope: 15, sinCuenta: false, alAnalizar: nada, alAbrirParecido: nada, alCerrar: nada }));
+    const boton = (h: string) => /data-explorar="compartido-analizar"[^>]*>([^<]*)</.exec(h)?.[1] ?? null;
+    for (const [nom, pin] of [["Ajustar", AJ], ["Comprar", CO]] as const) {
+      const b = boton(hoja(pin, true));
+      if (b !== COMPARTIR_COPY.hoja.verDepto || b !== "Ver el depto") F(`17 · con la regla, el botón del enlace de un ${nom} dice «${b}», no «Ver el depto»`);
+    }
+    if (!/Conviene desde UF 2\.996/.test(hoja(AJ, true))) F("17 · el enlace de un Ajustar ya no dice «Conviene desde UF 2.996»");
+    if (boton(hoja(AJ, false)) !== "Ver este depto a UF 2.996") F(`17 · apagada, el botón del Ajustar cambió: «${boton(hoja(AJ, false))}»`);
+    const caido = (regla: boolean) => renderToStaticMarkup(createElement(CompartidoCaido, { estado: "no-da", depto: null, parecidos: [AJ, CO], sinCuenta: false, alAbrir: nada, regla }));
+    const cr = caido(true);
+    const tit = /data-explorar="parecidos-titulo"[^>]*>([^<]*)</.exec(cr)?.[1];
+    if (tit !== "Mira estos parecidos:") F(`17 · con la regla, el título de los parecidos es «${tit}»`);
+    const orden = [...cr.matchAll(/data-explorar="parecido" data-aviso="([^"]+)"/g)].map((m) => m[1]);
+    if (orden.join(",") !== [CO.avisoId, AJ.avisoId].join(",")) F(`17 · los parecidos no van con los Comprar primero: ${orden.join(", ")}`);
+    const filaAj = cr.slice(cr.indexOf(`data-aviso="${AJ.avisoId}"`));
+    if (!/class="ex-conviene-desde" data-explorar="parecido-conviene-desde">Conviene desde UF 2\.996</.test(filaAj)) F("17 · el Ajustar de los parecidos no dice su «Conviene desde UF 2.996» con la clase de la ciruela");
+    if ((cr.match(/parecido-conviene-desde/g) ?? []).length !== 1) F("17 · un Comprar de los parecidos dice «Conviene desde»");
+    const ch = caido(false);
+    if (!/Estos parecidos sí convienen:/.test(ch) || /parecido-conviene-desde/.test(ch)) F("17 · apagada, los parecidos cambiaron");
+    // el código, sin cifras tabulares: la regla y la de la tabla del chat, leídas del CSS sin comentarios
+    const sinCom = (p: string) => readFileSync(join(RAIZ, p), "utf8").replace(/\/\*[^]*?\*\//g, "");
+    const regla17 = (css: string, sel: string) => new RegExp(`(^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(css)?.[2] ?? null;
+    const fc = regla17(sinCom("src/app/globals.css"), ".f-codigo");
+    if (!fc || !/font-variant-numeric:\s*normal/.test(fc)) F(`17 · .f-codigo no apaga las cifras tabulares: «${fc}»`);
+    const tc = regla17(sinCom("src/components/franco/tarjeta-sim.css"), ".fs-cmp-tabla .fs-cmp-codigos td");
+    if (!tc || !/font-variant-numeric:\s*normal/.test(tc)) F(`17 · el código de la tabla del chat hereda las cifras tabulares: «${tc}»`);
+    // (la tabla del chat importa su CSS y no se dibuja en Node: se exige que su celda del código lleve .f-codigo)
+    if (!/<td key={i} className="f-codigo" data-franco-cmp="codigo">/.test(codigo("src/components/franco/TarjetaComparacion.tsx"))) F("17 · el código de la tabla del chat no va en una celda .f-codigo");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

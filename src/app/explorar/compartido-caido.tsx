@@ -13,10 +13,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import { flujoTexto } from "@/lib/explorar/explorar";
-import { cifraMesRegla, etiquetaRegla } from "@/lib/regla-comprar/tarjeta";
+import { cifraMesRegla, etiquetaRegla, precioObjetivoUF, REGLA_TARJETA_COPY } from "@/lib/regla-comprar/tarjeta";
 import { BORROSO } from "@/lib/explorar/abierto";
-import { COMPARTIR_COPY, lineaConPrecio, type DeptoCompartido, type EstadoCaido } from "@/lib/explorar/compartir";
-import { TOPE_NEGOCIAR_POR_DEFECTO } from "@/lib/explorar/capa-negociar";
+import { COMPARTIR_COPY, lineaConPrecio, parecidosComprarPrimero, type DeptoCompartido, type EstadoCaido } from "@/lib/explorar/compartir";
+import { conCifrasNegociado, esNegociado, TOPE_NEGOCIAR_POR_DEFECTO } from "@/lib/explorar/capa-negociar";
 import type { PinMapa } from "@/lib/explorar/portal";
 import { Borroso, ImagenDepto, veredictoConPuntaje } from "./tarjeta-pin";
 
@@ -43,15 +43,18 @@ export function CompartidoCaido({ estado, tope = null, depto, parecidos, sinCuen
 }) {
   const c = COMPARTIR_COPY.caido;
   const titulo = tituloCaido(estado, tope);
+  // CON LA REGLA (revisión de la tanda 5, 15-dic-2026): la lista puede traer un Ajustar, así que el título no dice «sí convienen»;
+  // los Comprar van primero y cada Ajustar dice su «Conviene desde UF X» en ciruela, como la tarjeta del pin.
+  const lista = regla ? parecidosComprarPrimero(parecidos) : parecidos;
   return (
     <div className="ex-caido" data-explorar="compartido-caido" data-estado={estado}>
       <b className="ex-caido-t" data-explorar="caido-titulo">{titulo}</b>
       {depto && <span className="ex-ojo ex-caido-linea" data-explorar="caido-linea">{lineaConPrecio(depto)}</span>}
       {parecidos.length > 0 ? (
         <>
-          <span className="ex-caido-sub">{c.parecidos}</span>
+          <span className="ex-caido-sub" data-explorar="parecidos-titulo">{regla ? c.parecidosRegla : c.parecidos}</span>
           <ul className="ex-caido-lista" data-explorar="parecidos">
-            {parecidos.map((p) => (
+            {lista.map((p) => (
               <li key={p.avisoId}>
                 <button type="button" className="ex-caido-fila" onClick={() => alAbrir(p.avisoId)} data-explorar="parecido" data-aviso={p.avisoId} aria-label={`${lineaDepto(p)} · UF ${miles(p.precioUF)}`}>
                   <ImagenDepto avisoId={p.avisoId} tipo={undefined} clase="ex-mini ex-caido-mini" carga="lazy" />
@@ -65,6 +68,10 @@ export function CompartidoCaido({ estado, tope = null, depto, parecidos, sinCuen
                         return m && <> · <span data-regla="1">{m.etiqueta} <b>{m.texto}</b></span></>;
                       })() : p.flujo != null && <> · <b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoTexto(p.flujo)}</b></>}
                     </span>
+                    {(() => {
+                      const objetivo = regla && esNegociado(p) && conCifrasNegociado(p) ? precioObjetivoUF(p.precioUF, p.neg.d) : null;
+                      return objetivo != null && <span className="ex-conviene-desde" data-explorar="parecido-conviene-desde">{REGLA_TARJETA_COPY.convieneDesde(objetivo)}</span>;
+                    })()}
                   </span>
                 </button>
               </li>

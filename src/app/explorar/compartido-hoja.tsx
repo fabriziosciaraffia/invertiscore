@@ -104,7 +104,7 @@ export function HojaCompartida({ caso, regla = false, tope = null, sinCuenta, in
             <EnlaceCarga href={`/analisis/${informe}`} className="ex-cta ex-cta-enlace" data-explorar="compartido-ver-informe" onClick={() => alVerInforme?.(p.avisoId, informe)}>{YA_ANALIZADO.texto} · {YA_ANALIZADO.enlace}</EnlaceCarga>
           ) : (
             <button ref={boton} type="button" className="ex-cta" onClick={() => alAnalizar(p)} disabled={!!generando} {...botonOcupado(generando === p.avisoId)} data-explorar="compartido-analizar">
-              {generando === p.avisoId ? GUIA.analizando : esNegociado(p) && conCifrasNegociado(p) ? NEGOCIAR_COPY.analizarA(p.neg.p) : PORTAL_COPY.analizar}
+              {generando === p.avisoId ? GUIA.analizando : regla ? c.verDepto : esNegociado(p) && conCifrasNegociado(p) ? NEGOCIAR_COPY.analizarA(p.neg.p) : PORTAL_COPY.analizar}
             </button>
           ))}
           <button ref={p ? undefined : boton} type="button" className="ex-enlace ex-comp-mapa" onClick={alCerrar} data-explorar="compartido-ver-mapa">{c.verMapa}</button>

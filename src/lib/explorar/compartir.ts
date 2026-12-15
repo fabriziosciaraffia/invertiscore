@@ -182,6 +182,12 @@ export const VISTA_PREVIA_PX = { ancho: 800, alto: 420 } as const;
  */
 export const TOLERANCIA_PRECIO_PARECIDOS = 0.25;
 export const MAX_PARECIDOS = 3;
+/** Con la regla (revisión de la tanda 5, 15-dic-2026): los parecidos con los Comprar primero; dentro de cada nivel, el orden de
+ *  parecidosQueDan (del más cercano al más lejano). */
+export function parecidosComprarPrimero(pines: readonly PinMapa[]): PinMapa[] {
+  return [...pines].filter((p) => !esNegociado(p) && p.veredicto === "COMPRAR").concat(pines.filter((p) => esNegociado(p) || p.veredicto !== "COMPRAR"));
+}
+
 export function parecidosQueDan(d: DeptoCompartido, pines: readonly PinMapa[], avisoId: string, max: number = MAX_PARECIDOS): PinMapa[] {
   const otros = pines.filter((p) => p.avisoId !== avisoId);
   const cos = Math.cos(((d.lat ?? -33.45) * Math.PI) / 180);
@@ -270,12 +276,16 @@ export const COMPARTIR_COPY = {
     /** Un negociado que con los datos de hoy ya no llega a Comprar dentro del tope del enlace. */
     noLlega: (tope: number) => `Este depto ya no llega a Comprar con un descuento de hasta ${tope} %.`,
     parecidos: "Estos parecidos sí convienen:",
+    /** Con la regla (revisión de la tanda 5, 15-dic-2026): la lista lleva Comprar y Ajustar, así que no dice «sí convienen». */
+    parecidosRegla: "Mira estos parecidos:",
     sinParecidos: "Hoy no hay parecidos que convengan. Mira los demás en el mapa.",
     verMapa: "Ver el mapa",
     cerrar: "Cerrar",
   },
   /** LA HOJA DEL DEPTO COMPARTIDO (04-nov-2026, la pasada de Fabrizio; compartido-hoja.tsx). */
-  hoja: { titulo: "Te compartieron este depto", verMapa: "Ver el mapa" },
+  /** Con la regla, el botón no lleva precio en ningún nivel (revisión de la tanda 5, 15-dic-2026): el precio objetivo ya va en
+   *  «Conviene desde UF X» (un «Ver este depto a UF 2.996» junto a un publicado de UF 3.180 se leía como el precio del depto). */
+  hoja: { titulo: "Te compartieron este depto", verMapa: "Ver el mapa", verDepto: "Ver el depto" },
 } as const;
 
 /** Los eventos de compartir (PostHog). La vista del enlace sale del servidor, `explorar_compartido_vista` (vista-entrada.ts ›

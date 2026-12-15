@@ -1076,4 +1076,6 @@ button[aria-busy="true"][data-solo-icono] > svg { display: none; }
 @media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::after, [data-gira][aria-busy="true"]::after { animation-duration: 2s; } }
 /* EL IDENTIFICADOR DE DEPTOS (F-48213, 11-dic-2026; lib/explorar/codigo.ts): al final del nombre o de la línea, en el gris de las
    cifras secundarias, sin chip (components/franco/NombreConCodigo.tsx). */
-.f-codigo { color: var(--franco-text-muted); font-weight: 400; white-space: nowrap; }
+/* El código del depto va en Inter con cifras proporcionales (revisión de la tanda 5, 15-dic-2026): con tabular-nums, que la tabla de
+   comparación del chat pone a todas sus celdas, las cifras de Inter salen de ancho fijo y el código se lee como monoespaciado. */
+.f-codigo { color: var(--franco-text-muted); font-weight: 400; white-space: nowrap; font-variant-numeric: normal; }
