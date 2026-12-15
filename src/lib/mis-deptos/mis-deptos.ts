@@ -15,6 +15,8 @@ import { textoCodigo } from "@/lib/explorar/codigo";
 
 /** La dirección de Mis deptos (una sola constante: la página, el menú y las pruebas la leen de aquí). */
 export const URL_MIS_DEPTOS = "/mis-deptos";
+/** El parámetro de la comparación: `/mis-deptos?comparar=<informe>,<informe>[,<informe>]`. */
+export const PARAM_COMPARAR = "comparar";
 
 // ── EL INTERRUPTOR ───────────────────────────────────────────────────────────
 export const CLAVE_MODO_MIS_DEPTOS = "mis_deptos_modo";
@@ -86,8 +88,15 @@ interface FilaBase {
   cifras: CifrasMis;
 }
 export interface FilaInforme extends FilaBase { tipo: "informe"; creado: string }
+/** El precio de la orden para la comparación (lámina 15a, «Precio para ofertar»): el monto de la oferta, o el rango que recomienda Franco
+ *  mientras no hay monto. Nunca el precio sugerido del informe (con la regla nueva serían dos precios distintos para el mismo depto). */
+export type OfertaMis = { tipo: "monto"; uf: number } | { tipo: "rango"; piso: number; alto: number };
 export interface FilaOrden extends FilaBase {
   tipo: "orden";
+  /** Lo que dice SU INFORME (la comparación saca todas las cifras del informe, con el supuesto común); null sin informe. */
+  delInforme?: { cifras: CifrasMis; veredicto: VeredictoMis | null } | null;
+  /** La oferta de la orden (null: todavía no hay monto ni rango). */
+  oferta?: OfertaMis | null;
   estado: { chip: string; tono: "gris" | "ciruela"; titulo: string | null };
   camino: { actual: number; total: number; pasos: EstadoPasoMis[]; nombre: string | null };
 }
@@ -118,7 +127,7 @@ export function filasMisDeptos(informes: readonly FilaInforme[], ordenes: readon
     if (!inf) return o;
     // Con su informe: se puede marcar para comparar, y lo que la orden no trae (el arriendo, cuánto rinde) sale del informe.
     const c = o.cifras, i = inf.cifras;
-    return { ...o, informeId: o.informeId ?? inf.informeId, cifras: { precioUF: c.precioUF ?? i.precioUF, arriendo: c.arriendo ?? i.arriendo, rindePct: c.rindePct ?? i.rindePct, alMes: c.alMes ?? i.alMes } };
+    return { ...o, informeId: o.informeId ?? inf.informeId, delInforme: { cifras: i, veredicto: inf.veredicto }, cifras: { precioUF: c.precioUF ?? i.precioUF, arriendo: c.arriendo ?? i.arriendo, rindePct: c.rindePct ?? i.rindePct, alMes: c.alMes ?? i.alMes } };
   });
   const deInforme = Array.from(masReciente.values())
     .filter((f) => !(f.modalidad === "larga" && conOrden.has(f.avisoId)))
@@ -138,11 +147,11 @@ export const MARCADOS_MAX = 3;
 /** Se puede marcar una fila con informe (la comparación es entre informes). */
 export const sePuedeMarcar = (f: FilaMisDeptos): boolean => !!f.informeId;
 
-/** El único botón negro: comparar los marcados (2 o 3), o el paso del depto al que le toca a la persona, o ninguno. La comparación de
- *  Mis deptos (lámina 15a) no se construye todavía: mientras tanto, «Comparar estos N» lleva a /comparar con esos informes. */
+/** El único botón negro: comparar los marcados (2 o 3), o el paso del depto al que le toca a la persona, o ninguno. «Comparar estos N»
+ *  abre la comparación DENTRO de Mis deptos (lámina 15a; comparar-mis.ts), con los informes en la dirección: atrás vuelve a la lista. */
 export function botonMisDeptos(filas: readonly FilaMisDeptos[], marcados: readonly string[]): { texto: string; href: string; tipo: "comparar" | "paso" } | null {
   const ids = marcados.map((a) => filas.find((f) => f.avisoId === a)?.informeId).filter((x): x is string => !!x);
-  if (ids.length >= MARCADOS_MIN && ids.length <= MARCADOS_MAX) return { texto: MIS_DEPTOS_COPY.comparar(ids.length), href: `/comparar?ids=${ids.join(",")}`, tipo: "comparar" };
+  if (ids.length >= MARCADOS_MIN && ids.length <= MARCADOS_MAX) return { texto: MIS_DEPTOS_COPY.comparar(ids.length), href: `${URL_MIS_DEPTOS}?${PARAM_COMPARAR}=${ids.join(",")}`, tipo: "comparar" };
   const tuya = filas.find((f): f is FilaOrden => f.tipo === "orden" && f.estado.tono === "ciruela" && !!f.estado.titulo);
   return tuya ? { texto: tuya.estado.titulo!, href: hrefFila(tuya), tipo: "paso" } : null;
 }

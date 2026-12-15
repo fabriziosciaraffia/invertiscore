@@ -11,6 +11,7 @@ import { useMemo, useState } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { URL_ABRIR_CHAT, MI_PERFIL_COPY } from "@/lib/asesoria/mi-perfil";
+import { CompararMisDeptos } from "./comparar";
 import {
   MARCADOS_MAX, MIS_DEPTOS_COPY as C, botonMisDeptos, codigoFila, hrefFila, lineaFila, pestanasMisDeptos, sePuedeMarcar, tituloFila,
   type FilaMisDeptos, type ModalidadMis,
@@ -67,7 +68,8 @@ function Fila({ f, marcado, bloqueada, alMarcar, foto }: { f: FilaMisDeptos; mar
   );
 }
 
-export function VistaMisDeptos({ filas }: { filas: FilaMisDeptos[] }) {
+/** La página: la lista, o con `comparar` (las filas a comparar, ya validadas en el servidor) la comparación de la lámina 15a. */
+export function VistaMisDeptos({ filas, comparar }: { filas: FilaMisDeptos[]; comparar?: FilaMisDeptos[] }) {
   const pestanas = pestanasMisDeptos(filas);
   const [pestana, setPestana] = useState<ModalidadMis>(pestanas[0] ?? filas[0]?.modalidad ?? "larga");
   const [marcados, setMarcados] = useState<string[]>([]);
@@ -84,6 +86,7 @@ export function VistaMisDeptos({ filas }: { filas: FilaMisDeptos[] }) {
         <a className="md-logo" href="/explorar" aria-label="Franco"><MarcaF tamano={26} /></a>
         <span className="md-barra-t">{C.titulo}</span>
       </div>
+      {comparar && comparar.length > 0 ? <CompararMisDeptos filas={comparar} /> : (
       <main className="md-cuerpo">
         <h1 className="md-h1">{C.titulo}</h1>
         {pestanas.length > 0 ? (
@@ -101,8 +104,9 @@ export function VistaMisDeptos({ filas }: { filas: FilaMisDeptos[] }) {
           ))}
         </div>
       </main>
+      )}
       <div className="md-pie">
-        {boton ? <a className="md-principal" href={boton.href} data-mis-deptos="boton" data-tipo={boton.tipo}>{boton.texto}</a> : <span className="md-sin-boton" />}
+        {boton && !comparar?.length ? <a className="md-principal" href={boton.href} data-mis-deptos="boton" data-tipo={boton.tipo}>{boton.texto}</a> : <span className="md-sin-boton" />}
         <a className="md-franco" href={URL_ABRIR_CHAT} aria-label={MI_PERFIL_COPY.abrirChat} data-mis-deptos="franco"><MarcaF tamano={28} /></a>
       </div>
     </div>

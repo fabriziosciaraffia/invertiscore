@@ -1,10 +1,13 @@
 // /dev/mis-deptos (15-dic-2026): Mis deptos con filas de muestra (las de las láminas 21 y 21a), para revisar sin cuentas ni escrituras.
 //   ?caso=informes (lámina 21: solo informes, uno que ya salió del mapa) · ?caso=mezcla (lámina 21a: una orden que le toca a la persona
 //   y dos informes, con pestañas) · ?caso=franco (una orden que lleva Franco: sin botón) · ?caso=largo (nombres y montos largos).
+//   La comparación (lámina 15a): ?caso=comparar-dos · comparar-tres · comparar-fuera (uno que ya salió del mapa) · comparar-corta (renta
+//   corta) · comparar-orden (uno con orden y otro sin orden: la fila «Precio para ofertar»). Pasan por filasAComparar, como la página.
 // Las filas pasan por filasMisDeptos, la misma función que la lectura real. Gate en el servidor: dev y previews de Vercel sí; producción, 404.
 import { notFound } from "next/navigation";
 import { filasMisDeptos, type FilaInforme, type FilaOrden } from "@/lib/mis-deptos/mis-deptos";
 import { VistaMisDeptos } from "@/app/mis-deptos/vista";
+import { filasAComparar } from "@/lib/mis-deptos/comparar-mis";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +51,37 @@ const CASOS = {
   ], []),
 } as const;
 
+// Los de la lámina 15a: Pedro de Valdivia y Parque Almagro.
+const pdv = (p: Partial<FilaInforme> = {}) => inf(48213, { comuna: "Providencia", lugar: "Pedro de Valdivia", dormitorios: 2, banos: 2, m2: 54, cifras: { precioUF: 2990, arriendo: 620_000, rindePct: 6.6, alMes: 25_000 }, ...p });
+const alm = (p: Partial<FilaInforme> = {}) => inf(50211, { comuna: "Santiago", lugar: "Parque Almagro", dormitorios: 2, banos: 2, m2: 52, cifras: { precioUF: 2650, arriendo: 560_000, rindePct: 7.1, alMes: 5_113 }, ...p });
+const informeDe = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const COMPARAR: Record<string, () => { filas: ReturnType<typeof filasMisDeptos>; ids: string[] }> = {
+  "comparar-dos": () => ({ filas: filasMisDeptos([pdv(), alm()], []), ids: [informeDe(48213), informeDe(50211)] }),
+  "comparar-tres": () => ({
+    filas: filasMisDeptos([pdv(), alm(), inf(69173, { comuna: "Ñuñoa", lugar: "Chile España", dormitorios: 3, banos: 2, m2: 90, veredicto: "ajustar", cifras: { precioUF: 6401, arriendo: 1_300_000, rindePct: 6.3, alMes: -120_000 } })], []),
+    ids: [informeDe(48213), informeDe(50211), informeDe(69173)],
+  }),
+  "comparar-fuera": () => ({ filas: filasMisDeptos([pdv({ publicado: false }), alm()], []), ids: [informeDe(48213), informeDe(50211)] }),
+  "comparar-corta": () => ({
+    filas: filasMisDeptos([
+      inf(70001, { modalidad: "corta", comuna: "Santiago", lugar: "Bellas Artes", dormitorios: 1, m2: 35, cifras: { precioUF: 2400, arriendo: 900_000, rindePct: 11.4, alMes: 150_000 } }),
+      inf(69571, { modalidad: "corta", comuna: "Santiago", lugar: "Parque O'Higgins", dormitorios: 1, m2: 33, cifras: { precioUF: 1350, arriendo: 610_000, rindePct: 13.9, alMes: 95_000 } }),
+    ], []),
+    ids: [informeDe(70001), informeDe(69571)],
+  }),
+  "comparar-orden": () => ({
+    filas: filasMisDeptos([pdv(), alm()], [orden(48213, { comuna: "Providencia", lugar: "Pedro de Valdivia", dormitorios: 2, banos: 2, m2: 54, oferta: { tipo: "monto", uf: 2650 } })]),
+    ids: [informeDe(48213), informeDe(50211)],
+  }),
+};
+
 export default function MisDeptosDemo({ searchParams }: { searchParams: { caso?: string } }) {
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
+  const cmp = searchParams.caso ? COMPARAR[searchParams.caso] : undefined;
+  if (cmp) {
+    const { filas, ids } = cmp();
+    return <VistaMisDeptos filas={filas} comparar={filasAComparar(filas, ids)} />;
+  }
   const caso = (searchParams.caso && searchParams.caso in CASOS ? searchParams.caso : "informes") as keyof typeof CASOS;
   return <VistaMisDeptos filas={CASOS[caso]()} />;
 }

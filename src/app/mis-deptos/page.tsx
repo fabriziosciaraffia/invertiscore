@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { MIS_DEPTOS_COPY, URL_MIS_DEPTOS } from "@/lib/mis-deptos/mis-deptos";
+import { MIS_DEPTOS_COPY, PARAM_COMPARAR, URL_MIS_DEPTOS } from "@/lib/mis-deptos/mis-deptos";
+import { filasAComparar, idsCompararMis } from "@/lib/mis-deptos/comparar-mis";
 import { accesoMisDeptos, leerMisDeptos } from "@/lib/mis-deptos/mis-deptos-servidor";
 import { VistaMisDeptos } from "./vista";
 
@@ -13,7 +14,7 @@ import { VistaMisDeptos } from "./vista";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: MIS_DEPTOS_COPY.titulo, robots: { index: false, follow: false } };
 
-export default async function MisDeptosPage() {
+export default async function MisDeptosPage({ searchParams }: { searchParams: Record<string, string | string[] | undefined> }) {
   const supabase = createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/entrar?next=${encodeURIComponent(URL_MIS_DEPTOS)}`);
@@ -21,5 +22,10 @@ export default async function MisDeptosPage() {
   if (!(await accesoMisDeptos(admin, user))) notFound();
   const filas = await leerMisDeptos(admin, user.id);
   if (!filas.length) notFound();
-  return <VistaMisDeptos filas={filas} />;
+  // La comparación (lámina 15a): los informes de la dirección, solo los de la persona y de una modalidad; con menos de dos, la lista.
+  const pedido = searchParams[PARAM_COMPARAR];
+  if (pedido == null) return <VistaMisDeptos filas={filas} />;
+  const comparar = filasAComparar(filas, idsCompararMis(pedido));
+  if (!comparar.length) redirect(URL_MIS_DEPTOS);
+  return <VistaMisDeptos filas={filas} comparar={comparar} />;
 }

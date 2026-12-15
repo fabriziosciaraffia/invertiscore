@@ -19,7 +19,7 @@ import { caminoDepto, estadoEnBase } from "@/lib/invierte-v2/depto-flujo";
 import { ultimaOrdenDe } from "@/lib/invierte-v2/servidor";
 import {
   CLAVE_LISTA_MIS_DEPTOS, CLAVE_MODO_MIS_DEPTOS, SUPUESTO_MIS, filasMisDeptos, leerListaMisDeptos, leerModoMisDeptos, puedeVerMisDeptos, veredictoMis,
-  type CifrasMis, type FilaInforme, type FilaMisDeptos, type FilaOrden, type ModoMisDeptos,
+  type CifrasMis, type FilaInforme, type FilaMisDeptos, type FilaOrden, type ModoMisDeptos, type OfertaMis,
 } from "./mis-deptos";
 
 const RUTA = "lib/mis-deptos";
@@ -114,6 +114,14 @@ export function filaDeInforme(a: FilaAnalisis, cfg: { uf: number; tasa: number }
   };
 }
 
+/** El precio de la orden: el monto de la oferta si lo hay; si no, el rango que recomienda Franco; si no, null. */
+export function ofertaMis(o: { montoUF?: number | null; pisoUF: number | null; altoUF: number | null } | null | undefined): OfertaMis | null {
+  if (!o) return null;
+  if (o.montoUF != null && Number.isFinite(Number(o.montoUF)) && Number(o.montoUF) > 0) return { tipo: "monto", uf: Number(o.montoUF) };
+  if (o.pisoUF != null && o.altoUF != null && Number(o.pisoUF) > 0 && Number(o.altoUF) > 0) return { tipo: "rango", piso: Number(o.pisoUF), alto: Number(o.altoUF) };
+  return null;
+}
+
 /** Las filas de la orden (los deptos elegidos), con el mismo chip y el mismo camino que la base de Invierte. */
 async function filasDeOrden(admin: SupabaseClient, userId: string): Promise<FilaOrden[]> {
   const base = await leerBase(admin, userId);
@@ -127,6 +135,7 @@ async function filasDeOrden(admin: SupabaseClient, userId: string): Promise<Fila
       veredicto: veredictoMis(d.datos.veredicto), publicado: true,
       cifras: { precioUF: d.datos.precioUF ?? null, arriendo: null, rindePct: null, alMes: d.datos.flujoCLP ?? null },
       estado: { chip: e.chip, tono: e.tono, titulo: e.titulo ?? null },
+      oferta: ofertaMis(d.oferta),
       camino: { actual: c.actual, total: c.pasos.length, pasos: c.pasos.map((p) => p.estado), nombre: e.titulo ?? c.pasos[c.actual - 1]?.t ?? null },
     };
   });

@@ -71,14 +71,17 @@ export function runMisDeptos(F: (m: string) => void): void {
   // ── 5 · EL BOTÓN ──
   const tres = filasMisDeptos([inf(1), inf(2), inf(3), inf(4)], [orden(9, true)]);
   const b2 = botonMisDeptos(tres, [id(1), id(2)]);
-  if (b2?.texto !== "Comparar estos 2" || b2.href !== "/comparar?ids=i1,i2") F("5 · con dos marcados no es «Comparar estos 2»");
+  // ⚠ ACTA 15-dic-2026 (paso 3, decisión de Fabrizio): «Comparar estos N» deja de ir a /comparar y abre la comparación dentro de Mis
+  // deptos (la vigila el tier MIS-DEPTOS-COMPARAR).
+  if (b2?.texto !== "Comparar estos 2" || b2.href !== "/mis-deptos?comparar=i1,i2") F("5 · con dos marcados no es «Comparar estos 2» dentro de Mis deptos");
   if (botonMisDeptos(tres, [id(1), id(2), id(3)])?.texto !== "Comparar estos 3") F("5 · con tres marcados no es «Comparar estos 3»");
   const b4 = botonMisDeptos(tres, [id(1), id(2), id(3), id(4)]);
   if (b4?.tipo === "comparar") F("5 · con cuatro marcados se ofrece comparar");
   if (botonMisDeptos(tres, [])?.texto !== "Haz tu oferta" || botonMisDeptos(tres, [id(1)])?.href !== `/invierte/depto/${id(9)}`) F("5 · sin dos marcados el botón no es el paso que le toca a la persona");
   if (botonMisDeptos(filasMisDeptos([inf(1)], [orden(9, false)]), []) !== null) F("5 · con el depto en manos de Franco hay botón");
   if (/Analizar un depto que encontr/.test(vista) || /Analizar un depto que encontr/.test(leer("src/lib/mis-deptos/mis-deptos.ts"))) F("5 · sigue «Analizar un depto que encontré»");
-  if ((vista.match(/className="md-principal"/g) ?? []).length !== 1 || !/\{boton \? <a className="md-principal" href=\{boton\.href\}/.test(vista)) F("5 · no hay un solo botón principal, el de botonMisDeptos");
+  // ⚠ ACTA 15-dic-2026 (paso 3): mientras se compara, el botón negro se va (la comparación no tiene «Comparar estos N»); el resto igual.
+  if ((vista.match(/className="md-principal"/g) ?? []).length !== 1 || !/\{boton && !comparar\?\.length \? <a className="md-principal" href=\{boton\.href\}/.test(vista)) F("5 · no hay un solo botón principal, el de botonMisDeptos (y fuera mientras se compara)");
   // ── 6 · EL MENÚ ──
   if (URL_MIS_DEPTOS !== "/mis-deptos") F("6 · la ruta propia no es /mis-deptos");
   const hdr = sinComentarios(leer("src/components/chrome/HeaderFranco.tsx"));

@@ -206,6 +206,7 @@ import { runCompararMapaTier } from "./comparar-mapa-catch-test";
 import { runEnlacesMapaTier } from "./enlaces-mapa-catch-test";
 import { runMisDeptosTier } from "./mis-deptos-catch-test";
 import { runBarrasCookiesTier } from "./barras-cookies-catch-test";
+import { runMisDeptosCompararTier } from "./mis-deptos-comparar-catch-test";
 import { runPrecioBajoBordesTier } from "./precio-bajo-bordes-catch-test";
 import { runBanco } from "./banco-catch-test";
 import { runHojasArrastre } from "./hojas-arrastre-catch-test";
@@ -896,6 +897,8 @@ process.on("uncaughtException", corteDelQuick);
   totalHard += cuenta(await runEnlacesMapaTier()).hard;
   totalHard += cuenta(await runMisDeptosTier()).hard;
   totalHard += cuenta(await runBarrasCookiesTier()).hard;
+  // Tier MIS-DEPTOS-COMPARAR (15-dic-2026, paso 3): la comparación dentro de Mis deptos (0 tokens).
+  totalHard += cuenta(await runMisDeptosCompararTier()).hard;
   // Tier BANCO (10-dic-2026, el recorrido de la página, tanda contra el banco; 0 tokens): el banco de preguntas, capa gratis — nada cambia
   // contra rojas.json, cero fallas graves en las dos situaciones, y la ruta le pasa a la duda las cifras de la comparación.
   totalHard += cuenta(await runBanco()).hard;

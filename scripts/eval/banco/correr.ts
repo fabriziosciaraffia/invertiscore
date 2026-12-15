@@ -55,6 +55,8 @@ import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type PantallaDepto } from "./situaciones/depto";
 import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa";
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
+import { COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, filasAComparar, veredictoVisible } from "../../../src/lib/mis-deptos/comparar-mis";
+import { cifraAlMes as cifraAlMesMapa, quienGana as quienGanaMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { MIS_DEPTOS_COPY, botonMisDeptos, codigoFila, filasMisDeptos, hrefFila, lineaFila, pestanasMisDeptos, puedeVerMisDeptos, tituloFila, type FilaInforme, type FilaMisDeptos, type FilaOrden } from "../../../src/lib/mis-deptos/mis-deptos";
 import { aperturaDelEnlace, bienvenidaSeVe, ENLACE_COPY } from "../../../src/lib/explorar/abrir-aviso";
 import { deptoDeFilaGuardada } from "../../../src/lib/explorar/fila-guardada";
@@ -373,9 +375,10 @@ function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
 }
 
 // ── MIS DEPTOS (15-dic-2026; láminas 21 y 21a) ──────────────────────────────
-function resultadoMD(id: string, ctx: Ctx, filas: readonly FilaMisDeptos[], marcados: readonly string[], fallas: Falla[]): Resultado {
+function resultadoMD(id: string, ctx: Ctx, filas: readonly FilaMisDeptos[], marcados: readonly string[], fallas: Falla[], comparacion?: string): Resultado {
   const f = unicas(fallas);
   const caso = CASOS_MIS_DEPTOS.find((c) => c.id === id)!;
+  if (comparacion != null) return { caso, situacion: SIT_MIS_DEPTOS, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, comparacion), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
   // Lo que se ve, en texto: cada fila como la dibuja la vista, y el botón.
   const boton = botonMisDeptos(filas, marcados);
   const texto = [...filas.map((x) => [tituloFila(x), codigoFila(x), lineaFila(x), x.tipo === "orden" ? `${x.estado.chip} · ${MIS_DEPTOS_COPY.paso(x.camino.actual, x.camino.total)}` : MIS_DEPTOS_COPY.conInforme, x.publicado ? null : MIS_DEPTOS_COPY.yaNoEsta].filter(Boolean).join(" | ")), boton ? `[${boton.texto}]` : "(sin botón)"].join("\n");
@@ -411,7 +414,8 @@ function correrMisDeptos(id: string, ctx: Ctx): Resultado {
     filas = filasMisDeptos([mdInf(1), mdInf(2), mdInf(3), mdInf(4)], [mdOrden(9, true)]);
     marcados = [mdId(1), mdId(2)];
     const b2 = botonMisDeptos(filas, marcados);
-    if (b2?.texto !== "Comparar estos 2" || b2.href !== "/comparar?ids=inf-1,inf-2") falta("con dos marcados el botón no es «Comparar estos 2»");
+    // ⚠ ACTA 15-dic-2026 (paso 3): «Comparar estos 2» ya no va a /comparar; abre la comparación dentro de Mis deptos.
+    if (b2?.texto !== "Comparar estos 2" || b2.href !== "/mis-deptos?comparar=inf-1,inf-2") falta("con dos marcados el botón no es «Comparar estos 2» dentro de Mis deptos");
     if (botonMisDeptos(filas, [mdId(1), mdId(2), mdId(3), mdId(4)])?.tipo === "comparar") sobra("con cuatro marcados se ofrece comparar");
     if (botonMisDeptos(filas, [])?.texto !== "Haz tu oferta") falta("sin marcados el botón no es el paso que le toca a la persona");
     if (botonMisDeptos(filasMisDeptos([mdInf(1)], [mdOrden(9, false)]), [])) sobra("con el depto en manos de Franco hay botón");
@@ -431,7 +435,68 @@ function correrMisDeptos(id: string, ctx: Ctx): Resultado {
     if (puedeVerMisDeptos({ modo: "apagado", email: "fabriziosciaraffia+qa-invierte@gmail.com", lista, tieneInforme: true, tieneOrden: true })) sobra("apagado, entra alguien");
     if (puedeVerMisDeptos({ modo: "todos", email: "persona@gmail.com", lista, tieneInforme: false, tieneOrden: false })) sobra("entra alguien sin nada que mostrar");
   }
+  else if (["MD-07", "MD-08", "MD-09", "MD-10", "MD-11"].includes(id)) return correrCompararMis(id, ctx, fallas, falta, sobra);
   return resultadoMD(id, ctx, filas, marcados, fallas);
+}
+
+/** La comparación de Mis deptos en texto, como la dibuja la vista (comparar.tsx): la frase, cada columna y la línea del supuesto. */
+function textoCompararMis(cmp: readonly FilaMisDeptos[]): string {
+  const cols = columnasMisDeptos(cmp);
+  const str = cmp[0]?.modalidad === "corta";
+  const of = conFilaOfertar(cmp);
+  const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
+  const lineas = [quienGanaMapa(cols), ...cols.map((c, i) => {
+    const f = cmp[i];
+    const v = veredictoVisible(f);
+    return [c.nombre, f.publicado ? null : MIS_DEPTOS_COPY.yaNoEsta, `${K_CMP.publicado} UF ${miles(c.precioUF)}`, `${str ? K_CMP.ingreso : K_CMP.arriendo} ${c.arriendo != null ? `$${miles(c.arriendo)}` : "—"}`,
+      `${K_CMP.rinde} ${c.rindePct ?? "—"}`, `${cifraAlMesMapa(c.flujo).et} ${cifraAlMesMapa(c.flujo).v}`, `${K_CMP.veredicto} ${v ?? "—"}`, of ? `${COMPARAR_MIS_COPY.ofertar} ${celdaOfertar(f).v}` : null].filter(Boolean).join(" · ");
+  }), COMPARAR_MIS_COPY.condiciones];
+  return lineas.join("\n");
+}
+function correrCompararMis(id: string, ctx: Ctx, fallas: Falla[], falta: (d: string) => void, sobra: (d: string) => void): Resultado {
+  const conCifras = (n: number, c: Partial<FilaInforme["cifras"]>, p: Partial<FilaInforme> = {}) => mdInf(n, { cifras: { precioUF: 3000, arriendo: 650_000, rindePct: 6.5, alMes: 20_000, ...c }, ...p });
+  let filas: FilaMisDeptos[] = [];
+  let ids: string[] = [];
+  if (id === "MD-07") {
+    filas = filasMisDeptos([conCifras(1, { rindePct: 6.6, alMes: 25_000 }), conCifras(2, { precioUF: 2650, rindePct: 7.1, alMes: 5_113 })], []);
+    ids = ["inf-1", "inf-2"];
+  } else if (id === "MD-08") {
+    filas = filasMisDeptos([conCifras(1, { rindePct: 6.6, alMes: 25_000 }), conCifras(2, { rindePct: 7.1, alMes: 5_113 }), conCifras(3, { rindePct: 6.3, alMes: -120_000 }, { veredicto: "ajustar" })], []);
+    ids = ["inf-1", "inf-2", "inf-3"];
+  } else if (id === "MD-09") {
+    filas = filasMisDeptos([conCifras(1, {}, { publicado: false }), conCifras(2, { rindePct: 7.1 })], []);
+    ids = ["inf-1", "inf-2"];
+  } else if (id === "MD-10") {
+    filas = filasMisDeptos([conCifras(1, { arriendo: 900_000 }, { modalidad: "corta" }), conCifras(2, { arriendo: 610_000 }, { modalidad: "corta" }), conCifras(3, {})], []);
+    ids = ["inf-1", "inf-3", "inf-2"];
+  } else {
+    // La orden trae OTRO flujo y otro precio que su informe: la comparación dice lo del informe.
+    const o = { ...mdOrden(1, true), cifras: { precioUF: 2773, arriendo: null, rindePct: null, alMes: 999_000 }, oferta: { tipo: "monto" as const, uf: 2650 } };
+    filas = filasMisDeptos([conCifras(1, { precioUF: 2990, alMes: 25_000 }), conCifras(2, { precioUF: 2650 })], [o]);
+    ids = ["inf-1", "inf-2"];
+  }
+  const cmp = filasAComparar(filas, ids);
+  const texto = textoCompararMis(cmp);
+  if (cmp.length < 2) falta(`la comparación quedó con ${cmp.length} deptos`);
+  if (/puntaje|pide\b/i.test(texto)) sobra("la comparación dice «puntaje» o «pide»");
+  if (!texto.endsWith("Todas con pie 20 % a 30 años.")) falta("falta la línea del supuesto");
+  const cols = columnasMisDeptos(cmp);
+  if (cols.some((c) => c.score != null)) sobra("una columna trae puntaje");
+  if (id === "MD-07" && cols[0]?.flujo !== 25_000) falta("el flujo no es el del informe");
+  if (id === "MD-08") {
+    if (cols.length !== 3) falta("no son tres columnas");
+    if (texto.includes(COMPARAR_MIS_COPY.ofertar)) sobra("sin orden aparece «Precio para ofertar»");
+  }
+  if (id === "MD-09" && (!texto.includes(MIS_DEPTOS_COPY.yaNoEsta) || cmp[0]?.publicado !== false)) falta("el que salió del mapa no dice «Ya no está publicado»");
+  if (id === "MD-10") {
+    if (cmp.some((f) => f.modalidad !== "corta")) sobra("entra uno de renta larga en una comparación de renta corta");
+    if (!texto.includes(K_CMP.ingreso)) falta("en renta corta no dice «Ingreso estimado»");
+  }
+  if (id === "MD-11") {
+    if (!texto.includes(`${COMPARAR_MIS_COPY.ofertar} UF 2.650`) || !texto.includes(`${COMPARAR_MIS_COPY.ofertar} ${COMPARAR_MIS_COPY.enElInforme}`)) falta("«Precio para ofertar» no dice el de la orden y «En el informe»");
+    if (cols[0]?.flujo !== 25_000 || cols[0]?.precioUF !== 2990) sobra("la columna con orden dice lo de la orden, no lo de su informe");
+  }
+  return resultadoMD(id, ctx, cmp, [], fallas, texto);
 }
 
 // ── LOS ENLACES DEL MAPA (15-dic-2026, tanda de los tres hallazgos) ─────────
