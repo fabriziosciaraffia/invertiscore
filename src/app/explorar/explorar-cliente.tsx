@@ -976,7 +976,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           await new Promise((ok) => setTimeout(ok, ESPERA_EN_CURSO_MS));
           continue;
         }
-        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; porQue?: string | null; donde?: string | null; negociado?: Negociacion & { p: number }; tope?: number; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null; flujo?: number | null } };
+        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; porQue?: string | null; donde?: string | null; negociado?: Negociacion & { p: number }; tope?: number; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null; flujo?: number | null; frase?: string } };
         if (res.ok && d.id) {
           const nuevo = d.id;
           setResumenesAqui((m) => ({ ...m, [nuevo]: { veredicto: d.veredicto ?? null, score: d.score ?? null, fecha: new Date().toISOString() } }));
@@ -998,7 +998,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró; el pop-up pregunta si lo analiza igual.
         // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró; el pop-up avisa y la persona decide.
         if (res.ok && d.estado === "precio-bajo") { avisoVisto.current = "precio-bajo"; setNoDa(null); setConfirmar({ it, sin: false, analizando: true }); setInforme(informePrecioBajo(paso0)); break; }
-        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; const ahora = { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, flujo: d.ahora.flujo ?? null }; setHoyAqui((m) => ({ ...m, [it.avisoId]: ahora })); setNoDa(null); setConfirmar({ it, sin: false, analizando: true }); setInforme(informeCambio(paso0, { veredicto: ahora.veredicto, score: ahora.score })); break; }
+        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; const ahora = { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, flujo: d.ahora.flujo ?? null, frase: typeof d.ahora.frase === "string" ? d.ahora.frase : undefined }; setHoyAqui((m) => ({ ...m, [it.avisoId]: ahora })); setNoDa(null); setConfirmar({ it, sin: false, analizando: true }); setInforme(informeCambio(paso0, { veredicto: ahora.veredicto, score: ahora.score, frase: ahora.frase })); break; }
         // Renta corta medida fina que no da: no se cobró; se ofrece analizar igual.
         if (res.ok && d.estado === "no-da") { setInforme(null); setConfirmar(null); setNoDa({ it, porQue: d.porQue ?? null, donde: d.donde ?? null }); break; }
         // EL PRECIO NEGOCIADO, VERIFICADO CON LOS DATOS DE HOY (02-nov-2026): no se cobró nada. Si se movió, el pop-up muestra el
@@ -1767,6 +1767,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         <AvisoAntesDeAnalizar
           depto={{ comuna: confirmar.it.comuna, tipologia: confirmar.it.tipologia, m2: confirmar.it.m2, precioUF: confirmar.it.precioUF, condicion: confirmar.it.condicion }}
           veredictoImagen={claseDePin(confirmar.it)}
+          regla={reglaMapa && filtros.modalidad === "ltr" ? { objetivoUF: esNegociado(confirmar.it) && conCifrasNegociado(confirmar.it) ? confirmar.it.neg.p : null } : null}
           negociado={filtros.modalidad === "ltr" && esNegociado(confirmar.it) && conCifrasNegociado(confirmar.it) && topeDelInforme(filtros.negociar, confirmar.it.neg.d) != null ? { precioUF: confirmar.it.neg.p, descuentoPct: confirmar.it.neg.d, score: reglaMapa ? null : confirmar.it.neg.s } : null}
           modalidad={filtros.modalidad}
           combinacion={{ piePct: filtros.pie, plazoAnios: filtros.plazo, tasaPct: filtros.tasa }}

@@ -12,6 +12,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { findNearestStation } from "@/lib/metro-stations";
 import { ESPERA_REINTENTO_MS, GENERANDO_VENCE_MS, MIN_ARRIENDOS_COMPARABLES, TOPE_INTENTOS_LECTURA, TOPE_LECTURAS_POR_HORA, VERSION_LECTURA, numerosDe, sanearLectura, type LecturaFranco } from "./lectura-franco";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
+import { reglaEnLosMensajes } from "@/lib/regla-comprar/nivel-servidor";
+import { veredictoParaElegir } from "@/lib/regla-comprar/correos";
 import { generarLecturaFranco, type EntradaLectura } from "./lectura-franco-ia";
 
 const T = "lecturas_franco";
@@ -63,7 +65,7 @@ async function entradaDe(admin: SupabaseClient, avisoId: string): Promise<{ entr
   const [{ data: d }, { data: sp }, { data: ae0 }, { data: ub }] = await Promise.all([
     admin.from("publicacion_detalle").select("fotos, descripcion, direccion, leido_at").eq("aviso_id", avisoId).maybeSingle(),
     admin.from("scraped_properties").select("titulo, comuna, dormitorios, banos, superficie_m2, lat, lng").eq("id", avisoId).order("id").limit(1).maybeSingle(),
-    admin.from("avisos_evaluados").select("antiguedad_anios, antiguedad_origen, precio_uf, arriendo, flujo_20, veredicto_20, score_20").eq("aviso_id", avisoId).maybeSingle(),
+    admin.from("avisos_evaluados").select("antiguedad_anios, antiguedad_origen, precio_uf, arriendo, flujo_20, veredicto_20, score_20, nivel_activo, rebaja_comprar_pct").eq("aviso_id", avisoId).maybeSingle(),
     admin.from("inv_ubicaciones").select("lat, lng, analisis").eq("aviso_id", avisoId).maybeSingle(),
   ]);
   // Una sola fuente (etapa 3, B1): con la ubicación confirmada, el veredicto es el del análisis rehecho.
@@ -77,7 +79,11 @@ async function entradaDe(admin: SupabaseClient, avisoId: string): Promise<{ entr
   const anio = informada && typeof ae?.antiguedad_anios === "number" ? new Date().getFullYear() - (ae.antiguedad_anios as number) : null;
   // v14 (23-nov-2026, decisión de Fabrizio): la lectura no recibe las cifras de la ficha (publicado, arriendo, cap rate, al mes), que
   // no repite; solo el veredicto en palabras, sin el puntaje. Los números que puede citar son los de la publicación y los de estos datos.
-  const veredicto = typeof ae?.veredicto_20 === "string" ? etiquetaVeredicto(ae.veredicto_20 as never, "frase") : null;
+  // LA REGLA DE COMPRAR (tanda 7, decisión de Fabrizio: el nivel va solo en las lecturas NUEVAS, sin rehacer ninguna): la lectura es una
+  // por aviso y la ven todos, así que el nivel entra solo con la regla encendida para todos (con el candado puesto, `reglaEnLosMensajes` es
+  // false sin leer nada). Las guardadas no cambian: VERSION_LECTURA es la misma.
+  const nivelRegla = (await reglaEnLosMensajes()) ? veredictoParaElegir((ae0 as { nivel_activo?: unknown } | null)?.nivel_activo, (ae0 as { rebaja_comprar_pct?: number | null } | null)?.rebaja_comprar_pct ?? null) : null;
+  const veredicto = nivelRegla ? etiquetaVeredicto(nivelRegla, "frase") : typeof ae?.veredicto_20 === "string" ? etiquetaVeredicto(ae.veredicto_20 as never, "frase") : null;
   const publicacion = { titulo: (sp?.titulo as string | null) ?? null, descripcion: (d.descripcion as string | null) ?? null, direccion: (d.direccion as string | null) ?? null };
   const datos = {
     comuna: (sp?.comuna as string | null) ?? null, dormitorios: (sp?.dormitorios as number | null) ?? null, banos: (sp?.banos as number | null) ?? null,

@@ -54,3 +54,18 @@ export const CASOS_REGLA: CasoRegla[] = [
   { id: "RC-14", cols: [R_A, R_H], texto: "¿por qué no conviene el de Manquehue si me sobra plata?", si: [/^Con el de Metro Manquehue te sobran \$170\.000 al mes, pero conviene por poco: si el arriendo sale algo más bajo, deja de convenir\. Con holgura, conviene desde UF 16\.345\.$/], no: [...SIN_NOTA, /10 %/, /margen/i], nota: "El margen: le sobra plata y queda en Ajustar" },
   { id: "RC-15", cols: [R_A, R_I], texto: "¿por qué no conviene el de Rojas Magallanes?", si: [/tendría que subir 2,2 % al año/, /Para convenir con holgura, el precio tendría que bajar más de 15 %\.$/], no: [...SIN_NOTA, /Conviene desde/, /Ni con 15 % menos/], nota: "El margen: convenía sin él y con él pasa del 15 %" },
 ];
+
+// ── FRANCO DENTRO DEL DEPTO CON LA REGLA (tanda 7, 15-dic-2026, decisión de Fabrizio) ────────────────────────────────────────────────
+// En el informe (o en Mis deptos con su informe) creado con la regla, Franco lee el NIVEL y lo dice con «conviene»; el Franco Score es de su
+// crédito y lo da solo si la persona pregunta por eso. Por código (dudas-codigo.ts › respuestaConviene, responder.ts › respuestaPuntaje):
+// corre en el QUICK, en el tier REGLA-COMPRAR §19.
+export interface CasoDeptoRegla { id: string; pregunta: "conviene" | "puntaje"; regla: { frase: string; score: number | null; piePct: number; plazo: number }; si: RegExp[]; no: RegExp[]; nota: string }
+const SIN_NIVEL_VERBO = [/\bdice (comprar|ajustar|ajusta supuestos|buscar otr[oa])\b/i, /\bpasa a (comprar|ajustar)\b/i];
+export const CASOS_DEPTO_REGLA: CasoDeptoRegla[] = [
+  { id: "RD-01", pregunta: "conviene", regla: { frase: "conviene", score: 74, piePct: 20, plazo: 30 }, si: [/^El informe dice que conviene\./], no: [...SIN_NOTA, ...SIN_NIVEL_VERBO], nota: "Comprar: «conviene», sin el puntaje" },
+  { id: "RD-02", pregunta: "conviene", regla: { frase: "conviene desde UF 3.680", score: 61, piePct: 20, plazo: 30 }, si: [/^El informe dice que conviene desde UF 3\.680\./], no: [...SIN_NOTA, ...SIN_NIVEL_VERBO], nota: "Ajustar: el precio desde el que conviene" },
+  { id: "RD-03", pregunta: "conviene", regla: { frase: "conviene por poco", score: 70, piePct: 20, plazo: 30 }, si: [/^El informe dice que conviene por poco\./], no: [...SIN_NOTA, ...SIN_NIVEL_VERBO], nota: "Por poco" },
+  { id: "RD-04", pregunta: "conviene", regla: { frase: "no conviene", score: 48, piePct: 20, plazo: 30 }, si: [/^El informe dice que no conviene\./], no: [...SIN_NOTA, ...SIN_NIVEL_VERBO], nota: "No conviene" },
+  { id: "RD-05", pregunta: "puntaje", regla: { frase: "conviene desde UF 3.680", score: 61, piePct: 20, plazo: 30 }, si: [/^Con tu crédito, pie 20 % a 30 años, el Franco Score es 61 de 100\.$/], no: [], nota: "Pregunta el puntaje: lo da, como de su crédito" },
+  { id: "RD-06", pregunta: "puntaje", regla: { frase: "conviene", score: 74, piePct: 10, plazo: 25 }, si: [/pie 10 % a 25 años/, /74 de 100/], no: [], nota: "Con otro pie y plazo: los del informe" },
+];

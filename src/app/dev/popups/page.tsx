@@ -13,7 +13,7 @@ import { notFound } from "next/navigation";
 import { DemoPopups, type EstadoDemoPopups } from "./demo-popups";
 
 /** Acá y no en demo-popups.tsx: una constante de un módulo "use client" llega al servidor como referencia, no como lista. */
-const ESTADOS: readonly EstadoDemoPopups[] = ["a", "a0", "d1", "d1t", "d2", "p", "p0", "c1", "c0", "nd", "nd2", "ig", "il", "iv", "ie", "ip", "if", "ia", "ic", "icp", "vc", "ipb", "vpb"];
+const ESTADOS: readonly EstadoDemoPopups[] = ["a", "a0", "d1", "d1t", "d2", "p", "p0", "c1", "c0", "nd", "nd2", "ig", "il", "iv", "ie", "ip", "if", "ia", "ic", "icp", "vc", "ipb", "vpb", "rc", "ra", "rn", "ric"];
 
 export const dynamic = "force-dynamic";
 

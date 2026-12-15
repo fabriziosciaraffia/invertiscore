@@ -715,7 +715,11 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const ns = codigo("src/lib/regla-comprar/nivel-servidor.ts");
     if (!/if \(!ENCENDIDA_PARA_TODOS\) return false;/.test(ns)) F("18 · reglaEnLosMensajes no corta con el candado antes de leer");
     const mo = codigo("src/lib/guia/mostrado-servidor.ts");
-    if ((mo.match(/reglaDeLoGuardado\([^)]*\) === "activo"\) return null/g) ?? []).length !== 2) F("18 · el cobro no deja fuera lo marcado con la regla nueva (en el correo y en la guía)");
+    // ACTA (tanda 7, 15-dic-2026): hasta la tanda 6 el cobro DEJABA FUERA lo marcado con la regla («activo»), porque todavía no había nivel
+    // de hoy con qué compararlo. Desde la tanda 7 el cobro compara nivel con nivel (diseño §E): lo marcado cuenta con la regla encendida para
+    // la persona, y lo que se deja fuera es lo de la OTRA regla (un ítem «activo» sin la regla, o uno del motor con ella). La regla que
+    // protege la guarda es la misma —nunca una regla contra la otra—; cambia la forma, y el detalle lo prueba §19.
+    if ((mo.match(/if \(deOtraRegla\(reglaDeLoGuardado\((it|r)\), opts\.regla === true\)\) return null;/g) ?? []).length !== 2 || !/const deOtraRegla = \(marcado: "activo" \| "motor", regla: boolean\) => \(marcado === "activo"\) !== regla;/.test(mo)) F("18 · el cobro compara lo marcado con una regla contra la otra (en el correo o en la guía)");
     const gs = codigo("src/lib/guia/guia-servidor.ts");
     if (!/if \(reglaDeLoGuardado\(resultado as \{ regla\?: unknown \}\) !== hoy\) return null;/.test(gs)) F("18 · la guía guardada con otra regla no se rearma");
     if (!/const g = await guiaPara\(admin, o, cfg, regla\);/.test(gs) || !/respuestaGuia\(o, g, cfg\.uf, regla \? "activo" : "motor"\)/.test(gs)) F("18 · la guía no se arma ni se marca con la regla de su dueño");
@@ -767,7 +771,10 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (hoy.subject !== "Encontré 2 que te convienen" || !hoy.html.includes("resultan con tu pie de 20% y tu plazo de 30 años")) F(`18b · sin la regla, el semanal cambió: «${hoy.subject}»`);
     // el inmediato
     const inm = (vs: string[], regla: "activo" | null = "activo") => correoInmediato({ nombre: "Camila", busca: "2 dormitorios, Ñuñoa", piePct: 20, plazoAnios: 30, deptos: vs.map((v) => dep(v, regla)) as never, urlBoton: "https://refranco.ai/semanal", urlComprar: "https://refranco.ai/checkout", urlBaja: "https://refranco.ai/baja", saldo: 1 } as never);
-    for (const [vs, asunto] of [[[C, C, A], "Aparecieron 2 que te convienen y 1 para negociar"], [[A], "Apareció 1 para negociar"], [[C], "Apareció 1 que te conviene"], [[C, C], "Aparecieron 2 que te convienen"]] as Array<[string[], string]>) {
+    // ⚠ ACTA (15-dic-2026, ajuste a de la tanda 6, revisión de Claude: «cuando el primer número es 1, el verbo va en singular») · el
+    // verbo concuerda con el PRIMER número de la frase, no con la suma. Se prueban todas las combinaciones.
+    for (const [vs, asunto] of [[[C, C, A], "Aparecieron 2 que te convienen y 1 para negociar"], [[A], "Apareció 1 para negociar"], [[C], "Apareció 1 que te conviene"], [[C, C], "Aparecieron 2 que te convienen"],
+      [[C, A], "Apareció 1 que te conviene y 1 para negociar"], [[C, A, A, A], "Apareció 1 que te conviene y 3 para negociar"], [[A, A], "Aparecieron 2 para negociar"], [[C, C, A, A], "Aparecieron 2 que te convienen y 2 para negociar"]] as Array<[string[], string]>) {
       const c = inm(vs);
       if (c.subject !== asunto || !c.html.includes(`${asunto}</td>`)) F(`18b · el inmediato con [${vs.join(", ")}] dice «${c.subject}», debía «${asunto}»`);
     }
@@ -777,6 +784,19 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     // (2) la franja cuenta solo los Comprar
     if (convienenEnSeleccion([dep(C), dep(A), dep(C)]) !== 2) F(`18b · la franja cuenta ${convienenEnSeleccion([dep(C), dep(A), dep(C)])} con [Comprar, Ajustar, Comprar], debía 2`);
     if (convienenEnSeleccion([{ tramo: "negociar" }, {}, { veredicto: A }]) !== 2) F("18b · sin la regla, la franja cambió");
+    // ⚠ ACTA (15-dic-2026, ajuste b de la tanda 6, decisión de Fabrizio) · con un Ajustar en la lista, la franja dice solo «Hoy convienen
+    // N deptos en Gran Santiago.» (N, los Comprar de la noche); sin Ajustar, «Estos son N de los…» como siempre.
+    {
+      const { lineaConvienen, traeAjustar } = await import("../../../src/lib/explorar/puerta-correos");
+      const { puertaExplorarCorreo } = await import("../../../src/lib/explorar/puerta-correos-servidor");
+      if (lineaConvienen(2, 6695, true) !== "Hoy convienen 6.695 deptos en Gran Santiago.") F(`18b · la franja con Ajustar dice «${lineaConvienen(2, 6695, true)}»`);
+      if (lineaConvienen(2, 6695) !== "Estos son 2 de los 6.695 deptos que convienen hoy en Gran Santiago.") F("18b · la franja sin Ajustar cambió");
+      if (!traeAjustar([dep(C), dep(A)]) || traeAjustar([dep(C), dep(C)]) || traeAjustar([{ veredicto: A }])) F("18b · traeAjustar no distingue un Ajustar de la regla");
+      const p = await puertaExplorarCorreo({ baseClic: "https://refranco.ai/api/semanal/clic?t=x", de: "semanal", n: 2, regla: true, conAjustar: true }, { convienen: async () => 6695 });
+      if (p?.linea !== "Hoy convienen 6.695 deptos en Gran Santiago.") F(`18b · el correo con Ajustar lleva la franja «${p?.linea}»`);
+      for (const [g, re] of [["src/lib/guia/semanal-servidor.ts", /regla: correoConRegla\(deptos\), conAjustar: traeAjustar\(deptos\),/], ["src/lib/guia/del-dia-servidor.ts", /regla: correoConRegla\(deptos\), conAjustar: traeAjustar\(deptos\),/], ["src/lib/guia/inmediato-servidor.ts", /regla: correoConRegla\(items\), conAjustar: traeAjustar\(items\),/], ["src/components/deptos/PrimeraSeleccion.tsx", /lineaConvienen\(convienenEnSeleccion\(items\), datos\.totalNoche, traeAjustar\(items\)\)/], ["src/app/dashboard/page.tsx", /lineaConvienen\(convienenEnSeleccion\(filasPuerta\), totalNoche, traeAjustar\(filasPuerta\)\)/]] as Array<[string, RegExp]>)
+        if (!re.test(codigo(g))) F(`18b · ${g} no le dice a la franja si la lista trae Ajustar`);
+    }
     const pcs = codigo("src/lib/explorar/puerta-correos-servidor.ts");
     if (!/convienenGuardado\(p\.regla === true\)/.test(pcs)) F("18b · la franja de un correo con la regla no lee el número de la regla");
     for (const [g, re] of [["src/lib/guia/semanal-servidor.ts", /de: "semanal", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.deptosCortos\]\), regla: correoConRegla\(deptos\)/], ["src/lib/guia/del-dia-servidor.ts", /de: "del_dia", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.cortos\]\), regla: correoConRegla\(deptos\)/], ["src/lib/guia/inmediato-servidor.ts", /de: "inmediato", n: convienenEnSeleccion\(items\), regla: correoConRegla\(items\)/]] as const) if (!re.test(codigo(g))) F(`18b · ${g} no pide la franja con la regla del correo`);
@@ -811,6 +831,96 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const { puedeAnalizarPrimero } = await import("../../../src/lib/guia/del-dia");
     const pa = { token: "t", combinacion: { piePct: 20, plazoAnios: 30 } };
     if (puedeAnalizarPrimero(pa, { enSeleccion: true, yaNoConviene: true }) || !puedeAnalizarPrimero(pa, { enSeleccion: true })) F("18b · en la primera selección, lo que ya no conviene tiene botón");
+  }
+
+  // ── §19 · EL INFORME CON LA REGLA (tanda 7, 15-dic-2026; láminas 20 y 20a) ─────────────────────────────────────────────────────────
+  // ACTA: el informe que nace de un aviso con la regla encendida para la persona guarda `results.regla` (informe-servidor.ts) y su portada
+  // dice el NIVEL: chip, titular, cifra grande, «Esto es lo que pesa» con tres filas (flecha arriba azul, abajo ciruela, nunca rojo) y la
+  // segunda capa «Con tu crédito» con la TIR y el Franco Score. El nivel es el de la noche si el precio y el arriendo son los de la noche y
+  // la versión del cálculo es la de hoy; si no, se recalcula. Los informes de antes no se tocan. El cobro compara nivel con nivel; el pop-up
+  // no recalcula el veredicto con el pie ni el plazo; Franco dice «conviene» y da el puntaje solo si se lo preguntan.
+  {
+    const I = await import("../../../src/lib/regla-comprar/informe");
+    const S = await import("../../../src/lib/regla-comprar/informe-servidor");
+    const base = { version: ReglaActivo.VERSION_ACTIVO, nivel: "Comprar", nivelSinMargen: null, rebajaPct: null, rebajaSobre15: null, precioUF: 4000, objetivoUF: null, gEsperable: 1, gNormal: 3, gEmpate: 0.6, tirDepto: 6.1, tirObjetivo: null, valorMedioUF: 4000, testigo: "precio", tirPlata: 9.5, piePct: 20, plazo: 30, cambio: null, fuente: "noche", insumos: { tasa: 4.1, uf: 39600, at: "2026-12-15T05:00:00Z" } } as const;
+    type RI = Parameters<typeof I.portadaRegla>[0];
+    const P = (r: Partial<RI>, flujo = -78000) => I.portadaRegla({ ...base, ...r } as RI, { flujo, score: 68, comuna: "Ñuñoa", codigo: "F-48210" });
+    // (a) Comprar: la lámina 20
+    const c = P({});
+    if (c.linea !== "Ñuñoa · Renta larga · F-48210" || c.chip !== "✓ COMPRAR" || c.clase !== "c") F(`19 · Comprar: línea «${c.linea}» o chip «${c.chip}» no son los de la lámina 20`);
+    if (c.titular !== "Conviene: deja ganancia aunque el depto suba poco de valor." || c.cifra !== "$78.000 que pones al mes" || c.subtitulo !== "Compra. Esto es lo que pesa:") F(`19 · Comprar: «${c.titular}» / «${c.cifra}» / «${c.subtitulo}»`);
+    if (c.filas.length !== 3 || c.filas[0].dir !== "arriba" || c.filas[0].cifra !== "6,1 %" || !/sube solo 1 % al año/.test(c.filas[0].texto) || c.filas[2].dir !== "abajo" || c.filas[2].cifra !== "$78.000") F(`19 · Comprar: las filas no son las de la lámina (${JSON.stringify(c.filas)})`);
+    if (c.capa.titulo !== "Con tu crédito: pie 20 % a 30 años" || c.capa.tir !== "9,5 %" || c.capa.score !== "68 de 100") F(`19 · Comprar: la segunda capa «${JSON.stringify(c.capa)}»`);
+    if (P({ gEsperable: 1.8 }).filas[0].texto.indexOf("1,8 %") < 0) F("19 · la primera fila de un Comprar no usa lo esperable de su comuna (dice un 1 % fijo)");
+    // (b) Ajustar: la lámina 20a, en ciruela
+    const a = P({ nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaPct: 8, rebajaSobre15: false, objetivoUF: 3680, tirDepto: 3.9, tirObjetivo: 5.0 }, 24000);
+    if (a.chip !== "− AJUSTAR" || a.clase !== "a" || a.titular !== "Conviene si lo consigues en UF 3.680." || a.cifra !== "8 % menos que el precio publicado" || a.subtitulo !== "Negocia. Esto es lo que pesa:") F(`19 · Ajustar: «${a.chip}» «${a.titular}» «${a.cifra}»`);
+    if (a.filas[0].dir !== "abajo" || a.filas[1].texto !== "A UF 3.680 pasa a Comprar." || a.filas[1].cifra !== "5,0 %" || a.filas[2].texto !== "El arriendo cubre la cuota." || a.filas[2].cifra !== "+$24.000") F(`19 · Ajustar: las filas no son las de la lámina 20a (${JSON.stringify(a.filas)})`);
+    // (c) por poco: el texto aprobado
+    const pp = P({ nivel: "Ajustar", nivelSinMargen: "Comprar", rebajaPct: 2.8, rebajaSobre15: false, objetivoUF: 3888 });
+    if (pp.titular !== "Conviene por poco: si el arriendo sale algo más bajo, deja de convenir. Con holgura, conviene desde UF 3.888.") F(`19 · por poco: «${pp.titular}»`);
+    // (d) más de 15 % y No conviene: se muestran como No conviene, sin precio objetivo
+    for (const [n, r] of [["Ajustar sobre 15 %", { nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaSobre15: true, objetivoUF: null, gEmpate: 2.4 }], ["No conviene", { nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4.6 }]] as const) {
+      const p = P(r as Partial<RI>);
+      if (p.chip !== "✕ NO CONVIENE" || p.clase !== "b" || /UF \d/.test(p.titular) || p.subtitulo !== "No lo compres. Esto es lo que pesa:") F(`19 · ${n}: no se muestra como No conviene («${p.chip}» «${p.titular}»)`);
+      if (/Ajustar/i.test(JSON.stringify(p))) F(`19 · ${n}: nombra «Ajustar»`);
+    }
+    if (I.nivelVisible({ nivel: "Ajustar", rebajaSobre15: true, objetivoUF: 3400 }) !== "No conviene" || I.nivelVisible({ nivel: "Ajustar", rebajaSobre15: false, objetivoUF: 3400 }) !== "Ajustar") F("19 · un Ajustar con más de 15 % no se muestra como No conviene (o uno con precio objetivo deja de ser Ajustar)");
+    if (I.veredictoDeRegla({ ...base, nivel: "Ajustar", rebajaSobre15: true, objetivoUF: null } as RI) !== "BUSCAR OTRA" || I.veredictoDeRegla({ ...base, nivel: "Ajustar", rebajaPct: 8, objetivoUF: 3680 } as RI) !== "AJUSTA SUPUESTOS") F("19 · el veredicto del informe no sigue al nivel visible");
+    // (e) nunca rojo, montos en miles
+    for (const p of [c, a, pp]) for (const f of p.filas) if (f.cifra && /\$\d{1,3}\.\d{3}\.\d{3}|\$\d+\.\d{3}(?!$)/.test(f.cifra) && !/000$/.test(f.cifra)) F(`19 · un monto no va a miles: «${f.cifra}»`);
+    // (f) el cambio, con «conviene» y nunca el nivel como verbo
+    const cam = (r: Partial<RI>) => I.lineaCambio({ ...base, ...r } as RI) ?? "";
+    if (cam({ cambio: "arriendo", nivel: "Ajustar", rebajaPct: 6, objetivoUF: 3760 }) !== "Con el arriendo que pusiste, conviene desde UF 3.760.") F(`19 · cambio de arriendo: «${cam({ cambio: "arriendo", nivel: "Ajustar", rebajaPct: 6, objetivoUF: 3760 })}»`);
+    if (cam({ cambio: "precio", precioUF: 3700 }) !== "Con UF 3.700, conviene.") F(`19 · cambio de precio: «${cam({ cambio: "precio", precioUF: 3700 })}»`);
+    if (cam({}) !== "") F("19 · sin cambio, el informe dice una línea de cambio");
+    if (I.avisoCambioRegla({ ...base, nivel: "Ajustar", rebajaPct: 6, objetivoUF: 3760 } as RI) !== "Cambió desde que lo viste: ahora conviene desde UF 3.760.") F("19 · el aviso del cobro con la regla no es el aprobado");
+    for (const t of [c, a, pp].flatMap((p) => [p.titular, ...p.filas.map((f) => f.texto)])) if (/\b(compra|ajusta|ajustar)\b(?! esto)/i.test(t) && !/pasa a Comprar/.test(t)) F(`19 · un texto usa el nivel como verbo: «${t}»`);
+    // (g) el pop-up: sin «Con pie 10 % cambia a…», solo lo que se pone al mes
+    if (I.POPUP_REGLA.pones(10, 30, -45120) !== "Con pie 10 % a 30 años, pones $45.000 al mes." || I.POPUP_REGLA.pones(20, 30, 49232) !== "Con pie 20 % a 30 años, te sobran $49.000 al mes.") F("19 · el pop-up no dice «Pones al mes» a miles");
+    if (I.POPUP_REGLA.frase("AJUSTA SUPUESTOS", 3010) !== "conviene desde UF 3.010" || I.POPUP_REGLA.frase("BUSCAR OTRA", null) !== "no conviene" || I.POPUP_REGLA.frase("COMPRAR", null) !== "conviene") F("19 · la frase del pop-up no dice «conviene»");
+    const pop = codigo("src/components/guia/AvisoAntesDeAnalizar.tsx");
+    if (!/const da = !regla && cambio && cambiada && recal \? textoCambio\(/.test(pop)) F("19 · con la regla, el pop-up todavía dice «Con pie 10 % cambia a…»");
+    if (!/const bloqueado = regla \? false : bloqueaAnalizar\(/.test(pop)) F("19 · con la regla, el pop-up frena «Analizar» esperando un veredicto que no cambia");
+    if (!/<ChipVeredicto v=\{enTarjeta\.veredicto as Veredicto\} etiqueta=\{etiquetaRegla\(enTarjeta\.veredicto\)\} \/> \{POPUP_REGLA\.frase\(enTarjeta\.veredicto, regla\.objetivoUF\)\}/.test(pop)) F("19 · el chip del pop-up con la regla lleva puntaje o no dice «conviene»");
+    // (h) el cálculo: la noche solo con el mismo precio, el mismo arriendo y la versión de hoy
+    const xFalso = { aviso: { precioUF: 4000, condicion: "usado" }, candidato: { precioUF: 4000 }, arriendoMensual: 750000, frenoPct: 0, cfg: { tasa: 4.1, uf: 39600 }, asOf: new Date() } as unknown as ReglaActivo.Insumos;
+    const vivo = (o: Record<string, unknown>) => ({ x: xFalso, baseUF: null, nivel: "Comprar", gEmpate: 0.6, gPesimista: 1, frenoConDato: true, guardado: {} as never, flujosNoche: {}, rebajaPct: null, rebajaSobre15: null, nivelSinMargen: "Comprar", testigo: "precio", at: "2026-12-15T05:00:00Z", version: ReglaActivo.VERSION_ACTIVO, ...o }) as unknown as Awaited<ReturnType<typeof import("../../../src/lib/activo/vivo-servidor").avisoVivo>>;
+    const noche = S.reglaDelAviso(vivo({})!, { precioUF: 4000, arriendo: 750000, piePct: 20, plazo: 30 });
+    if (noche?.fuente !== "noche" || noche.nivel !== "Comprar" || noche.cambio !== null) F("19 · con los datos de la noche, el nivel no es el guardado");
+    if (S.cambioContraNoche(xFalso, { precioUF: 4000, arriendo: 700000 }) !== "arriendo" || S.cambioContraNoche(xFalso, { precioUF: 3900, arriendo: 750000 }) !== "precio" || S.cambioContraNoche(xFalso, { precioUF: 3900, arriendo: 1 }) !== "ambos") F("19 · cambioContraNoche no distingue precio, arriendo y ambos");
+    const otra = await S.reglaParaInforme({} as SupabaseClient, { userId: "u", avisoId: "a", precioUF: 4000, arriendo: 750000, piePct: 20, plazo: 30 }, { encendida: async () => true, vivo: async () => vivo({ version: "otra-version" }) });
+    if (otra?.fuente === "noche") F("19 · una fila de otra versión del cálculo da el nivel guardado (no se recalcula)");
+    let leyo = false;
+    const apagada = await S.reglaParaInforme({} as SupabaseClient, { userId: "u", avisoId: "a", precioUF: 4000, arriendo: 750000, piePct: 20, plazo: 30 }, { encendida: async () => false, vivo: async () => { leyo = true; return vivo({}); } });
+    if (apagada !== null || leyo) F("19 · con la regla apagada para la persona, el informe calcula (o lee) el nivel");
+    const revienta = await S.reglaParaInforme({} as SupabaseClient, { userId: "u", avisoId: "a", precioUF: 4000, arriendo: 750000, piePct: 20, plazo: 30 }, { encendida: async () => true, vivo: async () => { throw new Error("x"); } });
+    if (revienta !== null) F("19 · si la lectura revienta, el informe no sale con el motor");
+    // (i) el cableado: la ruta guarda la regla y compara nivel con nivel; el informe la lee de la fila guardada
+    const ruta = codigo("src/app/api/lo-que-sigue/guia/analizar/route.ts");
+    if (!/const regla = reglaHoy !== undefined \? reglaHoy : await reglaParaInforme\(admin, \{ userId: user\.id, avisoId: aviso\.avisoId, precioUF: body\.precio, arriendo: body\.arriendo, piePct: body\.piePct, plazo: body\.plazoCredito \}\);\s*const result = regla \? \{ \.\.\.runAnalysis\(body, ufValue, medianaComuna\), regla \} : runAnalysis\(body, ufValue, medianaComuna\);/.test(ruta)) F("19 · la ruta no guarda results.regla al crear el informe");
+    if (!/const mostrado = reglaPersona\s*\?\s*\(reglaHoy \? \(desdeCorreo \? mostradoCorreo : mostradoGuia \?\? await mostradoDeNivel\(admin, aviso\.avisoId\)/.test(ruta)) F("19 · con la regla, lo mostrado no es el nivel (o se coteja sin el nivel de hoy)");
+    if (!/const hoy: VeredictoHoy = reglaHoy\s*\?\s*\{ veredicto: veredictoDeRegla\(reglaHoy\), score: null, frase: avisoCambioRegla\(reglaHoy\) \}/.test(ruta)) F("19 · con la regla, lo de hoy no es el nivel (o el aviso no dice «conviene»)");
+    if (!/delInforme = regla \? \{ veredicto: veredictoDeRegla\(regla\), score: null \}/.test(ruta)) F("19 · el pop-up compara el informe con la regla contra un puntaje");
+    const ms = codigo("src/lib/guia/mostrado-servidor.ts");
+    if ((ms.match(/if \(deOtraRegla\(reglaDeLoGuardado\((it|r)\), opts\.regla === true\)\) return null;/g) ?? []).length !== 2) F("19 · el correo o la guía se comparan contra la otra regla");
+    const ltr = codigo("src/app/analisis/[id]/informe-ltr.tsx");
+    if (!/const reglaGuardada = reglaDeResults\(\(data as \{ results\?: unknown \}\)\.results\);/.test(ltr) || !/reglaGuardada && analisis\.user_id && \(await reglaEncendida\(createServiceClient\(\), analisis\.user_id\)\) \? reglaGuardada : null/.test(ltr)) F("19 · el informe no lee la regla de la fila guardada con la regla encendida para su dueño");
+    const grid = codigo("src/components/analysis/SubjectCardGrid.tsx");
+    if (!/!portadaRegla && hallazgosOrdenados\.length > 0/.test(grid) || !/\{portadaRegla \? despuesDeLaCard : \(/.test(grid)) F("19 · con la regla, el informe repite los hallazgos o la recomendación del motor");
+    // (j) Franco dentro del depto
+    const { CASOS_DEPTO_REGLA } = await import("../banco/situaciones/regla-comprar");
+    const { respuestaConviene } = await import("../../../src/lib/franco-conversa/depto/dudas-codigo");
+    const { respuestaPuntaje } = await import("../../../src/lib/franco-conversa/depto/responder");
+    for (const k of CASOS_DEPTO_REGLA) {
+      const t = (k.pregunta === "conviene" ? respuestaConviene({ veredicto: "COMPRAR", score: null, aFavor: null, enContra: null, regla: k.regla }) : respuestaPuntaje({ score: null, regla: k.regla })) ?? "";
+      if (!k.si.every((re) => re.test(t)) || k.no.some((re) => re.test(t))) F(`19 · banco ${k.id} (${k.nota}): «${t}»`);
+    }
+    if (respuestaPuntaje({ score: 74 }) !== "El informe le da 74 de 100.") F("19 · sin la regla, Franco cambió cómo da el puntaje");
+    const ds = codigo("src/lib/franco-conversa/depto/datos-servidor.ts");
+    if (!/rf \? \{ \.\.\.d, veredicto: rf\.veredicto, score: null, regla: \{ \.\.\.rf\.regla, score: d\.score \?\? null \} \} : d/.test(ds) || (ds.match(/conRegla\(/g) ?? []).length < 2) F("19 · Franco no lee el nivel del informe (o dice el puntaje sin que se lo pregunten)");
+    // (k) «Lo que ve Franco»: el nivel solo con la regla para todos, y sin rehacer lecturas
+    if (!/const nivelRegla = \(await reglaEnLosMensajes\(\)\) \?/.test(codigo("src/lib/invierte-v2/lectura-franco-servidor.ts"))) F("19 · «Lo que ve Franco» lee el nivel con la regla solo en prueba (la lectura la ven todos)");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

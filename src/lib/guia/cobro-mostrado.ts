@@ -37,6 +37,8 @@ export interface Mostrado {
 export interface VeredictoHoy {
   veredicto: string | null;
   score: number | null;
+  /** Con la regla de Comprar (tanda 7): el aviso dicho con «conviene» («Cambió desde que lo viste: ahora conviene desde UF X.»). */
+  frase?: string;
 }
 
 const norm = (v: string | null | undefined) => (typeof v === "string" ? v.trim().toUpperCase() : "");
@@ -97,7 +99,7 @@ export const COBRO_MOSTRADO_COPY = {
 /** Lo que guarda el informe (`input_data.origenAviso`) para decirlo y para auditarlo. */
 export interface MarcaCambio {
   mostrado: { veredicto: string; score: number | null; at: string; fuente: Mostrado["fuente"] };
-  hoy: { veredicto: string | null; score: number | null };
+  hoy: { veredicto: string | null; score: number | null; frase?: string };
 }
 
 /** «Este depto cambió desde que te lo mostramos: salía Comprar, ahora sale Ajustar.» */
@@ -113,6 +115,8 @@ export function lineaCambioPortada(inputData: unknown): string | null {
   if (!o) return null;
   if (o.cobroDevuelto && typeof o.cobroDevuelto === "object") return COBRO_MOSTRADO_COPY.devuelto;
   const a = o.cambioAvisado as MarcaCambio | undefined;
+  // Con la regla (tanda 7), la frase con «conviene» que se le dijo en el aviso; sin ella, salía X, ahora sale Y.
+  if (a && typeof a === "object" && typeof a.hoy?.frase === "string" && a.hoy.frase) return a.hoy.frase;
   if (a && typeof a === "object" && a.mostrado?.veredicto && a.hoy?.veredicto) return lineaCambioAvisado(a);
   return null;
 }

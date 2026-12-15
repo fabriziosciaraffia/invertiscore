@@ -52,6 +52,7 @@ import type { PrimerDepto } from "@/lib/deptos/servidor";
 import "@/app/deptos/deptos.css";
 import { CeldasRegla } from "@/components/regla-comprar/CeldasRegla";
 import { reglaDeLoGuardado } from "@/lib/regla-comprar/correos";
+import { precioObjetivoUF } from "@/lib/regla-comprar/tarjeta";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 const ESPERA_MS = 4000;
@@ -176,7 +177,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
           await new Promise((ok) => setTimeout(ok, ESPERA_EN_CURSO_MS));
           continue;
         }
-        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null } };
+        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null; frase?: string } };
         if (res.ok && d.id) {
           const nuevo = d.id;
           setResumenesAqui((m) => ({ ...m, [nuevo]: { veredicto: d.veredicto ?? null, score: d.score ?? null, fecha: new Date().toISOString() } }));
@@ -189,7 +190,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró; el pop-up pregunta si lo analiza igual.
         // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró; el pop-up avisa y la persona decide.
         if (res.ok && d.estado === "precio-bajo") { avisoVisto.current = "precio-bajo"; setConfirmar({ it, sin: false }); setInforme(informePrecioBajo(paso0)); break; }
-        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null })); break; }
+        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, frase: typeof d.ahora.frase === "string" ? d.ahora.frase : undefined })); break; }
         // Se dio de baja recién, o la cola ya rearmó la selección sin este: el pop-up lo dice y, al cerrarlo, se relee la lista.
         if (res.status === 410 && d.error === "despublicado") { fallar("despublicado"); break; }
         if (d.error === "combinacion") { fallar("fuera"); break; }
@@ -347,6 +348,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
 
       {confirmar && datos?.combinacion && (
         <AvisoAntesDeAnalizar
+          regla={reglaDeLoGuardado(confirmar.it) === "activo" ? { objetivoUF: precioObjetivoUF(confirmar.it.precioUF, (confirmar.it as { rebajaPct?: number | null }).rebajaPct) } : null}
           depto={{ comuna: confirmar.it.comuna, tipologia: confirmar.it.tipologia, m2: confirmar.it.m2, precioUF: confirmar.it.precioUF, condicion: confirmar.it.condicion }}
           combinacion={datos.combinacion}
           finanzas={{ tasa: datos.finanzas.tasa, uf: datos.finanzas.uf, arriendo: datos.finanzas.arriendos[confirmar.it.avisoId] ?? null }}

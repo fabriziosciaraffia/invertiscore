@@ -20,6 +20,8 @@ const pctTxt = (r: string | null | undefined) => (r ? r.replace(/\s?%$/, " %") :
 export const DUDA_COPY = {
   /** A1: la primera frase es el veredicto. */
   veredicto: (v: string, score: number | null) => `El informe dice ${veredictoEnPregunta(v)}${score != null ? `, con ${score} de 100` : ""}.`,
+  /** Con la regla (tanda 7): «El informe dice que conviene desde UF 3.680.» */
+  veredictoRegla: (frase: string) => `El informe dice que ${frase}.`,
   pesos: (a: string | null, c: string | null) => (a && c ? `A favor pesa ${a}; en contra, ${c}.` : a ? `Lo que más pesa a favor es ${a}.` : c ? `Lo que más pesa en contra es ${c}.` : null),
   /** A5: la segunda vez, en simple (una frase, con una cifra como mucho) y de qué depende. */
   simple: {
@@ -47,9 +49,10 @@ const CONVIENE = / (me )?conviene | lo compro | comprarlo | me lo compro | deber
 /** ¿Pregunta si le conviene ESTE depto? (no «a qué precio conviene ofertar», que es ofertar, ni «por qué conviene», que es el porqué). */
 export const preguntaConviene = (texto: string): boolean => { const t = plano(texto); return CONVIENE.test(t) && !/ por ?que |ofert|ofrez|ofrec|negoci|a que precio|amobl|renta corta|airbnb/.test(t); };
 /** A1: el veredicto primero, después lo que más pesa a favor y en contra. null sin veredicto (Mis deptos sin informe: va al modelo). */
-export function respuestaConviene(d: Pick<DeptoAbierto, "veredicto" | "score" | "aFavor" | "enContra">): string | null {
+export function respuestaConviene(d: Pick<DeptoAbierto, "veredicto" | "score" | "aFavor" | "enContra"> & Partial<Pick<DeptoAbierto, "regla">>): string | null {
   if (!d.veredicto) return null;
-  return [DUDA_COPY.veredicto(d.veredicto, d.score ?? null), DUDA_COPY.pesos(d.aFavor ?? null, d.enContra ?? null)].filter(Boolean).join(" ");
+  // Con la regla (tanda 7): el nivel con «conviene», sin puntaje (el puntaje es de su crédito y va solo si lo pregunta).
+  return [d.regla ? DUDA_COPY.veredictoRegla(d.regla.frase) : DUDA_COPY.veredicto(d.veredicto, d.score ?? null), DUDA_COPY.pesos(d.aFavor ?? null, d.enContra ?? null)].filter(Boolean).join(" ");
 }
 
 // ── A5 · LA SEGUNDA VEZ QUE PIDE DECIDIR ─────────────────────────────────────────

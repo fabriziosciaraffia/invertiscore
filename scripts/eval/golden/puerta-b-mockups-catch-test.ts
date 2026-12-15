@@ -171,7 +171,10 @@ export async function runPuertaBMockupsTier(): Promise<{ hard: number }> {
         || A.bloqueaAnalizar({ sin: false, esBase: false, recalculando: false, evaluacion: peor }) || A.bloqueaAnalizar({ sin: false, esBase: true, recalculando: false, evaluacion: null }) || A.bloqueaAnalizar({ sin: true, esBase: false, recalculando: true, evaluacion: null }))
         F("3 · con otra combinación se puede analizar sin el veredicto recalculado (o la base queda bloqueada)");
       const av = codigo("src/components/guia/AvisoAntesDeAnalizar.tsx");
-      if (!/const bloqueado = bloqueaAnalizar\(\{ sin, esBase: !cambiada, recalculando, evaluacion: recal \}\);/.test(av) || !/bloqueado=\{bloqueado\}/.test(av)) F("3 · el pop-up no bloquea «Analizar» mientras recalcula");
+      // ⚠ ACTA (15-dic-2026, regla de Comprar tanda 7, decisión de Fabrizio): con la regla, el nivel no depende del pie ni del plazo y el
+      // pop-up recalcula solo «Pones al mes», así que no hay veredicto recalculado que esperar (`regla ? false :`). Sin la regla, el bloqueo de
+      // siempre, exacto; la rama de la regla la prueba REGLA-COMPRAR §19.
+      if (!/const bloqueado = (?:regla \? false : )?bloqueaAnalizar\(\{ sin, esBase: !cambiada, recalculando, evaluacion: recal \}\);/.test(av) || !/bloqueado=\{bloqueado\}/.test(av)) F("3 · el pop-up no bloquea «Analizar» mientras recalcula");
       if (!/disabled=\{submitting \|\| bloqueado\}/.test(codigo("src/components/formulario-v4/ModalPlausibilidad.tsx"))) F("3 · el modal no deshabilita el principal con el bloqueo");
       // Una respuesta tardía de otra combinación no pisa; si no pudo, se dice y sigue bloqueado.
       if (!/void cambio\.recalcular\(combo\)\.then\(\(r\) => \{ if \(pedido\.current === n\) \{ setRecal\(r\); setFallo\(!r\); setRecalculando\(false\); \} \}\)/.test(av) || !/data-aviso="fallo">\{AVISO_ANALIZAR\.sinRecalculo\}/.test(av)) F("3 · el pop-up no recalcula en cada cambio (o una respuesta tardía pisa a la nueva, o no dice que no pudo)");

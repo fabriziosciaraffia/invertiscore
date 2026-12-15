@@ -1,0 +1,258 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// EL INFORME CON LA REGLA DE COMPRAR (tanda 7, 15-dic-2026; docs/motor/regla-comprar-diseno.md §E, lugar 12; láminas 20 y 20a).
+// Puro y sin servidor: lo que se guarda en `results.regla` al crear el informe (informe-servidor.ts) y cómo se dice en la portada.
+//   · La primera capa es el nivel de la regla: Comprar (azul), Ajustar (ciruela) o No conviene. Un Ajustar con rebaja de más de 15 %
+//     se muestra como No conviene, igual que en todas las pantallas: no existe «Ajustar · ni con una rebaja de 15 %».
+//   · El Ajustar que con el margen conviene por poco (sin margen sería Comprar) dice el texto aprobado: «Conviene por poco: si el
+//     arriendo sale algo más bajo, deja de convenir. Con holgura, conviene desde UF X.»
+//   · La segunda capa, «Con tu crédito», lleva la TIR de tu plata y el Franco Score: el puntaje nunca es el veredicto.
+//   · Ningún monto va en rojo. Los montos del mes, a miles.
+//   · Si la persona cambió el precio o el arriendo, la línea lo dice con «conviene», nunca con el nombre del nivel como verbo.
+// Lo fija el tier REGLA-COMPRAR §19.
+// ─────────────────────────────────────────────────────────────────────────────
+import type { Veredicto } from "@/lib/types";
+import { MARGEN_COPY, milesMes, precioObjetivoUF, VEREDICTO_DE_NIVEL } from "./tarjeta";
+
+export type NivelRegla = "Comprar" | "Ajustar" | "No conviene";
+
+/** Lo que se guarda en `results.regla` al crear un informe desde un aviso con la regla encendida para la persona. */
+export interface ReglaInforme {
+  /** La versión del cálculo (regla-activo.ts › VERSION_ACTIVO). */
+  version: string;
+  /** El nivel que decide: con el margen en el arriendo y la rebaja mínima aplicada. */
+  nivel: NivelRegla;
+  /** El nivel con el arriendo estimado, sin margen: para el «conviene por poco». */
+  nivelSinMargen: NivelRegla | null;
+  rebajaPct: number | null;
+  rebajaSobre15: boolean | null;
+  /** El precio con que se calculó (el del informe) y el precio objetivo de un Ajustar (solo con rebaja de 15 % o menos). */
+  precioUF: number;
+  objetivoUF: number | null;
+  /** Lo esperable en la comuna: el g pesimista de la regla (1 % más el freno de la comuna), en %. */
+  gEsperable: number;
+  gNormal: number;
+  gEmpate: number | null;
+  /** La TIR del depto (sin crédito) si sube lo esperable, al precio del informe y al precio objetivo. */
+  tirDepto: number | null;
+  tirObjetivo: number | null;
+  valorMedioUF: number | null;
+  testigo: string | null;
+  /** La TIR de tu plata si sube lo esperable, con el pie y el plazo del informe. */
+  tirPlata: number | null;
+  piePct: number;
+  plazo: number;
+  /** Qué cambió la persona contra la noche (precio, arriendo o los dos); null si nada. */
+  cambio: "precio" | "arriendo" | "ambos" | null;
+  /** «noche»: el nivel guardado por el cron; «vivo»: calculado al crear, con los insumos de la noche. */
+  fuente: "noche" | "vivo";
+  insumos: { tasa: number; uf: number; at: string };
+}
+
+const esNivel = (x: unknown): x is NivelRegla => x === "Comprar" || x === "Ajustar" || x === "No conviene";
+const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
+
+/** `results.regla` leído con cuidado: null si falta o no tiene la forma (un informe de antes de la tanda 7 no lo tiene). */
+export function reglaDeResults(results: unknown): ReglaInforme | null {
+  const r = results && typeof results === "object" ? (results as { regla?: unknown }).regla : null;
+  if (!r || typeof r !== "object") return null;
+  const x = r as Partial<ReglaInforme>;
+  if (!esNivel(x.nivel) || num(x.precioUF) == null || num(x.gEsperable) == null) return null;
+  return x as ReglaInforme;
+}
+
+/** El nivel que se MUESTRA: un Ajustar sin precio objetivo (rebaja de más de 15 %) es No conviene, como en todas las pantallas. */
+export function nivelVisible(r: Pick<ReglaInforme, "nivel" | "objetivoUF" | "rebajaSobre15">): NivelRegla {
+  if (r.nivel === "Ajustar" && (r.rebajaSobre15 === true || r.objetivoUF == null)) return "No conviene";
+  return r.nivel;
+}
+
+/** ¿Conviene por poco? Un Ajustar que se muestra (con precio objetivo) y que sin el margen sería Comprar. */
+export const porPoco = (r: ReglaInforme): boolean => nivelVisible(r) === "Ajustar" && r.nivelSinMargen === "Comprar";
+
+/** El veredicto que persiste el sitio, del nivel que se muestra: lo usan el color del informe, Franco y el cobro. */
+export const veredictoDeRegla = (r: ReglaInforme): Veredicto => VEREDICTO_DE_NIVEL[nivelVisible(r)];
+
+/** El precio objetivo de un Ajustar, como lo calcula la tarjeta del mapa (tarjeta.ts › precioObjetivoUF). */
+export const objetivoDe = (precioUF: number, rebajaPct: number | null): number | null => precioObjetivoUF(precioUF, rebajaPct);
+
+// ── LOS TEXTOS ──────────────────────────────────────────────────────────────
+const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
+/** «6,1 %». */
+export const pct1 = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+/** «1 %» o «0,6 %»: lo esperable, sin decimales de más. */
+export const pctG = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { maximumFractionDigits: 1 })} %`;
+/** Entre el precio y el valor del medio, hasta este % se dice «en línea». */
+export const TOLERANCIA_EN_LINEA_PCT = 2;
+
+export const INFORME_REGLA_COPY = {
+  modalidad: "Renta larga",
+  chip: { Comprar: "✓ COMPRAR", Ajustar: "− AJUSTAR", "No conviene": "✕ NO CONVIENE" } as Record<NivelRegla, string>,
+  titular: {
+    Comprar: "Conviene: deja ganancia aunque el depto suba poco de valor.",
+    Ajustar: (uf: number) => `Conviene si lo consigues en UF ${miles(uf)}.`,
+    porPoco: (uf: number) => `Conviene por poco: si el arriendo sale algo más bajo, deja de convenir. ${MARGEN_COPY.conHolgura(miles(uf))}`,
+    noConviene: "No conviene: para dejar ganancia tendría que subir más de lo esperable.",
+  },
+  subtitulo: { Comprar: "Compra. Esto es lo que pesa:", Ajustar: "Negocia. Esto es lo que pesa:", "No conviene": "No lo compres. Esto es lo que pesa:" } as Record<NivelRegla, string>,
+  cifraPones: (mes: string) => `$${mes} que pones al mes`,
+  cifraSobran: (mes: string) => `$${mes} que te sobran al mes`,
+  cifraNoPones: "No pones plata al mes",
+  cifraRebaja: (p: number) => `${p} % menos que el precio publicado`,
+  fila: {
+    dejaGanancia: (g: string) => `Deja ganancia aun si el depto sube solo ${g} al año.`,
+    cortaAjustar: "Al precio publicado, la ganancia queda corta si el depto sube poco.",
+    cortaNo: (g: string) => `Al precio publicado, la ganancia queda corta si el depto sube ${g} al año.`,
+    porPocoPublicado: `Al precio publicado ${MARGEN_COPY.porPoco}`,
+    pasaAComprar: (uf: number) => `A UF ${miles(uf)} pasa a Comprar.`,
+    conHolgura: (uf: number) => `A UF ${miles(uf)} conviene con holgura.`,
+    ni15: "Ni con 15 % menos llega a convenir.",
+    tendriaQueSubir: (g: string) => `Para convenir tendría que subir ${g} al año.`,
+    niSubiendo: "Ni subiendo mucho de valor llega a convenir.",
+    enLinea: "El precio está en línea con sus vecinos y con su arriendo.",
+    sobre: "El precio está sobre lo que dicen sus vecinos y su arriendo.",
+    bajo: "El precio está bajo lo que dicen sus vecinos y su arriendo.",
+    noCubre: "El arriendo no cubre la cuota: pones plata cada mes.",
+    cubre: "El arriendo cubre la cuota.",
+  },
+  capa: {
+    titulo: (pie: number, plazo: number) => `Con tu crédito: pie ${pie} % a ${plazo} años`,
+    tir: "Ganancia de tu plata (TIR)",
+    score: "Franco Score",
+    scoreValor: (s: number) => `${s} de 100`,
+  },
+  /** La línea cuando la persona cambió un dato (con «conviene», nunca el nombre del nivel como verbo). */
+  cambio: {
+    quien: { precio: (uf: number) => `Con UF ${miles(uf)}`, arriendo: "Con el arriendo que pusiste", ambos: "Con el precio y el arriendo que pusiste" },
+    Comprar: (q: string) => `${q}, conviene.`,
+    Ajustar: (q: string, uf: number) => `${q}, conviene desde UF ${miles(uf)}.`,
+    porPoco: (q: string) => `${q}, conviene por poco.`,
+    noConviene: (q: string) => `${q}, no conviene.`,
+  },
+} as const;
+
+/** Lo que dice el nivel, en la forma del aviso del cobro y de la línea del cambio: «conviene», «conviene desde UF X», «conviene por
+ *  poco», «no conviene». */
+export function frasePorNivel(r: ReglaInforme): string {
+  const n = nivelVisible(r);
+  if (n === "Comprar") return "conviene";
+  if (n === "No conviene") return "no conviene";
+  return porPoco(r) ? "conviene por poco" : `conviene desde UF ${miles(r.objetivoUF!)}`;
+}
+
+/** El aviso del cobro cuando lo de hoy no es lo que se mostró: «Cambió desde que lo viste: ahora conviene desde UF X.» */
+export const avisoCambioRegla = (r: ReglaInforme): string => `Cambió desde que lo viste: ahora ${frasePorNivel(r)}.`;
+
+/** Una fila de «lo que pesa»: flecha arriba (azul) o abajo (ciruela), el texto y la cifra a la derecha. */
+export interface FilaPesa { dir: "arriba" | "abajo"; texto: string; cifra: string | null }
+
+/** Lo que dibuja la portada del informe con la regla. */
+export interface PortadaRegla {
+  nivel: NivelRegla;
+  clase: "c" | "a" | "b";
+  linea: string;
+  chip: string;
+  titular: string;
+  cifra: string;
+  subtitulo: string;
+  filas: FilaPesa[];
+  capa: { titulo: string; tir: string | null; score: string | null };
+  cambio: string | null;
+}
+
+/** La fila del arriendo: cubre o no la cuota, con lo que se pone o sobra al mes a miles. */
+function filaArriendo(flujo: number | null): FilaPesa | null {
+  if (flujo == null || !Number.isFinite(flujo)) return null;
+  const r = Math.round(flujo / 1000) * 1000;
+  if (r < 0) return { dir: "abajo", texto: INFORME_REGLA_COPY.fila.noCubre, cifra: `$${milesMes(r)}` };
+  return { dir: "arriba", texto: INFORME_REGLA_COPY.fila.cubre, cifra: r === 0 ? "$0" : `+$${milesMes(r)}` };
+}
+
+/** La fila del precio contra el valor del medio (los vecinos y el arriendo). */
+function filaPrecio(r: ReglaInforme): FilaPesa | null {
+  if (r.valorMedioUF == null || !(r.precioUF > 0)) return null;
+  const dif = (r.valorMedioUF / r.precioUF - 1) * 100;
+  const cifra = `UF ${miles(r.valorMedioUF)}`;
+  if (Math.abs(dif) <= TOLERANCIA_EN_LINEA_PCT) return { dir: "arriba", texto: INFORME_REGLA_COPY.fila.enLinea, cifra };
+  return dif > 0 ? { dir: "arriba", texto: INFORME_REGLA_COPY.fila.bajo, cifra } : { dir: "abajo", texto: INFORME_REGLA_COPY.fila.sobre, cifra };
+}
+
+/** La cifra grande de un Comprar o un No conviene: lo que se pone o sobra al mes. */
+function cifraMes(flujo: number | null): string {
+  if (flujo == null || !Number.isFinite(flujo)) return "";
+  const r = Math.round(flujo / 1000) * 1000;
+  if (r < 0) return INFORME_REGLA_COPY.cifraPones(milesMes(r));
+  return r === 0 ? INFORME_REGLA_COPY.cifraNoPones : INFORME_REGLA_COPY.cifraSobran(milesMes(r));
+}
+
+const tir = (t: number | null) => (t == null ? null : pct1(t));
+
+/** LA PORTADA DEL INFORME CON LA REGLA (láminas 20 y 20a). `flujo`: lo que se pone al mes con el crédito del informe (el del motor);
+ *  `score`: el Franco Score del informe; `codigo`: «F-48210» o null. */
+export function portadaRegla(r: ReglaInforme, p: { flujo: number | null; score: number | null; comuna: string; codigo: string | null }): PortadaRegla {
+  const C = INFORME_REGLA_COPY;
+  const n = nivelVisible(r);
+  const g = pctG(r.gEsperable);
+  const filas: Array<FilaPesa | null> = [];
+  let titular: string, cifra: string;
+  if (n === "Comprar") {
+    titular = C.titular.Comprar;
+    cifra = cifraMes(p.flujo);
+    filas.push({ dir: "arriba", texto: C.fila.dejaGanancia(g), cifra: tir(r.tirDepto) }, filaPrecio(r));
+  } else if (n === "Ajustar") {
+    const obj = r.objetivoUF!;
+    const poco = porPoco(r);
+    titular = poco ? C.titular.porPoco(obj) : C.titular.Ajustar(obj);
+    cifra = C.cifraRebaja(Math.max(1, Math.round((1 - obj / r.precioUF) * 100)));
+    filas.push(
+      poco ? { dir: "arriba", texto: C.fila.dejaGanancia(g), cifra: tir(r.tirDepto) } : { dir: "abajo", texto: C.fila.cortaAjustar, cifra: tir(r.tirDepto) },
+      { dir: "arriba", texto: poco ? C.fila.conHolgura(obj) : C.fila.pasaAComprar(obj), cifra: tir(r.tirObjetivo) },
+    );
+  } else {
+    titular = C.titular.noConviene;
+    cifra = cifraMes(p.flujo);
+    filas.push(r.nivelSinMargen === "Comprar"
+      ? { dir: "abajo", texto: C.fila.porPocoPublicado, cifra: tir(r.tirDepto) }
+      : { dir: "abajo", texto: C.fila.cortaNo(g), cifra: tir(r.tirDepto) });
+    if (r.rebajaSobre15 === true) filas.push({ dir: "abajo", texto: C.fila.ni15, cifra: `UF ${miles(r.precioUF * 0.85)}` });
+    else if (r.gEmpate != null) filas.push({ dir: "abajo", texto: C.fila.tendriaQueSubir(pctG(r.gEmpate)), cifra: pctG(r.gEmpate) });
+    else filas.push({ dir: "abajo", texto: C.fila.niSubiendo, cifra: null });
+  }
+  filas.push(filaArriendo(p.flujo));
+  return {
+    nivel: n,
+    clase: n === "Comprar" ? "c" : n === "Ajustar" ? "a" : "b",
+    linea: [p.comuna, C.modalidad, p.codigo].filter(Boolean).join(" · "),
+    chip: C.chip[n],
+    titular,
+    cifra,
+    subtitulo: C.subtitulo[n],
+    filas: filas.filter((f): f is FilaPesa => f != null),
+    capa: { titulo: C.capa.titulo(r.piePct, r.plazo), tir: tir(r.tirPlata), score: p.score == null ? null : C.capa.scoreValor(Math.round(p.score)) },
+    cambio: lineaCambio(r),
+  };
+}
+
+/** La línea del cambio: solo si la persona cambió el precio o el arriendo. */
+export function lineaCambio(r: ReglaInforme): string | null {
+  if (!r.cambio) return null;
+  const C = INFORME_REGLA_COPY.cambio;
+  const q = r.cambio === "precio" ? C.quien.precio(r.precioUF) : C.quien[r.cambio];
+  const n = nivelVisible(r);
+  if (n === "Comprar") return C.Comprar(q);
+  if (n === "No conviene") return C.noConviene(q);
+  return porPoco(r) ? C.porPoco(q) : C.Ajustar(q, r.objetivoUF!);
+}
+
+// ── EL POP-UP «ANALIZAR» CON LA REGLA (tanda 7, decisión de Fabrizio: «Con pie 10 % cambia a…» desaparece) ─────────────────────────────
+// El nivel no cambia con el pie ni el plazo (la regla mira el depto sin deuda), así que el chip va sin puntaje, con «conviene» en vez del
+// nombre del nivel, y cambiar el pie o el plazo recalcula solo lo que se pone (o sobra) al mes, a miles.
+export const POPUP_REGLA = {
+  /** Lo que dice la tarjeta después del chip: «conviene», «conviene desde UF 3.680», «no conviene». */
+  frase: (v: string | null | undefined, objetivoUF: number | null | undefined): string =>
+    v === "COMPRAR" ? "conviene" : v === "AJUSTA SUPUESTOS" && objetivoUF != null && objetivoUF > 0 ? `conviene desde UF ${miles(objetivoUF)}` : "no conviene",
+  /** «Con pie 10 % a 30 años, pones $120.000 al mes.» o «…, te sobran $49.000 al mes.» */
+  pones: (pie: number, plazo: number, flujo: number): string => {
+    const m = Math.round(Math.abs(flujo) / 1000) * 1000;
+    return flujo < 0 ? `Con pie ${pie} % a ${plazo} años, pones $${miles(m)} al mes.` : `Con pie ${pie} % a ${plazo} años, te sobran $${miles(m)} al mes.`;
+  },
+} as const;

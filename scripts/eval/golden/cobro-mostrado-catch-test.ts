@@ -189,11 +189,17 @@ export async function runCobroMostradoTier(): Promise<{ hard: number }> {
     // Positivo (un guard solo negativo se evade con otra grafía, p. ej. `(b as …).mostrado`): lo mostrado es EXACTAMENTE el correo o
     // la sonda, sin nada antes; y negativo, ninguna lectura de esos campos sobre el cuerpo, con cualquier forma.
     // ⚠ ACTA (23-nov-2026, Fabrizio: la guía compara contra la tarjeta que vio) · desde la guía, primero la guía guardada.
-    if (!/const mostrado = desdeCorreo\s*\?\s*mostradoCorreo\s*:\s*mostradoGuia \?\? mostradoDePantalla\(/.test(ruta) || /\bb\b[^;\n]{0,40}\.(?:mostrado|veredicto|score|vista|esperado)\b/.test(ruta)) F("3 · la ruta lee lo mostrado desde el cuerpo del pedido (el navegador)");
-    if (!/mostradoDelCorreo\(admin, b\.semanal!, user\.id, b\.avisoId\)/.test(ruta) || !/mostradoDePantalla\(aviso, \{ piePct: combinacion\.piePct, plazoAnios: combinacion\.plazoAnios, tasa: tasaElegida \?\? \(desde === "guia" \? origen\.tasa : null\) \}, \{ uf: ufValue, tasa: cfg\.tasa \}\)/.test(ruta)) F("3 · la ruta no reconstruye lo mostrado desde el correo o la sonda de la pantalla con la misma combinación y tasa");
+    // ⚠ ACTA (15-dic-2026, regla de Comprar tanda 7, diseño §E): con la regla encendida para la persona, lo mostrado es el NIVEL (el del
+    // correo o la guía con la marca «activo», o el de la noche: mostradoDeNivel) y lo de hoy, el nivel con el mismo cuerpo del informe
+    // (reglaParaInforme); sin el cálculo de la noche no se coteja. Sin la regla, la rama de siempre, exacta. Lo mostrado sigue saliendo
+    // del servidor, nunca del cuerpo del pedido. Las mismas reglas: lo cambia la forma (`reglaPersona ? … : desdeCorreo ? …`).
+    if (!/const mostrado = reglaPersona\s*\?\s*\(reglaHoy \? \(desdeCorreo \? mostradoCorreo : mostradoGuia \?\? await mostradoDeNivel\(admin, aviso\.avisoId\)\.catch\(\(\) => null\)\) : null\)\s*:\s*desdeCorreo\s*\?\s*mostradoCorreo\s*:\s*mostradoGuia \?\? mostradoDePantalla\(/.test(ruta) || /\bb\b[^;\n]{0,40}\.(?:mostrado|veredicto|score|vista|esperado)\b/.test(ruta)) F("3 · la ruta lee lo mostrado desde el cuerpo del pedido (el navegador)");
+    if (!/mostradoDelCorreo\(admin, b\.semanal!, user\.id, b\.avisoId, \{ regla: reglaPersona \}\)/.test(ruta) || !/mostradoDePantalla\(aviso, \{ piePct: combinacion\.piePct, plazoAnios: combinacion\.plazoAnios, tasa: tasaElegida \?\? \(desde === "guia" \? origen\.tasa : null\) \}, \{ uf: ufValue, tasa: cfg\.tasa \}\)/.test(ruta)) F("3 · la ruta no reconstruye lo mostrado desde el correo o la sonda de la pantalla con la misma combinación y tasa");
     if (!/const desdeCorreo = typeof b\.semanal === "string" && !elegida && negociadoUF == null;/.test(ruta)) F("3 · el correo cuenta como lo mostrado aunque la persona eligió otra combinación (o con el precio negociado)");
     // El veredicto de hoy: del mismo cuerpo y la misma mediana que usa `crear`.
-    if (!/medianaDeHoy = medianaDeHoy \?\? await prefetchMedianaComunaVenta\(admin, body, ufValue\);\s*const r0 = runAnalysis\(body, ufValue, medianaDeHoy\);/.test(ruta) || !/const medianaComuna = medianaDeHoy \?\? await prefetchMedianaComunaVenta\(admin, body, ufValue\);\s*const result = runAnalysis\(body, ufValue, medianaComuna\);/.test(ruta)) F("3 · el veredicto de hoy no sale del mismo cuerpo y la misma mediana que el informe");
+    // ⚠ ACTA (15-dic-2026, tanda 7): entre la mediana y el resultado del informe va el nivel de la regla, que se calcula UNA vez con el mismo
+    // cuerpo (el del cotejo) y se guarda en `results.regla`; el motor sigue con el mismo cuerpo y la misma mediana.
+    if (!/medianaDeHoy = medianaDeHoy \?\? await prefetchMedianaComunaVenta\(admin, body, ufValue\);\s*const r0 = runAnalysis\(body, ufValue, medianaDeHoy\);/.test(ruta) || !/const medianaComuna = medianaDeHoy \?\? await prefetchMedianaComunaVenta\(admin, body, ufValue\);\s*const regla = reglaHoy !== undefined \? reglaHoy : await reglaParaInforme\([^;]*\);\s*const result = regla \? \{ \.\.\.runAnalysis\(body, ufValue, medianaComuna\), regla \} : runAnalysis\(body, ufValue, medianaComuna\);/.test(ruta)) F("3 · el veredicto de hoy no sale del mismo cuerpo y la misma mediana que el informe");
     if (!/cotejo = \{ mostrado, hoy, aceptoCambio: b\.aceptoCambio === true \|\| modoInvierte \};/.test(ruta)) F("3 · «aceptoCambio» no viene de la persona (o Invierte, que prepara en segundo plano, se frena)");
     if (!/return \{ ok: true, piezas: \{\s*async reclamar\(\)[\s\S]*?\n {10}cotejo,\n[\s\S]*?\n {8}\} \};/.test(ruta) ||!/async devolverPorCambio\(id: string, _d, marca: MarcaCambio\) \{\s*const grantId = await devolverCobroPorCambio\(admin,/.test(ruta)) F("3 · las piezas de la ruta no llevan el cotejo o el respaldo");
     if (!/return \{ id, veredicto: veredictoInforme \};/.test(ruta)) F("3 · `crear` no devuelve el veredicto del informe (el respaldo no tiene con qué comparar)");
@@ -233,7 +239,9 @@ export async function runCobroMostradoTier(): Promise<{ hard: number }> {
     ];
     for (const [nombre, f] of SUPERFICIES) {
       const src = codigo(f);
-      if (!/if \(res\.ok && d\.estado === "cambio" && d\.ahora\?\.veredicto\) \{[^\n]*setInforme\(informeCambio\(paso0, \{ veredicto: (?:d\.ahora\.veredicto, score: d\.ahora\.score \?\? null|ahora\.veredicto, score: ahora\.score) \}/.test(src) || /status === 412 && d\.error === "cambio"/.test(src)) F(`4 · ${nombre}: el aviso de cambio no aparece (no lee la respuesta «cambio»)`);
+      // ⚠ ACTA (15-dic-2026, tanda 7): el aviso lleva además la frase de la regla («Cambió desde que lo viste: ahora conviene desde UF X.»),
+      // `frase`, que el servidor manda solo con la regla. La lectura de la respuesta «cambio» es la misma.
+      if (!/if \(res\.ok && d\.estado === "cambio" && d\.ahora\?\.veredicto\) \{[^\n]*setInforme\(informeCambio\(paso0, \{ veredicto: (?:d\.ahora\.veredicto, score: d\.ahora\.score \?\? null, frase: typeof d\.ahora\.frase === "string" \? d\.ahora\.frase : undefined|ahora\.veredicto, score: ahora\.score, frase: ahora\.frase) \}/.test(src) || /status === 412 && d\.error === "cambio"/.test(src)) F(`4 · ${nombre}: el aviso de cambio no aparece (no lee la respuesta «cambio»)`);
       // ⚠ ACTA (11-dic-2026, avisos mal publicados) · lo aceptado viaja con `...aceptosDelPedido(aceptados.current)`: el aviso del precio bajo y el del cambio se acumulan, y un sí al del precio no es un sí al cambio (lo prueba PB-01 en el banco y PRECIO-BAJO-BORDES).
       if (!/\.\.\.aceptosDelPedido\(aceptados\.current\)/.test(src)) F(`4 · ${nombre}: «Analizarlo igual» no manda aceptoCambio`);
       if (!/d\.estado === "cambio" && d\.ahora\?\.veredicto\) \{ avisoVisto\.current = "cambio";/.test(src)) F(`4 · ${nombre}: el aviso de cambio no queda anotado como visto (el siguiente pedido no lo acepta)`);
@@ -241,7 +249,8 @@ export async function runCobroMostradoTier(): Promise<{ hard: number }> {
     }
     // Lo que viaja (11-dic-2026): el cambio aceptado es `aceptoCambio: true`; el precio aceptado no lo es (ni al revés).
     if (JSON.stringify(ie.aceptosDelPedido(new Set(["cambio"]))) !== '{"aceptoCambio":true}' || JSON.stringify(ie.aceptosDelPedido(new Set(["precio-bajo"]))) !== '{"aceptoPrecioBajo":true}' || JSON.stringify(ie.aceptosDelPedido(new Set())) !== "{}") F("4 · aceptosDelPedido no manda aceptoCambio solo cuando se aceptó el cambio");
-    if (!/informeCambio\(paso0, \{ veredicto: d\.ahora\.veredicto, score: d\.ahora\.score \?\? null \}, true\)/.test(codigo("src/app/payments/return/page.tsx")) || !/informeCambio\(paso0, \{ veredicto: d\.ahora\.veredicto, score: d\.ahora\.score \?\? null \}, recienPagado\)/.test(codigo("src/app/semanal/semanal-lista.tsx"))) F("4 · punto 7: la vuelta del pago no dice que el crédito comprado queda en la cuenta");
+    const FR = String.raw`, frase: typeof d\.ahora\.frase === "string" \? d\.ahora\.frase : undefined`;
+    if (!new RegExp(String.raw`informeCambio\(paso0, \{ veredicto: d\.ahora\.veredicto, score: d\.ahora\.score \?\? null${FR} \}, true\)`).test(codigo("src/app/payments/return/page.tsx")) || !new RegExp(String.raw`informeCambio\(paso0, \{ veredicto: d\.ahora\.veredicto, score: d\.ahora\.score \?\? null${FR} \}, recienPagado\)`).test(codigo("src/app/semanal/semanal-lista.tsx"))) F("4 · punto 7: la vuelta del pago no dice que el crédito comprado queda en la cuenta");
   }
 
   // ══ §5 · EL INFORME LO DICE ═════════════════════════════════════════════════
@@ -266,7 +275,7 @@ export async function runCobroMostradoTier(): Promise<{ hard: number }> {
     if (await mostradoDeGuia(falso(fila), "an-1", "av-2", { piePct: 20, plazoAnios: 30 })) F("6 · un aviso que no está en la guía guardada cuenta como mostrado");
     if (await mostradoDeGuia(falso(null), "an-1", "av-1", { piePct: 20, plazoAnios: 30 })) F("6 · sin guía guardada inventa lo mostrado");
     const ruta = codigo("src/app/api/lo-que-sigue/guia/analizar/route.ts");
-    if (!/const mostradoGuia = !desdeCorreo && desde === "guia" && origen\.analysisId\s*\?\s*await mostradoDeGuia\(admin, origen\.analysisId, aviso\.avisoId, combinacion\)/.test(ruta)) F("6 · la ruta no lee la guía guardada cuando se analiza desde la guía");
+    if (!/const mostradoGuia = !desdeCorreo && desde === "guia" && origen\.analysisId\s*\?\s*await mostradoDeGuia\(admin, origen\.analysisId, aviso\.avisoId, combinacion, \{ regla: reglaPersona \}\)/.test(ruta)) F("6 · la ruta no lee la guía guardada cuando se analiza desde la guía");
   }
 
   // ══ §7 · RENTA CORTA: EL RESPALDO ════════════════════════════════════════════════

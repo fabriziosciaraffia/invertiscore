@@ -270,6 +270,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       const fp = frPorque(d);
       if (fp) return { texto: `${corrige}${fp}`, enlaces: [] };
       const nota = d.score != null ? ` con ${d.score} de 100` : "";
+      if (d.regla) return { texto: `${corrige}El informe dice que ${d.regla.frase}.`, enlaces: [] };
       return { texto: `Dice ${veredictoEnPregunta(d.veredicto)}${nota}.`, enlaces: [] };
     }
     case "lo_que_ve":
@@ -277,7 +278,7 @@ export function respuestaDepto(tema: Exclude<TemaDepto, null>, d: DeptoAbierto, 
       if (d.loQueVe.length) return { texto: d.loQueVe.slice(0, 3).map((l) => l.trim().replace(/([^.?!])$/, "$1.")).join(" "), enlaces: [] };
       return { texto: d.avisoId ? EXPLICAR_COPY.todaviaNoReviso : EXPLICAR_COPY.traidoDeAfuera, enlaces: [] };
     case "puntaje":
-      return { texto: d.score != null ? DONDE_Y_PUNTAJE.puntaje(d.score) : sinDato(d, "puntaje"), enlaces: [] };
+      return { texto: respuestaPuntaje(d) ?? sinDato(d, "puntaje"), enlaces: [] };
     case "alcanza":
       // Nunca llega: «¿me alcanza?» lo responde `alcanza()` antes (con el tope, la salida y el campo guiado).
       return { texto: ALCANZA_COPY.pideRenta, enlaces: [] };
@@ -363,8 +364,15 @@ export const DONDE_Y_PUNTAJE = {
   verloFirmado: "Si quieres verlo, la visita la coordino yo.",
   verloSinFirmar: "Si quieres verlo, la visita la coordino yo cuando inviertes conmigo.",
   puntaje: (n: number) => `El informe le da ${n} de 100.`,
+  /** Con la regla (tanda 7): el puntaje es de su crédito, y así se dice. */
+  puntajeCredito: (n: number, pie: number, plazo: number) => `Con tu crédito, pie ${pie} % a ${plazo} años, el Franco Score es ${n} de 100.`,
   puntajeSim: (n: number, base: number) => (n === base ? `Con tus cambios sigue en ${n} de 100, igual que el informe.` : `Con tus cambios saca ${n} de 100; el informe le da ${base}.`),
 } as const;
+/** «¿Qué puntaje tiene?»: el del informe; con la regla (tanda 7), el Franco Score dicho como de su crédito. null si no lo hay. */
+export function respuestaPuntaje(d: Pick<DeptoAbierto, "score"> & Partial<Pick<DeptoAbierto, "regla">>): string | null {
+  if (d.regla) return d.regla.score != null ? DONDE_Y_PUNTAJE.puntajeCredito(d.regla.score, d.regla.piePct, d.regla.plazo) : null;
+  return d.score != null ? DONDE_Y_PUNTAJE.puntaje(d.score) : null;
+}
 /** H: «Queda en …». Con calle, la calle; sin ella, el barrio (o la avenida) del punto del aviso y la comuna; y el metro más cercano, si
  *  hay uno a menos de 1 km, redondeado a 50 m. Sin punto (un depto traído de afuera), la calle o la comuna. */
 export function dondeQueda(d: Pick<DeptoAbierto, "lugar" | "conCalle" | "cerca">): string {

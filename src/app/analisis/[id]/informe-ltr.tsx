@@ -40,6 +40,9 @@ import { etiquetaAnalisis } from "@/lib/format-direccion";
 import { barraDeptoVa } from "@/lib/franco-conversa/depto/barra-servidor";
 import { BarraDeptoPerezosa } from "@/components/franco/BarraDeptoPerezosa";
 import { cabeceraDepto, VOLVER_COPY } from "@/lib/franco-conversa/depto/bienvenida";
+import { portadaRegla, reglaDeResults, veredictoDeRegla } from "@/lib/regla-comprar/informe";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { textoCodigo } from "@/lib/explorar/codigo";
 
 // Replica el formato de fecha de la vista AMBAS (shared-client → formatFechaCorta):
 // "7 de junio 2026". Usado en el header público de la vista guest.
@@ -210,7 +213,12 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
   // con la página en blanco desde la recomendación. Mismo input, misma UF congelada, misma fecha y el mismo
   // veredicto que lee el cliente (`resolvedVeredicto`): un solo resultado, que baja por props.
   const scoreInforme = results?.score ?? analisis.score;
-  const veredictoInforme = readVeredicto(results) || (scoreInforme >= 70 ? "COMPRAR" : scoreInforme >= 45 ? "AJUSTA SUPUESTOS" : "BUSCAR OTRA");
+  // LA REGLA DE COMPRAR (tanda 7, regla-comprar/informe.ts): el informe creado con la regla trae `results.regla` (en la fila guardada:
+  // el recálculo de arriba no lo conserva). Se muestra mientras la regla siga encendida para su dueño; apagada, el informe de siempre.
+  // Un informe de antes no lo tiene y se abre como hoy, sin recalcular.
+  const reglaGuardada = reglaDeResults((data as { results?: unknown }).results);
+  const reglaInforme = reglaGuardada && analisis.user_id && (await reglaEncendida(createServiceClient(), analisis.user_id)) ? reglaGuardada : null;
+  const veredictoInforme = reglaInforme ? veredictoDeRegla(reglaInforme) : readVeredicto(results) || (scoreInforme >= 70 ? "COMPRAR" : scoreInforme >= 45 ? "AJUSTA SUPUESTOS" : "BUSCAR OTRA");
   // ViewContent (15-oct-2026, medición para la campaña): el dueño ve su informe —una vez por informe, desde el
   // servidor; el espejo baja al cliente y el pixel lo repite con el mismo id (src/lib/meta/vista-informe.ts).
   const metaVista = quienMira
@@ -246,6 +254,9 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
   // H (08-dic-2026): un informe comprado sin el enlace tampoco lo manda por correo (publicacion-portada.ts › sinEnlaceDelInforme).
   const sinPortal = sinEnlaceDelInforme(inputDataRaw) || await sinEnlaceAlPortal(createServiceClient(), user?.id);
   const publicacion = sinPortal ? null : invierte && publicacionAviso ? { ...publicacionAviso, enFranja: true } : publicacionAviso;
+  const portadaReglaInforme = reglaInforme
+    ? portadaRegla(reglaInforme, { flujo: results?.metrics?.flujoNetoMensual ?? null, score: scoreInforme ?? null, comuna: analisis.comuna ?? inputDataRaw?.comuna ?? "", codigo: codigoInforme != null ? textoCodigo(codigoInforme) : null })
+    : null;
   const alternativaComunas = veredictoInforme !== "COMPRAR" && inputDataRaw
     ? construirAlternativaComunas({ input: inputDataRaw, ufClp: ufFrozen, asOf: asOfFrozen })
     : null;
@@ -451,6 +462,7 @@ export async function InformeLtr({ id, demo = false, desde = null }: { id: strin
           alternativaComunas={alternativaComunas}
           publicacion={publicacion}
           codigoDepto={codigoInforme}
+          portadaRegla={portadaReglaInforme}
           invierte={modoInvierte ? null : invierte}
           sinPortal={sinPortal}
         />

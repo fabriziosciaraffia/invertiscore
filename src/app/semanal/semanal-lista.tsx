@@ -64,6 +64,7 @@ import { destinoBoton } from "@/lib/invierte-v2/destino";
 import { useInscritos } from "@/components/invierte/inscritos";
 import { CeldasRegla } from "@/components/regla-comprar/CeldasRegla";
 import { reglaDeLoGuardado } from "@/lib/regla-comprar/correos";
+import { precioObjetivoUF } from "@/lib/regla-comprar/tarjeta";
 
 const HojaInvierte = dynamic(() => import("@/components/invierte/HojaInvierte").then((m) => m.HojaInvierte), { ssr: false, loading: () => null });
 // Invierte con Franco, comprador (18-nov-2026): la hoja de contacto del flujo nuevo, solo con acceso y un usado.
@@ -227,7 +228,7 @@ export function SemanalLista({
           await new Promise((ok) => setTimeout(ok, ESPERA_EN_CURSO_MS));
           continue;
         }
-        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; alternativas?: string[]; donde?: string | null; porQue?: string | null; saldo?: EstadoSaldo | null; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null } };
+        const d = (await res.json().catch(() => ({}))) as { id?: string; error?: string; estado?: string; alternativas?: string[]; donde?: string | null; porQue?: string | null; saldo?: EstadoSaldo | null; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null; frase?: string } };
         if (res.ok && d.id) {
           const nuevo = d.id;
           setResumenesAqui((m) => ({ ...m, [nuevo]: { veredicto: d.veredicto ?? null, score: d.score ?? null, fecha: new Date().toISOString() } }));
@@ -253,7 +254,7 @@ export function SemanalLista({
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró (recién pagado, el crédito queda en la cuenta).
         // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró; el pop-up avisa y la persona decide.
         if (res.ok && d.estado === "precio-bajo") { avisoVisto.current = "precio-bajo"; setConfirmar({ it, sin: false, analizando: true }); setInforme(informePrecioBajo(paso0)); break; }
-        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false, analizando: true }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null }, recienPagado)); break; }
+        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false, analizando: true }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, frase: typeof d.ahora.frase === "string" ? d.ahora.frase : undefined }, recienPagado)); break; }
         // Se dio de baja recién: el servidor lo marca y trae el siguiente.
         if (res.status === 410 && d.error === "despublicado") { fallar("despublicado"); break; }
         // Sin análisis: el mismo aviso, con el pack (ya no el callejón «Ya usaste tus análisis.»). Recién pagado, primero se
@@ -500,6 +501,7 @@ export function SemanalLista({
         <AvisoAntesDeAnalizar
           modalidad={modalidad}
           inmediato={inmediato}
+          regla={reglaDeLoGuardado(confirmar.it) === "activo" ? { objetivoUF: precioObjetivoUF(confirmar.it.precioUF, (confirmar.it as { rebajaPct?: number | null }).rebajaPct) } : null}
           depto={confirmar.it}
           combinacion={combinacion}
           finanzas={{ tasa: finanzas.tasa, uf: finanzas.uf, arriendo: finanzas.arriendos[confirmar.it.avisoId] ?? null }}

@@ -31,7 +31,9 @@ import { botonOcupado } from "@/lib/carga-global";
 
 /** «Este depto cambió desde que te lo mostramos: ahora sale [− Ajustar]. ¿Quieres analizarlo igual?» — el veredicto con el chip de
  *  la casa (el color de la tríada), 23-nov-2026. El texto entero queda en `aria-label`. */
-function AvisoCambio({ v }: { v: string }) {
+function AvisoCambio({ v, frase }: { v: string; frase?: string }) {
+  // Con la regla (tanda 7): «Cambió desde que lo viste: ahora conviene desde UF X. ¿Quieres analizarlo igual?», sin el nombre del nivel.
+  if (frase) return <span data-informe="cambio-regla">{frase} {COBRO_MOSTRADO_COPY.cambioDespues}</span>;
   return (
     <span aria-label={COBRO_MOSTRADO_COPY.cambio(v)}>
       <ChipVeredictoTokens />
@@ -192,7 +194,7 @@ export function PopupInforme({ paso, ahora, saldo = null, lugar = "mapa", alCerr
           {/* CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026): no se cobró nada; la persona decide. */}
           {paso.paso === "cambio" && (
             <>
-              <h2 id="informe-en-camino-titulo" className="ie-titulo" role="alert" data-informe="cambio"><AvisoCambio v={paso.ahora.veredicto} /></h2>
+              <h2 id="informe-en-camino-titulo" className="ie-titulo" role="alert" data-informe="cambio"><AvisoCambio v={paso.ahora.veredicto} frase={paso.paso === "cambio" ? paso.ahora.frase : undefined} /></h2>
               {/* Recién pagado (punto 7): el crédito comprado no se gastó, queda en la cuenta. */}
               {paso.pagado && <p className="ie-texto" data-informe="cambio-queda">{INFORME_COPY.cambioPagado}</p>}
             </>
@@ -312,7 +314,7 @@ export function VueltaInforme({ paso, ahora, saldo = null, alReintentar = null, 
       )}
       {paso.paso === "cambio" && (
         <>
-          <p className="mt-2 text-[15px] font-semibold leading-[1.45] text-[var(--franco-text)]" role="alert" data-informe="cambio"><AvisoCambio v={paso.ahora.veredicto} /></p>
+          <p className="mt-2 text-[15px] font-semibold leading-[1.45] text-[var(--franco-text)]" role="alert" data-informe="cambio"><AvisoCambio v={paso.ahora.veredicto} frase={paso.paso === "cambio" ? paso.ahora.frase : undefined} /></p>
           <p className={PLANO.bajada} data-informe="cambio-queda">{INFORME_COPY.cambioPagado}</p>
           <div className={`${PLANO.seccion} flex flex-col gap-3`}>
             {alAnalizarIgual && <button type="button" className={PLANO.principal} onClick={igual} disabled={enviando} {...botonOcupado(enviando)} data-informe="analizar-igual">{INFORME_COPY.usarAca}</button>}

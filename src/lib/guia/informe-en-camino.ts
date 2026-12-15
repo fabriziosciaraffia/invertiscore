@@ -33,7 +33,12 @@ export const BARRA_AVANCE_MS = 12_000;
 
 export type DesdeInforme = "explorar" | "seleccion" | "dashboard" | "semanal" | "guia" | "pago";
 /** El veredicto y el puntaje que la persona vio antes de tocar «Analizar» (la tarjeta, o lo recalculado en el pop-up). */
-export interface VeredictoVisto { veredicto: string; score: number | null }
+export interface VeredictoVisto {
+  veredicto: string;
+  score: number | null;
+  /** Con la regla de Comprar (tanda 7): el aviso del cambio dicho con «conviene» («Cambió desde que lo viste: ahora conviene desde UF X.»). */
+  frase?: string;
+}
 
 interface Base { depto: string; t0: number; esperado: VeredictoVisto | null }
 export type PasoInforme =

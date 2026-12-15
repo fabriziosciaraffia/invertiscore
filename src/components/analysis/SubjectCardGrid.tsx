@@ -1,6 +1,7 @@
 "use client";
 
 import { TokensShared } from "./shared/TokensShared";
+import type { PortadaRegla } from "@/lib/regla-comprar/informe";
 import { fechaCortaCL } from "@/lib/fecha-cl";
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import type { AIAnalysisV2, AnalisisInput, FullAnalysisResult } from "@/lib/types";
@@ -69,7 +70,10 @@ export function SubjectCardGrid({
   reanalisisOrigen = null,
   publicacion,
   codigoDepto = null,
+  portadaRegla = null,
 }: {
+  /** La portada con la regla de Comprar (tanda 7, láminas 20 y 20a): sin ella, la de siempre. */
+  portadaRegla?: PortadaRegla | null;
   /** El enlace a la publicación para la portada (27-oct-2026, publicacion-portada.ts). Obligatoria: la lee el servidor. */
   publicacion: PublicacionPortada;
   /** El código del depto (el identificador, 11-dic-2026): solo si el informe salió de un aviso que lo tiene; un informe hecho a mano, sin él. */
@@ -279,6 +283,7 @@ export function SubjectCardGrid({
           ficha={fichaPortada}
           publicacion={publicacion}
           codigo={codigoDepto}
+          regla={portadaRegla}
           tasaElegida={tasaDePortada(inputData)}
           precioNegociado={negociadoDePortada(inputData)}
           lineaCambio={lineaCambioPortada(inputData)}
@@ -319,12 +324,16 @@ export function SubjectCardGrid({
           que se calculan ahí dentro, así que sacarla del subárbol pedía moverlas a todas.
           El grid sigue decidiendo QUÉ va en el medio: le pasa la sección de hallazgos ya
           armada. */}
+      {/* CON LA REGLA DE COMPRAR (tanda 7, láminas 20 y 20a): la portada ya dice el nivel, lo que pesa y la segunda capa; la
+          recomendación del motor (su veredicto por puntaje, «al precio pedido») no se dibuja. Lo que va después de la card sí. */}
+      {portadaRegla ? despuesDeLaCard : (
       <HeroLTR
         accessLevel={accessLevel}
         despuesDeLaCard={despuesDeLaCard}
         reanalisisOrigen={reanalisisOrigen}
         hallazgos={
-          hallazgosOrdenados.length > 0 ? (
+          // Con la regla (tanda 7), «Esto es lo que pesa» vive en la portada, con sus tres filas: los hallazgos del motor no se repiten.
+          !portadaRegla && hallazgosOrdenados.length > 0 ? (
             <SeccionInforme
               id="principales-hallazgos"
               tono="paper"
@@ -347,6 +356,7 @@ export function SubjectCardGrid({
         createdAt={createdAt}
         alternativaComunas={alternativaComunas}
       />
+      )}
       {/* ZONA 2 AL PRIMER RENDER (25-sep-2026): ya no hay bloque de espera que la reemplace
           mientras la prosa viene en camino. Los números, la inversión y la zona son del motor. */}
       <>

@@ -35,6 +35,8 @@ import { almacenSesion, marcarRecienDentro, useRecienDentro } from "@/lib/lo-que
 import { PARAM_RECIEN_DENTRO } from "@/lib/guia/del-dia";
 import { hasAiV2 } from "@/lib/prosa-guardada";
 import type { PublicacionPortada } from "@/lib/guia/publicacion-portada";
+import type { PortadaRegla } from "@/lib/regla-comprar/informe";
+import { VEREDICTO_DE_NIVEL } from "@/lib/regla-comprar/tarjeta";
 import type { InvierteInforme } from "@/lib/invierte/invierte-servidor";
 import { supuestaDelInforme } from "@/lib/guia/edad-edificio";
 
@@ -88,6 +90,7 @@ export function PremiumResults({
   alternativaComunas = null,
   publicacion,
   codigoDepto = null,
+  portadaRegla = null,
   sinPortal = false,
   invierte = null,
 }: {
@@ -95,6 +98,8 @@ export function PremiumResults({
   publicacion: PublicacionPortada;
   /** El código del depto (el identificador, 11-dic-2026): solo si el informe salió de un aviso que lo tiene; un informe hecho a mano, sin él. */
   codigoDepto?: number | null;
+  /** LA REGLA DE COMPRAR (tanda 7, regla-comprar/informe.ts): la portada de las láminas 20 y 20a, ya armada en el servidor. Sin ella, la de siempre. */
+  portadaRegla?: PortadaRegla | null;
   /** Quien mira firmó la orden de Invierte con Franco (19-nov-2026, portal-servidor.ts): sin «Mandármelo por correo». */
   sinPortal?: boolean;
   /** «Pronto: Invierte con Franco» (11-nov-2026): la franja de la portada, si va (invierte-servidor.ts). */
@@ -608,7 +613,8 @@ export function PremiumResults({
       tooltip: "Arriendo mensual estimado o ajustado por el usuario.",
     },
   ];
-  const resolvedVeredicto = readVeredicto(results) || (score >= 70 ? "COMPRAR" : score >= 45 ? "AJUSTA SUPUESTOS" : "BUSCAR OTRA");
+  // Con la regla, el veredicto del informe es el nivel (el color, los títulos y Franco lo leen de acá); el puntaje queda en la segunda capa.
+  const resolvedVeredicto = (portadaRegla ? VEREDICTO_DE_NIVEL[portadaRegla.nivel] : null) || readVeredicto(results) || (score >= 70 ? "COMPRAR" : score >= 45 ? "AJUSTA SUPUESTOS" : "BUSCAR OTRA");
   const ctxLqs = { analysisId: analysisId ?? "", veredicto: resolvedVeredicto, modalidad: "ltr" as const };
   // «Lo que sigue» (30-sep-2026): los chips del perfil («Para ti:»).
   const perfilLqs = perfilChipsDe(inputData, "ltr");
@@ -674,6 +680,7 @@ export function PremiumResults({
             alternativaComunas={alternativaComunas}
             publicacion={publicacion}
             codigoDepto={codigoDepto}
+            portadaRegla={portadaRegla}
           />
         </>
       )}

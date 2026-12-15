@@ -85,7 +85,11 @@ function bloqueDepto(rotulo: string, d: DeptoVerificado, s: SensibilidadDepto | 
   const pub = d.publicadoUF != null && d.precioUF != null && Math.round(d.publicadoUF) !== Math.round(d.precioUF) ? `; hoy se publica en UF ${miles(Math.round(d.publicadoUF))}` : "";
   l.push(`${rotulo}: ${d.lugar}${d.precioUF != null ? `, con precio UF ${miles(Math.round(d.precioUF))} (el de las cifras)${pub}` : ""}.`);
   // El nombre que muestra la pantalla (tanda 7, punto 7): el modelo lo repite tal cual, así que nunca recibe el valor guardado.
-  if (d.veredicto) l.push(`- Veredicto del informe, como lo muestra la pantalla: «${veredictoEnPregunta(d.veredicto)}»${d.score != null ? `, ${d.score} de 100` : ""}.`);
+  // Con la regla (tanda 7): el nivel con «conviene»; el puntaje, solo si pregunta por su crédito.
+  if (d.veredicto && d.regla) {
+    l.push(`- Lo que dice el informe: «${d.regla.frase}». Dilo con esas palabras («conviene», «conviene desde UF …», «no conviene»), sin el nombre del nivel como verbo.`);
+    if (d.regla.score != null) l.push(`- El Franco Score es de su crédito (pie ${d.regla.piePct} % a ${d.regla.plazo} años): ${d.regla.score} de 100. Dalo solo si pregunta por su crédito o por el puntaje.`);
+  } else if (d.veredicto) l.push(`- Veredicto del informe, como lo muestra la pantalla: «${veredictoEnPregunta(d.veredicto)}»${d.score != null ? `, ${d.score} de 100` : ""}.`);
   if (c.arriendo) l.push(`- Se arrienda en ${c.arriendo} al mes (estimado con deptos parecidos de la zona).`);
   if (c.dividendo) l.push(`- Dividendo: ${c.dividendo} al mes.`);
   if (c.gastos) l.push(`- Gastos del mes, además del dividendo: ${c.gastos.total} (${c.gastos.filas.map((f) => `${f.k} ${f.v}`).join(", ")}).`);

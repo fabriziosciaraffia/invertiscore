@@ -42,6 +42,8 @@ import type { CondicionDepto } from "@/lib/guia/linea-depto";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { InformeEnCamino } from "@/components/guia/InformeEnCamino";
 import type { PasoInforme, VeredictoVisto } from "@/lib/guia/informe-en-camino";
+import { POPUP_REGLA } from "@/lib/regla-comprar/informe";
+import { ETIQUETA_REGLA, etiquetaRegla } from "@/lib/regla-comprar/tarjeta";
 import "@/components/formulario-v4/wizard-v4.css";
 
 export interface EleccionAnalizar {
@@ -55,7 +57,11 @@ export interface EleccionAnalizar {
 
 // DESPUÉS DE «ANALIZAR» (03-nov-2026, InformeEnCamino): con `informe`, el mismo pop-up pasa a «Generando el informe de
 // [depto]…» con su barra, abre el informe solo, a los 10 s ofrece «Abrir informe» y, si falló o salió otro veredicto, lo dice.
-export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finanzas, uso, rutaCompra, alAnalizar, alCancelar, modalidad = "ltr", analizando = false, compras = null, ticketConSaldo = null, cambio = null, ticketVence = null, planLinea = null, negociado = null, movido = null, informe = null, alCerrarInforme, alReintentarInforme = null, alAnalizarIgualInforme = null, inmediato = false, veredictoImagen }: {
+export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finanzas, uso, rutaCompra, alAnalizar, alCancelar, modalidad = "ltr", analizando = false, compras = null, ticketConSaldo = null, cambio = null, ticketVence = null, planLinea = null, negociado = null, movido = null, informe = null, alCerrarInforme, alReintentarInforme = null, alAnalizarIgualInforme = null, inmediato = false, veredictoImagen, regla = null }: {
+  /** LA REGLA DE COMPRAR (tanda 7, decisión de Fabrizio): el depto viene con su nivel. El chip va sin puntaje y con «conviene»
+   *  («conviene desde UF X» si es Ajustar); cambiar el pie o el plazo recalcula solo «Pones al mes» («Con pie 10 % cambia a…» desaparece:
+   *  el nivel no depende del crédito) y no frena «Analizar». `objetivoUF`: el precio desde el que conviene, si es Ajustar. */
+  regla?: { objetivoUF: number | null } | null;
   /** Lo que pasa después de «Analizar» (03-nov-2026): generando, listo, distinto o el fallo. Sin él, el aviso de siempre. */
   informe?: PasoInforme | null;
   /** Cerrar el pop-up del informe (solo cuando se puede): con el informe listo, quien lo monta deja el aviso de arriba. */
@@ -135,7 +141,7 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [combo.piePct, combo.plazoAnios, combo.tasaPct, cambiada]);
   const comprar = (href: string) => { iniciarCarga(claveActual()); router.push(href); };
-  const da = cambio && cambiada && recal ? textoCambio({ antes: { pie: combinacion.piePct, plazo: combinacion.plazoAnios, tasa: combinacion.tasaPct ?? null, ...cambio.base }, despues: { pie: combo.piePct, plazo: combo.plazoAnios, tasa: combo.tasaPct, veredicto: recal.veredicto, score: recal.score, flujo: recal.flujo } }, (v) => etiquetaVeredicto(v, "frase")) : null;
+  const da = !regla && cambio && cambiada && recal ? textoCambio({ antes: { pie: combinacion.piePct, plazo: combinacion.plazoAnios, tasa: combinacion.tasaPct ?? null, ...cambio.base }, despues: { pie: combo.piePct, plazo: combo.plazoAnios, tasa: combo.tasaPct, veredicto: recal.veredicto, score: recal.score, flujo: recal.flujo } }, (v) => etiquetaVeredicto(v, "frase")) : null;
   const c = EXPLORAR_COPY.conPieYPlazo(combo.piePct, combo.plazoAnios, tasaVista);
   const resumen = {
     direccion: nombreDelDepto(depto),
@@ -151,10 +157,12 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
   // Lo que daba al abrir (la tarjeta gris): con la combinación de apertura, o lo recalculado si ya cambió. EL VEREDICTO VA CON EL CHIP
   // DE LA CASA (04-nov-2026, la pasada de Fabrizio), no en texto: «[✓ Comprar · 84] al precio publicado · flujo +$261.383 te queda».
   // La frase entera (lineaVeredicto) queda como su nombre accesible.
-  const enTarjeta = editando || !cambio ? null : cambiada && recal ? recal : cambio.base;
+  // Con la regla, el chip es el de la apertura (el nivel no cambia) y el flujo, el recalculado.
+  const enTarjeta = editando || !cambio ? null : cambiada && recal ? (regla ? { ...cambio.base, flujo: recal.flujo } : recal) : cambio.base;
   const linea = lineaVeredicto(enTarjeta);
   // NUNCA SE COBRA SIN EL VEREDICTO RECALCULADO: con otra combinación, hasta que llegue (aviso-analizar.ts).
-  const bloqueado = bloqueaAnalizar({ sin, esBase: !cambiada, recalculando, evaluacion: recal });
+  // Con la regla, el nivel no cambia con el pie ni el plazo: no hay veredicto recalculado que esperar (solo lo que se pone al mes).
+  const bloqueado = regla ? false : bloqueaAnalizar({ sin, esBase: !cambiada, recalculando, evaluacion: recal });
   const analizar = negociado ? NEGOCIADO_COPY.analizarA(negociado.precioUF) : da?.empeora ? EXPLORAR_COPY.analizarIgual : AVISO_ANALIZAR.analizar;
   const siConsigues = negociado ? NEGOCIADO_COPY.siConsigues(negociado.precioUF, negociado.descuentoPct) : null;
 
@@ -172,7 +180,15 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
       {avisoId && <ImagenDepto avisoId={avisoId} tipo={tipos[avisoId]} clase="av-img" veredicto={veredictoImagen ?? (negociado ? "ajustar" : "comprar")} />}
       <div className="av-tarjeta">
         {sin ? <p className="av-nombre" data-aviso="depto">{resumen.direccion}</p> : <h2 id="modal-plausibilidad-titulo" className="av-nombre" data-aviso="depto">{resumen.direccion}</h2>}
-        {negociado && siConsigues ? (
+        {regla && negociado ? (
+          <span className="av-linea" data-aviso="veredicto-regla" aria-label={POPUP_REGLA.frase("AJUSTA SUPUESTOS", negociado.precioUF)}>
+            <ChipVeredicto v="AJUSTA SUPUESTOS" etiqueta={ETIQUETA_REGLA["AJUSTA SUPUESTOS"]} /> {POPUP_REGLA.frase("AJUSTA SUPUESTOS", negociado.precioUF)}
+          </span>
+        ) : regla && enTarjeta?.veredicto ? (
+          <span className="av-linea" data-aviso="veredicto-regla" aria-label={POPUP_REGLA.frase(enTarjeta.veredicto, regla.objetivoUF)}>
+            <ChipVeredicto v={enTarjeta.veredicto as Veredicto} etiqueta={etiquetaRegla(enTarjeta.veredicto)} /> {POPUP_REGLA.frase(enTarjeta.veredicto, regla.objetivoUF)}{enTarjeta.flujo != null && <> · flujo {textoFlujo(enTarjeta.flujo)}</>}
+          </span>
+        ) : negociado && siConsigues ? (
           <>
             <span className="av-linea" data-aviso="veredicto-publicado">{NEGOCIADO_COPY.alPublicado} <ChipVeredicto v="AJUSTA SUPUESTOS" /></span>
             <span className="av-linea" data-aviso="veredicto-negociado">{siConsigues.antes} <b>{siConsigues.precio}</b> {siConsigues.despues} <ChipVeredicto v="COMPRAR" puntaje={negociado.score} /></span>
@@ -221,6 +237,7 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
           </div>
           {cambiada && recalculando && <p className="av-estado" role="status" aria-live="polite" data-aviso="recalculando">{EXPLORAR_COPY.recalculando}</p>}
           {cambiada && fallo && <p className="av-estado av-fallo" role="alert" data-aviso="fallo">{AVISO_ANALIZAR.sinRecalculo}</p>}
+          {regla && cambiada && recal && recal.flujo != null && <p className="av-estado" role="status" aria-live="polite" data-aviso="pones">{POPUP_REGLA.pones(combo.piePct, combo.plazoAnios, recal.flujo)}</p>}
           {da && (
             <div className="av-cambio" data-aviso="cambio" data-empeora={da.empeora ? "1" : undefined} role="status" aria-live="polite">
               <b>{da.titulo}</b>
@@ -257,7 +274,7 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
   if (informe) return <InformeEnCamino paso={informe} alCerrar={alCerrarInforme ?? alCancelar} alReintentar={alReintentarInforme} alAnalizarIgual={alAnalizarIgualInforme} inmediato={inmediato} saldo={uso.tipo === "con" ? uso.n : uso.tipo === "regalo" ? 1 : uso.tipo === "sin" ? 0 : null} />;
 
   // Lo que vio al tocar «Analizar»: lo recalculado si cambió el pie o el plazo, si no la tarjeta.
-  const vista: VeredictoVisto | null = cambio ? (cambiada && recal ? { veredicto: recal.veredicto, score: recal.score } : { veredicto: cambio.base.veredicto, score: cambio.base.score }) : null;
+  const vista: VeredictoVisto | null = cambio ? (regla ? { veredicto: cambio.base.veredicto, score: null } : cambiada && recal ? { veredicto: recal.veredicto, score: recal.score } : { veredicto: cambio.base.veredicto, score: cambio.base.score }) : null;
   return (
     <ModalPlausibilidad
       open

@@ -421,7 +421,10 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     // El depto lleva el metro y el sector (datosDelDepto, en sus tres salidas), y ya no lee el enlace.
     const ds = sinComentarios(leer("src/lib/franco-conversa/depto/datos-servidor.ts"));
     if (/publicacionDelInforme|sinEnlaceAlPortal/.test(ds)) F("16 · datosDelDepto todavía lee el enlace a la publicación");
-    if ((ds.match(/sellarVerificado\(\{ \.\.\.deptoD[^]*?\}\), cerca, /g) ?? []).length !== 3) F("16 · alguna salida de datosDelDepto no lleva el metro y el sector (`cerca`)");
+    // ⚠ ACTA (15-dic-2026, regla de Comprar tanda 7): con la regla, el depto del informe pasa por `conRegla(…)` (y en Mis deptos por
+    // `conPuntaje(…)`) antes de sellarse; `cerca` sigue en las tres salidas, que es lo que esta guarda vigila. Y la captura no cruza a la salida
+    // siguiente (`(?!sellarVerificado\()`): con `[^]*?` suelto, una salida sin `cerca` tomaba prestado el de la de abajo y quedaba verde.
+    if ((ds.match(/sellarVerificado\(\{ \.\.\.(?:conRegla\((?:conPuntaje\()?)?deptoD(?:(?!sellarVerificado\()[^])*?\)+, cerca, /g) ?? []).length !== 3) F("16 · alguna salida de datosDelDepto no lleva el metro y el sector (`cerca`)");
     // Leer el lugar no escribe nada (ni en aviso_lugar ni en scraped_properties).
     const ls = sinComentarios(leer("src/lib/explorar/lugar-servidor.ts"));
     const cuerpoCerca = /export async function cercaDeAviso[^]*?\n\}/.exec(ls)?.[0] ?? "";

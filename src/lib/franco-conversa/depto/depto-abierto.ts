@@ -52,8 +52,11 @@ export interface DeptoAbierto {
   dormitorios?: number | null;
   m2?: number | null;
   veredicto: Veredicto | null;
-  /** El puntaje, solo si la pantalla lo muestra (el informe siempre; Mis deptos, solo con COMPRAR). */
+  /** El puntaje, solo si la pantalla lo muestra (el informe siempre; Mis deptos, solo con COMPRAR). Con la regla, null: va en `regla.score`. */
   score: number | null;
+  /** LA REGLA DE COMPRAR (tanda 7, decisión de Fabrizio): Franco lee el NIVEL y lo dice con «conviene» («conviene desde UF 3.680»); el
+   *  Franco Score es de su crédito (pie y plazo) y lo da solo si la persona pregunta por eso. Sin regla, el informe de siempre. */
+  regla?: { frase: string; score: number | null; piePct: number; plazo: number } | null;
   /** Las cifras, ya escritas como las muestra la pantalla; null = la pantalla no la tiene. */
   cifras: {
     arriendo: string | null;

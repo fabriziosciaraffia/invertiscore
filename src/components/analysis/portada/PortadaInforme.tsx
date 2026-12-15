@@ -30,6 +30,7 @@ import type { PublicacionPortada } from "@/lib/guia/publicacion-portada";
 import { lineaTasaPortada, type TasaPortada } from "@/lib/guia/tasa-portada";
 import { lineaNegociadoPortada, type NegociadoPortada } from "@/lib/guia/precio-negociado-portada";
 import { PUBLICACION_PORTADA } from "@/lib/guia/copy";
+import type { PortadaRegla } from "@/lib/regla-comprar/informe";
 
 // Etiqueta de la banda por veredicto. El COLOR ya no vive acá: sale de los tokens
 // --verdict / --verdict-deep que DocTokens fija según `data-verdict` en la raíz del
@@ -87,6 +88,7 @@ export function PortadaInforme({
   tasaElegida = null,
   precioNegociado = null,
   lineaCambio = null,
+  regla = null,
   currency,
   onCurrencyChange,
   mapa,
@@ -120,6 +122,9 @@ export function PortadaInforme({
   /** LO MOSTRADO CONTRA HOY (23-nov-2026, guia/cobro-mostrado.ts › lineaCambioPortada): «No te cobramos este análisis: salió distinto
    *  a lo que te mostramos», o qué cambió desde que se mostró. Arriba, bajo el veredicto; sin marca, nada. */
   lineaCambio?: string | null;
+  /** LA REGLA DE COMPRAR (tanda 7, láminas 20 y 20a; regla-comprar/informe.ts › portadaRegla): la línea chica, el chip del nivel, el
+   *  titular, la cifra grande, «Esto es lo que pesa» con sus tres filas y la segunda capa «Con tu crédito». Sin ella, la portada de siempre. */
+  regla?: PortadaRegla | null;
   currency: "CLP" | "UF";
   onCurrencyChange: (c: "CLP" | "UF") => void;
   /** Mapa de comparables (solo desktop). null = sin coords → columna no se renderiza.
@@ -139,7 +144,10 @@ export function PortadaInforme({
           propia capa encima, con su modo de fusión. */}
       <div className="doc-hero-bg" aria-hidden="true" />
       <div className="doc-hero-grain" aria-hidden="true" />
-      {(
+      {regla ? (
+        /* Con la regla, la línea chica de la lámina 20: «Ñuñoa · Renta larga · F-48210». */
+        <div className="doc-hero-eyebrow" data-regla="linea"><span className="doc-hero-eyebrow-l doc-regla-linea">{regla.linea}</span></div>
+      ) : (
         /* Eyebrow del contrato: identidad a la izquierda, modalidad a la derecha. */
         <div className="doc-hero-eyebrow">
           {/* SOLO DIRECCIÓN Y COMUNA. La tipología («2D · 1B») y la superficie («55 m²»)
@@ -158,7 +166,12 @@ export function PortadaInforme({
         </div>
       )}
 
-      {(
+      {regla ? (
+        /* El chip del nivel (Comprar azul, Ajustar ciruela, No conviene), con el color del veredicto del informe. */
+        <p className="doc-hero-verdict" aria-label={`Veredicto: ${regla.nivel}`}>
+          <span className="doc-hero-pill doc-regla-chip" data-regla="chip" data-clase={regla.clase}>{regla.chip}</span>
+        </p>
+      ) : (
         /* EL BOTÓN REEMPLAZA A LA BANDA (contrato §3). La banda sigue viva para el OG,
            que dibuja su propio degradado. */
         <p className="doc-hero-verdict" aria-label={`Veredicto: ${bandaLabel}`}>
@@ -177,7 +190,7 @@ export function PortadaInforme({
         </p>
       )}
 
-      {(
+      {regla ? null : (
         /* Score en TEXTO PLANO. La barra de bloques se retira del hero: sobre el
            espectro compite con el botón, que es lo que tiene que mirarse primero. */
         <p className="doc-hero-score">
@@ -186,13 +199,36 @@ export function PortadaInforme({
         </p>
       )}
       {lineaCambio && <p className="doc-hero-tasa" data-portada="cambio-mostrado" role="status"><b>{lineaCambio}</b></p>}
+      {regla?.cambio && <p className="doc-hero-tasa" data-regla="cambio" role="status"><b>{regla.cambio}</b></p>}
       {precioNegociado && <p className="doc-hero-tasa" data-portada="precio-negociado" title={`Precio publicado: UF ${Math.round(precioNegociado.publicadoUF).toLocaleString("es-CL")}`}>{lineaNegociadoPortada(precioNegociado)}</p>}
       {tasaElegida && <p className="doc-hero-tasa" data-portada="tasa-elegida">{lineaTasaPortada(tasaElegida)}</p>}
 
       {/* Grid portada: contenido + mapa (mapa solo PC) */}
       <div className="doc-cover-grid">
         <div className="min-w-0">
-          {titular && (
+          {regla ? (
+            <>
+              <h1 className="doc-headline" data-regla="titular">{regla.titular}</h1>
+              {regla.cifra && <p className="doc-keyfig doc-regla-cifra" data-regla="cifra"><span className="doc-keyfig-fig">{regla.cifra}</span></p>}
+              <p className="doc-regla-sub" data-regla="subtitulo">{regla.subtitulo}</p>
+              <ul className="doc-regla-filas" data-regla="filas">
+                {regla.filas.map((f, i) => (
+                  <li key={i} className="doc-regla-fila" data-dir={f.dir}>
+                    <span className="doc-regla-flecha" aria-hidden="true">{f.dir === "arriba" ? "↑" : "↓"}</span>
+                    <span className="doc-regla-texto">{f.texto}</span>
+                    {f.cifra && <span className="doc-regla-num">{f.cifra}</span>}
+                  </li>
+                ))}
+              </ul>
+              <div className="doc-regla-capa" data-regla="capa">
+                <p className="doc-regla-capa-t">{regla.capa.titulo}</p>
+                <div className="doc-regla-cajas">
+                  <div className="doc-regla-caja"><span className="doc-regla-caja-k">Ganancia de tu plata (TIR)</span><span className="doc-regla-caja-v">{regla.capa.tir ?? "—"}</span></div>
+                  <div className="doc-regla-caja"><span className="doc-regla-caja-k">Franco Score</span><span className="doc-regla-caja-v">{regla.capa.score ?? "—"}</span></div>
+                </div>
+              </div>
+            </>
+          ) : titular && (
             <h1 className="doc-headline">{renderTitular(titular)}</h1>
           )}
           {/* UN SOLO PARRAFO CON EL MONTO ADENTRO — no dos columnas.
@@ -210,13 +246,13 @@ export function PortadaInforme({
               linea; el ancho disponible manda cuantas lineas ocupa. */}
           {/* Con el pie en cuotas (02-oct-2026, Fabrizio) la frase de las cuotas ya dice lo que queda después:
               la cifra suelta sobra. */}
-          {cifra && !(cuotas && cuotas.length > 0) && (
+          {!regla && cifra && !(cuotas && cuotas.length > 0) && (
             <p className="doc-keyfig">
               <span className="doc-keyfig-fig">{fmtCifra(cifra, currency)}</span>{" "}
               <span className="doc-keyfig-cap">{captionDeCifraClave(cifra)}</span>
             </p>
           )}
-          {cuotas && cuotas.length > 0 && (
+          {!regla && cuotas && cuotas.length > 0 && (
             <p className="doc-keyfig doc-keyfig-cuotas" data-obra-nueva="portada-cuotas">
               {cuotas.map((s, i) => (
                 <span key={i} className={s.monto ? "doc-keyfig-fig" : "doc-keyfig-cap"}>{s.t}</span>
@@ -708,6 +744,26 @@ export function DocTokens() {
         color:#fff}
       /* La cifra clave y su caption se conservan; sobre el espectro cambian de tinta. */
       .doc-dictamen .doc-hero .doc-keyfig-fig{color:#fff}
+      /* ═══ LA PORTADA CON LA REGLA DE COMPRAR (tanda 7, láminas 20 y 20a) ═══ Sobre el espectro: flecha arriba azul, abajo ciruela
+         (los tonos claros de la tríada, que se leen sobre el fondo oscuro), cifras en blanco y nunca en rojo. */
+      .doc-dictamen .doc-hero .doc-regla-cifra{margin:0 0 18px}
+      .doc-dictamen .doc-hero .doc-regla-cifra .doc-keyfig-fig{font-size:28px;font-weight:700;line-height:1.2}
+      .doc-dictamen .doc-regla-sub{margin:0 0 8px;font-size:14px;font-weight:600;color:#fff}
+      .doc-dictamen .doc-regla-filas{list-style:none;margin:0 0 20px;padding:0}
+      .doc-dictamen .doc-regla-fila{display:grid;grid-template-columns:18px 1fr auto;gap:10px;align-items:baseline;
+        padding:9px 0;border-top:1px solid rgba(255,255,255,.14);font-size:14px;line-height:1.45;color:rgba(255,255,255,.88)}
+      .doc-dictamen .doc-regla-fila:last-child{border-bottom:1px solid rgba(255,255,255,.14)}
+      .doc-dictamen .doc-regla-flecha{font-weight:700;font-size:15px}
+      .doc-dictamen .doc-regla-fila[data-dir="arriba"] .doc-regla-flecha{color:#8DB0E3}
+      .doc-dictamen .doc-regla-fila[data-dir="abajo"] .doc-regla-flecha{color:#D8AECA}
+      .doc-dictamen .doc-regla-num{font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+      .doc-dictamen .doc-regla-capa{margin:0 0 18px}
+      .doc-dictamen .doc-regla-capa-t{margin:0 0 8px;font-size:12px;font-weight:600;color:rgba(255,255,255,.7)}
+      .doc-dictamen .doc-regla-cajas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .doc-dictamen .doc-regla-caja{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;
+        background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+      .doc-dictamen .doc-regla-caja-k{font-size:12px;line-height:1.3;color:rgba(255,255,255,.7)}
+      .doc-dictamen .doc-regla-caja-v{font-size:22px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
       .doc-dictamen .doc-hero .doc-keyfig-cap{color:rgba(255,255,255,.7)}
       .doc-dictamen .doc-hero .doc-props-link{color:rgba(255,255,255,.75)}
       /* EL MAPA Y EL TOGGLE no están en §3 y quedaban con su tinta de papel sobre el

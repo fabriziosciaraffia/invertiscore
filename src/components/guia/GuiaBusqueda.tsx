@@ -48,6 +48,7 @@ import type { ResumenInforme } from "@/lib/informe-propio";
 import "./guia.css";
 import { CeldasRegla } from "@/components/regla-comprar/CeldasRegla";
 import { reglaDeLoGuardado } from "@/lib/regla-comprar/correos";
+import { precioObjetivoUF } from "@/lib/regla-comprar/tarjeta";
 
 type Item = { avisoId: string; comuna: string; tipologia: string | null; m2: number; precioUF: number; distancia: string; veredicto: string | null; score: number | null; flujo: number | null; arriendo?: number | null };
 export type RespuestaGuia = Respuesta;
@@ -158,7 +159,7 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
           await new Promise((ok) => setTimeout(ok, 4000));
           continue;
         }
-        const d = (await res.json().catch(() => ({}))) as { id?: string; estado?: string; error?: string; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null } };
+        const d = (await res.json().catch(() => ({}))) as { id?: string; estado?: string; error?: string; veredicto?: string | null; score?: number | null; devuelto?: boolean; ahora?: { veredicto: string | null; score: number | null; frase?: string } };
         if (res.ok && d.id) {
           const nuevo = d.id;
           setResumenesAqui((m) => ({ ...m, [nuevo]: { veredicto: d.veredicto ?? null, score: d.score ?? null, fecha: new Date().toISOString() } }));
@@ -174,7 +175,7 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
         // CAMBIÓ DESDE QUE SE MOSTRÓ (23-nov-2026, guia/cobro-mostrado.ts): no se cobró; el pop-up pregunta si lo analiza igual.
         // EL PRECIO MUY BAJO PARA SU ZONA (11-dic-2026): no se cobró; el pop-up avisa y la persona decide.
         if (res.ok && d.estado === "precio-bajo") { avisoVisto.current = "precio-bajo"; setConfirmar({ it, sin: false }); setInforme(informePrecioBajo(paso0)); break; }
-        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null })); break; }
+        if (res.ok && d.estado === "cambio" && d.ahora?.veredicto) { avisoVisto.current = "cambio"; setConfirmar({ it, sin: false }); setInforme(informeCambio(paso0, { veredicto: d.ahora.veredicto, score: d.ahora.score ?? null, frase: typeof d.ahora.frase === "string" ? d.ahora.frase : undefined })); break; }
         // Se dio de baja recién: el pop-up lo dice y, al cerrarlo, la guía se arma de nuevo sin él.
         if (res.status === 410 && d.error === "despublicado") { fallar("despublicado"); break; }
         // Sin análisis: el aviso con el pack, no el callejón (13-oct-2026).
@@ -320,6 +321,7 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
       )}
       {confirmar && r && r.disponible && r.combinacion && (
         <AvisoAntesDeAnalizar
+          regla={reglaDeLoGuardado(confirmar.it) === "activo" ? { objetivoUF: precioObjetivoUF(confirmar.it.precioUF, (confirmar.it as { rebajaPct?: number | null }).rebajaPct) } : null}
           depto={confirmar.it}
           combinacion={r.combinacion}
           finanzas={{ tasa: r.tasa ?? null, uf: r.uf ?? null, arriendo: confirmar.it.arriendo ?? null }}

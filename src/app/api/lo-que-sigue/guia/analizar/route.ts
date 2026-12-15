@@ -42,9 +42,12 @@ import { avisadoDelCambio, cambioDeVeredicto, type MarcaCambio, type Mostrado, t
 import { sugerenciasDeAviso } from "@/lib/avisos/evaluar-aviso";
 import { avisoDeCandidato } from "@/lib/guia/guia-servidor";
 import { reevaluarYGuardarFila } from "@/lib/avisos/fila-evaluada";
-import { mostradoDeGuia, mostradoDePantalla, mostradoDelCorreo } from "@/lib/guia/mostrado-servidor";
+import { mostradoDeGuia, mostradoDeNivel, mostradoDePantalla, mostradoDelCorreo } from "@/lib/guia/mostrado-servidor";
 import { devolverCobroPorCambio } from "@/lib/guia/cobro-mostrado-servidor";
 import { precioBajoRadio } from "@/lib/avisos/precio-bajo-radio";
+import { reglaParaInforme } from "@/lib/regla-comprar/informe-servidor";
+import { avisoCambioRegla, reglaDeResults, veredictoDeRegla, type ReglaInforme } from "@/lib/regla-comprar/informe";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Analizar este» (30-sep-2026): el informe de un aviso de la guía, sin wizard, con un crédito del
@@ -142,7 +145,10 @@ export async function POST(request: Request) {
     // LO MOSTRADO DESDE UN CORREO (23-nov-2026): con la combinación del correo, el ítem tal como salió (por el token). Con otra
     // combinación elegida en el pop-up, lo mostrado es la sonda de la pantalla (abajo, en `preparar`).
     const desdeCorreo = typeof b.semanal === "string" && !elegida && negociadoUF == null;
-    const mostradoCorreo: Mostrado | null = desdeCorreo ? await mostradoDelCorreo(admin, b.semanal!, user.id, b.avisoId).catch(() => null) : null;
+    // LA REGLA DE COMPRAR PARA ESTA PERSONA (tanda 7): encendida, lo mostrado y lo de hoy son niveles (regla contra regla) y el informe
+    // nace con `results.regla`. Con el candado puesto, solo las cuentas de prueba con `config.regla_comprar = prueba`.
+    const reglaPersona = await reglaEncendida(admin, user.id).catch(() => false);
+    const mostradoCorreo: Mostrado | null = desdeCorreo ? await mostradoDelCorreo(admin, b.semanal!, user.id, b.avisoId, { regla: reglaPersona }).catch(() => null) : null;
     // El piso del precio negociado, ANTES del evento de Meta y de leer la ficha (dos GETs del tope por hora): un precio fuera del
     // tope no gasta nada. `preparar` lo vuelve a mirar con el aviso que usa.
     if (negociadoUF != null) {
@@ -186,6 +192,8 @@ export async function POST(request: Request) {
     // El veredicto y el puntaje del informe (03-nov-2026, lib/guia/informe-en-camino.ts): el pop-up los compara con los de la
     // tarjeta y, si el veredicto es otro, lo dice antes de abrirlo.
     let delInforme: { veredicto: string | null; score: number | null } | null = null;
+    // El nivel de hoy con la regla, calculado una vez con el cuerpo del informe: el cotejo lo usa y `crear` lo guarda. undefined = sin calcular.
+    let reglaHoy: ReglaInforme | null | undefined;
     // EN PARALELO CON LA FICHA (23-nov-2026, Fabrizio: «el aviso tarda 6,4 s»): los comparables del aviso y la UF no dependen de
     // la lectura de la ficha (las sugerencias miran comuna, m², dormitorios, precio y punto, no la edad), así que arrancan ya y
     // `preparar` las espera. Antes iban en serie después de la ficha. Con precio negociado, el cuerpo es a otro precio: sin adelantar.
@@ -268,15 +276,22 @@ export async function POST(request: Request) {
         if (negociadoUF == null) {
           // Desde la guía, la guía guardada que la persona tiene en pantalla (puede tener hasta 12 horas); sin ella, la sonda.
           const mostradoGuia = !desdeCorreo && desde === "guia" && origen.analysisId
-            ? await mostradoDeGuia(admin, origen.analysisId, aviso.avisoId, combinacion).catch(() => null)
+            ? await mostradoDeGuia(admin, origen.analysisId, aviso.avisoId, combinacion, { regla: reglaPersona }).catch(() => null)
             : null;
-          const mostrado = desdeCorreo
-            ? mostradoCorreo
-            : mostradoGuia ?? mostradoDePantalla(aviso, { piePct: combinacion.piePct, plazoAnios: combinacion.plazoAnios, tasa: tasaElegida ?? (desde === "guia" ? origen.tasa : null) }, { uf: ufValue, tasa: cfg.tasa });
+          // REGLA CONTRA REGLA (tanda 7): con la regla, lo de hoy es el nivel con el cuerpo del informe; sin el cálculo de la noche no hay
+          // con qué comparar y no se coteja (nunca un nivel contra un veredicto del motor).
+          if (reglaPersona) reglaHoy = await reglaParaInforme(admin, { userId: user.id, avisoId: aviso.avisoId, precioUF: body.precio, arriendo: body.arriendo, piePct: body.piePct, plazo: body.plazoCredito });
+          const mostrado = reglaPersona
+            ? (reglaHoy ? (desdeCorreo ? mostradoCorreo : mostradoGuia ?? await mostradoDeNivel(admin, aviso.avisoId).catch(() => null)) : null)
+            : desdeCorreo
+              ? mostradoCorreo
+              : mostradoGuia ?? mostradoDePantalla(aviso, { piePct: combinacion.piePct, plazoAnios: combinacion.plazoAnios, tasa: tasaElegida ?? (desde === "guia" ? origen.tasa : null) }, { uf: ufValue, tasa: cfg.tasa });
           if (mostrado) {
             medianaDeHoy = medianaDeHoy ?? await prefetchMedianaComunaVenta(admin, body, ufValue);
             const r0 = runAnalysis(body, ufValue, medianaDeHoy);
-            const hoy: VeredictoHoy = { veredicto: readVeredicto(r0) ?? null, score: typeof r0.score === "number" ? r0.score : null };
+            const hoy: VeredictoHoy = reglaHoy
+              ? { veredicto: veredictoDeRegla(reglaHoy), score: null, frase: avisoCambioRegla(reglaHoy) }
+              : { veredicto: readVeredicto(r0) ?? null, score: typeof r0.score === "number" ? r0.score : null };
             flujoHoy = typeof r0.metrics?.flujoNetoMensual === "number" ? Math.round(r0.metrics.flujoNetoMensual) : null;
             cotejo = { mostrado, hoy, aceptoCambio: b.aceptoCambio === true || modoInvierte };
             // LA FILA GUARDADA SE ACTUALIZA EN ESE MOMENTO (23-nov-2026, decisión de Fabrizio): si lo de hoy es otro veredicto que lo
@@ -324,7 +339,11 @@ export async function POST(request: Request) {
           },
           async crear(mode) {
             const medianaComuna = medianaDeHoy ?? await prefetchMedianaComunaVenta(admin, body, ufValue);
-            const result = runAnalysis(body, ufValue, medianaComuna);
+            // LA REGLA DE COMPRAR EN EL INFORME (tanda 7, regla-comprar/informe-servidor.ts): con la regla encendida para la persona, el
+            // nivel se calcula una vez, con los insumos de la noche, y se guarda en `results.regla`. Apagada (o sin el cálculo de la
+            // noche), null: el informe es el de siempre.
+            const regla = reglaHoy !== undefined ? reglaHoy : await reglaParaInforme(admin, { userId: user.id, avisoId: aviso.avisoId, precioUF: body.precio, arriendo: body.arriendo, piePct: body.piePct, plazo: body.plazoCredito });
+            const result = regla ? { ...runAnalysis(body, ufValue, medianaComuna), regla } : runAnalysis(body, ufValue, medianaComuna);
             const { data, error } = await admin.from("analisis").insert({
               ...filaAnalisisLtr({
                 body,
@@ -337,7 +356,8 @@ export async function POST(request: Request) {
             }).select("id").single();
             if (error || !data) throw new Error(`insert: ${error?.message ?? "sin fila"}`);
             const id = data.id as string;
-            delInforme = { veredicto: readVeredicto(result) ?? null, score: result.score ?? null };
+            // Con la regla, el pop-up compara el nivel del informe con el de la tarjeta, sin puntaje (tanda 7).
+            delInforme = regla ? { veredicto: veredictoDeRegla(regla), score: null } : { veredicto: readVeredicto(result) ?? null, score: result.score ?? null };
             waitUntil(capturarAnalisisCreado({ userId: user.id, analysisId: id, modalidad: "ltr", via: desde, cobro: mode, precioNegociado }));
             if (mode === MODO_INVIERTE) waitUntil(capturarServidor({ event: EVENTO_DETALLE_ABIERTO, distinctId: user.id, correo: user.email ?? null, properties: { analysis_id: id, aviso_id: aviso.avisoId } }).catch(() => false));
             // G (rediseño 08-dic-2026): Franco revisa el depto al comprar el informe —las fotos y «Lo que ve Franco»—, en segundo plano,
@@ -410,7 +430,8 @@ export async function POST(request: Request) {
     if (!delInforme) {
       const { data: fila } = await admin.from("analisis").select("results").eq("id", r.id).maybeSingle();
       const res = (fila?.results ?? null) as Parameters<typeof readVeredicto>[0] | null;
-      delInforme = res ? { veredicto: readVeredicto(res) ?? null, score: (res as { score?: number | null }).score ?? null } : null;
+      const reglaFila = reglaDeResults(res);
+      delInforme = reglaFila ? { veredicto: veredictoDeRegla(reglaFila), score: null } : res ? { veredicto: readVeredicto(res) ?? null, score: (res as { score?: number | null }).score ?? null } : null;
     }
     return salir(NextResponse.json({ id: r.id, estado: r.estado, veredicto: delInforme?.veredicto ?? null, score: delInforme?.score ?? null, devuelto: r.estado === "creado" && r.devuelto === true }));
   } catch (e) {

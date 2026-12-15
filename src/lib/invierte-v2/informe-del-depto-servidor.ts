@@ -11,6 +11,8 @@ import { COLUMNAS_INFORME, resultadosDelInforme, type FilaInforme } from "@/lib/
 import type { CifrasDepto } from "./cifras";
 
 export interface InformeDelDepto {
+  /** `results.regla` de la fila guardada (tanda 7), tal cual; quien lo usa lo lee con reglaDeResults. */
+  reglaGuardada?: unknown;
   analisisId: string;
   comuna: string | null;
   inputData: unknown;
@@ -29,7 +31,8 @@ export async function informeDelDepto(admin: SupabaseClient, userId: string, avi
   if (!fila) return null;
   const r = await resultadosDelInforme(admin, fila, ufValue);
   if (!r.results?.metrics || !fila.input_data) return null;
-  return { analisisId: fila.id, comuna: fila.comuna, inputData: fila.input_data, results: r.results, input: fila.input_data as AnalisisInput, ufFrozen: r.ufFrozen, medianaComuna: r.medianaComuna, asOf: r.asOf ?? new Date(fila.created_at) };
+  // La regla de Comprar del informe (tanda 7): sale de la fila GUARDADA, porque el recálculo no la conserva.
+  return { analisisId: fila.id, comuna: fila.comuna, inputData: fila.input_data, results: r.results, input: fila.input_data as AnalisisInput, ufFrozen: r.ufFrozen, medianaComuna: r.medianaComuna, asOf: r.asOf ?? new Date(fila.created_at), reglaGuardada: (fila as { results?: { regla?: unknown } | null }).results?.regla ?? null };
 }
 
 /** Las cuatro cifras con las del informe: el arriendo, lo que rinde y lo que queda al mes de su corrida; el precio publicado, el de siempre. */

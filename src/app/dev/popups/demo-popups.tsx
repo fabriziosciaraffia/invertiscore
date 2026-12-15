@@ -9,6 +9,8 @@
 // EL INFORME EN CAMINO (03-nov-2026, InformeEnCamino.tsx): ig generando · il listo con «Abrir informe» (pasados 10 s) · iv el
 // veredicto distinto · ie el fallo · ip despublicado · if salió de la selección · ia el aviso de arriba. «Abrir informe» va a
 // un ancla de esta página: no navega a ningún informe.
+// LA REGLA DE COMPRAR (tanda 7): rc el depto que conviene (el chip sin puntaje, «conviene»; «Cambiar» recalcula solo lo que se pone al mes)
+// · ra un Ajustar desde UF 3.010 · rn el negociado del mapa («conviene desde UF 3.010») · ric el aviso del cambio con «conviene».
 import { useEffect, useState } from "react";
 import { AvisoAntesDeAnalizar } from "@/components/guia/AvisoAntesDeAnalizar";
 import { InformeListoAviso, VueltaInforme } from "@/components/guia/InformeEnCamino";
@@ -22,7 +24,7 @@ import { comprasDeExplorar, ticketConSaldoDelDepto } from "@/lib/guia/compra-des
 import { lineaPlan } from "@/lib/explorar/portal";
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 
-export type EstadoDemoPopups = "a" | "a0" | "d1" | "d1t" | "d2" | "p" | "p0" | "c1" | "c0" | "nd" | "nd2" | "ig" | "il" | "iv" | "ie" | "ip" | "if" | "ia" | "ic" | "icp" | "vc" | "ipb" | "vpb";
+export type EstadoDemoPopups = "a" | "a0" | "d1" | "d1t" | "d2" | "p" | "p0" | "c1" | "c0" | "nd" | "nd2" | "ig" | "il" | "iv" | "ie" | "ip" | "if" | "ia" | "ic" | "icp" | "vc" | "ipb" | "vpb" | "rc" | "ra" | "rn" | "ric";
 
 const DEPTO = { comuna: "Providencia", tipologia: "2D1B", m2: 46, precioUF: 3275 };
 const FINANZAS = { tasa: 4.2, uf: 39_600, arriendo: 720_000 };
@@ -38,6 +40,7 @@ function pasoDemo(estado: EstadoDemoPopups): PasoInforme | null {
   if (estado === "iv") return informeListo(g, { ...r, veredicto: "AJUSTA SUPUESTOS", score: 68, devuelto: true });
   if (estado === "ic" || estado === "vc") return informeCambio(g, { veredicto: "AJUSTA SUPUESTOS", score: 63 }, estado === "vc");
   if (estado === "icp") return informeCambio(g, { veredicto: "AJUSTA SUPUESTOS", score: 63 }, true);
+  if (estado === "ric") return informeCambio(g, { veredicto: "AJUSTA SUPUESTOS", score: null, frase: "Cambió desde que lo viste: ahora conviene desde UF 3.010." });
   if (estado === "ipb" || estado === "vpb") return informePrecioBajo(g);
   if (estado === "ie") return informeFallo(g, "error");
   if (estado === "ip") return informeFallo(g, "despublicado");
@@ -87,17 +90,19 @@ export function DemoPopups({ estado }: { estado: EstadoDemoPopups }) {
           ticketVence={estado === "a" ? "mañana 18:07" : null}
           ticketConSaldo={estado === "d1t" ? ticketConSaldoDelDepto({ token: "demo", avisoId: "demo", origen: "semanal", cuentaCreadaAt: new Date(Date.now() - 3_600_000).toISOString() }) : null}
           rutaCompra="/dev/popups"
+          regla={estado === "rc" || estado === "ra" || estado === "rn" || estado === "ric" ? { objetivoUF: estado === "ra" ? 3010 : null } : null}
+          negociado={estado === "rn" ? { precioUF: 3010, descuentoPct: 8.1, score: null } : null}
           // Renta corta, como en la selección real: sin «Cambiar».
-          cambio={estado === "c1" || estado === "c0" ? null : {
+          cambio={estado === "c1" || estado === "c0" || estado === "rn" ? null : {
             recalcular: async (c) => (c.piePct === 20 && c.plazoAnios === PLAZO_POR_DEFECTO ? { ...BASE, cuota: 553_202 } : { veredicto: "AJUSTA SUPUESTOS", score: 61, flujo: -45_120, cuota: 612_900 }),
-            base: BASE,
+            base: estado === "ra" ? { veredicto: "AJUSTA SUPUESTOS", score: null, flujo: 12_000 } : estado === "rc" ? { ...BASE, score: null } : BASE,
           }}
           alAnalizar={nada}
           alCancelar={nada}
           informe={pasoDemo(estado)}
           alCerrarInforme={nada}
           alReintentarInforme={estado === "ie" ? nada : null}
-          alAnalizarIgualInforme={estado === "ic" || estado === "icp" || estado === "ipb" ? nada : null}
+          alAnalizarIgualInforme={estado === "ic" || estado === "icp" || estado === "ipb" || estado === "ric" ? nada : null}
           // La imagen del depto a la izquierda de la tarjeta (30-oct-2026), como en todas partes: la sonda mide con ella.
           avisoId="demo"
         />

@@ -66,6 +66,7 @@ import { runCifraComparablesTier } from "./cifra-comparables-catch-test";
 import { runLecturaPaginadaTier } from "./lectura-paginada-catch-test";
 import { runActivoAvisosTier } from "./activo-avisos-catch-test";
 import { runReglaComprarTier } from "./regla-comprar-catch-test";
+import { runReglaGoldenTier } from "./regla-golden-catch-test";
 import { runPieCeroTier } from "./pie-cero-catch-test";
 import { runMatrizExtremosTier } from "./matriz-extremos-catch-test";
 import { runDemoPublicoTier } from "./demo-publico-catch-test";
@@ -486,6 +487,10 @@ process.on("uncaughtException", corteDelQuick);
   // «prueba» solo para cuentas de prueba—, la landing lee el número de la regla solo encendida para todos, y apagado cada caché y
   // cada pedido a la base son los de antes. Verificado en rojo con 17 mutaciones.
   totalHard += cuenta(await runReglaComprarTier()).hard;
+  // Tier REGLA-GOLDEN (15-dic-2026, tanda 7, 0 tokens, LEE la base: celda, freno y radio): el Golden con el interruptor encendido — el
+  // motor intacto byte a byte con `results.regla`, el informe dice el nivel visible con el Franco Score en la segunda capa, el nivel sale
+  // del g de empate con el freno de su comuna y el margen, GS-2 sigue en Comprar. Verificado en rojo con mutaciones (acta en el reporte).
+  totalHard += cuenta(await runReglaGoldenTier()).hard;
   // Tier PIE-CERO (25-sep-2026, 0 tokens, sin base): sin pie la dimensión de capital es el flujo
   // y el gate 2 aplica su brazo de flujo; ningún Buscar otro llega a Comprar con pie y plazo sin
   // descuento. Verificado en rojo con 13 mutaciones.

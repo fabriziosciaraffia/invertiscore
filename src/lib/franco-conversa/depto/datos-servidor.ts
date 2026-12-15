@@ -33,6 +33,21 @@ import { siguienteDelDepto } from "@/lib/invierte-v2/lo-que-sigue-servidor";
 import type { SiguienteFranco } from "./siguiente";
 import { sellarVerificado, type DeptoVerificado } from "./verificado";
 import type { Candidato } from "@/lib/asesoria/aporte";
+import { frasePorNivel, reglaDeResults, veredictoDeRegla } from "@/lib/regla-comprar/informe";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import type { DeptoAbierto } from "./depto-abierto";
+const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
+
+/** LA REGLA DEL INFORME PARA FRANCO (tanda 7): con `results.regla` en la fila guardada y la regla encendida para la persona, el nivel
+ *  (con «conviene») y el puntaje aparte, que es de su crédito. Si no, null: Franco lee el informe de siempre. */
+async function reglaParaFranco(admin: SupabaseClient, userId: string, resultsGuardados: unknown): Promise<{ veredicto: Veredicto; regla: NonNullable<DeptoAbierto["regla"]> } | null> {
+  const r = reglaDeResults({ regla: resultsGuardados });
+  if (!r || !(await reglaEncendida(admin, userId).catch(() => false))) return null;
+  return { veredicto: veredictoDeRegla(r), regla: { frase: frasePorNivel(r), score: null, piePct: r.piePct, plazo: r.plazo } };
+}
+/** El depto con la regla: el veredicto es el nivel, el puntaje sale de `score` y queda solo en `regla.score`. */
+const conRegla = <T extends DeptoAbierto>(d: T, rf: Awaited<ReturnType<typeof reglaParaFranco>>): T =>
+  rf ? { ...d, veredicto: rf.veredicto, score: null, regla: { ...rf.regla, score: d.score ?? null } } : d;
 
 /** Quién pregunta (lo pone la ruta desde la sesión, nunca el navegador). */
 export interface QuienPregunta { id: string; email?: string | null }
@@ -94,7 +109,8 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const { results, ufFrozen, medianaComuna, asOf } = await resultadosDelInforme(admin, fila, o.ufValue);
     if (!results?.metrics) return null;
     const input = fila.input_data as AnalisisInput;
-    const veredicto = (readVeredicto(results) || null) as Veredicto | null;
+    const reglaF = await reglaParaFranco(admin, quien.id, (fila as { results?: { regla?: unknown } | null }).results?.regla ?? null);
+    const veredicto = reglaF ? reglaF.veredicto : (readVeredicto(results) || null) as Veredicto | null;
     const [cerca, lecturas, invierte] = await Promise.all([
       cercaDe(admin, avisoId),
       avisoId ? leerLecturas(admin, [avisoId]) : Promise.resolve({} as Awaited<ReturnType<typeof leerLecturas>>),
@@ -115,7 +131,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     // Ofertar (parte 4): quien invierte con Franco, el rango de su oferta; si no, la frase del capítulo III de este informe.
     const delInforme = ofertaSegura(() => ofertaDelInforme(results, input, ufFrozen ?? o.ufValue));
     const oferta = args.firmado && avisoId ? await rangoDelDepto(admin, quien.id, avisoId) : delInforme;
-    return sellarVerificado({ ...deptoDelInforme({ ...args, results, input }), cerca, comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta, limiteInforme: limiteDe(delInforme) });
+    return sellarVerificado({ ...conRegla(deptoDelInforme({ ...args, results, input }), reglaF), cerca, comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta, limiteInforme: limiteDe(delInforme) });
   }
 
   // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
@@ -139,10 +155,13 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const lugarI = lugarDe(dirMis0, comunaMis);
     const conCalleI = !!calleDe(dirMis0, comunaMis);
     const cifrasPagina = cifrasConInforme(ficha.cifras, inf.results);
-    const veredictoI = (readVeredicto(inf.results) || null) as Veredicto | null;
+    const reglaI = await reglaParaFranco(admin, quien.id, inf.reglaGuardada ?? null);
+    const veredictoI = reglaI ? reglaI.veredicto : (readVeredicto(inf.results) || null) as Veredicto | null;
     const argsI = { analisisId: inf.analisisId, avisoId, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], firmado: true, invertir: null };
     if (o.alMotor) o.alMotor(motorDelInforme({ input: inf.input, results: inf.results, ufFrozen: inf.ufFrozen, medianaComuna: inf.medianaComuna, asOf: inf.asOf, args: argsI }));
-    return sellarVerificado({ ...deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF }), cerca, comuna: comunaMis, siguiente, oferta, limiteInforme: limiteDe(ofertaSegura(() => ofertaDelInforme(inf.results, inf.input, inf.ufFrozen ?? o.ufValue))) });
+    // Con la regla, el puntaje del informe (no el de Mis deptos, que solo lo dice con COMPRAR): Franco lo da si pregunta por su crédito.
+    const conPuntaje = (d: DeptoAbierto) => (reglaI ? { ...d, score: fin(inf.results.score) ? Math.round(inf.results.score) : null } : d);
+    return sellarVerificado({ ...conRegla(conPuntaje(deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF })), reglaI), cerca, comuna: comunaMis, siguiente, oferta, limiteInforme: limiteDe(ofertaSegura(() => ofertaDelInforme(inf.results, inf.input, inf.ufFrozen ?? o.ufValue))) });
   }
   const motor = u?.analisis?.motor;
   let corrida: { results: FullAnalysisResult; input: AnalisisInput } | null = null;

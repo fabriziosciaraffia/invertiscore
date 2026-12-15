@@ -142,6 +142,10 @@ export interface Insumos {
   cfg: { uf: number; tasa: number };
   frenoPct: number;               // freno gradual de la comuna (≤ 0)
   asOf: Date;
+  /** El cuerpo de un informe ya armado (tanda 7, 15-dic-2026: el Golden y la medición de los informes del asistente). Con él, la corrida
+   *  sale de ese cuerpo con el precio, el pie, el plazo, la tasa y el arriendo de cada paso, y con su mediana; sin él (el cron y el
+   *  informe desde un aviso), del candidato de la noche, como siempre. */
+  cuerpo?: { input: AnalisisInput; mediana?: unknown };
 }
 
 /** El motor sin deuda con un precio dado (null si la fila no tiene contexto). La superficie va con un decimal: con dos, el
@@ -152,6 +156,10 @@ export function corridaSinDeuda(x: Insumos, precioUF: number): Corrida | null {
 
 /** El motor con un pie dado (100 = sin deuda) y el plazo del financiamiento por defecto. */
 export function corridaConPie(x: Insumos, precioUF: number, pie: number, plazo = PLAZO_PLATA): Corrida | null {
+  if (x.cuerpo) {
+    const input = { ...x.cuerpo.input, precio: precioUF, piePct: pie, plazoCredito: plazo, tasaInteres: x.cfg.tasa, tasaMercado: x.cfg.tasa, arriendo: x.arriendoMensual } as AnalisisInput;
+    return { input, res: runAnalysis(input as never, x.cfg.uf, x.cuerpo.mediana as never, x.asOf) };
+  }
   const ctx = contextoDeFila({ ...x.candidato, precioUF }, x.cfg);
   if (!ctx) return null;
   const aviso = { ...x.aviso, precioUF, m2: Math.round(x.aviso.m2 * 10) / 10 };
@@ -213,8 +221,9 @@ export function conRebajaMinima(nivel: NivelActivo, rebajaPct: number | null, re
   return { nivel, rebajaPct, rebajaSobre15 };
 }
 
-/** El valor del medio de un precio con unos insumos: la corrida sin deuda, el valor por ingreso y la mediana. */
-function evaluarCon(x: Insumos, precioUF: number) {
+/** El valor del medio de un precio con unos insumos: la corrida sin deuda, el valor por ingreso y la mediana. Exportada para el informe
+ *  (tanda 7, regla-comprar/informe-servidor.ts): la TIR del depto al precio objetivo usa el valor del medio de ese precio. */
+export function evaluarCon(x: Insumos, precioUF: number) {
   const c = corridaSinDeuda(x, precioUF);
   if (!c) return null;
   const ingresoUF = x.capCelda != null ? (c.res.metrics.ingresoMensual * 12) / (x.capCelda / 100) / x.cfg.uf : null;

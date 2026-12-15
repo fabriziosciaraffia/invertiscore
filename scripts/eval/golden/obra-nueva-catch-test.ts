@@ -142,8 +142,10 @@ export function runObraNuevaTier(): { hard: number } {
   if (!/<VCierre titulo="Qué significa">\s*\{pieCuotas && <span data-obra-nueva="cierre-cuotas">\{pinta\(cierreCuotas\(pieCuotas, money\)/.test(capi)) F("8 · «Qué significa» no suma las cuotas del pie");
   const port = sinComentarios(leer("src/components/analysis/portada/PortadaInforme.tsx"));
   const grid8 = sinComentarios(leer("src/components/analysis/SubjectCardGrid.tsx"));
-  if (!/\{cuotas && cuotas\.length > 0 && \(\s*<p className="doc-keyfig doc-keyfig-cuotas" data-obra-nueva="portada-cuotas">/.test(port) || !/s\.monto \? "doc-keyfig-fig" : "doc-keyfig-cap"/.test(port)) F("8 · la portada no dice las cuotas con el mismo peso que el flujo");
-  if (!/\{cifra && !\(cuotas && cuotas\.length > 0\) && \(\s*<p className="doc-keyfig">/.test(port)) F("8 · con cuotas la portada repite la cifra suelta (la frase de las cuotas ya la dice)");
+  // ⚠ ACTA (15-dic-2026, regla de Comprar tanda 7): con la regla, la portada dice su propia cifra (lámina 20) y ni las cuotas ni la cifra
+  // del motor se dibujan (`!regla && …`). Sin la regla, lo de siempre: la guarda acepta solo ese prefijo, y exige las mismas dos ramas.
+  if (!/\{(?:!regla && )?cuotas && cuotas\.length > 0 && \(\s*<p className="doc-keyfig doc-keyfig-cuotas" data-obra-nueva="portada-cuotas">/.test(port) || !/s\.monto \? "doc-keyfig-fig" : "doc-keyfig-cap"/.test(port)) F("8 · la portada no dice las cuotas con el mismo peso que el flujo");
+  if (!/\{(?:!regla && )?cifra && !\(cuotas && cuotas\.length > 0\) && \(\s*<p className="doc-keyfig">/.test(port)) F("8 · con cuotas la portada repite la cifra suelta (la frase de las cuotas ya la dice)");
   if (!/const cuotasPortada = pieEnCuotas \? fraseCuotasPortada\(pieEnCuotas, moneyCuotas\) : null;/.test(grid8) || !/cuotas=\{cuotasPortada\}/.test(grid8) || !/cuotasSeVen\(results\?\.metrics\?\.pieEnCuotas\)/.test(grid8)) F("8 · la portada no recibe la frase de las cuotas del motor");
   if (!/cuotas=\{filaCuotas\}/.test(grid8) || !/data-obra-nueva="pesa-cuotas"/.test(sinComentarios(leer("src/components/analysis/PrincipalesHallazgos.tsx")))) F("8 · «Esto es lo que pesa» no tiene la línea de las cuotas");
 
