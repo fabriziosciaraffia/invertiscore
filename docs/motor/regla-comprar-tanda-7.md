@@ -187,3 +187,45 @@ En la primera vuelta, tres salieron en verde y se arreglaron:
 - **INFORME-TIPOGRAFÍA**: el chip de la regla perdió el `letter-spacing`.
 
 Además, el chip del pop-up con la regla dice «Comprar / Ajustar / No conviene» con `etiqueta`, sin `puntaje={null}`. Eso deja en verde a EXPLORAR-NEGOCIAR sin tocarla.
+
+---
+
+## Correcciones de la revisión (15-dic-2026, Claude en Chrome)
+
+1. **Portada en Inter.** El titular con la regla lleva la clase `doc-regla-titular` y va en `--font-ui`; el chip también (heredaba IBM Plex de `doc-hero-pill`). Medido en el navegador: toda la portada con la regla renderiza «Inter Franco».
+2. **«74 de 100» en una línea.** `white-space: nowrap` en la cifra de las cajas y, bajo 400 px, 20 px de letra y 12 px de relleno. A 360 px el valor mide 113 px en una caja de 117 px.
+3. **No conviene.**
+   - Subtítulo: «No conviene. Esto es lo que pesa:».
+   - La cifra grande es la razón: «Tendría que subir X % al año», con la línea chica «lo esperable en [comuna] es Y %». Sobre 15 %, «Ni con 15 % menos llega a convenir», con la línea chica «Tendría que subir X % al año; lo esperable en [comuna] es Y %». Sin empate, «Ni subiendo mucho de valor llega a convenir».
+   - **Propuesta para la fila que repetía la cifra:** sale. Las tres filas son: (1) «Si sube lo esperable, el depto gana al año (sin crédito):» con la TIR del depto, (2) el precio contra sus vecinos y su arriendo, con el valor del medio, y (3) lo del mes. Ninguna repite un número de arriba.
+   - **El color del chip** es Signal Red `#C8323C`, el mismo de No conviene en el mapa (`colores-pin.ts` › `no`, `--chip-v-b` en claro). En la portada sale de `--verdict` con `data-verdict="BUSCAR OTRA"`: medido `rgb(200, 50, 60)`.
+   - El «%» va pegado a su número (`conPctPegado`): a 360 px, «Tendría que subir 4» quedaba arriba y «% al año» abajo.
+4. **La frase del motor bajo la portada.** Era el `<span class="sr-only">` del titular del motor (invisible, pero lo leen los lectores de pantalla y el texto de la página). Con la regla no se dibuja.
+5. **Sin la caja del Franco Score en No conviene.** `capa.score` es null y la portada dibuja una sola caja, a lo ancho.
+6. **Lo esperable sale de la comuna.** `reglaDelAviso` usa el `g_pesimista` de la noche o, si falta, 1 % más el freno de la comuna (`sii_freno_comuna`). Medido en la base: Santiago 0,39 (freno −0,61; 5.190 avisos), Independencia 0,70, Ñuñoa 1,00. Caso nuevo `t7-freno`: un Comprar real de Santiago, cuya primera fila dice «sube solo 0,4 % al año».
+7. **Datos coherentes.** Los casos de `/dev/regla-comprar?caso=t7-…` son avisos reales de la noche (`muestras-t7.json`, sacados con `reglaDelAviso` a pie 20 % y 30 años, sin su id), y el informe de abajo es el motor recalculado con el precio, el arriendo, el tamaño, la comuna y la tasa de ese aviso. El No conviene de antes ($49.000 de sobra, TIR −7,5 %, puntaje 74) ahora es un depto de UF 5.891 con arriendo de $782.000: pones $316.000, la TIR de tu plata es −0,5 % y el puntaje no se muestra.
+8. **Pop-up con la regla.**
+   - Lo del mes va en la línea del chip: «Te sobran al mes +$88.000» o «Pones al mes $45.000», a miles y sin rojo. Sale la línea aparte «Con pie 10 % a 30 años, pones…», que repetía la cifra.
+   - «Retorno bruto» pasa a «Rinde al año (bruto)»; el dividendo, a miles.
+   - El chip se queda visible al cambiar el pie o el plazo; mientras recalcula no dice cifra.
+   - **Reporte, sin cambiar:** el botón «Ver este depto» está en producción desde el **17-nov-2026** (3c241db3, a master en 72d2c51c). El botón principal del pop-up es rojo desde que el aviso usa el modal del asistente, el **13-oct-2026** (6a859f42, a master en b951c53b); el rojo del modal es del 27-sep-2026 (ceebbe81). El texto «lo que Franco notó en el depto» **no está en producción**: vino en aaf77c19 (08-dic-2026, «Franco en el depto») y vive en esta rama, en `recorrido-p1` y en `franco-en-el-depto-p1`. En producción el pop-up dice «Los detalles incluyen el enlace a la publicación.»
+
+Guardas: §19 (d) y (g) reescritas con su acta; nuevas (l) Inter, una línea, sin la frase del motor, la caja del Score y el «%» pegado; (m) lo esperable por comuna; (n) los casos de prueba reales. **23 mutaciones, todas en rojo.**
+
+## Punto 9 · lo que todavía sale del motor dentro de un informe con la regla (solo lectura)
+
+Leído en `/dev/regla-comprar?caso=t7-ajustar` y `t7-no`, a 360 px.
+
+| # | Dónde | Texto exacto (caso) | ¿Contradice a la portada? | Propuesta |
+|---|---|---|---|---|
+| 1 | «Las cifras que tienes que ver» › TIR a 10 años | «TIR a 10 años 7,8% · Lo que rinde tu plata al año… Bajo 6%, conviene más otra inversión.» (t7-no) | **Sí.** La portada dice «Ganancia de tu plata (TIR) −0,5 %»: el motor proyecta 3 % al año y la regla, lo esperable de la comuna (1 %). Y «bajo 6 %, conviene más otra inversión» es otro criterio de convenir. | Con la regla, la tarjeta muestra la TIR de la regla (la de la portada) y su glosa dice «si sube lo esperable en [comuna], Y %». Sale «Bajo 6 %…». |
+| 2 | Capítulo «A qué precio cerrar» (fila y ventana) | «Precio recomendado UF 4.141 · −15,5% · Pie 25 % · ✓ Comprar» (t7-ajustar; la portada dice UF 4.396, −10 %). En No conviene: «Precio sin recomendación». | **Sí.** Otro precio, otra rebaja, el chip del motor con su veredicto y una receta de pie. | Con la regla, el capítulo dice el precio objetivo de la regla («Conviene desde UF 4.396, 10 % menos») y sale la combinación de pie; en No conviene, «Ni con 15 % menos llega a convenir». La escalera de negociación del motor queda solo sin la regla. |
+| 3 | «A qué precio cerrar» › Hasta dónde | «Sobre UF 7.313 la TIR a 10 años baja del 6 %: ahí conviene más otro tipo de inversión. Y el flujo mensual es positivo recién en UF 3.859…» | **Sí** (otro umbral de convenir). | Sale con la regla; el flujo positivo se puede quedar como dato. |
+| 4 | Capítulo «Plusvalía» | «Plusvalía 3,0% anual · … Para proyectar a diez años, Franco usa 3% al año para todas las comunas… Lo que subió Ñuñoa pesa en tu veredicto.» | **Sí.** La regla decide con lo esperable de la comuna (1 % + freno), no con 3 %. | Con la regla, la frase dice «Para decidir, Franco mira si conviene subiendo lo esperable en [comuna] (Y %); el 3 % es solo la proyección del resultado a 10 años». |
+| 5 | «Tu resultado a 10 años» y el pie de «Ubicación» | «Resultado $139,2 MM»; «tu proyección usa 3%» | Parcial: es una proyección con 3 %, no un veredicto, pero se lee junto a una portada que dice que la ganancia queda corta. | Mantener, rotulado «si sube 3 % al año» (un escenario); o mostrarlo con lo esperable de la comuna. Decisión de Fabrizio. |
+| 6 | «Cuánto renta» › cap rate | «El promedio de [comuna] rinde 5,0%» | No (es un dato). | Se queda. |
+| 7 | Panel (lista de análisis) y la imagen para compartir (`/api/og`) | El veredicto y el puntaje del motor de la fila (`analisis.veredicto`, `score`) | **Sí**, fuera del informe: un informe que abre «No conviene» puede figurar «Comprar · 74» en el panel. | Que el panel y la imagen lean `results.regla` (nivel sin puntaje), como el informe. |
+| 8 | Documento PDF (`/analisis/[id]/documento`) | Veredicto, titular y puntaje del motor | **Sí.** | Lo mismo que el informe: la portada de la regla. |
+| 9 | La frase del titular del motor (punto 4) | — | Corregido en esta pasada. | — |
+
+No se construyó nada de esta lista.
