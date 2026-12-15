@@ -3,7 +3,7 @@
    chat del mapa (asesoria.css › .as-hoja): en el teléfono, de 76 px arriba hasta abajo, de borde a borde; en el computador, el panel de
    400 px de 128 px arriba a 16 px abajo. Tamaño fijo, con el historial entero y el scroll adentro. Inter, como toda la app. El rojo solo
    en el punto de la marca (es la marca). Botones de 44 px o más en el teléfono. Lo fija el tier FRANCO-DEPTO. */
-body.fd-con-barra { padding-bottom: var(--fd-reserva, 0px); }
+body.fd-con-barra { padding-bottom: calc(var(--fd-reserva, 0px) + var(--alto-aviso-cookies, 0px)); }
 
 /* EL CÍRCULO Y SU FRASE (láminas 13 y 13a): 60 px en el teléfono, a 16 px del borde y 24 px de abajo. */
 .fd-circulo {

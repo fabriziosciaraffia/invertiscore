@@ -542,7 +542,8 @@
 [data-theme="light"] .iv2-det-chip-suyo { background: #E4ECF7; color: #1E3F6B; }
 .iv2-det-chip-reco { background: rgba(216, 174, 202, 0.18); color: #D8AECA; }
 [data-theme="light"] .iv2-det-chip-reco { background: #F3EDF1; color: #6E4560; }
-.iv2-det-accion { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--franco-card); border-top: 1px solid var(--franco-border);
+/* El aviso de cookies (15-dic-2026): la barra sube lo que mide (--alto-aviso-cookies); el círculo de Franco ya suma los dos. */
+.iv2-det-accion { position: fixed; left: 0; right: 0; bottom: var(--alto-aviso-cookies, 0px); z-index: 30; background: var(--franco-card); border-top: 1px solid var(--franco-border);
   padding: 12px 20px calc(16px + env(safe-area-inset-bottom, 0px)); }
 [data-theme="light"] .iv2-det-accion { background: #FFFFFF; border-top-color: #E2E2E6; }
 .iv2-det-accion-col { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
