@@ -51,7 +51,9 @@ export default async function SumarPage({ params, searchParams }: { params: { av
     const firme = v.perfil?.topeFuente === "aprobada";
     const rango = rangoSumar({ precioUF, topeUF, firme });
     const revisarPerfil = `${URL_PERFIL}?volver=${encodeURIComponent(`${urlSumar(depto.avisoId)}?desde=${origen}${analysisId ? `&a=${analysisId}` : ""}`)}`;
-    const [parecidos, sinPuntaje] = await Promise.all([rango === "fuera" ? parecidosQueAlcanzan(createServiceClient(), user.id, depto.avisoId, topeUF) : Promise.resolve([]), reglaEncendida(createServiceClient(), user.id).catch(() => false)]);
+    const parecidos = rango === "fuera" ? await parecidosQueAlcanzan(createServiceClient(), user.id, depto.avisoId, topeUF) : [];
+    // Con la regla (tanda 6), los parecidos sin puntaje.
+    const sinPuntaje = await reglaEncendida(createServiceClient(), user.id).catch(() => false);
     // La tarjeta del depto y de cada parecido (A3, lámina 3.x-sumar-sobre-el-rango): foto, título calle·metro y su programa.
     const fichas = await fichasDe(createServiceClient(), [depto.avisoId, ...parecidos.map((o) => o.avisoId)], { [depto.avisoId]: precioUF, ...Object.fromEntries(parecidos.map((o) => [o.avisoId, o.precioUF])) });
     const fd = fichas[depto.avisoId];

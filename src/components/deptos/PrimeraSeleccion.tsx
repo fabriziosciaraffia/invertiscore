@@ -327,7 +327,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
                         <span>{YA_ANALIZADO.texto} ·</span>
                         <EnlaceCarga href={`/analisis/${informe}`}>{YA_ANALIZADO.enlace}</EnlaceCarga>
                       </p>
-                    ) : puede && !(it as { yaNoConviene?: boolean }).yaNoConviene && (
+                    ) : puede && (
                       <button type="button" className="sel-btn" data-primario={i === 0 ? "1" : undefined} onClick={() => { setError(null); setConfirmar({ it, sin: false }); }} disabled={!!generando} {...botonOcupado(generando === it.avisoId)} data-primera="analizar">
                         {generando === it.avisoId ? GUIA.analizando : textoAnalizar(usaRegalo)}
                       </button>

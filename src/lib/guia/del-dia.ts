@@ -170,7 +170,9 @@ export function comoAnalizarPrimero(d: { token: string | null; combinacion: unkn
 }
 
 /** ¿La tarjeta lleva «Analizar este»? Toda la que tenga con qué combinación analizarse (comoAnalizarPrimero). */
-export function puedeAnalizarPrimero(d: { token: string | null; combinacion: unknown }, it: { enSeleccion?: boolean }): boolean {
+export function puedeAnalizarPrimero(d: { token: string | null; combinacion: unknown }, it: { enSeleccion?: boolean; yaNoConviene?: boolean }): boolean {
+  // YA NO CONVIENE (corrección de la tanda 6 de la regla de Comprar, 15-dic-2026): sin botón para abrirlo.
+  if (it.yaNoConviene === true) return false;
   return comoAnalizarPrimero(d, it) != null;
 }
 

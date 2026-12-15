@@ -788,7 +788,7 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const g = renderToStaticMarkup(createElement(CeldasRegla, { it: { veredicto: C, flujo: -61000, precioUF: 3000 }, cls: { dos: "guia-dos", k: "guia-k", v: "guia-ver", mes: "guia-flujo" } }));
     if (!/<div class="guia-k">Veredicto<\/div>/.test(g) || !/<div class="guia-k">Pones al mes<\/div><div class="guia-flujo" data-regla="mes">\$61\.000<\/div>/.test(g)) F(`18b · en la guía, el rótulo y la cifra salen pegados: ${g.replace(/<[^>]+>/g, "|")}`);
     // (5) Invierte: el tercer nivel se llama «No conviene»
-    const chip = (sin: boolean, v: string) => renderToStaticMarkup(createElement(PuntajeInvierte, { sinPuntaje: sin }, createElement(ChipInvierte, { v: v as never, score: 40 })));
+    const chip = (sin: boolean, v: string) => renderToStaticMarkup(createElement(PuntajeInvierte as never, { sinPuntaje: sin } as never, createElement(ChipInvierte, { v: v as never, score: 40 })));
     if (!/No conviene/.test(chip(true, "BUSCAR OTRA")) || /Buscar/.test(chip(true, "BUSCAR OTRA"))) F(`18b · con la regla, el chip del tercer nivel dice «${chip(true, "BUSCAR OTRA").replace(/<[^>]+>/g, "")}»`);
     if (!/Ajustar/.test(chip(true, A)) || !/Comprar/.test(chip(true, C))) F("18b · con la regla, el chip no dice el nombre del nivel");
     if (/No conviene/.test(chip(false, "BUSCAR OTRA"))) F("18b · sin la regla, el chip del tercer nivel cambió");
@@ -801,14 +801,16 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const it = { avisoId: "x", veredicto: "COMPRAR" as string | null, score: 80 as number | null, flujo: -50000, precioUF: 3000 };
     for (const n of [{ nivel: "No conviene" as const, rebajaPct: null }, { nivel: "Ajustar" as const, rebajaPct: 22 }]) {
       const x = itemConNivelDeHoy(it, n);
-      if (!x.yaNoConviene || x.score !== null || x.veredicto === "COMPRAR") F(`18b · ${n.nivel} ${n.rebajaPct ?? ""} no queda «Ya no conviene» sin puntaje`);
+      if (!(x as { yaNoConviene?: boolean }).yaNoConviene || x.score !== null || x.veredicto === "COMPRAR") F(`18b · ${n.nivel} ${n.rebajaPct ?? ""} no queda «Ya no conviene» sin puntaje`);
       const l = lineaRegla(x);
       if (l.etiqueta !== YA_NO_CONVIENE || l.mes !== null || l.convieneDesde !== null) F(`18b · lo que ya no conviene dice «${l.etiqueta}» con ${l.mes ? "la cifra" : "—"}`);
     }
-    if (itemConNivelDeHoy(it, { nivel: "Comprar", rebajaPct: null }).yaNoConviene) F("18b · un Comprar quedó «Ya no conviene»");
+    if ((itemConNivelDeHoy(it, { nivel: "Comprar", rebajaPct: null }) as { yaNoConviene?: boolean }).yaNoConviene) F("18b · un Comprar quedó «Ya no conviene»");
     const sl = codigo("src/app/semanal/semanal-lista.tsx");
-    if (!/if \(it\.yaNoConviene\) return null;/.test(sl) || !/!it\.yaNoConviene && puedeInvertir\(/.test(sl)) F("18b · en la selección, lo que ya no conviene tiene botón");
-    if (!/: puede && !\(it as \{ yaNoConviene\?: boolean \}\)\.yaNoConviene && \(/.test(codigo("src/components/deptos/PrimeraSeleccion.tsx"))) F("18b · en la primera selección, lo que ya no conviene tiene botón");
+    if (!/if \(it\.yaNoConviene\) return <><\/>;/.test(sl) || !/!it\.yaNoConviene && puedeInvertir\(/.test(sl)) F("18b · en la selección, lo que ya no conviene tiene botón");
+    const { puedeAnalizarPrimero } = await import("../../../src/lib/guia/del-dia");
+    const pa = { token: "t", combinacion: { piePct: 20, plazoAnios: 30 } };
+    if (puedeAnalizarPrimero(pa, { enSeleccion: true, yaNoConviene: true }) || !puedeAnalizarPrimero(pa, { enSeleccion: true })) F("18b · en la primera selección, lo que ya no conviene tiene botón");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

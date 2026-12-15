@@ -344,9 +344,9 @@ export function SemanalLista({
   // EL YA ANALIZADO DICE SU INFORME (05-nov-2026, lib/informe-propio.ts): el depto y su precio; el veredicto y el puntaje son
   // los de su informe (ChipInformePropio), no los de la noche.
   const nombre = (it: ItemSemanal) => [ojoDe(it), `UF ${miles(it.precioUF)}`].join(" · ");
-  const acciones = (it: ItemSemanal): JSX.Element | null => {
+  const acciones = (it: ItemSemanal): JSX.Element => {
     // YA NO CONVIENE (corrección de la tanda 6): sin botón para abrirlo.
-    if (it.yaNoConviene) return null;
+    if (it.yaNoConviene) return <></>;
     // Renta corta: medido fino y no dio. Queda dicho, con dónde queda y «Analizar igual», como en el pop-up. SIN EL ENLACE (textos del
     // enlace, decisión de Fabrizio, 08-dic-2026): la calle o el sector y el metro, en lugar de «Ver la publicación».
     if (corta && noDa.has(it.avisoId)) {
