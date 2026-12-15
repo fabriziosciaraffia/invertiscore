@@ -367,8 +367,17 @@ update config set value = 'encendido', updated_at = now()
 where key = 'lector_abierto_encendido';
 ```
 
-El lector lee «encendido» como prendido, igual que la falta de fila (`apagado` en `noche.ts`). Para quitar un fusible antes de
-las 24 horas: `delete from config where key = 'lector_abierto_fusible';`.
+El lector lee «encendido» como prendido, igual que la falta de fila (`apagado` en `noche.ts`).
+
+**Para soltar un fusible antes de las 24 horas**, también con un UPDATE (15-dic-2026). Ojo: cualquier otro valor que no sea
+JSON cuenta como «fusible ilegible» y lo deja puesto; solo «suelto» lo suelta (`fusibleVigente` en `noche.ts`):
+
+```sql
+update config set value = 'suelto', updated_at = now()
+where key = 'lector_abierto_fusible';
+```
+
+Si hay un control nuevo, el lector vuelve a poner el fusible sobre esa misma fila.
 
 Cada corrida que lee deja su fila en `lecturas_lector` (estado ok, control o error, con el resumen: cuentas, distintas de 200,
 la lista para revisar). Lo fija el tier LECTOR-NOCHE.

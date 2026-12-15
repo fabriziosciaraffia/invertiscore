@@ -165,6 +165,19 @@ export async function runLectorNocheTier(): Promise<{ hard: number }> {
     await correrLector(dv.deps);
     if (!dv.leidas.length) F("§2 con el fusible vencido no vuelve a leer");
     if (N.fusibleVigente("{basura", NOCHE1) == null) F("§2 un fusible ilegible no cuenta como vigente");
+    // Se suelta a mano con un UPDATE a «suelto» (15-dic-2026); cualquier otro texto lo deja puesto.
+    for (const v of [N.VALOR_FUSIBLE_SUELTO, " Suelto "]) {
+      if (N.fusibleVigente(v, NOCHE1) != null) F(`§2 el fusible en «${v}» no queda suelto`);
+      const ds = doble({ fusible: v });
+      const rs = await correrLector(ds.deps);
+      if (rs.estado === "fusible" || !ds.leidas.length) F(`§2 con el fusible en «${v}» el lector no vuelve a leer`);
+    }
+    if (N.VALOR_FUSIBLE_SUELTO !== "suelto") F("§2 el valor que suelta el fusible dejó de ser «suelto» (el SQL del encabezado y del documento lo usa)");
+    if (N.fusibleVigente("soltado", NOCHE1) == null) F("§2 un texto cualquiera suelta el fusible: solo «suelto» lo hace");
+    const docLector = leer("docs/lectura/lector-paginas-abiertas-diseno.md") + leer("src/lib/avisos/lector-abierto/noche.ts");
+    if ((docLector.match(/update config set value = 'suelto', updated_at = now\(\)\s*\n\s*(?:\/\/\s*)?where key = 'lector_abierto_fusible';/g) ?? []).length < 2) F("§2 el SQL para soltar el fusible no está en el encabezado y en el documento");
+    if ((docLector.match(/update config set value = 'encendido', updated_at = now\(\)\s*\n\s*(?:\/\/\s*)?where key = 'lector_abierto_encendido';/g) ?? []).length < 2) F("§2 el SQL para prender el lector no está en el encabezado y en el documento");
+    if (/delete from config where key = 'lector_abierto_(?:encendido|fusible)'/.test(docLector)) F("§2 el encabezado o el documento todavía dicen soltar o prender con un borrado");
     if (N.PAUSA_FUSIBLE_HORAS < 24) F("§2 el fusible dura menos de 24 horas");
   }
 

@@ -16,7 +16,11 @@
 //       where key = 'lector_abierto_encendido';
 //   · El fusible: ante el primer 403, 429, captcha o desafío la corrida se detiene SIN escribir nada, avisa y deja la fila
 //     `lector_abierto_fusible` en `config` ({ hasta, motivo }): no se vuelve a pedir nada hasta PAUSA_FUSIBLE_HORAS después
-//     (la noche siguiente lo intenta una vez). No se cambia IP, proxy ni cabeceras.
+//     (la noche siguiente lo intenta una vez). No se cambia IP, proxy ni cabeceras. Se suelta antes de tiempo con un UPDATE a
+//     «suelto» (15-dic-2026: un borrado pide una confirmación que vence, y cualquier otro valor no JSON lo deja puesto):
+//       update config set value = 'suelto', updated_at = now()
+//       where key = 'lector_abierto_fusible';
+//     El próximo control lo vuelve a poner con su upsert.
 //   · Las bajas: el primer encendido solo anota faltas (BAJAS_ENCENDIDAS = false); darlas es una decisión aparte, después de
 //     la primera pasada completa de 7 noches.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,10 +74,14 @@ export function apagado(valor: string | null | undefined): boolean {
   return ["apagado", "false", "off", "no", "0"].includes(String(valor).trim().toLowerCase());
 }
 
-/** El fusible vigente, si lo hay (la fila guarda { hasta, motivo }). Un valor que no se entiende cuenta como vigente: ante la
- *  duda, no se lee. */
+/** El valor que suelta el fusible a mano, con un UPDATE (15-dic-2026, decisión de Fabrizio). */
+export const VALOR_FUSIBLE_SUELTO = "suelto";
+
+/** El fusible vigente, si lo hay (la fila guarda { hasta, motivo }). «suelto» lo suelta. Cualquier otro valor que no se entiende
+ *  cuenta como vigente: ante la duda, no se lee. */
 export function fusibleVigente(valor: string | null | undefined, ahora: Date): { hasta: Date; motivo: string } | null {
   if (valor == null || valor === "") return null;
+  if (valor.trim().toLowerCase() === VALOR_FUSIBLE_SUELTO) return null;
   try {
     const o = JSON.parse(valor) as { hasta?: string; motivo?: string };
     const hasta = new Date(String(o.hasta));
