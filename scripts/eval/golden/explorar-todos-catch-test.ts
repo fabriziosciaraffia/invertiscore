@@ -213,8 +213,9 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
   if (tc.clases.map((k) => `${k.nombre}: ${k.texto}`).join(" | ") !== "Comprar: conviene al precio publicado. | Ajustar: conviene negociando hasta 10 % menos. La tarjeta dice desde qué precio. | No conviene: ni al precio publicado ni con 10 % menos.") F("11 · las tres líneas de los veredictos no son las pedidas");
   if (`${tc.capRate.nombre}: ${tc.capRate.texto} ${tc.rentaCorta.nombre}: ${tc.rentaCorta.texto}` !== "Rinde al año: el arriendo de un año dividido por el precio. En los detalles del depto ves también lo que rinde después de gastos. Renta corta: se estima por zona, no por depto.") F("11 · la línea del cap rate bruto y la renta corta no es la pedida");
   const fuenteCalc = codigo("src/lib/explorar/mapa-todos.ts");
-  if (!/con pie de \$\{PIE_POR_DEFECTO\} %, crédito a \$\{PLAZO_POR_DEFECTO\} años y \$\{t\}/.test(fuenteCalc) || !/hasta \$\{TOPE_NEGOCIAR_PCT\} % menos/.test(fuenteCalc)) F("11 · pie, plazo o el 10 % del texto están escritos a mano (no salen de las constantes del mapa)");
-  if (!/const t = textoComoSeCalcula\(tasa\?\.tasa \?\? null, sinCuenta\);/.test(codigo("src/app/explorar/hoja-calculo.tsx"))) F("11 · la hoja no usa el texto con la tasa del motor");
+  if (!/con pie de \$\{PIE_POR_DEFECTO\} %, crédito a \$\{PLAZO_POR_DEFECTO\} años y \$\{t\}/.test(fuenteCalc) || !/const tope = regla \? REBAJA_MAX_OBJETIVO_PCT : TOPE_NEGOCIAR_PCT;/.test(fuenteCalc) || !/hasta \$\{tope\} % menos/.test(fuenteCalc)) F("11 · pie, plazo o el 10 % del texto están escritos a mano (no salen de las constantes del mapa)");
+  // ⚠ ACTA (15-dic-2026, regla de Comprar t4): con la regla, el tope del Ajustar es el de la regla (15 %); apagada, el 10 % de siempre.
+  if (!/const t = textoComoSeCalcula\(tasa\?\.tasa \?\? null, sinCuenta, regla\);/.test(codigo("src/app/explorar/hoja-calculo.tsx"))) F("11 · la hoja no usa el texto con la tasa del motor");
   // §4 · «Buscar en esta zona» se fue.
   if (/data-explorar="buscar-zona"/.test(cli)) F("4 · sigue el botón «Buscar en esta zona»");
   if (dib.filter((d) => d.tipo === "punto").length !== 2) F("6 · los que chocan no quedan como punto");

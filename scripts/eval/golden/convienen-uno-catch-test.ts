@@ -100,7 +100,8 @@ export async function runConvienenUnoTier(): Promise<{ hard: number }> {
   if (!/tasaDelMotor\(\),/.test(abierta) || !/tasaDelMotor\(\),/.test(conCuenta) || !/inicial=\{\{ filtros, orden, n, cuenta: null, tasa, convienen, negociadosGlobal, nAjustar, nNo, sello: noche\?\.sello \?\? null \}\}/.test(abierta) || !/inicial=\{\{ filtros, orden, n, cuenta, tasa, convienen: null, negociadosGlobal: null, nAjustar, nNo, sello: noche\?\.sello \?\? null \}\}/.test(conCuenta))
     F("1 · la página no baja la tasa del motor con y sin cuenta");
   // ⚠ ACTA (30-oct-2026, goal «la tasa editable en Filtros») · la hoja recibe además la tasa elegida (`elegida`).
-  if (!/\{calculo && <HojaCalculo tasa=\{inicial\.tasa\} elegida=\{filtros\.tasa\} sinCuenta=\{sinCuenta\} alCerrar=\{\(\) => setCalculo\(false\)\} \/>\}/.test(cli) || !/<HojaFiltros\s+filtros=\{filtros\}\s+tasa=\{inicial\.tasa\}/.test(cli)) F("1 · la hoja o Filtros no reciben la tasa que bajó la página");
+  // ⚠ ACTA (15-dic-2026, regla de Comprar t4): la hoja recibe además si la regla vale (el tope del Ajustar pasa a 15 %), solo en renta larga.
+  if (!/\{calculo && <HojaCalculo tasa=\{inicial\.tasa\} elegida=\{filtros\.tasa\} sinCuenta=\{sinCuenta\} regla=\{conRegla && filtros\.modalidad !== "str"\} alCerrar=\{\(\) => setCalculo\(false\)\} \/>\}/.test(cli) || !/<HojaFiltros\s+filtros=\{filtros\}\s+tasa=\{inicial\.tasa\}/.test(cli)) F("1 · la hoja o Filtros no reciben la tasa que bajó la página");
   // En el navegador, el enlace está con y sin cuenta.
   const modCli = (() => { try { return require(join(RAIZ, "src/app/explorar/explorar-cliente")) as { ExplorarCliente: FC<Record<string, unknown>> }; } catch (e) { F(`0 · no carga explorar-cliente: ${(e as Error).message}`); return null; } })();
   const pintar = (cuenta: unknown, tasa: po.TasaDelMotor | null) =>
@@ -233,7 +234,9 @@ export async function runConvienenUnoTier(): Promise<{ hard: number }> {
     || !/const deLaNoche = !!noche && universoDeLaNoche\(filtros\);/.test(cifrasSrc) || !/convienen: noche \? cuantosConvienen\(noche\.universo\) : null,/.test(cifrasSrc)
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 3): antes fijaba la desestructuración sin `nNo`; ahora la página
     // toma también los No conviene de la noche (el chip del contador). `convienen` sigue siendo cuantosConvienen del universo.
-    || !/const \{ n, convienen, negociadosGlobal, nAjustar, nNo \} = cifrasDeLaNoche\(noche, filtros\);/.test(abierta)
+    // ⚠ ACTA (15-dic-2026, regla de Comprar t4): las cifras de la noche reciben la regla sin persona (reglaAbierta: apagada en «prueba»),
+    // para contar los Ajustar con el tope de la regla cuando esté encendida para todos.
+    || !/const \{ n, convienen, negociadosGlobal, nAjustar, nNo \} = cifrasDeLaNoche\(noche, filtros, undefined, reglaAbierta\);/.test(abierta)
     // ⚠ ACTA (30-nov-2026, asesoría e2, arreglos antes del merge, 8): en la vista global la bienvenida dice el número del contador del
     // mapa (decía 4.510 y el contador 4.513); con filtros en la dirección, el de todo el sitio que contó el servidor.
     || !/<Bienvenida n=\{esVistaGlobal\(filtros\) && conteo \? conteo\.comprar : inicial\.convienen \?\? inicial\.n \?\? total\}/.test(cli)) F("3 · la bienvenida de /explorar no dice el número de todo el sitio");

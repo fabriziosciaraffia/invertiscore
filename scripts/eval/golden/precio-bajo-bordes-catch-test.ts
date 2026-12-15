@@ -89,7 +89,10 @@ export function runPrecioBajoBordes(F: (m: string) => void): void {
   for (const p of PANTALLAS_STR) {
     const s = fuente(p);
     const iF = s.indexOf("\"/api/semanal/analizar-str\"");
-    if (iF < 0 || !s.slice(iF, iF + 600).includes("...aceptosDelPedido(aceptados.current)")) F(`c · ${p} no le pide a renta corta con los avisos aceptados`);
+    // ⚠ ACTA (15-dic-2026, regla de Comprar t4): el cuerpo del pedido creció (topeDelInforme) y pasó los 600 caracteres de la ventana;
+    // se mira la línea del cuerpo del MISMO fetch, no una vecindad.
+    const cuerpo = iF < 0 ? "" : (s.slice(iF).split("\n").find((l) => l.includes("body: JSON.stringify(")) ?? "");
+    if (iF < 0 || !cuerpo.includes("...aceptosDelPedido(aceptados.current)")) F(`c · ${p} no le pide a renta corta con los avisos aceptados`);
   }
   const iec = fuente("src/components/guia/InformeEnCamino.tsx");
   if ((iec.match(/\{INFORME_COPY\.precioBajo\}/g) ?? []).length < 2) F("c · el pop-up o la vuelta del pago no dicen el aviso del precio");
