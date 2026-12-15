@@ -14,7 +14,7 @@ import { CAMINOS, CAMINO_DE_HOY, cuota, creditoPorRentaRegla, piePctDe, type Fin
 import { calcularTope, plazoMascara, type PerfilTope } from "@/lib/franco-conversa/base/tope";
 import { SUPUESTOS } from "@/lib/franco-conversa/base/supuestos";
 import { medirZona } from "@/lib/franco-conversa/base/zona";
-import { plazoDeEdad } from "./capacidad";
+import { plazoDeEdad, tipoPerfil, type Experiencia, type ObjetivoAsesoria, type TipoPerfil } from "./capacidad";
 import { capRate, elegirTres, type PerfilTres } from "./tres";
 import type { Candidato, PlazoMascara } from "./aporte";
 import { FILTROS_GLOBALES, urlDePortal } from "@/lib/explorar/portal";
@@ -176,3 +176,19 @@ export const pendientesSinAporte = (sup: unknown): Record<string, unknown> => {
   if (Array.isArray(s.pendientes)) s.pendientes = (s.pendientes as unknown[]).filter((k) => k !== "aporte");
   return s;
 };
+
+/** EL TIPO DE PERFIL QUE SE MUESTRA (decisión de Fabrizio, 17-dic-2026): la regla de siempre (`tipoPerfil`), pero el chip sale solo si
+ *  la persona ya respondió su objetivo, o si es Primer paso (que depende solo de la experiencia). La conversación nueva guarda el
+ *  objetivo «ambas» por defecto y lo deja en `tope_supuestos.pendientes`: con la regla pelada, toda cuenta saldría «Equilibrado» por un
+ *  dato que nadie dijo. Sin experiencia guardada, no hay chip. Lo fija el tier MI-PERFIL. */
+export function tipoPerfilVisible(f: Record<string, unknown> | null): TipoPerfil | null {
+  if (!f) return null;
+  const e = f.experiencia;
+  if (e !== "primera" && e !== "uno" && e !== "varios") return null;
+  if (e === "primera") return "primer_paso";
+  const sup = (f.tope_supuestos ?? null) as { pendientes?: unknown } | null;
+  const pendiente = Array.isArray(sup?.pendientes) && (sup!.pendientes as unknown[]).includes("objetivo");
+  const o = f.objetivo;
+  if (pendiente || (o !== "arriendo" && o !== "plusvalia" && o !== "ambas" && o !== "no_se")) return null;
+  return tipoPerfil(e as Experiencia, o as ObjetivoAsesoria);
+}

@@ -10,8 +10,12 @@
 //  3 · El aporte, de $0 a $300.000 con el campo de monto del chat (decisión 2); el tipo de renta por el guardado de la conversación
 //      (decisión 3). Una cosa por pedido.
 //  4 · Lo que se dibuja: un solo botón negro por pantalla en cada estado; el chip del aporte vacío con «Agregar» y guardado con
-//      «Pondrías $X»; el círculo de Franco; sin la lupa, sin «Avísame», sin la nota de plazo corto, sin «Afinar» ni el chip del tipo
-//      de perfil (decisiones 7, 8 y 9); sin «pide» ni «cap rate».
+//      «Pondrías $X»; el círculo de Franco; sin la lupa, sin «Avísame», sin la nota de plazo corto ni «Afinar» (decisiones 7 y 8); sin
+//      «pide» ni «cap rate». Correcciones de Fabrizio del 17-dic-2026: todo monto en pesos que calcula Franco va a miles («$483.000»);
+//      la tipología con baños («2D2B»); el chip del tipo de perfil con su frase, solo si ya respondió su objetivo o es Primer paso.
+//  7 · Franco da el tope de inmediato (corrección 4): con la fila sembrada no hubo un dato en la conversación que calculara el tope;
+//      al pedirlo, se calcula con la misma regla en vez de preguntar antes «¿compras solo o complementas?». El banco (MP-01) lo prueba
+//      con la conversación de verdad, y la siembra no cambia (no inventa «compra»).
 //  5 · Toda clase que usa la vista tiene su regla en el CSS (decisión 5): la página no depende de clases de otra pantalla salvo las del
 //      campo de monto del chat, que viven en asesoria.css.
 //  6 · Las cuentas: el pie y los gastos, el dividendo contra lo que recibe (con un tope que limita la renta, el dividendo ES el tope de
@@ -25,9 +29,9 @@ import { VistaMiPerfil } from "../../../src/app/explorar/perfil/vista-mi-perfil"
 import type { MiPerfil } from "../../../src/lib/asesoria/mi-perfil-servidor";
 import {
   APORTE_MAX_CLP, MAS_PIE_UF, MIN_EJEMPLO, cuentasDelTope, dentroDelTope, mejoras, noConvieneHoy, pedidoMiPerfil, pendientesSinAporte,
-  topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
+  tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
 } from "../../../src/lib/asesoria/mi-perfil-cuentas";
-import { PERFIL_PAGINA as P } from "../../../src/lib/asesoria/mi-perfil-pagina";
+import { PERFIL_PAGINA as P, tipologiaDepto } from "../../../src/lib/asesoria/mi-perfil-pagina";
 import { URL_ABRIR_CHAT } from "../../../src/lib/asesoria/mi-perfil";
 import { elegirTres } from "../../../src/lib/asesoria/tres";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
@@ -68,8 +72,8 @@ function muestra(o: Partial<MiPerfil> = {}): MiPerfil {
   const tope = cuentasDelTope({ rentaCLP: 3_000_000, tipoRenta: "contrato", pieUF: 720, edad: 37 }, 3010, M);
   return {
     estado: "con_tope", tope, aprobada: false, dentro: 214, urlAlcanzan: urlLosQueAlcanzan(3010, 30), aporte: null, tipoRenta: "contrato",
-    rentaCLP: 3_000_000, pieUF: 720, preaprobado: "no", tasaPct: M.tasaPct,
-    tres: [{ id: "t1", comuna: "Ñuñoa", lugar: "Av. Grecia", dormitorios: 2, m2: 54, precioUF: 2900, flujo: -95_000 }],
+    rentaCLP: 3_000_000, pieUF: 720, preaprobado: "no", tasaPct: M.tasaPct, tipoPerfil: null,
+    tres: [{ id: "t1", comuna: "Ñuñoa", lugar: "Av. Grecia", dormitorios: 2, banos: 2, m2: 54, precioUF: 2900, flujo: -95_000 }],
     noConviene: [{ k: "caro", precioUF: 4000, poneCLP: 280_000, aporte: null, topeUF: 3010 }, { k: "rinde", dormitorios: 1, comuna: "Las Condes", rindePct: 3.6 }],
     mejoras: [{ k: "pie", masUF: 100, deptos: 40, topeUF: 3090 }, { k: "preaprobacion" }],
     ...o,
@@ -129,8 +133,8 @@ export function runMiPerfil(F: (m: string) => void): void {
   // ── 4 · LO QUE SE DIBUJA ──
   const casos: Array<[string, MiPerfil]> = [
     ["a medias", muestra()],
-    ["completo", muestra({ aporte: 110_000 })],
-    ["con preaprobación", muestra({ aporte: 110_000, aprobada: true, preaprobado: "tengo", mejoras: [] })],
+    ["completo", muestra({ aporte: 110_000, tipoPerfil: "primer_paso" })],
+    ["con preaprobación", muestra({ aporte: 110_000, aprobada: true, preaprobado: "tengo", mejoras: [], tipoPerfil: "rentista" })],
     ["sin deptos", muestra({ tres: [], dentro: 0, noConviene: [] })],
     ["sin tope", muestra({ estado: "sin_tope", tope: null, dentro: null, urlAlcanzan: null, tres: [], noConviene: [], mejoras: [] })],
     ["sin pie", muestra({ estado: "sin_pie", tope: null, dentro: null, urlAlcanzan: null, pieUF: 0, tres: [], noConviene: [], mejoras: [] })],
@@ -142,7 +146,13 @@ export function runMiPerfil(F: (m: string) => void): void {
     if (negros !== 1) F(`4 · ${nombre}: ${negros} botones negros`);
     if (!new RegExp(`data-mi-perfil="franco"[^>]*href="${URL_ABRIR_CHAT.replace(/[?]/g, "\\?")}"|href="${URL_ABRIR_CHAT.replace(/[?]/g, "\\?")}"[^>]*data-mi-perfil="franco"`).test(h)) F(`4 · ${nombre}: sin el círculo de Franco`);
     const texto = h.replace(/<[^>]+>/g, " ");
-    if (/\bpide\b|cap rate|Cap rate|lupa|Lupa|Avísame|plazo más corto|plazo corto|Afinar|Primer paso|Rentista|Patrimonial|Equilibrado/.test(texto)) F(`4 · ${nombre}: dice «pide», «cap rate», la lupa, «Avísame», el plazo corto, «Afinar» o el tipo de perfil`);
+    if (/\bpide\b|cap rate|Cap rate|lupa|Lupa|Avísame|plazo más corto|plazo corto|Afinar/.test(texto)) F(`4 · ${nombre}: dice «pide», «cap rate», la lupa, «Avísame», el plazo corto o «Afinar»`);
+    // Corrección 1: todo monto en pesos que se dibuja va a miles (las muestras escriben el aporte y la renta ya redondos).
+    for (const x of texto.matchAll(/\$\s?([\d.]+)/g)) if (!/\.000$/.test(x[1])) F(`4 · ${nombre}: un monto en pesos no va a miles ($${x[1]})`);
+    // Corrección 5: el chip y su frase, solo cuando la muestra trae el tipo de perfil.
+    const tp = m.tipoPerfil;
+    if (tp ? !h.includes(`data-mi-perfil="tipo-perfil">${P.tipoPerfil[tp].chip}<`) || !h.includes(`data-mi-perfil="frase-perfil">${P.tipoPerfil[tp].frase}<`)
+      : /data-mi-perfil="(tipo|frase)-perfil"|Primer paso|Rentista|Patrimonial|Equilibrado/.test(h)) F(`4 · ${nombre}: el chip del tipo de perfil ${tp ? "no sale con su frase" : "sale sin que haya respondido su objetivo"}`);
     for (const c of h.matchAll(/class="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clasesUsadas.add(x);
   }
   const [medias, completo, aprobada, sinDeptos, sinTope] = casos.map(([, m]) => dibujar(m));
@@ -162,8 +172,46 @@ export function runMiPerfil(F: (m: string) => void): void {
   const noCubre = dibujar(muestra({ tope: base.tope && { ...base.tope, pieUF: 500 }, pieUF: 500 }));
   if (!noCubre.includes(P.razonPie.tNo) || noCubre.includes(P.razonPie.t)) F("4 · el ahorro no cubre y la razón dice que cubre");
   if (!completo.includes(P.razonPie.t) || completo.includes(P.razonPie.tNo)) F("4 · el ahorro cubre y la razón dice que no alcanza");
+  // Corrección 1: el dividendo de la tarjeta, a miles aunque la cuenta no dé redondo.
+  const divCrudo = base.tope!.dividendoCLP;
+  if (divCrudo % 1000 === 0) F("4 · la muestra tiene un dividendo redondo (el chequeo de miles no mide)");
+  if (!medias.includes(`data-mi-perfil="cifra-dividendo"><span>${P.dividendo}</span><b>$${(Math.round(divCrudo / 1000) * 1000).toLocaleString("es-CL")}</b>`)) F("4 · el dividendo de la tarjeta no va a miles");
+  // Corrección 2: la tipología como en el resto de la app.
+  if (tipologiaDepto(2, 2) !== "2D2B" || tipologiaDepto(1, 1) !== "1D1B" || tipologiaDepto(0, 1) !== "Studio1B" || tipologiaDepto(2, null) !== "2D") F("4 · la tipología no se escribe como en el resto de la app");
+  if (!medias.includes("2D2B · 54 m²")) F("4 · los 3 no dicen la tipología con baños («2D2B»)");
+  // Corrección 5: la regla del chip.
+  const fila = (o: Record<string, unknown>) => tipoPerfilVisible({ objetivo: "ambas", tope_supuestos: { pendientes: ["objetivo"] }, ...o });
+  const regla: Array<[Record<string, unknown>, string | null]> = [
+    [{ experiencia: "primera" }, "primer_paso"],
+    [{ experiencia: "uno" }, null],
+    [{ experiencia: "varios", objetivo: "plusvalia" }, null],
+    [{ experiencia: "uno", objetivo: "arriendo", tope_supuestos: { pendientes: [] } }, "rentista"],
+    [{ experiencia: "varios", objetivo: "plusvalia", tope_supuestos: {} }, "patrimonial"],
+    [{ experiencia: "uno", objetivo: "ambas", tope_supuestos: { pendientes: ["aporte"] } }, "equilibrado"],
+    [{ experiencia: "uno", objetivo: "no_se", tope_supuestos: null }, "equilibrado"],
+    [{ objetivo: "arriendo", tope_supuestos: {} }, null],
+  ];
+  for (const [f, esperado] of regla) if (fila(f) !== esperado) F(`4 · el chip del tipo de perfil con ${JSON.stringify(f)} da ${fila(f)} (esperado ${esperado})`);
+  if (tipoPerfilVisible(null) !== null) F("4 · sin fila sale un chip");
+  if (!/tipoPerfil: tipoPerfilVisible\(fila\)/.test(serv)) F("4 · la página no arma el chip con tipoPerfilVisible");
   const copy = JSON.stringify(P) + Object.values(P).filter((v) => typeof v === "function").map(String).join(" ");
   if (/\bpide\b|cap rate/i.test(copy)) F("4 · el copy de la página dice «pide» o «cap rate»");
+
+  // ── 7 · FRANCO DA EL TOPE DE INMEDIATO ──
+  const dec = sinComentarios(leer("src/lib/franco-conversa/base/decidir.ts"));
+  const iPide = dec.indexOf("if (c.pideTope) {");
+  const bloquePide = iPide < 0 ? "" : dec.slice(iPide, dec.indexOf("\n  }\n", iPide));
+  if (!bloquePide) F("7 · no se encontró el pedido del tope en decidir.ts");
+  const iCalc = bloquePide.indexOf("if (!e.tope) e.tope = calcularTope(perfilTope(e), ctx);");
+  const iTarjeta = bloquePide.indexOf("if (e.tope && !yaTarjeta)");
+  if (iCalc < 0 || iTarjeta < 0 || iCalc > iTarjeta) F("7 · al pedir el tope con la fila sembrada, Franco no lo calcula antes de la tarjeta (pregunta primero)");
+  // La siembra no inventa «compra»: sin segunda renta guardada, no lo sabe (lo dirá si complementa).
+  for (const [i, f] of FILAS.entries()) {
+    const e = estadoInicial({ cuenta: true });
+    sembrarDesdeFila(e, f);
+    const esperado = perfilTopeDeFila(f).renta2CLP != null ? "dos" : undefined;
+    if (e.perfil.compra?.valor !== esperado) F(`7 · fila ${i}: la siembra deja «compra» en ${e.perfil.compra?.valor} (esperado ${esperado})`);
+  }
 
   // ── 5 · TODA CLASE TIENE SU REGLA ──
   for (const c of vista.matchAll(/(?:className|clase)="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clasesUsadas.add(x);

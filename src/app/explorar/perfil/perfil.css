@@ -12,6 +12,10 @@
 /* EL AVISO DE COOKIES (15-dic-2026): el cuerpo suma su alto, para que el círculo de Franco no tape lo último. */
 .mp-cuerpo { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: 20px 16px calc(100px + env(safe-area-inset-bottom) + var(--alto-aviso-cookies, 0px)); display: flex; flex-direction: column; gap: 12px; }
 .mp-h1 { margin: 0; font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+/* El título con el chip del tipo de perfil al lado (lámina 16): si no cabe, el chip baja de línea. */
+.mp-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.mp-chip-perfil { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 13px; background: #E4ECF7; color: #1E3F6B; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.mp-frase-perfil { margin: 0; font-size: 14px; line-height: 20px; color: #3A3F48; }
 
 /* ── La tarjeta del tope (lámina 16) ── */
 .mp-tope { display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: 18px; background: linear-gradient(120deg, #2B558F 0%, #6E4560 100%); color: #FFFFFF; box-shadow: 0 6px 20px rgba(20, 20, 20, 0.12); }
@@ -46,6 +50,8 @@
 .mp-razon b { font-size: 14px; font-weight: 700; line-height: 1.35; }
 .mp-razon > span > span { font-size: 13px; line-height: 1.45; color: #5B6472; }
 [data-theme="dark"] .mp-razon > span > span { color: #A3A9B3; }
+[data-theme="dark"] .mp-chip-perfil { background: rgba(43, 85, 143, 0.32); color: #D3DEEF; }
+[data-theme="dark"] .mp-frase-perfil { color: #C4C9D1; }
 
 /* Los rótulos de sección (láminas 16a y 16b). */
 .mp-k { margin: 14px 0 0; font-size: 13px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #5B6472; }

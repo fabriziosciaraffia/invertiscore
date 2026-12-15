@@ -9,6 +9,12 @@ import { miles, pesos, uf } from "./copy";
 
 /** Lo que pone o le deja al mes, a miles como en el mapa. */
 export const aMilesFlujo = (n: number): number => Math.round(n / 1000) * 1000 || 0;
+/** Un monto en pesos que calcula Franco, a miles (corrección de Fabrizio del 17-dic-2026: «$483.000», no «$482.916»). Lo que la persona
+ *  dijo (lo que recibe, lo que pondría) va tal como lo dijo. */
+export const pesosMiles = (n: number): string => pesos(aMilesFlujo(n));
+/** «2D2B», como en el resto de la app (tipologiaDe); sin baños, «2D». */
+export const tipologiaDepto = (dormitorios: number, banos: number | null | undefined): string =>
+  `${dormitorios === 0 ? "Studio" : `${dormitorios}D`}${banos != null && Number.isFinite(banos) && banos > 0 ? `${Math.round(banos)}B` : ""}`;
 const pct1 = (x: number): string => x.toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const tipologiaCorta = (d: number): string => (d === 0 ? "estudio" : `${d}D`);
 const TEXTO_RENTA: Record<TipoRenta, string> = { contrato: "Con contrato", boletas: "Con boletas", ambas: "Las dos" };
@@ -25,6 +31,13 @@ const DOCS: Record<TipoRenta, string> = {
 
 export const PERFIL_PAGINA = {
   titulo: "Mi perfil de inversión",
+  /** El chip del tipo de perfil y su frase (lámina 16; frases de Fabrizio, 17-dic-2026). */
+  tipoPerfil: {
+    primer_paso: { chip: "Primer paso", frase: "Primera inversión: quieres que se pague sola y no quedar apretado." },
+    rentista: { chip: "Rentista", frase: "Ya invertiste antes: buscas que el arriendo pague el dividendo." },
+    patrimonial: { chip: "Patrimonial", frase: "Ya invertiste antes: buscas que gane valor con los años." },
+    equilibrado: { chip: "Equilibrado", frase: "Ya invertiste antes: buscas que se pague y que gane valor." },
+  },
   mapa: "Mapa",
   // ── Lámina 16 ──
   alcanza: "Te alcanza para deptos de hasta",

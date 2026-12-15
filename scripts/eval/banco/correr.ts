@@ -57,7 +57,7 @@ import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
 import { CASOS_MI_PERFIL, SIT_MI_PERFIL } from "./situaciones/mi-perfil";
 import { cuentasDelTope, dentroDelTope, mejoras as mejorasPerfil, noConvieneHoy, pedidoMiPerfil, topeDeConversacion, tresQueCalzan } from "../../../src/lib/asesoria/mi-perfil-cuentas";
-import { PERFIL_PAGINA } from "../../../src/lib/asesoria/mi-perfil-pagina";
+import { PERFIL_PAGINA, pesosMiles } from "../../../src/lib/asesoria/mi-perfil-pagina";
 import { perfilParaAprobada, perfilTopeSembrado } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { topeConAprobada } from "../../../src/lib/invierte-v2/puente-perfil";
 import { COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, etiquetaPrecio, filasAComparar, veredictoVisible } from "../../../src/lib/mis-deptos/comparar-mis";
@@ -400,17 +400,16 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
   const P = PERFIL_PAGINA;
   // La fila como la deja la conversación nueva (qa-puertac-c, 17-dic-2026): sin tipo de perfil ni aporte, objetivo «ambas».
   const medias: Record<string, unknown> = { renta_liquida_clp: 3_000_000, tipo_renta: "contrato", pie_uf: 963, rango_edad: "50_54", objetivo: "ambas", aporte_mensual_clp: null, tope_supuestos: { pendientes: ["objetivo", "aporte"] } };
+  let burbujasFranco: string[] = [];
   const deFranco = (f: Record<string, unknown>): number | null => {
     const e = estadoInicial({ cuenta: true });
     sembrarDesdeFila(e, f);
     const tarjeta = (r: SalidaTurno["r"]) => (r.acciones.find((a) => a.tipo === "tarjeta_tope") as { uf?: number } | undefined)?.uf ?? null;
     const s1 = turno(e, { tipo: "dice", texto: "¿hasta cuánto me alcanza?" }, ctx);
-    if (tarjeta(s1.r) != null) return tarjeta(s1.r);
-    // La siembra no lleva «compras solo o complementas» (sin segunda renta guardada): Franco lo pregunta antes del tope; se le contesta
-    // «solo», que es lo que la página supone.
-    if (!s1.r.opciones.some((o) => o.id === "g:compra:solo")) return null;
-    lineas.push("(Franco pregunta antes si compra solo o complementa renta)");
-    return tarjeta(turno(s1.estado, { tipo: "dice", texto: "solo" }, ctx).r);
+    burbujasFranco = s1.burbujas;
+    // Corrección 4 de Fabrizio (17-dic-2026): responde de inmediato con la cifra de la página, sin preguntar antes si compra solo.
+    if (s1.r.opciones.some((o) => o.id === "g:compra:solo")) { falta("Franco pregunta si compra solo antes de dar el tope"); return null; }
+    return tarjeta(s1.r);
   };
   const lineas: string[] = [];
   const pagina = (f: Record<string, unknown>, aporte: number | null, topeForzado?: number, aprobada = false) => {
@@ -421,7 +420,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
     const dentro = dentroDelTope(ctx.universo, topeUF, c.plazo, m);
     const tres = tresQueCalzan(ctx.universo, { plazo: c.plazo, aporte, topeUF, comunas: [], uf: m.uf, rindeMaxTres: ctx.rindeMaxTres });
     const d = P.dentro(dentro);
-    lineas.push(P.alcanza, `UF ${topeUF.toLocaleString("es-CL")}`, `${P.conPie} UF ${c.pieUF.toLocaleString("es-CL")} · ${P.dividendo} $${c.dividendoCLP.toLocaleString("es-CL")} · ${aporte == null ? `${P.pondriasAlMes} ${P.agregar}` : `${P.pondrias} $${aporte.toLocaleString("es-CL")}`}`, d.fuerte + d.resto, P.verAlcanzan,
+    lineas.push(P.alcanza, `UF ${topeUF.toLocaleString("es-CL")}`, `${P.conPie} UF ${c.pieUF.toLocaleString("es-CL")} · ${P.dividendo} ${pesosMiles(c.dividendoCLP)} · ${aporte == null ? `${P.pondriasAlMes} ${P.agregar}` : `${P.pondrias} $${aporte.toLocaleString("es-CL")}`}`, d.fuerte + d.resto, P.verAlcanzan,
       P.razonPie.c(c.pieUF, topeUF, c.pieNecesarioUF, c.gastosUF));
     // Como la vista: con una preaprobación aprobada, la razón es la del banco, no el dividendo contra la renta.
     if (!aprobada && c.dividendoPct != null && c.topePct != null) lineas.push(P.razonDividendo.c(c.dividendoPct, c.topePct));
@@ -434,6 +433,8 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
     if (!r) falta("con la fila a medias la página no tiene tope");
     else if (franco == null) falta("Franco no muestra su tarjeta del tope con la fila sembrada");
     else if (franco !== r.topeUF) falta(`la página dice UF ${r.topeUF} y Franco UF ${franco}`);
+    // Y cuántos le alcanzan: el mismo número que la tarjeta de la página («te alcanzan N de los que convienen»).
+    else if (!burbujasFranco.some((x) => x.includes(`te alcanzan ${r.dentro.toLocaleString("es-CL")} de los que convienen`))) falta(`la página dice ${r.dentro} deptos dentro y Franco no («${burbujasFranco.join(" ")}»)`);
     if (!lineas.some((l) => l.includes(`${P.pondriasAlMes} ${P.agregar}`))) falta("sin aporte el chip no dice «Agregar»");
   } else if (id === "MP-02") {
     const r = pagina(medias, 110_000);

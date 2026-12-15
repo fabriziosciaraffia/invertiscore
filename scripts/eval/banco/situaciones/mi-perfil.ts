@@ -15,7 +15,7 @@ import type { Caso } from "../caso";
 export const SIT_MI_PERFIL = "Mi perfil";
 
 export const CASOS_MI_PERFIL: Caso[] = [
-  { id: "MP-01", fuente: "pedido-fabrizio", texto: "(abre Mi perfil con el perfil a medias que dejó la conversación)", espera: { accion: "cualquiera" }, nota: "entra; el tope es el mismo que dice Franco; «Pondrías al mes · Agregar»" },
+  { id: "MP-01", fuente: "pedido-fabrizio", texto: "(abre Mi perfil con el perfil a medias que dejó la conversación)", espera: { accion: "cualquiera" }, nota: "entra; el tope es el mismo que dice Franco, de inmediato y sin preguntar si compra solo; «Pondrías al mes · Agregar»" },
   { id: "MP-02", fuente: "pedido-fabrizio", texto: "(abre Mi perfil con todo, y pondría $110.000 al mes)", espera: { accion: "cualquiera" }, nota: "«Pondrías $110.000»; los 3 dentro de eso; el caro comparado con lo que pone" },
   { id: "MP-03", fuente: "pedido-fabrizio", texto: "(abre Mi perfil con una preaprobación aprobada y vigente)", espera: { accion: "cualquiera" }, nota: "el tope de la preaprobación, el mismo del guardado; la razón lo dice" },
   { id: "MP-04", fuente: "pedido-fabrizio", texto: "(abre Mi perfil y ningún depto calza con su tope)", espera: { accion: "cualquiera" }, nota: "«Hoy no hay deptos que calcen con tu perfil.»; cero dentro" },

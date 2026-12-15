@@ -19,15 +19,16 @@ import { lugaresDeAvisos } from "@/lib/explorar/lugar-servidor";
 import { cercaDelMetro } from "./lugar";
 import { perfilParaAprobada, perfilTopeSembrado } from "@/lib/franco-conversa/base/perfil-guardado";
 import {
-  cuentasDelTope, dentroDelTope, mejoras, noConvieneHoy, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
+  cuentasDelTope, dentroDelTope, mejoras, noConvieneHoy, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
   type CuentasTope, type Mejora, type NoConviene,
 } from "./mi-perfil-cuentas";
 import { leerPreaprobacion } from "@/lib/invierte-v2/preaprobacion-servidor";
 import { hoyChile } from "@/lib/invierte-v2/preaprobacion";
 import { aprobadaVigente, preaprobadoSegunDocumentos, topeConAprobada } from "@/lib/invierte-v2/puente-perfil";
 import type { TipoRenta } from "@/lib/tope/regla";
+import type { TipoPerfil } from "./capacidad";
 
-export interface DeptoCalza { id: string; comuna: string; lugar: string | null; dormitorios: number; m2: number | null; precioUF: number; flujo: number | null }
+export interface DeptoCalza { id: string; comuna: string; lugar: string | null; dormitorios: number; banos: number | null; m2: number | null; precioUF: number; flujo: number | null }
 
 export interface MiPerfil {
   /** sin_tope: la fila no tiene con qué calcularlo (sin renta ni preaprobación, o sin pie); sin_pie: pie 0; con_tope: lo demás. */
@@ -45,6 +46,8 @@ export interface MiPerfil {
   pieUF: number | null;
   preaprobado: "tengo" | "tramite" | "no";
   tasaPct: number;
+  /** El tipo de perfil, solo si ya respondió su objetivo o es Primer paso (`tipoPerfilVisible`); null = sin chip. */
+  tipoPerfil: TipoPerfil | null;
   tres: DeptoCalza[];
   noConviene: NoConviene[];
   mejoras: Mejora[];
@@ -56,6 +59,13 @@ const TIPOS: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
 export async function tienePerfilInversion(admin: SupabaseClient, userId: string): Promise<boolean> {
   const { data } = await admin.from("inv_perfiles").select("user_id").eq("user_id", userId).maybeSingle();
   return !!data;
+}
+
+async function banosDeAvisos(admin: SupabaseClient, ids: string[]): Promise<Record<string, number | null>> {
+  const { data } = await admin.from("scraped_properties").select("id, banos").in("id", ids).order("id").limit(10);
+  const out: Record<string, number | null> = {};
+  for (const r of (data ?? []) as Array<{ id: string; banos: unknown }>) { const b = Number(r.banos); out[r.id] = Number.isFinite(b) && b > 0 ? b : null; }
+  return out;
 }
 
 export async function miPerfilDe(p: { userId: string; dispositivoHash: string | null }): Promise<MiPerfil | null> {
@@ -78,7 +88,7 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   // CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (parte 4b de Franco en el depto, 07-dic-2026): la MISMA cuenta que la base de Invierte.
   // Con más pie (UF 100 en «Lo que mejora»), la MISMA cuenta que dio el tope de hoy.
   const topeCon = (pieUF: number): number | null => (aprob ? topeConAprobada(perfilParaAprobada({ ...pt, pieUF }), aprob, m) : topeDeConversacion({ ...pt, pieUF }, m));
-  const base = { aprobada: !!aprob, aporte, tipoRenta, rentaCLP: pt.rentaCLP != null ? pt.rentaCLP + (pt.renta2CLP ?? 0) : null, pieUF: pt.pieUF ?? null, preaprobado, tasaPct: cfg.tasa, tres: [], noConviene: [], mejoras: [] } satisfies Partial<MiPerfil>;
+  const base = { aprobada: !!aprob, aporte, tipoRenta, rentaCLP: pt.rentaCLP != null ? pt.rentaCLP + (pt.renta2CLP ?? 0) : null, pieUF: pt.pieUF ?? null, preaprobado, tasaPct: cfg.tasa, tipoPerfil: tipoPerfilVisible(fila), tres: [], noConviene: [], mejoras: [] } satisfies Partial<MiPerfil>;
   if (pt.pieUF === 0) return { ...base, estado: "sin_pie", tope: null, dentro: null, urlAlcanzan: null };
   const topeUF = pt.pieUF == null ? null : topeCon(pt.pieUF);
   if (topeUF == null || topeUF <= 0) return { ...base, estado: "sin_tope", tope: null, dentro: null, urlAlcanzan: null };
@@ -86,13 +96,17 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const tope = cuentasDelTope(pt, topeUF, m);
   const comunas = (f.donde === "comuna" || f.donde === "convenga" || f.donde === "cerca") && Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
   const tres = tresQueCalzan(universo, { plazo: tope.plazo, aporte, topeUF, comunas, enLugar: f.donde === "metro" ? cercaDelMetro : undefined, uf: cfg.uf, rindeMaxTres });
-  const lugares = tres.length ? await lugaresDeAvisos(admin, tres.map((c) => c.id)).catch(() => ({} as Record<string, string | null>)) : {};
+  // Los baños, para la tipología «2D2B» (17-dic-2026): el universo no los trae. Solo lectura de tres filas.
+  const [lugares, banos] = tres.length ? await Promise.all([
+    lugaresDeAvisos(admin, tres.map((c) => c.id)).catch(() => ({} as Record<string, string | null>)),
+    banosDeAvisos(admin, tres.map((c) => c.id)),
+  ]) : [{} as Record<string, string | null>, {} as Record<string, number | null>];
   return {
     ...base,
     estado: "con_tope", tope,
     dentro: dentroDelTope(universo, topeUF, tope.plazo, m),
     urlAlcanzan: urlLosQueAlcanzan(topeUF, tope.plazo),
-    tres: tres.map((c) => ({ id: c.id, comuna: c.comuna, lugar: lugares[c.id] ?? null, dormitorios: c.dormitorios, m2: c.m2, precioUF: c.precioUF, flujo: c.flujo[tope.plazo] })),
+    tres: tres.map((c) => ({ id: c.id, comuna: c.comuna, lugar: lugares[c.id] ?? null, dormitorios: c.dormitorios, banos: banos[c.id] ?? null, m2: c.m2, precioUF: c.precioUF, flujo: c.flujo[tope.plazo] })),
     noConviene: noConvieneHoy(universo, { topeUF, plazo: tope.plazo, aporte }, m),
     mejoras: mejoras({ universo, topeUF, plazo: tope.plazo, topeCon, pieUF: tope.pieUF, preaprobado }, m),
   };

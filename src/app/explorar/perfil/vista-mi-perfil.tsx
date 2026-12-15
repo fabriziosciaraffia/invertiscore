@@ -6,7 +6,7 @@
 // cambia acá: decisión 2); cuántos de los que convienen están dentro; el ÚNICO botón negro, «Ver los deptos que me alcanzan»; las
 // razones. Después los 3 que mejor calzan (calculados), lo que hoy no conviene, lo que pedirá el banco; al final «Cómo se calculó» con
 // «Cambiar mis datos» (el tipo de renta: decisión 3) y «Lo que mejora tu resultado». Fijo abajo, solo el círculo de Franco, como en Mis
-// deptos. Sin «Afinar mi perfil» (decisión 8) ni el chip del tipo de perfil (decisión 9): esperan el visto bueno. Todo `ph-no-capture`.
+// deptos. Sin «Afinar mi perfil» (decisión 8): espera el visto bueno. El chip del tipo de perfil, aprobado el 17-dic-2026. Todo `ph-no-capture`.
 // ─────────────────────────────────────────────────────────────────────────────
 // Sin CSS: los estilos los importa vista.tsx, para que el tier MI-PERFIL pueda dibujar la vista en el servidor.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -15,7 +15,7 @@ import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { miles, pesos, uf } from "@/lib/asesoria/copy";
 import { URL_ABRIR_CHAT, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
-import { OPCIONES_RENTA, PERFIL_PAGINA as P, tipologiaCorta } from "@/lib/asesoria/mi-perfil-pagina";
+import { OPCIONES_RENTA, PERFIL_PAGINA as P, pesosMiles, tipologiaDepto } from "@/lib/asesoria/mi-perfil-pagina";
 import { tituloFila } from "@/lib/mis-deptos/mis-deptos";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
@@ -178,8 +178,13 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
         <a className="mp-mapa" href="/explorar" data-mi-perfil="mapa">{P.mapa}</a>
       </div>
       <main className="mp-cuerpo">
-        {/* El chip del tipo de perfil y su frase van aquí cuando Fabrizio apruebe la regla (decisión 9). */}
-        <h1 className="mp-h1">{P.titulo}</h1>
+        {/* El título con el chip del tipo de perfil al lado y su frase debajo (lámina 16). El chip sale solo si ya respondió su objetivo
+            o si es Primer paso (tipoPerfilVisible, decisión de Fabrizio del 17-dic-2026). */}
+        <div className="mp-titulo">
+          <h1 className="mp-h1">{P.titulo}</h1>
+          {m.tipoPerfil && <span className="mp-chip-perfil" data-mi-perfil="tipo-perfil">{P.tipoPerfil[m.tipoPerfil].chip}</span>}
+        </div>
+        {m.tipoPerfil && <p className="mp-frase-perfil" data-mi-perfil="frase-perfil">{P.tipoPerfil[m.tipoPerfil].frase}</p>}
 
         {/* ── LÁMINA 16 · el tope ── */}
         <section className="mp-tope" data-mi-perfil="tope">
@@ -202,7 +207,7 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
           <i className="mp-tope-linea" aria-hidden="true" />
           <div className="mp-tope-cifras">
             {t && <span className="mp-tope-c" data-mi-perfil="cifra-pie"><span>{P.conPie}</span><b>{uf(t.pieUF)}</b></span>}
-            {t && <span className="mp-tope-c" data-mi-perfil="cifra-dividendo"><span>{P.dividendo}</span><b>{pesos(t.dividendoCLP)}</b></span>}
+            {t && <span className="mp-tope-c" data-mi-perfil="cifra-dividendo"><span>{P.dividendo}</span><b>{pesosMiles(t.dividendoCLP)}</b></span>}
             <button type="button" className="mp-tope-c mp-tope-aporte" onClick={() => setHoja("aporte")} aria-label={P.ariaAporte(m.aporte)} data-mi-perfil="cifra-aporte" data-vacio={m.aporte == null ? "1" : undefined}>
               {m.aporte == null
                 ? <><span>{P.pondriasAlMes}</span><b>{P.agregar}</b></>
@@ -241,7 +246,7 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
                       <span className="mp-foto"><ImagenDepto avisoId={d.id} tipo={tipos[d.id]} clase="mp-foto-img" carga="lazy" /></span>
                       <span className="mp-depto-d">
                         <b className="mp-depto-l">{tituloDepto(d)}</b>
-                        <span className="mp-depto-s">{tipologiaCorta(d.dormitorios)}{d.m2 ? ` · ${miles(d.m2)} m²` : ""} · {uf(d.precioUF)}</span>
+                        <span className="mp-depto-s">{tipologiaDepto(d.dormitorios, d.banos)}{d.m2 ? ` · ${miles(d.m2)} m²` : ""} · {uf(d.precioUF)}</span>
                         {d.flujo != null && <b className="mp-depto-flujo">{P.flujo(d.flujo)}</b>}
                       </span>
                     </a>
