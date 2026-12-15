@@ -30,7 +30,7 @@ import type { PublicacionPortada } from "@/lib/guia/publicacion-portada";
 import { lineaTasaPortada, type TasaPortada } from "@/lib/guia/tasa-portada";
 import { lineaNegociadoPortada, type NegociadoPortada } from "@/lib/guia/precio-negociado-portada";
 import { PUBLICACION_PORTADA } from "@/lib/guia/copy";
-import type { PortadaRegla } from "@/lib/regla-comprar/informe";
+import { conPctPegado, type PortadaRegla } from "@/lib/regla-comprar/informe";
 
 // Etiqueta de la banda por veredicto. El COLOR ya no vive acá: sale de los tokens
 // --verdict / --verdict-deep que DocTokens fija según `data-verdict` en la raíz del
@@ -208,23 +208,26 @@ export function PortadaInforme({
         <div className="min-w-0">
           {regla ? (
             <>
-              <h1 className="doc-headline" data-regla="titular">{regla.titular}</h1>
-              {regla.cifra && <p className="doc-keyfig doc-regla-cifra" data-regla="cifra"><span className="doc-keyfig-fig">{regla.cifra}</span></p>}
+              <h1 className="doc-headline doc-regla-titular" data-regla="titular">{regla.titular}</h1>
+              {/* El «%» no se separa de su número al partir la línea (a 360 px, «Tendría que subir 4» quedaba arriba y «% al año» abajo). */}
+              {regla.cifra && <p className="doc-keyfig doc-regla-cifra" data-regla="cifra"><span className="doc-keyfig-fig">{conPctPegado(regla.cifra)}</span></p>}
+              {regla.cifraNota && <p className="doc-regla-nota" data-regla="cifra-nota">{conPctPegado(regla.cifraNota)}</p>}
               <p className="doc-regla-sub" data-regla="subtitulo">{regla.subtitulo}</p>
               <ul className="doc-regla-filas" data-regla="filas">
                 {regla.filas.map((f, i) => (
                   <li key={i} className="doc-regla-fila" data-dir={f.dir}>
                     <span className="doc-regla-flecha" aria-hidden="true">{f.dir === "arriba" ? "↑" : "↓"}</span>
-                    <span className="doc-regla-texto">{f.texto}</span>
+                    <span className="doc-regla-texto">{conPctPegado(f.texto)}</span>
                     {f.cifra && <span className="doc-regla-num">{f.cifra}</span>}
                   </li>
                 ))}
               </ul>
               <div className="doc-regla-capa" data-regla="capa">
                 <p className="doc-regla-capa-t">{regla.capa.titulo}</p>
-                <div className="doc-regla-cajas">
+                {/* Con No conviene, la caja del Franco Score no va: queda solo la ganancia de tu plata (capa.score null). */}
+                <div className="doc-regla-cajas" data-cajas={regla.capa.score ? 2 : 1}>
                   <div className="doc-regla-caja"><span className="doc-regla-caja-k">Ganancia de tu plata (TIR)</span><span className="doc-regla-caja-v">{regla.capa.tir ?? "—"}</span></div>
-                  <div className="doc-regla-caja"><span className="doc-regla-caja-k">Franco Score</span><span className="doc-regla-caja-v">{regla.capa.score ?? "—"}</span></div>
+                  {regla.capa.score && <div className="doc-regla-caja" data-regla="score"><span className="doc-regla-caja-k">Franco Score</span><span className="doc-regla-caja-v">{regla.capa.score}</span></div>}
                 </div>
               </div>
             </>
@@ -321,7 +324,8 @@ export function PortadaInforme({
       <FichaModal ficha={ficha} open={fichaOpen} onClose={() => setFichaOpen(false)} />
 
       {/* aria: el titular plano para lectores cuando hay marcas */}
-      {titular && <span className="sr-only">{stripMarcas(titular)}</span>}
+      {/* Con la regla, la frase del motor no se dibuja, ni para lectores: contradecía a la portada (revisión de la tanda 7). */}
+      {!regla && titular && <span className="sr-only">{stripMarcas(titular)}</span>}
     </section>
   );
 }
@@ -746,7 +750,13 @@ export function DocTokens() {
       .doc-dictamen .doc-hero .doc-keyfig-fig{color:#fff}
       /* ═══ LA PORTADA CON LA REGLA DE COMPRAR (tanda 7, láminas 20 y 20a) ═══ Sobre el espectro: flecha arriba azul, abajo ciruela
          (los tonos claros de la tríada, que se leen sobre el fondo oscuro), cifras en blanco y nunca en rojo. */
+      /* TODA LA PORTADA CON LA REGLA ES INTER (revisión de la tanda 7): también el titular, que en el informe de siempre va con serifa,
+         y el chip, que hereda la fuente de cuerpo. */
+      .doc-dictamen .doc-hero .doc-headline.doc-regla-titular,
+      .doc-dictamen .doc-hero .doc-regla-chip{font-family:var(--font-ui, Inter, system-ui, sans-serif)}
       .doc-dictamen .doc-hero .doc-regla-cifra{margin:0 0 18px}
+      .doc-dictamen .doc-hero .doc-regla-cifra:has(+ .doc-regla-nota){margin-bottom:4px}
+      .doc-dictamen .doc-regla-nota{margin:0 0 18px;font-size:14px;line-height:1.4;color:rgba(255,255,255,.75)}
       .doc-dictamen .doc-hero .doc-regla-cifra .doc-keyfig-fig{font-size:28px;font-weight:700;line-height:1.2}
       .doc-dictamen .doc-regla-sub{margin:0 0 8px;font-size:14px;font-weight:600;color:#fff}
       .doc-dictamen .doc-regla-filas{list-style:none;margin:0 0 20px;padding:0}
@@ -760,10 +770,13 @@ export function DocTokens() {
       .doc-dictamen .doc-regla-capa{margin:0 0 18px}
       .doc-dictamen .doc-regla-capa-t{margin:0 0 8px;font-size:12px;font-weight:600;color:rgba(255,255,255,.7)}
       .doc-dictamen .doc-regla-cajas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+      .doc-dictamen .doc-regla-cajas[data-cajas="1"]{grid-template-columns:1fr}
       .doc-dictamen .doc-regla-caja{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;
         background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
       .doc-dictamen .doc-regla-caja-k{font-size:12px;line-height:1.3;color:rgba(255,255,255,.7)}
-      .doc-dictamen .doc-regla-caja-v{font-size:22px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+      /* «74 de 100» en una línea, también a 360 px. */
+      .doc-dictamen .doc-regla-caja-v{font-size:22px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
+      @media (max-width: 400px){ .doc-dictamen .doc-regla-caja{padding:12px}.doc-dictamen .doc-regla-caja-v{font-size:20px} }
       .doc-dictamen .doc-hero .doc-keyfig-cap{color:rgba(255,255,255,.7)}
       .doc-dictamen .doc-hero .doc-props-link{color:rgba(255,255,255,.75)}
       /* EL MAPA Y EL TOGGLE no están en §3 y quedaban con su tinta de papel sobre el

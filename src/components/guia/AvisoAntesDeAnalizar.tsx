@@ -149,7 +149,8 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
     // Los derivados siguen a la combinación elegida; el pop-up muestra el dividendo y el retorno bruto (el mockup).
     derivados: derivadosAviso(negociado ? { ...depto, precioUF: negociado.precioUF } : depto, combo, { ...finanzas, tasa: tasaVista }),
   };
-  const derivados = resumen.derivados.filter((x) => x.label === "Dividendo" || x.label === "Retorno bruto");
+  // Con la regla, «Rinde al año (bruto)» y el dividendo a miles (POPUP_REGLA.derivado).
+  const derivados = resumen.derivados.filter((x) => x.label === "Dividendo" || x.label === "Retorno bruto").map((x) => (regla ? POPUP_REGLA.derivado(x) : x));
   // Qué incluye el informe: en renta corta, los dos casos (27-oct-2026): si no da, no gasta y ve la publicación igual.
   // COMPRANDO (05-nov-2026, auditoría de promesas parte 3): sin saldo la persona está pagando, y «no gastas» se leía como «no
   // pagas»; ahí dice «no usas un análisis».
@@ -157,8 +158,11 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
   // Lo que daba al abrir (la tarjeta gris): con la combinación de apertura, o lo recalculado si ya cambió. EL VEREDICTO VA CON EL CHIP
   // DE LA CASA (04-nov-2026, la pasada de Fabrizio), no en texto: «[✓ Comprar · 84] al precio publicado · flujo +$261.383 te queda».
   // La frase entera (lineaVeredicto) queda como su nombre accesible.
-  // Con la regla, el chip es el de la apertura (el nivel no cambia) y el flujo, el recalculado.
-  const enTarjeta = editando || !cambio ? null : cambiada && recal ? (regla ? { ...cambio.base, flujo: recal.flujo } : recal) : cambio.base;
+  // Con la regla, el chip es el de la apertura (el nivel no cambia) y SE QUEDA VISIBLE al cambiar el pie o el plazo (revisión de la
+  // tanda 7); lo del mes es el recalculado, y mientras recalcula no se dice ninguno.
+  const enTarjeta = regla && cambio
+    ? { ...cambio.base, flujo: !cambiada ? cambio.base.flujo : recal ? recal.flujo : null }
+    : editando || !cambio ? null : cambiada && recal ? recal : cambio.base;
   const linea = lineaVeredicto(enTarjeta);
   // NUNCA SE COBRA SIN EL VEREDICTO RECALCULADO: con otra combinación, hasta que llegue (aviso-analizar.ts).
   // Con la regla, el nivel no cambia con el pie ni el plazo: no hay veredicto recalculado que esperar (solo lo que se pone al mes).
@@ -186,7 +190,7 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
           </span>
         ) : regla && enTarjeta?.veredicto ? (
           <span className="av-linea" data-aviso="veredicto-regla" aria-label={POPUP_REGLA.frase(enTarjeta.veredicto, regla.objetivoUF)}>
-            <ChipVeredicto v={enTarjeta.veredicto as Veredicto} etiqueta={etiquetaRegla(enTarjeta.veredicto)} /> {POPUP_REGLA.frase(enTarjeta.veredicto, regla.objetivoUF)}{enTarjeta.flujo != null && <> · flujo {textoFlujo(enTarjeta.flujo)}</>}
+            <ChipVeredicto v={enTarjeta.veredicto as Veredicto} etiqueta={etiquetaRegla(enTarjeta.veredicto)} /> {POPUP_REGLA.frase(enTarjeta.veredicto, regla.objetivoUF)}{enTarjeta.flujo != null && <> · <span data-aviso="mes">{POPUP_REGLA.mes(enTarjeta.flujo)}</span></>}
           </span>
         ) : negociado && siConsigues ? (
           <>
@@ -237,7 +241,6 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
           </div>
           {cambiada && recalculando && <p className="av-estado" role="status" aria-live="polite" data-aviso="recalculando">{EXPLORAR_COPY.recalculando}</p>}
           {cambiada && fallo && <p className="av-estado av-fallo" role="alert" data-aviso="fallo">{AVISO_ANALIZAR.sinRecalculo}</p>}
-          {regla && cambiada && recal && recal.flujo != null && <p className="av-estado" role="status" aria-live="polite" data-aviso="pones">{POPUP_REGLA.pones(combo.piePct, combo.plazoAnios, recal.flujo)}</p>}
           {da && (
             <div className="av-cambio" data-aviso="cambio" data-empeora={da.empeora ? "1" : undefined} role="status" aria-live="polite">
               <b>{da.titulo}</b>

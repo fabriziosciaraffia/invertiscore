@@ -850,7 +850,7 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (c.linea !== "Ñuñoa · Renta larga · F-48210" || c.chip !== "✓ COMPRAR" || c.clase !== "c") F(`19 · Comprar: línea «${c.linea}» o chip «${c.chip}» no son los de la lámina 20`);
     if (c.titular !== "Conviene: deja ganancia aunque el depto suba poco de valor." || c.cifra !== "$78.000 que pones al mes" || c.subtitulo !== "Compra. Esto es lo que pesa:") F(`19 · Comprar: «${c.titular}» / «${c.cifra}» / «${c.subtitulo}»`);
     if (c.filas.length !== 3 || c.filas[0].dir !== "arriba" || c.filas[0].cifra !== "6,1 %" || !/sube solo 1 % al año/.test(c.filas[0].texto) || c.filas[2].dir !== "abajo" || c.filas[2].cifra !== "$78.000") F(`19 · Comprar: las filas no son las de la lámina (${JSON.stringify(c.filas)})`);
-    if (c.capa.titulo !== "Con tu crédito: pie 20 % a 30 años" || c.capa.tir !== "9,5 %" || c.capa.score !== "68 de 100") F(`19 · Comprar: la segunda capa «${JSON.stringify(c.capa)}»`);
+    if (c.capa.titulo !== "Con tu crédito: pie 20 % a 30 años" || c.capa.tir !== "9,5 %" || c.capa.score !== "68 de 100" || c.cifraNota !== null) F(`19 · Comprar: la segunda capa «${JSON.stringify(c.capa)}» o una línea chica bajo la cifra`);
     if (P({ gEsperable: 1.8 }).filas[0].texto.indexOf("1,8 %") < 0) F("19 · la primera fila de un Comprar no usa lo esperable de su comuna (dice un 1 % fijo)");
     // (b) Ajustar: la lámina 20a, en ciruela
     const a = P({ nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaPct: 8, rebajaSobre15: false, objetivoUF: 3680, tirDepto: 3.9, tirObjetivo: 5.0 }, 24000);
@@ -860,11 +860,26 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const pp = P({ nivel: "Ajustar", nivelSinMargen: "Comprar", rebajaPct: 2.8, rebajaSobre15: false, objetivoUF: 3888 });
     if (pp.titular !== "Conviene por poco: si el arriendo sale algo más bajo, deja de convenir. Con holgura, conviene desde UF 3.888.") F(`19 · por poco: «${pp.titular}»`);
     // (d) más de 15 % y No conviene: se muestran como No conviene, sin precio objetivo
-    for (const [n, r] of [["Ajustar sobre 15 %", { nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaSobre15: true, objetivoUF: null, gEmpate: 2.4 }], ["No conviene", { nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4.6 }]] as const) {
+    // ⚠ ACTA (15-dic-2026, revisión de la tanda 7 por Claude en Chrome) · el subtítulo es «No conviene. Esto es lo que pesa:» (ni «Busca
+    // otro» ni «No lo compres»); LA CIFRA GRANDE ES LA RAZÓN —«Tendría que subir X % al año», con la línea chica «lo esperable en [comuna] es
+    // Y %»; sobre 15 %, «Ni con 15 % menos llega a convenir»— y lo del mes pasa a ser la TERCERA fila; ninguna fila repite la cifra de
+    // arriba; la caja del Franco Score no va (queda solo la TIR de tu plata). Antes: subtítulo «No lo compres…», la cifra era lo del mes y
+    // la segunda fila «Para convenir tendría que subir 4,6 % al año · 4,6 %».
+    for (const [n, r, cifra, nota] of [
+      ["Ajustar sobre 15 %", { nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaSobre15: true, objetivoUF: null, gEmpate: 2.4, valorMedioUF: 3700 }, "Ni con 15 % menos llega a convenir", "Tendría que subir 2,4 % al año; lo esperable en Ñuñoa es 1 %"],
+      ["No conviene", { nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4.6, valorMedioUF: 3700 }, "Tendría que subir 4,6 % al año", "lo esperable en Ñuñoa es 1 %"],
+      ["No conviene sin empate", { nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: null, valorMedioUF: 3700 }, "Ni subiendo mucho de valor llega a convenir", "lo esperable en Ñuñoa es 1 %"],
+    ] as const) {
       const p = P(r as Partial<RI>);
-      if (p.chip !== "✕ NO CONVIENE" || p.clase !== "b" || /UF \d/.test(p.titular) || p.subtitulo !== "No lo compres. Esto es lo que pesa:") F(`19 · ${n}: no se muestra como No conviene («${p.chip}» «${p.titular}»)`);
-      if (/Ajustar/i.test(JSON.stringify(p))) F(`19 · ${n}: nombra «Ajustar»`);
+      if (p.chip !== "✕ NO CONVIENE" || p.clase !== "b" || /UF \d/.test(p.titular) || p.subtitulo !== "No conviene. Esto es lo que pesa:") F(`19 · ${n}: no se muestra como No conviene («${p.chip}» «${p.titular}» «${p.subtitulo}»)`);
+      if (/Ajustar/i.test(JSON.stringify(p)) || /Busca otro|No lo compres/.test(JSON.stringify(p))) F(`19 · ${n}: nombra «Ajustar», «Busca otro» o «No lo compres»`);
+      if (p.cifra !== cifra || p.cifraNota !== nota) F(`19 · ${n}: la cifra grande es «${p.cifra}» / «${p.cifraNota}», debía «${cifra}» / «${nota}»`);
+      if (p.filas.length !== 3 || p.filas[2].texto !== "El arriendo no cubre la cuota: pones plata cada mes." || p.filas[2].cifra !== "$78.000") F(`19 · ${n}: lo del mes no es la tercera fila (${JSON.stringify(p.filas)})`);
+      const deArriba = (p.cifra.match(/\d+(,\d+)? %/g) ?? []).concat((p.cifraNota ?? "").match(/\d+(,\d+)? %(?= al año)/g) ?? []);
+      for (const f of p.filas) if (deArriba.some((x) => f.cifra === x || f.texto.includes(x))) F(`19 · ${n}: una fila repite la cifra de arriba («${f.texto}» ${f.cifra})`);
+      if (p.capa.score !== null || p.capa.tir == null) F(`19 · ${n}: la portada muestra la caja del Franco Score («${p.capa.score}») o pierde la TIR`);
     }
+    if (P({ nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaPct: 8, rebajaSobre15: false, objetivoUF: 3680 }).capa.score !== "68 de 100") F("19 · un Ajustar perdió la caja del Franco Score");
     if (I.nivelVisible({ nivel: "Ajustar", rebajaSobre15: true, objetivoUF: 3400 }) !== "No conviene" || I.nivelVisible({ nivel: "Ajustar", rebajaSobre15: false, objetivoUF: 3400 }) !== "Ajustar") F("19 · un Ajustar con más de 15 % no se muestra como No conviene (o uno con precio objetivo deja de ser Ajustar)");
     if (I.veredictoDeRegla({ ...base, nivel: "Ajustar", rebajaSobre15: true, objetivoUF: null } as RI) !== "BUSCAR OTRA" || I.veredictoDeRegla({ ...base, nivel: "Ajustar", rebajaPct: 8, objetivoUF: 3680 } as RI) !== "AJUSTA SUPUESTOS") F("19 · el veredicto del informe no sigue al nivel visible");
     // (e) nunca rojo, montos en miles
@@ -877,7 +892,19 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (I.avisoCambioRegla({ ...base, nivel: "Ajustar", rebajaPct: 6, objetivoUF: 3760 } as RI) !== "Cambió desde que lo viste: ahora conviene desde UF 3.760.") F("19 · el aviso del cobro con la regla no es el aprobado");
     for (const t of [c, a, pp].flatMap((p) => [p.titular, ...p.filas.map((f) => f.texto)])) if (/\b(compra|ajusta|ajustar)\b(?! esto)/i.test(t) && !/pasa a Comprar/.test(t)) F(`19 · un texto usa el nivel como verbo: «${t}»`);
     // (g) el pop-up: sin «Con pie 10 % cambia a…», solo lo que se pone al mes
-    if (I.POPUP_REGLA.pones(10, 30, -45120) !== "Con pie 10 % a 30 años, pones $45.000 al mes." || I.POPUP_REGLA.pones(20, 30, 49232) !== "Con pie 20 % a 30 años, te sobran $49.000 al mes.") F("19 · el pop-up no dice «Pones al mes» a miles");
+    // ⚠ ACTA (15-dic-2026, revisión de la tanda 7) · lo del mes va EN LA LÍNEA DEL CHIP: «Te sobran al mes +$12.000» o «Pones al mes
+    // $120.000», a miles y sin rojo (antes «flujo +$12.383 te queda» y una línea aparte «Con pie 10 % a 30 años, pones…», que repetía la
+    // cifra); «Retorno bruto» pasa a «Rinde al año (bruto)»; el dividendo, a miles; y el chip se queda visible al cambiar el pie o el plazo.
+    if (I.POPUP_REGLA.mes(-45120) !== "Pones al mes $45.000" || I.POPUP_REGLA.mes(12383) !== "Te sobran al mes +$12.000" || I.POPUP_REGLA.mes(-300) !== "Te sobran al mes +$0") F(`19 · el pop-up dice lo del mes «${I.POPUP_REGLA.mes(-45120)}» / «${I.POPUP_REGLA.mes(12383)}»`);
+    if (I.POPUP_REGLA.derivado({ label: "Retorno bruto", valor: "6,7% anual" }).label !== "Rinde al año (bruto)" || I.POPUP_REGLA.derivado({ label: "Dividendo", valor: "$412.345/mes" }).valor !== "$412.000/mes") F("19 · el pop-up con la regla dice «Retorno bruto» o el dividendo no va a miles");
+    {
+      const popR = codigo("src/components/guia/AvisoAntesDeAnalizar.tsx");
+      if (!/\.map\(\(x\) => \(regla \? POPUP_REGLA\.derivado\(x\) : x\)\)/.test(popR)) F("19 · el pop-up no pasa los derivados por la regla");
+      if (!/const enTarjeta = regla && cambio\s*\? \{ \.\.\.cambio\.base, flujo:/.test(popR)) F("19 · con la regla, el chip del pop-up se va al cambiar el pie o el plazo");
+      const lineaR = popR.slice(popR.indexOf('data-aviso="veredicto-regla" aria-label={POPUP_REGLA.frase(enTarjeta'), popR.indexOf("negociado && siConsigues ?"));
+      if (!/<span data-aviso="mes">\{POPUP_REGLA\.mes\(enTarjeta\.flujo\)\}<\/span>/.test(lineaR) || /textoFlujo|flujo \{/.test(lineaR)) F("19 · la línea del chip con la regla no dice «Te sobran al mes» / «Pones al mes»");
+      if (/data-aviso="pones"/.test(popR)) F("19 · el pop-up repite lo del mes en una línea aparte");
+    }
     if (I.POPUP_REGLA.frase("AJUSTA SUPUESTOS", 3010) !== "conviene desde UF 3.010" || I.POPUP_REGLA.frase("BUSCAR OTRA", null) !== "no conviene" || I.POPUP_REGLA.frase("COMPRAR", null) !== "conviene") F("19 · la frase del pop-up no dice «conviene»");
     const pop = codigo("src/components/guia/AvisoAntesDeAnalizar.tsx");
     if (!/const da = !regla && cambio && cambiada && recal \? textoCambio\(/.test(pop)) F("19 · con la regla, el pop-up todavía dice «Con pie 10 % cambia a…»");
@@ -921,6 +948,39 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (!/rf \? \{ \.\.\.d, veredicto: rf\.veredicto, score: null, regla: \{ \.\.\.rf\.regla, score: d\.score \?\? null \} \} : d/.test(ds) || (ds.match(/conRegla\(/g) ?? []).length < 2) F("19 · Franco no lee el nivel del informe (o dice el puntaje sin que se lo pregunten)");
     // (k) «Lo que ve Franco»: el nivel solo con la regla para todos, y sin rehacer lecturas
     if (!/const nivelRegla = \(await reglaEnLosMensajes\(\)\) \?/.test(codigo("src/lib/invierte-v2/lectura-franco-servidor.ts"))) F("19 · «Lo que ve Franco» lee el nivel con la regla solo en prueba (la lectura la ven todos)");
+    // (l) la portada con la regla (revisión de la tanda 7): toda en Inter, «74 de 100» en una línea, sin la frase del motor y, con
+    // No conviene, sin la caja del Franco Score.
+    {
+      const por = codigo("src/components/analysis/portada/PortadaInforme.tsx");
+      if (!/<h1 className="doc-headline doc-regla-titular" data-regla="titular">/.test(por) || !/\.doc-dictamen \.doc-hero \.doc-headline\.doc-regla-titular,\s*\.doc-dictamen \.doc-hero \.doc-regla-chip\{font-family:var\(--font-ui/.test(por)) F("19 · el titular (o el chip) de la portada con la regla no va en Inter");
+      if (!/\.doc-dictamen \.doc-regla-caja-v\{[^}]*white-space:nowrap/.test(por)) F("19 · «74 de 100» puede partirse en dos líneas");
+      if (!/\{!regla && titular && <span className="sr-only">/.test(por)) F("19 · con la regla, la portada sigue dibujando la frase del motor");
+      if (!/\{regla\.capa\.score && <div className="doc-regla-caja" data-regla="score">/.test(por)) F("19 · la caja del Franco Score se dibuja aunque no tenga puntaje");
+      if (!/\{regla\.cifraNota && <p className="doc-regla-nota" data-regla="cifra-nota">\{conPctPegado\(regla\.cifraNota\)\}<\/p>\}/.test(por)) F("19 · la línea chica bajo la cifra no se dibuja");
+      if (!/<span className="doc-keyfig-fig">\{conPctPegado\(regla\.cifra\)\}<\/span>/.test(por) || I.conPctPegado("subir 4 % al año") !== "subir 4\u00a0% al año") F("19 · el «%» de la cifra grande se puede separar de su número");
+    }
+    // (m) lo esperable sale de la comuna del depto: el g pesimista de la noche o 1 % más el freno de la comuna
+    {
+      const pes = S.reglaDelAviso(vivo({ gPesimista: 0.39 })!, { precioUF: 4000, arriendo: 750000, piePct: 20, plazo: 30 });
+      const frenoX = { ...xFalso, frenoPct: -0.61 } as ReglaActivo.Insumos;
+      const fre = S.reglaDelAviso(vivo({ gPesimista: null, x: frenoX })!, { precioUF: 4000, arriendo: 750000, piePct: 20, plazo: 30 });
+      if (pes?.gEsperable !== 0.39 || fre?.gEsperable !== 0.39) F(`19 · lo esperable del informe no sale de la comuna (${pes?.gEsperable} / ${fre?.gEsperable}, debía 0,39 con el freno de Santiago)`);
+      if (!P({ gEsperable: 0.39 }).filas[0].texto.includes("sube solo 0,4 % al año")) F("19 · con freno, la primera fila del Comprar no dice lo esperable de su comuna");
+    }
+    // (n) los casos de prueba son avisos reales y coherentes: el nivel del caso, y la cifra del mes con el signo de lo que se pone
+    {
+      const M = (await import("../../../src/app/dev/regla-comprar/muestras-t7.json")).default as unknown as Record<string, { comuna: string; flujo2030: number | null; regla: RI }>;
+      const esperado: Record<string, string> = { "t7-comprar": "Comprar", "t7-ajustar": "Ajustar", "t7-por-poco": "Ajustar", "t7-no": "No conviene", "t7-no-15": "No conviene", "t7-freno": "Comprar" };
+      for (const [k, n] of Object.entries(esperado)) {
+        const m = M[k];
+        if (!m || I.nivelVisible(m.regla) !== n) { F(`19 · el caso ${k} no es un ${n} real`); continue; }
+        if (k === "t7-por-poco" && !I.porPoco(m.regla)) F("19 · el caso por poco no conviene por poco");
+        if (m.flujo2030 != null && m.regla.tirPlata != null && m.flujo2030 < -150000 && m.regla.tirPlata > 6) F(`19 · el caso ${k} pone ${m.flujo2030} al mes y su plata gana ${m.regla.tirPlata} %`);
+      }
+      if (!(M["t7-freno"] && M["t7-freno"].regla.gEsperable < 1 && M["t7-freno"].comuna === "Santiago")) F("19 · falta el caso con freno (una comuna donde lo esperable no es 1 %)");
+      const t7 = codigo("src/app/dev/regla-comprar/tanda7.tsx");
+      if (/tirPlata:\s*-?\d/.test(t7) || !/import muestras from "\.\/muestras-t7\.json";/.test(t7)) F("19 · la página de prueba inventa las cifras de la regla en vez de usar los avisos reales");
+    }
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

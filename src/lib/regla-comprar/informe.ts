@@ -81,6 +81,8 @@ const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 export const pct1 = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 /** «1 %» o «0,6 %»: lo esperable, sin decimales de más. */
 export const pctG = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { maximumFractionDigits: 1 })} %`;
+/** El «%» pegado a su número con un espacio que no parte la línea (para dibujar; los textos guardan el espacio común). */
+export const conPctPegado = (s: string): string => s.replace(/(\d) %/g, "$1\u00a0%");
 /** Entre el precio y el valor del medio, hasta este % se dice «en línea». */
 export const TOLERANCIA_EN_LINEA_PCT = 2;
 
@@ -93,15 +95,24 @@ export const INFORME_REGLA_COPY = {
     porPoco: (uf: number) => `Conviene por poco: si el arriendo sale algo más bajo, deja de convenir. ${MARGEN_COPY.conHolgura(miles(uf))}`,
     noConviene: "No conviene: para dejar ganancia tendría que subir más de lo esperable.",
   },
-  subtitulo: { Comprar: "Compra. Esto es lo que pesa:", Ajustar: "Negocia. Esto es lo que pesa:", "No conviene": "No lo compres. Esto es lo que pesa:" } as Record<NivelRegla, string>,
+  subtitulo: { Comprar: "Compra. Esto es lo que pesa:", Ajustar: "Negocia. Esto es lo que pesa:", "No conviene": "No conviene. Esto es lo que pesa:" } as Record<NivelRegla, string>,
   cifraPones: (mes: string) => `$${mes} que pones al mes`,
   cifraSobran: (mes: string) => `$${mes} que te sobran al mes`,
   cifraNoPones: "No pones plata al mes",
   cifraRebaja: (p: number) => `${p} % menos que el precio publicado`,
+  /** LA CIFRA DE UN NO CONVIENE ES LA RAZÓN, no lo del mes (revisión de la tanda 7, 15-dic-2026): cuánto tendría que subir al año, con la
+   *  línea chica de lo esperable en su comuna. Sobre 15 %, la cifra es que ni con esa rebaja llega. Lo del mes queda como tercera fila. */
+  cifraSubir: (g: string) => `Tendría que subir ${g} al año`,
+  cifraNi15: "Ni con 15 % menos llega a convenir",
+  cifraNiSubiendo: "Ni subiendo mucho de valor llega a convenir",
+  notaEsperable: (comuna: string, g: string) => `lo esperable en ${comuna} es ${g}`,
+  notaSubirYEsperable: (sube: string, comuna: string, g: string) => `Tendría que subir ${sube} al año; lo esperable en ${comuna} es ${g}`,
   fila: {
     dejaGanancia: (g: string) => `Deja ganancia aun si el depto sube solo ${g} al año.`,
     cortaAjustar: "Al precio publicado, la ganancia queda corta si el depto sube poco.",
     cortaNo: (g: string) => `Al precio publicado, la ganancia queda corta si el depto sube ${g} al año.`,
+    /** La primera fila de un No conviene: la ganancia del depto si sube lo esperable (la cifra de arriba ya dice cuánto tendría que subir). */
+    ganaEsperable: "Si sube lo esperable, el depto gana al año (sin crédito):",
     porPocoPublicado: `Al precio publicado ${MARGEN_COPY.porPoco}`,
     pasaAComprar: (uf: number) => `A UF ${miles(uf)} pasa a Comprar.`,
     conHolgura: (uf: number) => `A UF ${miles(uf)} conviene con holgura.`,
@@ -153,6 +164,8 @@ export interface PortadaRegla {
   chip: string;
   titular: string;
   cifra: string;
+  /** La línea chica bajo la cifra de un No conviene: «lo esperable en Ñuñoa es 1 %». */
+  cifraNota: string | null;
   subtitulo: string;
   filas: FilaPesa[];
   capa: { titulo: string; tir: string | null; score: string | null };
@@ -193,7 +206,7 @@ export function portadaRegla(r: ReglaInforme, p: { flujo: number | null; score: 
   const n = nivelVisible(r);
   const g = pctG(r.gEsperable);
   const filas: Array<FilaPesa | null> = [];
-  let titular: string, cifra: string;
+  let titular: string, cifra: string, cifraNota: string | null = null;
   if (n === "Comprar") {
     titular = C.titular.Comprar;
     cifra = cifraMes(p.flujo);
@@ -209,13 +222,20 @@ export function portadaRegla(r: ReglaInforme, p: { flujo: number | null; score: 
     );
   } else {
     titular = C.titular.noConviene;
-    cifra = cifraMes(p.flujo);
+    // La razón arriba: cuánto tendría que subir (o que ni con 15 % menos llega), con lo esperable en su comuna en la línea chica.
+    const sube = r.gEmpate != null ? pctG(r.gEmpate) : null;
+    if (r.rebajaSobre15 === true) {
+      cifra = C.cifraNi15;
+      cifraNota = sube ? C.notaSubirYEsperable(sube, p.comuna, g) : C.notaEsperable(p.comuna, g);
+    } else {
+      cifra = sube ? C.cifraSubir(sube) : C.cifraNiSubiendo;
+      cifraNota = C.notaEsperable(p.comuna, g);
+    }
+    // Las filas no repiten la cifra: la ganancia del depto si sube lo esperable, el precio contra sus vecinos y, tercera, lo del mes.
     filas.push(r.nivelSinMargen === "Comprar"
       ? { dir: "abajo", texto: C.fila.porPocoPublicado, cifra: tir(r.tirDepto) }
-      : { dir: "abajo", texto: C.fila.cortaNo(g), cifra: tir(r.tirDepto) });
-    if (r.rebajaSobre15 === true) filas.push({ dir: "abajo", texto: C.fila.ni15, cifra: `UF ${miles(r.precioUF * 0.85)}` });
-    else if (r.gEmpate != null) filas.push({ dir: "abajo", texto: C.fila.tendriaQueSubir(pctG(r.gEmpate)), cifra: pctG(r.gEmpate) });
-    else filas.push({ dir: "abajo", texto: C.fila.niSubiendo, cifra: null });
+      : { dir: "abajo", texto: C.fila.ganaEsperable, cifra: tir(r.tirDepto) });
+    filas.push(filaPrecio(r));
   }
   filas.push(filaArriendo(p.flujo));
   return {
@@ -225,9 +245,11 @@ export function portadaRegla(r: ReglaInforme, p: { flujo: number | null; score: 
     chip: C.chip[n],
     titular,
     cifra,
+    cifraNota,
     subtitulo: C.subtitulo[n],
     filas: filas.filter((f): f is FilaPesa => f != null),
-    capa: { titulo: C.capa.titulo(r.piePct, r.plazo), tir: tir(r.tirPlata), score: p.score == null ? null : C.capa.scoreValor(Math.round(p.score)) },
+    capa: { titulo: C.capa.titulo(r.piePct, r.plazo), tir: tir(r.tirPlata), // Con No conviene la caja del Franco Score no va (revisión de la tanda 7): queda solo la ganancia de tu plata.
+      score: n === "No conviene" || p.score == null ? null : C.capa.scoreValor(Math.round(p.score)) },
     cambio: lineaCambio(r),
   };
 }
@@ -250,9 +272,20 @@ export const POPUP_REGLA = {
   /** Lo que dice la tarjeta después del chip: «conviene», «conviene desde UF 3.680», «no conviene». */
   frase: (v: string | null | undefined, objetivoUF: number | null | undefined): string =>
     v === "COMPRAR" ? "conviene" : v === "AJUSTA SUPUESTOS" && objetivoUF != null && objetivoUF > 0 ? `conviene desde UF ${miles(objetivoUF)}` : "no conviene",
-  /** «Con pie 10 % a 30 años, pones $120.000 al mes.» o «…, te sobran $49.000 al mes.» */
-  pones: (pie: number, plazo: number, flujo: number): string => {
+  /** LO DEL MES EN LA LÍNEA DEL CHIP (revisión de la tanda 7, 15-dic-2026): «Te sobran al mes +$12.000» o «Pones al mes $120.000», a miles
+   *  y sin rojo, en vez de «flujo +$12.383 te queda». Es la única cifra que cambia con el pie y el plazo, y va en la misma línea del chip,
+   *  que no se va al cambiarlos. */
+  mes: (flujo: number): string => {
     const m = Math.round(Math.abs(flujo) / 1000) * 1000;
-    return flujo < 0 ? `Con pie ${pie} % a ${plazo} años, pones $${miles(m)} al mes.` : `Con pie ${pie} % a ${plazo} años, te sobran $${miles(m)} al mes.`;
+    return flujo < 0 && m > 0 ? `Pones al mes $${miles(m)}` : `Te sobran al mes +$${miles(m)}`;
+  },
+  /** Los dos derivados del pop-up con la regla: «Rinde al año (bruto)» en vez de «Retorno bruto», y el dividendo a miles. */
+  derivado: (x: { label: string; valor: string }): { label: string; valor: string } => {
+    if (x.label === "Retorno bruto") return { label: "Rinde al año (bruto)", valor: x.valor.replace(/ anual$/, "") };
+    if (x.label === "Dividendo") {
+      const n = Number(x.valor.replace(/[^\d]/g, ""));
+      return n > 0 ? { label: x.label, valor: `$${miles(Math.round(n / 1000) * 1000)}/mes` } : x;
+    }
+    return x;
   },
 } as const;
