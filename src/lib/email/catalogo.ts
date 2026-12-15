@@ -54,8 +54,8 @@ const EN_SIETE_DIAS = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
  *  (en el envío sale del número guardado de la noche, convienen-guardado.ts); el enlace, con los filtros del perfil de muestra o, en el vacío, a la vista global. */
 const CONVIENEN_MUESTRA = 6695;
 const PERFIL_MUESTRA = { comunas: ["Ñuñoa", "Macul"], dormitorios: [2], precioMinUf: null, precioMaxUf: 4500, piePct: 20, plazoAnios: 30 };
-const PUERTA_MUESTRA = (n: number, de: CorreoConPuerta, global = false): PuertaExplorarCorreo => ({
-  linea: lineaConvienen(n, CONVIENEN_MUESTRA)!,
+const PUERTA_MUESTRA = (n: number, de: CorreoConPuerta, global = false, conAjustar = false): PuertaExplorarCorreo => ({
+  linea: lineaConvienen(n, CONVIENEN_MUESTRA, conAjustar)!,
   url: enlacePuertaCorreo(`${SITIO}/api/semanal/clic?t=muestra`, global ? "" : consultaExplorar(PERFIL_MUESTRA), de),
 });
 
@@ -91,7 +91,7 @@ export const CATALOGO_CORREOS: EntradaCatalogo[] = [
   { id: "semanal_regla", tipo: "semanal", nombre: "Correo semanal · con la regla nueva (muestra, no se envía)", cuando: "Todavía nunca: solo cuando la regla de Comprar se encienda para todos. Cada depto con su nivel, sin puntaje: «Pones al mes» sin rojo y redondeado a miles, y en un Ajustar, «Conviene desde UF X» en ciruela", render: () => {
     const m = SEMANAL_MUESTRA("tarjetas", { saldo: 1, conRegalo: false });
     const [a, b, c, d] = m.deptos;
-    return correoSemanal({ ...m, invitar: INVITAR_MUESTRA, deptos: [
+    return correoSemanal({ ...m, invitar: INVITAR_MUESTRA, explorar: PUERTA_MUESTRA(2, "semanal", false, true), deptos: [
       { ...a, score: 82, regla: "activo", nivel: "Comprar", rebajaPct: null },
       { ...c, score: 77, regla: "activo", nivel: "Comprar", rebajaPct: null },
       { ...b, veredicto: "AJUSTA SUPUESTOS", score: 71, flujo: -132400, regla: "activo", nivel: "Ajustar", rebajaPct: 8.2 },

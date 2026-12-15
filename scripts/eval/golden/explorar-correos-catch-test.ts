@@ -76,6 +76,10 @@ export async function runExplorarCorreosTier(): Promise<{ hard: number }> {
   if (pc.lineaConvienen(1, 6695) !== "Este es 1 de los 6.695 deptos que convienen hoy en Gran Santiago.") F(`1 · la línea con 1 dice «${pc.lineaConvienen(1, 6695)}»`);
   if (pc.lineaConvienen(0, 6695) !== "Hoy convienen 6.695 deptos en Gran Santiago.") F(`1 · la línea del vacío dice «${pc.lineaConvienen(0, 6695)}»`);
   if (pc.lineaConvienen(3, null) !== null || pc.lineaConvienen(3, 0) !== null) F("1 · sin el número de la noche, la línea sale igual (con otra cifra)");
+  // ⚠ ACTA (15-dic-2026, ajuste b de la tanda 6, decisión de Fabrizio): con un Ajustar en la lista, la franja dice solo el número de la noche
+  // (los Comprar): «Hoy convienen N deptos en Gran Santiago.», con N de la selección o con uno solo; y traeAjustar mira solo la marca de la regla.
+  for (const n of [1, 4]) if (pc.lineaConvienen(n, 6695, true) !== "Hoy convienen 6.695 deptos en Gran Santiago.") F(`1 · con Ajustar en la lista, la franja con ${n} dice «${pc.lineaConvienen(n, 6695, true)}»`);
+  if (!pc.traeAjustar([{ regla: "activo", veredicto: "AJUSTA SUPUESTOS" }]) || pc.traeAjustar([{ veredicto: "AJUSTA SUPUESTOS" }]) || pc.traeAjustar([{ regla: "activo", veredicto: "COMPRAR" }])) F("1 · traeAjustar no mira solo los Ajustar de la regla");
   if (pc.PUERTA_EXPLORAR.enlace !== "Míralos todos en el mapa") F(`1 · el enlace dice «${pc.PUERTA_EXPLORAR.enlace}»`);
   if (pc.convienenEnSeleccion([{}, { tramo: "vecina" }, { tramo: "negociar" }, { tramo: null }]) !== 3) F("1 · N cuenta los que entran por negociar (o deja fuera a las vecinas)");
   // La función del servidor: el total que le llega es el que dice, y solo de ahí.
@@ -91,30 +95,33 @@ export async function runExplorarCorreosTier(): Promise<{ hard: number }> {
   // número de la regla («explorar_convienen_mapa_regla», solo los Comprar, como el mapa y la landing): el pedido trae «regla» y el
   // lector la pasa a leerConvienenMapa. Sin «regla», el número de siempre. Se exige que la regla llegue a la lectura.
   if (!/^import \{ leerConvienenMapa \} from "\.\/convienen-guardado";$/m.test(srv) || !/^const convienenGuardado = \(regla = false\) => leerConvienenMapa\(createServiceClient\(\), regla\);$/m.test(srv)
-    || !/const total = await \(deps\.convienen \? deps\.convienen\(\) : convienenGuardado\(p\.regla === true\)\)\.catch\(\(\) => null\);\n  const linea = lineaConvienen\(p\.n, total\);/.test(srv)) F("1 · puertaExplorarCorreo no lee el número guardado de la noche");
+    || !/const total = await \(deps\.convienen \? deps\.convienen\(\) : convienenGuardado\(p\.regla === true\)\)\.catch\(\(\) => null\);\n  const linea = lineaConvienen\(p\.n, total, p\.conAjustar === true\);/.test(srv)) F("1 · puertaExplorarCorreo no lee el número guardado de la noche");
   // Los correos: cada envío pide la puerta y se la pasa al correo.
   const sem = codigo("src/lib/guia/semanal-servidor.ts");
   const envSel = cuerpo(sem, "export async function enviarSeleccion(");
   // ⚠ ACTA (15-dic-2026, correcciones de la tanda 6 de la regla de Comprar) · cada correo dice además con qué regla salió
   // («regla: correoConRegla(...)»), para que la franja lea el número de esa regla. Se exige en los tres.
-  if (!/const explorar = await puertaExplorarCorreo\(\{\n    baseClic: enlaces\.boton, de: "semanal", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.deptosCortos\]\), regla: correoConRegla\(deptos\),\n    perfil: conLargo \? fila\.perfil : fila\.perfil_str \?\? null, combo: combo, modalidad: conLargo \? "ltr" : "str",\n  \}\);/.test(envSel)) F("1 · el semanal no pide la puerta (con N de sus deptos y el perfil de su primer bloque)");
+  // ⚠ ACTA (15-dic-2026, ajuste b de la tanda 6, decisión de Fabrizio) · y si la lista trae un Ajustar («conAjustar: traeAjustar(...)»):
+  // entonces la franja dice solo «Hoy convienen N deptos en Gran Santiago.». La lectura de puertaExplorarCorreo y las dos pantallas
+  // (el dashboard y «Estás dentro») pasan lo mismo a lineaConvienen. Se exige en los cinco lugares.
+  if (!/const explorar = await puertaExplorarCorreo\(\{\n    baseClic: enlaces\.boton, de: "semanal", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.deptosCortos\]\), regla: correoConRegla\(deptos\), conAjustar: traeAjustar\(deptos\),\n    perfil: conLargo \? fila\.perfil : fila\.perfil_str \?\? null, combo: combo, modalidad: conLargo \? "ltr" : "str",\n  \}\);/.test(envSel)) F("1 · el semanal no pide la puerta (con N de sus deptos y el perfil de su primer bloque)");
   if (!/  const correo = correoSemanal\(\{(?:(?!\n  \}\);)[\s\S])*\n    invitar,\n    explorar,\n  \}\);\n  const r = await sendSemanalEmail/.test(envSel)) F("1 · el semanal no le pasa la puerta al correo");
   const envVac = cuerpo(sem, "export async function enviarSinSeleccion(");
   if (!/  const correo = correoSemanalVacio\(\{(?:(?!\n  \}\);)[\s\S])*\n    explorar: await puertaExplorarCorreo\(\{ baseClic: enlaces\.boton, de: "semanal_vacio", n: 0 \}\),\n(?:(?!\n  \}\);)[\s\S])*\n  \}\);\n  const r = await sendSemanalEmail/.test(envVac)) F("1 · el semanal vacío no lleva la puerta (a la vista global)");
   const dd = cuerpo(codigo("src/lib/guia/del-dia-servidor.ts"), "async function enviarDelDia(");
-  if (!/const explorar = await puertaExplorarCorreo\(conDeptos\n    \? \{ baseClic: enlaces\.boton, de: "del_dia", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.cortos\]\), regla: correoConRegla\(deptos\), perfil: col\.combinacion \? perfil : perfilStr, combo: col\.combinacion \?\? col\.combinacion_str, modalidad: col\.combinacion \? "ltr" : "str" \}\n    : \{ baseClic: enlaces\.boton, de: "del_dia_vacio", n: 0 \}\);/.test(dd)) F("1 · el correo del día no pide la puerta (con deptos con su perfil; vacío, la vista global)");
+  if (!/const explorar = await puertaExplorarCorreo\(conDeptos\n    \? \{ baseClic: enlaces\.boton, de: "del_dia", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.cortos\]\), regla: correoConRegla\(deptos\), conAjustar: traeAjustar\(deptos\), perfil: col\.combinacion \? perfil : perfilStr, combo: col\.combinacion \?\? col\.combinacion_str, modalidad: col\.combinacion \? "ltr" : "str" \}\n    : \{ baseClic: enlaces\.boton, de: "del_dia_vacio", n: 0 \}\);/.test(dd)) F("1 · el correo del día no pide la puerta (con deptos con su perfil; vacío, la vista global)");
   if (!/        urlBaja: enlaces\.baja,\n        explorar,\n      \}\)\n    : correoSemanalVacio\(\{ [^\n]*, explorar \}\);/.test(dd)) F("1 · el correo del día no le pasa la puerta a sus dos correos");
   const inm = cuerpo(codigo("src/lib/guia/inmediato-servidor.ts"), "export async function procesarInmediato(") || codigo("src/lib/guia/inmediato-servidor.ts");
-  if (!/  const correo = correoInmediato\(\{(?:(?!\n  \}\);)[\s\S])*\n    explorar: await puertaExplorarCorreo\(\{ baseClic: enlaces\.boton, de: "inmediato", n: convienenEnSeleccion\(items\), regla: correoConRegla\(items\), perfil, combo, modalidad: modalidad === "str" \? "str" : "ltr" \}\),\n  \}\);/.test(inm)) F("1 · el aviso inmediato no lleva la puerta (con su perfil y su modalidad)");
+  if (!/  const correo = correoInmediato\(\{(?:(?!\n  \}\);)[\s\S])*\n    explorar: await puertaExplorarCorreo\(\{ baseClic: enlaces\.boton, de: "inmediato", n: convienenEnSeleccion\(items\), regla: correoConRegla\(items\), conAjustar: traeAjustar\(items\), perfil, combo, modalidad: modalidad === "str" \? "str" : "ltr" \}\),\n  \}\);/.test(inm)) F("1 · el aviso inmediato no lleva la puerta (con su perfil y su modalidad)");
   // Las pantallas: el número de la portada de /deptos, que lee el número guardado (acta del 02-nov-2026, arriba).
   // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la llamada suma la regla de la carga como último argumento (apagada por defecto).
   if (!/const \[resumen, convienen\] = await Promise\.all\(\[resumenDeLaNoche\(admin\), leerConvienenMapa\(admin, regla\)\]\);/.test(codigo("src/lib/deptos/portada.ts"))) F("1 · la portada de /deptos no lee el número guardado");
   const dash = codigo("src/app/dashboard/page.tsx");
-  if (!/  const totalNoche = portada\.noche\?\.convienen \?\? null;\n/.test(dash) || !/const lineaPuerta = bloques\.length > 0 \? lineaConvienen\(convienenEnSeleccion\(bloques\.flatMap\(\(b\) => b\.filas\.map\(\(f\) => f\.reemplazo \?\? f\.item\)\)\), totalNoche\) : null;/.test(dash)) F("1 · el dashboard no arma la línea con el número de la portada y los deptos de la selección");
+  if (!/  const totalNoche = portada\.noche\?\.convienen \?\? null;\n/.test(dash) || !/const filasPuerta = bloques\.flatMap\(\(b\) => b\.filas\.map\(\(f\) => f\.reemplazo \?\? f\.item\)\);\n  const lineaPuerta = bloques\.length > 0 \? lineaConvienen\(convienenEnSeleccion\(filasPuerta\), totalNoche, traeAjustar\(filasPuerta\)\) : null;/.test(dash)) F("1 · el dashboard no arma la línea con el número de la portada y los deptos de la selección");
   const prim = codigo("src/app/api/deptos/primeros/route.ts");
   if (!/      conDeptos \? portadaDeptos\(\) : Promise\.resolve\(null\),\n/.test(prim) || !/  const totalNoche = portada\?\.noche\?\.convienen \?\? null;|    const totalNoche = portada\?\.noche\?\.convienen \?\? null;/.test(prim)) F("1 · «Estás dentro» no recibe el número de la portada cuando hay deptos");
   const sel = codigo("src/components/deptos/PrimeraSeleccion.tsx");
-  if (!/linea=\{lineaConvienen\(convienenEnSeleccion\(items\), datos\.totalNoche\)\}/.test(sel)) F("1 · «Estás dentro» no arma la línea con el número que le llega");
+  if (!/linea=\{lineaConvienen\(convienenEnSeleccion\(items\), datos\.totalNoche, traeAjustar\(items\)\)\}/.test(sel)) F("1 · «Estás dentro» no arma la línea con el número que le llega");
   // El correo dibuja la línea que le llega, tal cual, y sin ella no hay nada.
   const conLinea = correoSemanal(datosSemanal({ linea: "LÍNEA-DE-PRUEBA", url: `${BASE}&ir=explorar&de=semanal` })).html;
   if (texto(conLinea).split("LÍNEA-DE-PRUEBA").length !== 2) F("1 · el semanal no dibuja la línea que le llega (o la repite)");

@@ -39,7 +39,7 @@ import { vistosDePersona, type Vistos } from "./vistos-servidor";
 import { textoRenueva } from "./renovacion";
 import type { Combinacion, Evaluado } from "./seleccion";
 import { condicionDe, type CondicionDepto } from "./linea-depto";
-import { convienenEnSeleccion } from "@/lib/explorar/puerta-correos";
+import { convienenEnSeleccion, traeAjustar } from "@/lib/explorar/puerta-correos";
 import { puertaExplorarCorreo } from "@/lib/explorar/puerta-correos-servidor";
 import { evaluadorVivoCompartido } from "./vivo";
 import { correoConRegla, veredictoParaElegir, type MarcaRegla } from "@/lib/regla-comprar/correos";
@@ -964,7 +964,7 @@ export async function enviarSeleccion(admin: SupabaseClient, filaLeida: FilaSele
   const invitar = await enlaceInvitarDelCorreo(admin, fila.user_id, sitio);
   // La puerta a Explorar (02-nov-2026, explorar/puerta-correos.ts): con los filtros del perfil del primer bloque que tenga.
   const explorar = await puertaExplorarCorreo({
-    baseClic: enlaces.boton, de: "semanal", n: convienenEnSeleccion([...deptos, ...deptosCortos]), regla: correoConRegla(deptos),
+    baseClic: enlaces.boton, de: "semanal", n: convienenEnSeleccion([...deptos, ...deptosCortos]), regla: correoConRegla(deptos), conAjustar: traeAjustar(deptos),
     perfil: conLargo ? fila.perfil : fila.perfil_str ?? null, combo: combo, modalidad: conLargo ? "ltr" : "str",
   });
   // LA FECHA REAL (05-nov-2026, auditoría de promesas parte 3): cada depto dice cuándo Franco lo vio publicado (el último

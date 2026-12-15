@@ -112,8 +112,11 @@ export function fraseRegla(c: { comprar: number; ajustar: number }): string {
  *  «Encontré 1 para negociar». */
 export const asuntoRegla = (c: { comprar: number; ajustar: number }): string => `Encontré ${fraseRegla(c)}`;
 
-/** El del inmediato: «Apareció 1 que te conviene», «Aparecieron 2 que te convienen y 1 para negociar», «Apareció 1 para negociar». */
-export const asuntoInmediatoRegla = (c: { comprar: number; ajustar: number }): string => `${c.comprar + c.ajustar === 1 ? "Apareció" : "Aparecieron"} ${fraseRegla(c)}`;
+/** El del inmediato: el verbo concuerda con el PRIMER número de la frase (ajuste a de la tanda 6, 15-dic-2026): «Apareció 1 que te
+ *  conviene», «Apareció 1 que te conviene y 3 para negociar», «Aparecieron 2 que te convienen y 1 para negociar», «Apareció 1 para
+ *  negociar», «Aparecieron 3 para negociar». */
+export const asuntoInmediatoRegla = (c: { comprar: number; ajustar: number }): string =>
+  `${(c.comprar > 0 ? c.comprar : c.ajustar) === 1 ? "Apareció" : "Aparecieron"} ${fraseRegla(c)}`;
 
 /** La frase del cuerpo, con la misma regla: «Esta semana, entre los deptos publicados como los que buscas —…—, encontré 2 que te
  *  convienen y 1 para negociar.» `cuando`: «Esta semana», «Hoy» (el del día) o «Desde ayer» (el inmediato). */

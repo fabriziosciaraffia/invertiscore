@@ -7,7 +7,7 @@ import { COOKIE_INVITACION } from "@/lib/referido";
 import { referidoAlPrimerAnalisis, vincularInvitacion } from "@/lib/referido-servidor";
 import { InvitaAlguien } from "@/components/invitacion/InvitaAlguien";
 import { bloquesEnOrden, cargarSeleccionPagina, deptosDelMapa, hayDeptos } from "@/lib/guia/seleccion-pagina-servidor";
-import { convienenEnSeleccion, lineaConvienen } from "@/lib/explorar/puerta-correos";
+import { convienenEnSeleccion, lineaConvienen, traeAjustar } from "@/lib/explorar/puerta-correos";
 import { consultaExplorar } from "@/lib/explorar/puerta-correos-filtros";
 import { LineaPuertaExplorar } from "@/components/explorar/LineaPuertaExplorar";
 import { hrefEntrar } from "@/lib/entrar/entrada";
@@ -214,7 +214,8 @@ export default async function DashboardPage({
   // único de la noche y el enlace con los filtros de su perfil (el del primer bloque que se dibuja). Sin selección con deptos
   // la dibuja la primera selección (PrimeraSeleccion), que es la que se muestra.
   const bloques = hayDeptos(sel) ? bloquesEnOrden(sel) : [];
-  const lineaPuerta = bloques.length > 0 ? lineaConvienen(convienenEnSeleccion(bloques.flatMap((b) => b.filas.map((f) => f.reemplazo ?? f.item))), totalNoche) : null;
+  const filasPuerta = bloques.flatMap((b) => b.filas.map((f) => f.reemplazo ?? f.item));
+  const lineaPuerta = bloques.length > 0 ? lineaConvienen(convienenEnSeleccion(filasPuerta), totalNoche, traeAjustar(filasPuerta)) : null;
   const consultaPuerta = bloques[0]?.bloque === "corto" ? consultaExplorar(perfilPersona.perfilStr, { modalidad: "str" }) : consultaExplorar(perfilPersona.perfilLtr ?? perfilPersona.perfil, { modalidad: "ltr" });
   const lineaSel = [lineaBusqueda({ comunas: pb.comunas, dormitorios: pb.dormitorios, precioMinUf: pb.precioMinUf, precioMaxUf: pb.precioMaxUf }), lineaRenueva(pb.horizonte)].filter(Boolean).join(" · ");
 

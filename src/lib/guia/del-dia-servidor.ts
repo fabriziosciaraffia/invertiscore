@@ -27,7 +27,7 @@ import type { Candidato } from "./semanal-candidatos";
 import type { Evaluado } from "./seleccion";
 import { cuandoSeVio, diaRelativo, esCuentaNueva, LECTURAS_POR_VUELTA_DEL_DIA, pasoDelDia, REGLA_DEL_DIA } from "./del-dia";
 import { textoRenueva } from "./renovacion";
-import { convienenEnSeleccion } from "@/lib/explorar/puerta-correos";
+import { convienenEnSeleccion, traeAjustar } from "@/lib/explorar/puerta-correos";
 import { puertaExplorarCorreo } from "@/lib/explorar/puerta-correos-servidor";
 import { correoConRegla } from "@/lib/regla-comprar/correos";
 
@@ -219,7 +219,7 @@ async function enviarDelDia(
   // vacío, a la vista global.
   const conDeptos = n > 0 && !!masAntiguo;
   const explorar = await puertaExplorarCorreo(conDeptos
-    ? { baseClic: enlaces.boton, de: "del_dia", n: convienenEnSeleccion([...deptos, ...cortos]), regla: correoConRegla(deptos), perfil: col.combinacion ? perfil : perfilStr, combo: col.combinacion ?? col.combinacion_str, modalidad: col.combinacion ? "ltr" : "str" }
+    ? { baseClic: enlaces.boton, de: "del_dia", n: convienenEnSeleccion([...deptos, ...cortos]), regla: correoConRegla(deptos), conAjustar: traeAjustar(deptos), perfil: col.combinacion ? perfil : perfilStr, combo: col.combinacion ?? col.combinacion_str, modalidad: col.combinacion ? "ltr" : "str" }
     : { baseClic: enlaces.boton, de: "del_dia_vacio", n: 0 });
   const correo = conDeptos
     ? correoSemanal({

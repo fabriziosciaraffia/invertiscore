@@ -49,10 +49,12 @@ export function propsPuertaExplorar(canal: "correo" | "pantalla", donde: CorreoC
  * (el vacío), «Hoy convienen 6.695 deptos en Gran Santiago.». Sin el número de la noche, null: la línea no sale, nunca con
  * una cifra que no sea la única.
  */
-export function lineaConvienen(n: number, total: number | null | undefined): string | null {
+export function lineaConvienen(n: number, total: number | null | undefined, conAjustar = false): string | null {
   if (total == null || !Number.isFinite(total) || total <= 0) return null;
   const t = miles(total);
-  if (!(n > 0)) return `Hoy convienen ${t} deptos en Gran Santiago.`;
+  // CON AJUSTAR EN LA LISTA (ajuste b de la tanda 6, 15-dic-2026, decisión de Fabrizio): la franja no dice «estos son N de los»,
+  // porque un Ajustar no está entre los que convienen; dice solo el número de la noche (los Comprar).
+  if (!(n > 0) || conAjustar) return `Hoy convienen ${t} deptos en Gran Santiago.`;
   return n === 1 ? `Este es 1 de los ${t} deptos que convienen hoy en Gran Santiago.` : `Estos son ${miles(n)} de los ${t} deptos que convienen hoy en Gran Santiago.`;
 }
 
@@ -62,6 +64,12 @@ export const convienenEnSeleccion = (deptos: ReadonlyArray<object>): number => d
   const x = d as { tramo?: unknown; regla?: unknown; veredicto?: unknown };
   return x.tramo !== "negociar" && (x.regla !== "activo" || x.veredicto === "COMPRAR");
 }).length;
+
+/** ¿La lista trae algún Ajustar de la regla nueva? (la franja cambia de frase, lineaConvienen). */
+export const traeAjustar = (deptos: ReadonlyArray<object>): boolean => deptos.some((d) => {
+  const x = d as { regla?: unknown; veredicto?: unknown };
+  return x.regla === "activo" && x.veredicto === "AJUSTA SUPUESTOS";
+});
 
 /** El enlace del correo: pasa por la ruta del clic con la consulta (sin consulta, la vista global) y de qué correo es. */
 export function enlacePuertaCorreo(baseClic: string, consulta: string, de: CorreoConPuerta): string {

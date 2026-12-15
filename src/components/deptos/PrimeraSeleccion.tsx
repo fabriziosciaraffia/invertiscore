@@ -43,7 +43,7 @@ import { CamposBusqueda, type ValorBusqueda } from "@/components/deptos/CamposBu
 import { MapaCasa, PinTarjeta } from "@/app/dashboard/mapa-casa";
 import { clasePinDeItem } from "@/lib/casa/mapa-casa";
 import { LineaPuertaExplorar } from "@/components/explorar/LineaPuertaExplorar";
-import { convienenEnSeleccion, lineaConvienen } from "@/lib/explorar/puerta-correos";
+import { convienenEnSeleccion, lineaConvienen, traeAjustar } from "@/lib/explorar/puerta-correos";
 import type { PrimerosDeLaCuenta } from "@/lib/deptos/primeros-servidor";
 import { ChipInformePropio } from "@/components/guia/ChipInformePropio";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
@@ -339,7 +339,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
             </div>
           )}
           {/* La puerta a Explorar (02-nov-2026, explorar/puerta-correos.ts): bajo la selección, la línea de los correos. */}
-          {items.length > 0 && <LineaPuertaExplorar linea={lineaConvienen(convienenEnSeleccion(items), datos.totalNoche)} consulta={datos.explorar ?? ""} donde={encabezado === "casa" ? "dashboard" : "estas_dentro"} />}
+          {items.length > 0 && <LineaPuertaExplorar linea={lineaConvienen(convienenEnSeleccion(items), datos.totalNoche, traeAjustar(items))} consulta={datos.explorar ?? ""} donde={encabezado === "casa" ? "dashboard" : "estas_dentro"} />}
         </>
       )}
       </div>
