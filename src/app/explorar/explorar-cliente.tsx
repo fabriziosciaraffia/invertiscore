@@ -55,7 +55,7 @@ import { botonAnalizar, type Recalculo } from "@/lib/explorar/explorar";
 import { textoAnalizarIgual } from "@/lib/guia/semanal-str";
 import {
   cercanos, claveUniverso, COMO_SE_CALCULA, comunasACalcular, descompactar, desgloseBarra, EVENTOS_PORTAL, etiquetaFiltros, filtrar, filtrosCambiados, lineaPlan, propsDeTasa,
-  esVistaGlobal, FILTROS_GLOBALES, lineaBusqueda, ordenar, perfilDeFiltros, PORTAL_COPY, propsDeFiltros, textoRecalculo, universoDeLaNoche, urlDePortal, validarPortal,
+  esVistaGlobal, FILTROS_GLOBALES, lineaBusqueda, noConCapa, ordenar, perfilDeFiltros, PORTAL_COPY, propsDeFiltros, textoRecalculo, universoDeLaNoche, urlDePortal, validarPortal,
   type FiltrosPortal, type OrdenPortal, type PinMapa, type TasaDelMotor,
 } from "@/lib/explorar/portal";
 // Solo el tipo (se borra al compilar): la forma de GET /api/explorar, la misma que arma la ruta.
@@ -242,14 +242,16 @@ const usaRegalo = (s: EstadoSaldo): boolean => s.tipo === "regalo" || (s.tipo ==
 type Universo = { comunas: "todas" | string[]; pines: PinMapa[]; no?: PinMapa[] };
 /** Los No conviene de una respuesta: descompactados, con el veredicto de su clase (llegan en el formato del universo). */
 const noDe = (u: RespuestaUniverso["noConviene"]): PinMapa[] => descompactar(u).map((p) => ({ ...p, veredicto: "BUSCAR OTRA", score: null, flujo: null, arriendo: null }));
-/** La capa calculada de una combinación (04-nov-2026): las comunas que ya llegaron y sus − Ajustar. */
-type CapaCalculada = { comunas: string[]; pines: PinNegociado[] };
-/** Suma los − Ajustar de una comuna a la capa calculada de una clave (una comuna llega una vez). */
-const agregarCapa = (cs: Record<string, CapaCalculada>, clave: string, comuna: string, nuevos: PinNegociado[]): Record<string, CapaCalculada> => {
+/** La capa calculada de una combinación (04-nov-2026): las comunas que ya llegaron y sus − Ajustar. `no` (18-dic-2026, el mapa a 25 años
+ *  desde la noche): los Ajustar de esas comunas que no llegan a Comprar dentro del tope, que se suman a los No conviene. */
+type CapaCalculada = { comunas: string[]; pines: PinNegociado[]; no?: PinMapa[] };
+/** Suma los − Ajustar de una comuna a la capa calculada de una clave (una comuna llega una vez), y sus No conviene si los trae. */
+const agregarCapa = (cs: Record<string, CapaCalculada>, clave: string, comuna: string, nuevos: PinNegociado[], no: PinMapa[] = []): Record<string, CapaCalculada> => {
   const prev = cs[clave];
   if (prev?.comunas.includes(comuna)) return cs;
   const ids = new Set((prev?.pines ?? []).map((x) => x.avisoId));
-  return { ...cs, [clave]: { comunas: [...(prev?.comunas ?? []), comuna], pines: [...(prev?.pines ?? []), ...nuevos.filter((x) => !ids.has(x.avisoId))] } };
+  const idsNo = new Set((prev?.no ?? []).map((x) => x.avisoId));
+  return { ...cs, [clave]: { comunas: [...(prev?.comunas ?? []), comuna], pines: [...(prev?.pines ?? []), ...nuevos.filter((x) => !ids.has(x.avisoId))], no: [...(prev?.no ?? []), ...no.filter((x) => !idsNo.has(x.avisoId))] } };
 };
 
 // El mapa quieto del primer pintado (el LCP) NO va acá: es una capa de la página (page.tsx), una sola imagen y antes del header
@@ -485,12 +487,14 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     for (const c of faltan) enCurso.current.add(`capa|${clave}|${c}`);
     const base = `/api/explorar/negociar?p=${f.pie}&z=${f.plazo}${f.tasa != null ? `&ta=${f.tasa}` : ""}`;
     // De a una comuna (04-nov-2026, cola-recalculo.ts): «ocupado» espera y reintenta; «pausado» para la cola.
-    const { perdidas, pausado } = await recalcularEnCola<{ negociados: NegociadosCompactos }>({
+    const { perdidas, pausado } = await recalcularEnCola<{ negociados: NegociadosCompactos; noConviene?: RespuestaUniverso["noConviene"] }>({
       comunas: faltan,
       pedir: async (c) => respuestaDeComuna(await fetch(`${base}&c=${encodeURIComponent(c)}`, { cache: "default" })),
       alListo: (comuna, d) => {
         const negs = descompactarNegociados(d.negociados);
-        if (vivo.current) setCapasCalc((cs) => agregarCapa(cs, clave, comuna, negs));
+        // A 25 años (18-dic-2026): los Ajustar de la comuna que no llegan a Comprar, para los No conviene.
+        const no = d.noConviene ? noDe(d.noConviene) : [];
+        if (vivo.current) setCapasCalc((cs) => agregarCapa(cs, clave, comuna, negs, no));
       },
       alAvance: (a) => { if (vivo.current) setProgreso(a); },
       vivo: () => vivo.current,
@@ -675,8 +679,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const universoNo = useMemo(() => {
     const u = universos[claveUniverso(filtros)];
     // Pendientes (la segunda parte no llegó): null, no una lista vacía —si no, el contador diría «No conviene · 0»—.
-    return universo && u && u.no ? u.no : null;
-  }, [universos, filtros, universo]);
+    // A 25 años (18-dic-2026) se suman los Ajustar de la capa de cada comuna que no llegan a Comprar.
+    return universo && u && u.no ? noConCapa(u.no, capaDeLaNoche(filtros) ? undefined : capasCalc[claveUniverso(filtros)]?.no) : null;
+  }, [universos, filtros, universo, capasCalc]);
   const visiblesNo = useMemo(() => (universoNo ? filtrar(universoNo, filtros).filter((p) => !caidos.includes(p.avisoId)) : []), [universoNo, filtros, caidos]);
   /** Las clases que se ven en el mapa (los chips del contador apagan las otras). */
   const seVe = (c: ClaseMapa) => !filtros.ocultar.includes(c);

@@ -105,7 +105,7 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
     ...base,
     estado: "con_tope", tope,
     dentro: dentroDelTope(universo, topeUF, tope.plazo, m),
-    urlAlcanzan: urlLosQueAlcanzan(topeUF, tope.plazo),
+    urlAlcanzan: urlLosQueAlcanzan(topeUF, tope.plazo, comunas),
     tres: tres.map((c) => ({ id: c.id, comuna: c.comuna, lugar: lugares[c.id] ?? null, dormitorios: c.dormitorios, banos: banos[c.id] ?? null, m2: c.m2, precioUF: c.precioUF, flujo: c.flujo[tope.plazo] })),
     noConviene: noConvieneHoy(universo, { topeUF, plazo: tope.plazo, aporte }, m),
     mejoras: mejoras({ universo, topeUF, plazo: tope.plazo, topeCon, pieUF: tope.pieUF, preaprobado }, m),

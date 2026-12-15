@@ -106,6 +106,12 @@ export function runMiPerfil(F: (m: string) => void): void {
   if (!/sembrarDesdeFila\(/.test(sinComentarios(leer("src/app/api/asesoria/conversar/route.ts")))) F("1 · la conversación ya no siembra desde la fila (la equivalencia no vale)");
   const url = urlLosQueAlcanzan(3010, 25);
   if (!/[?&]h=3010(&|$)/.test(url) || !/[?&]z=25(&|$)/.test(url) || !/[?&]solo=1(&|$)/.test(url) || !url.startsWith("/explorar?")) F(`1 · «Ver los deptos que me alcanzan» no lleva el tope, el plazo y solo Comprar (${url})`);
+  // Opción «c» del recálculo (18-dic-2026): con las comunas del perfil, solo esas (las del mapa, sin repetir); sin ellas, ninguna. El plazo
+  // sigue siendo el suyo (corrección 6): con 20 años, z=20.
+  const urlC = new URLSearchParams(urlLosQueAlcanzan(3010, 20, ["Ñuñoa", "Santiago", "Ñuñoa", "Comuna Inventada"]).split("?")[1]);
+  if (urlC.get("c") !== "Ñuñoa,Santiago" || urlC.get("z") !== "20") F(`1 · el botón no lleva las comunas del perfil o cambia el plazo (${urlC.toString()})`);
+  if (new URLSearchParams(url.split("?")[1]).has("c")) F("1 · sin comunas en el perfil, el botón inventa comunas");
+  if (!/urlAlcanzan: urlLosQueAlcanzan\(topeUF, tope\.plazo, comunas\)/.test(serv)) F("1 · el servidor no le pasa las comunas del perfil al botón");
 
   // ── 2 · ENTRA A MEDIAS ──
   if (/tipo_perfil/.test(serv)) F("2 · la página todavía exige el tipo de perfil");

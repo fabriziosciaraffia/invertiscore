@@ -18,6 +18,7 @@ import { plazoDeEdad, tipoPerfil, type Experiencia, type ObjetivoAsesoria, type 
 import { capRate, elegirTres, type PerfilTres } from "./tres";
 import type { Candidato, PlazoMascara } from "./aporte";
 import { FILTROS_GLOBALES, urlDePortal } from "@/lib/explorar/portal";
+import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 
 export interface Mercado { tasaPct: number; uf: number }
 
@@ -86,9 +87,12 @@ export function dentroDelTope(universo: readonly Candidato[], topeUF: number, pl
   return medirZona(universo, null, { topeUF, plazo }, {}, m.uf).leAlcanzan ?? 0;
 }
 
-/** «Ver los deptos que me alcanzan»: el mapa con su tope, su plazo y solo los Comprar. */
-export function urlLosQueAlcanzan(topeUF: number, plazo: PlazoMascara): string {
-  const q = urlDePortal({ ...FILTROS_GLOBALES, ufMax: Math.round(topeUF), plazo });
+/** «Ver los deptos que me alcanzan»: el mapa con su tope, su plazo REAL (corrección 6 de Fabrizio, 17-dic-2026: no se cambia a 30) y solo
+ *  los Comprar. Con las comunas de su perfil, solo esas (opción «c» del recálculo, 18-dic-2026): con un plazo que la noche no evalúa, el
+ *  mapa recalcula sus comunas y no las 25. Solo las del mapa (COMUNAS_DISPONIBLES), sin repetir. */
+export function urlLosQueAlcanzan(topeUF: number, plazo: PlazoMascara, comunas: readonly string[] = []): string {
+  const delMapa = Array.from(new Set(comunas.filter((c) => (COMUNAS_DISPONIBLES as readonly string[]).includes(c))));
+  const q = urlDePortal({ ...FILTROS_GLOBALES, ufMax: Math.round(topeUF), plazo, comunas: delMapa });
   return `/explorar?${q ? `${q}&` : ""}solo=1`;
 }
 

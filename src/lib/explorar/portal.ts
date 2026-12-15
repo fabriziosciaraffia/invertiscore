@@ -218,8 +218,17 @@ export const claveUniverso = (f: { modalidad: ModalidadPortal; pie: number; plaz
 /** Arriendo tradicional con un pie y un plazo de la noche y la tasa de hoy: todo Gran Santiago sale de sus columnas, en un
  *  pedido. Con otra tasa, se calcula (30-oct-2026): la noche evaluó con la del motor. */
 // DESDE EL 25-NOV-2026 (el mapa con todos los deptos) SOLO A 30 AÑOS: la noche guarda el «Conviene desde UF X» de los Ajustar solo a 30
-// años (explorar_mapa_todos), y todo Ajustar que se ve lo trae (decisión 2). Pie 20 o 30 a 25 años se calcula por comuna, como el resto.
-export const universoDeLaNoche = (f: { modalidad: ModalidadPortal; pie: number; plazo: number; tasa?: number | null }): boolean => f.modalidad === "ltr" && f.tasa == null && f.plazo === 30 && esCombinacionDeLaNoche(f as { pie: PieExplorar; plazo: PlazoExplorar });
+// años (explorar_mapa_todos), y todo Ajustar que se ve lo trae (decisión 2).
+// Y A 25 AÑOS DESDE EL 18-DIC-2026 (decisión de Fabrizio, opción «a» del recálculo): los Comprar y los No conviene salen de las columnas de
+// 25 años de la noche, en un pedido; el «Conviene desde UF X» de los Ajustar sigue por comuna (la capa calculada, capaA25), pero solo para
+// los Ajustar, no para cada aviso. La lista de lo que la noche evalúa es PLAZOS_NOCHE (explorar.ts).
+export const universoDeLaNoche = (f: { modalidad: ModalidadPortal; pie: number; plazo: number; tasa?: number | null }): boolean => f.modalidad === "ltr" && f.tasa == null && esCombinacionDeLaNoche(f as { pie: PieExplorar; plazo: PlazoExplorar });
+/** Los No conviene de una vista: los del universo y, a 25 años, los Ajustar de su capa que no llegan a Comprar (sin repetir). */
+export const noConCapa = (u: PinMapa[], capa: PinMapa[] | undefined): PinMapa[] => {
+  if (!capa?.length) return u;
+  const ids = new Set(u.map((p) => p.avisoId));
+  return [...u, ...capa.filter((p) => !ids.has(p.avisoId))];
+};
 /** Las comunas que hay que calcular cuando el universo no es de la noche: las elegidas o todas. */
 export const comunasACalcular = (f: Pick<FiltrosPortal, "comunas">): string[] => (f.comunas.length ? [...f.comunas] : [...(COMUNAS_DISPONIBLES as readonly string[])]);
 

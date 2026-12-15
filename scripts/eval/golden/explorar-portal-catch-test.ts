@@ -484,13 +484,61 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
     (liberar as (() => void) | null)?.();
     const pinesD = await Promise.race([enCurso, new Promise<null>((ok) => setTimeout(() => ok(null), 2000))]);
     if (antes !== "espera" || !pinesD || pinesD.length !== 1) F(`7 · la respuesta no espera al guardado (${antes}; ${pinesD?.length ?? "sin respuesta"} pines después de guardar)`);
+    // ── 7b · EL MAPA A 25 AÑOS DESDE LA NOCHE (18-dic-2026, decisión de Fabrizio, opción «a» del recálculo) ──
+    // Las tres clases salen de las columnas de 25 años de la noche en UN pedido (explorar_mapa_25), con la clave «pie-25»; el motor
+    // solo calcula el «Conviene desde UF X» de los Ajustar que no lo tienen guardado; el que no llega a Comprar va a No conviene; y sin la
+    // función en la base todo sigue por el cálculo de siempre (null).
+    const enHora = new Date(ahora.getTime() - 3600_000).toISOString();
+    const f25 = (id: string, clase: number, combo: unknown = null) => [id, "Providencia", -33.43, -70.61, 50, 1, 1, 3000, clase, clase === 2 ? null : 70, clase === 2 ? null : 1000, clase === 2 ? null : 500000, s - 10, 5, null, 3, clase === 1 ? combo : null, clase === 1 ? "2026-10-01T00:00:00Z" : null];
+    const filas25 = [f25("A", 0), f25("B", 1, { v: "AJUSTA SUPUESTOS", s: 70, f: 1000, n: { d: 4, p: 2880, s: 72, f: 9000 }, at: enHora }), f25("C", 1), f25("D", 2)];
+    const llamadas: Array<{ id: string; pie: number; combo: unknown }> = [];
+    const guardados25: Array<{ aviso_id: string; combo: Record<string, unknown> }> = [];
+    const base25 = (negocia: boolean) => baseFalsa({}, {
+      explorar_mapa_25: (p: Record<string, unknown>) => ({ data: (p.comunas as string[]).length === 1 || (p.comunas as string[]).length === (COMUNAS_DISPONIBLES as readonly string[]).length ? filas25 : [], error: null }),
+      explorar_filas_para_sonda: (p: Record<string, unknown>) => ({ data: (p.ids as string[]).map(pesada), error: null }),
+      explorar_guardar_combos: (p: Record<string, unknown>) => { guardados25.push(...(p.filas as typeof guardados25)); return { data: 1, error: null }; },
+    });
+    const negFalso = (negocia: boolean) => ((c: { avisoId: string }, pie: number, _cfg: unknown, _a: unknown, _t: unknown, combo: unknown) => { llamadas.push({ id: c.avisoId, pie, combo }); return negocia ? { d: 6, p: 2820, s: 71, f: 5000 } : null; }) as never;
+    const { admin: a25, rpcs: r25 } = base25(true);
+    const n25 = await srv.nocheA25(a25, 20, undefined, ahora);
+    if (!n25 || r25[0]?.nombre !== "explorar_mapa_25" || r25[0].params.clave !== "20-25" || r25[0].params.pie !== 20 || (r25[0].params.comunas as string[]).length !== (COMUNAS_DISPONIBLES as readonly string[]).length) F(`7b · el mapa a 25 años no sale de UN pedido a explorar_mapa_25 con la clave 20-25: ${JSON.stringify(r25.map((r) => [r.nombre, r.params.clave]))}`);
+    if (n25 && (n25.pines.map((p) => p.avisoId).join() !== "A" || n25.ajustar.map((a) => a.pin.avisoId).join() !== "B,C" || n25.noConviene.map((p) => p.avisoId).join() !== "D" || n25.noConviene[0].score !== null)) F(`7b · las tres clases a 25 años: ${JSON.stringify(n25 && [n25.pines.length, n25.ajustar.length, n25.noConviene.length])}`);
+    const cuenta25 = { calculados: 0, ms: 0 };
+    const capa = await srv.capaA25(a25, { pie: 30, comuna: "Providencia" }, ahora, cuenta25, { cfg: { uf: UF, tasa: 4.2 }, negociarLtr: negFalso(true) });
+    const sondas = r25.filter((r) => r.nombre === "explorar_filas_para_sonda").flatMap((r) => r.params.ids as string[]);
+    if (!capa || sondas.join() !== "C" || llamadas.map((l) => l.id).join() !== "C") F(`7b · el motor no calcula SOLO los Ajustar sin descuento guardado (leyó ${sondas.join() || "nada"}, calculó ${llamadas.map((l) => l.id).join() || "nada"})`);
+    const l0 = llamadas[0] as { pie: number; combo: { plazo?: number; tasa?: unknown; alPublicado?: unknown } } | undefined;
+    if (!l0 || l0.pie !== 30 || l0.combo.plazo !== 25 || l0.combo.tasa !== null || l0.combo.alPublicado !== "AJUSTA SUPUESTOS") F(`7b · el descuento no se calcula a 25 años con el pie pedido y el veredicto de la noche: ${JSON.stringify(l0)}`);
+    if (!r25.some((r) => r.nombre === "explorar_mapa_25" && r.params.clave === "30-25" && (r.params.comunas as string[]).join() === "Providencia")) F("7b · la capa de una comuna no pide solo esa comuna con su clave (30-25)");
+    if (!capa || capa.negociados.map((p) => p.avisoId).join() !== "B,C" || capa.negociados[0].neg.d !== 4 || capa.negociados[1].neg.d !== 6 || capa.noConviene.length !== 0) F(`7b · la capa a 25 años: ${JSON.stringify(capa && [capa.negociados.map((p) => [p.avisoId, p.neg.d]), capa.noConviene.length])}`);
+    if (guardados25.length !== 1 || guardados25[0].aviso_id !== "C" || Object.keys(guardados25[0].combo).join() !== "30-25" || (guardados25[0].combo["30-25"] as { n?: { d: number } }).n?.d !== 6 || cuenta25.calculados !== 1) F(`7b · lo calculado no se guarda bajo «30-25» con su descuento (${JSON.stringify(guardados25)})`);
+    llamadas.length = 0; guardados25.length = 0;
+    const { admin: a25b } = base25(false);
+    const capaNo = await srv.capaA25(a25b, { pie: 20, comuna: "Providencia" }, ahora, undefined, { cfg: { uf: UF, tasa: 4.2 }, negociarLtr: negFalso(false) });
+    if (!capaNo || capaNo.negociados.map((p) => p.avisoId).join() !== "B" || capaNo.noConviene.map((p) => p.avisoId).join() !== "C" || capaNo.noConviene[0].score !== null) F(`7b · el Ajustar que no llega a Comprar no va a No conviene: ${JSON.stringify(capaNo && [capaNo.negociados.length, capaNo.noConviene.map((p) => p.avisoId)])}`);
+    const faltante = baseFalsa({}, { explorar_mapa_25: () => ({ data: null, error: { code: "PGRST202", message: "Could not find the function public.explorar_mapa_25" } }) });
+    if ((await srv.nocheA25(faltante.admin, 20, undefined, ahora)) !== null || (await srv.capaA25(faltante.admin, { pie: 20, comuna: "Providencia" }, ahora)) !== null) F("7b · sin la función en la base, el mapa a 25 años no vuelve al cálculo de siempre (debe dar null)");
+    const roto = baseFalsa({}, { explorar_mapa_25: () => ({ data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }) });
+    if (await srv.nocheA25(roto.admin, 20, undefined, ahora).then(() => true, () => false)) F("7b · un corte de la base a 25 años se toma como «sin la función» (debe fallar, no esconderse)");
     if (srv.claveComboPortal("ltr", 15, 20) !== "15-20") F("7 · la clave de renta larga cambió (pisaría lo calculado por el pop-up)");
   } catch (e) {
     F(`7 · el universo explotó: ${(e as Error).message}`);
   }
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 10): antes fijaba que pie 30 a 25 años salía de la noche; ahora la noche
   // es solo a 30 años (pie 20 o 30, explorar_mapa_todos) y pie 20/30 a 25 años va por el cálculo por comuna.
-  if (!po.universoDeLaNoche({ modalidad: "ltr", pie: 30, plazo: 30 }) || !po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 30 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 30, plazo: 25 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 25 }) || po.universoDeLaNoche({ modalidad: "str", pie: 20, plazo: 30 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 15, plazo: 30 })) F("7 · qué sale de la noche y qué se calcula");
+  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio, opción «a» del recálculo): a 25 años con pie 20 o 30 vuelve a salir de la noche (las
+  // columnas de 25 años, explorar_mapa_25); el «Conviene desde UF X» de sus Ajustar sigue por comuna (capaA25, §7b). 20 años, no.
+  if (!po.universoDeLaNoche({ modalidad: "ltr", pie: 30, plazo: 30 }) || !po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 30 }) || !po.universoDeLaNoche({ modalidad: "ltr", pie: 30, plazo: 25 }) || !po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 25 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 20 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 25, tasa: 4.5 }) || po.universoDeLaNoche({ modalidad: "str", pie: 20, plazo: 30 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 15, plazo: 30 })) F("7 · qué sale de la noche y qué se calcula");
+  // 7b · el navegador: la capa de cada comuna a 25 años trae sus No conviene y se suman a los de la noche sin repetir; la ruta usa la
+  // capa a 25 años antes que el cálculo de la comuna entera.
+  { const pn = (id: string) => ({ ...PIN, avisoId: id });
+    const u = po.noConCapa([pn("x"), pn("y")], [pn("y"), pn("z")]);
+    if (u.map((p) => p.avisoId).join() !== "x,y,z" || po.noConCapa([pn("x")], undefined).length !== 1) F("7b · los No conviene de la capa no se suman a los de la noche (o se repiten)"); }
+  if (!/noConCapa\(u\.no, capaDeLaNoche\(filtros\) \? undefined : capasCalc\[claveUniverso\(filtros\)\]\?\.no\)/.test(cli) || !/setCapasCalc\(\(cs\) => agregarCapa\(cs, clave, comuna, negs, no\)\)/.test(cli) || !/const no = d\.noConviene \? noDe\(d\.noConviene\) : \[\];/.test(cli)) F("7b · el navegador no suma a No conviene los Ajustar de la capa a 25 años");
+  { const ruta = codigo("src/app/api/explorar/negociar/route.ts");
+    if (!/const a25 = plazo === 25 && tasa == null && \(PIES_NOCHE as readonly number\[\]\)\.includes\(pie\)\s*\? await capaA25\(admin, \{ pie, comuna: comunas\[0\] \}/.test(ruta) || !/= a25 \?\? await universoYCapaCalculados\(/.test(ruta) || !/noConviene: compactar\(noConviene\)/.test(ruta)) F("7b · la ruta de la capa no usa la noche a 25 años antes del cálculo de la comuna entera, o no devuelve los No conviene"); }
+  { const cache = codigo("src/lib/explorar/portal-cache.ts");
+    if (!/const a25 = plazo === 25 \? await nocheA25\(admin, pie\) : null;\s*if \(a25\) return \{ n, universo: compactar\(a25\.pines\), negociados: null \};/.test(cache) || !/noConvieneDeSello\(n, pie, plazo >= 30 \? 30 : 25\)/.test(cache) || !/return compactar\(a25 \? a25\.noConviene : \[\]\);/.test(cache)) F("7b · la caché de la noche no lee los Comprar y los No conviene a 25 años de explorar_mapa_25"); }
   // ⚠ ACTA (03-nov-2026, goal «la pasada real de /explorar») · la noche sale de respuestaDeLaNoche (portal-cache.ts), que lee el
   // universo de la misma caché y, con capa, los − Ajustar en el mismo pedido (EXPLORAR-PASADA §3).
   // ⚠ ACTA (03-nov-2026, «una sola caché, con una sola edad») · respuestaDeLaNoche lee la noche con nocheExplorar (el universo y la
@@ -502,8 +550,10 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 11): antes fijaba UNA entrada («explorar-noche-v2»); ahora la noche va
   // en dos entradas de unstable_cache —nocheDeSello sin los No conviene y noConvieneDeSello— porque juntas pasaban de 2 MB. Las dos
   // con la vida del sello, y nocheCompleta las lee juntas.
+  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio, opción «a» del recálculo): antes los No conviene se pedían solo a 30 años; ahora también a
+  // 25 (de explorar_mapa_25), con el plazo en la llave de su entrada.
   if (!/const nocheDeSello = unstable_cache\([\s\S]*?\["explorar-noche-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc) || !/const noConvieneDeSello = unstable_cache\([\s\S]*?\["explorar-noche-no-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc)
-    || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie\)/.test(cacheSrc) || !/export const VENTANA_SELLO_S = 600;/.test(codigo("src/lib/explorar/sello-noche.ts"))) F("7 · el universo de la noche no queda en caché diez minutos (en sus dos entradas)");
+    || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" \? noConvieneDeSello\(n, pie, plazo >= 30 \? 30 : 25\)/.test(cacheSrc) || !/export const VENTANA_SELLO_S = 600;/.test(codigo("src/lib/explorar/sello-noche.ts"))) F("7 · el universo de la noche no queda en caché diez minutos (en sus dos entradas)");
   // LA FORMA DE LA RESPUESTA (28-oct-2026, cazado en el QA: la noche esparcía el universo en la raíz y pisaba su tabla de
   // comunas; el navegador leía `universo` y el mapa decía «0 convienen»). Las dos ramas arman RespuestaUniverso y el
   // navegador lee eso; y lo compacto ida y vuelta por JSON da los mismos pines.

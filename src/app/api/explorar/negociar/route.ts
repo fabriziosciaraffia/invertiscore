@@ -6,7 +6,9 @@ import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { PLAZO_POR_DEFECTO, tasaElegidaDe } from "@/lib/deptos/estandar";
 import { PIES_EXPLORAR, PLAZOS_EXPLORAR } from "@/lib/explorar/explorar";
 import { nocheExplorar } from "@/lib/explorar/portal-cache";
-import { universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
+import { capaA25, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
+import { compactar } from "@/lib/explorar/portal";
+import { PIES_NOCHE } from "@/lib/explorar/explorar";
 import { compactarNegociados, PIES_NEGOCIAR } from "@/lib/explorar/capa-negociar";
 import { almacenDeConfig, esRecalculoEnEspera, TurnosRecalculo } from "@/lib/explorar/turnos-recalculo";
 
@@ -43,8 +45,12 @@ export async function GET(request: Request) {
       // El mismo tope y el mismo fusible que el universo calculado (turnos-recalculo.ts, 04-nov-2026).
       const admin = createServiceClient();
       const turnos = new TurnosRecalculo(almacenDeConfig(admin));
-      const { negociados } = await universoYCapaCalculados(admin, { modalidad: "ltr", pie, plazo, tasa, comunas }, new Date(), cuenta, { conCapa: true, turnos, quien: user.id });
-      return NextResponse.json({ pie, plazo, tasa, comunas, negociados: compactarNegociados(negociados), calculados: cuenta.calculados, ms: cuenta.ms }, { headers: { "Cache-Control": "private, max-age=300" } });
+      // A 25 AÑOS CON PIE 20 % O 30 % Y LA TASA DE HOY (18-dic-2026, opción «a»): los Ajustar de la noche a 25 años y solo su descuento; los
+      // que no llegan a Comprar vuelven en `noConviene`. Sin la función en la base (null), el cálculo de la comuna entera, como antes.
+      const a25 = plazo === 25 && tasa == null && (PIES_NOCHE as readonly number[]).includes(pie)
+        ? await capaA25(admin, { pie, comuna: comunas[0] }, new Date(), cuenta, { turnos, quien: user.id }) : null;
+      const { negociados, noConviene } = a25 ?? await universoYCapaCalculados(admin, { modalidad: "ltr", pie, plazo, tasa, comunas }, new Date(), cuenta, { conCapa: true, turnos, quien: user.id });
+      return NextResponse.json({ pie, plazo, tasa, comunas, negociados: compactarNegociados(negociados), noConviene: compactar(noConviene), calculados: cuenta.calculados, ms: cuenta.ms }, { headers: { "Cache-Control": "private, max-age=300" } });
     } catch (e) {
       if (esRecalculoEnEspera(e)) return NextResponse.json({ error: e.motivo }, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "3" } });
       captureApiError(e, { ruta: "GET /api/explorar/negociar", operacion: "capa-calculada", userId: user.id, extra: { pie, plazo, tasa, comunas } });

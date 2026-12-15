@@ -102,6 +102,96 @@ export async function todosDeLaNoche(admin: SupabaseClient, pie: number, ahora: 
   return out;
 }
 
+// ── EL MAPA A 25 AÑOS DESDE LA NOCHE (18-dic-2026, decisión de Fabrizio, opción «a» del recálculo) ──────────────────────────
+// La noche ya evalúa cada aviso a 25 años (veredicto, puntaje y flujo con pie 20 y 30 %). Antes, abrir el mapa a 25 años recalculaba
+// cada aviso de las 25 comunas con el motor (Santiago, 11 a 14 s en Vercel). Ahora el veredicto sale de esas columnas en UN pedido
+// (RPC explorar_mapa_25), y el motor solo calcula el «Conviene desde UF X» de los Ajustar, que la noche guarda solo a 30 años. Mientras la
+// función no exista en la base (la aplica Claude), todo sigue como antes: `nocheA25` devuelve null y el llamador usa el camino de siempre.
+
+/** Una fila de explorar_mapa_25: [0 id, 1 comuna, 2 lat, 3 lng, 4 m2, 5 dormitorios, 6 baños, 7 precio, 8 clase (0 Comprar, 1 Ajustar,
+ *  2 No conviene), 9 puntaje, 10 flujo, 11 arriendo (nulos en la clase 2), 12 alta, 13-15 tramos, 16 lo guardado para la combinación
+ *  y 17 evaluado_at (solo en la clase 1)]. */
+type Fila25 = [string, string, number, number, number, number, number | null, number, number, number | null, number | null, number | null, number | null, number | null, number | null, number | null, unknown, string | null];
+
+/** Un Ajustar a 25 años: su pin y lo guardado para la combinación (con el descuento, si ya se calculó). */
+export interface Ajustar25 { pin: PinMapa; combo: unknown; evaluadoAt: string | null }
+export interface Noche25 { pines: PinMapa[]; ajustar: Ajustar25[]; noConviene: PinMapa[] }
+
+/** La función no existe todavía en la base (PostgREST: PGRST202). */
+const sinFuncion = (e: { code?: string; message?: string } | null): boolean => !!e && (e.code === "PGRST202" || /Could not find the function/i.test(e.message ?? ""));
+
+/** LAS TRES CLASES A 25 AÑOS, de las columnas de la noche, en un pedido. null si la base todavía no tiene explorar_mapa_25. */
+export async function nocheA25(admin: SupabaseClient, pie: number, comunas: readonly string[] = COMUNAS_DISPONIBLES as readonly string[], ahora: Date = new Date()): Promise<Noche25 | null> {
+  const p = pie >= 30 ? 30 : 20;
+  const { data, error } = await admin.rpc("explorar_mapa_25", { comunas: comunas.map(comunaDeAviso), desde: await desdeVentana(admin, ahora), pie: p, clave: claveComboPortal("ltr", p, 25) });
+  if (sinFuncion(error)) return null;
+  if (error) throw new Error(`explorar_mapa_25: ${error.message}`);
+  const out: Noche25 = { pines: [], ajustar: [], noConviene: [] };
+  for (const f of (Array.isArray(data) ? data : []) as Fila25[]) {
+    const clase = claseDeCodigo(f[8]);
+    const pin = pinDeFila({ id: f[0], comuna: f[1], lat: f[2], lng: f[3], m2: f[4], dormitorios: f[5], banos: f[6], precio: f[7], score: f[9], flujo: f[10], arriendo: f[11], condicion: "usado", alta: f[12], tramos: [f[13], f[14], f[15]] });
+    if (clase === "comprar") out.pines.push(pin);
+    else if (clase === "ajustar") out.ajustar.push({ pin, combo: f[16], evaluadoAt: f[17] });
+    else out.noConviene.push(pinNoConviene(pin));
+  }
+  return out;
+}
+
+/** LA CAPA DE UNA COMUNA A 25 AÑOS: el «Conviene desde UF X» de sus Ajustar de la noche. Lo guardado en `combos` (24 horas, con su
+ *  descuento) se usa; lo que falta se calcula con la regla de la noche (negociarCandidato, mismo tope) y se guarda, dentro de un turno de
+ *  los dos del sitio, como todo recálculo. El Ajustar que no llega a Comprar dentro del tope va a No conviene. null si la base todavía no
+ *  tiene explorar_mapa_25 (el llamador usa el cálculo de siempre). */
+export async function capaA25(
+  admin: SupabaseClient, q: { pie: number; comuna: string }, ahora: Date = new Date(), cuenta?: { calculados: number; ms: number }, deps: DepsPortal = {},
+): Promise<{ negociados: PinNegociado[]; noConviene: PinMapa[] } | null> {
+  const t0 = Date.now();
+  const turnos = deps.turnos;
+  const tU = Date.now();
+  const noche = await nocheA25(admin, q.pie, [q.comuna], ahora);
+  turnos?.notar(Date.now() - tU, null);
+  if (!noche) return null;
+  const p = q.pie >= 30 ? 30 : 20;
+  const clave = claveComboPortal("ltr", p, 25);
+  const listo = (a: Ajustar25) => comboVigente(a.combo, a.evaluadoAt, ahora) && (a.combo as ComboPortal).n !== undefined;
+  const porCalcular = noche.ajustar.filter((a) => !listo(a));
+  let turno: Turno | null = null;
+  if (porCalcular.length && turnos) {
+    const t = await turnos.pedir(deps.quien ?? "explorar");
+    if (t === "ocupado" || t === "pausado") throw new RecalculoEnEspera(t);
+    turno = t;
+  }
+  try {
+    const notar = turnos ? (ms: number, e: unknown) => turnos.notar(ms, e) : undefined;
+    const [cfg, pesadas] = porCalcular.length
+      ? await Promise.all([deps.cfg ?? leerConfigGuia(admin), filasParaSonda(admin, porCalcular.map((a) => a.pin.avisoId), notar)])
+      : [null, new Map<string, FilaRpc>()];
+    const negociarLtr = deps.negociarLtr ?? negociarCandidato;
+    const nuevos: Array<{ avisoId: string; combo: ComboPortal }> = [];
+    const negociados: PinNegociado[] = [];
+    const noConviene: PinMapa[] = [];
+    let hechos = 0;
+    for (const a of noche.ajustar) {
+      let n: Negociacion | null;
+      if (listo(a)) n = (a.combo as ComboPortal).n ?? null;
+      else {
+        if (++hechos % CEDER_CADA === 0) await ceder();
+        const pesada = pesadas.get(a.pin.avisoId);
+        const r = cfg && pesada ? negociarLtr(candidatoDeFila(pesada), p, cfg, ahora, TOPE_NEGOCIAR_PCT, { plazo: 25, tasa: null, alPublicado: "AJUSTA SUPUESTOS" }) : null;
+        n = r ? { d: r.d, p: r.p, s: r.s, f: r.f } : null;
+        // Sin la fila pesada o sin la configuración no se guarda nada: se calcula la próxima vez.
+        if (cfg && pesada) nuevos.push({ avisoId: a.pin.avisoId, combo: { v: "AJUSTA SUPUESTOS", s: a.pin.score, f: a.pin.flujo, n, at: ahora.toISOString() } });
+      }
+      if (n) negociados.push({ ...a.pin, veredicto: VEREDICTO_DE_CLASE.ajustar, neg: n });
+      else noConviene.push(pinNoConviene(a.pin));
+    }
+    if (nuevos.length) await guardarCombos(admin, clave, nuevos, { notar, seguir: turnos ? () => !turnos.abierto() : undefined });
+    if (cuenta) { cuenta.calculados += nuevos.length; cuenta.ms += Date.now() - t0; }
+    return { negociados, noConviene };
+  } finally {
+    if (turno && turnos) await turnos.soltar(turno);
+  }
+}
+
 // ── LOS QUE CONVIENEN SI NEGOCIAS (02-nov-2026, capa-negociar.ts) ──────────
 /** Todo Gran Santiago, los que dan Ajustar con ese pie (a 30 años) y llegan a Comprar con un descuento que la noche guardó
  *  (RPC explorar_negociar, hasta el tope de la noche). El tope elegido se aplica en el navegador. Un pedido. */

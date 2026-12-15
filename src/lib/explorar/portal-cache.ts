@@ -15,7 +15,7 @@
 import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/service";
 import { claveUniverso, compactar, type TasaDelMotor, type UniversoCompacto } from "./portal";
-import { negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche, type RespuestaUniverso } from "./portal-servidor";
+import { negociablesDeLaNoche, nocheA25, todosDeLaNoche, universoDeLaNoche, type RespuestaUniverso } from "./portal-servidor";
 import { capaDeLaNoche, compactarNegociados, sinCifrasNegociados, type NegociadosCompactos } from "./capa-negociar";
 import { sinCifras as universoSinCifras } from "./abierto";
 import { selloDeHora, selloDeToken, tokenDeSello, VIDA_SELLO_S } from "./sello-noche";
@@ -38,6 +38,10 @@ const nocheDeSello = unstable_cache(
       const t = await todosDeLaNoche(admin, pie);
       return { n, universo: compactar(t.pines), negociados: compactarNegociados(t.negociados) };
     }
+    // A 25 AÑOS (18-dic-2026, opción «a»): los Comprar de las columnas de la noche a 25 años (explorar_mapa_25); los Ajustar llegan por
+    // comuna con su «Conviene desde UF X» (capaA25) y los No conviene en su propia entrada. Sin la función en la base, como antes.
+    const a25 = plazo === 25 ? await nocheA25(admin, pie) : null;
+    if (a25) return { n, universo: compactar(a25.pines), negociados: null };
     const leerCapa = () => negociablesDeLaNoche(admin, pie);
     const [u, neg] = await Promise.all([
       universoDeLaNoche(admin, pie, plazo),
@@ -52,8 +56,16 @@ const nocheDeSello = unstable_cache(
 
 /** LOS NO CONVIENE DE LA NOCHE, aparte (25-nov-2026): ~1,3 MB, bajo el tope de 2 MB de unstable_cache. Mismo sello y misma vida. */
 const noConvieneDeSello = unstable_cache(
-  async (n: number, pie: number): Promise<UniversoCompacto> => { void n; return compactar((await todosDeLaNoche(createServiceClient(), pie)).noConviene); },
-  ["explorar-noche-no-v1"],
+  async (n: number, pie: number, plazo: number = 30): Promise<UniversoCompacto> => {
+    void n;
+    const admin = createServiceClient();
+    if (plazo >= 30) return compactar((await todosDeLaNoche(admin, pie)).noConviene);
+    // A 25 años (18-dic-2026): los No conviene de la noche; los Ajustar que no llegan a Comprar los suma la capa de cada comuna. Sin la
+    // función en la base, vacío (la capa calculada de cada comuna trae todos sus No conviene, como antes).
+    const a25 = await nocheA25(admin, pie);
+    return compactar(a25 ? a25.noConviene : []);
+  },
+  ["explorar-noche-no-v2"],
   { revalidate: VIDA_SELLO_S * 2 },
 );
 /** Qué parte de la noche (26-nov-2026, entrega 2 › A, el pedido partido): `todo` la página (cuenta las tres clases para el primer
@@ -64,7 +76,7 @@ const UNIVERSO_VACIO: UniversoCompacto = { comunas: [], filas: [] };
 const nocheCompleta = async (n: number, pie: number, plazo: number, parte: ParteNoche = "todo"): Promise<NocheGuardada> => {
   const [g, no] = await Promise.all([
     parte !== "no" ? nocheDeSello(n, pie, plazo) : Promise.resolve(null),
-    parte !== "base" && plazo >= 30 ? noConvieneDeSello(n, pie).catch(() => null) : Promise.resolve(null),
+    parte !== "base" ? noConvieneDeSello(n, pie, plazo >= 30 ? 30 : 25).catch(() => null) : Promise.resolve(null),
   ]);
   return { n, universo: g?.universo ?? UNIVERSO_VACIO, negociados: g?.negociados ?? null, noConviene: no };
 };
