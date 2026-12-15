@@ -39,18 +39,22 @@ export interface FilaComparacion {
   nivel_viejo: number;
   /** Avisos que seguían en cola al escribir la fila (con nivel viejo o sin nivel todavía). */
   cola: number;
+  /** Avisos con nivel de OTRA versión (15-dic-2026, el margen): no entran a avisos, por_nivel, transiciones ni cambian; se cuentan acá.
+   *  Así el día del cambio de versión no se lee como inestabilidad. */
+  otra_version: number;
 }
 
 /** La fila del día contra el veredicto del mapa (pie 20 %), sobre los avisos de venta activos. */
 export function filaDelDia(filas: FilaDia[], version: string, ahora: Date, tasa?: number): FilaComparacion {
   const out: FilaComparacion = { fecha: ahora.toISOString().slice(0, 10), version, avisos: 0, cambian: 0, por_nivel: {}, transiciones: {},
-    transiciones_usados: {}, transiciones_nuevos: {}, nivel_viejo: 0, cola: 0 };
+    transiciones_usados: {}, transiciones_nuevos: {}, nivel_viejo: 0, cola: 0, otra_version: 0 };
   const sumar = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1; };
   for (const f of filas) {
     const pendiente = enCola(f, version, tasa);
     if (pendiente) out.cola++;
     if (!f.nivel_activo) continue;
     if (pendiente) out.nivel_viejo++;
+    if (f.activo_version !== version) { out.otra_version++; continue; }
     out.avisos++;
     const t = `${DEL_MAPA(f.veredicto_20)} → ${f.nivel_activo}`;
     sumar(out.transiciones, t);
@@ -61,9 +65,48 @@ export function filaDelDia(filas: FilaDia[], version: string, ahora: Date, tasa?
   return out;
 }
 
-/** El cierre de una corrida: con cola, «parcial» (o «fallo» si no avanzó nada), y cuántos quedaron en `error`. */
-export function cierreDeCorrida(exitosos: number, fallidos: number, cola: number): { conteo: { procesados: number; exitosos: number; fallidos: number }; error?: string } {
+/** La última corrida del día en UTC (14-dic-2026, decisión de Fabrizio): la de las 12:55; desde el 15-dic-2026 (el margen en el arriendo,
+ *  decisión de Fabrizio), la de las 13:55: con el margen cada aviso tarda ~30 % más y 12 corridas no alcanzan a recalcular los ~21.000
+ *  cuando cambia la versión o la tasa. El tier ACTIVO-AVISOS la ata al último minuto y la última hora de vercel.json. */
+export const ULTIMA_CORRIDA_UTC = { h: 13, min: 55 } as const;
+
+/** Si la corrida que partió en `inicio` es la última del día: la de las 13:55 UTC (Vercel la larga con segundos de atraso, nunca
+ *  antes) o cualquiera que se corra a mano más tarde. */
+export function esUltimaDelDia(inicio: Date): boolean {
+  return inicio.getUTCHours() * 60 + inicio.getUTCMinutes() >= ULTIMA_CORRIDA_UTC.h * 60 + ULTIMA_CORRIDA_UTC.min;
+}
+
+/** Lo que pide a una persona la última corrida que deja cola: el nivel de la noche no se guardó (cron-resultado › accionDe). */
+export const ACCION_COLA_DEL_DIA = "cola-del-dia";
+
+/**
+ * El cierre de una corrida (14-dic-2026, decisión de Fabrizio: una corrida que para por su límite con cola pendiente NO es una
+ * falla). Falla es:
+ *  · un error de la corrida (avisos que no se pudieron escribir, la lectura que revienta);
+ *  · una corrida que no avanzó nada y dejó cola (algo la trabó: nunca pasa por el límite);
+ *  · que la ÚLTIMA corrida del día termine con cola: suma un fallido, dice cuántos quedaron y declara la acción, que avisa en el
+ *    acto (cron-alertas.ts, regla 2) aunque el cron sea de varias corridas al día.
+ * Una corrida de antes de la última que deja cola cierra «ok» y dice en `nota` cuántos quedaron para la siguiente.
+ */
+export function cierreDeCorrida(exitosos: number, fallidos: number, cola: number, ultima: boolean): {
+  conteo: { procesados: number; exitosos: number; fallidos: number }; error?: string; nota?: string; accion?: { codigo: string; texto: string };
+} {
   const conteo = { procesados: exitosos + fallidos, exitosos, fallidos };
   if (cola <= 0) return { conteo };
-  return { conteo: { procesados: conteo.procesados + 1, exitosos, fallidos: fallidos + 1 }, error: `quedaron ${cola} avisos en cola` };
+  const sinAvance = exitosos === 0 && fallidos === 0;
+  if (!ultima && !sinAvance) return { conteo, nota: `quedaron ${cola} avisos en cola para la siguiente corrida` };
+  const marcado = { procesados: conteo.procesados + 1, exitosos, fallidos: fallidos + 1 };
+  if (!ultima) return { conteo: marcado, error: `no avanzó y quedaron ${cola} avisos en cola` };
+  return {
+    conteo: marcado,
+    error: `la última corrida del día terminó con ${cola} avisos en cola`,
+    accion: { codigo: ACCION_COLA_DEL_DIA, texto: `La última corrida del día terminó con ${cola} avisos en cola: el nivel de la noche no se guardó hoy.` },
+  };
+}
+
+/** El registro de una corrida (14-dic-2026): una fila por corrida en activo_corridas, para que la hora de fin y los fallidos de
+ *  cada una no se pierdan cuando la siguiente sobrescribe el resultado del día. `fallidos` son los reales, sin la marca del cierre. */
+export interface FilaCorrida {
+  inicio: string; fin: string; avisos: number; fallidos: number; sin_calculo: number; pendientes: number; cola: number | null;
+  ultima: boolean; resultado: "ok" | "parcial" | "fallo"; motivo: string | null; termino: "cola-vacia" | "presupuesto" | "nada-que-hacer" | "error";
 }

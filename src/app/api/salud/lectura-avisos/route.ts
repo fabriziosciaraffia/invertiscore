@@ -13,6 +13,9 @@ import { saludDeLectura } from "@/lib/avisos/alertas-lectura";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const dynamic = "force-dynamic";
+// Sin la caché de datos de Next (15-dic-2026): con `force-dynamic` y solo GET, Next 14.2 guardaba para siempre la consulta
+// de la última lectura, y la salud habría respondido siempre lo del primer pedido.
+export const fetchCache = "force-no-store";
 export const maxDuration = 10;
 
 export async function GET() {

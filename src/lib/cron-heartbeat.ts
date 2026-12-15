@@ -120,8 +120,9 @@ export const CRONS_VIGILADOS: CronVigilado[] = [
   // Los códigos de depto (el identificador, 11-dic-2026): 04:50 y 08:50 UTC, después de cada pasada de evaluar-avisos. `desde` es la
   // primera noche tras el merge: si el merge llega después, se corre esta fecha a la del deploy (si no, la vigilancia lo da por atrasado).
   { nombre: "codigos-deptos", label: "Códigos de depto (F-48213)", intervaloHoras: 24, desde: "2026-12-12T04:50:00Z" },
-  // La regla del activo en paralelo (02-dic-2026): cada día a las 10:10 UTC (desde el 13-dic-2026, después de update-market, para usar la
-  // tasa y la UF del día; antes a las 05:10). Cálculo sin mostrar. Una noche de 29 horas entre corridas al cambiar el horario no lo atrasa.
+  // La regla del activo en paralelo (02-dic-2026): cada día de 10:10 a 13:55 UTC, cada 15 minutos (desde el 13-dic-2026 después de
+  // update-market, con la tasa y la UF del día; antes a las 05:10; doce corridas desde el 14-dic-2026, dieciséis desde el 15-dic-2026).
+  // Cálculo sin mostrar.
   { nombre: "activo-avisos", label: "Regla del activo en paralelo (g de empate)", intervaloHoras: 24, desde: "2026-12-03T05:10:00Z" },
   { nombre: "sentry-metrics", label: "Métricas de Sentry", intervaloHoras: 24,
     frescura: { que: "errores de Sentry", maxHoras: 48, leer: ultimo("metrics_daily", "medido_at", (q) => q.eq("fuente", "sentry")) } },

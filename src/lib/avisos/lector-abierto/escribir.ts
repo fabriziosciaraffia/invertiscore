@@ -17,7 +17,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { Control, permitida, type PaginaListado } from "./pagina";
 import { bajasDeLaPasada, operacionDeRuta, planDeLaNoche, rutasDe, type CambioPrecio, type EstadoAviso, type FilaBase, type FilaHistorial, type Operacion } from "./plan";
-import { apagado, BAJAS_ENCENDIDAS, fusibleVigente, inicioDeLaNoche, nocheDe, PAUSA_ENTRE_PAGINAS_MS, rutasPorLeer, yaEmpezo } from "./noche";
+import { apagado, BAJAS_ENCENDIDAS, estadoIncoherente, fusibleVigente, inicioDeLaNoche, nocheDe, PAUSA_ENTRE_PAGINAS_MS, rutasPorLeer, yaEmpezo } from "./noche";
 
 /** Cuántos números se buscan por llamada (PostgREST corta cada respuesta en 1.000 filas). */
 export const NUMEROS_POR_BUSQUEDA = 250;
@@ -44,6 +44,8 @@ export interface DepsCorrida {
   ponerFusible: (motivo: string) => Promise<void>;
   rutasDeLaNoche: (noche: number) => string[];
   rutasLeidasDesde: (desde: Date) => Promise<Set<string>>;
+  /** Cuántas rutas dicen haber leído las corridas desde `desde` (su bitácora, sin las en seco): la guarda del estado. */
+  rutasEnBitacoraDesde: (desde: Date) => Promise<number>;
   robots: () => Promise<string[]>;
   leer: (ruta: string) => Promise<PaginaListado>;
   esperar: (ms: number) => Promise<void>;
@@ -54,11 +56,13 @@ export interface DepsCorrida {
   vistosDeRutas: (rutas: string[]) => Promise<Map<string, EstadoAviso & { visto_at: string }>>;
   escribir: (w: EscrituraCorrida) => Promise<Record<string, number>>;
   alertarControl: (detalle: string, status: number | null) => Promise<void>;
+  /** Avisa que la corrida se detuvo porque su estado no cuadra (la guarda del estado; sin fusible: no es la fuente). */
+  alertarEstado: (detalle: string) => Promise<void>;
   marcarGrupo: (noche: number, ahora: Date) => Promise<void>;
 }
 
 export interface ResumenCorrida {
-  estado: "antes-del-inicio" | "apagado" | "fusible" | "noche-completa" | "control" | "ok";
+  estado: "antes-del-inicio" | "apagado" | "fusible" | "noche-completa" | "incoherente" | "control" | "ok";
   noche: number | null;
   rutas: number;
   paginas: number;
@@ -88,7 +92,14 @@ export async function correrLector(d: DepsCorrida): Promise<ResumenCorrida> {
   const noche = nocheDe(ahora);
   const deLaNoche = d.rutasDeLaNoche(noche);
   const leidas = await d.rutasLeidasDesde(inicioDeLaNoche(ahora));
+  // La guarda del estado (15-dic-2026): si lo que se ve está viejo, no se pide nada al portal.
+  const incoherente = estadoIncoherente(leidas.size, await d.rutasEnBitacoraDesde(inicioDeLaNoche(ahora)));
+  if (incoherente) {
+    await d.alertarEstado(incoherente);
+    return vacio("incoherente", noche, { control: incoherente });
+  }
   const pendientes = rutasPorLeer(deLaNoche, leidas);
+  // Sin rutas nuevas que leer, la corrida termina sin pedir nada al portal (ni el robots).
   if (!pendientes.length) return vacio("noche-completa", noche, { nocheCompleta: true });
 
   const r = vacio("ok", noche);
