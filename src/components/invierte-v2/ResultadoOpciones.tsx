@@ -14,7 +14,6 @@ import type { CifrasDepto } from "@/lib/invierte-v2/cifras";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { botonOcupado } from "@/lib/carga-global";
-import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import { CargandoDetalles } from "./CargandoDetalles";
 import { FotosDepto } from "./FotosDepto";
 import { VentanaDocumento } from "./VentanaDocumento";

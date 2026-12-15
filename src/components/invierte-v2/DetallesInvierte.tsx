@@ -12,7 +12,6 @@ import { DETALLES_COPY, type ModoDetalles } from "@/lib/invierte-v2/detalles-mod
 import { urlWhatsapp, type LineaDepto } from "@/lib/invierte-v2/base";
 import { IconoWhatsapp } from "./IconoWhatsapp";
 import { DetallesCabezaCliente } from "./DetallesCabezaCliente";
-import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import type { Veredicto } from "@/lib/types";
 import { SumarDepto } from "./SumarDepto";
 import "@/components/invierte/invierte.css";

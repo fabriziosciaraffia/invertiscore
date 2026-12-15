@@ -9,7 +9,6 @@
 // dibujan todavía. Sin "use client": la usan la página y /dev/invierte-v2/depto.
 // ─────────────────────────────────────────────────────────────────────────────
 import Link from "next/link";
-import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import type { Veredicto } from "@/lib/types";
 import { fmtUF } from "@/lib/invierte-v2/opciones";
 import { lineaDepto, urlWhatsapp } from "@/lib/invierte-v2/base";

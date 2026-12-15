@@ -10,7 +10,6 @@
 // Todo en `span`: la tarjeta de «Tus deptos» va dentro de un botón (solo admite contenido en línea).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import type { Veredicto } from "@/lib/types";
 import { pctUno } from "@/lib/explorar/explorar";
 import { ALTERNATIVAS_COPY as A } from "@/lib/invierte-v2/alternativas";

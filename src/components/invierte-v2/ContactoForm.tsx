@@ -8,7 +8,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import { botonOcupado } from "@/lib/carga-global";
 import type { Veredicto } from "@/lib/types";
 import { INVIERTE_COPY, PIES, URGENCIAS, pieDelDepto, textoError, type OrigenInvierte, type PieInvierte, type UrgenciaInvierte } from "@/lib/invierte/invierte";

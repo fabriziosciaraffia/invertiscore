@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/service";
-import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import type { Veredicto } from "@/lib/types";
 import { URL_BASE, URL_PARTIMOS, URL_PERFIL, urlContacto } from "@/lib/invierte-v2/destino";
 import { fmtUF } from "@/lib/invierte-v2/opciones";
