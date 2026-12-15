@@ -112,7 +112,9 @@ const VEINTICINCO_PERMITIDO: Record<string, { patron: RegExp; razon: string }> =
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 10): universoDeLaNoche (servidor) a 30 años sale de explorar_mapa_todos;
   // la rama de explorar_mapa quedó SOLO para el plazo de 25 años elegido (pie 20/30 a 25), así que ese 25 es la opción elegida, no
   // un supuesto por defecto. La guarda que manda los 30 años a la otra rama la exige §4 aparte.
-  "src/lib/explorar/portal-servidor.ts": { patron: /await admin\.rpc\("explorar_mapa", \{ comunas: [^\n]*pie: pie >= 30 \? 30 : 20, plazo: 25 \}\);/, razon: "la rama de los 25 años elegidos de universoDeLaNoche (a 30 años va explorar_mapa_todos)" },
+  // ⚠ ACTA 18-dic-2026 (opción «a» del recálculo): capaA25 calcula el «Conviene desde» de los Ajustar de la noche a 25 años; el 25 es el
+  // plazo elegido, no un supuesto. Que esa línea viva en capaA25 lo comprueba §4 más abajo.
+  "src/lib/explorar/portal-servidor.ts": { patron: /await admin\.rpc\("explorar_mapa", \{ comunas: [^\n]*pie: pie >= 30 \? 30 : 20, plazo: 25 \}\);|negociarLtr\(candidatoDeFila\(pesada\), p, cfg, ahora, TOPE_NEGOCIAR_PCT, \{ plazo: 25, tasa: null, alPublicado: "AJUSTA SUPUESTOS" \}\)/, razon: "la rama de los 25 años elegidos de universoDeLaNoche (a 30 años va explorar_mapa_todos) y capaA25" },
 };
 const VEINTICINCO = /25 años|plazo de 25|plazoAnios: 25|plazo_anios: 25|plazoCredito: "25"|\|\| 25\b|\?\? 25\b|plazo: 25\b|plazo = 25\b|"25"/;
 
@@ -180,6 +182,8 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
     if (malas.length) F(`4 · ${f} dice 25 como supuesto: «${malas[0].trim().slice(0, 110)}»`);
   }
   for (const [f, ok] of Object.entries(VEINTICINCO_PERMITIDO)) if (!ok.patron.test(codigo(f))) F(`4 · la excepción de ${f} ya no existe (sácala de la lista: ${ok.razon})`);
+  { const ps = codigo("src/lib/explorar/portal-servidor.ts"); const i = ps.indexOf("async function capaA25("), j = ps.indexOf("{ plazo: 25, tasa: null, alPublicado"), k = i < 0 ? -1 : ps.indexOf("\nasync function ", i + 10) === -1 ? ps.indexOf("\nexport ", i + 10) : Math.min(...[ps.indexOf("\nasync function ", i + 10), ps.indexOf("\nexport ", i + 10)].filter((x) => x > 0));
+    if (i < 0 || j < i || (k > 0 && j > k)) F("4 · el negociar con 25 años de portal-servidor.ts ya no vive en capaA25"); }
   // La excepción de portal-servidor.ts solo vale si el plazo por defecto (30) NO llega a esa rama.
   if (!/if \(plazo >= 30\) return \(await todosDeLaNoche\(admin, pie, ahora\)\)\.pines;\s*const \{ data, error \} = await admin\.rpc\("explorar_mapa",/.test(codigo("src/lib/explorar/portal-servidor.ts"))) F("4 · el plazo por defecto (30 años) llega a la rama de explorar_mapa con 25");
   if (/25 años/.test(JSON.stringify([po.COMO_SE_CALCULA.estandar, ...po.COMO_SE_CALCULA.perfil(4.07)]) + po.PORTAL_COPY.tasaFija(4.07))) F("4 · «¿Cómo se calcula?» dice 25 años");
