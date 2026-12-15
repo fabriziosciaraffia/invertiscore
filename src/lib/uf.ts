@@ -27,8 +27,9 @@ function conTiempoMax<T>(p: Promise<T>, ms: number): Promise<T | null> {
 /** La UF del día que guarda el cron del Banco Central (`update-market`). Solo en el servidor. */
 async function ufDeLaBase(): Promise<number | null> {
   if (typeof window !== "undefined") return null;
-  const { createServiceClient } = await import("./supabase/service");
-  const { data } = await createServiceClient().from("config").select("value").eq("key", "uf_value").maybeSingle();
+  // Sin la caché de datos de Next (15-dic-2026): en /api/uf (force-dynamic) la respuesta quedaría guardada para siempre.
+  const { createServiceClientSinCache } = await import("./supabase/service");
+  const { data } = await createServiceClientSinCache().from("config").select("value").eq("key", "uf_value").maybeSingle();
   return parseNumeroBCCH(data?.value);
 }
 

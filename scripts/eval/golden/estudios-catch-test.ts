@@ -12,12 +12,18 @@
 // recibía 0 candidatos y es_estudio no existía) y VERDE después (40 candidatos, todos estudios). 7/7 mutaciones en ROJO:
 // E1 el 0 deja de ser estudio · E2 «1D más estudio» cuenta · E3 el mapa descarta el 0 · E4 la fila lo vuelve NULL · E5 el
 // listado lo pierde · E6 el evaluador lo trata como 2D · E7 TypeScript y SQL dejan de coincidir.
+// ACTA (15-dic-2026, decisión de Fabrizio). La consulta en vivo usaba 7 días fijos, copiados del semanal de octubre. El semanal
+// busca candidatos en VENTANA_CANDIDATOS_DIAS (10 días desde el 14-dic, por el lector semanal) y con los 7 el tier se ponía
+// rojo con el producto sano: el 15-dic, Santiago leído el 08-dic quedaba fuera. Ahora lee la constante del semanal y además
+// exige que el semanal la use. Verificado en rojo: con VENTANA_CANDIDATOS_DIAS = 7, el tier sale rojo el 15-dic; y si el
+// semanal deja de usar la constante, también.
 // Solo:  node --env-file=.env.local --import tsx scripts/eval/golden/estudios-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { esEstudio } from "../../../src/lib/avisos/estudio";
+import { VENTANA_CANDIDATOS_DIAS } from "../../../src/lib/guia/semanal";
 import { parsePropertyFromResult } from "../../../src/lib/services/scraper/toctoc";
 import { propertyToRow } from "../../../src/lib/services/scraper/property-row";
 
@@ -71,7 +77,10 @@ export async function runEstudiosTier(): Promise<{ hard: number }> {
       if (error) { F(`4 · es_estudio no responde: ${error.message}`); break; }
       if (data !== esperado) F(`4 · el criterio en SQL dice ${data} y el de TypeScript ${esperado} para «${t}»`);
     }
-    const desde = new Date(Date.now() - 7 * 864e5).toISOString().replace("Z", "");
+    // La ventana del semanal, la misma constante que usa su consulta (acta del 15-dic-2026).
+    const desde = new Date(Date.now() - VENTANA_CANDIDATOS_DIAS * 864e5).toISOString().replace("Z", "");
+    const semanal = readFileSync(join(__dirname, "..", "..", "..", "src/lib/guia/semanal-servidor.ts"), "utf8");
+    if (!/const desde = new Date\(Date\.now\(\) - VENTANA_CANDIDATOS_DIAS \* 864e5\)/.test(semanal)) F("4 · el semanal no busca candidatos con VENTANA_CANDIDATOS_DIAS: el tier ya no mide la ventana del correo");
     const { data: filas, error } = await sb.rpc("semanal_candidatos", { comunas: ["Santiago"], dorms: [0], uf_min: 0, uf_max: 100000, desde, max_filas: 40 });
     if (error) F(`4 · semanal_candidatos no responde: ${error.message}`);
     else {

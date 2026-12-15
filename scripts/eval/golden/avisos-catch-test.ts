@@ -19,7 +19,7 @@
 // Verificado EN ROJO por mutación (acta al pie). Corre dentro del QUICK.
 // Solo:  node --import tsx scripts/eval/golden/avisos-catch-test.ts
 // ============================================================================
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parsearFechaEntrega } from "../../../src/lib/avisos/fecha-entrega";
 import { arriendoSegmentado } from "../../../src/lib/avisos/arriendo-segmentado";
@@ -208,10 +208,16 @@ export function runAvisosTier(): { hard: number } {
   if (!/\{ nombre: "evaluar-avisos", label: "[^"]+", intervaloHoras: 24[ ,}]/.test(leer("src/lib/cron-heartbeat.ts"))) F("6 · el cron no está vigilado en el heartbeat (diario)");
 
   // ── 7 · la frescura (01-oct-2026): el pase de usados es diario y lo que se da de baja sale ──
-  const b = vj.crons.find((x) => x.path === "/api/data/backfill-toctoc");
-  if (!b || b.schedule !== "0 3 * * *") F("7 · el pase completo de usados no corre cada día");
+  // ⚠ ACTA (13-dic-2026, decisión de Fabrizio) · el pase diario de usados y la obra nueva diaria quedan PAUSADOS: fuera de
+  // vercel.json, con su código y su entrada en CRONS_PAUSADOS (la misma que tenían en CRONS_VIGILADOS). Antes se exigía
+  // «0 3 * * *»; ahora se exige que estén pausados de verdad (no programados, no vigilados) y que vuelvan enteros.
+  for (const n of ["backfill-toctoc", "scrape-nuevos"]) {
+    if (vj.crons.some((x) => x.path === `/api/data/${n}`)) F(`7 · ${n} sigue programado en vercel.json (está pausado desde el 13-dic)`);
+    if (!existsSync(join(RAIZ, `src/app/api/data/${n}/route.ts`))) F(`7 · se borró el código de ${n}: la pausa lo conserva`);
+  }
   const hb = leer("src/lib/cron-heartbeat.ts");
-  if (!/\{ nombre: "backfill-toctoc", label: "[^"]+", intervaloHoras: 24,(?: cadenciaDesde: "[^"]+",)?\s*frescura: \{ que: "avisos usados", maxHoras: 48,/.test(hb)) F("7 · el pase diario no está vigilado como diario (24 h, frescura 48 h)");
+  const pausados = hb.slice(hb.indexOf("export const CRONS_PAUSADOS"));
+  if (!/\{ nombre: "backfill-toctoc", pausadoDesde: "2026-12-13", label: "[^"]+", intervaloHoras: 24,(?: cadenciaDesde: "[^"]+",)?\s*frescura: \{ que: "avisos usados", maxHoras: 48,/.test(pausados)) F("7 · el pase diario no quedó en CRONS_PAUSADOS con su entrada (24 h, frescura 48 h)");
   if (!/export const DIAS_ATRASO_PASE = 2;/.test(leer("src/lib/admin-backfill-toctoc.ts"))) F("7 · el panel da por atrasado el pase diario recién a los 8 días");
   const bf = sinComentarios(leer("src/app/api/data/backfill-toctoc/route.ts"));
   // cerrar_bajas va DESPUÉS de una desactivación hecha, dentro de su rama: nunca en un pase parcial.

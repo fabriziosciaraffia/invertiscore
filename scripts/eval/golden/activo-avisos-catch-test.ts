@@ -8,17 +8,27 @@
 //       en scraped_properties ni en scraped_properties_precios; sin el esquema, cierra sin trabajo;
 //   6 · LA COLA (03-dic-2026): la cola es la de los avisos de venta activos sin el cálculo al día, primero los reevaluados y después
 //       los que nunca lo tuvieron; el que no se puede calcular sale marcado sin nivel; 12 en paralelo y cuatro corridas por noche
-//       (vercel.json y CRONS_VARIAS_AL_DIA); la corrida que deja cola es parcial (o fallo) con cuántos quedaron; la fila del día cuenta
+//       (vercel.json y CRONS_VARIAS_AL_DIA; ocho desde el 13-dic-2026); la corrida que deja cola es parcial (o fallo) con cuántos quedaron; la fila del día cuenta
 //       el nivel viejo y la cola, y separa las transiciones de usados y de nuevos.
+//   7 · LO QUE FALTABA GUARDAR (13-dic-2026, regla de Comprar, tanda 1): las siete columnas nuevas (TIR del depto con g 3 y 5 %, la
+//       de la plata propia con pie 20 % a 30 años y la tasa y la UF del cálculo), también en el aviso sin nivel; la cola por tasa; el
+//       cap de cada celda en activo_caps_celda; el nivel de la noche solo en la corrida que deja la cola en cero; y el horario
+//       después de update-market. Verificado en rojo con 9 mutaciones (acta en docs/motor/regla-comprar-tanda-1-2.md).
+//   8 · LA CAPACIDAD, EL CIERRE Y EL REGISTRO (14-dic-2026, decisión de Fabrizio): doce corridas (10:10 a 12:55 UTC) sin chocar con
+//       update-market, evaluar-avisos ni el lector; la corrida con la cola vacía y el nivel de la noche guardado termina antes de leer
+//       los usados; la que para por su límite con cola cierra ok (no suma fallas); falla es el error, la corrida sin avance y la
+//       ÚLTIMA del día con cola, que declara la acción y avisa en el acto; una fila por corrida en activo_corridas con los fallidos
+//       reales. Acta y mutaciones en docs/motor/activo-avisos-capacidad.md.
 // Verificado en rojo con mutaciones (ver el acta en docs/sii/etapa-carga-regla-union.md).
 // Solo:  node --import tsx scripts/eval/golden/activo-avisos-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cierreDeCorrida, enCola, filaDelDia, ordenarCola, type FilaDia } from "../../../src/lib/activo/cola-activo";
-import { resultadoCron } from "../../../src/lib/cron-resultado";
-import { CRONS_VARIAS_AL_DIA } from "../../../src/lib/cron-alertas";
-import { COLUMNAS_ACTIVO, filaActivo, filaSinNivel, VERSION_ACTIVO, frenoGradual, gDeEmpate, nivelActivo, REBAJA_MAX_OBJETIVO, PASOS_REBAJA } from "../../../src/lib/activo/regla-activo";
+import { ACCION_COLA_DEL_DIA, cierreDeCorrida, enCola, esUltimaDelDia, filaDelDia, ordenarCola, ULTIMA_CORRIDA_UTC, type FilaDia } from "../../../src/lib/activo/cola-activo";
+import { accionDe, resultadoCron } from "../../../src/lib/cron-resultado";
+import { alCerrar, CRONS_VARIAS_AL_DIA, esperaResumen } from "../../../src/lib/cron-alertas";
+import { COLUMNAS_ACTIVO, filaActivo, filaSinNivel, VERSION_ACTIVO, frenoGradual, gDeEmpate, nivelActivo, REBAJA_MAX_OBJETIVO, PASOS_REBAJA, PIE_PLATA, PLAZO_PLATA } from "../../../src/lib/activo/regla-activo";
+import { capsMemo, filaCapCelda, type FilaUsado } from "../../../src/lib/activo/caps-celda";
 import { sinComentarios } from "./lectura-paginada-catch-test";
 
 const RAIZ = join(__dirname, "..", "..", "..");
@@ -55,14 +65,17 @@ export function runActivoAvisosTier(): { hard: number } {
   if (!/if \(nivel === "Ajustar"\) \{/.test(regla)) F("4 · la rebaja no se limita a los Ajustar");
 
   // 5 · la escritura del cron
-  const fila = filaActivo({ gEmpate: 1, tirSinDeudaG1: 4, valorMedioUF: 1, testigo: "precio", gPes: 1, gNormal: 3, nivel: "Comprar", rebajaPct: null, rebajaSobre15: null }, new Date());
+  const CFG = { uf: 41534.4, tasa: 4.138 };
+  const fila = filaActivo({ gEmpate: 1, tirSinDeudaG1: 4, valorMedioUF: 1, testigo: "precio", gPes: 1, gNormal: 3, nivel: "Comprar", rebajaPct: null, rebajaSobre15: null,
+    tirSinDeudaG3: 6, tirSinDeudaG5: 8 }, { g1: 9, g3: 14, g5: 18 }, CFG, new Date());
   const claves = Object.keys(fila).sort().join(","), esperadas = [...COLUMNAS_ACTIVO].sort().join(",");
   if (claves !== esperadas) F(`5 · la fila del cron escribe ${claves}, no las columnas propias`);
   const ruta = leer("src/app/api/cron/activo-avisos/route.ts");
   const escrituras = ruta.match(/\.(update|upsert|insert|delete)\(/g) ?? [];
-  if (escrituras.length !== 3) F(`5 · el cron tiene ${escrituras.length} escrituras, no 3 (el update de avisos_evaluados y el upsert de la comparación, con y sin las columnas nuevas)`);
+  // ⚠ ACTA 14-dic-2026: la quinta es el insert del registro de la corrida en activo_corridas (§8 vigila su tabla).
+  if (escrituras.length !== 5) F(`5 · el cron tiene ${escrituras.length} escrituras, no 5 (el update de avisos_evaluados, el upsert de la comparación con y sin las columnas nuevas, el de las celdas del cap y el registro de la corrida)`);
   if (!/sb\.from\("avisos_evaluados"\)\.update\(fila\)\.eq\("aviso_id", f\.aviso_id\)/.test(ruta)) F("5 · el cron no escribe avisos_evaluados por update de su fila");
-  if (!/const fila = r \? filaActivo\(r, ahora\) : filaSinNivel\(ahora\);/.test(ruta)) F("5 · la fila del update no sale de filaActivo (o de filaSinNivel sin cálculo)");
+  if (!/const fila = r \? filaActivo\(r, plata!, cfg, ahora\) : filaSinNivel\(cfg, ahora\);/.test(ruta)) F("5 · la fila del update no sale de filaActivo (o de filaSinNivel sin cálculo), con la tasa y la UF de la corrida");
   if (!/sb\.from\("activo_comparacion_diaria"\)\.upsert\(comparacion, \{ onConflict: "fecha" \}\)/.test(ruta)) F("5 · la comparación del día no queda en activo_comparacion_diaria");
   if (/from\("scraped_properties(_precios)?"\)/.test(ruta)) F("5 · el cron toca scraped_properties directamente");
   for (const p of ["src/lib/activo/caps-celda.ts", "src/lib/activo/fila-activo.ts", "src/lib/activo/regla-activo.ts", "src/lib/activo/cola-activo.ts"]) {
@@ -93,25 +106,124 @@ export function runActivoAvisosTier(): { hard: number } {
   if (JSON.stringify(dia.transiciones_nuevos) !== JSON.stringify({ "No conviene → Ajustar": 1 })) F(`6 · las transiciones de nuevos son ${JSON.stringify(dia.transiciones_nuevos)}`);
   if (JSON.stringify(dia.transiciones_usados) !== JSON.stringify({ "Comprar → Comprar": 1, "Ajustar → Ajustar": 1 })) F(`6 · las transiciones de usados son ${JSON.stringify(dia.transiciones_usados)}`);
   if (dia.cambian !== 1) F(`6 · la fila del día cuenta ${dia.cambian} que cambian, no 1`);
-  const conCola = cierreDeCorrida(2271, 0, 3476), sinAvance = cierreDeCorrida(0, 0, 10), vacia = cierreDeCorrida(500, 0, 0);
-  if (resultadoCron(conCola.conteo) !== "parcial" || !/quedaron 3476 avisos en cola/.test(conCola.error ?? "")) F(`6 · una corrida que deja 3.476 en cola cierra «${resultadoCron(conCola.conteo)}» (${conCola.error})`);
+  // ⚠ ACTA 14-dic-2026 (capacidad, cierre y registro): una corrida que para por su límite con cola ya no es parcial; la que es
+  // falla con cola es la última del día (y la que no avanzó). Los casos de la última están en el §8.
+  const conCola = cierreDeCorrida(2271, 0, 3476, false), sinAvance = cierreDeCorrida(0, 0, 10, false), vacia = cierreDeCorrida(500, 0, 0, true);
+  if (resultadoCron(conCola.conteo) !== "ok" || conCola.error || !/quedaron 3476 avisos en cola/.test(conCola.nota ?? "")) F(`6 · una corrida de media mañana que deja 3.476 en cola cierra «${resultadoCron(conCola.conteo)}» (${conCola.error ?? conCola.nota})`);
   if (resultadoCron(sinAvance.conteo) !== "fallo") F(`6 · una corrida sin avance y con cola cierra «${resultadoCron(sinAvance.conteo)}»`);
   if (resultadoCron(vacia.conteo) !== "ok" || vacia.error) F("6 · una corrida que vacía la cola no cierra ok");
-  const sinNivel = filaSinNivel(new Date());
+  const sinNivel = filaSinNivel(CFG, new Date());
   if (Object.keys(sinNivel).sort().join(",") !== [...COLUMNAS_ACTIVO].sort().join(",") || sinNivel.nivel_activo !== null || sinNivel.activo_version !== V)
     F("6 · el aviso sin cálculo no sale de la cola marcado sin nivel con la versión");
   // el cableado del cron
   const conc = Number(/const CONCURRENCIA = (\d+);/.exec(ruta)?.[1] ?? 0);
   if (!(conc >= 12)) F(`6 · el cron corre ${conc} avisos en paralelo, no 12 o más`);
-  if (!/pendientes = ordenarCola\(await leerDia\(sb\), VERSION_ACTIVO\)\.map\(\(f\) => f\.aviso_id\);/.test(ruta)) F("6 · la cola del cron no sale de ordenarCola sobre los avisos del día");
+  if (!/pendientes = ordenarCola\(await leerDia\(sb\), VERSION_ACTIVO, cfg\.tasa\)\.map\(\(f\) => f\.aviso_id\);/.test(ruta)) F("6 · la cola del cron no sale de ordenarCola sobre los avisos del día, con la tasa de hoy");
   const leerDiaCuerpo = /async function leerDia\([^]*?\n\}/.exec(ruta)?.[0] ?? "";
   if (!/\.eq\("scraped_properties\.type", "venta"\)\.eq\("scraped_properties\.is_active", true\)/.test(leerDiaCuerpo)) F("6 · la cola incluye avisos que no son de venta activos (nunca llegaría a cero)");
-  if (!/const cierre = cierreDeCorrida\(exitosos, fallidos, dry \? 0 : cola\);\s*return cerrarCron\(sb, "activo-avisos", cierre\.conteo,/.test(ruta)) F("6 · el cierre del cron no pasa por cierreDeCorrida con la cola");
-  if (!/comparacion = filaDelDia\(await leerDia\(sb\), VERSION_ACTIVO, new Date\(\)\);\s*cola = comparacion\.cola;/.test(ruta)) F("6 · la cola del cierre no es la que cuenta la fila del día");
+  // ⚠ ACTA 14-dic-2026: entre el cierre y cerrarCron va el registro de la corrida; el §8 lo vigila.
+  if (!/const cierre = cierreDeCorrida\(exitosos, fallidos, dry \? 0 : cola, ultima\);/.test(ruta) || !/return cerrarCron\(sb, "activo-avisos", cierre\.conteo,/.test(ruta))
+    F("6 · el cierre del cron no pasa por cierreDeCorrida con la cola y si es la última del día");
+  if (!/comparacion = filaDelDia\(await leerDia\(sb\), VERSION_ACTIVO, new Date\(\), cfg\.tasa\);\s*cola = comparacion\.cola;/.test(ruta)) F("6 · la cola del cierre no es la que cuenta la fila del día (con la tasa de hoy)");
   const vj = JSON.parse(readFileSync(join(RAIZ, "vercel.json"), "utf8")) as { crons: { path: string; schedule: string }[] };
   const sched = vj.crons.filter((c) => c.path === "/api/cron/activo-avisos").map((c) => c.schedule);
-  if (sched.join("|") !== "10,25,40,55 5 * * *") F(`6 · el cron corre ${sched.join(" | ")}, no cuatro veces por noche`);
+  const corridas = sched.length === 1 && /^([\d,]+) ([\d,]+) \* \* \*$/.exec(sched[0]);
+  const nCorridas = corridas ? corridas[1].split(",").length * corridas[2].split(",").length : 0;
+  // ⚠ ACTA 14-dic-2026: doce desde la primera mañana real (8 corridas calcularon 15.725 de 21.169).
+  if (nCorridas < 12) F(`6 · el cron corre ${sched.join(" | ")} (${nCorridas} corridas), no doce o más por mañana (la cola completa son ~21.000 avisos a ~1.950 por corrida)`);
   if (!CRONS_VARIAS_AL_DIA.has("activo-avisos")) F("6 · el cron no está entre los de varias corridas al día (una cola de la primera corrida avisaría como falla)");
+
+  // 7 · lo que faltaba guardar
+  for (const c of ["tir_sin_deuda_g3", "tir_sin_deuda_g5", "tir_pie20_g1", "tir_pie20_g3", "tir_pie20_g5", "activo_tasa", "activo_uf"])
+    if (!(COLUMNAS_ACTIVO as readonly string[]).includes(c)) F(`7 · ${c} no está entre las columnas que escribe el cron`);
+  if (fila.activo_tasa !== 4.14 || fila.activo_uf !== 41534.4) F(`7 · la fila guarda tasa ${fila.activo_tasa} y UF ${fila.activo_uf}, no las de la corrida (4,14 y 41.534,4)`);
+  if (fila.tir_sin_deuda_g3 !== 6 || fila.tir_sin_deuda_g5 !== 8 || fila.tir_pie20_g1 !== 9 || fila.tir_pie20_g3 !== 14 || fila.tir_pie20_g5 !== 18)
+    F("7 · la fila no lleva las TIR del depto (g 3 y 5 %) y de la plata propia (g 1, 3 y 5 %) que calculó");
+  if (sinNivel.activo_tasa !== 4.14 || sinNivel.activo_uf !== 41534.4 || sinNivel.tir_pie20_g1 !== null)
+    F("7 · el aviso sin cálculo no lleva la tasa y la UF de la corrida (la cola por tasa lo volvería a meter cada noche)");
+  const alDia = fd("f-tasa", 4, 5, V, "usado", "COMPRAR", "Comprar");
+  const tasas: [number | string | null | undefined, number | undefined, boolean, string][] = [
+    [4.14, 4.14, false, "con la tasa de hoy"], ["4.14", 4.138, false, "con la tasa de hoy guardada como texto"], [4.1, 4.14, true, "con otra tasa"],
+    [null, 4.14, true, "sin tasa guardada"], [4.1, undefined, false, "sin pedir la tasa (la cola de antes)"]];
+  for (const [guardada, hoy, esperado, txt] of tasas)
+    if (enCola({ ...alDia, activo_tasa: guardada }, V, hoy) !== esperado) F(`7 · un aviso al día ${txt} ${esperado ? "no entra" : "entra"} a la cola`);
+  const diaTasa = filaDelDia([{ ...alDia, activo_tasa: 4.1 }], V, new Date(t(7)), 4.14);
+  if (diaTasa.cola !== 1 || diaTasa.nivel_viejo !== 1) F("7 · la fila del día no cuenta como cola el nivel calculado con otra tasa");
+  if (PIE_PLATA !== 20 || PLAZO_PLATA !== 30) F(`7 · «De tu plata» sin perfil va con pie ${PIE_PLATA} y ${PLAZO_PLATA} años, no 20 % y 30`);
+  const tirPlata = /export function tirPlataPropia\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  if (!/corridaConPie\(x, x\.aviso\.precioUF, pie, plazo\)/.test(tirPlata) || !/tirConG\(c, x\.cfg\.uf, x\.asOf, g, baseUF, x\.aviso\.condicion\)/.test(tirPlata)
+    || !/g1: t\(0\.01\), g3: t\(0\.03\), g5: t\(0\.05\)/.test(tirPlata)) F("7 · la TIR de la plata propia no corre el motor con el pie y el plazo, sobre el valor del medio, con g 1, 3 y 5 %");
+  const conPie = /export function corridaConPie\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  if (!/respuestasDeAviso\(aviso, pie, x\.cfg\.tasa, x\.arriendoMensual, \{ plazo \}\)/.test(conPie)) F("7 · la corrida con pie no pasa el pie y el plazo al motor");
+  if (!/return corridaConPie\(x, precioUF, 100\);/.test(regla)) F("7 · la corrida sin deuda no es la corrida con pie 100 %");
+  if (!/const plata = r \? tirPlataPropia\(x!, r\.valorMedioUF\) : null;/.test(ruta)) F("7 · el cron no calcula la TIR de la plata propia sobre el valor del medio del nivel");
+  // las celdas del cap: el memo las recuerda con la cascada y el cron las guarda
+  const hoyMs = Date.UTC(2026, 11, 13);
+  const u = (lado: "venta" | "arriendo", n: number, d: number): FilaUsado[] => Array.from({ length: n }, (_, k) => ({ comuna: "Ñuñoa", precio: lado === "venta" ? 4000 + k : 15 + k * 0.01, moneda: "UF", superficie_m2: 50, dormitorios: d, scraped_at: new Date(hoyMs - k * 864e5).toISOString() }));
+  const memo = capsMemo(new Map([["Ñuñoa", { venta: u("venta", 60, 2), arriendo: u("arriendo", 60, 2) }]]), 41534);
+  memo("Ñuñoa", 2); memo("Ñuñoa", 2); memo("Vitacura", 1);
+  const celdas = memo.celdas();
+  if (celdas.length !== 2) F(`7 · el memo recuerda ${celdas.length} celdas, no las 2 calculadas`);
+  const filaCap = filaCapCelda(celdas.find((c) => c.comuna === "Vitacura") ?? { comuna: "Vitacura", dormitorios: 1, cap: null }, V, new Date());
+  if (Object.keys(filaCap).sort().join(",") !== "calculado_at,cap,comuna,dormitorios,n_arriendo,n_venta,nivel,ventana,version" || filaCap.nivel !== "sin" || filaCap.cap !== null)
+    F(`7 · la fila de activo_caps_celda es ${JSON.stringify(filaCap)}`);
+  if (!/const celdas = capDe\.celdas\(\)\.map\(\(c\) => filaCapCelda\(c, VERSION_ACTIVO, ahora\)\);/.test(ruta)
+    || !/if \(!dry && celdas\.length\) \{\s*const \{ error \} = await sb\.from\("activo_caps_celda"\)\.upsert\(celdas, \{ onConflict: "comuna,dormitorios" \}\);/.test(ruta))
+    F("7 · el cron no guarda en activo_caps_celda las celdas que usó (o las guarda en dry)");
+  // el nivel de la noche: solo con la cola en cero y nunca en dry
+  const nivelNoche = /let nivelNoche[^]*?\n {2}\}\n/.exec(ruta)?.[0] ?? "";
+  if (!/if \(!dry && comparacion && cola === 0\) \{/.test(nivelNoche) || !/sb\.rpc\("guardar_nivel_noche", \{ p_fecha: fecha \}\)/.test(nivelNoche)) F("7 · guardar_nivel_noche no se llama solo en la corrida que deja la cola en cero");
+  if ((ruta.match(/guardar_nivel_noche/g) ?? []).length !== 1) F("7 · guardar_nivel_noche se llama fuera de la condición de la cola en cero");
+  // el horario: después de update-market
+  const hora = (path: string) => { const c = vj.crons.find((x) => x.path === path); const m = c && /^(\S+) (\S+) /.exec(c.schedule); return m ? { min: Math.min(...m[1].split(",").map(Number)), h: Math.min(...m[2].split(",").map(Number)) } : null; };
+  const ha = hora("/api/cron/activo-avisos"), hm = hora("/api/data/update-market");
+  if (!ha || !hm || ha.h * 60 + ha.min <= hm.h * 60 + hm.min) F(`7 · activo-avisos corre ${JSON.stringify(ha)} y update-market ${JSON.stringify(hm)}: la regla tiene que correr después, con la tasa del día`);
+
+  // 8 · la capacidad, el cierre y el registro (14-dic-2026)
+  // el horario: la última corrida de vercel.json es ULTIMA_CORRIDA_UTC, y ninguna hora choca con evaluar-avisos ni con el lector
+  const horas = corridas ? corridas[2].split(",").map(Number) : [], minutos = corridas ? corridas[1].split(",").map(Number) : [];
+  if (Math.max(...horas) !== ULTIMA_CORRIDA_UTC.h || Math.max(...minutos) !== ULTIMA_CORRIDA_UTC.min)
+    F(`8 · la última corrida de vercel.json (${Math.max(...horas)}:${Math.max(...minutos)}) no es ULTIMA_CORRIDA_UTC (${ULTIMA_CORRIDA_UTC.h}:${ULTIMA_CORRIDA_UTC.min})`);
+  const horasDe = (path: string) => { const c = vj.crons.find((x) => x.path === path); return c ? (c.schedule.split(" ")[1] ?? "").split(",").flatMap((p) => { const r = /^(\d+)-(\d+)$/.exec(p); return r ? Array.from({ length: +r[2] - +r[1] + 1 }, (_, k) => +r[1] + k) : [Number(p)]; }) : []; };
+  for (const otro of ["/api/cron/evaluar-avisos", "/api/cron/lector-noche", "/api/data/update-market"]) {
+    const choque = horasDe(otro).filter((h) => horas.includes(h) && !(otro === "/api/data/update-market" && h === 10 && Math.min(...minutos) > 0));
+    if (!horasDe(otro).length || choque.length) F(`8 · activo-avisos corre a las ${horas.join(", ")} UTC y ${otro} a las ${horasDe(otro).join(", ")}: chocan en ${choque.join(", ") || "(no se encontró el cron)"}`);
+  }
+  // la última del día
+  const en = (h: number, m: number, s = 0) => new Date(Date.UTC(2026, 11, 15, h, m, s));
+  for (const [d, esperado] of [[en(12, 55, 24), true], [en(12, 54, 59), false], [en(11, 55, 24), false], [en(10, 10, 24), false], [en(15, 0), true]] as [Date, boolean][])
+    if (esUltimaDelDia(d) !== esperado) F(`8 · una corrida que parte a las ${d.toISOString().slice(11, 19)} ${esperado ? "no es" : "es"} la última del día`);
+  // el cierre: la última con cola es falla, declara la acción y avisa en el acto aunque el cron sea de varias corridas al día
+  const ultimaConCola = cierreDeCorrida(1928, 0, 5444, true), ultimaVacia = cierreDeCorrida(1200, 0, 0, true), conErrores = cierreDeCorrida(1900, 3, 200, false);
+  if (resultadoCron(ultimaConCola.conteo) === "ok" || !/5444 avisos en cola/.test(ultimaConCola.error ?? "") || ultimaConCola.accion?.codigo !== ACCION_COLA_DEL_DIA)
+    F(`8 · la última corrida con 5.444 en cola cierra «${resultadoCron(ultimaConCola.conteo)}» sin la acción que avisa`);
+  if (resultadoCron(ultimaVacia.conteo) !== "ok" || ultimaVacia.accion) F("8 · la última corrida que vacía la cola no cierra ok");
+  if (resultadoCron(conErrores.conteo) !== "parcial") F(`8 · una corrida con 3 avisos que no se pudieron escribir cierra «${resultadoCron(conErrores.conteo)}», no parcial`);
+  const base = { fallasSeguidas: 0, abiertaAt: null, ultimaBuena: null, causa: null, alertas: [] as string[] };
+  const media = alCerrar({ ...base, fallasSeguidas: 3 }, { ok: resultadoCron(conCola.conteo) === "ok", causa: null, accion: accionDe({ ...(conCola.accion ? { accion: conCola.accion } : {}) }) }, new Date(), esperaResumen("activo-avisos"));
+  if (media.estado.fallasSeguidas !== 0 || media.avisos.length) F(`8 · una corrida de media mañana con cola deja ${media.estado.fallasSeguidas} fallas seguidas y ${media.avisos.length} avisos`);
+  const fin = alCerrar(base, { ok: false, causa: ultimaConCola.error ?? null, accion: accionDe({ accion: ultimaConCola.accion }) }, new Date(), esperaResumen("activo-avisos"));
+  if (fin.estado.fallasSeguidas !== 1 || fin.avisos.length !== 1) F(`8 · la última corrida con cola deja ${fin.estado.fallasSeguidas} fallas y ${fin.avisos.length} avisos en el acto, no 1 y 1`);
+  if (!/const ultima = esUltimaDelDia\(inicio\);/.test(ruta) || !/const inicio = new Date\(t0\);/.test(ruta)) F("8 · el cron no decide si es la última del día por su hora de inicio");
+  if (!/\.\.\.\(cierre\.accion \? \{ accion: cierre\.accion \} : \{\}\)/.test(ruta)) F("8 · el cron no le pasa a cerrarCron la acción de la última corrida con cola");
+  // la salida inmediata: cola vacía y nivel de la noche guardado, antes de leer los usados
+  const salida = /if \(!dry && pendientes\.length === 0\) \{[^]*?\n {2}\}\n/.exec(ruta)?.[0] ?? "";
+  if (!/from\("activo_nivel_noche"\)[^;]*\.eq\("fecha", inicio\.toISOString\(\)\.slice\(0, 10\)\);\s*if \(!ya\.error && ya\.count && ya\.count > 0\) \{/.test(salida)
+    || !/return cerrarCron\(/.test(salida) || !/termino: "nada-que-hacer"/.test(salida))
+    F("8 · la corrida con la cola vacía no termina de inmediato cuando el nivel de la noche ya está guardado");
+  const iSalida = ruta.indexOf("if (!dry && pendientes.length === 0)"), iUsados = ruta.indexOf("usadosPorComuna(sb)");
+  if (iSalida < 0 || iUsados < 0 || iSalida > iUsados) F("8 · la salida con la cola vacía va después de leer los usados (no termina de inmediato)");
+  // el registro: una fila por corrida, con los fallidos reales, también en la salida inmediata y en la lectura que falla
+  const registros = (ruta.match(/await registrarCorrida\(sb, \{/g) ?? []).length;
+  if (registros < 3) F(`8 · el cron registra la corrida en ${registros} de sus tres salidas (cierre, cola vacía, lectura que falla)`);
+  const mRegistro = /if \(!dry\) await registrarCorrida\(sb, \{ inicio: inicio\.toISOString\(\), fin: new Date\(\)\.toISOString\(\), avisos: exitosos, fallidos, sin_calculo: sinCalculo,/.exec(ruta);
+  const iRegistro = mRegistro?.index ?? -1, iCierreCalc = ruta.indexOf("const cierre = cierreDeCorrida("), iCierre = ruta.lastIndexOf('return cerrarCron(sb, "activo-avisos", cierre.conteo,');
+  if (iRegistro < 0 || iRegistro < iCierreCalc || iRegistro > iCierre) F("8 · el cierre no registra la corrida entre el cierre y cerrarCron, con los avisos escritos y los fallidos reales");
+  if (!/await sb\.from\("activo_corridas"\)\.insert\(fila\)/.test(ruta)) F("8 · el registro no escribe en activo_corridas");
+  const sql = readFileSync(join(RAIZ, "supabase/migrations/20261214_activo_corridas.sql"), "utf8");
+  for (const c of ["inicio", "fin", "avisos", "fallidos", "sin_calculo", "pendientes", "cola", "ultima", "resultado", "motivo", "termino"])
+    if (!new RegExp(`\\n  ${c} `).test(sql.replace(/\r\n/g, "\n"))) F(`8 · activo_corridas no tiene la columna ${c} que escribe el cron`);
+  if (!/enable row level security/.test(sql) || !/revoke all on public\.activo_corridas from anon, authenticated/.test(sql)) F("8 · activo_corridas no queda solo para el service role");
 
   if (fallas.length) { console.log(`  ✗ ACTIVO-AVISOS · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
   else console.log("  ✓ VERDE — freno gradual, niveles, g de empate y rebaja ≤ 15 % como la regla; el cron escribe solo sus columnas y su comparación");

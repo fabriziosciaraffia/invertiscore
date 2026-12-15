@@ -320,7 +320,7 @@ export async function runPuertaBTier(): Promise<{ hard: number }> {
       const ahora = new Date("2026-10-16T18:00:00Z");
       if (cuandoSeVio("2026-10-16T06:12:00Z", ahora) !== "hoy a las 03:12" || cuandoSeVio("2026-10-15T23:40:00Z", ahora) !== "ayer a las 20:40")
         F(`4 · la hora en que se vio publicado no es la de Chile: ${cuandoSeVio("2026-10-16T06:12:00Z", ahora)}`);
-      if (queEnviarSemanal(0, { delDiaReciente: true }) !== "nada" || queEnviarSemanal(0) !== "vacio" || queEnviarSemanal(2, { delDiaReciente: true }) !== "seleccion") F("4 · el lunes después del correo del día no va solo si hay nuevos");
+      if (queEnviarSemanal(0, { delDiaReciente: true }) !== "nada" || queEnviarSemanal(0) !== "nada" || queEnviarSemanal(2, { delDiaReciente: true }) !== "seleccion") F("4 · el lunes después del correo del día no va solo si hay nuevos");
       const base = { variante: "tarjetas" as const, nombre: "Ana", busca: "2 dormitorios, Ñuñoa", piePct: 20, plazoAnios: 25, deptos: [{ comuna: "Ñuñoa", tipologia: "2D2B", m2: 58, precioUF: 3980, veredicto: "COMPRAR", score: 80, flujo: 20000, url: "x" }], saldo: 1, conRegalo: false, urlBoton: "b", urlTres: "t", urlBaja: "z" };
       // ⚠ ACTA (05-nov-2026, auditoría de promesas parte 3: «hoy» solo si fue hoy) · el asunto del correo del día es una función
       // de su día (del-dia.ts › diaRelativo del chequeo más antiguo); y el vacío ya no dice «Te aviso cuando aparezca uno»,

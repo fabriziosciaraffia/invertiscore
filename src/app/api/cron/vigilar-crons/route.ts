@@ -6,6 +6,8 @@ import { alVigilar, condicionBloqueo, condicionesDelCron, CRONS_AL_RESUMEN, espe
 import { guardarEstadoCron, leerEstadosCron } from "@/lib/cron-estado";
 import { guardarMetrica } from "@/lib/metrics-daily";
 import { almacenSupabase, vaciarColaVencida } from "@/lib/agentes-navegador";
+import { vigilarLectura } from "@/lib/avisos/alertas-lectura-servidor";
+import { createServiceClient } from "@/lib/supabase/service";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La vigilancia de los crons (29-sep-2026; reglas de las alertas desde el 15-oct-2026, cron-alertas.ts). Cada 6 horas
@@ -16,7 +18,9 @@ import { almacenSupabase, vaciarColaVencida } from "@/lib/agentes-navegador";
 //   · los crons de VARIAS corridas al día, en UN correo por día —el resumen de lo que quedó sin resolver al cierre—,
 //     armado por la primera vigilancia del día siguiente; y en ese mismo resumen los de CRONS_AL_RESUMEN (prosa-comunas,
 //     semanal), desde su primera corrida fallida;
-//   · la lectura de fichas, si pasa un día sin una lectura buena mientras hay bloqueos.
+//   · la lectura de fichas, si pasa un día sin una lectura buena mientras hay bloqueos;
+//   · la lectura de AVISOS (13-dic-2026, alertas-lectura.ts): una noche sin lectura (más de 30 horas), un aviso por día; un
+//     grupo de rutas con más de 8 días sin leer, un aviso por día; y uno propio 48 horas antes de que lo leído salga del mapa.
 // Sus propias fallas no esperan el resumen que arma ella: dos seguidas avisan al cerrar (cron-alertas.ts › esperaResumen).
 // Cada episodio avisa una vez: lo ya avisado queda en el estado del cron hasta que se resuelve. Lo resuelto solo queda
 // en el registro y en el panel.
@@ -77,6 +81,10 @@ export async function GET(request: Request) {
     const rFicha = alVigilar(eFicha, bloqueo ? [bloqueo] : [], false, false);
     if (rFicha.estado.alertas.join("|") !== eFicha.alertas.join("|")) await guardarEstadoCron(sb, FICHA, rFicha.estado);
     for (const a of rFicha.inmediatos) { await avisar(sb, FICHA, a); alertas++; }
+    // La lectura de avisos (C2 y C3): su estado vive en `config`; nunca lanza.
+    // Con el constructor de service role en línea: lee y escribe `config` (CONFIG-PUBLICA §6).
+    const avisosLectura = await vigilarLectura(createServiceClient(), ahora);
+    alertas += avisosLectura.length;
     // El resumen del día (a lo más uno): la marca va siempre, para que la vigilancia siguiente no lo repita.
     let colaSinAgente: { enviados: number; fallidos: number } | null = null;
     if (esResumen) {
@@ -95,6 +103,7 @@ export async function GET(request: Request) {
     return cerrarCron(sb, NOMBRE, { procesados: estado.length, exitosos: estado.length, fallidos: 0 }, {
       enRojo: estado.filter((c) => c.enRojo).map((c) => ({ cron: c.nombre, motivo: c.motivo })),
       alertasEnviadas: alertas,
+      lecturaAvisos: avisosLectura.map((a) => a.clave),
       resumen: esResumen ? resumen.length : null,
       colaSinAgente,
     });

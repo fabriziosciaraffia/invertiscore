@@ -23,6 +23,9 @@ import { COMUNAS_ROSTER } from "@/lib/data/comunas-roster";
 import { DIAS_ATRASO_PASE, estadoPase, leerCheckpointBackfill } from "@/lib/admin-backfill-toctoc";
 import { leerLecturasFicha, pastillaFichas } from "@/lib/admin-fichas";
 import { pagosSinAcreditar } from "@/lib/pagos/sin-acreditar";
+import { ventanaVigente } from "@/lib/avisos/ventana-lectura-servidor";
+import { diasSinLeer, lineaDeLectura, salidaDeLoLeido, type VentanaLectura } from "@/lib/avisos/ventana-lectura";
+import { HORAS_NOCHE_SIN_LECTURA } from "@/lib/avisos/alertas-lectura";
 import { AdminActions } from "../admin-actions";
 import { RetryButton } from "../retry-button";
 import { TestToggle } from "../test-toggle";
@@ -108,6 +111,7 @@ export default async function AdminOperacionPage({
     checkpointBackfill,
     lecturasFicha,
     sinAcreditar,
+    ventanaLectura,
   ] = await Promise.all([
     sb.from("analisis").select("*", { count: "exact", head: true }),
     sb.from("scraped_properties").select("*", { count: "exact", head: true }).eq("is_active", true),
@@ -137,6 +141,8 @@ export default async function AdminOperacionPage({
     leerLecturasFicha(sb),
     // Los pagos sin acreditar (04-nov-2026): pagados en Flow y sin su lote. null = no se pudo leer (se dice).
     pagosSinAcreditar(sb, DIAS_SIN_ACREDITAR).catch(() => null),
+    // La ventana de los avisos (12-dic-2026, ventana-lectura.ts): la misma que usan el mapa y /deptos. null = no se pudo leer.
+    ventanaVigente(sb).catch((): VentanaLectura | null => null),
   ]);
   const sinAcreditarVista = sinAcreditar == null ? null : includeTest ? sinAcreditar : sinAcreditar.filter((p) => !testUserIds.includes(p.user_id ?? ""));
 
@@ -156,6 +162,15 @@ export default async function AdminOperacionPage({
   const diasSinActualizar = diasDesde(marketUpdatedAt);
 
   const lastScrapedAt = propsLastScraped.data?.scraped_at as string | undefined;
+
+  // ─── LECTURA DE AVISOS (13-dic-2026) ───
+  // La línea «Avisos actualizados al …» no va a las pantallas públicas (decisión de Fabrizio): vive solo acá, con la fecha de
+  // la última lectura, los días sin leer y cuándo sale del mapa lo leído ese día (la ventana es de 21 días por aviso, ventana-lectura.ts).
+  const lineaLectura = ventanaLectura ? lineaDeLectura(ventanaLectura) : null;
+  const ultimaLecturaAvisos = ventanaLectura?.ultimaLectura ?? null;
+  const diasSinLeerAvisos = diasSinLeer(ultimaLecturaAvisos);
+  const salidaLeidoAvisos = salidaDeLoLeido(ultimaLecturaAvisos);
+  const lecturaAtrasada = !!ultimaLecturaAvisos && Date.now() - ultimaLecturaAvisos.getTime() > HORAS_NOCHE_SIN_LECTURA * 3600e3;
 
   // ─── ERRORES (Sentry) ───
   // "0 errores" y "sin dato" NO son lo mismo, y la pastilla tiene que
@@ -252,6 +267,13 @@ export default async function AdminOperacionPage({
       label: "Cron: Scraping",
       value: fmtRelative(lastScrapedAt),
       estado: isStale(lastScrapedAt, 48) ? "error" : "ok",
+    },
+    {
+      label: "Lectura de avisos",
+      value: !ultimaLecturaAvisos
+        ? "sin dato"
+        : `${fmtDateShort(ultimaLecturaAvisos.toISOString())} · ${fmtRelative(ultimaLecturaAvisos.toISOString())}`,
+      estado: !ultimaLecturaAvisos ? "warn" : lecturaAtrasada ? "error" : "ok",
     },
     {
       label: "Cron: UF/Tasa",
@@ -478,6 +500,21 @@ export default async function AdminOperacionPage({
               )}{" "}
               Los análisis no usan este valor —toman la UF de mindicador.cl al momento de calcular—, así que no hay
               informes afectados.
+            </p>
+          </div>
+        )}
+
+        {/* La lectura de avisos (13-dic-2026): la línea que el público no ve, con los días sin leer y cuándo sale lo leído. */}
+        {lineaLectura && ultimaLecturaAvisos && (
+          <div className="mt-3 rounded-xl border p-4" style={{ borderColor: lecturaAtrasada ? "rgba(200,50,60,.35)" : "var(--franco-border)" }} data-admin="lectura-avisos">
+            <div className={`mb-2 font-body text-[11px] font-semibold uppercase tracking-wider ${lecturaAtrasada ? "text-[var(--signal-red)]" : "text-[var(--franco-text-muted)]"}`}>
+              {lecturaAtrasada ? "La lectura de avisos está atrasada" : "Lectura de avisos"}
+            </div>
+            <p className="font-body text-[13px] leading-relaxed text-[var(--franco-text-secondary)]">
+              <b className="font-medium text-[var(--franco-text)]" data-admin="lectura-avisos-linea">{lineaLectura}</b>{" "}
+              <span data-admin="lectura-avisos-dias">{diasSinLeerAvisos === 0 ? "Hoy." : `Hace ${fmtNumber(diasSinLeerAvisos ?? 0)} ${diasSinLeerAvisos === 1 ? "día" : "días"}.`}</span>{" "}
+              Cada aviso se muestra hasta 21 días desde su última lectura: si no se vuelve a leer nada, lo leído ese día sale del mapa
+              y de /deptos el <b className="font-medium text-[var(--franco-text)]" data-admin="lectura-avisos-salida">{salidaLeidoAvisos ? fmtDateShort(salidaLeidoAvisos.toISOString()) : "—"}</b>. El público no ve esta línea.
             </p>
           </div>
         )}

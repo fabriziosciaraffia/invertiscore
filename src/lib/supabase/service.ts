@@ -17,6 +17,21 @@
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+/**
+ * El mismo cliente, con CADA pedido fuera de la caché de datos de Next (15-dic-2026). En una ruta con
+ * `dynamic = "force-dynamic"` y solo GET, Next 14.2 deja `revalidate = false` y guarda para siempre la respuesta de
+ * todo `fetch` GET —también los de supabase-js—: la noche 1 del lector leyó once veces la misma lectura vacía de
+ * `lectura_rutas` (01:00 UTC) y repitió las mismas 6 rutas. Lo usan los crons que leen su propio estado entre corridas.
+ * No sirve para páginas ISR: un fetch sin caché las vuelve dinámicas.
+ */
+export function createServiceClientSinCache(): SupabaseClient {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    { global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) } },
+  );
+}
+
 export function createServiceClient(): SupabaseClient {
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

@@ -48,15 +48,24 @@ export async function usadosPorComuna(sb: SupabaseClient, pagina = 1000): Promis
   return out;
 }
 
-/** Un memo de caps por «comuna|dormitorios» sobre las filas ya traídas. */
+/** Un memo de caps por «comuna|dormitorios» sobre las filas ya traídas. `celdas()` devuelve las celdas calculadas en la corrida, con
+ *  la cascada completa: el cron las guarda en activo_caps_celda (13-dic-2026) para que el informe use el mismo cap que la noche. */
 export function capsMemo(usados: Map<string, { venta: FilaUsado[]; arriendo: FilaUsado[] }>, uf: number) {
-  const memo = new Map<string, number | null>();
-  return (comuna: string, dorms: number): number | null => {
+  const memo = new Map<string, { comuna: string; dormitorios: number; cap: Cap | null }>();
+  const capDeCelda = (comuna: string, dorms: number): number | null => {
     const k = `${comuna}|${dorms}`;
     if (!memo.has(k)) {
       const u = usados.get(comuna);
-      memo.set(k, u ? capDe(u.arriendo, u.venta, dorms, uf).cap : null);
+      memo.set(k, { comuna, dormitorios: dorms, cap: u ? capDe(u.arriendo, u.venta, dorms, uf) : null });
     }
-    return memo.get(k)!;
+    return memo.get(k)!.cap?.cap ?? null;
   };
+  return Object.assign(capDeCelda, { celdas: () => Array.from(memo.values()) });
+}
+
+/** La fila de activo_caps_celda de una celda calculada (sin filas de la comuna: «sin», con cero avisos). */
+export function filaCapCelda(c: { comuna: string; dormitorios: number; cap: Cap | null }, version: string, ahora: Date) {
+  const x = c.cap ?? { cap: null, nivel: "sin" as const, ventana: null, nArr: 0, nVenta: 0 };
+  return { comuna: c.comuna, dormitorios: c.dormitorios, cap: x.cap == null ? null : Math.round(x.cap * 1000) / 1000, nivel: x.nivel,
+    ventana: x.ventana, n_arriendo: x.nArr, n_venta: x.nVenta, version, calculado_at: ahora.toISOString() };
 }

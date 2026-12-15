@@ -181,7 +181,9 @@ export async function runNuevoUsadoTier(): Promise<{ hard: number }> {
       const pe = cuerpo(srv, "pinesExplorar");
       if (!/const \[pines, noUsados\] = await Promise\.all\(\[/.test(pe) || !/avisosNoUsados\(admin, ahora\),/.test(pe) || !/return conCondicionDePines\(pines, noUsados\);/.test(pe)) F("4 · Explorar no lee los no usados en paralelo con los pines");
       const anu = cuerpo(srv, "avisosNoUsados");
-      if (!/\.or\("condicion\.is\.null,condicion\.neq\.usado"\)/.test(anu) || !/\.gte\("scraped_at", desdeVentana\(ahora\)\)/.test(anu) || !/\.order\("id"\)\.range\(desde, desde \+ PAGINA_POSTGREST - 1\)/.test(anu)) F("4 · los no usados no son los de la ventana de los pines, o se leen sin paginar (PostgREST corta en mil)");
+      // ⚠ ACTA 12-dic-2026 (ventana-lectura.ts): desdeVentana pasó a ser la ventana vigente (pide la base: admin y await). La regla —los no usados
+      // son los de la ventana de los pines, paginados— no cambia.
+      if (!/\.or\("condicion\.is\.null,condicion\.neq\.usado"\)/.test(anu) || !/\.gte\("scraped_at", await desdeVentana\(admin, ahora\)\)/.test(anu) || !/\.order\("id"\)\.range\(desde, desde \+ PAGINA_POSTGREST - 1\)/.test(anu)) F("4 · los no usados no son los de la ventana de los pines, o se leen sin paginar (PostgREST corta en mil)");
     }
   } catch (e) {
     F(`no corrió: ${(e as Error).stack ?? (e as Error).message}`);
