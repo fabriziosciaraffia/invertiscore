@@ -9,6 +9,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import type { Veredicto } from "@/lib/types";
+import { etiquetaRegla } from "@/lib/regla-comprar/tarjeta";
 
 const SinPuntaje = createContext(false);
 
@@ -19,7 +20,13 @@ export function PuntajeInvierte({ sinPuntaje, children }: { sinPuntaje: boolean;
 /** El puntaje que muestra el chip: solo en un Comprar y solo sin la regla nueva. */
 export const puntajeDelChip = (v: string, score: number | null | undefined, sinPuntaje: boolean): number | null => (!sinPuntaje && v === "COMPRAR" ? score ?? null : null);
 
+/** Con la regla, el nombre del nivel: «Comprar», «Ajustar», «No conviene» (el tercero no dice «Buscar otro»). */
+export const etiquetaDelChip = (v: string, sinPuntaje: boolean): string | null => (sinPuntaje ? etiquetaRegla(v) : null);
+
+/** Si la regla vale en esta pantalla (para los textos del flujo que no son chip, como el resumen de TarjetaOtra). */
+export const useSinPuntaje = (): boolean => useContext(SinPuntaje);
+
 export function ChipInvierte({ v, score }: { v: Veredicto; score: number | null | undefined }) {
   const sin = useContext(SinPuntaje);
-  return <ChipVeredicto v={v} puntaje={puntajeDelChip(v, score, sin)} />;
+  return <ChipVeredicto v={v} puntaje={puntajeDelChip(v, score, sin)} etiqueta={etiquetaDelChip(v, sin)} />;
 }

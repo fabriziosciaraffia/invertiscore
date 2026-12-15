@@ -8,6 +8,7 @@ import { INMEDIATO } from "@/lib/guia/inmediato";
 import { FUENTE_TITULO, FUENTE_UI, LEGAL, LINEA, PAPEL, TINTA, TINTA_2, TINTA_3, escaparHtml, wordmarkClaro } from "./plantilla-clara";
 import { botonRojoSemanal, lineaPuertaSemanal, parrafoSemanal, tarjetaSemanal, type DeptoCorreo } from "./correo-semanal";
 import type { PuertaExplorarCorreo } from "@/lib/explorar/puerta-correos";
+import { asuntoInmediatoRegla, correoConRegla, cuentaRegla, introRegla } from "@/lib/regla-comprar/correos";
 
 export interface DatosCorreoInmediato {
   nombre: string | null;
@@ -61,9 +62,13 @@ const titular = (t: string) => `<tr><td style="padding: 0 0 22px 0; font-family:
 export function correoInmediato(d: DatosCorreoInmediato): { subject: string; html: string } {
   const n = d.deptos.length;
   const pie = pct(d.piePct);
-  const filas: string[] = [titular(n === 1 ? INMEDIATO.titular : INMEDIATO.titularVarios(n))];
+  // CON LA REGLA (corrección de la tanda 6): con Ajustar en la lista, «… y M para negociar»; sin la regla, los textos de siempre.
+  const cuenta = correoConRegla(d.deptos) ? cuentaRegla(d.deptos) : null;
+  const asunto = cuenta ? asuntoInmediatoRegla(cuenta) : INMEDIATO.asunto;
+  const intro = cuenta ? introRegla(cuenta, d.busca, d.dia && d.dia !== "hoy" ? `Desde ${d.dia}` : "Hoy") : INMEDIATO.intro(n, d.busca, pie, d.plazoAnios, d.dia);
+  const filas: string[] = [titular(cuenta ? asunto : n === 1 ? INMEDIATO.titular : INMEDIATO.titularVarios(n))];
   filas.push(parrafoSemanal(escaparHtml(d.nombre ? `Hola, ${d.nombre}:` : "Hola:")));
-  filas.push(parrafoSemanal(escaparHtml(INMEDIATO.intro(n, d.busca, pie, d.plazoAnios, d.dia))));
+  filas.push(parrafoSemanal(escaparHtml(intro)));
   if (d.deptos.some((x) => x.tramo === "vecina")) filas.push(parrafoSemanal(escaparHtml(INMEDIATO.vecinas)));
   for (const dep of d.deptos) filas.push(tarjetaSemanal(dep));
   const puerta = lineaPuertaSemanal(d.explorar);
@@ -71,7 +76,7 @@ export function correoInmediato(d: DatosCorreoInmediato): { subject: string; htm
   const conSaldo = d.saldo == null || d.saldo > 0;
   filas.push(botonRojoSemanal(conSaldo ? INMEDIATO.botonConSaldo : INMEDIATO.botonSinSaldo, conSaldo ? d.urlBoton : d.urlComprar));
   const pieHtml = `${INMEDIATO.porQue} <a href="${d.urlBaja}" style="color: ${TINTA_3}; text-decoration: underline;">${INMEDIATO.baja}</a>. ${INMEDIATO.bajaSigue}`;
-  return { subject: INMEDIATO.asunto, html: documento(INMEDIATO.asunto, INMEDIATO.intro(n, d.busca, pie, d.plazoAnios, d.dia), filas, pieHtml) };
+  return { subject: asunto, html: documento(asunto, intro, filas, pieHtml) };
 }
 
 /** La pregunta de los 60 días: tres respuestas de un clic. */

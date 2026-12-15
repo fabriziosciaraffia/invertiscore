@@ -98,6 +98,13 @@ export const CATALOGO_CORREOS: EntradaCatalogo[] = [
       { ...d, veredicto: "AJUSTA SUPUESTOS", score: 68, flujo: -98700, regla: "activo", nivel: "Ajustar", rebajaPct: 13.9 },
     ] });
   } },
+  { id: "inmediato_regla", tipo: "aviso_inmediato", nombre: "Aviso inmediato · con la regla nueva (muestra, no se envía)", cuando: "Todavía nunca: solo cuando la regla de Comprar se encienda para todos. Con un Comprar y un Ajustar: «Aparecieron 1 que te conviene y 1 para negociar»", render: () => {
+    const [a, b] = SEMANAL_MUESTRA("tarjetas", { saldo: 1, conRegalo: false }).deptos;
+    return correoInmediato({ nombre: "Camila", busca: "2 dormitorios, Ñuñoa, hasta UF 4.500", piePct: 20, plazoAnios: 30, saldo: 1, urlBoton: `${SITIO}/semanal`, urlComprar: `${SITIO}/checkout?product=single&origen=inmediato`, urlBaja: `${SITIO}/semanal/baja?tipo=inmediato`, deptos: [
+      { ...a, score: 82, regla: "activo", nivel: "Comprar", rebajaPct: null },
+      { ...b, veredicto: "AJUSTA SUPUESTOS", score: 71, flujo: -132400, regla: "activo", nivel: "Ajustar", rebajaPct: 8.2 },
+    ] });
+  } },
   { id: "semanal_vacio", tipo: "semanal", nombre: "Correo semanal · sin deptos esta semana", cuando: "Los lunes, a quien no le quedó ningún depto confirmado (13-oct-2026): el correo corto con el enlace a su perfil (el primero se presenta)", render: () => correoSemanalVacio({ nombre: "Camila", presentacion: true, urlPerfil: `${SITIO}/dashboard#perfil`, urlBaja: `${SITIO}/semanal/baja`, invitar: INVITAR_MUESTRA, explorar: PUERTA_MUESTRA(0, "semanal_vacio", true),
     // Las salidas del 27-oct-2026 (casa/sin-oferta.ts), de mayor a menor, cada una con su ajuste en un toque.
     salidas: { linea: "Hasta UF 3.000, 810 sí. Con pie 30 %, 7. En Providencia, 4.", botones: [

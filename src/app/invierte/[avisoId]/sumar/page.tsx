@@ -15,6 +15,7 @@ import { fichasDe } from "@/lib/invierte-v2/ficha-depto-servidor";
 import { pctUno } from "@/lib/explorar/explorar";
 import { etiquetaVeredicto, signoVeredicto } from "@/lib/veredicto-etiqueta";
 import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 // SÚMALO A TUS OPCIONES (entrega 2, 19-nov-2026; lámina 3.3-sumar-otro-depto). Lo que abre «Invierte con Franco» en el mapa
 // cuando la persona ya firmó: se salta el contacto y la firma (su orden cubre todos sus deptos). No hay botón para «solo verlo»:
@@ -50,7 +51,7 @@ export default async function SumarPage({ params, searchParams }: { params: { av
     const firme = v.perfil?.topeFuente === "aprobada";
     const rango = rangoSumar({ precioUF, topeUF, firme });
     const revisarPerfil = `${URL_PERFIL}?volver=${encodeURIComponent(`${urlSumar(depto.avisoId)}?desde=${origen}${analysisId ? `&a=${analysisId}` : ""}`)}`;
-    const parecidos = rango === "fuera" ? await parecidosQueAlcanzan(createServiceClient(), user.id, depto.avisoId, topeUF) : [];
+    const [parecidos, sinPuntaje] = await Promise.all([rango === "fuera" ? parecidosQueAlcanzan(createServiceClient(), user.id, depto.avisoId, topeUF) : Promise.resolve([]), reglaEncendida(createServiceClient(), user.id).catch(() => false)]);
     // La tarjeta del depto y de cada parecido (A3, lámina 3.x-sumar-sobre-el-rango): foto, título calle·metro y su programa.
     const fichas = await fichasDe(createServiceClient(), [depto.avisoId, ...parecidos.map((o) => o.avisoId)], { [depto.avisoId]: precioUF, ...Object.fromEntries(parecidos.map((o) => [o.avisoId, o.precioUF])) });
     const fd = fichas[depto.avisoId];
@@ -79,7 +80,7 @@ export default async function SumarPage({ params, searchParams }: { params: { av
                   <div className="iv2-sumar-parecido-id">
                     <p className="iv2-sumar-parecido-t" data-inv2="titulo-depto">{fichas[o.avisoId]?.titulo ?? lineaDepto({ comuna: o.comuna, dormitorios: o.dormitorios, banos: o.banos, m2: o.m2 })}</p>
                     <p className="iv2-depto-s">{[lineaDepto({ dormitorios: o.dormitorios, banos: o.banos, m2: o.m2 }), `UF ${fmtUF(o.precioUF)}`].filter(Boolean).join(" · ")}</p>
-                    <p className="iv2-sumar-parecido-resumen">{[fichas[o.avisoId]?.capRatePct != null ? `Rinde ${pctUno(fichas[o.avisoId]!.capRatePct!)} al año` : null, `${signoVeredicto("COMPRAR")} ${etiquetaVeredicto("COMPRAR", "frase")}${o.score != null ? ` · ${o.score}` : ""}`].filter(Boolean).join(" · ")}</p>
+                    <p className="iv2-sumar-parecido-resumen">{[fichas[o.avisoId]?.capRatePct != null ? `Rinde ${pctUno(fichas[o.avisoId]!.capRatePct!)} al año` : null, `${signoVeredicto("COMPRAR")} ${etiquetaVeredicto("COMPRAR", "frase")}${!sinPuntaje && o.score != null ? ` · ${o.score}` : ""}`].filter(Boolean).join(" · ")}</p>
                   </div>
                   <SumarDepto avisoId={o.avisoId} etiqueta={S.sumarParecido} origen="mapa" activos={activos} variante="secundario" />
                 </li>

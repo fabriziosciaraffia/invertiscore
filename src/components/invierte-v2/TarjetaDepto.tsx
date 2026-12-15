@@ -28,7 +28,7 @@ import { CuatroCifras } from "./CuatroCifras";
 import { useCodigos } from "@/app/explorar/use-codigos";
 import { conCodigo, sinCortarCodigo } from "@/lib/explorar/codigo";
 import type { CifrasDepto } from "@/lib/invierte-v2/cifras";
-import { ChipInvierte } from "@/components/invierte-v2/PuntajeInvierte";
+import { ChipInvierte, useSinPuntaje } from "@/components/invierte-v2/PuntajeInvierte";
 
 /** La portada: la primera foto que cargue, sin flechas (la tarjeta entera es un botón). Sin fotos, nada. Con `lupa` (segunda vuelta,
  *  23-nov; solo donde la portada NO está dentro de un enlace), la lupa en la esquina abre el visor con todas las fotos del depto. En la
@@ -142,7 +142,9 @@ export function TarjetaOtra({ avisoId, datos, ficha, acciones }: { avisoId: stri
   const codigos = useCodigos([avisoId]);
   const titulo = tituloDe(ficha, l, datos);
   const linea = l ? lineaAlternativa(l) : null;
-  const resumen = [datos.precioUF ? `UF ${fmtUF(datos.precioUF)}` : null, ficha?.capRatePct != null ? `${A.capRate} ${pctUno(ficha.capRatePct)}` : null, `${signoVeredicto("COMPRAR")} ${etiquetaVeredicto("COMPRAR", "frase")}${datos.score != null ? ` · ${datos.score}` : ""}`].filter(Boolean).join(" · ");
+  // Con la regla (tanda 6), sin el puntaje.
+  const sinPuntaje = useSinPuntaje();
+  const resumen = [datos.precioUF ? `UF ${fmtUF(datos.precioUF)}` : null, ficha?.capRatePct != null ? `${A.capRate} ${pctUno(ficha.capRatePct)}` : null, `${signoVeredicto("COMPRAR")} ${etiquetaVeredicto("COMPRAR", "frase")}${!sinPuntaje && datos.score != null ? ` · ${datos.score}` : ""}`].filter(Boolean).join(" · ");
   return (
     <div className="iv2-otra-mini" data-inv2="otra">
       <div className="iv2-otra-mini-cab">

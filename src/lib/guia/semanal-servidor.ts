@@ -42,7 +42,7 @@ import { condicionDe, type CondicionDepto } from "./linea-depto";
 import { convienenEnSeleccion } from "@/lib/explorar/puerta-correos";
 import { puertaExplorarCorreo } from "@/lib/explorar/puerta-correos-servidor";
 import { evaluadorVivoCompartido } from "./vivo";
-import { veredictoParaElegir, type MarcaRegla } from "@/lib/regla-comprar/correos";
+import { correoConRegla, veredictoParaElegir, type MarcaRegla } from "@/lib/regla-comprar/correos";
 import { nivelesPorId, reglaEnLosMensajes, type NivelDeHoy } from "@/lib/regla-comprar/nivel-servidor";
 import {
   DESCUENTO_NEGOCIABLE, DIAS_VIGENCIA_REGALO, LECTURAS_POR_CORRIDA_SEMANAL, filasDePagina, rechequearAvisos, siguienteReemplazo, type FilaPaginaSemanal, MAX_CANDIDATOS_SEMANAL, MEMORIA_SEMANAL_MS, correspondeReactivacion, DIAS_ENTRE_REACTIVACIONES, queEnviarSemanal, VENTANA_CANDIDATOS_DIAS, VENTANA_SEMANAL_DIAS, elegirSemanal, esPrimerSemanal, rangoSemanal, prechequearConPresupuesto, siguienteYEstado, varianteDe, REGLA_CORTA, REGLA_LARGA, semanaDelEnvio,
@@ -964,7 +964,7 @@ export async function enviarSeleccion(admin: SupabaseClient, filaLeida: FilaSele
   const invitar = await enlaceInvitarDelCorreo(admin, fila.user_id, sitio);
   // La puerta a Explorar (02-nov-2026, explorar/puerta-correos.ts): con los filtros del perfil del primer bloque que tenga.
   const explorar = await puertaExplorarCorreo({
-    baseClic: enlaces.boton, de: "semanal", n: convienenEnSeleccion([...deptos, ...deptosCortos]),
+    baseClic: enlaces.boton, de: "semanal", n: convienenEnSeleccion([...deptos, ...deptosCortos]), regla: correoConRegla(deptos),
     perfil: conLargo ? fila.perfil : fila.perfil_str ?? null, combo: combo, modalidad: conLargo ? "ltr" : "str",
   });
   // LA FECHA REAL (05-nov-2026, auditoría de promesas parte 3): cada depto dice cuándo Franco lo vio publicado (el último

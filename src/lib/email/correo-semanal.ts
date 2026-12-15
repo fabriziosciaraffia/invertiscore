@@ -26,7 +26,7 @@ import { TRES_COPY } from "@/lib/tres-analisis";
 import { cuandoSeVio, DEL_DIA } from "@/lib/guia/del-dia";
 import { REFERIDO_COPY } from "@/lib/referido";
 import { lineaDepto, type CondicionDepto } from "@/lib/guia/linea-depto";
-import { lineaRegla, reglaDeLoGuardado, type MarcaRegla } from "@/lib/regla-comprar/correos";
+import { asuntoRegla, correoConRegla, cuentaRegla, introRegla, lineaRegla, reglaDeLoGuardado, type MarcaRegla } from "@/lib/regla-comprar/correos";
 import { PUERTA_EXPLORAR, type PuertaExplorarCorreo } from "@/lib/explorar/puerta-correos";
 import { FUENTE_TITULO, FUENTE_UI, LEGAL, LINEA, PAPEL, ROJO, TINTA, TINTA_2, TINTA_3, escaparHtml, wordmarkClaro } from "./plantilla-clara";
 
@@ -206,7 +206,7 @@ function lineaReglaCorreo(d: DeptoCorreo, color: string): { veredicto: string; o
   const mes = l.mes ? `<td valign="middle" style="padding: 0 0 0 14px; font-family: ${FUENTE_UI}; font-size: 15px;"><span style="color: ${TINTA_3};">${escaparHtml(l.mes.etiqueta)}</span> <span style="font-weight: 600; color: ${TINTA};" data-regla="mes">${escaparHtml(l.mes.texto)}</span></td>` : "";
   return {
     veredicto: `<td valign="middle" style="font-family: ${FUENTE_UI}; font-size: 15px; font-weight: 700; color: ${color};" data-regla="nivel">${escaparHtml(l.etiqueta)}</td>${mes}`,
-    objetivo: l.convieneDesde ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600; color: ${COLOR_VEREDICTO["AJUSTA SUPUESTOS"]};" data-regla="conviene-desde">${escaparHtml(l.convieneDesde)}</td></tr>` : "",
+    objetivo: l.convieneDesde ? `<tr><td style="padding: 0 18px 14px 18px; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600; color: ${COLOR_VEREDICTO["AJUSTA SUPUESTOS"]};" data-regla="conviene-desde">${escaparHtml(l.convieneDesde)}</td></tr>` : "",
   };
 }
 
@@ -224,17 +224,18 @@ function tarjeta(d: DeptoCorreo): string {
     <tr><td style="padding: 16px 18px 6px 18px; font-family: ${FUENTE_UI}; font-size: 13px; color: ${TINTA_3};">${ojo}</td></tr>
     <tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 28px; line-height: 1.1; font-weight: 700; color: ${TINTA};"><a href="${d.url}" style="color: ${TINTA}; text-decoration: none;">UF ${miles(d.precioUF)}</a></td></tr>
     ${d.zona ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; font-weight: 600; color: ${TINTA_2};" data-marca="zona">${escaparHtml(MARCA_ZONA)}</td></tr>` : ""}
-    ${conRegla ? conRegla.objetivo : d.tramo === "negociar" ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600; color: ${TINTA};">${escaparHtml(SEMANAL.negociar)}</td></tr>` : ""}
+    ${conRegla ? "" : d.tramo === "negociar" ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600; color: ${TINTA};">${escaparHtml(SEMANAL.negociar)}</td></tr>` : ""}
     ${d.visto ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; font-weight: 600; color: ${TINTA_2};" data-marca="visto">${escaparHtml(MARCA_VISTO[d.visto])}</td></tr>` : ""}
     ${d.sinConfirmar ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; font-weight: 600; color: ${TINTA_2};" data-marca="sin-confirmar">${escaparHtml(MARCA_SIN_CONFIRMAR)}</td></tr>` : ""}
     ${d.vistoAt && !d.sinConfirmar ? `<tr><td style="padding: 0 18px 10px 18px; font-family: ${FUENTE_UI}; font-size: 13px; color: ${TINTA_2};" data-marca="visto-publicado">${escaparHtml(SEMANAL.vistoPublicado(cuandoSeVio(d.vistoAt)))}</td></tr>` : ""}
-    <tr><td style="padding: 0 18px 14px 18px; font-family: ${FUENTE_UI}; font-size: 15px; line-height: 1.5;">
+    <tr><td style="padding: 0 18px ${conRegla?.objetivo ? 6 : 14}px 18px; font-family: ${FUENTE_UI}; font-size: 15px; line-height: 1.5;">
       <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
         <td valign="middle" style="padding: 0 8px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td width="10" height="10" bgcolor="${color}" style="width: 10px; height: 10px; background: ${color}; border-radius: 3px; font-size: 0; line-height: 0;">&nbsp;</td></tr></table></td>
         ${conRegla ? conRegla.veredicto : `<td valign="middle" style="font-family: ${FUENTE_UI}; font-size: 15px; font-weight: 700; color: ${color};">${escaparHtml(v)}${d.score != null ? ` <span style="font-weight: 500; color: ${TINTA_3};">${d.score}</span>` : ""}</td>
         ${flujo ? `<td valign="middle" style="padding: 0 0 0 14px; font-family: ${FUENTE_UI}; font-size: 15px;">${flujo}</td>` : ""}`}
       </tr></table>
     </td></tr>
+    ${conRegla ? conRegla.objetivo : ""}
     <tr><td style="padding: 12px 18px 14px 18px; border-top: 1px solid ${LINEA}; font-family: ${FUENTE_UI}; font-size: 14px; font-weight: 600;"><a href="${d.url}" style="color: ${TINTA}; text-decoration: underline;">${SEMANAL.verDepto}</a></td></tr>
   </table>
 </td></tr>`;
@@ -270,7 +271,10 @@ export function correoSemanal(d: DatosCorreoSemanal): { subject: string; html: s
   // El asunto y el titular dicen cuántos (20-oct-2026): «Encontré 2 que te convienen»; los negociables aparte, solo cuentan los
   // que convienen sin negociar (los negociables y el relleno van marcados en el cuerpo).
   const negociables = conLargo ? d.deptos.filter((x) => x.tramo === "negociar").length : 0;
-  const asunto = delDia ? DEL_DIA.asunto(delDia.dia) : asuntoSemanal(total, negociables);
+  // CON LA REGLA (corrección de la tanda 6): nunca «N que te convienen» con Ajustar en la lista: «… y M para negociar», o «M para negociar».
+  const conReglaNueva = conLargo && correoConRegla(d.deptos);
+  const cuenta = conReglaNueva ? cuentaRegla(d.deptos) : null;
+  const asunto = delDia ? DEL_DIA.asunto(delDia.dia) : cuenta ? asuntoRegla(cuenta) : asuntoSemanal(total, negociables);
   const titular = delDia ? DEL_DIA.titular(delDia.dia) : asunto;
   const sinConfirmar = conLargo ? d.deptos.filter((x) => x.sinConfirmar).length : 0;
   if (d.variante === "banda" && !delDia) {
@@ -303,7 +307,7 @@ export function correoSemanal(d: DatosCorreoSemanal): { subject: string; html: s
     if (dosBloques) filas.push(tituloBloque(SEMANAL_STR.bloqueLargo));
     if (d.deptos.length > 0) {
       const negociar = d.deptos.filter((x) => x.tramo === "negociar").length;
-      filas.push(parrafo(escaparHtml(delDia ? DEL_DIA.introN(d.deptos.length, d.busca, pie, d.plazoAnios, negociar, delDia.dia) : SEMANAL.intro(d.deptos.length, d.busca, pie, d.plazoAnios, negociar))));
+      filas.push(parrafo(escaparHtml(cuenta ? introRegla(cuenta, d.busca, delDia ? (delDia.dia === "hoy" ? "Hoy" : `Desde ${delDia.dia}`) : "Esta semana") : delDia ? DEL_DIA.introN(d.deptos.length, d.busca, pie, d.plazoAnios, negociar, delDia.dia) : SEMANAL.intro(d.deptos.length, d.busca, pie, d.plazoAnios, negociar))));
       // Cuándo se renueva (22-oct-2026, lib/guia/renovacion.ts): «Se renueva el lunes 27.», como en el dashboard.
       if (d.renueva) filas.push(parrafo(`<span data-correo="renueva">${escaparHtml(d.renueva)}</span>`));
       if (d.deptos.some((x) => x.tramo === "vecina")) filas.push(parrafo(escaparHtml(SEMANAL.vecinas)));
@@ -348,7 +352,7 @@ export function correoSemanal(d: DatosCorreoSemanal): { subject: string; html: s
 <title>${escaparHtml(asunto)}</title>
 </head>
 <body style="margin: 0; padding: 0; background: ${PAPEL};">
-  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all;">${escaparHtml(delDia ? DEL_DIA.preencabezado(total) : SEMANAL.preencabezado(total, pct(piePre), plazoPre))}</div>
+  <div style="display: none; max-height: 0; overflow: hidden; mso-hide: all;">${escaparHtml(cuenta && !dosBloques ? `${asuntoRegla(cuenta)}.` : delDia ? DEL_DIA.preencabezado(total) : SEMANAL.preencabezado(total, pct(piePre), plazoPre))}</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${PAPEL}" style="background: ${PAPEL};">
     <tr>
       <td align="center" style="padding: 28px 16px;">

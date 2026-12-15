@@ -16,6 +16,8 @@ const MUESTRA = [
   { id: "b", ojo: "Macul · 2D2B · 55 m²", precioUF: 3650, veredicto: "AJUSTA SUPUESTOS", flujo: -132400, rebajaPct: 8.2, score: 72 },
   { id: "c", ojo: "San Miguel · 1D1B · 34 m²", precioUF: 2290, veredicto: "COMPRAR", flujo: 12600, rebajaPct: null, score: 84 },
 ];
+/** Un depto de la selección que hoy ya no es Comprar ni Ajustar hasta 15 % (corrección de la tanda 6): «Ya no conviene», sin botón. */
+const YA_NO = { id: "d", ojo: "Santiago · 1D1B · 31 m²", precioUF: 2150, veredicto: "BUSCAR OTRA", flujo: -88000, rebajaPct: 21, score: null, yaNoConviene: true };
 
 function Hoy({ d, cls }: { d: (typeof MUESTRA)[number]; cls: { dos: string; k: string; v: string; mes: string } }) {
   const neg = d.flujo < 0;
@@ -41,8 +43,14 @@ export function DemoTanda6({ caso }: { caso: string }) {
               <div className="sel-ojo">{d.ojo}</div>
               <div className="sel-precio">UF {miles(d.precioUF)}</div>
               <CeldasRegla it={d} cls={sel} />
+              <button type="button" className="sel-btn" data-primario="1">Analizar este</button>
             </article>
           ))}
+          <article className="sel-av" data-regla-demo="ya-no-conviene" data-ya-no-conviene="1">
+            <div className="sel-ojo">{YA_NO.ojo}</div>
+            <div className="sel-precio">UF {miles(YA_NO.precioUF)}</div>
+            <CeldasRegla it={YA_NO} cls={sel} />
+          </article>
           <p style={{ fontSize: 13, color: "var(--franco-text-secondary)" }}>Hoy (sin la regla), el primero se ve así:</p>
           <article className="sel-av"><div className="sel-ojo">{MUESTRA[0].ojo}</div><div className="sel-precio">UF {miles(MUESTRA[0].precioUF)}</div><Hoy d={MUESTRA[0]} cls={sel} /></article>
         </>

@@ -12,7 +12,7 @@
 // Puro: lo usan la vigilancia de la noche, la base y el correo (el tier INVIERTE-V2-E2 lo prueba).
 // ─────────────────────────────────────────────────────────────────────────────
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
-import { veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
+import { etiquetaRegla, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
 
 export const UMBRAL_LINEA_PCT = 0.5;
 export const UMBRAL_CORREO_PCT = 2;
@@ -123,12 +123,15 @@ const num = (o: Record<string, unknown>, k: string) => (typeof o[k] === "number"
  * Aprobados por Fabrizio el 19-nov-2026, con el nombre de cada veredicto tomado de la misma fuente que el mapa y el informe
  * (`etiquetaVeredicto`, forma «frase»), nunca escrito a mano.
  */
-export function textoVeredicto(antes: string, despues: string): string {
-  const d = etiquetaVeredicto(despues, "frase");
+export function textoVeredicto(antes: string, despues: string, regla = false): string {
+  // Con la regla (tanda 6), el nombre del nivel: «No conviene» en vez de «Buscar otro».
+  const d = (regla ? etiquetaRegla(despues) : null) ?? etiquetaVeredicto(despues, "frase");
   if (despues === "COMPRAR") return `Con el precio nuevo, ahora conviene al precio publicado: es ${d}.`;
   if (despues === "AJUSTA SUPUESTOS") return antes === "COMPRAR"
     ? `Con el precio nuevo, ya no conviene al precio publicado: ahora es ${d}, conviene si negocias el precio.`
     : `Con el precio nuevo, ahora conviene si negocias el precio: es ${d}.`;
+  // Con la regla, el tercer nivel se llama «No conviene»: la frase no lo repite («ya no conviene: ahora es No conviene»).
+  if (regla) return antes === "COMPRAR" ? "Con el precio nuevo, ya no conviene." : "Con el precio nuevo, ya no conviene ni negociando.";
   return antes === "COMPRAR"
     ? `Con el precio nuevo, ya no conviene: ahora es ${d}.`
     : `Con el precio nuevo, ya no conviene ni negociando: ahora es ${d}.`;
@@ -139,10 +142,11 @@ export function textoVeredicto(antes: string, despues: string): string {
  * y el veredicto, «…ahora está en UF 2.850 y conviene al precio publicado (Comprar).» en vez de dos frases que repiten el precio.
  * Las otras cuatro combinaciones, con la misma forma. El nombre, de `etiquetaVeredicto`.
  */
-export function veredictoEnPrecio(antes: string, despues: string): string {
-  const d = etiquetaVeredicto(despues, "frase");
+export function veredictoEnPrecio(antes: string, despues: string, regla = false): string {
+  const d = (regla ? etiquetaRegla(despues) : null) ?? etiquetaVeredicto(despues, "frase");
   if (despues === "COMPRAR") return `y conviene al precio publicado (${d})`;
   if (despues === "AJUSTA SUPUESTOS") return antes === "COMPRAR" ? `y ya no conviene al precio publicado: conviene si negocias el precio (${d})` : `y conviene si negocias el precio (${d})`;
+  if (regla) return antes === "COMPRAR" ? "y ya no conviene" : "y ya no conviene ni negociando";
   return antes === "COMPRAR" ? `y ya no conviene (${d})` : `y ya no conviene ni negociando (${d})`;
 }
 
@@ -183,7 +187,7 @@ export function lineaCambio(c: { tipo: TipoCambio; antes: Record<string, unknown
     case "republicado": return `Volvió a publicarse el ${f}`;
     case "veredicto": return textoVeredicto(String(c.antes.veredicto ?? ""), String(c.despues.veredicto ?? ""));
     // El cambio de nivel (tanda 6) se dice con las mismas frases, con el veredicto que corresponde a cada nivel.
-    case "nivel": return lineaCambio(comoVeredicto(c), fecha);
+    case "nivel": { const cv = comoVeredicto(c); return textoVeredicto(String(cv.antes.veredicto ?? ""), String(cv.despues.veredicto ?? ""), true); }
     case "al_mes": {
       const b = num(c.despues, "flujoCLP");
       if (b == null) return null;
@@ -232,7 +236,7 @@ export function parrafoDepto(d: DeptoConCambios): string {
   if (p) {
     const b = num(p.despues, "precioUF");
     const linea = (lineaCambio(p, p.fecha) ?? "").replace(/^B/, "b").replace(/^S/, "s");
-    const conVeredicto = v && b != null ? ` ${veredictoEnPrecio(String(v.antes.veredicto ?? ""), String(v.despues.veredicto ?? ""))}` : "";
+    const conVeredicto = v && b != null ? ` ${veredictoEnPrecio(String(v.antes.veredicto ?? ""), String(v.despues.veredicto ?? ""), vc?.tipo === "nivel")}` : "";
     partes.push(`${fuera || vuelta ? "Además," : quien} ${linea}${b != null ? `: ahora está en UF ${uf(b)}${conVeredicto}` : ""}.`);
     const alcanzaAntes = p.antes.alcanza, alcanzaHoy = p.despues.alcanza;
     if (alcanzaAntes === true && alcanzaHoy === false) partes.push("Con ese precio, hoy no te alcanza.");
@@ -244,7 +248,7 @@ export function parrafoDepto(d: DeptoConCambios): string {
     if (b != null) partes.push(b > 0 ? `Con ese precio, te sobran ${clp(b)} al mes.` : `Con ese precio, pones ${clp(b)} al mes.`);
   }
   // Sin cambio de precio (volvió a publicarse), el veredicto va en su propia frase, como en la base.
-  if (v && !(p && num(p.despues, "precioUF") != null)) partes.push(textoVeredicto(String(v.antes.veredicto ?? ""), String(v.despues.veredicto ?? "")));
+  if (v && !(p && num(p.despues, "precioUF") != null)) partes.push(textoVeredicto(String(v.antes.veredicto ?? ""), String(v.despues.veredicto ?? ""), vc?.tipo === "nivel"));
   return partes.join(" ");
 }
 

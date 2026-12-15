@@ -25,7 +25,13 @@ export interface MarcaRegla {
   regla?: ReglaMarca;
   nivel?: NivelActivo | null;
   rebajaPct?: number | null;
+  /** Solo en pantalla (corrección de la tanda 6, decisión de Fabrizio, 15-dic-2026): un depto de la selección ya armada que hoy no es
+   *  Comprar ni Ajustar hasta 15 %. Se muestra «Ya no conviene», sin puntaje y sin botón para abrirlo; no se reemplaza. Nunca se guarda. */
+  yaNoConviene?: boolean;
 }
+
+/** El rótulo de un depto de la selección que hoy ya no conviene. */
+export const YA_NO_CONVIENE = "Ya no conviene";
 
 /** Lo guardado sin marca (antes de la tanda 6) es de la regla vieja. */
 export const reglaDeLoGuardado = (x: object | null | undefined): ReglaMarca => ((x as { regla?: unknown } | null | undefined)?.regla === "activo" ? "activo" : "motor");
@@ -56,7 +62,8 @@ export interface LineaRegla {
   mes: { etiqueta: string; texto: string } | null;
   convieneDesde: string | null;
 }
-export function lineaRegla(d: { veredicto: string | null; flujo: number | null; precioUF: number; rebajaPct?: number | null }): LineaRegla {
+export function lineaRegla(d: { veredicto: string | null; flujo: number | null; precioUF: number; rebajaPct?: number | null; yaNoConviene?: boolean }): LineaRegla {
+  if (d.yaNoConviene === true) return { etiqueta: YA_NO_CONVIENE, mes: null, convieneDesde: null };
   const c = cifraMesRegla(d.flujo);
   const objetivo = d.veredicto === "AJUSTA SUPUESTOS" ? precioObjetivoUF(d.precioUF, d.rebajaPct) : null;
   return {
@@ -69,10 +76,46 @@ export function lineaRegla(d: { veredicto: string | null; flujo: number | null; 
 /** LA SELECCIÓN YA ARMADA, CON EL NIVEL DE HOY (tanda 6, punto 5 de Fabrizio, 15-dic-2026): para la persona con la regla, cada depto de
  *  la selección que ya está en el inicio (o en /semanal) se muestra con su nivel de hoy, sin puntaje: un Comprar como «Comprar», un
  *  Ajustar con precio objetivo como «Ajustar» con su «Conviene desde UF X». Lo guardado no cambia (el cobro lee el ítem del correo).
- *  Un depto que hoy no es ninguno de los dos queda como se guardó: qué mostrar ahí espera la decisión de Fabrizio. */
+ *  Un depto que hoy no es ninguno de los dos (corrección de la tanda 6, decisión de Fabrizio, 15-dic-2026) se marca «Ya no conviene»: sin
+ *  puntaje, sin la cifra del mes y sin botón para abrirlo (`yaNoConviene`). No se reemplaza. Sin nivel de hoy, queda como se guardó. */
 export function itemConNivelDeHoy<T extends { veredicto: string | null; score: number | null } & MarcaRegla>(it: T, n: { nivel: NivelActivo; rebajaPct: number | null } | undefined): T {
   if (!n) return it;
   const v = veredictoParaElegir(n.nivel, n.rebajaPct);
-  if (v !== "COMPRAR" && v !== "AJUSTA SUPUESTOS") return it;
+  if (v !== "COMPRAR" && v !== "AJUSTA SUPUESTOS") return { ...it, veredicto: "BUSCAR OTRA", score: null, regla: "activo", nivel: n.nivel, rebajaPct: n.rebajaPct, yaNoConviene: true };
   return { ...it, veredicto: v, score: null, regla: "activo", nivel: n.nivel, rebajaPct: n.rebajaPct };
 }
+
+// ── EL ASUNTO, EL TITULAR Y EL CUERPO DE LOS CORREOS CON LA REGLA (corrección de la tanda 6, revisión de Claude, 15-dic-2026) ──────────
+// Un correo no dice «N que te convienen» si trae Ajustar: los Comprar «te convienen», los Ajustar son «para negociar», con singular y
+// plural. Solo para un correo con la marca «activo»; los de hoy no pasan por acá.
+
+/** Cuántos Comprar y cuántos Ajustar trae un correo con la regla. */
+export function cuentaRegla(deptos: ReadonlyArray<{ veredicto?: string | null }>): { comprar: number; ajustar: number } {
+  // (yaNoConviene es solo de pantalla y su veredicto es BUSCAR OTRA: no cuenta ni como Comprar ni como Ajustar.)
+  let comprar = 0, ajustar = 0;
+  for (const d of deptos) { if (d.veredicto === "COMPRAR") comprar++; else if (d.veredicto === "AJUSTA SUPUESTOS") ajustar++; }
+  return { comprar, ajustar };
+}
+
+/** ¿El correo salió con la regla nueva? (todos sus deptos llevan la misma marca). */
+export const correoConRegla = (deptos: ReadonlyArray<object>): boolean => deptos.some((d) => reglaDeLoGuardado(d) === "activo");
+
+/** «2 que te convienen y 1 para negociar», «1 que te conviene», «3 para negociar». */
+export function fraseRegla(c: { comprar: number; ajustar: number }): string {
+  const conv = c.comprar === 1 ? "1 que te conviene" : `${c.comprar} que te convienen`;
+  const neg = `${c.ajustar} para negociar`;
+  if (c.comprar > 0 && c.ajustar > 0) return `${conv} y ${neg}`;
+  return c.ajustar > 0 ? neg : conv;
+}
+
+/** El asunto y el titular del semanal con la regla: «Encontré 3 que te convienen», «Encontré 2 que te convienen y 1 para negociar»,
+ *  «Encontré 1 para negociar». */
+export const asuntoRegla = (c: { comprar: number; ajustar: number }): string => `Encontré ${fraseRegla(c)}`;
+
+/** El del inmediato: «Apareció 1 que te conviene», «Aparecieron 2 que te convienen y 1 para negociar», «Apareció 1 para negociar». */
+export const asuntoInmediatoRegla = (c: { comprar: number; ajustar: number }): string => `${c.comprar + c.ajustar === 1 ? "Apareció" : "Aparecieron"} ${fraseRegla(c)}`;
+
+/** La frase del cuerpo, con la misma regla: «Esta semana, entre los deptos publicados como los que buscas —…—, encontré 2 que te
+ *  convienen y 1 para negociar.» `cuando`: «Esta semana», «Hoy» (el del día) o «Desde ayer» (el inmediato). */
+export const introRegla = (c: { comprar: number; ajustar: number }, busca: string, cuando = "Esta semana"): string =>
+  `${cuando}, entre los deptos publicados como los que buscas —${busca}—, encontré ${fraseRegla(c)}.`;

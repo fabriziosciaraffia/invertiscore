@@ -22,13 +22,15 @@ export interface PedidoPuertaCorreo {
   perfil?: PerfilParaExplorar | null;
   combo?: { piePct: number; plazoAnios: number; tasaPct?: number | null } | null;
   modalidad?: ModalidadPortal;
+  /** El correo salió con la regla nueva (tanda 6): el número de la noche es el de la regla (solo los Comprar), como el mapa y la landing. */
+  regla?: boolean;
 }
 
-const convienenGuardado = () => leerConvienenMapa(createServiceClient());
+const convienenGuardado = (regla = false) => leerConvienenMapa(createServiceClient(), regla);
 
 /** La línea y el enlace del correo. `deps.convienen` solo para probar: el de verdad es el número guardado de la noche. */
 export async function puertaExplorarCorreo(p: PedidoPuertaCorreo, deps: { convienen?: () => Promise<number | null> } = {}): Promise<PuertaExplorarCorreo | null> {
-  const total = await (deps.convienen ?? convienenGuardado)().catch(() => null);
+  const total = await (deps.convienen ? deps.convienen() : convienenGuardado(p.regla === true)).catch(() => null);
   const linea = lineaConvienen(p.n, total);
   if (!linea) return null;
   const consulta = p.perfil ? consultaExplorar(p.perfil, { combo: p.combo ?? null, modalidad: p.modalidad }) : "";

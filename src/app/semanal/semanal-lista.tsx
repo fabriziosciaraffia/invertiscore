@@ -344,7 +344,9 @@ export function SemanalLista({
   // EL YA ANALIZADO DICE SU INFORME (05-nov-2026, lib/informe-propio.ts): el depto y su precio; el veredicto y el puntaje son
   // los de su informe (ChipInformePropio), no los de la noche.
   const nombre = (it: ItemSemanal) => [ojoDe(it), `UF ${miles(it.precioUF)}`].join(" · ");
-  const acciones = (it: ItemSemanal): JSX.Element => {
+  const acciones = (it: ItemSemanal): JSX.Element | null => {
+    // YA NO CONVIENE (corrección de la tanda 6): sin botón para abrirlo.
+    if (it.yaNoConviene) return null;
     // Renta corta: medido fino y no dio. Queda dicho, con dónde queda y «Analizar igual», como en el pop-up. SIN EL ENLACE (textos del
     // enlace, decisión de Fabrizio, 08-dic-2026): la calle o el sector y el metro, en lugar de «Ver la publicación».
     if (corta && noDa.has(it.avisoId)) {
@@ -409,7 +411,7 @@ export function SemanalLista({
     if (informe) return filaAnalizada(it, informe, n);
     const neg = (it.flujo ?? 0) < 0;
     return (
-      <article key={clave} className="sel-av" data-destacado={it.avisoId === destacado ? "1" : undefined} data-reemplazo={it.reemplazaA ? "1" : undefined} data-no-da={corta && noDa.has(it.avisoId) ? "1" : undefined} data-n={n ?? undefined}>
+      <article key={clave} className="sel-av" data-destacado={it.avisoId === destacado ? "1" : undefined} data-reemplazo={it.reemplazaA ? "1" : undefined} data-no-da={corta && noDa.has(it.avisoId) ? "1" : undefined} data-ya-no-conviene={it.yaNoConviene ? "1" : undefined} data-n={n ?? undefined}>
         <div className="sel-ojo">{n != null && <PinTarjeta n={n} clase={clasePinDeItem(it)} />}{ojoDe(it)}</div>
         <div className="sel-precio">UF {miles(it.precioUF)}</div>
         {corta && <p className="sel-estado" data-semanal="zona">{MARCA_ZONA}</p>}
@@ -436,7 +438,7 @@ export function SemanalLista({
         )}
         {acciones(it)}
         {error?.avisoId === it.avisoId && <p className="sel-error" role="alert">{error.texto}</p>}
-        {!(corta && noDa.has(it.avisoId)) && puedeInvertir({ condicion: it.condicion, veredicto: it.veredicto, negociable: it.tramo === "negociar" }) && (
+        {!(corta && noDa.has(it.avisoId)) && !it.yaNoConviene && puedeInvertir({ condicion: it.condicion, veredicto: it.veredicto, negociable: it.tramo === "negociar" }) && (
           <BotonInvierte avisoId={it.avisoId} origen="seleccion" veredicto={it.veredicto ?? ""} inscrito={!invierteV2 && inscritos.has(it.avisoId)}
             alTocar={() => (destinoBoton({ acceso: invierteV2, condicion: it.condicion }) === "v2" ? setContactoV2(it) : setInvierte(it))} />
         )}

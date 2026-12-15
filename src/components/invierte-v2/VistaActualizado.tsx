@@ -8,6 +8,7 @@ import { fmtUF } from "@/lib/invierte-v2/opciones";
 import { ACTUALIZADO_COPY, fraseCambioPerfil, lineaDepto } from "@/lib/invierte-v2/base";
 import type { PerfilActualizado } from "@/lib/invierte-v2/base-servidor";
 import { etiquetaVeredicto, signoVeredicto } from "@/lib/veredicto-etiqueta";
+import { etiquetaRegla } from "@/lib/regla-comprar/tarjeta";
 
 const A = ACTUALIZADO_COPY;
 
@@ -32,7 +33,7 @@ export function VistaActualizado({ r, sinPuntaje = false }: { r: PerfilActualiza
               <li key={d.avisoId} className="iv2-otra" data-inv2={d.entra ? "entra" : "fuera"}>
                 <div className="iv2-depto-id">
                   <p className="iv2-depto-t">{lineaDepto(d.datos)}</p>
-                  <p className="iv2-depto-s">{[d.datos.precioUF ? `UF ${fmtUF(d.datos.precioUF)}` : null, d.datos.veredicto ? `${signoVeredicto(d.datos.veredicto)} ${etiquetaVeredicto(d.datos.veredicto, "frase")}${!sinPuntaje && d.datos.score != null && d.datos.veredicto === "COMPRAR" ? ` · ${d.datos.score}` : ""}` : null].filter(Boolean).join(" · ")}</p>
+                  <p className="iv2-depto-s">{[d.datos.precioUF ? `UF ${fmtUF(d.datos.precioUF)}` : null, d.datos.veredicto ? `${signoVeredicto(d.datos.veredicto)} ${(sinPuntaje ? etiquetaRegla(d.datos.veredicto) : null) ?? etiquetaVeredicto(d.datos.veredicto, "frase")}${!sinPuntaje && d.datos.score != null && d.datos.veredicto === "COMPRAR" ? ` · ${d.datos.score}` : ""}` : null].filter(Boolean).join(" · ")}</p>
                 </div>
                 <span className={d.entra ? "iv2-estado" : "iv2-estado-gris"}>{d.entra ? A.entra : A.fuera}</span>
               </li>

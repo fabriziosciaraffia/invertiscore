@@ -30,10 +30,11 @@ const CLASE: Record<Veredicto, "c" | "a" | "b"> = { COMPRAR: "c", "AJUSTA SUPUES
 export type VarianteChipVeredicto = "normal" | "sobre-fondo";
 
 /** `puntaje` (02-nov-2026, Explorar: «✓ Comprar · 71»): el número dentro del mismo chip. Sin él, el chip de siempre. */
-export function ChipVeredicto({ v, variante = "normal", puntaje = null }: { v: Veredicto; variante?: VarianteChipVeredicto; puntaje?: number | null }) {
+/** `etiqueta` (tanda 6 de la regla de Comprar): el nombre con la regla nueva («No conviene» en vez de «Buscar otro»); sin ella, el de siempre. */
+export function ChipVeredicto({ v, variante = "normal", puntaje = null, etiqueta = null }: { v: Veredicto; variante?: VarianteChipVeredicto; puntaje?: number | null; etiqueta?: string | null }) {
   return (
     <span className={`chip-v ${CLASE[v] ?? "a"}${variante === "sobre-fondo" ? " sobre" : ""}`} data-veredicto={v} data-puntaje={puntaje ?? undefined}>
-      {signoVeredicto(v)} {etiquetaVeredicto(v, "frase")}{puntaje != null ? ` · ${puntaje}` : ""}
+      {signoVeredicto(v)} {etiqueta ?? etiquetaVeredicto(v, "frase")}{puntaje != null ? ` · ${puntaje}` : ""}
     </span>
   );
 }

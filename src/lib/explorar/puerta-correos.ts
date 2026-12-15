@@ -57,7 +57,11 @@ export function lineaConvienen(n: number, total: number | null | undefined): str
 }
 
 /** N: los deptos de la selección que convienen. Los que entran por negociar (`tramo: "negociar"`) no se cuentan. */
-export const convienenEnSeleccion = (deptos: ReadonlyArray<object>): number => deptos.filter((d) => (d as { tramo?: unknown }).tramo !== "negociar").length;
+/** Con la regla nueva (tanda 6), un Ajustar no cuenta aunque no vaya por el tramo de negociar: solo los Comprar, como el mapa y la landing. */
+export const convienenEnSeleccion = (deptos: ReadonlyArray<object>): number => deptos.filter((d) => {
+  const x = d as { tramo?: unknown; regla?: unknown; veredicto?: unknown };
+  return x.tramo !== "negociar" && (x.regla !== "activo" || x.veredicto === "COMPRAR");
+}).length;
 
 /** El enlace del correo: pasa por la ruta del clic con la consulta (sin consulta, la vista global) y de qué correo es. */
 export function enlacePuertaCorreo(baseClic: string, consulta: string, de: CorreoConPuerta): string {

@@ -305,7 +305,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
                     {informe ? (
                       resumen && <div className="sel-dos" data-primera="informe-propio"><ChipInformePropio resumen={resumen} noche={{ veredicto: it.veredicto, score: it.score }} /></div>
                     ) : (
-                    reglaDeLoGuardado(it) === "activo" ? <CeldasRegla it={it as typeof it & { rebajaPct?: number | null }} cls={{ dos: "sel-dos", k: "sel-k", v: "sel-v", mes: "sel-flujo" }} /> : (
+                    reglaDeLoGuardado(it) === "activo" ? <CeldasRegla it={it as typeof it & { rebajaPct?: number | null; yaNoConviene?: boolean }} cls={{ dos: "sel-dos", k: "sel-k", v: "sel-v", mes: "sel-flujo" }} /> : (
                     <div className="sel-dos">
                       <div>
                         <span className="sel-k">{GUIA.veredicto}</span>
@@ -327,7 +327,7 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
                         <span>{YA_ANALIZADO.texto} ·</span>
                         <EnlaceCarga href={`/analisis/${informe}`}>{YA_ANALIZADO.enlace}</EnlaceCarga>
                       </p>
-                    ) : puede && (
+                    ) : puede && !(it as { yaNoConviene?: boolean }).yaNoConviene && (
                       <button type="button" className="sel-btn" data-primario={i === 0 ? "1" : undefined} onClick={() => { setError(null); setConfirmar({ it, sin: false }); }} disabled={!!generando} {...botonOcupado(generando === it.avisoId)} data-primera="analizar">
                         {generando === it.avisoId ? GUIA.analizando : textoAnalizar(usaRegalo)}
                       </button>

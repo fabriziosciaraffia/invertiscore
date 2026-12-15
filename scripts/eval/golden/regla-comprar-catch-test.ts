@@ -687,7 +687,10 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (hoyC.score !== null || hoyC.veredicto !== "COMPRAR" || hoyC.regla !== "activo") F("18 · un Comprar de la selección no queda sin puntaje y marcado");
     const hoyA = itemConNivelDeHoy(it, { nivel: "Ajustar", rebajaPct: 10 });
     if (hoyA.veredicto !== "AJUSTA SUPUESTOS" || lineaRegla(hoyA).convieneDesde !== "Conviene desde UF 2.700") F(`18 · un Ajustar de la selección dice «${lineaRegla(hoyA).convieneDesde}»`);
-    if (itemConNivelDeHoy(it, { nivel: "No conviene", rebajaPct: null }) !== it || itemConNivelDeHoy(it, { nivel: "Ajustar", rebajaPct: 22 }) !== it) F("18 · un depto que hoy no conviene cambió en la selección (espera la decisión de Fabrizio)");
+    // ACTA (corrección de la tanda 6, 15-dic-2026, decisión de Fabrizio): este chequeo exigía que lo que hoy no conviene quedara como se
+    // guardó, a la espera de la decisión. La decisión llegó: se marca «Ya no conviene», sin puntaje y sin botón; no se reemplaza. Lo
+    // nuevo lo fija §18b (6). Lo que sigue igual: sin nivel de hoy, el depto queda como se guardó.
+    if (itemConNivelDeHoy(it, undefined) !== it) F("18 · un depto sin nivel de hoy cambió en la selección");
     // (f) la vigilancia de Invierte: sin la regla, el cambio de veredicto como hoy; con la regla, el de nivel, y la primera noche, sin aviso
     const v0 = { precioUF: 3000, publicado: true, veredicto: "COMPRAR", flujoCLP: 10000, alcanza: true, publicadorId: null };
     const hoyV = { precioUF: 2900, publicado: true, veredicto: "AJUSTA SUPUESTOS", flujoCLP: 10000, alcanza: true, publicadorId: null };
@@ -724,6 +727,88 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const pf = codigo("src/lib/invierte-v2/perfil-servidor.ts");
     if (!/\.\.\.\(regla \? \{ regla: true \} : \{\}\)/.test(pf) || !/\.\.\.\(p\.regla \? \{ p_regla: true \} : \{\}\)/.test(pf)) F("18 · las opciones de Invierte no piden los candidatos y las alternativas con la regla");
     for (const [f, re] of [["src/lib/guia/seleccion-pagina-servidor.ts", /reglaEncendida\(admin, userId\)[^;]*\? await conNivelDeHoy\(admin, filas\)/], ["src/app/api/deptos/primeros/route.ts", /items: leidos\.items\.map\(\(i\) => itemConNivelDeHoy\(i, niveles\.get\(i\.avisoId\)\)\)/]] as const) if (!re.test(codigo(f))) F(`18 · ${f} no muestra la selección con el nivel de hoy`);
+  }
+
+  // ── §18b · LAS CORRECCIONES DE LA TANDA 6 (revisión de Claude, 15-dic-2026). Acta: (1) un correo con Ajustar nunca dice «N que te
+  //    convienen» a secas: «… y M para negociar», o «M para negociar», con singular y plural, en el asunto, el titular y el cuerpo; (2) el
+  //    número de la franja cuenta solo los Comprar y, con la regla, es el número de la regla; (3) «Conviene desde» va debajo de la línea
+  //    del nivel; (4) en la guía, el rótulo y la cifra en su línea; (5) en Invierte, el tercer nivel se llama «No conviene», también en
+  //    la vigilancia; (6) lo que hoy no conviene se marca «Ya no conviene», sin puntaje y sin botón.
+  {
+    const { itemConNivelDeHoy, lineaRegla, YA_NO_CONVIENE } = await import("../../../src/lib/regla-comprar/correos");
+    const { correoSemanal } = await import("../../../src/lib/email/correo-semanal");
+    const { correoInmediato } = await import("../../../src/lib/email/correo-inmediato");
+    const { INMEDIATO } = await import("../../../src/lib/guia/inmediato");
+    const { convienenEnSeleccion } = await import("../../../src/lib/explorar/puerta-correos");
+    const { CeldasRegla } = await import("../../../src/components/regla-comprar/CeldasRegla");
+    const { ChipInvierte, PuntajeInvierte } = await import("../../../src/components/invierte-v2/PuntajeInvierte");
+    const { lineaCambio, textoVeredicto } = await import("../../../src/lib/invierte-v2/cambios");
+    const dep = (veredicto: string, regla: "activo" | "motor" | null = "activo") => ({ comuna: "Ñuñoa", tipologia: "2D1B", m2: 52, precioUF: 3980, veredicto, score: null, flujo: -21000, url: "https://refranco.ai/semanal", ...(regla ? { regla } : {}), ...(veredicto === "AJUSTA SUPUESTOS" ? { nivel: "Ajustar", rebajaPct: 8 } : { nivel: "Comprar" }) });
+    const datos = (deptos: unknown[]) => ({ variante: "tarjetas" as const, nombre: "Camila", busca: "2 dormitorios, Ñuñoa", piePct: 20, plazoAnios: 30, deptos: deptos as never, saldo: 1, conRegalo: false, urlBoton: "https://refranco.ai/semanal", urlTres: "https://refranco.ai/checkout", urlBaja: "https://refranco.ai/semanal/baja" });
+    const C = "COMPRAR", A = "AJUSTA SUPUESTOS";
+    // (1) el semanal: asunto, titular y cuerpo
+    const semanal: Array<[string[], string, string]> = [
+      [[C, C, C], "Encontré 3 que te convienen", "encontré 3 que te convienen."],
+      [[C], "Encontré 1 que te conviene", "encontré 1 que te conviene."],
+      [[C, C, A], "Encontré 2 que te convienen y 1 para negociar", "encontré 2 que te convienen y 1 para negociar."],
+      [[C, A, A], "Encontré 1 que te conviene y 2 para negociar", "encontré 1 que te conviene y 2 para negociar."],
+      [[A], "Encontré 1 para negociar", "encontré 1 para negociar."],
+      [[A, A], "Encontré 2 para negociar", "encontré 2 para negociar."],
+    ];
+    for (const [vs, asunto, cuerpo] of semanal) {
+      const c = correoSemanal(datos(vs.map((v) => dep(v))));
+      if (c.subject !== asunto) F(`18b · el semanal con [${vs.join(", ")}] tiene el asunto «${c.subject}», debía «${asunto}»`);
+      if (!c.html.includes(`>${asunto}</td>`)) F(`18b · el titular del semanal con [${vs.join(", ")}] no es «${asunto}»`);
+      if (!c.html.includes(cuerpo)) F(`18b · el cuerpo del semanal con [${vs.join(", ")}] no dice «${cuerpo}»`);
+      if (vs.includes(A) && /\d+ que te convienen?(?! y)[.<]/.test(c.html.replace(/<title>[^<]*<\/title>/, ""))) F(`18b · el semanal con Ajustar dice «que te convienen» sin «para negociar»`);
+    }
+    // sin la regla, los textos de hoy
+    const hoy = correoSemanal(datos([dep(C, null), dep(C, null)]));
+    if (hoy.subject !== "Encontré 2 que te convienen" || !hoy.html.includes("resultan con tu pie de 20% y tu plazo de 30 años")) F(`18b · sin la regla, el semanal cambió: «${hoy.subject}»`);
+    // el inmediato
+    const inm = (vs: string[], regla: "activo" | null = "activo") => correoInmediato({ nombre: "Camila", busca: "2 dormitorios, Ñuñoa", piePct: 20, plazoAnios: 30, deptos: vs.map((v) => dep(v, regla)) as never, urlBoton: "https://refranco.ai/semanal", urlComprar: "https://refranco.ai/checkout", urlBaja: "https://refranco.ai/baja", saldo: 1 } as never);
+    for (const [vs, asunto] of [[[C, C, A], "Aparecieron 2 que te convienen y 1 para negociar"], [[A], "Apareció 1 para negociar"], [[C], "Apareció 1 que te conviene"], [[C, C], "Aparecieron 2 que te convienen"]] as Array<[string[], string]>) {
+      const c = inm(vs);
+      if (c.subject !== asunto || !c.html.includes(`${asunto}</td>`)) F(`18b · el inmediato con [${vs.join(", ")}] dice «${c.subject}», debía «${asunto}»`);
+    }
+    if (inm([C, A]).html.includes("deptos que convienen con lo que buscas")) F("18b · el inmediato con Ajustar dice «deptos que convienen»");
+    const inmHoy = inm([C, C], null);
+    if (inmHoy.subject !== INMEDIATO.asunto || !inmHoy.html.includes(INMEDIATO.titularVarios(2))) F("18b · sin la regla, el inmediato cambió");
+    // (2) la franja cuenta solo los Comprar
+    if (convienenEnSeleccion([dep(C), dep(A), dep(C)]) !== 2) F(`18b · la franja cuenta ${convienenEnSeleccion([dep(C), dep(A), dep(C)])} con [Comprar, Ajustar, Comprar], debía 2`);
+    if (convienenEnSeleccion([{ tramo: "negociar" }, {}, { veredicto: A }]) !== 2) F("18b · sin la regla, la franja cambió");
+    const pcs = codigo("src/lib/explorar/puerta-correos-servidor.ts");
+    if (!/convienenGuardado\(p\.regla === true\)/.test(pcs)) F("18b · la franja de un correo con la regla no lee el número de la regla");
+    for (const [g, re] of [["src/lib/guia/semanal-servidor.ts", /de: "semanal", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.deptosCortos\]\), regla: correoConRegla\(deptos\)/], ["src/lib/guia/del-dia-servidor.ts", /de: "del_dia", n: convienenEnSeleccion\(\[\.\.\.deptos, \.\.\.cortos\]\), regla: correoConRegla\(deptos\)/], ["src/lib/guia/inmediato-servidor.ts", /de: "inmediato", n: convienenEnSeleccion\(items\), regla: correoConRegla\(items\)/]] as const) if (!re.test(codigo(g))) F(`18b · ${g} no pide la franja con la regla del correo`);
+    // (3) «Conviene desde» debajo de la línea del nivel
+    const aj = correoSemanal(datos([dep(A)])).html;
+    const iN = aj.indexOf('data-regla="nivel"'), iC = aj.indexOf('data-regla="conviene-desde"');
+    if (iN < 0 || iC < 0 || iC < iN) F(`18b · en el correo, «Conviene desde» no va debajo de la línea del nivel (${iN}, ${iC})`);
+    // (4) la guía: el rótulo y la cifra, cada uno en su línea
+    const g = renderToStaticMarkup(createElement(CeldasRegla, { it: { veredicto: C, flujo: -61000, precioUF: 3000 }, cls: { dos: "guia-dos", k: "guia-k", v: "guia-ver", mes: "guia-flujo" } }));
+    if (!/<div class="guia-k">Veredicto<\/div>/.test(g) || !/<div class="guia-k">Pones al mes<\/div><div class="guia-flujo" data-regla="mes">\$61\.000<\/div>/.test(g)) F(`18b · en la guía, el rótulo y la cifra salen pegados: ${g.replace(/<[^>]+>/g, "|")}`);
+    // (5) Invierte: el tercer nivel se llama «No conviene»
+    const chip = (sin: boolean, v: string) => renderToStaticMarkup(createElement(PuntajeInvierte, { sinPuntaje: sin }, createElement(ChipInvierte, { v: v as never, score: 40 })));
+    if (!/No conviene/.test(chip(true, "BUSCAR OTRA")) || /Buscar/.test(chip(true, "BUSCAR OTRA"))) F(`18b · con la regla, el chip del tercer nivel dice «${chip(true, "BUSCAR OTRA").replace(/<[^>]+>/g, "")}»`);
+    if (!/Ajustar/.test(chip(true, A)) || !/Comprar/.test(chip(true, C))) F("18b · con la regla, el chip no dice el nombre del nivel");
+    if (/No conviene/.test(chip(false, "BUSCAR OTRA"))) F("18b · sin la regla, el chip del tercer nivel cambió");
+    const caida = lineaCambio({ tipo: "nivel", antes: { nivel: "Comprar" }, despues: { nivel: "No conviene" } }, "2026-12-15") ?? "";
+    if (/Buscar/i.test(caida) || !/ya no conviene/.test(caida) || /no conviene.*no conviene/i.test(caida)) F(`18b · la vigilancia dice el cambio a No conviene como «${caida}»`);
+    if (!/Buscar otr/.test(textoVeredicto("COMPRAR", "BUSCAR OTRA"))) F("18b · sin la regla, la vigilancia cambió su frase");
+    if (!/!sinPuntaje && datos\.score != null/.test(codigo("src/components/invierte-v2/TarjetaDepto.tsx"))) F("18b · TarjetaOtra dice el puntaje con la regla");
+    if (!/!sinPuntaje && o\.score != null/.test(codigo("src/app/invierte/[avisoId]/sumar/page.tsx"))) F("18b · los parecidos de sumar dicen el puntaje con la regla");
+    // (6) lo que hoy no conviene: «Ya no conviene», sin puntaje, sin la cifra y sin botón
+    const it = { avisoId: "x", veredicto: "COMPRAR" as string | null, score: 80 as number | null, flujo: -50000, precioUF: 3000 };
+    for (const n of [{ nivel: "No conviene" as const, rebajaPct: null }, { nivel: "Ajustar" as const, rebajaPct: 22 }]) {
+      const x = itemConNivelDeHoy(it, n);
+      if (!x.yaNoConviene || x.score !== null || x.veredicto === "COMPRAR") F(`18b · ${n.nivel} ${n.rebajaPct ?? ""} no queda «Ya no conviene» sin puntaje`);
+      const l = lineaRegla(x);
+      if (l.etiqueta !== YA_NO_CONVIENE || l.mes !== null || l.convieneDesde !== null) F(`18b · lo que ya no conviene dice «${l.etiqueta}» con ${l.mes ? "la cifra" : "—"}`);
+    }
+    if (itemConNivelDeHoy(it, { nivel: "Comprar", rebajaPct: null }).yaNoConviene) F("18b · un Comprar quedó «Ya no conviene»");
+    const sl = codigo("src/app/semanal/semanal-lista.tsx");
+    if (!/if \(it\.yaNoConviene\) return null;/.test(sl) || !/!it\.yaNoConviene && puedeInvertir\(/.test(sl)) F("18b · en la selección, lo que ya no conviene tiene botón");
+    if (!/: puede && !\(it as \{ yaNoConviene\?: boolean \}\)\.yaNoConviene && \(/.test(codigo("src/components/deptos/PrimeraSeleccion.tsx"))) F("18b · en la primera selección, lo que ya no conviene tiene botón");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
