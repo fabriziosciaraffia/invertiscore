@@ -11,6 +11,8 @@
 // pedir por un rato, y la base se lee una vez en ese rato; (3) dos llamadas a la vez comparten un solo
 // pedido; (4) el respaldo es la última UF buena o la de la base, y el número fijo solo si las dos faltan;
 // (5) el respaldo tampoco cuelga.
+// (6) 15-dic-2026: el respaldo de la base va por el cliente sin caché de datos de Next; /api/uf es force-dynamic y sin él la
+// primera UF leída de la base quedaba guardada para siempre. Verificado en rojo con el cliente de siempre.
 // Solo:  node --env-file=.env.local --import tsx scripts/eval/golden/uf-tiempo-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
@@ -146,6 +148,8 @@ export async function runUfTiempoTier(): Promise<{ hard: number }> {
     if (!/const respaldo = o\.respaldo \?\? ufDeLaBase;/.test(src)) F("4 · el lector no usa la base como respaldo (la consulta existe, pero nadie la llama)");
     if (!/\.from\("config"\)\.select\("value"\)\.eq\("key", "uf_value"\)/.test(src)) F("4 · el respaldo no lee la UF del día de la base (`config.uf_value`)");
     if (!/typeof window !== "undefined"/.test(src) || !/await import\("\.\/supabase\/service"\)/.test(src)) F("4 · el respaldo de la base no queda solo en el servidor (import dinámico)");
+    // Sin la caché de datos de Next (15-dic-2026): /api/uf es force-dynamic y sin el cliente sin caché la UF de la base quedaba fija.
+    if (!/const \{ createServiceClientSinCache \} = await import\("\.\/supabase\/service"\);\s*const \{ data \} = await createServiceClientSinCache\(\)\.from\("config"\)/.test(src)) F("4 · el respaldo de la base no usa el cliente sin caché (en /api/uf quedaría guardada la primera lectura)");
   } finally {
     console.error = errorOriginal;
   }
