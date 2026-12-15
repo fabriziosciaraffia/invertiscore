@@ -55,6 +55,11 @@ import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type PantallaDepto } from "./situaciones/depto";
 import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa";
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
+import { CASOS_MI_PERFIL, SIT_MI_PERFIL } from "./situaciones/mi-perfil";
+import { cuentasDelTope, dentroDelTope, mejoras as mejorasPerfil, noConvieneHoy, pedidoMiPerfil, topeDeConversacion, tresQueCalzan } from "../../../src/lib/asesoria/mi-perfil-cuentas";
+import { PERFIL_PAGINA } from "../../../src/lib/asesoria/mi-perfil-pagina";
+import { perfilParaAprobada, perfilTopeSembrado } from "../../../src/lib/franco-conversa/base/perfil-guardado";
+import { topeConAprobada } from "../../../src/lib/invierte-v2/puente-perfil";
 import { COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, etiquetaPrecio, filasAComparar, veredictoVisible } from "../../../src/lib/mis-deptos/comparar-mis";
 import { cifraAlMes as cifraAlMesMapa, quienGana as quienGanaMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { MIS_DEPTOS_COPY, botonMisDeptos, codigoFila, filasMisDeptos, hrefFila, lineaFila, pestanasMisDeptos, puedeVerMisDeptos, tituloFila, type FilaInforme, type FilaMisDeptos, type FilaOrden } from "../../../src/lib/mis-deptos/mis-deptos";
@@ -384,6 +389,102 @@ function resultadoMD(id: string, ctx: Ctx, filas: readonly FilaMisDeptos[], marc
   const texto = [...filas.map((x) => [tituloFila(x), codigoFila(x), lineaFila(x), x.tipo === "orden" ? `${x.estado.chip} · ${MIS_DEPTOS_COPY.paso(x.camino.actual, x.camino.total)}` : MIS_DEPTOS_COPY.conInforme, x.publicado ? null : MIS_DEPTOS_COPY.yaNoEsta].filter(Boolean).join(" | ")), boton ? `[${boton.texto}]` : "(sin botón)"].join("\n");
   return { caso, situacion: SIT_MIS_DEPTOS, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, texto), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
 }
+// ── MI PERFIL (17-dic-2026; láminas 16, 16a y 16b) ──────────────────────────
+/** La página como texto, con las cuentas de mi-perfil-cuentas.ts sobre el universo del banco: la tarjeta del tope, las razones, los 3 y
+ *  «Lo que mejora». En MP-01 y MP-03 se le pregunta además a Franco, con la fila sembrada, «¿hasta cuánto me alcanza?». */
+function correrMiPerfil(id: string, ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const falta = (d: string) => fallas.push({ cat: "falta_lo_esperado", detalle: d });
+  const sobra = (d: string) => fallas.push({ cat: "sobra", detalle: d });
+  const m = { tasaPct: ctx.tasaPct, uf: ctx.uf };
+  const P = PERFIL_PAGINA;
+  // La fila como la deja la conversación nueva (qa-puertac-c, 17-dic-2026): sin tipo de perfil ni aporte, objetivo «ambas».
+  const medias: Record<string, unknown> = { renta_liquida_clp: 3_000_000, tipo_renta: "contrato", pie_uf: 963, rango_edad: "50_54", objetivo: "ambas", aporte_mensual_clp: null, tope_supuestos: { pendientes: ["objetivo", "aporte"] } };
+  const deFranco = (f: Record<string, unknown>): number | null => {
+    const e = estadoInicial({ cuenta: true });
+    sembrarDesdeFila(e, f);
+    const tarjeta = (r: SalidaTurno["r"]) => (r.acciones.find((a) => a.tipo === "tarjeta_tope") as { uf?: number } | undefined)?.uf ?? null;
+    const s1 = turno(e, { tipo: "dice", texto: "¿hasta cuánto me alcanza?" }, ctx);
+    if (tarjeta(s1.r) != null) return tarjeta(s1.r);
+    // La siembra no lleva «compras solo o complementas» (sin segunda renta guardada): Franco lo pregunta antes del tope; se le contesta
+    // «solo», que es lo que la página supone.
+    if (!s1.r.opciones.some((o) => o.id === "g:compra:solo")) return null;
+    lineas.push("(Franco pregunta antes si compra solo o complementa renta)");
+    return tarjeta(turno(s1.estado, { tipo: "dice", texto: "solo" }, ctx).r);
+  };
+  const lineas: string[] = [];
+  const pagina = (f: Record<string, unknown>, aporte: number | null, topeForzado?: number, aprobada = false) => {
+    const pt = perfilTopeSembrado(f);
+    const topeUF = topeForzado ?? topeDeConversacion(pt, m);
+    if (topeUF == null) return null;
+    const c = cuentasDelTope(pt, topeUF, m);
+    const dentro = dentroDelTope(ctx.universo, topeUF, c.plazo, m);
+    const tres = tresQueCalzan(ctx.universo, { plazo: c.plazo, aporte, topeUF, comunas: [], uf: m.uf, rindeMaxTres: ctx.rindeMaxTres });
+    const d = P.dentro(dentro);
+    lineas.push(P.alcanza, `UF ${topeUF.toLocaleString("es-CL")}`, `${P.conPie} UF ${c.pieUF.toLocaleString("es-CL")} · ${P.dividendo} $${c.dividendoCLP.toLocaleString("es-CL")} · ${aporte == null ? `${P.pondriasAlMes} ${P.agregar}` : `${P.pondrias} $${aporte.toLocaleString("es-CL")}`}`, d.fuerte + d.resto, P.verAlcanzan,
+      P.razonPie.c(c.pieUF, topeUF, c.pieNecesarioUF, c.gastosUF));
+    // Como la vista: con una preaprobación aprobada, la razón es la del banco, no el dividendo contra la renta.
+    if (!aprobada && c.dividendoPct != null && c.topePct != null) lineas.push(P.razonDividendo.c(c.dividendoPct, c.topePct));
+    lineas.push(P.tres, ...(tres.length ? tres.map((x) => `${x.comuna} · ${x.dormitorios}D · UF ${x.precioUF.toLocaleString("es-CL")} · ${P.flujo(x.flujo[c.plazo] ?? 0)}`) : [P.sinDeptos]));
+    return { pt, topeUF, c, dentro, tres };
+  };
+  if (id === "MP-01") {
+    const r = pagina(medias, null);
+    const franco = deFranco(medias);
+    if (!r) falta("con la fila a medias la página no tiene tope");
+    else if (franco == null) falta("Franco no muestra su tarjeta del tope con la fila sembrada");
+    else if (franco !== r.topeUF) falta(`la página dice UF ${r.topeUF} y Franco UF ${franco}`);
+    if (!lineas.some((l) => l.includes(`${P.pondriasAlMes} ${P.agregar}`))) falta("sin aporte el chip no dice «Agregar»");
+  } else if (id === "MP-02") {
+    const r = pagina(medias, 110_000);
+    if (!lineas.some((l) => l.includes("Pondrías $110.000"))) falta("con aporte el chip no dice «Pondrías $110.000»");
+    if (r?.tres.some((x) => -(x.flujo[r.c.plazo] ?? 0) > 110_000)) sobra("entre los 3 hay uno que pide poner más de lo que pondría");
+    const nc = r ? noConvieneHoy(ctx.universo, { topeUF: r.topeUF, plazo: r.c.plazo, aporte: 110_000 }, m) : [];
+    for (const x of nc) {
+      if (x.k === "caro") lineas.push(P.caro.t(x.precioUF), P.caro.c(x.poneCLP, x.aporte, x.topeUF));
+      else lineas.push(P.rinde.t(x.dormitorios, x.comuna), P.rinde.c(x.rindePct));
+      if (x.k === "caro" && x.precioUF <= (r?.topeUF ?? 0)) sobra("el ejemplo caro está dentro de su tope");
+      if (x.k === "rinde" && x.rindePct >= m.tasaPct) sobra("el ejemplo que rinde menos que el crédito rinde más");
+    }
+  } else if (id === "MP-03") {
+    const aprob = { montoUF: 4200, banco: "Banco de prueba", vigenteHasta: "2027-06-30" };
+    const pt = perfilTopeSembrado(medias);
+    const tope = topeConAprobada(perfilParaAprobada(pt), aprob, m);
+    pagina(medias, 110_000, tope, true);
+    lineas.push(P.razonAprobada.t, P.razonAprobada.c);
+    if (!(tope > 0)) falta("con preaprobación no hay tope");
+    if (tope === topeDeConversacion(pt, m)) falta("con preaprobación el tope sigue siendo el de la renta (el caso no ejercita la preaprobación)");
+  } else if (id === "MP-04") {
+    const minimo = Math.min(...ctx.universo.map((c) => c.precioUF));
+    const r = pagina(medias, 0, Math.max(10, Math.floor((minimo - 100) / 10) * 10));
+    if (!r || r.dentro !== 0 || r.tres.length) falta(`con un tope bajo el más barato quedan ${r?.dentro} dentro y ${r?.tres.length} de los 3`);
+    if (!lineas.includes(P.sinDeptos)) falta("sin deptos no dice que hoy no hay deptos que calcen");
+  } else if (id === "MP-05") {
+    const r = pagina(medias, null);
+    if (r) {
+      const topeCon = (pie: number) => topeDeConversacion({ ...r.pt, pieUF: pie }, m);
+      const me = mejorasPerfil({ universo: ctx.universo, topeUF: r.topeUF, plazo: r.c.plazo, topeCon, pieUF: r.c.pieUF, preaprobado: "no" }, m);
+      const mp = me.find((x) => x.k === "pie");
+      lineas.push(P.mejora, ...me.map((x) => (x.k === "pie" ? `${P.masPie.t(x.masUF)} · ${P.masPie.c(x.deptos, x.topeUF)}` : `${P.preaprobacion.t} · ${P.preaprobacion.c}`)));
+      const otro = topeCon(r.c.pieUF + 100);
+      if (otro != null && otro > r.topeUF && (!mp || mp.k !== "pie" || mp.topeUF !== otro)) falta("UF 100 más de pie no pasa por la misma regla del tope");
+      if (mp && mp.k === "pie" && mp.deptos !== dentroDelTope(ctx.universo, otro!, r.c.plazo, m) - r.dentro) falta("los deptos que suma el pie no son la diferencia de los que caben");
+      if (!me.some((x) => x.k === "preaprobacion")) falta("sin preaprobación no se ofrece «Una preaprobación»");
+    }
+  } else if (id === "MP-06") {
+    for (const [x, okEsperado] of [[0, true], [300_000, true], [110_000, true], [300_001, false], [-1, false], [1.5, false]] as const) {
+      const ok = pedidoMiPerfil({ aporte: x }) != null;
+      lineas.push(`${x}: ${ok ? "se guarda" : "no se guarda"}`);
+      if (ok !== okEsperado) (ok ? sobra : falta)(`el aporte ${x} ${ok ? "se guarda" : "no se guarda"}`);
+    }
+  }
+  const f = unicas(fallas);
+  const caso = CASOS_MI_PERFIL.find((c) => c.id === id)!;
+  const texto = lineas.join("\n");
+  if (/\bpide\b|cap rate/i.test(texto.replace(/pide poner más/, ""))) f.push({ cat: "sobra", detalle: "la página dice «pide» o «cap rate»" });
+  return { caso, situacion: SIT_MI_PERFIL, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, texto), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
+}
+
 const mdId = (n: number) => `bbbbbbbb-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const mdInf = (n: number, p: Partial<FilaInforme> = {}): FilaInforme => ({ tipo: "informe", avisoId: mdId(n), modalidad: "larga", informeId: `inf-${n}`, creado: "2026-12-01T00:00:00Z", comuna: "Ñuñoa", lugar: "Metro Chile España", codigo: 69000 + n, dormitorios: 2, banos: 1, m2: 50, veredicto: "comprar", publicado: true, cifras: { precioUF: 3000, arriendo: 700_000, rindePct: 7, alMes: 10_000 }, ...p });
 const mdOrden = (n: number, tuyo: boolean): FilaOrden => ({ tipo: "orden", avisoId: mdId(n), modalidad: "larga", informeId: null, comuna: "Providencia", lugar: "Pedro de Valdivia", codigo: 48213, dormitorios: 1, banos: 1, m2: 38, veredicto: "comprar", publicado: true, cifras: { precioUF: 2773, arriendo: null, rindePct: null, alMes: null },
@@ -900,7 +1001,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_MI_PERFIL.map((c) => correrMiPerfil(c.id, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

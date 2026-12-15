@@ -54,7 +54,9 @@ export function runBarrasCookies(F: (m: string) => void): void {
     for (const s of r.selectores) fijasAbajo.add(s);
   }
   if (fijasAbajo.size < 6) F(`1 · el barrido ve solo ${fijasAbajo.size} barras fijas de abajo (¿cambió el formato del CSS?)`);
-  for (const imprescindible of [".md-pie", ".mp-pie", ".iv2-det-accion", ".ex-boton-mapa", ".as-barra"]) if (!fijasAbajo.has(imprescindible)) F(`1 · ${imprescindible} ya no se ve como barra fija de abajo (el barrido no la cubre)`);
+  // ⚠ ACTA 17-dic-2026 (paso 4 del recorrido, láminas 16-16b): Mi perfil ya no tiene barra abajo; lo fijo es solo el círculo de Franco
+  // (.mp-franco), y es el que tiene que subir con el aviso.
+  for (const imprescindible of [".md-pie", ".mp-franco", ".iv2-det-accion", ".ex-boton-mapa", ".as-barra"]) if (!fijasAbajo.has(imprescindible)) F(`1 · ${imprescindible} ya no se ve como barra fija de abajo (el barrido no la cubre)`);
   for (const r of rs) {
     const b = prop(r.cuerpo, "bottom");
     if (b == null) continue;

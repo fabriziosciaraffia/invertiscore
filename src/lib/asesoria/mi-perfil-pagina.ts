@@ -1,0 +1,116 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// LOS TEXTOS DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b del canvas, 17-dic-2026). Los de las láminas van
+// tal como están escritos; los estados que las láminas no dibujan (sin tope, sin pie, sin deptos, la hoja del aporte y la de los datos)
+// son propuesta y van en el reporte. Sin «pide» para lo que cuesta un depto (lo que se pone al mes se «pone»), y sin «cap rate»: lo que
+// rinde se dice en palabras («rinde 3,6 % al año»). Va al navegador: sin dependencias del servidor. Lo fija el tier MI-PERFIL.
+// ─────────────────────────────────────────────────────────────────────────────
+import type { TipoRenta } from "@/lib/tope/regla";
+import { miles, pesos, uf } from "./copy";
+
+/** Lo que pone o le deja al mes, a miles como en el mapa. */
+export const aMilesFlujo = (n: number): number => Math.round(n / 1000) * 1000 || 0;
+const pct1 = (x: number): string => x.toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+export const tipologiaCorta = (d: number): string => (d === 0 ? "estudio" : `${d}D`);
+const TEXTO_RENTA: Record<TipoRenta, string> = { contrato: "Con contrato", boletas: "Con boletas", ambas: "Las dos" };
+export const OPCIONES_RENTA: ReadonlyArray<{ id: TipoRenta; texto: string }> = [
+  { id: "contrato", texto: TEXTO_RENTA.contrato }, { id: "boletas", texto: TEXTO_RENTA.boletas }, { id: "ambas", texto: TEXTO_RENTA.ambas },
+];
+// Los documentos por tipo de renta. Sin el informe de la CMF: «el banco NO pide el informe de la CMF» (corrección de Fabrizio del
+// 30-nov-2026, mi-perfil.ts); la lámina 16a lo nombra y el reporte lo deja como pregunta.
+const DOCS: Record<TipoRenta, string> = {
+  contrato: "Liquidaciones de 3 meses y cotizaciones de AFP de 12 meses.",
+  boletas: "Declaraciones de renta de 2 años y boletas de 6 meses.",
+  ambas: "Liquidaciones de 3 meses, cotizaciones de AFP de 12 meses, declaraciones de renta de 2 años y boletas de 6 meses.",
+};
+
+export const PERFIL_PAGINA = {
+  titulo: "Mi perfil de inversión",
+  mapa: "Mapa",
+  // ── Lámina 16 ──
+  alcanza: "Te alcanza para deptos de hasta",
+  conPie: "Con tu pie de",
+  dividendo: "Dividendo",
+  pondriasAlMes: "Pondrías al mes",
+  pondrias: "Pondrías",
+  agregar: "Agregar",
+  ariaAporte: (a: number | null) => (a == null ? "Agregar cuánto pondrías al mes" : `Cambiar lo que pondrías al mes, hoy ${pesos(a)}`),
+  dentro: (n: number) => ({ fuerte: `${miles(n)} ${n === 1 ? "depto" : "deptos"}`, resto: n === 1 ? " que conviene está dentro de ese monto." : " que convienen están dentro de ese monto." }),
+  verAlcanzan: "Ver los deptos que me alcanzan",
+  razonPie: {
+    t: "Tu ahorro cubre el pie y los gastos de la compra",
+    /** Cuando no alcanza (puede pasar con una preaprobación por más de lo que cubre el ahorro): el título no puede decir que cubre. */
+    tNo: "Tu ahorro no alcanza para el pie y los gastos",
+    c: (pie: number, tope: number, necesita: number, gastos: number) => `Tienes ${uf(pie)}. Para un depto de ${uf(tope)} necesitas ${uf(necesita)} de pie y ${uf(gastos)} de gastos.`,
+  },
+  razonDividendo: {
+    t: "El dividendo cabe en lo que recibes",
+    tNo: "El dividendo pasa del tope de lo que recibes",
+    c: (pct: number, tope: number) => `Es el ${pct} % de lo que recibes al mes; el tope es ${tope} %.`,
+  },
+  razonAprobada: { t: "El banco ya te aprobó el crédito", c: "Tu tope sale de tu preaprobación vigente." },
+  razonPre: {
+    no: { t: "Sin preaprobación no puedes ofertar hoy", c: "Con una, Franco puede ofertar apenas elijas." },
+    tramite: { t: "Tu preaprobación está en trámite", c: "Cuando llegue, Franco puede ofertar apenas elijas." },
+    tengo: { t: "Tienes preaprobación", c: "Franco puede ofertar apenas elijas." },
+  },
+  // Lo que las láminas no dibujan (propuesta, va en el reporte).
+  sinTope: { t: "Todavía no sé hasta cuánto te alcanza", c: "Cuéntale a Franco lo que recibes al mes y cuánto tienes para el pie." },
+  sinPie: { t: "Con tu pie de hoy todavía no alcanza para un usado.", c: "Si juntas pie, cuéntaselo a Franco y lo recalculo." },
+  contarle: "Contarle a Franco",
+  // ── Lámina 16a ──
+  tres: "Los 3 que mejor calzan hoy",
+  tocaUno: "Toca uno para verlo en el mapa.",
+  sinDeptos: "Hoy no hay deptos que calcen con tu perfil.",
+  flujo: (f: number) => { const x = aMilesFlujo(f); return x < 0 ? `Pondrías ${pesos(-x)}` : x > 0 ? `Te deja ${pesos(x)}` : "No pones nada"; },
+  noConviene: "Lo que hoy no te conviene",
+  caro: {
+    t: (precio: number) => `Un depto de ${uf(precio)}`,
+    c: (pone: number, aporte: number | null, tope: number) =>
+      aporte != null && aporte > 0 && pone > 2 * aporte ? `Pondrías ${pesos(pone)} al mes, más del doble de lo que quieres poner.`
+        : aporte != null && pone > aporte ? `Pondrías ${pesos(pone)} al mes, más de lo que quieres poner.`
+          : `Pasa tu tope de ${uf(tope)}.`,
+  },
+  rinde: {
+    t: (dormitorios: number, comuna: string) => `Un ${tipologiaCorta(dormitorios)} en ${comuna}`,
+    c: (pct: number) => `Rinde ${pct1(pct)} % al año, menos que tu crédito.`,
+  },
+  banco: "Lo que te va a pedir el banco",
+  bancoTexto: (t: TipoRenta) => `${DOCS[t]} No los necesitas todavía: te aviso cuando toque.`,
+  actualiza: "Se actualiza cuando cambian los deptos o la tasa.",
+  // ── Lámina 16b ──
+  calculo: "Cómo se calculó",
+  cambiar: "Cambiar mis datos",
+  recibes: "Recibes al mes",
+  pie: "Pie",
+  ingresos: "Tus ingresos",
+  ingresosV: (t: TipoRenta | null) => (t ? TEXTO_RENTA[t] : `${TEXTO_RENTA.contrato} (supuesto)`),
+  credito: "Crédito",
+  creditoV: (anios: number, tasa: number) => `${anios} años · tasa ${pct1(tasa)} %`,
+  dividendoMax: "Dividendo máximo",
+  dividendoMaxV: (p: number) => `${p} % de lo que recibes`,
+  subeUnPunto: "Si la tasa sube un punto",
+  subeUnPuntoV: (x: number) => `${pesos(aMilesFlujo(x))} más al mes`,
+  mejora: "Lo que mejora tu resultado",
+  masPie: { t: (mas: number) => `${uf(mas)} más de pie`, c: (n: number, tope: number) => (n > 0 ? `${miles(n)} ${n === 1 ? "depto" : "deptos"} más` : `hasta ${uf(tope)}`) },
+  preaprobacion: { t: "Una preaprobación", c: "Ofertas hoy" },
+  // ── La hoja del aporte (decisión 2) ──
+  aporte: {
+    t: "¿Cuánto pondrías al mes?",
+    c: "Si el arriendo no cubre todo, lo que pondrías de tu bolsillo. De $0 a $300.000.",
+    ejemplo: "Ejemplo: 100.000",
+    campo: "Lo que pondrías al mes",
+    guardar: "Guardar",
+    mucho: "Hasta $300.000 al mes.",
+    error: "No se pudo guardar. Prueba de nuevo.",
+  },
+  // ── La hoja de los datos (decisión 3) ──
+  datos: {
+    t: "Cambiar mis datos",
+    ingresos: "¿Cómo recibes tus ingresos?",
+    resto: "Lo que recibes, tu pie, tu edad y tus deudas se los cuentas a Franco.",
+    conFranco: "Cambiarlos con Franco",
+    guardar: "Guardar",
+  },
+  cerrar: "Cerrar",
+  abrirChat: "Hablar con Franco",
+} as const;

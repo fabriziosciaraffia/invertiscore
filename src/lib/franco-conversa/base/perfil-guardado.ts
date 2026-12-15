@@ -11,8 +11,8 @@
 // Puro: el servidor (perfil-servidor.ts) lee lo de antes, la UF, la tasa y los documentos. Lo fija el tier FRANCO-BASE §27.
 // ─────────────────────────────────────────────────────────────────────────────
 import { CAMINOS, CAMINO_DE_HOY, FINANCIAMIENTOS, VERSION_REGLA, piePctDe, topesDeCompra, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
-import { supuestosDelChat } from "@/lib/invierte-v2/puente-perfil";
-import { calcularTope, type PerfilTope, type Tope } from "./tope";
+import { supuestosDelChat, type PerfilParaTope } from "@/lib/invierte-v2/puente-perfil";
+import { calcularTope, plazoMascara, type PerfilTope, type Tope } from "./tope";
 import { SUPUESTOS } from "./supuestos";
 import type { EstadoConversacion } from "./estado";
 
@@ -50,6 +50,29 @@ export function sembrarDesdeFila(e: EstadoConversacion, f: Record<string, unknow
   poner("edad", t.edad);
   poner("deudas", t.deudasCLP);
   if (t.renta2CLP != null) { poner("compra", "dos"); poner("renta2", t.renta2CLP); poner("tipoRenta2", t.tipoRenta2); }
+}
+
+/** LO QUE LA CONVERSACIÓN SABE DE UNA FILA, SIN CONVERSAR (Mi perfil de inversión, 17-dic-2026, decisión de Fabrizio: «el tope se calcula
+ *  en vivo con calcularTope, igual que el mapa»). Son exactamente los datos que `sembrarDesdeFila` le pasa a una conversación nueva, así
+ *  que `calcularTope(perfilTopeSembrado(f))` es la cifra que el mapa y Franco muestran para esa cuenta antes de que diga nada nuevo. Lo
+ *  que la fila guarda y la siembra no lleva (el financiamiento, el monto preaprobado y el plazo elegido en una simulación) tampoco entra
+ *  acá: si un día la siembra los lleva, este también. Lo fija el tier MI-PERFIL (la página, el mapa y Franco, la misma cifra). */
+export function perfilTopeSembrado(f: Record<string, unknown> | null): PerfilTope {
+  const t = perfilTopeDeFila(f);
+  return limpio({
+    rentaCLP: t.rentaCLP, tipoRenta: t.tipoRenta, pieUF: t.pieUF, edad: t.edad, deudasCLP: t.deudasCLP,
+    renta2CLP: t.renta2CLP, tipoRenta2: t.renta2CLP != null ? t.tipoRenta2 : undefined,
+  });
+}
+
+/** EL PERFIL PARA EL TOPE CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (17-dic-2026): uno solo para el guardado de la conversación
+ *  (perfil-servidor.ts) y Mi perfil de inversión, para que los dos le pasen a `topeConAprobada` exactamente lo mismo. */
+export function perfilParaAprobada(p: PerfilTope): PerfilParaTope {
+  const pieUF = p.pieUF ?? 0;
+  return {
+    preaprobado: "tengo", pieTiene: pieUF > 0 ? "si" : "no", pieUF, rentaCLP: p.rentaCLP ?? null,
+    otrasCuotasCLP: p.deudasCLP ?? 0, noDiceRenta: p.rentaCLP == null, plazoAnios: plazoMascara(p.edad), tipoRenta: p.tipoRenta ?? "contrato",
+  };
 }
 
 /** Lo que la conversación sabe, listo para guardar. null si no sabe nada que sirva para un perfil (ni pie, ni renta, ni preaprobación). */
