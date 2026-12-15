@@ -55,7 +55,7 @@ import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type PantallaDepto } from "./situaciones/depto";
 import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa";
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
-import { COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, filasAComparar, veredictoVisible } from "../../../src/lib/mis-deptos/comparar-mis";
+import { COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, etiquetaPrecio, filasAComparar, veredictoVisible } from "../../../src/lib/mis-deptos/comparar-mis";
 import { cifraAlMes as cifraAlMesMapa, quienGana as quienGanaMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { MIS_DEPTOS_COPY, botonMisDeptos, codigoFila, filasMisDeptos, hrefFila, lineaFila, pestanasMisDeptos, puedeVerMisDeptos, tituloFila, type FilaInforme, type FilaMisDeptos, type FilaOrden } from "../../../src/lib/mis-deptos/mis-deptos";
 import { aperturaDelEnlace, bienvenidaSeVe, ENLACE_COPY } from "../../../src/lib/explorar/abrir-aviso";
@@ -448,7 +448,7 @@ function textoCompararMis(cmp: readonly FilaMisDeptos[]): string {
   const lineas = [quienGanaMapa(cols), ...cols.map((c, i) => {
     const f = cmp[i];
     const v = veredictoVisible(f);
-    return [c.nombre, f.publicado ? null : MIS_DEPTOS_COPY.yaNoEsta, `${K_CMP.publicado} UF ${miles(c.precioUF)}`, `${str ? K_CMP.ingreso : K_CMP.arriendo} ${c.arriendo != null ? `$${miles(c.arriendo)}` : "—"}`,
+    return [c.nombre, f.publicado ? null : MIS_DEPTOS_COPY.yaNoEsta, `${etiquetaPrecio(f)} UF ${miles(c.precioUF)}`, `${str ? K_CMP.ingreso : K_CMP.arriendo} ${c.arriendo != null ? `$${miles(c.arriendo)}` : "—"}`,
       `${K_CMP.rinde} ${c.rindePct ?? "—"}`, `${cifraAlMesMapa(c.flujo).et} ${cifraAlMesMapa(c.flujo).v}`, `${K_CMP.veredicto} ${v ?? "—"}`, of ? `${COMPARAR_MIS_COPY.ofertar} ${celdaOfertar(f).v}` : null].filter(Boolean).join(" · ");
   }), COMPARAR_MIS_COPY.condiciones];
   return lineas.join("\n");
@@ -483,11 +483,14 @@ function correrCompararMis(id: string, ctx: Ctx, fallas: Falla[], falta: (d: str
   const cols = columnasMisDeptos(cmp);
   if (cols.some((c) => c.score != null)) sobra("una columna trae puntaje");
   if (id === "MD-07" && cols[0]?.flujo !== 25_000) falta("el flujo no es el del informe");
+  // Revisión de Fabrizio (16-dic-2026): a miles, como en el mapa.
+  if (id === "MD-07" && (!texto.includes("+$5.000") || !texto.includes("$20.000 de diferencia"))) falta("las cifras no van a miles como en el mapa («+$5.000», «$20.000 de diferencia»)");
   if (id === "MD-08") {
     if (cols.length !== 3) falta("no son tres columnas");
     if (texto.includes(COMPARAR_MIS_COPY.ofertar)) sobra("sin orden aparece «Precio para ofertar»");
   }
   if (id === "MD-09" && (!texto.includes(MIS_DEPTOS_COPY.yaNoEsta) || cmp[0]?.publicado !== false)) falta("el que salió del mapa no dice «Ya no está publicado»");
+  if (id === "MD-09" && (!texto.includes(`${MIS_DEPTOS_COPY.yaNoEsta} · Precio del informe UF`) || !texto.includes(`${K_CMP.publicado} UF`))) falta("el que salió del mapa no dice «Precio del informe» (o el otro dejó de decir «Publicado»)");
   if (id === "MD-10") {
     if (cmp.some((f) => f.modalidad !== "corta")) sobra("entra uno de renta larga en una comparación de renta corta");
     if (!texto.includes(K_CMP.ingreso)) falta("en renta corta no dice «Ingreso estimado»");

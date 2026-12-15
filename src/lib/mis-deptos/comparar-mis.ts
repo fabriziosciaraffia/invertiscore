@@ -12,7 +12,7 @@
 //   · Renta corta solo con renta corta (la de la primera marcada manda); su fila dice «Ingreso estimado».
 // Puro: lo usan la página, /dev/mis-deptos, el tier MIS-DEPTOS-COMPARAR y el banco.
 // ─────────────────────────────────────────────────────────────────────────────
-import { COMPARAR_MAPA_COPY as K, nombresComparar, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
+import { COMPARAR_MAPA_COPY as K, arriendoDicho, nombresComparar, type DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { MARCADOS_MAX, MARCADOS_MIN, PARAM_COMPARAR, hrefFila, SUPUESTO_MIS, URL_MIS_DEPTOS, type CifrasMis, type FilaMisDeptos, type OfertaMis, type VeredictoMis } from "./mis-deptos";
 
 export const COMPARAR_MIS_COPY = {
@@ -23,6 +23,8 @@ export const COMPARAR_MIS_COPY = {
   sinOferta: "Sin oferta todavía",
   verInforme: "Ver el informe",
   verDepto: "Ver el depto",
+  /** La etiqueta del precio en la columna de un depto que ya salió del mapa (16-dic-2026, revisión de Fabrizio): no está publicado. */
+  precioInforme: "Precio del informe",
   /** La línea del supuesto, igual que en el mapa. */
   condiciones: K.condiciones(SUPUESTO_MIS.piePct, SUPUESTO_MIS.plazo),
 } as const;
@@ -62,10 +64,28 @@ export function columnasMisDeptos(filas: readonly FilaMisDeptos[]): DeptoCmpMapa
     const { cifras: c, veredicto } = delInformeMis(f);
     return {
       avisoId: f.avisoId, nombre: nombres[f.avisoId], dormitorios: f.dormitorios, m2: f.m2, banos: f.banos,
-      precioUF: c.precioUF ?? 0, arriendo: c.arriendo, rindePct: c.rindePct, flujo: c.alMes,
+      // A miles, como en el mapa (16-dic-2026, revisión de Fabrizio): «+$5.000», y la frase dice «$20.000 de diferencia».
+      precioUF: c.precioUF ?? 0, arriendo: aMiles(c.arriendo), rindePct: c.rindePct, flujo: aMiles(c.alMes),
       clase: veredicto ?? "ajustar", score: null, convieneDesdeUF: null,
     };
   });
+}
+
+/** El arriendo y el flujo como se dicen en el mapa: a miles (arriendoDicho). */
+const aMiles = (n: number | null): number | null => (n == null || !Number.isFinite(n) ? null : arriendoDicho(n) || 0);
+
+/** La etiqueta del precio de una columna: «Publicado», o «Precio del informe» si el depto ya salió del mapa. */
+export const etiquetaPrecio = (f: Pick<FilaMisDeptos, "publicado">): string => (f.publicado ? K.publicado : COMPARAR_MIS_COPY.precioInforme);
+
+/** EL ENLACE DEL INICIO (16-dic-2026, decisión de Fabrizio): «Comparar» en los informes del dashboard deja de ir a /comparar y abre la
+ *  comparación de Mis deptos con los dos deptos más recientes que se pueden comparar (con informe y de la misma modalidad; la lista ya
+ *  viene con las de orden primero y los informes del más nuevo al más viejo). Sin dos así, null: no hay enlace. */
+export function enlaceCompararCasa(filas: readonly FilaMisDeptos[]): string | null {
+  for (const m of ["larga", "corta"] as const) {
+    const ids = filas.filter((f) => f.modalidad === m && f.informeId).map((f) => f.informeId as string);
+    if (ids.length >= MARCADOS_MIN) return hrefCompararMis(ids.slice(0, MARCADOS_MIN));
+  }
+  return null;
 }
 
 /** ¿Va la fila «Precio para ofertar»? Solo si al menos uno de los comparados tiene orden. */

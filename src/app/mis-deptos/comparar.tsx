@@ -15,7 +15,7 @@ import { arriendoDicho, cifraAlMes, COMPARAR_MAPA_COPY as K, quienGana } from "@
 import { formaCabecera, partirNombre, sinCortarCodigo } from "@/lib/explorar/codigo";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { MIS_DEPTOS_COPY as C, URL_MIS_DEPTOS, type FilaMisDeptos, type VeredictoMis } from "@/lib/mis-deptos/mis-deptos";
-import { COMPARAR_MIS_COPY as M, celdaOfertar, columnasMisDeptos, conFilaOfertar, veredictoVisible, verColumna } from "@/lib/mis-deptos/comparar-mis";
+import { COMPARAR_MIS_COPY as M, celdaOfertar, columnasMisDeptos, conFilaOfertar, etiquetaPrecio, veredictoVisible, verColumna } from "@/lib/mis-deptos/comparar-mis";
 
 const sinCortarFrase = (t: string) => sinCortarCodigo(t).replace(/(\d) %/g, "$1 %");
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
@@ -97,7 +97,7 @@ export function CompararMisDeptos({ filas }: { filas: readonly FilaMisDeptos[] }
               <p className="ex-cmp-cod f-codigo" data-mis-deptos="comparar-codigo">{partes.codigo ?? ""}</p>
               <p className="ex-cmp-tipo">{tipo}</p>
               <dl className="ex-cmp-filas">
-                <div><dt>{K.publicado}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-mis-deptos="comparar-precio">{c.precioUF ? `UF ${miles(c.precioUF)}` : "—"}</dd></div>
+                <div><dt>{etiquetaPrecio(f)}</dt><dd data-mejor={azulPrecio === i ? "1" : undefined} data-mis-deptos="comparar-precio">{c.precioUF ? `UF ${miles(c.precioUF)}` : "—"}</dd></div>
                 <div><dt>{str ? K.ingreso : K.arriendo}</dt><dd data-mis-deptos="comparar-arriendo">{c.arriendo != null ? `$${miles(arriendoDicho(c.arriendo))}` : "—"}</dd></div>
                 <div><dt>{K.rinde}</dt><dd data-mejor={azulRinde === i ? "1" : undefined} data-mis-deptos="comparar-rinde">{c.rindePct != null ? pct(c.rindePct) : "—"}</dd></div>
                 <div><dt>{cifraAlMes(c.flujo).et}</dt><dd data-mejor={azulFlujo === i ? "1" : undefined} data-mis-deptos="comparar-flujo">{cifraAlMes(c.flujo).v}</dd></div>

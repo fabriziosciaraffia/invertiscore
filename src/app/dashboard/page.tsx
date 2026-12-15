@@ -40,6 +40,7 @@ import { ensureWelcomeEmail, nombreReal, resolveDisplayName } from "@/lib/welcom
 import { HeaderFranco } from "@/components/chrome/HeaderFranco";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { COMPARAR } from "@/lib/lo-que-sigue/copy";
+import { enlaceCompararDeCasa } from "@/lib/mis-deptos/mis-deptos-servidor";
 import {
   queryDashboardRows,
   fetchAllUnits,
@@ -227,9 +228,11 @@ export default async function DashboardPage({
   const unidadesVisibles = itemsVisibles ? contarUnidades(itemsVisibles) : filasPagina.length;
   const groupIds = (todas ?? filasPagina).map((r) => r.ambas_group_id).filter((g): g is string => Boolean(g));
   const francoIds = (todas ?? filasPagina).filter((r) => r.de_franco).map((r) => r.id);
-  const [siblings, origenes] = stats
-    ? await Promise.all([fetchAmbasSiblings(supabase, user.id, groupIds), origenDeInformes(admin, user.id, francoIds)])
-    : [new Map(), {}];
+  // «Comparar» (16-dic-2026, decisión de Fabrizio): con dos o más informes, a la comparación de Mis deptos; sin acceso a Mis deptos o
+  // sin dos deptos comparables, no hay enlace. /comparar queda sin enlaces.
+  const [siblings, origenes, enlaceComparar] = stats
+    ? await Promise.all([fetchAmbasSiblings(supabase, user.id, groupIds), origenDeInformes(admin, user.id, francoIds), stats.total >= 2 ? enlaceCompararDeCasa(admin, user) : Promise.resolve(null)])
+    : [new Map(), {}, null];
   const abrirInformes = ["q", "mod", "v", "o", "page", "group", "open"].some((k) => typeof searchParams[k] === "string");
 
   return (
@@ -290,10 +293,10 @@ export default async function DashboardPage({
           {stats && stats.total > 0 && (
             <FilaPlegada id="informes" titulo={CASA.informes} n={stats.total} marca="informes" abierta={abrirInformes}>
               <div className="ca-informes-cuerpo">
-                {/* Comparar (30-sep-2026): con dos o más informes, lado a lado. */}
-                {stats.total >= 2 && (
+                {/* Comparar (30-sep-2026; desde el 16-dic-2026 a la comparación de Mis deptos): con dos deptos comparables. */}
+                {enlaceComparar && (
                   <p className="mt-2 text-right">
-                    <EnlaceCarga href="/comparar" className="text-[14px] font-semibold text-[var(--franco-text)] underline underline-offset-4" data-lqs="comparar-entrada">
+                    <EnlaceCarga href={enlaceComparar} className="text-[14px] font-semibold text-[var(--franco-text)] underline underline-offset-4" data-lqs="comparar-entrada">
                       {COMPARAR.boton}
                     </EnlaceCarga>
                   </p>

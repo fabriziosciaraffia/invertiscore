@@ -17,6 +17,7 @@ import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { leerBase } from "@/lib/invierte-v2/base-servidor";
 import { caminoDepto, estadoEnBase } from "@/lib/invierte-v2/depto-flujo";
 import { ultimaOrdenDe } from "@/lib/invierte-v2/servidor";
+import { enlaceCompararCasa } from "./comparar-mis";
 import {
   CLAVE_LISTA_MIS_DEPTOS, CLAVE_MODO_MIS_DEPTOS, SUPUESTO_MIS, filasMisDeptos, leerListaMisDeptos, leerModoMisDeptos, puedeVerMisDeptos, veredictoMis,
   type CifrasMis, type FilaInforme, type FilaMisDeptos, type FilaOrden, type ModoMisDeptos, type OfertaMis,
@@ -164,4 +165,15 @@ export async function leerMisDeptos(admin: SupabaseClient, userId: string): Prom
   reportarFalloQuery(ev.error, { ruta: RUTA, operacion: "publicados", userId });
   const publicados = ev.error ? null : new Set(((ev.data ?? []) as { aviso_id: string }[]).map((r) => r.aviso_id));
   return filas.map((f) => ({ ...f, lugar: lugares[f.avisoId] ?? null, codigo: codigos[f.avisoId] ?? null, publicado: f.tipo === "orden" || !publicados || publicados.has(f.avisoId) }));
+}
+
+/** El enlace «Comparar» del inicio (16-dic-2026): a la comparación de Mis deptos, solo si la persona entra a Mis deptos y tiene dos
+ *  deptos comparables; si no, null y el inicio no dibuja el enlace (/comparar queda sin enlaces). */
+export async function enlaceCompararDeCasa(admin: SupabaseClient, user: { id?: string | null; email?: string | null }): Promise<string | null> {
+  if (!user.id || !(await accesoMisDeptos(admin, user))) return null;
+  try {
+    return enlaceCompararCasa(await leerMisDeptos(admin, user.id));
+  } catch {
+    return null;
+  }
 }

@@ -13,14 +13,20 @@
 //      nunca precioSugeridoUF.
 //  6 · Un depto que ya salió del mapa se compara desde su informe, con «Ya no está publicado» y sin foto.
 //  7 · Renta corta solo con renta corta; su fila dice «Ingreso estimado».
-//  8 · /comparar queda como está: ningún enlace nuevo hacia ella (hoy solo el dashboard, fuera de su propia página).
+//  8 · /comparar queda como está, sin enlaces fuera de su propia página (⚠ ACTA 16-dic-2026: antes se aceptaba el del dashboard).
 //  9 · Lo que se lee: sin «pide» ni «puntaje».
+// Revisión de Fabrizio en Chrome (16-dic-2026):
+// 10 · A miles, como en el mapa: el arriendo y el flujo de las columnas y la frase («+$5.000», «$20.000 de diferencia»).
+// 11 · La columna de un depto que ya salió del mapa dice «Precio del informe»; las demás, «Publicado».
+// 12 · El inicio enlaza a la comparación de Mis deptos (enlaceCompararDeCasa), solo con acceso y dos deptos comparables; /comparar
+//      queda SIN enlaces (§8 ahora no acepta ninguno).
 // ─────────────────────────────────────────────────────────────────────────────
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { COMPARAR_MAPA_COPY as K, quienGana } from "../../../src/lib/explorar/comparar-mapa";
 import {
-  COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, filasAComparar, hrefCompararMis, idsCompararMis, veredictoVisible,
+  COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, enlaceCompararCasa, etiquetaPrecio, filasAComparar, hrefCompararMis, idsCompararMis,
+  veredictoVisible,
 } from "../../../src/lib/mis-deptos/comparar-mis";
 import { botonMisDeptos, filasMisDeptos, type FilaInforme, type FilaOrden } from "../../../src/lib/mis-deptos/mis-deptos";
 
@@ -116,7 +122,27 @@ export function runMisDeptosComparar(F: (m: string) => void): void {
 
   // ── 8 · /comparar QUEDA COMO ESTÁ ──
   const enlaces = enlacesAComparar();
-  if (enlaces.join(",") !== "src/app/dashboard/page.tsx") F(`8 · enlaces a /comparar fuera del dashboard: ${enlaces.filter((p) => p !== "src/app/dashboard/page.tsx").join(", ") || "(falta el del dashboard)"}`);
+  if (enlaces.length) F(`8 · enlaces a /comparar: ${enlaces.join(", ")}`);
+
+  // ── 10 · A MILES, COMO EN EL MAPA ──
+  const colM = columnasMisDeptos(filasAComparar(filasMisDeptos([inf(1, { alMes: 25_000, arriendo: 697_400, rindePct: 6.6 }), inf(2, { alMes: 5_113, arriendo: 560_600, rindePct: 7.1 })], []), [infId(1), infId(2)]));
+  if (colM[1]?.flujo !== 5_000 || colM[0]?.arriendo !== 697_000 || colM[1]?.arriendo !== 561_000) F("10 · el flujo o el arriendo de las columnas no van a miles");
+  if (!quienGana(colM).includes("($20.000 de diferencia)")) F("10 · la frase no dice la diferencia a miles");
+  if (columnasMisDeptos(filasAComparar(filasMisDeptos([inf(1, { alMes: -400 }), inf(2)], []), [infId(1), infId(2)]))[0]?.flujo !== 0) F("10 · un flujo de menos de $500 no queda en $0");
+
+  // ── 11 · PRECIO DEL INFORME ──
+  if (etiquetaPrecio({ publicado: false }) !== "Precio del informe" || etiquetaPrecio({ publicado: true }) !== K.publicado) F("11 · la etiqueta del precio no distingue al que salió del mapa");
+  if (!/<dt>\{etiquetaPrecio\(f\)\}<\/dt>/.test(vista) || /<dt>\{K\.publicado\}<\/dt>/.test(vista)) F("11 · la vista no usa etiquetaPrecio en la fila del precio");
+
+  // ── 12 · EL ENLACE DEL INICIO ──
+  const casa = sinComentarios(leer("src/app/dashboard/page.tsx"));
+  const serv = sinComentarios(leer("src/lib/mis-deptos/mis-deptos-servidor.ts"));
+  if (!/stats\.total >= 2 \? enlaceCompararDeCasa\(admin, user\)/.test(casa) || !/\{enlaceComparar && \(/.test(casa) || !/<EnlaceCarga href=\{enlaceComparar\}/.test(casa)) F("12 · el inicio no enlaza a la comparación de Mis deptos (o la dibuja sin enlace)");
+  if (!/if \(!user\.id \|\| !\(await accesoMisDeptos\(admin, user\)\)\) return null;/.test(serv) || !/return enlaceCompararCasa\(await leerMisDeptos\(admin, user\.id\)\);/.test(serv)) F("12 · el enlace del inicio no pasa por la puerta de Mis deptos");
+  const mixta = filasMisDeptos([inf(1), inf(2, {}, { modalidad: "corta" }), inf(3), inf(4)], []);
+  const e = enlaceCompararCasa(mixta);
+  if (!e || !e.startsWith("/mis-deptos?comparar=") || filasAComparar(mixta, idsCompararMis(e.split("=")[1])).length !== 2 || e.includes(infId(2))) F("12 · el enlace del inicio no abre dos deptos comparables de una modalidad");
+  if (enlaceCompararCasa(filasMisDeptos([inf(1), inf(2, {}, { modalidad: "corta" })], [])) !== null) F("12 · sin dos comparables hay enlace");
 
   // ── 9 · LO QUE SE LEE ──
   const textos = JSON.stringify(COMPARAR_MIS_COPY) + vista;
