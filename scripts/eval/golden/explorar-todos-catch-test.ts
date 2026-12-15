@@ -19,6 +19,10 @@
 //  11 · «NUEVO HOY» SIN REPUBLICADOS: el alta es la del primer eslabón de avisos_gemelos.
 //  + LOS TRAMOS: los cortes del código son los de la función explorar_mapa_todos, y el cap rate del tramo es el de la tarjeta.
 // Verificado EN ROJO por mutación (acta al pie). Corre dentro del QUICK. §3, §11 y los tramos leen la base (solo lectura).
+// ACTA (15-dic-2026, decisión de Fabrizio). §3 consultaba explorar_mapa_todos con 7 días fijos; el mapa usa la ventana de 21 días
+// por aviso (desdeVigente, ventana_avisos_desde, desde el 13-dic). Con el lector semanal, los 7 días ponían rojo el tier con el
+// mapa sano (el 15-dic: 210 filas en 7 días contra 24.730 usados en 21). Ahora §3 usa desdeVigente y exige que el portal se lo
+// pase a explorar_mapa_todos. Verificado en rojo: VENTANA_AVISOS_DIAS = 7 da 210 filas; el portal sin desdeVigente, rojo.
 // Solo:  node --env-file=.env.local --import tsx scripts/eval/golden/explorar-todos-catch-test.ts
 // ============================================================================
 import "./als-de-next";
@@ -36,6 +40,7 @@ import * as lu from "../../../src/lib/explorar/lugar";
 import { capRatePct } from "../../../src/lib/explorar/explorar";
 import { sinCifras } from "../../../src/lib/explorar/abierto";
 import { todosDeLaNoche } from "../../../src/lib/explorar/portal-servidor";
+import { desdeVigente } from "../../../src/lib/avisos/ventana-lectura-servidor";
 
 (globalThis as { React?: unknown }).React = React;
 const RAIZ = join(__dirname, "..", "..", "..");
@@ -333,7 +338,10 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
   if (!url || !key) F("11 · sin credenciales de la base: no corrieron las lecturas");
   else {
     const admin = createClient(url, key, { auth: { persistSession: false } });
-    const desde = new Date(Date.now() - 7 * 864e5).toISOString().replace("Z", "");
+    // La ventana del mapa (acta del 15-dic-2026): la que el portal le pasa a explorar_mapa_todos, no 7 días fijos.
+    const desde = await desdeVigente(admin, new Date());
+    const portal = leer("src/lib/explorar/portal-servidor.ts");
+    if (!/const desdeVentana = \(admin: SupabaseClient, ahora: Date\) => desdeVigente\(admin, ahora\);/.test(portal) || !/admin\.rpc\("explorar_mapa_todos", \{ comunas, desde: await desdeVentana\(admin, ahora\)/.test(portal)) F("3 · el portal no llama a explorar_mapa_todos con desdeVigente: el tier ya no mide la ventana del mapa");
     const { data, error } = await admin.rpc("explorar_mapa_todos", { comunas: COMUNAS, desde, pie: 20 });
     const filas = (data ?? []) as unknown[][];
     if (error || filas.length < 1000) F(`3 · explorar_mapa_todos no respondió (${error?.message ?? filas.length})`);
