@@ -105,7 +105,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     const args = {
       analisisId: fila.id, avisoId, veredicto, lugar: lugarDe(input.direccion, fila.comuna ?? input.comuna), conCalle: !!calleDe(input.direccion, fila.comuna ?? input.comuna),
       loQueVe: avisoId ? lecturas[avisoId]?.corta ?? [] : [],
-      firmado: !!invierte?.enMisDeptos || (!!avisoId && abiertos.avisos.has(avisoId) && (await enMisDeptos(admin, quien.id, avisoId))),
+      firmado: !!invierte?.firmado || (!!avisoId && abiertos.avisos.has(avisoId) && (await deptoFirmado(admin, quien.id, avisoId))),
       invertir: invierte?.flujoV2 ?? null,
     };
     // EL MISMO MOTOR DEL INFORME (motor-sim.ts): la UF congelada, la mediana del snapshot y la fecha de creación.
@@ -190,7 +190,7 @@ async function siguienteFranco(admin: SupabaseClient, userId: string, avisoId: s
   return { etapa: r.etapa, chip: r.s?.chip ?? null, titulo: r.s?.titulo ?? null, texto: r.s?.texto ?? null, noAvanzaMotivo: r.noAvanzaMotivo };
 }
 
-async function enMisDeptos(admin: SupabaseClient, userId: string, avisoId: string): Promise<boolean> {
+async function deptoFirmado(admin: SupabaseClient, userId: string, avisoId: string): Promise<boolean> {
   const { data } = await admin.from("inv_deptos").select("aviso_id").eq("user_id", userId).eq("aviso_id", avisoId).eq("estado", "elegido").limit(1);
   return (data ?? []).length > 0;
 }

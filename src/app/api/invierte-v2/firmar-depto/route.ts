@@ -52,7 +52,7 @@ export async function GET(request: Request) {
   if (!aviso) return NextResponse.json({ error: "depto" }, { status: 404 });
   const estado: EstadoFirmaChat = {
     // Cualquier perfil sirve para firmar (06-dic-2026): el de la asesoría, el de la conversación o el de Invierte; la hoja solo usa el pie.
-    firmo: !!orden, enMisDeptos: vista.estado === "ya", conPerfil: !!perfil,
+    firmo: !!orden, firmado: vista.estado === "ya", conPerfil: !!perfil,
     whatsapp: persona?.whatsapp ?? "", deptoCorto: deptoDeLinea(aviso.linea),
   };
   return NextResponse.json(estado, { headers: { "Cache-Control": "no-store" } });

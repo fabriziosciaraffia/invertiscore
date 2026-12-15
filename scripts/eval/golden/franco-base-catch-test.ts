@@ -1578,10 +1578,13 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const cliSrc = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx")), iTp = cliSrc.indexOf("<TarjetaPin");
       // 18w · YA FIRMADO (06-dic-2026, Fabrizio): un depto con la orden firmada no ofrece «Invertir con Franco» otra vez; dice «Ya está en Mis
       // deptos» y enlaza a ese depto. En las dos tarjetas de los 3 (teléfono y computador), en la tarjeta del mapa y en la franja del informe.
+      // Acta (15-dic-2026, Mis deptos con su propia puerta): desde que Mis deptos lista también los informes sin orden, «está en Mis deptos»
+      // dejó de decir «firmó»; el dato que decide esto se llama `firmado` (la prop de la franja, el campo del informe, la respuesta de
+      // firmar-depto) y `urlFirmado` en las tarjetas de los 3. La regla no cambia: solo el nombre, y estos predicados leen el nombre nuevo.
       if (YA_EN_MIS_DEPTOS !== "Ya está en Mis deptos") F("§18 · el enlace al depto firmado no dice «Ya está en Mis deptos»");
-      const yaTres = tresF.match(/\{p\.enMisDeptos\s*\?\s*(?:\(\s*<div className="as-puerta">\s*)?<a className="as-puerta-b[^"]*" href=\{p\.enMisDeptos\} onClick=\{\(ev\) => ev\.stopPropagation\(\)\} data-asesoria="tres-mis-deptos">\{YA_EN_MIS_DEPTOS\}<\/a>(?:\s*<\/div>\s*\))?\s*:\s*(?:\(\s*<div className="as-puerta">\s*)?<button type="button" className="as-puerta-b[^"]*" onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); p\.alInvertir!\(\); \}\} data-asesoria="tres-invertir">\{INVERTIR_CON_FRANCO\}<\/button>/g) ?? [];
-      const asMis = asSrc.match(/enMisDeptos=\{enMisDeptos\(pin\.avisoId\)\}/g) ?? [];
-      if (yaTres.length !== 2 || !/const enMisDeptos = \(id: string\) => \(p\.misDeptos\?\.includes\(id\) \? urlDepto\(id\) : undefined\);/.test(asSrc) || asMis.length !== 2)
+      const yaTres = tresF.match(/\{p\.urlFirmado\s*\?\s*(?:\(\s*<div className="as-puerta">\s*)?<a className="as-puerta-b[^"]*" href=\{p\.urlFirmado\} onClick=\{\(ev\) => ev\.stopPropagation\(\)\} data-asesoria="tres-mis-deptos">\{YA_EN_MIS_DEPTOS\}<\/a>(?:\s*<\/div>\s*\))?\s*:\s*(?:\(\s*<div className="as-puerta">\s*)?<button type="button" className="as-puerta-b[^"]*" onClick=\{\(ev\) => \{ ev\.stopPropagation\(\); p\.alInvertir!\(\); \}\} data-asesoria="tres-invertir">\{INVERTIR_CON_FRANCO\}<\/button>/g) ?? [];
+      const asMis = asSrc.match(/urlFirmado=\{urlFirmado\(pin\.avisoId\)\}/g) ?? [];
+      if (yaTres.length !== 2 || !/const urlFirmado = \(id: string\) => \(p\.misDeptos\?\.includes\(id\) \? urlDepto\(id\) : undefined\);/.test(asSrc) || asMis.length !== 2)
         F("§18 · una tarjeta de los 3 ofrece «Invertir con Franco» por un depto que ya está en Mis deptos");
       if (!/const enMis = !!invierte && etiquetaInvertir\?\.\(p\) === INVERTIR_CON_FRANCO && !!misDeptos\?\.includes\(p\.avisoId\);/.test(pinSrc)
         || !/const yaEnMis = <a className="inv-boton" href=\{urlDepto\(p\.avisoId\)\}[^>]*>\{YA_EN_MIS_DEPTOS\}<\/a>;/.test(pinSrc)
@@ -1592,11 +1595,11 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
         || !/if \(sumado === "si" \|\| sumado === "ya"\) setMisDeptosVivos\(/.test(cliMis))
         F("§18 · el mapa no le pasa a las tarjetas los deptos firmados (también los que firma en esta visita)");
       const infV2 = sinComentarios(leer("src/lib/invierte-v2/informe.ts")), franja = sinComentarios(leer("src/components/invierte/FranjaInvierte.tsx"));
-      if (!/\.from\("inv_deptos"\)\.select\("aviso_id"\)\.eq\("user_id", userId\)\.eq\("aviso_id", avisoId\)\.eq\("estado", "elegido"\)/.test(infV2) || !/flujoV2: urlContacto\([^)]*\), enMisDeptos \}/.test(infV2)
-        || !/const yaEnMis = !!flujoV2 && enMisDeptos && !demo;/.test(franja)
+      if (!/\.from\("inv_deptos"\)\.select\("aviso_id"\)\.eq\("user_id", userId\)\.eq\("aviso_id", avisoId\)\.eq\("estado", "elegido"\)/.test(infV2) || !/flujoV2: urlContacto\([^)]*\), firmado \}/.test(infV2)
+        || !/const yaEnMis = !!flujoV2 && firmado && !demo;/.test(franja)
         || !/\{yaEnMis \? \(\s*<a className="inv-franja-btn" href=\{urlDepto\(depto\.avisoId\)\}[^>]*>\{FRANJA_VER_DEPTO\}<\/a>\s*\) : inscrito \?/.test(franja)
         || !/\{yaEnMis \? \(\s*<p className="inv-franja-t"[^>]*>\{YA_EN_MIS_DEPTOS\}<\/p>/.test(franja)
-        || !/enMisDeptos=\{!!invierte\.enMisDeptos\}/.test(sinComentarios(leer("src/components/guia/InformeDeAviso.tsx"))))
+        || !/firmado=\{!!invierte\.firmado\}/.test(sinComentarios(leer("src/components/guia/InformeDeAviso.tsx"))))
         F("§18 · el informe de un depto que ya está en Mis deptos ofrece «Invertir con Franco» en vez de llevar al depto");
       if (!/notaVer=\{filtroAsesoria \? notaVer\(\{ cuenta: !sinCuenta, creditos: creditosChat \}\) : null\}/.test(iTp < 0 ? "" : cliSrc.slice(iTp, cliSrc.indexOf("/>", iTp)))) F("§18 · la tarjeta del mapa no recibe la nota de «Ver este depto» con Franco abierto");
       // 18v · en el teléfono la tarjeta del mapa se apoya encima de la barra de Franco (revisión visual del 05-dic-2026: a 390 × 844 la barra

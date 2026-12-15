@@ -21,7 +21,7 @@ export const BIENVENIDA_COPY = {
     teToca: "En este depto te toca a ti.",
     loVeoYo: "Este depto lo estoy viendo yo.",
     noAvanza: "Este depto no avanzó.",
-    enMisDeptos: "Este depto ya está en Mis deptos.",
+    firmado: "Este depto ya está en Mis deptos.",
   },
   /** Lámina 15b (tanda 0 del recorrido, 09-dic-2026): el chip dice «Compáralo con otro». */
   comparar: "Compáralo con otro",

@@ -21,7 +21,7 @@ import "./invierte.css";
 const F = INVIERTE_COPY.franja;
 const FRANJA_VER_DEPTO = "Ver mi depto";
 
-export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, demo = false, flujoV2 = null, enMisDeptos = false }: {
+export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, demo = false, flujoV2 = null, firmado = false }: {
   depto: DeptoInvierte;
   inscrito: boolean;
   /** El enlace a la publicación (sale de la portada y va acá, debajo del botón). */
@@ -31,14 +31,14 @@ export function FranjaInvierte({ depto, inscrito: inscritoInicial, publicacion, 
    *  etiqueta de inscrito. Sin él, la franja de Pronto de siempre. */
   flujoV2?: string | null;
   /** Ya firmó la orden por este depto (06-dic-2026): «Ya está en Mis deptos» y el enlace al depto, sin ofrecer invertir otra vez. */
-  enMisDeptos?: boolean;
+  firmado?: boolean;
 }) {
   const posthog = usePostHog();
   const [hoja, setHoja] = useState(false);
   const [contactoV2, setContactoV2] = useState(false);
   const [inscritoPronto, setInscrito] = useState(inscritoInicial);
   const inscrito = !flujoV2 && inscritoPronto;
-  const yaEnMis = !!flujoV2 && enMisDeptos && !demo;
+  const yaEnMis = !!flujoV2 && firmado && !demo;
   useEffect(() => {
     if (!inscritoInicial) posthog?.capture(EVENTOS_INVIERTE.ver, { aviso_id: depto.avisoId, origen: "informe", veredicto: depto.veredicto, sin_cuenta: false });
   }, [depto.avisoId, depto.veredicto, inscritoInicial, posthog]);

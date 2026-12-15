@@ -33,7 +33,7 @@ export function detalleCompacto(pin: PinMapa, codigo?: number | null): string {
  *  cuenta, arriendo y flujo van borrosos. En el computador sigue la tarjeta del panel (TarjetaTres). Lo fija el tier FRANCO-BASE §9. */
 /** En el teléfono con la conversación (06-dic-2026, lámina 11b): las dos puertas lado a lado, «Ver este depto» negra e «Invertir con Franco»
  *  con borde, un poco más ancha (`alInvertir`). Sin ella, el botón de siempre. */
-export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void; enMisDeptos?: string }) {
+export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void; urlFirmado?: string }) {
   const codigos = useCodigos([p.pin.avisoId]);
   const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
   return (
@@ -54,8 +54,8 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
       {p.alInvertir ? (
         <div className="as-tc-puertas" data-asesoria="tres-puertas">
           <button type="button" className="as-puerta-b as-tc-ver" data-negra="1" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>
-          {p.enMisDeptos
-            ? <a className="as-puerta-b as-tc-ver" href={p.enMisDeptos} onClick={(ev) => ev.stopPropagation()} data-asesoria="tres-mis-deptos">{YA_EN_MIS_DEPTOS}</a>
+          {p.urlFirmado
+            ? <a className="as-puerta-b as-tc-ver" href={p.urlFirmado} onClick={(ev) => ev.stopPropagation()} data-asesoria="tres-mis-deptos">{YA_EN_MIS_DEPTOS}</a>
             : <button type="button" className="as-puerta-b as-tc-ver" onClick={(ev) => { ev.stopPropagation(); p.alInvertir!(); }} data-asesoria="tres-invertir">{INVERTIR_CON_FRANCO}</button>}
         </div>
       ) : <button type="button" className="as-principal as-tc-ver" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>}
@@ -65,7 +65,7 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
 
 /** LAS DOS PUERTAS (05-dic-2026, pasada de Fabrizio, punto 11): con la conversación, la tarjeta del panel lleva «Ver este depto» e «Invertir
  *  con Franco» lado a lado, cada una con lo que cuesta debajo, como en el chat (`alInvertir` + `notaVer`). Sin ellas, el botón de siempre. */
-export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void; notaVer?: string; enMisDeptos?: string }) {
+export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; activa: boolean; calle: "foto" | "mapa" | undefined; alVer: () => void; alTocar?: () => void; alInvertir?: () => void; notaVer?: string; urlFirmado?: string }) {
   const codigos = useCodigos([p.pin.avisoId]);
   const conCifras = p.pin.arriendo != null && p.pin.flujo != null;
   return (
@@ -87,9 +87,9 @@ export function TarjetaTres(p: { pin: PinMapa; n: number; sinCuenta: boolean; ac
               <button type="button" className="as-puerta-b" data-negra="1" onClick={(ev) => { ev.stopPropagation(); p.alVer(); }} data-asesoria="tres-ver">{K.tarjeta.ver}</button>
               <span className="as-puerta-nota">{p.notaVer}</span>
             </div>
-            {p.enMisDeptos ? (
+            {p.urlFirmado ? (
               <div className="as-puerta">
-                <a className="as-puerta-b" href={p.enMisDeptos} onClick={(ev) => ev.stopPropagation()} data-asesoria="tres-mis-deptos">{YA_EN_MIS_DEPTOS}</a>
+                <a className="as-puerta-b" href={p.urlFirmado} onClick={(ev) => ev.stopPropagation()} data-asesoria="tres-mis-deptos">{YA_EN_MIS_DEPTOS}</a>
               </div>
             ) : (
               <div className="as-puerta">

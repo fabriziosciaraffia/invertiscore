@@ -65,7 +65,7 @@ export function HojaFirma(p: {
         const d = (await r.json()) as EstadoFirmaChat;
         if (!vivo) return;
         if (d.firmo) {
-          if (d.enMisDeptos) { listoRef.current("ya"); return; }
+          if (d.firmado) { listoRef.current("ya"); return; }
           const s = await fetch(URL_FIRMAR_DEPTO, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avisoId: p.avisoId, soloSumar: true }) });
           const j = (await s.json().catch(() => ({}))) as { sumado?: SumadoChat };
           if (vivo) listoRef.current(j.sumado ?? "otro");

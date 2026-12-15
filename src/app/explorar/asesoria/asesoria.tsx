@@ -1144,10 +1144,10 @@ export function Asesoria(p: {
 
   const nCalzan = calzan?.length ?? null;
   const lugar = lugarDelPerfil(e.donde);
-  const enMisDeptos = (id: string) => (p.misDeptos?.includes(id) ? urlDepto(id) : undefined);
+  const urlFirmado = (id: string) => (p.misDeptos?.includes(id) ? urlDepto(id) : undefined);
   const panelTres = esPC && verTres ? (
     <div className="as-tres-panel" data-asesoria="tres-panel">
-      {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} enMisDeptos={enMisDeptos(pin.avisoId)}
+      {pinesTres.map((pin, i) => <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} urlFirmado={urlFirmado(pin.avisoId)}
         {...(conversa ? { alInvertir: () => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO }), notaVer: notaVer({ cuenta: !p.sinCuenta, creditos: p.sinCuenta ? null : p.creditos ?? null }) } : {})} />)}
     </div>
   ) : null;
@@ -1272,7 +1272,7 @@ export function Asesoria(p: {
           <div className="as-circulo-fila">{burbujaEl}{fab}</div>
           <div ref={filaTresRef} className="as-tres-fila" onScroll={alDeslizarTres}>
             {pinesTres.map((pin, i) => conversa
-              ? <TarjetaTresCompacta key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} alInvertir={() => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO })} enMisDeptos={enMisDeptos(pin.avisoId)} />
+              ? <TarjetaTresCompacta key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} alTocar={() => setActivo(i)} alInvertir={() => tocarConversa({ id: `avanzar:${pin.avisoId}`, texto: INVERTIR_CON_FRANCO })} urlFirmado={urlFirmado(pin.avisoId)} />
               : <TarjetaTres key={pin.avisoId} pin={pin} n={i + 1} sinCuenta={p.sinCuenta} activa={i === activo} calle={calle[pin.avisoId]} alVer={() => verDepto(pin)} />)}
           </div>
         </div>

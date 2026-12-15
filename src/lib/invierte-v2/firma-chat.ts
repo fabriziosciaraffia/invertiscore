@@ -51,7 +51,7 @@ export interface EstadoFirmaChat {
   /** Ya firmó la orden vigente: no hay hoja, el depto se suma y se abre. */
   firmo: boolean;
   /** El depto ya está en Mis deptos. */
-  enMisDeptos: boolean;
+  firmado: boolean;
   /** Tiene el perfil de la asesoría: la hoja de cuatro campos (sin él, el flujo de dos pasos de siempre). */
   conPerfil: boolean;
   whatsapp: string;

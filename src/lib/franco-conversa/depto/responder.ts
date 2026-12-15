@@ -45,7 +45,7 @@ export function bienvenidaDepto(d: Pick<DeptoAbierto, "firmado" | "siguiente">, 
 /** La primera frase de la bienvenida de un depto firmado: cambia con la etapa (las palabras de su página). */
 export function etapaBienvenida(s: SiguienteFranco | null): string {
   const E = BIENVENIDA_COPY.etapa;
-  if (!s) return E.enMisDeptos;
+  if (!s) return E.firmado;
   if (s.etapa === "no_avanza") return E.noAvanza;
   if (s.chip === B4_COPY.pausaChip) return E.pausa;
   if (s.chip === "Te toca a ti") return E.teToca;
