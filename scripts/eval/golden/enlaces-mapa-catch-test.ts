@@ -13,6 +13,8 @@ import { aperturaDelEnlace, bienvenidaSeVe, hrefInforme, ENLACE_COPY, type Aviso
 import { seleccionAlEntrar } from "../../../src/lib/explorar/comparar-mapa";
 import { portalDeUrl, urlDePortal, type PinMapa } from "../../../src/lib/explorar/portal";
 import { compartidoDeUrl } from "../../../src/lib/explorar/enlace-compartido";
+import { deptoDeFilaGuardada } from "../../../src/lib/explorar/fila-guardada";
+import { lineaConPrecio, parecidosQueDan } from "../../../src/lib/explorar/compartir";
 import type { DeptoCompartido } from "../../../src/lib/explorar/compartir";
 
 const leer = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
@@ -75,6 +77,28 @@ export function runEnlacesMapa(F: (m: string) => void): void {
     if (!/if \(hojaComp != null \|\| carrusel\.length > 0\) \{ enlaceMostro\.current = true; return; \}\s*if \(enlaceMostro\.current \|\| enlaceResuelto\.current\) setEsperaEnlace\(false\);/.test(cli)) F("1b · la bienvenida no espera a que se cierre la hoja o la tarjeta del enlace");
   }
 
+  // ── 1c · PARECIDOS SIN INFORME (15-dic-2026, Fabrizio): la fila guardada del aviso da comuna, tipología, m², coordenadas y precio ──
+  {
+    const fila = { comuna: "Providencia", dormitorios: 4, banos: 2, superficie_m2: 100, precio: 230_000_000, moneda: "CLP", lat: -33.428, lng: -70.621 };
+    const d = deptoDeFilaGuardada(fila, 40_000);
+    if (!d || d.comuna !== "Providencia" || d.dormitorios !== 4 || d.m2 !== 100 || d.lat !== -33.428 || d.lng !== -70.621) F("1c · la fila guardada no da comuna, dormitorios, m² y coordenadas");
+    else {
+      if (d.precioUF !== 5750) F("1c · el precio en pesos no se pasa a UF con la UF del día");
+      if (!d.tipologia) F("1c · la fila guardada no da la tipología");
+    }
+    if (deptoDeFilaGuardada({ ...fila, moneda: "UF", precio: 5200 }, 40_000)?.precioUF !== 5200) F("1c · un precio en UF no se respeta");
+    if (deptoDeFilaGuardada({ ...fila, comuna: null }, 40_000) !== null || deptoDeFilaGuardada(null, 40_000) !== null) F("1c · sin comuna (o sin fila) igual arma un depto");
+    const sinPrecio = deptoDeFilaGuardada({ ...fila, precio: null }, 40_000)!;
+    if (sinPrecio.precioUF !== 0 || /UF 0\b/.test(lineaConPrecio(sinPrecio))) F("1c · sin precio la línea dice «UF 0»");
+    const cerca = P("dddddddd-0000-4000-8000-000000000001", { comuna: "Providencia", dormitorios: 4, precioUF: 9000, lat: -33.44, lng: -70.63 });
+    // El de otra comuna queda MÁS cerca: solo la tanda por comuna y tipología (sin precio) pone primero al de Providencia.
+    const lejos = P("dddddddd-0000-4000-8000-000000000002", { comuna: "Ñuñoa", dormitorios: 2, precioUF: 3000, lat: -33.428, lng: -70.621 });
+    if (parecidosQueDan(sinPrecio, [lejos, cerca], A, 1)[0]?.avisoId !== cerca.avisoId) F("1c · sin precio los parecidos no son por comuna y tipología");
+    const srv = sinComentarios(leer("src/lib/explorar/abrir-aviso-servidor.ts"));
+    if (!/const depto = f\?\.depto \?\? \(inf \? await deptoDelInforme\([^)]*\)\.catch\(\(\) => null\) : null\) \?\? \(await deptoGuardado\(admin, avisoId\)\.catch\(\(\) => null\)\);/.test(srv)) F("1c · sin informe la hoja no toma la fila guardada del aviso");
+    const iG = srv.indexOf("async function deptoGuardado("), g = iG < 0 ? "" : srv.slice(iG, srv.indexOf("\n}\n", iG));
+    if (!/\.from\("scraped_properties"\)\.select\("comuna, dormitorios, banos, superficie_m2, precio, moneda, lat, lng"\)\.eq\("id", avisoId\)/.test(g) || /\.(insert|update|upsert|delete)\(/.test(srv)) F("1c · la fila guardada no se lee (o se escribe en la base)");
+  }
   // ── 2 · `?n=10` SIN `a` ──
   {
     const sp = new URLSearchParams("n=10");

@@ -106,7 +106,8 @@ export interface FichaCompartida {
 }
 
 /** «Providencia · 2D2B · 79 m² · UF 4.591»: la línea del depto y su precio. */
-export const lineaConPrecio = (d: Pick<DeptoCompartido, "comuna" | "tipologia" | "m2" | "condicion" | "precioUF">): string => `${lineaDepto(d)} · UF ${miles(d.precioUF)}`;
+/** Sin precio conocido (un aviso que salió del mapa y cuya fila guardada no lo trae), la línea va sin él: nunca «UF 0». */
+export const lineaConPrecio = (d: Pick<DeptoCompartido, "comuna" | "tipologia" | "m2" | "condicion" | "precioUF">): string => (d.precioUF > 0 ? `${lineaDepto(d)} · UF ${miles(d.precioUF)}` : lineaDepto(d));
 
 /**
  * EL TEXTO QUE VIAJA (sin el enlace, que va aparte). Con el veredicto de por defecto: «… · ✓ Comprar 84 al precio
@@ -174,7 +175,8 @@ export function parecidosQueDan(d: DeptoCompartido, pines: readonly PinMapa[], a
   const otros = pines.filter((p) => p.avisoId !== avisoId);
   const cos = Math.cos(((d.lat ?? -33.45) * Math.PI) / 180);
   const dist = (p: PinMapa) => (d.lat == null || d.lng == null ? Math.abs(p.precioUF - d.precioUF) : (p.lat - d.lat) ** 2 + ((p.lng - d.lng) * cos) ** 2);
-  const precioParecido = (p: PinMapa) => Math.abs(p.precioUF - d.precioUF) <= d.precioUF * TOLERANCIA_PRECIO_PARECIDOS;
+  // Sin precio del depto (la fila guardada de un aviso que salió puede no traerlo), los parecidos son por comuna y tipología, cerca.
+  const precioParecido = (p: PinMapa) => !(d.precioUF > 0) || Math.abs(p.precioUF - d.precioUF) <= d.precioUF * TOLERANCIA_PRECIO_PARECIDOS;
   const orden = (a: PinMapa, b: PinMapa) => dist(a) - dist(b) || a.avisoId.localeCompare(b.avisoId);
   const tandas = [
     otros.filter((p) => p.comuna === d.comuna && p.dormitorios === d.dormitorios && precioParecido(p)),

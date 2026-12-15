@@ -57,10 +57,11 @@ import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
 import { MIS_DEPTOS_COPY, botonMisDeptos, codigoFila, filasMisDeptos, hrefFila, lineaFila, pestanasMisDeptos, puedeVerMisDeptos, tituloFila, type FilaInforme, type FilaMisDeptos, type FilaOrden } from "../../../src/lib/mis-deptos/mis-deptos";
 import { aperturaDelEnlace, bienvenidaSeVe, ENLACE_COPY } from "../../../src/lib/explorar/abrir-aviso";
+import { deptoDeFilaGuardada } from "../../../src/lib/explorar/fila-guardada";
 import { seleccionAlEntrar } from "../../../src/lib/explorar/comparar-mapa";
 import { portalDeUrl, urlDePortal } from "../../../src/lib/explorar/portal";
 import { compartidoDeUrl } from "../../../src/lib/explorar/enlace-compartido";
-import { COMPARTIR_COPY } from "../../../src/lib/explorar/compartir";
+import { COMPARTIR_COPY, lineaConPrecio } from "../../../src/lib/explorar/compartir";
 import { MOTOR_MUESTRA } from "../../../src/lib/invierte-v2/muestra-motor";
 import { cifrasDeDepto } from "../../../src/lib/invierte-v2/cifras-motor";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
@@ -458,6 +459,17 @@ function correrEnlaceSalio(ctx: Ctx, conInforme: boolean): Resultado {
   const texto = COMPARTIR_COPY.caido.despublicado + (conInforme ? ` [${ENLACE_COPY.verInforme}]` : "");
   return resultadoEM(conInforme ? "EM-01" : "EM-02", ctx, texto, fallas);
 }
+/** EM-06: sin informe, los parecidos salen de la fila guardada del aviso. */
+function correrEnlaceSinInforme(ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const depto = deptoDeFilaGuardada({ comuna: "Providencia", dormitorios: 2, banos: 2, superficie_m2: 60, precio: 192_000_000, moneda: "CLP", lat: -33.43, lng: -70.61 }, 40_000);
+  if (!depto) fallas.push({ cat: "falta_lo_esperado", detalle: "la fila guardada no arma el depto" });
+  const visibles = [emPin("aaaaaaaa-0000-4000-8000-0000000000e6", 4700), emPin("aaaaaaaa-0000-4000-8000-0000000000e7", 5000)];
+  const ap = aperturaDelEnlace({ aviso: { avisoId: EM_AVISO, fuera: true, depto, informe: null }, avisoId: EM_AVISO, enMapa: false, completo: false, visibles });
+  if (ap.tipo !== "caido" || !ap.parecidos.length) fallas.push({ cat: "falta_lo_esperado", detalle: "sin informe, la hoja no ofrece parecidos" });
+  if (ap.tipo === "caido" && ap.informe) fallas.push({ cat: "sobra", detalle: "sin informe, la hoja ofrece uno" });
+  return resultadoEM("EM-06", ctx, `${COMPARTIR_COPY.caido.despublicado} · ${depto ? lineaConPrecio(depto) : ""}`, fallas);
+}
 /** EM-05: la primera vez por un `?a=`, la hoja sola; la bienvenida al cerrarla. */
 function correrEnlaceBienvenida(ctx: Ctx): Resultado {
   const fallas: Falla[] = [];
@@ -820,7 +832,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

@@ -4,7 +4,8 @@
 //   · ¿Salió del mapa? fichaCompartida sin veredicto: despublicado, o sin evaluación (null).
 //   · Si salió y hay cuenta: el informe más reciente que la persona tiene de ese aviso, en la modalidad del mapa.
 //   · La línea del depto, para los parecidos: la de la ficha; si el aviso ya no tiene evaluación (un despublicado sale de
-//     avisos_evaluados y con eso pierde su precio), la del informe, con las coordenadas del aviso si siguen en la base.
+//     avisos_evaluados y con eso pierde su precio), la del informe, con las coordenadas del aviso si siguen en la base; sin informe, la
+//     de la fila guardada del aviso (comuna, tipología, m², coordenadas y precio; solo lectura, 15-dic-2026).
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { tipologiaDe } from "@/lib/lo-que-sigue/perfil";
@@ -12,6 +13,7 @@ import { fichaCompartida } from "./compartir-servidor";
 import type { DeptoCompartido } from "./compartir";
 import { compartidoDeUrl, esAvisoId } from "./enlace-compartido";
 import { hrefInforme, type AvisoDelEnlace } from "./abrir-aviso";
+import { deptoDeFilaGuardada, type FilaGuardadaAviso } from "./fila-guardada";
 
 export async function avisoDelEnlace(admin: SupabaseClient, sp: URLSearchParams, userId: string | null, modalidad: "ltr" | "str"): Promise<AvisoDelEnlace | null> {
   if (compartidoDeUrl(sp)) return null;
@@ -24,7 +26,7 @@ export async function avisoDelEnlace(admin: SupabaseClient, sp: URLSearchParams,
   const fuera = !f || f.estado === "despublicado";
   if (!fuera) return { avisoId, fuera: false, depto: null, informe: null };
   const inf = userId ? await informeDe(admin, userId, avisoId, modalidad).catch(() => null) : null;
-  const depto = f?.depto ?? (inf ? await deptoDelInforme(admin, avisoId, inf.input).catch(() => null) : null);
+  const depto = f?.depto ?? (inf ? await deptoDelInforme(admin, avisoId, inf.input).catch(() => null) : null) ?? (await deptoGuardado(admin, avisoId).catch(() => null));
   return { avisoId, fuera: true, depto, informe: inf ? { id: inf.id, href: inf.href } : null };
 }
 
@@ -34,6 +36,16 @@ async function informeDe(admin: SupabaseClient, userId: string, avisoId: string,
     .order("created_at", { ascending: false }).limit(1);
   const fila = data?.[0] as { id?: string; input_data?: Record<string, unknown> | null } | undefined;
   return fila?.id ? { id: fila.id, href: hrefInforme(fila.id, modalidad), input: fila.input_data ?? {} } : null;
+}
+
+/** La línea del depto desde la fila guardada del aviso (sin informe). Solo lectura; la UF del día para un precio en pesos. */
+async function deptoGuardado(admin: SupabaseClient, avisoId: string): Promise<DeptoCompartido | null> {
+  const [{ data }, cfg] = await Promise.all([
+    admin.from("scraped_properties").select("comuna, dormitorios, banos, superficie_m2, precio, moneda, lat, lng").eq("id", avisoId).order("id").limit(1).maybeSingle(),
+    admin.from("config").select("value").eq("key", "uf_value").maybeSingle(),
+  ]);
+  const uf = Number((cfg.data as { value?: unknown } | null)?.value);
+  return deptoDeFilaGuardada(data as FilaGuardadaAviso | null, Number.isFinite(uf) && uf > 0 ? uf : null);
 }
 
 /** La línea del depto desde el informe (precio en UF, comuna, dormitorios, baños, superficie) y las coordenadas del aviso. */
