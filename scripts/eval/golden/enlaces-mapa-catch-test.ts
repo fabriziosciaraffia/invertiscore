@@ -97,7 +97,7 @@ export function runEnlacesMapa(F: (m: string) => void): void {
     const srv = sinComentarios(leer("src/lib/explorar/abrir-aviso-servidor.ts"));
     if (!/const depto = f\?\.depto \?\? \(inf \? await deptoDelInforme\([^)]*\)\.catch\(\(\) => null\) : null\) \?\? \(await deptoGuardado\(admin, avisoId\)\.catch\(\(\) => null\)\);/.test(srv)) F("1c · sin informe la hoja no toma la fila guardada del aviso");
     const iG = srv.indexOf("async function deptoGuardado("), g = iG < 0 ? "" : srv.slice(iG, srv.indexOf("\n}\n", iG));
-    if (!/\.from\("scraped_properties"\)\.select\("comuna, dormitorios, banos, superficie_m2, precio, moneda, lat, lng"\)\.eq\("id", avisoId\)/.test(g) || /\.(insert|update|upsert|delete)\(/.test(srv)) F("1c · la fila guardada no se lee (o se escribe en la base)");
+    if (!/\.from\(.scraped_properties.\)\.select\("comuna, dormitorios, banos, superficie_m2, precio, moneda, lat, lng"\)\.eq\("id", avisoId\)/.test(g) || /\.(insert|update|upsert|delete)\(/.test(srv)) F("1c · la fila guardada no se lee (o se escribe en la base)");
   }
   // ── 2 · `?n=10` SIN `a` ──
   {
