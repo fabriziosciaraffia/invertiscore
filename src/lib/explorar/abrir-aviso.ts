@@ -42,6 +42,11 @@ export function aperturaDelEnlace(p: { aviso: AvisoDelEnlace | null; avisoId: st
   return p.completo ? { tipo: "limpiar" } : { tipo: "esperar" };
 }
 
+/** LA BIENVENIDA ESPERA A LA HOJA DEL ENLACE (15-dic-2026, revisión de Claude en el preview): quien llega por primera vez con `?a=` veía
+ *  la hoja «ya no está» y la bienvenida encimadas. Mientras el enlace no se resolvió, o su hoja o su tarjeta siguen abiertas, la
+ *  bienvenida espera; aparece al cerrarlas. */
+export const bienvenidaSeVe = (p: { pendiente: boolean; esperaEnlace: boolean; hojaAbierta: boolean }): boolean => p.pendiente && !p.esperaEnlace && !p.hojaAbierta;
+
 /** La dirección del informe de un aviso: renta corta tiene su propia página. */
 export const hrefInforme = (id: string, modalidad: "ltr" | "str"): string => (modalidad === "str" ? `/analisis/renta-corta/${id}` : `/analisis/${id}`);
 

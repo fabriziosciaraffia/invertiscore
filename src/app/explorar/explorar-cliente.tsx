@@ -66,7 +66,7 @@ import { conParteBase, conParteNo, conSello, urlUniverso } from "@/lib/explorar/
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
 import { sinCortarCodigo } from "@/lib/explorar/codigo";
-import { aperturaDelEnlace, type AvisoDelEnlace } from "@/lib/explorar/abrir-aviso";
+import { aperturaDelEnlace, bienvenidaSeVe, type AvisoDelEnlace } from "@/lib/explorar/abrir-aviso";
 import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, conCifrasDelServidor, franjaComparando, sumarSeleccion, seleccionAlEntrar, type CifrasServidor } from "@/lib/explorar/comparar-mapa";
 import { planCompararDesdeFranco } from "@/lib/explorar/accion-pantalla";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
@@ -429,6 +429,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [focoUsado, setFocoUsado] = useState(!compartido && !abrirProp);
   const compartidoResuelto = useRef(false);
   const enlaceResuelto = useRef(false);
+  // La bienvenida espera a lo que abre el enlace (`?a=`): su hoja o su tarjeta; aparece cuando se cierran (bienvenidaSeVe).
+  const [esperaEnlace, setEsperaEnlace] = useState(!!abrirProp && !compartido);
+  const enlaceMostro = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
   const vivo = useRef(true);
   const uf = cuenta.finanzas.uf;
@@ -1106,6 +1109,11 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     if (ap.tipo === "caido") setHojaComp({ tipo: "caido", estado: "despublicado", depto: ap.depto, parecidos: ap.parecidos, propio: { informe: ap.informe } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [universo, universoNo, esperaCapa, abrir, visiblesNeg.length, visiblesNo.length]);
+  useEffect(() => {
+    if (!esperaEnlace) return;
+    if (hojaComp != null || carrusel.length > 0) { enlaceMostro.current = true; return; }
+    if (enlaceMostro.current || enlaceResuelto.current) setEsperaEnlace(false);
+  }, [esperaEnlace, hojaComp, carrusel.length, sel]);
   // VOLVER AL MAPA (04-nov-2026, volver-al-mapa.ts): los pines analizados en esta pestaña se suman a los de la cuenta —al volver con
   // «atrás», la página puede venir del caché, con la cuenta de antes—, y si la página no trajo el pin abierto, el que quedó en la
   // barra antes de ir al informe: su tarjeta se abre y el mapa se centra en él.
@@ -1751,7 +1759,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       )}
       {/* UNA SOLA CIFRA (arreglos antes del merge, 30-nov-2026): en la vista global, la bienvenida dice el número del contador del mapa (el
           universo que se dibuja); con filtros en la dirección, el de todo el sitio que contó el servidor. */}
-      {bienvenida && total != null && <Bienvenida n={esVistaGlobal(filtros) && conteo ? conteo.comprar : inicial.convienen ?? inicial.n ?? total} negociados={inicial.negociadosGlobal} alCerrar={() => setBienvenida(false)} />}
+      {total != null && bienvenidaSeVe({ pendiente: bienvenida, esperaEnlace, hojaAbierta: hojaComp != null }) && <Bienvenida n={esVistaGlobal(filtros) && conteo ? conteo.comprar : inicial.convienen ?? inicial.n ?? total} negociados={inicial.negociadosGlobal} alCerrar={() => setBienvenida(false)} />}
       {calculo && <HojaCalculo tasa={inicial.tasa} elegida={filtros.tasa} sinCuenta={sinCuenta} alCerrar={() => setCalculo(false)} />}
 
       {confirmar && (

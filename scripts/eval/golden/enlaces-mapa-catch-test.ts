@@ -9,7 +9,7 @@
 //      recargar esa página; cualquier otra entrada empieza sin selección.
 // ──────────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
-import { aperturaDelEnlace, hrefInforme, ENLACE_COPY, type AvisoDelEnlace } from "../../../src/lib/explorar/abrir-aviso";
+import { aperturaDelEnlace, bienvenidaSeVe, hrefInforme, ENLACE_COPY, type AvisoDelEnlace } from "../../../src/lib/explorar/abrir-aviso";
 import { seleccionAlEntrar } from "../../../src/lib/explorar/comparar-mapa";
 import { portalDeUrl, urlDePortal, type PinMapa } from "../../../src/lib/explorar/portal";
 import { compartidoDeUrl } from "../../../src/lib/explorar/enlace-compartido";
@@ -61,6 +61,18 @@ export function runEnlacesMapa(F: (m: string) => void): void {
     const page = sinComentarios(leer("src/app/explorar/page.tsx"));
     if ((page.match(/avisoDelEnlace\(/g) ?? []).length !== 2 || (page.match(/enlace=\{enlace\}/g) ?? []).length !== 2) F("1 · el mapa con y sin cuenta no recibe el aviso del enlace");
     if (!/avisoDelEnlace\(createServiceClient\(\), sp, null, filtros\.modalidad\)/.test(page)) F("1 · sin cuenta se busca un informe propio");
+  }
+
+  // ── 1b · LA BIENVENIDA ESPERA A LA HOJA DEL ENLACE (revisión de Claude, 15-dic-2026) ──
+  {
+    if (bienvenidaSeVe({ pendiente: true, esperaEnlace: false, hojaAbierta: true })) F("1b · la bienvenida tapa la hoja del enlace");
+    if (bienvenidaSeVe({ pendiente: true, esperaEnlace: true, hojaAbierta: false })) F("1b · la bienvenida sale antes de que el enlace abra su hoja o su tarjeta");
+    if (!bienvenidaSeVe({ pendiente: true, esperaEnlace: false, hojaAbierta: false })) F("1b · la bienvenida no aparece al cerrar la hoja");
+    if (bienvenidaSeVe({ pendiente: false, esperaEnlace: false, hojaAbierta: false })) F("1b · la bienvenida sale sin estar pendiente");
+    const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
+    if (!/\{total != null && bienvenidaSeVe\(\{ pendiente: bienvenida, esperaEnlace, hojaAbierta: hojaComp != null \}\) && <Bienvenida /.test(cli)) F("1b · el mapa dibuja la bienvenida sin esperar a la hoja del enlace");
+    if (!/const \[esperaEnlace, setEsperaEnlace\] = useState\(!!abrirProp && !compartido\);/.test(cli)) F("1b · un enlace `?a=` no hace esperar a la bienvenida");
+    if (!/if \(hojaComp != null \|\| carrusel\.length > 0\) \{ enlaceMostro\.current = true; return; \}\s*if \(enlaceMostro\.current \|\| enlaceResuelto\.current\) setEsperaEnlace\(false\);/.test(cli)) F("1b · la bienvenida no espera a que se cierre la hoja o la tarjeta del enlace");
   }
 
   // ── 2 · `?n=10` SIN `a` ──
