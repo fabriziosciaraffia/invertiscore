@@ -20,7 +20,8 @@ import { COMPARTIR_COPY, type DeptoCompartido, type EstadoCaido } from "@/lib/ex
 import { claseDePin, conCifrasNegociado, esNegociado, NEGOCIAR_COPY } from "@/lib/explorar/capa-negociar";
 import { YA_ANALIZADO } from "@/lib/guia/semanal-str";
 import { Borroso, ImagenDepto, useCalle, VeredictoDelPin, VeredictosNegociado } from "./tarjeta-pin";
-import { CompartidoCaido } from "./compartido-caido";
+import { CompartidoCaido, tituloCaido } from "./compartido-caido";
+import { ENLACE_COPY } from "@/lib/explorar/abrir-aviso";
 import { ChipInformePropio } from "@/components/guia/ChipInformePropio";
 import type { ResumenInforme } from "@/lib/informe-propio";
 
@@ -30,11 +31,14 @@ export type CasoCompartido =
   | { tipo: "pin"; pin: PinMapa }
   | { tipo: "caido"; estado: EstadoCaido; depto: DeptoCompartido | null; parecidos: PinMapa[] };
 
-export function HojaCompartida({ caso, tope = null, sinCuenta, informe = null, resumenes = {}, generando = null, alAnalizar, alVerInforme, alAbrirParecido, alCerrar }: {
+export function HojaCompartida({ caso, tope = null, sinCuenta, propio = null, informe = null, resumenes = {}, generando = null, alAnalizar, alVerInforme, alAbrirParecido, alCerrar }: {
   caso: CasoCompartido;
   /** El tope del enlace de un negociado (el título de «ya no llega»). */
   tope?: number | null;
   sinCuenta: boolean;
+  /** El aviso de un `?a=` propio que salió del mapa (15-dic-2026, abrir-aviso.ts): sin «Te compartieron este depto», y con «Ver tu
+   *  informe» si la persona lo tiene. */
+  propio?: { informe: { id: string; href: string } | null } | null;
   /** El informe del depto si la cuenta ya lo analizó: en vez de «Analizar este», «Ya lo analizaste · Ver informe». */
   informe?: string | null;
   /** El resumen de cada informe propio, por id (05-nov-2026): la tarjeta de un analizado dice SU informe, no la noche. */
@@ -62,7 +66,7 @@ export function HojaCompartida({ caso, tope = null, sinCuenta, informe = null, r
   return (
     <div className="ex-bienvenida-velo ex-comp-velo" data-explorar="compartido-hoja" data-caso={caso.tipo}>
       <section className="ex-bienvenida ex-comp" role="dialog" aria-modal="true" aria-labelledby="ex-comp-t">
-        <h2 id="ex-comp-t" className="ex-comp-t" data-explorar="compartido-titulo">{c.titulo}</h2>
+        {propio ? <h2 id="ex-comp-t" className="sr-only">{caso.tipo === "caido" ? tituloCaido(caso.estado, tope) : c.titulo}</h2> : <h2 id="ex-comp-t" className="ex-comp-t" data-explorar="compartido-titulo">{c.titulo}</h2>}
         {p ? (
           <article className="ex-comp-tarjeta" data-explorar="compartido-tarjeta" data-aviso={p.avisoId}>
             {/* La imagen al costado, más grande que en la tarjeta del pin (la foto de la calle viene de 200 × 200: a todo el ancho se
@@ -101,6 +105,9 @@ export function HojaCompartida({ caso, tope = null, sinCuenta, informe = null, r
               {generando === p.avisoId ? GUIA.analizando : esNegociado(p) && conCifrasNegociado(p) ? NEGOCIAR_COPY.analizarA(p.neg.p) : PORTAL_COPY.analizar}
             </button>
           ))}
+          {!p && propio?.informe && (
+            <EnlaceCarga href={propio.informe.href} className="ex-cta ex-cta-enlace" data-explorar="enlace-ver-informe">{ENLACE_COPY.verInforme}</EnlaceCarga>
+          )}
           <button ref={p ? undefined : boton} type="button" className="ex-enlace ex-comp-mapa" onClick={alCerrar} data-explorar="compartido-ver-mapa">{c.verMapa}</button>
         </div>
       </section>

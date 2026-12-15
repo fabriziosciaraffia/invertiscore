@@ -234,6 +234,21 @@ export function leerSeleccion(raw: string | null, modalidad: string): { ids: str
   } catch { return { ids: [], ver: false }; }
 }
 
+/** ¿Con qué selección entra el mapa? (tanda de los tres hallazgos, 15-dic-2026; decisión de Fabrizio). El modo comparar se restaura
+ *  SOLO al volver: con «atrás» o con «Volver al mapa», que caen las dos en la dirección que el mapa dejó al ir al informe
+ *  (`v`, la misma de hrefDelMapa), o al recargar esa misma página. Cualquier otra entrada (el botón Mapa del menú, un enlace, otra
+ *  búsqueda) empieza sin selección: antes la franja «Toca el depto…» seguía puesta al cambiar de página. La vuelta del alta tiene su
+ *  propio camino (el motivo «comparar» de la vuelta). */
+export function seleccionAlEntrar(raw: string | null, modalidad: string, entrada: { href: string; recarga: boolean }): { ids: string[]; ver: boolean; vuelta: string | null } {
+  let vuelta: string | null = null;
+  try {
+    const x = raw ? (JSON.parse(raw) as { v?: unknown }) : null;
+    vuelta = x && typeof x.v === "string" && x.v.startsWith("/explorar") ? x.v : null;
+  } catch { /* rota: sin selección */ }
+  if (!entrada.recarga && (!vuelta || vuelta !== entrada.href)) return { ids: [], ver: false, vuelta: null };
+  return { ...leerSeleccion(raw, modalidad), vuelta };
+}
+
 /** Sumar uno a la comparación: no se repite y al cuarto no entra. */
 export function sumarSeleccion(ids: readonly string[], id: string): string[] {
   if (ids.includes(id) || ids.length >= COMPARAR_MAPA_MAX) return [...ids];

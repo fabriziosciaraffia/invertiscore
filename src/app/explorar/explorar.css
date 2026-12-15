@@ -500,6 +500,8 @@
 .ex-comp-datos { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .ex-comp-precio { font-size: 22px; }
 .ex-comp .ex-caido { display: flex; flex-direction: column; padding: 12px 20px 0; }
+/* La hoja del enlace (compartido o propio, 15-dic-2026): sus botones a 44 px, el mínimo del celular. */
+.ex-comp .ex-cta { height: 44px; }
 .ex-comp-acciones { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 20px 20px; }
 .ex-comp-acciones .ex-cta { width: 100%; }
 .ex-comp-mapa { align-self: center; }

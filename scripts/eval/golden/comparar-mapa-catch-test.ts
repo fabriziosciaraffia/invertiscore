@@ -93,8 +93,11 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     // La comparación abierta se recuerda (volver de un informe la deja abierta), pero nunca con menos de dos.
     if (!leerSeleccion(JSON.stringify({ m: "ltr", ids: [A, B], ver: true }), "ltr").ver || leerSeleccion(JSON.stringify({ m: "ltr", ids: [A], ver: true }), "ltr").ver) F("2 · la comparación abierta no se recuerda, o se abre con uno solo");
     const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
-    if (!/window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA, JSON\.stringify\(\{ m: filtros\.modalidad, ids: marcados, ver: verComparar \}\)\)/.test(cli)) F("2 · la selección no se guarda por pestaña con su modalidad");
-    if (!/useEffect\(\(\) => \{\s*if \(!cmpLeida\) return;\s*try \{ window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA/.test(cli) || !/const r = leerSeleccion\(window\.sessionStorage\.getItem\(CLAVE_COMPARAR_MAPA\), filtros\.modalidad\); setMarcados\(r\.ids\); setVerComparar\(r\.ver\);[^\n]*\n\s*setCmpLeida\(true\);/.test(cli)) F("2 · la selección se escribe antes de leerse (se pierde al recargar)");
+    // ⚠ ACTA (15-dic-2026, tanda de los tres hallazgos): la selección guarda además la dirección de la vuelta (`v`) y se lee con
+    // seleccionAlEntrar (solo al volver o al recargar; ENLACES-MAPA §3 lo fija). Estos dos predicados leen la forma nueva; lo que vigilan
+    // no cambió: se guarda por pestaña con su modalidad, y se escribe recién después de leerse.
+    if (!/window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA, JSON\.stringify\(\{ m: filtros\.modalidad, ids: marcados, ver: verComparar, v: vueltaCmp\.current \}\)\)/.test(cli)) F("2 · la selección no se guarda por pestaña con su modalidad");
+    if (!/useEffect\(\(\) => \{\s*if \(!cmpLeida\) return;\s*try \{ window\.sessionStorage\.setItem\(CLAVE_COMPARAR_MAPA/.test(cli) || !/const r = seleccionAlEntrar\(window\.sessionStorage\.getItem\(CLAVE_COMPARAR_MAPA\), filtros\.modalidad, [^\n]*\n\s*vueltaCmp\.current = r\.vuelta; setMarcados\(r\.ids\); setVerComparar\(r\.ver\);\n\s*\} catch [^\n]*\n\s*setCmpLeida\(true\);/.test(cli)) F("2 · la selección se escribe antes de leerse (se pierde al recargar)");
   }
 
   // ── 3 · LA TARJETA ──

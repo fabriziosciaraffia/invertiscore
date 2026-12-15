@@ -203,6 +203,7 @@ import { runFrancoConversa } from "./franco-conversa-catch-test";
 import { runFrancoCelular } from "./franco-celular-catch-test";
 import { runFrancoBase } from "./franco-base-catch-test";
 import { runCompararMapaTier } from "./comparar-mapa-catch-test";
+import { runEnlacesMapaTier } from "./enlaces-mapa-catch-test";
 import { runPrecioBajoBordesTier } from "./precio-bajo-bordes-catch-test";
 import { runBanco } from "./banco-catch-test";
 import { runHojasArrastre } from "./hojas-arrastre-catch-test";
@@ -888,6 +889,9 @@ process.on("uncaughtException", corteDelQuick);
   totalHard += (await runFrancoDepto()).hard;
   // Tier COMPARAR-MAPA (09-dic-2026, el recorrido de la página, tanda 1; 0 tokens): comparar en el mapa, nivel 1 (láminas 14 y 14a).
   totalHard += cuenta(await runCompararMapaTier()).hard;
+  // Tier ENLACES-MAPA (15-dic-2026, el recorrido, los tres hallazgos; 0 tokens): el `?a=` de un aviso que salió abre «ya no está» con su
+  // informe y limpia la selección, `?n=10` abre el mapa normal, y el modo comparar se restaura solo al volver.
+  totalHard += cuenta(await runEnlacesMapaTier()).hard;
   // Tier BANCO (10-dic-2026, el recorrido de la página, tanda contra el banco; 0 tokens): el banco de preguntas, capa gratis — nada cambia
   // contra rojas.json, cero fallas graves en las dos situaciones, y la ruta le pasa a la duda las cifras de la comparación.
   totalHard += cuenta(await runBanco()).hard;

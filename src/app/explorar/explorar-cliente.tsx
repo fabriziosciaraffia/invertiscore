@@ -66,7 +66,8 @@ import { conParteBase, conParteNo, conSello, urlUniverso } from "@/lib/explorar/
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
 import { sinCortarCodigo } from "@/lib/explorar/codigo";
-import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, conCifrasDelServidor, franjaComparando, sumarSeleccion, leerSeleccion, type CifrasServidor } from "@/lib/explorar/comparar-mapa";
+import { aperturaDelEnlace, type AvisoDelEnlace } from "@/lib/explorar/abrir-aviso";
+import { CLAVE_COMPARAR_MAPA, COMPARAR_MAPA_COPY, COMPARAR_MAPA_MAX, conCifrasDelServidor, franjaComparando, sumarSeleccion, seleccionAlEntrar, type CifrasServidor } from "@/lib/explorar/comparar-mapa";
 import { planCompararDesdeFranco } from "@/lib/explorar/accion-pantalla";
 import { ChipVeredictoTokens } from "@/components/analysis/shared/ChipVeredicto";
 import type { ResumenInforme } from "@/lib/informe-propio";
@@ -254,7 +255,7 @@ const agregarCapa = (cs: Record<string, CapaCalculada>, clave: string, comuna: s
 // El mapa quieto del primer pintado (el LCP) NO va acá: es una capa de la página (page.tsx), una sola imagen y antes del header
 // en el HTML. El cliente avisa cuándo el mapa real dibujó sus teselas (`data-mapa`) y la capa se desvanece (explorar.css).
 
-export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false }: {
+export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar = null, origen = "directo", correo = null, compartido = null, invierteV2 = false, invierteFirmo = false, misDeptos = [], asesoria = SIN_ASESORIA, plazoPerfil = null, perfilInversion = false, enlace = null }: {
   inicial: InicialPortal;
   abrir?: string | null;
   autoAnalizar?: string | null;
@@ -277,6 +278,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   plazoPerfil?: number | null;
   /** Tiene Mi perfil de inversión (asesoría e2): la barra del mapa lo enlaza. */
   perfilInversion?: boolean;
+  /** El aviso del `?a=` sin enlace compartido (15-dic-2026, abrir-aviso.ts): si salió del mapa y el informe que la persona tiene de él. */
+  enlace?: AvisoDelEnlace | null;
 }) {
   const router = useRouter();
   const posthog = usePostHog();
@@ -420,11 +423,12 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     m.addEventListener("change", f);
     return () => m.removeEventListener("change", f);
   }, []);
-  const [hojaComp, setHojaComp] = useState<{ tipo: "pin"; avisoId: string } | { tipo: "caido"; estado: EstadoCaido; depto: DeptoCompartido | null; parecidos: PinMapa[] } | null>(null);
+  const [hojaComp, setHojaComp] = useState<{ tipo: "pin"; avisoId: string } | { tipo: "caido"; estado: EstadoCaido; depto: DeptoCompartido | null; parecidos: PinMapa[]; propio?: { informe: { id: string; href: string } | null } } | null>(null);
   /** La capa «Si negocias» no llegó: el enlace de un negociado no la espera más (03-nov-2026). */
   const [capaFallo, setCapaFallo] = useState(false);
   const [focoUsado, setFocoUsado] = useState(!compartido && !abrirProp);
   const compartidoResuelto = useRef(false);
+  const enlaceResuelto = useRef(false);
   const [toast, setToast] = useState<string | null>(null);
   const vivo = useRef(true);
   const uf = cuenta.finanzas.uf;
@@ -1091,9 +1095,17 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     // El pin abierto, de cualquiera de las clases (04-nov-2026: un − Ajustar analizado vuelve a su tarjeta cuando llega la capa).
     // 26-nov-2026 (regresión del pedido partido, vista en producción): los No conviene llegan en el SEGUNDO pedido, así que el efecto
     // también corre cuando llegan; sin esto, el enlace `?a=` de un No conviene —«Volver al mapa» desde su informe— no abría la tarjeta.
-    if (todos.some((p) => p.avisoId === abrir)) setCarrusel(cercanos(todos, abrir).map((p) => p.avisoId));
+    if (todos.some((p) => p.avisoId === abrir)) { setCarrusel(cercanos(todos, abrir).map((p) => p.avisoId)); return; }
+    // EL AVISO QUE SALIÓ DEL MAPA (15-dic-2026, abrir-aviso.ts): la hoja «ya no está» del compartido, con su informe si lo tiene; si
+    // sigue publicado pero no aparece con todo el universo cargado, la selección se limpia (antes quedaba apuntando a un id que no existe).
+    if (enlaceResuelto.current) return;
+    const ap = aperturaDelEnlace({ aviso: enlace, avisoId: abrir, enMapa: false, completo: universoNo != null, visibles });
+    if (ap.tipo === "esperar") return;
+    enlaceResuelto.current = true;
+    setSel((s) => (s === abrir ? null : s));
+    if (ap.tipo === "caido") setHojaComp({ tipo: "caido", estado: "despublicado", depto: ap.depto, parecidos: ap.parecidos, propio: { informe: ap.informe } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [universo, esperaCapa, abrir, visiblesNeg.length, visiblesNo.length]);
+  }, [universo, universoNo, esperaCapa, abrir, visiblesNeg.length, visiblesNo.length]);
   // VOLVER AL MAPA (04-nov-2026, volver-al-mapa.ts): los pines analizados en esta pestaña se suman a los de la cuenta —al volver con
   // «atrás», la página puede venir del caché, con la cuenta de antes—, y si la página no trajo el pin abierto, el que quedó en la
   // barra antes de ir al informe: su tarjeta se abre y el mapa se centra en él.
@@ -1114,6 +1126,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       const href = hrefDelMapa(window.location.pathname, window.location.search, avisoId);
       window.history.replaceState(window.history.state, "", href);
       anotarVolver(window.sessionStorage, { informeId, avisoId, href });
+      // El modo comparar vuelve solo a esta dirección (seleccionAlEntrar): se anota con la selección de este momento.
+      vueltaCmp.current = href;
+      window.sessionStorage.setItem(CLAVE_COMPARAR_MAPA, JSON.stringify({ m: filtros.modalidad, ids: marcados, ver: verComparar, v: href }));
     } catch { /* sin historial ni almacenamiento: el informe va sin «Volver al mapa» */ }
   };
 
@@ -1145,14 +1160,21 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // Se escribe recién cuando lo leído ya está en el estado: si no, la primera escritura guarda la lista vacía encima de la guardada
   // (pasó en la revisión visual: al recargar, la selección desaparecía).
   const [cmpLeida, setCmpLeida] = useState(false);
+  // La dirección a la que se vuelve del informe (la de «atrás» y «Volver al mapa»): solo ahí se restaura el modo (seleccionAlEntrar).
+  const vueltaCmp = useRef<string | null>(null);
   useEffect(() => {
-    try { const r = leerSeleccion(window.sessionStorage.getItem(CLAVE_COMPARAR_MAPA), filtros.modalidad); setMarcados(r.ids); setVerComparar(r.ver); } catch { /* sin almacenamiento: empieza vacía */ }
+    try {
+      const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+      const recarga = nav?.type === "reload" && nav.name === window.location.href;
+      const r = seleccionAlEntrar(window.sessionStorage.getItem(CLAVE_COMPARAR_MAPA), filtros.modalidad, { href: window.location.pathname + window.location.search, recarga });
+      vueltaCmp.current = r.vuelta; setMarcados(r.ids); setVerComparar(r.ver);
+    } catch { /* sin almacenamiento: empieza vacía */ }
     setCmpLeida(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (!cmpLeida) return;
-    try { window.sessionStorage.setItem(CLAVE_COMPARAR_MAPA, JSON.stringify({ m: filtros.modalidad, ids: marcados, ver: verComparar })); } catch { /* sin almacenamiento */ }
+    try { window.sessionStorage.setItem(CLAVE_COMPARAR_MAPA, JSON.stringify({ m: filtros.modalidad, ids: marcados, ver: verComparar, v: vueltaCmp.current })); } catch { /* sin almacenamiento */ }
   }, [marcados, verComparar, filtros.modalidad, cmpLeida]);
   const terminarComparar = () => { setMarcados([]); setVerComparar(false); setArmandoCmp(false); };
   const modalidadCmp = useRef(filtros.modalidad);
@@ -1710,6 +1732,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
           caso={casoComp}
           tope={compartido?.tope ?? null}
           sinCuenta={sinCuenta}
+          propio={hojaComp?.tipo === "caido" ? hojaComp.propio ?? null : null}
           informe={casoComp.tipo === "pin" ? analizadosVivos[casoComp.pin.avisoId] ?? null : null}
           resumenes={resumenesVivos}
           generando={generando}

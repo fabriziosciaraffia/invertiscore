@@ -53,6 +53,12 @@ import { METRO_STATIONS } from "../../../src/lib/metro-stations";
 import { RINDE_BANCO } from "./universo";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type PantallaDepto } from "./situaciones/depto";
+import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa";
+import { aperturaDelEnlace, ENLACE_COPY } from "../../../src/lib/explorar/abrir-aviso";
+import { seleccionAlEntrar } from "../../../src/lib/explorar/comparar-mapa";
+import { portalDeUrl, urlDePortal } from "../../../src/lib/explorar/portal";
+import { compartidoDeUrl } from "../../../src/lib/explorar/enlace-compartido";
+import { COMPARTIR_COPY } from "../../../src/lib/explorar/compartir";
 import { MOTOR_MUESTRA } from "../../../src/lib/invierte-v2/muestra-motor";
 import { cifrasDeDepto } from "../../../src/lib/invierte-v2/cifras-motor";
 import { recomputeResultsForLegacy } from "../../../src/lib/analysis/recompute-results-for-legacy";
@@ -361,6 +367,50 @@ function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
   // Piso de cobertura: el que no lleva la marca sigue con su veredicto (una regla que borre todos los veredictos también «pasaría»).
   if (!/^Comprar · 85/.test(lineaGuardado(sano)) || !/^Comprar · 85/.test(v[1] ?? "")) fallas.push({ cat: "falta_lo_esperado", detalle: `el guardado sin la marca perdió su veredicto («${lineaGuardado(sano)}»)` });
   return resultadoPB(CASOS_PRECIO_BAJO.find((c) => c.id === "PB-02")!, ctx, linea, fallas);
+}
+
+// ── LOS ENLACES DEL MAPA (15-dic-2026, tanda de los tres hallazgos) ─────────
+function resultadoEM(id: string, ctx: Ctx, texto: string, fallas: Falla[]): Resultado {
+  const f = unicas(fallas);
+  const caso = CASOS_ENLACES_MAPA.find((c) => c.id === id)!;
+  return { caso, situacion: SIT_ENLACES_MAPA, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, texto), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
+}
+const EM_AVISO = "aaaaaaaa-0000-4000-8000-0000000000e1";
+const EM_DEPTO = { comuna: "Providencia", tipologia: "2D2B", m2: 60, precioUF: 4800, dormitorios: 2, lat: -33.43, lng: -70.61 };
+const emPin = (id: string, precioUF: number) => ({ avisoId: id, comuna: "Providencia", dormitorios: 2, banos: 2, m2: 58, precioUF, lat: -33.431, lng: -70.611, veredicto: "COMPRAR", score: 78, flujo: 10_000 }) as unknown as PinMapa;
+/** EM-01 y EM-02: el `?a=` de un depto que salió. */
+function correrEnlaceSalio(ctx: Ctx, conInforme: boolean): Resultado {
+  const fallas: Falla[] = [];
+  const informe = conInforme ? { id: "inf-1", href: "/analisis/inf-1" } : null;
+  const visibles = [emPin("aaaaaaaa-0000-4000-8000-0000000000e2", 4700), emPin("aaaaaaaa-0000-4000-8000-0000000000e3", 5000)];
+  const ap = aperturaDelEnlace({ aviso: { avisoId: EM_AVISO, fuera: true, depto: EM_DEPTO, informe }, avisoId: EM_AVISO, enMapa: false, completo: false, visibles });
+  if (ap.tipo !== "caido") fallas.push({ cat: "falta_lo_esperado", detalle: "el enlace a un depto que salió no abre la hoja «ya no está»" });
+  else {
+    if (!ap.parecidos.length) fallas.push({ cat: "falta_lo_esperado", detalle: "la hoja no ofrece los parecidos que convienen" });
+    if (conInforme && ap.informe?.href !== "/analisis/inf-1") fallas.push({ cat: "falta_lo_esperado", detalle: "«Ver tu informe» no lleva al informe de la persona" });
+    if (!conInforme && ap.informe) fallas.push({ cat: "sobra", detalle: "sin informe, la hoja ofrece uno" });
+  }
+  if (!conInforme && aperturaDelEnlace({ aviso: null, avisoId: EM_AVISO, enMapa: false, completo: true, visibles }).tipo !== "limpiar") fallas.push({ cat: "falta_lo_esperado", detalle: "un id que no existe queda elegido con todo el mapa cargado" });
+  const texto = COMPARTIR_COPY.caido.despublicado + (conInforme ? ` [${ENLACE_COPY.verInforme}]` : "");
+  return resultadoEM(conInforme ? "EM-01" : "EM-02", ctx, texto, fallas);
+}
+/** EM-03: `?n=10` sin depto, el mapa normal. */
+function correrEnlaceN10(ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const sp = new URLSearchParams("n=10");
+  if (urlDePortal(portalDeUrl(sp).filtros) !== "") fallas.push({ cat: "sobra", detalle: "`?n=10` cambia los filtros del mapa" });
+  if (compartidoDeUrl(sp)) fallas.push({ cat: "sobra", detalle: "`?n=10` se lee como un enlace compartido (hoja o franja)" });
+  return resultadoEM("EM-03", ctx, "(el mapa normal)", fallas);
+}
+/** EM-04: el modo comparar vuelve solo al volver. */
+function correrEnlaceComparar(ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const v = `/explorar?a=${EM_AVISO}`;
+  const raw = JSON.stringify({ m: "ltr", ids: ["aaaaaaaa-0000-4000-8000-0000000000e4", "aaaaaaaa-0000-4000-8000-0000000000e5"], ver: true, v });
+  if (seleccionAlEntrar(raw, "ltr", { href: v, recarga: false }).ids.length !== 2) fallas.push({ cat: "falta_lo_esperado", detalle: "al volver del informe se pierde la comparación" });
+  if (seleccionAlEntrar(raw, "ltr", { href: "/explorar", recarga: true }).ids.length !== 2) fallas.push({ cat: "falta_lo_esperado", detalle: "al recargar se pierde la comparación" });
+  if (seleccionAlEntrar(raw, "ltr", { href: "/explorar", recarga: false }).ids.length) fallas.push({ cat: "sobra", detalle: "al entrar por el menú sigue la comparación de antes" });
+  return resultadoEM("EM-04", ctx, "(el mapa)", fallas);
 }
 
 // ── EL MAPA CON UN PERFIL QUE DEJA FUERA DEPTOS (tanda 6) ───────────────────
@@ -698,7 +748,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {
