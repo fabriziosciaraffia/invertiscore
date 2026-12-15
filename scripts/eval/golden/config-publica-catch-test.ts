@@ -164,6 +164,7 @@ export async function runConfigPublicaTier(): Promise<{ hard: number }> {
   // archivo) o de `requireAdminPage`.
   const DE_SERVICIO: Record<string, string> = {
     createServiceClient: "src/lib/supabase/service.ts",
+    createServiceClientSinCache: "src/lib/supabase/service.ts",
     createAnonPipelineClient: "src/lib/api-helpers/anon-cap.ts",
     createAdminServiceClient: "src/lib/admin-auth.ts",
   };
