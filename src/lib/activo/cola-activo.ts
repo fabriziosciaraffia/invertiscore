@@ -39,18 +39,22 @@ export interface FilaComparacion {
   nivel_viejo: number;
   /** Avisos que seguían en cola al escribir la fila (con nivel viejo o sin nivel todavía). */
   cola: number;
+  /** Avisos con nivel de OTRA versión (15-dic-2026, el margen): no entran a avisos, por_nivel, transiciones ni cambian; se cuentan acá.
+   *  Así el día del cambio de versión no se lee como inestabilidad. */
+  otra_version: number;
 }
 
 /** La fila del día contra el veredicto del mapa (pie 20 %), sobre los avisos de venta activos. */
 export function filaDelDia(filas: FilaDia[], version: string, ahora: Date, tasa?: number): FilaComparacion {
   const out: FilaComparacion = { fecha: ahora.toISOString().slice(0, 10), version, avisos: 0, cambian: 0, por_nivel: {}, transiciones: {},
-    transiciones_usados: {}, transiciones_nuevos: {}, nivel_viejo: 0, cola: 0 };
+    transiciones_usados: {}, transiciones_nuevos: {}, nivel_viejo: 0, cola: 0, otra_version: 0 };
   const sumar = (m: Record<string, number>, k: string) => { m[k] = (m[k] ?? 0) + 1; };
   for (const f of filas) {
     const pendiente = enCola(f, version, tasa);
     if (pendiente) out.cola++;
     if (!f.nivel_activo) continue;
     if (pendiente) out.nivel_viejo++;
+    if (f.activo_version !== version) { out.otra_version++; continue; }
     out.avisos++;
     const t = `${DEL_MAPA(f.veredicto_20)} → ${f.nivel_activo}`;
     sumar(out.transiciones, t);

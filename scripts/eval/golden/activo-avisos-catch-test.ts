@@ -19,6 +19,11 @@
 //       los usados; la que para por su límite con cola cierra ok (no suma fallas); falla es el error, la corrida sin avance y la
 //       ÚLTIMA del día con cola, que declara la acción y avisa en el acto; una fila por corrida en activo_corridas con los fallidos
 //       reales. Acta y mutaciones en docs/motor/activo-avisos-capacidad.md.
+//   9 · EL MARGEN EN EL ARRIENDO (15-dic-2026, decisión de Fabrizio): el nivel, el g de empate y la rebaja se deciden con el arriendo
+//       × 0,9 (flujo y valor por ingreso); el valor del medio y las TIR de pantalla, sin margen; una rebaja de menos de 1 % es Comprar
+//       (0,9 sí, 1,0 no); la fila lleva nivel_sin_margen, g_empate_sin_margen y margen_arriendo_pct; la versión sube; la fila del día
+//       compara solo los avisos de la versión de hoy; la sonda pide las columnas nuevas; la migración y guardar_nivel_noche las guardan.
+//       Acta y mutaciones en docs/motor/regla-comprar-margen.md.
 // Verificado en rojo con mutaciones (ver el acta en docs/sii/etapa-carga-regla-union.md).
 // Solo:  node --import tsx scripts/eval/golden/activo-avisos-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,7 +32,7 @@ import { join } from "node:path";
 import { ACCION_COLA_DEL_DIA, cierreDeCorrida, enCola, esUltimaDelDia, filaDelDia, ordenarCola, ULTIMA_CORRIDA_UTC, type FilaDia } from "../../../src/lib/activo/cola-activo";
 import { accionDe, resultadoCron } from "../../../src/lib/cron-resultado";
 import { alCerrar, CRONS_VARIAS_AL_DIA, esperaResumen } from "../../../src/lib/cron-alertas";
-import { COLUMNAS_ACTIVO, filaActivo, filaSinNivel, VERSION_ACTIVO, frenoGradual, gDeEmpate, nivelActivo, REBAJA_MAX_OBJETIVO, PASOS_REBAJA, PIE_PLATA, PLAZO_PLATA } from "../../../src/lib/activo/regla-activo";
+import { COLUMNAS_ACTIVO, conMargen, conRebajaMinima, MARGEN_ARRIENDO_PCT, REBAJA_MIN_AJUSTAR_PCT, type Insumos, filaActivo, filaSinNivel, VERSION_ACTIVO, frenoGradual, gDeEmpate, nivelActivo, REBAJA_MAX_OBJETIVO, PASOS_REBAJA, PIE_PLATA, PLAZO_PLATA } from "../../../src/lib/activo/regla-activo";
 import { capsMemo, filaCapCelda, type FilaUsado } from "../../../src/lib/activo/caps-celda";
 import { sinComentarios } from "./lectura-paginada-catch-test";
 
@@ -62,12 +67,13 @@ export function runActivoAvisosTier(): { hard: number } {
   if (!(PASOS_REBAJA >= 6)) F("4 · la bisección de la rebaja tiene menos de 6 pasos");
   const regla = leer("src/lib/activo/regla-activo.ts");
   if (!/tirRebajada\(REBAJA_MAX_OBJETIVO\)/.test(regla) || !/let lo = 0, hi = REBAJA_MAX_OBJETIVO;/.test(regla)) F("4 · la rebaja no se busca dentro de [0, 15 %]");
-  if (!/if \(nivel === "Ajustar"\) \{/.test(regla)) F("4 · la rebaja no se limita a los Ajustar");
+  // ⚠ ACTA 15-dic-2026 (el margen): la rebaja se busca en decidir(), solo en la corrida que la pide (la del margen) y solo para un Ajustar.
+  if (!/if \(conRebaja && nivel === "Ajustar"\) \{/.test(regla)) F("4 · la rebaja no se limita a los Ajustar");
 
   // 5 · la escritura del cron
   const CFG = { uf: 41534.4, tasa: 4.138 };
   const fila = filaActivo({ gEmpate: 1, tirSinDeudaG1: 4, valorMedioUF: 1, testigo: "precio", gPes: 1, gNormal: 3, nivel: "Comprar", rebajaPct: null, rebajaSobre15: null,
-    tirSinDeudaG3: 6, tirSinDeudaG5: 8 }, { g1: 9, g3: 14, g5: 18 }, CFG, new Date());
+    tirSinDeudaG3: 6, tirSinDeudaG5: 8, nivelSinMargen: "Comprar", gEmpateSinMargen: 0.5, margenPct: 10 }, { g1: 9, g3: 14, g5: 18 }, CFG, new Date());
   const claves = Object.keys(fila).sort().join(","), esperadas = [...COLUMNAS_ACTIVO].sort().join(",");
   if (claves !== esperadas) F(`5 · la fila del cron escribe ${claves}, no las columnas propias`);
   const ruta = leer("src/app/api/cron/activo-avisos/route.ts");
@@ -102,9 +108,12 @@ export function runActivoAvisosTier(): { hard: number } {
   const dia = filaDelDia(filas, V, new Date(t(7)));
   if (dia.cola !== 3) F(`6 · la fila del día cuenta ${dia.cola} en cola, no 3`);
   if (dia.nivel_viejo !== 2) F(`6 · la fila del día cuenta ${dia.nivel_viejo} con nivel viejo, no 2`);
-  if (dia.avisos !== 3) F(`6 · la fila del día cuenta ${dia.avisos} avisos con nivel, no 3`);
+  // ⚠ ACTA 15-dic-2026 (el margen): el aviso de otra versión sale de la comparación y se cuenta aparte (otra_version); antes contaba
+  // en avisos y en las transiciones de usados, y el día del cambio de versión se habría leído como inestabilidad.
+  if (dia.otra_version !== 1) F(`6 · la fila del día cuenta ${dia.otra_version} avisos de otra versión, no 1`);
+  if (dia.avisos !== 2) F(`6 · la fila del día cuenta ${dia.avisos} avisos con nivel de esta versión, no 2`);
   if (JSON.stringify(dia.transiciones_nuevos) !== JSON.stringify({ "No conviene → Ajustar": 1 })) F(`6 · las transiciones de nuevos son ${JSON.stringify(dia.transiciones_nuevos)}`);
-  if (JSON.stringify(dia.transiciones_usados) !== JSON.stringify({ "Comprar → Comprar": 1, "Ajustar → Ajustar": 1 })) F(`6 · las transiciones de usados son ${JSON.stringify(dia.transiciones_usados)}`);
+  if (JSON.stringify(dia.transiciones_usados) !== JSON.stringify({ "Comprar → Comprar": 1 })) F(`6 · las transiciones de usados son ${JSON.stringify(dia.transiciones_usados)}`);
   if (dia.cambian !== 1) F(`6 · la fila del día cuenta ${dia.cambian} que cambian, no 1`);
   // ⚠ ACTA 14-dic-2026 (capacidad, cierre y registro): una corrida que para por su límite con cola ya no es parcial; la que es
   // falla con cola es la última del día (y la que no avanzó). Los casos de la última están en el §8.
@@ -224,6 +233,65 @@ export function runActivoAvisosTier(): { hard: number } {
   for (const c of ["inicio", "fin", "avisos", "fallidos", "sin_calculo", "pendientes", "cola", "ultima", "resultado", "motivo", "termino"])
     if (!new RegExp(`\\n  ${c} `).test(sql.replace(/\r\n/g, "\n"))) F(`8 · activo_corridas no tiene la columna ${c} que escribe el cron`);
   if (!/enable row level security/.test(sql) || !/revoke all on public\.activo_corridas from anon, authenticated/.test(sql)) F("8 · activo_corridas no queda solo para el service role");
+
+  // 9 · el margen en el arriendo (15-dic-2026)
+  if (MARGEN_ARRIENDO_PCT !== 10) F(`9 · el margen en el arriendo es ${MARGEN_ARRIENDO_PCT} %, no 10 %`);
+  if (REBAJA_MIN_AJUSTAR_PCT !== 1) F(`9 · la rebaja mínima de un Ajustar es ${REBAJA_MIN_AJUSTAR_PCT} %, no 1 %`);
+  if ((VERSION_ACTIVO as string) === "activo-2026-12-02") F("9 · la versión no subió con el margen: la cola no recalcularía los avisos de antes");
+  // el borde de la rebaja mínima: 0,9 es Comprar (sin rebaja); 1,0 es Ajustar; el resto no se toca
+  const bordes: [Parameters<typeof conRebajaMinima>, string, number | null][] = [
+    [["Ajustar", 0.9, false], "Comprar", null], [["Ajustar", 0.2, false], "Comprar", null], [["Ajustar", 1.0, false], "Ajustar", 1.0],
+    [["Ajustar", 4.5, false], "Ajustar", 4.5], [["Ajustar", null, true], "Ajustar", null], [["Comprar", null, null], "Comprar", null],
+    [["No conviene", null, null], "No conviene", null]];
+  for (const [args, nivel, rebaja] of bordes) {
+    const r = conRebajaMinima(...args);
+    if (r.nivel !== nivel || r.rebajaPct !== rebaja) F(`9 · ${args[0]} con rebaja ${args[1]} % queda ${r.nivel} con ${r.rebajaPct}, no ${nivel} con ${rebaja}`);
+    if (r.nivel === "Comprar" && (r.rebajaPct !== null || r.rebajaSobre15 !== null)) F(`9 · un Comprar por la rebaja mínima conserva la rebaja`);
+  }
+  // el margen baja SOLO el arriendo
+  const xBase = { candidato: {} as Insumos["candidato"], aviso: {} as Insumos["aviso"], arriendoMensual: 1_000_000, capCelda: 5.2, radioUF: 4100,
+    cfg: CFG, frenoPct: -0.3, asOf: new Date() } satisfies Insumos;
+  const xm = conMargen(xBase);
+  if (xm.arriendoMensual !== 900_000) F(`9 · con el margen el arriendo de $1.000.000 queda en ${xm.arriendoMensual}, no 900.000`);
+  if (xm.capCelda !== xBase.capCelda || xm.radioUF !== xBase.radioUF || xm.frenoPct !== xBase.frenoPct || xm.cfg !== xBase.cfg || xm.aviso !== xBase.aviso)
+    F("9 · el margen toca algo más que el arriendo");
+  // el cableado de calcularActivo: decide con el margen, muestra sin él
+  const calc = /export function calcularActivo\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  if (!calc) F("9 · no se encontró calcularActivo");
+  if (!/const sin = decidir\(x, false\);/.test(calc) || !/const con = decidir\(conMargen\(x\), true\);/.test(calc)) F("9 · calcularActivo no decide una vez sin margen (sin rebaja) y otra con el margen (con rebaja)");
+  if (!/= conRebajaMinima\(con\.nivel, con\.rebajaPct, con\.rebajaSobre15\);/.test(calc)) F("9 · el nivel no sale de la corrida con margen pasada por la rebaja mínima");
+  if (!/gEmpate: con\.gEmpate,/.test(calc)) F("9 · el g de empate que decide no es el del margen");
+  if (!/tirSinDeudaG1: dos\(sin\.tir\(0\.01\)\), valorMedioUF: sin\.e0\.base == null \? null : Math\.round\(sin\.e0\.base\),/.test(calc)
+    || !/tirSinDeudaG3: dos\(sin\.tir\(0\.03\)\), tirSinDeudaG5: dos\(sin\.tir\(0\.05\)\),/.test(calc) || !/testigo: sin\.e0\.testigo,/.test(calc))
+    F("9 · el valor del medio o las TIR de pantalla no salen de la corrida sin margen");
+  if (!/nivelSinMargen: sin\.nivel, gEmpateSinMargen: sin\.gEmpate, margenPct: MARGEN_ARRIENDO_PCT,/.test(calc)) F("9 · el resultado no lleva el nivel y el g sin margen y el margen usado");
+  const conM = /export function conMargen\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  if (!/arriendoMensual: Math\.round\(x\.arriendoMensual \* \(1 - margenPct \/ 100\)\)/.test(conM)) F("9 · conMargen no baja el arriendo en el margen");
+  // el valor por ingreso sale del arriendo de los insumos que recibe (variante A: el margen también lo baja)
+  const evalCon = /function evaluarCon\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  if (!/const c = corridaSinDeuda\(x, precioUF\);/.test(evalCon) || !/c\.res\.metrics\.ingresoMensual \* 12/.test(evalCon)) F("9 · el valor por ingreso no sale de la corrida con los insumos recibidos");
+  const decid = /function decidir\([^]*?\n\}/.exec(regla)?.[0] ?? "";
+  if (!/const e0 = evaluarCon\(x, x\.aviso\.precioUF\);/.test(decid) || !/const e = evaluarCon\(x, x\.aviso\.precioUF \* \(1 - r\)\);/.test(decid)) F("9 · decidir no evalúa con los insumos que recibe (el margen no llegaría a la rebaja)");
+  // la fila
+  for (const c of ["nivel_sin_margen", "g_empate_sin_margen", "margen_arriendo_pct"]) if (!(COLUMNAS_ACTIVO as readonly string[]).includes(c)) F(`9 · ${c} no está entre las columnas del cron`);
+  const filaM = filaActivo({ gEmpate: 1.3, tirSinDeudaG1: 4, valorMedioUF: 7491, testigo: "ingreso", gPes: 1, gNormal: 3, nivel: "Ajustar", rebajaPct: 2.6, rebajaSobre15: false,
+    tirSinDeudaG3: 6, tirSinDeudaG5: 8, nivelSinMargen: "Comprar", gEmpateSinMargen: 0.4, margenPct: 10 }, { g1: 9, g3: 14, g5: 18 }, CFG, new Date());
+  if (filaM.nivel_activo !== "Ajustar" || filaM.nivel_sin_margen !== "Comprar" || filaM.g_empate !== 1.3 || filaM.g_empate_sin_margen !== 0.4 || filaM.margen_arriendo_pct !== 10 || filaM.rebaja_comprar_pct !== 2.6)
+    F(`9 · la fila del margen es ${JSON.stringify(filaM)}`);
+  if (sinNivel.nivel_sin_margen !== null || sinNivel.g_empate_sin_margen !== null || sinNivel.margen_arriendo_pct !== null) F("9 · el aviso sin cálculo lleva columnas del margen");
+  // la sonda: sin las columnas nuevas, la corrida cierra sin trabajo en vez de fallar aviso por aviso
+  if (!/sb\.from\("avisos_evaluados"\)\.select\("[^"]*\bnivel_sin_margen\b[^"]*"\)\.limit\(1\)/.test(ruta)) F("9 · la sonda del cron no pide nivel_sin_margen (sin la migración, fallaría cada update)");
+  // la migración
+  const mig = readFileSync(join(RAIZ, "supabase/migrations/20261217_regla_comprar_margen.sql"), "utf8").replace(/\r\n/g, "\n");
+  for (const c of ["nivel_sin_margen text", "g_empate_sin_margen numeric", "margen_arriendo_pct numeric"])
+    if (!new RegExp(`alter table public\\.avisos_evaluados\\n(  add column if not exists \\w+ [^\\n]+\\n)*  add column if not exists ${c}`).test(mig)) F(`9 · la migración no agrega ${c} a avisos_evaluados`);
+  if (!/alter table public\.activo_nivel_noche\n  add column if not exists nivel_sin_margen text/.test(mig)) F("9 · la migración no agrega nivel_sin_margen a activo_nivel_noche");
+  if (!/alter table public\.activo_comparacion_diaria\n  add column if not exists otra_version int/.test(mig)) F("9 · la migración no agrega otra_version a la fila del día");
+  const guardar = /CREATE OR REPLACE FUNCTION public\.guardar_nivel_noche[^]*?\$function\$;/.exec(mig)?.[0] ?? "";
+  if (!/insert into activo_nivel_noche \([^)]*\bnivel_sin_margen\)/.test(guardar) || !/ae\.activo_version, ae\.nivel_sin_margen\n/.test(guardar)
+    || !/nivel_sin_margen = excluded\.nivel_sin_margen;/.test(guardar)) F("9 · guardar_nivel_noche no guarda el nivel sin margen (ni en el insert ni en el conflicto)");
+  if (!/SET search_path TO 'public', 'pg_temp'/.test(guardar) || !/grant execute on function public\.guardar_nivel_noche\(date, integer\) to service_role;/.test(mig))
+    F("9 · guardar_nivel_noche pierde su search_path o su permiso");
 
   if (fallas.length) { console.log(`  ✗ ACTIVO-AVISOS · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
   else console.log("  ✓ VERDE — freno gradual, niveles, g de empate y rebaja ≤ 15 % como la regla; el cron escribe solo sus columnas y su comparación");

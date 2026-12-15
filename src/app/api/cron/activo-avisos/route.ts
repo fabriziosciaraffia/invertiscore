@@ -45,6 +45,10 @@ import { resultadoCron } from "@/lib/cron-resultado";
 //    cierreDeCorrida);
 //  · una fila por corrida en activo_corridas (inicio, fin, avisos, fallidos reales, cola que dejó), porque el resultado del día se
 //    sobrescribe en cada corrida. Sin la tabla (el SQL lo aplica Claude), la corrida sigue igual y no la escribe.
+// EL MARGEN EN EL ARRIENDO (15-dic-2026, decisión de Fabrizio; regla-activo.ts y docs/motor/regla-comprar-margen.md): el nivel, el g de
+// empate y la rebaja se deciden con el arriendo × 0,9 y la fila suma nivel_sin_margen, g_empate_sin_margen y margen_arriendo_pct. La
+// versión sube, así que la cola toma todos los avisos. Sin esas columnas (el SQL lo aplica Claude) la sonda falla y la corrida cierra
+// sin trabajo: nunca escribe una fila a medias. La fila del día compara solo los avisos de esta versión y cuenta aparte los de otra.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const maxDuration = 800;
@@ -97,7 +101,7 @@ export async function GET(request: Request) {
   if (!dry) await latirCron(sb, "activo-avisos");
 
   // Sin las columnas o las tablas (el SQL lo aplica Claude), no hay nada que hacer: se cierra sin trabajo y sin escribir.
-  const sonda = await sb.from("avisos_evaluados").select("aviso_id, g_empate, nivel_activo, activo_version, activo_tasa, tir_pie20_g1").limit(1);
+  const sonda = await sb.from("avisos_evaluados").select("aviso_id, g_empate, nivel_activo, activo_version, activo_tasa, tir_pie20_g1, nivel_sin_margen").limit(1);
   const freno = await sb.from("sii_freno_comuna").select("comuna, freno_pct");
   const comp = await sb.from("activo_comparacion_diaria").select("fecha").limit(1);
   if (sonda.error || freno.error || comp.error) {
