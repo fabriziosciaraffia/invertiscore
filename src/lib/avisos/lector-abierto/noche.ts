@@ -10,6 +10,10 @@
 //     o «0»), el cron no lee nada. Sin la fila, encendido. Se apaga sin deploy:
 //       insert into config (key, value) values ('lector_abierto_encendido', 'apagado')
 //       on conflict (key) do update set value = excluded.value, updated_at = now();
+//     Y se prende con un UPDATE, no con un borrado (15-dic-2026, decisión de Fabrizio: el borrado pide una confirmación que
+//     vence, y el 15-dic dejó el lector apagado de 11:09 a 12:52 UTC):
+//       update config set value = 'encendido', updated_at = now()
+//       where key = 'lector_abierto_encendido';
 //   · El fusible: ante el primer 403, 429, captcha o desafío la corrida se detiene SIN escribir nada, avisa y deja la fila
 //     `lector_abierto_fusible` en `config` ({ hasta, motivo }): no se vuelve a pedir nada hasta PAUSA_FUSIBLE_HORAS después
 //     (la noche siguiente lo intenta una vez). No se cambia IP, proxy ni cabeceras.

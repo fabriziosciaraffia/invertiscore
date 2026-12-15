@@ -359,8 +359,16 @@ insert into config (key, value) values ('lector_abierto_encendido', 'apagado')
 on conflict (key) do update set value = excluded.value, updated_at = now();
 ```
 
-Para volver a encenderlo: `delete from config where key = 'lector_abierto_encendido';` (sin la fila, encendido). Para quitar un
-fusible antes de las 24 horas: `delete from config where key = 'lector_abierto_fusible';`.
+**Para volver a encenderlo**, con un UPDATE y no con un borrado (15-dic-2026, decisión de Fabrizio: el borrado pide una
+confirmación que vence, y el 15-dic dejó el lector apagado de 11:09 a 12:52 UTC):
+
+```sql
+update config set value = 'encendido', updated_at = now()
+where key = 'lector_abierto_encendido';
+```
+
+El lector lee «encendido» como prendido, igual que la falta de fila (`apagado` en `noche.ts`). Para quitar un fusible antes de
+las 24 horas: `delete from config where key = 'lector_abierto_fusible';`.
 
 Cada corrida que lee deja su fila en `lecturas_lector` (estado ok, control o error, con el resumen: cuentas, distintas de 200,
 la lista para revisar). Lo fija el tier LECTOR-NOCHE.
