@@ -40,9 +40,12 @@ import { pathToFileURL } from "node:url";
 const RAIZ = join(__dirname, "..", "..", "..");
 
 /** Las trece funciones que esconden el arriendo sospechoso (catálogo del 11-dic-2026), con su número de argumentos. */
+// ⚠ ACTA (15-dic-2026, merge de master en claude/recorrido-p1): la regla de Comprar (migraciones 20261216_regla_comprar_2_*, aplicadas
+// en producción el 13-dic-2026) borró ocho de estas funciones y las volvió a crear con un argumento más, `regla boolean default false`.
+// Cambia solo el número de argumentos con que se las busca; lo que se vigila (el predicado en cada una) sigue igual.
 export const TRECE: ReadonlyArray<readonly [string, number]> = [
-  ["asesoria_candidatos", 3], ["deptos_candidatos", 8], ["deptos_conteo", 6], ["explorar_mapa", 4], ["explorar_mapa_todos", 3],
-  ["explorar_negociar", 3], ["explorar_pines", 7], ["explorar_universo_liviano", 6], ["guia_candidatos", 10], ["inmediato_candidatos", 6],
+  ["asesoria_candidatos", 4], ["deptos_candidatos", 9], ["deptos_conteo", 7], ["explorar_mapa", 5], ["explorar_mapa_todos", 4],
+  ["explorar_negociar", 4], ["explorar_pines", 8], ["explorar_universo_liviano", 7], ["guia_candidatos", 10], ["inmediato_candidatos", 6],
   ["inmediato_candidatos_str", 6], ["semanal_candidatos", 7], ["semanal_candidatos_str", 6],
 ];
 
@@ -232,14 +235,14 @@ export async function runPrecioBajoRadioTier(raiz: string = RAIZ, silencioso = f
     }
 
     // 8 · las alternativas de Invierte con Franco: el mismo corte con sus alias.
-    const alt = defs.get("invierte_alternativas/7");
-    if (!alt) F("8 · no encontré la definición vigente de invierte_alternativas con 7 argumentos");
+    const alt = defs.get("invierte_alternativas/8");
+    if (!alt) F("8 · no encontré la definición vigente de invierte_alternativas con 8 argumentos");
     else {
       const c = sinComentarios(alt.cuerpo);
       const PA = predicadoAlternativas(factor, minN);
       const veces = c.split(PA).length - 1;
-      if (veces !== 1) F(`8 · invierte_alternativas/7 (${alt.archivo}) trae el predicado del precio bajo el radio ${veces} veces (tiene que ser 1, con ${factor} y ${minN} y los alias ev, c_sp)`);
-      if (/ev\.precio_uf\s*\/\s*c_sp\.superficie_m2\s*</.test(c)) F(`8 · invierte_alternativas/7 (${alt.archivo}) sigue con el corte viejo del precio/m² (0,65 sin mínimo de ventas)`);
+      if (veces !== 1) F(`8 · invierte_alternativas/8 (${alt.archivo}) trae el predicado del precio bajo el radio ${veces} veces (tiene que ser 1, con ${factor} y ${minN} y los alias ev, c_sp)`);
+      if (/ev\.precio_uf\s*\/\s*c_sp\.superficie_m2\s*</.test(c)) F(`8 · invierte_alternativas/8 (${alt.archivo}) sigue con el corte viejo del precio/m² (0,65 sin mínimo de ventas)`);
     }
   } catch (e) {
     F(`no corrió: ${(e as Error).message}`);

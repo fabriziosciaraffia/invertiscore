@@ -14,6 +14,14 @@ const MIG = "supabase/migrations/20261214_avisos_precio_bajo_radio.sql";
 const ESPEJO = "src/lib/avisos/precio-bajo-radio.ts";
 const P = predicado(0.6, 10);
 const MIG_ALT = "supabase/migrations/20261215_alternativas_precio_bajo_radio.sql";
+// ⚠ ACTA (15-dic-2026, merge de master): la regla de Comprar (20261216_regla_comprar_2_*, aplicada el 13-dic-2026) volvió a crear ocho
+// de estas funciones con un argumento más. Sus últimas definiciones viven ahí: las mutaciones de esas funciones apuntan a esos archivos
+// (mutar 20261214 o 20261215 ya no cambia la definición vigente y daba verde).
+const REGLA_MAPA_TODOS = "supabase/migrations/20261216_regla_comprar_2_1_explorar_mapa_todos.sql";
+const REGLA_MAPA = "supabase/migrations/20261216_regla_comprar_2_2_explorar_mapa.sql";
+const REGLA_PINES = "supabase/migrations/20261216_regla_comprar_2_3_a_2_5_pines_negociar_universo.sql";
+const REGLA_DEPTOS = "supabase/migrations/20261216_regla_comprar_2_6_a_2_8_deptos_asesoria.sql";
+const REGLA_ALT = "supabase/migrations/20261216_regla_comprar_2_9_a_2_11_alternativas_publicadores.sql";
 const PA = predicadoAlternativas(0.6, 10);
 const VIEJO_ALT = "and not (coalesce((ev.venta->>'precioM2UF')::numeric, 0) > 0 and ev.precio_uf / c_sp.superficie_m2 < 0.65 * (ev.venta->>'precioM2UF')::numeric)";
 
@@ -22,7 +30,8 @@ function enFuncion(s: string, nombre: string, fn: (t: string) => string): string
   const ini = s.indexOf(`CREATE OR REPLACE FUNCTION public.${nombre}(`);
   if (ini < 0) throw new Error(`no está ${nombre}`);
   const sig = s.indexOf("CREATE OR REPLACE FUNCTION public.", ini + 10);
-  const fin = sig < 0 ? s.indexOf("-- La lista interna", ini) : sig;
+  const lista = s.indexOf("-- La lista interna", ini);
+  const fin = sig >= 0 ? sig : lista >= 0 ? lista : s.length;
   const nuevo = fn(s.slice(ini, fin));
   if (nuevo === s.slice(ini, fin)) throw new Error(`la mutación no cambió nada en ${nombre}`);
   return s.slice(0, ini) + nuevo + s.slice(fin);
@@ -43,7 +52,7 @@ const editar = (raiz: string, rel: string, fn: (s: string) => string) => {
 };
 
 const MUTACIONES: Mutacion[] = [
-  { n: "M1", que: "borrar el predicado de explorar_mapa_todos", espera: /^1 · explorar_mapa_todos\/3/, hacer: (r) => editar(r, MIG, (s) => enFuncion(s, "explorar_mapa_todos", sinLinea)) },
+  { n: "M1", que: "borrar el predicado de explorar_mapa_todos", espera: /^1 · explorar_mapa_todos\/4/, hacer: (r) => editar(r, REGLA_MAPA_TODOS, (s) => enFuncion(s, "explorar_mapa_todos", sinLinea)) },
   { n: "M2", que: "borrar el predicado de inmediato_candidatos (consulta dinámica)", espera: /^1 · inmediato_candidatos\/6/, hacer: (r) => editar(r, MIG, (s) => enFuncion(s, "inmediato_candidatos", sinLinea)) },
   {
     n: "M3", que: "una migración posterior redefine deptos_conteo sin el predicado", espera: /^1 · deptos_conteo\/6 \(20261299_mutacion\.sql\)/,
@@ -54,8 +63,8 @@ const MUTACIONES: Mutacion[] = [
       writeFileSync(join(r, "supabase/migrations/20261299_mutacion.sql"), sinLinea(s.slice(ini, fin)) + "\n");
     },
   },
-  { n: "M4", que: "0.6 → 0.65 en explorar_pines", espera: /^1 · explorar_pines\/7/, hacer: (r) => editar(r, MIG, (s) => enFuncion(s, "explorar_pines", reemplazo("ae.precio_uf < 0.6 *", "ae.precio_uf < 0.65 *"))) },
-  { n: "M5", que: ">= 10 → >= 5 en deptos_candidatos", espera: /^1 · deptos_candidatos\/8/, hacer: (r) => editar(r, MIG, (s) => enFuncion(s, "deptos_candidatos", reemplazo("0) >= 10 and", "0) >= 5 and"))) },
+  { n: "M4", que: "0.6 → 0.65 en explorar_pines", espera: /^1 · explorar_pines\/8/, hacer: (r) => editar(r, REGLA_PINES, (s) => enFuncion(s, "explorar_pines", reemplazo("ae.precio_uf < 0.6 *", "ae.precio_uf < 0.65 *"))) },
+  { n: "M5", que: ">= 10 → >= 5 en deptos_candidatos", espera: /^1 · deptos_candidatos\/9/, hacer: (r) => editar(r, REGLA_DEPTOS, (s) => enFuncion(s, "deptos_candidatos", reemplazo("0) >= 10 and", "0) >= 5 and"))) },
   {
     n: "M6", que: "`) is not true` → `not (...)` en guia_candidatos", espera: /^3 · guia_candidatos\/10/,
     hacer: (r) => editar(r, MIG, (s) => enFuncion(s, "guia_candidatos", reemplazo(P, P.replace("and (coalesce", "and not (coalesce").replace(") is not true", ")")))),
@@ -82,22 +91,22 @@ const MUTACIONES: Mutacion[] = [
       if (!cambio) throw new Error("no había explorar_negociar");
     },
   },
-  { n: "M12", que: "el predicado solo en un comentario en explorar_mapa", espera: /^1 · explorar_mapa\/4/, hacer: (r) => editar(r, MIG, (s) => enFuncion(s, "explorar_mapa", reemplazo(`      ${P}\n`, `      -- ${P}\n`))) },
+  { n: "M12", que: "el predicado solo en un comentario en explorar_mapa", espera: /^1 · explorar_mapa\/5/, hacer: (r) => editar(r, REGLA_MAPA, (s) => enFuncion(s, "explorar_mapa", reemplazo(`      ${P}\n`, `      -- ${P}\n`))) },
   {
     n: "M13", que: "una llamada de src a deptos_conteo sin plazo (la sobrecarga vieja)", espera: /^1 · deptos_conteo\/5 queda fuera/,
     hacer: (r) => writeFileSync(join(r, "src/lib/mutacion-precio-bajo-radio.ts"), 'export const x = (admin: any) => admin.rpc("deptos_conteo", { comunas: [], dorms: [] });\n'),
   },
-  { n: "M14", que: "0.6 → 0.65 en invierte_alternativas", espera: /^8 · invierte_alternativas\/7 \(20261215_/, hacer: (r) => editar(r, MIG_ALT, reemplazo("ev.precio_uf < 0.6 *", "ev.precio_uf < 0.65 *")) },
+  { n: "M14", que: "0.6 → 0.65 en invierte_alternativas", espera: /^8 · invierte_alternativas\/8 \(20261216_regla_comprar_2_9/, hacer: (r) => editar(r, REGLA_ALT, reemplazo("ev.precio_uf < 0.6 *", "ev.precio_uf < 0.65 *")) },
   {
-    n: "M15", que: "una migración posterior vuelve invierte_alternativas al corte viejo (0,65 sin mínimo)", espera: /^8 · invierte_alternativas\/7 \(20261299_mutacion\.sql\) sigue con el corte viejo/,
+    n: "M15", que: "una migración posterior vuelve invierte_alternativas al corte viejo (0,65 sin mínimo)", espera: /^8 · invierte_alternativas\/8 \(20261299_mutacion\.sql\) sigue con el corte viejo/,
     hacer: (r) => {
-      const s = readFileSync(join(r, MIG_ALT), "utf8").replace(/\r\n/g, "\n");
-      const ini = s.indexOf("create or replace function public.invierte_alternativas(");
+      const s = readFileSync(join(r, REGLA_ALT), "utf8").replace(/\r\n/g, "\n");
+      const ini = s.indexOf("CREATE OR REPLACE FUNCTION public.invierte_alternativas(");
       if (ini < 0 || !s.includes(PA)) throw new Error("no está invierte_alternativas con el predicado");
       writeFileSync(join(r, "supabase/migrations/20261299_mutacion.sql"), s.slice(ini).replace(PA, VIEJO_ALT));
     },
   },
-  { n: "M16", que: ">= 10 → >= 5 en invierte_alternativas", espera: /^8 · invierte_alternativas\/7/, hacer: (r) => editar(r, MIG_ALT, reemplazo("0) >= 10 and (ev.venta", "0) >= 5 and (ev.venta")) },
+  { n: "M16", que: ">= 10 → >= 5 en invierte_alternativas", espera: /^8 · invierte_alternativas\/8/, hacer: (r) => editar(r, REGLA_ALT, reemplazo("0) >= 10 and (ev.venta", "0) >= 5 and (ev.venta")) },
 ];
 
 function copia(): string {
