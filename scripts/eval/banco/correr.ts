@@ -392,7 +392,7 @@ function resultadoMD(id: string, ctx: Ctx, filas: readonly FilaMisDeptos[], marc
   const texto = [...filas.map((x) => [tituloFila(x), codigoFila(x), lineaFila(x), x.tipo === "orden" ? `${x.estado.chip} · ${MIS_DEPTOS_COPY.paso(x.camino.actual, x.camino.total)}` : MIS_DEPTOS_COPY.conInforme, x.publicado ? null : MIS_DEPTOS_COPY.yaNoEsta].filter(Boolean).join(" | ")), boton ? `[${boton.texto}]` : "(sin botón)"].join("\n");
   return { caso, situacion: SIT_MIS_DEPTOS, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, texto), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
 }
-// ── MI PERFIL (17-dic-2026; láminas 16, 16a y 16b) ──────────────────────────
+// ── MI PERFIL (15-dic-2026; láminas 16, 16a y 16b) ──────────────────────────
 /** La página como texto, con las cuentas de mi-perfil-cuentas.ts sobre el universo del banco: la tarjeta del tope, las razones, los 3 y
  *  «Lo que mejora». En MP-01 y MP-03 se le pregunta además a Franco, con la fila sembrada, «¿hasta cuánto me alcanza?». */
 function correrMiPerfil(id: string, ctx: Ctx): Resultado {
@@ -401,7 +401,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
   const sobra = (d: string) => fallas.push({ cat: "sobra", detalle: d });
   const m = { tasaPct: ctx.tasaPct, uf: ctx.uf };
   const P = PERFIL_PAGINA;
-  // La fila como la deja la conversación nueva (qa-puertac-c, 17-dic-2026): sin tipo de perfil ni aporte, objetivo «ambas».
+  // La fila como la deja la conversación nueva (qa-puertac-c, 15-dic-2026): sin tipo de perfil ni aporte, objetivo «ambas».
   const medias: Record<string, unknown> = { renta_liquida_clp: 3_000_000, tipo_renta: "contrato", pie_uf: 963, rango_edad: "50_54", objetivo: "ambas", aporte_mensual_clp: null, tope_supuestos: { pendientes: ["objetivo", "aporte"] } };
   let burbujasFranco: string[] = [];
   const deFranco = (f: Record<string, unknown>): number | null => {
@@ -410,7 +410,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
     const tarjeta = (r: SalidaTurno["r"]) => (r.acciones.find((a) => a.tipo === "tarjeta_tope") as { uf?: number } | undefined)?.uf ?? null;
     const s1 = turno(e, { tipo: "dice", texto: "¿hasta cuánto me alcanza?" }, ctx);
     burbujasFranco = s1.burbujas;
-    // Corrección 4 de Fabrizio (17-dic-2026): responde de inmediato con la cifra de la página, sin preguntar antes si compra solo.
+    // Corrección 4 de Fabrizio (15-dic-2026): responde de inmediato con la cifra de la página, sin preguntar antes si compra solo.
     if (s1.r.opciones.some((o) => o.id === "g:compra:solo")) { falta("Franco pregunta si compra solo antes de dar el tope"); return null; }
     return tarjeta(s1.r);
   };
@@ -709,7 +709,7 @@ function correrCompararMis(id: string, ctx: Ctx, fallas: Falla[], falta: (d: str
   const cols = columnasMisDeptos(cmp);
   if (cols.some((c) => c.score != null)) sobra("una columna trae puntaje");
   if (id === "MD-07" && cols[0]?.flujo !== 25_000) falta("el flujo no es el del informe");
-  // Revisión de Fabrizio (16-dic-2026): a miles, como en el mapa.
+  // Revisión de Fabrizio (15-dic-2026): a miles, como en el mapa.
   if (id === "MD-07" && (!texto.includes("+$5.000") || !texto.includes("$20.000 de diferencia"))) falta("las cifras no van a miles como en el mapa («+$5.000», «$20.000 de diferencia»)");
   if (id === "MD-08") {
     if (cols.length !== 3) falta("no son tres columnas");

@@ -9,7 +9,7 @@ import { pedidoMiPerfil, pendientesSinAporte } from "@/lib/asesoria/mi-perfil-cu
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 
 // GET /api/asesoria/mi-perfil (asesoría e2, 30-nov-2026): ¿el menú de la cuenta lleva «Mi perfil de inversión»? Solo con la asesoría
-// habilitada y una fila de perfil (desde el 17-dic-2026, aunque esté a medias). Sin sesión, «no», sin error: el header la consulta una
+// habilitada y una fila de perfil (desde el 15-dic-2026, aunque esté a medias). Sin sesión, «no», sin error: el header la consulta una
 // vez por sesión del navegador.
 export const dynamic = "force-dynamic";
 
@@ -22,11 +22,11 @@ export async function GET(request: Request) {
   return NextResponse.json({ tiene }, { headers: { "Cache-Control": "no-store" } });
 }
 
-// POST /api/asesoria/mi-perfil (paso 4 del recorrido, 17-dic-2026): lo que se cambia desde la página, una cosa a la vez.
+// POST /api/asesoria/mi-perfil (paso 4 del recorrido, 15-dic-2026): lo que se cambia desde la página, una cosa a la vez.
 //   · { aporte }: lo que pondría al mes, de $0 a $300.000 (decisión 2). Va a aporte_mensual_clp y sale de los pendientes.
 //   · { tipoRenta }: dentro de «Cambiar mis datos» (decisión 3). Pasa por el MISMO guardado de la conversación
 //     (guardarPerfilConversacion), que recalcula el tope con la regla de siempre: el mapa y Franco leen lo mismo.
-//   · Afinar (paso 5, 18-dic-2026): { deudas }, { renta2, tipoRenta2 }, { compraSolo } o { edad }, por el mismo guardado y con su hora
+//   · Afinar (paso 5, 15-dic-2026): { deudas }, { renta2, tipoRenta2 }, { compraSolo } o { edad }, por el mismo guardado y con su hora
 //     en `tope_supuestos.afinado`, para que Franco lo vuelva a sembrar en su próximo turno (perfil-guardado.ts › resembrarAfinado).
 // Con cuenta, la asesoría habilitada y una fila de perfil; si no, 404. Nunca crea una fila.
 export async function POST(request: Request) {

@@ -11,7 +11,7 @@ import { hoyChile } from "@/lib/invierte-v2/preaprobacion";
 import { aprobadaVigente, preaprobadoSegunDocumentos, topeConAprobada } from "@/lib/invierte-v2/puente-perfil";
 import { filaDeConversacion, perfilParaAprobada, perfilTopeDeFila, type DatoAfinar, type PerfilConversacion } from "./base/perfil-guardado";
 
-/** `afinado` (paso 5, 18-dic-2026): los datos que la persona cambió en Mi perfil; quedan con su hora para que Franco los vuelva a sembrar. */
+/** `afinado` (paso 5, 15-dic-2026): los datos que la persona cambió en Mi perfil; quedan con su hora para que Franco los vuelva a sembrar. */
 export async function guardarPerfilConversacion(admin: SupabaseClient, userId: string, p: PerfilConversacion, o: { esPrueba: boolean; afinado?: readonly DatoAfinar[] }): Promise<void> {
   const [cfg, pre, { data: previo }] = await Promise.all([
     leerConfigGuia(admin), leerPreaprobacion(admin, userId), admin.from("inv_perfiles").select("*").eq("user_id", userId).maybeSingle(),

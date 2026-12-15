@@ -278,7 +278,7 @@ export async function POST(request: Request) {
   // E (el recorrido de la página, tercera prueba, 09-dic-2026): con cuenta, la conversación del mapa lee una vez el perfil guardado
   // (inv_perfiles) y completa lo que no sabe, para no volver a preguntar la primera inversión ni los ingresos. Va antes de la huella del
   // perfil: lo que ya estaba guardado no se vuelve a guardar.
-  // PASO 5 (Afinar, 18-dic-2026): en cada turno con sesión, lo que la persona afinó en Mi perfil después de la siembra se vuelve a sembrar
+  // PASO 5 (Afinar, 15-dic-2026): en cada turno con sesión, lo que la persona afinó en Mi perfil después de la siembra se vuelve a sembrar
   // pisando lo de la conversación (perfil-guardado.ts › resembrarAfinado), y el tope se recalcula: Franco lo sabe, y el guardado de este
   // turno no lo pisa con lo de antes.
   if (user) {

@@ -102,7 +102,7 @@ export async function todosDeLaNoche(admin: SupabaseClient, pie: number, ahora: 
   return out;
 }
 
-// ── EL MAPA A 25 AÑOS DESDE LA NOCHE (18-dic-2026, decisión de Fabrizio, opción «a» del recálculo) ──────────────────────────
+// ── EL MAPA A 25 AÑOS DESDE LA NOCHE (15-dic-2026, decisión de Fabrizio, opción «a» del recálculo) ──────────────────────────
 // La noche ya evalúa cada aviso a 25 años (veredicto, puntaje y flujo con pie 20 y 30 %). Antes, abrir el mapa a 25 años recalculaba
 // cada aviso de las 25 comunas con el motor (Santiago, 11 a 14 s en Vercel). Ahora el veredicto sale de esas columnas en UN pedido
 // (RPC explorar_mapa_25), y el motor solo calcula el «Conviene desde UF X» de los Ajustar, que la noche guarda solo a 30 años. Mientras la

@@ -1,6 +1,6 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// MI PERFIL DE INVERSIÓN, EN EL SERVIDOR (paso 4 del recorrido, láminas 16, 16a y 16b, 17-dic-2026; antes, asesoría e2 del 30-nov-2026).
-// Lee la fila de inv_perfiles de la cuenta y arma la página /explorar/perfil. Decisiones de Fabrizio del 17-dic-2026:
+// MI PERFIL DE INVERSIÓN, EN EL SERVIDOR (paso 4 del recorrido, láminas 16, 16a y 16b, 15-dic-2026; antes, asesoría e2 del 30-nov-2026).
+// Lee la fila de inv_perfiles de la cuenta y arma la página /explorar/perfil. Decisiones de Fabrizio del 15-dic-2026:
 //   1 · entra cualquier cuenta con una fila, aunque esté a medias (sin tipo de perfil ni aporte); sin fila, al mapa;
 //   4 · el tope en vivo con `calcularTope` sobre lo que la conversación sabría de la fila (`perfilTopeSembrado`), la misma cifra que el
 //       mapa y Franco; con una preaprobación aprobada y vigente manda `topeConAprobada`;
@@ -58,7 +58,7 @@ export interface MiPerfil {
 
 const TIPOS: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
 
-/** ¿Tiene Mi perfil de inversión? Una fila en inv_perfiles, aunque esté a medias (decisión 1 del 17-dic-2026). */
+/** ¿Tiene Mi perfil de inversión? Una fila en inv_perfiles, aunque esté a medias (decisión 1 del 15-dic-2026). */
 export async function tienePerfilInversion(admin: SupabaseClient, userId: string): Promise<boolean> {
   const { data } = await admin.from("inv_perfiles").select("user_id").eq("user_id", userId).maybeSingle();
   return !!data;
@@ -103,7 +103,7 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const tope = cuentasDelTope(pt, topeUF, m);
   const comunas = (f.donde === "comuna" || f.donde === "convenga" || f.donde === "cerca") && Array.isArray(f.comunas) ? (f.comunas as string[]) : [];
   const tres = tresQueCalzan(universo, { plazo: tope.plazo, aporte, topeUF, comunas, enLugar: f.donde === "metro" ? cercaDelMetro : undefined, uf: cfg.uf, rindeMaxTres });
-  // Los baños, para la tipología «2D2B» (17-dic-2026): el universo no los trae. Solo lectura de tres filas.
+  // Los baños, para la tipología «2D2B» (15-dic-2026): el universo no los trae. Solo lectura de tres filas.
   const [lugares, banos] = tres.length ? await Promise.all([
     lugaresDeAvisos(admin, tres.map((c) => c.id)).catch(() => ({} as Record<string, string | null>)),
     banosDeAvisos(admin, tres.map((c) => c.id)),

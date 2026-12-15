@@ -246,11 +246,11 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     // Con mucho pie manda el monto: (pie + monto) ÷ 1,0388.
     const mucho = topeConAprobada({ ...perfil, pieUF: 3000 }, aprob, merc);
     if (mucho !== Math.floor(((3000 + 5000) / 1.0388) / 10) * 10) F(`11.9 · con mucho pie no manda el monto aprobado (${mucho})`);
-    // Mi perfil calcula con la preaprobación vigente, no con el número guardado. ⚠ ACTA 17-dic-2026 (paso 4 del recorrido, decisión 4 de
+    // Mi perfil calcula con la preaprobación vigente, no con el número guardado. ⚠ ACTA 15-dic-2026 (paso 4 del recorrido, decisión 4 de
     // Fabrizio): el perfil que recibe topeConAprobada sale de perfilParaAprobada, el MISMO del guardado de la conversación (antes cada uno
     // armaba el suyo a mano); el tier MI-PERFIL §1 vigila que los dos lo usen.
     const mp = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
-    // ⚠ ACTA 18-dic-2026 (paso 5, Afinar): la cuenta del tope es una sola función (`topeDe`) que recibe el perfil entero, para que las
+    // ⚠ ACTA 15-dic-2026 (paso 5, Afinar): la cuenta del tope es una sola función (`topeDe`) que recibe el perfil entero, para que las
     // tarjetas de Afinar midan cada dato con la MISMA cuenta; el pie se le pasa con `topeCon`.
     if (!/const aprob = aprobadaVigente\(pre\.doc, hoyChile\(\)\)/.test(mp) || !/const topeDe = \(p: PerfilTope\): number \| null => \(aprob \? topeConAprobada\(perfilParaAprobada\(p\), aprob, m\)/.test(mp) || !/const topeCon = \(pieUF: number\): number \| null => topeDe\(\{ \.\.\.pt, pieUF \}\);/.test(mp)) F("11.9 · Mi perfil no calcula el tope con la preaprobación vigente y el pie");
     const bs = sinComentarios(leer("src/lib/invierte-v2/base-servidor.ts"));

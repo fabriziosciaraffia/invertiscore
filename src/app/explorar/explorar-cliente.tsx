@@ -242,7 +242,7 @@ const usaRegalo = (s: EstadoSaldo): boolean => s.tipo === "regalo" || (s.tipo ==
 type Universo = { comunas: "todas" | string[]; pines: PinMapa[]; no?: PinMapa[] };
 /** Los No conviene de una respuesta: descompactados, con el veredicto de su clase (llegan en el formato del universo). */
 const noDe = (u: RespuestaUniverso["noConviene"]): PinMapa[] => descompactar(u).map((p) => ({ ...p, veredicto: "BUSCAR OTRA", score: null, flujo: null, arriendo: null }));
-/** La capa calculada de una combinación (04-nov-2026): las comunas que ya llegaron y sus − Ajustar. `no` (18-dic-2026, el mapa a 25 años
+/** La capa calculada de una combinación (04-nov-2026): las comunas que ya llegaron y sus − Ajustar. `no` (15-dic-2026, el mapa a 25 años
  *  desde la noche): los Ajustar de esas comunas que no llegan a Comprar dentro del tope, que se suman a los No conviene. */
 type CapaCalculada = { comunas: string[]; pines: PinNegociado[]; no?: PinMapa[] };
 /** Suma los − Ajustar de una comuna a la capa calculada de una clave (una comuna llega una vez), y sus No conviene si los trae. */
@@ -492,7 +492,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       pedir: async (c) => respuestaDeComuna(await fetch(`${base}&c=${encodeURIComponent(c)}`, { cache: "default" })),
       alListo: (comuna, d) => {
         const negs = descompactarNegociados(d.negociados);
-        // A 25 años (18-dic-2026): los Ajustar de la comuna que no llegan a Comprar, para los No conviene.
+        // A 25 años (15-dic-2026): los Ajustar de la comuna que no llegan a Comprar, para los No conviene.
         const no = d.noConviene ? noDe(d.noConviene) : [];
         if (vivo.current) setCapasCalc((cs) => agregarCapa(cs, clave, comuna, negs, no));
       },
@@ -679,7 +679,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const universoNo = useMemo(() => {
     const u = universos[claveUniverso(filtros)];
     // Pendientes (la segunda parte no llegó): null, no una lista vacía —si no, el contador diría «No conviene · 0»—.
-    // A 25 años (18-dic-2026) se suman los Ajustar de la capa de cada comuna que no llegan a Comprar.
+    // A 25 años (15-dic-2026) se suman los Ajustar de la capa de cada comuna que no llegan a Comprar.
     return universo && u && u.no ? noConCapa(u.no, capaDeLaNoche(filtros) ? undefined : capasCalc[claveUniverso(filtros)]?.no) : null;
   }, [universos, filtros, universo, capasCalc]);
   const visiblesNo = useMemo(() => (universoNo ? filtrar(universoNo, filtros).filter((p) => !caidos.includes(p.avisoId)) : []), [universoNo, filtros, caidos]);

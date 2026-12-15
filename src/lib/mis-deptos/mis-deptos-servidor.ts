@@ -167,7 +167,7 @@ export async function leerMisDeptos(admin: SupabaseClient, userId: string): Prom
   return filas.map((f) => ({ ...f, lugar: lugares[f.avisoId] ?? null, codigo: codigos[f.avisoId] ?? null, publicado: f.tipo === "orden" || !publicados || publicados.has(f.avisoId) }));
 }
 
-/** El enlace «Comparar» del inicio (16-dic-2026): a la comparación de Mis deptos, solo si la persona entra a Mis deptos y tiene dos
+/** El enlace «Comparar» del inicio (15-dic-2026): a la comparación de Mis deptos, solo si la persona entra a Mis deptos y tiene dos
  *  deptos comparables; si no, null y el inicio no dibuja el enlace (/comparar queda sin enlaces). */
 export async function enlaceCompararDeCasa(admin: SupabaseClient, user: { id?: string | null; email?: string | null }): Promise<string | null> {
   if (!user.id || !(await accesoMisDeptos(admin, user))) return null;

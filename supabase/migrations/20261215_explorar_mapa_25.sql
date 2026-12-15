@@ -1,21 +1,4 @@
--- explorar_mapa_25 · PROPUESTA (18-dic-2026), SIN APLICAR: la aplica Claude, no el agente.
--- El mapa con los tres colores a 25 AÑOS desde las columnas que la noche YA calcula (veredicto_20_25 / veredicto_30_25, score y flujo).
--- Decisión de Fabrizio del 18-dic-2026 (opción «a» del recálculo): «el mapa usa las columnas de 25 años que la noche ya calcula». No toca
--- la evaluación nocturna ni escribe nada: solo lee.
---   · clase 0 = Comprar a 25 años; 1 = Ajustar a 25 años (TODOS: el «Conviene desde UF X» a 25 años la noche no lo guarda, se calcula por
---     comuna solo para estos, y el que no llega a Comprar dentro del tope pasa a No conviene); 2 = el resto (No conviene).
---   · Para los Ajustar devuelve lo guardado para la combinación (`combos -> clave`, «20-25» o «30-25») y `evaluado_at`, para que la app use
---     el descuento ya calculado si vale (24 horas y posterior a la evaluación de la fila: explorar.ts › comboVigente).
---   · El mismo universo que explorar_mapa_todos (solo usados, con coordenadas, en la ventana, sin arriendo sospechoso ni precio
---     imposible, sin despublicados) y la misma «alta» (el primer eslabón de avisos_gemelos), con los tramos del flujo a 25 años.
---   · Sin la regla de Comprar (`nivel_activo`): esa regla existe solo a 30 años.
--- Llamadores: explorar/portal-servidor.ts › nocheA25 (el universo de Gran Santiago y la capa de una comuna).
--- Medición (CLAUDE.md, antes de mergear; solo lectura, 18-dic-2026): el cuerpo como SELECT suelto con los argumentos reales (las 25
--- comunas, desde = desdeVigente, pie 20, clave «20-25») con EXPLAIN (ANALYZE, BUFFERS): 1.016 ms, 37.775 páginas en memoria, 18.674 filas,
--- plan con hash joins (sin nested loops). Como referencia, explorar_mapa_todos con las mismas 25 comunas y pie 20: 807 ms. La función
--- misma no se pudo medir porque no existe todavía: al aplicarla, comparar `select explorar_mapa_25(...)` contra el SELECT suelto (con
--- force_custom_plan deberían dar lo mismo) y la salida contra el SELECT (misma cantidad de filas por clase).
-begin;
+-- explorar_mapa_25: el mapa con los tres colores a 25 años desde las columnas que la noche ya calcula. Solo lee.
 CREATE OR REPLACE FUNCTION public.explorar_mapa_25(comunas text[], desde timestamp without time zone, pie integer, clave text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -93,5 +76,3 @@ end;
 $function$;
 revoke all on function public.explorar_mapa_25(text[], timestamp without time zone, integer, text) from public, anon, authenticated;
 grant execute on function public.explorar_mapa_25(text[], timestamp without time zone, integer, text) to service_role;
-commit;
-notify pgrst, 'reload schema';

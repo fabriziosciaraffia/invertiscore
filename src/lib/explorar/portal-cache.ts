@@ -38,7 +38,7 @@ const nocheDeSello = unstable_cache(
       const t = await todosDeLaNoche(admin, pie);
       return { n, universo: compactar(t.pines), negociados: compactarNegociados(t.negociados) };
     }
-    // A 25 AÑOS (18-dic-2026, opción «a»): los Comprar de las columnas de la noche a 25 años (explorar_mapa_25); los Ajustar llegan por
+    // A 25 AÑOS (15-dic-2026, opción «a»): los Comprar de las columnas de la noche a 25 años (explorar_mapa_25); los Ajustar llegan por
     // comuna con su «Conviene desde UF X» (capaA25) y los No conviene en su propia entrada. Sin la función en la base, como antes.
     const a25 = plazo === 25 ? await nocheA25(admin, pie) : null;
     if (a25) return { n, universo: compactar(a25.pines), negociados: null };
@@ -60,7 +60,7 @@ const noConvieneDeSello = unstable_cache(
     void n;
     const admin = createServiceClient();
     if (plazo >= 30) return compactar((await todosDeLaNoche(admin, pie)).noConviene);
-    // A 25 años (18-dic-2026): los No conviene de la noche; los Ajustar que no llegan a Comprar los suma la capa de cada comuna. Sin la
+    // A 25 años (15-dic-2026): los No conviene de la noche; los Ajustar que no llegan a Comprar los suma la capa de cada comuna. Sin la
     // función en la base, vacío (la capa calculada de cada comuna trae todos sus No conviene, como antes).
     const a25 = await nocheA25(admin, pie);
     return compactar(a25 ? a25.noConviene : []);

@@ -112,7 +112,7 @@ const VEINTICINCO_PERMITIDO: Record<string, { patron: RegExp; razon: string }> =
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 10): universoDeLaNoche (servidor) a 30 años sale de explorar_mapa_todos;
   // la rama de explorar_mapa quedó SOLO para el plazo de 25 años elegido (pie 20/30 a 25), así que ese 25 es la opción elegida, no
   // un supuesto por defecto. La guarda que manda los 30 años a la otra rama la exige §4 aparte.
-  // ⚠ ACTA 18-dic-2026 (opción «a» del recálculo): capaA25 calcula el «Conviene desde» de los Ajustar de la noche a 25 años; el 25 es el
+  // ⚠ ACTA 15-dic-2026 (opción «a» del recálculo): capaA25 calcula el «Conviene desde» de los Ajustar de la noche a 25 años; el 25 es el
   // plazo elegido, no un supuesto. Que esa línea viva en capaA25 lo comprueba §4 más abajo.
   "src/lib/explorar/portal-servidor.ts": { patron: /await admin\.rpc\("explorar_mapa", \{ comunas: [^\n]*pie: pie >= 30 \? 30 : 20, plazo: 25 \}\);|negociarLtr\(candidatoDeFila\(pesada\), p, cfg, ahora, TOPE_NEGOCIAR_PCT, \{ plazo: 25, tasa: null, alPublicado: "AJUSTA SUPUESTOS" \}\)/, razon: "la rama de los 25 años elegidos de universoDeLaNoche (a 30 años va explorar_mapa_todos) y capaA25" },
 };

@@ -228,7 +228,7 @@ export default async function DashboardPage({
   const unidadesVisibles = itemsVisibles ? contarUnidades(itemsVisibles) : filasPagina.length;
   const groupIds = (todas ?? filasPagina).map((r) => r.ambas_group_id).filter((g): g is string => Boolean(g));
   const francoIds = (todas ?? filasPagina).filter((r) => r.de_franco).map((r) => r.id);
-  // «Comparar» (16-dic-2026, decisión de Fabrizio): con dos o más informes, a la comparación de Mis deptos; sin acceso a Mis deptos o
+  // «Comparar» (15-dic-2026, decisión de Fabrizio): con dos o más informes, a la comparación de Mis deptos; sin acceso a Mis deptos o
   // sin dos deptos comparables, no hay enlace. /comparar queda sin enlaces.
   const [siblings, origenes, enlaceComparar] = stats
     ? await Promise.all([fetchAmbasSiblings(supabase, user.id, groupIds), origenDeInformes(admin, user.id, francoIds), stats.total >= 2 ? enlaceCompararDeCasa(admin, user) : Promise.resolve(null)])
@@ -293,10 +293,10 @@ export default async function DashboardPage({
           {stats && stats.total > 0 && (
             <FilaPlegada id="informes" titulo={CASA.informes} n={stats.total} marca="informes" abierta={abrirInformes}>
               <div className="ca-informes-cuerpo">
-                {/* Comparar (30-sep-2026; desde el 16-dic-2026 a la comparación de Mis deptos): con dos deptos comparables. */}
+                {/* Comparar (30-sep-2026; desde el 15-dic-2026 a la comparación de Mis deptos): con dos deptos comparables. */}
                 {enlaceComparar && (
                   <p className="mt-2 text-right">
-                    {/* El área de toque mide 44 px sin mover el texto (17-dic-2026): un ::before transparente que sale 14 px arriba y abajo. */}
+                    {/* El área de toque mide 44 px sin mover el texto (15-dic-2026): un ::before transparente que sale 14 px arriba y abajo. */}
                     <EnlaceCarga href={enlaceComparar} className="relative text-[14px] font-semibold before:absolute before:inset-x-0 before:-inset-y-[14px] before:content-[''] text-[var(--franco-text)] underline underline-offset-4" data-lqs="comparar-entrada">
                       {COMPARAR.boton}
                     </EnlaceCarga>

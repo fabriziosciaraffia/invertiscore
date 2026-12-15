@@ -23,7 +23,7 @@ export const COMPARAR_MIS_COPY = {
   sinOferta: "Sin oferta todavía",
   verInforme: "Ver el informe",
   verDepto: "Ver el depto",
-  /** La etiqueta del precio en la columna de un depto que ya salió del mapa (16-dic-2026, revisión de Fabrizio): no está publicado. */
+  /** La etiqueta del precio en la columna de un depto que ya salió del mapa (15-dic-2026, revisión de Fabrizio): no está publicado. */
   precioInforme: "Precio del informe",
   /** La línea del supuesto, igual que en el mapa. */
   condiciones: K.condiciones(SUPUESTO_MIS.piePct, SUPUESTO_MIS.plazo),
@@ -64,7 +64,7 @@ export function columnasMisDeptos(filas: readonly FilaMisDeptos[]): DeptoCmpMapa
     const { cifras: c, veredicto } = delInformeMis(f);
     return {
       avisoId: f.avisoId, nombre: nombres[f.avisoId], dormitorios: f.dormitorios, m2: f.m2, banos: f.banos,
-      // A miles, como en el mapa (16-dic-2026, revisión de Fabrizio): «+$5.000», y la frase dice «$20.000 de diferencia».
+      // A miles, como en el mapa (15-dic-2026, revisión de Fabrizio): «+$5.000», y la frase dice «$20.000 de diferencia».
       precioUF: c.precioUF ?? 0, arriendo: aMiles(c.arriendo), rindePct: c.rindePct, flujo: aMiles(c.alMes),
       clase: veredicto ?? "ajustar", score: null, convieneDesdeUF: null,
     };
@@ -77,7 +77,7 @@ const aMiles = (n: number | null): number | null => (n == null || !Number.isFini
 /** La etiqueta del precio de una columna: «Publicado», o «Precio del informe» si el depto ya salió del mapa. */
 export const etiquetaPrecio = (f: Pick<FilaMisDeptos, "publicado">): string => (f.publicado ? K.publicado : COMPARAR_MIS_COPY.precioInforme);
 
-/** EL ENLACE DEL INICIO (16-dic-2026, decisión de Fabrizio): «Comparar» en los informes del dashboard deja de ir a /comparar y abre la
+/** EL ENLACE DEL INICIO (15-dic-2026, decisión de Fabrizio): «Comparar» en los informes del dashboard deja de ir a /comparar y abre la
  *  comparación de Mis deptos con los dos deptos más recientes que se pueden comparar (con informe y de la misma modalidad; la lista ya
  *  viene con las de orden primero y los informes del más nuevo al más viejo). Sin dos así, null: no hay enlace. */
 export function enlaceCompararCasa(filas: readonly FilaMisDeptos[]): string | null {

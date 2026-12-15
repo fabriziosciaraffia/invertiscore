@@ -1,10 +1,10 @@
-// /dev/mi-perfil (15-dic-2026; los casos del paso 4, 17-dic-2026): Mi perfil de inversión con perfiles de muestra, para revisar la
+// /dev/mi-perfil (15-dic-2026; los casos del paso 4, 15-dic-2026): Mi perfil de inversión con perfiles de muestra, para revisar la
 // pantalla sin cuentas ni escrituras. `?caso=` elige uno: «medias» (a medias, sin aporte), «completo» (con aporte), «aprobada» (con
 // preaprobación aprobada y vigente), «sin-deptos» (ningún depto calza), «sin-tope» y «sin-pie». El chip del tipo de perfil: «completo» es Primer paso, «aprobada»
 // Rentista; «a medias» no lo tiene (objetivo pendiente). Las cifras del tope salen de la misma
 // cuenta que usa la página (cuentasDelTope) con una tasa y una UF fijas; los deptos son avisos reales con cifras de muestra. La página no lee la base (las fotos sí, por su ruta). Gate en el
 // servidor: dev y previews de Vercel sí; producción, 404.
-// AFINAR (paso 5, 18-dic-2026): los casos de las tarjetas, con la MISMA cuenta de la página (topeDeConversacion, cuentasDelTope y afinarDe
+// AFINAR (paso 5, 15-dic-2026): los casos de las tarjetas, con la MISMA cuenta de la página (topeDeConversacion, cuentasDelTope y afinarDe
 // sobre una fila de muestra): «sin afinar» (= «medias»), «deudas-igual» (deudas que no cambian el tope: lo limita el pie), «deudas-baja»
 // (deudas que lo bajan: con más pie, limita la renta), «renta2» (complementar renta lo sube) y «edad» (54 años: el plazo baja a 20).
 import { notFound } from "next/navigation";

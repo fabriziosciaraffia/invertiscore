@@ -1,4 +1,4 @@
-# Paso 5 · Afinar mi perfil y el mapa a 25 años · REPORTE (18-dic-2026)
+# Paso 5 · Afinar mi perfil y el mapa a 25 años · REPORTE (15-dic-2026)
 
 Rama `claude/recorrido-p1`. El paso 6 no se empezó: espera la revisión de Claude.
 Capturas en `docs/franco-operador/capturas-afinar/` (01 a 12). La fase 0 está en `paso5-afinar-fase0.md`.
@@ -23,7 +23,7 @@ Commit `aafa255f`. La evaluación de la noche no se tocó.
   - No se abrió el mapa con otro plazo contra la base real. Se probó con una base falsa en el tier y se midió solo con lectura.
 
 - **El primer QUICK salió rojo, con 7 fallas.**
-  - Cinco eran guardas que fijaban la forma del código de antes. Las reescribí con su acta del 18-dic y siguen midiendo lo mismo: EXPLORAR-PASADA §9, EXPLORAR-PASADA-0411 §1, EXPLORAR-TODOS §16 (2), FRANCO-BASE-COMPARAR §31 E y FRANCO-DEPTO-P4B 11.9.
+  - Cinco eran guardas que fijaban la forma del código de antes. Las reescribí con su acta del 15-dic-2026 y siguen midiendo lo mismo: EXPLORAR-PASADA §9, EXPLORAR-PASADA-0411 §1, EXPLORAR-TODOS §16 (2), FRANCO-BASE-COMPARAR §31 E y FRANCO-DEPTO-P4B 11.9.
   - Una era real: la lectura de los No conviene había quedado sin condición de plazo, y con 20 años habría leído los de 25. Ya está corregido (`30bfed86`).
   - En la segunda vuelta saltó EXPLORAR-RECORRIDO §4. El `plazo: 25` de `capaA25` es el plazo que la persona eligió, no un supuesto: lo agregué a las excepciones con su acta, y otra guarda vigila que esa línea siga dentro de `capaA25`. Las dos dieron rojo al mutar (`ec8cfd2a`).
   - La tercera vuelta salió verde.
@@ -45,9 +45,9 @@ Commit `aafa255f`. La evaluación de la noche no se tocó.
 ### SQL para aplicar (lo revisa y lo aplica Claude)
 
 ```sql
--- explorar_mapa_25 · PROPUESTA (18-dic-2026), SIN APLICAR: la aplica Claude, no el agente.
+-- explorar_mapa_25 · PROPUESTA (15-dic-2026), SIN APLICAR: la aplica Claude, no el agente.
 -- El mapa con los tres colores a 25 AÑOS desde las columnas que la noche YA calcula (veredicto_20_25 / veredicto_30_25, score y flujo).
--- Decisión de Fabrizio del 18-dic-2026 (opción «a» del recálculo): «el mapa usa las columnas de 25 años que la noche ya calcula». No toca
+-- Decisión de Fabrizio del 15-dic-2026 (opción «a» del recálculo): «el mapa usa las columnas de 25 años que la noche ya calcula». No toca
 -- la evaluación nocturna ni escribe nada: solo lee.
 --   · clase 0 = Comprar a 25 años; 1 = Ajustar a 25 años (TODOS: el «Conviene desde UF X» a 25 años la noche no lo guarda, se calcula por
 --     comuna solo para estos, y el que no llega a Comprar dentro del tope pasa a No conviene); 2 = el resto (No conviene).
@@ -57,7 +57,7 @@ Commit `aafa255f`. La evaluación de la noche no se tocó.
 --     imposible, sin despublicados) y la misma «alta» (el primer eslabón de avisos_gemelos), con los tramos del flujo a 25 años.
 --   · Sin la regla de Comprar (`nivel_activo`): esa regla existe solo a 30 años.
 -- Llamadores: explorar/portal-servidor.ts › nocheA25 (el universo de Gran Santiago y la capa de una comuna).
--- Medición (CLAUDE.md, antes de mergear; solo lectura, 18-dic-2026): el cuerpo como SELECT suelto con los argumentos reales (las 25
+-- Medición (CLAUDE.md, antes de mergear; solo lectura, 15-dic-2026): el cuerpo como SELECT suelto con los argumentos reales (las 25
 -- comunas, desde = desdeVigente, pie 20, clave «20-25») con EXPLAIN (ANALYZE, BUFFERS): 1.016 ms, 37.775 páginas en memoria, 18.674 filas,
 -- plan con hash joins (sin nested loops). Como referencia, explorar_mapa_todos con las mismas 25 comunas y pie 20: 807 ms. La función
 -- misma no se pudo medir porque no existe todavía: al aplicarla, comparar `select explorar_mapa_25(...)` contra el SELECT suelto (con

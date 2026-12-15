@@ -484,7 +484,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
     (liberar as (() => void) | null)?.();
     const pinesD = await Promise.race([enCurso, new Promise<null>((ok) => setTimeout(() => ok(null), 2000))]);
     if (antes !== "espera" || !pinesD || pinesD.length !== 1) F(`7 · la respuesta no espera al guardado (${antes}; ${pinesD?.length ?? "sin respuesta"} pines después de guardar)`);
-    // ── 7b · EL MAPA A 25 AÑOS DESDE LA NOCHE (18-dic-2026, decisión de Fabrizio, opción «a» del recálculo) ──
+    // ── 7b · EL MAPA A 25 AÑOS DESDE LA NOCHE (15-dic-2026, decisión de Fabrizio, opción «a» del recálculo) ──
     // Las tres clases salen de las columnas de 25 años de la noche en UN pedido (explorar_mapa_25), con la clave «pie-25»; el motor
     // solo calcula el «Conviene desde UF X» de los Ajustar que no lo tienen guardado; el que no llega a Comprar va a No conviene; y sin la
     // función en la base todo sigue por el cálculo de siempre (null).
@@ -526,7 +526,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   }
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 10): antes fijaba que pie 30 a 25 años salía de la noche; ahora la noche
   // es solo a 30 años (pie 20 o 30, explorar_mapa_todos) y pie 20/30 a 25 años va por el cálculo por comuna.
-  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio, opción «a» del recálculo): a 25 años con pie 20 o 30 vuelve a salir de la noche (las
+  // ⚠ ACTA 15-dic-2026 (decisión de Fabrizio, opción «a» del recálculo): a 25 años con pie 20 o 30 vuelve a salir de la noche (las
   // columnas de 25 años, explorar_mapa_25); el «Conviene desde UF X» de sus Ajustar sigue por comuna (capaA25, §7b). 20 años, no.
   if (!po.universoDeLaNoche({ modalidad: "ltr", pie: 30, plazo: 30 }) || !po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 30 }) || !po.universoDeLaNoche({ modalidad: "ltr", pie: 30, plazo: 25 }) || !po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 25 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 20 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 20, plazo: 25, tasa: 4.5 }) || po.universoDeLaNoche({ modalidad: "str", pie: 20, plazo: 30 }) || po.universoDeLaNoche({ modalidad: "ltr", pie: 15, plazo: 30 })) F("7 · qué sale de la noche y qué se calcula");
   // 7b · el navegador: la capa de cada comuna a 25 años trae sus No conviene y se suman a los de la noche sin repetir; la ruta usa la
@@ -550,7 +550,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 11): antes fijaba UNA entrada («explorar-noche-v2»); ahora la noche va
   // en dos entradas de unstable_cache —nocheDeSello sin los No conviene y noConvieneDeSello— porque juntas pasaban de 2 MB. Las dos
   // con la vida del sello, y nocheCompleta las lee juntas.
-  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio, opción «a» del recálculo): antes los No conviene se pedían solo a 30 años; ahora también a
+  // ⚠ ACTA 15-dic-2026 (decisión de Fabrizio, opción «a» del recálculo): antes los No conviene se pedían solo a 30 años; ahora también a
   // 25 (de explorar_mapa_25), con el plazo en la llave de su entrada.
   if (!/const nocheDeSello = unstable_cache\([\s\S]*?\["explorar-noche-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc) || !/const noConvieneDeSello = unstable_cache\([\s\S]*?\["explorar-noche-no-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc)
     || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 25 \? noConvieneDeSello\(n, pie, plazo >= 30 \? 30 : 25\)/.test(cacheSrc) || !/export const VENTANA_SELLO_S = 600;/.test(codigo("src/lib/explorar/sello-noche.ts"))) F("7 · el universo de la noche no queda en caché diez minutos (en sus dos entradas)");

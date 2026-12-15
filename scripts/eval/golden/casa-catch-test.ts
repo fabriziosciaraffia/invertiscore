@@ -208,7 +208,7 @@ export function runCasaTier(): { hard: number } {
     if (existsSync(join(RAIZ, "src/app/dashboard/continuar.tsx")) || existsSync(join(RAIZ, "src/app/dashboard/stats-strip.tsx")) || /<Continuar\b|<StatsStrip\b|Flujo positivo|Puntaje promedio/.test(pag + arch)) F("11 · «Continuar» o la tira de cifras siguen en el dashboard");
     // ⚠ ACTA (24-oct-2026, goal «Puerta B, parte 2», mockup 3b-dashboard.html) ·«Tus informes» pasó a ser la fila plegada «Deptos vistos»
     // (tier PUERTA-B-DASHBOARD §2), con «Comparar» arriba de la lista.
-    // ⚠ ACTA (16-dic-2026, decisión de Fabrizio): «Comparar» ya no va a /comparar sino a la comparación de Mis deptos
+    // ⚠ ACTA (15-dic-2026, decisión de Fabrizio): «Comparar» ya no va a /comparar sino a la comparación de Mis deptos
     // (enlaceCompararDeCasa; lo vigila MIS-DEPTOS-COMPARAR §8). El lugar en la fila no cambia.
     if (!/<FilaPlegada id="informes" titulo=\{CASA\.informes\} n=\{stats\.total\} marca="informes" abierta=\{abrirInformes\}>/.test(pag) || !/<EnlaceCarga href=\{enlaceComparar\}[^>]*data-lqs="comparar-entrada">/.test(pag) || pag.indexOf("{CASA.informes}") > pag.indexOf('data-lqs="comparar-entrada"') || pag.indexOf('data-lqs="comparar-entrada"') > pag.indexOf("<Archive")) F("11 · «Deptos vistos» no es una fila plegada con «Comparar» y la lista adentro");
     // La marca de origen: «Franco» al lado del nombre de lo que salió de un aviso; lo del wizard, nada.

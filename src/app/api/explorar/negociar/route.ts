@@ -45,7 +45,7 @@ export async function GET(request: Request) {
       // El mismo tope y el mismo fusible que el universo calculado (turnos-recalculo.ts, 04-nov-2026).
       const admin = createServiceClient();
       const turnos = new TurnosRecalculo(almacenDeConfig(admin));
-      // A 25 AÑOS CON PIE 20 % O 30 % Y LA TASA DE HOY (18-dic-2026, opción «a»): los Ajustar de la noche a 25 años y solo su descuento; los
+      // A 25 AÑOS CON PIE 20 % O 30 % Y LA TASA DE HOY (15-dic-2026, opción «a»): los Ajustar de la noche a 25 años y solo su descuento; los
       // que no llegan a Comprar vuelven en `noConviene`. Sin la función en la base (null), el cálculo de la comuna entera, como antes.
       const a25 = plazo === 25 && tasa == null && (PIES_NOCHE as readonly number[]).includes(pie)
         ? await capaA25(admin, { pie, comuna: comunas[0] }, new Date(), cuenta, { turnos, quien: user.id }) : null;

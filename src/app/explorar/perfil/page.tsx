@@ -9,7 +9,7 @@ import { VistaMiPerfil } from "./vista";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // /explorar/perfil · MI PERFIL DE INVERSIÓN (asesoría e2, lámina MovilLimpio, 30-nov-2026). Con cuenta, la asesoría habilitada y un
-// perfil de la asesoría guardado; si no, al mapa. Desde el 17-dic-2026 (láminas 16, 16a y 16b) basta una fila de perfil, aunque esté
+// perfil de la asesoría guardado; si no, al mapa. Desde el 15-dic-2026 (láminas 16, 16a y 16b) basta una fila de perfil, aunque esté
 // a medias: sin tipo de perfil ni aporte entra igual. No toca /perfil (el de la cuenta) ni /invierte/perfil (Invierte con Franco).
 // ─────────────────────────────────────────────────────────────────────────────
 export const dynamic = "force-dynamic";

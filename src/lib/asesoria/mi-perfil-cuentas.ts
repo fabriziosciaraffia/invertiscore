@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// LAS CUENTAS DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b, 17-dic-2026). Puro: el servidor
+// LAS CUENTAS DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b, 15-dic-2026). Puro: el servidor
 // (mi-perfil-servidor.ts) lee la fila, la UF, la tasa y el universo y le pasa todo acá.
 //   · El tope, EN VIVO y con la misma función que el mapa y Franco (decisión 4 de Fabrizio): `calcularTope` sobre lo que la conversación
 //     sabría de esa fila (`perfilTopeSembrado`). Con una preaprobación aprobada y vigente manda `topeConAprobada`, como hasta hoy.
@@ -88,8 +88,8 @@ export function dentroDelTope(universo: readonly Candidato[], topeUF: number, pl
   return medirZona(universo, null, { topeUF, plazo }, {}, m.uf).leAlcanzan ?? 0;
 }
 
-/** «Ver los deptos que me alcanzan»: el mapa con su tope, su plazo REAL (corrección 6 de Fabrizio, 17-dic-2026: no se cambia a 30) y solo
- *  los Comprar. Con las comunas de su perfil, solo esas (opción «c» del recálculo, 18-dic-2026): con un plazo que la noche no evalúa, el
+/** «Ver los deptos que me alcanzan»: el mapa con su tope, su plazo REAL (corrección 6 de Fabrizio, 15-dic-2026: no se cambia a 30) y solo
+ *  los Comprar. Con las comunas de su perfil, solo esas (opción «c» del recálculo, 15-dic-2026): con un plazo que la noche no evalúa, el
  *  mapa recalcula sus comunas y no las 25. Solo las del mapa (COMUNAS_DISPONIBLES), sin repetir. */
 export function urlLosQueAlcanzan(topeUF: number, plazo: PlazoMascara, comunas: readonly string[] = []): string {
   const delMapa = Array.from(new Set(comunas.filter((c) => (COMUNAS_DISPONIBLES as readonly string[]).includes(c))));
@@ -183,7 +183,7 @@ export function pedidoMiPerfil(x: unknown): PedidoMiPerfil | null {
   return null;
 }
 
-// ── AFINAR MI PERFIL (paso 5, lámina 16b, 18-dic-2026) ───────────────────────
+// ── AFINAR MI PERFIL (paso 5, lámina 16b, 15-dic-2026) ───────────────────────
 // Tres tarjetas: deudas, complementar renta y edad (la antigüedad laboral quedó fuera: ninguna regla la usa). Decisiones de Fabrizio:
 //   · la línea chica no promete: antes de responder dice qué dato es y para qué sirve; después, el efecto real con su cifra, medido con
 //     la MISMA cuenta que dio el tope de hoy (`topeCon`), con el dato contra sin él: «Tu tope baja a UF X», «sube a UF X» o «no cambia»;
@@ -196,7 +196,7 @@ export interface Afinar {
   edad: { valor: number | null; supuesta: number | null; efecto: EfectoAfinar | null };
 }
 /** El efecto de un dato: el tope con él contra el tope sin él (null si alguno no se puede calcular). «cero»: con el dato el banco no presta
- *  y sin él sí (revisión con sesión del 18-dic-2026: con $1.200.000 de deudas la tarjeta volvía a la línea neutra, como si no supiera). */
+ *  y sin él sí (revisión con sesión del 15-dic-2026: con $1.200.000 de deudas la tarjeta volvía a la línea neutra, como si no supiera). */
 export function efectoDe(con: number | null, sin: number | null): EfectoAfinar | null {
   if (con != null && con <= 0 && sin != null && sin > 0) return { k: "cero", topeUF: 0 };
   if (con == null || sin == null || !(con > 0) || !(sin > 0)) return null;
@@ -229,7 +229,7 @@ export const pendientesSinAporte = (sup: unknown): Record<string, unknown> => {
   return s;
 };
 
-/** EL TIPO DE PERFIL QUE SE MUESTRA (decisión de Fabrizio, 17-dic-2026): la regla de siempre (`tipoPerfil`), pero el chip sale solo si
+/** EL TIPO DE PERFIL QUE SE MUESTRA (decisión de Fabrizio, 15-dic-2026): la regla de siempre (`tipoPerfil`), pero el chip sale solo si
  *  la persona ya respondió su objetivo, o si es Primer paso (que depende solo de la experiencia). La conversación nueva guarda el
  *  objetivo «ambas» por defecto y lo deja en `tope_supuestos.pendientes`: con la regla pelada, toda cuenta saldría «Equilibrado» por un
  *  dato que nadie dijo. Sin experiencia guardada, no hay chip. Lo fija el tier MI-PERFIL. */

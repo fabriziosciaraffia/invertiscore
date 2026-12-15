@@ -161,7 +161,7 @@ export interface EstadoConversacion {
   guionRetomado?: string | null;
   /** E (tercera prueba): ya leyó el perfil guardado de la cuenta (inv_perfiles) y completó lo que la conversación no sabía. */
   perfilLeido?: boolean;
-  /** Paso 5 (Afinar, 18-dic-2026): la hora del último dato afinado en Mi perfil que esta conversación ya sembró (perfil-guardado.ts ›
+  /** Paso 5 (Afinar, 15-dic-2026): la hora del último dato afinado en Mi perfil que esta conversación ya sembró (perfil-guardado.ts ›
    *  resembrarAfinado). Vacío = ninguno. */
   perfilSello?: string;
 }

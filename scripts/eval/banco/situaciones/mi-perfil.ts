@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// SITUACIÓN «MI PERFIL» (17-dic-2026; láminas 16, 16a y 16b, paso 4 del recorrido). Lo que ve la persona en Mi perfil de inversión, sin
+// SITUACIÓN «MI PERFIL» (15-dic-2026; láminas 16, 16a y 16b, paso 4 del recorrido). Lo que ve la persona en Mi perfil de inversión, sin
 // conversar, contra el universo del banco: el juez son las cuentas de la página (lib/asesoria/mi-perfil-cuentas.ts) y sus textos
 // (mi-perfil-pagina.ts), y en MP-01 y MP-03 también lo que Franco contesta de verdad a «¿hasta cuánto me alcanza?» con esa fila sembrada.
 //   · MP-01: a medias, como la deja la conversación nueva (sin aporte ni tipo de perfil) → entra; el tope de la página es el de Franco;
@@ -9,7 +9,7 @@
 //   · MP-04: sin deptos que calcen (tope bajo el más barato) → «Hoy no hay deptos que calcen con tu perfil.», cero dentro y un solo botón.
 //   · MP-05: «Lo que mejora tu resultado» con un pie libre de la conversación (UF 963) → UF 100 más pasa por la misma regla del tope.
 //   · MP-06: el aporte desde la página → de $0 a $300.000, entero; $300.001 no se guarda.
-// AFINAR (paso 5, lámina 16b, 18-dic-2026): las tres tarjetas, con las cuentas de la página y la conversación de verdad en los dos sentidos.
+// AFINAR (paso 5, lámina 16b, 15-dic-2026): las tres tarjetas, con las cuentas de la página y la conversación de verdad en los dos sentidos.
 //   · MP-07: sin afinar → tres tarjetas con su línea neutra (qué dato es y para qué sirve); ninguna promete «baja» o «sube».
 //   · MP-08: deudas que no cambian el tope (lo limita el pie) → «Tu tope no cambia»; Franco, después de la página, da el mismo tope.
 //   · MP-09: deudas que lo bajan, afinadas en la PÁGINA con la conversación ya abierta → «Tu tope baja a UF X»; en su turno siguiente

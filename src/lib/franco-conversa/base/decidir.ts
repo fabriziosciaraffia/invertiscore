@@ -1604,7 +1604,7 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
     subir(e, e.peldano > 1 ? e.peldano : 1);
     e.noAlDato = false;
     abrir(e, b, null);
-    // Con el perfil sembrado de la fila (Mi perfil de inversión, corrección 4 de Fabrizio del 17-dic-2026) no hubo ningún dato en la
+    // Con el perfil sembrado de la fila (Mi perfil de inversión, corrección 4 de Fabrizio del 15-dic-2026) no hubo ningún dato en la
     // conversación que calculara el tope: se calcula aquí, con la misma regla, para darlo de inmediato.
     if (!e.tope) e.tope = calcularTope(perfilTope(e), ctx);
     // Una sola tarjeta (tanda 3b, punto 2, simulado «preguntón» t12): si el dato de la misma frase ya la mostró, no se repite.

@@ -15,7 +15,7 @@
 //   · MD-10: renta corta → solo con renta corta (una de renta larga marcada no entra); la fila dice «Ingreso estimado».
 //   · MD-11: uno con orden y otro sin orden → «Precio para ofertar»: el precio de la orden y «En el informe»; la columna con orden dice
 //     lo de su informe, no lo de la orden.
-//   Revisión de Fabrizio (16-dic-2026): MD-07 a miles como el mapa («+$5.000», «$20.000 de diferencia»); MD-09 con «Precio del informe».
+//   Revisión de Fabrizio (15-dic-2026): MD-07 a miles como el mapa («+$5.000», «$20.000 de diferencia»); MD-09 con «Precio del informe».
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Caso } from "../caso";
 

@@ -346,7 +346,7 @@ export function compararCharla(ctx: Ctx): string[] {
   const iQuieto = ruta.indexOf("quietoTrasComparar(ev, estado, ctx.puntoMuertoS)");
   if (iQuieto < 0 || iQuieto > iLector || !/if \(quietoCmp\) return listo\(quietoCmp\);/.test(ruta)) F(`§31 · punto 2 · la ruta no calla el reloj quieto tras la comparación`);
   if (!/columnasDelServidor\(admin, p, /.test(ruta) || !/pantallaCmpValida\(b\.pantalla\)/.test(ruta)) F(`§31 · las cifras de la comparación no salen del servidor`);
-  // ⚠ ACTA 18-dic-2026 (paso 5, Afinar; decisión 5 de Fabrizio: «lo que se afina en la página lo sabe Franco»): con sesión la ruta lee la
+  // ⚠ ACTA 15-dic-2026 (paso 5, Afinar; decisión 5 de Fabrizio: «lo que se afina en la página lo sabe Franco»): con sesión la ruta lee la
   // fila en cada turno; la siembra sigue siendo una sola vez (sin perfilLeido) y lo afinado después se vuelve a sembrar. Lo vigila además
   // el tier MI-PERFIL §8.
   if (iSembrar < 0 || iHuella < 0 || iSembrar > iHuella || !/if \(user\) \{[^]*?if \(!estado\.perfilLeido\) sembrarDesdeFila\(estado, fila\);\s*else if \(resembrarAfinado\(estado, fila\)\)/.test(ruta)) F(`§31 E · la ruta no siembra el perfil guardado antes de la huella`);

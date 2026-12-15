@@ -1,13 +1,13 @@
 "use client";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LA VISTA DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b del canvas, 17-dic-2026). Arriba la barra (la F y
+// LA VISTA DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b del canvas, 15-dic-2026). Arriba la barra (la F y
 // «Mapa»); el título; la tarjeta con fondo del tope y sus tres cifras (el pie, el dividendo y lo que pondría al mes, que se agrega o se
 // cambia acá: decisión 2); cuántos de los que convienen están dentro; el ÚNICO botón negro, «Ver los deptos que me alcanzan»; las
 // razones. Después los 3 que mejor calzan (calculados), lo que hoy no conviene, lo que pedirá el banco; al final «Cómo se calculó» con
 // «Cambiar mis datos» (el tipo de renta: decisión 3) y «Lo que mejora tu resultado». Fijo abajo, solo el círculo de Franco, como en Mis
-// deptos. El chip del tipo de perfil, aprobado el 17-dic-2026. Todo `ph-no-capture`.
-// AFINAR MI PERFIL (paso 5, lámina 16b, 18-dic-2026): tres tarjetas (deudas, complementar renta, edad) al final; cada una abre su hoja con
+// deptos. El chip del tipo de perfil, aprobado el 15-dic-2026. Todo `ph-no-capture`.
+// AFINAR MI PERFIL (paso 5, lámina 16b, 15-dic-2026): tres tarjetas (deudas, complementar renta, edad) al final; cada una abre su hoja con
 // la pregunta, las opciones y el campo de monto de la conversación, y guarda por la misma ruta. La línea chica no promete: antes de
 // responder dice qué dato es y para qué sirve; después, el efecto real sobre el tope.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -39,7 +39,7 @@ async function guardar(cuerpo: PedidoMiPerfil): Promise<boolean> {
 }
 
 /** Una hoja: cabe entera (el contenido largo hace scroll adentro), se cierra con la ✕, con Escape y tocando afuera. `pie`: el botón
- *  principal, fuera de lo que hace scroll, para que quede siempre a la vista (revisión visual del 18-dic-2026: a 1280 × 610 «Guardar» de
+ *  principal, fuera de lo que hace scroll, para que quede siempre a la vista (revisión visual del 15-dic-2026: a 1280 × 610 «Guardar» de
  *  complementar renta quedaba bajo el borde). */
 function Hoja({ titulo, alCerrar, children, id, pie }: { titulo: string; alCerrar: () => void; children: React.ReactNode; id: string; pie?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -81,7 +81,7 @@ function HojaAporte({ actual, alCerrar }: { actual: number | null; alCerrar: () 
   const mucho = n != null && n > APORTE_MAX;
   const listo = n != null && !mucho && !enviando;
   // El candado va en una ref: el estado `enviando` deshabilita el botón recién en el próximo dibujo, y un doble clic alcanzaba a mandar
-  // dos pedidos (revisión del 17-dic-2026, con la sesión de qa-puertac).
+  // dos pedidos (revisión del 15-dic-2026, con la sesión de qa-puertac).
   const enCurso = useRef(false);
   const enviar = async () => {
     if (!listo || n == null || enCurso.current) return;
@@ -320,7 +320,7 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
       </div>
       <main className="mp-cuerpo">
         {/* El título con el chip del tipo de perfil al lado y su frase debajo (lámina 16). El chip sale solo si ya respondió su objetivo
-            o si es Primer paso (tipoPerfilVisible, decisión de Fabrizio del 17-dic-2026). */}
+            o si es Primer paso (tipoPerfilVisible, decisión de Fabrizio del 15-dic-2026). */}
         <div className="mp-titulo">
           <h1 className="mp-h1">{P.titulo}</h1>
           {m.tipoPerfil && <span className="mp-chip-perfil" data-mi-perfil="tipo-perfil">{P.tipoPerfil[m.tipoPerfil].chip}</span>}

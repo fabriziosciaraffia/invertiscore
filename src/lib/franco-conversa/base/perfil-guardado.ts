@@ -27,12 +27,12 @@ export interface PerfilConversacion extends PerfilTope {
   experiencia?: "primera" | "uno" | "varios";
   comunas: string[];
   donde: DondeConversacion | null;
-  /** «Compro solo» (paso 5, Afinar, 18-dic-2026): borra la renta de quien complementaba y queda dicho en `tope_supuestos.compra`. Antes no
+  /** «Compro solo» (paso 5, Afinar, 15-dic-2026): borra la renta de quien complementaba y queda dicho en `tope_supuestos.compra`. Antes no
    *  se guardaba, y como el guardado suma y no reemplaza, una segunda renta vieja sobrevivía a «Compro solo». */
   compraSolo?: true;
 }
 
-/** LO AFINADO EN MI PERFIL (paso 5, 18-dic-2026): cada dato que la persona cambia en la página lleva su hora en
+/** LO AFINADO EN MI PERFIL (paso 5, 15-dic-2026): cada dato que la persona cambia en la página lleva su hora en
  *  `tope_supuestos.afinado`. La conversación, que sembró la fila una sola vez, mira esas horas en cada turno con sesión y vuelve a sembrar
  *  lo afinado después de lo último que vio (`resembrarAfinado`): así lo que se afina en la página lo sabe Franco, y el próximo guardado
  *  de la conversación no lo pisa con lo de antes. */
@@ -100,7 +100,7 @@ export function resembrarAfinado(e: EstadoConversacion, f: Record<string, unknow
   return true;
 }
 
-/** LO QUE LA CONVERSACIÓN SABE DE UNA FILA, SIN CONVERSAR (Mi perfil de inversión, 17-dic-2026, decisión de Fabrizio: «el tope se calcula
+/** LO QUE LA CONVERSACIÓN SABE DE UNA FILA, SIN CONVERSAR (Mi perfil de inversión, 15-dic-2026, decisión de Fabrizio: «el tope se calcula
  *  en vivo con calcularTope, igual que el mapa»). Son exactamente los datos que `sembrarDesdeFila` le pasa a una conversación nueva, así
  *  que `calcularTope(perfilTopeSembrado(f))` es la cifra que el mapa y Franco muestran para esa cuenta antes de que diga nada nuevo. Lo
  *  que la fila guarda y la siembra no lleva (el financiamiento, el monto preaprobado y el plazo elegido en una simulación) tampoco entra
@@ -113,7 +113,7 @@ export function perfilTopeSembrado(f: Record<string, unknown> | null): PerfilTop
   });
 }
 
-/** EL PERFIL PARA EL TOPE CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (17-dic-2026): uno solo para el guardado de la conversación
+/** EL PERFIL PARA EL TOPE CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (15-dic-2026): uno solo para el guardado de la conversación
  *  (perfil-servidor.ts) y Mi perfil de inversión, para que los dos le pasen a `topeConAprobada` exactamente lo mismo. */
 export function perfilParaAprobada(p: PerfilTope): PerfilParaTope {
   const pieUF = p.pieUF ?? 0;

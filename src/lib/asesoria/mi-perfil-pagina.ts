@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// LOS TEXTOS DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b del canvas, 17-dic-2026). Los de las láminas van
+// LOS TEXTOS DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b del canvas, 15-dic-2026). Los de las láminas van
 // tal como están escritos; los estados que las láminas no dibujan (sin tope, sin pie, sin deptos, la hoja del aporte y la de los datos)
 // son propuesta y van en el reporte. Sin «pide» para lo que cuesta un depto (lo que se pone al mes se «pone»), y sin «cap rate»: lo que
 // rinde se dice en palabras («rinde 3,6 % al año»). Va al navegador: sin dependencias del servidor. Lo fija el tier MI-PERFIL.
@@ -13,7 +13,7 @@ export const RANGOS_AFINAR = { deudas: { min: 0, max: 20_000_000 }, renta2: { mi
 
 /** Lo que pone o le deja al mes, a miles como en el mapa. */
 export const aMilesFlujo = (n: number): number => Math.round(n / 1000) * 1000 || 0;
-/** Un monto en pesos que calcula Franco, a miles (corrección de Fabrizio del 17-dic-2026: «$483.000», no «$482.916»). Lo que la persona
+/** Un monto en pesos que calcula Franco, a miles (corrección de Fabrizio del 15-dic-2026: «$483.000», no «$482.916»). Lo que la persona
  *  dijo (lo que recibe, lo que pondría) va tal como lo dijo. */
 export const pesosMiles = (n: number): string => pesos(aMilesFlujo(n));
 /** «2D2B», como en el resto de la app (tipologiaDe); sin baños, «2D». */
@@ -35,7 +35,7 @@ const DOCS: Record<TipoRenta, string> = {
 
 export const PERFIL_PAGINA = {
   titulo: "Mi perfil de inversión",
-  /** El chip del tipo de perfil y su frase (lámina 16; frases de Fabrizio, 17-dic-2026). */
+  /** El chip del tipo de perfil y su frase (lámina 16; frases de Fabrizio, 15-dic-2026). */
   tipoPerfil: {
     primer_paso: { chip: "Primer paso", frase: "Primera inversión: quieres que se pague sola y no quedar apretado." },
     rentista: { chip: "Rentista", frase: "Ya invertiste antes: buscas que el arriendo pague el dividendo." },
@@ -72,7 +72,7 @@ export const PERFIL_PAGINA = {
   },
   // Lo que las láminas no dibujan (propuesta, va en el reporte).
   sinTope: { t: "Todavía no sé hasta cuánto te alcanza", c: "Cuéntale a Franco lo que recibes al mes y cuánto tienes para el pie." },
-  // El tope en cero por las deudas (revisión con sesión del 18-dic-2026): no es que falten datos.
+  // El tope en cero por las deudas (revisión con sesión del 15-dic-2026): no es que falten datos.
   sinCredito: { t: "Con tus deudas de hoy, el banco no te presta", c: "Lo que pagas al mes en deudas no deja espacio para un dividendo. Revísalo en «Tus deudas y cuotas»." },
   sinPie: { t: "Con tu pie de hoy todavía no alcanza para un usado.", c: "Si juntas pie, cuéntaselo a Franco y lo recalculo." },
   contarle: "Contarle a Franco",
@@ -130,7 +130,7 @@ export const PERFIL_PAGINA = {
     conFranco: "Cambiarlos con Franco",
     guardar: "Guardar",
   },
-  // ── Afinar mi perfil (paso 5, lámina 16b, 18-dic-2026) ──
+  // ── Afinar mi perfil (paso 5, lámina 16b, 15-dic-2026) ──
   // La línea chica no promete (decisión de Fabrizio): antes de responder, qué dato es y para qué sirve; después, el efecto real.
   // Las preguntas, las opciones y los ejemplos son los de la conversación (plantillas.ts › GUION_TEXTO, decidir.ts › OPC_GUION y
   // conversacion.tsx › MONTO_GUIADO); el tier MI-PERFIL los compara. «Complementar renta», nunca «codeudor»; sin «pide».

@@ -1,4 +1,4 @@
-# Paso 5 · Afinar el perfil · FASE 0 (solo lectura, 17-dic-2026)
+# Paso 5 · Afinar el perfil · FASE 0 (solo lectura, 15-dic-2026)
 
 Nada construido. Fuente: lámina 16b (`PerfilAbajo.dc.html` del canvas «Mi perfil»), `src/lib/tope/regla.ts`,
 `src/lib/franco-conversa/base/{tope,decidir,perfil-guardado}.ts`, `src/lib/asesoria/capacidad.ts` y el catálogo de

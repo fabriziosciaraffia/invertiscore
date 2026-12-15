@@ -13,9 +13,9 @@
 //      nunca precioSugeridoUF.
 //  6 · Un depto que ya salió del mapa se compara desde su informe, con «Ya no está publicado» y sin foto.
 //  7 · Renta corta solo con renta corta; su fila dice «Ingreso estimado».
-//  8 · /comparar queda como está, sin enlaces fuera de su propia página (⚠ ACTA 16-dic-2026: antes se aceptaba el del dashboard).
+//  8 · /comparar queda como está, sin enlaces fuera de su propia página (⚠ ACTA 15-dic-2026: antes se aceptaba el del dashboard).
 //  9 · Lo que se lee: sin «pide» ni «puntaje».
-// Revisión de Fabrizio en Chrome (16-dic-2026):
+// Revisión de Fabrizio en Chrome (15-dic-2026):
 // 10 · A miles, como en el mapa: el arriendo y el flujo de las columnas y la frase («+$5.000», «$20.000 de diferencia»).
 // 11 · La columna de un depto que ya salió del mapa dice «Precio del informe»; las demás, «Publicado».
 // 12 · El inicio enlaza a la comparación de Mis deptos (enlaceCompararDeCasa), solo con acceso y dos deptos comparables; /comparar
@@ -143,7 +143,7 @@ export function runMisDeptosComparar(F: (m: string) => void): void {
   const e = enlaceCompararCasa(mixta);
   if (!e || !e.startsWith("/mis-deptos?comparar=") || filasAComparar(mixta, idsCompararMis(e.split("=")[1])).length !== 2 || e.includes(infId(2))) F("12 · el enlace del inicio no abre dos deptos comparables de una modalidad");
   if (enlaceCompararCasa(filasMisDeptos([inf(1), inf(2, {}, { modalidad: "corta" })], [])) !== null) F("12 · sin dos comparables hay enlace");
-  // El área de toque (17-dic-2026, revisión de Claude en Chrome: el enlace medía 17 px de alto): un ::before transparente que sale 14 px
+  // El área de toque (15-dic-2026, revisión de Claude en Chrome: el enlace medía 17 px de alto): un ::before transparente que sale 14 px
   // arriba y abajo da 17 + 28 = 45 px sin mover el texto. El enlace es `relative` (si no, el ::before se ancla en otra caja).
   const entrada = casa.match(/<EnlaceCarga href=\{enlaceComparar\} className="([^"]*)"[^>]*data-lqs="comparar-entrada">/)?.[1] ?? "";
   const clases = new Set(entrada.split(/\s+/));
