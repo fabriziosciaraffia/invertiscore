@@ -182,10 +182,12 @@ export async function runDeptosConteoTier(): Promise<{ hard: number }> {
       const cron = sinComentarios(leer("src/app/api/cron/evaluar-avisos/route.ts"));
       if (!/const conteos = dry \? null : await guardarConteosDeLaNoche\(sb\)\.catch\(\(\) => null\);/.test(cron)) F("3 · el cron de la evaluación no guarda el conteo de /deptos");
       const ruta = sinComentarios(leer("src/app/api/deptos/respuesta/route.ts"));
-      if (/\.rpc\(/.test(ruta) || !/await responderDeptos\(createServiceClient\(\), v\)/.test(ruta)) F("3 · la ruta cuenta por su cuenta en vez de leer el conteo");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la ruta le pasa a responderDeptos el cliente de servicio y la regla del pedido.
+      if (/\.rpc\(/.test(ruta) || !/const admin = createServiceClient\(\);/.test(ruta) || !/await responderDeptos\(admin, v, new Date\(\), regla\)/.test(ruta)) F("3 · la ruta cuenta por su cuenta en vez de leer el conteo");
       const srv = sinComentarios(leer("src/lib/deptos/servidor.ts"));
       const resp = srv.slice(srv.indexOf("export async function responderDeptos"), srv.indexOf("export const PREFIJO_CONTEO"));
-      if (/\.rpc\(/.test(resp) || !/await conteoDeptos\(admin, v, \[\.\.\.v\.comunas, \.\.\.vecinas\], ahora\)/.test(resp)) F("3 · responderDeptos no lee el conteo guardado");
+      // ⚠ ACTA 16-dic-2026 (tanda 5): el conteo guardado se lee con la regla de la carga (su propia fila).
+      if (/\.rpc\(/.test(resp) || !/await conteoDeptos\(admin, v, \[\.\.\.v\.comunas, \.\.\.vecinas\], ahora, regla\)/.test(resp)) F("3 · responderDeptos no lee el conteo guardado");
     }
 
     // ── 4 · bajo 300 ms contra la base real ──

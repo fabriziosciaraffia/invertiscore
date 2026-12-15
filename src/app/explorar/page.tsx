@@ -16,12 +16,11 @@ import { portalDeUrl, PORTAL_COPY, universoDeLaNoche } from "@/lib/explorar/port
 import { cuentaPortal, eventoPortalVista } from "@/lib/explorar/portal-servidor";
 import { nocheExplorar, tasaDelMotor } from "@/lib/explorar/portal-cache";
 import { cifrasDeLaNoche } from "@/lib/explorar/cifras-noche";
-import { esTopeNegociar } from "@/lib/explorar/capa-negociar";
 import { esRobot, robotDeVisita } from "@/lib/vista-entrada";
 import { filtrosAbiertos, ordenAbierto, origenDeLlegada, PIE_ABIERTO, PLAZO_ABIERTO } from "@/lib/explorar/abierto";
 import { llegadaDeExplorar } from "@/lib/explorar/puertas-landing";
 import { compartidoDeUrl } from "@/lib/explorar/enlace-compartido";
-import { contenidoVistaPrevia, negDelEnlace, rutaVistaPrevia, VISTA_PREVIA_PX } from "@/lib/explorar/compartir";
+import { contenidoVistaPrevia, esTopeDelEnlace, negDelEnlace, rutaVistaPrevia, VISTA_PREVIA_PX } from "@/lib/explorar/compartir";
 import { fichaCompartida, fichaCompartidaCacheada } from "@/lib/explorar/compartir-servidor";
 import { firmaCompartidoValida } from "@/lib/explorar/firma-compartido";
 import { ExplorarCliente, type CompartidoCliente } from "./explorar-cliente";
@@ -68,7 +67,7 @@ export const dynamic = "force-dynamic";
 
 /** EL TOPE QUE TRAE EL ENLACE DE UN NEGOCIADO (`n`), tal cual: desde el 03-nov-2026 los filtros de la página tienen siempre un
  *  descuento máximo (10 % de entrada), así que un enlace de un ✓ Comprar —sin `n`— no puede leerse como el de un negociado. */
-const topeDelEnlaceEnUrl = (sp: URLSearchParams): number | null => (esTopeNegociar(sp.get("n")) ? Number(sp.get("n")) : null);
+const topeDelEnlaceEnUrl = (sp: URLSearchParams, regla = false): number | null => (esTopeDelEnlace(sp.get("n"), regla) ? Number(sp.get("n")) : null);
 
 /**
  * LA VISTA PREVIA DE UN DEPTO COMPARTIDO (02-nov-2026, lib/explorar/compartir.ts): con `?a=…&desde=compartido`, el título
@@ -147,12 +146,12 @@ export default async function ExplorarPage({ searchParams }: { searchParams?: Re
  * /explorar sin cuenta de siempre —borroso, y sin la verificación de hoy, que lee comparables—; los enlaces de antes de la
  * firma siguen abriendo su pin así. Con cuenta la firma no cambia nada: la cuenta ya ve las cifras.
  */
-async function compartidoDe(sp: URLSearchParams, tope: number | null, conCuenta: boolean): Promise<CompartidoCliente | null> {
+async function compartidoDe(sp: URLSearchParams, tope: number | null, conCuenta: boolean, regla = false): Promise<CompartidoCliente | null> {
   const c = compartidoDeUrl(sp);
   if (!c) return null;
   const firmado = firmaCompartidoValida(c.avisoId, c.codigo, c.firma);
   if (tope != null && c.modalidad === "ltr" && (conCuenta || firmado)) {
-    const f = await fichaCompartidaCacheada(c.avisoId, "ltr", tope).catch(() => null);
+    const f = await fichaCompartidaCacheada(c.avisoId, "ltr", tope, regla).catch(() => null);
     const estado = f?.estado === "despublicado" ? "despublicado" : f?.estado === "no-llega" ? "no-llega" : null;
     return { avisoId: c.avisoId, estado, depto: f?.depto ?? null, tope, neg: negDelEnlace(f, { conCuenta, firmado }) };
   }
@@ -180,7 +179,7 @@ async function ExplorarAbierto({ consulta }: { consulta: string }) {
   const [noche, tasa, compartido, invierteV2, asesoria] = await Promise.all([
     nocheExplorar(PIE_ABIERTO, PLAZO_ABIERTO, null, undefined, "todo", reglaAbierta).catch(() => null),
     tasaDelMotor(),
-    compartidoDe(sp, topeDelEnlaceEnUrl(sp), false),
+    compartidoDe(sp, topeDelEnlaceEnUrl(sp, reglaAbierta), false, reglaAbierta),
     // Invierte con Franco, comprador (18-nov-2026): sin sesión, solo con el modo «todos». Por pedido, fuera de todo caché.
     accesoInvierteV2(null),
     // La asesoría en el mapa (27-nov-2026): el interruptor de ESTE dispositivo, por pedido y fuera de todo caché.
@@ -207,7 +206,7 @@ async function ExplorarConDatos({ consulta, user }: { consulta: string; user: Us
     // Una sola noche, con su sello (portal-cache.ts › nocheExplorar): el universo y la capa juntos, la misma que bajará la API.
     universoDeLaNoche(filtros) ? nocheExplorar(filtros.pie, filtros.plazo, null, undefined, "todo", regla).catch(() => null) : Promise.resolve(null),
     tasaDelMotor(),
-    compartidoDe(sp, topeDelEnlaceEnUrl(sp), true),
+    compartidoDe(sp, topeDelEnlaceEnUrl(sp, regla), true, regla),
     // Invierte con Franco, comprador (18-nov-2026): el interruptor de ESTA persona, por pedido y fuera de todo caché.
     accesoInvierteV2(user),
     // La asesoría (27-nov-2026): con cuenta solo termina la que se empezó sin ella (el perfil) o la de una cuenta de prueba.

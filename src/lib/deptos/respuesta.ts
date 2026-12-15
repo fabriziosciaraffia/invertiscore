@@ -202,6 +202,8 @@ export const DEPTOS_COPY = {
   /** Adónde lleva «Ver un análisis de ejemplo» (29-oct-2026: antes «real», en todo el sitio): el demo público. */
   hrefAnalisis: "/demo",
   tope: `Hasta ${MAX_COMUNAS_DEPTOS} comunas.`,
+  /** El cero sin alternativa con la regla de Comprar (tanda 5): sin el pie, que con la regla no cambia el nivel. */
+  tampocoVecinas: "Tampoco en comunas vecinas.",
 } as const;
 
 /**
@@ -212,6 +214,9 @@ export function respuestaDeptos(
   v: Extract<Validacion, { ok: true }>,
   propias: ConteoComuna[],
   vecinas: ConteoComuna[],
+  // LA REGLA DE COMPRAR (tanda 5, 16-dic-2026, decisión de Fabrizio): el nivel no depende del pie, así que con la regla no se ofrece
+  // «con pie 30 %» ni se dice «tampoco con pie 30 %»; el cero se responde solo con la comuna vecina.
+  regla = false,
 ): RespuestaDeptos {
   const enSus = propias.filter((c) => v.comunas.includes(c.comuna));
   const total = enSus.reduce((s, c) => s + c.total, 0);
@@ -224,7 +229,7 @@ export function respuestaDeptos(
     return { total, convienen, cifra, titular, resto, nota, alternativa: null, conPie30: null, vecinas: [], registro: DEPTOS_COPY.correo.titulo };
   }
   // EL CERO CON ALTERNATIVA, en una línea: con qué pie sí (30 %, en sus mismas comunas) o, si no, en qué comuna vecina.
-  const conPie30 = enSus.reduce((s, c) => s + c.comprar30, 0);
+  const conPie30 = regla ? 0 : enSus.reduce((s, c) => s + c.comprar30, 0);
   const vecinasQueDan = vecinas
     .filter((c) => !v.comunas.includes(c.comuna) && c.comprar20 > 0)
     .sort((a, b) => b.comprar20 - a.comprar20 || a.comuna.localeCompare(b.comuna))
@@ -232,8 +237,8 @@ export function respuestaDeptos(
     .map((c) => ({ comuna: c.comuna, convienen: c.comprar20 }));
   const alternativa = conPie30 > 0 ? `Con pie 30 %, ${siConvienen(conPie30)}.`
     : vecinasQueDan[0] ? `En ${vecinasQueDan[0].comuna}, comuna vecina, ${siConvienen(vecinasQueDan[0].convienen)}.`
-    : "Tampoco con pie 30 % ni en comunas vecinas.";
-  return { total, convienen: 0, cifra, titular, resto, nota, alternativa, conPie30, vecinas: vecinasQueDan, registro: DEPTOS_COPY.correo.tituloSinDeptos };
+    : regla ? DEPTOS_COPY.tampocoVecinas : "Tampoco con pie 30 % ni en comunas vecinas.";
+  return { total, convienen: 0, cifra, titular, resto, nota, alternativa, conPie30: regla ? null : conPie30, vecinas: vecinasQueDan, registro: DEPTOS_COPY.correo.tituloSinDeptos };
 }
 
 /** El perfil manual con que nace la cuenta (columnas de `perfil_busqueda`): los chips, con el financiamiento por defecto (pie 20 % y 30 años). LA MODALIDAD

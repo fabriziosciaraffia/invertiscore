@@ -53,7 +53,8 @@ export async function datosMapaCasa(
   seleccion: DeptoDelMapa[],
   apiKey: string | undefined = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY,
   /** `pc`: el tamaño de la imagen del PC (el del dashboard, o el de «Estás dentro», que es más angosta). */
-  opts: { grises?: boolean; pc?: MedidasMapaCasa } = {},
+  /** `regla`: la regla de Comprar de esta carga (tanda 5): los grises son los Comprar de la regla. */
+  opts: { grises?: boolean; pc?: MedidasMapaCasa; regla?: boolean } = {},
 ): Promise<DatosMapaCasa> {
   // «Estás dentro» (24-oct-2026) lleva solo la selección: sin los grises no se leen los pines de Explorar.
   const conGrises = opts.grises ?? true;
@@ -68,7 +69,7 @@ export async function datosMapaCasa(
       try {
         const { filtros, desdePerfil } = await filtrosDeLaCuenta(admin, userId);
         if (!desdePerfil) return nada(desdePerfil);
-        return { pines: await pinesExplorar(admin, filtros), desdePerfil, comunas: [...filtros.comunas] };
+        return { pines: await pinesExplorar(admin, filtros, new Date(), undefined, {}, opts.regla === true), desdePerfil, comunas: [...filtros.comunas] };
       } catch (e) {
         reportarFalloQuery(e instanceof Error ? { message: e.message } : { message: String(e) }, { ruta: RUTA, operacion: "pines", userId });
         return nada(false);

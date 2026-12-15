@@ -21,7 +21,7 @@ const aConteo = (data: unknown): ConteoComuna[] =>
   ((data ?? []) as FilaConteo[]).map((f) => ({ comuna: f.comuna, total: Number(f.total) || 0, comprar20: Number(f.comprar_20) || 0, comprar30: Number(f.comprar_30) || 0 }));
 
 /** El aviso y cuántos había en sus comunas. null si el perfil no alcanza para buscar o si la base falló. */
-export async function contarSinOferta(admin: SupabaseClient, userId: string, perfil: PerfilBusqueda | null, ahora: Date = new Date()): Promise<{ aviso: AvisoSinOferta | null; revisados: number } | null> {
+export async function contarSinOferta(admin: SupabaseClient, userId: string, perfil: PerfilBusqueda | null, ahora: Date = new Date(), regla = false): Promise<{ aviso: AvisoSinOferta | null; revisados: number } | null> {
   if (!perfil?.completo) return null;
   const rango = rangoSemanal(perfil);
   if (!rango) return null;
@@ -29,9 +29,11 @@ export async function contarSinOferta(admin: SupabaseClient, userId: string, per
   const vecinas = comunasVecinas(comunas).filter((c) => !comunas.includes(c));
   const desde = await desdeVigente(admin, ahora);
   const abajo = chipDeAbajo(rango);
+  // Con la regla de Comprar (tanda 5, 16-dic-2026): la cuenta es la de la regla y el aviso no ofrece ni nombra el pie 30 % (sin-oferta.ts).
+  const conRegla = regla ? { regla: true } : {};
   const [suyo, deAbajo] = await Promise.all([
-    admin.rpc("deptos_conteo", { comunas: [...comunas, ...vecinas], dorms: perfil.dormitorios, uf_min: rango.ufMin, uf_max: rango.ufMax, desde, plazo: PLAZO_DEPTOS }),
-    abajo ? admin.rpc("deptos_conteo", { comunas, dorms: perfil.dormitorios, uf_min: abajo.min ?? 0, uf_max: abajo.max, desde, plazo: PLAZO_DEPTOS }) : Promise.resolve({ data: [], error: null }),
+    admin.rpc("deptos_conteo", { comunas: [...comunas, ...vecinas], dorms: perfil.dormitorios, uf_min: rango.ufMin, uf_max: rango.ufMax, desde, plazo: PLAZO_DEPTOS, ...conRegla }),
+    abajo ? admin.rpc("deptos_conteo", { comunas, dorms: perfil.dormitorios, uf_min: abajo.min ?? 0, uf_max: abajo.max, desde, plazo: PLAZO_DEPTOS, ...conRegla }) : Promise.resolve({ data: [], error: null }),
   ]);
   reportarFalloQuery(suyo.error, { ruta: "lib/casa/sin-oferta", operacion: "deptos-conteo", userId });
   reportarFalloQuery(deAbajo.error, { ruta: "lib/casa/sin-oferta", operacion: "deptos-conteo-chip-de-abajo", userId });
@@ -41,12 +43,12 @@ export async function contarSinOferta(admin: SupabaseClient, userId: string, per
   // Sin el conteo de abajo (falló), el aviso sale con las otras dos salidas.
   const filasAbajo = abajo && !deAbajo.error ? { rango: abajo, filas: aConteo(deAbajo.data) } : null;
   return {
-    aviso: avisoSinOferta({ piePct: perfil.piePct, comunas }, propias, filas.filter((f) => vecinas.includes(f.comuna)), filasAbajo),
+    aviso: avisoSinOferta({ piePct: perfil.piePct, comunas }, propias, filas.filter((f) => vecinas.includes(f.comuna)), filasAbajo, regla),
     revisados: propias.reduce((s, f) => s + f.total, 0),
   };
 }
 
 /** El aviso del dashboard: null si hay oferta, si el perfil no alcanza o si la base falló. */
-export async function leerAvisoSinOferta(admin: SupabaseClient, userId: string, perfil: PerfilBusqueda | null, ahora: Date = new Date()): Promise<AvisoSinOferta | null> {
-  return (await contarSinOferta(admin, userId, perfil, ahora))?.aviso ?? null;
+export async function leerAvisoSinOferta(admin: SupabaseClient, userId: string, perfil: PerfilBusqueda | null, ahora: Date = new Date(), regla = false): Promise<AvisoSinOferta | null> {
+  return (await contarSinOferta(admin, userId, perfil, ahora, regla))?.aviso ?? null;
 }

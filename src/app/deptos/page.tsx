@@ -13,6 +13,8 @@ import { DEPTOS_COPY } from "@/lib/deptos/respuesta";
 import { hrefAnalizar } from "@/lib/cta-analizar";
 import { comunaDeLaUrl, portadaDeptos } from "@/lib/deptos/portada";
 import { DeptosCliente } from "./deptos-cliente";
+import { createServiceClient } from "@/lib/supabase/service";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // /deptos, LA PUERTA B (16-oct-2026, decisiones de Fabrizio): para quien no tiene un depto en la mira. Una sola pantalla,
@@ -47,7 +49,10 @@ export default async function DeptosPage({ searchParams }: { searchParams?: Reco
   // Lo que se ve al entrar, desde el servidor (17-oct-2026): la frase con las cifras de la noche y el número de la búsqueda
   // por defecto, así el número y el correo están desde el primer segundo.
   // Desde «Ver los deptos de [comuna]» de las páginas de comuna (20-oct-2026): la búsqueda arranca con esa comuna.
-  const portada = await portadaDeptos(comunaDeLaUrl(searchParams?.comuna));
+  // LA REGLA DE COMPRAR (tanda 5, 16-dic-2026): se decide UNA vez por carga, solo con sesión (sin cuenta no hay a quién encenderla),
+  // y la misma decisión va a la portada y a cada respuesta que pida el navegador (`rg`).
+  const regla = user ? await reglaEncendida(createServiceClient(), user.id) : false;
+  const portada = await portadaDeptos(comunaDeLaUrl(searchParams?.comuna), regla);
   return (
     <div className="min-h-screen bg-[var(--franco-bg)] text-[var(--franco-text)]">
       <PrecargaMaterialLiso />
@@ -61,7 +66,7 @@ export default async function DeptosPage({ searchParams }: { searchParams?: Reco
             <EnlaceCarga href={hrefAnalizar("pricing")} className="font-semibold text-[var(--franco-text)] underline underline-offset-2">{DEPTOS_COPY.desdePlanes.enlace}</EnlaceCarga>
           </p>
         )}
-        <DeptosCliente sesion={sesion} portada={portada} />
+        <DeptosCliente sesion={sesion} portada={portada} regla={regla} />
       </main>
       {/* El pie de los informes (16-oct-2026): el wordmark y el aviso, sin enlaces que saquen de la página. */}
       <AppFooter variant="informe" diferido />

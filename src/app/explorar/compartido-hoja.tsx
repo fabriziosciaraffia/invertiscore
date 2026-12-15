@@ -23,6 +23,7 @@ import { Borroso, ImagenDepto, useCalle, VeredictoDelPin, VeredictosNegociado } 
 import { CompartidoCaido } from "./compartido-caido";
 import { ChipInformePropio } from "@/components/guia/ChipInformePropio";
 import type { ResumenInforme } from "@/lib/informe-propio";
+import { cifraMesRegla } from "@/lib/regla-comprar/tarjeta";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -30,8 +31,10 @@ export type CasoCompartido =
   | { tipo: "pin"; pin: PinMapa }
   | { tipo: "caido"; estado: EstadoCaido; depto: DeptoCompartido | null; parecidos: PinMapa[] };
 
-export function HojaCompartida({ caso, tope = null, sinCuenta, informe = null, resumenes = {}, generando = null, alAnalizar, alVerInforme, alAbrirParecido, alCerrar }: {
+export function HojaCompartida({ caso, regla = false, tope = null, sinCuenta, informe = null, resumenes = {}, generando = null, alAnalizar, alVerInforme, alAbrirParecido, alCerrar }: {
   caso: CasoCompartido;
+  /** La regla de Comprar de la carga (tanda 5, 16-dic-2026): el chip sin puntaje, «Conviene desde UF X» y lo del mes con su rótulo. */
+  regla?: boolean;
   /** El tope del enlace de un negociado (el título de «ya no llega»). */
   tope?: number | null;
   sinCuenta: boolean;
@@ -75,13 +78,16 @@ export function HojaCompartida({ caso, tope = null, sinCuenta, informe = null, r
               // YA LO ANALIZÓ (05-nov-2026, lib/informe-propio.ts): lo que dice SU informe, no la noche (ni su flujo).
               resumenes[informe] && <span className="ex-linea2" data-explorar="informe-propio"><ChipInformePropio resumen={resumenes[informe]} noche={{ veredicto: p.veredicto, score: p.score }} /></span>
             ) : esNegociado(p) ? (
-              <VeredictosNegociado p={p} />
+              <VeredictosNegociado p={p} regla={regla} />
             ) : (
               <>
-                <span className="ex-linea2" data-explorar="veredicto"><VeredictoDelPin p={p} /></span>
+                <span className="ex-linea2" data-explorar="veredicto"><VeredictoDelPin p={p} regla={regla} /></span>
                 {sinCuenta ? (
                   <span className="ex-linea2" data-explorar="flujo-oculto">{ABIERTO_COPY.flujo} <Borroso texto={BORROSO.flujo} /> {ABIERTO_COPY.alMes}</span>
-                ) : p.flujo != null && (
+                ) : regla ? (() => {
+                  const c = cifraMesRegla(p.flujo);
+                  return c && <span className="ex-linea2" data-explorar="flujo" data-regla="1">{c.etiqueta} <b>{c.texto}</b></span>;
+                })() : p.flujo != null && (
                   <span className="ex-linea2" data-explorar="flujo"><b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoTexto(p.flujo)}</b> {PORTAL_COPY.alMes}</span>
                 )}
               </>
@@ -89,7 +95,7 @@ export function HojaCompartida({ caso, tope = null, sinCuenta, informe = null, r
             </div>
           </article>
         ) : caso.tipo === "caido" && (
-          <CompartidoCaido estado={caso.estado} tope={tope} depto={caso.depto} parecidos={caso.parecidos} sinCuenta={sinCuenta} alAbrir={alAbrirParecido} />
+          <CompartidoCaido estado={caso.estado} tope={tope} depto={caso.depto} parecidos={caso.parecidos} sinCuenta={sinCuenta} alAbrir={alAbrirParecido} regla={regla} />
         )}
         <div className="ex-comp-acciones">
           {p && (sinCuenta ? (

@@ -86,9 +86,14 @@ export function avisoSinOferta(
   propias: ConteoComuna[],
   vecinas: ConteoComuna[],
   abajo: { rango: RangoUf; filas: ConteoComuna[] } | null = null,
+  // LA REGLA DE COMPRAR (tanda 5, 16-dic-2026, decisión de Fabrizio): el nivel no depende del pie, así que con la regla el aviso se
+  // dice como el de quien ya tiene pie 30 %: sin la salida «Con pie 30 %» y sin «ni con pie 30 %» en la frase (la cuenta sigue con su pie:
+  // con la regla, en los usados el 20 y el 30 dan lo mismo).
+  regla = false,
 ): AvisoSinOferta | null {
   const comunas = Array.from(new Set(p.comunas)).filter((c) => COMUNAS_OK.has(c));
   const conPie30 = p.piePct != null && p.piePct >= 30;
+  const sinPie = regla || conPie30;
   const suyos = (c: ConteoComuna) => (conPie30 ? c.comprar30 : c.comprar20);
   const enSus = propias.filter((c) => comunas.includes(c.comuna));
   if (enSus.reduce((s, c) => s + suyos(c), 0) > 0) return null;
@@ -99,7 +104,7 @@ export function avisoSinOferta(
   }
   // Con pie 30 % o más, n30 ES su vara y ya dio cero: el pie 30 nunca se le ofrece (no hace falta preguntarlo aparte).
   const n30 = enSus.reduce((s, c) => s + c.comprar30, 0);
-  if (n30 > 0) candidatas.push({ ajuste: { tipo: "pie", pie: 30 }, etiqueta: "Con pie 30 %", n: n30, boton: SIN_OFERTA.botonPie(30) });
+  if (!sinPie && n30 > 0) candidatas.push({ ajuste: { tipo: "pie", pie: 30 }, etiqueta: "Con pie 30 %", n: n30, boton: SIN_OFERTA.botonPie(30) });
   const vecina = vecinas
     .filter((c) => !comunas.includes(c.comuna) && COMUNAS_OK.has(c.comuna) && suyos(c) > 0)
     .sort((a, b) => suyos(b) - suyos(a) || a.comuna.localeCompare(b.comuna))[0];
@@ -107,7 +112,7 @@ export function avisoSinOferta(
   const salidas = candidatas
     .sort((a, b) => b.n - a.n || ORDEN_TIPO[a.ajuste.tipo] - ORDEN_TIPO[b.ajuste.tipo])
     .map((s, i) => ({ ...s, texto: `${s.etiqueta}, ${miles(s.n)}${i === 0 ? " sí" : ""}.` }));
-  return { revisados: enSus.reduce((s, c) => s + c.total, 0), salidas, comunas, conPie30 };
+  return { revisados: enSus.reduce((s, c) => s + c.total, 0), salidas, comunas, conPie30: sinPie };
 }
 
 /** La línea de las salidas: «Hasta UF 3.000, 810 sí. Con pie 30 %, 7. En Providencia, 4.». */

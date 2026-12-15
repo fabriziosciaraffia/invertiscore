@@ -196,13 +196,16 @@ export default async function DashboardPage({
   // «Guardados» (28-oct-2026, Explorar como portal): los del corazón, con la UF para el cap rate de la comparación.
   // Con la regla de Comprar encendida para la persona (tanda 3, lugar 7): el nivel sin puntaje y el gris por el aporte de su perfil.
   // Y lo que pones al mes al plazo del perfil, el mismo de la tarjeta del mapa (16-dic-2026, decisión de Fabrizio).
-  const reglaGuardados = (await reglaEncendida(admin, user.id))
+  // LA REGLA DE COMPRAR, UNA SOLA VEZ POR CARGA (tanda 5, 16-dic-2026): el mismo booleano decide Guardados, el número grande, el aviso
+  // sin oferta y los grises del mapa.
+  const regla = await reglaEncendida(admin, user.id);
+  const reglaGuardados = regla
     ? { aporte: await aporteDelPerfil(admin, user.id).catch(() => null), plazo: await plazoDelPerfil(admin, user.id).catch(() => null) }
     : null;
   const [mapa, portada, sinOferta, guardados, cfgGuia] = await Promise.all([
-    enElMapa.length > 0 ? datosMapaCasa(admin, user.id, enElMapa) : Promise.resolve(null),
-    portadaDeptos(),
-    propiaEnSeleccion ? Promise.resolve(null) : leerAvisoSinOferta(admin, user.id, perfilPersona.perfilLtr),
+    enElMapa.length > 0 ? datosMapaCasa(admin, user.id, enElMapa, undefined, { regla }) : Promise.resolve(null),
+    portadaDeptos(null, regla),
+    propiaEnSeleccion ? Promise.resolve(null) : leerAvisoSinOferta(admin, user.id, perfilPersona.perfilLtr, new Date(), regla),
     guardadosParaCasa(admin, user.id, reglaGuardados).catch(() => []),
     leerConfigGuia(admin).catch(() => null),
   ]);

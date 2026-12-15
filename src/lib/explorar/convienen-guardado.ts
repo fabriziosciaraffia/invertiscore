@@ -60,11 +60,14 @@ export async function guardarConvienenMapa(admin: SupabaseClient, ahora: Date = 
   return error ? null : n;
 }
 
-/** El número guardado (la portada de /deptos). Null si no hay: la frase sale sin cifra y la falta queda en Sentry. */
-export async function leerConvienenMapa(admin: SupabaseClient): Promise<number | null> {
-  const { data, error } = await admin.from("config").select("value").eq("key", CLAVE_CONVIENEN_MAPA).maybeSingle();
+/** EL NÚMERO GRANDE, DE UN SOLO LUGAR (la portada de /deptos, el botón del dashboard; tanda 5, 16-dic-2026): con la regla, su fila y
+ *  ninguna otra —sin ella, null: la frase sale sin cifra, nunca con el número de hoy—. Cuando el margen de la regla cambie el número,
+ *  cambia esta fila y ninguna pantalla. Null si no hay: la falta queda en Sentry. */
+export async function leerConvienenMapa(admin: SupabaseClient, regla = false): Promise<number | null> {
+  const clave = claveConvienen(regla);
+  const { data, error } = await admin.from("config").select("value").eq("key", clave).maybeSingle();
   reportarFalloQuery(error, { ruta: RUTA, operacion: "leer-convienen-mapa" });
   const n = convienenMapaGuardado(data?.value as string | null | undefined);
-  if (n == null && !error) captureApiWarning(new Error(`sin el número del mapa guardado (config ${CLAVE_CONVIENEN_MAPA})`), { ruta: RUTA, operacion: "leer-convienen-mapa" });
+  if (n == null && !error) captureApiWarning(new Error(`sin el número del mapa guardado (config ${clave})`), { ruta: RUTA, operacion: "leer-convienen-mapa" });
   return n;
 }

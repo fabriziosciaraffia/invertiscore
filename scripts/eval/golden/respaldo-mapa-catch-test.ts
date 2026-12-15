@@ -168,7 +168,8 @@ export async function runRespaldoMapaTier(): Promise<{ hard: number }> {
       const nums = (s: SeleccionPagina) => bloquesEnOrden(s).map((b) => `${b.bloque}:${b.desde}`).join();
       if (nums(dos) !== "largo:1,corto:3" || nums(dosC) !== "corto:1,largo:2" || nums(sel(bloque([]), bloque(["c1"]))) !== "corto:1") F(`4 · el segundo bloque no sigue la cuenta del primero (${nums(dos)} · ${nums(dosC)})`);
       const pag = codigo("src/app/dashboard/page.tsx");
-      if (!/const enElMapa = deptosDelMapa\(sel\);/.test(pag) || !/enElMapa\.length > 0 \? datosMapaCasa\(admin, user\.id, enElMapa\) : Promise\.resolve\(null\),/.test(pag)) F("4 · el dashboard no dibuja el mapa con los deptos de los dos bloques");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la llamada suma la regla de la carga como último argumento (apagada por defecto).
+      if (!/const enElMapa = deptosDelMapa\(sel\);/.test(pag) || !/enElMapa\.length > 0 \? datosMapaCasa\(admin, user\.id, enElMapa, undefined, \{ regla \}\) : Promise\.resolve\(null\),/.test(pag)) F("4 · el dashboard no dibuja el mapa con los deptos de los dos bloques");
       const enCasa = codigo("src/app/dashboard/seleccion-en-casa.tsx");
       if (!/const desde = \(b: "largo" \| "corto"\) => bloquesEnOrden\(sel\)\.find\(\(x\) => x\.bloque === b\)\?\.desde \?\? 1;/.test(enCasa) || !/filas=\{sel\.largo\.filas\}\s*desdeN=\{desde\("largo"\)\}/.test(enCasa) || !/filas=\{sel\.corto\.filas\}\s*desdeN=\{desde\("corto"\)\}/.test(enCasa)) F("4 · las tarjetas no se numeran como el mapa");
       const sl = codigo("src/app/semanal/semanal-lista.tsx");

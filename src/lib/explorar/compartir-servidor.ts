@@ -27,9 +27,10 @@ import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { descompactar, type ModalidadPortal, type PinMapa } from "./portal";
 import { nocheExplorar } from "./portal-cache";
 import { universoCalculado } from "./portal-servidor";
-import { deptoDePin, type DeptoCompartido, type FichaCompartida, type NegociadoCompartido } from "./compartir";
+import { deptoDePin, esTopeDelEnlace, type DeptoCompartido, type FichaCompartida, type NegociadoCompartido } from "./compartir";
+import { precioObjetivoUF } from "@/lib/regla-comprar/tarjeta";
 import { esAvisoId } from "./enlace-compartido";
-import { esTopeNegociar, precioNegociadoValido } from "./capa-negociar";
+import { precioNegociadoValido } from "./capa-negociar";
 import { verificarNegociadoDeHoy, type VerificarNegociado } from "./negociado-hoy";
 
 const RUTA = "lib/explorar/compartir";
@@ -60,12 +61,12 @@ export async function fichaCompartida(
   admin: SupabaseClient,
   avisoId: string,
   modalidad: ModalidadPortal,
-  o: { veredicto: boolean; tope?: number | null; ahora?: Date; universo?: UniversoEstandar; verificar?: VerificarNegociado } = { veredicto: true },
+  o: { veredicto: boolean; tope?: number | null; ahora?: Date; universo?: UniversoEstandar; verificar?: VerificarNegociado; regla?: boolean } = { veredicto: true },
 ): Promise<FichaCompartida | null> {
   if (!esAvisoId(avisoId)) return null;
   const [{ data: sp, error: e1 }, { data: ae, error: e2 }, { data: pa, error: e3 }] = await Promise.all([
     admin.from("scraped_properties").select("id, comuna, lat, lng, superficie_m2, dormitorios, banos, condicion, is_active, type, scraped_at, titulo").eq("id", avisoId).order("id").limit(1).maybeSingle(),
-    admin.from("avisos_evaluados").select("aviso_id, precio_uf, negociar_20").eq("aviso_id", avisoId).maybeSingle(),
+    admin.from("avisos_evaluados").select(`aviso_id, precio_uf, negociar_20${o.regla ? ", nivel_activo, rebaja_comprar_pct" : ""}`).eq("aviso_id", avisoId).maybeSingle(),
     admin.from("publicacion_avisos").select("estado").eq("aviso_id", avisoId).maybeSingle(),
   ]);
   reportarFalloQuery(e1 ?? e2 ?? e3, { ruta: RUTA, operacion: "ficha" });
@@ -79,11 +80,22 @@ export async function fichaCompartida(
     precioUF: Math.round(precio), dormitorios: dorm, lat: fila.lat != null ? Number(fila.lat) : null, lng: fila.lng != null ? Number(fila.lng) : null,
   };
   // El tope de la capa solo existe en arriendo tradicional (capa-negociar.ts › capaNegociarDisponible).
-  const tope = modalidad === "ltr" && esTopeNegociar(o.tope) ? Number(o.tope) : null;
+  const tope = modalidad === "ltr" && esTopeDelEnlace(o.tope, o.regla === true) ? Number(o.tope) : null;
   const base = { avisoId, modalidad, tope };
   const ventana = ventanaDeLectura(null, o.ahora ?? new Date());
   if (!estaPublicado(fila, (pa as { estado?: string | null } | null)?.estado ?? null, o.ahora, ventana.desde.getTime())) return { ...base, estado: "despublicado", depto, score: null };
   if (!o.veredicto) return { ...base, estado: "comprar", depto, score: null };
+  // LA REGLA DE COMPRAR (tanda 5, 16-dic-2026): un usado en renta larga dice el nivel del activo de la mañana y, un Ajustar, su precio
+  // objetivo («Conviene desde UF X») si la rebaja cabe en el tope del enlace (hasta 15 %). Sin puntaje y sin verificar con el motor:
+  // la regla no lo mira. Los nuevos siguen como hoy (decisión 12).
+  if (o.regla && modalidad === "ltr" && cond !== "nuevo") {
+    const r = ae as { nivel_activo?: string | null; rebaja_comprar_pct?: number | string | null } | null;
+    if (r?.nivel_activo === "Comprar") return { ...base, estado: "comprar", depto, score: null };
+    const d = r?.rebaja_comprar_pct == null ? NaN : Number(r.rebaja_comprar_pct);
+    const p = r?.nivel_activo === "Ajustar" ? precioObjetivoUF(precio, d) : null;
+    if (tope == null) return { ...base, estado: "no-da", depto, score: null };
+    return p != null && d <= tope ? { ...base, estado: "negociado", depto, score: null, neg: { d, p, s: null, f: null } } : { ...base, estado: "no-llega", depto, score: null };
+  }
   const pines = await (o.universo ?? universoReal)(modalidad, fila.comuna);
   const pin = pines.find((p) => p.avisoId === avisoId);
   if (pin) return { ...base, estado: "comprar", depto: deptoDePin(pin), score: pin.score };
@@ -113,14 +125,14 @@ function negociadoDe(x: unknown): NegociadoCompartido | null {
  *  la página que abre el enlace de un negociado y el texto de quien comparte con otro pie, a veces varias veces seguidas por
  *  el mismo enlace —la verificación de un negociado lee comparables: se hace una vez por aviso y tope—. Una falla no se
  *  guarda. */
-// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la clave suma `regla` solo si es true (regla-comprar/interruptor.ts › argRegla). La ficha con la regla
-// se arma en su tanda (el enlace compartido, tanda 5): hasta entonces el argumento solo separa la entrada.
+// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la clave suma `regla` solo si es true (regla-comprar/interruptor.ts › argRegla). Desde la
+// tanda 5 (16-dic-2026) la ficha con la regla dice el nivel del activo (fichaCompartida › o.regla).
 const fichaCacheada = unstable_cache(
-  async (avisoId: string, modalidad: ModalidadPortal, tope: number | null, regla?: true): Promise<FichaCompartida | null> => { void regla; return fichaCompartida(createServiceClient(), avisoId, modalidad, { veredicto: true, tope }); },
+  async (avisoId: string, modalidad: ModalidadPortal, tope: number | null, regla?: true): Promise<FichaCompartida | null> => fichaCompartida(createServiceClient(), avisoId, modalidad, { veredicto: true, tope, regla: regla === true }),
   ["explorar-compartido-v2"],
   { revalidate: 600 },
 );
 export function fichaCompartidaCacheada(avisoId: string, modalidad: ModalidadPortal, tope: number | null = null, regla = false): Promise<FichaCompartida | null> {
   const m = modalidad === "str" ? "str" : "ltr";
-  return esAvisoId(avisoId) ? fichaCacheada(avisoId.toLowerCase(), m, m === "ltr" && esTopeNegociar(tope) ? Number(tope) : null, ...argRegla(regla)) : Promise.resolve(null);
+  return esAvisoId(avisoId) ? fichaCacheada(avisoId.toLowerCase(), m, m === "ltr" && esTopeDelEnlace(tope, regla) ? Number(tope) : null, ...argRegla(regla)) : Promise.resolve(null);
 }

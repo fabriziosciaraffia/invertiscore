@@ -211,8 +211,9 @@ export async function runConvienenUnoTier(): Promise<{ hard: number }> {
     || !/convienen: noche\.convienen,/.test(vivo)) F("3 · el título de la landing no sale del número del mapa guardado (o su falta no se reporta)");
   if (/universoDeLaNoche|descompactar|cuantosConvienen|explorar_mapa/.test(vivo)) F("3 · la landing calcula el universo para decir el número");
   const por = codigo("src/lib/deptos/portada.ts");
-  if (!/const \[resumen, convienen\] = await Promise\.all\(\[resumenDeLaNoche\(admin\), leerConvienenMapa\(admin\)\]\);\s*return resumen \? \{ revisados: resumen\.revisados, convienen \} : null;/.test(por)
-    || (por.match(/nocheDeptos\(admin\)/g) ?? []).length !== 2 || /resumen\.convienen|noche\.convienen/.test(por)) F("3 · la portada de /deptos no toma «convienen» del número del mapa guardado");
+  if (!/const \[resumen, convienen\] = await Promise\.all\(\[resumenDeLaNoche\(admin\), leerConvienenMapa\(admin, regla\)\]\);\s*return resumen \? \{ revisados: resumen\.revisados, convienen \} : null;/.test(por)
+    // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la llamada suma la regla de la carga como último argumento (apagada por defecto).
+    || (por.match(/nocheDeptos\(admin, conRegla\)/g) ?? []).length !== 2 || /resumen\.convienen|noche\.convienen/.test(por)) F("3 · la portada de /deptos no toma «convienen» del número del mapa guardado");
   const retirado = archivos("src").filter((f) => /\bconvienenHoy\b/.test(codigo(f)));
   if (retirado.length) F(`3 · vuelve convienenHoy (el número contado en cada pantalla): ${retirado.join(", ")}`);
   if (!/const totalNoche = portada\.noche\?\.convienen \?\? null;/.test(codigo("src/app/dashboard/page.tsx"))) F("3 · el botón del dashboard no lee el número de la portada");

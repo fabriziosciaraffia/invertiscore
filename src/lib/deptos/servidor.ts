@@ -21,11 +21,11 @@ type Ok = Extract<Validacion, { ok: true }>;
 const desdeVentana = (admin: SupabaseClient, ahora: Date) => desdeVigente(admin, ahora);
 
 /** La respuesta al instante: sus comunas y, por si da cero, las vecinas, leídas del conteo guardado (conteoDeptos). */
-export async function responderDeptos(admin: SupabaseClient, v: Ok, ahora: Date = new Date()): Promise<RespuestaDeptos> {
+export async function responderDeptos(admin: SupabaseClient, v: Ok, ahora: Date = new Date(), regla = false): Promise<RespuestaDeptos> {
   const vecinas = comunasVecinas(v.comunas).filter((c) => !v.comunas.includes(c));
   // Las comunas en cero vienen en cero (la RPC no las traía): no suman y respuestaDeptos solo ofrece vecinas que convienen.
-  const filas = await conteoDeptos(admin, v, [...v.comunas, ...vecinas], ahora);
-  return respuestaDeptos(v, filas.filter((f) => v.comunas.includes(f.comuna)), filas.filter((f) => vecinas.includes(f.comuna)));
+  const filas = await conteoDeptos(admin, v, [...v.comunas, ...vecinas], ahora, regla);
+  return respuestaDeptos(v, filas.filter((f) => v.comunas.includes(f.comuna)), filas.filter((f) => vecinas.includes(f.comuna)), regla);
 }
 
 /**
@@ -39,10 +39,15 @@ export async function responderDeptos(admin: SupabaseClient, v: Ok, ahora: Date 
  */
 // (30-oct-2026) La clave lleva el plazo: los conteos guardados a 25 años no se leen como si fueran de 30.
 export const PREFIJO_CONTEO = `deptos_conteo_p${PLAZO_DEPTOS}:`;
+/** LA REGLA DE COMPRAR (tanda 5, 16-dic-2026): los conteos con la regla van en su propia fila —nunca se leen como los de hoy ni al
+ *  revés— y caducan a las seis horas, porque el nivel lo recalcula el cron activo-avisos cada mañana y el de la evaluación no los
+ *  vuelve a contar (su `like` es el del prefijo sin la regla). */
+export const PREFIJO_CONTEO_REGLA = `deptos_conteo_p${PLAZO_DEPTOS}_regla:`;
+export const CADUCA_CONTEO_REGLA_MS = 6 * 3600_000;
 
 /** La fila de `config` de una búsqueda: «deptos_conteo:2|3000-4000» (las tipologías, ordenadas). */
-export function claveConteo(tipologias: ReadonlyArray<{ id: string }>, rango: { id: string }): string {
-  return `${PREFIJO_CONTEO}${tipologias.map((t) => t.id).sort().join(",")}|${rango.id}`;
+export function claveConteo(tipologias: ReadonlyArray<{ id: string }>, rango: { id: string }, regla = false): string {
+  return `${regla ? PREFIJO_CONTEO_REGLA : PREFIJO_CONTEO}${tipologias.map((t) => t.id).sort().join(",")}|${rango.id}`;
 }
 
 /** Por comuna: [publicados, convienen con pie 20 %, convienen con pie 30 %]. */
@@ -64,9 +69,20 @@ export function conteoGuardado(valor: string | null | undefined): PorComuna | nu
   }
 }
 
+/** ¿La fila tiene más de seis horas (o no dice cuándo se contó)? Solo para las de la regla. */
+export function conteoCaducado(valor: string | null | undefined, ahora: Date): boolean {
+  if (!valor) return true;
+  try {
+    const t = Date.parse(String((JSON.parse(valor) as { calculadoAt?: unknown }).calculadoAt));
+    return !Number.isFinite(t) || ahora.getTime() - t > CADUCA_CONTEO_REGLA_MS;
+  } catch {
+    return true;
+  }
+}
+
 /** La RPC, para estas comunas: las que no trae quedan en cero (así se sabe que se contaron). */
-async function contarEnVivo(admin: SupabaseClient, comunas: string[], dorms: number[], rango: { min: number | null; max: number }, ahora: Date): Promise<PorComuna> {
-  const { data, error } = await admin.rpc("deptos_conteo", { comunas, dorms, uf_min: rango.min ?? 0, uf_max: rango.max, desde: await desdeVentana(admin, ahora), plazo: PLAZO_DEPTOS });
+async function contarEnVivo(admin: SupabaseClient, comunas: string[], dorms: number[], rango: { min: number | null; max: number }, ahora: Date, regla = false): Promise<PorComuna> {
+  const { data, error } = await admin.rpc("deptos_conteo", { comunas, dorms, uf_min: rango.min ?? 0, uf_max: rango.max, desde: await desdeVentana(admin, ahora), plazo: PLAZO_DEPTOS, ...(regla ? { regla: true } : {}) });
   if (error) throw new Error(`deptos_conteo: ${error.message}`);
   const out: PorComuna = Object.fromEntries(comunas.map((c) => [c, [0, 0, 0] as [number, number, number]]));
   for (const f of (data ?? []) as Array<{ comuna: string; total: number; comprar_20: number; comprar_30: number }>) {
@@ -81,14 +97,15 @@ async function guardarConteo(admin: SupabaseClient, clave: string, comunas: PorC
 }
 
 /** El conteo de una búsqueda para estas comunas: lo guardado; lo que falte se cuenta una vez y se guarda. */
-export async function conteoDeptos(admin: SupabaseClient, v: Pick<Ok, "tipologias" | "dorms" | "rango">, comunas: string[], ahora: Date = new Date()): Promise<ConteoComuna[]> {
-  const clave = claveConteo(v.tipologias, v.rango);
+export async function conteoDeptos(admin: SupabaseClient, v: Pick<Ok, "tipologias" | "dorms" | "rango">, comunas: string[], ahora: Date = new Date(), regla = false): Promise<ConteoComuna[]> {
+  const clave = claveConteo(v.tipologias, v.rango, regla);
   const { data, error } = await admin.from("config").select("value").eq("key", clave).maybeSingle();
   reportarFalloQuery(error, { ruta: RUTA, operacion: "leer-conteo" });
-  let porComuna = conteoGuardado(data?.value as string | null | undefined) ?? {};
+  const valor = data?.value as string | null | undefined;
+  let porComuna = (regla && conteoCaducado(valor, ahora) ? null : conteoGuardado(valor)) ?? {};
   const faltan = comunas.filter((c) => !(c in porComuna));
   if (faltan.length > 0) {
-    porComuna = { ...porComuna, ...(await contarEnVivo(admin, faltan, v.dorms, v.rango, ahora)) };
+    porComuna = { ...porComuna, ...(await contarEnVivo(admin, faltan, v.dorms, v.rango, ahora, regla)) };
     await guardarConteo(admin, clave, porComuna, ahora);
   }
   return comunas.map((c) => ({ comuna: c, total: porComuna[c][0], comprar20: porComuna[c][1], comprar30: porComuna[c][2] }));

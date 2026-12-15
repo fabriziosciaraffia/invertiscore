@@ -189,7 +189,9 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       // ⚠ ACTA (03-nov-2026, goal «la pasada real de /explorar») · desde que los filtros traen siempre un descuento máximo (10 % de
       // entrada), el tope del enlace se lee del `n` del enlace mismo (topeDelEnlaceEnUrl), nunca de los filtros: si no, el enlace
       // de un ✓ Comprar —sin `n`— se leería como el de un negociado.
-      if (!/const topeDelEnlaceEnUrl = \(sp: URLSearchParams\): number \| null => \(esTopeNegociar\(sp\.get\("n"\)\) \? Number\(sp\.get\("n"\)\) : null\);/.test(pagina) || !/compartidoDe\(sp, topeDelEnlaceEnUrl\(sp\), false\),/.test(pagina) || !/compartidoDe\(sp, topeDelEnlaceEnUrl\(sp\), true\),/.test(pagina) || /compartidoDe\(sp, filtros\.negociar/.test(pagina)) F("1 · la página no lee el enlace compartido en las dos ramas (con y sin cuenta), con el tope de la capa");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): con la regla de la carga, el enlace acepta hasta 15 % (esTopeDelEnlace) y quien
+      // comparte manda su regla; sin ella cada llamada es la de antes (la regla entra como último argumento, apagada por defecto).
+      if (!/const topeDelEnlaceEnUrl = \(sp: URLSearchParams, regla = false\): number \| null => \(esTopeDelEnlace\(sp\.get\("n"\), regla\) \? Number\(sp\.get\("n"\)\) : null\);/.test(pagina) || !/compartidoDe\(sp, topeDelEnlaceEnUrl\(sp, reglaAbierta\), false, reglaAbierta\),/.test(pagina) || !/compartidoDe\(sp, topeDelEnlaceEnUrl\(sp, regla\), true, regla\),/.test(pagina) || /compartidoDe\(sp, filtros\.negociar/.test(pagina)) F("1 · la página no lee el enlace compartido en las dos ramas (con y sin cuenta), con el tope de la capa");
       // Con el universo: la tarjeta del pin, con los cercanos y él primero; o la de «ya no está».
       const vis = [pin(OTRO, { lat: -33.4301 }), pin(AVISO), pin("2a7d1c55-0000-4000-8000-000000000001", { lat: -33.5 })];
       const ap = cp.aperturaCompartida({ avisoId: AVISO, estado: null, depto: DEPTO, visibles: vis });
@@ -403,7 +405,9 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       if (!cp.esVistaEstandar({ pie: 20, plazo: 30, tasa: null }) || cp.esVistaEstandar({ pie: 30, plazo: 30, tasa: null }) || cp.esVistaEstandar({ pie: 20, plazo: 25, tasa: null }) || cp.esVistaEstandar({ pie: 20, plazo: 30, tasa: 4.5 })) F("6 · la vista de por defecto no es pie 20 %, 30 años y la tasa de hoy");
       // ⚠ ACTA (03-nov-2026): lo que se comparte sale del pin salvo que lo diga el servidor (otro pie, o un negociado sin cuenta).
       // ⚠ ACTA (03-nov-2026, la firma): lo del servidor llega en el pedido firmado (`prep`), que se pide siempre.
-      if (!/const prep = resueltos\.current\.get\(claveServidor\(p\)\) \?\? await prepararEnlace\(p\);/.test(cliente) || !/const ver = !pideAlServidor\(p, filtros\) \? veredictoDelPin\(p\) : prep\.ver;/.test(cliente) || !/const texto = textoCompartir\(deptoDePin\(p\), ver\);/.test(cliente)
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): con la regla de la carga, el enlace acepta hasta 15 % (esTopeDelEnlace) y quien
+      // comparte manda su regla; sin ella cada llamada es la de antes (la regla entra como último argumento, apagada por defecto).
+      if (!/const prep = resueltos\.current\.get\(claveServidor\(p\)\) \?\? await prepararEnlace\(p\);/.test(cliente) || !/const ver = !pideAlServidor\(p, filtros\) \? veredictoDelPin\(p, regla\) : prep\.ver;/.test(cliente) || !/const texto = textoCompartir\(deptoDePin\(p\), ver, regla\);/.test(cliente)
         // ⚠ ACTA (03-nov-2026) · el descuento máximo ya no es nulo (10 % de entrada): la clave lleva el de los filtros tal cual.
         || !/const claveServidor = \(p: PinMapa\) => `\$\{filtros\.modalidad\}\|\$\{filtros\.negociar\}\|\$\{p\.avisoId\}`;/.test(cliente)) F("6 · con otro pie, el texto dice el veredicto de quien comparte y no el de por defecto");
       // EL NEGOCIADO (la capa «Si negocias»): en la vista de por defecto su veredicto es Ajustar al precio publicado; el texto
@@ -415,10 +419,14 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       const vPin = cp.veredictoDelPin(pin(AVISO));
       if (!vPin.comprar || vPin.score !== 84) F("6 · el pin que da Comprar se comparte sin su Comprar y su puntaje");
       if (cp.veredictoDelPin(pin(OTRO, { veredicto: "AJUSTA SUPUESTOS", score: 66 })).comprar) F("6 · un pin que no da Comprar (sin negociación) se comparte como Comprar");
-      if (!/const ver = !pideAlServidor\(p, filtros\) \? veredictoDelPin\(p\) : prep\.ver;/.test(cliente) || /comprar: true, score: p\.score/.test(cliente) || !/const ver: VeredictoCompartido = d\.estado === "comprar" \? \{ comprar: true, score: d\.score \?\? null \}/.test(cliente)) F("6 · en la vista de por defecto el cliente supone Comprar sin mirar el pin");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): con la regla de la carga, el enlace acepta hasta 15 % (esTopeDelEnlace) y quien
+      // comparte manda su regla; sin ella cada llamada es la de antes (la regla entra como último argumento, apagada por defecto).
+      if (!/const ver = !pideAlServidor\(p, filtros\) \? veredictoDelPin\(p, regla\) : prep\.ver;/.test(cliente) || /comprar: true, score: p\.score/.test(cliente) || !/const ver: VeredictoCompartido = d\.estado === "comprar" \? \{ comprar: true, score: d\.score \?\? null \}/.test(cliente)) F("6 · en la vista de por defecto el cliente supone Comprar sin mirar el pin");
       // El teléfono abre la hoja del sistema (sin ella, WhatsApp); el PC copia el enlace y lo dice.
       if (!/const telefono = typeof window\.matchMedia === "function" && window\.matchMedia\("\(pointer: coarse\)"\)\.matches;/.test(cliente) || !/const metodo: MetodoCompartir = telefono \? \(typeof navigator\.share === "function" \? "hoja" : "whatsapp"\) : "copiar";/.test(cliente)) F("6 · no se distingue el teléfono (la hoja) del PC (copiar)");
-      if (!/await navigator\.share\(\{ title: ver\.comprar \? COMPARTIR_COPY\.tituloHoja : ver\.negociado \? COMPARTIR_COPY\.negociado\.tituloHoja : COMPARTIR_COPY\.tituloHojaSinVeredicto, text: texto, url \}\);/.test(cliente)) F("6 · la hoja del sistema no lleva el texto y el enlace, o titula «conviene» al que se comparte sin veredicto");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): con la regla de la carga, el enlace acepta hasta 15 % (esTopeDelEnlace) y quien
+      // comparte manda su regla; sin ella cada llamada es la de antes (la regla entra como último argumento, apagada por defecto).
+      if (!/await navigator\.share\(\{ title: ver\.comprar \? COMPARTIR_COPY\.tituloHoja : ver\.negociado \? \(regla \? COMPARTIR_COPY\.regla\.tituloHoja : COMPARTIR_COPY\.negociado\.tituloHoja\) : COMPARTIR_COPY\.tituloHojaSinVeredicto, text: texto, url \}\);/.test(cliente)) F("6 · la hoja del sistema no lleva el texto y el enlace, o titula «conviene» al que se comparte sin veredicto");
       if (/conviene/i.test(cp.COMPARTIR_COPY.tituloHojaSinVeredicto)) F("6 · el título de la hoja sin veredicto dice que conviene");
       if (!/window\.open\(`https:\/\/wa\.me\/\?text=\$\{encodeURIComponent\(mensajeCompartir\(texto, url\)\)\}`/.test(cliente)) F("6 · sin la hoja del sistema, el teléfono no abre WhatsApp");
       if (!/setToast\(\(await copiarAlPortapapeles\(url\)\) \? COMPARTIR_COPY\.copiado : COMPARTIR_COPY\.noCopiado\);\s*\}\s*$/m.test(cliente) || !/\{toast && <p className="ex-toast" role="status" data-explorar="toast">\{toast\}<\/p>\}/.test(cliente)) F("6 · en el PC no se copia el enlace o no se dice");
@@ -447,7 +455,7 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       const sinCifras: PinNegociado = { ...negP, neg: { d: 5, p: null, s: 71, f: null } };
       if (!cp.pideAlServidor(sinCifras, ESTD) || cp.pideAlServidor(negP, ESTD) || !cp.pideAlServidor(negP, { ...ESTD, pie: 30 as const }) || cp.pideAlServidor(pin(OTRO), ESTD)) F("7 · el negociado sin cuenta no pide su precio al servidor (o lo pide el que ya lo tiene)");
       // ⚠ ACTA (03-nov-2026, la firma): el pedido es POST, firmado, con el tope en el cuerpo; se pide al apoyar el dedo, no al abrir.
-      if (!/d\.estado === "negociado" && d\.neg \? \{ comprar: false, score: null, negociado: d\.neg \}/.test(cliente) || !/body: JSON\.stringify\(\{ a: p\.avisoId, m: filtros\.modalidad, \.\.\.\(filtros\.modalidad === "str" \? \{\} : \{ n: filtros\.negociar \}\) \}\),/.test(cliente)) F("7 · el navegador no trae del servidor (con el tope) lo que se comparte de un negociado");
+      if (!/d\.estado === "negociado" && d\.neg \? \{ comprar: false, score: null, negociado: d\.neg \}/.test(cliente) || !/body: JSON\.stringify\(\{ a: p\.avisoId, m: filtros\.modalidad, r: reglaCarga\.current \? "1" : "0", \.\.\.\(filtros\.modalidad === "str" \? \{\} : \{ n: reglaCarga\.current \? REBAJA_MAX_OBJETIVO_PCT : filtros\.negociar \}\) \}\),/.test(cliente)) F("7 · el navegador no trae del servidor (con el tope) lo que se comparte de un negociado");
       // El enlace: el tope de la capa, que abre /explorar con «Si negocias» prendido.
       const u = new URL(ec.enlaceCompartido("https://refranco.ai", { avisoId: AVISO, modalidad: "ltr", comuna: "Ñuñoa", codigo: "k7m2qx", tope: cp.topeDelEnlace(5, 4.2) }));
       // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 2): antes fijaba que el enlace con tope 5 abría /explorar con el
@@ -457,7 +465,9 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       // ⚠ ACTA (03-nov-2026) · sin tope, el de entrada: 10 % (antes 5 %).
       if (cp.topeDelEnlace(null, 4.2) !== 10 || cp.topeDelEnlace(5, 4.2) !== 5 || cp.topeDelEnlace(10, 4.2) !== 10 || cp.topeDelEnlace(5, 7.5) !== 10) F("7 · el tope del enlace no es el de la capa o no alcanza el descuento");
       if (new URL(ec.enlaceCompartido("https://refranco.ai", { avisoId: AVISO, modalidad: "str", comuna: "Ñuñoa", codigo: null, tope: 5 })).searchParams.has("n")) F("7 · en renta corta el enlace lleva el tope de una capa que no existe");
-      if (!/const tope = ver\.negociado \? topeDelEnlace\(filtros\.negociar, ver\.negociado\.d\) : null;/.test(cliente)) F("7 · el navegador no pone el tope en el enlace de un negociado");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): con la regla de la carga, el enlace acepta hasta 15 % (esTopeDelEnlace) y quien
+      // comparte manda su regla; sin ella cada llamada es la de antes (la regla entra como último argumento, apagada por defecto).
+      if (!/const tope = ver\.negociado \? topeDelEnlace\(filtros\.negociar, ver\.negociado\.d, regla\) : null;/.test(cliente)) F("7 · el navegador no pone el tope en el enlace de un negociado");
       // La vista previa: el chip Ajustar al precio publicado y «Conviene si lo negocias a UF 2.950»; ningún otro número.
       const fichaNeg: cp.FichaCompartida = { avisoId: AVISO, modalidad: "ltr", estado: "negociado", depto: NUNOA, score: null, neg: NOCHE, tope: 5 };
       const v = cp.contenidoVistaPrevia(fichaNeg);
@@ -473,7 +483,9 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       if (!/const tope = topeDelEnlaceEnUrl\(sp\);\s*const ficha = await fichaCompartidaCacheada\(c\.avisoId, c\.modalidad, tope\)/.test(meta) || !/url: rutaVistaPrevia\(c\.avisoId, c\.modalidad, ficha\.tope \?\? null, \{ f: c\.firma!, i: c\.codigo \}\)/.test(meta)) F("7 · los metadatos del enlace de un negociado no son los del negociado");
       const api = codigo("src/app/api/explorar/compartido/route.ts");
       // El texto dice el precio de la noche (como el de quien tiene cuenta): la API no verifica, que haría esperar a la hoja.
-      if (!/const tope = esTopeNegociar\(b\.n\) \? Number\(b\.n\) : null;/.test(api) || !/await fichaCompartida\(admin, a, "ltr", \{ veredicto: true, tope, verificar: segunLaNoche \}\)/.test(api) || !/const neg = f\.estado === "negociado" && f\.neg \? \{ p: f\.neg\.p, d: f\.neg\.d \} : null;/.test(api)
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): con la regla de la carga, el enlace acepta hasta 15 % (esTopeDelEnlace) y quien
+      // comparte manda su regla; sin ella cada llamada es la de antes (la regla entra como último argumento, apagada por defecto).
+      if (!/const tope = esTopeDelEnlace\(b\.n, regla\) \? Number\(b\.n\) : null;/.test(api) || !/await fichaCompartida\(admin, a, "ltr", \{ veredicto: true, tope, verificar: segunLaNoche, regla \}\)/.test(api) || !/const neg = f\.estado === "negociado" && f\.neg \? \{ p: f\.neg\.p, d: f\.neg\.d \} : null;/.test(api)
         || !/export const segunLaNoche: VerificarNegociado = async \(\) => \(\{ estado: "sigue" \}\);/.test(codigo("src/lib/explorar/negociado-hoy.ts"))) F("7 · la API del texto no dice el negociado de la noche con el tope (o lo verifica y hace esperar a la hoja)");
       // La ficha del servidor: lo de la noche si cabe en el tope, verificado con los datos de hoy.
       const ahora = new Date("2026-11-02T15:00:00Z");
@@ -512,7 +524,9 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       // La página: con el tope, la ficha verificada. ⚠ ACTA (03-nov-2026, decisión de Fabrizio: «sí, sin borroso») · el precio
       // negociado de hoy viaja también SIN CUENTA —el depto del enlace se ve nítido—, pero sin el flujo a ese precio.
       // ⚠ ACTA (03-nov-2026, la firma): la regla de qué negociado viaja vive en negDelEnlace (compartir.ts), con la firma (§8).
-      if (!/if \(tope != null && c\.modalidad === "ltr" && \(conCuenta \|\| firmado\)\) \{\s*const f = await fichaCompartidaCacheada\(c\.avisoId, "ltr", tope\)/.test(pagina) || !/neg: negDelEnlace\(f, \{ conCuenta, firmado \}\)/.test(pagina)
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): con la regla de la carga, el enlace acepta hasta 15 % (esTopeDelEnlace) y quien
+      // comparte manda su regla; sin ella cada llamada es la de antes (la regla entra como último argumento, apagada por defecto).
+      if (!/if \(tope != null && c\.modalidad === "ltr" && \(conCuenta \|\| firmado\)\) \{\s*const f = await fichaCompartidaCacheada\(c\.avisoId, "ltr", tope, regla\)/.test(pagina) || !/neg: negDelEnlace\(f, \{ conCuenta, firmado \}\)/.test(pagina)
         || JSON.stringify(cp.negDelEnlace({ estado: "negociado", neg: NOCHE }, { conCuenta: false, firmado: true })) !== JSON.stringify({ ...NOCHE, f: null }) || cp.negDelEnlace({ estado: "negociado", neg: NOCHE }, { conCuenta: true, firmado: false })?.f !== NOCHE.f) F("7 · la página no le dice al navegador cómo está hoy el negociado del enlace (o sin cuenta manda el flujo, o no manda el precio)");
       // La tarjeta sin cuenta, con el negociado del enlace: el precio negociado nítido, sin borroso en su veredicto.
       const delEnlace: PinNegociado = { ...negP, neg: { d: 4.2, p: 2950, s: 71, f: null } };

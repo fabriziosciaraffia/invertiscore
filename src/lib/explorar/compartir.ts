@@ -29,7 +29,8 @@ import { lineaDepto, type CondicionDepto } from "@/lib/guia/linea-depto";
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { AL_PRECIO_PUBLICADO } from "@/lib/precio-publicado";
 import type { FiltrosPortal, ModalidadPortal, PinMapa } from "./portal";
-import { conCifrasNegociado, esNegociado, TOPE_NEGOCIAR_POR_DEFECTO, topeQueAlcanza, type TopeNegociar } from "./capa-negociar";
+import { conCifrasNegociado, esNegociado, esTopeNegociar, TOPE_NEGOCIAR_POR_DEFECTO, topeQueAlcanza } from "./capa-negociar";
+import { REBAJA_MAX_OBJETIVO_PCT } from "@/lib/regla-comprar/tarjeta";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 const pct1 = (n: number) => n.toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -48,10 +49,11 @@ export interface VeredictoCompartido {
 /** EL VEREDICTO DEL PIN en la vista de por defecto: Comprar con su puntaje solo si el pin da Comprar. Un negociado de la capa
  *  «Si negocias» da Ajustar al precio publicado: se comparte con su precio negociado y su descuento (si viajaron: sin cuenta
  *  los pide al servidor, `pideAlServidor`). */
-export const veredictoDelPin = (p: PinMapa): VeredictoCompartido =>
+export const veredictoDelPin = (p: PinMapa, regla = false): VeredictoCompartido =>
   esNegociado(p)
     ? { comprar: false, score: null, negociado: conCifrasNegociado(p) ? { p: p.neg.p, d: p.neg.d } : null }
-    : p.veredicto === "COMPRAR" ? { comprar: true, score: p.score } : { comprar: false, score: null };
+    // Con la regla de Comprar (tanda 5): Comprar sin puntaje.
+    : p.veredicto === "COMPRAR" ? { comprar: true, score: regla ? null : p.score } : { comprar: false, score: null };
 
 /** ¿Lo que se comparte lo dice el servidor? Con otro pie, plazo o tasa (lo de por defecto no está en el navegador), o un
  *  negociado sin cuenta (su precio negociado no viajó). */
@@ -60,8 +62,14 @@ export const pideAlServidor = (p: PinMapa, f: Pick<FiltrosPortal, "pie" | "plazo
 
 /** EL TOPE QUE LLEVA EL ENLACE DE UN NEGOCIADO: el descuento máximo de quien comparte (sin él, el de entrada: 10 % desde el
  *  03-nov-2026; antes 5 %), y nunca menos que el que alcanza su descuento: el enlace tiene que abrirlo dentro de la capa. */
-export const topeDelEnlace = (tope: number | null, d: number): TopeNegociar =>
-  Math.max(tope ?? TOPE_NEGOCIAR_POR_DEFECTO, topeQueAlcanza(d)) as TopeNegociar;
+export const topeDelEnlace = (tope: number | null, d: number, regla = false): number =>
+  // Con la regla de Comprar (tanda 5, 16-dic-2026, decisión de Fabrizio): el enlace acepta hasta 15 %, el tope de la regla, y lo lleva
+  // siempre: todo Ajustar con rebaja de 15 % o menos se ve con la regla (capa-negociar.ts › topeVisible).
+  regla ? REBAJA_MAX_OBJETIVO_PCT : Math.max(tope ?? TOPE_NEGOCIAR_POR_DEFECTO, topeQueAlcanza(d));
+
+/** ¿El tope (`n`) de un enlace es uno que se acepta? Los de la capa (5 y 10 %) y, con la regla, también el de la regla (15 %). */
+export const esTopeDelEnlace = (x: unknown, regla = false): boolean =>
+  esTopeNegociar(x) || (regla && Number(x) === REBAJA_MAX_OBJETIVO_PCT);
 
 /** Lo que se sabe del depto para el texto, la vista previa y la tarjeta de «ya no está». */
 export interface DeptoCompartido {
@@ -113,7 +121,11 @@ export const lineaConPrecio = (d: Pick<DeptoCompartido, "comuna" | "tipologia" |
  * publicado, según Franco». Si con el financiamiento por defecto el depto no da Comprar (quien comparte miraba con otro pie),
  * sin veredicto: el enlace va igual, y quien lo abra ve lo que Franco dice con esos supuestos.
  */
-export function textoCompartir(d: Pick<DeptoCompartido, "comuna" | "tipologia" | "m2" | "condicion" | "precioUF">, veredicto: VeredictoCompartido): string {
+export function textoCompartir(d: Pick<DeptoCompartido, "comuna" | "tipologia" | "m2" | "condicion" | "precioUF">, veredicto: VeredictoCompartido, regla = false): string {
+  // Con la regla de Comprar (tanda 5, 16-dic-2026, decisión de Fabrizio): «Conviene desde UF X, según Franco», sin porcentaje, como la
+  // tarjeta; y Comprar sin puntaje.
+  if (regla && veredicto.negociado) return `${lineaConPrecio(d)} · ${COMPARTIR_COPY.regla.convieneDesde(veredicto.negociado.p)}`;
+  if (regla && veredicto.comprar) return `${lineaConPrecio(d)} · ✓ Comprar ${COMPARTIR_COPY.alPrecio}`;
   if (veredicto.negociado) return `${lineaConPrecio(d)} · ${COMPARTIR_COPY.negociado.texto(veredicto.negociado.p, veredicto.negociado.d)}`;
   if (!veredicto.comprar) return `${lineaConPrecio(d)} · ${COMPARTIR_COPY.sinVeredicto}`;
   return `${lineaConPrecio(d)} · ✓ Comprar${veredicto.score != null ? ` ${veredicto.score}` : ""} ${COMPARTIR_COPY.alPrecio}`;
@@ -238,6 +250,11 @@ export const COMPARTIR_COPY = {
     tituloHoja: "Un depto que conviene si lo negocias, según Franco",
     /** La línea de abajo de la imagen. */
     pie: "Según Franco.",
+  },
+  /** Con la regla de Comprar (tanda 5): el Ajustar compartido dice desde cuánto conviene, sin porcentaje. */
+  regla: {
+    convieneDesde: (p: number) => `Conviene desde UF ${miles(p)}, según Franco`,
+    tituloHoja: "Un depto que conviene desde un precio, según Franco",
   },
   vistaPrevia: {
     comprar: "✓ Comprar al precio publicado, según Franco.",

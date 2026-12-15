@@ -107,7 +107,9 @@ export function runPerfilOfertaTier(): { hard: number } {
       const pg = sinComentarios(leer("src/app/dashboard/page.tsx"));
       // ⚠ ACTA (27-oct-2026) · «de sus comunas» se mide contra las comunas de AHORA: una tarjeta sin `tramo` de una comuna que
       // ya no busca (la selección se armó con el perfil del domingo) escondía el aviso. Lo cazó el QA del 27-oct.
-      if (!/const comunasLargo = new Set\(\(perfilPersona\.perfilLtr\?\.comunas \?\? \[\]\)\.map\(comunaDeAviso\)\);/.test(pg) || !/const propiaEnSeleccion = itemsSel\.some\(\(i\) => !i\.tramo && comunasLargo\.has\(comunaDeAviso\(i\.comuna\)\)\);/.test(pg) || !/propiaEnSeleccion \? Promise\.resolve\(null\) : leerAvisoSinOferta\(admin, user\.id, perfilPersona\.perfilLtr\)/.test(pg)) F("2 · la página no lee el aviso con el perfil de renta larga (o lo lee aunque la selección traiga uno de sus comunas)");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la cuenta y el aviso llevan la regla de la carga (`...conRegla` al RPC, `regla` al
+      // aviso y a la lectura del dashboard); apagada, la cuenta es la de antes.
+      if (!/const comunasLargo = new Set\(\(perfilPersona\.perfilLtr\?\.comunas \?\? \[\]\)\.map\(comunaDeAviso\)\);/.test(pg) || !/const propiaEnSeleccion = itemsSel\.some\(\(i\) => !i\.tramo && comunasLargo\.has\(comunaDeAviso\(i\.comuna\)\)\);/.test(pg) || !/propiaEnSeleccion \? Promise\.resolve\(null\) : leerAvisoSinOferta\(admin, user\.id, perfilPersona\.perfilLtr, new Date\(\), regla\)/.test(pg)) F("2 · la página no lee el aviso con el perfil de renta larga (o lo lee aunque la selección traiga uno de sus comunas)");
       const sec = pg.slice(pg.indexOf('data-casa="seleccion"'), pg.indexOf("<SeleccionEnCasa"));
       // ⚠ ACTA (03-nov-2026, goal «la pasada real de /explorar») · el mapa va dentro de su columna (.ca-dos-mapa); el aviso sigue
       // arriba del mapa y de las tarjetas, dentro de la selección.
@@ -116,7 +118,9 @@ export function runPerfilOfertaTier(): { hard: number } {
       if (comp.indexOf("if (hecho)") < 0 || comp.indexOf("if (hecho)") > comp.indexOf("if (!aviso) return null;")) F("2 · el «Listo» se pierde cuando el servidor deja de mandar el aviso");
       if (!/body: JSON\.stringify\(\{ \.\.\.cambiosDeAjuste\(a, actual\.comunas\), origen: ORIGEN_SIN_OFERTA \}\)/.test(comp) || !/router\.refresh\(\);/.test(comp)) F("2 · el botón no guarda el ajuste en el perfil o no pide la página de nuevo");
       const srv = sinComentarios(leer("src/lib/casa/sin-oferta-servidor.ts"));
-      if (!/const rango = rangoSemanal\(perfil\);/.test(srv) || !/comunas: \[\.\.\.comunas, \.\.\.vecinas\], dorms: perfil\.dormitorios, uf_min: rango\.ufMin, uf_max: rango\.ufMax, desde, plazo: PLAZO_DEPTOS \}\)/.test(srv)) F("2 · el aviso no cuenta con el rango del semanal, sus comunas y las vecinas");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la cuenta y el aviso llevan la regla de la carga (`...conRegla` al RPC, `regla` al
+      // aviso y a la lectura del dashboard); apagada, la cuenta es la de antes.
+      if (!/const rango = rangoSemanal\(perfil\);/.test(srv) || !/comunas: \[\.\.\.comunas, \.\.\.vecinas\], dorms: perfil\.dormitorios, uf_min: rango\.ufMin, uf_max: rango\.ufMax, desde, plazo: PLAZO_DEPTOS, \.\.\.conRegla \}\)/.test(srv)) F("2 · el aviso no cuenta con el rango del semanal, sus comunas y las vecinas");
       // ⚠ ACTA (30-oct-2026, goal «financiamiento por defecto a 30 años») · el conteo recibe el plazo del sitio (PLAZO_DEPTOS = 30).
       const put = sinComentarios(leer("src/app/api/perfil-busqueda/route.ts"));
       if (!/if \(body\.origen === ORIGEN_SIN_OFERTA\)/.test(put) || !/event: "casa_ajuste"/.test(put)) F("2 · el toque del aviso no se mide");
@@ -193,7 +197,9 @@ export function runPerfilOfertaTier(): { hard: number } {
       }
       // Cableado: el servidor cuenta el chip de abajo; el correo usa la MISMA cuenta que el dashboard.
       const srv = sinComentarios(leer("src/lib/casa/sin-oferta-servidor.ts"));
-      if (!/const abajo = chipDeAbajo\(rango\);/.test(srv) || !/abajo \? admin\.rpc\("deptos_conteo", \{ comunas, dorms: perfil\.dormitorios, uf_min: abajo\.min \?\? 0, uf_max: abajo\.max, desde, plazo: PLAZO_DEPTOS \}\)/.test(srv) || !/avisoSinOferta\(\{ piePct: perfil\.piePct, comunas \}, propias, filas\.filter\(\(f\) => vecinas\.includes\(f\.comuna\)\), filasAbajo\)/.test(srv)) F("4 · el servidor no cuenta el chip de abajo o no se lo pasa al aviso");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la cuenta y el aviso llevan la regla de la carga (`...conRegla` al RPC, `regla` al
+      // aviso y a la lectura del dashboard); apagada, la cuenta es la de antes.
+      if (!/const abajo = chipDeAbajo\(rango\);/.test(srv) || !/abajo \? admin\.rpc\("deptos_conteo", \{ comunas, dorms: perfil\.dormitorios, uf_min: abajo\.min \?\? 0, uf_max: abajo\.max, desde, plazo: PLAZO_DEPTOS, \.\.\.conRegla \}\)/.test(srv) || !/avisoSinOferta\(\{ piePct: perfil\.piePct, comunas \}, propias, filas\.filter\(\(f\) => vecinas\.includes\(f\.comuna\)\), filasAbajo, regla\)/.test(srv)) F("4 · el servidor no cuenta el chip de abajo o no se lo pasa al aviso");
       const sem = sinComentarios(leer("src/lib/guia/semanal-servidor.ts"));
       if (!/const cuenta = await contarSinOferta\(admin, userId, perfil\);/.test(sem) || !/salidas: cuenta\?\.aviso\?\.salidas \?\? \[\]/.test(sem)) F("4 · el correo vacío no usa la cuenta del dashboard");
       if (!/salidas: verdad && verdad\.salidas\.length > 0\s*\? \{ linea: lineaDeSalidas\(verdad\.salidas\), botones: verdad\.salidas\.map\(\(s\) => \(\{ boton: s\.boton, url: enlaces\.ajuste\(parametroDeAjuste\(s\.ajuste\)\) \}\)\) \}/.test(sem)) F("4 · el envío del vacío no manda las salidas con su ajuste en un toque");

@@ -102,7 +102,8 @@ export async function runExplorarCorreosTier(): Promise<{ hard: number }> {
   const inm = cuerpo(codigo("src/lib/guia/inmediato-servidor.ts"), "export async function procesarInmediato(") || codigo("src/lib/guia/inmediato-servidor.ts");
   if (!/  const correo = correoInmediato\(\{(?:(?!\n  \}\);)[\s\S])*\n    explorar: await puertaExplorarCorreo\(\{ baseClic: enlaces\.boton, de: "inmediato", n: convienenEnSeleccion\(items\), perfil, combo, modalidad: modalidad === "str" \? "str" : "ltr" \}\),\n  \}\);/.test(inm)) F("1 · el aviso inmediato no lleva la puerta (con su perfil y su modalidad)");
   // Las pantallas: el número de la portada de /deptos, que lee el número guardado (acta del 02-nov-2026, arriba).
-  if (!/const \[resumen, convienen\] = await Promise\.all\(\[resumenDeLaNoche\(admin\), leerConvienenMapa\(admin\)\]\);/.test(codigo("src/lib/deptos/portada.ts"))) F("1 · la portada de /deptos no lee el número guardado");
+  // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la llamada suma la regla de la carga como último argumento (apagada por defecto).
+  if (!/const \[resumen, convienen\] = await Promise\.all\(\[resumenDeLaNoche\(admin\), leerConvienenMapa\(admin, regla\)\]\);/.test(codigo("src/lib/deptos/portada.ts"))) F("1 · la portada de /deptos no lee el número guardado");
   const dash = codigo("src/app/dashboard/page.tsx");
   if (!/  const totalNoche = portada\.noche\?\.convienen \?\? null;\n/.test(dash) || !/const lineaPuerta = bloques\.length > 0 \? lineaConvienen\(convienenEnSeleccion\(bloques\.flatMap\(\(b\) => b\.filas\.map\(\(f\) => f\.reemplazo \?\? f\.item\)\)\), totalNoche\) : null;/.test(dash)) F("1 · el dashboard no arma la línea con el número de la portada y los deptos de la selección");
   const prim = codigo("src/app/api/deptos/primeros/route.ts");

@@ -36,8 +36,8 @@ export interface NocheDeptos {
 }
 
 /** El resumen de la noche con el número de «convienen» del mapa. Null sin resumen. */
-async function nocheDeptos(admin: ReturnType<typeof createServiceClient>): Promise<NocheDeptos | null> {
-  const [resumen, convienen] = await Promise.all([resumenDeLaNoche(admin), leerConvienenMapa(admin)]);
+async function nocheDeptos(admin: ReturnType<typeof createServiceClient>, regla = false): Promise<NocheDeptos | null> {
+  const [resumen, convienen] = await Promise.all([resumenDeLaNoche(admin), leerConvienenMapa(admin, regla)]);
   return resumen ? { revisados: resumen.revisados, convienen } : null;
 }
 
@@ -61,15 +61,16 @@ export function comunaDeLaUrl(texto: string | string[] | null | undefined): stri
   return (COMUNAS_DISPONIBLES as readonly string[]).find((c) => plano(c) === p) ?? null;
 }
 
-// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la clave suma `regla` solo si es true (regla-comprar/interruptor.ts › argRegla). /deptos con la regla
-// llega en su tanda (tanda 5): hasta entonces el argumento solo separa la entrada.
+// LA REGLA DE COMPRAR (13-dic-2026, tanda 2): la clave suma `regla` solo si es true (regla-comprar/interruptor.ts › argRegla). Desde la
+// tanda 5 (16-dic-2026) la regla cambia el número grande (su propia fila: convienen-guardado.ts › leerConvienenMapa) y el conteo de la
+// búsqueda (servidor.ts › conteoDeptos con la regla).
 const cacheada = unstable_cache(
   async (comuna: string, regla?: true): Promise<PortadaDeptos> => {
-    void regla;
+    const conRegla = regla === true;
     const admin = createServiceClient();
     // Sin comuna: la frase de la noche y nada más; el número llega cuando la persona elige.
     if (!comuna) {
-      const noche = await nocheDeptos(admin);
+      const noche = await nocheDeptos(admin, conRegla);
       if (!noche) throw new Error("sin resumen de la noche");
       return { noche, inicial: null, comunas: [], rango: ELECCIONES_POR_DEFECTO.rango };
     }
@@ -78,7 +79,7 @@ const cacheada = unstable_cache(
     const rango = await rangoConMasPublicados(admin, comuna, [...dorms]);
     const v = validarElecciones({ ...ELECCIONES_POR_DEFECTO, comunas, rango, tipologias: [...ELECCIONES_POR_DEFECTO.tipologias] });
     if (!v.ok) throw new Error("la búsqueda inicial no valida");
-    const [noche, inicial] = await Promise.all([nocheDeptos(admin), responderDeptos(admin, v)]);
+    const [noche, inicial] = await Promise.all([nocheDeptos(admin, conRegla), responderDeptos(admin, v, new Date(), conRegla)]);
     if (!noche) throw new Error("sin resumen de la noche");
     return { noche, inicial, comunas, rango };
   },

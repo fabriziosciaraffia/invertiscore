@@ -61,10 +61,12 @@ export interface DepsCalculo {
  * Todos los pines de una búsqueda, por puntaje: los Comprar con ese pie y ese plazo. Una combinación de la noche sale de
  * sus columnas (RPC explorar_pines); cualquier otra, de lo guardado en `combos` o del cálculo al vuelo (pinesCalculados).
  */
-export async function pinesExplorar(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date = new Date(), cuenta?: CuentaExplorar, deps: DepsCalculo = {}): Promise<PinExplorar[]> {
+// LA REGLA DE COMPRAR (tanda 5, 16-dic-2026): `regla` va a `explorar_pines` (el nivel del activo en los usados). Solo en las combinaciones
+// de la noche: las calculadas al vuelo (otro pie o plazo) siguen con el motor, como el mapa con la regla en esa vista.
+export async function pinesExplorar(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date = new Date(), cuenta?: CuentaExplorar, deps: DepsCalculo = {}, regla = false): Promise<PinExplorar[]> {
   const t0 = Date.now();
   const [pines, noUsados] = await Promise.all([
-    esCombinacionDeLaNoche(f) ? pinesDeLaNoche(admin, f, ahora) : pinesCalculados(admin, f, ahora, cuenta, deps),
+    esCombinacionDeLaNoche(f) ? pinesDeLaNoche(admin, f, ahora, regla) : pinesCalculados(admin, f, ahora, cuenta, deps),
     avisosNoUsados(admin, ahora),
   ]);
   if (cuenta) cuenta.ms = Date.now() - t0;
@@ -104,8 +106,8 @@ export function conCondicionDePines(pines: PinExplorar[], noUsados: ReadonlyMap<
   });
 }
 
-async function pinesDeLaNoche(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date): Promise<PinExplorar[]> {
-  const params = await parametros(admin, f, ahora);
+async function pinesDeLaNoche(admin: SupabaseClient, f: FiltrosExplorar, ahora: Date, regla = false): Promise<PinExplorar[]> {
+  const params = { ...(await parametros(admin, f, ahora)), ...(regla ? { regla: true } : {}) };
   const filas: FilaPin[] = [];
   for (let desde = 0; desde < TOPE_PINES; desde += PAGINA_PINES) {
     const { data, error } = await admin.rpc("explorar_pines", params).range(desde, desde + PAGINA_PINES - 1);

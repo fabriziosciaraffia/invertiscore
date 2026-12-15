@@ -132,7 +132,8 @@ export async function runComunasDisenoTier(): Promise<{ hard: number }> {
   if (sinWizard.length) F(`2 · el wizard no precarga (o trata como fuera de cobertura) a: ${sinWizard.join(", ")}`);
   if (sinDeptos.length) F(`2 · /deptos no elige: ${sinDeptos.join(", ")}`);
   const dp = sinComentarios(leer("src/app/deptos/page.tsx"));
-  if (!/const portada = await portadaDeptos\(comunaDeLaUrl\(searchParams\?\.comuna\)\);/.test(dp)) F("2 · /deptos no arranca con la comuna de la dirección");
+  // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la llamada suma la regla de la carga como último argumento (apagada por defecto).
+  if (!/const portada = await portadaDeptos\(comunaDeLaUrl\(searchParams\?\.comuna\), regla\);/.test(dp)) F("2 · /deptos no arranca con la comuna de la dirección");
   // Y con el rango de esa comuna (decisión de Fabrizio): el de más 2D publicados. Con el de Santiago, «Ver los deptos de
   // Renca» (o de Vitacura, o de Quilicura) llegaba a cero publicados.
   const sv = cargar<{ rangoConMasPublicados?: (admin: unknown, comuna: string, dorms: number[], ahora?: Date) => Promise<string> }>("src/lib/deptos/servidor");
@@ -159,7 +160,8 @@ export async function runComunasDisenoTier(): Promise<{ hard: number }> {
   // número y con el rango por defecto (la persona elige la comuna, tier PUERTA-B-RECORRIDO §1); con comuna, su rango.
   // ⚠ ACTA (30-oct-2026, un solo número de «convienen») · la noche de la portada es `nocheDeptos`: el resumen (revisados) con el
   // número del mapa (`convienenHoy`, tier CONVIENEN-UNO); la regla de esta sección —sin comuna vuelve antes— no cambia.
-  if (!/if \(!comuna\) \{\s*const noche = await nocheDeptos\(admin\);\s*if \(!noche\) throw new Error\("sin resumen de la noche"\);\s*return \{ noche, inicial: null, comunas: \[\], rango: ELECCIONES_POR_DEFECTO\.rango \};\s*\}/.test(por)
+  // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la llamada suma la regla de la carga como último argumento (apagada por defecto).
+  if (!/if \(!comuna\) \{\s*const noche = await nocheDeptos\(admin, conRegla\);\s*if \(!noche\) throw new Error\("sin resumen de la noche"\);\s*return \{ noche, inicial: null, comunas: \[\], rango: ELECCIONES_POR_DEFECTO\.rango \};\s*\}/.test(por)
     || !/const rango = await rangoConMasPublicados\(admin, comuna, \[\.\.\.dorms\]\);/.test(por) || !/validarElecciones\(\{ \.\.\.ELECCIONES_POR_DEFECTO, comunas, rango, /.test(por) || !/return \{ noche, inicial, comunas, rango \};/.test(por)) F("2 · la portada de /deptos no responde con el rango de la comuna");
 
   // ── 3 · SEO ──────────────────────────────────────────────────────────────────

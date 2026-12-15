@@ -72,6 +72,8 @@ export interface OpcionesDeptos {
   pie?: ReactNode;
   /** El resumen de la noche y la respuesta de la búsqueda por defecto, desde el servidor (portada.ts). */
   portada?: PortadaDeptos;
+  /** La regla de Comprar, decidida por la página una vez (tanda 5): cada respuesta la pide igual (`rg=1`). */
+  regla?: boolean;
 }
 
 /** Lo que responde el alta (POST /api/deptos/alta y POST /api/deptos/entrar). */
@@ -95,7 +97,7 @@ function SinRegalo({ motivo }: { motivo: MotivoSinRegalo }) {
  *  comunas y el rango son los por defecto, o los de `?comuna=` (20-oct-2026, «Ver los deptos de [comuna]»). */
 const claveInicial = (comunas: readonly string[], rango: string) => `${comunas.join(",")}|${ELECCIONES_POR_DEFECTO.tipologias[0]}|${rango}`;
 
-export function DeptosCliente({ sesion, pagina = "/deptos", puerta = { puerta: "B", detalle: "deptos" }, origenLead = "seleccion", cabecera, pie, portada }: { sesion: { email: string } | null } & OpcionesDeptos) {
+export function DeptosCliente({ sesion, pagina = "/deptos", puerta = { puerta: "B", detalle: "deptos" }, origenLead = "seleccion", cabecera, pie, portada, regla = false }: { sesion: { email: string } | null } & OpcionesDeptos) {
   const router = useRouter();
   const posthog = usePostHog();
   // Sin comuna de entrada (21-oct-2026): la elige la persona; solo `?comuna=` la trae puesta. Una comuna (el select).
@@ -149,7 +151,7 @@ export function DeptosCliente({ sesion, pagina = "/deptos", puerta = { puerta: "
     const clave = `${comunas.join(",")}|${tipologia}|${rango}`;
     if (clave === servida.current) return;
     const control = new AbortController();
-    const q = new URLSearchParams({ c: comunas.join(","), t: tipologia, r: rango });
+    const q = new URLSearchParams({ c: comunas.join(","), t: tipologia, r: rango, ...(regla ? { rg: "1" } : {}) });
     setCargando(true);
     const t = window.setTimeout(async () => {
       try {

@@ -39,7 +39,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { grisPorAporte } from "@/lib/regla-comprar/tarjeta";
+import { grisPorAporte, REBAJA_MAX_OBJETIVO_PCT } from "@/lib/regla-comprar/tarjeta";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { claveActual, iniciarCarga } from "@/lib/carga-global";
@@ -1290,7 +1290,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       v = fetch("/api/explorar/compartido", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ a: p.avisoId, m: filtros.modalidad, ...(filtros.modalidad === "str" ? {} : { n: filtros.negociar }) }),
+        // La regla de la carga va también acá (tanda 5): el servidor dice lo mismo que el pin.
+        body: JSON.stringify({ a: p.avisoId, m: filtros.modalidad, r: reglaCarga.current ? "1" : "0", ...(filtros.modalidad === "str" ? {} : { n: reglaCarga.current ? REBAJA_MAX_OBJETIVO_PCT : filtros.negociar }) }),
       })
         .then(async (r): Promise<EnlacePreparado> => {
           const d = (await r.json().catch(() => null)) as { firma?: string; codigo?: string | null; estado?: string; score?: number | null; neg?: { p: number; d: number } | null; error?: string } | null;
@@ -1328,11 +1329,13 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       return;
     }
     // En la vista de por defecto, el del pin (un negociado, con su precio negociado); si no, lo que dijo el servidor.
-    const ver = !pideAlServidor(p, filtros) ? veredictoDelPin(p) : prep.ver;
+    // Con la regla de Comprar (tanda 5, 16-dic-2026): sin puntaje, «Conviene desde UF X» y el enlace con el tope de la regla (15 %).
+    const regla = reglaCarga.current && filtros.modalidad !== "str";
+    const ver = !pideAlServidor(p, filtros) ? veredictoDelPin(p, regla) : prep.ver;
     // Un negociado: el enlace lleva el tope de la capa y abre con «Si negocias» prendido.
-    const tope = ver.negociado ? topeDelEnlace(filtros.negociar, ver.negociado.d) : null;
+    const tope = ver.negociado ? topeDelEnlace(filtros.negociar, ver.negociado.d, regla) : null;
     const url = enlaceCompartido(window.location.origin, { avisoId: p.avisoId, modalidad: filtros.modalidad, comuna: p.comuna, codigo: prep.codigo, tope, firma: prep.firma });
-    const texto = textoCompartir(deptoDePin(p), ver);
+    const texto = textoCompartir(deptoDePin(p), ver, regla);
     const telefono = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
     const metodo: MetodoCompartir = telefono ? (typeof navigator.share === "function" ? "hoja" : "whatsapp") : "copiar";
     posthog?.capture(EVENTOS_COMPARTIR.compartir, {
@@ -1342,7 +1345,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     });
     if (metodo === "hoja") {
       try {
-        await navigator.share({ title: ver.comprar ? COMPARTIR_COPY.tituloHoja : ver.negociado ? COMPARTIR_COPY.negociado.tituloHoja : COMPARTIR_COPY.tituloHojaSinVeredicto, text: texto, url });
+        await navigator.share({ title: ver.comprar ? COMPARTIR_COPY.tituloHoja : ver.negociado ? (regla ? COMPARTIR_COPY.regla.tituloHoja : COMPARTIR_COPY.negociado.tituloHoja) : COMPARTIR_COPY.tituloHojaSinVeredicto, text: texto, url });
       } catch (e) {
         // Cerrar la hoja no es un error; si el teléfono no la dejó abrir, el enlace queda copiado.
         if ((e as { name?: string } | null)?.name !== "AbortError") setToast((await copiarAlPortapapeles(url)) ? COMPARTIR_COPY.copiado : COMPARTIR_COPY.noCopiado);
@@ -1736,6 +1739,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       {casoComp && (
         <HojaCompartida
           caso={casoComp}
+          regla={reglaCarga.current && filtros.modalidad !== "str"}
           tope={compartido?.tope ?? null}
           sinCuenta={sinCuenta}
           informe={casoComp.tipo === "pin" ? analizadosVivos[casoComp.pin.avisoId] ?? null : null}

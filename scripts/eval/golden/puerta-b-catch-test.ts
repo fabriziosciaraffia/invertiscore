@@ -475,8 +475,10 @@ export async function runPuertaBTier(): Promise<{ hard: number }> {
       // La pantalla es la de /deptos y la del invitado (16-oct-2026): la B y el Lead «seleccion» son lo que trae por defecto,
       // y /deptos la monta sin cambiarlos.
       if (!/marcarPuertaCandidata\(puerta\.puerta, puerta\.detalle\);/.test(cliente) || !/void avisarLead\(c, origenLead, puerta\.puerta\);/.test(cliente)
-        || !/export function DeptosCliente\(\{ sesion, pagina = "\/deptos", puerta = \{ puerta: "B", detalle: "deptos" \}, origenLead = "seleccion", cabecera, pie, portada \}/.test(cliente)
-        || !/<DeptosCliente sesion=\{sesion\} portada=\{portada\} \/>/.test(leer("src/app/deptos/page.tsx"))) F("7 · /deptos no marca la puerta B o no manda el Lead al dejar el correo");
+        // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 5): la pantalla recibe además la regla de la carga (`regla`, apagada por defecto);
+        // la puerta B y el Lead siguen siendo lo que trae por defecto.
+        || !/export function DeptosCliente\(\{ sesion, pagina = "\/deptos", puerta = \{ puerta: "B", detalle: "deptos" \}, origenLead = "seleccion", cabecera, pie, portada, regla = false \}/.test(cliente)
+        || !/<DeptosCliente sesion=\{sesion\} portada=\{portada\} regla=\{regla\} \/>/.test(leer("src/app/deptos/page.tsx"))) F("7 · /deptos no marca la puerta B o no manda el Lead al dejar el correo");
       // ⚠ ACTA (22-oct-2026, ENTRADA-ALTA) · el cuerpo del alta se mudó a lib/deptos/alta-servidor.ts (ejecutarAlta), que comparten la ruta del alta y la entrada por código: la regla se lee en los dos archivos.
       // ⚠ ACTA (12-nov-2026, campaña de noviembre fase 0) · la escritura de la puerta lleva además el origen de la campaña de la cookie de
       // la primera visita (`...origen`, lib/origen-campana.ts; lo fija CAMPANA-FASE0). La regla de la puerta no cambia.
@@ -656,7 +658,8 @@ export async function runPuertaBTier(): Promise<{ hard: number }> {
         || !/const completo = comunas\.length > 0 && !!tipologia && !!rango;/.test(cliD) || !/if \(!completo\) \{ setRespuesta\(null\); return; \}/.test(cliD)
         || !/const servida = useRef<string \| null>\(portada\?\.inicial \? claveInicial\(portada\.comunas, portada\.rango\) : null\);/.test(cliD)
         || !/if \(clave === servida\.current\) return;/.test(cliD)) F("10 · la página no arranca sin comuna, o con `?comuna=` sin el número desde el servidor");
-      if (!/const portada = await portadaDeptos\(comunaDeLaUrl\(searchParams\?\.comuna\)\);/.test(leer("src/app/deptos/page.tsx")) || !/const portada = modo === "invitado" \? await portadaDeptos\(\) : undefined;/.test(leer("src/app/i/[codigo]/page.tsx")))
+      // ⚠ ACTA 16-dic-2026 (tanda 5): /deptos le pasa a la portada la regla de la carga.
+      if (!/const portada = await portadaDeptos\(comunaDeLaUrl\(searchParams\?\.comuna\), regla\);/.test(leer("src/app/deptos/page.tsx")) || !/const portada = modo === "invitado" \? await portadaDeptos\(\) : undefined;/.test(leer("src/app/i/[codigo]/page.tsx")))
         F("10 · /deptos o la página del invitado no traen la portada del servidor");
       // El orden (mockup): el título, la bajada, «¿Qué buscas?», el número, el correo y, debajo, la prueba.
       const el = cliD.slice(cliD.indexOf('data-deptos="elegir"'));

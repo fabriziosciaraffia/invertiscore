@@ -13,6 +13,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { lineaDepto } from "@/lib/guia/linea-depto";
 import { flujoTexto } from "@/lib/explorar/explorar";
+import { cifraMesRegla, etiquetaRegla } from "@/lib/regla-comprar/tarjeta";
 import { BORROSO } from "@/lib/explorar/abierto";
 import { COMPARTIR_COPY, lineaConPrecio, type DeptoCompartido, type EstadoCaido } from "@/lib/explorar/compartir";
 import { TOPE_NEGOCIAR_POR_DEFECTO } from "@/lib/explorar/capa-negociar";
@@ -27,7 +28,7 @@ export const tituloCaido = (estado: EstadoCaido, tope: number | null): string =>
   return estado === "despublicado" ? c.despublicado : estado === "no-llega" ? c.noLlega(tope ?? TOPE_NEGOCIAR_POR_DEFECTO) : c.noDa;
 };
 
-export function CompartidoCaido({ estado, tope = null, depto, parecidos, sinCuenta, alAbrir }: {
+export function CompartidoCaido({ estado, tope = null, depto, parecidos, sinCuenta, alAbrir, regla = false }: {
   estado: EstadoCaido;
   /** El tope del enlace de un negociado: lo dice el título de «ya no llega». */
   tope?: number | null;
@@ -35,6 +36,8 @@ export function CompartidoCaido({ estado, tope = null, depto, parecidos, sinCuen
   parecidos: PinMapa[];
   sinCuenta: boolean;
   alAbrir: (avisoId: string) => void;
+  /** La regla de Comprar de la carga (tanda 5, 16-dic-2026): los parecidos sin puntaje y lo del mes con su rótulo. */
+  regla?: boolean;
   /** (De la tarjeta suelta de antes del 04-nov-2026; la hoja cierra por su cuenta.) */
   alCerrar?: () => void;
 }) {
@@ -56,8 +59,11 @@ export function CompartidoCaido({ estado, tope = null, depto, parecidos, sinCuen
                     <span className="ex-ojo">{lineaDepto(p)}</span>
                     <b className="ex-precio-l">UF {miles(p.precioUF)}</b>
                     <span className="ex-linea2">
-                      <b className="ex-ver">{veredictoConPuntaje(p)}</b>
-                      {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : p.flujo != null && <> · <b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoTexto(p.flujo)}</b></>}
+                      <b className="ex-ver">{regla ? etiquetaRegla(p.veredicto) ?? veredictoConPuntaje(p) : veredictoConPuntaje(p)}</b>
+                      {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : regla ? (() => {
+                        const m = cifraMesRegla(p.flujo);
+                        return m && <> · <span data-regla="1">{m.etiqueta} <b>{m.texto}</b></span></>;
+                      })() : p.flujo != null && <> · <b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoTexto(p.flujo)}</b></>}
                     </span>
                   </span>
                 </button>

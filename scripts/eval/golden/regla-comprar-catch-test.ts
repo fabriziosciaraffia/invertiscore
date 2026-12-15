@@ -54,6 +54,11 @@ import type { DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { columnasComparar } from "../../../src/lib/explorar/comparar-mapa-columnas";
 import type { PinMapa } from "../../../src/lib/explorar/portal";
 import type { MensajeFranco } from "../../../src/lib/franco-conversa/base/conversar";
+import { leerConvienenMapa } from "../../../src/lib/explorar/convienen-guardado";
+import { DEPTOS_COPY, respuestaDeptos, validarElecciones } from "../../../src/lib/deptos/respuesta";
+import { claveConteo, conteoCaducado, PREFIJO_CONTEO, PREFIJO_CONTEO_REGLA } from "../../../src/lib/deptos/servidor";
+import { avisoSinOferta, SIN_OFERTA } from "../../../src/lib/casa/sin-oferta";
+import { COMPARTIR_COPY, esTopeDelEnlace, textoCompartir, topeDelEnlace, veredictoDelPin } from "../../../src/lib/explorar/compartir";
 
 const RAIZ = join(__dirname, "..", "..", "..");
 const codigo = (p: string) => sinComentarios(readFileSync(join(RAIZ, p), "utf8"));
@@ -143,7 +148,8 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     ["src/lib/explorar/portal-cache.ts", /\["explorar-noche-v4"\]/, /parte !== "no" \? nocheDeSello\(n, pie, plazo, \.\.\.argRegla\(regla\)\) : Promise\.resolve\(null\)/],
     ["src/lib/explorar/portal-cache.ts", /\["explorar-noche-no-v1"\]/, /noConvieneDeSello\(n, pie, \.\.\.argRegla\(regla\)\)/],
     ["src/lib/asesoria/servidor.ts", /\["asesoria-universo-v4"\]/, /\(await universoCacheado\(\.\.\.argRegla\(regla\)\)\)\.map\(candidatoDeFila\)/],
-    ["src/lib/explorar/compartir-servidor.ts", /\["explorar-compartido-v2"\]/, /esTopeNegociar\(tope\) \? Number\(tope\) : null, \.\.\.argRegla\(regla\)\)/],
+    // ⚠ ACTA 16-dic-2026 (tanda 5): el tope del enlace se valida con la regla (esTopeDelEnlace: 15 % solo con ella); la clave y argRegla siguen.
+    ["src/lib/explorar/compartir-servidor.ts", /\["explorar-compartido-v2"\]/, /esTopeDelEnlace\(tope, regla\) \? Number\(tope\) : null, \.\.\.argRegla\(regla\)\)/],
     ["src/lib/deptos/portada.ts", /\["deptos-portada-v5"\]/, /await cacheada\(comuna \?\? "", \.\.\.argRegla\(regla\)\)/],
     ["src/lib/franco-conversa/datos-servidor.ts", /\["franco-conteos-v1"\]/, /const conteosDe = \(regla = false\) => conteosCache\(\.\.\.argRegla\(regla\)\);/],
   ];
@@ -489,6 +495,68 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (!/const reglaCarga = useRef\(!!regla\);/.test(cli) || pedidos !== 8 || /fetch\((?:conSello\(|`\$\{base\}|"\/api\/explorar\/(?:pines|recalcular)")/.test(cli)) F(`14 · el navegador no manda el estado de la carga en todos los pedidos del mapa (${pedidos} de 8)`);
     const pag = codigo("src/app/explorar/page.tsx");
     if (!/preload\(conReglaPedida\(conSello\(conParteBase\(urlUniverso\(filtros, sinCuenta\)\), sello\), regla\)/.test(pag) || !/precargarNoche\(filtros, true, noche\?\.sello, reglaAbierta\)/.test(pag) || !/precargarNoche\(filtros, false, noche\?\.sello, regla\)/.test(pag)) F("14 · la precarga de la página no pide la misma dirección que el navegador (con el estado de la carga)");
+  }
+
+  // ── 15 · LA TANDA 5 (16-dic-2026, respuestas de Fabrizio): /deptos, el dashboard, la landing y el enlace compartido con la regla. ──
+  {
+    // 15a · El número grande sale de UN solo lugar: con la regla, su fila y ninguna otra (sin ella, null; nunca el número de hoy).
+    const filas: Record<string, string> = { [CLAVE_CONVIENEN_MAPA]: JSON.stringify({ convienenMapa: 4200 }) };
+    const adm = { from: () => ({ select: () => ({ eq: (_k: string, v: string) => ({ maybeSingle: async () => ({ data: filas[v] ? { value: filas[v] } : null, error: null }) }) }) }) } as unknown as SupabaseClient;
+    if ((await leerConvienenMapa(adm, true)) !== null) F("15a · con la regla y sin su fila, el número grande cae al de hoy (4.200)");
+    if ((await leerConvienenMapa(adm, false)) !== 4200) F("15a · sin la regla el número grande no es el de hoy");
+    filas[CLAVE_CONVIENEN_MAPA_REGLA] = JSON.stringify({ convienenMapa: 2089 });
+    if ((await leerConvienenMapa(adm, true)) !== 2089) F("15a · con la regla no se lee la fila de la regla");
+    const portada = codigo("src/lib/deptos/portada.ts");
+    if (!/leerConvienenMapa\(admin, regla\)/.test(portada) || !/nocheDeptos\(admin, conRegla\)/.test(portada) || /void regla/.test(portada)) F("15a · la portada de /deptos no lee el número grande con la regla de la carga");
+    // 15b · /deptos sin «pie 30 %» con la regla (respuesta 2).
+    const v = validarElecciones({ comunas: ["Ñuñoa"], tipologias: ["2"], rango: "3000-4000" });
+    if (v.ok) {
+      const c = (comuna: string, total: number, c20: number, c30: number) => ({ comuna, total, comprar20: c20, comprar30: c30 });
+      const hoy = respuestaDeptos(v, [c("Ñuñoa", 143, 0, 4)], []);
+      const conR = respuestaDeptos(v, [c("Ñuñoa", 143, 0, 4)], [], true);
+      if (!/pie 30/.test(hoy.alternativa ?? "")) F("15b · sin la regla /deptos dejó de ofrecer pie 30 %");
+      if (/pie 30/.test(conR.alternativa ?? "") || conR.conPie30 != null || conR.alternativa !== DEPTOS_COPY.tampocoVecinas) F(`15b · con la regla /deptos sigue nombrando el pie 30 %: «${conR.alternativa}»`);
+      const vec = respuestaDeptos(v, [c("Ñuñoa", 143, 0, 4)], [c("Macul", 171, 3, 3)], true);
+      if (!/Macul/.test(vec.alternativa ?? "")) F("15b · con la regla /deptos no ofrece la comuna vecina");
+    } else F("15b · la elección de prueba no valida");
+    // 15c · el aviso sin oferta con la regla: sin la salida «Con pie 30 %» y sin «ni con pie 30 %».
+    const cs = (comuna: string, total: number, c20: number, c30: number) => ({ comuna, total, comprar20: c20, comprar30: c30 });
+    const av = avisoSinOferta({ piePct: 20, comunas: ["Ñuñoa"] }, [cs("Ñuñoa", 90, 0, 6)], [], null, true);
+    const avHoy = avisoSinOferta({ piePct: 20, comunas: ["Ñuñoa"] }, [cs("Ñuñoa", 90, 0, 6)], [], null);
+    if (!av || av.salidas.some((x) => x.ajuste.tipo === "pie") || !av.conPie30 || /pie 30/.test(SIN_OFERTA.revisados(av.revisados, av.conPie30))) F("15c · con la regla el aviso sin oferta ofrece o nombra el pie 30 %");
+    if (!avHoy || !avHoy.salidas.some((x) => x.ajuste.tipo === "pie")) F("15c · sin la regla el aviso sin oferta perdió la salida del pie 30 %");
+    // 15d · el conteo de /deptos con la regla va en su propia fila y caduca a las seis horas.
+    const t2 = { id: "2" }, r34 = { id: "3000-4000" };
+    if (claveConteo([t2], r34, true) !== `${PREFIJO_CONTEO_REGLA}2|3000-4000` || claveConteo([t2], r34) !== `${PREFIJO_CONTEO}2|3000-4000` || PREFIJO_CONTEO_REGLA.startsWith(PREFIJO_CONTEO)) F("15d · el conteo con la regla no tiene su propia fila (o la noche lo pisaría con su like)");
+    const ahora = new Date("2026-12-16T15:00:00Z");
+    if (!conteoCaducado(JSON.stringify({ comunas: {}, calculadoAt: "2026-12-16T08:00:00Z" }), ahora) || conteoCaducado(JSON.stringify({ comunas: {}, calculadoAt: "2026-12-16T13:00:00Z" }), ahora) || !conteoCaducado(null, ahora)) F("15d · el conteo con la regla no caduca a las seis horas");
+    const srv = codigo("src/lib/deptos/servidor.ts");
+    if (!/regla && conteoCaducado\(valor, ahora\) \? null : conteoGuardado\(valor\)/.test(srv) || !/\.\.\.\(regla \? \{ regla: true \} : \{\}\)/.test(srv) || !/respuestaDeptos\(v, [^;]*, regla\)/.test(srv)) F("15d · conteoDeptos/responderDeptos no usan la regla");
+    const ruta = codigo("src/app/api/deptos/respuesta/route.ts");
+    if (!/get\("rg"\)/.test(ruta) || !/regla \? "private, no-store" : "public, s-maxage=600/.test(ruta)) F("15d · la respuesta de /deptos con la regla queda pública en el borde (o no lee `rg`)");
+    if (!/rg: "1"/.test(codigo("src/app/deptos/deptos-cliente.tsx")) || !/portadaDeptos\(comunaDeLaUrl\(searchParams\?\.comuna\), regla\)/.test(codigo("src/app/deptos/page.tsx"))) F("15d · /deptos no decide la regla una vez y la manda en cada respuesta");
+    // 15e · el dashboard: un solo booleano para el número grande, el aviso sin oferta y los grises.
+    const dash = codigo("src/app/dashboard/page.tsx");
+    if ((dash.match(/reglaEncendida\(/g) ?? []).length !== 1 || !/portadaDeptos\(null, regla\)/.test(dash) || !/leerAvisoSinOferta\([^;]*, regla\)/.test(dash) || !/datosMapaCasa\([^;]*\{ regla \}\)/.test(dash)) F("15e · el dashboard no usa un solo estado de la regla para el número, el aviso sin oferta y el mapa");
+    if (!/pinesExplorar\(admin, filtros, [^;]*opts\.regla === true\)/.test(codigo("src/lib/casa/mapa-casa-servidor.ts")) || !/regla \? \{ regla: true \} : \{\}/.test(codigo("src/lib/explorar/servidor.ts"))) F("15e · los grises del mapa del dashboard no van con la regla");
+    // 15f · el enlace compartido: sin puntaje, «Conviene desde UF X, según Franco» sin porcentaje, y hasta 15 %.
+    const d = { comuna: "Ñuñoa", tipologia: "2D2B", m2: 58, condicion: "usado" as const, precioUF: 3080 };
+    const tNeg = textoCompartir(d, { comprar: false, score: null, negociado: { p: 2950, d: 4.2 } }, true);
+    if (tNeg !== `Ñuñoa · 2D2B · 58 m² · Usado · UF 3.080 · ${COMPARTIR_COPY.regla.convieneDesde(2950)}` || /%/.test(tNeg) || !/según Franco$/.test(tNeg)) F(`15f · el Ajustar compartido con la regla no dice «Conviene desde UF X, según Franco»: «${tNeg}»`);
+    const tCom = textoCompartir(d, { comprar: true, score: 84 }, true);
+    if (/84/.test(tCom) || !/✓ Comprar al precio publicado, según Franco$/.test(tCom)) F(`15f · el Comprar compartido con la regla lleva el puntaje: «${tCom}»`);
+    if (!/✓ Comprar 84/.test(textoCompartir(d, { comprar: true, score: 84 })) || !/−4,2 %/.test(textoCompartir(d, { comprar: false, score: null, negociado: { p: 2950, d: 4.2 } }))) F("15f · sin la regla el texto compartido cambió");
+    const pin = { veredicto: "COMPRAR", score: 84 } as unknown as PinMapa;
+    if (veredictoDelPin(pin, true).score !== null || veredictoDelPin(pin).score !== 84) F("15f · el veredicto del pin con la regla lleva el puntaje (o sin ella lo perdió)");
+    if (topeDelEnlace(10, 12.5, true) !== 15 || topeDelEnlace(null, 3, true) !== 15 || topeDelEnlace(5, 7) !== 10) F("15f · el tope del enlace con la regla no es 15 % (o sin ella cambió)");
+    if (esTopeDelEnlace(15) || !esTopeDelEnlace(15, true) || !esTopeDelEnlace(10) || esTopeDelEnlace(20, true)) F("15f · el enlace no acepta 15 % solo con la regla");
+    const ficha = codigo("src/lib/explorar/compartir-servidor.ts");
+    if (!/if \(o\.regla && modalidad === "ltr" && cond !== "nuevo"\)/.test(ficha) || !/nivel_activo === "Comprar"\) return \{ \.\.\.base, estado: "comprar", depto, score: null \}/.test(ficha) || !/precioObjetivoUF\(precio, d\)/.test(ficha) || !/fichaCompartida\(createServiceClient\(\), avisoId, modalidad, \{ veredicto: true, tope, regla: regla === true \}\)/.test(ficha)) F("15f · la ficha compartida no dice el nivel de la regla");
+    const cli = codigo("src/app/explorar/explorar-cliente.tsx");
+    if (!/veredictoDelPin\(p, regla\)/.test(cli) || !/topeDelEnlace\(filtros\.negociar, ver\.negociado\.d, regla\)/.test(cli) || !/textoCompartir\(deptoDePin\(p\), ver, regla\)/.test(cli) || !/r: reglaCarga\.current \? "1" : "0"/.test(cli)) F("15f · quien comparte no usa la regla de su carga");
+    const caido = codigo("src/app/explorar/compartido-caido.tsx");
+    if (!/regla=\{regla\} \/>/.test(codigo("src/app/explorar/compartido-hoja.tsx").slice(codigo("src/app/explorar/compartido-hoja.tsx").indexOf("<CompartidoCaido"))) || !/regla \? etiquetaRegla\(p\.veredicto\) \?\? veredictoConPuntaje\(p\) : veredictoConPuntaje\(p\)/.test(caido) || !/const m = cifraMesRegla\(p\.flujo\);/.test(caido)) F("15f · los parecidos del enlace caído llevan el puntaje con la regla");
+    if (!/<VeredictoDelPin p=\{p\} regla=\{regla\} \/>/.test(codigo("src/app/explorar/compartido-hoja.tsx")) || !/<VeredictosNegociado p=\{p\} regla=\{regla\} \/>/.test(codigo("src/app/explorar/compartido-hoja.tsx"))) F("15f · la hoja del enlace compartido no dibuja la regla");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
