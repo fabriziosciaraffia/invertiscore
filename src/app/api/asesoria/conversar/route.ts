@@ -19,7 +19,8 @@ import { soloSinRespuesta } from "@/lib/franco-conversa/base/sin-respuesta";
 import { leerFrase, type Lectura } from "@/lib/franco-conversa/lector";
 import { esSugerencia } from "@/lib/franco-conversa/base/sugerencias";
 import { waitUntil } from "@vercel/functions";
-import { huellaPerfil, perfilDeConversacion, sembrarDesdeFila } from "@/lib/franco-conversa/base/perfil-guardado";
+import { huellaPerfil, perfilDeConversacion, resembrarAfinado, sembrarDesdeFila } from "@/lib/franco-conversa/base/perfil-guardado";
+import { calcularTope } from "@/lib/franco-conversa/base/tope";
 import { lineasComparacion, planComparar, quietoTrasComparar, respuestaComparar } from "@/lib/franco-conversa/base/comparar-mapa-charla";
 import { codigosEnTexto } from "@/lib/explorar/codigo";
 import { codigosDeAvisos, resolverCodigos } from "@/lib/explorar/codigo-servidor";
@@ -277,9 +278,13 @@ export async function POST(request: Request) {
   // E (el recorrido de la página, tercera prueba, 09-dic-2026): con cuenta, la conversación del mapa lee una vez el perfil guardado
   // (inv_perfiles) y completa lo que no sabe, para no volver a preguntar la primera inversión ni los ingresos. Va antes de la huella del
   // perfil: lo que ya estaba guardado no se vuelve a guardar.
-  if (user && !estado.perfilLeido) {
+  // PASO 5 (Afinar, 18-dic-2026): en cada turno con sesión, lo que la persona afinó en Mi perfil después de la siembra se vuelve a sembrar
+  // pisando lo de la conversación (perfil-guardado.ts › resembrarAfinado), y el tope se recalcula: Franco lo sabe, y el guardado de este
+  // turno no lo pisa con lo de antes.
+  if (user) {
     const fila = await admin.from("inv_perfiles").select("*").eq("user_id", user.id).maybeSingle().then((r) => (r.data as Record<string, unknown> | null) ?? null, () => null);
-    sembrarDesdeFila(estado, fila);
+    if (!estado.perfilLeido) sembrarDesdeFila(estado, fila);
+    else if (resembrarAfinado(estado, fila)) estado.tope = calcularTope(perfilTope(estado), ctx);
   }
   // A, B y C (tercera prueba): comparar en la conversación, TODO por código y antes del lector (no gasta modelo). La pantalla manda solo
   // los ids de la comparación abierta y sus condiciones; las cifras las lee el servidor (comparar-mapa-servidor.ts).

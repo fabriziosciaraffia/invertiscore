@@ -161,6 +161,9 @@ export interface EstadoConversacion {
   guionRetomado?: string | null;
   /** E (tercera prueba): ya leyó el perfil guardado de la cuenta (inv_perfiles) y completó lo que la conversación no sabía. */
   perfilLeido?: boolean;
+  /** Paso 5 (Afinar, 18-dic-2026): la hora del último dato afinado en Mi perfil que esta conversación ya sembró (perfil-guardado.ts ›
+   *  resembrarAfinado). Vacío = ninguno. */
+  perfilSello?: string;
 }
 
 /** LA RESPUESTA VA SOLA (vara estricta, decisión de Fabrizio del 09-dic-2026; reemplaza la regla D, que retomaba la pregunta del guion en

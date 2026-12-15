@@ -6,7 +6,10 @@
 // cambia acá: decisión 2); cuántos de los que convienen están dentro; el ÚNICO botón negro, «Ver los deptos que me alcanzan»; las
 // razones. Después los 3 que mejor calzan (calculados), lo que hoy no conviene, lo que pedirá el banco; al final «Cómo se calculó» con
 // «Cambiar mis datos» (el tipo de renta: decisión 3) y «Lo que mejora tu resultado». Fijo abajo, solo el círculo de Franco, como en Mis
-// deptos. Sin «Afinar mi perfil» (decisión 8): espera el visto bueno. El chip del tipo de perfil, aprobado el 17-dic-2026. Todo `ph-no-capture`.
+// deptos. El chip del tipo de perfil, aprobado el 17-dic-2026. Todo `ph-no-capture`.
+// AFINAR MI PERFIL (paso 5, lámina 16b, 18-dic-2026): tres tarjetas (deudas, complementar renta, edad) al final; cada una abre su hoja con
+// la pregunta, las opciones y el campo de monto de la conversación, y guarda por la misma ruta. La línea chica no promete: antes de
+// responder dice qué dato es y para qué sirve; después, el efecto real sobre el tope.
 // ─────────────────────────────────────────────────────────────────────────────
 // Sin CSS: los estilos los importa vista.tsx, para que el tier MI-PERFIL pueda dibujar la vista en el servidor.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -14,8 +17,9 @@ import { useRouter } from "next/navigation";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { miles, pesos, uf } from "@/lib/asesoria/copy";
-import { URL_ABRIR_CHAT, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
-import { OPCIONES_RENTA, PERFIL_PAGINA as P, pesosMiles, tipologiaDepto } from "@/lib/asesoria/mi-perfil-pagina";
+import { URL_ABRIR_CHAT, URL_CMF_DEUDAS, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
+import type { Afinar, PedidoMiPerfil } from "@/lib/asesoria/mi-perfil-cuentas";
+import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, pesosMiles, tipologiaDepto } from "@/lib/asesoria/mi-perfil-pagina";
 import { tituloFila } from "@/lib/mis-deptos/mis-deptos";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
@@ -25,7 +29,7 @@ import type { TipoRenta } from "@/lib/tope/regla";
 const APORTE_MAX = 300_000;
 
 /** Guarda una cosa del perfil y vuelve a pedir la página (el tope y los 3 se recalculan en el servidor). */
-async function guardar(cuerpo: { aporte: number } | { tipoRenta: TipoRenta }): Promise<boolean> {
+async function guardar(cuerpo: PedidoMiPerfil): Promise<boolean> {
   try {
     const r = await fetch("/api/asesoria/mi-perfil", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) });
     return r.ok;
@@ -34,8 +38,10 @@ async function guardar(cuerpo: { aporte: number } | { tipoRenta: TipoRenta }): P
   }
 }
 
-/** Una hoja: cabe entera (el contenido largo hace scroll adentro), se cierra con la ✕, con Escape y tocando afuera. */
-function Hoja({ titulo, alCerrar, children, id }: { titulo: string; alCerrar: () => void; children: React.ReactNode; id: string }) {
+/** Una hoja: cabe entera (el contenido largo hace scroll adentro), se cierra con la ✕, con Escape y tocando afuera. `pie`: el botón
+ *  principal, fuera de lo que hace scroll, para que quede siempre a la vista (revisión visual del 18-dic-2026: a 1280 × 610 «Guardar» de
+ *  complementar renta quedaba bajo el borde). */
+function Hoja({ titulo, alCerrar, children, id, pie }: { titulo: string; alCerrar: () => void; children: React.ReactNode; id: string; pie?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") alCerrar(); };
@@ -49,7 +55,8 @@ function Hoja({ titulo, alCerrar, children, id }: { titulo: string; alCerrar: ()
           <h2 className="mp-hoja-t" id={`mp-hoja-${id}`}>{titulo}</h2>
           <button type="button" className="mp-cerrar" onClick={alCerrar} aria-label={P.cerrar} data-mi-perfil="cerrar">✕</button>
         </div>
-        <div className="mp-hoja-cuerpo">{children}</div>
+        <div className="mp-hoja-cuerpo" data-pie={pie ? "1" : undefined}>{children}</div>
+        {pie && <div className="mp-hoja-pie">{pie}</div>}
       </div>
     </div>
   );
@@ -144,6 +151,138 @@ function HojaDatos({ actual, alCerrar }: { actual: TipoRenta | null; alCerrar: (
   );
 }
 
+/** Guardar desde una hoja: un candado en una ref (el estado deshabilita el botón recién en el próximo dibujo), y al terminar la página se
+ *  vuelve a pedir (el tope y las tarjetas se recalculan en el servidor). */
+function useGuardar(alCerrar: () => void) {
+  const router = useRouter();
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const enCurso = useRef(false);
+  const enviar = async (cuerpo: PedidoMiPerfil) => {
+    if (enCurso.current) return;
+    enCurso.current = true;
+    setEnviando(true);
+    setError(null);
+    const ok = await guardar(cuerpo);
+    if (!ok) { enCurso.current = false; setError(P.afinar.error); setEnviando(false); return; }
+    router.refresh();
+    alCerrar();
+  };
+  return { enviando, error, enviar };
+}
+
+/** El campo de monto de la conversación (conversacion.tsx › MONTO_GUIADO): teclado numérico, con o sin punto de miles y «$». */
+function CampoMonto({ id, etiqueta, valor, setValor, prefijo, miles: conMiles, ejemplo, invalido, autoFoco, enviar }: {
+  id: string; etiqueta: string; valor: string; setValor: (v: string) => void; prefijo: "$" | null; miles: boolean; ejemplo: string; invalido: boolean; autoFoco?: boolean; enviar?: { listo: boolean; texto: string };
+}) {
+  const campo = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const el = campo.current;
+    if (el && caret.current != null && document.activeElement === el) el.setSelectionRange(caret.current, caret.current);
+    caret.current = null;
+  }, [valor]);
+  useEffect(() => { if (autoFoco) campo.current?.focus(); }, [autoFoco]);
+  return (
+    <div className="as-compositor">
+      <label className="mp-oculto" htmlFor={`mp-campo-${id}`}>{etiqueta}</label>
+      <div className="as-campo-monto" data-modo="num">
+        {prefijo && <span className="as-prefijo">{prefijo}</span>}
+        <input ref={campo} id={`mp-campo-${id}`} value={valor} maxLength={conMiles ? 11 : 3} inputMode="numeric" enterKeyHint={enviar ? "send" : "done"} autoComplete="off" placeholder={ejemplo}
+          onChange={(ev) => {
+            if (!conMiles) { setValor(ev.target.value.replace(/\D/g, "")); return; }
+            const f = formatearMiles(ev.target.value, ev.target.selectionStart ?? ev.target.value.length); caret.current = f.caret; setValor(f.valor);
+          }}
+          aria-invalid={invalido || undefined} data-mi-perfil={`campo-${id}`} />
+      </div>
+      {enviar && <button type="submit" className="as-enviar" data-negro="1" disabled={!enviar.listo} aria-label={enviar.texto} data-mi-perfil={`guardar-${id}`}>↑</button>}
+    </div>
+  );
+}
+
+const enRango = (n: number | null, r: { min: number; max: number }): n is number => n != null && n >= r.min && n <= r.max;
+
+/** LA HOJA DE UN MONTO (deudas o edad): la pregunta de la conversación, su campo y «↑» para guardar. Las deudas llevan la CMF. */
+function HojaMontoAfinar({ que, actual, alCerrar }: { que: "deudas" | "edad"; actual: number | null; alCerrar: () => void }) {
+  const t = P.afinar[que];
+  const conMiles = que === "deudas";
+  const [valor, setValor] = useState(actual != null ? (conMiles ? miles(actual) : String(actual)) : "");
+  const { enviando, error, enviar } = useGuardar(alCerrar);
+  const n = numeroDelCampo(valor);
+  const ok = enRango(n, RANGOS_AFINAR[que]);
+  const fuera = valor !== "" && !ok;
+  const listo = ok && !enviando;
+  return (
+    <Hoja titulo={t.t} alCerrar={alCerrar} id={que}>
+      <p className="mp-hoja-c">{t.pregunta}</p>
+      <form onSubmit={(ev) => { ev.preventDefault(); if (listo) void enviar(que === "deudas" ? { deudas: n } : { edad: n }); }}>
+        <CampoMonto id={que} etiqueta={t.campo} valor={valor} setValor={setValor} prefijo={conMiles ? "$" : null} miles={conMiles} ejemplo={t.ejemplo} invalido={fuera} autoFoco enviar={{ listo, texto: P.afinar.guardar }} />
+      </form>
+      {fuera && <p className="mp-error" role="alert" data-mi-perfil={`${que}-rango`}>{t.rango}</p>}
+      {que === "deudas" && <a className="mp-enlace-azul" href={URL_CMF_DEUDAS} target="_blank" rel="noopener noreferrer" data-mi-perfil="cmf">{P.afinar.deudas.cmf}</a>}
+      {error && <p className="mp-error" role="alert">{error}</p>}
+    </Hoja>
+  );
+}
+
+/** LA HOJA DE COMPLEMENTAR RENTA: «Compro solo» o «Complemento renta» (las opciones de la conversación); con complemento, lo que recibe la
+ *  otra persona (el campo de monto del chat) y cómo lo recibe (Con contrato · Con boletas · Las dos). Un solo botón negro: «Guardar». */
+function HojaRenta2({ actual, alCerrar }: { actual: Afinar["renta2"]["valor"]; alCerrar: () => void }) {
+  const t = P.afinar.renta2;
+  const [compra, setCompra] = useState<"solo" | "dos" | null>(actual === "solo" ? "solo" : actual ? "dos" : null);
+  const [valor, setValor] = useState(actual && actual !== "solo" ? miles(actual.rentaCLP) : "");
+  const [tipo, setTipo] = useState<TipoRenta | null>(actual && actual !== "solo" ? actual.tipo : null);
+  const { enviando, error, enviar } = useGuardar(alCerrar);
+  const n = numeroDelCampo(valor);
+  const ok = enRango(n, RANGOS_AFINAR.renta2);
+  const fuera = compra === "dos" && valor !== "" && !ok;
+  const listo = !enviando && (compra === "solo" || (compra === "dos" && ok && !!tipo));
+  const mandar = () => { if (!listo) return; void enviar(compra === "solo" ? { compraSolo: true } : { renta2: n!, tipoRenta2: tipo! }); };
+  return (
+    <Hoja titulo={t.t} alCerrar={alCerrar} id="renta2"
+      pie={<button type="button" className="mp-principal" disabled={!listo} onClick={mandar} data-mi-perfil="guardar-renta2">{P.afinar.guardar}</button>}>
+      <fieldset className="mp-opciones">
+        <legend className="mp-hoja-c">{t.pregunta}</legend>
+        {(["solo", "dos"] as const).map((k) => (
+          <label key={k} className="mp-opcion" data-on={compra === k ? "1" : undefined}>
+            <input type="radio" name="mp-compra" value={k} checked={compra === k} onChange={() => setCompra(k)} data-mi-perfil={`compra-${k}`} />
+            <span>{k === "solo" ? t.solo : t.dos}</span>
+          </label>
+        ))}
+      </fieldset>
+      {compra === "dos" && (
+        <>
+          <form onSubmit={(ev) => { ev.preventDefault(); mandar(); }}>
+            <p className="mp-hoja-c">{t.monto}</p>
+            <CampoMonto id="renta2" etiqueta={t.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={t.ejemplo} invalido={fuera} />
+          </form>
+          {fuera && <p className="mp-error" role="alert" data-mi-perfil="renta2-rango">{t.rango}</p>}
+          <fieldset className="mp-opciones">
+            <legend className="mp-hoja-c">{t.tipo}</legend>
+            {OPCIONES_RENTA.map((o) => (
+              <label key={o.id} className="mp-opcion" data-on={tipo === o.id ? "1" : undefined}>
+                <input type="radio" name="mp-renta2" value={o.id} checked={tipo === o.id} onChange={() => setTipo(o.id)} data-mi-perfil={`renta2-${o.id}`} />
+                <span>{o.texto}</span>
+              </label>
+            ))}
+          </fieldset>
+        </>
+      )}
+      {error && <p className="mp-error" role="alert">{error}</p>}
+    </Hoja>
+  );
+}
+
+/** Una tarjeta de Afinar (lámina 16b): el título (con lo guardado, si lo hay), la línea chica y «›». */
+function TarjetaAfinar({ id, titulo, linea, alAbrir }: { id: string; titulo: string; linea: string; alAbrir: () => void }) {
+  return (
+    <button type="button" className="mp-afinar" onClick={alAbrir} data-mi-perfil={`afinar-${id}`}>
+      <span className="mp-afinar-d"><b>{titulo}</b><span data-mi-perfil={`afinar-${id}-linea`}>{linea}</span></span>
+      <i aria-hidden="true">›</i>
+    </button>
+  );
+}
+
 /** «Ñuñoa · Av. Grecia», como en Mis deptos; si el lugar es la misma comuna («Metro San Miguel» en San Miguel), solo la comuna. */
 function tituloDepto(d: { comuna: string; lugar: string | null }): string {
   const lugar = d.lugar?.replace(/^Metro\s+/i, "").trim();
@@ -164,7 +303,9 @@ function Fila({ k, v, id }: { k: string; v: string; id: string }) {
 }
 
 export function VistaMiPerfil({ m }: { m: MiPerfil }) {
-  const [hoja, setHoja] = useState<"aporte" | "datos" | null>(null);
+  const [hoja, setHoja] = useState<"aporte" | "datos" | "deudas" | "renta2" | "edad" | null>(null);
+  const a = m.afinar;
+  const efecto = (e: Afinar["deudas"]["efecto"]) => (e ? P.afinar.efecto(e) : null);
   const tipos = useCalle(m.tres.map((d) => d.id));
   const t = m.tope;
   // El título de la razón dice lo mismo que su ícono: con una preaprobación por más de lo que cubre el ahorro, no puede decir «cubre».
@@ -192,6 +333,11 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
             <>
               <span className="mp-tope-k">{P.alcanza}</span>
               <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>
+            </>
+          ) : m.estado === "sin_credito" ? (
+            <>
+              <b className="mp-tope-frase" data-mi-perfil="tope-sin-credito">{P.sinCredito.t}</b>
+              <span className="mp-tope-k">{P.sinCredito.c}</span>
             </>
           ) : m.estado === "sin_pie" ? (
             <>
@@ -300,12 +446,28 @@ export function VistaMiPerfil({ m }: { m: MiPerfil }) {
             </div>
           </>
         )}
-        {/* «Afinar mi perfil (opcional)» de la lámina 16b va aquí, en un paso aparte (decisión 8). */}
+        {/* ── AFINAR MI PERFIL (paso 5, lámina 16b) ── */}
+        <h2 className="mp-k">{P.afinar.k}</h2>
+        <div className="mp-afinar-lista" data-mi-perfil="afinar">
+          <TarjetaAfinar id="deudas" alAbrir={() => setHoja("deudas")}
+            titulo={a.deudas.valor != null ? P.afinar.deudas.tV(a.deudas.valor) : P.afinar.deudas.t}
+            linea={(a.deudas.valor != null && efecto(a.deudas.efecto)) || P.afinar.deudas.antes} />
+          <TarjetaAfinar id="renta2" alAbrir={() => setHoja("renta2")}
+            titulo={a.renta2.valor != null ? P.afinar.renta2.tV(a.renta2.valor) : P.afinar.renta2.t}
+            linea={(a.renta2.valor != null && efecto(a.renta2.efecto)) || P.afinar.renta2.antes} />
+          <TarjetaAfinar id="edad" alAbrir={() => setHoja("edad")}
+            titulo={a.edad.valor != null ? P.afinar.edad.tV(a.edad.valor) : P.afinar.edad.t}
+            linea={(a.edad.valor != null && efecto(a.edad.efecto)) || (a.edad.supuesta != null ? P.afinar.edad.supuesta(a.edad.supuesta) : P.afinar.edad.antes)} />
+        </div>
+        <p className="mp-nota" data-mi-perfil="afinar-nota">{P.afinar.nota}</p>
       </main>
       {/* Fijo abajo, solo el círculo de Franco, como en Mis deptos (decisión 10). */}
       <a className="mp-franco" href={URL_ABRIR_CHAT} aria-label={P.abrirChat} data-mi-perfil="franco"><MarcaF tamano={28} /></a>
       {hoja === "aporte" && <HojaAporte actual={m.aporte} alCerrar={() => setHoja(null)} />}
       {hoja === "datos" && <HojaDatos actual={m.tipoRenta} alCerrar={() => setHoja(null)} />}
+      {hoja === "deudas" && <HojaMontoAfinar que="deudas" actual={a.deudas.valor} alCerrar={() => setHoja(null)} />}
+      {hoja === "edad" && <HojaMontoAfinar que="edad" actual={a.edad.valor} alCerrar={() => setHoja(null)} />}
+      {hoja === "renta2" && <HojaRenta2 actual={a.renta2.valor} alCerrar={() => setHoja(null)} />}
     </div>
   );
 }

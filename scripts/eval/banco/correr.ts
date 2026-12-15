@@ -58,7 +58,10 @@ import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
 import { CASOS_MI_PERFIL, SIT_MI_PERFIL } from "./situaciones/mi-perfil";
 import { cuentasDelTope, dentroDelTope, mejoras as mejorasPerfil, noConvieneHoy, pedidoMiPerfil, topeDeConversacion, tresQueCalzan } from "../../../src/lib/asesoria/mi-perfil-cuentas";
 import { PERFIL_PAGINA, pesosMiles } from "../../../src/lib/asesoria/mi-perfil-pagina";
-import { perfilParaAprobada, perfilTopeSembrado } from "../../../src/lib/franco-conversa/base/perfil-guardado";
+import { filaDeConversacion, perfilDeConversacion, perfilParaAprobada, perfilTopeSembrado, resembrarAfinado, type DatoAfinar, type PerfilConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
+import { afinarDe, type Afinar } from "../../../src/lib/asesoria/mi-perfil-cuentas";
+import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
+import { perfilTope as perfilTopeDeEstado } from "../../../src/lib/franco-conversa/base/decidir";
 import { topeConAprobada } from "../../../src/lib/invierte-v2/puente-perfil";
 import { COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, etiquetaPrecio, filasAComparar, veredictoVisible } from "../../../src/lib/mis-deptos/comparar-mis";
 import { cifraAlMes as cifraAlMesMapa, quienGana as quienGanaMapa } from "../../../src/lib/explorar/comparar-mapa";
@@ -472,6 +475,8 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
       if (mp && mp.k === "pie" && mp.deptos !== dentroDelTope(ctx.universo, otro!, r.c.plazo, m) - r.dentro) falta("los deptos que suma el pie no son la diferencia de los que caben");
       if (!me.some((x) => x.k === "preaprobacion")) falta("sin preaprobación no se ofrece «Una preaprobación»");
     }
+  } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11"].includes(id)) {
+    afinarBanco(id, ctx, m, lineas, falta, sobra);
   } else if (id === "MP-06") {
     for (const [x, okEsperado] of [[0, true], [300_000, true], [110_000, true], [300_001, false], [-1, false], [1.5, false]] as const) {
       const ok = pedidoMiPerfil({ aporte: x }) != null;
@@ -484,6 +489,125 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
   const texto = lineas.join("\n");
   if (/\bpide\b|cap rate/i.test(texto.replace(/pide poner más/, ""))) f.push({ cat: "sobra", detalle: "la página dice «pide» o «cap rate»" });
   return { caso, situacion: SIT_MI_PERFIL, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, texto), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
+}
+
+// ── AFINAR (paso 5) ─────────────────────────────────────────────────────────
+/** Las tres tarjetas como las dibuja la vista (título y línea), con los textos de la página. */
+function tarjetasAfinar(a: Afinar): string[] {
+  const A = PERFIL_PAGINA.afinar;
+  const ef = (e: Afinar["deudas"]["efecto"]) => (e ? A.efecto(e) : null);
+  return [
+    A.k,
+    `${a.deudas.valor != null ? A.deudas.tV(a.deudas.valor) : A.deudas.t} · ${(a.deudas.valor != null && ef(a.deudas.efecto)) || A.deudas.antes}`,
+    `${a.renta2.valor != null ? A.renta2.tV(a.renta2.valor) : A.renta2.t} · ${(a.renta2.valor != null && ef(a.renta2.efecto)) || A.renta2.antes}`,
+    `${a.edad.valor != null ? A.edad.tV(a.edad.valor) : A.edad.t} · ${(a.edad.valor != null && ef(a.edad.efecto)) || (a.edad.supuesta != null ? A.edad.supuesta(a.edad.supuesta) : A.edad.antes)}`,
+    A.nota,
+  ];
+}
+/** El guion de Franco, respondido como en la pantalla (tocando opciones o con el campo del monto), hasta «¿Dónde buscamos?». */
+function guionCon(ctx: Ctx, r: Partial<Record<string, Evento>>): EstadoConversacion {
+  const R: Record<string, Evento> = {
+    experiencia: { tipo: "toca", id: "g:experiencia:primera" }, tipoRenta: { tipo: "toca", id: "g:tipoRenta:contrato" }, renta: { tipo: "dice", texto: "3.000.000", guiado: true },
+    compra: { tipo: "toca", id: "g:compra:solo" }, edad: { tipo: "dice", texto: "37", guiado: true }, pie: { tipo: "dice", texto: "UF 2.000", guiado: true },
+    financiamiento: { tipo: "toca", id: "g:financiamiento:80" }, deudas: { tipo: "dice", texto: "0", guiado: true }, preaprobado: { tipo: "toca", id: "g:preaprobado:no" }, ...r,
+  } as Record<string, Evento>;
+  let s = turno(estadoInicial({ cuenta: true }), { tipo: "empezar" }, ctx);
+  for (let i = 0; i < 20; i++) {
+    const pa = s.estado.preguntaAbierta;
+    if (!pa || pa.tipo !== "dato" || !R[pa.clave]) break;
+    s = turno(s.estado, R[pa.clave], ctx);
+  }
+  return s.estado;
+}
+/** Lo que guarda la ruta: la fila de antes, lo nuevo y, desde la página, la hora de lo afinado. */
+const guardarFila = (previo: Record<string, unknown> | null, p: PerfilConversacion, m: { tasaPct: number; uf: number }, afinado?: DatoAfinar[], ahora?: Date) =>
+  filaDeConversacion("banco", p, previo, m, { esPrueba: true, afinado, ahora }).fila;
+/** El tope que Franco dice al preguntarle (su tarjeta, o la cifra del estado si no la vuelve a mostrar). */
+function topeDeFranco(e: EstadoConversacion, ctx: Ctx): { uf: number | null; burbujas: string[] } {
+  const s = turno(e, { tipo: "dice", texto: "¿hasta cuánto me alcanza?" }, ctx);
+  const t = (s.r.acciones.find((a) => a.tipo === "tarjeta_tope") as { uf?: number } | undefined)?.uf ?? null;
+  return { uf: t ?? s.estado.tope?.uf ?? null, burbujas: s.burbujas };
+}
+function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, lineas: string[], falta: (d: string) => void, sobra: (d: string) => void): void {
+  const topeDe = (p: Parameters<typeof topeDeConversacion>[0]) => topeDeConversacion(p, m);
+  const pagina = (f: Record<string, unknown>) => { const pt = perfilTopeSembrado(f); const a = afinarDe(f, pt, topeDe); lineas.push(...tarjetasAfinar(a)); return { a, tope: topeDe(pt), pt }; };
+  const base: Record<string, unknown> = { renta_liquida_clp: 3_000_000, tipo_renta: "contrato", pie_uf: 720, objetivo: "ambas", tope_supuestos: { pendientes: ["objetivo", "aporte"] } };
+  const A = PERFIL_PAGINA.afinar;
+  if (id === "MP-07") {
+    const { a } = pagina(base);
+    if (a.deudas.efecto || a.renta2.efecto || a.edad.efecto) sobra("sin afinar una tarjeta ya dice un efecto");
+    const t = lineas.join("\n");
+    if (!t.includes(A.deudas.antes) || !t.includes(A.renta2.antes) || !t.includes(A.edad.antes)) falta("sin afinar las tarjetas no dicen qué dato es y para qué sirve");
+    if (/baja|sube|no cambia/.test([A.deudas.antes, A.renta2.antes, A.edad.antes].join(" "))) sobra("la línea de antes de responder promete un efecto");
+    return;
+  }
+  if (id === "MP-08") {
+    const e = estadoInicial({ cuenta: true });
+    sembrarDesdeFila(e, base);
+    const f2 = guardarFila(base, { comunas: [], donde: null, deudasCLP: 250_000 }, m, ["deudas"]);
+    const { a, tope } = pagina(f2);
+    if (a.deudas.efecto?.k !== "igual" || !lineas.some((l) => l.includes(`${A.deudas.tV(250_000)} · Tu tope no cambia`))) falta(`con el pie que limita, las deudas no dicen «Tu tope no cambia» (${JSON.stringify(a.deudas)})`);
+    if (resembrarAfinado(e, f2)) e.tope = calcularTope(perfilTopeDeEstado(e), ctx);
+    const fr = topeDeFranco(e, ctx);
+    if (fr.uf !== tope) falta(`la página dice UF ${tope} y Franco UF ${fr.uf}`);
+    return;
+  }
+  if (id === "MP-09") {
+    const f1 = { ...base, pie_uf: 2000, otras_cuotas_clp: 0, tope_supuestos: { chips: { montos: { edad: 37 } } } };
+    const e = estadoInicial({ cuenta: true });
+    sembrarDesdeFila(e, f1);
+    const antes = topeDeFranco(e, ctx);
+    // La página afina las deudas un rato después de que la conversación sembró la fila.
+    const f2 = guardarFila(f1, { comunas: [], donde: null, deudasCLP: 500_000 }, m, ["deudas"], new Date(Date.now() + 60_000));
+    const { a, tope } = pagina(f2);
+    if (a.deudas.efecto?.k !== "baja" || !lineas.some((l) => l.includes(`Tu tope baja a UF ${tope?.toLocaleString("es-CL")}`))) falta(`las deudas que bajan el tope no dicen «Tu tope baja a UF X» (${JSON.stringify(a.deudas)})`);
+    if (antes.uf === tope) falta("el caso no ejercita un cambio de tope (Franco ya decía la cifra nueva)");
+    // El turno siguiente de Franco, como la ruta: vuelve a sembrar lo afinado y recalcula el tope.
+    const e2 = antes.burbujas.length ? turno(e, { tipo: "dice", texto: "ok" }, ctx).estado : e;
+    if (!resembrarAfinado(e2, f2)) falta("Franco no vuelve a sembrar lo que se afinó en la página");
+    else e2.tope = calcularTope(perfilTopeDeEstado(e2), ctx);
+    const fr = topeDeFranco(e2, ctx);
+    lineas.push(`Franco: ${fr.burbujas.join(" ")}`);
+    if (fr.uf !== tope) falta(`después de afinar, la página dice UF ${tope} y Franco UF ${fr.uf}`);
+    // Y su próximo guardado no vuelve a poner las deudas de antes.
+    const p = perfilDeConversacion(e2);
+    const f3 = p ? guardarFila(f2, p, m) : f2;
+    if (perfilTopeSembrado(f3).deudasCLP !== 500_000) falta(`el guardado de la conversación pisó las deudas afinadas (${perfilTopeSembrado(f3).deudasCLP})`);
+    if (resembrarAfinado(e2, f3)) sobra("Franco vuelve a sembrar lo mismo en cada turno (el sello no avanzó)");
+    return;
+  }
+  if (id === "MP-10") {
+    const e = guionCon(ctx, { compra: { tipo: "toca", id: "g:compra:dos" }, renta2: { tipo: "dice", texto: "1.000.000", guiado: true }, tipoRenta2: { tipo: "toca", id: "g:tipoRenta2:contrato" } });
+    const p = perfilDeConversacion(e);
+    if (!p) { falta("la conversación no tiene un perfil que guardar"); return; }
+    const f1 = guardarFila(null, p, m);
+    const { a, tope } = pagina(f1);
+    if (!lineas.some((l) => l.startsWith("Complementar renta · $1.000.000 con contrato · Tu tope sube a UF"))) falta(`la página no dice la renta que complementa ni que el tope sube (${JSON.stringify(a.renta2)})`);
+    if (tope !== e.tope?.uf) falta(`la página dice UF ${tope} y Franco UF ${e.tope?.uf}`);
+    // «Compro solo» en la página: borra la segunda renta, y Franco lo sabe en su turno siguiente.
+    sembrarDesdeFila(e, f1);
+    const f2 = guardarFila(f1, { comunas: [], donde: null, compraSolo: true }, m, ["renta2"], new Date(Date.now() + 60_000));
+    const r2 = pagina(f2);
+    if (r2.a.renta2.valor !== "solo" || r2.pt.renta2CLP != null) falta("«Compro solo» no borra la segunda renta en la página");
+    if (!resembrarAfinado(e, f2)) falta("Franco no vuelve a sembrar «Compro solo»");
+    e.tope = calcularTope(perfilTopeDeEstado(e), ctx);
+    if (e.perfil.compra?.valor !== "solo" || e.perfil.renta2 || e.tope?.uf !== r2.tope) falta(`Franco no sabe que compra solo (compra ${e.perfil.compra?.valor}, tope UF ${e.tope?.uf} contra UF ${r2.tope})`);
+    const p2 = perfilDeConversacion(e);
+    if (p2 && perfilTopeSembrado(guardarFila(f2, p2, m)).renta2CLP != null) falta("el guardado de la conversación devuelve la segunda renta");
+    return;
+  }
+  if (id === "MP-11") {
+    const e = guionCon(ctx, { edad: { tipo: "dice", texto: "54", guiado: true } });
+    const p = perfilDeConversacion(e);
+    if (!p) { falta("la conversación no tiene un perfil que guardar"); return; }
+    const f1 = guardarFila(null, p, m);
+    const { a, tope, pt } = pagina(f1);
+    if (a.edad.valor !== 54 || !lineas.some((l) => l.startsWith(`${A.edad.tV(54)} · Tu tope baja a UF ${tope?.toLocaleString("es-CL")}`))) falta(`la página no dice la edad o que el tope baja (${JSON.stringify(a.edad)})`);
+    const c = tope != null ? cuentasDelTope(pt, tope, m) : null;
+    lineas.push(c ? `${PERFIL_PAGINA.credito} ${PERFIL_PAGINA.creditoV(c.plazoAnios, m.tasaPct)}` : "(sin tope)");
+    if (c?.plazoAnios !== 20) falta(`con 54 años el crédito no queda a 20 años (${c?.plazoAnios})`);
+    if (tope !== e.tope?.uf) falta(`la página dice UF ${tope} y Franco UF ${e.tope?.uf}`);
+  }
 }
 
 const mdId = (n: number) => `bbbbbbbb-0000-4000-8000-${String(n).padStart(12, "0")}`;

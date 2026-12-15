@@ -7,6 +7,10 @@
 import type { TipoRenta } from "@/lib/tope/regla";
 import { miles, pesos, uf } from "./copy";
 
+/** Los rangos de Afinar (paso 5): los mismos del campo de monto de la conversación (recorrido.ts › RANGOS_MONTO; la segunda renta usa el
+ *  de la renta). Acá y no en las cuentas, porque la vista los usa y va al navegador. Lo fija el tier MI-PERFIL. */
+export const RANGOS_AFINAR = { deudas: { min: 0, max: 20_000_000 }, renta2: { min: 200_000, max: 100_000_000 }, edad: { min: 18, max: 85 } } as const;
+
 /** Lo que pone o le deja al mes, a miles como en el mapa. */
 export const aMilesFlujo = (n: number): number => Math.round(n / 1000) * 1000 || 0;
 /** Un monto en pesos que calcula Franco, a miles (corrección de Fabrizio del 17-dic-2026: «$483.000», no «$482.916»). Lo que la persona
@@ -68,6 +72,8 @@ export const PERFIL_PAGINA = {
   },
   // Lo que las láminas no dibujan (propuesta, va en el reporte).
   sinTope: { t: "Todavía no sé hasta cuánto te alcanza", c: "Cuéntale a Franco lo que recibes al mes y cuánto tienes para el pie." },
+  // El tope en cero por las deudas (revisión con sesión del 18-dic-2026): no es que falten datos.
+  sinCredito: { t: "Con tus deudas de hoy, el banco no te presta", c: "Lo que pagas al mes en deudas no deja espacio para un dividendo. Revísalo en «Tus deudas y cuotas»." },
   sinPie: { t: "Con tu pie de hoy todavía no alcanza para un usado.", c: "Si juntas pie, cuéntaselo a Franco y lo recalculo." },
   contarle: "Contarle a Franco",
   // ── Lámina 16a ──
@@ -123,6 +129,50 @@ export const PERFIL_PAGINA = {
     resto: "Lo que recibes, tu pie, tu edad y tus deudas se los cuentas a Franco.",
     conFranco: "Cambiarlos con Franco",
     guardar: "Guardar",
+  },
+  // ── Afinar mi perfil (paso 5, lámina 16b, 18-dic-2026) ──
+  // La línea chica no promete (decisión de Fabrizio): antes de responder, qué dato es y para qué sirve; después, el efecto real.
+  // Las preguntas, las opciones y los ejemplos son los de la conversación (plantillas.ts › GUION_TEXTO, decidir.ts › OPC_GUION y
+  // conversacion.tsx › MONTO_GUIADO); el tier MI-PERFIL los compara. «Complementar renta», nunca «codeudor»; sin «pide».
+  afinar: {
+    k: "Afinar mi perfil (opcional)",
+    nota: "Los documentos solo hacen falta cuando inviertes con Franco y toca ir al banco.",
+    efecto: (e: { k: "baja" | "sube" | "igual" | "cero"; topeUF: number }) => (e.k === "cero" ? "Con esto, hoy el banco no te presta" : e.k === "baja" ? `Tu tope baja a ${uf(e.topeUF)}` : e.k === "sube" ? `Tu tope sube a ${uf(e.topeUF)}` : "Tu tope no cambia"),
+    guardar: "Guardar",
+    error: "No se pudo guardar. Prueba de nuevo.",
+    deudas: {
+      t: "Tus deudas y cuotas",
+      tV: (n: number) => (n === 0 ? "Tus deudas y cuotas · No tienes" : `Tus deudas y cuotas · ${pesos(n)} al mes`),
+      antes: "Lo que pagas al mes en créditos y cuotas. Sirve para calcular tu tope.",
+      pregunta: "¿Cuánto pagas al mes en otras deudas? Si no tienes, escribe 0.",
+      campo: "Lo que pagas al mes en otras deudas",
+      ejemplo: "Ejemplo: 150.000",
+      rango: "Escríbelo en pesos al mes, por ejemplo 150.000, o 0 si no tienes.",
+      cmf: "Revisa tus deudas en la CMF",
+    },
+    renta2: {
+      t: "Complementar renta",
+      tV: (v: { rentaCLP: number; tipo: TipoRenta | null } | "solo") => (v === "solo" ? "Complementar renta · Compras solo" : `Complementar renta · ${pesos(v.rentaCLP)}${v.tipo ? ` ${TEXTO_RENTA[v.tipo].toLowerCase()}` : ""}`),
+      antes: "La renta de quien compra contigo, si compras con alguien. Sirve para calcular tu tope.",
+      pregunta: "¿Compras solo o complementas renta con alguien?",
+      solo: "Compro solo",
+      dos: "Complemento renta",
+      monto: "¿Cuánto recibe al mes, líquido, la persona que complementa renta?",
+      campo: "Lo que recibe al mes la persona que complementa renta",
+      ejemplo: "Ejemplo: 1.200.000",
+      rango: "Escríbelo en pesos al mes, por ejemplo 2.500.000.",
+      tipo: "¿Y cómo recibe sus ingresos?",
+    },
+    edad: {
+      t: "Tu edad",
+      tV: (n: number) => `Tu edad · ${n} años`,
+      antes: "Tu edad exacta. Sirve para calcular a cuántos años te prestan.",
+      supuesta: (n: number) => `Supuse ${n} años por tu rango. Sirve para calcular a cuántos años te prestan.`,
+      pregunta: "¿Qué edad tienes? Mientras más joven, a más años presta el banco.",
+      campo: "Tu edad en años",
+      ejemplo: "Ejemplo: 35",
+      rango: "Escribe tu edad en años, por ejemplo 35.",
+    },
   },
   cerrar: "Cerrar",
   abrirChat: "Hablar con Franco",

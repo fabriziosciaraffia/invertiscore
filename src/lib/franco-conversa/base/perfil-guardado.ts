@@ -27,7 +27,28 @@ export interface PerfilConversacion extends PerfilTope {
   experiencia?: "primera" | "uno" | "varios";
   comunas: string[];
   donde: DondeConversacion | null;
+  /** «Compro solo» (paso 5, Afinar, 18-dic-2026): borra la renta de quien complementaba y queda dicho en `tope_supuestos.compra`. Antes no
+   *  se guardaba, y como el guardado suma y no reemplaza, una segunda renta vieja sobrevivía a «Compro solo». */
+  compraSolo?: true;
 }
+
+/** LO AFINADO EN MI PERFIL (paso 5, 18-dic-2026): cada dato que la persona cambia en la página lleva su hora en
+ *  `tope_supuestos.afinado`. La conversación, que sembró la fila una sola vez, mira esas horas en cada turno con sesión y vuelve a sembrar
+ *  lo afinado después de lo último que vio (`resembrarAfinado`): así lo que se afina en la página lo sabe Franco, y el próximo guardado
+ *  de la conversación no lo pisa con lo de antes. */
+export const DATOS_AFINAR = ["deudas", "renta2", "edad"] as const;
+export type DatoAfinar = (typeof DATOS_AFINAR)[number];
+const ISO = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/;
+export function afinadoDeFila(f: Record<string, unknown> | null): Partial<Record<DatoAfinar, string>> {
+  const a = ((f?.tope_supuestos ?? {}) as { afinado?: unknown }).afinado;
+  if (!a || typeof a !== "object") return {};
+  const out: Partial<Record<DatoAfinar, string>> = {};
+  for (const k of DATOS_AFINAR) { const v = (a as Record<string, unknown>)[k]; if (typeof v === "string" && ISO.test(v)) out[k] = v; }
+  return out;
+}
+const ultimoAfinado = (a: Partial<Record<DatoAfinar, string>>): string => Object.values(a).reduce<string>((m, x) => (x && x > m ? x : m), "");
+/** ¿Dijo «Compro solo»? (en la fila). */
+const compraSoloDeFila = (f: Record<string, unknown> | null): boolean => ((f?.tope_supuestos ?? {}) as { compra?: unknown }).compra === "solo";
 
 const TIPOS: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
 const PREAPROBADOS: readonly PreaprobadoConversacion[] = ["tengo", "tramite", "no"];
@@ -41,6 +62,8 @@ const valor = (e: EstadoConversacion, k: keyof EstadoConversacion["perfil"]) => 
 export function sembrarDesdeFila(e: EstadoConversacion, f: Record<string, unknown> | null): void {
   e.perfilLeido = true;
   if (!f) return;
+  // Lo afinado hasta hoy ya viene en esta siembra: la conversación lo vuelve a sembrar solo si la página lo cambia después.
+  e.perfilSello = ultimoAfinado(afinadoDeFila(f));
   const t = perfilTopeDeFila(f);
   const poner = (k: keyof EstadoConversacion["perfil"], v: string | number | undefined) => { if (v == null || e.perfil[k]) return; e.perfil[k] = { valor: v, fuente: "accion", turno: e.turno }; };
   poner("experiencia", (EXPERIENCIAS as readonly unknown[]).includes(f.experiencia) ? (f.experiencia as string) : undefined);
@@ -50,6 +73,31 @@ export function sembrarDesdeFila(e: EstadoConversacion, f: Record<string, unknow
   poner("edad", t.edad);
   poner("deudas", t.deudasCLP);
   if (t.renta2CLP != null) { poner("compra", "dos"); poner("renta2", t.renta2CLP); poner("tipoRenta2", t.tipoRenta2); }
+  else if (compraSoloDeFila(f)) poner("compra", "solo");
+}
+
+/** LO QUE SE AFINÓ EN LA PÁGINA DESPUÉS DE LA SIEMBRA (paso 5): en cada turno con sesión, los datos con una hora de `afinado` posterior al
+ *  sello de la conversación se vuelven a sembrar PISANDO lo que la conversación tenía (en la página lo dijo después), y el sello avanza.
+ *  Devuelve si cambió algo (la ruta recalcula el tope). Muta `e`. */
+export function resembrarAfinado(e: EstadoConversacion, f: Record<string, unknown> | null): boolean {
+  if (!f || !e.perfilLeido) return false;
+  const a = afinadoDeFila(f);
+  const sello = e.perfilSello ?? "";
+  const nuevos = DATOS_AFINAR.filter((k) => (a[k] ?? "") > sello);
+  if (!nuevos.length) return false;
+  const t = perfilTopeDeFila(f);
+  const pisar = (k: keyof EstadoConversacion["perfil"], v: string | number | undefined) => {
+    if (v == null) delete e.perfil[k];
+    else e.perfil[k] = { valor: v, fuente: "accion", turno: e.turno };
+  };
+  for (const k of nuevos) {
+    if (k === "deudas") pisar("deudas", t.deudasCLP);
+    else if (k === "edad") pisar("edad", t.edad);
+    else if (t.renta2CLP != null) { pisar("compra", "dos"); pisar("renta2", t.renta2CLP); pisar("tipoRenta2", t.tipoRenta2); }
+    else { pisar("compra", compraSoloDeFila(f) ? "solo" : undefined); pisar("renta2", undefined); pisar("tipoRenta2", undefined); }
+  }
+  e.perfilSello = ultimoAfinado(a);
+  return true;
 }
 
 /** LO QUE LA CONVERSACIÓN SABE DE UNA FILA, SIN CONVERSAR (Mi perfil de inversión, 17-dic-2026, decisión de Fabrizio: «el tope se calcula
@@ -86,7 +134,8 @@ export function perfilDeConversacion(e: EstadoConversacion): PerfilConversacion 
     tipoRenta: TIPOS.includes(valor(e, "tipoRenta") as TipoRenta) ? (valor(e, "tipoRenta") as TipoRenta) : undefined,
     financiamiento: (FINANCIAMIENTOS as readonly number[]).includes(finN) ? (finN as Financiamiento) : undefined,
     renta2CLP: valor(e, "compra") === "dos" ? num(valor(e, "renta2"), 1, 1e9) : undefined,
-    tipoRenta2: TIPOS.includes(valor(e, "tipoRenta2") as TipoRenta) ? (valor(e, "tipoRenta2") as TipoRenta) : undefined,
+    tipoRenta2: valor(e, "compra") === "dos" && TIPOS.includes(valor(e, "tipoRenta2") as TipoRenta) ? (valor(e, "tipoRenta2") as TipoRenta) : undefined,
+    compraSolo: valor(e, "compra") === "solo" ? true : undefined,
     preaprobadoUF: num(valor(e, "preaprobadoUF"), 1, 1e5),
     // Lo que dejó en su perfil desde una simulación del depto («Sí, cámbialo»): el plazo y la tasa preaprobada.
     plazoAnios: num(valor(e, "plazo"), 5, 30), tasaPreaprobadaPct: num(valor(e, "tasaPre"), 1, 15),
@@ -117,6 +166,7 @@ export function validarPerfilConversacion(x: unknown): PerfilConversacion | null
     preaprobado: PREAPROBADOS.includes(o.preaprobado as PreaprobadoConversacion) ? (o.preaprobado as PreaprobadoConversacion) : undefined,
     experiencia: (EXPERIENCIAS as readonly unknown[]).includes(o.experiencia) ? (o.experiencia as PerfilConversacion["experiencia"]) : undefined,
     comunas, donde: o.donde === "comuna" || o.donde === "metro" || o.donde === "convenga" ? o.donde : null,
+    compraSolo: o.compraSolo === true ? true : undefined,
   };
   return p.pieUF != null || p.rentaCLP != null || p.preaprobadoUF != null || p.plazoAnios != null || p.tasaPreaprobadaPct != null ? limpio(p) : null;
 }
@@ -136,7 +186,9 @@ export function perfilTopeDeFila(f: Record<string, unknown> | null): PerfilTope 
     edad: num(chips.montos?.edad, 18, 99) ?? (typeof f.rango_edad === "string" ? EDAD_DE_RANGO[f.rango_edad] : undefined),
     deudasCLP: num(f.otras_cuotas_clp, 0, 1e9), tipoRenta: TIPOS.includes(f.tipo_renta as TipoRenta) ? (f.tipo_renta as TipoRenta) : undefined,
     financiamiento: (FINANCIAMIENTOS as readonly number[]).includes(fin) ? (fin as Financiamiento) : undefined,
-    renta2CLP: num(sup.renta2CLP, 1, 1e9), tipoRenta2: TIPOS.includes(sup.tipoRenta2 as TipoRenta) ? (sup.tipoRenta2 as TipoRenta) : undefined,
+    // «Compro solo» (paso 5) manda sobre una segunda renta que haya quedado de antes.
+    renta2CLP: sup.compra === "solo" ? undefined : num(sup.renta2CLP, 1, 1e9),
+    tipoRenta2: sup.compra !== "solo" && TIPOS.includes(sup.tipoRenta2 as TipoRenta) ? (sup.tipoRenta2 as TipoRenta) : undefined,
     preaprobadoUF: f.monto_preaprobado_uf == null ? undefined : num(Number(f.monto_preaprobado_uf), 1, 1e5),
     plazoAnios: num(sup.plazoElegido, 5, 30),
   });
@@ -146,11 +198,14 @@ export function perfilTopeDeFila(f: Record<string, unknown> | null): PerfilTope 
 export const PENDIENTES_CONVERSACION = ["objetivo", "aporte"] as const;
 
 /** La fila de inv_perfiles. `previo`: la fila de antes (o null). `aprobadaUF`: el tope con una aprobada vigente (puente-perfil.ts). */
-export function filaDeConversacion(userId: string, p: PerfilConversacion, previo: Record<string, unknown> | null, cfg: { tasaPct: number; uf: number }, o: { esPrueba: boolean; aprobadaTopeUF?: number | null; preaprobadoDocs?: PreaprobadoConversacion | null }): { fila: Record<string, unknown>; tope: Tope | null } {
+export function filaDeConversacion(userId: string, p: PerfilConversacion, previo: Record<string, unknown> | null, cfg: { tasaPct: number; uf: number }, o: { esPrueba: boolean; aprobadaTopeUF?: number | null; preaprobadoDocs?: PreaprobadoConversacion | null; afinado?: readonly DatoAfinar[]; ahora?: Date }): { fila: Record<string, unknown>; tope: Tope | null } {
   const antes = perfilTopeDeFila(previo);
-  const { comunas, donde, preaprobado, experiencia, tasaPreaprobadaPct, ...dePerfil } = p;
-  // Lo dicho manda; lo que no se dijo, lo de antes.
+  const { comunas, donde, preaprobado, experiencia, tasaPreaprobadaPct, compraSolo, ...dePerfil } = p;
+  // Lo dicho manda; lo que no se dijo, lo de antes. «Compro solo» borra la segunda renta (paso 5).
   const junto: PerfilTope = { ...antes, ...limpio(dePerfil) };
+  if (compraSolo && dePerfil.renta2CLP == null) { delete junto.renta2CLP; delete junto.tipoRenta2; }
+  const compra = junto.renta2CLP != null ? "dos" : compraSolo ? "solo" : undefined;
+  const hora = (o.ahora ?? new Date()).toISOString();
   const tope = calcularTope(junto, cfg);
   const fin = junto.financiamiento ?? (SUPUESTOS.financiamiento as Financiamiento);
   const topePie = junto.pieUF != null ? topesDeCompra({ pieUF: junto.pieUF, creditoUF: null, camino: CAMINO_DE_HOY, piePct: piePctDe(fin) }).topePieUF : null;
@@ -191,8 +246,13 @@ export function filaDeConversacion(userId: string, p: PerfilConversacion, previo
       ...(tasaPreaprobadaPct != null ? { tasaPreaprobadaPct } : {}),
     }),
     es_prueba: o.esPrueba || previo?.es_prueba === true,
-    updated_at: new Date().toISOString(),
+    updated_at: hora,
   };
+  // La segunda renta y «Compro solo» (paso 5): supuestosDelChat suma a lo de antes, así que lo que ya no vale se saca a mano.
+  const ts = fila.tope_supuestos as Record<string, unknown>;
+  if (compra === "solo") { delete ts.renta2CLP; delete ts.tipoRenta2; }
+  if (compra) ts.compra = compra;
+  if (o.afinado?.length) ts.afinado = { ...afinadoDeFila(previo), ...Object.fromEntries(o.afinado.map((k) => [k, hora])) };
   return { fila, tope };
 }
 

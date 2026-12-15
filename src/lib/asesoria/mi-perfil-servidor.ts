@@ -19,20 +19,21 @@ import { lugaresDeAvisos } from "@/lib/explorar/lugar-servidor";
 import { cercaDelMetro } from "./lugar";
 import { perfilParaAprobada, perfilTopeSembrado } from "@/lib/franco-conversa/base/perfil-guardado";
 import {
-  cuentasDelTope, dentroDelTope, mejoras, noConvieneHoy, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
-  type CuentasTope, type Mejora, type NoConviene,
+  afinarDe, cuentasDelTope, dentroDelTope, mejoras, noConvieneHoy, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
+  type Afinar, type CuentasTope, type Mejora, type NoConviene,
 } from "./mi-perfil-cuentas";
 import { leerPreaprobacion } from "@/lib/invierte-v2/preaprobacion-servidor";
 import { hoyChile } from "@/lib/invierte-v2/preaprobacion";
 import { aprobadaVigente, preaprobadoSegunDocumentos, topeConAprobada } from "@/lib/invierte-v2/puente-perfil";
 import type { TipoRenta } from "@/lib/tope/regla";
 import type { TipoPerfil } from "./capacidad";
+import type { PerfilTope } from "@/lib/franco-conversa/base/tope";
 
 export interface DeptoCalza { id: string; comuna: string; lugar: string | null; dormitorios: number; banos: number | null; m2: number | null; precioUF: number; flujo: number | null }
 
 export interface MiPerfil {
   /** sin_tope: la fila no tiene con qué calcularlo (sin renta ni preaprobación, o sin pie); sin_pie: pie 0; con_tope: lo demás. */
-  estado: "sin_tope" | "sin_pie" | "con_tope";
+  estado: "sin_tope" | "sin_pie" | "sin_credito" | "con_tope";
   tope: CuentasTope | null;
   /** El tope sale de una preaprobación aprobada y vigente. */
   aprobada: boolean;
@@ -51,6 +52,8 @@ export interface MiPerfil {
   tres: DeptoCalza[];
   noConviene: NoConviene[];
   mejoras: Mejora[];
+  /** Afinar mi perfil (paso 5): lo que dice cada tarjeta. */
+  afinar: Afinar;
 }
 
 const TIPOS: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
@@ -87,10 +90,14 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const preaprobado = preaprobadoSegunDocumentos({ aprobada: !!aprob, enRevision: pre.estado === "en_revision" || pre.otra?.estado === "en_revision" }, dicho) as MiPerfil["preaprobado"];
   // CON UNA PREAPROBACIÓN APROBADA Y VIGENTE (parte 4b de Franco en el depto, 07-dic-2026): la MISMA cuenta que la base de Invierte.
   // Con más pie (UF 100 en «Lo que mejora»), la MISMA cuenta que dio el tope de hoy.
-  const topeCon = (pieUF: number): number | null => (aprob ? topeConAprobada(perfilParaAprobada({ ...pt, pieUF }), aprob, m) : topeDeConversacion({ ...pt, pieUF }, m));
-  const base = { aprobada: !!aprob, aporte, tipoRenta, rentaCLP: pt.rentaCLP != null ? pt.rentaCLP + (pt.renta2CLP ?? 0) : null, pieUF: pt.pieUF ?? null, preaprobado, tasaPct: cfg.tasa, tipoPerfil: tipoPerfilVisible(fila), tres: [], noConviene: [], mejoras: [] } satisfies Partial<MiPerfil>;
+  // Afinar (paso 5): el efecto de cada dato sale de esta MISMA cuenta, con el dato contra sin él.
+  const topeDe = (p: PerfilTope): number | null => (aprob ? topeConAprobada(perfilParaAprobada(p), aprob, m) : topeDeConversacion(p, m));
+  const topeCon = (pieUF: number): number | null => topeDe({ ...pt, pieUF });
+  const base = { afinar: afinarDe(fila, pt, topeDe), aprobada: !!aprob, aporte, tipoRenta, rentaCLP: pt.rentaCLP != null ? pt.rentaCLP + (pt.renta2CLP ?? 0) : null, pieUF: pt.pieUF ?? null, preaprobado, tasaPct: cfg.tasa, tipoPerfil: tipoPerfilVisible(fila), tres: [], noConviene: [], mejoras: [] } satisfies Partial<MiPerfil>;
   if (pt.pieUF === 0) return { ...base, estado: "sin_pie", tope: null, dentro: null, urlAlcanzan: null };
   const topeUF = pt.pieUF == null ? null : topeCon(pt.pieUF);
+  // sin_credito: el tope da cero por las deudas y sin ellas no (la cuenta de la tarjeta de deudas dice «cero»).
+  if (topeUF != null && topeUF <= 0 && base.afinar.deudas.efecto?.k === "cero") return { ...base, estado: "sin_credito", tope: null, dentro: null, urlAlcanzan: null };
   if (topeUF == null || topeUF <= 0) return { ...base, estado: "sin_tope", tope: null, dentro: null, urlAlcanzan: null };
 
   const tope = cuentasDelTope(pt, topeUF, m);

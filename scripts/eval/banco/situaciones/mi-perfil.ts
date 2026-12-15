@@ -9,6 +9,14 @@
 //   · MP-04: sin deptos que calcen (tope bajo el más barato) → «Hoy no hay deptos que calcen con tu perfil.», cero dentro y un solo botón.
 //   · MP-05: «Lo que mejora tu resultado» con un pie libre de la conversación (UF 963) → UF 100 más pasa por la misma regla del tope.
 //   · MP-06: el aporte desde la página → de $0 a $300.000, entero; $300.001 no se guarda.
+// AFINAR (paso 5, lámina 16b, 18-dic-2026): las tres tarjetas, con las cuentas de la página y la conversación de verdad en los dos sentidos.
+//   · MP-07: sin afinar → tres tarjetas con su línea neutra (qué dato es y para qué sirve); ninguna promete «baja» o «sube».
+//   · MP-08: deudas que no cambian el tope (lo limita el pie) → «Tu tope no cambia»; Franco, después de la página, da el mismo tope.
+//   · MP-09: deudas que lo bajan, afinadas en la PÁGINA con la conversación ya abierta → «Tu tope baja a UF X»; en su turno siguiente
+//     Franco da esa misma cifra, y el guardado de la conversación no vuelve a poner las deudas de antes.
+//   · MP-10: complementar renta dicho a FRANCO (el guion de verdad) → la página dice «$1.000.000 con contrato» y «Tu tope sube a UF X»;
+//     después «Compro solo» en la página borra la segunda renta y Franco lo sabe.
+//   · MP-11: la edad dicha a FRANCO (54 años) → la página dice «Tu edad · 54 años», «Tu tope baja a UF X» y el crédito a 20 años.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { Caso } from "../caso";
 
@@ -21,4 +29,9 @@ export const CASOS_MI_PERFIL: Caso[] = [
   { id: "MP-04", fuente: "pedido-fabrizio", texto: "(abre Mi perfil y ningún depto calza con su tope)", espera: { accion: "cualquiera" }, nota: "«Hoy no hay deptos que calcen con tu perfil.»; cero dentro" },
   { id: "MP-05", fuente: "pedido-fabrizio", texto: "(mira «Lo que mejora tu resultado» con el pie que dijo en la conversación)", espera: { accion: "cualquiera" }, nota: "UF 100 más de pie por la misma regla del tope; los deptos que suma" },
   { id: "MP-06", fuente: "pedido-fabrizio", texto: "(agrega lo que pondría al mes desde la página)", espera: { accion: "cualquiera" }, nota: "de $0 a $300.000, entero; más no se guarda" },
+  { id: "MP-07", fuente: "pedido-fabrizio", texto: "(mira «Afinar mi perfil» sin haber afinado nada)", espera: { accion: "cualquiera" }, nota: "tres tarjetas con la línea neutra; ninguna promete" },
+  { id: "MP-08", fuente: "pedido-fabrizio", texto: "(afina sus deudas, $250.000, y su tope lo limita el pie)", espera: { accion: "cualquiera" }, nota: "«Tu tope no cambia»; Franco da el mismo tope" },
+  { id: "MP-09", fuente: "pedido-fabrizio", texto: "(con Franco abierto, afina en la página sus deudas, $500.000, y vuelve a preguntarle hasta cuánto le alcanza)", espera: { accion: "cualquiera" }, nota: "«Tu tope baja a UF X»; Franco dice esa cifra y su guardado no pisa las deudas" },
+  { id: "MP-10", fuente: "pedido-fabrizio", texto: "(le dice a Franco que complementa renta con $1.000.000 con contrato; después marca «Compro solo» en la página)", espera: { accion: "cualquiera" }, nota: "la página lo dice y «Tu tope sube a UF X»; «Compro solo» lo borra y Franco lo sabe" },
+  { id: "MP-11", fuente: "pedido-fabrizio", texto: "(le dice a Franco que tiene 54 años)", espera: { accion: "cualquiera" }, nota: "«Tu edad · 54 años», «Tu tope baja a UF X», crédito a 20 años" },
 ];

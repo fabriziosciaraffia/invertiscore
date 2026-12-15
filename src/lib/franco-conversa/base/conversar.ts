@@ -202,6 +202,7 @@ export function estadoValido(x: unknown, cuenta: boolean): EstadoConversacion {
   }
   if (est.guionRetomado != null && !esTxt(est.guionRetomado, 20)) delete est.guionRetomado;
   if (est.perfilLeido !== undefined && typeof est.perfilLeido !== "boolean") delete est.perfilLeido;
+  if (est.perfilSello !== undefined && !(est.perfilSello === "" || (typeof est.perfilSello === "string" && /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(est.perfilSello)))) delete est.perfilSello;
   if (est.perfilPend != null) {
     const pp = est.perfilPend as unknown as Record<string, unknown>;
     const v = pp.valores as Record<string, unknown> | undefined;

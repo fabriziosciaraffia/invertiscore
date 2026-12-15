@@ -26,6 +26,8 @@ export async function GET(request: Request) {
 //   · { aporte }: lo que pondría al mes, de $0 a $300.000 (decisión 2). Va a aporte_mensual_clp y sale de los pendientes.
 //   · { tipoRenta }: dentro de «Cambiar mis datos» (decisión 3). Pasa por el MISMO guardado de la conversación
 //     (guardarPerfilConversacion), que recalcula el tope con la regla de siempre: el mapa y Franco leen lo mismo.
+//   · Afinar (paso 5, 18-dic-2026): { deudas }, { renta2, tipoRenta2 }, { compraSolo } o { edad }, por el mismo guardado y con su hora
+//     en `tope_supuestos.afinado`, para que Franco lo vuelva a sembrar en su próximo turno (perfil-guardado.ts › resembrarAfinado).
 // Con cuenta, la asesoría habilitada y una fila de perfil; si no, 404. Nunca crea una fila.
 export async function POST(request: Request) {
   const supabase = createClient();
@@ -44,8 +46,16 @@ export async function POST(request: Request) {
         .update({ aporte_mensual_clp: pedido.aporte, tope_supuestos: pendientesSinAporte(f.tope_supuestos), updated_at: new Date().toISOString() })
         .eq("user_id", user.id);
       if (error) throw new Error(`inv_perfiles (aporte): ${error.message}`);
-    } else {
+    } else if ("tipoRenta" in pedido) {
       await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, tipoRenta: pedido.tipoRenta }, { esPrueba: acceso.prueba });
+    } else if ("deudas" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, deudasCLP: pedido.deudas }, { esPrueba: acceso.prueba, afinado: ["deudas"] });
+    } else if ("renta2" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, renta2CLP: pedido.renta2, tipoRenta2: pedido.tipoRenta2 }, { esPrueba: acceso.prueba, afinado: ["renta2"] });
+    } else if ("compraSolo" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, compraSolo: true }, { esPrueba: acceso.prueba, afinado: ["renta2"] });
+    } else {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, edad: pedido.edad }, { esPrueba: acceso.prueba, afinado: ["edad"] });
     }
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
