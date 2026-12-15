@@ -484,10 +484,12 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
       const partes: string[] = [];
       if (pcx) await pcx.nocheExplorar(20, 30, null, { vigente: async () => 7, leerToken: () => null, token: () => "S7", deSello: async (n: number, _pie: number, _plazo: number, parte?: string) => { partes.push(parte ?? "(nada)"); return { n, universo: { comunas: [], filas: [] }, negociados: null, noConviene: null }; } }, "no");
       const srcPc = codigo("src/lib/explorar/portal-cache.ts");
-      if (partes.join() !== "no" || !/parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\)/.test(srcPc) || !/parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie\)/.test(srcPc)) F(`16 · una parte lee las dos entradas de la caché (o no le llega a la lectura: ${partes.join()})`); }
+      if (partes.join() !== "no" || !/parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\)/.test(srcPc) || !/parte !== "base" && plazo >= 25 \? noConvieneDeSello\(n, pie, plazo >= 30 \? 30 : 25\)/.test(srcPc)) F(`16 · una parte lee las dos entradas de la caché (o no le llega a la lectura: ${partes.join()})`); }
     // El navegador: los No conviene quedan PENDIENTES (no «cero») hasta su parte; se piden después del primer dibujo, con el mismo sello,
     // y el encuadre no depende de ellos (no mueve el mapa al llegar).
-    if (!/no: d\.noConviene \? noDe\(d\.noConviene\) : undefined/.test(cli) || !/return universo && u && u\.no \? u\.no : null;/.test(cli)) F("16 · mientras llega la segunda parte, el contador diría «No conviene · 0» (pendiente confundido con vacío)");
+    // ⚠ ACTA 18-dic-2026 (opción «a»): los No conviene pendientes siguen siendo null; con una capa calculada se les suman los Ajustar que no
+    // llegan a Comprar (noConCapa, tier EXPLORAR-PORTAL §7b).
+    if (!/no: d\.noConviene \? noDe\(d\.noConviene\) : undefined/.test(cli) || !/return universo && u && u\.no \? noConCapa\(u\.no, /.test(cli)) F("16 · mientras llega la segunda parte, el contador diría «No conviene · 0» (pendiente confundido con vacío)");
     if (!/const asegurarNoConviene = useCallback\(async \(clave: string, base: string\) => \{[\s\S]{0,400}?await new Promise<void>\(\(listo\) => requestAnimationFrame\(\(\) => setTimeout\(listo, 0\)\)\);[\s\S]{0,300}?fetch\(conSello\(conParteNo\(base\), selloRef\.current\)/.test(cli) || !/fetch\(conSello\(conParteBase\(base\), selloRef\.current\), \{ cache: "default" \}\)/.test(cli) || !/if \(vivo\.current\) void asegurarNoConviene\(clave, base\);/.test(cli)) F("16 · los No conviene no se piden aparte, después del primer dibujo y con el mismo sello");
     const enc = /encuadre=\{`([^`]*)`\}/.exec(cli)?.[1] ?? "";
     if (!enc || /[Nn]o\b|universoNo|visiblesNo/.test(enc)) F("16 · el encuadre depende de los No conviene: el mapa saltaría al llegar la segunda parte");

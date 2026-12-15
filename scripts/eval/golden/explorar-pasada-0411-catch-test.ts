@@ -149,7 +149,8 @@ export async function runExplorarPasada0411Tier(): Promise<{ hard: number }> {
     const rutaNeg = codigo("src/app/api/explorar/negociar/route.ts");
     if (!/if \(plazo !== PLAZO_POR_DEFECTO \|\| tasa != null \|\| !\(PIES_NEGOCIAR as readonly number\[\]\)\.includes\(pie\)\) \{/.test(rutaNeg) || !/universoYCapaCalculados\(admin, \{ modalidad: "ltr", pie, plazo, tasa, comunas \}, new Date\(\), cuenta, \{ conCapa: true, turnos, quien: user\.id \}\)/.test(rutaNeg)) F("1 · la capa de pie 20 % o 30 % a 25 años (o con tasa) no se calcula por comuna");
     // El navegador: la junta por comuna, la elige con otra combinación y la pide aparte para la noche a 25 años.
-    if (!/if \(vivo\.current && negs\) setCapasCalc\(\(cs\) => agregarCapa\(cs, clave, comuna, negs\)\);/.test(cli) || (cli.match(/setCapasCalc\(\(cs\) => agregarCapa\(cs, clave, comuna, negs\)\)/g) ?? []).length !== 2) F("1 · el navegador no junta los − Ajustar que llegan por comuna");
+    // ⚠ ACTA 18-dic-2026 (opción «a» del recálculo): la cola del recálculo también junta los No conviene de la capa (`negs, no`).
+    if (!/if \(vivo\.current && negs\) setCapasCalc\(\(cs\) => agregarCapa\(cs, clave, comuna, negs\)\);/.test(cli) || (cli.match(/setCapasCalc\(\(cs\) => agregarCapa\(cs, clave, comuna, negs(, no)?\)\)/g) ?? []).length !== 2) F("1 · el navegador no junta los − Ajustar que llegan por comuna");
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 9): la capa de la noche se lee por el pie de los filtros o, sin cuenta,
     // por el pie de la vista abierta (PIE_ABIERTO: sin cuenta solo se pide esa noche). Con otra combinación, la calculada, igual que antes.
     if (!/= capaDeLaNoche\(filtros\) \? negociados\[sinCuenta \? PIE_ABIERTO : filtros\.pie\]\s*: capaCalculadaPara\(filtros, capasCalc\)/.test(cli)) F("1 · con otra combinación el mapa no usa la capa calculada");

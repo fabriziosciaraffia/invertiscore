@@ -650,7 +650,9 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 11): antes fijaba UNA entrada de la noche («explorar-noche-v2»); ahora
     // son dos —nocheDeSello sin los No conviene y noConvieneDeSello— porque juntas pasaban de los 2 MB de unstable_cache. Las dos
     // se leen con el MISMO sello (`n`) en nocheCompleta, así que la regla de una sola edad sigue.
-    if (!/^explorar-noche-no-v\d+,explorar-noche-v\d+,explorar-sello-v1,explorar-tasa-motor-v2$/.test(llaves) || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 30 \? noConvieneDeSello\(n, pie\)/.test(cache)) F(`9 · la noche no vive en sus dos entradas leídas con el mismo sello (llaves de caché: ${llaves})`);
+    // ⚠ ACTA 18-dic-2026 (opción «a» del recálculo, decisión de Fabrizio): a 25 años los No conviene también salen de la noche
+    // (explorar_mapa_25), con el mismo sello; con 20 años no hay noche y no se leen.
+    if (!/^explorar-noche-no-v\d+,explorar-noche-v\d+,explorar-sello-v1,explorar-tasa-motor-v2$/.test(llaves) || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 25 \? noConvieneDeSello\(n, pie, plazo >= 30 \? 30 : 25\)/.test(cache)) F(`9 · la noche no vive en sus dos entradas leídas con el mismo sello (llaves de caché: ${llaves})`);
     // ⚠ ACTA 26-nov-2026 (entrega 2 › A, el pedido partido): la noche viaja en dos partes —sin `parte`, ✓ Comprar y − Ajustar; con `parte=no`, los No conviene—; la regla de esta línea no cambia, solo la forma de la llamada (lleva `parte`).
     if (!/async \(n: number, pie: number, plazo: number\): Promise<NocheGuardada> =>/.test(cache) || !/\{ revalidate: VIDA_SELLO_S \* 2 \}/.test(cache)) F("9 · la entrada de la noche no es por sello, o se vuelve a leer mientras su sello vale");
     const pag = codigo("src/app/explorar/page.tsx");

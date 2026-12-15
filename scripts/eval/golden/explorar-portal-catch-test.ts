@@ -553,7 +553,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio, opción «a» del recálculo): antes los No conviene se pedían solo a 30 años; ahora también a
   // 25 (de explorar_mapa_25), con el plazo en la llave de su entrada.
   if (!/const nocheDeSello = unstable_cache\([\s\S]*?\["explorar-noche-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc) || !/const noConvieneDeSello = unstable_cache\([\s\S]*?\["explorar-noche-no-v\d+"\],\s*\{ revalidate: VIDA_SELLO_S \* 2 \},\s*\);/.test(cacheSrc)
-    || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" \? noConvieneDeSello\(n, pie, plazo >= 30 \? 30 : 25\)/.test(cacheSrc) || !/export const VENTANA_SELLO_S = 600;/.test(codigo("src/lib/explorar/sello-noche.ts"))) F("7 · el universo de la noche no queda en caché diez minutos (en sus dos entradas)");
+    || !/Promise\.all\(\[\s*parte !== "no" \? nocheDeSello\(n, pie, plazo\) : Promise\.resolve\(null\),\s*parte !== "base" && plazo >= 25 \? noConvieneDeSello\(n, pie, plazo >= 30 \? 30 : 25\)/.test(cacheSrc) || !/export const VENTANA_SELLO_S = 600;/.test(codigo("src/lib/explorar/sello-noche.ts"))) F("7 · el universo de la noche no queda en caché diez minutos (en sus dos entradas)");
   // LA FORMA DE LA RESPUESTA (28-oct-2026, cazado en el QA: la noche esparcía el universo en la raíz y pisaba su tabla de
   // comunas; el navegador leía `universo` y el mapa decía «0 convienen»). Las dos ramas arman RespuestaUniverso y el
   // navegador lee eso; y lo compacto ida y vuelta por JSON da los mismos pines.

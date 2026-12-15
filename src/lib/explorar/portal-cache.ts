@@ -76,7 +76,7 @@ const UNIVERSO_VACIO: UniversoCompacto = { comunas: [], filas: [] };
 const nocheCompleta = async (n: number, pie: number, plazo: number, parte: ParteNoche = "todo"): Promise<NocheGuardada> => {
   const [g, no] = await Promise.all([
     parte !== "no" ? nocheDeSello(n, pie, plazo) : Promise.resolve(null),
-    parte !== "base" ? noConvieneDeSello(n, pie, plazo >= 30 ? 30 : 25).catch(() => null) : Promise.resolve(null),
+    parte !== "base" && plazo >= 25 ? noConvieneDeSello(n, pie, plazo >= 30 ? 30 : 25).catch(() => null) : Promise.resolve(null),
   ]);
   return { n, universo: g?.universo ?? UNIVERSO_VACIO, negociados: g?.negociados ?? null, noConviene: no };
 };
