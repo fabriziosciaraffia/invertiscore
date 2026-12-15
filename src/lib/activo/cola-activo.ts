@@ -65,11 +65,12 @@ export function filaDelDia(filas: FilaDia[], version: string, ahora: Date, tasa?
   return out;
 }
 
-/** La última corrida del día en UTC (14-dic-2026, decisión de Fabrizio): la de las 12:55. El tier ACTIVO-AVISOS la ata al último
- *  minuto y la última hora de vercel.json. */
-export const ULTIMA_CORRIDA_UTC = { h: 12, min: 55 } as const;
+/** La última corrida del día en UTC (14-dic-2026, decisión de Fabrizio): la de las 12:55; desde el 15-dic-2026 (el margen en el arriendo,
+ *  decisión de Fabrizio), la de las 13:55: con el margen cada aviso tarda ~30 % más y 12 corridas no alcanzan a recalcular los ~21.000
+ *  cuando cambia la versión o la tasa. El tier ACTIVO-AVISOS la ata al último minuto y la última hora de vercel.json. */
+export const ULTIMA_CORRIDA_UTC = { h: 13, min: 55 } as const;
 
-/** Si la corrida que partió en `inicio` es la última del día: la de las 12:55 UTC (Vercel la larga con segundos de atraso, nunca
+/** Si la corrida que partió en `inicio` es la última del día: la de las 13:55 UTC (Vercel la larga con segundos de atraso, nunca
  *  antes) o cualquiera que se corra a mano más tarde. */
 export function esUltimaDelDia(inicio: Date): boolean {
   return inicio.getUTCHours() * 60 + inicio.getUTCMinutes() >= ULTIMA_CORRIDA_UTC.h * 60 + ULTIMA_CORRIDA_UTC.min;

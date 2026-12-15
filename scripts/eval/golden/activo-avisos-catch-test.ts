@@ -139,7 +139,8 @@ export function runActivoAvisosTier(): { hard: number } {
   const corridas = sched.length === 1 && /^([\d,]+) ([\d,]+) \* \* \*$/.exec(sched[0]);
   const nCorridas = corridas ? corridas[1].split(",").length * corridas[2].split(",").length : 0;
   // ⚠ ACTA 14-dic-2026: doce desde la primera mañana real (8 corridas calcularon 15.725 de 21.169).
-  if (nCorridas < 12) F(`6 · el cron corre ${sched.join(" | ")} (${nCorridas} corridas), no doce o más por mañana (la cola completa son ~21.000 avisos a ~1.950 por corrida)`);
+  // ⚠ ACTA 15-dic-2026 (el margen): dieciséis, porque con el margen una corrida calcula ~1.500 avisos y no ~1.950.
+  if (nCorridas < 16) F(`6 · el cron corre ${sched.join(" | ")} (${nCorridas} corridas), no dieciséis o más por mañana (la cola completa son ~21.000 avisos a ~1.500 por corrida con el margen)`);
   if (!CRONS_VARIAS_AL_DIA.has("activo-avisos")) F("6 · el cron no está entre los de varias corridas al día (una cola de la primera corrida avisaría como falla)");
 
   // 7 · lo que faltaba guardar
@@ -198,9 +199,25 @@ export function runActivoAvisosTier(): { hard: number } {
     const choque = horasDe(otro).filter((h) => horas.includes(h) && !(otro === "/api/data/update-market" && h === 10 && Math.min(...minutos) > 0));
     if (!horasDe(otro).length || choque.length) F(`8 · activo-avisos corre a las ${horas.join(", ")} UTC y ${otro} a las ${horasDe(otro).join(", ")}: chocan en ${choque.join(", ") || "(no se encontró el cron)"}`);
   }
+  // NINGÚN CRON NUEVO AL MISMO MINUTO (15-dic-2026, al sumar las 13): las horas que se agregan no ponen a activo-avisos en el mismo minuto
+  // que un cron con el que no coincidía ya en las horas de antes (10 a 12). Lee todo vercel.json, sin lista a mano.
+  const expandir = (campo: string, max: number): number[] => campo.split(",").flatMap((p) => {
+    const [rango, paso] = p.split("/"); const s = paso ? Number(paso) : 1;
+    const [a, b] = rango === "*" ? [0, max] : rango.includes("-") ? rango.split("-").map(Number) : [Number(rango), paso ? max : Number(rango)];
+    return Array.from({ length: Math.floor((b - a) / s) + 1 }, (_, k) => a + k * s);
+  });
+  const minutosActivo = new Set(horas.flatMap((h) => minutos.map((m) => h * 60 + m)));
+  const juntos = (desde: number, hasta: number) => new Set(vj.crons.filter((c) => c.path !== "/api/cron/activo-avisos").filter((c) => {
+    const [mi, ho] = c.schedule.split(" ");
+    return expandir(ho, 23).some((h) => h >= desde && h <= hasta && expandir(mi, 59).some((m) => minutosActivo.has(h * 60 + m)));
+  }).map((c) => c.path));
+  const antes = juntos(10, 12), nuevas = [...juntos(13, 23)].filter((p) => !antes.has(p));
+  if (nuevas.length) F(`8 · las corridas nuevas de activo-avisos caen en el mismo minuto que ${nuevas.join(", ")}, que antes no coincidía`);
+  if (expandir("5-55/10", 59).join(",") !== "5,15,25,35,45,55" || expandir("*/10", 59).length !== 6 || expandir("0,30", 59).join(",") !== "0,30") F("8 · el lector de horarios de vercel.json no lee bien los pasos");
   // la última del día
   const en = (h: number, m: number, s = 0) => new Date(Date.UTC(2026, 11, 15, h, m, s));
-  for (const [d, esperado] of [[en(12, 55, 24), true], [en(12, 54, 59), false], [en(11, 55, 24), false], [en(10, 10, 24), false], [en(15, 0), true]] as [Date, boolean][])
+  // ⚠ ACTA 15-dic-2026 (el margen, decisión de Fabrizio): dieciséis corridas; la última es la de las 13:55, y la de las 12:55 ya no.
+  for (const [d, esperado] of [[en(13, 55, 24), true], [en(13, 54, 59), false], [en(12, 55, 24), false], [en(11, 55, 24), false], [en(10, 10, 24), false], [en(15, 0), true]] as [Date, boolean][])
     if (esUltimaDelDia(d) !== esperado) F(`8 · una corrida que parte a las ${d.toISOString().slice(11, 19)} ${esperado ? "no es" : "es"} la última del día`);
   // el cierre: la última con cola es falla, declara la acción y avisa en el acto aunque el cron sea de varias corridas al día
   const ultimaConCola = cierreDeCorrida(1928, 0, 5444, true), ultimaVacia = cierreDeCorrida(1200, 0, 0, true), conErrores = cierreDeCorrida(1900, 3, 200, false);

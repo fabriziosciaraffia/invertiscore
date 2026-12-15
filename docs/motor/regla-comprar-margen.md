@@ -90,6 +90,15 @@ Propuestas, sin cambiar el horario (decide Fabrizio):
 
 Recomiendo la **2**: el cambio de tasa del Banco Central es de todos los meses y con el margen ya no cabe en una mañana.
 
+**Decidido (15-dic-2026, Fabrizio): la 2.** `vercel.json` corre activo-avisos `10,25,40,55 10,11,12,13` (16 corridas, de 10:10 a
+13:55 UTC) y `ULTIMA_CORRIDA_UTC` pasa a 13:55: la que cierra con cola y avisa en el acto es la de las 13:55, y la de las
+12:55 queda como una de media mañana. Las horas 13 no chocan con evaluar-avisos (04:20 y 08:20), update-market (10:00) ni el
+lector (01:00 a 02:50); el único cron de vercel.json que corre a las 13 y no corría con activo-avisos de 10 a 12 es
+recordatorio-pack, a las 13:00, en otro minuto. Los demás que coinciden en minuto a las 13 (correo-del-dia, relleno-publicadores,
+reconcile-subscriptions, semanal-*) ya coincidían de 10 a 12. El tier §6 y §8 lo fijan leyendo todo `vercel.json`: cinco
+mutaciones en rojo (vuelta a 12 corridas, la última en 12:55, la de las 13:55 que no cuenta como última, un cron nuevo al minuto
+de una corrida de las 13 y una corrida suelta a las 20).
+
 ## Pruebas
 
 Tier **ACTIVO-AVISOS** §9 (nuevo) y actas en §4 y §6. Quince mutaciones, las quince en rojo:

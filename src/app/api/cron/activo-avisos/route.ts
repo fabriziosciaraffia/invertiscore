@@ -45,6 +45,8 @@ import { resultadoCron } from "@/lib/cron-resultado";
 //    cierreDeCorrida);
 //  · una fila por corrida en activo_corridas (inicio, fin, avisos, fallidos reales, cola que dejó), porque el resultado del día se
 //    sobrescribe en cada corrida. Sin la tabla (el SQL lo aplica Claude), la corrida sigue igual y no la escribe.
+// DIECISÉIS CORRIDAS (15-dic-2026, decisión de Fabrizio, con el margen): cada 15 minutos de 10:10 a 13:55 UTC. Con el margen cada aviso
+// tarda ~30 % más (docs/motor/regla-comprar-margen.md): ~1.500 por corrida, ~24.000 por mañana. La última del día es la de las 13:55.
 // EL MARGEN EN EL ARRIENDO (15-dic-2026, decisión de Fabrizio; regla-activo.ts y docs/motor/regla-comprar-margen.md): el nivel, el g de
 // empate y la rebaja se deciden con el arriendo × 0,9 y la fila suma nivel_sin_margen, g_empate_sin_margen y margen_arriendo_pct. La
 // versión sube, así que la cola toma todos los avisos. Sin esas columnas (el SQL lo aplica Claude) la sonda falla y la corrida cierra
