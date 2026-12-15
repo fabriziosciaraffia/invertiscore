@@ -26,13 +26,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { argRegla, CLAVE_REGLA_COMPRAR, decidirRegla, ENCENDIDA_PARA_TODOS, estadoDeValor, leerEstadoRegla, reglaEncendida, VIDA_INTERRUPTOR_S, type EstadoRegla } from "../../../src/lib/regla-comprar/interruptor";
+import { argRegla, CLAVE_REGLA_COMPRAR, decidirRegla, ENCENDIDA_PARA_TODOS, estadoDeValor, leerEstadoRegla, reglaDelPedido, reglaEncendida, reglaPedidaDe, VIDA_INTERRUPTOR_S, type EstadoRegla } from "../../../src/lib/regla-comprar/interruptor";
+import { conParteBase, conReglaPedida, conSello } from "../../../src/lib/explorar/url-noche";
 import { CLAVE_CONVIENEN_MAPA, CLAVE_CONVIENEN_MAPA_REGLA, claveConvienen } from "../../../src/lib/explorar/convienen-guardado";
 import { conRegla, negociablesDeLaNoche, todosDeLaNoche, universoDeLaNoche } from "../../../src/lib/explorar/portal-servidor";
 import { nocheExplorar } from "../../../src/lib/explorar/portal-cache";
 import { sinComentarios } from "./lectura-paginada-catch-test";
 import { celdaMesRegla, cifraMesRegla, conPlazo, ETIQUETA_REGLA, REBAJA_MAX_OBJETIVO_PCT, grisPorAporte, precioObjetivoUF, quienGanaRegla, REGLA_TARJETA_COPY, rindeBrutoRegla, TITULAR_SE_PAGA, titularComprar, type DeptoCmpRegla } from "../../../src/lib/regla-comprar/tarjeta";
-import { guardadoDeFilas, grisGuardado, lineaGuardado, tablaComparacion, type FilasGuardado } from "../../../src/lib/explorar/guardados";
+import { GUARDADOS_COPY, guardadoDeFilas, grisGuardado, lineaGuardado, tablaComparacion, type FilasGuardado } from "../../../src/lib/explorar/guardados";
 import { precioRecomendadoUF } from "../../../src/lib/reanalisis";
 import { compactarNegociados, negociadoDeFila, negociadosVisibles, topeDelInforme, topeVisible } from "../../../src/lib/explorar/capa-negociar";
 import { compactar, FILTROS_GLOBALES } from "../../../src/lib/explorar/portal";
@@ -446,6 +447,48 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const sin = columnasComparar([pin], { uf: 41542, flujo: (p) => p.flujo, lugar: () => null })[0];
     if (con?.convieneDesdeUF !== precioObjetivoUF(3001, 13.6) || con?.convieneDesdeUF !== 2593 || sin?.convieneDesdeUF !== 2592) F(`12 · la comparación del mapa no dice el «conviene desde» de la tarjeta con la regla, o cambió apagada: ${con?.convieneDesdeUF} / ${sin?.convieneDesdeUF}`);
     if (!/columnasComparar\(pines, \{ uf, flujo, lugar: lugarDe, codigos, regla \}\)/.test(codigo("src/app/explorar/comparar-mapa-vista.tsx"))) F("12 · la vista de comparar no le pasa la regla a las columnas");
+  }
+
+  // ── 13 · GUARDADOS AL PLAZO DEL MAPA (16-dic-2026, decisión de Fabrizio): con la regla, lo que pones al mes de Guardados va al pie y al
+  //     plazo de la tarjeta del mapa para esa persona (el plazo de su perfil), lo dice el encabezado y, si no es 30, cada rótulo. Antes el
+  //     mismo depto decía «Pones al mes · 20 años $74.000» en la tarjeta y «Te sobran $15.000» en Guardados.
+  {
+    const base = { avisoId: "f", comuna: "Ñuñoa", m2: 50, tipologia: "2D1B", activo: true, informeId: null, resumen: null };
+    const ev = { precioUF: 3000, veredicto: "COMPRAR", score: 80, flujo: -74000, arriendo: 600000, nivel: "Comprar" };
+    const g20 = guardadoDeFilas({ ...base, evaluacion: ev, regla: { aporte: null, plazo: 20 } });
+    const g30 = guardadoDeFilas({ ...base, evaluacion: ev, regla: { aporte: null, plazo: 30 } });
+    if (lineaGuardado(g20) !== "Comprar · Pones al mes · 20 años $74.000") F(`13 · Guardados a 20 años no dice el plazo en el rótulo: «${lineaGuardado(g20)}»`);
+    if (lineaGuardado(g30) !== "Comprar · Pones al mes $74.000") F(`13 · Guardados a 30 años cambió de rótulo: «${lineaGuardado(g30)}»`);
+    if (tablaComparacion([g20, g20], 41542).find((x) => /mes/i.test(x.dato))?.dato !== "Al mes · 20 años" || tablaComparacion([g30, g30], 41542).find((x) => /mes/i.test(x.dato))?.dato !== "Al mes") F("13 · la comparación de Guardados no dice el plazo cuando no es 30 (o lo dice a 30)");
+    if (GUARDADOS_COPY.subConPlazo(20) !== "Con pie 20 % y 20 años, arriendo tradicional" || GUARDADOS_COPY.subConPlazo(null) !== GUARDADOS_COPY.sub) F(`13 · el encabezado de Guardados no dice el plazo: «${GUARDADOS_COPY.subConPlazo(20)}»`);
+    const srv = codigo("src/lib/explorar/guardados-servidor.ts");
+    if (!/const colFlujo = regla \? COLUMNA_FLUJO_PLAZO\[plazo\] \?\? COLS\.f : COLS\.f;/.test(srv) || !/flujo: num\(e\[colFlujo\]\)/.test(srv) || !/regla: \{ aporte: regla\.aporte, plazo \}/.test(srv)) F("13 · la lectura de Guardados no toma lo que pones al mes de la columna del plazo de la persona");
+    if (!/plazo: await plazoDelPerfil\(admin, user\.id\)/.test(codigo("src/app/dashboard/page.tsx"))) F("13 · el dashboard no le pasa a Guardados el plazo del perfil (el de la tarjeta del mapa)");
+    if (!/sub=\{plazoRegla != null \? C\.subConPlazo\(plazoRegla\) : C\.sub\}/.test(codigo("src/app/dashboard/guardados-casa.tsx"))) F("13 · el encabezado de Guardados no usa el plazo de la regla");
+  }
+
+  // ── 14 · UN SOLO ESTADO DE LA REGLA POR CARGA (16-dic-2026, pedido de Fabrizio): la página decide una vez y el navegador manda esa decisión
+  //     (`r`) en cada pedido del mapa; la API la sigue sin volver a leer la caché del interruptor. Apagar siempre se respeta; encender, solo
+  //     para una cuenta de prueba (o la regla ya para todos). Sin `r`, el lector de siempre.
+  {
+    const cacheEncendida = async () => "encendida" as EstadoRegla, cacheApagada = async () => "apagada" as EstadoRegla;
+    const ad = adminDeMentira({ pruebas: ["qa"] });
+    if (reglaPedidaDe("1") !== true || reglaPedidaDe("0") !== false || reglaPedidaDe(null) !== null || reglaPedidaDe("si") !== null) F("14 · reglaPedidaDe no lee r=1/r=0");
+    if (await reglaDelPedido(ad, "qa", false, cacheEncendida)) F("14 · con r=0 la API enciende la regla porque la caché dice encendida (la carga se mezcla)");
+    if (!(await reglaDelPedido(ad, "qa", true, cacheApagada))) F("14 · con r=1 y una cuenta de prueba la API apaga la regla porque la caché dice apagada (la carga se mezcla)");
+    if (await reglaDelPedido(ad, "persona", true, cacheEncendida) || await reglaDelPedido(ad, null, true, cacheEncendida)) F("14 · r=1 enciende la regla para alguien que no es cuenta de prueba");
+    if ((await reglaDelPedido(ad, "qa", null, cacheApagada)) !== false || (await reglaDelPedido(ad, "qa", null, async () => "prueba" as EstadoRegla)) !== true) F("14 · sin r la API no usa el lector de siempre");
+    const url = conReglaPedida(conSello(conParteBase("/api/explorar?m=ltr&p=20&z=30"), "123.abcdefghijkl"), true);
+    if (url !== "/api/explorar?m=ltr&p=20&z=30&parte=base&s=123.abcdefghijkl&r=1" || conReglaPedida("/x", false) !== "/x?r=0" || conReglaPedida("/x", null) !== "/x") F(`14 · conReglaPedida no arma la dirección: ${url}`);
+    for (const ruta of ["src/app/api/explorar/route.ts", "src/app/api/explorar/abierto/route.ts", "src/app/api/explorar/abierto/negociar/route.ts", "src/app/api/explorar/negociar/route.ts", "src/app/api/explorar/recalcular/route.ts", "src/app/api/explorar/pines/route.ts"]) {
+      const c = codigo(ruta);
+      if (/reglaEncendida\(/.test(c) || !/reglaDelPedido\([^;]*reglaPedidaDe\([^;]*get\("r"\)\)/.test(c)) F(`14 · ${ruta} vuelve a leer el interruptor en vez de seguir el estado de la carga (\`r\`)`);
+    }
+    const cli = codigo("src/app/explorar/explorar-cliente.tsx");
+    const pedidos = (cli.match(/fetch\(conReglaPedida\(/g) ?? []).length;
+    if (!/const reglaCarga = useRef\(!!regla\);/.test(cli) || pedidos !== 8 || /fetch\((?:conSello\(|`\$\{base\}|"\/api\/explorar\/(?:pines|recalcular)")/.test(cli)) F(`14 · el navegador no manda el estado de la carga en todos los pedidos del mapa (${pedidos} de 8)`);
+    const pag = codigo("src/app/explorar/page.tsx");
+    if (!/preload\(conReglaPedida\(conSello\(conParteBase\(urlUniverso\(filtros, sinCuenta\)\), sello\), regla\)/.test(pag) || !/precargarNoche\(filtros, true, noche\?\.sello, reglaAbierta\)/.test(pag) || !/precargarNoche\(filtros, false, noche\?\.sello, regla\)/.test(pag)) F("14 · la precarga de la página no pide la misma dirección que el navegador (con el estado de la carga)");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

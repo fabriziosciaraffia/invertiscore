@@ -17,6 +17,8 @@ const C = GUARDADOS_COPY;
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
 export function GuardadosCasa({ inicial, uf }: { inicial: DeptoGuardado[]; uf: number | null }) {
+  // Con la regla, el plazo con que se calculó lo que pones al mes (el del mapa para esta persona) va en el encabezado (16-dic-2026).
+  const plazoRegla = inicial.find((d) => d.regla)?.regla?.plazo ?? null;
   const [items, setItems] = useState(inicial);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [comparando, setComparando] = useState(false);
@@ -32,7 +34,7 @@ export function GuardadosCasa({ inicial, uf }: { inicial: DeptoGuardado[]; uf: n
   const elegidos = items.filter((d) => marcados.includes(d.avisoId));
   const tabla = comparando && elegidos.length >= COMPARAR_MIN_GUARDADOS ? tablaComparacion(elegidos, uf) : null;
   return (
-    <FilaPlegada id="guardados" titulo={C.titulo} n={items.length} sub={C.sub} marca="guardados">
+    <FilaPlegada id="guardados" titulo={C.titulo} n={items.length} sub={plazoRegla != null ? C.subConPlazo(plazoRegla) : C.sub} marca="guardados">
       <div className="ca-guardados" data-casa="guardados-cuerpo">
         <ul className="ca-guardados-lista">
           {items.map((d) => { const gris = grisGuardado(d); return (

@@ -182,3 +182,29 @@ $140.000 al mes en el de …»: el «pones» se repite.
   (b) `conPlazo` en la tarjeta y la lista; (c) Guardados con «Al mes», el verbo y las tarjetas bajo 480 px; (d) la comparación del mapa
   con el mismo «conviene desde» que la tarjeta. Verificados en rojo con 17 mutaciones.
 - EXPLORAR-NEGOCIAR §5 y EXPLORAR-PASADA §3 y §4 reescritos con su acta: fijaban las líneas del tope de 10 %.
+
+## Ajuste del 16-dic (tanda 4 aprobada por Fabrizio con un ajuste)
+
+**1 · Guardados al pie y al plazo del mapa.** Con un perfil a 20 años, el mismo depto (F-37519) decía «Pones al mes · 20 años $74.000» en
+la tarjeta y «Te sobran $15.000» en Guardados, que iba siempre a 30. Ahora, con la regla, Guardados lee lo que pones al mes de la columna
+del plazo del perfil de la persona (`flujo-plazo-servidor.ts › COLUMNA_FLUJO_PLAZO`, la misma que usa la tarjeta del mapa; el dashboard le
+pasa `plazoDelPerfil`), con el pie del mapa (20 %). El encabezado lo dice («Con pie 20 % y 20 años, arriendo tradicional») y, si el plazo
+no es 30, cada rótulo también («Pones al mes · 20 años», «Al mes · 20 años» en la comparación). El nivel no cambia: no depende del plazo
+(`nivel_activo`). Sin la regla, Guardados sigue como hoy (veredicto, puntaje y flujo a 30 años).
+
+**2 · Un solo estado de la regla por carga.** La causa del «3.814 de 16.134» del 14-dic: en esa carga la **página** leyó la regla
+apagada y la **API** del mapa la leyó encendida, porque cada una leía el interruptor por su cuenta y la caché de 60 s puede renovarse
+entre las dos lecturas (o servir un valor viejo la primera vez). El mapa dibujó los datos de la regla con el tope de sin regla (10 %): los
+2.528 Ajustar de 10 a 15 % no entraron al total. Arreglo, **sin perder la caché**: la página lee el interruptor una vez, como hoy, y el
+navegador manda esa decisión en cada pedido del mapa (`r=1` o `r=0`, `url-noche.ts › conReglaPedida`); la API la sigue en vez de volver a
+leer la caché (`interruptor.ts › reglaDelPedido`): `r=0` siempre apaga; `r=1` enciende solo para una cuenta de prueba (o cuando la regla
+esté encendida para todos), así que nadie de afuera la enciende escribiendo `r=1`; sin `r` (una pestaña de antes), el lector de siempre.
+Lo siguen las seis rutas del mapa (`/api/explorar`, `/abierto`, `/abierto/negociar`, `/negociar`, `/recalcular`, `/pines`) y los ocho
+pedidos del navegador; la precarga de la página pide la misma dirección. Consecuencia buscada: una pestaña abierta sigue con el estado
+de su carga hasta que se recarga (si Claude apaga la regla, esa pestaña la ve encendida hasta recargar; la siguiente carga, apagada).
+
+**Pruebas.** Tier REGLA-COMPRAR §13 (Guardados al plazo: el rótulo, la comparación, el encabezado, la columna que lee el servidor y el
+plazo que pasa el dashboard) y §14 (un estado por carga: `reglaDelPedido` con la caché en contra, `r=1` de alguien que no es de prueba, sin
+`r`, la dirección, las seis rutas, los ocho pedidos y la precarga), verificados en rojo con 14 mutaciones. COMPARAR-MAPA §8 y §11,
+EXPLORAR-PASADA §9 y EXPLORAR-TODOS §16 y §17 reescritos con su acta (fijaban los pedidos sin `r`), con 9 mutaciones en rojo; la de
+COMPARAR-MAPA §8 salió verde la primera vez (la satisfacía el otro pedido a la misma ruta) y se acotó a `traerPines`.

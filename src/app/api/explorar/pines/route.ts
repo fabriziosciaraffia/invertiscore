@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
 import { captureApiError } from "@/lib/observabilidad";
 import { pantallaCmpValida, pinesDelServidor } from "@/lib/franco-conversa/comparar-mapa-servidor";
-import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { reglaDelPedido, reglaPedidaDe } from "@/lib/regla-comprar/interruptor";
 import { conRegla } from "@/lib/explorar/portal-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,7 +22,7 @@ export async function POST(request: Request) {
   try {
     const admin = createServiceClient();
     // La regla de Comprar (tanda 3): la de la persona; sin sesión, la regla sin persona.
-    const regla = await reglaEncendida(admin, user?.id ?? null);
+    const regla = await reglaDelPedido(admin, user?.id ?? null, reglaPedidaDe(new URL(request.url).searchParams.get("r")));
     const pines = await pinesDelServidor(admin, p, { uf: 0, userId: user?.id ?? null, ...conRegla(regla) });
     if (!pines) return NextResponse.json({ error: "falta" }, { status: 404 });
     return NextResponse.json({ pines: user ? pines : pines.map((x) => ({ ...x, flujo: null, arriendo: null })) });

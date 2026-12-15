@@ -71,6 +71,23 @@ async function esCuentaDePrueba(admin: SupabaseClient, userId: string): Promise<
   return !error && !!data;
 }
 
+/** UN SOLO ESTADO POR CARGA (16-dic-2026, pedido de Fabrizio): la página de Explorar lee el interruptor UNA vez (con la caché de 60 s) y
+ *  el navegador manda esa decisión en cada pedido del mapa (`r=1` o `r=0`, url-noche.ts › conReglaPedida). La API la sigue en vez de
+ *  volver a leer la caché: antes, la página y la API podían caer a cada lado de una renovación de la caché y una misma carga mezclaba los
+ *  datos de la regla con el tope de sin regla (el «3.814 de 16.134» del 14-dic). Lo que se pide se respeta así:
+ *    · `r=0` → apagada, siempre (apagar no necesita permiso);
+ *    · `r=1` → encendida solo si vale para esa persona sin mirar la caché: una cuenta de prueba, o la regla ya encendida para todos
+ *      (ENCENDIDA_PARA_TODOS). Nadie de afuera la enciende poniendo `r=1` en la dirección;
+ *    · sin `r` (una pestaña de antes, otra pantalla) → el lector de siempre.
+ *  Una pestaña abierta sigue con el estado de su carga hasta que se recarga: así todo lo que dibuja dice lo mismo. */
+export const reglaPedidaDe = (v: string | null | undefined): boolean | null => (v === "1" ? true : v === "0" ? false : null);
+
+export async function reglaDelPedido(admin: SupabaseClient, userId: string | null, pedida: boolean | null, estado: () => Promise<EstadoRegla> = estadoRegla): Promise<boolean> {
+  if (pedida === false) return false;
+  if (pedida === true) return ENCENDIDA_PARA_TODOS || (userId ? await esCuentaDePrueba(admin, userId).catch(() => false) : false);
+  return reglaEncendida(admin, userId, estado);
+}
+
 /** EL LECTOR: si la regla vale para esta persona (`userId`) o, con null, para lo que no tiene persona. */
 export async function reglaEncendida(admin: SupabaseClient, userId: string | null, estado: () => Promise<EstadoRegla> = estadoRegla): Promise<boolean> {
   const leido: EstadoRegla = await estado().catch(() => "apagada" as const);

@@ -63,7 +63,7 @@ import {
 import type { RespuestaUniverso } from "@/lib/explorar/portal-servidor";
 import { lineaNoAlcanza } from "@/lib/franco-conversa/base/comandos";
 import { pieNecesarioUF } from "@/lib/tope/regla";
-import { conParteBase, conParteNo, conSello, urlUniverso } from "@/lib/explorar/url-noche";
+import { conParteBase, conParteNo, conReglaPedida, conSello, urlUniverso } from "@/lib/explorar/url-noche";
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
 import { sinCortarCodigo } from "@/lib/explorar/codigo";
@@ -449,6 +449,9 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // la noche y de la capa, así la API trae esa misma aunque entretanto haya otra: en esta carga, la página, el mapa y la barra
   // dicen lo mismo. Si la página no lo trajo, el del primer pedido que conteste.
   const selloRef = useRef(inicial.sello);
+  // UN SOLO ESTADO DE LA REGLA POR CARGA (16-dic-2026; interruptor.ts › reglaDelPedido): lo que decidió la página viaja en cada pedido del
+  // mapa (`r`), y la API lo sigue en vez de volver a leer el interruptor. No cambia mientras la pestaña siga abierta.
+  const reglaCarga = useRef(!!regla);
 
   // ── el universo ──
   const universoPara = useCallback((f: FiltrosPortal, us: Record<string, Universo>, parcial = false): PinMapa[] | null => {
@@ -485,7 +488,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     // De a una comuna (04-nov-2026, cola-recalculo.ts): «ocupado» espera y reintenta; «pausado» para la cola.
     const { perdidas, pausado } = await recalcularEnCola<{ negociados: NegociadosCompactos }>({
       comunas: faltan,
-      pedir: async (c) => respuestaDeComuna(await fetch(`${base}&c=${encodeURIComponent(c)}`, { cache: "default" })),
+      pedir: async (c) => respuestaDeComuna(await fetch(conReglaPedida(`${base}&c=${encodeURIComponent(c)}`, reglaCarga.current), { cache: "default" })),
       alListo: (comuna, d) => {
         const negs = descompactarNegociados(d.negociados);
         if (vivo.current) setCapasCalc((cs) => agregarCapa(cs, clave, comuna, negs));
@@ -505,7 +508,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     if (negociadosRef.current[pie] || enCursoNeg.current.has(pie)) return;
     enCursoNeg.current.add(pie);
     try {
-      const res = await fetch(conSello(sinCuentaRef.current ? "/api/explorar/abierto/negociar" : `/api/explorar/negociar?p=${pie}`, selloRef.current), { cache: "default" });
+      const res = await fetch(conReglaPedida(conSello(sinCuentaRef.current ? "/api/explorar/abierto/negociar" : `/api/explorar/negociar?p=${pie}`, selloRef.current), reglaCarga.current), { cache: "default" });
       if (!res.ok) throw new Error(String(res.status));
       const d = (await res.json()) as { negociados: NegociadosCompactos; sello?: string | null };
       if (d.sello) selloRef.current = d.sello;
@@ -528,7 +531,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       await new Promise<void>((listo) => requestAnimationFrame(() => setTimeout(listo, 0)));
       for (let intento = 0; intento < 2; intento++) {
         try {
-          const res = await fetch(conSello(conParteNo(base), selloRef.current), { cache: "default" });
+          const res = await fetch(conReglaPedida(conSello(conParteNo(base), selloRef.current), reglaCarga.current), { cache: "default" });
           if (!res.ok) throw new Error(String(res.status));
           const d = (await res.json()) as RespuestaUniverso;
           if (vivo.current) setUniversos((us) => (us[clave] ? { ...us, [clave]: { ...us[clave], no: noDe(d.noConviene) } } : us));
@@ -563,7 +566,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
         if (conCapa) enCursoNeg.current.add(pieNeg);
         let trajoCapa = false;
         try {
-          const res = await fetch(conSello(conParteBase(base), selloRef.current), { cache: "default" });
+          const res = await fetch(conReglaPedida(conSello(conParteBase(base), selloRef.current), reglaCarga.current), { cache: "default" });
           if (!res.ok) throw new Error(String(res.status));
           const d = (await res.json()) as RespuestaUniverso;
           if (d.sello) selloRef.current = d.sello;
@@ -596,7 +599,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       // ofrece la tasa del mes.
       const { perdidas, pausado } = await recalcularEnCola<RespuestaUniverso>({
         comunas: faltan,
-        pedir: async (c) => respuestaDeComuna(await fetch(`${base}&c=${encodeURIComponent(c)}`, { cache: "default" })),
+        pedir: async (c) => respuestaDeComuna(await fetch(conReglaPedida(`${base}&c=${encodeURIComponent(c)}`, reglaCarga.current), { cache: "default" })),
         alListo: (comuna, d) => {
           const nuevos = descompactar(d.universo);
           const nuevosNo = noDe(d.noConviene);
@@ -1056,7 +1059,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
 
   const recalcular = useCallback(async (avisoId: string, combo: { piePct: number; plazoAnios: number; tasaPct?: number | null }): Promise<Recalculo | null> => {
     try {
-      const res = await fetch("/api/explorar/recalcular", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avisoId, piePct: combo.piePct, plazoAnios: combo.plazoAnios, tasaPct: combo.tasaPct ?? null }) });
+      const res = await fetch(conReglaPedida("/api/explorar/recalcular", reglaCarga.current), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avisoId, piePct: combo.piePct, plazoAnios: combo.plazoAnios, tasaPct: combo.tasaPct ?? null }) });
       if (!res.ok) return null;
       const d = (await res.json()) as Recalculo;
       return d && typeof d.veredicto === "string" ? { veredicto: d.veredicto, score: d.score ?? null, flujo: d.flujo ?? null, cuota: d.cuota ?? null } : null;
@@ -1199,7 +1202,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   useEffect(() => {
     if (!claveCifrasNo) return;
     let vivo = true;
-    fetch("/api/explorar/pines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comparando: JSON.parse(claveCifrasNo) }) })
+    fetch(conReglaPedida("/api/explorar/pines", reglaCarga.current), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comparando: JSON.parse(claveCifrasNo) }) })
       .then((x) => (x.ok ? (x.json() as Promise<{ pines?: PinMapa[] }>) : null))
       .then((r) => { if (vivo && r?.pines) setCifrasNo({ clave: claveCifrasNo, cifras: Object.fromEntries(r.pines.map((p) => [p.avisoId, { arriendo: p.arriendo, flujo: p.flujo }])) }); })
       .catch(() => {});
@@ -1214,7 +1217,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
    *  Devuelve false si no pudo (la conversación lo dice; nunca «Te los comparo» con el mapa pidiendo tocar el primero). */
   const tienePin = (id: string) => porId.has(id) || conocidos.has(id);
   const traerPines = async (ids: readonly string[]): Promise<boolean> => {
-    const r = await fetch("/api/explorar/pines", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comparando: { ids, pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str", tasa: filtros.tasa ?? null } }) })
+    const r = await fetch(conReglaPedida("/api/explorar/pines", reglaCarga.current), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ comparando: { ids, pie: filtros.pie, plazo: filtros.plazo, negociar: filtros.negociar, str: filtros.modalidad === "str", tasa: filtros.tasa ?? null } }) })
       .then((x) => (x.ok ? (x.json() as Promise<{ pines?: PinMapa[] }>) : null)).catch(() => null);
     const pines = (r?.pines ?? []).filter((p) => ids.includes(p.avisoId));
     if (pines.length !== ids.length) return false;

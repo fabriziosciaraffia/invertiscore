@@ -15,6 +15,11 @@ export const PARTE_NO = "no";
 /** Le suma el sello de la noche (el de la página que pide): el CDN guarda cada sello aparte. */
 export const conSello = (url: string, sello: string | null): string => (sello ? `${url}${url.includes("?") ? "&" : "?"}s=${encodeURIComponent(sello)}` : url);
 
+/** LA REGLA DE LA CARGA (16-dic-2026; regla-comprar/interruptor.ts › reglaDelPedido): `r=1` o `r=0`, lo que decidió la página. Va al final,
+ *  después del sello, en el navegador y en la precarga de la página: las dos direcciones tienen que ser idénticas. Sin decisión, igual. */
+export const conReglaPedida = (url: string, regla: boolean | null | undefined): string =>
+  regla == null ? url : `${url}${url.includes("?") ? "&" : "?"}r=${regla ? 1 : 0}`;
+
 /** La dirección del universo para unos filtros: sin cuenta, la ruta pública (sin cifras, en la caché del CDN); con cuenta, la privada. */
 export function urlUniverso(f: Pick<FiltrosPortal, "modalidad" | "pie" | "plazo" | "tasa">, sinCuenta: boolean): string {
   return sinCuenta ? `/api/explorar/abierto?m=${f.modalidad}` : `/api/explorar?m=${f.modalidad}&p=${f.pie}&z=${f.plazo}${f.tasa != null ? `&ta=${f.tasa}` : ""}`;

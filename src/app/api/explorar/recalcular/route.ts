@@ -7,7 +7,7 @@ import { sondaDeCandidato } from "@/lib/avisos/estandar-deptos";
 import { esPiePopup, esPlazoPopup } from "@/lib/explorar/explorar";
 import { tasaElegidaDe } from "@/lib/deptos/estandar";
 import { candidatoExplorar } from "@/lib/explorar/servidor";
-import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { reglaDelPedido, reglaPedidaDe } from "@/lib/regla-comprar/interruptor";
 import { veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
   if (b.tasaPct != null && tasa == null) return NextResponse.json({ error: "tasa" }, { status: 400 });
   const admin = createServiceClient();
   try {
-    const [c, cfg, regla] = await Promise.all([candidatoExplorar(admin, b.avisoId), leerConfigGuia(admin), reglaEncendida(admin, user.id)]);
+    const [c, cfg, regla] = await Promise.all([candidatoExplorar(admin, b.avisoId), leerConfigGuia(admin), reglaDelPedido(admin, user.id, reglaPedidaDe(new URL(request.url).searchParams.get("r")))]);
     if (!c) return NextResponse.json({ error: "aviso" }, { status: 404 });
     const s = sondaDeCandidato(c, { piePct: Number(b.piePct), plazoAnios: Number(b.plazoAnios), tasa }, cfg);
     if (!s || !s.veredicto) return NextResponse.json({ error: "sin-evaluacion" }, { status: 422 });

@@ -304,7 +304,8 @@ export function runAccionCumplida(F: (m: string) => void): void {
   if (!cmp.includes("planCompararDesdeFranco(ids, { agregar, tiene: tienePin, max: COMPARAR_MAPA_MAX })") || !/if \(plan\.tipo === "cargar" && !\(await traerPines\(plan\.faltan\)\)\) return false;/.test(cmp)) F("8 · la comparación de Franco no trae del servidor los deptos que la pantalla no tiene");
   if (/\.filter\(\(\w+\) => porId\.has\(\w+\)\)/.test(cmp)) F("8 · la comparación de Franco vuelve a quedarse solo con los deptos a la vista");
   if (!/const tienePin = \(id: string\) => porId\.has\(id\) \|\| conocidos\.has\(id\);/.test(cli)) F("8 · la pantalla no cuenta los pines que conoce fuera de la vista");
-  if (!/fetch\("\/api\/explorar\/pines"/.test(cli) || !/setSueltos\(\(m\) => \(\{ \.\.\.m, \.\.\.Object\.fromEntries\(pines\.map/.test(cli)) F("8 · los pines traídos no quedan en la pantalla");
+  // ⚠ ACTA 16-dic-2026 (regla de Comprar, un solo estado por carga; interruptor.ts › reglaDelPedido): el pedido lleva además `r`, lo que decidió la página.
+  if (!/const r = await fetch\(conReglaPedida\("\/api\/explorar\/pines", reglaCarga\.current\)/.test(cli) || !/setSueltos\(\(m\) => \(\{ \.\.\.m, \.\.\.Object\.fromEntries\(pines\.map/.test(cli)) F("8 · los pines traídos no quedan en la pantalla");
   if (!/const pinesComparar = useMemo\(\(\) => marcados\.map\(\(id\) => porId\.get\(id\) \?\? conocidos\.get\(id\)\)/.test(cli)) F("8 · la comparación no dibuja los deptos traídos");
   if (!/if \(ids && !filtroAsesoria\?\.perfil\) return deIds\(ids\);/.test(cli) || !/\.map\(\(id\) => conocidos\.get\(id\)\)/.test(cli)) F("8 · «Te lo muestro en el mapa» deja el mapa vacío con un depto que no es Comprar");
   // 8c · La frase de la vista de comparación no deja el «%» solo en un renglón ni parte el código (360 px, revisión del paso 3).
@@ -430,7 +431,8 @@ function runCifrasNo(F: (m: string) => void): void {
   if (!cli.includes("const pinesVistaCmp = useMemo(() => conCifrasDelServidor(pinesComparar, esNoCmp, cifrasNoVigentes)")) F("11 · los pines de la vista no pasan por conCifrasDelServidor");
   if (!cli.includes('const claveCifrasNo = comparandoChat && !sinCuenta && pinesComparar.some((p) => claseDePin(p) === "no")')) F("11 · las cifras se piden sin cuenta o sin un No conviene en la comparación");
   const ef = cli.slice(cli.indexOf("useEffect(() => {\n    if (!claveCifrasNo) return;"), cli.indexOf("const cifrasNoVigentes"));
-  if (!ef.includes('fetch("/api/explorar/pines"') || !ef.includes("comparando: JSON.parse(claveCifrasNo)")) F("11 · la vista no pide las cifras a la ruta de los pines con las condiciones de la comparación");
+  // ⚠ ACTA 16-dic-2026 (regla de Comprar, un solo estado por carga; interruptor.ts › reglaDelPedido): el pedido lleva además `r`, lo que decidió la página.
+  if (!ef.includes('fetch(conReglaPedida("/api/explorar/pines", reglaCarga.current)') || !ef.includes("comparando: JSON.parse(claveCifrasNo)")) F("11 · la vista no pide las cifras a la ruta de los pines con las condiciones de la comparación");
   if (!cli.includes("const cifrasNoVigentes = cifrasNo && cifrasNo.clave === claveCifrasNo ? cifrasNo.cifras : null;")) F("11 · se usan cifras pedidas con otras condiciones (otro pie, otro plazo u otra selección)");
   const ruta = sinComentarios(leer("src/app/api/explorar/pines/route.ts"));
   if (!ruta.includes("user ? pines : pines.map((x) => ({ ...x, flujo: null, arriendo: null }))")) F("11 · la ruta de los pines entrega cifras sin sesión");

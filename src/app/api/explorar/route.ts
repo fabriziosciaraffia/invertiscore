@@ -8,7 +8,7 @@ import { PIES_EXPLORAR, PLAZOS_EXPLORAR } from "@/lib/explorar/explorar";
 import { universoDeLaNoche as esDeLaNoche } from "@/lib/explorar/portal";
 import { conRegla, respuestaUniverso, universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
 import { clasesReglaDeLaNoche, respuestaDeLaNoche } from "@/lib/explorar/portal-cache";
-import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { reglaDelPedido, reglaPedidaDe } from "@/lib/regla-comprar/interruptor";
 import { parteDelPedido } from "@/lib/explorar/url-noche";
 import { almacenDeConfig, esRecalculoEnEspera, TurnosRecalculo } from "@/lib/explorar/turnos-recalculo";
 
@@ -47,7 +47,7 @@ export async function GET(request: Request) {
   try {
     // LA REGLA DE COMPRAR (tanda 3, 13-dic-2026): solo en renta larga y solo si vale para esta persona (interruptor.ts). Apagada, el
     // pedido y la respuesta son los de antes.
-    const regla = modalidad === "ltr" ? await reglaEncendida(createServiceClient(), user.id) : false;
+    const regla = modalidad === "ltr" ? await reglaDelPedido(createServiceClient(), user.id, reglaPedidaDe(sp.get("r"))) : false;
     if (esDeLaNoche(q)) {
       // La misma forma que lo calculado (RespuestaUniverso): el universo va en `universo`, con su propia tabla de comunas.
       // La noche del sello de la página que pide (`s`), la misma que contó el primer pintado (portal-cache.ts › nocheExplorar).

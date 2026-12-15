@@ -6,7 +6,7 @@ import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 import { PLAZO_POR_DEFECTO, tasaElegidaDe } from "@/lib/deptos/estandar";
 import { PIES_EXPLORAR, PLAZOS_EXPLORAR } from "@/lib/explorar/explorar";
 import { clasesReglaDeLaNoche, nocheExplorar } from "@/lib/explorar/portal-cache";
-import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { reglaDelPedido, reglaPedidaDe } from "@/lib/regla-comprar/interruptor";
 import { universoYCapaCalculados } from "@/lib/explorar/portal-servidor";
 import { compactarNegociados, PIES_NEGOCIAR } from "@/lib/explorar/capa-negociar";
 import { almacenDeConfig, esRecalculoEnEspera, TurnosRecalculo } from "@/lib/explorar/turnos-recalculo";
@@ -35,7 +35,7 @@ export async function GET(request: Request) {
   const tasa = tasaElegidaDe(sp.get("ta"));
   if (sp.get("ta") != null && tasa == null) return NextResponse.json({ error: "tasa" }, { status: 400 });
   // LA CAPA CON LA REGLA (tanda 3, lugar 18): los Ajustar con rebaja de 15 % o menos, con su precio objetivo; solo si vale para la persona.
-  const regla = await reglaEncendida(createServiceClient(), user.id).catch(() => false);
+  const regla = await reglaDelPedido(createServiceClient(), user.id, reglaPedidaDe(sp.get("r"))).catch(() => false);
   // La capa calculada, de a una comuna.
   if (plazo !== PLAZO_POR_DEFECTO || tasa != null || !(PIES_NEGOCIAR as readonly number[]).includes(pie)) {
     if (!(PIES_EXPLORAR as readonly number[]).includes(pie) || !(PLAZOS_EXPLORAR as readonly number[]).includes(plazo)) return NextResponse.json({ error: "combinacion" }, { status: 400 });

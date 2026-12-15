@@ -35,6 +35,7 @@ import { GuardadosCasa } from "./guardados-casa";
 import { guardadosParaCasa } from "@/lib/explorar/guardados-servidor";
 import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import { aporteDelPerfil } from "@/lib/regla-comprar/perfil-servidor";
+import { plazoDelPerfil } from "@/lib/explorar/flujo-plazo-servidor";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { AppFooter } from "@/components/chrome/AppFooter";
 import { origenDeInformes } from "@/lib/guia/semanal-servidor";
@@ -194,7 +195,10 @@ export default async function DashboardPage({
   const propiaEnSeleccion = itemsSel.some((i) => !i.tramo && comunasLargo.has(comunaDeAviso(i.comuna)));
   // «Guardados» (28-oct-2026, Explorar como portal): los del corazón, con la UF para el cap rate de la comparación.
   // Con la regla de Comprar encendida para la persona (tanda 3, lugar 7): el nivel sin puntaje y el gris por el aporte de su perfil.
-  const reglaGuardados = (await reglaEncendida(admin, user.id)) ? { aporte: await aporteDelPerfil(admin, user.id).catch(() => null) } : null;
+  // Y lo que pones al mes al plazo del perfil, el mismo de la tarjeta del mapa (16-dic-2026, decisión de Fabrizio).
+  const reglaGuardados = (await reglaEncendida(admin, user.id))
+    ? { aporte: await aporteDelPerfil(admin, user.id).catch(() => null), plazo: await plazoDelPerfil(admin, user.id).catch(() => null) }
+    : null;
   const [mapa, portada, sinOferta, guardados, cfgGuia] = await Promise.all([
     enElMapa.length > 0 ? datosMapaCasa(admin, user.id, enElMapa) : Promise.resolve(null),
     portadaDeptos(),
