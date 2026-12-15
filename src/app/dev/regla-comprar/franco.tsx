@@ -10,6 +10,7 @@ import { estadoInicial } from "@/lib/franco-conversa/base/estado";
 import type { MensajeFranco } from "@/lib/franco-conversa/base/conversar";
 import type { MensajeHilo } from "@/lib/franco-conversa/memoria/pantalla";
 import type { DeptoCmpMapa, ReglaCmp } from "@/lib/explorar/comparar-mapa";
+import { PLANTILLAS } from "@/lib/franco-conversa/base/plantillas";
 
 const r = (x: Partial<ReglaCmp>): ReglaCmp => ({ tirG1: null, gEmpate: null, gEsperable: 0.85, frenoConDato: true, sobre15: false, ...x });
 const GAN = {
@@ -21,7 +22,17 @@ const B: DeptoCmpMapa = { avisoId: "bbbbbbbb-2222-4222-8222-222222222222", nombr
 const C: DeptoCmpMapa = { avisoId: "cccccccc-3333-4333-8333-333333333333", nombre: "Metro Los Leones · F-50211", dormitorios: 2, m2: 61, banos: 2, precioUF: 4120, arriendo: 880_000, rindePct: 6.1, flujo: -140_000, clase: "comprar", score: 86 };
 const D: DeptoCmpMapa = { avisoId: "dddddddd-4444-4444-8444-444444444444", nombre: "Padre Hurtado · F-47730", dormitorios: 2, m2: 52, banos: 1, precioUF: 2300, arriendo: 430_000, rindePct: 6.0, flujo: -70_000, clase: "ajustar", score: 61, convieneDesdeUF: 2210 };
 
-const CASOS: Record<string, { cols: DeptoCmpMapa[]; plazo: number; preguntas: string[] }> = {
+// EL MARGEN EN EL ARRIENDO (15-dic-2026): los tres deptos de RC-13 a RC-15 del banco (scripts/eval/banco/situaciones/regla-comprar.ts),
+// copiados acá porque src no importa de scripts. Ajustar que sin el margen es Comprar; el mismo con plata que sobra; y el que pasa del 15 %.
+const G: DeptoCmpMapa = { avisoId: "99999999-7777-4777-8777-777777777777", nombre: "Metro Zapadores", dormitorios: 2, m2: 55, banos: 2, precioUF: 7491, arriendo: 1_150_000, rindePct: 4.4, flujo: -420_000, clase: "ajustar", score: null, convieneDesdeUF: 7300, rebajaPct: 2.5, regla: r({ tirG1: 4.9, gEmpate: 1.1, gEsperable: 1, nivelSinMargen: "Comprar" }) };
+const H: DeptoCmpMapa = { avisoId: "88888888-8888-4888-8888-888888888888", nombre: "Metro Manquehue", dormitorios: 3, m2: 120, banos: 3, precioUF: 16781, arriendo: 3_616_000, rindePct: 6.5, flujo: 169_544, clase: "ajustar", score: null, convieneDesdeUF: 16345, rebajaPct: 2.6, regla: r({ tirG1: 5.2, gEmpate: 1.31, gEsperable: 1, nivelSinMargen: "Comprar" }) };
+const I: DeptoCmpMapa = { avisoId: "77777777-9999-4999-8999-999999999999", nombre: "Metro Rojas Magallanes", dormitorios: 2, m2: 50, banos: 1, precioUF: 2900, arriendo: 470_000, rindePct: 5.0, flujo: -150_000, clase: "no", score: null, regla: r({ tirG1: 3.6, gEmpate: 2.2, sobre15: true, nivelSinMargen: "Ajustar" }) };
+const AR = { ...A, score: null, regla: r({ tirG1: 5.79, gEmpate: 0.2 }) };
+
+const CASOS: Record<string, { cols: DeptoCmpMapa[]; plazo: number; preguntas: string[]; convenir?: boolean }> = {
+  "franco-margen": { cols: [AR, G], plazo: 30, preguntas: ["¿Por qué no conviene el de Zapadores?"], convenir: true },
+  "franco-margen-sobra": { cols: [AR, H], plazo: 30, preguntas: ["¿Por qué no conviene el de Manquehue si me sobra plata?"] },
+  "franco-margen-15": { cols: [AR, I], plazo: 30, preguntas: ["¿Por qué no conviene el de Rojas Magallanes?"] },
   franco: { cols: [{ ...A, score: null, regla: r({ tirG1: 5.79, gEmpate: 0.2, ganancias: GAN.a30 }) }, { ...B, score: null, regla: r({ tirG1: 4.1, gEmpate: 1.6 }) }], plazo: 30, preguntas: ["¿Cuál me conviene?", "¿Por qué no conviene el de Irarrázaval?", "Muéstrame las ganancias"] },
   "franco-20": { cols: [{ ...A, flujo: -131_000, score: null, regla: r({ tirG1: 5.79, gEmpate: 0.2, ganancias: GAN.a20 }) }, { ...B, flujo: -228_000, score: null, regla: r({ tirG1: 4.1, gEmpate: 1.6 }) }], plazo: 20, preguntas: ["Muéstrame las ganancias"] },
   "franco-mismo": { cols: [{ ...A, flujo: -60_000, score: null, regla: r({ tirG1: 5.79, gEmpate: 0.2 }) }, { ...C, score: null, regla: r({ tirG1: 5.2, gEmpate: 0.5 }) }], plazo: 30, preguntas: ["¿Cuál me conviene?"] },
@@ -30,7 +41,7 @@ const CASOS: Record<string, { cols: DeptoCmpMapa[]; plazo: number; preguntas: st
 };
 
 function hiloDe(caso: string): MensajeHilo[] {
-  const { cols, plazo, preguntas } = CASOS[caso] ?? CASOS.franco;
+  const { cols, plazo, preguntas, convenir } = CASOS[caso] ?? CASOS.franco;
   const regla = caso !== "franco-apagada";
   const opc = { str: false, pie: 20, plazo };
   const e = estadoInicial({ cuenta: true });
@@ -42,6 +53,11 @@ function hiloDe(caso: string): MensajeHilo[] {
     const plan = planComparar({ tipo: "dice", texto: q }, e, ids, [], regla);
     const ms: MensajeFranco[] = plan ? respuestaComparar(plan, e, cols, { ...opc, puntoMuertoS: 0 }).mensajes : [{ tipo: "texto", texto: "(hoy esta pregunta no la contesta la comparación: va a la conversación general)" }];
     for (const m of ms) out.push({ id: out.length, quien: "franco", m });
+  }
+  // «¿Qué es convenir?» (el tema de la conversación general, con la frase del margen): el mismo texto que dice Franco.
+  if (convenir) {
+    out.push({ id: out.length, quien: "yo", texto: "¿Qué es convenir?" });
+    out.push({ id: out.length, quien: "franco", m: { tipo: "texto", texto: PLANTILLAS.tema_conviene_regla.variantes[0]({} as never) } });
   }
   return out;
 }

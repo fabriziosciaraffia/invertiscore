@@ -6,6 +6,8 @@ import { TarjetaPin } from "@/app/explorar/tarjeta-pin";
 import { ListaPortal } from "@/app/explorar/lista-portal";
 import { CompararMapa } from "@/app/explorar/comparar-mapa-vista";
 import { GuardadosCasa } from "@/app/dashboard/guardados-casa";
+import { HojaCompartida } from "@/app/explorar/compartido-hoja";
+import { HojaCalculo } from "@/app/explorar/hoja-calculo";
 import { guardadoDeFilas, type FilasGuardado } from "@/lib/explorar/guardados";
 import type { PinMapa } from "@/lib/explorar/portal";
 import type { PinNegociado } from "@/lib/explorar/capa-negociar";
@@ -54,6 +56,26 @@ export function DemoRegla({ caso }: { caso: string }) {
       guardadoDePin(5, PINES.no, "No conviene", null),
     ].map(guardadoDeFilas);
     return <main style={{ minHeight: "100dvh", padding: 16, maxWidth: 720, margin: "0 auto", fontFamily: "var(--font-ui), Inter, 'Helvetica Neue', Arial, sans-serif" }} data-demo-regla="guardados"><GuardadosCasa inicial={g} uf={UF} /></main>;
+  }
+  // TANDA 5 (15-dic-2026): el enlace compartido con la regla, con la MISMA hoja que abre /explorar?d=… (compartido-hoja.tsx). Comprar sin
+  // puntaje; Ajustar con «Conviene desde UF X, según Franco»; el enlace caído con los parecidos sin puntaje. Y «¿Cómo se calcula?» con la
+  // frase del margen (hoja-calculo.tsx, la misma que abre el mapa). Tope 15 %: el de la regla.
+  if (caso.startsWith("compartido-")) {
+    const c = caso === "compartido-caido"
+      ? { tipo: "caido" as const, estado: "no-da" as const, depto: { comuna: "San Miguel", tipologia: "2D2B", m2: 52, condicion: "usado" as const, precioUF: 3_400, dormitorios: 2, lat: -33.4969, lng: -70.6510 }, parecidos: [PINES.dentro, PINES.gris, PINES.ajustar] }
+      : { tipo: "pin" as const, pin: caso === "compartido-ajustar" ? PINES.ajustar : PINES.dentro };
+    return (
+      <div className="ex-pagina" data-explorar="pagina"><span aria-hidden="true" /><div className="ex" data-explorar="cliente" data-demo-regla={caso}><div className="ex-cuerpo"><div className="ex-mapa-wrap" style={{ background: "var(--franco-bg)" }} />
+        <HojaCompartida caso={c} regla tope={15} sinCuenta={false} alAnalizar={nada} alAbrirParecido={nada} alCerrar={nada} />
+      </div></div></div>
+    );
+  }
+  if (caso === "como-se-calcula") {
+    return (
+      <div className="ex-pagina" data-explorar="pagina"><span aria-hidden="true" /><div className="ex" data-explorar="cliente" data-demo-regla={caso}><div className="ex-cuerpo"><div className="ex-mapa-wrap" style={{ background: "var(--franco-bg)" }} />
+        <HojaCalculo tasa={{ tasa: 4.14 } as never} sinCuenta={false} regla alCerrar={nada} />
+      </div></div></div>
+    );
   }
   if (caso === "comparar" || caso === "comparar-mismo") {
     // comparar-mismo (retoque A3, 14-dic-2026): dos Comprar, «pones $X al mes, contra $Y».
