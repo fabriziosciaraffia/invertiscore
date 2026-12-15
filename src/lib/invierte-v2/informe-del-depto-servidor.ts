@@ -44,7 +44,8 @@ export function cifrasConInforme(base: CifrasDepto, results: FullAnalysisResult)
   };
 }
 
-/** La UF guardada (respaldo de un informe sin UF propia). */
+/** La UF guardada en `config` (respaldo de un informe sin UF propia). Se llamó ufGuardada hasta el 15-dic-2026: master trajo otra
+ *  ufGuardada, pura, en lector-abierto/plan.ts, y CONFIG-PUBLICA las confundía por el nombre. */
 export async function ufDeLaConfig(admin: SupabaseClient): Promise<number> {
   const { data } = await admin.from("config").select("value").eq("key", "uf_value").maybeSingle();
   const uf = Number(data?.value);

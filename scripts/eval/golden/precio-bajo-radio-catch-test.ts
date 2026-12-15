@@ -39,9 +39,10 @@ import { pathToFileURL } from "node:url";
 
 const RAIZ = join(__dirname, "..", "..", "..");
 
-/** Las trece funciones que esconden el arriendo sospechoso (catálogo del 11-dic-2026), con su número de argumentos.
- *  ⚠ ACTA 13-dic-2026 (regla de Comprar, tanda 0; migraciones 20261216_regla_comprar_*): ocho suman un argumento al final (`regla` /
- *  `p_regla`, default false) y la firma vieja se borró en la misma transacción. El predicado no cambia: este tier lo sigue exigiendo. */
+/** Las trece funciones que esconden el arriendo sospechoso (catálogo del 11-dic-2026), con su número de argumentos. */
+// ⚠ ACTA (15-dic-2026, merge de master en claude/recorrido-p1): la regla de Comprar (migraciones 20261216_regla_comprar_2_*, aplicadas
+// en producción el 13-dic-2026) borró ocho de estas funciones y las volvió a crear con un argumento más, `regla boolean default false`.
+// Cambia solo el número de argumentos con que se las busca; lo que se vigila (el predicado en cada una) sigue igual.
 export const TRECE: ReadonlyArray<readonly [string, number]> = [
   ["asesoria_candidatos", 4], ["deptos_candidatos", 9], ["deptos_conteo", 7], ["explorar_mapa", 5], ["explorar_mapa_todos", 4],
   ["explorar_negociar", 4], ["explorar_pines", 8], ["explorar_universo_liviano", 7], ["guia_candidatos", 10], ["inmediato_candidatos", 6],
@@ -234,7 +235,6 @@ export async function runPrecioBajoRadioTier(raiz: string = RAIZ, silencioso = f
     }
 
     // 8 · las alternativas de Invierte con Franco: el mismo corte con sus alias.
-    // ⚠ ACTA 13-dic-2026 (regla de Comprar): invierte_alternativas suma `p_regla` (8 argumentos). El corte no cambia.
     const alt = defs.get("invierte_alternativas/8");
     if (!alt) F("8 · no encontré la definición vigente de invierte_alternativas con 8 argumentos");
     else {
