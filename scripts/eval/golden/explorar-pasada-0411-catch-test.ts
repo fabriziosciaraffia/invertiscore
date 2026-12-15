@@ -222,7 +222,9 @@ export async function runExplorarPasada0411Tier(): Promise<{ hard: number }> {
     // puede no estar entre los visibles; el pin del enlace y el pin abierto siguen primero.
     // ⚠ ACTA (09-dic-2026, el recorrido de la página, tanda 0): el modo de elegir otro en el mapa salió (lo reemplazan los tres parecidos de la lámina 15b); el foco vuelve a ser el pin del enlace o el pin abierto.
     if (!/const id = compartido\?\.avisoId \?\? abrir \?\? null;\s*if \(focoUsado \|\| !id \|\| !universo\) return null;/.test(cli) || !/const \[focoUsado, setFocoUsado\] = useState\(!compartido && !abrirProp\);/.test(cli)) F("4 · al volver, el mapa no se centra en el pin");
-    if (!/if \(todos\.some\(\(p\) => p\.avisoId === abrir\)\) setCarrusel\(cercanos\(todos, abrir\)\.map\(\(p\) => p\.avisoId\)\);/.test(cli)) F("4 · el pin abierto de un − Ajustar no abre su tarjeta");
+    // ⚠ ACTA (15-dic-2026, los tres enlaces): la rama del pin abierto termina con `return` (después viene la del aviso que salió del
+    // mapa, ENLACES-MAPA §1); lo vigilado no cambia.
+    if (!/if \(todos\.some\(\(p\) => p\.avisoId === abrir\)\) \{ setCarrusel\(cercanos\(todos, abrir\)\.map\(\(p\) => p\.avisoId\)\); return; \}/.test(cli)) F("4 · el pin abierto de un − Ajustar no abre su tarjeta");
     // Los informes: arriba, «← Volver al mapa» con la nota de ese informe.
     for (const f of ["src/app/analisis/[id]/results-client.tsx", "src/app/analisis/renta-corta/[id]/results-client.tsx"]) if (!/<VolverAlMapa analysisId=\{analysisId\} \/>/.test(codigo(f))) F(`4 · ${f}: el informe no ofrece «← Volver al mapa»`);
     const vol = codigo("src/components/explorar/VolverAlMapa.tsx");

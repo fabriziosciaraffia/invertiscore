@@ -41,7 +41,7 @@ async function deptoDelInforme(admin: SupabaseClient, avisoId: string, i: Record
   const num = (v: unknown) => (typeof v === "number" ? v : Number(v));
   const precio = num(i.precio), comuna = typeof i.comuna === "string" ? i.comuna : null;
   if (!comuna || !(precio > 0)) return null;
-  const { data } = await admin.from("scraped_properties").select("lat, lng").eq("id", avisoId).limit(1).maybeSingle();
+  const { data } = await admin.from("scraped_properties").select("lat, lng").eq("id", avisoId).order("id").limit(1).maybeSingle();
   const c = data as { lat?: unknown; lng?: unknown } | null;
   const dorm = Math.max(0, Math.round(num(i.dormitorios) || 0));
   const lat = c?.lat != null ? Number(c.lat) : null, lng = c?.lng != null ? Number(c.lng) : null;
