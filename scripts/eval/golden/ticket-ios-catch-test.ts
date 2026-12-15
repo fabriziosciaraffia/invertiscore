@@ -141,7 +141,9 @@ export function runTicketIosTier(): { hard: number } {
   if (importan.length) F(`2b · alguien importa el ancla retirada: ${importan.join(", ")}`);
   const css = leer("src/components/lo-que-sigue/lo-que-sigue.css");
   if (!/\.lqs-velo \{ position: fixed; inset: 0;/.test(css)) F("2b · el velo no va fijo a toda la pantalla");
-  if (!/\.lqs-pestana \{ position: fixed; left: 50%; bottom: 0;[^}]*padding: 0 16px env\(safe-area-inset-bottom, 0px\);/.test(css)) F("2b · la pestaña no va fija abajo con el margen seguro");
+  // ⚠ ACTA 15-dic-2026 (BARRAS-COOKIES): la pestaña sigue fija abajo con el margen seguro, pero sube lo que mide el aviso de cookies
+  // mientras no se responde (`bottom: var(--alto-aviso-cookies, 0px)`, que vale 0 sin aviso). La regla no cambia.
+  if (!/\.lqs-pestana \{ position: fixed; left: 50%; bottom: var\(--alto-aviso-cookies, 0px\);[^}]*padding: 0 16px env\(safe-area-inset-bottom, 0px\);/.test(css)) F("2b · la pestaña no va fija abajo con el margen seguro");
   if (!/\.lqs-tk \{ position: relative; padding: 14px 20px calc\(22px \+ env\(safe-area-inset-bottom, 0px\)\); \}/.test(css)) F("2b · el ticket no deja el margen seguro abajo (el botón queda sobre el indicador de inicio)");
 
   // ── 2c · el velo no cierra en el primer segundo ni con un gesto que empezó antes ─
