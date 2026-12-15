@@ -91,7 +91,8 @@ export async function runExplorarTurnosTier(): Promise<{ hard: number }> {
     await cola.recalcularEnCola<number>({ comunas: ["A", "B", "C"], pedir: async () => ({ tipo: "ok", datos: 1 }), alListo: () => {}, alAvance: (a) => avances.push(`${a.hechas}/${a.total}/${a.estado}`), esperar: async () => {} });
     if (avances.join() !== "0/3/calculando,1/3/calculando,2/3/calculando,3/3/calculando") F(`1 · el avance del pop-up no es «0 de 3 … 3 de 3»: ${avances.join()}`);
     // Las dos colas del navegador (el universo calculado y la capa aparte) van por acá, sin trabajadores en paralelo.
-    if ((cli.match(/await recalcularEnCola</g) ?? []).length !== 2 || (cli.match(/pedir: async \(c\) => respuestaDeComuna\(await fetch\(`\$\{base\}&c=\$\{encodeURIComponent\(c\)\}`, \{ cache: "default" \}\)\),/g) ?? []).length !== 2
+    // ⚠ ACTA 16-dic-2026 (regla de Comprar, un solo estado por carga): cada pedido de la cola lleva además `r` (conReglaPedida).
+    if ((cli.match(/await recalcularEnCola</g) ?? []).length !== 2 || (cli.match(/pedir: async \(c\) => respuestaDeComuna\(await fetch\(conReglaPedida\(`\$\{base\}&c=\$\{encodeURIComponent\(c\)\}`, reglaCarga\.current\), \{ cache: "default" \}\)\),/g) ?? []).length !== 2
       || /COMUNAS_A_LA_VEZ|trabajador|Promise\.all\(Array\.from\(\{ length: Math\.min\(/.test(cli)) F("1 · el navegador no pide las comunas de a una por la cola (o le quedan trabajadores en paralelo)");
     if (!/alAvance: \(a\) => \{ if \(vivo\.current\) setProgreso\(a\); \},/.test(cli) || !/<PopupRecalculo texto=\{textoRecalculo\(filtros\)\} hechas=\{progreso\.hechas\} total=\{progreso\.total\} estado=\{progreso\.estado\}/.test(cli)) F("1 · el pop-up no muestra el avance ni el estado de la cola");
 
