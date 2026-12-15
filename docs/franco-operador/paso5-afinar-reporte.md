@@ -22,6 +22,12 @@ Commit `aafa255f`. La evaluación de la noche no se tocó.
   - Siete mutaciones (tier EXPLORAR-PORTAL §7b y tier MI-PERFIL), todas en rojo. Las cuento en el reporte anterior.
   - No se abrió el mapa con otro plazo contra la base real. Se probó con una base falsa en el tier y se midió solo con lectura.
 
+- **El primer QUICK salió rojo, con 7 fallas.**
+  - Cinco eran guardas que fijaban la forma del código de antes. Las reescribí con su acta del 18-dic y siguen midiendo lo mismo: EXPLORAR-PASADA §9, EXPLORAR-PASADA-0411 §1, EXPLORAR-TODOS §16 (2), FRANCO-BASE-COMPARAR §31 E y FRANCO-DEPTO-P4B 11.9.
+  - Una era real: la lectura de los No conviene había quedado sin condición de plazo, y con 20 años habría leído los de 25. Ya está corregido (`30bfed86`).
+  - En la segunda vuelta saltó EXPLORAR-RECORRIDO §4. El `plazo: 25` de `capaA25` es el plazo que la persona eligió, no un supuesto: lo agregué a las excepciones con su acta, y otra guarda vigila que esa línea siga dentro de `capaA25`. Las dos dieron rojo al mutar (`ec8cfd2a`).
+  - La tercera vuelta salió verde.
+
 ### Cuánto tarda (Santiago con pie 20; el motor medido en local)
 
 | | Antes (todo el motor) | Después (noche + solo los Ajustar) |
