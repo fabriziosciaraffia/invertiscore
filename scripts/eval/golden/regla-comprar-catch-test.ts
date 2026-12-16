@@ -398,14 +398,18 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   if (!/<TarjetaComparacion m=\{x\.m\} \/>[^<]{0,40}\{texto \? <p className="as-bf"/.test(codigo("src/app/explorar/asesoria/conversacion.tsx"))) F("11 · la comparación en la conversación dibuja una burbuja vacía bajo la tabla");
   // «De tu plata» en vivo, con el pie y el plazo de la vista (corrección A2): el servidor los toma de la tarjeta, no del perfil.
   const srvCmp = codigo("src/lib/franco-conversa/comparar-mapa-servidor.ts");
-  if (!/const fin = \{ piePct: condVista\.pie, plazo: condVista\.plazo \};/.test(srvCmp) || !/return \{ cols, \.\.\.condVista \};/.test(srvCmp)) F("11 · la tabla no se calcula con el pie y el plazo que dice la tarjeta de comparación");
+  // ⚠ ACTA 16-dic-2026 (tanda 9, la tasa del mapa; docs/motor/regla-comprar-tanda-9.md): las condiciones de la tabla suman la tasa del mapa con finConTasa (sin
+  // tasa devuelve el mismo objeto de antes: lo prueba §22 con la llamada exacta).
+  if (!/const fin = finConTasa\(\{ piePct: condVista\.pie, plazo: condVista\.plazo \}, p\.tasa\);/.test(srvCmp) || !/return \{ cols, \.\.\.condVista \};/.test(srvCmp)) F("11 · la tabla no se calcula con el pie y el plazo que dice la tarjeta de comparación");
   if (/finDelPerfil|inv_perfiles/.test(codigo("src/lib/activo/vivo-servidor.ts"))) F("11 · «De tu plata» vuelve a leer el pie del perfil (dos condiciones en una conversación)");
   // «Pones al mes» coherente con el mapa: con pie 20 % la columna del plazo que lee el mapa (flujo-plazo-servidor.ts), y la noche manda.
   for (const p of [30, 25, 20, 15]) if (columnaFlujo(20, p) !== COLUMNA_FLUJO_PLAZO[p]) F(`11 · con pie 20 % a ${p} años la tabla no lee la columna del mapa`);
   if (columnaFlujo(10, 30) !== "flujo_10" || columnaFlujo(10, 25) !== null) F("11 · la columna de la noche con otro pie no es la que guarda la noche");
   const vivoSrc = codigo("src/lib/activo/vivo-servidor.ts");
   if (!/return \{ depto, plata: tir, flujo: noche \?\? flujo, flujoVivo: flujo, fin \};/.test(vivoSrc)) F("11 · gananciasVivo (el informe, tanda 7) no dice el «Pones al mes» de la noche cuando lo tiene");
-  if (!/const \{ tir, flujo \} = plataYFlujo\(a\.x, a\.baseUF, fin\.piePct, fin\.plazo\);/.test(vivoSrc)) F("11 · «De tu plata» no sale de la misma corrida que el cron (plataYFlujo)");
+  // ⚠ ACTA 16-dic-2026 (tanda 9, la tasa del mapa; docs/motor/regla-comprar-tanda-9.md): «De tu plata» corre con insumosConTasa(a.x, fin.tasa), que sin tasa
+  // devuelve los mismos insumos (§22). Sigue siendo la misma corrida que el cron: plataYFlujo.
+  if (!/const \{ tir, flujo \} = plataYFlujo\(insumosConTasa\(a\.x, fin\.tasa\), a\.baseUF, fin\.piePct, fin\.plazo\);/.test(vivoSrc)) F("11 · «De tu plata» no sale de la misma corrida que el cron (plataYFlujo)");
   const ra = codigo("src/lib/activo/regla-activo.ts");
   if (!/export function tirPlataPropia\([^)]*\): TirPlata \{\s*return plataYFlujo\(x, baseUF, pie, plazo\)\.tir;/.test(ra)) F("11 · el cron y la tabla no usan la misma función (tirPlataPropia ≠ plataYFlujo)");
 
@@ -478,7 +482,9 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (lineaGuardado(g20) !== "Comprar · Pones al mes · 20 años $74.000") F(`13 · Guardados a 20 años no dice el plazo en el rótulo: «${lineaGuardado(g20)}»`);
     if (lineaGuardado(g30) !== "Comprar · Pones al mes $74.000") F(`13 · Guardados a 30 años cambió de rótulo: «${lineaGuardado(g30)}»`);
     if (tablaComparacion([g20, g20], 41542).find((x) => /mes/i.test(x.dato))?.dato !== "Al mes · 20 años" || tablaComparacion([g30, g30], 41542).find((x) => /mes/i.test(x.dato))?.dato !== "Al mes") F("13 · la comparación de Guardados no dice el plazo cuando no es 30 (o lo dice a 30)");
-    if (GUARDADOS_COPY.subConPlazo(20) !== "Con pie 20 % y 20 años, arriendo tradicional" || GUARDADOS_COPY.subConPlazo(null) !== GUARDADOS_COPY.sub) F(`13 · el encabezado de Guardados no dice el plazo: «${GUARDADOS_COPY.subConPlazo(20)}»`);
+    // ⚠ ACTA 16-dic-2026 (tanda 9, la tasa del mapa; docs/motor/regla-comprar-tanda-9.md): decisión 2: Guardados no toma la tasa del mapa y su línea con la
+    // regla dice «la tasa de hoy», para que no se lea como contradicción con la tarjeta. La de sin regla (C.sub) no cambia.
+    if (GUARDADOS_COPY.subConPlazo(20) !== "Con pie 20 %, 20 años y la tasa de hoy, arriendo tradicional" || GUARDADOS_COPY.subConPlazo(null) !== "Con pie 20 %, 30 años y la tasa de hoy, arriendo tradicional") F(`13 · el encabezado de Guardados no dice el plazo: «${GUARDADOS_COPY.subConPlazo(20)}»`);
     const srv = codigo("src/lib/explorar/guardados-servidor.ts");
     if (!/const colFlujo = regla \? COLUMNA_FLUJO_PLAZO\[plazo\] \?\? COLS\.f : COLS\.f;/.test(srv) || !/flujo: num\(e\[colFlujo\]\)/.test(srv) || !/regla: \{ aporte: regla\.aporte, plazo \}/.test(srv)) F("13 · la lectura de Guardados no toma lo que pones al mes de la columna del plazo de la persona");
     if (!/plazo: await plazoDelPerfil\(admin, user\.id\)/.test(codigo("src/app/dashboard/page.tsx"))) F("13 · el dashboard no le pasa a Guardados el plazo del perfil (el de la tarjeta del mapa)");
@@ -498,13 +504,15 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if ((await reglaDelPedido(ad, "qa", null, cacheApagada)) !== false || (await reglaDelPedido(ad, "qa", null, async () => "prueba" as EstadoRegla)) !== true) F("14 · sin r la API no usa el lector de siempre");
     const url = conReglaPedida(conSello(conParteBase("/api/explorar?m=ltr&p=20&z=30"), "123.abcdefghijkl"), true);
     if (url !== "/api/explorar?m=ltr&p=20&z=30&parte=base&s=123.abcdefghijkl&r=1" || conReglaPedida("/x", false) !== "/x?r=0" || conReglaPedida("/x", null) !== "/x") F(`14 · conReglaPedida no arma la dirección: ${url}`);
-    for (const ruta of ["src/app/api/explorar/route.ts", "src/app/api/explorar/abierto/route.ts", "src/app/api/explorar/abierto/negociar/route.ts", "src/app/api/explorar/negociar/route.ts", "src/app/api/explorar/recalcular/route.ts", "src/app/api/explorar/pines/route.ts"]) {
+    // ⚠ ACTA 16-dic-2026 (tanda 9): un pedido más del mapa, los grises al plazo del perfil con la tasa elegida (/api/explorar/grises-tasa),
+    // que también sigue el estado de la carga: la ruta entra en la lista y los pedidos del navegador pasan de 8 a 9.
+    for (const ruta of ["src/app/api/explorar/route.ts", "src/app/api/explorar/abierto/route.ts", "src/app/api/explorar/abierto/negociar/route.ts", "src/app/api/explorar/negociar/route.ts", "src/app/api/explorar/recalcular/route.ts", "src/app/api/explorar/pines/route.ts", "src/app/api/explorar/grises-tasa/route.ts"]) {
       const c = codigo(ruta);
       if (/reglaEncendida\(/.test(c) || !/reglaDelPedido\([^;]*reglaPedidaDe\([^;]*get\("r"\)\)/.test(c)) F(`14 · ${ruta} vuelve a leer el interruptor en vez de seguir el estado de la carga (\`r\`)`);
     }
     const cli = codigo("src/app/explorar/explorar-cliente.tsx");
     const pedidos = (cli.match(/fetch\(conReglaPedida\(/g) ?? []).length;
-    if (!/const reglaCarga = useRef\(!!regla\);/.test(cli) || pedidos !== 8 || /fetch\((?:conSello\(|`\$\{base\}|"\/api\/explorar\/(?:pines|recalcular)")/.test(cli)) F(`14 · el navegador no manda el estado de la carga en todos los pedidos del mapa (${pedidos} de 8)`);
+    if (!/const reglaCarga = useRef\(!!regla\);/.test(cli) || pedidos !== 9 || /fetch\((?:conSello\(|`\$\{base\}|"\/api\/explorar\/(?:pines|recalcular)")/.test(cli)) F(`14 · el navegador no manda el estado de la carga en todos los pedidos del mapa (${pedidos} de 9)`);
     const pag = codigo("src/app/explorar/page.tsx");
     if (!/preload\(conReglaPedida\(conSello\(conParteBase\(urlUniverso\(filtros, sinCuenta\)\), sello\), regla\)/.test(pag) || !/precargarNoche\(filtros, true, noche\?\.sello, reglaAbierta\)/.test(pag) || !/precargarNoche\(filtros, false, noche\?\.sello, regla\)/.test(pag)) F("14 · la precarga de la página no pide la misma dirección que el navegador (con el estado de la carga)");
   }
@@ -1183,6 +1191,138 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const pag = codigo("src/app/admin/invierte/page.tsx");
     if (!/const regla = await reglaEnLosMensajes\(\);\s*const niveles = regla \? await nivelesPorId\(sb, filas\.map\(\(f\) => f\.avisoId\)\) : null;/.test(pag)) F("21 · /admin/invierte no lee el nivel solo con la regla encendida para todos");
     if (!/data-admin="invierte-veredicto">\{celdaVeredictoInscripcion\(f, regla, niveles\?\.get\(f\.avisoId\)\)\}<\/td>/.test(pag) || /f\.score/.test(pag)) F("21 · la columna de /admin/invierte no pasa por celdaVeredictoInscripcion (o dibuja el puntaje por su cuenta)");
+  }
+
+  // ── §22 · LA TASA DEL MAPA (tanda 9, 16-dic-2026; docs/motor/regla-comprar-tanda-9.md) ─────────────────────────────────────────────
+  // Decisiones de Fabrizio: (1) Franco en el mapa —la tabla y sus 3— toma la tasa elegida en el mapa: la misma cifra que la tarjeta; la
+  // tasa viaja con cada evento y no se guarda; (2) Guardados NO la toma y su línea dice «la tasa de hoy»; (3) la tarjeta y los grises al
+  // plazo del perfil, con tasa elegida, usan esa combinación (la sonda del motor); (4) con la regla, lo calculado no busca el precio de los
+  // Ajustar. Y el cuidado: CON LA TASA POR DEFECTO, CADA LECTOR HACE LA LLAMADA EXACTA DE HOY (una prueba por lector).
+  {
+    const T = await import("../../../src/lib/regla-comprar/tasa");
+    const TS = await import("../../../src/lib/regla-comprar/tasa-servidor");
+    const ids = ["a1111111-1111-4111-8111-111111111111", "b2222222-2222-4222-8222-222222222222"];
+    // Lector 1 · el cuerpo de la tarjeta: sin tasa, `{ ids }` byte a byte.
+    if (JSON.stringify(T.cuerpoFlujoPlazo(ids, null)) !== JSON.stringify({ ids })) F("22 · sin tasa, el cuerpo de la tarjeta al plazo del perfil cambió");
+    if (JSON.stringify(T.cuerpoFlujoPlazo(ids, 4.5)) !== JSON.stringify({ ids, tasa: 4.5 })) F("22 · con tasa, la tarjeta no la manda");
+    const tj22 = codigo("src/app/explorar/tarjeta-pin.tsx");
+    if (!/body: JSON\.stringify\(cuerpoFlujoPlazo\(ids, tasa\)\)/.test(tj22) || !/const flujos = useFlujoPlazo\(pines\.map\(\(p\) => p\.avisoId\), plazo, tasa\);/.test(tj22)) F("22 · la tarjeta no pide el flujo al plazo del perfil con la tasa (o con otro cuerpo)");
+    // Lo recibido se guarda por plazo y tasa: al cambiar de tasa no queda a la vista la cifra de la otra.
+    if (!/const combo = `\$\{plazo\}\|\$\{tasa \?\? ""\}`;/.test(tj22) || !/return porCombo\[combo\] \?\? SIN_FLUJOS;/.test(tj22)) F("22 · la tarjeta puede mostrar la cifra de otra tasa mientras llega la nueva");
+    const cli22 = codigo("src/app/explorar/explorar-cliente.tsx");
+    if (!/const tasaPerfil = filtros\.modalidad !== "str" \? filtros\.tasa \?\? null : null;/.test(cli22) || !/tasa=\{tasaPerfil\}/.test(cli22) || !/useFlujoPlazo\(verComparar \? marcados : \[\], plazoCmpPerfil, tasaPerfil\)/.test(cli22)) F("22 · el mapa no le pasa la tasa elegida a la tarjeta y a la comparación");
+    // Lector 2 · la ruta: sin tasa, LA MISMA llamada (flujosAPlazo con admin, ids y plazo); con tasa, la sonda con pie 20.
+    {
+      const llam: string[] = [];
+      const adm = {} as SupabaseClient;
+      const deps = { aPlazo: async (a: SupabaseClient, i: string[], p: number) => { llam.push(`aPlazo:${a === adm}:${i.join(",")}:${p}`); return {}; },
+        conTasa: async (a: SupabaseClient, i: string[], c: { pie: number; plazo: number; tasa: number }) => { llam.push(`conTasa:${a === adm}:${i.join(",")}:${JSON.stringify(c)}`); return {}; } };
+      await TS.flujosDelPedido(adm, ids, 20, null, deps as never);
+      await TS.flujosDelPedido(adm, ids, 20, 4.5, deps as never);
+      if (llam[0] !== `aPlazo:true:${ids.join(",")}:20` || llam.length !== 2 || llam[1] !== `conTasa:true:${ids.join(",")}:${JSON.stringify({ pie: 20, plazo: 20, tasa: 4.5 })}`) F(`22 · la ruta de la tarjeta no hace la llamada exacta: ${JSON.stringify(llam)}`);
+      const ruta = codigo("src/app/api/explorar/flujo-plazo/route.ts");
+      if (!/flujos: await flujosDelPedido\(admin, ids, plazo, tasa\)/.test(ruta) || !/if \(b\.tasa != null && tasa == null\) return NextResponse\.json\(\{ error: "tasa" \}, \{ status: 400 \}\);/.test(ruta)) F("22 · la ruta de la tarjeta no pasa por flujosDelPedido (o acepta una tasa fuera de la lista)");
+    }
+    // Lector 3 · los grises: sin tasa, los de hoy (la lista de la noche o el pin); con tasa al plazo del perfil, la lista de esa tasa.
+    if (T.fuenteGris({ conPlazoPerfil: true, tasa: null, hayGrisesPlazo: true }) !== "plazo" || T.fuenteGris({ conPlazoPerfil: false, tasa: null, hayGrisesPlazo: true }) !== "pin"
+      || T.fuenteGris({ conPlazoPerfil: true, tasa: null, hayGrisesPlazo: false }) !== "pin" || T.fuenteGris({ conPlazoPerfil: false, tasa: 4.5, hayGrisesPlazo: true }) !== "pin"
+      || T.fuenteGris({ conPlazoPerfil: true, tasa: 4.5, hayGrisesPlazo: true }) !== "tasa") F("22 · de dónde sale el gris no es: tasa al plazo del perfil, la noche al plazo del perfil, si no el pin");
+    if (!/const fuente = fuenteGris\(\{ conPlazoPerfil, tasa: tasaPerfil, hayGrisesPlazo: !!grisesPlazoSet \}\);/.test(cli22) || !/if \(fuente === "tasa"\) return grisesTasa\?\.tasa === tasaPerfil && grisesTasa\.ids\.has\(p\.avisoId\);/.test(cli22)) F("22 · el gris del mapa no sigue a fuenteGris (o con tasa muestra la lista de otra tasa)");
+    if (!/const pideGrisesTasa = !!reglaMapa && reglaMapa\.aporte != null && !sinCuenta && conPlazoPerfil && tasaPerfil != null;/.test(cli22)) F("22 · el mapa pide los grises con tasa también sin tasa elegida o sin el plazo del perfil");
+    if (TS.grisesConFlujos(["x", "y", "z"], new Map([["x", -150_000], ["y", -50_000], ["z", null]]), 100_000).join() !== "x") F("22 · los grises con tasa no son los Comprar que piden más que el aporte");
+    const rutaG = codigo("src/app/api/explorar/grises-tasa/route.ts");
+    if (!/if \(tasa == null\) return NextResponse\.json\(\{ error: "tasa" \}, \{ status: 400 \}\);/.test(rutaG) || !/if \(!regla\) return sinGrises;/.test(rutaG) || !/if \(plazo == null \|\| plazo >= 30 \|\| aporte == null\) return sinGrises;/.test(rutaG)) F("22 · la ruta de los grises con tasa responde sin tasa, sin la regla o sin el plazo del perfil");
+    // La sonda con tasa: la del motor, con pie, plazo y tasa del pedido; un aviso sin fila queda sin cifra; no escribe nada.
+    {
+      const vistos: string[] = [];
+      const adm = { from: () => { throw new Error("escribe o lee de más"); }, rpc: () => { throw new Error("escribe o lee de más"); } } as unknown as SupabaseClient;
+      const r = await TS.flujosConTasa(adm, ["A", "B"], { pie: 20, plazo: 20, tasa: 4.5 }, {
+        filas: async () => new Map([["A", { id: "A" } as never]]), cfg: async () => ({ uf: 39_600, tasa: 4.14 }),
+        sonda: ((_c: unknown, combo: unknown, cfg: unknown) => { vistos.push(JSON.stringify({ combo, cfg })); return { veredicto: "COMPRAR", score: 80, flujo: -91_234, cuota: 1 }; }) as never,
+      });
+      if (r.A !== -91_234 || r.B !== null || vistos.length !== 1 || vistos[0] !== JSON.stringify({ combo: { piePct: 20, plazoAnios: 20, tasa: 4.5 }, cfg: { uf: 39_600, tasa: 4.14 } })) F(`22 · la sonda con tasa no es la del motor con el pedido: ${JSON.stringify({ r, vistos })}`);
+    }
+    // El universo con tasa: una vez por tasa, plazo y pie, con un turno del sitio que se suelta; sin turno, espera (503 en la ruta).
+    {
+      TS.olvidarUniversosTasa();
+      let pedidos = 0, soltados = 0, sondas = 0;
+      const turnos = { pedir: async () => { pedidos++; return { clave: "t", valor: "v" }; }, soltar: async () => { soltados++; }, notar: () => {} };
+      const deps = { turnos: turnos as never, filas: async (i: string[]) => new Map(i.map((x) => [x, { id: x } as never])), cfg: async () => ({ uf: 1, tasa: 4.14 }), sonda: (() => { sondas++; return { veredicto: "COMPRAR", score: 1, flujo: -1, cuota: 1 }; }) as never };
+      const adm = {} as SupabaseClient;
+      await TS.flujosDelUniverso(adm, true, ["A", "B"], { pie: 20, plazo: 20, tasa: 4.5 }, deps);
+      await TS.flujosDelUniverso(adm, true, ["A", "B"], { pie: 20, plazo: 20, tasa: 4.5 }, deps);
+      if (pedidos !== 1 || soltados !== 1 || sondas !== 2) F(`22 · el universo con tasa no se calcula una vez con un turno que se suelta: ${pedidos}/${soltados}/${sondas}`);
+      let espera = false;
+      try { await TS.flujosDelUniverso(adm, true, ["A"], { pie: 20, plazo: 25, tasa: 4.5 }, { ...deps, turnos: { ...turnos, pedir: async () => "ocupado" } as never }); } catch (e) { espera = (e as { name?: string }).name === "RecalculoEnEspera"; }
+      if (!espera) F("22 · sin turno del sitio, el universo con tasa se calcula igual (el fusible no lo ve)");
+      TS.olvidarUniversosTasa();
+    }
+    // Lector 4 · Franco: sin tasa, EL MISMO contexto, sin calcular; con tasa, sus 3 dicen la cifra de la tarjeta.
+    {
+      const c0 = ctxBanco();
+      let calculo = 0;
+      const mismo = await T.ctxConTasa(c0, null, async (x) => { calculo++; return x; });
+      if (mismo !== c0 || calculo !== 0) F("22 · sin tasa, el contexto de Franco no es el mismo (o se calcula algo)");
+      if (JSON.stringify(T.mapaDelChat(null)) !== "{}" || JSON.stringify(T.mapaDelChat(undefined)) !== "{}" || JSON.stringify(T.mapaDelChat(4.5)) !== JSON.stringify({ mapa: { tasa: 4.5 } })) F("22 · el cuerpo del chat sin tasa no es el de antes (o con tasa no la manda)");
+      const cv = codigo("src/app/explorar/asesoria/conversacion.tsx");
+      if (!/\.\.\.\(!depto \? mapaDelChat\(cbRef\.current\.tasaMapa\) : \{\}\) \}\);/.test(cv) || !/tasaMapa: p\.tasaMapa \?\? null,/.test(codigo("src/app/explorar/asesoria/asesoria.tsx")) || !/tasaMapa=\{tasaPerfil\}/.test(cli22)) F("22 · la tasa del mapa no viaja con cada evento de la conversación del mapa");
+      // La cifra: con la tasa, «pones $X al mes» de sus 3 es la que calculó la sonda al plazo de la persona.
+      const cs = c0.universo.filter((x) => (x.flujo[20] ?? 0) < 0).slice(0, 3);
+      const con = TS.universoConFlujos(c0.universo, 20, new Map(cs.map((x, i) => [x.id, -123_400 - i])));
+      const cs2 = cs.map((x) => con.find((y) => y.id === x.id)!);
+      const e = estadoInicial({ cuenta: true });
+      e.tope = { tipo: "estimado", uf: 5000, limita: "pie", plazo: 20, supuestos: [] };
+      e.mirando = { ...e.mirando, tres: cs2.map((x) => x.id), porQue: { [cs2[0].id]: "pide_menos" } };
+      const t = razonTres(e, { ...c0, universo: con }, cs2, cs2[0]) ?? "";
+      if (!/\$123\.400 al mes/.test(t)) F(`22 · sus 3 con tasa no dicen la cifra calculada con ella: «${t}»`);
+      if (cs.length && con.find((y) => y.id === cs[0].id)!.flujo[30] !== cs[0].flujo[30]) F("22 · el universo con tasa cambia otros plazos que el de la persona");
+      const rc = codigo("src/app/api/asesoria/conversar/route.ts");
+      if (!/const tasaMapa = tasaElegidaDe\(\(b\.mapa as \{ tasa\?: unknown \} \| null \| undefined\)\?\.tasa\);/.test(rc) || !/ctxConTasa\(c, tasaMapa, async/.test(rc)
+        || !/r = await decidirConTasa\(estado, ev, ctx\);/.test(rc) || !/const r2 = await decidirConTasa\(estado, \{ tipo: "dice", texto: frase \}/.test(rc) || /= decidir\(estado, ev, ctx\)/.test(rc)) F("22 · la conversación no decide con el universo calculado con la tasa del mapa");
+      if (!/if \(tasaMapa == null \|\| plazoDe\(r\.estado\) === plazoTasa\) return r;/.test(rc)) F("22 · si el turno cambia el plazo, Franco no recalcula a ese plazo con la tasa");
+    }
+    // Lector 5 · la comparación de Franco: sin tasa, las condiciones y la columna de la noche de hoy; con tasa al plazo del perfil, la sonda.
+    {
+      const fin = { piePct: 20, plazo: 20 };
+      if (T.finConTasa(fin, null) !== fin || "tasa" in T.finConTasa(fin, undefined) || JSON.stringify(T.finConTasa(fin, 4.5)) !== JSON.stringify({ piePct: 20, plazo: 20, tasa: 4.5 })) F("22 · sin tasa, las condiciones de «De tu plata» no son las de antes");
+      const x = { cfg: { uf: 39_600, tasa: 4.14 }, otro: 1 };
+      const xT = T.insumosConTasa(x, 4.5);
+      if (T.insumosConTasa(x, null) !== x || xT.cfg.tasa !== 4.5 || xT.cfg.uf !== 39_600 || x.cfg.tasa !== 4.14) F("22 · sin tasa, «De tu plata» no corre con los mismos insumos (o con tasa los cambia de más)");
+      const srv22 = codigo("src/lib/franco-conversa/comparar-mapa-servidor.ts");
+      if (!/const tasaPerfil = plazoPerfil != null && p\.tasa != null \? p\.tasa : null;/.test(srv22) || !/const flujosTasa = tasaPerfil != null && plazoPerfil != null \? await flujosConTasa\(admin, p\.ids, \{ pie: PIE_PLAZO_PERFIL, plazo: plazoPerfil, tasa: tasaPerfil \}\) : null;/.test(srv22)
+        || !/if \(plazoPerfil != null\) flujo = flujosTasa \? flujosTasa\[id\] \?\? null : num\(e\[COLUMNA_FLUJO_PLAZO\[plazoPerfil\]\]\);/.test(srv22)) F("22 · la comparación de Franco al plazo del perfil no usa la tasa del mapa (o sin ella no lee la columna de la noche)");
+      if (!/const fin = finConTasa\(\{ piePct: condVista\.pie, plazo: condVista\.plazo \}, p\.tasa\);/.test(srv22)) F("22 · la tabla «Si el depto sube de valor» no corre con la tasa del mapa");
+      const viv = codigo("src/lib/activo/vivo-servidor.ts");
+      if (!/const \{ tir, flujo \} = plataYFlujo\(insumosConTasa\(a\.x, fin\.tasa\), a\.baseUF, fin\.piePct, fin\.plazo\);/.test(viv) || !/const col = conTasa \? null : columnaFlujo\(fin\.piePct, fin\.plazo\);/.test(viv)) F("22 · con tasa, «De tu plata» dice el «Pones al mes» de la noche (otra tasa)");
+    }
+    // Guardados (decisión 2): la tasa de hoy, dicha.
+    if (GUARDADOS_COPY.subConPlazo(20) !== "Con pie 20 %, 20 años y la tasa de hoy, arriendo tradicional" || GUARDADOS_COPY.sub !== "Con pie 20 % y 30 años, arriendo tradicional") F(`22 · la línea de Guardados con la regla no dice «la tasa de hoy» (o la de sin regla cambió): «${GUARDADOS_COPY.subConPlazo(20)}»`);
+    if (/tasa|filtros/.test(codigo("src/lib/explorar/guardados-servidor.ts").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, ""))) F("22 · Guardados lee una tasa (la del mapa no se guarda en la cuenta)");
+    // (4) Con la regla, lo calculado no busca el precio de los Ajustar que la regla clasifica; los demás, como siempre.
+    {
+      const srv = await import("../../../src/lib/explorar/portal-servidor");
+      const ahora = new Date("2026-12-16T15:00:00Z");
+      const at = "2026-12-16T12:00:00Z";
+      const fila = (id: string, combo: unknown) => ({ id, comuna: "Providencia", lat: -33.43, lng: -70.61, superficie_m2: 60, dormitorios: 2, banos: 2, precio_uf: 3100, arriendo_monto: 650000, evaluado_at: "2026-12-16T03:00:00Z", combo, pub_estado: null, pub_at: null, condicion: "usado", alta: null });
+      const correr = async (clases: Map<string, never> | null) => {
+        const llam: string[] = [], calc: string[] = [];
+        const rpc = (n: string, p: Record<string, unknown>) => Promise.resolve(
+          n === "explorar_universo_liviano" ? { data: [fila("B", null), fila("C", null), fila("E", { v: "AJUSTA SUPUESTOS", s: 65, f: -2, at })], error: null }
+          : n === "explorar_filas_para_sonda" ? { data: (p.ids as string[]).map((id) => { calc.push(id); return { id, comuna: "Providencia", lat: -33.43, lng: -70.61, superficie_m2: 60, dormitorios: 2, banos: 2, condicion: "usado", precio_uf: 3100 }; }), error: null }
+          : { data: 1, error: null });
+        await srv.universoYCapaCalculados({ rpc, from: () => ({}) } as never, { comunas: ["Providencia"], modalidad: "ltr", pie: 20, plazo: 30, tasa: 5 }, ahora, undefined, {
+          cfg: { uf: 39600, tasa: 4.1 }, conCapa: true, clasesRegla: clases,
+          sondaLtr: () => ({ veredicto: "AJUSTA SUPUESTOS", score: 66, flujo: -3, cuota: 1 }),
+          negociarLtr: (c) => { llam.push(String((c as { avisoId?: string; id?: string }).avisoId ?? (c as { id?: string }).id)); return { d: 4, p: 2970, s: 71, f: -5 }; } });
+        return { neg: llam.sort().join(), calc: calc.sort().join() };
+      };
+      const sin = await correr(null);
+      if (sin.neg !== "B,C,E" || sin.calc !== "B,C,E") F(`22 · sin la regla, lo calculado no busca el precio de cada Ajustar como hoy: ${JSON.stringify(sin)}`);
+      const con = await correr(new Map([["B", { clase: "ajustar", d: 5, p: 2950 } as never], ["E", { clase: "ajustar", d: 3, p: 3000 } as never]]));
+      if (con.neg !== "C" || con.calc !== "B,C") F(`22 · con la regla, lo calculado busca el precio de un Ajustar que viene de la regla (o recalcula uno guardado sin él): ${JSON.stringify(con)}`);
+    }
+    // La diferencia de la tasa de la noche (~4,10 %) contra la del activo (4,14 %) queda anotada como pendiente (decisión 5): no se toca.
+    if (!/## Pendiente: la tasa de la noche y la del activo/.test(readFileSync(join(RAIZ, "docs/motor/regla-comprar-tanda-9.md"), "utf8"))) F("22 · el acta de la tanda 9 no anota la diferencia de tasas como pendiente");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

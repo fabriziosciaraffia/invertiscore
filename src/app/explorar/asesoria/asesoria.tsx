@@ -144,6 +144,8 @@ export function Asesoria(p: {
   /** COMPARAR (tercera prueba del recorrido, 09-dic-2026): la comparación abierta en el mapa (solo los ids y sus condiciones; las cifras
    *  las recalcula el servidor) y cómo abrirla desde la conversación (ids vacíos: el mapa espera el primer depto). */
   comparando?: ComparandoChat | null;
+  /** La tasa elegida en el mapa (tanda 9 de la regla de Comprar): viaja con cada mensaje a Franco. null = la de hoy. */
+  tasaMapa?: number | null;
   /** El mapa está comparando (eligiendo deptos o con la comparación abierta): el reloj quieto no trae el guion (cuarta prueba, punto 2). */
   comparandoActivo?: boolean;
   /** Devuelve false (o una promesa de false) si la pantalla no pudo abrir la comparación: la conversación lo dice (accion-pantalla.ts). */
@@ -281,6 +283,7 @@ export function Asesoria(p: {
     escribiendo: () => textoConversa.current.trim().length > 0,
     alAcciones: (acciones, estado, mensajes, ev) => aplicarAcciones(acciones, estado, mensajes, ev),
     comparando: p.comparando ?? null,
+    tasaMapa: p.tasaMapa ?? null,
     pausaQuieto: !!p.comparandoActivo,
   });
   const capture = useCallback((ev: string, props: Record<string, string | number | boolean>) => { posthog?.capture(ev, props); }, [posthog]);

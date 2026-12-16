@@ -10,18 +10,21 @@ import { DemoFranco } from "./franco";
 import { DemoTanda6 } from "./tanda6";
 import { DemoTanda7 } from "./tanda7";
 import { DemoPanelT7 } from "./panel-t7";
+import { DemoTanda9 } from "./tanda9";
 import "@/app/explorar/asesoria/asesoria.css";
 import "@/app/explorar/explorar.css";
 import "@/app/dashboard/casa.css";
 
 export const dynamic = "force-dynamic";
 
-export default function ReglaComprarDemo({ searchParams }: { searchParams: { caso?: string } }) {
+export default function ReglaComprarDemo({ searchParams }: { searchParams: { caso?: string; ms?: string } }) {
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
   const caso = searchParams.caso ?? "dentro";
   if (caso.startsWith("franco")) return <DemoFranco caso={caso} />;
   if (caso.startsWith("t6-")) return <DemoTanda6 caso={caso} />;
   if (caso === "t7-panel") return <DemoPanelT7 />;
   if (caso.startsWith("t7-")) return <DemoTanda7 caso={caso} />;
+  // Tanda 9 (16-dic-2026): la tasa del mapa en la tarjeta (t9-hoy · t9-30 · t9-20 · t9-20-espera · t9-guardados).
+  if (caso.startsWith("t9-")) return <DemoTanda9 caso={caso} ms={searchParams.ms != null && Number.isFinite(Number(searchParams.ms)) ? Number(searchParams.ms) : null} />;
   return <DemoRegla caso={caso} />;
 }

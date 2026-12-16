@@ -19,6 +19,7 @@
 // «PRONTO: INVIERTE CON FRANCO» (11-nov-2026): en un usado o un nuevo de inmobiliaria que da ✓ Comprar o − Ajustar negociable, debajo de lo que la tarjeta
 // ya tiene, el botón secundario «Invierte con Franco» (con y sin cuenta); inscrito, la etiqueta. «Analizar este» sigue primero.
 // ─────────────────────────────────────────────────────────────────────────────
+import { cuerpoFlujoPlazo } from "@/lib/regla-comprar/tasa";
 import { useCodigos } from "./use-codigos";
 import { conCodigo, sinCortarCodigo } from "@/lib/explorar/codigo";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -181,25 +182,30 @@ export function useLugares(ids: readonly string[]): Record<string, string | null
 export const CIERRE_DESLIZAR_PX = 80;
 const esTelefonoAhora = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 767px)").matches;
 
-/** Los flujos de la tarjeta al plazo del perfil (solo si hay plazo menor que 30): undefined mientras llegan. */
-export function useFlujoPlazo(ids: string[], plazo: number | null): Record<string, number | null> {
-  const [flujos, setFlujos] = useState<Record<string, number | null>>({});
+/** Los flujos de la tarjeta al plazo del perfil (solo si hay plazo menor que 30): undefined mientras llegan.
+ *  CON LA TASA ELEGIDA (tanda 9 de la regla de Comprar, 16-dic-2026): `tasa` viaja en el cuerpo y la ruta calcula esa combinación (el
+ *  plazo del perfil con la tasa del mapa). Lo recibido se guarda por plazo y tasa: al cambiar de tasa, la cifra de la otra no queda a la
+ *  vista (vuelve «…» hasta que llega la nueva). Sin tasa, el cuerpo es el de antes: `{ ids }`. */
+export function useFlujoPlazo(ids: string[], plazo: number | null, tasa: number | null = null): Record<string, number | null> {
+  const [porCombo, setPorCombo] = useState<Record<string, Record<string, number | null>>>({});
+  const combo = `${plazo}|${tasa ?? ""}`;
   // Sin ids no se pide nada (14-dic-2026): comparar pasa [] cuando no compara, y la ruta responde 400 a una lista vacía.
-  const clave = plazo != null && plazo < 30 && ids.length > 0 ? `${plazo}|${ids.join(",")}` : "";
+  const clave = plazo != null && plazo < 30 && ids.length > 0 ? `${combo}|${ids.join(",")}` : "";
   useEffect(() => {
     if (!clave) return;
     let vivo = true;
-    void fetch("/api/explorar/flujo-plazo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) })
+    void fetch("/api/explorar/flujo-plazo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpoFlujoPlazo(ids, tasa)) })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { flujos?: Record<string, number | null> } | null) => { if (vivo && d?.flujos) { const r = d.flujos; setFlujos((f) => ({ ...f, ...Object.fromEntries(ids.map((id) => [id, r[id] ?? null])) })); } })
+      .then((d: { flujos?: Record<string, number | null> } | null) => { if (vivo && d?.flujos) { const r = d.flujos; setPorCombo((m) => ({ ...m, [combo]: { ...(m[combo] ?? {}), ...Object.fromEntries(ids.map((id) => [id, r[id] ?? null])) } })); } })
       .catch(() => undefined);
     return () => { vivo = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave]);
-  return flujos;
+  return porCombo[combo] ?? SIN_FLUJOS;
 }
+const SIN_FLUJOS: Record<string, number | null> = {};
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, noTeAlcanza, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null, regla = null }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, noTeAlcanza, abajo = 0, alMedir, plazo = null, plazoMapa = 30, tasa = null, comparar = null, regla = null }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -249,6 +255,8 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
    *  ese plazo. `plazoMapa`: el del filtro del mapa, el que vale sin perfil. */
   plazo?: number | null;
   plazoMapa?: number;
+  /** La tasa elegida en Filtros (tanda 9 de la regla de Comprar): con el plazo del perfil, el flujo se pide con ella. null = la de hoy. */
+  tasa?: number | null;
   /** LA REGLA DE COMPRAR (tanda 3, láminas 19 y 19a): null = la tarjeta de siempre. Con ella: el chip sin puntaje, el titular de un Comprar
    *  con perfil, las cuatro celdas con sus nombres de la lámina y el gris por aporte (regla-comprar/tarjeta.ts). */
   regla?: ReglaTarjeta | null;
@@ -305,7 +313,7 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   };
   const alSoltar = (e: React.PointerEvent<HTMLElement>) => { const a = arrastre.current; if (a && a.id === e.pointerId) soltar(!!a.vertical && a.dy > CIERRE_DESLIZAR_PX); };
   const tipos = useCalle(pines.map((p) => p.avisoId));
-  const flujos = useFlujoPlazo(pines.map((p) => p.avisoId), plazo);
+  const flujos = useFlujoPlazo(pines.map((p) => p.avisoId), plazo, tasa);
   // EL METRO, AL INSTANTE (26-nov-2026): sale de la lista de estaciones del repo (lugar.ts › metroCercano), sin esperar al servidor; al
   // servidor solo se le pide el barrio o la avenida de los que no tienen metro a menos de 1 km.
   const metros = useMemo(() => new Map(pines.map((p) => [p.avisoId, Number.isFinite(p.lat) && Number.isFinite(p.lng) ? metroCercano(p.lat, p.lng) : null])), [pines]);

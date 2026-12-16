@@ -80,8 +80,12 @@ export const GUARDADOS_COPY = {
   titulo: "Guardados",
   sub: `Con pie ${PIE_POR_DEFECTO} % y ${PLAZO_POR_DEFECTO} años, arriendo tradicional`,
   /** EL ENCABEZADO CON EL PLAZO DEL MAPA (16-dic-2026): con la regla, el pie y el plazo con que se calcula lo que pones al mes, los mismos
-   *  de la tarjeta del mapa para esa persona. Sin plazo, el de siempre. */
-  subConPlazo: (plazo: number | null | undefined) => `Con pie ${PIE_POR_DEFECTO} % y ${plazo ?? PLAZO_POR_DEFECTO} años, arriendo tradicional`,
+   *  de la tarjeta del mapa para esa persona. Sin plazo, el de siempre.
+   *  LA TASA, NOMBRADA (tanda 9 de la regla de Comprar, 16-dic-2026, decisión 2 de Fabrizio): Guardados NO toma la tasa elegida en el mapa
+   *  (esa viaja con el mapa y no se guarda en la cuenta): calcula con la de hoy y lo dice. Esta línea es la que se pone al lado de la tarjeta
+   *  del mapa —promete «los mismos de la tarjeta»—, así que sin nombrar la tasa, una cifra distinta a la del mapa con otra tasa se leería
+   *  como contradicción. Sin número: la de hoy es la del motor, y el mapa también la llama así («la de hoy», Filtros). */
+  subConPlazo: (plazo: number | null | undefined) => `Con pie ${PIE_POR_DEFECTO} %, ${plazo ?? PLAZO_POR_DEFECTO} años y la tasa de hoy, arriendo tradicional`,
   comparar: (n: number) => (n >= COMPARAR_MIN_GUARDADOS ? `Comparar ${n}` : "Comparar"),
   marca: `Marca de ${COMPARAR_MIN_GUARDADOS} a ${COMPARAR_MAX_GUARDADOS} para compararlos.`,
   verEnMapa: "Ver en el mapa",

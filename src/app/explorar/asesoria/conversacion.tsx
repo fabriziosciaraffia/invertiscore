@@ -85,6 +85,7 @@ export type { EnlaceBarra, MensajeHilo, MemoriaServidor };
 // La comparación en el hilo (cuarta prueba): las funciones puras viven en lib (las prueba FRANCO-BASE §31 sin la pantalla).
 export { bloqueCmpEnHilo, borrarCmpPendiente, guardarCmpPendiente, leerCmpPendiente, sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
 import { sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
+import { mapaDelChat } from "@/lib/regla-comprar/tasa";
 import { sinCortarCodigo, textoBurbujaFranco } from "@/lib/explorar/codigo";
 type Guardado = GuardadoConversacion;
 export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | null => (!r ? null : "analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
@@ -153,6 +154,9 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
   /** La comparación abierta en el mapa (tercera prueba del recorrido, 09-dic-2026): SOLO los ids y las condiciones; las cifras las
    *  recalcula el servidor. Viaja con cada evento de la conversación del mapa mientras está abierta. */
   comparando?: ComparandoChat | null;
+  /** LA TASA DEL MAPA (tanda 9 de la regla de Comprar, 16-dic-2026): la elegida en Filtros (null = la de hoy). Viaja con CADA evento de la
+   *  conversación del mapa —no solo con una comparación abierta—, así Franco calcula sus 3 y sus tablas con ella. No se guarda en la cuenta. */
+  tasaMapa?: number | null;
   /** Mientras el mapa compara, el reloj quieto no corre (cuarta prueba, punto 2). */
   pausaQuieto?: boolean }) {
   const claveDepto = claveDeptoBarra(p.depto);
@@ -218,7 +222,7 @@ export function useConversacion(p: { activa: boolean; alAcciones: (a: Comando[],
     setEnviando(true);
     try {
       const depto = cbRef.current.depto ?? null;
-      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}), ...(!depto && (extra?.comparando ?? cbRef.current.comparando) ? { pantalla: { comparando: extra?.comparando ?? cbRef.current.comparando } } : {}) });
+      const cuerpo = JSON.stringify({ estado: antes.estado, evento: ev, ...(extra?.creditos != null ? { creditos: extra.creditos } : {}), ...(ev.tipo === "dice" && !ev.guiado && !depto ? { franco: ultimoDeFranco(antes.hilo) } : {}), ...(depto ? { depto } : {}), ...(!depto && (extra?.comparando ?? cbRef.current.comparando) ? { pantalla: { comparando: extra?.comparando ?? cbRef.current.comparando } } : {}), ...(!depto ? mapaDelChat(cbRef.current.tasaMapa) : {}) });
       let r = await fetch(RUTA_CONVERSAR, { method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo });
       for (let intento = 0; reintentaConversar(r.status, intento); intento++) {
         setConPuntos(true);

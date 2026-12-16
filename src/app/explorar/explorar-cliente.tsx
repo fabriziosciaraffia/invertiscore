@@ -64,6 +64,7 @@ import type { RespuestaUniverso } from "@/lib/explorar/portal-servidor";
 import { lineaNoAlcanza } from "@/lib/franco-conversa/base/comandos";
 import { pieNecesarioUF } from "@/lib/tope/regla";
 import { conParteBase, conParteNo, conReglaPedida, conSello, urlUniverso } from "@/lib/explorar/url-noche";
+import { fuenteGris } from "@/lib/regla-comprar/tasa";
 import { TarjetaPin, useFlujoPlazo } from "./tarjeta-pin";
 import { CompararMapa, useNombresComparar } from "./comparar-mapa-vista";
 import { sinCortarCodigo } from "@/lib/explorar/codigo";
@@ -703,11 +704,33 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const reglaMapa = regla && filtros.modalidad !== "str" ? regla : null;
   const grisesPlazoSet = useMemo(() => (regla?.grisesPlazo ? new Set(regla.grisesPlazo) : null), [regla?.grisesPlazo]);
   const conPlazoPerfil = plazoVivo != null && plazoVivo === plazoPerfil && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO;
+  // LA TASA ELEGIDA AL PLAZO DEL PERFIL (tanda 9 de la regla de Comprar, 16-dic-2026): la tarjeta, la comparación y los grises a ese plazo
+  // se piden con la tasa del mapa (la misma sonda que el mapa: regla-comprar/tasa-servidor.ts). En renta corta y sin tasa, como antes.
+  const tasaPerfil = filtros.modalidad !== "str" ? filtros.tasa ?? null : null;
+  const pideGrisesTasa = !!reglaMapa && reglaMapa.aporte != null && !sinCuenta && conPlazoPerfil && tasaPerfil != null;
+  const [grisesTasa, setGrisesTasa] = useState<{ tasa: number; ids: Set<string> } | null>(null);
+  useEffect(() => {
+    if (!pideGrisesTasa || tasaPerfil == null) return;
+    let vivo = true;
+    const pedir = async (intento: number): Promise<void> => {
+      const r = await fetch(conReglaPedida("/api/explorar/grises-tasa", reglaCarga.current), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tasa: tasaPerfil }) }).catch(() => null);
+      if (!vivo || !r) return;
+      // Sin turno del sitio (503), vuelve a pedir: hasta tres veces, a los segundos que diga la ruta.
+      if (r.status === 503 && intento < 3) { await new Promise((ok) => setTimeout(ok, 1000 * Number(r.headers.get("Retry-After") ?? 3))); if (vivo) return pedir(intento + 1); return; }
+      const d = r.ok ? ((await r.json().catch(() => null)) as { ids?: string[] } | null) : null;
+      if (vivo && d?.ids) setGrisesTasa({ tasa: tasaPerfil, ids: new Set(d.ids) });
+    };
+    void pedir(0);
+    return () => { vivo = false; };
+  }, [pideGrisesTasa, tasaPerfil]);
   const esGrisAporte = useCallback((p: PinMapa | undefined): boolean => {
     if (!reglaMapa || reglaMapa.aporte == null || sinCuenta || !p || filtroAsesoria?.todos) return false;
-    if (conPlazoPerfil && grisesPlazoSet) return grisesPlazoSet.has(p.avisoId);
+    // Con la tasa elegida al plazo del perfil: la lista de esa tasa; mientras llega, ninguno (nunca la de otra tasa).
+    const fuente = fuenteGris({ conPlazoPerfil, tasa: tasaPerfil, hayGrisesPlazo: !!grisesPlazoSet });
+    if (fuente === "tasa") return grisesTasa?.tasa === tasaPerfil && grisesTasa.ids.has(p.avisoId);
+    if (fuente === "plazo") return !!grisesPlazoSet?.has(p.avisoId);
     return grisPorAporte({ comprar: claseDePin(p) === "comprar", flujo: p.flujo, aporte: reglaMapa.aporte });
-  }, [reglaMapa, sinCuenta, filtroAsesoria?.todos, conPlazoPerfil, grisesPlazoSet]);
+  }, [reglaMapa, sinCuenta, filtroAsesoria?.todos, conPlazoPerfil, grisesPlazoSet, tasaPerfil, grisesTasa]);
   const todos = useMemo((): PinMapa[] => {
     // LA ASESORÍA (27-nov-2026): con su filtro puesto, el mapa muestra solo los Comprar que calzan con la persona.
     // v2 (lámina 06/06b): sin filtros del mapa, su perfil sobre el universo entero; con filtros dentro del perfil, los suyos que
@@ -1187,7 +1210,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const pinesComparar = useMemo(() => marcados.map((id) => porId.get(id) ?? conocidos.get(id)).filter((p): p is PinMapa => !!p), [marcados, porId, conocidos]);
   // Las cifras de cada columna son las de su tarjeta: el flujo al plazo del perfil (si el mapa está en su plazo por defecto) o el del mapa.
   const plazoCmpPerfil = plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO ? plazoVivo : null;
-  const flujosCmp = useFlujoPlazo(verComparar ? marcados : [], plazoCmpPerfil);
+  const flujosCmp = useFlujoPlazo(verComparar ? marcados : [], plazoCmpPerfil, tasaPerfil);
   const flujoComparar = (p: PinMapa): number | null => (plazoCmpPerfil != null ? flujosCmp[p.avisoId] ?? null : p.flujo);
   const plazoComparar = plazoCmpPerfil ?? filtros.plazo;
   /** La comparación abierta, para la conversación: solo los ids y las condiciones del mapa (las cifras las recalcula el servidor). */
@@ -1579,6 +1602,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               firmo={firmoAsesoria}
               cerroCuenta={cerroCuentaAsesoria}
               comparando={comparandoChat} comparandoActivo={eligiendoCmp || verComparar}
+              tasaMapa={tasaPerfil}
               alComparar={compararDesdeFranco}
               alTerminarComparar={terminarComparar}
             />
@@ -1609,6 +1633,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               // El flujo al plazo del perfil solo con el mapa en su plazo por defecto: si eligió otro en Filtros, vale ese (y lo dice).
               plazo={plazoVivo != null && plazoVivo < PLAZO_POR_DEFECTO && filtros.plazo === PLAZO_POR_DEFECTO ? plazoVivo : null}
               plazoMapa={filtros.plazo}
+              // Con la tasa elegida (tanda 9 de la regla de Comprar), el flujo al plazo del perfil se pide con ella; en renta corta, como antes.
+              tasa={tasaPerfil}
               regla={reglaMapa ? { aporte: reglaMapa.aporte, todos: !!filtroAsesoria?.todos } : null}
               comparar={{ modo: eligiendoCmp && marcados.length > 0 && marcados.length < COMPARAR_MAPA_MAX ? "eligiendo" : "libre", marcados, alComparar: empezarComparar, alCompararConEste: compararConEste }}
               sinCuenta={sinCuenta}

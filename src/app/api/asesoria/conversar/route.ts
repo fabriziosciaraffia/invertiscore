@@ -25,10 +25,14 @@ import { codigosEnTexto } from "@/lib/explorar/codigo";
 import { codigosDeAvisos, resolverCodigos } from "@/lib/explorar/codigo-servidor";
 import { respuestaCodigo } from "@/lib/franco-conversa/base/codigos-charla";
 import { avisosCargables, columnasDelServidor, pantallaCmpValida } from "@/lib/franco-conversa/comparar-mapa-servidor";
-import { PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
+import { PLAZO_POR_DEFECTO, tasaElegidaDe } from "@/lib/deptos/estandar";
+import { flujosDelUniverso, PIE_PLAZO_PERFIL, universoConFlujos } from "@/lib/regla-comprar/tasa-servidor";
+import { ctxConTasa } from "@/lib/regla-comprar/tasa";
+import { esRecalculoEnEspera } from "@/lib/explorar/turnos-recalculo";
+import type { PlazoMascara } from "@/lib/asesoria/aporte";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
-import type { EstadoConversacion } from "@/lib/franco-conversa/base/estado";
+import type { EstadoConversacion, Evento } from "@/lib/franco-conversa/base/estado";
 import { refDeptoValida, type RefDepto } from "@/lib/franco-conversa/depto/depto-abierto";
 import { datosDelDepto } from "@/lib/franco-conversa/depto/datos-servidor";
 import { claveSaludo, decidirEnDepto, SIN_DEPTO, sinRespuestaDuda, temaDepto, vaAlLectorSim, vueltaDe, type CtxDepto } from "@/lib/franco-conversa/depto/responder";
@@ -88,7 +92,7 @@ export async function POST(request: Request) {
   if (!acceso.habilitada || !acceso.prueba) return NextResponse.json({ error: "no-existe" }, { status: 404 });
   const crudo = await request.text().catch(() => "");
   if (crudo.length > MAX_BYTES) return NextResponse.json({ error: "grande" }, { status: 413 });
-  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown; pantalla?: unknown };
+  let b: { estado?: unknown; evento?: unknown; creditos?: unknown; franco?: unknown; depto?: unknown; pantalla?: unknown; mapa?: unknown };
   try { b = JSON.parse(crudo || "{}"); } catch { return NextResponse.json({ error: "json" }, { status: 400 }); }
   const ev = eventoValido(b.evento);
   if (!ev) return NextResponse.json({ error: "evento" }, { status: 400 });
@@ -276,6 +280,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "no-disponible" }, { status: 503 });
   }
 
+  // LA TASA DEL MAPA (tanda 9 de la regla de Comprar, 16-dic-2026, decisión 1 de Fabrizio): con una tasa elegida en Filtros, sus 3 y las
+  // tablas de Franco dicen lo que pones al mes calculado con ella al plazo de la persona, la misma cifra que la tarjeta (tasa-servidor.ts).
+  // La manda la pantalla con cada evento (`mapa.tasa`); no se guarda en la cuenta. Sin tasa, el contexto es byte a byte el de hoy.
+  const tasaMapa = tasaElegidaDe((b.mapa as { tasa?: unknown } | null | undefined)?.tasa);
+  const plazoDe = (e: EstadoConversacion): PlazoMascara => e.tope?.plazo ?? 30;
+  let plazoTasa = plazoDe(estado);
+  const conTasa = (c: Ctx, plazo: PlazoMascara): Promise<Ctx> => ctxConTasa(c, tasaMapa, async (x) =>
+    ({ ...x, universo: universoConFlujos(x.universo, plazo, await flujosDelUniverso(admin, reglaPersona, x.universo.map((y) => y.id), { pie: PIE_PLAZO_PERFIL, plazo, tasa: tasaMapa! })) }));
+  try {
+    ctx = await conTasa(ctx, plazoTasa);
+  } catch (e) {
+    // Sin turno del sitio o con la base lenta: 503, y la pantalla reintenta (reintentaConversar). Nunca la cifra de la noche con otra tasa.
+    if (!esRecalculoEnEspera(e)) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "tasa", userId: user?.id ?? null });
+    return NextResponse.json({ error: "no-disponible" }, { status: 503 });
+  }
+  /** decidir con la tasa del mapa: si el turno cambió el plazo (contestó la pregunta del plazo), se calcula ese y se decide de nuevo. */
+  const decidirConTasa = async (e: EstadoConversacion, evento: Evento, c: Ctx) => {
+    const r = decidir(e, evento, c);
+    if (tasaMapa == null || plazoDe(r.estado) === plazoTasa) return r;
+    plazoTasa = plazoDe(r.estado);
+    ctx = await conTasa(ctx, plazoTasa);
+    return decidir(e, evento, { ...c, universo: ctx.universo });
+  };
+
   // Los análisis que le quedan (los manda la pantalla, que ya los muestra): solo para decirlo en «Toca Ver este depto» (punto 7).
   ctx = { ...ctx, creditos: creditosDe(b.creditos) };
   // E (el recorrido de la página, tercera prueba, 09-dic-2026): con cuenta, la conversación del mapa lee una vez el perfil guardado
@@ -339,7 +367,11 @@ export async function POST(request: Request) {
     if (!p || huellaPerfil(p) === huellaAntes) return;
     waitUntil(guardarPerfilConversacion(admin, user.id, p, { esPrueba: acceso.prueba }).catch((e) => captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "perfil", userId: user.id })));
   };
-  const r = decidir(estado, ev, ctx);
+  let r: ReturnType<typeof decidir>;
+  try { r = await decidirConTasa(estado, ev, ctx); } catch (e) {
+    if (!esRecalculoEnEspera(e)) captureApiError(e, { ruta: "POST /api/asesoria/conversar", operacion: "tasa", userId: user?.id ?? null });
+    return NextResponse.json({ error: "no-disponible" }, { status: 503 });
+  }
   guardarPerfil(r.estado);
   if (!r.decision.modelo) {
     if (lectura) await anotar({ sesion_hash: sesion, ip_hash: huella.ip, paso: "lector", fila: lectura.motivo, sin_respuesta: false, pregunta: null, costo_usd: costoLector, ms: lectura.ms, es_prueba: true });
@@ -376,7 +408,7 @@ export async function POST(request: Request) {
     // EL DATO QUE EL CÓDIGO NO LEYÓ: el código vuelve a decidir con él, escrito como lo lee el clasificador. El modelo no elige el paso.
     const frase = fraseDeEntendido(res.entendido, perfilSabido(estado));
     if (frase) {
-      const r2 = decidir(estado, { tipo: "dice", texto: frase }, { ...ctxSinFicha, trasDuda: true });
+      const r2 = await decidirConTasa(estado, { tipo: "dice", texto: frase }, { ...ctxSinFicha, universo: ctx.universo, trasDuda: true });
       guardarPerfil(r2.estado);
       const resp = armarRespuesta({ estado: r2.estado, decision: r2.decision, duda: () => "", puntoMuertoS: ctx.puntoMuertoS });
       if (res.respuesta) resp.mensajes = mensajesDe([{ p: "duda", pregunta: parteDuda.pregunta, sobre: null }, ...r2.decision.partes.filter((x) => x.p !== "duda")], r2.estado.turno, () => res.respuesta);

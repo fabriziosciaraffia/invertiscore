@@ -6,6 +6,7 @@
 // la config de hoy: así lo en vivo reproduce la noche (con pie 20 % a 30 años, la TIR de tu plata es exactamente `tir_pie20_g*`).
 // Solo lee. No toca scraped_properties más que para leer la ficha del aviso, como el cron.
 // ─────────────────────────────────────────────────────────────────────────────
+import { insumosConTasa } from "@/lib/regla-comprar/tasa";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { avisoYCandidato, COLS_FILA_ACTIVO, radioDeFila, type FilaCompleta } from "./fila-activo";
 import { arriendoDeFila, plataYFlujo, tirDelDepto, type Insumos, type TirPlata } from "./regla-activo";
@@ -22,7 +23,8 @@ const COLS_FLUJO = "flujo_10, flujo_15, flujo_20, flujo_30, flujo_20_25, flujo_2
 
 /** El pie (%) y el plazo con que se calcula «De tu plata»: los de la vista que la muestra (en la conversación, los de la tarjeta de
  *  comparación; corrección A2 de la tanda 4, 14-dic-2026). */
-export interface FinVivo { piePct: number; plazo: number }
+/** `tasa` (tanda 9 de la regla de Comprar, 16-dic-2026): la tasa elegida en el mapa. Sin ella, la del cálculo del activo, como antes. */
+export interface FinVivo { piePct: number; plazo: number; tasa?: number | null }
 
 /** Lo que el aviso guardó de la noche y lo que hace falta para correr el motor con ello. */
 export interface AvisoVivo {
@@ -95,14 +97,16 @@ export async function avisoVivo(admin: SupabaseClient, avisoId: string, opts: { 
 /** LA TABLA «SI EL DEPTO SUBE DE VALOR»: «Del depto» (sin crédito) y «De tu plata» (con el pie y el plazo de `fin`), y lo que pones al
  *  mes de esa misma corrida. La misma función que usará el informe (tanda 7). Puro sobre el aviso ya leído. */
 export function gananciasVivo(a: AvisoVivo, fin: FinVivo): GananciasVivo {
-  const { tir, flujo } = plataYFlujo(a.x, a.baseUF, fin.piePct, fin.plazo);
+  // Con la tasa elegida (tanda 9), el crédito se corre con ella y lo del mes es el de esa corrida (la noche no la conoce).
+  const conTasa = fin.tasa != null;
+  const { tir, flujo } = plataYFlujo(insumosConTasa(a.x, fin.tasa), a.baseUF, fin.piePct, fin.plazo);
   // «Del depto» es la de la noche cuando está: la decidió con el valor del medio sin redondear (calcularActivo), y recalcularla con el
   // valor guardado (redondeado a la UF) la corre hasta 0,01 punto (medido el 14-dic: 13 de 60). Sin la de la noche, en vivo.
   const depto = a.guardado.depto.g1 != null ? a.guardado.depto : tirDelDepto(a.x, a.baseUF);
   // «PONES AL MES» COHERENTE CON EL MAPA (decisión 1 de Fabrizio, 14-dic-2026): con el pie y el plazo que la noche guarda, la cifra es la
   // del mapa. La corrida en vivo usa la tasa y la UF del cálculo del activo (las de la TIR), y la evaluación de la noche, las suyas: medido
   // el 14-dic sobre 60 avisos, difieren en una mediana de $4.062 al mes (la tasa subió de ~4,10 a 4,14 % entre una y otra).
-  const col = columnaFlujo(fin.piePct, fin.plazo);
+  const col = conTasa ? null : columnaFlujo(fin.piePct, fin.plazo);
   const noche = col ? a.flujosNoche[col] ?? null : null;
   return { depto, plata: tir, flujo: noche ?? flujo, flujoVivo: flujo, fin };
 }

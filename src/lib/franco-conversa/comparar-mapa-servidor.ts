@@ -20,6 +20,8 @@ import { claveComboPortal } from "@/lib/explorar/portal-servidor";
 import { reportarFalloQuery } from "@/lib/observabilidad";
 import { precioObjetivoUF, veredictoDeNivel } from "@/lib/regla-comprar/tarjeta";
 import { avisoVivo, gananciasVivo } from "@/lib/activo/vivo-servidor";
+import { flujosConTasa, PIE_PLAZO_PERFIL } from "@/lib/regla-comprar/tasa-servidor";
+import { finConTasa } from "@/lib/regla-comprar/tasa";
 
 /** Un nivel de la regla leído de la base: solo los tres valores; cualquier otra cosa, null. */
 const nivelDeTexto = (v: unknown): "Comprar" | "Ajustar" | "No conviene" | null => (v === "Comprar" || v === "Ajustar" || v === "No conviene" ? v : null);
@@ -60,6 +62,10 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   const plazoPerfil = delPerfil != null && delPerfil < PLAZO_POR_DEFECTO ? delPerfil : null;
   // Las condiciones que dice la nota: las de la vista.
   const condVista = { plazo: plazoPerfil ?? p.plazo, pie: plazoPerfil != null ? 20 : p.pie };
+  // LA TASA ELEGIDA AL PLAZO DEL PERFIL (tanda 9 de la regla de Comprar, 16-dic-2026): la tarjeta pide ese plazo con la tasa del mapa
+  // (flujo-plazo con `tasa`), así que la comparación de Franco calcula lo mismo, con la misma sonda. Sin tasa, la columna de la noche.
+  const tasaPerfil = plazoPerfil != null && p.tasa != null ? p.tasa : null;
+  const flujosTasa = tasaPerfil != null && plazoPerfil != null ? await flujosConTasa(admin, p.ids, { pie: PIE_PLAZO_PERFIL, plazo: plazoPerfil, tasa: tasaPerfil }) : null;
   const sel = ["aviso_id", "precio_uf", "arriendo", "evaluado_at", ...(fuente.tipo === "noche" ? [`veredicto_${fuente.suf}`, `score_${fuente.suf}`, `flujo_${fuente.suf}`, `negociar_${fuente.suf}`] : ["combos"]), ...(plazoPerfil != null ? [COLUMNA_FLUJO_PLAZO[plazoPerfil]] : []), ...(regla ? ["nivel_activo", "rebaja_comprar_pct", "rebaja_sobre_15", "g_empate", "g_pesimista", "tir_sin_deuda_g1", "comuna"] : [])];
   const [{ data: ae, error: e1 }, { data: sp, error: e2 }, lugares] = await Promise.all([
     admin.from("avisos_evaluados").select(sel.join(", ")).in("aviso_id", p.ids),
@@ -81,7 +87,8 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
   const frenos = regla ? new Set(((await admin.from("sii_freno_comuna").select("comuna")).data ?? []).map((r: { comuna: string }) => normalComuna(r.comuna))) : null;
   const ganancias: Record<string, NonNullable<NonNullable<DeptoCmpMapa["regla"]>["ganancias"]> | null> = {};
   if (regla && o.ganancias) {
-    const fin = { piePct: condVista.pie, plazo: condVista.plazo };
+    // Con la tasa elegida (tanda 9), la TIR de tu plata y lo del mes se calculan con ella (vivo-servidor.ts › gananciasVivo).
+    const fin = finConTasa({ piePct: condVista.pie, plazo: condVista.plazo }, p.tasa);
     await Promise.all(p.ids.map(async (id) => {
       try {
         const a = await avisoVivo(admin, id);
@@ -109,7 +116,7 @@ export async function columnasDelServidor(admin: SupabaseClient, p: PantallaCmp,
       const c = ((e.combos as Record<string, unknown> | null) ?? {})[fuente.clave] as { v?: unknown; s?: unknown; f?: unknown; i?: unknown; n?: { p?: unknown; d?: unknown } | null } | undefined;
       v = c?.v ?? null; score = num(c?.s); flujo = num(c?.f); neg = c?.n ?? null; ingreso = num(c?.i);
     }
-    if (plazoPerfil != null) flujo = num(e[COLUMNA_FLUJO_PLAZO[plazoPerfil]]);
+    if (plazoPerfil != null) flujo = flujosTasa ? flujosTasa[id] ?? null : num(e[COLUMNA_FLUJO_PLAZO[plazoPerfil]]);
     const monto = p.str ? ingreso : num((e.arriendo as { monto?: unknown } | null)?.monto);
     const arriendo = monto != null && monto > 0 ? monto : null;
     if (regla) {

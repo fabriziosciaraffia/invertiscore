@@ -784,7 +784,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
     {
       if (TARJETA_COPY.aPlazo(15) !== "a 15 años" || TARJETA_COPY.aPlazo(30) !== "a 30 años") F("23 · la tarjeta no dice el plazo del flujo");
       const tj = codigo("src/app/explorar/tarjeta-pin.tsx");
-      if (!/const flujos = useFlujoPlazo\(pines\.map\(\(p\) => p\.avisoId\), plazo\);/.test(tj) || !/const flujoVisto = plazo != null && plazo < 30 \? flujos\[p\.avisoId\] : p\.flujo;/.test(tj)) F("23 · la tarjeta no usa el flujo al plazo del perfil");
+      // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 9): la tarjeta pide el flujo al plazo del perfil también con la tasa elegida
+      // (useFlujoPlazo con `tasa`; sin ella el pedido es el de antes, lo prueba REGLA-COMPRAR §22 con la llamada exacta).
+      if (!/const flujos = useFlujoPlazo\(pines\.map\(\(p\) => p\.avisoId\), plazo, tasa\);/.test(tj) || !/const flujoVisto = plazo != null && plazo < 30 \? flujos\[p\.avisoId\] : p\.flujo;/.test(tj)) F("23 · la tarjeta no usa el flujo al plazo del perfil");
       if (!/<span className="ex-cifra-plazo" data-explorar="flujo-plazo">\{TARJETA_COPY\.aPlazo\(plazo != null && plazo < 30 \? plazo : plazoMapa\)\}<\/span>/.test(tj)) F("23 · la tarjeta no dice «a N años» (con perfil su plazo; sin perfil, el del mapa, 30 por defecto)");
       const rt = codigo("src/app/api/explorar/flujo-plazo/route.ts");
       if (!/if \(!user\) return NextResponse\.json\(\{ error: "sin-sesion" \}, \{ status: 401 \}\);/.test(rt) || !/\.from\("inv_perfiles"\)\.select\("plazo_anios"\)\.eq\("user_id", user\.id\)/.test(rt) || /b\.plazo|body\.plazo/.test(rt)) F("23 · la ruta del flujo por plazo no exige sesión o no lee el plazo de SU perfil");

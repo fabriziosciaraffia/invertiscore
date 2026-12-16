@@ -217,8 +217,12 @@ export async function universoYCapaCalculados(
   const conCapa = !!deps.conCapa;
   // Vigente para lo que se pide: con la capa, un Ajustar guardado sin su descuento (de antes del 04-nov-2026) se calcula de nuevo.
   // Un Ajustar guardado sin su descuento (de antes del 04-nov-2026 en renta larga, o de antes del 25-nov en renta corta) se calcula de nuevo.
-  const vigente = (r: { combo?: unknown; evaluado_at?: string | null }) =>
-    comboVigente(r.combo, r.evaluado_at, ahora) && !(conCapa && (r.combo as ComboPortal).v === "AJUSTA SUPUESTOS" && (r.combo as ComboPortal).n === undefined);
+  // LA REGLA (tanda 9, 16-dic-2026, decisión 4 de Fabrizio): con la regla, el precio de un Ajustar que está en la noche con la regla viene de
+  // la regla (`clasesRegla`: su precio objetivo), así que lo calculado no lo busca y un Ajustar guardado sin él está vigente para ESA
+  // persona. Para quien no tiene la regla nada cambia: un Ajustar sin su descuento se calcula de nuevo, como siempre.
+  const precioDeLaRegla = (id: string) => q.modalidad === "ltr" && !!deps.clasesRegla?.has(id);
+  const vigente = (r: { id: string; combo?: unknown; evaluado_at?: string | null }) =>
+    comboVigente(r.combo, r.evaluado_at, ahora) && !(conCapa && !precioDeLaRegla(r.id) && (r.combo as ComboPortal).v === "AJUSTA SUPUESTOS" && (r.combo as ComboPortal).n === undefined);
   // La UF de los tramos del cap rate: la misma config que lee la evaluación (si no hay nada que calcular, se lee igual, una vez).
   let cfgTramos: number | null = deps.cfg?.uf ?? null;
   const turnos = deps.turnos;
@@ -276,7 +280,7 @@ export async function universoYCapaCalculados(
         const s = sondaLtr(cand, combo, cfg, ahora);
         c = { v: s?.veredicto ?? null, s: s?.score ?? null, f: s?.flujo ?? null, at: ahora.toISOString() };
         // El − Ajustar: la regla de la noche (el descuento mínimo a Comprar, bisección de 0,1 punto, mismo tope) con esta combinación.
-        if (conCapa && c.v === "AJUSTA SUPUESTOS") {
+        if (conCapa && c.v === "AJUSTA SUPUESTOS" && !precioDeLaRegla(r.id)) {
           const n = negociarLtr(cand, q.pie, cfg, ahora, TOPE_NEGOCIAR_PCT, { plazo: q.plazo, tasa: q.tasa ?? null, alPublicado: c.v });
           c.n = n ? { d: n.d, p: n.p, s: n.s, f: n.f } : null;
         }
