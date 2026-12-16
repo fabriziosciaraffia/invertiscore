@@ -22,8 +22,9 @@ import {
 } from "@/lib/consentimiento";
 import { antesDeIrse, posthogCliente } from "@/lib/posthog-cliente";
 
-/** El mismo tamaño para los dos: alto, ancho fijo, borde, letra. */
-const BOTON = "h-10 w-28 shrink-0 rounded-full border text-[14px] font-semibold transition-opacity";
+/** El mismo tamaño para los dos: alto, ancho fijo, borde, letra. Se ven de 40 px, pero el área de toque mide 44 (acta 17-dic-2026,
+ *  Fabrizio, punto 4): un ::before transparente que sale 3 px arriba y abajo (se mide desde adentro del borde de 1 px: 38 + 3 + 3 = 44). Lo fija VOCABULARIO §14. */
+const BOTON = "relative h-10 w-28 shrink-0 rounded-full border text-[14px] font-semibold transition-opacity before:absolute before:inset-x-0 before:-inset-y-[3px] before:content-['']";
 const LLENO = "border-[var(--franco-text)] bg-[var(--franco-text)] text-[var(--franco-bg)] hover:opacity-85";
 const BORDE = "border-[var(--franco-text)] bg-transparent text-[var(--franco-text)] hover:opacity-70";
 const ENLACE = "text-[var(--franco-text)] underline underline-offset-2";

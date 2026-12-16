@@ -819,3 +819,15 @@
 /* EL GRIS DEL PERFIL (tanda 6, lámina 17a): por qué no le alcanza, en un bloque gris claro entre la franja y los botones. */
 .ex-no-alcanza { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--franco-bg, #F4F5F7); color: var(--franco-text, #14181F); font-size: 13px; line-height: 18px; }
 .ex-no-alcanza b { font-weight: 700; }
+
+/* ⚠ ACTA 17-dic-2026 (Fabrizio, punto 4 de lo que queda antes del merge): el ÁREA DE TOQUE de los botones chicos del mapa llega a 44 px
+   sin cambiar cómo se ven, con un ::after transparente que sale del botón (lo mismo que «Comparar» del inicio). Filtros y Entrar miden
+   36 con un borde de 1 px (el pseudo se mide desde adentro del borde: 34 + 5 + 5 = 44). Compartir y Guardar miden 32, sin borde: salen
+   6 px a los lados y arriba y 12 abajo, porque en la tarjeta los 6 de arriba son de la cabecera de la hoja (la que tiene la ✕, que
+   tiene que seguir ganando): 32 + 12 = 44 en la tarjeta, 50 en la lista. Entre ellos dos (van pegados) cada uno sale 1 px y no le
+   quita toques al otro. Lo fija VOCABULARIO §14. */
+.ex-boton, .ex-entrar, .ex-corazon, .ex-compartir { position: relative; }
+.ex-boton::after, .ex-entrar::after { content: ""; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }
+.ex-corazon::after, .ex-compartir::after { content: ""; position: absolute; top: -6px; right: -6px; bottom: -12px; left: -6px; }
+.ex-compartir:has(+ .ex-corazon)::after { right: -1px; }
+.ex-compartir + .ex-corazon::after { left: -1px; }

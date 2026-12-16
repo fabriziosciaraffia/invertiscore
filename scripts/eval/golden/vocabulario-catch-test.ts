@@ -26,6 +26,7 @@
 //      la serifa (la única que queda es la marca).
 // 12 · LOS AJUSTES DEL 17-dic-2026: el rótulo de las cifras del mapa en dos líneas si no cabe, y «Ver este depto» del mapa a 44 px.
 // 13 · «Ver este depto» donde se gasta un crédito y «Ver el depto» donde ya está pagado (acta 17-dic-2026, al pasar la regla a CLAUDE.md).
+// 14 · El área de toque de 44 px en Filtros, Entrar, Compartir, Guardar y los botones del aviso de cookies, sin cambiar cómo se ven.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -278,6 +279,28 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   const botonesB4 = Array.from(sinComentarios(leer("src/lib/invierte-v2/b4-correo.ts")).matchAll(/boton: "(Ver [^"]*depto[^"]*)"/g)).map((m) => m[1]);
   if (!botonesB4.length || botonesB4.some((t) => t !== "Ver el depto")) F(`13 · los correos de Invierte (b4-correo.ts) dicen «${botonesB4.join(" / ") || "?"}»: lo pagado es «Ver el depto»`);
 
+  // ── 14 · EL ÁREA DE TOQUE DE 44 PX (acta 17-dic-2026, Fabrizio, punto 4): Filtros y Entrar (36), Compartir y Guardar (32) y los botones
+  // del aviso de cookies (40) se ven igual, pero un pseudo-elemento transparente lleva el área de toque a 44 de alto. Se suma el alto
+  // del botón (su regla), MENOS su borde (un pseudo absoluto se mide desde adentro del borde: así faltaba 1 px por lado, medido en el
+  // navegador), con lo que sale el pseudo arriba y abajo; el botón tiene que ser `position: relative` para que el pseudo lo siga. En la
+  // tarjeta, arriba de Compartir y Guardar está la cabecera de la hoja (con la ✕), que gana: para ellos cuenta solo lo de abajo.
+  const decls = (css: string, sel: string) => Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter((m) => m[1].split(",").map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(";");
+  const px = (d: string, prop: string) => { const m = d.match(new RegExp(`(?:^|[;\\s])${prop}:\\s*(-?\\d+)px`)); return m ? Number(m[1]) : null; };
+  for (const sel of [".ex-boton", ".ex-entrar", ".ex-corazon", ".ex-compartir"]) {
+    const base = decls(exCss, sel), tras = decls(exCss, `${sel}::after`);
+    const alto = px(base, "height") ?? px(base, "min-height") ?? 0;
+    const arriba = -(px(tras, "top") ?? px(tras, "inset") ?? 0), abajo = -(px(tras, "bottom") ?? px(tras, "inset") ?? 0);
+    const borde = Number((base.match(/(?:^|[;\s])border:\s*(\d+)px/) ?? [])[1] ?? 0), adentro = alto - 2 * borde;
+    const icono = sel === ".ex-corazon" || sel === ".ex-compartir";
+    const toque = icono ? adentro + abajo : adentro + arriba + abajo;
+    if (!/position:\s*relative/.test(base) || !/content:\s*""/.test(tras) || !/position:\s*absolute/.test(tras) || toque < 44)
+      F(`14 · ${sel} tiene ${toque} px de área de toque (${adentro} adentro del borde + ${icono ? 0 : arriba} + ${abajo}): el mínimo es 44`);
+  }
+  const ck = sinComentarios(leer("src/components/consentimiento/AvisoCookies.tsx"));
+  const boton = (ck.match(/const BOTON = "([^"]*)"/) ?? [])[1] ?? "";
+  const altoCk = Number((boton.match(/(?:^| )h-(\d+)(?: |$)/) ?? [])[1]) * 4, salidaCk = Number((boton.match(/before:-inset-y-\[(\d+)px\]/) ?? [])[1]);
+  if (!/(^| )relative( |$)/.test(boton) || !/before:absolute/.test(boton) || !/before:content-\[''\]/.test(boton) || !(altoCk - 2 + 2 * salidaCk >= 44) || !/(^| )border( |$)/.test(boton) || !/className=\{`\$\{BOTON\} \$\{BORDE\}`\}/.test(ck) || !/className=\{`\$\{BOTON\} \$\{LLENO\}`\}/.test(ck))
+    F(`14 · los botones del aviso de cookies no llegan a 44 px de área de toque («${boton}»)`);
 }
 
 export async function runVocabularioTier(): Promise<{ hard: number }> {
