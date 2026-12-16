@@ -229,3 +229,123 @@ Leído en `/dev/regla-comprar?caso=t7-ajustar` y `t7-no`, a 360 px.
 | 9 | La frase del titular del motor (punto 4) | — | Corregido en esta pasada. | — |
 
 No se construyó nada de esta lista.
+
+---
+
+# Tanda 7, segunda parte (15-dic-2026): el interior del informe con la regla
+
+Con la regla, nada dentro del informe ni alrededor contradice a la portada. Los informes ya creados y los del asistente no cambian: sin
+`results.regla`, todo lo de siempre. Lo fija el tier REGLA-COMPRAR §20.
+
+**Ajuste de la portada (aprobada):** la fila va sin los dos puntos: «Si sube lo esperable, el depto gana al año (sin crédito)».
+
+## 1 · Las dos TIR: la tabla «Si el depto sube de valor» (lámina 19b)
+
+La TIR suelta a 10 años y su «bajo 6 % conviene más otra inversión» salen de «Las cifras que tienes que ver». En su lugar, la tabla:
+
+| Cuánto sube | Del depto | De tu plata |
+|---|---|---|
+| Sube 1 % al año · *lo esperable en Ñuñoa* | 2,7 % | −0,5 % |
+| Sube 3 % al año | 4,7 % | 5,9 % |
+| Sube 5 % al año | 6,7 % | 10,9 % |
+
+*(t7-no.)* Nota: «Del depto: sin crédito. De tu plata: con pie 20 % a 30 años.» Se calcula al crear el informe con la misma función que
+usa Franco (`tirConG`, `informe-servidor.ts`), con el pie y el plazo del informe, y se guarda en `results.regla.tabla`.
+
+## 2 · La caja de la portada y la tabla: el mismo número
+
+La caja «Ganancia de tu plata (TIR)» lleva la línea chica **«si sube lo esperable»**. La fila de lo esperable de la tabla **reusa**
+`tirDepto` y `tirPlata` de la portada (no los recalcula), así que dicen el mismo número; también el mismo signo menos («−0,5 %»).
+
+**Cuando lo esperable no es 1, 3 ni 5 % (propuesta, construida):** entra como **cuarta fila, en su orden**, marcada «lo esperable en
+[comuna]», con las mismas cifras que la caja. Santiago (t7-freno, lo esperable 0,4 %):
+
+| Cuánto sube | Del depto | De tu plata |
+|---|---|---|
+| Sube 0,4 % al año · *lo esperable en Santiago* | 5,5 % | 8,4 % |
+| Sube 1 % al año | 6,1 % | 10,0 % |
+| Sube 3 % al año | 8,1 % | 14,8 % |
+| Sube 5 % al año | 10,1 % | 18,9 % |
+
+Así hay una sola cifra para lo esperable, la de la caja, y la tabla sigue con sus tres escenarios fijos.
+
+## 3 · «A qué precio cerrar»: el texto exacto de cada nivel
+
+Sin «pie 25 %», sin el «✓ Comprar» del motor y sin el umbral de «Hasta dónde». El valor de la fila y el cuerpo de la ventana:
+
+| Nivel | Valor de la fila | Ventana |
+|---|---|---|
+| Comprar | Conviene al precio publicado | «Conviene a UF 4.401, el precio publicado: deja ganancia aunque el depto suba solo 1 % al año.» «No necesita rebaja para convenir.» |
+| Ajustar | Conviene desde UF 4.396 | «Conviene desde UF 4.396, 10 % menos que el precio publicado (UF 4.901).» «A ese precio, si sube lo esperable en Ñuñoa (1 % al año), el depto gana 5,4 % al año sin crédito.» |
+| Ajustar por poco | Conviene desde UF X | «Al precio publicado (UF Y) conviene por poco: si el arriendo sale algo más bajo, deja de convenir.» «Con holgura, conviene desde UF X, P % menos.» |
+| No conviene (más de 15 %) | Sin precio objetivo | «Ni con 15 % menos llega a convenir: no hay un precio objetivo.» «Para convenir tendría que subir S al año; lo esperable en [comuna] es G.» |
+| No conviene | Sin precio objetivo | «No hay un precio objetivo: para convenir tendría que subir 4 % al año, y lo esperable en Ñuñoa es 1 %.» (sin empate: «No hay un precio objetivo: ni subiendo mucho de valor llega a convenir.») |
+
+El capítulo I deja de decir el veredicto del motor: con la regla no van «el caso ya es COMPRAR» ni «Cuánto aguanta… cambie el veredicto».
+
+## 4 · «Plusvalía»: lo que hace la regla
+
+- Fila: «Plusvalía · Lo esperable 1 % al año» · «Ñuñoa 2015–2025 · escenario a 10 años 3 %», sin rojo.
+- Gráfico: «Cuánto subió Ñuñoa, contra el 3 % del escenario a 10 años».
+- **Lo que entra al informe.** «Para decidir si conviene, Franco usa lo esperable en Ñuñoa: 1 % al año. El 3 % es solo el escenario de
+  «Tu resultado a 10 años»: proyecta sobre lo que vale el depto en el mercado, no sobre lo que pagaste.»
+- Qué significa: «Ñuñoa subió 3,0 % real al año entre 2015 y 2025. Franco no decide con ese ritmo: decide con lo esperable, 1 % al año.»
+
+## 5 · «Tu resultado a 10 años», un escenario rotulado
+
+«Tu resultado a 10 años · Si sube 3 % al año $167,3 MM · tu parte al vender el año 10 · ×1,85 sobre lo puesto», sin la TIR del motor
+(a 3 % no coincide con la fila de 3 % de la tabla: t7-no da 7,8 % contra 5,9 %). En «Cómo se calcula» sale la TIR y «Es la cifra que usa
+la TIR» pasa a «Escenario: si sube 3 % al año.». La zona y la ventana de comparables dicen «el escenario a 10 años usa 3 %».
+
+## 6 · El panel, las tarjetas, la imagen para compartir y la vista previa
+
+- **Panel** (`/dashboard`): cada informe con la regla dice su nivel («Comprar», «Ajustar», «No conviene») y una raya en «Puntaje»; el
+  filtro nombra los niveles igual. Lo lee de `results.regla` con la regla encendida para la persona (`regla-comprar/panel-servidor.ts`).
+  Los conteos y el filtro los hace Postgres: **migración `20261218_panel_nivel_regla.sql`, sin aplicar** (verificada como vista temporal:
+  1.689 filas idénticas a la de hoy; los seis casos de nivel, iguales a `nivelVisible`).
+- **La línea «tu informe»** de las tarjetas ya analizadas (mapa, lista, selección, Guardados): «✕ No conviene · en tu cuenta desde el
+  15-dic», sin puntaje y sin «hoy la noche da…» (la noche que reciben es la del motor).
+- **La imagen para compartir** (`/api/og`): «EL VEREDICTO DE FRANCO», el nivel en grande (rojo solo No conviene) y el titular de la
+  portada; sin «Franco Score». **La vista previa del enlace**: el titular, sin «Franco Score: N/100».
+- **El PDF de renta larga no existe desde T5** (03-sep-2026): `/analisis/[id]/documento` redirige al informe y `/api/analisis/[id]/pdf`
+  responde 410. No hay PDF que cambiar ni que mostrar; cuando vuelva, nace sobre la portada de la regla.
+- Con No conviene no hay puntaje en ninguna parte: ni en la portada, ni en el panel, ni en las tarjetas, ni en la imagen, ni en la vista previa.
+
+## 7 · «Así no cierra al precio pedido»
+
+Con la regla no se dibuja (era la frase del motor bajo la portada, ya quitada). En el interior de los seis casos t7 no queda ningún
+«pedido», «pide» ni «pides» (leído con el texto entero de la página y de cada ventana).
+
+## 8 · Lo que queda del motor dentro de un informe con la regla (solo lectura, después de construir)
+
+Leído en `/dev/regla-comprar?caso=t7-comprar`, `t7-ajustar` y `t7-no`, a 360 px, con cada ventana abierta.
+
+| # | Dónde | Texto | ¿Contradice? |
+|---|---|---|---|
+| 1 | Portada de Comprar y Ajustar | «Franco Score 66 de 100» | No: portada aprobada; con No conviene no va. |
+| 2 | «Las cifras que tienes que ver» y sus ventanas | Cap rate bruto/neto, Cash on cash, Flujo mensual, Cobertura de cuota | No: son datos (su vocabulario va con su rediseño). |
+| 3 | «Cuánto renta» | «…para llegar a la rentabilidad de Santiago (5,0%) hace falta que el arriendo suba un 36%…; la palanca está en el precio (capítulo III).» | No: es el cap rate contra la comuna, y el capítulo III ya dice el precio de la regla. |
+| 4 | «Tu resultado a 10 años» | «Valor de venta estimado · 3% real al año desde la compra»; «…si Ñuñoa no rinde el 3%…»; «Motor Franco · proyección a 3% anual» | No: escenario rotulado («Si sube 3 % al año» en la fila y en la ventana). |
+| 5 | «Plusvalía» (gráfico) | «3% real al año desde 2015», «+34% al 3%» | No: la línea del escenario, rotulada en el título. |
+| 6 | «Ubicación» y comparables | «la comuna se valorizó 3,0% real al año» | No: es historia de la zona; el pie dice «el escenario a 10 años usa 3 %». |
+| 7 | «Cómo se calcula» | «Motor Franco · UF … · proyección a 10 años»; «Si vendes el año 10, te queda … Escenario: si sube 3 % al año.» | No: escenario rotulado. |
+
+La lista queda **solo con datos y escenarios rotulados**: nada dice otro veredicto, otro precio ni otro criterio de convenir.
+
+## Guardas (§20) y pruebas en rojo
+
+El §20 fija la tabla (lámina, mismo número que la caja, la cuarta fila, la función de la regla), la línea «si sube lo esperable», la
+fila sin dos puntos, los textos de «A qué precio cerrar» por nivel (y sin pie, «✓», «Hasta dónde» ni «pedido»), el capítulo I sin el
+veredicto del motor, la plusvalía, el escenario rotulado en el V, la planilla, la zona y los comparables, el «%» pegado a su número, el
+panel (nivel, raya, filtro, vista), las tarjetas, la imagen, la vista previa y que todo eso se apague con la regla apagada para el dueño.
+**40 mutaciones del §20 + las 23 de la primera parte (63): todas en rojo** (`mut9.cjs`, restaura cada archivo desde su copia en memoria).
+Una reescrita, con acta en el código: §19 (n) — el informe de cada caso ahora se arma en `muestra-t7.ts` (lo comparten la página, el
+panel de muestra y la imagen), no en `tanda7.tsx`.
+
+## Capturas (`docs/motor/capturas-tanda-7/`)
+
+- El informe entero a 360 × 740: `t7-comprar-informe-entero-360.png`, `t7-ajustar-…`, `t7-no-…` (y `t7-freno-…`, Santiago).
+- Las ventanas que cambiaron: `t7-*-cap-III-360.png`, `-cap-IV-`, `-cap-V-`, `-cap-calculo-`; la tabla: `t7-*-tabla-360x740.png` / `-390x844`.
+- El panel: `t7-panel-360.png`, `t7-panel-1366.png` (`/dev/regla-comprar?caso=t7-panel`).
+- La imagen para compartir: `t7-comprar-imagen-compartir.png`, `t7-ajustar-…`, `t7-no-…` (la misma pieza que `/api/og`, dibujada con
+  satori: en Windows, `next dev` no carga la fuente de `@vercel/og`; en el preview, `/dev/regla-comprar/og?caso=…`).
