@@ -5,29 +5,11 @@
 // reglaDelAviso a pie 20 % y 30 años, sin su id), y el informe de abajo es el motor recalculado con el precio, el arriendo, el tamaño, la
 // comuna y la tasa de ese aviso: lo que te sobra o pones al mes, la TIR y el puntaje cuadran entre sí. t7-freno es un Comprar de
 // Santiago, la comuna con más freno del SII (lo esperable es 0,4 %, no 1 %).
-import type { FullAnalysisResult } from "@/lib/types";
-import { recomputeResultsForLegacy } from "@/lib/analysis/recompute-results-for-legacy";
 import { recomputeShortTermForLegacy } from "@/lib/analysis/recompute-short-term-for-legacy";
 import { PremiumResults } from "@/app/analisis/[id]/results-client";
 import { STRResultsClient } from "@/app/analisis/renta-corta/[id]/results-client";
-import fixtures from "@/app/dev/drawers-pixel/fixtures.json";
-import { portadaRegla, type ReglaInforme } from "@/lib/regla-comprar/informe";
-import muestras from "./muestras-t7.json";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const FIX = fixtures as Record<string, any>;
-
-interface Muestra { comuna: string; precioUF: number; arriendo: number; m2: number; dormitorios: number; banos: number; lat: number; lng: number; antiguedad: number | null; gastos: number | null; flujo2030: number | null; regla: ReglaInforme }
-const MUESTRAS = muestras as unknown as Record<string, Muestra>;
-
-/** El aviso real de cada caso; t7-cambio es el Ajustar con el arriendo cambiado por la persona. */
-function muestraDe(caso: string): Muestra | null {
-  if (caso === "t7-cambio") {
-    const m = MUESTRAS["t7-ajustar"];
-    return m ? { ...m, regla: { ...m.regla, cambio: "arriendo", fuente: "vivo" } } : null;
-  }
-  return MUESTRAS[caso] ?? null;
-}
+import { portadaRegla } from "@/lib/regla-comprar/informe";
+import { FIX, informeDeMuestra } from "./muestra-t7";
 
 export function DemoTanda7({ caso }: { caso: string }) {
   if (caso === "t7-renta-corta") {
@@ -43,22 +25,7 @@ export function DemoTanda7({ caso }: { caso: string }) {
         userId={null} isSharedView={false} userCredits={0} simulacionStr={fix.simulacion ?? null} zonaStr={fix.zonaStr ?? null} />
     );
   }
-  const fix = FIX.nunoaLtr;
-  const m = muestraDe(caso);
-  const base = fix.input_data;
-  // El informe del aviso: el de muestra con el precio, el arriendo, el tamaño, la comuna y la tasa del aviso real; el motor recalcula.
-  const input = m
-    ? { ...base, precio: m.precioUF, arriendo: m.arriendo, superficie: m.m2, dormitorios: m.dormitorios, banos: m.banos, comuna: m.comuna, lat: m.lat, lng: m.lng,
-        gastos: m.gastos ?? base.gastos, contribuciones: Math.round((base.contribuciones * m.precioUF) / base.precio), piePct: m.regla.piePct, plazoCredito: m.regla.plazo,
-        tasaInteres: m.regla.insumos.tasa, ...(m.antiguedad != null ? { antiguedad: m.antiguedad } : {}) }
-    : base;
-  const persisted = fix.results as FullAnalysisResult;
-  const uf = m ? m.regla.insumos.uf : persisted?.metrics?.precioCLP && base.precio ? persisted.metrics.precioCLP / base.precio : 38800;
-  const snap = fix.medianaSnapshot;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const results = (recomputeResultsForLegacy(input as any, uf, (snap && !m ? { mediana: snap.mediana, n: snap.n ?? 0 } : undefined) as any, new Date(fix.created_at)) ?? persisted) as FullAnalysisResult;
-  const regla = m?.regla ?? null;
-  const comuna = m?.comuna ?? fix.comuna;
+  const { fix, m, input, uf, snap, results, regla, comuna } = informeDeMuestra(caso);
   const portada = regla ? portadaRegla(regla, { flujo: results?.metrics?.flujoNetoMensual ?? null, score: results?.score ?? null, comuna, codigo: "F-48210" }) : null;
   return (
     <div className="doc-lienzo" data-caso={caso}>
