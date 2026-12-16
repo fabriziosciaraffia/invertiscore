@@ -301,8 +301,9 @@ la TIR» pasa a «Escenario: si sube 3 % al año.». La zona y la ventana de com
 
 - **Panel** (`/dashboard`): cada informe con la regla dice su nivel («Comprar», «Ajustar», «No conviene») y una raya en «Puntaje»; el
   filtro nombra los niveles igual. Lo lee de `results.regla` con la regla encendida para la persona (`regla-comprar/panel-servidor.ts`).
-  Los conteos y el filtro los hace Postgres: **migración `20261218_panel_nivel_regla.sql`, sin aplicar** (verificada como vista temporal:
-  1.689 filas idénticas a la de hoy; los seis casos de nivel, iguales a `nivelVisible`).
+  Los conteos y el filtro los hace Postgres: **migración `20261216_panel_nivel_regla.sql`, aplicada por Claude el 16-dic-2026** (versión
+  `20261216102108`; antes y después, las mismas 1.689 filas y la misma huella, `security_invoker` intacto). El archivo se llamó
+  `20261218_…` hasta el 16-dic: la fecha iba adelantada y se corrigió a la real (ver «Fechas de las migraciones», abajo).
 - **La línea «tu informe»** de las tarjetas ya analizadas (mapa, lista, selección, Guardados): «✕ No conviene · en tu cuenta desde el
   15-dic», sin puntaje y sin «hoy la noche da…» (la noche que reciben es la del motor).
 - **La imagen para compartir** (`/api/og`): «EL VEREDICTO DE FRANCO», el nivel en grande (rojo solo No conviene) y el titular de la
@@ -349,3 +350,24 @@ panel de muestra y la imagen), no en `tanda7.tsx`.
 - El panel: `t7-panel-360.png`, `t7-panel-1366.png` (`/dev/regla-comprar?caso=t7-panel`).
 - La imagen para compartir: `t7-comprar-imagen-compartir.png`, `t7-ajustar-…`, `t7-no-…` (la misma pieza que `/api/og`, dibujada con
   satori: en Windows, `next dev` no carga la fuente de `@vercel/og`; en el preview, `/dev/regla-comprar/og?caso=…`).
+
+## Fechas de las migraciones (16-dic-2026)
+
+Fabrizio pidió la fecha real en `panel_nivel_regla` y revisar las demás. La fecha real es la de `supabase_migrations.schema_migrations`
+(cuándo se aplicó), y el orden del nombre es el orden en que se vuelven a correr. Lo que encontré:
+
+| Archivo | Se aplicó | Quién lo escribió | Hecho |
+|---|---|---|---|
+| `20261218_panel_nivel_regla.sql` | 16-dic 10:21 | esta rama | **renombrado a `20261216_…`** (no comparte funciones con nadie: el orden no cambia nada) |
+| `20261216_regla_comprar_*` (6 archivos) | 13-dic 16:04 a 16:15 | esta rama | **sin renombrar**: ver abajo |
+| `20261217_regla_comprar_margen.sql` | 15-dic 15:03 | margen (en master) | sin renombrar: está en master |
+| `20261214_avisos_precio_bajo_radio.sql` | 11-dic 22:50 | recorrido | sin renombrar: no es de esta rama |
+| `20261215_alternativas_precio_bajo_radio.sql` | 12-dic 14:49 | recorrido | sin renombrar: no es de esta rama |
+
+**Por qué los seis de la regla no se renombran solos.** `20261214_avisos_precio_bajo_radio` y `20261215_alternativas_precio_bajo_radio`
+definen las mismas funciones que la regla (`explorar_mapa`, `explorar_mapa_todos`, `explorar_pines`, `explorar_negociar`,
+`explorar_universo_liviano`, `deptos_candidatos`, `deptos_conteo`, `asesoria_candidatos`, `invierte_alternativas`) y se aplicaron
+ANTES. Con `20261213_regla_…`, la regla quedaría ordenada antes que ellas y, al volver a correr las migraciones, la versión sin regla
+pisaría a la de la regla. Arreglarlo bien es renombrar el conjunto entero con la versión completa de `schema_migrations`
+(`20261211225020_avisos_precio_bajo_radio.sql`, …, `20261213160427_regla_comprar_parte1_guardar.sql`, …,
+`20261215150317_regla_comprar_margen.sql`), que deja el orden igual al real. Toca archivos de master y del recorrido: se propone, no se hace.

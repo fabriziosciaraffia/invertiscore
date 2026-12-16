@@ -284,8 +284,10 @@ export const COMPARTIR_COPY = {
   },
   /** LA HOJA DEL DEPTO COMPARTIDO (04-nov-2026, la pasada de Fabrizio; compartido-hoja.tsx). */
   /** Con la regla, el botón no lleva precio en ningún nivel (revisión de la tanda 5, 15-dic-2026): el precio objetivo ya va en
-   *  «Conviene desde UF X» (un «Ver este depto a UF 2.996» junto a un publicado de UF 3.180 se leía como el precio del depto). */
-  hoja: { titulo: "Te compartieron este depto", verMapa: "Ver el mapa", verDepto: "Ver el depto" },
+   *  «Conviene desde UF X» (un «Ver este depto a UF 2.996» junto a un publicado de UF 3.180 se leía como el precio del depto).
+   *  Dice «Ver este depto» (16-dic-2026, Fabrizio): en toda la app, «Ver este depto» donde abrirlo gasta un análisis y «Ver el depto»
+   *  donde ya está pagado. Abrir un depto compartido gasta uno. */
+  hoja: { titulo: "Te compartieron este depto", verMapa: "Ver el mapa", verDepto: "Ver este depto" },
 } as const;
 
 /** Los eventos de compartir (PostHog). La vista del enlace sale del servidor, `explorar_compartido_vista` (vista-entrada.ts ›

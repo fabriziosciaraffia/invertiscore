@@ -600,8 +600,9 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     if (/"nivel_sin_margen"/.test(/const sel = \[[^\n]*/.exec(srv)?.[0] ?? "")) F("16 · el nivel sin margen va en la lectura principal: sin la migración, la comparación entera fallaría");
   }
 
-  // 17 · LA REVISIÓN DE LA TANDA 5 (15-dic-2026, Claude en el preview): (1) con la regla, el botón del enlace compartido dice «Ver el depto»
-  // sin precio en todos los niveles; (2) el enlace caído titula «Mira estos parecidos:», pone los Comprar primero y cada Ajustar dice su
+  // 17 · LA REVISIÓN DE LA TANDA 5 (15-dic-2026, Claude en el preview): (1) con la regla, el botón del enlace compartido dice «Ver este depto»
+  // sin precio en todos los niveles (ACTA 16-dic-2026, Fabrizio: era «Ver el depto», un error de la tanda 5; la regla de toda la app es
+  // «Ver este depto» donde abrirlo gasta un análisis y «Ver el depto» donde ya está pagado, y abrir un depto compartido gasta uno); (2) el enlace caído titula «Mira estos parecidos:», pone los Comprar primero y cada Ajustar dice su
   // «Conviene desde UF X» en ciruela; (3) el código F- va sin cifras tabulares (con ellas, Inter se ve monoespaciada); (4) el orden de
   // «Qué es convenir» lo fija TEMA_A3 en §11. Se dibujan las piezas de verdad (renderToStaticMarkup), no se lee su fuente.
   {
@@ -613,7 +614,7 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const boton = (h: string) => /data-explorar="compartido-analizar"[^>]*>([^<]*)</.exec(h)?.[1] ?? null;
     for (const [nom, pin] of [["Ajustar", AJ], ["Comprar", CO]] as const) {
       const b = boton(hoja(pin, true));
-      if (b !== COMPARTIR_COPY.hoja.verDepto || b !== "Ver el depto") F(`17 · con la regla, el botón del enlace de un ${nom} dice «${b}», no «Ver el depto»`);
+      if (b !== COMPARTIR_COPY.hoja.verDepto || b !== "Ver este depto") F(`17 · con la regla, el botón del enlace de un ${nom} dice «${b}», no «Ver este depto» (sin precio)`);
     }
     if (!/Conviene desde UF 2\.996/.test(hoja(AJ, true))) F("17 · el enlace de un Ajustar ya no dice «Conviene desde UF 2.996»");
     if (boton(hoja(AJ, false)) !== "Ver este depto a UF 2.996") F(`17 · apagada, el botón del Ajustar cambió: «${boton(hoja(AJ, false))}»`);
@@ -997,7 +998,7 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
   //       escenario rotulado «si sube 3 % al año», sin la TIR del motor (que a 3 % no coincide con la fila de 3 % de la tabla: t7-no da 7,8
   //       contra 5,9); la planilla del cálculo tampoco la muestra, y «la cifra que usa la TIR» pasa a «Escenario: si sube 3 % al año».
   //   (e) El panel, la línea «tu informe» de las tarjetas, la imagen para compartir y la vista previa del enlace dicen el nivel, sin puntaje.
-  //       La vista del panel cuenta y filtra con el nivel (migración 20261218_panel_nivel_regla). El PDF de renta larga no existe desde T5.
+  //       La vista del panel cuenta y filtra con el nivel (migración 20261216_panel_nivel_regla). El PDF de renta larga no existe desde T5.
   //   Los informes de antes y los del asistente no cambian: sin results.regla, todo lo de siempre.
   {
     const I = await import("../../../src/lib/regla-comprar/informe");
@@ -1118,7 +1119,7 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
       if (/Franco Score|\d+\/100/.test(I.COMPARTIR_REGLA.descripcion("", { ...base, nivel: "No conviene", gEmpate: 4 } as unknown as RI, "Ñuñoa"))) F("20 · la descripción con la regla lleva puntaje");
       const cs = codigo("src/lib/regla-comprar/compartir-servidor.ts");
       if (!/return \(await reglaEncendida\(admin, fila\.user_id\)\.catch\(\(\) => false\)\) \? r : null;/.test(cs)) F("20 · lo que se comparte lee la regla aunque esté apagada para el dueño");
-      const mig = codigo("supabase/migrations/20261218_panel_nivel_regla.sql");
+      const mig = codigo("supabase/migrations/20261216_panel_nivel_regla.sql");
       if (!/WHEN a\.tipo_analisis IS DISTINCT FROM 'short-term'::text AND jsonb_typeof\(a\.results -> 'regla'::text\) = 'object'::text THEN/.test(mig) || !/OR \(\(a\.results -> 'regla'::text\) ->> 'rebajaSobre15'::text\) = 'true'::text THEN 'BUSCAR OTRA'::text/.test(mig)) F("20 · la vista del panel no cuenta con el nivel de la regla");
     }
   }

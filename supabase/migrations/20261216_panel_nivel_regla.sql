@@ -1,5 +1,7 @@
 -- ═════════════════════════════════════════════════════════════════════════════
 -- EL PANEL CUENTA Y FILTRA CON EL NIVEL DE LA REGLA (tanda 7 de la regla de Comprar, segunda parte, 15-dic-2026)
+-- APLICADA por Claude el 16-dic-2026 (schema_migrations 20261216102108, «panel_nivel_regla»): antes y después, 1.689 filas y la misma
+-- huella; security_invoker intacto. El archivo se llamó 20261218_…: la fecha iba adelantada y se corrigió a la real.
 --
 -- Con la regla, nada dentro del informe ni alrededor puede contradecir a la portada. El panel (/dashboard) ya dibuja, en cada fila de un
 -- informe con la regla, el chip del nivel («Comprar», «Ajustar», «No conviene») y no el puntaje (regla-comprar/panel-servidor.ts). Pero
