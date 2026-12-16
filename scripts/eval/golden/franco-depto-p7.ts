@@ -132,7 +132,8 @@ export async function runFrancoDeptoP7(F: (m: string) => void, o: { mostrar?: bo
 
   // ── 8 · «RINDE X % AL AÑO» ──
   {
-    if (TARJETA_COPY.capRate !== "Rinde" || TARJETA_COPY.alAnio("9,5 %") !== "9,5 % al año") F("22 · 8 · la tarjeta del mapa no dice «Rinde 9,5 % al año»");
+    // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
+    if (TARJETA_COPY.capRate !== "Rinde al año (bruto)" || TARJETA_COPY.alAnio("9,5 %") !== "9,5 %") F("22 · 8 · la tarjeta del mapa no dice «Rinde al año (bruto) 9,5 %»");
     for (const f of ["src/lib/explorar/mapa-todos.ts", "src/lib/explorar/abierto.ts", "src/lib/asesoria/copy.ts", "src/lib/explorar/guardados.ts", "src/app/invierte/[avisoId]/sumar/page.tsx"]) {
       if (/["`][^"`]*\bcap rate\b[^"`]*["`]/i.test(sinComentarios(leer(f)))) F(`22 · 8 · ${f} sigue diciendo «cap rate» a la persona`);
     }

@@ -241,7 +241,8 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
         // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 2, 3 y 5, decisión de Fabrizio): la línea del veredicto dice «te sobran $88.000 al mes» /
         // «pones $45.000 al mes» (sin «flujo», a miles); «Retorno bruto» pasa a «Rinde al año (bruto)»; «lo que Franco notó en el depto» pasa a
         // «lo que revisamos en sus fotos y su publicación» (pop-up) y «lo que se ve en sus fotos y su publicación» (hoja de registro).
-        ["lo que trae el informe, con «lo que se ve en sus fotos y su publicación» en negrita", con.includes("Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y <strong>lo que se ve en sus fotos y su publicación</strong>.")],
+        // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 1): el pop-up y la hoja de registro dicen «lo que revisamos en su publicación», sin repetir «fotos».
+        ["lo que trae el informe, con «lo que revisamos en su publicación» en negrita", con.includes("Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y <strong>lo que revisamos en su publicación</strong>.")],
         ["sin el enlace a la publicación", !/enlace a la publicaci/.test(con)],
         ["primero «Entrar con Google», después el correo", con.indexOf("Entrar con Google") > 0 && con.indexOf("Entrar con Google") < con.indexOf('data-explorar="registro-correo"')],
         ["el logo oficial de Google", /<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4"/.test(con)],

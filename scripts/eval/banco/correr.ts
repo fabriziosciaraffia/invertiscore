@@ -33,6 +33,7 @@ import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/ba
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
 import { sembrarDesdeFila } from "../../../src/lib/franco-conversa/base/perfil-guardado";
+import { CARTEL_COPY } from "../../../src/lib/franco-conversa/base/comandos";
 import { CASOS_PERFIL, type CasoPerfil, type EstadoPerfil } from "./situaciones/perfil-completo";
 import { CASOS_LENTE, type CasoLente, type EstadoLente } from "./situaciones/perfil-lente";
 import { ctxTope, ctxZonas } from "./universo";
@@ -293,6 +294,25 @@ function correrCodigos(c: CasoCodigos, ctx: Ctx): Resultado {
 // columnas del servidor y la vista con los pines del mapa más lo que devuelve el servidor, por la MISMA función que dibuja la vista
 // (comparar-mapa-columnas.ts › columnasComparar). Arriendo, rinde y lo del mes tienen que decir lo mismo en las dos, columna por columna.
 // El banco no tiene No conviene en su universo (todos sus deptos convienen): el del caso es sintético, con las cifras del aviso real.
+// ── EL TOPE EN CERO EN EL CHAT (16-dic-2026, ajuste 5 de Fabrizio al paso 6) ─────────────
+// La conversación de verdad, por el mismo camino que la ruta y sin modelo: una cuenta con renta de $600.000 y $500.000 en otras cuotas
+// (las deudas se comen el crédito) dice su pie y Franco calcula el tope. La tarjeta tiene que decir que no le alcanza, nunca «UF 0».
+const CASO_TOPE_CERO: Caso = { id: "TC-01", fuente: "pedido-fabrizio", texto: "mi pie es UF 100", espera: { accion: "codigo" }, nota: "16-dic-2026: renta $600.000 con $500.000 en otras cuotas; la tarjeta del tope en cero dice «Con tu perfil de hoy no te alcanza para un crédito.», sin «UF 0»" };
+function correrTopeCero(ctx: Ctx): Resultado {
+  const e = estadoInicial({ cuenta: true });
+  sembrarDesdeFila(e, { experiencia: "primera", renta_liquida_clp: 600_000, tipo_renta: "contrato", rango_edad: "hasta_39", otras_cuotas_clp: 500_000 });
+  const s = turno(e, { tipo: "dice", texto: CASO_TOPE_CERO.texto }, ctx);
+  const fallas: Falla[] = [];
+  const t = s.r.mensajes.find((m) => m.tipo === "tarjeta") as Extract<(typeof s.r.mensajes)[number], { tipo: "tarjeta" }> | undefined;
+  // Piso de cobertura: el perfil tiene que dejar el tope en cero (si no, el caso no prueba nada).
+  if (s.estado.tope?.uf !== 0) fallas.push({ cat: "falta_lo_esperado", detalle: `el perfil no dejó el tope en cero (quedó en ${s.estado.tope?.uf ?? "ninguno"})` });
+  if (!t) fallas.push({ cat: "falta_lo_esperado", detalle: "Franco no mostró la tarjeta del tope" });
+  else if (t.uf !== 0 || t.texto !== CARTEL_COPY.sinCreditoChat) fallas.push({ cat: "falta_lo_esperado", detalle: `la tarjeta dice «${t.texto}» (UF ${t.uf})` });
+  const todo = [...s.burbujas, t?.texto ?? ""].join(" ");
+  if (/UF\s*0\b/.test(todo)) fallas.push({ cat: "sobra", detalle: `dice «UF 0»: «${todo}»` });
+  return { caso: CASO_TOPE_CERO, situacion: SIT_PERFIL, corridas: [{ donde: "c", salida: s, fallas }], fallas: unicas(fallas), gravesSinLector: unicas(fallas.filter((f) => (GRAVES as readonly string[]).includes(f.cat))), pasa: !fallas.length };
+}
+
 const CASO_VISTA_CHAT: Caso = { id: "VC-01", fuente: "pedido-fabrizio", texto: "(la comparación abierta con un No conviene: lo que dice la vista contra lo que dice el chat)", espera: { accion: "cualquiera" }, nota: "13-dic-2026: la vista pide al servidor las cifras de los No conviene de la comparación" };
 function correrVistaChat(ctx: Ctx): Resultado {
   const [comprar] = colsDeTres(["lm-1"], ctx, 30);
@@ -377,7 +397,8 @@ function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
   const fl = tabla.find((f) => f.dato === "Te sobran o pones al mes")?.valores ?? [];
   if (fl[0] !== "—") fallas.push({ cat: "sobra", detalle: `la comparación le da un flujo al marcado (${fl[0]}), sacado del precio mal publicado` });
   // El rinde sale del mismo precio (arriendo sobre precio): con UF 900 un 520.000 al mes da un rinde inflado (lo cazó la revisión visual).
-  const rd = tabla.find((f) => f.dato === "Rinde al año")?.valores ?? [];
+  // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
+  const rd = tabla.find((f) => f.dato === "Rinde al año (bruto)")?.valores ?? [];
   if (rd[0] !== "—" || rd[1] === "—") fallas.push({ cat: "sobra", detalle: `la comparación le da un rinde al marcado (${rd[0]}), sacado del precio mal publicado, o se lo quita al sano (${rd[1]})` });
   // Piso de cobertura: el que no lleva la marca sigue con su veredicto (una regla que borre todos los veredictos también «pasaría»).
   if (!/^Comprar · 85/.test(lineaGuardado(sano)) || !/^Comprar · 85/.test(v[1] ?? "")) fallas.push({ cat: "falta_lo_esperado", detalle: `el guardado sin la marca perdió su veredicto («${lineaGuardado(sano)}»)` });
@@ -1063,7 +1084,9 @@ function respuestaDe(r: Resultado): string {
 }
 function unaRespuesta(k: Corrida): string {
   const s = k.salida;
-  const partes = [...s.bloques.map((b) => `[${b === "comparacion_mapa" ? "la tabla de la comparación" : b}]`), ...s.burbujas.map((b) => `«${b}»`)];
+  // La tarjeta del tope se lee con lo que dice (16-dic-2026, TC-01): «[tarjeta]» solo no dejaba ver el tope en cero.
+  const tarjeta = s.r?.mensajes?.find((m) => m.tipo === "tarjeta") as { texto?: string } | undefined;
+  const partes = [...s.bloques.map((b) => `[${b === "comparacion_mapa" ? "la tabla de la comparación" : b === "tarjeta" && tarjeta?.texto ? `tarjeta: ${tarjeta.texto}` : b}]`), ...s.burbujas.map((b) => `«${b}»`)];
   const extra = [s.opciones.length ? `botones: ${s.opciones.join(" · ")}` : "", s.sugerencias.length ? `sugerencias: ${s.sugerencias.join(" · ")}` : "", s.campo ? `campo: ${s.campo}` : ""].filter(Boolean).join("; ");
   return `(${k.donde}) ${partes.join(" ")}${extra ? ` — ${extra}` : ""}`;
 }
@@ -1129,7 +1152,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_MI_PERFIL.map((c) => correrMiPerfil(c.id, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrTopeCero(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_MI_PERFIL.map((c) => correrMiPerfil(c.id, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

@@ -207,7 +207,9 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
       // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3): el flujo de la tarjeta va a miles (142.264 → $142.000).
       ["el flujo «Te sobran al mes · a 30 años $142.000»", /<span>Te sobran al mes <span class="ex-cifra-plazo" data-explorar="flujo-plazo">a 30 años<\/span><\/span><b data-explorar="flujo">\$142\.000<\/b>/.test(una)],
       // ACTA 26-nov-2026 (ajuste de Fabrizio): antes fijaba la etiqueta «Cap rate»; ahora dice «Cap rate bruto» (el informe muestra el neto).
-      ["lo que rinde «Rinde 5,8 % al año» (pasada de Claude, 09-dic-2026, punto 8) y el arriendo «$865.000»", /<span>Rinde<\/span><b data-explorar="cap-rate">5,8 % al año<\/b>/.test(una) && /<span>Arriendo est\.<\/span><b data-explorar="arriendo">\$865\.000<\/b>/.test(una)],
+      // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
+      // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 3): «Mayor flujo» en Ordenar pasa a «Menos pones al mes».
+      ["lo que rinde «Rinde al año (bruto) 5,8 %» (pasada de Claude, 09-dic-2026, punto 8) y el arriendo «$865.000»", /<span>Rinde al año \(bruto\)<\/span><b data-explorar="cap-rate">5,8 %<\/b>/.test(una) && /<span>Arriendo est\.<\/span><b data-explorar="arriendo">\$865\.000<\/b>/.test(una)],
       ["«Ver este depto»", /data-explorar="analizar"[^>]*>\s*Ver este depto/.test(una)],
       ["el corazón", /data-explorar="corazon"/.test(una)],
       ["la imagen", /data-explorar="imagen"/.test(una) && /\/api\/explorar\/calle\//.test(una)],
@@ -412,7 +414,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   const ord = (o: po.OrdenPortal) => ids(po.ordenar(pines, o, UF));
   if (ord("puntaje") !== "p1,p2,p3,p4" || ord("flujo") !== "p1,p3,p4,p2" || ord("precio") !== "p4,p1,p2,p3" || ord("recientes") !== "p1,p2,p3,p4" || !ord("caprate").startsWith("p4")) F(`6 · el orden: puntaje ${ord("puntaje")} · flujo ${ord("flujo")} · precio ${ord("precio")} · recientes ${ord("recientes")} · cap rate ${ord("caprate")}`);
   // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 2, decisión de Fabrizio): «Cap rate» pasa a «Rinde al año (bruto)».
-  if (po.ORDENES.map((o) => o.etiqueta).join(" · ") !== "Puntaje · Mayor flujo · Rinde al año (bruto) · Menor precio · Más recientes" || po.ORDEN_POR_DEFECTO !== "puntaje") F("6 · las opciones de «Ordenar» no son las del mockup, o el puntaje no es el por defecto");
+  if (po.ORDENES.map((o) => o.etiqueta).join(" · ") !== "Puntaje · Menos pones al mes · Rinde al año (bruto) · Menor precio · Más recientes" || po.ORDEN_POR_DEFECTO !== "puntaje") F("6 · las opciones de «Ordenar» no son las del mockup, o el puntaje no es el por defecto");
   const ida = po.urlDePortal(fA, "flujo");
   const vuelta = po.portalDeUrl(new URLSearchParams(ida));
   if (JSON.stringify(vuelta.filtros) !== JSON.stringify(fA) || vuelta.orden !== "flujo") F(`6 · la URL no vuelve a los mismos filtros: ${ida}`);
@@ -652,7 +654,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   const tab = gu.tablaComparacion([dg("a"), dg("b", { precioUF: 3000, flujo: -1000 })], UF);
   // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 2 y 3): la fila «Flujo mensual» pasa a «Te sobran o pones al mes» y el valor dice
   // «Pones $1.000» / «Te sobran $142.000», a miles, sin signo.
-  if (tab.map((f) => f.dato).join() !== "Depto,Precio,UF por m²,Veredicto,Te sobran o pones al mes,Rinde al año,Arriendo estimado" || tab[1].valores.join() !== "UF 4.591,UF 3.000" || tab[4].valores[1] !== "Pones $1.000" || tab[4].valores[0] !== "Te sobran $142.000") F(`11 · la tabla de «Comparar»: ${JSON.stringify(tab)}`);
+  if (tab.map((f) => f.dato).join() !== "Depto,Precio,UF por m²,Veredicto,Te sobran o pones al mes,Rinde al año (bruto),Arriendo estimado" || tab[1].valores.join() !== "UF 4.591,UF 3.000" || tab[4].valores[1] !== "Pones $1.000" || tab[4].valores[0] !== "Te sobran $142.000") F(`11 · la tabla de «Comparar»: ${JSON.stringify(tab)}`);
   if (gu.COMPARAR_MIN_GUARDADOS !== 2 || gu.COMPARAR_MAX_GUARDADOS !== 4 || gu.lineaGuardado(dg("x", { activo: false })) !== "Ya no está publicado") F("11 · los topes de «Comparar» o el aviso dado de baja");
   try {
     const { GuardadosCasa } = require(join(RAIZ, "src/app/dashboard/guardados-casa")) as typeof import("../../../src/app/dashboard/guardados-casa");

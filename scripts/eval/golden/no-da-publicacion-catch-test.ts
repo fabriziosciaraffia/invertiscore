@@ -144,14 +144,15 @@ export async function runNoDaPublicacionTier(): Promise<{ hard: number }> {
   // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 2, 3 y 5, decisión de Fabrizio): la línea del veredicto dice «te sobran $88.000 al mes» /
   // «pones $45.000 al mes» (sin «flujo», a miles); «Retorno bruto» pasa a «Rinde al año (bruto)»; «lo que Franco notó en el depto» pasa a
   // «lo que revisamos en sus fotos y su publicación» (pop-up) y «lo que se ve en sus fotos y su publicación» (hoja de registro).
-  if (promesa !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en sus fotos y su publicación; si no da, no gastas.") F(`5 · la promesa de renta corta no es la pedida: «${promesa}»`);
-  if (`${AVISO_ANALIZAR.incluye.antes}${AVISO_ANALIZAR.incluye.fuerte}${AVISO_ANALIZAR.incluye.despues}` !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en sus fotos y su publicación.") F("5 · la de renta larga cambió");
+  // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 1): el pop-up y la hoja de registro dicen «lo que revisamos en su publicación», sin repetir «fotos».
+  if (promesa !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en su publicación; si no da, no gastas.") F(`5 · la promesa de renta corta no es la pedida: «${promesa}»`);
+  if (`${AVISO_ANALIZAR.incluye.antes}${AVISO_ANALIZAR.incluye.fuerte}${AVISO_ANALIZAR.incluye.despues}` !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en su publicación.") F("5 · la de renta larga cambió");
   const aviso = codigo("src/components/guia/AvisoAntesDeAnalizar.tsx");
   // ⚠ ACTA (05-nov-2026, goal de Fabrizio, auditoría de promesas parte 3: «"Si no da, no gastas" pasa a "no usas un crédito"
   // al comprar») · sin saldo, la persona está comprando y «no gastas» al lado de «Comprar» se leía como «no pagas»: el pop-up
   // dice la variante de comprar. Con saldo, la de siempre.
   const promesaComprando = `${AVISO_ANALIZAR.incluyeCortaComprando.antes}${AVISO_ANALIZAR.incluyeCortaComprando.fuerte}${AVISO_ANALIZAR.incluyeCortaComprando.despues}`;
-  if (promesaComprando !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en sus fotos y su publicación; si no da, no usas un crédito.") F(`5 · comprando, la promesa de renta corta no es la pedida: «${promesaComprando}»`);
+  if (promesaComprando !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en su publicación; si no da, no usas un crédito.") F(`5 · comprando, la promesa de renta corta no es la pedida: «${promesaComprando}»`);
   if (!/const incluye = modalidad === "str" \? \(sin \? AVISO_ANALIZAR\.incluyeCortaComprando : AVISO_ANALIZAR\.incluyeCorta\) : AVISO_ANALIZAR\.incluye;/.test(aviso)
     || !/<span className=\{modalidad === "str" \? "av-incluye av-incluye-corta" : "av-incluye"\} data-aviso="incluye">\{incluye\.antes\}<b>\{incluye\.fuerte\}<\/b>\{incluye\.despues\}<\/span>/.test(aviso)) F("5 · el pop-up de antes no dice la promesa de renta corta en renta corta");
   if (!/\.wz-modal-compacto \.av-incluye-corta \{ white-space: normal; \}/.test(leer("src/components/formulario-v4/wizard-v4.css"))) F("5 · en el modo compacto la promesa de renta corta se corta con puntos suspensivos");

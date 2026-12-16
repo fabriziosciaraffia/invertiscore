@@ -337,9 +337,10 @@ export function runDosComunas(F: (m: string) => void): void {
   for (const t of [...casos.map((c) => c[1]), div]) if (/recomiend|te conviene más|elige|quédate/i.test(t)) F(`7 · la conclusión elige comuna («${t}»)`);
   // La tabla: el mismo bloque de los deptos. Destaca el rinde que gana y el típico más bajo; los conteos no. Pie y «Te alcanzan» solo con perfil.
   const t1 = tablaZonas([flo, mac], 4140), t0 = tablaZonas([flo, mac], null);
-  if (t1.filas.map((f) => f.k).join() !== "Convienen,Te alcanzan,Precio típico,Rinde al año" || t1.nota !== "Con tu perfil: llegas hasta UF 4.140.") F("7 · con perfil, la tabla no trae sus cuatro filas o su pie");
-  if (t0.filas.map((f) => f.k).join() !== "Convienen,Precio típico,Rinde al año" || t0.nota !== "") F("7 · sin perfil, la tabla trae «Te alcanzan» o el pie");
-  if (t1.filas.find((f) => f.k === "Rinde al año")?.mejor !== 0 || t1.filas.filter((f) => f.k !== "Rinde al año" && f.k !== "Precio típico").some((f) => f.mejor !== -1)) F("7 · la tabla no destaca el rinde que gana, o destaca un conteo");
+  // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
+  if (t1.filas.map((f) => f.k).join() !== "Convienen,Te alcanzan,Precio típico,Rinde al año (bruto)" || t1.nota !== "Con tu perfil: llegas hasta UF 4.140.") F("7 · con perfil, la tabla no trae sus cuatro filas o su pie");
+  if (t0.filas.map((f) => f.k).join() !== "Convienen,Precio típico,Rinde al año (bruto)" || t0.nota !== "") F("7 · sin perfil, la tabla trae «Te alcanzan» o el pie");
+  if (t1.filas.find((f) => f.k === "Rinde al año (bruto)")?.mejor !== 0 || t1.filas.filter((f) => f.k !== "Rinde al año (bruto)" && f.k !== "Precio típico").some((f) => f.mejor !== -1)) F("7 · la tabla no destaca el rinde que gana, o destaca un conteo");
   if (tablaZonas([Z({ nombre: "A", precio: 3000 }), Z({ nombre: "B", precio: 2500 })], null).filas.find((f) => f.k === "Precio típico")?.mejor !== 1 || t1.filas.find((f) => f.k === "Precio típico")?.mejor !== -1) F("7 · el típico más bajo no va destacado, o un empate de precio se destaca");
   const ms = mensajesDe([{ p: "zonas_tabla", d: { texto: ZONAS_COPY.frase(true), ...t1, zonas: [{ tipo: "comuna", nombre: "La Florida" }, { tipo: "comuna", nombre: "Macul" }] } }] as never, 1, () => "");
   if (ms.length !== 1 || ms[0].tipo !== "comparacion_mapa" || (ms[0] as { texto: string }).texto !== "Estas son las dos comunas, lado a lado.") F("7 · la tabla de comunas no sale como el bloque comparacion_mapa de los deptos");
@@ -400,7 +401,7 @@ export function runRespaldoZonas(F: (m: string) => void): void {
   ];
   for (const [k, v, esp] of pies) if (v !== esp) F(`10 · el pie, ${k}: «${v}» (esperado «${esp}»)`);
   // Dos columnas del mismo grupo se comparan; de grupos distintos, no se destacan ni se declara ganadora.
-  if (t.filas.find((f) => f.k === "Precio típico")?.mejor !== 0 || t.filas.find((f) => f.k === "Rinde al año")?.mejor !== 0) F("10 · dos columnas de los que convienen no se destacan entre sí");
+  if (t.filas.find((f) => f.k === "Precio típico")?.mejor !== 0 || t.filas.find((f) => f.k === "Rinde al año (bruto)")?.mejor !== 0) F("10 · dos columnas de los que convienen no se destacan entre sí");
   const mixta = tablaZonas([a, c], 4140);
   if (mixta.filas.some((f) => f.mejor !== -1)) F("10 · se destaca una cifra de una columna contra otra que sale de otro grupo");
   if (/cuesta (un poco )?menos|rinde (un poco )?más/.test(conclusionZonas([a, c], true))) F("10 · la conclusión declara ganadora a una zona contra otra de otro grupo");

@@ -31,7 +31,8 @@ const T12 = "iphone-12dic" as const;
 const ZONA = (z: string) => ({ re: new RegExp(`${z}[^.]*(convienen|alcanza)`), por: `no dice las cifras de ${z}` });
 const OFERTA = "Inés de Suárez";
 /** Ñuñoa y Providencia lado a lado con el perfil del lente (tanda 8, lámina 18: la tabla con sus cuatro filas y el pie). */
-const ZONAS_NP = { columnas: ["Ñuñoa", "Providencia"], filas: ["Convienen", "Te alcanzan", "Precio típico", "Rinde al año"], nota: /llegas hasta UF 1\.590/ };
+// ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
+const ZONAS_NP = { columnas: ["Ñuñoa", "Providencia"], filas: ["Convienen", "Te alcanzan", "Precio típico", "Rinde al año (bruto)"], nota: /llegas hasta UF 1\.590/ };
 const TOPE = { re: /llegas hasta UF 1\.590/, por: "no dice hasta dónde llega con su perfil" };
 const QUEDAN = { re: /\d/, por: "no dice cuántos quedan" };
 /** Con tope UF 1.590, un «típico» de más de UF 1.590 es el de los que convienen, no el de los que le alcanzan. */

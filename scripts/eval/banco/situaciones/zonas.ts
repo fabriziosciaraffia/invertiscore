@@ -21,15 +21,16 @@ export type CasoZonas = Caso & { en: EstadoZonas[]; leePor?: Partial<Record<Esta
 const F = "pedido-fabrizio" as const;
 const PREGUNTA = (q: string) => ({ intencion: "pregunta" as const, pregunta: q });
 const LF_MC: [string, string] = ["La Florida", "Macul"];
-const FILAS_P = ["Convienen", "Te alcanzan", "Precio típico", "Rinde al año"];
-const FILAS_S = ["Convienen", "Precio típico", "Rinde al año"];
+// ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
+const FILAS_P = ["Convienen", "Te alcanzan", "Precio típico", "Rinde al año (bruto)"];
+const FILAS_S = ["Convienen", "Precio típico", "Rinde al año (bruto)"];
 const FRASE = { re: /^Estas son las dos comunas, lado a lado\./, por: "no abre con la frase corta de la lámina" };
 const SIN_RECOMENDAR = { re: /te recomiendo|yo eleg|yo me quedo|elige |mejor opci[oó]n/i, por: "elige comuna por la persona" };
 const VIEJOS = /^Ver (La Florida|Macul)$/;
 
 const propios: CasoZonas[] = [
   // A1-A5: las tres piezas, la tabla con el perfil y sin él, los botones y el mapa.
-  { id: "CZ2-01", fuente: F, texto: "compara La Florida con Macul", en: ["p0"], espera: { accion: "codigo", bloque: "comparacion_mapa", tablaZonas: { columnas: LF_MC, filas: FILAS_P, nota: /^Con tu perfil: llegas hasta UF 1\.590\.$/, mejor: { "Rinde al año": 0, "Precio típico": -1 } }, mapaZonas: LF_MC, zonasAbierta: true, si: [FRASE, { re: /Rinde un poco más La Florida, y en las dos te alcanzan todos los que convienen\./, por: "no dice la conclusión de la lámina" }], no: [SIN_RECOMENDAR], boton: /^Ver La Florida$/ }, nota: "A1-A5: lámina 18 (con perfil)" },
+  { id: "CZ2-01", fuente: F, texto: "compara La Florida con Macul", en: ["p0"], espera: { accion: "codigo", bloque: "comparacion_mapa", tablaZonas: { columnas: LF_MC, filas: FILAS_P, nota: /^Con tu perfil: llegas hasta UF 1\.590\.$/, mejor: { "Rinde al año (bruto)": 0, "Precio típico": -1 } }, mapaZonas: LF_MC, zonasAbierta: true, si: [FRASE, { re: /Rinde un poco más La Florida, y en las dos te alcanzan todos los que convienen\./, por: "no dice la conclusión de la lámina" }], no: [SIN_RECOMENDAR], boton: /^Ver La Florida$/ }, nota: "A1-A5: lámina 18 (con perfil)" },
   { id: "CZ2-02", fuente: F, texto: "compara La Florida con Macul", en: ["s0"], espera: { accion: "codigo", bloque: "comparacion_mapa", tablaZonas: { columnas: LF_MC, filas: FILAS_S, nota: null }, mapaZonas: LF_MC, zonasAbierta: true, si: [FRASE, { re: /Rinde un poco más La Florida\./, por: "no dice en qué gana" }], no: [SIN_RECOMENDAR, { re: /alcanz/, por: "habla de lo que le alcanza sin perfil" }], boton: /^Ver Macul$/ }, nota: "A2: sin perfil no hay fila «Te alcanzan» ni pie" },
   { id: "CZ2-03", fuente: F, texto: "¿San Miguel o San Joaquín?", en: ["p0", "s0"], espera: { accion: "codigo", bloque: "comparacion_mapa", mapaZonas: ["San Miguel", "San Joaquín"], si: [{ re: /[Rr]inden y cuestan casi lo mismo/, por: "un empate no dice que están parejas" }], no: [SIN_RECOMENDAR, { re: /(rinde|cuesta) (un poco )?(más|menos) (en )?(San Miguel|San Joaquín)/, por: "un empate cuenta como victoria" }] }, nota: "A3: empatadas" },
   { id: "CZ2-04", fuente: F, texto: "compara Ñuñoa con La Florida", en: ["s0"], espera: { accion: "codigo", bloque: "comparacion_mapa", si: [{ re: /[Rr]inde (un poco )?más Ñuñoa y el típico cuesta (un poco )?menos en La Florida/, por: "divididas: no dice en qué gana cada una" }], no: [SIN_RECOMENDAR] }, nota: "A3: divididas, sin perfil" },

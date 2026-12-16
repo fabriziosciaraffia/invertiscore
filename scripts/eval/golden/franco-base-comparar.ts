@@ -87,7 +87,8 @@ export function compararCharla(ctx: Ctx): string[] {
       if (m.texto !== CMP_CHARLA_COPY.entrada || CMP_CHARLA_COPY.entrada !== "Esta es la comparación de los deptos que elegiste.") F(`§31 A · el bloque no entra con «Esta es la comparación de los deptos que elegiste.»: «${m.texto}»`);
       if (m.ids.join() !== [A, B].join() || m.columnas.join() !== "Metro Ñuble,Metro Irarrázaval") F(`§31 A · la tabla no lleva los ids y los nombres de la comparación`);
       const fila = (k: string) => m.filas.find((f) => f.k === k);
-      if (fila("Publicado")?.mejor !== 1 || fila("Rinde al año")?.mejor !== 0 || fila("Al mes")?.mejor !== 0) F(`§31 A · la mejor de cada fila no es la que corresponde`);
+      // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
+      if (fila("Publicado")?.mejor !== 1 || fila("Rinde al año (bruto)")?.mejor !== 0 || fila("Al mes")?.mejor !== 0) F(`§31 A · la mejor de cada fila no es la que corresponde`);
       if (m.filas.length < 5) F(`§31 A · la tabla del hilo tiene menos filas que la vista (${m.filas.length})`);
     }
     if (r.sugerencias.join("|") !== CMP_CHARLA_COPY.sugerencias.join("|")) F(`§31 A · las sugerencias no son «¿Cuál me conviene?» y «¿Y el más barato?» (${r.sugerencias.join(", ")})`);
