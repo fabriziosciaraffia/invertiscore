@@ -480,33 +480,30 @@ export function CapitulosInversion({
     edad: edadDelInforme(inputData),
     valorUF,
   });
-  const filaIII: FilaHallazgo = regla ? {
+  const filaIII: FilaHallazgo = {
     id: "pagas",
     numero: "III",
     pregunta: "A qué precio cerrar",
-    // Con la regla: el precio de la regla (Comprar: el publicado; Ajustar: desde UF X; No conviene: sin precio objetivo), sin la
-    // combinación de pie, sin el veredicto del motor y sin el umbral de la TIR de «Hasta dónde».
-    valor: regla.precio.valor,
     valorRojo: false,
     anchorId: anchorCapitulo("pagas"),
-    cuerpo: (
-      <div data-regla="precio-cerrar">
-        {regla.precio.texto.map((t) => <VProsa key={t}>{conPctPegado(t)}</VProsa>)}
-      </div>
-    ),
-  } : {
-    id: "pagas",
-    numero: "III",
-    pregunta: "A qué precio cerrar",
-    // §7: la fila dice el precio que manda. Con recomendación, el recomendado; en COMPRAR,
-    // el de hoy (no hay descuento que pedir); sin salida, lo dice.
-    valor: conApellido(
-      modeloPagas.rec ? "Precio recomendado" : "Precio",
-      modeloPagas.rec ? `UF ${ufN(modeloPagas.rec.precioUF)}` : modeloPagas.caso === "comprar" ? `UF ${ufN(inputData.precio)}` : "sin recomendación",
-    ),
-    valorRojo: false,
-    anchorId: anchorCapitulo("pagas"),
-    cuerpo: <CapituloComoLoPagas modelo={modeloPagas} valorUF={valorUF} />,
+    ...(regla ? {
+      // Con la regla: el precio de la regla (Comprar: el publicado; Ajustar: desde UF X; No conviene: sin precio objetivo), sin la
+      // combinación de pie, sin el veredicto del motor y sin el umbral de la TIR de «Hasta dónde».
+      valor: regla.precio.valor,
+      cuerpo: (
+        <div data-regla="precio-cerrar">
+          {regla.precio.texto.map((t) => <VProsa key={t}>{conPctPegado(t)}</VProsa>)}
+        </div>
+      ),
+    } : {
+      // §7: la fila dice el precio que manda. Con recomendación, el recomendado; en COMPRAR,
+      // el de hoy (no hay descuento que pedir); sin salida, lo dice.
+      valor: conApellido(
+        modeloPagas.rec ? "Precio recomendado" : "Precio",
+        modeloPagas.rec ? `UF ${ufN(modeloPagas.rec.precioUF)}` : modeloPagas.caso === "comprar" ? `UF ${ufN(inputData.precio)}` : "sin recomendación",
+      ),
+      cuerpo: <CapituloComoLoPagas modelo={modeloPagas} valorUF={valorUF} />,
+    }),
   };
   // ═══════════════ IV · PLUSVALÍA ═══════════════
   // Mockup aprobado (capitulo-iv-plusvalia.html, 22-sep-2026): tres piezas. 1 · la serie de la

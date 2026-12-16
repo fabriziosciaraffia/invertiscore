@@ -26,7 +26,7 @@ export async function GET(request: Request) {
 
   const { data } = await supabase
     .from("analisis")
-    .select("nombre, score, comuna, creator_name, results, pending_payment, user_id")
+    .select("nombre, score, comuna, creator_name, results, user_id, pending_payment")
     .eq("id", id)
     .single();
 

@@ -75,7 +75,10 @@ export function runPlusvaliaCapituloTier(): { hard: number } {
   if (!capL || !capS) F("2 · no se encuentran los cuerpos de filaIV / filaPlus");
   const prosa = (c: string) => {
     // solo la prosa: VProsa, viz-pie, cierre y fuente; fuera el SVG (rotuloRef/rotuloSerie), el sub y el título del VViz
-    const sinGrafico = c.replace(/<SeriePlusvalia[^]*?\/>/g, "").replace(/ksub: \[[^]*?\]\s*\.filter\(Boolean\)\s*\.join\(" · "\),|ksub: \[[^]*?\]\.join\(" · "\),/g, "").replace(/<VViz t=\{`[^`]*`\}>/g, "<VViz>");
+    const sinGrafico = c.replace(/<SeriePlusvalia[^]*?\/>/g, "").replace(/ksub: \[[^]*?\]\s*\.filter\(Boolean\)\s*\.join\(" · "\),|ksub: \[[^]*?\]\.join\(" · "\),/g, "").replace(/<VViz t=\{`[^`]*`\}>/g, "<VViz>")
+      // ⚠ ACTA (15-dic-2026, tanda 7 de la regla de Comprar, segunda parte, punto 4) · con la regla el título del gráfico
+      // es un ternario («…contra el 3 % del escenario a 10 años» / el de siempre): sigue siendo el título del VViz, no prosa.
+      .replace(/<VViz t=\{regla \? INTERIOR_REGLA_COPY\.plusvalia\.tituloSerie\(nombreSerie, proyPctNum\) : `[^`]*`\}>/g, "<VViz>");
     return sinGrafico;
   };
   for (const [mod, c] of [["LTR", capL], ["STR", capS]] as const) {
@@ -88,7 +91,13 @@ export function runPlusvaliaCapituloTier(): { hard: number } {
     if (!/<SeriePlusvalia\s/.test(c) || !/puntos=\{serie\}/.test(c) || !/refPct=\{proyPctNum\}/.test(c)) F(`6 · ${mod}: el gráfico no es SeriePlusvalia con la serie del hallazgo y el 3% como referencia`);
     if (!/const serie = v\.serie \?\? resolveSeriePlusvalia\(comuna\)\.puntos;/.test(c)) F(`1 · ${mod}: el capítulo no lee la serie del hallazgo`);
     if (!/<VFuente>\{fuentePlusvaliaLinea\(comuna, v\.tieneData\)\}<\/VFuente>/.test(c)) F(`6 · ${mod}: la fuente no es la línea única`);
-    if (!/<b>Lo que entra al informe\.<\/b> Lo que subió \{nombreSerie\} pesa en tu veredicto\./.test(c)) F(`2 · ${mod}: falta «Lo que entra al informe» para el usuario`);
+    // ⚠ ACTA (15-dic-2026, tanda 7 de la regla de Comprar, segunda parte, punto 4) · en LTR, con la regla, «Lo que entra al
+    // informe» dice lo que hace la regla (texto en INTERIOR_REGLA_COPY, vigilado por REGLA-COMPRAR §20 d); sin la regla, la
+    // frase de siempre, intacta. STR no tiene regla y sigue con la forma de antes.
+    const entra = mod === "LTR"
+      ? /<b>Lo que entra al informe\.<\/b> \{regla \? conPctPegado\(regla\.plusvalia\.entra\) : <>Lo que subió \{nombreSerie\} pesa en tu veredicto\./
+      : /<b>Lo que entra al informe\.<\/b> Lo que subió \{nombreSerie\} pesa en tu veredicto\./;
+    if (!entra.test(c)) F(`2 · ${mod}: falta «Lo que entra al informe» para el usuario`);
     if (/dimensión|puntos del score|30%/.test(c)) F(`2 · ${mod}: el párrafo habla en fórmula (dimensión / puntos del score)`);
   }
   if (/Compras en verde/.test(capS)) F("5 · STR monta la compra en verde");

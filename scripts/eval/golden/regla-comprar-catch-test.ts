@@ -1060,7 +1060,7 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
       // «✓ Comprar», ni «Hasta dónde», ni lo «pedido».
       for (const n of casos.map((c) => { const it = P(c[1]).interior; return JSON.stringify([it.precio, it.plusvalia, it.escenario, it.zona]); })) if (/pie \d|✓|Hasta dónde|\bpid(e|es|o)\b|pedido|Comprar/.test(n)) F(`20 · el interior con la regla nombra el pie, el «✓ Comprar» del motor, «Hasta dónde» o lo «pedido»: ${n.slice(0, 160)}`);
       const cap = codigo("src/components/analysis/CapitulosInversion.tsx");
-      const iii = cap.slice(cap.indexOf("const filaIII: FilaHallazgo = regla ? {"), cap.indexOf("const filaIII: FilaHallazgo = regla ? {") + 900);
+      const iii = cap.slice(cap.indexOf("const filaIII: FilaHallazgo = {"), cap.indexOf("const filaIII: FilaHallazgo = {") + 900);
       if (!/valor: regla\.precio\.valor,/.test(iii) || !/<div data-regla="precio-cerrar">\s*\{regla\.precio\.texto\.map\(\(t\) => <VProsa key=\{t\}>\{conPctPegado\(t\)\}<\/VProsa>\)\}/.test(iii)) F("20 · «A qué precio cerrar» con la regla no dibuja el precio de la regla (o el «%» se separa de su número)");
       if (!/const pp = !regla && dist && /.test(cap) || !/\{sens && arriendo > 0 && !regla && \(/.test(cap)) F("20 · el capítulo I con la regla dice el veredicto del motor («el caso ya es COMPRAR» o «cambie el veredicto»)");
     }

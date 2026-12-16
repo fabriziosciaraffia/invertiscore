@@ -147,7 +147,11 @@ export function runChipVeredictoTier(): { hard: number } {
     // teléfono la lista es de tarjetas de una línea, una por informe: el chip va en la tabla y en la tarjeta (2).
     // Entero en los dos (un chip de solo el signo en la tarjeta se probó y se retiró). Verificado en rojo: K4 la tarjeta
     // con solo el signo.
-    if ((arch.match(/<ChipVeredicto v=\{veredictoDisplay\(row\)\} \/>/g) ?? []).length < 2) F("7 · el archivo del dashboard no dibuja el veredicto de sus filas con ChipVeredicto (tabla y teléfono)");
+    // ⚠ ACTA (15-dic-2026, tanda 7 de la regla de Comprar, segunda parte, punto 6) · con la regla encendida el panel dice
+    // el nivel de la regla («Comprar», «Ajustar», «No conviene») en vez del veredicto del motor: el chip recibe
+    // `etiqueta={row.regla_nivel ?? null}`. Sin regla, `regla_nivel` es null y el chip es el de siempre. Se exige la forma
+    // nueva entera (no se afloja a «cualquier atributo»); la regla del nivel la vigila REGLA-COMPRAR §20 (e).
+    if ((arch.match(/<ChipVeredicto v=\{veredictoDisplay\(row\)\} etiqueta=\{row\.regla_nivel \?\? null\} \/>/g) ?? []).length < 2) F("7 · el archivo del dashboard no dibuja el veredicto de sus filas con ChipVeredicto (tabla y teléfono)");
     const onb = sinComentarios(leer("src/app/dashboard/bienvenida.tsx")); // la bienvenida reemplazó a onboarding-client el 29-sep-2026
     for (const v of ["COMPRAR", "AJUSTA SUPUESTOS", "BUSCAR OTRA"]) if (!onb.includes(`<ChipVeredicto v="${v}" />`)) F(`7 · el onboarding no muestra ${v} con ChipVeredicto`);
     const pag = sinComentarios(leer("src/app/dashboard/page.tsx"));
