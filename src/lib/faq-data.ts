@@ -91,10 +91,11 @@ export function faqSecciones(comparables: string = COMPARABLES_TEXTO): FAQSectio
       {
         id: "comparar-analisis",
         q: "¿Puedo comparar mis deptos?",
-        // LO QUE EXISTE (17-dic-2026, decisión de Fabrizio al preparar el merge del recorrido): el inicio ya no lleva a /comparar; se
-        // compara en el mapa (la tarjeta del pin, hasta COMPARAR_MAPA_MAX) y en Mis deptos (de MARCADOS_MIN a MARCADOS_MAX informes de
-        // avisos, con el mismo supuesto). Las dos muestran el precio, el arriendo, lo que rinde y lo del mes; ninguna elige un ganador.
-        a: `Sí, de dos maneras. En el mapa, abre un depto y toca «Comparar»: eliges hasta ${COMPARAR_MAPA_MAX} y los ves lado a lado. Y los que ya viste desde el mapa o tu selección quedan en Mis deptos, en el menú de tu cuenta: marcas de ${MARCADOS_MIN} a ${MARCADOS_MAX} y los comparas con el mismo pie y plazo: el precio, el arriendo, lo que rinde y lo que te sobra o pones al mes.`,
+        // LO QUE EXISTE (⚠ ACTA 17-dic-2026, Fabrizio: nadie pierde el «Comparar» del inicio). Tres lugares, y cada uno dicho con su
+        // condición, sin prometer lo que la persona no ve: el inicio con dos análisis o más (va a Mis deptos o a la comparación de todos,
+        // según enlaceCompararInicio), el mapa (la tarjeta del pin, hasta COMPARAR_MAPA_MAX) y Mis deptos «si lo ves en el menú» (de
+        // MARCADOS_MIN a MARCADOS_MAX, con el mismo supuesto). Ninguno elige un ganador.
+        a: `Sí. Con dos análisis o más, en tu inicio, en «Deptos vistos», toca «Comparar» y los ves lado a lado. En el mapa también: abre un depto, toca «Comparar» y eliges hasta ${COMPARAR_MAPA_MAX}. Y si en el menú de tu cuenta ves Mis deptos, ahí marcas de ${MARCADOS_MIN} a ${MARCADOS_MAX} de los deptos que viste desde el mapa o tu selección y los comparas con el mismo pie y plazo.`,
       },
       {
         id: "caro-complejo",

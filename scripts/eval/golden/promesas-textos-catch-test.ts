@@ -45,7 +45,7 @@ import { INMEDIATO } from "../../../src/lib/guia/inmediato";
 import { DEPTOS_COPY } from "../../../src/lib/deptos/respuesta";
 import { PACK_AHORRO_CLP, PACK_ANALISIS, PACK_PRECIO_CLP } from "../../../src/lib/lo-que-sigue/oferta-pack";
 import { SINGLE_PRICE, fmtCLP } from "../../../src/lib/pricing";
-import { TICKET_PACK, DESPUES_DE_PAGAR, REGISTRO_UN_PASO } from "../../../src/lib/lo-que-sigue/copy";
+import { COMPARAR, TICKET_PACK, DESPUES_DE_PAGAR, REGISTRO_UN_PASO } from "../../../src/lib/lo-que-sigue/copy";
 import { cifraComparables, textoComparables, pisoComparables, TIEMPO_ANALISIS } from "../../../src/lib/stats";
 import { faqSecciones } from "../../../src/lib/faq-data";
 import { COMPARAR_MAPA_MAX } from "../../../src/lib/explorar/comparar-mapa";
@@ -276,11 +276,13 @@ export async function runPromesasTextosTier(): Promise<{ hard: number }> {
     const it = (id: string) => s.flatMap((x) => x.items).find((i) => i.id === id)?.a ?? "";
     if (!it("datos").includes("más de 1.234")) F("4 · el FAQ no dice la cifra que le pasa la página");
     if (/sensibilidad|escenarios|panel|ambas|comparad/i.test(it("que-incluye"))) F(`4 · el FAQ de qué incluye promete algo que no existe: «${it("que-incluye")}»`);
-    // Acta 17-dic-2026 (merge del recorrido): el inicio ya no lleva a /comparar. El FAQ dice dónde se compara ahora: en el mapa, hasta
-    // COMPARAR_MAPA_MAX, y en Mis deptos, de MARCADOS_MIN a MARCADOS_MAX; ni /comparar («desde tu dashboard») ni un ganador.
+    // Acta 17-dic-2026 (merge del recorrido, segunda vuelta: nadie pierde el «Comparar» del inicio). El FAQ dice los tres lugares, cada
+    // uno con su condición: el inicio con dos análisis o más (en «Deptos vistos», con el rótulo y el botón de verdad), el mapa hasta
+    // COMPARAR_MAPA_MAX, y Mis deptos SOLO «si en el menú de tu cuenta ves» (no todos lo ven), de MARCADOS_MIN a MARCADOS_MAX; sin
+    // «dashboard» ni un ganador.
     {
       const c = it("comparar-analisis");
-      if (!c.includes(`hasta ${COMPARAR_MAPA_MAX}`) || !c.includes(`de ${MARCADOS_MIN} a ${MARCADOS_MAX}`) || !/Mis deptos/.test(c) || !/«Comparar»/.test(c) || /dashboard|ganador|mejor de/i.test(c)) F(`4 · el FAQ de comparar no dice dónde se compara ahora (el mapa y Mis deptos): «${c}»`);
+      if (!c.includes(`hasta ${COMPARAR_MAPA_MAX}`) || !c.includes(`de ${MARCADOS_MIN} a ${MARCADOS_MAX}`) || !c.includes(`Con dos análisis o más, en tu inicio, en «${CASA.informes}», toca «${COMPARAR.boton}»`) || !/si en el menú de tu cuenta ves Mis deptos/.test(c) || (c.match(/Mis deptos/g) ?? []).length !== 1 || /dashboard|ganador|mejor de/i.test(c)) F(`4 · el FAQ de comparar no dice dónde se compara ahora (el mapa y Mis deptos): «${c}»`);
     }
     if (!it("caro-complejo").toLowerCase().startsWith(TIEMPO_ANALISIS.toLowerCase())) F("4 · el FAQ no usa la cifra de tiempo medida");
   }
