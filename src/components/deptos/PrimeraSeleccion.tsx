@@ -309,10 +309,10 @@ export function PrimeraSeleccion({ encabezado = "dentro", inicial = null }: {
                         <span className="sel-v" data-veredicto={it.veredicto}>{etiquetaVeredicto(it.veredicto, "frase")}{it.score != null ? ` · ${it.score}` : ""}</span>
                       </div>
                       <div>
-                        <span className="sel-k">{GUIA.flujo}</span>
+                        <span className="sel-k">{GUIA.alMes(it.flujo)}</span>
                         {it.flujo != null && (
-                          <span className={`sel-flujo${neg ? " sel-neg" : ""}`}>
-                            {neg ? "−" : "+"}${miles(Math.abs(it.flujo))} <small>{neg ? GUIA.saleDeTuBolsillo : GUIA.teQueda}</small>
+                          <span className="sel-flujo" data-signo={neg ? "pones" : "sobran"}>
+                            {GUIA.montoAlMes(it.flujo)}
                           </span>
                         )}
                       </div>

@@ -144,7 +144,9 @@
 .ex-linea2 b { font-weight: 600; }
 /* «✓ Analizado» (03-nov-2026): en tinta, como su pin (colores-pin.ts); hasta el 03-nov iba en el azul de Comprar. */
 .ex-ver { color: var(--franco-text); }
-.ex-neg { color: var(--signal-red); }
+/* Los montos negativos van en tinta (paso 6 del recorrido, 15-dic-2026, decisión de Fabrizio): el rótulo o el signo ya dicen que se
+   pone. El rojo queda para la acción principal, Buscar otra y los errores de formulario. Lo fija el tier VOCABULARIO. */
+.ex-neg { color: var(--franco-text); }
 .ex-linea3 { font-size: 12px; color: var(--franco-text-secondary); font-variant-numeric: tabular-nums; }
 /* El corazón: contorno gris; guardado, relleno en tinta, el mismo token del fondo de «Analizar este» (.ex-cta). Sin rojo: el
    rojo queda para comprar, la oferta y el regalo (29-oct-2026). */
@@ -575,7 +577,7 @@
 .ex-cifra { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 7px 10px; border-radius: 10px; background: var(--franco-bg); }
 .ex-cifra > span { font-size: 11px; color: var(--franco-text-secondary); white-space: nowrap; }
 .ex-cifra > b { font-size: 14px; font-weight: 700; color: var(--franco-text); white-space: nowrap; }
-.ex-cifra > b.ex-neg { color: var(--signal-red, #C8323C); }
+.ex-cifra > b.ex-neg { color: var(--franco-text); }
 /* El plazo del flujo (tercera vuelta de la asesoría, 27-nov-2026): «a 15 años» con perfil, «a 30 años» sin él; en su línea, chico. */
 .ex-cifra-plazo { display: block; font-size: 10px; color: var(--franco-text-muted); }
 .ex-conviene-desde { display: block; font-size: 13px; font-weight: 600; color: var(--chip-v-a, #6E4560); }

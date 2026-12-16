@@ -118,7 +118,7 @@ export function cartelVista(c: { n: number; etiqueta: string; grises?: string[];
   if (sinGrises) return { titulo, texto: `${alc} Escondí los otros ${g === 1 ? "1" : g.toLocaleString("es-CL")}.`, boton: CARTEL_COPY.verGrises };
   return { titulo, texto: `${alc} ${g === 1 ? "El otro se ve en gris." : `Los otros ${g.toLocaleString("es-CL")} se ven en gris.`}`, boton: CARTEL_COPY.soloAlcanzan };
 }
-export const CARTEL_COPY = { soloAlcanzan: "Solo los que me alcanzan", verGrises: "Ver también los que no me alcanzan", sinCredito: "Con tu perfil de hoy no te alcanza para un crédito. Se ven en gris.", sinCreditoUno: "Hoy no te alcanza para un crédito." } as const;
+export const CARTEL_COPY = { soloAlcanzan: "Solo los que me alcanzan", verGrises: "Ver también los que no me alcanzan", sinCredito: "Con tu perfil de hoy no te alcanza para un crédito. Se ven en gris.", sinCreditoUno: "Hoy no te alcanza para un crédito.", sinCreditoChat: "Con tu perfil de hoy no te alcanza para un crédito." } as const;
 /** LA LÍNEA DE LA TARJETA DE UN GRIS (tanda 6, lámina 17a): por qué no le alcanza, con lo que pide y lo que tiene. */
 export function lineaNoAlcanza(o: { precioUF: number; pideUF: number; pieUF: number | null; topeUF: number }): string {
   const m = (x: number) => Math.round(x).toLocaleString("es-CL");

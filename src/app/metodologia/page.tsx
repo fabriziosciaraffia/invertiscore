@@ -47,7 +47,7 @@ export const revalidate = 3600;
 const QUE_PESA: Record<Veredicto, string> = {
   COMPRAR: "El puntaje en su banda alta y ninguna regla en contra. También sube a Comprar cuando el arriendo cubre todo, la rentabilidad neta es buena y no pagas sobre el valor de la zona.",
   "AJUSTA SUPUESTOS": "El puntaje en su banda del medio, o una regla que lo baja de Comprar. Y siempre con un camino a Comprar que se pueda recorrer.",
-  "BUSCAR OTRA": "El puntaje en su banda baja, o una de las reglas que bajan a Buscar otro sin importar el puntaje, o un camino a Comprar que pide demasiado.",
+  "BUSCAR OTRA": "El puntaje en su banda baja, o una de las reglas que bajan a Buscar otro sin importar el puntaje, o un camino a Comprar que exige demasiado.",
 };
 
 const ORDEN: Veredicto[] = ["COMPRAR", "AJUSTA SUPUESTOS", "BUSCAR OTRA"];

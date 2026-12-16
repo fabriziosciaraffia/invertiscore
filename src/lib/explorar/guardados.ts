@@ -6,7 +6,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { lineaDepto, type CondicionDepto } from "@/lib/guia/linea-depto";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
-import { capRatePct, flujoTexto, pctUno, ufPorM2 } from "./explorar";
+import { aMilesMes, capRatePct, flujoTexto, pctUno, ufPorM2 } from "./explorar";
 import { urlDePortal, FILTROS_GLOBALES } from "./portal";
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import type { ResumenInforme } from "@/lib/informe-propio";
@@ -95,7 +95,7 @@ export function tablaComparacion(ds: readonly DeptoGuardado[], uf: number | null
     { dato: "Precio", valores: c((d) => (d.precioUF ? `UF ${miles(d.precioUF)}` : null)) },
     { dato: "UF por m²", valores: c((d) => { const x = d.precioUF ? ufPorM2(d.precioUF, d.m2) : null; return x != null ? `${miles(x)} UF` : null; }) },
     { dato: "Veredicto", valores: c((d) => d.porRevisar ? PRECIO_BAJO_RADIO_COPY.porRevisar : (d.veredicto ? `${etiquetaVeredicto(d.veredicto, "frase")}${d.score != null ? ` · ${d.score}` : ""}` : null)) },
-    { dato: "Flujo mensual", valores: c((d) => (d.flujo != null && !d.porRevisar ? flujoTexto(d.flujo) : null)) },
+    { dato: "Te sobran o pones al mes", valores: c((d) => (d.flujo != null && !d.porRevisar ? (d.flujo < 0 ? `Pones $${miles(Math.abs(aMilesMes(d.flujo)))}` : `Te sobran $${miles(aMilesMes(d.flujo))}`) : null)) },
     { dato: "Rinde al año", valores: c((d) => { const x = d.precioUF && !d.porRevisar ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
     { dato: "Arriendo estimado", valores: c((d) => (d.arriendo ? `$${miles(d.arriendo)}` : null)) },
   ];

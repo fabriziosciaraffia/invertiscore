@@ -303,7 +303,7 @@ export function VeredictoCuota({ stats }: { stats: ComunaStats }) {
                   Las demás tipologías necesitan más:{" "}
                   {restantes
                     .sort((a, b) => b.deltaPct - a.deltaPct)
-                    .map((t) => `el ${corto(t.dorms)} pide ${pct(t.deltaPct)} bajo la mediana`)
+                    .map((t) => `el ${corto(t.dorms)} necesita ${pct(t.deltaPct)} bajo la mediana`)
                     .join(", ")}
                   .
                 </>

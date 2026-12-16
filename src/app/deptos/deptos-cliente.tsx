@@ -466,6 +466,15 @@ export function DeptosCliente({ sesion, pagina = "/deptos", puerta = { puerta: "
           <p className="dp-numero dp-esperando" aria-hidden="true"><span className="dp-cifra">…</span></p>
         )}
       </section>
+      {/* CON SESIÓN, SIN LA BANDA DE REGISTRO (paso 6 del recorrido, punto 8, 15-dic-2026, decisión de Fabrizio): quien ya entró no ve
+          «Regístrate gratis», Google ni su correo; un solo botón negro guarda la búsqueda con su cuenta (el mismo alta, sin código). */}
+      {sesion && !(paso === "codigo" && enviado) ? (
+        <form className="dp-tarjeta dp-con-sesion" onSubmit={pedirCodigo} data-deptos="con-sesion">
+          <h2 className="dp-tarjeta-t">{DEPTOS_COPY.conSesion.titulo}</h2>
+          <button type="submit" className="dp-boton dp-boton-tinta" disabled={!!ocupado} {...botonOcupado(ocupado === "correo")} data-deptos="ver-mis-deptos">{DEPTOS_COPY.conSesion.boton}</button>
+          {error && <p className="dp-error" role="alert">{error}</p>}
+        </form>
+      ) : (
       <div className="dp-banda" data-deptos="banda">
         {paso === "codigo" && enviado ? (
           <form className="dp-form" onSubmit={entrar} data-deptos="codigo">
@@ -490,6 +499,7 @@ export function DeptosCliente({ sesion, pagina = "/deptos", puerta = { puerta: "
         )}
         {error && <p className="dp-error" role="alert">{error}</p>}
       </div>
+      )}
       </>)}
 
       {/* LA PRUEBA: las cifras de la noche y un análisis de ejemplo. */}

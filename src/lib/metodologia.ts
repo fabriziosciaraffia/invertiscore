@@ -29,7 +29,7 @@ export const PLUSVALIA_PCT = Math.round(PLUSVALIA_PROYECCION_ANUAL * 1000) / 10;
 /** Qué entra al puntaje en renta larga: una frase por dimensión del motor, sin su peso. */
 export const DIMENSIONES_LTR: Record<keyof typeof PESOS_SCORE_LTR, string> = {
   rentabilidad: "Rentabilidad: lo que renta el arriendo sobre el precio.",
-  flujoCaja: "Flujo mensual: lo que te queda o pones cada mes, después de la cuota y los gastos.",
+  flujoCaja: "Lo que te sobra o pones al mes: lo que queda después de la cuota y los gastos.",
   cashOnCash: "Lo que rinde tu plata: el flujo de un año contra lo que pusiste de tu bolsillo.",
   tir: `El resultado a ${HORIZONTE} años: lo que rinde tu plata sumando el arriendo y la venta.`,
   plusvalia: "Plusvalía: la historia de precios de la comuna, el metro cerca y la antigüedad del depto.",
@@ -50,5 +50,5 @@ export const REGLAS = {
   ltrABuscarOtra: REGLAS_LTR.aBuscarOtra,
   ltrDeComprarAAjustar: REGLAS_LTR.deComprarAAjustar,
   strABuscarOtra: REGLAS_STR.aBuscarOtra,
-  filtroDescuento: `Si el camino más fácil a Comprar pide más de ${DESCUENTO_MAX_PCT}% de descuento, o no hay camino, el veredicto es Buscar otro: un Ajustar tiene que poder llegar.`,
+  filtroDescuento: `Si el camino más fácil a Comprar necesita más de ${DESCUENTO_MAX_PCT}% de descuento, o no hay camino, el veredicto es Buscar otro: un Ajustar tiene que poder llegar.`,
 };

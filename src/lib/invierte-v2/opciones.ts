@@ -45,7 +45,7 @@ export interface OpcionDepto {
 export type Etiqueta = "el_que_elegiste" | "menos_al_mes" | "mejor_precio" | "pie_mas_bajo" | "mejor_puntaje" | "tambien_conviene";
 export const ETIQUETAS: Record<Etiqueta, string> = {
   el_que_elegiste: "El que elegiste",
-  menos_al_mes: "El que menos te pide al mes",
+  menos_al_mes: "Con el que pones menos al mes",
   mejor_precio: "Mejor precio frente a sus parecidos",
   pie_mas_bajo: "El pie más bajo",
   mejor_puntaje: "El mejor puntaje",
@@ -153,7 +153,7 @@ export function lecturaDeFranco(opciones: readonly OpcionDepto[], objetivo: Obje
   const masCerca = [...vivas].filter((o) => o.metro).sort((a, b) => a.metro!.metros - b.metro!.metros)[0] ?? null;
   const calza = (porPlata ? menosMes : objetivo === "plusvalia" ? mejorPrecio : null) ?? mejorScore;
   const razones: string[] = [];
-  if (calza === menosMes) razones.push(dejaPlata(calza) ? "el que más te deja al mes" : "el que menos te pide al mes");
+  if (calza === menosMes) razones.push(dejaPlata(calza) ? "el que más te deja al mes" : "con el que pones menos al mes");
   if (calza === mejorPrecio) razones.push("el mejor precio contra sus parecidos");
   if (calza === masCerca) razones.push("el más cerca del metro");
   if (!razones.length) razones.push("el de mejor puntaje");
@@ -249,7 +249,7 @@ export const RESULTADO_COPY = {
     cuerpoCredito: (credito: string, x: string, z: string) => `Con tu renta, el crédito llega hasta UF ${credito}, así que puedes comprar hasta UF ${x}. El depto más barato que conviene hoy está en UF ${z}.`,
     notaPieRentaOk: "Tu renta sí alcanza para el dividendo. Estimación con pie 20 %, 30 años y la tasa del mes. Sujeto a evaluación del banco.",
     notaPieSinRenta: "Sin tu renta, estimamos solo con tu pie. Estimación con pie 20 %, 30 años y la tasa del mes. Sujeto a evaluación del banco.",
-    notaCredito: "Tu pie sí alcanza. Esto cambia con un codeudor o con menos cuotas al mes. Estimación con 30 años y la tasa del mes. Sujeto a evaluación del banco.",
+    notaCredito: "Tu pie sí alcanza. Esto cambia si complementas renta o con menos cuotas al mes. Estimación con 30 años y la tasa del mes. Sujeto a evaluación del banco.",
     notaAmbas: "Estimación con pie 20 %, 30 años y la tasa del mes. Sujeto a evaluación del banco.",
     segundaPie: (y: string) => `Además, te faltan UF ${y} de pie.`,
     segundaCredito: (credito: string) => `Además, con tu renta el crédito llega hasta UF ${credito}.`,
@@ -268,5 +268,6 @@ export const RESULTADO_COPY = {
 } as const;
 
 export const fmtUF = (n: number) => Math.round(n).toLocaleString("es-CL");
-export const fmtCLP = (n: number) => `$${Math.round(n).toLocaleString("es-CL")}`;
+/** A miles (paso 6 del recorrido, 15-dic-2026). */
+export const fmtCLP = (n: number) => `$${(Math.round(n / 1000) * 1000 || 0).toLocaleString("es-CL")}`;
 export const comunasEnFrase = (cs: readonly string[]) => (cs.length <= 1 ? cs[0] ?? "" : `${cs.slice(0, -1).join(", ")} y ${cs[cs.length - 1]}`);

@@ -429,7 +429,7 @@ export function evaluarPlausibilidad(input: PlausibilidadInput): Anomalia[] {
         mensaje:
           precioUF > max
             ? `${uf(precioUF, "alto", max)}${ufOk ? ` son ${clpLlano(precioUF * ufCLP)}` : ""}. A ese precio no hay departamento en Chile — revisa si hay un dígito de más.`
-            : `${uf(precioUF, "bajo", min)} no alcanza para un departamento en el Gran Santiago. Revisa el precio pedido.`,
+            : `${uf(precioUF, "bajo", min)} no alcanza para un departamento en el Gran Santiago. Revisa el precio.`,
       });
     }
   }
@@ -495,8 +495,8 @@ export function evaluarPlausibilidad(input: PlausibilidadInput): Anomalia[] {
           rango: RANGO_YIELD_BRUTO,
           mensaje:
             yieldBruto > yMax
-              ? `Con ese arriendo el retorno bruto te da ${pct(yieldBruto, "alto", yMax)} al año. Ningún arriendo en Santiago rinde así — revisa el precio o el arriendo.`
-              : `Con ese arriendo el retorno bruto te da ${pct(yieldBruto, "bajo", yMin)} al año. Ni un depósito a plazo rinde tan poco — revisa el precio o el arriendo.`,
+              ? `Con ese arriendo rinde ${pct(yieldBruto, "alto", yMax)} al año (bruto). Ningún arriendo en Santiago da tanto — revisa el precio o el arriendo.`
+              : `Con ese arriendo rinde ${pct(yieldBruto, "bajo", yMin)} al año (bruto). Ni un depósito a plazo da tan poco — revisa el precio o el arriendo.`,
         });
       }
     }
@@ -663,8 +663,8 @@ export function evaluarPlausibilidad(input: PlausibilidadInput): Anomalia[] {
           rango: RANGO_STR_YIELD_BRUTO,
           mensaje:
             yieldStr > yMax
-              ? `Con esa tarifa y ocupación el retorno bruto te da ${pct(yieldStr, "alto", yMax)} al año. Ninguna renta corta en Santiago rinde así — revisa el precio, la tarifa o la ocupación.`
-              : `Con esa tarifa y ocupación el retorno bruto te da ${pct(yieldStr, "bajo", yMin)} al año. Ni un depósito a plazo rinde tan poco — revisa el precio, la tarifa o la ocupación.`,
+              ? `Con esa tarifa y ocupación rinde ${pct(yieldStr, "alto", yMax)} al año (bruto). Ninguna renta corta en Santiago da tanto — revisa el precio, la tarifa o la ocupación.`
+              : `Con esa tarifa y ocupación rinde ${pct(yieldStr, "bajo", yMin)} al año (bruto). Ni un depósito a plazo da tan poco — revisa el precio, la tarifa o la ocupación.`,
         });
       }
     }

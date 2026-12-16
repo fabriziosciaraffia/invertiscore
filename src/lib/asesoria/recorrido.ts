@@ -487,7 +487,7 @@ export const CHAT_COPY = {
     listo: "Listo",
     quitar: (c: string) => `Quitar ${c}`,
   },
-  tarjeta: { flujo: "Arriendo y flujo al mes", flujoCorto: "Arriendo y flujo", ver: "Ver este depto", conValores: (arriendo: number, flujo: number) => `Arriendo $${miles(arriendo)} · Flujo ${flujo < 0 ? "−" : "+"}$${miles(Math.abs(flujo))}` },
+  tarjeta: { flujo: "Arriendo y lo de cada mes", flujoCorto: "Arriendo y al mes", ver: "Ver este depto", conValores: (arriendo: number, flujo: number) => `Arriendo $${miles(Math.round(arriendo / 1000) * 1000)} · ${flujo < 0 ? "Pones" : "Te sobran"} $${miles(Math.round(Math.abs(flujo) / 1000) * 1000)}` },
   cuenta: {
     titulo: "Guardo tu perfil y te abro este depto",
     /** Tras «Sí, avísame» en la conversación (pasada del 03-dic-2026, punto 5): no abre un depto, avisa. */

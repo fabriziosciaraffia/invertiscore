@@ -12,6 +12,7 @@
 import type { Donde, Objetivo, Preocupacion } from "./perfil";
 import { UMBRAL_PRECIO_PCT, distanciaDelTuyo, indicadorContraElegido } from "./detalles-modo";
 import { fmtUF, pieDe } from "./opciones";
+import { RINDE_BRUTO } from "../vocabulario";
 
 export const MAX_RECOMENDADOS = 3;
 
@@ -68,7 +69,7 @@ export const ALTERNATIVAS_COPY = {
   /** La casilla de una alternativa (20-nov-2026): «Sumar»; la del elegido sigue «Sigo con este». */
   sumar: "Sumar",
   /** Cap rate bruto (20-nov-2026): cuarto dato del elegido y etiqueta sobre la foto de cada alternativa. */
-  capRate: "Cap rate",
+  capRate: RINDE_BRUTO,
   neutro: "Parecido al tuyo",
   comparar: (n: number) => `Comparar los ${n} lado a lado`,
   compararTitulo: (n: number) => `Los ${n} lado a lado`,

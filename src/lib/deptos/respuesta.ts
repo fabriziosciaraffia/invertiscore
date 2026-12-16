@@ -159,6 +159,8 @@ export const DEPTOS_COPY = {
   // vistos en la semana (deptos/servidor.ts › desdeVentana).
   nota: "Evaluados anoche. Cambia la búsqueda y el número cambia.",
   /** La tarjeta del correo. */
+  /** Con sesión (paso 6 del recorrido, punto 8, 15-dic-2026): sin la banda de registro; un solo botón negro guarda la búsqueda. */
+  conSesion: { titulo: "Te avisamos cuando haya nuevos", boton: "Ver mis deptos" },
   correo: {
     titulo: "Regístrate gratis y revísalos ahora mismo.",
     // Sin deptos (05-nov-2026, guia/aviso-nuevos.ts): lo que de verdad llega, no una alerta que no existe.

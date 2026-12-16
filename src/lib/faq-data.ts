@@ -52,7 +52,7 @@ export function faqSecciones(comparables: string = COMPARABLES_TEXTO): FAQSectio
       {
         id: "confiabilidad",
         q: "¿Qué tan confiable es el análisis?",
-        a: "Franco usa los mismos modelos financieros que usan los inversionistas profesionales: TIR, cash-on-cash, rentabilidad neta, proyecciones de flujo. La diferencia es que lo automatizamos y lo hacemos accesible. Dicho esto, ningún modelo predice el futuro con certeza — Franco te da la mejor foto posible con los datos disponibles.",
+        a: "Franco usa los mismos modelos financieros que usan los inversionistas profesionales: TIR, lo que rinde la plata que pones, rentabilidad neta, proyecciones de flujo. La diferencia es que lo automatizamos y lo hacemos accesible. Dicho esto, ningún modelo predice el futuro con certeza — Franco te da la mejor foto posible con los datos disponibles.",
       },
       {
         id: "reemplaza-corredor",
@@ -92,7 +92,7 @@ export function faqSecciones(comparables: string = COMPARABLES_TEXTO): FAQSectio
         q: "¿Puedo comparar mis deptos?",
         // LO QUE EXISTE (05-nov-2026): /comparar acepta de 2 a 4 (comparar-tipos.ts) y muestra veredicto, precio, flujo mensual y
         // resultado a 10 años; no elige un ganador.
-        a: `Sí. Desde tu dashboard eliges de ${COMPARAR_MIN} a ${COMPARAR_MAX} departamentos que ya viste y los ves lado a lado: el veredicto, el precio, el flujo mensual y el resultado a 10 años de cada uno.`,
+        a: `Sí. Desde tu dashboard eliges de ${COMPARAR_MIN} a ${COMPARAR_MAX} departamentos que ya viste y los ves lado a lado: el veredicto, el precio, lo que te sobra o pones al mes y el resultado a 10 años de cada uno.`,
       },
       {
         id: "caro-complejo",
@@ -131,8 +131,8 @@ export function faqSecciones(comparables: string = COMPARABLES_TEXTO): FAQSectio
     items: [
       {
         id: "flujo-negativo",
-        q: "¿Por qué el 95% de los deptos tiene flujo negativo?",
-        a: "Con las tasas hipotecarias actuales en Chile (~4-5%), es matemáticamente casi imposible que el arriendo cubra el dividendo más gastos. Eso no significa que sea mala inversión — significa que la rentabilidad viene de la plusvalía y la amortización del crédito, no del flujo mensual.",
+        q: "¿Por qué en el 95% de los deptos pones plata cada mes?",
+        a: "Con las tasas hipotecarias actuales en Chile (~4-5%), es matemáticamente casi imposible que el arriendo cubra el dividendo más gastos. Eso no significa que sea mala inversión — significa que la rentabilidad viene de la plusvalía y la amortización del crédito, no de lo que te sobra cada mes.",
       },
       {
         id: "conviene-invertir",

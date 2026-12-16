@@ -31,7 +31,7 @@ import { botonOcupado } from "@/lib/carga-global";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { GUIA } from "@/lib/guia/copy";
 
-import { capRatePct, pctUno } from "@/lib/explorar/explorar";
+import { aMilesMes, capRatePct, pctUno } from "@/lib/explorar/explorar";
 import { PORTAL_COPY, type PinMapa } from "@/lib/explorar/portal";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { YA_ANALIZADO } from "@/lib/guia/semanal-str";
@@ -47,7 +47,7 @@ import { SIN_REGALO_COPY, VER_PLANES, type MotivoSinRegalo } from "@/lib/regalo-
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { puedeInvertir } from "@/lib/invierte/invierte";
 import { BotonInvierte } from "@/components/invierte/BotonInvierte";
-import { COMPARAR_MAPA_COPY } from "@/lib/explorar/comparar-mapa";
+import { arriendoDicho, COMPARAR_MAPA_COPY } from "@/lib/explorar/comparar-mapa";
 import { NO_ALCANZA_COPY } from "@/lib/franco-conversa/base/comandos";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
@@ -415,10 +415,10 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                       </>
                     ) : (
                       <>
-                        <div className="ex-cifra"><span>{TARJETA_COPY.arriendo}</span><b data-explorar="arriendo">{p.arriendo != null ? `$${miles(p.arriendo)}` : "—"}</b></div>
+                        <div className="ex-cifra"><span>{TARJETA_COPY.arriendo}</span><b data-explorar="arriendo">{p.arriendo != null ? `$${miles(arriendoDicho(p.arriendo))}` : "—"}</b></div>
                         <div className="ex-cifra"><span>{TARJETA_COPY.capRate}</span><b data-explorar="cap-rate">{cap != null ? TARJETA_COPY.alAnio(pctUno(cap)) : "—"}</b></div>
                         {/* YA LO ANALIZÓ (05-nov-2026): el flujo es el de su informe, no el de la noche; la franja no lo repite. */}
-                        {!analizadoAqui && <div className="ex-cifra"><span>{neg ? TARJETA_COPY.pones : TARJETA_COPY.teSobran} <span className="ex-cifra-plazo" data-explorar="flujo-plazo">{TARJETA_COPY.aPlazo(plazo != null && plazo < 30 ? plazo : plazoMapa)}</span></span><b data-explorar="flujo" className={neg ? "ex-neg" : undefined}>{flujoVisto === undefined ? "…" : flujoVisto != null ? `$${miles(Math.abs(flujoVisto))}` : "—"}</b></div>}
+                        {!analizadoAqui && <div className="ex-cifra"><span>{neg ? TARJETA_COPY.pones : TARJETA_COPY.teSobran} <span className="ex-cifra-plazo" data-explorar="flujo-plazo">{TARJETA_COPY.aPlazo(plazo != null && plazo < 30 ? plazo : plazoMapa)}</span></span><b data-explorar="flujo" className={neg ? "ex-neg" : undefined}>{flujoVisto === undefined ? "…" : flujoVisto != null ? `$${miles(Math.abs(aMilesMes(flujoVisto)))}` : "—"}</b></div>}
                       </>
                     ))}
                   </div>

@@ -178,7 +178,7 @@ export const COMPARAR = {
   titulo: "Compara tus deptos",
   bajada: "Lado a lado, con el motor de hoy. Elige dos o más.",
   boton: "Comparar",
-  filas: { veredicto: "Veredicto", precio: "Precio", flujo: "Flujo mensual", resultado: "Resultado a 10 años" },
+  filas: { veredicto: "Veredicto", precio: "Precio", flujo: "Te sobran o pones al mes", resultado: "Resultado a 10 años" },
   notaPesos: "Montos a 10 años en pesos de hoy.",
   minimo: "Elige al menos dos deptos.",
 } as const;

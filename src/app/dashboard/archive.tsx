@@ -181,9 +181,9 @@ function CeldasNumericas({ row }: { row: AnalisisDashboardRow }) {
       </td>
       <td
         className="h-10 whitespace-nowrap px-2.5 text-right align-middle text-[13px] font-medium tabular-nums"
-        style={{ color: flujo < 0 ? "var(--signal-red)" : "var(--franco-text)" }}
+        style={{ color: "var(--franco-text)" }}
       >
-        {fmtCLPSigned(flujo)}
+        {fmtCLPSigned(Math.round(flujo / 1000) * 1000 || 0)}
       </td>
       <td className="h-10 whitespace-nowrap px-2.5 text-right align-middle text-[13px] text-[var(--franco-text-muted)]">
         {fmtFechaCorta(row.created_at)}
@@ -497,8 +497,8 @@ export function Archive({ rows, items, siblings, total, hasMore, params, stats, 
                       </span>
 
                       {!esGrupo && <ChipVeredicto v={veredictoDisplay(row)} />}
-                      <span className="shrink-0 text-[12.5px] font-medium tabular-nums" style={{ color: flujo < 0 ? "var(--signal-red)" : "var(--franco-text)" }}>
-                        {fmtCLPSigned(flujo)}
+                      <span className="shrink-0 text-[12.5px] font-medium tabular-nums" style={{ color: "var(--franco-text)" }}>
+                        {fmtCLPSigned(Math.round(flujo / 1000) * 1000 || 0)}
                       </span>
                       <span className="shrink-0 text-[11.5px] text-[var(--franco-text-muted)]">{fmtFechaCorta(row.created_at)}</span>
 

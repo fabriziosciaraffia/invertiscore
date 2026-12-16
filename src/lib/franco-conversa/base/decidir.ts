@@ -383,7 +383,7 @@ export function razonesEntre(e: EstadoConversacion, ctx: Ctx, cs: readonly Candi
   const maxRBajo = Math.max(...cs.filter(bajoTope).map((x) => capRate(x, ctx.uf) ?? 0));
   if (varios && bajoTope(c) && (cap ?? -1) === maxRBajo) r.push(`es el que más rinde por arriendo${e.cuenta && cap != null ? ` (${pct(Math.round(cap * 1000) / 10)} al año, antes de gastos)` : ""}`);
   if (f != null && f >= 0) r.push(`se paga solo${e.cuenta ? ` (te deja $${miles(f)} al mes)` : ""}`);
-  else if (varios && f != null && f === maxF) r.push(`es el que menos te pide al mes${e.cuenta ? ` ($${miles(-f)})` : ""}`);
+  else if (varios && f != null && f === maxF) r.push(`es con el que menos pones al mes${e.cuenta ? ` ($${miles(-f)})` : ""}`);
   if (varios && c.precioUF === minP && r.length < 2) r.push(`es el más barato (UF ${miles(c.precioUF)})`);
   return r.slice(0, 2);
 }
@@ -484,7 +484,7 @@ function mostrarPocos(e: EstadoConversacion, b: B, ctx: Ctx, z: Zona): boolean {
 function razonCorta(pq: PorQue, c: Candidato, cs: readonly Candidato[], plazo: NonNullable<EstadoConversacion["tope"]>["plazo"] | 30 = 30): string {
   if (pq === "rinde") return "el que más rinde por arriendo";
   // «Pide» solo con el flujo negativo (tanda 2 del banco, punto 4): si deja plata, «el que más te deja al mes».
-  if (pq === "pide_menos") return (c.flujo[plazo] ?? -1) >= 0 ? "el que más te deja al mes" : "el que menos te pide al mes";
+  if (pq === "pide_menos") return (c.flujo[plazo] ?? -1) >= 0 ? "el que más te deja al mes" : "con el que menos pones al mes";
   if (pq === "distinto") return cs.filter((x) => x.id !== c.id).every((x) => x.comuna !== c.comuna) ? `uno en ${c.comuna}` : c.dormitorios <= 0 ? "un estudio" : `uno de ${PLANTILLA_TIPO(c.dormitorios)}`;
   if (pq === "previo") return "uno que ya miraste";
   return "otro con buen puntaje";
@@ -1124,7 +1124,7 @@ function razonTres(e: EstadoConversacion, ctx: Ctx, cs: readonly Candidato[], c:
   // La cifra solo con cuenta: sin cuenta, la tarjeta la muestra borrosa.
   const cifra = e.cuenta && f != null ? (f >= 0 ? ` (te deja $${miles(f)} al mes)` : ` (pones $${miles(-f)} al mes)`) : "";
   // «Deja» solo con el flujo positivo y «pide» solo con el negativo (tanda 2 del banco, punto 4): «de los que menos te piden (te deja $25.000)» se contradecía.
-  if (pq === "pide_menos") { const unico = otros.every((x) => (x.flujo[plazo] ?? -Infinity) < (f ?? -Infinity)); const deja = f != null && f >= 0; return `${unico ? (deja ? `es el que más te deja al mes de ${n}` : `es el que menos te pide al mes de ${n}`) : deja ? "es de los que más te dejan al mes" : "es de los que menos te piden al mes"}${e.cuenta && f != null ? ` ($${miles(Math.abs(f))} al mes)` : ""}`; }
+  if (pq === "pide_menos") { const unico = otros.every((x) => (x.flujo[plazo] ?? -Infinity) < (f ?? -Infinity)); const deja = f != null && f >= 0; return `${unico ? (deja ? `es el que más te deja al mes de ${n}` : `es con el que menos pones al mes de ${n}`) : deja ? "es de los que más te dejan al mes" : "es de los que menos te hacen poner al mes"}${e.cuenta && f != null ? ` ($${miles(Math.abs(f))} al mes)` : ""}`; }
   if (pq === "distinto" && otros.length) return otros.every((x) => x.comuna !== c.comuna) ? `está en ${c.comuna}, otra comuna que los otros${otros.length === 2 ? " dos" : ""}` : `es de ${PLANTILLA_TIPO(c.dormitorios)}, otro tamaño que los otros`;
   if (pq === "previo") return "ya lo habías mirado";
   if (cs.length === 1) return "es el que mejor calza con lo que buscas";

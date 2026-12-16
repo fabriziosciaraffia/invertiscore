@@ -11,6 +11,8 @@ import { ImagenDepto } from "@/components/guia/ImagenDepto";
 import { metroCercano } from "@/lib/explorar/lugar";
 import type { PinMapa } from "@/lib/explorar/portal";
 import { miles } from "@/lib/asesoria/copy";
+import { arriendoDicho } from "@/lib/explorar/comparar-mapa";
+import { aMilesMes } from "@/lib/explorar/explorar";
 import { CHAT_COPY as K } from "@/lib/asesoria/recorrido";
 import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, YA_EN_MIS_DEPTOS } from "@/lib/franco-conversa/base/puertas";
 
@@ -47,7 +49,7 @@ export function TarjetaTresCompacta(p: { pin: PinMapa; n: number; sinCuenta: boo
           <div className="as-tc-l1"><b>{p.pin.comuna}</b><b>UF {miles(p.pin.precioUF)}</b></div>
           <p className="as-tc-l2">{sinCortarCodigo(detalleCompacto(p.pin, codigos[p.pin.avisoId]))}</p>
           {p.sinCuenta ? <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><i className="as-borroso" aria-hidden="true" /></p>
-            : conCifras ? <p className="as-tc-l3"><span>Arriendo ${miles(p.pin.arriendo!)} ·</span><b data-neg={p.pin.flujo! < 0 ? "1" : undefined}>Flujo {p.pin.flujo! < 0 ? "−" : "+"}${miles(Math.abs(p.pin.flujo!))}</b></p>
+            : conCifras ? <p className="as-tc-l3"><span>Arriendo ${miles(arriendoDicho(p.pin.arriendo!))} ·</span><b data-neg={p.pin.flujo! < 0 ? "1" : undefined}>{p.pin.flujo! < 0 ? "Pones" : "Te sobran"} ${miles(Math.abs(aMilesMes(p.pin.flujo!)))}</b></p>
             : <p className="as-tc-l3"><span>{K.tarjeta.flujoCorto}</span><b>—</b></p>}
         </div>
       </div>

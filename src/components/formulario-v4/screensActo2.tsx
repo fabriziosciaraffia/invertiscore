@@ -99,8 +99,8 @@ export function PrecioScreen({ answers, data, patchAnswers, answer }: ScreenProp
         </div>
 
         <NumericInput
-          label="Precio pedido"
-          tooltip="El precio que pide el vendedor. Franco no lo prellena: lo evalúa contra el mercado."
+          label="Precio publicado"
+          tooltip="El precio al que está publicado. Franco no lo prellena: lo evalúa contra el mercado."
           value={raw}
           onChange={onRaw}
           decimales={decUnidad}

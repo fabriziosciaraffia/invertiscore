@@ -83,6 +83,7 @@ import { estamparSubmit } from "@/lib/informe-visto";
 import { claveActual, iniciarCarga } from "@/lib/carga-global";
 import { MODALIDADES_OFRECIDAS } from "./screenInforme";
 import { PLAN_ANALISIS_MES } from "@/lib/planes";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 /**
  * Variante del gate de auth que ve el anónimo al llegar al resumen. Viaja como
@@ -1015,7 +1016,7 @@ export function ResumenScreen({ w, data, tier, isLoggedIn, onTerminal, cardInici
               )}
               {otraPct > 0 && a.otraFuenteCredito && (
                 <FilaNum
-                  label="Cuota de ese crédito" sub="Se suma a tu flujo mensual"
+                  label="Cuota de ese crédito" sub="Se suma a lo que pones al mes"
                   raw={a.otraFuenteCuota ?? ""} display={a.otraFuenteCuota ? `$${cifra(a.otraFuenteCuota, DEC.cuotaCreditoPie, 0)}` : "—"} unidad="/mes"
                   decimales={DEC.cuotaCreditoPie} formatEco={ecoPorDefecto("$", " al mes")}
                   cargando={enEspera("otraFuente")} onCommit={(v) => commitEdit("otraFuente", { otraFuenteCuota: v })}
@@ -1244,10 +1245,10 @@ export function derivadosConfirmacion(a: WizardV4Answers, data: WizardV4Data): A
   ];
   if (esLtr) {
     const r = precioCLPTotal > 0 && arriendoVal > 0 ? (arriendoVal * 12) / precioCLPTotal : 0;
-    out.push({ label: "Retorno bruto", valor: r > 0 ? `${formatearPct(r)} anual` : "—" });
+    out.push({ label: RINDE_BRUTO, valor: r > 0 ? formatearPct(r) : "—" });
   } else {
     const r = precioCLPTotal > 0 && tarifaVal > 0 && occVal > 0 ? (tarifaVal * DIAS_MES * (occVal / 100) * 12) / precioCLPTotal : 0;
-    if (r > 0) out.push({ label: "Retorno bruto", valor: `${formatearPct(r)} anual` });
+    if (r > 0) out.push({ label: RINDE_BRUTO, valor: formatearPct(r) });
   }
   return out;
 }

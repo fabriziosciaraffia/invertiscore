@@ -22,6 +22,7 @@ import { PLAN_ANALISIS_MES, PLAN_PRECIO_CLP, RUTA_PLAN } from "@/lib/planes";
 import { tipologiaDe } from "@/lib/lo-que-sigue/perfil";
 import { condicionDe, type CondicionDepto } from "@/lib/guia/linea-depto";
 import { AVISO_NUEVOS } from "@/lib/guia/aviso-nuevos";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 import { capRatePct, esCombinacionDeLaNoche, pieDeLista, PIES_EXPLORAR, plazoDeLista, PLAZOS_EXPLORAR, tipologiaDeDorm, type PieExplorar, type PlazoExplorar } from "./explorar";
 import type { PerfilBusqueda } from "@/lib/perfil-busqueda";
 import { BARRAS_PANEL, CLASES_MAPA, cortesDeBarra, INDICE_TRAMO, tramoDe, validarRango, type BarraPanel, type CifraPin, type ClaseMapa, type RangoTramos, type Tramos } from "./mapa-todos";
@@ -81,7 +82,7 @@ export const ORDEN_POR_DEFECTO: OrdenPortal = "puntaje";
 export const ORDENES: ReadonlyArray<{ id: OrdenPortal; etiqueta: string }> = [
   { id: "puntaje", etiqueta: "Puntaje" },
   { id: "flujo", etiqueta: "Mayor flujo" },
-  { id: "caprate", etiqueta: "Cap rate" },
+  { id: "caprate", etiqueta: RINDE_BRUTO },
   { id: "precio", etiqueta: "Menor precio" },
   { id: "recientes", etiqueta: "Más recientes" },
 ];
@@ -588,7 +589,6 @@ export const PORTAL_COPY = {
   verInforme: "Ver detalles",
   guardar: "Guardar",
   guardado: "Guardado",
-  capRate: "Cap rate",
   alMes: "al mes",
   porM2: "UF/m²",
   usado: "Usado",
@@ -665,7 +665,7 @@ export const PORTAL_COPY = {
     },
     financiamiento: {
       ayuda: "Con qué crédito lo calculamos. Cambia el flujo y el veredicto.",
-      tooltip: "Con estos números Franco calcula si cada depto te conviene a ti. No cambian cuáles aparecen: cambian el flujo mensual y el veredicto.",
+      tooltip: "Con estos números Franco calcula si cada depto te conviene a ti. No cambian cuáles aparecen: cambian lo que te sobra o pones al mes y el veredicto.",
     },
     tasa: {
       delMes: "promedio del mes",

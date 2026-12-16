@@ -35,10 +35,11 @@ export const GUIA = {
   entrarYAnalizar: "Entrar y verlo",
   // 01-oct-2026: el aviso se despublicó entre la guía y el clic. No se descuenta nada y la guía lo reemplaza.
   despublicado: "Este aviso ya no está publicado.",
-  flujo: "Flujo mensual",
+  // LO DE CADA MES (paso 6 del recorrido, 15-dic-2026, decisión de Fabrizio): «Flujo mensual» pasa a «Te sobran al mes» o «Pones al
+  // mes» según el signo, con el monto a miles, sin signo y en tinta (el rótulo ya dice si sobra o se pone). Lo fija el tier VOCABULARIO.
+  alMes: (flujo: number | null) => (flujo != null && flujo < 0 ? "Pones al mes" : "Te sobran al mes"),
+  montoAlMes: (flujo: number) => `$${(Math.round(Math.abs(flujo) / 1000) * 1000).toLocaleString("es-CL")}`,
   veredicto: "Veredicto",
-  teQueda: "te queda",
-  saleDeTuBolsillo: "sale de tu bolsillo",
   chipComo: "Como el tuyo:",
   chipRadio: "A menos de",
   chipCombinacion: "Con pie",

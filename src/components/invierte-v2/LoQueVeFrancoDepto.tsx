@@ -9,7 +9,7 @@ import { LECTURA_COPY as L, alertaPrimero, type LecturaFranco } from "@/lib/invi
 import { VentanaDocumento } from "./VentanaDocumento";
 import { LoQueVeFranco } from "./LoQueVeFranco";
 
-export const VER_TODO = "Ver todo lo que Franco notó";
+export const VER_TODO = "Ver todo lo que vimos";
 
 export function LoQueVeFrancoDepto({ avisoId, lectura }: { avisoId: string; lectura: LecturaFranco | null }) {
   const [abierto, setAbierto] = useState(false);

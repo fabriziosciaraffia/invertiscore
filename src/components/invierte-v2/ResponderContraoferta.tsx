@@ -16,6 +16,7 @@ import { diaMes, urlContraoferta, urlFirmaRonda, urlOferta, urlReporteVisita } f
 import { AccionOferta } from "./AccionesOferta";
 import { AccionVisita } from "./AccionesVisita";
 import { VISITA_COPY as VC, conArreglo, visitaAbierta, visitaPublicada, type VisitaResumen } from "@/lib/invierte-v2/visita";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 const uf0 = (n: number) => `UF ${Math.round(n).toLocaleString("es-CL")}`;
 
@@ -113,7 +114,7 @@ export function ResponderContraoferta({ d, volverA }: { d: DatosContraoferta; vo
         <thead><tr><th scope="col"><span className="iv2-sr">Cifra</span></th>{cols.map((x) => <th key={x.k} scope="col" data-destacada={x.dest ? "1" : undefined}>{x.t}</th>)}</tr></thead>
         <tbody>
           <tr><th scope="row">{B.precio}</th>{cols.map((x) => <td key={x.k} data-destacada={x.dest ? "1" : undefined} data-inv2={`co-precio-${x.k}`}><b>{uf0(x.uf)}</b></td>)}</tr>
-          <tr><th scope="row">Cap rate</th>{cols.map((x) => <td key={x.k} data-destacada={x.dest ? "1" : undefined} data-inv2={`co-cap-${x.k}`}>{pctCifra(x.c?.capRatePct)}</td>)}</tr>
+          <tr><th scope="row">{RINDE_BRUTO}</th>{cols.map((x) => <td key={x.k} data-destacada={x.dest ? "1" : undefined} data-inv2={`co-cap-${x.k}`}>{pctCifra(x.c?.capRatePct)}</td>)}</tr>
           <tr><th scope="row">{etMes}</th>{cols.map((x) => { const q = cuartaCifra(x.c?.flujoCLP); return <td key={x.k} data-destacada={x.dest ? "1" : undefined} data-inv2={`co-mes-${x.k}`}>{mixto && x.c?.flujoCLP != null ? `${q.pones ? "Pones" : "Sobran"} ${clpCifra(x.c.flujoCLP)}` : clpCifra(x.c?.flujoCLP)}</td>; })}</tr>
         </tbody>
       </table>

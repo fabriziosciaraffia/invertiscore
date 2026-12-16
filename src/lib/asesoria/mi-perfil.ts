@@ -133,7 +133,6 @@ export const MI_PERFIL_COPY = {
   masAporte: { t: (a: number) => `Si pones hasta $${miles(a)} al mes`, c: (desde: number, hasta: number, lugar: string) => deDeptos(desde, hasta, lugar) },
   masPieTope: { t: (mas: number) => `Con ${uf(mas)} más de pie`, c: (tope: number) => `hasta ${uf(tope)}` },
   preaprobacion: { t: "Una preaprobación", c: "puedes ofertar" },
-  banco: "Lo que suele pedir el banco",
   afinar: "Para afinar tu perfil",
   afinarTexto: "El banco va a revisar tus deudas. Saca antes tu informe de la CMF para saber qué va a ver.",
   afinarEnlace: "Sacar mi informe de la CMF",

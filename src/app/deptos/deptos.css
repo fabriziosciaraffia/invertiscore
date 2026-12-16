@@ -16,6 +16,9 @@
 /* ── Las tarjetas: blancas, filete fino, radio 16. ── */
 .dp-tarjeta { margin-top: 26px; background: var(--franco-card); border: 1px solid var(--franco-border); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .dp-tarjeta + .dp-tarjeta { margin-top: 12px; }
+/* Con sesión, la tarjeta del botón negro reemplaza a la banda de registro (paso 6 del recorrido, 15-dic-2026). */
+.dp-con-sesion { margin-top: 16px; }
+.dp-con-sesion .dp-boton { width: 100%; }
 .dp-tarjeta-t { margin: 0; font-size: 16px; font-weight: 600; }
 .dp-tarjeta-numero { gap: 6px; }
 

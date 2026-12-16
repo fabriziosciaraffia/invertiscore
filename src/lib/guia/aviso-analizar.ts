@@ -15,6 +15,7 @@ import { PACK_PRECIO_CLP, PACK_UNITARIO_CLP } from "@/lib/lo-que-sigue/oferta-pa
 import { REGALO_COPY } from "@/lib/regalo-alta";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { AL_PRECIO_PUBLICADO } from "@/lib/precio-publicado";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -49,12 +50,12 @@ export const AVISO_ANALIZAR = {
   /** La tarjeta gris del depto: qué incluye el informe, en UNA línea corta (24-oct-2026: el pop-up cabe en 390 × 740). */
   //  TEXTOS DEL ENLACE (aprobados por Fabrizio, 08-dic-2026): dicen lo que trae el informe —las fotos, cuánto queda al mes, cuánto rinde
   //  y la revisión—, sin el enlace a la publicación, que las compras nuevas ya no traen (publicacion-portada.ts › COMPRAS_SIN_ENLACE).
-  incluye: { antes: "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que Franco notó en el depto", despues: "." },
+  incluye: { antes: "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en sus fotos y su publicación", despues: "." },
   /** RENTA CORTA (27-oct-2026, decisión de Fabrizio): la medición fina puede decir que no da, y entonces no hay informe.
    *  La promesa dice los dos casos. Desde el 08-dic-2026, sin «te mostramos la publicación igual»: el pop-up «no da» dice dónde queda. */
-  incluyeCorta: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que Franco notó en el depto", despues: "; si no da, no gastas." },
+  incluyeCorta: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en sus fotos y su publicación", despues: "; si no da, no gastas." },
   /** Lo mismo SIN SALDO, mientras compra (05-nov-2026): «no gastas» al lado de «Comprar» se leía como «no pagas». */
-  incluyeCortaComprando: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que Franco notó en el depto", despues: "; si no da, no usas un crédito." },
+  incluyeCortaComprando: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en sus fotos y su publicación", despues: "; si no da, no usas un crédito." },
   sinRecalculo: "No pudimos recalcular con esa combinación. Prueba otra.",
 } as const;
 
@@ -66,17 +67,19 @@ export const AVISO_ANALIZAR = {
 // recálculo son los de Explorar (lib/explorar/explorar.ts, una sola API desde el 23-oct-2026); acá viven el copy del
 // cuerpo, la línea del veredicto y la regla de NUNCA COBRAR SIN EL VEREDICTO RECALCULADO. Lo fija el tier PUERTA-B-MOCKUPS.
 
-/** «Comprar 88 al precio publicado · flujo +$88.363 te queda» (la segunda línea de la tarjeta gris). «Al precio publicado»
+/** «Comprar 88 al precio publicado · te sobran $88.000 al mes» (la segunda línea de la tarjeta gris). «Al precio publicado»
  *  (02-nov-2026, goal «Filtros v2 y negociar»): el veredicto es a ese precio, y se dice. */
 export function lineaVeredicto(e: { veredicto: string | null | undefined; score: number | null | undefined; flujo: number | null | undefined } | null): string | null {
   if (!e?.veredicto) return null;
   const v = `${etiquetaVeredicto(e.veredicto, "frase")}${e.score != null ? ` ${e.score}` : ""} ${AL_PRECIO_PUBLICADO}`;
-  return e.flujo == null ? v : `${v} · flujo ${textoFlujo(e.flujo)}`;
+  return e.flujo == null ? v : `${v} · ${textoFlujo(e.flujo)}`;
 }
 
-/** «+$88.363 te queda» / «−$45.120 de tu bolsillo». */
+/** «te sobran $88.000 al mes» / «pones $45.000 al mes»: sin «flujo», a miles (paso 6 del recorrido, 15-dic-2026). Lo fija el tier
+ *  VOCABULARIO. */
 export function textoFlujo(flujo: number): string {
-  return flujo < 0 ? `−$${miles(Math.abs(flujo))} de tu bolsillo` : `+$${miles(flujo)} te queda`;
+  const x = Math.round(Math.abs(flujo) / 1000) * 1000;
+  return flujo < 0 ? `pones $${miles(x)} al mes` : `te sobran $${miles(x)} al mes`;
 }
 
 /** NUNCA SE COBRA SIN EL VEREDICTO RECALCULADO: con una combinación distinta de la de la selección, mientras recalcula o si
@@ -125,7 +128,7 @@ export function derivadosAviso(
     { label: "Superficie", valor: d.m2 > 0 ? `${miles(d.m2)} m²` : "—" },
     { label: "Pie", valor: `UF ${miles((d.precioUF * combo.piePct) / 100)}` },
     { label: "Dividendo", valor: cuota > 0 ? `${fmtCLP(cuota)}/mes` : "—" },
-    { label: "Retorno bruto", valor: retorno > 0 ? `${formatearPct(retorno)} anual` : "—" },
+    { label: RINDE_BRUTO, valor: retorno > 0 ? formatearPct(retorno) : "—" },
   ];
 }
 

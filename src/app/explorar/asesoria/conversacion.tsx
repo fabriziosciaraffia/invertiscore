@@ -328,6 +328,13 @@ export const textoHasta = (t: string, n: number | null): string => {
 /** La tarjeta destacada del tope (la del resultado del guion): la cifra grande, el texto de la plantilla alrededor y la línea chica de
  *  lo que Franco supuso. El texto se dice una vez: la cifra sale del mismo texto, no se repite arriba. */
 export function TarjetaTope({ m }: { m: Extract<MensajeFranco, { tipo: "tarjeta" }> }) {
+  // Con el tope en cero no hay cifra grande (paso 6 del recorrido, punto 7, 15-dic-2026): la tarjeta dice que hoy no alcanza para un crédito.
+  if (!(m.uf > 0)) return (
+    <div className="as-degradado as-resultado" data-asesoria="tarjeta-tope" data-tope={m.tope}>
+      <p className="as-resultado-n" data-asesoria="tope-sin-credito">{m.texto}</p>
+      {m.supuestos && <p className="as-tope-supuestos" data-asesoria="tope-supuestos">{m.supuestos}</p>}
+    </div>
+  );
   const cifra = `UF ${miles(m.uf)}`;
   const i = m.texto.indexOf(cifra);
   const antes = i >= 0 ? m.texto.slice(0, i).trim() : m.texto;

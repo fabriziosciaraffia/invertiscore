@@ -169,7 +169,11 @@ export function ufPorM2(precioUF: number, m2: number): number | null {
 }
 export const pctUno = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
-export const flujoTexto = (flujo: number) => `${flujo < 0 ? "−" : "+"}$${miles(Math.abs(flujo))}`;
+/** Lo que queda o se pone al mes, a miles (paso 6 del recorrido, 15-dic-2026): «+$412.000» / «−$45.000». Lo fija el tier VOCABULARIO. */
+export const aMilesMes = (n: number): number => Math.round(n / 1000) * 1000 || 0;
+export const flujoTexto = (flujo: number) => `${flujo < 0 ? "−" : "+"}$${miles(Math.abs(aMilesMes(flujo)))}`;
+/** «Te sobran $412.000 al mes» / «Pones $45.000 al mes»: la frase de cada signo, sin «Flujo mensual». */
+export const alMesTexto = (flujo: number) => (flujo < 0 ? `Pones $${miles(Math.abs(aMilesMes(flujo)))} al mes` : `Te sobran $${miles(aMilesMes(flujo))} al mes`);
 
 // ── LOS AGRUPADOS ────────────────────────────────────────────────────────────
 export interface Grupo {
@@ -225,7 +229,7 @@ export function textoCambio(p: { antes: { pie: number; plazo?: number; tasa?: nu
   const tasaDe = (t: number | null | undefined) => (t != null ? `tasa ${tasaTxt(t)} %` : "la tasa de hoy");
   const con = a.pie !== d.pie ? `pie ${d.pie} %` : soloTasa ? tasaDe(d.tasa) : `plazo ${d.plazo} años`;
   const titulo = `Con ${con} este depto da ${etiqueta(d.veredicto)}${d.score != null && d.veredicto === "COMPRAR" ? ` ${d.score}` : ""}.`;
-  const flujo = d.flujo == null ? "" : `Flujo mensual ${flujoTexto(d.flujo)} ${d.flujo < 0 ? "de tu bolsillo" : "te queda"}.`;
+  const flujo = d.flujo == null ? "" : `${alMesTexto(d.flujo)}.`;
   const antes = `Con ${soloTasa ? tasaDe(a.tasa) : `${a.pie} %`} daba ${etiqueta(a.veredicto)}${a.score != null ? ` ${a.score}` : ""}${a.flujo != null ? ` y ${flujoTexto(a.flujo)}` : ""}.`;
   return { titulo, detalle: [flujo, antes].filter(Boolean).join(" "), empeora };
 }

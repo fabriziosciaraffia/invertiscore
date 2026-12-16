@@ -271,11 +271,10 @@ export function GuiaBusqueda({ analysisId, veredicto, conSesion: conSesionInicia
                       <span className="guia-ver">{it.veredicto ? etiquetaVeredicto(it.veredicto, "frase") : "—"} <span className="guia-pt">{it.score ?? ""}</span></span>
                     </div>
                     <div>
-                      <div className="guia-k">{GUIA.flujo}</div>
+                      <div className="guia-k">{GUIA.alMes(it.flujo)}</div>
                       {it.flujo != null && (
-                        <div className={`guia-flujo${neg ? " guia-neg" : ""}`}>
-                          {neg ? "−" : "+"}${miles(Math.abs(it.flujo))}
-                          <small>{neg ? GUIA.saleDeTuBolsillo : GUIA.teQueda}</small>
+                        <div className="guia-flujo" data-signo={neg ? "pones" : "sobran"}>
+                          {GUIA.montoAlMes(it.flujo)}
                         </div>
                       )}
                     </div>

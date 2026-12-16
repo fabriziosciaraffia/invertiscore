@@ -93,7 +93,7 @@ export function indicadorContraElegido(
   let mes: { tipo: "mes"; frase: string } | null = null;
   if (alt.flujoCLP != null && ele.flujoCLP != null && alt.flujoCLP - ele.flujoCLP >= UMBRAL_MES_CLP) {
     const d = Math.round((alt.flujoCLP - ele.flujoCLP) / 1000) * 1000;
-    if (alt.flujoCLP < 0) mes = { tipo: "mes", frase: `te pide ${fmtCLP(d)} menos al mes` };
+    if (alt.flujoCLP < 0) mes = { tipo: "mes", frase: `pones ${fmtCLP(d)} menos al mes` };
     else if (ele.flujoCLP < 0) mes = { tipo: "mes", frase: `te deja ${fmtCLP(Math.round(alt.flujoCLP / 1000) * 1000)} al mes` };
     else mes = { tipo: "mes", frase: `te deja ${fmtCLP(d)} más al mes` };
   }

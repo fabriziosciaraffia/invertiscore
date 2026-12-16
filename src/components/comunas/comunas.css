@@ -49,7 +49,8 @@
 .cm-datos { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 16px 28px; }
 .cm-dato { font-size: 13px; line-height: 1.35; color: var(--franco-text-muted); }
 .cm-cifra { display: block; margin-top: 3px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--franco-text); font-variant-numeric: tabular-nums; }
-.cm-cifra.cm-negativo { color: #C8323C; }
+/* Un monto negativo va en tinta (paso 6 del recorrido, 15-dic-2026): el rojo no marca montos. */
+.cm-cifra.cm-negativo { color: var(--franco-text, #0F0F0F); }
 .cm-unidad { display: block; margin-top: 2px; font-size: 12px; color: var(--franco-text-muted); }
 
 /* Marcas en píldora (estimado, muestra chica, banda) */

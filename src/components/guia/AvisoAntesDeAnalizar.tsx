@@ -43,6 +43,7 @@ import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { InformeEnCamino } from "@/components/guia/InformeEnCamino";
 import type { PasoInforme, VeredictoVisto } from "@/lib/guia/informe-en-camino";
 import "@/components/formulario-v4/wizard-v4.css";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 export interface EleccionAnalizar {
   combinacion: { piePct: number; plazoAnios: number; tasaPct?: number | null };
@@ -143,7 +144,7 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
     // Los derivados siguen a la combinación elegida; el pop-up muestra el dividendo y el retorno bruto (el mockup).
     derivados: derivadosAviso(negociado ? { ...depto, precioUF: negociado.precioUF } : depto, combo, { ...finanzas, tasa: tasaVista }),
   };
-  const derivados = resumen.derivados.filter((x) => x.label === "Dividendo" || x.label === "Retorno bruto");
+  const derivados = resumen.derivados.filter((x) => x.label === "Dividendo" || x.label === RINDE_BRUTO);
   // Qué incluye el informe: en renta corta, los dos casos (27-oct-2026): si no da, no gasta y ve la publicación igual.
   // COMPRANDO (05-nov-2026, auditoría de promesas parte 3): sin saldo la persona está pagando, y «no gastas» se leía como «no
   // pagas»; ahí dice «no usas un análisis».
@@ -179,7 +180,7 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
           </>
         ) : enTarjeta?.veredicto && linea && (
           <span className="av-linea" data-aviso="veredicto" aria-label={linea}>
-            <ChipVeredicto v={enTarjeta.veredicto as Veredicto} puntaje={enTarjeta.score ?? null} /> {AL_PRECIO_PUBLICADO}{enTarjeta.flujo != null && <> · flujo {textoFlujo(enTarjeta.flujo)}</>}
+            <ChipVeredicto v={enTarjeta.veredicto as Veredicto} puntaje={enTarjeta.score ?? null} /> {AL_PRECIO_PUBLICADO}{enTarjeta.flujo != null && <> · {textoFlujo(enTarjeta.flujo)}</>}
           </span>
         )}
         <span className={modalidad === "str" ? "av-incluye av-incluye-corta" : "av-incluye"} data-aviso="incluye">{incluye.antes}<b>{incluye.fuerte}</b>{incluye.despues}</span>

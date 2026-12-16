@@ -12,6 +12,7 @@
 import { puedeOfertar, type EstadoVisible } from "./preaprobacion";
 import { B4_COPY, cierreDe, deptoEnPausa, fechaCorta, fraccionVigencia, lineaVence, quedaEnPausa, textoOtraFirme, ultimoDia, type OtraViva } from "./b4";
 import { VISITA_COPY as VC, conArreglo, visitaAbierta, visitaPublicada, type VisitaResumen } from "./visita";
+import { RINDE_BRUTO } from "../vocabulario";
 
 export const ETAPAS = ["confirmando", "no_avanza", "sin_preaprobacion", "listo", "en_pausa", "en_firme", "promesa", "escritura", "inscrito", "no_sigo"] as const;
 export type Etapa = (typeof ETAPAS)[number];
@@ -56,7 +57,7 @@ export const DEPTO_COPY = {
   // El tablero (rediseño del 23-nov-2026, láminas 4.2).
   volverInversion: "Mi inversión",
   publicadoEt: "Publicado",
-  capRate: "Cap rate",
+  capRate: RINDE_BRUTO,
   alMes: "Al mes",
   arriendo: "Arriendo estimado",
   ubicacionConfirmada: "Ubicación confirmada",

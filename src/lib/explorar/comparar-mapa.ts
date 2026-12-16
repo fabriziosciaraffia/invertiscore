@@ -98,7 +98,9 @@ export const COMPARAR_MAPA_COPY = {
   condiciones: (pie: number, plazo: number) => `Todas con pie ${pie} % a ${plazo} años.`,
 } as const;
 
+// A miles (paso 6 del recorrido, 15-dic-2026): lo de cada mes se dice redondeado, como el arriendo (arriendoDicho).
 const miles = (n: number) => Math.round(Math.abs(n)).toLocaleString("es-CL");
+const milesMes = (n: number) => (Math.round(Math.abs(n) / 1000) * 1000).toLocaleString("es-CL");
 const pct = (n: number) => `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
 // Con código, la columna dice «La Moneda · F-48213» y la frase «el de La Moneda (F-48213)» (lib/explorar/codigo.ts).
 const el = (d: DeptoCmpMapa) => `el de ${nombreEnProsa(d.nombre)}`;
@@ -109,14 +111,14 @@ const RANGO: Record<DeptoCmpMapa["clase"], number> = { comprar: 0, ajustar: 1, n
  *  pones—, «Te sobran al mes» con su +. Sin flujo, «—» bajo «Te sobran al mes». */
 export function cifraAlMes(flujo: number | null): { et: string; v: string } {
   if (flujo == null || !Number.isFinite(flujo)) return { et: COMPARAR_MAPA_COPY.sobran, v: "—" };
-  return flujo < 0 ? { et: COMPARAR_MAPA_COPY.pones, v: `$${miles(flujo)}` } : { et: COMPARAR_MAPA_COPY.sobran, v: `+$${miles(flujo)}` };
+  return flujo < 0 ? { et: COMPARAR_MAPA_COPY.pones, v: `$${milesMes(flujo)}` } : { et: COMPARAR_MAPA_COPY.sobran, v: `+$${milesMes(flujo)}` };
 }
 
 /** «te sobran $99.047 al mes contra $5.392», con el verbo de cada signo. */
 function frasePlata(a: number, b: number): string {
-  if (a >= 0 && b >= 0) return `te sobran $${miles(a)} al mes contra $${miles(b)}`;
-  if (a < 0 && b < 0) return `pones $${miles(a)} al mes contra $${miles(b)}`;
-  return a >= 0 ? `te sobran $${miles(a)} al mes, y en el otro pones $${miles(b)}` : `pones $${miles(a)} al mes, y en el otro te sobran $${miles(b)}`;
+  if (a >= 0 && b >= 0) return `te sobran $${milesMes(a)} al mes contra $${milesMes(b)}`;
+  if (a < 0 && b < 0) return `pones $${milesMes(a)} al mes contra $${milesMes(b)}`;
+  return a >= 0 ? `te sobran $${milesMes(a)} al mes, y en el otro pones $${milesMes(b)}` : `pones $${milesMes(a)} al mes, y en el otro te sobran $${milesMes(b)}`;
 }
 
 /** Cómo le va a `a` contra `b` en una cifra: 1 gana, -1 pierde, 0 parejos o sin dato. */
@@ -180,7 +182,7 @@ export function quienGana(ds: readonly DeptoCmpMapa[]): string {
   if (g) {
     const resto = ds.filter((b) => b !== g);
     const tamanos = new Set(ds.map((d) => d.dormitorios)).size > 1;
-    const cifras = g.flujo != null && g.rindePct != null ? `: ${g.flujo >= 0 ? `te sobran $${miles(g.flujo)}` : `pones $${miles(g.flujo)}`} al mes y rinde ${pct(g.rindePct)}` : "";
+    const cifras = g.flujo != null && g.rindePct != null ? `: ${g.flujo >= 0 ? `te sobran $${milesMes(g.flujo)}` : `pones $${milesMes(g.flujo)}`} al mes y rinde ${pct(g.rindePct)}` : "";
     return `Por los números, ${el(g)}${cifras}, más que ${el(resto[0])} y ${el(resto[1])}.${condiciones(ds)}${tamanos ? " Ojo: son de distinto tamaño." : ""}`;
   }
   const conF = ds.filter((d) => d.flujo != null), conR = ds.filter((d) => d.rindePct != null);

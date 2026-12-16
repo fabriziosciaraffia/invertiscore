@@ -301,7 +301,7 @@ export default async function PerfilPage() {
                           <span>{fmtProductName(p.product)}</span>
                         </div>
                       </div>
-                      <div className="shrink-0 font-mono text-sm font-medium text-[#C8323C]">
+                      <div className="shrink-0 font-mono text-sm font-medium text-[var(--franco-text)]">
                         {fmtAmount(p.amount, p.commerce_order)}
                       </div>
                     </div>

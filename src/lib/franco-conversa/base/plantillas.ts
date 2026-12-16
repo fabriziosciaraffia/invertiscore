@@ -10,7 +10,7 @@
 
 import { arriendoDicho } from "../../explorar/comparar-mapa";
 import { CAPACIDADES } from "./sugerencias";
-import { precioTxt } from "./comandos";
+import { CARTEL_COPY, precioTxt } from "./comandos";
 import { FLOW_PRODUCTS } from "../../flow-products";
 import { PLAN_ANALISIS_MES, PLAN_PRECIO_CLP } from "../../planes";
 import { TRES_PRECIO_CLP } from "../../tres-analisis";
@@ -43,6 +43,8 @@ const conv = (n: number) => (n === 1 ? "conviene 1" : `convienen ${miles(n)}`);
  *  sumarse a la frase del precio; sola, con mayúscula. */
 export const POCOS_RINDE = "son muy pocos para decir cuánto rinde el típico";
 const losMuestro = (n: number) => (n === 1 ? "¿Te lo muestro?" : "¿Te los muestro?");
+/** «con tu perfil llegas hasta UF 3.760 y ninguno te alcanza»; con el tope en cero, sin «UF 0» (paso 6 del recorrido, punto 7). */
+const llegasHasta = (tope: unknown) => (Number(tope) > 0 ? `con tu perfil llegas hasta UF ${miles(Number(tope))} y ninguno te alcanza` : "con tu perfil de hoy no te alcanza para un crédito");
 /** «que se pagan solos» → «que se paga solo» cuando es uno. */
 const etiq = (e: string, n: number) => (n === 1 ? String(e ?? "").replace("que se pagan solos", "que se paga solo").replace("que rinden más de", "que rinde más de") : String(e ?? ""));
 /** La zona como sujeto de una frase: «en Providencia que se pagan solos» → «en Providencia, entre los que se pagan solos,». */
@@ -125,26 +127,28 @@ export const PLANTILLAS = {
   // ── El tope ──
   /** Lo que supuso va DENTRO de la tarjeta, en una línea chica (`lineaSupuestos`); el mensaje dice solo que es un estimado. */
   // Las dos cifras (Familia 2, 04-dic-2026): lo que prestaría el banco y hasta qué precio llega con su pie. La edad no se nombra.
-  tarjeta_estimado: p(false, (d) => `Con esos datos, ${d.credito ? `el banco te prestaría cerca de UF ${miles(d.credito)} y ` : ""}te alcanza para deptos de hasta cerca de UF ${miles(d.uf)}. Es un estimado.`),
-  tarjeta_afinado: p(false, (d) => d.pre ? `Con tu preaprobación de UF ${miles(d.credito)} y tu pie, te alcanza para deptos de hasta UF ${miles(d.uf)}.` : `Con eso lo afiné: ${d.credito ? `el banco te prestaría cerca de UF ${miles(d.credito)} y ` : ""}te alcanza para deptos de hasta UF ${miles(d.uf)}.`),
-  tarjeta_guion: p(false, (d) => (d.credito ? `El banco te prestaría cerca de UF ${miles(d.credito)}: te alcanza para deptos de hasta UF ${miles(d.uf)}.` : `Te alcanza para deptos de hasta UF ${miles(d.uf)}.`)),
+  // EL TOPE EN CERO (paso 6 del recorrido, punto 7, 15-dic-2026): ninguna tarjeta dice «hasta UF 0»; dice que hoy no alcanza para un
+  // crédito, con las palabras del cartel del mapa (comandos.ts › CARTEL_COPY.sinCreditoChat). Lo fija el tier VOCABULARIO.
+  tarjeta_estimado: p(false, (d) => !(Number(d.uf) > 0) ? `${CARTEL_COPY.sinCreditoChat} Es un estimado.` : `Con esos datos, ${d.credito ? `el banco te prestaría cerca de UF ${miles(d.credito)} y ` : ""}te alcanza para deptos de hasta cerca de UF ${miles(d.uf)}. Es un estimado.`),
+  tarjeta_afinado: p(false, (d) => !(Number(d.uf) > 0) ? CARTEL_COPY.sinCreditoChat : d.pre ? `Con tu preaprobación de UF ${miles(d.credito)} y tu pie, te alcanza para deptos de hasta UF ${miles(d.uf)}.` : `Con eso lo afiné: ${d.credito ? `el banco te prestaría cerca de UF ${miles(d.credito)} y ` : ""}te alcanza para deptos de hasta UF ${miles(d.uf)}.`),
+  tarjeta_guion: p(false, (d) => !(Number(d.uf) > 0) ? CARTEL_COPY.sinCreditoChat : (d.credito ? `El banco te prestaría cerca de UF ${miles(d.credito)}: te alcanza para deptos de hasta UF ${miles(d.uf)}.` : `Te alcanza para deptos de hasta UF ${miles(d.uf)}.`)),
   /** Sin pie: los usados piden el pie al contado. Si hay nuevos con pie en cuotas en la vista, ofrece mostrarlos ahora; si no hay ahí
    *  pero sí en otra zona, ofrece esa; si no hay en ninguna, lo dice sin prometer un aviso. */
-  sin_pie_nuevos: p(true, (d) => `Sin pie, los usados no te alcanzan porque piden el pie al contado, pero ${d.donde} hay ${miles(d.n)} nuevos con pie en cuotas. ¿Te los muestro?`),
-  sin_pie_nuevos_otra: p(true, (d) => `Sin pie, los usados no te alcanzan porque piden el pie al contado; ${d.donde} no hay nuevos con pie en cuotas, pero ${d.otra} hay ${miles(d.n)}. ¿Te los muestro?`),
+  sin_pie_nuevos: p(true, (d) => `Sin pie, los usados no te alcanzan porque en un usado el pie se paga al contado, pero ${d.donde} hay ${miles(d.n)} nuevos con pie en cuotas. ¿Te los muestro?`),
+  sin_pie_nuevos_otra: p(true, (d) => `Sin pie, los usados no te alcanzan porque en un usado el pie se paga al contado; ${d.donde} no hay nuevos con pie en cuotas, pero ${d.otra} hay ${miles(d.n)}. ¿Te los muestro?`),
   nuevos_mostrados: p(true, (d) => `Te muestro los ${miles(d.n)}. Toca uno para ver su pie en cuotas, o pregúntame por cualquiera.`),
   // yaNuevos: los nuevos ya se ofrecieron (y no los quiso): no se dice que no hay.
-  sin_pie: p(true, (d) => `Sin pie, los usados no te alcanzan: piden el pie al contado${d.yaNuevos ? "" : ", y hoy no tengo nuevos con pie en cuotas en el mapa"}. Si juntas algo de pie, te digo cuáles te alcanzan${d.aviso ? "; o te aviso cuando entre algo que te alcance, con tu cuenta" : ""}.`),
+  sin_pie: p(true, (d) => `Sin pie, los usados no te alcanzan: en un usado el pie se paga al contado${d.yaNuevos ? "" : ", y hoy no tengo nuevos con pie en cuotas en el mapa"}. Si juntas algo de pie, te digo cuáles te alcanzan${d.aviso ? "; o te aviso cuando entre algo que te alcance, con tu cuenta" : ""}.`),
   /** Sin pie y sin nuevos (corrección final de la pasada): el pie mínimo con que le alcanza algo, y dos salidas con un paso. */
   // tras: la respuesta a su duda ya dijo lo del pie al contado (ronda 8: salía dos veces en el mismo turno).
   // Dos frases como máximo (segunda pasada, ajuste 6): lo del pie al contado va en su propio mensaje (sin_pie_contado).
   sin_pie_minimo: p(true, (d) => `Con unas UF ${miles(d.uf)} de pie${d.pesos ? ` (cerca de $${miles(d.pesos)})` : ""} ya ${alc(d.n)} ${d.donde}. ${d.aviso ? "¿Podrías juntar eso, o prefieres que te avise cuando entre algo que te alcance?" : "¿Podrías juntar eso?"}`),
-  sin_pie_contado: p(false, (d) => (d.yaNuevos ? "Para un usado, el pie va al contado." : "Sin pie, los usados no te alcanzan: piden el pie al contado, y hoy no tengo nuevos con pie en cuotas en el mapa.")),
+  sin_pie_contado: p(false, (d) => (d.yaNuevos ? "Para un usado, el pie va al contado." : "Sin pie, los usados no te alcanzan: en un usado el pie se paga al contado, y hoy no tengo nuevos con pie en cuotas en el mapa.")),
   /** Sin pie y sin renta: pide la renta para decirle con cuánto pie le alcanza. */
   ahorro_meses: p(true, (d) => `Apartando $${miles(Number(d.ahorro))} al mes, ${d.conPie ? `juntas lo que te falta para UF ${miles(Number(d.uf))} de pie` : `juntas UF ${miles(Number(d.uf))} de pie`} (${d.conPie ? "te faltan" : "son"} cerca de $${miles(Number(d.pesos))}) en unos ${miles(Number(d.meses))} meses, sin contar lo que suban los precios. Cuando los tengas, dime y te muestro cuáles te alcanzan.`),
   ahorro_anio: p(true, (d) => `Apartando $${miles(Number(d.ahorro))} al mes, en un año juntas cerca de $${miles(Number(d.anio))}.${d.sinRenta ? " Para decirte con cuánto pie te alcanza algo, ¿cuánto recibes al mes, líquido?" : " Cuando tengas algo de pie, dime cuánto y te muestro cuáles te alcanzan."}`),
   sin_pie_despues: p(true, () => "Si más adelante juntas algo de pie, dime cuánto y te digo cuáles te alcanzan."),
-  sin_pie_renta: p(true, () => "Sin pie, los usados no te alcanzan: piden el pie al contado. Dime cuánto recibes al mes, líquido, y te digo con cuánto pie te alcanza."),
+  sin_pie_renta: p(true, () => "Sin pie, los usados no te alcanzan: en un usado el pie se paga al contado. Dime cuánto recibes al mes, líquido, y te digo con cuánto pie te alcanza."),
 
   // ── Mostrar en el mapa ──
   // El conteo dice el filtro que la persona pidió en la misma frase (detalle 3 del 03-dic-2026): «Cerca de Manquehue hay 14 de 2
@@ -250,8 +254,8 @@ export const PLANTILLAS = {
   zona_vacia: p(true, (d) => `${cap(d.donde)} hoy no hay ninguno que convenga. ¿Te muestro dónde más conviene?`),
   // EL MOTIVO, CON EL TOPE (tanda 6, lámina 17): cuántos convienen, hasta dónde llega con su perfil y que ninguno le alcanza; después la
   // estación más cercana donde sí, en su propia frase (la burbuja del mapa muestra esa: corta y entera).
-  no_alcanza_alternativa: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} ${conv(d.convienen)}, pero con tu perfil llegas hasta UF ${miles(d.tope)} y ninguno te alcanza; ${d.vecina}, ${d.distancia}, ${d.n === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.n)}`}${d.parecido ? (d.n === 1 ? " y rinde parecido" : " y rinden parecido") : ""}. ${losMuestro(d.n)}`),
-  no_alcanza: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} ${conv(d.convienen)}, pero con tu perfil llegas hasta UF ${miles(d.tope)} y ninguno te alcanza, y cerca no hay otra zona donde te alcance. ¿Te muestro dónde te alcanzan en todo el mapa?`),
+  no_alcanza_alternativa: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} ${conv(d.convienen)}, pero ${llegasHasta(d.tope)}; ${d.vecina}, ${d.distancia}, ${d.n === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.n)}`}${d.parecido ? (d.n === 1 ? " y rinde parecido" : " y rinden parecido") : ""}. ${losMuestro(d.n)}`),
+  no_alcanza: p(true, (d) => `${cap(zonaFrase(d.etiqueta))} ${conv(d.convienen)}, pero ${llegasHasta(d.tope)}, y cerca no hay otra zona donde te alcance. ¿Te muestro dónde te alcanzan en todo el mapa?`),
   /** «Limpia los filtros» (tanda 6, B1): qué hizo y cuántos quedan. */
   filtros_limpios: p(true, (d) => `Listo: quité el lugar y los filtros. En todo Santiago ${conv(d.n)}${d.alcanzan != null ? ` y ${d.alcanzan === 1 ? "te alcanza 1" : `te alcanzan ${miles(d.alcanzan)}`}` : ""}.`),
   /** El lente apagado (tanda 6, A6): todos en color, el perfil guardado y la forma de volver (el botón). */

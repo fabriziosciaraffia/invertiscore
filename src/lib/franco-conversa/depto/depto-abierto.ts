@@ -343,8 +343,9 @@ export function deptoDeMisDeptos(x: {
     cifras: {
       arriendo: c.arriendoCLP != null ? clpCifra(c.arriendoCLP) : null,
       dividendo: mo && mo.d.dividendo > 0 ? pesosInforme(mo.d.dividendo) : null,
-      // Con signo, como el informe (parte 2b, 06-dic-2026): «+$178.607» y «−$58.633».
-      queda: c.flujoCLP != null ? conSignoInforme(c.flujoCLP) : null, quedaNeg: (c.flujoCLP ?? 0) < 0,
+      // Con signo, como el informe (parte 2b, 06-dic-2026), y a miles como la ficha (paso 6 del recorrido, 15-dic-2026: la ficha de Mis
+      // deptos dibuja «$179.000»; Franco dice lo mismo): «+$179.000» y «−$59.000».
+      queda: c.flujoCLP != null ? conSignoInforme(Math.round(c.flujoCLP / 1000) * 1000 || 0) : null, quedaNeg: (c.flujoCLP ?? 0) < 0,
       rinde: c.capRatePct != null ? pctCifra(c.capRatePct) : null,
       partir: mo?.partir ? { total: mo.partir.total, pie: mo.partir.pie, gastosCompra: mo.partir.gastosCompra, puestaAPunto: mo.partir.puestaAPunto } : null,
       gastos: mo && mo.filas.length ? { total: pesosInforme(mo.total), filas: mo.filas, cuotaPie: mo.cuotaPie > 0 ? pesosInforme(mo.cuotaPie) : null } : null,

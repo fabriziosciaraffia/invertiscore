@@ -105,7 +105,8 @@ export function fechaCorta(iso: string): string {
   return `${d} de ${MESES[(m ?? 1) - 1]}`;
 }
 const uf = (n: number) => Math.round(n).toLocaleString("es-CL");
-const clp = (n: number) => `$${Math.round(Math.abs(n)).toLocaleString("es-CL")}`;
+/** A miles (paso 6 del recorrido, 15-dic-2026): los montos en pesos se dicen redondeados a mil. */
+const clp = (n: number) => `$${(Math.round(Math.abs(n) / 1000) * 1000).toLocaleString("es-CL")}`;
 const num = (o: Record<string, unknown>, k: string) => (typeof o[k] === "number" ? (o[k] as number) : null);
 
 /**
@@ -175,7 +176,7 @@ export function lineaCambio(c: { tipo: TipoCambio; antes: Record<string, unknown
     case "ubicacion": {
       const b = num(c.despues, "flujoCLP");
       if (b == null) return "Con la ubicación confirmada, el cálculo cambió.";
-      return `Con la ubicación confirmada, el cálculo cambió: ahora ${b >= 0 ? "deja" : "pide"} ${clp(b)} al mes.`;
+      return `Con la ubicación confirmada, el cálculo cambió: ahora ${b >= 0 ? "te sobran" : "pones"} ${clp(b)} al mes.`;
     }
     default: return null;
   }

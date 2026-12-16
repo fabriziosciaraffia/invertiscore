@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { miles, pct } from "./plantillas";
 import { normal } from "./zona";
+import { CARTEL_COPY } from "./comandos";
 
 /** Las cifras de una zona en la comparación (las mismas que medirZona; con tope, el típico es el de los que le alcanzan). */
 export interface ZonaCmp {
@@ -36,7 +37,8 @@ export const ZONAS_COPY = {
   cartel: (comunas: boolean) => `Comparando dos ${comunas ? "comunas" : "zonas"}`,
   salir: "Salir de la comparación",
   tres: (a: string, b: string) => `Comparo las dos primeras: ${a} y ${b}.`,
-  pie: (uf: number) => `Con tu perfil: llegas hasta UF ${miles(uf)}.`,
+  // Con el tope en cero, sin «UF 0» (paso 6 del recorrido, punto 7, 15-dic-2026).
+  pie: (uf: number) => (uf > 0 ? `Con tu perfil: llegas hasta UF ${miles(uf)}.` : CARTEL_COPY.sinCreditoChat),
   /** Una sola frase para las columnas cuyas cifras son de los que convienen (13-dic-2026): «Las Condes: cifras de los que convienen, porque
    *  te alcanzan pocos.»; con las dos, una frase para las dos. «No te alcanza ninguno» solo si en todas las nombradas no alcanza ninguno. */
   respaldo: (zs: ReadonlyArray<{ nombre: string; alcanzan: number | null }>) =>

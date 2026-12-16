@@ -218,7 +218,7 @@
 .as-tc-l3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; color: var(--as-tinta); }
 .as-tc-l3 span, .as-tc-l3 b { white-space: nowrap; }
 .as-tc-l3 b { flex: none; font-weight: 700; color: #2B558F; }
-.as-tc-l3 b[data-neg="1"] { color: #C8323C; }
+.as-tc-l3 b[data-neg="1"] { color: var(--as-tinta); }
 .as-tc-l3 .as-borroso { flex: none; width: 70px; }
 .as-tc-ver { min-height: 44px; height: 44px; }
 

@@ -6,6 +6,7 @@
 // Este archivo no calcula nada: los números salen del motor (cifras-motor.ts). Sin el motor adentro: lo lee el navegador.
 // ─────────────────────────────────────────────────────────────────────────────
 import { MIN_ARRIENDOS_COMPARABLES } from "./lectura-franco";
+import { RINDE_BRUTO } from "../vocabulario";
 
 /** El cap rate (bruto) y lo que queda al mes a un precio. */
 export interface CifrasAPrecio {
@@ -37,7 +38,8 @@ export const pocosComparables = (n: number | null | undefined): boolean => n != 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 /** «5,1 %», con espacio que no corta. */
 export const pctCifra = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `${(Math.round(n * 10) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`);
-export const clpCifra = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `$${miles(Math.abs(n))}`);
+/** Un monto en pesos, a miles (paso 6 del recorrido, 15-dic-2026): «$483.000», no «$482.916». Lo fija el tier VOCABULARIO. */
+export const clpCifra = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `$${miles(Math.round(Math.abs(n) / 1000) * 1000)}`);
 export const ufCifra = (n: number | null | undefined) => (n == null || !Number.isFinite(n) ? "—" : `UF ${miles(n)}`);
 
 /** ¿Deja plata al mes? (la misma regla que opciones.ts › dejaPlata). */
@@ -47,7 +49,7 @@ export const CIFRAS_COPY = {
   publicado: "Publicado",
   arriendo: "Arriendo estimado",
   arriendoCorto: "Arriendo est.",
-  capRate: "Cap rate",
+  capRate: RINDE_BRUTO,
   pones: "Pones al mes",
   sobran: "Te sobran al mes",
   pocos: "Estimado con pocos arriendos comparables",
