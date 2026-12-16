@@ -40,7 +40,7 @@ import { ensureWelcomeEmail, nombreReal, resolveDisplayName } from "@/lib/welcom
 import { HeaderFranco } from "@/components/chrome/HeaderFranco";
 import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { COMPARAR } from "@/lib/lo-que-sigue/copy";
-import { enlaceCompararDeCasa } from "@/lib/mis-deptos/mis-deptos-servidor";
+import { enlaceCompararDelInicio } from "@/lib/mis-deptos/mis-deptos-servidor";
 import {
   queryDashboardRows,
   fetchAllUnits,
@@ -228,10 +228,10 @@ export default async function DashboardPage({
   const unidadesVisibles = itemsVisibles ? contarUnidades(itemsVisibles) : filasPagina.length;
   const groupIds = (todas ?? filasPagina).map((r) => r.ambas_group_id).filter((g): g is string => Boolean(g));
   const francoIds = (todas ?? filasPagina).filter((r) => r.de_franco).map((r) => r.id);
-  // «Comparar» (15-dic-2026, decisión de Fabrizio): con dos o más informes, a la comparación de Mis deptos; sin acceso a Mis deptos o
-  // sin dos deptos comparables, no hay enlace. /comparar queda sin enlaces.
+  // «Comparar» (⚠ ACTA 17-dic-2026, Fabrizio: nadie lo pierde): con dos o más análisis, como en master. Va a la comparación de Mis
+  // deptos si la persona pasa la puerta, tiene ahí dos comparables y nada queda fuera; si no, a /comparar (enlaceCompararDelInicio).
   const [siblings, origenes, enlaceComparar] = stats
-    ? await Promise.all([fetchAmbasSiblings(supabase, user.id, groupIds), origenDeInformes(admin, user.id, francoIds), stats.total >= 2 ? enlaceCompararDeCasa(admin, user) : Promise.resolve(null)])
+    ? await Promise.all([fetchAmbasSiblings(supabase, user.id, groupIds), origenDeInformes(admin, user.id, francoIds), enlaceCompararDelInicio(admin, user, stats.total)])
     : [new Map(), {}, null];
   const abrirInformes = ["q", "mod", "v", "o", "page", "group", "open"].some((k) => typeof searchParams[k] === "string");
 

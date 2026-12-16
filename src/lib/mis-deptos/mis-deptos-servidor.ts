@@ -17,7 +17,7 @@ import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { leerBase } from "@/lib/invierte-v2/base-servidor";
 import { caminoDepto, estadoEnBase } from "@/lib/invierte-v2/depto-flujo";
 import { ultimaOrdenDe } from "@/lib/invierte-v2/servidor";
-import { enlaceCompararCasa } from "./comparar-mis";
+import { enlaceCompararCasa, enlaceCompararInicio } from "./comparar-mis";
 import {
   CLAVE_LISTA_MIS_DEPTOS, CLAVE_MODO_MIS_DEPTOS, SUPUESTO_MIS, filasMisDeptos, leerListaMisDeptos, leerModoMisDeptos, puedeVerMisDeptos, veredictoMis,
   type CifrasMis, type FilaInforme, type FilaMisDeptos, type FilaOrden, type ModoMisDeptos, type OfertaMis,
@@ -167,8 +167,30 @@ export async function leerMisDeptos(admin: SupabaseClient, userId: string): Prom
   return filas.map((f) => ({ ...f, lugar: lugares[f.avisoId] ?? null, codigo: codigos[f.avisoId] ?? null, publicado: f.tipo === "orden" || !publicados || publicados.has(f.avisoId) }));
 }
 
-/** El enlace «Comparar» del inicio (15-dic-2026): a la comparación de Mis deptos, solo si la persona entra a Mis deptos y tiene dos
- *  deptos comparables; si no, null y el inicio no dibuja el enlace (/comparar queda sin enlaces). */
+/** Cuántos análisis de la persona compara /comparar (con resultado) y Mis deptos no muestra: los hechos a mano y los demás que no son
+ *  un informe de un aviso. Sin poder contar, 1: el inicio va a /comparar, que no deja a nadie sin la comparación. */
+async function analisisFueraDeMis(admin: SupabaseClient, userId: string): Promise<number> {
+  const [todos, enMis] = await Promise.all([
+    admin.from("analisis").select("id", { count: "exact", head: true }).eq("user_id", userId).not("results", "is", null),
+    admin.from("analisis").select("id", { count: "exact", head: true }).eq("user_id", userId).in("tipo_analisis", ["long-term", "short-term"])
+      .not("input_data->origenAviso->>avisoId", "is", null).or("pending_payment.is.null,pending_payment.eq.false").not("results", "is", null),
+  ]);
+  if (todos.error || enMis.error || todos.count == null || enMis.count == null) return 1;
+  return Math.max(0, todos.count - enMis.count);
+}
+
+/** El enlace «Comparar» del inicio (⚠ ACTA 17-dic-2026: nadie lo pierde). Con dos análisis o más siempre hay enlace: a la comparación
+ *  de Mis deptos si la persona pasa la puerta, tiene ahí dos deptos comparables y nada queda fuera; si no, a /comparar
+ *  (enlaceCompararInicio, en comparar-mis.ts). */
+export async function enlaceCompararDelInicio(admin: SupabaseClient, user: { id?: string | null; email?: string | null }, total: number): Promise<string | null> {
+  if (!(total >= 2)) return null;
+  const enlaceMis = await enlaceCompararDeCasa(admin, user);
+  const fueraDeMis = enlaceMis && user.id ? await analisisFueraDeMis(admin, user.id).catch(() => 1) : 0;
+  return enlaceCompararInicio({ total, enlaceMis, fueraDeMis });
+}
+
+/** La comparación de Mis deptos para el inicio (15-dic-2026): solo si la persona entra a Mis deptos y tiene dos deptos comparables; si
+ *  no, null. La decisión del enlace es de enlaceCompararDelInicio. */
 export async function enlaceCompararDeCasa(admin: SupabaseClient, user: { id?: string | null; email?: string | null }): Promise<string | null> {
   if (!user.id || !(await accesoMisDeptos(admin, user))) return null;
   try {

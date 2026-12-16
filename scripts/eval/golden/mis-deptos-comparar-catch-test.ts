@@ -13,19 +13,22 @@
 //      nunca precioSugeridoUF.
 //  6 · Un depto que ya salió del mapa se compara desde su informe, con «Ya no está publicado» y sin foto.
 //  7 · Renta corta solo con renta corta; su fila dice «Ingreso estimado».
-//  8 · /comparar queda como está, sin enlaces fuera de su propia página (⚠ ACTA 15-dic-2026: antes se aceptaba el del dashboard).
+//  8 · /comparar queda como está, con UN SOLO enlace fuera de su propia página: COMPARAR_TODOS_HREF en comparar-mis.ts, que usa solo
+//      enlaceCompararInicio (⚠ ACTA 17-dic-2026, Fabrizio: nadie pierde el «Comparar» del inicio; el 15-dic no se aceptaba ninguno).
+//      Cualquier otro literal a /comparar, en ese archivo o en otro, o la constante usada en otro lado, sale rojo.
 //  9 · Lo que se lee: sin «pide» ni «puntaje».
 // Revisión de Fabrizio en Chrome (15-dic-2026):
 // 10 · A miles, como en el mapa: el arriendo y el flujo de las columnas y la frase («+$5.000», «$20.000 de diferencia»).
 // 11 · La columna de un depto que ya salió del mapa dice «Precio del informe»; las demás, «Publicado».
-// 12 · El inicio enlaza a la comparación de Mis deptos (enlaceCompararDeCasa), solo con acceso y dos deptos comparables; /comparar
-//      queda SIN enlaces (§8 ahora no acepta ninguno).
+// 12 · El «Comparar» del inicio (⚠ ACTA 17-dic-2026, Fabrizio: nadie pierde lo que tiene): con dos análisis cualesquiera, como en
+//      master. A la comparación de Mis deptos solo con la puerta, dos comparables y ningún análisis fuera de Mis deptos (los hechos a
+//      mano); si no, a /comparar (enlaceCompararDelInicio → enlaceCompararInicio). Sin poder contar los de fuera, /comparar.
 // ─────────────────────────────────────────────────────────────────────────────
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { COMPARAR_MAPA_COPY as K, quienGana } from "../../../src/lib/explorar/comparar-mapa";
 import {
-  COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, enlaceCompararCasa, etiquetaPrecio, filasAComparar, hrefCompararMis, idsCompararMis,
+  COMPARAR_TODOS_HREF, enlaceCompararInicio, COMPARAR_MIS_COPY, celdaOfertar, columnasMisDeptos, conFilaOfertar, enlaceCompararCasa, etiquetaPrecio, filasAComparar, hrefCompararMis, idsCompararMis,
   veredictoVisible,
 } from "../../../src/lib/mis-deptos/comparar-mis";
 import { botonMisDeptos, filasMisDeptos, type FilaInforme, type FilaOrden } from "../../../src/lib/mis-deptos/mis-deptos";
@@ -46,6 +49,17 @@ const orden = (n: number, oferta: FilaOrden["oferta"]): FilaOrden => ({
   estado: { chip: "Te toca a ti", tono: "ciruela", titulo: "Haz tu oferta" }, oferta,
   camino: { actual: 2, total: 6, pasos: ["hecho", "tuyo", "pendiente", "pendiente", "pendiente", "pendiente"], nombre: null },
 });
+
+/** Los archivos de `src` que nombran COMPARAR_TODOS_HREF, salvo el que la declara. */
+function usosDeLaConstante(dir: string, salvo: string): string[] {
+  const out: string[] = [];
+  for (const n of readdirSync(dir)) {
+    const p = join(dir, n);
+    if (statSync(p).isDirectory()) { out.push(...usosDeLaConstante(p, salvo)); continue; }
+    if (/\.(tsx?|mjs)$/.test(n) && p.replace(/\\/g, "/") !== salvo && /\bCOMPARAR_TODOS_HREF\b/.test(sinComentarios(leer(p)))) out.push(p.replace(/\\/g, "/"));
+  }
+  return out;
+}
 
 /** Los archivos de `src` que enlazan a /comparar (sin contar su propia página). */
 function enlacesAComparar(dir = "src"): string[] {
@@ -120,9 +134,17 @@ export function runMisDeptosComparar(F: (m: string) => void): void {
   if (cmpC.length !== 2 || cmpC.some((f) => f.modalidad !== "corta")) F("7 · entra uno de renta larga a una comparación de renta corta");
   if (!/const str = filas\[0\]\?\.modalidad === "corta";/.test(vista) || !/<dt>\{str \? K\.ingreso : K\.arriendo\}<\/dt>/.test(vista) || K.ingreso !== "Ingreso estimado") F("7 · en renta corta la fila no dice «Ingreso estimado»");
 
-  // ── 8 · /comparar QUEDA COMO ESTÁ ──
+  // ── 8 · /comparar QUEDA COMO ESTÁ, CON UN SOLO ENLACE (⚠ ACTA 17-dic-2026) ──
+  const UNICO = "src/lib/mis-deptos/comparar-mis.ts";
   const enlaces = enlacesAComparar();
-  if (enlaces.length) F(`8 · enlaces a /comparar: ${enlaces.join(", ")}`);
+  if (enlaces.some((f) => f !== UNICO)) F(`8 · enlaces a /comparar fuera de ${UNICO}: ${enlaces.filter((f) => f !== UNICO).join(", ")}`);
+  const libUnico = sinComentarios(leer(UNICO));
+  const literales = libUnico.match(/["'`]\/comparar(?:[?"'`/]|$)/gm) ?? [];
+  if (literales.length !== 1 || !/export const COMPARAR_TODOS_HREF = "\/comparar";/.test(libUnico) || COMPARAR_TODOS_HREF !== "/comparar") F(`8 · en ${UNICO} hay ${literales.length} literales a /comparar: el único es COMPARAR_TODOS_HREF`);
+  const fnInicio = libUnico.slice(libUnico.indexOf("export function enlaceCompararInicio("), libUnico.indexOf("export const conFilaOfertar"));
+  if ((libUnico.match(/\bCOMPARAR_TODOS_HREF\b/g) ?? []).length !== 2 || !/\? p\.enlaceMis : COMPARAR_TODOS_HREF;/.test(fnInicio)) F("8 · COMPARAR_TODOS_HREF se usa fuera de enlaceCompararInicio");
+  const otrosUsos = usosDeLaConstante("src", UNICO);
+  if (otrosUsos.length) F(`8 · COMPARAR_TODOS_HREF se importa en ${otrosUsos.join(", ")}`);
 
   // ── 10 · A MILES, COMO EN EL MAPA ──
   const colM = columnasMisDeptos(filasAComparar(filasMisDeptos([inf(1, { alMes: 25_000, arriendo: 697_400, rindePct: 6.6 }), inf(2, { alMes: 5_113, arriendo: 560_600, rindePct: 7.1 })], []), [infId(1), infId(2)]));
@@ -134,11 +156,20 @@ export function runMisDeptosComparar(F: (m: string) => void): void {
   if (etiquetaPrecio({ publicado: false }) !== "Precio del informe" || etiquetaPrecio({ publicado: true }) !== K.publicado) F("11 · la etiqueta del precio no distingue al que salió del mapa");
   if (!/<dt>\{etiquetaPrecio\(f\)\}<\/dt>/.test(vista) || /<dt>\{K\.publicado\}<\/dt>/.test(vista)) F("11 · la vista no usa etiquetaPrecio en la fila del precio");
 
-  // ── 12 · EL ENLACE DEL INICIO ──
+  // ── 12 · EL ENLACE DEL INICIO (⚠ ACTA 17-dic-2026: nadie lo pierde) ──
   const casa = sinComentarios(leer("src/app/dashboard/page.tsx"));
   const serv = sinComentarios(leer("src/lib/mis-deptos/mis-deptos-servidor.ts"));
-  if (!/stats\.total >= 2 \? enlaceCompararDeCasa\(admin, user\)/.test(casa) || !/\{enlaceComparar && \(/.test(casa) || !/<EnlaceCarga href=\{enlaceComparar\}/.test(casa)) F("12 · el inicio no enlaza a la comparación de Mis deptos (o la dibuja sin enlace)");
-  if (!/if \(!user\.id \|\| !\(await accesoMisDeptos\(admin, user\)\)\) return null;/.test(serv) || !/return enlaceCompararCasa\(await leerMisDeptos\(admin, user\.id\)\);/.test(serv)) F("12 · el enlace del inicio no pasa por la puerta de Mis deptos");
+  if (!/enlaceCompararDelInicio\(admin, user, stats\.total\)/.test(casa) || !/\{enlaceComparar && \(/.test(casa) || !/<EnlaceCarga href=\{enlaceComparar\}/.test(casa)) F("12 · el inicio no pide el enlace a enlaceCompararDelInicio con el total (o lo dibuja sin enlace)");
+  if (!/if \(!user\.id \|\| !\(await accesoMisDeptos\(admin, user\)\)\) return null;/.test(serv) || !/return enlaceCompararCasa\(await leerMisDeptos\(admin, user\.id\)\);/.test(serv)) F("12 · la comparación de Mis deptos no pasa por su puerta");
+  const delInicio = serv.slice(serv.indexOf("export async function enlaceCompararDelInicio("), serv.indexOf("export async function enlaceCompararDeCasa("));
+  if (!/const enlaceMis = await enlaceCompararDeCasa\(admin, user\);/.test(delInicio) || !/analisisFueraDeMis\(admin, user\.id\)\.catch\(\(\) => 1\)/.test(delInicio) || !/return enlaceCompararInicio\(\{ total, enlaceMis, fueraDeMis \}\);/.test(delInicio)) F("12 · enlaceCompararDelInicio no decide con la puerta, los de fuera y enlaceCompararInicio");
+  const fueraFn = serv.slice(serv.indexOf("async function analisisFueraDeMis("), serv.indexOf("export async function enlaceCompararDelInicio("));
+  if (!/return 1;/.test(fueraFn) || !/todos\.count - enMis\.count/.test(fueraFn) || !/\.not\("input_data->origenAviso->>avisoId", "is", null\)/.test(fueraFn) || (fueraFn.match(/\.not\("results", "is", null\)/g) ?? []).length !== 2) F("12 · los análisis fuera de Mis deptos no se cuentan como /comparar menos Mis deptos (o sin poder contar no da 1)");
+  const MIS = "/mis-deptos?comparar=a,b";
+  if (enlaceCompararInicio({ total: 1, enlaceMis: MIS, fueraDeMis: 0 }) !== null) F("12 · con un análisis hay enlace");
+  if (enlaceCompararInicio({ total: 2, enlaceMis: null, fueraDeMis: 2 }) !== "/comparar") F("12 · sin la puerta (o sin dos comparables), con dos análisis, no va a /comparar como en master");
+  if (enlaceCompararInicio({ total: 3, enlaceMis: MIS, fueraDeMis: 0 }) !== MIS) F("12 · con la puerta, dos comparables y nada fuera, no va a Mis deptos");
+  if (enlaceCompararInicio({ total: 4, enlaceMis: MIS, fueraDeMis: 1 }) !== "/comparar") F("12 · con análisis hechos a mano además, no va a /comparar (pierde la comparación de esos)");
   const mixta = filasMisDeptos([inf(1), inf(2, {}, { modalidad: "corta" }), inf(3), inf(4)], []);
   const e = enlaceCompararCasa(mixta);
   if (!e || !e.startsWith("/mis-deptos?comparar=") || filasAComparar(mixta, idsCompararMis(e.split("=")[1])).length !== 2 || e.includes(infId(2))) F("12 · el enlace del inicio no abre dos deptos comparables de una modalidad");

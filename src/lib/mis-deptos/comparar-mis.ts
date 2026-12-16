@@ -88,6 +88,19 @@ export function enlaceCompararCasa(filas: readonly FilaMisDeptos[]): string | nu
   return null;
 }
 
+/** La comparación de antes, la de todos los informes de la persona, también los hechos a mano (30-sep-2026). Es el ÚNICO enlace a
+ *  /comparar fuera de su página (MIS-DEPTOS-COMPARAR §8). */
+export const COMPARAR_TODOS_HREF = "/comparar";
+
+/** ⚠ ACTA 17-dic-2026 (Fabrizio): NADIE PIERDE EL «COMPARAR» DEL INICIO. Con dos análisis cualesquiera el enlace está, como en master.
+ *  Va a la comparación de Mis deptos solo si la persona pasa su puerta, tiene ahí dos deptos comparables (`enlaceMis`) y NINGÚN
+ *  análisis queda fuera de Mis deptos (`fueraDeMis`: los hechos a mano, que siguen fuera por la decisión del 09-dic). Si alguno queda
+ *  fuera, va a /comparar, que los compara todos; la comparación de Mis deptos sigue en su página, desde el menú. */
+export function enlaceCompararInicio(p: { total: number; enlaceMis: string | null; fueraDeMis: number }): string | null {
+  if (!(p.total >= 2)) return null;
+  return p.enlaceMis && p.fueraDeMis === 0 ? p.enlaceMis : COMPARAR_TODOS_HREF;
+}
+
 /** ¿Va la fila «Precio para ofertar»? Solo si al menos uno de los comparados tiene orden. */
 export const conFilaOfertar = (filas: readonly FilaMisDeptos[]): boolean => filas.some((f) => f.tipo === "orden");
 

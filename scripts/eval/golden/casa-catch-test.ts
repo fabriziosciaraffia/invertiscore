@@ -210,6 +210,8 @@ export function runCasaTier(): { hard: number } {
     // (tier PUERTA-B-DASHBOARD §2), con «Comparar» arriba de la lista.
     // ⚠ ACTA (15-dic-2026, decisión de Fabrizio): «Comparar» ya no va a /comparar sino a la comparación de Mis deptos
     // (enlaceCompararDeCasa; lo vigila MIS-DEPTOS-COMPARAR §8). El lugar en la fila no cambia.
+    // ⚠ ACTA (17-dic-2026, Fabrizio: nadie lo pierde): con dos análisis está siempre, como en master; a Mis deptos o a /comparar según
+    // enlaceCompararDelInicio (MIS-DEPTOS-COMPARAR §8 y §12).
     if (!/<FilaPlegada id="informes" titulo=\{CASA\.informes\} n=\{stats\.total\} marca="informes" abierta=\{abrirInformes\}>/.test(pag) || !/<EnlaceCarga href=\{enlaceComparar\}[^>]*data-lqs="comparar-entrada">/.test(pag) || pag.indexOf("{CASA.informes}") > pag.indexOf('data-lqs="comparar-entrada"') || pag.indexOf('data-lqs="comparar-entrada"') > pag.indexOf("<Archive")) F("11 · «Deptos vistos» no es una fila plegada con «Comparar» y la lista adentro");
     // La marca de origen: «Franco» al lado del nombre de lo que salió de un aviso; lo del wizard, nada.
     if (ARCHIVO_COPY.marca !== "Franco" || ARCHIVO_COPY.deFranco !== "De Franco" || ARCHIVO_COPY.mios !== "Míos") F("11 · el copy de la marca o del filtro no es «Franco» / «De Franco» / «Míos»");
