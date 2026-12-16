@@ -978,8 +978,148 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
         if (m.flujo2030 != null && m.regla.tirPlata != null && m.flujo2030 < -150000 && m.regla.tirPlata > 6) F(`19 · el caso ${k} pone ${m.flujo2030} al mes y su plata gana ${m.regla.tirPlata} %`);
       }
       if (!(M["t7-freno"] && M["t7-freno"].regla.gEsperable < 1 && M["t7-freno"].comuna === "Santiago")) F("19 · falta el caso con freno (una comuna donde lo esperable no es 1 %)");
-      const t7 = codigo("src/app/dev/regla-comprar/tanda7.tsx");
-      if (/tirPlata:\s*-?\d/.test(t7) || !/import muestras from "\.\/muestras-t7\.json";/.test(t7)) F("19 · la página de prueba inventa las cifras de la regla en vez de usar los avisos reales");
+      // ⚠ ACTA (15-dic-2026, tanda 7 segunda parte) · el informe de cada caso se arma en muestra-t7.ts (lo comparten la página, el panel de
+      // muestra y la imagen para compartir); antes, tanda7.tsx importaba el JSON. La regla es la misma: las cifras salen de los avisos reales.
+      const t7 = codigo("src/app/dev/regla-comprar/tanda7.tsx"), mt7 = codigo("src/app/dev/regla-comprar/muestra-t7.ts");
+      if (/tirPlata:\s*-?\d/.test(t7 + mt7) || !/import muestras from "\.\/muestras-t7\.json";/.test(mt7) || !/const \{ fix, m, input, uf, snap, results, regla, comuna \} = informeDeMuestra\(caso\);/.test(t7)) F("19 · la página de prueba inventa las cifras de la regla en vez de usar los avisos reales");
+    }
+  }
+
+  // ── §20 · EL INTERIOR DEL INFORME CON LA REGLA (tanda 7, segunda parte, 15-dic-2026; lámina 19b) ──────────────────────────────────────
+  // ACTA: con la regla, nada dentro del informe ni alrededor contradice a la portada.
+  //   (a) «Si el depto sube de valor» reemplaza a la TIR suelta a 10 años y a su «bajo 6 % conviene más otra inversión»: filas 1, 3 y 5 %,
+  //       columnas «Del depto» (sin crédito) y «De tu plata» (con el pie y el plazo del informe), con la misma función que usa la regla
+  //       (tirConG). La fila de lo esperable reusa tirDepto y tirPlata: la caja de la portada y la tabla dicen el mismo número. Si lo
+  //       esperable no es 1, 3 ni 5 %, entra como cuarta fila, en su orden, marcada «lo esperable en [comuna]».
+  //   (b) La caja «Ganancia de tu plata (TIR)» lleva la línea chica «si sube lo esperable»; la fila de la portada va sin los dos puntos.
+  //   (c) «A qué precio cerrar» dice el precio de la regla, sin «pie 25 %», sin «✓ Comprar» del motor y sin el otro umbral de «Hasta dónde».
+  //   (d) «Plusvalía» dice que Franco decide con lo esperable de la comuna, no con 3 % para todas; «Tu resultado a 10 años» queda como
+  //       escenario rotulado «si sube 3 % al año», sin la TIR del motor (que a 3 % no coincide con la fila de 3 % de la tabla: t7-no da 7,8
+  //       contra 5,9); la planilla del cálculo tampoco la muestra, y «la cifra que usa la TIR» pasa a «Escenario: si sube 3 % al año».
+  //   (e) El panel, la línea «tu informe» de las tarjetas, la imagen para compartir y la vista previa del enlace dicen el nivel, sin puntaje.
+  //       La vista del panel cuenta y filtra con el nivel (migración 20261218_panel_nivel_regla). El PDF de renta larga no existe desde T5.
+  //   Los informes de antes y los del asistente no cambian: sin results.regla, todo lo de siempre.
+  {
+    const I = await import("../../../src/lib/regla-comprar/informe");
+    const base = { version: ReglaActivo.VERSION_ACTIVO, nivel: "Comprar", nivelSinMargen: null, rebajaPct: null, rebajaSobre15: null, precioUF: 4000, objetivoUF: null, gEsperable: 1, gNormal: 3, gEmpate: 0.6, tirDepto: 6.1, tirObjetivo: null, valorMedioUF: 4000, testigo: "precio", tirPlata: 9.5, piePct: 20, plazo: 30, cambio: null, fuente: "noche", insumos: { tasa: 4.1, uf: 39600, at: "2026-12-15T05:00:00Z" },
+      tabla: [{ g: 1, depto: 6.1, plata: 9.5, esperable: true }, { g: 3, depto: 8.1, plata: 14.2, esperable: false }, { g: 5, depto: 10.1, plata: 18.9, esperable: false }] } as const;
+    type RI = Parameters<typeof I.portadaRegla>[0];
+    const P = (r: Partial<RI>) => I.portadaRegla({ ...base, ...r } as RI, { flujo: -78000, score: 68, comuna: "Ñuñoa", codigo: "F-48210" });
+    // (a) la tabla
+    {
+      const c = P({});
+      const t = c.interior.tabla;
+      if (!t || t.titulo !== "Si el depto sube de valor" || t.cols.join("|") !== "Del depto|De tu plata" || t.nota !== "Del depto: sin crédito. De tu plata: con pie 20 % a 30 años.") F(`20 · la tabla no es la de la lámina 19b (${JSON.stringify(t)})`);
+      else {
+        if (t.filas.map((x) => x.sube).join("|") !== "Sube 1 % al año|Sube 3 % al año|Sube 5 % al año") F(`20 · las filas de la tabla no son 1, 3 y 5 % (${t.filas.map((x) => x.sube).join(" / ")})`);
+        const esp = t.filas.filter((x) => x.esperable);
+        if (esp.length !== 1 || esp[0].esperable !== "lo esperable en Ñuñoa" || esp[0].plata !== c.capa.tir || esp[0].depto !== c.filas[0].cifra) F(`20 · la fila de lo esperable no dice el mismo número que la portada (${JSON.stringify(esp)} contra ${c.capa.tir} / ${c.filas[0].cifra})`);
+      }
+      const neg = P({ tirPlata: -0.47, tabla: [{ g: 1, depto: 2.73, plata: -0.47, esperable: true }, { g: 3, depto: 4.73, plata: 5.92, esperable: false }] });
+      if (neg.capa.tir !== neg.interior.tabla?.filas[0].plata) F(`20 · negativa, la caja («${neg.capa.tir}») y la tabla («${neg.interior.tabla?.filas[0].plata}») no dicen lo mismo`);
+      if (P({ tabla: undefined }).interior.tabla !== null) F("20 · un informe sin tabla guardada inventa una");
+      // los casos reales: la fila de lo esperable es la de la regla, y Santiago (0,4 %) suma una cuarta fila en su orden
+      const M = (await import("../../../src/app/dev/regla-comprar/muestras-t7.json")).default as unknown as Record<string, { regla: RI }>;
+      for (const [k, m] of Object.entries(M)) {
+        const tb = m.regla.tabla ?? [];
+        const e = tb.filter((x) => x.esperable);
+        if (e.length !== 1 || e[0].g !== m.regla.gEsperable || e[0].depto !== m.regla.tirDepto || e[0].plata !== m.regla.tirPlata) F(`20 · ${k}: la fila de lo esperable no es la TIR de la regla`);
+        if (tb.map((x) => x.g).join() !== [...tb.map((x) => x.g)].sort((a, b) => a - b).join() || ![1, 3, 5].every((g) => tb.some((x) => x.g === g))) F(`20 · ${k}: la tabla no trae 1, 3 y 5 % en orden`);
+        for (let i = 1; i < tb.length; i++) if ((tb[i].plata ?? 0) <= (tb[i - 1].plata ?? 0) || (tb[i].depto ?? 0) <= (tb[i - 1].depto ?? 0)) F(`20 · ${k}: la ganancia no crece con lo que sube el depto`);
+      }
+      if ((M["t7-freno"]?.regla.tabla ?? []).length !== 4) F("20 · con lo esperable fuera de 1, 3 y 5 % (Santiago), la tabla no suma la cuarta fila");
+      const srv = codigo("src/lib/regla-comprar/informe-servidor.ts");
+      if (!/\.map\(\(gg\) => \(gg === gPes \? \{ g: gg, depto: tirDepto, plata: tirPlata, esperable: true \} : \{ g: gg, depto: tg\(cDepto, gg\), plata: tg\(cPlata, gg\), esperable: false \}\)\)/.test(srv) || !/tirPlata, tabla, piePct: p\.piePct/.test(srv) || !/const tabla: FilaGanancia\[\] = \[\.\.\.G_TABLA, gPes\]\.filter\(\(v, i, a\) => a\.indexOf\(v\) === i\)\.sort\(\(a, b\) => a - b\)/.test(srv)) F("20 · la tabla no se calcula con la función de la regla (o no se guarda)");
+      const ln = codigo("src/components/analysis/LosNumeros.tsx");
+      if (!/<SeisCifras cifras=\{conTabla \? cifras\.filter\(\(c\) => c\.glosa !== "tir"\) : cifras\} onCalculo=\{onCalculo\} despues=\{conTabla \? <TablaGanancias t=\{conTabla\} \/> : undefined\} \/>/.test(ln)) F("20 · con la tabla, la TIR suelta a 10 años se sigue dibujando (o la tabla no)");
+      if (!/despues != null|\{despues\}/.test(codigo("src/components/analysis/shared/SeisCifras.tsx"))) F("20 · las seis cifras no dibujan lo que va después (la tabla)");
+    }
+    // (b) la caja y la fila de la portada
+    {
+      const c = P({});
+      if (c.capa.tirNota !== "si sube lo esperable" || P({ tirPlata: null }).capa.tirNota !== null) F(`20 · la caja de la TIR no dice con qué supuesto está («${c.capa.tirNota}»)`);
+      if (!/\{regla\.capa\.tirNota && <span className="doc-regla-caja-n" data-regla="tir-nota">\{regla\.capa\.tirNota\}<\/span>\}/.test(codigo("src/components/analysis/portada/PortadaInforme.tsx"))) F("20 · la portada no dibuja «si sube lo esperable»");
+      const fila = P({ nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4 }).filas[0].texto;
+      if (fila !== "Si sube lo esperable, el depto gana al año (sin crédito)") F(`20 · la fila de la portada es «${fila}» (va sin los dos puntos)`);
+    }
+    // (c) a qué precio cerrar
+    {
+      const casos: Array<[string, Partial<RI>, string, string[]]> = [
+        ["Comprar", {}, "Conviene al precio publicado", ["Conviene a UF 4.000, el precio publicado: deja ganancia aunque el depto suba solo 1 % al año.", "No necesita rebaja para convenir."]],
+        ["Ajustar", { nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaPct: 10, rebajaSobre15: false, objetivoUF: 3600, tirObjetivo: 5.4 }, "Conviene desde UF 3.600", ["Conviene desde UF 3.600, 10 % menos que el precio publicado (UF 4.000).", "A ese precio, si sube lo esperable en Ñuñoa (1 % al año), el depto gana 5,4 % al año sin crédito."]],
+        ["por poco", { nivel: "Ajustar", nivelSinMargen: "Comprar", rebajaPct: 3, rebajaSobre15: false, objetivoUF: 3880 }, "Conviene desde UF 3.880", ["Al precio publicado (UF 4.000) conviene por poco: si el arriendo sale algo más bajo, deja de convenir.", "Con holgura, conviene desde UF 3.880, 3 % menos."]],
+        ["sobre 15 %", { nivel: "Ajustar", nivelSinMargen: "Ajustar", rebajaSobre15: true, objetivoUF: null, gEmpate: 2.4 }, "Sin precio objetivo", ["Ni con 15 % menos llega a convenir: no hay un precio objetivo.", "Para convenir tendría que subir 2,4 % al año; lo esperable en Ñuñoa es 1 %."]],
+        ["No conviene", { nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4 }, "Sin precio objetivo", ["No hay un precio objetivo: para convenir tendría que subir 4 % al año, y lo esperable en Ñuñoa es 1 %."]],
+        ["No conviene sin empate", { nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: null }, "Sin precio objetivo", ["No hay un precio objetivo: ni subiendo mucho de valor llega a convenir."]],
+      ];
+      for (const [n, r, valor, texto] of casos) {
+        const p = P(r).interior.precio;
+        if (p.valor !== valor || p.texto.join(" ¦ ") !== texto.join(" ¦ ")) F(`20 · «A qué precio cerrar» con ${n}: «${p.valor}» / «${p.texto.join(" ¦ ")}»`);
+      }
+      // Lo que dice el capítulo III y la plusvalía (la tabla sí nombra el pie del informe, en su nota): ni el «pie 25 %» del motor, ni su
+      // «✓ Comprar», ni «Hasta dónde», ni lo «pedido».
+      for (const n of casos.map((c) => { const it = P(c[1]).interior; return JSON.stringify([it.precio, it.plusvalia, it.escenario, it.zona]); })) if (/pie \d|✓|Hasta dónde|\bpid(e|es|o)\b|pedido|Comprar/.test(n)) F(`20 · el interior con la regla nombra el pie, el «✓ Comprar» del motor, «Hasta dónde» o lo «pedido»: ${n.slice(0, 160)}`);
+      const cap = codigo("src/components/analysis/CapitulosInversion.tsx");
+      const iii = cap.slice(cap.indexOf("const filaIII: FilaHallazgo = regla ? {"), cap.indexOf("const filaIII: FilaHallazgo = regla ? {") + 900);
+      if (!/valor: regla\.precio\.valor,/.test(iii) || !/<div data-regla="precio-cerrar">\s*\{regla\.precio\.texto\.map\(\(t\) => <VProsa key=\{t\}>\{conPctPegado\(t\)\}<\/VProsa>\)\}/.test(iii)) F("20 · «A qué precio cerrar» con la regla no dibuja el precio de la regla (o el «%» se separa de su número)");
+      if (!/const pp = !regla && dist && /.test(cap) || !/\{sens && arriendo > 0 && !regla && \(/.test(cap)) F("20 · el capítulo I con la regla dice el veredicto del motor («el caso ya es COMPRAR» o «cambie el veredicto»)");
+    }
+    // (d) plusvalía, el escenario a 10 años, la planilla y la zona
+    {
+      const it = P({}).interior;
+      if (it.plusvalia.entra !== "Para decidir si conviene, Franco usa lo esperable en Ñuñoa: 1 % al año. El 3 % es solo el escenario de «Tu resultado a 10 años»: proyecta sobre lo que vale el depto en el mercado, no sobre lo que pagaste." || it.plusvalia.valor !== "1 % al año" || it.plusvalia.apellido !== "Lo esperable") F(`20 · la plusvalía no dice lo que hace la regla («${it.plusvalia.entra}»)`);
+      if (/para todas/.test(JSON.stringify(it))) F("20 · el interior con la regla dice «3 % para todas las comunas»");
+      if (it.escenario !== "si sube 3 % al año" || it.escenarioValor !== "Si sube 3 % al año" || it.zona !== "el escenario a 10 años usa 3 %") F(`20 · el escenario no va rotulado («${it.escenario}» / «${it.escenarioValor}» / «${it.zona}»)`);
+      const cap = codigo("src/components/analysis/CapitulosInversion.tsx");
+      if (!/<b>Lo que entra al informe\.<\/b> \{regla \? conPctPegado\(regla\.plusvalia\.entra\) : /.test(cap) || !/<span data-regla="plusvalia-significa">\{conPctPegado\(INTERIOR_REGLA_COPY\.plusvalia\.significa\(/.test(cap) || !/valorRojo: !regla && plus\.direccion === "adverso"/.test(cap)) F("20 · el capítulo de plusvalía con la regla dice el 3 % para todas (o la pinta en rojo)");
+      if (!/valor: conApellido\(regla \? regla\.escenarioValor : "Resultado", compact\(patrimonio\)\)/.test(cap) || !/tir != null && !regla \? `TIR \$\{pct1\(tir\)\}%` : ""/.test(cap) || !/\{tir != null && !regla && <> · TIR/.test(cap)) F("20 · «Tu resultado a 10 años» con la regla no va rotulado como escenario (o dice la TIR del motor)");
+      const mc = codigo("src/components/analysis/ModalCalculo.tsx");
+      if (!/\{!sinTir && <Indicador/.test(mc) || !/escenario=\{escenario\} \/>/.test(mc)) F("20 · la planilla del cálculo con la regla muestra la TIR del motor (o no rotula el escenario)");
+      if (!/\{escenario \? ` Escenario: \$\{escenario\}\.` : " Es la cifra que usa la TIR\."\}/.test(codigo("src/components/analysis/shared/PlanillaCalculo.tsx"))) F("20 · con la regla, la planilla dice «Es la cifra que usa la TIR»");
+      if (!/const usa = escenario \?\? `tu proyección usa \$\{PROY_PCT\}`;/.test(codigo("src/components/analysis/zona/ZonaLtr.tsx"))) F("20 · la zona con la regla dice «tu proyección usa 3%»");
+      { const z = codigo("src/components/analysis/zona/ZonaLtr.tsx"); if ((z.match(/<ZonaCeldasLtrR2 zona=\{(zonaR2|zona)\} currency=\{currency\} valorUF=\{valorUF\} escenario=\{escenario\} \/>/g) ?? []).length !== 2 || !/comuna=\{comuna\}\s*escenario=\{escenario\}\s*\/>/.test(z)) F("20 · la ventana «Ver los comparables» con la regla dice «tu proyección usa 3%»"); }
+      const g = codigo("src/components/analysis/SubjectCardGrid.tsx");
+      if ((g.match(/regla=\{portadaRegla\?\.interior \?\? null\}/g) ?? []).length !== 2 || !/sinTir=\{!!portadaRegla\?\.interior\.tabla\}/.test(g) || !/escenario=\{portadaRegla\?\.interior\.tabla \? portadaRegla\.interior\.escenario : null\}/.test(g) || !/escenario=\{portadaRegla\?\.interior\.zona \?\? null\}/.test(g)) F("20 · el informe no le pasa el interior de la regla a las cifras, los capítulos, la planilla o la zona");
+    }
+    // (e) alrededor del informe: el panel, las tarjetas, la imagen y la vista previa
+    {
+      const H = await import("../../../src/app/dashboard/dashboard-helpers");
+      if (H.veredictoDisplay({ veredicto: "AJUSTA SUPUESTOS", veredicto_norm: "AJUSTA SUPUESTOS", regla_nivel: "No conviene" }) !== "BUSCAR OTRA" || H.veredictoDisplay({ veredicto: "AJUSTA SUPUESTOS", veredicto_norm: "AJUSTA SUPUESTOS" }) !== "AJUSTA SUPUESTOS") F("20 · el panel pinta el veredicto del motor en un informe con la regla (o cambió los de antes)");
+      const PS = await import("../../../src/lib/regla-comprar/panel-servidor");
+      const fila = { id: "x" } as { id: string; regla_nivel?: string };
+      if (PS.conNivel([fila], { x: "Ajustar" })[0].regla_nivel !== "Ajustar" || "regla_nivel" in PS.conNivel([fila], {})[0]) F("20 · el panel no le pone su nivel a la fila (o se lo pone a una sin regla)");
+      const consultas: string[] = [];
+      const adminFalso = { from: () => { const q = { select: (c: string) => { consultas.push(c); return q; }, eq: () => q, in: () => Promise.resolve({ data: [{ id: "a", regla: { ...base, nivel: "Ajustar", rebajaSobre15: true, objetivoUF: null } }, { id: "b", regla: null }], error: null }) }; return q; } } as unknown as SupabaseClient;
+      const nv = await PS.nivelesDeRegla(adminFalso, "u", ["a", "b"]);
+      if (nv.a !== "No conviene" || "b" in nv || consultas[0] !== "id, regla:results->regla") F(`20 · los niveles del panel no son el nivel visible de results.regla (${JSON.stringify(nv)})`);
+      const pg = codigo("src/app/dashboard/page.tsx");
+      if (!/const nivelesRegla = regla && \(todasMotor \|\| planoMotor\) \? await nivelesDeRegla\(admin, user\.id, /.test(pg) || !/const todas = todasMotor \? conNivel\(todasMotor, nivelesRegla\) : null;/.test(pg) || !/rows: conNivel\(planoMotor\.rows, nivelesRegla\)/.test(pg) || !/conRegla=\{regla\}/.test(pg)) F("20 · el panel no lee el nivel con la regla encendida para la persona");
+      const ar = codigo("src/app/dashboard/archive.tsx");
+      if (!/\{row\.regla_nivel \? \(\s*<span[^>]*data-panel="sin-puntaje">—<\/span>/.test(ar) || (ar.match(/<ChipVeredicto v=\{veredictoDisplay\(row\)\} etiqueta=\{row\.regla_nivel \?\? null\} \/>/g) ?? []).length !== 2 || !/\{conRegla \? NIVEL_DE_VEREDICTO_FILTRO\[v\] : etiquetaVeredicto\(v\)\}/.test(ar)) F("20 · el panel muestra el puntaje o el nombre del motor en un informe con la regla");
+      const IP = await import("../../../src/lib/informe-propio");
+      const rs = { veredicto: "BUSCAR OTRA", score: null, fecha: "2026-12-15T15:00:00Z", nivel: "No conviene" as const };
+      if (IP.chipInforme(rs) !== "✕ No conviene · en tu cuenta desde el 15-dic" || IP.lineaNoche(rs, { veredicto: "AJUSTA SUPUESTOS", score: 61 }) !== null) F(`20 · la línea «tu informe» con la regla dice «${IP.chipInforme(rs)}» o compara con la noche del motor`);
+      if (IP.chipInforme({ veredicto: "COMPRAR", score: 79, fecha: "2026-12-15T15:00:00Z" }) !== "✓ Comprar · 79 · en tu cuenta desde el 15-dic") F("20 · sin la regla, la línea «tu informe» cambió");
+      if (!/<ChipVeredicto v=\{v\} puntaje=\{resumen\.nivel \? null : resumen\.score\} etiqueta=\{resumen\.nivel \?\? null\} \/>/.test(codigo("src/components/guia/ChipInformePropio.tsx"))) F("20 · el chip «tu informe» con la regla lleva puntaje");
+      const ips = codigo("src/lib/informe-propio-servidor.ts");
+      if (!/const regla = conRegla \? reglaDeResults\(f\.results\) : null;/.test(ips) || !/\? \{ veredicto: veredictoDeRegla\(regla\), score: null, fecha: f\.created_at, nivel: nivelVisible\(regla\) \}/.test(ips) || !/await reglaEncendida\(admin, userId\)/.test(ips)) F("20 · el resumen del informe propio no lee la regla (con la regla encendida para la persona)");
+      // la imagen: con la regla, el nivel y el titular; nunca «Franco Score» ni el puntaje
+      const OG = await import("../../../src/lib/og/imagen-informe");
+      const datos = { creador: null, nombre: "Depto", comuna: "Ñuñoa", score: 57, verdict: "AJUSTA SUPUESTOS", verdictColor: "#C8323C", flujo: -168000, rent: 4.5 };
+      const conR = JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: { ...base, nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4 } as RI }));
+      const sinR = JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: null }));
+      if (/Franco Score|"57"|:57[,}]/.test(conR) || !/NO CONVIENE/.test(conR) || !/El veredicto de Franco/.test(conR) || !/#C8323C/.test(conR)) F("20 · la imagen para compartir con la regla muestra el puntaje (o no dice el nivel en su color)");
+      if (!/Franco Score/.test(sinR)) F("20 · sin la regla, la imagen para compartir cambió");
+      if (/#C8323C/.test(JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: { ...base } as RI })))) F("20 · la imagen pinta de rojo un Comprar (el rojo es solo para No conviene)");
+      const ogr = codigo("src/app/api/og/route.tsx");
+      if (!/const regla = await reglaVisibleDeFila\(supabase, /.test(ogr) || !/return imagenInforme\(\{[^}]*regla \}\);/.test(ogr)) F("20 · /api/og no lee la regla de la fila");
+      const meta = codigo("src/app/analisis/[id]/page.tsx");
+      if (!/const description = regla\s*\? COMPARTIR_REGLA\.descripcion\(creatorText, regla, data\.comuna\)/.test(meta)) F("20 · la vista previa del enlace con la regla dice el Franco Score");
+      if (/Franco Score|\d+\/100/.test(I.COMPARTIR_REGLA.descripcion("", { ...base, nivel: "No conviene", gEmpate: 4 } as RI, "Ñuñoa"))) F("20 · la descripción con la regla lleva puntaje");
+      const cs = codigo("src/lib/regla-comprar/compartir-servidor.ts");
+      if (!/return \(await reglaEncendida\(admin, fila\.user_id\)\.catch\(\(\) => false\)\) \? r : null;/.test(cs)) F("20 · lo que se comparte lee la regla aunque esté apagada para el dueño");
+      const mig = codigo("supabase/migrations/20261218_panel_nivel_regla.sql");
+      if (!/WHEN a\.tipo_analisis IS DISTINCT FROM 'short-term'::text AND jsonb_typeof\(a\.results -> 'regla'::text\) = 'object'::text THEN/.test(mig) || !/OR \(\(a\.results -> 'regla'::text\) ->> 'rebajaSobre15'::text\) = 'true'::text THEN 'BUSCAR OTRA'::text/.test(mig)) F("20 · la vista del panel no cuenta con el nivel de la regla");
     }
   }
 
