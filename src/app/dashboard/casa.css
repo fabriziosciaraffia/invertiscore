@@ -85,13 +85,8 @@
 .ca-mapa-pie { padding: 14px 16px; }
 .ca-boton-contorno { display: inline-flex; width: 100%; height: 46px; align-items: center; justify-content: center; border: 1px solid var(--franco-text); border-radius: 999px; background: var(--franco-card); color: var(--franco-text); font-size: 15px; font-weight: 600; text-decoration: none; }
 .ca-boton-contorno:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
-/* «Explorar los N de Santiago» (25-oct-2026): destacado con el material de la tríada —el azul al rojo del hero, el mismo de
-   la tarjeta del correo en /deptos—, texto blanco. El rojo pleno se queda para comprar. */
-.ca-boton-triada { position: relative; overflow: hidden; display: inline-flex; width: 100%; height: 46px; align-items: center; justify-content: center; border: 0; border-radius: 999px;
-  color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; background: #1F3D67 url("/landing/hero-liso-m2x.webp") center / cover no-repeat; box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
-@media (min-width: 768px) { .ca-boton-triada { background-image: url("/landing/hero-liso-d1x.webp"); } }
-.ca-boton-triada:hover { filter: brightness(1.06); }
-.ca-boton-triada:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
+/* «Explorar los N de Santiago»: desde el 17-dic-2026 (ajustes de Fabrizio al paso 6, punto 2) usa .ca-boton-contorno, con borde y
+   sin degradado; la regla .ca-boton-triada se retiró con su único consumidor. */
 
 /* SIN OFERTA (26-oct-2026): arriba del mapa y las tarjetas, cuando con sus números no conviene ninguno en sus comunas.
    Tinta y contorno, como «Nuevo análisis»: no es un error ni un veredicto. */

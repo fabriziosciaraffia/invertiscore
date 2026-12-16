@@ -69,7 +69,8 @@ export function MapaCasa({ datos, variante = "casa", totalNoche = null }: {
       {datos.pc && <ImagenConPines img={datos.pc} tamano="d" conGrises={casa} pildora={pildora} />}
       {casa && (
         <div className="ca-mapa-pie">
-          <EnlaceCarga href="/explorar" className="ca-boton-triada" data-casa="explorar-boton" data-n={totalNoche ?? undefined}>
+          {/* ⚠ ACTA 17-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Ver los N de Santiago en el mapa» va con borde, sin degradado. */}
+          <EnlaceCarga href="/explorar" className="ca-boton-contorno" data-casa="explorar-boton" data-n={totalNoche ?? undefined}>
             {botonExplorar(totalNoche)}
           </EnlaceCarga>
         </div>

@@ -295,7 +295,7 @@ function mostrarTresRinde(e: EstadoConversacion, b: B, ctx: Ctx) {
   subir(e, 3);
   e.propuestas[3] = "si";
   b.acciones.push({ tipo: "tres", ids: e.mirando.tres });
-  b.di("tres_rinde", { donde: z.lugar ? dondeDe(z.lugar) : "en toda la ciudad", pcts: e.cuenta ? tres.map((c) => Math.round(rinde(c) * 1000) / 10) : null, sinTope: !e.tope, tope: Math.round(tope * 1000) / 10 });
+  b.di("tres_rinde", { donde: z.lugar ? dondeDe(z.lugar) : "en toda la ciudad", pcts: e.cuenta ? tres.map((c) => Math.round(rinde(c) * 1000) / 10) : null, sinTope: sinTopeUtil(e), tope: Math.round(tope * 1000) / 10 });
   abrir(e, b, null);
 }
 /** «el 1 es el que más rinde por arriendo de los 3, el 2 …»: la razón de cada uno de sus 3, con su número. */
@@ -500,7 +500,7 @@ function puntoMuerto(e: EstadoConversacion, b: B, ctx: Ctx, cierre: boolean): vo
   const k = claveVista(e);
   if (e.tope && e.respaldo !== k) respaldo(e, b, ctx);
   // Sin tope y sin zona (ronda 12, dice-no): el reloj ofrece dónde mirar, una vez por vista, en vez de quedarse callado.
-  else if (!e.tope && !e.mirando.lugar && e.respaldo !== k) { e.respaldo = k; b.di("donde_mapa"); abrir(e, b, null, [{ id: "pedir_estacion", texto: "Cerca del metro" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }]); }
+  else if (!e.tope && !e.mirando.lugar && e.respaldo !== k) { e.respaldo = k; b.di("donde_mapa", { sinTope: sinTopeUtil(e) }); abrir(e, b, null, [{ id: "pedir_estacion", texto: "Cerca del metro" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }]); }
 }
 /** El depto típico que se dice (tanda 6b, punto 4): con tope, el de los que le alcanzan (null si no hay suficientes); sin tope, el de los
  *  que convienen. Una respuesta que habla de los que le alcanzan nunca dice el típico de los que convienen. */
@@ -577,6 +577,10 @@ function elMasBarato(e: EstadoConversacion, b: B, ctx: Ctx): void {
   b.di("el_mas_barato", { n: nDe(z), donde: dondeDe(z.lugar), ref, m2: ref.includes("m²") ? null : c.m2 ?? null, precio: c.precioUF });
   abrir(e, b, { tipo: "propuesta", peldano: 4, id: c.id }, puertas(e, ctx, c.id));
 }
+/** ⚠ ACTA 17-dic-2026 (ajustes de Fabrizio al paso 6, punto 4): «cuántos te alcanzan» solo con un tope MAYOR que cero. Sin tope, o con
+ *  el tope en cero (no le alcanza ninguno), Franco habla de los que convienen. Toda burbuja «donde_mapa» y «tres_rinde» lo pasa por acá;
+ *  lo vigila TC-01 del banco. */
+function sinTopeUtil(e: EstadoConversacion): boolean { return !(Number(e.tope?.uf) > 0); }
 /** R8 · EL RESPALDO: la decisión no tenía paso. Con tope y algo que le alcanza: abrir el que Franco miraría, o quitar el filtro. Con
  *  tope y nada: «Dónde me alcanza». Sin tope: la renta (o, si dijo que no a dar datos, dónde buscar). */
 function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
@@ -618,7 +622,7 @@ function respaldo(e: EstadoConversacion, b: B, ctx: Ctx, corto = false): void {
   if (!e.noAlDato && !tiene(e, "renta") && !noLoDara(e, "renta")) { pedir(e, b, "renta"); return; }
   if (!e.noAlDato && !tiene(e, "pie") && !noLoDara(e, "pie")) { pedir(e, b, "pie"); return; }
   // Sin tope no hay «cuántos te alcanzan» (tanda 3, punto D: el pie solo, con la renta que no dará todavía): cuántos convienen.
-  b.di("donde_mapa", { sinTope: !e.tope }); abrir(e, b, null, OPC_SALIDA);
+  b.di("donde_mapa", { sinTope: sinTopeUtil(e) }); abrir(e, b, null, OPC_SALIDA);
 }
 /** ¿La decisión termina con un paso? Opciones, un campo, o el último mensaje es un paso (una pregunta o una instrucción). */
 const terminaEnPaso = (b: B) => b.opciones.length > 0 || b.campo != null || (b.partes.length > 0 && b.partes[b.partes.length - 1].p !== "duda" && PASO.has(b.partes[b.partes.length - 1].p));
@@ -718,7 +722,7 @@ function pasoLibre(e: EstadoConversacion, b: B, ctx: Ctx, cambioTope: boolean): 
     pedir(e, b, !tiene(e, "edad") ? "edad" : "deudas");
     return;
   }
-  if (!z || !z.lugar) { b.di("donde_mapa"); abrir(e, b, null, OPC_SALIDA); return; }
+  if (!z || !z.lugar) { b.di("donde_mapa", { sinTope: sinTopeUtil(e) }); abrir(e, b, null, OPC_SALIDA); return; }
   noAlcanzaAqui(e, b, ctx, { ...z, lugar: z.lugar });
 }
 /** «Limpia (todos) los filtros» (tanda 6, B1 y A6): sin lugar ni filtros (también los del menú: el comando `limpiar`), todo Santiago;
@@ -1388,7 +1392,7 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   }
   if (tipo === "lugar") { e.alternativasPropuestas.push(a); if (op?.valor === "si" && e.preguntaAbierta?.tipo === "alternativa") { siNo(e, b, ctx, true); return; } irALugar(e, a, "opcion"); abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
   if (tipo === "donde_conviene") { irALugar(e, null, "opcion"); setDato(e, "donde", "todas", "opcion"); abrir(e, b, null); if (mostrar(e, b, ctx)) pasoLibre(e, b, ctx, false); return; }
-  if (tipo === "elegir_mapa") { if (e.modo === "guion") setDato(e, "donde", "mapa", "opcion"); b.di("donde_mapa"); abrir(e, b, null); e.modo = "libre"; return; }
+  if (tipo === "elegir_mapa") { if (e.modo === "guion") setDato(e, "donde", "mapa", "opcion"); b.di("donde_mapa", { sinTope: sinTopeUtil(e) }); abrir(e, b, null); e.modo = "libre"; return; }
   if (tipo === "pedir_estacion") { b.di("pedir_estacion"); abrir(e, b, { tipo: "dato", clave: "donde" }); return; }
   if (id === "ciudad") { salirDeZona(e, b, ctx, {} as Clasificacion); return; }
   // «Verlos todos en el mapa» (revisión visual del 05-dic-2026): «Claro, sigo cuando me digas.» no decía qué hacer con el mapa.

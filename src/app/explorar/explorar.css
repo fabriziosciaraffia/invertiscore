@@ -178,7 +178,8 @@
 .ex-caido-fila:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; border-radius: 10px; }
 .ex-caido-mini { width: 56px; height: 56px; }
 .ex-caido-mapa { align-self: flex-start; margin-top: 2px; }
-.ex-cta { height: 42px; border: 0; border-radius: 999px; background: var(--franco-text); color: var(--franco-card); font-size: 14px; font-weight: 600; cursor: pointer; padding: 0 18px; }
+/* ⚠ ACTA 17-dic-2026 (ajustes de Fabrizio al paso 6, punto 5): 44 px de alto, el mínimo de un botón en el celular (antes 42). */
+.ex-cta { height: 44px; border: 0; border-radius: 999px; background: var(--franco-text); color: var(--franco-card); font-size: 14px; font-weight: 600; cursor: pointer; padding: 0 18px; }
 .ex-cta:disabled { opacity: 0.55; cursor: default; }
 .ex-cta-enlace { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 /* LAS DOS PUERTAS en la tarjeta del mapa con Franco abierto (05-dic-2026, punto 11): lado a lado, con lo que cuesta debajo, como en el chat. */
@@ -577,7 +578,9 @@
 .ex-franja { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 2px; }
 .ex-franja[data-n="1"] { grid-template-columns: minmax(0, 1fr); }
 .ex-cifra { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 7px 10px; border-radius: 10px; background: var(--franco-bg); }
-.ex-cifra > span { font-size: 11px; color: var(--franco-text-secondary); white-space: nowrap; }
+/* ⚠ ACTA 17-dic-2026 (ajustes de Fabrizio al paso 6, punto 1): el rótulo puede bajar a dos líneas —«Rinde al año (bruto)» no cabe en
+   una a 360—, como «Te sobran al mes / a 20 años»; la letra no se achica. La cifra sigue en una línea (nowrap en el <b>). */
+.ex-cifra > span { font-size: 11px; color: var(--franco-text-secondary); white-space: normal; overflow-wrap: break-word; }
 .ex-cifra > b { font-size: 14px; font-weight: 700; color: var(--franco-text); white-space: nowrap; }
 .ex-cifra > b.ex-neg { color: var(--franco-text); }
 /* El plazo del flujo (tercera vuelta de la asesoría, 27-nov-2026): «a 15 años» con perfil, «a 30 años» sin él; en su línea, chico. */
