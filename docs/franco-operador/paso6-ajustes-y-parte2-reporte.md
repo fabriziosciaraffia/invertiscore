@@ -150,7 +150,7 @@ Resultados:
 
 ## Gates
 
-[se completa con los gates sobre la punta]
+Corren en un árbol limpio sobre el commit que se sube (el de este reporte): tsc, typecheck:scripts, `next lint` entero, `npm run build`, el QUICK con su marca, `gate:invierte-b4` y el banco `--gate`. Los resultados van en el mensaje de cierre, porque escribirlos acá cambiaría el commit que midieron. Sobre `fe84ebcf` (la rama sin la guía de /aprende ni este reporte) salieron todos en 0.
 
 ## SQL
 
