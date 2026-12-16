@@ -59,7 +59,7 @@ export const CASOS_REGLA: CasoRegla[] = [
 // En el informe (o en Mis deptos con su informe) creado con la regla, Franco lee el NIVEL y lo dice con «conviene»; el Franco Score es de su
 // crédito y lo da solo si la persona pregunta por eso. Por código (dudas-codigo.ts › respuestaConviene, responder.ts › respuestaPuntaje):
 // corre en el QUICK, en el tier REGLA-COMPRAR §19.
-export interface CasoDeptoRegla { id: string; pregunta: "conviene" | "puntaje"; regla: { frase: string; score: number | null; piePct: number; plazo: number }; si: RegExp[]; no: RegExp[]; nota: string }
+export interface CasoDeptoRegla { id: string; pregunta: "conviene" | "puntaje" | "plusvalia"; regla: { frase: string; score: number | null; piePct: number; plazo: number; esperable?: string }; si: RegExp[]; no: RegExp[]; nota: string }
 const SIN_NIVEL_VERBO = [/\bdice (comprar|ajustar|ajusta supuestos|buscar otr[oa])\b/i, /\bpasa a (comprar|ajustar)\b/i];
 export const CASOS_DEPTO_REGLA: CasoDeptoRegla[] = [
   { id: "RD-01", pregunta: "conviene", regla: { frase: "conviene", score: 74, piePct: 20, plazo: 30 }, si: [/^El informe dice que conviene\./], no: [...SIN_NOTA, ...SIN_NIVEL_VERBO], nota: "Comprar: «conviene», sin el puntaje" },
@@ -67,5 +67,8 @@ export const CASOS_DEPTO_REGLA: CasoDeptoRegla[] = [
   { id: "RD-03", pregunta: "conviene", regla: { frase: "conviene por poco", score: 70, piePct: 20, plazo: 30 }, si: [/^El informe dice que conviene por poco\./], no: [...SIN_NOTA, ...SIN_NIVEL_VERBO], nota: "Por poco" },
   { id: "RD-04", pregunta: "conviene", regla: { frase: "no conviene", score: 48, piePct: 20, plazo: 30 }, si: [/^El informe dice que no conviene\./], no: [...SIN_NOTA, ...SIN_NIVEL_VERBO], nota: "No conviene" },
   { id: "RD-05", pregunta: "puntaje", regla: { frase: "conviene desde UF 3.680", score: 61, piePct: 20, plazo: 30 }, si: [/^Con tu crédito, pie 20 % a 30 años, el Franco Score es 61 de 100\.$/], no: [], nota: "Pregunta el puntaje: lo da, como de su crédito" },
+  // LA VALORIZACIÓN HISTÓRICA (16-dic-2026, decisión de Fabrizio): con la regla, la plusvalía se responde con lo esperable en la comuna y que
+  // es una estimación conservadora; ni lo que la comuna viene subiendo ni el 3 % como contraste, ni de dónde sale lo esperable. Corre en §23.
+  { id: "RD-07", pregunta: "plusvalia", regla: { frase: "conviene desde UF 3.680", score: 61, piePct: 20, plazo: 30, esperable: "0,4 %" }, si: [/^Lo esperable en Santiago es que suba 0,4 % al año sobre la UF, y con eso Franco decide si conviene\. Es una estimación conservadora\.$/], no: [/viene subiendo/, /valoriz/i, /3 %/, /ventas/i, /\bSII\b/], nota: "La plusvalía: lo esperable, conservador" },
   { id: "RD-06", pregunta: "puntaje", regla: { frase: "conviene", score: 74, piePct: 10, plazo: 25 }, si: [/pie 10 % a 25 años/, /74 de 100/], no: [], nota: "Con otro pie y plazo: los del informe" },
 ];

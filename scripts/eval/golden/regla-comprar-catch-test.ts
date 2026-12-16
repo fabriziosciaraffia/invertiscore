@@ -948,7 +948,8 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     const { CASOS_DEPTO_REGLA } = await import("../banco/situaciones/regla-comprar");
     const { respuestaConviene } = await import("../../../src/lib/franco-conversa/depto/dudas-codigo");
     const { respuestaPuntaje } = await import("../../../src/lib/franco-conversa/depto/responder");
-    for (const k of CASOS_DEPTO_REGLA) {
+    // RD-07 (la plusvalía) corre en §23.
+    for (const k of CASOS_DEPTO_REGLA.filter((x) => x.pregunta !== "plusvalia")) {
       const t = (k.pregunta === "conviene" ? respuestaConviene({ veredicto: "COMPRAR", score: null, aFavor: null, enContra: null, regla: k.regla }) : respuestaPuntaje({ score: null, regla: k.regla })) ?? "";
       if (!k.si.every((re) => re.test(t)) || k.no.some((re) => re.test(t))) F(`19 · banco ${k.id} (${k.nota}): «${t}»`);
     }
@@ -1323,6 +1324,84 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     }
     // La diferencia de la tasa de la noche (~4,10 %) contra la del activo (4,14 %) queda anotada como pendiente (decisión 5): no se toca.
     if (!/## Pendiente: la tasa de la noche y la del activo/.test(readFileSync(join(RAIZ, "docs/motor/regla-comprar-tanda-9.md"), "utf8"))) F("22 · el acta de la tanda 9 no anota la diferencia de tasas como pendiente");
+  }
+
+  // ── §23 · LA VALORIZACIÓN HISTÓRICA CON LA REGLA (16-dic-2026, decisión de Fabrizio; docs/motor/regla-comprar-valorizacion.md) ────────
+  // Con la regla encendida, dentro del informe: (1) la línea de la zona sin «la comuna se valorizó X %»; (2) sin la tarjeta «Valorización» ni
+  // su pie, y las dos que quedan en dos columnas; (3) Franco en el depto sin «en la comuna, X % al año, sobre o bajo el 3 %»: si le preguntan,
+  // lo esperable y que es una estimación conservadora (banco RD-07); (4) el gráfico se queda, rotulado «Precios publicados de deptos nuevos,
+  // A a B», sin titular ni cifra de cuánto se valorizó; (5) «Qué significa», la idea sin la cifra histórica. Sin la regla, todo igual. Nada
+  // nombra de dónde sale lo esperable.
+  {
+    const { createElement } = await import("react");
+    const Z = await import("../../../src/components/analysis/zona/ZonaLtr");
+    const I = await import("../../../src/lib/regla-comprar/informe");
+    const zona = {
+      arriendoTuyo: 520000, arriendo: { mediana: 500000, n: 14, radioMetros: 800, brechaPct: 4, estado: "ok", esRadio: true },
+      m2: { tuya: 92, mediana: 90, desviacionPct: 2.2, n: 300, fecha: "2026-12" },
+      valorizacion: { valor10: 49, anualizada: 4.1, fuente: "GfK", rango: "2015-2025", propia: true, referencia10: 35, rangoReferencia: "2015-2025" },
+    } as never;
+    const SIN_HIST = [/valoriz/i, /4,1\s?%/, /49\s?%/, /subió/i, /ventas reales/i, /\bSII\b/];
+    // (1)
+    const linea = Z.sintesisZonaLtrR2(zona, true), lineaHoy = Z.sintesisZonaLtrR2(zona);
+    if (SIN_HIST.some((re) => re.test(linea)) || linea !== "Tu arriendo está 4% sobre la mediana de 14 arriendos publicados a menos de 800 m · tu precio por m² está 2,2% sobre la mediana de la comuna.") F(`23 · (1) con la regla, la línea de la zona: «${linea}»`);
+    if (lineaHoy !== "Tu arriendo está 4% sobre la mediana de 14 arriendos publicados a menos de 800 m · tu precio por m² está 2,2% sobre la mediana de la comuna · la comuna se valorizó 4,1% real al año.") F(`23 · (1) sin la regla, la línea de la zona cambió: «${lineaHoy}»`);
+    // La sección le pasa `escenario != null` (solo llega con la regla).
+    if (!/const sintesis = sintesisZonaLtrR2\(zonaR2, escenario != null\);/.test(codigo("src/components/analysis/zona/ZonaLtr.tsx"))) F("23 · (1) la sección no le dice a la línea que va con la regla");
+    // (2) las celdas dibujadas de verdad
+    const celdas = (escenario: string | null) => renderToStaticMarkup(createElement(Z.ZonaCeldasLtrR2, { zona, currency: "CLP", valorUF: 40000, escenario }));
+    const con = celdas("el escenario a 10 años usa 3 %"), hoy = celdas(null);
+    if (/Valorización/.test(con) || /zona-caveat/.test(con) || /49%/.test(con) || (con.match(/class="zc"/g) ?? []).length !== 2 || !/class="zona-cards zona-cards-2"/.test(con)) F("23 · (2) con la regla, la tarjeta «Valorización» (o su pie) sigue, o las dos que quedan no van a dos columnas");
+    if (!/Valorización en 10 años/.test(hoy) || !/class="zona-caveat"/.test(hoy) || (hoy.match(/class="zc"/g) ?? []).length !== 3 || !/class="zona-cards"/.test(hoy)) F("23 · (2) sin la regla, la zona cambió");
+    {
+      const por = codigo("src/components/analysis/portada/PortadaInforme.tsx");
+      if (!/\.doc-dictamen \.zona-cards\.zona-cards-2\{grid-template-columns:repeat\(2,1fr\)\}/.test(por) || !/\.doc-dictamen \.zona-cards,\.doc-dictamen \.zona-cards\.zona-cards-2\{grid-template-columns:1fr\}/.test(por)) F("23 · (2) las dos tarjetas no van a dos columnas (o en el teléfono no se apilan)");
+      // el modal de los comparables no nombra la fuente de una tarjeta que no está
+      if (!/escenario != null \? null : `valorización: /.test(codigo("src/components/analysis/zona/ZonaLtr.tsx"))) F("23 · (2) con la regla, la fuente del modal sigue nombrando la valorización");
+    }
+    // (4) y (5) el capítulo
+    const P = I.INTERIOR_REGLA_COPY.plusvalia;
+    if (P.tituloSerie("2015", "2025") !== "Precios publicados de deptos nuevos, 2015 a 2025") F(`23 · (4) el título del gráfico: «${P.tituloSerie("2015", "2025")}»`);
+    const sig = P.significa("Santiago", "2015", "2025", "Santiago", "0,4 %", true), sigNo = P.significa("El Bosque", "2014", "2024", "El Bosque", "1 %", false);
+    if (sig !== "El gráfico es historia: los precios publicados de deptos nuevos en Santiago entre 2015 y 2025, no lo que va a pasar. Para decidir si conviene, Franco usa lo esperable en Santiago, 0,4 % al año, que es más conservador.") F(`23 · (5) «Qué significa»: «${sig}»`);
+    if (/conservador/.test(sigNo) || SIN_HIST.some((re) => re.test(sig))) F("23 · (5) «más conservador» donde lo esperable no queda bajo la historia (o la frase dice cuánto se valorizó)");
+    {
+      const cap = codigo("src/components/analysis/CapitulosInversion.tsx");
+      if (!/<VViz t=\{regla \? INTERIOR_REGLA_COPY\.plusvalia\.tituloSerie\(a0, a1\) : `Cuánto subió \$\{nombreSerie\}, contra el \$\{proyPctNum\}% del informe`\}>/.test(cap)) F("23 · (4) con la regla, el gráfico no lleva su rótulo (o sin ella cambió)");
+      // el «+50 %» al final de la línea dice cuánto se valorizó la comuna: con la regla no se dibuja (la serie y sus valores en UF, sí)
+      if (!/fmtValor=\{fmtUF\}\s*sinAcumulado=\{!!regla\}/.test(cap)) F("23 · (4) con la regla, el gráfico sigue diciendo cuánto se valorizó al final de la línea");
+      {
+        const { SeriePlusvalia } = await import("../../../src/components/analysis/shared/SeriePlusvalia");
+        const pts = [{ anio: 2015, valor: 52.8 }, { anio: 2020, valor: 66 }, { anio: 2025, valor: 79.1 }];
+        const svg = (sin: boolean) => renderToStaticMarkup(createElement(SeriePlusvalia, { puntos: pts, refPct: 3, rotuloSerie: "Santiago", rotuloRef: "3%", fmtValor: (n: number) => `UF ${n}`, sinAcumulado: sin }));
+        if (/\+50%/.test(svg(true)) || /sp-acum/.test(svg(true)) || !/\+50%/.test(svg(false))) F("23 · (4) la serie no deja de decir el acumulado con la regla (o sin ella lo perdió)");
+      }
+      if (!/o sea ya descontada la inflación\{regla \? "\." : <>: <b>\{pct1\(anual\)\}% al año<\/b>\.<\/>\}/.test(cap)) F("23 · (4) con la regla, el pie del gráfico sigue diciendo cuánto subió al año");
+      if (!/INTERIOR_REGLA_COPY\.plusvalia\.significa\(nombreSerie, a0, a1, comuna, regla\.plusvalia\.g, regla\.plusvalia\.gNum != null && regla\.plusvalia\.gNum < anual\)/.test(cap)) F("23 · (5) «Qué significa» no dice «más conservador» solo cuando lo esperable queda bajo la historia");
+    }
+    // (3) Franco en el depto
+    const D = await import("../../../src/lib/franco-conversa/depto/depto-abierto");
+    const X = await import("../../../src/lib/franco-conversa/depto/explicar");
+    const m = { hallazgoPlusvalia: { direccion: "adverso", decisividad: 0.9, valor: { anualizadaPct: 2.1, refPct: 3 } }, hallazgoFlujoMensual: { direccion: "adverso", decisividad: 0.5, valor: { flujoNetoMensualCLP: -80000 } } } as never;
+    const fmt = (n: number) => `${String(n).replace(".", ",")} %`;
+    const conR = D.frasesDeHallazgos(m, fmt, true), sinR = D.frasesDeHallazgos(m, fmt);
+    if (/sube de valor|en la comuna|que el informe supone/.test(conR.enContra ?? "") || !/lo que pones al mes/.test(conR.enContra ?? "")) F(`23 · (3) con la regla, lo que pesa en contra: «${conR.enContra}»`);
+    if (sinR.enContra !== "cuánto sube de valor: en la comuna, 2,1 % al año, bajo el 3 % que el informe supone para los próximos años") F(`23 · (3) sin la regla, lo que pesa cambió: «${sinR.enContra}»`);
+    const res = { metrics: m, exitScenario: null } as never, inp = { comuna: "Santiago", piePct: 20, plazoCredito: 30, tasaInteres: 4.1, precio: 3000 } as never;
+    const exC = D.explDelMotor(res, inp, true), exS = D.explDelMotor(res, inp);
+    if (exC.plusvalia !== null || exC.adverso === "plusvalia" || !exS.plusvalia || exS.adverso !== "plusvalia") F("23 · (3) con la regla, lo que explica las cifras sigue con la plusvalía de la comuna (o sin la regla la perdió)");
+    const { CASOS_DEPTO_REGLA } = await import("../banco/situaciones/regla-comprar");
+    const pl = CASOS_DEPTO_REGLA.filter((k) => k.pregunta === "plusvalia");
+    if (!pl.length) F("23 · (3) el banco no tiene el caso de la plusvalía en el depto");
+    for (const k of pl) {
+      const t = X.frSupuesto({ supuestos: null, expl: { ...exS, comuna: "Santiago" }, regla: k.regla }, "plusvalia") ?? "";
+      if (!k.si.every((re) => re.test(t)) || k.no.some((re) => re.test(t))) F(`23 · (3) banco ${k.id} (${k.nota}): «${t}»`);
+    }
+    const tHoy = X.frSupuesto({ supuestos: null, expl: { ...exS, comuna: "Santiago" } }, "plusvalia");
+    if (tHoy !== "Para los próximos años el informe supone que sube 3 % al año, igual para todas las comunas; en Santiago viene subiendo 2,1 % al año.") F(`23 · (3) sin la regla, Franco cambió lo que dice de la plusvalía: «${tHoy}»`);
+    const ds = codigo("src/lib/franco-conversa/depto/datos-servidor.ts");
+    if (!/esperable: pctG\(r\.gEsperable\)/.test(ds) || !/deptoDelInforme\(\{ \.\.\.args, results, input, conRegla: !!reglaF \}\)/.test(ds) || !/publicadoUF: cifrasPagina\.publicadoUF, conRegla: !!reglaI \}/.test(ds)) F("23 · (3) Franco en el depto no recibe la regla para callar la historia de la comuna (o lo esperable)");
+    if (!/!!x\.conRegla\)/.test(codigo("src/lib/franco-conversa/depto/depto-abierto.ts")) || (codigo("src/lib/franco-conversa/depto/depto-abierto.ts").match(/!!x\.conRegla/g) ?? []).length !== 2) F("23 · (3) deptoDelInforme no pasa la regla a lo que pesa y a lo que explica");
   }
 
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }

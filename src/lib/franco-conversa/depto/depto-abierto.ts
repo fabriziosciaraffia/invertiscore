@@ -56,7 +56,7 @@ export interface DeptoAbierto {
   score: number | null;
   /** LA REGLA DE COMPRAR (tanda 7, decisión de Fabrizio): Franco lee el NIVEL y lo dice con «conviene» («conviene desde UF 3.680»); el
    *  Franco Score es de su crédito (pie y plazo) y lo da solo si la persona pregunta por eso. Sin regla, el informe de siempre. */
-  regla?: { frase: string; score: number | null; piePct: number; plazo: number } | null;
+  regla?: { frase: string; score: number | null; piePct: number; plazo: number; esperable?: string | null } | null;
   /** Las cifras, ya escritas como las muestra la pantalla; null = la pantalla no la tiene. */
   cifras: {
     arriendo: string | null;
@@ -201,7 +201,10 @@ export function gastosDelInforme(d: ReturnType<typeof calcFlujoDesglose>): Gasto
 }
 
 /** Los hallazgos del motor, en frase. `pct` es el formato de la pantalla. */
-export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | undefined, pct: (n: number) => string): { aFavor: string | null; enContra: string | null } {
+// VALORIZACIÓN HISTÓRICA (16-dic-2026, decisión de Fabrizio): con la regla, Franco no dice cuánto viene subiendo la comuna ni lo compara con el
+// 3 %: `sinPlusvalia` saca el hallazgo de plusvalía de lo que pesa y de lo que explica las cifras. Si le preguntan, responde con lo esperable
+// (explicar.ts › frSupuesto). Sin la regla, todo igual.
+export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | undefined, pct: (n: number) => string, sinPlusvalia = false): { aFavor: string | null; enContra: string | null } {
   if (!m) return { aFavor: null, enContra: null };
   const xs: Array<{ dir: "favorable" | "adverso"; d: number; frase: string }> = [];
   const cap = m.hallazgoCapRate, flu = m.hallazgoFlujoMensual, plu = m.hallazgoPlusvalia, sob = m.hallazgoSobreprecio;
@@ -212,7 +215,7 @@ export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | unde
     const f = flu.valor.flujoNetoMensualCLP;
     xs.push({ dir: flu.direccion, d: flu.decisividad, frase: f >= 0 ? `lo que queda al mes: ${conSignoInforme(f)}` : `lo que pones al mes: ${pesosInforme(f)} de tu bolsillo` });
   }
-  if (plu && (plu.direccion === "favorable" || plu.direccion === "adverso") && fin(plu.valor?.anualizadaPct)) {
+  if (!sinPlusvalia && plu && (plu.direccion === "favorable" || plu.direccion === "adverso") && fin(plu.valor?.anualizadaPct)) {
     // A2 (parte 4b, 07-dic-2026): contra qué se compara, con la cifra del informe (la proyección real que usa para los próximos años); sin
     // ella, «en contra, que la comuna sube 2,9 % al año» no dice por qué es malo.
     const ref = plu.valor.refPct;
@@ -228,13 +231,13 @@ export function frasesDeHallazgos(m: FullAnalysisResult["metrics"] | null | unde
 }
 
 /** LO QUE EXPLICA LAS CIFRAS (rediseño, 08-dic-2026). */
-export function explDelMotor(results: FullAnalysisResult, input: AnalisisInput): ExplDepto {
+export function explDelMotor(results: FullAnalysisResult, input: AnalisisInput, sinPlusvalia = false): ExplDepto {
   const m = results.metrics;
   const zr = (input as { zonaRadio?: { sampleSizeArriendo?: unknown; radioMetros?: unknown; arriendoFuente?: unknown } }).zonaRadio;
   const fuente = typeof zr?.arriendoFuente === "string" ? zr.arriendoFuente : "radio";
   const nRef = typeof zr?.sampleSizeArriendo === "number" ? zr.sampleSizeArriendo : 0;
   const radio = typeof zr?.radioMetros === "number" && zr.radioMetros > 0 ? zr.radioMetros : null;
-  const cap = m?.hallazgoCapRate, plu = m?.hallazgoPlusvalia, sob = m?.hallazgoSobreprecio, flu = m?.hallazgoFlujoMensual;
+  const cap = m?.hallazgoCapRate, plu = sinPlusvalia ? undefined : m?.hallazgoPlusvalia, sob = m?.hallazgoSobreprecio, flu = m?.hallazgoFlujoMensual;
   const adv: Array<[ExplDepto["adverso"], number]> = [];
   if (flu?.direccion === "adverso") adv.push(["flujo", flu.decisividad]);
   if (sob?.direccion === "adverso") adv.push(["sobreprecio", sob.decisividad]);
@@ -297,9 +300,11 @@ function delMotor(results: FullAnalysisResult, input: AnalisisInput) {
 export function deptoDelInforme(x: {
   analisisId: string; avisoId: string | null; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string;
   loQueVe: readonly string[]; firmado: boolean; invertir: string | null; conCalle?: boolean;
+  /** Con la regla de Comprar: sin la plusvalía histórica de la comuna (16-dic-2026). */
+  conRegla?: boolean;
 }): DeptoAbierto {
   const { m, d, filas, total, cuotaPie, partir, supuestos } = delMotor(x.results, x.input);
-  const h = frasesDeHallazgos(m, (n) => pctInforme(n).replace(/%$/, " %"));
+  const h = frasesDeHallazgos(m, (n) => pctInforme(n).replace(/%$/, " %"), !!x.conRegla);
   const queda = fin(m?.flujoNetoMensual) ? m.flujoNetoMensual : null;
   const score = fin(x.results.score) ? Math.round(x.results.score) : null;
   return {
@@ -316,7 +321,7 @@ export function deptoDelInforme(x: {
     },
     num: { arriendo: m?.ingresoMensual ?? null, dividendo: d.dividendo > 0 ? d.dividendo : null, queda, rindePct: m?.rentabilidadBruta ?? null, partir: partir?.n ?? null, gastosTotal: filas.length ? total : null, cuotaPie },
     aFavor: h.aFavor, enContra: h.enContra, loQueVe: [...x.loQueVe], firmado: x.firmado, invertir: x.firmado ? null : x.invertir,
-    expl: explDelMotor(x.results, x.input), supuestos,
+    expl: explDelMotor(x.results, x.input, !!x.conRegla), supuestos,
   };
 }
 
@@ -325,9 +330,9 @@ export function deptoDelInforme(x: {
  *  es el del informe, el mismo de las cifras y de la simulación; el publicado de hoy va aparte, para decirlo si cambió. */
 export function deptoDeMisDeptosConInforme(x: {
   avisoId: string; analisisId: string; results: FullAnalysisResult; input: AnalisisInput; veredicto: Veredicto | null; lugar: string; conCalle: boolean;
-  loQueVe: readonly string[]; publicadoUF: number | null;
+  loQueVe: readonly string[]; publicadoUF: number | null; conRegla?: boolean;
 }): DeptoAbierto {
-  const d = deptoDelInforme({ analisisId: x.analisisId, avisoId: x.avisoId, results: x.results, input: x.input, veredicto: x.veredicto, lugar: x.lugar, conCalle: x.conCalle, loQueVe: x.loQueVe, firmado: true, invertir: null });
+  const d = deptoDelInforme({ analisisId: x.analisisId, avisoId: x.avisoId, results: x.results, input: x.input, veredicto: x.veredicto, lugar: x.lugar, conCalle: x.conCalle, loQueVe: x.loQueVe, firmado: true, invertir: null, conRegla: x.conRegla });
   return { ...d, clave: `aviso:${x.avisoId}`, pantalla: "mis_deptos", publicadoUF: x.publicadoUF, score: x.veredicto === "COMPRAR" ? d.score : null, firmado: true, invertir: null, fuente: "informe" };
 }
 

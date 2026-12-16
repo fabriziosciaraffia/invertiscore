@@ -28,6 +28,7 @@ export function SeriePlusvalia({
   rotuloSerie,
   rotuloRef,
   fmtValor,
+  sinAcumulado = false,
 }: {
   puntos: PuntoSerie[];
   /** La tasa anual de la referencia, en % (la proyección del informe). */
@@ -35,6 +36,9 @@ export function SeriePlusvalia({
   rotuloSerie: string;
   rotuloRef: string;
   fmtValor: (v: number) => string;
+  /** Con la regla de Comprar (16-dic-2026, decisión de Fabrizio): sin el «+50 %» al final de la línea, que dice cuánto se valorizó la comuna
+   *  (ni el de la línea del 3 %). La serie, sus valores en UF y la línea de referencia se quedan. */
+  sinAcumulado?: boolean;
 }) {
   const [ref, ancho] = useAncho<HTMLDivElement>();
   const [activo, setActivo] = useState<number | null>(null);
@@ -102,8 +106,8 @@ export function SeriePlusvalia({
             />
           </g>
         ))}
-        <text x={x(puntos[ultimo].anio) + 8} y={yFin} className="sp-acum">{acumSerie >= 0 ? "+" : ""}{acumSerie}%</text>
-        <text x={x(puntos[ultimo].anio) + 8} y={yRef} className="sp-acum-ref">{acumRef >= 0 ? "+" : ""}{acumRef}% al {refPct}%</text>
+        {!sinAcumulado && <text x={x(puntos[ultimo].anio) + 8} y={yFin} className="sp-acum">{acumSerie >= 0 ? "+" : ""}{acumSerie}%</text>}
+        {!sinAcumulado && <text x={x(puntos[ultimo].anio) + 8} y={yRef} className="sp-acum-ref">{acumRef >= 0 ? "+" : ""}{acumRef}% al {refPct}%</text>}
       </svg>
       <div className="sp-leg">
         <span><i className="sp-sw sp-sw-serie" />{rotuloSerie}</span>

@@ -128,7 +128,8 @@ export function ZonaLtrSection({
     setAbierto(v);
     onAbiertoChange?.(v);
   };
-  const sintesis = sintesisZonaLtrR2(zonaR2);
+  // Con la regla de Comprar (`escenario` solo llega con ella): sin la valorización histórica (16-dic-2026, decisión de Fabrizio).
+  const sintesis = sintesisZonaLtrR2(zonaR2, escenario != null);
 
   return (
     <div>
@@ -167,7 +168,7 @@ export function ZonaLtrSection({
  * referencia), tu m² contra la mediana comunal y la valorización propia de la comuna.
  * Determinista; sin dato, sin oración. La usan la card y el modal.
  */
-export function sintesisZonaLtrR2(z: ZonaLtrR2): string {
+export function sintesisZonaLtrR2(z: ZonaLtrR2, conRegla = false): string {
   const partes: string[] = [];
   const ar = z.arriendo;
   if (ar && ar.brechaPct !== null && z.arriendoTuyo > 0) {
@@ -188,7 +189,8 @@ export function sintesisZonaLtrR2(z: ZonaLtrR2): string {
     );
   }
   const pl = z.valorizacion;
-  if (pl.propia) {
+  // VALORIZACIÓN HISTÓRICA (16-dic-2026, decisión de Fabrizio): con la regla, la línea no dice cuánto se valorizó la comuna.
+  if (pl.propia && !conRegla) {
     partes.push(pl.anualizada < 0 ? `la comuna perdió ${pct1(Math.abs(pl.anualizada))}% real al año` : `la comuna se valorizó ${pct1(pl.anualizada)}% real al año`);
   }
   if (!partes.length) return "Sin datos suficientes de la zona.";
@@ -315,7 +317,7 @@ export function ComparablesLtr({
   const fuente = [
     ar ? `arriendos publicados ${donde} · ${ar.n} ${ar.n === 1 ? "aviso" : "avisos"}` : null,
     m2 && m2.mediana != null && m2.n > 0 ? `venta: ${m2.n} deptos${universo} de ${comuna}${m2.estimada ? ` · ${REFERENCIA_ESTIMADA}` : ""}` : null,
-    `valorización: ${zona.valorizacion.fuente} ${zona.valorizacion.rango}`,
+    escenario != null ? null : `valorización: ${zona.valorizacion.fuente} ${zona.valorizacion.rango}`,
     zoneInsight ? "lugares: Google Places" : null,
   ].filter(Boolean) as string[];
   const fuenteTxt = fuente.join(" · ");
@@ -550,6 +552,9 @@ export function ZonaCeldasLtrR2({
   escenario?: string | null;
 }) {
   const usa = escenario ?? `tu proyección usa ${PROY_PCT}`;
+  // VALORIZACIÓN HISTÓRICA (16-dic-2026, decisión de Fabrizio): con la regla (`escenario` solo llega con ella) sale la tarjeta y su pie, y
+  // las dos que quedan van en dos columnas (`zona-cards-2`); en el teléfono, una debajo de la otra, como siempre.
+  const conRegla = escenario != null;
   // EL UF/m² VA SIN DECIMAL, y tu número y la mediana con la MISMA regla. Es la misma
   // decisión que ya tomó la referencia de los hallazgos («UF 92 · med 94»,
   // `referencia-hallazgo.ts`): un decimal sobre una mediana de N publicaciones es
@@ -568,7 +573,7 @@ export function ZonaCeldasLtrR2({
 
   return (
     <>
-      <div className="zona-cards">
+      <div className={conRegla ? "zona-cards zona-cards-2" : "zona-cards"}>
         {/* 1 · TU ARRIENDO — primero, por el contrato */}
         <div className="zc">
           <p className="zc-k">Tu arriendo</p>
@@ -603,7 +608,8 @@ export function ZonaCeldasLtrR2({
           <p className="zc-s">{glosaM2(m2)}</p>
         </div>
 
-        {/* 3 · VALORIZACIÓN — la única donde «más» es mejor */}
+        {/* 3 · VALORIZACIÓN — la única donde «más» es mejor. Sin la regla. */}
+        {!conRegla && (
         <div className="zc">
           <p className="zc-k">Valorización en 10 años</p>
           <p className="zc-v">{pl.valor10}%</p>
@@ -623,15 +629,18 @@ export function ZonaCeldasLtrR2({
             )}
           </p>
         </div>
+        )}
       </div>
 
-      {/* EL PIE COMÚN: el caveat del período vive acá, no dentro de la tarjeta. */}
+      {/* EL PIE COMÚN: el caveat del período vive acá, no dentro de la tarjeta. Sin la regla. */}
+      {!conRegla && (
       <p className="zona-caveat">
         {pl.propia ? `Valorización: ${pl.fuente} ${pl.rango}` : `Valorización: ${pl.fuente} ${pl.rango}`}
         {periodosDistintos ? ` · el promedio Gran Santiago es ${pl.rangoReferencia}, o sea otro período` : ""}
         {". Es historia de la zona, no una promesa: "}
         {usa} al año.
       </p>
+      )}
     </>
   );
 }

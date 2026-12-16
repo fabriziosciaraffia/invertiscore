@@ -188,11 +188,15 @@ export const INTERIOR_REGLA_COPY = {
     valor: (g: string) => `${g} al año`,
     apellido: "Lo esperable",
     ksub: (proy: number) => `escenario a 10 años ${proy} %`,
-    tituloSerie: (nombre: string, proy: number) => `Cuánto subió ${nombre}, contra el ${proy} % del escenario a 10 años`,
+    /** VALORIZACIÓN HISTÓRICA (16-dic-2026, decisión de Fabrizio): el gráfico se queda, rotulado como lo que es, sin titular que diga
+     *  cuánto se valorizó la comuna. */
+    tituloSerie: (desde: string, hasta: string) => `Precios publicados de deptos nuevos, ${desde} a ${hasta}`,
     entra: (comuna: string, g: string, proy: number) =>
       `Para decidir si conviene, Franco usa lo esperable en ${comuna}: ${g} al año. El ${proy} % es solo el escenario de «Tu resultado a 10 años»: proyecta sobre lo que vale el depto en el mercado, no sobre lo que pagaste.`,
-    significa: (nombre: string, hist: string, r0: string, r1: string, g: string) =>
-      `${nombre} subió ${hist} real al año entre ${r0} y ${r1}. Franco no decide con ese ritmo: decide con lo esperable, ${g} al año.`,
+    /** Se queda la idea, sin la cifra histórica como afirmación suelta. «Más conservador» solo cuando lo es: lo esperable bajo la historia
+     *  (en El Bosque la serie cae 0,7 % al año y lo esperable es 1 %). */
+    significa: (lugar: string, desde: string, hasta: string, comuna: string, g: string, masConservador: boolean) =>
+      `El gráfico es historia: los precios publicados de deptos nuevos en ${lugar} entre ${desde} y ${hasta}, no lo que va a pasar. Para decidir si conviene, Franco usa lo esperable en ${comuna}, ${g} al año${masConservador ? ", que es más conservador" : ""}.`,
   },
   /** El rótulo de lo que se calcula con 3 % al año: un escenario, no la decisión. */
   escenario: (proy: number) => `si sube ${proy} % al año`,
@@ -208,7 +212,8 @@ export interface InteriorRegla {
   tabla: { titulo: string; cols: readonly [string, string]; filas: Array<{ sube: string; esperable: string | null; depto: string; plata: string }>; nota: string } | null;
   precio: { valor: string; texto: string[] };
   /** Datos planos (viaja del servidor al cliente): el título de la serie y el cierre los arma el capítulo con INTERIOR_REGLA_COPY. */
-  plusvalia: { apellido: string; valor: string; ksub: string; entra: string; g: string };
+  /** `gNum`: lo esperable como número, para decir «más conservador» solo cuando queda bajo la historia (16-dic-2026). */
+  plusvalia: { apellido: string; valor: string; ksub: string; entra: string; g: string; gNum?: number | null };
   escenario: string;
   escenarioValor: string;
   zona: string;
@@ -243,7 +248,7 @@ export function interiorRegla(r: ReglaInforme, comuna: string): InteriorRegla {
     tabla,
     precio,
     plusvalia: {
-      apellido: C.plusvalia.apellido, valor: C.plusvalia.valor(g), ksub: C.plusvalia.ksub(PROY), entra: C.plusvalia.entra(comuna, g, PROY), g,
+      apellido: C.plusvalia.apellido, valor: C.plusvalia.valor(g), ksub: C.plusvalia.ksub(PROY), entra: C.plusvalia.entra(comuna, g, PROY), g, gNum: r.gEsperable,
     },
     escenario: C.escenario(PROY),
     escenarioValor: C.escenarioValor(PROY),

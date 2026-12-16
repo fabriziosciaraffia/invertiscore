@@ -165,13 +165,17 @@ export const SUPUESTO_COPY = {
   tasa: (t: string, pie: string, plazo: number) => `La tasa es ${t}, con ${pie} de pie a ${plazo} años.`,
   alzaArriendo: () => `El cálculo sube el arriendo ${pctCalc(ARRIENDO_REAL * 100)} al año por sobre la inflación; los gastos y el dividendo quedan fijos en UF.`,
   plusvalia: (comuna: string | null) => `Para los próximos años el informe supone que sube ${pctCalc(PLUSVALIA_PROYECCION_ANUAL * 100)} al año, igual para todas las comunas${comuna ? `; ${comuna}` : ""}.`,
+  /** Con la regla (16-dic-2026, decisión de Fabrizio): lo esperable en la comuna y que es una estimación conservadora. Ni la historia de la
+   *  comuna ni de dónde sale lo esperable. */
+  plusvaliaRegla: (comuna: string | null, g: string) => `Lo esperable${comuna ? ` en ${comuna}` : ""} es que suba ${g} al año sobre la UF, y con eso Franco decide si conviene. Es una estimación conservadora.`,
 } as const;
 /** La respuesta a un gasto o supuesto por su nombre. null = no está en los datos de esta pantalla (Mis deptos sin motor). */
-export function frSupuesto(d: Pick<DeptoAbierto, "supuestos" | "expl">, k: SupuestoNombrado): string | null {
+export function frSupuesto(d: Pick<DeptoAbierto, "supuestos" | "expl"> & Partial<Pick<DeptoAbierto, "regla">>, k: SupuestoNombrado): string | null {
   const s = d.supuestos;
   if (k === "seguros") return SUPUESTO_COPY.seguros;
   if (k === "alza_arriendo") return SUPUESTO_COPY.alzaArriendo();
   if (k === "plusvalia") {
+    if (d.regla?.esperable) return SUPUESTO_COPY.plusvaliaRegla(d.expl?.comuna ?? null, d.regla.esperable);
     const p = d.expl?.plusvalia;
     return SUPUESTO_COPY.plusvalia(p ? `en ${d.expl?.comuna ?? "la comuna"} viene subiendo ${pctCalc(p.comunaPct)} al año` : null);
   }

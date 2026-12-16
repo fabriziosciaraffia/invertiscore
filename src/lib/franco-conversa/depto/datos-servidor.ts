@@ -33,7 +33,7 @@ import { siguienteDelDepto } from "@/lib/invierte-v2/lo-que-sigue-servidor";
 import type { SiguienteFranco } from "./siguiente";
 import { sellarVerificado, type DeptoVerificado } from "./verificado";
 import type { Candidato } from "@/lib/asesoria/aporte";
-import { frasePorNivel, reglaDeResults, veredictoDeRegla } from "@/lib/regla-comprar/informe";
+import { frasePorNivel, pctG, reglaDeResults, veredictoDeRegla } from "@/lib/regla-comprar/informe";
 import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 import type { DeptoAbierto } from "./depto-abierto";
 const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n);
@@ -43,7 +43,7 @@ const fin = (n: unknown): n is number => typeof n === "number" && Number.isFinit
 async function reglaParaFranco(admin: SupabaseClient, userId: string, resultsGuardados: unknown): Promise<{ veredicto: Veredicto; regla: NonNullable<DeptoAbierto["regla"]> } | null> {
   const r = reglaDeResults({ regla: resultsGuardados });
   if (!r || !(await reglaEncendida(admin, userId).catch(() => false))) return null;
-  return { veredicto: veredictoDeRegla(r), regla: { frase: frasePorNivel(r), score: null, piePct: r.piePct, plazo: r.plazo } };
+  return { veredicto: veredictoDeRegla(r), regla: { frase: frasePorNivel(r), score: null, piePct: r.piePct, plazo: r.plazo, esperable: pctG(r.gEsperable) } };
 }
 /** El depto con la regla: el veredicto es el nivel, el puntaje sale de `score` y queda solo en `regla.score`. */
 const conRegla = <T extends DeptoAbierto>(d: T, rf: Awaited<ReturnType<typeof reglaParaFranco>>): T =>
@@ -131,7 +131,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     // Ofertar (parte 4): quien invierte con Franco, el rango de su oferta; si no, la frase del capítulo III de este informe.
     const delInforme = ofertaSegura(() => ofertaDelInforme(results, input, ufFrozen ?? o.ufValue));
     const oferta = args.firmado && avisoId ? await rangoDelDepto(admin, quien.id, avisoId) : delInforme;
-    return sellarVerificado({ ...conRegla(deptoDelInforme({ ...args, results, input }), reglaF), cerca, comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta, limiteInforme: limiteDe(delInforme) });
+    return sellarVerificado({ ...conRegla(deptoDelInforme({ ...args, results, input, conRegla: !!reglaF }), reglaF), cerca, comuna: fila.comuna ?? input.comuna ?? null, siguiente, oferta, limiteInforme: limiteDe(delInforme) });
   }
 
   // MIS DEPTOS: un depto suyo, elegido. Si no, solo la tarjeta del pin.
@@ -161,7 +161,7 @@ export async function datosDelDepto(admin: SupabaseClient, quien: QuienPregunta 
     if (o.alMotor) o.alMotor(motorDelInforme({ input: inf.input, results: inf.results, ufFrozen: inf.ufFrozen, medianaComuna: inf.medianaComuna, asOf: inf.asOf, args: argsI }));
     // Con la regla, el puntaje del informe (no el de Mis deptos, que solo lo dice con COMPRAR): Franco lo da si pregunta por su crédito.
     const conPuntaje = (d: DeptoAbierto) => (reglaI ? { ...d, score: fin(inf.results.score) ? Math.round(inf.results.score) : null } : d);
-    return sellarVerificado({ ...conRegla(conPuntaje(deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF })), reglaI), cerca, comuna: comunaMis, siguiente, oferta, limiteInforme: limiteDe(ofertaSegura(() => ofertaDelInforme(inf.results, inf.input, inf.ufFrozen ?? o.ufValue))) });
+    return sellarVerificado({ ...conRegla(conPuntaje(deptoDeMisDeptosConInforme({ avisoId, analisisId: inf.analisisId, results: inf.results, input: inf.input, veredicto: veredictoI, lugar: lugarI, conCalle: conCalleI, loQueVe: ficha.lectura?.corta ?? [], publicadoUF: cifrasPagina.publicadoUF, conRegla: !!reglaI })), reglaI), cerca, comuna: comunaMis, siguiente, oferta, limiteInforme: limiteDe(ofertaSegura(() => ofertaDelInforme(inf.results, inf.input, inf.ufFrozen ?? o.ufValue))) });
   }
   const motor = u?.analisis?.motor;
   let corrida: { results: FullAnalysisResult; input: AnalisisInput } | null = null;

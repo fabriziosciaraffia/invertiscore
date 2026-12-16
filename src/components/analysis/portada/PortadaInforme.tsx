@@ -1095,8 +1095,10 @@ export function DocTokens() {
       .doc-dictamen .zona-caveat{
         font-size:12px;line-height:1.5;color:var(--tx3);margin:13px 0 0}
       .doc-dictamen .zona-foot{margin-top:13px}
+      /* con la regla, sin la valorización: dos tarjetas a dos columnas (en el teléfono, la regla de abajo las apila) */
+      .doc-dictamen .zona-cards.zona-cards-2{grid-template-columns:repeat(2,1fr)}
       @media (max-width: 767px){
-        .doc-dictamen .zona-cards{grid-template-columns:1fr}
+        .doc-dictamen .zona-cards,.doc-dictamen .zona-cards.zona-cards-2{grid-template-columns:1fr}
         .doc-dictamen .zc-v{font-size:23px}
       }
 

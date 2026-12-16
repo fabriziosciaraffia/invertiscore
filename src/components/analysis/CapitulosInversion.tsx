@@ -527,6 +527,7 @@ export function CapitulosInversion({
         const unidad = v.serieUnidad ?? resolveSeriePlusvalia(comuna).unidad;
         const fmtUF = (n: number) => `UF ${n.toLocaleString("es-CL", { maximumFractionDigits: unidad === "uf_m2" ? 1 : 0 })}`;
         const nombreSerie = v.tieneData ? comuna : "Gran Santiago";
+        const a0 = serie[0] ? String(serie[0].anio) : r0, a1 = serie[serie.length - 1] ? String(serie[serie.length - 1].anio) : r1;
         const sobre = exit?.sobreprecioVenta ?? null;
         const valorVenta = exit?.valorVenta ?? 0;
         const entregaTxt = formatearEntrega(inputData.fechaEntrega);
@@ -547,16 +548,17 @@ export function CapitulosInversion({
           anchorId: anchorCapitulo("plusvalia"),
           cuerpo: (
             <div>
-              <VViz t={regla ? INTERIOR_REGLA_COPY.plusvalia.tituloSerie(nombreSerie, proyPctNum) : `Cuánto subió ${nombreSerie}, contra el ${proyPctNum}% del informe`}>
+              <VViz t={regla ? INTERIOR_REGLA_COPY.plusvalia.tituloSerie(a0, a1) : `Cuánto subió ${nombreSerie}, contra el ${proyPctNum}% del informe`}>
                 <SeriePlusvalia
                   puntos={serie}
                   refPct={proyPctNum}
                   rotuloSerie={`${nombreSerie} · ${unidad === "uf_m2" ? "UF/m² de deptos nuevos" : "UF por depto"}`}
                   rotuloRef={`${proyPctNum}% real al año desde ${serie[0]?.anio ?? r0}`}
                   fmtValor={fmtUF}
+                  sinAcumulado={!!regla}
                 />
                 <p className="viz-pie" style={{ marginTop: 8 }}>
-                  De {fmtUF(serie[0]?.valor ?? 0)} a {fmtUF(serie[serie.length - 1]?.valor ?? 0)} {unidad === "uf_m2" ? "el m²" : "el depto"} entre {serie[0]?.anio ?? r0} y {serie[serie.length - 1]?.anio ?? r1}, en UF, o sea ya descontada la inflación: <b>{pct1(anual)}% al año</b>.
+                  De {fmtUF(serie[0]?.valor ?? 0)} a {fmtUF(serie[serie.length - 1]?.valor ?? 0)} {unidad === "uf_m2" ? "el m²" : "el depto"} entre {serie[0]?.anio ?? r0} y {serie[serie.length - 1]?.anio ?? r1}, en UF, o sea ya descontada la inflación{regla ? "." : <>: <b>{pct1(anual)}% al año</b>.</>}
                   {glosaPeriodoPlusvalia(rango) ? ` ${glosaPeriodoPlusvalia(rango)}` : ""}
                 </p>
               </VViz>
@@ -592,7 +594,7 @@ export function CapitulosInversion({
                 </VViz>
               )}
               <VCierre titulo="Qué significa">
-                {regla ? <span data-regla="plusvalia-significa">{conPctPegado(INTERIOR_REGLA_COPY.plusvalia.significa(nombreSerie, `${pct1(anual)} %`, serie[0] ? String(serie[0].anio) : r0, serie[serie.length - 1] ? String(serie[serie.length - 1].anio) : r1, regla.plusvalia.g))}</span> : <Segs segs={segs} />}
+                {regla ? <span data-regla="plusvalia-significa">{conPctPegado(INTERIOR_REGLA_COPY.plusvalia.significa(nombreSerie, a0, a1, comuna, regla.plusvalia.g, regla.plusvalia.gNum != null && regla.plusvalia.gNum < anual))}</span> : <Segs segs={segs} />}
               </VCierre>
               <VFuente>{fuentePlusvaliaLinea(comuna, v.tieneData)}</VFuente>
             </div>
