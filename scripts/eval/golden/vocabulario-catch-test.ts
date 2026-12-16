@@ -25,6 +25,7 @@
 // 11 · LA LETRA: --font-body vale lo mismo que --font-ui (Inter), el pie diferido usa la reserva de Inter y los títulos de la app dejan
 //      la serifa (la única que queda es la marca).
 // 12 · LOS AJUSTES DEL 17-dic-2026: el rótulo de las cifras del mapa en dos líneas si no cabe, y «Ver este depto» del mapa a 44 px.
+// 13 · «Ver este depto» donde se gasta un crédito y «Ver el depto» donde ya está pagado (acta 17-dic-2026, al pasar la regla a CLAUDE.md).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -256,6 +257,27 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   // 12b · Los botones «Ver este depto» del mapa miden 44 px como mínimo (antes 42).
   const alto = Number((regla(exCss, ".ex-cta").match(/(?:^|;)\s*height:\s*(\d+)px/) ?? [])[1]);
   if (!(alto >= 44)) F(`12b · el botón del mapa (.ex-cta) mide ${alto || "?"} px: el mínimo es 44`);
+
+  // ── 13 · «VER ESTE DEPTO» / «VER EL DEPTO» (acta 17-dic-2026, al pasar la regla a CLAUDE.md): «Ver este depto» en el botón que gasta un
+  // crédito (abre el informe de un depto nuevo); «Ver el depto» donde ya está pagado (Mis deptos, los correos de Invierte, la vuelta
+  // desde Franco). Se lee la constante de cada superficie por su clave, en el archivo que la define.
+  const pareja: Array<[string, string, string]> = [
+    ["src/app/dashboard/casa-copy.ts", "analizar", "Ver este depto"],
+    ["src/lib/explorar/explorar.ts", "analizar", "Ver este depto"],
+    ["src/lib/explorar/portal.ts", "analizar", "Ver este depto"],
+    ["src/lib/explorar/abierto.ts", "verDepto", "Ver este depto"],
+    ["src/lib/explorar/comparar-mapa.ts", "ver", "Ver este depto"],
+    ["src/lib/email/correo-semanal.ts", "verDepto", "Ver este depto"],
+    ["src/lib/mis-deptos/comparar-mis.ts", "verDepto", "Ver el depto"],
+    ["src/lib/franco-conversa/depto/bienvenida.ts", "depto", "Ver el depto"],
+  ];
+  for (const [f, clave, debe] of pareja) {
+    const tiene = (sinComentarios(leer(f)).match(new RegExp(`\\b${clave}: "([^"]*)"`)) ?? [])[1];
+    if (tiene !== debe) F(`13 · ${f} › ${clave} dice «${tiene ?? "?"}» (debía «${debe}»)`);
+  }
+  const botonesB4 = Array.from(sinComentarios(leer("src/lib/invierte-v2/b4-correo.ts")).matchAll(/boton: "(Ver [^"]*depto[^"]*)"/g)).map((m) => m[1]);
+  if (!botonesB4.length || botonesB4.some((t) => t !== "Ver el depto")) F(`13 · los correos de Invierte (b4-correo.ts) dicen «${botonesB4.join(" / ") || "?"}»: lo pagado es «Ver el depto»`);
+
 }
 
 export async function runVocabularioTier(): Promise<{ hard: number }> {
