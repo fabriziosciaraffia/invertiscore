@@ -226,7 +226,7 @@ export function PortadaInforme({
                 <p className="doc-regla-capa-t">{regla.capa.titulo}</p>
                 {/* Con No conviene, la caja del Franco Score no va: queda solo la ganancia de tu plata (capa.score null). */}
                 <div className="doc-regla-cajas" data-cajas={regla.capa.score ? 2 : 1}>
-                  <div className="doc-regla-caja"><span className="doc-regla-caja-k">Ganancia de tu plata (TIR)</span><span className="doc-regla-caja-v">{regla.capa.tir ?? "—"}</span></div>
+                  <div className="doc-regla-caja"><span className="doc-regla-caja-k">Ganancia de tu plata (TIR)</span><span className="doc-regla-caja-v">{regla.capa.tir ?? "—"}</span>{regla.capa.tirNota && <span className="doc-regla-caja-n" data-regla="tir-nota">{regla.capa.tirNota}</span>}</div>
                   {regla.capa.score && <div className="doc-regla-caja" data-regla="score"><span className="doc-regla-caja-k">Franco Score</span><span className="doc-regla-caja-v">{regla.capa.score}</span></div>}
                 </div>
               </div>
@@ -607,6 +607,18 @@ export function DocTokens() {
         ninguna cifra: las dos props son opcionales y no las pasa. */
         outline:1.5px solid var(--line2);outline-offset:-1.5px}
       .doc-dictamen .nums-sup{font-size:12.5px;line-height:1.5;color:var(--tx3);margin:0 0 16px}
+      /* LA TABLA «SI EL DEPTO SUBE DE VALOR» (regla de Comprar, tanda 7, segunda parte; lámina 19b): una tarjeta como las cifras, en Inter,
+         con la fila de lo esperable sobre un fondo apenas marcado (la misma cifra de la caja de la portada). Sin rojo. */
+      .doc-dictamen .ganancias{margin-top:11px;background:var(--card);border-radius:var(--rad-s);padding:17px;font-family:var(--font-ui),Inter,system-ui,sans-serif}
+      .doc-dictamen .ganancias-t{font-size:15px;font-weight:600;color:var(--tx);margin:0 0 10px}
+      .doc-dictamen .ganancias table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+      .doc-dictamen .ganancias th,.doc-dictamen .ganancias td{padding:10px 8px;text-align:right;font-size:15px;color:var(--tx);border-top:1px solid var(--line2)}
+      .doc-dictamen .ganancias thead th{border-top:0;padding-top:0;font-size:13px;font-weight:500;color:var(--tx3)}
+      .doc-dictamen .ganancias tbody th{text-align:left;font-weight:500}
+      .doc-dictamen .ganancias tbody th small{display:block;font-size:12.5px;font-weight:400;color:var(--tx3);margin-top:2px}
+      .doc-dictamen .ganancias td{font-weight:600;white-space:nowrap}
+      .doc-dictamen .ganancias tr[data-esperable] th,.doc-dictamen .ganancias tr[data-esperable] td{background:var(--sunk)}
+      .doc-dictamen .ganancias-n{font-size:12.5px;line-height:1.5;color:var(--tx3);margin:10px 0 0}
       @media (max-width: 767px){
         .doc-dictamen .nums{grid-template-columns:1fr}
         .doc-dictamen .num-cell .v{font-size:25px}
@@ -775,6 +787,7 @@ export function DocTokens() {
         background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
       .doc-dictamen .doc-regla-caja-k{font-size:12px;line-height:1.3;color:rgba(255,255,255,.7)}
       /* «74 de 100» en una línea, también a 360 px. */
+      .doc-dictamen .doc-regla-caja-n{font-size:12px;line-height:1.3;color:rgba(255,255,255,.7)}
       .doc-dictamen .doc-regla-caja-v{font-size:22px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums;white-space:nowrap}
       @media (max-width: 400px){ .doc-dictamen .doc-regla-caja{padding:12px}.doc-dictamen .doc-regla-caja-v{font-size:20px} }
       .doc-dictamen .doc-hero .doc-keyfig-cap{color:rgba(255,255,255,.7)}

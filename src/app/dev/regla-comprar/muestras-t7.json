@@ -34,7 +34,27 @@
     "tasa": 4.14,
     "uf": 41542,
     "at": "2026-12-14T10:10:31.370Z"
-   }
+   },
+   "tabla": [
+    {
+     "g": 1,
+     "depto": 3.39,
+     "plata": 1.82,
+     "esperable": true
+    },
+    {
+     "g": 3,
+     "depto": 5.39,
+     "plata": 7.73,
+     "esperable": false
+    },
+    {
+     "g": 5,
+     "depto": 7.39,
+     "plata": 12.49,
+     "esperable": false
+    }
+   ]
   },
   "flujo2030": -216000
  },
@@ -73,7 +93,27 @@
     "tasa": 4.14,
     "uf": 41542,
     "at": "2026-12-14T10:10:31.370Z"
-   }
+   },
+   "tabla": [
+    {
+     "g": 1,
+     "depto": 4.01,
+     "plata": 3.82,
+     "esperable": true
+    },
+    {
+     "g": 3,
+     "depto": 6.02,
+     "plata": 9.43,
+     "esperable": false
+    },
+    {
+     "g": 5,
+     "depto": 8.03,
+     "plata": 14.03,
+     "esperable": false
+    }
+   ]
   },
   "flujo2030": -167732
  },
@@ -112,7 +152,27 @@
     "tasa": 4.14,
     "uf": 41542,
     "at": "2026-12-14T10:10:31.370Z"
-   }
+   },
+   "tabla": [
+    {
+     "g": 1,
+     "depto": 2.73,
+     "plata": -0.47,
+     "esperable": true
+    },
+    {
+     "g": 3,
+     "depto": 4.73,
+     "plata": 5.92,
+     "esperable": false
+    },
+    {
+     "g": 5,
+     "depto": 6.73,
+     "plata": 10.93,
+     "esperable": false
+    }
+   ]
   },
   "flujo2030": -324959
  },
@@ -151,7 +211,27 @@
     "tasa": 4.14,
     "uf": 41542,
     "at": "2026-12-14T10:10:31.370Z"
-   }
+   },
+   "tabla": [
+    {
+     "g": 1,
+     "depto": 5.2,
+     "plata": 7.37,
+     "esperable": true
+    },
+    {
+     "g": 3,
+     "depto": 7.22,
+     "plata": 12.43,
+     "esperable": false
+    },
+    {
+     "g": 5,
+     "depto": 9.24,
+     "plata": 16.71,
+     "esperable": false
+    }
+   ]
   },
   "flujo2030": -68679
  },
@@ -190,7 +270,27 @@
     "tasa": 4.14,
     "uf": 41542,
     "at": "2026-12-14T10:10:31.370Z"
-   }
+   },
+   "tabla": [
+    {
+     "g": 1,
+     "depto": 4.82,
+     "plata": 6.32,
+     "esperable": true
+    },
+    {
+     "g": 3,
+     "depto": 6.82,
+     "plata": 11.57,
+     "esperable": false
+    },
+    {
+     "g": 5,
+     "depto": 8.83,
+     "plata": 15.96,
+     "esperable": false
+    }
+   ]
   },
   "flujo2030": -40808
  },
@@ -229,7 +329,33 @@
     "tasa": 4.14,
     "uf": 41542,
     "at": "2026-12-14T10:10:31.370Z"
-   }
+   },
+   "tabla": [
+    {
+     "g": 0.39,
+     "depto": 5.48,
+     "plata": 8.39,
+     "esperable": true
+    },
+    {
+     "g": 1,
+     "depto": 6.09,
+     "plata": 10.04,
+     "esperable": false
+    },
+    {
+     "g": 3,
+     "depto": 8.09,
+     "plata": 14.8,
+     "esperable": false
+    },
+    {
+     "g": 5,
+     "depto": 10.1,
+     "plata": 18.9,
+     "esperable": false
+    }
+   ]
   },
   "flujo2030": 48587
  }

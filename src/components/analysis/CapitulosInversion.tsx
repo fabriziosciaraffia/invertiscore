@@ -19,6 +19,7 @@ import { metricaValorONull } from "@/lib/types";
 import { calcFlujoDesglose, calcMesVacio, costoOportunidad } from "@/lib/analysis";
 import { avisaCuotaRefi, fraseAvisoCuotaRefi } from "@/lib/refinanciamiento";
 import { PLUSVALIA_PROYECCION_ANUAL } from "@/lib/plusvalia-proyeccion";
+import { INTERIOR_REGLA_COPY, conPctPegado, type InteriorRegla } from "@/lib/regla-comprar/informe";
 import { fuentePlusvaliaLinea, glosaPeriodoPlusvalia, procedenciaPlusvalia } from "@/lib/plusvalia-procedencia";
 import { resolveSeriePlusvalia } from "@/lib/plusvalia-hallazgo";
 import { respaldoArriendo, resolverArriendoReferencia, resolverProcedenciaArriendo, fmtRadioArriendo } from "@/lib/arriendo-referencia";
@@ -115,7 +116,12 @@ export function CapitulosInversion({
   accessLevel,
   abrir,
   alternativaComunas = null,
+  regla = null,
 }: {
+  /** EL INTERIOR CON LA REGLA DE COMPRAR (tanda 7, segunda parte): «A qué precio cerrar» dice el precio de la regla, la plusvalía dice con
+   *  qué decide Franco, el resultado a 10 años va rotulado como escenario y salen los veredictos del motor (el del precio objetivo del
+   *  capítulo I y su «cuánto aguanta antes de que cambie el veredicto»). */
+  regla?: InteriorRegla | null;
   results: FullAnalysisResult;
   inputData: AnalisisInput;
   currency: "CLP" | "UF";
@@ -205,7 +211,7 @@ export function CapitulosInversion({
         const respaldo = respaldoArriendo(inputData, arriendo);
         const radio = zona ? fmtRadioArriendo(zona.radioMetros) : "";
         const declaras = !zona || resolverProcedenciaArriendo(arriendo, zona) !== "estimacion_franco";
-        const pp = dist && !dist.valor.esEstructural && dist.valor.palancaMasBarata?.palanca === "precio" ? dist.valor.palancaMasBarata : null;
+        const pp = !regla && dist && !dist.valor.esEstructural && dist.valor.palancaMasBarata?.palanca === "precio" ? dist.valor.palancaMasBarata : null;
         const precioObj = pp ? `: depende del precio —a UF ${Math.round(pp.objetivo).toLocaleString("es-CL")}, ${pct1(Math.abs(pp.deltaPct))}% menos, el caso ya es ${dist!.valor.veredictoObjetivo}— y eso es el capítulo III` : "; la palanca está en el precio (capítulo III)";
         // 1b · el cruce con el sector, dicho con el dato (redacción aprobada el 21-sep).
         let cruce: ReactNode;
@@ -265,7 +271,7 @@ export function CapitulosInversion({
                 </div>
                 <p className="v-cruce">{cruce}</p>
               </VViz>
-              {sens && arriendo > 0 && (
+              {sens && arriendo > 0 && !regla && (
                 <VViz t="Cuánto aguanta ese arriendo antes de que cambie el veredicto">
                   <SensibilidadDial hallazgo={sens} results={results} currency={currency} valorUF={valorUF} marcaK={declaras ? "Declaraste" : "Usamos"} />
                   {banda && <p className="v-banda"><b>{banda}</b>.</p>}
@@ -474,7 +480,21 @@ export function CapitulosInversion({
     edad: edadDelInforme(inputData),
     valorUF,
   });
-  const filaIII: FilaHallazgo = {
+  const filaIII: FilaHallazgo = regla ? {
+    id: "pagas",
+    numero: "III",
+    pregunta: "A qué precio cerrar",
+    // Con la regla: el precio de la regla (Comprar: el publicado; Ajustar: desde UF X; No conviene: sin precio objetivo), sin la
+    // combinación de pie, sin el veredicto del motor y sin el umbral de la TIR de «Hasta dónde».
+    valor: regla.precio.valor,
+    valorRojo: false,
+    anchorId: anchorCapitulo("pagas"),
+    cuerpo: (
+      <div data-regla="precio-cerrar">
+        {regla.precio.texto.map((t) => <VProsa key={t}>{conPctPegado(t)}</VProsa>)}
+      </div>
+    ),
+  } : {
     id: "pagas",
     numero: "III",
     pregunta: "A qué precio cerrar",
@@ -518,11 +538,11 @@ export function CapitulosInversion({
           id: "plusvalia",
           numero: "IV",
           pregunta: "Plusvalía",
-          valor: conApellido("Plusvalía", `${pct1(anual)}% anual`),
-          valorRojo: plus.direccion === "adverso",
+          valor: regla ? conApellido(regla.plusvalia.apellido, regla.plusvalia.valor) : conApellido("Plusvalía", `${pct1(anual)}% anual`),
+          valorRojo: !regla && plus.direccion === "adverso",
           ksub: [
             v.tieneData ? `${comuna} ${rango.replace("-", "–")}` : `sin serie propia · promedio Gran Santiago`,
-            `proyección ${proyPctNum}%`,
+            regla ? regla.plusvalia.ksub : `proyección ${proyPctNum}%`,
             preEntrega ? `compra en verde +${pct1(preEntrega.gananciaPct)}% a la entrega` : "",
           ]
             .filter(Boolean)
@@ -530,7 +550,7 @@ export function CapitulosInversion({
           anchorId: anchorCapitulo("plusvalia"),
           cuerpo: (
             <div>
-              <VViz t={`Cuánto subió ${nombreSerie}, contra el ${proyPctNum}% del informe`}>
+              <VViz t={regla ? INTERIOR_REGLA_COPY.plusvalia.tituloSerie(nombreSerie, proyPctNum) : `Cuánto subió ${nombreSerie}, contra el ${proyPctNum}% del informe`}>
                 <SeriePlusvalia
                   puntos={serie}
                   refPct={proyPctNum}
@@ -547,7 +567,7 @@ export function CapitulosInversion({
                   tercera frase solo existe con sobreprecio, y nombra el monto que el V descuenta. */}
               <VViz>
                 <p className="viz-pie" style={{ marginTop: 0 }}>
-                  <b>Lo que entra al informe.</b> Lo que subió {nombreSerie} pesa en tu veredicto. Para proyectar a diez años, Franco usa {proyPctNum}% al año para todas las comunas, sobre lo que vale el depto en el mercado, no sobre lo que pagaste.
+                  <b>Lo que entra al informe.</b> {regla ? conPctPegado(regla.plusvalia.entra) : <>Lo que subió {nombreSerie} pesa en tu veredicto. Para proyectar a diez años, Franco usa {proyPctNum}% al año para todas las comunas, sobre lo que vale el depto en el mercado, no sobre lo que pagaste.</>}
                   {sobre ? ` Pagaste ${sobre.desviacionPct}% sobre la mediana de la comuna: esos ${compact(sobre.clp)} los descuenta «Tu resultado» antes de proyectar.` : ""}
                 </p>
               </VViz>
@@ -575,7 +595,7 @@ export function CapitulosInversion({
                 </VViz>
               )}
               <VCierre titulo="Qué significa">
-                <Segs segs={segs} />
+                {regla ? <span data-regla="plusvalia-significa">{conPctPegado(INTERIOR_REGLA_COPY.plusvalia.significa(nombreSerie, `${pct1(anual)} %`, serie[0] ? String(serie[0].anio) : r0, serie[serie.length - 1] ? String(serie[serie.length - 1].anio) : r1, regla.plusvalia.g))}</span> : <Segs segs={segs} />}
               </VCierre>
               <VFuente>{fuentePlusvaliaLinea(comuna, v.tieneData)}</VFuente>
             </div>
@@ -644,14 +664,16 @@ export function CapitulosInversion({
             id: "resultado",
             numero: "V",
             pregunta: `Tu resultado a ${anios} años`,
-            valor: conApellido("Resultado", compact(patrimonio)),
+            // Con la regla, un escenario rotulado en la misma fila: «Si sube 3 % al año $139,2 MM».
+            valor: conApellido(regla ? regla.escenarioValor : "Resultado", compact(patrimonio)),
             valorRojo: mult < 1,
-            ksub: [`tu parte al vender el año ${anios}`, v.sinCapitalPropio ? "" : `×${mult2(mult)} sobre lo puesto`, tir != null ? `TIR ${pct1(tir)}%` : ""].filter(Boolean).join(" · "),
+            // Con la regla, un escenario rotulado («si sube 3 % al año») y sin la TIR del motor: la ganancia de tu plata la dice la tabla.
+            ksub: [`tu parte al vender el año ${anios}`, v.sinCapitalPropio ? "" : `×${mult2(mult)} sobre lo puesto`, tir != null && !regla ? `TIR ${pct1(tir)}%` : ""].filter(Boolean).join(" · "),
             ksubAbierto: (
               <>
                 tu parte al vender el año {anios}
                 {!v.sinCapitalPropio && <> · ×{mult2(mult)} sobre lo puesto<GlosaIndicador glosa="multiplicador" aca={`×${mult2(mult)}`} /></>}
-                {tir != null && <> · TIR {pct1(tir)}%<GlosaIndicador glosa="tir" aca={`${pct1(tir)}%`} /></>}
+                {tir != null && !regla && <> · TIR {pct1(tir)}%<GlosaIndicador glosa="tir" aca={`${pct1(tir)}%`} /></>}
               </>
             ),
             anchorId: anchorCapitulo("resultado"),

@@ -377,6 +377,7 @@ export function SubjectCardGrid({
                 currency={currency}
                 valorUF={valorUF}
                 onCalculo={() => setCalculoAbierto(true)}
+                regla={portadaRegla?.interior ?? null}
               />
               <ModalCalculo
                 abierto={calculoAbierto}
@@ -386,6 +387,8 @@ export function SubjectCardGrid({
                 inputData={inputData}
                 valorUF={valorUF}
                 currency={currency}
+                sinTir={!!portadaRegla?.interior.tabla}
+                escenario={portadaRegla?.interior.tabla ? portadaRegla.interior.escenario : null}
                 onVerResultado={() => {
                   setCalculoAbierto(false);
                   abrirCapitulo("resultado");
@@ -412,6 +415,7 @@ export function SubjectCardGrid({
               accessLevel={accessLevel}
               abrir={capituloAbrir}
               alternativaComunas={alternativaComunas}
+              regla={portadaRegla?.interior ?? null}
             />
           )}
           </SeccionInforme>
@@ -436,6 +440,7 @@ export function SubjectCardGrid({
                 direccion={direccionPortada || undefined}
                 zoneCenter={zoneCenter}
                 onAbiertoChange={(a) => setActiveDrawer(a ? "zona" : null)}
+                escenario={portadaRegla?.interior.zona ?? null}
                 zonaR2={buildZonaLtrR2({
                   base: zonaLtr,
                   inputData,

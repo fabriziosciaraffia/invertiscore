@@ -6,6 +6,33 @@ import { SeisCifras, type CifraInforme } from "./shared/SeisCifras";
 import { fmtMoney, menos } from "./utils";
 import { TIR_LIMITE_PCT } from "@/lib/tir-limite";
 import { capRateNetoLtrPct } from "@/lib/cap-rate-hallazgo";
+import { conPctPegado, type InteriorRegla } from "@/lib/regla-comprar/informe";
+
+/** LA TABLA «SI EL DEPTO SUBE DE VALOR» (tanda 7, segunda parte; lámina 19b): con la regla reemplaza a la TIR suelta a 10 años y a su
+ *  «bajo 6 %». Filas 1, 3 y 5 % (y lo esperable si no es ninguna), columnas Del depto y De tu plata; la fila de lo esperable lleva el
+ *  mismo número que la caja de la portada. */
+function TablaGanancias({ t }: { t: NonNullable<InteriorRegla["tabla"]> }) {
+  return (
+    <div className="ganancias" data-regla="tabla-ganancias">
+      <p className="ganancias-t">{t.titulo}</p>
+      <table>
+        <thead>
+          <tr><th scope="col"><span className="sr-only">Cuánto sube</span></th><th scope="col">{t.cols[0]}</th><th scope="col">{t.cols[1]}</th></tr>
+        </thead>
+        <tbody>
+          {t.filas.map((f) => (
+            <tr key={f.sube} data-esperable={f.esperable ? "1" : undefined}>
+              <th scope="row">{conPctPegado(f.sube)}{f.esperable && <small>{f.esperable}</small>}</th>
+              <td>{conPctPegado(f.depto)}</td>
+              <td>{conPctPegado(f.plata)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="ganancias-n">{t.nota}</p>
+    </div>
+  );
+}
 
 /**
  * LOS NÚMEROS — contrato CONGELADO 02-sep-2026 (T2).
@@ -33,7 +60,10 @@ export function LosNumeros({
   currency,
   valorUF,
   onCalculo,
+  regla = null,
 }: {
+  /** El interior del informe con la regla de Comprar: con su tabla, la TIR suelta sale y entra «Si el depto sube de valor». */
+  regla?: InteriorRegla | null;
   metrics: AnalysisMetrics;
   results: FullAnalysisResult;
   /** Referencia BRUTA de mercado del cap rate (del hallazgo o de `getCapRefComuna`). Va bajo el
@@ -169,5 +199,7 @@ export function LosNumeros({
     },
   ];
 
-  return <SeisCifras cifras={cifras} onCalculo={onCalculo} />;
+  // Con la regla (y su tabla guardada), la TIR suelta a 10 años y su «bajo 6 %» no se dibujan: la tabla dice la ganancia con cada supuesto.
+  const conTabla = regla?.tabla ?? null;
+  return <SeisCifras cifras={conTabla ? cifras.filter((c) => c.glosa !== "tir") : cifras} onCalculo={onCalculo} despues={conTabla ? <TablaGanancias t={conTabla} /> : undefined} />;
 }

@@ -39,6 +39,9 @@ export interface ReglaInforme {
   testigo: string | null;
   /** La TIR de tu plata si sube lo esperable, con el pie y el plazo del informe. */
   tirPlata: number | null;
+  /** La tabla «Si el depto sube de valor» (lámina 19b): g 1, 3 y 5 % más lo esperable si no es ninguno de los tres. Un informe creado
+   *  antes de la segunda parte de la tanda 7 no la trae, y se abre como se creó. */
+  tabla?: FilaGanancia[];
   piePct: number;
   plazo: number;
   /** Qué cambió la persona contra la noche (precio, arriendo o los dos); null si nada. */
@@ -47,6 +50,11 @@ export interface ReglaInforme {
   fuente: "noche" | "vivo";
   insumos: { tasa: number; uf: number; at: string };
 }
+
+/** Una fila de la tabla «Si el depto sube de valor»: cuánto sube al año (en %), la TIR del depto (sin crédito) y la de tu plata. */
+export interface FilaGanancia { g: number; depto: number | null; plata: number | null; esperable: boolean }
+/** Las filas fijas de la tabla (lámina 19b). */
+export const G_TABLA = [1, 3, 5] as const;
 
 const esNivel = (x: unknown): x is NivelRegla => x === "Comprar" || x === "Ajustar" || x === "No conviene";
 const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
@@ -112,7 +120,7 @@ export const INFORME_REGLA_COPY = {
     cortaAjustar: "Al precio publicado, la ganancia queda corta si el depto sube poco.",
     cortaNo: (g: string) => `Al precio publicado, la ganancia queda corta si el depto sube ${g} al año.`,
     /** La primera fila de un No conviene: la ganancia del depto si sube lo esperable (la cifra de arriba ya dice cuánto tendría que subir). */
-    ganaEsperable: "Si sube lo esperable, el depto gana al año (sin crédito):",
+    ganaEsperable: "Si sube lo esperable, el depto gana al año (sin crédito)",
     porPocoPublicado: `Al precio publicado ${MARGEN_COPY.porPoco}`,
     pasaAComprar: (uf: number) => `A UF ${miles(uf)} pasa a Comprar.`,
     conHolgura: (uf: number) => `A UF ${miles(uf)} conviene con holgura.`,
@@ -128,6 +136,8 @@ export const INFORME_REGLA_COPY = {
   capa: {
     titulo: (pie: number, plazo: number) => `Con tu crédito: pie ${pie} % a ${plazo} años`,
     tir: "Ganancia de tu plata (TIR)",
+    /** La línea chica de la caja: con qué supuesto está calculada (el mismo número que la fila de lo esperable de la tabla). */
+    tirNota: "si sube lo esperable",
     score: "Franco Score",
     scoreValor: (s: number) => `${s} de 100`,
   },
@@ -140,6 +150,106 @@ export const INFORME_REGLA_COPY = {
     noConviene: (q: string) => `${q}, no conviene.`,
   },
 } as const;
+
+// ── EL INTERIOR DEL INFORME CON LA REGLA (tanda 7, segunda parte, 15-dic-2026) ────────────────────────────────────────────────────────────
+// Con la regla, nada dentro del informe contradice a la portada: la TIR suelta a 10 años y su «bajo 6 %» dejan paso a la tabla de la lámina
+// 19b; «A qué precio cerrar» dice el precio de la regla; la plusvalía dice con qué decide Franco; y lo que se calcula con 3 % al año queda
+// rotulado como escenario. Lo fija el tier REGLA-COMPRAR §20.
+export const INTERIOR_REGLA_COPY = {
+  tabla: {
+    titulo: "Si el depto sube de valor",
+    cols: ["Del depto", "De tu plata"] as const,
+    sube: (g: string) => `Sube ${g} al año`,
+    esperable: (comuna: string) => `lo esperable en ${comuna}`,
+    nota: (pie: number, plazo: number) => `Del depto: sin crédito. De tu plata: con pie ${pie} % a ${plazo} años.`,
+  },
+  precio: {
+    valorComprar: "Conviene al precio publicado",
+    valorAjustar: (uf: number) => `Conviene desde UF ${miles(uf)}`,
+    valorNo: "Sin precio objetivo",
+    comprar: (uf: number, g: string) => [`Conviene a UF ${miles(uf)}, el precio publicado: deja ganancia aunque el depto suba solo ${g} al año.`, "No necesita rebaja para convenir."],
+    ajustar: (obj: number, pct: number, precio: number, comuna: string, g: string, tir: string | null) => [
+      `Conviene desde UF ${miles(obj)}, ${pct} % menos que el precio publicado (UF ${miles(precio)}).`,
+      ...(tir ? [`A ese precio, si sube lo esperable en ${comuna} (${g} al año), el depto gana ${tir} al año sin crédito.`] : []),
+    ],
+    porPoco: (obj: number, pct: number, precio: number) => [
+      `Al precio publicado (UF ${miles(precio)}) conviene por poco: si el arriendo sale algo más bajo, deja de convenir.`,
+      `Con holgura, conviene desde UF ${miles(obj)}, ${pct} % menos.`,
+    ],
+    ni15: (sube: string | null, comuna: string, g: string) => [
+      "Ni con 15 % menos llega a convenir: no hay un precio objetivo.",
+      ...(sube ? [`Para convenir tendría que subir ${sube} al año; lo esperable en ${comuna} es ${g}.`] : []),
+    ],
+    noConviene: (sube: string | null, comuna: string, g: string) =>
+      sube ? [`No hay un precio objetivo: para convenir tendría que subir ${sube} al año, y lo esperable en ${comuna} es ${g}.`]
+        : ["No hay un precio objetivo: ni subiendo mucho de valor llega a convenir."],
+  },
+  plusvalia: {
+    valor: (g: string) => `${g} al año`,
+    apellido: "Lo esperable",
+    ksub: (proy: number) => `escenario a 10 años ${proy} %`,
+    tituloSerie: (nombre: string, proy: number) => `Cuánto subió ${nombre}, contra el ${proy} % del escenario a 10 años`,
+    entra: (comuna: string, g: string, proy: number) =>
+      `Para decidir si conviene, Franco usa lo esperable en ${comuna}: ${g} al año. El ${proy} % es solo el escenario de «Tu resultado a 10 años»: proyecta sobre lo que vale el depto en el mercado, no sobre lo que pagaste.`,
+    significa: (nombre: string, hist: string, r0: string, r1: string, g: string) =>
+      `${nombre} subió ${hist} real al año entre ${r0} y ${r1}. Franco no decide con ese ritmo: decide con lo esperable, ${g} al año.`,
+  },
+  /** El rótulo de lo que se calcula con 3 % al año: un escenario, no la decisión. */
+  escenario: (proy: number) => `si sube ${proy} % al año`,
+  /** El mismo rótulo como apellido de la cifra de «Tu resultado a 10 años». */
+  escenarioValor: (proy: number) => `Si sube ${proy} % al año`,
+  zona: (proy: number) => `el escenario a 10 años usa ${proy} %`,
+} as const;
+
+/** Lo que dibuja el interior del informe con la regla. */
+export interface InteriorRegla {
+  nivel: NivelRegla;
+  /** null en un informe creado antes de la segunda parte de la tanda 7 (sin tabla guardada): la TIR del motor queda como estaba. */
+  tabla: { titulo: string; cols: readonly [string, string]; filas: Array<{ sube: string; esperable: string | null; depto: string; plata: string }>; nota: string } | null;
+  precio: { valor: string; texto: string[] };
+  /** Datos planos (viaja del servidor al cliente): el título de la serie y el cierre los arma el capítulo con INTERIOR_REGLA_COPY. */
+  plusvalia: { apellido: string; valor: string; ksub: string; entra: string; g: string };
+  escenario: string;
+  escenarioValor: string;
+  zona: string;
+}
+
+const PROY = 3;
+const pctTabla = (t: number | null) => (t == null ? "—" : pct1(t).replace(/^-/, "−"));
+
+/** EL INTERIOR DEL INFORME CON LA REGLA. */
+export function interiorRegla(r: ReglaInforme, comuna: string): InteriorRegla {
+  const C = INTERIOR_REGLA_COPY;
+  const n = nivelVisible(r);
+  const g = pctG(r.gEsperable);
+  const sube = r.gEmpate != null ? pctG(r.gEmpate) : null;
+  let precio: InteriorRegla["precio"];
+  if (n === "Comprar") precio = { valor: C.precio.valorComprar, texto: C.precio.comprar(r.precioUF, g) };
+  else if (n === "Ajustar") {
+    const obj = r.objetivoUF!;
+    const pct = Math.max(1, Math.round((1 - obj / r.precioUF) * 100));
+    precio = { valor: C.precio.valorAjustar(obj), texto: porPoco(r) ? C.precio.porPoco(obj, pct, r.precioUF) : C.precio.ajustar(obj, pct, r.precioUF, comuna, g, tir(r.tirObjetivo)) };
+  } else precio = { valor: C.precio.valorNo, texto: r.rebajaSobre15 === true ? C.precio.ni15(sube, comuna, g) : C.precio.noConviene(sube, comuna, g) };
+  const tabla = Array.isArray(r.tabla) && r.tabla.length > 0
+    ? {
+        titulo: C.tabla.titulo,
+        cols: C.tabla.cols,
+        filas: r.tabla.map((f) => ({ sube: C.tabla.sube(pctG(f.g)), esperable: f.esperable ? C.tabla.esperable(comuna) : null, depto: pctTabla(f.depto), plata: pctTabla(f.plata) })),
+        nota: C.tabla.nota(r.piePct, r.plazo),
+      }
+    : null;
+  return {
+    nivel: n,
+    tabla,
+    precio,
+    plusvalia: {
+      apellido: C.plusvalia.apellido, valor: C.plusvalia.valor(g), ksub: C.plusvalia.ksub(PROY), entra: C.plusvalia.entra(comuna, g, PROY), g,
+    },
+    escenario: C.escenario(PROY),
+    escenarioValor: C.escenarioValor(PROY),
+    zona: C.zona(PROY),
+  };
+}
 
 /** Lo que dice el nivel, en la forma del aviso del cobro y de la línea del cambio: «conviene», «conviene desde UF X», «conviene por
  *  poco», «no conviene». */
@@ -168,8 +278,10 @@ export interface PortadaRegla {
   cifraNota: string | null;
   subtitulo: string;
   filas: FilaPesa[];
-  capa: { titulo: string; tir: string | null; score: string | null };
+  capa: { titulo: string; tir: string | null; tirNota: string | null; score: string | null };
   cambio: string | null;
+  /** El interior del informe con la regla (tanda 7, segunda parte). */
+  interior: InteriorRegla;
 }
 
 /** La fila del arriendo: cubre o no la cuota, con lo que se pone o sobra al mes a miles. */
@@ -197,7 +309,25 @@ function cifraMes(flujo: number | null): string {
   return r === 0 ? INFORME_REGLA_COPY.cifraNoPones : INFORME_REGLA_COPY.cifraSobran(milesMes(r));
 }
 
-const tir = (t: number | null) => (t == null ? null : pct1(t));
+// El mismo glifo que la tabla «Si el depto sube de valor» (tanda 7, segunda parte): la caja y su fila dicen el mismo número, también negativo.
+const tir = (t: number | null) => (t == null ? null : pct1(t).replace(/^-/, "−"));
+
+/** El titular de la portada (el mismo para la imagen para compartir y la descripción de la vista previa). */
+export function titularRegla(r: ReglaInforme): string {
+  const C = INFORME_REGLA_COPY;
+  const n = nivelVisible(r);
+  if (n === "Comprar") return C.titular.Comprar;
+  if (n === "Ajustar") return porPoco(r) ? C.titular.porPoco(r.objetivoUF!) : C.titular.Ajustar(r.objetivoUF!);
+  return C.titular.noConviene;
+}
+
+/** LO QUE SE COMPARTE (tanda 7, segunda parte): la imagen de /api/og y la descripción de la vista previa dicen el nivel de la regla y su
+ *  titular, sin el Franco Score. */
+export const COMPARTIR_REGLA = {
+  rotulo: "El veredicto de Franco",
+  nivel: { Comprar: "COMPRAR", Ajustar: "AJUSTAR", "No conviene": "NO CONVIENE" } as Record<NivelRegla, string>,
+  descripcion: (creador: string, r: ReglaInforme, comuna: string) => `${creador}${titularRegla(r)} Análisis de inversión inmobiliaria en ${comuna}.`,
+} as const;
 
 /** LA PORTADA DEL INFORME CON LA REGLA (láminas 20 y 20a). `flujo`: lo que se pone al mes con el crédito del informe (el del motor);
  *  `score`: el Franco Score del informe; `codigo`: «F-48210» o null. */
@@ -248,9 +378,10 @@ export function portadaRegla(r: ReglaInforme, p: { flujo: number | null; score: 
     cifraNota,
     subtitulo: C.subtitulo[n],
     filas: filas.filter((f): f is FilaPesa => f != null),
-    capa: { titulo: C.capa.titulo(r.piePct, r.plazo), tir: tir(r.tirPlata), // Con No conviene la caja del Franco Score no va (revisión de la tanda 7): queda solo la ganancia de tu plata.
+    capa: { titulo: C.capa.titulo(r.piePct, r.plazo), tir: tir(r.tirPlata), tirNota: r.tirPlata != null ? C.capa.tirNota : null, // Con No conviene la caja del Franco Score no va (revisión de la tanda 7): queda solo la ganancia de tu plata.
       score: n === "No conviene" || p.score == null ? null : C.capa.scoreValor(Math.round(p.score)) },
     cambio: lineaCambio(r),
+    interior: interiorRegla(r, p.comuna),
   };
 }
 

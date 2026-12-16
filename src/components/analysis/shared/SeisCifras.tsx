@@ -28,9 +28,12 @@ export function SeisCifras({
   cifras,
   onCalculo,
   encabezado,
+  despues,
 }: {
   cifras: CifraInforme[];
   onCalculo?: () => void;
+  /** Lo que va bajo la grilla y antes de «Ver cómo se calcula» (la tabla «Si el depto sube de valor» del informe con la regla). */
+  despues?: ReactNode;
   /** Una línea ENCIMA de la grilla («Las dos primeras son el supuesto…»). Opcional. */
   encabezado?: ReactNode;
 }) {
@@ -49,6 +52,7 @@ export function SeisCifras({
           </div>
         ))}
       </div>
+      {despues}
       {onCalculo && (
         <div className="nums-foot">
           <button type="button" className="doc-lnk" onClick={onCalculo}>

@@ -105,7 +105,10 @@ export function ZonaLtrSection({
   direccion,
   zoneCenter,
   onAbiertoChange,
+  escenario = null,
 }: {
+  /** Con la regla de Comprar (tanda 7, segunda parte): «el escenario a 10 años usa 3 %» en vez de «tu proyección usa 3%». */
+  escenario?: string | null;
   data: ZoneInsightData | null;
   loading: boolean;
   currency: "CLP" | "UF";
@@ -130,7 +133,7 @@ export function ZonaLtrSection({
   return (
     <div>
       <VProsa>{sintesis}</VProsa>
-      <ZonaCeldasLtrR2 zona={zonaR2} currency={currency} valorUF={valorUF} />
+      <ZonaCeldasLtrR2 zona={zonaR2} currency={currency} valorUF={valorUF} escenario={escenario} />
       <div className="zona-foot">
         {/* La procedencia de cada tarjeta ya está en su propia línea y el período de la
             valorización en el pie común. El enlace lo nombra el contrato §8. */}
@@ -151,6 +154,7 @@ export function ZonaLtrSection({
           zoneCargando={loading && !data}
           zoneCenter={zoneCenter ?? null}
           comuna={comuna}
+          escenario={escenario}
         />
       </Modal>
     </div>
@@ -212,7 +216,10 @@ export function ComparablesLtr({
   zoneCargando,
   zoneCenter,
   comuna,
+  escenario = null,
 }: {
+  /** Con la regla de Comprar: el mismo rótulo de escenario que la sección (tanda 7, segunda parte). */
+  escenario?: string | null;
   zona: ZonaLtrR2;
   sintesis: string;
   muestra: MuestraArriendo | null;
@@ -316,7 +323,7 @@ export function ComparablesLtr({
   return (
     <div className="doc-tokens">
       <VProsa>{sintesis}</VProsa>
-      <ZonaCeldasLtrR2 zona={zona} currency={currency} valorUF={valorUF} />
+      <ZonaCeldasLtrR2 zona={zona} currency={currency} valorUF={valorUF} escenario={escenario} />
       {lista}
       {zoneCenter && zoneInsight && (
         <VViz t="El depto y lo que hay alrededor">
@@ -534,12 +541,15 @@ export function ZonaCeldasLtrR2({
   currency,
   valorUF,
   cargando = false,
+  escenario = null,
 }: {
   zona: ZonaLtrR2;
   currency: "CLP" | "UF";
   valorUF: number;
   cargando?: boolean;
+  escenario?: string | null;
 }) {
+  const usa = escenario ?? `tu proyección usa ${PROY_PCT}`;
   // EL UF/m² VA SIN DECIMAL, y tu número y la mediana con la MISMA regla. Es la misma
   // decisión que ya tomó la referencia de los hallazgos («UF 92 · med 94»,
   // `referencia-hallazgo.ts`): un decimal sobre una mediana de N publicaciones es
@@ -606,10 +616,10 @@ export function ZonaCeldasLtrR2({
           <p className="zc-s">
             {pl.propia ? (
               <>
-                <b>{pct1(pl.anualizada)}%</b> real al año · tu proyección usa {PROY_PCT}
+                <b>{pct1(pl.anualizada)}%</b> real al año · {usa}
               </>
             ) : (
-              <>la comuna no tiene serie propia · tu proyección usa {PROY_PCT}</>
+              <>la comuna no tiene serie propia · {usa}</>
             )}
           </p>
         </div>
@@ -619,8 +629,8 @@ export function ZonaCeldasLtrR2({
       <p className="zona-caveat">
         {pl.propia ? `Valorización: ${pl.fuente} ${pl.rango}` : `Valorización: ${pl.fuente} ${pl.rango}`}
         {periodosDistintos ? ` · el promedio Gran Santiago es ${pl.rangoReferencia}, o sea otro período` : ""}
-        {". Es historia de la zona, no una promesa: tu proyección usa "}
-        {PROY_PCT} al año.
+        {". Es historia de la zona, no una promesa: "}
+        {usa} al año.
       </p>
     </>
   );

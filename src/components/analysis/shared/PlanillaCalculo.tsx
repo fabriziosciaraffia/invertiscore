@@ -94,12 +94,14 @@ export function Indicador({ nombre, formula, cuenta, resultado, neg }: { nombre:
   );
 }
 
-export function RemiteResultado({ anios, equity, conSobreprecio, moneda, valorUF, onVerResultado }: { anios: number; equity: number; conSobreprecio: boolean; moneda: Moneda; valorUF: number; onVerResultado?: () => void }) {
+/** `escenario` (tanda 7, segunda parte): con la regla de Comprar el informe no muestra la TIR del motor, y la cifra queda rotulada como
+ *  el escenario que es («si sube 3 % al año») en vez de «la cifra que usa la TIR». */
+export function RemiteResultado({ anios, equity, conSobreprecio, moneda, valorUF, onVerResultado, escenario = null }: { anios: number; equity: number; conSobreprecio: boolean; moneda: Moneda; valorUF: number; onVerResultado?: () => void; escenario?: string | null }) {
   return (
     <div className="pc-remite">
       <div className="k">Si vendes el año {anios}, te queda</div>
       <div className="v">{montoCuenta(equity, moneda, valorUF)}</div>
-      <div className="s">{conSobreprecio ? "valor − sobreprecio de hoy − deuda − comisión" : "valor − deuda − comisión"}. Es la cifra que usa la TIR.</div>
+      <div className="s">{conSobreprecio ? "valor − sobreprecio de hoy − deuda − comisión" : "valor − deuda − comisión"}.{escenario ? ` Escenario: ${escenario}.` : " Es la cifra que usa la TIR."}</div>
       {onVerResultado && (
         <button type="button" className="lnk" onClick={onVerResultado}>
           El desglose, en «Tu resultado a {anios} años» →

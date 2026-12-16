@@ -36,7 +36,13 @@ export function ModalCalculo({
   valorUF,
   currency,
   onVerResultado,
+  sinTir = false,
+  escenario = null,
 }: {
+  /** El rótulo del escenario de la venta («si sube 3 % al año»), con la regla. */
+  escenario?: string | null;
+  /** Con la regla de Comprar y su tabla (tanda 7, segunda parte): la TIR del motor a 3 % no va; la ganancia la dice «Si el depto sube de valor». */
+  sinTir?: boolean;
   abierto: boolean;
   onClose: () => void;
   metrics: AnalysisMetrics;
@@ -147,12 +153,12 @@ export function ModalCalculo({
                 cuenta={cobertura != null ? `${P(metrics.ingresoMensual)} ÷ ${P(metrics.dividendo)}` : "sin crédito"}
                 resultado={cobertura != null ? `${cobertura.toFixed(2).replace(".", ",")}×` : "—"}
               />
-              <Indicador
+              {!sinTir && <Indicador
                 nombre={<>TIR a {anios} años<GlosaIndicador glosa="tir" /></>}
                 formula="La tasa que iguala lo que pones hoy con el flujo de cada año y lo que te queda al vender"
                 cuenta={cuentaTir}
                 resultado={tir != null ? pct2(tir) : "—"}
-              />
+              />}
               <p className="pc-fuente">
                 <b>Ingreso neto</b> = arriendo − los gastos de la tabla: gastos comunes en vacancia, contribuciones, mantención, vacancia, corretaje y recambio
                 {inputData?.usaAdministrador ? ", administración" : ""}.
@@ -162,10 +168,10 @@ export function ModalCalculo({
                     {capCoc.capexCLP > 0 ? ` + puesta a punto ${P(capCoc.capexCLP)}` : ""}.
                   </>
                 )}
-                {corretaje > 0 && exit ? ` El corretaje de compra (${P(corretaje)}) no entra acá; en la TIR sí: hoy pones ${P(inversionTir)}.` : ""}
+                {corretaje > 0 && exit && !sinTir ? ` El corretaje de compra (${P(corretaje)}) no entra acá; en la TIR sí: hoy pones ${P(inversionTir)}.` : ""}
               </p>
               {exit && (
-                <RemiteResultado anios={anios} equity={exit.equityCLP} conSobreprecio={!!exit.sobreprecioVenta} moneda={currency} valorUF={valorUF} onVerResultado={onVerResultado} />
+                <RemiteResultado anios={anios} equity={exit.equityCLP} conSobreprecio={!!exit.sobreprecioVenta} moneda={currency} valorUF={valorUF} onVerResultado={onVerResultado} escenario={escenario} />
               )}
             </>
           ),

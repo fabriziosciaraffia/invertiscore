@@ -13,7 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { calcularActivo, corridaConPie, corridaSinDeuda, evaluarCon, G_NORMAL, G_PESIMISTA, tirConG, VERSION_ACTIVO, type Insumos } from "@/lib/activo/regla-activo";
 import { avisoVivo, type AvisoVivo } from "@/lib/activo/vivo-servidor";
 import { reglaEncendida } from "./interruptor";
-import { objetivoDe, type NivelRegla, type ReglaInforme } from "./informe";
+import { G_TABLA, objetivoDe, type FilaGanancia, type NivelRegla, type ReglaInforme } from "./informe";
 
 const esNivel = (x: unknown): x is NivelRegla => x === "Comprar" || x === "Ajustar" || x === "No conviene";
 const dos = (t: number | null) => (t == null || !Number.isFinite(t) ? null : Math.round(t * 100) / 100);
@@ -56,9 +56,15 @@ export function reglaDelAviso(a: AvisoVivo, p: Omit<PedidoReglaInforme, "userId"
   const tirObjetivo = eObj && eObj.base != null ? dos(tirConG(eObj.c, x.cfg.uf, x.asOf, g, eObj.base, cond)) : null;
   const cPlata = valorMedioUF == null ? null : corridaConPie(x, p.precioUF, p.piePct, p.plazo);
   const tirPlata = cPlata && valorMedioUF != null ? dos(tirConG(cPlata, x.cfg.uf, x.asOf, g, valorMedioUF, cond)) : null;
+  // LA TABLA «SI EL DEPTO SUBE DE VALOR» (tanda 7, segunda parte; lámina 19b): las MISMAS dos corridas (sin crédito y con el pie y el plazo
+  // del informe) con g 1, 3 y 5 %. La fila de lo esperable reusa tirDepto y tirPlata tal cual —la caja de la portada y la tabla dicen el
+  // mismo número—, y si lo esperable no es 1, 3 ni 5 % entra como cuarta fila, en su orden.
+  const tg = (c: typeof cDepto, gg: number) => (c && valorMedioUF != null ? dos(tirConG(c, x.cfg.uf, x.asOf, gg / 100, valorMedioUF, cond)) : null);
+  const tabla: FilaGanancia[] = [...G_TABLA, gPes].filter((v, i, a) => a.indexOf(v) === i).sort((a, b) => a - b)
+    .map((gg) => (gg === gPes ? { g: gg, depto: tirDepto, plata: tirPlata, esperable: true } : { g: gg, depto: tg(cDepto, gg), plata: tg(cPlata, gg), esperable: false }));
   return {
     version: VERSION_ACTIVO, nivel, nivelSinMargen, rebajaPct, rebajaSobre15, precioUF: p.precioUF, objetivoUF,
-    gEsperable: gPes, gNormal, gEmpate, tirDepto, tirObjetivo, valorMedioUF, testigo, tirPlata, piePct: p.piePct, plazo: p.plazo,
+    gEsperable: gPes, gNormal, gEmpate, tirDepto, tirObjetivo, valorMedioUF, testigo, tirPlata, tabla, piePct: p.piePct, plazo: p.plazo,
     cambio, fuente, insumos: { tasa: x.cfg.tasa, uf: x.cfg.uf, at: a.at },
   };
 }
