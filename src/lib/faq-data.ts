@@ -1,5 +1,6 @@
 import { COMPARABLES_TEXTO, TIEMPO_ANALISIS } from "@/lib/stats";
-import { COMPARAR_MAX, COMPARAR_MIN } from "@/lib/lo-que-sigue/comparar-tipos";
+import { COMPARAR_MAPA_MAX } from "@/lib/explorar/comparar-mapa";
+import { MARCADOS_MAX, MARCADOS_MIN } from "@/lib/mis-deptos/mis-deptos";
 import { etiquetaVeredicto } from "./veredicto-etiqueta";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
 
@@ -90,9 +91,10 @@ export function faqSecciones(comparables: string = COMPARABLES_TEXTO): FAQSectio
       {
         id: "comparar-analisis",
         q: "¿Puedo comparar mis deptos?",
-        // LO QUE EXISTE (05-nov-2026): /comparar acepta de 2 a 4 (comparar-tipos.ts) y muestra veredicto, precio, flujo mensual y
-        // resultado a 10 años; no elige un ganador.
-        a: `Sí. Desde tu dashboard eliges de ${COMPARAR_MIN} a ${COMPARAR_MAX} departamentos que ya viste y los ves lado a lado: el veredicto, el precio, lo que te sobra o pones al mes y el resultado a 10 años de cada uno.`,
+        // LO QUE EXISTE (17-dic-2026, decisión de Fabrizio al preparar el merge del recorrido): el inicio ya no lleva a /comparar; se
+        // compara en el mapa (la tarjeta del pin, hasta COMPARAR_MAPA_MAX) y en Mis deptos (de MARCADOS_MIN a MARCADOS_MAX informes de
+        // avisos, con el mismo supuesto). Las dos muestran el precio, el arriendo, lo que rinde y lo del mes; ninguna elige un ganador.
+        a: `Sí, de dos maneras. En el mapa, abre un depto y toca «Comparar»: eliges hasta ${COMPARAR_MAPA_MAX} y los ves lado a lado. Y los que ya viste desde el mapa o tu selección quedan en Mis deptos, en el menú de tu cuenta: marcas de ${MARCADOS_MIN} a ${MARCADOS_MAX} y los comparas con el mismo pie y plazo: el precio, el arriendo, lo que rinde y lo que te sobra o pones al mes.`,
       },
       {
         id: "caro-complejo",

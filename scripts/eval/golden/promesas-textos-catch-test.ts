@@ -48,7 +48,8 @@ import { SINGLE_PRICE, fmtCLP } from "../../../src/lib/pricing";
 import { TICKET_PACK, DESPUES_DE_PAGAR, REGISTRO_UN_PASO } from "../../../src/lib/lo-que-sigue/copy";
 import { cifraComparables, textoComparables, pisoComparables, TIEMPO_ANALISIS } from "../../../src/lib/stats";
 import { faqSecciones } from "../../../src/lib/faq-data";
-import { COMPARAR_MAX, COMPARAR_MIN } from "../../../src/lib/lo-que-sigue/comparar-tipos";
+import { COMPARAR_MAPA_MAX } from "../../../src/lib/explorar/comparar-mapa";
+import { MARCADOS_MAX, MARCADOS_MIN } from "../../../src/lib/mis-deptos/mis-deptos";
 import { idLead, normalizarCorreo } from "../../../src/lib/meta/ids";
 import { puntajeDe } from "../../../src/lib/analysis/resultados-del-informe";
 import { textoFallo, type MotivoFallo } from "../../../src/lib/guia/informe-en-camino";
@@ -275,7 +276,12 @@ export async function runPromesasTextosTier(): Promise<{ hard: number }> {
     const it = (id: string) => s.flatMap((x) => x.items).find((i) => i.id === id)?.a ?? "";
     if (!it("datos").includes("más de 1.234")) F("4 · el FAQ no dice la cifra que le pasa la página");
     if (/sensibilidad|escenarios|panel|ambas|comparad/i.test(it("que-incluye"))) F(`4 · el FAQ de qué incluye promete algo que no existe: «${it("que-incluye")}»`);
-    if (!it("comparar-analisis").includes(`de ${COMPARAR_MIN} a ${COMPARAR_MAX}`) || /ganador|mejor de/i.test(it("comparar-analisis"))) F("4 · el FAQ de comparar no dice lo que hace /comparar");
+    // Acta 17-dic-2026 (merge del recorrido): el inicio ya no lleva a /comparar. El FAQ dice dónde se compara ahora: en el mapa, hasta
+    // COMPARAR_MAPA_MAX, y en Mis deptos, de MARCADOS_MIN a MARCADOS_MAX; ni /comparar («desde tu dashboard») ni un ganador.
+    {
+      const c = it("comparar-analisis");
+      if (!c.includes(`hasta ${COMPARAR_MAPA_MAX}`) || !c.includes(`de ${MARCADOS_MIN} a ${MARCADOS_MAX}`) || !/Mis deptos/.test(c) || !/«Comparar»/.test(c) || /dashboard|ganador|mejor de/i.test(c)) F(`4 · el FAQ de comparar no dice dónde se compara ahora (el mapa y Mis deptos): «${c}»`);
+    }
     if (!it("caro-complejo").toLowerCase().startsWith(TIEMPO_ANALISIS.toLowerCase())) F("4 · el FAQ no usa la cifra de tiempo medida");
   }
   {
