@@ -448,8 +448,9 @@ export function runLandingRendimientoTier(): { hard: number } {
     // espera a la página quieta: hasta `data-grano` dibuja con el respaldo local AJUSTADO (con size-adjust: no corre nada).
     if (!/data-fuente-diferida=\{diferido \? "" : undefined\}/.test(sinComentarios(leer("src/components/chrome/AppFooter.tsx")))
       // la variable Y la fuente heredada: el enlace del logo no declara fuente y su línea pedía la IBM Plex para medirse
-      || !/(^|\n)html:not\(\[data-grano\]\) footer\[data-fuente-diferida\] \{ --font-body: 'IBM Plex Sans Franco Fallback'; font-family: var\(--font-body\); \}/.test(sinComentarios(fuentes8))
-      || !/font-family: 'IBM Plex Sans Franco Fallback';\s*src: local\("Arial"\);[^}]*size-adjust: \d/.test(fuentes8)) F("8 · el pie diferido ya no espera a la página quieta para pedir la IBM Plex (o su respaldo no está ajustado)");
+      // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): la letra base es Inter (--font-body = --font-ui) y los títulos de la app dejan la serifa; la única serifa es la marca. El pie diferido dibuja con la reserva ajustada de Inter.
+      || !/(^|\n)html:not\(\[data-grano\]\) footer\[data-fuente-diferida\] \{ --font-body: 'Inter Franco Fallback'; font-family: var\(--font-body\); \}/.test(sinComentarios(fuentes8))
+      || !/font-family: 'Inter Franco Fallback';\s*src: local\("Arial"\);[^}]*size-adjust: \d/.test(fuentes8)) F("8 · el pie diferido ya no espera a la página quieta para pedir su fuente (o la reserva de Inter no está ajustada)");
     for (const p of ["src/app/deptos/page.tsx", "src/app/i/[codigo]/page.tsx", "src/app/pricing/page.tsx"]) {
       if (!/<AppFooter variant="informe" diferido \/>/.test(sinComentarios(leer(p)))) F(`8 · el pie de ${p} pide la IBM Plex antes de la banda`);
       // h · el liso se pide desde el <head>: como fondo de CSS llegaba después del primer layout y la banda se pintaba

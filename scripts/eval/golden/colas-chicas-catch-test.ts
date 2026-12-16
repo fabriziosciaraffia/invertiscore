@@ -57,7 +57,8 @@ export function runColasChicasTier(): { hard: number } {
     if (!/\.woff2$/.test(u)) F(`1 · ${u} no es woff2`);
     if (!existsSync(join(RAIZ, "public", "fonts", u))) F(`1 · fuentes.css apunta a /fonts/${u} y el archivo no existe`);
   }
-  for (const [variable, familia] of [["--font-heading", "Source Serif 4 Franco"], ["--font-body", "IBM Plex Sans Franco"], ["--font-ui", "Inter Franco"], ["--font-mono", "JetBrains Mono Franco"]]) {
+  // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): la letra base es Inter (--font-body = --font-ui) y los títulos de la app dejan la serifa; la única serifa es la marca.
+  for (const [variable, familia] of [["--font-heading", "Source Serif 4 Franco"], ["--font-body", "Inter Franco"], ["--font-ui", "Inter Franco"], ["--font-mono", "JetBrains Mono Franco"]]) {
     if (!new RegExp(`\\.fuentes-franco \\{[^}]*${variable}: '${familia}', '${familia} Fallback';`).test(css)) F(`1 · ${variable} no apunta a ${familia} con su respaldo`);
     const caras = [...css.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).filter((c) => c.includes(`font-family: '${familia}';`));
     // ⚠ ACTA (19-oct-2026, LCP en teléfono) · la cara latin de Inter (y de la serif normal) va partida en el subconjunto

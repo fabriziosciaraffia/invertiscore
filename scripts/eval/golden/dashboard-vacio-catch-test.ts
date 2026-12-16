@@ -45,7 +45,8 @@ export function runDashboardVacioTier(): { hard: number } {
   if (!/<FrancoLogo size="lg" \/>/.test(b) || /franco-wm-re|>\s*re\s*</.test(b)) F("2 · el wordmark no es FrancoLogo (vuelve el armado a mano)");
   // 3
   const rojos = b.match(/signal-red|#C8323C|bg-signal-red|text-signal-red/g) ?? [];
-  if (rojos.length !== 1 || !/data-bienvenida="accion"[\s\S]{0,400}style=\{\{ background: "var\(--signal-red\)"/.test(b)) F(`3 · hay rojo fuera del botón principal (${rojos.length} usos)`);
+  // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app; el rojo queda solo para las cuatro ofertas de compra. La bienvenida queda sin rojo: su botón va en tinta.
+  if (rojos.length !== 0 || !/data-bienvenida="accion"[\s\S]{0,400}style=\{\{ background: "var\(--franco-text\)", color: "var\(--franco-card\)"/.test(b)) F(`3 · la bienvenida tiene rojo o su botón principal no es negro (${rojos.length} usos)`);
   // 4
   for (const v of ["COMPRAR", "AJUSTA SUPUESTOS", "BUSCAR OTRA"]) if (!b.includes(`<ChipVeredicto v="${v}" />`)) F(`4 · falta ${v} con ChipVeredicto`);
   // 5

@@ -81,7 +81,8 @@ const BOTONES: Array<[string, string, string, number?]> = [
   ["src/components/deptos/PrimeraSeleccion.tsx", 'data-primera="analizar"', "la primera selección · «Ver este depto»"],
   ["src/components/deptos/PrimeraSeleccion.tsx", "{PRIMERA_SELECCION.armar}</button>", "la primera selección · armar"],
   ["src/app/semanal/semanal-lista.tsx", "onClick={() => { setError(null); setPopup(null); setConfirmar({ it, sin: false }); }}", "la página semanal · «Ver este depto»"],
-  ["src/components/formulario-v4/ModalPlausibilidad.tsx", 'className="wz-cta wz-cta-modal"', "el modal de confirmar · el principal"],
+  // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app; el rojo queda solo para las cuatro ofertas de compra. El principal elige la clase roja solo con ctaOferta.
+  ["src/components/formulario-v4/ModalPlausibilidad.tsx", 'className={ctaOferta ? "wz-cta wz-cta-modal wz-cta-oferta" : "wz-cta wz-cta-modal"}', "el modal de confirmar · el principal"],
   ["src/components/guia/InformeDeAviso.tsx", "onClick={() => void quieroVerlo()}", "el informe · «Quiero verlo»"],
   ["src/components/invitacion/InvitaAlguien.tsx", "{REFERIDO_COPY.usarNombre}</button>", "la invitación · «Usar nombre»", 2],
   ["src/components/lo-que-sigue/TicketPack.tsx", "{TICKET_PACK.boton(precio)}</button>", "el ticket · pagar"],

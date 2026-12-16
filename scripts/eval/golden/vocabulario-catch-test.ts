@@ -13,6 +13,17 @@
 //  6 · «CODEUDOR» pasa a «complementas renta» en todo texto de la app.
 //  7 · EL TOPE EN CERO: ninguna tarjeta ni frase del chat dice «UF 0» (la tarjeta del tope, no_alcanza y la comparación de zonas).
 //  8 · /deptos CON SESIÓN: la tarjeta del botón negro en vez de la banda de registro (la estructura la fija PUERTA-B §8).
+//  9 · LOS AJUSTES DEL 16-dic-2026 (Fabrizio, sobre la primera parte): (a) el pop-up «¿Ver este depto?» y la hoja de registro nombran
+//      «fotos» una sola vez («… y lo que revisamos en su publicación»); (b) «Rinde» y «Rinde al año» del mapa y de Comparar pasan a
+//      «Rinde al año (bruto)», la constante única, y la tarjeta lleva la cifra sola; (c) «Mayor flujo» en Ordenar pasa a «Menos pones
+//      al mes»; (d) el monto de cada fila de la lista, del enlace compartido y de Guardados va con su rótulo («Te sobran al mes
+//      +$87.000» / «Pones al mes $45.000»), en su propia línea y sin el «·» que quedaba colgando.
+// 10 · EL BOTÓN PRINCIPAL ES NEGRO (segunda parte, decisión de Fabrizio del 16-dic-2026): el asistente, la plausibilidad, Invierte, la
+//      bienvenida del inicio, la selección semanal, /about, /aprende, el error global, el cierre del compartir, el llamado del enlace
+//      compartido del mapa y «Ver este depto». El rojo queda SOLO en las cuatro ofertas de compra: «Aprovechar · 3 por $14.990», el
+//      ticket del pack, el regalo de /deptos y la oferta de la casa. El informe, su portada, la landing y los correos no se tocan.
+// 11 · LA LETRA: --font-body vale lo mismo que --font-ui (Inter), el pie diferido usa la reserva de Inter y los títulos de la app dejan
+//      la serifa (la única que queda es la marca).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -28,6 +39,13 @@ import { CARTEL_COPY } from "../../../src/lib/franco-conversa/base/comandos";
 import { ZONAS_COPY } from "../../../src/lib/franco-conversa/base/comparar-zonas";
 import { DEPTOS_COPY } from "../../../src/lib/deptos/respuesta";
 import { ALTERNATIVAS_COPY } from "../../../src/lib/invierte-v2/alternativas";
+import { AVISO_ANALIZAR } from "../../../src/lib/guia/aviso-analizar";
+import { ABIERTO_COPY, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
+import { BARRA_COPY, TARJETA_COPY, textoComoSeCalcula } from "../../../src/lib/explorar/mapa-todos";
+import { COMPARAR_MAPA_COPY } from "../../../src/lib/explorar/comparar-mapa";
+import { lineaGuardado, tablaComparacion, type DeptoGuardado } from "../../../src/lib/explorar/guardados";
+import { ORDENES } from "../../../src/lib/explorar/portal";
+import { flujoConRotulo } from "../../../src/lib/explorar/explorar";
 
 (require as unknown as { extensions: Record<string, (m: { exports: unknown }) => void> }).extensions[".css"] = (m) => { m.exports = {}; };
 (globalThis as { React?: unknown }).React = React;
@@ -149,6 +167,85 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   if (DEPTOS_COPY.conSesion.titulo !== "Te avisamos cuando haya nuevos" || DEPTOS_COPY.conSesion.boton !== "Ver mis deptos") F("8 · la tarjeta de /deptos con sesión no dice el texto propuesto");
   const dp = sinComentariosCss(leer("src/app/deptos/deptos.css"));
   if (!/\.dp-con-sesion\s*\{[^}]*margin-top/.test(dp) || !/\.dp-con-sesion \.dp-boton\s*\{[^}]*width:\s*100%/.test(dp)) F("8 · la tarjeta de /deptos con sesión no tiene su regla");
+
+  // ── 9 · LOS AJUSTES DEL 16-dic-2026 ──
+  // (a) «fotos» una sola vez en cada promesa, y la parte en negrita es la publicación.
+  const junto = (t: { antes: string; fuerte: string; despues: string }) => `${t.antes}${t.fuerte}${t.despues}`;
+  for (const [d, t] of [["el pop-up de renta larga", AVISO_ANALIZAR.incluye], ["el de renta corta", AVISO_ANALIZAR.incluyeCorta], ["el de renta corta comprando", AVISO_ANALIZAR.incluyeCortaComprando], ["la hoja de registro", REGISTRO_COPY.cuerpoDepto]] as const) {
+    if ((junto(t).match(/fotos/g) ?? []).length !== 1 || t.fuerte !== "lo que revisamos en su publicación") F(`9a · ${d} repite «fotos» o no dice «lo que revisamos en su publicación»: «${junto(t)}»`);
+  }
+  if (junto(AVISO_ANALIZAR.incluye) !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en su publicación.") F("9a · el pop-up no dice el texto de Fabrizio");
+  // (b) Cada rótulo del rinde en el mapa y en Comparar es la constante; la tarjeta no repite «al año» en la cifra.
+  const rotulosRinde: Array<[string, string]> = [
+    ["la barra de Filtros", BARRA_COPY.cap], ["«¿Cómo se calcula?»", textoComoSeCalcula(3.9, false).capRate.nombre], ["la tarjeta del pin", TARJETA_COPY.capRate],
+    ["la tarjeta sin cuenta", ABIERTO_COPY.capRate], ["Comparar del mapa", COMPARAR_MAPA_COPY.rinde], ["la comparación de zonas", ZONAS_COPY.filas.rinde],
+    ["la tabla de Guardados", tablaComparacion([], 39000).find((x) => /^Rinde/.test(x.dato))?.dato ?? "(sin fila)"],
+  ];
+  for (const [d, t] of rotulosRinde) if (t !== RINDE_BRUTO) F(`9b · ${d} dice «${t}», no «${RINDE_BRUTO}»`);
+  if (TARJETA_COPY.alAnio("5,8 %") !== "5,8 %") F(`9b · la cifra de la tarjeta repite el año: «${TARJETA_COPY.alAnio("5,8 %")}»`);
+  const cmpChat = sinComentarios(leer("src/lib/franco-conversa/depto/comparar.ts"));
+  if (!/fila\(RINDE_BRUTO, rindeTxt\(a\.cifras\.rinde\)/.test(cmpChat)) F("9b · la comparación de dos deptos del chat no rotula el rinde con RINDE_BRUTO");
+  for (const p of ["src/lib/explorar/mapa-todos.ts", "src/lib/explorar/abierto.ts", "src/lib/explorar/comparar-mapa.ts", "src/lib/explorar/guardados.ts", "src/lib/franco-conversa/depto/comparar.ts", "src/lib/franco-conversa/base/comparar-zonas.ts"]) {
+    const malos = literales(leer(p)).filter((x) => x === "Rinde" || x === "Rinde al año");
+    if (malos.length) F(`9b · ${p} conserva el rótulo «${malos[0]}»`);
+  }
+  // (c) Ordenar.
+  if (ORDENES.find((o) => o.id === "flujo")?.etiqueta !== "Menos pones al mes" || literales(leer("src/lib/explorar/portal.ts")).some((x) => /Mayor flujo/.test(x))) F("9c · Ordenar no dice «Menos pones al mes»");
+  // (d) El monto de la fila con su rótulo.
+  const pos = flujoConRotulo(87210), neg = flujoConRotulo(-45200);
+  if (`${pos.et} ${pos.v}` !== "Te sobran al mes +$87.000" || `${neg.et} ${neg.v}` !== "Pones al mes $45.000") F(`9d · el rótulo de la fila dice «${pos.et} ${pos.v}» / «${neg.et} ${neg.v}»`);
+  const g = { activo: true, porRevisar: false, veredicto: "COMPRAR", score: 84, flujo: 142264 } as unknown as DeptoGuardado;
+  if (lineaGuardado(g) !== "Comprar · 84 · Te sobran al mes +$142.000") F(`9d · la fila de Guardados dice «${lineaGuardado(g)}»`);
+  for (const p of ["src/app/explorar/lista-portal.tsx", "src/app/explorar/compartido-caido.tsx", "src/app/explorar/compartido-hoja.tsx"]) {
+    const src = sinComentarios(leer(p));
+    if (/flujoTexto\(/.test(src) || /<> · <(Borroso|b)\b/.test(src)) F(`9d · ${p} deja el monto suelto o tras un «·» colgando`);
+    if (!/flujoConRotulo\(p\.flujo\)\.et\}? <b[^>]*>\{flujoConRotulo\(p\.flujo\)\.v\}<\/b>/.test(src)) F(`9d · ${p} no dibuja el rótulo antes del monto`);
+  }
+
+  // ── 10 · EL BOTÓN PRINCIPAL ES NEGRO ──
+  const regla = (css: string, sel: string): string => { const m = css.match(new RegExp(`(^|\\n)${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`)); return m ? m[2] : ""; };
+  const ROJO_BTN = /#C8323C|--signal-red|--wz-rojo|--as-rojo/i;
+  const wz = sinComentariosCss(leer("src/components/formulario-v4/wizard-v4.css"));
+  const cta = regla(wz, ".wz-cta");
+  if (!cta || ROJO_BTN.test(cta) || !/background:\s*var\(--tx\)/.test(cta)) F(`10 · el botón del asistente (.wz-cta) no es negro: «${cta.trim().slice(0, 120)}»`);
+  if (!ROJO_BTN.test(regla(wz, ".wz-cta.wz-cta-oferta:not(:disabled)"))) F("10 · la oferta de compra del pop-up perdió su rojo (.wz-cta-oferta)");
+  const aviso = sinComentarios(leer("src/components/guia/AvisoAntesDeAnalizar.tsx"));
+  if (!/ctaOferta=\{sin && conTicket && !!ticketVence\}/.test(aviso)) F("10 · el rojo del pop-up no está atado a «Aprovechar · 3 por $14.990» (sin saldo, con ticket)");
+  if (!/className=\{ctaOferta \? "wz-cta wz-cta-modal wz-cta-oferta" : "wz-cta wz-cta-modal"\}/.test(sinComentarios(leer("src/components/formulario-v4/ModalPlausibilidad.tsx")))) F("10 · la plausibilidad no elige el rojo solo con ctaOferta");
+  const inv = regla(sinComentariosCss(leer("src/components/invierte/invierte.css")), ".inv-principal");
+  if (!inv || ROJO_BTN.test(inv) || !/background:\s*var\(--franco-text\)/.test(inv)) F(`10 · el botón principal de Invierte (.inv-principal) no es negro`);
+  if (ROJO_BTN.test(regla(sinComentariosCss(leer("src/components/invierte-v2/invierte-v2.css")), '.iv2-accion-roja, [data-theme="light"] .iv2-accion-roja'))) F("10 · «Subir» de Tus documentos sigue en rojo");
+  const triada = regla(sinComentariosCss(leer("src/app/explorar/explorar.css")), ".ex-cta-triada");
+  if (!triada || /gradient|verdict/.test(triada) || !/background:\s*var\(--franco-text\)/.test(triada)) F("10 · el llamado del enlace compartido del mapa conserva el degradado");
+  const negros: Array<[string, RegExp]> = [
+    ["src/app/dashboard/bienvenida.tsx", /data-bienvenida="accion"[^>]*style=\{\{ background: "var\(--franco-text\)"/],
+    ["src/app/semanal/semanal-lista.tsx", /<EnlaceCarga href=\{comprarSeleccion\.href\}[^>]*background: "var\(--franco-text\)"/],
+    ["src/app/about/page.tsx", /bg-\[var\(--franco-text\)\] text-\[var\(--franco-card\)\]/], ["src/app/aprende/page.tsx", /bg-\[var\(--franco-text\)\] text-\[var\(--franco-card\)\]/],
+    ["src/app/global-error.tsx", /backgroundColor: "var\(--franco-text\)"/],
+    ["src/components/chrome/SharedConversionCTA.tsx", /const CAMPO = "#0F0F0F";[^]*background: CAMPO/],
+  ];
+  for (const [p, re] of negros) { const src = sinComentarios(leer(p)); if (!re.test(src) || /bg-\[#C8323C\]|bg-signal-red|background(Color)?: "(#C8323C|var\(--signal-red\))"/.test(src)) F(`10 · ${p} no tiene su botón principal en negro (o le queda rojo)`); }
+  // Las cuatro ofertas de compra conservan el rojo.
+  const ofertas: Array<[string, string]> = [["src/components/lo-que-sigue/lo-que-sigue.css", ".lqs-tk .lqs-rojo"], ["src/app/deptos/deptos.css", ".dp-regalo"], ["src/app/dashboard/casa.css", ".ca-oferta"], ["src/components/formulario-v4/wizard-v4.css", ".av-ticket"]];
+  for (const [p, sel] of ofertas) if (!ROJO_BTN.test(regla(sinComentariosCss(leer(p)), sel))) F(`10 · la oferta de compra ${sel} perdió el rojo`);
+  // Las dos reglas escritas que decían «el rojo es el botón principal», reescritas.
+  if (/rojo es solo el\s*\n?\s*\*?\s*botón principal/.test(leer("src/lib/invierte-v2/cifras.ts").replace(/⚠ ACTA 16-dic-2026[^]*?VOCABULARIO §10\./, ""))) F("10 · cifras.ts todavía dice que el rojo es el botón principal");
+  if (/el único rojo ──/.test(leer("src/components/formulario-v4/wizard-v4.css"))) F("10 · wizard-v4.css todavía dice que el botón de avanzar es «el único rojo»");
+
+  // ── 11 · LA LETRA ──
+  const fu = sinComentariosCss(leer("src/app/fuentes.css"));
+  const fb = fu.match(/\.fuentes-franco\s*\{[^}]*--font-body:\s*([^;]+);[^}]*--font-ui:\s*([^;]+);/);
+  if (!fb || fb[1].trim() !== fb[2].trim()) F(`11 · --font-body no vale lo mismo que --font-ui: «${fb?.[1] ?? "(no está)"}» / «${fb?.[2] ?? "(no está)"}»`);
+  if (!/footer\[data-fuente-diferida\]\s*\{\s*--font-body:\s*'Inter Franco Fallback'/.test(fu)) F("11 · el pie diferido no usa la reserva de Inter");
+  const SERIFA = /var\(--font-heading\)|Source Serif|Georgia|\bfont-heading\b|\bfont-serif\b/;
+  for (const p of ["src/app/deptos/deptos.css", "src/components/guia/guia.css", "src/app/dashboard/bienvenida.tsx", "src/components/comunas/comunas.css", "src/components/metodologia/metodologia.css", "src/components/lo-que-sigue/lo-que-sigue.css", "src/components/invitacion/invita.css", "src/app/pricing/planes.css", "src/app/terms/page.tsx", "src/app/privacy/page.tsx", "src/app/aprende/page.tsx", "src/app/faq/faq-cliente.tsx", "src/app/comparar/comparar-vista.tsx", "src/app/not-found.tsx", "src/app/cuenta/page.tsx", "src/app/contact/page.tsx", "src/app/about/page.tsx", "src/components/chrome/SharedConversionCTA.tsx", "src/app/global-error.tsx"]) {
+    const src = p.endsWith(".css") ? sinComentariosCss(leer(p)) : sinComentarios(leer(p));
+    const m = src.match(SERIFA);
+    if (m) F(`11 · ${p} conserva la serifa («${m[0]}»)`);
+  }
+  // La «i» tiene dos reglas (oculta en el teléfono, dibujada en el PC): se revisan todas las que declaran fuente, y tiene que haber una.
+  const ies = Array.from(sinComentariosCss(leer("src/app/explorar/explorar.css")).matchAll(/\.ex-como-i\s*\{([^}]*)\}/g)).map((m) => m[1]).filter((c) => /font-family/.test(c));
+  if (!ies.length || ies.some((c) => /Georgia|Serif|font-heading/.test(c)) || !ies.some((c) => /font-family: var\(--font-ui\)/.test(c))) F("11 · la «i» de «¿Cómo se calcula?» sigue en serifa (o no declara Inter)");
 }
 
 export async function runVocabularioTier(): Promise<{ hard: number }> {

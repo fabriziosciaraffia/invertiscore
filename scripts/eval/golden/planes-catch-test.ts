@@ -116,7 +116,8 @@ export function runPlanesTier(): { hard: number } {
     || !/\.pl-secundario \{[^}]*width: 100%;[^}]*border: 1px solid rgba\(250, 250, 248, 0\.55\);[^}]*font-weight: 500;/.test(css)) F("4 · el suelto no es un botón secundario de borde fino y del mismo ancho, «Comprar solo 1 por $9.990»");
   if (!/href=\{rutaTres\("planes"/.test(seccion("pack")) || !/href=\{RUTA_PLAN\}/.test(seccion("plan")) || RUTA_PLAN !== "/checkout?product=plan10_mensual") F("4 · los botones del pack o del plan no van a su compra");
   if (!/\{conPlan \? \(\s*<EnlaceCarga href="\/cuenta" className="pl-estado"/.test(seccion("plan"))) F("4 · a quien ya tiene un plan se le vuelve a vender");
-  if ((css.match(/font-heading/g) ?? []).length !== 1 || !/\.pl-titulo \{[^}]*font-family: var\(--font-heading\)/.test(css) || !/^\.pl \{[^}]*font-family: var\(--font-ui\)/m.test(css)) F("4 · hay serif fuera del título (o la página no va en Inter)");
+  // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): la letra base es Inter (--font-body = --font-ui) y los títulos de la app dejan la serifa; la única serifa es la marca.
+  if ((css.match(/font-heading/g) ?? []).length !== 0 || !/\.pl-titulo \{[^}]*font-family: var\(--font-ui\)/.test(css) || !/^\.pl \{[^}]*font-family: var\(--font-ui\)/m.test(css)) F("4 · hay serif fuera del título (o la página no va en Inter)");
   // ⚠ ACTA (20-oct-2026, LCP de las páginas de campaña) · el pie de los informes puede ir `diferido` (su fuente entra con la
   // página quieta, LANDING-RENDIMIENTO §8): sigue siendo el limpio.
   if (!/<AppFooter variant="informe"(?: diferido)? \/>/.test(pag)) F("4 · el pie no es el limpio de los informes");

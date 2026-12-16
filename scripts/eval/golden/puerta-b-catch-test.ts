@@ -543,8 +543,9 @@ export async function runPuertaBTier(): Promise<{ hard: number }> {
       // título de la tarjeta del correo (así en el mockup); el cuerpo en Inter.
       const css = leer("src/app/deptos/deptos.css");
       const serif = Array.from(css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{[^{}]*font-heading[^{}]*\}/g)).map((m) => m[1].trim()).sort().join("|");
-      if (serif !== ".dp-banda-t|.dp-cifra|.dp-que|.dp-titulo" || /\.dp-titulo \{[^}]*white-space: nowrap/.test(css)) F(`8 · hay serif fuera del título, el número y el título del correo, o el título no puede ir en varias líneas: ${serif}`);
-      if (!/\.dp-cifra \{ font-family: var\(--font-heading\), Georgia, serif; font-weight: 700; font-size: 44px;/.test(css)) F("8 · el número no va grande, en serif");
+      // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): la letra base es Inter (--font-body = --font-ui) y los títulos de la app dejan la serifa; la única serifa es la marca. En /deptos no queda serifa: el título, el número grande y el título de la banda van en Inter.
+      if (serif !== "" || /\.dp-titulo \{[^}]*white-space: nowrap/.test(css)) F(`8 · hay serif fuera del título, el número y el título del correo, o el título no puede ir en varias líneas: ${serif}`);
+      if (!/\.dp-cifra \{ font-family: var\(--font-ui\), "Inter", system-ui, sans-serif; font-weight: 700; font-size: 44px;/.test(css)) F("8 · el número no va grande, en Inter");
       // ⚠ ACTA (20-oct-2026, LCP en el teléfono) · el pie puede ir `diferido` (su fuente entra con la página quieta,
       // LANDING-RENDIMIENTO §8): sigue siendo el de los informes, sin enlaces.
       if (!/<AppFooter variant="informe"(?: diferido)? \/>/.test(leer("src/app/deptos/page.tsx"))) F("8 · el pie no es el de los informes (con enlaces que sacan de la página)");

@@ -57,7 +57,8 @@ export async function runComunasDisenoTier(): Promise<{ hard: number }> {
   if (!css) F("1 · no existe la hoja de las páginas de comuna (comunas.css)");
   else {
     if (!/\.cm \{ font-family: var\(--font-ui\), "Inter"/.test(css)) F("1 · la hoja no pone Inter en todo");
-    if (!/\.cm-titulo \{[^}]*font-family: var\(--font-heading\)[^}]*font-weight: 700/.test(css) || !/\.cm-h2 \{[^}]*font-family: var\(--font-heading\)/.test(css)) F("1 · los títulos no van en serif");
+    // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): la letra base es Inter (--font-body = --font-ui) y los títulos de la app dejan la serifa; la única serifa es la marca.
+    if (!/\.cm-titulo \{[^}]*font-family: var\(--font-ui\)[^}]*font-weight: 700/.test(css) || !/\.cm-h2 \{[^}]*font-family: var\(--font-ui\)/.test(css) || /--font-heading/.test(css)) F("1 · los títulos no van en Inter (o queda serifa)");
     if (/text-transform:\s*uppercase|letter-spacing:\s*0\.[01]\d*em|font-mono|box-shadow|#10B981|#F59E0B|#FBBF24|franco-positive|franco-warning/.test(css)) F("1 · la hoja vuelve a versalitas, mono, sombras o el semáforo verde y ámbar");
     if (!/\.cm-boton-tinta \{ background: var\(--franco-text\); color: var\(--franco-bg\); \}/.test(css) || !/\.cm-boton-borde \{ border: 1\.5px solid var\(--franco-text\); color: var\(--franco-text\); \}/.test(css) || !/\.cm-boton \{[^}]*border-radius: 99px/.test(css)) F("1 · los botones no son las píldoras de planes (tinta o borde)");
     if (!/\.cm-tarjeta \{[^}]*border-radius: 16px; border: 1px solid var\(--franco-border\); background: var\(--franco-card\)/.test(css)) F("1 · las tarjetas no son las planas de planes (radio 16, borde, sin sombra)");

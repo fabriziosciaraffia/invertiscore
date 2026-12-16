@@ -247,7 +247,8 @@ export function runWizardInteriorTier(): { hard: number } {
   // ⚠ ACTA (23-oct-2026, goal «puerta B, parte 1», mockup D2; tier PUERTA-B-MOCKUPS §3) · el pop-up de la selección pinta en
   // Signal Red la tarjeta del CAMBIO de veredicto solo cuando EMPEORA («Con pie 10 % este depto da Ajustar.»: es atención
   // real) y el aviso de que no pudo recalcular (un error). Nada más del pop-up.
-  const PERMITIDOS = new Set([".wz-cta", ".wz-aviso.fuerte", '.wz-input[aria-invalid="true"]', ".wz-modal-o .ov.sosp", ".wz-fe.wz-ilumina", ".wz-error", ".av-fallo", '.av-cambio[data-empeora="1"]', '.av-cambio[data-empeora="1"] b',
+  // ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app; el rojo queda solo para las cuatro ofertas de compra. El botón de avanzar sale de la lista: la única regla roja de un botón es la oferta (.wz-cta-oferta).
+  const PERMITIDOS = new Set([".wz-cta.wz-cta-oferta:not(:disabled)", ".wz-aviso.fuerte", '.wz-input[aria-invalid="true"]', ".wz-modal-o .ov.sosp", ".wz-fe.wz-ilumina", ".wz-error", ".av-fallo", '.av-cambio[data-empeora="1"]', '.av-cambio[data-empeora="1"] b',
     // ⚠ ACTA (24-oct-2026, goal «Puerta B, parte 2», mockups 3b y 4) · sin saldo, «No te quedan créditos.» grande en rojo y la tarjeta roja del ticket (mockup A).
     ".av-sin-titulo", ".av-ticket"]);
   let rojos = 0;
@@ -257,7 +258,7 @@ export function runWizardInteriorTier(): { hard: number } {
     rojos++;
     for (const s of sel.split(",").map((x) => x.trim())) if (!PERMITIDOS.has(s)) F(`11 · el CSS pinta de rojo «${s}»`);
   }
-  if (!/\.wz-cta \{[^}]*background: var\(--wz-rojo\)/.test(css)) F("11 · el botón de avanzar no es rojo");
+  if (!/\.wz-cta \{[^}]*background: var\(--tx\); color: var\(--page\)/.test(css) || /\.wz-cta \{[^}]*--wz-rojo/.test(css)) F("11 · el botón de avanzar no es negro");
   if (rojos === 0) F("11 · no encuentro reglas rojas: el tier no midió");
   const btn = renderToStaticMarkup(createElement(PrimaryBtn, { onClick: noop }, "Continuar →"));
   if (btn !== '<button type="button" class="wz-cta">Continuar →</button>') F(`11 · el botón de avanzar se dibuja ${btn}`);
