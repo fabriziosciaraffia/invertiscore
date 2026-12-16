@@ -12,6 +12,8 @@ import { reportarFalloQuery } from "@/lib/observabilidad";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { getUFValue } from "@/lib/uf";
 import { puntajeDelInforme, type FilaInforme } from "@/lib/analysis/resultados-del-informe";
+import { nivelVisible, reglaDeResults, veredictoDeRegla } from "@/lib/regla-comprar/informe";
+import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
 
 type FilaResumen = FilaInforme & { score: number | null; veredicto: string | null; tipo_analisis: string | null };
 
@@ -31,6 +33,7 @@ export async function resumenesDeInformes(admin: SupabaseClient, userId: string,
     filas.push(...((data ?? []) as unknown as FilaResumen[]));
   }
   const uf = filas.some((f) => f.tipo_analisis === "long-term") ? await getUFValue() : 0;
+  const conRegla = filas.some((f) => reglaDeResults(f.results) != null) ? await reglaEncendida(admin, userId).catch(() => false) : false;
   const columna = (f: FilaResumen) => (typeof f.score === "number" ? f.score : f.score != null ? Number(f.score) : null);
   // De a cuatro: cada recálculo cuesta ~136 ms.
   for (let i = 0; i < filas.length; i += 4) {
@@ -39,7 +42,12 @@ export async function resumenesDeInformes(admin: SupabaseClient, userId: string,
       if (f.tipo_analisis === "long-term") {
         try { score = (await puntajeDelInforme(admin, f, uf)) ?? score; } catch { /* sin recálculo, la columna */ }
       }
-      out[f.id] = { veredicto: f.veredicto ?? null, score, fecha: f.created_at };
+      // CON LA REGLA DE COMPRAR (tanda 7, segunda parte): el informe creado con la regla dice su nivel, sin puntaje, mientras la regla
+      // siga encendida para la persona (como el informe mismo).
+      const regla = conRegla ? reglaDeResults(f.results) : null;
+      out[f.id] = regla
+        ? { veredicto: veredictoDeRegla(regla), score: null, fecha: f.created_at, nivel: nivelVisible(regla) }
+        : { veredicto: f.veredicto ?? null, score, fecha: f.created_at };
     }));
   }
   return out;

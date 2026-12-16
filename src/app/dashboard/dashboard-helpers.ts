@@ -5,6 +5,7 @@
 
 import { normalizeLegacyVerdict, type Veredicto } from "@/lib/types";
 import { formatDireccionDisplay } from "@/lib/format-direccion";
+import { VEREDICTO_DE_NIVEL } from "@/lib/regla-comprar/tarjeta";
 import type {
   AnalisisDashboardRow,
   ModalidadFilter,
@@ -173,7 +174,9 @@ export function displayDireccion(row: Pick<AnalisisDashboardRow, "direccion" | "
 }
 
 /** Veredicto listo para pintar. La vista ya normaliza; esto blinda filas raras. */
-export function veredictoDisplay(row: Pick<AnalisisDashboardRow, "veredicto" | "veredicto_norm">): Veredicto {
+export function veredictoDisplay(row: Pick<AnalisisDashboardRow, "veredicto" | "veredicto_norm" | "regla_nivel">): Veredicto {
+  // Con la regla de Comprar, el nivel de la regla (el mismo del informe), no el veredicto del motor guardado en la fila.
+  if (row.regla_nivel) return VEREDICTO_DE_NIVEL[row.regla_nivel];
   return normalizeLegacyVerdict(row.veredicto) ?? row.veredicto_norm;
 }
 

@@ -1,12 +1,12 @@
-import { ImageResponse } from "next/og";
 import { createClient } from "@supabase/supabase-js";
-import { fmtPct } from "@/components/analysis/utils";
 import { readVeredicto } from "@/lib/results-helpers";
 import { veredictoDeBanda } from "@/lib/gate-veredicto-hallazgo";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import type { Veredicto } from "@/lib/types";
 import { puntajeDe, resultadosPorId } from "@/lib/analysis/resultados-del-informe";
 import { getUFValue } from "@/lib/uf";
+import { reglaVisibleDeFila } from "@/lib/regla-comprar/compartir-servidor";
+import { imagenInforme } from "@/lib/og/imagen-informe";
 
 // En Node, no en edge (05-nov-2026): el puntaje sale del mismo recálculo que el informe (resultados-del-informe.ts), que
 // corre el motor. El runtime edge está deprecado en Vercel.
@@ -26,7 +26,7 @@ export async function GET(request: Request) {
 
   const { data } = await supabase
     .from("analisis")
-    .select("nombre, score, comuna, creator_name, results, pending_payment")
+    .select("nombre, score, comuna, creator_name, results, pending_payment, user_id")
     .eq("id", id)
     .single();
 
@@ -35,6 +35,9 @@ export async function GET(request: Request) {
     return new Response("Not found", { status: 404 });
   }
 
+  // CON LA REGLA DE COMPRAR (tanda 7, segunda parte): el nivel de la regla y el titular de la portada, sin el Franco Score. El rojo, solo
+  // para No conviene (regla del rojo).
+  const regla = await reglaVisibleDeFila(supabase, { user_id: (data as { user_id?: string | null }).user_id ?? null, regla: (data.results as { regla?: unknown } | null)?.regla });
   // EL PUNTAJE DE LA PORTADA (05-nov-2026): el mismo recálculo que el informe, no la columna del día en que se creó.
   const delInforme = await resultadosPorId(id, await getUFValue());
   const score = puntajeDe(delInforme?.results) ?? (data.score || 0);
@@ -49,64 +52,5 @@ export async function GET(request: Request) {
   const flujo = results?.metrics?.flujoNetoMensual;
   const rent = results?.metrics?.rentabilidadBruta;
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          width: "1200px",
-          height: "630px",
-          backgroundColor: "#0F0F0F",
-          color: "#FAFAF8",
-          padding: "60px",
-          fontFamily: "sans-serif",
-        }}
-      >
-        {/* Header */}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-          <div style={{ display: "flex", fontSize: "24px", opacity: 0.5 }}>refranco.ai</div>
-          {data.creator_name ? (
-            <div style={{ display: "flex", fontSize: "20px", opacity: 0.6 }}>
-              Análisis de {data.creator_name}
-            </div>
-          ) : null}
-        </div>
-
-        {/* Score */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            flex: 1,
-          }}
-        >
-          <div style={{ display: "flex", fontSize: "14px", letterSpacing: "3px", opacity: 0.5, marginBottom: "8px", textTransform: "uppercase" as const }}>
-            Franco Score
-          </div>
-          <div style={{ display: "flex", fontSize: "120px", fontWeight: "bold", lineHeight: 1 }}>{score}</div>
-          <div style={{ display: "flex", fontSize: "28px", fontWeight: "bold", color: verdictColor, marginTop: "8px", letterSpacing: "2px" }}>
-            {verdict}
-          </div>
-          <div style={{ display: "flex", fontSize: "24px", marginTop: "16px", opacity: 0.8 }}>{data.nombre}</div>
-        </div>
-
-        {/* Footer metrics */}
-        <div style={{ display: "flex", justifyContent: "center", gap: "60px", opacity: 0.7 }}>
-          {flujo != null ? (
-            <div style={{ display: "flex", fontSize: "18px" }}>
-              Flujo: {flujo >= 0 ? "+" : ""}{Math.round(flujo / 1000)}K/mes
-            </div>
-          ) : null}
-          {rent != null ? (
-            <div style={{ display: "flex", fontSize: "18px" }}>Rent: {fmtPct(rent, 1)}</div>
-          ) : null}
-          <div style={{ display: "flex", fontSize: "18px" }}>{data.comuna}</div>
-        </div>
-      </div>
-    ),
-    { width: 1200, height: 630 }
-  );
+  return imagenInforme({ creador: data.creator_name ?? null, nombre: data.nombre, comuna: data.comuna, score, verdict, verdictColor, flujo, rent, regla });
 }

@@ -41,6 +41,9 @@ import { ChipVeredicto } from "@/components/analysis/shared/ChipVeredicto";
 import { ArchiveSearch } from "./archive-search";
 import { RowActions } from "./row-actions";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
+
+/** El nombre de cada filtro con la regla de Comprar: el del nivel que dicen las filas. */
+const NIVEL_DE_VEREDICTO_FILTRO: Record<Veredicto, string> = { COMPRAR: "Comprar", "AJUSTA SUPUESTOS": "Ajustar", "BUSCAR OTRA": "No conviene" };
 import { textoOrigenArchivo, type OrigenInforme } from "@/lib/guia/seleccion-casa";
 
 /** Hijos que se muestran al expandir un grupo antes de ofrecer «ver el resto». */
@@ -91,6 +94,9 @@ interface Props {
   unidadesVisibles: number;
   /** De los informes de Franco a la vista, de dónde salieron (la selección semanal o la guía): el título de la marca. */
   origenes?: Record<string, OrigenInforme>;
+  /** Con la regla de Comprar encendida para la persona (tanda 7, segunda parte): el filtro nombra los niveles como las filas
+   *  («No conviene» en vez de «Buscar otro»). */
+  conRegla?: boolean;
 }
 
 // ─── La marca de origen ─────────────────────────────────────────────────────
@@ -175,9 +181,14 @@ function CeldasNumericas({ row }: { row: AnalisisDashboardRow }) {
   return (
     <>
       <td className="h-10 px-2.5 text-right align-middle">
-        <span className="text-[13px] font-bold" style={{ color: colorDelPuntaje(veredictoDisplay(row)) }}>
-          {row.score_efectivo}
-        </span>
+        {/* Con la regla de Comprar, sin puntaje: el nivel lo dice el chip (tanda 7, segunda parte). */}
+        {row.regla_nivel ? (
+          <span className="text-[13px] text-[var(--franco-text-muted)]" data-panel="sin-puntaje">—</span>
+        ) : (
+          <span className="text-[13px] font-bold" style={{ color: colorDelPuntaje(veredictoDisplay(row)) }}>
+            {row.score_efectivo}
+          </span>
+        )}
       </td>
       <td
         className="h-10 whitespace-nowrap px-2.5 text-right align-middle text-[13px] font-medium tabular-nums"
@@ -247,7 +258,7 @@ function FilaAnalisis({
         {row.comuna}
       </td>
       <td className="h-10 px-2.5 align-middle"><ModChip label={modalidadLabel(row)} /></td>
-      <td className="h-10 px-2.5 align-middle"><ChipVeredicto v={veredictoDisplay(row)} /></td>
+      <td className="h-10 px-2.5 align-middle"><ChipVeredicto v={veredictoDisplay(row)} etiqueta={row.regla_nivel ?? null} /></td>
       <CeldasNumericas row={row} />
       <td className="h-10 px-2.5 align-middle">
         {/* Capa que hace clickeable TODA la fila. Va acá y no como ::after del link del nombre: esa celda trunca
@@ -290,7 +301,7 @@ function FilaGrupo({ item, params, abierto }: { item: GrupoItem; params: Dashboa
 
 // ─── La lista ───────────────────────────────────────────────────────────────
 
-export function Archive({ rows, items, siblings, total, hasMore, params, stats, unidadesVisibles, origenes = {} }: Props) {
+export function Archive({ rows, items, siblings, total, hasMore, params, stats, unidadesVisibles, origenes = {}, conRegla = false }: Props) {
   const { por_modalidad: mod, por_veredicto: ver, por_origen: orig } = stats;
   const filtrando = params.q !== "" || params.mod !== "todas" || params.v !== "todos" || params.origen !== "todos";
   const veredictos: Veredicto[] = ["COMPRAR", "AJUSTA SUPUESTOS", "BUSCAR OTRA"];
@@ -359,7 +370,7 @@ export function Archive({ rows, items, siblings, total, hasMore, params, stats, 
                 activo={params.v === v}
                 rojo={v === "BUSCAR OTRA"}
               >
-                {etiquetaVeredicto(v)}
+                {conRegla ? NIVEL_DE_VEREDICTO_FILTRO[v] : etiquetaVeredicto(v)}
                 <Conteo n={ver[v] ?? 0} />
               </Chip>
             ))}
@@ -496,7 +507,7 @@ export function Archive({ rows, items, siblings, total, hasMore, params, stats, 
                         )}
                       </span>
 
-                      {!esGrupo && <ChipVeredicto v={veredictoDisplay(row)} />}
+                      {!esGrupo && <ChipVeredicto v={veredictoDisplay(row)} etiqueta={row.regla_nivel ?? null} />}
                       <span className="shrink-0 text-[12.5px] font-medium tabular-nums" style={{ color: flujo < 0 ? "var(--signal-red)" : "var(--franco-text)" }}>
                         {fmtCLPSigned(flujo)}
                       </span>

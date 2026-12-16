@@ -22,7 +22,7 @@ export function ChipInformePropio({ resumen, noche, enColumna = true }: {
       <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {v && esVeredicto(v) ? (
           <>
-            <ChipVeredicto v={v} puntaje={resumen.score} />
+            <ChipVeredicto v={v} puntaje={resumen.nivel ? null : resumen.score} etiqueta={resumen.nivel ?? null} />
             <span className="text-[12px] text-[var(--franco-text-secondary)]" data-informe-propio="fecha">{INFORME_PROPIO_COPY.fecha(resumen)}</span>
           </>
         ) : (

@@ -61,6 +61,10 @@ export interface AnalisisDashboardRow {
   u_comprar: boolean;
   u_ajusta: boolean;
   u_buscar: boolean;
+  /** El nivel de la regla de Comprar del informe (tanda 7, segunda parte): no viene de la vista; lo pone /dashboard leyendo
+   *  `results.regla` cuando la regla está encendida para la persona (regla-comprar/panel-servidor.ts). Con él, el panel dice el nivel
+   *  y no muestra el puntaje. */
+  regla_nivel?: "Comprar" | "Ajustar" | "No conviene" | null;
   /** ¿Salió de un aviso que mostró Franco (la selección semanal, el aviso inmediato o la guía)? `input_data.origenAviso`
    *  (migración 20261017_dashboard_de_franco.sql). Lo del wizard, false. */
   de_franco: boolean;

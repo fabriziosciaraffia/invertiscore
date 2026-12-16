@@ -19,7 +19,11 @@ export interface ResumenInforme {
   score: number | null;
   /** created_at del informe (ISO). */
   fecha: string;
+  /** El nivel de la regla de Comprar del informe (tanda 7, segunda parte): con él, el chip dice «Comprar / Ajustar / No conviene» sin
+   *  puntaje, y sin la línea de la noche. Lo pone informe-propio-servidor.ts con la regla encendida. */
+  nivel?: "Comprar" | "Ajustar" | "No conviene" | null;
 }
+
 
 /** Lo que dice la noche de ese depto (la evaluación de la tarjeta). */
 export interface VeredictoNoche {
@@ -40,9 +44,10 @@ export function fechaInforme(iso: string | null | undefined): string {
   return dia && mes ? `${dia}-${MESES[mes - 1]}` : "";
 }
 
-/** El chip de la casa en texto («✓ Comprar · 79»), como lo dibuja ChipVeredicto. */
-function chipTexto(veredicto: string | null, score: number | null): string | null {
+/** El chip de la casa en texto («✓ Comprar · 79»), como lo dibuja ChipVeredicto. Con la regla, el nivel y sin puntaje. */
+function chipTexto(veredicto: string | null, score: number | null, nivel: string | null = null): string | null {
   if (!veredicto || !esVeredicto(veredicto)) return null;
+  if (nivel) return `${signoVeredicto(veredicto)} ${nivel}`;
   return `${signoVeredicto(veredicto)} ${etiquetaVeredicto(veredicto, "frase")}${score != null ? ` · ${score}` : ""}`;
 }
 
@@ -66,7 +71,7 @@ export const INFORME_PROPIO_COPY = {
 
 /** El chip del informe de la persona, en texto: «✓ Comprar · 79 · tu informe del 13-oct». */
 export function chipInforme(r: ResumenInforme): string {
-  const chip = chipTexto(r.veredicto, r.score);
+  const chip = chipTexto(r.veredicto, r.score, r.nivel ?? null);
   return chip ? `${chip} · ${INFORME_PROPIO_COPY.fecha(r)}` : INFORME_PROPIO_COPY.sinVeredicto(r);
 }
 
@@ -77,6 +82,9 @@ export function chipInforme(r: ResumenInforme): string {
 export function lineaNoche(r: ResumenInforme, noche: VeredictoNoche | null | undefined): string | null {
   if (!noche) return null;
   const vN = noche.veredicto ?? null, sN = noche.score ?? null;
+  // Con la regla, sin línea de la noche: lo que las tarjetas pasan como «noche» es el veredicto y el puntaje del MOTOR, y compararlo con
+  // el nivel de la regla diría un cambio que no hubo (tanda 7, segunda parte).
+  if (r.nivel) return null;
   const cambiaVeredicto = !!vN && !!r.veredicto && vN !== r.veredicto;
   const cambiaScore = sN != null && sN !== r.score;
   if (!cambiaVeredicto && !cambiaScore) return null;

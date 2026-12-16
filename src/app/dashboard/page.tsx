@@ -34,6 +34,7 @@ import { AbrirPorAncla, FilaPlegada, PerfilBusquedaCasa } from "./casa";
 import { GuardadosCasa } from "./guardados-casa";
 import { guardadosParaCasa } from "@/lib/explorar/guardados-servidor";
 import { reglaEncendida } from "@/lib/regla-comprar/interruptor";
+import { conNivel, nivelesDeRegla } from "@/lib/regla-comprar/panel-servidor";
 import { aporteDelPerfil } from "@/lib/regla-comprar/perfil-servidor";
 import { plazoDelPerfil } from "@/lib/explorar/flujo-plazo-servidor";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
@@ -224,13 +225,17 @@ export default async function DashboardPage({
   const params = parseParams(searchParams);
   const filtros = { userId: user.id, q: params.q || undefined, modalidad: params.mod, veredicto: params.v, origen: params.origen };
   const tope = (params.page + 1) * PAGE_SIZE;
-  const [stats, plano, todas] = informes > 0
+  const [stats, planoMotor, todasMotor] = informes > 0
     ? await Promise.all([
         fetchDashboardStats(supabase, user.id),
         params.group ? Promise.resolve(null) : queryDashboardRows(supabase, { ...filtros, sort: "fecha", dir: "desc", page: 0, pageSize: tope }),
         params.group ? fetchAllUnits(supabase, filtros) : Promise.resolve(null),
       ])
     : [null, null, null];
+  // CON LA REGLA DE COMPRAR (tanda 7, segunda parte): el informe creado con la regla dice en el panel su nivel, sin puntaje.
+  const nivelesRegla = regla && (todasMotor || planoMotor) ? await nivelesDeRegla(admin, user.id, (todasMotor ?? planoMotor?.rows ?? []).map((r) => r.id)) : {};
+  const todas = todasMotor ? conNivel(todasMotor, nivelesRegla) : null;
+  const plano = planoMotor ? { ...planoMotor, rows: conNivel(planoMotor.rows, nivelesRegla) } : null;
   const agrupacion = todas ? agruparPorPropiedad(todas, params.sort, params.dir) : null;
   const itemsVisibles = agrupacion ? agrupacion.slice(0, tope) : undefined;
   const filasPagina = plano?.rows ?? [];
@@ -320,6 +325,7 @@ export default async function DashboardPage({
                   stats={stats}
                   unidadesVisibles={unidadesVisibles}
                   origenes={origenes}
+                  conRegla={regla}
                 />
               </div>
             </FilaPlegada>
