@@ -229,7 +229,8 @@ export default function LeverageSection() {
             <p className="mb-3 font-mono text-[9px] uppercase tracking-[0.12em] text-[#C8323C]">
               APALANCAMIENTO INMOBILIARIO
             </p>
-            <h2 className="font-heading text-3xl font-bold leading-[1.1] tracking-tight text-white md:text-[34px]">
+            {/* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): los títulos y las cifras grandes de la guía de /aprende pasan de Source Serif a Inter; la única serifa de la app es la marca. */}
+            <h2 className="font-ui text-3xl font-bold leading-[1.1] tracking-tight text-white md:text-[34px]">
               ¿Por qué invertir en un depto que pierde plata cada mes?
             </h2>
             <p className="mt-3.5 max-w-lg font-body text-[15px] leading-relaxed text-white/45">
@@ -247,7 +248,7 @@ export default function LeverageSection() {
             <div className="mb-6 flex items-center gap-3">
               <StepNumber n={1} />
               <div>
-                <h3 className="font-heading text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
+                <h3 className="font-ui text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
                   Pones 20%, controlas 100%
                 </h3>
                 <p className="mt-1 font-body text-[13px] text-[var(--franco-text-muted)]">
@@ -311,7 +312,7 @@ export default function LeverageSection() {
                 <p className="mb-2 font-mono text-[9px] uppercase tracking-wider text-[var(--franco-text-muted)]">
                   MULTIPLICADOR
                 </p>
-                <p className="font-heading text-[52px] font-bold leading-none text-[var(--franco-bg)]">
+                <p className="font-ui text-[52px] font-bold leading-none text-[var(--franco-bg)]">
                   5x
                 </p>
                 <p className="mt-2.5 font-body text-[11px] leading-snug text-[var(--franco-text-muted)]">
@@ -345,7 +346,7 @@ export default function LeverageSection() {
             <div className="mb-6 flex items-center gap-3">
               <StepNumber n={2} />
               <div>
-                <h3 className="font-heading text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
+                <h3 className="font-ui text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
                   Sí, pierdes plata cada mes
                 </h3>
                 <p className="mt-1 font-body text-[13px] text-[var(--franco-text-muted)]">
@@ -418,7 +419,7 @@ export default function LeverageSection() {
             <div className="mb-6 flex items-center gap-3">
               <StepNumber n={3} />
               <div>
-                <h3 className="font-heading text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
+                <h3 className="font-ui text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
                   Mientras tanto, dos cosas pasan
                 </h3>
                 <p className="mt-1 font-body text-[13px] text-[var(--franco-text-muted)]">
@@ -501,7 +502,7 @@ export default function LeverageSection() {
             <div className="mb-6 flex items-center gap-3">
               <StepNumber n={4} />
               <div>
-                <h3 className="font-heading text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
+                <h3 className="font-ui text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
                   El balance final
                 </h3>
                 <p className="mt-1 font-body text-[13px] text-[var(--franco-text-muted)]">
@@ -566,7 +567,7 @@ export default function LeverageSection() {
                 </p>
               </div>
               <div className="text-center">
-                <p className="font-heading text-[44px] font-bold leading-none text-white">
+                <p className="font-ui text-[44px] font-bold leading-none text-white">
                   {fmtMult(last10.retorno, 1)}
                 </p>
                 <p className="mt-1 font-mono text-[9px] uppercase tracking-wide text-[#C8323C]">
@@ -583,7 +584,7 @@ export default function LeverageSection() {
         <div className="mx-auto max-w-6xl">
           <FadeIn>
             <div className="mb-7 text-center">
-              <h3 className="font-heading text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
+              <h3 className="font-ui text-[22px] font-bold tracking-tight text-[var(--franco-bg)]">
                 Juega con los números
               </h3>
               <p className="mt-1.5 font-body text-[13px] text-[var(--franco-text-muted)]">
@@ -803,7 +804,7 @@ export default function LeverageSection() {
                 style={{ background: "linear-gradient(135deg, var(--franco-bg), var(--franco-elevated))" }}
               >
                 <p className="mb-1 font-body text-[9px] uppercase text-white/35">RETORNO</p>
-                <p className="font-heading text-[24px] font-bold text-white md:text-[28px]">
+                <p className="font-ui text-[24px] font-bold text-white md:text-[28px]">
                   {fmtMult(last.retorno, 1)}
                 </p>
                 <p className="mt-0.5 font-body text-[9px] text-white/35">sobre tu inversión</p>
