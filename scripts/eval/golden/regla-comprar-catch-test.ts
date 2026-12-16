@@ -1106,16 +1106,16 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
       // la imagen: con la regla, el nivel y el titular; nunca «Franco Score» ni el puntaje
       const OG = await import("../../../src/lib/og/imagen-informe");
       const datos = { creador: null, nombre: "Depto", comuna: "Ñuñoa", score: 57, verdict: "AJUSTA SUPUESTOS", verdictColor: "#C8323C", flujo: -168000, rent: 4.5 };
-      const conR = JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: { ...base, nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4 } as RI }));
+      const conR = JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: { ...base, nivel: "No conviene", nivelSinMargen: "No conviene", gEmpate: 4 } as unknown as RI }));
       const sinR = JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: null }));
       if (/Franco Score|"57"|:57[,}]/.test(conR) || !/NO CONVIENE/.test(conR) || !/El veredicto de Franco/.test(conR) || !/#C8323C/.test(conR)) F("20 · la imagen para compartir con la regla muestra el puntaje (o no dice el nivel en su color)");
       if (!/Franco Score/.test(sinR)) F("20 · sin la regla, la imagen para compartir cambió");
-      if (/#C8323C/.test(JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: { ...base } as RI })))) F("20 · la imagen pinta de rojo un Comprar (el rojo es solo para No conviene)");
+      if (/#C8323C/.test(JSON.stringify(OG.elementoImagenInforme({ ...datos, regla: { ...base } as unknown as RI })))) F("20 · la imagen pinta de rojo un Comprar (el rojo es solo para No conviene)");
       const ogr = codigo("src/app/api/og/route.tsx");
       if (!/const regla = await reglaVisibleDeFila\(supabase, /.test(ogr) || !/return imagenInforme\(\{[^}]*regla \}\);/.test(ogr)) F("20 · /api/og no lee la regla de la fila");
       const meta = codigo("src/app/analisis/[id]/page.tsx");
       if (!/const description = regla\s*\? COMPARTIR_REGLA\.descripcion\(creatorText, regla, data\.comuna\)/.test(meta)) F("20 · la vista previa del enlace con la regla dice el Franco Score");
-      if (/Franco Score|\d+\/100/.test(I.COMPARTIR_REGLA.descripcion("", { ...base, nivel: "No conviene", gEmpate: 4 } as RI, "Ñuñoa"))) F("20 · la descripción con la regla lleva puntaje");
+      if (/Franco Score|\d+\/100/.test(I.COMPARTIR_REGLA.descripcion("", { ...base, nivel: "No conviene", gEmpate: 4 } as unknown as RI, "Ñuñoa"))) F("20 · la descripción con la regla lleva puntaje");
       const cs = codigo("src/lib/regla-comprar/compartir-servidor.ts");
       if (!/return \(await reglaEncendida\(admin, fila\.user_id\)\.catch\(\(\) => false\)\) \? r : null;/.test(cs)) F("20 · lo que se comparte lee la regla aunque esté apagada para el dueño");
       const mig = codigo("supabase/migrations/20261218_panel_nivel_regla.sql");
