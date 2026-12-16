@@ -48,9 +48,11 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
   {
     const leones = D({ nombre: "Los Leones", precioUF: 3691, arriendo: 809000, rindePct: 6.3, flujo: 99047, score: 82 });
     const valdivia = D({ nombre: "Pedro de Valdivia", precioUF: 3201, arriendo: 602000, rindePct: 5.4, flujo: 5392, score: 71 });
+    // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3, decisión de Fabrizio): los montos en pesos van a miles; la frase dice «$99.000»
+    // y «$5.000», no «$99.047» y «$5.392». Quién gana sigue saliendo de las cifras exactas (los umbrales no cambian).
     const casos: Array<[string, string, string]> = [
-      ["gana en las dos (lámina 14a)", quienGanaDos(leones, valdivia), "Por los números, el de Los Leones: te sobran $99.047 al mes contra $5.392, y rinde 6,3 % contra 5,4 %."],
-      ["el orden no cambia al ganador", quienGanaDos(valdivia, leones), "Por los números, el de Los Leones: te sobran $99.047 al mes contra $5.392, y rinde 6,3 % contra 5,4 %."],
+      ["gana en las dos (lámina 14a)", quienGanaDos(leones, valdivia), "Por los números, el de Los Leones: te sobran $99.000 al mes contra $5.000, y rinde 6,3 % contra 5,4 %."],
+      ["el orden no cambia al ganador", quienGanaDos(valdivia, leones), "Por los números, el de Los Leones: te sobran $99.000 al mes contra $5.000, y rinde 6,3 % contra 5,4 %."],
       ["cada uno gana en una", quienGanaDos(D({ nombre: "Ñuble", flujo: 80000, rindePct: 5.2 }), D({ nombre: "Irarrázaval", flujo: 20000, rindePct: 6.1 })), "Cada uno gana en algo: el de Ñuble deja más al mes ($60.000 de diferencia) y el de Irarrázaval rinde más (6,1 % contra 5,2 %)."],
       ["parejos, desempata el puntaje", quienGanaDos(D({ nombre: "Ñuble", flujo: 50000, rindePct: 6.0, score: 79 }), D({ nombre: "Irarrázaval", flujo: 45000, rindePct: 6.1, score: 84 })), "Por los números van parejos; el puntaje desempata a favor del de Irarrázaval (84 contra 79)."],
       ["parejos y el mismo puntaje", quienGanaDos(D({ nombre: "Ñuble", flujo: 50000, rindePct: 6.0 }), D({ nombre: "Irarrázaval", flujo: 45000, rindePct: 6.1 })), "Por los números van parejos: el informe de cada uno dice cuál te conviene más."],
@@ -66,12 +68,12 @@ export async function runCompararMapa(F: (m: string) => void, o: { mostrar?: boo
     if (!/parejos/.test(quienGanaDos(D({ nombre: "Ñuble", flujo: 60000, rindePct: 6.2 }), D({ nombre: "Irarrázaval", flujo: 50000, rindePct: 6.0 })))) F("1 · una diferencia de $10.000 y 0,2 puntos no cuenta como parejos");
     // Tres deptos: uno gana a los otros dos, o se dice en qué gana cada uno.
     const tres = quienGana([leones, valdivia, D({ nombre: "Manquehue", flujo: 30000, rindePct: 5.8 })]);
-    if (tres !== "Por los números, el de Los Leones: te sobran $99.047 al mes y rinde 6,3 %, más que el de Pedro de Valdivia y el de Manquehue.") F(`1 · con tres, la frase del ganador («${tres}»)`);
+    if (tres !== "Por los números, el de Los Leones: te sobran $99.000 al mes y rinde 6,3 %, más que el de Pedro de Valdivia y el de Manquehue.") F(`1 · con tres, la frase del ganador («${tres}»)`);
     const sinGanador = quienGana([D({ nombre: "A", flujo: 90000, rindePct: 5 }), D({ nombre: "B", flujo: 10000, rindePct: 7 }), D({ nombre: "C", flujo: 40000, rindePct: 6 })]);
     if (sinGanador !== "Ninguno gana en todo: el de A deja más al mes y el de B rinde más (7,0 %).") F(`1 · con tres sin ganador («${sinGanador}»)`);
     // La condición del Ajustar o del No conviene, con tres (corrección del 9-dic, punto C).
     const conCond = quienGana([leones, D({ nombre: "Ñuble", clase: "ajustar", convieneDesdeUF: 2810, flujo: 20000, rindePct: 5.2 }), D({ nombre: "Irarrázaval", clase: "no", flujo: -30000, rindePct: 4.1 })]);
-    if (conCond !== "Por los números, el de Los Leones: te sobran $99.047 al mes y rinde 6,3 %, más que el de Ñuble y el de Irarrázaval. El de Ñuble conviene desde UF 2.810. El de Irarrázaval no conviene a ese precio.") F(`1 · con tres, la frase no dice la condición del Ajustar o del No conviene («${conCond}»)`);
+    if (conCond !== "Por los números, el de Los Leones: te sobran $99.000 al mes y rinde 6,3 %, más que el de Ñuble y el de Irarrázaval. El de Ñuble conviene desde UF 2.810. El de Irarrázaval no conviene a ese precio.") F(`1 · con tres, la frase no dice la condición del Ajustar o del No conviene («${conCond}»)`);
     if (!/El de A conviene solo con un precio menor\. El de B conviene desde UF 2\.500\./.test(quienGana([D({ nombre: "A", flujo: 90000, rindePct: 5, clase: "ajustar", convieneDesdeUF: null }), D({ nombre: "B", flujo: 10000, rindePct: 7, clase: "ajustar", convieneDesdeUF: 2500 }), D({ nombre: "C", flujo: 40000, rindePct: 6 })]))) F("1 · con tres sin ganador, la frase no dice la condición del Ajustar");
     if (quienGana([leones]) !== K.elegirOtro) F("1 · con uno solo, no pide otro");
     // Dos con el mismo nombre se distinguen por el precio.
@@ -442,13 +444,14 @@ function runCifrasNo(F: (m: string) => void): void {
  *  sobra; «Te sobran al mes» sigue con su +. La vista usa cifraAlMes en la celda y el rótulo; la tarjeta del mapa ya iba sin signo. */
 export function runPonesSinSigno(F: (m: string) => void): void {
   const pones = cifraAlMes(-135975), sobran = cifraAlMes(99047), cero = cifraAlMes(0), nada = cifraAlMes(null);
-  if (pones.et !== "Pones al mes" || pones.v !== "$135.975") F(`9 · «Pones al mes» con −135.975 dice «${pones.et} ${pones.v}» (va sin signo: «$135.975»)`);
-  if (sobran.et !== "Te sobran al mes" || sobran.v !== "+$99.047") F(`9 · «Te sobran al mes» con 99.047 dice «${sobran.et} ${sobran.v}» (sigue con su +)`);
+  // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3): a miles. «Pones al mes $136.000» sin signo y «Te sobran al mes +$99.000».
+  if (pones.et !== "Pones al mes" || pones.v !== "$136.000") F(`9 · «Pones al mes» con −135.975 dice «${pones.et} ${pones.v}» (va sin signo y a miles: «$136.000»)`);
+  if (sobran.et !== "Te sobran al mes" || sobran.v !== "+$99.000") F(`9 · «Te sobran al mes» con 99.047 dice «${sobran.et} ${sobran.v}» (sigue con su +)`);
   if (cero.et !== "Te sobran al mes" || cero.v !== "+$0" || nada.v !== "—") F(`9 · el cero o el sin dato cambian de forma («${cero.et} ${cero.v}», «${nada.v}»)`);
   const vista = leer("src/app/explorar/comparar-mapa-vista.tsx");
   if (!vista.includes("<dt>{cifraAlMes(c.flujo).et}</dt>") || !vista.includes("data-explorar=\"comparar-flujo\">{cifraAlMes(c.flujo).v}</dd>")) F("9 · la celda de la comparación no usa cifraAlMes (rótulo y cifra)");
   const tarjeta = leer("src/app/explorar/tarjeta-pin.tsx");
-  if (!tarjeta.includes("{neg ? TARJETA_COPY.pones : TARJETA_COPY.teSobran}") || !tarjeta.includes("`$${miles(Math.abs(flujoVisto))}`")) F("9 · la tarjeta del mapa dejó de decir «Pones al mes» con la cifra sin signo");
+  if (!tarjeta.includes("{neg ? TARJETA_COPY.pones : TARJETA_COPY.teSobran}") || !tarjeta.includes("`$${miles(Math.abs(aMilesMes(flujoVisto)))}`")) F("9 · la tarjeta del mapa dejó de decir «Pones al mes» con la cifra sin signo");
 }
 
 export async function runCompararMapaTier(): Promise<{ hard: number }> {

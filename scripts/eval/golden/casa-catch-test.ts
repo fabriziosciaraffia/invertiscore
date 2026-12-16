@@ -242,7 +242,8 @@ export function runCasaTier(): { hard: number } {
     if (!/<tr\s+className=\{`group relative /.test(fila) || !/<EnlaceCarga href=\{abrir\} aria-hidden="true" tabIndex=\{-1\} className="absolute inset-0 z-0" \/>/.test(fila) || !/<EnlaceCarga href=\{abrir\} aria-label=\{displayDireccion\(row\)\} className="absolute inset-0 z-0" \/>/.test(tel)) F("11 · la fila entera no abre el informe");
     // En el teléfono: una línea —nombre, veredicto, flujo y fecha—; los filtros de lado; buscar y agrupar se quedan.
     const li = tel.slice(tel.indexOf("<li"), tel.indexOf("</li>"));
-    const piezas = [": displayDireccion(row)}", "<ChipVeredicto v={veredictoDisplay(row)} />", "{fmtCLPSigned(flujo)}", "{fmtFechaCorta(row.created_at)}"].map((t) => li.indexOf(t));
+    // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 3 y 4): el flujo va a miles y en tinta; la pieza es la misma, redondeada.
+    const piezas = [": displayDireccion(row)}", "<ChipVeredicto v={veredictoDisplay(row)} />", "{fmtCLPSigned(Math.round(flujo / 1000) * 1000 || 0)}", "{fmtFechaCorta(row.created_at)}"].map((t) => li.indexOf(t));
     if (piezas.some((i) => i < 0) || piezas.some((i, k) => k > 0 && i < piezas[k - 1]) || /flex-wrap|<div className="mt-1/.test(li) || !/className=\{`relative flex min-h-\[48px\] items-center/.test(li)) F("11 · en el teléfono la tarjeta no es una línea con nombre, veredicto, flujo y fecha");
     if (!/className="-mx-3 mt-2\.5 flex flex-nowrap items-center gap-1\.5 overflow-x-auto px-3 [^"]*md:flex-wrap/.test(arch)) F("11 · en el teléfono los filtros no se desplazan de lado");
     if (!/<ArchiveSearch params=\{params\} \/>/.test(arch) || !/href=\{buildHref\(params, \{ group: !params\.group, open: \[\] \}\)\}\s*role="switch"/.test(arch) || !/Agrupar por propiedad\s*<\/EnlaceCarga>/.test(arch)) F("11 · se fueron buscar o agrupar por propiedad");

@@ -113,7 +113,8 @@ export async function runFrancoDeptoP7(F: (m: string) => void, o: { mostrar?: bo
   // ── 6 · LOS TEXTOS APROBADOS ──
   {
     if (INFORME_DE_AVISO.antiguedadSupuesta["no-dice"] !== "No sabemos la antigüedad; Franco supuso 25 años.") F("22 · 6 · la nota de la antigüedad no dice el texto aprobado");
-    if (VER_TODO !== "Ver todo lo que Franco notó") F("22 · 6 · «Ver todo lo que Franco notó» no está aplicado");
+    // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 5, decisión de Fabrizio): sin lenguaje interno, «Ver todo lo que vimos».
+    if (VER_TODO !== "Ver todo lo que vimos") F("22 · 6 · «Ver todo lo que vimos» no está aplicado");
     const df = leer("src/lib/invierte-v2/depto-flujo.ts");
     if (/"[^"]*según la publicación[^"]*"|"Cambios en la publicación"|"Según la publicación"/.test(df)) F("22 · 6 · la página del depto sigue nombrando la publicación");
     if (/Cambió la publicación de/.test(leer("src/lib/email/correos.ts"))) F("22 · 6 · el correo de cambios sigue nombrando la publicación");

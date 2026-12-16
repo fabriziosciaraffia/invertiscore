@@ -278,7 +278,8 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
     if (!/data-recien="1"/.test(suya) || /data-recien/.test(t.replace(suya, ""))) F("7 · al volver, la tarjeta del pin no queda marcada para desbloquearse (o se marcan otras)");
     if (!texto(suya).includes("Listo, ya tienes tu cuenta. Tu regalo está listo para este depto.")) F("7 · la tarjeta de la vuelta no dice «Listo, ya tienes tu cuenta. Tu regalo está listo para este depto.»");
     if (!/data-explorar="analizar"[^>]*>\s*Ver este depto · usa tu regalo/.test(suya)) F("7 · el botón de la vuelta no dice «Ver este depto · usa tu regalo»");
-    if (!/142\.264/.test(suya) || /data-explorar="borroso"/.test(suya)) F("7 · la tarjeta de la vuelta no muestra las cifras nítidas");
+    // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3): a miles, 142.264 se dibuja $142.000.
+    if (!/142\.000/.test(suya) || /data-explorar="borroso"/.test(suya)) F("7 · la tarjeta de la vuelta no muestra las cifras nítidas");
     const sinRegalo = texto(dibujar(createElement(modTar.TarjetaPin, { ...baseTar, recien: { avisoId: PIN2.avisoId, regalo: false } })));
     if (!sinRegalo.includes("Listo, ya tienes tu cuenta.") || sinRegalo.includes("regalo")) F("7 · sin regalo, la vuelta igual habla del regalo");
     if (/data-recien/.test(dibujar(createElement(modTar.TarjetaPin, { ...baseTar, sinCuenta: true, recien: { avisoId: PIN2.avisoId, regalo: true } })))) F("7 · sin cuenta la tarjeta se marca como recién desbloqueada");

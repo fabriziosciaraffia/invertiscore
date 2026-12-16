@@ -200,7 +200,8 @@ export async function runExplorarTier(): Promise<{ hard: number }> {
   const cap = ex.capRatePct(500000, 3600, 39000);
   if (cap == null || Math.abs(cap - 4.2735) > 0.01 || ex.capRatePct(null, 3600, 39000) !== null || ex.capRatePct(500000, 3600, null) !== null) F(`6 · el cap rate: ${cap}`);
   if (ex.ufPorM2(3600, 61) == null || Math.abs((ex.ufPorM2(3600, 61) ?? 0) - 59.016) > 0.01 || ex.ufPorM2(3600, 0) !== null) F("6 · los UF por m²");
-  if (ex.pctUno(4.2735) !== "4,3 %" || ex.flujoTexto(-45120) !== "−$45.120" || ex.flujoTexto(142000) !== "+$142.000") F("6 · los formatos");
+  // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3, decisión de Fabrizio): los montos en pesos van a miles: −45.120 es «−$45.000».
+  if (ex.pctUno(4.2735) !== "4,3 %" || ex.flujoTexto(-45120) !== "−$45.000" || ex.flujoTexto(142264) !== "+$142.000") F("6 · los formatos");
   const cerca = [{ avisoId: "a", lat: -33.43, lng: -70.61 }, { avisoId: "b", lat: -33.43009, lng: -70.61 }, { avisoId: "c", lat: -33.47, lng: -70.56 }];
   const g12 = ex.agruparPines(cerca, 12, new Set(["b"]));
   if (g12.length !== 2 || !g12.some((x) => x.n === 2 && x.analizados === 1 && x.ids.includes("a") && x.ids.includes("b")) || !g12.some((x) => x.n === 1 && x.ids[0] === "c")) F(`6 · a zoom 12 dos pines a 10 m no se agrupan (o el lejano sí): ${JSON.stringify(g12)}`);
@@ -229,7 +230,7 @@ export async function runExplorarTier(): Promise<{ hard: number }> {
 
   // ── 7 · el pop-up con «Cambiar» ──
   const tc = ex.textoCambio({ antes: { pie: 20, veredicto: "COMPRAR", score: 88, flujo: 88363 }, despues: { pie: 10, plazo: 25, veredicto: "AJUSTA SUPUESTOS", score: 61, flujo: -45120 } }, (v) => (v === "COMPRAR" ? "Comprar" : v === "AJUSTA SUPUESTOS" ? "Ajustar" : "Buscar otro"));
-  if (tc.titulo !== "Con pie 10 % este depto da Ajustar." || tc.detalle !== "Flujo mensual −$45.120 de tu bolsillo. Con 20 % daba Comprar 88 y +$88.363." || !tc.empeora) F(`7 · el texto del cambio: ${JSON.stringify(tc)}`);
+  if (tc.titulo !== "Con pie 10 % este depto da Ajustar." || tc.detalle !== "Pones $45.000 al mes. Con 20 % daba Comprar 88 y +$88.000." /* acta 15-dic-2026: «Te sobran / Pones al mes», a miles */ || !tc.empeora) F(`7 · el texto del cambio: ${JSON.stringify(tc)}`);
   const tc2 = ex.textoCambio({ antes: { pie: 20, veredicto: "COMPRAR", score: 88, flujo: 88363 }, despues: { pie: 30, plazo: 25, veredicto: "COMPRAR", score: 92, flujo: 150000 } }, (v) => (v === "COMPRAR" ? "Comprar" : v));
   if (tc2.titulo !== "Con pie 30 % este depto da Comprar 92." || tc2.empeora) F(`7 · con más pie: ${JSON.stringify(tc2)}`);
   if (!ex.esPiePopup(10) || ex.esPiePopup(12) || !ex.esPlazoPopup(20) || ex.esPlazoPopup(35)) F("7 · las listas del pop-up");

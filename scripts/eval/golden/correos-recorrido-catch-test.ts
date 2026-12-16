@@ -96,9 +96,11 @@ export async function runCorreosRecorridoTier(): Promise<{ hard: number }> {
   // Los datos del pop-up del wizard (13-oct-2026, pedido de Fabrizio): precio por m², pie, dividendo, retorno bruto, más
   // el precio y la superficie; con el mismo dividendo del wizard (UF 3.184 a 4,2% en 25 años) y «—» sin con qué.
   const der = derivadosAviso({ precioUF: 3980, m2: 57 }, { piePct: 20, plazoAnios: 25 }, { tasa: 4.2, uf: 39500, arriendo: 620000 }).map((x) => `${x.label}: ${x.valor}`).join(" · ");
-  if (der !== "Precio: UF 3.980 · Precio por m²: 70 UF/m² · Superficie: 57 m² · Pie: UF 796 · Dividendo: $677.817/mes · Retorno bruto: 4,7% anual") F(`5 · el aviso no muestra los datos del wizard (${der})`);
+  // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 2, decisión de Fabrizio): «Retorno bruto · 4,7% anual» pasa a «Rinde al año (bruto) ·
+  // 4,7%» (el rótulo ya dice «al año»). El dividendo sigue exacto: es el mismo del wizard, que se fija aparte.
+  if (der !== "Precio: UF 3.980 · Precio por m²: 70 UF/m² · Superficie: 57 m² · Pie: UF 796 · Dividendo: $677.817/mes · Rinde al año (bruto): 4,7%") F(`5 · el aviso no muestra los datos del wizard (${der})`);
   const sinCon = derivadosAviso({ precioUF: 3980, m2: 57 }, { piePct: 20, plazoAnios: 25 }, { tasa: null, uf: 39500, arriendo: null });
-  if (sinCon.find((x) => x.label === "Dividendo")?.valor !== "—" || sinCon.find((x) => x.label === "Retorno bruto")?.valor !== "—") F("5 · sin la tasa o el arriendo, el aviso inventa el dividendo o el retorno");
+  if (sinCon.find((x) => x.label === "Dividendo")?.valor !== "—" || sinCon.find((x) => x.label === "Rinde al año (bruto)")?.valor !== "—") F("5 · sin la tasa o el arriendo, el aviso inventa el dividendo o el retorno");
   const aviso = sinComentarios(leer("src/components/guia/AvisoAntesDeAnalizar.tsx"));
   // ⚠ ACTA (23-oct-2026, goal Explorar) · el aviso tiene «Cambiar» (prop `cambio`, desde el mapa): los derivados siguen a la combinación elegida
   // (`combo`, que arranca en la del perfil) y la línea destacada es la de siempre cuando no hay `cambio`.

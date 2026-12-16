@@ -281,7 +281,8 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
     const imgA = codigo("src/components/guia/ImagenDepto.tsx");
     if (!/onLoad=\{\(\) => setCargada\(src\)\}/.test(imgA) || !/if \(el\?\.complete && el\.naturalWidth > 0\) setCargada\(src\);/.test(imgA) || !/data-cargada=\{cargada === src \? "1" : undefined\}/.test(imgA)) F("7 · la imagen no avisa cuándo cargó (ni mira la que ya estaba en la caché)");
     if (!/\[data-explorar="imagen"\]:not\(\[data-cargada="1"\]\) img \{ opacity: 0; \}/.test(cssT) || !/\.ex-img \{[^}]*width: 96px; height: 96px;[^}]*background: color-mix\(in srgb, var\(--franco-text\) 12%, var\(--franco-card\)\); \}/.test(cssT)) F("7 · mientras carga la foto no hay un gris visible del mismo tamaño");
-    for (const [k, v] of [["precio", "UF 2.800"], ["arriendo", "\\$520\\.000"], ["cap-rate", "5,9 % al año"], ["flujo", "\\$20\\.457"]]) if (!new RegExp(`data-explorar="${k}"[^>]*>${v}<`).test(hC)) F(`7 · la franja no trae ${k} = ${v}`);
+    // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3): el flujo de la franja va a miles (20.457 → $20.000).
+    for (const [k, v] of [["precio", "UF 2.800"], ["arriendo", "\\$520\\.000"], ["cap-rate", "5,9 % al año"], ["flujo", "\\$20\\.000"]]) if (!new RegExp(`data-explorar="${k}"[^>]*>${v}<`).test(hC)) F(`7 · la franja no trae ${k} = ${v}`);
     if (!/data-explorar="analizar"[^>]*>Ver este depto</.test(hC)) F("7 · el botón principal no dice «Ver este depto»");
     // «Cap rate bruto» (26-nov-2026): la tarjeta dice el bruto con su nombre (el informe muestra el neto), con y sin cuenta.
     if (!/<span>Rinde<\/span><b data-explorar="cap-rate">[^<]* al año<\/b>/.test(hC) || !/<span>Rinde<\/span><b class="ex-borroso"/.test(tarjeta(pin(), true))) F("7 · la tarjeta no dice «Rinde X % al año» (con y sin cuenta)");
@@ -297,7 +298,7 @@ export async function runExplorarTodosTier(): Promise<{ hard: number }> {
   if (modTar) {
     const hS = tarjeta(pin(), true);
     if (!/data-explorar="precio">UF 2\.800</.test(hS)) F("8 · sin cuenta, el publicado no se ve");
-    if ((hS.match(/data-explorar="borroso"/g) ?? []).length !== 3 || /\$520\.000|20\.457/.test(hS)) F("8 · sin cuenta, las otras tres cifras no van difuminadas (o viajan)");
+    if ((hS.match(/data-explorar="borroso"/g) ?? []).length !== 3 || /\$520\.000|20\.457|20\.000/.test(hS) /* acta 15-dic-2026: la cifra a miles tampoco viaja */) F("8 · sin cuenta, las otras tres cifras no van difuminadas (o viajan)");
   }
   const u8 = po.compactar([pin()]);
   if ((sinCifras(u8).filas[0] as unknown[]).length !== 13) F("8 · sin cuenta viajan los tramos");

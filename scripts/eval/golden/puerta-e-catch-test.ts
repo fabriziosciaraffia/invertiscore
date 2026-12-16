@@ -121,7 +121,8 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
       const sin = dibujar(createElement(modTar.TarjetaPin, { ...base, sinCuenta: true }));
       const con = dibujar(createElement(modTar.TarjetaPin, { ...base }));
       if (cifras.some((c) => sin.includes(c))) F("2 · la tarjeta sin cuenta dibuja el flujo, el cap rate o la UF por m²");
-      if (!con.includes("142.264")) F("2 · la tarjeta con cuenta perdió el flujo (el fixture no mide)");
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3): el flujo de la tarjeta va a miles: 142.264 se dibuja $142.000.
+      if (!con.includes("142.000")) F("2 · la tarjeta con cuenta perdió el flujo (el fixture no mide)");
       if ((sin.match(/data-explorar="borroso"/g) ?? []).length !== 3 || !sin.includes(ab.BORROSO.flujo) || !/aria-hidden="true" data-explorar="borroso"/.test(sin)) F("2 · la tarjeta sin cuenta no muestra el flujo, el cap rate y la UF por m² borrosos");
       // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 7): antes fijaba el texto «Regístrate gratis para ver este depto»;
       // ahora el botón sin cuenta dice «Ver gratis con tu cuenta» (sigue sin «Ver este depto»). El material de la tríada
@@ -237,7 +238,10 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
         ["«Accede gratis a todos los detalles de este depto.»", tc.includes("Accede gratis a todos los detalles de este depto.")],
         ["el depto en una línea", tc.includes("Providencia · 2D2B · 79 m² · Usado · UF 4.591")],
         // ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio): lo que trae el informe, con la revisión en negrita.
-        ["lo que trae el informe, con «lo que Franco notó en el depto» en negrita", con.includes("Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y <strong>lo que Franco notó en el depto</strong>.")],
+        // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 2, 3 y 5, decisión de Fabrizio): la línea del veredicto dice «te sobran $88.000 al mes» /
+        // «pones $45.000 al mes» (sin «flujo», a miles); «Retorno bruto» pasa a «Rinde al año (bruto)»; «lo que Franco notó en el depto» pasa a
+        // «lo que revisamos en sus fotos y su publicación» (pop-up) y «lo que se ve en sus fotos y su publicación» (hoja de registro).
+        ["lo que trae el informe, con «lo que se ve en sus fotos y su publicación» en negrita", con.includes("Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y <strong>lo que se ve en sus fotos y su publicación</strong>.")],
         ["sin el enlace a la publicación", !/enlace a la publicaci/.test(con)],
         ["primero «Entrar con Google», después el correo", con.indexOf("Entrar con Google") > 0 && con.indexOf("Entrar con Google") < con.indexOf('data-explorar="registro-correo"')],
         ["el logo oficial de Google", /<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4"/.test(con)],

@@ -713,7 +713,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
         // ⚠ ACTA (04-dic-2026, las dos puertas de un depto, lámina B): la hoja de la firma marca en rojo el campo con error y su mensaje —el
         // cuarto uso del rojo, «los errores de formulario» (CLAUDE.md › Regla del rojo)—. La marca de Franco de la hoja es la compartida
         // (MarcaF), sin punto rojo a mano.
-        const permitidas = [".as-raiz", ".as-entrada-banda", '.as-tc-l3 b[data-neg="1"]', ".as-cuenta-banda", ".as-cuenta-error", '.as-firma-campo input[aria-invalid="true"]', ".as-firma-error"];
+        // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 4, decisión de Fabrizio): los montos van en tinta; el rojo de un error de
+        // formulario se queda. La tarjeta de los 3 sale de la lista: «Pones $X» ya dice el signo.
+        const permitidas = [".as-raiz", ".as-entrada-banda", ".as-cuenta-banda", ".as-cuenta-error", '.as-firma-campo input[aria-invalid="true"]', ".as-firma-error"];
         if (reglasRojas.join("|") !== permitidas.join("|")) F(`20 · el rojo se usa fuera de sus usos (${reglasRojas.join(", ")})`);
         if (!/\.as-cuenta-error \{[^}]*color: var\(--as-rojo\);/.test(css)) F("20 · el error de la cuenta no va en rojo");
         for (const f of ["src/app/explorar/asesoria/asesoria.tsx", "src/app/explorar/asesoria/tres.tsx", "src/app/explorar/asesoria/hoja-cuenta.tsx"]) if (/#C8323C|signal-red|as-rojo/i.test(codigo(f))) F(`20 · rojo en línea en ${f}`);
@@ -949,7 +951,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const banco = { c: documentosBanco("contrato").join("|"), b: documentosBanco("boletas").join("|"), a: documentosBanco("ambas").join("|") };
       // ⚠ ACTA (30-nov-2026, arreglos antes del merge, 5): las boletas son de 6 meses (§29.5).
       if (banco.c !== "Últimas 3 liquidaciones de sueldo|Certificado de cotizaciones de AFP de 12 meses" || banco.b !== "2 últimas declaraciones de renta|Boletas de los últimos 6 meses" || banco.a !== `${banco.c}|${banco.b}`) F("28 · la lista del banco no es la corregida por Fabrizio");
-      if (/CMF/i.test(banco.a) || MI_PERFIL_COPY.banco !== "Lo que suele pedir el banco") F("28 · la lista del banco dice que pide el informe de la CMF, o su encabezado no es el aprobado");
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 9, decisión de Fabrizio): «Lo que suele pedir el banco» era una constante muerta
+      // (MI_PERFIL_COPY.banco, que nadie dibujaba) y se borró; el encabezado visible es PERFIL_PAGINA.banco (punto 3 del paso 5).
+      if (/CMF/i.test(banco.a) || PERFIL_PAGINA.banco !== "Lo que vas a necesitar para el banco" || "banco" in MI_PERFIL_COPY) F("28 · la lista del banco dice que pide el informe de la CMF, su encabezado no es el aprobado o volvió la constante muerta");
       // ⚠ ACTA (30-nov-2026, arreglos antes del merge, 9): el texto lo fija §29.9; acá, el enlace verificado.
       if (URL_CMF_DEUDAS !== "https://conocetudeuda.cmfchile.cl/") F("28 · «Para afinar tu perfil» no tiene el enlace verificado de la CMF");
       // e · ajustar: se quedan los que siguen calzando y se completa.

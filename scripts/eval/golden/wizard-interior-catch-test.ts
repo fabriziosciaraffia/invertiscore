@@ -286,8 +286,9 @@ export function runWizardInteriorTier(): { hard: number } {
   if (der({ ...BASE, pieMonto: "0", pieRazon: "bono_pie" }).find((d) => d.label === "Pie")?.valor !== "UF 0") F("12 · el pie 0 declarado deja de mostrarse como dato");
   const derStr = der(STR_A);
   if (derStr.some((d) => /LTR/.test(d.label))) F("12 · en renta corta el modal vuelve a decir «Retorno bruto LTR»");
-  const retStr = derStr.find((d) => d.label === "Retorno bruto")?.valor;
-  const retLtr = der(BASE).find((d) => d.label === "Retorno bruto")?.valor;
+  // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 2, decisión de Fabrizio): «Retorno bruto» pasa a «Rinde al año (bruto)».
+  const retStr = derStr.find((d) => d.label === "Rinde al año (bruto)")?.valor;
+  const retLtr = der(BASE).find((d) => d.label === "Rinde al año (bruto)")?.valor;
   if (!retStr || retStr === retLtr) F(`12 · en renta corta el retorno (${retStr}) no es el de renta corta`);
   const sinAirroi = dataMock({ airRoi: { ingresoBrutoMensual: 0, ocupacionReferencia: 0, sampleSize: 0, source: null, isLoading: false, error: null } });
   if (der({ ...STR_A, adrTarifa: undefined, adrOcupacion: undefined }, sinAirroi).some((d) => d.label === "Retorno bruto")) F("12 · renta corta sin tarifa inventa un retorno");

@@ -336,7 +336,10 @@ export async function runPuertaBDashboardTier(): Promise<{ hard: number }> {
   // («3 análisis por $14.990 · $4.997 cada uno», sin el $9.990 tachado), «Comprar solo 1» como botón de borde MÁS BAJO
   // (wz-btn2-bajo) y «Cancelar» como texto (wz-modal-cancelar). El alto lo mide la sonda popups-alto-webkit-sonda.ts.
   // ⚠ ACTA (02-nov-2026, goal «Filtros v2 y negociar», tier EXPLORAR-NEGOCIAR) · la línea del veredicto dice «al precio publicado» (la regla general del goal).
-  const marcasA = ['data-aviso="sin-titulo"', "No te quedan créditos.", "Providencia · 2D1B · 46 m² · UF 3.275", "Comprar 88 al precio publicado · flujo +$88.363 te queda", "lo que Franco notó en el depto" /* acta 08-dic-2026: textos del enlace */, 'data-aviso="ticket"', "Solo para cuentas nuevas", "· vence mañana 11:17", "3 créditos por $14.990", " · $4.997 cada uno", "Aprovechar · 3 por $14.990", "Comprar solo 1 · $9.990", "Cancelar"];
+  // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 2, 3 y 5, decisión de Fabrizio): la línea del veredicto dice «te sobran $88.000 al mes» /
+  // «pones $45.000 al mes» (sin «flujo», a miles); «Retorno bruto» pasa a «Rinde al año (bruto)»; «lo que Franco notó en el depto» pasa a
+  // «lo que revisamos en sus fotos y su publicación» (pop-up) y «lo que se ve en sus fotos y su publicación» (hoja de registro).
+  const marcasA = ['data-aviso="sin-titulo"', "No te quedan créditos.", "Providencia · 2D1B · 46 m² · UF 3.275", "Comprar 88 al precio publicado · te sobran $88.000 al mes", "lo que revisamos en sus fotos y su publicación" /* acta 08-dic-2026: textos del enlace; acta 15-dic-2026: sin lenguaje interno */, 'data-aviso="ticket"', "Solo para cuentas nuevas", "· vence mañana 11:17", "3 créditos por $14.990", " · $4.997 cada uno", "Aprovechar · 3 por $14.990", "Comprar solo 1 · $9.990", "Cancelar"];
   const posA = orden(htmlA7, marcasA);
   if (!enOrden(posA)) F(`7 · el pop-up sin saldo con el ticket no es título rojo → tarjeta gris → tarjeta roja → Aprovechar → Comprar solo 1 → Cancelar (${posA.join(",")})`);
   if (!/<h2 id="modal-plausibilidad-titulo" class="av-sin-titulo" data-aviso="sin-titulo">No te quedan créditos\.<\/h2>/.test(htmlA7)) F("7 · «No te quedan créditos.» no es el título grande en rojo");
@@ -344,7 +347,7 @@ export async function runPuertaBDashboardTier(): Promise<{ hard: number }> {
   if (!/<button type="button" class="wz-modal-cancelar" data-modal-cancelar(?:="[^"]*")?>Cancelar<\/button>/.test(htmlA7) || !/class="wz-modal modal-plausibilidad-panel wz-modal-compacto"/.test(htmlA7)) F("7 · el pop-up no va compacto («Cancelar» como texto)");
   if (/Para analizar este depto:|<s>/.test(htmlA7.replace(/wz-modal-consumo[^<]*<[^>]*>[^<]*/g, ""))) F("7 · el pop-up sin saldo vuelve a «Para analizar este depto:» o al precio tachado");
   if (!/<div class="av-ticket-t">3 créditos por \$14\.990<span class="av-ticket-s"> · \$4\.997 cada uno<\/span><\/div>/.test(htmlA7)) F("7 · la oferta no es una línea: «3 créditos por $14.990 · $4.997 cada uno»");
-  if (/wz-modal-consumo/.test(htmlA7) || /Con pie de|Dividendo|Retorno bruto/.test(tA)) F("7 · con la tarjeta roja el pop-up repite la línea del pack, o muestra el pie y los derivados sin saldo");
+  if (/wz-modal-consumo/.test(htmlA7) || /Con pie de|Dividendo|Rinde al año \(bruto\)|Retorno bruto/.test(tA)) F("7 · con la tarjeta roja el pop-up repite la línea del pack, o muestra el pie y los derivados sin saldo");
   const htmlSinTicket = dibujarPopup(createElement(AvisoAntesDeAnalizar, { ...base, compras: { ...compras, pack: { ...compras.pack, ticket: false, label: "3 créditos · $19.990" }, sin: "Para ver este depto: 3 créditos por $19.990, sin caducidad." }, ticketVence: null }));
   if (/data-aviso="ticket"|Aprovechar/.test(htmlSinTicket) || !texto(htmlSinTicket).includes("3 créditos por $19.990") || !/wz-cta-modal[^>]*>3 créditos · \$19\.990</.test(htmlSinTicket)) F("7 · sin el ticket el pop-up sin saldo no vuelve al pack de tres de siempre");
   const htmlCon = dibujarPopup(createElement(AvisoAntesDeAnalizar, { ...base, uso: con, compras, ticketVence: "mañana 11:17" }));

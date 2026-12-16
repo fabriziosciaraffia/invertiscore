@@ -160,12 +160,15 @@ export async function runPuertaBMockupsTier(): Promise<{ hard: number }> {
       const base = { veredicto: "COMPRAR", score: 88, flujo: 88363 };
       const peor = { veredicto: "AJUSTA SUPUESTOS", score: 71, flujo: -45120 };
       // ⚠ ACTA (02-nov-2026, goal «Filtros v2 y negociar», tier EXPLORAR-NEGOCIAR) · «conviene» y «Comprar» quieren decir al precio publicado, y la línea lo dice.
-      if (A.lineaVeredicto(base) !== "Comprar 88 al precio publicado · flujo +$88.363 te queda" || A.lineaVeredicto(peor) !== "Ajustar 71 al precio publicado · flujo −$45.120 de tu bolsillo" || A.lineaVeredicto(null) !== null || A.lineaVeredicto({ veredicto: null, score: null, flujo: null }) !== null) F("3 · la línea del veredicto no es «Comprar 88 al precio publicado · flujo +$88.363 te queda»");
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 2, 3 y 5, decisión de Fabrizio): la línea del veredicto dice «te sobran $88.000 al mes» /
+      // «pones $45.000 al mes» (sin «flujo», a miles); «Retorno bruto» pasa a «Rinde al año (bruto)»; «lo que Franco notó en el depto» pasa a
+      // «lo que revisamos en sus fotos y su publicación» (pop-up) y «lo que se ve en sus fotos y su publicación» (hoja de registro).
+      if (A.lineaVeredicto(base) !== "Comprar 88 al precio publicado · te sobran $88.000 al mes" || A.lineaVeredicto(peor) !== "Ajustar 71 al precio publicado · pones $45.000 al mes" || A.lineaVeredicto(null) !== null || A.lineaVeredicto({ veredicto: null, score: null, flujo: null }) !== null) F("3 · la línea del veredicto no es «Comprar 88 al precio publicado · te sobran $88.000 al mes»");
       // ⚠ ACTA (24-oct-2026, goal «los pop-ups caben en 390 × 740», decisión de Fabrizio) · la línea del enlace es UNA
       // sola y corta en todos los pop-ups: «Los detalles incluyen el enlace a la publicación.» (la de D1 ocupaba tres líneas).
       // ⚠ ACTA (08-dic-2026, textos del enlace aprobados por Fabrizio): la línea dice lo que trae el informe, sin el enlace; ya no cabe en
       // una sola línea y se lee entera (el modo compacto dejó los puntos suspensivos). Que el pop-up siga cabiendo lo mide la revisión visual.
-      if (`${A.AVISO_ANALIZAR.incluye.antes}${A.AVISO_ANALIZAR.incluye.fuerte}${A.AVISO_ANALIZAR.incluye.despues}` !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto." || A.AVISO_ANALIZAR.incluye.fuerte !== "lo que Franco notó en el depto") F("3 · la tarjeta gris no dice qué incluye el informe");
+      if (`${A.AVISO_ANALIZAR.incluye.antes}${A.AVISO_ANALIZAR.incluye.fuerte}${A.AVISO_ANALIZAR.incluye.despues}` !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en sus fotos y su publicación." || A.AVISO_ANALIZAR.incluye.fuerte !== "lo que revisamos en sus fotos y su publicación") F("3 · la tarjeta gris no dice qué incluye el informe");
       // NUNCA SE COBRA SIN EL VEREDICTO RECALCULADO.
       if (!A.bloqueaAnalizar({ sin: false, esBase: false, recalculando: true, evaluacion: null }) || !A.bloqueaAnalizar({ sin: false, esBase: false, recalculando: false, evaluacion: null })
         || A.bloqueaAnalizar({ sin: false, esBase: false, recalculando: false, evaluacion: peor }) || A.bloqueaAnalizar({ sin: false, esBase: true, recalculando: false, evaluacion: null }) || A.bloqueaAnalizar({ sin: true, esBase: false, recalculando: true, evaluacion: null }))
@@ -184,7 +187,7 @@ export async function runPuertaBMockupsTier(): Promise<{ hard: number }> {
       // accesible (`aria-label={linea}`), en el mismo lugar del cuerpo.
       if (!orden(av, ['className="av-tarjeta"', 'data-aviso="depto">{resumen.direccion}', 'data-aviso="veredicto" aria-label={linea}>', 'data-aviso="incluye">{incluye.antes}', 'data-aviso="pie"', 'data-aviso="plazo"', 'data-aviso="cambio" data-empeora={da.empeora ? "1" : undefined}', 'data-aviso="combo"', "{c.antes}<b>{c.pie}</b>{c.medio}<b>{c.plazo}</b>", "data-modal-cambiar", 'data-aviso="derivados"', 'data-aviso="guardar" data-modal-guardar']))
         F("3 · el cuerpo del pop-up no es el del mockup (tarjeta gris, pie y plazo con «Cambiar», selectores, el cambio, los derivados, la casilla)");
-      if (!/const derivados = resumen\.derivados\.filter\(\(x\) => x\.label === "Dividendo" \|\| x\.label === "Retorno bruto"\);/.test(av)) F("3 · el pop-up muestra más que el dividendo y el retorno bruto");
+      if (!/const derivados = resumen\.derivados\.filter\(\(x\) => x\.label === "Dividendo" \|\| x\.label === RINDE_BRUTO\);/.test(av)) F("3 · el pop-up muestra más que el dividendo y lo que rinde al año (bruto)");
       const cssW = leer("src/components/formulario-v4/wizard-v4.css");
       if (!/\.av-cambio\[data-empeora="1"\] \{[^}]*var\(--wz-rojo\)/.test(cssW) || /\.av-cambio \{[^}]*wz-rojo/.test(cssW) || /\.av-cambio b \{[^}]*wz-rojo/.test(cssW)) F("3 · la tarjeta del cambio va en rojo aunque no empeore (o no va en rojo cuando empeora)");
       // La ruta de analizar acepta la combinación elegida solo con el token de la selección (las listas del pop-up).
@@ -212,7 +215,7 @@ export async function runPuertaBMockupsTier(): Promise<{ hard: number }> {
         alAnalizar: () => {}, alCancelar: () => {}, cambio: { recalcular: async () => null, base },
       }));
       const th = textos(html);
-      if (!orden(html, ['data-modal="aviso-analizar"', "¿Ver este depto?", 'data-aviso="depto"', "Providencia · 2D1B · 46 m² · UF 3.275", 'data-aviso="veredicto"', "Comprar 88 al precio publicado · flujo +$88.363 te queda", "lo que Franco notó en el depto", 'data-aviso="combo"', "Con pie de <b>20 %</b>, plazo de <b>25 años</b> y tasa de <b data-aviso=\"tasa-vista\">4,2 %</b>", "data-modal-cambiar", "Cambiar", 'data-aviso="derivados"', "Dividendo", "Retorno bruto", "Usa tu crédito de regalo.", ">Ver este depto<", ">Cancelar<"]))
+      if (!orden(html, ['data-modal="aviso-analizar"', "¿Ver este depto?", 'data-aviso="depto"', "Providencia · 2D1B · 46 m² · UF 3.275", 'data-aviso="veredicto"', "Comprar 88 al precio publicado · te sobran $88.000 al mes", "lo que revisamos en sus fotos y su publicación", 'data-aviso="combo"', "Con pie de <b>20 %</b>, plazo de <b>25 años</b> y tasa de <b data-aviso=\"tasa-vista\">4,2 %</b>", "data-modal-cambiar", "Cambiar", 'data-aviso="derivados"', "Dividendo", "Rinde al año (bruto)", "Usa tu crédito de regalo.", ">Ver este depto<", ">Cancelar<"]))
         F(`3 · D1 no se dibuja como el mockup: ${th.slice(0, 300)}`);
       if (/data-aviso="pie"|data-aviso="guardar"|Ver igual|Precio por m²|Renta larga|de tu perfil|disabled=""/.test(html)) F("3 · D1 muestra los selectores, la casilla, «Ver igual», lo del wizard o el botón bloqueado antes de tocar «Cambiar»");
       // Sin `cambio` (la guía, renta corta): la línea del pie y el plazo sin «Cambiar».

@@ -190,8 +190,11 @@ export async function runExplorarPasada0411Tier(): Promise<{ hard: number }> {
         cambio: { recalcular: async () => null, base: { veredicto: "COMPRAR", score: 84, flujo: 261383 } },
       }));
       const linea = /<span class="av-linea" data-aviso="veredicto"[^>]*>([\s\S]*?)<\/span>\s*<span class="av-incluye/.exec(h)?.[1] ?? "";
-      if (!/<span class="chip-v c" data-veredicto="COMPRAR" data-puntaje="84">✓ Comprar · 84<\/span>/.test(linea.replace(/<!-- -->/g, "")) || texto(linea) !== "✓ Comprar · 84 al precio publicado · flujo +$261.383 te queda") F(`3 · el pop-up no dice el veredicto con el chip de la casa: «${texto(linea)}»`);
-      if (!/aria-label="Comprar 84 al precio publicado · flujo \+\$261\.383 te queda"/.test(h)) F("3 · la línea del chip no tiene su nombre accesible");
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 2, 3 y 5, decisión de Fabrizio): la línea del veredicto dice «te sobran $88.000 al mes» /
+      // «pones $45.000 al mes» (sin «flujo», a miles); «Retorno bruto» pasa a «Rinde al año (bruto)»; «lo que Franco notó en el depto» pasa a
+      // «lo que revisamos en sus fotos y su publicación» (pop-up) y «lo que se ve en sus fotos y su publicación» (hoja de registro).
+      if (!/<span class="chip-v c" data-veredicto="COMPRAR" data-puntaje="84">✓ Comprar · 84<\/span>/.test(linea.replace(/<!-- -->/g, "")) || texto(linea) !== "✓ Comprar · 84 al precio publicado · te sobran $261.000 al mes") F(`3 · el pop-up no dice el veredicto con el chip de la casa: «${texto(linea)}»`);
+      if (!/aria-label="Comprar 84 al precio publicado · te sobran \$261\.000 al mes"/.test(h)) F("3 · la línea del chip no tiene su nombre accesible");
       if (!/<style[^>]*>[\s\S]*\.chip-v\{/.test(h)) F("3 · el CSS del chip no viaja con el pop-up (en la selección o el dashboard se vería sin color)");
     }
   }
@@ -241,7 +244,7 @@ export async function runExplorarPasada0411Tier(): Promise<{ hard: number }> {
       const con = hoja({ tipo: "pin", pin: PIN });
       if (!/class="ex-bienvenida-velo ex-comp-velo"/.test(con) || !/role="dialog"/.test(con) || !/data-explorar="compartido-titulo">Te compartieron este depto</.test(con)) F("5 · la hoja no es la de bienvenida con «Te compartieron este depto»");
       const tarjeta = /data-explorar="compartido-tarjeta"[\s\S]*?<\/article>/.exec(con)?.[0] ?? "";
-      if (!/data-explorar="imagen"/.test(tarjeta) || !texto(tarjeta).includes("Providencia · 2D2B · 79 m² · Usado") || !texto(tarjeta).includes("UF 4.591") || !/class="chip-v c"[^>]*>✓ Comprar · 84</.test(tarjeta) || !texto(tarjeta).includes("+$261.383")) F(`5 · la tarjeta grande no trae la foto, la línea, el precio, el chip y el flujo: «${texto(tarjeta)}»`);
+      if (!/data-explorar="imagen"/.test(tarjeta) || !texto(tarjeta).includes("Providencia · 2D2B · 79 m² · Usado") || !texto(tarjeta).includes("UF 4.591") || !/class="chip-v c"[^>]*>✓ Comprar · 84</.test(tarjeta) || !texto(tarjeta).includes("+$261.000") /* acta 15-dic-2026: a miles */) F(`5 · la tarjeta grande no trae la foto, la línea, el precio, el chip y el flujo: «${texto(tarjeta)}»`);
       if (!/data-explorar="compartido-analizar">Ver este depto</.test(con) || !/data-explorar="compartido-ver-mapa">Ver el mapa</.test(con)) F("5 · con cuenta, la hoja no ofrece «Ver este depto» y «Ver el mapa»");
       const sin = hoja({ tipo: "pin", pin: PIN }, { sinCuenta: true });
       if (!/data-explorar="compartido-registrate"/.test(sin) || /\+\$261\.383/.test(sin) || !/data-explorar="borroso"/.test(sin)) F("5 · sin cuenta, la hoja no pide registrarse (o muestra el flujo)");

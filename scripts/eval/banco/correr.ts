@@ -372,7 +372,9 @@ function correrPrecioBajoGuardados(ctx: Ctx): Resultado {
   const tabla = tablaComparacion([marcado, sano], ctx.uf);
   const v = tabla.find((f) => f.dato === "Veredicto")?.valores ?? [];
   if (v[0] !== PRECIO_BAJO_RADIO_COPY.porRevisar) fallas.push({ cat: "sobra", detalle: `la comparación de los guardados le da «${v[0] ?? "—"}» al marcado` });
-  const fl = tabla.find((f) => f.dato === "Flujo mensual")?.valores ?? [];
+  // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 2, decisión de Fabrizio): la fila «Flujo mensual» pasa a «Te sobran o pones al mes».
+  // Sin la fila, `fl[0]` es undefined y cae como «sobra»: la ausencia no pasa por verde.
+  const fl = tabla.find((f) => f.dato === "Te sobran o pones al mes")?.valores ?? [];
   if (fl[0] !== "—") fallas.push({ cat: "sobra", detalle: `la comparación le da un flujo al marcado (${fl[0]}), sacado del precio mal publicado` });
   // El rinde sale del mismo precio (arriendo sobre precio): con UF 900 un 520.000 al mes da un rinde inflado (lo cazó la revisión visual).
   const rd = tabla.find((f) => f.dato === "Rinde al año")?.valores ?? [];

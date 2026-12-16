@@ -526,7 +526,9 @@ export async function runPuertaBTier(): Promise<{ hard: number }> {
         .replace('<p className="dp-ayuda" data-deptos="nota">{respuesta.nota}</p>', "")
         .replace('{respuesta.alternativa && <p className="dp-alternativa" data-deptos="alternativa">{respuesta.alternativa}</p>}', "");
       if (iNum < 0 || iDet < iNum || !/^\s*<\/>\s*\) : \(\s*<p className="dp-numero dp-esperando" aria-hidden="true"><span className="dp-cifra">…<\/span><\/p>\s*\)\}\s*$/.test(resto)
-        || !/^<\/section>\s*<div className="dp-banda" data-deptos="banda">\s*\{paso === "codigo" && enviado \? \(/.test(sec.slice(iFinSec))) F("8 · entre la respuesta y el correo hay algo más que el número, la nota y la alternativa");
+        // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 8, decisión de Fabrizio): con sesión, en vez de la banda va la tarjeta del botón
+        // negro (solo título, botón y error); sin sesión, la banda de siempre. Entre la respuesta y el correo no entra nada más.
+        || !/^<\/section>\s*\{\/\*[^]*?\*\/\}\s*\{sesion && !\(paso === "codigo" && enviado\) \? \(\s*<form className="dp-tarjeta dp-con-sesion" onSubmit=\{pedirCodigo\} data-deptos="con-sesion">\s*<h2 className="dp-tarjeta-t">\{DEPTOS_COPY\.conSesion\.titulo\}<\/h2>\s*<button [^\n]*>\{DEPTOS_COPY\.conSesion\.boton\}<\/button>\s*\{error && <p className="dp-error" role="alert">\{error\}<\/p>\}\s*<\/form>\s*\) : \(\s*<div className="dp-banda" data-deptos="banda">\s*\{paso === "codigo" && enviado \? \(/.test(sec.slice(iFinSec))) F("8 · entre la respuesta y el correo hay algo más que el número, la nota y la alternativa");
       const iForm = sec.indexOf('<form className="dp-form" onSubmit={pedirCodigo}');
       const form = iForm < 0 ? "" : sec.slice(iForm, sec.indexOf("</form>", iForm));
       const orden = ["{respuesta?.registro ?? DEPTOS_COPY.correo.titulo}", 'data-deptos="correo-bajada"', 'className="dp-google"', "{DEPTOS_COPY.correo.oTuCorreo}", 'type="email"', "{ALTA_COPY.pedir}", "{DEPTOS_COPY.correo.nota}"].map((t) => form.indexOf(t));

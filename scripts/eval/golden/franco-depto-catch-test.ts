@@ -345,12 +345,14 @@ export async function runFrancoDepto(): Promise<{ hard: number }> {
     const htmlB = renderToStaticMarkup(createElement(CuatroCifras, { c: cifras, variante: "ficha" }));
     for (const v of [b.cifras.arriendo!, b.cifras.rinde!, b.cifras.queda!.replace(/^[+−]/, "")]) if (!htmlB.replace(/&nbsp;| /g, " ").includes(v.replace(/ /g, " "))) F(`3 · en Mis deptos Franco dice ${v} y la ficha no lo dibuja`);
     // La ficha dibuja el monto sin signo (con «Te sobran» / «Pones»); Franco lo escribe con signo, como el informe (parte 2b).
-    if (b.cifras.queda !== "−$34.567") F(`3 · en Mis deptos lo que queda al mes no lleva signo como en el informe (${b.cifras.queda})`);
+    // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 3, decisión de Fabrizio): los montos en pesos van a miles. La ficha de Mis deptos
+    // dibuja «$35.000» y «$612.000» (clpCifra), y Franco dice lo mismo: el signo se conserva, la cifra va redondeada como la ficha.
+    if (b.cifras.queda !== "−$35.000") F(`3 · en Mis deptos lo que queda al mes no lleva signo como en el informe (${b.cifras.queda})`);
     const bPos = deptoDeMisDeptos({ avisoId: AVISO, cifras: { ...cifras, flujoCLP: 178607 }, veredicto: "COMPRAR", score: 81, lugar: "Ñuñoa", loQueVe: [], motor: null });
-    if (bPos.cifras.queda !== "+$178.607" || bPos.cifras.quedaNeg) F(`3 · en Mis deptos el monto positivo sale sin signo (${bPos.cifras.queda}); en el informe sale con «+»`);
-    if (turno(estadoInicial({ cuenta: true }), bPos, "¿Cuánto me queda al mes?").texto !== "Se arrienda en $612.345. Te sobran $178.607 al mes.") F("3 · en Mis deptos, la frase de lo que sobra arrastra el signo");
+    if (bPos.cifras.queda !== "+$179.000" || bPos.cifras.quedaNeg) F(`3 · en Mis deptos el monto positivo sale sin signo (${bPos.cifras.queda}); en el informe sale con «+»`);
+    if (turno(estadoInicial({ cuenta: true }), bPos, "¿Cuánto me queda al mes?").texto !== "Se arrienda en $612.000. Te sobran $179.000 al mes.") F("3 · en Mis deptos, la frase de lo que sobra arrastra el signo");
     const tb = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto me queda al mes?");
-    if (tb.texto !== "Se arrienda en $612.345. Cada mes pones $34.567 de tu bolsillo.") F(`3 · en Mis deptos, «cuánto me queda» no dice las cifras de la ficha («${tb.texto}»)`);
+    if (tb.texto !== "Se arrienda en $612.000. Cada mes pones $35.000 de tu bolsillo.") F(`3 · en Mis deptos, «cuánto me queda» no dice las cifras de la ficha («${tb.texto}»)`);
     const tdv = turno(estadoInicial({ cuenta: true }), b, "¿Cuánto es el dividendo?");
     // Parte 4b: la salida nombra solo lo que esta ficha tiene (lo que queda, el riesgo, el arriendo), nunca los gastos que no tiene.
     if (tdv.texto !== "Ese número todavía no lo tengo para este depto. Sí puedo decirte cuánto te queda al mes, cuál es su mayor riesgo o en cuánto se arrienda.") F(`3 · en Mis deptos sin datos fijos del motor, el dividendo se inventa o la salida promete lo que no hay («${tdv.texto}»)`);

@@ -226,8 +226,10 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       // ⚠ ACTA (18-nov-2026, decisión de Fabrizio) · la fila se llama «Al mes (con pie 20 %)»: «Te sobran $X» o «Pones $Y» en
       // rojo (monto negativo), en la tabla y en la base; la etiqueta del mejor flujo dice «más te deja» si deja plata.
       const sobra = textoAlMes({ flujoCLP: 72058 }), pone = textoAlMes({ flujoCLP: -62000 });
-      if (sobra.t !== "Te sobran $72.058" || sobra.pones || pone.t !== "Pones $62.000" || !pone.pones) F("3 · «Al mes» no dice «Te sobran $X» / «Pones $Y» (en rojo)");
-      if (textoEtiqueta("menos_al_mes", { flujoCLP: 72058 }) !== "El que más te deja al mes" || textoEtiqueta("menos_al_mes", { flujoCLP: -62000 }) !== "El que menos te pide al mes" || textoEtiqueta("mejor_precio", { flujoCLP: 72058 }) !== "Mejor precio frente a sus parecidos") F("3 · la etiqueta del mejor flujo no cambia según deje plata o no");
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 1 y 3, decisión de Fabrizio): a miles («Te sobran $72.000»), y la etiqueta del
+      // que pone menos dice «Con el que pones menos al mes» (sin «pide»). «Pones» ya no va en rojo desde el 24-nov; el campo sigue.
+      if (sobra.t !== "Te sobran $72.000" || sobra.pones || pone.t !== "Pones $62.000" || !pone.pones) F("3 · «Al mes» no dice «Te sobran $X» / «Pones $Y» (en rojo)");
+      if (textoEtiqueta("menos_al_mes", { flujoCLP: 72058 }) !== "El que más te deja al mes" || textoEtiqueta("menos_al_mes", { flujoCLP: -62000 }) !== "Con el que pones menos al mes" || textoEtiqueta("mejor_precio", { flujoCLP: 72058 }) !== "Mejor precio frente a sus parecidos") F("3 · la etiqueta del mejor flujo no cambia según deje plata o no");
       const res = codigo("src/components/invierte-v2/ResultadoOpciones.tsx");
       // ⚠ ACTA (19-nov-2026, láminas del 19-nov, entregas 2 y 3): la lista se reemplazó por las tarjetas cortas: cada alternativa dice UN indicador contra el
       // suyo (indicadorAlternativa), no la etiqueta. «Al mes» en rojo sigue en la tabla a pedido y en el elegido.
@@ -259,7 +261,7 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       const lec = lecturaDeFranco(ops, "arriendo", ["poner_plata"], Object.fromEntries(et));
       if (!lec.destacado || !/^el de Ñuñoa de 60 m² es el que mejor calza$/.test(lec.destacado) && !/^el de Ñuñoa/.test(lec.destacado) || !/^Buscas arriendo mes a mes y te preocupa poner plata cada mes\. Con eso,$/.test(lec.intro)) F(`3 · la lectura no parte por lo que respondió (${JSON.stringify(lec)})`);
       const lecSinA = lecturaDeFranco(ops, "arriendo", ["poner_plata"], { E: "el_que_elegiste", B: "menos_al_mes" });
-      if (!/^el de Ñuñoa/.test(lecSinA.destacado ?? "") || !/menos te pide al mes/.test(lecSinA.resto)) F("3 · la lectura no sigue a la etiqueta «menos al mes»");
+      if (!/^el de Ñuñoa/.test(lecSinA.destacado ?? "") || !/con el que pones menos al mes/.test(lecSinA.resto)) F("3 · la lectura no sigue a la etiqueta «menos al mes»"); // acta 15-dic-2026: sin «pide»
       const conSobra = ops.map((o) => (o.avisoId === "B" ? { ...o, flujoCLP: 40000 } : o));
       const lecSobra = lecturaDeFranco(conSobra, "arriendo", ["poner_plata"], { E: "el_que_elegiste", B: "menos_al_mes" });
       if (!/más te deja al mes/.test(lecSobra.resto) || /menos te pide/.test(lecSobra.resto)) F("3 · la lectura dice «menos te pide» de uno que deja plata");
@@ -835,7 +837,7 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (distanciaDelTuyo(420, "Ñuñoa") !== "a 4 cuadras del tuyo" || distanciaDelTuyo(90, null) !== "a 1 cuadra del tuyo" || distanciaDelTuyo(12300, "La Florida") !== "en La Florida, a 12 km del tuyo" || distanciaDelTuyo(800, "Ñuñoa", true) !== "en Ñuñoa, a 0,8 km del tuyo" || distanciaDelTuyo(1800, "Macul") !== "en Macul, a 1,8 km del tuyo") F("11f · la distancia no va en cuadras cerca y en comuna y km lejos (o en «Donde más convenga»)");
       if (Math.abs(metrosEntre({ lat: -33.45, lng: -70.6 }, { lat: -33.46, lng: -70.6 }) - 1112) > 5) F("11f · la distancia entre dos puntos está mal medida");
       const P0 = { objetivo: "arriendo" as const, preocupaciones: [] };
-      if (indicadorContraElegido({ precioUF: 3180, flujoCLP: -45000 }, { precioUF: 3250, flujoCLP: -85000 }, P0)?.frase !== "te pide $40.000 menos al mes") F("11f · el indicador no dice lo que pide menos al mes");
+      if (indicadorContraElegido({ precioUF: 3180, flujoCLP: -45000 }, { precioUF: 3250, flujoCLP: -85000 }, P0)?.frase !== "pones $40.000 menos al mes") F("11f · el indicador no dice que pones menos al mes"); // acta 15-dic-2026: sin «pide»
       // ⚠ ACTA (20-nov-2026, decisión de Fabrizio): una ventaja cuenta solo si es relevante (5 % o más en precio): 160 de 3.250 (4,9 %) ya no; 170 sí.
       if (indicadorContraElegido({ precioUF: 3080, flujoCLP: -45000 }, { precioUF: 3250, flujoCLP: -85000 }, { objetivo: "plusvalia", preocupaciones: [] })?.frase !== "cuesta UF 170 menos" || indicadorContraElegido({ precioUF: 3090, flujoCLP: -90000 }, { precioUF: 3250, flujoCLP: -85000 }, { objetivo: "plusvalia", preocupaciones: [] }) !== null) F("11f · buscando plusvalía, el indicador no prefiere el precio (o cuenta una diferencia bajo el 5 %)");
       if (indicadorContraElegido({ precioUF: 3090, flujoCLP: -45000 }, { precioUF: 3250, flujoCLP: -85000 }, { objetivo: "plusvalia", preocupaciones: ["poner_plata"] })?.tipo !== "mes") F("11f · si le preocupa poner plata cada mes, el indicador no prefiere el mes");
@@ -920,7 +922,7 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       const grupo12 = [{ avisoId: "e", precioUF: 3250 }, { avisoId: "a", precioUF: 3180 }, { avisoId: "b", precioUF: 2940 }];
       const per = (o: Partial<{ objetivo: "arriendo" | "plusvalia" | "ambas"; preocupaciones: ("poner_plata" | "no_arriende")[]; limitaPie: boolean }>) => ({ objetivo: "arriendo" as const, preocupaciones: [], limitaPie: false, ...o });
       // ⚠ ACTA (19-nov-2026): el indicador dice además si supera al suyo (para el subtítulo «El tuyo es el mejor…»); se compara su texto.
-      if (indicadorAlternativa({ avisoId: "a", precioUF: 3180, flujoCLP: -45000, score: 77 }, ele12, grupo12, per({}))?.texto !== "Te pide $40.000 menos al mes que el tuyo") F("12d · el indicador no dice lo que pide menos al mes, como la lámina");
+      if (indicadorAlternativa({ avisoId: "a", precioUF: 3180, flujoCLP: -45000, score: 77 }, ele12, grupo12, per({}))?.texto !== "Pones $40.000 menos al mes que el tuyo") F("12d · el indicador no dice que pones menos al mes"); // acta 15-dic-2026: sin «pide»
       if (indicadorAlternativa({ avisoId: "b", precioUF: 2940, flujoCLP: -90000, score: 76 }, ele12, grupo12, per({ limitaPie: true }))?.texto !== "El pie más bajo: UF 588") F("12d · si el pie es lo que lo limita, el indicador no dice el pie más bajo, como la lámina");
       if (indicadorAlternativa({ avisoId: "b", precioUF: 3080, flujoCLP: -45000, score: 81 }, ele12, [{ avisoId: "b", precioUF: 3080 }, { avisoId: "c", precioUF: 3000 }], per({ objetivo: "plusvalia" })).texto !== "Cuesta UF 170 menos que el tuyo") F("12d · buscando plusvalía, el indicador no dice el precio, como la lámina");
       // ⚠ ACTA (20-nov-2026, decisión de Fabrizio): sin ventaja relevante, «Parecido al tuyo», sin una cifra que se lea como ventaja (antes, lo que dejaba al mes).
@@ -1197,7 +1199,7 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!t20.includes(`|${BASE_COPY.francoEnEso}|`) || !t20.includes(`|${BASE_COPY.confirmandoLinea}|`)) F("20d · la tarjeta no dice su estado con su línea");
       if (/<(div|section|p|ul|li)\b/.test(h20)) F("20d · la tarjeta trae bloques que un botón no admite (debe ir en span)");
       const o20 = renderToStaticMarkup(createElement(TarjetaOtra, { avisoId: "y", datos: datos20, ficha: ficha20, acciones: null })).replace(/<[^>]+>/g, "|");
-      if (!o20.includes("|Dublé Almeyda · Metro Ñuñoa|") || !o20.includes("|UF 3.250 · Cap rate 4,7 % · ✓ Comprar · 78|") || !o20.includes("|Cocina y baños renovados: se arrienda tal como está.|")) F("20d · la otra opción no lleva lo mismo en chico (título, resumen con cap rate, una línea de Franco)");
+      if (!o20.includes("|Dublé Almeyda · Metro Ñuñoa|") || !o20.includes("|UF 3.250 · Rinde al año (bruto) 4,7 % · ✓ Comprar · 78|") /* acta 15-dic-2026: «Cap rate» pasa a «Rinde al año (bruto)» */ || !o20.includes("|Cocina y baños renovados: se arrienda tal como está.|")) F("20d · la otra opción no lleva lo mismo en chico (título, resumen con cap rate, una línea de Franco)");
       // 20e · Cableado: la base lee la ficha de cada tarjeta y la dibuja una por fila.
       const bs20 = codigo("src/lib/invierte-v2/base-servidor.ts"), vb20 = codigo("src/components/invierte-v2/VistaBase.tsx");
       if (!/const fichas = await fichasDe\(admin, todos\.map\(\(d\) => d\.avisoId\)/.test(bs20) || !/for \(const d of todos\) d\.ficha = fichas\[d\.avisoId\] \?\? null;/.test(bs20)) F("20e · la base no lee la ficha de sus tarjetas"); /* ⚠ ACTA (23-nov-2026, ficha): sin cap rate encima: las cuatro cifras ya vienen de la ficha (§27b) */ /* ⚠ ACTA (21-nov-2026, B1): con el cap rate del análisis rehecho encima */
@@ -1315,7 +1317,8 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!cambioDeUbicacionRelevante(c0, { veredicto: "COMPRAR", flujoCLP: 160000 }) || !cambioDeUbicacionRelevante(c0, { veredicto: "AJUSTA SUPUESTOS", flujoCLP: 188000 })) F("23a · un cambio sobre el umbral o de veredicto no deja línea");
       if (cambioDeUbicacionRelevante(null, c0)) F("23a · sin cálculo previo deja línea");
       const l23 = lineaCambio({ tipo: "ubicacion" as never, antes: {}, despues: { flujoCLP: 179431 } }, "2026-11-22"), l23n = lineaCambio({ tipo: "ubicacion" as never, antes: {}, despues: { flujoCLP: -45000 } }, "2026-11-22");
-      if (l23 !== "Con la ubicación confirmada, el cálculo cambió: ahora deja $179.431 al mes." || l23n !== "Con la ubicación confirmada, el cálculo cambió: ahora pide $45.000 al mes.") F(`23a · el texto de la línea de ubicación cambió (${l23})`);
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, puntos 1, 2 y 3): «te sobran» / «pones» en vez de «deja» / «pide», a miles.
+      if (l23 !== "Con la ubicación confirmada, el cálculo cambió: ahora te sobran $179.000 al mes." || l23n !== "Con la ubicación confirmada, el cálculo cambió: ahora pones $45.000 al mes.") F(`23a · el texto de la línea de ubicación cambió (${l23})`);
       const ds23 = codigo("src/lib/invierte-v2/depto-servidor.ts");
       if (!/const cambio = cambioDeUbicacionRelevante\(noche \? \{/.test(ds23) || !/const cambio = cambioDeUbicacionRelevante\(antes, r\.analisis\);/.test(ds23) || /\)\) >= 5000/.test(ds23)) F("23a · al confirmar o en la mañana no se usa el umbral de los indicadores");
       // 23b · Las preguntas de la lectura: de una a cuatro, cada una UNA pregunta «¿…?», sin precio ni fotos; en el esquema y la versión.
@@ -1489,7 +1492,7 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (direccionDepto({ calle: "nataniel cox", numero: "185" }) !== "Nataniel Cox 185" || direccionDepto({ calle: "AVENIDA GRECIA", numero: null }) !== "Avenida Grecia" || direccionDepto({ calle: "avenida de la paz", numero: "12" }) !== "Avenida de la Paz 12") F("24r · la calle no sale con mayúsculas bien puestas (o con número)");
       if (!/const numero = u \? u\.numero : null;/.test(codigo("src/lib/invierte-v2/depto-pagina-servidor.ts"))) F("24r · el número de la calle aparece sin la ubicación confirmada");
       // ⚠ ACTA (23-nov-2026, ficha): la cabeza trae las cuatro cifras de la ficha (§27a), con la cuarta en su etiqueta y el número solo.
-      if (!/>Publicado<\/dt><dd class="iv2-4c-v">UF\u00a02\.485<\/dd>/.test(hb) || !/>Arriendo estimado<\/dt><dd class="iv2-4c-v">\$487\.000<\/dd>/.test(hb) || !/>Cap rate<\/dt><dd class="iv2-4c-v">5,8\u00a0%<\/dd>/.test(hb) || !/>Te sobran al mes<\/dt><dd class="iv2-4c-v">\$33\.931<\/dd>/.test(hb)) F("24r · la cabeza no trae las cuatro cifras (publicado, arriendo, cap rate, al mes)");
+      if (!/>Publicado<\/dt><dd class="iv2-4c-v">UF\u00a02\.485<\/dd>/.test(hb) || !/>Arriendo estimado<\/dt><dd class="iv2-4c-v">\$487\.000<\/dd>/.test(hb) || !/>Rinde al año \(bruto\)<\/dt><dd class="iv2-4c-v">5,8\u00a0%<\/dd>/.test(hb) || !/>Te sobran al mes<\/dt><dd class="iv2-4c-v">\$34\.000<\/dd>/.test(hb)) /* acta 15-dic-2026: rótulo y miles */ F("24r · la cabeza no trae las cuatro cifras (publicado, arriendo, cap rate, al mes)");
       if (!/data-inv2="mapa-depto" data-confirmada="si"/.test(hb) || !/data-confirmada="no"/.test(hc) || !/Ubicación aproximada/.test(hc) || /según la publicación/.test(hc) || cuadrasMetro(420) !== "A 4 cuadras del metro" || cuadrasMetro(80) !== "A una cuadra del metro" || cuadrasMetro(1500) !== null) F("24r · el bloque del mapa no dice si la ubicación está confirmada o aproximada, o las cuadras al metro");
       // El mapa chico no gasta el cupo de lecturas del mapa: una imagen estática con el punto guardado, sin leer ninguna ficha.
       const md = leer("src/lib/invierte-v2/mapa-depto.ts"), vd = leer("src/components/invierte-v2/VistaDepto.tsx");
@@ -1583,7 +1586,8 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       // 26e · LO QUE VE FRANCO: la tarjeta sale solo con la lectura guardada; abrir la página no pide una nueva.
       const lec26 = { alerta: { nivel: "ninguna" as const, motivo: null }, larga: [{ etiqueta: "Estado" as const, texto: "Bien." }], corta: ["Uno.", "Dos.", "Tres."] };
       const vf1 = renderToStaticMarkup(createElement(LoQueVeFrancoDepto, { avisoId: "x", lectura: lec26 as never })), vf0 = renderToStaticMarkup(createElement(LoQueVeFrancoDepto, { avisoId: "x", lectura: null }));
-      if (vf0 !== "" || !/<li>Uno\.<\/li><li>Dos\.<\/li><li>Tres\.<\/li>/.test(vf1) || !/data-inv2="ver-todo-franco">Ver todo lo que Franco notó</.test(vf1)) F("26e · la tarjeta de «Lo que ve Franco» aparece sin lectura, o no trae las tres líneas y «Ver todo»");
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 5): «Ver todo lo que Franco notó» pasa a «Ver todo lo que vimos».
+      if (vf0 !== "" || !/<li>Uno\.<\/li><li>Dos\.<\/li><li>Tres\.<\/li>/.test(vf1) || !/data-inv2="ver-todo-franco">Ver todo lo que vimos</.test(vf1)) F("26e · la tarjeta de «Lo que ve Franco» aparece sin lectura, o no trae las tres líneas y «Ver todo»");
       const vfS = codigo("src/components/invierte-v2/LoQueVeFrancoDepto.tsx");
       if (/useLectura|fetch\(|URL_LECTURA/.test(vfS) || !/<LoQueVeFranco avisoId=\{avisoId\} variante="detalles" inicial=\{lectura\} \/>/.test(vfS) || !/<LoQueVeFrancoDepto avisoId=\{p\.avisoId\} lectura=\{p\.ficha\?\.lectura \?\? null\} \/>/.test(vd26)) F("26e · «Lo que ve Franco» en la página puede pedir una lectura nueva, o no usa la guardada");
       if (!/\.iv2-dp-tablero \[data-inv2="lo-que-ve-franco"\] \{ order: 3; \}/.test(leer("src/components/invierte-v2/invierte-v2.css"))) F("26e · en celular «Lo que ve Franco» no va entre la acción y el camino");
@@ -2455,7 +2459,8 @@ export async function runInvierteV2E2(): Promise<{ hard: number }> {
       if (!/let p = enCurso\.get\(avisoId\);\s*if \(!p\) \{ p = pedirLectura\(avisoId\); enCurso\.set\(avisoId, p\); \}/.test(lq13) || !/if \(!l\) return null;/.test(lq13)) F("13b · la tarjeta espera la lectura (o la pide dos veces) en vez de completarse sola");
 
       // 13c · En pantalla: «Lo que el puntaje no considera» primero en el elegido y en los detalles; la corta, la larga y la línea.
-      if (LECTURA_COPY.rotulo !== "Lo que ve Franco" || LECTURA_COPY.alertaRotulo !== "Lo que el puntaje no considera") F("13c · los rótulos no son los aprobados");
+      // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 5, decisión de Fabrizio): sin lenguaje interno, «Lo que vimos en sus fotos».
+      if (LECTURA_COPY.rotulo !== "Lo que vimos en sus fotos" || LECTURA_COPY.alertaRotulo !== "Lo que el puntaje no considera") F("13c · los rótulos no son los aprobados");
       // ⚠ ACTA (20-nov-2026, prueba de Fabrizio del resultado): «Lo que el puntaje no considera» queda solo en los detalles, arriba de la versión larga; el resultado ya no la pone sola (§15e).
       if (!/const lineas = l\.larga\.map[\s\S]*?<Alerta l=\{l\} \/>\s*\{lineas\.length > 0 && \(/.test(lq13) || /variante === "alerta"/.test(lq13)) F("13c · la alerta no va primero en los detalles (o el resultado la pone sola)");
       const res13 = codigo("src/components/invierte-v2/ResultadoOpciones.tsx");

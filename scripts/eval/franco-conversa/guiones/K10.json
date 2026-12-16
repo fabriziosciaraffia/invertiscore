@@ -1,6 +1,6 @@
 {
  "id": "K10",
- "titulo": "Sin pie: los usados piden el pie al contado; los nuevos con pie en cuotas de otra comuna, ahora (sin aviso para después)",
+ "titulo": "Sin pie: en un usado el pie se paga al contado (paso 6 del recorrido, 15-dic-2026: sin «pide» para lo que exige un depto); los nuevos con pie en cuotas de otra comuna, ahora (sin aviso para después)",
  "turnos": [
   {
    "hace": {
@@ -37,7 +37,7 @@
      "avisoOfrecido": null
     },
     "texto": [
-     "piden el pie al contado",
+     "en un usado el pie se paga al contado",
      "en Ñuñoa hay 5"
     ]
    }

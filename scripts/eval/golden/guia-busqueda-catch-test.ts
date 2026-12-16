@@ -118,7 +118,7 @@ export async function runGuiaBusquedaTier(): Promise<{ hard: number }> {
   const vedada = new RegExp(VEDADAS_GUIA.map((w) => w.replace(/o$/, "[oa]s?")).join("|"), "i");
   if (VEDADAS_GUIA.join(",") !== "portafolio,exclusivo,oportunidad") F("1 · la lista de palabras vedadas cambió");
   // Las frases con dato (funciones) se barren con un ejemplo.
-  const textos = [...Object.values(GUIA).map((x) => (typeof x === "function" ? x("persona@correo.cl") : x)), ...Object.values(INFORME_DE_AVISO).flatMap((x) => (typeof x === "function" ? [(x as (...a: string[]) => string)("persona@correo.cl", "hoy", "El depto de Ñuñoa que analizaste")] : typeof x === "object" ? Object.values(x) : [x])), ...Object.values(DESPUES_DE_PAGAR.fraseVeredicto), DESPUES_DE_PAGAR.cuerpo];
+  const textos = [...Object.values(GUIA).map((x) => (typeof x === "function" ? (x as (a: never) => string)("persona@correo.cl" as never) : x)), GUIA.alMes(-1), GUIA.alMes(1), GUIA.montoAlMes(-45120) /* 15-dic-2026: las dos funciones del «al mes» reciben un número */, ...Object.values(INFORME_DE_AVISO).flatMap((x) => (typeof x === "function" ? [(x as (...a: string[]) => string)("persona@correo.cl", "hoy", "El depto de Ñuñoa que analizaste")] : typeof x === "object" ? Object.values(x) : [x])), ...Object.values(DESPUES_DE_PAGAR.fraseVeredicto), DESPUES_DE_PAGAR.cuerpo];
   for (const t of textos) if (vedada.test(t)) F(`1 · una palabra vedada describe a los parecidos: «${t}»`);
   for (const f of ["src/components/guia/GuiaBusqueda.tsx", "src/components/guia/InformeDeAviso.tsx", "src/app/api/lo-que-sigue/guia/route.ts"]) {
     const s = sinComentarios(leer(f));

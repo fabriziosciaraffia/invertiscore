@@ -125,11 +125,14 @@ export async function runFrancoDeptoP6(F: (m: string) => void): Promise<void> {
   // ── §21 LOS TEXTOS DEL ENLACE (aprobados por Fabrizio, 08-dic-2026, textuales) ──
   {
     const junto = (x: { antes: string; fuerte: string; despues: string }) => `${x.antes}${x.fuerte}${x.despues}`;
-    if (junto(AVISO_ANALIZAR.incluye) !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto.") F("21 · el aviso antes de analizar (renta larga) no es el aprobado");
-    if (junto(AVISO_ANALIZAR.incluyeCorta) !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto; si no da, no gastas.") F("21 · el aviso de renta corta no es el aprobado");
-    if (junto(AVISO_ANALIZAR.incluyeCortaComprando) !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que Franco notó en el depto; si no da, no usas un crédito.") F("21 · el aviso de renta corta comprando no es el aprobado");
-    if (junto(REGISTRO_COPY.cuerpoDepto) !== "Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y lo que Franco notó en el depto.") F("21 · el mapa sin cuenta y la hoja de registro no dicen el texto aprobado");
-    if (LECTURA_COPY.rotuloDepto !== "Lo que Franco notó en el depto" || (sinComentarios(leer("src/components/invierte-v2/LoQueVeFrancoDepto.tsx")).match(/L\.rotuloDepto/g) ?? []).length !== 2) F("21 · la sección no se titula «Lo que Franco notó en el depto» en el informe y en Mis deptos");
+    // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 5, decisión de Fabrizio): sin lenguaje interno. «lo que Franco notó en el depto»
+    // pasa a «lo que revisamos en sus fotos y su publicación» (el pop-up) y «lo que se ve en sus fotos y su publicación» (la hoja de
+    // registro); la sección, a «Lo que vimos en el depto». El resto de cada frase, tal como se aprobó el 08-dic-2026.
+    if (junto(AVISO_ANALIZAR.incluye) !== "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en sus fotos y su publicación.") F("21 · el aviso antes de analizar (renta larga) no es el aprobado");
+    if (junto(AVISO_ANALIZAR.incluyeCorta) !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en sus fotos y su publicación; si no da, no gastas.") F("21 · el aviso de renta corta no es el aprobado");
+    if (junto(AVISO_ANALIZAR.incluyeCortaComprando) !== "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y lo que revisamos en sus fotos y su publicación; si no da, no usas un crédito.") F("21 · el aviso de renta corta comprando no es el aprobado");
+    if (junto(REGISTRO_COPY.cuerpoDepto) !== "Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y lo que se ve en sus fotos y su publicación.") F("21 · el mapa sin cuenta y la hoja de registro no dicen el texto aprobado");
+    if (LECTURA_COPY.rotuloDepto !== "Lo que vimos en el depto" || (sinComentarios(leer("src/components/invierte-v2/LoQueVeFrancoDepto.tsx")).match(/L\.rotuloDepto/g) ?? []).length !== 2) F("21 · la sección no se titula «Lo que vimos en el depto» en el informe y en Mis deptos");
     const pl = sinComentarios(leer("src/lib/franco-conversa/base/plantillas.ts"));
     const ESTADO = "El estado lo veo cuando inviertes con Franco: reviso todas sus fotos y lo que dice quien lo vende, y te digo qué mirar en la visita.";
     if (pl.split(ESTADO).length !== 3 || /leo la publicación completa/.test(pl)) F("21 · las plantillas del estado no dicen el texto aprobado");
