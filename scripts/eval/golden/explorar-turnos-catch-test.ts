@@ -329,7 +329,11 @@ export async function runExplorarTurnosTier(): Promise<{ hard: number }> {
     const usan: string[] = [];
     const recorrer = (dir: string) => { for (const n of readdirSync(join(RAIZ, dir))) { const p = `${dir}/${n}`; if (statSync(join(RAIZ, p)).isDirectory()) recorrer(p); else if (/\.(ts|tsx)$/.test(n) && /from ["'](?:@\/lib\/explorar|\.)\/turnos-recalculo["']/.test(codigo(p))) usan.push(p); } };
     recorrer("src");
-    const esperados = ["src/app/api/explorar/negociar/route.ts", "src/app/api/explorar/route.ts", "src/lib/explorar/portal-servidor.ts", "src/lib/explorar/servidor.ts"];
+    // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 9; docs/motor/regla-comprar-tanda-9.md): la tasa elegida al plazo del perfil calcula el
+    // universo de la regla con la sonda (los grises y Franco en el mapa), y eso toma uno de los dos turnos del sitio y respeta el fusible,
+    // como el recálculo del mapa: tasa-servidor.ts, la ruta de los grises con tasa y la conversación del mapa (que responde 503 sin turno).
+    // La regla sigue: la landing, el login y los correos no pasan por los turnos.
+    const esperados = ["src/app/api/asesoria/conversar/route.ts", "src/app/api/explorar/grises-tasa/route.ts", "src/app/api/explorar/negociar/route.ts", "src/app/api/explorar/route.ts", "src/lib/explorar/portal-servidor.ts", "src/lib/explorar/servidor.ts", "src/lib/regla-comprar/tasa-servidor.ts"];
     if (usan.sort().join() !== esperados.join()) F(`3 · los turnos los usa algo más que Explorar (la landing, el login y los correos no esperan): ${usan.join(", ")}`);
   }
 

@@ -674,7 +674,10 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     const ruta = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
     const post = cuerpoDe(ruta, "export async function POST(");
     const i404 = post.search(/if \(!acceso\.habilitada \|\| !acceso\.prueba\) return NextResponse\.json\([^)]*\{ status: 404 \}\)/);
-    const iDecidir = post.indexOf("decidir(estado, ev, ctx)");
+    // ⚠ ACTA 16-dic-2026 (regla de Comprar, tanda 9; docs/motor/regla-comprar-tanda-9.md): la decisión del mapa pasa por
+    // `decidirConTasa`, que con la tasa del mapa recalcula el plazo que el turno fijó y sin ella es `decidir` tal cual (REGLA-COMPRAR §22).
+    // La regla no cambia: el 404 va antes de decidir.
+    const iDecidir = post.indexOf("decidirConTasa(estado, ev, ctx)");
     const iSinModelo = post.search(/if \(!r\.decision\.modelo\) (return |\{)/);
     const llamadas = post.split("contestarDuda(").length - 1;
     // Parte 3 de Franco en el depto (06-dic-2026): dos llamadas, la del depto dentro de su bloque con una duda y la del mapa detrás de
@@ -685,7 +688,8 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (iSinModelo < 0 || iBloqueDepto < 0 || llamadas !== 2 || !(iBloqueDepto < iLlamada1 && iLlamada1 < iSinModelo && iSinModelo < iLlamada2)) F("§8 · la ruta llama al modelo sin una duda (o más de una vez)");
     if (!/topePreguntas\(/.test(post) || !/topeCosto\(/.test(post) || post.indexOf("topeCosto(") > post.indexOf("contestarDuda(")) F("§8 · el modelo se llama sin los topes de preguntas y de gasto");
     // Acta 06-dic-2026 (ronda 12): la segunda decisión va marcada `trasDuda`, para que la pregunta abierta no se borre como «recién hecha».
-    if (!/decidir\(estado, \{ tipo: "dice", texto: frase \}, \{ \.\.\.ctxSinFicha, trasDuda: true \}\)/.test(post) || !/const ctxSinFicha = \{ \.\.\.ctx, ficha: null \};/.test(post)) F("§8 · lo que entendió el modelo no vuelve a pasar por decidir (sin la ficha de la otra frase)");
+    // ⚠ ACTA 16-dic-2026 (tanda 9): la segunda decisión también pasa por decidirConTasa y lleva el universo con la tasa del mapa.
+    if (!/decidirConTasa\(estado, \{ tipo: "dice", texto: frase \}, \{ \.\.\.ctxSinFicha, universo: ctx\.universo, trasDuda: true \}\)/.test(post) || !/const ctxSinFicha = \{ \.\.\.ctx, ficha: null \};/.test(post)) F("§8 · lo que entendió el modelo no vuelve a pasar por decidir (sin la ficha de la otra frase)");
     const td = sinComentarios(leer("src/lib/franco-conversa/turno-duda.ts"));
     if (!/max_tokens: 500, thinking: \{ type: "between_tools" \}/.test(td)) F("§8 · la duda llama al modelo pensando: con 500 tokens el JSON queda cortado");
     if (!/let rota = fin\.stop_reason === "max_tokens";/.test(td) || !/catch \{ rota = true;/.test(td) || !/fallas = rota \? \[JSON_CORTADO\]/.test(td)) F("§8 · un JSON cortado sale como respuesta vacía en vez de reintentarse");
@@ -1105,7 +1109,7 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       const rutaL = sinComentarios(leer("src/app/api/asesoria/conversar/route.ts"));
       const postL = cuerpoDe(rutaL, "export async function POST(");
       const iLee = postL.indexOf("leerFrase(");
-      if (!/const escrita = ev\.tipo === "dice" && !ev\.guiado && /.test(postL) || !/escrita \? topeCosto\(admin, sesion\)/.test(postL) || iLee < 0 || iLee > postL.indexOf("decidir(estado, ev, ctx)") || !/if \(lectura\.ficha\) ctx = \{ \.\.\.ctx, ficha: lectura\.ficha \};/.test(postL) || (postL.match(/leerFrase\(/g) ?? []).length !== 1) F("§11 · la ruta no lee la frase escrita con el modelo antes de decidir (o la lee sin el tope, o lee el monto guiado)");
+      if (!/const escrita = ev\.tipo === "dice" && !ev\.guiado && /.test(postL) || !/escrita \? topeCosto\(admin, sesion\)/.test(postL) || iLee < 0 || iLee > postL.indexOf("decidirConTasa(estado, ev, ctx)") || !/if \(lectura\.ficha\) ctx = \{ \.\.\.ctx, ficha: lectura\.ficha \};/.test(postL) || (postL.match(/leerFrase\(/g) ?? []).length !== 1) F("§11 · la ruta no lee la frase escrita con el modelo antes de decidir (o la lee sin el tope, o lee el monto guiado)");
       if (!/paso: "lector"/.test(postL) || !/\.or\("paso\.is\.null,paso\.neq\.lector"\)/.test(sinComentarios(leer("src/lib/franco-conversa/topes-servidor.ts")))) F("§11 · el costo del lector no se anota o cuenta como pregunta");
       const evG = eventoValido({ tipo: "dice", texto: "2500000", guiado: "si" });
       if (!evG || (evG.tipo === "dice" && evG.guiado) || !/alEnviar\(modo === "num" \? textoDelMonto\(valor, unidad\) : valor\.trim\(\), modo === "num"\);/.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("§11 · el campo guiado no marca su monto (o la ruta acepta cualquier valor como guiado)");

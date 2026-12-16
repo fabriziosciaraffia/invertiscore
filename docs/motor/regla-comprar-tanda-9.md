@@ -62,7 +62,9 @@ como pendiente para cuando se revise la noche.
 
 REGLA-COMPRAR §22 (una prueba por lector con la llamada exacta sin tasa; la cifra de sus 3 igual a la calculada; los grises; el universo
 una vez con turno; sin turno, espera; el punto 4 con y sin la regla) y las guardas reescritas con su acta (§11 dos, §13, §14 y
-ASESORIA 23). Mutaciones y mediciones: abajo.
+ASESORIA 23, FRANCO-BASE §8 y §11 —la decisión pasa por `decidirConTasa`— y EXPLORAR-TURNOS §3 —la lista de quien usa los turnos
+suma `tasa-servidor.ts`, la ruta de los grises con tasa y la conversación del mapa; la landing, el login y los correos siguen fuera, y dos
+mutaciones lo prueban en rojo: la landing importando los turnos y la ruta de los grises sin ellos). Mutaciones y mediciones: abajo.
 
 ### Mutaciones (todas en rojo)
 
