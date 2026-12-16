@@ -137,6 +137,21 @@ Corre en el tier REGLA-GOLDEN (`scripts/eval/golden/regla-golden-catch-test.ts`)
 - el nivel sale del g de empate;
 - GS-2 sigue en Comprar poniendo plata al mes.
 
+### Acta del 16-dic-2026: GS-3 y GS-PC1 quedan fijados
+
+Fabrizio aceptó GS-3 y GS-PC1 como No conviene con el margen (revisado por Claude contra la base). La tabla del diseño era anterior al margen. **REGLA-GOLDEN los fija así** (punto 5 del tier, `ESPERADO_REGLA`); si cualquiera de los dos no se calcula, el tier también sale en rojo.
+
+| Caso | Esperaba el diseño | Valor esperado nuevo | g de empate (sin margen) | Esperable / normal |
+|---|---|---|---:|---:|
+| **GS-3** (Recoleta, UF 2.600, tasa 6,2 %) | Comprar | **Ajustar con más de 15 %, se muestra No conviene**; sin margen, Ajustar | 2,49 (1,92) | 0,84 / 2,84 |
+| **GS-PC1** (Santiago, UF 4.000, tasa 4,7 %) | Ajustar, más de 15 % | **No conviene**; sin margen, Ajustar | 3,27 (2,13) | 0,39 / 2,39 |
+
+Por qué cambiaron:
+- **GS-3**: con el arriendo 10 % más bajo, necesita que el valor suba 2,49 % al año para empatar. Queda entre lo esperable y lo normal, así que es Ajustar, pero ni con una rebaja de 15 % llega a Comprar: no tiene precio objetivo y se muestra No conviene. El diseño lo daba Comprar con los insumos de antes del margen.
+- **GS-PC1**: el margen sube su g de empate de 2,13 % a 3,27 %, por encima de lo normal en Santiago (2,39 %, la comuna con el freno más fuerte). Es el margen lo que lo saca de Ajustar.
+
+Verificado en rojo con tres mutaciones del código de la regla: sin margen en el arriendo, la rebaja hasta 40 % y el g normal en 4 (con 3,5 el normal de Santiago queda en 2,89, todavía bajo los 3,27 de GS-PC1, y la mutación no lo movía: no prueba nada). Si la regla, el margen o el freno cambian por decisión de producto, esta acta se reescribe con los valores nuevos; no se afloja.
+
 ## Guardas: las reescritas, con su acta, y en rojo
 
 Cada mutación rompe una línea del código que la guarda vigila, corre el tier y exige rojo. Después restaura el archivo desde la copia en memoria. **Las 30 salieron en rojo.**
