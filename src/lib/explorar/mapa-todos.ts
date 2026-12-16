@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { TOPE_NEGOCIAR_PCT } from "@/lib/avisos/negociar-tope";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 /** Las tres clases del mapa, en el orden de la base (campo 8 de explorar_mapa_todos). */
 export type ClaseMapa = "comprar" | "ajustar" | "no";
@@ -76,7 +77,8 @@ export const BARRA_COPY: Record<BarraPanel, string> = {
   // «Cap rate BRUTO» (26-nov-2026, ajuste de Fabrizio): la tarjeta y el panel muestran el bruto (arriendo × 12 / precio) y la página
   // del informe el neto; con el nombre completo nadie ve dos cifras distintas y piensa que hay un error.
   // PASADA DE CLAUDE (09-dic-2026, punto 8): «Rinde X % al año», no «Cap rate bruto» (el término de mercado queda en el informe).
-  cap: "Rinde al año",
+  // 16-dic-2026 (ajuste de Fabrizio al paso 6): «Rinde al año (bruto)», la constante única de lib/vocabulario.ts.
+  cap: RINDE_BRUTO,
   flujo: "Te sobran o pones al mes",
   ufm2: "UF por m²",
 };
@@ -156,7 +158,7 @@ export function textoComoSeCalcula(tasa: number | null, sinCuenta: boolean) {
       { clase: "ajustar" as const, nombre: "Ajustar", texto: `conviene negociando hasta ${TOPE_NEGOCIAR_PCT} % menos. La tarjeta dice desde qué precio.` },
       { clase: "no" as const, nombre: "No conviene", texto: `ni al precio publicado ni con ${TOPE_NEGOCIAR_PCT} % menos.` },
     ],
-    capRate: { nombre: "Rinde al año", texto: "el arriendo de un año dividido por el precio. En los detalles del depto ves también lo que rinde después de gastos." },
+    capRate: { nombre: RINDE_BRUTO, texto: "el arriendo de un año dividido por el precio. En los detalles del depto ves también lo que rinde después de gastos." },
     rentaCorta: { nombre: "Renta corta", texto: "se estima por zona, no por depto." },
     metodologia: { antes: "Cómo decide Franco: ", enlace: "la metodología", href: "/metodologia" },
     boton: "Entendido",
@@ -184,8 +186,9 @@ export const TARJETA_COPY = {
   arriendoLargo: "Arriendo estimado",
   /** El bruto (arriendo × 12 / precio), con su nombre: el informe muestra el neto (26-nov-2026). */
   // PASADA DE CLAUDE (09-dic-2026, punto 8): «Rinde X % al año», no «Cap rate bruto» (el término de mercado queda en el informe).
-  capRate: "Rinde",
-  alAnio: (pct: string) => `${pct} al año`,
+  // 16-dic-2026 (ajuste de Fabrizio al paso 6): el rótulo es «Rinde al año (bruto)» y la cifra va sola («5,8 %»): el «al año» ya está arriba.
+  capRate: RINDE_BRUTO,
+  alAnio: (pct: string) => pct,
   teSobran: "Te sobran al mes",
   pones: "Pones al mes",
   /** El plazo del flujo (tercera vuelta de la asesoría, 27-nov-2026): con perfil, el suyo; sin perfil, 30 años. */

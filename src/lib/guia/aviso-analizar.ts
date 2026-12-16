@@ -50,12 +50,12 @@ export const AVISO_ANALIZAR = {
   /** La tarjeta gris del depto: qué incluye el informe, en UNA línea corta (24-oct-2026: el pop-up cabe en 390 × 740). */
   //  TEXTOS DEL ENLACE (aprobados por Fabrizio, 08-dic-2026): dicen lo que trae el informe —las fotos, cuánto queda al mes, cuánto rinde
   //  y la revisión—, sin el enlace a la publicación, que las compras nuevas ya no traen (publicacion-portada.ts › COMPRAS_SIN_ENLACE).
-  incluye: { antes: "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en sus fotos y su publicación", despues: "." },
+  incluye: { antes: "Al abrirlo ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en su publicación", despues: "." },
   /** RENTA CORTA (27-oct-2026, decisión de Fabrizio): la medición fina puede decir que no da, y entonces no hay informe.
    *  La promesa dice los dos casos. Desde el 08-dic-2026, sin «te mostramos la publicación igual»: el pop-up «no da» dice dónde queda. */
-  incluyeCorta: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en sus fotos y su publicación", despues: "; si no da, no gastas." },
+  incluyeCorta: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en su publicación", despues: "; si no da, no gastas." },
   /** Lo mismo SIN SALDO, mientras compra (05-nov-2026): «no gastas» al lado de «Comprar» se leía como «no pagas». */
-  incluyeCortaComprando: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en sus fotos y su publicación", despues: "; si no da, no usas un crédito." },
+  incluyeCortaComprando: { antes: "Si da, ves sus fotos, cuánto te queda al mes, cuánto rinde y ", fuerte: "lo que revisamos en su publicación", despues: "; si no da, no usas un crédito." },
   sinRecalculo: "No pudimos recalcular con esa combinación. Prueba otra.",
 } as const;
 

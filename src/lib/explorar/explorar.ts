@@ -173,6 +173,10 @@ const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 export const aMilesMes = (n: number): number => Math.round(n / 1000) * 1000 || 0;
 export const flujoTexto = (flujo: number) => `${flujo < 0 ? "−" : "+"}$${miles(Math.abs(aMilesMes(flujo)))}`;
 /** «Te sobran $412.000 al mes» / «Pones $45.000 al mes»: la frase de cada signo, sin «Flujo mensual». */
+/** «Te sobran al mes +$87.000» / «Pones al mes $45.000» (16-dic-2026, ajuste de Fabrizio al paso 6): el monto de una FILA con su rótulo,
+ *  como la tarjeta y Comparar (cifraAlMes). Al sacarle el color, «+$87.000» suelto ya no decía si sobra o se pone. */
+export const flujoConRotulo = (flujo: number): { et: string; v: string } =>
+  flujo < 0 ? { et: "Pones al mes", v: `$${miles(Math.abs(aMilesMes(flujo)))}` } : { et: "Te sobran al mes", v: `+$${miles(aMilesMes(flujo))}` };
 export const alMesTexto = (flujo: number) => (flujo < 0 ? `Pones $${miles(Math.abs(aMilesMes(flujo)))} al mes` : `Te sobran $${miles(aMilesMes(flujo))} al mes`);
 
 // ── LOS AGRUPADOS ────────────────────────────────────────────────────────────

@@ -6,11 +6,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { lineaDepto, type CondicionDepto } from "@/lib/guia/linea-depto";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
-import { aMilesMes, capRatePct, flujoTexto, pctUno, ufPorM2 } from "./explorar";
+import { aMilesMes, capRatePct, flujoConRotulo, pctUno, ufPorM2 } from "./explorar";
 import { urlDePortal, FILTROS_GLOBALES } from "./portal";
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import type { ResumenInforme } from "@/lib/informe-propio";
 import { precioBajoRadio, PRECIO_BAJO_RADIO_COPY, type VentaRadio } from "@/lib/avisos/precio-bajo-radio";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 export interface DeptoGuardado {
   avisoId: string;
@@ -78,12 +79,13 @@ export const hrefEnMapa = (avisoId: string): string => {
   return `/explorar?${q ? `${q}&` : ""}a=${encodeURIComponent(avisoId)}`;
 };
 
-/** «Comprar · 84 · +$142.264 al mes»: la segunda línea de la fila. */
+/** «Comprar · 84 · Te sobran al mes +$142.000»: la segunda línea de la fila. */
 export function lineaGuardado(d: DeptoGuardado): string {
   if (!d.activo) return GUARDADOS_COPY.yaNo;
   if (d.porRevisar) return PRECIO_BAJO_RADIO_COPY.porRevisar;
   const v = d.veredicto ? `${etiquetaVeredicto(d.veredicto, "frase")}${d.score != null ? ` · ${d.score}` : ""}` : null;
-  const f = d.flujo != null ? `${flujoTexto(d.flujo)} al mes` : null;
+  // El monto con su rótulo (16-dic-2026): «Te sobran al mes +$142.000» / «Pones al mes $45.000», como la lista del mapa.
+  const f = d.flujo != null ? `${flujoConRotulo(d.flujo).et} ${flujoConRotulo(d.flujo).v}` : null;
   return [v, f].filter(Boolean).join(" · ");
 }
 
@@ -96,7 +98,7 @@ export function tablaComparacion(ds: readonly DeptoGuardado[], uf: number | null
     { dato: "UF por m²", valores: c((d) => { const x = d.precioUF ? ufPorM2(d.precioUF, d.m2) : null; return x != null ? `${miles(x)} UF` : null; }) },
     { dato: "Veredicto", valores: c((d) => d.porRevisar ? PRECIO_BAJO_RADIO_COPY.porRevisar : (d.veredicto ? `${etiquetaVeredicto(d.veredicto, "frase")}${d.score != null ? ` · ${d.score}` : ""}` : null)) },
     { dato: "Te sobran o pones al mes", valores: c((d) => (d.flujo != null && !d.porRevisar ? (d.flujo < 0 ? `Pones $${miles(Math.abs(aMilesMes(d.flujo)))}` : `Te sobran $${miles(aMilesMes(d.flujo))}`) : null)) },
-    { dato: "Rinde al año", valores: c((d) => { const x = d.precioUF && !d.porRevisar ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
+    { dato: RINDE_BRUTO, valores: c((d) => { const x = d.precioUF && !d.porRevisar ? capRatePct(d.arriendo, d.precioUF, uf) : null; return x != null ? pctUno(x) : null; }) },
     { dato: "Arriendo estimado", valores: c((d) => (d.arriendo ? `$${miles(d.arriendo)}` : null)) },
   ];
 }

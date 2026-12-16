@@ -13,7 +13,7 @@ import { EnlaceCarga } from "@/components/chrome/EnlaceCarga";
 import { botonOcupado } from "@/lib/carga-global";
 import { GUIA } from "@/lib/guia/copy";
 import { lineaDepto } from "@/lib/guia/linea-depto";
-import { flujoTexto } from "@/lib/explorar/explorar";
+import { flujoConRotulo } from "@/lib/explorar/explorar";
 import { PORTAL_COPY, type PinMapa } from "@/lib/explorar/portal";
 import { ABIERTO_COPY, BORROSO } from "@/lib/explorar/abierto";
 import { COMPARTIR_COPY, type DeptoCompartido, type EstadoCaido } from "@/lib/explorar/compartir";
@@ -86,7 +86,7 @@ export function HojaCompartida({ caso, tope = null, sinCuenta, propio = null, in
                 {sinCuenta ? (
                   <span className="ex-linea2" data-explorar="flujo-oculto">{ABIERTO_COPY.flujo} <Borroso texto={BORROSO.flujo} /> {ABIERTO_COPY.alMes}</span>
                 ) : p.flujo != null && (
-                  <span className="ex-linea2" data-explorar="flujo"><b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoTexto(p.flujo)}</b> {PORTAL_COPY.alMes}</span>
+                  <span className="ex-linea2" data-explorar="flujo">{flujoConRotulo(p.flujo).et} <b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoConRotulo(p.flujo).v}</b></span>
                 )}
               </>
             )}

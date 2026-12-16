@@ -13,6 +13,7 @@
 import { normal } from "@/lib/franco-conversa/base/zona";
 import { miles } from "@/lib/franco-conversa/base/plantillas";
 import { pesosInforme, type DeptoAbierto, type RefDepto } from "./depto-abierto";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 export interface FilaCmp { k: string; a: string; b: string }
 export interface TarjetaCmp { titulo: string; columnas: [string, string]; filas: FilaCmp[] }
@@ -60,7 +61,7 @@ export function tarjetaComparacion(a: DeptoAbierto, b: DeptoAbierto): { tarjeta:
   fila("Precio", a.precioUF != null ? `UF ${miles(a.precioUF)}` : null, b.precioUF != null ? `UF ${miles(b.precioUF)}` : null);
   fila("Arriendo", a.cifras.arriendo, b.cifras.arriendo);
   fila("Al mes", a.cifras.queda, b.cifras.queda);
-  fila("Rinde al año", rindeTxt(a.cifras.rinde), rindeTxt(b.cifras.rinde));
+  fila(RINDE_BRUTO, rindeTxt(a.cifras.rinde), rindeTxt(b.cifras.rinde));
   fila("Para partir", a.cifras.partir?.total, b.cifras.partir?.total);
   fila("Veredicto", a.veredicto, b.veredicto);
   const qa = a.num.queda, qb = b.num.queda;

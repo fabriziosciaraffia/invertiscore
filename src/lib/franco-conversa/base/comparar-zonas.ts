@@ -13,6 +13,7 @@
 import { miles, pct } from "./plantillas";
 import { normal } from "./zona";
 import { CARTEL_COPY } from "./comandos";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 /** Las cifras de una zona en la comparación (las mismas que medirZona; con tope, el típico es el de los que le alcanzan). */
 export interface ZonaCmp {
@@ -50,7 +51,7 @@ export const ZONAS_COPY = {
     const que = precio && rinde ? "para cifras típicas" : precio ? "para saber cuánto cuesta el típico" : "para saber cuánto rinde el típico";
     return `En ${z.nombre} ${conv}, muy pocos ${que}.`;
   },
-  filas: { convienen: "Convienen", alcanzan: "Te alcanzan", precio: "Precio típico", rinde: "Rinde al año" },
+  filas: { convienen: "Convienen", alcanzan: "Te alcanzan", precio: "Precio típico", rinde: RINDE_BRUTO },
 } as const;
 
 const r1 = (x: number) => Math.round(x * 10) / 10;

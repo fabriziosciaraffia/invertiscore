@@ -81,7 +81,7 @@ export const FILTROS_GLOBALES: FiltrosPortal = {
 export const ORDEN_POR_DEFECTO: OrdenPortal = "puntaje";
 export const ORDENES: ReadonlyArray<{ id: OrdenPortal; etiqueta: string }> = [
   { id: "puntaje", etiqueta: "Puntaje" },
-  { id: "flujo", etiqueta: "Mayor flujo" },
+  { id: "flujo", etiqueta: "Menos pones al mes" },
   { id: "caprate", etiqueta: RINDE_BRUTO },
   { id: "precio", etiqueta: "Menor precio" },
   { id: "recientes", etiqueta: "Más recientes" },

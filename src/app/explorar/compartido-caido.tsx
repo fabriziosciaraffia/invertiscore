@@ -12,8 +12,8 @@
 // no está. «Ver el mapa» y el cierre son de la hoja. Hasta el 04-nov era una tarjeta suelta sobre el mapa.
 // ─────────────────────────────────────────────────────────────────────────────
 import { lineaDepto } from "@/lib/guia/linea-depto";
-import { flujoTexto } from "@/lib/explorar/explorar";
-import { BORROSO } from "@/lib/explorar/abierto";
+import { flujoConRotulo } from "@/lib/explorar/explorar";
+import { ABIERTO_COPY, BORROSO } from "@/lib/explorar/abierto";
 import { COMPARTIR_COPY, lineaConPrecio, type DeptoCompartido, type EstadoCaido } from "@/lib/explorar/compartir";
 import { TOPE_NEGOCIAR_POR_DEFECTO } from "@/lib/explorar/capa-negociar";
 import type { PinMapa } from "@/lib/explorar/portal";
@@ -55,10 +55,10 @@ export function CompartidoCaido({ estado, tope = null, depto, parecidos, sinCuen
                   <span className="ex-fila-datos">
                     <span className="ex-ojo">{lineaDepto(p)}</span>
                     <b className="ex-precio-l">UF {miles(p.precioUF)}</b>
-                    <span className="ex-linea2">
-                      <b className="ex-ver">{veredictoConPuntaje(p)}</b>
-                      {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : p.flujo != null && <> · <b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoTexto(p.flujo)}</b></>}
-                    </span>
+                    <span className="ex-linea2"><b className="ex-ver">{veredictoConPuntaje(p)}</b></span>
+                    {/* El monto del mes en su propia línea y con su rótulo (16-dic-2026), como la lista del mapa. */}
+                    {sinCuenta ? <span className="ex-linea2" data-explorar="fila-mes">{ABIERTO_COPY.flujo} <Borroso texto={BORROSO.flujo} /> {ABIERTO_COPY.alMes}</span>
+                      : p.flujo != null && <span className="ex-linea2" data-explorar="fila-mes">{flujoConRotulo(p.flujo).et} <b className={p.flujo < 0 ? "ex-neg" : undefined}>{flujoConRotulo(p.flujo).v}</b></span>}
                   </span>
                 </button>
               </li>

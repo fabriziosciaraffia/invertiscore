@@ -14,10 +14,10 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useSinRecargar } from "@/components/hoja/arrastre";
 import { lineaDepto } from "@/lib/guia/linea-depto";
-import { flujoTexto } from "@/lib/explorar/explorar";
+import { flujoConRotulo } from "@/lib/explorar/explorar";
 import { TARJETA_COPY } from "@/lib/explorar/mapa-todos";
 import { ORDENES, PORTAL_COPY, type DesgloseBarra, type OrdenPortal, type PinMapa } from "@/lib/explorar/portal";
-import { BORROSO } from "@/lib/explorar/abierto";
+import { ABIERTO_COPY, BORROSO } from "@/lib/explorar/abierto";
 import { claseDePin, esNegociado, NEGOCIAR_COPY, type PinNegociado } from "@/lib/explorar/capa-negociar";
 import { LineasDesglose } from "./desglose";
 import { Borroso, BotonCompartir, Corazon, ImagenDepto, VeredictoDelPin, VeredictosNegociado } from "./tarjeta-pin";
@@ -143,10 +143,12 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
                         ) : negociado ? <VeredictosNegociado p={p} /> : p.veredicto === "BUSCAR OTRA" ? (
                           <span className="ex-linea2"><span className="chip-v b" data-veredicto="BUSCAR OTRA" data-explorar="no-conviene">{TARJETA_COPY.noConviene}</span></span>
                         ) : (
-                          <span className="ex-linea2">
-                            <VeredictoDelPin p={p} />
-                            {sinCuenta ? <> · <Borroso texto={BORROSO.flujo} /></> : p.flujo != null && <> · <b className={neg ? "ex-neg" : undefined}>{flujoTexto(p.flujo)}</b></>}
-                          </span>
+                          <>
+                            <span className="ex-linea2"><VeredictoDelPin p={p} /></span>
+                            {/* El monto del mes en su propia línea y con su rótulo (16-dic-2026): sin el «·» que quedaba colgando. */}
+                            {sinCuenta ? <span className="ex-linea2" data-explorar="fila-mes">{ABIERTO_COPY.flujo} <Borroso texto={BORROSO.flujo} /> {ABIERTO_COPY.alMes}</span>
+                              : p.flujo != null && <span className="ex-linea2" data-explorar="fila-mes">{flujoConRotulo(p.flujo).et} <b className={neg ? "ex-neg" : undefined}>{flujoConRotulo(p.flujo).v}</b></span>}
+                          </>
                         )}
                       </span>
                     </button>

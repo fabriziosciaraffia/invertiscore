@@ -20,6 +20,7 @@ import { ASESORIA_COPY } from "@/lib/asesoria/copy";
 import { DESDE_COMPARTIDO_LLEGADA, DESDE_LANDING } from "./puertas-landing";
 import { PIE_POR_DEFECTO, PLAZO_POR_DEFECTO } from "@/lib/deptos/estandar";
 import { perfilDeFiltros, urlDePortal, validarPortal, type FiltrosPortal, type ModalidadPortal, type OrdenPortal, type PinMapa, type UniversoCompacto } from "./portal";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
@@ -88,7 +89,7 @@ export const REGISTRO_COPY = {
   conDepto: "Accede gratis a todos los detalles de este depto.",
   sinDepto: "Te regalamos un crédito.",
   // Textos del enlace (aprobados por Fabrizio, 08-dic-2026): lo que trae el informe, sin el enlace a la publicación.
-  cuerpoDepto: { antes: "Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y ", fuerte: "lo que se ve en sus fotos y su publicación", despues: "." },
+  cuerpoDepto: { antes: "Crea tu cuenta y revisa por qué es una buena inversión: sus fotos, cuánto te queda al mes y ", fuerte: "lo que revisamos en su publicación", despues: "." },
   // (05-nov-2026, guia/aviso-nuevos.ts) Lo que de verdad llega después de «Avísame».
   cuerpoAvisame: `Crea tu cuenta gratis y busca con estos filtros. ${AVISO_NUEVOS}`,
   cuerpoCifras: "Crea tu cuenta gratis y ve el flujo, cuánto rinde al año y el precio por m² de cada depto.",
@@ -256,7 +257,7 @@ export const ABIERTO_COPY = {
   cta: "Regístrate gratis para ver este depto",
   flujo: "Te sobran o pones",
   alMes: "al mes",
-  capRate: "Rinde al año",
+  capRate: RINDE_BRUTO,
   entrar: "Entrar",
 } as const;
 

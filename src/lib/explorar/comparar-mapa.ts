@@ -21,6 +21,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { conCodigo, esCodigo, nombreEnProsa } from "./codigo";
+import { RINDE_BRUTO } from "@/lib/vocabulario";
 
 /** Lo que una columna necesita de un depto del mapa. */
 /** EL ARRIENDO COMO SE DICE (tanda 3, punto D, 10-dic-2026): a miles, en la tarjeta de la comparación y en el chat (sus 3 y la
@@ -86,7 +87,7 @@ export const COMPARAR_MAPA_COPY = {
   publicado: "Publicado",
   arriendo: "Arriendo estimado",
   ingreso: "Ingreso estimado",
-  rinde: "Rinde al año",
+  rinde: RINDE_BRUTO,
   sobran: "Te sobran al mes",
   pones: "Pones al mes",
   veredicto: "Veredicto",
