@@ -68,6 +68,10 @@ REGLA-COMPRAR §23, con las piezas dibujadas de verdad (`renderToStaticMarkup`) 
   - 5 · la cifra histórica en «Qué significa»
   - 5 · el llamado sin comparar con la historia
 
+**Reescrita con acta:** PLUSVALIA-CAPITULO 2 (el 3 % una sola vez en la prosa) sacaba el título del gráfico de la cuenta buscando el
+llamado de antes; ahora lo busca con los años de la serie (`tituloSerie(a0, a1)`). La regla no cambia; mutación en rojo: el 3 % dos veces
+en el pie del gráfico.
+
 **Sin la regla, idéntico:** se dibujaron sin la regla, en esta rama y en la de antes (284dbd9b), las mismas piezas y se compararon byte a
 byte. Salieron iguales. Las piezas:
 - las celdas y la línea de la zona, con y sin serie propia, en pesos y en UF;
