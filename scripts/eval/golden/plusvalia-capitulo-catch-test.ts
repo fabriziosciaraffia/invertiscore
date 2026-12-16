@@ -78,7 +78,10 @@ export function runPlusvaliaCapituloTier(): { hard: number } {
     const sinGrafico = c.replace(/<SeriePlusvalia[^]*?\/>/g, "").replace(/ksub: \[[^]*?\]\s*\.filter\(Boolean\)\s*\.join\(" · "\),|ksub: \[[^]*?\]\.join\(" · "\),/g, "").replace(/<VViz t=\{`[^`]*`\}>/g, "<VViz>")
       // ⚠ ACTA (15-dic-2026, tanda 7 de la regla de Comprar, segunda parte, punto 4) · con la regla el título del gráfico
       // es un ternario («…contra el 3 % del escenario a 10 años» / el de siempre): sigue siendo el título del VViz, no prosa.
-      .replace(/<VViz t=\{regla \? INTERIOR_REGLA_COPY\.plusvalia\.tituloSerie\(nombreSerie, proyPctNum\) : `[^`]*`\}>/g, "<VViz>");
+      // ⚠ ACTA (16-dic-2026, la valorización histórica con la regla; docs/motor/regla-comprar-valorizacion.md) · con la regla el título
+      // pasa a «Precios publicados de deptos nuevos, A a B» y se llama con los años de la serie (`tituloSerie(a0, a1)`): sigue siendo el
+      // título del VViz, no prosa. La regla no cambia: el 3 % se dice una vez en la prosa.
+      .replace(/<VViz t=\{regla \? INTERIOR_REGLA_COPY\.plusvalia\.tituloSerie\(a0, a1\) : `[^`]*`\}>/g, "<VViz>");
     return sinGrafico;
   };
   for (const [mod, c] of [["LTR", capL], ["STR", capS]] as const) {
