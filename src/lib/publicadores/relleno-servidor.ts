@@ -84,7 +84,9 @@ export async function leerFusible(admin: SupabaseClient, ahora: Date = new Date(
   }
 }
 
-export function depsRelleno(admin: SupabaseClient): DepsRelleno {
+/** `regla` (tanda 8 de la regla de Comprar, 16-dic-2026): con la regla encendida para todos (`reglaEnLosMensajes`), «los que convienen»
+ *  del orden son los Comprar de la regla (`p_regla`); apagada o en prueba, la llamada es exactamente la de antes. */
+export function depsRelleno(admin: SupabaseClient, regla = false): DepsRelleno {
   const almacen = almacenRelleno(admin);
   return {
     async fusible() {
@@ -97,7 +99,9 @@ export function depsRelleno(admin: SupabaseClient): DepsRelleno {
       console.warn(`[relleno] saltó el fusible (${motivo}): ${detalle}. Detenido hasta ${hasta.toISOString()}.`);
     },
     async candidatos(limite: number): Promise<CandidatoRelleno[]> {
-      const { data, error } = await admin.rpc("relleno_publicadores_candidatos", { p_limite: limite });
+      const { data, error } = regla
+        ? await admin.rpc("relleno_publicadores_candidatos", { p_limite: limite, p_regla: true })
+        : await admin.rpc("relleno_publicadores_candidatos", { p_limite: limite });
       reportarFalloQuery(error, { ruta: RUTA, operacion: "candidatos" });
       if (error) throw new Error(`candidatos: ${error.message}`);
       const vistos = new Set<string>();

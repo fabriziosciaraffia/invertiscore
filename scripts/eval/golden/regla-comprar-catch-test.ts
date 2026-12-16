@@ -1124,6 +1124,67 @@ export async function runReglaComprarTier(): Promise<{ hard: number }> {
     }
   }
 
+  // 21 · TANDA 8: PUBLICADORES Y BAJAS (16-dic-2026, decisión de Fabrizio). «Los que convienen» del relleno y del recuento de publicadores
+  // son los Comprar de la regla solo con la regla encendida para todos (`reglaEnLosMensajes`, como los correos); apagada o en prueba,
+  // la llamada es EXACTAMENTE la de antes (sin `p_regla`). La tabla de inscripciones de /admin/invierte, encendida, dice el nivel de hoy
+  // sin puntaje; apagada, «Comprar · 84» como siempre. Al encender no se recalcula en el acto: lo hace la corrida siguiente (no hay otro
+  // llamador). El cierre de bajas (lugar 21) ya copia el nivel desde la tanda 0, sin parámetro: no cambia.
+  // Se prueba con las funciones de verdad sobre una base falsa que anota cada `rpc` (nombre y argumentos tal cual).
+  {
+    type Llamada = { fn: string; args: unknown; n: number };
+    const baseQueAnota = () => {
+      const llamadas: Llamada[] = [];
+      const cadena: Record<string, unknown> = {};
+      for (const m of ["select", "order", "range", "eq", "in", "gt", "maybeSingle"]) cadena[m] = () => cadena;
+      (cadena as { then: unknown }).then = (ok: (x: unknown) => unknown) => ok({ data: [], error: null });
+      const sb = { rpc: (...a: unknown[]) => { llamadas.push({ fn: String(a[0]), args: a[1], n: a.length }); return Promise.resolve({ data: [], error: null }); }, from: () => cadena } as unknown as SupabaseClient;
+      return { sb, llamadas };
+    };
+    const PS = await import("../../../src/lib/publicadores/publicadores-servidor");
+    const RS = await import("../../../src/lib/publicadores/relleno-servidor");
+    for (const regla of [false, true]) {
+      const a = baseQueAnota();
+      await PS.recontarPublicadores(a.sb, regla);
+      const r = a.llamadas.find((l) => l.fn === "recontar_publicadores");
+      if (!r) F(`21 · el recuento no llama recontar_publicadores (regla ${regla})`);
+      else if (!regla && (r.n !== 1 || r.args !== undefined)) F(`21 · apagada, el recuento no es la llamada de antes: ${JSON.stringify(r)}`);
+      else if (regla && JSON.stringify(r.args) !== JSON.stringify({ p_regla: true })) F(`21 · encendida, el recuento no pasa p_regla: ${JSON.stringify(r.args)}`);
+      const b = baseQueAnota();
+      await RS.depsRelleno(b.sb, regla).candidatos(7);
+      const c = b.llamadas.find((l) => l.fn === "relleno_publicadores_candidatos");
+      const debe = regla ? { p_limite: 7, p_regla: true } : { p_limite: 7 };
+      if (!c || JSON.stringify(c.args) !== JSON.stringify(debe)) F(`21 · el relleno (regla ${regla}) pide ${JSON.stringify(c?.args)}, no ${JSON.stringify(debe)}`);
+    }
+    // Sin argumento, apagada (los llamadores que no saben de la regla siguen como hoy).
+    { const a = baseQueAnota(); await PS.recontarPublicadores(a.sb); if (a.llamadas[0]?.n !== 1) F("21 · el recuento sin argumento no es el de antes"); }
+    // La ruta: un solo estado por corrida, de reglaEnLosMensajes, a las tres llamadas; ningún otro llamador.
+    const ruta = codigo("src/app/api/cron/relleno-publicadores/route.ts");
+    const iR = ruta.indexOf("const regla = await reglaEnLosMensajes();");
+    if (iR < 0 || iR > ruta.indexOf("if (!proxyRelleno())")) F("21 · la ruta del relleno no decide la regla con reglaEnLosMensajes antes de leer");
+    if ((ruta.match(/recontarPublicadores\(admin, regla\)/g) ?? []).length !== 2 || (ruta.match(/recontarPublicadores\(/g) ?? []).length !== 2) F("21 · el recuento de la ruta no recibe la regla en sus dos llamadas");
+    if (!/correrRelleno\(depsRelleno\(admin, regla\)\)/.test(ruta)) F("21 · el relleno de la ruta no recibe la regla");
+    for (const f of ["src/app/admin/invierte/page.tsx", "src/lib/regla-comprar/interruptor.ts", "src/lib/regla-comprar/nivel-servidor.ts"]) {
+      if (/recontarPublicadores\(|depsRelleno\(/.test(codigo(f))) F(`21 · ${f} recalcula los publicadores en el acto (espera la corrida siguiente)`);
+    }
+    // «En prueba», nada: la regla de los mensajes es solo «encendida» con el candado abierto.
+    const { reglaEnLosMensajesDe } = await import("../../../src/lib/regla-comprar/correos");
+    if (reglaEnLosMensajesDe("prueba", true) || reglaEnLosMensajesDe("apagada", true) || reglaEnLosMensajesDe("encendida", false) || !reglaEnLosMensajesDe("encendida", true)) F("21 · la regla de los mensajes no es «encendida para todos»");
+    // La tabla de inscripciones.
+    const { celdaVeredictoInscripcion: celda } = await import("../../../src/lib/regla-comprar/admin-invierte");
+    const { etiquetaVeredicto } = await import("../../../src/lib/veredicto-etiqueta");
+    const ins = { veredicto: "COMPRAR", score: 84 };
+    if (celda(ins, false) !== `${etiquetaVeredicto("COMPRAR", "frase")} · 84` || celda({ veredicto: null, score: null }, false) !== "—") F(`21 · apagada, la columna cambió: «${celda(ins, false)}»`);
+    if (celda(ins, false, { nivel: "No conviene", rebajaPct: null }) !== celda(ins, false)) F("21 · apagada, la columna lee el nivel de hoy");
+    const casos21: Array<[{ nivel: "Comprar" | "Ajustar" | "No conviene"; rebajaPct: number | null } | undefined, string]> = [
+      [{ nivel: "Comprar", rebajaPct: null }, "Comprar"], [{ nivel: "Ajustar", rebajaPct: 8 }, "Ajustar"], [{ nivel: "Ajustar", rebajaPct: 20 }, "No conviene"],
+      [{ nivel: "Ajustar", rebajaPct: null }, "No conviene"], [{ nivel: "No conviene", rebajaPct: null }, "No conviene"], [undefined, "Comprar"],
+    ];
+    for (const [n, debe] of casos21) { const t = celda(ins, true, n); if (t !== debe) F(`21 · encendida, la columna con ${JSON.stringify(n)} dice «${t}», no «${debe}» (sin puntaje)`); }
+    const pag = codigo("src/app/admin/invierte/page.tsx");
+    if (!/const regla = await reglaEnLosMensajes\(\);\s*const niveles = regla \? await nivelesPorId\(sb, filas\.map\(\(f\) => f\.avisoId\)\) : null;/.test(pag)) F("21 · /admin/invierte no lee el nivel solo con la regla encendida para todos");
+    if (!/data-admin="invierte-veredicto">\{celdaVeredictoInscripcion\(f, regla, niveles\?\.get\(f\.avisoId\)\)\}<\/td>/.test(pag) || /f\.score/.test(pag)) F("21 · la columna de /admin/invierte no pasa por celdaVeredictoInscripcion (o dibuja el puntaje por su cuenta)");
+  }
+
   if (fallas.length) { console.log(`  ✗ REGLA-COMPRAR · ${fallas.length} falla(s):`); for (const f of fallas) console.log(`     · ${f}`); }
   else console.log("  ✓ VERDE — apagada sin fila o con error, «prueba» solo para cuentas de prueba, la landing lee el número de la regla solo encendida para todos, apagado cada caché y cada pedido son los de antes, y con la regla: sin puntaje, el gris por aporte, «Pones al mes» sin signo, el precio objetivo hasta 15 % y sin «pide»");
   return { hard: fallas.length };

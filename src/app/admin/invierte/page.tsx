@@ -2,7 +2,6 @@ import Link from "next/link";
 import { requireAdminPage } from "@/lib/admin-auth";
 import { filtroNoTest, getTestAccountIds, leerIncludeTest } from "@/lib/admin-rpc";
 import { fmtDateShort, fmtNumber } from "@/lib/admin-format";
-import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
 import { INVIERTE_COPY, esEstado, esPie, esUrgencia, esFiltroCondicion } from "@/lib/invierte/invierte";
 import { leerInscripciones } from "@/lib/invierte/invierte-servidor";
 import { TestToggle } from "../test-toggle";
@@ -10,6 +9,8 @@ import { EstadoSelect } from "./estado-select";
 import { publicadoresDeAvisos, type PublicadorDelAviso } from "@/lib/publicadores/publicadores-servidor";
 import { estadoRelleno } from "@/lib/publicadores/relleno-servidor";
 import { ETIQUETA_CLASE, rotuloPublicador, textoAvisos, type TipoPublicador } from "@/lib/publicadores/publicador";
+import { nivelesPorId, reglaEnLosMensajes } from "@/lib/regla-comprar/nivel-servidor";
+import { celdaVeredictoInscripcion } from "@/lib/regla-comprar/admin-invierte";
 
 const TIPO_SIN_FICHA: Record<TipoPublicador, string> = { corredor: "Corredor", dueno: "Dueño directo", inmobiliaria: "Inmobiliaria" };
 
@@ -54,6 +55,10 @@ export default async function AdminInviertePage({ searchParams }: { searchParams
   const hrefCon = (c: "nuevo" | "usado" | null) => `/admin/invierte${[c ? `condicion=${c}` : "", includeTest ? "test=1" : ""].filter(Boolean).join("&").replace(/^./, (x) => `?${x}`)}`;
   // Quién publica cada depto (12-nov-2026): uso interno, con el service role de la página de admin; no viaja a otra parte.
   const [publicadores, relleno] = await Promise.all([publicadoresDeAvisos(sb, filas.map((f) => f.avisoId)), estadoRelleno(sb)]);
+  // La regla de Comprar (tanda 8, 16-dic-2026): encendida para todos, la columna dice el nivel de hoy sin puntaje; apagada o en
+  // prueba, lo de siempre (y no se lee nada: con el candado, reglaEnLosMensajes responde sin consultar).
+  const regla = await reglaEnLosMensajes();
+  const niveles = regla ? await nivelesPorId(sb, filas.map((f) => f.avisoId)) : null;
   const H = INVIERTE_COPY.hoja;
   const esteMes = filas.filter((f) => f.urgencia === "este_mes").length;
   const nuevos = filas.filter((f) => f.estado === "nuevo").length;
@@ -119,7 +124,7 @@ export default async function AdminInviertePage({ searchParams }: { searchParams
                 </td>
                 <td className="whitespace-nowrap px-3 py-2" data-admin="invierte-condicion">{f.condicion === "nuevo" ? "Nuevo" : f.condicion === "usado" ? "Usado" : "—"}</td>
                 <td className="min-w-[200px] px-3 py-2"><CeldaPublicador p={publicadores.get(f.avisoId)} /></td>
-                <td className="whitespace-nowrap px-3 py-2">{f.veredicto ? etiquetaVeredicto(f.veredicto, "frase") : "—"}{f.score != null ? ` · ${f.score}` : ""}</td>
+                <td className="whitespace-nowrap px-3 py-2" data-admin="invierte-veredicto">{celdaVeredictoInscripcion(f, regla, niveles?.get(f.avisoId))}</td>
                 <td className={`whitespace-nowrap px-3 py-2 ${f.urgencia === "este_mes" ? "font-semibold" : ""}`}>{esUrgencia(f.urgencia) ? H.urgencias[f.urgencia] : f.urgencia}</td>
                 <td className="whitespace-nowrap px-3 py-2">{esPie(f.pie) ? H.pies[f.pie] : f.pie}{f.pieUF != null && <span className="text-[var(--franco-text-muted)]"> (UF {f.pieUF.toLocaleString("es-CL")})</span>}</td>
                 <td className="whitespace-nowrap px-3 py-2 font-mono text-[12px]"><a href={`https://wa.me/${f.whatsapp.replace(/^\+/, "")}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">{f.whatsapp}</a></td>

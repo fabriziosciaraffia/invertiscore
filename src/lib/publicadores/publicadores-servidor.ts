@@ -38,9 +38,11 @@ export async function guardarPublicadorEn(admin: SupabaseClient, avisoId: string
 /**
  * Recuenta cuántos avisos activos tiene cada publicador y cuántos convienen (la función `recontar_publicadores`) y, con esos
  * números, la clase (franquicia, corredora, independiente) donde cambió. Devuelve cuántos publicadores cambiaron de clase.
+ * `regla` (tanda 8 de la regla de Comprar, 16-dic-2026): con la regla encendida para todos (`reglaEnLosMensajes`), «convienen» cuenta
+ * los Comprar de la regla (`p_regla`); apagada o en prueba, la llamada es exactamente la de antes, sin argumentos.
  */
-export async function recontarPublicadores(admin: SupabaseClient): Promise<{ ok: boolean; clases: number }> {
-  const { error } = await admin.rpc("recontar_publicadores");
+export async function recontarPublicadores(admin: SupabaseClient, regla = false): Promise<{ ok: boolean; clases: number }> {
+  const { error } = regla ? await admin.rpc("recontar_publicadores", { p_regla: true }) : await admin.rpc("recontar_publicadores");
   reportarFalloQuery(error, { ruta: RUTA, operacion: "recontar" });
   if (error) return { ok: false, clases: 0 };
   let clases = 0;

@@ -235,7 +235,11 @@ export async function runPublicadoresTier(): Promise<{ hard: number }> {
     if (!cron || !/^(\d+-\d+)?\*?\/10 \* \* \* \*$|^5-55\/10 \* \* \* \*$/.test(cron.schedule)) F(`4 · el relleno no corre cada 10 minutos (${cron?.schedule})`);
     if (!CRONS_VIGILADOS.some((x) => x.nombre === "relleno-publicadores") || !CRONS_VARIAS_AL_DIA.has("relleno-publicadores")) F("4 · el relleno no está vigilado como cron de varias corridas al día");
     const ruta = codigo("src/app/api/cron/relleno-publicadores/route.ts");
-    if (!/if \(!proxyRelleno\(\)\) \{[\s\S]*?return cerrarCron\(/.test(ruta) || ruta.indexOf("if (!proxyRelleno())") > ruta.indexOf("correrRelleno(depsRelleno(admin))")) F("4 · sin Decodo la ruta corre el relleno igual");
+    // ⚠ ACTA (16-dic-2026, tanda 8 de la regla de Comprar, decisión de Fabrizio) · el relleno recibe la regla de la corrida:
+    // `correrRelleno(depsRelleno(admin, regla))` (antes `depsRelleno(admin)`). Lo que se vigila no cambia: sin Decodo, la ruta cierra antes
+    // de llamar al relleno. Que la regla llegue a las tres llamadas, y que apagada o en prueba sean las de antes, lo fija REGLA-COMPRAR §21.
+    const iRelleno = ruta.indexOf("correrRelleno(depsRelleno(admin, regla))");
+    if (!/if \(!proxyRelleno\(\)\) \{[\s\S]*?return cerrarCron\(/.test(ruta) || iRelleno < 0 || ruta.indexOf("if (!proxyRelleno())") > iRelleno) F("4 · sin Decodo la ruta corre el relleno igual");
   }
 
   // ── 5 · uso interno ─────────────────────────────────────────────────────────
