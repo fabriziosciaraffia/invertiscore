@@ -1,3 +1,4 @@
+/* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): los títulos de esta hoja pasan de Source Serif a Inter; la única serifa de la app es la marca. */
 /* ═════════════════════════════════════════════════════════════════════════════
    «INVITA A ALGUIEN» DESTACADO (17-oct-2026): el segundo nivel de la casa, con su propio color, distinto del banner de
    arriba —tinta en claro, papel en oscuro—. El mismo color marca «Invita a alguien» en el menú de compartir.
@@ -6,7 +7,7 @@
 [data-theme="light"] .iv-destacado, [data-theme="light"] .iv-menu { --iv-fondo: #0F0F0F; --iv-tinta: #FAFAF8; --iv-tenue: rgba(250, 250, 248, 0.72); --iv-linea: rgba(250, 250, 248, 0.28); }
 .iv-destacado { border-radius: 16px; padding: 20px; }
 @media (min-width: 768px) { .iv-destacado { padding: 24px 28px; } }
-.iv-destacado .iv-d-t { margin: 0; font-family: var(--font-heading), Georgia, serif; font-weight: 700; font-size: 22px; line-height: 1.15; letter-spacing: -0.01em; }
+.iv-destacado .iv-d-t { margin: 0; font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-weight: 700; font-size: 22px; line-height: 1.15; letter-spacing: -0.01em; }
 @media (min-width: 768px) { .iv-destacado .iv-d-t { font-size: 26px; } }
 .iv-destacado .iv-d-s { margin: 6px 0 0; font-size: 15px; line-height: 1.45; color: var(--iv-tenue); }
 .iv-destacado .iv-d-fila { margin-top: 16px; display: flex; flex-direction: column; gap: 12px; }

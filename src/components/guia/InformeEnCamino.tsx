@@ -213,7 +213,7 @@ export function PopupInforme({ paso, ahora, saldo = null, lugar = "mapa", alCerr
         {(paso.paso === "cambio" || paso.paso === "precio-bajo") && (
           <div className="wz-modal-mb">
             {/* La acción que cobra es la principal; «Volver» no gasta nada. En el aviso del precio va en tinta (12-dic-2026, regla de
-                Fabrizio: principal negro, rojo reservado); el aviso de cambio, que ya está en producción, sigue con el estilo de siempre. */}
+                Fabrizio: principal negro, rojo reservado); desde el 16-dic-2026 todo .wz-cta es tinta, también el aviso de cambio. */}
             {alAnalizarIgual && <button ref={refPrimario} type="button" className={paso.paso === "precio-bajo" ? "wz-cta wz-cta-modal wz-cta-tinta" : "wz-cta wz-cta-modal"} onClick={igual} disabled={enviando} {...botonOcupado(enviando)} data-informe="analizar-igual">{INFORME_COPY.analizarIgual}</button>}
             <button ref={alAnalizarIgual ? undefined : refPrimario} type="button" className="wz-modal-cancelar" style={{ minHeight: 44 }} onClick={alCerrar} data-informe="cambio-volver">{INFORME_COPY.volver}</button>
           </div>

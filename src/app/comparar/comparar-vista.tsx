@@ -40,7 +40,7 @@ export function CompararVista({ opciones, columnas, seleccion }: { opciones: Opc
 
   return (
     <div className="mx-auto max-w-[1100px] px-4 pb-16 pt-6 sm:px-6" data-lqs="comparar">
-      <h1 className="font-heading text-[24px] font-bold text-[var(--franco-text)]">{COMPARAR.titulo}</h1>
+      <h1 className="font-ui text-[24px] font-bold text-[var(--franco-text)]">{COMPARAR.titulo}</h1>
       <p className="mt-1 font-body text-sm text-[var(--franco-text-secondary)]">{COMPARAR.bajada}</p>
 
       {columnas.length >= COMPARAR_MIN && (
@@ -56,7 +56,7 @@ export function CompararVista({ opciones, columnas, seleccion }: { opciones: Opc
                 <th className="w-[150px] p-3 text-left font-mono text-[11px] uppercase tracking-[0.06em] text-[var(--franco-text-secondary)]" />
                 {columnas.map((c) => (
                   <th key={c.id} className="p-3 text-left align-top">
-                    <a href={c.modalidad === "str" ? `/analisis/renta-corta/${c.id}` : `/analisis/${c.id}`} className="font-heading text-[15px] font-bold text-[var(--franco-text)] underline-offset-2 hover:underline">{c.nombre}</a>
+                    <a href={c.modalidad === "str" ? `/analisis/renta-corta/${c.id}` : `/analisis/${c.id}`} className="font-ui text-[15px] font-bold text-[var(--franco-text)] underline-offset-2 hover:underline">{c.nombre}</a>
                     <div className="font-mono text-[11px] text-[var(--franco-text-secondary)]">{[c.comuna, c.modalidad === "str" ? "Renta corta" : "Renta larga"].filter(Boolean).join(" · ")}</div>
                   </th>
                 ))}

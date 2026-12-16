@@ -11,6 +11,8 @@ const config: Config = {
   	extend: {
   		fontFamily: {
   			heading: ['var(--font-heading)', 'Georgia', 'serif'],
+  			// 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): los títulos de la app van en Inter; `font-heading` queda para la marca, la landing y el informe.
+  			ui: ['var(--font-ui)', 'Inter', 'system-ui', 'sans-serif'],
   			body: ['var(--font-body)', '-apple-system', 'sans-serif'],
   			mono: ['var(--font-mono)', 'monospace'],
   			// Aliases para Fase 2+ (apuntan a las mismas variables CSS):

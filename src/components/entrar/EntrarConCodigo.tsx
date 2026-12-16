@@ -6,7 +6,7 @@
 // misma que usa la pantalla de compra; acá queda qué se dibuja y que, al entrar, se vuelve a `next`.
 //
 // PLANA (19-oct-2026, decisión de Fabrizio): sin tarjeta, en el diseño actual (components/plano/plano.ts) — Inter en el
-// cuerpo, Source Serif en el título, tokens --franco-*, sin mono ni mayúsculas. El copy vive en lib/entrar/entrada.ts
+// cuerpo y en el título (16-dic-2026), tokens --franco-*, sin mono ni mayúsculas. El copy vive en lib/entrar/entrada.ts
 // (lo fija el tier ENTRADA-CÓDIGO).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useRouter } from "next/navigation";

@@ -17,7 +17,7 @@ export default function AboutPage() {
 
       {/* Content */}
       <main className="max-w-[640px] mx-auto px-6 py-16 md:py-24">
-        <h1 className="font-heading font-bold text-3xl md:text-4xl text-[var(--franco-text)]">
+        <h1 className="font-ui font-bold text-3xl md:text-4xl text-[var(--franco-text)]">
           Sobre Franco
         </h1>
 
@@ -38,7 +38,7 @@ export default function AboutPage() {
 
         <div className="mt-12">
           <CtaAnalizar origen="about"
-            className="inline-block bg-[#C8323C] text-white font-body text-[15px] font-semibold px-8 py-3.5 rounded-lg hover:bg-[#C8323C]/90 transition-colors"
+            className="inline-block bg-[var(--franco-text)] text-[var(--franco-card)] font-body text-[15px] font-semibold px-8 py-3.5 rounded-lg hover:opacity-90 transition-opacity"
           >
             Analizar un departamento →
           </CtaAnalizar>

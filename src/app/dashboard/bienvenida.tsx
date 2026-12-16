@@ -72,7 +72,7 @@ export function Bienvenida({
         </div>
 
         <p className="mt-8 text-[15px] text-[var(--franco-text-secondary)]">{BIENVENIDA.saludo(nombre)}</p>
-        <h1 className="mt-1 font-heading text-[26px] font-bold leading-[1.2] sm:text-[32px]">{BIENVENIDA.titular}</h1>
+        <h1 className="mt-1 text-[26px] font-bold leading-[1.2] sm:text-[32px]" style={{ fontFamily: UI }}>{BIENVENIDA.titular}</h1>
         {saldo && <p className="mt-3 text-[15px] font-semibold" data-bienvenida="saldo">{saldo}</p>}
 
         <div className="mt-7 flex flex-col gap-6">
@@ -99,8 +99,9 @@ export function Bienvenida({
             disabled={yendo}
             {...botonOcupado(yendo)}
             data-bienvenida="accion"
-            className="w-full max-w-[420px] rounded-[10px] px-9 py-4 text-[16px] font-semibold text-white disabled:opacity-60"
-            style={{ background: "var(--signal-red)", fontFamily: UI }}
+            // 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app.
+            className="w-full max-w-[420px] rounded-[10px] px-9 py-4 text-[16px] font-semibold disabled:opacity-60"
+            style={{ background: "var(--franco-text)", color: "var(--franco-card)", fontFamily: UI }}
           >
             {yendo ? BIENVENIDA.cargando : BIENVENIDA.boton(gratis)}
           </button>

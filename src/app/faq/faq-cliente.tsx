@@ -43,7 +43,7 @@ export function FaqCliente({ secciones }: { secciones: FAQSection[] }) {
       {/* Header */}
       <section className="py-16 px-6">
         <div className="max-w-[600px] mx-auto text-center">
-          <h1 className="font-heading font-bold text-3xl md:text-4xl text-[var(--franco-text)]">Preguntas frecuentes</h1>
+          <h1 className="font-ui font-bold text-3xl md:text-4xl text-[var(--franco-text)]">Preguntas frecuentes</h1>
           <p className="font-body text-sm text-[var(--franco-text-muted)] mt-3">Todo lo que necesitas saber sobre Franco y la inversión inmobiliaria en Chile.</p>
         </div>
       </section>
@@ -53,7 +53,7 @@ export function FaqCliente({ secciones }: { secciones: FAQSection[] }) {
         <div className="max-w-[600px] mx-auto space-y-12">
           {secciones.map((section, si) => (
             <div key={si}>
-              <h2 className="font-heading font-bold text-lg text-[var(--franco-text)] mb-4">{section.title}</h2>
+              <h2 className="font-ui font-bold text-lg text-[var(--franco-text)] mb-4">{section.title}</h2>
               <div>
                 {section.items.map((item, ii) => {
                   const id = `${si}-${ii}`;

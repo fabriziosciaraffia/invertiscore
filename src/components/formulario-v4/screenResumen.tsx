@@ -1309,7 +1309,7 @@ export function lineaConsumo(
 }
 
 function FinalCTA({ mod, isLoggedIn, anonCap, canAnalyze, submitting, incompleto, onAbrir, onTerminal }: { mod: string | undefined; isLoggedIn: boolean; anonCap: boolean; canAnalyze: boolean; submitting: boolean; incompleto: boolean; onAbrir: () => void; onTerminal: () => void }) {
-  // El botón de avanzar del wizard (`.wz-cta`): píldora roja a todo el ancho.
+  // El botón de avanzar del wizard (`.wz-cta`): píldora en tinta a todo el ancho (16-dic-2026: el principal es negro).
   const cls = "wz-cta wz-cta-final";
   if (isLoggedIn && canAnalyze) {
     // Sin "· 1 crédito": era falso para ilimitados y admins, y el consumo real

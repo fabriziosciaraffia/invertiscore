@@ -806,11 +806,15 @@
  * con `swap` cuando la fuente llega tarde. También la fuente HEREDADA del pie, no solo la variable: el enlace del logo no
  * declara fuente, hereda la IBM Plex ya resuelta de <body>, y como su línea tiene un inline-flex Chrome la pedía para medir
  * el alto de esa línea (medido con el JS apagado). */
-html:not([data-grano]) footer[data-fuente-diferida] { --font-body: 'IBM Plex Sans Franco Fallback'; font-family: var(--font-body); }
+/* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): la letra base es Inter, así que el pie diferido dibuja con la
+ * reserva AJUSTADA de Inter hasta que la página está quieta (antes, la de IBM Plex). */
+html:not([data-grano]) footer[data-fuente-diferida] { --font-body: 'Inter Franco Fallback'; font-family: var(--font-body); }
 
 .fuentes-franco {
   --font-heading: 'Source Serif 4 Franco', 'Source Serif 4 Franco Fallback';
-  --font-body: 'IBM Plex Sans Franco', 'IBM Plex Sans Franco Fallback';
+  /* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): la letra base del sitio es Inter; --font-body vale lo mismo que
+   * --font-ui. IBM Plex sigue declarada arriba, sin uso: deja de bajar porque nadie la pide. Lo fija VOCABULARIO §11. */
+  --font-body: 'Inter Franco', 'Inter Franco Fallback';
   --font-ui: 'Inter Franco', 'Inter Franco Fallback';
   --font-mono: 'JetBrains Mono Franco', 'JetBrains Mono Franco Fallback';
 }

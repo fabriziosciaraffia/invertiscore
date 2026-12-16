@@ -276,6 +276,8 @@ export function AvisoAntesDeAnalizar({ avisoId = null, depto, combinacion, finan
         </>
       ) : undefined}
       labelConfirmar={sin ? (conTicket && ticketVence ? AVISO_ANALIZAR.aprovechar : compras ? compras.pack.label : AVISO_ANALIZAR.comprar) : analizar}
+      // El rojo solo en la oferta de compra «Aprovechar · 3 por $14.990» (16-dic-2026, decisión de Fabrizio); «Ver este depto», en tinta.
+      ctaOferta={sin && conTicket && !!ticketVence}
       labelRevisar={AVISO_ANALIZAR.cancelar}
       labelGenerando={COMPRA_DEPTO.analizando}
       submitting={analizando}

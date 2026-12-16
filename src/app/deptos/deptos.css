@@ -5,10 +5,11 @@
    oscuro. La tarjeta del correo lleva el material de la tríada (el banner del informe).
    ═════════════════════════════════════════════════════════════════════════════ */
 .dp { font-family: var(--font-ui), "Inter", system-ui, sans-serif; color: var(--franco-text); text-align: left; }
-.dp-titulo { font-family: var(--font-heading), Georgia, serif; font-weight: 700; font-size: 31px; line-height: 1.12; letter-spacing: -0.01em; margin: 0; }
+/* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): los títulos de la app van en Inter; la única serifa es la marca. */
+.dp-titulo { font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-weight: 700; font-size: 31px; line-height: 1.12; letter-spacing: -0.01em; margin: 0; }
 @media (min-width: 768px) { .dp-titulo { font-size: 40px; } }
 /* La página del invitado con un depto en la mira (invitacion-cliente.tsx): el titular chico en serif. */
-.dp-que { font-family: var(--font-heading), Georgia, serif; font-weight: 700; font-size: 22px; line-height: 1.18; letter-spacing: -0.015em; margin: 0; }
+.dp-que { font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-weight: 700; font-size: 22px; line-height: 1.18; letter-spacing: -0.015em; margin: 0; }
 @media (min-width: 768px) { .dp-que { font-size: 32px; } }
 .dp-bajada { margin: 12px 0 0; font-size: 16px; line-height: 1.45; color: var(--franco-text-secondary); }
 .dp-bajada b { font-weight: 600; color: var(--franco-text); }
@@ -51,7 +52,7 @@
    nueva respuesta, se atenúa. ── */
 .dp-tarjeta-numero[data-cargando="1"] .dp-numero, .dp-tarjeta-numero[data-cargando="1"] .dp-ayuda { opacity: 0.55; }
 .dp-numero { margin: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; }
-.dp-cifra { font-family: var(--font-heading), Georgia, serif; font-weight: 700; font-size: 44px; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.dp-cifra { font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-weight: 700; font-size: 44px; line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .dp-resto { font-size: 16px; line-height: 1.3; color: var(--franco-text-secondary); }
 .dp-resto-solo { font-size: 20px; font-weight: 600; color: var(--franco-text); }
 .dp-esperando .dp-cifra { color: var(--franco-text-tertiary); }
@@ -74,7 +75,7 @@ html[data-grano] .dp-banda::after { background-image: url("/landing/grano-256.pn
 @media (prefers-reduced-motion: reduce) { .dp-banda::before, .dp-banda::after { transition: none; } }
 .dp-banda > * { position: relative; z-index: 1; }
 .dp-form { display: flex; flex-direction: column; gap: 12px; }
-.dp-banda-t { margin: 0; font-family: var(--font-heading), Georgia, serif; font-weight: 700; font-size: 22px; line-height: 1.2; color: #FAFAF8; }
+.dp-banda-t { margin: 0; font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-weight: 700; font-size: 22px; line-height: 1.2; color: #FAFAF8; }
 .dp-banda-s { margin: 0; font-size: 14px; line-height: 1.4; color: rgba(250, 250, 248, 0.85); }
 .dp-banda-s b { font-weight: 600; color: #FFFFFF; }
 /* La pantalla del código sube la banda entera bajo el header fijo (24-oct-2026): «Revisa tu correo.» no queda tapado. */

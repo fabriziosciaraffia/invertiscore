@@ -472,7 +472,8 @@ export function SemanalLista({
       {visibles === 0 && <p className="guia-txt" data-semanal="vacia">{corta ? SEMANAL_STR.sinCorto : SEMANAL_PAGINA.vacia}</p>}
       {cierre && !enCasa && !conSaldo && visibles > 0 && (
         <div className="mt-6 flex flex-col items-start gap-2" data-semanal="comprar">
-          <EnlaceCarga href={comprarSeleccion.href} className="inline-flex h-12 items-center rounded-full px-7 text-[16px] font-semibold text-white" style={{ background: "var(--signal-red)" }}>
+          {/* 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app. */}
+          <EnlaceCarga href={comprarSeleccion.href} className="inline-flex h-12 items-center rounded-full px-7 text-[16px] font-semibold" style={{ background: "var(--franco-text)", color: "var(--franco-card)" }}>
             {comprarSeleccion.label}
           </EnlaceCarga>
           <p className="text-[13px] text-[var(--franco-text-secondary)]">{SEMANAL_PAGINA.comprarBajada}</p>

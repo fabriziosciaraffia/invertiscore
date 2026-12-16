@@ -20,7 +20,7 @@ export default function GlobalError({
       <body style={{
         backgroundColor: "var(--franco-bg)",
         color: "var(--franco-text)",
-        fontFamily: "IBM Plex Sans, sans-serif",
+        fontFamily: "Inter, system-ui, sans-serif",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -30,7 +30,7 @@ export default function GlobalError({
       }}>
         <div>
           <h2 style={{
-            fontFamily: "Source Serif 4, Georgia, serif",
+            fontFamily: "Inter, system-ui, sans-serif",
             fontSize: "24px",
             marginBottom: "12px",
           }}>
@@ -42,8 +42,9 @@ export default function GlobalError({
           <button
             onClick={() => window.location.reload()}
             style={{
-              backgroundColor: "#C8323C",
-              color: "var(--franco-text)",
+              // 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app (antes, rojo).
+              backgroundColor: "var(--franco-text)",
+              color: "var(--franco-card)",
               border: "none",
               padding: "10px 24px",
               borderRadius: "6px",

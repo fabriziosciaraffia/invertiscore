@@ -24,13 +24,16 @@ import { CtaAnalizar } from "@/components/CtaAnalizar";
 import type { OrigenCTA } from "@/lib/cta-analizar";
 import { TIEMPO_ANALISIS } from "@/lib/stats";
 
-const RED_TINT = "#FFD9DC"; // tinte claro de Signal Red para texto sobre campo rojo
+// ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app: el campo del cierre pasa de Signal Red a tinta (#0F0F0F, fija en claro y en oscuro, como lo era el rojo) y el
+// botón, blanco con letra en tinta. Los tintes del texto son grises claros sobre la tinta.
+const RED_TINT = "#C9CBD1"; // gris claro para texto secundario sobre el campo en tinta
+const CAMPO = "#0F0F0F";
 
 export function ConversionCloser({ origen = "resultado_cierre" }: { origen?: OrigenCTA }) {
   return (
     <section
       className="rounded-2xl px-7 py-12 text-center sm:py-[52px]"
-      style={{ background: "var(--signal-red)" }}
+      style={{ background: CAMPO }}
     >
       <p
         className="font-mono uppercase"
@@ -45,7 +48,7 @@ export function ConversionCloser({ origen = "resultado_cierre" }: { origen?: Ori
         Tu turno
       </p>
       <h2
-        className="font-heading"
+        className="font-ui"
         style={{
           fontSize: "clamp(28px, 4.4vw, 42px)",
           fontWeight: 700,
@@ -75,7 +78,7 @@ export function ConversionCloser({ origen = "resultado_cierre" }: { origen?: Ori
         className="group inline-flex items-center gap-2 font-mono uppercase transition-transform duration-150 hover:scale-[1.02]"
         style={{
           background: "#FFFFFF",
-          color: "var(--signal-red)",
+          color: CAMPO,
           fontSize: 14,
           fontWeight: 700,
           letterSpacing: "0.04em",

@@ -16,7 +16,7 @@ export default function ContactPage() {
 
       {/* Content */}
       <main className="max-w-[640px] mx-auto px-6 py-16 md:py-24">
-        <h1 className="font-heading font-bold text-3xl md:text-4xl text-[var(--franco-text)]">
+        <h1 className="font-ui font-bold text-3xl md:text-4xl text-[var(--franco-text)]">
           Contacto
         </h1>
 

@@ -1,10 +1,11 @@
+/* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): los títulos de esta hoja pasan de Source Serif a Inter; la única serifa de la app es la marca. */
 /* ═════════════════════════════════════════════════════════════════════════════
    LA PÁGINA DE PLANES (19-oct-2026, decisión de Fabrizio): una columna por producto —gratis, pack y plan—, el pack
    destacado con el material del banner del informe y de /deptos (degradado, grano, texto y botón en papel), un botón
    por producto, el suelto como botón secundario bajo el del pack. Inter en todo; serif solo en el título.
    ═════════════════════════════════════════════════════════════════════════════ */
 .pl { font-family: var(--font-ui), "Inter", "Helvetica Neue", Arial, sans-serif; color: var(--franco-text); }
-.pl-titulo { margin: 0; font-family: var(--font-heading), Georgia, serif; font-weight: 700; font-size: 30px; line-height: 1.12; letter-spacing: -0.015em; }
+.pl-titulo { margin: 0; font-family: var(--font-ui), "Inter", system-ui, sans-serif; font-weight: 700; font-size: 30px; line-height: 1.12; letter-spacing: -0.015em; }
 @media (min-width: 768px) { .pl-titulo { font-size: 40px; } }
 .pl-bajada { margin: 10px 0 0; font-size: 16px; line-height: 1.5; color: var(--franco-text-secondary); }
 

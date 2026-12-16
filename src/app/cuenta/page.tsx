@@ -80,7 +80,7 @@ export default async function CuentaPage() {
     <div className="min-h-screen bg-[var(--franco-bg)] text-[var(--franco-text)]">
       <HeaderFranco sesion={{ email: user.email ?? "" }} />
       <main className="mx-auto max-w-[720px] px-4 pb-16 pt-8 sm:px-6" style={{ fontFamily: UI }} data-cuenta="pagina">
-        <h1 className="m-0 font-heading text-[28px] font-bold leading-[1.12] tracking-[-0.015em] sm:text-[34px]">{C.titulo}</h1>
+        <h1 className="m-0 font-ui text-[28px] font-bold leading-[1.12] tracking-[-0.015em] sm:text-[34px]">{C.titulo}</h1>
         <p className="mt-1.5 text-[15px] text-[var(--franco-text-secondary)]" data-cuenta="correo">{user.email}</p>
 
         <div className="mt-7">

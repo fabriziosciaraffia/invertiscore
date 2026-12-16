@@ -2,8 +2,8 @@
    «PRONTO: INVIERTE CON FRANCO» (11-nov-2026, mockups docs/invierte-pronto-mockups/).
    · La franja de la hoja y de la portada: el degradado de la tríada (azul → ciruela → rojo), fijo en claro y en oscuro, con
      texto en papel. El cuerpo de la hoja, en los tokens de la página (claro y oscuro).
-   · El botón de las tarjetas es SECUNDARIO: contorno en tinta, debajo de «Analizar este». El principal de la hoja, en rojo
-     (es comprar: la regla del rojo); el de la confirmación, en tinta.
+   · El botón de las tarjetas es SECUNDARIO: contorno en tinta, debajo de «Analizar este». El principal, en tinta (16-dic-2026: el
+     botón principal es negro en toda la app).
    ═════════════════════════════════════════════════════════════════════════════ */
 .inv-boton { box-sizing: border-box; width: 100%; min-height: 44px; margin-top: 8px; padding: 0 16px; border-radius: 999px;
   border: 1.5px solid var(--franco-text); background: transparent; color: var(--franco-text);
@@ -53,7 +53,8 @@ a.inv-franja-btn { text-decoration: none; }
 .inv-nota { margin: 0; font-size: 13px; color: var(--franco-text-secondary); }
 .inv-error { margin: 0; font-size: 13px; color: var(--signal-red, #C8323C); }
 .inv-principal { display: flex; justify-content: center; align-items: center; min-height: 50px; border: 0; border-radius: 999px; padding: 0 16px; text-align: center;
-  background: #C8323C; color: #FFFFFF; font: 600 15px var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif; cursor: pointer; }
+  /* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app (antes, rojo). */
+  background: var(--franco-text); color: var(--franco-card); font: 600 15px var(--font-ui, var(--font-body)), "Inter", system-ui, sans-serif; cursor: pointer; }
 .inv-principal:disabled { opacity: 0.75; cursor: progress; }
 .inv-principal-tinta { background: var(--franco-text); color: var(--franco-card); }
 .inv-caja { border: 1.5px solid var(--franco-text); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }

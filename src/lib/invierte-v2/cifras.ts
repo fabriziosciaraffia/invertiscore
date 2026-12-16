@@ -61,8 +61,11 @@ export const CIFRAS_COPY = {
     `Al precio publicado: ${pctCifra(cap)}${flujo == null ? "" : ` · ${sobra(flujo) ? "te sobran" : "pones"} ${clpCifra(flujo)}`}`,
 } as const;
 
-/** La cuarta cifra: la etiqueta dice si pone o le sobra; el número va solo y en negro (24-nov-2026: en Invierte el rojo es solo el
- *  botón principal). `pones` queda para quien lo necesite, no para el color. */
+/** La cuarta cifra: la etiqueta dice si pone o le sobra; el número va solo y en negro. `pones` queda para quien lo necesite, no para
+ *  el color.
+ *  ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): esta nota decía «en Invierte el rojo es solo el botón principal»
+ *  (24-nov-2026). Desde hoy el botón principal es NEGRO en toda la app (.inv-principal en tinta) y el rojo queda para las ofertas de
+ *  compra. Lo fija VOCABULARIO §10. */
 export function cuartaCifra(flujo: number | null | undefined): { et: string; v: string; pones: boolean } {
   if (flujo == null || !Number.isFinite(flujo)) return { et: CIFRAS_COPY.pones, v: "—", pones: false };
   return sobra(flujo) ? { et: CIFRAS_COPY.sobran, v: clpCifra(flujo), pones: false } : { et: CIFRAS_COPY.pones, v: clpCifra(flujo), pones: flujo < 0 };

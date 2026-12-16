@@ -24,7 +24,7 @@ export default function NotFound() {
         <p className="font-mono uppercase text-[12px] tracking-[0.2em] text-[var(--franco-text-muted)]">
           Error 404
         </p>
-        <h1 className="font-heading font-bold text-2xl sm:text-3xl text-[var(--franco-text)]">
+        <h1 className="font-ui font-bold text-2xl sm:text-3xl text-[var(--franco-text)]">
           Esta página no existe
         </h1>
         <p className="font-body text-[15px] max-w-sm text-[var(--franco-text-secondary)]">

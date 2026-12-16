@@ -3,7 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // «Invita a alguien» (16-oct-2026, la puerta C): el enlace propio, copiar y compartir, y «Que diga mi nombre» —solo si la
 // persona lo pide; por defecto el invitado ve «un amigo te invitó a Franco»—. Vive en el dashboard y en la página del
-// propio enlace (`propio`). Sistema de la casa: Inter, Source Serif en el título, sin rojo.
+// propio enlace (`propio`). Sistema de la casa: Inter, también en el título (16-dic-2026), sin rojo.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useEffect, useState, type FormEvent } from "react";
 import { usePostHog } from "@/lib/posthog-react";

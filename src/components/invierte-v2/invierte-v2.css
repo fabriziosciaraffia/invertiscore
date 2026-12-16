@@ -492,8 +492,9 @@
   .iv2-toca-t { font-size: 18px; }
   .iv2-toca .inv-principal { padding: 0 28px; white-space: nowrap; }
 }
-/* «Subir» de la preaprobación en «Tus documentos»: en rojo, como la lámina (es la acción principal de esa pantalla). */
-.iv2-accion-roja, [data-theme="light"] .iv2-accion-roja { color: var(--signal-red, #C8323C); }
+/* «Subir» de la preaprobación en «Tus documentos»: es la acción principal de esa pantalla. ⚠ ACTA 16-dic-2026 (decisión de Fabrizio):
+   la acción principal va en tinta en toda la app, ya no en rojo; la clase conserva su nombre. */
+.iv2-accion-roja, [data-theme="light"] .iv2-accion-roja { color: var(--franco-text); }
 
 /* «Escribirle» con el ícono de WhatsApp (20-nov-2026), en el color del texto. */
 .iv2-con-icono { display: inline-flex; align-items: center; gap: 6px; }

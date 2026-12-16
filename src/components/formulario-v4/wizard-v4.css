@@ -106,9 +106,11 @@
 .wz-seg.lleno { display: flex; width: 100%; }
 .wz-seg.lleno button { flex: 1; padding: 0 4px; }
 
-/* ── el botón de avanzar: el mismo en todas las pantallas, el único rojo ── */
+/* ── el botón de avanzar: el mismo en todas las pantallas, en tinta ──
+   ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): el botón principal es NEGRO en toda la app. Antes esta regla decía
+   «el único rojo»; el rojo queda solo para las ofertas de compra (.wz-cta-oferta: «Aprovechar · 3 por $14.990»). Lo fija VOCABULARIO §10. */
 .wz-cta {
-  margin-top: 22px; width: 100%; height: 52px; border-radius: 99px; border: 0; background: var(--wz-rojo); color: #fff;
+  margin-top: 22px; width: 100%; height: 52px; border-radius: 99px; border: 0; background: var(--tx); color: var(--page);
   font: inherit; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 10px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 10px 30px rgba(0, 0, 0, 0.07); cursor: pointer; transition: transform 0.1s;
 }
@@ -326,9 +328,10 @@
 .wz-modal-nota-enlace { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .wz-modal-mb { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 18px 18px; border-top: 1px solid var(--line); margin-top: 14px; }
 .wz-cta.wz-cta-modal { margin-top: 0; height: 48px; }
-/* El principal en tinta (12-dic-2026, regla de Fabrizio: principal negro, rojo reservado): el aviso del precio muy bajo para su zona.
-   Los demás pop-ups que usan .wz-cta (el aviso de cambio, el wizard, el modal de plausibilidad) siguen como están en producción. */
+/* El principal en tinta (12-dic-2026, regla de Fabrizio: principal negro, rojo reservado). Desde el 16-dic-2026 todo .wz-cta es tinta;
+   la clase queda por compatibilidad. La oferta de compra del pop-up sin saldo es la única roja. */
 .wz-cta.wz-cta-tinta:not(:disabled) { background: var(--tx); color: var(--page); }
+.wz-cta.wz-cta-oferta:not(:disabled) { background: var(--wz-rojo); color: #FFFFFF; }
 
 /* El foco de teclado en tinta (el del navegador salía ámbar sobre el slider). Los campos de texto
    ya marcan el foco con su borde y quedan fuera. */

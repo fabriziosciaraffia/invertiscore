@@ -63,6 +63,8 @@ export interface ModalPlausibilidadProps {
   nota?: ReactNode;
   /** Copy del primario en estado limpio (cambia en el camino de compra). */
   labelConfirmar?: string;
+  /** El primario es una oferta de compra (16-dic-2026): va en rojo; todo otro primario, en tinta. */
+  ctaOferta?: boolean;
   /**
    * El aviso antes de gastar un análisis (13-oct-2026, components/guia/AvisoAntesDeAnalizar.tsx) monta este mismo
    * modal fuera del wizard: el rótulo de arriba, una línea destacada bajo la modalidad (el pie y el plazo con que se
@@ -121,6 +123,7 @@ export function ModalPlausibilidad({
   consumo,
   nota,
   labelConfirmar = "Generar el análisis",
+  ctaOferta = false,
   titulo = "Confirma antes de generar",
   destacado,
   labelRevisar = "Revisar",
@@ -325,7 +328,7 @@ export function ModalPlausibilidad({
             )
           ) : (
             <>
-              <button ref={primarioRef} type="button" onClick={onConfirmar} disabled={submitting || bloqueado} {...botonOcupado(submitting)} className="wz-cta wz-cta-modal">
+              <button ref={primarioRef} type="button" onClick={onConfirmar} disabled={submitting || bloqueado} {...botonOcupado(submitting)} className={ctaOferta ? "wz-cta wz-cta-modal wz-cta-oferta" : "wz-cta wz-cta-modal"}>
                 {submitting ? labelGenerando : labelConfirmar}
               </button>
               {secundario && (secundario.boton ? (

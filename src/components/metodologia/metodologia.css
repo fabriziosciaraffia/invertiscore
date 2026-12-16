@@ -1,3 +1,4 @@
+/* ⚠ ACTA 16-dic-2026 (paso 6, segunda parte, decisión de Fabrizio): los títulos de esta hoja pasan de Source Serif a Inter; la única serifa de la app es la marca. */
 /* ═════════════════════════════════════════════════════════════════════════════
    /metodologia — «Cómo decide Franco» (27-sep-2026). Una página corta con el lenguaje de la
    landing (landing.css: papel, grano, tipografía, píldoras de veredicto) y el cierre sobre el
@@ -6,7 +7,7 @@
 .mtd { min-height: 100svh; }
 .mtd-col { padding-top: 48px; padding-bottom: 72px; max-width: 900px; }
 .mtd-h1 {
-  margin: 10px 0 0; font-family: var(--font-heading), "Source Serif 4", Georgia, serif;
+  margin: 10px 0 0; font-family: var(--font-ui), "Inter", system-ui, sans-serif;
   font-weight: 700; font-size: clamp(34px, 8.6vw, 56px); line-height: 1.02; letter-spacing: -0.025em;
 }
 .mtd-bajada { margin: 16px 0 0; max-width: 56ch; font-size: 17px; line-height: 1.55; color: var(--lv-g2); }
@@ -14,7 +15,7 @@
 .mtd-sec { margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--lv-ll); }
 .mtd-sec p { margin: 12px 0 0; max-width: 64ch; font-size: 15.5px; line-height: 1.6; color: var(--lv-g2); }
 .mtd-h2 {
-  margin: 0; font-family: var(--font-heading), "Source Serif 4", Georgia, serif;
+  margin: 0; font-family: var(--font-ui), "Inter", system-ui, sans-serif;
   font-weight: 700; font-size: clamp(24px, 5.6vw, 32px); line-height: 1.15; letter-spacing: -0.015em;
 }
 .mtd-h3 { margin: 32px 0 0; font-size: 16px; font-weight: 700; color: var(--lv-ink); }
@@ -36,7 +37,7 @@
 /* el cierre, sobre el material del hero */
 .mtd-cierre { position: relative; z-index: 1; padding-top: 64px; padding-bottom: 56px; color: var(--lv-paper); }
 .mtd-cierre-h {
-  margin: 0; max-width: 18ch; font-family: var(--font-heading), "Source Serif 4", Georgia, serif;
+  margin: 0; max-width: 18ch; font-family: var(--font-ui), "Inter", system-ui, sans-serif;
   font-weight: 700; font-size: clamp(28px, 7vw, 44px); line-height: 1.08; letter-spacing: -0.02em;
 }
 .mtd-cierre p { margin: 16px 0 0; max-width: 56ch; font-size: 16px; line-height: 1.55; color: rgba(250, 250, 248, 0.86); }
