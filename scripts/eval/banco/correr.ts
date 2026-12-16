@@ -310,6 +310,9 @@ function correrTopeCero(ctx: Ctx): Resultado {
   else if (t.uf !== 0 || t.texto !== CARTEL_COPY.sinCreditoChat) fallas.push({ cat: "falta_lo_esperado", detalle: `la tarjeta dice «${t.texto}» (UF ${t.uf})` });
   const todo = [...s.burbujas, t?.texto ?? ""].join(" ");
   if (/UF\s*0\b/.test(todo)) fallas.push({ cat: "sobra", detalle: `dice «UF 0»: «${todo}»` });
+  // ⚠ ACTA 17-dic-2026 (ajustes de Fabrizio al paso 6, punto 4): con el tope en cero, ninguna burbuja promete «cuántos te alcanzan».
+  if (/te alcanzan/i.test(todo)) fallas.push({ cat: "sobra", detalle: `con el tope en cero promete «cuántos te alcanzan»: «${todo}»` });
+  if (!s.burbujas.some((x) => /cuántos convienen/.test(x))) fallas.push({ cat: "falta_lo_esperado", detalle: `ninguna burbuja ofrece «cuántos convienen»: «${s.burbujas.join(" | ")}»` });
   return { caso: CASO_TOPE_CERO, situacion: SIT_PERFIL, corridas: [{ donde: "c", salida: s, fallas }], fallas: unicas(fallas), gravesSinLector: unicas(fallas.filter((f) => (GRAVES as readonly string[]).includes(f.cat))), pasa: !fallas.length };
 }
 

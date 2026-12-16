@@ -24,6 +24,7 @@
 //      ticket del pack, el regalo de /deptos y la oferta de la casa. El informe, su portada, la landing y los correos no se tocan.
 // 11 · LA LETRA: --font-body vale lo mismo que --font-ui (Inter), el pie diferido usa la reserva de Inter y los títulos de la app dejan
 //      la serifa (la única que queda es la marca).
+// 12 · LOS AJUSTES DEL 17-dic-2026: el rótulo de las cifras del mapa en dos líneas si no cabe, y «Ver este depto» del mapa a 44 px.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -246,6 +247,15 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   // La «i» tiene dos reglas (oculta en el teléfono, dibujada en el PC): se revisan todas las que declaran fuente, y tiene que haber una.
   const ies = Array.from(sinComentariosCss(leer("src/app/explorar/explorar.css")).matchAll(/\.ex-como-i\s*\{([^}]*)\}/g)).map((m) => m[1]).filter((c) => /font-family/.test(c));
   if (!ies.length || ies.some((c) => /Georgia|Serif|font-heading/.test(c)) || !ies.some((c) => /font-family: var\(--font-ui\)/.test(c))) F("11 · la «i» de «¿Cómo se calcula?» sigue en serifa (o no declara Inter)");
+
+  // ── 12 · LOS AJUSTES DEL 17-dic-2026 (Fabrizio, al aprobar el paso 6) ──
+  // 12a · El rótulo de las cifras del mapa puede bajar a dos líneas («Rinde al año (bruto)» a 360), sin achicar la letra; la cifra no.
+  const exCss = sinComentariosCss(leer("src/app/explorar/explorar.css"));
+  const rot = regla(exCss, ".ex-cifra > span"), cifra = regla(exCss, ".ex-cifra > b");
+  if (!rot || /nowrap/.test(rot) || !/font-size: 11px/.test(rot) || !/white-space: nowrap/.test(cifra)) F(`12a · el rótulo de las cifras del mapa no puede bajar de línea, cambió de letra o la cifra se parte: «${rot.trim()}»`);
+  // 12b · Los botones «Ver este depto» del mapa miden 44 px como mínimo (antes 42).
+  const alto = Number((regla(exCss, ".ex-cta").match(/(?:^|;)\s*height:\s*(\d+)px/) ?? [])[1]);
+  if (!(alto >= 44)) F(`12b · el botón del mapa (.ex-cta) mide ${alto || "?"} px: el mínimo es 44`);
 }
 
 export async function runVocabularioTier(): Promise<{ hard: number }> {

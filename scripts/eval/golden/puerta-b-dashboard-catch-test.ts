@@ -286,9 +286,10 @@ export async function runPuertaBDashboardTier(): Promise<{ hard: number }> {
     if (!fila || /<details|<summary/.test(fila) || /overflow|max-height|height:/.test(reglaFila)) F("5 · la fila plegada vuelve a ser un <details> o recorta su contenido (el perfil en edición quedaría cortado)");
     // «Nuevo análisis» sigue como botón en el dashboard (el header lo dejó como enlace), con contorno.
     if (!/<CtaAnalizar origen="dashboard" className="ca-boton-nuevo">\{CASA\.nuevoAnalisis\}<\/CtaAnalizar>/.test(pag) || CASA.nuevoAnalisis !== "Nuevo análisis" || !/\.ca-boton-nuevo \{[^}]*border: 1px solid var\(--franco-text\)/.test(cssCasa)) F("5 · el dashboard no tiene «Nuevo análisis» como botón");
-    // «Explorar los N de Santiago» con el material de la tríada, texto blanco (el rojo pleno es para comprar).
-    const btn = (cssCasa.match(/\.ca-boton-triada \{[^}]*\}/) ?? [""])[0];
-    if (!/className="ca-boton-triada" data-casa="explorar-boton"/.test(leer("src/app/dashboard/mapa-casa.tsx")) || !/color: #FFFFFF/.test(btn) || !/url\("\/landing\/hero-liso-m2x\.webp"\)/.test(btn) || /signal-red|#C8323C/i.test(btn)) F("5 · el botón «Explorar los N de Santiago» no va con el material de la tríada");
+    // ⚠ ACTA 17-dic-2026 (ajustes de Fabrizio al paso 6, punto 2) · «Ver los N de Santiago en el mapa» va con borde, sin degradado
+    // (antes: el material de la tríada, texto blanco). La regla con degradado se retiró.
+    const btn = (cssCasa.match(/\.ca-boton-contorno \{[^}]*\}/) ?? [""])[0];
+    if (!/className="ca-boton-contorno" data-casa="explorar-boton"/.test(leer("src/app/dashboard/mapa-casa.tsx")) || !/border: 1px solid var\(--franco-text\)/.test(btn) || /gradient|url\(|signal-red|#C8323C/i.test(btn) || /ca-boton-triada/.test(cssCasa)) F("5 · el botón «Ver los N de Santiago en el mapa» no va con borde (o vuelve el degradado)");
   }
   if (!tB.includes("Providencia · 2D · UF 3.000 a 4.000 · 20 % · 25 años")) F("5 · la línea corta de la fila plegada no es «Providencia · 2D · UF 3.000 a 4.000 · 20 % · 25 años»");
   const htmlC = dibujarConRouter(createElement(PerfilBusquedaCasa, { inicial, pendientes: ["cuando"], modalidadRespondida: true }));
