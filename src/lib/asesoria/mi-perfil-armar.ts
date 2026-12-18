@@ -8,7 +8,7 @@
 // Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
 import {
-  afinarDe, comunasDelMapa, cuentasDelTope, dentroDelTope, desdeQueConviene, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
+  afinarDe, comunasDelMapa, cuentasDelTope, dentroDelTope, desdeQueConviene, tipoPerfilVisible, topeDeConversacion, tresConPorQue, urlLosQueAlcanzan,
   type Afinar, type CuentasTope, type Mercado,
 } from "./mi-perfil-cuentas";
 import {
@@ -17,13 +17,17 @@ import {
 } from "./mi-perfil-estado";
 import { cercaDelMetro } from "./lugar";
 import type { Candidato } from "./aporte";
+import type { PorQue } from "./tres";
 import type { Experiencia, TipoPerfil } from "./capacidad";
 import { perfilParaAprobada, perfilTopeSembrado } from "@/lib/franco-conversa/base/perfil-guardado";
 import { calcularTope, plazoMascara, type PerfilTope } from "@/lib/franco-conversa/base/tope";
 import { preaprobadoSegunDocumentos, topeConAprobada, type AprobadaVigente } from "@/lib/invierte-v2/puente-perfil";
 import type { TipoRenta } from "@/lib/tope/regla";
 
-export interface DeptoCalza { id: string; comuna: string; lugar: string | null; dormitorios: number; banos: number | null; m2: number | null; precioUF: number; flujo: number | null; codigo: number | null }
+/** Cuánto más de pie se calcula en la frase del tope («¿Y si juntas más pie?», parte D). mi-perfil-temas.ts la reexporta. */
+export const MAS_PIE_UF = 100;
+
+export interface DeptoCalza { id: string; comuna: string; lugar: string | null; dormitorios: number; banos: number | null; m2: number | null; precioUF: number; flujo: number | null; codigo: number | null; porQue: PorQue }
 
 /** Los seis datos de «Tu perfil», como los guarda la fila. */
 export interface DatosPerfil {
@@ -59,6 +63,8 @@ export interface MiPerfil {
   razones: { deudas: RazonIgual | null; renta2: RazonIgual | null; edad: RazonIgual | null };
   pasos: PasosCamino;
   tres: DeptoCalza[];
+  /** El tope con MAS_PIE_UF más de pie (la frase del tope, parte D): la MISMA `topeDe` del tope de hoy. null sin tope. */
+  masPie: { masUF: number; topeUF: number } | null;
   tasaPct: number;
   /** El tipo de perfil (sale de la página por la lámina 22, pero la conversación lo sigue usando). */
   tipoPerfil: TipoPerfil | null;
@@ -121,7 +127,7 @@ export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; ap
   const hoy = aprob ? null : calcularTope(pt, m);
   const razon = (dato: "deudas" | "renta2" | "edad", e: Afinar["deudas"]["efecto"]) => (e?.k === "igual" && hoy ? razonNoCambia(dato, { limita: hoy.limita, edad: afinar.edad.valor }) : null);
   const tres = estado.k === "con_tope" && tope
-    ? tresQueCalzan(o.universo, { plazo, aporte: datos.aporte, topeUF: tope.topeUF, comunas, enLugar: fila.donde === "metro" ? cercaDelMetro : undefined, uf: m.uf, rindeMaxTres: o.rindeMaxTres })
+    ? tresConPorQue(o.universo, { plazo, aporte: datos.aporte, topeUF: tope.topeUF, comunas, enLugar: fila.donde === "metro" ? cercaDelMetro : undefined, uf: m.uf, rindeMaxTres: o.rindeMaxTres })
     : [];
   return {
     estado, tope, aprobada: !!aprob, dentro, dentroEn,
@@ -129,7 +135,8 @@ export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; ap
     datos, faltan, afinar,
     razones: { deudas: razon("deudas", afinar.deudas.efecto), renta2: razon("renta2", afinar.renta2.efecto), edad: razon("edad", afinar.edad.efecto) },
     pasos: pasosDelCamino({ topeUF: tope?.topeUF ?? null, afinado: hoy?.tipo === "afinado", aprobada: !!aprob, dijoQueTiene: datos.dijoQueTiene }),
-    tres: tres.map((c) => ({ id: c.id, comuna: c.comuna, lugar: null, dormitorios: c.dormitorios, banos: null, m2: c.m2, precioUF: c.precioUF, flujo: c.flujo[plazo], codigo: null })),
+    tres: tres.map(({ c, porQue }) => ({ id: c.id, comuna: c.comuna, lugar: null, dormitorios: c.dormitorios, banos: null, m2: c.m2, precioUF: c.precioUF, flujo: c.flujo[plazo], codigo: null, porQue })),
+    masPie: tope && pt.pieUF != null ? (() => { const t2 = topeDe({ ...pt, pieUF: pt.pieUF + MAS_PIE_UF }); return t2 != null && t2 > 0 ? { masUF: MAS_PIE_UF, topeUF: t2 } : null; })() : null,
     tasaPct: m.tasaPct,
     tipoPerfil: tipoPerfilVisible(fila),
   };

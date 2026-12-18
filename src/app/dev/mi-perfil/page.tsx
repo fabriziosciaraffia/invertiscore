@@ -11,6 +11,7 @@ import { armarMiPerfil, type MiPerfil } from "@/lib/asesoria/mi-perfil-armar";
 import type { AprobadaVigente } from "@/lib/invierte-v2/puente-perfil";
 import { VistaMiPerfil } from "@/app/explorar/perfil/vista";
 import type { HojaId } from "@/app/explorar/perfil/vista-mi-perfil";
+import type { TemaMiPerfil } from "@/lib/asesoria/mi-perfil-temas";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,7 @@ function caso(c: string): MiPerfil {
 }
 
 // `?abierta=` abre una fila (experiencia, donde, renta, pie, aporte, preaprobado, deudas, renta2, edad) y `?hoja=` una hoja, para las capturas.
-export default function DevMiPerfil({ searchParams }: { searchParams: { caso?: string; abierta?: string; hoja?: string; calculando?: string } }) {
+export default function DevMiPerfil({ searchParams }: { searchParams: { caso?: string; abierta?: string; hoja?: string; calculando?: string; frase?: string } }) {
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
-  return <VistaMiPerfil m={caso(searchParams.caso ?? "completo")} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined, calculando: searchParams.calculando === "1" }} />;
+  return <VistaMiPerfil m={caso(searchParams.caso ?? "completo")} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined, calculando: searchParams.calculando === "1", frase: ["pie", "banco", "tres", "plan"].includes(searchParams.frase ?? "") ? (searchParams.frase as TemaMiPerfil) : undefined }} />;
 }

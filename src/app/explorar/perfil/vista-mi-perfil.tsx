@@ -9,15 +9,17 @@
 // no te conviene» (H e I, fuera). Fijo abajo, solo el círculo de Franco. Todo `ph-no-capture`. Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
 // Sin CSS: los estilos los importa vista.tsx, para que el tier MI-PERFIL pueda dibujar la vista en el servidor.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
+import { BotonCirculo, BurbujaCirculo } from "@/components/chrome/CirculoFranco";
+import { CIRCULO_MS } from "@/lib/asesoria/circulo";
+import { CLAVE_TEMA, FRASE_BLOQUE, URL_TEMA, mensajeDeTema, tituloDeptoPerfil, type TemaGuardado, type TemaMiPerfil } from "@/lib/asesoria/mi-perfil-temas";
 import { miles, pesos } from "@/lib/asesoria/copy";
 import { URL_ABRIR_CHAT, URL_CMF_DEUDAS, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
 import type { Afinar, PedidoMiPerfil } from "@/lib/asesoria/mi-perfil-cuentas";
 import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, RANGOS_PERFIL, pesosMiles, tipologiaDepto, uf } from "@/lib/asesoria/mi-perfil-pagina";
-import { tituloFila } from "@/lib/mis-deptos/mis-deptos";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { conCodigo } from "@/lib/explorar/codigo";
@@ -204,10 +206,90 @@ function HojaRenta2({ actual, alCerrar }: { actual: Afinar["renta2"]["valor"]; a
   );
 }
 
-/** «Ñuñoa · Av. Grecia», como en Mis deptos; si el lugar es la misma comuna («Metro San Miguel» en San Miguel), solo la comuna. */
-function tituloDepto(d: { comuna: string; lugar: string | null }): string {
-  const lugar = d.lugar?.replace(/^Metro\s+/i, "").trim();
-  return tituloFila({ comuna: d.comuna, lugar: lugar && lugar.toLowerCase() !== d.comuna.toLowerCase() ? d.lugar : null });
+/** «Ñuñoa · Av. Grecia» (mi-perfil-temas.ts: la frase de los 3 dice los mismos títulos). */
+const tituloDepto = tituloDeptoPerfil;
+
+// ── LAS FRASES DEL CÍRCULO POR BLOQUE (parte D del paso 6, 18-dic-2026; lámina 22) ──
+/** En el orden de la página: la tarjeta del tope (o la de «no te alcanza»), el camino al crédito y los 3. */
+const ORDEN_BLOQUES: readonly TemaMiPerfil[] = ["pie", "plan", "banco", "tres"];
+/** Cuánto de un bloque tiene que verse para que cuente como «a la vista». */
+const UMBRAL_BLOQUE = 0.5;
+/** «Nunca tapa un botón ni un valor» (lámina 22): los controles, las fotos de los 3, los chips y los valores (las cifras, los datos de la
+ *  persona y los montos de las tarjetas). Un texto sin cifras sí puede quedar debajo los segundos que dura la frase. */
+const NO_TAPAR = "a, button, input, select, textarea, .mp-foto, .mp-nivel, .mp-dato-v, .mp-tope-uf, .mp-tope-n, .mp-depto-p, .mp-depto-flujo";
+/** Un texto con una cifra es un valor. */
+const ES_VALOR = /\d/;
+/** La frase taparía algo: un control, una foto, un chip o un valor (los textos con cifras, por sus líneas y no por la caja de su bloque). */
+function tapaAlgo(burbuja: HTMLElement, cuerpo: HTMLElement): boolean {
+  const b = burbuja.getBoundingClientRect();
+  const choca = (r: DOMRect | DOMRectReadOnly) => r.width > 0 && r.height > 0 && r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 4 && r.bottom > b.top - 4;
+  for (const el of Array.from(cuerpo.querySelectorAll<HTMLElement>(NO_TAPAR))) if (choca(el.getBoundingClientRect())) return true;
+  const w = document.createTreeWalker(cuerpo, NodeFilter.SHOW_TEXT);
+  const rango = document.createRange();
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!n.textContent || !ES_VALOR.test(n.textContent)) continue;
+    rango.selectNodeContents(n);
+    for (const r of Array.from(rango.getClientRects())) if (choca(r)) return true;
+  }
+  return false;
+}
+/** LA FRASE DE CADA BLOQUE: sale cuando el bloque se ve, una vez por bloque y por visita; se recoge sola a los CIRCULO_MS o cuando el
+ *  bloque sale de la vista; nunca con una hoja abierta; y nunca tapa un texto, una foto ni un botón (si taparía, espera a que se mueva la
+ *  página). `hay`: los bloques que tienen qué decir (mensajeDeTema no nulo). */
+function useFraseBloque(o: { cuerpo: RefObject<HTMLElement>; burbuja: RefObject<HTMLElement>; hoja: string | null; hay: Record<TemaMiPerfil, boolean>; inicial: TemaMiPerfil | null }) {
+  const [tema, setTema] = useState<TemaMiPerfil | null>(o.inicial);
+  // «midiendo»: dibujada pero invisible, hasta saber si tapa algo (se mide antes de pintar).
+  const [midiendo, setMidiendo] = useState(false);
+  const [tick, setTick] = useState(0);
+  const enVista = useRef(new Set<TemaMiPerfil>());
+  const dichos = useRef(new Set<TemaMiPerfil>(o.inicial ? [o.inicial] : []));
+  const fallo = useRef(-1);
+  useEffect(() => {
+    const raiz = o.cuerpo.current;
+    if (!raiz || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((xs) => {
+      for (const x of xs) {
+        const t = (x.target as HTMLElement).dataset.bloque as TemaMiPerfil;
+        // Un bloque más alto que la pantalla cuenta si ocupa la mitad de ella.
+        const alto = x.rootBounds ? x.intersectionRect.height / x.rootBounds.height : 0;
+        if (x.isIntersecting && (x.intersectionRatio >= UMBRAL_BLOQUE || alto >= UMBRAL_BLOQUE)) enVista.current.add(t); else enVista.current.delete(t);
+      }
+      setTick((n) => n + 1);
+    }, { threshold: [0, 0.25, UMBRAL_BLOQUE, 0.75, 1] });
+    raiz.querySelectorAll("[data-bloque]").forEach((el) => io.observe(el));
+    let pedido = 0;
+    const alMover = () => { if (!pedido) pedido = window.requestAnimationFrame(() => { pedido = 0; setTick((n) => n + 1); }); };
+    window.addEventListener("scroll", alMover, { passive: true });
+    window.addEventListener("resize", alMover);
+    return () => { io.disconnect(); window.removeEventListener("scroll", alMover); window.removeEventListener("resize", alMover); if (pedido) window.cancelAnimationFrame(pedido); };
+  }, [o.cuerpo]);
+  // Elegir: con una hoja abierta, ninguna; la que está, se va cuando su bloque sale de la vista («se recoge al bajar»).
+  useEffect(() => {
+    if (o.hoja) { setTema(null); setMidiendo(false); return; }
+    if (tema) { if (!midiendo && tick > 0 && !enVista.current.has(tema)) setTema(null); return; }
+    if (fallo.current === tick) return;
+    const c = ORDEN_BLOQUES.find((t) => o.hay[t] && enVista.current.has(t) && !dichos.current.has(t));
+    if (c) { setTema(c); setMidiendo(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tick, o.hoja, tema]);
+  // Medir antes de pintar: si taparía algo, no sale (y vuelve a intentar cuando la página se mueva); mostrada, se va si pasa a tapar.
+  useLayoutEffect(() => {
+    if (!tema || !o.burbuja.current || !o.cuerpo.current) return;
+    if (tapaAlgo(o.burbuja.current, o.cuerpo.current)) {
+      if (midiendo) fallo.current = tick;
+      setTema(null); setMidiendo(false);
+      return;
+    }
+    if (midiendo) { setMidiendo(false); dichos.current.add(tema); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tema, midiendo, tick]);
+  // Se recoge sola.
+  useEffect(() => {
+    if (!tema || midiendo) return;
+    const t = window.setTimeout(() => setTema(null), CIRCULO_MS);
+    return () => window.clearTimeout(t);
+  }, [tema, midiendo]);
+  return { tema: o.hoja ? null : tema, midiendo };
 }
 
 function Razon({ ok, t, c, k }: { ok: boolean; t: string; c: string; k: string }) {
@@ -400,11 +482,23 @@ const OPC_EXPERIENCIA = (["primera", "uno", "varios"] as const).map((id) => ({ i
 const OPC_PREAPROBADO = (["tengo", "tramite", "no"] as const).map((id) => ({ id, texto: id === "no" ? "No" : P.perfil.preaprobado.v[id] }));
 
 /** `inicial`: la fila abierta y la hoja con que se dibuja (solo /dev/mi-perfil y el tier MI-PERFIL; la página entra con todo cerrado). */
-export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean } }) {
+export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean; frase?: TemaMiPerfil } }) {
   const [hoja, setHoja] = useState<HojaId | null>(inicial?.hoja ?? null);
   const [calculando, setCalculando] = useState(inicial?.calculando ?? false);
   const [abierta, setAbierta] = useState<string | null>(inicial?.abierta ?? null);
   const afinarRef = useRef<HTMLHeadingElement>(null);
+  const cuerpoRef = useRef<HTMLElement>(null);
+  const burbujaRef = useRef<HTMLDivElement>(null);
+  // Las frases del círculo (parte D): el mensaje con que Franco plantea cada tema, con las cifras de esta página; sin mensaje, sin frase.
+  const mensajes = { pie: mensajeDeTema("pie", m), plan: mensajeDeTema("plan", m), banco: mensajeDeTema("banco", m), tres: mensajeDeTema("tres", m) };
+  const frase = useFraseBloque({ cuerpo: cuerpoRef, burbuja: burbujaRef, hoja, hay: { pie: !!mensajes.pie, plan: !!mensajes.plan, banco: !!mensajes.banco, tres: !!mensajes.tres }, inicial: inicial?.frase ?? null });
+  const temaVisible = frase.tema && mensajes[frase.tema] ? frase.tema : null;
+  // Tocar la frase: el tema queda en la pestaña y el mapa abre a Franco planteándolo (sin modelo: mi-perfil-temas.ts).
+  const abrirTema = (tema: TemaMiPerfil) => {
+    const texto = mensajes[tema];
+    if (texto) { try { window.sessionStorage.setItem(CLAVE_TEMA, JSON.stringify({ tema, texto, at: Date.now() } satisfies TemaGuardado)); } catch { /* sin almacenamiento: abre el chat donde quedó */ } }
+    window.location.assign(URL_TEMA);
+  };
   const tipos = useCalle(m.tres.map((d) => d.id));
   const d = m.datos;
   const e = m.estado;
@@ -448,13 +542,13 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
         <a className="mp-logo" href="/explorar" aria-label="Franco"><MarcaF tamano={28} /></a>
         <a className="mp-mapa" href="/explorar" data-mi-perfil="mapa">{P.mapa}</a>
       </div>
-      <main className="mp-cuerpo">
+      <main className="mp-cuerpo" ref={cuerpoRef}>
         {/* A · el título, sin el chip del tipo de perfil (lámina 22). */}
         <h1 className="mp-h1">{P.titulo}</h1>
 
         {/* B · la tarjeta del tope con degradado; a medias (22c) y sin alcance (22e), la tarjeta gris. */}
         {e.k === "con_tope" && t ? (
-          <section className="mp-tope" data-mi-perfil="tope">
+          <section className="mp-tope" data-mi-perfil="tope" data-bloque="pie">
             <span className="mp-tope-k">{P.alcanza}</span>
             <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>
             {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.dentro(m.dentro, m.dentroEn)}</p>}
@@ -466,7 +560,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
             <span className="mp-tarjeta-gris-c">{P.medias.c(e.faltan.length)}</span>
           </section>
         ) : e.k === "no_alcanza" ? (
-          <section className="mp-tarjeta-gris" data-mi-perfil="no-alcanza" data-cerca={e.cerca ? "1" : undefined}>
+          <section className="mp-tarjeta-gris" data-mi-perfil="no-alcanza" data-cerca={e.cerca ? "1" : undefined} data-bloque="plan">
             <b className="mp-tarjeta-gris-t">{P.noAlcanza.t(e.cerca)}</b>
             <span className="mp-tarjeta-gris-c">{P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(m))}</span>
           </section>
@@ -530,7 +624,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
           <span className="mp-n-de" data-mi-perfil="paso">{P.camino.paso(m.pasos.actual)}</span>
         </div>
         <p className="mp-nota">{P.camino.sub}</p>
-        <ol className="mp-pasos" data-mi-perfil="camino">
+        <ol className="mp-pasos" data-mi-perfil="camino" data-bloque="banco">
           {pasos.map((p, i) => {
             const hecho = m.pasos.hechos[i];
             const aqui = m.pasos.actual === i + 1;
@@ -555,7 +649,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
           <>
             <h2 className="mp-k">{P.tres}</h2>
             <p className="mp-nota" data-mi-perfil="tres-linea">{P.tresLinea({ donde: d.donde === "comuna" || (d.donde !== "metro" && d.donde !== "convenga" && d.comunas.length) ? "comunas" : d.donde === "metro" ? "metro" : "convenga", comunas: d.comunas, topeUF: t.topeUF, aporte: d.aporte })}</p>
-            <div className="mp-tres" data-mi-perfil="tres">
+            <div className="mp-tres" data-mi-perfil="tres" data-bloque="tres">
               {m.tres.map((x) => {
                 const f = x.flujo != null ? P.flujo(x.flujo) : null;
                 return (
@@ -575,8 +669,13 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
           </>
         )}
       </main>
-      {/* Fijo abajo, solo el círculo de Franco (las frases por bloque llegan en la parte D). */}
-      <a className="mp-franco" href={URL_ABRIR_CHAT} aria-label={P.abrirChat} data-mi-perfil="franco"><MarcaF tamano={28} /></a>
+      {/* Fijo abajo, el círculo de Franco (CirculoFranco, el mismo del mapa) y la frase del bloque que se ve (parte D). */}
+      <BotonCirculo clase="mp-franco" href={URL_ABRIR_CHAT} etiqueta={P.abrirChat} datos={{ "data-mi-perfil": "franco" }} />
+      {temaVisible && (
+        <div ref={burbujaRef} className="mp-burbuja-caja" data-midiendo={frase.midiendo ? "1" : undefined}>
+          <BurbujaCirculo clase="as-burbuja mp-burbuja" onClick={() => abrirTema(temaVisible)} datos={{ "data-mi-perfil": "frase", "data-tema": temaVisible }}>{FRASE_BLOQUE[temaVisible]}</BurbujaCirculo>
+        </div>
+      )}
       {hoja === "aporte" && <HojaAporte actual={d.aporte} alCerrar={() => setHoja(null)} />}
       {hoja === "experiencia" && <HojaOpciones id="experiencia" titulo={P.hojas.experiencia.t} pregunta={P.hojas.experiencia.pregunta} opciones={OPC_EXPERIENCIA} actual={d.experiencia} pedido={(v) => ({ experiencia: v })} alCerrar={() => setHoja(null)} />}
       {hoja === "preaprobado" && <HojaOpciones id="preaprobado" titulo={P.hojas.preaprobado.t} pregunta={P.hojas.preaprobado.pregunta} opciones={OPC_PREAPROBADO} actual={falta("preaprobado") ? null : d.preaprobado} pedido={(v) => ({ preaprobado: v })} alCerrar={() => setHoja(null)} />}

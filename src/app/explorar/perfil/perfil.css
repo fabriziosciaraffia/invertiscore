@@ -81,6 +81,15 @@
 @media (min-width: 768px) {
   .mp-franco { right: max(16px, calc(50% - 280px - 76px)); }
 }
+/* La frase del bloque (parte D): sale a la izquierda del círculo, a la altura de su centro, como en el mapa (.as-burbuja). Se dibuja
+   invisible mientras se mide si taparía algo (data-midiendo). */
+.mp-burbuja-caja { position: fixed; z-index: 6; right: 88px; bottom: calc(26px + env(safe-area-inset-bottom) + var(--alto-aviso-cookies, 0px)); max-width: min(240px, calc(100% - 104px)); }
+.mp-burbuja-caja[data-midiendo] { visibility: hidden; }
+.as-burbuja.mp-burbuja { position: static; max-width: none; }
+/* En el computador, la frase va arriba del círculo, en el margen de la derecha: nunca sobre la columna de la página. */
+@media (min-width: 1024px) {
+  .mp-burbuja-caja { left: calc(50% + 280px + 16px); right: 16px; bottom: calc(92px + env(safe-area-inset-bottom) + var(--alto-aviso-cookies, 0px)); max-width: 280px; display: flex; justify-content: flex-start; }
+}
 
 /* ── Las hojas (el aporte y los datos): caben enteras; lo largo hace scroll adentro. ── */
 .mp-velo { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(15, 15, 15, 0.45); }

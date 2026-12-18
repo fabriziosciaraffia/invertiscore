@@ -58,6 +58,10 @@ import { elegirTres } from "../../../src/lib/asesoria/tres";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 import { perfilParaAprobada, perfilTopeDeFila, perfilTopeSembrado, sembrarDesdeFila } from "../../../src/lib/franco-conversa/base/perfil-guardado";
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
+import { BotonCirculo, BurbujaCirculo } from "../../../src/components/chrome/CirculoFranco";
+import { MarcaF } from "../../../src/components/chrome/MarcaF";
+import { CLAVE_TEMA, FRASE_BLOQUE, MAS_PIE_UF, PARAM_TEMA, TEMA_VIGENTE_MS, URL_TEMA, mensajeDeTema, tituloDeptoPerfil, tomarTema, type TemaMiPerfil } from "../../../src/lib/asesoria/mi-perfil-temas";
+import { CIRCULO_MS } from "../../../src/lib/asesoria/circulo";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { cuota, CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
@@ -109,7 +113,7 @@ const pag = (o: Record<string, unknown> = {}, aprob: AprobadaVigente | null = nu
 const ROUTER = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} } as unknown as React.ContextType<typeof AppRouterContext>;
 // Y el aviso de React por el useLayoutEffect del campo (no corre en el servidor) se calla: es ruido del dibujo, no de la página.
 const callado = <T,>(fn: () => T): T => { const ce = console.error; console.error = (...a: unknown[]) => { if (!String(a[0]).includes("useLayoutEffect does nothing")) ce(...a); }; try { return fn(); } finally { console.error = ce; } };
-const dibujar = (m: MiPerfil, inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean }) => callado(() => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: ROUTER }, createElement(VistaMiPerfil, { m, inicial }))));
+const dibujar = (m: MiPerfil, inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean; frase?: TemaMiPerfil }) => callado(() => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: ROUTER }, createElement(VistaMiPerfil, { m, inicial }))));
 const textoDe = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/[ \t\r\n]+/g, " "); // sin \s: el espacio duro (U+00A0) es parte de lo que se mide (§12.4)
 
 /** BLOQUE 8 · AFINAR (paso 5). Las filas de muestra son las de /dev/mi-perfil: renta $3.000.000 con contrato; con UF 720 de pie lo limita
@@ -476,7 +480,8 @@ export function runMiPerfil(F: (m: string) => void): void {
     if (SIN_REGLA.has(x)) continue;
     const ok = x.startsWith("as-") ? tieneRegla(cssChat, x) : tieneRegla(cssPerfil, x);
     if (!ok) F(`5 · la clase ${x} no tiene regla en ${x.startsWith("as-") ? "asesoria.css" : "perfil.css"}`);
-    if (!x.startsWith("mp") && !["as-raiz", "as-compositor", "as-campo-monto", "as-prefijo", "as-enviar"].includes(x) && !SIN_REGLA.has(x)) F(`5 · la vista usa una clase de otra pantalla (${x})`);
+    // ⚠ ACTA 18-dic-2026 (parte D): la frase del círculo es la del mapa (CirculoFranco, .as-burbuja), con su caja propia (.mp-burbuja-caja).
+    if (!x.startsWith("mp") && !["as-raiz", "as-compositor", "as-campo-monto", "as-prefijo", "as-enviar", "as-burbuja"].includes(x) && !SIN_REGLA.has(x)) F(`5 · la vista usa una clase de otra pantalla (${x})`);
   }
   if (/as-banda|as-principal/.test(vista)) F("5 · la cabecera vuelve a depender de la banda o del botón del chat");
   // Un monto nunca se corta con «…»: si no cabe, baja de línea (revisión visual del 15-dic-2026: «$564.2…» a 360 px).
@@ -511,6 +516,8 @@ export function runMiPerfil(F: (m: string) => void): void {
   runCorreccionesC(F);
   // ── 14 · LOS DOS AJUSTES DE LA C (aprobación en vivo del 18-dic-2026) ──
   runAjustesC(F);
+  // ── 15 · EL CÍRCULO, SUS FRASES POR BLOQUE Y EL TEMA SIN MODELO (parte D, 18-dic-2026) ──
+  runCirculoD(F);
 
   // ── 10 · EL ESTADO DE LA PÁGINA (paso 6, láminas 22 a 22e, parte A): mi-perfil-estado-catch-test.ts ──
   runMiPerfilEstado(F);
@@ -632,6 +639,87 @@ function runAjustesC(F: (m: string) => void): void {
     if (dentroDelTope(u, tope, 30) !== mapa) F(`14.2 · con tope UF ${tope} y un depto de UF ${precio}, la tarjeta cuenta ${dentroDelTope(u, tope, 30)} y el mapa muestra ${mapa}`);
   }
   if (P.dentro(5, ["Ñuñoa", "Providencia", "Santiago", "La Florida"]) !== "Hoy hay 5 deptos que convienen en tus 4 comunas dentro de ese monto.") F("14.2 · con más de tres comunas la tarjeta no dice «en tus N comunas»");
+}
+
+/** BLOQUE 15 · LA PARTE D (paso 6, 18-dic-2026; lámina 22 y punto 12 de la aprobación de la FASE 0). */
+function runCirculoD(F: (m: string) => void): void {
+  // 15.1 · CirculoFranco salió de asesoria.tsx SIN CAMBIAR EL MAPA: con las props del mapa, el marcado es idéntico al de antes (el de
+  //        antes, escrito acá tal como estaba en asesoria.tsx), y el mapa ya no lleva su propia copia ni su propio reloj.
+  const estilo = { ["--as-abajo" as string]: "12px" };
+  const antesFab = renderToStaticMarkup(createElement("button", { type: "button", className: "as-raiz as-fab ph-no-capture", onClick: () => {}, "aria-label": "Abrir", "data-asesoria": "fab", style: estilo }, createElement(MarcaF, { tamano: 28, color: "#FFFFFF" })));
+  const ahoraFab = renderToStaticMarkup(createElement(BotonCirculo, { clase: "as-raiz as-fab ph-no-capture", etiqueta: "Abrir", onClick: () => {}, datos: { "data-asesoria": "fab" }, estilo, colorMarca: "#FFFFFF" }));
+  const antesB = renderToStaticMarkup(createElement("button", { type: "button", className: "as-raiz as-burbuja ph-no-capture", onClick: () => {}, "data-asesoria": "burbuja", style: estilo }, createElement("span", { className: "as-burbuja-t" }, "Hola, ¿seguimos?")));
+  const ahoraB = renderToStaticMarkup(createElement(BurbujaCirculo, { clase: "as-raiz as-burbuja ph-no-capture", onClick: () => {}, datos: { "data-asesoria": "burbuja" }, estilo, children: "Hola, ¿seguimos?" }));
+  if (antesFab !== ahoraFab) F(`15.1 · el círculo del mapa cambió: «${ahoraFab.slice(0, 120)}»`);
+  if (antesB !== ahoraB) F(`15.1 · la frase del mapa cambió: «${ahoraB.slice(0, 120)}»`);
+  const ases = sinComentarios(leer("src/app/explorar/asesoria/asesoria.tsx"));
+  if (!/<BotonCirculo clase="as-raiz as-fab ph-no-capture" etiqueta=\{MI_PERFIL_COPY\.abrirChat\} onClick=\{abrirCirculo\} datos=\{\{ "data-asesoria": "fab" \}\} estilo=\{\{ \["--as-abajo" as string\]: `\$\{abajo\}px` \}\} colorMarca="#FFFFFF" \/>/.test(ases)
+    || !/<BurbujaCirculo clase="as-raiz as-burbuja ph-no-capture" onClick=\{abrirCirculo\} datos=\{\{ "data-asesoria": "burbuja" \}\}/.test(ases)) F("15.1 · el mapa no dibuja el círculo y la frase con CirculoFranco y sus props de siempre");
+  if (/className="as-raiz as-(fab|burbuja)/.test(ases) || /setTimeout\(\(\) => setBurbuja\(null\)/.test(ases)) F("15.1 · el mapa sigue con su propia copia del círculo o de su reloj");
+  if (!/useBurbujaCirculo\(textoBurbuja, plegadoAhora && !p\.tapado, invitaB \? \{ esperaMs: CIRCULO_INVITA_MS, claveUnaVez: CLAVE_INVITA \} : null\)/.test(ases)) F("15.1 · el reloj del mapa no es el de CirculoFranco con la invitación de siempre");
+  const circ = sinComentarios(leer("src/components/chrome/CirculoFranco.tsx"));
+  if (!/window\.setTimeout\(\(\) => setBurbuja\(null\), espera \+ CIRCULO_MS\)/.test(circ) || CIRCULO_MS !== 8000) F("15.1 · la frase ya no se recoge sola a los 8 segundos");
+
+  // 15.2 · Las frases de la lámina 22, tal como están escritas.
+  const lam: Record<TemaMiPerfil, string> = { pie: "¿Y si juntas más pie? Te digo cuánto cambia.", banco: "¿Qué vas a necesitar para el banco? Te lo cuento.", tres: "¿Te explico por qué estos tres?", plan: "¿Armamos un plan para llegar?" };
+  for (const t of Object.keys(lam) as TemaMiPerfil[]) if (FRASE_BLOQUE[t] !== lam[t]) F(`15.2 · la frase de «${t}» no es la de la lámina`);
+
+  // 15.3 · El mensaje de cada tema, con las cifras de la página (las mismas cuentas que la dibujan).
+  const mC = pag(), mAp = pag({ pie_uf: 2000, preaprobado: "tengo" }, APROB), mCe = pag({ pie_uf: 420 }), mBol = pag({ tipo_renta: "boletas" });
+  const tP = mensajeDeTema("pie", mC) ?? "";
+  const conMas = pag({ pie_uf: 720 + MAS_PIE_UF });
+  if (!mC.masPie || mC.masPie.topeUF !== conMas.tope?.topeUF || !(mC.masPie.topeUF > mC.tope!.topeUF)) F("15.3 · «con más pie» no es el tope de la misma cuenta con UF 100 más");
+  const ufx = (n: number) => `UF\u00A0${n.toLocaleString("es-CL")}`;
+  if (!tP.includes(`Hoy tienes ${ufx(720)} de pie y te alcanza para deptos de hasta ${ufx(mC.tope!.topeUF)}.`) || !tP.includes(`Con ${ufx(MAS_PIE_UF)} más de pie, llegarías hasta ${ufx(mC.masPie!.topeUF)}.`)) F(`15.3 · el tema del pie no dice las cifras: «${tP}»`);
+  const tB = mensajeDeTema("banco", mC) ?? "", tBb = mensajeDeTema("banco", mBol) ?? "", tBa = mensajeDeTema("banco", mAp) ?? "";
+  if (!tB.toLowerCase().includes(P.banco.texto("contrato").toLowerCase()) || !tBb.toLowerCase().includes(P.banco.texto("boletas").toLowerCase()) || !tB.includes("Antes de eso conviene la preaprobación")) F("15.3 · el tema del banco no dice los documentos de su tipo de renta");
+  if (!tBa.includes("La preaprobación ya la tienes") || tBa.includes("conviene la preaprobación")) F("15.3 · con una aprobada, el tema del banco le pide la preaprobación");
+  const tT = mensajeDeTema("tres", mC) ?? "";
+  if (!tT.startsWith("Los busqué en Ñuñoa, San Miguel y Estación Central, hasta") || mC.tres.some((x) => !tT.includes(tituloDeptoPerfil(x)))) F(`15.3 · el tema de los 3 no dice dónde buscó o no nombra a los 3: «${tT.slice(0, 140)}»`);
+  if (!mC.tres.some((x) => x.porQue === "rinde") || !tT.includes("es el que mejor rinde de los que calzan")) F("15.3 · el tema de los 3 no dice por qué está el que mejor rinde");
+  const tPl = mensajeDeTema("plan", mCe) ?? "";
+  if (mCe.estado.k !== "no_alcanza" || !mCe.estado.desde || !mCe.estado.caminos.length) F("15.3 · la muestra «cerca» no tiene caminos (no mide)");
+  else {
+    if (!tPl.startsWith(`Los deptos que convienen parten en ${ufx(mCe.estado.desde.precioUF)}`)) F(`15.3 · el plan no dice desde cuánto parten: «${tPl}»`);
+    for (const c of mCe.estado.caminos) if (!tPl.includes(`llegas a ${ufx(c.topeUF)}`)) F(`15.3 · el plan no dice hasta dónde llega el camino «${c.k}»`);
+  }
+  // Si con más pie el tope no subiera, no hay «cuánto cambia» (nunca un «no cambia» sin razón).
+  if (mensajeDeTema("pie", { ...mC, masPie: { masUF: MAS_PIE_UF, topeUF: mC.tope!.topeUF } }) != null) F("15.3 · el tema del pie sale aunque más pie no cambie el tope");
+  // Sin qué decir, sin frase: sin tope no hay «cuánto cambia» ni los 3; con tope no hay plan; sin caminos no hay plan.
+  const mMed = pag({ renta_liquida_clp: null });
+  if (mensajeDeTema("pie", mMed) != null || mensajeDeTema("tres", mMed) != null || mensajeDeTema("plan", mC) != null || mensajeDeTema("pie", mCe) != null) F("15.3 · un bloque sin cifras que decir tiene frase");
+  for (const [n, x] of [["pie", tP], ["banco", tB], ["tres", tT], ["plan", tPl]] as const) {
+    if (/UF 0\b|UF\u00A00\b|Lo que ve Franco|undefined|NaN|null/.test(x)) F(`15.3 · el tema «${n}» dice algo que no va: «${x.slice(0, 120)}»`);
+    if (/\b(tenés|querés|podés|juntá|decime|contame|mirá)\b/i.test(x)) F(`15.3 · el tema «${n}» va con voseo`);
+  }
+
+  // 15.4 · En la página: los cuatro bloques marcados, la frase solo si su bloque tiene mensaje y nunca con una hoja abierta.
+  const h = dibujar(mC);
+  for (const b of ["pie", "banco", "tres"]) if (!h.includes(`data-bloque="${b}"`)) F(`15.4 · el bloque «${b}» no está marcado`);
+  if (!dibujar(mCe).includes('data-bloque="plan"')) F("15.4 · la tarjeta de «no te alcanza» no está marcada");
+  const conFrase = dibujar(mC, { frase: "pie" });
+  if (!conFrase.includes(`data-mi-perfil="frase" data-tema="pie"><span class="as-burbuja-t">${FRASE_BLOQUE.pie}</span>`)) F("15.4 · la frase del tope no se dibuja junto al círculo");
+  if (dibujar(mC, { frase: "pie", hoja: "pie" }).includes('data-mi-perfil="frase"') || dibujar(mC, { frase: "pie", hoja: "calculo" }).includes('data-mi-perfil="frase"')) F("15.4 · la frase aparece con una hoja abierta");
+  if (dibujar(mC, { frase: "plan" }).includes('data-mi-perfil="frase"')) F("15.4 · sale una frase sin mensaje (el plan con tope)");
+  if (!/<a class="mp-franco" href="\/explorar\?asesoria=abrir" aria-label="[^"]+" data-mi-perfil="franco">/.test(h)) F("15.4 · el círculo de Mi perfil dejó de abrir el chat donde quedó");
+  const vista = sinComentarios(leer("src/app/explorar/perfil/vista-mi-perfil.tsx"));
+  if (!/if \(o\.hoja\) \{ setTema\(null\); setMidiendo\(false\); return; \}/.test(vista) || !/return \{ tema: o\.hoja \? null : tema, midiendo \};/.test(vista)) F("15.4 · abrir una hoja no recoge la frase");
+  if (!/!dichos\.current\.has\(t\)/.test(vista) || !/dichos\.current\.add\(tema\)/.test(vista)) F("15.4 · la frase de un bloque puede salir más de una vez por visita");
+  if (!/!enVista\.current\.has\(tema\)\) setTema\(null\)/.test(vista)) F("15.4 · la frase no se recoge cuando su bloque sale de la vista");
+  if (!/if \(tapaAlgo\(o\.burbuja\.current, o\.cuerpo\.current\)\) \{/.test(vista) || !/\.mp-burbuja-caja\[data-midiendo\] \{ visibility: hidden; \}/.test(sinComentariosCss(leer("src/app/explorar/perfil/perfil.css")))) F("15.4 · la frase no se mide antes de mostrarse (puede tapar un texto o un botón)");
+
+  // 15.5 · El tema se abre sin modelo: la frase deja el mensaje en la pestaña (nunca en la dirección), el mapa lo toma una vez y Franco lo
+  //        dice con decirLocal, sin pasar por el servidor.
+  if (URL_TEMA !== `/explorar?asesoria=${PARAM_TEMA}` || /\d/.test(URL_TEMA)) F("15.5 · la dirección del tema lleva datos");
+  if (!/if \(texto\) \{ try \{ window\.sessionStorage\.setItem\(CLAVE_TEMA, JSON\.stringify\(\{ tema, texto, at: Date\.now\(\) \}/.test(vista) || !/window\.location\.assign\(URL_TEMA\)/.test(vista)) F("15.5 · tocar la frase no deja el tema en la pestaña antes de abrir el mapa");
+  if (!/tema = desde === PARAM_TEMA, abrir = desde === PARAM_ABRIR \|\| tema;/.test(ases) || !/temaRef\.current = tomarTema\(st, Date\.now\(\)\)\?\.texto \?\? null;/.test(ases)) F("15.5 · el mapa no abre la conversación con el tema guardado");
+  const iT = ases.indexOf("if (!conversa || !cv.listo || cv.enviando || !temaRef.current) return;"), efT = iT < 0 ? "" : ases.slice(iT, ases.indexOf("}, [conversa", iT));
+  if (!/cv\.decirLocal\(texto\);/.test(efT) || /cv\.enviar|fetch\(/.test(efT)) F("15.5 · el tema no lo dice Franco con la plantilla local (o pasa por el servidor)");
+  const mem = (o: Record<string, string>) => ({ d: { ...o } as Record<string, string>, getItem(k: string) { return this.d[k] ?? null; }, removeItem(k: string) { delete this.d[k]; } });
+  const s1 = mem({ [CLAVE_TEMA]: JSON.stringify({ tema: "pie", texto: "Hola", at: 1_000 }) });
+  if (tomarTema(s1, 1_000 + 1_000)?.texto !== "Hola" || s1.getItem(CLAVE_TEMA) != null) F("15.5 · el tema vigente no se toma (o no se borra al tomarlo)");
+  if (tomarTema(mem({ [CLAVE_TEMA]: JSON.stringify({ tema: "pie", texto: "Hola", at: 1_000 }) }), 1_000 + TEMA_VIGENTE_MS + 1) != null) F("15.5 · un tema viejo se dice igual");
+  if (tomarTema(mem({ [CLAVE_TEMA]: "{roto" }), 5) != null || tomarTema(null, 5) != null) F("15.5 · un tema ilegible no da null");
 }
 
 export async function runMiPerfilTier(): Promise<{ hard: number }> {

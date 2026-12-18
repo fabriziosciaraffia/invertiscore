@@ -115,7 +115,11 @@ export function urlLosQueAlcanzan(topeUF: number, plazo: PlazoMascara, comunas: 
 /** LOS 3 QUE MEJOR CALZAN HOY (decisión 6): la misma elección del chat, con su tope de hoy, su plazo, su aporte (sin aporte, sin límite)
  *  y sus comunas. */
 export function tresQueCalzan(universo: readonly Candidato[], p: Omit<PerfilTres, "aporte"> & { aporte: number | null }): Candidato[] {
-  return elegirTres(universo, { ...p, aporte: p.aporte ?? Number.MAX_SAFE_INTEGER }).map((e) => e.c);
+  return tresConPorQue(universo, p).map((e) => e.c);
+}
+/** Los mismos 3, con por qué está cada uno (la frase «¿Te explico por qué estos tres?», parte D). */
+export function tresConPorQue(universo: readonly Candidato[], p: Omit<PerfilTres, "aporte"> & { aporte: number | null }) {
+  return elegirTres(universo, { ...p, aporte: p.aporte ?? Number.MAX_SAFE_INTEGER });
 }
 
 // «Lo que hoy no te conviene» y «Lo que mejora tu resultado» (láminas 16a y 16b) salieron con el paso 6 (láminas 22 a 22e, 18-dic-2026,

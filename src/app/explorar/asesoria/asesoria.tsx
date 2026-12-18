@@ -35,7 +35,9 @@ import { cercaDelMetro, comunaEn } from "@/lib/asesoria/lugar";
 import { PARAM_ABRIR, PARAM_AJUSTE, MI_PERFIL_COPY } from "@/lib/asesoria/mi-perfil";
 import { olvidarPerfilInversion } from "@/lib/asesoria/menu-perfil";
 import { MarcaF } from "@/components/chrome/MarcaF";
-import { CIRCULO_COPY, CIRCULO_INVITA_MS, CIRCULO_MS, CLAVE_INVITA, fraseBurbuja, fraseCorta } from "@/lib/asesoria/circulo";
+import { CIRCULO_COPY, CIRCULO_INVITA_MS, CLAVE_INVITA, fraseBurbuja, fraseCorta } from "@/lib/asesoria/circulo";
+import { BotonCirculo, BurbujaCirculo, useBurbujaCirculo } from "@/components/chrome/CirculoFranco";
+import { PARAM_TEMA, tomarTema } from "@/lib/asesoria/mi-perfil-temas";
 import { useCalle } from "@/components/guia/ImagenDepto";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { alcanzaDepto } from "@/lib/asesoria/financiamiento";
@@ -236,6 +238,8 @@ export function Asesoria(p: {
   // El estado guardado de esta pestaña (después del primer pintado). Desde Mi perfil de inversión: `?asesoria=ajustar` (las respuestas
   // guardadas, con el chat abierto en el cierre) o `?asesoria=abrir` (el chat donde quedó). Se lee una vez y se saca de la dirección.
   const desdeRef = useRef<string | null | undefined>(undefined);
+  /** El mensaje del tema que trajo una frase de Mi perfil (undefined = no leído; null = ninguno o ya dicho). */
+  const temaRef = useRef<string | null | undefined>(undefined);
   // EL RITMO (punto 3): lo que ya estaba al restaurar se dibuja entero, sin «escribiendo»; solo lo nuevo sale con su pausa.
   const sembrar = useRef(false);
   useEffect(() => {
@@ -245,7 +249,9 @@ export function Asesoria(p: {
     const q = new URL(window.location.href);
     if (desdeRef.current === undefined) desdeRef.current = q.searchParams.get("asesoria");
     const desde = desdeRef.current;
-    const ajustar = desde === PARAM_AJUSTE, abrir = desde === PARAM_ABRIR;
+    const ajustar = desde === PARAM_AJUSTE, tema = desde === PARAM_TEMA, abrir = desde === PARAM_ABRIR || tema;
+    // Desde una frase de Mi perfil (parte D del paso 6): se abre como «abrir», y Franco plantea el tema con su plantilla, sin modelo.
+    if (tema && temaRef.current === undefined) { let st: Storage | null = null; try { st = window.sessionStorage; } catch { st = null; } temaRef.current = tomarTema(st, Date.now())?.texto ?? null; }
     // Las dudas y los 3 mejores (v2.2, parte C): vuelven con el resto de la conversación. «Ajustar mis números» parte de nuevo.
     const h = x && !ajustar ? leerHilo(almacen(), x.cuenta ?? null) : null;
     if (h) {
@@ -977,6 +983,15 @@ export function Asesoria(p: {
     mandarCmp(p.comparando);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversa, cv.listo, claveCmp]);
+  // EL TEMA DE MI PERFIL (parte D del paso 6, 18-dic-2026): con la conversación lista, Franco lo plantea con la plantilla que trajo la
+  // frase, sin pasar por el servidor ni por el modelo. El modelo entra recién cuando la persona escribe (y lee este mensaje como contexto).
+  useEffect(() => {
+    if (!conversa || !cv.listo || cv.enviando || !temaRef.current) return;
+    const texto = temaRef.current;
+    temaRef.current = null;
+    cv.decirLocal(texto);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversa, cv.listo, cv.enviando]);
   // La pendiente sale cuando la conversación está lista y libre (una vez: se borra al mandarla).
   useEffect(() => {
     if (!conversa || !cv.listo || cv.enviando) return;
@@ -1015,20 +1030,11 @@ export function Asesoria(p: {
     : verTres ? VISTA_COPY.tresLinea
     : enCierre ? (modoB === "fuera" ? VISTA_COPY.fueraLinea : ofrecerB ? VISTA_COPY.ofrecerTres : VISTA_COPY.tocaDepto) : preguntaB?.texto ?? null;
   // Se extiende cuando la frase cambia y se recoge sola a los CIRCULO_MS; sin perfil, la invitación espera un poco y sale una vez por pestaña.
-  const [burbujaLarga, setBurbuja] = useState<string | null>(null);
+  // El reloj es el de CirculoFranco (parte D del paso 6, 18-dic-2026: sacado de acá sin cambiar el mapa).
+  const invitaB = textoBurbuja === CIRCULO_COPY.invita;
+  const [burbujaLarga, setBurbuja] = useBurbujaCirculo(textoBurbuja, plegadoAhora && !p.tapado, invitaB ? { esperaMs: CIRCULO_INVITA_MS, claveUnaVez: CLAVE_INVITA } : null);
   // Con la conversación, la burbuja corta y entera (tanda 6, B4): el motivo lo dice el cartel.
   const burbuja = burbujaLarga && (conversa ? fraseBurbuja(burbujaLarga) : fraseCorta(burbujaLarga));
-  useEffect(() => {
-    if (!plegadoAhora || p.tapado || !textoBurbuja) { setBurbuja(null); return; }
-    const invita = textoBurbuja === CIRCULO_COPY.invita;
-    if (invita) { try { if (window.sessionStorage.getItem(CLAVE_INVITA)) return; } catch { /* sin almacenamiento */ } }
-    const t0 = window.setTimeout(() => {
-      setBurbuja(textoBurbuja);
-      if (invita) { try { window.sessionStorage.setItem(CLAVE_INVITA, "1"); } catch { /* sin almacenamiento */ } }
-    }, invita ? CIRCULO_INVITA_MS : 0);
-    const t1 = window.setTimeout(() => setBurbuja(null), (invita ? CIRCULO_INVITA_MS : 0) + CIRCULO_MS);
-    return () => { window.clearTimeout(t0); window.clearTimeout(t1); };
-  }, [textoBurbuja, plegadoAhora, p.tapado]);
   // Escape cierra la conversación abierta (queda el círculo). Un diálogo interno que lo atrapa antes (el cálculo) lo detiene.
   const plegarRef = useRef<() => void>(() => {});
   plegarRef.current = plegar;
@@ -1045,14 +1051,10 @@ export function Asesoria(p: {
 
   // EL BOTÓN DE FRANCO: redondo, abajo a la derecha. Abre la conversación (o la empieza).
   const fab = !p.tapado && (
-    <button type="button" className="as-raiz as-fab ph-no-capture" onClick={abrirCirculo} aria-label={MI_PERFIL_COPY.abrirChat} data-asesoria="fab" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-      <MarcaF tamano={28} color="#FFFFFF" />
-    </button>
+    <BotonCirculo clase="as-raiz as-fab ph-no-capture" etiqueta={MI_PERFIL_COPY.abrirChat} onClick={abrirCirculo} datos={{ "data-asesoria": "fab" }} estilo={{ ["--as-abajo" as string]: `${abajo}px` }} colorMarca="#FFFFFF" />
   );
   const burbujaEl = !p.tapado && burbuja && (
-    <button type="button" className="as-raiz as-burbuja ph-no-capture" onClick={abrirCirculo} data-asesoria="burbuja" style={{ ["--as-abajo" as string]: `${abajo}px` }}>
-      <span className="as-burbuja-t">{textoBurbujaFranco(burbuja)}</span>
-    </button>
+    <BurbujaCirculo clase="as-raiz as-burbuja ph-no-capture" onClick={abrirCirculo} datos={{ "data-asesoria": "burbuja" }} estilo={{ ["--as-abajo" as string]: `${abajo}px` }}>{textoBurbujaFranco(burbuja)}</BurbujaCirculo>
   );
   if (visible === "nada" || visible === "chica" || !e) {
     if (visible === "entrada") {
