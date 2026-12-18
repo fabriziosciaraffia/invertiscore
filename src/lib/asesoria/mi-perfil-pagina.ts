@@ -5,7 +5,11 @@
 // rinde se dice en palabras («rinde 3,6 % al año»). Va al navegador: sin dependencias del servidor. Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
 import type { TipoRenta } from "@/lib/tope/regla";
-import { miles, pesos, uf } from "./copy";
+import { miles, pesos } from "./copy";
+
+/** «UF 3.010» con espacio duro: la sigla no se separa de su número al final de una línea (corrección 4 de la parte C, 18-dic-2026: la
+ *  misma regla que el «%»). Solo en Mi perfil; el chat usa el de copy.ts. Lo fija el tier MI-PERFIL §12.4. */
+export const uf = (n: number): string => `UF ${miles(n)}`;
 
 /** Los rangos de Afinar (paso 5): los mismos del campo de monto de la conversación (recorrido.ts › RANGOS_MONTO; la segunda renta usa el
  *  de la renta). Acá y no en las cuentas, porque la vista los usa y va al navegador. Lo fija el tier MI-PERFIL. */
@@ -62,7 +66,8 @@ export const PERFIL_PAGINA = {
     queFalta: "Qué te falta",
     pie: { t: (mas: number) => `Juntar ${uf(mas)} más de pie`, c: (tope: number) => `Con eso, tu tope llega a ${uf(tope)}.` },
     deudas: { t: "Terminar de pagar tus deudas", c: (tope: number) => `Sin esas cuotas, tu tope llega a ${uf(tope)}.` },
-    renta: { t: (mas: number) => `Complementar renta con ${pesos(mas)} al mes`, c: (tope: number) => `Con eso, tu tope llega a ${uf(tope)}.` },
+    // Propuesta b, aprobada con cambios el 18-dic-2026: el título dice el camino y la línea, cuánto y hasta dónde llega.
+    renta: { t: "Complementar renta con otra persona", c: (mas: number, tope: number) => `Con ${pesos(mas)} más al mes, tu tope llega a ${uf(tope)}.` },
   },
   // ── D · Tu perfil ──
   perfil: {
@@ -85,7 +90,7 @@ export const PERFIL_PAGINA = {
     },
     renta: {
       k: "Recibes al mes",
-      que: "Lo habitual es que el banco acepte un dividendo de hasta el 25 % de lo que recibes. Qué cambia: tu tope.",
+      que: "Lo habitual es que el banco acepte un dividendo de hasta el 25 % de lo que recibes. Qué cambia: tu tope.",
     },
     pie: { k: "Tu pie", que: "Tu ahorro tiene que cubrir el pie y los gastos de la compra. Qué cambia: tu tope." },
     aporte: {
@@ -118,9 +123,27 @@ export const PERFIL_PAGINA = {
     sub: "Mientras más avanzas, más firme es tu número y más seria tu oferta.",
     estasAqui: "Estás aquí",
     hecho: "Hecho",
-    estimado: { t: "Tope estimado", c: (tope: number | null) => (tope != null ? `Con tu renta y tu pie: ${uf(tope)}.` : "Con tu renta y tu pie.") },
-    afinado: { t: "Tope afinado", c: "Suma tus deudas y tu edad, y el número se acerca a lo que te diría un banco.", accion: "Afinar ahora" },
-    preaprobacion: { t: "Preaprobación", c: "El banco confirma cuánto te presta. Con ella puedes ofertar apenas elijas un depto." },
+    // Corrección 2 de la parte C (18-dic-2026): un paso con visto dice lo logrado, no la instrucción; y el 2 sin hacer nombra solo lo
+    // que falta (corrección 3).
+    estimado: {
+      t: "Tope estimado",
+      c: (o: { tope: number | null; aprobada: boolean }) =>
+        o.tope == null ? "Con tu renta y tu pie." : o.aprobada ? `Con lo que te aprobó el banco: ${uf(o.tope)}.` : `Con tu renta y tu pie: ${uf(o.tope)}.`,
+    },
+    afinado: {
+      t: "Tope afinado",
+      c: (o: { hecho: boolean; aprobada: boolean; edad: boolean; deudas: boolean }) =>
+        o.aprobada ? "El banco ya miró tus deudas y tu edad."
+          : o.hecho ? "Ya cuenta tus deudas y tu edad."
+            : o.edad && !o.deudas ? "Suma tus deudas y el número se acerca a lo que te diría un banco."
+              : o.deudas && !o.edad ? "Suma tu edad y el número se acerca a lo que te diría un banco."
+                : "Suma tus deudas y tu edad, y el número se acerca a lo que te diría un banco.",
+      accion: "Afinar ahora",
+    },
+    preaprobacion: {
+      t: "Preaprobación",
+      c: (hecho: boolean) => (hecho ? "Tu banco ya confirmó cuánto te presta." : "El banco confirma cuánto te presta. Con ella puedes ofertar apenas elijas un depto."),
+    },
     carpeta: { t: "Carpeta lista", c: "Tus documentos ordenados. Solo hacen falta cuando inviertes con Franco." },
   },
   // ── G · Los 3 que mejor calzan hoy ──

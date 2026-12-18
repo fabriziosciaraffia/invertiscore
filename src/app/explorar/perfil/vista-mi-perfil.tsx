@@ -9,14 +9,14 @@
 // no te conviene» (H e I, fuera). Fijo abajo, solo el círculo de Franco. Todo `ph-no-capture`. Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
 // Sin CSS: los estilos los importa vista.tsx, para que el tier MI-PERFIL pueda dibujar la vista en el servidor.
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
-import { miles, pesos, uf } from "@/lib/asesoria/copy";
+import { miles, pesos } from "@/lib/asesoria/copy";
 import { URL_ABRIR_CHAT, URL_CMF_DEUDAS, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
 import type { Afinar, PedidoMiPerfil } from "@/lib/asesoria/mi-perfil-cuentas";
-import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, RANGOS_PERFIL, pesosMiles, tipologiaDepto } from "@/lib/asesoria/mi-perfil-pagina";
+import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, RANGOS_PERFIL, pesosMiles, tipologiaDepto, uf } from "@/lib/asesoria/mi-perfil-pagina";
 import { tituloFila } from "@/lib/mis-deptos/mis-deptos";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
@@ -39,11 +39,16 @@ async function guardar(cuerpo: PedidoMiPerfil): Promise<boolean> {
   }
 }
 
+/** EL RECÁLCULO (punto 13 de la FASE 0, 18-dic-2026): al guardar, la página se vuelve a pedir y, mientras el servidor recalcula el tope,
+ *  la fila del dato dice «Calculando tu tope…» y la hoja también; la hoja se cierra recién cuando termina. */
+const Calculando = createContext<{ calculando: boolean; setCalculando: (v: boolean) => void }>({ calculando: false, setCalculando: () => {} });
+
 /** Una hoja: cabe entera (el contenido largo hace scroll adentro), se cierra con la ✕, con Escape y tocando afuera. `pie`: el botón
  *  principal, fuera de lo que hace scroll, para que quede siempre a la vista (revisión visual del 15-dic-2026: a 1280 × 610 «Guardar» de
  *  complementar renta quedaba bajo el borde). */
 function Hoja({ titulo, alCerrar, children, id, pie }: { titulo: string; alCerrar: () => void; children: React.ReactNode; id: string; pie?: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const { calculando } = useContext(Calculando);
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") alCerrar(); };
     window.addEventListener("keydown", tecla);
@@ -57,6 +62,7 @@ function Hoja({ titulo, alCerrar, children, id, pie }: { titulo: string; alCerra
           <button type="button" className="mp-cerrar" onClick={alCerrar} aria-label={P.cerrar} data-mi-perfil="cerrar">✕</button>
         </div>
         <div className="mp-hoja-cuerpo" data-pie={pie ? "1" : undefined}>{children}</div>
+        {calculando && <p className="mp-calculando" role="status" data-mi-perfil="calculando-hoja">{P.calculando}</p>}
         {pie && <div className="mp-hoja-pie">{pie}</div>}
       </div>
     </div>
@@ -70,6 +76,18 @@ function useGuardar(alCerrar: () => void) {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const enCurso = useRef(false);
+  const { setCalculando } = useContext(Calculando);
+  const [pendiente, empezar] = useTransition();
+  const recalculando = useRef(false);
+  // Termina el recálculo (la página nueva ya llegó): se cierra la hoja.
+  useEffect(() => {
+    if (!recalculando.current || pendiente) return;
+    recalculando.current = false;
+    setCalculando(false);
+    alCerrar();
+  }, [pendiente, alCerrar, setCalculando]);
+  // Si la cierra antes (✕, Escape o tocando afuera), la página no queda diciendo «Calculando…».
+  useEffect(() => () => { if (recalculando.current) setCalculando(false); }, [setCalculando]);
   const enviar = async (cuerpo: PedidoMiPerfil) => {
     if (enCurso.current) return;
     enCurso.current = true;
@@ -77,8 +95,9 @@ function useGuardar(alCerrar: () => void) {
     setError(null);
     const ok = await guardar(cuerpo);
     if (!ok) { enCurso.current = false; setError(P.afinar.error); setEnviando(false); return; }
-    router.refresh();
-    alCerrar();
+    recalculando.current = true;
+    setCalculando(true);
+    empezar(() => router.refresh());
   };
   return { enviando, error, enviar };
 }
@@ -377,8 +396,9 @@ const OPC_EXPERIENCIA = (["primera", "uno", "varios"] as const).map((id) => ({ i
 const OPC_PREAPROBADO = (["tengo", "tramite", "no"] as const).map((id) => ({ id, texto: id === "no" ? "No" : P.perfil.preaprobado.v[id] }));
 
 /** `inicial`: la fila abierta y la hoja con que se dibuja (solo /dev/mi-perfil y el tier MI-PERFIL; la página entra con todo cerrado). */
-export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta?: string; hoja?: HojaId } }) {
+export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean } }) {
   const [hoja, setHoja] = useState<HojaId | null>(inicial?.hoja ?? null);
+  const [calculando, setCalculando] = useState(inicial?.calculando ?? false);
   const [abierta, setAbierta] = useState<string | null>(inicial?.abierta ?? null);
   const afinarRef = useRef<HTMLHeadingElement>(null);
   const tipos = useCalle(m.tres.map((d) => d.id));
@@ -410,12 +430,13 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
     { id: "edad", k: P.afinar.edad.t, v: a.edad.valor != null ? P.afinar.edad.v(a.edad.valor) : null, texto: (a.edad.valor != null && efecto(a.edad.efecto, "edad")) || (a.edad.supuesta != null ? P.afinar.edad.supuesta(a.edad.supuesta) : P.afinar.edad.antes) },
   ];
   const pasos = [
-    { id: "estimado", t: P.camino.estimado.t, c: P.camino.estimado.c(m.aprobada ? null : t?.topeUF ?? null) },
-    { id: "afinado", t: P.camino.afinado.t, c: P.camino.afinado.c },
-    { id: "preaprobacion", t: P.camino.preaprobacion.t, c: P.camino.preaprobacion.c },
+    { id: "estimado", t: P.camino.estimado.t, c: P.camino.estimado.c({ tope: m.pasos.hechos[0] ? t?.topeUF ?? null : null, aprobada: m.aprobada }) },
+    { id: "afinado", t: P.camino.afinado.t, c: P.camino.afinado.c({ hecho: m.pasos.hechos[1], aprobada: m.aprobada, edad: a.edad.valor != null, deudas: a.deudas.valor != null }) },
+    { id: "preaprobacion", t: P.camino.preaprobacion.t, c: P.camino.preaprobacion.c(m.pasos.hechos[2]) },
     { id: "carpeta", t: P.camino.carpeta.t, c: P.camino.carpeta.c },
   ];
   return (
+    <Calculando.Provider value={{ calculando, setCalculando }}>
     <div className="mp as-raiz ph-no-capture" data-mi-perfil="pagina" data-estado={e.k}>
       {/* Una barra, no un <header>: el único encabezado del sitio es HeaderFranco (tier HEADER-ÚNICO). */}
       <div className="mp-barra" role="banner">
@@ -457,8 +478,8 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
             <div className="mp-lista" data-mi-perfil="caminos">
               {e.caminos.map((c) => (
                 <button key={c.k} type="button" className="mp-camino-b" onClick={() => setHoja(c.k === "pie" ? "pie" : c.k === "deudas" ? "deudas" : "renta2")} data-mi-perfil={`camino-${c.k}`}>
-                  <span><b>{c.k === "pie" ? P.noAlcanza.pie.t(c.masUF) : c.k === "deudas" ? P.noAlcanza.deudas.t : P.noAlcanza.renta.t(c.masCLP)}</b>
-                    <span>{c.k === "pie" ? P.noAlcanza.pie.c(c.topeUF) : c.k === "deudas" ? P.noAlcanza.deudas.c(c.topeUF) : P.noAlcanza.renta.c(c.topeUF)}</span></span>
+                  <span><b>{c.k === "pie" ? P.noAlcanza.pie.t(c.masUF) : c.k === "deudas" ? P.noAlcanza.deudas.t : P.noAlcanza.renta.t}</b>
+                    <span>{c.k === "pie" ? P.noAlcanza.pie.c(c.topeUF) : c.k === "deudas" ? P.noAlcanza.deudas.c(c.topeUF) : P.noAlcanza.renta.c(c.masCLP, c.topeUF)}</span></span>
                   <i aria-hidden="true">›</i>
                 </button>
               ))}
@@ -478,7 +499,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
           {filas.map((f) => {
             const sin = falta(clave[f.id as keyof typeof clave]);
             return (
-              <FilaDato key={f.id} id={f.id} k={f.k} v={sin ? P.perfil.falta : f.v} falta={sin} abierta={abierta === f.id} alTocar={() => toca(f.id)}
+              <FilaDato key={f.id} id={f.id} k={f.k} v={calculando && hoja === f.id ? P.calculando : sin ? P.perfil.falta : f.v} falta={sin && !(calculando && hoja === f.id)} abierta={abierta === f.id} alTocar={() => toca(f.id)}
                 texto={f.texto} accion={f.accion && (sin ? P.agregar : f.accion)} alAccion={() => setHoja(f.id)} />
             );
           })}
@@ -491,7 +512,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
             <p className="mp-nota">{P.paraAfinar.sub}</p>
             <div className="mp-datos" data-mi-perfil="afinar">
               {afinar.map((f) => (
-                <FilaDato key={f.id} id={f.id} k={f.k} v={f.v ?? P.agregar} abierta={abierta === f.id} alTocar={() => toca(f.id)}
+                <FilaDato key={f.id} id={f.id} k={f.k} v={calculando && hoja === f.id ? P.calculando : f.v ?? P.agregar} abierta={abierta === f.id} alTocar={() => toca(f.id)}
                   texto={f.texto} accion={f.v == null ? P.agregar : P.cambiar} alAccion={() => setHoja(f.id)} />
               ))}
             </div>
@@ -563,5 +584,6 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
       {hoja === "calculo" && t && <HojaCalculo m={m} alCerrar={() => setHoja(null)} />}
       {hoja === "banco" && <HojaBanco tipo={d.tipoRenta} alCerrar={() => setHoja(null)} />}
     </div>
+    </Calculando.Provider>
   );
 }

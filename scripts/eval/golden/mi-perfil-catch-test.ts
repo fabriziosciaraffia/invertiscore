@@ -108,8 +108,8 @@ const pag = (o: Record<string, unknown> = {}, aprob: AprobadaVigente | null = nu
 const ROUTER = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} } as unknown as React.ContextType<typeof AppRouterContext>;
 // Y el aviso de React por el useLayoutEffect del campo (no corre en el servidor) se calla: es ruido del dibujo, no de la página.
 const callado = <T,>(fn: () => T): T => { const ce = console.error; console.error = (...a: unknown[]) => { if (!String(a[0]).includes("useLayoutEffect does nothing")) ce(...a); }; try { return fn(); } finally { console.error = ce; } };
-const dibujar = (m: MiPerfil, inicial?: { abierta?: string; hoja?: HojaId }) => callado(() => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: ROUTER }, createElement(VistaMiPerfil, { m, inicial }))));
-const textoDe = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
+const dibujar = (m: MiPerfil, inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean }) => callado(() => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: ROUTER }, createElement(VistaMiPerfil, { m, inicial }))));
+const textoDe = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/[ \t\r\n]+/g, " "); // sin \s: el espacio duro (U+00A0) es parte de lo que se mide (§12.4)
 
 /** BLOQUE 8 · AFINAR (paso 5). Las filas de muestra son las de /dev/mi-perfil: renta $3.000.000 con contrato; con UF 720 de pie lo limita
  *  el pie (las deudas no lo mueven), con UF 2.000 lo limita la renta (las deudas lo bajan, la segunda renta lo sube, 54 años lo acortan). */
@@ -162,7 +162,7 @@ function runAfinar(F: (m: string) => void, vista: string, ruta: string, clases: 
   // El efecto (decisión 3): «baja», «sube» o «no cambia», con la cifra.
   if (JSON.stringify(efectoDe(3000, 3100)) !== JSON.stringify({ k: "baja", topeUF: 3000, desdeUF: 3100 }) || efectoDe(3200, 3100)?.k !== "sube" || efectoDe(3100, 3100)?.k !== "igual" || efectoDe(null, 3100) !== null) F("8 · efectoDe no compara el tope con el dato y sin él");
   // ⚠ ACTA 15-dic-2026 (Fabrizio, al aprobar el paso 5, punto 1): el efecto dice de dónde viene («baja de UF X a UF Y»).
-  if (A.efecto({ k: "baja", topeUF: 5280, desdeUF: 5520 }, null) !== "Tu tope baja de UF 5.520 a UF 5.280" || A.efecto({ k: "sube", topeUF: 6940, desdeUF: 5520 }, null) !== "Tu tope sube de UF 5.520 a UF 6.940" || A.efecto({ k: "igual", topeUF: 3000, desdeUF: 3000 }, P.razonIgual.pie) !== "Tu tope no cambia: lo que limita es tu pie, no tu renta" || A.efecto({ k: "igual", topeUF: 3000, desdeUF: 3000 }, null) !== null) F("8 · el efecto no dice «Tu tope baja/sube de UF X a UF Y» o «Tu tope no cambia»");
+  if (A.efecto({ k: "baja", topeUF: 5280, desdeUF: 5520 }, null) !== "Tu tope baja de UF\u00A05.520 a UF\u00A05.280" || A.efecto({ k: "sube", topeUF: 6940, desdeUF: 5520 }, null) !== "Tu tope sube de UF\u00A05.520 a UF\u00A06.940" || A.efecto({ k: "igual", topeUF: 3000, desdeUF: 3000 }, P.razonIgual.pie) !== "Tu tope no cambia: lo que limita es tu pie, no tu renta" || A.efecto({ k: "igual", topeUF: 3000, desdeUF: 3000 }, null) !== null) F("8 · el efecto no dice «Tu tope baja/sube de UF X a UF Y» o «Tu tope no cambia»");
   // ⚠ ACTA 15-dic-2026 (punto 2): «no te alcanza para un crédito», no «el banco no te presta».
   if (A.efecto({ k: "cero", topeUF: 0, desdeUF: 3100 }, null) !== "Con esto, hoy no te alcanza para un crédito" || efectoDe(0, 3100)?.k !== "cero" || efectoDe(0, 0) !== null) F("8 · las deudas que dejan el tope en cero no lo dicen");
   // ⚠ ACTA 18-dic-2026 (paso 6, lámina 22e): el tope en cero por las deudas ya no tiene estado ni botón propios: es «Hoy todavía no te
@@ -199,7 +199,7 @@ function runAfinar(F: (m: string) => void, vista: string, ruta: string, clases: 
   const baja = pag({ pie_uf: 2000, otras_cuotas_clp: 500_000 });
   const hs = dibujar(baja, { abierta: "deudas" });
   const bajaA = baja.afinar.deudas.efecto!.topeUF.toLocaleString("es-CL"), desdeA = baja.afinar.deudas.efecto!.desdeUF.toLocaleString("es-CL");
-  if (!hs.includes(`data-mi-perfil="dato-deudas-valor">${A.deudas.v(500_000)}<`) || !hs.includes(`data-mi-perfil="dato-deudas-texto">Tu tope baja de UF ${desdeA} a UF ${bajaA}<`)) F("8 · con deudas afinadas la fila no dice el monto y el efecto");
+  if (!hs.includes(`data-mi-perfil="dato-deudas-valor">${A.deudas.v(500_000)}<`) || !hs.includes(`data-mi-perfil="dato-deudas-texto">Tu tope baja de UF\u00A0${desdeA} a UF\u00A0${bajaA}<`)) F("8 · con deudas afinadas la fila no dice el monto y el efecto");
   for (const c of hs.matchAll(/class="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clases.add(x);
   // Las tres razones de «no cambia» (decisión 7), cada una con su caso: el pie limita; 30 años de edad alcanzan el plazo más largo; las
   // cuotas caben en el margen.
@@ -228,7 +228,7 @@ function runAfinar(F: (m: string) => void, vista: string, ruta: string, clases: 
   // Su «Guardar» va en el pie de la hoja, fuera de lo que hace scroll (revisión visual del 15-dic-2026, a 1280 × 610).
   if (!/pie=\{<button type="button" className="mp-principal"/.test(hr) || !/\{pie && <div className="mp-hoja-pie">\{pie\}<\/div>\}/.test(vista) || !/\.mp-hoja-pie\s*\{[^}]*flex:\s*none/.test(sinComentariosCss(leer("src/app/explorar/perfil/perfil.css")))) F("8 · «Guardar» de complementar renta no queda fuera del scroll de la hoja");
   if (!/compra === "solo" \? \{ compraSolo: true \} : \{ renta2: n!, tipoRenta2: tipo! \}/.test(hr)) F("8 · la hoja de complementar renta no manda «Compro solo» o la renta con su tipo");
-  if (!/const enCurso = useRef\(false\);/.test(ug) || !/if \(enCurso\.current\) return;\s*enCurso\.current = true;/.test(ug) || !/router\.refresh\(\);/.test(ug)) F("8 · guardar desde una hoja no tiene candado o no vuelve a pedir la página");
+  if (!/const enCurso = useRef\(false\);/.test(ug) || !/if \(enCurso\.current\) return;\s*enCurso\.current = true;/.test(ug) || !/empezar\(\(\) => router\.refresh\(\)\);/.test(ug)) F("8 · guardar desde una hoja no tiene candado o no vuelve a pedir la página");
   if (!/if \(!ok\) \{ enCurso\.current = false;/.test(ug)) F("8 · un guardado fallido deja la hoja trabada");
   // La ruta: cada dato por el guardado de la conversación, con la hora de lo afinado.
   for (const [dato, re] of [
@@ -394,7 +394,7 @@ export function runMiPerfil(F: (m: string) => void): void {
   const [mC, mM, mA, mD, m0, mCe, mL, mS] = casos.map(([, m]) => m);
   const hC = html["completo"], hM = html["a medias"], hA = html["con preaprobación"], hD = html["con un «Sí» sin documento"], h0 = html["aporte cero"], hCe = html["cerca"], hL = html["lejos"];
   // Completo: el tope, cuántos dentro, «Ver cómo se calcula» y el botón a los que alcanzan.
-  if (mC.estado.k !== "con_tope" || !hC.includes(`data-mi-perfil="tope-cifra">UF ${mC.tope!.topeUF.toLocaleString("es-CL")}<`) || !hC.includes(`data-mi-perfil="dentro">${P.dentro(mC.dentro!)}<`) || !hC.includes(`data-mi-perfil="ver-calculo">${P.verCalculo}<`)) F("4 · completo: la tarjeta no dice el tope, cuántos dentro o «Ver cómo se calcula»");
+  if (mC.estado.k !== "con_tope" || !hC.includes(`data-mi-perfil="tope-cifra">UF\u00A0${mC.tope!.topeUF.toLocaleString("es-CL")}<`) || !hC.includes(`data-mi-perfil="dentro">${P.dentro(mC.dentro!)}<`) || !hC.includes(`data-mi-perfil="ver-calculo">${P.verCalculo}<`)) F("4 · completo: la tarjeta no dice el tope, cuántos dentro o «Ver cómo se calcula»");
   if (!hC.includes(`href="${mC.urlAlcanzan!.replace(/&/g, "&amp;")}" data-mi-perfil="ver-alcanzan">${P.verAlcanzan}<`)) F("4 · completo: el botón negro no lleva a los deptos que le alcanzan");
   if (mC.faltan.length !== 0 || !hC.includes(`data-mi-perfil="dato-aporte-valor">${P.perfil.aporte.v(110_000)}<`)) F("4 · completo: falta algo o el aporte no sale en su fila");
   // La hoja del cálculo dice la regla con las cifras de la cuenta.
@@ -506,8 +506,77 @@ export function runMiPerfil(F: (m: string) => void): void {
   // ⚠ ACTA 18-dic-2026 (paso 6, decisión H): «Lo que mejora» y «Lo que hoy no te conviene» salieron de la página, y con ellas sus
   // cuentas (mejoras, noConvieneHoy) y sus chequeos: reemplazado se retira. El camino con más pie lo cubren los caminos de «Qué te falta».
 
+  // ── 12 · LAS CORRECCIONES DE LA C (revisión de Claude sobre las capturas, 18-dic-2026) ──
+  runCorreccionesC(F);
+
   // ── 10 · EL ESTADO DE LA PÁGINA (paso 6, láminas 22 a 22e, parte A): mi-perfil-estado-catch-test.ts ──
   runMiPerfilEstado(F);
+}
+
+/** BLOQUE 12 · LAS CORRECCIONES DE LA C (aprobación de la parte C, 18-dic-2026). */
+function runCorreccionesC(F: (m: string) => void): void {
+  const css = sinComentariosCss(leer("src/app/explorar/perfil/perfil.css"));
+  const vista = sinComentarios(leer("src/app/explorar/perfil/vista-mi-perfil.tsx"));
+  // 1 · Los 3: lista vertical (los tres a la vista sin deslizar, lámina 22b), fila compacta con la foto a la izquierda, y el monto del mes
+  //     en tinta, no en azul.
+  const regla = (sel: string) => (css.match(new RegExp(`(^|})\\s*${sel.replace(/[.]/g, "\\.")}\\s*\\{([^}]*)\\}`)) ?? [])[2] ?? "";
+  const tres = regla(".mp-tres"), depto = regla(".mp-depto"), flujoB = regla(".mp-depto-flujo b");
+  if (!/flex-direction:\s*column/.test(tres) || /overflow-x/.test(tres) || /scroll-snap/.test(tres)) F("12.1 · los 3 no son una lista vertical (siguen deslizándose)");
+  if (!/flex-direction:\s*row/.test(depto) || /width:\s*150px/.test(depto)) F("12.1 · la fila de cada uno no es compacta con la foto a la izquierda");
+  // La foto no le da alto a la fila: la imagen va encima y la etiqueta de la calle (su regla vive en explorar.css, que esta página no carga) no va.
+  if (!/position:\s*absolute;\s*inset:\s*0/.test(regla(".mp-foto-img")) || !/display:\s*none/.test(regla(".mp-foto .ex-img-etq"))) F("12.1 · la foto alarga la fila de los 3 (imagen en el flujo o la etiqueta de la calle visible)");
+  if (!/color:\s*var\(--franco-text/.test(flujoB) || /#2B558F/i.test(regla(".mp-depto-flujo"))) F("12.1 · el monto del mes de los 3 no va en tinta");
+  const hTres = dibujar(pag());
+  const iFoto = hTres.indexOf('class="mp-foto"'), iDatos = hTres.indexOf('class="mp-depto-d"', iFoto);
+  if (iFoto < 0 || iDatos < 0 || !/data-mi-perfil="flujo"><span>(Pones|Te sobran) al mes<\/span> <b>\$[\d.]+<\/b>/.test(hTres)) F("12.1 · la fila no lleva la foto primero y «Pones/Te sobran al mes» con el monto en negrita");
+  // 2 · Los pasos hechos dicen lo logrado, no la instrucción.
+  const paso = (m: MiPerfil, id: string) => { const h = dibujar(m); const i = h.indexOf(`data-mi-perfil="paso-${id}"`); return i < 0 ? "" : textoDe(h.slice(i, h.indexOf("</li>", i))); };
+  const C = P.camino;
+  const mC = pag(), mAf = pag({ otras_cuotas_clp: 250_000 }), mAp = pag({ pie_uf: 2000, preaprobado: "tengo" }, APROB);
+  if (!paso(mC, "estimado").includes(`Con tu renta y tu pie: UF\u00A0${mC.tope!.topeUF.toLocaleString("es-CL")}.`)) F("12.2 · el tope estimado hecho no dice «Con tu renta y tu pie: UF X.»");
+  if (!paso(mAp, "estimado").includes(`Con lo que te aprobó el banco: UF\u00A0${mAp.tope!.topeUF.toLocaleString("es-CL")}.`)) F("12.2 · con preaprobación el tope estimado no dice «Con lo que te aprobó el banco: UF X.»");
+  if (!mAf.pasos.hechos[1] || !paso(mAf, "afinado").includes("Ya cuenta tus deudas y tu edad.") || /Suma tus/.test(paso(mAf, "afinado"))) F("12.2 · el tope afinado hecho no dice «Ya cuenta tus deudas y tu edad.»");
+  if (!paso(mAp, "afinado").includes("El banco ya miró tus deudas y tu edad.")) F("12.2 · con preaprobación el tope afinado no dice «El banco ya miró tus deudas y tu edad.»");
+  if (!paso(mAp, "preaprobacion").includes("Tu banco ya confirmó cuánto te presta.") || paso(mAp, "preaprobacion").includes("El banco confirma")) F("12.2 · la preaprobación hecha no dice «Tu banco ya confirmó cuánto te presta.»");
+  if (!paso(mC, "preaprobacion").includes(C.preaprobacion.t) || !paso(mC, "preaprobacion").includes("El banco confirma cuánto te presta")) F("12.2 · la preaprobación sin hacer perdió su texto");
+  // 3 · El tope afinado sin hacer nombra solo lo que falta.
+  if (!paso(mC, "afinado").includes("Suma tus deudas y el número se acerca a lo que te diría un banco.")) F("12.3 · con la edad dicha y sin deudas, el paso 2 no nombra solo las deudas");
+  const sinNada = pag({ tope_supuestos: { dicho: DICHO.dicho } });
+  if (sinNada.afinar.edad.valor != null || !paso(sinNada, "afinado").includes("Suma tus deudas y tu edad, y el número se acerca a lo que te diría un banco.")) F("12.3 · con las dos pendientes el paso 2 no dice el texto de las dos");
+  // 4 · Espacio duro: ni «UF» ni «%» se separan de su número en ninguna pantalla de Mi perfil (la hoja del cálculo partía «25 %»).
+  const pantallas: string[] = [];
+  for (const m of [mC, mAf, mAp, pag({ pie_uf: 420 }), pag({ pie_uf: 150 }), pag({ pie_uf: 2000, otras_cuotas_clp: 1_200_000 }), pag({ pie_uf: 0 }), pag({ aporte_mensual_clp: 0 })]) {
+    pantallas.push(dibujar(m));
+    for (const h of ["calculo", "banco", "aporte", "pie", "renta", "deudas", "edad", "renta2", "donde", "experiencia", "preaprobado"] as const) pantallas.push(dibujar(m, { hoja: h }));
+    for (const a of ["experiencia", "donde", "renta", "pie", "aporte", "preaprobado", "deudas", "renta2", "edad"]) pantallas.push(dibujar(m, { abierta: a }));
+  }
+  const partidos = new Set<string>();
+  for (const h of pantallas) for (const x of textoDe(h).matchAll(/.{0,12}(\bUF [\d$]|\d %).{0,8}/g)) partidos.add(x[0]);
+  // Y en el texto de la página, también lo que ninguna muestra dibuja: ningún «UF» ni «%» con espacio común en los textos.
+  for (const x of sinComentarios(leer("src/lib/asesoria/mi-perfil-pagina.ts")).matchAll(/.{0,16}(\bUF [\d$]| %).{0,8}/g)) partidos.add(x[0]);
+  if (partidos.size) F(`12.4 · «UF» o «%» con espacio común, se pueden partir: ${[...partidos].slice(0, 6).join(" | ")}`);
+  // b · El camino de la renta: «Complementar renta con otra persona» y debajo «Con $X más al mes, tu tope llega a UF Y.».
+  if (P.noAlcanza.renta.t !== "Complementar renta con otra persona" || P.noAlcanza.renta.c(100_000, 2110) !== "Con $100.000 más al mes, tu tope llega a UF\u00A02.110.") F("12.b · el camino de la renta no tiene los textos aprobados");
+  if (!/P\.noAlcanza\.renta\.c\(c\.masCLP, c\.topeUF\)/.test(vista)) F("12.b · la vista no le pasa al camino de la renta lo que falta al mes");
+  // 13 · El esqueleto de entrada y «Calculando tu tope…» (punto 13 de la FASE 0, construido el 18-dic-2026 sin esperar la medición).
+  const rutaLoading = "src/app/explorar/perfil/loading.tsx";
+  const loading = sinComentarios(leer(rutaLoading));
+  if (!/import "\.\/perfil\.css";/.test(loading) || !/\{P\.titulo\}/.test(loading) || !/role="status">\{P\.calculando\}/.test(loading) || /fetch\(|supabase|await /.test(loading)) F("13 · el esqueleto no trae la forma de la página con «Calculando tu tope…» (o pide datos)");
+  if (P.calculando !== "Calculando tu tope…") F("13 · el texto no es «Calculando tu tope…»");
+  for (const c of loading.matchAll(/className="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x.startsWith("mp") && !new RegExp(`\\.${x}(?![\\w-])[^{}]*\\{`).test(css)) F(`13 · la clase ${x} del esqueleto no tiene regla`);
+  if (!/@media \(prefers-reduced-motion: reduce\) \{ \.mp-esq \{ animation: none; \} \}/.test(css)) F("13 · el pulso del esqueleto no se apaga con menos movimiento");
+  // Al guardar: la página se vuelve a pedir en una transición, y la hoja se cierra recién cuando termina (no apenas se manda).
+  const iUg = vista.indexOf("function useGuardar("), ug = iUg < 0 ? "" : vista.slice(iUg, vista.indexOf("\nfunction ", iUg + 10));
+  if (!/const \[pendiente, empezar\] = useTransition\(\);/.test(ug) || !/recalculando\.current = true;\s*setCalculando\(true\);\s*empezar\(\(\) => router\.refresh\(\)\);/.test(ug)) F("13 · guardar no recalcula en una transición con «Calculando…»");
+  if (!/if \(!recalculando\.current \|\| pendiente\) return;\s*recalculando\.current = false;\s*setCalculando\(false\);\s*alCerrar\(\);/.test(ug) || /router\.refresh\(\)\);\s*alCerrar\(\)/.test(ug)) F("13 · la hoja se cierra antes de que termine el recálculo");
+  if (!/useEffect\(\(\) => \(\) => \{ if \(recalculando\.current\) setCalculando\(false\); \}/.test(ug)) F("13 · cerrar la hoja a medio recálculo deja «Calculando…» prendido");
+  const hCalc = dibujar(pag(), { hoja: "pie", calculando: true }), hQuieto = dibujar(pag(), { hoja: "pie" });
+  if (!hCalc.includes(`data-mi-perfil="calculando-hoja">${P.calculando}<`) || !hCalc.includes(`data-mi-perfil="dato-pie-valor">${P.calculando}<`) || hQuieto.includes(P.calculando)) F("13 · mientras recalcula, la fila y la hoja no dicen «Calculando tu tope…» (o lo dicen sin recalcular)");
+  if (!dibujar(pag(), { hoja: "deudas", calculando: true }).includes(`data-mi-perfil="dato-deudas-valor">${P.calculando}<`)) F("13 · en «Para afinar» la fila no dice «Calculando tu tope…»");
+  // d · Con la página abajo del todo, el círculo no tapa nada: el final de la página deja al menos el alto del círculo y su margen.
+  const pb = /\.mp-cuerpo\s*\{[^}]*padding:\s*[^;]*calc\((\d+)px/.exec(css);
+  const fr = /\.mp-franco\s*\{[^}]*bottom:\s*calc\((\d+)px[^}]*height:\s*(\d+)px/.exec(css);
+  if (!pb || !fr || Number(pb[1]) < Number(fr[1]) + Number(fr[2]) + 16) F(`12.d · el final de la página (${pb?.[1]} px) no deja libre el círculo (${fr ? Number(fr[1]) + Number(fr[2]) : "?"} px + 16)`);
 }
 
 export async function runMiPerfilTier(): Promise<{ hard: number }> {

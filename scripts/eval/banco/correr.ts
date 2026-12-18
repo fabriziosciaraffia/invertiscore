@@ -449,7 +449,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
     if (e.k === "con_tope" && r.tope) lineas.push(P.alcanza, `UF ${r.tope.topeUF.toLocaleString("es-CL")}`, r.dentro != null ? P.dentro(r.dentro) : "", P.verAlcanzan);
     else if (e.k === "medias") lineas.push(P.medias.t(e.faltan.length), P.medias.c(e.faltan.length), P.medias.boton);
     else if (e.k === "no_alcanza") lineas.push(P.noAlcanza.t(e.cerca), P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(r)),
-      ...e.caminos.map((c) => (c.k === "pie" ? `${P.noAlcanza.pie.t(c.masUF)} · ${P.noAlcanza.pie.c(c.topeUF)}` : c.k === "deudas" ? `${P.noAlcanza.deudas.t} · ${P.noAlcanza.deudas.c(c.topeUF)}` : `${P.noAlcanza.renta.t(c.masCLP)} · ${P.noAlcanza.renta.c(c.topeUF)}`)));
+      ...e.caminos.map((c) => (c.k === "pie" ? `${P.noAlcanza.pie.t(c.masUF)} · ${P.noAlcanza.pie.c(c.topeUF)}` : c.k === "deudas" ? `${P.noAlcanza.deudas.t} · ${P.noAlcanza.deudas.c(c.topeUF)}` : `${P.noAlcanza.renta.t} · ${P.noAlcanza.renta.c(c.masCLP, c.topeUF)}`)));
     lineas.push(`${P.perfil.k} · ${r.faltan.length ? P.perfil.nDe(6 - r.faltan.length) : P.perfil.completo}`,
       `${P.perfil.aporte.k}: ${r.faltan.includes("aporte") || r.datos.aporte == null ? P.perfil.falta : P.perfil.aporte.v(r.datos.aporte)}`);
     if (!r.aprobada) lineas.push(P.paraAfinar.k);

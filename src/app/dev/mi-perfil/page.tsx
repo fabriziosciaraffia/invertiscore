@@ -62,7 +62,7 @@ function caso(c: string): MiPerfil {
 }
 
 // `?abierta=` abre una fila (experiencia, donde, renta, pie, aporte, preaprobado, deudas, renta2, edad) y `?hoja=` una hoja, para las capturas.
-export default function DevMiPerfil({ searchParams }: { searchParams: { caso?: string; abierta?: string; hoja?: string } }) {
+export default function DevMiPerfil({ searchParams }: { searchParams: { caso?: string; abierta?: string; hoja?: string; calculando?: string } }) {
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
-  return <VistaMiPerfil m={caso(searchParams.caso ?? "completo")} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined }} />;
+  return <VistaMiPerfil m={caso(searchParams.caso ?? "completo")} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined, calculando: searchParams.calculando === "1" }} />;
 }
