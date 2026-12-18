@@ -504,7 +504,8 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
   } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11"].includes(id)) {
     afinarBanco(id, ctx, m, lineas, falta, sobra);
   } else if (id === "MP-06") {
-    for (const [x, okEsperado] of [[0, true], [300_000, true], [110_000, true], [300_001, false], [-1, false], [1.5, false]] as const) {
+    // Paso 6 (decisión 2 de la FASE 0, 18-dic-2026): sin máximo de producto, un tope técnico de $5.000.000 contra errores de tipeo.
+    for (const [x, okEsperado] of [[0, true], [300_001, true], [110_000, true], [5_000_000, true], [5_000_001, false], [-1, false], [1.5, false]] as const) {
       const ok = pedidoMiPerfil({ aporte: x }) != null;
       lineas.push(`${x}: ${ok ? "se guarda" : "no se guarda"}`);
       if (ok !== okEsperado) (ok ? sobra : falta)(`el aporte ${x} ${ok ? "se guarda" : "no se guarda"}`);
