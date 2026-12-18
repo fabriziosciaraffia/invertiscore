@@ -104,10 +104,11 @@ export type EstadoPagina =
   | { k: "no_alcanza"; topeUF: number | null; desde: DesdeConviene | null; cerca: boolean; caminos: Camino[] }
   | { k: "con_tope" };
 
-/** A medias solo sin tope (con tope, la tarjeta del tope y la lista dice «Falta»); «Hoy todavía no te alcanza» sin pie, con el tope en
- *  cero (sin cifra: nunca «UF 0») o sin deptos que convienen dentro; lo demás, con tope. */
-export function estadoDePagina(o: { faltan: DatoPerfil[]; topeUF: number | null; dentro: number | null; desde: DesdeConviene | null; caminos: Camino[] }): EstadoPagina {
-  if (o.topeUF == null && o.faltan.length > 0) return { k: "medias", faltan: o.faltan };
+/** A medias solo cuando falta un dato del tope (`faltaParaTope`: el pie, o lo que recibe sin una aprobada); con tope, la tarjeta del tope
+ *  y la lista dice «Falta». «Hoy todavía no te alcanza» con el pie en cero, con el tope en cero (sin cifra: nunca «UF 0») o sin deptos
+ *  que convienen dentro; lo demás, con tope. */
+export function estadoDePagina(o: { faltan: DatoPerfil[]; faltaParaTope: boolean; topeUF: number | null; dentro: number | null; desde: DesdeConviene | null; caminos: Camino[] }): EstadoPagina {
+  if (o.faltaParaTope) return { k: "medias", faltan: o.faltan };
   if (o.topeUF != null && o.topeUF > 0 && (o.dentro ?? 0) > 0) return { k: "con_tope" };
   const topeUF = o.topeUF != null && o.topeUF > 0 ? o.topeUF : null;
   const cerca = topeUF != null && o.desde != null && o.desde.precioUF - topeUF < CERCA_PCT * topeUF;

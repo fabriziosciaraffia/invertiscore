@@ -8,15 +8,22 @@
 //  c · «Tu tope no cambia» siempre con su razón: el plazo más largo, el pie que limita o las cuotas que caben; sin razón, ninguna.
 //  d · «Qué te falta»: solo los caminos que de verdad llevan al precio más bajo que conviene, verificados con la MISMA cuenta del tope;
 //      el monto es el mínimo (redondeado a 10 UF o a $10.000) que llega.
-//  e · El estado: a medias solo sin tope; «Hoy todavía no te alcanza» con el tope en cero (sin «UF 0»), sin pie o sin deptos dentro;
+//  e · El estado: a medias solo cuando falta un dato del tope (el pie, o lo que recibe sin aprobada); «Hoy todavía no te alcanza» con el tope en cero (sin «UF 0»), sin pie o sin deptos dentro;
 //      «y estás cerca» bajo el 30 % del tope.
 //  f · El precio más bajo que conviene: en sus comunas; si ahí no hay ninguno, en todo el mapa, diciéndolo.
+// MI-PERFIL §11 · LO QUE SE GUARDA DESDE LAS HOJAS NUEVAS (parte B): experiencia, dónde, lo que recibe con su tipo de renta, el pie y la
+//  preaprobación, una cosa a la vez y por el MISMO guardado de la conversación; los rangos del chat; el aporte sin máximo de producto, con
+//  un tope técnico de $5.000.000 (decisión 2); cada guardado marca lo dicho (también el del chat), y «Donde convenga» borra las comunas.
 // Verificado en rojo antes de existir el módulo y por mutación (el reporte de la parte A dice cuáles).
 // ─────────────────────────────────────────────────────────────────────────────
 import {
   CERCA_PCT, DATOS_PERFIL, caminosParaLlegar, conDicho, estadoDePagina, faltanDelPerfil, pasosDelCamino, razonNoCambia,
 } from "../../../src/lib/asesoria/mi-perfil-estado";
-import { desdeQueConviene } from "../../../src/lib/asesoria/mi-perfil-cuentas";
+import { APORTE_MAX_CLP, desdeQueConviene, pedidoMiPerfil } from "../../../src/lib/asesoria/mi-perfil-cuentas";
+import { RANGOS_PERFIL } from "../../../src/lib/asesoria/mi-perfil-pagina";
+import { RANGOS_MONTO } from "../../../src/lib/asesoria/recorrido";
+import { filaDeConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
+import { readFileSync } from "node:fs";
 import { calcularTope, type PerfilTope } from "../../../src/lib/franco-conversa/base/tope";
 import type { Candidato } from "../../../src/lib/asesoria/aporte";
 
@@ -82,8 +89,9 @@ export function runMiPerfilEstado(F: (m: string) => void): void {
 
   // ── e · EL ESTADO ──
   const desde = { precioUF: 2000, alcance: "comunas" as const, sinEnComunas: false };
-  const ep = (o: Partial<Parameters<typeof estadoDePagina>[0]>) => estadoDePagina({ faltan: [], topeUF: 3010, dentro: 12, desde, caminos: [], ...o });
-  if (ep({ faltan: ["renta"], topeUF: null }).k !== "medias") F("10e · sin tope y con datos que faltan, no está a medias");
+  const ep = (o: Partial<Parameters<typeof estadoDePagina>[0]>) => estadoDePagina({ faltan: [], faltaParaTope: false, topeUF: 3010, dentro: 12, desde, caminos: [], ...o });
+  if (ep({ faltan: ["renta"], faltaParaTope: true, topeUF: null }).k !== "medias") F("10e · sin un dato del tope, no está a medias");
+  if (ep({ faltan: ["experiencia"], topeUF: null, dentro: null }).k !== "no_alcanza") F("10e · con el pie en cero dicho y otro dato pendiente, sale «a medias» (el tope no falta: no alcanza)");
   if (ep({ faltan: ["aporte"] }).k !== "con_tope") F("10e · con tope y un dato que falta, se esconde el tope (a medias es solo sin tope)");
   if (ep({}).k !== "con_tope") F("10e · con tope y deptos dentro, no es el estado con tope");
   const lejos = ep({ topeUF: 1500, dentro: 0 }), juntos = ep({ topeUF: 1700, dentro: 0 }), cero = ep({ topeUF: 0, dentro: 0 }), sinPie = ep({ topeUF: null, dentro: null });
@@ -100,4 +108,34 @@ export function runMiPerfilEstado(F: (m: string) => void): void {
   if (d2?.precioUF !== 1800 || d2.alcance !== "mapa" || !d2.sinEnComunas) F("10f · sin ninguno en sus comunas, no va a todo el mapa diciéndolo");
   if (d3?.precioUF !== 1800 || d3.alcance !== "mapa" || d3.sinEnComunas) F("10f · sin comunas, no es todo el mapa (o dice que en sus comunas no hay)");
   if (desdeQueConviene([], 30, []) !== null) F("10f · sin deptos inventa un precio");
+
+  // ── 11 · LO QUE SE GUARDA (parte B) ──
+  const ok = (x: unknown) => pedidoMiPerfil(x) != null;
+  if (APORTE_MAX_CLP !== 5_000_000 || !ok({ aporte: 5_000_000 }) || ok({ aporte: 5_000_001 }) || !ok({ aporte: 450_000 })) F("11 · el aporte no tiene el tope técnico de $5.000.000 (o sigue el de $300.000)");
+  if (!ok({ experiencia: "primera" }) || !ok({ experiencia: "varios" }) || ok({ experiencia: "nunca" })) F("11 · la experiencia no se valida");
+  if (!ok({ donde: "convenga" }) || !ok({ donde: "comuna", comunas: ["Ñuñoa", "Santiago"] }) || ok({ donde: "comuna", comunas: [] }) || ok({ donde: "comuna", comunas: ["Narnia"] }) || ok({ donde: "convenga", comunas: ["Ñuñoa"] }) || ok({ donde: "metro" })) F("11 · dónde buscas no se valida contra las comunas del mapa");
+  const dup = pedidoMiPerfil({ donde: "comuna", comunas: ["Ñuñoa", "Ñuñoa"] }) as { comunas?: string[] } | null;
+  if (dup?.comunas?.length !== 1) F("11 · una comuna repetida se guarda dos veces");
+  if (!ok({ renta: 2_500_000, tipoRenta: "boletas" }) || ok({ renta: 2_500_000 }) || ok({ renta: 150_000, tipoRenta: "contrato" }) || ok({ renta: 2_500_000.5, tipoRenta: "contrato" })) F("11 · lo que recibes no va con su tipo de renta, o el rango no es el del chat");
+  if (!ok({ pie: 0 }) || !ok({ pie: 850 }) || ok({ pie: -1 }) || ok({ pie: 100_001 }) || ok({ pie: 1.5 })) F("11 · el pie no se valida en UF enteras, de 0 a 100.000");
+  if (!ok({ preaprobado: "tengo" }) || !ok({ preaprobado: "no" }) || ok({ preaprobado: "si" })) F("11 · la preaprobación no se valida");
+  if (ok({ pie: 850, experiencia: "primera" }) || ok({ renta: 2_500_000, tipoRenta: "contrato", pie: 850 })) F("11 · pasan dos cosas en un pedido");
+  if (RANGOS_PERFIL.renta.min !== RANGOS_MONTO.renta.min || RANGOS_PERFIL.renta.max !== RANGOS_MONTO.renta.max || RANGOS_PERFIL.pie.max !== RANGOS_MONTO.pieUF.max || RANGOS_PERFIL.aporte.max !== APORTE_MAX_CLP) F("11 · los rangos de la página no son los del chat");
+  const previo = { user_id: "u", objetivo: "ambas", comunas: ["Ñuñoa"], donde: "comuna", pie_uf: 700, renta_liquida_clp: 2_000_000, tope_supuestos: { dicho: { aporte: true }, pendientes: ["objetivo"] } };
+  const fila = (p: Parameters<typeof filaDeConversacion>[1]) => filaDeConversacion("u", p, previo, M, { esPrueba: true }).fila;
+  const marca = (f: Record<string, unknown>) => Object.keys(((f.tope_supuestos as { dicho?: object }).dicho ?? {})).sort().join();
+  if (marca(fila({ comunas: [], donde: null, experiencia: "primera" })) !== "aporte,experiencia") F("11 · guardar la experiencia no la marca como dicha (o borra lo marcado)");
+  if (marca(fila({ comunas: [], donde: null, preaprobado: "no" })) !== "aporte,preaprobado") F("11 · un «Todavía no» guardado no queda marcado (seguiría diciendo «Falta»)");
+  if (marca(fila({ comunas: [], donde: null, rentaCLP: 2_200_000, tipoRenta: "contrato" })) !== "aporte,renta" || marca(fila({ comunas: [], donde: null, pieUF: 0 })) !== "aporte,pie") F("11 · lo que recibes o el pie no quedan marcados");
+  const convenga = fila({ comunas: [], donde: "convenga" });
+  if (marca(convenga) !== "aporte,donde" || (convenga.comunas as string[]).length !== 0 || convenga.donde !== "convenga") F("11 · «Donde convenga» no queda marcado o deja las comunas de antes");
+  if (JSON.stringify(fila({ comunas: [], donde: null, edad: 40 }).comunas) !== '["Ñuñoa"]') F("11 · un guardado que no habla de dónde borra las comunas");
+  const ruta = readFileSync("src/app/api/asesoria/mi-perfil/route.ts", "utf8").replace(/\r\n/g, "\n");
+  for (const [k, re] of [
+    ["experiencia", /"experiencia" in pedido\)[^}]*guardarPerfilConversacion\(admin, user\.id, \{ comunas: \[\], donde: null, experiencia: pedido\.experiencia \}/],
+    ["donde", /"donde" in pedido\)[^}]*guardarPerfilConversacion\(admin, user\.id, \{ comunas: pedido\.donde === "comuna" \? pedido\.comunas : \[\], donde: pedido\.donde \}/],
+    ["renta", /"renta" in pedido\)[^}]*guardarPerfilConversacion\(admin, user\.id, \{ comunas: \[\], donde: null, rentaCLP: pedido\.renta, tipoRenta: pedido\.tipoRenta \}/],
+    ["pie", /"pie" in pedido\)[^}]*guardarPerfilConversacion\(admin, user\.id, \{ comunas: \[\], donde: null, pieUF: pedido\.pie \}/],
+    ["preaprobado", /"preaprobado" in pedido\)[^}]*guardarPerfilConversacion\(admin, user\.id, \{ comunas: \[\], donde: null, preaprobado: pedido\.preaprobado \}/],
+  ] as const) if (!re.test(ruta)) F(`11 · la ruta no guarda «${k}» por el guardado de la conversación`);
 }

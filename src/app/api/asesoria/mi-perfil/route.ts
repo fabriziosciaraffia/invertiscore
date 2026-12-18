@@ -28,6 +28,8 @@ export async function GET(request: Request) {
 //     (guardarPerfilConversacion), que recalcula el tope con la regla de siempre: el mapa y Franco leen lo mismo.
 //   · Afinar (paso 5, 15-dic-2026): { deudas }, { renta2, tipoRenta2 }, { compraSolo } o { edad }, por el mismo guardado y con su hora
 //     en `tope_supuestos.afinado`, para que Franco lo vuelva a sembrar en su próximo turno (perfil-guardado.ts › resembrarAfinado).
+//   · Tu perfil (paso 6, parte B, 18-dic-2026): { experiencia }, { donde } (con sus comunas, o «convenga»), { renta, tipoRenta }, { pie }
+//     y { preaprobado }, por el mismo guardado, que además marca lo dicho (tope_supuestos.dicho). El aporte, hasta el tope técnico.
 // Con cuenta, la asesoría habilitada y una fila de perfil; si no, 404. Nunca crea una fila.
 export async function POST(request: Request) {
   const supabase = createClient();
@@ -46,6 +48,16 @@ export async function POST(request: Request) {
         .update({ aporte_mensual_clp: pedido.aporte, tope_supuestos: pendientesSinAporte(f.tope_supuestos), updated_at: new Date().toISOString() })
         .eq("user_id", user.id);
       if (error) throw new Error(`inv_perfiles (aporte): ${error.message}`);
+    } else if ("experiencia" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, experiencia: pedido.experiencia }, { esPrueba: acceso.prueba });
+    } else if ("donde" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: pedido.donde === "comuna" ? pedido.comunas : [], donde: pedido.donde }, { esPrueba: acceso.prueba });
+    } else if ("renta" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, rentaCLP: pedido.renta, tipoRenta: pedido.tipoRenta }, { esPrueba: acceso.prueba });
+    } else if ("pie" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, pieUF: pedido.pie }, { esPrueba: acceso.prueba });
+    } else if ("preaprobado" in pedido) {
+      await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, preaprobado: pedido.preaprobado }, { esPrueba: acceso.prueba });
     } else if ("tipoRenta" in pedido) {
       await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, tipoRenta: pedido.tipoRenta }, { esPrueba: acceso.prueba });
     } else if ("deudas" in pedido) {

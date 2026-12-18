@@ -10,6 +10,9 @@ import { miles, pesos, uf } from "./copy";
 /** Los rangos de Afinar (paso 5): los mismos del campo de monto de la conversación (recorrido.ts › RANGOS_MONTO; la segunda renta usa el
  *  de la renta). Acá y no en las cuentas, porque la vista los usa y va al navegador. Lo fija el tier MI-PERFIL. */
 export const RANGOS_AFINAR = { deudas: { min: 0, max: 20_000_000 }, renta2: { min: 200_000, max: 100_000_000 }, edad: { min: 18, max: 85 } } as const;
+/** Los rangos de las hojas de «Tu perfil» (paso 6, parte B, 18-dic-2026): lo que recibe y el pie (en UF), los del chat (RANGOS_MONTO); el
+ *  aporte al mes sin máximo de producto, con un tope técnico contra errores de tipeo (decisión 2 de la FASE 0: «Revisa el monto»). */
+export const RANGOS_PERFIL = { renta: { min: 200_000, max: 100_000_000 }, pie: { min: 0, max: 100_000 }, aporte: { min: 0, max: 5_000_000 } } as const;
 
 /** Lo que pone o le deja al mes, a miles como en el mapa. */
 export const aMilesFlujo = (n: number): number => Math.round(n / 1000) * 1000 || 0;
@@ -116,11 +119,12 @@ export const PERFIL_PAGINA = {
   // ── La hoja del aporte (decisión 2) ──
   aporte: {
     t: "¿Cuánto pondrías al mes?",
-    c: "Si el arriendo no cubre todo, lo que pondrías de tu bolsillo. De $0 a $300.000.",
+    c: "Si el arriendo no cubre todo, lo que pondrías de tu bolsillo.",
     ejemplo: "Ejemplo: 100.000",
     campo: "Lo que pondrías al mes",
     guardar: "Guardar",
-    mucho: "Hasta $300.000 al mes.",
+    // El tope técnico (paso 6, decisión 2): ningún texto dice un rango.
+    mucho: "Revisa el monto.",
     error: "No se pudo guardar. Prueba de nuevo.",
   },
   // ── La hoja de los datos (decisión 3) ──

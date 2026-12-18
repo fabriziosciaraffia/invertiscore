@@ -284,10 +284,12 @@ export function runMiPerfil(F: (m: string) => void): void {
   if (!/if \(!user\) redirect\("\/explorar"\);/.test(pag) || !/if \(!m\) redirect\("\/explorar"\);/.test(pag)) F("2 · la página no vuelve al mapa sin cuenta o sin perfil");
 
   // ── 3 · LO QUE SE GUARDA ──
-  if (APORTE_MAX_CLP !== 300_000 || !/const APORTE_MAX = 300_000;/.test(vista)) F("3 · el aporte no va de $0 a $300.000");
+  // ⚠ ACTA 18-dic-2026 (paso 6, decisión 2 de la FASE 0 de Mi perfil): el aporte ya no va de $0 a $300.000; sin máximo de producto, solo
+  // un tope técnico de $5.000.000 contra errores de tipeo, el mismo en la vista y en el servidor, con «Revisa el monto» y sin rango en el texto.
+  if (APORTE_MAX_CLP !== 5_000_000 || !/const APORTE_MAX = RANGOS_PERFIL\.aporte\.max;/.test(vista) || P.aporte.mucho !== "Revisa el monto." || /300\.000/.test(JSON.stringify(P.aporte))) F("3 · el aporte no tiene el tope técnico de $5.000.000 (o un texto dice un rango)");
   const ok = (x: unknown) => pedidoMiPerfil(x) != null;
-  if (!ok({ aporte: 0 }) || !ok({ aporte: 300_000 }) || !ok({ aporte: 110_000 })) F("3 · un aporte válido se rechaza");
-  if (ok({ aporte: 300_001 }) || ok({ aporte: -1 }) || ok({ aporte: 1.5 }) || ok({ aporte: "100000" }) || ok({})) F("3 · un aporte fuera de $0 a $300.000 (o no entero) pasa");
+  if (!ok({ aporte: 0 }) || !ok({ aporte: 300_001 }) || !ok({ aporte: 110_000 })) F("3 · un aporte válido se rechaza");
+  if (ok({ aporte: 5_000_001 }) || ok({ aporte: -1 }) || ok({ aporte: 1.5 }) || ok({ aporte: "100000" }) || ok({})) F("3 · un aporte sobre el tope técnico (o no entero) pasa");
   if (!ok({ tipoRenta: "boletas" }) || ok({ tipoRenta: "sueldo" }) || ok({ aporte: 0, tipoRenta: "contrato" })) F("3 · el tipo de renta no se valida (o pasan dos cosas en un pedido)");
   if (JSON.stringify(pendientesSinAporte({ pendientes: ["objetivo", "aporte"], chips: 1 })) !== JSON.stringify({ pendientes: ["objetivo"], chips: 1 })) F("3 · el aporte guardado sigue pendiente");
   if (!/\.update\(\{ aporte_mensual_clp: pedido\.aporte, tope_supuestos: pendientesSinAporte\(f\.tope_supuestos\)/.test(ruta) || !/guardarPerfilConversacion\(admin, user\.id, \{ comunas: \[\], donde: null, tipoRenta: pedido\.tipoRenta \}/.test(ruta)) F("3 · la ruta no guarda el aporte o el tipo de renta como debe");

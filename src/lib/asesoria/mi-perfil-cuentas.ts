@@ -19,12 +19,13 @@ import { capRate, elegirTres, type PerfilTres } from "./tres";
 import type { Candidato, PlazoMascara } from "./aporte";
 import { FILTROS_GLOBALES, urlDePortal } from "@/lib/explorar/portal";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
-import { RANGOS_AFINAR } from "./mi-perfil-pagina";
+import { RANGOS_AFINAR, RANGOS_PERFIL } from "./mi-perfil-pagina";
 
 export interface Mercado { tasaPct: number; uf: number }
 
-/** El aporte al mes que se puede guardar desde la página: de $0 a $300.000, como el campo del chat (decisión 2). */
-export const APORTE_MAX_CLP = 300_000;
+/** El aporte al mes que se puede guardar: sin máximo de producto, solo el tope técnico contra errores de tipeo (paso 6, decisión 2 de la
+ *  FASE 0, 18-dic-2026; antes, de $0 a $300.000). El mismo en la vista, el servidor y el chat. */
+export const APORTE_MAX_CLP = RANGOS_PERFIL.aporte.max;
 export const aporteValido = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= APORTE_MAX_CLP;
 /** Más pie para «Lo que mejora tu resultado» (la lámina 16b: «UF 100 más de pie»). */
 export const MAS_PIE_UF = 100;
@@ -176,10 +177,15 @@ export function mejoras(p: { universo: readonly Candidato[]; topeUF: number; pla
 export const topeDeConversacion = (p: PerfilTope, m: Mercado): number | null => calcularTope(p, m)?.uf ?? null;
 
 // ── LO QUE LA PÁGINA GUARDA (decisiones 2 y 3; paso 5, Afinar) ────────────────
+// Las hojas de «Tu perfil» (paso 6, parte B, 18-dic-2026): la experiencia, dónde busca (sus comunas del mapa o donde convenga), lo que
+// recibe con su tipo de renta (el tipo va en la misma hoja: decisión 6), el pie en UF y la preaprobación.
 export type PedidoMiPerfil =
   | { aporte: number } | { tipoRenta: TipoRenta }
-  | { deudas: number } | { renta2: number; tipoRenta2: TipoRenta } | { compraSolo: true } | { edad: number };
+  | { deudas: number } | { renta2: number; tipoRenta2: TipoRenta } | { compraSolo: true } | { edad: number }
+  | { experiencia: Experiencia } | { donde: "convenga" } | { donde: "comuna"; comunas: string[] }
+  | { renta: number; tipoRenta: TipoRenta } | { pie: number } | { preaprobado: "tengo" | "tramite" | "no" };
 const TIPOS_RENTA: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
+const EXPERIENCIAS: readonly Experiencia[] = ["primera", "uno", "varios"];
 const entero = (x: unknown, r: { min: number; max: number }): x is number => typeof x === "number" && Number.isInteger(x) && x >= r.min && x <= r.max;
 /** El pedido de la página, validado. Una cosa a la vez (con la segunda renta, su monto y su tipo juntos); lo demás, null. */
 export function pedidoMiPerfil(x: unknown): PedidoMiPerfil | null {
@@ -191,6 +197,16 @@ export function pedidoMiPerfil(x: unknown): PedidoMiPerfil | null {
   if (k === "deudas") return entero(o.deudas, RANGOS_AFINAR.deudas) ? { deudas: o.deudas } : null;
   if (k === "edad") return entero(o.edad, RANGOS_AFINAR.edad) ? { edad: o.edad } : null;
   if (k === "compraSolo") return o.compraSolo === true ? { compraSolo: true } : null;
+  if (k === "experiencia") return EXPERIENCIAS.includes(o.experiencia as Experiencia) ? { experiencia: o.experiencia as Experiencia } : null;
+  if (k === "donde") return o.donde === "convenga" ? { donde: "convenga" } : null;
+  if (k === "comunas,donde") {
+    if (o.donde !== "comuna" || !Array.isArray(o.comunas)) return null;
+    const comunas = Array.from(new Set(o.comunas));
+    return comunas.length > 0 && comunas.every((c) => typeof c === "string" && (COMUNAS_DISPONIBLES as readonly string[]).includes(c)) ? { donde: "comuna", comunas: comunas as string[] } : null;
+  }
+  if (k === "renta,tipoRenta") return entero(o.renta, RANGOS_PERFIL.renta) && TIPOS_RENTA.includes(o.tipoRenta as TipoRenta) ? { renta: o.renta, tipoRenta: o.tipoRenta as TipoRenta } : null;
+  if (k === "pie") return entero(o.pie, RANGOS_PERFIL.pie) ? { pie: o.pie } : null;
+  if (k === "preaprobado") return o.preaprobado === "tengo" || o.preaprobado === "tramite" || o.preaprobado === "no" ? { preaprobado: o.preaprobado } : null;
   if (k === "renta2,tipoRenta2") return entero(o.renta2, RANGOS_AFINAR.renta2) && TIPOS_RENTA.includes(o.tipoRenta2 as TipoRenta) ? { renta2: o.renta2, tipoRenta2: o.tipoRenta2 as TipoRenta } : null;
   return null;
 }

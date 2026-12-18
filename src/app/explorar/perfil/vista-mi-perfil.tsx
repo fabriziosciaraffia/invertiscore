@@ -19,14 +19,15 @@ import { MarcaF } from "@/components/chrome/MarcaF";
 import { miles, pesos, uf } from "@/lib/asesoria/copy";
 import { URL_ABRIR_CHAT, URL_CMF_DEUDAS, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
 import type { Afinar, PedidoMiPerfil } from "@/lib/asesoria/mi-perfil-cuentas";
-import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, pesosMiles, tipologiaDepto } from "@/lib/asesoria/mi-perfil-pagina";
+import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, RANGOS_PERFIL, pesosMiles, tipologiaDepto } from "@/lib/asesoria/mi-perfil-pagina";
 import { tituloFila } from "@/lib/mis-deptos/mis-deptos";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import type { MiPerfil } from "@/lib/asesoria/mi-perfil-servidor";
 import type { TipoRenta } from "@/lib/tope/regla";
 
-const APORTE_MAX = 300_000;
+/** El tope técnico del aporte (paso 6, decisión 2 de la FASE 0): no es un máximo de producto, solo ataja un error de tipeo. */
+const APORTE_MAX = RANGOS_PERFIL.aporte.max;
 
 /** Guarda una cosa del perfil y vuelve a pedir la página (el tope y los 3 se recalculan en el servidor). */
 async function guardar(cuerpo: PedidoMiPerfil): Promise<boolean> {
@@ -100,7 +101,7 @@ function HojaAporte({ actual, alCerrar }: { actual: number | null; alCerrar: () 
         <label className="mp-oculto" htmlFor="mp-campo-aporte">{P.aporte.campo}</label>
         <div className="as-campo-monto" data-modo="num">
           <span className="as-prefijo">$</span>
-          <input ref={campo} id="mp-campo-aporte" value={valor} maxLength={9} inputMode="numeric" enterKeyHint="send" autoComplete="off" placeholder={P.aporte.ejemplo}
+          <input ref={campo} id="mp-campo-aporte" value={valor} maxLength={11} inputMode="numeric" enterKeyHint="send" autoComplete="off" placeholder={P.aporte.ejemplo}
             onChange={(ev) => { const f = formatearMiles(ev.target.value, ev.target.selectionStart ?? ev.target.value.length); caret.current = f.caret; setValor(f.valor); }}
             aria-invalid={mucho || undefined} data-mi-perfil="campo-aporte" />
         </div>

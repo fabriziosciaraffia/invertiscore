@@ -11,6 +11,7 @@
 // Puro: el servidor (perfil-servidor.ts) lee lo de antes, la UF, la tasa y los documentos. Lo fija el tier FRANCO-BASE §27.
 // ─────────────────────────────────────────────────────────────────────────────
 import { CAMINOS, CAMINO_DE_HOY, FINANCIAMIENTOS, VERSION_REGLA, piePctDe, topesDeCompra, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
+import { conDicho, type DatoPerfil } from "@/lib/asesoria/mi-perfil-estado";
 import { supuestosDelChat, type PerfilParaTope } from "@/lib/invierte-v2/puente-perfil";
 import { calcularTope, plazoMascara, type PerfilTope, type Tope } from "./tope";
 import { SUPUESTOS } from "./supuestos";
@@ -215,7 +216,8 @@ export function filaDeConversacion(userId: string, p: PerfilConversacion, previo
   // La preaprobación: los documentos mandan (aprobada → «tengo»; en revisión → al menos «en trámite»); si no, lo dicho; si no, lo de antes.
   const pre: PreaprobadoConversacion = o.preaprobadoDocs ?? preaprobado ?? (PREAPROBADOS.includes(previo?.preaprobado as PreaprobadoConversacion) ? (previo!.preaprobado as PreaprobadoConversacion) : "no");
   const aprobada = o.aprobadaTopeUF != null && o.aprobadaTopeUF > 0;
-  const comunasFinal = comunas.length ? comunas : Array.isArray(previo?.comunas) ? (previo!.comunas as string[]) : [];
+  // «Donde convenga» (la hoja de Mi perfil o «Me da igual» en el chat) deja de buscar en las comunas de antes (paso 6, parte B).
+  const comunasFinal = comunas.length ? comunas : donde === "convenga" ? [] : Array.isArray(previo?.comunas) ? (previo!.comunas as string[]) : [];
   const fila: Record<string, unknown> = {
     user_id: userId,
     // `objetivo` es NOT NULL sin valor por defecto, y el upsert es un INSERT … ON CONFLICT: Postgres revisa el NOT NULL sobre la fila
@@ -253,6 +255,15 @@ export function filaDeConversacion(userId: string, p: PerfilConversacion, previo
   if (compra === "solo") { delete ts.renta2CLP; delete ts.tipoRenta2; }
   if (compra) ts.compra = compra;
   if (o.afinado?.length) ts.afinado = { ...afinadoDeFila(previo), ...Object.fromEntries(o.afinado.map((k) => [k, hora])) };
+  // LO DICHO (paso 6, Mi perfil «N de 6», decisión 1 de la FASE 0): lo que este guardado trae respondido queda marcado, para que un valor
+  // por defecto de la columna (dónde, la preaprobación) no pase por respondido. Lo marca el chat y la página, por este mismo guardado.
+  const dichos: DatoPerfil[] = [];
+  if (experiencia) dichos.push("experiencia");
+  if (donde != null || comunas.length > 0) dichos.push("donde");
+  if (dePerfil.rentaCLP != null) dichos.push("renta");
+  if (dePerfil.pieUF != null) dichos.push("pie");
+  if (preaprobado) dichos.push("preaprobado");
+  if (dichos.length) ts.dicho = conDicho(ts, dichos).dicho;
   return { fila, tope };
 }
 
