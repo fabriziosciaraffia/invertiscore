@@ -260,7 +260,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): la burbuja y la pastilla «as-cuenta» salieron con la lámina; las raíces visibles de hoy son
       // la entrada (as-entrada-velo), la hoja, el botón de Franco, las barras plegadas (as-barra), los 3 mejores (as-tres-abajo), la pastilla
       // de la vista (as-arriba) y la hoja de la cuenta (as-cuenta-velo, hoja-cuenta.tsx). Todas con ph-no-capture, y ninguna raíz sin él.
-      for (const clase of ["as-entrada-velo", "as-hoja", "as-fab", "as-barra", "as-tres-abajo", "as-arriba"]) if (!new RegExp(`className="as-raiz ${clase} ph-no-capture"`).test(comp)) F(`7 · ${clase} sin ph-no-capture`);
+// ⚠ ACTA (18-dic-2026, paso 6 parte D): el círculo y su frase salieron a CirculoFranco (src/components/chrome) sin cambiar el marcado
+      // (MI-PERFIL §15.1 compara el de ahora con el de antes): el mapa los dibuja con <BotonCirculo clase=…>/<BurbujaCirculo clase=…>.
+      for (const clase of ["as-entrada-velo", "as-hoja", "as-fab", "as-barra", "as-tres-abajo", "as-arriba"]) if (!new RegExp(`(?:className|<BotonCirculo clase)="as-raiz ${clase} ph-no-capture"`).test(comp)) F(`7 · ${clase} sin ph-no-capture`);
       for (const m of comp.match(/className="as-raiz [^"]*"/g) ?? []) if (!/ ph-no-capture"$/.test(m)) F(`7 · una raíz de la asesoría sin ph-no-capture: ${m}`);
       const hojaCuenta = codigo("src/app/explorar/asesoria/hoja-cuenta.tsx");
       if (!/className="as-raiz as-cuenta-velo ph-no-capture"/.test(hojaCuenta)) F("7 · as-cuenta-velo sin ph-no-capture");
@@ -379,9 +381,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): sin burbuja; lo fijo abajo es la hoja, el botón de Franco, las barras plegadas y los 3 mejores.
       // Cada aparición (as-barra está dos veces) pasa la altura del aviso.
       for (const clase of ["as-hoja", "as-fab", "as-barra", "as-tres-abajo"]) {
-        const trozos = comp.split(`className="as-raiz ${clase} ph-no-capture"`).slice(1);
+        const trozos = comp.split(new RegExp(`(?:className|<BotonCirculo clase)="as-raiz ${clase} ph-no-capture"`)).slice(1);
         if (!trozos.length) F(`12 · ${clase} no está`);
-        for (const t of trozos) if (!t.split(">")[0].includes('style={{ ["--as-abajo" as string]: `${abajo}px` }}')) F(`12 · ${clase} no sube sobre el aviso de cookies`);
+        for (const t of trozos) if (!/^ ?(?:[^>]* )?(?:style|estilo)=\{\{ \["--as-abajo" as string\]: `\$\{abajo\}px` \}\}/.test(t.split(">")[0])) F(`12 · ${clase} no sube sobre el aviso de cookies`);
       }
       if (!/const el = document\.querySelector<HTMLElement>\('\[data-cookies="aviso"\]'\);\s*setAbajo\(el \? Math\.round\(el\.getBoundingClientRect\(\)\.height\) : 0\);/.test(comp)) F("12 · la altura del aviso de cookies no se mide");
       // E18 (27-nov-2026): medir en cada mutación del body forzaba un layout por nodo del mapa; se mira una vez por frame y se mide solo
@@ -682,7 +684,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // «as-cuenta» no se montara junto al perfil de la hoja; las dos salieron con la lámina. La pastilla de la vista (06/07) solo existe con el
       // chat abierto en el cierre, y el contador del mapa se esconde mientras haya filtro de la asesoría (§24, reescrita).
       // ⚠ ACTA (30-nov-2026, asesoría e2): «Retomar» pasó a ser el botón de Franco; la regla F23 sigue igual.
-      if (!/const fab = !p\.tapado && \(\s*<button type="button" className="as-raiz as-fab ph-no-capture"/.test(comp) || !/tapado=\{!!tarjeta\}/.test(cli)) F("20 · el botón de Franco tapa los botones de la tarjeta del depto (F23)");
+// ⚠ ACTA (18-dic-2026, paso 6 parte D): el círculo y su frase salieron a CirculoFranco (src/components/chrome) sin cambiar el marcado
+      // (MI-PERFIL §15.1 compara el de ahora con el de antes): el mapa los dibuja con <BotonCirculo clase=…>/<BurbujaCirculo clase=…>.
+      if (!/const fab = !p\.tapado && \(\s*<BotonCirculo clase="as-raiz as-fab ph-no-capture"/.test(comp) || !/tapado=\{!!tarjeta\}/.test(cli)) F("20 · el botón de Franco tapa los botones de la tarjeta del depto (F23)");
       // E17: la pastilla en dos líneas como mucho.
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): RETIRADA — «20 · la pastilla del mapa puede pasar de dos líneas (E17)». Era el tope de líneas
       // de la pastilla «as-cuenta», que salió con la lámina. La pastilla nueva (as-pastilla, láminas 06/06b/07) no tiene tope de líneas ni
@@ -697,7 +701,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): la marca va en el botón de Franco (28, blanca sobre negro) y en el encabezado de la hoja (22).
       // ⚠ ACTA (09-dic-2026, pasada sobre a1815666, punto 3): mientras elige, junto a la marca va «Volver al de X» en vez de «Franco».
       // ⚠ ACTA (09-dic-2026, el recorrido de la página, tanda 0): el modo de elegir otro en el mapa salió (lo reemplazan los tres parecidos de la lámina 15b); junto a la marca vuelve a ir solo «Franco».
-      if (!/<button type="button" className="as-raiz as-fab ph-no-capture"[^>]*>\s*<MarcaF tamano=\{28\} color="#FFFFFF" \/>/.test(comp) || !/<span className="as-f" aria-hidden="true"><MarcaF tamano=\{22\} color="currentColor" \/><\/span>\s*<p className="as-quien-n" data-asesoria="encabezado">/.test(comp)
+// ⚠ ACTA (18-dic-2026, paso 6 parte D): el círculo y su frase salieron a CirculoFranco (src/components/chrome) sin cambiar el marcado
+      // (MI-PERFIL §15.1 compara el de ahora con el de antes): el mapa los dibuja con <BotonCirculo clase=…>/<BurbujaCirculo clase=…>.
+      if (!/<BotonCirculo clase="as-raiz as-fab ph-no-capture"[^>]* colorMarca="#FFFFFF" \/>/.test(comp) || !/const marca = <MarcaF tamano=\{28\} color=\{p\.colorMarca\} \/>;/.test(codigo("src/components/chrome/CirculoFranco.tsx")) || !/<span className="as-f" aria-hidden="true"><MarcaF tamano=\{22\} color="currentColor" \/><\/span>\s*<p className="as-quien-n" data-asesoria="encabezado">/.test(comp)
         || /src="\/icon\.png"/.test(comp) || />F<\/span>/.test(comp)) F("20 · la marca de Franco no es «f.» sin fondo");
       if (/icon\.png/.test(codigo("src/app/explorar/explorar-cliente.tsx")) || /icon\.png/.test(codigo("src/app/explorar/perfil/vista-mi-perfil.tsx"))) F("20 · la barra del mapa o Mi perfil de inversión siguen con el ícono de fondo negro");
       // ⚠ ACTA (02-dic-2026, Franco en celular v2): según la lámina, el degradado azul-ciruela va en la tarjeta del resultado (03) y la del cierre
@@ -983,7 +989,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «28 · la buena noticia no cuenta con el aporte 0». El aporte ya no es la buena noticia ni el slider: es la pregunta de plata al mes, un filtro con cuántos deptos quedan por monto (FRANCO-CELULAR §4.6 y §5).
       // i · la hoja: «2 de 5» en vez de las tres etiquetas; el botón de Franco en vez de «Retomar».
       // ⚠ ACTA (01-dic-2026, Franco en celular, lámina lamina-chat-celular-01dic): RETIRADA — «28 · la hoja sigue con las tres etiquetas en vez de «2 de 5»». Las etapas son cinco, con nombre (Objetivo · Tus números · Dónde · Tus deptos · Cuenta): FRANCO-CELULAR §4.1.
-      if (/data-asesoria="retomar"/.test(comp) || !/data-asesoria="fab"/.test(comp)) F("28 · sigue «Retomar» en vez del botón de Franco");
+// ⚠ ACTA (18-dic-2026, paso 6 parte D): el círculo y su frase salieron a CirculoFranco (src/components/chrome) sin cambiar el marcado
+      // (MI-PERFIL §15.1 compara el de ahora con el de antes): el mapa los dibuja con <BotonCirculo clase=…>/<BurbujaCirculo clase=…>.
+      if (/data-asesoria="retomar"/.test(comp) || !/datos=\{\{ "data-asesoria": "fab" \}\}/.test(comp)) F("28 · sigue «Retomar» en vez del botón de Franco");
       if (!/p\.alHoja\?\.\(/.test(comp)) F("28 · la hoja no le avisa al mapa que está abierta (la barra no se esconde en el teléfono)");
       // j · el mapa en el teléfono: sin el encabezado del sitio, la barra con degradado, el contador plegado de entrada, lista y capas redondos.
       const ecss = leer("src/app/explorar/explorar.css");

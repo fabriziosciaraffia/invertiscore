@@ -53,7 +53,9 @@ export function runPrecioBajoBordes(F: (m: string) => void): void {
   const conv = fuente("src/app/explorar/asesoria/conversacion.tsx");
   if (!conv.includes("const texto = textoBurbujaFranco(x.m.texto);")) F("b · el chat del mapa dibuja lo que dice Franco sin textoBurbujaFranco");
   const ase = fuente("src/app/explorar/asesoria/asesoria.tsx");
-  if (!ase.includes('<span className="as-burbuja-t">{textoBurbujaFranco(burbuja)}</span>')) F("b · la frase junto al círculo de Franco se dibuja sin textoBurbujaFranco");
+// ⚠ ACTA (18-dic-2026, paso 6 parte D): el círculo y su frase salieron a CirculoFranco (src/components/chrome) sin cambiar el marcado
+  // (MI-PERFIL §15.1 compara el de ahora con el de antes): el mapa los dibuja con <BotonCirculo clase=…>/<BurbujaCirculo clase=…>.
+  if (!ase.includes('ph-no-capture" onClick={abrirCirculo} datos={{ "data-asesoria": "burbuja" }} estilo={{ ["--as-abajo" as string]: `${abajo}px` }}>{textoBurbujaFranco(burbuja)}</BurbujaCirculo>') || !fuente("src/components/chrome/CirculoFranco.tsx").includes('<span className="as-burbuja-t">{p.children}</span>')) F("b · la frase junto al círculo de Franco se dibuja sin textoBurbujaFranco");
   if (!ase.includes("const sinCortePct = (t: string) => sinCortarCodigo(t)")) F("b · lo que Franco escribe en la asesoría no pasa por sinCortarCodigo");
   if ((fuente("src/components/franco/BarraDepto.tsx").match(/textoHasta\(sinCortarCodigo\(m\.m\.texto\)/g) ?? []).length < 3) F("b · la barra del depto dibuja alguna respuesta de Franco sin sinCortarCodigo");
 
