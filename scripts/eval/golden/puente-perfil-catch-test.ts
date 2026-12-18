@@ -106,7 +106,8 @@ export async function runPuentePerfil(): Promise<{ hard: number }> {
     if (!/userId: user\?\.id \?\? null/.test(preg)) F("3.3 · la ruta de preguntas no le pasa la cuenta a datosParaFranco");
     const rutaPerfil = sinComentarios(leer("src/app/api/asesoria/perfil/route.ts"));
     if (!/preaprobadoSegunDocumentos\(/.test(rutaPerfil)) F("3.4 · «Ajustar mis números» vuelve con la preaprobación del chat, no la de inv_documentos");
-    const miPerfil = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
+    // ⚠ ACTA 18-dic-2026 (paso 6): la página se arma en mi-perfil-armar.ts; ahí se leen la preaprobación y el lugar de los 3.
+    const miPerfil = sinComentarios(leer("src/lib/asesoria/mi-perfil-armar.ts"));
     if (!/preaprobadoSegunDocumentos\(/.test(miPerfil)) F("3.4 · Mi perfil de inversión dice la preaprobación del chat, no la de inv_documentos");
 
     // ── 4 · «CERCA DEL METRO» Y «CERCA DE ESTE DEPTO» SON DISTINTOS ──
@@ -122,7 +123,7 @@ export async function runPuentePerfil(): Promise<{ hard: number }> {
     if (modoAlt && (modoAlt("metro") !== "cerca" || modoAlt("comuna") !== "comuna" || modoAlt("convenga") !== "convenga")) F("4.3 · el modo de las alternativas no traduce «metro» (la función SQL lo leería como «en todas partes»)");
     if (!/p_modo: modoAlternativas\(p\.modo\)/.test(perfSrv)) F("4.3 · pedirAlternativas manda «metro» crudo a invierte_alternativas");
     if (!/f\.donde === "comuna" \|\| f\.donde === "convenga" \|\| f\.donde === "metro" \? f\.donde : "cerca"/.test(perfSrv)) F("4.3 · Invierte lee «metro» como «cerca»");
-    if (!/enLugar: f\.donde === "metro" \? cercaDelMetro/.test(miPerfil)) F("4.4 · Mi perfil de inversión busca cerca del metro con el «cerca de este depto» de Invierte");
+    if (!/enLugar: fila\.donde === "metro" \? cercaDelMetro/.test(miPerfil)) F("4.4 · Mi perfil de inversión busca cerca del metro con el «cerca de este depto» de Invierte");
     const form = sinComentarios(leer("src/components/invierte-v2/PerfilForm.tsx"));
     if (!/inicial\.donde === "metro"/.test(form)) F("4.5 · el formulario de Invierte no muestra «Cerca del metro» a quien lo eligió en el chat");
     const migs = readdirSync(join(RAIZ, "supabase/migrations")).filter((m) => /donde_metro/.test(m));

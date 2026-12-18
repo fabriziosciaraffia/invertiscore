@@ -725,7 +725,8 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // tres al cargar, con la imagen diferida (la de siempre: ImagenDepto).
       // ⚠ ACTA 15-dic-2026 (paso 4 del recorrido, láminas 16-16b, decisiones de Fabrizio): la foto sigue siendo la vista de la calle, para los 3 que mejor calzan.
       const vistaF = codigo("src/app/explorar/perfil/vista-mi-perfil.tsx");
-      if (!/const tipos = useCalle\(m\.tres\.map\(\(d\) => d\.id\)\);/.test(vistaF) || !/<ImagenDepto avisoId=\{d\.id\} tipo=\{tipos\[d\.id\]\} clase="mp-foto-img" carga="lazy" \/>/.test(vistaF)) F("20 · la foto del depto no es la vista de la calle");
+      // ⚠ ACTA 18-dic-2026 (paso 6, lámina 22): la vista nueva llama «x» a cada uno de los 3; la regla es la misma.
+      if (!/const tipos = useCalle\(m\.tres\.map\(\(d\) => d\.id\)\);/.test(vistaF) || !/<ImagenDepto avisoId=\{x\.id\} tipo=\{tipos\[x\.id\]\} clase="mp-foto-img" carga="lazy" \/>/.test(vistaF)) F("20 · la foto del depto no es la vista de la calle");
     }
 
     // ── 21 · LOS DATOS MALOS FUERA DEL PERFIL (tercera vuelta, 27-nov-2026) ──
@@ -1009,7 +1010,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
         const vista = codigo("src/app/explorar/perfil/vista-mi-perfil.tsx");
         // ⚠ ACTA 15-dic-2026 (paso 4 del recorrido, láminas 16-16b, decisiones de Fabrizio): RETIRADA «28 · la página no enlaza la CMF, «Ajustar mis números» o «Seguir con
         // estos deptos»»: «Afinar» (la CMF) espera su paso (decisión 8), «Ajustar» pasó a «Cambiar mis datos» y «Seguir» salió.
-        if (!/data-mi-perfil="cambiar-datos"/.test(vista)) F("28 · la página no tiene «Cambiar mis datos»");
+        // ⚠ ACTA 18-dic-2026 (paso 6, decisión 6 de la FASE 0 de Mi perfil): «Cambiar mis datos» salió; cada fila de «Tu perfil» se abre y
+        // tiene su «Cambiar» (o «Agregar»), que abre la hoja de ese dato.
+        if (/data-mi-perfil="cambiar-datos"/.test(vista) || !/data-mi-perfil=\{.dato-\$\{id\}-accion.\}>\{accion\}</.test(vista) || !/accion=\{f\.accion && \(sin \? P\.agregar : f\.accion\)\} alAccion=\{\(\) => setHoja\(f\.id\)\}/.test(vista)) F("28 · las filas de «Tu perfil» no tienen su «Cambiar» (o vuelve «Cambiar mis datos»)");
       }
       if (!/MI_PERFIL_COPY\.enMenu/.test(codigo("src/components/chrome/HeaderFranco.tsx")) || MI_PERFIL_COPY.enMenu !== "Mi perfil de inversión") F("28 · el menú de la cuenta no tiene «Mi perfil de inversión»");
       // l · ajustar en el servidor: los elegidos que siguen calzando, y los chips guardados.
@@ -1038,7 +1041,7 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       // Lo que solo estaba en la hoja y sirve pasa a la página: la prueba de tasa, las etiquetas, «Ver en el mapa», los pasos de la lupa.
       // ⚠ ACTA 15-dic-2026 (paso 4 del recorrido, láminas 16-16b, decisiones de Fabrizio): RETIRADAS en la página la prueba de tasa, las etiquetas, los pasos de la lupa y lo de
       // boletas y la segunda vivienda (decisión 7 y lámina 16a). Queda que cada depto se abra en el mapa.
-      if (!/href=\{urlVerEnMapa\(d\.id\)\}/.test(codigo("src/app/explorar/perfil/vista-mi-perfil.tsx"))) F("29.1 · los 3 de la página no se abren en el mapa");
+      if (!/href=\{urlVerEnMapa\(x\.id\)\}/.test(codigo("src/app/explorar/perfil/vista-mi-perfil.tsx"))) F("29.1 · los 3 de la página no se abren en el mapa");
       if (urlVerEnMapa("abc") !== "/explorar?a=abc") F("29.1 · «Ver en el mapa» no abre el depto en el mapa");
       // Con un depto en la dirección (?a=), la hoja parte cerrada: si no, tapa la tarjeta (paseo del 30-nov-2026).
       if (!/const conDepto = q\.searchParams\.has\("a"\);/.test(comp) || !/x && conDepto \? \{ \.\.\.x, cerrada: true \} : x/.test(comp)) F("29.1 · «Ver en el mapa» llega con la hoja abierta tapando la tarjeta");

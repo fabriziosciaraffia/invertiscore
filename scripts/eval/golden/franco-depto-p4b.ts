@@ -252,7 +252,9 @@ export async function runFrancoDeptoP4b(F: (m: string) => void): Promise<string[
     const mp = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
     // ⚠ ACTA 15-dic-2026 (paso 5, Afinar): la cuenta del tope es una sola función (`topeDe`) que recibe el perfil entero, para que las
     // tarjetas de Afinar midan cada dato con la MISMA cuenta; el pie se le pasa con `topeCon`.
-    if (!/const aprob = aprobadaVigente\(pre\.doc, hoyChile\(\)\)/.test(mp) || !/const topeDe = \(p: PerfilTope\): number \| null => \(aprob \? topeConAprobada\(perfilParaAprobada\(p\), aprob, m\)/.test(mp) || !/const topeCon = \(pieUF: number\): number \| null => topeDe\(\{ \.\.\.pt, pieUF \}\);/.test(mp)) F("11.9 · Mi perfil no calcula el tope con la preaprobación vigente y el pie");
+    // ⚠ ACTA 18-dic-2026 (paso 6): la cuenta pasó a mi-perfil-armar.ts (cuentaDelTope, pura); el servidor le pasa la aprobada vigente.
+    const mpa = sinComentarios(leer("src/lib/asesoria/mi-perfil-armar.ts"));
+    if (!/const aprob = aprobadaVigente\(pre\.doc, hoyChile\(\)\)/.test(mp) || !/const topeDe = \(p: PerfilTope\): number \| null => \(aprob \? topeConAprobada\(perfilParaAprobada\(p\), aprob, m\)/.test(mpa) || !/const topeUF = pt\.pieUF == null \|\| pt\.pieUF === 0 \? null : topeDe\(pt\);/.test(mpa)) F("11.9 · Mi perfil no calcula el tope con la preaprobación vigente y el pie");
     const bs = sinComentarios(leer("src/lib/invierte-v2/base-servidor.ts"));
     if (!/capacidadBase\(\{ perfil, aprobada: aprobadaVigente\(pre\.doc, hoyChile\(\)\)/.test(bs)) F("11.9 · la base no calcula con la preaprobación vigente");
   }
