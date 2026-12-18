@@ -534,12 +534,13 @@ const tV = (t: string, v: string | null) => `${t} · ${v ?? PERFIL_PAGINA.agrega
 function tarjetasAfinar(a: Afinar, razones: MiPerfil["razones"]): string[] {
   const P = PERFIL_PAGINA, A = P.afinar;
   const ef = (e: Afinar["deudas"]["efecto"], r: keyof MiPerfil["razones"]) => (e ? A.efecto(e, razones[r] ? P.razonIgual[razones[r]!] : null) : null);
+  // El banco lee la página como texto plano: el espacio duro de «UF» y «%» (corrección 4 de la parte C) se lee como espacio.
   return [
     P.paraAfinar.k,
     `${tV(A.deudas.t, a.deudas.valor != null ? A.deudas.v(a.deudas.valor) : null)} · ${(a.deudas.valor != null && ef(a.deudas.efecto, "deudas")) || A.deudas.antes}`,
     `${tV(A.renta2.t, a.renta2.valor != null ? A.renta2.v(a.renta2.valor) : null)} · ${(a.renta2.valor != null && ef(a.renta2.efecto, "renta2")) || A.renta2.antes}`,
     `${tV(A.edad.t, a.edad.valor != null ? A.edad.v(a.edad.valor) : null)} · ${(a.edad.valor != null && ef(a.edad.efecto, "edad")) || (a.edad.supuesta != null ? A.edad.supuesta(a.edad.supuesta) : A.edad.antes)}`,
-  ];
+  ].map((l) => l.replace(/\u00A0/g, " "));
 }
 /** El guion de Franco, respondido como en la pantalla (tocando opciones o con el campo del monto), hasta «¿Dónde buscamos?». */
 function guionCon(ctx: Ctx, r: Partial<Record<string, Evento>>): EstadoConversacion {
