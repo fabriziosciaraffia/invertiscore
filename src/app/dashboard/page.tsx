@@ -31,7 +31,6 @@ import { estadoSaldo, leerSaldo } from "@/lib/casa-saldo";
 import { leerPerfilBusqueda } from "@/lib/perfil-busqueda-servidor";
 import { CASA, lineaBusqueda, lineaSaldo } from "./casa-copy";
 import { AbrirPorAncla, FilaPlegada, PerfilBusquedaCasa } from "./casa";
-import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { AppFooter } from "@/components/chrome/AppFooter";
 import { origenDeInformes } from "@/lib/guia/semanal-servidor";
 import { ensureWelcomeEmail, nombreReal, resolveDisplayName } from "@/lib/welcome";
@@ -190,11 +189,11 @@ export default async function DashboardPage({
   const comunasLargo = new Set((perfilPersona.perfilLtr?.comunas ?? []).map(comunaDeAviso));
   const propiaEnSeleccion = itemsSel.some((i) => !i.tramo && comunasLargo.has(comunaDeAviso(i.comuna)));
   // «Guardados» (28-oct-2026) salió del inicio: ⚠ ACTA 18-dic-2026 (decisión de Fabrizio: nadie usaba el corazón; VOCABULARIO §16).
-  const [mapa, portada, sinOferta, cfgGuia] = await Promise.all([
+  // La UF de su comparación se iba con ellos: sin «Guardados» el inicio no lee la configuración de la guía.
+  const [mapa, portada, sinOferta] = await Promise.all([
     enElMapa.length > 0 ? datosMapaCasa(admin, user.id, enElMapa) : Promise.resolve(null),
     portadaDeptos(),
     propiaEnSeleccion ? Promise.resolve(null) : leerAvisoSinOferta(admin, user.id, perfilPersona.perfilLtr),
-    leerConfigGuia(admin).catch(() => null),
   ]);
   const totalNoche = portada.noche?.convienen ?? null;
   // LA PUERTA A EXPLORAR (02-nov-2026, explorar/puerta-correos.ts): bajo la selección, la línea de los correos con el número
