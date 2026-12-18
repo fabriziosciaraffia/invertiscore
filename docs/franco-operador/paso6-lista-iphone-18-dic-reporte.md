@@ -115,3 +115,86 @@ Falta el iPhone real de Fabrizio.
 **⚠ El QUICK sale rojo por ESTUDIOS, que no depende de esta rama.** Lee la base en vivo: con un perfil de estudio en Santiago, `semanal_candidatos` trae 0. Santiago se leyó en bloque por última vez el **08-dic** (8.725 avisos; el 16-dic hubo uno solo) y la ventana del semanal es de 10 días (`VENTANA_CANDIDATOS_DIAS`), así que **hoy, 18-dic, Santiago queda fuera**.
 
 Es el mismo caso que anticipaba el acta del 15-dic de ese tier. No toqué `scraped_properties`, la lectura semanal ni el gate. Sin QUICK verde no hay marca, y **el candado no deja subir la rama** hasta que Santiago se vuelva a leer o se decida qué hacer con ESTUDIOS.
+
+---
+
+# Segunda vuelta (18-dic-2026, tras la revisión)
+
+Fabrizio aprobó los cuatro ajustes y la excepción de «Flujo mensual». El texto para CLAUDE.md queda en la lista del merge y no se editó.
+
+## 1 · ESTUDIOS ya no depende de Santiago
+
+`17d074bd` test(estudios). La consulta en vivo pregunta por las 25 comunas cubiertas (`COMUNAS_DISPONIBLES`) y elige la que más estudios trae dentro de la ventana del semanal. Con ella prueba el perfil de estudio y el de 1D, y **falla solo si ninguna comuna tiene estudios en la ventana**. No toqué la ventana de 10 días (`VENTANA_CANDIDATOS_DIAS`) ni los datos.
+
+- **Rojo** con el código anterior: Santiago, 0 candidatos, 2 fallas.
+- **Verde** con el nuevo: Ñuñoa, 16 candidatos, 5 comunas con estudios en la ventana.
+- **Mutaciones, las tres rojas y restauradas:** H1, ventana vacía («ninguna de las 25 comunas tiene estudios…»); H2, el estudio pedido como 1D; H3, Santiago fija.
+
+## 2 · El lector abierto y el semanal (solo lectura)
+
+Según el calendario (`src/lib/avisos/lector-abierto/calendario.json` y `noche.ts`), la noche 1 es el día UTC del 15-dic y se repite cada 7. El lector corre de 01:00 a 02:50 UTC, o sea de 22:00 a 23:50 en Chile (horario de verano, UTC−3), la noche anterior al día UTC. `lectura_rutas` muestra leídas las noches 1 (solo 6 rutas), 2, 3 y 4. La última fue el 18-dic a las 02:20 UTC.
+
+| Comuna | Noche | Próxima lectura (hora de Chile) | Hoy en la ventana de 10 días | Última lectura |
+|---|---|---|---|---|
+| Vitacura | 5 | **hoy viernes 18-dic, 22:00 a 23:50** | 0 | 08-dic |
+| La Cisterna | 5 | **hoy viernes 18-dic, 22:00 a 23:50** | 0 | 08-dic |
+| Santiago | 6 | sábado 19-dic, 22:00 a 23:50 | 1 | 08-dic en bloque (un aviso el 16-dic) |
+| Independencia | 6 | sábado 19-dic, 22:00 a 23:50 | 0 | 08-dic |
+| Estación Central | 7 | domingo 20-dic, 22:00 a 23:50 | 0 | 08-dic |
+| San Miguel | 7 | domingo 20-dic, 22:00 a 23:50 | 0 | 08-dic |
+
+**Candidatos del correo semanal.** Es `semanal_candidatos` con todas las comunas, todos los dormitorios y sin tope de precio:
+- **hoy, con la ventana de 10 días: 4.096**;
+- **al 08-dic, con la misma ventana: unos 19.210.**
+
+El 19.210 es una aproximación, porque `scraped_at` se pisa en cada lectura y el estado del 08-dic no se puede reconstruir exacto. Lo calculé con la misma función sobre la base de hoy y la ventana que valía el 08-dic (desde el 28-nov). Lo que se leyó después del 08-dic ya se había leído ese día, así que entra igual.
+
+**El próximo semanal:**
+- se **arma el domingo 20-dic** (`semanal-armar`, cada hora de 08:25 a 20:25 en Chile);
+- se **envía el lunes 21-dic a las 09:00** de Chile (`semanal-enviar`, 12:00 y 12:30 UTC).
+
+Al armarlo entran las noches 2 a 6, así que Santiago e Independencia llegan, pero **Estación Central y San Miguel no**: su noche 7 empieza el domingo a las 22:00, después del último armado. Tampoco entran las comunas de la noche 1, que la primera vez leyó solo 6 de sus 55 rutas y vuelve el lunes 21 a las 22:00.
+
+```sql
+select noche, count(*) rutas, max(ultima_lectura) ultima from lectura_rutas group by noche order by noche;
+
+select comuna, count(*) filter (where scraped_at >= now() - interval '10 days') en_ventana, max(scraped_at)::date ultimo
+from scraped_properties where is_active and comuna in ('Santiago','Estación Central','San Miguel','Vitacura','Independencia','La Cisterna')
+group by 1 order by 1;
+
+with c as (select array['Santiago','Providencia','Las Condes','Vitacura','Lo Barnechea','Ñuñoa','La Reina','Macul','Peñalolén','La Florida','San Joaquín','Maipú','Pudahuel','Cerrillos','Estación Central','Quinta Normal','Independencia','Recoleta','Huechuraba','Conchalí','Quilicura','Renca','San Miguel','La Cisterna','San Ramón','La Granja','El Bosque','Puente Alto','San Bernardo','Lo Espejo','Pedro Aguirre Cerda','Lo Prado','Cerro Navia','La Pintana']::text[] a)
+select 'hoy, ventana 10 dias' cual, count(*) from c, semanal_candidatos(c.a, array[0,1,2,3,4,5], 0, 100000, (now() at time zone 'utc' - interval '10 days')::timestamp, 200000) x
+union all
+select 'al 08-dic, ventana 10 dias (aprox)', count(*) from c, semanal_candidatos(c.a, array[0,1,2,3,4,5], 0, 100000, timestamp '2026-11-28 12:00', 200000) x;
+```
+
+## 3 · Mi perfil
+
+No construí nada. La FASE 0 del encargo aparte está en `docs/franco-operador/paso6-mi-perfil-fase0.md`.
+
+## 4 · El corazón en la tarjeta: inventario y propuesta (todavía no se saca)
+
+El encargo dice «antes de sacarlo, dime», así que la tarjeta **sigue igual**. Solo saqué la captura «antes»: `capturas-paso6/tarjeta-18-dic/antes-tarjeta-{sin,sesion}-{390x844,1366x650}.png`, con 8 corazones y 8 Compartir (uno por tarjeta del carrusel) y Compartir de 32 × 32 con su área de toque.
+
+**Los datos:** `explorar_guardados` tiene **4 filas en total, las 4 de cuentas de prueba** (3 cuentas, entre el 29-oct y el 04-nov). Ninguna persona real guardó nunca nada.
+
+| Dónde se ve o se usa lo guardado | Qué hace hoy | Propuesta |
+|---|---|---|
+| **El corazón de la tarjeta** (`tarjeta-pin.tsx`, `.ex-iconos`) | Guarda o quita (`POST /api/explorar/guardados`, evento `explorar_guardar`) | **Sale.** Compartir se queda solo en `.ex-iconos`, con su área de toque de 44 px; hay que revisar §14, que hoy mide Compartir y Guardar pegados. |
+| **«Guardados» en el inicio** (`dashboard/guardados-casa.tsx`, montado en `dashboard/page.tsx` con `guardadosParaCasa`) | Fila plegada con los guardados, «Ver en el mapa», «Quitar» y «Comparar» de 2 a 4. Solo se dibuja con al menos 1 guardado: hoy no la ve ninguna persona real. | **Sacar la montura del inicio** (y la consulta `guardadosParaCasa` del `Promise.all`). El componente y `lib/explorar/guardados.ts` quedan sin lector: se retiran en un cambio aparte o se conservan, según decidas. Comparar ya tiene sus tres lugares (Mis deptos, /comparar y el mapa). |
+| **La vuelta del registro con el motivo «guardar»** (`explorar-cliente.tsx`, `abierto.ts`): sin cuenta, el corazón pide registrarse y al volver guarda | Sin corazón, nada inicia ese camino | **Se queda** el motivo en `MOTIVOS_REGISTRO`, como «avisame», para que un enlace de vuelta viejo no se rompa; solo deja de haber entrada. |
+| **El estado del mapa** (`cuenta.guardados` en `portal-servidor.ts` y `alternarGuardado` en el cliente) | Lee los guardados al entrar para pintar el corazón lleno | **Sacar la lectura** junto con el corazón; `alternarGuardado` queda sin llamador y sale. |
+| **La ruta `/api/explorar/guardados`** y la tabla | Escritura y lectura | **No se borran** (lo pediste): la ruta queda sin llamador y la tabla con sus 4 filas. |
+| **`/dev/guardados`** | Página de desarrollo con datos de muestra | Se queda o se retira con el componente del inicio. |
+| **El Historial** | No hay un historial de guardados: el único «Historial» de la app es el de pagos y créditos en /perfil | Nada que cambiar. |
+| **Franco (la conversación)** | No lee `explorar_guardados`: todo «guardado» en `franco-conversa` es el perfil guardado (`inv_perfiles`) | Nada que cambiar. |
+| **Los correos** | Ningún correo (semanal, aviso inmediato, Invierte) lee los guardados | Nada que cambiar. |
+
+**Pruebas que vienen, en rojo primero:**
+- VOCABULARIO §15 pasa a exigir que la tarjeta **no** tenga el corazón y **sí** Compartir;
+- §14 vuelve a medir Compartir solo;
+- EXPLORAR-PORTAL deja de pedir «el corazón» en la tarjeta;
+- el tier del inicio exige que no se monte «Guardados»;
+- y una mutación que vuelva a poner el corazón.
+
+Después, la captura «después» en 390 y en computador.
