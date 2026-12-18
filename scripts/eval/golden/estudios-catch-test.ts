@@ -17,6 +17,12 @@
 // rojo con el producto sano: el 15-dic, Santiago leído el 08-dic quedaba fuera. Ahora lee la constante del semanal y además
 // exige que el semanal la use. Verificado en rojo: con VENTANA_CANDIDATOS_DIAS = 7, el tier sale rojo el 15-dic; y si el
 // semanal deja de usar la constante, también.
+// ACTA (18-dic-2026, decisión de Fabrizio). La consulta en vivo ya no depende de una comuna fija. El 18-dic el tier salió rojo con
+// el producto sano: Santiago se había leído en bloque el 08-dic y con la ventana de 10 días quedó fuera, aunque otras comunas sí
+// tenían estudios leídos. Ahora pregunta por TODAS las comunas cubiertas (COMUNAS_DISPONIBLES), elige la que más estudios trae
+// dentro de la ventana del semanal y prueba con ella el perfil de estudio y el de 1D; falla solo si ninguna comuna los tiene.
+// Verificado: ROJO con el código anterior (Santiago, 0 candidatos) y VERDE con éste; ROJO si la ventana queda vacía (`desde` en el
+// futuro), si el estudio se pide como 1D, y si se vuelve a fijar Santiago (mutaciones H1-H3).
 // Solo:  node --env-file=.env.local --import tsx scripts/eval/golden/estudios-catch-test.ts
 // ─────────────────────────────────────────────────────────────────────────────
 import { readFileSync } from "node:fs";
@@ -24,6 +30,7 @@ import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { esEstudio } from "../../../src/lib/avisos/estudio";
 import { VENTANA_CANDIDATOS_DIAS } from "../../../src/lib/guia/semanal";
+import { COMUNAS_DISPONIBLES } from "../../../src/lib/comunas-disponibles";
 import { parsePropertyFromResult } from "../../../src/lib/services/scraper/toctoc";
 import { propertyToRow } from "../../../src/lib/services/scraper/property-row";
 
@@ -81,23 +88,36 @@ export async function runEstudiosTier(): Promise<{ hard: number }> {
     const desde = new Date(Date.now() - VENTANA_CANDIDATOS_DIAS * 864e5).toISOString().replace("Z", "");
     const semanal = readFileSync(join(__dirname, "..", "..", "..", "src/lib/guia/semanal-servidor.ts"), "utf8");
     if (!/const desde = new Date\(Date\.now\(\) - VENTANA_CANDIDATOS_DIAS \* 864e5\)/.test(semanal)) F("4 · el semanal no busca candidatos con VENTANA_CANDIDATOS_DIAS: el tier ya no mide la ventana del correo");
-    const { data: filas, error } = await sb.rpc("semanal_candidatos", { comunas: ["Santiago"], dorms: [0], uf_min: 0, uf_max: 100000, desde, max_filas: 40 });
-    if (error) F(`4 · semanal_candidatos no responde: ${error.message}`);
+    // La comuna se elige desde la base (acta del 18-dic-2026): la que más estudios trae dentro de la ventana del semanal.
+    const todas = [...COMUNAS_DISPONIBLES] as string[];
+    const { data: deTodas, error: errTodas } = await sb.rpc("semanal_candidatos", { comunas: todas, dorms: [0], uf_min: 0, uf_max: 100000, desde, max_filas: 400 });
+    if (errTodas) F(`4 · semanal_candidatos no responde: ${errTodas.message}`);
     else {
-      const n = (filas ?? []).length;
-      console.log(`  · un perfil de estudio en Santiago recibe ${n} candidatos`);
-      if (n === 0) F("4 · con un perfil de estudio en Santiago la consulta del correo no trae ningún candidato");
-      if ((filas ?? []).some((f: { dormitorios: number }) => f.dormitorios !== 0)) F("4 · a quien busca estudio le llegan avisos que no son estudios (o el estudio sale con 1 dormitorio)");
+      const porComuna = new Map<string, number>();
+      for (const f of (deTodas ?? []) as Array<{ comuna: string; dormitorios: number }>) porComuna.set(f.comuna, (porComuna.get(f.comuna) ?? 0) + 1);
+      if ((deTodas ?? []).some((f: { dormitorios: number }) => f.dormitorios !== 0)) F("4 · a quien busca estudio le llegan avisos que no son estudios (o el estudio sale con 1 dormitorio)");
+      const elegida = [...porComuna.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      if (!elegida) F(`4 · ninguna de las ${todas.length} comunas tiene estudios leídos en los últimos ${VENTANA_CANDIDATOS_DIAS} días: la consulta del correo no trae ningún candidato`);
+      else {
+        const { data: filas, error } = await sb.rpc("semanal_candidatos", { comunas: [elegida], dorms: [0], uf_min: 0, uf_max: 100000, desde, max_filas: 40 });
+        if (error) F(`4 · semanal_candidatos no responde: ${error.message}`);
+        else {
+          const n = (filas ?? []).length;
+          console.log(`  · un perfil de estudio en ${elegida} (la comuna con más estudios en la ventana, de ${porComuna.size} con alguno) recibe ${n} candidatos`);
+          if (n === 0) F(`4 · con un perfil de estudio en ${elegida} la consulta del correo no trae ningún candidato`);
+          if ((filas ?? []).some((f: { dormitorios: number; comuna: string }) => f.dormitorios !== 0 || f.comuna !== elegida)) F("4 · a quien busca estudio en una comuna le llegan avisos que no son estudios o de otra comuna");
+        }
+        const { data: unoD } = await sb.rpc("semanal_candidatos", { comunas: [elegida], dorms: [1], uf_min: 0, uf_max: 100000, desde, max_filas: 5 });
+        if (!(unoD ?? []).length) F(`4 · a quien busca 1D en ${elegida} (con estudios en la ventana) no le llega nada`);
+      }
     }
-    const { data: unoD } = await sb.rpc("semanal_candidatos", { comunas: ["Santiago"], dorms: [1], uf_min: 0, uf_max: 100000, desde, max_filas: 5 });
-    if (!(unoD ?? []).length) F("4 · a quien busca 1D en Santiago dejó de llegarle nada");
   }
 
   if (fallas.length) {
     console.log(`  ✗ ESTUDIOS · ${fallas.length} falla(s):`);
     for (const f of fallas) console.log(`     · ${f}`);
   } else {
-    console.log("  ✓ VERDE — un estudio es 0 dormitorios o un 1D que el título llama estudio; el scraper guarda el 0; el evaluador no lo trata como 2D; SQL y TypeScript dicen lo mismo, y un perfil de estudio en Santiago recibe estudios");
+    console.log("  ✓ VERDE — un estudio es 0 dormitorios o un 1D que el título llama estudio; el scraper guarda el 0; el evaluador no lo trata como 2D; SQL y TypeScript dicen lo mismo, y un perfil de estudio en la comuna con más estudios en la ventana recibe estudios");
   }
   return { hard: fallas.length };
 }
