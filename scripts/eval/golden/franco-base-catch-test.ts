@@ -507,7 +507,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
       if (/\b(el|un|su|del|al|buen|mal)\s+rinde\b/i.test(texto) || /\brinde\s+(de|del|es|anual)\b/i.test(texto)) F(`${tag} usa «rinde» como sustantivo: «${texto}»`);
       if (/\\u[0-9a-f]{4}/i.test(texto)) F(`${tag} trae un escape \\u`);
       // «Dividendo» sí, cuando Franco da el de un depto (Familia 2, decisión de Fabrizio, 04-dic-2026: «Dividendo de un depto: sí, lo dice»).
-      if (/rentabilidad|cap rate|ltv/i.test(texto) || (/dividendo/i.test(texto) && id !== "depto_datos")) F(`${tag} usa lenguaje interno: «${texto}»`);
+      // Acta 18-dic-2026 (paso 6, el aporte en el chat): la otra excepción es la pregunta del aporte, con el texto de Fabrizio tal como lo
+      // aprobó («Si el arriendo no cubre el dividendo y los gastos, ¿cuánto pondrías al mes como máximo?»). Solo esa pregunta: ninguna otra.
+      if (/rentabilidad|cap rate|ltv/i.test(texto) || (/dividendo/i.test(texto) && id !== "depto_datos" && !(id === "guion:aporte" && texto === GUION_TEXTO.aporte))) F(`${tag} usa lenguaje interno: «${texto}»`);
       // «Gestionar» sin explicar no se entendía (04 y 05-dic-2026, Fabrizio): ninguna plantilla lo dice.
       // Acta 06-dic-2026: la excepción es el texto de Fabrizio para la oferta, que lo explica («Yo gestiono la compra para que cierres en
       // las mejores condiciones»); cualquier otro «gestionar» sigue prohibido.

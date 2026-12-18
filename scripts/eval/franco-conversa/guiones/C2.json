@@ -133,10 +133,28 @@
      "tarjeta_estimado"
     ],
     "opciones": [
+     "g:aporte:0"
+    ],
+    "campo": "aporte"
+   }
+  },
+  {
+   "hace": {
+    "dice": "$100.000"
+   },
+   "espera": {
+    "partes": [
+     "acuse_aporte",
+     "guion"
+    ],
+    "opciones": [
      "g:financiamiento:80",
      "g:financiamiento:85",
      "g:financiamiento:90",
      "g:financiamiento:nose"
+    ],
+    "texto": [
+     "Anotado: hasta $100.000 al mes."
     ]
    }
   },

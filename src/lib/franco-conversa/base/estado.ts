@@ -13,7 +13,7 @@ import type { SimDeptoEstado } from "../depto/simular";
 export type Peldano = 1 | 2 | 3 | 4 | 5;
 export const PELDANOS: Record<Peldano, string> = { 1: "saber cuánto le alcanza", 2: "ver sus deptos", 3: "quedarse con pocos", 4: "abrir uno", 5: "avanzar con uno" };
 
-export type ClaveDato = "experiencia" | "tipoRenta" | "renta" | "compra" | "renta2" | "tipoRenta2" | "edad" | "pie" | "financiamiento" | "deudas" | "preaprobado" | "donde"
+export type ClaveDato = "experiencia" | "tipoRenta" | "renta" | "compra" | "renta2" | "tipoRenta2" | "edad" | "pie" | "aporte" | "financiamiento" | "deudas" | "preaprobado" | "donde"
   /** El monto que el banco le preaprobó, en UF (clientes simulados, ronda 4): con él no se pide la renta. */
   | "preaprobadoUF"
   /** Lo que deja en su perfil desde una simulación del depto (parte 2, 06-dic-2026): el plazo en años y la tasa preaprobada en %. */

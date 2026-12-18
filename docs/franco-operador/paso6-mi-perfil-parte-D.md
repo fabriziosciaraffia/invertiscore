@@ -81,3 +81,10 @@ Además, en el celular la frase del banco puede quedar sobre el título de un pa
 - **21 mutaciones, las 21 en rojo.** Las dos que salieron verdes al principio (más pie con el mismo tope, y el tema sin guardar) se arreglaron ajustando la prueba.
 - **Capturas** (`capturas-paso6/mi-perfil-18-dic/`): `circulo-completo-{banco,tres}-390x844`, `circulo-cerca-banco-390x844` y, en el computador, `circulo-completo-{pie,banco,tres}-1366x650` y `circulo-cerca-{plan,banco}-1366x650`.
 - **Queda a mano:** el teclado real y la franja del iPhone.
+
+## Cómo cerró: un QUICK en rojo y su arreglo
+
+- **El primer commit de la D (a561c82d) dejó el QUICK en rojo, con 8 fallas duras**, todas de guards viejos que leían el círculo y su frase en el JSX de `asesoria.tsx`: ASESORIA (7, 12, 20 ×2 y 28), FRANCO-CELULAR 20.1, COMPARAR-MAPA 6 y PRECIO-BAJO-BORDES b. El código no estaba roto: el círculo se había mudado a `CirculoFranco.tsx`. Ese commit no se subió.
+- **El arreglo (1fdc3442):** los cuatro tiers ahora leen la llamada a `BotonCirculo` y `BurbujaCirculo` en el mapa, más el componente. Cada cambio va con su acta. **9 mutaciones, las 9 en rojo.**
+- **Gates sobre 1fdc3442, en un árbol limpio:** tsc, scripts, lint completo, build, QUICK 209/209 con su marca, B4 y banco 57/57, todos en verde.
+- **Subido a la rama** `claude/recorrido-p1` (2a157c5c..1fdc3442). Deploy `dpl_Ayr8ZYjarjvE8D4mRrjy5E2L8ubL`: READY.

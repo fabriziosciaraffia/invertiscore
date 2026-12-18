@@ -16,6 +16,7 @@ import { supuestosDelChat, type PerfilParaTope } from "@/lib/invierte-v2/puente-
 import { calcularTope, plazoMascara, type PerfilTope, type Tope } from "./tope";
 import { SUPUESTOS } from "./supuestos";
 import type { EstadoConversacion } from "./estado";
+import { RANGOS_PERFIL } from "@/lib/asesoria/mi-perfil-pagina";
 
 export type PreaprobadoConversacion = "tengo" | "tramite" | "no";
 export type DondeConversacion = "comuna" | "metro" | "convenga";
@@ -31,6 +32,9 @@ export interface PerfilConversacion extends PerfilTope {
   /** «Compro solo» (paso 5, Afinar, 15-dic-2026): borra la renta de quien complementaba y queda dicho en `tope_supuestos.compra`. Antes no
    *  se guardaba, y como el guardado suma y no reemplaza, una segunda renta vieja sobrevivía a «Compro solo». */
   compraSolo?: true;
+  /** Lo que pondría al mes si el arriendo no cubre (paso 6, el aporte en el chat, 18-dic-2026): va a `aporte_mensual_clp` y sale de los
+   *  pendientes. $0 es un dato («Nada: que se pague solo»). */
+  aporteCLP?: number;
 }
 
 /** LO AFINADO EN MI PERFIL (paso 5, 15-dic-2026): cada dato que la persona cambia en la página lleva su hora en
@@ -54,6 +58,8 @@ const compraSoloDeFila = (f: Record<string, unknown> | null): boolean => ((f?.to
 const TIPOS: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
 const PREAPROBADOS: readonly PreaprobadoConversacion[] = ["tengo", "tramite", "no"];
 const EXPERIENCIAS = ["primera", "uno", "varios"] as const;
+/** El tope técnico del aporte (el de Mi perfil, la ruta y el chat): sobre él, el monto no se guarda. */
+const APORTE_TOPE_CLP = RANGOS_PERFIL.aporte.max;
 const num = (x: unknown, min: number, max: number): number | undefined => (typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : undefined);
 const valor = (e: EstadoConversacion, k: keyof EstadoConversacion["perfil"]) => e.perfil[k]?.valor;
 
@@ -73,6 +79,8 @@ export function sembrarDesdeFila(e: EstadoConversacion, f: Record<string, unknow
   poner("pie", t.pieUF);
   poner("edad", t.edad);
   poner("deudas", t.deudasCLP);
+  // El aporte guardado (la página o una conversación anterior): un NULL es «Falta», también el de la asesoría vieja (decisión 15).
+  poner("aporte", f.aporte_mensual_clp == null ? undefined : num(Number(f.aporte_mensual_clp), 0, APORTE_TOPE_CLP));
   if (t.renta2CLP != null) { poner("compra", "dos"); poner("renta2", t.renta2CLP); poner("tipoRenta2", t.tipoRenta2); }
   else if (compraSoloDeFila(f)) poner("compra", "solo");
 }
@@ -137,6 +145,7 @@ export function perfilDeConversacion(e: EstadoConversacion): PerfilConversacion 
     renta2CLP: valor(e, "compra") === "dos" ? num(valor(e, "renta2"), 1, 1e9) : undefined,
     tipoRenta2: valor(e, "compra") === "dos" && TIPOS.includes(valor(e, "tipoRenta2") as TipoRenta) ? (valor(e, "tipoRenta2") as TipoRenta) : undefined,
     compraSolo: valor(e, "compra") === "solo" ? true : undefined,
+    aporteCLP: num(valor(e, "aporte"), 0, APORTE_TOPE_CLP),
     preaprobadoUF: num(valor(e, "preaprobadoUF"), 1, 1e5),
     // Lo que dejó en su perfil desde una simulación del depto («Sí, cámbialo»): el plazo y la tasa preaprobada.
     plazoAnios: num(valor(e, "plazo"), 5, 30), tasaPreaprobadaPct: num(valor(e, "tasaPre"), 1, 15),
@@ -201,7 +210,7 @@ export const PENDIENTES_CONVERSACION = ["objetivo", "aporte"] as const;
 /** La fila de inv_perfiles. `previo`: la fila de antes (o null). `aprobadaUF`: el tope con una aprobada vigente (puente-perfil.ts). */
 export function filaDeConversacion(userId: string, p: PerfilConversacion, previo: Record<string, unknown> | null, cfg: { tasaPct: number; uf: number }, o: { esPrueba: boolean; aprobadaTopeUF?: number | null; preaprobadoDocs?: PreaprobadoConversacion | null; afinado?: readonly DatoAfinar[]; ahora?: Date }): { fila: Record<string, unknown>; tope: Tope | null } {
   const antes = perfilTopeDeFila(previo);
-  const { comunas, donde, preaprobado, experiencia, tasaPreaprobadaPct, compraSolo, ...dePerfil } = p;
+  const { comunas, donde, preaprobado, experiencia, tasaPreaprobadaPct, compraSolo, aporteCLP, ...dePerfil } = p;
   // Lo dicho manda; lo que no se dijo, lo de antes. «Compro solo» borra la segunda renta (paso 5).
   const junto: PerfilTope = { ...antes, ...limpio(dePerfil) };
   if (compraSolo && dePerfil.renta2CLP == null) { delete junto.renta2CLP; delete junto.tipoRenta2; }
@@ -212,7 +221,7 @@ export function filaDeConversacion(userId: string, p: PerfilConversacion, previo
   const topePie = junto.pieUF != null ? topesDeCompra({ pieUF: junto.pieUF, creditoUF: null, camino: CAMINO_DE_HOY, piePct: piePctDe(fin) }).topePieUF : null;
   const sup = (previo?.tope_supuestos ?? {}) as Record<string, unknown>;
   const pendientesAntes = Array.isArray(sup.pendientes) ? (sup.pendientes as string[]) : null;
-  const pendientes = previo ? (pendientesAntes ?? []) : [...PENDIENTES_CONVERSACION];
+  const pendientes = (previo ? (pendientesAntes ?? []) : [...PENDIENTES_CONVERSACION]).filter((k) => aporteCLP == null || k !== "aporte");
   // La preaprobación: los documentos mandan (aprobada → «tengo»; en revisión → al menos «en trámite»); si no, lo dicho; si no, lo de antes.
   const pre: PreaprobadoConversacion = o.preaprobadoDocs ?? preaprobado ?? (PREAPROBADOS.includes(previo?.preaprobado as PreaprobadoConversacion) ? (previo!.preaprobado as PreaprobadoConversacion) : "no");
   const aprobada = o.aprobadaTopeUF != null && o.aprobadaTopeUF > 0;
@@ -232,6 +241,7 @@ export function filaDeConversacion(userId: string, p: PerfilConversacion, previo
     ...(junto.pieUF != null ? { pie_uf: junto.pieUF, pie_tiene: junto.pieUF > 0 ? "si" : "no", tope_pie_uf: topePie == null ? null : Math.floor(topePie / 10) * 10 } : {}),
     ...(junto.rentaCLP != null ? { renta_liquida_clp: Math.round(junto.rentaCLP), no_dice_renta: false } : {}),
     ...(junto.deudasCLP != null ? { otras_cuotas_clp: Math.round(junto.deudasCLP) } : {}),
+    ...(aporteCLP != null ? { aporte_mensual_clp: Math.round(aporteCLP) } : {}),
     ...(junto.tipoRenta ? { tipo_renta: junto.tipoRenta } : {}),
     ...(junto.edad != null ? { rango_edad: rangoDeEdad(junto.edad) } : {}),
     ...(tope ? { plazo_anios: tope.plazo } : {}),

@@ -46,7 +46,7 @@ export const CONVERSA_COPY = {
   escribiendo: "Franco está escribiendo…",
   error: "No pude responder recién. Intenta de nuevo.",
   campo: "Escríbele a Franco",
-  campoMonto: { renta: "Tu renta líquida, ej.: 1.500.000", renta2: "La renta de quien complementa, ej.: 1.200.000", pie: "Tu pie, ej.: 30 millones o UF 700", edad: "Tu edad", deudas: "Lo que pagas al mes en deudas" } as Partial<Record<ClaveDato, string>>,
+  campoMonto: { renta: "Tu renta líquida, ej.: 1.500.000", renta2: "La renta de quien complementa, ej.: 1.200.000", pie: "Tu pie, ej.: 30 millones o UF 700", edad: "Tu edad", deudas: "Lo que pagas al mes en deudas", aporte: "Lo que pondrías al mes" } as Partial<Record<ClaveDato, string>>,
   enviar: "Enviar",
   tuMensaje: "Tu mensaje",
   abc: "abc",
@@ -64,6 +64,7 @@ export const MONTO_GUIADO: Partial<Record<ClaveDato, { prefijo: "$" | null; ejem
   renta2: { prefijo: "$", ejemplo: "Ejemplo: 1.200.000", miles: true },
   pie: { prefijo: "$", ejemplo: "Ejemplo: 30.000.000", cambiaUF: true, miles: true },
   deudas: { prefijo: "$", ejemplo: "Ejemplo: 150.000", miles: true },
+  aporte: { prefijo: "$", ejemplo: "Ejemplo: 100.000", miles: true },
   edad: { prefijo: null, ejemplo: "Ejemplo: 35", miles: false },
 };
 /** Lo que manda el campo guiado, como lo lee el código: «$1.500.000», «UF 850», «35». */

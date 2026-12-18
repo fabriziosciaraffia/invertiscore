@@ -510,7 +510,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
       if (pie && pie.k === "pie" && topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF }, m) !== pie.topeUF) falta("el camino del pie no pasa por la misma regla del tope");
       if (pie && pie.k === "pie" && (topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF - 10 }, m) ?? 0) >= e.desde.precioUF) sobra("el camino del pie pide más pie del que hace falta");
     }
-  } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11"].includes(id)) {
+  } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11", "MP-12", "MP-13"].includes(id)) {
     afinarBanco(id, ctx, m, lineas, falta, sobra);
   } else if (id === "MP-06") {
     // Paso 6 (decisión 2 de la FASE 0, 18-dic-2026): sin máximo de producto, un tope técnico de $5.000.000 contra errores de tipeo.
@@ -546,7 +546,7 @@ function tarjetasAfinar(a: Afinar, razones: MiPerfil["razones"]): string[] {
 function guionCon(ctx: Ctx, r: Partial<Record<string, Evento>>): EstadoConversacion {
   const R: Record<string, Evento> = {
     experiencia: { tipo: "toca", id: "g:experiencia:primera" }, tipoRenta: { tipo: "toca", id: "g:tipoRenta:contrato" }, renta: { tipo: "dice", texto: "3.000.000", guiado: true },
-    compra: { tipo: "toca", id: "g:compra:solo" }, edad: { tipo: "dice", texto: "37", guiado: true }, pie: { tipo: "dice", texto: "UF 2.000", guiado: true },
+    compra: { tipo: "toca", id: "g:compra:solo" }, edad: { tipo: "dice", texto: "37", guiado: true }, pie: { tipo: "dice", texto: "UF 2.000", guiado: true }, aporte: { tipo: "dice", texto: "$100.000", guiado: true },
     financiamiento: { tipo: "toca", id: "g:financiamiento:80" }, deudas: { tipo: "dice", texto: "0", guiado: true }, preaprobado: { tipo: "toca", id: "g:preaprobado:no" }, ...r,
   } as Record<string, Evento>;
   let s = turno(estadoInicial({ cuenta: true }), { tipo: "empezar" }, ctx);
@@ -652,6 +652,26 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     lineas.push(c ? `${PERFIL_PAGINA.credito} ${PERFIL_PAGINA.creditoV(c.plazoAnios, m.tasaPct)}` : "(sin tope)");
     if (c?.plazoAnios !== 20) falta(`con 54 años el crédito no queda a 20 años (${c?.plazoAnios})`);
     if (tope !== e.tope?.uf) falta(`la página dice UF ${tope} y Franco UF ${e.tope?.uf}`);
+  }
+  // EL APORTE EN EL CHAT (paso 6, 18-dic-2026): lo que dice en la conversación llega a la fila y a la página, sale de los pendientes, y la
+  // conversación que se siembra después no lo vuelve a preguntar. $0 («Nada: que se pague solo») es un dato.
+  if (id === "MP-12" || id === "MP-13") {
+    const ev: Evento = id === "MP-12" ? { tipo: "dice", texto: "$80.000", guiado: true } : { tipo: "toca", id: "g:aporte:0" };
+    const esperado = id === "MP-12" ? 80_000 : 0;
+    const e = guionCon(ctx, { aporte: ev });
+    const p = perfilDeConversacion(e);
+    if (!p) { falta("la conversación no tiene un perfil que guardar"); return; }
+    const f1 = guardarFila({ ...base, aporte_mensual_clp: null }, p, m);
+    lineas.push(`aporte_mensual_clp: ${String(f1.aporte_mensual_clp)} · pendientes: ${JSON.stringify((f1.tope_supuestos as { pendientes?: unknown }).pendientes)}`);
+    if (f1.aporte_mensual_clp !== esperado) falta(`la fila no guarda el aporte dicho en el chat (${String(f1.aporte_mensual_clp)})`);
+    if (((f1.tope_supuestos as { pendientes?: string[] }).pendientes ?? []).includes("aporte")) sobra("el aporte dicho en el chat sigue en los pendientes");
+    const r = armarMiPerfil(f1, { m, aprob: null, enRevision: false, universo: ctx.universo, rindeMaxTres: ctx.rindeMaxTres });
+    const fila = `${PERFIL_PAGINA.perfil.aporte.k} · ${r.datos.aporte == null ? PERFIL_PAGINA.agregar : PERFIL_PAGINA.perfil.aporte.v(r.datos.aporte)}`;
+    lineas.push(fila);
+    if (r.faltan.includes("aporte") || r.datos.aporte !== esperado) falta(`la página no muestra el aporte dicho en el chat (${fila})`);
+    const e2 = estadoInicial({ cuenta: true });
+    sembrarDesdeFila(e2, f1);
+    if (e2.perfil.aporte?.valor !== esperado) falta(`la conversación sembrada desde la fila no sabe el aporte (${JSON.stringify(e2.perfil.aporte)})`);
   }
 }
 

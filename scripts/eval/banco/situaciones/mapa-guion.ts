@@ -140,4 +140,14 @@ export const CASOS_MAPA_GUION: CasoMapa[] = [
   { id: "MG-89", fuente: "variante", variante_de: "MG-81", texto: "gano dos palos quinientos", paso: "renta", espera: { accion: "dato", si: [{ re: /\$2\.500\.000/, por: "lee «dos palos quinientos» como $2.000.000" }] } },
   { id: "MG-90", fuente: "variante", variante_de: "MG-81", texto: "800 lucas liquidas", paso: "renta", espera: { accion: "dato", si: [{ re: /\$800\.000/, por: "no lee las lucas" }] } },
   { id: "MG-91", fuente: "variante", variante_de: "MG-81", texto: "un palo 200", paso: "renta", espera: { accion: "dato", si: [{ re: /\$1\.200\.000/, por: "lee «un palo 200» mal" }] } },
+  // ── EL APORTE EN EL CHAT (paso 6 del recorrido, punto 2 de la aprobación de la FASE 0 de Mi perfil, 18-dic-2026): después del pie, «Si el
+  //    arriendo no cubre el dividendo y los gastos, ¿cuánto pondrías al mes como máximo?», con «Nada: que se pague solo» y el campo del monto.
+  //    Sin máximo de producto: sobre $5.000.000 (el tope técnico contra errores de tipeo), «Revisa el monto» y la pregunta sigue abierta. ──
+  { id: "MG-92", fuente: "pedido-fabrizio", texto: "$100.000", paso: "aporte", espera: { accion: "dato", si: [{ re: /hasta \$100\.000 al mes/, por: "no anota el aporte" }], no: [{ re: /entre \$|de \$0 a|como mucho \$300/, por: "menciona un rango del aporte" }] } },
+  { id: "MG-93", fuente: "variante", variante_de: "MG-92", texto: "unas 150 lucas", paso: "aporte", espera: { accion: "dato", si: [{ re: /hasta \$150\.000 al mes/, por: "no lee las lucas como el aporte" }] } },
+  { id: "MG-94", fuente: "variante", variante_de: "MG-92", texto: "200", paso: "aporte", espera: { accion: "dato", si: [{ re: /hasta \$200\.000 al mes/, por: "lee «200» como algo distinto de \$200.000 al mes" }] } },
+  { id: "MG-95", fuente: "pedido-fabrizio", texto: "Nada: que se pague solo", paso: "aporte", espera: { accion: "dato", si: [{ re: /que se pague solo/, por: "no anota el aporte en cero" }], no: [{ re: /se pagan solos?.*conviene|flujo/i, cat: "responde_otra", por: "lo toma como el tema del flujo" }] } },
+  { id: "MG-96", fuente: "variante", variante_de: "MG-95", texto: "nada", paso: "aporte", espera: { accion: "dato", si: [{ re: /que se pague solo/, por: "no lee «nada» como \$0" }] } },
+  { id: "MG-97", fuente: "variante", variante_de: "MG-95", texto: "que se pague solo", paso: "aporte", espera: { accion: "dato", si: [{ re: /Anotado: que se pague solo/, por: "no lee «que se pague solo» como \$0" }] } },
+  { id: "MG-98", fuente: "pedido-fabrizio", texto: "$9.000.000", paso: "aporte", espera: { accion: "cualquiera", si: [{ re: /Revisa el monto/, por: "no avisa un monto sobre el tope técnico" }], no: [{ re: /Anotado/, por: "anota un aporte de \$9.000.000" }] }, nota: "el tope técnico, \$5.000.000" },
 ];

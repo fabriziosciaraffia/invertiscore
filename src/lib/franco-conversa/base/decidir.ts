@@ -30,6 +30,9 @@ import { INVERTIR_CON_FRANCO, NOTA_INVERTIR, VER_ESTE_DEPTO, notaVer } from "./p
 import { cifrasDeTextos, miles, pct, textoDe, ufDeTextos, type IdPlantilla, type Parte } from "./plantillas";
 import { rindeComunas, type RindeComunas } from "../rinde-comunas";
 import { SUPUESTO_TEXTO } from "./supuestos";
+import { RANGOS_PERFIL } from "@/lib/asesoria/mi-perfil-pagina";
+/** El tope técnico del aporte contra errores de tipeo: el mismo de Mi perfil y del servidor ($5.000.000). */
+const APORTE_MAX_CLP = RANGOS_PERFIL.aporte.max;
 import { OPC_DOS_COMUNAS, OPC_DOS_DEPTOS, porQueCmp } from "./comparar-mapa-charla";
 import { conclusionZonas, OPC_ABRIR_ZONAS, preguntaZonas, respuestaZonas, tablaZonas, ZONAS_COPY, type ZonaCmp } from "./comparar-zonas";
 import type { DeptoCmpMapa } from "@/lib/explorar/comparar-mapa";
@@ -106,10 +109,15 @@ const OPC_GUION: Partial<Record<ClaveDato, Opcion[]>> = {
   compra: [{ id: "g:compra:solo", texto: "Compro solo" }, { id: "g:compra:dos", texto: "Complemento renta" }],
   financiamiento: [{ id: "g:financiamiento:80", texto: "80 %" }, { id: "g:financiamiento:85", texto: "85 %" }, { id: "g:financiamiento:90", texto: "90 %" }, { id: "g:financiamiento:nose", texto: "No sé" }],
   preaprobado: [{ id: "g:preaprobado:tengo", texto: "Sí" }, { id: "g:preaprobado:tramite", texto: "En trámite" }, { id: "g:preaprobado:no", texto: "No" }],
+  // El aporte (paso 6, 18-dic-2026): el monto se escribe en el campo; el botón es la respuesta en cero.
+  aporte: [{ id: "g:aporte:0", texto: "Nada: que se pague solo" }],
   donde: [{ id: "elegir_mapa", texto: "Elegir en el mapa" }, { id: "pedir_estacion", texto: "Cerca del metro" }, { id: "donde_conviene", texto: "Me da igual" }],
 };
-const ORDEN_GUION: readonly ClaveDato[] = ["experiencia", "tipoRenta", "renta", "compra", "renta2", "tipoRenta2", "edad", "pie", "financiamiento", "deudas", "preaprobado", "donde"];
-const MONTOS: ReadonlySet<ClaveDato> = new Set<ClaveDato>(["renta", "renta2", "edad", "pie", "deudas"]);
+/** EL APORTE EN EL CHAT (paso 6 del recorrido, punto 2 de la aprobación de la FASE 0 de Mi perfil, 18-dic-2026): el guion lo pregunta
+ *  después del pie. Sin máximo de producto: solo el tope técnico contra errores de tipeo (APORTE_MAX_CLP, el mismo de la página y el
+ *  servidor), con «Revisa el monto». */
+const ORDEN_GUION: readonly ClaveDato[] = ["experiencia", "tipoRenta", "renta", "compra", "renta2", "tipoRenta2", "edad", "pie", "aporte", "financiamiento", "deudas", "preaprobado", "donde"];
+const MONTOS: ReadonlySet<ClaveDato> = new Set<ClaveDato>(["renta", "renta2", "edad", "pie", "aporte", "deudas"]);
 const OPC_FILTROS: Opcion[] = [{ id: "filtro:dormitorios", texto: "Dormitorios" }, { id: "filtro:precio", texto: "Precio máximo" }, { id: "filtro:solos", texto: "Que se paguen solos" }];
 const OPC_SALIDA: Opcion[] = [{ id: "donde_conviene", texto: "Dónde más conviene" }, { id: "elegir_mapa", texto: "Elegir en el mapa" }];
 /** «¿Te muestro dónde te alcanzan?» se contesta con «Dónde me alcanza» (corrección 6: la opción calza con la pregunta). */
@@ -933,8 +941,13 @@ function aplicarDatos(e: EstadoConversacion, b: B, c: Clasificacion, fuente: "di
   if (d.pieUF != null) { setDato(e, "pie", d.pieUF, fuente); if (!corrige.has("pie") && (c.piePesos || e.modo === "libre")) acuses.push(c.piePesos ? ["acuse_pie_uf", { uf: d.pieUF, clp: c.pieCLP ?? null }] : ["acuse_anotado"]); }
   if (d.edad != null) { setDato(e, "edad", d.edad, fuente); if (!corrige.has("edad")) acuses.push(["acuse_anotado"]); }
   if (d.deudasCLP != null) { setDato(e, "deudas", d.deudasCLP, fuente); if (!corrige.has("deudas")) acuses.push(d.deudasCLP === 0 ? ["acuse_sin_deudas"] : ["acuse_anotado"]); }
+  // El aporte: sobre el tope técnico no se anota (un error de tipeo) y la pregunta sigue abierta con «Revisa el monto».
+  if (d.aporteCLP != null) {
+    if (d.aporteCLP > APORTE_MAX_CLP) acuses.push(["acuse_revisa_monto"]);
+    else { setDato(e, "aporte", Math.round(d.aporteCLP), fuente); acuses.push(["acuse_aporte", { clp: Math.round(d.aporteCLP) }]); }
+  }
   // Un solo acuse por turno: la corrección manda, después el tipo de renta y el pie en UF; «Anotado» una vez.
-  const orden: IdPlantilla[] = ["acuse_corrige", "acuse_preaprobado", "acuse_tipo_renta", "acuse_pie_uf", "acuse_monto", "acuse_sin_deudas", "acuse_anotado"];
+  const orden: IdPlantilla[] = ["acuse_corrige", "acuse_revisa_monto", "acuse_preaprobado", "acuse_tipo_renta", "acuse_pie_uf", "acuse_monto", "acuse_aporte", "acuse_sin_deudas", "acuse_anotado"];
   acuses.sort((a, x) => orden.indexOf(a[0]) - orden.indexOf(x[0]));
   if (fueraDeTurno.length && acuses[0]?.[0] !== "acuse_corrige") {
     const pesosDelTexto = (v: number) => (texto.match(/\d[\d.]*/g) ?? []).map((x) => Number(x.replace(/\./g, ""))).find((n) => n > 0 && Math.abs(n - v) <= v * 0.02);
@@ -1347,6 +1360,7 @@ function opcion(e: EstadoConversacion, b: B, ctx: Ctx, id: string) {
   if (tipo === "g" || tipo === "t") {
     const k = a as ClaveDato;
     if (k === "tipoRenta") aplicarDatos(e, b, { datos: { tipoRenta: x as TipoRenta } }, "opcion");
+    else if (k === "aporte") aplicarDatos(e, b, { datos: { aporteCLP: Number(x) } }, "opcion");
     else {
       setDato(e, k, x, "opcion");
       if (k === "experiencia") b.di("acuse_experiencia", { primera: x === "primera" });

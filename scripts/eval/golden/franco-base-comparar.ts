@@ -186,7 +186,9 @@ export function compararCharla(ctx: Ctx): string[] {
   const GUION_P = new Set(["guion", "guion_corto", "retoma_guion", "retomar_corto", "reencauce", "intro_dos_datos", "intro_afinar"]);
   let conBoton = 0, conPropia = 0;
   for (const { clave, e } of pasos) {
-    if (["financiamiento", "deudas"].includes(clave)) continue;
+    // Acta 18-dic-2026 (paso 6): el aporte va después del pie, como el financiamiento y las deudas; con el tope estimado y nada que alcance
+    // en el lugar, Franco pide los datos que lo confirman (edad, deudas) antes de seguir el guion, igual que en esos dos pasos.
+    if (["aporte", "financiamiento", "deudas"].includes(clave)) continue;
     for (const ped of PEDIDOS_LUGAR.filter((x) => x.lugar)) {
       const r1 = decidir(e, { tipo: "dice", texto: ped.texto }, ctx);
       const ps = r1.decision.partes.map((x) => x.p);

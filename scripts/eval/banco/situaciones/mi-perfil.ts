@@ -37,4 +37,6 @@ export const CASOS_MI_PERFIL: Caso[] = [
   { id: "MP-09", fuente: "pedido-fabrizio", texto: "(con Franco abierto, afina en la página sus deudas, $500.000, y vuelve a preguntarle hasta cuánto le alcanza)", espera: { accion: "cualquiera" }, nota: "«Tu tope baja de UF X a UF Y»; Franco dice esa cifra y su guardado no pisa las deudas" },
   { id: "MP-10", fuente: "pedido-fabrizio", texto: "(le dice a Franco que complementa renta con $1.000.000 con contrato; después marca «Compro solo» en la página)", espera: { accion: "cualquiera" }, nota: "la página lo dice y «Tu tope sube de UF X a UF Y»; «Compro solo» lo borra y Franco lo sabe" },
   { id: "MP-11", fuente: "pedido-fabrizio", texto: "(le dice a Franco que tiene 54 años)", espera: { accion: "cualquiera" }, nota: "«Tu edad · 54 años», «Tu tope baja de UF X a UF Y», crédito a 20 años" },
+  { id: "MP-12", fuente: "pedido-fabrizio", texto: "(en el chat, a «¿cuánto pondrías al mes como máximo?», escribe $80.000)", espera: { accion: "cualquiera" }, nota: "la fila guarda $80.000, sale de los pendientes, la página dice «Hasta $80.000» y el chat sembrado no lo vuelve a preguntar" },
+  { id: "MP-13", fuente: "pedido-fabrizio", texto: "(en el chat toca «Nada: que se pague solo»)", espera: { accion: "cualquiera" }, nota: "$0 es un dato: «Nada: que se pague solo» en la página, no «Falta»" },
 ];

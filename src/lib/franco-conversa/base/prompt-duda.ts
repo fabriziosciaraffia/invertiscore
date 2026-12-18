@@ -99,6 +99,7 @@ export function variableDuda(p: { e: EstadoConversacion; despues: string; pregun
   const e = p.e, v = (k: string) => e.perfil[k as keyof typeof e.perfil]?.valor;
   const sabe: string[] = [];
   if (v("renta") != null) sabe.push(`- Recibe al mes, líquido: $${miles(Number(v("renta")))}.`);
+  if (v("aporte") != null) sabe.push(Number(v("aporte")) <= 0 ? "- Si el arriendo no cubre el dividendo y los gastos, no pondría nada al mes: quiere que se pague solo." : `- Si el arriendo no cubre el dividendo y los gastos, pondría al mes como máximo: $${miles(Number(v("aporte")))}.`);
   if (v("compra") === "dos" && v("renta2") != null) sabe.push(`- Complementa renta con otra persona, que recibe al mes, líquido: $${miles(Number(v("renta2")))} (el tope se calcula con las dos rentas).`);
   if (v("pie") != null) sabe.push(`- Tiene para el pie: UF ${miles(Number(v("pie")))}.`);
   // Ronda 7 (invierte-sin-abrir): con la hoja de la firma abierta, «¿qué datos necesitas, el RUT?» recibía «no necesito el RUT».

@@ -19,7 +19,7 @@ import { deptoPorPrecio, nombrarPorPrecio, precioNombrado } from "./depto-por-pr
 export interface Clasificacion {
   /** Tocó (o escribió tal cual) una de las opciones en pantalla. */
   opcion?: Opcion;
-  datos: { renta?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; compra?: "solo" | "dos"; renta2?: number; preaprobadoUF?: number };
+  datos: { renta?: number; pieUF?: number; edad?: number; deudasCLP?: number; tipoRenta?: TipoRenta; compra?: "solo" | "dos"; renta2?: number; preaprobadoUF?: number; aporteCLP?: number };
   /** Lo que el código sabe responder sin el modelo (Familia 2, 04-dic-2026). */
   temas?: TemaGeneral[];
   /** Una pregunta sobre un depto de la pantalla (Familia 2): cuál (id por su nombre, o su número) y qué quiere saber. */
@@ -440,6 +440,8 @@ const NIEGA_DATO: Array<[ClaveDato, RegExp]> = [
 export function datosQueNiega(sinPunt: string): ClaveDato[] {
   return NIEGA_DATO.filter(([, re]) => re.test(sinPunt)).map(([k]) => k);
 }
+/** «Nada», «cero», «que se pague solo», «no pondría nada», «ni un peso» como respuesta a la pregunta del aporte (el texto ya normalizado). */
+const APORTE_NADA = /^(?:no|nada|cero|0|\$ ?0|ni un peso|ninguno|ninguna|no pondria nada|no pongo nada|nada de nada|nada que se pague solo|que se pague solo|que se pague sol[oa]|se paga solo|que se pague sola|nada se paga solo|no nada)$/;
 export function clasificar(texto0: string, e: EstadoConversacion, uf: number, deptos: ReadonlyArray<{ id: string; nombres: string[]; precioUF?: number }> = []): Clasificacion {
   // UN DEPTO A LA VISTA NOMBRADO POR SU PRECIO (agregado a la cuarta prueba del recorrido, punto 8): «el de uf 1589» pasa a ser «el de
   // <su nombre>», así lo lee como un depto y no como un monto (un pie de UF 1.589).
@@ -459,6 +461,10 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   // tiene botones se tomaba solo con el texto exacto del botón. Lo fija el banco de preguntas (MG-47, MG-48).
   const opEscrita = opcionConOtrasPalabras(sinPunt, e);
   if (opEscrita) { out.opcion = opEscrita; return out; }
+  // 1 ter · «NADA» AL APORTE (paso 6, el aporte en el chat, 18-dic-2026): a «¿cuánto pondrías al mes como máximo?», «nada», «cero», «que se
+  // pague solo» o «no pondría nada» es $0 (el botón «Nada: que se pague solo» escrito con otras palabras), antes de que «se paga solo»
+  // se lea como el tema del flujo. Lo fija el banco (AP-xx).
+  if (e.preguntaAbierta?.tipo === "dato" && e.preguntaAbierta.clave === "aporte" && APORTE_NADA.test(sinPunt)) { out.datos.aporteCLP = 0; return out; }
   // Lo que Franco acaba de proponer se explica (punto 1), y pedir verlos todos nunca va al modelo (punto 3).
   const algoPropuesto = e.mirando.tres.length > 0 || e.preguntaAbierta?.tipo === "propuesta" || !!e.mirando.deptoAbierto;
   const pq = sinPunt.match(POR_QUE);
@@ -704,7 +710,9 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
       let porPista = false;
       // `porPalabra`: la cláusula nombra el dato («pie», «gano», «deuda»). Sin palabra, la clave sale de la pregunta abierta o de una pista.
       let porPalabra = true;
-      if (/deuda|credito de consumo|tarjeta|pago .*al mes/.test(limpia)) clave = "deudas";
+      // EL APORTE (18-dic-2026): con su pregunta abierta, un monto es lo que pondría al mes, salvo que nombre otro dato.
+      if (pide === "aporte" && !/deuda|credito de consumo|tarjeta|\bpie\b|\bgan(o|as|a|amos)\b|sueldo|liquid/.test(limpia)) clave = "aporte";
+      else if (/deuda|credito de consumo|tarjeta|pago .*al mes/.test(limpia)) clave = "deudas";
       else if (/\bpie\b|ahorr|para invertir|disponible/.test(limpia) || contado) clave = "pie";
       else if (enTotal) clave = "renta";
       else if (pide === "renta2" && !juntos) clave = "renta2";
@@ -738,6 +746,7 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
       else if (clave === "renta") { out.datos.renta = rentaDe(m, uf); if (juntos) out.datos.renta2 = 0; }
       else if (clave === "renta2") out.datos.renta2 = rentaDe(m, uf);
       else if (clave === "deudas") out.datos.deudasCLP = deudasDe(m, uf);
+      else if (clave === "aporte") out.datos.aporteCLP = deudasDe(m, uf);
       else if (clave === "pie") {
         const r0 = pieDe(m, uf);
         // Ambiguo, pero Franco acaba de decir una de las dos lecturas: esa (Familia 4). Con el pie en cero ya dicho, no se pregunta «¿Son

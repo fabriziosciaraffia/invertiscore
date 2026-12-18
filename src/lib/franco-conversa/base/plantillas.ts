@@ -66,6 +66,7 @@ export const GUION_TEXTO = {
   tipoRenta2: "¿Y cómo recibe sus ingresos?",
   edad: "¿Qué edad tienes? Mientras más joven, a más años presta el banco.",
   pie: "¿Cuánto tienes hoy para el pie? Lo habitual es entre 10 % y 20 % del precio.",
+  aporte: "Si el arriendo no cubre el dividendo y los gastos, ¿cuánto pondrías al mes como máximo?",
   financiamiento: "¿Cuánto te financia el banco? Lo habitual es 80 %; algunos llegan a 85 % o 90 %.",
   deudas: "¿Cuánto pagas al mes en otras deudas? Si no tienes, escribe 0.",
   preaprobado: "¿Tienes preaprobación del banco?",
@@ -82,6 +83,7 @@ export const REENCAUCE_TEXTO: Record<string, string> = {
   tipoRenta2: "Volvamos a la otra renta: ¿cómo recibe sus ingresos?",
   edad: "Volvamos a tu edad: ¿cuántos años tienes?",
   pie: "Volvamos a lo del pie: ¿cuánto tienes hoy?",
+  aporte: "Volvamos a lo que pondrías al mes: ¿cuánto, como máximo?",
   financiamiento: "Volvamos a lo del financiamiento: ¿cuánto te financia el banco?",
   deudas: "Volvamos a tus deudas: ¿cuánto pagas al mes en otras deudas?",
   preaprobado: "Volvamos a la preaprobación: ¿la tienes?",
@@ -98,6 +100,9 @@ export const PLANTILLAS = {
     (d) => (Number(d.uf) <= 0 ? "Anotado: sin pie por ahora." : d.clp ? `Anotado tu pie: $${miles(Number(d.clp))}, unas UF ${miles(d.uf)}.` : `Anotado tu pie: unas UF ${miles(d.uf)}.`)),
   acuse_monto: p(false, (d) => `Anoto ${d.monto}.`),
   acuse_sin_deudas: p(false, () => "Bien, sin otras deudas."),
+  // El aporte (paso 6, 18-dic-2026): cero es que se pague solo; si no, el monto a miles, como lo escribió.
+  acuse_aporte: p(false, (d) => (Number(d.clp) <= 0 ? "Anotado: que se pague solo." : `Anotado: hasta $${miles(Number(d.clp))} al mes.`)),
+  acuse_revisa_monto: p(false, () => "Revisa el monto."),
   acuse_experiencia: p(false, (d) => (d.primera ? "Bien, partimos de cero." : "Bien, ya sabes cómo es.")),
   acuse_financiamiento_nose: p(false, () => "Uso 80 % de financiamiento, que es lo habitual."),
   /** Repitió una cifra que Franco acaba de decir (Familia 4): un acuse, el perfil no cambia. */
