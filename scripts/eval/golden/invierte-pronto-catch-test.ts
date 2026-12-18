@@ -126,8 +126,8 @@ export async function runInviertePronto(): Promise<{ hard: number }> {
       ];
       for (const sinCuenta of [false, true]) {
         const html = renderToStaticMarkup(createElement(TarjetaPin, {
-          pines, seleccionado: AVISO, uf: 39000, analizados: {}, guardados: new Set<string>(), generando: null, error: null,
-          alCambiar: () => {}, alCerrar: () => {}, alGuardar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, sinCuenta,
+          pines, seleccionado: AVISO, uf: 39000, analizados: {}, generando: null, error: null,
+          alCambiar: () => {}, alCerrar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, sinCuenta,
           inscritos: new Set<string>(), alInvertir: () => {},
         }));
         const tarjetas = html.split('data-explorar="tarjeta"').slice(1);
@@ -145,8 +145,8 @@ export async function runInviertePronto(): Promise<{ hard: number }> {
       }
       // Inscrito: la etiqueta en lugar del botón.
       const inscrito = renderToStaticMarkup(createElement(TarjetaPin, {
-        pines: [pin(AVISO)], seleccionado: AVISO, uf: 39000, analizados: {}, guardados: new Set<string>(), generando: null, error: null,
-        alCambiar: () => {}, alCerrar: () => {}, alGuardar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, inscritos: new Set([AVISO]), alInvertir: () => {},
+        pines: [pin(AVISO)], seleccionado: AVISO, uf: 39000, analizados: {}, generando: null, error: null,
+        alCambiar: () => {}, alCerrar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, inscritos: new Set([AVISO]), alInvertir: () => {},
       }));
       if (inscrito.includes('data-invierte="boton"') || !inscrito.includes(">Inscrito en Invierte con Franco<")) F("1 · inscrito, la tarjeta no cambia el botón por «Inscrito en Invierte con Franco»");
 

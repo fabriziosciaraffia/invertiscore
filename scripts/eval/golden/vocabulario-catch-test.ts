@@ -30,6 +30,9 @@
 // 15 · LA LISTA DEL MAPA (acta 18-dic-2026, la prueba de Fabrizio en su iPhone): arriba, una sola línea con el total («7.223 deptos»),
 //      sin el desglose de los chips; sin «Avísame de nuevos» (la función y su diálogo se quedan: solo sale la entrada de la lista); y
 //      cada fila sin Compartir ni el corazón, que siguen en la tarjeta del depto. La lista es la misma en el teléfono y en el PC.
+// 16 · SIN CORAZÓN (acta 18-dic-2026, decisión de Fabrizio: nadie lo usa, cero guardados de personas reales): la tarjeta del depto queda
+//      con Compartir solo; «Guardados» deja de montarse en el inicio y el mapa deja de leer los guardados al entrar. Se quedan el motivo
+//      de registro «guardar» (un enlace de vuelta viejo no se rompe), la ruta /api/explorar/guardados y la tabla con sus datos.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -52,6 +55,8 @@ import { COMPARAR_MAPA_COPY } from "../../../src/lib/explorar/comparar-mapa";
 import { lineaGuardado, tablaComparacion, type DeptoGuardado } from "../../../src/lib/explorar/guardados";
 import { ORDENES, desgloseBarra, type PinMapa } from "../../../src/lib/explorar/portal";
 import { ListaPortal } from "../../../src/app/explorar/lista-portal";
+import { TarjetaPin } from "../../../src/app/explorar/tarjeta-pin";
+import { MOTIVOS_REGISTRO } from "../../../src/lib/explorar/abierto";
 import { flujoConRotulo } from "../../../src/lib/explorar/explorar";
 
 (require as unknown as { extensions: Record<string, (m: { exports: unknown }) => void> }).extensions[".css"] = (m) => { m.exports = {}; };
@@ -296,12 +301,13 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   // tarjeta, arriba de Compartir y Guardar está la cabecera de la hoja (con la ✕), que gana: para ellos cuenta solo lo de abajo.
   const decls = (css: string, sel: string) => Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g)).filter((m) => m[1].split(",").map((x) => x.trim()).includes(sel)).map((m) => m[2]).join(";");
   const px = (d: string, prop: string) => { const m = d.match(new RegExp(`(?:^|[;\\s])${prop}:\\s*(-?\\d+)px`)); return m ? Number(m[1]) : null; };
-  for (const sel of [".ex-boton", ".ex-entrar", ".ex-corazon", ".ex-compartir"]) {
+  // ⚠ ACTA 18-dic-2026: sin corazón (§16), Compartir queda solo con su área de toque.
+  for (const sel of [".ex-boton", ".ex-entrar", ".ex-compartir"]) {
     const base = decls(exCss, sel), tras = decls(exCss, `${sel}::after`);
     const alto = px(base, "height") ?? px(base, "min-height") ?? 0;
     const arriba = -(px(tras, "top") ?? px(tras, "inset") ?? 0), abajo = -(px(tras, "bottom") ?? px(tras, "inset") ?? 0);
     const borde = Number((base.match(/(?:^|[;\s])border:\s*(\d+)px/) ?? [])[1] ?? 0), adentro = alto - 2 * borde;
-    const icono = sel === ".ex-corazon" || sel === ".ex-compartir";
+    const icono = sel === ".ex-compartir";
     const toque = icono ? adentro + abajo : adentro + arriba + abajo;
     if (!/position:\s*relative/.test(base) || !/content:\s*""/.test(tras) || !/position:\s*absolute/.test(tras) || toque < 44)
       F(`14 · ${sel} tiene ${toque} px de área de toque (${adentro} adentro del borde + ${icono ? 0 : arriba} + ${abajo}): el mínimo es 44`);
@@ -334,11 +340,37 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   // Lo que se queda: la tarjeta del depto con los dos íconos, y la función de «Avísame» con su diálogo y la vuelta del registro.
   const tarjeta = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx"));
   const iconos = tarjeta.slice(tarjeta.indexOf("<span className=\"ex-iconos\">"), tarjeta.indexOf("</span>", tarjeta.indexOf("<span className=\"ex-iconos\">")));
-  if (!iconos || !/<BotonCompartir alTocar=\{\(\) => alCompartir\(p\)\}/.test(iconos) || !/<Corazon guardado=\{guardados\.has\(p\.avisoId\)\} alTocar=\{\(\) => alGuardar\(p\.avisoId\)\} \/>/.test(iconos)) F("15 · la tarjeta del depto perdió Compartir o el corazón");
+  if (!iconos || !/<BotonCompartir alTocar=\{\(\) => alCompartir\(p\)\}/.test(iconos) ) F("15 · la tarjeta del depto perdió Compartir"); // ⚠ ACTA 18-dic-2026: el corazón salió también de la tarjeta (§16)
   const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
   if (!/\{avisame && \(\s*<AvisameDialogo/.test(cli) || !/if \(v\.motivo === "avisame"\)/.test(cli) || !/export function AvisameDialogo\(/.test(leer("src/app/explorar/avisame-dialogo.tsx"))) F("15 · se borró la función de «Avísame de nuevos» (solo sale su entrada de la lista)");
   const lis = sinComentarios(leer("src/app/explorar/lista-portal.tsx"));
   if (/alAvisame|BotonCompartir|<Corazon|alGuardar|alCompartir|LineasDesglose/.test(lis)) F("15 · lista-portal.tsx todavía cablea «Avísame», Compartir, el corazón o el desglose");
+
+  // ── 16 · SIN CORAZÓN (acta 18-dic-2026) ──
+  for (const sinCuenta of [false, true]) {
+    const t = renderToStaticMarkup(createElement(TarjetaPin as unknown as React.FC<Record<string, unknown>>, {
+      pines: [PIN_L, PIN_L2], seleccionado: PIN_L.avisoId, uf: 39000, analizados: {}, generando: null, error: null,
+      alCambiar() {}, alCerrar() {}, alAnalizar() {}, alCompartir() {}, sinCuenta,
+      guardados: new Set<string>(), alGuardar() {}, // las props de antes: la tarjeta sin corazón las ignora (así el rojo de hoy mide, no se cae)
+    }));
+    const quien = sinCuenta ? "sin cuenta" : "con cuenta";
+    const nComp = (t.match(/data-explorar="compartir"/g) ?? []).length;
+    if (nComp !== 2) F(`16 · la tarjeta (${quien}) no lleva Compartir en cada depto (${nComp} de 2)`);
+    if (/data-explorar="corazon"|ex-corazon/.test(t)) F(`16 · la tarjeta (${quien}) sigue con el corazón`);
+  }
+  const tarjetaSrc = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx"));
+  if (/function Corazon\b|<Corazon\b|alGuardar|guardados/.test(tarjetaSrc)) F("16 · tarjeta-pin.tsx todavía define o cablea el corazón");
+  if (/\.ex-corazon/.test(sinComentariosCss(exCss))) F("16 · explorar.css conserva reglas del corazón");
+  const casa = sinComentarios(leer("src/app/dashboard/page.tsx"));
+  if (/<GuardadosCasa\b|guardadosParaCasa\(/.test(casa)) F("16 · el inicio sigue montando «Guardados» o leyéndolos");
+  const ps = sinComentarios(leer("src/lib/explorar/portal-servidor.ts"));
+  const cuentaFn = ps.slice(ps.indexOf("export async function cuentaPortal"), ps.indexOf("\n}\n", ps.indexOf("export async function cuentaPortal")));
+  if (!cuentaFn || /guardadosDe\(|explorar_guardados|guardados/.test(cuentaFn)) F("16 · el mapa sigue leyendo los guardados al entrar (cuentaPortal)");
+  const cliG = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
+  if (/\/api\/explorar\/guardados|alternarGuardado|setGuardados/.test(cliG)) F("16 · el mapa todavía guarda o lleva el estado de los guardados");
+  // Lo que se queda.
+  if (!MOTIVOS_REGISTRO.includes("guardar") || !/v\.motivo === "guardar"/.test(cliG)) F("16 · se perdió el motivo de registro «guardar» (un enlace de vuelta viejo se rompería)");
+  if (!/export async function POST/.test(leer("src/app/api/explorar/guardados/route.ts")) || !/from\("explorar_guardados"\)\.upsert/.test(ps)) F("16 · se borró la ruta de los guardados o su escritura (se quedan)");
 }
 
 export async function runVocabularioTier(): Promise<{ hard: number }> {

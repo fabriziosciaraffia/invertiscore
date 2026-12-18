@@ -21,7 +21,7 @@
   font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .ex-boton-suave { border-color: var(--franco-border-strong, var(--franco-border)); font-weight: 500; }
 .ex-boton[data-activo="1"] { background: var(--franco-text); border-color: var(--franco-text); color: var(--franco-card); }
-.ex-boton:focus-visible, .ex-chip:focus-visible, .ex-cta:focus-visible, .ex-enlace:focus-visible, .ex-corazon:focus-visible, .ex-zona:focus-visible, .ex-hoja:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
+.ex-boton:focus-visible, .ex-chip:focus-visible, .ex-cta:focus-visible, .ex-enlace:focus-visible, .ex-zona:focus-visible, .ex-hoja:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
 /* «¿Cómo se calcula?» (30-oct-2026; desde el 03-nov abre la hoja directo, en el teléfono y en el PC, sin tooltip): el acceso más
    importante de la barra, a la derecha. EN EL PC, «ⓘ ¿Cómo se calcula?» en texto, separado, para que se lea distinto de lo que se
    opera. EN EL TELÉFONO, un botón redondo en tinta con la ⓘ en blanco, más grande que un chip (40 px contra 36), y «Cómo se
@@ -151,12 +151,8 @@
 .ex-linea3 { font-size: 12px; color: var(--franco-text-secondary); font-variant-numeric: tabular-nums; }
 /* El corazón: contorno gris; guardado, relleno en tinta, el mismo token del fondo de «Analizar este» (.ex-cta). Sin rojo: el
    rojo queda para comprar, la oferta y el regalo (29-oct-2026). */
-.ex-corazon { flex: none; width: 32px; height: 32px; margin: -6px -6px 0 0; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; cursor: pointer; }
-.ex-corazon-svg { display: block; fill: none; stroke: var(--franco-text-muted); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.ex-corazon[data-guardado="1"] .ex-corazon-svg { fill: var(--franco-text); stroke: var(--franco-text); }
 /* «Compartir» (02-nov-2026): el mismo gris de contorno que el corazón, al lado. Sin color propio. */
 .ex-iconos { flex: none; display: inline-flex; align-items: center; gap: 2px; margin: -6px -6px 0 0; }
-.ex-iconos .ex-corazon { margin: 0; }
 .ex-compartir { flex: none; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 999px; background: none; cursor: pointer; color: var(--franco-text-muted); }
 .ex-compartir-svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
 .ex-compartir:hover, .ex-compartir:focus-visible { color: var(--franco-text); }
@@ -223,7 +219,6 @@
 .ex-mini .ex-img-etq { display: none; }
 .ex-fila-datos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .ex-precio-l { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ex-fila-l .ex-corazon { margin: 0; }
 .ex-vacia { margin: 16px; font-size: 14px; line-height: 1.5; color: var(--franco-text-secondary); }
 .ex-lista-fin { height: 1px; }
 .ex-boton-mapa { position: fixed; left: 50%; bottom: calc(18px + var(--alto-aviso-cookies, 0px) + env(safe-area-inset-bottom)); z-index: 9; transform: translateX(-50%); height: 44px; padding: 0 22px; border: 0; border-radius: 999px;
@@ -826,8 +821,6 @@
    6 px a los lados y arriba y 12 abajo, porque en la tarjeta los 6 de arriba son de la cabecera de la hoja (la que tiene la ✕, que
    tiene que seguir ganando): 32 + 12 = 44 en la tarjeta, 50 en la lista. Entre ellos dos (van pegados) cada uno sale 1 px y no le
    quita toques al otro. Lo fija VOCABULARIO §14. */
-.ex-boton, .ex-entrar, .ex-corazon, .ex-compartir { position: relative; }
+.ex-boton, .ex-entrar, .ex-compartir { position: relative; }
 .ex-boton::after, .ex-entrar::after { content: ""; position: absolute; left: 0; right: 0; top: -5px; bottom: -5px; }
-.ex-corazon::after, .ex-compartir::after { content: ""; position: absolute; top: -6px; right: -6px; bottom: -12px; left: -6px; }
-.ex-compartir:has(+ .ex-corazon)::after { right: -1px; }
-.ex-compartir + .ex-corazon::after { left: -1px; }
+.ex-compartir::after { content: ""; position: absolute; top: -6px; right: -6px; bottom: -12px; left: -6px; }

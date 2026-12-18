@@ -409,13 +409,6 @@ export function respuestaUniverso(pines: PinMapa[], q: { modalidad: ModalidadPor
 }
 
 // ── LA CUENTA ────────────────────────────────────────────────────────────────
-/** Los avisos que la cuenta guardó con el corazón, el más reciente primero. */
-export async function guardadosDe(admin: SupabaseClient, userId: string): Promise<string[]> {
-  const { data, error } = await admin.from("explorar_guardados").select("aviso_id").eq("user_id", userId).order("creado_at", { ascending: false }).limit(500);
-  reportarFalloQuery(error, { ruta: RUTA, operacion: "guardados", userId });
-  return ((data ?? []) as Array<{ aviso_id: string }>).map((r) => r.aviso_id);
-}
-
 /** El corazón: guarda o quita un aviso. Idempotente. */
 export async function alternarGuardado(admin: SupabaseClient, userId: string, avisoId: string, guardar: boolean): Promise<boolean> {
   const { error } = guardar
@@ -441,7 +434,6 @@ export interface CuentaPortal {
   analizadosStr: Record<string, string>;
   /** El resumen de esos informes, por id (05-nov-2026, lib/informe-propio.ts): la tarjeta de un analizado dice SU informe. */
   resumenes: Record<string, ResumenInforme>;
-  guardados: string[];
   saldo: EstadoSaldo;
   /** Tiene una suscripción vigente: la línea del plan no aparece. */
   suscrito: boolean;
@@ -459,9 +451,9 @@ export interface CuentaPortal {
 }
 
 export async function cuentaPortal(admin: SupabaseClient, user: { id: string; created_at?: string | null }, ahora: Date = new Date()): Promise<CuentaPortal> {
-  const [analizados, guardados, datosSaldo, ticket, cfg, pp, explorarEnMes, analizadosStr] = await Promise.all([
+  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio: nadie usaba el corazón; VOCABULARIO §16): ya no lee los guardados al entrar.
+  const [analizados, datosSaldo, ticket, cfg, pp, explorarEnMes, analizadosStr] = await Promise.all([
     informesDeExplorar(admin, user.id),
-    guardadosDe(admin, user.id),
     leerSaldo(admin, user.id),
     ticketDeCuentaDisponible(admin, user),
     leerConfigGuia(admin).catch(() => ({ uf: null, tasa: null })),
@@ -475,7 +467,7 @@ export async function cuentaPortal(admin: SupabaseClient, user: { id: string; cr
   const saldo = estadoSaldo(datosSaldo);
   const sinRegalo = saldo.tipo === "sin" ? motivoSinRegalo(null, (await admin.from("regalos_alta").select("motivo").eq("user_id", user.id).maybeSingle()).data?.motivo as string | null | undefined) : null;
   return {
-    analizados, analizadosStr, resumenes, guardados, saldo, sinRegalo, suscrito: datosSaldo.suscripcion, ticket, cuentaCreadaAt: ticket ? (user.created_at ?? null) : null,
+    analizados, analizadosStr, resumenes, saldo, sinRegalo, suscrito: datosSaldo.suscripcion, ticket, cuentaCreadaAt: ticket ? (user.created_at ?? null) : null,
     finanzas: { uf: cfg.uf, tasa: cfg.tasa },
     miBusqueda: filtrosDeMiBusqueda(perfil),
     busquedaActual: tiene ? lineaBusqueda({ ...perfil, modalidad: perfil.modalidad }) : null,

@@ -212,7 +212,8 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
       // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone, punto 4): y «Menos pones al mes» pasa a «Flujo mensual», con el mismo orden.
       ["lo que rinde «Rinde al año (bruto) 5,8 %» (pasada de Claude, 09-dic-2026, punto 8) y el arriendo «$865.000»", /<span>Rinde al año \(bruto\)<\/span><b data-explorar="cap-rate">5,8 %<\/b>/.test(una) && /<span>Arriendo est\.<\/span><b data-explorar="arriendo">\$865\.000<\/b>/.test(una)],
       ["«Ver este depto»", /data-explorar="analizar"[^>]*>\s*Ver este depto/.test(una)],
-      ["el corazón", /data-explorar="corazon"/.test(una)],
+      // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio: el corazón sale; VOCABULARIO §16): la tarjeta ya no lleva el corazón; Compartir sí.
+      ["Compartir, sin el corazón", /data-explorar="compartir"/.test(una) && !/data-explorar="corazon"/.test(una)],
       ["la imagen", /data-explorar="imagen"/.test(una) && /\/api\/explorar\/calle\//.test(una)],
       ["los puntos para deslizar entre los cercanos", /class="ex-puntos"/.test(html) && /scroll-snap-type: x mandatory/.test(leer("src/app/explorar/explorar.css"))],
     ] as const) if (!ok) F(`2 · la tarjeta no tiene ${que}`);
@@ -224,16 +225,10 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   // ⚠ ACTA (29-oct-2026, decisión de Fabrizio) · EL CORAZÓN SIN ROJO: contorno gris y, guardado, relleno en tinta —el token del
   // fondo de «Ver este depto»—. El rojo queda para comprar, la oferta y el regalo. Un SVG y no el carácter ♥ (en iPhone puede
   // salir como emoji rojo).
+  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio: el corazón sale; VOCABULARIO §16): sin corazón no hay qué pintar; que no vuelva ni su componente ni su CSS, y el botón principal sigue en tinta.
   {
     const css = leer("src/app/explorar/explorar.css");
-    const reglasCorazon = (css.match(/\.ex-corazon[^{]*\{[^}]*\}/g) ?? []).join("\n");
-    if (/signal-red|#C8323C|--verdict/i.test(reglasCorazon)) F("2 · el corazón lleva rojo (o un color de veredicto)");
-    if (!/\.ex-corazon-svg \{[^}]*fill: none; stroke: var\(--franco-text-muted\);/.test(css) || !/\.ex-corazon\[data-guardado="1"\] \.ex-corazon-svg \{ fill: var\(--franco-text\); stroke: var\(--franco-text\); \}/.test(css) || !/\.ex-cta \{[^}]*background: var\(--franco-text\);/.test(css)) F("2 · el corazón no es contorno gris y, guardado, relleno en la tinta de los botones");
-    if (modTar) {
-      const si = dibujar(createElement(modTar.Corazon as FC<Record<string, unknown>>, { guardado: true, alTocar: () => {} }));
-      const no = dibujar(createElement(modTar.Corazon as FC<Record<string, unknown>>, { guardado: false, alTocar: () => {} }));
-      if (!/<svg class="ex-corazon-svg"/.test(si) || !/<svg class="ex-corazon-svg"/.test(no) || /[♥♡❤]/.test(si + no) || !/data-guardado="1"/.test(si) || /data-guardado/.test(no)) F("2 · el corazón no es el SVG marcado al guardar (o vuelve el carácter ♥)");
-    }
+    if (/\.ex-corazon/.test(css) || (modTar && "Corazon" in modTar) || !/\.ex-cta \{[^}]*background: var\(--franco-text\);/.test(css)) F("2 · el corazón volvió (componente o CSS), o «Ver este depto» dejó la tinta");
   }
 
   // ── 3 · la foto de calle solo a menos de 40 m; si no, el mapa chico ──
@@ -665,7 +660,8 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   } catch (e) {
     F(`11 · la fila «Guardados» explotó: ${(e as Error).message}`);
   }
-  if (!/<GuardadosCasa inicial=\{guardados\} uf=\{cfgGuia\?\.uf \?\? null\} \/>/.test(codigo("src/app/dashboard/page.tsx"))) F("11 · el dashboard no monta «Guardados»");
+  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio: el corazón sale; VOCABULARIO §16): el inicio ya no monta «Guardados»; el componente y la tabla se quedan.
+  if (/<GuardadosCasa\b/.test(codigo("src/app/dashboard/page.tsx"))) F("11 · el inicio sigue montando «Guardados»");
   if (!/explorar_guardados/.test(sql) || !/primary key \(user_id, aviso_id\)/.test(sql) || !/alter table public\.explorar_guardados enable row level security/.test(sql)) F("11 · la tabla de guardados no es una por persona y aviso, con RLS");
 
   // ── 12 · el primer pintado liviano ──

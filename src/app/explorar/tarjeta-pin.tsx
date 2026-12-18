@@ -56,18 +56,7 @@ const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 // la comparten la lista y el pop-up de «Analizar este».
 export { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 
-/** El corazón: guardar el depto (aparece en el dashboard, en «Guardados»). De contorno gris y, guardado, relleno en tinta
- *  —el negro de los botones—; el rojo queda para comprar, la oferta y el regalo (decisión de Fabrizio, 29-oct-2026). Un SVG
- *  y no el carácter ♥: en iPhone ese carácter puede salir como emoji rojo, diga lo que diga el CSS. */
-export function Corazon({ guardado, alTocar }: { guardado: boolean; alTocar: () => void }) {
-  return (
-    <button type="button" className="ex-corazon" aria-pressed={guardado} aria-label={guardado ? `${PORTAL_COPY.guardado}. Quitar` : PORTAL_COPY.guardar} data-explorar="corazon" data-guardado={guardado ? "1" : undefined} onClick={(e) => { e.stopPropagation(); alTocar(); }}>
-      <svg className="ex-corazon-svg" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-        <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-      </svg>
-    </button>
-  );
-}
+// ⚠ ACTA 18-dic-2026 (decisión de Fabrizio: nadie usaba el corazón; VOCABULARIO §16): el corazón salió de la tarjeta; Compartir queda solo.
 
 /** «Compartir» (02-nov-2026): el ícono de compartir, del mismo gris que el corazón; su nombre es «Compartir». `alPreparar`
  *  (al apoyar el dedo o el mouse) adelanta lo que el texto necesite antes del toque: la hoja del sistema tiene que abrirse en
@@ -176,7 +165,7 @@ export function useFlujoPlazo(ids: string[], plazo: number | null): Record<strin
   return flujos;
 }
 
-export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, guardados, generando, error, alCambiar, alCerrar, alGuardar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, noTeAlcanza, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null }: {
+export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}, generando, error, alCambiar, alCerrar, alAnalizar, alCompartir, alPrepararCompartir, alVerInforme, sinCuenta = false, recien = null, inscritos, alInvertir, etiquetaInvertir, misDeptos, notaVer = null, noTeAlcanza, abajo = 0, alMedir, plazo = null, plazoMapa = 30, comparar = null }: {
   /** Los cercanos, el tocado primero. */
   pines: PinMapa[];
   seleccionado: string;
@@ -184,12 +173,10 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
   analizados: Record<string, string>;
   /** El resumen de cada informe propio, por id (05-nov-2026): la tarjeta de un analizado dice SU informe, no la noche. */
   resumenes?: Record<string, ResumenInforme>;
-  guardados: ReadonlySet<string>;
   generando: string | null;
   error: { avisoId: string; texto: string } | null;
   alCambiar: (avisoId: string) => void;
   alCerrar: () => void;
-  alGuardar: (avisoId: string) => void;
   /** Con cuenta, «Analizar este»; sin cuenta, «Regístrate gratis para ver este depto» (abre la hoja de registro). */
   alAnalizar: (p: PinMapa) => void;
   /** «Compartir» (02-nov-2026), con y sin cuenta. */
@@ -390,7 +377,6 @@ export function TarjetaPin({ pines, seleccionado, uf, analizados, resumenes = {}
                     </div>
                     <span className="ex-iconos">
                       <BotonCompartir alTocar={() => alCompartir(p)} alPreparar={alPrepararCompartir ? () => alPrepararCompartir(p) : undefined} />
-                      <Corazon guardado={guardados.has(p.avisoId)} alTocar={() => alGuardar(p.avisoId)} />
                     </span>
                   </div>
                   <span className="ex-linea2" data-explorar="veredicto">

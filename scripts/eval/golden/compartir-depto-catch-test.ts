@@ -426,7 +426,7 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       // «Compartir» en la tarjeta y en cada fila, con y sin cuenta.
       const pines = [pin(AVISO), pin(OTRO)];
       for (const sinCuenta of [true, false]) {
-        const t = renderToStaticMarkup(createElement(TarjetaPin, { pines, seleccionado: AVISO, uf: 39000, analizados: {}, guardados: new Set<string>(), generando: null, error: null, alCambiar: () => {}, alCerrar: () => {}, alGuardar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, sinCuenta }));
+        const t = renderToStaticMarkup(createElement(TarjetaPin, { pines, seleccionado: AVISO, uf: 39000, analizados: {}, generando: null, error: null, alCambiar: () => {}, alCerrar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, sinCuenta }));
         // La lista con la capa prendida: también la fila del negociado lleva «Compartir».
         const neg: PinNegociado = { ...pin("2f5e7c1a-0b6d-4e8f-9a3c-5d7e9f1b3c5e", { veredicto: "AJUSTA SUPUESTOS" }), neg: { d: 4.2, p: sinCuenta ? null : 4398, s: 71, f: null } };
         const l = renderToStaticMarkup(createElement(ListaPortal, { pines, negociados: [neg], tope: 5, desglose: null, calculando: null, orden: "puntaje", uf: 39000, analizados: {}, alOrden: () => {}, alAbrir: () => {}, alCerrar: () => {}, sinCuenta }));
@@ -518,7 +518,7 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
         || JSON.stringify(cp.negDelEnlace({ estado: "negociado", neg: NOCHE }, { conCuenta: false, firmado: true })) !== JSON.stringify({ ...NOCHE, f: null }) || cp.negDelEnlace({ estado: "negociado", neg: NOCHE }, { conCuenta: true, firmado: false })?.f !== NOCHE.f) F("7 · la página no le dice al navegador cómo está hoy el negociado del enlace (o sin cuenta manda el flujo, o no manda el precio)");
       // La tarjeta sin cuenta, con el negociado del enlace: el precio negociado nítido, sin borroso en su veredicto.
       const delEnlace: PinNegociado = { ...negP, neg: { d: 4.2, p: 2950, s: 71, f: null } };
-      const tSin = renderToStaticMarkup(createElement(TarjetaPin, { pines: [delEnlace], seleccionado: AVISO, uf: 39000, analizados: {}, guardados: new Set<string>(), generando: null, error: null, alCambiar: () => {}, alCerrar: () => {}, alGuardar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, sinCuenta: true }));
+      const tSin = renderToStaticMarkup(createElement(TarjetaPin, { pines: [delEnlace], seleccionado: AVISO, uf: 39000, analizados: {}, generando: null, error: null, alCambiar: () => {}, alCerrar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, sinCuenta: true }));
       // ⚠ ACTA 25-nov-2026 (mapa con todos los deptos, decisión 7): antes buscaba el precio en «veredicto-negociado»; ahora el Ajustar
       // dice «Conviene desde UF X · N % menos» bajo la franja (data-explorar="conviene-desde"). La regla del 03-nov sigue: el del enlace,
       // sin cuenta, nítido y sin borroso.

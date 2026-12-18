@@ -154,7 +154,6 @@ export interface CuentaCliente {
   analizadosStr?: Record<string, string>;
   /** El resumen de cada informe propio, por id (05-nov-2026, lib/informe-propio.ts). */
   resumenes: Record<string, ResumenInforme>;
-  guardados: string[];
   saldo: EstadoSaldo;
   suscrito: boolean;
   ticket: boolean;
@@ -232,7 +231,7 @@ const TOAST_MS = 2400;
 
 /** Lo que se muestra sin cuenta: nada de la persona, sin saldo. */
 const CUENTA_VACIA: CuentaCliente = {
-  analizados: {}, resumenes: {}, guardados: [], saldo: { tipo: "sin" }, suscrito: false, ticket: false, cuentaCreadaAt: null,
+  analizados: {}, resumenes: {}, saldo: { tipo: "sin" }, suscrito: false, ticket: false, cuentaCreadaAt: null,
   finanzas: { uf: null, tasa: null }, miBusqueda: null, busquedaActual: null, explorarEnMes: 0,
 };
 /** El pop-up que usa el regalo habla solo del regalo (ofertas de a una, 29-oct-2026): sin la línea del ticket. */
@@ -315,7 +314,6 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   const [hojaFiltros, setHojaFiltros] = useState(false);
   // «Buscar en esta zona» se fue (26-nov-2026): el mapa ya trae todos los deptos. Una zona que venga en la URL sigue filtrando.
   const [sinBusqueda, setSinBusqueda] = useState(false);
-  const [guardados, setGuardados] = useState<Set<string>>(() => new Set(cuenta.guardados));
   const [confirmar, setConfirmar] = useState<{ it: PinMapa; sin: boolean; analizando?: boolean; movido?: string } | null>(null);
   /** El precio negociado que la ruta verificó con los datos de hoy (02-nov-2026): el nuevo, o fuera de la capa si ya no llega. */
   const [movidos, setMovidos] = useState<Record<string, Negociacion>>({});
@@ -871,13 +869,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
   // «Avísame de nuevos» (⚠ ACTA 18-dic-2026): su entrada de la lista se fue; el diálogo, su estado y la vuelta del registro
   // (motivo «avisame») se quedan, sin borrar la función ni sus datos.
 
-  async function alternarGuardado(avisoId: string, desde: "tarjeta" | "lista") {
-    if (sinCuenta) { pedirRegistro("guardar", porId.get(avisoId) ?? null); return; }
-    const guardar = !guardados.has(avisoId);
-    setGuardados((s) => { const n = new Set(s); if (guardar) n.add(avisoId); else n.delete(avisoId); return n; });
-    const ok = await fetch("/api/explorar/guardados", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ avisoId, guardar, desde }) }).then((r) => r.ok).catch(() => false);
-    if (!ok && vivo.current) setGuardados((s) => { const n = new Set(s); if (guardar) n.delete(avisoId); else n.add(avisoId); return n; });
-  }
+  // ⚠ ACTA 18-dic-2026 (decisión de Fabrizio: nadie usaba el corazón; VOCABULARIO §16): el mapa ya no guarda ni lee los guardados al entrar.
 
   // ── analizar ──
   const consulta = urlDePortal(filtros, orden);
@@ -1397,7 +1389,7 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
       }
       const c = await fetch("/api/explorar/cuenta", { cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).catch(() => null) as CuentaCliente | null;
       if (!vivo.current) return;
-      if (c) { setCuentaViva(c); setGuardados(new Set(c.guardados)); }
+      if (c) setCuentaViva(c);
       router.refresh();
       setListaVuelta(true);
     })();
@@ -1418,7 +1410,6 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
     // «Invertir con Franco» sin cuenta: la cuenta nueva sigue con la hoja de la firma de ese mismo depto.
     if (it && v.motivo === "invertir") invertirCon(it);
     if (it && (v.motivo === "analizar" || v.motivo === "guardar" || v.motivo === "invierte")) setRecien({ avisoId: it.avisoId, regalo: usaRegalo(cuenta.saldo), sinRegalo: cuenta.sinRegalo ?? null });
-    if (v.motivo === "guardar" && it && !guardados.has(it.avisoId)) void alternarGuardado(it.avisoId, "tarjeta");
     if (v.motivo === "pie-plazo") setHojaFiltros(true);
     if (it && v.motivo === "comparar") { setMarcados([it.avisoId]); setVerComparar(false); setSel(null); }
     // «Avísame»: la cuenta nueva ya nació con estos filtros como búsqueda; si la cuenta ya existía, se confirma el reemplazo.
@@ -1600,12 +1591,10 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
               uf={uf}
               analizados={analizadosVivos}
               resumenes={resumenesVivos}
-              guardados={guardados}
               generando={generando}
               error={error}
               alCambiar={setSel}
               alCerrar={() => setSel(null)}
-              alGuardar={(id) => void alternarGuardado(id, "tarjeta")}
               alAnalizar={pedirAnalisis}
               alCompartir={(p) => void compartir(p, "tarjeta")}
               alVerInforme={recordarVuelta}

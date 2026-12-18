@@ -218,7 +218,9 @@ export async function runPuertaETier(): Promise<{ hard: number }> {
     // descuenta arriba; cualquier otro pedirAnalisis o setConfirmar en la vuelta sigue rojo.
     if (!efectoVuelta.includes(VUELTA_VER)) F("3 · la vuelta «ver» no abre el depto tocado (o cambió de forma: revisar el descuento de arriba)");
     if (!/!usaRegalo\(cuenta\.saldo\) \? lineaTicketConSaldo\(/.test(cli) || !/const usaRegalo = \(s: EstadoSaldo\): boolean => s\.tipo === "regalo" \|\| \(s\.tipo === "con" && !!s\.proximoRegalo\);/.test(cli)) F("3 · con el regalo el pop-up habla también del ticket (ofertas de a una)");
-    if (!/if \(v\.motivo === "guardar" && it && !guardados\.has\(it\.avisoId\)\) void alternarGuardado\(it\.avisoId, "tarjeta"\);/.test(cli) || !/if \(v\.motivo === "pie-plazo"\) setHojaFiltros\(true\);/.test(cli)) F("3 · al volver no se hace lo que había tocado (guardar, pie y plazo)");
+    // ⚠ ACTA 18-dic-2026 (el corazón sale; VOCABULARIO §16): la vuelta «guardar» ya no guarda (no hay corazón); sigue abriendo el depto
+    // tocado, como «analizar» e «invierte», para que un enlace de vuelta viejo no se rompa.
+    if (!/if \(it && \(v\.motivo === "analizar" \|\| v\.motivo === "guardar" \|\| v\.motivo === "invierte"\)\) setRecien\(/.test(cli) || /alternarGuardado/.test(cli) || !/if \(v\.motivo === "pie-plazo"\) setHojaFiltros\(true\);/.test(cli)) F("3 · al volver no se hace lo que había tocado (la vuelta «guardar» abre el depto sin guardar; pie y plazo)");
     // LO QUE CAZÓ EL QA (29-oct-2026, local): con las imágenes de la calle de los cercanos ocupando la red, el chunk de la hoja
     // quedaba en cola y la hoja tardaba segundos en abrir; y una foto que Google no entrega dejaba la imagen rota.
     if (!/function tocarPin\(avisoId: string\) \{\s*if \(sinCuenta\) void import\("\.\/hoja-registro"\);/.test(cli)) F("3 · sin cuenta la hoja de registro no se precarga al tocar un pin (abre tarde)");

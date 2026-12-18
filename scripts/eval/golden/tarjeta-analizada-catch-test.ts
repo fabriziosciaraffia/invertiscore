@@ -101,7 +101,7 @@ export async function runTarjetaAnalizadaTier(): Promise<{ hard: number }> {
 
   if (tp) superficies.push(["Explorar · la tarjeta del pin", ({ analizado, noche }) => dibujar(createElement(tp.TarjetaPin, {
     pines: [pin(noche ?? {})], seleccionado: AVISO, uf: 39000, analizados: analizado ? { [AVISO]: INFORME } : {}, resumenes,
-    guardados: new Set<string>(), generando: null, error: null, alCambiar: NADA, alCerrar: NADA, alGuardar: NADA, alAnalizar: NADA, alCompartir: NADA,
+    generando: null, error: null, alCambiar: NADA, alCerrar: NADA, alAnalizar: NADA, alCompartir: NADA,
   }))]);
   if (lp) superficies.push(["Explorar · la lista", ({ analizado, noche }) => dibujar(createElement(lp.ListaPortal, {
     pines: [pin(noche ?? {})], desglose: null, calculando: null, orden: "puntaje", uf: 39000, analizados: analizado ? { [AVISO]: INFORME } : {}, resumenes,
@@ -178,7 +178,7 @@ export async function runTarjetaAnalizadaTier(): Promise<{ hard: number }> {
     if (!/if \(f\.tipo_analisis === "long-term"\) \{\s*try \{ score = \(await puntajeDelInforme\(admin, f, uf\)\) \?\? score; \}/.test(srv) || !/veredicto: f\.veredicto \?\? null, score, fecha: f\.created_at/.test(srv)) F("4 · la tarjeta de renta larga no dice el puntaje de la portada (o pierde el veredicto guardado)");
     const servidores: Array<[string, RegExp]> = [
       // ⚠ ACTA (09-dic-2026, pasada sobre a1815666, punto 7): el portal lee también los informes de renta corta y entrega su resumen.
-      ["src/lib/explorar/portal-servidor.ts", /const resumenes = await resumenesDeInformes\(admin, user\.id, \[\.\.\.Object\.values\(analizados\), \.\.\.Object\.values\(analizadosStr\)\]\);[\s\S]*?analizados, analizadosStr, resumenes, guardados,/],
+      ["src/lib/explorar/portal-servidor.ts", /const resumenes = await resumenesDeInformes\(admin, user\.id, \[\.\.\.Object\.values\(analizados\), \.\.\.Object\.values\(analizadosStr\)\]\);[\s\S]*?analizados, analizadosStr, resumenes,/], // ⚠ ACTA 18-dic-2026: la cuenta del mapa ya no lleva los guardados (VOCABULARIO §16)
       // (05-nov-2026, auditoría de promesas parte 3) el resumen se lee junto con las publicaciones de los que no dieron.
       ["src/lib/guia/seleccion-pagina-servidor.ts", /const \[resumenes, dondes\] = await Promise\.all\(\[\s*resumenesDeInformes\(admin, userId, \[\.\.\.idsDeInformes\(filas, informesLargos\), \.\.\.idsDeInformes\(filasCortas, informesCortos\)\]\),[\s\S]*?informes: informesLargos, resumenes \}[\s\S]*?informes: informesCortos, resumenes,/],
       ["src/lib/explorar/guardados-servidor.ts", /const resumenes = await resumenesDeInformes\(admin, userId, ids\.map\(\(id\) => informes\[id\]\)[^;]*\);[\s\S]*?resumen: informes\[id\] \? resumenes\[informes\[id\]\] \?\? null : null,/],
