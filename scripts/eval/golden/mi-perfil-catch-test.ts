@@ -50,6 +50,7 @@ import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { cuota, CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
+import { runMiPerfilEstado } from "./mi-perfil-estado-catch-test";
 
 // La vista se compila con JSX clásico fuera de Next (como en CHIP-VEREDICTO): React tiene que estar a mano.
 (globalThis as { React?: unknown }).React = React;
@@ -442,6 +443,9 @@ export function runMiPerfil(F: (m: string) => void): void {
   if (!nc.some((x) => x.k === "rinde" && x.comuna === "Las Condes" && x.rindePct < M.tasaPct)) F("6 · no sale el que rinde menos que el crédito");
   if (noConvieneHoy(u.slice(0, MIN_EJEMPLO - 1), { topeUF: 2000, plazo: 30, aporte: null }, M).length) F("6 · sale un ejemplo con menos deptos de los que lo respaldan");
   if (P.caro.c(280_000, 110_000, 3010) !== "Pondrías $280.000 al mes, más del doble de lo que quieres poner." || P.caro.c(150_000, 110_000, 3010) !== "Pondrías $150.000 al mes, más de lo que quieres poner." || P.caro.c(150_000, null, 3010) !== "Pasa tu tope de UF 3.010.") F("6 · la frase del caro afirma más que las cifras");
+
+  // ── 10 · EL ESTADO DE LA PÁGINA (paso 6, láminas 22 a 22e, parte A): mi-perfil-estado-catch-test.ts ──
+  runMiPerfilEstado(F);
 }
 
 export async function runMiPerfilTier(): Promise<{ hard: number }> {

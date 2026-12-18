@@ -88,6 +88,18 @@ export function dentroDelTope(universo: readonly Candidato[], topeUF: number, pl
   return medirZona(universo, null, { topeUF, plazo }, {}, m.uf).leAlcanzan ?? 0;
 }
 
+/** EL PRECIO MÁS BAJO QUE CONVIENE («Los deptos que convienen parten en UF Y», lámina 22e; decisión 11 de la FASE 0): el más barato con
+ *  Comprar a su plazo en sus comunas; si ahí no hay ninguno, en todo el mapa, diciéndolo (`sinEnComunas`). null sin ninguno. */
+export function desdeQueConviene(universo: readonly Candidato[], plazo: PlazoMascara, comunas: readonly string[]): { precioUF: number; alcance: "comunas" | "mapa"; sinEnComunas: boolean } | null {
+  const min = (xs: readonly Candidato[]) => xs.reduce<number | null>((m, c) => (c.comprar[plazo] && (m == null || c.precioUF < m) ? c.precioUF : m), null);
+  if (comunas.length) {
+    const enSus = min(universo.filter((c) => comunas.includes(c.comuna)));
+    if (enSus != null) return { precioUF: enSus, alcance: "comunas", sinEnComunas: false };
+  }
+  const todo = min(universo);
+  return todo == null ? null : { precioUF: todo, alcance: "mapa", sinEnComunas: comunas.length > 0 };
+}
+
 /** «Ver los deptos que me alcanzan»: el mapa con su tope, su plazo REAL (corrección 6 de Fabrizio, 15-dic-2026: no se cambia a 30) y solo
  *  los Comprar. Con las comunas de su perfil, solo esas (opción «c» del recálculo, 15-dic-2026): con un plazo que la noche no evalúa, el
  *  mapa recalcula sus comunas y no las 25. Solo las del mapa (COMUNAS_DISPONIBLES), sin repetir. */
