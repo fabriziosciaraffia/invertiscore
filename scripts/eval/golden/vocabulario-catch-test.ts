@@ -27,6 +27,9 @@
 // 12 · LOS AJUSTES DEL 17-dic-2026: el rótulo de las cifras del mapa en dos líneas si no cabe, y «Ver este depto» del mapa a 44 px.
 // 13 · «Ver este depto» donde se gasta un crédito y «Ver el depto» donde ya está pagado (acta 17-dic-2026, al pasar la regla a CLAUDE.md).
 // 14 · El área de toque de 44 px en Filtros, Entrar, Compartir, Guardar y los botones del aviso de cookies, sin cambiar cómo se ven.
+// 15 · LA LISTA DEL MAPA (acta 18-dic-2026, la prueba de Fabrizio en su iPhone): arriba, una sola línea con el total («7.223 deptos»),
+//      sin el desglose de los chips; sin «Avísame de nuevos» (la función y su diálogo se quedan: solo sale la entrada de la lista); y
+//      cada fila sin Compartir ni el corazón, que siguen en la tarjeta del depto. La lista es la misma en el teléfono y en el PC.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -47,7 +50,8 @@ import { ABIERTO_COPY, REGISTRO_COPY } from "../../../src/lib/explorar/abierto";
 import { BARRA_COPY, TARJETA_COPY, textoComoSeCalcula } from "../../../src/lib/explorar/mapa-todos";
 import { COMPARAR_MAPA_COPY } from "../../../src/lib/explorar/comparar-mapa";
 import { lineaGuardado, tablaComparacion, type DeptoGuardado } from "../../../src/lib/explorar/guardados";
-import { ORDENES } from "../../../src/lib/explorar/portal";
+import { ORDENES, desgloseBarra, type PinMapa } from "../../../src/lib/explorar/portal";
+import { ListaPortal } from "../../../src/app/explorar/lista-portal";
 import { flujoConRotulo } from "../../../src/lib/explorar/explorar";
 
 (require as unknown as { extensions: Record<string, (m: { exports: unknown }) => void> }).extensions[".css"] = (m) => { m.exports = {}; };
@@ -100,7 +104,9 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   // ── 2 · LAS MÉTRICAS ──
   if (RINDE_BRUTO !== "Rinde al año (bruto)") F(`2 · la constante dice «${RINDE_BRUTO}»`);
   for (const [f, ls] of lits) {
-    const malo = ls.find((t) => /cap rate|retorno bruto|cash[- ]on[- ]cash|flujo mensual/i.test(t) && !/^Eres Franco, /.test(t));
+    // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone, punto 4): la opción de Ordenar del mapa se llama «Flujo mensual»; la excepción es ese literal exacto en portal.ts
+    // (y §9c exige que esté una sola vez, en ORDENES). El monto de las filas sigue «Te sobran / Pones al mes».
+    const malo = ls.find((t) => /cap rate|retorno bruto|cash[- ]on[- ]cash|flujo mensual/i.test(t) && !/^Eres Franco, /.test(t) && !(f === "src/lib/explorar/portal.ts" && t === "Flujo mensual"));
     if (malo) F(`2 · una métrica vieja en ${f}: «${malo.slice(0, 120)}»`);
   }
   if (ALTERNATIVAS_COPY.capRate !== RINDE_BRUTO) F("2 · la etiqueta de la foto de las alternativas de Invierte no es «Rinde al año (bruto)»");
@@ -193,7 +199,11 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
     if (malos.length) F(`9b · ${p} conserva el rótulo «${malos[0]}»`);
   }
   // (c) Ordenar.
-  if (ORDENES.find((o) => o.id === "flujo")?.etiqueta !== "Menos pones al mes" || literales(leer("src/lib/explorar/portal.ts")).some((x) => /Mayor flujo/.test(x))) F("9c · Ordenar no dice «Menos pones al mes»");
+  // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone, punto 4): «Menos pones al mes» pasa a «Flujo mensual», con el mismo id (el mismo orden); una sola vez en portal.ts, y la fila
+  // de la lista sigue rotulando su monto con flujoConRotulo («Te sobran al mes» / «Pones al mes»).
+  const litPortal = literales(leer("src/lib/explorar/portal.ts"));
+  if (ORDENES.find((o) => o.id === "flujo")?.etiqueta !== "Flujo mensual" || litPortal.filter((x) => /flujo mensual/i.test(x)).length !== 1 || litPortal.some((x) => /Mayor flujo|Menos pones al mes/.test(x))) F("9c · Ordenar no dice «Flujo mensual» (o el literal se usa fuera de ORDENES)");
+  if (!/data-explorar="fila-mes">\{flujoConRotulo\(p\.flujo\)\.et\}/.test(sinComentarios(leer("src/app/explorar/lista-portal.tsx")))) F("9c · la fila de la lista dejó de decir «Te sobran al mes» / «Pones al mes»");
   // (d) El monto de la fila con su rótulo.
   const pos = flujoConRotulo(87210), neg = flujoConRotulo(-45200);
   if (`${pos.et} ${pos.v}` !== "Te sobran al mes +$87.000" || `${neg.et} ${neg.v}` !== "Pones al mes $45.000") F(`9d · el rótulo de la fila dice «${pos.et} ${pos.v}» / «${neg.et} ${neg.v}»`);
@@ -301,6 +311,34 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   const altoCk = Number((boton.match(/(?:^| )h-(\d+)(?: |$)/) ?? [])[1]) * 4, salidaCk = Number((boton.match(/before:-inset-y-\[(\d+)px\]/) ?? [])[1]);
   if (!/(^| )relative( |$)/.test(boton) || !/before:absolute/.test(boton) || !/before:content-\[''\]/.test(boton) || !(altoCk - 2 + 2 * salidaCk >= 44) || !/(^| )border( |$)/.test(boton) || !/className=\{`\$\{BOTON\} \$\{BORDE\}`\}/.test(ck) || !/className=\{`\$\{BOTON\} \$\{LLENO\}`\}/.test(ck))
     F(`14 · los botones del aviso de cookies no llegan a 44 px de área de toque («${boton}»)`);
+
+  // ── 15 · LA LISTA DEL MAPA (acta 18-dic-2026) ──
+  const PIN_L: PinMapa = { avisoId: "a1111111-1111-4111-8111-111111111111", comuna: "Providencia", lat: -33.4263, lng: -70.617, m2: 79, dormitorios: 2, banos: 2, tipologia: "2D2B", precioUF: 4591, veredicto: "COMPRAR", score: 84, flujo: 142264, arriendo: 865_000, condicion: "usado", alta: null } as unknown as PinMapa;
+  const PIN_L2 = { ...PIN_L, avisoId: "b2222222-2222-4222-8222-222222222222", comuna: "Ñuñoa", flujo: -45200 } as PinMapa;
+  const html = (sinCuenta: boolean) => renderToStaticMarkup(createElement(ListaPortal as unknown as React.FC<Record<string, unknown>>, {
+    pines: [PIN_L, PIN_L2], desglose: desgloseBarra(4123, 3100), calculando: null, orden: "puntaje", uf: 39000, analizados: {}, guardados: new Set(),
+    alOrden() {}, alAbrir() {}, alGuardar() {}, alCompartir() {}, alCerrar() {}, sinCuenta,
+  }));
+  for (const sinCuenta of [false, true]) {
+    const l = html(sinCuenta);
+    const arriba = l.slice(l.indexOf('class="ex-lista-arriba"'), l.indexOf('class="ex-lista-scroll"'));
+    const filas = l.slice(l.indexOf('class="ex-lista-scroll"'));
+    const quien = sinCuenta ? "sin cuenta" : "con cuenta";
+    if (!/<h2[^>]*data-explorar="titulo-hoja"[^>]*>7\.223 deptos<\/h2>/.test(arriba)) F(`15 · arriba de la lista (${quien}) no está la línea «7.223 deptos»`);
+    if (/data-explorar="linea-(comprar|ajustar)"|data-veredicto=/.test(arriba)) F(`15 · arriba de la lista (${quien}) sigue el desglose con los chips`);
+    if (/data-explorar="avisame"|Avísame de nuevos/.test(l)) F(`15 · la lista (${quien}) sigue con «Avísame de nuevos»`);
+    if (!/data-explorar="ordenar"/.test(arriba)) F(`15 · la lista (${quien}) perdió «Ordenar»`);
+    if ((filas.match(/data-explorar="fila"/g) ?? []).length !== 2) F(`15 · la lista (${quien}) no dibuja sus dos filas (la prueba no mide nada)`);
+    if (/ex-compartir|ex-corazon|data-explorar="(compartir|corazon)"/.test(filas)) F(`15 · las filas de la lista (${quien}) siguen con Compartir o el corazón`);
+  }
+  // Lo que se queda: la tarjeta del depto con los dos íconos, y la función de «Avísame» con su diálogo y la vuelta del registro.
+  const tarjeta = sinComentarios(leer("src/app/explorar/tarjeta-pin.tsx"));
+  const iconos = tarjeta.slice(tarjeta.indexOf("<span className=\"ex-iconos\">"), tarjeta.indexOf("</span>", tarjeta.indexOf("<span className=\"ex-iconos\">")));
+  if (!iconos || !/<BotonCompartir alTocar=\{\(\) => alCompartir\(p\)\}/.test(iconos) || !/<Corazon guardado=\{guardados\.has\(p\.avisoId\)\} alTocar=\{\(\) => alGuardar\(p\.avisoId\)\} \/>/.test(iconos)) F("15 · la tarjeta del depto perdió Compartir o el corazón");
+  const cli = sinComentarios(leer("src/app/explorar/explorar-cliente.tsx"));
+  if (!/\{avisame && \(\s*<AvisameDialogo/.test(cli) || !/if \(v\.motivo === "avisame"\)/.test(cli) || !/export function AvisameDialogo\(/.test(leer("src/app/explorar/avisame-dialogo.tsx"))) F("15 · se borró la función de «Avísame de nuevos» (solo sale su entrada de la lista)");
+  const lis = sinComentarios(leer("src/app/explorar/lista-portal.tsx"));
+  if (/alAvisame|BotonCompartir|<Corazon|alGuardar|alCompartir|LineasDesglose/.test(lis)) F("15 · lista-portal.tsx todavía cablea «Avísame», Compartir, el corazón o el desglose");
 }
 
 export async function runVocabularioTier(): Promise<{ hard: number }> {

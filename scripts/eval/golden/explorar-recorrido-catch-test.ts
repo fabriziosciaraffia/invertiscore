@@ -234,10 +234,11 @@ export async function runExplorarRecorridoTier(): Promise<{ hard: number }> {
     if (!/role="dialog"/.test(l) || !/class="ex-asa ex-lista-asa"/.test(arriba) || !/data-explorar="cerrar-lista"/.test(arriba) || !/data-explorar="volver-mapa"/.test(l)) F("5 · la lista no es una hoja con asa, X y el botón «Mapa»");
     const cab = arriba.slice(0, arriba.indexOf('class="ex-lista-acciones"'));
     // ⚠ ACTA (03-nov-2026) · arriba de la lista, el mismo desglose de la barra: «4.807 deptos» y «4.807 ✓ Comprar al precio publicado».
-    if (!/<h2[^>]*>4\.807 deptos<\/h2><span class="ex-hoja-linea" data-explorar="linea-comprar"[^>]*><b>4\.807<\/b> <span class="chip-v c"[^>]*data-veredicto="COMPRAR"/.test(cab)) F("5 · arriba de la lista no dice «4.807 deptos» con el chip ✓ Comprar");
+    // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; VOCABULARIO §15): arriba queda una sola línea, el total; el desglose de los chips sale.
+    if (!/<h2[^>]*>4\.807 deptos<\/h2>/.test(cab) || /data-explorar="linea-(comprar|ajustar)"|data-veredicto=/.test(cab)) F("5 · arriba de la lista no dice solo «4.807 deptos»");
     const acciones = arriba.slice(arriba.indexOf('class="ex-lista-acciones"'));
-    const iO = acciones.indexOf('data-explorar="ordenar"'), iA = acciones.search(/data-explorar="avisame"|Avísame de nuevos/);
-    if (iO < 0 || iA < 0 || iO > iA) F("5 · debajo del título no va una fila con «Ordenar» y «Avísame de nuevos»");
+    // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; VOCABULARIO §15): debajo del título queda «Ordenar» solo; «Avísame de nuevos» sale de la lista.
+    if (!acciones.includes('data-explorar="ordenar"') || /data-explorar="avisame"|Avísame de nuevos/.test(acciones)) F("5 · debajo del título no va «Ordenar» solo (o sigue «Avísame de nuevos»)");
   }
   const lista = codigo("src/app/explorar/lista-portal.tsx");
   if (!/const CIERRE_DESLIZANDO_PX = 90;/.test(lista) || !/if \(arrastre > CIERRE_DESLIZANDO_PX\) alCerrar\(\);/.test(lista) || !/onTouchEnd=\{alSoltar\}/.test(lista)) F("5 · la hoja de la lista no se cierra deslizando hacia abajo");

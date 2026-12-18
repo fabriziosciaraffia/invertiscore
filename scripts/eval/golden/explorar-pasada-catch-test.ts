@@ -382,7 +382,8 @@ export async function runExplorarPasadaTier(): Promise<{ hard: number }> {
     const grilla = reglas.find((r) => r.medio == null && r.sel.includes(".ex-hoja"));
     const [vM, tM, vD, tD] = [fila(null, ".ex-hoja .ex-hoja-ver"), fila(null, ".ex-hoja .ex-hoja-t"), fila("(min-width: 768px)", ".ex-hoja .ex-hoja-ver"), fila("(min-width: 768px)", ".ex-hoja .ex-hoja-t")];
     if (decl(grilla?.decl ?? "", "display") !== "grid" || vM.c !== "2" || tM.c !== "1" || !vM.f || vM.f !== tM.f || (vD.f ?? vM.f) !== (tD.f ?? tM.f)) F(`4 · «Ver lista» no va a la derecha del total, en su fila (${JSON.stringify({ vM, tM, vD, tD })})`);
-    if (!/<LineasDesglose desglose=\{desglose\}/.test(codigo("src/app/explorar/lista-portal.tsx"))) F("4 · la cabecera de la lista no dice el mismo desglose");
+    // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; VOCABULARIO §15): la cabecera de la lista ya no es el desglose: es el total solo (desglose.titulo, el mismo número).
+    if (!/\{calculando \?\? desglose\?\.titulo \?\? PORTAL_COPY\.calculando\}/.test(codigo("src/app/explorar/lista-portal.tsx"))) F("4 · la cabecera de la lista no dice el total del desglose");
   }
 
   // ══ §5 · NINGÚN PIN USA EL ROJO ════════════════════════════════════════════

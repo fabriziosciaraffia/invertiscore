@@ -868,10 +868,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
 
   // «Avísame de nuevos»: sin cuenta y con comunas, la hoja de registro (el perfil nace de estos filtros); sin comunas, el
   // diálogo de siempre, que pide elegirlas antes.
-  function alAvisame() {
-    if (sinCuenta && perfilDeFiltros(filtrosAbiertos(filtros)).ok) { pedirRegistro("avisame", null); return; }
-    setAvisame(true);
-  }
+  // «Avísame de nuevos» (⚠ ACTA 18-dic-2026): su entrada de la lista se fue; el diálogo, su estado y la vuelta del registro
+  // (motivo «avisame») se quedan, sin borrar la función ni sus datos.
 
   async function alternarGuardado(avisoId: string, desde: "tarjeta" | "lista") {
     if (sinCuenta) { pedirRegistro("guardar", porId.get(avisoId) ?? null); return; }
@@ -1661,13 +1659,8 @@ export function ExplorarCliente({ inicial, abrir: abrirProp = null, autoAnalizar
             uf={uf}
             analizados={analizadosVivos}
             resumenes={resumenesVivos}
-            guardados={guardados}
             alOrden={cambiarOrden}
             alAbrir={abrirDesdeLista}
-            alGuardar={(id) => void alternarGuardado(id, "lista")}
-            alCompartir={(p) => void compartir(p, "lista")}
-            alPrepararCompartir={prepararCompartir}
-            alAvisame={alAvisame}
             alCerrar={() => setVista("mapa")}
             sinCuenta={sinCuenta}
           />

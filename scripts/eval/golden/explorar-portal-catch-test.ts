@@ -209,6 +209,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
       // ACTA 26-nov-2026 (ajuste de Fabrizio): antes fijaba la etiqueta «Cap rate»; ahora dice «Cap rate bruto» (el informe muestra el neto).
       // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 2): «Rinde» y «Rinde al año» del mapa y de Comparar pasan a «Rinde al año (bruto)» (RINDE_BRUTO); la tarjeta lleva la cifra sola («5,8 %»).
       // ⚠ ACTA 16-dic-2026 (ajustes de Fabrizio al paso 6, punto 3): «Mayor flujo» en Ordenar pasa a «Menos pones al mes».
+      // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone, punto 4): y «Menos pones al mes» pasa a «Flujo mensual», con el mismo orden.
       ["lo que rinde «Rinde al año (bruto) 5,8 %» (pasada de Claude, 09-dic-2026, punto 8) y el arriendo «$865.000»", /<span>Rinde al año \(bruto\)<\/span><b data-explorar="cap-rate">5,8 %<\/b>/.test(una) && /<span>Arriendo est\.<\/span><b data-explorar="arriendo">\$865\.000<\/b>/.test(una)],
       ["«Ver este depto»", /data-explorar="analizar"[^>]*>\s*Ver este depto/.test(una)],
       ["el corazón", /data-explorar="corazon"/.test(una)],
@@ -414,7 +415,7 @@ export async function runExplorarPortalTier(): Promise<{ hard: number }> {
   const ord = (o: po.OrdenPortal) => ids(po.ordenar(pines, o, UF));
   if (ord("puntaje") !== "p1,p2,p3,p4" || ord("flujo") !== "p1,p3,p4,p2" || ord("precio") !== "p4,p1,p2,p3" || ord("recientes") !== "p1,p2,p3,p4" || !ord("caprate").startsWith("p4")) F(`6 · el orden: puntaje ${ord("puntaje")} · flujo ${ord("flujo")} · precio ${ord("precio")} · recientes ${ord("recientes")} · cap rate ${ord("caprate")}`);
   // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 2, decisión de Fabrizio): «Cap rate» pasa a «Rinde al año (bruto)».
-  if (po.ORDENES.map((o) => o.etiqueta).join(" · ") !== "Puntaje · Menos pones al mes · Rinde al año (bruto) · Menor precio · Más recientes" || po.ORDEN_POR_DEFECTO !== "puntaje") F("6 · las opciones de «Ordenar» no son las del mockup, o el puntaje no es el por defecto");
+  if (po.ORDENES.map((o) => o.etiqueta).join(" · ") !== "Puntaje · Flujo mensual · Rinde al año (bruto) · Menor precio · Más recientes" || po.ORDEN_POR_DEFECTO !== "puntaje") F("6 · las opciones de «Ordenar» no son las del mockup, o el puntaje no es el por defecto");
   const ida = po.urlDePortal(fA, "flujo");
   const vuelta = po.portalDeUrl(new URLSearchParams(ida));
   if (JSON.stringify(vuelta.filtros) !== JSON.stringify(fA) || vuelta.orden !== "flujo") F(`6 · la URL no vuelve a los mismos filtros: ${ida}`);

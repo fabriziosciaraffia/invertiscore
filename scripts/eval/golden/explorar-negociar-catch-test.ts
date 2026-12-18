@@ -173,7 +173,8 @@ export async function runExplorarNegociarTier(): Promise<{ hard: number }> {
     for (const c of enLista) if (!c.despues.startsWith("al precio publicado")) F(`1 · un chip «${texto(c.chip)}» no dice «al precio publicado» al lado: «${c.despues.slice(0, 60)}»`);
     // ⚠ ACTA (03-nov-2026) · la cabecera de la lista es el desglose: el total y la línea de los ✓ Comprar «al precio publicado».
     const cab = texto(hLista.match(/<div[^>]*data-explorar="titulo-lista"[^>]*>[\s\S]*?<\/div>/)?.[0] ?? "");
-    if (!/^3 deptos 2 ✓ Comprar al precio publicado/.test(cab)) F(`1 · el título de la lista no dice «al precio publicado»: «${cab}»`);
+    // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; VOCABULARIO §15): la cabecera es solo el total; «al precio publicado» lo dice cada chip de la fila (arriba).
+    if (cab !== "3 deptos") F(`1 · el título de la lista no es solo el total: «${cab}»`);
     // Todo el copy de Explorar que dice «conviene» dice a qué precio («al precio publicado», o «si negocias» en la capa): también
     // la barra y la lista sin ninguno y el tooltip de la tasa. Fuera, con su razón: el nombre de la pestaña, el tooltip del
     // financiamiento (copy del goal: habla de «a ti», no del precio) y el paso 1 de la bienvenida, cuyo título ya lo dice.
@@ -263,8 +264,8 @@ export async function runExplorarNegociarTier(): Promise<{ hard: number }> {
     // La lista: dos Comprar, el título de la capa y el negociado, en ese orden; el título cuenta 2.
     const filas = Array.from(hLista.matchAll(/data-explorar="(fila|fila-negociada|titulo-negociar)"/g)).map((m) => m[1]);
     if (filas.join(",") !== "fila,fila,titulo-negociar,fila-negociada") F(`3 · la lista no pone los negociados después de los Comprar, con su título: ${filas.join(",")}`);
-    const lineaAjustar = hLista.slice(hLista.indexOf('data-explorar="linea-ajustar"'));
-    if (!/^data-explorar="linea-ajustar" data-n="1"><b>1<\/b> <span class="ex-pegado"><span class="chip-v a"/.test(lineaAjustar)) F("3 · la lista no lleva la cuenta aparte de los negociados");
+    // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; VOCABULARIO §15): la cuenta aparte de los negociados ya no va en la cabecera; la lleva el título de su capa, en la fila propia.
+    if (hLista.includes('data-explorar="linea-ajustar"') || !/data-explorar="titulo-negociar"/.test(hLista)) F("3 · la lista no separa los negociados con el título de su capa (o vuelve la línea de la cabecera)");
     // El mapa: la capa en la ciruela del chip Ajustar (colores-pin.ts, la de --verdict-ajusta en claro), con el número en blanco;
     // nunca el rojo. ⚠ ACTA (03-nov-2026) · los colores viven en colores-pin.ts y se dibujan por iconoPin (EXPLORAR-PASADA §5).
     const cpin = require(join(RAIZ, "src/lib/explorar/colores-pin")) as typeof import("../../../src/lib/explorar/colores-pin");

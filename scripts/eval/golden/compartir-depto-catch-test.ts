@@ -336,7 +336,8 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
       // «explorar_compartir»: origen tarjeta o lista, con o sin cuenta.
       if (cp.EVENTOS_COMPARTIR.compartir !== "explorar_compartir") F("4 · el evento de compartir no es «explorar_compartir»");
       if (!/posthog\?\.capture\(EVENTOS_COMPARTIR\.compartir, \{\s*origen: origenToque, sin_cuenta: sinCuenta, aviso_id: p\.avisoId, modalidad: filtros\.modalidad, metodo,/.test(cliente)) F("4 · «explorar_compartir» no lleva el origen y si tiene cuenta");
-      if (!/alCompartir=\{\(p\) => void compartir\(p, "tarjeta"\)\}/.test(cliente) || !/alCompartir=\{\(p\) => void compartir\(p, "lista"\)\}/.test(cliente)) F("4 · la tarjeta y la lista no se distinguen en «explorar_compartir»");
+      // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; VOCABULARIO §15): «Compartir» sale de las filas de la lista; queda en la tarjeta, con su origen.
+      if (!/alCompartir=\{\(p\) => void compartir\(p, "tarjeta"\)\}/.test(cliente) || /compartir\(p, "lista"\)/.test(cliente)) F("4 · «explorar_compartir» no sale de la tarjeta con su origen (o la lista vuelve a compartir)");
       const rsrv = codigo("src/lib/referido-servidor.ts");
       if (!/properties: \{ estado, invitador: invitacion\.userId, codigo: invitacion\.codigo, con_nombre: invitacion\.conNombre, via: inv\.via \}/.test(rsrv)) F("4 · «referido_vinculado» no dice si vino de un depto compartido");
       const doc = leer("docs/posthog-activacion-por-puerta.md");
@@ -428,9 +429,10 @@ export async function runCompartirDeptoTier(): Promise<{ hard: number }> {
         const t = renderToStaticMarkup(createElement(TarjetaPin, { pines, seleccionado: AVISO, uf: 39000, analizados: {}, guardados: new Set<string>(), generando: null, error: null, alCambiar: () => {}, alCerrar: () => {}, alGuardar: () => {}, alAnalizar: () => {}, alCompartir: () => {}, sinCuenta }));
         // La lista con la capa prendida: también la fila del negociado lleva «Compartir».
         const neg: PinNegociado = { ...pin("2f5e7c1a-0b6d-4e8f-9a3c-5d7e9f1b3c5e", { veredicto: "AJUSTA SUPUESTOS" }), neg: { d: 4.2, p: sinCuenta ? null : 4398, s: 71, f: null } };
-        const l = renderToStaticMarkup(createElement(ListaPortal, { pines, negociados: [neg], tope: 5, desglose: null, calculando: null, orden: "puntaje", uf: 39000, analizados: {}, guardados: new Set<string>(), alOrden: () => {}, alAbrir: () => {}, alGuardar: () => {}, alCompartir: () => {}, alAvisame: () => {}, alCerrar: () => {}, sinCuenta }));
+        const l = renderToStaticMarkup(createElement(ListaPortal, { pines, negociados: [neg], tope: 5, desglose: null, calculando: null, orden: "puntaje", uf: 39000, analizados: {}, alOrden: () => {}, alAbrir: () => {}, alCerrar: () => {}, sinCuenta }));
         const n = (s: string) => (s.match(/data-explorar="compartir"[^>]*aria-label="Compartir"|aria-label="Compartir"[^>]*data-explorar="compartir"/g) ?? []).length;
-        if (n(t) !== 2 || n(l) !== 3 || !l.includes('data-explorar="fila-negociada"')) F(`6 · «Compartir» no está en cada tarjeta y cada fila ${sinCuenta ? "sin" : "con"} cuenta (tarjeta ${n(t)}, lista ${n(l)} de 3 con el negociado)`);
+        // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; VOCABULARIO §15): en cada tarjeta sí; en las filas de la lista, ya no.
+        if (n(t) !== 2 || n(l) !== 0 || !l.includes('data-explorar="fila-negociada"')) F(`6 · «Compartir» no está en cada tarjeta, o sigue en las filas ${sinCuenta ? "sin" : "con"} cuenta (tarjeta ${n(t)}, lista ${n(l)})`);
       }
     }
 

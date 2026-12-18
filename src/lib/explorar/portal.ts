@@ -81,7 +81,9 @@ export const FILTROS_GLOBALES: FiltrosPortal = {
 export const ORDEN_POR_DEFECTO: OrdenPortal = "puntaje";
 export const ORDENES: ReadonlyArray<{ id: OrdenPortal; etiqueta: string }> = [
   { id: "puntaje", etiqueta: "Puntaje" },
-  { id: "flujo", etiqueta: "Menos pones al mes" },
+  // ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone, punto 4): la opción se llama «Flujo mensual»; el orden es el mismo y las filas siguen diciendo «Te sobran al mes» /
+  // «Pones al mes». Es la única excepción a la regla que retira «Flujo mensual» (VOCABULARIO §2 y §9c).
+  { id: "flujo", etiqueta: "Flujo mensual" },
   { id: "caprate", etiqueta: RINDE_BRUTO },
   { id: "precio", etiqueta: "Menor precio" },
   { id: "recientes", etiqueta: "Más recientes" },

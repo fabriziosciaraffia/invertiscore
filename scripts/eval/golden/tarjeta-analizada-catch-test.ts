@@ -105,7 +105,7 @@ export async function runTarjetaAnalizadaTier(): Promise<{ hard: number }> {
   }))]);
   if (lp) superficies.push(["Explorar · la lista", ({ analizado, noche }) => dibujar(createElement(lp.ListaPortal, {
     pines: [pin(noche ?? {})], desglose: null, calculando: null, orden: "puntaje", uf: 39000, analizados: analizado ? { [AVISO]: INFORME } : {}, resumenes,
-    guardados: new Set<string>(), alOrden: NADA, alAbrir: NADA, alGuardar: NADA, alCompartir: NADA, alAvisame: NADA, alCerrar: NADA,
+    alOrden: NADA, alAbrir: NADA, alCerrar: NADA,
   }))]);
   if (ch) superficies.push(["Explorar · el depto compartido", ({ analizado, noche }) => dibujar(createElement(ch.HojaCompartida, {
     caso: { tipo: "pin", pin: pin(noche ?? {}) }, sinCuenta: false, informe: analizado ? INFORME : null, resumenes,

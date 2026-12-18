@@ -10,6 +10,10 @@
 // FILTROS V2 Y LOS − AJUSTAR (02-nov-2026, mockup 8; desde el 03-nov-2026 la cabecera es el desglose de la barra, desglose.tsx):
 // los negociados van DESPUÉS de los ✓ Comprar, con su título y los dos veredictos (chips de la casa).
 // Cada fila lleva «Compartir» junto al corazón (02-nov-2026, con y sin cuenta).
+// ⚠ ACTA 18-dic-2026 (la prueba de Fabrizio en su iPhone; la lista es la misma en el teléfono y en el PC): arriba queda UNA línea con el
+// total («7.223 deptos»), sin el desglose de los chips; «Avísame de nuevos» sale de acá (su diálogo y la vuelta del registro se
+// quedan en explorar-cliente.tsx); y las filas ya no llevan Compartir ni el corazón, que siguen en la tarjeta del depto. Lo fija
+// VOCABULARIO §15.
 // ─────────────────────────────────────────────────────────────────────────────
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useSinRecargar } from "@/components/hoja/arrastre";
@@ -19,8 +23,7 @@ import { TARJETA_COPY } from "@/lib/explorar/mapa-todos";
 import { ORDENES, PORTAL_COPY, type DesgloseBarra, type OrdenPortal, type PinMapa } from "@/lib/explorar/portal";
 import { ABIERTO_COPY, BORROSO } from "@/lib/explorar/abierto";
 import { claseDePin, esNegociado, NEGOCIAR_COPY, type PinNegociado } from "@/lib/explorar/capa-negociar";
-import { LineasDesglose } from "./desglose";
-import { Borroso, BotonCompartir, Corazon, ImagenDepto, VeredictoDelPin, VeredictosNegociado } from "./tarjeta-pin";
+import { Borroso, ImagenDepto, VeredictoDelPin, VeredictosNegociado } from "./tarjeta-pin";
 import { ChipInformePropio } from "@/components/guia/ChipInformePropio";
 import type { ResumenInforme } from "@/lib/informe-propio";
 
@@ -29,7 +32,7 @@ const TANDA = 30;
 const CIERRE_DESLIZANDO_PX = 90;
 const miles = (n: number) => Math.round(n).toLocaleString("es-CL");
 
-export function ListaPortal({ pines, negociados = [], noConviene = [], tope = null, desglose, calculando, orden, analizados, resumenes = {}, guardados, alOrden, alAbrir, alGuardar, alCompartir, alPrepararCompartir, alAvisame, alCerrar, sinCuenta = false }: {
+export function ListaPortal({ pines, negociados = [], noConviene = [], tope = null, desglose, calculando, orden, analizados, resumenes = {}, alOrden, alAbrir, alCerrar, sinCuenta = false }: {
   pines: PinMapa[];
   /** Los − Ajustar (vacía si la capa no se ve): van después de los que convienen. */
   negociados?: PinNegociado[];
@@ -47,14 +50,8 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
   analizados: Record<string, string>;
   /** El resumen de cada informe propio, por id (05-nov-2026): la fila de un analizado dice SU informe, no la noche. */
   resumenes?: Record<string, ResumenInforme>;
-  guardados: ReadonlySet<string>;
   alOrden: (o: OrdenPortal) => void;
   alAbrir: (avisoId: string) => void;
-  alGuardar: (avisoId: string) => void;
-  /** «Compartir» (02-nov-2026), en cada fila. */
-  alCompartir: (p: PinMapa) => void;
-  alPrepararCompartir?: (p: PinMapa) => void;
-  alAvisame: () => void;
   /** Cierra la lista: la X, el botón «Mapa», deslizar hacia abajo, Escape o tocar fuera (en el teléfono). */
   alCerrar: () => void;
   /** Sin cuenta (29-oct-2026, la puerta E): el flujo va borroso, con un relleno fijo (no viaja al navegador). */
@@ -103,7 +100,7 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
           <span className="ex-asa ex-lista-asa" aria-hidden="true" />
           <div className="ex-lista-cab">
             <div className="ex-lista-t ex-hoja-cuentas" data-explorar="titulo-lista">
-              <LineasDesglose desglose={desglose} calculando={calculando} tituloComo="h2" idTitulo="ex-lista-t" />
+              <h2 className="ex-hoja-t" id="ex-lista-t" data-explorar="titulo-hoja" data-n={calculando == null && desglose ? desglose.total : undefined}>{calculando ?? desglose?.titulo ?? PORTAL_COPY.calculando}</h2>
             </div>
             <button type="button" className="ex-x" aria-label={PORTAL_COPY.cerrar} onClick={alCerrar} data-explorar="cerrar-lista">×</button>
           </div>
@@ -114,7 +111,6 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
                 {ORDENES.map((o) => <option key={o.id} value={o.id}>{o.etiqueta}</option>)}
               </select>
             </label>
-            <button type="button" className="ex-enlace" onClick={alAvisame} data-explorar="avisame">{PORTAL_COPY.avisame}</button>
           </div>
         </div>
         <div className="ex-lista-scroll">
@@ -152,8 +148,6 @@ export function ListaPortal({ pines, negociados = [], noConviene = [], tope = nu
                         )}
                       </span>
                     </button>
-                    <BotonCompartir alTocar={() => alCompartir(p)} alPreparar={alPrepararCompartir ? () => alPrepararCompartir(p) : undefined} />
-                    <Corazon guardado={guardados.has(p.avisoId)} alTocar={() => alGuardar(p.avisoId)} />
                   </li>
                   </Fragment>
                 );
