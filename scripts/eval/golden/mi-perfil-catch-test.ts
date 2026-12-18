@@ -38,10 +38,11 @@ import { readFileSync } from "node:fs";
 import { VistaMiPerfil } from "../../../src/app/explorar/perfil/vista-mi-perfil";
 import type { MiPerfil } from "../../../src/lib/asesoria/mi-perfil-servidor";
 import {
-  APORTE_MAX_CLP, cuentasDelTope, pedidoMiPerfil, pendientesSinAporte, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
+  APORTE_MAX_CLP, cuentasDelTope, dentroDelTope, pedidoMiPerfil, pendientesSinAporte, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
 } from "../../../src/lib/asesoria/mi-perfil-cuentas";
 import { armarMiPerfil } from "../../../src/lib/asesoria/mi-perfil-armar";
 import { CHIP_CLASE_COPY } from "../../../src/lib/explorar/mapa-todos";
+import { pasaFiltros, portalDeUrl, type PinMapa } from "../../../src/lib/explorar/portal";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import type { HojaId } from "../../../src/app/explorar/perfil/vista-mi-perfil";
 import { topeConAprobada, type AprobadaVigente } from "../../../src/lib/invierte-v2/puente-perfil";
@@ -394,7 +395,7 @@ export function runMiPerfil(F: (m: string) => void): void {
   const [mC, mM, mA, mD, m0, mCe, mL, mS] = casos.map(([, m]) => m);
   const hC = html["completo"], hM = html["a medias"], hA = html["con preaprobación"], hD = html["con un «Sí» sin documento"], h0 = html["aporte cero"], hCe = html["cerca"], hL = html["lejos"];
   // Completo: el tope, cuántos dentro, «Ver cómo se calcula» y el botón a los que alcanzan.
-  if (mC.estado.k !== "con_tope" || !hC.includes(`data-mi-perfil="tope-cifra">UF\u00A0${mC.tope!.topeUF.toLocaleString("es-CL")}<`) || !hC.includes(`data-mi-perfil="dentro">${P.dentro(mC.dentro!)}<`) || !hC.includes(`data-mi-perfil="ver-calculo">${P.verCalculo}<`)) F("4 · completo: la tarjeta no dice el tope, cuántos dentro o «Ver cómo se calcula»");
+  if (mC.estado.k !== "con_tope" || !hC.includes(`data-mi-perfil="tope-cifra">UF\u00A0${mC.tope!.topeUF.toLocaleString("es-CL")}<`) || !hC.includes(`data-mi-perfil="dentro">${P.dentro(mC.dentro!, mC.dentroEn)}<`) || !hC.includes(`data-mi-perfil="ver-calculo">${P.verCalculo}<`)) F("4 · completo: la tarjeta no dice el tope, cuántos dentro o «Ver cómo se calcula»");
   if (!hC.includes(`href="${mC.urlAlcanzan!.replace(/&/g, "&amp;")}" data-mi-perfil="ver-alcanzan">${P.verAlcanzan}<`)) F("4 · completo: el botón negro no lleva a los deptos que le alcanzan");
   if (mC.faltan.length !== 0 || !hC.includes(`data-mi-perfil="dato-aporte-valor">${P.perfil.aporte.v(110_000)}<`)) F("4 · completo: falta algo o el aporte no sale en su fila");
   // La hoja del cálculo dice la regla con las cifras de la cuenta.
@@ -508,6 +509,8 @@ export function runMiPerfil(F: (m: string) => void): void {
 
   // ── 12 · LAS CORRECCIONES DE LA C (revisión de Claude sobre las capturas, 18-dic-2026) ──
   runCorreccionesC(F);
+  // ── 14 · LOS DOS AJUSTES DE LA C (aprobación en vivo del 18-dic-2026) ──
+  runAjustesC(F);
 
   // ── 10 · EL ESTADO DE LA PÁGINA (paso 6, láminas 22 a 22e, parte A): mi-perfil-estado-catch-test.ts ──
   runMiPerfilEstado(F);
@@ -577,6 +580,58 @@ function runCorreccionesC(F: (m: string) => void): void {
   const pb = /\.mp-cuerpo\s*\{[^}]*padding:\s*[^;]*calc\((\d+)px/.exec(css);
   const fr = /\.mp-franco\s*\{[^}]*bottom:\s*calc\((\d+)px[^}]*height:\s*(\d+)px/.exec(css);
   if (!pb || !fr || Number(pb[1]) < Number(fr[1]) + Number(fr[2]) + 16) F(`12.d · el final de la página (${pb?.[1]} px) no deja libre el círculo (${fr ? Number(fr[1]) + Number(fr[2]) : "?"} px + 16)`);
+}
+
+/** BLOQUE 14 · LOS DOS AJUSTES DE LA C (aprobación de la parte C en vivo, 18-dic-2026). */
+function runAjustesC(F: (m: string) => void): void {
+  // 1 · Con una aprobada vigente la fila no se cambia (la manda el documento), y dice cómo se actualiza: «Si tu preaprobación cambió, sube
+  //     la nueva.», con su acción, que abre la subida de Invierte con Franco.
+  const mAp = pag({ pie_uf: 2000, preaprobado: "tengo" }, APROB);
+  const hAp = dibujar(mAp, { abierta: "preaprobado" }), hSin = dibujar(pag(), { abierta: "preaprobado" }), hDicha = dibujar(pag({ preaprobado: "tengo" }), { abierta: "preaprobado" });
+  if (hAp.includes('data-mi-perfil="dato-preaprobado-accion"')) F("14.1 · con una aprobada, la fila de la preaprobación ofrece «Cambiar»");
+  if (!hAp.includes(`data-mi-perfil="dato-preaprobado-nueva">Si tu preaprobación cambió, sube la nueva.<`)) F("14.1 · con una aprobada, la fila no dice «Si tu preaprobación cambió, sube la nueva.»");
+  if (!/<a [^>]*href="\/invierte\/preaprobacion\?subir=1"[^>]*data-mi-perfil="dato-preaprobado-subir">[^<]+<\/a>/.test(hAp)) F("14.1 · la línea de la aprobada no lleva su acción a la subida de la preaprobación");
+  if (hSin.includes("dato-preaprobado-nueva") || hDicha.includes("dato-preaprobado-nueva") || !hSin.includes('data-mi-perfil="dato-preaprobado-accion"')) F("14.1 · sin aprobada, la fila perdió «Cambiar» o dice lo de la aprobada");
+  // 2 · «Hoy hay N deptos que convienen…» cuenta el MISMO conjunto que abre «Ver los deptos que me alcanzan»: se cuenta con el filtro del
+  //     mapa (portalDeUrl + pasaFiltros, solo los Comprar a su plazo) sobre la URL del botón, y la frase dice dónde.
+  // La muestra suma uno que conviene fuera de sus comunas (Providencia), para que sus comunas y todo el mapa den cifras distintas.
+  // Y uno en Ñuñoa, barato, que no conviene a su plazo: el mapa (solo=1) no lo muestra.
+  const U14: Candidato[] = [
+    ...U_PAG,
+    cand(40, { id: "t4", comuna: "Providencia", precioUF: 2500, lat: -33.44, lng: -70.64 }),
+    cand(41, { id: "t5", comuna: "Ñuñoa", precioUF: 2200, lat: -33.46, lng: -70.65, comprar: { 30: false, 25: false, 20: false, 15: false } }),
+  ];
+  const pag14 = (o: Record<string, unknown> = {}) => armarMiPerfil({ ...FILA_P, ...o }, { m: M, aprob: null, enRevision: false, universo: U14 });
+  const delBoton = (m: MiPerfil) => {
+    const f = portalDeUrl(new URLSearchParams(m.urlAlcanzan!.split("?")[1])).filtros;
+    return U14.filter((c) => c.comprar[f.plazo as 30] && pasaFiltros({ id: c.id, comuna: c.comuna, lat: c.lat, lng: c.lng, m2: c.m2, dormitorios: c.dormitorios, precioUF: c.precioUF, flujo: null, alta: null } as unknown as PinMapa, f)).length;
+  };
+  const dentroTexto = (m: MiPerfil) => { const h = dibujar(m); const i = h.indexOf('data-mi-perfil="dentro">'); return i < 0 ? "" : textoDe(h.slice(i + 24, h.indexOf("</p>", i))); };
+  const casos: Array<[string, MiPerfil, string]> = [
+    ["sus comunas", pag14(), "en Ñuñoa, San Miguel y Estación Central"],
+    ["comunas sin ninguno que convenga", pag14({ comunas: ["Las Condes"] }), "en todo Santiago"],
+    ["donde convenga", pag14({ donde: "convenga", comunas: [] }), "en todo Santiago"],
+    ["cerca del metro", pag14({ donde: "metro", comunas: [] }), "en todo Santiago"],
+  ];
+  for (const [nombre, m, donde] of casos) {
+    if (m.estado.k !== "con_tope" || m.dentro == null) { F(`14.2 · ${nombre}: la muestra no tiene tope (no mide)`); continue; }
+    const n = delBoton(m);
+    if (n === 0 || m.dentro !== n) F(`14.2 · ${nombre}: la tarjeta dice ${m.dentro} y el botón abre ${n}`);
+    const esperado = n === 1 ? `Hoy hay 1 depto que conviene ${donde} dentro de ese monto.` : `Hoy hay ${n.toLocaleString("es-CL")} deptos que convienen ${donde} dentro de ese monto.`;
+    if (dentroTexto(m) !== esperado) F(`14.2 · ${nombre}: la tarjeta dice «${dentroTexto(m)}», no «${esperado}»`);
+  }
+  // Con sus comunas la cuenta es menor que la de todo el mapa (la muestra lo distingue: si no, el chequeo de arriba no mediría nada).
+  const todo = U14.filter((c) => c.comprar[30] && c.precioUF <= Math.round(pag14().tope!.topeUF)).length;
+  if (!(pag14().dentro! < todo)) F("14.2 · la muestra no distingue sus comunas de todo el mapa");
+  // El redondeo: la URL lleva `ufMax` redondeado y el mapa filtra precio ≤ ufMax. Con un tope con decimales (una aprobada puede traerlos),
+  // la cuenta cuenta lo mismo que el filtro del mapa sobre esa URL, por arriba y por abajo.
+  for (const [tope, precio] of [[3000.4, 3000.2], [3000.6, 3000.8]] as const) {
+    const u = [cand(50, { id: "r1", precioUF: precio })];
+    const f = portalDeUrl(new URLSearchParams(urlLosQueAlcanzan(tope, 30).split("?")[1])).filtros;
+    const mapa = u.filter((c) => pasaFiltros({ comuna: c.comuna, lat: c.lat, lng: c.lng, dormitorios: c.dormitorios, precioUF: c.precioUF, flujo: null, alta: null } as unknown as PinMapa, f)).length;
+    if (dentroDelTope(u, tope, 30) !== mapa) F(`14.2 · con tope UF ${tope} y un depto de UF ${precio}, la tarjeta cuenta ${dentroDelTope(u, tope, 30)} y el mapa muestra ${mapa}`);
+  }
+  if (P.dentro(5, ["Ñuñoa", "Providencia", "Santiago", "La Florida"]) !== "Hoy hay 5 deptos que convienen en tus 4 comunas dentro de ese monto.") F("14.2 · con más de tres comunas la tarjeta no dice «en tus N comunas»");
 }
 
 export async function runMiPerfilTier(): Promise<{ hard: number }> {

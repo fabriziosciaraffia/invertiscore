@@ -40,7 +40,7 @@
 [data-theme="dark"] .mp-k { color: #A3A9B3; }
 .mp-k-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
 .mp-k-fila > .mp-k { margin: 0; }
-.mp-cambiar { flex: none; min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: #2B558F; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.mp-cambiar { flex: none; display: inline-flex; align-items: center; text-decoration: none; min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: #2B558F; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .mp-cambiar:focus-visible { outline: 2px solid #2B558F; outline-offset: 2px; border-radius: 6px; }
 [data-theme="dark"] .mp-cambiar { color: #8FB0DE; }
 .mp-nota { margin: 0; font-size: 12px; line-height: 1.45; color: #5B6472; }

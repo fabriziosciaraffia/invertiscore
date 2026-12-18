@@ -6,6 +6,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { TipoRenta } from "@/lib/tope/regla";
 import { miles, pesos } from "./copy";
+import { URL_PREAPROBACION } from "@/lib/invierte-v2/preaprobacion";
+
+/** «en Ñuñoa, San Miguel y Estación Central»; con más de tres, «en tus 5 comunas». */
+const enComunas = (c: readonly string[]): string => (c.length <= 3 ? c.join(", ").replace(/, ([^,]*)$/, " y $1") : `tus ${c.length} comunas`);
 
 /** «UF 3.010» con espacio duro: la sigla no se separa de su número al final de una línea (corrección 4 de la parte C, 18-dic-2026: la
  *  misma regla que el «%»). Solo en Mi perfil; el chat usa el de copy.ts. Lo fija el tier MI-PERFIL §12.4. */
@@ -45,7 +49,12 @@ export const PERFIL_PAGINA = {
   mapa: "Mapa",
   // ── B · La tarjeta del tope (lámina 22) ──
   alcanza: "Te alcanza para deptos de hasta",
-  dentro: (n: number) => (n === 1 ? "Hoy hay 1 depto que conviene dentro de ese monto." : `Hoy hay ${miles(n)} deptos que convienen dentro de ese monto.`),
+  /** El MISMO conjunto que abre «Ver los deptos que me alcanzan» (ajuste 2 de la C, 18-dic-2026): con sus comunas, en sus comunas; sin
+   *  comunas (o sin ninguno que convenga en ellas), en todo Santiago. `comunas` null = todo Santiago. */
+  dentro: (n: number, comunas: readonly string[] | null) => {
+    const donde = comunas && comunas.length ? `en ${enComunas(comunas)}` : "en todo Santiago";
+    return n === 1 ? `Hoy hay 1 depto que conviene ${donde} dentro de ese monto.` : `Hoy hay ${miles(n)} deptos que convienen ${donde} dentro de ese monto.`;
+  },
   verCalculo: "Ver cómo se calcula",
   // ── C · El botón negro ──
   verAlcanzan: "Ver los deptos que me alcanzan",
@@ -104,6 +113,10 @@ export const PERFIL_PAGINA = {
       sin: "Con una preaprobación el banco confirma cuánto te presta y puedes ofertar apenas elijas un depto.",
       con: "Tu tope viene de lo que te preaprobó el banco. Tus deudas y tu edad ya las miró el banco, así que aquí no lo cambian.",
       dicha: "Me dijiste que tienes una. Cuando la subas, tu tope pasa a ser el que te aprobó el banco.",
+      // Ajuste 1 de la C (18-dic-2026): con una aprobada la fila no tiene «Cambiar» (la manda el documento); dice cómo se actualiza.
+      nueva: "Si tu preaprobación cambió, sube la nueva.",
+      subir: "Subir la nueva",
+      urlSubir: `${URL_PREAPROBACION}?subir=1`,
     },
   },
   cambiar: "Cambiar",
@@ -149,7 +162,7 @@ export const PERFIL_PAGINA = {
   // ── G · Los 3 que mejor calzan hoy ──
   tres: "Los 3 que mejor calzan hoy",
   tresLinea: (o: { donde: "comunas" | "metro" | "convenga"; comunas: readonly string[]; topeUF: number; aporte: number | null }) => {
-    const lugar = o.donde === "comunas" && o.comunas.length ? `En ${o.comunas.length <= 3 ? o.comunas.join(", ").replace(/, ([^,]*)$/, " y $1") : `tus ${o.comunas.length} comunas`}` : o.donde === "metro" ? "Cerca del metro" : "Donde convenga";
+    const lugar = o.donde === "comunas" && o.comunas.length ? `En ${enComunas(o.comunas)}` : o.donde === "metro" ? "Cerca del metro" : "Donde convenga";
     const aporte = o.aporte == null ? "" : o.aporte === 0 ? " y sin poner nada al mes" : ` y poniendo ${pesos(o.aporte)} o menos al mes`;
     return `${lugar}, hasta ${uf(o.topeUF)}${aporte}.`;
   },

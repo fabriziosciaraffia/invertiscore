@@ -8,7 +8,7 @@
 // Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
 import {
-  afinarDe, cuentasDelTope, dentroDelTope, desdeQueConviene, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
+  afinarDe, comunasDelMapa, cuentasDelTope, dentroDelTope, desdeQueConviene, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
   type Afinar, type CuentasTope, type Mercado,
 } from "./mi-perfil-cuentas";
 import {
@@ -46,7 +46,11 @@ export interface MiPerfil {
   tope: CuentasTope | null;
   /** El tope sale de una preaprobación aprobada y vigente. */
   aprobada: boolean;
+  /** «Hoy hay N deptos que convienen…»: el MISMO conjunto que abre `urlAlcanzan` (ajuste 2 de la C, 18-dic-2026). */
   dentro: number | null;
+  /** Dónde cuenta `dentro` y dónde abre el botón: sus comunas del mapa, o null = todo Santiago (sin comunas, o sin ninguno que convenga
+   *  en ellas: entonces el botón abre todo el mapa, no un mapa vacío). */
+  dentroEn: string[] | null;
   urlAlcanzan: string | null;
   datos: DatosPerfil;
   faltan: DatoPerfil[];
@@ -100,10 +104,16 @@ export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; ap
   const plazo = tope?.plazo ?? plazoMascara(pt.edad, pt.plazoAnios);
   // Las comunas en que busca: las de su perfil (comuna, «donde convenga» con comunas de antes, o «cerca» de la asesoría vieja).
   const comunas = fila.donde === "comuna" || fila.donde === "convenga" || fila.donde === "cerca" ? comunasFila : [];
-  const dentro = tope ? dentroDelTope(o.universo, tope.topeUF, plazo, m) : null;
+  // El estado mira todo el mapa (¿le alcanza algo que conviene?); la tarjeta y el botón, el mismo conjunto: sus comunas del mapa si en
+  // ellas hay alguno, y si no, todo Santiago.
+  const dentroTodo = tope ? dentroDelTope(o.universo, tope.topeUF, plazo) : null;
+  const delMapa = comunasDelMapa(comunas);
+  const enSus = tope && delMapa.length ? dentroDelTope(o.universo.filter((c) => delMapa.includes(c.comuna)), tope.topeUF, plazo) : 0;
+  const dentroEn = enSus > 0 ? delMapa : null;
+  const dentro = dentroEn ? enSus : dentroTodo;
   const desde = desdeQueConviene(o.universo, plazo, comunas);
   const faltaParaTope = pt.pieUF == null || (pt.rentaCLP == null && !aprob);
-  const base = estadoDePagina({ faltan, faltaParaTope, topeUF, dentro, desde, caminos: [] });
+  const base = estadoDePagina({ faltan, faltaParaTope, topeUF, dentro: dentroTodo, desde, caminos: [] });
   const estado: EstadoPagina = base.k === "no_alcanza" && desde
     ? { ...base, caminos: caminosParaLlegar({ pt, desdeUF: desde.precioUF, topeDe, aprobada: !!aprob, compraSolo: sup.compra === "solo" }) }
     : base;
@@ -114,8 +124,8 @@ export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; ap
     ? tresQueCalzan(o.universo, { plazo, aporte: datos.aporte, topeUF: tope.topeUF, comunas, enLugar: fila.donde === "metro" ? cercaDelMetro : undefined, uf: m.uf, rindeMaxTres: o.rindeMaxTres })
     : [];
   return {
-    estado, tope, aprobada: !!aprob, dentro,
-    urlAlcanzan: tope ? urlLosQueAlcanzan(tope.topeUF, plazo, comunas) : null,
+    estado, tope, aprobada: !!aprob, dentro, dentroEn,
+    urlAlcanzan: tope ? urlLosQueAlcanzan(tope.topeUF, plazo, dentroEn ?? []) : null,
     datos, faltan, afinar,
     razones: { deudas: razon("deudas", afinar.deudas.efecto), renta2: razon("renta2", afinar.renta2.efecto), edad: razon("edad", afinar.edad.efecto) },
     pasos: pasosDelCamino({ topeUF: tope?.topeUF ?? null, afinado: hoy?.tipo === "afinado", aprobada: !!aprob, dijoQueTiene: datos.dijoQueTiene }),

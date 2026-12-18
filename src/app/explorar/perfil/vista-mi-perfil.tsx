@@ -370,8 +370,10 @@ function Cifra({ k, v, id }: { k: string; v: string; id: string }) {
 
 /** Una fila de «Tu perfil» o de «Para afinar»: el dato, su valor (o «Falta»/«Agregar») y la flecha; se abre ahí mismo, de a una, con su
  *  texto y «Cambiar»/«Agregar», que abre la hoja. */
-function FilaDato({ id, k, v, falta, abierta, alTocar, texto, accion, alAccion }: {
+function FilaDato({ id, k, v, falta, abierta, alTocar, texto, accion, alAccion, nueva }: {
   id: string; k: string; v: string | null; falta?: boolean; abierta: boolean; alTocar: () => void; texto: string | null; accion: string | null; alAccion: () => void;
+  /** Una línea más con su enlace (la preaprobación aprobada: «Si tu preaprobación cambió, sube la nueva.»). */
+  nueva?: { linea: string; etiqueta: string; href: string } | null;
 }) {
   return (
     <div className="mp-dato" data-abierta={abierta ? "1" : undefined} data-mi-perfil={`dato-${id}`}>
@@ -384,6 +386,8 @@ function FilaDato({ id, k, v, falta, abierta, alTocar, texto, accion, alAccion }
         <div className="mp-dato-abierto">
           {texto && <p data-mi-perfil={`dato-${id}-texto`}>{texto}</p>}
           {accion && <button type="button" className="mp-cambiar" onClick={alAccion} data-mi-perfil={`dato-${id}-accion`}>{accion}</button>}
+          {nueva && <p data-mi-perfil={`dato-${id}-nueva`}>{nueva.linea}</p>}
+          {nueva && <a className="mp-cambiar" href={nueva.href} data-mi-perfil={`dato-${id}-subir`}>{nueva.etiqueta}</a>}
         </div>
       )}
     </div>
@@ -408,7 +412,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
   const toca = (id: string) => setAbierta((a) => (a === id ? null : id));
   const falta = (k: (typeof m.faltan)[number]) => m.faltan.includes(k);
   const valorDonde = d.donde === "convenga" ? P.perfil.donde.convenga : d.donde === "metro" ? P.perfil.donde.metro : d.comunas.length ? P.perfil.donde.v(d.comunas) : null;
-  const filas: Array<{ id: HojaId; k: string; v: string | null; texto: string; accion: string | null }> = [
+  const filas: Array<{ id: HojaId; k: string; v: string | null; texto: string; accion: string | null; nueva?: { linea: string; etiqueta: string; href: string } }> = [
     { id: "experiencia", k: P.perfil.experiencia.k, v: d.experiencia ? P.perfil.experiencia.v[d.experiencia] : null, texto: P.perfil.experiencia.que, accion: P.cambiar },
     { id: "donde", k: P.perfil.donde.k, v: valorDonde, texto: P.perfil.donde.que, accion: P.cambiar },
     { id: "renta", k: P.perfil.renta.k, v: d.rentaCLP != null ? pesos(d.rentaCLP) : null, texto: P.perfil.renta.que, accion: P.cambiar },
@@ -417,8 +421,9 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
     {
       id: "preaprobado", k: P.perfil.preaprobado.k, v: P.perfil.preaprobado.v[d.preaprobado],
       texto: m.aprobada ? P.perfil.preaprobado.con : d.dijoQueTiene ? P.perfil.preaprobado.dicha : P.perfil.preaprobado.sin,
-      // Con una aprobada, la manda el documento: no se cambia acá.
+      // Con una aprobada, la manda el documento: no se cambia acá; se sube la nueva en Invierte con Franco (ajuste 1 de la C, 18-dic-2026).
       accion: m.aprobada ? null : P.cambiar,
+      ...(m.aprobada ? { nueva: { linea: P.perfil.preaprobado.nueva, etiqueta: P.perfil.preaprobado.subir, href: P.perfil.preaprobado.urlSubir } } : {}),
     },
   ];
   const clave = { experiencia: "experiencia", donde: "donde", renta: "renta", pie: "pie", aporte: "aporte", preaprobado: "preaprobado" } as const;
@@ -452,7 +457,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
           <section className="mp-tope" data-mi-perfil="tope">
             <span className="mp-tope-k">{P.alcanza}</span>
             <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>
-            {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.dentro(m.dentro)}</p>}
+            {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.dentro(m.dentro, m.dentroEn)}</p>}
             <button type="button" className="mp-tope-ver" onClick={() => setHoja("calculo")} data-mi-perfil="ver-calculo">{P.verCalculo}</button>
           </section>
         ) : e.k === "medias" ? (
@@ -500,7 +505,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
             const sin = falta(clave[f.id as keyof typeof clave]);
             return (
               <FilaDato key={f.id} id={f.id} k={f.k} v={calculando && hoja === f.id ? P.calculando : sin ? P.perfil.falta : f.v} falta={sin && !(calculando && hoja === f.id)} abierta={abierta === f.id} alTocar={() => toca(f.id)}
-                texto={f.texto} accion={f.accion && (sin ? P.agregar : f.accion)} alAccion={() => setHoja(f.id)} />
+                texto={f.texto} accion={f.accion && (sin ? P.agregar : f.accion)} alAccion={() => setHoja(f.id)} nueva={f.nueva} />
             );
           })}
         </div>

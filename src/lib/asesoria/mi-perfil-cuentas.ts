@@ -5,7 +5,8 @@
 //     sabría de esa fila (`perfilTopeSembrado`). Con una preaprobación aprobada y vigente manda `topeConAprobada`, como hasta hoy.
 //   · Las razones de la lámina 16 (el pie y los gastos, el dividendo contra lo que recibe) y «Cómo se calculó» de la 16b salen de la
 //     misma regla (src/lib/tope/regla.ts): ninguna cifra se inventa para la página.
-//   · «N deptos que convienen están dentro de ese monto»: el mismo conteo que Franco (`medirZona`, Comprar a su plazo y bajo el tope).
+//   · «Hoy hay N deptos que convienen … dentro de ese monto»: lo que abre «Ver los deptos que me alcanzan» (Comprar a su plazo, hasta el
+//     tope redondeado de la URL, en sus comunas o en todo Santiago; ajuste 2 de la C, 18-dic-2026).
 //   · «Los 3 que mejor calzan hoy» se calculan (`elegirTres`), no son los guardados (decisión 6).
 //   · «Lo que mejora tu resultado» funciona con montos libres: UF 100 más de pie vuelve a pasar por `calcularTope` (decisión 6).
 // Lo fija el tier MI-PERFIL.
@@ -13,7 +14,6 @@
 import { CAMINOS, CAMINO_DE_HOY, cuota, creditoPorRentaRegla, piePctDe, type Financiamiento, type TipoRenta } from "@/lib/tope/regla";
 import { calcularTope, plazoMascara, type PerfilTope } from "@/lib/franco-conversa/base/tope";
 import { SUPUESTOS } from "@/lib/franco-conversa/base/supuestos";
-import { medirZona } from "@/lib/franco-conversa/base/zona";
 import { plazoDeEdad, tipoPerfil, type Experiencia, type ObjetivoAsesoria, type TipoPerfil } from "./capacidad";
 import { elegirTres, type PerfilTres } from "./tres";
 import type { Candidato, PlazoMascara } from "./aporte";
@@ -82,10 +82,15 @@ export function cuentasDelTope(p: PerfilTope, topeUF: number, m: Mercado): Cuent
   };
 }
 
-/** «N deptos que convienen están dentro de ese monto»: el mismo conteo de Franco (Comprar a su plazo y precio bajo el tope). */
-export function dentroDelTope(universo: readonly Candidato[], topeUF: number, plazo: PlazoMascara, m: Mercado): number {
-  return medirZona(universo, null, { topeUF, plazo }, {}, m.uf).leAlcanzan ?? 0;
+/** «Hoy hay N deptos que convienen … dentro de ese monto»: lo que deja ver el mapa que abre «Ver los deptos que me alcanzan» (ajuste 2 de
+ *  la C, 18-dic-2026): Comprar a su plazo y el precio hasta el tope REDONDEADO, que es lo que lleva la URL (`ufMax`) y lo que filtra el
+ *  mapa (`pasaFiltros`: precio ≤ ufMax). Las comunas las filtra quien llama. Lo fija el tier MI-PERFIL §14.2. */
+export function dentroDelTope(universo: readonly Candidato[], topeUF: number, plazo: PlazoMascara): number {
+  const max = Math.round(topeUF);
+  return universo.filter((c) => c.comprar[plazo] && c.precioUF <= max).length;
 }
+/** Las comunas de su perfil que tiene el mapa (COMUNAS_DISPONIBLES), sin repetir: las que lleva el botón. */
+export const comunasDelMapa = (comunas: readonly string[]): string[] => Array.from(new Set(comunas.filter((c) => (COMUNAS_DISPONIBLES as readonly string[]).includes(c))));
 
 /** EL PRECIO MÁS BAJO QUE CONVIENE («Los deptos que convienen parten en UF Y», lámina 22e; decisión 11 de la FASE 0): el más barato con
  *  Comprar a su plazo en sus comunas; si ahí no hay ninguno, en todo el mapa, diciéndolo (`sinEnComunas`). null sin ninguno. */
@@ -103,8 +108,7 @@ export function desdeQueConviene(universo: readonly Candidato[], plazo: PlazoMas
  *  los Comprar. Con las comunas de su perfil, solo esas (opción «c» del recálculo, 15-dic-2026): con un plazo que la noche no evalúa, el
  *  mapa recalcula sus comunas y no las 25. Solo las del mapa (COMUNAS_DISPONIBLES), sin repetir. */
 export function urlLosQueAlcanzan(topeUF: number, plazo: PlazoMascara, comunas: readonly string[] = []): string {
-  const delMapa = Array.from(new Set(comunas.filter((c) => (COMUNAS_DISPONIBLES as readonly string[]).includes(c))));
-  const q = urlDePortal({ ...FILTROS_GLOBALES, ufMax: Math.round(topeUF), plazo, comunas: delMapa });
+  const q = urlDePortal({ ...FILTROS_GLOBALES, ufMax: Math.round(topeUF), plazo, comunas: comunasDelMapa(comunas) });
   return `/explorar?${q ? `${q}&` : ""}solo=1`;
 }
 

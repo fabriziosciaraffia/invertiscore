@@ -446,7 +446,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
   const pagina = (f: Record<string, unknown>, aprob: { montoUF: number; banco: string | null; vigenteHasta: string | null } | null = null): MiPerfil => {
     const r = armarMiPerfil(f, { m, aprob, enRevision: false, universo: ctx.universo, rindeMaxTres: ctx.rindeMaxTres });
     const e = r.estado;
-    if (e.k === "con_tope" && r.tope) lineas.push(P.alcanza, `UF ${r.tope.topeUF.toLocaleString("es-CL")}`, r.dentro != null ? P.dentro(r.dentro) : "", P.verAlcanzan);
+    if (e.k === "con_tope" && r.tope) lineas.push(P.alcanza, `UF ${r.tope.topeUF.toLocaleString("es-CL")}`, r.dentro != null ? P.dentro(r.dentro, r.dentroEn) : "", P.verAlcanzan);
     else if (e.k === "medias") lineas.push(P.medias.t(e.faltan.length), P.medias.c(e.faltan.length), P.medias.boton);
     else if (e.k === "no_alcanza") lineas.push(P.noAlcanza.t(e.cerca), P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(r)),
       ...e.caminos.map((c) => (c.k === "pie" ? `${P.noAlcanza.pie.t(c.masUF)} · ${P.noAlcanza.pie.c(c.topeUF)}` : c.k === "deudas" ? `${P.noAlcanza.deudas.t} · ${P.noAlcanza.deudas.c(c.topeUF)}` : `${P.noAlcanza.renta.t} · ${P.noAlcanza.renta.c(c.masCLP, c.topeUF)}`)));
