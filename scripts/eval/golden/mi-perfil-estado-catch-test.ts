@@ -55,6 +55,8 @@ export function runMiPerfilEstado(F: (m: string) => void): void {
   if (pc({ topeUF: 3010, afinado: false, aprobada: false, dijoQueTiene: false }) !== "1000·2") F("10b · con un tope estimado, el paso 1 no lleva visto o «Estás aquí» no va en el 2");
   if (pc({ topeUF: 3010, afinado: true, aprobada: false, dijoQueTiene: false }) !== "1100·3") F("10b · con el tope afinado, «Estás aquí» no va en el 3");
   if (pc({ topeUF: 3010, afinado: false, aprobada: false, dijoQueTiene: true }) !== "1000·3") F("10b · con un «Sí» dicho sin documento, el paso 3 no queda «Estás aquí» sin visto");
+  // ⚠ ACTA 18-dic-2026 (revisión visual de la parte C): afinado sin tope estimado (las deudas lo dejan en cero) no salta el paso 1.
+  if (pc({ topeUF: null, afinado: true, aprobada: false, dijoQueTiene: false }) !== "0000·1" || pc({ topeUF: 0, afinado: true, aprobada: false, dijoQueTiene: false }) !== "0000·1") F("10b · sin tope estimado, afinar marca el paso 2 con visto y el 1 queda «Estás aquí»");
   if (pc({ topeUF: 4200, afinado: false, aprobada: true, dijoQueTiene: true }) !== "1110·4") F("10b · con una aprobada vigente, los pasos 1 a 3 no llevan visto o el 4 aparece hecho");
 
   // ── c · LA RAZÓN DE «NO CAMBIA» ──

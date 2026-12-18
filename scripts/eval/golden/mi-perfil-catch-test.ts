@@ -22,6 +22,12 @@
 //      antes de responder y dice el efecto real después; las preguntas, opciones, ejemplos y rangos son los de la conversación; un solo
 //      botón negro por hoja; el enlace de la CMF en la de deudas; lo afinado en la página lo sabe Franco (resembrarAfinado, con su sello)
 //      y lo que se le dice a Franco aparece en la página; «Compro solo» borra la segunda renta; nunca «codeudor» ni «pide».
+// ⚠ ACTA 18-dic-2026 (paso 6, láminas 22 a 22e, FASE 0 aprobada por Fabrizio con los cambios 1 a 15): la página se arma en puro
+//    (mi-perfil-armar.ts › armarMiPerfil, la MISMA que usan el servidor, /dev/mi-perfil y el banco) y el tier la dibuja por estado con
+//    filas de muestra. Salen el chip del tipo de perfil, las cifras de la tarjeta (el aporte pasa a la fila «Si el arriendo no cubre,
+//    pones»), «Lo que mejora tu resultado» (H), «Lo que hoy no te conviene» (I), «Cambiar mis datos» (el tipo de renta va en la hoja de
+//    «Recibes al mes») y los estados sin_tope/sin_pie/sin_credito (los cubren «a medias» y «Hoy todavía no te alcanza»). §3, §4, §5, §6,
+//    §8 y §9 se reescribieron para eso; lo que fijaban de la página vieja se retiró con ella.
 //  6 · Las cuentas: el pie y los gastos, el dividendo contra lo que recibe (con un tope que limita la renta, el dividendo ES el tope de
 //      la regla), «Si la tasa sube un punto», los 3 calculados con su tope y su aporte, «Lo que mejora» con montos libres y lo que no
 //      conviene solo cuando es verdad con los deptos.
@@ -32,9 +38,13 @@ import { readFileSync } from "node:fs";
 import { VistaMiPerfil } from "../../../src/app/explorar/perfil/vista-mi-perfil";
 import type { MiPerfil } from "../../../src/lib/asesoria/mi-perfil-servidor";
 import {
-  APORTE_MAX_CLP, MAS_PIE_UF, MIN_EJEMPLO, cuentasDelTope, dentroDelTope, mejoras, noConvieneHoy, pedidoMiPerfil, pendientesSinAporte,
-  tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
+  APORTE_MAX_CLP, cuentasDelTope, pedidoMiPerfil, pendientesSinAporte, tipoPerfilVisible, topeDeConversacion, tresQueCalzan, urlLosQueAlcanzan,
 } from "../../../src/lib/asesoria/mi-perfil-cuentas";
+import { armarMiPerfil } from "../../../src/lib/asesoria/mi-perfil-armar";
+import { CHIP_CLASE_COPY } from "../../../src/lib/explorar/mapa-todos";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import type { HojaId } from "../../../src/app/explorar/perfil/vista-mi-perfil";
+import { topeConAprobada, type AprobadaVigente } from "../../../src/lib/invierte-v2/puente-perfil";
 import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, tipologiaDepto } from "../../../src/lib/asesoria/mi-perfil-pagina";
 import { afinarDe, efectoDe } from "../../../src/lib/asesoria/mi-perfil-cuentas";
 import { RANGOS_MONTO, ERRORES_MONTO } from "../../../src/lib/asesoria/recorrido";
@@ -79,33 +89,45 @@ const cand = (n: number, o: Partial<Candidato>): Candidato => ({
   flujo: { 30: -90_000, 25: -120_000, 20: -170_000, 15: -260_000 }, comprar: { 30: true, 25: true, 20: true, 15: false }, ...o,
 });
 
-const SIN_AFINAR: MiPerfil["afinar"] = { deudas: { valor: null, efecto: null }, renta2: { valor: null, efecto: null }, edad: { valor: null, supuesta: null, efecto: null } };
-function muestra(o: Partial<MiPerfil> = {}): MiPerfil {
-  const tope = cuentasDelTope({ rentaCLP: 3_000_000, tipoRenta: "contrato", pieUF: 720, edad: 37 }, 3010, M);
-  return {
-    estado: "con_tope", tope, aprobada: false, dentro: 214, urlAlcanzan: urlLosQueAlcanzan(3010, 30), aporte: null, tipoRenta: "contrato",
-    rentaCLP: 3_000_000, pieUF: 720, preaprobado: "no", tasaPct: M.tasaPct, tipoPerfil: null,
-    tres: [{ id: "t1", comuna: "Ñuñoa", lugar: "Av. Grecia", dormitorios: 2, banos: 2, m2: 54, precioUF: 2900, flujo: -95_000 }],
-    noConviene: [{ k: "caro", precioUF: 4000, poneCLP: 280_000, aporte: null, topeUF: 3010 }, { k: "rinde", dormitorios: 1, comuna: "Las Condes", rindePct: 3.6 }],
-    mejoras: [{ k: "pie", masUF: 100, deptos: 40, topeUF: 3090 }, { k: "preaprobacion" }],
-    afinar: SIN_AFINAR,
-    ...o,
-  };
-}
-const dibujar = (m: MiPerfil) => renderToStaticMarkup(createElement(VistaMiPerfil, { m }));
+// Las muestras del paso 6 (como /dev/mi-perfil): un universo chico con coordenadas distintas (los 3 no se descartan por mismo edificio) y
+// una fila completa, con los seis datos dichos. Cada página pasa por armarMiPerfil, la misma función del servidor.
+const U_PAG: Candidato[] = [
+  cand(1, { id: "t1", comuna: "Ñuñoa", precioUF: 2900, lat: -33.41, lng: -70.61, arriendo: 479_000, flujo: { 30: -95_000, 25: -135_000, 20: -185_000, 15: -255_000 } }),
+  cand(2, { id: "t2", comuna: "San Miguel", precioUF: 2650, lat: -33.42, lng: -70.62, arriendo: 437_000, flujo: { 30: -72_000, 25: -112_000, 20: -162_000, 15: -232_000 } }),
+  cand(3, { id: "t3", comuna: "Estación Central", dormitorios: 1, m2: 36, precioUF: 2100, lat: -33.43, lng: -70.63, arriendo: 347_000, flujo: { 30: 38_000, 25: 0, 20: -50_000, 15: -120_000 } }),
+  ...Array.from({ length: 9 }, (_, i) => cand(10 + i, { comuna: ["Ñuñoa", "San Miguel", "Santiago"][i % 3], precioUF: 3200 + i * 180, lat: -33.5 - i * 0.01, lng: -70.7 - i * 0.01, arriendo: Math.round(((3200 + i * 180) * M.uf * 0.05) / 12 / 1000) * 1000, flujo: { 30: -140_000 - i * 20_000, 25: null, 20: null, 15: null } })),
+];
+const DICHO = { dicho: { experiencia: true, donde: true, renta: true, pie: true, preaprobado: true }, chips: { montos: { edad: 37 } } };
+const FILA_P: Record<string, unknown> = {
+  experiencia: "primera", donde: "comuna", comunas: ["Ñuñoa", "San Miguel", "Estación Central"], renta_liquida_clp: 3_000_000, tipo_renta: "contrato",
+  pie_uf: 720, aporte_mensual_clp: 110_000, preaprobado: "no", objetivo: "arriendo", tope_supuestos: DICHO,
+};
+const APROB: AprobadaVigente = { montoUF: 3400, banco: "Banco de muestra", vigenteHasta: "2027-03-01" };
+const pag = (o: Record<string, unknown> = {}, aprob: AprobadaVigente | null = null): MiPerfil => armarMiPerfil({ ...FILA_P, ...o }, { m: M, aprob, enRevision: false, universo: U_PAG });
+// Las hojas usan useRouter (para volver a pedir la página al guardar): fuera de Next se les da un router de mentira.
+const ROUTER = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} } as unknown as React.ContextType<typeof AppRouterContext>;
+// Y el aviso de React por el useLayoutEffect del campo (no corre en el servidor) se calla: es ruido del dibujo, no de la página.
+const callado = <T,>(fn: () => T): T => { const ce = console.error; console.error = (...a: unknown[]) => { if (!String(a[0]).includes("useLayoutEffect does nothing")) ce(...a); }; try { return fn(); } finally { console.error = ce; } };
+const dibujar = (m: MiPerfil, inicial?: { abierta?: string; hoja?: HojaId }) => callado(() => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: ROUTER }, createElement(VistaMiPerfil, { m, inicial }))));
+const textoDe = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ");
 
 /** BLOQUE 8 · AFINAR (paso 5). Las filas de muestra son las de /dev/mi-perfil: renta $3.000.000 con contrato; con UF 720 de pie lo limita
  *  el pie (las deudas no lo mueven), con UF 2.000 lo limita la renta (las deudas lo bajan, la segunda renta lo sube, 54 años lo acortan). */
 function runAprobacion(F: (m: string) => void): void {
   // Punto 3: el rótulo de los documentos.
-  if (P.banco !== "Lo que vas a necesitar para el banco") F("9 · el rótulo de los documentos no es «Lo que vas a necesitar para el banco»");
-  if (!dibujar(muestra()).includes(P.banco)) F("9 · la página no dibuja el rótulo de los documentos");
+  // ⚠ ACTA 18-dic-2026 (paso 6, decisión 9): el rótulo es el enlace del paso 4 del camino, que abre su hoja por tipo de renta.
+  if (P.banco.t !== "Lo que vas a necesitar para el banco") F("9 · el rótulo de los documentos no es «Lo que vas a necesitar para el banco»");
+  if (!/data-mi-perfil="ver-banco">Lo que vas a necesitar para el banco</.test(dibujar(pag()))) F("9 · el paso 4 no enlaza a «Lo que vas a necesitar para el banco»");
+  const hb = dibujar(pag({ tipo_renta: "boletas" }), { hoja: "banco" });
+  if (!hb.includes(`data-mi-perfil="banco-docs">${P.banco.texto("boletas")}<`) || P.banco.texto("boletas") === P.banco.texto("contrato")) F("9 · la hoja del banco no dice los documentos de su tipo de renta");
   // Punto 4: el saludo usa el tope de HOY, el de Mi perfil: la ruta lo recalcula con topeDeHoy, y topeDeHoy usa la MISMA cuenta.
   const rutaConv = sinComentarios(leer("src/app/api/asesoria/conversacion/route.ts"));
   if (!/const rmHoy = toca && user && rm\?\.tope \? \{ \.\.\.rm, tope: await topeDeHoy\(admin, user\.id\) \} : rm;/.test(rutaConv) || !/const retomar = toca \? fraseRetomarMapa\(rmHoy\) : null;/.test(rutaConv)) F("9 · el saludo del chat no usa el tope de hoy");
   const srv = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
   const iHoy = srv.indexOf("export async function topeDeHoy("), cuerpoHoy = iHoy < 0 ? "" : srv.slice(iHoy, srv.indexOf("\n}\n", iHoy));
-  if (!/cuentaDelTope\(f as Record<string, unknown>, cfg, pre\)\.topeUF/.test(cuerpoHoy) || !/const \{ m, pt, aprob, topeDe, topeCon, topeUF \} = cuentaDelTope\(fila, cfg, pre\);/.test(srv) || (srv.match(/topeConAprobada\(/g) ?? []).length !== 1) F("9 · el saludo y Mi perfil no calculan el tope con la misma cuenta");
+  // ⚠ ACTA 18-dic-2026 (paso 6): la cuenta vive en mi-perfil-armar.ts › cuentaDelTope, y la usan el saludo (topeDeHoy) y armarMiPerfil.
+  const armar = sinComentarios(leer("src/lib/asesoria/mi-perfil-armar.ts"));
+  if (!/cuentaDelTope\(f as Record<string, unknown>, \{ tasaPct: cfg\.tasa, uf: cfg\.uf \}, aprobadaVigente\(pre\.doc, hoyChile\(\)\)\)\.topeUF/.test(cuerpoHoy) || !/const \{ pt, topeDe, topeUF \} = cuentaDelTope\(fila, m, aprob\);/.test(armar) || (armar.match(/topeConAprobada\(/g) ?? []).length !== 1 || /topeConAprobada\(/.test(srv)) F("9 · el saludo y Mi perfil no calculan el tope con la misma cuenta");
   // Y la frase sale con esa cifra (la función pura del saludo): con 3.750 dice 3.750, aunque el recuerdo guardara 3.760.
   if (!fraseRetomarMapa({ tope: 3750 })?.texto.includes("UF 3.750")) F("9 · la frase del saludo no lleva el tope que se le pasa");
   // Punto 5: con el tope en cero, el cartel del mapa y la tarjeta gris no dicen «UF 0».
@@ -140,17 +162,17 @@ function runAfinar(F: (m: string) => void, vista: string, ruta: string, clases: 
   // El efecto (decisión 3): «baja», «sube» o «no cambia», con la cifra.
   if (JSON.stringify(efectoDe(3000, 3100)) !== JSON.stringify({ k: "baja", topeUF: 3000, desdeUF: 3100 }) || efectoDe(3200, 3100)?.k !== "sube" || efectoDe(3100, 3100)?.k !== "igual" || efectoDe(null, 3100) !== null) F("8 · efectoDe no compara el tope con el dato y sin él");
   // ⚠ ACTA 15-dic-2026 (Fabrizio, al aprobar el paso 5, punto 1): el efecto dice de dónde viene («baja de UF X a UF Y»).
-  if (A.efecto({ k: "baja", topeUF: 5280, desdeUF: 5520 }) !== "Tu tope baja de UF 5.520 a UF 5.280" || A.efecto({ k: "sube", topeUF: 6940, desdeUF: 5520 }) !== "Tu tope sube de UF 5.520 a UF 6.940" || A.efecto({ k: "igual", topeUF: 3000, desdeUF: 3000 }) !== "Tu tope no cambia") F("8 · el efecto no dice «Tu tope baja/sube de UF X a UF Y» o «Tu tope no cambia»");
+  if (A.efecto({ k: "baja", topeUF: 5280, desdeUF: 5520 }, null) !== "Tu tope baja de UF 5.520 a UF 5.280" || A.efecto({ k: "sube", topeUF: 6940, desdeUF: 5520 }, null) !== "Tu tope sube de UF 5.520 a UF 6.940" || A.efecto({ k: "igual", topeUF: 3000, desdeUF: 3000 }, P.razonIgual.pie) !== "Tu tope no cambia: lo que limita es tu pie, no tu renta" || A.efecto({ k: "igual", topeUF: 3000, desdeUF: 3000 }, null) !== null) F("8 · el efecto no dice «Tu tope baja/sube de UF X a UF Y» o «Tu tope no cambia»");
   // ⚠ ACTA 15-dic-2026 (punto 2): «no te alcanza para un crédito», no «el banco no te presta».
-  if (A.efecto({ k: "cero", topeUF: 0, desdeUF: 3100 }) !== "Con esto, hoy no te alcanza para un crédito" || efectoDe(0, 3100)?.k !== "cero" || efectoDe(0, 0) !== null) F("8 · las deudas que dejan el tope en cero no lo dicen");
-  // Con el tope en cero por las deudas, la página no dice «Todavía no sé» (revisión con sesión del 15-dic-2026).
-  if (!/if \(topeUF != null && topeUF <= 0 && base\.afinar\.deudas\.efecto\?\.k === "cero"\) return \{ \.\.\.base, estado: "sin_credito"/.test(sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts")))) F("8 · con el tope en cero por las deudas la página no tiene su estado");
-  const hc = dibujar(muestra({ estado: "sin_credito", tope: null, dentro: null, urlAlcanzan: null, tres: [], noConviene: [], mejoras: [] }));
-  if (!hc.includes(P.sinCredito.t) || hc.includes(P.sinTope.t) || (hc.match(/class="mp-principal"/g) ?? []).length !== 1) F("8 · con el tope en cero por las deudas la página dice que no sabe (o pierde su botón)");
-  // Punto 2 de la aprobación (15-dic-2026): el título y el botón negro, que abre la hoja de deudas.
-  if (P.sinCredito.t !== "Con tus deudas de hoy, no te alcanza para un crédito" || P.sinCredito.boton !== "Revisar mis deudas") F("9 · sin crédito el título o el botón no son los aprobados");
-  if (!/<button type="button" class="mp-principal" data-mi-perfil="revisar-deudas">Revisar mis deudas<\/button>/.test(hc) || hc.includes('data-mi-perfil="contarle"')) F("9 · sin crédito el botón negro no es «Revisar mis deudas»");
-  if (!/m\.estado === "sin_credito"\s*\? <button type="button" className="mp-principal" onClick=\{\(\) => setHoja\("deudas"\)\} data-mi-perfil="revisar-deudas">\{P\.sinCredito\.boton\}<\/button>/.test(vista)) F("9 · «Revisar mis deudas» no abre la hoja de deudas");
+  if (A.efecto({ k: "cero", topeUF: 0, desdeUF: 3100 }, null) !== "Con esto, hoy no te alcanza para un crédito" || efectoDe(0, 3100)?.k !== "cero" || efectoDe(0, 0) !== null) F("8 · las deudas que dejan el tope en cero no lo dicen");
+  // ⚠ ACTA 18-dic-2026 (paso 6, lámina 22e): el tope en cero por las deudas ya no tiene estado ni botón propios: es «Hoy todavía no te
+  // alcanza» sin cifra (nunca «UF 0»), con la razón y «Terminar de pagar tus deudas» entre los caminos; no dice que faltan datos.
+  const cero = pag({ pie_uf: 2000, otras_cuotas_clp: 1_200_000 });
+  const hc = dibujar(cero), tc = textoDe(hc);
+  if (cero.estado.k !== "no_alcanza" || cero.estado.topeUF !== null || !tc.includes("Con tus deudas de hoy, el banco no te presta.") || /UF 0\b/.test(tc) || tc.includes(P.medias.t(1).slice(0, 12))) F("8 · con el tope en cero por las deudas la página no lo dice (o dice «UF 0» o que faltan datos)");
+  if (!/data-mi-perfil="camino-deudas"/.test(hc)) F("8 · con el tope en cero por las deudas no ofrece terminar de pagarlas");
+  // Sin pie, la frase de siempre (sin cifra).
+  if (!textoDe(dibujar(pag({ pie_uf: 0 }))).includes("Con tu pie de hoy todavía no alcanza para un usado.")) F("8 · sin pie la página no dice la frase sin cifra");
   // Antes de responder no promete: dice qué dato es y para qué sirve.
   for (const t of [A.deudas.antes, A.renta2.antes, A.edad.antes, A.edad.supuesta(49)]) if (/baja|sube|cambia|mejora|más deptos/i.test(t) || !/Sirve para/.test(t)) F(`8 · la línea de antes de responder promete o no dice para qué sirve («${t}»)`);
   // Los casos de /dev/mi-perfil, con las cuentas de la página.
@@ -168,18 +190,34 @@ function runAfinar(F: (m: string) => void, vista: string, ruta: string, clases: 
   const edad54 = { ...FILA, pie_uf: 2000, otras_cuotas_clp: 0, tope_supuestos: conEdad(54) };
   const pt54 = perfilTopeSembrado(edad54);
   if (cuentasDelTope(pt54, topeDe(pt54) ?? 0, M).plazoAnios !== 20) F("8 · con 54 años el crédito no queda a 20 años");
-  // Lo que se dibuja: tres tarjetas con el valor y el efecto, la nota, y sigue un solo botón negro.
-  const conDeudas = muestra({ afinar: af({ ...FILA, pie_uf: 2000, otras_cuotas_clp: 500_000, tope_supuestos: conEdad(37) }) });
-  const hs = dibujar(conDeudas), h0 = dibujar(muestra());
+  // ⚠ ACTA 18-dic-2026 (paso 6, punto E de la lámina 22 y decisión 7): «Para afinar (opcional)» son tres filas como las de «Tu perfil»; sin
+  // dato dicen «Agregar»; abiertas, el efecto con la cifra o, si no cambia, con su razón (sin razón no se dice «no cambia»).
+  const h0 = dibujar(pag()), t0 = textoDe(h0);
+  if ((h0.match(/data-mi-perfil="dato-(deudas|renta2|edad)"/g) ?? []).length !== 3 || !t0.includes(P.paraAfinar.k) || !t0.includes(P.paraAfinar.sub)) F("8 · no se dibujan las tres filas, el rótulo y su frase");
+  if (!h0.includes(`data-mi-perfil="dato-deudas-valor">${P.agregar}<`) || !h0.includes(`data-mi-perfil="dato-renta2-valor">${P.agregar}<`)) F("8 · sin dato la fila no dice «Agregar»");
+  for (const c of h0.matchAll(/class="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clases.add(x);
+  const baja = pag({ pie_uf: 2000, otras_cuotas_clp: 500_000 });
+  const hs = dibujar(baja, { abierta: "deudas" });
+  const bajaA = baja.afinar.deudas.efecto!.topeUF.toLocaleString("es-CL"), desdeA = baja.afinar.deudas.efecto!.desdeUF.toLocaleString("es-CL");
+  if (!hs.includes(`data-mi-perfil="dato-deudas-valor">${A.deudas.v(500_000)}<`) || !hs.includes(`data-mi-perfil="dato-deudas-texto">Tu tope baja de UF ${desdeA} a UF ${bajaA}<`)) F("8 · con deudas afinadas la fila no dice el monto y el efecto");
   for (const c of hs.matchAll(/class="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clases.add(x);
-  if ((h0.match(/data-mi-perfil="afinar-(deudas|renta2|edad)"/g) ?? []).length !== 3 || !h0.includes(A.k) || !h0.includes(A.nota)) F("8 · no se dibujan las tres tarjetas, el rótulo y la nota");
-  if ((h0.match(/class="mp-afinar"/g) ?? []).length !== 3) F("8 · no son tres tarjetas (la antigüedad laboral queda fuera: ninguna regla la usa)");
-  if (!h0.includes(`data-mi-perfil="afinar-deudas-linea">${A.deudas.antes}<`) || !h0.includes(`data-mi-perfil="afinar-edad-linea">${A.edad.antes}<`)) F("8 · sin afinar la línea no es la de antes de responder");
-  const bajaA = conDeudas.afinar.deudas.efecto!.topeUF.toLocaleString("es-CL");
-  const desdeA = conDeudas.afinar.deudas.efecto!.desdeUF.toLocaleString("es-CL");
-  if (!hs.includes(`<b>${A.deudas.tV(500_000)}</b>`) || !hs.includes(`data-mi-perfil="afinar-deudas-linea">Tu tope baja de UF ${desdeA} a UF ${bajaA}<`) || !hs.includes(`data-mi-perfil="afinar-edad-linea">Tu tope no cambia<`)) F("8 · con deudas afinadas la tarjeta no dice el monto y el efecto");
-  if ((hs.match(/class="mp-principal"/g) ?? []).length !== 1) F("8 · con Afinar hay más de un botón negro");
-  if (!dibujar(muestra({ afinar: af({ ...FILA, rango_edad: "40_49" }) })).includes(`data-mi-perfil="afinar-edad-linea">${A.edad.supuesta(49)}<`)) F("8 · con solo el rango la tarjeta no dice la edad supuesta");
+  // Las tres razones de «no cambia» (decisión 7), cada una con su caso: el pie limita; 30 años de edad alcanzan el plazo más largo; las
+  // cuotas caben en el margen.
+  const igual: Array<[string, Record<string, unknown>, "deudas" | "edad", string]> = [
+    ["el pie limita", { otras_cuotas_clp: 250_000 }, "deudas", P.razonIgual.pie],
+    ["30 años", { tope_supuestos: { ...DICHO, chips: { montos: { edad: 30 } } } }, "edad", P.razonIgual.plazo],
+    ["cuotas en el margen", { pie_uf: 2000, otras_cuotas_clp: 100_000 }, "deudas", P.razonIgual.margen],
+  ];
+  for (const [nombre, o, dato, razon] of igual) {
+    const mi = pag(o);
+    const h = dibujar(mi, { abierta: dato });
+    if (mi.afinar[dato].efecto?.k !== "igual" || !h.includes(`data-mi-perfil="dato-${dato}-texto">Tu tope no cambia: ${razon}<`)) F(`8 · ${nombre}: «Tu tope no cambia» no dice su razón (${JSON.stringify(mi.afinar[dato].efecto)}, ${JSON.stringify(mi.razones)})`);
+  }
+  // Nunca «no cambia» sin razón: si la cuenta no la encuentra, la fila dice qué dato es, no «no cambia».
+  if (/Tu tope no cambia</.test(dibujar(pag({ otras_cuotas_clp: 250_000 }), { abierta: "deudas" }))) F("8 · la fila dice «Tu tope no cambia» sin razón");
+  if (!dibujar(pag({ rango_edad: "40_49", tope_supuestos: { dicho: DICHO.dicho } }), { abierta: "edad" }).includes(`data-mi-perfil="dato-edad-texto">${A.edad.supuesta(49)}<`)) F("8 · con solo el rango la fila no dice la edad supuesta");
+  // Con una preaprobación aprobada, «Para afinar» se esconde (el banco ya miró las deudas y la edad).
+  if (/data-mi-perfil="afinar"/.test(dibujar(pag({ pie_uf: 2000, preaprobado: "tengo" }, APROB)))) F("8 · con preaprobación sigue «Para afinar»");
   // Las hojas: la de un monto con «↑» negro y el campo del chat; la de deudas con la CMF; la de renta con un solo «Guardar» negro.
   const cuerpo = (fn: string) => { const i = vista.indexOf(`function ${fn}(`); return i < 0 ? "" : vista.slice(i, vista.indexOf("\nfunction ", i + 10)); };
   const hm = cuerpo("HojaMontoAfinar"), hr = cuerpo("HojaRenta2"), cm = cuerpo("CampoMonto"), ug = cuerpo("useGuardar");
@@ -238,7 +276,7 @@ function runAfinar(F: (m: string) => void, vista: string, ruta: string, clases: 
   const a4 = af(f4);
   if (a4.edad.valor !== 54 || typeof a4.renta2.valor !== "object" || a4.renta2.valor?.rentaCLP !== 1_000_000 || a4.renta2.valor.tipo !== "boletas") F(`8 · Franco → página: la página no dice lo que se le dijo a Franco (${JSON.stringify(a4)})`);
   // Las palabras (decisión 6): «Complementar renta», nunca «codeudor», y sin «pide».
-  const copy = JSON.stringify(A) + [A.efecto, A.deudas.tV, A.renta2.tV, A.edad.tV, A.edad.supuesta].map(String).join(" ");
+  const copy = JSON.stringify(A) + [A.efecto, A.deudas.v, A.renta2.v, A.edad.v, A.edad.supuesta].map(String).join(" ");
   if (/codeudor|\bpiden?\b/i.test(copy) || /codeudor/i.test(vista)) F("8 · Afinar dice «codeudor» o «pide»");
   if (A.renta2.t !== "Complementar renta") F("8 · la tarjeta no se llama «Complementar renta»");
 }
@@ -261,8 +299,19 @@ export function runMiPerfil(F: (m: string) => void): void {
   // Sin una fila donde lo guardado y lo sembrado den distinto, el bloque no probaría nada.
   if (!distinta) F("1 · ninguna fila de muestra guarda algo que la conversación no siembre (el bloque no mide)");
   // ⚠ ACTA 15-dic-2026 (punto 4 de la aprobación del paso 5): la cuenta vive en cuentaDelTope, que comparten la página y el saludo.
-  if (!/const pt = perfilTopeSembrado\(fila\);/.test(serv) || !/const topeCon = \(pieUF: number\): number \| null => topeDe\(\{ \.\.\.pt, pieUF \}\);/.test(serv) || !/const topeUF = pt\.pieUF == null \|\| pt\.pieUF === 0 \? null : topeCon\(pt\.pieUF\);/.test(serv)) F("1 · la página no calcula el tope en vivo con lo que la conversación sembraría");
-  if (!/const aprob = aprobadaVigente\(pre\.doc, hoyChile\(\)\);/.test(serv) || !/const topeDe = \(p: PerfilTope\): number \| null => \(aprob \? topeConAprobada\(perfilParaAprobada\(p\), aprob, m\) : topeDeConversacion\(p, m\)\);/.test(serv)) F("1 · con una preaprobación vigente la página no usa topeConAprobada");
+  // ⚠ ACTA 18-dic-2026 (paso 6): cuentaDelTope y armarMiPerfil son puras (mi-perfil-armar.ts); el servidor solo lee la preaprobación
+  // vigente y se la pasa. Se mide la conducta: la página da lo mismo que la regla de la conversación, y con una aprobada, topeConAprobada.
+  const armar1 = sinComentarios(leer("src/lib/asesoria/mi-perfil-armar.ts"));
+  if (!/const pt = perfilTopeSembrado\(fila\);/.test(armar1) || !/const topeUF = pt\.pieUF == null \|\| pt\.pieUF === 0 \? null : topeDe\(pt\);/.test(armar1)) F("1 · la página no calcula el tope en vivo con lo que la conversación sembraría");
+  if (!/const topeDe = \(p: PerfilTope\): number \| null => \(aprob \? topeConAprobada\(perfilParaAprobada\(p\), aprob, m\) : topeDeConversacion\(p, m\)\);/.test(armar1)) F("1 · con una preaprobación vigente la página no usa topeConAprobada");
+  if (!/const aprob = aprobadaVigente\(pre\.doc, hoyChile\(\)\);/.test(serv)) F("1 · el servidor no le pasa a la página la preaprobación vigente");
+  for (const f of [FILA_P, { ...FILA_P, pie_uf: 2000 }, { ...FILA_P, otras_cuotas_clp: 400_000 }]) {
+    const esperado = topeDeConversacion(perfilTopeSembrado(f), M);
+    const r = armarMiPerfil(f, { m: M, aprob: null, enRevision: false, universo: U_PAG });
+    if ((r.tope?.topeUF ?? null) !== esperado) F(`1 · la página da ${r.tope?.topeUF} y la regla de la conversación ${esperado}`);
+    const ra = armarMiPerfil({ ...f, preaprobado: "tengo" }, { m: M, aprob: APROB, enRevision: false, universo: U_PAG });
+    if ((ra.tope?.topeUF ?? null) !== topeConAprobada(perfilParaAprobada(perfilTopeSembrado({ ...f, preaprobado: "tengo" })), APROB, M)) F("1 · con preaprobación la página no da lo de topeConAprobada");
+  }
   if (!/topeConAprobada\(perfilParaAprobada\(junto\), aprob, mercado\)/.test(sinComentarios(leer("src/lib/franco-conversa/perfil-servidor.ts")))) F("1 · el guardado de la conversación arma otro perfil para la preaprobación");
   const pa = perfilParaAprobada({ rentaCLP: 2_000_000, pieUF: 500, edad: 60, deudasCLP: 50_000 });
   if (pa.pieUF !== 500 || pa.pieTiene !== "si" || pa.otrasCuotasCLP !== 50_000 || pa.tipoRenta !== "contrato" || pa.noDiceRenta || pa.preaprobado !== "tengo") F("1 · perfilParaAprobada no pasa el pie, las deudas o la renta");
@@ -274,14 +323,15 @@ export function runMiPerfil(F: (m: string) => void): void {
   const urlC = new URLSearchParams(urlLosQueAlcanzan(3010, 20, ["Ñuñoa", "Santiago", "Ñuñoa", "Comuna Inventada"]).split("?")[1]);
   if (urlC.get("c") !== "Ñuñoa,Santiago" || urlC.get("z") !== "20") F(`1 · el botón no lleva las comunas del perfil o cambia el plazo (${urlC.toString()})`);
   if (new URLSearchParams(url.split("?")[1]).has("c")) F("1 · sin comunas en el perfil, el botón inventa comunas");
-  if (!/urlAlcanzan: urlLosQueAlcanzan\(topeUF, tope\.plazo, comunas\)/.test(serv)) F("1 · el servidor no le pasa las comunas del perfil al botón");
+  const mU = pag();
+  if (mU.urlAlcanzan !== urlLosQueAlcanzan(mU.tope!.topeUF, mU.tope!.plazo, ["Ñuñoa", "San Miguel", "Estación Central"])) F("1 · la página no le pasa las comunas del perfil al botón");
 
   // ── 2 · ENTRA A MEDIAS ──
   if (/tipo_perfil/.test(serv)) F("2 · la página todavía exige el tipo de perfil");
   if (!/from\("inv_perfiles"\)\.select\("user_id"\)\.eq\("user_id", userId\)\.maybeSingle\(\);\s*return !!data;/.test(serv)) F("2 · tienePerfilInversion no es «tiene una fila»");
   if (!/if \(!f\) return null;/.test(serv)) F("2 · sin fila la página no vuelve al mapa");
-  const pag = sinComentarios(leer("src/app/explorar/perfil/page.tsx"));
-  if (!/if \(!user\) redirect\("\/explorar"\);/.test(pag) || !/if \(!m\) redirect\("\/explorar"\);/.test(pag)) F("2 · la página no vuelve al mapa sin cuenta o sin perfil");
+  const pagTsx = sinComentarios(leer("src/app/explorar/perfil/page.tsx"));
+  if (!/if \(!user\) redirect\("\/explorar"\);/.test(pagTsx) || !/if \(!m\) redirect\("\/explorar"\);/.test(pagTsx)) F("2 · la página no vuelve al mapa sin cuenta o sin perfil");
 
   // ── 3 · LO QUE SE GUARDA ──
   // ⚠ ACTA 18-dic-2026 (paso 6, decisión 2 de la FASE 0 de Mi perfil): el aporte ya no va de $0 a $300.000; sin máximo de producto, solo
@@ -295,79 +345,101 @@ export function runMiPerfil(F: (m: string) => void): void {
   if (!/\.update\(\{ aporte_mensual_clp: pedido\.aporte, tope_supuestos: pendientesSinAporte\(f\.tope_supuestos\)/.test(ruta) || !/guardarPerfilConversacion\(admin, user\.id, \{ comunas: \[\], donde: null, tipoRenta: pedido\.tipoRenta \}/.test(ruta)) F("3 · la ruta no guarda el aporte o el tipo de renta como debe");
   if (!/if \(!f\) return NextResponse\.json\(\{ error: "sin-perfil" \}, \{ status: 404 \}\);/.test(ruta) || /upsert|insert\(/.test(ruta)) F("3 · la ruta puede crear una fila");
   // Un doble clic no manda dos pedidos: el candado es una ref, no el estado (revisión con sesión del 15-dic-2026: salían dos POST).
-  for (const hoja of ["HojaAporte", "HojaDatos"]) {
-    const cuerpo = vista.slice(vista.indexOf(`function ${hoja}(`), vista.indexOf("\nfunction ", vista.indexOf(`function ${hoja}(`) + 10));
-    if (!/const enCurso = useRef\(false\);/.test(cuerpo) || !/\|\| enCurso\.current\) return;\s*enCurso\.current = true;/.test(cuerpo)) F(`3 · ${hoja}: un doble clic manda dos pedidos`);
+  // ⚠ ACTA 18-dic-2026 (paso 6, decisión 6): son siete hojas que guardan; todas pasan por useGuardar, el único que llama a guardar().
+  const hojasQueGuardan = ["HojaMontoAfinar", "HojaRenta2", "HojaAporte", "HojaOpciones", "HojaDonde", "HojaRenta", "HojaPie"];
+  for (const hoja of hojasQueGuardan) {
+    const i = vista.indexOf(`function ${hoja}`), cuerpo = i < 0 ? "" : vista.slice(i, vista.indexOf("\nfunction ", i + 10));
+    if (!/const \{ enviando, error, enviar \} = useGuardar\(alCerrar\);/.test(cuerpo) || !((/const listo = [^;\n]*!enviando/.test(cuerpo) && /(disabled=\{!listo\}|enviar=\{\{ listo,)/.test(cuerpo)) || /disabled=\{(!sel\.length \|\| )?enviando\}/.test(cuerpo))) F(`3 · ${hoja}: no guarda con el candado de useGuardar (o su botón no se apaga mientras envía)`);
   }
+  if ((vista.match(/await guardar\(/g) ?? []).length !== 1) F("3 · alguna hoja llama a guardar() por fuera de useGuardar");
+  for (const h of vista.matchAll(/^function (Hoja\w+)\(/gm)) if (!hojasQueGuardan.includes(h[1]) && !["Hoja", "HojaCalculo", "HojaBanco"].includes(h[1])) F(`3 · hoja nueva sin vigilar: ${h[1]}`);
   if (!/inputMode="numeric"/.test(vista) || !/formatearMiles\(/.test(vista) || !/numeroDelCampo\(valor\)/.test(vista) || !/className="as-campo-monto"/.test(vista)) F("3 · el aporte no usa el campo de monto del chat");
 
   // ── 4 · LO QUE SE DIBUJA ──
+  // ⚠ ACTA 18-dic-2026 (paso 6, láminas 22 a 22e): los estados de la página, cada uno con su fila de muestra por armarMiPerfil.
   const casos: Array<[string, MiPerfil]> = [
-    ["a medias", muestra()],
-    ["completo", muestra({ aporte: 110_000, tipoPerfil: "primer_paso" })],
-    ["con preaprobación", muestra({ aporte: 110_000, aprobada: true, preaprobado: "tengo", mejoras: [], tipoPerfil: "rentista" })],
-    ["sin deptos", muestra({ tres: [], dentro: 0, noConviene: [] })],
-    ["sin tope", muestra({ estado: "sin_tope", tope: null, dentro: null, urlAlcanzan: null, tres: [], noConviene: [], mejoras: [] })],
-    ["sin pie", muestra({ estado: "sin_pie", tope: null, dentro: null, urlAlcanzan: null, pieUF: 0, tres: [], noConviene: [], mejoras: [] })],
+    ["completo", pag()],
+    ["a medias", pag({ experiencia: null, pie_uf: null, aporte_mensual_clp: null, preaprobado: null, tope_supuestos: { dicho: { renta: true, donde: true } } })],
+    ["con preaprobación", pag({ pie_uf: 2000, preaprobado: "tengo" }, APROB)],
+    ["con un «Sí» sin documento", pag({ preaprobado: "tengo" })],
+    ["aporte cero", pag({ aporte_mensual_clp: 0 })],
+    ["cerca", pag({ pie_uf: 420 })],
+    ["lejos", pag({ pie_uf: 150 })],
+    ["sin pie", pag({ pie_uf: 0 })],
   ];
   const clasesUsadas = new Set<string>();
+  const html: Record<string, string> = {};
   for (const [nombre, m] of casos) {
-    const h = dibujar(m);
+    const h = dibujar(m), texto = textoDe(h);
+    html[nombre] = h;
+    // C · un solo botón negro (ninguno sin alcance, hasta «Avísame», parte E).
     const negros = (h.match(/class="mp-principal"/g) ?? []).length;
-    if (negros !== 1) F(`4 · ${nombre}: ${negros} botones negros`);
-    if (!new RegExp(`data-mi-perfil="franco"[^>]*href="${URL_ABRIR_CHAT.replace(/[?]/g, "\\?")}"|href="${URL_ABRIR_CHAT.replace(/[?]/g, "\\?")}"[^>]*data-mi-perfil="franco"`).test(h)) F(`4 · ${nombre}: sin el círculo de Franco`);
-    const texto = h.replace(/<[^>]+>/g, " ");
-    // «Afinar mi perfil» ya no se prohíbe (paso 5, 15-dic-2026: decisión de Fabrizio, lámina 16b); lo vigila el bloque 8.
-    if (/\bpide\b|cap rate|Cap rate|lupa|Lupa|Avísame|plazo más corto|plazo corto|codeudor/i.test(texto)) F(`4 · ${nombre}: dice «pide», «cap rate», la lupa, «Avísame», el plazo corto o «codeudor»`);
-    // Corrección 1: todo monto en pesos que se dibuja va a miles (las muestras escriben el aporte y la renta ya redondos).
+    if (negros !== (m.estado.k === "no_alcanza" ? 0 : 1)) F(`4 · ${nombre}: ${negros} botones negros`);
+    if (!new RegExp(`href="${URL_ABRIR_CHAT.replace(/[?]/g, "\\?")}"[^>]*data-mi-perfil="franco"`).test(h)) F(`4 · ${nombre}: sin el círculo de Franco`);
+    if (/\bpide\b|cap rate|lupa|Avísame|plazo más corto|plazo corto|codeudor|Pondrías|Lo que mejora|no te conviene|\$0 a \$|hasta \$5\.000\.000/i.test(texto)) F(`4 · ${nombre}: dice «pide», «cap rate», «Avísame», «Pondrías», H, I o un rango del aporte`);
+    // H e I salieron (decisión H de la FASE 0): ni sus marcas.
+    if (/data-mi-perfil="(mejora|no-conviene|caro|rinde|tipo-perfil|frase-perfil)/.test(h)) F(`4 · ${nombre}: vuelve H, I o el chip del tipo de perfil`);
+    // Todo monto en pesos que se dibuja va a miles.
     for (const x of texto.matchAll(/\$\s?([\d.]+)/g)) if (!/\.000$/.test(x[1])) F(`4 · ${nombre}: un monto en pesos no va a miles ($${x[1]})`);
-    // Corrección 5: el chip y su frase, solo cuando la muestra trae el tipo de perfil.
-    const tp = m.tipoPerfil;
-    if (tp ? !h.includes(`data-mi-perfil="tipo-perfil">${P.tipoPerfil[tp].chip}<`) || !h.includes(`data-mi-perfil="frase-perfil">${P.tipoPerfil[tp].frase}<`)
-      : /data-mi-perfil="(tipo|frase)-perfil"|Primer paso|Rentista|Patrimonial|Equilibrado/.test(h)) F(`4 · ${nombre}: el chip del tipo de perfil ${tp ? "no sale con su frase" : "sale sin que haya respondido su objetivo"}`);
+    // Nunca «no cambia» sin su razón.
+    if (/Tu tope no cambia(?!:)/.test(texto)) F(`4 · ${nombre}: «Tu tope no cambia» sin razón`);
+    // «N de 6» cuenta lo que tiene; «Completo» con visto cuando no falta nada.
+    const nFaltan = m.faltan.length;
+    if (nFaltan === 0 ? !h.includes(`data-mi-perfil="completo"><i aria-hidden="true">✓</i>${P.perfil.completo}<`) : !h.includes(`data-mi-perfil="n-de">${6 - nFaltan} de 6<`)) F(`4 · ${nombre}: el encabezado de «Tu perfil» no dice «Completo» o «N de 6»`);
+    // Seis filas; cada una con su valor o «Falta» (en ciruela, data-falta).
+    if ((h.match(/data-mi-perfil="dato-(experiencia|donde|renta|pie|aporte|preaprobado)"/g) ?? []).length !== 6) F(`4 · ${nombre}: «Tu perfil» no son seis filas`);
+    for (const k of m.faltan) if (!new RegExp(`data-mi-perfil="dato-${k === "aporte" ? "aporte" : k}-valor"[^>]*data-falta="1"[^>]*>${P.perfil.falta}<|data-falta="1"[^>]*data-mi-perfil="dato-${k}-valor"[^>]*>${P.perfil.falta}<`).test(h)) F(`4 · ${nombre}: ${k} falta y su fila no dice «Falta» marcada`);
     for (const c of h.matchAll(/class="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clasesUsadas.add(x);
   }
-  const [medias, completo, aprobada, sinDeptos, sinTope] = casos.map(([, m]) => dibujar(m));
-  if (!/data-mi-perfil="cifra-aporte"[^>]*data-vacio="1"[^>]*>.*?<b>Agregar<\/b>/.test(medias)) F("4 · sin aporte el chip no dice «Agregar»");
-  if (!/data-mi-perfil="cifra-aporte"[^>]*>.*?<span>Pondrías<\/span><b>\$110\.000<\/b>/.test(completo)) F("4 · con aporte el chip no dice «Pondrías $110.000»");
-  if (!medias.includes(`href="${urlLosQueAlcanzan(3010, 30).replace(/&/g, "&amp;")}"`) || !medias.includes(P.verAlcanzan)) F("4 · el botón negro no lleva a los deptos que le alcanzan");
-  if (!medias.includes("UF 3.010") || !/<b>214 deptos<\/b> que convienen están dentro de ese monto\./.test(medias)) F("4 · la tarjeta no dice el tope o cuántos convienen dentro");
-  if (!/data-mi-perfil="razon-aprobada"/.test(aprobada) || /data-mi-perfil="razon-dividendo"/.test(aprobada)) F("4 · con preaprobación la razón no lo dice (o sigue el dividendo contra la renta)");
-  if (!sinDeptos.includes(P.sinDeptos)) F("4 · sin deptos no dice que hoy no hay deptos que calcen");
-  if (!/data-mi-perfil="contarle"/.test(sinTope) || /data-mi-perfil="ver-alcanzan"/.test(sinTope)) F("4 · sin tope el botón no lleva a contarle a Franco");
-  // Con cero deptos dentro del tope, el botón principal no lleva a una lista vacía (revisión visual del 15-dic-2026).
-  if (!/data-mi-perfil="contarle"/.test(sinDeptos) || /data-mi-perfil="ver-alcanzan"/.test(sinDeptos)) F("4 · con 0 deptos dentro el botón lleva a una lista vacía");
-  if (!/data-mi-perfil="ver-alcanzan"/.test(completo)) F("4 · con deptos dentro el botón no lleva a los que alcanzan");
-  // El título de la razón del pie dice lo mismo que su ícono (revisión visual del 15-dic-2026: con la preaprobación por UF 3.400 y
-  // UF 720 de ahorro, decía «cubre» con el «!»). Una muestra con UF 500 de ahorro no cubre; «completo» (UF 720 para UF 602 + UF 117) sí.
-  const base = muestra();
-  const noCubre = dibujar(muestra({ tope: base.tope && { ...base.tope, pieUF: 500 }, pieUF: 500 }));
-  if (!noCubre.includes(P.razonPie.tNo) || noCubre.includes(P.razonPie.t)) F("4 · el ahorro no cubre y la razón dice que cubre");
-  if (!completo.includes(P.razonPie.t) || completo.includes(P.razonPie.tNo)) F("4 · el ahorro cubre y la razón dice que no alcanza");
-  // Corrección 1: el dividendo de la tarjeta, a miles aunque la cuenta no dé redondo.
-  const divCrudo = base.tope!.dividendoCLP;
-  if (divCrudo % 1000 === 0) F("4 · la muestra tiene un dividendo redondo (el chequeo de miles no mide)");
-  if (!medias.includes(`data-mi-perfil="cifra-dividendo"><span>${P.dividendo}</span><b>$${(Math.round(divCrudo / 1000) * 1000).toLocaleString("es-CL")}</b>`)) F("4 · el dividendo de la tarjeta no va a miles");
-  // Corrección 2: la tipología como en el resto de la app.
+  const [mC, mM, mA, mD, m0, mCe, mL, mS] = casos.map(([, m]) => m);
+  const hC = html["completo"], hM = html["a medias"], hA = html["con preaprobación"], hD = html["con un «Sí» sin documento"], h0 = html["aporte cero"], hCe = html["cerca"], hL = html["lejos"];
+  // Completo: el tope, cuántos dentro, «Ver cómo se calcula» y el botón a los que alcanzan.
+  if (mC.estado.k !== "con_tope" || !hC.includes(`data-mi-perfil="tope-cifra">UF ${mC.tope!.topeUF.toLocaleString("es-CL")}<`) || !hC.includes(`data-mi-perfil="dentro">${P.dentro(mC.dentro!)}<`) || !hC.includes(`data-mi-perfil="ver-calculo">${P.verCalculo}<`)) F("4 · completo: la tarjeta no dice el tope, cuántos dentro o «Ver cómo se calcula»");
+  if (!hC.includes(`href="${mC.urlAlcanzan!.replace(/&/g, "&amp;")}" data-mi-perfil="ver-alcanzan">${P.verAlcanzan}<`)) F("4 · completo: el botón negro no lleva a los deptos que le alcanzan");
+  if (mC.faltan.length !== 0 || !hC.includes(`data-mi-perfil="dato-aporte-valor">${P.perfil.aporte.v(110_000)}<`)) F("4 · completo: falta algo o el aporte no sale en su fila");
+  // La hoja del cálculo dice la regla con las cifras de la cuenta.
+  const hCalc = dibujar(mC, { hoja: "calculo" });
+  if (!hCalc.includes(`data-mi-perfil="hoja-calculo"`) || !textoDe(hCalc).includes(P.calculo)) F("4 · «Ver cómo se calcula» no abre su hoja");
+  // A medias (22c): la tarjeta gris, «Completar con Franco» al chat, y lo que falta.
+  if (mM.estado.k !== "medias" || !hM.includes(`data-mi-perfil="medias"`) || !hM.includes(`href="${URL_ABRIR_CHAT}" data-mi-perfil="completar">${P.medias.boton}<`) || /data-mi-perfil="tope-cifra"/.test(hM)) F("4 · a medias: no es la tarjeta gris con «Completar con Franco» (o dice un tope)");
+  if (mM.faltan.length < 2) F("4 · a medias: la muestra no deja datos sin responder (el bloque no mide)");
+  // El aporte NULL cuenta como «Falta» (decisión 15).
+  if (!pag({ aporte_mensual_clp: null }).faltan.includes("aporte")) F("4 · el aporte sin responder no cuenta como «Falta»");
+  // Con preaprobación (decisión 4): el tope del banco, sin «Para afinar», pasos 1 a 3 con visto y el 4 «Estás aquí»; el texto «con».
+  if (!mA.aprobada || mA.tope?.topeUF == null || /data-mi-perfil="afinar"/.test(hA)) F("4 · con preaprobación: no manda el banco o sigue «Para afinar»");
+  if (JSON.stringify(mA.pasos) !== JSON.stringify({ hechos: [true, true, true, false], actual: 4 }) || (hA.match(/data-hecho="1"/g) ?? []).length !== 3 || !/data-mi-perfil="paso-carpeta"[^>]*>[^]*?data-mi-perfil="estas-aqui"/.test(hA)) F(`4 · con preaprobación: los pasos no son 1 a 3 con visto y el 4 «Estás aquí» (${JSON.stringify(mA.pasos)})`);
+  if (!dibujar(mA, { abierta: "preaprobado" }).includes(P.perfil.preaprobado.con)) F("4 · con preaprobación la fila no dice que manda la del banco");
+  // Con un «Sí» dicho sin documento: el paso 3 «Estás aquí» y el texto «dicha».
+  if (mD.aprobada || mD.pasos.actual !== 3 || !dibujar(mD, { abierta: "preaprobado" }).includes(P.perfil.preaprobado.dicha) || P.perfil.preaprobado.dicha !== "Me dijiste que tienes una. Cuando la subas, tu tope pasa a ser el que te aprobó el banco.") F("4 · con un «Sí» sin documento no queda en el paso 3 con su texto");
+  // El paso 4 nunca está hecho (decisión 10).
+  for (const [nombre, m] of casos) if (m.pasos.hechos[3]) F(`4 · ${nombre}: el paso 4 sale hecho`);
+  if (!/data-mi-perfil="afinar-ahora"/.test(hC) || /data-mi-perfil="afinar-ahora"/.test(hA)) F("4 · «Afinar ahora» no está en el paso 2 (o sigue con preaprobación)");
+  // Aporte cero: la línea de los 3 lo dice y solo entran los que no piden poner.
+  if (!textoDe(h0).includes("sin poner nada al mes") || m0.tres.some((x) => (x.flujo ?? 0) < 0)) F("4 · aporte cero: la línea no lo dice o entra uno que pide poner");
+  // Los 3: tipología con baños, el chip de Comprar y el monto del mes.
+  if (!/data-mi-perfil="tres-linea"/.test(hC) || (hC.match(/data-mi-perfil="depto"/g) ?? []).length !== mC.tres.length || mC.tres.length !== 3) F("4 · completo: no salen los 3 con su línea");
+  if ((hC.match(new RegExp(`data-mi-perfil="nivel">${CHIP_CLASE_COPY.comprar}<`, "g")) ?? []).length !== 3) F("4 · los 3 no llevan el chip de Comprar");
   if (tipologiaDepto(2, 2) !== "2D2B" || tipologiaDepto(1, 1) !== "1D1B" || tipologiaDepto(0, 1) !== "Studio1B" || tipologiaDepto(2, null) !== "2D") F("4 · la tipología no se escribe como en el resto de la app");
-  if (!medias.includes("2D2B · 54 m²")) F("4 · los 3 no dicen la tipología con baños («2D2B»)");
-  // Corrección 5: la regla del chip.
-  const fila = (o: Record<string, unknown>) => tipoPerfilVisible({ objetivo: "ambas", tope_supuestos: { pendientes: ["objetivo"] }, ...o });
-  const regla: Array<[Record<string, unknown>, string | null]> = [
-    [{ experiencia: "primera" }, "primer_paso"],
-    [{ experiencia: "uno" }, null],
-    [{ experiencia: "varios", objetivo: "plusvalia" }, null],
-    [{ experiencia: "uno", objetivo: "arriendo", tope_supuestos: { pendientes: [] } }, "rentista"],
-    [{ experiencia: "varios", objetivo: "plusvalia", tope_supuestos: {} }, "patrimonial"],
-    [{ experiencia: "uno", objetivo: "ambas", tope_supuestos: { pendientes: ["aporte"] } }, "equilibrado"],
-    [{ experiencia: "uno", objetivo: "no_se", tope_supuestos: null }, "equilibrado"],
-    [{ objetivo: "arriendo", tope_supuestos: {} }, null],
-  ];
-  for (const [f, esperado] of regla) if (fila(f) !== esperado) F(`4 · el chip del tipo de perfil con ${JSON.stringify(f)} da ${fila(f)} (esperado ${esperado})`);
-  if (tipoPerfilVisible(null) !== null) F("4 · sin fila sale un chip");
-  if (!/tipoPerfil: tipoPerfilVisible\(fila\)/.test(serv)) F("4 · la página no arma el chip con tipoPerfilVisible");
+  // Cerca y lejos (22e): el título, el precio desde, solo caminos que llegan y ningún botón negro.
+  if (mCe.estado.k !== "no_alcanza" || !mCe.estado.cerca || !textoDe(hCe).includes(P.noAlcanza.t(true))) F("4 · cerca: no dice que está cerca");
+  if (mL.estado.k !== "no_alcanza" || mL.estado.cerca || !textoDe(hL).includes(P.noAlcanza.t(false))) F("4 · lejos: dice que está cerca");
+  for (const [nombre, m] of [["cerca", mCe], ["lejos", mL]] as const) {
+    if (m.estado.k !== "no_alcanza" || !m.estado.desde) { F(`4 · ${nombre}: sin el precio desde`); continue; }
+    for (const c of m.estado.caminos) if ((c.topeUF ?? 0) < m.estado.desde.precioUF) F(`4 · ${nombre}: un camino que no llega (${JSON.stringify(c)})`);
+  }
+  if (!/data-mi-perfil="camino-pie"/.test(hCe)) F("4 · cerca: no ofrece el camino del pie");
+  if (mS.estado.k !== "no_alcanza" || mS.estado.topeUF !== null) F("4 · sin pie: dice una cifra");
+  if (tipoPerfilVisible(null) !== null) F("4 · sin fila sale un tipo de perfil");
   const copy = JSON.stringify(P) + Object.values(P).filter((v) => typeof v === "function").map(String).join(" ");
   if (/\bpide\b|cap rate/i.test(copy)) F("4 · el copy de la página dice «pide» o «cap rate»");
+  // Las hojas nuevas (decisión 6) se dibujan con su título, y la renta lleva el tipo adentro.
+  for (const h of ["experiencia", "donde", "renta", "pie", "aporte", "preaprobado", "banco"] as const) if (!dibujar(mC, { hoja: h }).includes(`data-mi-perfil="hoja-${h}"`)) F(`4 · la hoja «${h}» no se dibuja`);
+  const hR = dibujar(mC, { hoja: "renta" });
+  for (const o of OPCIONES_RENTA) if (!hR.includes(`data-mi-perfil="renta-${o.id}"`)) F(`4 · la hoja de «Recibes» no trae el tipo «${o.id}»`);
+  const hAp = dibujar(mC, { hoja: "aporte" });
+  if (!hAp.includes(`data-mi-perfil="aporte-nada"`) || !textoDe(hAp).includes("Nada: que se pague solo")) F("4 · la hoja del aporte no trae «Nada: que se pague solo»");
+  for (const h of Object.values(html)) for (const c of h.matchAll(/class="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clasesUsadas.add(x);
+  for (const h of [hCalc, hR, hAp]) for (const c of h.matchAll(/class="([^"]+)"/g)) for (const x of c[1].split(/\s+/)) if (x) clasesUsadas.add(x);
 
   // ── 7 · FRANCO DA EL TOPE DE INMEDIATO ──
   const dec = sinComentarios(leer("src/lib/franco-conversa/base/decidir.ts"));
@@ -406,11 +478,10 @@ export function runMiPerfil(F: (m: string) => void): void {
     if (!x.startsWith("mp") && !["as-raiz", "as-compositor", "as-campo-monto", "as-prefijo", "as-enviar"].includes(x) && !SIN_REGLA.has(x)) F(`5 · la vista usa una clase de otra pantalla (${x})`);
   }
   if (/as-banda|as-principal/.test(vista)) F("5 · la cabecera vuelve a depender de la banda o del botón del chat");
-  // Un monto de la tarjeta nunca se corta con «…»: si no cabe, baja de línea (revisión visual del 15-dic-2026: «$564.2…» a 360 px).
-  const reglasCifras = cssPerfil.match(/\.mp-tope-c[^{}]*\{[^}]*\}/g) ?? [];
-  if (reglasCifras.length === 0) F("5 · no se encontró la regla de las cifras de la tarjeta");
-  if (reglasCifras.some((r) => /text-overflow\s*:\s*ellipsis/.test(r))) F("5 · un monto de la tarjeta se corta con «…»");
-  if (!/\.mp-tope-cifras\s*\{[^}]*flex-wrap\s*:\s*wrap/.test(cssPerfil)) F("5 · las cifras de la tarjeta no bajan de línea cuando no caben");
+  // Un monto nunca se corta con «…»: si no cabe, baja de línea (revisión visual del 15-dic-2026: «$564.2…» a 360 px).
+  // ⚠ ACTA 18-dic-2026 (paso 6): las cifras viven ahora en el valor de cada fila (.mp-dato-v) y en las de la hoja del cálculo.
+  if (/text-overflow\s*:\s*ellipsis/.test(cssPerfil)) F("5 · un monto de Mi perfil se corta con «…»");
+  if (!/\.mp-dato-v\s*\{[^}]*overflow-wrap\s*:\s*anywhere/.test(cssPerfil)) F("5 · el valor de una fila no baja de línea cuando no cabe");
 
   // ── 6 · LAS CUENTAS ──
   const perfil = { rentaCLP: 3_000_000, tipoRenta: "contrato" as const, pieUF: 720, edad: 37, deudasCLP: 0 };
@@ -432,19 +503,8 @@ export function runMiPerfil(F: (m: string) => void): void {
   const sinAporte = tresQueCalzan(u, { plazo: 30, aporte: null, topeUF: t0.uf, comunas: [], uf: M.uf }).map((c) => c.id).join();
   if (sinAporte !== elegirTres(u, { plazo: 30, aporte: Number.MAX_SAFE_INTEGER, topeUF: t0.uf, comunas: [], uf: M.uf }).map((e) => e.c.id).join()) F("6 · sin aporte los 3 no son la elección del chat sin límite");
   if (tresQueCalzan(u, { plazo: 30, aporte: 60_000, topeUF: t0.uf, comunas: [], uf: M.uf }).some((c) => -(c.flujo[30] ?? 0) > 60_000)) F("6 · con aporte, entra uno que pone más de lo que pondría");
-  // «Lo que mejora»: con UF 100 más de pie, la misma regla, y los deptos que suma.
-  const topeCon = (pie: number) => topeDeConversacion({ ...perfil, pieUF: pie }, M);
-  const me = mejoras({ universo: u, topeUF: t0.uf, plazo: 30, topeCon, pieUF: perfil.pieUF, preaprobado: "no" }, M);
-  const mp = me.find((x) => x.k === "pie");
-  const otro = topeCon(perfil.pieUF + MAS_PIE_UF)!;
-  if (otro > t0.uf && (!mp || mp.k !== "pie" || mp.topeUF !== otro || mp.deptos !== dentroDelTope(u, otro, 30, M) - dentroDelTope(u, t0.uf, 30, M))) F("6 · «UF 100 más de pie» no pasa por la regla del tope o cuenta mal los deptos");
-  if (!me.some((x) => x.k === "preaprobacion") || mejoras({ universo: u, topeUF: t0.uf, plazo: 30, topeCon, pieUF: perfil.pieUF, preaprobado: "tengo" }, M).some((x) => x.k === "preaprobacion")) F("6 · «Una preaprobación» no depende de tenerla");
-  // Lo que no conviene: el caro con lo que pondría; el que rinde menos que el crédito; nada sin deptos que lo respalden.
-  const nc = noConvieneHoy(u, { topeUF: t0.uf, plazo: 30, aporte: 110_000 }, M);
-  if (!nc.some((x) => x.k === "caro" && x.poneCLP >= 260_000)) F("6 · no sale el ejemplo caro con lo que pondría");
-  if (!nc.some((x) => x.k === "rinde" && x.comuna === "Las Condes" && x.rindePct < M.tasaPct)) F("6 · no sale el que rinde menos que el crédito");
-  if (noConvieneHoy(u.slice(0, MIN_EJEMPLO - 1), { topeUF: 2000, plazo: 30, aporte: null }, M).length) F("6 · sale un ejemplo con menos deptos de los que lo respaldan");
-  if (P.caro.c(280_000, 110_000, 3010) !== "Pondrías $280.000 al mes, más del doble de lo que quieres poner." || P.caro.c(150_000, 110_000, 3010) !== "Pondrías $150.000 al mes, más de lo que quieres poner." || P.caro.c(150_000, null, 3010) !== "Pasa tu tope de UF 3.010.") F("6 · la frase del caro afirma más que las cifras");
+  // ⚠ ACTA 18-dic-2026 (paso 6, decisión H): «Lo que mejora» y «Lo que hoy no te conviene» salieron de la página, y con ellas sus
+  // cuentas (mejoras, noConvieneHoy) y sus chequeos: reemplazado se retira. El camino con más pie lo cubren los caminos de «Qué te falta».
 
   // ── 10 · EL ESTADO DE LA PÁGINA (paso 6, láminas 22 a 22e, parte A): mi-perfil-estado-catch-test.ts ──
   runMiPerfilEstado(F);

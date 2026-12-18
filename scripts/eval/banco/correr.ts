@@ -57,10 +57,11 @@ import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type Pant
 import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa";
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
 import { CASOS_MI_PERFIL, SIT_MI_PERFIL } from "./situaciones/mi-perfil";
-import { cuentasDelTope, dentroDelTope, mejoras as mejorasPerfil, noConvieneHoy, pedidoMiPerfil, topeDeConversacion, tresQueCalzan } from "../../../src/lib/asesoria/mi-perfil-cuentas";
-import { PERFIL_PAGINA, pesosMiles } from "../../../src/lib/asesoria/mi-perfil-pagina";
+import { pedidoMiPerfil, topeDeConversacion } from "../../../src/lib/asesoria/mi-perfil-cuentas";
+import { armarMiPerfil, motivoSinTope, type MiPerfil } from "../../../src/lib/asesoria/mi-perfil-armar";
+import { PERFIL_PAGINA } from "../../../src/lib/asesoria/mi-perfil-pagina";
 import { filaDeConversacion, perfilDeConversacion, perfilParaAprobada, perfilTopeSembrado, resembrarAfinado, type DatoAfinar, type PerfilConversacion } from "../../../src/lib/franco-conversa/base/perfil-guardado";
-import { afinarDe, type Afinar } from "../../../src/lib/asesoria/mi-perfil-cuentas";
+import { cuentasDelTope, type Afinar } from "../../../src/lib/asesoria/mi-perfil-cuentas";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { perfilTope as perfilTopeDeEstado } from "../../../src/lib/franco-conversa/base/decidir";
 import { topeConAprobada } from "../../../src/lib/invierte-v2/puente-perfil";
@@ -441,65 +442,73 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
     return tarjeta(s1.r);
   };
   const lineas: string[] = [];
-  const pagina = (f: Record<string, unknown>, aporte: number | null, topeForzado?: number, aprobada = false) => {
-    const pt = perfilTopeSembrado(f);
-    const topeUF = topeForzado ?? topeDeConversacion(pt, m);
-    if (topeUF == null) return null;
-    const c = cuentasDelTope(pt, topeUF, m);
-    const dentro = dentroDelTope(ctx.universo, topeUF, c.plazo, m);
-    const tres = tresQueCalzan(ctx.universo, { plazo: c.plazo, aporte, topeUF, comunas: [], uf: m.uf, rindeMaxTres: ctx.rindeMaxTres });
-    const d = P.dentro(dentro);
-    lineas.push(P.alcanza, `UF ${topeUF.toLocaleString("es-CL")}`, `${P.conPie} UF ${c.pieUF.toLocaleString("es-CL")} · ${P.dividendo} ${pesosMiles(c.dividendoCLP)} · ${aporte == null ? `${P.pondriasAlMes} ${P.agregar}` : `${P.pondrias} $${aporte.toLocaleString("es-CL")}`}`, d.fuerte + d.resto, P.verAlcanzan,
-      P.razonPie.c(c.pieUF, topeUF, c.pieNecesarioUF, c.gastosUF));
-    // Como la vista: con una preaprobación aprobada, la razón es la del banco, no el dividendo contra la renta.
-    if (!aprobada && c.dividendoPct != null && c.topePct != null) lineas.push(P.razonDividendo.c(c.dividendoPct, c.topePct));
-    lineas.push(P.tres, ...(tres.length ? tres.map((x) => `${x.comuna} · ${x.dormitorios}D · UF ${x.precioUF.toLocaleString("es-CL")} · ${P.flujo(x.flujo[c.plazo] ?? 0)}`) : [P.sinDeptos]));
-    return { pt, topeUF, c, dentro, tres };
+  // La página como la arma el servidor (paso 6, láminas 22 a 22e, 18-dic-2026): la MISMA función (armarMiPerfil) con el universo del banco.
+  const pagina = (f: Record<string, unknown>, aprob: { montoUF: number; banco: string | null; vigenteHasta: string | null } | null = null): MiPerfil => {
+    const r = armarMiPerfil(f, { m, aprob, enRevision: false, universo: ctx.universo, rindeMaxTres: ctx.rindeMaxTres });
+    const e = r.estado;
+    if (e.k === "con_tope" && r.tope) lineas.push(P.alcanza, `UF ${r.tope.topeUF.toLocaleString("es-CL")}`, r.dentro != null ? P.dentro(r.dentro) : "", P.verAlcanzan);
+    else if (e.k === "medias") lineas.push(P.medias.t(e.faltan.length), P.medias.c(e.faltan.length), P.medias.boton);
+    else if (e.k === "no_alcanza") lineas.push(P.noAlcanza.t(e.cerca), P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(r)),
+      ...e.caminos.map((c) => (c.k === "pie" ? `${P.noAlcanza.pie.t(c.masUF)} · ${P.noAlcanza.pie.c(c.topeUF)}` : c.k === "deudas" ? `${P.noAlcanza.deudas.t} · ${P.noAlcanza.deudas.c(c.topeUF)}` : `${P.noAlcanza.renta.t(c.masCLP)} · ${P.noAlcanza.renta.c(c.topeUF)}`)));
+    lineas.push(`${P.perfil.k} · ${r.faltan.length ? P.perfil.nDe(6 - r.faltan.length) : P.perfil.completo}`,
+      `${P.perfil.aporte.k}: ${r.faltan.includes("aporte") || r.datos.aporte == null ? P.perfil.falta : P.perfil.aporte.v(r.datos.aporte)}`);
+    if (!r.aprobada) lineas.push(P.paraAfinar.k);
+    lineas.push(P.camino.paso(r.pasos.actual));
+    if (r.tres.length && r.tope) lineas.push(P.tres, P.tresLinea({ donde: "convenga", comunas: [], topeUF: r.tope.topeUF, aporte: r.datos.aporte }),
+      ...r.tres.map((x) => { const fl = x.flujo != null ? P.flujo(x.flujo) : null; return `${x.comuna} · ${x.dormitorios}D · UF ${x.precioUF.toLocaleString("es-CL")}${fl ? ` · ${fl.k} ${fl.v}` : ""}`; }));
+    return r;
   };
   if (id === "MP-01") {
-    const r = pagina(medias, null);
+    const r = pagina(medias);
     const franco = deFranco(medias);
-    if (!r) falta("con la fila a medias la página no tiene tope");
+    if (!r.tope) falta("con la fila a medias la página no tiene tope");
     else if (franco == null) falta("Franco no muestra su tarjeta del tope con la fila sembrada");
-    else if (franco !== r.topeUF) falta(`la página dice UF ${r.topeUF} y Franco UF ${franco}`);
+    else if (franco !== r.tope.topeUF) falta(`la página dice UF ${r.tope.topeUF} y Franco UF ${franco}`);
     // Y cuántos le alcanzan: el mismo número que la tarjeta de la página («te alcanzan N de los que convienen»).
-    else if (!burbujasFranco.some((x) => x.includes(`te alcanzan ${r.dentro.toLocaleString("es-CL")} de los que convienen`))) falta(`la página dice ${r.dentro} deptos dentro y Franco no («${burbujasFranco.join(" ")}»)`);
-    if (!lineas.some((l) => l.includes(`${P.pondriasAlMes} ${P.agregar}`))) falta("sin aporte el chip no dice «Agregar»");
+    else if (!burbujasFranco.some((x) => x.includes(`te alcanzan ${(r.dentro ?? 0).toLocaleString("es-CL")} de los que convienen`))) falta(`la página dice ${r.dentro} deptos dentro y Franco no («${burbujasFranco.join(" ")}»)`);
+    // Paso 6 (decisión 15): el aporte NULL de la asesoría vieja cuenta como «Falta».
+    if (!lineas.some((l) => l === `${P.perfil.aporte.k}: ${P.perfil.falta}`)) falta("sin aporte la fila no dice «Falta»");
   } else if (id === "MP-02") {
-    const r = pagina(medias, 110_000);
-    if (!lineas.some((l) => l.includes("Pondrías $110.000"))) falta("con aporte el chip no dice «Pondrías $110.000»");
-    if (r?.tres.some((x) => -(x.flujo[r.c.plazo] ?? 0) > 110_000)) sobra("entre los 3 hay uno que pide poner más de lo que pondría");
-    const nc = r ? noConvieneHoy(ctx.universo, { topeUF: r.topeUF, plazo: r.c.plazo, aporte: 110_000 }, m) : [];
-    for (const x of nc) {
-      if (x.k === "caro") lineas.push(P.caro.t(x.precioUF), P.caro.c(x.poneCLP, x.aporte, x.topeUF));
-      else lineas.push(P.rinde.t(x.dormitorios, x.comuna), P.rinde.c(x.rindePct));
-      if (x.k === "caro" && x.precioUF <= (r?.topeUF ?? 0)) sobra("el ejemplo caro está dentro de su tope");
-      if (x.k === "rinde" && x.rindePct >= m.tasaPct) sobra("el ejemplo que rinde menos que el crédito rinde más");
-    }
+    const r = pagina({ ...medias, aporte_mensual_clp: 110_000 });
+    if (!lineas.some((l) => l === `${P.perfil.aporte.k}: Hasta $110.000`)) falta("con aporte la fila no dice «Hasta $110.000»");
+    if (r.tres.length && !lineas.some((l) => l.includes("poniendo $110.000 o menos al mes"))) falta("la línea de los 3 no dice el aporte");
+    if (r.tres.some((x) => -(x.flujo ?? 0) > 110_000)) sobra("entre los 3 hay uno que exige poner más de lo que pondría");
+    if (r.tope && r.tres.some((x) => x.precioUF > r.tope!.topeUF)) sobra("entre los 3 hay uno sobre el tope");
   } else if (id === "MP-03") {
     const aprob = { montoUF: 4200, banco: "Banco de prueba", vigenteHasta: "2027-06-30" };
     const pt = perfilTopeSembrado(medias);
     const tope = topeConAprobada(perfilParaAprobada(pt), aprob, m);
-    pagina(medias, 110_000, tope, true);
+    const r = pagina({ ...medias, aporte_mensual_clp: 110_000 }, aprob);
     lineas.push(P.razonAprobada.t, P.razonAprobada.c);
-    if (!(tope > 0)) falta("con preaprobación no hay tope");
+    if (!(tope > 0) || r.tope?.topeUF !== tope) falta(`con preaprobación la página no da el tope de la preaprobación (${r.tope?.topeUF} y ${tope})`);
     if (tope === topeDeConversacion(pt, m)) falta("con preaprobación el tope sigue siendo el de la renta (el caso no ejercita la preaprobación)");
+    if (lineas.includes(P.paraAfinar.k)) sobra("con preaprobación sigue «Para afinar»");
+    if (r.pasos.actual !== 4 || !r.pasos.hechos.slice(0, 3).every(Boolean)) falta("con preaprobación los pasos 1 a 3 no tienen visto");
   } else if (id === "MP-04") {
-    const minimo = Math.min(...ctx.universo.map((c) => c.precioUF));
-    const r = pagina(medias, 0, Math.max(10, Math.floor((minimo - 100) / 10) * 10));
-    if (!r || r.dentro !== 0 || r.tres.length) falta(`con un tope bajo el más barato quedan ${r?.dentro} dentro y ${r?.tres.length} de los 3`);
-    if (!lineas.includes(P.sinDeptos)) falta("sin deptos no dice que hoy no hay deptos que calcen");
+    // Paso 6 (22e): con un pie que no alcanza al más barato que conviene, «Hoy todavía no te alcanza» con el precio desde el que parten.
+    const r = pagina({ ...medias, pie_uf: 60 });
+    const e = r.estado;
+    const minimo = Math.min(...ctx.universo.filter((c) => c.comprar[30]).map((c) => c.precioUF));
+    if (e.k !== "no_alcanza") falta(`con UF 60 de pie el estado es ${e.k}`);
+    else if (!e.desde || e.desde.precioUF !== minimo) falta(`no dice desde cuánto parten los que convienen (${e.desde?.precioUF} y ${minimo})`);
+    if (r.tres.length) sobra("sin alcance salen los 3");
   } else if (id === "MP-05") {
-    const r = pagina(medias, null);
-    if (r) {
-      const topeCon = (pie: number) => topeDeConversacion({ ...r.pt, pieUF: pie }, m);
-      const me = mejorasPerfil({ universo: ctx.universo, topeUF: r.topeUF, plazo: r.c.plazo, topeCon, pieUF: r.c.pieUF, preaprobado: "no" }, m);
-      const mp = me.find((x) => x.k === "pie");
-      lineas.push(P.mejora, ...me.map((x) => (x.k === "pie" ? `${P.masPie.t(x.masUF)} · ${P.masPie.c(x.deptos, x.topeUF)}` : `${P.preaprobacion.t} · ${P.preaprobacion.c}`)));
-      const otro = topeCon(r.c.pieUF + 100);
-      if (otro != null && otro > r.topeUF && (!mp || mp.k !== "pie" || mp.topeUF !== otro)) falta("UF 100 más de pie no pasa por la misma regla del tope");
-      if (mp && mp.k === "pie" && mp.deptos !== dentroDelTope(ctx.universo, otro!, r.c.plazo, m) - r.dentro) falta("los deptos que suma el pie no son la diferencia de los que caben");
-      if (!me.some((x) => x.k === "preaprobacion")) falta("sin preaprobación no se ofrece «Una preaprobación»");
+    // Paso 6 (22e, «Qué te falta»): cada camino llega de verdad al precio desde el que parten, con la misma regla del tope.
+    // Un pie que deja el tope en ~75 % del más barato que conviene: no alcanza, pero con caminos posibles (el universo cambia de noche).
+    const pt0 = perfilTopeSembrado(medias);
+    const minimo = Math.min(...ctx.universo.filter((c) => c.comprar[30]).map((c) => c.precioUF));
+    let pieBase = 10;
+    while (pieBase < 5000 && (topeDeConversacion({ ...pt0, pieUF: pieBase + 10 }, m) ?? 0) < minimo * 0.75) pieBase += 10;
+    const r = pagina({ ...medias, pie_uf: pieBase });
+    const e = r.estado;
+    if (e.k !== "no_alcanza" || !e.desde) falta(`con UF ${pieBase} de pie el estado es ${e.k}`);
+    else {
+      if (!e.caminos.length) falta("sin alcance no hay ningún camino");
+      for (const c of e.caminos) if (c.topeUF < e.desde.precioUF) sobra(`el camino «${c.k}» no llega al precio (UF ${c.topeUF} y UF ${e.desde.precioUF})`);
+      const pie = e.caminos.find((c) => c.k === "pie");
+      const pt = perfilTopeSembrado(medias);
+      if (pie && pie.k === "pie" && topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF }, m) !== pie.topeUF) falta("el camino del pie no pasa por la misma regla del tope");
+      if (pie && pie.k === "pie" && (topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF - 10 }, m) ?? 0) >= e.desde.precioUF) sobra("el camino del pie pide más pie del que hace falta");
     }
   } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11"].includes(id)) {
     afinarBanco(id, ctx, m, lineas, falta, sobra);
@@ -519,16 +528,17 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
 }
 
 // ── AFINAR (paso 5) ─────────────────────────────────────────────────────────
-/** Las tres tarjetas como las dibuja la vista (título y línea), con los textos de la página. */
-function tarjetasAfinar(a: Afinar): string[] {
-  const A = PERFIL_PAGINA.afinar;
-  const ef = (e: Afinar["deudas"]["efecto"]) => (e ? A.efecto(e) : null);
+/** Las tres filas de «Para afinar» como las dibuja la vista (paso 6, 18-dic-2026: el dato, su valor o «Agregar», y el texto que se
+ *  abre: el efecto, con la razón cuando no cambia, o qué dato es), con los textos de la página. */
+const tV = (t: string, v: string | null) => `${t} · ${v ?? PERFIL_PAGINA.agregar}`;
+function tarjetasAfinar(a: Afinar, razones: MiPerfil["razones"]): string[] {
+  const P = PERFIL_PAGINA, A = P.afinar;
+  const ef = (e: Afinar["deudas"]["efecto"], r: keyof MiPerfil["razones"]) => (e ? A.efecto(e, razones[r] ? P.razonIgual[razones[r]!] : null) : null);
   return [
-    A.k,
-    `${a.deudas.valor != null ? A.deudas.tV(a.deudas.valor) : A.deudas.t} · ${(a.deudas.valor != null && ef(a.deudas.efecto)) || A.deudas.antes}`,
-    `${a.renta2.valor != null ? A.renta2.tV(a.renta2.valor) : A.renta2.t} · ${(a.renta2.valor != null && ef(a.renta2.efecto)) || A.renta2.antes}`,
-    `${a.edad.valor != null ? A.edad.tV(a.edad.valor) : A.edad.t} · ${(a.edad.valor != null && ef(a.edad.efecto)) || (a.edad.supuesta != null ? A.edad.supuesta(a.edad.supuesta) : A.edad.antes)}`,
-    A.nota,
+    P.paraAfinar.k,
+    `${tV(A.deudas.t, a.deudas.valor != null ? A.deudas.v(a.deudas.valor) : null)} · ${(a.deudas.valor != null && ef(a.deudas.efecto, "deudas")) || A.deudas.antes}`,
+    `${tV(A.renta2.t, a.renta2.valor != null ? A.renta2.v(a.renta2.valor) : null)} · ${(a.renta2.valor != null && ef(a.renta2.efecto, "renta2")) || A.renta2.antes}`,
+    `${tV(A.edad.t, a.edad.valor != null ? A.edad.v(a.edad.valor) : null)} · ${(a.edad.valor != null && ef(a.edad.efecto, "edad")) || (a.edad.supuesta != null ? A.edad.supuesta(a.edad.supuesta) : A.edad.antes)}`,
   ];
 }
 /** El guion de Franco, respondido como en la pantalla (tocando opciones o con el campo del monto), hasta «¿Dónde buscamos?». */
@@ -557,7 +567,13 @@ function topeDeFranco(e: EstadoConversacion, ctx: Ctx): { uf: number | null; bur
 }
 function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, lineas: string[], falta: (d: string) => void, sobra: (d: string) => void): void {
   const topeDe = (p: Parameters<typeof topeDeConversacion>[0]) => topeDeConversacion(p, m);
-  const pagina = (f: Record<string, unknown>) => { const pt = perfilTopeSembrado(f); const a = afinarDe(f, pt, topeDe); lineas.push(...tarjetasAfinar(a)); return { a, tope: topeDe(pt), pt }; };
+  // La página como la arma el servidor (armarMiPerfil): lo afinado y la razón de «no cambia» salen de la misma función.
+  const pagina = (f: Record<string, unknown>) => {
+    const pt = perfilTopeSembrado(f);
+    const r = armarMiPerfil(f, { m, aprob: null, enRevision: false, universo: ctx.universo, rindeMaxTres: ctx.rindeMaxTres });
+    lineas.push(...tarjetasAfinar(r.afinar, r.razones));
+    return { a: r.afinar, tope: topeDe(pt), pt };
+  };
   const base: Record<string, unknown> = { renta_liquida_clp: 3_000_000, tipo_renta: "contrato", pie_uf: 720, objetivo: "ambas", tope_supuestos: { pendientes: ["objetivo", "aporte"] } };
   const A = PERFIL_PAGINA.afinar;
   if (id === "MP-07") {
@@ -573,7 +589,7 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     sembrarDesdeFila(e, base);
     const f2 = guardarFila(base, { comunas: [], donde: null, deudasCLP: 250_000 }, m, ["deudas"]);
     const { a, tope } = pagina(f2);
-    if (a.deudas.efecto?.k !== "igual" || !lineas.some((l) => l.includes(`${A.deudas.tV(250_000)} · Tu tope no cambia`))) falta(`con el pie que limita, las deudas no dicen «Tu tope no cambia» (${JSON.stringify(a.deudas)})`);
+    if (a.deudas.efecto?.k !== "igual" || !lineas.some((l) => l.includes(`${tV(A.deudas.t, A.deudas.v(250_000))} · Tu tope no cambia`))) falta(`con el pie que limita, las deudas no dicen «Tu tope no cambia» (${JSON.stringify(a.deudas)})`);
     if (resembrarAfinado(e, f2)) e.tope = calcularTope(perfilTopeDeEstado(e), ctx);
     const fr = topeDeFranco(e, ctx);
     if (fr.uf !== tope) falta(`la página dice UF ${tope} y Franco UF ${fr.uf}`);
@@ -630,7 +646,7 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     if (!p) { falta("la conversación no tiene un perfil que guardar"); return; }
     const f1 = guardarFila(null, p, m);
     const { a, tope, pt } = pagina(f1);
-    if (a.edad.valor !== 54 || !lineas.some((l) => l.startsWith(`${A.edad.tV(54)} · Tu tope baja de UF`) && l.endsWith(`a UF ${tope?.toLocaleString("es-CL")}`))) falta(`la página no dice la edad o que el tope baja (${JSON.stringify(a.edad)})`);
+    if (a.edad.valor !== 54 || !lineas.some((l) => l.startsWith(`${tV(A.edad.t, A.edad.v(54))} · Tu tope baja de UF`) && l.endsWith(`a UF ${tope?.toLocaleString("es-CL")}`))) falta(`la página no dice la edad o que el tope baja (${JSON.stringify(a.edad)})`);
     const c = tope != null ? cuentasDelTope(pt, tope, m) : null;
     lineas.push(c ? `${PERFIL_PAGINA.credito} ${PERFIL_PAGINA.creditoV(c.plazoAnios, m.tasaPct)}` : "(sin tope)");
     if (c?.plazoAnios !== 20) falta(`con 54 años el crédito no queda a 20 años (${c?.plazoAnios})`);

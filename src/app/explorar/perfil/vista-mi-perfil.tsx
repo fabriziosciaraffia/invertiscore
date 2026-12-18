@@ -1,15 +1,12 @@
 "use client";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// LA VISTA DE MI PERFIL DE INVERSIÓN (paso 4 del recorrido, láminas 16, 16a y 16b del canvas, 15-dic-2026). Arriba la barra (la F y
-// «Mapa»); el título; la tarjeta con fondo del tope y sus tres cifras (el pie, el dividendo y lo que pondría al mes, que se agrega o se
-// cambia acá: decisión 2); cuántos de los que convienen están dentro; el ÚNICO botón negro, «Ver los deptos que me alcanzan»; las
-// razones. Después los 3 que mejor calzan (calculados), lo que hoy no conviene, lo que pedirá el banco; al final «Cómo se calculó» con
-// «Cambiar mis datos» (el tipo de renta: decisión 3) y «Lo que mejora tu resultado». Fijo abajo, solo el círculo de Franco, como en Mis
-// deptos. El chip del tipo de perfil, aprobado el 15-dic-2026. Todo `ph-no-capture`.
-// AFINAR MI PERFIL (paso 5, lámina 16b, 15-dic-2026): tres tarjetas (deudas, complementar renta, edad) al final; cada una abre su hoja con
-// la pregunta, las opciones y el campo de monto de la conversación, y guarda por la misma ruta. La línea chica no promete: antes de
-// responder dice qué dato es y para qué sirve; después, el efecto real sobre el tope.
+// LA VISTA DE MI PERFIL DE INVERSIÓN (paso 6 del recorrido, láminas 22 a 22e, parte C, 18-dic-2026; antes, láminas 16, 16a y 16b). Arriba
+// la barra (la F y «Mapa»); A · el título, sin el chip; B · la tarjeta del tope con degradado y «Ver cómo se calcula» (una hoja), o la
+// tarjeta gris a medias (22c) o sin alcance (22e, con «Qué te falta»); C · el ÚNICO botón negro; D · «Tu perfil», seis filas que se abren
+// de a una ahí mismo con su texto y «Cambiar»/«Agregar», que abre la hoja; E · «Para afinar», que se esconde con una preaprobación
+// aprobada; F · «Tu camino al crédito» con sus cuatro pasos; G · los 3 que mejor calzan. Sin «Lo que mejora tu resultado» ni «Lo que hoy
+// no te conviene» (H e I, fuera). Fijo abajo, solo el círculo de Franco. Todo `ph-no-capture`. Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
 // Sin CSS: los estilos los importa vista.tsx, para que el tier MI-PERFIL pueda dibujar la vista en el servidor.
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -23,7 +20,10 @@ import { OPCIONES_RENTA, PERFIL_PAGINA as P, RANGOS_AFINAR, RANGOS_PERFIL, pesos
 import { tituloFila } from "@/lib/mis-deptos/mis-deptos";
 import { formatearMiles } from "@/lib/asesoria/celular";
 import { numeroDelCampo } from "@/lib/asesoria/recorrido";
-import type { MiPerfil } from "@/lib/asesoria/mi-perfil-servidor";
+import { conCodigo } from "@/lib/explorar/codigo";
+import { CHIP_CLASE_COPY } from "@/lib/explorar/mapa-todos";
+import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
+import { motivoSinTope, type MiPerfil } from "@/lib/asesoria/mi-perfil-armar";
 import type { TipoRenta } from "@/lib/tope/regla";
 
 /** El tope técnico del aporte (paso 6, decisión 2 de la FASE 0): no es un máximo de producto, solo ataja un error de tipeo. */
@@ -60,95 +60,6 @@ function Hoja({ titulo, alCerrar, children, id, pie }: { titulo: string; alCerra
         {pie && <div className="mp-hoja-pie">{pie}</div>}
       </div>
     </div>
-  );
-}
-
-/** LA HOJA DEL APORTE (decisión 2): el mismo campo de monto del chat (teclado numérico, punto de miles, «↑» para enviar), de $0 a
- *  $300.000. */
-function HojaAporte({ actual, alCerrar }: { actual: number | null; alCerrar: () => void }) {
-  const router = useRouter();
-  const [valor, setValor] = useState(actual != null ? miles(actual) : "");
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const campo = useRef<HTMLInputElement>(null);
-  const caret = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    const el = campo.current;
-    if (el && caret.current != null && document.activeElement === el) el.setSelectionRange(caret.current, caret.current);
-    caret.current = null;
-  }, [valor]);
-  useEffect(() => { campo.current?.focus(); }, []);
-  const n = numeroDelCampo(valor);
-  const mucho = n != null && n > APORTE_MAX;
-  const listo = n != null && !mucho && !enviando;
-  // El candado va en una ref: el estado `enviando` deshabilita el botón recién en el próximo dibujo, y un doble clic alcanzaba a mandar
-  // dos pedidos (revisión del 15-dic-2026, con la sesión de qa-puertac).
-  const enCurso = useRef(false);
-  const enviar = async () => {
-    if (!listo || n == null || enCurso.current) return;
-    enCurso.current = true;
-    setEnviando(true);
-    setError(null);
-    const ok = await guardar({ aporte: Math.round(n) });
-    if (!ok) { enCurso.current = false; setError(P.aporte.error); setEnviando(false); return; }
-    router.refresh();
-    alCerrar();
-  };
-  return (
-    <Hoja titulo={P.aporte.t} alCerrar={alCerrar} id="aporte">
-      <p className="mp-hoja-c">{P.aporte.c}</p>
-      <form className="as-compositor" onSubmit={(ev) => { ev.preventDefault(); void enviar(); }}>
-        <label className="mp-oculto" htmlFor="mp-campo-aporte">{P.aporte.campo}</label>
-        <div className="as-campo-monto" data-modo="num">
-          <span className="as-prefijo">$</span>
-          <input ref={campo} id="mp-campo-aporte" value={valor} maxLength={11} inputMode="numeric" enterKeyHint="send" autoComplete="off" placeholder={P.aporte.ejemplo}
-            onChange={(ev) => { const f = formatearMiles(ev.target.value, ev.target.selectionStart ?? ev.target.value.length); caret.current = f.caret; setValor(f.valor); }}
-            aria-invalid={mucho || undefined} data-mi-perfil="campo-aporte" />
-        </div>
-        <button type="submit" className="as-enviar" data-negro="1" disabled={!listo} aria-label={P.aporte.guardar} data-mi-perfil="guardar-aporte">↑</button>
-      </form>
-      {mucho && <p className="mp-error" role="alert" data-mi-perfil="aporte-mucho">{P.aporte.mucho}</p>}
-      {error && <p className="mp-error" role="alert">{error}</p>}
-    </Hoja>
-  );
-}
-
-/** LA HOJA DE LOS DATOS (decisión 3): el tipo de renta; lo demás se cambia con Franco. */
-function HojaDatos({ actual, alCerrar }: { actual: TipoRenta | null; alCerrar: () => void }) {
-  const router = useRouter();
-  const [tipo, setTipo] = useState<TipoRenta | null>(actual);
-  const [enviando, setEnviando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const listo = !!tipo && tipo !== actual && !enviando;
-  const enCurso = useRef(false);
-  const enviar = async () => {
-    if (!listo || !tipo || enCurso.current) return;
-    enCurso.current = true;
-    setEnviando(true);
-    setError(null);
-    const ok = await guardar({ tipoRenta: tipo });
-    if (!ok) { enCurso.current = false; setError(P.aporte.error); setEnviando(false); return; }
-    router.refresh();
-    alCerrar();
-  };
-  return (
-    <Hoja titulo={P.datos.t} alCerrar={alCerrar} id="datos">
-      <fieldset className="mp-opciones">
-        <legend className="mp-hoja-c">{P.datos.ingresos}</legend>
-        {OPCIONES_RENTA.map((o) => (
-          <label key={o.id} className="mp-opcion" data-on={tipo === o.id ? "1" : undefined}>
-            <input type="radio" name="mp-renta" value={o.id} checked={tipo === o.id} onChange={() => setTipo(o.id)} data-mi-perfil={`renta-${o.id}`} />
-            <span>{o.texto}</span>
-          </label>
-        ))}
-      </fieldset>
-      <div>
-        <p className="mp-hoja-c mp-gris">{P.datos.resto}</p>
-        <a className="mp-enlace-azul" href={URL_ABRIR_CHAT} data-mi-perfil="datos-franco">{P.datos.conFranco}</a>
-      </div>
-      {error && <p className="mp-error" role="alert">{error}</p>}
-      <button type="button" className="mp-principal" disabled={!listo} onClick={() => void enviar()} data-mi-perfil="guardar-datos">{P.datos.guardar}</button>
-    </Hoja>
   );
 }
 
@@ -274,16 +185,6 @@ function HojaRenta2({ actual, alCerrar }: { actual: Afinar["renta2"]["valor"]; a
   );
 }
 
-/** Una tarjeta de Afinar (lámina 16b): el título (con lo guardado, si lo hay), la línea chica y «›». */
-function TarjetaAfinar({ id, titulo, linea, alAbrir }: { id: string; titulo: string; linea: string; alAbrir: () => void }) {
-  return (
-    <button type="button" className="mp-afinar" onClick={alAbrir} data-mi-perfil={`afinar-${id}`}>
-      <span className="mp-afinar-d"><b>{titulo}</b><span data-mi-perfil={`afinar-${id}-linea`}>{linea}</span></span>
-      <i aria-hidden="true">›</i>
-    </button>
-  );
-}
-
 /** «Ñuñoa · Av. Grecia», como en Mis deptos; si el lugar es la misma comuna («Metro San Miguel» en San Miguel), solo la comuna. */
 function tituloDepto(d: { comuna: string; lugar: string | null }): string {
   const lugar = d.lugar?.replace(/^Metro\s+/i, "").trim();
@@ -299,179 +200,368 @@ function Razon({ ok, t, c, k }: { ok: boolean; t: string; c: string; k: string }
   );
 }
 
-function Fila({ k, v, id }: { k: string; v: string; id: string }) {
+/** LA HOJA DEL APORTE (decisión 2): la pregunta del chat, «Nada: que se pague solo» y el campo de monto (sin rango: solo el tope técnico). */
+function HojaAporte({ actual, alCerrar }: { actual: number | null; alCerrar: () => void }) {
+  const [valor, setValor] = useState(actual != null && actual > 0 ? miles(actual) : "");
+  const { enviando, error, enviar } = useGuardar(alCerrar);
+  const n = numeroDelCampo(valor);
+  const mucho = n != null && n > APORTE_MAX;
+  const listo = n != null && !mucho && !enviando;
+  return (
+    <Hoja titulo={P.aporte.t} alCerrar={alCerrar} id="aporte">
+      <p className="mp-hoja-c">{P.aporte.c}</p>
+      <button type="button" className="mp-opcion-b" disabled={enviando} onClick={() => void enviar({ aporte: 0 })} data-on={actual === 0 ? "1" : undefined} data-mi-perfil="aporte-nada">{P.hojas.nada}</button>
+      <form onSubmit={(ev) => { ev.preventDefault(); if (listo && n != null) void enviar({ aporte: Math.round(n) }); }}>
+        <CampoMonto id="aporte" etiqueta={P.aporte.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={P.aporte.ejemplo} invalido={mucho} enviar={{ listo, texto: P.aporte.guardar }} />
+      </form>
+      {mucho && <p className="mp-error" role="alert" data-mi-perfil="aporte-mucho">{P.aporte.mucho}</p>}
+      {error && <p className="mp-error" role="alert">{error}</p>}
+    </Hoja>
+  );
+}
+
+/** Una hoja de opciones (experiencia o preaprobación): las del chat; tocar una la guarda. */
+function HojaOpciones<T extends string>({ id, titulo, pregunta, opciones, actual, pedido, alCerrar }: {
+  id: string; titulo: string; pregunta: string; opciones: ReadonlyArray<{ id: T; texto: string }>; actual: T | null; pedido: (v: T) => PedidoMiPerfil; alCerrar: () => void;
+}) {
+  const { enviando, error, enviar } = useGuardar(alCerrar);
+  return (
+    <Hoja titulo={titulo} alCerrar={alCerrar} id={id}>
+      <p className="mp-hoja-c">{pregunta}</p>
+      <div className="mp-opciones-b">
+        {opciones.map((o) => (
+          <button key={o.id} type="button" className="mp-opcion-b" disabled={enviando} data-on={actual === o.id ? "1" : undefined} onClick={() => void enviar(pedido(o.id))} data-mi-perfil={`${id}-${o.id}`}>{o.texto}</button>
+        ))}
+      </div>
+      {error && <p className="mp-error" role="alert">{error}</p>}
+    </Hoja>
+  );
+}
+
+/** LA HOJA DE DÓNDE BUSCA: las comunas del mapa (una o más) o «Donde convenga». */
+function HojaDonde({ actual, alCerrar }: { actual: MiPerfil["datos"]; alCerrar: () => void }) {
+  const [sel, setSel] = useState<string[]>(actual.donde === "comuna" ? actual.comunas : []);
+  const { enviando, error, enviar } = useGuardar(alCerrar);
+  const cambia = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
+  return (
+    <Hoja titulo={P.hojas.donde.t} alCerrar={alCerrar} id="donde"
+      pie={<button type="button" className="mp-principal" disabled={!sel.length || enviando} onClick={() => void enviar({ donde: "comuna", comunas: sel })} data-mi-perfil="guardar-donde">{P.afinar.guardar}</button>}>
+      <p className="mp-hoja-c">{P.hojas.donde.pregunta}</p>
+      <button type="button" className="mp-opcion-b" disabled={enviando} data-on={actual.donde === "convenga" ? "1" : undefined} onClick={() => void enviar({ donde: "convenga" })} data-mi-perfil="donde-convenga">{P.perfil.donde.convenga}</button>
+      <p className="mp-hoja-nota">{P.hojas.donde.nota}</p>
+      <div className="mp-comunas">
+        {COMUNAS_DISPONIBLES.map((c) => (
+          <label key={c} className="mp-comuna" data-on={sel.includes(c) ? "1" : undefined}>
+            <input type="checkbox" checked={sel.includes(c)} onChange={() => cambia(c)} data-mi-perfil="donde-comuna" />{c}
+          </label>
+        ))}
+      </div>
+      {error && <p className="mp-error" role="alert">{error}</p>}
+    </Hoja>
+  );
+}
+
+/** LA HOJA DE LO QUE RECIBE: el monto (campo del chat) y cómo lo recibe, en la misma hoja (decisión 6). */
+function HojaRenta({ renta, tipo, alCerrar }: { renta: number | null; tipo: TipoRenta | null; alCerrar: () => void }) {
+  const [valor, setValor] = useState(renta != null ? miles(renta) : "");
+  const [t, setT] = useState<TipoRenta | null>(tipo);
+  const { enviando, error, enviar } = useGuardar(alCerrar);
+  const n = numeroDelCampo(valor);
+  const ok = enRango(n, RANGOS_PERFIL.renta);
+  const fuera = valor !== "" && !ok;
+  const listo = ok && !!t && !enviando;
+  return (
+    <Hoja titulo={P.hojas.renta.t} alCerrar={alCerrar} id="renta"
+      pie={<button type="button" className="mp-principal" disabled={!listo} onClick={() => { if (listo && t) void enviar({ renta: n, tipoRenta: t }); }} data-mi-perfil="guardar-renta">{P.afinar.guardar}</button>}>
+      <p className="mp-hoja-c">{P.hojas.renta.pregunta}</p>
+      <CampoMonto id="renta" etiqueta={P.hojas.renta.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={P.hojas.renta.ejemplo} invalido={fuera} />
+      {fuera && <p className="mp-error" role="alert" data-mi-perfil="renta-rango">{P.hojas.renta.rango}</p>}
+      <fieldset className="mp-opciones">
+        <legend className="mp-hoja-c">{P.hojas.renta.tipo}</legend>
+        {OPCIONES_RENTA.map((o) => (
+          <label key={o.id} className="mp-opcion" data-on={t === o.id ? "1" : undefined}>
+            <input type="radio" name="mp-tipo-renta" value={o.id} checked={t === o.id} onChange={() => setT(o.id)} data-mi-perfil={`renta-${o.id}`} />
+            <span>{o.texto}</span>
+          </label>
+        ))}
+      </fieldset>
+      {error && <p className="mp-error" role="alert">{error}</p>}
+    </Hoja>
+  );
+}
+
+/** LA HOJA DEL PIE, en UF (el campo de monto del chat, sin «$»). */
+function HojaPie({ actual, alCerrar }: { actual: number | null; alCerrar: () => void }) {
+  const [valor, setValor] = useState(actual != null ? miles(actual) : "");
+  const { enviando, error, enviar } = useGuardar(alCerrar);
+  const n = numeroDelCampo(valor);
+  const ok = enRango(n, RANGOS_PERFIL.pie) && Number.isInteger(n);
+  const fuera = valor !== "" && !ok;
+  const listo = ok && !enviando;
+  return (
+    <Hoja titulo={P.hojas.pie.t} alCerrar={alCerrar} id="pie">
+      <p className="mp-hoja-c">{P.hojas.pie.pregunta}</p>
+      <form onSubmit={(ev) => { ev.preventDefault(); if (listo && n != null) void enviar({ pie: n }); }}>
+        <CampoMonto id="pie" etiqueta={P.hojas.pie.campo} valor={valor} setValor={setValor} prefijo={null} miles ejemplo={P.hojas.pie.ejemplo} invalido={fuera} autoFoco enviar={{ listo, texto: P.afinar.guardar }} />
+      </form>
+      {fuera && <p className="mp-error" role="alert" data-mi-perfil="pie-rango">{P.hojas.pie.rango}</p>}
+      {error && <p className="mp-error" role="alert">{error}</p>}
+    </Hoja>
+  );
+}
+
+/** «Cómo se calcula» (B): las cifras y las razones de la lámina 16b, en una hoja. */
+function HojaCalculo({ m, alCerrar }: { m: MiPerfil; alCerrar: () => void }) {
+  const t = m.tope!;
+  const pieCubre = t.pieUF >= t.pieNecesarioUF + t.gastosUF;
+  return (
+    <Hoja titulo={P.calculo} alCerrar={alCerrar} id="calculo">
+      <div className="mp-lista" data-mi-perfil="calculo">
+        {(t.rentaCLP ?? m.datos.rentaCLP) != null && <Cifra id="recibes" k={P.recibes} v={pesos((t.rentaCLP ?? m.datos.rentaCLP)!)} />}
+        <Cifra id="pie" k={P.pie} v={uf(t.pieUF)} />
+        <Cifra id="ingresos" k={P.ingresos} v={P.ingresosV(m.datos.tipoRenta)} />
+        <Cifra id="credito" k={P.credito} v={P.creditoV(t.plazoAnios, m.tasaPct)} />
+        <Cifra id="dividendo" k={P.dividendo} v={pesosMiles(t.dividendoCLP)} />
+        {t.topePct != null && !m.aprobada && <Cifra id="dividendo-max" k={P.dividendoMax} v={P.dividendoMaxV(t.topePct)} />}
+        <Cifra id="sube" k={P.subeUnPunto} v={P.subeUnPuntoV(t.subeUnPuntoCLP)} />
+      </div>
+      <div className="mp-razones" data-mi-perfil="razones">
+        <Razon k="pie" ok={pieCubre} t={pieCubre ? P.razonPie.t : P.razonPie.tNo} c={P.razonPie.c(t.pieUF, t.topeUF, t.pieNecesarioUF, t.gastosUF)} />
+        {m.aprobada
+          ? <Razon k="aprobada" ok t={P.razonAprobada.t} c={P.razonAprobada.c} />
+          : t.dividendoPct != null && t.topePct != null && <Razon k="dividendo" ok={t.dividendoPct <= t.topePct} t={t.dividendoPct <= t.topePct ? P.razonDividendo.t : P.razonDividendo.tNo} c={P.razonDividendo.c(t.dividendoPct, t.topePct)} />}
+      </div>
+    </Hoja>
+  );
+}
+
+/** «Lo que vas a necesitar para el banco» (decisión 9), por tipo de renta. */
+function HojaBanco({ tipo, alCerrar }: { tipo: TipoRenta | null; alCerrar: () => void }) {
+  return (
+    <Hoja titulo={P.banco.t} alCerrar={alCerrar} id="banco">
+      <p className="mp-hoja-c" data-mi-perfil="banco-docs">{P.banco.texto(tipo ?? "contrato")}</p>
+      <p className="mp-hoja-nota">{P.banco.nota}</p>
+    </Hoja>
+  );
+}
+
+function Cifra({ k, v, id }: { k: string; v: string; id: string }) {
   return <div className="mp-fila" data-mi-perfil={`calc-${id}`}><span>{k}</span><b>{v}</b></div>;
 }
 
-export function VistaMiPerfil({ m }: { m: MiPerfil }) {
-  const [hoja, setHoja] = useState<"aporte" | "datos" | "deudas" | "renta2" | "edad" | null>(null);
-  const a = m.afinar;
-  const efecto = (e: Afinar["deudas"]["efecto"]) => (e ? P.afinar.efecto(e) : null);
-  const tipos = useCalle(m.tres.map((d) => d.id));
-  const t = m.tope;
-  // El título de la razón dice lo mismo que su ícono: con una preaprobación por más de lo que cubre el ahorro, no puede decir «cubre».
-  const pieCubre = t != null && t.pieUF >= t.pieNecesarioUF + t.gastosUF;
-  const pre = P.razonPre[m.preaprobado];
+/** Una fila de «Tu perfil» o de «Para afinar»: el dato, su valor (o «Falta»/«Agregar») y la flecha; se abre ahí mismo, de a una, con su
+ *  texto y «Cambiar»/«Agregar», que abre la hoja. */
+function FilaDato({ id, k, v, falta, abierta, alTocar, texto, accion, alAccion }: {
+  id: string; k: string; v: string | null; falta?: boolean; abierta: boolean; alTocar: () => void; texto: string | null; accion: string | null; alAccion: () => void;
+}) {
   return (
-    <div className="mp as-raiz ph-no-capture" data-mi-perfil="pagina" data-estado={m.estado}>
+    <div className="mp-dato" data-abierta={abierta ? "1" : undefined} data-mi-perfil={`dato-${id}`}>
+      <button type="button" className="mp-dato-cab" aria-expanded={abierta} onClick={alTocar} data-mi-perfil={`dato-${id}-abrir`}>
+        <span className="mp-dato-k">{k}</span>
+        <b className="mp-dato-v" data-falta={falta ? "1" : undefined} data-mi-perfil={`dato-${id}-valor`}>{v}</b>
+        <i aria-hidden="true">›</i>
+      </button>
+      {abierta && (
+        <div className="mp-dato-abierto">
+          {texto && <p data-mi-perfil={`dato-${id}-texto`}>{texto}</p>}
+          {accion && <button type="button" className="mp-cambiar" onClick={alAccion} data-mi-perfil={`dato-${id}-accion`}>{accion}</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export type HojaId = "aporte" | "experiencia" | "donde" | "renta" | "pie" | "preaprobado" | "deudas" | "renta2" | "edad" | "calculo" | "banco";
+
+const OPC_EXPERIENCIA = (["primera", "uno", "varios"] as const).map((id) => ({ id, texto: P.perfil.experiencia.v[id] }));
+const OPC_PREAPROBADO = (["tengo", "tramite", "no"] as const).map((id) => ({ id, texto: id === "no" ? "No" : P.perfil.preaprobado.v[id] }));
+
+/** `inicial`: la fila abierta y la hoja con que se dibuja (solo /dev/mi-perfil y el tier MI-PERFIL; la página entra con todo cerrado). */
+export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta?: string; hoja?: HojaId } }) {
+  const [hoja, setHoja] = useState<HojaId | null>(inicial?.hoja ?? null);
+  const [abierta, setAbierta] = useState<string | null>(inicial?.abierta ?? null);
+  const afinarRef = useRef<HTMLHeadingElement>(null);
+  const tipos = useCalle(m.tres.map((d) => d.id));
+  const d = m.datos;
+  const e = m.estado;
+  const t = m.tope;
+  const toca = (id: string) => setAbierta((a) => (a === id ? null : id));
+  const falta = (k: (typeof m.faltan)[number]) => m.faltan.includes(k);
+  const valorDonde = d.donde === "convenga" ? P.perfil.donde.convenga : d.donde === "metro" ? P.perfil.donde.metro : d.comunas.length ? P.perfil.donde.v(d.comunas) : null;
+  const filas: Array<{ id: HojaId; k: string; v: string | null; texto: string; accion: string | null }> = [
+    { id: "experiencia", k: P.perfil.experiencia.k, v: d.experiencia ? P.perfil.experiencia.v[d.experiencia] : null, texto: P.perfil.experiencia.que, accion: P.cambiar },
+    { id: "donde", k: P.perfil.donde.k, v: valorDonde, texto: P.perfil.donde.que, accion: P.cambiar },
+    { id: "renta", k: P.perfil.renta.k, v: d.rentaCLP != null ? pesos(d.rentaCLP) : null, texto: P.perfil.renta.que, accion: P.cambiar },
+    { id: "pie", k: P.perfil.pie.k, v: d.pieUF != null ? uf(d.pieUF) : null, texto: P.perfil.pie.que, accion: P.cambiar },
+    { id: "aporte", k: P.perfil.aporte.k, v: d.aporte != null ? P.perfil.aporte.v(d.aporte) : null, texto: P.perfil.aporte.que, accion: P.cambiar },
+    {
+      id: "preaprobado", k: P.perfil.preaprobado.k, v: P.perfil.preaprobado.v[d.preaprobado],
+      texto: m.aprobada ? P.perfil.preaprobado.con : d.dijoQueTiene ? P.perfil.preaprobado.dicha : P.perfil.preaprobado.sin,
+      // Con una aprobada, la manda el documento: no se cambia acá.
+      accion: m.aprobada ? null : P.cambiar,
+    },
+  ];
+  const clave = { experiencia: "experiencia", donde: "donde", renta: "renta", pie: "pie", aporte: "aporte", preaprobado: "preaprobado" } as const;
+  const a = m.afinar;
+  const efecto = (x: Afinar["deudas"]["efecto"], r: keyof MiPerfil["razones"]) => (x ? P.afinar.efecto(x, m.razones[r] ? P.razonIgual[m.razones[r]!] : null) : null);
+  const afinar: Array<{ id: "deudas" | "renta2" | "edad"; k: string; v: string | null; texto: string }> = [
+    { id: "deudas", k: P.afinar.deudas.t, v: a.deudas.valor != null ? P.afinar.deudas.v(a.deudas.valor) : null, texto: (a.deudas.valor != null && efecto(a.deudas.efecto, "deudas")) || P.afinar.deudas.antes },
+    { id: "renta2", k: P.afinar.renta2.t, v: a.renta2.valor != null ? P.afinar.renta2.v(a.renta2.valor) : null, texto: (a.renta2.valor != null && efecto(a.renta2.efecto, "renta2")) || P.afinar.renta2.antes },
+    { id: "edad", k: P.afinar.edad.t, v: a.edad.valor != null ? P.afinar.edad.v(a.edad.valor) : null, texto: (a.edad.valor != null && efecto(a.edad.efecto, "edad")) || (a.edad.supuesta != null ? P.afinar.edad.supuesta(a.edad.supuesta) : P.afinar.edad.antes) },
+  ];
+  const pasos = [
+    { id: "estimado", t: P.camino.estimado.t, c: P.camino.estimado.c(m.aprobada ? null : t?.topeUF ?? null) },
+    { id: "afinado", t: P.camino.afinado.t, c: P.camino.afinado.c },
+    { id: "preaprobacion", t: P.camino.preaprobacion.t, c: P.camino.preaprobacion.c },
+    { id: "carpeta", t: P.camino.carpeta.t, c: P.camino.carpeta.c },
+  ];
+  return (
+    <div className="mp as-raiz ph-no-capture" data-mi-perfil="pagina" data-estado={e.k}>
       {/* Una barra, no un <header>: el único encabezado del sitio es HeaderFranco (tier HEADER-ÚNICO). */}
       <div className="mp-barra" role="banner">
         <a className="mp-logo" href="/explorar" aria-label="Franco"><MarcaF tamano={28} /></a>
         <a className="mp-mapa" href="/explorar" data-mi-perfil="mapa">{P.mapa}</a>
       </div>
       <main className="mp-cuerpo">
-        {/* El título con el chip del tipo de perfil al lado y su frase debajo (lámina 16). El chip sale solo si ya respondió su objetivo
-            o si es Primer paso (tipoPerfilVisible, decisión de Fabrizio del 15-dic-2026). */}
-        <div className="mp-titulo">
-          <h1 className="mp-h1">{P.titulo}</h1>
-          {m.tipoPerfil && <span className="mp-chip-perfil" data-mi-perfil="tipo-perfil">{P.tipoPerfil[m.tipoPerfil].chip}</span>}
-        </div>
-        {m.tipoPerfil && <p className="mp-frase-perfil" data-mi-perfil="frase-perfil">{P.tipoPerfil[m.tipoPerfil].frase}</p>}
+        {/* A · el título, sin el chip del tipo de perfil (lámina 22). */}
+        <h1 className="mp-h1">{P.titulo}</h1>
 
-        {/* ── LÁMINA 16 · el tope ── */}
-        <section className="mp-tope" data-mi-perfil="tope">
-          {m.estado === "con_tope" && t ? (
-            <>
-              <span className="mp-tope-k">{P.alcanza}</span>
-              <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>
-            </>
-          ) : m.estado === "sin_credito" ? (
-            <>
-              <b className="mp-tope-frase" data-mi-perfil="tope-sin-credito">{P.sinCredito.t}</b>
-              <span className="mp-tope-k">{P.sinCredito.c}</span>
-            </>
-          ) : m.estado === "sin_pie" ? (
-            <>
-              <b className="mp-tope-frase" data-mi-perfil="tope-sin-pie">{P.sinPie.t}</b>
-              <span className="mp-tope-k">{P.sinPie.c}</span>
-            </>
-          ) : (
-            <>
-              <b className="mp-tope-frase" data-mi-perfil="tope-sin-tope">{P.sinTope.t}</b>
-              <span className="mp-tope-k">{P.sinTope.c}</span>
-            </>
-          )}
-          <i className="mp-tope-linea" aria-hidden="true" />
-          <div className="mp-tope-cifras">
-            {t && <span className="mp-tope-c" data-mi-perfil="cifra-pie"><span>{P.conPie}</span><b>{uf(t.pieUF)}</b></span>}
-            {t && <span className="mp-tope-c" data-mi-perfil="cifra-dividendo"><span>{P.dividendo}</span><b>{pesosMiles(t.dividendoCLP)}</b></span>}
-            <button type="button" className="mp-tope-c mp-tope-aporte" onClick={() => setHoja("aporte")} aria-label={P.ariaAporte(m.aporte)} data-mi-perfil="cifra-aporte" data-vacio={m.aporte == null ? "1" : undefined}>
-              {m.aporte == null
-                ? <><span>{P.pondriasAlMes}</span><b>{P.agregar}</b></>
-                : <><span>{P.pondrias}</span><b>{pesos(m.aporte)}</b></>}
-            </button>
-          </div>
-          {m.dentro != null && (
-            <p className="mp-tope-n" data-mi-perfil="dentro"><b>{P.dentro(m.dentro).fuerte}</b>{P.dentro(m.dentro).resto}</p>
-          )}
-        </section>
+        {/* B · la tarjeta del tope con degradado; a medias (22c) y sin alcance (22e), la tarjeta gris. */}
+        {e.k === "con_tope" && t ? (
+          <section className="mp-tope" data-mi-perfil="tope">
+            <span className="mp-tope-k">{P.alcanza}</span>
+            <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>
+            {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.dentro(m.dentro)}</p>}
+            <button type="button" className="mp-tope-ver" onClick={() => setHoja("calculo")} data-mi-perfil="ver-calculo">{P.verCalculo}</button>
+          </section>
+        ) : e.k === "medias" ? (
+          <section className="mp-tarjeta-gris" data-mi-perfil="medias">
+            <b className="mp-tarjeta-gris-t">{P.medias.t(e.faltan.length)}</b>
+            <span className="mp-tarjeta-gris-c">{P.medias.c(e.faltan.length)}</span>
+          </section>
+        ) : e.k === "no_alcanza" ? (
+          <section className="mp-tarjeta-gris" data-mi-perfil="no-alcanza" data-cerca={e.cerca ? "1" : undefined}>
+            <b className="mp-tarjeta-gris-t">{P.noAlcanza.t(e.cerca)}</b>
+            <span className="mp-tarjeta-gris-c">{P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(m))}</span>
+          </section>
+        ) : null}
 
-        {/* El ÚNICO botón negro de la pantalla. Con cero deptos dentro del tope no lleva a una lista vacía: lleva a Franco. Sin crédito por
-            las deudas, abre la hoja de deudas (decisión de Fabrizio al aprobar el paso 5, 15-dic-2026). */}
-        {m.estado === "sin_credito"
-          ? <button type="button" className="mp-principal" onClick={() => setHoja("deudas")} data-mi-perfil="revisar-deudas">{P.sinCredito.boton}</button>
-          : m.estado === "con_tope" && m.urlAlcanzan && m.dentro !== 0
-            ? <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>
-            : <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="contarle">{P.contarle}</a>}
+        {/* C · el ÚNICO botón negro. A medias abre el chat, que retoma en la primera pregunta que falta. Sin alcance no hay botón negro hasta
+            que «Avísame cuando me alcance» esté construido (parte E): las acciones son los caminos de «Qué te falta». */}
+        {e.k === "con_tope" && m.urlAlcanzan && <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>}
+        {e.k === "medias" && <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="completar">{P.medias.boton}</a>}
 
-        {t && (
-          <div className="mp-razones" data-mi-perfil="razones">
-            <Razon k="pie" ok={pieCubre} t={pieCubre ? P.razonPie.t : P.razonPie.tNo} c={P.razonPie.c(t.pieUF, t.topeUF, t.pieNecesarioUF, t.gastosUF)} />
-            {m.aprobada
-              ? <Razon k="aprobada" ok t={P.razonAprobada.t} c={P.razonAprobada.c} />
-              : t.dividendoPct != null && t.topePct != null && <Razon k="dividendo" ok={t.dividendoPct <= t.topePct} t={t.dividendoPct <= t.topePct ? P.razonDividendo.t : P.razonDividendo.tNo} c={P.razonDividendo.c(t.dividendoPct, t.topePct)} />}
-            <Razon k="preaprobacion" ok={m.preaprobado === "tengo"} t={pre.t} c={pre.c} />
-          </div>
-        )}
-
-        {/* ── LÁMINA 16a ── */}
-        {m.estado === "con_tope" && (
+        {e.k === "no_alcanza" && e.caminos.length > 0 && (
           <>
-            <h2 className="mp-k">{P.tres}</h2>
-            {m.tres.length === 0 ? <p className="mp-nota" data-mi-perfil="sin-deptos">{P.sinDeptos}</p> : (
-              <>
-                <div className="mp-tres" data-mi-perfil="tres">
-                  {m.tres.map((d) => (
-                    <a key={d.id} className="mp-depto" href={urlVerEnMapa(d.id)} data-mi-perfil="depto" data-aviso={d.id}>
-                      <span className="mp-foto"><ImagenDepto avisoId={d.id} tipo={tipos[d.id]} clase="mp-foto-img" carga="lazy" /></span>
-                      <span className="mp-depto-d">
-                        <b className="mp-depto-l">{tituloDepto(d)}</b>
-                        <span className="mp-depto-s">{tipologiaDepto(d.dormitorios, d.banos)}{d.m2 ? ` · ${miles(d.m2)} m²` : ""} · {uf(d.precioUF)}</span>
-                        {d.flujo != null && <b className="mp-depto-flujo">{P.flujo(d.flujo)}</b>}
-                      </span>
-                    </a>
-                  ))}
-                </div>
-                <p className="mp-nota">{P.tocaUno}</p>
-              </>
-            )}
-          </>
-        )}
-
-        {m.noConviene.length > 0 && (
-          <>
-            <h2 className="mp-k">{P.noConviene}</h2>
-            <div className="mp-lista" data-mi-perfil="no-conviene">
-              {m.noConviene.map((x) => (
-                <div key={x.k} className="mp-item" data-mi-perfil={`no-${x.k}`}>
-                  <b>{x.k === "caro" ? P.caro.t(x.precioUF) : P.rinde.t(x.dormitorios, x.comuna)}</b>
-                  <span>{x.k === "caro" ? P.caro.c(x.poneCLP, x.aporte, x.topeUF) : P.rinde.c(x.rindePct)}</span>
-                </div>
+            <h2 className="mp-k">{P.noAlcanza.queFalta}</h2>
+            <div className="mp-lista" data-mi-perfil="caminos">
+              {e.caminos.map((c) => (
+                <button key={c.k} type="button" className="mp-camino-b" onClick={() => setHoja(c.k === "pie" ? "pie" : c.k === "deudas" ? "deudas" : "renta2")} data-mi-perfil={`camino-${c.k}`}>
+                  <span><b>{c.k === "pie" ? P.noAlcanza.pie.t(c.masUF) : c.k === "deudas" ? P.noAlcanza.deudas.t : P.noAlcanza.renta.t(c.masCLP)}</b>
+                    <span>{c.k === "pie" ? P.noAlcanza.pie.c(c.topeUF) : c.k === "deudas" ? P.noAlcanza.deudas.c(c.topeUF) : P.noAlcanza.renta.c(c.topeUF)}</span></span>
+                  <i aria-hidden="true">›</i>
+                </button>
               ))}
             </div>
           </>
         )}
 
-        <h2 className="mp-k">{P.banco}</h2>
-        <p className="mp-texto" data-mi-perfil="banco">{P.bancoTexto(m.tipoRenta ?? "contrato")}</p>
-        <p className="mp-nota">{P.actualiza}</p>
-
-        {/* ── LÁMINA 16b ── */}
+        {/* D · Tu perfil */}
         <div className="mp-k-fila">
-          <h2 className="mp-k">{P.calculo}</h2>
-          <button type="button" className="mp-cambiar" onClick={() => setHoja("datos")} data-mi-perfil="cambiar-datos">{P.cambiar}</button>
+          <h2 className="mp-k">{P.perfil.k}</h2>
+          {m.faltan.length === 0
+            ? <span className="mp-completo" data-mi-perfil="completo"><i aria-hidden="true">✓</i>{P.perfil.completo}</span>
+            : <span className="mp-n-de" data-mi-perfil="n-de">{P.perfil.nDe(6 - m.faltan.length)}</span>}
         </div>
-        <div className="mp-lista" data-mi-perfil="calculo">
-          {(t?.rentaCLP ?? m.rentaCLP) != null && <Fila id="recibes" k={P.recibes} v={pesos((t?.rentaCLP ?? m.rentaCLP)!)} />}
-          {(t?.pieUF ?? m.pieUF) != null && <Fila id="pie" k={P.pie} v={uf((t?.pieUF ?? m.pieUF)!)} />}
-          <Fila id="ingresos" k={P.ingresos} v={P.ingresosV(m.tipoRenta)} />
-          {t && <Fila id="credito" k={P.credito} v={P.creditoV(t.plazoAnios, m.tasaPct)} />}
-          {t?.topePct != null && !m.aprobada && <Fila id="dividendo-max" k={P.dividendoMax} v={P.dividendoMaxV(t.topePct)} />}
-          {t && <Fila id="sube" k={P.subeUnPunto} v={P.subeUnPuntoV(t.subeUnPuntoCLP)} />}
+        <p className="mp-nota">{P.perfil.sub}</p>
+        <div className="mp-datos" data-mi-perfil="perfil">
+          {filas.map((f) => {
+            const sin = falta(clave[f.id as keyof typeof clave]);
+            return (
+              <FilaDato key={f.id} id={f.id} k={f.k} v={sin ? P.perfil.falta : f.v} falta={sin} abierta={abierta === f.id} alTocar={() => toca(f.id)}
+                texto={f.texto} accion={f.accion && (sin ? P.agregar : f.accion)} alAccion={() => setHoja(f.id)} />
+            );
+          })}
         </div>
 
-        {m.mejoras.length > 0 && (
+        {/* E · Para afinar: se esconde con una preaprobación aprobada (el banco ya miró las deudas y la edad). */}
+        {!m.aprobada && (
           <>
-            <h2 className="mp-k">{P.mejora}</h2>
-            <div className="mp-lista" data-mi-perfil="mejora">
-              {m.mejoras.map((x) => x.k === "pie"
-                ? <Fila key="pie" id="mejora-pie" k={P.masPie.t(x.masUF)} v={P.masPie.c(x.deptos, x.topeUF)} />
-                : <Fila key="pre" id="mejora-preaprobacion" k={P.preaprobacion.t} v={P.preaprobacion.c} />)}
+            <h2 className="mp-k" ref={afinarRef} id="mp-afinar">{P.paraAfinar.k}</h2>
+            <p className="mp-nota">{P.paraAfinar.sub}</p>
+            <div className="mp-datos" data-mi-perfil="afinar">
+              {afinar.map((f) => (
+                <FilaDato key={f.id} id={f.id} k={f.k} v={f.v ?? P.agregar} abierta={abierta === f.id} alTocar={() => toca(f.id)}
+                  texto={f.texto} accion={f.v == null ? P.agregar : P.cambiar} alAccion={() => setHoja(f.id)} />
+              ))}
             </div>
           </>
         )}
-        {/* ── AFINAR MI PERFIL (paso 5, lámina 16b) ── */}
-        <h2 className="mp-k">{P.afinar.k}</h2>
-        <div className="mp-afinar-lista" data-mi-perfil="afinar">
-          <TarjetaAfinar id="deudas" alAbrir={() => setHoja("deudas")}
-            titulo={a.deudas.valor != null ? P.afinar.deudas.tV(a.deudas.valor) : P.afinar.deudas.t}
-            linea={(a.deudas.valor != null && efecto(a.deudas.efecto)) || P.afinar.deudas.antes} />
-          <TarjetaAfinar id="renta2" alAbrir={() => setHoja("renta2")}
-            titulo={a.renta2.valor != null ? P.afinar.renta2.tV(a.renta2.valor) : P.afinar.renta2.t}
-            linea={(a.renta2.valor != null && efecto(a.renta2.efecto)) || P.afinar.renta2.antes} />
-          <TarjetaAfinar id="edad" alAbrir={() => setHoja("edad")}
-            titulo={a.edad.valor != null ? P.afinar.edad.tV(a.edad.valor) : P.afinar.edad.t}
-            linea={(a.edad.valor != null && efecto(a.edad.efecto)) || (a.edad.supuesta != null ? P.afinar.edad.supuesta(a.edad.supuesta) : P.afinar.edad.antes)} />
+
+        {/* F · Tu camino al crédito */}
+        <div className="mp-k-fila">
+          <h2 className="mp-k">{P.camino.k}</h2>
+          <span className="mp-n-de" data-mi-perfil="paso">{P.camino.paso(m.pasos.actual)}</span>
         </div>
-        <p className="mp-nota" data-mi-perfil="afinar-nota">{P.afinar.nota}</p>
+        <p className="mp-nota">{P.camino.sub}</p>
+        <ol className="mp-pasos" data-mi-perfil="camino">
+          {pasos.map((p, i) => {
+            const hecho = m.pasos.hechos[i];
+            const aqui = m.pasos.actual === i + 1;
+            return (
+              <li key={p.id} className="mp-paso" data-hecho={hecho ? "1" : undefined} data-aqui={aqui ? "1" : undefined} data-mi-perfil={`paso-${p.id}`}>
+                <i aria-hidden="true">{hecho ? "✓" : i + 1}</i>
+                <span>
+                  <b>{p.t}{aqui && <em className="mp-aqui" data-mi-perfil="estas-aqui">{P.camino.estasAqui}</em>}</b>
+                  <span>{p.c}</span>
+                  {p.id === "afinado" && !hecho && !m.aprobada && (
+                    <button type="button" className="mp-enlace-azul" onClick={() => afinarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} data-mi-perfil="afinar-ahora">{P.camino.afinado.accion}</button>
+                  )}
+                  {p.id === "carpeta" && <button type="button" className="mp-enlace-azul" onClick={() => setHoja("banco")} data-mi-perfil="ver-banco">{P.banco.t}</button>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* G · Los 3 que mejor calzan hoy (H e I, fuera). */}
+        {e.k === "con_tope" && t && m.tres.length > 0 && (
+          <>
+            <h2 className="mp-k">{P.tres}</h2>
+            <p className="mp-nota" data-mi-perfil="tres-linea">{P.tresLinea({ donde: d.donde === "comuna" || (d.donde !== "metro" && d.donde !== "convenga" && d.comunas.length) ? "comunas" : d.donde === "metro" ? "metro" : "convenga", comunas: d.comunas, topeUF: t.topeUF, aporte: d.aporte })}</p>
+            <div className="mp-tres" data-mi-perfil="tres">
+              {m.tres.map((x) => {
+                const f = x.flujo != null ? P.flujo(x.flujo) : null;
+                return (
+                  <a key={x.id} className="mp-depto" href={urlVerEnMapa(x.id)} data-mi-perfil="depto" data-aviso={x.id}>
+                    <span className="mp-foto"><ImagenDepto avisoId={x.id} tipo={tipos[x.id]} clase="mp-foto-img" carga="lazy" /></span>
+                    <span className="mp-depto-d">
+                      <b className="mp-depto-l">{tituloDepto(x)}</b>
+                      <span className="mp-depto-s">{conCodigo(`${tipologiaDepto(x.dormitorios, x.banos)}${x.m2 ? ` · ${miles(x.m2)} m²` : ""}`, x.codigo)}</span>
+                      <span className="mp-depto-p"><b>{uf(x.precioUF)}</b><span className="mp-nivel" data-mi-perfil="nivel">{CHIP_CLASE_COPY.comprar}</span></span>
+                      {f && <span className="mp-depto-flujo" data-mi-perfil="flujo"><span>{f.k}</span> <b>{f.v}</b></span>}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+            <p className="mp-nota">{P.tocaUno}</p>
+          </>
+        )}
       </main>
-      {/* Fijo abajo, solo el círculo de Franco, como en Mis deptos (decisión 10). */}
+      {/* Fijo abajo, solo el círculo de Franco (las frases por bloque llegan en la parte D). */}
       <a className="mp-franco" href={URL_ABRIR_CHAT} aria-label={P.abrirChat} data-mi-perfil="franco"><MarcaF tamano={28} /></a>
-      {hoja === "aporte" && <HojaAporte actual={m.aporte} alCerrar={() => setHoja(null)} />}
-      {hoja === "datos" && <HojaDatos actual={m.tipoRenta} alCerrar={() => setHoja(null)} />}
+      {hoja === "aporte" && <HojaAporte actual={d.aporte} alCerrar={() => setHoja(null)} />}
+      {hoja === "experiencia" && <HojaOpciones id="experiencia" titulo={P.hojas.experiencia.t} pregunta={P.hojas.experiencia.pregunta} opciones={OPC_EXPERIENCIA} actual={d.experiencia} pedido={(v) => ({ experiencia: v })} alCerrar={() => setHoja(null)} />}
+      {hoja === "preaprobado" && <HojaOpciones id="preaprobado" titulo={P.hojas.preaprobado.t} pregunta={P.hojas.preaprobado.pregunta} opciones={OPC_PREAPROBADO} actual={falta("preaprobado") ? null : d.preaprobado} pedido={(v) => ({ preaprobado: v })} alCerrar={() => setHoja(null)} />}
+      {hoja === "donde" && <HojaDonde actual={d} alCerrar={() => setHoja(null)} />}
+      {hoja === "renta" && <HojaRenta renta={d.rentaCLP} tipo={d.tipoRenta} alCerrar={() => setHoja(null)} />}
+      {hoja === "pie" && <HojaPie actual={d.pieUF} alCerrar={() => setHoja(null)} />}
       {hoja === "deudas" && <HojaMontoAfinar que="deudas" actual={a.deudas.valor} alCerrar={() => setHoja(null)} />}
       {hoja === "edad" && <HojaMontoAfinar que="edad" actual={a.edad.valor} alCerrar={() => setHoja(null)} />}
       {hoja === "renta2" && <HojaRenta2 actual={a.renta2.valor} alCerrar={() => setHoja(null)} />}
+      {hoja === "calculo" && t && <HojaCalculo m={m} alCerrar={() => setHoja(null)} />}
+      {hoja === "banco" && <HojaBanco tipo={d.tipoRenta} alCerrar={() => setHoja(null)} />}
     </div>
   );
 }

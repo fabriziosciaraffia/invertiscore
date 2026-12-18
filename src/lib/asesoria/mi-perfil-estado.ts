@@ -46,7 +46,10 @@ export function faltanDelPerfil(f: Record<string, unknown>, o: { aprobada: boole
 export interface PasosCamino { hechos: [boolean, boolean, boolean, boolean]; actual: 1 | 2 | 3 | 4 }
 /** `afinado`: el tope de la conversación es «afinado» (edad y deudas dichas); `dijoQueTiene`: dijo «Sí» sin subir el documento. */
 export function pasosDelCamino(o: { topeUF: number | null; afinado: boolean; aprobada: boolean; dijoQueTiene: boolean }): PasosCamino {
-  const hechos: PasosCamino["hechos"] = [o.aprobada || (o.topeUF != null && o.topeUF > 0), o.aprobada || o.afinado, o.aprobada, false];
+  // El camino va en orden: afinar no cuenta sin un tope estimado (revisión visual del 18-dic-2026: con las deudas dejando el tope en
+  // cero, el paso 2 salía con visto y el 1 «Estás aquí»).
+  const estimado = o.aprobada || (o.topeUF != null && o.topeUF > 0);
+  const hechos: PasosCamino["hechos"] = [estimado, o.aprobada || (estimado && o.afinado), o.aprobada, false];
   if (!o.aprobada && o.dijoQueTiene && hechos[0]) return { hechos, actual: 3 };
   const i = hechos.findIndex((h) => !h);
   return { hechos, actual: (i + 1) as PasosCamino["actual"] };

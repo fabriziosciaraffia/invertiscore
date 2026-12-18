@@ -951,9 +951,10 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       const banco = { c: documentosBanco("contrato").join("|"), b: documentosBanco("boletas").join("|"), a: documentosBanco("ambas").join("|") };
       // ⚠ ACTA (30-nov-2026, arreglos antes del merge, 5): las boletas son de 6 meses (§29.5).
       if (banco.c !== "Últimas 3 liquidaciones de sueldo|Certificado de cotizaciones de AFP de 12 meses" || banco.b !== "2 últimas declaraciones de renta|Boletas de los últimos 6 meses" || banco.a !== `${banco.c}|${banco.b}`) F("28 · la lista del banco no es la corregida por Fabrizio");
+      // ⚠ ACTA 18-dic-2026 (paso 6, decisión 9 de la FASE 0 de Mi perfil): el encabezado es ahora el título de su hoja (PERFIL_PAGINA.banco.t).
       // ⚠ ACTA 15-dic-2026 (paso 6 del recorrido, punto 9, decisión de Fabrizio): «Lo que suele pedir el banco» era una constante muerta
       // (MI_PERFIL_COPY.banco, que nadie dibujaba) y se borró; el encabezado visible es PERFIL_PAGINA.banco (punto 3 del paso 5).
-      if (/CMF/i.test(banco.a) || PERFIL_PAGINA.banco !== "Lo que vas a necesitar para el banco" || "banco" in MI_PERFIL_COPY) F("28 · la lista del banco dice que pide el informe de la CMF, su encabezado no es el aprobado o volvió la constante muerta");
+      if (/CMF/i.test(banco.a) || PERFIL_PAGINA.banco.t !== "Lo que vas a necesitar para el banco" || "banco" in MI_PERFIL_COPY) F("28 · la lista del banco dice que pide el informe de la CMF, su encabezado no es el aprobado o volvió la constante muerta");
       // ⚠ ACTA (30-nov-2026, arreglos antes del merge, 9): el texto lo fija §29.9; acá, el enlace verificado.
       if (URL_CMF_DEUDAS !== "https://conocetudeuda.cmfchile.cl/") F("28 · «Para afinar tu perfil» no tiene el enlace verificado de la CMF");
       // e · ajustar: se quedan los que siguen calzando y se completa.
@@ -1228,8 +1229,9 @@ export async function runAsesoria(): Promise<{ hard: number }> {
       if (DEUDA_SIN_TECHO !== 600_000 || CHIPS_DEUDAS.at(-1)?.valor !== 600_000) F("32.2 · «+$500 mil» de deudas no vale $600.000");
       // 3 · Mi perfil sin pie: sin «UF 0»; una frase sin número.
       // ⚠ ACTA 15-dic-2026 (paso 4 del recorrido, láminas 16-16b, decisiones de Fabrizio): la frase es la misma, ahora en PERFIL_PAGINA.sinPie, con el estado «sin_pie» del servidor.
+      // ⚠ ACTA 18-dic-2026 (paso 6, lámina 22e): sin pie, la tarjeta gris «Hoy todavía no te alcanza» con la misma frase, sin cifra.
       const vis32 = codigo("src/app/explorar/perfil/vista-mi-perfil.tsx");
-      if (MI_PERFIL_COPY.sinPieTope !== "Con tu pie de hoy todavía no alcanza para un usado." || PERFIL_PAGINA.sinPie.t !== MI_PERFIL_COPY.sinPieTope || !/\) : m\.estado === "sin_pie" \? \(\s*<>\s*<b className="mp-tope-frase" data-mi-perfil="tope-sin-pie">\{P\.sinPie\.t\}<\/b>/.test(vis32)) F("32.3 · Mi perfil sin pie muestra «UF 0» como tope");
+      if (MI_PERFIL_COPY.sinPieTope !== "Con tu pie de hoy todavía no alcanza para un usado." || PERFIL_PAGINA.noAlcanza.c(null, null, "pie") !== MI_PERFIL_COPY.sinPieTope || !/m\.datos\.pieUF === 0 \? "pie"/.test(codigo("src/lib/asesoria/mi-perfil-armar.ts")) || !/\{P\.noAlcanza\.c\(e\.topeUF, e\.desde, motivoSinTope\(m\)\)\}/.test(vis32)) F("32.3 · Mi perfil sin pie muestra «UF 0» como tope");
       if (/M\.puedes|Puedes comprar/.test(vis32)) F("32.3 · Mi perfil sin pie sigue diciendo «Puedes comprar hasta aprox.»");
     }
 

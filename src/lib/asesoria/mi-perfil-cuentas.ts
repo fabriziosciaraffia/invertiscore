@@ -15,7 +15,7 @@ import { calcularTope, plazoMascara, type PerfilTope } from "@/lib/franco-conver
 import { SUPUESTOS } from "@/lib/franco-conversa/base/supuestos";
 import { medirZona } from "@/lib/franco-conversa/base/zona";
 import { plazoDeEdad, tipoPerfil, type Experiencia, type ObjetivoAsesoria, type TipoPerfil } from "./capacidad";
-import { capRate, elegirTres, type PerfilTres } from "./tres";
+import { elegirTres, type PerfilTres } from "./tres";
 import type { Candidato, PlazoMascara } from "./aporte";
 import { FILTROS_GLOBALES, urlDePortal } from "@/lib/explorar/portal";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
@@ -27,8 +27,6 @@ export interface Mercado { tasaPct: number; uf: number }
  *  FASE 0, 18-dic-2026; antes, de $0 a $300.000). El mismo en la vista, el servidor y el chat. */
 export const APORTE_MAX_CLP = RANGOS_PERFIL.aporte.max;
 export const aporteValido = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x) && x >= 0 && x <= APORTE_MAX_CLP;
-/** Más pie para «Lo que mejora tu resultado» (la lámina 16b: «UF 100 más de pie»). */
-export const MAS_PIE_UF = 100;
 
 /** Los años del crédito con que calcula la regla (la edad, o el supuesto), los mismos de `calcularTope`. */
 export function plazoDelCredito(p: PerfilTope): number {
@@ -116,62 +114,8 @@ export function tresQueCalzan(universo: readonly Candidato[], p: Omit<PerfilTres
   return elegirTres(universo, { ...p, aporte: p.aporte ?? Number.MAX_SAFE_INTEGER }).map((e) => e.c);
 }
 
-// ── LO QUE HOY NO TE CONVIENE (lámina 16a) ──────────────────────────────────
-/** Cuántos deptos tiene que haber detrás de un ejemplo para que sea un ejemplo y no un caso. */
-export const MIN_EJEMPLO = 10;
-/** El ejemplo caro: los deptos que pasan su tope hasta 40 % más arriba. */
-export const SOBRE_TOPE_MAX = 1.4;
-
-export type NoConviene =
-  | { k: "caro"; precioUF: number; poneCLP: number; aporte: number | null; topeUF: number }
-  | { k: "rinde"; dormitorios: number; comuna: string; rindePct: number };
-
-const mediana = (xs: number[]) => { const s = [...xs].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
-
-/** Los dos ejemplos de la lámina, solo cuando son verdad con los deptos de hoy:
- *   · el caro: la mediana de los que pasan su tope (hasta 40 % arriba) y lo que pondría al mes con ellos, a su plazo;
- *   · el que rinde menos que su crédito: la comuna y tipología, bajo su tope, con la mediana de arriendo al año sobre el precio más
- *     baja, si queda por debajo de la tasa. */
-export function noConvieneHoy(universo: readonly Candidato[], p: { topeUF: number; plazo: PlazoMascara; aporte: number | null }, m: Mercado): NoConviene[] {
-  const out: NoConviene[] = [];
-  const caros = universo.filter((c) => c.precioUF > p.topeUF && c.precioUF <= p.topeUF * SOBRE_TOPE_MAX && c.flujo[p.plazo] != null);
-  if (caros.length >= MIN_EJEMPLO) {
-    const pone = -mediana(caros.map((c) => c.flujo[p.plazo]!));
-    out.push({ k: "caro", precioUF: Math.round(mediana(caros.map((c) => c.precioUF)) / 100) * 100, poneCLP: Math.max(0, Math.round(pone / 1000) * 1000), aporte: p.aporte, topeUF: p.topeUF });
-  }
-  const grupos = new Map<string, { comuna: string; dormitorios: number; caps: number[] }>();
-  for (const c of universo) {
-    if (c.precioUF > p.topeUF) continue;
-    const k = capRate(c, m.uf);
-    if (k == null) continue;
-    const clave = `${c.comuna}|${c.dormitorios}`;
-    const gr = grupos.get(clave) ?? { comuna: c.comuna, dormitorios: c.dormitorios, caps: [] };
-    gr.caps.push(k);
-    grupos.set(clave, gr);
-  }
-  const bajos = Array.from(grupos.values()).filter((gr) => gr.caps.length >= MIN_EJEMPLO)
-    .map((gr) => ({ ...gr, pct: Math.round(mediana(gr.caps) * 1000) / 10 }))
-    .filter((gr) => gr.pct < m.tasaPct)
-    .sort((a, b) => a.pct - b.pct || (a.comuna < b.comuna ? -1 : 1));
-  if (bajos[0]) out.push({ k: "rinde", dormitorios: bajos[0].dormitorios, comuna: bajos[0].comuna, rindePct: bajos[0].pct });
-  return out;
-}
-
-// ── LO QUE MEJORA TU RESULTADO (lámina 16b) ─────────────────────────────────
-export type Mejora = { k: "pie"; masUF: number; deptos: number; topeUF: number } | { k: "preaprobacion" };
-
-/** Con montos libres (decisión 6): UF 100 más de pie pasa otra vez por la regla del tope (`topeCon`, la misma que dio el de hoy) y se
- *  cuentan los deptos que suma; sin deptos de más, el tope nuevo. Una preaprobación, si no la tiene. */
-export function mejoras(p: { universo: readonly Candidato[]; topeUF: number; plazo: PlazoMascara; topeCon: (pieUF: number) => number | null; pieUF: number; preaprobado: "tengo" | "tramite" | "no" }, m: Mercado): Mejora[] {
-  const out: Mejora[] = [];
-  const otro = p.topeCon(p.pieUF + MAS_PIE_UF);
-  if (otro != null && otro > p.topeUF) {
-    const mas = dentroDelTope(p.universo, otro, p.plazo, m) - dentroDelTope(p.universo, p.topeUF, p.plazo, m);
-    out.push({ k: "pie", masUF: MAS_PIE_UF, deptos: Math.max(0, mas), topeUF: otro });
-  }
-  if (p.preaprobado !== "tengo") out.push({ k: "preaprobacion" });
-  return out;
-}
+// «Lo que hoy no te conviene» y «Lo que mejora tu resultado» (láminas 16a y 16b) salieron con el paso 6 (láminas 22 a 22e, 18-dic-2026,
+// decisión de Fabrizio: H e I fuera). La pregunta de cuánto cambia con más pie queda en la frase de Franco junto al tope (parte D).
 
 /** El tope con la regla de la conversación (sin preaprobación aprobada): el mismo `calcularTope` que el mapa y Franco. */
 export const topeDeConversacion = (p: PerfilTope, m: Mercado): number | null => calcularTope(p, m)?.uf ?? null;
