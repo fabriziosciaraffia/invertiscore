@@ -25,7 +25,8 @@ export async function POST(request: Request) {
   const admin = createServiceClient();
   const { error } = await admin
     .from("perfil_busqueda")
-    .upsert({ user_id: user.id, [COLUMNA[correo]]: body.recibe ? null : new Date().toISOString() }, { onConflict: "user_id" });
+    // Prender el semanal borra también la marca de quien entró solo por «Avísame» (19-dic-2026): ahora lo pidió.
+    .upsert({ user_id: user.id, [COLUMNA[correo]]: body.recibe ? null : new Date().toISOString(), ...(correo === "semanal" && body.recibe ? { semanal_solo_aviso_at: null } : {}) }, { onConflict: "user_id" });
   reportarFalloQuery(error, { ruta: "api/cuenta/correos", operacion: "cambiar", userId: user.id });
   if (error) return NextResponse.json({ error: "No pudimos guardarlo" }, { status: 500 });
 

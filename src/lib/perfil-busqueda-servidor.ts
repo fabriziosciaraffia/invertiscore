@@ -33,6 +33,8 @@ export interface PerfilDeLaPersona {
   /** No tiene ningún informe: todo sale de lo editado a mano (el semanal la busca con el origen sintético). */
   soloManual: boolean;
   semanalBajaAt: string | null;
+  /** Entró solo por «Avísame cuando me alcance» sin perfil de búsqueda (19-dic-2026): sin semanal, con los demás correos. */
+  semanalSoloAvisoAt: string | null;
   regaloOtorgadoAt: string | null;
   /** Desde cuándo vale su respuesta a «¿Cuándo piensas comprar?» (05-oct-2026, el «Ya» vence a los 60 días). */
   horizonteDesde: string | null;
@@ -159,6 +161,7 @@ export async function leerPerfilBusqueda(admin: SupabaseClient, userId: string):
     manual,
     soloManual,
     semanalBajaAt: (m?.semanal_baja_at as string | null) ?? null,
+    semanalSoloAvisoAt: (m?.semanal_solo_aviso_at as string | null) ?? null,
     regaloOtorgadoAt: (m?.regalo_otorgado_at as string | null) ?? null,
     horizonteDesde,
     inmediatoBajaAt: (m?.inmediato_baja_at as string | null) ?? null,

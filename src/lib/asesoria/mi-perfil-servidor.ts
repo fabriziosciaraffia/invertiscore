@@ -22,7 +22,7 @@ import { codigosDeAvisos } from "@/lib/explorar/codigo-servidor";
 import { leerPreaprobacion } from "@/lib/invierte-v2/preaprobacion-servidor";
 import { hoyChile } from "@/lib/invierte-v2/preaprobacion";
 import { aprobadaVigente } from "@/lib/invierte-v2/puente-perfil";
-import { estadoAvisoAlcance, type EstadoAviso } from "./avisar-alcance";
+import { estadoAvisoAlcance, semanalConEstePerfil, type EstadoAviso } from "./avisar-alcance";
 
 // La página (paso 6, láminas 22 a 22e, 18-dic-2026) se arma en puro (mi-perfil-armar.ts); acá se lee lo que hace falta y se completan los 3.
 export type { DeptoCalza, MiPerfil } from "./mi-perfil-armar";
@@ -50,10 +50,12 @@ export async function topeDeHoy(admin: SupabaseClient, userId: string): Promise<
 }
 
 /** «Avísame cuando me alcance» (parte E, 19-dic-2026): su estado, desde perfil_busqueda. Si no se lee (o la columna todavía no existe), «no». */
-async function avisoDe(admin: SupabaseClient, userId: string): Promise<EstadoAviso> {
+async function avisoDe(admin: SupabaseClient, userId: string): Promise<{ aviso: EstadoAviso; avisoSemanal: boolean }> {
   const { data } = await admin.from("perfil_busqueda").select("*").eq("user_id", userId).maybeSingle();
   const r = (data ?? null) as Record<string, unknown> | null;
-  return estadoAvisoAlcance({ avisarAlcanceAt: (r?.avisar_alcance_at as string | null) ?? null, inmediatoBajaAt: (r?.inmediato_baja_at as string | null) ?? null, yaPreguntaAt: (r?.ya_pregunta_at as string | null) ?? null });
+  const estado = estadoAvisoAlcance({ avisarAlcanceAt: (r?.avisar_alcance_at as string | null) ?? null, inmediatoBajaAt: (r?.inmediato_baja_at as string | null) ?? null, yaPreguntaAt: (r?.ya_pregunta_at as string | null) ?? null });
+  // La línea «Tu correo semanal usa desde ahora este perfil.» (19-dic-2026): con el aviso activo y el semanal vivo.
+  return { aviso: estado, avisoSemanal: semanalConEstePerfil({ estado, semanalBajaAt: (r?.semanal_baja_at as string | null) ?? null, semanalSoloAvisoAt: (r?.semanal_solo_aviso_at as string | null) ?? null }) };
 }
 
 export async function miPerfilDe(p: { userId: string; dispositivoHash: string | null }): Promise<MiPerfil | null> {
@@ -66,7 +68,7 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   // inv_documentos manda sobre lo que dijo en el chat (etapa 1 bis, 02-dic-2026).
   const aprob = aprobadaVigente(pre.doc, hoyChile());
   const enRevision = pre.estado === "en_revision" || pre.otra?.estado === "en_revision";
-  const m: MiPerfil = { ...armarMiPerfil(f as Record<string, unknown>, { m: { tasaPct: cfg.tasa, uf: cfg.uf }, aprob, enRevision, universo, rindeMaxTres }), aviso };
+  const m: MiPerfil = { ...armarMiPerfil(f as Record<string, unknown>, { m: { tasaPct: cfg.tasa, uf: cfg.uf }, aprob, enRevision, universo, rindeMaxTres }), ...aviso };
   if (!m.tres.length) return m;
   // El lugar, los baños («2D2B») y el código F- de los 3: el universo no los trae. Solo lectura de tres filas.
   const ids = m.tres.map((d) => d.id);

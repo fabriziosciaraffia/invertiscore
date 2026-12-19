@@ -44,26 +44,34 @@ export function filaAvisoAlcance(p: { topeUF: number; comunas: string[]; ahora: 
     dormitorios: [...DORMS_TODOS],
     avisar_alcance_at: p.ahora.toISOString(),
     inmediato_baja_at: null,
-    ...(p.fueraDelSemanal ? { semanal_baja_at: p.ahora.toISOString() } : {}),
+    ...(p.fueraDelSemanal ? { semanal_solo_aviso_at: p.ahora.toISOString() } : {}),
   };
 }
 
 /** EL AVISO NO METE AL SEMANAL (19-dic-2026, decisión de Fabrizio): quien pide «Avísame» y no tenía perfil de búsqueda recibe solo el
- *  aviso que pidió. Al escribir la fila se le pone la baja que ya existe (`semanal_baja_at`), porque la fila completa (comunas,
- *  dormitorios y tope) es lo que mete a una persona al semanal (semanal-servidor.ts › personasSemanal). Queda como estaba:
+ *  aviso que pidió. Al escribir la fila se le pone su MARCA PROPIA (`semanal_solo_aviso_at`, segunda vuelta del mismo día), porque la
+ *  fila completa (comunas, dormitorios y tope) es lo que mete a una persona al semanal (semanal-servidor.ts › personasSemanal, que deja
+ *  fuera a quien la tiene). NO la baja general (`semanal_baja_at`): esa corta además el correo del día, el carrito, el recordatorio del
+ *  pack y el anuncio de Invierte, que la persona recibe igual por tener cuenta. Queda como estaba:
  *  · quien ya tenía perfil de búsqueda (la fila con comunas, dormitorios y tope), con su semanal;
- *  · quien ya recibía el semanal por otra vía (un informe de renta larga o corta, o el perfil de «Lo que sigue»): ponerle la baja le
- *    cortaría un semanal que ya recibía, y con él los otros correos que la leen (el del día, el carrito, el pack, el anuncio);
- *  · quien ya tenía la baja, con la suya.
- *  «Dejar de recibirlos» no la toca: no lo mete al semanal. */
+ *  · quien ya recibía el semanal por otra vía (un informe de renta larga o corta, o el perfil de «Lo que sigue»);
+ *  · quien ya tenía la baja o la marca, con la suya.
+ *  «Dejar de recibirlos» no las toca: no lo mete al semanal. Prender el semanal en /cuenta borra la marca. */
 export function fueraDelSemanal(p: {
-  previa: { comunas: readonly string[] | null; dormitorios: readonly number[] | null; precio_max_uf: number | null; semanal_baja_at: string | null } | null;
+  previa: { comunas: readonly string[] | null; dormitorios: readonly number[] | null; precio_max_uf: number | null; semanal_baja_at: string | null; semanal_solo_aviso_at: string | null } | null;
   otraVia: boolean;
 }): boolean {
   if (p.otraVia) return false;
-  if (p.previa?.semanal_baja_at) return false;
+  if (p.previa?.semanal_baja_at || p.previa?.semanal_solo_aviso_at) return false;
   const tenia = !!p.previa && !!p.previa.comunas?.length && !!p.previa.dormitorios?.length && p.previa.precio_max_uf != null;
   return !tenia;
+}
+
+/** «TU CORREO SEMANAL USA DESDE AHORA ESTE PERFIL» (19-dic-2026, decisión de Fabrizio): el aviso reescribe las comunas, el tope y los
+ *  dormitorios del perfil de búsqueda, y con ellos busca el semanal de quien ya lo recibía; la página se lo dice bajo «Te aviso cuando
+ *  entre uno». Solo con el aviso activo y el semanal vivo: ni la baja general ni la marca de solo el aviso. */
+export function semanalConEstePerfil(f: { estado: EstadoAviso; semanalBajaAt: string | null; semanalSoloAvisoAt: string | null }): boolean {
+  return f.estado === "activo" && !f.semanalBajaAt && !f.semanalSoloAvisoAt;
 }
 
 /** El tope en el guardado de Mi perfil (decisión 4), solo con el aviso activo: el tope nuevo y, si siguen siendo de 1 a 8, las comunas
@@ -90,6 +98,7 @@ export const AVISO_COPY = {
   comunas: "Elegir comunas para avisarte",
   activo: "Te aviso cuando entre uno",
   dejar: "Dejar de recibirlos",
+  semanal: "Tu correo semanal usa desde ahora este perfil.",
   lineaComunas: "Para avisarte necesito de 1 a 8 comunas.",
   error: "No pude guardarlo. Inténtalo de nuevo.",
 } as const;

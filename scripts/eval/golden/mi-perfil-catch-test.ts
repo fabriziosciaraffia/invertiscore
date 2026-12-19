@@ -67,7 +67,7 @@ import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { cuota, CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
 import { runMiPerfilEstado } from "./mi-perfil-estado-catch-test";
-import { AVISO_COPY, COMUNAS_AVISO, DORMS_TODOS, actualizacionAvisoAlcance, botonAviso, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance, fueraDelSemanal } from "../../../src/lib/asesoria/avisar-alcance";
+import { AVISO_COPY, COMUNAS_AVISO, DORMS_TODOS, actualizacionAvisoAlcance, botonAviso, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance, fueraDelSemanal, semanalConEstePerfil } from "../../../src/lib/asesoria/avisar-alcance";
 import { DIAS_VENCE_YA, INMEDIATO, desdeDelAviso, estadoYa, motivoDelAviso } from "../../../src/lib/guia/inmediato";
 import { correoInmediato, correoPreguntaYa } from "../../../src/lib/email/correo-inmediato";
 
@@ -810,25 +810,57 @@ function runAvisarAlcance(F: (m: string) => void) {
     || estadoAvisoAlcance({ avisarAlcanceAt: null, inmediatoBajaAt: null, yaPreguntaAt: null }) !== "no"
     || estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(70)), inmediatoBajaAt: null, yaPreguntaAt: iso(hace(8)) }) !== "vencido"
     || estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(2)), inmediatoBajaAt: null, yaPreguntaAt: iso(hace(8)) }) !== "activo") F("17 · el estado del aviso desde perfil_busqueda no es el que corresponde");
-  // 7 · Quien pide el aviso y no tenía perfil de búsqueda NO entra al semanal (19-dic-2026, decisión de Fabrizio): la fila nace con la
-  // baja que ya existe (`semanal_baja_at`). Quien ya tenía perfil de búsqueda, o ya recibía el semanal por otra vía (un informe o el
-  // perfil de «Lo que sigue»), queda como estaba. Y «Dejar de recibirlos» no lo mete al semanal: no toca esa baja.
-  const completa = { comunas: ["Ñuñoa"], dormitorios: [2], precio_max_uf: 3000, semanal_baja_at: null };
+  // 7 · Quien pide el aviso y no tenía perfil de búsqueda NO entra al semanal (19-dic-2026, decisión de Fabrizio): la fila nace con su
+  // MARCA PROPIA (`semanal_solo_aviso_at`, segunda vuelta del mismo día), que apaga solo el semanal; la baja general (`semanal_baja_at`)
+  // no se toca, porque corta también el carrito, el pack, el anuncio y el correo del día. Quien ya tenía perfil de búsqueda, o ya recibía
+  // el semanal por otra vía (un informe o el perfil de «Lo que sigue»), queda como estaba. «Dejar de recibirlos» no lo mete al semanal.
+  const completa = { comunas: ["Ñuñoa"], dormitorios: [2], precio_max_uf: 3000, semanal_baja_at: null, semanal_solo_aviso_at: null };
   if (fueraDelSemanal({ previa: null, otraVia: false }) !== true) F("17.7 · sin perfil de búsqueda, el aviso lo mete al semanal");
   if (fueraDelSemanal({ previa: { ...completa, comunas: null }, otraVia: false }) !== true || fueraDelSemanal({ previa: { ...completa, precio_max_uf: null }, otraVia: false }) !== true || fueraDelSemanal({ previa: { ...completa, dormitorios: [] }, otraVia: false }) !== true)
     F("17.7 · una fila sin comunas, dormitorios o tope (no era un perfil de búsqueda) entra al semanal con el aviso");
   if (fueraDelSemanal({ previa: completa, otraVia: false }) !== false) F("17.7 · quien ya tenía perfil de búsqueda queda fuera de su semanal");
   if (fueraDelSemanal({ previa: null, otraVia: true }) !== false) F("17.7 · quien ya recibía el semanal por un informe queda fuera de él");
   if (fueraDelSemanal({ previa: { ...completa, comunas: null, semanal_baja_at: iso(hace(30)) }, otraVia: false }) !== false) F("17.7 · una baja anterior se reescribe con otra fecha");
+  if (fueraDelSemanal({ previa: { ...completa, comunas: null, semanal_solo_aviso_at: iso(hace(30)) }, otraVia: false }) !== false) F("17.7 · la marca de solo el aviso se reescribe con otra fecha");
   const conBaja = filaAvisoAlcance({ topeUF: 3000, comunas: ["Ñuñoa"], ahora, fueraDelSemanal: true }) as Record<string, unknown>;
-  if (conBaja.semanal_baja_at !== ahora.toISOString()) F("17.7 · la fila del aviso no lleva la baja del semanal cuando corresponde");
-  if ("semanal_baja_at" in (fila as Record<string, unknown>)) F("17.7 · la fila del aviso escribe la baja del semanal sin que corresponda");
-  if (!/fueraDelSemanal\(\{\s*previa[^]{0,400}filaAvisoAlcance\(\{[^}]*fueraDelSemanal/.test(ruta)) F("17.7 · la ruta no decide la baja del semanal con la fila previa antes de escribir el aviso");
+  if (conBaja.semanal_solo_aviso_at !== ahora.toISOString()) F("17.7 · la fila del aviso no lleva la marca de solo el aviso cuando corresponde");
+  if ("semanal_baja_at" in conBaja) F("17.7 · la fila del aviso usa la baja general (corta también el carrito, el pack y el anuncio)");
+  if ("semanal_solo_aviso_at" in (fila as Record<string, unknown>) || "semanal_baja_at" in (fila as Record<string, unknown>)) F("17.7 · la fila del aviso apaga el semanal sin que corresponda");
+  if (!/fueraDelSemanal\(\{\s*previa[^]{0,600}filaAvisoAlcance\(\{[^}]*fueraDelSemanal/.test(ruta)) F("17.7 · la ruta no decide la baja del semanal con la fila previa antes de escribir el aviso");
   if (!/count: nInformes[^]{0,120}count: nLoQueSigue[^]{0,400}from\("perfil_busqueda"\)[^]{0,300}from\("analisis"\)[^]{0,300}from\("perfiles_inversion"\)/.test(ruta)
     || !/otraVia: \(nInformes \?\? 0\) \+ \(nLoQueSigue \?\? 0\) > 0/.test(ruta)) F("17.7 · la ruta no mira si ya recibía el semanal por un informe o por el perfil de «Lo que sigue»");
   const dejar = ruta.match(/if \(!pedido\.avisar\) \{[^]*?return NextResponse/)?.[0] ?? "";
   if (!dejar) F("17.7 · NO CORRIÓ: no encontré la rama de «Dejar de recibirlos»");
-  else if (/semanal_baja_at/.test(dejar)) F("17.7 · «Dejar de recibirlos» toca la baja del semanal");
+  else if (/semanal_baja_at|semanal_solo_aviso_at/.test(dejar)) F("17.7 · «Dejar de recibirlos» toca la baja o la marca del semanal");
+  if (!/from\("perfil_busqueda"\)\.select\("comunas, dormitorios, precio_max_uf, semanal_baja_at, semanal_solo_aviso_at"\)/.test(ruta)
+    || !/semanal_solo_aviso_at: previa\.semanal_solo_aviso_at as string \| null/.test(ruta)) F("17.7 · la ruta no lee la marca de solo el aviso de la fila previa");
+  {
+    // 7b · La marca apaga SOLO el semanal: la entrada al semanal por el perfil de búsqueda la filtra; los otros correos que leen la baja
+    // general (el del día, el carrito, el pack, el anuncio de Invierte) no la miran.
+    const sem = sinComentarios(leer("src/lib/guia/semanal-servidor.ts"));
+    const fPS = sem.slice(sem.indexOf("export async function personasSemanal("), sem.indexOf("export async function cuentasDePruebaAlFinal("));
+    if (!fPS) F("17.7 · NO CORRIÓ: no encontré personasSemanal");
+    else if (!/\.not\("precio_max_uf", "is", null\)\.is\("semanal_baja_at", null\)\.is\("semanal_solo_aviso_at", null\)/.test(fPS)) F("17.7 · el semanal no deja fuera a quien entró solo por el aviso");
+    for (const f of ["src/lib/correo-baja.ts", "src/lib/guia/del-dia-servidor.ts", "src/lib/invierte/anuncio.ts", "src/lib/guia/inmediato-servidor.ts"])
+      if (/semanal_solo_aviso|semanalSoloAviso/.test(sinComentarios(leer(f)))) F(`17.7 · ${f} lee la marca de solo el aviso (la marca apaga solo el semanal)`);
+    // /cuenta: el interruptor del semanal dice la verdad (apagado con la marca) y prenderlo la borra.
+    const cta = sinComentarios(leer("src/app/cuenta/page.tsx")), cor = sinComentarios(leer("src/app/api/cuenta/correos/route.ts"));
+    if (!/semanal: !pp\.semanalBajaAt && !pp\.semanalSoloAvisoAt/.test(cta)) F("17.7 · /cuenta muestra el semanal prendido a quien entró solo por el aviso");
+    if (!/correo === "semanal" && body\.recibe \? \{ semanal_solo_aviso_at: null \} : \{\}/.test(cor)) F("17.7 · prender el semanal en /cuenta no borra la marca de solo el aviso");
+    const pbs = sinComentarios(leer("src/lib/perfil-busqueda-servidor.ts"));
+    if (!/semanalSoloAvisoAt: \(m\?\.semanal_solo_aviso_at as string \| null\) \?\? null/.test(pbs)) F("17.7 · el perfil de búsqueda no lee la marca de solo el aviso");
+  }
+  // 8 · Quien ya recibía el semanal: bajo «Te aviso cuando entre uno», «Tu correo semanal usa desde ahora este perfil.» (19-dic-2026,
+  // decisión de Fabrizio). Solo con el aviso activo y el semanal vivo (ni la baja ni la marca de solo el aviso).
+  if (AVISO_COPY.semanal !== "Tu correo semanal usa desde ahora este perfil.") F("17.8 · la línea del semanal no es la aprobada");
+  if (semanalConEstePerfil({ estado: "activo", semanalBajaAt: null, semanalSoloAvisoAt: null }) !== true) F("17.8 · a quien recibía el semanal no le dice que usa este perfil");
+  if (semanalConEstePerfil({ estado: "activo", semanalBajaAt: null, semanalSoloAvisoAt: iso(hace(1)) }) !== false) F("17.8 · a quien entró solo por el aviso le dice lo del semanal");
+  if (semanalConEstePerfil({ estado: "activo", semanalBajaAt: iso(hace(9)), semanalSoloAvisoAt: null }) !== false) F("17.8 · a quien se dio de baja del semanal le dice lo del semanal");
+  if (semanalConEstePerfil({ estado: "no", semanalBajaAt: null, semanalSoloAvisoAt: null }) !== false || semanalConEstePerfil({ estado: "vencido", semanalBajaAt: null, semanalSoloAvisoAt: null }) !== false) F("17.8 · sin el aviso activo dice lo del semanal");
+  {
+    const srvMP = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
+    if (!/avisoSemanal: semanalConEstePerfil\(\{ estado, semanalBajaAt: \(r\?\.semanal_baja_at as string \| null\) \?\? null, semanalSoloAvisoAt: \(r\?\.semanal_solo_aviso_at as string \| null\) \?\? null \}\)/.test(srvMP)) F("17.8 · el servidor de Mi perfil no calcula la línea del semanal desde la fila");
+  }
   // 3 y 6 · La marca vale como un «Ya» para los avisos, sin el horizonte, y vence a los 60 días con la misma pregunta.
   const base = { horizonte: null, yaDesde: null, ultimaCompra: null, preguntaAt: null, bajaAt: null, ahora };
   if (estadoYa({ ...base, alcanceDesde: hace(10) }) !== "vigente") F("17.3 · la marca no le corre los avisos sin el «Ya»");
@@ -871,6 +903,9 @@ function runAvisarAlcance(F: (m: string) => void) {
   // Lo que se dibuja: los tres estados del botón y la hoja con su línea.
   const cerca = pag({ pie_uf: 420 });
   if (cerca.estado.k !== "no_alcanza") F("17 · el caso «cerca» dejó de ser sin alcance");
+  const hAs = dibujar({ ...cerca, aviso: "activo", avisoSemanal: true });
+  if (!new RegExp(`data-mi-perfil="aviso-activo">${AVISO_COPY.activo}</p><p class="mp-aviso-semanal" data-mi-perfil="aviso-semanal">${AVISO_COPY.semanal}</p><button type="button" class="mp-aviso-dejar"`).test(hAs)) F("17.8 · activo y con semanal, la línea no va bajo «Te aviso cuando entre uno»");
+  if (/aviso-semanal/.test(dibujar({ ...cerca, aviso: "activo" })) || /aviso-semanal/.test(dibujar({ ...cerca, avisoSemanal: true }))) F("17.8 · la línea del semanal sale sin el aviso activo o sin el semanal");
   const hAv = dibujar(cerca), hAc = dibujar({ ...cerca, aviso: "activo" }), hCo = dibujar(pag({ pie_uf: 420, donde: "metro", comunas: [] }));
   if (!new RegExp(`<button type="button" class="mp-principal" data-mi-perfil="avisar">${AVISO_COPY.avisar}</button>`).test(hAv)) F("17 · sin alcance no se dibuja «Avísame cuando me alcance»");
   if (!new RegExp(`<p class="mp-principal" data-quieto="1" role="status" data-mi-perfil="aviso-activo">${AVISO_COPY.activo}</p><button type="button" class="mp-aviso-dejar" data-mi-perfil="aviso-dejar">${AVISO_COPY.dejar}</button>`).test(hAc) || /data-mi-perfil="avisar"/.test(hAc)) F("17 · activo, el botón no queda «Te aviso cuando entre uno», sin acción, con «Dejar de recibirlos»");
@@ -883,7 +918,7 @@ function runAvisarAlcance(F: (m: string) => void) {
   if (!/const demasiadas = !!paraAvisar && sel\.length > COMUNAS_AVISO\.max;/.test(vistaE) || !/disabled=\{!sel\.length \|\| demasiadas \|\| enviando\}/.test(vistaE)) F("17.2 · desde el aviso la hoja guarda más de 8 comunas");
   if (!/onClick=\{\(\) => void enviar\(\{ avisar: true \}\)\}/.test(vistaE) || !/onClick=\{\(\) => void enviar\(\{ avisar: false \}\)\}/.test(vistaE) || !/alElegirComunas=\{\(\) => setHoja\("donde-avisar"\)\}/.test(vistaE)) F("17 · los botones del aviso no hacen lo que dicen");
   const srvMP = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
-  if (!/rindeMaxTres \}\), aviso \};/.test(srvMP)) F("17 · la página no recibe el estado del aviso");
+  if (!/rindeMaxTres \}\), \.\.\.aviso \};/.test(srvMP)) F("17 · la página no recibe el estado del aviso");
 }
 
 export async function runMiPerfilTier(): Promise<{ hard: number }> {

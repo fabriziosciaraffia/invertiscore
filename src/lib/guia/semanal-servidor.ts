@@ -783,10 +783,11 @@ export async function personasSemanal(admin: SupabaseClient): Promise<Array<{ us
   await juntar("perfiles_inversion");
   await juntar("analisis");
   // Y quien solo tiene su perfil a mano (16-oct-2026, la puerta B: la cuenta nace en /deptos sin informes), con qué
-  // buscar: comunas, dormitorios y tope.
+  // buscar: comunas, dormitorios y tope. Salvo quien entró solo por «Avísame» en Mi perfil (`semanal_solo_aviso_at`, 19-dic-2026):
+  // recibe el aviso que pidió, no el semanal.
   for (let desde = 0; ; desde += 1000) {
     const { data, error } = await admin.from("perfil_busqueda").select("user_id")
-      .not("comunas", "is", null).not("dormitorios", "is", null).not("precio_max_uf", "is", null).is("semanal_baja_at", null)
+      .not("comunas", "is", null).not("dormitorios", "is", null).not("precio_max_uf", "is", null).is("semanal_baja_at", null).is("semanal_solo_aviso_at", null)
       .order("user_id").range(desde, desde + 999);
     if (error) throw new Error(`personas (perfil_busqueda): ${error.message}`);
     for (const r of data ?? []) ids.add(r.user_id as string);

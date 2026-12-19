@@ -34,8 +34,8 @@ export async function GET(request: Request) {
 //   · «Avísame cuando me alcance» (paso 6, parte E, 19-dic-2026): { avisar: true } escribe en perfil_busqueda el tope de la página, sus
 //     comunas (de 1 a 8; si no, 409 «comunas»), todos los dormitorios y la marca `avisar_alcance_at` (nunca el horizonte); sin tope, 409
 //     «sin-tope». { avisar: false } («Dejar de recibirlos») borra la marca. Y con el aviso activo, cada guardado actualiza su tope y sus
-//     comunas (avisar-alcance.ts › actualizacionAvisoAlcance). Quien no tenía perfil de búsqueda ni recibía el semanal queda con la baja
-//     del semanal (19-dic-2026: recibe solo el aviso; avisar-alcance.ts › fueraDelSemanal).
+//     comunas (avisar-alcance.ts › actualizacionAvisoAlcance). Quien no tenía perfil de búsqueda ni recibía el semanal queda con la marca
+//     de solo el aviso (19-dic-2026: recibe el aviso y los demás correos, no el semanal; avisar-alcance.ts › fueraDelSemanal).
 // Con cuenta, la asesoría habilitada y una fila de perfil; si no, 404. Nunca crea una fila.
 export async function POST(request: Request) {
   const supabase = createClient();
@@ -64,13 +64,13 @@ export async function POST(request: Request) {
       if (tope == null) return NextResponse.json({ error: "sin-tope" }, { status: 409 });
       // Quien no tenía perfil de búsqueda (ni recibía el semanal por otra vía) recibe solo el aviso (avisar-alcance.ts › fueraDelSemanal).
       const [{ data: previa, error: ePrevia }, { count: nInformes, error: eInformes }, { count: nLoQueSigue, error: eLoQueSigue }] = await Promise.all([
-        admin.from("perfil_busqueda").select("comunas, dormitorios, precio_max_uf, semanal_baja_at").eq("user_id", user.id).maybeSingle(),
+        admin.from("perfil_busqueda").select("comunas, dormitorios, precio_max_uf, semanal_baja_at, semanal_solo_aviso_at").eq("user_id", user.id).maybeSingle(),
         admin.from("analisis").select("id", { count: "exact", head: true }).eq("user_id", user.id).in("tipo_analisis", ["long-term", "short-term"]),
         admin.from("perfiles_inversion").select("user_id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
       if (ePrevia || eInformes || eLoQueSigue) throw new Error(`avisar (semanal): ${(ePrevia ?? eInformes ?? eLoQueSigue)!.message}`);
       const fuera = fueraDelSemanal({
-        previa: previa ? { comunas: previa.comunas as string[] | null, dormitorios: previa.dormitorios as number[] | null, precio_max_uf: previa.precio_max_uf as number | null, semanal_baja_at: previa.semanal_baja_at as string | null } : null,
+        previa: previa ? { comunas: previa.comunas as string[] | null, dormitorios: previa.dormitorios as number[] | null, precio_max_uf: previa.precio_max_uf as number | null, semanal_baja_at: previa.semanal_baja_at as string | null, semanal_solo_aviso_at: previa.semanal_solo_aviso_at as string | null } : null,
         otraVia: (nInformes ?? 0) + (nLoQueSigue ?? 0) > 0,
       });
       const { error } = await admin.from("perfil_busqueda").upsert({ user_id: user.id, ...filaAvisoAlcance({ topeUF: tope, comunas, ahora, fueraDelSemanal: fuera }) }, { onConflict: "user_id" });

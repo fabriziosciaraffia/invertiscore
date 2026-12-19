@@ -114,6 +114,7 @@
 .mp-aviso { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .mp-aviso .mp-error { align-self: stretch; text-align: center; }
 p.mp-principal[data-quieto] { margin: 0; cursor: default; }
+.mp-aviso-semanal { margin: 2px 0 0; max-width: 320px; text-align: center; color: var(--franco-text-muted, #6B6B72); font-size: 13px; line-height: 1.4; }
 .mp-aviso-dejar { min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--franco-text-muted, #6B6B72); font-family: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .mp-aviso-dejar:disabled { opacity: 0.45; cursor: default; }
 .mp-hoja-c[data-alerta] { color: #C8323C; }

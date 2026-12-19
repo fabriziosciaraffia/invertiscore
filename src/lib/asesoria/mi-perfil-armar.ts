@@ -72,6 +72,8 @@ export interface MiPerfil {
   tipoPerfil: TipoPerfil | null;
   /** «Avísame cuando me alcance» (parte E, 19-dic-2026): lo completa el servidor desde perfil_busqueda; sin él, «no». */
   aviso?: EstadoAviso;
+  /** Bajo «Te aviso cuando entre uno»: «Tu correo semanal usa desde ahora este perfil.» (19-dic-2026), solo a quien recibe el semanal. */
+  avisoSemanal?: boolean;
 }
 
 /** Por qué no hay cifra de tope: sin pie, por las deudas o por lo que recibe. */

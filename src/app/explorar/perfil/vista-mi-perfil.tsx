@@ -499,7 +499,7 @@ export type HojaId = "aporte" | "experiencia" | "donde" | "donde-avisar" | "rent
 
 /** «AVÍSAME CUANDO ME ALCANCE» (parte E, 19-dic-2026): el botón negro del estado sin alcance. Con comunas lo pide; sin ellas abre la hoja
  *  de «Dónde buscas»; activo, queda «Te aviso cuando entre uno», sin acción, con «Dejar de recibirlos». */
-function BotonAvisar({ boton, alElegirComunas }: { boton: NonNullable<ReturnType<typeof botonAviso>>; alElegirComunas: () => void }) {
+function BotonAvisar({ boton, semanal, alElegirComunas }: { boton: NonNullable<ReturnType<typeof botonAviso>>; semanal: boolean; alElegirComunas: () => void }) {
   const { enviando, error, enviar } = useGuardar(() => {});
   if (boton.k === "comunas") return <button type="button" className="mp-principal" onClick={alElegirComunas} data-mi-perfil="avisar-comunas">{AVISO_COPY.comunas}</button>;
   if (boton.k === "avisar") return (
@@ -511,6 +511,7 @@ function BotonAvisar({ boton, alElegirComunas }: { boton: NonNullable<ReturnType
   return (
     <div className="mp-aviso">
       <p className="mp-principal" data-quieto="1" role="status" data-mi-perfil="aviso-activo">{AVISO_COPY.activo}</p>
+      {semanal && <p className="mp-aviso-semanal" data-mi-perfil="aviso-semanal">{AVISO_COPY.semanal}</p>}
       <button type="button" className="mp-aviso-dejar" disabled={enviando} onClick={() => void enviar({ avisar: false })} data-mi-perfil="aviso-dejar">{AVISO_COPY.dejar}</button>
       {error && <p className="mp-error" role="alert">{AVISO_COPY.error}</p>}
     </div>
@@ -612,7 +613,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
         {e.k === "con_tope" && m.urlAlcanzan && <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>}
         {e.k === "medias" && <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="completar">{P.medias.boton}</a>}
 
-        {e.k === "no_alcanza" && avisar && <BotonAvisar boton={avisar} alElegirComunas={() => setHoja("donde-avisar")} />}
+        {e.k === "no_alcanza" && avisar && <BotonAvisar boton={avisar} semanal={!!m.avisoSemanal} alElegirComunas={() => setHoja("donde-avisar")} />}
 
         {e.k === "no_alcanza" && e.caminos.length > 0 && (
           <>

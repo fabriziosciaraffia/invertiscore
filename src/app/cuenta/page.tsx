@@ -72,7 +72,7 @@ export default async function CuentaPage() {
     : null;
 
   const conGoogle = (user.identities ?? []).some((i) => i.provider === "google");
-  const correos = { semanal: !pp.semanalBajaAt, inmediato: !pp.inmediatoBajaAt };
+  const correos = { semanal: !pp.semanalBajaAt && !pp.semanalSoloAvisoAt, inmediato: !pp.inmediatoBajaAt };
   const pb = pp.perfil;
   const C = CUENTA_COPY;
 
