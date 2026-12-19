@@ -5,7 +5,7 @@ import { captureApiError } from "@/lib/observabilidad";
 import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
 import { tienePerfilInversion, topeDeHoy } from "@/lib/asesoria/mi-perfil-servidor";
-import { actualizacionAvisoAlcance, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance } from "@/lib/asesoria/avisar-alcance";
+import { actualizacionAvisoAlcance, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance, fueraDelSemanal } from "@/lib/asesoria/avisar-alcance";
 import { pedidoMiPerfil, pendientesSinAporte } from "@/lib/asesoria/mi-perfil-cuentas";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 
@@ -34,7 +34,8 @@ export async function GET(request: Request) {
 //   · «Avísame cuando me alcance» (paso 6, parte E, 19-dic-2026): { avisar: true } escribe en perfil_busqueda el tope de la página, sus
 //     comunas (de 1 a 8; si no, 409 «comunas»), todos los dormitorios y la marca `avisar_alcance_at` (nunca el horizonte); sin tope, 409
 //     «sin-tope». { avisar: false } («Dejar de recibirlos») borra la marca. Y con el aviso activo, cada guardado actualiza su tope y sus
-//     comunas (avisar-alcance.ts › actualizacionAvisoAlcance).
+//     comunas (avisar-alcance.ts › actualizacionAvisoAlcance). Quien no tenía perfil de búsqueda ni recibía el semanal queda con la baja
+//     del semanal (19-dic-2026: recibe solo el aviso; avisar-alcance.ts › fueraDelSemanal).
 // Con cuenta, la asesoría habilitada y una fila de perfil; si no, 404. Nunca crea una fila.
 export async function POST(request: Request) {
   const supabase = createClient();
@@ -61,7 +62,18 @@ export async function POST(request: Request) {
       if (!comunas) return NextResponse.json({ error: "comunas" }, { status: 409 });
       const tope = await topeDeHoy(admin, user.id);
       if (tope == null) return NextResponse.json({ error: "sin-tope" }, { status: 409 });
-      const { error } = await admin.from("perfil_busqueda").upsert({ user_id: user.id, ...filaAvisoAlcance({ topeUF: tope, comunas, ahora }) }, { onConflict: "user_id" });
+      // Quien no tenía perfil de búsqueda (ni recibía el semanal por otra vía) recibe solo el aviso (avisar-alcance.ts › fueraDelSemanal).
+      const [{ data: previa, error: ePrevia }, { count: nInformes, error: eInformes }, { count: nLoQueSigue, error: eLoQueSigue }] = await Promise.all([
+        admin.from("perfil_busqueda").select("comunas, dormitorios, precio_max_uf, semanal_baja_at").eq("user_id", user.id).maybeSingle(),
+        admin.from("analisis").select("id", { count: "exact", head: true }).eq("user_id", user.id).in("tipo_analisis", ["long-term", "short-term"]),
+        admin.from("perfiles_inversion").select("user_id", { count: "exact", head: true }).eq("user_id", user.id),
+      ]);
+      if (ePrevia || eInformes || eLoQueSigue) throw new Error(`avisar (semanal): ${(ePrevia ?? eInformes ?? eLoQueSigue)!.message}`);
+      const fuera = fueraDelSemanal({
+        previa: previa ? { comunas: previa.comunas as string[] | null, dormitorios: previa.dormitorios as number[] | null, precio_max_uf: previa.precio_max_uf as number | null, semanal_baja_at: previa.semanal_baja_at as string | null } : null,
+        otraVia: (nInformes ?? 0) + (nLoQueSigue ?? 0) > 0,
+      });
+      const { error } = await admin.from("perfil_busqueda").upsert({ user_id: user.id, ...filaAvisoAlcance({ topeUF: tope, comunas, ahora, fueraDelSemanal: fuera }) }, { onConflict: "user_id" });
       if (error) throw new Error(`perfil_busqueda (avisar): ${error.message}`);
       // El panel lo sigue viendo (antes era lo único que hacía el botón de Invierte).
       await admin.from("inv_perfiles").update({ avisar_cuando_alcance: true }).eq("user_id", user.id);

@@ -37,14 +37,33 @@ export function estadoAvisoAlcance(f: { avisarAlcanceAt: string | null; inmediat
 /** Lo que se escribe en perfil_busqueda al tocar «Avísame cuando me alcance»: el tope de la página, sus comunas y todos los dormitorios;
  *  la marca propia (nunca el horizonte) y, si se había dado de baja de los avisos, vuelve. NO toca `actualizado_at`: es el «desde» del
  *  «Ya» dicho a mano (perfil-busqueda-servidor.ts › horizonteDesde), y tocarlo le renovaría los 60 días a quien dijo «Ya». */
-export function filaAvisoAlcance(p: { topeUF: number; comunas: string[]; ahora: Date }) {
+export function filaAvisoAlcance(p: { topeUF: number; comunas: string[]; ahora: Date; fueraDelSemanal?: boolean }) {
   return {
     precio_max_uf: Math.round(p.topeUF),
     comunas: p.comunas,
     dormitorios: [...DORMS_TODOS],
     avisar_alcance_at: p.ahora.toISOString(),
     inmediato_baja_at: null,
+    ...(p.fueraDelSemanal ? { semanal_baja_at: p.ahora.toISOString() } : {}),
   };
+}
+
+/** EL AVISO NO METE AL SEMANAL (19-dic-2026, decisión de Fabrizio): quien pide «Avísame» y no tenía perfil de búsqueda recibe solo el
+ *  aviso que pidió. Al escribir la fila se le pone la baja que ya existe (`semanal_baja_at`), porque la fila completa (comunas,
+ *  dormitorios y tope) es lo que mete a una persona al semanal (semanal-servidor.ts › personasSemanal). Queda como estaba:
+ *  · quien ya tenía perfil de búsqueda (la fila con comunas, dormitorios y tope), con su semanal;
+ *  · quien ya recibía el semanal por otra vía (un informe de renta larga o corta, o el perfil de «Lo que sigue»): ponerle la baja le
+ *    cortaría un semanal que ya recibía, y con él los otros correos que la leen (el del día, el carrito, el pack, el anuncio);
+ *  · quien ya tenía la baja, con la suya.
+ *  «Dejar de recibirlos» no la toca: no lo mete al semanal. */
+export function fueraDelSemanal(p: {
+  previa: { comunas: readonly string[] | null; dormitorios: readonly number[] | null; precio_max_uf: number | null; semanal_baja_at: string | null } | null;
+  otraVia: boolean;
+}): boolean {
+  if (p.otraVia) return false;
+  if (p.previa?.semanal_baja_at) return false;
+  const tenia = !!p.previa && !!p.previa.comunas?.length && !!p.previa.dormitorios?.length && p.previa.precio_max_uf != null;
+  return !tenia;
 }
 
 /** El tope en el guardado de Mi perfil (decisión 4), solo con el aviso activo: el tope nuevo y, si siguen siendo de 1 a 8, las comunas

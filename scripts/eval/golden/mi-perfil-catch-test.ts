@@ -67,7 +67,7 @@ import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { cuota, CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
 import { runMiPerfilEstado } from "./mi-perfil-estado-catch-test";
-import { AVISO_COPY, COMUNAS_AVISO, DORMS_TODOS, actualizacionAvisoAlcance, botonAviso, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance } from "../../../src/lib/asesoria/avisar-alcance";
+import { AVISO_COPY, COMUNAS_AVISO, DORMS_TODOS, actualizacionAvisoAlcance, botonAviso, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance, fueraDelSemanal } from "../../../src/lib/asesoria/avisar-alcance";
 import { DIAS_VENCE_YA, INMEDIATO, desdeDelAviso, estadoYa, motivoDelAviso } from "../../../src/lib/guia/inmediato";
 import { correoInmediato, correoPreguntaYa } from "../../../src/lib/email/correo-inmediato";
 
@@ -810,6 +810,25 @@ function runAvisarAlcance(F: (m: string) => void) {
     || estadoAvisoAlcance({ avisarAlcanceAt: null, inmediatoBajaAt: null, yaPreguntaAt: null }) !== "no"
     || estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(70)), inmediatoBajaAt: null, yaPreguntaAt: iso(hace(8)) }) !== "vencido"
     || estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(2)), inmediatoBajaAt: null, yaPreguntaAt: iso(hace(8)) }) !== "activo") F("17 · el estado del aviso desde perfil_busqueda no es el que corresponde");
+  // 7 · Quien pide el aviso y no tenía perfil de búsqueda NO entra al semanal (19-dic-2026, decisión de Fabrizio): la fila nace con la
+  // baja que ya existe (`semanal_baja_at`). Quien ya tenía perfil de búsqueda, o ya recibía el semanal por otra vía (un informe o el
+  // perfil de «Lo que sigue»), queda como estaba. Y «Dejar de recibirlos» no lo mete al semanal: no toca esa baja.
+  const completa = { comunas: ["Ñuñoa"], dormitorios: [2], precio_max_uf: 3000, semanal_baja_at: null };
+  if (fueraDelSemanal({ previa: null, otraVia: false }) !== true) F("17.7 · sin perfil de búsqueda, el aviso lo mete al semanal");
+  if (fueraDelSemanal({ previa: { ...completa, comunas: null }, otraVia: false }) !== true || fueraDelSemanal({ previa: { ...completa, precio_max_uf: null }, otraVia: false }) !== true || fueraDelSemanal({ previa: { ...completa, dormitorios: [] }, otraVia: false }) !== true)
+    F("17.7 · una fila sin comunas, dormitorios o tope (no era un perfil de búsqueda) entra al semanal con el aviso");
+  if (fueraDelSemanal({ previa: completa, otraVia: false }) !== false) F("17.7 · quien ya tenía perfil de búsqueda queda fuera de su semanal");
+  if (fueraDelSemanal({ previa: null, otraVia: true }) !== false) F("17.7 · quien ya recibía el semanal por un informe queda fuera de él");
+  if (fueraDelSemanal({ previa: { ...completa, comunas: null, semanal_baja_at: iso(hace(30)) }, otraVia: false }) !== false) F("17.7 · una baja anterior se reescribe con otra fecha");
+  const conBaja = filaAvisoAlcance({ topeUF: 3000, comunas: ["Ñuñoa"], ahora, fueraDelSemanal: true }) as Record<string, unknown>;
+  if (conBaja.semanal_baja_at !== ahora.toISOString()) F("17.7 · la fila del aviso no lleva la baja del semanal cuando corresponde");
+  if ("semanal_baja_at" in (fila as Record<string, unknown>)) F("17.7 · la fila del aviso escribe la baja del semanal sin que corresponda");
+  if (!/fueraDelSemanal\(\{\s*previa[^]{0,400}filaAvisoAlcance\(\{[^}]*fueraDelSemanal/.test(ruta)) F("17.7 · la ruta no decide la baja del semanal con la fila previa antes de escribir el aviso");
+  if (!/count: nInformes[^]{0,120}count: nLoQueSigue[^]{0,400}from\("perfil_busqueda"\)[^]{0,300}from\("analisis"\)[^]{0,300}from\("perfiles_inversion"\)/.test(ruta)
+    || !/otraVia: \(nInformes \?\? 0\) \+ \(nLoQueSigue \?\? 0\) > 0/.test(ruta)) F("17.7 · la ruta no mira si ya recibía el semanal por un informe o por el perfil de «Lo que sigue»");
+  const dejar = ruta.match(/if \(!pedido\.avisar\) \{[^]*?return NextResponse/)?.[0] ?? "";
+  if (!dejar) F("17.7 · NO CORRIÓ: no encontré la rama de «Dejar de recibirlos»");
+  else if (/semanal_baja_at/.test(dejar)) F("17.7 · «Dejar de recibirlos» toca la baja del semanal");
   // 3 y 6 · La marca vale como un «Ya» para los avisos, sin el horizonte, y vence a los 60 días con la misma pregunta.
   const base = { horizonte: null, yaDesde: null, ultimaCompra: null, preguntaAt: null, bajaAt: null, ahora };
   if (estadoYa({ ...base, alcanceDesde: hace(10) }) !== "vigente") F("17.3 · la marca no le corre los avisos sin el «Ya»");
@@ -839,7 +858,7 @@ function runAvisarAlcance(F: (m: string) => void) {
   // La ruta: { avisar } validado; sin comunas o sin tope, 409; true escribe la fila; false borra la marca.
   if (JSON.stringify(pedidoMiPerfil({ avisar: true })) !== '{"avisar":true}' || JSON.stringify(pedidoMiPerfil({ avisar: false })) !== '{"avisar":false}' || pedidoMiPerfil({ avisar: "si" }) !== null) F("17 · el pedido del aviso no se valida");
   if (!/if \(!comunas\) return NextResponse\.json\(\{ error: "comunas" \}, \{ status: 409 \}\);/.test(ruta) || !/if \(tope == null\) return NextResponse\.json\(\{ error: "sin-tope" \}, \{ status: 409 \}\);/.test(ruta)) F("17 · la ruta pide el aviso sin comunas o sin tope");
-  if (!/\.upsert\(\{ user_id: user\.id, \.\.\.filaAvisoAlcance\(\{ topeUF: tope, comunas, ahora \}\) \}, \{ onConflict: "user_id" \}\)/.test(ruta) || !/\.update\(\{ avisar_alcance_at: null \}\)\.eq\("user_id", user\.id\)/.test(ruta)) F("17 · «Avísame» o «Dejar de recibirlos» no escriben lo que corresponde");
+  if (!/\.upsert\(\{ user_id: user\.id, \.\.\.filaAvisoAlcance\(\{ topeUF: tope, comunas, ahora, fueraDelSemanal: fuera \}\) \}, \{ onConflict: "user_id" \}\)/.test(ruta) || !/\.update\(\{ avisar_alcance_at: null \}\)\.eq\("user_id", user\.id\)/.test(ruta)) F("17 · «Avísame» o «Dejar de recibirlos» no escriben lo que corresponde");
   // 5 · El cron mira además a quien pidió el aviso, con las cuentas de prueba al final; y el aviso lee la marca.
   const cron = sinComentarios(leer("src/app/api/cron/aviso-inmediato/route.ts")), srv = sinComentarios(leer("src/lib/guia/inmediato-servidor.ts"));
   if (!/const personas = await personasInmediato\(admin, await personasSemanal\(admin\)\);/.test(cron)) F("17.5 · el cron no mira a quien pidió el aviso");
