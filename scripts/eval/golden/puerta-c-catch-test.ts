@@ -302,7 +302,10 @@ export async function runPuertaCTier(): Promise<{ hard: number }> {
       const dos = estadoSaldo(datosSaldoDe([{ remaining: 1, expires_at: "2026-11-15T00:00:00Z", source: "regalo_alta" }, { remaining: 1, expires_at: vence, source: FUENTE_PREMIO_REFERIDO }], null));
       const uno = estadoSaldo(datosSaldoDe([{ remaining: 1, expires_at: vence, source: FUENTE_PREMIO_REFERIDO }], null));
       if (dos.tipo !== "con" || dos.n !== 2 || !dos.proximoRegalo || uno.tipo !== "regalo" || uno.vence !== vence) F(`3 · el saldo con el premio no cuenta bien los regalos (${JSON.stringify(dos)}, ${JSON.stringify(uno)})`);
-      const correo = correoPremioReferido({ nombre: "Camila", vence, pagados: 1, codigo: "K7M2QX" });
+      // ⚠ ACTA 19-dic-2026: el correo fecha el vencimiento contra la hora REAL (textoVence sin `ahora`), y `vence` sale del `ahora`
+      // fijo de este bloque: el 19-dic-2026 caía hoy y el correo decía «Vence hoy a las 09:00», no «Vence el». Se le da una fecha
+      // que nunca cae hoy: 60 días desde la hora real.
+      const correo = correoPremioReferido({ nombre: "Camila", vence: new Date(Date.now() + 60 * 864e5).toISOString(), pagados: 1, codigo: "K7M2QX" });
       // ⚠ ACTA (05-nov-2026, goal de Fabrizio, auditoría de promesas parte 3: «cuando tu invitado hace su primer análisis, tú
       // recibes uno») · el premio ya no sale de que el invitado «entró» (contestó el «cuándo»), sino de su primer análisis, y
       // el correo lo dice así.
