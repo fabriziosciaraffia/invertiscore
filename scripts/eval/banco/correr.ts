@@ -28,7 +28,7 @@ import { CASOS_MAPA_GUION, type CasoMapa } from "./situaciones/mapa-guion";
 import { CASOS_COMPARACION, COL_A, COL_B, COL_C, type CasoCmp, type Variante } from "./situaciones/comparacion";
 import { familia, VEREDICTO_GUARDADO } from "./caso";
 import { cruzar, revisar, type DatoDepto, type Escenario } from "./coherencia";
-import { capRate } from "../../../src/lib/asesoria/tres";
+import { arriendoConfiable, capRate, p90ArriendoM2 } from "../../../src/lib/asesoria/tres";
 import { controlesDuda, variableDuda } from "../../../src/lib/franco-conversa/base/prompt-duda";
 import { CRITERIO_MD } from "../../../src/lib/franco-conversa/criterio-md";
 import { CASOS_DUDA, type CasoDuda } from "./situaciones/duda";
@@ -510,7 +510,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
       if (pie && pie.k === "pie" && topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF }, m) !== pie.topeUF) falta("el camino del pie no pasa por la misma regla del tope");
       if (pie && pie.k === "pie" && (topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF - 10 }, m) ?? 0) >= e.desde.precioUF) sobra("el camino del pie pide más pie del que hace falta");
     }
-  } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11", "MP-12", "MP-13", "MP-14"].includes(id)) {
+  } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11", "MP-12", "MP-13", "MP-14", "MP-15"].includes(id)) {
     afinarBanco(id, ctx, m, lineas, falta, sobra);
   } else if (id === "MP-06") {
     // Paso 6 (decisión 2 de la FASE 0, 18-dic-2026): sin máximo de producto, un tope técnico de $5.000.000 contra errores de tipeo.
@@ -717,6 +717,40 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     lineas.push(`sin ninguno que calce: ${s0.burbujas.join(" ")}`);
     if (s0.r.acciones.some((a) => a.tipo === "tres") || s0.estado.preguntaAbierta?.tipo === "propuesta") sobra("con aporte 0 y solo deptos que piden poner, el chat ofrece o muestra 3");
     if (!s0.burbujas.some((t) => t.includes("ninguno se paga solo"))) falta(`sin ninguno que calce, Franco no lo dice (${s0.burbujas.join(" ").slice(0, 160)})`);
+  }
+  if (id === "MP-15") {
+    // LOS 3 SE ELIGEN SOBRE TODO EL UNIVERSO, NO SOBRE LO QUE MUESTRA EL MAPA (19-dic-2026, pedido de Fabrizio): el p90 del arriendo por m²
+    // de una comuna y tipología cambia si se mide solo sobre lo que le alcanza. Un universo donde las dos formas dan distinto: el grupo del
+    // primero de Mi perfil con deptos caros (fuera del tope) de arriendo por m² alto, diez baratos de arriendo normal y «D», barato, con el
+    // arriendo por m² de los caros y el mejor flujo. Sobre todo el universo, D es de fiar y entra; sobre lo que le alcanza, D es el más alto
+    // de su grupo, pasa el p90 y queda fuera.
+    const e0 = guionCon(ctx, { donde: { tipo: "toca", id: "donde_conviene" } });
+    const p0 = perfilDeConversacion(e0);
+    const f0 = p0 ? guardarFila(null, p0, m) : null;
+    const base = f0 ? armarMiPerfil({ ...f0, aporte_mensual_clp: 100_000 }, { m, aprob: null, enRevision: false, universo: ctx.universo, rindeMaxTres: ctx.rindeMaxTres }) : null;
+    const T = base?.tres[0] ? ctx.universo.find((c) => c.id === base.tres[0].id) : undefined;
+    const topeUF = e0.tope?.uf ?? 0;
+    if (!T || !T.m2 || T.arriendo == null || !topeUF) { falta("MP-15 no encontró con qué armar el caso"); return; }
+    const m2D = T.m2 / 5;
+    const grupo = ctx.universo.filter((c) => c.comuna === T.comuna && c.dormitorios === T.dormitorios).length;
+    const clon = (id: string, i: number, p: Partial<Candidato>): Candidato => ({ ...T, id, lat: T.lat + 0.001 * ((i % 10) + 1), lng: T.lng + 0.001 * (Math.floor(i / 10) + 1), ...p });
+    const caros = Array.from({ length: 2 * grupo + 20 }, (_, i) => clon(`mp15-caro-${i}`, i, { precioUF: topeUF * 10, m2: m2D }));
+    const baratos = Array.from({ length: 10 }, (_, i) => clon(`mp15-barato-${i}`, 40 + i, { arriendo: Math.round((T.arriendo ?? 0) * 0.9) }));
+    const D = clon("mp15-d", 80, { m2: m2D, flujo: Object.fromEntries(Object.keys(T.flujo).map((k) => [k, 5_000_000])) as typeof T.flujo });
+    const c15: Ctx = { ...ctx, universo: [...ctx.universo, ...caros, ...baratos, D] };
+    const e = guionCon(c15, { donde: { tipo: "toca", id: "donde_conviene" } });
+    const s = turno(e, { tipo: "toca", id: "si" }, c15);
+    const ids = (s.r.acciones.find((a) => a.tipo === "tres") as { ids?: string[] } | undefined)?.ids ?? [];
+    const p = perfilDeConversacion(e);
+    const f = p ? guardarFila(null, p, m) : null;
+    const pf = f ? armarMiPerfil({ ...f, aporte_mensual_clp: 100_000 }, { m, aprob: null, enRevision: false, universo: c15.universo, rindeMaxTres: c15.rindeMaxTres }).tres.map((x) => x.id) : [];
+    lineas.push(`chat ${ids.join(", ") || "(ninguno)"} · Mi perfil ${pf.join(", ") || "(ninguno)"}`);
+    // El caso tiene que distinguir las dos formas: D es de fiar sobre el universo y no sobre lo que le alcanza.
+    const alcanza = c15.universo.filter((c) => c.precioUF <= (e.tope?.uf ?? topeUF));
+    if (!arriendoConfiable(D, p90ArriendoM2(c15.universo), c15.uf) || arriendoConfiable(D, p90ArriendoM2(alcanza), c15.uf)) falta("MP-15 no distingue: D tiene el mismo trato sobre el universo y sobre lo que le alcanza");
+    if (!pf.includes("mp15-d")) falta(`MP-15 no ejercita la regla: Mi perfil no elige a D (${pf.join(", ")})`);
+    if (!ids.length) falta(`MP-15: el chat no muestra 3 (${s.burbujas.join(" ").slice(0, 120)})`);
+    if (ids.join() !== pf.join()) falta(`los 3 del chat (${ids.join(", ")}) no son los de Mi perfil (${pf.join(", ")})`);
   }
 }
 
