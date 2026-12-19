@@ -26,8 +26,8 @@ export const MIN_GRUPO_HARIA = 15;
  *  cifras se ven casi iguales y la frase no tiene sustento. */
 export const DIF_MIN_RINDE = 0.005;
 /** LA SEGUNDA FORMA (propuesta, 19-dic-2026): sumar vecinas se recomienda solo si el total sube de forma clara: al menos se duplica Y suma
- *  al menos 30 (dos grupos de 15, lo que hace falta para comparar algo). Se suman las vecinas de a una, de la que más aporta a la que menos,
- *  hasta pasar el umbral, con tres como mucho; si con tres no lo pasa, no se dice. */
+ *  al menos 30 (dos grupos de 15, lo que hace falta para comparar algo). Se suman las vecinas de a una, de la de precio por m² más parecido
+ *  al de sus comunas a la menos parecida, hasta pasar el umbral, con tres como mucho; si con tres no lo pasa, no se dice. */
 export const AMPLIAR_FACTOR = 2;
 export const AMPLIAR_MIN_SUMA = 2 * MIN_GRUPO_HARIA;
 export const AMPLIAR_MAX_VECINAS = 3;
@@ -112,16 +112,29 @@ export function conjuntoDelTope(e: Pick<EntradaHaria, "universo" | "topeUF" | "p
   return { deptos: enSus, enComunas: delMapa.filter((k) => enSus.some((c) => c.comuna === k)) };
 }
 
-/** Las vecinas que hay que sumar para que el total suba de forma clara, o null. */
-function ampliar(e: EntradaHaria, propias: string[], m: number): Ampliar | null {
+/** LA VECINA PARECIDA (revisión de Claude, 19-dic-2026): quien busca en Providencia no busca lo que hay en Santiago Centro. Las vecinas se
+ *  ordenan por lo cerca que está su precio por m² (la mediana de los que convienen dentro del tope) del de sus comunas, y se suman en ese
+ *  orden, las justas para pasar el umbral, tres como mucho. Una vecina sin al menos MIN_M2_VECINA deptos con m² no se compara (su mediana
+ *  no dice nada); si con las parecidas no se llega, no se dice. */
+export const MIN_M2_VECINA = 5;
+/** «Parecida» tiene un límite (propuesta): su precio por m² a no más de un 20 % del de sus comunas. Más lejos es otro mercado, aunque sea
+ *  la menos distinta de las vecinas. */
+export const MAX_DIF_M2_VECINA = 0.2;
+const ufM2 = (cs: readonly Candidato[]): number | null => { const xs = cs.filter((c) => c.m2 != null && c.m2 > 0).map((c) => c.precioUF / c.m2!); return xs.length >= MIN_M2_VECINA ? mediana(xs) : null; };
+function ampliar(e: EntradaHaria, propias: string[], m: number, deptos: readonly Candidato[]): Ampliar | null {
   const max = Math.round(e.topeUF);
-  const n = (k: string) => e.universo.filter((c) => c.comuna === k && c.comprar[e.plazo] && c.precioUF <= max).length;
-  const vecinas = comunasVecinas(propias).map((comuna) => ({ comuna, n: n(comuna) })).filter((x) => x.n > 0)
-    .sort((a, b) => b.n - a.n || a.comuna.localeCompare(b.comuna));
+  const de = (k: string) => e.universo.filter((c) => c.comuna === k && c.comprar[e.plazo] && c.precioUF <= max);
+  // La referencia: sus comunas dentro del tope; si ahí hay muy pocos con m² (Las Condes con UF 3.000: 3), las que convienen en sus comunas a
+  // cualquier precio, que es el mercado que eligió.
+  const ref = ufM2(deptos) ?? ufM2(e.universo.filter((c) => propias.includes(c.comuna) && c.comprar[e.plazo]));
+  if (ref == null) return null;
+  const vecinas = comunasVecinas(propias).map((comuna) => { const cs = de(comuna); const p = ufM2(cs); return { comuna, n: cs.length, dif: p == null ? null : Math.abs(p - ref) / ref }; })
+    .filter((x): x is { comuna: string; n: number; dif: number } => x.n > 0 && x.dif != null && x.dif <= MAX_DIF_M2_VECINA)
+    .sort((a, b) => a.dif - b.dif || a.comuna.localeCompare(b.comuna));
   const suma: Ampliar["suma"] = [];
   let total = m;
   for (const v of vecinas.slice(0, AMPLIAR_MAX_VECINAS)) {
-    suma.push(v); total += v.n;
+    suma.push({ comuna: v.comuna, n: v.n }); total += v.n;
     if (total >= AMPLIAR_FACTOR * m && total - m >= AMPLIAR_MIN_SUMA) return { k: "ampliar", propias, m, suma, total };
   }
   return null;
@@ -141,7 +154,7 @@ export function loQueHariaFranco(e: EntradaHaria): LoQueHaria | null {
   const n = e.aporte == null ? 0 : deptos.filter((c) => { const f = c.flujo[e.plazo]; return f != null && f >= -e.aporte!; }).length;
   const plata = e.aporte != null && n > 0 && n < deptos.length ? { aporte: e.aporte, n } : null;
   // La segunda forma manda cuando en sus comunas hay pocos para comparar o la primera no tiene nada sólido, y sumar vecinas sube clarito.
-  const amp = enComunas && (deptos.length < POCOS_PARA_COMPARAR || (!tipologia && !plata)) ? ampliar(e, enComunas, deptos.length) : null;
+  const amp = enComunas && (deptos.length < POCOS_PARA_COMPARAR || (!tipologia && !plata)) ? ampliar(e, enComunas, deptos.length, deptos) : null;
   if (amp) return amp;
   // Las comunas que eligió, solas, no son una recomendación; tampoco la línea informativa sola.
   if (!tipologia && !plata) return null;
@@ -207,7 +220,9 @@ export function textoLoQueHaria(h: LoQueHaria): TextoHaria {
   }
   let quePlata = "";
   if (h.plata) {
-    const de = h.lugar ? `de esos ${miles(h.m)}` : `de los ${miles(h.m)} que convienen dentro de tu tope`;
+    // Sin lugar, «de los 67»: el 67 es el «Te alcanzan y convienen 67» de la tarjeta de abajo (más corto, para que a 360 × 740 el botón
+    // negro se vea entero; revisión de Claude, 19-dic-2026).
+    const de = h.lugar ? `de esos ${miles(h.m)}` : `de los ${miles(h.m)}`;
     // «31 de esos 38»: la parte solo existe si separa, así que nunca son todos ni ninguno.
     const quienes = `${miles(h.plata.n)} ${de}`, singular = h.plata.n === 1;
     if (h.plata.aporte === 0) {
@@ -220,7 +235,7 @@ export function textoLoQueHaria(h: LoQueHaria): TextoHaria {
   }
   if (h.zonas) {
     const lista = yComunas(h.zonas.map((z) => `${z.clave} (${pct(z.rinde)})`));
-    razones.push({ k: "zonas", t: "No me dijiste dónde.", c: `Dentro de tu tope, ${h.zonas.length === 1 ? `la que más rinde es ${lista}` : `las que más rinden son ${lista}`}.` });
+    razones.push({ k: "zonas", t: "No me dijiste dónde.", c: `Dentro de tu tope ${h.zonas.length === 1 ? "rinde más" : "rinden más"} ${lista}.` });
   }
   return { k: HARIA_COPY.k, forma: "recomienda", frase: `Con tu perfil, yo partiría por ${sujeto}${enLugar}${quePlata}.`, razones, accion: h.zonas ? { k: "donde", t: HARIA_COPY.elegirDonde } : null };
 }

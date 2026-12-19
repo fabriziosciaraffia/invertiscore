@@ -37,7 +37,9 @@
 .mp-haria-razones { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0 0 0 16px; list-style: disc; font-size: 13.5px; line-height: 1.45; color: #3A3F48; }
 .mp-haria-razones li::marker { color: #2B558F; }
 [data-theme="dark"] .mp-haria-razones { color: #C4C9D1; }
-.mp-haria-accion { align-self: flex-start; padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 14px; cursor: pointer; }
+/* El enlace conserva sus 44 px para el dedo, pero se monta sobre el aire del bloque (márgenes negativos): a 360 × 740 el botón negro
+   tiene que verse entero sin bajar (revisión de Claude, 19-dic-2026). */
+.mp-haria-accion { align-self: flex-start; margin: -10px 0 -12px; padding: 0; border: 0; background: transparent; font-family: inherit; font-size: 14px; cursor: pointer; }
 .mp-haria-accion:focus-visible { outline: 2px solid var(--franco-text, #0F0F0F); outline-offset: 2px; border-radius: 6px; }
 .mp-haria-razones b { color: var(--franco-text, #0F0F0F); font-weight: 700; }
 
@@ -212,6 +214,8 @@ p.mp-principal[data-quieto] { margin: 0; cursor: default; }
 .mp-opciones-b { display: flex; flex-direction: column; gap: 8px; }
 .mp-opcion-b { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 14px; border: 1.5px solid #C9CED6; border-radius: 14px; background: transparent; color: inherit; font-family: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
 .mp-opcion-b[data-on="1"] { border-color: #2B558F; background: #EAF0F8; }
+/* Con comunas marcadas, el cuadro es un resumen (no se toca): dice cuáles. */
+p.mp-opcion-b { margin: 0; cursor: default; }
 [data-theme="dark"] .mp-opcion-b[data-on="1"] { background: #1C2735; }
 .mp-opcion-b:disabled { opacity: 0.6; cursor: default; }
 .mp-opcion-b:focus-visible { outline: 2px solid var(--franco-text, #0F0F0F); outline-offset: 2px; }

@@ -369,7 +369,11 @@ function HojaDonde({ actual, alCerrar, paraAvisar, marcadas }: { actual: MiPerfi
       pie={<button type="button" className="mp-principal" disabled={!sel.length || demasiadas || enviando} onClick={() => void enviar({ donde: "comuna", comunas: sel })} data-mi-perfil="guardar-donde">{P.afinar.guardar}</button>}>
       {paraAvisar && <p className="mp-hoja-c" data-mi-perfil="donde-avisar" data-alerta={demasiadas ? "1" : undefined}>{AVISO_COPY.lineaComunas}</p>}
       <p className="mp-hoja-c">{P.hojas.donde.pregunta}</p>
-      <button type="button" className="mp-opcion-b" disabled={enviando} data-on={actual.donde === "convenga" ? "1" : undefined} onClick={() => void enviar({ donde: "convenga" })} data-mi-perfil="donde-convenga">{P.perfil.donde.convenga}</button>
+      {/* El cuadro dice lo que está marcado (revisión de Claude, 19-dic-2026: decía «Donde convenga» con Las Condes y Ñuñoa marcadas abajo);
+          vuelve a «Donde convenga», que se puede tocar, solo cuando no hay ninguna marcada. */}
+      {sel.length
+        ? <p className="mp-opcion-b" data-on="1" role="status" data-mi-perfil="donde-marcadas">{P.perfil.donde.v(sel)}</p>
+        : <button type="button" className="mp-opcion-b" disabled={enviando} data-on={actual.donde === "convenga" ? "1" : undefined} onClick={() => void enviar({ donde: "convenga" })} data-mi-perfil="donde-convenga">{P.perfil.donde.convenga}</button>}
       <p className="mp-hoja-nota">{P.hojas.donde.nota}</p>
       <div className="mp-comunas">
         {COMUNAS_DISPONIBLES.map((c) => (

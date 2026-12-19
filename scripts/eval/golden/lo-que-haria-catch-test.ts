@@ -24,10 +24,10 @@ const callado = <T,>(fn: () => T): T => { const ce = console.error; console.erro
 
 let sec = 0;
 /** Un depto con el rinde que se pide (arriendo = rinde × precio × UF ÷ 12), de fiar (20 comparables, sin m² para no tocar el p90). */
-const d = (o: { comuna?: string; dorm?: number; rinde?: number; precio?: number; flujo?: number; comprar?: boolean; n?: number }): Candidato => {
+const d = (o: { comuna?: string; dorm?: number; rinde?: number; precio?: number; flujo?: number; comprar?: boolean; n?: number; m2?: number }): Candidato => {
   const precio = o.precio ?? 2800, rinde = o.rinde ?? 0.05;
   return {
-    id: `h${++sec}`, comuna: o.comuna ?? "Ñuñoa", lat: -33.45 - sec * 0.001, lng: -70.6 - sec * 0.001, dormitorios: o.dorm ?? 2, precioUF: precio, m2: null, n: o.n ?? 20,
+    id: `h${++sec}`, comuna: o.comuna ?? "Ñuñoa", lat: -33.45 - sec * 0.001, lng: -70.6 - sec * 0.001, dormitorios: o.dorm ?? 2, precioUF: precio, m2: o.m2 ?? null, n: o.n ?? 20,
     score: 70, arriendo: Math.round((rinde * precio * UF) / 12), flujo: { 30: o.flujo ?? -50_000, 25: -90_000, 20: -140_000, 15: -230_000 },
     comprar: { 30: o.comprar ?? true, 25: true, 20: true, 15: false },
   };
@@ -92,7 +92,7 @@ export function runLoQueHaria(F: (m: string) => void): void {
     const t = textoLoQueHaria(hRin);
     if (/ en (Macul|Ñuñoa|Santiago|Maipú)/.test(t.frase) || t.razones.some((x) => x.k === "lugar")) F(`18.5 · sin comunas recomienda una comuna: ${t.frase}`);
     const z = t.razones.find((x) => x.k === "zonas");
-    if (z?.t !== "No me dijiste dónde." || z.c !== `Dentro de tu tope, las que más rinden son Macul (5,8${NB}%), Ñuñoa (4,8${NB}%) y Santiago (4,6${NB}%).`) F(`18.5 · la línea informativa no es la pedida: ${z?.t} ${z?.c}`);
+    if (z?.t !== "No me dijiste dónde." || z.c !== `Dentro de tu tope rinden más Macul (5,8${NB}%), Ñuñoa (4,8${NB}%) y Santiago (4,6${NB}%).`) F(`18.5 · la línea informativa no es la pedida: ${z?.t} ${z?.c}`);
     if (t.accion?.k !== "donde" || t.accion.t !== "Elegir dónde buscar") F("18.5 · sin comunas no ofrece «Elegir dónde buscar»");
   }
   // Una comuna con menos de 15 deptos no entra en la línea, aunque rinda más.
@@ -107,39 +107,49 @@ export function runLoQueHaria(F: (m: string) => void): void {
   // 18.6 · La plata: solo si separa; con $0 «que se pague solo»; con cualquier monto, «que no te exija más de $X al mes».
   const uPl = [...muchos(10, { flujo: 20_000 }), ...muchos(10, { flujo: -80_000 }), ...muchos(10, { flujo: -250_000 })];
   const tx = (aporte: number) => { const h = loQueHariaFranco(ent(uPl, { aporte })); return h ? textoLoQueHaria(h) : null; };
-  if (tx(0)?.razones.find((x) => x.k === "plata")?.c !== "Dijiste que no pondrías nada al mes; 10 de los 30 que convienen dentro de tu tope se pagan solos.") F("18.6 · con $0 no dice cuántos se pagan solos");
+  if (tx(0)?.razones.find((x) => x.k === "plata")?.c !== "Dijiste que no pondrías nada al mes; 10 de los 30 se pagan solos.") F("18.6 · con $0 no dice cuántos se pagan solos");
   if (!tx(0)?.frase.endsWith("que se pague solo.")) F("18.6 · con $0 la frase no dice «que se pague solo»");
   for (const [x, monto] of [[100_000, "$100.000"], [200_000, "$200.000"]] as const) {
     const t = tx(x), pl = t?.razones.find((r) => r.k === "plata");
-    if (!t?.frase.endsWith(`que no te exija más de ${monto} al mes.`) || pl?.t !== `No más de ${monto} al mes.` || pl.c !== `Es lo que dijiste que pondrías; 20 de los 30 que convienen dentro de tu tope te exigen menos.`) F(`18.6 · con ${monto} la plata no dice «que no te exija más de ${monto} al mes» o su línea: ${t?.frase} ${pl?.c}`);
+    if (!t?.frase.endsWith(`que no te exija más de ${monto} al mes.`) || pl?.t !== `No más de ${monto} al mes.` || pl.c !== `Es lo que dijiste que pondrías; 20 de los 30 te exigen menos.`) F(`18.6 · con ${monto} la plata no dice «que no te exija más de ${monto} al mes» o su línea: ${t?.frase} ${pl?.c}`);
   }
   if (tx(300_000) !== null) F("18.6 · si todos calzan con su aporte igual dice la plata");
   if (loQueHariaFranco(ent(uPl, { aporte: null })) !== null) F("18.6 · sin aporte dicho igual habla de la plata");
 
   // 18.10 · LA SEGUNDA FORMA: en sus comunas hay pocos y sumar vecinas (comunas-vecinas.ts) sube de forma clara (al menos el doble y 30
-  // más): «En Las Condes hay 13 que convienen dentro de tu tope. Si sumas Ñuñoa y Providencia, pasan a ser 48.» Se suman de la que más
-  // aporta a la que menos, las justas para pasar el umbral, tres como mucho. Solo vecinas, solo lo que conviene dentro de su tope.
-  const uAmp = [...muchos(13, { comuna: "Las Condes" }), ...muchos(20, { comuna: "Ñuñoa" }), ...muchos(15, { comuna: "Providencia" }), ...muchos(4, { comuna: "Vitacura" }),
-    ...muchos(200, { comuna: "Maipú" }), ...muchos(50, { comuna: "La Reina", precio: 3500 }), ...muchos(50, { comuna: "Peñalolén", comprar: false })];
+  // más): «En Las Condes hay 13 que convienen dentro de tu tope. Si sumas Ñuñoa y Providencia, pasan a ser 48.» Revisión de Claude
+  // (19-dic-2026): las vecinas se suman por PRECIO PARECIDO, no por cantidad (Providencia no suma Santiago Centro): se ordenan por lo cerca
+  // que está su UF/m² (mediana de las que convienen dentro del tope) del de sus comunas, a no más de un 20 %, las justas, tres como mucho.
+  // Con el precio 2.800: m2 50 → UF 56/m²; 48 → 58; 47 → 60; 80 → 35.
+  const uAmp = [...muchos(13, { comuna: "Las Condes", m2: 50 }), ...muchos(20, { comuna: "Ñuñoa", m2: 48 }), ...muchos(15, { comuna: "Providencia", m2: 47 }), ...muchos(4, { comuna: "Vitacura", m2: 50 }),
+    ...muchos(200, { comuna: "Lo Barnechea", m2: 80 }), ...muchos(200, { comuna: "Maipú", m2: 50 }), ...muchos(50, { comuna: "La Reina", precio: 3500, m2: 62 }), ...muchos(50, { comuna: "Peñalolén", comprar: false, m2: 50 })];
   const hAmp = loQueHariaFranco(ent(uAmp, { comunas: ["Las Condes"] }));
-  if (hAmp?.k !== "ampliar") F(`18.10 · con 13 en su comuna y vecinas que suman, no recomienda ampliar (${hAmp?.k})`);
+  if (hAmp?.k !== "ampliar") F(`18.10 · con 13 en su comuna y vecinas parecidas que suman, no recomienda ampliar (${hAmp?.k})`);
   else {
     const t = textoLoQueHaria(hAmp);
-    if (t.frase !== "En Las Condes hay 13 que convienen dentro de tu tope. Si sumas Ñuñoa y Providencia, pasan a ser 48.") F(`18.10 · la frase no es la pedida: ${t.frase}`);
+    if (t.frase !== "En Las Condes hay 13 que convienen dentro de tu tope. Si sumas Ñuñoa y Providencia, pasan a ser 48.") F(`18.10 · la frase no es la pedida (la vecina de 200 a otro precio no se suma): ${t.frase}`);
     if (t.accion?.k !== "sumar" || t.accion.t !== "Sumar estas comunas" || t.accion.comunas.join("|") !== "Las Condes|Ñuñoa|Providencia") F("18.10 · la acción no es «Sumar estas comunas» con sus comunas y las vecinas");
     if (t.razones.length) F("18.10 · la segunda forma trae razones (va sola, con sus números)");
   }
-  // Con una vecina basta: no se suman de más.
-  const hUna = loQueHariaFranco(ent([...muchos(13, { comuna: "Las Condes" }), ...muchos(60, { comuna: "Ñuñoa" }), ...muchos(15, { comuna: "Providencia" })], { comunas: ["Las Condes"] }));
-  if (hUna?.k !== "ampliar" || hUna.suma.map((x) => x.comuna).join("|") !== "Ñuñoa") F("18.10 · suma más vecinas de las que hacen falta");
+  // El orden es el del precio parecido, no el de la cantidad: Providencia trae más, Ñuñoa se parece más; con una basta.
+  const hOrden = loQueHariaFranco(ent([...muchos(13, { comuna: "Las Condes", m2: 50 }), ...muchos(45, { comuna: "Providencia", m2: 54 }), ...muchos(40, { comuna: "Ñuñoa", m2: 50.5 })], { comunas: ["Las Condes"] }));
+  if (hOrden?.k !== "ampliar" || hOrden.suma.map((x) => x.comuna).join("|") !== "Ñuñoa") F(`18.10 · no suma primero la vecina de precio más parecido (${hOrden?.k === "ampliar" ? hOrden.suma.map((x) => x.comuna).join(", ") : hOrden?.k})`);
+  // «Parecida» tiene límite: a un 19 % se suma; a un 22 %, aunque sea la única, no.
+  if (loQueHariaFranco(ent([...muchos(13, { comuna: "Las Condes", m2: 50 }), ...muchos(40, { comuna: "Ñuñoa", m2: 42 })], { comunas: ["Las Condes"] }))?.k !== "ampliar") F("18.10 · una vecina a un 19 % del precio no se suma");
+  if (loQueHariaFranco(ent([...muchos(13, { comuna: "Las Condes", m2: 50 }), ...muchos(40, { comuna: "Ñuñoa", m2: 41 })], { comunas: ["Las Condes"] })) !== null) F("18.10 · una vecina a un 22 % del precio igual se suma");
+  // Con muy pocos propios dentro del tope (3, sin mediana), la referencia es lo que conviene en sus comunas a cualquier precio.
+  const hRef = loQueHariaFranco(ent([...muchos(3, { comuna: "Las Condes", m2: 50 }), ...muchos(20, { comuna: "Las Condes", precio: 3500, m2: 62.5 }), ...muchos(40, { comuna: "Ñuñoa", m2: 50 })], { comunas: ["Las Condes"] }));
+  if (hRef?.k !== "ampliar" || textoLoQueHaria(hRef).frase !== "En Las Condes hay 3 que convienen dentro de tu tope. Si sumas Ñuñoa, pasan a ser 43.") F("18.10 · con pocos propios dentro del tope no compara con el precio de sus comunas");
+  // Una vecina sin m² (sin mediana) no se compara.
+  if (loQueHariaFranco(ent([...muchos(13, { comuna: "Las Condes", m2: 50 }), ...muchos(60, { comuna: "Ñuñoa" })], { comunas: ["Las Condes"] })) !== null) F("18.10 · suma una vecina sin precio por m²");
   // Sin subir de forma clara, no se dice (ni con tres vecinas): 13 + 5 + 5 + 5 no llega a 30 más.
-  if (loQueHariaFranco(ent([...muchos(13, { comuna: "Las Condes" }), ...muchos(5, { comuna: "Ñuñoa" }), ...muchos(5, { comuna: "Providencia" }), ...muchos(5, { comuna: "Vitacura" }), ...muchos(40, { comuna: "Maipú" })], { comunas: ["Las Condes"] })) !== null) F("18.10 · sin subir de forma clara igual recomienda ampliar");
+  if (loQueHariaFranco(ent([...muchos(13, { comuna: "Las Condes", m2: 50 }), ...muchos(5, { comuna: "Ñuñoa", m2: 50 }), ...muchos(5, { comuna: "Providencia", m2: 50 }), ...muchos(5, { comuna: "Vitacura", m2: 50 }), ...muchos(40, { comuna: "Maipú", m2: 50 })], { comunas: ["Las Condes"] })) !== null) F("18.10 · sin subir de forma clara igual recomienda ampliar");
   // 30 más pero sin llegar al doble: 40 sin nada sólido + 30 vecinos = 70 < 80.
-  if (loQueHariaFranco(ent([...muchos(40, { comuna: "Las Condes" }), ...muchos(30, { comuna: "Ñuñoa" })], { comunas: ["Las Condes"] })) !== null) F("18.10 · sin llegar al doble igual recomienda ampliar");
+  if (loQueHariaFranco(ent([...muchos(40, { comuna: "Las Condes", m2: 50 }), ...muchos(30, { comuna: "Ñuñoa", m2: 50 })], { comunas: ["Las Condes"] })) !== null) F("18.10 · sin llegar al doble igual recomienda ampliar");
   // Doble pero con menos de 30 más: 10 → 25.
-  if (loQueHariaFranco(ent([...muchos(10, { comuna: "Las Condes" }), ...muchos(15, { comuna: "Ñuñoa" })], { comunas: ["Las Condes"] })) !== null) F("18.10 · con menos de 30 más igual recomienda ampliar");
+  if (loQueHariaFranco(ent([...muchos(10, { comuna: "Las Condes", m2: 50 }), ...muchos(15, { comuna: "Ñuñoa", m2: 50 })], { comunas: ["Las Condes"] })) !== null) F("18.10 · con menos de 30 más igual recomienda ampliar");
   // Con 30 o más en sus comunas y algo sólido, manda la primera forma aunque sumar subiera.
-  const uMuchos = [...muchos(15, { comuna: "Las Condes", dorm: 1, rinde: 0.054 }), ...muchos(15, { comuna: "Las Condes", dorm: 2, rinde: 0.046 }), ...muchos(200, { comuna: "Ñuñoa" })];
+  const uMuchos = [...muchos(15, { comuna: "Las Condes", dorm: 1, rinde: 0.054 }), ...muchos(15, { comuna: "Las Condes", dorm: 2, rinde: 0.046 }), ...muchos(200, { comuna: "Ñuñoa", m2: 50 })];
   if (loQueHariaFranco(ent(uMuchos, { comunas: ["Las Condes"] }))?.k !== "recomienda") F("18.10 · con 30 en sus comunas y una tipología clara, igual recomienda ampliar");
   // Sin comunas elegidas no hay a qué sumar.
   if (loQueHariaFranco(ent(uAmp, { sinDonde: true }))?.k === "ampliar") F("18.10 · sin comunas recomienda ampliar");
@@ -184,7 +194,7 @@ export function runLoQueHaria(F: (m: string) => void): void {
   // (no un segundo botón negro); al tocarlo abre «Dónde buscas» con sus comunas y las vecinas marcadas, y no guarda hasta «Guardar». Sin
   // comunas: la línea informativa y «Elegir dónde buscar», que abre la misma hoja sin marcar nada nuevo.
   const FILA_LC = { ...FILA, comunas: ["Las Condes"] };
-  const uAmpP = [...muchos(13, { comuna: "Las Condes" }), ...muchos(20, { comuna: "Ñuñoa" }), ...muchos(15, { comuna: "Providencia" })];
+  const uAmpP = [...muchos(13, { comuna: "Las Condes", m2: 50 }), ...muchos(20, { comuna: "Ñuñoa", m2: 48 }), ...muchos(15, { comuna: "Providencia", m2: 47 })];
   const mpA = armarMiPerfil(FILA_LC, { m: { tasaPct: 4.5, uf: UF }, aprob: null, enRevision: false, universo: uAmpP, revisados: 19_231 });
   const espA = mpA.tope ? loQueHariaFranco({ universo: uAmpP, topeUF: mpA.tope.topeUF, plazo: mpA.tope.plazo as 30, comunas: ["Las Condes"], aporte: 110_000, uf: UF, sinDonde: false }) : null;
   if (mpA.haria?.forma !== "ampliar" || espA?.k !== "ampliar" || mpA.haria.frase !== textoLoQueHaria(espA).frase) F(`18.11 · Mi perfil no arma la segunda forma con la misma función (${mpA.haria?.frase})`);
@@ -208,9 +218,22 @@ export function runLoQueHaria(F: (m: string) => void): void {
   const uZ = [...muchos(15, { comuna: "Macul", dorm: 1, rinde: 0.058 }), ...muchos(15, { comuna: "Ñuñoa", dorm: 2, rinde: 0.048 })];
   const mpZ = armarMiPerfil({ ...FILA, donde: "convenga", comunas: [] }, { m: { tasaPct: 4.5, uf: UF }, aprob: null, enRevision: false, universo: uZ, revisados: 19_231 });
   const hZ = callado(() => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: ROUTER }, createElement(VistaMiPerfil, { m: mpZ }))));
-  if (!/data-mi-perfil="haria-zonas"><b>No me dijiste dónde\.<\/b> Dentro de tu tope, las que más rinden son /.test(hZ) || !/data-mi-perfil="haria-accion-donde">Elegir dónde buscar</.test(hZ)) F("18.11 · sin comunas no dibuja la línea informativa o «Elegir dónde buscar»");
+  if (!/data-mi-perfil="haria-zonas"><b>No me dijiste dónde\.<\/b> Dentro de tu tope rinden más /.test(hZ) || !/data-mi-perfil="haria-accion-donde">Elegir dónde buscar</.test(hZ)) F("18.11 · sin comunas no dibuja la línea informativa o «Elegir dónde buscar»");
   const mpM = armarMiPerfil({ ...FILA, donde: "metro", comunas: [] }, { m: { tasaPct: 4.5, uf: UF }, aprob: null, enRevision: false, universo: uZ, revisados: 19_231 });
   if (mpM.haria?.razones.some((r) => r.k === "zonas") || mpM.haria?.accion) F("18.11 · cerca del metro Mi perfil dice «No me dijiste dónde»");
+
+  // 18.13 · LA HOJA «DÓNDE BUSCAS» NO SE CONTRADICE (revisión de Claude, 19-dic-2026): el cuadro de arriba dice lo que está marcado y vuelve
+  // a «Donde convenga» (que se puede tocar) solo sin ninguna marcada. Desde «Sumar estas comunas», desde la fila y desde «Elegir dónde buscar».
+  const hoja = (m: typeof mp, h: string) => { const x = callado(() => renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: ROUTER }, createElement(VistaMiPerfil, { m, inicial: { hoja: h as never } })))); return x.slice(x.indexOf('data-mi-perfil="hoja-donde"')); };
+  const cuadro = (x: string) => (x.match(/data-mi-perfil="donde-(marcadas|convenga)"[^>]*>([^<]*)</) ?? []).slice(1).join(":");
+  if (mpA.haria?.accion?.k === "sumar") { const q = cuadro(hoja(mpA, "donde-sumar")); if (q !== `marcadas:${mpA.haria.accion.comunas.length <= 2 ? mpA.haria.accion.comunas.join(" y ") : `${mpA.haria.accion.comunas[0]} y ${mpA.haria.accion.comunas.length - 1} más`}`) F(`18.13 · desde «Sumar estas comunas» el cuadro no dice las marcadas («${q}»)`); }
+  if (cuadro(hoja(mp, "donde")) !== "marcadas:Ñuñoa y Macul") F(`18.13 · desde la fila el cuadro no dice sus comunas («${cuadro(hoja(mp, "donde"))}»)`);
+  const hZ2 = hoja(mpZ, "donde");
+  if (cuadro(hZ2) !== "convenga:Donde convenga" || !/<button type="button" class="mp-opcion-b" data-on="1" data-mi-perfil="donde-convenga">/.test(hZ2)) F(`18.13 · sin comunas («Elegir dónde buscar») el cuadro no es «Donde convenga», marcado y tocable («${cuadro(hZ2)}»)`);
+  // A 360 × 740 sin comunas, el botón negro entero sin bajar: el enlace del bloque se monta sobre el aire (sin perder sus 44 px).
+  const cssH = leer("src/app/explorar/perfil/perfil.css");
+  if (!/\.mp-haria-accion \{ align-self: flex-start; margin: -10px 0 -12px;/.test(cssH) || !/\.mp-enlace-azul \{[^}]*min-height: 44px;/.test(cssH)) F("18.13 · el enlace del bloque volvió a ocupar su fila entera (o perdió sus 44 px)");
+  if (/data-mi-perfil="donde-convenga"/.test(hoja(mp, "donde"))) F("18.13 · con comunas marcadas igual se ofrece «Donde convenga» como si estuviera elegido");
 
   // 18.12 · MI PERFIL EN COMPUTADOR (lámina 24) Y EL CÍRCULO EN LA ESQUINA (revisión de Claude, puntos 4 y 5, 19-dic-2026). Desde 1024 px,
   // dos columnas con un ancho máximo de 1080: a la izquierda el resultado (lo que haría Franco, el tope, el botón negro y los 3), a la

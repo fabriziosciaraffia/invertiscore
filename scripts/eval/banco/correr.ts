@@ -556,8 +556,14 @@ function correrHaria(id: string, ctx: Ctx): Resultado {
   if (id === "LH-01" || id === "LH-02" || id === "LH-05") {
     // LH-01: comunas con muchos (la primera forma, con sus comunas). LH-02: donde convenga (sin comuna por rinde; la línea informativa y
     // Franco pregunta dónde). LH-05: Ñuñoa y Macul, donde en el universo del banco hay pocos (la segunda forma: sumar vecinas).
-    const f = id === "LH-01" ? fila({ donde: "comuna", comunas: ["Ñuñoa", "Las Condes", "Santiago"] }) : id === "LH-05" ? fila({ donde: "comuna", comunas: ["Ñuñoa", "Macul"] }) : fila({ donde: "convenga", comunas: [] });
-    const { mp, s, chat } = ambos(f, ctx);
+    const f = id === "LH-01" ? fila({ donde: "comuna", comunas: ["Ñuñoa", "Las Condes", "Santiago"] }) : id === "LH-05" ? fila({ donde: "comuna", comunas: ["Ñuñoa"] }) : fila({ donde: "convenga", comunas: [] });
+    // LH-05 (vecina por precio parecido, revisión de Claude del 19-dic-2026): al universo del banco se le suma una vecina PARECIDA (Macul, con
+    // los mismos precios por m² que Ñuñoa, 45) y una GRANDE DE OTRO PRECIO (Santiago, 150 al 70 %): se suma Macul, nunca Santiago.
+    const nu = ctx.universo.filter((c) => c.comuna === "Ñuñoa");
+    const ctxH = id !== "LH-05" ? ctx : { ...ctx, universo: [...ctx.universo,
+      ...[0, 1, 2].flatMap((i) => nu.map((c) => ({ ...c, id: `${c.id}-mac${i}`, comuna: "Macul" }))),
+      ...Array.from({ length: 10 }, (_, i) => nu.map((c) => ({ ...c, id: `${c.id}-stg${i}`, comuna: "Santiago", precioUF: Math.round(c.precioUF * 0.7) }))).flat()] };
+    const { mp, s, chat } = ambos(f, ctxH);
     lineas.push(`Mi perfil: ${mp.haria ? [mp.haria.frase, ...mp.haria.razones.map((r) => `${r.t} ${r.c}`), ...(mp.haria.accion ? [`[${mp.haria.accion.t}]`] : [])].join(" | ") : "(sin bloque)"}`, `chat: ${chat}`);
     const lt = (mp.estado.k === "con_tope" && mp.dentro != null) ? PERFIL_PAGINA.revise(mp.revisados, mp.dentro).map((x) => x.t).join("") : "";
     lineas.push(`tarjeta: ${lt}`);
@@ -589,10 +595,12 @@ function correrHaria(id: string, ctx: Ctx): Resultado {
             if (num(m[2]) !== mp.dentro) falta("el número de sus comunas no es el M de la tarjeta");
             const todas = acc.comunas, sumadas = todas.slice(todas.length - m[3].split(/, | y /).length);
             const max = Math.round(mp.tope!.topeUF);
-            const cuenta = (cs: string[]) => ctx.universo.filter((c) => cs.includes(c.comuna) && c.comprar[30] && c.precioUF <= max).length;
+            const cuenta = (cs: string[]) => ctxH.universo.filter((c) => cs.includes(c.comuna) && c.comprar[30] && c.precioUF <= max).length;
             if (cuenta(todas) !== num(m[4])) falta(`«pasan a ser ${m[4]}» no es lo que hay en esas comunas (${cuenta(todas)})`);
-            const vec = comunasVecinas(["Ñuñoa", "Macul"]);
+            const vec = comunasVecinas(["Ñuñoa"]);
             for (const c of sumadas) if (!vec.includes(c)) sobra(`suma ${c}, que no es vecina`);
+            if (sumadas.includes("Santiago")) sobra("suma Santiago, una vecina de otro precio por m²");
+            if (!sumadas.includes("Macul")) falta("no suma Macul, la vecina de precio parecido");
             if (!(num(m[4]) >= 2 * num(m[2]) && num(m[4]) - num(m[2]) >= 30)) sobra("recomienda ampliar sin que suba de forma clara");
           }
         }
