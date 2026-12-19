@@ -17,6 +17,7 @@
 // Lo fija el tier FRANCO-BASE (los seis guiones y los siete casos, en rojo por mutación).
 // ─────────────────────────────────────────────────────────────────────────────
 import { calzaCon, type Candidato } from "@/lib/asesoria/aporte";
+import { loQueHariaFranco, textoLoQueHaria } from "@/lib/asesoria/lo-que-haria";
 import { capRate, elegirTres, RINDE_MAX_TRES_POR_DEFECTO, type PorQue } from "@/lib/asesoria/tres";
 import { metroCercano } from "@/lib/explorar/lugar";
 import { esCodigo, textoCodigo } from "@/lib/explorar/codigo";
@@ -43,7 +44,9 @@ import { alternativa, buscarLugar, normal, cercanas, comandoMostrar, comandoZona
 /** `nuevos`: los proyectos nuevos con pie en cuotas que muestra el mapa (lat, lng y comuna). Hoy el mapa no los muestra
  *  (PROYECTOS_VISIBLE = false): sin ellos, «sin pie» lo dice sin ofrecer nada que no existe. */
 /** `creditos`: los análisis que le quedan a quien tiene cuenta (los manda la pantalla); null o ausente si no se sabe o tiene plan. */
-export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number; nuevos?: ReadonlyArray<Pick<Candidato, "lat" | "lng" | "comuna">>; creditos?: number | null;
+/** `comunasPerfil`: las comunas de su perfil guardado (lo-que-haria.ts › comunasDeFila), que la ruta pone en cada turno con sesión: con
+ *  ellas «¿qué harías tú?» recomienda lo mismo que Mi perfil. */
+export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number; comunasPerfil?: readonly string[]; nuevos?: ReadonlyArray<Pick<Candidato, "lat" | "lng" | "comuna">>; creditos?: number | null;
   /** La ficha del lector para la frase de este turno (la pone SOLO el servidor; 05-dic-2026). Sin ella, leen las reglas. */
   ficha?: Ficha | null;
   /** La segunda decisión de la ruta, con el dato que entendió la duda (ronda 12, apurado/pregunton): su respuesta va antes, así que la
@@ -282,6 +285,27 @@ function elegidosDe(e: EstadoConversacion, ctx: Ctx) {
   const vista = new Set(verZona(e, ctx).mostrados.map((c) => c.id));
   const plazo = e.tope?.plazo ?? 30;
   return elegirTres(ctx.universo, { plazo, aporte: aporteDicho(e) ?? Number.MAX_SAFE_INTEGER, topeUF: Number.POSITIVE_INFINITY, comunas: [], enLugar: (c) => vista.has(c.id), uf: ctx.uf, rindeMaxTres: ctx.rindeMaxTres });
+}
+/** LAS COMUNAS DE «LO QUE HARÍA FRANCO» (lámina 23): las que va a tener su perfil al guardar este turno (perfil-guardado.ts ›
+ *  perfilDeConversacion y el guardado): la comuna que mira; ninguna si mira una estación o dijo «todas» o «el mapa»; si no, las de su
+ *  perfil guardado. Así el chat y Mi perfil recomiendan con las mismas comunas. */
+export function comunasParaHaria(e: EstadoConversacion, ctx: Ctx): string[] {
+  const l = e.mirando.lugar;
+  if (l?.tipo === "comuna") return [l.nombre];
+  if (l?.tipo === "estacion") return [];
+  const d = valorDe<string>(e, "donde");
+  if (d === "todas" || d === "mapa") return [];
+  return [...(ctx.comunasPerfil ?? [])];
+}
+/** «¿Qué harías tú?»: la misma función y los mismos datos que Mi perfil (lo-que-haria.ts). Sin nada sólido, lo dice y no inventa. */
+function decirHaria(e: EstadoConversacion, b: B, ctx: Ctx): void {
+  const t = e.tope!;
+  const entrada = { universo: ctx.universo, topeUF: t.uf, plazo: t.plazo, comunas: comunasParaHaria(e, ctx), aporte: aporteDicho(e), uf: ctx.uf };
+  const h = loQueHariaFranco(entrada);
+  abrir(e, b, null);
+  if (h) { const x = textoLoQueHaria(h); b.di("haria", { frase: x.frase, razones: x.razones.map((r) => `${r.t} ${r.c}`) }); }
+  else b.di("haria_nada", {});
+  pasoLibre(e, b, ctx, false);
 }
 /** Hay deptos en la vista que le alcanzan, pero ninguno calza con su aporte: Franco lo dice (no «Cuando quieras seguimos»). */
 function sinNingunoPorAporte(e: EstadoConversacion, b: B, ctx: Ctx): boolean {
@@ -1641,6 +1665,11 @@ function dicho(e: EstadoConversacion, b: B, ctx: Ctx, texto: string) {
   if (c.si || c.no) { siNo(e, b, ctx, !!c.si); return; }
   // «Ok, gracias» con una propuesta abierta es un «no» a esa propuesta (R3); sin propuesta, un punto muerto (R6).
   if (c.cierre) { if (e.preguntaAbierta?.tipo === "propuesta") { siNo(e, b, ctx, false); return; } e.calla = true; abrir(e, b, null); puntoMuerto(e, b, ctx, true); return; }
+  // «¿Qué harías tú?» (lámina 23): con tope, la misma frase de Mi perfil. Sin tope sigue el camino de siempre, que pide lo que falta.
+  if (c.pideHaria) {
+    if (!e.tope) e.tope = calcularTope(perfilTope(e), ctx);
+    if (e.tope) { decirHaria(e, b, ctx); return; }
+  }
   if (c.pideTope) {
     subir(e, e.peldano > 1 ? e.peldano : 1);
     e.noAlDato = false;

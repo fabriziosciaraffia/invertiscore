@@ -56,6 +56,8 @@ export interface Clasificacion {
   /** «No me interesa ninguno» con los 3 a la vista: un no y un cierre (06-dic-2026). */
   ningunoTres?: boolean;
   pideTope?: boolean;
+  /** «¿Qué harías tú?», «¿por dónde parto?» (lámina 23, 19-dic-2026): lo que haría Franco con su perfil, la misma frase de Mi perfil. */
+  pideHaria?: true;
   pideTres?: boolean;
   /** «Los 3 que más rinden», «top 3 por cap rate» (06-dic-2026, decisión de Fabrizio, ronda 13 experto): los 3 de mayor rinde de lo que muestra el mapa. */
   tresRinde?: boolean;
@@ -222,6 +224,9 @@ function deptoPorNombre(t: string, deptos: ReadonlyArray<{ id: string; nombres: 
 // VER EL MAPA SIN UN LUGAR (el recorrido de la página, tanda contra el banco, 10-dic-2026): «llévame al mapa a ver otros» y «Muéstrame más en
 // el mapa» recibían «Eso todavía no lo hago»: SALIR_ZONA era una lista de frases fijas. Un pedido de ver (llévame, muéstrame, ver, abre) con
 // «el mapa», o ver «más» u «otros» sin decir de qué depto, es volver a todo el mapa. Lo fija el banco de preguntas (MG-17, MG-18).
+/** «¿Qué harías tú (en mi lugar)?», «¿por dónde parto?», «¿por dónde empezarías?», «¿qué me aconsejas?» (lámina 23). Sin «cuál»: «¿cuál
+ *  harías tú?» es elegir uno de sus deptos (los 3 o el recomendado), no por dónde partir. */
+export const HARIA = /\b(que harias( tu)?|tu que harias|que haria franco|que me aconsejas( tu)?|por donde (parto|partiria|parte|partir|empiezo|empezaria|empezar|comienzo|comenzaria|comenzar|deberia (partir|empezar|comenzar)))\b/;
 const PIDE_MAPA = /\b(llevame|lleva|llevar|ir|vamos|abre|abreme|abrir|mostrar|muestrame|muestra|muestreme|ver|veo|quiero ver|ensename|volver|vuelve|vuelvo)\b[^.?]{0,24}\b(el|al|en el|del) mapa\b|\b(muestrame|muestreme|mostrar|quiero ver|ensename|dame|ver|veamos)\b (mas|otros|otras)( (deptos|departamentos|opciones|alternativas))?\s*$/;
 const SALIR_ZONA = /\b(muestrame todo$|muestrame todos los que convienen$|muestrame todo el mapa|todos los que convienen|vuelve al mapa|volver al mapa|vuelvo al mapa|volvamos al mapa|sac(a|ar|ame) la zona|quit(a|ar|ame) la zona|sin zona|todo el mapa|todo santiago)\b/;
 /** «Muéstrame todos», «muéstrame todos los de ahí», «quiero verlos todos», «muéstramelos todos» (punto 3 del 04-dic-2026). */
@@ -566,6 +571,8 @@ export function clasificar(texto0: string, e: EstadoConversacion, uf: number, de
   if (/\bdonde (si )?me alcanza|\ben (que|cual(es)?) (zona|comuna|parte|sector)s? (si )?me alcanza|\bdonde (si )?(hay|encuentro) (algo|deptos?) que me alcance/.test(sinPunt)) { out.dondeAlcanza = true; return out; }
   // «Muéstrame los que me alcanzan solo con el pie» (tanda 4, punto C): sin la renta no hay tope; lo dice el código antes de pedirla otra vez.
   if (T_SIN_RENTA.test(sinPunt) && !/\b(por ?que|para que)\b/.test(sinPunt) && !(e.perfil.renta as { valor?: number } | undefined)?.valor && !e.tope) { out.temas = ["sin_renta"]; return out; }
+  // «¿Qué harías tú?», «¿por dónde parto?» (lámina 23): lo que haría Franco con su perfil. Antes que el tope y los 3, que no lo son.
+  if (HARIA.test(sinPunt)) { out.pideHaria = true; return out; }
   if (/cuanto me alcanza|hasta cuanto|cuanto me prestan|cuanto me presta(ria)?\b|cuanto (me )?prestaria|cuanto me da el banco|que me alcanza|cuanto puedo (comprar|pagar|gastar)|cual es mi tope|para cuanto me alcanza/.test(sinPunt)) { out.pideTope = true; return out; }
   if (/\b(los (3|tres)|cual(es)? mirarias|cual(es)? me recomiendas|recomiendame)\b/.test(sinPunt)) out.pideTres = true;
   if (TRES_RINDE.test(sinPunt)) {

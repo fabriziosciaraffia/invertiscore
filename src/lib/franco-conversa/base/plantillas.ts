@@ -297,6 +297,12 @@ export const PLANTILLAS = {
   explica_tres_antes: p(true, (d) => `Porque de los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"} son los que yo miraría primero: ${lista(d.razones)}, para que compares. ¿Te los muestro?`),
   tres: p(true, (d) => `${d.total ? `Estos son 3 de los ${miles(d.total)}` : "Estos son"}${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
   tres_rinde: p(true, (d) => `Estos son los 3 que más rinden por arriendo ${d.donde}${d.pcts?.length ? ` (${lista(d.pcts.map((x: number) => pct(x)))} al año, antes de gastos)` : ""}, sin contar los de más de ${pct(d.tope)}, que suelen tener un arriendo dudoso.${d.sinTope ? " Todavía no sé cuáles te alcanzan: para eso necesito tu renta y tu pie." : " Toca uno para verlo, o pregúntame por cualquiera."}`),
+  /** «¿Qué harías tú?» (lámina 23): la frase de «Lo que haría Franco» de Mi perfil y sus razones, cada una con su dato, tal como las dice
+   *  la página. Las burbujas son de dos frases (conversar.ts › mensajesDe): la frase va sola y cada razón en la suya. Sin nada sólido, lo
+   *  dice: no inventa una recomendación. */
+  haria: p(false, (d) => [d.frase, ...(d.razones as string[])].join(" ")),
+  // Sin la cifra: el paso que sigue («Con eso te alcanzan N… ¿Te los muestro?») ya la dice.
+  haria_nada: p(false, () => "Con tu perfil no veo una diferencia clara entre tipos de depto ni comunas como para partir por uno."),
   /** Le alcanzan deptos en la vista, pero ninguno se paga con lo que dijo que pondría al mes (paso 6, 19-dic-2026). */
   tres_sin_aporte: p(true, (d) => (Number(d.clp) <= 0
     ? "De los que te alcanzan, ninguno se paga solo. Si pones algo al mes, o miramos otra zona, aparecen."

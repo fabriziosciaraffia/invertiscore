@@ -12,6 +12,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
+import { HARIA_COPY } from "@/lib/asesoria/lo-que-haria";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { BotonCirculo, BurbujaCirculo } from "@/components/chrome/CirculoFranco";
 import { CIRCULO_MS } from "@/lib/asesoria/circulo";
@@ -522,6 +523,34 @@ const OPC_EXPERIENCIA = (["primera", "uno", "varios"] as const).map((id) => ({ i
 const OPC_PREAPROBADO = (["tengo", "tramite", "no"] as const).map((id) => ({ id, texto: id === "no" ? "No" : P.perfil.preaprobado.v[id] }));
 
 /** `inicial`: la fila abierta y la hoja con que se dibuja (solo /dev/mi-perfil y el tier MI-PERFIL; la página entra con todo cerrado). */
+/** EL CÍRCULO NO TAPA EL BOTÓN NEGRO (lámina 23, parte A, 19-dic-2026): con «Lo que haría Franco» arriba del tope, el botón negro baja hasta
+ *  la altura del círculo de Franco en un celular chico (360 × 740) o con el aviso de cookies abierto. Mientras lo cruzaría, el círculo no se
+ *  dibuja; vuelve apenas la página se mueve y deja de cruzarlo (la misma regla que la frase: nunca tapa un botón). Se mide al cargar, al
+ *  moverse la página, al cambiar el tamaño y cuando el aviso de cookies cambia su alto (`--alto-aviso-cookies` en la raíz). */
+function useCirculoTapaPrincipal(): boolean {
+  const [tapa, setTapa] = useState(false);
+  useEffect(() => {
+    let r = 0;
+    const medir = () => {
+      cancelAnimationFrame(r);
+      r = requestAnimationFrame(() => {
+        const c = document.querySelector<HTMLElement>("[data-mi-perfil=franco]");
+        const b = document.querySelector<HTMLElement>("[data-mi-perfil=ver-alcanzan]");
+        if (!c || !b) { setTapa(false); return; }
+        const x = c.getBoundingClientRect(), a = b.getBoundingClientRect();
+        setTapa(x.left < a.right && x.right > a.left && x.top < a.bottom && x.bottom > a.top);
+      });
+    };
+    medir();
+    window.addEventListener("scroll", medir, { passive: true });
+    window.addEventListener("resize", medir);
+    const mo = new MutationObserver(medir);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+    return () => { cancelAnimationFrame(r); window.removeEventListener("scroll", medir); window.removeEventListener("resize", medir); mo.disconnect(); };
+  }, []);
+  return tapa;
+}
+
 export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean; frase?: TemaMiPerfil } }) {
   const [hoja, setHoja] = useState<HojaId | null>(inicial?.hoja ?? null);
   const [calculando, setCalculando] = useState(inicial?.calculando ?? false);
@@ -529,6 +558,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
   const afinarRef = useRef<HTMLHeadingElement>(null);
   const cuerpoRef = useRef<HTMLElement>(null);
   const burbujaRef = useRef<HTMLDivElement>(null);
+  const circuloTapa = useCirculoTapaPrincipal();
   // Las frases del círculo (parte D): el mensaje con que Franco plantea cada tema, con las cifras de esta página; sin mensaje, sin frase.
   const mensajes = { pie: mensajeDeTema("pie", m), plan: mensajeDeTema("plan", m), banco: mensajeDeTema("banco", m), tres: mensajeDeTema("tres", m) };
   const frase = useFraseBloque({ cuerpo: cuerpoRef, burbuja: burbujaRef, hoja, hay: { pie: !!mensajes.pie, plan: !!mensajes.plan, banco: !!mensajes.banco, tres: !!mensajes.tres }, inicial: inicial?.frase ?? null });
@@ -588,12 +618,29 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
         {/* A · el título, sin el chip del tipo de perfil (lámina 22). */}
         <h1 className="mp-h1">{P.titulo}</h1>
 
+        {/* LO QUE HARÍA FRANCO (lámina 23, parte A): arriba del tope, con el círculo de la marca; solo con tope y algo sólido que decir. */}
+        {e.k === "con_tope" && m.haria && (
+          <section className="mp-haria" data-mi-perfil="haria" aria-label={HARIA_COPY.k}>
+            <div className="mp-haria-cab">
+              <span className="mp-haria-marca" aria-hidden="true"><MarcaF tamano={15} /></span>
+              <div className="mp-haria-txt">
+                <span className="mp-haria-k">{HARIA_COPY.k}</span>
+                <p className="mp-haria-frase" data-mi-perfil="haria-frase">{m.haria.frase}</p>
+              </div>
+            </div>
+            <span className="mp-haria-k mp-haria-porque">{HARIA_COPY.porQue}</span>
+            <ul className="mp-haria-razones">
+              {m.haria.razones.map((r) => <li key={r.k} data-mi-perfil={`haria-${r.k}`}><b>{r.t}</b> {r.c}</li>)}
+            </ul>
+          </section>
+        )}
+
         {/* B · la tarjeta del tope con degradado; a medias (22c) y sin alcance (22e), la tarjeta gris. */}
         {e.k === "con_tope" && t ? (
           <section className="mp-tope" data-mi-perfil="tope" data-bloque="pie">
             <span className="mp-tope-k">{P.alcanza}</span>
             <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>
-            {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.dentro(m.dentro, m.dentroEn)}</p>}
+            {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.revise(m.revisados, m.dentro).map((x, i) => (x.b ? <b key={i}>{x.t}</b> : x.t))}</p>}
             <button type="button" className="mp-tope-ver" onClick={() => setHoja("calculo")} data-mi-perfil="ver-calculo">{P.verCalculo}</button>
           </section>
         ) : e.k === "medias" ? (
@@ -714,7 +761,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
         )}
       </main>
       {/* Fijo abajo, el círculo de Franco (CirculoFranco, el mismo del mapa) y la frase del bloque que se ve (parte D). */}
-      <BotonCirculo clase="mp-franco" href={URL_ABRIR_CHAT} etiqueta={P.abrirChat} datos={{ "data-mi-perfil": "franco" }} />
+      <BotonCirculo clase="mp-franco" href={URL_ABRIR_CHAT} etiqueta={P.abrirChat} datos={{ "data-mi-perfil": "franco", ...(circuloTapa ? { "data-sobre-principal": "1" } : {}) }} />
       {temaVisible && (
         <div ref={burbujaRef} className="mp-burbuja-caja" data-midiendo={frase.midiendo ? "1" : undefined}>
           <BurbujaCirculo clase="as-burbuja mp-burbuja" onClick={() => abrirTema(temaVisible)} datos={{ "data-mi-perfil": "frase", "data-tema": temaVisible }}>{FRASE_BLOQUE[temaVisible]}</BurbujaCirculo>

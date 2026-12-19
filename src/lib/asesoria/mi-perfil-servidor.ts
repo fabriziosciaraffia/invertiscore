@@ -10,6 +10,7 @@
 // Solo lee: ninguna lectura de la ficha (no gasta el cupo del mapa) y nada de scraped_properties salvo el lugar de los 3 (la misma
 // lectura del mapa, lugaresDeAvisos). Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
+import { resumenDeLaNoche } from "@/lib/deptos/servidor";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServiceClient } from "@/lib/supabase/service";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
@@ -64,11 +65,12 @@ export async function miPerfilDe(p: { userId: string; dispositivoHash: string | 
   const admin = createServiceClient();
   const { data: f } = await admin.from("inv_perfiles").select("*").eq("user_id", p.userId).maybeSingle();
   if (!f) return null;
-  const [cfg, universo, pre, rindeMaxTres, aviso] = await Promise.all([leerConfigGuia(admin), universoRapido(), leerPreaprobacion(admin, p.userId), leerRindeMaxTres(admin), avisoDe(admin, p.userId)]);
+  // «Revisé N deptos» (lámina 23): el resumen de la noche, el mismo de la landing y /deptos (una fila de config; si falla, sin cifra).
+  const [cfg, universo, pre, rindeMaxTres, aviso, resumen] = await Promise.all([leerConfigGuia(admin), universoRapido(), leerPreaprobacion(admin, p.userId), leerRindeMaxTres(admin), avisoDe(admin, p.userId), resumenDeLaNoche(admin).catch(() => null)]);
   // inv_documentos manda sobre lo que dijo en el chat (etapa 1 bis, 02-dic-2026).
   const aprob = aprobadaVigente(pre.doc, hoyChile());
   const enRevision = pre.estado === "en_revision" || pre.otra?.estado === "en_revision";
-  const m: MiPerfil = { ...armarMiPerfil(f as Record<string, unknown>, { m: { tasaPct: cfg.tasa, uf: cfg.uf }, aprob, enRevision, universo, rindeMaxTres }), ...aviso };
+  const m: MiPerfil = { ...armarMiPerfil(f as Record<string, unknown>, { m: { tasaPct: cfg.tasa, uf: cfg.uf }, aprob, enRevision, universo, revisados: resumen?.revisados ?? null, rindeMaxTres }), ...aviso };
   if (!m.tres.length) return m;
   // El lugar, los baños («2D2B») y el código F- de los 3: el universo no los trae. Solo lectura de tres filas.
   const ids = m.tres.map((d) => d.id);

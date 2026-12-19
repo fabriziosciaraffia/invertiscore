@@ -57,6 +57,8 @@ import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type Pant
 import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa";
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
 import { CASOS_MI_PERFIL, SIT_MI_PERFIL } from "./situaciones/mi-perfil";
+import { CASOS_HARIA, SIT_HARIA } from "./situaciones/lo-que-haria";
+import { comunasDeFila } from "../../../src/lib/asesoria/lo-que-haria";
 import { CASOS_GUION_VUELVE, SIT_GUION_VUELVE } from "./situaciones/guion-vuelve";
 import { pedidoMiPerfil, topeDeConversacion } from "../../../src/lib/asesoria/mi-perfil-cuentas";
 import { armarMiPerfil, motivoSinTope, type MiPerfil } from "../../../src/lib/asesoria/mi-perfil-armar";
@@ -447,7 +449,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
   const pagina = (f: Record<string, unknown>, aprob: { montoUF: number; banco: string | null; vigenteHasta: string | null } | null = null): MiPerfil => {
     const r = armarMiPerfil(f, { m, aprob, enRevision: false, universo: ctx.universo, rindeMaxTres: ctx.rindeMaxTres });
     const e = r.estado;
-    if (e.k === "con_tope" && r.tope) lineas.push(P.alcanza, `UF ${r.tope.topeUF.toLocaleString("es-CL")}`, r.dentro != null ? P.dentro(r.dentro, r.dentroEn) : "", P.verAlcanzan);
+    if (e.k === "con_tope" && r.tope) lineas.push(P.alcanza, `UF ${r.tope.topeUF.toLocaleString("es-CL")}`, r.dentro != null ? P.revise(r.revisados, r.dentro).map((x) => x.t).join("") : "", P.verAlcanzan);
     else if (e.k === "medias") lineas.push(P.medias.t(e.faltan.length), P.medias.c(e.faltan.length), P.medias.boton);
     else if (e.k === "no_alcanza") lineas.push(P.noAlcanza.t(e.cerca), P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(r)),
       ...e.caminos.map((c) => (c.k === "pie" ? `${P.noAlcanza.pie.t(c.masUF)} · ${P.noAlcanza.pie.c(c.topeUF)}` : c.k === "deudas" ? `${P.noAlcanza.deudas.t} · ${P.noAlcanza.deudas.c(c.topeUF)}` : `${P.noAlcanza.renta.t} · ${P.noAlcanza.renta.c(c.masCLP, c.topeUF)}`)));
@@ -526,6 +528,67 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
   const texto = lineas.join("\n");
   if (/\bpide\b|cap rate/i.test(texto.replace(/pide poner más/, ""))) f.push({ cat: "sobra", detalle: "la página dice «pide» o «cap rate»" });
   return { caso, situacion: SIT_MI_PERFIL, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, texto), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
+}
+
+// ── LO QUE HARÍA FRANCO (lámina 23, parte A, 19-dic-2026) ───────────────────
+function correrHaria(id: string, ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const falta = (d: string) => fallas.push({ cat: "falta_lo_esperado", detalle: d });
+  const sobra = (d: string) => fallas.push({ cat: "sobra", detalle: d });
+  const caso = CASOS_HARIA.find((c) => c.id === id)!;
+  const m = { tasaPct: ctx.tasaPct, uf: ctx.uf };
+  const lineas: string[] = [];
+  const nb = (t: string) => t.replace(/\u00A0/g, " ").replace(/\s+/g, " ").trim();
+  // La fila de una persona con cuenta y su perfil completo, como la guarda la conversación (dónde busca y lo que pondría, por caso).
+  const fila = (o: Record<string, unknown>): Record<string, unknown> => ({
+    experiencia: "primera", renta_liquida_clp: 3_000_000, tipo_renta: "contrato", pie_uf: 1_000, aporte_mensual_clp: 110_000, preaprobado: "no", objetivo: "arriendo",
+    otras_cuotas_clp: 0, tope_supuestos: { dicho: { experiencia: true, donde: true, renta: true, pie: true, preaprobado: true }, chips: { montos: { edad: 37 } } }, ...o,
+  });
+  /** Mi perfil y el chat con la MISMA fila: la página como la arma el servidor y el chat sembrado, con las comunas que pone la ruta. */
+  const ambos = (f: Record<string, unknown>, c: Ctx) => {
+    const mp = armarMiPerfil(f, { m, aprob: null, enRevision: false, universo: c.universo, revisados: 19_231, rindeMaxTres: c.rindeMaxTres });
+    const e = estadoInicial({ cuenta: true });
+    sembrarDesdeFila(e, f);
+    const s = turno(e, { tipo: "dice", texto: caso.texto }, { ...c, comunasPerfil: comunasDeFila(f) });
+    return { mp, s, chat: nb(s.burbujas.join(" ")) };
+  };
+  if (id === "LH-01" || id === "LH-02") {
+    const f = id === "LH-01" ? fila({ donde: "comuna", comunas: ["Ñuñoa", "Macul"] }) : fila({ donde: "convenga", comunas: [] });
+    const { mp, s, chat } = ambos(f, ctx);
+    lineas.push(`Mi perfil: ${mp.haria ? [mp.haria.frase, ...mp.haria.razones.map((r) => `${r.t} ${r.c}`)].join(" | ") : "(sin bloque)"}`, `chat: ${chat}`);
+    if (!mp.haria) { falta("Mi perfil no arma la recomendación (el caso no ejercita nada)"); }
+    else {
+      const pagina = nb([mp.haria.frase, ...mp.haria.razones.map((r) => `${r.t} ${r.c}`)].join(" "));
+      if (!chat.startsWith(pagina)) falta(`el chat no dice lo mismo que Mi perfil: «${chat.slice(0, 160)}»`);
+      if (mp.haria.razones.length < 2) falta("la recomendación tiene una sola razón: el caso no ejercita la frase completa");
+      for (const r of mp.haria.razones) if (!/\d/.test(r.c)) sobra(`la razón «${r.t}» no muestra su dato`);
+      if (s.estado.tope?.uf !== mp.tope?.topeUF) falta(`el tope del chat (UF ${s.estado.tope?.uf}) no es el de Mi perfil (UF ${mp.tope?.topeUF})`);
+      const lugar = mp.haria.razones.find((r) => r.k === "lugar");
+      if (id === "LH-02" && lugar && /elegiste/.test(lugar.c)) sobra("donde convenga dice «las que elegiste»");
+      if (id === "LH-01" && !/^(Ñuñoa|Macul)/.test(lugar?.t ?? "")) falta("con sus comunas, la recomendación no las nombra");
+      const lt = (mp.estado.k === "con_tope" && mp.dentro != null) ? PERFIL_PAGINA.revise(mp.revisados, mp.dentro).map((x) => x.t).join("") : "";
+      lineas.push(`tarjeta: ${lt}`);
+      if (lugar && /hay [\d.]+ que convienen/.test(lugar.c) && !lugar.c.includes(`hay ${mp.dentro!.toLocaleString("es-CL")} que`)) falta("el número de sus comunas no es el M de la tarjeta");
+    }
+  } else if (id === "LH-03") {
+    // Una sola comuna y una sola tipología, y todos se pagan solos: nada separa.
+    const solo = ctx.universo.filter((c) => c.comuna === "Ñuñoa" && c.dormitorios === 2).map((c) => ({ ...c, flujo: Object.fromEntries(Object.entries(c.flujo).map(([k, v]) => [k, v == null ? v : 10_000])) as typeof c.flujo }));
+    const { mp, s, chat } = ambos(fila({ donde: "comuna", comunas: ["Ñuñoa"] }), { ...ctx, universo: solo });
+    lineas.push(`Mi perfil: ${mp.haria ? mp.haria.frase : "(sin bloque)"} · estado ${mp.estado.k}`, `chat: ${chat}`);
+    if (mp.estado.k !== "con_tope") falta(`el caso no tiene tope (${mp.estado.k}): no ejercita nada`);
+    if (mp.haria) sobra(`Mi perfil arma una recomendación sin nada que la sostenga: ${mp.haria.frase}`);
+    if (/yo partiría/i.test(chat)) sobra("Franco recomienda sin nada que lo sostenga");
+    if (!/no veo una diferencia clara/.test(chat)) falta(`Franco no dice que nada separa: «${chat.slice(0, 160)}»`);
+    if (s.r.acciones.some((a) => a.tipo === "tres")) sobra("Franco muestra deptos en vez de contestar");
+  } else if (id === "LH-04") {
+    const s = turno(estadoInicial({ cuenta: true }), { tipo: "dice", texto: caso.texto }, ctx);
+    const chat = nb(s.burbujas.join(" "));
+    lineas.push(`chat: ${chat}`);
+    if (/yo partiría|no veo una diferencia/i.test(chat)) sobra("sin datos, Franco recomienda igual");
+    if (s.estado.preguntaAbierta?.tipo !== "dato" && !s.estado.opciones.length) falta(`sin datos, Franco no pide lo que falta: «${chat.slice(0, 160)}»`);
+  }
+  const f = unicas(fallas);
+  return { caso, situacion: SIT_HARIA, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, lineas.join("\n")), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
 }
 
 // ── AFINAR (paso 5) ─────────────────────────────────────────────────────────
@@ -1363,7 +1426,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrTopeCero(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_MI_PERFIL.map((c) => correrMiPerfil(c.id, ctxTope())), ...CASOS_GUION_VUELVE.map((c) => correrGuionVuelve(c.id, ctx)), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrTopeCero(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_MI_PERFIL.map((c) => correrMiPerfil(c.id, ctxTope())), ...CASOS_HARIA.map((c) => correrHaria(c.id, ctxTope())), ...CASOS_GUION_VUELVE.map((c) => correrGuionVuelve(c.id, ctx)), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

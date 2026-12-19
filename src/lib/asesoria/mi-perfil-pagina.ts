@@ -49,12 +49,13 @@ export const PERFIL_PAGINA = {
   mapa: "Mapa",
   // ── B · La tarjeta del tope (lámina 22) ──
   alcanza: "Te alcanza para deptos de hasta",
-  /** El MISMO conjunto que abre «Ver los deptos que me alcanzan» (ajuste 2 de la C, 18-dic-2026): con sus comunas, en sus comunas; sin
-   *  comunas (o sin ninguno que convenga en ellas), en todo Santiago. `comunas` null = todo Santiago. */
-  dentro: (n: number, comunas: readonly string[] | null) => {
-    const donde = comunas && comunas.length ? `en ${enComunas(comunas)}` : "en todo Santiago";
-    return n === 1 ? `Hoy hay 1 depto que conviene ${donde} dentro de ese monto.` : `Hoy hay ${miles(n)} deptos que convienen ${donde} dentro de ese monto.`;
-  },
+  /** LA SEGUNDA LÍNEA DE LA TARJETA (lámina 23, 19-dic-2026): «Revisé 19.231 deptos. Te alcanzan y convienen 38.», con las cifras en
+   *  negrita. N = los que revisó la noche (el resumen de la landing y /deptos); M = el MISMO conjunto que abre «Ver los deptos que me
+   *  alcanzan» (ajuste 2 de la C, 18-dic-2026). Sin el resumen, solo la segunda frase. */
+  revise: (revisados: number | null, m: number): Array<{ t: string; b?: true }> => [
+    ...(revisados ? [{ t: "Revisé " }, { t: `${miles(revisados)} deptos`, b: true as const }, { t: ". " }] : []),
+    { t: m === 1 ? "Te alcanza y conviene " : "Te alcanzan y convienen " }, { t: miles(m), b: true as const }, { t: "." },
+  ],
   verCalculo: "Ver cómo se calcula",
   // ── C · El botón negro ──
   verAlcanzan: "Ver los deptos que me alcanzan",

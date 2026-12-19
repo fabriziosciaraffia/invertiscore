@@ -67,6 +67,7 @@ import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { cuota, CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
 import { runMiPerfilEstado } from "./mi-perfil-estado-catch-test";
+import { runLoQueHaria } from "./lo-que-haria-catch-test";
 import { AVISO_COPY, COMUNAS_AVISO, DORMS_TODOS, actualizacionAvisoAlcance, botonAviso, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance, fueraDelSemanal, semanalConEstePerfil } from "../../../src/lib/asesoria/avisar-alcance";
 import { DIAS_VENCE_YA, INMEDIATO, desdeDelAviso, estadoYa, motivoDelAviso } from "../../../src/lib/guia/inmediato";
 import { correoInmediato, correoPreguntaYa } from "../../../src/lib/email/correo-inmediato";
@@ -390,7 +391,7 @@ export function runMiPerfil(F: (m: string) => void): void {
     const esperados = m.estado.k !== "no_alcanza" ? 1 : botonAviso({ topeUF: m.estado.topeUF, estado: m.aviso ?? "no", datos: m.datos }) ? 1 : 0;
     if (negros !== esperados) F(`4 · ${nombre}: ${negros} botones negros (van ${esperados})`);
     if (!new RegExp(`href="${URL_ABRIR_CHAT.replace(/[?]/g, "\\?")}"[^>]*data-mi-perfil="franco"`).test(h)) F(`4 · ${nombre}: sin el círculo de Franco`);
-    if (/\bpide\b|cap rate|lupa|plazo más corto|plazo corto|codeudor|Pondrías|Lo que mejora|no te conviene|\$0 a \$|hasta \$5\.000\.000/i.test(texto) || (m.estado.k !== "no_alcanza" && /Avísame/.test(texto))) F(`4 · ${nombre}: dice «pide», «cap rate», «Avísame» fuera del estado sin alcance, «Pondrías», H, I o un rango del aporte`);
+    if (/\bpide\b|cap rate|lupa|plazo más corto|plazo corto|codeudor|Pondrías al mes|Lo que mejora|no te conviene|\$0 a \$|hasta \$5\.000\.000/i.test(texto) || (m.estado.k !== "no_alcanza" && /Avísame/.test(texto))) F(`4 · ${nombre}: dice «pide», «cap rate», «Avísame» fuera del estado sin alcance, «Pondrías», H, I o un rango del aporte`);
     // H e I salieron (decisión H de la FASE 0): ni sus marcas.
     if (/data-mi-perfil="(mejora|no-conviene|caro|rinde|tipo-perfil|frase-perfil)/.test(h)) F(`4 · ${nombre}: vuelve H, I o el chip del tipo de perfil`);
     // Todo monto en pesos que se dibuja va a miles.
@@ -408,7 +409,7 @@ export function runMiPerfil(F: (m: string) => void): void {
   const [mC, mM, mA, mD, m0, mCe, mL, mS] = casos.map(([, m]) => m);
   const hC = html["completo"], hM = html["a medias"], hA = html["con preaprobación"], hD = html["con un «Sí» sin documento"], h0 = html["aporte cero"], hCe = html["cerca"], hL = html["lejos"];
   // Completo: el tope, cuántos dentro, «Ver cómo se calcula» y el botón a los que alcanzan.
-  if (mC.estado.k !== "con_tope" || !hC.includes(`data-mi-perfil="tope-cifra">UF\u00A0${mC.tope!.topeUF.toLocaleString("es-CL")}<`) || !hC.includes(`data-mi-perfil="dentro">${P.dentro(mC.dentro!, mC.dentroEn)}<`) || !hC.includes(`data-mi-perfil="ver-calculo">${P.verCalculo}<`)) F("4 · completo: la tarjeta no dice el tope, cuántos dentro o «Ver cómo se calcula»");
+  if (mC.estado.k !== "con_tope" || !hC.includes(`data-mi-perfil="tope-cifra">UF\u00A0${mC.tope!.topeUF.toLocaleString("es-CL")}<`) || !hC.includes(`data-mi-perfil="dentro">Te alcanzan y convienen <b>${mC.dentro}</b>.<`) || !hC.includes(`data-mi-perfil="ver-calculo">${P.verCalculo}<`)) F("4 · completo: la tarjeta no dice el tope, cuántos dentro o «Ver cómo se calcula»");
   if (!hC.includes(`href="${mC.urlAlcanzan!.replace(/&/g, "&amp;")}" data-mi-perfil="ver-alcanzan">${P.verAlcanzan}<`)) F("4 · completo: el botón negro no lleva a los deptos que le alcanzan");
   if (mC.faltan.length !== 0 || !hC.includes(`data-mi-perfil="dato-aporte-valor">${P.perfil.aporte.v(110_000)}<`)) F("4 · completo: falta algo o el aporte no sale en su fila");
   // La hoja del cálculo dice la regla con las cifras de la cuenta.
@@ -529,6 +530,7 @@ export function runMiPerfil(F: (m: string) => void): void {
   runCirculoD(F);
 
   // ── 10 · EL ESTADO DE LA PÁGINA (paso 6, láminas 22 a 22e, parte A): mi-perfil-estado-catch-test.ts ──
+  runLoQueHaria(F);
   runMiPerfilEstado(F);
 }
 
@@ -622,7 +624,7 @@ function runAjustesC(F: (m: string) => void): void {
     const f = portalDeUrl(new URLSearchParams(m.urlAlcanzan!.split("?")[1])).filtros;
     return U14.filter((c) => c.comprar[f.plazo as 30] && pasaFiltros({ id: c.id, comuna: c.comuna, lat: c.lat, lng: c.lng, m2: c.m2, dormitorios: c.dormitorios, precioUF: c.precioUF, flujo: null, alta: null } as unknown as PinMapa, f)).length;
   };
-  const dentroTexto = (m: MiPerfil) => { const h = dibujar(m); const i = h.indexOf('data-mi-perfil="dentro">'); return i < 0 ? "" : textoDe(h.slice(i + 24, h.indexOf("</p>", i))); };
+  const dentroTexto = (m: MiPerfil) => { const h = dibujar(m); const i = h.indexOf('data-mi-perfil="dentro">'); return i < 0 ? "" : h.slice(i + 24, h.indexOf("</p>", i)).replace(/<[^>]+>/g, ""); };
   const casos: Array<[string, MiPerfil, string]> = [
     ["sus comunas", pag14(), "en Ñuñoa, San Miguel y Estación Central"],
     ["comunas sin ninguno que convenga", pag14({ comunas: ["Las Condes"] }), "en todo Santiago"],
@@ -633,7 +635,10 @@ function runAjustesC(F: (m: string) => void): void {
     if (m.estado.k !== "con_tope" || m.dentro == null) { F(`14.2 · ${nombre}: la muestra no tiene tope (no mide)`); continue; }
     const n = delBoton(m);
     if (n === 0 || m.dentro !== n) F(`14.2 · ${nombre}: la tarjeta dice ${m.dentro} y el botón abre ${n}`);
-    const esperado = n === 1 ? `Hoy hay 1 depto que conviene ${donde} dentro de ese monto.` : `Hoy hay ${n.toLocaleString("es-CL")} deptos que convienen ${donde} dentro de ese monto.`;
+    // ⚠ ACTA 19-dic-2026 (lámina 23): la línea pasó a «Revisé N deptos. Te alcanzan y convienen M.» y ya no nombra dónde (`donde`
+    //   queda para la URL del botón, que sigue abriendo sus comunas o todo Santiago). Sin el resumen de la noche, solo la segunda frase.
+    void donde;
+    const esperado = n === 1 ? "Te alcanza y conviene 1." : `Te alcanzan y convienen ${n.toLocaleString("es-CL")}.`;
     if (dentroTexto(m) !== esperado) F(`14.2 · ${nombre}: la tarjeta dice «${dentroTexto(m)}», no «${esperado}»`);
   }
   // Con sus comunas la cuenta es menor que la de todo el mapa (la muestra lo distingue: si no, el chequeo de arriba no mediría nada).
@@ -647,7 +652,8 @@ function runAjustesC(F: (m: string) => void): void {
     const mapa = u.filter((c) => pasaFiltros({ comuna: c.comuna, lat: c.lat, lng: c.lng, dormitorios: c.dormitorios, precioUF: c.precioUF, flujo: null, alta: null } as unknown as PinMapa, f)).length;
     if (dentroDelTope(u, tope, 30) !== mapa) F(`14.2 · con tope UF ${tope} y un depto de UF ${precio}, la tarjeta cuenta ${dentroDelTope(u, tope, 30)} y el mapa muestra ${mapa}`);
   }
-  if (P.dentro(5, ["Ñuñoa", "Providencia", "Santiago", "La Florida"]) !== "Hoy hay 5 deptos que convienen en tus 4 comunas dentro de ese monto.") F("14.2 · con más de tres comunas la tarjeta no dice «en tus N comunas»");
+  // La línea de la tarjeta cambió con la lámina 23 (19-dic-2026): «Revisé N deptos. Te alcanzan y convienen M.» (§18.8); M sigue siendo
+  // este mismo conjunto.
 }
 
 /** BLOQUE 15 · LA PARTE D (paso 6, 18-dic-2026; lámina 22 y punto 12 de la aprobación de la FASE 0). */

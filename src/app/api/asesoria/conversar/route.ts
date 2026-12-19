@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { comunasDeFila } from "@/lib/asesoria/lo-que-haria";
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
@@ -285,6 +286,8 @@ export async function POST(request: Request) {
     const fila = await admin.from("inv_perfiles").select("*").eq("user_id", user.id).maybeSingle().then((r) => (r.data as Record<string, unknown> | null) ?? null, () => null);
     if (!estado.perfilLeido) sembrarDesdeFila(estado, fila);
     else if (resembrarAfinado(estado, fila)) estado.tope = calcularTope(perfilTope(estado), ctx);
+    // «Lo que haría Franco» (lámina 23): las comunas de su perfil, con la misma regla que Mi perfil, para que los dos recomienden lo mismo.
+    ctx = { ...ctx, comunasPerfil: comunasDeFila(fila) };
   }
   // A, B y C (tercera prueba): comparar en la conversación, TODO por código y antes del lector (no gasta modelo). La pantalla manda solo
   // los ids de la comparación abierta y sus condiciones; las cifras las lee el servidor (comparar-mapa-servidor.ts).

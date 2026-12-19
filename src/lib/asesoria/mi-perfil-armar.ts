@@ -7,6 +7,7 @@
 //   · El estado, «N de 6», el camino al crédito, la razón de «no cambia» y «Qué te falta»: mi-perfil-estado.ts.
 // Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
+import { comunasDeFila, loQueHariaFranco, textoLoQueHaria, type TextoHaria } from "./lo-que-haria";
 import {
   afinarDe, comunasDelMapa, cuentasDelTope, dentroDelTope, desdeQueConviene, tipoPerfilVisible, topeDeConversacion, tresConPorQue, urlLosQueAlcanzan,
   type Afinar, type CuentasTope, type Mercado,
@@ -52,8 +53,12 @@ export interface MiPerfil {
   tope: CuentasTope | null;
   /** El tope sale de una preaprobación aprobada y vigente. */
   aprobada: boolean;
-  /** «Hoy hay N deptos que convienen…»: el MISMO conjunto que abre `urlAlcanzan` (ajuste 2 de la C, 18-dic-2026). */
+  /** «Te alcanzan y convienen M»: el MISMO conjunto que abre `urlAlcanzan` (ajuste 2 de la C, 18-dic-2026; texto de la lámina 23). */
   dentro: number | null;
+  /** «Revisé N deptos» (lámina 23): los que revisó la noche (deptos/servidor.ts › resumenDeLaNoche); null si no se pudo leer. */
+  revisados: number | null;
+  /** «Lo que haría Franco» (lámina 23, parte A): la recomendación con sus razones; null si no hay nada sólido o no hay tope. */
+  haria: TextoHaria | null;
   /** Dónde cuenta `dentro` y dónde abre el botón: sus comunas del mapa, o null = todo Santiago (sin comunas, o sin ninguno que convenga
    *  en ellas: entonces el botón abre todo el mapa, no un mapa vacío). */
   dentroEn: string[] | null;
@@ -94,7 +99,7 @@ export function cuentaDelTope(fila: Record<string, unknown>, m: Mercado, aprob: 
   return { pt, topeDe, topeUF };
 }
 
-export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; aprob: AprobadaVigente | null; enRevision: boolean; universo: readonly Candidato[]; rindeMaxTres?: number }): MiPerfil {
+export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; aprob: AprobadaVigente | null; enRevision: boolean; universo: readonly Candidato[]; revisados?: number | null; rindeMaxTres?: number }): MiPerfil {
   const { m, aprob } = o;
   const { pt, topeDe, topeUF } = cuentaDelTope(fila, m, aprob);
   const sup = (fila.tope_supuestos ?? {}) as { compra?: unknown };
@@ -115,7 +120,7 @@ export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; ap
   const tope = topeUF != null && topeUF > 0 ? cuentasDelTope(pt, topeUF, m) : null;
   const plazo = tope?.plazo ?? plazoMascara(pt.edad, pt.plazoAnios);
   // Las comunas en que busca: las de su perfil (comuna, «donde convenga» con comunas de antes, o «cerca» de la asesoría vieja).
-  const comunas = fila.donde === "comuna" || fila.donde === "convenga" || fila.donde === "cerca" ? comunasFila : [];
+  const comunas = comunasDeFila(fila);
   // El estado mira todo el mapa (¿le alcanza algo que conviene?); la tarjeta y el botón, el mismo conjunto: sus comunas del mapa si en
   // ellas hay alguno, y si no, todo Santiago.
   const dentroTodo = tope ? dentroDelTope(o.universo, tope.topeUF, plazo) : null;
@@ -135,8 +140,10 @@ export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; ap
   const tres = estado.k === "con_tope" && tope
     ? tresConPorQue(o.universo, { plazo, aporte: datos.aporte, topeUF: tope.topeUF, comunas, enLugar: fila.donde === "metro" ? cercaDelMetro : undefined, uf: m.uf, rindeMaxTres: o.rindeMaxTres })
     : [];
+  // LO QUE HARÍA FRANCO (lámina 23): la misma función y los mismos datos que el chat (lo-que-haria.ts), sobre el conjunto del botón.
+  const h = estado.k === "con_tope" && tope ? loQueHariaFranco({ universo: o.universo, topeUF: tope.topeUF, plazo, comunas, aporte: datos.aporte, uf: m.uf }) : null;
   return {
-    estado, tope, aprobada: !!aprob, dentro, dentroEn,
+    estado, tope, aprobada: !!aprob, dentro, dentroEn, revisados: o.revisados ?? null, haria: h ? textoLoQueHaria(h) : null,
     urlAlcanzan: tope ? urlLosQueAlcanzan(tope.topeUF, plazo, dentroEn ?? []) : null,
     datos, faltan, afinar,
     razones: { deudas: razon("deudas", afinar.deudas.efecto), renta2: razon("renta2", afinar.renta2.efecto), edad: razon("edad", afinar.edad.efecto) },

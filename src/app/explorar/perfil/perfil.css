@@ -19,6 +19,22 @@
 .mp-tope-uf { font-size: 38px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
 .mp-tope-n { margin: 10px 0 0; font-size: 14px; line-height: 1.4; }
 
+/* ── Lo que haría Franco (lámina 23, parte A): una tarjeta clara con el círculo de la marca, la frase y «Por qué». ── */
+.mp-haria { display: flex; flex-direction: column; gap: 6px; padding: 12px 16px; border: 1px solid #E3E6EB; border-radius: 18px; background: #F8F9FA; }
+[data-theme="dark"] .mp-haria { border-color: var(--franco-border); background: var(--franco-card); }
+.mp-haria-cab { display: flex; align-items: flex-start; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid #E3E6EB; }
+[data-theme="dark"] .mp-haria-cab { border-bottom-color: var(--franco-border); }
+.mp-haria-marca { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #14181F; }
+.mp-haria-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mp-haria-k { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #5B6472; }
+[data-theme="dark"] .mp-haria-k { color: #A3A9B3; }
+.mp-haria-porque { margin-top: 2px; }
+.mp-haria-frase { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.mp-haria-razones { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0 0 0 16px; list-style: disc; font-size: 13.5px; line-height: 1.45; color: #3A3F48; }
+.mp-haria-razones li::marker { color: #2B558F; }
+[data-theme="dark"] .mp-haria-razones { color: #C4C9D1; }
+.mp-haria-razones b { color: var(--franco-text, #0F0F0F); font-weight: 700; }
+
 /* El único botón negro de la pantalla. */
 .mp-principal { width: 100%; min-height: 52px; display: flex; align-items: center; justify-content: center; padding: 0 18px; border: 0; border-radius: 26px; background: #14181F; color: #FFFFFF; font-family: inherit; font-size: 15px; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
 .mp-principal:disabled { opacity: 0.45; cursor: default; }
@@ -77,6 +93,8 @@
 
 /* El círculo de Franco, como en Mis deptos: 60 px, fijo abajo a la derecha; sube con el aviso de cookies. */
 .mp-franco { position: fixed; right: 16px; bottom: calc(20px + env(safe-area-inset-bottom) + var(--alto-aviso-cookies, 0px)); z-index: 6; width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #14181F; box-shadow: 0 6px 18px rgba(20, 24, 31, 0.28); text-decoration: none; }
+/* Mientras cruzaría el botón negro, el círculo no se dibuja (useCirculoTapaPrincipal, lámina 23). */
+.mp-franco[data-sobre-principal], .mp-franco[data-sobre-principal] ~ .mp-burbuja-caja { visibility: hidden; }
 .mp-franco:focus-visible { outline: 2px solid var(--franco-text, #0F0F0F); outline-offset: 3px; }
 @media (min-width: 768px) {
   .mp-franco { right: max(16px, calc(50% - 280px - 76px)); }

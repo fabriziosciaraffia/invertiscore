@@ -4,7 +4,7 @@
 // la calle se vea. `?caso=`: «completo», «medias» (falta lo que recibe), «faltan» (con tope, sin aporte ni preaprobación dicha), «aprobada»
 // (preaprobación aprobada y vigente), «dicha» (dijo «Sí» sin documento), «aporte-cero», «cerca» y «lejos» (no alcanza), «sin-credito»
 // (las deudas dejan el tope en cero), «deudas-igual», «edad-igual» y «renta2» (Para afinar). La página no lee la base (las fotos sí, por su
-// ruta). Gate en el servidor: dev y previews de Vercel sí; producción, 404.
+// ruta). «haria» y «haria-medias»: «Lo que haría Franco» con sus razones (lámina 23). Gate en el servidor: dev y previews de Vercel sí; producción, 404.
 import { notFound } from "next/navigation";
 import type { Candidato } from "@/lib/asesoria/aporte";
 import { armarMiPerfil, type MiPerfil } from "@/lib/asesoria/mi-perfil-armar";
@@ -33,6 +33,21 @@ const UNIVERSO: Candidato[] = [
   cand("074f3973-ca68-49f5-9f7c-5aa8e05f6345", "Estación Central", 1, 36, 2100, 38_000, 78),
   ...Array.from({ length: 9 }, (_, i) => cand(`muestra-${i}`, ["Ñuñoa", "San Miguel", "Santiago"][i % 3], 2, 55, 3200 + i * 180, -140_000 - i * 20_000, 70)),
 ];
+// «Lo que haría Franco» (lámina 23, parte A): con el universo chico no hay grupos de 15, así que el bloque no sale. `?caso=haria` usa un
+// universo de muestra más grande en Ñuñoa y Macul, donde los de un dormitorio rinden 5,4 % y los de dos 4,6 %, y algunos piden más de lo que
+// pondría; `?caso=haria-medias`, uno donde solo la plata separa (una tipología y una comuna).
+const candR = (id: string, comuna: string, dormitorios: number, precioUF: number, rinde: number, flujo: number, score: number): Candidato => ({
+  ...cand(id, comuna, dormitorios, dormitorios === 1 ? 34 : 52, precioUF, flujo, score), arriendo: Math.round((precioUF * MERCADO.uf * rinde) / 12 / 1000) * 1000,
+});
+const UNIVERSO_HARIA: Candidato[] = [
+  ...UNIVERSO,
+  ...Array.from({ length: 40 }, (_, i) => candR(`haria-1d-${i}`, i % 2 ? "Macul" : "Ñuñoa", 1, 2000 + i * 15, 0.054, i % 5 ? -60_000 : -160_000, 75)),
+  ...Array.from({ length: 40 }, (_, i) => candR(`haria-2d-${i}`, i % 2 ? "Macul" : "Ñuñoa", 2, 2500 + i * 15, 0.046, i % 4 ? -90_000 : -180_000, 72)),
+];
+const UNIVERSO_MEDIAS: Candidato[] = [
+  ...UNIVERSO,
+  ...Array.from({ length: 30 }, (_, i) => candR(`medias-${i}`, "Ñuñoa", 2, 2400 + i * 15, 0.05, i % 3 ? -70_000 : -200_000, 74)),
+];
 const DICHO = { dicho: { experiencia: true, donde: true, renta: true, pie: true, preaprobado: true }, chips: { montos: { edad: 37 } } };
 /** Una fila de muestra de inv_perfiles, completa: los seis datos dichos. */
 const FILA: Record<string, unknown> = {
@@ -41,13 +56,15 @@ const FILA: Record<string, unknown> = {
 };
 const APROBADA: AprobadaVigente = { montoUF: 3400, banco: "Banco de muestra", vigenteHasta: "2027-03-01" };
 
-function armar(fila: Record<string, unknown>, aprob: AprobadaVigente | null = null): MiPerfil {
-  const m = armarMiPerfil(fila, { m: MERCADO, aprob, enRevision: false, universo: UNIVERSO });
+function armar(fila: Record<string, unknown>, aprob: AprobadaVigente | null = null, universo: Candidato[] = UNIVERSO): MiPerfil {
+  const m = armarMiPerfil(fila, { m: MERCADO, aprob, enRevision: false, universo, revisados: 19_231 });
   return { ...m, tres: m.tres.map((d) => ({ ...d, lugar: DETALLE[d.id]?.lugar ?? null, banos: DETALLE[d.id]?.banos ?? null, codigo: DETALLE[d.id]?.codigo ?? null })) };
 }
 
 function caso(c: string): MiPerfil {
   const conDicho = (d: Record<string, boolean>) => ({ ...DICHO, dicho: d });
+  if (c === "haria") return armar({ ...FILA, comunas: ["Ñuñoa", "Macul"], pie_uf: 900 }, null, UNIVERSO_HARIA);
+  if (c === "haria-medias") return armar({ ...FILA, comunas: ["Ñuñoa"], pie_uf: 900 }, null, UNIVERSO_MEDIAS);
   if (c === "medias") return armar({ ...FILA, renta_liquida_clp: null, experiencia: null, aporte_mensual_clp: null, tope_supuestos: conDicho({ donde: true, pie: true }) });
   if (c === "faltan") return armar({ ...FILA, aporte_mensual_clp: null, tope_supuestos: conDicho({ experiencia: true, donde: true, renta: true, pie: true }) });
   if (c === "aprobada") return armar({ ...FILA, pie_uf: 2000, preaprobado: "tengo" }, APROBADA);
