@@ -14,7 +14,7 @@ import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { execSync } from "node:child_process";
 import { decidir, dividendoDe, type Ctx } from "../../../src/lib/franco-conversa/base/decidir";
-import { estadoInicial, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
+import { estadoInicial, OPC_SEGUIR_GUION, type EstadoConversacion, type Evento } from "../../../src/lib/franco-conversa/base/estado";
 import { buscarLugar } from "../../../src/lib/franco-conversa/base/zona";
 import { COMPARAR_MAPA_COPY as K_CMP, COMPARAR_MAPA_MAX, conCifrasDelServidor, nombresComparar, type DeptoCmpMapa } from "../../../src/lib/explorar/comparar-mapa";
 import { tarjetaCmpMapa } from "../../../src/lib/franco-conversa/base/comparar-mapa-charla";
@@ -57,6 +57,7 @@ import { CASOS_DEPTO, loQueMuestra, type CasoDepto, type LoQueMuestra, type Pant
 import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa";
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
 import { CASOS_MI_PERFIL, SIT_MI_PERFIL } from "./situaciones/mi-perfil";
+import { CASOS_GUION_VUELVE, SIT_GUION_VUELVE } from "./situaciones/guion-vuelve";
 import { pedidoMiPerfil, topeDeConversacion } from "../../../src/lib/asesoria/mi-perfil-cuentas";
 import { armarMiPerfil, motivoSinTope, type MiPerfil } from "../../../src/lib/asesoria/mi-perfil-armar";
 import { PERFIL_PAGINA } from "../../../src/lib/asesoria/mi-perfil-pagina";
@@ -754,6 +755,96 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
   }
 }
 
+// ── EL GUION QUE VUELVE (paso 6, 19-dic-2026) ───────────────────────────────
+/** El guion de verdad hasta que la pregunta abierta es `clave` (con el perfil «chico» o el «grande» de la fase 0). */
+function guionHasta(ctx: Ctx, clave: string, grande: boolean): EstadoConversacion {
+  const R: Record<string, Evento> = {
+    renta: { tipo: "dice", texto: grande ? "3.000.000" : "1.800.000" }, renta2: { tipo: "dice", texto: "1.000.000" }, edad: { tipo: "dice", texto: "35" },
+    pie: { tipo: "dice", texto: grande ? "UF 1.000" : "UF 400" }, deudas: { tipo: "dice", texto: "0" }, aporte: { tipo: "dice", texto: "$100.000" },
+  };
+  let s = turno(estadoInicial({ cuenta: true }), { tipo: "empezar" }, ctx);
+  for (let i = 0; i < 16; i++) {
+    const pa = s.estado.preguntaAbierta;
+    if (s.estado.modo !== "guion" || pa?.tipo !== "dato" || pa.clave === clave) break;
+    s = turno(s.estado, R[pa.clave] ?? { tipo: "toca", id: s.estado.opciones[0]?.id ?? "" }, ctx);
+  }
+  return s.estado;
+}
+function correrGuionVuelve(id: string, ctx: Ctx): Resultado {
+  const fallas: Falla[] = [];
+  const falta = (d: string) => fallas.push({ cat: "falta_lo_esperado", detalle: d });
+  const sobra = (d: string) => fallas.push({ cat: "sobra", detalle: d });
+  const D = (texto: string): Evento => ({ tipo: "dice", texto }), T = (id: string): Evento => ({ tipo: "toca", id });
+  const SEGUIR = OPC_SEGUIR_GUION.texto;
+  const lineas: string[] = [];
+  const correr = (clave: string, grande: boolean, evs: Evento[]) => {
+    let e = guionHasta(ctx, clave, grande);
+    const out: Array<{ s: SalidaTurno; e: EstadoConversacion }> = [];
+    for (const ev of evs) {
+      const s = turno(e, ev, ctx);
+      e = s.estado;
+      out.push({ s, e });
+      lineas.push(`> ${ev.tipo === "dice" ? ev.texto : ev.tipo === "toca" ? `[${ev.id}]` : ev.tipo}: ${s.burbujas.join(" ¶ ")}${s.opciones.length ? ` [${s.opciones.join(" · ")}]` : ""}`);
+    }
+    if (!out.some((x) => x.e.modo === "libre")) falta("el caso no salió del guion");
+    return { out, e };
+  };
+  // El retome: la respuesta completa primero, después solo «Seguir con las preguntas», sin la pregunta del guion en el mismo turno.
+  // (El botón del mismo nombre que deja la vara estricta para el dato que Franco pidió fuera del guion —las deudas, en el camino A— no es
+  // el retome: el retome deja abierta la pregunta pendiente del guion.)
+  const esRetome = (x: { s: SalidaTurno; e: EstadoConversacion }, clave?: string) => x.s.opciones.length === 1 && x.s.opciones[0] === SEGUIR && x.e.modo === "libre"
+    && x.e.preguntaAbierta?.tipo === "dato" && (!clave || x.e.preguntaAbierta.clave === clave);
+  const retomaEn = (out: Array<{ s: SalidaTurno; e: EstadoConversacion }>, clave: string) => out.findIndex((x) => esRetome(x, clave));
+  const positivo = (clave: string, grande: boolean, evs: Evento[], esperado: string, conFrase: boolean) => {
+    const { out, e } = correr(clave, grande, evs);
+    const i = retomaEn(out, esperado);
+    if (i < 0) { falta(`no retoma lo pendiente («${esperado}»): ${out.map((x) => x.s.opciones.join("|") || "—").join(" / ")}`); return; }
+    if (i !== out.length - 1) falta(`retoma antes de lo esperado (turno ${i + 1} de ${out.length})`);
+    const r = out[i];
+    if (r.e.preguntaAbierta?.tipo !== "dato" || r.e.preguntaAbierta.clave !== esperado) falta(`el retome deja abierta otra pregunta (${JSON.stringify(r.e.preguntaAbierta)})`);
+    if (!r.s.burbujas.length) falta("el retome sale sin respuesta (solo el botón)");
+    if (r.s.partes.some((p) => p === "guion" || p.startsWith("pedir_"))) sobra("la pregunta del guion sale en el mismo turno que la respuesta");
+    if (conFrase !== r.s.partes.includes("retoma_pendiente")) (conFrase ? falta : sobra)(`la frase «Me quedan… preguntas» ${conFrase ? "no sale en el turno sin otra respuesta" : "sale sobre una respuesta"}`);
+    // Al tocarlo, la pregunta que quedó pendiente, en el guion.
+    const s = turno(e, T(OPC_SEGUIR_GUION.id), ctx);
+    lineas.push(`> [Seguir con las preguntas]: ${s.burbujas.join(" ¶ ")}`);
+    if (s.estado.modo !== "guion" || s.estado.preguntaAbierta?.tipo !== "dato" || s.estado.preguntaAbierta.clave !== esperado) falta(`«Seguir con las preguntas» no pregunta «${esperado}» (${JSON.stringify(s.estado.preguntaAbierta)})`);
+  };
+  const nunca = (out: Array<{ s: SalidaTurno; e: EstadoConversacion }>, desde = 0, motivo = "") => {
+    const j = out.findIndex((x, k) => k >= desde && x.s.opciones.includes(SEGUIR));
+    if (j >= 0) sobra(`retoma ${motivo} (turno ${j + 1})`);
+  };
+  if (id === "RG-01") positivo("aporte", false, [D("Muéstrame en metro Manquehue"), D("no tengo deudas"), D("ok")], "aporte", true);
+  else if (id === "RG-01b") positivo("aporte", false, [D("Muéstrame en metro Manquehue"), T("deudas:no"), D("ok")], "aporte", true);
+  else if (id === "RG-02") positivo("aporte", true, [D("Muéstrame en Ñuñoa"), D("muéstrame los 3")], "aporte", false);
+  else if (id === "RG-03") positivo("aporte", true, [D("¿hasta cuánto me alcanza?"), D("sí"), D("muéstrame los 3")], "aporte", false);
+  else if (id === "RG-04") positivo("financiamiento", true, [D("¿Cuánto cobras?"), D("Muéstrame en Ñuñoa"), D("muéstrame los 3")], "financiamiento", false);
+  else if (id === "RG-05") positivo("deudas", true, [D("Muéstrame en Ñuñoa"), T("si")], "deudas", false);
+  else if (id === "RG-06") { const { out } = correr("financiamiento", true, [D("no"), D("Muéstrame en Ñuñoa"), D("muéstrame los 3")]); nunca(out, 0, "después de que dijo que no"); }
+  else if (id === "RG-07") {
+    const { out } = correr("aporte", true, [D("Muéstrame en Ñuñoa"), D("muéstrame los 3"), D("¿y en Providencia?"), D("muéstrame los 3")]);
+    if (!esRetome(out[1])) falta("no retoma tras sus 3 (el caso no ejercita la segunda vez)");
+    nunca(out, 2, "otra vez después de que la persona cambió de tema");
+  } else if (id === "RG-08") {
+    const { out } = correr("aporte", true, [D("Muéstrame en Ñuñoa"), D("compara Ñuñoa con Providencia"), D("¿y cuál rinde más?")]);
+    nunca(out, 1, "en medio de la comparación");
+    if (!out[1]?.s.burbujas.some((t) => /comunas/.test(t))) falta("el caso no abrió la comparación de las dos comunas");
+  } else if (id === "RG-10") {
+    const { out } = correr("pie", true, [D("0"), D("Muéstrame en Ñuñoa"), D("ok"), D("gracias")]);
+    nunca(out, 0, "sin pie (el guion terminó)");
+    if (!out[3]?.s.partes.includes("despedida")) falta("el caso no llega a un turno sin botones (no ejercita el retome)");
+  } else if (id === "RG-09") {
+    const { out } = correr("aporte", true, [D("Muéstrame en Ñuñoa"), D("muéstrame los 3"), D("$100.000")]);
+    if (!esRetome(out[1])) falta("no retoma tras sus 3");
+    const u = out[2];
+    if (!u || u.e.modo !== "guion" || u.e.preguntaAbierta?.tipo !== "dato" || u.e.preguntaAbierta.clave !== "financiamiento") falta(`contestó el retome y el guion no sigue con el financiamiento (${JSON.stringify(u?.e.preguntaAbierta)})`);
+    if (!u?.s.burbujas.some((t) => t.includes("Anotado: hasta $100.000 al mes."))) falta("no anota el aporte");
+  }
+  const caso = CASOS_GUION_VUELVE.find((c) => c.id === id)!;
+  const f = unicas(fallas);
+  return { caso, situacion: SIT_GUION_VUELVE, corridas: [{ donde: "pantalla", salida: salidaPantalla(ctx, lineas.join("\n")), fallas: f }], fallas: f, gravesSinLector: f.filter((x) => (GRAVES as readonly string[]).includes(x.cat)), pasa: !f.length };
+}
+
 const mdId = (n: number) => `bbbbbbbb-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const mdInf = (n: number, p: Partial<FilaInforme> = {}): FilaInforme => ({ tipo: "informe", avisoId: mdId(n), modalidad: "larga", informeId: `inf-${n}`, creado: "2026-12-01T00:00:00Z", comuna: "Ñuñoa", lugar: "Metro Chile España", codigo: 69000 + n, dormitorios: 2, banos: 1, m2: 50, veredicto: "comprar", publicado: true, cifras: { precioUF: 3000, arriendo: 700_000, rindePct: 7, alMes: 10_000 }, ...p });
 const mdOrden = (n: number, tuyo: boolean): FilaOrden => ({ tipo: "orden", avisoId: mdId(n), modalidad: "larga", informeId: null, comuna: "Providencia", lugar: "Pedro de Valdivia", codigo: 48213, dormitorios: 1, banos: 1, m2: 38, veredicto: "comprar", publicado: true, cifras: { precioUF: 2773, arriendo: null, rindePct: null, alMes: null },
@@ -1272,7 +1363,7 @@ function listado(): string {
 /** Corre el banco entero (sin escribir nada). Lo usan esta línea de comandos y el tier BANCO del QUICK. */
 export function correrBanco(): { rs: Resultado[]; rojos: Record<string, string[]>; rojasAnotadas: Record<string, string[]> } {
   const ctx = ctxBanco();
-  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrTopeCero(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_MI_PERFIL.map((c) => correrMiPerfil(c.id, ctxTope())), ...CASOS_DEPTO.map((c) => correrDepto(c))];
+  const rs: Resultado[] = [...CASOS_MAPA_GUION.map((c) => correrMapa(c, ctx)), ...CASOS_COMPARACION.map((c) => correrCmp(c, ctx)), ...CASOS_DUDA.map((c) => correrDuda(c, ctx)), ...CASOS_PERFIL.map((c) => correrPerfil(c, ctx)), ...CASOS_LENTE.map((c) => correrLente(c, ctxTope())), ...CASOS_ZONAS.map((c) => correrZonas(c, ctxZonas())), ...CASOS_CODIGOS.map((c) => correrCodigos(c, ctxTope())), correrVistaChat(ctxTope()), correrTopeCero(ctxTope()), correrPrecioBajoAnalizar(ctxTope()), correrPrecioBajoAnalizarStr(ctxTope()), correrPrecioBajoGuardados(ctxTope()), correrEnlaceSalio(ctxTope(), true), correrEnlaceSalio(ctxTope(), false), correrEnlaceN10(ctxTope()), correrEnlaceComparar(ctxTope()), correrEnlaceBienvenida(ctxTope()), correrEnlaceSinInforme(ctxTope()), ...CASOS_MIS_DEPTOS.map((c) => correrMisDeptos(c.id, ctxTope())), ...CASOS_MI_PERFIL.map((c) => correrMiPerfil(c.id, ctxTope())), ...CASOS_GUION_VUELVE.map((c) => correrGuionVuelve(c.id, ctx)), ...CASOS_DEPTO.map((c) => correrDepto(c))];
   // El chequeo de coherencia (tanda 2): cada respuesta contra los datos de su escenario, y las respuestas de un mismo escenario entre sí.
   const afirmaciones: Array<{ caso: string; donde: string; afirma: ReturnType<typeof revisar>["afirma"] }> = [];
   for (const r of rs) for (const k of r.corridas) {

@@ -94,7 +94,7 @@ export class B {
 }
 /** Las partes que preguntan lo que le falta a Franco para responder: de cuál depto habla. */
 const ACLARA = new Set<string>(["tres_cual", "cual_depto"]);
-const PASO = new Set<string>(["zonas_conclusion", "zonas_resp", "que_comparar", "con_cual_zona", "cuales_zonas", "los_n", "los_n_otra", "cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta", "tres_sin_aporte"]);
+const PASO = new Set<string>(["zonas_conclusion", "zonas_resp", "que_comparar", "con_cual_zona", "cuales_zonas", "los_n", "los_n_otra", "cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "retoma_pendiente", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta", "tres_sin_aporte"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -1963,6 +1963,51 @@ function retomarGuionUnaVez(e: EstadoConversacion, e0: EstadoConversacion, b: B,
   abrir(e, b, pa0, OPC_GUION[pa0.clave] ?? [], MONTOS.has(pa0.clave) ? pa0.clave : null);
 }
 
+/** EL GUION QUE VUELVE A LO PENDIENTE (paso 6, 19-dic-2026; la fase 0 del mismo día y las reglas de Fabrizio). La marca: la conversación
+ *  pasó del guion al modo libre con preguntas por hacer, sin que la persona dijera que no (`noAlDato` o el dato que no dará), sin pie (el
+ *  camino sin pie) y sin preaprobación con monto (ahí el guion termina). El punto de retome, uno solo, al final del turno:
+ *  · Franco responde primero lo que le preguntaron, completo: el retome va después, como el botón «Seguir con las preguntas»;
+ *  · una sola vez por pregunta pendiente (`retomados`): si la persona lo deja pasar y cambia de tema, no insiste;
+ *  · nunca en medio de una comparación ni de una respuesta que dejó su propia pregunta, sus botones o su campo: espera a un turno que
+ *    termine sin ellos;
+ *  · solo en un turno de la persona (escribió o tocó algo), nunca por el reloj ni por mover el mapa.
+ *  Si el turno no trae otra respuesta («Cuando quieras, aquí estoy»), la frase dice cuántas preguntas quedan. Lo fijan el banco
+ *  (situación «El guion que vuelve», un caso por camino) y el tier FRANCO-BASE §32. */
+const CIERRA_SIN_RESPUESTA = new Set<string>(["despedida", "retomar_corto"]);
+function faltanDelGuion(e: EstadoConversacion): ClaveDato[] {
+  return ORDEN_GUION.filter((k) => !noLoDara(e, k) && !tiene(e, k) && !((k === "renta2" || k === "tipoRenta2") && valorDe(e, "compra") !== "dos"));
+}
+function marcarPendiente(e: EstadoConversacion, e0: EstadoConversacion): void {
+  const termino = (tiene(e, "pie") && (valorDe<number>(e, "pie") ?? 0) <= 0) || (valorDe<number>(e, "preaprobadoUF") ?? 0) > 0;
+  if (e.modo === "guion" || e.noAlDato || termino || !siguienteGuion(e)) { delete e.guionPendiente; return; }
+  if (e0.modo === "guion" && e.modo === "libre") e.guionPendiente = siguienteGuion(e);
+}
+function retomarPendiente(e: EstadoConversacion, e0: EstadoConversacion, b: B, ev: Evento, ctx: Ctx): void {
+  // Contestó la pregunta retomada escribiendo el dato (en vez de tocar «Seguir con las preguntas»): el guion sigue, con el acuse y la
+  // pregunta que viene, como si hubiera tocado el botón.
+  const pa0 = e0.preguntaAbierta;
+  if (pa0?.tipo === "dato" && e0.modo === "libre" && (e0.retomados ?? []).includes(pa0.clave) && !tiene(e0, pa0.clave) && tiene(e, pa0.clave) && e.modo === "libre") {
+    b.partes = b.partes.filter((x) => x.p.startsWith("acuse_") || TARJETA_PARTE.has(x.p));
+    b.opciones = []; b.campo = null;
+    e.preguntaAbierta = null;
+    e.modo = "guion";
+    delete e.guionPendiente;
+    pasoGuion(e, b, ctx);
+    return;
+  }
+  marcarPendiente(e, e0);
+  const k = e.guionPendiente ? siguienteGuion(e) : null;
+  if (!k || (ev.tipo !== "dice" && ev.tipo !== "toca")) return;
+  if ((e.retomados ?? []).includes(k)) return;
+  if (!b.partes.length || b.opciones.length || b.campo || e.preguntaAbierta) return;
+  if (e.cmpMapa?.turno === e.turno || e.cmpZonas?.turno === e.turno) return;
+  e.retomados = [...(e.retomados ?? []), k];
+  e.preguntaAbierta = { tipo: "dato", clave: k };
+  b.opciones = [OPC_SEGUIR_GUION];
+  const n = faltanDelGuion(e).filter((x) => x !== "donde").length;
+  if (n > 0 && b.partes.every((x) => CIERRA_SIN_RESPUESTA.has(x.p))) { b.partes = []; b.di("retoma_pendiente", { n }); }
+}
+
 /** Lo que Franco dijo en los últimos turnos (`decidir` lo guarda al final de cada turno). */
 const e0dichos = (e: EstadoConversacion): readonly string[] => e.dichos ?? [];
 /** La pregunta del guion dicha corta, para retomarla sin repetirla entera. */
@@ -2194,6 +2239,7 @@ export function decidir(e0: EstadoConversacion, ev: Evento, ctx: Ctx): { estado:
     b.partes.push({ p: "duda", pregunta: ev.texto.trim(), sobre: null });
   }
   if (ev.tipo === "dice" && b.partes.length === 0 && b.opciones.length > 0) b.di("retomar_corto");
+  retomarPendiente(e, e0, b, ev, ctx);
   // SUGERENCIAS DE PREGUNTAS (06-dic-2026, encargo de Fabrizio; sugerencias.ts): la que tocó o escribió igual ya no vuelve a salir.
   if (ev.tipo === "dice" && esSugerencia(ev.texto)) e.preguntadas = Array.from(new Set([...(e.preguntadas ?? []), claveSugerencia(ev.texto)])).slice(-24);
   const sug = b.partes.length === 0 ? { estado: null, lista: [] as string[] } : sugerenciasDelTurno(e, b, ctx);

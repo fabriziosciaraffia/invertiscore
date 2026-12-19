@@ -2156,6 +2156,22 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     for (const m of matrizGuion(ctx)) F(m);
     // ── §31 · comparar en la conversación del mapa, el guion que se retoma una vez y el perfil guardado (tercera prueba, franco-base-comparar.ts) ──
     for (const m of compararCharla(ctx)) F(m);
+    // ── §32 · el guion que vuelve a lo pendiente (paso 6, 19-dic-2026; los casos por camino viven en el banco, «El guion que vuelve»).
+    // Lo que el banco no puede ejercitar con datos reales: toda comparación termina hoy con sus propios botones (que ya frenan el retome),
+    // así que el resguardo de la comparación se lee del código; y el retome es solo de un turno de la persona, nunca del reloj ni del mapa.
+    {
+      const dec = sinComentarios(leer(`${DIR_BASE}/decidir.ts`));
+      const fn = dec.match(/function retomarPendiente\([^]*?\n\}/)?.[0] ?? "";
+      if (!fn) F("§32 · NO CORRIÓ: no encontré retomarPendiente en decidir.ts");
+      else {
+        if (!/if \(e\.cmpMapa\?\.turno === e\.turno \|\| e\.cmpZonas\?\.turno === e\.turno\) return;/.test(fn)) F("§32 · el retome no se frena en medio de una comparación (cmpMapa o cmpZonas de este turno)");
+        if (!/if \(!k \|\| \(ev\.tipo !== "dice" && ev\.tipo !== "toca"\)\) return;/.test(fn)) F("§32 · el retome no es solo de un turno de la persona (escribió o tocó)");
+        if (!/b\.opciones = \[OPC_SEGUIR_GUION\];/.test(fn)) F("§32 · el retome no deja solo «Seguir con las preguntas»");
+      }
+      if (!/unaSolaRespuesta\(e, e0, b\);\s*respuestaSola\(e, e0, b\);[^]*?retomarPendiente\(e, e0, b, ev, ctx\);/.test(dec)) F("§32 · el retome no corre después de armar la respuesta (respuestaSola antes que retomarPendiente)");
+      const retoma = (n: number) => PLANTILLAS.retoma_pendiente.variantes[0]({ n });
+      if (retoma(3) !== "Me quedan 3 preguntas para afinar lo que te alcanza." || retoma(1) !== "Me queda 1 pregunta para afinar lo que te alcanza.") F("§32 · la frase del retome no es la aprobada");
+    }
   } catch (err) {
     F(`el tier reventó: ${(err as Error).stack ?? err}`);
   }

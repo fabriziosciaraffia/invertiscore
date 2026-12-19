@@ -350,6 +350,9 @@ export const PLANTILLAS = {
     : d.motivo === "ver" ? "Sin cuenta no puedo abrirte ese depto. ¿La creamos o sigues mirando?"
     : "Sin cuenta no puedo guardar tu perfil ni avisarte. ¿La creamos o sigues mirando?")),
   despedida: p(true, () => "Cuando quieras, aquí estoy."),
+  /** EL GUION QUE VUELVE (19-dic-2026): en vez de «Cuando quieras, aquí estoy», cuando quedaron preguntas del guion por hacer. Va con el
+   *  botón «Seguir con las preguntas». */
+  retoma_pendiente: p(true, (d) => (Number(d.n) === 1 ? "Me queda 1 pregunta para afinar lo que te alcanza." : `Me quedan ${miles(Number(d.n))} preguntas para afinar lo que te alcanza.`)),
   /** «No me interesa ninguno» tras los 3 (06-dic-2026): el no se anota y la puerta queda abierta, sin insistir. */
   ninguno_tres: p(true, () => "Anotado, ninguno de estos. Cuando quieras, buscamos otros."),
 

@@ -159,6 +159,12 @@ export interface EstadoConversacion {
   /** D (tercera prueba): la pregunta del guion que Franco ya retomó UNA vez después de atender otro pedido. Si la persona pide otra cosa
    *  en vez de contestarla, no la vuelve a retomar (queda en el modo libre). */
   guionRetomado?: string | null;
+  /** EL GUION QUE VUELVE (paso 6, 19-dic-2026, decisión de Fabrizio): la conversación dejó el guion con preguntas por hacer (un pedido
+   *  del mapa, el tope, un botón de la respuesta) sin que la persona dijera que no. Mientras quede alguna, Franco la retoma después de
+   *  responder (decidir.ts › retomarPendiente). Se borra al volver al guion o cuando ya no falta ninguna. */
+  guionPendiente?: string | null;
+  /** Las preguntas del guion que Franco ya retomó así: una sola vez cada una. */
+  retomados?: string[];
   /** E (tercera prueba): ya leyó el perfil guardado de la cuenta (inv_perfiles) y completó lo que la conversación no sabía. */
   perfilLeido?: boolean;
   /** Paso 5 (Afinar, 15-dic-2026): la hora del último dato afinado en Mi perfil que esta conversación ya sembró (perfil-guardado.ts ›
