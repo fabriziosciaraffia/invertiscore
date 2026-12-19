@@ -82,6 +82,8 @@ const EXCLUIDOS: Record<string, string> = {
   "decisividad-str": "recomputa el parque (~3,9 s)",
   // No corre suelto: lo llama runMiPerfil (mi-perfil-catch-test.ts) al final, dentro del tier MI-PERFIL del QUICK (18-dic-2026).
   "mi-perfil-estado": "corre dentro del tier MI-PERFIL (runMiPerfil lo llama)",
+  // Igual: «Lo que haría Franco» (láminas 23, parte A, 19-dic-2026), §18 del tier MI-PERFIL; runMiPerfil lo llama antes del estado.
+  "lo-que-haria": "corre dentro del tier MI-PERFIL (runMiPerfil lo llama)",
   "precios-nombre": "recomputa el parque (~3,6 s)",
   "ocupacion-vs-estimacion": "recomputa el parque (~3,5 s)",
   "frase-estructural-str": "recomputa el parque (~3,3 s)",
