@@ -15,6 +15,7 @@ import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { BotonCirculo, BurbujaCirculo } from "@/components/chrome/CirculoFranco";
 import { CIRCULO_MS } from "@/lib/asesoria/circulo";
+import { EDAD_SIN_AUTOLLENADO, MONTO_SIN_AUTOLLENADO } from "@/lib/asesoria/autollenado";
 import { CLAVE_TEMA, FRASE_BLOQUE, MEDIA_FRASE_SOBRE_COLUMNA, NO_TAPAR_CELULAR, NO_TAPAR_COMPUTADOR, URL_TEMA, mensajeDeTema, recogeAlBajar, tituloDeptoPerfil, type TemaGuardado, type TemaMiPerfil } from "@/lib/asesoria/mi-perfil-temas";
 import { miles, pesos } from "@/lib/asesoria/copy";
 import { URL_ABRIR_CHAT, URL_CMF_DEUDAS, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
@@ -104,9 +105,11 @@ function useGuardar(alCerrar: () => void) {
   return { enviando, error, enviar };
 }
 
-/** El campo de monto de la conversación (conversacion.tsx › MONTO_GUIADO): teclado numérico, con o sin punto de miles y «$». */
-function CampoMonto({ id, etiqueta, valor, setValor, prefijo, miles: conMiles, ejemplo, invalido, autoFoco, enviar }: {
+/** El campo de monto de la conversación (conversacion.tsx › MONTO_GUIADO): teclado numérico, con o sin punto de miles y «$».
+ *  SIN <form> (parte F, 19-dic-2026): Enter y «↑» llaman a `alEnviar`; el campo lleva su `name` y las marcas de autollenado.ts. */
+function CampoMonto({ id, etiqueta, valor, setValor, prefijo, miles: conMiles, ejemplo, invalido, autoFoco, enviar, alEnviar }: {
   id: string; etiqueta: string; valor: string; setValor: (v: string) => void; prefijo: "$" | null; miles: boolean; ejemplo: string; invalido: boolean; autoFoco?: boolean; enviar?: { listo: boolean; texto: string };
+  alEnviar: () => void;
 }) {
   const campo = useRef<HTMLInputElement>(null);
   const caret = useRef<number | null>(null);
@@ -121,14 +124,15 @@ function CampoMonto({ id, etiqueta, valor, setValor, prefijo, miles: conMiles, e
       <label className="mp-oculto" htmlFor={`mp-campo-${id}`}>{etiqueta}</label>
       <div className="as-campo-monto" data-modo="num">
         {prefijo && <span className="as-prefijo">{prefijo}</span>}
-        <input ref={campo} id={`mp-campo-${id}`} value={valor} maxLength={conMiles ? 11 : 3} inputMode="numeric" enterKeyHint={enviar ? "send" : "done"} autoComplete="off" placeholder={ejemplo}
+        <input ref={campo} type="text" id={`mp-campo-${id}`} name={`franco-${id}`} {...(id === "edad" ? EDAD_SIN_AUTOLLENADO : MONTO_SIN_AUTOLLENADO)} value={valor} maxLength={conMiles ? 11 : 3} inputMode="numeric" enterKeyHint={enviar ? "send" : "done"} placeholder={ejemplo}
+          onKeyDown={(ev) => { if (ev.key === "Enter" && !ev.nativeEvent.isComposing) { ev.preventDefault(); alEnviar(); } }}
           onChange={(ev) => {
             if (!conMiles) { setValor(ev.target.value.replace(/\D/g, "")); return; }
             const f = formatearMiles(ev.target.value, ev.target.selectionStart ?? ev.target.value.length); caret.current = f.caret; setValor(f.valor);
           }}
           aria-invalid={invalido || undefined} data-mi-perfil={`campo-${id}`} />
       </div>
-      {enviar && <button type="submit" className="as-enviar" data-negro="1" disabled={!enviar.listo} aria-label={enviar.texto} data-mi-perfil={`guardar-${id}`}>↑</button>}
+      {enviar && <button type="button" className="as-enviar" data-negro="1" disabled={!enviar.listo} onClick={alEnviar} aria-label={enviar.texto} data-mi-perfil={`guardar-${id}`}>↑</button>}
     </div>
   );
 }
@@ -148,9 +152,8 @@ function HojaMontoAfinar({ que, actual, alCerrar }: { que: "deudas" | "edad"; ac
   return (
     <Hoja titulo={t.t} alCerrar={alCerrar} id={que}>
       <p className="mp-hoja-c">{t.pregunta}</p>
-      <form onSubmit={(ev) => { ev.preventDefault(); if (listo) void enviar(que === "deudas" ? { deudas: n } : { edad: n }); }}>
-        <CampoMonto id={que} etiqueta={t.campo} valor={valor} setValor={setValor} prefijo={conMiles ? "$" : null} miles={conMiles} ejemplo={t.ejemplo} invalido={fuera} autoFoco enviar={{ listo, texto: P.afinar.guardar }} />
-      </form>
+      <CampoMonto id={que} etiqueta={t.campo} valor={valor} setValor={setValor} prefijo={conMiles ? "$" : null} miles={conMiles} ejemplo={t.ejemplo} invalido={fuera} autoFoco enviar={{ listo, texto: P.afinar.guardar }}
+        alEnviar={() => { if (listo) void enviar(que === "deudas" ? { deudas: n } : { edad: n }); }} />
       {fuera && <p className="mp-error" role="alert" data-mi-perfil={`${que}-rango`}>{t.rango}</p>}
       {que === "deudas" && <a className="mp-enlace-azul" href={URL_CMF_DEUDAS} target="_blank" rel="noopener noreferrer" data-mi-perfil="cmf">{P.afinar.deudas.cmf}</a>}
       {error && <p className="mp-error" role="alert">{error}</p>}
@@ -185,10 +188,10 @@ function HojaRenta2({ actual, alCerrar }: { actual: Afinar["renta2"]["valor"]; a
       </fieldset>
       {compra === "dos" && (
         <>
-          <form onSubmit={(ev) => { ev.preventDefault(); mandar(); }}>
+          <div>
             <p className="mp-hoja-c">{t.monto}</p>
-            <CampoMonto id="renta2" etiqueta={t.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={t.ejemplo} invalido={fuera} />
-          </form>
+            <CampoMonto id="renta2" etiqueta={t.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={t.ejemplo} invalido={fuera} alEnviar={mandar} />
+          </div>
           {fuera && <p className="mp-error" role="alert" data-mi-perfil="renta2-rango">{t.rango}</p>}
           <fieldset className="mp-opciones">
             <legend className="mp-hoja-c">{t.tipo}</legend>
@@ -325,9 +328,8 @@ function HojaAporte({ actual, alCerrar }: { actual: number | null; alCerrar: () 
     <Hoja titulo={P.aporte.t} alCerrar={alCerrar} id="aporte">
       <p className="mp-hoja-c">{P.aporte.c}</p>
       <button type="button" className="mp-opcion-b" disabled={enviando} onClick={() => void enviar({ aporte: 0 })} data-on={actual === 0 ? "1" : undefined} data-mi-perfil="aporte-nada">{P.hojas.nada}</button>
-      <form onSubmit={(ev) => { ev.preventDefault(); if (listo && n != null) void enviar({ aporte: Math.round(n) }); }}>
-        <CampoMonto id="aporte" etiqueta={P.aporte.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={P.aporte.ejemplo} invalido={mucho} enviar={{ listo, texto: P.aporte.guardar }} />
-      </form>
+      <CampoMonto id="aporte" etiqueta={P.aporte.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={P.aporte.ejemplo} invalido={mucho} enviar={{ listo, texto: P.aporte.guardar }}
+        alEnviar={() => { if (listo && n != null) void enviar({ aporte: Math.round(n) }); }} />
       {mucho && <p className="mp-error" role="alert" data-mi-perfil="aporte-mucho">{P.aporte.mucho}</p>}
       {error && <p className="mp-error" role="alert">{error}</p>}
     </Hoja>
@@ -384,11 +386,12 @@ function HojaRenta({ renta, tipo, alCerrar }: { renta: number | null; tipo: Tipo
   const ok = enRango(n, RANGOS_PERFIL.renta);
   const fuera = valor !== "" && !ok;
   const listo = ok && !!t && !enviando;
+  const mandar = () => { if (listo && t) void enviar({ renta: n, tipoRenta: t }); };
   return (
     <Hoja titulo={P.hojas.renta.t} alCerrar={alCerrar} id="renta"
-      pie={<button type="button" className="mp-principal" disabled={!listo} onClick={() => { if (listo && t) void enviar({ renta: n, tipoRenta: t }); }} data-mi-perfil="guardar-renta">{P.afinar.guardar}</button>}>
+      pie={<button type="button" className="mp-principal" disabled={!listo} onClick={mandar} data-mi-perfil="guardar-renta">{P.afinar.guardar}</button>}>
       <p className="mp-hoja-c">{P.hojas.renta.pregunta}</p>
-      <CampoMonto id="renta" etiqueta={P.hojas.renta.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={P.hojas.renta.ejemplo} invalido={fuera} />
+      <CampoMonto id="renta" etiqueta={P.hojas.renta.campo} valor={valor} setValor={setValor} prefijo="$" miles ejemplo={P.hojas.renta.ejemplo} invalido={fuera} alEnviar={mandar} />
       {fuera && <p className="mp-error" role="alert" data-mi-perfil="renta-rango">{P.hojas.renta.rango}</p>}
       <fieldset className="mp-opciones">
         <legend className="mp-hoja-c">{P.hojas.renta.tipo}</legend>
@@ -415,9 +418,8 @@ function HojaPie({ actual, alCerrar }: { actual: number | null; alCerrar: () => 
   return (
     <Hoja titulo={P.hojas.pie.t} alCerrar={alCerrar} id="pie">
       <p className="mp-hoja-c">{P.hojas.pie.pregunta}</p>
-      <form onSubmit={(ev) => { ev.preventDefault(); if (listo && n != null) void enviar({ pie: n }); }}>
-        <CampoMonto id="pie" etiqueta={P.hojas.pie.campo} valor={valor} setValor={setValor} prefijo={null} miles ejemplo={P.hojas.pie.ejemplo} invalido={fuera} autoFoco enviar={{ listo, texto: P.afinar.guardar }} />
-      </form>
+      <CampoMonto id="pie" etiqueta={P.hojas.pie.campo} valor={valor} setValor={setValor} prefijo={null} miles ejemplo={P.hojas.pie.ejemplo} invalido={fuera} autoFoco enviar={{ listo, texto: P.afinar.guardar }}
+        alEnviar={() => { if (listo && n != null) void enviar({ pie: n }); }} />
       {fuera && <p className="mp-error" role="alert" data-mi-perfil="pie-rango">{P.hojas.pie.rango}</p>}
       {error && <p className="mp-error" role="alert">{error}</p>}
     </Hoja>

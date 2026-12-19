@@ -858,7 +858,9 @@ export async function runFrancoBase(): Promise<{ hard: number }> {
     if (!/cerrarTeclado\(\);/.test(tocar)) F("§9 · tocar una opción no cierra el teclado");
     const efTeclado = asT.slice(asT.indexOf("const vv = typeof window !== \"undefined\" ? window.visualViewport : null;"), asT.indexOf("}, [chatAbierto]);"));
     if (!/hilo\.scrollTop = Math\.max\(0, hilo\.scrollHeight - hilo\.clientHeight - desdeAbajo\);/.test(efTeclado) || /scrollTop = hilo\.scrollHeight;/.test(efTeclado)) F("§9 · al abrir o cerrar el teclado la conversación salta");
-    if (!/autoComplete: "off"/.test(cvT) || !/"aria-autocomplete": "none"/.test(cvT) || !/"data-form-type": "other"/.test(cvT) || (cvT.match(/\{\.\.\.SIN_AUTOLLENADO\}/g) ?? []).length !== 2 || /<form/.test(cvT)) F("§9 · los campos de la conversación invitan al autollenado (o van en un <form>)");
+    // ⚠ ACTA 19-dic-2026 (paso 6, parte F): las marcas se mudaron a autollenado.ts, compartidas con Mi perfil; se leen de ahí.
+    const autoT = sinComentarios(leer("src/lib/asesoria/autollenado.ts"));
+    if (!/export const SIN_AUTOLLENADO = \{ autoComplete: "off",/.test(autoT) || !/"aria-autocomplete": "none"/.test(autoT) || !/"data-form-type": "other"/.test(autoT) || !/import \{ SIN_AUTOLLENADO \} from "@\/lib\/asesoria\/autollenado";/.test(cvT) || (cvT.match(/\{\.\.\.SIN_AUTOLLENADO\}/g) ?? []).length !== 2 || /<form/.test(cvT)) F("§9 · los campos de la conversación invitan al autollenado (o van en un <form>)");
 
     // 9e · «VER ESTE DEPTO» ES UN BOTÓN (punto 7) y los 3 COMPACTOS (punto 8).
     if (!/if \(o\.id\.startsWith\("ver:"\)\) \{ const pin = p\.comprar\.find\(\(x\) => x\.avisoId === o\.id\.slice\(4\)\); if \(pin\) \{ verDepto\(pin\); return; \} \}/.test(tocar)) F("§9 · «Ver este depto» en la conversación no lo abre la pantalla (gasta un análisis)");

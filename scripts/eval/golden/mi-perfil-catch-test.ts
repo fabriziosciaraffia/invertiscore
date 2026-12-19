@@ -62,6 +62,7 @@ import { BotonCirculo, BurbujaCirculo } from "../../../src/components/chrome/Cir
 import { MarcaF } from "../../../src/components/chrome/MarcaF";
 import { BAJAR_RECOGE_PX, MEDIA_FRASE_SOBRE_COLUMNA, NO_TAPAR_CELULAR, NO_TAPAR_COMPUTADOR, recogeAlBajar, CLAVE_TEMA, FRASE_BLOQUE, MAS_PIE_UF, PARAM_TEMA, TEMA_VIGENTE_MS, URL_TEMA, mensajeDeTema, tituloDeptoPerfil, tomarTema, type TemaMiPerfil } from "../../../src/lib/asesoria/mi-perfil-temas";
 import { CIRCULO_MS } from "../../../src/lib/asesoria/circulo";
+import { EDAD_SIN_AUTOLLENADO, MONTO_SIN_AUTOLLENADO, PALABRAS_AUTOLLENADO, SIN_AUTOLLENADO } from "../../../src/lib/asesoria/autollenado";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { cuota, CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
@@ -743,6 +744,28 @@ function runCirculoD(F: (m: string) => void): void {
   if (tomarTema(s1, 1_000 + 1_000)?.texto !== "Hola" || s1.getItem(CLAVE_TEMA) != null) F("15.5 · el tema vigente no se toma (o no se borra al tomarlo)");
   if (tomarTema(mem({ [CLAVE_TEMA]: JSON.stringify({ tema: "pie", texto: "Hola", at: 1_000 }) }), 1_000 + TEMA_VIGENTE_MS + 1) != null) F("15.5 · un tema viejo se dice igual");
   if (tomarTema(mem({ [CLAVE_TEMA]: "{roto" }), 5) != null || tomarTema(null, 5) != null) F("15.5 · un tema ilegible no da null");
+
+  // 16 · PARTE F (19-dic-2026, decisión de Fabrizio): los campos de monto sin la franja del iPhone. Las tres medidas: (1) ningún <form>
+  //      en Mi perfil: Enter y «↑» mandan a mano; (2) `transaction-amount` en los montos (la edad, apagado); (3) una sola constante con el
+  //      chat (autollenado.ts), y ninguna palabra que invite a autollenar en el id, el name ni la etiqueta. La franja misma solo se ve en
+  //      un iPhone: esto fija lo que la provoca, no la prueba.
+  const vF = sinComentarios(leer("src/app/explorar/perfil/vista-mi-perfil.tsx"));
+  if (/<form\b|onSubmit|type="submit"/.test(vF)) F("16 · Mi perfil vuelve a tener un <form> (o un submit)");
+  const campoF = vF.slice(vF.indexOf("function CampoMonto("), vF.indexOf("const enRango"));
+  if (!/name=\{`franco-\$\{id\}`\} \{\.\.\.\(id === "edad" \? EDAD_SIN_AUTOLLENADO : MONTO_SIN_AUTOLLENADO\)\}/.test(campoF) || /autoComplete=/.test(campoF)) F("16 · el campo de monto no lleva su name y las marcas compartidas (o pisa el autocomplete)");
+  if (!/onKeyDown=\{\(ev\) => \{ if \(ev\.key === "Enter" && !ev\.nativeEvent\.isComposing\) \{ ev\.preventDefault\(\); alEnviar\(\); \} \}\}/.test(campoF)) F("16 · Enter no guarda en el campo de monto");
+  if (!/<button type="button" className="as-enviar" data-negro="1" disabled=\{!enviar\.listo\} onClick=\{alEnviar\}/.test(campoF)) F("16 · «↑» no guarda a mano");
+  // Cinco usos: deudas y edad comparten uno (HojaMontoAfinar), más renta2, aporte, renta y pie.
+  const usosF = vF.match(/<CampoMonto [^]*?\/>/g) ?? [];
+  // Cada uso guarda de verdad: `mandar` (la misma función que su botón) o una flecha que llama a `enviar` cuando está listo.
+  if (usosF.length !== 5 || usosF.some((u) => !/alEnviar=\{(mandar|\(\) => \{ if \(listo[^}]*\) void enviar\()/.test(u))) F(`16 · un campo de monto no sabe guardar (${usosF.length} usos)`);
+  for (const u of usosF) { const id = u.match(/id=\{?"?([a-z0-9]+|que)/)?.[1] ?? ""; if (PALABRAS_AUTOLLENADO.test(id)) F(`16 · el id «${id}» invita a autollenar`); }
+  for (const t of [P.hojas.renta.campo, P.hojas.pie.campo, P.aporte.campo, P.afinar.deudas.campo, P.afinar.renta2.campo, P.afinar.edad.campo]) if (PALABRAS_AUTOLLENADO.test(t)) F(`16 · la etiqueta «${t}» invita a autollenar`);
+  if (MONTO_SIN_AUTOLLENADO.autoComplete !== "transaction-amount" || EDAD_SIN_AUTOLLENADO.autoComplete !== "off" || SIN_AUTOLLENADO.autoComplete !== "off") F("16 · el autocomplete de los campos no es el acordado");
+  for (const k of ["aria-autocomplete", "data-form-type", "data-lpignore", "data-1p-ignore"] as const) if (MONTO_SIN_AUTOLLENADO[k] !== SIN_AUTOLLENADO[k] || EDAD_SIN_AUTOLLENADO[k] !== SIN_AUTOLLENADO[k]) F(`16 · Mi perfil y el chat no comparten «${k}»`);
+  if (SIN_AUTOLLENADO["data-form-type"] !== "other" || SIN_AUTOLLENADO["aria-autocomplete"] !== "none") F("16 · las marcas compartidas dejaron de decir «no es un formulario»");
+  if (!/import \{ SIN_AUTOLLENADO \} from "@\/lib\/asesoria\/autollenado";/.test(leer("src/app/explorar/asesoria/conversacion.tsx")) || /export const SIN_AUTOLLENADO = /.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("16 · el chat tiene su propia copia de las marcas");
+  if (!PALABRAS_AUTOLLENADO.test("mp-campo-numero") || !PALABRAS_AUTOLLENADO.test("Tu dirección") || PALABRAS_AUTOLLENADO.test("Lo que recibes al mes")) F("16 · la lista de palabras no reconoce lo que debe");
 }
 
 export async function runMiPerfilTier(): Promise<{ hard: number }> {

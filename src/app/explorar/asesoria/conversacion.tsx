@@ -87,6 +87,7 @@ export type { EnlaceBarra, MensajeHilo, MemoriaServidor };
 export { bloqueCmpEnHilo, borrarCmpPendiente, guardarCmpPendiente, leerCmpPendiente, sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
 import { sinBloquesViejos, type ComparandoChat } from "@/lib/franco-conversa/memoria/hilo-comparar";
 import { sinCortarCodigo, textoBurbujaFranco } from "@/lib/explorar/codigo";
+import { SIN_AUTOLLENADO } from "@/lib/asesoria/autollenado";
 type Guardado = GuardadoConversacion;
 export const claveDeptoBarra = (r: RefDeptoBarra | null | undefined): string | null => (!r ? null : "analisis" in r ? `analisis:${r.analisis}` : `aviso:${r.aviso}`);
 
@@ -441,7 +442,8 @@ export function CampoMontoConversa({ campo, ocupado, alEnviar, refTexto, enfocar
 
 /** LA FRANJA DE LLAVE, TARJETA Y PIN DE CHROME EN EL IPHONE (punto 11): el campo no es de un formulario, no tiene nombre de dato personal
  *  y les pide a los navegadores y a los gestores de claves que no lo llenen. Si el navegador igual la muestra, no se insiste. */
-export const SIN_AUTOLLENADO = { autoComplete: "off", autoCorrect: "on", autoCapitalize: "sentences", spellCheck: true, "aria-autocomplete": "none", "data-form-type": "other", "data-lpignore": "true", "data-1p-ignore": "true" } as const;
+// Las marcas contra el autollenado viven en autollenado.ts, compartidas con Mi perfil (paso 6, parte F, 19-dic-2026).
+export { SIN_AUTOLLENADO };
 
 /** El campo: texto libre siempre (el código lee montos, lugares y dudas); con un monto abierto, el teclado numérico primero no: la
  *  persona escribe «30 millones» o «UF 700» igual que en el chat. */
