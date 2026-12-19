@@ -60,7 +60,7 @@ import { perfilParaAprobada, perfilTopeDeFila, perfilTopeSembrado, sembrarDesdeF
 import { perfilTope } from "../../../src/lib/franco-conversa/base/decidir";
 import { BotonCirculo, BurbujaCirculo } from "../../../src/components/chrome/CirculoFranco";
 import { MarcaF } from "../../../src/components/chrome/MarcaF";
-import { CLAVE_TEMA, FRASE_BLOQUE, MAS_PIE_UF, PARAM_TEMA, TEMA_VIGENTE_MS, URL_TEMA, mensajeDeTema, tituloDeptoPerfil, tomarTema, type TemaMiPerfil } from "../../../src/lib/asesoria/mi-perfil-temas";
+import { BAJAR_RECOGE_PX, MEDIA_FRASE_SOBRE_COLUMNA, NO_TAPAR_CELULAR, NO_TAPAR_COMPUTADOR, recogeAlBajar, CLAVE_TEMA, FRASE_BLOQUE, MAS_PIE_UF, PARAM_TEMA, TEMA_VIGENTE_MS, URL_TEMA, mensajeDeTema, tituloDeptoPerfil, tomarTema, type TemaMiPerfil } from "../../../src/lib/asesoria/mi-perfil-temas";
 import { CIRCULO_MS } from "../../../src/lib/asesoria/circulo";
 import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
@@ -674,6 +674,8 @@ function runCirculoD(F: (m: string) => void): void {
   const tB = mensajeDeTema("banco", mC) ?? "", tBb = mensajeDeTema("banco", mBol) ?? "", tBa = mensajeDeTema("banco", mAp) ?? "";
   if (!tB.toLowerCase().includes(P.banco.texto("contrato").toLowerCase()) || !tBb.toLowerCase().includes(P.banco.texto("boletas").toLowerCase()) || !tB.includes("Antes de eso conviene la preaprobación")) F("15.3 · el tema del banco no dice los documentos de su tipo de renta");
   if (!tBa.includes("La preaprobación ya la tienes") || tBa.includes("conviene la preaprobación")) F("15.3 · con una aprobada, el tema del banco le pide la preaprobación");
+  // Corrección de Fabrizio del 19-dic-2026: «Para el crédito vas a necesitar: …», no «el banco te va a pedir».
+  if (!tB.startsWith("Para el crédito vas a necesitar: ") || !tBa.startsWith("Para el crédito vas a necesitar: ")) F(`15.3 · el tema del banco no empieza con «Para el crédito vas a necesitar:»: «${tB.slice(0, 60)}»`);
   const tT = mensajeDeTema("tres", mC) ?? "";
   if (!tT.startsWith("Los busqué en Ñuñoa, San Miguel y Estación Central, hasta") || mC.tres.some((x) => !tT.includes(tituloDeptoPerfil(x)))) F(`15.3 · el tema de los 3 no dice dónde buscó o no nombra a los 3: «${tT.slice(0, 140)}»`);
   if (!mC.tres.some((x) => x.porQue === "rinde") || !tT.includes("es el que mejor rinde de los que calzan")) F("15.3 · el tema de los 3 no dice por qué está el que mejor rinde");
@@ -691,6 +693,7 @@ function runCirculoD(F: (m: string) => void): void {
   for (const [n, x] of [["pie", tP], ["banco", tB], ["tres", tT], ["plan", tPl]] as const) {
     if (/UF 0\b|UF\u00A00\b|Lo que ve Franco|undefined|NaN|null/.test(x)) F(`15.3 · el tema «${n}» dice algo que no va: «${x.slice(0, 120)}»`);
     if (/\b(tenés|querés|podés|juntá|decime|contame|mirá)\b/i.test(x)) F(`15.3 · el tema «${n}» va con voseo`);
+    if (/\b(pid(o|e|es|en|a|as|an|amos|ió|ieron|iendo)|ped(ir\w*|í|iste|imos|ido|ida|ía\w*))\b/i.test(x)) F(`15.3 · el tema «${n}» dice «pide» o «pedir»: «${x.slice(0, 120)}»`);
   }
 
   // 15.4 · En la página: los cuatro bloques marcados, la frase solo si su bloque tiene mensaje y nunca con una hoja abierta.
@@ -706,7 +709,27 @@ function runCirculoD(F: (m: string) => void): void {
   if (!/if \(o\.hoja\) \{ setTema\(null\); setMidiendo\(false\); return; \}/.test(vista) || !/return \{ tema: o\.hoja \? null : tema, midiendo \};/.test(vista)) F("15.4 · abrir una hoja no recoge la frase");
   if (!/!dichos\.current\.has\(t\)/.test(vista) || !/dichos\.current\.add\(tema\)/.test(vista)) F("15.4 · la frase de un bloque puede salir más de una vez por visita");
   if (!/!enVista\.current\.has\(tema\)\) setTema\(null\)/.test(vista)) F("15.4 · la frase no se recoge cuando su bloque sale de la vista");
-  if (!/if \(tapaAlgo\(o\.burbuja\.current, o\.cuerpo\.current\)\) \{/.test(vista) || !/\.mp-burbuja-caja\[data-midiendo\] \{ visibility: hidden; \}/.test(sinComentariosCss(leer("src/app/explorar/perfil/perfil.css")))) F("15.4 · la frase no se mide antes de mostrarse (puede tapar un texto o un botón)");
+  if (!/if \(tapaAlgo\(o\.burbuja\.current, o\.cuerpo\.current, sobreColumna\(\)\)\) \{/.test(vista) || !/\.mp-burbuja-caja\[data-midiendo\] \{ visibility: hidden; \}/.test(sinComentariosCss(leer("src/app/explorar/perfil/perfil.css")))) F("15.4 · la frase no se mide antes de mostrarse (puede tapar un texto o un botón)");
+
+  // 15.6 · EN EL CELULAR (corrección de Fabrizio del 19-dic-2026, su opción b): la frase va sobre la columna y puede tapar filas de datos
+  //        mientras dura, nunca un botón ni la tarjeta del tope; se recoge a los 8 s, al seguir bajando o al tocar fuera. En el computador,
+  //        como estaba. (⚠ ACTA: 15.4 lee ahora `tapaAlgo(…, sobreColumna())`, la firma nueva.)
+  const cssPerfil = sinComentariosCss(leer("src/app/explorar/perfil/perfil.css"));
+  if (!/@media \(min-width: 1024px\) \{\s*\.mp-burbuja-caja \{ left: calc\(50% \+ 280px/.test(cssPerfil) || MEDIA_FRASE_SOBRE_COLUMNA !== "(max-width: 1023px)") F("15.6 · «sobre la columna» no es el ancho en que la frase deja el margen (1024 px)");
+  for (const x of ["a", "button:not(.mp-dato-cab)", "input", "select", "textarea", '[data-bloque="pie"]', '[data-bloque="plan"]']) if (!NO_TAPAR_CELULAR.split(", ").includes(x)) F(`15.6 · en el celular la frase puede tapar «${x}»`);
+  // La fila de datos es un botón entero (FilaDato › .mp-dato-cab): la excepción tiene que apuntar a esa clase, la de la fila.
+  if (!/<button type="button" className="mp-dato-cab" aria-expanded=\{abierta\} onClick=\{alTocar\}/.test(vista)) F("15.6 · la fila de datos ya no es .mp-dato-cab (la excepción del celular apunta a otra cosa)");
+  if (/mp-dato-v|mp-tope-uf|mp-depto-p/.test(NO_TAPAR_CELULAR)) F("15.6 · en el celular la frase sigue sin poder tapar filas de datos");
+  for (const x of [".mp-dato-v", ".mp-tope-uf", ".mp-depto-p", "button"]) if (!NO_TAPAR_COMPUTADOR.split(", ").includes(x)) F(`15.6 · en el computador cambió lo que no tapa («${x}»)`);
+  if (!/for \(const el of Array\.from\(cuerpo\.querySelectorAll<HTMLElement>\(celular \? NO_TAPAR_CELULAR : NO_TAPAR_COMPUTADOR\)\)\)/.test(vista) || !/if \(celular\) return false;\s*const w = document\.createTreeWalker/.test(vista)) F("15.6 · tapaAlgo no usa la regla del celular (o sigue midiendo los textos con cifras)");
+  if (!/const sobreColumna = \(\) => typeof window !== "undefined" && window\.matchMedia\(MEDIA_FRASE_SOBRE_COLUMNA\)\.matches;/.test(vista)) F("15.6 · «en el celular» no se mide con el ancho de la columna");
+  if (BAJAR_RECOGE_PX > 48 || !recogeAlBajar(100, 100 + BAJAR_RECOGE_PX) || recogeAlBajar(100, 100 + BAJAR_RECOGE_PX - 1) || recogeAlBajar(100, 40)) F("15.6 · «al seguir bajando» no se cumple");
+  const efCel = vista.match(/if \(!tema \|\| midiendo \|\| !sobreColumna\(\)\) return;[^]*?\}, \[tema, midiendo\]\);/)?.[0] ?? "";
+  if (!efCel) F("15.6 · en el celular la frase no tiene su efecto de recogerse (al bajar o al tocar fuera)");
+  else {
+    if (!/const yAlSalir = window\.scrollY;/.test(efCel) || !/if \(recogeAlBajar\(yAlSalir, window\.scrollY\)\) setTema\(null\);/.test(efCel) || !/window\.addEventListener\("scroll", alBajar/.test(efCel)) F("15.6 · en el celular la frase no se recoge al seguir bajando");
+    if (!/if \(!o\.burbuja\.current\?\.contains\(ev\.target as Node\)\) setTema\(null\);/.test(efCel) || !/document\.addEventListener\("pointerdown", alTocar, true\)/.test(efCel)) F("15.6 · en el celular la frase no se recoge al tocar fuera");
+  }
 
   // 15.5 · El tema se abre sin modelo: la frase deja el mensaje en la pestaña (nunca en la dirección), el mapa lo toma una vez y Franco lo
   //        dice con decirLocal, sin pasar por el servidor.

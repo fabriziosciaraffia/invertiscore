@@ -15,7 +15,7 @@ import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
 import { BotonCirculo, BurbujaCirculo } from "@/components/chrome/CirculoFranco";
 import { CIRCULO_MS } from "@/lib/asesoria/circulo";
-import { CLAVE_TEMA, FRASE_BLOQUE, URL_TEMA, mensajeDeTema, tituloDeptoPerfil, type TemaGuardado, type TemaMiPerfil } from "@/lib/asesoria/mi-perfil-temas";
+import { CLAVE_TEMA, FRASE_BLOQUE, MEDIA_FRASE_SOBRE_COLUMNA, NO_TAPAR_CELULAR, NO_TAPAR_COMPUTADOR, URL_TEMA, mensajeDeTema, recogeAlBajar, tituloDeptoPerfil, type TemaGuardado, type TemaMiPerfil } from "@/lib/asesoria/mi-perfil-temas";
 import { miles, pesos } from "@/lib/asesoria/copy";
 import { URL_ABRIR_CHAT, URL_CMF_DEUDAS, urlVerEnMapa } from "@/lib/asesoria/mi-perfil";
 import type { Afinar, PedidoMiPerfil } from "@/lib/asesoria/mi-perfil-cuentas";
@@ -214,16 +214,18 @@ const tituloDepto = tituloDeptoPerfil;
 const ORDEN_BLOQUES: readonly TemaMiPerfil[] = ["pie", "plan", "banco", "tres"];
 /** Cuánto de un bloque tiene que verse para que cuente como «a la vista». */
 const UMBRAL_BLOQUE = 0.5;
-/** «Nunca tapa un botón ni un valor» (lámina 22): los controles, las fotos de los 3, los chips y los valores (las cifras, los datos de la
- *  persona y los montos de las tarjetas). Un texto sin cifras sí puede quedar debajo los segundos que dura la frase. */
-const NO_TAPAR = "a, button, input, select, textarea, .mp-foto, .mp-nivel, .mp-dato-v, .mp-tope-uf, .mp-tope-n, .mp-depto-p, .mp-depto-flujo";
 /** Un texto con una cifra es un valor. */
 const ES_VALOR = /\d/;
-/** La frase taparía algo: un control, una foto, un chip o un valor (los textos con cifras, por sus líneas y no por la caja de su bloque). */
-function tapaAlgo(burbuja: HTMLElement, cuerpo: HTMLElement): boolean {
+/** El celular: la frase va sobre la columna (mi-perfil-temas.ts › MEDIA_FRASE_SOBRE_COLUMNA). */
+const sobreColumna = () => typeof window !== "undefined" && window.matchMedia(MEDIA_FRASE_SOBRE_COLUMNA).matches;
+/** La frase taparía algo. En el computador: un control, una foto, un chip o un valor (los textos con cifras, por sus líneas y no por la caja
+ *  de su bloque). En el celular (corrección del 19-dic-2026): solo un control o la tarjeta del tope; las filas de datos sí pueden quedar
+ *  debajo mientras dura. */
+function tapaAlgo(burbuja: HTMLElement, cuerpo: HTMLElement, celular: boolean): boolean {
   const b = burbuja.getBoundingClientRect();
   const choca = (r: DOMRect | DOMRectReadOnly) => r.width > 0 && r.height > 0 && r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 4 && r.bottom > b.top - 4;
-  for (const el of Array.from(cuerpo.querySelectorAll<HTMLElement>(NO_TAPAR))) if (choca(el.getBoundingClientRect())) return true;
+  for (const el of Array.from(cuerpo.querySelectorAll<HTMLElement>(celular ? NO_TAPAR_CELULAR : NO_TAPAR_COMPUTADOR))) if (choca(el.getBoundingClientRect())) return true;
+  if (celular) return false;
   const w = document.createTreeWalker(cuerpo, NodeFilter.SHOW_TEXT);
   const rango = document.createRange();
   for (let n = w.nextNode(); n; n = w.nextNode()) {
@@ -275,7 +277,7 @@ function useFraseBloque(o: { cuerpo: RefObject<HTMLElement>; burbuja: RefObject<
   // Medir antes de pintar: si taparía algo, no sale (y vuelve a intentar cuando la página se mueva); mostrada, se va si pasa a tapar.
   useLayoutEffect(() => {
     if (!tema || !o.burbuja.current || !o.cuerpo.current) return;
-    if (tapaAlgo(o.burbuja.current, o.cuerpo.current)) {
+    if (tapaAlgo(o.burbuja.current, o.cuerpo.current, sobreColumna())) {
       if (midiendo) fallo.current = tick;
       setTema(null); setMidiendo(false);
       return;
@@ -288,6 +290,17 @@ function useFraseBloque(o: { cuerpo: RefObject<HTMLElement>; burbuja: RefObject<
     if (!tema || midiendo) return;
     const t = window.setTimeout(() => setTema(null), CIRCULO_MS);
     return () => window.clearTimeout(t);
+  }, [tema, midiendo]);
+  // En el celular, además, se recoge al seguir bajando o al tocar fuera de ella (corrección del 19-dic-2026).
+  useEffect(() => {
+    if (!tema || midiendo || !sobreColumna()) return;
+    const yAlSalir = window.scrollY;
+    const alBajar = () => { if (recogeAlBajar(yAlSalir, window.scrollY)) setTema(null); };
+    const alTocar = (ev: PointerEvent) => { if (!o.burbuja.current?.contains(ev.target as Node)) setTema(null); };
+    window.addEventListener("scroll", alBajar, { passive: true });
+    document.addEventListener("pointerdown", alTocar, true);
+    return () => { window.removeEventListener("scroll", alBajar); document.removeEventListener("pointerdown", alTocar, true); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tema, midiendo]);
   return { tema: o.hoja ? null : tema, midiendo };
 }

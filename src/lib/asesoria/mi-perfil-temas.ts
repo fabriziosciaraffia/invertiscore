@@ -23,6 +23,23 @@ export const FRASE_BLOQUE: Record<TemaMiPerfil, string> = {
   plan: "¿Armamos un plan para llegar?",
 };
 
+/** DÓNDE PUEDE QUEDAR LA FRASE (parte D; corrección de Fabrizio del 19-dic-2026, su opción b).
+ *  En el computador la frase va en el margen y nunca toca la columna: no tapa un botón, una foto, un chip ni un valor.
+ *  En el celular va sobre la columna: mientras dura puede tapar filas de datos (y el título de un paso), pero nunca un botón ni la
+ *  tarjeta del tope (o la de «no te alcanza»), y se recoge a los 8 s, al seguir bajando o al tocar fuera. */
+export const NO_TAPAR_COMPUTADOR = "a, button, input, select, textarea, .mp-foto, .mp-nivel, .mp-dato-v, .mp-tope-uf, .mp-tope-n, .mp-depto-p, .mp-depto-flujo";
+/** La fila de datos («Tu renta», «Tu pie»…) es un botón entero que la abre (`.mp-dato-cab`): es una fila de datos, no un botón, y en el celular
+ *  la frase puede taparla. */
+export const NO_TAPAR_CELULAR = "a, button:not(.mp-dato-cab), input, select, textarea, [data-bloque=\"pie\"], [data-bloque=\"plan\"]";
+/** El celular: la frase va sobre la columna (perfil.css › .mp-burbuja-caja, que pasa al margen desde 1024 px). */
+export const MEDIA_FRASE_SOBRE_COLUMNA = "(max-width: 1023px)";
+/** «Al seguir bajando»: cuánto tiene que bajar la página después de que la frase salió. */
+export const BAJAR_RECOGE_PX = 24;
+/** Se recoge al seguir bajando (solo en el celular). */
+export function recogeAlBajar(yAlSalir: number, yAhora: number): boolean {
+  return yAhora - yAlSalir >= BAJAR_RECOGE_PX;
+}
+
 /** El tema pendiente de la pestaña: lo escribe Mi perfil al tocar la frase y lo lee (y borra) el mapa al abrir la conversación. */
 export const CLAVE_TEMA = "franco_tema_mi_perfil";
 /** El mapa abre la conversación con el tema guardado (asesoria.tsx, como `abrir`). */
@@ -64,7 +81,7 @@ export function mensajeDeTema(tema: TemaMiPerfil, m: MiPerfil): string | null {
     const pre = m.aprobada
       ? "La preaprobación ya la tienes, así que con eso completas la carpeta."
       : "Antes de eso conviene la preaprobación: con ella el banco confirma cuánto te presta y puedes ofertar apenas elijas un depto.";
-    return `Para el crédito, el banco te va a pedir: ${docs} ${pre} ${P.banco.nota}`;
+    return `Para el crédito vas a necesitar: ${docs} ${pre} ${P.banco.nota}`;
   }
   if (tema === "tres") {
     if (e.k !== "con_tope" || !m.tope || m.tres.length === 0) return null;
