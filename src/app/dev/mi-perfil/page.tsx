@@ -65,9 +65,10 @@ function caso(c: string): MiPerfil {
 }
 
 // `?abierta=` abre una fila (experiencia, donde, renta, pie, aporte, preaprobado, deudas, renta2, edad) y `?hoja=` una hoja, para las capturas.
-// `?aviso=activo` dibuja «Avísame cuando me alcance» ya pedido (parte E, 19-dic-2026).
+// `?aviso=activo` dibuja «Avísame cuando me alcance» ya pedido (parte E, 19-dic-2026); `?aviso=semanal`, además con la línea de quien ya
+// recibía el semanal («Tu correo semanal usa desde ahora este perfil.»).
 export default function DevMiPerfil({ searchParams }: { searchParams: { caso?: string; abierta?: string; hoja?: string; calculando?: string; frase?: string; aviso?: string } }) {
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
   const m = caso(searchParams.caso ?? "completo");
-  return <VistaMiPerfil m={searchParams.aviso === "activo" ? { ...m, aviso: "activo" } : m} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined, calculando: searchParams.calculando === "1", frase: ["pie", "banco", "tres", "plan"].includes(searchParams.frase ?? "") ? (searchParams.frase as TemaMiPerfil) : undefined }} />;
+  return <VistaMiPerfil m={searchParams.aviso === "activo" ? { ...m, aviso: "activo" } : searchParams.aviso === "semanal" ? { ...m, aviso: "activo", avisoSemanal: true } : m} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined, calculando: searchParams.calculando === "1", frase: ["pie", "banco", "tres", "plan"].includes(searchParams.frase ?? "") ? (searchParams.frase as TemaMiPerfil) : undefined }} />;
 }
