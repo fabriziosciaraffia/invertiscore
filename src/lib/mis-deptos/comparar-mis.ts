@@ -27,6 +27,12 @@ export const COMPARAR_MIS_COPY = {
   precioInforme: "Precio del informe",
   /** La línea del supuesto, igual que en el mapa. */
   condiciones: K.condiciones(SUPUESTO_MIS.piePct, SUPUESTO_MIS.plazo),
+  // EN COMPUTADOR (lámina 25a, 19-dic-2026): la frase de quién gana va en una columna al costado, con su título y la clave del azul; el
+  // espacio libre de la tercera columna lleva a sumar otro; y la frase del círculo ofrece calcular una baja de precio.
+  conclusion: "La conclusión de Franco",
+  azul: "En azul, el que gana en cada fila.",
+  agregar: "Agregar otro depto",
+  fraseCirculo: "¿Y si bajo el precio de uno? Te lo calculo.",
 } as const;
 
 /** Los informes de la dirección: ids válidos, sin repetir, hasta el tope. */

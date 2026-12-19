@@ -47,3 +47,22 @@ export function useBurbujaCirculo(texto: string | null, activa: boolean, o?: { e
   }, [texto, activa]);
   return [burbuja, setBurbuja];
 }
+
+/** LA FRASE NO TAPA NADA (la regla de Mi perfil en computador, 19-dic-2026; la usa Mis deptos): ¿la caja de la frase cruza un control, una
+ *  foto o una línea de texto de `raiz`? Se mide por las líneas del texto (getClientRects), no por la caja de su bloque. */
+export function fraseTapaAlgo(burbuja: HTMLElement, raiz: HTMLElement): boolean {
+  const b = burbuja.getBoundingClientRect();
+  const choca = (r: DOMRect | DOMRectReadOnly) => r.width > 0 && r.height > 0 && r.left < b.right + 4 && r.right > b.left - 4 && r.top < b.bottom + 4 && r.bottom > b.top - 4;
+  for (const el of Array.from(raiz.querySelectorAll<HTMLElement>("a, button, input, img, [role=tab]"))) {
+    if (burbuja.contains(el) || el.closest("[data-circulo]")) continue;
+    if (choca(el.getBoundingClientRect())) return true;
+  }
+  const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+  const rango = document.createRange();
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!n.textContent?.trim() || burbuja.contains(n) || (n.parentElement && n.parentElement.closest("[data-circulo]"))) continue;
+    rango.selectNodeContents(n);
+    for (const r of Array.from(rango.getClientRects())) if (choca(r)) return true;
+  }
+  return false;
+}

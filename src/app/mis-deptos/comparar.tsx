@@ -14,7 +14,8 @@ import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { arriendoDicho, cifraAlMes, COMPARAR_MAPA_COPY as K, quienGana } from "@/lib/explorar/comparar-mapa";
 import { formaCabecera, partirNombre, sinCortarCodigo } from "@/lib/explorar/codigo";
 import { etiquetaVeredicto } from "@/lib/veredicto-etiqueta";
-import { MIS_DEPTOS_COPY as C, URL_MIS_DEPTOS, type FilaMisDeptos, type VeredictoMis } from "@/lib/mis-deptos/mis-deptos";
+import { MarcaF } from "@/components/chrome/MarcaF";
+import { MIS_DEPTOS_COPY as C, MARCADOS_MAX, PARAM_MARCAR, URL_MIS_DEPTOS, type FilaMisDeptos, type VeredictoMis } from "@/lib/mis-deptos/mis-deptos";
 import { COMPARAR_MIS_COPY as M, celdaOfertar, columnasMisDeptos, conFilaOfertar, etiquetaPrecio, veredictoVisible, verColumna } from "@/lib/mis-deptos/comparar-mis";
 
 const sinCortarFrase = (t: string) => sinCortarCodigo(t).replace(/(\d) %/g, "$1 %");
@@ -79,7 +80,15 @@ export function CompararMisDeptos({ filas }: { filas: readonly FilaMisDeptos[] }
         <h1 className="ex-cmp-titulo" tabIndex={-1}>{M.titulo}</h1>
         <a className="ex-cmp-volver md-cmp-volver" href={URL_MIS_DEPTOS} data-mis-deptos="comparar-volver">{M.volver}</a>
       </div>
-      <p className="ex-cmp-frase" data-mis-deptos="comparar-frase">{fuerte && <b>{sinCortarFrase(fuerte)}</b>}{sinCortarFrase(resto)}</p>
+      {/* En computador (lámina 25a) la frase va en la columna del costado, en una tarjeta con su título, y debajo la clave del azul. En el
+          celular el envoltorio no existe para el diseño (display: contents) y la frase queda arriba de las columnas, como antes. */}
+      <div className="md-cmp-lado" data-mis-deptos="comparar-lado">
+        <div className="md-cmp-conclusion">
+          <span className="md-cmp-k" data-mis-deptos="comparar-conclusion"><span className="md-cmp-marca" aria-hidden="true"><MarcaF tamano={14} /></span>{M.conclusion}</span>
+          <p className="ex-cmp-frase" data-mis-deptos="comparar-frase">{fuerte && <b>{sinCortarFrase(fuerte)}</b>}{sinCortarFrase(resto)}</p>
+        </div>
+        <p className="md-cmp-azul" data-mis-deptos="comparar-azul">{M.azul}</p>
+      </div>
       <div className="ex-cmp-cols" style={{ ["--ex-cmp-n" as string]: cols.length }}>
         {cols.map((c, i) => {
           const f = filas[i];
@@ -108,6 +117,12 @@ export function CompararMisDeptos({ filas }: { filas: readonly FilaMisDeptos[] }
             </div>
           );
         })}
+        {/* El espacio libre de la tercera columna (lámina 25a, solo en computador): vuelve a la lista con estos marcados para sumar otro. */}
+        {cols.length < MARCADOS_MAX && (
+          <a className="md-cmp-agregar" href={`${URL_MIS_DEPTOS}?${PARAM_MARCAR}=${filas.map((f) => f.informeId).filter(Boolean).join(",")}`} data-mis-deptos="comparar-agregar">
+            <span aria-hidden="true" className="md-cmp-mas">+</span>{M.agregar}
+          </a>
+        )}
       </div>
       <p className="ex-cmp-nota" data-mis-deptos="comparar-nota">{M.condiciones}</p>
     </section>

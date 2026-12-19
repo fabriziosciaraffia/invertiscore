@@ -20,6 +20,9 @@
 // Revisión de Fabrizio en Chrome (15-dic-2026):
 // 10 · A miles, como en el mapa: el arriendo y el flujo de las columnas y la frase («+$5.000», «$20.000 de diferencia»).
 // 11 · La columna de un depto que ya salió del mapa dice «Precio del informe»; las demás, «Publicado».
+// 13 · En computador (láminas 25 y 25a, 19-dic-2026): Mis deptos cerca de 1080 con dos columnas, título y pestañas en una fila, «Comparar
+//      estos 2» abajo al centro, el círculo a 24 px de la esquina; la comparación con tres columnas, «Agregar otro depto» y la conclusión al
+//      costado. Bajo 1024 px, todo como antes.
 // 12 · El «Comparar» del inicio (⚠ ACTA 17-dic-2026, Fabrizio: nadie pierde lo que tiene): con dos análisis cualesquiera, como en
 //      master. A la comparación de Mis deptos solo con la puerta, dos comparables y ningún análisis fuera de Mis deptos (los hechos a
 //      mano); si no, a /comparar (enlaceCompararDelInicio → enlaceCompararInicio). Sin poder contar los de fuera, /comparar.
@@ -179,6 +182,46 @@ export function runMisDeptosComparar(F: (m: string) => void): void {
   const entrada = casa.match(/<EnlaceCarga href=\{enlaceComparar\} className="([^"]*)"[^>]*data-lqs="comparar-entrada">/)?.[1] ?? "";
   const clases = new Set(entrada.split(/\s+/));
   if (!entrada || !clases.has("relative") || !clases.has("text-[14px]") || !clases.has("before:absolute") || !clases.has("before:inset-x-0") || !clases.has("before:-inset-y-[14px]") || !clases.has("before:content-['']")) F("12 · el enlace «Comparar» del inicio no tiene su área de toque de 44 px");
+
+  // ── 13 · EN COMPUTADOR (láminas 25 y 25a, 19-dic-2026): desde 1024 px; bajo eso, todo como antes ──
+  // Estático (la vista importa CSS y no se dibuja en Node): las reglas que sostienen la disposición, medidas en el navegador a 1366 × 650,
+  // 1280 × 610, 1210 × 615, 1920 × 1080 y 1024 × 700 (el reporte de la rama), y el cableado de cada pieza.
+  const vistaMd = sinComentarios(leer("src/app/mis-deptos/vista.tsx"));
+  const cssMd = leer("src/app/mis-deptos/mis-deptos.css").replace(/\/\*[^]*?\*\//g, "");
+  const iPc = cssMd.indexOf("@media (min-width: 1024px) {");
+  const pc = iPc >= 0 ? cssMd.slice(iPc) : "";
+  const fueraPc = iPc >= 0 ? cssMd.slice(0, iPc) : cssMd;
+  // La regla cuyo selector es exactamente `sel` (al comienzo de su línea; no la de un selector compuesto que lo termine).
+  const regla = (css: string, sel: string) => { const i = css.search(new RegExp(`(^|\n)[ \t]*${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \{`)); return i < 0 ? "" : css.slice(i, css.indexOf("}", i)); };
+  if (!/export const MEDIA_MIS_DEPTOS_PC = "\(min-width: 1024px\)"/.test(vistaMd) || !pc) F("13 · el corte del computador no es 1024 px en la vista y en el CSS");
+  const FRANJA = "padding: 24px max(24px, calc(108px - (100vw - 1080px) / 2))";
+  if (!/max-width: 1080px/.test(regla(pc, ".md-cuerpo")) || !regla(pc, ".md-cuerpo").includes(FRANJA)) F("13 · Mis deptos no mide cerca de 1080 con la franja libre del círculo");
+  if (!/display: grid; grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/.test(regla(pc, ".md-lista"))) F("13 · las tarjetas no van en dos columnas");
+  if (!/grid-template-columns: minmax\(0, 1fr\) auto/.test(regla(pc, ".md-cuerpo")) || !/justify-self: end/.test(regla(pc, ".md-pestanas")) || !/grid-column: 1 \/ -1/.test(regla(pc, ".md-cuerpo > .md-sub, .md-cuerpo > .md-lista"))) F("13 · el título no va a la izquierda con las pestañas a la derecha");
+  if (!/\{pestanas\.length > 0 \? \(\s*<div className="md-pestanas"/.test(vistaMd)) F("13 · las pestañas ya no salen solo con informes de las dos modalidades");
+  const pie = regla(pc, ".md-pie");
+  if (!/justify-content: center/.test(pie) || !/transform: none/.test(pie) || !/flex: 0 0 360px/.test(regla(pc, ".md-principal")) || !/display: none/.test(regla(pc, ".md-sin-boton"))) F("13 · «Comparar estos 2» no va fijo abajo, al centro");
+  if (!/position: fixed; right: 24px; bottom: calc\(24px \+ var\(--alto-aviso-cookies, 0px\)\)/.test(regla(pc, ".md-franco"))) F("13 · el círculo no va en la esquina de la ventana, a 24 px");
+  if (!/<BotonCirculo clase="md-franco" href=\{URL_ABRIR_CHAT\}/.test(vistaMd)) F("13 · el círculo de Mis deptos no es el mismo componente (BotonCirculo)");
+  // La comparación: tres columnas (la tercera libre para sumar otro) y la conclusión al costado.
+  const cmp = regla(pc, ".md .md-cmp.ex-cmp");
+  if (!/grid-template-columns: minmax\(0, 1fr\) 300px/.test(cmp) || !cmp.includes(FRANJA)) F("13 · la comparación no lleva la columna del costado (o la franja libre)");
+  if (!/grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/.test(regla(pc, ".md .md-cmp > .ex-cmp-cols")) || !/grid-column: 3; grid-row: 1/.test(regla(pc, ".md-cmp-agregar"))) F("13 · la comparación no tiene tres columnas con el espacio libre en la tercera");
+  if (!/grid-column: 2; grid-row: 2/.test(regla(pc, ".md .md-cmp > .md-cmp-lado"))) F("13 · la conclusión no va en la columna del costado");
+  if (!/height: 150px/.test(regla(pc, ".md .md-cmp .ex-cmp-img"))) F("13 · la foto de la comparación no es grande");
+  // En el celular, todo como antes: el envoltorio no cuenta y lo nuevo no se ve.
+  if (!/\.md-cmp-lado, \.md-cmp-conclusion \{ display: contents; \}/.test(fueraPc) || !/\.md-cmp-k, \.md-cmp-azul, \.md-cmp-agregar \{ display: none; \}/.test(fueraPc) || !/\.md-burbuja-caja \{ display: none; \}/.test(fueraPc)) F("13 · bajo 1024 px la comparación cambia (la columna del costado o «Agregar otro depto» se ven)");
+  if (!/<div className="md-cmp-conclusion">\s*<span className="md-cmp-k"[^>]*>.*?\{M\.conclusion\}<\/span>\s*<p className="ex-cmp-frase"/.test(vista) || !/<p className="md-cmp-azul"[^>]*>\{M\.azul\}<\/p>/.test(vista)) F("13 · la frase no va bajo «La conclusión de Franco» con «En azul, el que gana en cada fila.» debajo");
+  if (COMPARAR_MIS_COPY.conclusion !== "La conclusión de Franco" || COMPARAR_MIS_COPY.azul !== "En azul, el que gana en cada fila." || COMPARAR_MIS_COPY.agregar !== "Agregar otro depto" || COMPARAR_MIS_COPY.fraseCirculo !== "¿Y si bajo el precio de uno? Te lo calculo.") F("13 · los textos no son los de la lámina 25a");
+  // «Agregar otro depto»: solo con menos de tres; vuelve a la lista con estos marcados (la página los marca y abre su pestaña).
+  if (!/\{cols\.length < MARCADOS_MAX && \(\s*<a className="md-cmp-agregar" href=\{`\$\{URL_MIS_DEPTOS\}\?\$\{PARAM_MARCAR\}=\$\{filas\.map\(\(f\) => f\.informeId\)/.test(vista)) F("13 · «Agregar otro depto» no vuelve a la lista con los de la comparación");
+  const paginaMd = sinComentarios(leer("src/app/mis-deptos/page.tsx"));
+  if (!/<VistaMisDeptos filas=\{filas\} marcar=\{filasAComparar\(filas, idsCompararMis\(searchParams\[PARAM_MARCAR\]\)\)\.map\(\(f\) => f\.avisoId\)\} \/>/.test(paginaMd)) F("13 · la lista no recibe los marcados de «Agregar otro depto» (con los filtros de la comparación)");
+  if (!/useState<string\[\]>\(marcar \?\? \[\]\)/.test(vistaMd) || !/const deMarcar = marcar\?\.length \? filas\.find\(\(f\) => f\.avisoId === marcar\[0\]\)\?\.modalidad/.test(vistaMd)) F("13 · la lista no parte con los marcados en su pestaña");
+  const dosMarcados = filasMisDeptos([inf(1), inf(2), inf(3)], []);
+  if (botonMisDeptos(dosMarcados, [id(1), id(2)])?.texto !== "Comparar estos 2") F("13 · con los dos de vuelta marcados, el botón no es «Comparar estos 2»");
+  // La frase del círculo: solo en la comparación, con el reloj de siempre y sin tapar nada.
+  if (!/\{comparar && comparar\.length > 0 && <FraseComparar raiz=\{raiz\} \/>\}/.test(vistaMd) || !/useBurbujaCirculo\(COMPARAR_MIS_COPY\.fraseCirculo, pc,/.test(vistaMd) || !/if \(fraseTapaAlgo\(caja\.current, raiz\.current\)\) \{ setBurbuja\(null\); return; \}/.test(vistaMd)) F("13 · la frase del círculo no sale solo en la comparación, con su reloj y sin tapar nada");
 
   // ── 9 · LO QUE SE LEE ──
   const textos = JSON.stringify(COMPARAR_MIS_COPY) + vista;

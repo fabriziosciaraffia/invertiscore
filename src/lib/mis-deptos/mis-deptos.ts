@@ -17,6 +17,8 @@ import { textoCodigo } from "@/lib/explorar/codigo";
 export const URL_MIS_DEPTOS = "/mis-deptos";
 /** El parámetro de la comparación: `/mis-deptos?comparar=<informe>,<informe>[,<informe>]`. */
 export const PARAM_COMPARAR = "comparar";
+/** «Agregar otro depto» (lámina 25a): vuelve a la lista con los de la comparación ya marcados: `/mis-deptos?marcar=<informe>,<informe>`. */
+export const PARAM_MARCAR = "marcar";
 
 // ── EL INTERRUPTOR ───────────────────────────────────────────────────────────
 export const CLAVE_MODO_MIS_DEPTOS = "mis_deptos_modo";

@@ -6,10 +6,13 @@
 // abajo, fijo, UN solo botón negro y el círculo de Franco. La regla de cada cosa vive en lib/mis-deptos/mis-deptos.ts; la página real y
 // /dev/mis-deptos dibujan esta misma vista.
 // ─────────────────────────────────────────────────────────────────────────────
+import "@/app/explorar/asesoria/asesoria.css";
 import "./mis-deptos.css";
-import { useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { ImagenDepto, useCalle } from "@/components/guia/ImagenDepto";
 import { MarcaF } from "@/components/chrome/MarcaF";
+import { BotonCirculo, BurbujaCirculo, fraseTapaAlgo, useBurbujaCirculo } from "@/components/chrome/CirculoFranco";
+import { COMPARAR_MIS_COPY } from "@/lib/mis-deptos/comparar-mis";
 import { URL_ABRIR_CHAT, MI_PERFIL_COPY } from "@/lib/asesoria/mi-perfil";
 import { CompararMisDeptos } from "./comparar";
 import {
@@ -68,11 +71,50 @@ function Fila({ f, marcado, bloqueada, alMarcar, foto }: { f: FilaMisDeptos; mar
   );
 }
 
+/** Computador (lámina 25 y 25a): desde 1024 px. Bajo eso, todo como antes. */
+export const MEDIA_MIS_DEPTOS_PC = "(min-width: 1024px)";
+function useComputador(): boolean {
+  const [pc, setPc] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia(MEDIA_MIS_DEPTOS_PC);
+    const ver = () => setPc(m.matches);
+    ver();
+    m.addEventListener("change", ver);
+    return () => m.removeEventListener("change", ver);
+  }, []);
+  return pc;
+}
+
+/** LA FRASE DEL CÍRCULO EN LA COMPARACIÓN (lámina 25a): en computador, a la izquierda del círculo de la esquina; sale una vez, se recoge
+ *  sola (useBurbujaCirculo, el mismo reloj del mapa y de Mi perfil) y nunca tapa un texto, una foto ni un botón (fraseTapaAlgo: si taparía,
+ *  no sale). */
+function FraseComparar({ raiz }: { raiz: RefObject<HTMLElement> }) {
+  const pc = useComputador();
+  const [burbuja, setBurbuja] = useBurbujaCirculo(COMPARAR_MIS_COPY.fraseCirculo, pc, { esperaMs: 1200 });
+  const caja = useRef<HTMLDivElement>(null);
+  const [lista, setLista] = useState(false);
+  useLayoutEffect(() => {
+    setLista(false);
+    if (!burbuja || !caja.current || !raiz.current) return;
+    if (fraseTapaAlgo(caja.current, raiz.current)) { setBurbuja(null); return; }
+    setLista(true);
+  }, [burbuja, raiz, setBurbuja]);
+  if (!burbuja) return null;
+  return (
+    <div ref={caja} className="md-burbuja-caja" data-circulo="frase" data-midiendo={lista ? undefined : "1"}>
+      <BurbujaCirculo clase="as-burbuja md-burbuja" onClick={() => { window.location.href = URL_ABRIR_CHAT; }} datos={{ "data-mis-deptos": "frase" }}>{burbuja}</BurbujaCirculo>
+    </div>
+  );
+}
+
 /** La página: la lista, o con `comparar` (las filas a comparar, ya validadas en el servidor) la comparación de la lámina 15a. */
-export function VistaMisDeptos({ filas, comparar }: { filas: FilaMisDeptos[]; comparar?: FilaMisDeptos[] }) {
+export function VistaMisDeptos({ filas, comparar, marcar }: { filas: FilaMisDeptos[]; comparar?: FilaMisDeptos[]; marcar?: string[] }) {
   const pestanas = pestanasMisDeptos(filas);
-  const [pestana, setPestana] = useState<ModalidadMis>(pestanas[0] ?? filas[0]?.modalidad ?? "larga");
-  const [marcados, setMarcados] = useState<string[]>([]);
+  // «Agregar otro depto» vuelve con los de la comparación marcados, en su pestaña.
+  const deMarcar = marcar?.length ? filas.find((f) => f.avisoId === marcar[0])?.modalidad : undefined;
+  const [pestana, setPestana] = useState<ModalidadMis>(deMarcar ?? pestanas[0] ?? filas[0]?.modalidad ?? "larga");
+  const [marcados, setMarcados] = useState<string[]>(marcar ?? []);
+  const raiz = useRef<HTMLDivElement>(null);
   const visibles = useMemo(() => (pestanas.length ? filas.filter((f) => f.modalidad === pestana) : filas), [filas, pestanas.length, pestana]);
   const tipos = useCalle(visibles.filter((f) => f.publicado).map((f) => f.avisoId));
   const boton = botonMisDeptos(visibles, marcados);
@@ -80,14 +122,14 @@ export function VistaMisDeptos({ filas, comparar }: { filas: FilaMisDeptos[]; co
   const cambiar = (m: ModalidadMis) => { setPestana(m); setMarcados([]); };
   const alternar = (id: string) => setMarcados((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : xs.length >= MARCADOS_MAX ? xs : [...xs, id]));
   return (
-    <div className="md ph-no-capture" data-mis-deptos="pagina">
+    <div ref={raiz} className="md ph-no-capture" data-mis-deptos="pagina">
       {/* Una barra, no un <header>: el único encabezado del sitio es HeaderFranco (tier HEADER-ÚNICO). */}
       <div className="md-barra" role="banner">
         <a className="md-logo" href="/explorar" aria-label="Franco"><MarcaF tamano={26} /></a>
         <span className="md-barra-t">{C.titulo}</span>
       </div>
       {comparar && comparar.length > 0 ? <CompararMisDeptos filas={comparar} /> : (
-      <main className="md-cuerpo">
+      <main className="md-cuerpo" data-pestanas={pestanas.length > 0 ? "1" : undefined}>
         <h1 className="md-h1">{C.titulo}</h1>
         {pestanas.length > 0 ? (
           <div className="md-pestanas" role="tablist" aria-label={C.titulo} data-mis-deptos="pestanas">
@@ -107,7 +149,9 @@ export function VistaMisDeptos({ filas, comparar }: { filas: FilaMisDeptos[]; co
       )}
       <div className="md-pie">
         {boton && !comparar?.length ? <a className="md-principal" href={boton.href} data-mis-deptos="boton" data-tipo={boton.tipo}>{boton.texto}</a> : <span className="md-sin-boton" />}
-        <a className="md-franco" href={URL_ABRIR_CHAT} aria-label={MI_PERFIL_COPY.abrirChat} data-mis-deptos="franco"><MarcaF tamano={28} /></a>
+        {/* El círculo de Franco: el mismo componente que el mapa y Mi perfil. En computador va en la esquina de la ventana, a 24 px. */}
+        <BotonCirculo clase="md-franco" href={URL_ABRIR_CHAT} etiqueta={MI_PERFIL_COPY.abrirChat} datos={{ "data-mis-deptos": "franco", "data-circulo": "boton" }} />
+        {comparar && comparar.length > 0 && <FraseComparar raiz={raiz} />}
       </div>
     </div>
   );

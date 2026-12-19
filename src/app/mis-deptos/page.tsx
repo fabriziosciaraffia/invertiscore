@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { createServiceClient } from "@/lib/supabase/service";
-import { MIS_DEPTOS_COPY, PARAM_COMPARAR, URL_MIS_DEPTOS } from "@/lib/mis-deptos/mis-deptos";
+import { MIS_DEPTOS_COPY, PARAM_COMPARAR, PARAM_MARCAR, URL_MIS_DEPTOS } from "@/lib/mis-deptos/mis-deptos";
 import { filasAComparar, idsCompararMis } from "@/lib/mis-deptos/comparar-mis";
 import { accesoMisDeptos, leerMisDeptos } from "@/lib/mis-deptos/mis-deptos-servidor";
 import { VistaMisDeptos } from "./vista";
@@ -24,7 +24,8 @@ export default async function MisDeptosPage({ searchParams }: { searchParams: Re
   if (!filas.length) notFound();
   // La comparación (lámina 15a): los informes de la dirección, solo los de la persona y de una modalidad; con menos de dos, la lista.
   const pedido = searchParams[PARAM_COMPARAR];
-  if (pedido == null) return <VistaMisDeptos filas={filas} />;
+  // «Agregar otro depto» (lámina 25a): la lista con los de la comparación ya marcados (los mismos filtros que la comparación).
+  if (pedido == null) return <VistaMisDeptos filas={filas} marcar={filasAComparar(filas, idsCompararMis(searchParams[PARAM_MARCAR])).map((f) => f.avisoId)} />;
   const comparar = filasAComparar(filas, idsCompararMis(pedido));
   if (!comparar.length) redirect(URL_MIS_DEPTOS);
   return <VistaMisDeptos filas={filas} comparar={comparar} />;

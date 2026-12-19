@@ -65,3 +65,72 @@
 .md .md-cmp-ver.ex-cmp-ver { display: flex; align-items: center; justify-content: center; text-decoration: none; text-align: center; padding: 0 8px; }
 .md .md-cmp-fuera.ex-cmp-img { display: flex; align-items: center; justify-content: center; padding: 0 8px; text-align: center; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--franco-text-muted); }
 .md .md-cmp .ex-img-etq { display: none; }
+/* La columna del costado, la clave del azul y «Agregar otro depto» son del computador (lámina 25a): en el celular la frase queda arriba de
+   las columnas, como antes (el envoltorio no cuenta para el diseño). */
+.md-cmp-lado, .md-cmp-conclusion { display: contents; }
+.md-cmp-k, .md-cmp-azul, .md-cmp-agregar { display: none; }
+.md-burbuja-caja { display: none; }
+
+/* ── COMPUTADOR (láminas 25 y 25a, 19-dic-2026): desde 1024 px. Bajo eso, todo como antes. ──
+   El ancho, cerca de 1080, y la franja libre de la derecha para que el círculo de la esquina (24 px + 60 px + 24 px) no quede sobre un
+   botón: la misma regla que Mi perfil (perfil.css). */
+@media (min-width: 1024px) {
+  .md-barra { height: 56px; padding: 0 24px 0 16px; }
+  .md-cuerpo { max-width: 1080px; padding: 24px max(24px, calc(108px - (100vw - 1080px) / 2)) calc(120px + var(--alto-aviso-cookies, 0px)) 24px;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 16px; }
+  .md-h1 { font-size: 26px; }
+  .md-cuerpo > .md-sub, .md-cuerpo > .md-lista { grid-column: 1 / -1; }
+  .md-pestanas { justify-self: end; }
+  .md-pestana { min-height: 38px; padding: 0 18px; font-size: 14px; }
+  .md-lista { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .md-fila { position: relative; padding: 16px 40px 16px 8px; border-radius: 14px; align-items: center; }
+  .md-fila-orden { align-items: flex-start; }
+  .md-fila:has(.md-marca input:checked) { border: 2px solid var(--franco-text); padding: 15px 39px 15px 7px; }
+  .md-enlace { gap: 16px; }
+  .md-enlace::after { content: "›"; position: absolute; right: 18px; top: 50%; transform: translateY(-50%); font-size: 20px; line-height: 1; color: var(--franco-text-muted); }
+  .md-foto { width: 96px; height: 96px; border-radius: 12px; }
+  .md-datos { flex-flow: row wrap; align-items: baseline; column-gap: 8px; row-gap: 4px; }
+  .md-datos > * { flex: 0 0 100%; }
+  .md-datos > .md-t, .md-datos > .md-codigo { flex: 0 1 auto; }
+  .md-t { font-size: 16px; }
+  .md-codigo, .md-linea, .md-paso-t, .md-fuera { font-size: 13px; }
+  .md-chip { font-size: 12px; padding: 2px 9px; }
+  .md-pasos { gap: 6px; }
+  /* «Comparar estos 2», fijo abajo, al centro; el círculo, en la esquina de la ventana. */
+  .md-pie { left: 0; right: 0; transform: none; width: auto; justify-content: center; padding: 0 0 24px; }
+  .md-principal { flex: 0 0 360px; }
+  .md-sin-boton { display: none; }
+  .md-franco { position: fixed; right: 24px; bottom: calc(24px + var(--alto-aviso-cookies, 0px)); }
+  .md-burbuja-caja { display: block; position: fixed; z-index: 6; right: calc(24px + 60px + 12px); bottom: calc(30px + var(--alto-aviso-cookies, 0px)); max-width: 280px; pointer-events: auto; }
+  .md-burbuja-caja[data-midiendo] { visibility: hidden; }
+  .as-burbuja.md-burbuja { position: static; max-width: none; }
+
+  /* La comparación (lámina 25a): hasta tres columnas con foto grande, el espacio libre para sumar otro y, al costado, la conclusión. */
+  .md .md-cmp.ex-cmp { max-width: 1080px; padding: 24px max(24px, calc(108px - (100vw - 1080px) / 2)) calc(120px + var(--alto-aviso-cookies, 0px)) 24px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto auto 1fr; column-gap: 32px; row-gap: 16px; align-items: start; }
+  .md .md-cmp > .ex-cmp-cab { grid-column: 1 / -1; grid-row: 1; }
+  .md .md-cmp .ex-cmp-titulo { font-size: 26px; }
+  .md .md-cmp-volver.ex-cmp-volver::before { content: "‹"; margin-right: 6px; }
+  .md .md-cmp > .ex-cmp-cols { grid-column: 1; grid-row: 2 / 4; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 20px; }
+  .md .md-cmp > .md-cmp-lado { display: flex; flex-direction: column; gap: 14px; grid-column: 2; grid-row: 2; }
+  .md .md-cmp > .ex-cmp-nota { grid-column: 2; grid-row: 3; }
+  .md-cmp-conclusion { display: flex; flex-direction: column; gap: 10px; padding: 16px 18px 18px; border: 1px solid #E3E6EB; border-radius: 18px; background: #F4F5F7; }
+  .md-cmp-k { display: inline-flex; align-items: center; gap: 10px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: #5B6472; }
+  .md-cmp-marca { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%; background: #14181F; }
+  .md .md-cmp .md-cmp-conclusion .ex-cmp-frase { padding: 0; background: transparent; font-size: 15px; line-height: 22px; }
+  .md-cmp-azul { display: block; margin: 0; font-size: 13px; line-height: 19px; color: var(--franco-text-muted); }
+  .md .md-cmp .ex-cmp-img { height: 150px; border-radius: 14px; }
+  .md .md-cmp .ex-cmp-nombre { margin-top: 14px; font-size: 16px; }
+  .md .md-cmp .ex-cmp-cod, .md .md-cmp .ex-cmp-tipo { font-size: 13px; }
+  .md .md-cmp .ex-cmp-filas > div { padding: 12px 0; }
+  .md .md-cmp .ex-cmp-filas dt { font-size: 13px; }
+  .md .md-cmp .ex-cmp-filas dd { font-size: 17px; }
+  /* «Ver el depto ›»: un enlace azul, no un segundo botón (lámina 25a; el único botón negro de la pantalla no existe aquí). */
+  .md .md-cmp .md-cmp-ver.ex-cmp-ver { justify-content: flex-start; margin-top: 8px; padding: 0; border: 0; border-radius: 0; color: #2B558F; font-size: 14px; }
+  .md .md-cmp .md-cmp-ver.ex-cmp-ver::after { content: " ›"; white-space: pre; }
+  .md-cmp-agregar { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; grid-column: 3; grid-row: 1; height: 150px;
+    border: 1.5px dashed #C9CED6; border-radius: 14px; color: var(--franco-text-muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+  .md-cmp-mas { font-size: 22px; font-weight: 400; line-height: 1; }
+  .md-cmp-agregar:hover { border-color: var(--franco-text-muted); }
+  .md-cmp-agregar:focus-visible { outline: 2px solid var(--franco-text); outline-offset: 2px; }
+}
