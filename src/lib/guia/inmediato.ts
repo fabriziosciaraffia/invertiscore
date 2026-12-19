@@ -58,21 +58,41 @@ export const FRECUENCIA_COPY = {
 } as const;
 
 /** ¿Le corren los avisos? «vigente»; «preguntar» (cumplió 60 días: toca la pregunta); «vencido» (se le
- *  preguntó y no respondió: solo el semanal); «no» (no dijo «Ya», o se dio de baja de los avisos). */
+ *  preguntó y no respondió: solo el semanal); «no» (no dijo «Ya», o se dio de baja de los avisos).
+ *  CON «AVÍSAME CUANDO ME ALCANCE» (19-dic-2026, Mi perfil, decisión 3 de Fabrizio): la marca propia `alcanceDesde`
+ *  (perfil_busqueda.avisar_alcance_at) vale como un «Ya» para los avisos, sin escribir el horizonte. Corre desde la más
+ *  reciente de las dos y vence igual, a los 60 días, con la misma pregunta. */
 export function estadoYa(p: {
   horizonte: HorizonteCompra | null;
   yaDesde: Date | null;
   ultimaCompra: Date | null;
   preguntaAt: Date | null;
   bajaAt: Date | null;
+  alcanceDesde?: Date | null;
   ahora?: Date;
 }): "vigente" | "preguntar" | "vencido" | "no" {
   const ahora = p.ahora ?? new Date();
-  if (p.horizonte !== "ya" || !p.yaDesde || p.bajaAt) return "no";
-  // Se le preguntó después de su último «Ya» y no respondió: queda en el semanal.
-  if (p.preguntaAt && p.preguntaAt.getTime() >= p.yaDesde.getTime()) return "vencido";
-  const base = Math.max(p.yaDesde.getTime(), p.ultimaCompra?.getTime() ?? 0);
+  const desde = desdeDelAviso(p);
+  if (!desde || p.bajaAt) return "no";
+  // Se le preguntó después de su último «Ya» (o de su «Avísame») y no respondió: queda en el semanal.
+  if (p.preguntaAt && p.preguntaAt.getTime() >= desde.getTime()) return "vencido";
+  const base = Math.max(desde.getTime(), p.ultimaCompra?.getTime() ?? 0);
   return ahora.getTime() - base >= DIAS_VENCE_YA * 864e5 ? "preguntar" : "vigente";
+}
+
+/** Desde cuándo le corren los avisos: su «Ya» o su «Avísame cuando me alcance», el más reciente; null si ninguno. */
+export function desdeDelAviso(p: { horizonte: HorizonteCompra | null; yaDesde: Date | null; alcanceDesde?: Date | null }): Date | null {
+  const ya = p.horizonte === "ya" && p.yaDesde ? p.yaDesde.getTime() : null;
+  const alcance = p.alcanceDesde ? p.alcanceDesde.getTime() : null;
+  if (ya == null && alcance == null) return null;
+  return new Date(Math.max(ya ?? -Infinity, alcance ?? -Infinity));
+}
+
+/** ¿El aviso le llega por «Avísame cuando me alcance»? Cuando esa marca es la que le corre (la más reciente): el correo y la
+ *  pregunta de los 60 días lo dicen así (INMEDIATO.alcance). */
+export function motivoDelAviso(p: { horizonte: HorizonteCompra | null; yaDesde: Date | null; alcanceDesde?: Date | null }): "ya" | "alcance" {
+  const desde = desdeDelAviso(p);
+  return desde && p.alcanceDesde && desde.getTime() === p.alcanceDesde.getTime() ? "alcance" : "ya";
 }
 
 /** El día del aviso, en hora de Chile (YYYY-MM-DD): el «un correo por día». */
@@ -122,6 +142,15 @@ export const INMEDIATO = {
       ? `Apareció ${dia} un depto publicado como los que buscas —${busca}— que resulta con tu pie de ${pie}% y tu plazo de ${plazo} años.`
       : `Aparecieron ${dia === "hoy" ? "hoy" : `desde ${dia}`} ${n} deptos publicados como los que buscas —${busca}— que resultan con tu pie de ${pie}% y tu plazo de ${plazo} años.`,
   porQue: "Te llega porque nos dijiste que quieres comprar ya.",
+  /** «Avísame cuando me alcance» (19-dic-2026, Mi perfil): el asunto y la primera línea dicen por qué llega (textos de Fabrizio). */
+  alcance: {
+    asunto: "Entró un depto que te alcanza",
+    titular: "Entró un depto que te alcanza",
+    titularVarios: (n: number) => `Entraron ${n} deptos que te alcanzan`,
+    primera: "Me pediste que te avisara cuando entrara un depto que convenga dentro de tu tope.",
+    porQue: "Te llega porque lo pediste en tu perfil de inversión.",
+    preguntaCuerpo: "Hace dos meses me pediste que te avisara cuando entrara un depto que convenga dentro de tu tope. ¿Sigue igual?",
+  },
   // Con vecinas (27-oct-2026): en sus comunas no hubo nuevos que convengan.
   vecinas: "En tus comunas no apareció ninguno nuevo que convenga, así que miramos las comunas vecinas.",
   baja: "Dejar de recibir estos avisos",

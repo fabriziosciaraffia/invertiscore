@@ -135,7 +135,9 @@ export type PedidoMiPerfil =
   | { aporte: number } | { tipoRenta: TipoRenta }
   | { deudas: number } | { renta2: number; tipoRenta2: TipoRenta } | { compraSolo: true } | { edad: number }
   | { experiencia: Experiencia } | { donde: "convenga" } | { donde: "comuna"; comunas: string[] }
-  | { renta: number; tipoRenta: TipoRenta } | { pie: number } | { preaprobado: "tengo" | "tramite" | "no" };
+  | { renta: number; tipoRenta: TipoRenta } | { pie: number } | { preaprobado: "tengo" | "tramite" | "no" }
+  /** «Avísame cuando me alcance» (parte E, 19-dic-2026): true lo pide, false es «Dejar de recibirlos». */
+  | { avisar: boolean };
 const TIPOS_RENTA: readonly TipoRenta[] = ["contrato", "boletas", "ambas"];
 const EXPERIENCIAS: readonly Experiencia[] = ["primera", "uno", "varios"];
 const entero = (x: unknown, r: { min: number; max: number }): x is number => typeof x === "number" && Number.isInteger(x) && x >= r.min && x <= r.max;
@@ -160,6 +162,7 @@ export function pedidoMiPerfil(x: unknown): PedidoMiPerfil | null {
   if (k === "pie") return entero(o.pie, RANGOS_PERFIL.pie) ? { pie: o.pie } : null;
   if (k === "preaprobado") return o.preaprobado === "tengo" || o.preaprobado === "tramite" || o.preaprobado === "no" ? { preaprobado: o.preaprobado } : null;
   if (k === "renta2,tipoRenta2") return entero(o.renta2, RANGOS_AFINAR.renta2) && TIPOS_RENTA.includes(o.tipoRenta2 as TipoRenta) ? { renta2: o.renta2, tipoRenta2: o.tipoRenta2 as TipoRenta } : null;
+  if (k === "avisar") return typeof o.avisar === "boolean" ? { avisar: o.avisar } : null;
   return null;
 }
 

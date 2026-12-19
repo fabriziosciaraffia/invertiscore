@@ -26,6 +26,7 @@ import { numeroDelCampo } from "@/lib/asesoria/recorrido";
 import { conCodigo } from "@/lib/explorar/codigo";
 import { CHIP_CLASE_COPY } from "@/lib/explorar/mapa-todos";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
+import { AVISO_COPY, COMUNAS_AVISO, botonAviso } from "@/lib/asesoria/avisar-alcance";
 import { motivoSinTope, type MiPerfil } from "@/lib/asesoria/mi-perfil-armar";
 import type { TipoRenta } from "@/lib/tope/regla";
 
@@ -354,14 +355,17 @@ function HojaOpciones<T extends string>({ id, titulo, pregunta, opciones, actual
   );
 }
 
-/** LA HOJA DE DÓNDE BUSCA: las comunas del mapa (una o más) o «Donde convenga». */
-function HojaDonde({ actual, alCerrar }: { actual: MiPerfil["datos"]; alCerrar: () => void }) {
+/** LA HOJA DE DÓNDE BUSCA: las comunas del mapa (una o más) o «Donde convenga». `paraAvisar` (parte E, 19-dic-2026): la abre «Elegir
+ *  comunas para avisarte», con la línea «Para avisarte necesito de 1 a 8 comunas.», y no guarda más de 8. */
+function HojaDonde({ actual, alCerrar, paraAvisar }: { actual: MiPerfil["datos"]; alCerrar: () => void; paraAvisar?: boolean }) {
   const [sel, setSel] = useState<string[]>(actual.donde === "comuna" ? actual.comunas : []);
   const { enviando, error, enviar } = useGuardar(alCerrar);
   const cambia = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
+  const demasiadas = !!paraAvisar && sel.length > COMUNAS_AVISO.max;
   return (
     <Hoja titulo={P.hojas.donde.t} alCerrar={alCerrar} id="donde"
-      pie={<button type="button" className="mp-principal" disabled={!sel.length || enviando} onClick={() => void enviar({ donde: "comuna", comunas: sel })} data-mi-perfil="guardar-donde">{P.afinar.guardar}</button>}>
+      pie={<button type="button" className="mp-principal" disabled={!sel.length || demasiadas || enviando} onClick={() => void enviar({ donde: "comuna", comunas: sel })} data-mi-perfil="guardar-donde">{P.afinar.guardar}</button>}>
+      {paraAvisar && <p className="mp-hoja-c" data-mi-perfil="donde-avisar" data-alerta={demasiadas ? "1" : undefined}>{AVISO_COPY.lineaComunas}</p>}
       <p className="mp-hoja-c">{P.hojas.donde.pregunta}</p>
       <button type="button" className="mp-opcion-b" disabled={enviando} data-on={actual.donde === "convenga" ? "1" : undefined} onClick={() => void enviar({ donde: "convenga" })} data-mi-perfil="donde-convenga">{P.perfil.donde.convenga}</button>
       <p className="mp-hoja-nota">{P.hojas.donde.nota}</p>
@@ -491,7 +495,27 @@ function FilaDato({ id, k, v, falta, abierta, alTocar, texto, accion, alAccion, 
   );
 }
 
-export type HojaId = "aporte" | "experiencia" | "donde" | "renta" | "pie" | "preaprobado" | "deudas" | "renta2" | "edad" | "calculo" | "banco";
+export type HojaId = "aporte" | "experiencia" | "donde" | "donde-avisar" | "renta" | "pie" | "preaprobado" | "deudas" | "renta2" | "edad" | "calculo" | "banco";
+
+/** «AVÍSAME CUANDO ME ALCANCE» (parte E, 19-dic-2026): el botón negro del estado sin alcance. Con comunas lo pide; sin ellas abre la hoja
+ *  de «Dónde buscas»; activo, queda «Te aviso cuando entre uno», sin acción, con «Dejar de recibirlos». */
+function BotonAvisar({ boton, alElegirComunas }: { boton: NonNullable<ReturnType<typeof botonAviso>>; alElegirComunas: () => void }) {
+  const { enviando, error, enviar } = useGuardar(() => {});
+  if (boton.k === "comunas") return <button type="button" className="mp-principal" onClick={alElegirComunas} data-mi-perfil="avisar-comunas">{AVISO_COPY.comunas}</button>;
+  if (boton.k === "avisar") return (
+    <div className="mp-aviso">
+      <button type="button" className="mp-principal" disabled={enviando} onClick={() => void enviar({ avisar: true })} data-mi-perfil="avisar">{AVISO_COPY.avisar}</button>
+      {error && <p className="mp-error" role="alert">{AVISO_COPY.error}</p>}
+    </div>
+  );
+  return (
+    <div className="mp-aviso">
+      <p className="mp-principal" data-quieto="1" role="status" data-mi-perfil="aviso-activo">{AVISO_COPY.activo}</p>
+      <button type="button" className="mp-aviso-dejar" disabled={enviando} onClick={() => void enviar({ avisar: false })} data-mi-perfil="aviso-dejar">{AVISO_COPY.dejar}</button>
+      {error && <p className="mp-error" role="alert">{AVISO_COPY.error}</p>}
+    </div>
+  );
+}
 
 const OPC_EXPERIENCIA = (["primera", "uno", "varios"] as const).map((id) => ({ id, texto: P.perfil.experiencia.v[id] }));
 const OPC_PREAPROBADO = (["tengo", "tramite", "no"] as const).map((id) => ({ id, texto: id === "no" ? "No" : P.perfil.preaprobado.v[id] }));
@@ -518,6 +542,8 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
   const d = m.datos;
   const e = m.estado;
   const t = m.tope;
+  // «Avísame cuando me alcance» (parte E): solo en el estado sin alcance.
+  const avisar = e.k === "no_alcanza" ? botonAviso({ topeUF: e.topeUF, estado: m.aviso ?? "no", datos: d }) : null;
   const toca = (id: string) => setAbierta((a) => (a === id ? null : id));
   const falta = (k: (typeof m.faltan)[number]) => m.faltan.includes(k);
   const valorDonde = d.donde === "convenga" ? P.perfil.donde.convenga : d.donde === "metro" ? P.perfil.donde.metro : d.comunas.length ? P.perfil.donde.v(d.comunas) : null;
@@ -581,10 +607,12 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
           </section>
         ) : null}
 
-        {/* C · el ÚNICO botón negro. A medias abre el chat, que retoma en la primera pregunta que falta. Sin alcance no hay botón negro hasta
-            que «Avísame cuando me alcance» esté construido (parte E): las acciones son los caminos de «Qué te falta». */}
+        {/* C · el ÚNICO botón negro. A medias abre el chat, que retoma en la primera pregunta que falta. Sin alcance, «Avísame cuando me
+            alcance» (parte E, 19-dic-2026), antes de los caminos de «Qué te falta». */}
         {e.k === "con_tope" && m.urlAlcanzan && <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>}
         {e.k === "medias" && <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="completar">{P.medias.boton}</a>}
+
+        {e.k === "no_alcanza" && avisar && <BotonAvisar boton={avisar} alElegirComunas={() => setHoja("donde-avisar")} />}
 
         {e.k === "no_alcanza" && e.caminos.length > 0 && (
           <>
@@ -695,6 +723,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
       {hoja === "experiencia" && <HojaOpciones id="experiencia" titulo={P.hojas.experiencia.t} pregunta={P.hojas.experiencia.pregunta} opciones={OPC_EXPERIENCIA} actual={d.experiencia} pedido={(v) => ({ experiencia: v })} alCerrar={() => setHoja(null)} />}
       {hoja === "preaprobado" && <HojaOpciones id="preaprobado" titulo={P.hojas.preaprobado.t} pregunta={P.hojas.preaprobado.pregunta} opciones={OPC_PREAPROBADO} actual={falta("preaprobado") ? null : d.preaprobado} pedido={(v) => ({ preaprobado: v })} alCerrar={() => setHoja(null)} />}
       {hoja === "donde" && <HojaDonde actual={d} alCerrar={() => setHoja(null)} />}
+      {hoja === "donde-avisar" && <HojaDonde actual={d} alCerrar={() => setHoja(null)} paraAvisar />}
       {hoja === "renta" && <HojaRenta renta={d.rentaCLP} tipo={d.tipoRenta} alCerrar={() => setHoja(null)} />}
       {hoja === "pie" && <HojaPie actual={d.pieUF} alCerrar={() => setHoja(null)} />}
       {hoja === "deudas" && <HojaMontoAfinar que="deudas" actual={a.deudas.valor} alCerrar={() => setHoja(null)} />}

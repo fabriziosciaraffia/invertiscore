@@ -5,7 +5,7 @@ import { latirCron } from "@/lib/cron-heartbeat";
 import { capturarFallaDeCron } from "@/lib/observabilidad";
 import { leerConfigGuia } from "@/lib/guia/guia-servidor";
 import { personasSemanal, type PresupuestoFichas } from "@/lib/guia/semanal-servidor";
-import { avisarPersona } from "@/lib/guia/inmediato-servidor";
+import { avisarPersona, personasInmediato } from "@/lib/guia/inmediato-servidor";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El aviso inmediato (05-oct-2026): cada día a las 09:40 UTC, después de la evaluación de avisos de las
@@ -29,7 +29,8 @@ export async function GET(request: Request) {
   const t0 = Date.now();
   try {
     const cfg = await leerConfigGuia(admin);
-    const personas = await personasSemanal(admin);
+    // Las del semanal y quien pidió «Avísame cuando me alcance» en Mi perfil (19-dic-2026), con las de prueba al final.
+    const personas = await personasInmediato(admin, await personasSemanal(admin));
     const presupuesto: PresupuestoFichas = { lecturas: 0, bloqueada: false };
     const cuenta = { enviado: 0, pregunta: 0, nada: 0, ya: 0, no: 0, fallido: 0 };
     for (const p of personas) {

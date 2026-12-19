@@ -15,7 +15,8 @@ import { nombreReal } from "@/lib/welcome";
 import { sendInmediatoEmail, sendPreguntaYaEmail } from "@/lib/email";
 import { textoBusca } from "@/lib/email/correo-semanal";
 import { correoInmediato, correoPreguntaYa } from "@/lib/email/correo-inmediato";
-import { RUTA_SUELTO_INMEDIATO, diaDelAviso, elegirInmediato, estadoYa, mandaSeleccionDiaria, ventanaNuevosHoras, type HorizonteCompra } from "./inmediato";
+import { RUTA_SUELTO_INMEDIATO, desdeDelAviso, diaDelAviso, elegirInmediato, estadoYa, mandaSeleccionDiaria, motivoDelAviso, ventanaNuevosHoras, type HorizonteCompra } from "./inmediato";
+import { cuentasDePruebaAlFinal } from "./semanal-servidor";
 import { avisadosAlMomento, prepararSeleccion, publicadoConPresupuesto, type ItemSemanal, type PresupuestoFichas } from "./semanal-servidor";
 import { prepararSeleccionStr, type PreparacionStr } from "./semanal-str-servidor";
 import { vistosDePersona } from "./vistos-servidor";
@@ -43,7 +44,7 @@ export function enlacesInmediato(sitio: string, token: string) {
 export type ResultadoInmediato = "enviado" | "pregunta" | "nada" | "ya" | "no" | "fallido";
 
 /** La pregunta de los 60 días, una vez: se marca antes de mandar (dos corridas no la mandan dos veces). */
-async function preguntar(admin: SupabaseClient, userId: string, yaDesde: Date, sitio: string): Promise<ResultadoInmediato> {
+async function preguntar(admin: SupabaseClient, userId: string, yaDesde: Date, sitio: string, motivo: "ya" | "alcance"): Promise<ResultadoInmediato> {
   const token = randomBytes(18).toString("hex");
   await admin.from("perfil_busqueda").upsert({ user_id: userId }, { onConflict: "user_id", ignoreDuplicates: true });
   const { data: ganada, error } = await admin.from("perfil_busqueda").update({ ya_pregunta_at: new Date().toISOString(), ya_pregunta_token: token })
@@ -52,7 +53,7 @@ async function preguntar(admin: SupabaseClient, userId: string, yaDesde: Date, s
   if ((ganada?.length ?? 0) !== 1) return "ya";
   const { data: u } = await admin.auth.admin.getUserById(userId);
   if (!u?.user?.email) return "no";
-  const correo = correoPreguntaYa({ nombre: nombreReal(u.user.user_metadata), urlRespuesta: (h) => `${sitio}/api/inmediato/horizonte?t=${token}&h=${h}` });
+  const correo = correoPreguntaYa({ nombre: nombreReal(u.user.user_metadata), urlRespuesta: (h) => `${sitio}/api/inmediato/horizonte?t=${token}&h=${h}`, motivo });
   const ok = await sendPreguntaYaEmail(u.user.email, correo, userId);
   if (!ok) {
     await admin.from("perfil_busqueda").update({ ya_pregunta_at: null, ya_pregunta_token: null }).eq("user_id", userId).eq("ya_pregunta_token", token);
@@ -123,12 +124,14 @@ export async function avisarPersona(
   const lp = await leerPerfilBusqueda(admin, userId);
   const { data: pago } = await admin.from("payments").select("created_at").eq("user_id", userId).eq("status", "paid")
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
-  const yaDesde = fecha(lp.horizonteDesde);
+  // El «Ya» o «Avísame cuando me alcance» (Mi perfil, 19-dic-2026): corre desde el más reciente y el correo dice cuál.
+  const delAviso = { horizonte: (lp.perfil.horizonte as HorizonteCompra | null) ?? null, yaDesde: fecha(lp.horizonteDesde), alcanceDesde: fecha(lp.avisarAlcanceAt) };
+  const desde = desdeDelAviso(delAviso);
+  const motivo = motivoDelAviso(delAviso);
   const estado = estadoYa({
-    horizonte: (lp.perfil.horizonte as HorizonteCompra | null) ?? null,
-    yaDesde, ultimaCompra: fecha(pago?.created_at as string | undefined), preguntaAt: fecha(lp.yaPreguntaAt), bajaAt: fecha(lp.inmediatoBajaAt), ahora,
+    ...delAviso, ultimaCompra: fecha(pago?.created_at as string | undefined), preguntaAt: fecha(lp.yaPreguntaAt), bajaAt: fecha(lp.inmediatoBajaAt), ahora,
   });
-  if (estado === "preguntar" && yaDesde) return preguntar(admin, userId, yaDesde, sitio);
+  if (estado === "preguntar" && desde) return preguntar(admin, userId, desde, sitio, motivo);
   if (estado !== "vigente") return "no";
 
   const dia = diaDelAviso(ahora);
@@ -182,6 +185,7 @@ export async function avisarPersona(
   const { data: altas } = await admin.from("scraped_properties").select("created_at").in("id", items.map((i) => i.avisoId)).order("created_at").limit(1);
   const masViejo = (altas?.[0]?.created_at as string | undefined) ?? null;
   const correo = correoInmediato({
+    motivo,
     nombre: nombreReal(usuario?.user_metadata),
     dia: masViejo ? diaRelativo(masViejo, ahora) : undefined,
     busca: textoBusca(perfil),
@@ -206,6 +210,25 @@ export async function avisarPersona(
     properties: { dia, n: items.length, saldo: saldo.plan ? "plan" : saldo.disponibles },
   }).catch(() => {});
   return "enviado";
+}
+
+/**
+ * A QUIÉN MIRA EL AVISO (19-dic-2026): las personas del semanal y, además, quien pidió «Avísame cuando me alcance» en Mi perfil, aunque
+ * se haya dado de baja del semanal (la baja del semanal no es la de los avisos). Las cuentas de prueba, al final: el tope de fichas por
+ * hora lo usan primero las personas (decisión 5). Si la marca no se lee (la columna todavía no existe), quedan las del semanal.
+ */
+export async function personasInmediato(admin: SupabaseClient, delSemanal: Array<{ userId: string; prueba: boolean }>): Promise<Array<{ userId: string; prueba: boolean }>> {
+  const ids = new Set(delSemanal.map((p) => p.userId));
+  const extra: string[] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await admin.from("perfil_busqueda").select("user_id").not("avisar_alcance_at", "is", null).is("inmediato_baja_at", null)
+      .order("user_id").range(desde, desde + 999);
+    if (error) { reportarFalloQuery(error, { ruta: RUTA, operacion: "personas-alcance" }); return delSemanal; }
+    for (const r of data ?? []) if (!ids.has(r.user_id as string)) { ids.add(r.user_id as string); extra.push(r.user_id as string); }
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  if (!extra.length) return delSemanal;
+  return cuentasDePruebaAlFinal(admin, [...delSemanal.map((p) => p.userId), ...extra]);
 }
 
 /** La ruta de compra del suelto que vino del aviso (la usa el clic de «Analizar uno · $9.990»). */

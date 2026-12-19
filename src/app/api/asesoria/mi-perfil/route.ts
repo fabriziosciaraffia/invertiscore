@@ -4,7 +4,8 @@ import { createServiceClient } from "@/lib/supabase/service";
 import { captureApiError } from "@/lib/observabilidad";
 import { huellaDeRequest } from "@/lib/regalo-alta-servidor";
 import { accesoAsesoriaDe } from "@/lib/asesoria/acceso-servidor";
-import { tienePerfilInversion } from "@/lib/asesoria/mi-perfil-servidor";
+import { tienePerfilInversion, topeDeHoy } from "@/lib/asesoria/mi-perfil-servidor";
+import { actualizacionAvisoAlcance, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance } from "@/lib/asesoria/avisar-alcance";
 import { pedidoMiPerfil, pendientesSinAporte } from "@/lib/asesoria/mi-perfil-cuentas";
 import { guardarPerfilConversacion } from "@/lib/franco-conversa/perfil-servidor";
 
@@ -30,6 +31,10 @@ export async function GET(request: Request) {
 //     en `tope_supuestos.afinado`, para que Franco lo vuelva a sembrar en su próximo turno (perfil-guardado.ts › resembrarAfinado).
 //   · Tu perfil (paso 6, parte B, 18-dic-2026): { experiencia }, { donde } (con sus comunas, o «convenga»), { renta, tipoRenta }, { pie }
 //     y { preaprobado }, por el mismo guardado, que además marca lo dicho (tope_supuestos.dicho). El aporte, hasta el tope técnico.
+//   · «Avísame cuando me alcance» (paso 6, parte E, 19-dic-2026): { avisar: true } escribe en perfil_busqueda el tope de la página, sus
+//     comunas (de 1 a 8; si no, 409 «comunas»), todos los dormitorios y la marca `avisar_alcance_at` (nunca el horizonte); sin tope, 409
+//     «sin-tope». { avisar: false } («Dejar de recibirlos») borra la marca. Y con el aviso activo, cada guardado actualiza su tope y sus
+//     comunas (avisar-alcance.ts › actualizacionAvisoAlcance).
 // Con cuenta, la asesoría habilitada y una fila de perfil; si no, 404. Nunca crea una fila.
 export async function POST(request: Request) {
   const supabase = createClient();
@@ -43,6 +48,25 @@ export async function POST(request: Request) {
   try {
     const { data: f } = await admin.from("inv_perfiles").select("user_id, tope_supuestos").eq("user_id", user.id).maybeSingle();
     if (!f) return NextResponse.json({ error: "sin-perfil" }, { status: 404 });
+    if ("avisar" in pedido) {
+      const ahora = new Date();
+      if (!pedido.avisar) {
+        const { error } = await admin.from("perfil_busqueda").update({ avisar_alcance_at: null }).eq("user_id", user.id);
+        if (error) throw new Error(`perfil_busqueda (dejar el aviso): ${error.message}`);
+        await admin.from("inv_perfiles").update({ avisar_cuando_alcance: false }).eq("user_id", user.id);
+        return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+      }
+      const { data: fila } = await admin.from("inv_perfiles").select("donde, comunas").eq("user_id", user.id).maybeSingle();
+      const comunas = comunasParaAvisar({ donde: (fila?.donde as string | null) ?? null, comunas: (fila?.comunas as string[] | null) ?? [] });
+      if (!comunas) return NextResponse.json({ error: "comunas" }, { status: 409 });
+      const tope = await topeDeHoy(admin, user.id);
+      if (tope == null) return NextResponse.json({ error: "sin-tope" }, { status: 409 });
+      const { error } = await admin.from("perfil_busqueda").upsert({ user_id: user.id, ...filaAvisoAlcance({ topeUF: tope, comunas, ahora }) }, { onConflict: "user_id" });
+      if (error) throw new Error(`perfil_busqueda (avisar): ${error.message}`);
+      // El panel lo sigue viendo (antes era lo único que hacía el botón de Invierte).
+      await admin.from("inv_perfiles").update({ avisar_cuando_alcance: true }).eq("user_id", user.id);
+      return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    }
     if ("aporte" in pedido) {
       const { error } = await admin.from("inv_perfiles")
         .update({ aporte_mensual_clp: pedido.aporte, tope_supuestos: pendientesSinAporte(f.tope_supuestos), updated_at: new Date().toISOString() })
@@ -69,9 +93,28 @@ export async function POST(request: Request) {
     } else {
       await guardarPerfilConversacion(admin, user.id, { comunas: [], donde: null, edad: pedido.edad }, { esPrueba: acceso.prueba, afinado: ["edad"] });
     }
+    await actualizarAvisoAlcance(admin, user.id);
     return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     captureApiError(e, { ruta: "POST /api/asesoria/mi-perfil", operacion: "guardar", userId: user.id });
     return NextResponse.json({ error: "interno" }, { status: 500 });
+  }
+}
+
+/** Con «Avísame cuando me alcance» activo, el tope (y las comunas, si siguen siendo de 1 a 8) del aviso siguen a Mi perfil en el mismo
+ *  guardado (decisión 4). Nunca rompe el guardado: si falla, queda en Sentry y el aviso sigue con lo que tenía. */
+async function actualizarAvisoAlcance(admin: ReturnType<typeof createServiceClient>, userId: string): Promise<void> {
+  try {
+    const { data: pb } = await admin.from("perfil_busqueda").select("*").eq("user_id", userId).maybeSingle();
+    const r = (pb ?? null) as Record<string, unknown> | null;
+    const estado = estadoAvisoAlcance({ avisarAlcanceAt: (r?.avisar_alcance_at as string | null) ?? null, inmediatoBajaAt: (r?.inmediato_baja_at as string | null) ?? null, yaPreguntaAt: (r?.ya_pregunta_at as string | null) ?? null });
+    if (estado !== "activo") return;
+    const { data: fila } = await admin.from("inv_perfiles").select("donde, comunas").eq("user_id", userId).maybeSingle();
+    const cambio = actualizacionAvisoAlcance({ estado, topeUF: await topeDeHoy(admin, userId), datos: { donde: (fila?.donde as string | null) ?? null, comunas: (fila?.comunas as string[] | null) ?? [] } });
+    if (!cambio) return;
+    const { error } = await admin.from("perfil_busqueda").update(cambio).eq("user_id", userId);
+    if (error) throw new Error(`perfil_busqueda (tope del aviso): ${error.message}`);
+  } catch (e) {
+    captureApiError(e, { ruta: "POST /api/asesoria/mi-perfil", operacion: "tope-del-aviso", userId });
   }
 }

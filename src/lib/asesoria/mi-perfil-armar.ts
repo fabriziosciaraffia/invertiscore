@@ -44,6 +44,8 @@ export interface DatosPerfil {
   dijoQueTiene: boolean;
 }
 
+import type { EstadoAviso } from "./avisar-alcance";
+
 export interface MiPerfil {
   estado: EstadoPagina;
   /** Las cuentas del tope («Ver cómo se calcula»); null sin tope. */
@@ -68,6 +70,8 @@ export interface MiPerfil {
   tasaPct: number;
   /** El tipo de perfil (sale de la página por la lámina 22, pero la conversación lo sigue usando). */
   tipoPerfil: TipoPerfil | null;
+  /** «Avísame cuando me alcance» (parte E, 19-dic-2026): lo completa el servidor desde perfil_busqueda; sin él, «no». */
+  aviso?: EstadoAviso;
 }
 
 /** Por qué no hay cifra de tope: sin pie, por las deudas o por lo que recibe. */

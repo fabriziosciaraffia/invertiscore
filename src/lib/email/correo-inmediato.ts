@@ -11,6 +11,8 @@ import type { PuertaExplorarCorreo } from "@/lib/explorar/puerta-correos";
 
 export interface DatosCorreoInmediato {
   nombre: string | null;
+  /** «alcance»: llega por «Avísame cuando me alcance» (Mi perfil, 19-dic-2026); sin él, por el «Ya». */
+  motivo?: "ya" | "alcance";
   busca: string;
   piePct: number;
   plazoAnios: number;
@@ -61,8 +63,12 @@ const titular = (t: string) => `<tr><td style="padding: 0 0 22px 0; font-family:
 export function correoInmediato(d: DatosCorreoInmediato): { subject: string; html: string } {
   const n = d.deptos.length;
   const pie = pct(d.piePct);
-  const filas: string[] = [titular(n === 1 ? INMEDIATO.titular : INMEDIATO.titularVarios(n))];
+  // «Avísame cuando me alcance» (19-dic-2026): su asunto, su titular y la primera línea dicen por qué llega.
+  const A = d.motivo === "alcance" ? INMEDIATO.alcance : null;
+  const asunto = A ? A.asunto : INMEDIATO.asunto;
+  const filas: string[] = [titular(A ? (n === 1 ? A.titular : A.titularVarios(n)) : n === 1 ? INMEDIATO.titular : INMEDIATO.titularVarios(n))];
   filas.push(parrafoSemanal(escaparHtml(d.nombre ? `Hola, ${d.nombre}:` : "Hola:")));
+  if (A) filas.push(parrafoSemanal(escaparHtml(A.primera)));
   filas.push(parrafoSemanal(escaparHtml(INMEDIATO.intro(n, d.busca, pie, d.plazoAnios, d.dia))));
   if (d.deptos.some((x) => x.tramo === "vecina")) filas.push(parrafoSemanal(escaparHtml(INMEDIATO.vecinas)));
   for (const dep of d.deptos) filas.push(tarjetaSemanal(dep));
@@ -70,16 +76,18 @@ export function correoInmediato(d: DatosCorreoInmediato): { subject: string; htm
   if (puerta) filas.push(puerta);
   const conSaldo = d.saldo == null || d.saldo > 0;
   filas.push(botonRojoSemanal(conSaldo ? INMEDIATO.botonConSaldo : INMEDIATO.botonSinSaldo, conSaldo ? d.urlBoton : d.urlComprar));
-  const pieHtml = `${INMEDIATO.porQue} <a href="${d.urlBaja}" style="color: ${TINTA_3}; text-decoration: underline;">${INMEDIATO.baja}</a>. ${INMEDIATO.bajaSigue}`;
-  return { subject: INMEDIATO.asunto, html: documento(INMEDIATO.asunto, INMEDIATO.intro(n, d.busca, pie, d.plazoAnios, d.dia), filas, pieHtml) };
+  const pieHtml = `${A ? A.porQue : INMEDIATO.porQue} <a href="${d.urlBaja}" style="color: ${TINTA_3}; text-decoration: underline;">${INMEDIATO.baja}</a>. ${INMEDIATO.bajaSigue}`;
+  return { subject: asunto, html: documento(asunto, A ? A.primera : INMEDIATO.intro(n, d.busca, pie, d.plazoAnios, d.dia), filas, pieHtml) };
 }
 
 /** La pregunta de los 60 días: tres respuestas de un clic. */
-export function correoPreguntaYa(d: { nombre: string | null; urlRespuesta: (h: "ya" | "meses" | "mirando") => string }): { subject: string; html: string } {
+export function correoPreguntaYa(d: { nombre: string | null; urlRespuesta: (h: "ya" | "meses" | "mirando") => string; motivo?: "ya" | "alcance" }): { subject: string; html: string } {
   const P = INMEDIATO.pregunta;
+  // La misma pregunta de un clic; a quien pidió «Avísame cuando me alcance», el cuerpo recuerda eso (19-dic-2026).
+  const cuerpo = d.motivo === "alcance" ? INMEDIATO.alcance.preguntaCuerpo : P.cuerpo;
   const filas: string[] = [titular(P.titular)];
   filas.push(parrafoSemanal(escaparHtml(d.nombre ? `Hola, ${d.nombre}:` : "Hola:")));
-  filas.push(parrafoSemanal(escaparHtml(P.cuerpo)));
+  filas.push(parrafoSemanal(escaparHtml(cuerpo)));
   // Las tres respuestas con el mismo peso: el correo no empuja ninguna.
   const botones = P.opciones.map((o) => `<tr><td style="padding: 0 0 10px 0;">
   <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
@@ -90,5 +98,5 @@ export function correoPreguntaYa(d: { nombre: string | null; urlRespuesta: (h: "
 </td></tr>`);
   filas.push(...botones);
   filas.push(parrafoSemanal(escaparHtml(P.sinRespuesta), ` padding-top: 10px; font-size: 13px; color: ${TINTA_2};`));
-  return { subject: P.asunto, html: documento(P.asunto, P.cuerpo, filas, "Te llega porque tienes cuenta en Franco.") };
+  return { subject: P.asunto, html: documento(P.asunto, cuerpo, filas, "Te llega porque tienes cuenta en Franco.") };
 }

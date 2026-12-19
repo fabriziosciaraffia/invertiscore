@@ -110,6 +110,13 @@
 [data-theme="dark"] .mp-calculando { color: #A3A9B3; }
 .mp-hoja-c { margin: 0; font-size: 14px; line-height: 1.45; }
 .mp-error { margin: 0; font-size: 13px; line-height: 1.4; color: #C8323C; }
+/* «Avísame cuando me alcance» (parte E, 19-dic-2026): activo, el botón negro queda sin acción; «Dejar de recibirlos», de texto, 44 px. */
+.mp-aviso { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.mp-aviso .mp-error { align-self: stretch; text-align: center; }
+p.mp-principal[data-quieto] { margin: 0; cursor: default; }
+.mp-aviso-dejar { min-height: 44px; padding: 0 10px; border: 0; background: transparent; color: var(--franco-text-muted, #6B6B72); font-family: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.mp-aviso-dejar:disabled { opacity: 0.45; cursor: default; }
+.mp-hoja-c[data-alerta] { color: #C8323C; }
 .mp-opciones { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; }
 .mp-opciones > legend { padding: 0; margin-bottom: 8px; }
 .mp-opcion { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 14px; border: 1.5px solid #C9CED6; border-radius: 14px; font-size: 15px; font-weight: 600; cursor: pointer; }

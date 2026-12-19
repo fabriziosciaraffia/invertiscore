@@ -55,6 +55,8 @@ function caso(c: string): MiPerfil {
   if (c === "aporte-cero") return armar({ ...FILA, aporte_mensual_clp: 0 });
   if (c === "cerca") return armar({ ...FILA, pie_uf: 420 });
   if (c === "lejos") return armar({ ...FILA, pie_uf: 150 });
+  // «Avísame cuando me alcance» sin comunas (parte E): busca cerca del metro.
+  if (c === "cerca-metro") return armar({ ...FILA, pie_uf: 420, donde: "metro", comunas: [] });
   if (c === "sin-credito") return armar({ ...FILA, pie_uf: 2000, otras_cuotas_clp: 1_200_000 });
   if (c === "deudas-igual") return armar({ ...FILA, otras_cuotas_clp: 250_000 });
   if (c === "edad-igual") return armar({ ...FILA, tope_supuestos: { ...DICHO, chips: { montos: { edad: 30 } } } });
@@ -63,7 +65,9 @@ function caso(c: string): MiPerfil {
 }
 
 // `?abierta=` abre una fila (experiencia, donde, renta, pie, aporte, preaprobado, deudas, renta2, edad) y `?hoja=` una hoja, para las capturas.
-export default function DevMiPerfil({ searchParams }: { searchParams: { caso?: string; abierta?: string; hoja?: string; calculando?: string; frase?: string } }) {
+// `?aviso=activo` dibuja «Avísame cuando me alcance» ya pedido (parte E, 19-dic-2026).
+export default function DevMiPerfil({ searchParams }: { searchParams: { caso?: string; abierta?: string; hoja?: string; calculando?: string; frase?: string; aviso?: string } }) {
   if (process.env.NODE_ENV === "production" && process.env.VERCEL_ENV !== "preview") notFound();
-  return <VistaMiPerfil m={caso(searchParams.caso ?? "completo")} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined, calculando: searchParams.calculando === "1", frase: ["pie", "banco", "tres", "plan"].includes(searchParams.frase ?? "") ? (searchParams.frase as TemaMiPerfil) : undefined }} />;
+  const m = caso(searchParams.caso ?? "completo");
+  return <VistaMiPerfil m={searchParams.aviso === "activo" ? { ...m, aviso: "activo" } : m} inicial={{ abierta: searchParams.abierta, hoja: searchParams.hoja as HojaId | undefined, calculando: searchParams.calculando === "1", frase: ["pie", "banco", "tres", "plan"].includes(searchParams.frase ?? "") ? (searchParams.frase as TemaMiPerfil) : undefined }} />;
 }

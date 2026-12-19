@@ -67,6 +67,10 @@ import { estadoInicial } from "../../../src/lib/franco-conversa/base/estado";
 import { calcularTope } from "../../../src/lib/franco-conversa/base/tope";
 import { cuota, CAMINOS, CAMINO_DE_HOY } from "../../../src/lib/tope/regla";
 import { runMiPerfilEstado } from "./mi-perfil-estado-catch-test";
+import { AVISO_COPY, COMUNAS_AVISO, DORMS_TODOS, actualizacionAvisoAlcance, botonAviso, comunasParaAvisar, estadoAvisoAlcance, filaAvisoAlcance } from "../../../src/lib/asesoria/avisar-alcance";
+import { DIAS_VENCE_YA, INMEDIATO, desdeDelAviso, estadoYa, motivoDelAviso } from "../../../src/lib/guia/inmediato";
+import { correoInmediato, correoPreguntaYa } from "../../../src/lib/email/correo-inmediato";
+
 
 // La vista se compila con JSX clásico fuera de Next (como en CHIP-VEREDICTO): React tiene que estar a mano.
 (globalThis as { React?: unknown }).React = React;
@@ -349,7 +353,9 @@ export function runMiPerfil(F: (m: string) => void): void {
   if (!ok({ tipoRenta: "boletas" }) || ok({ tipoRenta: "sueldo" }) || ok({ aporte: 0, tipoRenta: "contrato" })) F("3 · el tipo de renta no se valida (o pasan dos cosas en un pedido)");
   if (JSON.stringify(pendientesSinAporte({ pendientes: ["objetivo", "aporte"], chips: 1 })) !== JSON.stringify({ pendientes: ["objetivo"], chips: 1 })) F("3 · el aporte guardado sigue pendiente");
   if (!/\.update\(\{ aporte_mensual_clp: pedido\.aporte, tope_supuestos: pendientesSinAporte\(f\.tope_supuestos\)/.test(ruta) || !/guardarPerfilConversacion\(admin, user\.id, \{ comunas: \[\], donde: null, tipoRenta: pedido\.tipoRenta \}/.test(ruta)) F("3 · la ruta no guarda el aporte o el tipo de renta como debe");
-  if (!/if \(!f\) return NextResponse\.json\(\{ error: "sin-perfil" \}, \{ status: 404 \}\);/.test(ruta) || /upsert|insert\(/.test(ruta)) F("3 · la ruta puede crear una fila");
+  // ⚠ ACTA 19-dic-2026 (parte E): «Avísame cuando me alcance» escribe su fila en perfil_busqueda (un upsert); el perfil de inversión
+  //   sigue sin crearse desde la ruta: ningún insert y ese único upsert.
+  if (!/if \(!f\) return NextResponse\.json\(\{ error: "sin-perfil" \}, \{ status: 404 \}\);/.test(ruta) || /insert\(/.test(ruta) || (ruta.match(/upsert\(/g) ?? []).length !== 1 || !/admin\.from\("perfil_busqueda"\)\.upsert\(/.test(ruta)) F("3 · la ruta puede crear una fila");
   // Un doble clic no manda dos pedidos: el candado es una ref, no el estado (revisión con sesión del 15-dic-2026: salían dos POST).
   // ⚠ ACTA 18-dic-2026 (paso 6, decisión 6): son siete hojas que guardan; todas pasan por useGuardar, el único que llama a guardar().
   const hojasQueGuardan = ["HojaMontoAfinar", "HojaRenta2", "HojaAporte", "HojaOpciones", "HojaDonde", "HojaRenta", "HojaPie"];
@@ -378,11 +384,13 @@ export function runMiPerfil(F: (m: string) => void): void {
   for (const [nombre, m] of casos) {
     const h = dibujar(m), texto = textoDe(h);
     html[nombre] = h;
-    // C · un solo botón negro (ninguno sin alcance, hasta «Avísame», parte E).
+    // C · un solo botón negro. ⚠ ACTA 19-dic-2026 (parte E): sin alcance, el de «Avísame cuando me alcance» (o «Elegir comunas para
+    //   avisarte»), salvo sin tope, que no tiene nada que avisar; antes, ninguno. «Avísame» solo se dice sin alcance.
     const negros = (h.match(/class="mp-principal"/g) ?? []).length;
-    if (negros !== (m.estado.k === "no_alcanza" ? 0 : 1)) F(`4 · ${nombre}: ${negros} botones negros`);
+    const esperados = m.estado.k !== "no_alcanza" ? 1 : botonAviso({ topeUF: m.estado.topeUF, estado: m.aviso ?? "no", datos: m.datos }) ? 1 : 0;
+    if (negros !== esperados) F(`4 · ${nombre}: ${negros} botones negros (van ${esperados})`);
     if (!new RegExp(`href="${URL_ABRIR_CHAT.replace(/[?]/g, "\\?")}"[^>]*data-mi-perfil="franco"`).test(h)) F(`4 · ${nombre}: sin el círculo de Franco`);
-    if (/\bpide\b|cap rate|lupa|Avísame|plazo más corto|plazo corto|codeudor|Pondrías|Lo que mejora|no te conviene|\$0 a \$|hasta \$5\.000\.000/i.test(texto)) F(`4 · ${nombre}: dice «pide», «cap rate», «Avísame», «Pondrías», H, I o un rango del aporte`);
+    if (/\bpide\b|cap rate|lupa|plazo más corto|plazo corto|codeudor|Pondrías|Lo que mejora|no te conviene|\$0 a \$|hasta \$5\.000\.000/i.test(texto) || (m.estado.k !== "no_alcanza" && /Avísame/.test(texto))) F(`4 · ${nombre}: dice «pide», «cap rate», «Avísame» fuera del estado sin alcance, «Pondrías», H, I o un rango del aporte`);
     // H e I salieron (decisión H de la FASE 0): ni sus marcas.
     if (/data-mi-perfil="(mejora|no-conviene|caro|rinde|tipo-perfil|frase-perfil)/.test(h)) F(`4 · ${nombre}: vuelve H, I o el chip del tipo de perfil`);
     // Todo monto en pesos que se dibuja va a miles.
@@ -766,6 +774,97 @@ function runCirculoD(F: (m: string) => void): void {
   if (SIN_AUTOLLENADO["data-form-type"] !== "other" || SIN_AUTOLLENADO["aria-autocomplete"] !== "none") F("16 · las marcas compartidas dejaron de decir «no es un formulario»");
   if (!/import \{ SIN_AUTOLLENADO \} from "@\/lib\/asesoria\/autollenado";/.test(leer("src/app/explorar/asesoria/conversacion.tsx")) || /export const SIN_AUTOLLENADO = /.test(leer("src/app/explorar/asesoria/conversacion.tsx"))) F("16 · el chat tiene su propia copia de las marcas");
   if (!PALABRAS_AUTOLLENADO.test("mp-campo-numero") || !PALABRAS_AUTOLLENADO.test("Tu dirección") || PALABRAS_AUTOLLENADO.test("Lo que recibes al mes")) F("16 · la lista de palabras no reconoce lo que debe");
+
+  runAvisarAlcance(F);
+}
+
+/**
+ * 17 · «AVÍSAME CUANDO ME ALCANCE» (paso 6, parte E, 19-dic-2026; respuestas de Fabrizio a la fase 0). Las reglas puras, el aviso inmediato
+ * con la marca propia, los correos, la ruta, el cron y lo que se dibuja.
+ */
+function runAvisarAlcance(F: (m: string) => void) {
+  const ahora = new Date("2026-12-19T12:00:00Z");
+  const hace = (d: number) => new Date(ahora.getTime() - d * 864e5);
+  // 1 · Dormitorios: todos.
+  if (DORMS_TODOS.join(",") !== "0,1,2,3,4,5") F(`17.1 · los dormitorios del aviso no son todos (${DORMS_TODOS.join(",")})`);
+  const fila = filaAvisoAlcance({ topeUF: 3412.6, comunas: ["Ñuñoa"], ahora });
+  if (fila.precio_max_uf !== 3413 || fila.comunas.join() !== "Ñuñoa" || fila.dormitorios.join(",") !== "0,1,2,3,4,5" || fila.avisar_alcance_at !== ahora.toISOString() || fila.inmediato_baja_at !== null) F(`17.1 · la fila del aviso no lleva el tope, las comunas, todos los dormitorios y la marca (${JSON.stringify(fila)})`);
+  // 3 · Nunca el horizonte, nunca `actualizado_at` (es el «desde» del «Ya» dicho a mano: tocarlo le renueva los 60 días).
+  if ("horizonte_compra" in fila || "actualizado_at" in fila) F("17.3 · el aviso escribe el horizonte o actualizado_at");
+  const ruta = sinComentarios(leer("src/app/api/asesoria/mi-perfil/route.ts"));
+  if (/horizonte_compra|actualizado_at/.test(ruta)) F("17.3 · la ruta de Mi perfil escribe el horizonte o actualizado_at");
+  // 2 · Sin comunas (metro, «donde convenga», ninguna o más de 8): «Elegir comunas para avisarte».
+  const ocho = ["a", "b", "c", "d", "e", "f", "g", "h"];
+  if (comunasParaAvisar({ donde: "comuna", comunas: ocho })?.length !== 8 || comunasParaAvisar({ donde: "comuna", comunas: [...ocho, "i"] }) !== null
+    || comunasParaAvisar({ donde: "metro", comunas: ["a"] }) !== null || comunasParaAvisar({ donde: "convenga", comunas: ["a"] }) !== null || comunasParaAvisar({ donde: "comuna", comunas: [] }) !== null) F("17.2 · las comunas del aviso no son de 1 a 8");
+  if (COMUNAS_AVISO.min !== 1 || COMUNAS_AVISO.max !== 8 || AVISO_COPY.lineaComunas !== "Para avisarte necesito de 1 a 8 comunas.") F("17.2 · la línea de las comunas no es la acordada");
+  const dC = { donde: "comuna", comunas: ["Ñuñoa"] }, dM = { donde: "metro", comunas: [] as string[] };
+  if (botonAviso({ topeUF: 3000, estado: "no", datos: dC })?.k !== "avisar" || botonAviso({ topeUF: 3000, estado: "no", datos: dM })?.k !== "comunas"
+    || botonAviso({ topeUF: 3000, estado: "vencido", datos: dC })?.k !== "avisar" || botonAviso({ topeUF: 3000, estado: "activo", datos: dM })?.k !== "activo"
+    || botonAviso({ topeUF: null, estado: "no", datos: dC }) !== null || botonAviso({ topeUF: 0, estado: "no", datos: dC }) !== null) F("17.2 · el botón del aviso no es el que corresponde");
+  if (AVISO_COPY.avisar !== "Avísame cuando me alcance" || AVISO_COPY.comunas !== "Elegir comunas para avisarte" || AVISO_COPY.activo !== "Te aviso cuando entre uno" || AVISO_COPY.dejar !== "Dejar de recibirlos") F("17.2 · los textos del botón no son los acordados");
+  // El estado del aviso desde perfil_busqueda.
+  const iso = (d: Date) => d.toISOString();
+  if (estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(5)), inmediatoBajaAt: null, yaPreguntaAt: null }) !== "activo"
+    || estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(5)), inmediatoBajaAt: iso(hace(1)), yaPreguntaAt: null }) !== "no"
+    || estadoAvisoAlcance({ avisarAlcanceAt: null, inmediatoBajaAt: null, yaPreguntaAt: null }) !== "no"
+    || estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(70)), inmediatoBajaAt: null, yaPreguntaAt: iso(hace(8)) }) !== "vencido"
+    || estadoAvisoAlcance({ avisarAlcanceAt: iso(hace(2)), inmediatoBajaAt: null, yaPreguntaAt: iso(hace(8)) }) !== "activo") F("17 · el estado del aviso desde perfil_busqueda no es el que corresponde");
+  // 3 y 6 · La marca vale como un «Ya» para los avisos, sin el horizonte, y vence a los 60 días con la misma pregunta.
+  const base = { horizonte: null, yaDesde: null, ultimaCompra: null, preguntaAt: null, bajaAt: null, ahora };
+  if (estadoYa({ ...base, alcanceDesde: hace(10) }) !== "vigente") F("17.3 · la marca no le corre los avisos sin el «Ya»");
+  if (estadoYa({ ...base }) !== "no") F("17.3 · sin «Ya» ni marca igual le corren");
+  if (estadoYa({ ...base, alcanceDesde: hace(DIAS_VENCE_YA) }) !== "preguntar") F("17.6 · la marca no vence a los 60 días");
+  if (estadoYa({ ...base, alcanceDesde: hace(DIAS_VENCE_YA + 5), preguntaAt: hace(3) }) !== "vencido") F("17.6 · preguntado y sin responder, igual le corren");
+  if (estadoYa({ ...base, alcanceDesde: hace(10), bajaAt: hace(1) }) !== "no") F("17 · con la baja de los avisos igual le corren por la marca");
+  if (estadoYa({ ...base, horizonte: "ya", yaDesde: hace(DIAS_VENCE_YA + 1), alcanceDesde: hace(3) }) !== "vigente") F("17.3 · un «Ya» viejo le gana a la marca reciente");
+  if (estadoYa({ ...base, horizonte: "ya", yaDesde: hace(10) }) !== "vigente" || estadoYa({ ...base, horizonte: "meses", yaDesde: hace(10) }) !== "no") F("17 · el «Ya» de siempre cambió");
+  if (desdeDelAviso({ horizonte: "ya", yaDesde: hace(20), alcanceDesde: hace(3) })?.getTime() !== hace(3).getTime()) F("17 · el aviso no corre desde el más reciente");
+  if (motivoDelAviso({ horizonte: "ya", yaDesde: hace(20), alcanceDesde: hace(3) }) !== "alcance" || motivoDelAviso({ horizonte: "ya", yaDesde: hace(2), alcanceDesde: hace(3) }) !== "ya" || motivoDelAviso({ horizonte: null, yaDesde: null, alcanceDesde: hace(3) }) !== "alcance") F("17 · el correo no dice el motivo que corresponde");
+  // El correo dice por qué llega: el asunto y la primera línea (después del saludo).
+  const datos = { nombre: "Camila", busca: "en Ñuñoa", piePct: 20, plazoAnios: 30, deptos: [], saldo: 1, urlBoton: "x", urlComprar: "y", urlBaja: "z" } as unknown as Parameters<typeof correoInmediato>[0];
+  const cA = correoInmediato({ ...datos, motivo: "alcance" }), cY = correoInmediato(datos);
+  const textoC = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  if (cA.subject !== "Entró un depto que te alcanza" || INMEDIATO.alcance.primera !== "Me pediste que te avisara cuando entrara un depto que convenga dentro de tu tope.") F("17 · el asunto o la primera línea del correo no son los de Fabrizio");
+  if (!/Hola, Camila: Me pediste que te avisara cuando entrara un depto que convenga dentro de tu tope\./.test(textoC(cA.html))) F("17 · la primera línea del correo no va primero, después del saludo");
+  if (cY.subject !== INMEDIATO.asunto || /Me pediste/.test(cY.html)) F("17 · el correo del «Ya» cambió");
+  if (!correoPreguntaYa({ nombre: null, urlRespuesta: () => "u", motivo: "alcance" }).html.includes(INMEDIATO.alcance.preguntaCuerpo) || correoPreguntaYa({ nombre: null, urlRespuesta: () => "u" }).html.includes(INMEDIATO.alcance.preguntaCuerpo)) F("17.6 · la pregunta de los 60 días no recuerda el «Avísame»");
+  // 4 · El tope sigue a Mi perfil mientras el aviso esté activo; sin tope no se toca el que había.
+  const act = actualizacionAvisoAlcance({ estado: "activo", topeUF: 2890.4, datos: dC });
+  if (act?.precio_max_uf !== 2890 || act.comunas?.join() !== "Ñuñoa") F("17.4 · el guardado no actualiza el tope del aviso");
+  if (actualizacionAvisoAlcance({ estado: "no", topeUF: 2890, datos: dC }) !== null || actualizacionAvisoAlcance({ estado: "vencido", topeUF: 2890, datos: dC }) !== null) F("17.4 · el guardado toca un aviso que no está activo");
+  const sinT = actualizacionAvisoAlcance({ estado: "activo", topeUF: null, datos: dM });
+  if (sinT !== null) F("17.4 · sin tope ni comunas, el guardado escribe algo");
+  if (!/await actualizarAvisoAlcance\(admin, user\.id\);\s*return NextResponse\.json\(\{ ok: true \}/.test(ruta)) F("17.4 · el guardado de Mi perfil no actualiza el tope del aviso");
+  // La ruta: { avisar } validado; sin comunas o sin tope, 409; true escribe la fila; false borra la marca.
+  if (JSON.stringify(pedidoMiPerfil({ avisar: true })) !== '{"avisar":true}' || JSON.stringify(pedidoMiPerfil({ avisar: false })) !== '{"avisar":false}' || pedidoMiPerfil({ avisar: "si" }) !== null) F("17 · el pedido del aviso no se valida");
+  if (!/if \(!comunas\) return NextResponse\.json\(\{ error: "comunas" \}, \{ status: 409 \}\);/.test(ruta) || !/if \(tope == null\) return NextResponse\.json\(\{ error: "sin-tope" \}, \{ status: 409 \}\);/.test(ruta)) F("17 · la ruta pide el aviso sin comunas o sin tope");
+  if (!/\.upsert\(\{ user_id: user\.id, \.\.\.filaAvisoAlcance\(\{ topeUF: tope, comunas, ahora \}\) \}, \{ onConflict: "user_id" \}\)/.test(ruta) || !/\.update\(\{ avisar_alcance_at: null \}\)\.eq\("user_id", user\.id\)/.test(ruta)) F("17 · «Avísame» o «Dejar de recibirlos» no escriben lo que corresponde");
+  // 5 · El cron mira además a quien pidió el aviso, con las cuentas de prueba al final; y el aviso lee la marca.
+  const cron = sinComentarios(leer("src/app/api/cron/aviso-inmediato/route.ts")), srv = sinComentarios(leer("src/lib/guia/inmediato-servidor.ts"));
+  if (!/const personas = await personasInmediato\(admin, await personasSemanal\(admin\)\);/.test(cron)) F("17.5 · el cron no mira a quien pidió el aviso");
+  const fPI = srv.slice(srv.indexOf("export async function personasInmediato("), srv.indexOf("export const rutaSueltoInmediato"));
+  if (!/\.not\("avisar_alcance_at", "is", null\)\.is\("inmediato_baja_at", null\)/.test(fPI) || !/return cuentasDePruebaAlFinal\(admin, \[\.\.\.delSemanal\.map\(\(p\) => p\.userId\), \.\.\.extra\]\);/.test(fPI)) F("17.5 · las personas del aviso no van con las de prueba al final");
+  if (!/alcanceDesde: fecha\(lp\.avisarAlcanceAt\)/.test(srv) || !/correoInmediato\(\{\s*motivo,/.test(srv) || !/preguntar\(admin, userId, desde, sitio, motivo\)/.test(srv)) F("17 · el aviso del día no lee la marca o no dice el motivo");
+  // «Quiero comprar ya» lo renueva; las otras respuestas lo dejan.
+  const hz = sinComentarios(leer("src/app/api/inmediato/horizonte/route.ts"));
+  if (!/\.update\(\{ avisar_alcance_at: h === "ya" \? new Date\(\)\.toISOString\(\) : null \}\)\s*\.eq\("user_id", userId\)\.not\("avisar_alcance_at", "is", null\)/.test(hz)) F("17.6 · la respuesta a la pregunta no renueva ni deja el aviso");
+  // Lo que se dibuja: los tres estados del botón y la hoja con su línea.
+  const cerca = pag({ pie_uf: 420 });
+  if (cerca.estado.k !== "no_alcanza") F("17 · el caso «cerca» dejó de ser sin alcance");
+  const hAv = dibujar(cerca), hAc = dibujar({ ...cerca, aviso: "activo" }), hCo = dibujar(pag({ pie_uf: 420, donde: "metro", comunas: [] }));
+  if (!new RegExp(`<button type="button" class="mp-principal" data-mi-perfil="avisar">${AVISO_COPY.avisar}</button>`).test(hAv)) F("17 · sin alcance no se dibuja «Avísame cuando me alcance»");
+  if (!new RegExp(`<p class="mp-principal" data-quieto="1" role="status" data-mi-perfil="aviso-activo">${AVISO_COPY.activo}</p><button type="button" class="mp-aviso-dejar" data-mi-perfil="aviso-dejar">${AVISO_COPY.dejar}</button>`).test(hAc) || /data-mi-perfil="avisar"/.test(hAc)) F("17 · activo, el botón no queda «Te aviso cuando entre uno», sin acción, con «Dejar de recibirlos»");
+  if (!new RegExp(`<button type="button" class="mp-principal" data-mi-perfil="avisar-comunas">${AVISO_COPY.comunas}</button>`).test(hCo)) F("17.2 · sin comunas no se dibuja «Elegir comunas para avisarte»");
+  const iAv = hAv.indexOf('data-mi-perfil="avisar"'), iCam = hAv.indexOf('data-mi-perfil="caminos"');
+  if (iCam >= 0 && iAv > iCam) F("17 · «Avísame» va después de «Qué te falta»");
+  const hHo = dibujar(pag({ pie_uf: 420, donde: "metro", comunas: [] }), { hoja: "donde-avisar" });
+  if (!new RegExp(`data-mi-perfil="donde-avisar">${AVISO_COPY.lineaComunas}</p>`).test(hHo) || dibujar(cerca, { hoja: "donde" }).includes('data-mi-perfil="donde-avisar"')) F("17.2 · la hoja de «Dónde buscas» no lleva la línea solo cuando abre desde el aviso");
+  const vistaE = sinComentarios(leer("src/app/explorar/perfil/vista-mi-perfil.tsx"));
+  if (!/const demasiadas = !!paraAvisar && sel\.length > COMUNAS_AVISO\.max;/.test(vistaE) || !/disabled=\{!sel\.length \|\| demasiadas \|\| enviando\}/.test(vistaE)) F("17.2 · desde el aviso la hoja guarda más de 8 comunas");
+  if (!/onClick=\{\(\) => void enviar\(\{ avisar: true \}\)\}/.test(vistaE) || !/onClick=\{\(\) => void enviar\(\{ avisar: false \}\)\}/.test(vistaE) || !/alElegirComunas=\{\(\) => setHoja\("donde-avisar"\)\}/.test(vistaE)) F("17 · los botones del aviso no hacen lo que dicen");
+  const srvMP = sinComentarios(leer("src/lib/asesoria/mi-perfil-servidor.ts"));
+  if (!/rindeMaxTres \}\), aviso \};/.test(srvMP)) F("17 · la página no recibe el estado del aviso");
 }
 
 export async function runMiPerfilTier(): Promise<{ hard: number }> {

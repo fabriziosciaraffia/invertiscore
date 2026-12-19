@@ -25,6 +25,11 @@ export async function GET(request: Request) {
   reportarFalloQuery(error, { ruta: "api/inmediato/horizonte", operacion: "responder" });
   const userId = (data?.[0]?.user_id as string | undefined) ?? null;
   if (!userId) return volver("&error=1");
+  // «Avísame cuando me alcance» (Mi perfil, 19-dic-2026): «Quiero comprar ya» lo renueva por otros 60 días; las otras dos respuestas
+  // lo dejan, y Mi perfil vuelve a mostrar el botón. Sin la marca, no cambia nada.
+  const { error: e2 } = await admin.from("perfil_busqueda").update({ avisar_alcance_at: h === "ya" ? new Date().toISOString() : null })
+    .eq("user_id", userId).not("avisar_alcance_at", "is", null);
+  reportarFalloQuery(e2, { ruta: "api/inmediato/horizonte", operacion: "alcance", userId });
   void capturarServidor({ event: "aviso_inmediato_respuesta", distinctId: userId, properties: { horizonte: h } }).catch(() => {});
   return volver(`&h=${h}`);
 }

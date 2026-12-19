@@ -129,7 +129,9 @@ export async function runInmediatoTier(): Promise<{ hard: number }> {
     if (p.html.includes(`bgcolor="${ROJO}"`)) F("4 · la pregunta empuja una respuesta (una en rojo)");
     const hz = sinComentarios(leer("src/app/api/inmediato/horizonte/route.ts"));
     if (!/\.update\(\{ horizonte_compra: h, actualizado_at: new Date\(\)\.toISOString\(\), ya_pregunta_token: null \}\)\s*\.eq\("ya_pregunta_token", t\)/.test(hz)) F("4 · responder no anota la respuesta (o el token sirve más de una vez)");
-    if (!/if \(estado === "preguntar" && yaDesde\) return preguntar\(admin, userId, yaDesde, sitio\);/.test(srv) || !/if \(estado !== "vigente"\) return "no";/.test(srv)) F("4 · el envío no pregunta a los 60 días (o avisa sin «Ya» vigente)");
+    // ⚠ ACTA 19-dic-2026 (Mi perfil, parte E): el «desde» es el del «Ya» o el de «Avísame cuando me alcance», el más reciente
+    //   (inmediato.ts › desdeDelAviso), y la pregunta lleva el motivo; la regla de los 60 días es la misma (la prueba el tier MI-PERFIL §17).
+    if (!/if \(estado === "preguntar" && desde\) return preguntar\(admin, userId, desde, sitio, motivo\);/.test(srv) || !/const desde = desdeDelAviso\(delAviso\);/.test(srv) || !/if \(estado !== "vigente"\) return "no";/.test(srv)) F("4 · el envío no pregunta a los 60 días (o avisa sin «Ya» vigente)");
     const iMarca = srv.indexOf('.or(`ya_pregunta_at.is.null,ya_pregunta_at.lt.${yaDesde.toISOString()}`)'), iMandarP = srv.indexOf("await sendPreguntaYaEmail(");
     if (iMarca < 0 || iMandarP < 0 || iMarca > iMandarP) F("4 · la pregunta se manda sin marcarla antes (dos corridas la mandan dos veces)");
     const pbs = sinComentarios(leer("src/lib/perfil-busqueda-servidor.ts"));

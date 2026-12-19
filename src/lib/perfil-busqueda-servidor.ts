@@ -38,6 +38,8 @@ export interface PerfilDeLaPersona {
   horizonteDesde: string | null;
   inmediatoBajaAt: string | null;
   yaPreguntaAt: string | null;
+  /** «Avísame cuando me alcance» (Mi perfil, 19-dic-2026): desde cuándo lo pidió; vale como un «Ya» para los avisos (inmediato.ts › estadoYa). */
+  avisarAlcanceAt: string | null;
 }
 
 /** Un informe de renta larga como fila de perfil, desde lo que la persona puso en el wizard. */
@@ -161,5 +163,6 @@ export async function leerPerfilBusqueda(admin: SupabaseClient, userId: string):
     horizonteDesde,
     inmediatoBajaAt: (m?.inmediato_baja_at as string | null) ?? null,
     yaPreguntaAt: (m?.ya_pregunta_at as string | null) ?? null,
+    avisarAlcanceAt: (m?.avisar_alcance_at as string | null) ?? null,
   };
 }

@@ -22,6 +22,7 @@ import { codigosDeAvisos } from "@/lib/explorar/codigo-servidor";
 import { leerPreaprobacion } from "@/lib/invierte-v2/preaprobacion-servidor";
 import { hoyChile } from "@/lib/invierte-v2/preaprobacion";
 import { aprobadaVigente } from "@/lib/invierte-v2/puente-perfil";
+import { estadoAvisoAlcance, type EstadoAviso } from "./avisar-alcance";
 
 // La página (paso 6, láminas 22 a 22e, 18-dic-2026) se arma en puro (mi-perfil-armar.ts); acá se lee lo que hace falta y se completan los 3.
 export type { DeptoCalza, MiPerfil } from "./mi-perfil-armar";
@@ -48,17 +49,24 @@ export async function topeDeHoy(admin: SupabaseClient, userId: string): Promise<
   return t != null && t > 0 ? t : null;
 }
 
+/** «Avísame cuando me alcance» (parte E, 19-dic-2026): su estado, desde perfil_busqueda. Si no se lee (o la columna todavía no existe), «no». */
+async function avisoDe(admin: SupabaseClient, userId: string): Promise<EstadoAviso> {
+  const { data } = await admin.from("perfil_busqueda").select("*").eq("user_id", userId).maybeSingle();
+  const r = (data ?? null) as Record<string, unknown> | null;
+  return estadoAvisoAlcance({ avisarAlcanceAt: (r?.avisar_alcance_at as string | null) ?? null, inmediatoBajaAt: (r?.inmediato_baja_at as string | null) ?? null, yaPreguntaAt: (r?.ya_pregunta_at as string | null) ?? null });
+}
+
 export async function miPerfilDe(p: { userId: string; dispositivoHash: string | null }): Promise<MiPerfil | null> {
   const acceso = await accesoAsesoriaDe({ dispositivoHash: p.dispositivoHash, userId: p.userId });
   if (!acceso.habilitada) return null;
   const admin = createServiceClient();
   const { data: f } = await admin.from("inv_perfiles").select("*").eq("user_id", p.userId).maybeSingle();
   if (!f) return null;
-  const [cfg, universo, pre, rindeMaxTres] = await Promise.all([leerConfigGuia(admin), universoRapido(), leerPreaprobacion(admin, p.userId), leerRindeMaxTres(admin)]);
+  const [cfg, universo, pre, rindeMaxTres, aviso] = await Promise.all([leerConfigGuia(admin), universoRapido(), leerPreaprobacion(admin, p.userId), leerRindeMaxTres(admin), avisoDe(admin, p.userId)]);
   // inv_documentos manda sobre lo que dijo en el chat (etapa 1 bis, 02-dic-2026).
   const aprob = aprobadaVigente(pre.doc, hoyChile());
   const enRevision = pre.estado === "en_revision" || pre.otra?.estado === "en_revision";
-  const m = armarMiPerfil(f as Record<string, unknown>, { m: { tasaPct: cfg.tasa, uf: cfg.uf }, aprob, enRevision, universo, rindeMaxTres });
+  const m: MiPerfil = { ...armarMiPerfil(f as Record<string, unknown>, { m: { tasaPct: cfg.tasa, uf: cfg.uf }, aprob, enRevision, universo, rindeMaxTres }), aviso };
   if (!m.tres.length) return m;
   // El lugar, los baños («2D2B») y el código F- de los 3: el universo no los trae. Solo lectura de tres filas.
   const ids = m.tres.map((d) => d.id);
