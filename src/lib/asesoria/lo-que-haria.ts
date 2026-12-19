@@ -7,12 +7,17 @@
 //   · cada parte aparece SOLO si un dato del motor o de la persona la sostiene, y ese dato se muestra; sin diferencia clara, no se dice;
 //   · si no queda nada sólido, el bloque no aparece (las comunas que eligió, solas, no son una recomendación: repiten su respuesta);
 //   · la misma persona recibe la misma recomendación en Mi perfil y en el chat: los dos llaman a esta función con los mismos datos.
+// Revisión de Claude (19-dic-2026, cinco cambios): sin «casi solo» (no tiene sustento); sin comunas elegidas, Franco no recomienda una
+// comuna por rinde (va una línea informativa con las que más rinden y «Elegir dónde buscar»); y una SEGUNDA FORMA para cuando en sus comunas
+// hay pocos: recomendar sumar comunas vecinas, con los números («En Las Condes hay 13 que convienen dentro de tu tope. Si sumas Providencia
+// y Ñuñoa, pasan a ser 140.»).
 // Puro y sin dependencias del servidor: va al navegador y al chat. Lo fijan el tier MI-PERFIL §18 y los casos LH del banco.
 // ─────────────────────────────────────────────────────────────────────
 import type { Candidato, PlazoMascara } from "./aporte";
 import { CAP_RATE_MAX_MEDIANAS, arriendoConfiable, capRate, p90ArriendoM2 } from "./tres";
 import { miles, pesos } from "./copy";
 import { COMUNAS_DISPONIBLES } from "@/lib/comunas-disponibles";
+import { comunasVecinas } from "@/lib/comunas-vecinas";
 
 /** EL MÍNIMO DE MUESTRA POR GRUPO (propuesta, 19-dic-2026): una mediana de rinde se dice solo si sale de al menos 15 deptos, el mismo
  *  mínimo que ya usa «lo que rinde cada comuna» (tres.ts › MIN_DEPTOS_COMUNA_RINDE). */
@@ -20,9 +25,17 @@ export const MIN_GRUPO_HARIA = 15;
 /** LA DIFERENCIA MÍNIMA PARA DECIRLO (propuesta): medio punto de rinde al año entre el mejor grupo y el que le sigue. Con menos, las dos
  *  cifras se ven casi iguales y la frase no tiene sustento. */
 export const DIF_MIN_RINDE = 0.005;
-/** Hasta este aporte, «que se pague casi solo»; sobre él, «que te exija hasta $X al mes» (un depto que pide $300.000 no se paga «casi
- *  solo»). Es el corte del medio del slider del aporte (aporte.ts › APORTES). */
-export const APORTE_CASI_SOLO = 150_000;
+/** LA SEGUNDA FORMA (propuesta, 19-dic-2026): sumar vecinas se recomienda solo si el total sube de forma clara: al menos se duplica Y suma
+ *  al menos 30 (dos grupos de 15, lo que hace falta para comparar algo). Se suman las vecinas de a una, de la que más aporta a la que menos,
+ *  hasta pasar el umbral, con tres como mucho; si con tres no lo pasa, no se dice. */
+export const AMPLIAR_FACTOR = 2;
+export const AMPLIAR_MIN_SUMA = 2 * MIN_GRUPO_HARIA;
+export const AMPLIAR_MAX_VECINAS = 3;
+/** Con menos de esto en sus comunas, la primera forma no alcanza para comparar tipos de depto: si sumar vecinas sube de forma clara, manda
+ *  la segunda (el caso de Fabrizio: una comuna, 13 que convienen). */
+export const POCOS_PARA_COMPARAR = 2 * MIN_GRUPO_HARIA;
+/** «Las que más rinden» sin comunas elegidas: hasta tres, cada una con su muestra mínima. */
+export const ZONAS_INFORMATIVAS = 3;
 
 export interface EntradaHaria {
   /** El universo del día (los Comprar a 30 de asesoria_candidatos), el mismo de los 3. */
@@ -34,19 +47,28 @@ export interface EntradaHaria {
   /** Lo que pondría al mes si el arriendo no cubre (null = no lo dijo). */
   aporte: number | null;
   uf: number;
+  /** No dijo dónde (sin comunas y no «cerca del metro»): va la línea informativa con las que más rinden y «Elegir dónde buscar». */
+  sinDonde?: boolean;
 }
 
 export interface GrupoRinde { clave: string | number; rinde: number; n: number }
-export interface LoQueHaria {
+/** La primera forma: lo que haría, con sus razones. */
+export interface Recomienda {
+  k: "recomienda";
   /** Cuántos convienen dentro del tope en el conjunto (el M de la tarjeta). */
   m: number;
   /** Las comunas del conjunto: las suyas con al menos uno, o null si es todo Santiago. */
   enComunas: string[] | null;
   tipologia: { mejor: GrupoRinde; sigue: GrupoRinde } | null;
-  /** Dónde: sus comunas (las que eligió, con cuántos) o, sin comunas, la que más rinde dentro de su tope frente a la que le sigue. */
-  lugar: { k: "elegidas"; comunas: string[] } | { k: "rinde"; mejor: GrupoRinde; sigue: GrupoRinde } | null;
+  /** Sus comunas (las que eligió), dichas solo junto a otra razón. Sin comunas, Franco no recomienda una por rinde. */
+  lugar: { k: "elegidas"; comunas: string[] } | null;
   plata: { aporte: number; n: number } | null;
+  /** No dijo dónde: las que más rinden dentro de su tope (informativo, no es parte de la frase). */
+  zonas: GrupoRinde[] | null;
 }
+/** La segunda forma: en sus comunas hay pocos; sumando vecinas, el total sube de forma clara. */
+export interface Ampliar { k: "ampliar"; propias: string[]; m: number; suma: Array<{ comuna: string; n: number }>; total: number }
+export type LoQueHaria = Recomienda | Ampliar;
 
 const mediana = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); const k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
 
@@ -75,6 +97,11 @@ export function comunasDeFila(f: Record<string, unknown> | null): string[] {
   return Array.isArray(f.comunas) ? (f.comunas as unknown[]).filter((c): c is string => typeof c === "string") : [];
 }
 
+/** No dijo dónde, según la fila: sin comunas y sin «cerca del metro». La misma regla para Mi perfil y el chat. */
+export function sinDondeDeFila(f: Record<string, unknown> | null): boolean {
+  return !comunasDeFila(f).length && f?.donde !== "metro";
+}
+
 /** El conjunto del botón negro: Comprar a su plazo y precio hasta el tope redondeado, en sus comunas del mapa si ahí hay alguno. */
 export function conjuntoDelTope(e: Pick<EntradaHaria, "universo" | "topeUF" | "plazo" | "comunas">): { deptos: Candidato[]; enComunas: string[] | null } {
   const max = Math.round(e.topeUF);
@@ -83,6 +110,21 @@ export function conjuntoDelTope(e: Pick<EntradaHaria, "universo" | "topeUF" | "p
   const enSus = delMapa.length ? todos.filter((c) => delMapa.includes(c.comuna)) : [];
   if (!enSus.length) return { deptos: todos, enComunas: null };
   return { deptos: enSus, enComunas: delMapa.filter((k) => enSus.some((c) => c.comuna === k)) };
+}
+
+/** Las vecinas que hay que sumar para que el total suba de forma clara, o null. */
+function ampliar(e: EntradaHaria, propias: string[], m: number): Ampliar | null {
+  const max = Math.round(e.topeUF);
+  const n = (k: string) => e.universo.filter((c) => c.comuna === k && c.comprar[e.plazo] && c.precioUF <= max).length;
+  const vecinas = comunasVecinas(propias).map((comuna) => ({ comuna, n: n(comuna) })).filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n || a.comuna.localeCompare(b.comuna));
+  const suma: Ampliar["suma"] = [];
+  let total = m;
+  for (const v of vecinas.slice(0, AMPLIAR_MAX_VECINAS)) {
+    suma.push(v); total += v.n;
+    if (total >= AMPLIAR_FACTOR * m && total - m >= AMPLIAR_MIN_SUMA) return { k: "ampliar", propias, m, suma, total };
+  }
+  return null;
 }
 
 export function loQueHariaFranco(e: EntradaHaria): LoQueHaria | null {
@@ -94,31 +136,61 @@ export function loQueHariaFranco(e: EntradaHaria): LoQueHaria | null {
   const p90 = p90ArriendoM2(e.universo);
   const deFiar = deptos.filter((c) => arriendoConfiable(c, p90, e.uf));
   const tipologia = mejorDe(deFiar, e.uf, (c) => Math.min(c.dormitorios, 4));
-  const lugar: LoQueHaria["lugar"] = enComunas
-    ? { k: "elegidas", comunas: enComunas }
-    : (() => { const r = mejorDe(deFiar, e.uf, (c) => c.comuna); return r ? { k: "rinde" as const, ...r } : null; })();
+  const lugar: Recomienda["lugar"] = enComunas ? { k: "elegidas", comunas: enComunas } : null;
   // Lo que pondría al mes: se dice solo si separa (algunos calzan y otros no). Si calzan todos o ninguno, no dice nada sobre cuál.
   const n = e.aporte == null ? 0 : deptos.filter((c) => { const f = c.flujo[e.plazo]; return f != null && f >= -e.aporte!; }).length;
   const plata = e.aporte != null && n > 0 && n < deptos.length ? { aporte: e.aporte, n } : null;
-  // Las comunas que eligió, solas, no son una recomendación.
-  if (!tipologia && !plata && lugar?.k !== "rinde") return null;
-  return { m: deptos.length, enComunas, tipologia, lugar, plata };
+  // La segunda forma manda cuando en sus comunas hay pocos para comparar o la primera no tiene nada sólido, y sumar vecinas sube clarito.
+  const amp = enComunas && (deptos.length < POCOS_PARA_COMPARAR || (!tipologia && !plata)) ? ampliar(e, enComunas, deptos.length) : null;
+  if (amp) return amp;
+  // Las comunas que eligió, solas, no son una recomendación; tampoco la línea informativa sola.
+  if (!tipologia && !plata) return null;
+  const zonas = !enComunas && e.sinDonde ? zonasQueMasRinden(deFiar, e.uf) : null;
+  return { k: "recomienda", m: deptos.length, enComunas, tipologia, lugar, plata, zonas };
+}
+
+/** Sin comunas elegidas: las que más rinden dentro de su tope, cada una con su muestra mínima (hasta tres). */
+function zonasQueMasRinden(cs: readonly Candidato[], uf: number): GrupoRinde[] | null {
+  const grupos = new Map<string, number[]>();
+  for (const c of cs) { const r = capRate(c, uf); if (r == null || r > CAP_RATE_MAX_MEDIANAS) continue; const xs = grupos.get(c.comuna) ?? []; xs.push(r); grupos.set(c.comuna, xs); }
+  const lista = Array.from(grupos.entries()).filter(([, xs]) => xs.length >= MIN_GRUPO_HARIA).map(([k, xs]) => ({ clave: k, rinde: mediana(xs), n: xs.length }))
+    .sort((a, b) => b.rinde - a.rinde || String(a.clave).localeCompare(String(b.clave))).slice(0, ZONAS_INFORMATIVAS);
+  return lista.length ? lista : null;
 }
 
 // ── LOS TEXTOS (lámina 23, tal como están escritos; los casos que la lámina no dibuja son propuesta y van en el reporte) ──
 const pct = (x: number): string => `${(Math.round(x * 1000) / 10).toLocaleString("es-CL", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %`;
+/** «A», «A y B», «A, B y C»: une por elementos (las cifras «5,8 %» llevan coma; un reemplazo sobre el texto las cortaba). */
+const unir = (cs: readonly string[], y: string): string => (cs.length <= 1 ? cs.join("") : `${cs.slice(0, -1).join(", ")} ${y} ${cs[cs.length - 1]}`);
 /** «Ñuñoa o Macul», «Ñuñoa, Macul o La Florida»; con más de tres, «tus 5 comunas». */
-const oComunas = (cs: readonly string[]): string => (cs.length <= 3 ? cs.join(", ").replace(/, ([^,]*)$/, " o $1") : `tus ${cs.length} comunas`);
+const oComunas = (cs: readonly string[]): string => (cs.length <= 3 ? unir(cs, "o") : `tus ${cs.length} comunas`);
 const DORM_FRASE: Record<number, string> = { 0: "un estudio", 1: "un depto de un dormitorio", 2: "un depto de dos dormitorios", 3: "un depto de tres dormitorios", 4: "un depto de cuatro dormitorios o más" };
 const DORM_TITULO: Record<number, string> = { 0: "Un estudio.", 1: "Un dormitorio.", 2: "Dos dormitorios.", 3: "Tres dormitorios.", 4: "Cuatro dormitorios o más." };
 const DORM_OTRO: Record<number, string> = { 0: "los estudios", 1: "los de uno", 2: "los de dos", 3: "los de tres", 4: "los de cuatro o más" };
 const mayus = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-export interface TextoHaria { k: string; frase: string; razones: Array<{ k: "tipologia" | "lugar" | "plata"; t: string; c: string }> }
+const yComunas = (cs: readonly string[]): string => unir(cs, "y");
 
-export const HARIA_COPY = { k: "Lo que haría Franco", porQue: "Por qué" } as const;
+export interface TextoHaria {
+  k: string;
+  forma: "recomienda" | "ampliar";
+  frase: string;
+  razones: Array<{ k: "tipologia" | "lugar" | "plata" | "zonas"; t: string; c: string }>;
+  /** La acción del bloque (un enlace, no un botón negro): elegir dónde buscar, o sumar las vecinas (abre «Dónde buscas» con ellas marcadas,
+   *  sin guardar hasta que la persona confirme). */
+  accion: { k: "donde"; t: string } | { k: "sumar"; t: string; comunas: string[] } | null;
+}
+
+export const HARIA_COPY = { k: "Lo que haría Franco", porQue: "Por qué", elegirDonde: "Elegir dónde buscar", sumar: "Sumar estas comunas" } as const;
 
 export function textoLoQueHaria(h: LoQueHaria): TextoHaria {
+  if (h.k === "ampliar") {
+    const hay = h.m === 1 ? "hay 1 que conviene" : `hay ${miles(h.m)} que convienen`;
+    const comunas = h.suma.map((x) => x.comuna);
+    return { k: HARIA_COPY.k, forma: "ampliar", razones: [],
+      frase: `En ${yComunas(h.propias)} ${hay} dentro de tu tope. Si sumas ${yComunas(comunas)}, pasan a ser ${miles(h.total)}.`,
+      accion: { k: "sumar", t: HARIA_COPY.sumar, comunas: [...h.propias, ...comunas] } };
+  }
   const donde = h.enComunas ? "En esas comunas" : "Dentro de tu tope";
   const razones: TextoHaria["razones"] = [];
   let sujeto = "un depto";
@@ -128,28 +200,27 @@ export function textoLoQueHaria(h: LoQueHaria): TextoHaria {
     razones.push({ k: "tipologia", t: DORM_TITULO[d], c: `${donde} rinden ${pct(h.tipologia.mejor.rinde)} al año; ${DORM_OTRO[o]}, ${pct(h.tipologia.sigue.rinde)}.` });
   }
   let enLugar = "";
-  if (h.lugar?.k === "elegidas") {
+  if (h.lugar) {
     const una = h.lugar.comunas.length === 1;
     enLugar = ` en ${oComunas(h.lugar.comunas)}`;
     razones.push({ k: "lugar", t: `${mayus(oComunas(h.lugar.comunas))}.`, c: `${una ? "Es la que elegiste" : "Son las que elegiste"}, y ahí ${h.m === 1 ? "hay 1 que conviene" : `hay ${miles(h.m)} que convienen`} dentro de tu tope.` });
-  } else if (h.lugar?.k === "rinde") {
-    enLugar = ` en ${h.lugar.mejor.clave}`;
-    razones.push({ k: "lugar", t: `${h.lugar.mejor.clave}.`, c: `Dentro de tu tope es donde más rinden: ${pct(h.lugar.mejor.rinde)} al año; le sigue ${h.lugar.sigue.clave}, con ${pct(h.lugar.sigue.rinde)}.` });
   }
   let quePlata = "";
   if (h.plata) {
-    const de = h.lugar?.k === "elegidas" ? `de esos ${miles(h.m)}` : `de los ${miles(h.m)} que convienen dentro de tu tope`;
+    const de = h.lugar ? `de esos ${miles(h.m)}` : `de los ${miles(h.m)} que convienen dentro de tu tope`;
     // «31 de esos 38»: la parte solo existe si separa, así que nunca son todos ni ninguno.
     const quienes = `${miles(h.plata.n)} ${de}`, singular = h.plata.n === 1;
     if (h.plata.aporte === 0) {
       quePlata = " que se pague solo";
       razones.push({ k: "plata", t: "Que se pague solo.", c: `Dijiste que no pondrías nada al mes; ${quienes} ${singular ? "se paga solo" : "se pagan solos"}.` });
     } else {
-      const casi = h.plata.aporte <= APORTE_CASI_SOLO;
-      quePlata = casi ? " que se pague casi solo" : ` que no te exija más de ${pesos(h.plata.aporte)} al mes`;
-      razones.push({ k: "plata", t: casi ? "Que se pague casi solo." : `Que no te exija más de ${pesos(h.plata.aporte)} al mes.`,
-        c: `Dijiste que pondrías hasta ${pesos(h.plata.aporte)} al mes; ${quienes} te ${singular ? "exige" : "exigen"} menos.` });
+      quePlata = ` que no te exija más de ${pesos(h.plata.aporte)} al mes`;
+      razones.push({ k: "plata", t: `No más de ${pesos(h.plata.aporte)} al mes.`, c: `Es lo que dijiste que pondrías; ${quienes} te ${singular ? "exige" : "exigen"} menos.` });
     }
   }
-  return { k: HARIA_COPY.k, frase: `Con tu perfil, yo partiría por ${sujeto}${enLugar}${quePlata}.`, razones };
+  if (h.zonas) {
+    const lista = yComunas(h.zonas.map((z) => `${z.clave} (${pct(z.rinde)})`));
+    razones.push({ k: "zonas", t: "No me dijiste dónde.", c: `Dentro de tu tope, ${h.zonas.length === 1 ? `la que más rinde es ${lista}` : `las que más rinden son ${lista}`}.` });
+  }
+  return { k: HARIA_COPY.k, forma: "recomienda", frase: `Con tu perfil, yo partiría por ${sujeto}${enLugar}${quePlata}.`, razones, accion: h.zonas ? { k: "donde", t: HARIA_COPY.elegirDonde } : null };
 }

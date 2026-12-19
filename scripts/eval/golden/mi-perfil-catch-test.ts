@@ -730,7 +730,9 @@ function runCirculoD(F: (m: string) => void): void {
   //        mientras dura, nunca un botón ni la tarjeta del tope; se recoge a los 8 s, al seguir bajando o al tocar fuera. En el computador,
   //        como estaba. (⚠ ACTA: 15.4 lee ahora `tapaAlgo(…, sobreColumna())`, la firma nueva.)
   const cssPerfil = sinComentariosCss(leer("src/app/explorar/perfil/perfil.css"));
-  if (!/@media \(min-width: 1024px\) \{\s*\.mp-burbuja-caja \{ left: calc\(50% \+ 280px/.test(cssPerfil) || MEDIA_FRASE_SOBRE_COLUMNA !== "(max-width: 1023px)") F("15.6 · «sobre la columna» no es el ancho en que la frase deja el margen (1024 px)");
+  // ⚠ ACTA 19-dic-2026 (revisión de Claude, punto 5): en computador la frase ya no va en el margen de la columna sino a la izquierda del
+  // círculo de la esquina (lo fija §18.12); «sobre la columna» sigue siendo bajo 1024 px, el ancho en que la página es una sola columna.
+  if (MEDIA_FRASE_SOBRE_COLUMNA !== "(max-width: 1023px)") F("15.6 · «sobre la columna» no es bajo 1024 px, el ancho de la página en una columna");
   for (const x of ["a", "button:not(.mp-dato-cab)", "input", "select", "textarea", '[data-bloque="pie"]', '[data-bloque="plan"]']) if (!NO_TAPAR_CELULAR.split(", ").includes(x)) F(`15.6 · en el celular la frase puede tapar «${x}»`);
   // La fila de datos es un botón entero (FilaDato › .mp-dato-cab): la excepción tiene que apuntar a esa clase, la de la fila.
   if (!/<button type="button" className="mp-dato-cab" aria-expanded=\{abierta\} onClick=\{alTocar\}/.test(vista)) F("15.6 · la fila de datos ya no es .mp-dato-cab (la excepción del celular apunta a otra cosa)");

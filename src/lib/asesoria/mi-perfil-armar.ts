@@ -7,7 +7,7 @@
 //   · El estado, «N de 6», el camino al crédito, la razón de «no cambia» y «Qué te falta»: mi-perfil-estado.ts.
 // Lo fija el tier MI-PERFIL.
 // ─────────────────────────────────────────────────────────────────────────────
-import { comunasDeFila, loQueHariaFranco, textoLoQueHaria, type TextoHaria } from "./lo-que-haria";
+import { comunasDeFila, sinDondeDeFila, loQueHariaFranco, textoLoQueHaria, type TextoHaria } from "./lo-que-haria";
 import {
   afinarDe, comunasDelMapa, cuentasDelTope, dentroDelTope, desdeQueConviene, tipoPerfilVisible, topeDeConversacion, tresConPorQue, urlLosQueAlcanzan,
   type Afinar, type CuentasTope, type Mercado,
@@ -141,7 +141,7 @@ export function armarMiPerfil(fila: Record<string, unknown>, o: { m: Mercado; ap
     ? tresConPorQue(o.universo, { plazo, aporte: datos.aporte, topeUF: tope.topeUF, comunas, enLugar: fila.donde === "metro" ? cercaDelMetro : undefined, uf: m.uf, rindeMaxTres: o.rindeMaxTres })
     : [];
   // LO QUE HARÍA FRANCO (lámina 23): la misma función y los mismos datos que el chat (lo-que-haria.ts), sobre el conjunto del botón.
-  const h = estado.k === "con_tope" && tope ? loQueHariaFranco({ universo: o.universo, topeUF: tope.topeUF, plazo, comunas, aporte: datos.aporte, uf: m.uf }) : null;
+  const h = estado.k === "con_tope" && tope ? loQueHariaFranco({ universo: o.universo, topeUF: tope.topeUF, plazo, comunas, aporte: datos.aporte, uf: m.uf, sinDonde: sinDondeDeFila(fila) }) : null;
   return {
     estado, tope, aprobada: !!aprob, dentro, dentroEn, revisados: o.revisados ?? null, haria: h ? textoLoQueHaria(h) : null,
     urlAlcanzan: tope ? urlLosQueAlcanzan(tope.topeUF, plazo, dentroEn ?? []) : null,

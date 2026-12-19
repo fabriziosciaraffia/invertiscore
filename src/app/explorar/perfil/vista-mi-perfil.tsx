@@ -219,8 +219,6 @@ const tituloDepto = tituloDeptoPerfil;
 const ORDEN_BLOQUES: readonly TemaMiPerfil[] = ["pie", "plan", "banco", "tres"];
 /** Cuánto de un bloque tiene que verse para que cuente como «a la vista». */
 const UMBRAL_BLOQUE = 0.5;
-/** Un texto con una cifra es un valor. */
-const ES_VALOR = /\d/;
 /** El celular: la frase va sobre la columna (mi-perfil-temas.ts › MEDIA_FRASE_SOBRE_COLUMNA). */
 const sobreColumna = () => typeof window !== "undefined" && window.matchMedia(MEDIA_FRASE_SOBRE_COLUMNA).matches;
 /** La frase taparía algo. En el computador: un control, una foto, un chip o un valor (los textos con cifras, por sus líneas y no por la caja
@@ -234,7 +232,9 @@ function tapaAlgo(burbuja: HTMLElement, cuerpo: HTMLElement, celular: boolean): 
   const w = document.createTreeWalker(cuerpo, NodeFilter.SHOW_TEXT);
   const rango = document.createRange();
   for (let n = w.nextNode(); n; n = w.nextNode()) {
-    if (!n.textContent || !ES_VALOR.test(n.textContent)) continue;
+    // En computador la frase va en la esquina, que puede quedar sobre la columna de los datos: no tapa ningún texto (antes, en el margen,
+    // solo podía tocar una cifra).
+    if (!n.textContent?.trim()) continue;
     rango.selectNodeContents(n);
     for (const r of Array.from(rango.getClientRects())) if (choca(r)) return true;
   }
@@ -358,8 +358,9 @@ function HojaOpciones<T extends string>({ id, titulo, pregunta, opciones, actual
 
 /** LA HOJA DE DÓNDE BUSCA: las comunas del mapa (una o más) o «Donde convenga». `paraAvisar` (parte E, 19-dic-2026): la abre «Elegir
  *  comunas para avisarte», con la línea «Para avisarte necesito de 1 a 8 comunas.», y no guarda más de 8. */
-function HojaDonde({ actual, alCerrar, paraAvisar }: { actual: MiPerfil["datos"]; alCerrar: () => void; paraAvisar?: boolean }) {
-  const [sel, setSel] = useState<string[]>(actual.donde === "comuna" ? actual.comunas : []);
+function HojaDonde({ actual, alCerrar, paraAvisar, marcadas }: { actual: MiPerfil["datos"]; alCerrar: () => void; paraAvisar?: boolean; marcadas?: readonly string[] }) {
+  // `marcadas` («Sumar estas comunas», lámina 23): sus comunas y las vecinas que recomienda Franco, marcadas; nada se guarda hasta «Guardar».
+  const [sel, setSel] = useState<string[]>(marcadas ? [...marcadas] : actual.donde === "comuna" ? actual.comunas : []);
   const { enviando, error, enviar } = useGuardar(alCerrar);
   const cambia = (c: string) => setSel((s) => (s.includes(c) ? s.filter((x) => x !== c) : [...s, c]));
   const demasiadas = !!paraAvisar && sel.length > COMUNAS_AVISO.max;
@@ -496,7 +497,7 @@ function FilaDato({ id, k, v, falta, abierta, alTocar, texto, accion, alAccion, 
   );
 }
 
-export type HojaId = "aporte" | "experiencia" | "donde" | "donde-avisar" | "renta" | "pie" | "preaprobado" | "deudas" | "renta2" | "edad" | "calculo" | "banco";
+export type HojaId = "aporte" | "experiencia" | "donde" | "donde-avisar" | "donde-sumar" | "renta" | "pie" | "preaprobado" | "deudas" | "renta2" | "edad" | "calculo" | "banco";
 
 /** «AVÍSAME CUANDO ME ALCANCE» (parte E, 19-dic-2026): el botón negro del estado sin alcance. Con comunas lo pide; sin ellas abre la hoja
  *  de «Dónde buscas»; activo, queda «Te aviso cuando entre uno», sin acción, con «Dejar de recibirlos». */
@@ -551,6 +552,26 @@ function useCirculoTapaPrincipal(): boolean {
   return tapa;
 }
 
+/** LA COLUMNA DEL RESULTADO QUEDA FIJA (lámina 24): en computador, mientras se recorre la derecha, si cabe entera bajo la barra (56 px) con
+ *  su margen; si no cabe, corre con la página (fija, su parte de abajo quedaría fuera de la vista). Se mide al cargar, al cambiar el tamaño de
+ *  la ventana o de la columna (un dato guardado la cambia). */
+export const ALTO_BARRA_MP = 56;
+export const MARGEN_COLUMNA_FIJA = 20;
+function useColumnaFija(ref: React.RefObject<HTMLElement>): boolean {
+  const [fija, setFija] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const medir = () => setFija(window.matchMedia("(min-width: 1024px)").matches && el.getBoundingClientRect().height <= window.innerHeight - ALTO_BARRA_MP - 2 * MARGEN_COLUMNA_FIJA);
+    medir();
+    window.addEventListener("resize", medir);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(medir) : null;
+    ro?.observe(el);
+    return () => { window.removeEventListener("resize", medir); ro?.disconnect(); };
+  }, [ref]);
+  return fija;
+}
+
 export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta?: string; hoja?: HojaId; calculando?: boolean; frase?: TemaMiPerfil } }) {
   const [hoja, setHoja] = useState<HojaId | null>(inicial?.hoja ?? null);
   const [calculando, setCalculando] = useState(inicial?.calculando ?? false);
@@ -559,6 +580,8 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
   const cuerpoRef = useRef<HTMLElement>(null);
   const burbujaRef = useRef<HTMLDivElement>(null);
   const circuloTapa = useCirculoTapaPrincipal();
+  const colResRef = useRef<HTMLDivElement>(null);
+  const colFija = useColumnaFija(colResRef);
   // Las frases del círculo (parte D): el mensaje con que Franco plantea cada tema, con las cifras de esta página; sin mensaje, sin frase.
   const mensajes = { pie: mensajeDeTema("pie", m), plan: mensajeDeTema("plan", m), banco: mensajeDeTema("banco", m), tres: mensajeDeTema("tres", m) };
   const frase = useFraseBloque({ cuerpo: cuerpoRef, burbuja: burbujaRef, hoja, hay: { pie: !!mensajes.pie, plan: !!mensajes.plan, banco: !!mensajes.banco, tres: !!mensajes.tres }, inicial: inicial?.frase ?? null });
@@ -618,147 +641,168 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
         {/* A · el título, sin el chip del tipo de perfil (lámina 22). */}
         <h1 className="mp-h1">{P.titulo}</h1>
 
-        {/* LO QUE HARÍA FRANCO (lámina 23, parte A): arriba del tope, con el círculo de la marca; solo con tope y algo sólido que decir. */}
-        {e.k === "con_tope" && m.haria && (
-          <section className="mp-haria" data-mi-perfil="haria" aria-label={HARIA_COPY.k}>
-            <div className="mp-haria-cab">
-              <span className="mp-haria-marca" aria-hidden="true"><MarcaF tamano={15} /></span>
-              <div className="mp-haria-txt">
-                <span className="mp-haria-k">{HARIA_COPY.k}</span>
-                <p className="mp-haria-frase" data-mi-perfil="haria-frase">{m.haria.frase}</p>
-              </div>
+        {/* MI PERFIL EN COMPUTADOR (lámina 24, 19-dic-2026): desde 1024 px, dos columnas. A la izquierda el resultado (lo que haría Franco, el
+            tope, el botón negro y los 3), fija a la vista mientras se recorre la derecha si cabe en el alto de la ventana; a la derecha los
+            datos. Bajo 1024 px, una columna como siempre: las columnas no forman caja (display: contents) y los 3 van al final (order). */}
+        <div className="mp-cols">
+          <div className="mp-col-res" ref={colResRef} data-fija={colFija ? "1" : undefined} data-mi-perfil="col-resultado">
+            {/* LO QUE HARÍA FRANCO (lámina 23, parte A): arriba del tope, con el círculo de la marca; solo con tope y algo sólido que decir. */}
+            {e.k === "con_tope" && m.haria && (
+              <section className="mp-haria" data-mi-perfil="haria" aria-label={HARIA_COPY.k}>
+                <div className="mp-haria-cab">
+                  <span className="mp-haria-marca" aria-hidden="true"><MarcaF tamano={15} /></span>
+                  <div className="mp-haria-txt">
+                    <span className="mp-haria-k">{HARIA_COPY.k}</span>
+                    <p className="mp-haria-frase" data-mi-perfil="haria-frase">{m.haria.frase}</p>
+                  </div>
+                </div>
+                {m.haria.razones.length > 0 && (
+                  <>
+                    <span className="mp-haria-k mp-haria-porque">{HARIA_COPY.porQue}</span>
+                    <ul className="mp-haria-razones">
+                      {m.haria.razones.map((r) => <li key={r.k} data-mi-perfil={`haria-${r.k}`}><b>{r.t}</b> {r.c}</li>)}
+                    </ul>
+                  </>
+                )}
+                {/* La acción del bloque es un enlace: el único botón negro de la pantalla sigue siendo «Ver los deptos que me alcanzan». */}
+                {m.haria.accion && (
+                  <button type="button" className="mp-enlace-azul mp-haria-accion" onClick={() => setHoja(m.haria!.accion!.k === "sumar" ? "donde-sumar" : "donde")} data-mi-perfil={`haria-accion-${m.haria.accion.k}`}>{m.haria.accion.t}</button>
+                )}
+              </section>
+            )}
+
+            {/* B · la tarjeta del tope con degradado; a medias (22c) y sin alcance (22e), la tarjeta gris. */}
+            {e.k === "con_tope" && t ? (
+              <section className="mp-tope" data-mi-perfil="tope" data-bloque="pie">
+                <span className="mp-tope-k">{P.alcanza}</span>
+                {/* Al guardar un dato, el tope dice «Calculando tu tope…» hasta tener la cifra nueva (lámina 24: a la izquierda, se ve). */}
+            {calculando
+              ? <span className="mp-tope-calc" role="status" data-mi-perfil="tope-calculando">{P.calculando}</span>
+              : <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>}
+                {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.revise(m.revisados, m.dentro).map((x, i) => (x.b ? <b key={i}>{x.t}</b> : x.t))}</p>}
+                <button type="button" className="mp-tope-ver" onClick={() => setHoja("calculo")} data-mi-perfil="ver-calculo">{P.verCalculo}</button>
+              </section>
+            ) : e.k === "medias" ? (
+              <section className="mp-tarjeta-gris" data-mi-perfil="medias">
+                <b className="mp-tarjeta-gris-t">{P.medias.t(e.faltan.length)}</b>
+                <span className="mp-tarjeta-gris-c">{P.medias.c(e.faltan.length)}</span>
+              </section>
+            ) : e.k === "no_alcanza" ? (
+              <section className="mp-tarjeta-gris" data-mi-perfil="no-alcanza" data-cerca={e.cerca ? "1" : undefined} data-bloque="plan">
+                <b className="mp-tarjeta-gris-t">{P.noAlcanza.t(e.cerca)}</b>
+                <span className="mp-tarjeta-gris-c">{P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(m))}</span>
+              </section>
+            ) : null}
+
+            {/* C · el ÚNICO botón negro. A medias abre el chat, que retoma en la primera pregunta que falta. Sin alcance, «Avísame cuando me
+                alcance» (parte E, 19-dic-2026), antes de los caminos de «Qué te falta». */}
+            {e.k === "con_tope" && m.urlAlcanzan && <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>}
+            {e.k === "medias" && <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="completar">{P.medias.boton}</a>}
+
+            {e.k === "no_alcanza" && avisar && <BotonAvisar boton={avisar} semanal={!!m.avisoSemanal} alElegirComunas={() => setHoja("donde-avisar")} />}
+
+            {e.k === "no_alcanza" && e.caminos.length > 0 && (
+              <>
+                <h2 className="mp-k">{P.noAlcanza.queFalta}</h2>
+                <div className="mp-lista" data-mi-perfil="caminos">
+                  {e.caminos.map((c) => (
+                    <button key={c.k} type="button" className="mp-camino-b" onClick={() => setHoja(c.k === "pie" ? "pie" : c.k === "deudas" ? "deudas" : "renta2")} data-mi-perfil={`camino-${c.k}`}>
+                      <span><b>{c.k === "pie" ? P.noAlcanza.pie.t(c.masUF) : c.k === "deudas" ? P.noAlcanza.deudas.t : P.noAlcanza.renta.t}</b>
+                        <span>{c.k === "pie" ? P.noAlcanza.pie.c(c.topeUF) : c.k === "deudas" ? P.noAlcanza.deudas.c(c.topeUF) : P.noAlcanza.renta.c(c.masCLP, c.topeUF)}</span></span>
+                      <i aria-hidden="true">›</i>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            <div className="mp-tres-bloque">
+              {/* G · Los 3 que mejor calzan hoy (H e I, fuera). */}
+              {e.k === "con_tope" && t && m.tres.length > 0 && (
+                <>
+                  <h2 className="mp-k">{P.tres}</h2>
+                  <p className="mp-nota" data-mi-perfil="tres-linea">{P.tresLinea({ donde: d.donde === "comuna" || (d.donde !== "metro" && d.donde !== "convenga" && d.comunas.length) ? "comunas" : d.donde === "metro" ? "metro" : "convenga", comunas: d.comunas, topeUF: t.topeUF, aporte: d.aporte })}</p>
+                  <div className="mp-tres" data-mi-perfil="tres" data-bloque="tres">
+                    {m.tres.map((x) => {
+                      const f = x.flujo != null ? P.flujo(x.flujo) : null;
+                      return (
+                        <a key={x.id} className="mp-depto" href={urlVerEnMapa(x.id)} data-mi-perfil="depto" data-aviso={x.id}>
+                          <span className="mp-foto"><ImagenDepto avisoId={x.id} tipo={tipos[x.id]} clase="mp-foto-img" carga="lazy" /></span>
+                          <span className="mp-depto-d">
+                            <b className="mp-depto-l">{tituloDepto(x)}</b>
+                            <span className="mp-depto-s">{conCodigo(`${tipologiaDepto(x.dormitorios, x.banos)}${x.m2 ? ` · ${miles(x.m2)} m²` : ""}`, x.codigo)}</span>
+                            <span className="mp-depto-p"><b>{uf(x.precioUF)}</b><span className="mp-nivel" data-mi-perfil="nivel">{CHIP_CLASE_COPY.comprar}</span></span>
+                            {f && <span className="mp-depto-flujo" data-mi-perfil="flujo"><span>{f.k}</span> <b>{f.v}</b></span>}
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                  <p className="mp-nota">{P.tocaUno}</p>
+                </>
+              )}
             </div>
-            <span className="mp-haria-k mp-haria-porque">{HARIA_COPY.porQue}</span>
-            <ul className="mp-haria-razones">
-              {m.haria.razones.map((r) => <li key={r.k} data-mi-perfil={`haria-${r.k}`}><b>{r.t}</b> {r.c}</li>)}
-            </ul>
-          </section>
-        )}
-
-        {/* B · la tarjeta del tope con degradado; a medias (22c) y sin alcance (22e), la tarjeta gris. */}
-        {e.k === "con_tope" && t ? (
-          <section className="mp-tope" data-mi-perfil="tope" data-bloque="pie">
-            <span className="mp-tope-k">{P.alcanza}</span>
-            <b className="mp-tope-uf" data-mi-perfil="tope-cifra">{uf(t.topeUF)}</b>
-            {m.dentro != null && <p className="mp-tope-n" data-mi-perfil="dentro">{P.revise(m.revisados, m.dentro).map((x, i) => (x.b ? <b key={i}>{x.t}</b> : x.t))}</p>}
-            <button type="button" className="mp-tope-ver" onClick={() => setHoja("calculo")} data-mi-perfil="ver-calculo">{P.verCalculo}</button>
-          </section>
-        ) : e.k === "medias" ? (
-          <section className="mp-tarjeta-gris" data-mi-perfil="medias">
-            <b className="mp-tarjeta-gris-t">{P.medias.t(e.faltan.length)}</b>
-            <span className="mp-tarjeta-gris-c">{P.medias.c(e.faltan.length)}</span>
-          </section>
-        ) : e.k === "no_alcanza" ? (
-          <section className="mp-tarjeta-gris" data-mi-perfil="no-alcanza" data-cerca={e.cerca ? "1" : undefined} data-bloque="plan">
-            <b className="mp-tarjeta-gris-t">{P.noAlcanza.t(e.cerca)}</b>
-            <span className="mp-tarjeta-gris-c">{P.noAlcanza.c(e.topeUF, e.desde, motivoSinTope(m))}</span>
-          </section>
-        ) : null}
-
-        {/* C · el ÚNICO botón negro. A medias abre el chat, que retoma en la primera pregunta que falta. Sin alcance, «Avísame cuando me
-            alcance» (parte E, 19-dic-2026), antes de los caminos de «Qué te falta». */}
-        {e.k === "con_tope" && m.urlAlcanzan && <a className="mp-principal" href={m.urlAlcanzan} data-mi-perfil="ver-alcanzan">{P.verAlcanzan}</a>}
-        {e.k === "medias" && <a className="mp-principal" href={URL_ABRIR_CHAT} data-mi-perfil="completar">{P.medias.boton}</a>}
-
-        {e.k === "no_alcanza" && avisar && <BotonAvisar boton={avisar} semanal={!!m.avisoSemanal} alElegirComunas={() => setHoja("donde-avisar")} />}
-
-        {e.k === "no_alcanza" && e.caminos.length > 0 && (
-          <>
-            <h2 className="mp-k">{P.noAlcanza.queFalta}</h2>
-            <div className="mp-lista" data-mi-perfil="caminos">
-              {e.caminos.map((c) => (
-                <button key={c.k} type="button" className="mp-camino-b" onClick={() => setHoja(c.k === "pie" ? "pie" : c.k === "deudas" ? "deudas" : "renta2")} data-mi-perfil={`camino-${c.k}`}>
-                  <span><b>{c.k === "pie" ? P.noAlcanza.pie.t(c.masUF) : c.k === "deudas" ? P.noAlcanza.deudas.t : P.noAlcanza.renta.t}</b>
-                    <span>{c.k === "pie" ? P.noAlcanza.pie.c(c.topeUF) : c.k === "deudas" ? P.noAlcanza.deudas.c(c.topeUF) : P.noAlcanza.renta.c(c.masCLP, c.topeUF)}</span></span>
-                  <i aria-hidden="true">›</i>
-                </button>
-              ))}
+          </div>
+          <div className="mp-col-datos" data-mi-perfil="col-datos">
+            {/* D · Tu perfil */}
+            <div className="mp-k-fila">
+              <h2 className="mp-k">{P.perfil.k}</h2>
+              {m.faltan.length === 0
+                ? <span className="mp-completo" data-mi-perfil="completo"><i aria-hidden="true">✓</i>{P.perfil.completo}</span>
+                : <span className="mp-n-de" data-mi-perfil="n-de">{P.perfil.nDe(6 - m.faltan.length)}</span>}
             </div>
-          </>
-        )}
-
-        {/* D · Tu perfil */}
-        <div className="mp-k-fila">
-          <h2 className="mp-k">{P.perfil.k}</h2>
-          {m.faltan.length === 0
-            ? <span className="mp-completo" data-mi-perfil="completo"><i aria-hidden="true">✓</i>{P.perfil.completo}</span>
-            : <span className="mp-n-de" data-mi-perfil="n-de">{P.perfil.nDe(6 - m.faltan.length)}</span>}
-        </div>
-        <p className="mp-nota">{P.perfil.sub}</p>
-        <div className="mp-datos" data-mi-perfil="perfil">
-          {filas.map((f) => {
-            const sin = falta(clave[f.id as keyof typeof clave]);
-            return (
-              <FilaDato key={f.id} id={f.id} k={f.k} v={calculando && hoja === f.id ? P.calculando : sin ? P.perfil.falta : f.v} falta={sin && !(calculando && hoja === f.id)} abierta={abierta === f.id} alTocar={() => toca(f.id)}
-                texto={f.texto} accion={f.accion && (sin ? P.agregar : f.accion)} alAccion={() => setHoja(f.id)} nueva={f.nueva} />
-            );
-          })}
-        </div>
-
-        {/* E · Para afinar: se esconde con una preaprobación aprobada (el banco ya miró las deudas y la edad). */}
-        {!m.aprobada && (
-          <>
-            <h2 className="mp-k" ref={afinarRef} id="mp-afinar">{P.paraAfinar.k}</h2>
-            <p className="mp-nota">{P.paraAfinar.sub}</p>
-            <div className="mp-datos" data-mi-perfil="afinar">
-              {afinar.map((f) => (
-                <FilaDato key={f.id} id={f.id} k={f.k} v={calculando && hoja === f.id ? P.calculando : f.v ?? P.agregar} abierta={abierta === f.id} alTocar={() => toca(f.id)}
-                  texto={f.texto} accion={f.v == null ? P.agregar : P.cambiar} alAccion={() => setHoja(f.id)} />
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* F · Tu camino al crédito */}
-        <div className="mp-k-fila">
-          <h2 className="mp-k">{P.camino.k}</h2>
-          <span className="mp-n-de" data-mi-perfil="paso">{P.camino.paso(m.pasos.actual)}</span>
-        </div>
-        <p className="mp-nota">{P.camino.sub}</p>
-        <ol className="mp-pasos" data-mi-perfil="camino" data-bloque="banco">
-          {pasos.map((p, i) => {
-            const hecho = m.pasos.hechos[i];
-            const aqui = m.pasos.actual === i + 1;
-            return (
-              <li key={p.id} className="mp-paso" data-hecho={hecho ? "1" : undefined} data-aqui={aqui ? "1" : undefined} data-mi-perfil={`paso-${p.id}`}>
-                <i aria-hidden="true">{hecho ? "✓" : i + 1}</i>
-                <span>
-                  <b>{p.t}{aqui && <em className="mp-aqui" data-mi-perfil="estas-aqui">{P.camino.estasAqui}</em>}</b>
-                  <span>{p.c}</span>
-                  {p.id === "afinado" && !hecho && !m.aprobada && (
-                    <button type="button" className="mp-enlace-azul" onClick={() => afinarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} data-mi-perfil="afinar-ahora">{P.camino.afinado.accion}</button>
-                  )}
-                  {p.id === "carpeta" && <button type="button" className="mp-enlace-azul" onClick={() => setHoja("banco")} data-mi-perfil="ver-banco">{P.banco.t}</button>}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-
-        {/* G · Los 3 que mejor calzan hoy (H e I, fuera). */}
-        {e.k === "con_tope" && t && m.tres.length > 0 && (
-          <>
-            <h2 className="mp-k">{P.tres}</h2>
-            <p className="mp-nota" data-mi-perfil="tres-linea">{P.tresLinea({ donde: d.donde === "comuna" || (d.donde !== "metro" && d.donde !== "convenga" && d.comunas.length) ? "comunas" : d.donde === "metro" ? "metro" : "convenga", comunas: d.comunas, topeUF: t.topeUF, aporte: d.aporte })}</p>
-            <div className="mp-tres" data-mi-perfil="tres" data-bloque="tres">
-              {m.tres.map((x) => {
-                const f = x.flujo != null ? P.flujo(x.flujo) : null;
+            <p className="mp-nota">{P.perfil.sub}</p>
+            <div className="mp-datos" data-mi-perfil="perfil">
+              {filas.map((f) => {
+                const sin = falta(clave[f.id as keyof typeof clave]);
                 return (
-                  <a key={x.id} className="mp-depto" href={urlVerEnMapa(x.id)} data-mi-perfil="depto" data-aviso={x.id}>
-                    <span className="mp-foto"><ImagenDepto avisoId={x.id} tipo={tipos[x.id]} clase="mp-foto-img" carga="lazy" /></span>
-                    <span className="mp-depto-d">
-                      <b className="mp-depto-l">{tituloDepto(x)}</b>
-                      <span className="mp-depto-s">{conCodigo(`${tipologiaDepto(x.dormitorios, x.banos)}${x.m2 ? ` · ${miles(x.m2)} m²` : ""}`, x.codigo)}</span>
-                      <span className="mp-depto-p"><b>{uf(x.precioUF)}</b><span className="mp-nivel" data-mi-perfil="nivel">{CHIP_CLASE_COPY.comprar}</span></span>
-                      {f && <span className="mp-depto-flujo" data-mi-perfil="flujo"><span>{f.k}</span> <b>{f.v}</b></span>}
-                    </span>
-                  </a>
+                  <FilaDato key={f.id} id={f.id} k={f.k} v={calculando && hoja === f.id ? P.calculando : sin ? P.perfil.falta : f.v} falta={sin && !(calculando && hoja === f.id)} abierta={abierta === f.id} alTocar={() => toca(f.id)}
+                    texto={f.texto} accion={f.accion && (sin ? P.agregar : f.accion)} alAccion={() => setHoja(f.id)} nueva={f.nueva} />
                 );
               })}
             </div>
-            <p className="mp-nota">{P.tocaUno}</p>
-          </>
-        )}
+
+            {/* E · Para afinar: se esconde con una preaprobación aprobada (el banco ya miró las deudas y la edad). */}
+            {!m.aprobada && (
+              <>
+                <h2 className="mp-k" ref={afinarRef} id="mp-afinar">{P.paraAfinar.k}</h2>
+                <p className="mp-nota">{P.paraAfinar.sub}</p>
+                <div className="mp-datos" data-mi-perfil="afinar">
+                  {afinar.map((f) => (
+                    <FilaDato key={f.id} id={f.id} k={f.k} v={calculando && hoja === f.id ? P.calculando : f.v ?? P.agregar} abierta={abierta === f.id} alTocar={() => toca(f.id)}
+                      texto={f.texto} accion={f.v == null ? P.agregar : P.cambiar} alAccion={() => setHoja(f.id)} />
+                  ))}
+                </div>
+              </>
+            )}
+
+            {/* F · Tu camino al crédito */}
+            <div className="mp-k-fila">
+              <h2 className="mp-k">{P.camino.k}</h2>
+              <span className="mp-n-de" data-mi-perfil="paso">{P.camino.paso(m.pasos.actual)}</span>
+            </div>
+            <p className="mp-nota">{P.camino.sub}</p>
+            <ol className="mp-pasos" data-mi-perfil="camino" data-bloque="banco">
+              {pasos.map((p, i) => {
+                const hecho = m.pasos.hechos[i];
+                const aqui = m.pasos.actual === i + 1;
+                return (
+                  <li key={p.id} className="mp-paso" data-hecho={hecho ? "1" : undefined} data-aqui={aqui ? "1" : undefined} data-mi-perfil={`paso-${p.id}`}>
+                    <i aria-hidden="true">{hecho ? "✓" : i + 1}</i>
+                    <span>
+                      <b>{p.t}{aqui && <em className="mp-aqui" data-mi-perfil="estas-aqui">{P.camino.estasAqui}</em>}</b>
+                      <span>{p.c}</span>
+                      {p.id === "afinado" && !hecho && !m.aprobada && (
+                        <button type="button" className="mp-enlace-azul" onClick={() => afinarRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })} data-mi-perfil="afinar-ahora">{P.camino.afinado.accion}</button>
+                      )}
+                      {p.id === "carpeta" && <button type="button" className="mp-enlace-azul" onClick={() => setHoja("banco")} data-mi-perfil="ver-banco">{P.banco.t}</button>}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </div>
       </main>
       {/* Fijo abajo, el círculo de Franco (CirculoFranco, el mismo del mapa) y la frase del bloque que se ve (parte D). */}
       <BotonCirculo clase="mp-franco" href={URL_ABRIR_CHAT} etiqueta={P.abrirChat} datos={{ "data-mi-perfil": "franco", ...(circuloTapa ? { "data-sobre-principal": "1" } : {}) }} />
@@ -772,6 +816,7 @@ export function VistaMiPerfil({ m, inicial }: { m: MiPerfil; inicial?: { abierta
       {hoja === "preaprobado" && <HojaOpciones id="preaprobado" titulo={P.hojas.preaprobado.t} pregunta={P.hojas.preaprobado.pregunta} opciones={OPC_PREAPROBADO} actual={falta("preaprobado") ? null : d.preaprobado} pedido={(v) => ({ preaprobado: v })} alCerrar={() => setHoja(null)} />}
       {hoja === "donde" && <HojaDonde actual={d} alCerrar={() => setHoja(null)} />}
       {hoja === "donde-avisar" && <HojaDonde actual={d} alCerrar={() => setHoja(null)} paraAvisar />}
+      {hoja === "donde-sumar" && m.haria?.accion?.k === "sumar" && <HojaDonde actual={d} alCerrar={() => setHoja(null)} marcadas={m.haria.accion.comunas} />}
       {hoja === "renta" && <HojaRenta renta={d.rentaCLP} tipo={d.tipoRenta} alCerrar={() => setHoja(null)} />}
       {hoja === "pie" && <HojaPie actual={d.pieUF} alCerrar={() => setHoja(null)} />}
       {hoja === "deudas" && <HojaMontoAfinar que="deudas" actual={a.deudas.valor} alCerrar={() => setHoja(null)} />}

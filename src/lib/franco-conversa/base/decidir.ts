@@ -46,7 +46,7 @@ import { alternativa, buscarLugar, normal, cercanas, comandoMostrar, comandoZona
 /** `creditos`: los análisis que le quedan a quien tiene cuenta (los manda la pantalla); null o ausente si no se sabe o tiene plan. */
 /** `comunasPerfil`: las comunas de su perfil guardado (lo-que-haria.ts › comunasDeFila), que la ruta pone en cada turno con sesión: con
  *  ellas «¿qué harías tú?» recomienda lo mismo que Mi perfil. */
-export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number; comunasPerfil?: readonly string[]; nuevos?: ReadonlyArray<Pick<Candidato, "lat" | "lng" | "comuna">>; creditos?: number | null;
+export interface Ctx { universo: readonly Candidato[]; uf: number; tasaPct: number; puntoMuertoS: number; rindeMaxTres?: number; comunasPerfil?: readonly string[]; sinDondePerfil?: boolean; nuevos?: ReadonlyArray<Pick<Candidato, "lat" | "lng" | "comuna">>; creditos?: number | null;
   /** La ficha del lector para la frase de este turno (la pone SOLO el servidor; 05-dic-2026). Sin ella, leen las reglas. */
   ficha?: Ficha | null;
   /** La segunda decisión de la ruta, con el dato que entendió la duda (ronda 12, apurado/pregunton): su respuesta va antes, así que la
@@ -297,14 +297,25 @@ export function comunasParaHaria(e: EstadoConversacion, ctx: Ctx): string[] {
   if (d === "todas" || d === "mapa") return [];
   return [...(ctx.comunasPerfil ?? [])];
 }
+/** No dijo dónde: ni comuna ni estación en la conversación y, si no lo dijo aquí, tampoco en su perfil guardado (sin comunas ni metro). */
+export function sinDondeParaHaria(e: EstadoConversacion, ctx: Ctx): boolean {
+  const l = e.mirando.lugar;
+  if (l) return false;
+  const d = valorDe<string>(e, "donde");
+  if (d === "todas" || d === "mapa") return true;
+  return ctx.sinDondePerfil ?? true;
+}
 /** «¿Qué harías tú?»: la misma función y los mismos datos que Mi perfil (lo-que-haria.ts). Sin nada sólido, lo dice y no inventa. */
 function decirHaria(e: EstadoConversacion, b: B, ctx: Ctx): void {
   const t = e.tope!;
-  const entrada = { universo: ctx.universo, topeUF: t.uf, plazo: t.plazo, comunas: comunasParaHaria(e, ctx), aporte: aporteDicho(e), uf: ctx.uf };
+  const entrada = { universo: ctx.universo, topeUF: t.uf, plazo: t.plazo, comunas: comunasParaHaria(e, ctx), aporte: aporteDicho(e), uf: ctx.uf, sinDonde: sinDondeParaHaria(e, ctx) };
   const h = loQueHariaFranco(entrada);
   abrir(e, b, null);
-  if (h) { const x = textoLoQueHaria(h); b.di("haria", { frase: x.frase, razones: x.razones.map((r) => `${r.t} ${r.c}`) }); }
+  const x = h ? textoLoQueHaria(h) : null;
+  if (x) b.di("haria", { frase: x.frase, razones: x.razones.map((r) => `${r.t} ${r.c}`) });
   else b.di("haria_nada", {});
+  // Sin comunas elegidas, Franco pregunta dónde (revisión de Claude, punto 2), con los botones de siempre.
+  if (x?.accion?.k === "donde") { b.di("guion", { clave: "donde" }); abrir(e, b, { tipo: "dato", clave: "donde" }, OPC_GUION.donde ?? [], null); return; }
   pasoLibre(e, b, ctx, false);
 }
 /** Hay deptos en la vista que le alcanzan, pero ninguno calza con su aporte: Franco lo dice (no «Cuando quieras seguimos»). */

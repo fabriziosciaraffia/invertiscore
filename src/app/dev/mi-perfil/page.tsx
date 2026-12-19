@@ -48,6 +48,19 @@ const UNIVERSO_MEDIAS: Candidato[] = [
   ...UNIVERSO,
   ...Array.from({ length: 30 }, (_, i) => candR(`medias-${i}`, "Ñuñoa", 2, 2400 + i * 15, 0.05, i % 3 ? -70_000 : -200_000, 74)),
 ];
+// Las dos formas nuevas (revisión de Claude, 19-dic-2026): `?caso=haria-ampliar` busca solo en Las Condes, con 13 que convienen y vecinas que
+// suman; `?caso=haria-sindonde`, donde convenga, con una tipología clara y tres comunas que rinden distinto (la línea informativa).
+const UNIVERSO_AMPLIAR: Candidato[] = [
+  ...UNIVERSO,
+  ...Array.from({ length: 13 }, (_, i) => candR(`amp-lc-${i}`, "Las Condes", 2, 2600 + i * 20, 0.045, -120_000, 70)),
+  ...Array.from({ length: 70 }, (_, i) => candR(`amp-nu-${i}`, "Ñuñoa", 2, 2300 + i * 10, 0.048, -90_000, 72)),
+  ...Array.from({ length: 57 }, (_, i) => candR(`amp-pr-${i}`, "Providencia", 1, 2400 + i * 10, 0.047, -100_000, 71)),
+];
+const UNIVERSO_SINDONDE: Candidato[] = [
+  ...UNIVERSO,
+  ...Array.from({ length: 30 }, (_, i) => candR(`sd-1d-${i}`, i % 2 ? "Santiago" : "San Miguel", 1, 1900 + i * 15, 0.056, i % 4 ? -50_000 : -170_000, 74)),
+  ...Array.from({ length: 30 }, (_, i) => candR(`sd-2d-${i}`, i % 2 ? "Ñuñoa" : "Macul", 2, 2400 + i * 15, 0.046, i % 3 ? -90_000 : -190_000, 72)),
+];
 const DICHO = { dicho: { experiencia: true, donde: true, renta: true, pie: true, preaprobado: true }, chips: { montos: { edad: 37 } } };
 /** Una fila de muestra de inv_perfiles, completa: los seis datos dichos. */
 const FILA: Record<string, unknown> = {
@@ -64,6 +77,8 @@ function armar(fila: Record<string, unknown>, aprob: AprobadaVigente | null = nu
 function caso(c: string): MiPerfil {
   const conDicho = (d: Record<string, boolean>) => ({ ...DICHO, dicho: d });
   if (c === "haria") return armar({ ...FILA, comunas: ["Ñuñoa", "Macul"], pie_uf: 900 }, null, UNIVERSO_HARIA);
+  if (c === "haria-ampliar") return armar({ ...FILA, comunas: ["Las Condes"], pie_uf: 900 }, null, UNIVERSO_AMPLIAR);
+  if (c === "haria-sindonde") return armar({ ...FILA, donde: "convenga", comunas: [], pie_uf: 900 }, null, UNIVERSO_SINDONDE);
   if (c === "haria-medias") return armar({ ...FILA, comunas: ["Ñuñoa"], pie_uf: 900 }, null, UNIVERSO_MEDIAS);
   if (c === "medias") return armar({ ...FILA, renta_liquida_clp: null, experiencia: null, aporte_mensual_clp: null, tope_supuestos: conDicho({ donde: true, pie: true }) });
   if (c === "faltan") return armar({ ...FILA, aporte_mensual_clp: null, tope_supuestos: conDicho({ experiencia: true, donde: true, renta: true, pie: true }) });

@@ -58,7 +58,8 @@ import { CASOS_ENLACES_MAPA, SIT_ENLACES_MAPA } from "./situaciones/enlaces-mapa
 import { CASOS_MIS_DEPTOS, SIT_MIS_DEPTOS } from "./situaciones/mis-deptos";
 import { CASOS_MI_PERFIL, SIT_MI_PERFIL } from "./situaciones/mi-perfil";
 import { CASOS_HARIA, SIT_HARIA } from "./situaciones/lo-que-haria";
-import { comunasDeFila } from "../../../src/lib/asesoria/lo-que-haria";
+import { comunasDeFila, sinDondeDeFila } from "../../../src/lib/asesoria/lo-que-haria";
+import { comunasVecinas } from "../../../src/lib/comunas-vecinas";
 import { CASOS_GUION_VUELVE, SIT_GUION_VUELVE } from "./situaciones/guion-vuelve";
 import { pedidoMiPerfil, topeDeConversacion } from "../../../src/lib/asesoria/mi-perfil-cuentas";
 import { armarMiPerfil, motivoSinTope, type MiPerfil } from "../../../src/lib/asesoria/mi-perfil-armar";
@@ -549,26 +550,53 @@ function correrHaria(id: string, ctx: Ctx): Resultado {
     const mp = armarMiPerfil(f, { m, aprob: null, enRevision: false, universo: c.universo, revisados: 19_231, rindeMaxTres: c.rindeMaxTres });
     const e = estadoInicial({ cuenta: true });
     sembrarDesdeFila(e, f);
-    const s = turno(e, { tipo: "dice", texto: caso.texto }, { ...c, comunasPerfil: comunasDeFila(f) });
+    const s = turno(e, { tipo: "dice", texto: caso.texto }, { ...c, comunasPerfil: comunasDeFila(f), sinDondePerfil: sinDondeDeFila(f) });
     return { mp, s, chat: nb(s.burbujas.join(" ")) };
   };
-  if (id === "LH-01" || id === "LH-02") {
-    const f = id === "LH-01" ? fila({ donde: "comuna", comunas: ["Ñuñoa", "Macul"] }) : fila({ donde: "convenga", comunas: [] });
+  if (id === "LH-01" || id === "LH-02" || id === "LH-05") {
+    // LH-01: comunas con muchos (la primera forma, con sus comunas). LH-02: donde convenga (sin comuna por rinde; la línea informativa y
+    // Franco pregunta dónde). LH-05: Ñuñoa y Macul, donde en el universo del banco hay pocos (la segunda forma: sumar vecinas).
+    const f = id === "LH-01" ? fila({ donde: "comuna", comunas: ["Ñuñoa", "Las Condes", "Santiago"] }) : id === "LH-05" ? fila({ donde: "comuna", comunas: ["Ñuñoa", "Macul"] }) : fila({ donde: "convenga", comunas: [] });
     const { mp, s, chat } = ambos(f, ctx);
-    lineas.push(`Mi perfil: ${mp.haria ? [mp.haria.frase, ...mp.haria.razones.map((r) => `${r.t} ${r.c}`)].join(" | ") : "(sin bloque)"}`, `chat: ${chat}`);
+    lineas.push(`Mi perfil: ${mp.haria ? [mp.haria.frase, ...mp.haria.razones.map((r) => `${r.t} ${r.c}`), ...(mp.haria.accion ? [`[${mp.haria.accion.t}]`] : [])].join(" | ") : "(sin bloque)"}`, `chat: ${chat}`);
+    const lt = (mp.estado.k === "con_tope" && mp.dentro != null) ? PERFIL_PAGINA.revise(mp.revisados, mp.dentro).map((x) => x.t).join("") : "";
+    lineas.push(`tarjeta: ${lt}`);
     if (!mp.haria) { falta("Mi perfil no arma la recomendación (el caso no ejercita nada)"); }
     else {
       const pagina = nb([mp.haria.frase, ...mp.haria.razones.map((r) => `${r.t} ${r.c}`)].join(" "));
       if (!chat.startsWith(pagina)) falta(`el chat no dice lo mismo que Mi perfil: «${chat.slice(0, 160)}»`);
-      if (mp.haria.razones.length < 2) falta("la recomendación tiene una sola razón: el caso no ejercita la frase completa");
-      for (const r of mp.haria.razones) if (!/\d/.test(r.c)) sobra(`la razón «${r.t}» no muestra su dato`);
       if (s.estado.tope?.uf !== mp.tope?.topeUF) falta(`el tope del chat (UF ${s.estado.tope?.uf}) no es el de Mi perfil (UF ${mp.tope?.topeUF})`);
+      for (const r of mp.haria.razones) if (!/\d/.test(r.c)) sobra(`la razón «${r.t}» no muestra su dato`);
+      if (/casi solo/.test(chat + pagina)) sobra("dice «casi solo»");
       const lugar = mp.haria.razones.find((r) => r.k === "lugar");
-      if (id === "LH-02" && lugar && /elegiste/.test(lugar.c)) sobra("donde convenga dice «las que elegiste»");
-      if (id === "LH-01" && !/^(Ñuñoa|Macul)/.test(lugar?.t ?? "")) falta("con sus comunas, la recomendación no las nombra");
-      const lt = (mp.estado.k === "con_tope" && mp.dentro != null) ? PERFIL_PAGINA.revise(mp.revisados, mp.dentro).map((x) => x.t).join("") : "";
-      lineas.push(`tarjeta: ${lt}`);
-      if (lugar && /hay [\d.]+ que convienen/.test(lugar.c) && !lugar.c.includes(`hay ${mp.dentro!.toLocaleString("es-CL")} que`)) falta("el número de sus comunas no es el M de la tarjeta");
+      if (id === "LH-01") {
+        if (mp.haria.forma !== "recomienda" || mp.haria.razones.length < 2) falta(`con muchos en sus comunas no sale la primera forma completa (${mp.haria.forma})`);
+        if (!lugar || !/elegiste/.test(lugar.c) || !lugar.c.includes(`hay ${mp.dentro!.toLocaleString("es-CL")} que`)) falta("con sus comunas, la recomendación no las nombra con el M de la tarjeta");
+      }
+      if (id === "LH-02") {
+        if (lugar || / en [A-ZÑ]/.test(mp.haria.frase)) sobra(`sin comunas recomienda una comuna: ${mp.haria.frase}`);
+        if (!mp.haria.razones.some((r) => r.k === "zonas" && r.t === "No me dijiste dónde.") || mp.haria.accion?.k !== "donde") falta("sin comunas no dice la línea informativa ni ofrece «Elegir dónde buscar»");
+        if (!(s.estado.preguntaAbierta?.tipo === "dato" && s.estado.preguntaAbierta.clave === "donde") || !/¿Dónde buscamos\?$/.test(chat)) falta(`sin comunas Franco no pregunta dónde: «${chat.slice(-120)}»`);
+      }
+      if (id === "LH-05") {
+        const acc = mp.haria.accion;
+        if (mp.haria.forma !== "ampliar" || acc?.k !== "sumar") falta(`con pocos en sus comunas no recomienda sumar vecinas (${mp.haria.forma})`);
+        else {
+          const m = mp.haria.frase.match(/^En (.+) hay ([\d.]+) que convienen? dentro de tu tope\. Si sumas (.+), pasan a ser ([\d.]+)\.$/);
+          const num = (x: string) => Number(x.replace(/\./g, ""));
+          if (!m) falta(`la segunda forma no tiene la forma pedida: ${mp.haria.frase}`);
+          else {
+            if (num(m[2]) !== mp.dentro) falta("el número de sus comunas no es el M de la tarjeta");
+            const todas = acc.comunas, sumadas = todas.slice(todas.length - m[3].split(/, | y /).length);
+            const max = Math.round(mp.tope!.topeUF);
+            const cuenta = (cs: string[]) => ctx.universo.filter((c) => cs.includes(c.comuna) && c.comprar[30] && c.precioUF <= max).length;
+            if (cuenta(todas) !== num(m[4])) falta(`«pasan a ser ${m[4]}» no es lo que hay en esas comunas (${cuenta(todas)})`);
+            const vec = comunasVecinas(["Ñuñoa", "Macul"]);
+            for (const c of sumadas) if (!vec.includes(c)) sobra(`suma ${c}, que no es vecina`);
+            if (!(num(m[4]) >= 2 * num(m[2]) && num(m[4]) - num(m[2]) >= 30)) sobra("recomienda ampliar sin que suba de forma clara");
+          }
+        }
+      }
     }
   } else if (id === "LH-03") {
     // Una sola comuna y una sola tipología, y todos se pagan solos: nada separa.
