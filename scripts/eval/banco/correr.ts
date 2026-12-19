@@ -510,7 +510,7 @@ function correrMiPerfil(id: string, ctx: Ctx): Resultado {
       if (pie && pie.k === "pie" && topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF }, m) !== pie.topeUF) falta("el camino del pie no pasa por la misma regla del tope");
       if (pie && pie.k === "pie" && (topeDeConversacion({ ...pt, pieUF: pieBase + pie.masUF - 10 }, m) ?? 0) >= e.desde.precioUF) sobra("el camino del pie pide más pie del que hace falta");
     }
-  } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11", "MP-12", "MP-13"].includes(id)) {
+  } else if (["MP-07", "MP-08", "MP-09", "MP-10", "MP-11", "MP-12", "MP-13", "MP-14"].includes(id)) {
     afinarBanco(id, ctx, m, lineas, falta, sobra);
   } else if (id === "MP-06") {
     // Paso 6 (decisión 2 de la FASE 0, 18-dic-2026): sin máximo de producto, un tope técnico de $5.000.000 contra errores de tipeo.
@@ -544,6 +544,10 @@ function tarjetasAfinar(a: Afinar, razones: MiPerfil["razones"]): string[] {
 }
 /** El guion de Franco, respondido como en la pantalla (tocando opciones o con el campo del monto), hasta «¿Dónde buscamos?». */
 function guionCon(ctx: Ctx, r: Partial<Record<string, Evento>>): EstadoConversacion {
+  return guionSalida(ctx, r).estado;
+}
+/** El mismo guion, con la salida de su último turno (lo que dijo Franco al terminarlo). */
+function guionSalida(ctx: Ctx, r: Partial<Record<string, Evento>>): SalidaTurno {
   const R: Record<string, Evento> = {
     experiencia: { tipo: "toca", id: "g:experiencia:primera" }, tipoRenta: { tipo: "toca", id: "g:tipoRenta:contrato" }, renta: { tipo: "dice", texto: "3.000.000", guiado: true },
     compra: { tipo: "toca", id: "g:compra:solo" }, edad: { tipo: "dice", texto: "37", guiado: true }, pie: { tipo: "dice", texto: "UF 2.000", guiado: true }, aporte: { tipo: "dice", texto: "$100.000", guiado: true },
@@ -555,7 +559,7 @@ function guionCon(ctx: Ctx, r: Partial<Record<string, Evento>>): EstadoConversac
     if (!pa || pa.tipo !== "dato" || !R[pa.clave]) break;
     s = turno(s.estado, R[pa.clave], ctx);
   }
-  return s.estado;
+  return s;
 }
 /** Lo que guarda la ruta: la fila de antes, lo nuevo y, desde la página, la hora de lo afinado. */
 const guardarFila = (previo: Record<string, unknown> | null, p: PerfilConversacion, m: { tasaPct: number; uf: number }, afinado?: DatoAfinar[], ahora?: Date) =>
@@ -672,6 +676,47 @@ function afinarBanco(id: string, ctx: Ctx, m: { tasaPct: number; uf: number }, l
     const e2 = estadoInicial({ cuenta: true });
     sembrarDesdeFila(e2, f1);
     if (e2.perfil.aporte?.valor !== esperado) falta(`la conversación sembrada desde la fila no sabe el aporte (${JSON.stringify(e2.perfil.aporte)})`);
+  }
+  // LOS 3 DEL CHAT = LOS DE MI PERFIL, CON EL APORTE (paso 6, 19-dic-2026, decisión de Fabrizio): la misma persona ve los mismos 3 en la
+  // conversación y en su página, y ninguno exige poner más al mes que lo que dijo. Sin ninguno que calce, Franco lo dice.
+  if (id === "MP-14") {
+    const tresDelChat = (c: Ctx, aporte: string) => {
+      const e = guionCon(c, { aporte: { tipo: "dice", texto: aporte, guiado: true }, donde: { tipo: "toca", id: "donde_conviene" } });
+      const s = turno(e, { tipo: "toca", id: "si" }, c);
+      return { e0: e, e: s.estado, burbujas: s.burbujas, ids: (s.r.acciones.find((a) => a.tipo === "tres") as { ids?: string[] } | undefined)?.ids ?? [] };
+    };
+    const perfilDe = (c: Ctx, e: EstadoConversacion, aporte: number | null) => {
+      const p = perfilDeConversacion(e);
+      const f = p ? guardarFila(null, p, m) : null;
+      return f ? armarMiPerfil({ ...f, aporte_mensual_clp: aporte }, { m, aprob: null, enRevision: false, universo: c.universo, rindeMaxTres: c.rindeMaxTres }).tres : [];
+    };
+    // El universo del banco con la mitad de los deptos pidiendo $150.000 al mes: así el aporte deja fuera a algunos (en el del banco todos
+    // se pagan solos y el caso no ejercitaría nada).
+    const ponen = (c: Ctx["universo"][number], x: number): Ctx["universo"][number] => ({ ...c, flujo: Object.fromEntries(Object.entries(c.flujo).map(([k, v]) => [k, v == null ? v : x])) as typeof c.flujo });
+    const cAp: Ctx = { ...ctx, universo: ctx.universo.map((c, i) => (i % 2 ? ponen(c, -150_000) : c)) };
+    for (const [txt, clp] of [["$100.000", 100_000], ["Nada", 0]] as const) {
+      const ch = tresDelChat(cAp, txt);
+      const pf = perfilDe(cAp, ch.e, clp);
+      lineas.push(`aporte ${clp}: chat ${ch.ids.join(", ") || "(ninguno)"} · Mi perfil ${pf.map((x) => x.id).join(", ") || "(ninguno)"}`);
+      if (!ch.ids.length) falta(`con aporte ${clp} el chat no muestra 3 (${ch.burbujas.join(" ").slice(0, 120)})`);
+      if (ch.ids.join() !== pf.map((x) => x.id).join()) falta(`con aporte ${clp} los 3 del chat (${ch.ids.join(", ")}) no son los de Mi perfil (${pf.map((x) => x.id).join(", ")})`);
+      for (const i of ch.ids) { const f = cAp.universo.find((c) => c.id === i)?.flujo[ch.e.tope?.plazo ?? 30]; if (f == null || f < -clp) sobra(`con aporte ${clp} el chat elige ${i}, que pide poner ${f == null ? "?" : -f} al mes`); }
+      // El caso tiene que ejercitar el aporte: sin él, Mi perfil elige uno que exige poner más.
+      // «Los 3 que más rinden»: también los elige Franco, con la misma regla del aporte.
+      const sr = turno(ch.e0, { tipo: "dice", texto: "muéstrame los 3 que más rinden" }, cAp);
+      const idsR = (sr.r.acciones.find((a) => a.tipo === "tres") as { ids?: string[] } | undefined)?.ids ?? [];
+      lineas.push(`aporte ${clp}, los que más rinden: ${idsR.join(", ") || "(ninguno)"}`);
+      if (!idsR.length) falta(`con aporte ${clp} «los 3 que más rinden» no muestra ninguno (${sr.burbujas.join(" ").slice(0, 120)})`);
+      for (const i of idsR) { const f = cAp.universo.find((c) => c.id === i)?.flujo[ch.e.tope?.plazo ?? 30]; if (f == null || f < -clp) sobra(`con aporte ${clp} «los 3 que más rinden» trae ${i}, que pide poner ${f == null ? "?" : -f} al mes`); }
+      const sinAp = perfilDe(cAp, ch.e, null);
+      if (!sinAp.some((x) => (x.flujo ?? 0) < -clp)) falta(`con aporte ${clp} el caso no ejercita el aporte (sin él, los mismos 3)`);
+    }
+    // Sin ninguno que calce: un universo con solo los que exigen poner algo al mes.
+    const soloPonen: Ctx = { ...ctx, universo: ctx.universo.map((c) => ponen(c, -150_000)) };
+    const s0 = guionSalida(soloPonen, { aporte: { tipo: "dice", texto: "Nada", guiado: true }, donde: { tipo: "toca", id: "donde_conviene" } });
+    lineas.push(`sin ninguno que calce: ${s0.burbujas.join(" ")}`);
+    if (s0.r.acciones.some((a) => a.tipo === "tres") || s0.estado.preguntaAbierta?.tipo === "propuesta") sobra("con aporte 0 y solo deptos que piden poner, el chat ofrece o muestra 3");
+    if (!s0.burbujas.some((t) => t.includes("ninguno se paga solo"))) falta(`sin ninguno que calce, Franco no lo dice (${s0.burbujas.join(" ").slice(0, 160)})`);
   }
 }
 

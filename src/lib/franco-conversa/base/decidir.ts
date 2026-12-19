@@ -16,7 +16,7 @@
 //      también: el código agrega, después del texto del modelo, la pregunta abierta. Complementar renta es parte de pedir la renta.
 // Lo fija el tier FRANCO-BASE (los seis guiones y los siete casos, en rojo por mutación).
 // ─────────────────────────────────────────────────────────────────────────────
-import type { Candidato } from "@/lib/asesoria/aporte";
+import { calzaCon, type Candidato } from "@/lib/asesoria/aporte";
 import { capRate, elegirTres, RINDE_MAX_TRES_POR_DEFECTO, type PorQue } from "@/lib/asesoria/tres";
 import { metroCercano } from "@/lib/explorar/lugar";
 import { esCodigo, textoCodigo } from "@/lib/explorar/codigo";
@@ -94,7 +94,7 @@ export class B {
 }
 /** Las partes que preguntan lo que le falta a Franco para responder: de cuál depto habla. */
 const ACLARA = new Set<string>(["tres_cual", "cual_depto"]);
-const PASO = new Set<string>(["zonas_conclusion", "zonas_resp", "que_comparar", "con_cual_zona", "cuales_zonas", "los_n", "los_n_otra", "cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta"]);
+const PASO = new Set<string>(["zonas_conclusion", "zonas_resp", "que_comparar", "con_cual_zona", "cuales_zonas", "los_n", "los_n_otra", "cambiar_dato", "filtros_limpios", "lente_fuera", "lente_dentro", "lente_sin_perfil", "perfil_hoy", "comuna_recomienda", "cual_depto", "retoma_guion", "acotar", "pocos", "pocos_mapa", "elige_tu", "toca_punto", "recomienda", "tres_ya", "mapa_libre", "retomar_corto", "barrio", "retomar_alternativa", "sin_pie_minimo", "sin_pie_renta", "pedir_pie_otro", "pedir_renta", "pedir_pie", "pedir_edad", "pedir_deudas", "pedir_deudas_monto", "pedir_tipo_renta", "aclarar_monto", "guion", "reencauce", "sin_pie", "sin_pie_nuevos", "sin_pie_nuevos_otra", "nuevos_mostrados", "ofrecer_afinar", "ofrecer_filtros", "donde_mapa", "pedir_estacion", "fuera_otra_ciudad", "fuera_comuna", "no_conozco_lugar", "zona_vacia_alternativa", "zona_vacia", "no_alcanza_alternativa", "no_alcanza", "proponer_2", "proponer_3", "tres", "tres_sin_tope", "proponer_4", "toca_ver", "tres_detalle", "tres_cual", "volver_mapa", "proponer_5", "explica_uno", "explica_tres", "explica_tres_antes", "dos_puertas", "ofrece_invertir", "puerta_datos", "puerta_propuesta", "ofrecer_aviso", "hoja_cuenta", "despedida", "ninguno_tres", "avanzar_usado", "listo_mis_deptos", "consentimiento", "unidades", "confirmar_dato", "preaprobado_pie", "tras_firma", "cerro_cuenta", "ya_dicho", "el_mas_barato", "sin_pie_despues", "guion_corto", "cual_zona", "santiago_cual", "confirmar_rango", "ahorro_meses", "ahorro_anio", "seguir_mirando", "dividendo_tres", "compara_tres", "sin_recomendado", "ofrecer_alcance", "capacidades", "cuenta_lista", "tres_rinde", "no_al_estimado", "tope_falta", "tres_sin_aporte"]);
 
 /** Sobre este número, Franco no propone 3: pide acotar por zona o dormitorios (segunda pasada, regla 1). */
 const MAX_SIN_ACOTAR = 200;
@@ -269,17 +269,36 @@ function mostrar(e: EstadoConversacion, b: B, ctx: Ctx, o: { pregunta?: Clasific
   return true;
 }
 
+/** LO QUE PONDRÍA AL MES (paso 6, 19-dic-2026, decisión de Fabrizio): los 3 que elige Franco no exigen poner más que el aporte que dijo,
+ *  con la misma regla que Mi perfil (aporte.ts › calzaCon). Sin aporte dicho, sin límite, como antes. */
+function aporteDicho(e: EstadoConversacion): number | null {
+  const v = valorDe<number>(e, "aporte");
+  return typeof v === "number" && v >= 0 ? v : null;
+}
+/** LOS 3 DEL CHAT = LOS DE MI PERFIL (paso 6, 19-dic-2026): la misma elección (`elegirTres`) sobre el MISMO universo —el del día, para que
+ *  el arriendo de fiar se mida igual (p90 por comuna y tipología)—, limitada a lo que muestra el mapa, y con el aporte dicho. Antes se
+ *  elegía sobre lo que mostraba el mapa, y el p90 de ese recorte podía dejar fuera (o dentro) a un depto que Mi perfil trataba distinto. */
 function elegidosDe(e: EstadoConversacion, ctx: Ctx) {
-  const base = verZona(e, ctx).mostrados;
+  const vista = new Set(verZona(e, ctx).mostrados.map((c) => c.id));
   const plazo = e.tope?.plazo ?? 30;
-  return elegirTres(base, { plazo, aporte: Number.MAX_SAFE_INTEGER, topeUF: Number.POSITIVE_INFINITY, comunas: [], uf: ctx.uf, rindeMaxTres: ctx.rindeMaxTres });
+  return elegirTres(ctx.universo, { plazo, aporte: aporteDicho(e) ?? Number.MAX_SAFE_INTEGER, topeUF: Number.POSITIVE_INFINITY, comunas: [], enLugar: (c) => vista.has(c.id), uf: ctx.uf, rindeMaxTres: ctx.rindeMaxTres });
+}
+/** Hay deptos en la vista que le alcanzan, pero ninguno calza con su aporte: Franco lo dice (no «Cuando quieras seguimos»). */
+function sinNingunoPorAporte(e: EstadoConversacion, b: B, ctx: Ctx): boolean {
+  const aporte = aporteDicho(e);
+  if (aporte == null) return false;
+  const z = verZona(e, ctx);
+  if (!z.mostrados.length || z.mostrados.some((c) => calzaCon(c, e.tope?.plazo ?? 30, aporte))) return false;
+  b.di("tres_sin_aporte", { clp: aporte });
+  abrir(e, b, null, OPC_SALIDA);
+  return true;
 }
 function mostrarTres(e: EstadoConversacion, b: B, ctx: Ctx) {
   // Con 5 o menos se muestran todos (segunda pasada, regla 1), no 3 de ellos.
   if (e.tope && nDe(verZona(e, ctx)) < UMBRAL_TRES && mostrarPocos(e, b, ctx, verZona(e, ctx))) return;
   const elegidos = elegidosDe(e, ctx);
   const tres = elegidos.map((x) => x.c);
-  if (!tres.length) { sinNinguno(e, b, ctx); return; }
+  if (!tres.length) { if (!sinNingunoPorAporte(e, b, ctx)) sinNinguno(e, b, ctx); return; }
   e.mirando.tres = tres.map((c) => c.id);
   e.mirando.porQue = Object.fromEntries(elegidos.map((x) => [x.c.id, x.porQue]));
   subir(e, 3);
@@ -296,8 +315,10 @@ function mostrarTresRinde(e: EstadoConversacion, b: B, ctx: Ctx) {
   const z = verZona(e, ctx);
   const tope = ctx.rindeMaxTres ?? RINDE_MAX_TRES_POR_DEFECTO;
   const rinde = (x: Candidato) => capRate(x, ctx.uf) ?? -1;
-  const tres = z.mostrados.filter((x) => rinde(x) >= 0 && rinde(x) <= tope && !rechazado(e, x.id)).sort((a, c) => rinde(c) - rinde(a)).slice(0, 3);
-  if (!tres.length) { sinNinguno(e, b, ctx); return; }
+  // Con el aporte dicho, ninguno que exija poner más al mes (19-dic-2026: la misma regla que los 3).
+  const aporte = aporteDicho(e), plazo = e.tope?.plazo ?? 30;
+  const tres = z.mostrados.filter((x) => rinde(x) >= 0 && rinde(x) <= tope && !rechazado(e, x.id) && (aporte == null || calzaCon(x, plazo, aporte))).sort((a, c) => rinde(c) - rinde(a)).slice(0, 3);
+  if (!tres.length) { if (!sinNingunoPorAporte(e, b, ctx)) sinNinguno(e, b, ctx); return; }
   e.mirando.tres = tres.map((c) => c.id);
   e.mirando.porQue = Object.fromEntries(tres.map((c) => [c.id, "rinde" as const]));
   subir(e, 3);
@@ -330,6 +351,8 @@ function proponer(e: EstadoConversacion, b: B, ctx: Ctx, p: Peldano): boolean {
     const z = verZona(e, ctx);
     if (nDe(z) < UMBRAL_TRES) return false;
     const el = elegidosDe(e, ctx);
+    // Le alcanzan, pero ninguno calza con lo que pondría al mes (19-dic-2026): lo dice en vez de pasar callado a «toca un punto».
+    if (!el.length && sinNingunoPorAporte(e, b, ctx)) return true;
     if (el.length < UMBRAL_POCOS) return false;
     // Una sola pregunta (segunda pasada, regla 1): el conteo y «¿Te muestro los 3 que miraría primero?». Las razones de los 3 van al
     // mostrarlos y cuando pregunta por qué esos (explica_tres_antes).

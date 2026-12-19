@@ -297,6 +297,10 @@ export const PLANTILLAS = {
   explica_tres_antes: p(true, (d) => `Porque de los ${miles(d.n)} que ${d.alcanzan ? "te alcanzan" : "convienen"} son los que yo miraría primero: ${lista(d.razones)}, para que compares. ¿Te los muestro?`),
   tres: p(true, (d) => `${d.total ? `Estos son 3 de los ${miles(d.total)}` : "Estos son"}${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
   tres_rinde: p(true, (d) => `Estos son los 3 que más rinden por arriendo ${d.donde}${d.pcts?.length ? ` (${lista(d.pcts.map((x: number) => pct(x)))} al año, antes de gastos)` : ""}, sin contar los de más de ${pct(d.tope)}, que suelen tener un arriendo dudoso.${d.sinTope ? " Todavía no sé cuáles te alcanzan: para eso necesito tu renta y tu pie." : " Toca uno para verlo, o pregúntame por cualquiera."}`),
+  /** Le alcanzan deptos en la vista, pero ninguno se paga con lo que dijo que pondría al mes (paso 6, 19-dic-2026). */
+  tres_sin_aporte: p(true, (d) => (Number(d.clp) <= 0
+    ? "De los que te alcanzan, ninguno se paga solo. Si pones algo al mes, o miramos otra zona, aparecen."
+    : `De los que te alcanzan, ninguno se paga poniendo $${miles(Number(d.clp))} al mes o menos. Si pones algo más, o miramos otra zona, aparecen.`)),
   tres_sin_tope: p(true, (d) => `Estos son 3 de los que convienen, sin saber aún cuáles te alcanzan${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
   /** «¿Por qué ese?» (puntos 1 y 2 del 04-dic-2026): lo explica el código con la razón de la propuesta. La pregunta abierta sigue. */
   explica_uno: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, ${d.ref}` : cap(d.ref)} ${lista(d.razones)}.${d.sinCifra ? " La cifra la ves al crear tu cuenta." : ""}${d.cierre ? ` ${d.cierre}` : ""}`),
