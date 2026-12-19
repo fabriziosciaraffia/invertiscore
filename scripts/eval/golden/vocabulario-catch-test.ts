@@ -94,11 +94,17 @@ export async function runVocabulario(F: (m: string) => void): Promise<void> {
   // ── 1 · «PIDE» ──
   // Lo que no es el precio ni lo que exige un depto: pedir otro código, la cuenta que no se pide para mirar el mapa, lo que pide quien vende
   // en Invierte (se queda, decisión de Fabrizio) y el prompt del modelo (no se dibuja). «Exige» es la propuesta aprobada para /metodologia.
-  const PIDE_OK = [/\bpide (otro|tu código|la visita)\b/i, /Quien vende pide/, /conversar conmigo no la piden\.$/, /^Piden\b/, /^Eres Franco, /, /la inmobiliaria pide registrarte/];
+  const PIDE_OK = [/\bpide (otro|tu código|la visita)\b/i, /Quien vende pide/, /^Piden\b/, /^Eres Franco, /];
   for (const [f, ls] of lits) {
     const malo = ls.find((t) => /\bpiden?\b/i.test(t.replace(/\$\{[^}]*\}/g, "")) && !PIDE_OK.some((r) => r.test(t)));
     if (malo) F(`1 · «pide» para lo que cuesta un depto en ${f}: «${malo.slice(0, 120)}»`);
   }
+  // Los textos del chat que dejaron «pide» (19-dic-2026, decisión de Fabrizio; «Si me pides uno» se queda: lo pide la persona).
+  if (plantilla("tema_cuenta", {}) !== "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Para mirar el mapa y conversar conmigo no necesitas cuenta.") F(`1 · tema_cuenta dice «${plantilla("tema_cuenta", {})}»`);
+  if (!plantilla("consentimiento", {}).includes("la inmobiliaria necesita registrarte")) F("1 · el consentimiento no dice «la inmobiliaria necesita registrarte»");
+  if (!/Si me pides uno/.test(leer("src/lib/franco-conversa/base/plantillas.ts"))) F("1 · «Si me pides uno» salió de proponer_4 (se queda)");
+  if (plantilla("tres_sin_aporte", { clp: 0 }) !== "De los que te alcanzan, ninguno se paga solo. Si pones algo al mes, o miramos otra zona, aparecen."
+    || plantilla("tres_sin_aporte", { clp: 100_000 }) !== "De los que te alcanzan, todos te exigen más de $100.000 al mes. Si pones algo más, o miramos otra zona, aparecen.") F("1 · tres_sin_aporte no dice los textos aprobados");
   if (!/en un usado el pie se paga al contado/.test(plantilla("sin_pie_nuevos", { donde: "en Ñuñoa", n: 5 }))) F("1 · sin pie, la frase no dice «en un usado el pie se paga al contado»");
   if (ETIQUETAS.menos_al_mes !== "Con el que pones menos al mes") F(`1 · la etiqueta del que pone menos al mes dice «${ETIQUETAS.menos_al_mes}»`);
   const acto2 = sinComentarios(leer("src/components/formulario-v4/screensActo2.tsx"));

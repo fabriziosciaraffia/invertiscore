@@ -300,7 +300,7 @@ export const PLANTILLAS = {
   /** Le alcanzan deptos en la vista, pero ninguno se paga con lo que dijo que pondría al mes (paso 6, 19-dic-2026). */
   tres_sin_aporte: p(true, (d) => (Number(d.clp) <= 0
     ? "De los que te alcanzan, ninguno se paga solo. Si pones algo al mes, o miramos otra zona, aparecen."
-    : `De los que te alcanzan, ninguno se paga poniendo $${miles(Number(d.clp))} al mes o menos. Si pones algo más, o miramos otra zona, aparecen.`)),
+    : `De los que te alcanzan, todos te exigen más de $${miles(Number(d.clp))} al mes. Si pones algo más, o miramos otra zona, aparecen.`)),
   tres_sin_tope: p(true, (d) => `Estos son 3 de los que convienen, sin saber aún cuáles te alcanzan${d.razones?.length ? `: ${lista(d.razones)}` : ""}. Toca uno para verlo, o pregúntame por cualquiera.`),
   /** «¿Por qué ese?» (puntos 1 y 2 del 04-dic-2026): lo explica el código con la razón de la propuesta. La pregunta abierta sigue. */
   explica_uno: p(true, (d) => `${d.total ? `De los ${miles(d.total)} que ${d.alcanzan ? "te alcanzan" : "convienen"}, ${d.ref}` : cap(d.ref)} ${lista(d.razones)}.${d.sinCifra ? " La cifra la ves al crear tu cuenta." : ""}${d.cierre ? ` ${d.cierre}` : ""}`),
@@ -413,7 +413,7 @@ export const PLANTILLAS = {
   no_entendi: p(false, (d) => (d.pide ? "Eso todavía no lo hago desde acá. Puedo mostrarte deptos cerca de un metro o en una comuna, filtrarlos por precio o dormitorios, o elegirte 3." : "No te entendí bien."),
     (d) => (d.pide ? "Eso no lo sé hacer todavía. Te busco deptos cerca de un metro o en una comuna, los filtro por precio o dormitorios, o te elijo 3." : "No alcancé a entenderte.")),
   tema_conviene: p(false, () => "Que un depto convenga quiere decir que le doy Comprar con pie 20 % y crédito a 30 años: su nota de 1 a 100 llega a 70, o el arriendo lo paga solo sin estar caro para su zona. Y en ningún caso tiene señales graves, como perder mucha plata todos los meses."),
-  tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Mirar el mapa y conversar conmigo no la piden."),
+  tema_cuenta: p(false, () => "Para ver un depto creas tu cuenta: es gratis y el primero va de regalo. Para mirar el mapa y conversar conmigo no necesitas cuenta."),
   /** Al mostrar una zona sin tope (06-dic-2026, decisión de Fabrizio). */
   ofrecer_alcance: p(true, () => "¿Te digo cuáles te alcanzan?"),
   mapa_libre: p(true, (d) => (d.yaOfrecido ? "Listo, mira con calma." : "Ahí tienes el mapa con los que convienen. Cuando quieras saber cuáles te alcanzan, me dices.")),
@@ -445,7 +445,7 @@ export const PLANTILLAS = {
   }),
   /** Después de la firma, sin nada más que proponer: Mis deptos o seguir mirando. */
   tras_firma: p(true, () => "¿Vamos a Mis deptos, o sigues mirando?"),
-  consentimiento: p(true, () => "Para ver las unidades y sus precios, la inmobiliaria pide registrarte con tu nombre, RUT, correo y WhatsApp. ¿Te registro?"),
+  consentimiento: p(true, () => "Para ver las unidades y sus precios, la inmobiliaria necesita registrarte con tu nombre, RUT, correo y WhatsApp. ¿Te registro?"),
   unidades: p(true, () => "Listo, estas son las unidades que te alcanzan en este proyecto. Toca una para verla."),
   /** FRANCO DENTRO DEL DEPTO (parte 1, 06-dic-2026): el texto ya armado por depto/responder.ts con las cifras de la pantalla. */
   depto: p(false, (d) => String(d.texto ?? "")),
